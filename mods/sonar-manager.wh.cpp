@@ -1,0 +1,1834 @@
+// ==WindhawkMod==
+// @id              sonar-manager
+// @name            Sonar Manager
+// @description     Switches the SteelSeries Sonar game-channel preset automatically for running games (auto-match or Games list triggers)
+// @version         1.0
+// @author          Axsayber
+// @github          Axsayber
+// @include         windhawk.exe
+// @compilerOptions   -liphlpapi -lwininet -lversion -lole32
+// ==/WindhawkMod==
+
+// ==WindhawkModSettings==
+/*
+- generalSettings:
+    - defaultPreset: ""
+      $name: Default preset
+      $description: >-
+        Game-channel preset applied when no mapped game is running. Pick one from
+        the dropdown or leave empty to leave Sonar untouched outside games.
+      $dynamicSelect: true
+
+    - checkIntervalSeconds: 60
+      $name: Check interval (seconds)
+      $description: How often running processes are scanned and Sonar synced.
+
+    - autoMatch: true
+      $name: Automatic game matching
+      $description: >-
+        When automatic matching is on, recognize running games by their executable
+        name and the product/file description stored in the exe (e.g. a process
+        named "FortniteClient-Win64-Shipping.exe" or any exe whose product is
+        "Minecraft") and switch to the closest Sonar game preset. Short names like
+        cs2.exe can't be recognized reliably - add them with a Process trigger in
+        the Games list.
+
+    - muteMicrophone: false
+      $name: Mute Discord microphone
+      $description: >-
+        Mutes only Discord when it uses the "SteelSeries Sonar - Microphone"
+        device, exactly like muting it per-app in Windows' Volume Mixer. Turn
+        off to unmute what this mod muted; manual mutes are left untouched.
+  $name: General
+
+- games:
+    - - preset: ""
+        $name: Game (Sonar preset)
+        $dynamicSelect: true
+      - process: ""
+        $name: Process trigger (.exe, optional)
+      - spatial: ""
+        $name: Spatial audio
+        $dynamicSelect: true
+      - volumeBoostDb: 0
+        $name: Volume boost (dB)
+        $description: >-
+          Per-game override for Sonar's Volume Boost Gain, in dB. Applied to
+          this game's preset whenever the mod switches to it; set to 0 for no
+          extra gain on this game.
+        $format: slider
+        $min: 0
+        $max: 12
+      - smartVolume: ""
+        $name: Smart volume
+        $dynamicSelect: true
+  $name: Games list
+  $description: >-
+    Add one row per game. Pick a game from the dropdown — it is filled with
+    your Sonar game presets automatically. Leave "Process trigger" empty to
+    let automatic matching recognize this game by name (only listed games are
+    then auto-matched). Fill in an exe name (e.g. cs2.exe) to switch to this
+    preset exactly when that process runs, regardless of auto-matching.
+    "Spatial audio" overrides the global spatial-audio setting for this
+    game's preset: On turns virtual surround on, Off turns it off. The
+    global Headphone/Speaker mode and the Immersion/Distance sliders apply
+    to every game.
+
+- spatialSettings:
+    - enabled: false
+      $name: Spatial audio for all presets
+      $description: >-
+        When on, every time the mod applies a preset to the game channel (mapped
+        game, auto-matched game or default preset), it also turns Sonar's virtual
+        surround (spatial audio) ON for that preset. Per-game rows in the Games
+        list can override this individually.
+    - formFactor: Headphone
+      $name: Spatial mode
+      $description: >-
+        Written to Sonar as the Spatial audio Headphone/Speaker choice when the
+        mod turns virtual surround on for a preset.
+      $dynamicSelect: true
+    - immersionDb: -6
+      $name: Immersion (dB)
+      $description: >-
+        Sonar's Performance/Immersion tuning slider, written as reverbGainDB:
+        -12 is pure Performance, 0 is full Immersion. Applied when the mod turns
+        spatial audio on.
+      $format: slider
+      $min: -12
+      $max: 0
+    - distancePercent: 100
+      $name: Distance (%)
+      $description: >-
+        Sonar's Spatial audio Distance slider (inverted channel gain): 100 is the
+        closest/default position, lower values push the sound further away.
+        Applied when the mod turns spatial audio on.
+      $format: slider
+      $min: 0
+      $max: 100
+  $name: Spatial audio
+  $description: >-
+    Global virtual-surround settings applied to every preset the mod switches
+    to, exactly like Sonar's own Spatial audio section. Per-game rows in the
+    Games list can still override on/off individually.
+
+- volumeSettings:
+    - volumeBoostDb: 0
+      $name: Volume boost (dB)
+      $description: >-
+        Written to Sonar as the preset's generalGain (Volume Boost Gain,
+        0–12 dB). Applied to every preset the mod switches to.
+      $format: slider
+      $min: 0
+      $max: 12
+    - smartVolumeEnabled: false
+      $name: Smart volume
+      $description: >-
+        Turns Sonar's Smart Volume on or off for the applied presets. When
+        off, the level below is ignored by Sonar.
+    - smartVolumeLevelPercent: 0
+      $name: Smart volume level (%)
+      $description: >-
+        Smart Volume Level as a percentage (Sonar stores it as 0–1). Applied
+        to every preset the mod switches to.
+      $format: slider
+      $min: 0
+      $max: 100
+  $name: Volume boost & Smart volume
+  $description: >-
+    Sonar's Volume Boost and Smart Volume controls, written into every preset
+    the mod applies — like its own Sound settings section.
+*/
+// ==/WindhawkModSettings==
+
+// ==WindhawkModReadme==
+/*
+# Sonar Manager
+
+Watches running processes and switches the **game channel** preset in
+SteelSeries Sonar to match the game you are playing. When no mapped game is
+running, it can restore a default preset (or leave Sonar alone).
+
+## How it works
+
+- Runs as a Windhawk *tool mod* in its own `windhawk.exe` process — nothing is
+  injected into games or Sonar.
+- Finds the local Sonar API automatically (the port SteelSeries Sonar listens
+  on, validated with `GET /configs`).
+- Every few seconds it scans running processes against your Games list and
+  applies the mapped preset via `PUT /configs/{id}/select`.
+
+## Settings
+
+- **Automatic game matching** (on by default) — recognizes running games
+  without any configuration: the mod compares each process's executable name
+  and its ProductName/FileDescription version info against your Sonar game
+  presets. A preset is chosen when a recognizable game word (4+ characters,
+  e.g. "valorant", "minecraft", "warzone") appears in the exe or product name;
+  ambiguous matches are skipped instead of guessing. Short names like
+  `cs2.exe` can't be matched automatically — add them with a Process trigger
+  in the Games list.
+- **Games list (per-game setup)** — add one row per game with the **+** button:
+  - The **Game** dropdown is filled automatically with your Sonar game
+    presets — just pick one from the list.
+  - Leave **Process trigger** empty to let automatic matching recognize this
+    game by name; when any rows are listed, only those games take part in
+    auto-matching (whitelist).
+  - Fill in **Process trigger** with an exe name (e.g. `cs2.exe`) to switch to
+    exactly this preset whenever that process runs — it takes priority over
+    automatic matching.
+  - **Spatial audio** — per-game override: *On* turns Sonar's virtual surround
+    on for this game's preset, *Off* turns it off. The global mode and slider
+    settings below apply to every game.
+- **Spatial audio for all presets** — when on, every preset the mod applies to
+  the game channel also gets Sonar's spatial audio (virtual surround) turned
+  on. Individual games in the Games list can override this with their own
+  Spatial audio dropdown. All global spatial controls live together in the
+  **Spatial audio** settings section:
+- **Spatial mode** — Headphone or Speaker, written to Sonar exactly like the
+  Headphone/Speaker choice in its Spatial audio section.
+- **Immersion (dB)** and **Distance (%)** sliders mirror Sonar's own spatial
+  tuning: Immersion writes `reverbGainDB` (-12 = Performance … 0 = Immersion),
+  Distance writes the inverted channel gain (`virtualSurroundChannels.*.gain`,
+  stored 12…0 for display 0…100). Both apply to all presets, including
+  per-game overrides. Speaker angles are never modified — Sonar's own layout
+  is kept as-is.
+- **Volume boost & Smart volume** — a separate section with Sonar's Volume
+  Boost Gain (0–12 dB, written to the preset's `generalGain`) and Smart
+  Volume on/off + level (written into `smartVolume`). Applied to every
+  preset the mod switches to; nothing is written when values already match.
+- **Mute Discord microphone** (in *General*) — mutes only Discord when it
+  uses the "SteelSeries Sonar - Microphone" device, the same per-app mute
+  Windows' Volume Mixer applies. A mute you set yourself is left alone;
+  turning the option off unmutes only what the mod muted. Works through Core
+  Audio and does not need the Sonar API.
+- **Default preset** — applied to the game channel when no mapped game is
+  running. Leave empty to never touch Sonar outside games.
+- **Check interval (seconds)** — how often processes are scanned (2–300).
+
+## Notes
+
+- SteelSeries Sonar must be running; the mod retries discovery automatically.
+- Manual preset changes in Sonar are respected: the mod only switches when its
+  target differs from what Sonar currently reports for the game channel.
+*/
+// ==/WindhawkModReadme==
+
+#include <windows.h>
+#include <wininet.h>
+#include <tlhelp32.h>
+#include <iphlpapi.h>
+#include <audiopolicy.h>
+#include <mmdeviceapi.h>
+#include <wrl/client.h>
+
+#include <atomic>
+#include <cmath>
+#include <cwctype>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#pragma comment(lib, "wininet.lib")
+#pragma comment(lib, "iphlpapi.lib")
+#pragma comment(lib, "version.lib")
+#pragma comment(lib, "ole32.lib")
+
+using Microsoft::WRL::ComPtr;
+
+namespace {
+
+constexpr DWORD kMinIntervalMs = 2000;
+constexpr DWORD kMaxIntervalMs = 300 * 1000;
+constexpr DWORD kHttpTimeoutMs = 5000;
+constexpr DWORD kDiscoveryLogCooldownMs = 60 * 1000;
+
+struct Preset {
+    std::string id;
+    std::wstring name;
+    std::string device;
+};
+
+struct Mapping {
+    std::wstring exe;      // e.g. L"cs2.exe"
+    std::wstring preset;   // Sonar game-channel preset name
+    std::wstring spatial;  // per-game spatial audio override: "", "on", "off"
+    std::wstring volBoost;  // per-game volume boost override, "" = global (0-12)
+    std::wstring smartVol;  // per-game smart volume override: "", "on", "off"
+};
+
+std::string Utf8(const std::wstring& text) {
+    if (text.empty()) return {};
+    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                                   nullptr, 0, nullptr, nullptr);
+    std::string result(size, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                        result.data(), size, nullptr, nullptr);
+    return result;
+}
+
+std::wstring FromUtf8(const std::string& bytes) {
+    if (bytes.empty()) return {};
+    int size = MultiByteToWideChar(CP_UTF8, 0, bytes.c_str(), (int)bytes.size(),
+                                   nullptr, 0);
+    std::wstring result(size, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, bytes.c_str(), (int)bytes.size(),
+                        result.data(), size);
+    return result;
+}
+
+std::wstring Trim(const std::wstring& text) {
+    size_t b = 0, e = text.size();
+    while (b < e && iswspace(text[b])) b++;
+    while (e > b && iswspace(text[e - 1])) e--;
+    return text.substr(b, e - b);
+}
+
+// ---- minimal JSON field scanning (the Sonar API responses are flat enough)
+
+std::string FindFieldValue(const std::string& json, size_t from,
+                           const std::string& field) {
+    std::string key = "\"" + field + "\":\"";
+    size_t pos = json.find(key, from);
+    if (pos == std::string::npos) return {};
+    pos += key.size();
+    std::string value;
+    while (pos < json.size()) {
+        char c = json[pos];
+        if (c == '\\' && pos + 1 < json.size()) {
+            value.push_back(json[pos + 1]);
+            pos += 2;
+            continue;
+        }
+        if (c == '"') break;
+        value.push_back(c);
+        pos++;
+    }
+    return value;
+}
+
+// Position of the next top-level-ish "id" marker after `from`.
+size_t NextIdPos(const std::string& json, size_t from) {
+    return json.find("\"id\":\"", from);
+}
+
+std::vector<Preset> ParseConfigs(const std::string& json) {
+    std::vector<Preset> result;
+    size_t pos = 0;
+    while (true) {
+        size_t idPos = NextIdPos(json, pos);
+        if (idPos == std::string::npos) break;
+        Preset preset;
+        preset.id = FindFieldValue(json, idPos, "id");
+        preset.name = FromUtf8(FindFieldValue(json, idPos, "name"));
+        preset.device = FindFieldValue(json, idPos, "virtualAudioDevice");
+        if (!preset.id.empty() && !preset.name.empty()) {
+            result.push_back(std::move(preset));
+        }
+        pos = idPos + 6;
+    }
+    return result;
+}
+
+// Current preset selected on a channel, by device name ("game").
+std::string ParseSelectedFor(const std::string& json, const std::string& device) {
+    size_t pos = 0;
+    while (true) {
+        size_t idPos = NextIdPos(json, pos);
+        if (idPos == std::string::npos) break;
+        if (FindFieldValue(json, idPos, "virtualAudioDevice") == device) {
+            return FindFieldValue(json, idPos, "id");
+        }
+        pos = idPos + 6;
+    }
+    return {};
+}
+
+// Extracts the raw JSON text of the array element whose "id" equals `id`.
+bool ExtractConfigObject(const std::string& json, const std::string& id,
+                         std::string* out) {
+    size_t pos = json.find('{');
+    while (pos != std::string::npos) {
+        int depth = 0;
+        bool inStr = false, esc = false;
+        size_t end = pos;
+        for (size_t i = pos; i < json.size(); i++) {
+            char c = json[i];
+            if (esc) { esc = false; continue; }
+            if (inStr && c == '\\') { esc = true; continue; }
+            if (c == '"') { inStr = !inStr; continue; }
+            if (inStr) continue;
+            if (c == '{') depth++;
+            else if (c == '}' && --depth == 0) { end = i; break; }
+        }
+        std::string obj = json.substr(pos, end - pos + 1);
+        if (obj.find("\"id\":\"" + id + "\"") != std::string::npos) {
+            *out = std::move(obj);
+            return true;
+        }
+        pos = json.find('{', end + 1);
+    }
+    return false;
+}
+
+// Reads the boolean virtualSurroundState inside a config object. Returns false
+// when the field is missing or not a plain true/false (e.g. null).
+bool ReadSpatialState(const std::string& obj, bool* out) {
+    static const char kKey[] = "\"virtualSurroundState\":";
+    size_t pos = obj.find(kKey);
+    if (pos == std::string::npos) return false;
+    pos += sizeof(kKey) - 1;
+    while (pos < obj.size() && isspace((unsigned char)obj[pos])) pos++;
+    if (obj.compare(pos, 4, "true") == 0) { *out = true; return true; }
+    if (obj.compare(pos, 5, "false") == 0) { *out = false; return true; }
+    return false;
+}
+
+// Replaces the virtualSurroundState value in a config object string. Returns
+// the modified text, or an empty string when the field cannot be edited.
+std::string SetSpatialState(const std::string& obj, bool on) {
+    static const char kKey[] = "\"virtualSurroundState\":";
+    size_t pos = obj.find(kKey);
+    if (pos == std::string::npos) return {};
+    size_t valPos = pos + sizeof(kKey) - 1;
+    while (valPos < obj.size() && isspace((unsigned char)obj[valPos])) valPos++;
+    size_t tokenLen;
+    if (obj.compare(valPos, 4, "true") == 0) tokenLen = 4;
+    else if (obj.compare(valPos, 5, "false") == 0) tokenLen = 5;
+    else return {};
+    return obj.substr(0, valPos) + (on ? "true" : "false") +
+           obj.substr(valPos + tokenLen);
+}
+
+// Finds a nested object `"key":{...}` at/after `from`, not past `limit`.
+// Returns its span including the braces; false when absent or unbalanced.
+bool FindNestedObject(const std::string& s, size_t from, size_t limit,
+                      const std::string& key, size_t* start, size_t* end) {
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, from);
+    if (pos == std::string::npos || pos >= limit) return false;
+    pos += needle.size();
+    while (pos < limit && isspace((unsigned char)s[pos])) pos++;
+    if (pos >= limit || s[pos] != '{') return false;
+    int depth = 0;
+    bool inStr = false, esc = false;
+    size_t i = pos;
+    for (; i < limit; i++) {
+        char c = s[i];
+        if (esc) { esc = false; continue; }
+        if (inStr && c == '\\') { esc = true; continue; }
+        if (c == '"') { inStr = !inStr; continue; }
+        if (inStr) continue;
+        if (c == '{') depth++;
+        else if (c == '}' && --depth == 0) break;
+    }
+    if (i >= limit) return false;
+    *start = pos;
+    *end = i;
+    return true;
+}
+
+// Reads a numeric field ("position"/"gain") inside [start, end).
+bool ReadNumericField(const std::string& s, size_t start, size_t end,
+                      const std::string& key, double* out) {
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, start);
+    if (pos == std::string::npos || pos >= end) return false;
+    pos += needle.size();
+    while (pos < end && isspace((unsigned char)s[pos])) pos++;
+    char* parseEnd = nullptr;
+    double value = strtod(s.c_str() + pos, &parseEnd);
+    if (parseEnd == s.c_str() + pos) return false;
+    *out = value;
+    return true;
+}
+
+// Replaces a numeric field's value inside [start, end) with `value`.
+std::string ReplaceNumericField(const std::string& s, size_t start,
+                                size_t end, const std::string& key,
+                                double value) {
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, start);
+    if (pos == std::string::npos || pos >= end) return s;
+    pos += needle.size();
+    while (pos < end && isspace((unsigned char)s[pos])) pos++;
+    size_t tokenEnd = pos;
+    while (tokenEnd < end && s[tokenEnd] != ',' && s[tokenEnd] != '}') {
+        tokenEnd++;
+    }
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%g", value);
+    return s.substr(0, pos) + buf + s.substr(tokenEnd);
+}
+
+// Reads a string field ("key": "value") inside [start, end).
+bool ReadStringField(const std::string& s, size_t start, size_t end,
+                     const std::string& key, std::string* out) {
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, start);
+    if (pos == std::string::npos || pos >= end) return false;
+    pos += needle.size();
+    while (pos < end && isspace((unsigned char)s[pos])) pos++;
+    if (pos >= end || s[pos] != '"') return false;
+    size_t close = s.find('"', pos + 1);
+    if (close == std::string::npos || close >= end) return false;
+    *out = s.substr(pos + 1, close - pos - 1);
+    return true;
+}
+
+// Replaces a string field's value inside [start, end). Returns the modified
+// text unchanged when the field is absent.
+std::string ReplaceStringField(const std::string& s, size_t start, size_t end,
+                               const std::string& key,
+                               const std::string& value) {
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, start);
+    if (pos == std::string::npos || pos >= end) return s;
+    pos += needle.size();
+    while (pos < end && isspace((unsigned char)s[pos])) pos++;
+    if (pos >= end || s[pos] != '"') return s;
+    size_t close = s.find('"', pos + 1);
+    if (close == std::string::npos || close >= end) return s;
+    return s.substr(0, pos + 1) + value + s.substr(close);
+}
+
+// Sonar's virtual-surround speaker channels. Only their "gain" is written —
+// it backs the UI's inverted Distance slider (display 0..100 => stored 12..0).
+static const char* kSpatialChannelNames[] = {
+    "frontLeft", "frontRight", "center",   "subWoofer",
+    "rearLeft",  "rearRight",  "sideLeft", "sideRight",
+};
+
+// Writes Sonar's native spatial-audio tuning into the preset object, inside
+// its "data" section: formFactor ("headphones"/"speakers"), reverbGainDB
+// (-12 Performance .. 0 Immersion) and every channel's gain derived from
+// distancePercent (gain = (100 - pct) * 12 / 100). Speaker angles are never
+// touched. Returns the modified object text; *changed reports edits made.
+std::string ApplySpatialTuning(const std::string& obj, bool headphones,
+                               int immersionDb, int distancePercent,
+                               bool* changed) {
+    *changed = false;
+    size_t dStart = 0, dEnd = 0;
+    if (!FindNestedObject(obj, 0, obj.size(), "data", &dStart, &dEnd)) {
+        return obj;  // no editable data section
+    }
+    std::string result = obj;
+
+    // formFactor: Headphone/Speaker choice from the Spatial audio UI.
+    const std::string wantForm = headphones ? "headphones" : "speakers";
+    std::string curForm;
+    if (ReadStringField(result, dStart, dEnd, "formFactor", &curForm)) {
+        if (curForm != wantForm) {
+            result = ReplaceStringField(result, dStart, dEnd, "formFactor",
+                                        wantForm);
+            *changed = true;
+        }
+    }
+
+    // reverbGainDB: Performance/Immersion tuning slider.
+    double curReverb = 0;
+    if (ReadNumericField(result, dStart, dEnd, "reverbGainDB", &curReverb)) {
+        if (fabs(curReverb - immersionDb) > 0.05) {
+            result = ReplaceNumericField(result, dStart, dEnd, "reverbGainDB",
+                                         immersionDb);
+            *changed = true;
+        }
+    }
+
+    // Channel gains: Sonar stores 12..0 while the UI shows Distance 0..100.
+    const double wantGain = (100 - distancePercent) * 12.0 / 100.0;
+    size_t chStart = 0, chEnd = 0;
+    if (!FindNestedObject(result, dStart, dEnd, "virtualSurroundChannels",
+                          &chStart, &chEnd)) {
+        return result;  // no channel map to tune
+    }
+    for (const char* name : kSpatialChannelNames) {
+        size_t s = 0, e = 0;
+        if (!FindNestedObject(result, chStart, chEnd, name, &s, &e)) continue;
+        double gain = 0;
+        if (!ReadNumericField(result, s, e, "gain", &gain)) continue;
+        if (fabs(gain - wantGain) > 0.05) {
+            result = ReplaceNumericField(result, s, e, "gain", wantGain);
+            *changed = true;
+        }
+    }
+    return result;
+}
+
+// Replaces a boolean field ("key": true/false) inside [start, end). Returns
+// the modified text and whether an edit was made; unchanged when absent.
+std::string ReplaceBoolField(const std::string& s, size_t start, size_t end,
+                             const std::string& key, bool on, bool* changed) {
+    *changed = false;
+    std::string needle = "\"" + key + "\":";
+    size_t pos = s.find(needle, start);
+    if (pos == std::string::npos || pos >= end) return s;
+    pos += needle.size();
+    while (pos < end && isspace((unsigned char)s[pos])) pos++;
+    size_t tokenLen;
+    if (s.compare(pos, 4, "true") == 0) tokenLen = 4;
+    else if (s.compare(pos, 5, "false") == 0) tokenLen = 5;
+    else return s;
+    bool cur = (tokenLen == 4);
+    if (cur == on) return s;
+    *changed = true;
+    return s.substr(0, pos) + (on ? "true" : "false") + s.substr(pos + tokenLen);
+}
+
+// ---- HTTP via WinINet
+
+class Http {
+  public:
+    bool Init() {
+        m_session = InternetOpenW(L"SonarManager/1.0", INTERNET_OPEN_TYPE_DIRECT,
+                                  nullptr, nullptr, 0);
+        return m_session != nullptr;
+    }
+    ~Http() {
+        if (m_session) InternetCloseHandle(m_session);
+    }
+
+    bool Get(uint16_t port, const std::string& path, std::string& body) {
+        return Request("GET", port, path, {}, &body);
+    }
+    bool Put(uint16_t port, const std::string& path) {
+        std::string body;
+        return Request("PUT", port, path, {}, &body);
+    }
+    bool PutJson(uint16_t port, const std::string& path,
+                 const std::string& payload) {
+        return Request("PUT", port, path, payload, nullptr);
+    }
+
+  private:
+    bool Request(const char* method, uint16_t port, const std::string& path,
+                 const std::string& payload, std::string* body) {
+        HINTERNET conn = InternetConnectW(
+            m_session, L"127.0.0.1", port, nullptr, nullptr,
+            INTERNET_SERVICE_HTTP, 0, 0);
+        if (!conn) return false;
+        std::wstring wpath = FromUtf8(path);
+        HINTERNET req = HttpOpenRequestW(conn, FromUtf8(method).c_str(),
+                                         wpath.c_str(), nullptr, nullptr,
+                                         nullptr,
+                                         INTERNET_FLAG_RELOAD |
+                                             INTERNET_FLAG_NO_CACHE_WRITE,
+                                         0);
+        bool ok = false;
+        if (req) {
+            DWORD timeout = kHttpTimeoutMs;
+            InternetSetOptionW(req, INTERNET_OPTION_SEND_TIMEOUT, &timeout,
+                               sizeof(timeout));
+            InternetSetOptionW(req, INTERNET_OPTION_RECEIVE_TIMEOUT, &timeout,
+                               sizeof(timeout));
+            const wchar_t* headers = payload.empty()
+                                         ? nullptr
+                                         : L"Content-Type: application/json\r\n";
+            BOOL sent = HttpSendRequestW(
+                req, headers,
+                headers ? (DWORD)-1 : 0,
+                payload.empty() ? nullptr
+                                : const_cast<char*>(payload.data()),
+                payload.empty() ? 0 : (DWORD)payload.size());
+            if (sent) {
+                char buffer[4096];
+                DWORD downloaded = 0;
+                std::string accumulated;
+                while (InternetReadFile(req, buffer, sizeof(buffer),
+                                        &downloaded) &&
+                       downloaded > 0) {
+                    accumulated.append(buffer, downloaded);
+                }
+                if (body) *body = std::move(accumulated);
+                ok = true;
+            }
+            InternetCloseHandle(req);
+        }
+        InternetCloseHandle(conn);
+        return ok;
+    }
+
+    HINTERNET m_session = nullptr;
+};
+
+// ---- Sonar port discovery
+
+std::vector<DWORD> SteelSeriesPids() {
+    std::vector<DWORD> pids;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return pids;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more;
+         more = Process32NextW(snapshot, &entry)) {
+        if (_wcsnicmp(entry.szExeFile, L"SteelSeriesSonar", 16) == 0) {
+            pids.push_back(entry.th32ProcessID);
+        }
+    }
+    CloseHandle(snapshot);
+    return pids;
+}
+
+bool ValidatePort(Http& http, uint16_t port) {
+    std::string body;
+    if (!http.Get(port, "/configs", body)) return false;
+    return body.size() > 2 && body[0] == '[' &&
+           body.find("\"virtualAudioDevice\"") != std::string::npos;
+}
+
+// Listens on IPv4 TCP for the given PIDs; returns candidate ports.
+std::vector<uint16_t> ListeningPorts(const std::vector<DWORD>& pids) {
+    std::vector<uint16_t> ports;
+    if (pids.empty()) return ports;
+    ULONG size = 0;
+    if (GetExtendedTcpTable(nullptr, &size, TRUE, AF_INET,
+                            TCP_TABLE_OWNER_PID_LISTENER, 0) !=
+        ERROR_INSUFFICIENT_BUFFER) {
+        return ports;
+    }
+    std::vector<BYTE> buffer(size);
+    auto table = (MIB_TCPTABLE_OWNER_PID*)buffer.data();
+    if (GetExtendedTcpTable(table, &size, TRUE, AF_INET,
+                            TCP_TABLE_OWNER_PID_LISTENER, 0) != NO_ERROR) {
+        return ports;
+    }
+    for (DWORD i = 0; i < table->dwNumEntries; i++) {
+        auto& row = table->table[i];
+        for (DWORD pid : pids) {
+            if (row.dwOwningPid == pid) {
+                uint16_t port = (uint16_t)((row.dwLocalPort >> 8) |
+                                           (row.dwLocalPort << 8));
+                ports.push_back(port);
+                break;
+            }
+        }
+    }
+    return ports;
+}
+
+bool DiscoverSonarPort(Http& http, uint16_t* port) {
+    auto pids = SteelSeriesPids();
+    if (pids.empty()) return false;
+    for (uint16_t candidate : ListeningPorts(pids)) {
+        if (ValidatePort(http, candidate)) {
+            *port = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+// ---- settings parsing
+
+struct Settings {
+    std::vector<Mapping> games;    // per-game rows from the Games list
+                                   // (exe empty = auto-match whitelist entry)
+    bool autoMatch = true;         // recognize games without explicit triggers
+    bool spatialAudio = false;     // force virtual surround on for applied presets
+    std::wstring spatialFormFactor = L"Headphone";  // Headphone/Speaker mode
+    int spatialImmersionDb = -6;   // reverbGainDB: -12 Performance .. 0 Immersion
+    int spatialDistancePercent = 100;  // inverted channel gain, Sonar UI style
+    int volumeBoostDb = 0;       // generalGain written to applied presets (0-12)
+    bool smartVolumeEnabled = false;   // smartVolume.enabled on applied presets
+    int smartVolumeLevelPercent = 0;   // smartVolume.volumeLevel as percent
+    bool micMuteEnabled = false;       // mute app sessions on Sonar's mic device
+    std::wstring defaultPreset;    // applied when no game is running
+    DWORD intervalMs = 5000;
+};
+
+Settings ReadSettings() {
+    Settings settings{};
+    for (int i = 0;; i++) {
+        wchar_t* presetPtr = const_cast<wchar_t*>(
+            Wh_GetStringSetting(L"games[%d].preset", i));
+        std::wstring preset = presetPtr ? presetPtr : L"";
+        if (presetPtr) Wh_FreeStringSetting(presetPtr);
+        wchar_t* procPtr = const_cast<wchar_t*>(
+            Wh_GetStringSetting(L"games[%d].process", i));
+        std::wstring process = procPtr ? procPtr : L"";
+        if (procPtr) Wh_FreeStringSetting(procPtr);
+        wchar_t* spatialPtr = const_cast<wchar_t*>(
+            Wh_GetStringSetting(L"games[%d].spatial", i));
+        std::wstring spatial = spatialPtr ? spatialPtr : L"";
+        if (spatialPtr) Wh_FreeStringSetting(spatialPtr);
+        wchar_t* boostPtr = const_cast<wchar_t*>(
+            Wh_GetStringSetting(L"games[%d].volumeBoostDb", i));
+        std::wstring volBoost = boostPtr ? boostPtr : L"";
+        if (boostPtr) Wh_FreeStringSetting(boostPtr);
+        wchar_t* smartVolPtr = const_cast<wchar_t*>(
+            Wh_GetStringSetting(L"games[%d].smartVolume", i));
+        std::wstring smartVol = smartVolPtr ? smartVolPtr : L"";
+        if (smartVolPtr) Wh_FreeStringSetting(smartVolPtr);
+        preset = Trim(preset);
+        process = Trim(process);
+        spatial = Trim(spatial);
+        volBoost = Trim(volBoost);
+        smartVol = Trim(smartVol);
+        if (_wcsicmp(spatial.c_str(), L"on") != 0 &&
+            _wcsicmp(spatial.c_str(), L"off") != 0) {
+            spatial.clear();  // anything else means "follow the global setting"
+        }
+        if (_wcsicmp(smartVol.c_str(), L"on") != 0 &&
+            _wcsicmp(smartVol.c_str(), L"off") != 0) {
+            smartVol.clear();  // anything else means "follow the global setting"
+        }
+        {  // volume boost must be a number in 0-12, otherwise follow global
+            bool numeric = !volBoost.empty();
+            for (wchar_t ch : volBoost) {
+                if (ch < L'0' || ch > L'9') numeric = false;
+            }
+            if (!numeric || (!volBoost.empty() && _wtoi(volBoost.c_str()) > 12)) {
+                volBoost.clear();
+            }
+        }
+        if (preset.empty() && process.empty() && spatial.empty() &&
+            volBoost.empty() && smartVol.empty()) break;  // end of array
+        if (!preset.empty()) {
+            settings.games.push_back({std::move(process), std::move(preset),
+                                      std::move(spatial), std::move(volBoost),
+                                      std::move(smartVol)});
+        } else {
+            settings.games.push_back(
+                {std::move(process), L"", std::move(spatial),
+                 std::move(volBoost), std::move(smartVol)});
+        }
+    }
+    PCWSTR autoMatch = Wh_GetStringSetting(L"generalSettings.autoMatch");
+    if (!autoMatch) autoMatch = Wh_GetStringSetting(L"autoMatch");  // old key
+    if (autoMatch) {
+        settings.autoMatch = _wcsicmp(autoMatch, L"false") != 0 &&
+                             wcscmp(autoMatch, L"0") != 0;
+        Wh_FreeStringSetting(autoMatch);
+    }
+    PCWSTR spatialAudio = Wh_GetStringSetting(L"spatialSettings.enabled");
+    if (spatialAudio) {
+        settings.spatialAudio = _wcsicmp(spatialAudio, L"false") != 0 &&
+                                wcscmp(spatialAudio, L"0") != 0;
+        Wh_FreeStringSetting(spatialAudio);
+    }
+    PCWSTR formFactor = Wh_GetStringSetting(L"spatialSettings.formFactor");
+    if (formFactor) {
+        std::wstring mode(formFactor);
+        Wh_FreeStringSetting(formFactor);
+        settings.spatialFormFactor =
+            _wcsicmp(mode.c_str(), L"Speaker") == 0 ? L"Speaker" : L"Headphone";
+    }
+    LONG immersionDb = Wh_GetIntSetting(L"spatialSettings.immersionDb");
+    if (immersionDb < -12) immersionDb = -12;
+    if (immersionDb > 0) immersionDb = 0;
+    settings.spatialImmersionDb = immersionDb;
+    LONG distancePct = Wh_GetIntSetting(L"spatialSettings.distancePercent");
+    if (distancePct < 0) distancePct = 0;
+    if (distancePct > 100) distancePct = 100;
+    settings.spatialDistancePercent = distancePct;
+    LONG boostDb = Wh_GetIntSetting(L"volumeSettings.volumeBoostDb");
+    if (boostDb < 0) boostDb = 0;
+    if (boostDb > 12) boostDb = 12;
+    settings.volumeBoostDb = boostDb;
+    PCWSTR smartVol = Wh_GetStringSetting(L"volumeSettings.smartVolumeEnabled");
+    if (smartVol) {
+        settings.smartVolumeEnabled = _wcsicmp(smartVol, L"false") != 0 &&
+                                      wcscmp(smartVol, L"0") != 0;
+        Wh_FreeStringSetting(smartVol);
+    }
+    LONG smartLevelPct = Wh_GetIntSetting(L"volumeSettings.smartVolumeLevelPercent");
+    if (smartLevelPct < 0) smartLevelPct = 0;
+    if (smartLevelPct > 100) smartLevelPct = 100;
+    settings.smartVolumeLevelPercent = smartLevelPct;
+    PCWSTR micMute = Wh_GetStringSetting(L"generalSettings.muteMicrophone");
+    if (!micMute) micMute = Wh_GetStringSetting(L"micSettings.muteMicrophone");  // old key
+    if (micMute) {
+        settings.micMuteEnabled = _wcsicmp(micMute, L"false") != 0 &&
+                                  wcscmp(micMute, L"0") != 0;
+        Wh_FreeStringSetting(micMute);
+    }
+    PCWSTR def = Wh_GetStringSetting(L"generalSettings.defaultPreset");
+    if (!def) def = Wh_GetStringSetting(L"defaultPreset");  // old key
+    if (def) {
+        settings.defaultPreset = Trim(std::wstring(def));
+        Wh_FreeStringSetting(def);
+    }
+    LONG interval = Wh_GetIntSetting(L"generalSettings.checkIntervalSeconds");
+    if (!interval) interval = Wh_GetIntSetting(L"checkIntervalSeconds");  // old key
+    settings.intervalMs = (DWORD)(interval * 1000);
+    if (settings.intervalMs < kMinIntervalMs) settings.intervalMs = kMinIntervalMs;
+    if (settings.intervalMs > kMaxIntervalMs) settings.intervalMs = kMaxIntervalMs;
+    return settings;
+}
+
+// ---- worker
+
+HANDLE g_stopEvent;
+HANDLE g_workerThread;
+
+// Fills the Games list and Default preset dropdowns with Sonar's current game
+// presets, so the UI offers a real choice instead of free text. Only rewritten
+// when the preset set actually changes.
+void RefreshGamePresetOptions(const std::vector<Preset>& presets) {
+    static std::vector<std::wstring> lastNames;
+    std::vector<std::wstring> names;
+    for (const auto& preset : presets) {
+        if (preset.device == "game") names.push_back(preset.name);
+    }
+    if (names == lastNames) return;  // unchanged since the previous refresh
+    lastNames = names;
+    Wh_ClearDynamicSelectOptions(L"games.preset");
+    for (const auto& name : names) {
+        Wh_SetDynamicSelectOption(L"games.preset", name.c_str(), name.c_str());
+    }
+    // Default preset dropdown: same list plus an explicit "none" entry.
+    Wh_ClearDynamicSelectOptions(L"generalSettings.defaultPreset");
+    for (const auto& name : names) {
+        Wh_SetDynamicSelectOption(L"generalSettings.defaultPreset", name.c_str(), name.c_str());
+    }
+    Wh_SetDynamicSelectOption(L"generalSettings.defaultPreset", L"", L"(None - leave Sonar untouched)");
+}
+
+bool FindGamePreset(const std::vector<Preset>& presets,
+                    const std::wstring& name, Preset* out) {
+    for (const auto& preset : presets) {
+        if (preset.device == "game" &&
+            _wcsicmp(preset.name.c_str(), name.c_str()) == 0) {
+            *out = preset;
+            return true;
+        }
+    }
+    return false;
+}
+
+// First mapping whose exe is running wins.
+bool MatchRunningGame(const std::vector<Mapping>& mappings, Mapping* out) {
+    if (mappings.empty()) return false;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    std::vector<std::wstring> names;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more;
+         more = Process32NextW(snapshot, &entry)) {
+        names.push_back(entry.szExeFile);
+    }
+    CloseHandle(snapshot);
+
+    for (const auto& mapping : mappings) {
+        for (const auto& name : names) {
+            if (_wcsicmp(name.c_str(), mapping.exe.c_str()) == 0) {
+                *out = mapping;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// ---- automatic game matching
+
+std::wstring NormalizeForMatch(const std::wstring& text) {
+    std::wstring result;
+    for (wchar_t ch : text) {
+        if (iswalnum(ch)) {
+            result.push_back((wchar_t)towlower(ch));
+        } else if (!result.empty() && result.back() != L' ') {
+            result.push_back(L' ');
+        }
+    }
+    while (!result.empty() && result.back() == L' ') result.pop_back();
+    return result;
+}
+
+bool IsGenericMatchWord(const std::wstring& word) {
+    static const wchar_t* kGeneric[] = {L"pro",   L"preset",  L"by",
+                                        L"the",   L"of",      L"and",
+                                        L"for",   L"with",    L"game",
+                                        L"gaming", L"edition", L"custom",
+                                        L"default", L"music",  L"movie",
+                                        L"audio", L"sound",   L"settings",
+                                        L"microsoft", L"windows", L"operating",
+                                        L"system", L"software", L"tools",
+                                        // common tech/english words that show up in
+                                        // process names and must not trigger matching
+                                        L"shell",  L"host",   L"time",
+                                        L"hallow", L"cross",  L"device",
+                                        L"resume", L"share",  L"client",
+                                        L"server", L"agent",  L"update",
+                                        L"center", L"control", L"panel"};
+    for (const wchar_t* generic : kGeneric) {
+        if (wcscmp(word.c_str(), generic) == 0) return true;
+    }
+    return false;
+}
+
+// Preset-name words that can identify a game (4+ chars, not generic).
+std::vector<std::wstring> PresetMatchWords(const std::wstring& normalizedName) {
+    std::vector<std::wstring> words;
+    size_t pos = 0;
+    while (pos < normalizedName.size()) {
+        size_t space = normalizedName.find(L' ', pos);
+        std::wstring word = normalizedName.substr(
+            pos, space == std::wstring::npos ? std::wstring::npos : space - pos);
+        if (space == std::wstring::npos) pos = normalizedName.size() + 1;
+        else pos = space + 1;
+        if (word.size() >= 4 && !IsGenericMatchWord(word)) words.push_back(word);
+    }
+    return words;
+}
+
+// Splits an identifier into lowercase word tokens: non-alphanumeric separators
+// and camelCase boundaries. Prevents fused names like "windhawk" from matching
+// the standalone word "hawk".
+std::vector<std::wstring> TokenizeIdentifier(const std::wstring& text) {
+    std::vector<std::wstring> tokens;
+    std::wstring token;
+    auto push = [&tokens, &token]() {
+        if (!token.empty()) {
+            std::wstring lower;
+            for (wchar_t ch : token) lower.push_back((wchar_t)towlower(ch));
+            tokens.push_back(lower);
+            token.clear();
+        }
+    };
+    for (wchar_t ch : text) {
+        if (!iswalnum(ch)) { push(); continue; }
+        // camelCase boundary: split before an uppercase char only when the
+        // token so far contains a lowercase letter — keeps ALL-CAPS names like
+        // "VALORANT" as one token instead of single letters.
+        bool hasLower = false;
+        for (wchar_t t : token) {
+            if (iswlower(t)) { hasLower = true; break; }
+        }
+        if (iswupper(ch) && !token.empty() && hasLower) push();
+        token.push_back(ch);
+    }
+    push();
+    return tokens;
+}
+
+// ProductName / FileDescription stored inside an exe file.
+void QueryVersionStrings(const std::wstring& exePath, std::wstring* product,
+                         std::wstring* description) {
+    DWORD dummy = 0;
+    DWORD len = GetFileVersionInfoSizeW(exePath.c_str(), &dummy);
+    if (len == 0) return;
+    std::vector<BYTE> buffer(len);
+    if (!GetFileVersionInfoW(exePath.c_str(), 0, len, buffer.data())) return;
+
+    LPVOID translation = nullptr;
+    UINT transLen = 0;
+    if (!VerQueryValueW(buffer.data(), L"\\VarFileInfo\\Translation",
+                        &translation, &transLen) ||
+        transLen < sizeof(WORD) * 2) {
+        return;
+    }
+    WORD lang = ((WORD*)translation)[0];
+    WORD codepage = ((WORD*)translation)[1];
+
+    auto query = [&](const wchar_t* field) -> std::wstring {
+        wchar_t sub[128];
+        swprintf_s(sub, L"\\StringFileInfo\\%04x%04x\\%s", lang, codepage, field);
+        LPVOID value = nullptr;
+        UINT vlen = 0;
+        if (VerQueryValueW(buffer.data(), sub, &value, &vlen) && vlen > 0 &&
+            value) {
+            return std::wstring((const wchar_t*)value);
+        }
+        return {};
+    };
+    *product = query(L"ProductName");
+    *description = query(L"FileDescription");
+}
+
+// Recognizes running games without explicit mappings: compares each process's
+// exe name and version-info product/description against Sonar game preset
+// names. When `presetWhitelist` is non-null, only those presets (by name) are
+// considered. Returns false when nothing matches or the best match is ambiguous.
+bool AutoMatchGame(const std::vector<Preset>& presets,
+                   std::map<std::wstring, std::wstring>& identityCache,
+                   const std::vector<std::wstring>* presetWhitelist,
+                   Preset* out) {
+    wchar_t windowsDir[MAX_PATH];
+    UINT dirLen = GetWindowsDirectoryW(windowsDir, MAX_PATH);
+
+    std::vector<std::wstring> candidates;       // exe name tokens (word matching)
+    std::vector<std::wstring> baseNames;        // full normalized exe names (exact)
+    std::vector<std::wstring> productCandidates;  // version info (exact match only)
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W entry{};
+        entry.dwSize = sizeof(entry);
+        for (BOOL more = Process32FirstW(snapshot, &entry); more;
+             more = Process32NextW(snapshot, &entry)) {
+            std::wstring exePath(entry.szExeFile);
+            HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,
+                                         FALSE, entry.th32ProcessID);
+            if (process) {
+                wchar_t buffer[MAX_PATH];
+                DWORD size = MAX_PATH;
+                if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
+                    exePath = buffer;
+                }
+                CloseHandle(process);
+            }
+            // Skip system binaries: they never carry game presets.
+            if (dirLen > 0 && _wcsnicmp(exePath.c_str(), windowsDir, dirLen) == 0) {
+                continue;
+            }
+
+            size_t slash = exePath.find_last_of(L"\\/");
+            std::wstring base =
+                slash == std::wstring::npos ? exePath : exePath.substr(slash + 1);
+            size_t dot = base.rfind(L'.');
+            if (dot != std::wstring::npos) base = base.substr(0, dot);
+
+            std::wstring normalizedBase = NormalizeForMatch(base);
+            if (!normalizedBase.empty()) baseNames.push_back(normalizedBase);
+            for (const auto& token : TokenizeIdentifier(base)) {
+                candidates.push_back(token);
+            }
+
+            auto cached = identityCache.find(exePath);
+            if (cached == identityCache.end()) {
+                std::wstring product, description;
+                QueryVersionStrings(exePath, &product, &description);
+                cached = identityCache
+                             .emplace(exePath, Trim(product + L" " + description))
+                             .first;
+            }
+            if (!cached->second.empty()) {
+                std::wstring normalizedProduct = NormalizeForMatch(cached->second);
+                if (!normalizedProduct.empty() &&
+                    normalizedProduct != normalizedBase) {
+                    productCandidates.push_back(normalizedProduct);
+                }
+            }
+        }
+        CloseHandle(snapshot);
+    }
+    if (candidates.empty() && productCandidates.empty()) return false;
+
+    int bestScore = 0;
+    std::string bestId;
+    bool ambiguous = false;
+    for (const auto& preset : presets) {
+        if (preset.device != "game") continue;
+        if (presetWhitelist) {
+            bool listed = false;
+            for (const auto& name : *presetWhitelist) {
+                if (_wcsicmp(name.c_str(), preset.name.c_str()) == 0) {
+                    listed = true;
+                    break;
+                }
+            }
+            if (!listed) continue;  // game not chosen in the per-game list
+        }
+        std::vector<std::wstring> words = PresetMatchWords(
+            NormalizeForMatch(preset.name));
+        if (words.empty()) continue;
+
+        int score = 0;
+        std::wstring normalizedPreset = NormalizeForMatch(preset.name);
+        // Full-name exact match (exe name or product name).
+        for (const auto& base : baseNames) {
+            if (!normalizedPreset.empty() && base == normalizedPreset) {
+                score = std::max(score, 10000 + (int)base.size());
+            }
+        }
+        for (const auto& product : productCandidates) {
+            if (!normalizedPreset.empty() && product == normalizedPreset) {
+                score = std::max(score, 10000 + (int)product.size());
+            }
+        }
+        // Whole-token match: a preset word must equal a token of the exe name.
+        for (const auto& word : words) {
+            if ((int)word.size() < 4) continue;
+            for (const auto& candidate : candidates) {
+                if (candidate == word) {
+                    score = std::max(score, (int)word.size() * 10);
+                }
+            }
+        }
+
+        if (score <= 0) continue;
+        if (score > bestScore) {
+            bestScore = score;
+            bestId = preset.id;
+            ambiguous = false;
+        } else if (score == bestScore && preset.id != bestId) {
+            ambiguous = true;  // two presets tie -> don't guess
+        }
+    }
+
+    if (ambiguous || bestScore <= 0) return false;
+    for (const auto& preset : presets) {
+        if (preset.id == bestId) {
+            *out = preset;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Writes Volume boost / Smart volume values into a preset object:
+// data.generalGain and data.smartVolume.enabled/.volumeLevel (stored 0-1).
+// `boostDb`/`smartEnabled` are the effective per-game or global values.
+// Returns true when written or nothing needed changing; false on failure.
+bool ApplyVolumeSettings(Http& http, uint16_t port,
+                         const std::string& configsJson,
+                         const Preset& target, const Settings& settings,
+                         int boostDb, bool smartEnabled) {
+    std::string obj;
+    if (!ExtractConfigObject(configsJson, target.id, &obj)) return false;
+    size_t dStart = 0, dEnd = 0;
+    if (!FindNestedObject(obj, 0, obj.size(), "data", &dStart, &dEnd)) {
+        return true;  // no editable data section — nothing to do
+    }
+
+    bool changed = false;
+
+    // Volume Boost Gain slider (Sonar: generalGain, 0-12 dB).
+    double curBoost = 0;
+    if (ReadNumericField(obj, dStart, dEnd, "generalGain", &curBoost)) {
+        if (fabs(curBoost - boostDb) > 0.05) {
+            obj = ReplaceNumericField(obj, dStart, dEnd, "generalGain",
+                                      boostDb);
+            changed = true;
+        }
+    }
+
+    // Smart volume on/off + level (Sonar stores the level as 0-1).
+    size_t sStart = 0, sEnd = 0;
+    if (FindNestedObject(obj, dStart, dEnd, "smartVolume", &sStart, &sEnd)) {
+        bool svChanged = false;
+        obj = ReplaceBoolField(obj, sStart, sEnd, "enabled",
+                               smartEnabled, &svChanged);
+        changed = changed || svChanged;
+        double wantLevel = settings.smartVolumeLevelPercent / 100.0;
+        double curLevel = 0;
+        if (ReadNumericField(obj, sStart, sEnd, "volumeLevel", &curLevel)) {
+            if (fabs(curLevel - wantLevel) > 0.005) {
+                obj = ReplaceNumericField(obj, sStart, sEnd, "volumeLevel",
+                                          wantLevel);
+                changed = true;
+            }
+        }
+    }
+
+    if (!changed) return true;
+    if (!http.PutJson(port, "/configs", obj)) {
+        Wh_Log(L"Failed to write volume settings for preset \"%s\"",
+               target.name.c_str());
+        return false;
+    }
+    Wh_Log(L"Volume settings applied to preset \"%s\" (boost %d dB, smart %s @ %d%%)",
+           target.name.c_str(), boostDb,
+           smartEnabled ? L"on" : L"off",
+           settings.smartVolumeLevelPercent);
+    return true;
+}
+
+// Ensures virtualSurroundState on a preset matches `on`, writing via
+// PUT /configs only when it or the spatial tuning differs. When turning on,
+// the global Headphone/Speaker mode and Immersion/Distance sliders are also
+// written into the preset (reverbGainDB + channel gains), exactly like
+// Sonar's own Spatial audio section does.
+// Returns true when applied or already OK.
+bool ApplySpatialAudio(Http& http, uint16_t port,
+                       const std::string& configsJson, const Preset& target,
+                       bool on, const Settings& settings) {
+    std::string obj;
+    if (!ExtractConfigObject(configsJson, target.id, &obj)) return false;
+    bool current = false;
+    if (!ReadSpatialState(obj, &current)) return false;  // no editable field
+
+    std::string updated = SetSpatialState(obj, on);
+    if (updated.empty()) return false;
+
+    bool needed = (current != on);
+    if (on) {
+        bool tuningChanged = false;
+        updated = ApplySpatialTuning(updated,
+                                     _wcsicmp(settings.spatialFormFactor.c_str(),
+                                              L"Speaker") != 0,
+                                     settings.spatialImmersionDb,
+                                     settings.spatialDistancePercent,
+                                     &tuningChanged);
+        needed = needed || tuningChanged;
+    }
+    if (!needed) return true;
+
+    if (!http.PutJson(port, "/configs", updated)) {
+        Wh_Log(L"Failed to write spatial audio (%s) for preset \"%s\"",
+               on ? L"on" : L"off", target.name.c_str());
+        return false;
+    }
+    Wh_Log(L"Spatial audio turned %s for preset \"%s\" (mode %s, immersion %d dB, distance %d%%)",
+           on ? L"ON" : L"OFF", target.name.c_str(),
+           settings.spatialFormFactor.c_str(),
+           settings.spatialImmersionDb, settings.spatialDistancePercent);
+    return true;
+}
+
+// ---- microphone mute via Windows Core Audio (per-app session muting)
+
+// "SteelSeries Sonar - Microphone" endpoint friendly name.
+constexpr PROPERTYKEY kPkeyDeviceFriendlyName = {
+    {0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}},
+    14};
+
+std::wstring ReadDeviceName(IMMDevice* device) {
+    ComPtr<IPropertyStore> store;
+    if (FAILED(device->OpenPropertyStore(STGM_READ, &store))) return {};
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    std::wstring text;
+    if (SUCCEEDED(store->GetValue(kPkeyDeviceFriendlyName, &value)) &&
+        value.vt == VT_LPWSTR && value.pwszVal) {
+        text = value.pwszVal;
+    }
+    PropVariantClear(&value);
+    return text;
+}
+
+bool ContainsCi(const std::wstring& haystack, const wchar_t* needle) {
+    for (size_t i = 0; i + wcslen(needle) <= haystack.size(); i++) {
+        size_t j = 0;
+        while (j < wcslen(needle) &&
+               towlower(haystack[i + j]) == towlower(needle[j])) {
+            j++;
+        }
+        if (j == wcslen(needle)) return true;
+    }
+    return false;
+}
+
+// Tracks which sessions this mod muted, so turning the setting off only
+// unmutes its own work and never touches a mute the user set.
+struct MicMuteState {
+    bool applied = false;                 // last state written to Sonar's mic
+    std::set<std::wstring> mutedSessions;  // session instance IDs we muted
+    int lastLoggedCount = -1;             // avoid repeating identical logs
+};
+
+// Base exe name (without extension) of a running process, e.g. "Discord".
+std::wstring GetProcessBaseName(DWORD pid) {
+    if (pid == 0) return {};
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return {};
+    wchar_t buffer[MAX_PATH];
+    DWORD size = MAX_PATH;
+    std::wstring result;
+    if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
+        std::wstring path(buffer, size);
+        size_t slash = path.find_last_of(L"\\/");
+        std::wstring base =
+            slash == std::wstring::npos ? path : path.substr(slash + 1);
+        size_t dot = base.rfind(L'.');
+        if (dot != std::wstring::npos) base = base.substr(0, dot);
+        result = base;
+    }
+    CloseHandle(process);
+    return result;
+}
+
+// True for Discord itself and its variants (PTB, Canary, ...).
+bool IsDiscordProcess(DWORD pid) {
+    std::wstring base = GetProcessBaseName(pid);
+    return _wcsnicmp(base.c_str(), L"discord", 7) == 0;
+}
+
+// Visits every app session (PID != 0) on capture endpoints whose name contains
+// needle. visit() gets the session control, its PID and instance ID.
+template <typename F>
+void ForEachMicSession(const wchar_t* needle, F&& visit) {
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
+        return;
+    }
+    ComPtr<IMMDeviceCollection> collection;
+    UINT count = 0;
+    if (FAILED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE,
+                                              &collection)) ||
+        FAILED(collection->GetCount(&count))) {
+        return;
+    }
+    for (UINT i = 0; i < count; i++) {
+        ComPtr<IMMDevice> device;
+        if (FAILED(collection->Item(i, &device))) continue;
+        std::wstring name = ReadDeviceName(device.Get());
+        if (!ContainsCi(name, needle)) continue;
+
+        ComPtr<IAudioSessionManager2> manager;
+        ComPtr<IAudioSessionEnumerator> sessions;
+        int sessionCount = 0;
+        if (FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL,
+                                    nullptr,
+                                    (void**)manager.GetAddressOf())) ||
+            FAILED(manager->GetSessionEnumerator(&sessions)) ||
+            FAILED(sessions->GetCount(&sessionCount))) {
+            continue;
+        }
+        for (int s = 0; s < sessionCount; s++) {
+            ComPtr<IAudioSessionControl> control;
+            ComPtr<IAudioSessionControl2> control2;
+            DWORD pid = 0;
+            if (FAILED(sessions->GetSession(s, &control)) ||
+                FAILED(control.As(&control2)) ||
+                FAILED(control2->GetProcessId(&pid)) || pid == 0) {
+                continue;
+            }
+            LPWSTR id = nullptr;
+            std::wstring instanceId;
+            if (SUCCEEDED(control2->GetSessionInstanceIdentifier(&id)) && id) {
+                instanceId = id;
+                CoTaskMemFree(id);
+            }
+            visit(device.Get(), name, control.Get(), pid, instanceId);
+        }
+    }
+}
+
+// Applies the mute/unmute setting. While muting, every pass picks up sessions
+// that started using the mic since; while unmuting, only sessions recorded in
+// state are touched. Logs only when something changed or the count moved.
+void ApplyMicMute(bool mute, MicMuteState& state) {
+    if (!mute && state.mutedSessions.empty()) {
+        state.applied = false;  // nothing this mod muted; stay idle
+        return;
+    }
+    int count = 0;
+    if (mute) {
+        ForEachMicSession(L"SteelSeries Sonar - Microphone",
+                          [&](IMMDevice*, const std::wstring&,
+                              IAudioSessionControl* control, DWORD pid,
+                              const std::wstring& instanceId) {
+            if (!IsDiscordProcess(pid)) return;  // Discord only
+            ComPtr<ISimpleAudioVolume> volume;
+            if (FAILED(control->QueryInterface(IID_PPV_ARGS(&volume)))) return;
+            BOOL muted = FALSE;
+            bool readable = SUCCEEDED(volume->GetMute(&muted));
+            if (!readable || !muted) {
+                // Record before muting so a crash still leaves a trace.
+                state.mutedSessions.insert(instanceId);
+                if (FAILED(volume->SetMute(TRUE, nullptr))) return;
+            } else if (!state.mutedSessions.count(instanceId)) {
+                return;  // user muted it themselves; leave theirs alone
+            }
+            count++;
+        });
+        state.applied = true;
+        if (count != state.lastLoggedCount) {
+            Wh_Log(L"Mic mute ON: %d Discord session(s) muted on Sonar's microphone",
+                   count);
+            state.lastLoggedCount = count;
+        }
+        return;
+    }
+
+    // Unmute only the sessions this mod muted.
+    ForEachMicSession(L"SteelSeries Sonar - Microphone",
+                      [&](IMMDevice*, const std::wstring&,
+                          IAudioSessionControl* control, DWORD pid,
+                          const std::wstring& instanceId) {
+        if (!state.mutedSessions.count(instanceId)) return;
+        ComPtr<ISimpleAudioVolume> volume;
+        if (FAILED(control->QueryInterface(IID_PPV_ARGS(&volume)))) return;
+        if (SUCCEEDED(volume->SetMute(FALSE, nullptr))) count++;
+    });
+    state.mutedSessions.clear();
+    state.applied = false;
+    Wh_Log(L"Mic mute OFF: %d Discord session(s) unmuted on Sonar's microphone",
+           count);
+    state.lastLoggedCount = -1;
+}
+
+DWORD WINAPI WorkerThread(LPVOID) {
+    Http http;
+    if (!http.Init()) {
+        Wh_Log(L"InternetOpen failed");
+        return 1;
+    }
+
+    // Core Audio (MTA) for the microphone mute feature. Not
+    // fatal: everything else keeps working without it.
+    bool comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
+    if (!comReady) {
+        Wh_Log(L"COM init failed; microphone mute will stay unavailable");
+    }
+    MicMuteState micState;
+
+    uint16_t port = 0;
+    bool portValid = false;
+    DWORD lastDiscoveryLog = 0;
+    std::wstring lastAppliedName;   // preset name currently believed active
+    std::wstring lastProblem;       // avoid repeating the same error log
+    std::map<std::wstring, std::wstring> identityCache;  // exe path -> version info
+
+    auto logProblem = [&](const std::wstring& problem) {
+        if (problem != lastProblem) {
+            Wh_Log(L"%s", problem.c_str());
+            lastProblem = problem;
+        }
+    };
+
+    // Fixed choices for the per-game Spatial audio dropdown.
+    Wh_ClearDynamicSelectOptions(L"games.spatial");
+    Wh_SetDynamicSelectOption(L"games.spatial", L"", L"Default (follow global)");
+    Wh_SetDynamicSelectOption(L"games.spatial", L"on", L"On");
+    Wh_SetDynamicSelectOption(L"games.spatial", L"off", L"Off");
+
+    // Fixed choices for the per-game Smart volume dropdown.
+    Wh_ClearDynamicSelectOptions(L"games.smartVolume");
+    Wh_SetDynamicSelectOption(L"games.smartVolume", L"", L"Default (follow global)");
+    Wh_SetDynamicSelectOption(L"games.smartVolume", L"on", L"On");
+    Wh_SetDynamicSelectOption(L"games.smartVolume", L"off", L"Off");
+
+    // Fixed choices for the global Headphone/Speaker spatial mode.
+    Wh_ClearDynamicSelectOptions(L"spatialSettings.formFactor");
+    Wh_SetDynamicSelectOption(L"spatialSettings.formFactor", L"Headphone", L"Headphone");
+    Wh_SetDynamicSelectOption(L"spatialSettings.formFactor", L"Speaker", L"Speaker");
+
+    while (WaitForSingleObject(g_stopEvent, 1000) == WAIT_TIMEOUT) {
+        Settings settings = ReadSettings();
+
+        // Microphone mute is pure Core Audio: works even without the Sonar API.
+        if (comReady) ApplyMicMute(settings.micMuteEnabled, micState);
+
+        if (!portValid) {
+            DWORD now = GetTickCount();
+            if (now - lastDiscoveryLog >= kDiscoveryLogCooldownMs ||
+                lastDiscoveryLog == 0) {
+                lastDiscoveryLog = now;
+            }
+            uint16_t found = 0;
+            if (DiscoverSonarPort(http, &found)) {
+                port = found;
+                portValid = true;
+                Wh_Log(L"Sonar API discovered on port %u", port);
+            } else {
+                logProblem(L"SteelSeries Sonar is not running or its API "
+                           L"could not be reached; will retry.");
+                continue;
+            }
+        }
+
+        std::string configsJson, selectedJson;
+        if (!http.Get(port, "/configs", configsJson) ||
+            !http.Get(port, "/configs/selected", selectedJson)) {
+            portValid = false;  // rediscover next tick
+            logProblem(L"Sonar API request failed; will rediscover.");
+            continue;
+        }
+        lastProblem.clear();
+
+        auto presets = ParseConfigs(configsJson);
+        RefreshGamePresetOptions(presets);  // keep the Games dropdown current
+        std::string currentGameId = ParseSelectedFor(selectedJson, "game");
+
+        // What should the game channel be right now?
+        Mapping match;
+        bool haveTarget = false;
+        std::wstring targetName;
+        Preset autoMatched{};
+
+        // Effective process mappings: Games list rows that name an explicit
+        // process trigger.
+        std::vector<Mapping> effectiveMappings;
+        for (const auto& entry : settings.games) {
+            if (!entry.exe.empty()) effectiveMappings.push_back(entry);
+        }
+
+        // Auto-match whitelist from Games list rows without a process trigger.
+        std::vector<std::wstring> whitelist;
+        for (const auto& entry : settings.games) {
+            if (entry.exe.empty() && !entry.preset.empty())
+                whitelist.push_back(entry.preset);
+        }
+
+        if (MatchRunningGame(effectiveMappings, &match)) {
+            haveTarget = true;
+            targetName = match.preset;
+        } else if (settings.autoMatch &&
+                   AutoMatchGame(presets, identityCache,
+                                 whitelist.empty() ? nullptr : &whitelist,
+                                 &autoMatched)) {
+            haveTarget = true;
+            Wh_Log(L"Auto-matched a running game to preset \"%s\"",
+                   autoMatched.name.c_str());
+        } else if (!settings.defaultPreset.empty()) {
+            haveTarget = true;
+            targetName = settings.defaultPreset;
+        }
+
+        if (!haveTarget) continue;
+
+        Preset target{};
+        bool targetFound = false;
+        if (!targetName.empty()) {
+            targetFound = FindGamePreset(presets, targetName, &target);
+        } else {
+            target = autoMatched;
+            targetFound = true;
+        }
+        if (!targetFound) {
+            logProblem(L"No game-channel preset named \"" + targetName +
+                       L"\" found in Sonar.");
+            continue;
+        }
+
+        // Spatial audio: a per-game override wins over the global setting.
+        bool haveSpatialOverride = false;
+        bool spatialOn = settings.spatialAudio;
+        for (const auto& entry : settings.games) {
+            if (!entry.spatial.empty() &&
+                _wcsicmp(entry.preset.c_str(), target.name.c_str()) == 0) {
+                spatialOn = (_wcsicmp(entry.spatial.c_str(), L"on") == 0);
+                haveSpatialOverride = true;
+                break;
+            }
+        }
+        if (haveSpatialOverride || spatialOn) {
+            ApplySpatialAudio(http, port, configsJson, target, spatialOn,
+                              settings);
+        }
+
+        // Volume boost / smart volume apply to every preset we switch to;
+        // a per-game override in the Games list wins over the global value.
+        int effBoostDb = settings.volumeBoostDb;
+        bool effSmartOn = settings.smartVolumeEnabled;
+        for (const auto& entry : settings.games) {
+            if (_wcsicmp(entry.preset.c_str(), target.name.c_str()) != 0) continue;
+            if (!entry.volBoost.empty()) effBoostDb = _wtoi(entry.volBoost.c_str());
+            if (!entry.smartVol.empty()) {
+                effSmartOn = (_wcsicmp(entry.smartVol.c_str(), L"on") == 0);
+            }
+        }
+        ApplyVolumeSettings(http, port, configsJson, target, settings,
+                            effBoostDb, effSmartOn);
+
+        std::wstring currentName;
+        for (const auto& preset : presets) {
+            if (preset.id == currentGameId) {
+                currentName = preset.name;
+                break;
+            }
+        }
+        if (_wcsicmp(currentName.c_str(), target.name.c_str()) == 0 &&
+            !lastAppliedName.empty()) {
+            continue;  // already on the right preset
+        }
+
+        char path[128];
+        snprintf(path, sizeof(path), "/configs/%s/select", target.id.c_str());
+        if (http.Put(port, path)) {
+            Wh_Log(L"Switched game channel to \"%s\" (%s)", target.name.c_str(),
+                   target.id.c_str());
+            lastAppliedName = target.name;
+        } else {
+            logProblem(L"Failed to switch Sonar preset to \"" + targetName +
+                       L"\"; will retry.");
+        }
+    }
+
+    // Unmute the sessions this mod muted itself before shutting down, so
+    // disabling/unloading the mod never leaves the mic stuck muted.
+    if (comReady) ApplyMicMute(false, micState);
+
+    if (comReady) CoUninitialize();
+    Wh_Log(L"Stopped");
+    return 0;
+}
+
+}  // namespace
+
+BOOL WhTool_ModInit() {
+    Wh_Log(L">");
+    g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent) {
+        Wh_Log(L"CreateEvent failed");
+        return FALSE;
+    }
+    g_workerThread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
+    if (!g_workerThread) {
+        Wh_Log(L"CreateThread failed");
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void WhTool_ModSettingsChanged() {}
+
+void WhTool_ModUninit() {
+    Wh_Log(L">");
+    SetEvent(g_stopEvent);
+    WaitForSingleObject(g_workerThread, 10 * 1000);
+    CloseHandle(g_workerThread);
+    CloseHandle(g_stopEvent);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod launcher boilerplate (dedicated process).
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 +
+                       (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") /
+                        sizeof(WCHAR)) -
+                   1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+    WhTool_ModUninit();
+    ExitProcess(0);
+}
