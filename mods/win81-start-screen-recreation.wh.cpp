@@ -10656,11 +10656,15 @@ static void MarkGroupSlot(std::vector<char>& occ, int cols, int rows,
                 occ[(size_t)(y + j) * (size_t)cols + (size_t)(x + i)] = 1;
 }
 
-static void ReserveManualGroupSlots(int start, int end, const int* cws, int cols, int rows,
-                                    std::vector<char>& occ, std::vector<char>& manualPlaced) {
+static void ReserveManualGroupSlots(int start, int end, const int* tiles, const int* cws,
+                                    int cols, int rows, std::vector<char>& occ,
+                                    std::vector<char>& manualPlaced,
+                                    int ignoreManualTile = -1) {
     for (int k = start; k < end; ++k) {
         manualPlaced[k] = 0;
-        const Tile& tile = g_tiles[g_order[k]];
+        const int tileIndex = tiles[k];
+        if (tileIndex == ignoreManualTile) continue;
+        const Tile& tile = g_tiles[tileIndex];
         const int x = tile.manualCellX, y = tile.manualCellY;
         const int aw = TileCellsW(cws[k]), ah = TileCellsH(cws[k]);
         if (x < 0 || y < 0 || x + aw > cols || y + ah > rows) continue;
@@ -10698,7 +10702,7 @@ static void NormalizeGroups() {
         std::fill(occ.begin(), occ.end(), (char)0);
         newNames.push_back(source >= 0 && source < (int)oldNames.size()
                                ? oldNames[source] : std::wstring());
-        ReserveManualGroupSlots(start, end, cws.data(), cols, rows, occ, manualPlaced);
+        ReserveManualGroupSlots(start, end, g_order, cws.data(), cols, rows, occ, manualPlaced);
         for (int k = start; k < end; ++k) {
             const int idx = g_order[k];
             const int aw = TileCellsW(cws[k]), ah = TileCellsH(cws[k]);
@@ -10711,7 +10715,7 @@ static void NormalizeGroups() {
                 cursor = 0;
                 std::fill(occ.begin(), occ.end(), (char)0);
                 newNames.push_back(std::wstring());
-                ReserveManualGroupSlots(k, end, cws.data(), cols, rows, occ, manualPlaced);
+                ReserveManualGroupSlots(k, end, g_order, cws.data(), cols, rows, occ, manualPlaced);
                 if (manualPlaced[k]) {
                     x = g_tiles[idx].manualCellX;
                     y = g_tiles[idx].manualCellY;
@@ -10732,7 +10736,8 @@ static void NormalizeGroups() {
     if ((int)g_groupNames.size() < g_groupCount) g_groupNames.resize(g_groupCount);
 }
 
-static void LayoutSlots(const int* cws, const int* groups, int n, float* xs, float* ys) {
+static void LayoutSlots(const int* tiles, const int* cws, const int* groups, int n,
+                        float* xs, float* ys, int ignoreManualTile = -1) {
     const int cols = GroupColumns() * 2, rows = GroupRows() * 2, pitch = GroupPitch();
     const int step = CellStep();
     std::vector<char> manualPlaced((size_t)n, 0);
@@ -10746,21 +10751,23 @@ static void LayoutSlots(const int* cws, const int* groups, int n, float* xs, flo
         ++block;
         int cursor = 0;
         std::fill(occ.begin(), occ.end(), (char)0);
-        ReserveManualGroupSlots(start, end, cws, cols, rows, occ, manualPlaced);
+        ReserveManualGroupSlots(start, end, tiles, cws, cols, rows, occ, manualPlaced,
+                                 ignoreManualTile);
         for (int k = start; k < end; ++k) {
             const int aw = TileCellsW(cws[k]), ah = TileCellsH(cws[k]);
             int x = 0, y = 0;
             if (manualPlaced[k]) {
-                const Tile& tile = g_tiles[g_order[k]];
+                const Tile& tile = g_tiles[tiles[k]];
                 x = tile.manualCellX;
                 y = tile.manualCellY;
             } else if (!FindGroupSlot(occ, cols, rows, aw, ah, cursor, &x, &y)) {
                 ++block;
                 cursor = 0;
                 std::fill(occ.begin(), occ.end(), (char)0);
-                ReserveManualGroupSlots(k, end, cws, cols, rows, occ, manualPlaced);
+                ReserveManualGroupSlots(k, end, tiles, cws, cols, rows, occ, manualPlaced,
+                                         ignoreManualTile);
                 if (manualPlaced[k]) {
-                    const Tile& tile = g_tiles[g_order[k]];
+                    const Tile& tile = g_tiles[tiles[k]];
                     x = tile.manualCellX;
                     y = tile.manualCellY;
                 } else if (!FindGroupSlot(occ, cols, rows, aw, ah, 0, &x, &y)) {
@@ -10784,7 +10791,7 @@ static void Relayout(bool animate) {
     for (int k = 0; k < g_orderCount; ++k) {
         int i = g_order[k]; cws[k] = g_tiles[i].cw; groups[k] = g_tileGroup[i];
     }
-    LayoutSlots(cws, groups, g_orderCount, xs, ys);
+    LayoutSlots(g_order, cws, groups, g_orderCount, xs, ys);
     // LayoutSlots reserves manual cells before filling the remaining space automatically.
     for (int k = 0; k < g_orderCount; ++k) {
         Tile& t = g_tiles[g_order[k]];
@@ -12205,14 +12212,15 @@ static void UpdateDrag(int mx, int my, bool dropping = false) {
             if (j != cur && abs(j-nearestPos) > 2 && j != n-1) continue;
             if ((j > 0 && g_tileGroup[others[j - 1]] > destination) ||
                 (j < on && g_tileGroup[others[j]] < destination)) continue;
-            int cws[MAX_TILES], groups[MAX_TILES], m = 0;
+            int tiles[MAX_TILES], cws[MAX_TILES], groups[MAX_TILES], m = 0;
             for (int k = 0; k < n; ++k) {
                 int i = k == j ? g_dragIdx : others[k < j ? k : k - 1];
+                tiles[m] = i;
                 cws[m] = g_tiles[i].cw;
                 groups[m++] = k == j ? destination : g_tileGroup[i];
             }
             float xs[MAX_TILES], ys[MAX_TILES];
-            LayoutSlots(cws, groups, n, xs, ys);
+            LayoutSlots(tiles, cws, groups, n, xs, ys, g_dragIdx);
             float dx = xs[j] + w * 0.5f - cx, dy = ys[j] + th * 0.5f - cy;
             float dist = dx * dx + dy * dy;
             if (dist < bestD) { bestD = dist; bestJ = j; }
