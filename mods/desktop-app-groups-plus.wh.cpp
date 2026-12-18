@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.1
+// @version         1.0.2
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -818,21 +818,21 @@ Source code, 7-language documentation, screenshots and the standalone installer:
   $name:uk-UA: "Зберігати дані груп у їхніх папках (для синхронізації)"
   $name:zh-CN: "将组数据保存在组文件夹中（用于同步）"
   $name:zh-TW: "將群組資料保存在群組資料夾中（用於同步）"
-  $description: "Off (recommended): each group's app order, its own settings and its group status are kept in Windhawk's storage on this PC. On: they're kept in the hidden desktop.ini file inside each group instead, so they go with the folder when your desktop is synced (for example by OneDrive), copied or backed up, and the folders are still groups on another PC or after reinstalling the mod. Side effects of turning it on: the mod writes to that file every time you rearrange a group or change its settings, so syncing services upload it again each time; and the data stays in the folders if you uninstall the mod. Changing this moves your existing groups' data over."
-  $description:de-DE: "Aus (empfohlen): Reihenfolge, eigene Einstellungen und Gruppenstatus jeder Gruppe werden im Windhawk-Speicher auf diesem PC abgelegt. Ein: Sie werden stattdessen in der versteckten Datei desktop.ini in jeder Gruppe gespeichert. So wandern sie mit dem Ordner, wenn der Desktop synchronisiert (etwa mit OneDrive), kopiert oder gesichert wird, und die Ordner bleiben auch auf einem anderen PC oder nach einer Neuinstallation des Mods Gruppen. Nebenwirkungen: Der Mod schreibt bei jedem Umordnen oder Ändern der Einstellungen in diese Datei, sodass Synchronisierungsdienste sie jedes Mal neu hochladen; und die Daten bleiben nach dem Deinstallieren des Mods in den Ordnern. Beim Umschalten werden die Daten vorhandener Gruppen übertragen."
-  $description:es-ES: "Desactivado (recomendado): el orden, la configuración propia y el estado de grupo de cada grupo se guardan en el almacenamiento de Windhawk en este PC. Activado: se guardan en el archivo oculto desktop.ini de cada grupo, de modo que viajan con la carpeta cuando el escritorio se sincroniza (por ejemplo con OneDrive), se copia o se respalda, y las carpetas siguen siendo grupos en otro PC o tras reinstalar el mod. Efectos al activarlo: el mod escribe en ese archivo cada vez que reorganizas un grupo o cambias su configuración, por lo que los servicios de sincronización lo vuelven a subir cada vez; y los datos permanecen en las carpetas si desinstalas el mod. Al cambiar esta opción se trasladan los datos de los grupos existentes."
-  $description:fr-FR: "Désactivé (recommandé) : l'ordre, les paramètres propres et le statut de groupe de chaque groupe sont conservés dans le stockage de Windhawk sur ce PC. Activé : ils sont conservés dans le fichier caché desktop.ini de chaque groupe, et suivent donc le dossier quand le bureau est synchronisé (par exemple avec OneDrive), copié ou sauvegardé ; les dossiers restent des groupes sur un autre PC ou après réinstallation du mod. Effets secondaires : le mod écrit dans ce fichier chaque fois que vous réorganisez un groupe ou changez ses paramètres, si bien que les services de synchronisation le renvoient à chaque fois ; et les données restent dans les dossiers si vous désinstallez le mod. Changer ce réglage déplace les données des groupes existants."
-  $description:it-IT: "Disattivato (consigliato): l'ordine, le impostazioni proprie e lo stato di gruppo di ogni gruppo sono conservati nell'archivio di Windhawk su questo PC. Attivato: sono conservati nel file nascosto desktop.ini di ogni gruppo, quindi seguono la cartella quando il desktop viene sincronizzato (ad esempio con OneDrive), copiato o salvato, e le cartelle restano gruppi su un altro PC o dopo aver reinstallato la mod. Effetti collaterali: la mod scrive in quel file ogni volta che riordini un gruppo o ne cambi le impostazioni, quindi i servizi di sincronizzazione lo ricaricano ogni volta; e i dati restano nelle cartelle se disinstalli la mod. Cambiando questa opzione i dati dei gruppi esistenti vengono spostati."
-  $description:ja-JP: "オフ (推奨): 各グループの並び順、独自の設定、グループであることは、この PC の Windhawk のストレージに保存されます。オン: 代わりに各グループ内の隠しファイル desktop.ini に保存されるため、デスクトップを同期 (OneDrive など)、コピー、バックアップしたときにフォルダーと一緒に移動し、別の PC や mod の再インストール後もグループのままになります。オンにした場合の影響: グループを並べ替えたり設定を変えたりするたびに mod がこのファイルに書き込むため、同期サービスが毎回アップロードし直します。また、mod をアンインストールしてもデータはフォルダーに残ります。この設定を変えると、既存のグループのデータが移動されます。"
-  $description:ko-KR: "끔(권장): 각 그룹의 앱 순서, 자체 설정, 그룹 여부는 이 PC의 Windhawk 저장소에 보관됩니다. 켬: 대신 각 그룹 안의 숨김 파일 desktop.ini에 보관되므로, 바탕 화면을 동기화(예: OneDrive), 복사, 백업할 때 폴더와 함께 이동하고 다른 PC나 모드를 다시 설치한 뒤에도 그룹으로 남습니다. 켰을 때의 부작용: 그룹을 다시 정렬하거나 설정을 바꿀 때마다 모드가 이 파일에 쓰므로 동기화 서비스가 매번 다시 업로드합니다. 또한 모드를 제거해도 데이터가 폴더에 남습니다. 이 설정을 바꾸면 기존 그룹의 데이터가 옮겨집니다."
-  $description:nl-NL: "Uit (aanbevolen): de volgorde, eigen instellingen en groepsstatus van elke groep worden bewaard in de opslag van Windhawk op deze pc. Aan: ze worden in plaats daarvan bewaard in het verborgen bestand desktop.ini in elke groep, zodat ze met de map meegaan als je bureaublad wordt gesynchroniseerd (bijvoorbeeld met OneDrive), gekopieerd of geback-upt, en de mappen ook op een andere pc of na het opnieuw installeren van de mod groepen blijven. Bijwerkingen: de mod schrijft naar dat bestand telkens als je een groep herschikt of de instellingen wijzigt, dus synchronisatiediensten uploaden het elke keer opnieuw; en de gegevens blijven in de mappen als je de mod verwijdert. Als je dit wijzigt, worden de gegevens van bestaande groepen overgezet."
-  $description:pl-PL: "Wyłączone (zalecane): kolejność, własne ustawienia i status grupy są przechowywane w magazynie Windhawk na tym komputerze. Włączone: są przechowywane w ukrytym pliku desktop.ini w każdej grupie, więc przenoszą się z folderem, gdy pulpit jest synchronizowany (np. przez OneDrive), kopiowany lub archiwizowany, a foldery pozostają grupami na innym komputerze lub po ponownej instalacji moda. Skutki uboczne: mod zapisuje ten plik przy każdej zmianie kolejności lub ustawień grupy, więc usługi synchronizacji za każdym razem wysyłają go ponownie; a dane zostają w folderach po odinstalowaniu moda. Zmiana tej opcji przenosi dane istniejących grup."
-  $description:pt-BR: "Desativado (recomendado): a ordem, as configurações próprias e o status de grupo de cada grupo ficam no armazenamento do Windhawk neste PC. Ativado: ficam no arquivo oculto desktop.ini dentro de cada grupo, então acompanham a pasta quando a área de trabalho é sincronizada (por exemplo pelo OneDrive), copiada ou salva em backup, e as pastas continuam sendo grupos em outro PC ou depois de reinstalar o mod. Efeitos colaterais: o mod grava nesse arquivo toda vez que você reorganiza um grupo ou muda as configurações dele, então os serviços de sincronização o enviam de novo a cada vez; e os dados ficam nas pastas se você desinstalar o mod. Mudar esta opção transfere os dados dos grupos existentes."
-  $description:ru-RU: "Выключено (рекомендуется): порядок, собственные настройки и признак группы хранятся в хранилище Windhawk на этом ПК. Включено: они хранятся в скрытом файле desktop.ini внутри каждой группы, поэтому переносятся вместе с папкой при синхронизации рабочего стола (например, через OneDrive), копировании или резервном копировании, и папки остаются группами на другом ПК или после переустановки мода. Побочные эффекты: мод записывает этот файл при каждом изменении порядка или настроек группы, поэтому службы синхронизации каждый раз загружают его заново; а данные остаются в папках после удаления мода. При изменении этого параметра данные существующих групп переносятся."
-  $description:tr-TR: "Kapalı (önerilir): her grubun uygulama sırası, kendi ayarları ve grup durumu bu bilgisayardaki Windhawk depolamasında tutulur. Açık: bunun yerine her grubun içindeki gizli desktop.ini dosyasında tutulur; böylece masaüstünüz eşitlendiğinde (örneğin OneDrive ile), kopyalandığında veya yedeklendiğinde klasörle birlikte taşınır ve klasörler başka bir bilgisayarda ya da modu yeniden yükledikten sonra da grup olarak kalır. Yan etkileri: bir grubu her yeniden düzenlediğinizde veya ayarlarını değiştirdiğinizde mod bu dosyaya yazar, bu yüzden eşitleme hizmetleri onu her seferinde yeniden yükler; ayrıca modu kaldırsanız da veriler klasörlerde kalır. Bu ayarı değiştirmek mevcut grupların verilerini taşır."
-  $description:uk-UA: "Вимкнено (рекомендовано): порядок, власні налаштування й ознака групи зберігаються в сховищі Windhawk на цьому ПК. Увімкнено: вони зберігаються в прихованому файлі desktop.ini всередині кожної групи, тому переносяться разом із папкою під час синхронізації робочого столу (наприклад, через OneDrive), копіювання чи резервного копіювання, і папки лишаються групами на іншому ПК або після перевстановлення мода. Побічні ефекти: мод записує цей файл щоразу, коли ви змінюєте порядок чи налаштування групи, тож служби синхронізації щоразу завантажують його знову; а дані лишаються в папках після видалення мода. Зміна цього параметра переносить дані наявних груп."
-  $description:zh-CN: "关闭（推荐）：每个组的应用顺序、自身设置和组状态保存在此电脑上的 Windhawk 存储中。开启：改为保存在每个组内的隐藏文件 desktop.ini 中，因此在桌面同步（例如通过 OneDrive）、复制或备份时会随文件夹一起移动，并且在另一台电脑上或重新安装本模组后，这些文件夹仍然是组。开启后的副作用：每次重新排列组或更改其设置时，模组都会写入该文件，因此同步服务每次都会重新上传；卸载模组后数据也会留在文件夹中。更改此设置会迁移现有组的数据。"
-  $description:zh-TW: "關閉（建議）：每個群組的應用程式順序、自身設定和群組狀態保存在這台電腦的 Windhawk 儲存空間中。開啟：改為保存在每個群組內的隱藏檔案 desktop.ini 中，因此在桌面同步（例如透過 OneDrive）、複製或備份時會隨資料夾一起移動，而且在另一台電腦上或重新安裝此模組後，這些資料夾仍然是群組。開啟後的副作用：每次重新排列群組或變更其設定時，模組都會寫入該檔案，因此同步服務每次都會重新上傳；解除安裝模組後資料也會留在資料夾中。變更此設定會移轉現有群組的資料。"
+  $description: "Off (recommended): each group's app order, its own settings and its group status are kept in Windhawk's storage on this PC. On: they're kept in the hidden desktop.ini file inside each group folder instead, so they travel with the folder if you copy, back up or sync the groups folder yourself (for example DesktopAppGroups in LocalAppData), and the folders are still recognized as groups after reinstalling the mod. Side effects of turning it on: the mod writes to that file every time you rearrange a group or change its settings, so syncing services upload it again each time; and the data stays in the folders if you uninstall the mod. Changing this moves your existing groups' data over."
+  $description:de-DE: "Aus (empfohlen): Reihenfolge, eigene Einstellungen und Gruppenstatus jeder Gruppe werden im Windhawk-Speicher auf diesem PC abgelegt. Ein: Sie werden stattdessen in der versteckten Datei desktop.ini im Ordner jeder Gruppe gespeichert. So wandern sie mit dem Ordner, wenn du den Gruppenordner selbst kopierst, sicherst oder synchronisierst (z. B. DesktopAppGroups in LocalAppData), und die Ordner werden nach einer Neuinstallation des Mods weiterhin als Gruppen erkannt. Nebenwirkungen: Der Mod schreibt bei jedem Umordnen oder Ändern der Einstellungen in diese Datei, sodass Synchronisierungsdienste sie jedes Mal neu hochladen; und die Daten bleiben nach dem Deinstallieren des Mods in den Ordnern. Beim Umschalten werden die Daten vorhandener Gruppen übertragen."
+  $description:es-ES: "Desactivado (recomendado): el orden, la configuración propia y el estado de grupo de cada grupo se guardan en el almacenamiento de Windhawk en este PC. Activado: se guardan en el archivo oculto desktop.ini dentro de la carpeta de cada grupo, de modo que viajan con la carpeta si copias, respaldas o sincronizas tú mismo la carpeta de grupos (por ejemplo, DesktopAppGroups en LocalAppData), y las carpetas siguen reconociéndose como grupos tras reinstalar el mod. Efectos al activarlo: el mod escribe en ese archivo cada vez que reorganizas un grupo o cambias su configuración, por lo que los servicios de sincronización lo vuelven a subir cada vez; y los datos permanecen en las carpetas si desinstalas el mod. Al cambiar esta opción se trasladan los datos de los grupos existentes."
+  $description:fr-FR: "Désactivé (recommandé) : l'ordre, les paramètres propres et le statut de groupe de chaque groupe sont conservés dans le stockage de Windhawk sur ce PC. Activé : ils sont conservés dans le fichier caché desktop.ini du dossier de chaque groupe, et suivent donc le dossier si vous copiez, sauvegardez ou synchronisez vous-même le dossier des groupes (par exemple DesktopAppGroups dans LocalAppData) ; les dossiers restent reconnus comme groupes après réinstallation du mod. Effets secondaires : le mod écrit dans ce fichier chaque fois que vous réorganisez un groupe ou changez ses paramètres, si bien que les services de synchronisation le renvoient à chaque fois ; et les données restent dans les dossiers si vous désinstallez le mod. Changer ce réglage déplace les données des groupes existants."
+  $description:it-IT: "Disattivato (consigliato): l'ordine, le impostazioni proprie e lo stato di gruppo di ogni gruppo sono conservati nell'archivio di Windhawk su questo PC. Attivato: sono conservati nel file nascosto desktop.ini nella cartella di ogni gruppo, quindi seguono la cartella se copi, salvi o sincronizzi tu stesso la cartella dei gruppi (ad esempio DesktopAppGroups in LocalAppData), e le cartelle restano riconosciute come gruppi dopo aver reinstallato la mod. Effetti collaterali: la mod scrive in quel file ogni volta che riordini un gruppo o ne cambi le impostazioni, quindi i servizi di sincronizzazione lo ricaricano ogni volta; e i dati restano nelle cartelle se disinstalli la mod. Cambiando questa opzione i dati dei gruppi esistenti vengono spostati."
+  $description:ja-JP: "オフ (推奨): 各グループの並び順、独自の設定、グループであることは、この PC の Windhawk のストレージに保存されます。オン: 代わりに各グループのフォルダー内の隠しファイル desktop.ini に保存されるため、グループ フォルダー (LocalAppData の DesktopAppGroups など) を自分でコピー、バックアップ、同期したときにフォルダーと一緒に移動し、mod の再インストール後もグループとして認識されます。オンにした場合の影響: グループを並べ替えたり設定を変えたりするたびに mod がこのファイルに書き込むため、同期サービスが毎回アップロードし直します。また、mod をアンインストールしてもデータはフォルダーに残ります。この設定を変えると、既存のグループのデータが移動されます。"
+  $description:ko-KR: "끔(권장): 각 그룹의 앱 순서, 자체 설정, 그룹 여부는 이 PC의 Windhawk 저장소에 보관됩니다. 켬: 대신 각 그룹 폴더 안의 숨김 파일 desktop.ini에 보관되므로, 그룹 폴더(LocalAppData의 DesktopAppGroups 등)를 직접 복사, 백업, 동기화할 때 폴더와 함께 이동하고 모드를 다시 설치한 뒤에도 그룹으로 인식됩니다. 켰을 때의 부작용: 그룹을 다시 정렬하거나 설정을 바꿀 때마다 모드가 이 파일에 쓰므로 동기화 서비스가 매번 다시 업로드합니다. 또한 모드를 제거해도 데이터가 폴더에 남습니다. 이 설정을 바꾸면 기존 그룹의 데이터가 옮겨집니다."
+  $description:nl-NL: "Uit (aanbevolen): de volgorde, eigen instellingen en groepsstatus van elke groep worden bewaard in de opslag van Windhawk op deze pc. Aan: ze worden in plaats daarvan bewaard in het verborgen bestand desktop.ini in de map van elke groep, zodat ze met de map meegaan als je de groepenmap zelf kopieert, back-upt of synchroniseert (bijvoorbeeld DesktopAppGroups in LocalAppData), en de mappen na het opnieuw installeren van de mod nog steeds als groepen worden herkend. Bijwerkingen: de mod schrijft naar dat bestand telkens als je een groep herschikt of de instellingen wijzigt, dus synchronisatiediensten uploaden het elke keer opnieuw; en de gegevens blijven in de mappen als je de mod verwijdert. Als je dit wijzigt, worden de gegevens van bestaande groepen overgezet."
+  $description:pl-PL: "Wyłączone (zalecane): kolejność, własne ustawienia i status grupy są przechowywane w magazynie Windhawk na tym komputerze. Włączone: są przechowywane w ukrytym pliku desktop.ini w folderze każdej grupy, więc przenoszą się z folderem, gdy samodzielnie skopiujesz, zarchiwizujesz lub zsynchronizujesz folder grup (np. DesktopAppGroups w LocalAppData), a foldery nadal są rozpoznawane jako grupy po ponownej instalacji moda. Skutki uboczne: mod zapisuje ten plik przy każdej zmianie kolejności lub ustawień grupy, więc usługi synchronizacji za każdym razem wysyłają go ponownie; a dane zostają w folderach po odinstalowaniu moda. Zmiana tej opcji przenosi dane istniejących grup."
+  $description:pt-BR: "Desativado (recomendado): a ordem, as configurações próprias e o status de grupo de cada grupo ficam no armazenamento do Windhawk neste PC. Ativado: ficam no arquivo oculto desktop.ini dentro da pasta de cada grupo, então acompanham a pasta se você mesmo copiar, fizer backup ou sincronizar a pasta de grupos (por exemplo, DesktopAppGroups em LocalAppData), e as pastas continuam sendo reconhecidas como grupos após reinstalar o mod. Efeitos colaterais: o mod grava nesse arquivo toda vez que você reorganiza um grupo ou muda as configurações dele, então os serviços de sincronização o enviam de novo a cada vez; e os dados ficam nas pastas se você desinstalar o mod. Mudar esta opção transfere os dados dos grupos existentes."
+  $description:ru-RU: "Выключено (рекомендуется): порядок приложений, собственные настройки и признак группы хранятся в хранилище Windhawk на этом ПК. Включено: они хранятся в скрытом файле desktop.ini внутри папки каждой группы, поэтому переносятся вместе с папкой, если вы копируете, резервируете или синхронизируете папку групп сами (например, DesktopAppGroups в LocalAppData), и папки по-прежнему распознаются как группы после переустановки мода. Побочные эффекты: мод записывает этот файл при каждом изменении порядка или настроек группы, поэтому службы синхронизации загружают его заново; данные остаются в папках после удаления мода. При изменении параметра данные существующих групп переносятся."
+  $description:tr-TR: "Kapalı (önerilir): her grubun uygulama sırası, kendi ayarları ve grup durumu bu bilgisayardaki Windhawk depolamasında tutulur. Açık: bunun yerine her grubun klasöründeki gizli desktop.ini dosyasında tutulur; böylece grup klasörünü kendiniz kopyalar, yedekler veya eşitlerseniz (örneğin LocalAppData içindeki DesktopAppGroups) klasörle birlikte taşınır ve modu yeniden yükledikten sonra da klasörler grup olarak tanınır. Yan etkileri: bir grubu her yeniden düzenlediğinizde veya ayarlarını değiştirdiğinizde mod bu dosyaya yazar, bu yüzden eşitleme hizmetleri onu her seferinde yeniden yükler; ayrıca modu kaldırsanız da veriler klasörlerde kalır. Bu ayarı değiştirmek mevcut grupların verilerini taşır."
+  $description:uk-UA: "Вимкнено (рекомендовано): порядок, власні налаштування й ознака групи зберігаються в сховищі Windhawk на цьому ПК. Увімкнено: вони зберігаються в прихованому файлі desktop.ini у папці кожної групи, тому переносяться разом із папкою, якщо ви самі копіюєте, резервуєте чи синхронізуєте папку груп (наприклад, DesktopAppGroups у LocalAppData), і папки й надалі розпізнаються як групи після перевстановлення мода. Побічні ефекти: мод записує цей файл щоразу, коли ви змінюєте порядок чи налаштування групи, тож служби синхронізації щоразу завантажують його знову; а дані лишаються в папках після видалення мода. Зміна цього параметра переносить дані наявних груп."
+  $description:zh-CN: "关闭（推荐）：每个组的应用顺序、自身设置和组状态保存在此电脑上的 Windhawk 存储中。开启：改为保存在每个组文件夹内的隐藏文件 desktop.ini 中，因此当你自行复制、备份或同步分组文件夹（例如 LocalAppData 中的 DesktopAppGroups）时，这些数据会随文件夹一起移动，并且在重新安装本模组后文件夹仍会被识别为组。开启后的副作用：每次重新排列组或更改其设置时，模组都会写入该文件，因此同步服务每次都会重新上传；卸载模组后数据也会留在文件夹中。更改此设置会迁移现有组的数据。"
+  $description:zh-TW: "關閉（建議）：每個群組的應用程式順序、自身設定和群組狀態保存在這台電腦的 Windhawk 儲存空間中。開啟：改為保存在每個群組資料夾內的隱藏檔案 desktop.ini 中，因此當你自行複製、備份或同步群組資料夾（例如 LocalAppData 中的 DesktopAppGroups）時，這些資料會隨資料夾一起移動，而且在重新安裝此模組後資料夾仍會被辨識為群組。開啟後的副作用：每次重新排列群組或變更其設定時，模組都會寫入該檔案，因此同步服務每次都會重新上傳；解除安裝模組後資料也會留在資料夾中。變更此設定會移轉現有群組的資料。"
 */
 // ==/WindhawkModSettings==
 
@@ -3432,6 +3432,11 @@ DataPlace PlaceForData(const std::wstring& id, bool isGroup) {
 // other place. Each value is copied first, and only removed from the old
 // place once it's safely saved in the new one.
 void MoveGroupData(const std::wstring& folderPath, const std::wstring& id, bool isGroup) {
+    if (!isGroup) {
+        // Other folders' data lives only in Windhawk's storage; never touch
+        // their desktop.ini (it may belong to another mod or app).
+        return;
+    }
     DataPlace place = PlaceForData(id, isGroup);
     if (place == DataPlace::Nowhere) {
         return;
@@ -3485,22 +3490,10 @@ void MoveGroupData(const std::wstring& folderPath, const std::wstring& id, bool 
     }
 }
 
-// Reads one value of a group's data ("" if it has none).
-std::wstring ReadGroupValue(const std::wstring& folderPath, PCWSTR name) {
-    std::wstring id = GroupIdOf(folderPath);
-    std::wstring value;
-    if (!id.empty() && GetStoredGroupValue(id, name, &value)) {
-        return value;
-    }
-    return ReadGroupIniValue(folderPath, kGroupIniSection, name);
-}
-
 std::wstring GetGroupsRootPath();
 
-bool IsGroupFolder(const std::wstring& folderPath) {
-    // Only folders that live directly in this mod's groups root are groups.
-    // Ordinary desktop folders - including groups made by the original
-    // Desktop App Groups mod - are left alone.
+// True if `folderPath` is a folder directly inside this mod's groups root.
+bool IsInGroupsRoot(const std::wstring& folderPath) {
     std::wstring root = GetGroupsRootPath();
     if (root.size() >= 2 && (root.back() == L'\\' || root.back() == L'/')) {
         root.pop_back();
@@ -3515,10 +3508,30 @@ bool IsGroupFolder(const std::wstring& folderPath) {
     if (separator != L'\\' && separator != L'/') {
         return false;
     }
-    if (folderPath.find_first_of(L"\\/", root.size() + 1) != std::wstring::npos) {
-        return false;  // A nested folder inside a group, not a group itself.
+    return folderPath.find_first_of(L"\\/", root.size() + 1) == std::wstring::npos;
+}
+
+// Reads one value of a group's data ("" if it has none). Only folders inside
+// the groups root read desktop.ini; for other folders (e.g. groups made by
+// the original Desktop App Groups mod, or plain folders) their desktop.ini is
+// left untouched and ignored here.
+std::wstring ReadGroupValue(const std::wstring& folderPath, PCWSTR name) {
+    std::wstring id = GroupIdOf(folderPath);
+    std::wstring value;
+    if (!id.empty() && GetStoredGroupValue(id, name, &value)) {
+        return value;
     }
-    return ReadGroupValue(folderPath, L"IsGroup") == L"1";
+    if (IsInGroupsRoot(folderPath)) {
+        return ReadGroupIniValue(folderPath, kGroupIniSection, name);
+    }
+    return L"";
+}
+
+bool IsGroupFolder(const std::wstring& folderPath) {
+    // Only folders that live directly in this mod's groups root are groups.
+    // Ordinary desktop folders - including groups made by the original
+    // Desktop App Groups mod - are left alone.
+    return IsInGroupsRoot(folderPath) && ReadGroupValue(folderPath, L"IsGroup") == L"1";
 }
 
 // Sets (or, with nullptr, removes) one value of a group's (or other
