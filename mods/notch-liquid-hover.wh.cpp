@@ -156,7 +156,6 @@ Without it this mod does nothing: it looks for the theme's notch shape and stays
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -628,7 +627,7 @@ void Flatten(Surface& surface) {
 // under the hovered icon, stretches up on a neck, settles into the preview's shape with its feet flowing
 // into the bar, stretches sideways when the preview moves to another icon, and sinks back at the end.
 // Windows keeps moving the preview's content (title and picture); this follows it. This section is
-// plain arithmetic with no Windows types, so tests/goo_logic_test.cpp can run and draw it on its own.
+// plain arithmetic with no Windows types.
 //
 // Layout px throughout. x runs along the taskbar window from its left edge; y runs down from the
 // notch's flat top, so everything above the bar has a negative y.
@@ -970,7 +969,7 @@ struct Tracking {
 };
 Tracking g_tracking;
 // [[clang::no_destroy]]: when Explorer itself exits, destructors of globals run on another thread after the
-// taskbar's thread is gone. These three hold a XAML object and windows; unloading releases them instead.
+// taskbar's thread is gone. This one holds a XAML object; unloading releases it instead.
 [[clang::no_destroy]] winrt::Windows::Foundation::IInspectable g_trayHandler{nullptr};
 
 std::atomic<bool> g_taskbarViewDllLoaded{false};
@@ -1138,8 +1137,8 @@ private:
     int rows_ = 0;
     bool shown_ = false;
 };
-[[clang::no_destroy]] Overlay g_overlay;
-[[clang::no_destroy]] Overlay g_previewOverlay;        // the liquid body of the window preview
+Overlay g_overlay;
+Overlay g_previewOverlay;        // the liquid body of the window preview
 
 // Draws, for both surfaces, what stands above the taskbar window's top edge. The curve is the one
 // Advance() gave the XAML outline, sampled once per screen column.
@@ -2421,7 +2420,7 @@ HMODULE GetTaskbarViewModuleHandle() {
 }
 
 bool HookTaskbarViewDllSymbols(HMODULE module) {
-    // Taskbar.View.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerMoved(void *))"},
