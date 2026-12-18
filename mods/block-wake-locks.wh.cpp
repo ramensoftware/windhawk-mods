@@ -1,13 +1,16 @@
 // ==WindhawkMod==
 // @id              block-wake-locks
 // @name            Block Wake Locks
-// @description     Prevent apps from blocking display off or system sleep via wake locks, with per-flag, battery-only, background-only, and process filters
+// @description     Prevent apps from blocking display off or system sleep via wake locks, with per-flag, battery-only, and background-only filters
 // @version         1.0.0
 // @author          Dingtaiqi
 // @github          https://github.com/Dingtaiqi
 // @include         *
 // @exclude         windhawk.exe
 // @exclude         windhawk-mod.exe
+// @exclude         vlc.exe
+// @exclude         mpv.exe
+// @exclude         obs64.exe
 // @license         MIT
 // @compilerOptions -luser32
 // ==/WindhawkMod==
@@ -29,16 +32,26 @@ without requiring elevated `powercfg /requestsoverride` commands.
 - **Per-type wake-lock control**: Independently block display wake locks
   (`ES_DISPLAY_REQUIRED` / `PowerRequestDisplayRequired`), system sleep wake
   locks (`ES_SYSTEM_REQUIRED` / `PowerRequestSystemRequired`), Modern Standby
-  execution requests (`PowerRequestExecutionRequired`), and away mode requests
-  (`ES_AWAYMODE_REQUIRED` / `PowerRequestAwayModeRequired`).
+  execution requests (`PowerRequestExecutionRequired`, which also implies
+  `PowerRequestSystemRequired` on PCs without Modern Standby), and away mode
+  requests (`ES_AWAYMODE_REQUIRED` / `PowerRequestAwayModeRequired`).
 - **Battery-only mode**: Optionally block wake locks only while running on
   battery power and allow normal behavior when plugged into AC power.
 - **Background-only mode**: Optionally allow an app to keep the display or
   system awake while one of its windows is in the foreground, while blocking
   wake locks requested in the background.
-- **Process inclusion or exclusion list**: Match apps by executable name
-  (e.g. `chrome.exe`), full path, or `*` / `?` wildcards.
 - **Live settings reload**: Changes apply immediately without restarting apps.
+
+## Process targeting
+
+Common media players and screen recorders (`vlc.exe`, `mpv.exe`, `obs64.exe`)
+are excluded by default.
+
+To customize which applications are targeted, open the mod's **Advanced** tab
+in Windhawk and configure **Custom process exclusion list** (to allow specific
+apps) or **Custom process inclusion list** (to target only specific apps).
+Using Windhawk's inclusion/exclusion lists prevents the mod from loading into
+excluded processes at all.
 
 ## How it works
 
@@ -59,8 +72,6 @@ fallback to `kernel32.dll`):
 - Kernel-level driver wake locks (such as active audio streams or hardware
   devices) are managed outside user-mode processes and are not affected by this
   mod.
-- To reduce overhead, you can also configure Windhawk's built-in process
-  inclusion/exclusion lists in the mod's **Advanced** tab.
 */
 // ==/WindhawkModReadme==
 
@@ -80,8 +91,9 @@ fallback to `kernel32.dll`):
   $name: Block Modern Standby execution wake locks
   $description: >-
     Also block PowerRequestExecutionRequired, which prevents process suspension
-    on Modern Standby systems. Disabled by default to avoid interrupting
-    background audio or downloads.
+    on Modern Standby systems. On PCs without Modern Standby (traditional S3
+    sleep), PowerRequestExecutionRequired implies PowerRequestSystemRequired.
+    Disabled by default to avoid interrupting background audio or downloads.
 - blockAwayModeWakeLocks: false
   $name: Block away mode wake locks
   $description: >-
@@ -96,33 +108,15 @@ fallback to `kernel32.dll`):
   $description: >-
     Allow an app to request wake locks while one of its windows is in the
     foreground, and block wake locks requested while it is in the background.
-- processFilterMode: exclude
-  $name: Process filter mode
-  $description: >-
-    Choose whether the process list acts as an exclusion list or an inclusion
-    list.
-  $options:
-  - exclude: Block all apps except the process list
-  - include: Block only apps in the process list
-- processList:
-  - vlc.exe
-  - mpv.exe
-  - obs64.exe
-  $name: Process list
-  $description: >-
-    Executable file names (e.g. chrome.exe, discord.exe) or full paths,
-    matched case-insensitively. Supports * and ? wildcards.
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
 #include <windows.h>
 
 #include <atomic>
 #include <cstdint>
-#include <cwctype>
 #include <functional>
-#include <string>
-#include <string_view>
 #include <unordered_map>
 
 namespace {
@@ -133,15 +127,13 @@ constexpr uint32_t kFlagBlockExecution = 1u << 2;
 constexpr uint32_t kFlagBlockAwayMode = 1u << 3;
 constexpr uint32_t kFlagOnlyOnBattery = 1u << 4;
 constexpr uint32_t kFlagOnlyWhenBackground = 1u << 5;
-constexpr uint32_t kFlagProcessTargeted = 1u << 6;
 
-constexpr int kMaxProcessListEntries = 4096;
+constexpr uint32_t kAnyBlockMask = kFlagBlockDisplay | kFlagBlockSystem |
+                                   kFlagBlockExecution | kFlagBlockAwayMode;
+
 constexpr size_t kMaxTrackedPowerRequests = 4096;
 
 std::atomic<uint32_t> g_configFlags{0};
-
-std::wstring g_processPathLower;
-std::wstring g_processNameLower;
 
 struct PowerRequestKey {
     HANDLE handle;
@@ -175,101 +167,6 @@ class LastErrorGuard {
     DWORD m_lastError;
 };
 
-std::wstring NormalizePathLower(std::wstring_view input) {
-    size_t start = 0;
-    while (start < input.size() && std::iswspace(input[start])) {
-        start++;
-    }
-
-    size_t end = input.size();
-    while (end > start && std::iswspace(input[end - 1])) {
-        end--;
-    }
-
-    std::wstring result;
-    result.reserve(end - start);
-    for (size_t i = start; i < end; i++) {
-        wchar_t ch = input[i];
-        if (ch == L'/') {
-            ch = L'\\';
-        }
-        result.push_back(static_cast<wchar_t>(std::towlower(ch)));
-    }
-    return result;
-}
-
-bool WildcardMatch(std::wstring_view pattern, std::wstring_view text) {
-    size_t p = 0;
-    size_t t = 0;
-    size_t starIdx = std::wstring_view::npos;
-    size_t matchIdx = 0;
-
-    while (t < text.size()) {
-        if (p < pattern.size() &&
-            (pattern[p] == L'?' || pattern[p] == text[t])) {
-            p++;
-            t++;
-        } else if (p < pattern.size() && pattern[p] == L'*') {
-            starIdx = p;
-            matchIdx = t;
-            p++;
-        } else if (starIdx != std::wstring_view::npos) {
-            p = starIdx + 1;
-            matchIdx++;
-            t = matchIdx;
-        } else {
-            return false;
-        }
-    }
-
-    while (p < pattern.size() && pattern[p] == L'*') {
-        p++;
-    }
-
-    return p == pattern.size();
-}
-
-void InitCurrentProcessInfo() {
-    std::wstring path(MAX_PATH, L'\0');
-    for (;;) {
-        DWORD len = GetModuleFileNameW(nullptr, path.data(),
-                                       static_cast<DWORD>(path.size()));
-        if (len == 0) {
-            return;
-        }
-        if (len < path.size()) {
-            path.resize(len);
-            break;
-        }
-        if (path.size() >= 32768) {
-            path.resize(len);
-            break;
-        }
-        path.resize(path.size() * 2);
-    }
-
-    g_processPathLower = NormalizePathLower(path);
-    size_t slash = g_processPathLower.find_last_of(L'\\');
-    if (slash != std::wstring::npos) {
-        g_processNameLower = g_processPathLower.substr(slash + 1);
-    } else {
-        g_processNameLower = g_processPathLower;
-    }
-}
-
-bool MatchesCurrentProcess(std::wstring_view rawPattern) {
-    std::wstring pattern = NormalizePathLower(rawPattern);
-    if (pattern.empty()) {
-        return false;
-    }
-
-    if (pattern.find(L'\\') != std::wstring::npos) {
-        return WildcardMatch(pattern, g_processPathLower);
-    }
-
-    return WildcardMatch(pattern, g_processNameLower);
-}
-
 void LoadSettings() {
     uint32_t flags = 0;
     if (Wh_GetIntSetting(L"blockDisplayWakeLocks") != 0) {
@@ -291,38 +188,11 @@ void LoadSettings() {
         flags |= kFlagOnlyWhenBackground;
     }
 
-    PCWSTR filterMode = Wh_GetStringSetting(L"processFilterMode");
-    bool includeMode = filterMode && wcscmp(filterMode, L"include") == 0;
-    Wh_FreeStringSetting(filterMode);
-
-    bool matchedList = false;
-    for (int i = 0; i < kMaxProcessListEntries; i++) {
-        PCWSTR entry = Wh_GetStringSetting(L"processList[%d]", i);
-        bool empty = !entry || !*entry;
-        if (!empty && !matchedList && MatchesCurrentProcess(entry)) {
-            matchedList = true;
-        }
-        Wh_FreeStringSetting(entry);
-        if (empty) {
-            break;
-        }
-    }
-
-    bool processTargeted = includeMode ? matchedList : !matchedList;
-    if (processTargeted) {
-        flags |= kFlagProcessTargeted;
-    }
-
     g_configFlags.store(flags, std::memory_order_release);
-    Wh_Log(L"Loaded settings for %s: flags=0x%02X targeted=%d",
-           g_processNameLower.c_str(), flags, processTargeted ? 1 : 0);
+    Wh_Log(L"Loaded settings: flags=0x%02X", flags);
 }
 
 bool ShouldBlockNow(uint32_t cfg) {
-    if ((cfg & kFlagProcessTargeted) == 0) {
-        return false;
-    }
-
     if (cfg & kFlagOnlyOnBattery) {
         SYSTEM_POWER_STATUS sps{};
         if (!GetSystemPowerStatus(&sps) || sps.ACLineStatus != 0) {
@@ -491,16 +361,16 @@ BOOL WINAPI PowerClearRequest_Hook(HANDLE PowerRequest,
     return PowerClearRequest_Original(PowerRequest, RequestType);
 }
 
-void* FindKernelExport(const char* exportName) {
+template <typename T>
+T FindKernelExport(const char* exportName) {
     for (const wchar_t* moduleName : {L"kernelbase.dll", L"kernel32.dll"}) {
         HMODULE module = GetModuleHandleW(moduleName);
         if (!module) {
             continue;
         }
-        void* addr =
-            reinterpret_cast<void*>(GetProcAddress(module, exportName));
-        if (addr) {
-            return addr;
+        FARPROC proc = GetProcAddress(module, exportName);
+        if (proc) {
+            return reinterpret_cast<T>(reinterpret_cast<void*>(proc));
         }
     }
     return nullptr;
@@ -511,18 +381,23 @@ void* FindKernelExport(const char* exportName) {
 BOOL Wh_ModInit() {
     Wh_Log(L"Init");
 
-    InitCurrentProcessInfo();
     LoadSettings();
+
+    if ((g_configFlags.load(std::memory_order_relaxed) & kAnyBlockMask) == 0) {
+        Wh_Log(
+            L"All wake-lock block toggles are disabled; skipping hook "
+            L"installation");
+        return FALSE;
+    }
 
     bool hookedAny = false;
 
-    void* pSetThreadExecutionState =
-        FindKernelExport("SetThreadExecutionState");
+    auto pSetThreadExecutionState =
+        FindKernelExport<SetThreadExecutionState_t>("SetThreadExecutionState");
     if (pSetThreadExecutionState) {
-        if (Wh_SetFunctionHook(
-                pSetThreadExecutionState,
-                reinterpret_cast<void*>(SetThreadExecutionState_Hook),
-                reinterpret_cast<void**>(&SetThreadExecutionState_Original))) {
+        if (WindhawkUtils::SetFunctionHook(pSetThreadExecutionState,
+                                           SetThreadExecutionState_Hook,
+                                           &SetThreadExecutionState_Original)) {
             hookedAny = true;
         } else {
             Wh_Log(L"Failed to hook SetThreadExecutionState");
@@ -531,28 +406,27 @@ BOOL Wh_ModInit() {
         Wh_Log(L"SetThreadExecutionState export not found");
     }
 
-    void* pPowerSetRequest = FindKernelExport("PowerSetRequest");
-    void* pPowerClearRequest = FindKernelExport("PowerClearRequest");
-    void* pPowerCreateRequest = FindKernelExport("PowerCreateRequest");
+    auto pPowerSetRequest =
+        FindKernelExport<PowerSetRequest_t>("PowerSetRequest");
+    auto pPowerClearRequest =
+        FindKernelExport<PowerClearRequest_t>("PowerClearRequest");
+    auto pPowerCreateRequest =
+        FindKernelExport<PowerCreateRequest_t>("PowerCreateRequest");
 
     if (pPowerSetRequest && pPowerClearRequest) {
         // Hook PowerClearRequest first so PowerSetRequest is never hooked
         // without its matching clear hook.
-        if (Wh_SetFunctionHook(
-                pPowerClearRequest,
-                reinterpret_cast<void*>(PowerClearRequest_Hook),
-                reinterpret_cast<void**>(&PowerClearRequest_Original))) {
-            if (Wh_SetFunctionHook(
-                    pPowerSetRequest,
-                    reinterpret_cast<void*>(PowerSetRequest_Hook),
-                    reinterpret_cast<void**>(&PowerSetRequest_Original))) {
+        if (WindhawkUtils::SetFunctionHook(pPowerClearRequest,
+                                           PowerClearRequest_Hook,
+                                           &PowerClearRequest_Original)) {
+            if (WindhawkUtils::SetFunctionHook(pPowerSetRequest,
+                                               PowerSetRequest_Hook,
+                                               &PowerSetRequest_Original)) {
                 hookedAny = true;
                 if (pPowerCreateRequest) {
-                    if (!Wh_SetFunctionHook(
-                            pPowerCreateRequest,
-                            reinterpret_cast<void*>(PowerCreateRequest_Hook),
-                            reinterpret_cast<void**>(
-                                &PowerCreateRequest_Original))) {
+                    if (!WindhawkUtils::SetFunctionHook(
+                            pPowerCreateRequest, PowerCreateRequest_Hook,
+                            &PowerCreateRequest_Original)) {
                         Wh_Log(L"Failed to hook PowerCreateRequest");
                     }
                 }
