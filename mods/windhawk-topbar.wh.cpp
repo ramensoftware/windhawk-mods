@@ -1,6 +1,6 @@
 // ==WindhawkMod==
-// @id              windhawk-topbar-beta
-// @name            Top Bar for Windows Beta
+// @id              windhawk-topbar
+// @name            Top Bar for Windows
 // @donateUrl       https://www.patreon.com/WasiXGamer/join
 // @description     A working Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
 // @version         1.5.1
