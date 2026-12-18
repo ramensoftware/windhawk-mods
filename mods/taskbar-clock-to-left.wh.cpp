@@ -2,7 +2,7 @@
 // @id              taskbar-clock-to-left
 // @name            Taskbar Clock to Left
 // @description     Move the native Windows 11 clock/notification button to a separate tray on the left
-// @version         2.3.20
+// @version         2.3.21
 // @author          pleromyst
 // @github          https://github.com/pleromyst
 // @license         GPL-3.0
@@ -29,9 +29,9 @@ secondary taskbar is present, all clocks stay in their native positions.
 - Uses the measured positions of Start, search, Task View, Widgets, apps and
   other taskbar buttons to avoid overlap. This includes a Start button fixed
   to the left by another mod.
-- Uses existing empty space. If placement is unsafe or cannot be verified,
-  restores the clock to its native position without pushing other buttons.
-- Windows lays out centered apps using the remaining native tray width.
+- Automatically reserves space for the clock when apps crowd a centered,
+  full-width taskbar. Windows can shrink app buttons or move them to overflow.
+  If the layout cannot be verified, the clock can still return to the right.
 - Supports one/two text lines. Three or more lines and content exceeding the
   taskbar window fall back; clipping caused only by a short theme box is allowed.
 - Measures nested text formatting and keeps the left tray through brief text
@@ -55,6 +55,7 @@ by [m417z](https://github.com/m417z).
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cwchar>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -103,6 +104,8 @@ struct SystemButtonLayout {
 struct FlowElementLayout {
     uintptr_t identity;
     HorizontalBounds bounds;
+    winrt::hstring observedClass;
+    std::optional<HorizontalBounds> slot;
 };
 
 struct TaskbarElementSample {
@@ -200,31 +203,17 @@ struct ClockTrayRetryKey {
     bool operator==(const ClockTrayRetryKey&) const = default;
 };
 
-struct ClockTrayCounters {
-    uint64_t signals{}, metricReads{}, layoutReads{}, marginWrites{};
-    uint64_t attachments{}, restorations{}, nativeAttempts{}, unchangedMetrics{};
-};
-ClockTrayCounters g_clockTrayCounters;
-
-void LogClockTrayCounters() {
-    Wh_Log(L"[clock-tray] counters signals=%llu metrics=%llu layouts=%llu margins=%llu attaches=%llu restores=%llu attempts=%llu unchanged=%llu",
-        g_clockTrayCounters.signals, g_clockTrayCounters.metricReads, g_clockTrayCounters.layoutReads,
-        g_clockTrayCounters.marginWrites, g_clockTrayCounters.attachments, g_clockTrayCounters.restorations,
-        g_clockTrayCounters.nativeAttempts, g_clockTrayCounters.unchangedMetrics);
-}
-
 struct ClockTrayRuntime {
     ClockTrayState state{ClockTrayState::Disabled};
     ClockTrayReason reason{ClockTrayReason::None};
     // Bumped whenever queued work must be discarded: reload, unload, or an
     // element replacement seen by the dispatcher.
     uint64_t generation{1};
-    bool reportedInGeneration{};
-    bool rootWaitReported{};
     // Compare only inputs sampled in the native position. Our own migration
     // changes the tray extent and must not count as newly available space.
     std::optional<ClockTrayRetryKey> lastNativeAttempt;
     bool lastAttemptTooNarrow{};
+    unsigned startupChecks{};
     winrt::weak_ref<FrameworkElement> clock;
 };
 
@@ -243,8 +232,6 @@ void SetClockTrayResult(ClockTrayState state, ClockTrayReason reason) {
 
 void InvalidateClockTrayWork(ClockTrayReason reason, ClockTrayState state) {
     g_clockTray.generation++;
-    g_clockTray.reportedInGeneration = false;
-    g_clockTray.rootWaitReported = false;
     g_clockTray.clock = {};
     g_clockTray.reason = reason;
     g_clockTray.state = state;
@@ -276,6 +263,28 @@ struct ClockTrayPlan {
     double hostLeft{};
     double hostWidth{};
     HorizontalBounds visible{};
+};
+
+struct TaskbarLoad {
+    int items{}, apps{};
+    bool operator==(const TaskbarLoad&) const = default;
+};
+
+TaskbarLoad ReadTaskbarLoad(int items, const LeftHostLayoutSnapshot& s) {
+    int apps = 0;
+    for (const auto& item : s.flowElements) {
+        if (item.observedClass == L"Taskbar.TaskListButton") ++apps;
+    }
+    return {items, apps};
+}
+
+struct AnchorSample {
+    double left, protect, width, scale;
+    void* layout;
+    uintptr_t repeater;
+    unsigned attempt;
+    std::vector<SystemButtonLayout> buttons;
+    TaskbarLoad load;
 };
 
 struct ClockTrayLayoutStamp {
@@ -340,8 +349,10 @@ struct ClockTrayPlacement {
     ClockTrayPlan plan;
     Controls::ColumnDefinition nativeColumn{nullptr};
     uint64_t arrangeWaitStart{};
+    uint64_t nativeSettleUntil{};
     std::optional<uint64_t> metricsWaitStart;
     DispatcherTimer arrangeDeadline{nullptr};
+    unsigned anchorAttempt{}, anchorRetries{};
     std::optional<winrt::event_token> arrangeDeadlineToken;
     std::optional<winrt::event_token> clockLoadedToken;
 };
@@ -350,6 +361,50 @@ struct ClockTrayPlacement {
 [[clang::no_destroy]] std::optional<ClockTrayPlacement> g_clockTrayPlacement;
 bool g_clockTrayWorkActive{};
 std::atomic<bool> g_clockTrayCleanupPending{};
+// Access the reservation only on the clock UI thread. Hold the layout
+// interface while limiting it so its address cannot be reused by a replacement.
+struct ClockReservation {
+    winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides owner{nullptr};
+    winrt::weak_ref<FrameworkElement> repeater;
+    std::vector<SystemButtonLayout> buttons;
+    uint64_t generation{};
+    double width{}, protect{}, scale{};
+    int sourceCount{};
+    void* base{};
+    bool pending{}, arranged{}, invalid{}, verified{};
+    PCWSTR sampling{};
+    uint64_t started{};
+    std::optional<uint64_t> safeSince;
+    bool releasing{}, naturalMeasured{};
+    double naturalDesired{};
+    bool previewVisible{}, previewBlocked{};
+    unsigned releaseRetries{}, verifyRetries{};
+    bool enterRechecked{};
+    uintptr_t startId{};
+    bool startReported{};
+    TaskbarLoad lastRecheck;
+};
+// ReleaseMeasure and FinishRelease clear the strong layout reference on the
+// taskbar thread. Never let CRT teardown release it on the unloading thread.
+[[clang::no_destroy]] ClockReservation g_reserve;
+bool g_trialSpent;
+TaskbarLoad g_trialLoad;
+bool g_visibilityRetryUsed;
+bool g_releaseRecovery;
+std::atomic<bool> g_measureReady;
+
+void ReleaseMeasure(PCWSTR why) noexcept {
+    if (!g_reserve.owner) return;
+    auto old = std::move(g_reserve);
+    g_reserve = {};
+    Wh_Log(L"[reserve] release reason=%s limit=%.2f", why, old.width - old.protect);
+    try {
+        if (auto rep = old.repeater.get(); rep && rep.IsLoaded()) rep.InvalidateMeasure();
+    } catch (...) {
+        Wh_Log(L"[reserve] release invalidate failed hr=%08X", winrt::to_hresult());
+    }
+}
+
 
 struct ClockTrayWorkScope {
     bool previous{g_clockTrayWorkActive};
@@ -358,12 +413,12 @@ struct ClockTrayWorkScope {
 };
 
 // Defined with the layout code below; declared here for the dispatcher.
-bool TryAttachClockTray(FrameworkElement clock);
+bool TryAttachClockTray(FrameworkElement clock, const AnchorSample* anchor = nullptr);
 void UpdateClockTrayPlacement();
 void RestoreClockTray(ClockTrayReason reason);
 void EnsureClockTrayRetry(FrameworkElement clock);
 void ProcessClockTrayChanges(uint64_t generation);
-bool ClearClockTrayMetricHooks();
+bool ClearClockTrayMetricHooks(bool rebind = false);
 bool ClockTrayWorkIsCurrent(uint64_t generation);
 
 HWND FindExplorerTaskbarByClass(PCWSTR className) {
@@ -384,11 +439,10 @@ bool ClockTrayDisplayIsSupported() {
 }
 
 void ResetClockTrayForSession() {
+    g_clockTray.startupChecks = 0;
+    g_trialSpent = g_releaseRecovery = false;
     g_clockTray.clock = {};
-    g_clockTray.reportedInGeneration = false;
-    g_clockTray.rootWaitReported = false;
     g_clockTray.lastNativeAttempt.reset();
-    g_clockTrayCounters = {};
     g_clockTray.generation++;
     if (g_clockTrayCleanupPending) {
         SetClockTrayResult(ClockTrayState::Restoring,
@@ -399,15 +453,9 @@ void ResetClockTrayForSession() {
     g_clockTrayPlacement.emplace();
     g_clockTray.reason = ClockTrayReason::None;
     g_clockTray.state = ClockTrayState::AwaitingLayout;
-    Wh_Log(L"[clock-tray] session state=%s reason=%s generation=%llu",
-           ClockTrayStateName(g_clockTray.state),
-           ClockTrayReasonName(g_clockTray.reason),
-           static_cast<unsigned long long>(g_clockTray.generation));
 }
 
-// The enabled mod owns the clock. This path attaches one
-// container and mirrors the native tray background; it never pushes the app
-// row. A placement that does not fit is dropped, not forced.
+// Keep the dedicated host. Only the matching native measure pass may be limited.
 void QueueClockTrayUpdate(FrameworkElement clock) {
     if (!clock || g_clockTrayWorkActive ||
         !ClockTrayWorkIsCurrent(g_clockTray.generation)) {
@@ -424,6 +472,7 @@ void QueueClockTrayUpdate(FrameworkElement clock) {
         g_clockTray.lastNativeAttempt.reset();
     }
     if (!ClockTrayDisplayIsSupported()) {
+        ReleaseMeasure(L"unsupported-display");
         if (g_clockTrayPlacement->placed) RestoreClockTray(ClockTrayReason::UnsupportedLayout);
         if (!g_clockTrayCleanupPending) EnsureClockTrayRetry(clock);
         return;
@@ -444,11 +493,6 @@ void QueueClockTrayUpdate(FrameworkElement clock) {
     g_clockTray.clock = clock;
     if (g_clockTray.state == ClockTrayState::Disabled) {
         SetClockTrayResult(ClockTrayState::AwaitingLayout, ClockTrayReason::None);
-    }
-    if (!g_clockTray.reportedInGeneration) {
-        g_clockTray.reportedInGeneration = true;
-        Wh_Log(L"[clock-tray] dispatch generation=%llu",
-               static_cast<unsigned long long>(g_clockTray.generation));
     }
     if (!TryAttachClockTray(clock)) EnsureClockTrayRetry(clock);
 }
@@ -1239,18 +1283,15 @@ std::optional<LeftHostLayoutSnapshot> ReadLeftHostLayout(
 
 // BEGIN CLOCK TRAY LAYOUT (P2)
 //
-// P2 scope: one container with a stable name, the untouched native clock
-// inside it, and a read-only mirror of the native tray background. No app-row
-// pushing, no viewport reservation, no theme table.
+// The independent clock host never moves individual application buttons.
+// The experimental cap applies only to a matching centered layout.
 // R02: the clock belongs at the screen's left edge unless a real left-pinned
 // system-button cluster sits there. A centered dock/pill carries the same
 // buttons too, but its left edge is not the screen edge, so anchoring inside
 // the pill would land on top of the app row for no reason.
 constexpr double kTrayScreenEdgeInset = 12.0;
 
-double ResolveClockTrayOffset(const LeftHostLayoutSnapshot& layout,
-                              double screenLeft) {
-    auto buttons = layout.buttons;
+void IdentifyTrayAnchorButtons(std::vector<SystemButtonLayout>& buttons, double screenLeft) {
     double origin = screenLeft;
     for (const auto& button : buttons) {
         if (button.visible && button.kind == SystemButtonKind::Start &&
@@ -1260,12 +1301,20 @@ double ResolveClockTrayOffset(const LeftHostLayoutSnapshot& layout,
         }
     }
     IdentifyFixedSystemPrefix(buttons, origin);
-    std::optional<double> right;
     for (auto& button : buttons) {
         if (button.kind == SystemButtonKind::Widgets) {
             button.fixed = button.visible && std::abs(button.bounds.left -
                 screenLeft - button.marginLeft) <= kLayoutTolerance;
         }
+    }
+}
+
+double ResolveClockTrayOffset(const LeftHostLayoutSnapshot& layout,
+                              double screenLeft) {
+    auto buttons = layout.buttons;
+    IdentifyTrayAnchorButtons(buttons, screenLeft);
+    std::optional<double> right;
+    for (const auto& button : buttons) {
         if (!button.visible || !button.fixed) continue;
         double edge = button.bounds.right;
         // Include the current visible extent of the fixed button, not just
@@ -1365,6 +1414,36 @@ double ReadClockTrayNativeExtentWidth(Controls::Panel parent,
     return width;
 }
 
+// A zero-width extension can still host a button that draws outside its slot.
+// Accept only an empty visual tree of measured, zero-width layout containers.
+bool IsEmptyTaskbarExtension(FrameworkElement element, const XamlRoot& root, unsigned depth = 0) {
+    if (!root || !element || depth > 8) return false;
+    if (element.Visibility() == Visibility::Collapsed) return depth != 0;
+    if (element.ActualWidth() != 0 || !element.IsLoaded() || element.XamlRoot() != root ||
+        element.RenderSize().Width != 0 || element.DesiredSize().Width != 0) return false;
+    const double height = element.ActualHeight();
+    if (!std::isfinite(height) || height < 0 || (!depth && height == 0)) return false;
+
+    auto type = winrt::get_class_name(element);
+    int count = Media::VisualTreeHelper::GetChildrenCount(element);
+    if (!depth) {
+        if (type != L"Taskbar.TaskbarExtensionElement") return false;
+    } else if (type == L"Windows.UI.Xaml.Controls.ContentPresenter") {
+        if (!count && element.as<Controls::ContentPresenter>().Content()) return false;
+    } else if (type != L"Windows.UI.Xaml.Controls.Grid" &&
+               type != L"Windows.UI.Xaml.Controls.StackPanel" &&
+               type != L"Windows.UI.Xaml.Controls.Border" &&
+               type != L"Windows.UI.Xaml.Controls.Canvas") {
+        return false;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        auto child = Media::VisualTreeHelper::GetChild(element, i).try_as<FrameworkElement>();
+        if (!IsEmptyTaskbarExtension(child, root, depth + 1)) return false;
+    }
+    return true;
+}
+
 std::optional<HorizontalBounds> ReadClockTrayVisualBounds(
     FrameworkElement element, Controls::Grid root) {
     if (!element || !element.IsLoaded() || element.Visibility() != Visibility::Visible ||
@@ -1379,7 +1458,94 @@ std::optional<HorizontalBounds> ReadClockTrayVisualBounds(
 struct ClockTrayLayout {
     LeftHostLayoutSnapshot snapshot;
     double screenLeft{};
+    void* probeLayout{};
+    double probeScale{};
 };
+
+// The cap is relative to the unmodified full-width slot, never the last
+// DesiredSize. The native layout still accounts for the right tray itself.
+double LimitMeasure(double input, double originalWidth, double protect) {
+    if (!std::isfinite(input) || !std::isfinite(originalWidth) || !std::isfinite(protect) ||
+        input <= 0 || protect <= 0 || protect >= originalWidth ||
+        std::abs(input - originalWidth) > kLayoutTolerance) return input;
+    return std::min(input, originalWidth - protect);
+}
+
+bool CanLimitLayout(const ClockTrayLayout& layout) {
+    const auto& s = layout.snapshot;
+    return layout.probeLayout && s.centered && std::abs(layout.screenLeft) <= kLayoutTolerance &&
+           std::abs(s.contentLeft) <= kLayoutTolerance &&
+           std::abs(s.contentWidth - s.rootWidth) <= kLayoutTolerance;
+}
+
+// IdentifySystemButton already checked AutomationId == StartButton. Task View
+// has the same XAML class, so match the exact child in this layout snapshot.
+struct FlowStart {
+    uintptr_t identity{};
+    HorizontalBounds slot{}, visual{};
+};
+
+FlowStart ReadFlowStart(const LeftHostLayoutSnapshot& s) {
+    const SystemButtonLayout* start = nullptr;
+    for (const auto& b : s.buttons) {
+        if (!b.visible || b.kind != SystemButtonKind::Start) continue;
+        if (start || b.fixed || b.marginLeft < -kLayoutTolerance ||
+            !(b.marginRight >= -kLayoutTolerance)) return {};
+        start = &b;
+    }
+    if (!start) return {};
+    for (const auto& item : s.flowElements) {
+        if (item.identity == start->identity &&
+            item.observedClass == L"Taskbar.ExperienceToggleButton")
+            return {start->identity, start->bounds, item.bounds};
+    }
+    return {};
+}
+
+bool CanReserveForCollision(const ClockTrayLayout& layout, const ClockTrayPlan& plan,
+                            uintptr_t startId = 0, bool diagnose = false) {
+    const auto& s = layout.snapshot;
+    auto v = plan.visible;
+    if (plan.reason != ClockTrayReason::NoSpace || !CanLimitLayout(layout) ||
+        v.left < layout.screenLeft - kLayoutTolerance ||
+        v.right + kTaskbarLayoutGap >= s.rightBoundary) {
+        if (diagnose) Wh_Log(L"[reserve] collision outside usable area left=%.2f right=%.2f",
+                             layout.screenLeft, s.rightBoundary);
+        return false;
+    }
+    if (startId && ReadFlowStart(s).identity != startId) return false;
+    bool hit = false, hasApp = false;
+    for (const auto& item : s.flowElements) {
+        const bool app = item.observedClass == L"Taskbar.TaskListButton";
+        hasApp |= app;
+        if (v.left < item.bounds.right + kTaskbarLayoutGap - kLayoutTolerance &&
+            item.bounds.left < v.right + kTaskbarLayoutGap - kLayoutTolerance) {
+            if (!app && (!startId || item.identity != startId)) {
+                if (diagnose) Wh_Log(L"[reserve] obstacle class=%s bounds=%.2f..%.2f",
+                                     item.observedClass.c_str(), item.bounds.left, item.bounds.right);
+                return false;
+            }
+            hit = true;
+        }
+    }
+    if (diagnose && (!hit || !hasApp)) Wh_Log(L"[reserve] collision hit=%d apps=%d", hit, hasApp);
+    return hit && hasApp;
+}
+
+bool FixedButtonsUnchanged(const std::vector<SystemButtonLayout>& before,
+                           const std::vector<SystemButtonLayout>& after) {
+    auto pinned = [](const auto& b) { return b.fixed && b.visible; };
+    if (std::count_if(before.begin(), before.end(), pinned) !=
+        std::count_if(after.begin(), after.end(), pinned)) return false;
+    for (const auto& b : before) {
+        if (pinned(b) && std::none_of(after.begin(), after.end(), [&](const auto& now) {
+                return pinned(now) && b.identity == now.identity && b.kind == now.kind &&
+                    std::abs(now.bounds.left - b.bounds.left) <= kLayoutTolerance &&
+                    std::abs(now.bounds.right - b.bounds.right) <= kLayoutTolerance;
+            })) return false;
+    }
+    return true;
+}
 
 Controls::Panel FindNativeTrayPanel(Controls::Grid root);
 
@@ -1389,7 +1555,6 @@ std::optional<ClockTrayLayout> ReadClockTrayLayout(Controls::Grid root,
         Wh_Log(L"[clock-tray] layout unavailable stage=%s", stage);
         return std::nullopt;
     };
-    g_clockTrayCounters.layoutReads++;
     if (root) {
         for (const auto& group : VisualStateManager::GetVisualStateGroups(root)) {
             auto state = group.CurrentState();
@@ -1442,6 +1607,11 @@ std::optional<ClockTrayLayout> ReadClockTrayLayout(Controls::Grid root,
         if (child.Visibility() != Visibility::Visible) continue;
         auto bounds = ReadClockTrayVisualBounds(child, root);
         if (!bounds) {
+            if (IsEmptyTaskbarExtension(child, root.XamlRoot())) {
+                static std::atomic_flag logged = ATOMIC_FLAG_INIT;
+                if (!logged.test_and_set()) Wh_Log(L"[clock-tray] skipped empty zero-width extension");
+                continue;
+            }
             Wh_Log(L"[clock-tray] visible item unavailable class=%s name=%s loaded=%d size=%.3fx%.3f",
                    winrt::get_class_name(child).c_str(), child.Name().c_str(), child.IsLoaded() ? 1 : 0,
                    child.ActualWidth(), child.ActualHeight());
@@ -1449,9 +1619,32 @@ std::optional<ClockTrayLayout> ReadClockTrayLayout(Controls::Grid root,
         }
         if (bounds->right > screenLeft && bounds->left < screenRight) {
             layout->flowElements.push_back({reinterpret_cast<uintptr_t>(winrt::get_abi(child)), *bounds});
+            try {
+                layout->flowElements.back().observedClass = winrt::get_class_name(child);
+                if ((g_reserve.sampling || g_reserve.releasing) &&
+                    layout->flowElements.back().observedClass == L"Taskbar.TaskListButton") {
+                    layout->flowElements.back().slot = TryGetRepeaterChildBounds(
+                        child, repeater, root, layout->contentLeft, child.ActualWidth());
+                }
+            } catch (...) {
+                // Unidentified items remain obstacles.
+            }
         }
     }
-    return ClockTrayLayout{*layout, screenLeft};
+    ClockTrayLayout result{*layout, screenLeft};
+    // Verify the same screen-relative prefix that determines the clock offset.
+    IdentifyTrayAnchorButtons(result.snapshot.buttons, screenLeft);
+    try {
+        namespace mux = winrt::Microsoft::UI::Xaml::Controls;
+        result.probeScale = root.XamlRoot().RasterizationScale();
+        auto native = repeater.as<mux::ItemsRepeater>().Layout();
+        if (native) {
+            result.probeLayout = winrt::get_abi(native.try_as<mux::IVirtualizingLayoutOverrides>());
+        }
+    } catch (...) {
+        // Missing diagnostics must not reject a valid layout.
+    }
+    return result;
 }
 
 Controls::Panel FindNativeTrayPanel(Controls::Grid root) {
@@ -1552,7 +1745,6 @@ void ApplyClockTrayHostOffset() {
     auto margin = host.Margin();
     if (std::abs(margin.Left - left) > kLayoutTolerance) {
         margin.Left = left;
-        g_clockTrayCounters.marginWrites++;
         ApplyClockTrayStep(generation, [&] { host.Margin(margin); });
     }
 }
@@ -1738,22 +1930,6 @@ void MirrorNativeTrayAppearance(Controls::Grid root) {
         }
     }
     ApplyClockTrayAppearance();
-    auto appearance = ReadNativeTrayAppearance(panel);
-    Wh_Log(L"[clock-tray] appearance source=%s hasBackground=%d "
-           L"hasRadius=%d radius=%.1f,%.1f,%.1f,%.1f border=%.1f,%.1f,%.1f,%.1f "
-           L"margin=%.1f,%.1f,%.1f,%.1f padding=%.1f,%.1f,%.1f,%.1f",
-           winrt::get_class_name(panel).c_str(),
-           appearance.background ? 1 : 0, appearance.hasCornerRadius ? 1 : 0,
-           appearance.cornerRadius.TopLeft, appearance.cornerRadius.TopRight,
-           appearance.cornerRadius.BottomRight,
-           appearance.cornerRadius.BottomLeft,
-           appearance.borderThickness.Left, appearance.borderThickness.Top,
-           appearance.borderThickness.Right,
-           appearance.borderThickness.Bottom,
-           appearance.margin.Left, appearance.margin.Top,
-           appearance.margin.Right, appearance.margin.Bottom,
-           appearance.padding.Left, appearance.padding.Top,
-           appearance.padding.Right, appearance.padding.Bottom);
 }
 
 // BEGIN CLOCK TRAY METRICS (P3)
@@ -2078,6 +2254,11 @@ bool StopClockTrayArrangeDeadline() {
                 winrt::check_hresult(abi->remove_Tick(*placement.arrangeDeadlineToken));
             }
         }
+        if (placement.anchorAttempt) {
+            Wh_Log(L"[reserve] anchor-cancel attempt=%u retries=%u",
+                   placement.anchorAttempt, placement.anchorRetries);
+            placement.anchorAttempt = 0;
+        }
         placement.arrangeDeadlineToken.reset();
         placement.arrangeDeadline = nullptr;
         return true;
@@ -2088,35 +2269,334 @@ bool StopClockTrayArrangeDeadline() {
     }
 }
 
-void StartClockTrayArrangeDeadline(bool nativeRetry = false) {
+bool TrialReady(uint64_t elapsed, uint64_t safeFor, bool fit) {
+    return elapsed >= 500 && fit && safeFor >= 160;
+}
+
+unsigned NextTrialDelay(uint64_t elapsedMs) {
+    // A late dispatch skips missed ticks. Never extend the original deadline.
+    if (elapsedMs >= 1200) return 0;
+    if (elapsedMs >= 500) return static_cast<unsigned>(std::min<uint64_t>(80, 1200 - elapsedMs));
+    unsigned target = elapsedMs < 50 ? 50 : (static_cast<unsigned>(elapsedMs) / 100 + 1) * 100;
+    return static_cast<unsigned>(target - elapsedMs);
+}
+
+bool HasReleaseSlack(double desired, double limit) {
+    return std::isfinite(desired) && std::isfinite(limit) && desired > 0 &&
+           desired + kTaskbarLayoutGap < limit;
+}
+
+bool SameReservationLayout(const ClockTrayLayout& layout) {
+    const auto& r = g_reserve;
+    const auto& s = layout.snapshot;
+    return CanLimitLayout(layout) && r.generation == g_clockTray.generation &&
+        layout.probeLayout == winrt::get_abi(r.owner) && layout.probeScale == r.scale &&
+        reinterpret_cast<uintptr_t>(winrt::get_abi(r.repeater.get())) == s.repeaterIdentity &&
+        std::abs(s.rootWidth - r.width) <= kLayoutTolerance &&
+        std::abs(s.contentWidth - r.width) <= kLayoutTolerance;
+}
+
+bool FlowStartFits(const LeftHostLayoutSnapshot& s, PCWSTR phase = nullptr,
+                   bool* animating = nullptr) {
+    const auto& r = g_reserve;
+    if (!r.startId) return true;
+    auto start = ReadFlowStart(s);
+    auto fits = [&](HorizontalBounds b) {
+        return b.left >= r.protect - kLayoutTolerance &&
+               b.right <= s.rightBoundary + kLayoutTolerance;
+    };
+    bool same = start.identity == r.startId;
+    bool slotFits = same && fits(start.slot);
+    bool ok = slotFits && fits(start.visual);
+    if (animating) *animating = slotFits && !ok;
+    if (phase) {
+        Wh_Log(L"[reserve] native-start phase=%s same=%d slot=%.2f..%.2f visual=%.2f..%.2f allowed=%.2f..%.2f fit=%d",
+               phase, same, start.slot.left, start.slot.right, start.visual.left, start.visual.right,
+               r.protect, s.rightBoundary, ok);
+    }
+    return ok;
+}
+
+bool RecordTrialSample(const ClockTrayLayout& layout, uint64_t elapsed) {
+    auto& r = g_reserve;
+    const auto& s = layout.snapshot;
+    HorizontalBounds slot{}, visual{};
+    int count = 0, slots = 0;
+    for (const auto& item : s.flowElements) {
+        if (item.observedClass != L"Taskbar.TaskListButton") continue;
+        visual.left = count ? std::min(visual.left, item.bounds.left) : item.bounds.left;
+        visual.right = count ? std::max(visual.right, item.bounds.right) : item.bounds.right;
+        count++;
+        if (item.slot) {
+            slot.left = slots ? std::min(slot.left, item.slot->left) : item.slot->left;
+            slot.right = slots ? std::max(slot.right, item.slot->right) : item.slot->right;
+            slots++;
+        }
+    }
+    auto fits = [&](HorizontalBounds b) {
+        return b.left >= r.protect - kLayoutTolerance && b.right <= s.rightBoundary + kLayoutTolerance;
+    };
+    bool fixed = FixedButtonsUnchanged(r.buttons, s.buttons);
+    if (!fixed || !SameReservationLayout(layout)) r.invalid = true;
+    bool slotFit = count && slots == count && fits(slot);
+    bool visualFit = count && fits(visual);
+    bool report = r.startId && r.arranged && !r.startReported;
+    bool startFit = FlowStartFits(s, !NextTrialDelay(elapsed) ? L"deadline" :
+                                   report ? L"sample" : nullptr);
+    if (report) r.startReported = true;
+    bool fit = startFit && slotFit && visualFit && r.arranged && !r.invalid;
+    if (!fit) r.safeSince.reset();
+    else if (!r.safeSince) r.safeSince = elapsed;
+    uint64_t safeFor = r.safeSince ? elapsed - *r.safeSince : 0;
+    bool stable = TrialReady(elapsed, safeFor, fit);
+    return stable;
+}
+
+// Visual-only preview. The hit target stays disabled until final verification.
+bool CanPreviewClock(bool attaching, uint64_t elapsedMs, bool fit, bool clear, bool blocked) {
+    // A newly attached clock can trigger a delayed leftward sweep of the apps.
+    return fit && clear && !blocked && (!attaching || elapsedMs >= 350);
+}
+
+bool PreviewBoundsClear(const ClockTrayLayout& layout, const ClockTrayPlan& plan,
+                        HorizontalBounds actual) {
+    const auto& r = g_reserve;
+    const auto& s = layout.snapshot;
+    if (!r.arranged || r.invalid || !SameReservationLayout(layout) || !FlowStartFits(s) ||
+        !FixedButtonsUnchanged(r.buttons, s.buttons) ||
+        std::abs(plan.visible.right + kTaskbarLayoutGap - r.protect) > kLayoutTolerance ||
+        CheckClockTrayActualBounds(s, layout.screenLeft, plan, actual) != ClockTrayReason::None)
+        return false;
+    bool found = false;
+    for (const auto& item : s.flowElements) {
+        if (item.observedClass != L"Taskbar.TaskListButton") continue;
+        found = true;
+        auto fits = [&](HorizontalBounds b) {
+            return b.left >= r.protect - kLayoutTolerance &&
+                   b.right <= s.rightBoundary + kLayoutTolerance;
+        };
+        if (!item.slot || !fits(*item.slot) || !fits(item.bounds)) return false;
+    }
+    return found;
+}
+
+void UpdateClockPreview(const ClockTrayLayout* layout, uint64_t elapsed) {
+    auto& r = g_reserve;
+    if (!r.sampling || r.previewBlocked) return;
+    auto& p = *g_clockTrayPlacement;
+    bool show = false;
+    if (layout && r.safeSince && p.placed) {
+        auto clock = p.clock.get();
+        auto root = p.root.get();
+        auto box = ReadClockTrayVisualBounds(p.decoration, root);
+        auto face = ReadClockTrayVisualBounds(clock, root);
+        if (box && face && clock.ActualWidth() + kLayoutTolerance >= p.metrics.requiredWidth &&
+            Media::VisualTreeHelper::GetParent(clock) == p.decoration) {
+            HorizontalBounds actual{std::min(box->left, face->left), std::max(box->right, face->right)};
+            show = CanPreviewClock(wcscmp(r.sampling, L"attached") == 0, elapsed,
+                                   r.safeSince.has_value(), PreviewBoundsClear(*layout, p.plan, actual),
+                                   r.previewBlocked);
+        }
+    }
+    if (show == r.previewVisible) return;
+    auto host = p.host;
+    ApplyClockTrayStep(r.generation, [&] {
+        if (show) host.ClearValue(UIElement::OpacityProperty());
+        else host.Opacity(0);
+    });
+    r.previewVisible = show;
+    // If a later frame intrudes, stay masked until verification; never flash repeatedly.
+    if (!show) r.previewBlocked = true;
+    Wh_Log(L"[reserve] preview phase=%s ms=%llu visible=%d hit=0 blocked=%d",
+           r.sampling, static_cast<unsigned long long>(elapsed), show, r.previewBlocked);
+}
+
+bool SamplePlacedTrial(bool guardOnly = false) {
+    ClockTrayWorkScope work;
+    auto root = g_clockTrayPlacement->root.get();
+    auto repeater = g_reserve.repeater.get();
+    if (!root || !repeater || !ClockTrayDisplayIsSupported()) {
+        if (!guardOnly) g_reserve.invalid = true;
+        UpdateClockPreview(nullptr, GetTickCount64() - g_reserve.started);
+        return false;
+    }
+    auto layout = ReadClockTrayLayout(root, repeater);
+    if (!g_reserve.sampling || !ClockTrayWorkIsCurrent(g_reserve.generation)) return false;
+    uint64_t elapsed = GetTickCount64() - g_reserve.started;
+    if (!layout) {
+        if (!guardOnly) {
+            g_reserve.safeSince.reset();
+            Wh_Log(L"[reserve] sample unavailable");
+        }
+        UpdateClockPreview(nullptr, elapsed);
+        return false;
+    }
+    bool stable = !guardOnly && RecordTrialSample(*layout, elapsed);
+    if (!stable || g_reserve.previewVisible) UpdateClockPreview(&*layout, elapsed);
+    return stable;
+}
+
+void BeginPlacedTrial(PCWSTR phase) {
+    auto& r = g_reserve;
+    auto host = g_clockTrayPlacement->host;
+    // Only our own host is masked. Keep the clock participating in layout.
+    ApplyClockTrayStep(r.generation, [&] { host.IsHitTestVisible(false); });
+    ApplyClockTrayStep(r.generation, [&] { host.Opacity(0); });
+    r.pending = true;
+    r.sampling = phase;
+    r.verifyRetries = 0;
+    r.previewVisible = r.previewBlocked = false;
+    r.safeSince.reset();
+    r.started = GetTickCount64();
+    SamplePlacedTrial();
+}
+
+bool RetryReleaseCheck();
+
+// Intervals from the previous check, targeting 100, 250, 500 and 1000 ms.
+constexpr unsigned kStartupIntervals[] = {100, 150, 250, 500};
+
+// Restart this timer so the original sample and its attempt limit survive.
+void RetryAnchorCheck(DispatcherTimer timer, unsigned attempt, PCWSTR reason) {
+    auto& p = *g_clockTrayPlacement;
+    if (p.anchorRetries >= 3) {
+        p.anchorAttempt = 0;
+        Wh_Log(L"[reserve] anchor-stop reason=%s attempt=%u retries=%u",
+               reason, attempt, p.anchorRetries);
+        return;
+    }
+    p.anchorAttempt = attempt;
+    ++p.anchorRetries;
+    Wh_Log(L"[reserve] anchor-retry reason=%s attempt=%u retry=%u delay=50",
+           reason, attempt, p.anchorRetries);
+    timer.Interval(winrt::Windows::Foundation::TimeSpan{500000});
+    timer.Start();
+}
+
+void StartClockTrayArrangeDeadline(bool nativeRetry = false, unsigned startupDelay = 0,
+                                   std::optional<AnchorSample> anchor = std::nullopt) {
     if (!StopClockTrayArrangeDeadline()) throw winrt::hresult_error(E_FAIL);
     auto generation = g_clockTray.generation;
     auto& placement = *g_clockTrayPlacement;
     placement.arrangeWaitStart = GetTickCount64();
+    placement.anchorAttempt = anchor ? anchor->attempt : 0;
+    placement.anchorRetries = 0;
     placement.arrangeDeadline = DispatcherTimer{};
     auto delay = ClockTrayArrangeDelay(nativeRetry, placement.metricsWaitStart,
                                       placement.arrangeWaitStart);
+    if (startupDelay) delay = startupDelay;
+    if (g_reserve.pending) delay = g_reserve.releasing && g_reserve.releaseRetries ? 100 : 250;
+    if (g_reserve.sampling) {
+        delay = NextTrialDelay(GetTickCount64() - g_reserve.started);
+        if (!delay) delay = 1;
+    }
     placement.arrangeDeadline.Interval(winrt::Windows::Foundation::TimeSpan{int64_t(delay * 10000)});
     placement.arrangeDeadlineToken = placement.arrangeDeadline.Tick(
-        [generation](winrt::Windows::Foundation::IInspectable const& sender,
+        [generation, startupDelay, anchor = std::move(anchor)](winrt::Windows::Foundation::IInspectable const& sender,
                      winrt::Windows::Foundation::IInspectable const&) {
             try {
                 sender.as<DispatcherTimer>().Stop();
                 if (!ClockTrayWorkIsCurrent(generation)) return;
+                if (sender != g_clockTrayPlacement->arrangeDeadline) return;
                 g_clockTrayPlacement->metricsDirty = true;
                 if (g_clockTrayWorkActive) {
-                    if (g_clockTrayPlacement->metricsWaitStart) {
+                    if (anchor) {
+                        RetryAnchorCheck(sender.as<DispatcherTimer>(), anchor->attempt, L"busy");
+                    } else if (g_clockTrayPlacement->metricsWaitStart || g_reserve.pending) {
                         auto timer = sender.as<DispatcherTimer>();
                         timer.Interval(winrt::Windows::Foundation::TimeSpan{10000});
                         timer.Start();
                     }
                     return;
                 }
+                if (anchor) {
+                    g_clockTrayPlacement->anchorAttempt = 0;
+                    Wh_Log(L"[reserve] anchor-tick attempt=%u ms=%llu", anchor->attempt,
+                           static_cast<unsigned long long>(GetTickCount64() - g_clockTrayPlacement->arrangeWaitStart));
+                }
+                const auto finalPhase = g_reserve.sampling;
+                const bool finalCheck = finalPhase != nullptr;
+                if (finalCheck) {
+                    bool stable = SamplePlacedTrial();
+                    if (!ClockTrayWorkIsCurrent(generation) || !g_reserve.sampling ||
+                        sender != g_clockTrayPlacement->arrangeDeadline) return;
+                    unsigned next = NextTrialDelay(GetTickCount64() - g_reserve.started);
+                    if (!stable && next && !g_reserve.invalid) {
+                        auto timer = sender.as<DispatcherTimer>();
+                        timer.Interval(winrt::Windows::Foundation::TimeSpan{int64_t(next) * 10000});
+                        timer.Start();
+                        return;
+                    }
+                    Wh_Log(L"[reserve] settle phase=%s stable=%d invalid=%d",
+                           g_reserve.sampling, stable, g_reserve.invalid);
+                    g_reserve.sampling = nullptr;
+                    if (!stable || g_reserve.invalid) {
+                        RestoreClockTray(ClockTrayReason::UnsupportedLayout);
+                        return;
+                    }
+                }
+                const bool checkRelease = g_reserve.releasing;
+                const bool checkTrial = g_reserve.pending;
+                g_reserve.pending = false;
                 if (g_clockTrayPlacement->placed) {
                     UpdateClockTrayPlacement();
                 } else {
                     auto clock = g_clockTrayPlacement->clock.get();
-                    if (clock && !TryAttachClockTray(clock)) EnsureClockTrayRetry(clock);
+                    if ((startupDelay || anchor) && !checkTrial && clock && !g_reserve.owner) {
+                        // The visual tree can settle without changing the layout stamp.
+                        g_clockTray.lastNativeAttempt.reset();
+                        if (!anchor && !g_clockTrayPlacement->nativeSettleUntil)
+                            Wh_Log(L"[reserve] startup-check attempt=%u", g_clockTray.startupChecks);
+                    }
+                    if (!clock || !TryAttachClockTray(clock, anchor ? &*anchor : nullptr)) {
+                        if (anchor && clock && ClockTrayWorkIsCurrent(generation) &&
+                            sender == g_clockTrayPlacement->arrangeDeadline &&
+                            !g_clockTrayPlacement->placed && !g_reserve.owner &&
+                            g_clockTray.state == ClockTrayState::AwaitingLayout) {
+                            RetryAnchorCheck(sender.as<DispatcherTimer>(), anchor->attempt, L"awaiting-layout");
+                            return;
+                        }
+                        if (checkTrial && ClockTrayWorkIsCurrent(generation) && g_reserve.owner) {
+                            // Removing the cap leaves a transient gap while the icons slide back.
+                            ReleaseMeasure(L"enter-rejected");
+                            if (clock && ClockTrayWorkIsCurrent(generation)) {
+                                g_clockTrayPlacement->nativeSettleUntil = GetTickCount64() + 500;
+                                Wh_Log(L"[reserve] native-settle delay=500");
+                                StartClockTrayArrangeDeadline(true, 500);
+                                return;
+                            }
+                        }
+                        if (clock) EnsureClockTrayRetry(clock);
+                    }
+                }
+                if (!checkTrial || !ClockTrayWorkIsCurrent(generation) || !g_reserve.owner) return;
+                if (checkRelease && g_reserve.releasing) {
+                    // A chrome refresh or a metric rebind can defer the entire update.
+                    if (!RetryReleaseCheck()) RestoreClockTray(ClockTrayReason::UnknownMetrics);
+                } else if (finalPhase && !g_reserve.verified) {
+                    // Rebinding metric hooks can remove this timer and queue a chrome refresh.
+                    // Resume sampling with the original start time and all preview guards.
+                    auto& r = g_reserve;
+                    auto& p = *g_clockTrayPlacement;
+                    auto elapsed = GetTickCount64() - r.started;
+                    if (!p.placed || r.invalid || !r.arranged || r.verifyRetries >= 4 ||
+                        !NextTrialDelay(elapsed)) {
+                        Wh_Log(L"[reserve] verify-stop phase=%s retries=%u ms=%llu", finalPhase,
+                               r.verifyRetries, static_cast<unsigned long long>(elapsed));
+                        RestoreClockTray(ClockTrayReason::UnknownMetrics);
+                        return;
+                    }
+                    ++r.verifyRetries;
+                    r.sampling = finalPhase;
+                    r.pending = true;
+                    Wh_Log(L"[reserve] verify-retry phase=%s retry=%u ms=%llu chrome=%d metrics=%d tracking=%d",
+                           finalPhase, r.verifyRetries, static_cast<unsigned long long>(elapsed),
+                           ClockTrayChromeRefreshPending(), p.metricsWaitStart.has_value(),
+                           p.layoutTrackingDirty || p.textTrackingDirty);
+                    StartClockTrayArrangeDeadline();
+                } else if (!g_reserve.verified && (!g_clockTrayPlacement->arrangeDeadline ||
+                           !g_clockTrayPlacement->arrangeDeadline.IsEnabled())) {
+                    RestoreClockTray(ClockTrayReason::UnknownMetrics);
                 }
             } catch (...) {
                 if (ClockTrayWorkIsCurrent(generation)) RestoreClockTray(ClockTrayReason::UnknownMetrics);
@@ -2124,6 +2604,26 @@ void StartClockTrayArrangeDeadline(bool nativeRetry = false) {
         });
     g_clockTrayCleanupPending = true;
     ApplyClockTrayStep(generation, [&] { placement.arrangeDeadline.Start(); });
+}
+
+bool RetryReleaseCheck() {
+    auto& r = g_reserve;
+    auto& p = *g_clockTrayPlacement;
+    uint64_t elapsed = GetTickCount64() - r.started;
+    if (!p.placed || r.invalid || !r.verified || r.releaseRetries >= 4 || elapsed >= 750) {
+        Wh_Log(L"[reserve] release-check stopped retries=%u ms=%llu invalid=%d",
+               r.releaseRetries, static_cast<unsigned long long>(elapsed), r.invalid);
+        return false;
+    }
+    r.pending = true;
+    ++r.releaseRetries;
+    Wh_Log(L"[reserve] release-check retry=%u ms=%llu measured=%d chrome=%d metrics=%d tracking=%d",
+           r.releaseRetries, static_cast<unsigned long long>(elapsed), r.naturalMeasured,
+           ClockTrayChromeRefreshPending(), p.metricsWaitStart.has_value(),
+           p.layoutTrackingDirty || p.textTrackingDirty);
+    // Recreate the timer because updating metric subscriptions can remove its token.
+    StartClockTrayArrangeDeadline();
+    return true;
 }
 
 bool WaitForClockTrayMetrics() {
@@ -2140,7 +2640,6 @@ bool WaitForClockTrayMetrics() {
 }
 
 ClockTrayMetrics ReadClockTrayMetrics(FrameworkElement clock) {
-    g_clockTrayCounters.metricReads++;
     ClockTrayMetrics result;
     auto unknown = [](PCWSTR stage) -> ClockTrayMetrics {
         if (g_clockTray.reason != ClockTrayReason::UnknownMetrics) {
@@ -2154,14 +2653,6 @@ ClockTrayMetrics ReadClockTrayMetrics(FrameworkElement clock) {
     if (!stack || !stack.IsLoaded() || stack.Visibility() != Visibility::Visible ||
         stack.Orientation() != Controls::Orientation::Vertical ||
         clock.ActualWidth() <= 0 || stack.ActualWidth() <= 0) {
-        if (g_clockTray.reason != ClockTrayReason::UnknownMetrics) {
-            auto time = FindDescendantByName(clock, L"TimeInnerTextBlock");
-            auto parent = time ? Media::VisualTreeHelper::GetParent(time) : nullptr;
-            Wh_Log(L"[clock-tray] text stack parent=%s children=%d clockWidth=%.3f stackWidth=%.3f",
-                   parent ? winrt::get_class_name(parent).c_str() : L"none",
-                   parent ? Media::VisualTreeHelper::GetChildrenCount(parent) : -1,
-                   clock.ActualWidth(), stack ? stack.ActualWidth() : -1.0);
-        }
         return unknown(L"text-stack");
     }
     std::optional<double> chrome;
@@ -2234,10 +2725,6 @@ ClockTrayMetrics ReadClockTrayMetrics(FrameworkElement clock) {
         probe.Measure({available, kNativeClockMeasureLimit});
         unsigned lines = ClockTrayMeasuredLines(full.Height, one, probe.DesiredSize().Height);
         if (!lines) {
-            if (g_clockTray.reason != ClockTrayReason::UnknownMetrics) {
-                Wh_Log(L"[clock-tray] text heights full=%.3f one=%.3f two=%.3f name=%s",
-                       static_cast<double>(full.Height), one, static_cast<double>(probe.DesiredSize().Height), text.Name().c_str());
-            }
             return unknown(L"measured-lines");
         }
         result.lines += std::max(lines, explicitLines);
@@ -2302,9 +2789,14 @@ bool ClearClockTrayTextHooks() {
     return complete;
 }
 
-bool ClearClockTrayMetricHooks() {
+bool ClearClockTrayMetricHooks(bool rebind) {
     auto& placement = *g_clockTrayPlacement;
-    bool deadlineRemoved = StopClockTrayArrangeDeadline();
+    // The timer owns the anchor sample. An ordinary retry would lose it and
+    // be deduplicated if the geometry is unchanged.
+    bool keepAnchor = rebind && placement.anchorAttempt && placement.arrangeDeadline &&
+                      placement.arrangeDeadline.IsEnabled();
+    if (keepAnchor) Wh_Log(L"[reserve] anchor-rebind attempt=%u", placement.anchorAttempt);
+    bool deadlineRemoved = keepAnchor || StopClockTrayArrangeDeadline();
     bool chromeRemoved = ClearClockTrayChromeTracking();
     bool textRemoved = ClearClockTrayTextHooks();
     bool propertiesRemoved = ClearClockTrayPropertyHooks(placement.metricHooks);
@@ -2357,6 +2849,7 @@ bool ClearClockTrayMetricHooks() {
         placement.layoutStamp.reset();
     }
     if (!complete) {
+        if (keepAnchor) StopClockTrayArrangeDeadline();
         g_clockTrayCleanupPending = true;
         Wh_Log(L"[clock-tray] metrics removal incomplete");
     }
@@ -2429,8 +2922,11 @@ ClockTrayLayoutStamp ReadClockTrayLayoutStamp() {
         if (auto button = weakButton.get();
             button && button.Visibility() == Visibility::Visible) {
             auto bounds = ReadClockTrayVisualBounds(button, root);
-            if (!bounds) throw winrt::hresult_error(E_PENDING);
-            geometry = {bounds->left, bounds->right, 1};
+            if (bounds) {
+                geometry = {bounds->left, bounds->right, 1};
+            } else if (!IsEmptyTaskbarExtension(button, root.XamlRoot())) {
+                throw winrt::hresult_error(E_PENDING);
+            }
         }
         stamp.obstacleGeometry.push_back(geometry);
     }
@@ -2671,20 +3167,24 @@ bool ClockTrayBeginNativeAttempt(ClockTrayRetryKey key) {
     }
     g_clockTray.lastAttemptTooNarrow = false;
     g_clockTray.lastNativeAttempt = std::move(key);
-    g_clockTrayCounters.nativeAttempts++;
     return true;
 }
 
 void ProcessClockTrayChanges(uint64_t generation) {
     if (g_clockTrayWorkActive || !ClockTrayWorkIsCurrent(generation)) return;
-    g_clockTrayCounters.signals++;
     try {
         auto& current = *g_clockTrayPlacement;
         bool displaySupported = ClockTrayDisplayIsSupported();
         bool displayChanged = current.displaySupported != displaySupported;
         current.displaySupported = displaySupported;
         if (!displaySupported) {
+            ReleaseMeasure(L"unsupported-display");
             if (current.placed) RestoreClockTray(ClockTrayReason::UnsupportedLayout);
+            return;
+        }
+        // LayoutUpdated may revoke an early preview, but only the timer advances stability.
+        if (g_reserve.pending) {
+            if (g_reserve.previewVisible && g_reserve.sampling) SamplePlacedTrial(true);
             return;
         }
         if (displayChanged) {
@@ -2715,7 +3215,7 @@ void ProcessClockTrayChanges(uint64_t generation) {
         }
         if (current.layoutTrackingDirty && !current.placed) {
             ClockTrayWorkScope work;
-            if (!ClearClockTrayMetricHooks()) return;
+            if (!ClearClockTrayMetricHooks(true)) return;
             WatchClockTrayMetrics(clock, generation);
             current.geometryDirty = true;
         } else if (current.textTrackingDirty && !current.layoutTrackingDirty) {
@@ -2734,7 +3234,6 @@ void ProcessClockTrayChanges(uint64_t generation) {
                 CheckClockTrayMetrics(metrics, ClockTrayWindowHeight(current.root.get())) == ClockTrayReason::None) {
                 metricsChanged = true;
             }
-            if (!metricsChanged) g_clockTrayCounters.unchangedMetrics++;
             current.observedMetrics = metrics;
         }
         if (current.geometryDirty || current.layoutTrackingDirty || metricsChanged) {
@@ -2820,7 +3319,261 @@ void EnsureClockTrayRetry(FrameworkElement clock) {
     }
 }
 
-bool TryAttachClockTray(FrameworkElement clock) {
+void LogTrayAnchor(PCWSTR phase, const ClockTrayLayout& layout, const ClockTrayPlan& plan) {
+    Wh_Log(L"[reserve] anchor phase=%s left=%.2f visible=%.2f..%.2f",
+           phase, plan.layoutLeft, plan.visible.left, plan.visible.right);
+    for (const auto& b : layout.snapshot.buttons) {
+        if (!b.visible) continue;
+        PCWSTR kind = b.kind == SystemButtonKind::Start ? L"Start" :
+                      b.kind == SystemButtonKind::Search ? L"Search" :
+                      b.kind == SystemButtonKind::TaskView ? L"TaskView" : L"Widgets";
+        Wh_Log(L"[reserve] button=%s fixed=%d bounds=%.2f..%.2f margins=%.2f,%.2f",
+               kind, b.fixed, b.bounds.left, b.bounds.right, b.marginLeft, b.marginRight);
+    }
+}
+
+bool RequestMeasure(FrameworkElement clock, FrameworkElement repeater,
+                    const ClockTrayLayout& layout, const ClockTrayPlan& plan,
+                    const AnchorSample* anchor = nullptr) {
+    if (plan.reason != ClockTrayReason::NoSpace) return false;
+    auto& p = *g_clockTrayPlacement;
+    auto skip = [&](PCWSTR why) {
+        Wh_Log(L"[reserve] skip reason=%s phase=%s generation=%llu", why,
+               p.placed ? L"update" : L"enter", static_cast<unsigned long long>(g_clockTray.generation));
+        return false;
+    };
+    if (g_reserve.owner) return skip(L"active");
+    if (g_releaseRecovery) return skip(L"release-recovery");
+    if (!g_measureReady) return skip(L"not-ready");
+    if (!CanLimitLayout(layout)) return skip(L"layout-mismatch");
+    if (!g_trialSpent)
+        LogTrayAnchor(p.placed ? L"update" : anchor ? L"confirm" : L"enter", layout, plan);
+    auto start = ReadFlowStart(layout.snapshot);
+    const auto startId = start.identity &&
+        start.visual.left < plan.visible.right + kTaskbarLayoutGap - kLayoutTolerance &&
+        start.visual.right + kTaskbarLayoutGap > plan.visible.left + kLayoutTolerance
+        ? start.identity : 0;
+    if (!CanReserveForCollision(layout, plan, startId, true)) return skip(L"blocked-collision");
+    auto generation = g_clockTray.generation;
+    auto width = layout.snapshot.contentWidth;
+    auto protect = plan.visible.right + kTaskbarLayoutGap;
+    double limit = LimitMeasure(width, width, protect);
+    if (limit >= width || !std::isfinite(limit)) return skip(L"invalid-limit");
+    namespace mux = winrt::Microsoft::UI::Xaml::Controls;
+    auto native = repeater.as<mux::ItemsRepeater>().Layout();
+    if (!native) return skip(L"no-layout");
+    auto owner = native.try_as<mux::IVirtualizingLayoutOverrides>();
+    if (winrt::get_abi(owner) != layout.probeLayout) return skip(L"owner-mismatch");
+    // The first native-position attempt can precede all layout subscriptions.
+    if (!p.placed && !p.metricLayoutToken) EnsureClockTrayRetry(clock);
+    if (!ClockTrayWorkIsCurrent(generation) || !p.metricLayoutToken ||
+        p.clock.get() != clock || p.layoutRepeater.get() != repeater) return skip(L"tracking-mismatch");
+    auto source = p.layoutItems.get();
+    if (!source || source.Count() <= 0) return skip(L"no-source");
+    const auto current = ReadTaskbarLoad(source.Count(), layout.snapshot);
+    if (g_trialSpent && current.items == g_trialLoad.items &&
+        (current.apps == g_trialLoad.apps || g_visibilityRetryUsed)) {
+        Wh_Log(L"[reserve] skip reason=trial-spent phase=%s items=%d apps=%d previousApps=%d visibleRetryUsed=%d",
+               p.placed ? L"update" : L"enter", current.items, current.apps,
+               g_trialLoad.apps, g_visibilityRetryUsed);
+        return false;
+    }
+    if (p.placed) {
+        // Never leave a potentially overlapping clock on screen while waiting.
+        if (std::abs(p.plan.layoutLeft - plan.layoutLeft) > kLayoutTolerance ||
+            std::abs(p.plan.visible.right - plan.visible.right) > kLayoutTolerance)
+            return skip(L"anchor-changed");
+    } else {
+        const auto& s = layout.snapshot;
+        bool stable = anchor && anchor->load == current && anchor->layout == layout.probeLayout &&
+            anchor->repeater == s.repeaterIdentity && anchor->scale == layout.probeScale &&
+            std::abs(anchor->width - width) <= kLayoutTolerance &&
+            std::abs(anchor->left - plan.layoutLeft) <= kLayoutTolerance &&
+            std::abs(anchor->protect - protect) <= kLayoutTolerance &&
+            FixedButtonsUnchanged(anchor->buttons, s.buttons);
+        if (!stable) {
+            if (anchor && anchor->attempt >= 3) return skip(L"anchor-unstable");
+            unsigned attempt = anchor ? anchor->attempt + 1 : 1;
+            Wh_Log(L"[reserve] anchor-wait attempt=%u protect=%.2f delay=100", attempt, protect);
+            StartClockTrayArrangeDeadline(true, 0, AnchorSample{
+                plan.layoutLeft, protect, width, layout.probeScale, layout.probeLayout,
+                s.repeaterIdentity, attempt, s.buttons, current});
+            return true;
+        }
+    }
+    // One retry for a change in realized apps alone. Moving the clock can
+    // itself change how many buttons fit, so never chase alternating counts.
+    g_visibilityRetryUsed = g_trialSpent && current.items == g_trialLoad.items;
+    if (g_trialSpent) {
+        LogTrayAnchor(p.placed ? L"update-retry" : L"enter-retry", layout, plan);
+        Wh_Log(L"[reserve] retry-load items=%d->%d apps=%d->%d",
+               g_trialLoad.items, current.items, g_trialLoad.apps, current.apps);
+    }
+    g_trialLoad = current;
+    g_trialSpent = true;
+    g_reserve = {owner, repeater, layout.snapshot.buttons, generation, width, protect,
+                 layout.probeScale, current.items, nullptr, true};
+    g_clockTray.lastNativeAttempt.reset();
+    g_reserve.startId = startId;
+    if (startId) FlowStartFits(layout.snapshot, L"request");
+    Wh_Log(L"[reserve] request phase=%s original=%.2f protect=%.2f limit=%.2f items=%d apps=%d",
+           p.placed ? L"update" : L"enter", width, protect, limit, current.items, current.apps);
+    if (p.placed) BeginPlacedTrial(L"update");
+    StartClockTrayArrangeDeadline();
+    ApplyClockTrayStep(generation, [&] { repeater.InvalidateMeasure(); });
+    return true;
+}
+
+bool ReservationMatches(const ClockTrayLayout& layout, const ClockTrayPlan& plan,
+                        bool* retryEnter = nullptr) {
+    const auto& r = g_reserve;
+    if (!r.owner) return true;
+    const auto& s = layout.snapshot;
+    double overflow = 0;
+    for (const auto& item : s.flowElements) {
+        if (item.observedClass != L"Taskbar.TaskListButton") continue;
+        overflow = std::max({overflow, r.protect - item.bounds.left,
+                             item.bounds.right - s.rightBoundary});
+    }
+    const double drift = std::abs(plan.visible.right + kTaskbarLayoutGap - r.protect);
+    bool startAnimating = false;
+    PCWSTR reason = nullptr;
+    if (!r.arranged) reason = L"not-arranged";
+    else if (r.invalid) reason = L"invalid-pass";
+    else if (!SameReservationLayout(layout)) reason = L"layout-changed";
+    else if (!FixedButtonsUnchanged(r.buttons, s.buttons)) reason = L"fixed-buttons";
+    else if (!FlowStartFits(s, r.verified ? nullptr : L"check", &startAnimating)) {
+        // Only defer when the native slot has cleared and its visual is still moving.
+        if (retryEnter && r.base && !r.enterRechecked && startAnimating &&
+            drift <= kLayoutTolerance && CanReserveForCollision(layout, plan, r.startId)) {
+            *retryEnter = true;
+            return false;
+        }
+        reason = L"native-start";
+    } else if (!(drift <= kLayoutTolerance) || overflow > kLayoutTolerance) {
+        reason = drift <= kLayoutTolerance ? L"app-overflow" : L"protect-drift";
+        if (retryEnter && overflow > kLayoutTolerance) {
+            // A small displacement may settle. Never use this window for acceptance.
+            if (!r.base) reason = L"not-measured";
+            else if (r.enterRechecked) reason = L"retry-used";
+            else if (!(drift <= kLayoutTolerance ||
+                       (overflow <= kTaskbarLayoutGap && drift <= kTaskbarLayoutGap))) {
+                reason = L"protect-drift";
+            } else if (plan.reason != ClockTrayReason::None && !CanReserveForCollision(layout, plan, r.startId, true)) {
+                reason = L"unsafe-plan";
+            } else {
+                *retryEnter = true;
+                Wh_Log(L"[reserve] enter-wait overflow=%.2f drift=%.2f", overflow, drift);
+                return false;
+            }
+        }
+    }
+    if (!reason) return true;
+    LogTrayAnchor(L"rejected", layout, plan);
+    Wh_Log(L"[reserve] rejected phase=%s reason=%s overflow=%.2f drift=%.2f",
+           retryEnter ? L"enter" : L"update", reason, overflow, drift);
+    return false;
+}
+
+// Keep the owner and the one-attempt latch until an uncapped pass is observed.
+// Keep the existing cap during a temporary collision while Windows rearranges
+// buttons. The normal trial timer masks the clock and bounds the wait.
+bool RecheckCrowdedTray(const ClockTrayLayout& layout, const ClockTrayPlan& plan) {
+    auto& r = g_reserve;
+    const auto& s = layout.snapshot;
+    if (!r.owner || !r.verified || r.pending || r.releasing || r.invalid || !r.arranged ||
+        !SameReservationLayout(layout) || !FixedButtonsUnchanged(r.buttons, s.buttons) ||
+        std::abs(plan.visible.right + kTaskbarLayoutGap - r.protect) > kLayoutTolerance ||
+        (r.startId && ReadFlowStart(s).identity != r.startId) ||
+        (plan.reason != ClockTrayReason::None &&
+         !CanReserveForCollision(layout, plan, r.startId))) return false;
+    auto source = g_clockTrayPlacement->layoutItems.get();
+    if (!source) return false;
+    auto current = ReadTaskbarLoad(source.Count(), s);
+    if (current.items <= 0 || !current.apps || current == r.lastRecheck) return false;
+    r.lastRecheck = current;
+    r.verified = r.startReported = false;
+    Wh_Log(L"[reserve] crowd-check items=%d apps=%d limit=%.2f",
+           current.items, current.apps, r.width - r.protect);
+    BeginPlacedTrial(L"crowded");
+    StartClockTrayArrangeDeadline();
+    return true;
+}
+
+void CheckReleaseSlack(FrameworkElement repeater, double desired) {
+    auto& r = g_reserve;
+    auto source = g_clockTrayPlacement->layoutItems.get();
+    if (!source || source.Count() >= r.sourceCount ||
+        !HasReleaseSlack(desired, r.width - r.protect)) return;
+    r.releasing = r.pending = true;
+    r.started = GetTickCount64();
+    r.releaseRetries = 0;
+    r.naturalMeasured = false;
+    r.naturalDesired = 0;
+    Wh_Log(L"[reserve] release reason=slack limit=%.2f desired=%.2f count=%d initial=%d",
+           r.width - r.protect, desired, source.Count(), r.sourceCount);
+    StartClockTrayArrangeDeadline();
+    ApplyClockTrayStep(r.generation, [&] { repeater.InvalidateMeasure(); });
+}
+
+bool ReclaimIfNeeded(FrameworkElement repeater, const ClockTrayLayout& layout,
+                     const ClockTrayPlan& plan) {
+    auto& r = g_reserve;
+    if (!r.releasing || r.invalid || !SameReservationLayout(layout) ||
+        !FixedButtonsUnchanged(r.buttons, layout.snapshot.buttons) ||
+        std::abs(plan.visible.right + kTaskbarLayoutGap - r.protect) > kLayoutTolerance ||
+        (plan.reason != ClockTrayReason::None && !CanReserveForCollision(layout, plan, r.startId))) return false;
+    auto source = g_clockTrayPlacement->layoutItems.get();
+    if (!source) { r.invalid = true; return false; }
+    double limit = r.width - r.protect;
+    bool slack = r.naturalMeasured && HasReleaseSlack(r.naturalDesired, limit) &&
+                 HasReleaseSlack(layout.snapshot.repeaterDesiredWidth, limit);
+    bool safe = plan.reason == ClockTrayReason::None &&
+        FlowStartFits(layout.snapshot, L"release") && std::all_of(
+        layout.snapshot.flowElements.begin(), layout.snapshot.flowElements.end(), [&](const auto& item) {
+            if (item.observedClass != L"Taskbar.TaskListButton") return true;
+            auto fits = [&](HorizontalBounds b) {
+                return b.left >= r.protect - kLayoutTolerance &&
+                       b.right <= layout.snapshot.rightBoundary + kLayoutTolerance;
+            };
+            return item.slot && fits(*item.slot) && fits(item.bounds);
+        });
+    if (slack && safe) return false;  // Still need actual clock bounds below.
+    // A quick re-open or stale measurement must not start a release/reclaim loop.
+    Wh_Log(L"[reserve] reclaim measured=%d slack=%d safe=%d count=%d",
+           r.naturalMeasured, slack, safe, source.Count());
+    r.sourceCount = std::min(r.sourceCount, source.Count());
+    r.startReported = false;
+    r.releasing = r.verified = r.arranged = false;
+    BeginPlacedTrial(L"reclaim");
+    StartClockTrayArrangeDeadline();
+    ApplyClockTrayStep(r.generation, [&] { repeater.InvalidateMeasure(); });
+    return true;
+}
+
+// After an interrupted release, re-arm only on an independently validated
+// uncapped placement. Never reset the one-attempt guard on a failed trial.
+void ConfirmReleaseRecovery(const ClockTrayLayout& layout, HorizontalBounds actual) {
+    if (!g_trialSpent || g_reserve.owner || !CanLimitLayout(layout)) return;
+    // A normal uncapped placement can also recover from an earlier failed
+    // trial. Require extra clearance so a boundary animation cannot rearm it.
+    if (!g_releaseRecovery && CheckClockTrayHorizontalBounds(layout.snapshot, layout.screenLeft,
+            {actual.left, actual.right + kTaskbarLayoutGap}) != ClockTrayReason::None) return;
+    double limit = layout.snapshot.contentWidth - actual.right - kTaskbarLayoutGap;
+    if (!HasReleaseSlack(layout.snapshot.repeaterDesiredWidth, limit)) return;
+    g_releaseRecovery = false;
+    g_trialSpent = false;
+    Wh_Log(L"[reserve] uncapped placement verified desired=%.2f limit=%.2f rearmed=1",
+           layout.snapshot.repeaterDesiredWidth, limit);
+}
+
+void FinishRelease() {
+    Wh_Log(L"[reserve] released layout verified desired=%.2f rearmed=1", g_reserve.naturalDesired);
+    g_reserve = {};
+    g_trialSpent = false;
+}
+
+bool TryAttachClockTray(FrameworkElement clock, const AnchorSample* anchor) {
     auto generation = g_clockTray.generation;
     if (!clock || g_clockTrayWorkActive || !ClockTrayWorkIsCurrent(generation) ||
         g_clockTrayPlacement->placed || !ClockTrayDisplayIsSupported()) {
@@ -2830,6 +3583,18 @@ bool TryAttachClockTray(FrameworkElement clock) {
     ClockTrayWorkScope work;
     PCWSTR stage = L"validate";
     try {
+        if (placement.nativeSettleUntil && !g_reserve.owner) {
+            auto now = GetTickCount64();
+            if (now < placement.nativeSettleUntil) {
+                // A layout rebind may have replaced the original delay with a shorter timer.
+                auto remaining = static_cast<unsigned>(placement.nativeSettleUntil - now);
+                StartClockTrayArrangeDeadline(true, std::max(remaining, 16u));
+                return false;
+            }
+            placement.nativeSettleUntil = 0;
+            g_clockTray.lastNativeAttempt.reset();
+            Wh_Log(L"[reserve] native-settled reading fresh layout");
+        }
         auto originalParent =
             Media::VisualTreeHelper::GetParent(clock).try_as<Controls::Panel>();
         if (!originalParent || originalParent.Name() != L"SystemTrayFrameGrid") {
@@ -2847,22 +3612,8 @@ bool TryAttachClockTray(FrameworkElement clock) {
                                ClockTrayReason::UnsupportedLayout);
             return false;
         }
-        auto rootObject = Media::VisualTreeHelper::GetParent(frame);
         auto root = GetNativeTrayRoot(frame);
         if (!root || !root.IsLoaded()) {
-            if (!g_clockTray.rootWaitReported) {
-                auto element = rootObject.try_as<FrameworkElement>();
-                auto ancestor = rootObject
-                    ? Media::VisualTreeHelper::GetParent(rootObject) : nullptr;
-                Wh_Log(L"[clock-tray] waiting for root grid=%d clockLoaded=%d frameLoaded=%d "
-                       L"parentType=%s parentName=%s parentLoaded=%d ancestorType=%s",
-                       root ? 1 : 0, clock.IsLoaded() ? 1 : 0, frame.IsLoaded() ? 1 : 0,
-                       rootObject ? winrt::get_class_name(rootObject).c_str() : L"<null>",
-                       element ? element.Name().c_str() : L"<none>",
-                       element ? (element.IsLoaded() ? 1 : 0) : -1,
-                       ancestor ? winrt::get_class_name(ancestor).c_str() : L"<null>");
-                g_clockTray.rootWaitReported = true;
-            }
             SetClockTrayResult(ClockTrayState::AwaitingLayout,
                                ClockTrayReason::None);
             return false;
@@ -2900,8 +3651,10 @@ bool TryAttachClockTray(FrameworkElement clock) {
         auto clockMargin = clock.Margin();
         auto key = MakeClockTrayRetryKey(*layout, metrics, appearance, clock,
                                         clockMargin, ClockTrayWindowHeight(root));
-        key.identities.push_back(reinterpret_cast<uintptr_t>(winrt::get_abi(
-            repeater.as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>().ItemsSourceView())));
+        auto source = repeater.as<winrt::Microsoft::UI::Xaml::Controls::ItemsRepeater>().ItemsSourceView();
+        key.identities.push_back(reinterpret_cast<uintptr_t>(winrt::get_abi(source)));
+        // The visible row can stay identical as more apps enter overflow.
+        if (source) key.values.push_back(source.Count());
         // Releasing a binding or replacing a local style is an effective
         // ownership change even when the resulting text width stays equal.
         for (auto property : {Controls::Grid::ColumnProperty(), Controls::Grid::ColumnSpanProperty(),
@@ -2921,13 +3674,40 @@ bool TryAttachClockTray(FrameworkElement clock) {
         double width = metrics.requiredWidth;
         auto plan = ComputeClockTrayPlan(layout->snapshot, layout->screenLeft, width,
             appearance.margin, appearance.borderThickness, ClampTrayPadding(appearance.padding), clockMargin);
+        bool retryEnter = false;
+        if (!ReservationMatches(*layout, plan, &retryEnter)) {
+            if (retryEnter) {
+                // Keep the clock native until a second sample confirms the app bounds.
+                g_reserve.enterRechecked = true;
+                g_reserve.pending = true;
+                g_clockTray.lastNativeAttempt.reset();
+                Wh_Log(L"[reserve] enter-recheck delay=250");
+                StartClockTrayArrangeDeadline();
+                return true;
+            }
+            SetClockTrayResult(ClockTrayState::NativeWaiting, ClockTrayReason::UnsupportedLayout);
+            return false;
+        }
+        if (anchor && plan.reason != ClockTrayReason::NoSpace)
+            LogTrayAnchor(L"recomputed", *layout, plan);
+        if (RequestMeasure(clock, repeater, *layout, plan, anchor)) return false;
         if (plan.reason != ClockTrayReason::None) {
             Wh_Log(L"[clock-tray] plan rejected reason=%s visible=%.3f..%.3f boundary=%.3f",
                    ClockTrayReasonName(plan.reason), plan.visible.left, plan.visible.right,
                    layout->snapshot.rightBoundary);
             SetClockTrayResult(ClockTrayState::NativeWaiting,
                                plan.reason);
-                return false;
+            if (!anchor && plan.reason == ClockTrayReason::NoSpace &&
+                !g_trialSpent && !g_reserve.owner && CanLimitLayout(*layout) &&
+                g_clockTray.startupChecks < ARRAYSIZE(kStartupIntervals)) {
+                EnsureClockTrayRetry(clock);
+                if (ClockTrayWorkIsCurrent(generation) && placement.metricLayoutToken &&
+                    placement.clock.get() == clock) {
+                    unsigned delay = kStartupIntervals[g_clockTray.startupChecks++];
+                    StartClockTrayArrangeDeadline(true, delay);
+                }
+            }
+            return false;
         }
         uint32_t originalIndex = 0;
         if (!originalParent.Children().IndexOf(clock.as<UIElement>(),
@@ -2942,9 +3722,15 @@ bool TryAttachClockTray(FrameworkElement clock) {
         host.Name(L"TaskbarClockToLeftHost");
         host.HorizontalAlignment(HorizontalAlignment::Left);
         host.VerticalAlignment(VerticalAlignment::Stretch);
-        g_clockTrayCounters.marginWrites++;
         host.Margin(Thickness{plan.hostLeft, 0, 0, 0});
         host.Width(plan.hostWidth);
+        // Keep the clock at its natural width while the host still has the
+        // previous width. Otherwise the bell shifts the centered text for a frame.
+        if (FindClockTrayChromePanel(clock, FindClockTrayTextStack(clock))) {
+            Controls::ColumnDefinition contentColumn;
+            contentColumn.Width({1, GridUnitType::Auto});
+            host.ColumnDefinitions().Append(contentColumn);
+        }
         Controls::Grid::SetColumn(host, 0);
         Controls::Grid::SetColumnSpan(
             host, std::max<int>(1, root.ColumnDefinitions().Size()));
@@ -2987,6 +3773,7 @@ bool TryAttachClockTray(FrameworkElement clock) {
         placement.metrics = metrics;
         placement.observedMetrics = metrics;
         placement.arrangeWaitStart = GetTickCount64();
+        g_clockTray.startupChecks = ARRAYSIZE(kStartupIntervals);
         placement.placed = true;
         g_clockTrayCleanupPending = true;
 
@@ -3038,18 +3825,12 @@ bool TryAttachClockTray(FrameworkElement clock) {
         ApplyClockTrayStep(generation, [] {});
         stage = L"metrics-hooks";
         WatchClockTrayMetrics(clock, generation);
+        if (g_reserve.owner) {
+            stage = L"settle";
+            BeginPlacedTrial(L"attached");
+        }
         StartClockTrayArrangeDeadline();
-        g_clockTrayCounters.attachments++;
         SetClockTrayResult(ClockTrayState::Placing, ClockTrayReason::None);
-        Wh_Log(L"[clock-tray] attached anchor=%.3f shift=%.3f host=%.3f+%.3f "
-               L"visible=%.3f..%.3f nativeExtent=%.3f appLeft=%.3f centered=%d parent=%s",
-               plan.layoutLeft, plan.visualShift, plan.hostLeft, plan.hostWidth,
-               plan.visible.left, plan.visible.right, nativeWidth,
-               layout->snapshot.contentLeft, layout->snapshot.centered,
-               winrt::get_class_name(originalParent).c_str());
-        Wh_Log(L"[clock-tray] metrics lines=%u required=%.3fx%.3f actual=%.3fx%.3f",
-               metrics.lines, metrics.requiredWidth, metrics.requiredHeight,
-               clock.ActualWidth(), clock.ActualHeight());
         return true;
     } catch (...) {
         Wh_Log(L"[clock-tray] attach failed stage=%s hr=%08X",
@@ -3072,6 +3853,7 @@ void UpdateClockTrayPlacement() {
         RestoreClockTray(ClockTrayReason::UnsupportedLayout);
         return;
     }
+    if (g_reserve.pending) return;
     if (ClockTrayChromeRefreshPending()) return;
     ClockTrayWorkScope work;
     auto clock = placement.clock.get();
@@ -3086,7 +3868,7 @@ void UpdateClockTrayPlacement() {
             RestoreClockTray(ClockTrayReason::TargetOwned);
             return;
         }
-        double nativeWidth = ReadClockTrayNativeExtentWidth(
+        ReadClockTrayNativeExtentWidth(
             placement.originalParent.get(), placement.nativeColumn,
             placement.originalColumn);
         if (placement.layoutTrackingDirty) {
@@ -3147,6 +3929,13 @@ void UpdateClockTrayPlacement() {
         auto plan = ComputeClockTrayPlan(layout->snapshot, layout->screenLeft,
             metrics.requiredWidth, decoration.Margin(), decoration.BorderThickness(),
             decoration.Padding(), clockMargin);
+        if (ReclaimIfNeeded(repeater, *layout, plan)) return;
+        if (!ReservationMatches(*layout, plan)) {
+            if (RecheckCrowdedTray(*layout, plan)) return;
+            RestoreClockTray(ClockTrayReason::UnsupportedLayout);
+            return;
+        }
+        if (RequestMeasure(clock, repeater, *layout, plan)) return;
         if (plan.reason != ClockTrayReason::None) {
             Wh_Log(L"[clock-tray] plan rejected reason=%s visible=%.3f..%.3f boundary=%.3f",
                    ClockTrayReasonName(plan.reason), plan.visible.left, plan.visible.right,
@@ -3203,20 +3992,6 @@ void UpdateClockTrayPlacement() {
             RestoreClockTray(actualReason);
             return;
         }
-        if (g_clockTray.state != ClockTrayState::Stable) {
-            Wh_Log(L"[clock-tray] arranged anchor=%.3f shift=%.3f host=%.3f+%.3f actual=%.3f..%.3f boundary=%.3f nativeExtent=%.3f appLeft=%.3f",
-                   plan.layoutLeft, plan.visualShift, plan.hostLeft, plan.hostWidth,
-                   actual.left, actual.right, layout->snapshot.rightBoundary,
-                   nativeWidth, layout->snapshot.contentLeft);
-            LogClockTrayCounters();
-        }
-        if (placement.metrics.lines != metrics.lines ||
-            std::abs(placement.metrics.requiredWidth - metrics.requiredWidth) > 0.01 ||
-            std::abs(placement.metrics.requiredHeight - metrics.requiredHeight) > 0.01) {
-            Wh_Log(L"[clock-tray] metrics lines=%u required=%.3fx%.3f actual=%.3fx%.3f",
-                   metrics.lines, metrics.requiredWidth, metrics.requiredHeight,
-                   clock.ActualWidth(), clock.ActualHeight());
-        }
         placement.metrics = metrics;
         if (placement.metricsWaitStart) return;
         if (!StopClockTrayArrangeDeadline()) throw winrt::hresult_error(E_FAIL);
@@ -3225,6 +4000,23 @@ void UpdateClockTrayPlacement() {
         // must allow recovery even if space returns before its deferred check.
         g_clockTray.lastNativeAttempt.reset();
         SetClockTrayResult(ClockTrayState::Stable, ClockTrayReason::None);
+        if (g_reserve.owner) {
+            if (!g_reserve.verified) {
+                if (!g_reserve.previewVisible)
+                    ApplyClockTrayStep(generation, [&] { host.ClearValue(UIElement::OpacityProperty()); });
+                g_reserve.previewVisible = false;
+                ApplyClockTrayStep(generation, [&] { host.ClearValue(UIElement::IsHitTestVisibleProperty()); });
+                g_reserve.verified = true;
+                Wh_Log(L"[reserve] verified actual=%.2f..%.2f limit=%.2f", actual.left,
+                       actual.right, g_reserve.width - g_reserve.protect);
+            } else if (g_reserve.releasing) {
+                FinishRelease();
+            } else {
+                CheckReleaseSlack(repeater, layout->snapshot.repeaterDesiredWidth);
+            }
+        } else if (g_trialSpent) {
+            ConfirmReleaseRecovery(*layout, actual);
+        }
     } catch (...) {
         Wh_Log(L"[clock-tray] placement update failed: %08X",
                winrt::to_hresult());
@@ -3243,8 +4035,12 @@ void RestoreClockTray(ClockTrayReason reason) {
         // A transient text rebuild is not a rejected layout/width input.
         g_clockTray.lastNativeAttempt.reset();
     }
+    const bool recoverRelease = !disabling && (g_releaseRecovery ||
+        (reason == ClockTrayReason::UnknownMetrics && g_reserve.releasing &&
+         g_reserve.verified && !g_reserve.invalid));
     ClockTrayWorkScope work;
     placement.restoring = true;
+    ReleaseMeasure(disabling ? L"disabled" : ClockTrayReasonName(reason));
     InvalidateClockTrayWork(reason, ClockTrayState::Restoring);
     bool subscriptionsRemoved = true;
     try {
@@ -3380,11 +4176,12 @@ void RestoreClockTray(ClockTrayReason reason) {
             placement = ClockTrayPlacement{};
         }
     }
+    g_releaseRecovery = recoverRelease && complete && restored;
+    if (g_releaseRecovery) Wh_Log(L"[reserve] release recovery waiting for safe placement");
     g_clockTrayCleanupPending = !complete;
     SetClockTrayResult(!complete ? ClockTrayState::Restoring :
                       disabling ? ClockTrayState::Disabled :
                       ClockTrayState::NativeWaiting, reason);
-    if (restored) g_clockTrayCounters.restorations++;
     Wh_Log(L"[clock-tray] restored reason=%s accepted=%d cleanup=%d",
            ClockTrayReasonName(reason), restored ? 1 : 0, complete ? 1 : 0);
     if (complete && (restored || nativeWaiting) && !disabling && g_callbacksEnabled) {
@@ -3478,7 +4275,6 @@ void UpdateKnownClocksCallback(void*) {
 }
 
 void CleanupTaskbarStateCallback(void*) {
-    LogClockTrayCounters();
     RestoreClockTray(ClockTrayReason::UserDisabled);
     if (!g_clockTrayCleanupPending) {
         g_clockContent = {};
@@ -3760,62 +4556,141 @@ HMODULE GetTaskbarViewModule() {
     return GetModuleHandle(L"ExplorerExtensions.dll");
 }
 
-bool HookTaskbarView(HMODULE module) {
-    // Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Taskbar::ITaskbarFrame>::get_Alignment(int *))"},
-            &TaskbarFrame_get_Alignment_Original,
-            TaskbarFrame_get_Alignment_Hook,
-            true,
-        },
-    };
+// Only the target measure input changes. Native results and arrange arguments pass through.
+using ProbeSize = winrt::Windows::Foundation::Size;
+using MeasureAbi = HRESULT(WINAPI*)(void*, void*, ProbeSize, ProbeSize*);
+// MSVC x64 instance methods returning Size use a caller-provided result slot.
+using LayoutPass = ProbeSize*(__cdecl*)(void*, ProbeSize*, const void*, ProbeSize);
+MeasureAbi g_measureAbi;
+LayoutPass g_defaultPass, g_dynamicPass, g_unifiedPass, g_arrangePass;
 
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+struct MeasureProbe {
+    void* base{};
+    PCWSTR path{L"unknown"};
+};
+thread_local MeasureProbe* g_activeMeasure;
+
+HRESULT WINAPI ObserveMeasure(void* owner, void* context, ProbeSize available, ProbeSize* result) {
+    if (!g_callbacksEnabled) return g_measureAbi(owner, context, available, result);
+    MeasureProbe current;
+    auto previous = g_activeMeasure;
+    g_activeMeasure = &current;
+    const float original = available.Width;
+    const bool trial = !previous && g_clockThreadId == GetCurrentThreadId() && g_reserve.owner &&
+        winrt::get_abi(g_reserve.owner) == owner && !g_reserve.invalid &&
+        ClockTrayWorkIsCurrent(g_reserve.generation);
+    const bool natural = trial && g_reserve.releasing;
+    if (trial && !natural) {
+        available.Width = static_cast<float>(LimitMeasure(original, g_reserve.width, g_reserve.protect));
+    }
+    HRESULT hr = g_measureAbi(owner, context, available, result);
+    if (trial && g_reserve.owner && winrt::get_abi(g_reserve.owner) == owner) {
+        bool validWidth = natural ? std::isfinite(original) &&
+            std::abs(original - g_reserve.width) <= kLayoutTolerance : available.Width != original;
+        if (!current.base || FAILED(hr) || !result || !validWidth ||
+            (g_reserve.base && g_reserve.base != current.base)) {
+            g_reserve.invalid = true;
+            if (g_clockTrayPlacement) g_clockTrayPlacement->geometryDirty = true;
+        }
+        if (natural && g_reserve.releasing && !g_reserve.invalid) {
+            g_reserve.naturalMeasured = true;
+            g_reserve.naturalDesired = result->Width;
+            Wh_Log(L"[reserve] natural original=%.2f desired=%.2f", original, result->Width);
+        } else if (!g_reserve.base || g_reserve.invalid) {
+            Wh_Log(L"[reserve] apply original=%.2f sent=%.2f path=%s valid=%d",
+                   original, available.Width, current.path, !g_reserve.invalid);
+        }
+        g_reserve.base = current.base;
+    }
+    g_activeMeasure = previous;
+    return hr;
 }
 
-bool HookSystemTray(HMODULE module) {
-    // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))"},
-            &DateTimeIconContent_OnApplyTemplate_Original,
-            DateTimeIconContent_OnApplyTemplate_Hook,
-        },
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
-            &BadgeIconContent_get_ViewModel_Original,
-            BadgeIconContent_get_ViewModel_Hook,
-            true,
-        },
-    };
-
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+ProbeSize* ObserveDefault(void* base, ProbeSize* out, const void* context, ProbeSize size) {
+    if (g_activeMeasure) *g_activeMeasure = {base, L"default"};
+    return g_defaultPass(base, out, context, size);
 }
 
-bool HookTaskbarViewAndSystemTray(HMODULE module) {
-    // Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Taskbar::ITaskbarFrame>::get_Alignment(int *))"},
-            &TaskbarFrame_get_Alignment_Original,
-            TaskbarFrame_get_Alignment_Hook,
-            true,
-        },
-        {
-            {LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))"},
-            &DateTimeIconContent_OnApplyTemplate_Original,
-            DateTimeIconContent_OnApplyTemplate_Hook,
-        },
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
-            &BadgeIconContent_get_ViewModel_Original,
-            BadgeIconContent_get_ViewModel_Hook,
-            true,
-        },
-    };
+ProbeSize* ObserveDynamic(void* base, ProbeSize* out, const void* context, ProbeSize size) {
+    if (g_activeMeasure) *g_activeMeasure = {base, L"dynamic"};
+    return g_dynamicPass(base, out, context, size);
+}
 
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+ProbeSize* ObserveUnified(void* base, ProbeSize* out, const void* context, ProbeSize size) {
+    // A nested default/dynamic pass can still identify the more specific path.
+    if (g_activeMeasure && !g_activeMeasure->base) *g_activeMeasure = {base, L"unified"};
+    return g_unifiedPass(base, out, context, size);
+}
+
+ProbeSize* ObserveArrange(void* base, ProbeSize* out, const void* context, ProbeSize size) {
+    auto result = g_arrangePass(base, out, context, size);
+    if (g_callbacksEnabled && g_clockThreadId == GetCurrentThreadId() && g_reserve.owner &&
+        base && g_reserve.base == base && ClockTrayWorkIsCurrent(g_reserve.generation)) {
+        if (!out || result != out || !std::isfinite(size.Width) || !std::isfinite(out->Width) ||
+            std::abs(size.Width - g_reserve.width) > kLayoutTolerance ||
+            std::abs(out->Width - g_reserve.width) > kLayoutTolerance) g_reserve.invalid = true;
+        if (g_reserve.invalid && g_clockTrayPlacement) g_clockTrayPlacement->geometryDirty = true;
+        g_reserve.arranged = true;
+    }
+    return result;
+}
+
+enum class TaskbarModuleRole { View, Tray, Both };
+
+bool HookTaskbarModule(HMODULE module, TaskbarModuleRole role) {
+    using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
+    std::vector<COMBINED_SH> hooks;
+    if (role != TaskbarModuleRole::Tray) {
+        // Leave the WinRT ArrangeOverride entry used by Start-left untouched.
+        // Taskbar.View.dll, ExplorerExtensions.dll
+        WindhawkUtils::SYMBOL_HOOK viewHooks[] = {
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Taskbar::ITaskbarFrame>::get_Alignment(int *))"},
+                &TaskbarFrame_get_Alignment_Original,
+                TaskbarFrame_get_Alignment_Hook,
+                true,
+            },
+            { {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::MeasureOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+              &g_measureAbi, ObserveMeasure, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_Default(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_defaultPass, ObserveDefault, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_TaskbarDynamicIconScaling(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_dynamicPass, ObserveDynamic, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_unifiedPass, ObserveUnified, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::ArrangeOverride(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_arrangePass, ObserveArrange, true },
+        };
+        for (auto& hook : viewHooks) hooks.push_back(std::move(hook));
+    }
+    if (role != TaskbarModuleRole::View) {
+        // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
+        WindhawkUtils::SYMBOL_HOOK trayHooks[] = {
+            {
+                {LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))"},
+                &DateTimeIconContent_OnApplyTemplate_Original,
+                DateTimeIconContent_OnApplyTemplate_Hook,
+            },
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
+                &BadgeIconContent_get_ViewModel_Original,
+                BadgeIconContent_get_ViewModel_Hook,
+                true,
+            },
+        };
+        for (auto& hook : trayHooks) hooks.push_back(std::move(hook));
+    }
+
+    bool ok = WindhawkUtils::HookSymbols(module, hooks.data(), hooks.size());
+    if (role == TaskbarModuleRole::Tray) return ok;
+
+    g_measureReady = ok && g_measureAbi && g_arrangePass && (g_defaultPass || g_dynamicPass || g_unifiedPass);
+    auto v = GetModuleVersionInfo(module);
+    Wh_Log(L"[reserve] build=" WH_MOD_VERSION L" view=%u.%u.%u.%u setup=%d measure=%d default=%d dynamic=%d unified=%d arrange=%d ready=%d",
+           v ? HIWORD(v->dwFileVersionMS) : 0, v ? LOWORD(v->dwFileVersionMS) : 0,
+           v ? HIWORD(v->dwFileVersionLS) : 0, v ? LOWORD(v->dwFileVersionLS) : 0,
+           ok, !!g_measureAbi, !!g_defaultPass, !!g_dynamicPass, !!g_unifiedPass, !!g_arrangePass, g_measureReady.load());
+    return ok;
 }
 
 struct HookSetupGuard {
@@ -3847,51 +4722,26 @@ bool TryHookAvailableModules(bool applyImmediately) {
     bool systemTrayHookedNow = false;
     bool success = true;
 
-    if (taskbarViewModule && taskbarViewModule == systemTrayModule) {
-        if (!g_taskbarViewHookAttempted &&
-            !g_systemTrayHookAttempted) {
-            // Mark the shared module before resolving symbols so a failed
-            // attempt isn't repeated from every later LoadLibraryExW call.
-            g_taskbarViewHookAttempted = true;
-            g_systemTrayHookAttempted = true;
-            if (HookTaskbarViewAndSystemTray(taskbarViewModule)) {
-                g_taskbarViewHooked = true;
-                g_systemTrayHooked = true;
-                taskbarViewHookedNow = true;
-                systemTrayHookedNow = true;
-            } else {
-                Wh_Log(L"Failed to hook the shared taskbar module");
-                success = false;
-            }
+    const bool needView = taskbarViewModule && !g_taskbarViewHookAttempted;
+    const bool needTray = systemTrayModule && !g_systemTrayHookAttempted;
+    if (needView && needTray && taskbarViewModule == systemTrayModule) {
+        // Mark both roles before resolving the shared module in a single pass.
+        g_taskbarViewHookAttempted = true;
+        g_systemTrayHookAttempted = true;
+        if (HookTaskbarModule(taskbarViewModule, TaskbarModuleRole::Both)) {
+            g_taskbarViewHooked = true;
+            g_systemTrayHooked = true;
+            taskbarViewHookedNow = true;
+            systemTrayHookedNow = true;
         } else {
-            // A mixed attempted state is unusual, but can occur if the module
-            // candidates change during Explorer startup. Attempt only the role
-            // that hasn't been handled yet.
-            if (!g_taskbarViewHookAttempted) {
-                g_taskbarViewHookAttempted = true;
-                if (HookTaskbarView(taskbarViewModule)) {
-                    g_taskbarViewHooked = true;
-                    taskbarViewHookedNow = true;
-                } else {
-                    Wh_Log(L"Failed to hook the Windows 11 taskbar layout");
-                    success = false;
-                }
-            }
-            if (!g_systemTrayHookAttempted) {
-                g_systemTrayHookAttempted = true;
-                if (HookSystemTray(systemTrayModule)) {
-                    g_systemTrayHooked = true;
-                    systemTrayHookedNow = true;
-                } else {
-                    Wh_Log(L"Failed to hook the Windows 11 system tray");
-                    success = false;
-                }
-            }
+            Wh_Log(L"Failed to hook the shared taskbar module");
+            success = false;
         }
     } else {
-        if (taskbarViewModule && !g_taskbarViewHookAttempted) {
+        // Also covers a change in module candidates with one role already handled.
+        if (needView) {
             g_taskbarViewHookAttempted = true;
-            if (HookTaskbarView(taskbarViewModule)) {
+            if (HookTaskbarModule(taskbarViewModule, TaskbarModuleRole::View)) {
                 g_taskbarViewHooked = true;
                 taskbarViewHookedNow = true;
             } else {
@@ -3900,9 +4750,9 @@ bool TryHookAvailableModules(bool applyImmediately) {
             }
         }
 
-        if (systemTrayModule && !g_systemTrayHookAttempted) {
+        if (needTray) {
             g_systemTrayHookAttempted = true;
-            if (HookSystemTray(systemTrayModule)) {
+            if (HookTaskbarModule(systemTrayModule, TaskbarModuleRole::Tray)) {
                 g_systemTrayHooked = true;
                 systemTrayHookedNow = true;
             } else {
@@ -3931,7 +4781,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR fileName,
 
 BOOL Wh_ModInit() {
     ResetClockTrayForSession();
-    Wh_Log(L"Taskbar Clock to Left " WH_MOD_VERSION L": enabled");
+    Wh_Log(L"[clock-tray] build=" WH_MOD_VERSION L" reservation=always-on");
     g_clockThreadId = 0;
     g_lastTaskbarCenteredAlignment =
         ReadTaskbarUsesCenteredAlignment() ? 1 : 0;
