@@ -6,7 +6,7 @@
 // @author          Axsayber
 // @github          https://github.com/Axsayber
 // @include         windhawk.exe
-// @compilerOptions   -liphlpapi -lwininet -lversion -lole32
+// @compilerOptions   -liphlpapi -lwininet -lversion -lole32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -33,12 +33,6 @@
         cs2.exe can't be recognized reliably - add them with a Process trigger in
         the Games list.
 
-    - muteMicrophone: false
-      $name: Mute Discord microphone
-      $description: >-
-        Mutes only Discord when it uses the "SteelSeries Sonar - Microphone"
-        device, exactly like muting it per-app in Windows' Volume Mixer. Turn
-        off to unmute what this mod muted; manual mutes are left untouched.
     - writePresetAudioSettings: true
       $name: Write audio settings into presets
       $description: >-
@@ -47,6 +41,17 @@
         switches to that preset, so manual edits you make in Sonar while
         staying on one are respected. Turn off to switch presets without ever
         changing fields inside them.
+
+    - fixDiscordEcho: true
+      $name: Fix Discord screen share echo
+      $description: >-
+        While Discord is running, mutes Discord's playback sessions on Sonar's
+        "SteelSeries Sonar - Microphone" output device and on every non-Sonar
+        output device (speakers/headphones). This removes the doubled
+        microphone audio viewers hear when you share your screen with sound.
+        Your Discord voice input is never touched, so you stay audible in
+        channels. Manual mutes are respected; turning this off restores
+        everything the mod muted.
   $name: General
 
 - games:
@@ -219,16 +224,15 @@ running, it can restore a default preset (or leave Sonar alone).
   **Write audio settings into presets** toggle (in *General*) can turn these
   writes off entirely — then only the preset switch happens and fields inside
   your Sonar presets are never modified.
-- **Mute Discord microphone** (in *General*) — mutes only Discord when it
-  uses the "SteelSeries Sonar - Microphone" device, the same per-app mute
-  Windows' Volume Mixer applies. A mute you set yourself is left alone;
-  turning the option off unmutes only what the mod muted. The list of sessions
-  the mod muted is remembered across restarts, so a crash or reload can never
-  leave your mic stuck muted. Works through Core Audio and does not need the
-  Sonar API.
 - **Default preset** — applied to the game channel when no mapped game is
   running. Leave empty to never touch Sonar outside games.
 - **Check interval (seconds)** — how often processes are scanned (2–300).
+- **Fix Discord screen share echo** (on by default) — while Discord is running,
+  mutes Discord's *playback* sessions on the `SteelSeries Sonar - Microphone`
+  output device and on every non-Sonar output device. Viewers of a screen share
+  then hear your voice once instead of twice. Your microphone input in Discord
+  is never touched, so you stay audible in voice channels. Manual mutes are
+  respected; turning the option off restores everything the mod muted.
 
 ## Notes
 
@@ -245,7 +249,9 @@ running, it can restore a default preset (or leave Sonar alone).
 #include <tlhelp32.h>
 #include <iphlpapi.h>
 #include <audiopolicy.h>
+#include <endpointvolume.h>
 #include <mmdeviceapi.h>
+#include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
 
 #include <atomic>
@@ -256,12 +262,11 @@ running, it can restore a default preset (or leave Sonar alone).
 #include <string>
 #include <vector>
 
+using Microsoft::WRL::ComPtr;
+
 #pragma comment(lib, "wininet.lib")
 #pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "version.lib")
-#pragma comment(lib, "ole32.lib")
-
-using Microsoft::WRL::ComPtr;
 
 namespace {
 
@@ -758,7 +763,6 @@ struct Settings {
     int volumeBoostDb = 0;       // generalGain written to applied presets (0-12)
     bool smartVolumeEnabled = false;   // smartVolume.enabled on applied presets
     int smartVolumeLevelPercent = 0;   // smartVolume.volumeLevel as percent
-    bool micMuteEnabled = false;       // mute app sessions on Sonar's mic device
     bool writePresetAudioSettings = true;  // store audio fields when switching presets
     std::wstring defaultPreset;    // applied when no game is running
     DWORD intervalMs = 5000;
@@ -847,7 +851,6 @@ Settings ReadSettings() {
     if (smartLevelPct < 0) smartLevelPct = 0;
     if (smartLevelPct > 100) smartLevelPct = 100;
     settings.smartVolumeLevelPercent = smartLevelPct;
-    settings.micMuteEnabled = Wh_GetIntSetting(L"generalSettings.muteMicrophone") != 0;
     settings.writePresetAudioSettings =
         Wh_GetIntSetting(L"generalSettings.writePresetAudioSettings") != 0;
     PCWSTR def = Wh_GetStringSetting(L"generalSettings.defaultPreset");
@@ -866,6 +869,7 @@ Settings ReadSettings() {
 
 HANDLE g_stopEvent;
 HANDLE g_workerThread;
+HANDLE g_echoFixThread;
 
 // ---- $dynamicSelect option helpers (pre-2.0 compatible)
 // Windhawk 2.0 declares Wh_SetDynamicSelectOption & friends in a header that
@@ -1306,226 +1310,12 @@ bool ApplySpatialAudio(Http& http, uint16_t port,
     return true;
 }
 
-// ---- microphone mute via Windows Core Audio (per-app session muting)
-
-// "SteelSeries Sonar - Microphone" endpoint friendly name.
-constexpr PROPERTYKEY kPkeyDeviceFriendlyName = {
-    {0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}},
-    14};
-
-std::wstring ReadDeviceName(IMMDevice* device) {
-    ComPtr<IPropertyStore> store;
-    if (FAILED(device->OpenPropertyStore(STGM_READ, &store))) return {};
-    PROPVARIANT value;
-    PropVariantInit(&value);
-    std::wstring text;
-    if (SUCCEEDED(store->GetValue(kPkeyDeviceFriendlyName, &value)) &&
-        value.vt == VT_LPWSTR && value.pwszVal) {
-        text = value.pwszVal;
-    }
-    PropVariantClear(&value);
-    return text;
-}
-
-bool ContainsCi(const std::wstring& haystack, const wchar_t* needle) {
-    for (size_t i = 0; i + wcslen(needle) <= haystack.size(); i++) {
-        size_t j = 0;
-        while (j < wcslen(needle) &&
-               towlower(haystack[i + j]) == towlower(needle[j])) {
-            j++;
-        }
-        if (j == wcslen(needle)) return true;
-    }
-    return false;
-}
-
-// Tracks which sessions this mod muted, so turning the setting off only
-// unmutes its own work and never touches a mute the user set.
-struct MicMuteState {
-    bool applied = false;                 // last state written to Sonar's mic
-    std::set<std::wstring> mutedSessions;  // session instance IDs we muted
-    int lastLoggedCount = -1;             // avoid repeating identical logs
-};
-
-// The set of sessions the mod has muted is persisted in Windhawk's local
-// storage, so a crash or reload can never leave the mic stuck muted: on
-// startup the list is loaded back and those sessions are unmuted like any
-// other one owned by the mod.
-constexpr wchar_t kMutedSessionsKey[] = L"::sonar-manager::muted-mic-sessions";
-
-void SaveMutedSessions(const std::set<std::wstring>& sessions) {
-    std::wstring joined;
-    for (const auto& id : sessions) {
-        if (!joined.empty()) joined += L'\n';
-        joined += id;
-    }
-    Wh_SetStringValue(kMutedSessionsKey, joined.c_str());
-}
-
-void LoadMutedSessions(std::set<std::wstring>& sessions) {
-    wchar_t buffer[8192] = {};
-    size_t length = Wh_GetStringValue(kMutedSessionsKey, buffer, ARRAYSIZE(buffer));
-    if (length == 0 || length >= ARRAYSIZE(buffer)) return;  // missing or too small
-    std::wstring text(buffer, length);
-    size_t start = 0;
-    while (start < text.size()) {
-        size_t newline = text.find(L'\n', start);
-        if (newline == std::wstring::npos) newline = text.size();
-        if (newline > start) sessions.insert(text.substr(start, newline - start));
-        start = newline + 1;
-    }
-}
-
-// Base exe name (without extension) of a running process, e.g. "Discord".
-std::wstring GetProcessBaseName(DWORD pid) {
-    if (pid == 0) return {};
-    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!process) return {};
-    wchar_t buffer[MAX_PATH];
-    DWORD size = MAX_PATH;
-    std::wstring result;
-    if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
-        std::wstring path(buffer, size);
-        size_t slash = path.find_last_of(L"\\/");
-        std::wstring base =
-            slash == std::wstring::npos ? path : path.substr(slash + 1);
-        size_t dot = base.rfind(L'.');
-        if (dot != std::wstring::npos) base = base.substr(0, dot);
-        result = base;
-    }
-    CloseHandle(process);
-    return result;
-}
-
-// True for Discord itself and its variants (PTB, Canary, ...).
-bool IsDiscordProcess(DWORD pid) {
-    std::wstring base = GetProcessBaseName(pid);
-    return _wcsnicmp(base.c_str(), L"discord", 7) == 0;
-}
-
-// Visits every app session (PID != 0) on capture endpoints whose name contains
-// needle. visit() gets the session control, its PID and instance ID.
-template <typename F>
-void ForEachMicSession(const wchar_t* needle, F&& visit) {
-    ComPtr<IMMDeviceEnumerator> enumerator;
-    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
-                                CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
-        return;
-    }
-    ComPtr<IMMDeviceCollection> collection;
-    UINT count = 0;
-    if (FAILED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE,
-                                              &collection)) ||
-        FAILED(collection->GetCount(&count))) {
-        return;
-    }
-    for (UINT i = 0; i < count; i++) {
-        ComPtr<IMMDevice> device;
-        if (FAILED(collection->Item(i, &device))) continue;
-        std::wstring name = ReadDeviceName(device.Get());
-        if (!ContainsCi(name, needle)) continue;
-
-        ComPtr<IAudioSessionManager2> manager;
-        ComPtr<IAudioSessionEnumerator> sessions;
-        int sessionCount = 0;
-        if (FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL,
-                                    nullptr,
-                                    (void**)manager.GetAddressOf())) ||
-            FAILED(manager->GetSessionEnumerator(&sessions)) ||
-            FAILED(sessions->GetCount(&sessionCount))) {
-            continue;
-        }
-        for (int s = 0; s < sessionCount; s++) {
-            ComPtr<IAudioSessionControl> control;
-            ComPtr<IAudioSessionControl2> control2;
-            DWORD pid = 0;
-            if (FAILED(sessions->GetSession(s, &control)) ||
-                FAILED(control.As(&control2)) ||
-                FAILED(control2->GetProcessId(&pid)) || pid == 0) {
-                continue;
-            }
-            LPWSTR id = nullptr;
-            std::wstring instanceId;
-            if (SUCCEEDED(control2->GetSessionInstanceIdentifier(&id)) && id) {
-                instanceId = id;
-                CoTaskMemFree(id);
-            }
-            visit(device.Get(), name, control.Get(), pid, instanceId);
-        }
-    }
-}
-
-// Applies the mute/unmute setting. While muting, every pass picks up sessions
-// that started using the mic since; while unmuting, only sessions recorded in
-// state are touched. Logs only when something changed or the count moved.
-void ApplyMicMute(bool mute, MicMuteState& state) {
-    if (!mute && state.mutedSessions.empty()) {
-        state.applied = false;  // nothing this mod muted; stay idle
-        return;
-    }
-    int count = 0;
-    if (mute) {
-        ForEachMicSession(L"SteelSeries Sonar - Microphone",
-                          [&](IMMDevice*, const std::wstring&,
-                              IAudioSessionControl* control, DWORD pid,
-                              const std::wstring& instanceId) {
-            if (!IsDiscordProcess(pid)) return;  // Discord only
-            ComPtr<ISimpleAudioVolume> volume;
-            if (FAILED(control->QueryInterface(IID_PPV_ARGS(&volume)))) return;
-            BOOL muted = FALSE;
-            bool readable = SUCCEEDED(volume->GetMute(&muted));
-            if (!readable || !muted) {
-                // Record before muting so a crash still leaves a trace.
-                state.mutedSessions.insert(instanceId);
-                if (FAILED(volume->SetMute(TRUE, nullptr))) return;
-            } else if (!state.mutedSessions.count(instanceId)) {
-                return;  // user muted it themselves; leave theirs alone
-            }
-            count++;
-        });
-        state.applied = true;
-        if (count != state.lastLoggedCount) {
-            Wh_Log(L"Mic mute ON: %d Discord session(s) muted on Sonar's microphone",
-                   count);
-            state.lastLoggedCount = count;
-        }
-        return;
-    }
-
-    // Unmute only the sessions this mod muted.
-    ForEachMicSession(L"SteelSeries Sonar - Microphone",
-                      [&](IMMDevice*, const std::wstring&,
-                          IAudioSessionControl* control, DWORD pid,
-                          const std::wstring& instanceId) {
-        if (!state.mutedSessions.count(instanceId)) return;
-        ComPtr<ISimpleAudioVolume> volume;
-        if (FAILED(control->QueryInterface(IID_PPV_ARGS(&volume)))) return;
-        if (SUCCEEDED(volume->SetMute(FALSE, nullptr))) count++;
-    });
-    state.mutedSessions.clear();
-    state.applied = false;
-    Wh_Log(L"Mic mute OFF: %d Discord session(s) unmuted on Sonar's microphone",
-           count);
-    state.lastLoggedCount = -1;
-}
-
 DWORD WINAPI WorkerThread(LPVOID) {
     Http http;
     if (!http.Init()) {
         Wh_Log(L"InternetOpen failed");
         return 1;
     }
-
-    // Core Audio (MTA) for the microphone mute feature. Not
-    // fatal: everything else keeps working without it.
-    bool comReady = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
-    if (!comReady) {
-        Wh_Log(L"COM init failed; microphone mute will stay unavailable");
-    }
-    MicMuteState micState;
-    // Recover sessions muted by a previous run so they can be unmuted instead
-    // of being left stuck muted after a crash or mod reload.
-    LoadMutedSessions(micState.mutedSessions);
 
     uint16_t port = 0;
     bool portValid = false;
@@ -1543,12 +1333,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
     while (true) {
         Settings settings = ReadSettings();
-
-        // Microphone mute is pure Core Audio: works even without the Sonar API.
-        if (comReady) {
-            ApplyMicMute(settings.micMuteEnabled, micState);
-            SaveMutedSessions(micState.mutedSessions);
-        }
 
         if (!portValid) {
             DWORD now = GetTickCount();
@@ -1696,17 +1480,272 @@ DWORD WINAPI WorkerThread(LPVOID) {
             break;
         }
     }
+    Wh_Log(L"Stopped");
+    return 0;
+}
 
-    // Unmute the sessions this mod muted itself before shutting down, so
-    // disabling/unloading the mod never leaves the mic stuck muted. The
-    // persisted list is cleared along with it.
-    if (comReady) {
-        ApplyMicMute(false, micState);
-        SaveMutedSessions(micState.mutedSessions);
+// ---- Discord screen share echo fix
+//
+// When you share your screen with sound, viewers can hear your microphone a
+// second time through Discord's own playback sessions on Sonar's virtual
+// outputs. While Discord is running this mutes those sessions: the target
+// output device below plus every output device outside the SteelSeries stack.
+// The recording side (your actual microphone input) is never touched, so you
+// stay audible in voice channels.
+
+constexpr wchar_t kSonarDeviceMarker[] = L"SteelSeries";
+constexpr wchar_t kEchoTargetDevice[] = L"SteelSeries Sonar - Microphone";
+constexpr DWORD kEchoFixIntervalMs = 5000;
+
+std::vector<DWORD> DiscordPids() {
+    std::vector<DWORD> pids;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return pids;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    for (BOOL more = Process32FirstW(snapshot, &entry); more;
+         more = Process32NextW(snapshot, &entry)) {
+        if (_wcsnicmp(entry.szExeFile, L"Discord", 7) == 0) {
+            pids.push_back(entry.th32ProcessID);
+        }
+    }
+    CloseHandle(snapshot);
+    return pids;
+}
+
+std::wstring AudioDeviceId(IMMDevice* device) {
+    LPWSTR id = nullptr;
+    std::wstring result;
+    if (SUCCEEDED(device->GetId(&id)) && id) {
+        result = id;
+        CoTaskMemFree(id);
+    }
+    return result;
+}
+
+std::wstring AudioDeviceName(IMMDevice* device) {
+    ComPtr<IPropertyStore> store;
+    if (FAILED(device->OpenPropertyStore(STGM_READ, &store))) return {};
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    std::wstring name;
+    if (SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &value)) &&
+        value.vt == VT_LPWSTR && value.pwszVal) {
+        name = value.pwszVal;
+    }
+    PropVariantClear(&value);
+    return name;
+}
+
+bool ContainsCi(const std::wstring& text, const wchar_t* needle) {
+    if (!needle || !*needle) return true;
+    std::wstring hay = text, nee = needle;
+    for (auto& ch : hay) ch = (wchar_t)towlower(ch);
+    for (auto& ch : nee) ch = (wchar_t)towlower(ch);
+    return hay.find(nee) != std::wstring::npos;
+}
+
+struct EchoFixState {
+    // "deviceId|sessionIdentifier" keys of sessions this mod muted, so they
+    // can be restored when the option is turned off or the mod stops.
+    std::set<std::wstring> mutedSessions;
+};
+
+// Mutes every Discord playback session on one output device. Sessions that
+// are already muted (by you or by us) are left alone.
+void MuteDiscordSessionsOn(IMMDevice* device,
+                           const std::vector<DWORD>& discordPids,
+                           EchoFixState& state,
+                           std::set<std::wstring>& seenKeys) {
+    std::wstring deviceId = AudioDeviceId(device);
+    std::wstring deviceName = AudioDeviceName(device);
+
+    ComPtr<IAudioSessionManager2> manager;
+    if (FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL,
+                                nullptr,
+                                (void**)manager.GetAddressOf()))) {
+        return;
+    }
+    ComPtr<IAudioSessionEnumerator> sessions;
+    if (FAILED(manager->GetSessionEnumerator(&sessions))) return;
+
+    int count = 0;
+    sessions->GetCount(&count);
+    for (int i = 0; i < count; i++) {
+        ComPtr<IAudioSessionControl> control;
+        if (FAILED(sessions->GetSession(i, &control))) continue;
+        ComPtr<IAudioSessionControl2> control2;
+        if (FAILED(control.As(&control2))) continue;
+
+        DWORD pid = 0;
+        if (FAILED(control2->GetProcessId(&pid)) || pid == 0) continue;
+        bool isDiscord = false;
+        for (DWORD knownPid : discordPids) {
+            if (knownPid == pid) { isDiscord = true; break; }
+        }
+        if (!isDiscord) continue;
+
+        std::wstring key;
+        LPWSTR sessionId = nullptr;
+        if (SUCCEEDED(control2->GetSessionIdentifier(&sessionId)) &&
+            sessionId) {
+            key = deviceId + L"|" + sessionId;
+            CoTaskMemFree(sessionId);
+        } else {
+            wchar_t buf[16];
+            _snwprintf(buf, 16, L"%lu", pid);
+            key = deviceId + L"|pid:" + buf;
+        }
+        seenKeys.insert(key);
+
+        ComPtr<ISimpleAudioVolume> volume;
+        if (FAILED(control.As(&volume))) continue;
+
+        BOOL muted = FALSE;
+        if (FAILED(volume->GetMute(&muted)) || muted) continue;
+        if (FAILED(volume->SetMute(TRUE, nullptr))) {
+            Wh_Log(L"Echo fix: failed to mute a Discord session on \"%s\"",
+                   deviceName.c_str());
+            continue;
+        }
+        state.mutedSessions.insert(key);
+        Wh_Log(L"Echo fix: muted a Discord session on \"%s\"",
+               deviceName.c_str());
+    }
+}
+
+void ApplyEchoFix(EchoFixState& state) {
+    auto discordPids = DiscordPids();
+    if (discordPids.empty()) return;  // Discord is closed — nothing to do.
+
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
+        return;
+    }
+    ComPtr<IMMDeviceCollection> devices;
+    if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE,
+                                              &devices))) {
+        return;
     }
 
-    if (comReady) CoUninitialize();
-    Wh_Log(L"Stopped");
+    UINT count = 0;
+    devices->GetCount(&count);
+    bool haveSonarDevice = false;
+    IMMDevice* target = nullptr;
+    std::vector<ComPtr<IMMDevice>> outsideDevices;
+    for (UINT i = 0; i < count; i++) {
+        ComPtr<IMMDevice> device;
+        if (FAILED(devices->Item(i, &device))) continue;
+        std::wstring name = AudioDeviceName(device.Get());
+        if (ContainsCi(name, kSonarDeviceMarker)) {
+            haveSonarDevice = true;
+            // Real names carry a manufacturer suffix, e.g. "SteelSeries Sonar -
+            // Microphone (SteelSeries Sonar Virtual Audio Device)".
+            if (ContainsCi(name, kEchoTargetDevice)) {
+                target = device.Get();
+            }
+        } else {
+            outsideDevices.push_back(device);
+        }
+    }
+    // Without Sonar in the picture there is no echo to fix — stay idle.
+    if (!haveSonarDevice || !target) return;
+
+    std::set<std::wstring> seenKeys;
+    MuteDiscordSessionsOn(target, discordPids, state, seenKeys);
+    for (auto& device : outsideDevices) {
+        MuteDiscordSessionsOn(device.Get(), discordPids, state, seenKeys);
+    }
+    // Forget keys whose sessions are gone (e.g. Discord was closed).
+    for (auto it = state.mutedSessions.begin();
+         it != state.mutedSessions.end();) {
+        if (seenKeys.count(*it) == 0) {
+            it = state.mutedSessions.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// Unmutes exactly the sessions this mod muted, leaving yours untouched.
+void RestoreEchoFix(EchoFixState& state) {
+    for (const std::wstring& key : state.mutedSessions) {
+        size_t sep = key.find(L'|');
+        if (sep == std::wstring::npos) continue;
+        std::wstring deviceId = key.substr(0, sep);
+        std::wstring sessionId = key.substr(sep + 1);
+
+        ComPtr<IMMDeviceEnumerator> enumerator;
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                    CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
+            continue;
+        }
+        ComPtr<IMMDevice> device;
+        if (FAILED(enumerator->GetDevice(deviceId.c_str(), &device))) {
+            continue;
+        }
+        ComPtr<IAudioSessionManager2> manager;
+        if (FAILED(device->Activate(__uuidof(IAudioSessionManager2),
+                                    CLSCTX_ALL, nullptr,
+                                    (void**)manager.GetAddressOf()))) {
+            continue;
+        }
+        ComPtr<IAudioSessionEnumerator> sessions;
+        if (FAILED(manager->GetSessionEnumerator(&sessions))) continue;
+
+        int count = 0;
+        sessions->GetCount(&count);
+        for (int i = 0; i < count; i++) {
+            ComPtr<IAudioSessionControl> control;
+            if (FAILED(sessions->GetSession(i, &control))) continue;
+            ComPtr<IAudioSessionControl2> control2;
+            if (FAILED(control.As(&control2))) continue;
+
+            LPWSTR currentId = nullptr;
+            if (FAILED(control2->GetSessionIdentifier(&currentId)) ||
+                !currentId) {
+                continue;
+            }
+            bool match = sessionId == currentId;
+            CoTaskMemFree(currentId);
+            if (!match) continue;
+
+            ComPtr<ISimpleAudioVolume> volume;
+            if (FAILED(control.As(&volume))) continue;
+
+            BOOL muted = FALSE;
+            if (SUCCEEDED(volume->GetMute(&muted)) && muted) {
+                volume->SetMute(FALSE, nullptr);
+                Wh_Log(L"Echo fix: unmuted a Discord session on \"%s\"",
+                       AudioDeviceName(device.Get()).c_str());
+            }
+            break;
+        }
+    }
+    state.mutedSessions.clear();
+}
+
+DWORD WINAPI EchoFixThread(LPVOID) {
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+        Wh_Log(L"Echo fix: COM init failed");
+        return 1;
+    }
+    EchoFixState state;
+    while (true) {
+        if (Wh_GetIntSetting(L"generalSettings.fixDiscordEcho")) {
+            ApplyEchoFix(state);
+        } else if (!state.mutedSessions.empty()) {
+            RestoreEchoFix(state);  // option turned off — undo our mutes.
+        }
+        if (WaitForSingleObject(g_stopEvent, kEchoFixIntervalMs) ==
+            WAIT_OBJECT_0) {
+            break;
+        }
+    }
+    RestoreEchoFix(state);
+    CoUninitialize();
+    Wh_Log(L"Echo fix stopped");
     return 0;
 }
 
@@ -1724,6 +1763,12 @@ BOOL WhTool_ModInit() {
         Wh_Log(L"CreateThread failed");
         return FALSE;
     }
+    g_echoFixThread = CreateThread(nullptr, 0, EchoFixThread, nullptr, 0,
+                                   nullptr);
+    if (!g_echoFixThread) {
+        Wh_Log(L"Echo fix thread creation failed");
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -1734,6 +1779,9 @@ void WhTool_ModUninit() {
     SetEvent(g_stopEvent);
     WaitForSingleObject(g_workerThread, 10 * 1000);
     CloseHandle(g_workerThread);
+    // The echo fix thread restores its mutes before exiting.
+    WaitForSingleObject(g_echoFixThread, 5 * 1000);
+    CloseHandle(g_echoFixThread);
     CloseHandle(g_stopEvent);
 }
 
