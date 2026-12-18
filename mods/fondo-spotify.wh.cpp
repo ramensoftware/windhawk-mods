@@ -20,9 +20,9 @@ background in the colors of the album cover, plus the cover itself, a progress
 bar and synced lyrics. When nothing is playing, your normal wallpaper is shown
 untouched.
 
-<!-- Add a screenshot or GIF here, hosted on i.imgur.com or
-     raw.githubusercontent.com:
-![Preview](https://i.imgur.com/REPLACE_ME.gif) -->
+![Normal theme](https://imgur.com)
+
+![Alerts theme](https://imgur.com)
 
 ## Features
 - **Moving background:** soft color blobs taken from the cover that drift and
