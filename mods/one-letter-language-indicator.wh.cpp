@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              one-letter-language-indicator
 // @name            1 Letter Language Indicator
-// @description     Shortens the taskbar language indicator ("ENG", "ENG (US)") to a single letter ("E")
-// @version         1.0
+// @description     Shortens the taskbar language indicator ("ENG", "ENG (US)") to one, two or three letters ("E", "EN", "ENG")
+// @version         1.2
 // @author          Deen-0x
 // @github          https://github.com/Deen-0x
 // @include         explorer.exe
@@ -21,7 +21,8 @@
 # 1 Letter Language Indicator
 
 Simplifies the input language indicator in the Windows 11 taskbar tray to a
-single letter: `ENG` becomes `E`, and `ENG (US)` becomes `E`.
+single letter: `ENG` becomes `E`, and `ENG (US)` becomes `E`. Two or three
+letters are available too.
 
 ![Demo](https://raw.githubusercontent.com/Deen-0x/windhawk-assets/refs/heads/main/one-letter-language-indicator/demo.png)
 
@@ -30,8 +31,15 @@ text is restored when the mod is disabled.
 
 ## Settings
 
+- **Number of letters**: one, two or three letters of the language. For
+  `ENG (US)`: one shows `E`, two shows `EN`, three shows `ENG`. The region is
+  always dropped.
 - **Letter size**: the font size of the letter. Set it to 0 to keep the
   Windows size (12).
+- **Letter weight**: the font weight of the letter, from 1 to 999, e.g. 300
+  (Light), 400 (Normal), 600 (Semi Bold) or 700 (Bold). Set it to 0 to keep the
+  Windows weight (400). The taskbar font, Segoe UI Variable, renders weights
+  from 300 to 700, so values outside that range look like 300 or 700.
 - **Letter color**: separate colors for light mode and dark mode, chosen by the
   taskbar's theme (the Windows mode). Each one can be:
   - A hex color (`#RRGGBB` or `#AARRGGBB`) or a color name (`Red`, `White`).
@@ -44,18 +52,22 @@ text is restored when the mod is disabled.
 - **Indicator width**: the language indicator normally reserves room for three
   letters. With a single letter that leaves empty space, so by default the
   indicator is narrowed to 32 pixels, the width of a regular tray icon. Set it
-  to 0 to keep the Windows width.
+  to 0 to keep the Windows width. With three letters or a larger letter size,
+  increase it so the text isn't cut off.
 
 ## Notes
 
-- Languages and layouts which start with the same letter look the same, e.g.
-  `ENG (US)` and `ENG (UK)`, or `ENG` and `ESP`.
+- Languages which start with the same letter look the same with one letter,
+  e.g. `ENG` and `ESP`. Two letters tell most of them apart. Layouts of the same
+  language, e.g. `ENG (US)` and `ENG (UK)`, look the same with any number of
+  letters, since the region is dropped.
 - Other mods may set the same properties. "Taskbar tray icon spacing and grid"
   sets the width of the language indicator: while **Indicator width** is set,
   this mod's width wins. Windows 11 Taskbar Styler themes which change the font
-  size or color of the indicator conflict with **Letter size** and **Letter
-  color**, and whichever mod applies last wins. To let the other mod control a
-  property, set the matching setting to 0 (or leave the color empty).
+  size, weight or color of the indicator conflict with **Letter size**,
+  **Letter weight** and **Letter color**, and whichever mod applies last wins.
+  To let the other mod control a property, set the matching setting to 0 (or
+  leave the color empty).
 
 ## Target
 
@@ -70,10 +82,25 @@ Only Windows 11 is supported.
 
 // ==WindhawkModSettings==
 /*
+- letterCount: one
+  $name: Number of letters
+  $description: >-
+    How many letters of the language to show. For ENG (US): one shows E, two
+    shows EN, three shows ENG.
+  $options:
+  - one: One
+  - two: Two
+  - three: Three
 - fontSize: 0
   $name: Letter size
   $description: >-
     Font size of the letter. Set to 0 to keep the Windows default size (12).
+- fontWeight: 0
+  $name: Letter weight
+  $description: >-
+    Font weight of the letter, from 1 to 999: 100 Thin, 200 Extra Light,
+    300 Light, 400 Normal, 500 Medium, 600 Semi Bold, 700 Bold, 800 Extra Bold,
+    900 Black. Set to 0 to keep the Windows default weight (400).
 - textColor:
   - light: ""
     $name: Light mode
@@ -101,6 +128,7 @@ Only Windows 11 is supported.
 
 #include <windhawk_utils.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cwctype>
 #include <functional>
@@ -114,6 +142,7 @@ Only Windows 11 is supported.
 #undef GetCurrentTime
 
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Data.h>
@@ -132,7 +161,9 @@ using winrt::Windows::UI::ViewManagement::UIColorType;
 using winrt::Windows::UI::ViewManagement::UISettings;
 
 struct {
+    int letterCount;
     int fontSize;
+    int fontWeight;
     std::wstring textColorLight;
     std::wstring textColorDark;
     int verticalOffset;
@@ -240,6 +271,22 @@ bool RunFromWindowThread(HWND hWnd,
     return true;
 }
 
+FrameworkElement FindParentByClassName(FrameworkElement element,
+                                       PCWSTR className) {
+    auto parent = element;
+    while (true) {
+        parent = Media::VisualTreeHelper::GetParent(parent)
+                     .try_as<FrameworkElement>();
+        if (!parent) {
+            return nullptr;
+        }
+
+        if (winrt::get_class_name(parent) == className) {
+            return parent;
+        }
+    }
+}
+
 FrameworkElement FindChildByClassName(FrameworkElement element,
                                       PCWSTR className) {
     int childrenCount = Media::VisualTreeHelper::GetChildrenCount(element);
@@ -336,15 +383,67 @@ struct PropertyOverride {
 [[clang::no_destroy]] std::optional<std::list<PropertyOverride>>
     g_propertyOverrides{std::in_place};
 
+// Set while the mod itself sets or clears a tracked property, so that the
+// property changed callback only handles the taskbar's changes. Taskbar thread
+// only.
+bool g_settingOverrideValue;
+
+struct ModValueChangeScope {
+    bool previous = g_settingOverrideValue;
+    ModValueChangeScope() { g_settingOverrideValue = true; }
+    ~ModValueChangeScope() { g_settingOverrideValue = previous; }
+};
+
+// Whether two property values are equal. Reference values (brushes,
+// transforms) compare by identity. Value types (strings, numbers, font
+// weights) may be boxed again when read back, so they compare by value.
+bool IsSamePropertyValue(const WinrtInspectable& a, const WinrtInspectable& b) {
+    using winrt::Windows::Foundation::IPropertyValue;
+    using winrt::Windows::Foundation::IReference;
+    using winrt::Windows::Foundation::PropertyType;
+    using winrt::Windows::UI::Text::FontWeight;
+
+    if (a == b) {
+        return true;
+    }
+
+    if (!a || !b) {
+        return false;
+    }
+
+    if (auto valueA = a.try_as<IPropertyValue>()) {
+        auto valueB = b.try_as<IPropertyValue>();
+        if (!valueB || valueA.Type() != valueB.Type()) {
+            return false;
+        }
+
+        switch (valueA.Type()) {
+            case PropertyType::String:
+                return valueA.GetString() == valueB.GetString();
+            case PropertyType::Double:
+                return valueA.GetDouble() == valueB.GetDouble();
+            default:
+                break;
+        }
+    }
+
+    if (auto weightA = a.try_as<IReference<FontWeight>>()) {
+        auto weightB = b.try_as<IReference<FontWeight>>();
+        return weightB && weightA.Value().Weight == weightB.Value().Weight;
+    }
+
+    return false;
+}
+
 void RestoreOriginalValue(PropertyOverride& propertyOverride,
                           const DependencyObject& element) {
     if (!propertyOverride.overridden) {
         return;
     }
 
-    // Reset first: setting the value runs the property changed callback
-    // synchronously, and it must not see the override as active.
     propertyOverride.overridden = false;
+
+    ModValueChangeScope modValueChangeScope;
 
     const auto& original = propertyOverride.originalLocalValue;
     if (!original || original == DependencyProperty::UnsetValue() ||
@@ -355,6 +454,8 @@ void RestoreOriginalValue(PropertyOverride& propertyOverride,
     }
 }
 
+// Called when the taskbar sets the property, when the theme or accent color
+// changes, and when tracking starts.
 void ApplyPropertyOverride(PropertyOverride& propertyOverride,
                            const DependencyObject& element) {
     WinrtInspectable currentValue = element.GetValue(propertyOverride.property);
@@ -369,22 +470,19 @@ void ApplyPropertyOverride(PropertyOverride& propertyOverride,
         return;
     }
 
-    // Remember the taskbar's value. When an override is already active, the
-    // local value is either the taskbar's new value (e.g. a language switch),
-    // or our own previous value being replaced (e.g. the accent color changed),
-    // in which case the remembered value stays.
-    WinrtInspectable localValue =
-        element.ReadLocalValue(propertyOverride.property);
-    if (!propertyOverride.overridden ||
-        localValue != propertyOverride.lastSetValue) {
-        propertyOverride.originalLocalValue = localValue;
+    // Remember the taskbar's value. While an override is active, the local
+    // value is ours (e.g. the accent color changed and our color is replaced),
+    // and the remembered value stays. The property changed callback ends the
+    // override when the taskbar sets a new value.
+    if (!propertyOverride.overridden) {
+        propertyOverride.originalLocalValue =
+            element.ReadLocalValue(propertyOverride.property);
     }
 
     propertyOverride.overridden = true;
     propertyOverride.lastSetValue = newValue;
 
-    // Runs the property changed callback again, which is a no-op since the
-    // value now matches the override.
+    ModValueChangeScope modValueChangeScope;
     element.SetValue(propertyOverride.property, newValue);
 }
 
@@ -444,11 +542,23 @@ void TrackProperty(const DependencyObject& element,
     it->callbackToken = element.RegisterPropertyChangedCallback(
         property,
         [it](const DependencyObject& sender, const DependencyProperty&) {
-            if (g_unloading) {
+            if (g_unloading || g_settingOverrideValue) {
                 return;
             }
 
             try {
+                // The callback also runs when the effective value changes while
+                // our local value stays, e.g. from a visual state setter. Only
+                // a new local value means the taskbar replaced ours. That value
+                // is the one to restore, even if it needs no override (e.g. a
+                // language name that's already short enough), so the override
+                // ends here and ApplyPropertyOverride remembers the new value.
+                if (it->overridden &&
+                    !IsSamePropertyValue(sender.ReadLocalValue(it->property),
+                                         it->lastSetValue)) {
+                    it->overridden = false;
+                }
+
                 ApplyPropertyOverride(*it, sender);
             } catch (const winrt::hresult_error& ex) {
                 Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
@@ -645,36 +755,44 @@ void UnregisterAccentColorChanges() {
 ////////////////////////////////////////////////////////////////////////////////
 // Language indicator.
 
-// "ENG" -> "E", "ENG (US)" -> "E", "ENG\nUS" -> "E". Returns std::nullopt if
-// the text is empty or already a single letter.
-std::optional<std::wstring> ShortenLanguageText(std::wstring_view text) {
+// Keeps the first letterCount letters of the first word, dropping the region
+// and anything after it. With one letter: "ENG" -> "E", "ENG (US)" -> "E",
+// "ENG\nUS" -> "E". With two: "EN". With three: "ENG". Returns std::nullopt if
+// the text is empty or already short enough.
+std::optional<std::wstring> ShortenLanguageText(std::wstring_view text,
+                                                int letterCount) {
     size_t start = 0;
     while (start < text.size() && std::iswspace(text[start])) {
         start++;
     }
 
-    if (start == text.size()) {
+    size_t end = start;
+    for (int i = 0; i < letterCount && end < text.size(); i++) {
+        wchar_t c = text[end];
+        if (std::iswspace(c) || c == L'(') {
+            break;
+        }
+
+        // Keep surrogate pairs whole.
+        if (IS_HIGH_SURROGATE(c) && end + 1 < text.size() &&
+            IS_LOW_SURROGATE(text[end + 1])) {
+            end += 2;
+        } else {
+            end++;
+        }
+    }
+
+    if (end == start || (start == 0 && end == text.size())) {
         return std::nullopt;
     }
 
-    // Keep surrogate pairs whole.
-    size_t length = 1;
-    if (IS_HIGH_SURROGATE(text[start]) && start + 1 < text.size() &&
-        IS_LOW_SURROGATE(text[start + 1])) {
-        length = 2;
-    }
-
-    if (start == 0 && length == text.size()) {
-        return std::nullopt;
-    }
-
-    return std::wstring(text.substr(start, length));
+    return std::wstring(text.substr(start, end - start));
 }
 
 WinrtInspectable ComputeShortText(const DependencyObject&,
                                   const WinrtInspectable& value) {
     auto text = winrt::unbox_value_or<winrt::hstring>(value, L"");
-    auto shortText = ShortenLanguageText(text);
+    auto shortText = ShortenLanguageText(text, g_settings.letterCount);
     if (!shortText) {
         return nullptr;
     }
@@ -694,6 +812,23 @@ ComputeOverride_t MakeDoubleOverride(double desiredValue) {
         }
 
         return winrt::box_value(desiredValue);
+    };
+}
+
+ComputeOverride_t MakeFontWeightOverride(uint16_t desiredWeight) {
+    return [desiredWeight](const DependencyObject&,
+                           const WinrtInspectable& value) -> WinrtInspectable {
+        // A null or unexpected value unboxes to weight 0, which never equals a
+        // desired weight (1-999).
+        auto currentWeight =
+            winrt::unbox_value_or<winrt::Windows::UI::Text::FontWeight>(value,
+                                                                         {});
+        if (currentWeight.Weight == desiredWeight) {
+            return nullptr;
+        }
+
+        return winrt::box_value(
+            winrt::Windows::UI::Text::FontWeight{desiredWeight});
     };
 }
 
@@ -747,8 +882,202 @@ ComputeOverride_t MakeVerticalOffsetOverride(double offsetY) {
     };
 }
 
-void TrackLanguageIndicator(FrameworkElement languageTextIconContent) {
+////////////////////////////////////////////////////////////////////////////////
+// Recreated indicators.
+//
+// Some taskbar changes, such as switching the taskbar size between small and
+// default, recreate the language indicator's content inside existing tray
+// icons. Neither the IconView constructor hook nor the icon's Loaded event sees
+// the new content then. Instead, when a tracked indicator element is unloaded,
+// the system tray is watched for a few seconds, and indicators which appear
+// meanwhile are tracked.
+
+constexpr ULONGLONG kRescanWatchDurationMs = 5000;
+
+// The globals below hold only weak references, event tokens and tick counts, so
+// unlike the XAML-owning globals above they're safe to destroy at process exit.
+// They're still cleared on the taskbar thread on unload, which also removes
+// their event handlers.
+
+struct UnloadWatch {
+    winrt::weak_ref<FrameworkElement> element;
+    // The tray the element belongs to. Each taskbar, primary and secondary,
+    // has its own SystemTray.SystemTrayFrame.
+    winrt::weak_ref<FrameworkElement> systemTrayFrame;
+    winrt::event_token unloadedToken{};
+};
+
+// Only accessed from the taskbar UI thread.
+std::list<UnloadWatch> g_unloadWatches;
+
+struct RescanWatch {
+    winrt::weak_ref<FrameworkElement> root;
+    winrt::event_token layoutUpdatedToken{};
+    ULONGLONG deadline = 0;
+};
+
+// One per system tray being watched for new indicators, so that a watch on one
+// taskbar doesn't cancel a watch on another. Only accessed from the taskbar UI
+// thread.
+std::list<RescanWatch> g_rescanWatches;
+
+int TrackLanguageIndicatorsIn(DependencyObject root);
+
+void StopRescanWatch(std::list<RescanWatch>::iterator it) {
+    if (auto root = it->root.get()) {
+        try {
+            root.LayoutUpdated(it->layoutUpdatedToken);
+        } catch (const winrt::hresult_error& ex) {
+            Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
+        }
+    }
+
+    g_rescanWatches.erase(it);
+}
+
+void StopAllRescanWatches() {
+    while (!g_rescanWatches.empty()) {
+        StopRescanWatch(g_rescanWatches.begin());
+    }
+}
+
+// Watches the given system tray for a few seconds, or extends an existing watch
+// of it.
+void StartRescanWatch(const FrameworkElement& systemTrayFrame) {
+    if (g_unloading || !systemTrayFrame) {
+        return;
+    }
+
+    ULONGLONG deadline = GetTickCount64() + kRescanWatchDurationMs;
+
+    for (auto& rescanWatch : g_rescanWatches) {
+        if (rescanWatch.root.get() == systemTrayFrame) {
+            rescanWatch.deadline = deadline;
+            return;
+        }
+    }
+
+    Wh_Log(L"Watching the system tray for new language indicators");
+
+    g_rescanWatches.emplace_back();
+    auto it = std::prev(g_rescanWatches.end());
+    it->root = winrt::make_weak(systemTrayFrame);
+    it->deadline = deadline;
+
+    // Elements are added to the tree in a layout pass, so a scan after each
+    // pass finds them. LayoutUpdated has no meaningful sender. The handler is
+    // removed before its list entry is erased, so the iterator stays valid
+    // while the handler can run.
+    it->layoutUpdatedToken = systemTrayFrame.LayoutUpdated(
+        [it](const WinrtInspectable&, const WinrtInspectable&) {
+            if (g_unloading) {
+                return;
+            }
+
+            auto root = it->root.get();
+            if (!root || GetTickCount64() > it->deadline) {
+                Wh_Log(L"Stopped watching the system tray");
+                StopRescanWatch(it);
+                return;
+            }
+
+            try {
+                int count = TrackLanguageIndicatorsIn(root);
+                if (count > 0) {
+                    Wh_Log(L"New language indicators: %d", count);
+                }
+            } catch (const winrt::hresult_error& ex) {
+                Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
+            }
+        });
+}
+
+bool IsUnloadWatched(const FrameworkElement& element) {
+    for (const auto& unloadWatch : g_unloadWatches) {
+        if (unloadWatch.element.get() == element) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void WatchUnload(const FrameworkElement& element,
+                 const FrameworkElement& systemTrayFrame) {
+    if (IsUnloadWatched(element)) {
+        return;
+    }
+
+    // Drop entries of elements which no longer exist.
+    g_unloadWatches.remove_if([](const UnloadWatch& unloadWatch) {
+        return !unloadWatch.element.get();
+    });
+
+    auto& unloadWatch = g_unloadWatches.emplace_back();
+    unloadWatch.element = winrt::make_weak(element);
+    if (systemTrayFrame) {
+        unloadWatch.systemTrayFrame = winrt::make_weak(systemTrayFrame);
+    }
+
+    unloadWatch.unloadedToken = element.Unloaded(
+        [systemTrayFrameWeak = unloadWatch.systemTrayFrame](
+            const WinrtInspectable&, const RoutedEventArgs&) {
+            if (g_unloading) {
+                return;
+            }
+
+            Wh_Log(L"Language indicator element unloaded");
+
+            if (auto systemTrayFrame = systemTrayFrameWeak.get()) {
+                StartRescanWatch(systemTrayFrame);
+            } else {
+                Wh_Log(L"No system tray to watch");
+            }
+        });
+}
+
+void RemoveAllUnloadWatches() {
+    for (const auto& unloadWatch : g_unloadWatches) {
+        if (auto element = unloadWatch.element.get()) {
+            try {
+                element.Unloaded(unloadWatch.unloadedToken);
+            } catch (const winrt::hresult_error& ex) {
+                Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
+            }
+        }
+    }
+
+    g_unloadWatches.clear();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Tracking an indicator.
+
+// Returns false if the indicator was already tracked.
+bool TrackLanguageIndicator(FrameworkElement languageTextIconContent) {
+    Controls::TextBlock innerTextBlock = nullptr;
+    if (auto adaptiveTextBlock = FindDescendantByName(
+            languageTextIconContent, L"LanguageInnerTextBlock")) {
+        innerTextBlock =
+            FindDescendantByName(adaptiveTextBlock, L"InnerTextBlock")
+                .try_as<Controls::TextBlock>();
+    }
+
+    // Both elements are watched once tracked. A watched content element with a
+    // new TextBlock means its template was applied again, and the new
+    // TextBlock still needs tracking.
+    if (IsUnloadWatched(languageTextIconContent) &&
+        (!innerTextBlock || IsUnloadWatched(innerTextBlock))) {
+        return false;
+    }
+
     Wh_Log(L"Found LanguageTextIconContent");
+
+    // The tray to rescan when the indicator is recreated.
+    auto systemTrayFrame = FindParentByClassName(languageTextIconContent,
+                                                 L"SystemTray.SystemTrayFrame");
+
+    WatchUnload(languageTextIconContent, systemTrayFrame);
 
     if (g_settings.iconWidth > 0) {
         TrackProperty(languageTextIconContent,
@@ -759,18 +1088,12 @@ void TrackLanguageIndicator(FrameworkElement languageTextIconContent) {
                       MakeDoubleOverride(0));
     }
 
-    Controls::TextBlock innerTextBlock = nullptr;
-    if (auto adaptiveTextBlock = FindDescendantByName(
-            languageTextIconContent, L"LanguageInnerTextBlock")) {
-        innerTextBlock =
-            FindDescendantByName(adaptiveTextBlock, L"InnerTextBlock")
-                .try_as<Controls::TextBlock>();
-    }
-
     if (!innerTextBlock) {
         Wh_Log(L"InnerTextBlock not found");
-        return;
+        return true;
     }
+
+    WatchUnload(innerTextBlock, systemTrayFrame);
 
     if (innerTextBlock.GetBindingExpression(
             Controls::TextBlock::TextProperty())) {
@@ -787,6 +1110,12 @@ void TrackLanguageIndicator(FrameworkElement languageTextIconContent) {
                       MakeDoubleOverride(g_settings.fontSize));
     }
 
+    if (g_settings.fontWeight > 0) {
+        TrackProperty(innerTextBlock, Controls::TextBlock::FontWeightProperty(),
+                      MakeFontWeightOverride(
+                          static_cast<uint16_t>(g_settings.fontWeight)));
+    }
+
     if (!g_settings.textColorLight.empty() ||
         !g_settings.textColorDark.empty()) {
         TrackProperty(innerTextBlock, Controls::TextBlock::ForegroundProperty(),
@@ -797,12 +1126,28 @@ void TrackLanguageIndicator(FrameworkElement languageTextIconContent) {
         TrackProperty(innerTextBlock, UIElement::RenderTransformProperty(),
                       MakeVerticalOffsetOverride(g_settings.verticalOffset));
     }
+
+    return true;
 }
 
+// Returns the number of newly tracked indicators.
 int TrackLanguageIndicatorsIn(DependencyObject root) {
-    return EnumDescendantsByClassName(root,
-                                      L"SystemTray.LanguageTextIconContent",
-                                      TrackLanguageIndicator);
+    int newCount = 0;
+    EnumDescendantsByClassName(root, L"SystemTray.LanguageTextIconContent",
+                               [&newCount](FrameworkElement element) {
+                                   if (TrackLanguageIndicator(element)) {
+                                       newCount++;
+                                   }
+                               });
+    return newCount;
+}
+
+// Stops tracking everything and restores the taskbar's values. Must be called
+// on the taskbar UI thread.
+void UntrackAllLanguageIndicators() {
+    StopAllRescanWatches();
+    RemoveAllUnloadWatches();
+    RestoreAllPropertyOverrides();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -848,6 +1193,12 @@ void* WINAPI IconView_IconView_Hook(void* pThis) {
             try {
                 if (TrackLanguageIndicatorsIn(iconView) > 0) {
                     Wh_Log(L"Language indicator loaded");
+                } else if (iconView.Name() == L"SystemTrayIcon") {
+                    // The icon's content might not be created yet. This is
+                    // also the language indicator's icon type. Watch the tray
+                    // this icon belongs to.
+                    StartRescanWatch(FindParentByClassName(
+                        iconView, L"SystemTray.SystemTrayFrame"));
                 }
             } catch (const winrt::hresult_error& ex) {
                 Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
@@ -963,10 +1314,22 @@ std::wstring GetTrimmedStringSetting(PCWSTR name) {
 // property callbacks and Loaded handlers), so they're reloaded there too. See
 // ApplySettings.
 void LoadSettings() {
+    std::wstring letterCount = GetTrimmedStringSetting(L"letterCount");
+    if (letterCount == L"three") {
+        g_settings.letterCount = 3;
+    } else if (letterCount == L"two") {
+        g_settings.letterCount = 2;
+    } else {
+        g_settings.letterCount = 1;
+    }
+
     g_settings.fontSize = Wh_GetIntSetting(L"fontSize");
     if (g_settings.fontSize < 0) {
         g_settings.fontSize = 0;
     }
+
+    // XAML accepts weights from 1 to 999.
+    g_settings.fontWeight = std::clamp(Wh_GetIntSetting(L"fontWeight"), 0, 999);
 
     g_settings.textColorLight = GetTrimmedStringSetting(L"textColor.light");
     g_settings.textColorDark = GetTrimmedStringSetting(L"textColor.dark");
@@ -1011,7 +1374,7 @@ void ApplySettings(bool reloadSettings) {
             const auto& param = *(const ApplySettingsParam*)pParam;
             HWND hTaskbarWnd = param.hTaskbarWnd;
 
-            RestoreAllPropertyOverrides();
+            UntrackAllLanguageIndicators();
 
             if (g_unloading) {
                 UnregisterAccentColorChanges();

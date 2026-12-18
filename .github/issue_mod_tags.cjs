@@ -41,6 +41,10 @@ const { react, commentOnFailure } = require('./comment_commands.cjs');
  * @property {string} name
  * @property {string} description
  * @property {string} handle The author's GitHub handle, or an empty string.
+ * @property {number | null | undefined} githubId The id of the author's GitHub
+ *   account, which, unlike the handle, follows a rename and isn't reused. Null
+ *   if the account at the handle isn't the author's, undefined if the author
+ *   data has no entry for the handle.
  */
 
 /**
@@ -65,6 +69,7 @@ const { react, commentOnFailure } = require('./comment_commands.cjs');
  */
 
 const CATALOG_URL = 'https://mods.windhawk.net/catalog.json';
+const MOD_AUTHOR_DATA_URL = 'https://mods.windhawk.net/mod_author_data.json';
 
 const PROJECT_OWNER = 'ramensoftware';
 const PROJECT_NUMBER = 1;
@@ -145,7 +150,7 @@ const COMMANDS_TABLE =
 
 /**
  * Lowercases the text and reduces it to words separated by single spaces, with
- * version numbers dropped.
+ * "&" spelled out as "and" and version numbers dropped.
  *
  * @param {string} text
  * @returns {string}
@@ -153,6 +158,7 @@ const COMMANDS_TABLE =
 function normalize(text) {
   return text
     .toLowerCase()
+    .replace(/&/g, ' and ')
     .replace(/\bv?\d+(?:\.\d+)+\b/g, ' ')
     .replace(/[^a-z0-9+]+/g, ' ')
     .trim();
@@ -212,21 +218,76 @@ function uniqueMods(mods) {
 }
 
 /**
+ * @param {string} url
+ * @returns {Promise<any>}
+ */
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Fetching ${url} failed with status ${response.status}`);
+  }
+  return response.json();
+}
+
+/**
  * @returns {Promise<CatalogMod[]>}
  */
 async function loadCatalog() {
-  const response = await fetch(CATALOG_URL);
-  if (!response.ok) {
-    throw new Error(`Fetching ${CATALOG_URL} failed with status ${response.status}`);
+  const [catalog, authorData] = await Promise.all([fetchJson(CATALOG_URL), fetchJson(MOD_AUTHOR_DATA_URL)]);
+  return Object.entries(catalog.mods).map(([id, mod]) => {
+    const github = String(mod.metadata?.github ?? '');
+    return {
+      id,
+      name: mod.metadata?.name ?? id,
+      description: mod.metadata?.description ?? '',
+      handle: github.replace(/\/+$/, '').split('/').pop() ?? '',
+      // The author data is keyed by the lowercase GitHub URL.
+      githubId: authorData[github.toLowerCase()]?.githubId,
+    };
+  });
+}
+
+/**
+ * Whether the GitHub account is the mod author's, by its id, or by its login if
+ * the author data has no entry for the author.
+ *
+ * @param {CatalogMod} mod
+ * @param {{ id: number, login: string }} account
+ * @returns {boolean}
+ */
+function isModAuthor(mod, account) {
+  if (mod.githubId === undefined) {
+    return mod.handle !== '' && mod.handle.toLowerCase() === account.login.toLowerCase();
+  }
+  return mod.githubId === account.id;
+}
+
+/**
+ * The current login of the mod author's GitHub account, or an empty string if
+ * the author has no known account.
+ *
+ * @param {Github} github
+ * @param {CatalogMod} mod
+ * @returns {Promise<string>}
+ */
+async function modAuthorLogin(github, mod) {
+  if (mod.githubId === undefined) {
+    return mod.handle;
+  }
+  if (mod.githubId === null) {
+    return '';
   }
 
-  const catalog = await response.json();
-  return Object.entries(catalog.mods).map(([id, mod]) => ({
-    id,
-    name: mod.metadata?.name ?? id,
-    description: mod.metadata?.description ?? '',
-    handle: String(mod.metadata?.github ?? '').replace(/\/+$/, '').split('/').pop() ?? '',
-  }));
+  try {
+    const { data: user } = await github.request('GET /user/{account_id}', { account_id: mod.githubId });
+    return user.login;
+  } catch (error) {
+    // A deleted account.
+    if (/** @type {{ status?: number }} */ (error).status !== 404) {
+      throw error;
+    }
+    return '';
+  }
 }
 
 /**
@@ -699,13 +760,14 @@ function modAuthorMarker(mod) {
  * The comment for the mod's author on an issue about the mod.
  *
  * @param {CatalogMod} mod
+ * @param {string} login The author's login.
  * @param {boolean} mention Whether to mention the author, which notifies them.
  * @returns {string}
  */
-function modAuthorComment(mod, mention) {
+function modAuthorComment(mod, login, mention) {
   // Some mod names have brackets, which would end the link text.
   const linkText = mod.name.replace(/[\\[\]]/g, '\\$&');
-  const author = mention ? `@${mod.handle}` : `[${mod.handle}](https://github.com/${mod.handle})`;
+  const author = mention ? `@${login}` : `[${login}](https://github.com/${login})`;
   return (
     `Mod: [${linkText}](https://windhawk.net/mods/${mod.id})\n` +
     `Mod author: ${author}\n\n` +
@@ -929,9 +991,9 @@ async function requestMod({ github, core, owner, repo, issueNumber }) {
 
 /**
  * Posts the comment for the mod's author, unless it was posted for the mod
- * already, the author opened the issue, or the author is OWN_MODS_AUTHOR. The
- * author is tagged in it unless the body mentions them, which notified them
- * already.
+ * already, the author opened the issue, has no known GitHub account, or is
+ * OWN_MODS_AUTHOR. The author is tagged in it unless the body mentions them,
+ * which notified them already.
  *
  * @param {object} params
  * @param {Github} params.github
@@ -943,17 +1005,25 @@ async function requestMod({ github, core, owner, repo, issueNumber }) {
  * @param {CatalogMod} params.mod
  */
 async function tagModAuthor({ github, core, owner, repo, issueNumber, issue, mod }) {
-  const handle = mod.handle.toLowerCase();
-  if (!handle || handle === OWN_MODS_AUTHOR || handle === issue.author.toLowerCase()) {
+  if (!mod.handle || mod.handle.toLowerCase() === OWN_MODS_AUTHOR) {
     return;
   }
 
-  const mentioned = mentionedHandles(stripHtmlComments(issue.body)).has(handle);
-  const body = modAuthorComment(mod, !mentioned);
+  const login = await modAuthorLogin(github, mod);
+  if (!login) {
+    core.info(`The author of ${mod.id} has no known GitHub account`);
+    return;
+  }
+  if (login.toLowerCase() === issue.author.toLowerCase()) {
+    return;
+  }
+
+  const mentioned = mentionedHandles(stripHtmlComments(issue.body)).has(login.toLowerCase());
+  const body = modAuthorComment(mod, login, !mentioned);
   if (await commentOnce({ github, owner, repo, issueNumber, marker: modAuthorMarker(mod), body })) {
-    core.info(`Posted the comment for @${mod.handle}${mentioned ? ', who is mentioned in the body' : ''}`);
+    core.info(`Posted the comment for @${login}${mentioned ? ', who is mentioned in the body' : ''}`);
   } else {
-    core.info(`The comment for @${mod.handle} was already posted`);
+    core.info(`The comment for @${login} was already posted`);
   }
 }
 
@@ -1282,9 +1352,7 @@ async function runCommands({ github, core, owner, repo, issueNumber, comment, co
   let { data: issue } = await github.rest.issues.get({ owner, repo, issue_number: issueNumber });
   const labels = labelNames(issue);
   const mods = await loadCatalog();
-  const mod = mods.find(
-    (candidate) => labels.includes(labelName(candidate)) && candidate.handle.toLowerCase() === login.toLowerCase(),
-  );
+  const mod = mods.find((candidate) => labels.includes(labelName(candidate)) && isModAuthor(candidate, comment.user));
   if (!mod) {
     core.info(`Ignoring the commands of @${login}, who isn't the author of a mod the issue is tagged with`);
     await react({ github, core, owner, repo, commentId: comment.id, content: '-1' });

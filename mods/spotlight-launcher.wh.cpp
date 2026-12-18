@@ -2,7 +2,7 @@
 // @id              spotlight-launcher
 // @name            Spotlight Launcher
 // @description     Application launcher. Alt+Space opens a floating search bar that finds your programs instantly.
-// @version         1.3.0
+// @version         1.3.1
 // @author          David Ravelo
 // @github          https://github.com/DavidRaveloU
 // @include         windhawk.exe
@@ -1453,6 +1453,7 @@ static const UINT_PTR TIMER_EVFALLBACK = 9;  // "find:" via Everything: fall bac
 static const UINT_PTR TIMER_WINCLOSE = 10;   // re-read the window list while a closed window disappears
 static const UINT_PTR TIMER_WINACTION = 11;  // verify an async window action once it has landed
 static const UINT_PTR TIMER_STARTCHECK = 12;  // dismiss the Start menu when the Windows key opened it
+static const UINT_PTR TIMER_CLIPRETRY = 13;   // retry opening the clipboard while another process holds it
 static const int HOTKEY_ID = 1;
 
 // ===== Types =====
@@ -1781,6 +1782,7 @@ static ID2D1SolidColorBrush* g_brush = nullptr;
 static ID2D1SolidColorBrush* g_matchBrush = nullptr;
 static ID2D1StrokeStyle* g_roundStroke = nullptr;
 static ID2D1LinearGradientBrush* g_gradBrush = nullptr;  // subtle sheen at the top of the cards
+static ID2D1LinearGradientBrush* g_sheenBrush = nullptr; // white top-to-bottom sheen (Glass/Frosted)
 static ID2D1BitmapBrush* g_thumbBrush = nullptr;  // reused for image previews (device-dependent)
 static ID2D1LinearGradientBrush* g_glow1 = nullptr;      // Aurora effect gradient (accent 1)
 static ID2D1LinearGradientBrush* g_glow2 = nullptr;      // Aurora effect gradient (accent 2)
@@ -2921,6 +2923,7 @@ static D2D1_COLOR_F Mix(const D2D1_COLOR_F& a, const D2D1_COLOR_F& b, float t, f
 // Builds the whole palette from the chosen color (background + accents).
 static void LoadPalette() {
     SafeRelease(g_gradBrush);  // the gradients depend on the current palette
+    SafeRelease(g_sheenBrush); // neutral white, but tied to the render target's lifetime
     SafeRelease(g_glow1);
     SafeRelease(g_glow2);
     const int nColors = (int)(sizeof(kColors) / sizeof(kColors[0]));
@@ -5065,6 +5068,15 @@ static std::wstring GenerateEntryId() {
     return buf;
 }
 
+// Record separator for storage joined into a single Wh_SetStringValue. Earlier versions used '\n',
+// which portable Windhawk (its INI backend) turns into spaces, so only the first record came back
+// after a restart. '\x1E' is the ASCII Record Separator control char, which no INI line handling
+// touches and which EscapeStoreField / TrimHistField both strip from user content. Readers accept
+// either character so old data still loads.
+static constexpr wchar_t kStoreRecSep = L'\x1E';
+static constexpr wchar_t kStoreRecSeps[] = L"\n\x1E";
+static constexpr size_t kMaxStoredChars = 32000;  // caps Wh_SetStringValue for portable compat
+
 static std::wstring EscapeStoreField(const std::wstring& s) {
     std::wstring o;
     o.reserve(s.size());
@@ -5073,6 +5085,7 @@ static std::wstring EscapeStoreField(const std::wstring& s) {
         else if (c == L'\n') o += L"\\n";
         else if (c == L'\r') o += L"\\r";
         else if (c == L'\t') o += L"\\t";
+        else if (c == L'\x1E') o += L' ';  // record separator: never emit it as content
         else o += c;
     }
     return o;
@@ -5133,9 +5146,9 @@ static void PruneLearn() {
 static void SaveLearn() {
     std::wstring all;
     for (const LearnEntry& e : g_learn) {
-        if (all.size() > 24000) break;  // one registry value, not a database
+        if (all.size() > kMaxStoredChars - 200) break;  // one Wh_SetStringValue, not a database
         all += std::to_wstring(e.count) + L'\t' + std::to_wstring(e.stamp) + L'\t' +
-               EscapeStoreField(e.app) + L'\t' + EscapeStoreField(e.query) + L'\n';
+               EscapeStoreField(e.app) + L'\t' + EscapeStoreField(e.query) + kStoreRecSep;
     }
     Wh_SetStringValue(LearnKey().c_str(), all.c_str());
 }
@@ -5148,7 +5161,7 @@ static void LoadLearn() {
     const std::wstring all(buf.data(), n);
     size_t start = 0;
     while (start <= all.size()) {
-        const size_t nl = all.find(L'\n', start);
+        const size_t nl = all.find_first_of(kStoreRecSeps, start);
         const std::wstring line =
             all.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
         start = (nl == std::wstring::npos) ? all.size() + 1 : nl + 1;
@@ -5213,7 +5226,7 @@ static void LoadCustomStore(std::vector<CustomEntry>& out) {
     std::wstring all(buf.data(), n);
     size_t start = 0;
     while (start <= all.size()) {
-        size_t nl = all.find(L'\n', start);
+        size_t nl = all.find_first_of(kStoreRecSeps, start);
         std::wstring line =
             all.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
         start = (nl == std::wstring::npos) ? all.size() + 1 : nl + 1;
@@ -5242,22 +5255,19 @@ static void LoadCustomStore(std::vector<CustomEntry>& out) {
 [[maybe_unused]] static void SaveCustomStore(const std::vector<CustomEntry>& storeEntries) {
     std::wstring all;
     for (const CustomEntry& e : storeEntries) {
-        if (!all.empty()) all += L'\n';
-        all += EscapeStoreField(e.id);
-        all += L'\t';
-        all += EscapeStoreField(e.name);
-        all += L'\t';
-        all += EscapeStoreField(e.type);
-        all += L'\t';
-        all += EscapeStoreField(e.target);
-        all += L'\t';
-        all += EscapeStoreField(e.args);
-        all += L'\t';
-        all += EscapeStoreField(e.keywords);
-        all += L'\t';
-        all += EscapeStoreField(e.trigger);
-        all += L'\t';
-        all += EscapeStoreField(e.hotkey);
+        std::wstring rec;
+        rec += EscapeStoreField(e.id);       rec += L'\t';
+        rec += EscapeStoreField(e.name);     rec += L'\t';
+        rec += EscapeStoreField(e.type);     rec += L'\t';
+        rec += EscapeStoreField(e.target);   rec += L'\t';
+        rec += EscapeStoreField(e.args);     rec += L'\t';
+        rec += EscapeStoreField(e.keywords); rec += L'\t';
+        rec += EscapeStoreField(e.trigger);  rec += L'\t';
+        rec += EscapeStoreField(e.hotkey);
+        // One Wh_SetStringValue: stop before we exceed what Wh_GetStringValue can read back.
+        if (all.size() + rec.size() + 1 > kMaxStoredChars) break;
+        if (!all.empty()) all += kStoreRecSep;
+        all += rec;
     }
     Wh_SetStringValue(CustomStoreKey().c_str(), all.c_str());
 }
@@ -6104,7 +6114,7 @@ static const size_t kCalcHistMax = 10;
 
 static void TrimHistField(std::wstring& s) {
     for (auto& c : s) {
-        if (c == L'\n' || c == L'\r' || c == L'\t') c = L' ';
+        if (c == L'\n' || c == L'\r' || c == L'\t' || c == L'\x1E') c = L' ';
     }
 }
 
@@ -6116,7 +6126,7 @@ static void LoadCalcHistory() {
     std::wstring all(buf, n);
     size_t start = 0;
     while (start <= all.size() && g_calcHist.size() < kCalcHistMax) {
-        size_t nl = all.find(L'\n', start);
+        size_t nl = all.find_first_of(kStoreRecSeps, start);
         std::wstring line =
             all.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
         start = (nl == std::wstring::npos) ? all.size() + 1 : nl + 1;
@@ -6143,12 +6153,14 @@ static void LoadCalcHistory() {
 static void SaveCalcHistory() {
     std::wstring all;
     for (size_t i = 0; i < g_calcHist.size(); ++i) {
-        if (i) all += L'\n';
-        all += g_calcHist[i].expr;
-        all += L'\t';
-        all += g_calcHist[i].resFmt;
-        all += L'\t';
-        all += g_calcHist[i].insVal.empty() ? g_calcHist[i].resFmt : g_calcHist[i].insVal;
+        std::wstring rec = g_calcHist[i].expr;
+        rec += L'\t';
+        rec += g_calcHist[i].resFmt;
+        rec += L'\t';
+        rec += g_calcHist[i].insVal.empty() ? g_calcHist[i].resFmt : g_calcHist[i].insVal;
+        if (all.size() + rec.size() + 1 > kMaxStoredChars) break;  // bounded Wh_SetStringValue
+        if (i) all += kStoreRecSep;
+        all += rec;
     }
     Wh_SetStringValue(CalcHistKey().c_str(), all.c_str());
 }
@@ -9931,7 +9943,8 @@ static void ReleaseBackdrop() {
 }
 
 // Recipe for each effect: blur (DIP), saturation (%), tint and grain multiplier,
-// white veil, Aurora gradient and border sheen strength.
+// white veil, Aurora gradient, border sheen strength and a top-to-bottom white sheen
+// (used by Glass to get the "liquid glass" look with light falling on the surface).
 struct EffectParams {
     double sigmaDip;
     int satPct;
@@ -9940,15 +9953,19 @@ struct EffectParams {
     float veil;
     bool glow;
     float rim;
+    float topSheen;
 };
 
 static EffectParams GetEffectParams() {
     switch (g_cfg.effect) {
-        case BgEffect::Mica:    return {70.0, 95, 1.35f, 0.2f, 0.00f, false, 1.0f};
-        case BgEffect::Glass:   return {9.0, 150, 0.45f, 0.0f, 0.00f, false, 2.2f};
-        case BgEffect::Frosted: return {42.0, 100, 0.90f, 0.7f, 0.10f, false, 1.0f};
-        case BgEffect::Aurora:  return {30.0, 135, 0.85f, 0.32f, 0.00f, true, 1.2f};
-        default:                return {30.0, 125, 1.00f, 0.4f, 0.00f, false, 1.0f};
+        case BgEffect::Mica:    return {70.0, 95, 1.35f, 0.2f, 0.00f, false, 1.0f, 0.00f};
+        // Glass: white veil + grain + top sheen give the look of a physical frosted panel
+        // with light catching the upper edge. Values raised from the original tuning after
+        // testing on dark wallpapers, where a subtle sheen is nearly invisible.
+        case BgEffect::Glass:   return {9.0, 150, 0.45f, 0.15f, 0.11f, false, 2.2f, 0.20f};
+        case BgEffect::Frosted: return {42.0, 100, 0.90f, 0.7f, 0.10f, false, 1.0f, 0.04f};
+        case BgEffect::Aurora:  return {30.0, 135, 0.85f, 0.32f, 0.00f, true, 1.2f, 0.00f};
+        default:                return {30.0, 125, 1.00f, 0.4f, 0.00f, false, 1.0f, 0.00f};
     }
 }
 
@@ -10242,6 +10259,7 @@ static void ReleaseTarget() {
     SafeRelease(g_brush);
     SafeRelease(g_matchBrush);
     SafeRelease(g_gradBrush);
+    SafeRelease(g_sheenBrush);
     SafeRelease(g_thumbBrush);
     SafeRelease(g_glow1);
     SafeRelease(g_glow2);
@@ -11705,6 +11723,12 @@ static void EnsureGradient() {
     if (!g_pal.light) MakeFadeBrush(g_pal.text, 0.095f, D2D1::Point2F(0, 1), g_gradBrush);
 }
 
+// White top-to-bottom sheen, used by Glass (and lightly by Frosted) to suggest light
+// falling on a physical glass surface. Opacity at draw time is `ep.topSheen * alpha`.
+static void EnsureSheenBrush() {
+    MakeFadeBrush(D2D1::ColorF(1.f, 1.f, 1.f), 1.f, D2D1::Point2F(0, 1), g_sheenBrush);
+}
+
 // Aurora effect: one accent gradient from each corner, fading towards the opposite one.
 static void EnsureGlow() {
     MakeFadeBrush(g_pal.accent, g_pal.light ? 0.34f : 0.40f, D2D1::Point2F(1, 1), g_glow1);
@@ -11896,6 +11920,17 @@ static void DrawCard(float x, float y, float w, float h, float alpha, bool plain
         D2D1_COLOR_F c = g_pal.bg;
         if (solid) c.a = 1.f;
         FillRR(x, y, x + w, y + h, kRadius * s, c, alpha);
+    }
+
+    if (ep.topSheen > 0.f) {
+        EnsureSheenBrush();
+        if (g_sheenBrush) {
+            // Goes most of the way down the card so the fade is gentle, not a hard band.
+            g_sheenBrush->SetStartPoint(D2D1::Point2F(x, y));
+            g_sheenBrush->SetEndPoint(D2D1::Point2F(x, y + std::max(1.f, h * 0.9f)));
+            g_sheenBrush->SetOpacity(std::min(1.f, alpha * ep.topSheen));
+            g_rt->FillRoundedRectangle(&card, g_sheenBrush);
+        }
     }
 
     EnsureGradient();
@@ -17409,19 +17444,45 @@ static int BandNextWord(int pos) {
     return pos;
 }
 
+// ===== Clipboard capture (WM_CLIPBOARDUPDATE) =====
+// Windows fires WM_CLIPBOARDUPDATE several times per real copy, and the source app often still
+// holds the clipboard for the first few milliseconds. The capture turns on two levers:
+//   * GetClipboardSequenceNumber is a monotonic ticker across the desktop, so repeat notifications
+//     for the same copy are collapsed by caching the last handled value.
+//   * OpenClipboard can fail while another process owns it, but a Sleep loop would freeze the UI
+//     thread exactly while the OLE handoff Chrome and Office use needs the message pump running.
+//     When the open fails, the capture reschedules itself with a Windows timer so the pump stays
+//     alive; a bounded number of retries fire about 15 ms apart.
+// All state is UI-thread only.
+
+static DWORD g_clipSeqLastHandled = 0;
+static int g_clipRetryAttempts = 0;
+static constexpr int kClipRetryMaxAttempts = 8;
+static constexpr UINT kClipRetryIntervalMs = 15;
+
+// User-triggered paste (Ctrl+V into the search field): a single open, no retry needed because
+// the user chose the moment, so a busy clipboard means "try again" not "missed the race".
 static std::wstring ClipboardText() {
     std::wstring r;
     if (!OpenClipboard(g_hwnd)) return r;
-    HANDLE h = GetClipboardData(CF_UNICODETEXT);
-    if (h) {
-        const wchar_t* p = (const wchar_t*)GlobalLock(h);
-        if (p) {
+    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
+        if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) {
             r = p;
             GlobalUnlock(h);
         }
     }
     CloseClipboard();
     return r;
+}
+
+// Two opt-out markers that never require the clipboard to be open: the capture can bail before
+// trying to open at all. Password managers often set the Exclude format.
+static bool HasCheapOptOutMarker() {
+    static const UINT kExclude =
+        RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    static const UINT kIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
+    return (kExclude && IsClipboardFormatAvailable(kExclude)) ||
+           (kIgnore && IsClipboardFormatAvailable(kIgnore));
 }
 
 // ===== Clipboard history (opt-in, text and images) =====
@@ -17446,35 +17507,21 @@ static bool ClipHistoryOnDisk() {
     return true;
 }
 
-// True when the app that put the content on the clipboard asked monitors to keep it out of history.
-// Password managers set these, and Windows' own clipboard history honours them. The clipboard can be
-// busy right after a copy, so this retries and, when the flag is there but cannot be read, skips the
-// copy instead of risking a password in the history.
-static bool ClipboardOptedOut() {
-    static const UINT kExclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
-    static const UINT kIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
+// Reads the CanIncludeInClipboardHistory DWORD and returns true when it is 0 or unreadable.
+// Assumes the clipboard is already open for g_hwnd: the caller owns opening, retry and closing.
+// Windows' own clipboard history honours this flag, so password managers set it to opt out of
+// both.
+static bool IsHistoryOptedOut() {
     static const UINT kHistory = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
-    if ((kExclude && IsClipboardFormatAvailable(kExclude)) ||
-        (kIgnore && IsClipboardFormatAvailable(kIgnore))) {
-        return true;
-    }
     if (!kHistory || !IsClipboardFormatAvailable(kHistory)) return false;
-    for (int attempt = 0; attempt < 5; ++attempt) {
-        if (!OpenClipboard(g_hwnd)) {
-            Sleep(10);
-            continue;
-        }
-        bool optedOut = true;  // unreadable: fail safe
-        if (HANDLE h = GetClipboardData(kHistory)) {
-            if (const DWORD* v = (const DWORD*)GlobalLock(h)) {
-                optedOut = *v == 0;
-                GlobalUnlock(h);
-            }
-        }
-        CloseClipboard();
-        return optedOut;
+    HANDLE h = GetClipboardData(kHistory);
+    if (!h) return true;  // the flag is there but unreadable: fail safe, do not store
+    bool optedOut = true;
+    if (const DWORD* v = (const DWORD*)GlobalLock(h)) {
+        optedOut = (*v == 0);
+        GlobalUnlock(h);
     }
-    return true;  // could not check it: do not store the copy
+    return optedOut;
 }
 
 // Deletes every saved entry and its image, used by "Clear Clipboard History" and when the feature is
@@ -17726,9 +17773,6 @@ static size_t DibBitsOffset(const BITMAPINFOHEADER* bih) {
 }
 
 // Converts a clipboard DIB (CF_DIB or CF_DIBV5) to top-down 32bpp BGRA, scaled down to the storage
-// limit in the same blit. The alpha channel is forced opaque: Windows leaves it at 0 for screenshots
-// and browser copies, which would otherwise be saved as a fully transparent image.
-// Converts a clipboard DIB (CF_DIB or CF_DIBV5) to top-down 32bpp BGRA, scaled down to the storage
 // limit in the same blit. `avail` is the size of the clipboard block: the header's dimensions are
 // checked against it, because another app can publish a header that claims more than it sent. The
 // alpha channel is forced opaque: Windows leaves it at 0 for screenshots and browser copies, which
@@ -17858,77 +17902,171 @@ static void AddClipEntry(std::wstring payload, bool image, int w, int h) {
     RefreshClipList();
 }
 
-// Saves the image on the clipboard, if there is one, as a PNG entry. Returns true when it was added.
-static bool CaptureClipboardImage() {
-    std::vector<uint32_t> px;
-    int w = 0, h = 0;
-    if (!OpenClipboard(g_hwnd)) return false;
-    HANDLE dib = GetClipboardData(CF_DIBV5);
-    if (!dib) dib = GetClipboardData(CF_DIB);
-    if (dib) {
-        const BYTE* base = (const BYTE*)GlobalLock(dib);
-        if (base) {
-            DibToPixels(base, GlobalSize(dib), px, w, h);
-            GlobalUnlock(dib);
-        }
-    }
-    CloseClipboard();
-    if (px.empty() || w <= 0 || h <= 0) return false;
-    const std::wstring dir = ClipImageDir();
-    if (dir.empty()) return false;
-    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);  // created only when there is something to save
-    wchar_t name[64] = L"";
-    swprintf_s(name, L"%016llx.dat", (unsigned long long)ClipImageHash(px, w, h));
-    const std::wstring file = dir + L"\\" + name;
-    // The name is the content hash, so the same image copied twice reuses its file instead of
-    // encoding it again.
-    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES &&
-        !SaveClipPng(file, px.data(), w, h)) {
-        DeleteFileW(file.c_str());  // never leave a half-written file behind
-        return false;
-    }
-    AddClipEntry(std::wstring(name) + L"|" + std::to_wstring(w) + L"x" + std::to_wstring(h), true,
-                 w, h);
-    return true;
-}
+// What one capture pass found on the clipboard. Only one of text/pixels is populated.
+// A file copied in Explorer arrives as CF_HDROP plus a text fallback with just its name; the path
+// is what we actually want, so File wins over Text when both are present.
+struct ClipCapture {
+    enum Kind { None, Text, File, Image } kind = None;
+    std::wstring text;             // Text or File
+    std::vector<uint32_t> pixels;  // Image, decoded via DibToPixels
+    int width = 0;
+    int height = 0;
+    size_t droppedTextLen = 0;     // set when CF_UNICODETEXT was present but over kMaxClipChars
+};
 
-// Called from WM_CLIPBOARDUPDATE: text wins when the copy has it (a link copied from a browser
-// carries both), otherwise the image is saved. Copies that ask to stay out of clipboard history
-// (password managers and Windows itself) are ignored.
-// A file copied in Explorer publishes its name as text too, which is not useful to paste. The path
-// from CF_HDROP is: Enter pastes it into an address bar, a chat or a terminal.
-static std::wstring ClipboardFirstFile() {
-    std::wstring r;
-    if (!OpenClipboard(g_hwnd)) return r;
+// Reads the current clipboard in priority order: file, text, image. The clipboard must already
+// be open for g_hwnd; the caller owns opening and closing so each capture needs at most one open.
+static void ReadCurrentClipboard(ClipCapture& out) {
     if (HDROP drop = (HDROP)GetClipboardData(CF_HDROP)) {
         const UINT len = DragQueryFileW(drop, 0, nullptr, 0);
         if (len > 0 && len < kMaxClipChars) {
             std::wstring path((size_t)len + 1, L'\0');
             if (DragQueryFileW(drop, 0, &path[0], len + 1) == len) {
                 path.resize(len);
-                r = std::move(path);
+                out.kind = ClipCapture::File;
+                out.text = std::move(path);
+                return;
             }
         }
     }
-    CloseClipboard();
-    return r;
+    if (HANDLE h = GetClipboardData(CF_UNICODETEXT)) {
+        if (const wchar_t* p = (const wchar_t*)GlobalLock(h)) {
+            // Bounded by the clipboard block size so we never rely on the source app ending the
+            // string with a NUL, and so a huge copy is not duplicated into our heap while the
+            // clipboard is still held. An oversized copy is flagged for logging (see TryCapture)
+            // and the image path is tried as a fallback.
+            const size_t len = wcsnlen(p, GlobalSize(h) / sizeof(wchar_t));
+            if (len > 0 && len <= kMaxClipChars) {
+                out.kind = ClipCapture::Text;
+                out.text.assign(p, len);
+                GlobalUnlock(h);
+                return;
+            }
+            if (len > kMaxClipChars) out.droppedTextLen = len;
+            GlobalUnlock(h);
+        }
+    }
+    HANDLE dib = GetClipboardData(CF_DIBV5);
+    if (!dib) dib = GetClipboardData(CF_DIB);
+    if (!dib) return;
+    const BYTE* base = (const BYTE*)GlobalLock(dib);
+    if (!base) return;
+    DibToPixels(base, GlobalSize(dib), out.pixels, out.width, out.height);
+    GlobalUnlock(dib);
+    if (out.pixels.empty() || out.width <= 0 || out.height <= 0) {
+        out.pixels.clear();
+        out.width = out.height = 0;
+        return;
+    }
+    out.kind = ClipCapture::Image;
 }
 
-static void CaptureClipboard() {
+// Saves an image capture as a PNG and files the entry. The pixels were already extracted inside
+// the open-clipboard window; the slow work (encoding, file I/O) runs out here so the clipboard
+// is released promptly.
+static void FinalizeClipImageEntry(ClipCapture& cap) {
+    const std::wstring dir = ClipImageDir();
+    if (dir.empty()) return;
+    SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);  // created only when there is something to save
+    wchar_t name[64] = L"";
+    swprintf_s(name, L"%016llx.dat",
+               (unsigned long long)ClipImageHash(cap.pixels, cap.width, cap.height));
+    const std::wstring file = dir + L"\\" + name;
+    // The name is the content hash, so the same image copied twice reuses its file instead of
+    // encoding it again.
+    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES &&
+        !SaveClipPng(file, cap.pixels.data(), cap.width, cap.height)) {
+        DeleteFileW(file.c_str());  // never leave a half-written file behind
+        return;
+    }
+    AddClipEntry(std::wstring(name) + L"|" + std::to_wstring(cap.width) + L"x" +
+                     std::to_wstring(cap.height),
+                 true, cap.width, cap.height);
+}
+
+// Opens the clipboard once, reads whatever is there, and files the entry. When another process
+// still holds the clipboard, schedules a retry with TIMER_CLIPRETRY so the UI thread keeps
+// pumping messages (a blocking Sleep here can prolong the OLE handoff Chrome and Office use to
+// deliver the data, which is the opposite of helpful). After kClipRetryMaxAttempts retries the
+// copy is skipped with a log line.
+static void TryCapture() {
+    // Shortcut: skip opening at all when the marker is already there. This is an optimisation,
+    // not the authoritative check (see below).
+    if (HasCheapOptOutMarker()) {
+        Wh_Log(L"clipboard: copy skipped, the source app asked to keep it out of history");
+        g_clipRetryAttempts = 0;
+        return;
+    }
+    if (!OpenClipboard(g_hwnd)) {
+        if (++g_clipRetryAttempts <= kClipRetryMaxAttempts) {
+            SetTimer(g_hwnd, TIMER_CLIPRETRY, kClipRetryIntervalMs, nullptr);
+            return;
+        }
+        Wh_Log(L"clipboard: skipped, could not open after %d attempts (clipboard busy)",
+               g_clipRetryAttempts);
+        g_clipRetryAttempts = 0;
+        return;
+    }
+    // Check the cheap markers again inside the open: a password manager can replace the
+    // clipboard between the shortcut above and OpenClipboard. Some password managers set only
+    // the Exclude marker, so the DWORD check (IsHistoryOptedOut) is not enough on its own.
+    const bool optedOut = HasCheapOptOutMarker() || IsHistoryOptedOut();
+    ClipCapture cap;
+    if (!optedOut) ReadCurrentClipboard(cap);
+    CloseClipboard();
+    g_clipRetryAttempts = 0;
+    if (g_hwnd) KillTimer(g_hwnd, TIMER_CLIPRETRY);  // any leftover retry from an earlier copy
+
+    if (optedOut) {
+        Wh_Log(L"clipboard: copy skipped, the source app asked to keep it out of history");
+        return;
+    }
+    if (cap.droppedTextLen > 0) {
+        Wh_Log(L"clipboard: text skipped, %u characters is over the limit of %u",
+               (unsigned)cap.droppedTextLen, (unsigned)kMaxClipChars);
+    }
+    switch (cap.kind) {
+        case ClipCapture::File:
+            AddClipEntry(std::move(cap.text), false, 0, 0);
+            return;
+        case ClipCapture::Text:
+            if (TrimBlanks(cap.text).empty()) return;
+            AddClipEntry(std::move(cap.text), false, 0, 0);
+            return;
+        case ClipCapture::Image:
+            FinalizeClipImageEntry(cap);
+            return;
+        case ClipCapture::None:
+            // If the text was oversized, droppedTextLen already logged it; don't double-log.
+            if (cap.droppedTextLen == 0) {
+                Wh_Log(L"clipboard: nothing saved, no text, file or image could be read");
+            }
+            return;
+    }
+}
+
+// === Public interface, called from the window procedure. ===
+
+// WM_CLIPBOARDUPDATE: Windows posts 2-3 notifications per real copy, so this collapses them by
+// caching the clipboard sequence number of the last copy that was handled.
+static void NotifyClipboardChanged() {
     if (!g_cfg.clipboardHistory) return;
-    if (ClipboardOptedOut()) return;
-    // A file arrives as CF_HDROP plus a text fallback with just its name: keep the path.
-    std::wstring files = ClipboardFirstFile();
-    if (!files.empty()) {
-        AddClipEntry(std::move(files), false, 0, 0);
+    const DWORD seq = GetClipboardSequenceNumber();
+    if (seq == g_clipSeqLastHandled) return;  // duplicate notification for the same copy
+    g_clipSeqLastHandled = seq;
+    g_clipRetryAttempts = 0;  // fresh copy: start the retry budget over
+    TryCapture();
+}
+
+// WM_TIMER with wParam == TIMER_CLIPRETRY: the previous open attempt failed and the clipboard
+// may have been released by now.
+static void OnClipboardRetryTimer() {
+    if (g_hwnd) KillTimer(g_hwnd, TIMER_CLIPRETRY);
+    if (!g_cfg.clipboardHistory) {
+        g_clipRetryAttempts = 0;
         return;
     }
-    std::wstring text = ClipboardText();
-    if (!text.empty() && text.size() <= kMaxClipChars && !TrimBlanks(text).empty()) {
-        AddClipEntry(std::move(text), false, 0, 0);
-        return;
-    }
-    CaptureClipboardImage();
+    TryCapture();
 }
 
 // Removes the selected clipboard entry (Ctrl+Shift+R while "clip:" is active).
@@ -20569,6 +20707,8 @@ static LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                     DismissStartMenu();
                     ForceForeground(hwnd);
                 }
+            } else if (wp == TIMER_CLIPRETRY) {
+                OnClipboardRetryTimer();
             } else if (wp == TIMER_COPY) {
                 KillTimer(g_hwnd, TIMER_COPY);
                 MarkDirty();  // redraw without the "Copied" flash
@@ -21126,7 +21266,7 @@ static LRESULT CALLBACK LauncherWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
             return 0;
 
         case WM_CLIPBOARDUPDATE:
-            CaptureClipboard();
+            NotifyClipboardChanged();
             return 0;
 
         case WM_COPYDATA: {
