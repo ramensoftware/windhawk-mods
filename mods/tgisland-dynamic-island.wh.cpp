@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.0.1
+// @version         1.5.5
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -27,7 +27,7 @@
 - **Scroll-Wheel Volume & Brightness:** Scroll directly on closed TGIsland to adjust system volume (with live volume HUD feedback). Scroll on the **Eye icon** to increase or decrease screen brightness on supported laptop displays.
 - **Built-in Stopwatch & Optional TG Timer Sync:** Click the inline `00:00` stopwatch next to the clock to start/pause, double-click to reset (continues past 59 minutes as `1:00:00`). Works standalone out of the box, with optional `Sync Stopwatch (TG Timer)` and `Sync Countdown (TG Timer)` settings to sync with the external [TG Timer](https://tgtimer.pages.dev/download) desktop study timer/countdown app over local named pipes.
 - **Color Emoji Support & Redesigned Alerts:** Full color emoji rendering across track titles, notifications, and clipboard previews, alongside redesigned Volume, Notification, Clipboard, Caps/Num Lock, Battery, and Device alerts.
-- **Live Animated Weather:** Displays live condition icons (**Sunny**, **Partly Cloudy**, **Cloudy**, **Rainy**, **Snowy**) with smooth animations and temperature in Celsius or Fahrenheit. Enabled by default (`Weather widget`; toggleable anytime in Windhawk Settings or the right-click menu). When enabled, fetches condition and temperature over HTTPS from `https://wttr.in` once at startup and every **15 minutes** (20 s retry on failure; `wttr.in` infers location automatically from your IP address with no explicit data sent or stored).
+- **Live Animated Weather:** Displays live condition icons (**Sunny**, **Partly Cloudy**, **Cloudy**, **Rainy**, **Snowy**) with smooth animations and temperature in Celsius or Fahrenheit. Enabled by default (`Weather widget`; toggleable anytime in Windhawk Settings or the right-click menu). When enabled, fetches condition and temperature over HTTPS from `https://wttr.in` once at startup and every **15 minutes** (20 s retry on failure), using your local Windows timezone/region (or optional `WeatherLocation` setting) so VPNs do not skew the weather.
 - **Pure Black Right-Click Menu & Interactive Seasonal Themes:** Right-click TGIsland anytime for a custom animated dark menu with collapsible section arrows, nested Weather controls (**Show icon only**, **Show temp only** -> **Celsius** / **Fahrenheit**, **Show both**), **Change with Seasons** (pre-selected by default using your PC's country/region and local date), 5 dark themes (**Black**, **Graphite**, **Abyssal Indigo**, **Crimson Velvet**, **Forest Obsidian**), and 4 interactive seasonal themes (**Winter Frost** with realistic cracked glass & frost veins, **Spring Bloom**, **Rainy Monsoon**, **Summer Sun**).
 - **Privacy Indicators & Multi-Monitor Support:** Live pulsing microphone (orange) and camera (green) dots, plus target monitor selection and Follow Mouse mode.
 
@@ -138,6 +138,15 @@ While TGIsland started from Himanshu's MIT codebase, it differs substantially in
     $description: Change with Seasons automatically selects Winter, Spring, Summer, or Rainy based on your PC region and date.
     $options:
       - auto-season: Change with Seasons (Auto)
+      - black: Black
+      - graphite: Graphite
+      - indigo: Abyssal Indigo
+      - crimson: Crimson Velvet
+      - forest: Forest Obsidian
+      - winter: Winter Frost
+      - spring: Spring Bloom
+      - rainy: Rainy Monsoon
+      - summer: Summer Sun
       - custom: Custom hex colors below
   - AccentColorMode: auto
     $name: Accent color mode
@@ -161,14 +170,17 @@ While TGIsland started from Himanshu's MIT codebase, it differs substantially in
   - TintIntensity: 72
     $name: Background tint intensity
     $description: 0 to 100. Controls dark tint behind the TGIsland surface.
-  - IslandOpacity: 96
-    $name: TGIsland opacity
-    $description: 35 to 100. Lower values make TGIsland more translucent.
+  - IslandTransparency: 4
+    $name: TGIsland transparency (%)
+    $description: 0 to 100. Higher values make TGIsland more transparent (0 = opaque, 100 = most transparent).
   $name: Colors & Theming
 - Modules:
   - Weather: true
     $name: Weather widget
-    $description: Shows animated live weather conditions and temperature in TGIsland (fetches current weather via HTTPS from wttr.in when enabled).
+    $description: Shows animated live weather conditions and temperature in TGIsland (fetches current weather via HTTPS from wttr.in using Windows timezone/region or optional WeatherLocation).
+  - WeatherLocation: ""
+    $name: Weather location (optional)
+    $description: Optional city/region override for weather (e.g. "Mumbai" or "London,UK"). Leave blank to use your Windows timezone/region automatically (VPN-safe).
   - WeatherDisplay: both
     $name: Weather display
     $description: Choose whether to display the weather icon, temperature, or both.
@@ -200,6 +212,9 @@ While TGIsland started from Himanshu's MIT codebase, it differs substantially in
   - ShowStopwatch: true
     $name: Show inline stopwatch
     $description: Displays the built-in 00:00 stopwatch inside the idle and compact media pills.
+  - ShowTimer: false
+    $name: Show inline timer
+    $description: Displays the countdown timer inside the idle and compact media pills.
   - TgTimerSync: false
     $name: Sync Stopwatch (TG Timer)
     $description: Opt-in synchronization for the inline stopwatch with the external TG Timer app via named pipe.
@@ -338,8 +353,10 @@ struct Settings {
     bool gameOverlay = false;
     bool showMetricText = true;
     bool showStopwatch = true;
+    bool showTimer = false;
     bool tgTimerSync = false;
     bool tgTimerCountdown = false;
+    std::wstring weatherLocation;
     bool weather = true;
     WeatherDisplayMode weatherDisplay = WeatherDisplayMode::Both;
     bool weatherFahrenheit = false;
@@ -527,6 +544,15 @@ HANDLE g_tgTimerThread = nullptr;
 std::atomic<bool> g_weatherEnabled{false};
 std::atomic<bool> g_tgTimerSyncEnabled{false};
 std::atomic<bool> g_tgTimerCountdownEnabled{false};
+std::atomic<bool> g_tgStopwatchSyncing{false};
+std::atomic<double> g_tgStopwatchSyncMinEnd{0.0};
+std::atomic<double> g_tgStopwatchSyncMaxEnd{0.0};
+std::atomic<bool> g_tgStopwatchSyncDone{false};
+std::atomic<bool> g_tgCountdownSyncing{false};
+std::atomic<double> g_tgCountdownSyncMinEnd{0.0};
+std::atomic<double> g_tgCountdownSyncMaxEnd{0.0};
+std::atomic<bool> g_tgCountdownSyncDone{false};
+std::atomic<bool> g_menuReloadDirty{false};
 DWORD WINAPI TgTimerThreadProc(void*);
 std::atomic<int> g_idleTab = 0;
 // Accessed only by the overlay thread, including rendering and input.
@@ -718,16 +744,19 @@ D2D1_COLOR_F GetSystemAccentColor() {
 
 void LoadSettings(bool clearOverrides = false) {
     if (clearOverrides) {
-        Wh_SetIntValue(L"TGIslandTheme", -2);
+        Wh_SetIntValue(L"TGIslandTheme", -99);
         Wh_SetIntValue(L"W11StyleOverride", -1);
         Wh_SetIntValue(L"ExpandOnHoverOverride", -1);
+        Wh_SetIntValue(L"IslandTransparencyOverride", -1);
         Wh_SetIntValue(L"IslandOpacityOverride", -1);
         Wh_SetIntValue(L"ShowStopwatchOverride", -1);
+        Wh_SetIntValue(L"ShowTimerOverride", -1);
         Wh_SetIntValue(L"TgTimerSyncOverride", -1);
         Wh_SetIntValue(L"TgTimerCountdownOverride", -1);
         Wh_SetIntValue(L"WeatherOverride", -1);
         Wh_SetIntValue(L"WeatherDisplayOverride", -1);
         Wh_SetIntValue(L"WeatherUnitOverride", -1);
+        Wh_SetIntValue(L"GameOverlayPinned", -1);
     }
 
     Settings next;
@@ -788,10 +817,13 @@ void LoadSettings(bool clearOverrides = false) {
     next.showMetricText = Wh_GetIntSetting(L"Modules.ShowMetricText") != 0;
     const int localShowStopwatch = clearOverrides ? -1 : Wh_GetIntValue(L"ShowStopwatchOverride", -1);
     next.showStopwatch = localShowStopwatch >= 0 ? (localShowStopwatch != 0) : (Wh_GetIntSetting(L"Modules.ShowStopwatch") != 0);
+    const int localShowTimer = clearOverrides ? -1 : Wh_GetIntValue(L"ShowTimerOverride", -1);
+    next.showTimer = localShowTimer >= 0 ? (localShowTimer != 0) : (Wh_GetIntSetting(L"Modules.ShowTimer") != 0);
     const int localTgTimerSync = clearOverrides ? -1 : Wh_GetIntValue(L"TgTimerSyncOverride", -1);
     next.tgTimerSync = localTgTimerSync >= 0 ? (localTgTimerSync != 0) : (Wh_GetIntSetting(L"Modules.TgTimerSync") != 0);
     const int localTgCountdown = clearOverrides ? -1 : Wh_GetIntValue(L"TgTimerCountdownOverride", -1);
     next.tgTimerCountdown = localTgCountdown >= 0 ? (localTgCountdown != 0) : (Wh_GetIntSetting(L"Modules.TgTimerCountdown") != 0);
+    next.weatherLocation = GetStringSettingCopy(L"Modules.WeatherLocation");
 
     const int localWeather = clearOverrides ? -1 : Wh_GetIntValue(L"WeatherOverride", -1);
     next.weather = localWeather >= 0 ? (localWeather != 0) : (Wh_GetIntSetting(L"Modules.Weather") != 0);
@@ -814,11 +846,12 @@ void LoadSettings(bool clearOverrides = false) {
     }
 
     next.tintOpacity = Clamp(Wh_GetIntSetting(L"Themes.TintIntensity") / 100.0f, 0.0f, 1.0f);
-    const int settingOpacity = Wh_GetIntSetting(L"Themes.IslandOpacity");
-    const int localOpacity = clearOverrides ? -1 : Wh_GetIntValue(L"IslandOpacityOverride", -1);
-    g_opacityOverride = localOpacity;
-    next.islandOpacity = Clamp((localOpacity >= 0 ? localOpacity : settingOpacity) / 100.0f,
-                               0.35f, 1.0f);
+    const int settingTransparency = std::clamp(Wh_GetIntSetting(L"Themes.IslandTransparency"), 0, 100);
+    const int localTransparency = clearOverrides ? -1 : Wh_GetIntValue(L"IslandTransparencyOverride", -1);
+    const int effectiveTransparency = (localTransparency >= 0 && localTransparency <= 100) ? localTransparency : settingTransparency;
+    g_opacityOverride = effectiveTransparency;
+    next.islandOpacity = Clamp(1.0f - (static_cast<float>(effectiveTransparency) / 100.0f) * 0.94f,
+                               0.06f, 1.0f);
 
     const std::wstring hideSec = GetStringSettingCopy(L"Appearance.AutoHideIdleSeconds");
     next.autoHideIdleSeconds = hideSec.empty() ? 0 : _wtoi(hideSec.c_str());
@@ -835,7 +868,9 @@ void LoadSettings(bool clearOverrides = false) {
     next.w11Style = localW11Style >= 0 ? (localW11Style != 0) : (Wh_GetIntSetting(L"Appearance.W11Style") != 0);
 
     g_pinnedExpanded = (Wh_GetIntValue(L"TGIslandPinnedExpanded", 0) != 0);
-    g_gameOverlayPinned = (Wh_GetIntValue(L"GameOverlayPinned", 0) != 0);
+    const int localGame = clearOverrides ? -1 : Wh_GetIntValue(L"GameOverlayPinned", -1);
+    g_gameOverlayPinned = (localGame >= 0) ? (localGame != 0) : next.gameOverlay;
+    g_menuReloadDirty.store(true);
     g_eyeAlwaysOnTopOverride = clearOverrides ? -1 : Wh_GetIntValue(L"EyeAlwaysOnTop", -1);
     if (g_eyeAlwaysOnTopOverride.load() != 0) {
         g_desktopModeHidden = false;
@@ -905,18 +940,38 @@ void LoadSettings(bool clearOverrides = false) {
         return 7;                                          // Rainy Monsoon (Sep-Nov)
     };
 
-    const int rawTheme = clearOverrides ? -2 : Wh_GetIntValue(L"TGIslandTheme", -2);
+    const int rawTheme = clearOverrides ? -99 : Wh_GetIntValue(L"TGIslandTheme", -99);
     const std::wstring themeModeSetting = GetStringSettingCopy(L"Themes.ThemeMode");
     int storedMenuTheme = rawTheme;
     int effectiveTheme = rawTheme;
-    if (rawTheme == -2) {
+    if (rawTheme == -99) {
         if (EqualsNoCase(themeModeSetting, L"custom")) {
             storedMenuTheme = -1;
             effectiveTheme = -1;
+        } else if (EqualsNoCase(themeModeSetting, L"black")) {
+            storedMenuTheme = 0; effectiveTheme = 0;
+        } else if (EqualsNoCase(themeModeSetting, L"graphite")) {
+            storedMenuTheme = 1; effectiveTheme = 1;
+        } else if (EqualsNoCase(themeModeSetting, L"indigo")) {
+            storedMenuTheme = 2; effectiveTheme = 2;
+        } else if (EqualsNoCase(themeModeSetting, L"crimson")) {
+            storedMenuTheme = 3; effectiveTheme = 3;
+        } else if (EqualsNoCase(themeModeSetting, L"forest")) {
+            storedMenuTheme = 4; effectiveTheme = 4;
+        } else if (EqualsNoCase(themeModeSetting, L"winter")) {
+            storedMenuTheme = 5; effectiveTheme = 5;
+        } else if (EqualsNoCase(themeModeSetting, L"spring")) {
+            storedMenuTheme = 6; effectiveTheme = 6;
+        } else if (EqualsNoCase(themeModeSetting, L"rainy")) {
+            storedMenuTheme = 7; effectiveTheme = 7;
+        } else if (EqualsNoCase(themeModeSetting, L"summer")) {
+            storedMenuTheme = 8; effectiveTheme = 8;
         } else {
             storedMenuTheme = -2;
             effectiveTheme = ResolveSeasonalThemeForRegion();
         }
+    } else if (rawTheme == -2) {
+        effectiveTheme = ResolveSeasonalThemeForRegion();
     }
     g_themeOverride = storedMenuTheme;
     next.activeThemeIndex = (effectiveTheme >= 0 && effectiveTheme < static_cast<int>(ARRAYSIZE(kThemes))) ? effectiveTheme : -1;
@@ -971,49 +1026,30 @@ bool IsDesktopHostWindow(HWND w) {
     return FindWindowExW(w, nullptr, L"SHELLDLL_DefView", nullptr) != nullptr;
 }
 
-bool IsDesktopVisibleOnTargetMonitor(HWND selfHwnd) {
-    RECT workRect = GetAnchorWorkRect();
+HWND FindDesktopHostWindow() {
     for (HWND w = GetTopWindow(nullptr); w; w = GetWindow(w, GW_HWNDNEXT)) {
-        if (w == selfHwnd) continue;
-        if (!IsWindowVisible(w) || IsIconic(w)) continue;
-        BOOL cloaked = FALSE;
-        if (SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) {
-            continue;
+        if (IsWindowVisible(w) && IsDesktopHostWindow(w)) {
+            return w;
         }
-        if (IsDesktopHostWindow(w)) {
-            return true;
-        }
-        WCHAR cls[64] = {};
-        if (GetClassNameW(w, cls, ARRAYSIZE(cls)) > 0) {
-            if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
-                wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-                wcscmp(cls, L"EdgeUiInputTopWndClass") == 0 || wcscmp(cls, L"EdgeUiInputWndClass") == 0 ||
-                wcscmp(cls, L"DummyDWMListenerWindow") == 0) {
-                continue;
-            }
-            if (wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-                WCHAR title[128] = {};
-                const int tlen = GetWindowTextW(w, title, ARRAYSIZE(title));
-                if (tlen == 0 || wcscmp(title, L"Windows Input Experience") == 0 ||
-                    wcscmp(title, L"Program Manager") == 0) {
-                    continue;
-                }
-            }
-        }
-        const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
-        if (ex & WS_EX_TOOLWINDOW) continue;
-        if ((ex & WS_EX_NOACTIVATE) && ((ex & WS_EX_TRANSPARENT) || (ex & WS_EX_TOPMOST))) continue;
-
-        RECT wr = {};
-        if (!GetWindowRect(w, &wr)) continue;
-        if ((wr.right - wr.left) < 80 || (wr.bottom - wr.top) < 50) continue;
-        RECT inter = {};
-        if (!IntersectRect(&inter, &wr, &workRect)) continue;
-        if ((inter.right - inter.left) < 40 || (inter.bottom - inter.top) < 40) continue;
-
-        return false;
     }
-    return true;
+    return nullptr;
+}
+
+void EnsureDesktopZOrder(HWND hwnd) {
+    if (!hwnd) return;
+    if ((GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) {
+        SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+    HWND desktopHwnd = FindDesktopHostWindow();
+    if (!desktopHwnd) return;
+    HWND prev = GetWindow(desktopHwnd, GW_HWNDPREV);
+    if (prev == hwnd) return;
+    HWND insertAfter = (prev && (GetWindowLongPtrW(prev, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0)
+                           ? prev
+                           : HWND_NOTOPMOST;
+    SetWindowPos(hwnd, insertAfter, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 }
 
 void PositionOverlayWindow(HWND hwnd, int width, int height) {
@@ -1041,9 +1077,15 @@ void PositionOverlayWindow(HWND hwnd, int width, int height) {
 
     x += g_settings.offsetX;
     y += g_settings.offsetY;
-    const bool hiddenForApps = g_desktopModeHidden.load();
-    UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | (hiddenForApps ? (SWP_NOZORDER | SWP_HIDEWINDOW) : SWP_SHOWWINDOW);
-    SetWindowPos(hwnd, hiddenForApps ? nullptr : HWND_TOPMOST, x, y, width, height, flags);
+    const bool alwaysOnTop = IsAlwaysOnTopEnabled() || g_eyePendingDesktopHide.load();
+    if (alwaysOnTop) {
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, width, height,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    } else {
+        SetWindowPos(hwnd, nullptr, x, y, width, height,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER | SWP_SHOWWINDOW);
+        EnsureDesktopZOrder(hwnd);
+    }
 }
 
 bool DecodeImageBytesToPixels(const std::vector<uint8_t>& bytes, BitmapPixels* outPixels) {
@@ -2432,6 +2474,78 @@ WeatherCondition ClassifyWeatherCondition(const std::string& rawDesc) {
     return WeatherCondition::PartlyCloudy;
 }
 
+std::wstring UrlEncodeWeatherLocation(const std::wstring& raw) {
+    std::wstring out;
+    for (wchar_t ch : raw) {
+        if ((ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z') ||
+            (ch >= L'0' && ch <= L'9') || ch == L'-' || ch == L'_' || ch == L'.' || ch == L',') {
+            out += ch;
+        } else if (ch == L' ') {
+            out += L"%20";
+        } else if (ch < 128) {
+            wchar_t hex[8];
+            swprintf_s(hex, L"%%%02X", static_cast<unsigned int>(ch));
+            out += hex;
+        }
+    }
+    return out;
+}
+
+std::wstring GetWeatherLocationFromSystem() {
+    if (!g_settings.weatherLocation.empty()) {
+        return UrlEncodeWeatherLocation(g_settings.weatherLocation);
+    }
+
+    DYNAMIC_TIME_ZONE_INFORMATION dtzi = {};
+    if (GetDynamicTimeZoneInformation(&dtzi) != TIME_ZONE_ID_INVALID && dtzi.TimeZoneKeyName[0] != L'\0') {
+        struct TzCity { const wchar_t* tz; const wchar_t* city; };
+        static constexpr TzCity kTzMap[] = {
+            {L"India Standard Time", L"New Delhi,India"},
+            {L"Eastern Standard Time", L"New York,US"},
+            {L"Central Standard Time", L"Chicago,US"},
+            {L"Mountain Standard Time", L"Denver,US"},
+            {L"Pacific Standard Time", L"Los Angeles,US"},
+            {L"GMT Standard Time", L"London,UK"},
+            {L"W. Europe Standard Time", L"Berlin,DE"},
+            {L"Romance Standard Time", L"Paris,FR"},
+            {L"Central European Standard Time", L"Warsaw,PL"},
+            {L"Tokyo Standard Time", L"Tokyo,JP"},
+            {L"China Standard Time", L"Beijing,CN"},
+            {L"AUS Eastern Standard Time", L"Sydney,AU"},
+            {L"Singapore Standard Time", L"Singapore"},
+            {L"Korea Standard Time", L"Seoul,KR"},
+            {L"Arabian Standard Time", L"Dubai,AE"},
+            {L"Russian Standard Time", L"Moscow,RU"},
+            {L"E. South America Standard Time", L"Sao Paulo,BR"},
+            {L"SA Pacific Standard Time", L"Bogota,CO"},
+            {L"Canada Central Standard Time", L"Winnipeg,CA"},
+            {L"Pakistan Standard Time", L"Islamabad,PK"},
+            {L"Bangladesh Standard Time", L"Dhaka,BD"},
+            {L"Sri Lanka Standard Time", L"Colombo,LK"},
+            {L"Nepal Standard Time", L"Kathmandu,NP"},
+            {L"SE Asia Standard Time", L"Bangkok,TH"},
+            {L"Taipei Standard Time", L"Taipei,TW"},
+            {L"Turkey Standard Time", L"Istanbul,TR"},
+            {L"South Africa Standard Time", L"Johannesburg,ZA"},
+            {L"New Zealand Standard Time", L"Auckland,NZ"},
+        };
+        for (const auto& m : kTzMap) {
+            if (_wcsicmp(dtzi.TimeZoneKeyName, m.tz) == 0) {
+                return UrlEncodeWeatherLocation(m.city);
+            }
+        }
+    }
+
+    GEOID geoId = GetUserGeoID(GEOCLASS_NATION);
+    if (geoId != GEOID_NOT_AVAILABLE) {
+        WCHAR nation[128] = {};
+        if (GetGeoInfoW(geoId, GEO_FRIENDLYNAME, nation, ARRAYSIZE(nation), 0) > 0) {
+            return UrlEncodeWeatherLocation(nation);
+        }
+    }
+    return L"";
+}
+
 bool FetchCurrentWeatherWttr(WeatherSnapshot* out) {
     if (!out) return false;
     HINTERNET hSession = WinHttpOpen(L"TGIsland/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
@@ -2439,10 +2553,14 @@ bool FetchCurrentWeatherWttr(WeatherSnapshot* out) {
     if (!hSession) return false;
     WinHttpSetTimeouts(hSession, 4000, 4000, 4000, 4000);
 
+    const std::wstring loc = GetWeatherLocationFromSystem();
+    const std::wstring reqPath = loc.empty() ? L"/?format=%25C%7C%25t&m"
+                                             : (L"/" + loc + L"?format=%25C%7C%25t&m");
+
     bool ok = false;
     HINTERNET hConnect = WinHttpConnect(hSession, L"wttr.in", INTERNET_DEFAULT_HTTPS_PORT, 0);
     if (hConnect) {
-        HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", L"/?format=%25C%7C%25t&m",
+        HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", reqPath.c_str(),
                                                 nullptr, WINHTTP_NO_REFERER,
                                                 WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
         if (hRequest) {
@@ -3705,6 +3823,7 @@ DWORD WINAPI TgTimerThreadProc(void*) {
                         g_tgTimerCommands.erase(g_tgTimerCommands.begin());
                 } else g_tgTimerSnapshot.available = false;
             }
+            g_tgStopwatchSyncDone.store(true);
             if (!ok && command != "status" && (!lastLaunch || GetTickCount64() - lastLaunch > 5000)) {
                 const std::wstring tgTimerPath = FindInstalledTgTimerPath();
                 if (!tgTimerPath.empty()) {
@@ -3727,6 +3846,7 @@ DWORD WINAPI TgTimerThreadProc(void*) {
                     std::lock_guard lock(g_tgTimerMutex);
                     g_tgTimerRemoteEntries.clear();
                 }
+                g_tgCountdownSyncDone.store(true);
             }
         } else {
             std::lock_guard lock(g_tgTimerMutex);
@@ -3794,9 +3914,9 @@ struct VisibleTimerDisplay {
 
 std::vector<VisibleTimerDisplay> CollectVisibleTimerDisplays(const Settings& settings) {
     std::vector<VisibleTimerDisplay> out;
-    if (settings.tgTimerCountdown) {
+    if (settings.showTimer || settings.tgTimerCountdown) {
         std::vector<TgTimerEntry> remote;
-        {
+        if (settings.tgTimerCountdown) {
             std::lock_guard lock(g_tgTimerMutex);
             remote = g_tgTimerRemoteEntries;
         }
@@ -3807,7 +3927,7 @@ std::vector<VisibleTimerDisplay> CollectVisibleTimerDisplays(const Settings& set
                 if (out.size() >= 4) break;
             }
         }
-        if (out.empty()) {
+        if (out.empty() && settings.showTimer) {
             // Standalone timer indicator until TG Timer's multi-user countdown pipe connects
             out.push_back({L"Timer", 0.0});
         }
@@ -3913,6 +4033,7 @@ enum class MenuActionKind {
     OpenTgTimer,
     DownloadTgTimer,
     ShowStopwatch,
+    ShowTimer,
     TgTimerSync,
     TgTimerCountdown,
     Opacity,
@@ -3941,8 +4062,8 @@ struct CustomMenuState {
     float weatherSubAnim = 0.0f;
     bool tempUnitSubOpen = false;
     float tempUnitSubAnim = 0.0f;
-    bool sectionCollapsed[5] = {true, false, false, false, false};
-    float sectionAnim[5] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    bool sectionCollapsed[5] = {true, true, true, true, true};
+    float sectionAnim[5] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     POINT hoverClient = {-1, -1};
     bool hoverInside = false;
     bool lButtonDownInside = false;
@@ -4060,20 +4181,39 @@ void ExecuteMenuAction(MenuActionKind action, int arg) {
             g_layoutDirty = true;
             g_menu.dirty = true;
             break;
-        case MenuActionKind::TgTimerSync:
-            Wh_SetIntValue(L"TgTimerSyncOverride", g_settings.tgTimerSync ? 0 : 1);
+        case MenuActionKind::ShowTimer:
+            Wh_SetIntValue(L"ShowTimerOverride", g_settings.showTimer ? 0 : 1);
             LoadSettings();
             g_layoutDirty = true;
             g_menu.dirty = true;
             break;
-        case MenuActionKind::TgTimerCountdown:
-            Wh_SetIntValue(L"TgTimerCountdownOverride", g_settings.tgTimerCountdown ? 0 : 1);
+        case MenuActionKind::TgTimerSync: {
+            Wh_SetIntValue(L"TgTimerSyncOverride", 1);
             LoadSettings();
+            g_tgStopwatchSyncDone.store(false);
+            const double t = NowSeconds();
+            g_tgStopwatchSyncMinEnd.store(t + 0.65);
+            g_tgStopwatchSyncMaxEnd.store(t + 2.5);
+            g_tgStopwatchSyncing.store(true);
             g_layoutDirty = true;
             g_menu.dirty = true;
             break;
+        }
+        case MenuActionKind::TgTimerCountdown: {
+            Wh_SetIntValue(L"TgTimerCountdownOverride", 1);
+            Wh_SetIntValue(L"ShowTimerOverride", 1);
+            LoadSettings();
+            g_tgCountdownSyncDone.store(false);
+            const double t = NowSeconds();
+            g_tgCountdownSyncMinEnd.store(t + 0.65);
+            g_tgCountdownSyncMaxEnd.store(t + 2.5);
+            g_tgCountdownSyncing.store(true);
+            g_layoutDirty = true;
+            g_menu.dirty = true;
+            break;
+        }
         case MenuActionKind::Opacity:
-            Wh_SetIntValue(L"IslandOpacityOverride", arg);
+            Wh_SetIntValue(L"IslandTransparencyOverride", arg);
             LoadSettings();
             g_menu.dirty = true;
             break;
@@ -4150,7 +4290,6 @@ class MenuRenderer {
     }
 
     void Render(double now) {
-        UNREFERENCED_PARAMETER(now);
         if (!g_menu.open || !hwnd_ || !target_) return;
 
         const float s = std::clamp(g_currentDpiScale, 1.0f, 2.5f);
@@ -4178,13 +4317,13 @@ class MenuRenderer {
         const float weatherUnitH = (2.0f * unitRowH) * unitF;
         const float weatherSubH = (3.0f * subRowH + weatherUnitH) * weatherF;
 
-        const int themeCount = 11;
-        const int tgCount = g_menu.tgTimerPath.empty() ? 4 : 5;
+        const int themeCount = 10;
+        const int tgCount = g_menu.tgTimerPath.empty() ? 5 : 6;
         const float secBodyFull[5] = {
             themeCount * rowH,
             5.0f * rowH + weatherSubH,
             tgCount * rowH,
-            5.0f * rowH,
+            8.0f * rowH,
             2.0f * rowH,
         };
 
@@ -4195,16 +4334,43 @@ class MenuRenderer {
         }
 
         RECT work = GetAnchorWorkRect();
-        const int maxWorkH = std::max(160, static_cast<int>(work.bottom - work.top - 16));
         const int winW = static_cast<int>(menuW);
+
+        // Place menu strictly below or to the right of the Dynamic Island so it never overlaps it
+        RECT islandWinRc = {};
+        GetWindowRect(g_hwnd, &islandWinRc);
+        const float icx = (islandWinRc.left + islandWinRc.right) * 0.5f;
+        const float icy = (islandWinRc.top + islandWinRc.bottom) * 0.5f;
+        const float pillW = std::max(80.0f, g_currentPillWidth.load());
+        const float pillH = std::max(28.0f, g_currentPillHeight.load());
+        const int pillLeft = static_cast<int>(std::floor(icx - pillW * 0.5f));
+        const int pillRight = static_cast<int>(std::ceil(icx + pillW * 0.5f));
+        const int pillTop = static_cast<int>(std::floor(icy - pillH * 0.5f));
+        const int pillBottom = static_cast<int>(std::ceil(icy + pillH * 0.5f));
+
+        const int gap = 8;
+        const int spaceBelow = static_cast<int>(work.bottom - 6) - (pillBottom + gap);
+        const bool placeRight = (spaceBelow < 160);
+
+        const int maxWorkH = placeRight
+            ? std::max(160, static_cast<int>(work.bottom - work.top - 16))
+            : std::max(120, spaceBelow);
         const int winH = std::min(maxWorkH, std::max(80, static_cast<int>(std::ceil(totalContentH))));
 
         int winX = g_menu.anchorScreen.x;
-        int winY = g_menu.anchorScreen.y;
-        if (winX + winW > work.right - 6) winX = work.right - winW - 6;
-        if (winX < work.left + 6) winX = work.left + 6;
-        if (winY + winH > work.bottom - 6) winY = work.bottom - winH - 6;
-        if (winY < work.top + 6) winY = work.top + 6;
+        int winY = pillBottom + gap;
+        if (placeRight) {
+            winX = pillRight + gap;
+            if (winX + winW > work.right - 6) {
+                winX = pillLeft - winW - gap;
+            }
+            if (winX < work.left + 6) winX = work.left + 6;
+            winY = std::clamp(pillTop, static_cast<int>(work.top + 6), static_cast<int>(work.bottom - winH - 6));
+        } else {
+            if (winX + winW > work.right - 6) winX = work.right - winW - 6;
+            if (winX < work.left + 6) winX = work.left + 6;
+            if (winY < pillBottom + gap) winY = pillBottom + gap;
+        }
 
         g_menu.winX = winX;
         g_menu.winY = winY;
@@ -4268,6 +4434,30 @@ class MenuRenderer {
                                   D2D1::Point2F(cx - size * 0.45f, cy + size), br, 1.5f * s, stroke_.Get());
             }
             target_->SetTransform(saved);
+        };
+
+        auto DrawSyncSpinner = [&](float cx, float cy, float r, double tSec, float alpha) {
+            if (!d2dFactory_ || !accentBrush) return;
+            const float angleDeg = static_cast<float>(fmod(tSec * 420.0, 360.0));
+            const float startRad = (angleDeg - 90.0f) * 3.14159265f / 180.0f;
+            const float sweepRad = 260.0f * 3.14159265f / 180.0f;
+            const float endRad = startRad + sweepRad;
+            D2D1_POINT_2F p0 = D2D1::Point2F(cx + r * cosf(startRad), cy + r * sinf(startRad));
+            D2D1_POINT_2F p1 = D2D1::Point2F(cx + r * cosf(endRad), cy + r * sinf(endRad));
+            ComPtr<ID2D1PathGeometry> path;
+            if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&path)) && path) {
+                ComPtr<ID2D1GeometrySink> sink;
+                if (SUCCEEDED(path->Open(&sink)) && sink) {
+                    sink->BeginFigure(p0, D2D1_FIGURE_BEGIN_HOLLOW);
+                    sink->AddArc(D2D1::ArcSegment(p1, D2D1::SizeF(r, r), 0.0f,
+                                                  D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_LARGE));
+                    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+                    sink->Close();
+                    accentBrush->SetOpacity(alpha);
+                    target_->DrawGeometry(path.Get(), accentBrush.Get(), 1.6f * s, stroke_.Get());
+                    accentBrush->SetOpacity(0.98f);
+                }
+            }
         };
 
         auto DrawTickMark = [&](float cx, float cy, float sz, float alpha) {
@@ -4382,7 +4572,7 @@ class MenuRenderer {
             target_->PushAxisAlignedClip(D2D1::RectF(0, curY, menuW, curY + visH), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             struct ThemeItem { int id; const wchar_t* name; };
             static constexpr ThemeItem kThemeItems[] = {
-                {-2, L"Change with Seasons"}, {-1, L"Custom (Settings)"}, {0, L"Black"},
+                {-2, L"Change with Seasons"}, {0, L"Black"},
                 {1, L"Graphite"}, {2, L"Abyssal Indigo"}, {3, L"Crimson Velvet"},
                 {4, L"Forest Obsidian"}, {5, L"Winter Frost"}, {6, L"Spring Bloom"},
                 {7, L"Rainy Monsoon"}, {8, L"Summer Sun"},
@@ -4480,11 +4670,22 @@ class MenuRenderer {
             DrawItemRow(iy, rowH, 0.0f, L"Show Stopwatch", true, g_settings.showStopwatch, false, alpha,
                         MenuActionKind::ShowStopwatch, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
             iy += rowH;
-            DrawItemRow(iy, rowH, 0.0f, L"Sync Stopwatch (TG Timer)", true, g_settings.tgTimerSync, false, alpha,
-                        MenuActionKind::TgTimerSync, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
+            DrawItemRow(iy, rowH, 0.0f, L"Show Timer", true, g_settings.showTimer, false, alpha,
+                        MenuActionKind::ShowTimer, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
             iy += rowH;
-            DrawItemRow(iy, rowH, 0.0f, L"Sync Countdown (TG Timer)", true, g_settings.tgTimerCountdown, false, alpha,
+            const bool swSpin = g_tgStopwatchSyncing.load();
+            DrawItemRow(iy, rowH, 0.0f, L"Sync Stopwatch (TG Timer)", swSpin, false, false, alpha,
+                        MenuActionKind::TgTimerSync, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
+            if (swSpin) {
+                DrawSyncSpinner(padX + 12.0f * s, iy + rowH * 0.5f, 4.4f * s, now, alpha);
+            }
+            iy += rowH;
+            const bool cdSpin = g_tgCountdownSyncing.load();
+            DrawItemRow(iy, rowH, 0.0f, L"Sync Countdown (TG Timer)", cdSpin, false, false, alpha,
                         MenuActionKind::TgTimerCountdown, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
+            if (cdSpin) {
+                DrawSyncSpinner(padX + 12.0f * s, iy + rowH * 0.5f, 4.4f * s, now, alpha);
+            }
             target_->PopAxisAlignedClip();
             curY += visH;
         }
@@ -4492,7 +4693,7 @@ class MenuRenderer {
                                         D2D1::Point2F(menuW - padX - 6.0f * s, curY + sepH * 0.5f), sepBrush.Get(), 1.0f);
         curY += sepH;
 
-        // Section 3: TRANSPARENCY (word "Opacity" removed)
+        // Section 3: TRANSPARENCY (0% = opaque, 100% = most transparent)
         DrawSectionHeader(3, curY, L"TRANSPARENCY");
         curY += hdrH;
         if (secOpen[3] > 0.01f) {
@@ -4501,11 +4702,21 @@ class MenuRenderer {
             target_->PushAxisAlignedClip(D2D1::RectF(0, curY, menuW, curY + visH), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             struct OpacityItem { int val; const wchar_t* label; };
             static constexpr OpacityItem kOpItems[] = {
-                {100, L"100%"}, {85, L"85%"}, {70, L"70%"}, {55, L"55%"}, {-1, L"Custom (Settings)"},
+                {0, L"0%"}, {15, L"15%"}, {30, L"30%"}, {45, L"45%"},
+                {60, L"60%"}, {75, L"75%"}, {90, L"90%"}, {100, L"100%"},
             };
+            int bestOpVal = kOpItems[0].val;
+            int bestDiff = std::abs(activeOpacity - bestOpVal);
+            for (const auto& op : kOpItems) {
+                const int diff = std::abs(activeOpacity - op.val);
+                if (diff < bestDiff) {
+                    bestDiff = diff;
+                    bestOpVal = op.val;
+                }
+            }
             float iy = curY;
             for (const auto& op : kOpItems) {
-                const bool chk = (op.val < 0) ? (activeOpacity < 0) : (activeOpacity == op.val);
+                const bool chk = (op.val == bestOpVal);
                 DrawItemRow(iy, rowH, 0.0f, op.label, true, chk, false, alpha,
                             MenuActionKind::Opacity, op.val, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
                 iy += rowH;
@@ -4763,16 +4974,21 @@ class Renderer {
         const int pixelWidth = std::max(1, static_cast<int>(std::ceil(width + kRenderPadX * 2.0f)));
         const int pixelHeight = std::max(1, static_cast<int>(std::ceil(height + kRenderPadY * 2.0f)));
 
-        if (pixelWidth != bitmapWidth_ || pixelHeight != bitmapHeight_) {
-            if (!CreateBackingBitmap(pixelWidth, pixelHeight)) {
+        if (pixelWidth > bitmapWidth_ || pixelHeight > bitmapHeight_ ||
+            (bitmapWidth_ - pixelWidth) > 160 || (bitmapHeight_ - pixelHeight) > 160) {
+            const int allocW = pixelWidth + 64;
+            const int allocH = pixelHeight + 48;
+            if (!CreateBackingBitmap(allocW, allocH)) {
                 return false;
             }
             PositionOverlayWindow(hwnd_, pixelWidth, pixelHeight);
-        } else if (g_layoutDirty.exchange(false)) {
+        } else if (pixelWidth != lastWinW_ || pixelHeight != lastWinH_ || g_layoutDirty.exchange(false)) {
             PositionOverlayWindow(hwnd_, pixelWidth, pixelHeight);
         }
+        lastWinW_ = pixelWidth;
+        lastWinH_ = pixelHeight;
 
-        RECT rc = {0, 0, bitmapWidth_, bitmapHeight_};
+        RECT rc = {0, 0, pixelWidth, pixelHeight};
         HRESULT hr = target_->BindDC(memDc_, &rc);
         if (FAILED(hr)) {
             return false;
@@ -4824,7 +5040,7 @@ class Renderer {
         }
 
         POINT src = {0, 0};
-        SIZE size = {bitmapWidth_, bitmapHeight_};
+        SIZE size = {pixelWidth, pixelHeight};
         POINT dst = {};
         RECT winRect = {};
         GetWindowRect(hwnd_, &winRect);
@@ -4833,7 +5049,7 @@ class Renderer {
 
         BLENDFUNCTION blend = {};
         blend.BlendOp = AC_SRC_OVER;
-        blend.SourceConstantAlpha = static_cast<BYTE>(Clamp(settings.islandOpacity, 0.35f, 1.0f) * 255.0f);
+        blend.SourceConstantAlpha = static_cast<BYTE>(Clamp(settings.islandOpacity, 0.06f, 1.0f) * 255.0f);
         blend.AlphaFormat = AC_SRC_ALPHA;
 
         return UpdateLayeredWindow(hwnd_, nullptr, &dst, &size, memDc_, &src, 0, &blend,
@@ -7427,6 +7643,8 @@ class Renderer {
     HBITMAP oldBitmap_ = nullptr;
     int bitmapWidth_ = 0;
     int bitmapHeight_ = 0;
+    int lastWinW_ = 0;
+    int lastWinH_ = 0;
 
     ComPtr<ID2D1Factory> d2dFactory_;
     ComPtr<ID2D1DCRenderTarget> target_;
@@ -8187,10 +8405,17 @@ DWORD WINAPI RenderThreadProc(void*) {
 
     g_hwnd = hwnd;
     g_shellHookMessage = RegisterWindowMessageW(L"SHELLHOOK");
-    const bool startVisible = IsAlwaysOnTopEnabled() || IsDesktopVisibleOnTargetMonitor(hwnd);
-    g_desktopModeHidden.store(!startVisible);
+    {
+        // Keep the island visible during taskbar thumbnail / Aero Peek previews when uncovered
+        BOOL excludeFromPeek = TRUE;
+        DwmSetWindowAttribute(hwnd, static_cast<DWMWINDOWATTRIBUTE>(12), &excludeFromPeek, sizeof(excludeFromPeek));
+    }
+    g_desktopModeHidden.store(false);
     g_eyeSlashProgress = IsAlwaysOnTopEnabled() ? 0.0f : 1.0f;
-    ShowWindow(hwnd, startVisible ? SW_SHOWNOACTIVATE : SW_HIDE);
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    if (!IsAlwaysOnTopEnabled()) {
+        EnsureDesktopZOrder(hwnd);
+    }
 
     Renderer renderer;
     if (!renderer.Initialize(hwnd)) {
@@ -8472,37 +8697,41 @@ DWORD WINAPI RenderThreadProc(void*) {
         const bool isWidthExpanding = targetWidth > widthSpring.value;
         const bool isHeightExpanding = targetHeight > heightSpring.value;
 
-        float widthStiffness = 240.0f;
-        float widthDamping = 24.0f;
+        float widthStiffness = 210.0f;
+        float widthDamping = 27.0f;
         float widthStepDt = dt * speed;
         if (isWidthExpanding) {
-            widthStiffness = 140.0f;
-            widthDamping = 22.0f;
-            widthStepDt *= 0.65f;
+            widthStiffness = 185.0f;
+            widthDamping = 26.5f;
+            widthStepDt *= 0.90f;
         } else if (targetWidth < widthSpring.value) {
-            widthStiffness = 200.0f;
-            widthDamping = 28.0f;
+            widthStiffness = 215.0f;
+            widthDamping = 28.5f;
         }
 
-        float heightStiffness = 240.0f;
-        float heightDamping = 24.0f;
+        float heightStiffness = 210.0f;
+        float heightDamping = 27.0f;
         float heightStepDt = dt * speed;
         if (isHeightExpanding) {
-            heightStiffness = 140.0f;
-            heightDamping = 22.0f;
-            heightStepDt *= 0.65f;
+            heightStiffness = 185.0f;
+            heightDamping = 26.5f;
+            heightStepDt *= 0.90f;
         } else if (targetHeight < heightSpring.value) {
-            heightStiffness = 200.0f;
-            heightDamping = 28.0f;
+            heightStiffness = 215.0f;
+            heightDamping = 28.5f;
         }
 
-        widthSpring.Step(widthStepDt, widthStiffness, widthDamping);
+        constexpr int kSpringSubSteps = 3;
+        const float wSubDt = widthStepDt / static_cast<float>(kSpringSubSteps);
+        const float hSubDt = heightStepDt / static_cast<float>(kSpringSubSteps);
+        for (int s = 0; s < kSpringSubSteps; ++s) {
+            widthSpring.Step(wSubDt, widthStiffness, widthDamping);
+            heightSpring.Step(hSubDt, heightStiffness, heightDamping);
+        }
         if (widthSpring.value < 0.0f) {
             widthSpring.value = 0.0f;
             widthSpring.velocity = 0.0f;
         }
-
-        heightSpring.Step(heightStepDt, heightStiffness, heightDamping);
         if (heightSpring.value < 0.0f) {
             heightSpring.value = 0.0f;
             heightSpring.velocity = 0.0f;
@@ -8533,49 +8762,23 @@ DWORD WINAPI RenderThreadProc(void*) {
             needsRender = true;
         }
 
-        // Desktop-only visibility: show cleanly above Desktop only when no app window is open on this monitor
-        bool desktopHiddenNow = false;
+        // Desktop-only visibility: sit just above Desktop (below all app windows) so apps naturally cover it when overlapping
         static bool s_prevAlwaysOnTop = true;
         static double s_nextDesktopCheck = 0.0;
-        static bool s_cachedDesktopVisible = true;
         const bool curAlwaysOnTop = IsAlwaysOnTopEnabled();
         if (!curAlwaysOnTop && !g_eyePendingDesktopHide.load()) {
             if (s_prevAlwaysOnTop || g_desktopCheckNeeded.exchange(false) || now >= s_nextDesktopCheck) {
-                s_cachedDesktopVisible = IsDesktopVisibleOnTargetMonitor(hwnd);
+                EnsureDesktopZOrder(hwnd);
                 s_nextDesktopCheck = now + 0.35;
             }
-            desktopHiddenNow = !s_cachedDesktopVisible;
-        }
-        s_prevAlwaysOnTop = curAlwaysOnTop;
-
-        const bool prevHidden = g_desktopModeHidden.exchange(desktopHiddenNow);
-        if (desktopHiddenNow) {
-            g_isHovered.store(false);
-            g_clickExpanded.store(false);
-            g_eyePressed = false;
-            g_stopwatchPressed = false;
-            g_waveformPressed = false;
-            g_isScrubbing.store(false);
-            g_pressedMediaButton.store(-1);
-            if (GetCapture() == hwnd) {
-                ReleaseCapture();
-            }
-            SetClickThrough(hwnd, true);
-            if (IsWindowVisible(hwnd)) {
-                ShowWindow(hwnd, SW_HIDE);
-            }
-            MsgWaitForMultipleObjectsEx(1, &g_stopEvent, 120, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-            continue;
-        } else if (prevHidden) {
-            g_layoutDirty = true;
-            needsRender = true;
+        } else if (!s_prevAlwaysOnTop && curAlwaysOnTop) {
             RECT wr = {};
             if (GetWindowRect(hwnd, &wr)) {
                 PositionOverlayWindow(hwnd, wr.right - wr.left, wr.bottom - wr.top);
-            } else {
-                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             }
         }
+        s_prevAlwaysOnTop = curAlwaysOnTop;
+        g_desktopModeHidden.store(false);
 
         // Seasonal theme animation & cursor physics (only animate when visible & interacting)
         bool seasonalAnimating = false;
@@ -8867,13 +9070,32 @@ DWORD WINAPI RenderThreadProc(void*) {
             for (int i = 0; i < 5; ++i) {
                 StepTarget(g_menu.sectionAnim[i], g_menu.sectionCollapsed[i] ? 1.0f : 0.0f);
             }
-            if (menuAnim || g_menu.dirty) {
+            if (g_tgStopwatchSyncing.load()) {
+                if ((now >= g_tgStopwatchSyncMinEnd.load() && g_tgStopwatchSyncDone.load()) ||
+                    now >= g_tgStopwatchSyncMaxEnd.load()) {
+                    g_tgStopwatchSyncing.store(false);
+                    g_menu.dirty = true;
+                } else {
+                    menuAnim = true;
+                }
+            }
+            if (g_tgCountdownSyncing.load()) {
+                if ((now >= g_tgCountdownSyncMinEnd.load() && g_tgCountdownSyncDone.load()) ||
+                    now >= g_tgCountdownSyncMaxEnd.load()) {
+                    g_tgCountdownSyncing.store(false);
+                    g_menu.dirty = true;
+                } else {
+                    menuAnim = true;
+                }
+            }
+            if (menuAnim || g_menu.dirty || g_menuReloadDirty.exchange(false)) {
                 g_menu.dirty = false;
                 menuRenderer.Render(now);
             }
         }
 
-        WaitForSingleObject(g_stopEvent, 16);
+        const bool fastFrame = needsRender || seasonalAnimating || g_menu.open;
+        WaitForSingleObject(g_stopEvent, fastFrame ? 8 : 16);
     }
 
     if (desktopHook) {
