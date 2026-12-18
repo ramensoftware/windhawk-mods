@@ -4,7 +4,7 @@
 // @description     Full-height animated dock on the right edge with Windows apps.
 // @version         2.0
 // @author          Al-Mutawir
-// @github          https://github.com/Al-Mutawir
+// @github          https://github.com/diaahamed453-web
 // @include         explorer.exe
 // @compilerOptions -lgdiplus -lshell32 -lshlwapi -luser32 -lcomctl32 -lgdi32 -ladvapi32
 // ==/WindhawkMod==
