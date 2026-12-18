@@ -2,22 +2,24 @@
 // @id              overhaulded-desktop-grid
 // @name            Overhaulded Desktop Grid
 // @description     Shows a proximity-based drop grid while dragging desktop icons, with icon settling and tilt animations.
-// @version         1.0.0
+// @version         1.0.1
 // @author          IMiloDev
 // @github          https://github.com/IMiloDev
 // @homepage        https://github.com/IMiloDev/Overhaulded-Desktop-Grid
 // @include         explorer.exe
-// @compilerOptions -lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32
+// @compilerOptions -lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32 -lwindowscodecs
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Overhaulded Desktop Grid
+# Modern Desktop Environment Manage
 
 A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.
 
-Overhaulded Desktop Grid introduces an interactive desktop grid, visual drop-target feedback, and smooth icon settling animations — while keeping the familiar Windows desktop workflow.
+Modern Desktop Environment Manage introduces an interactive desktop grid, visual drop-target feedback, and smooth icon settling animations — while keeping the familiar Windows desktop workflow.
 
-![Overhaulded Desktop Grid](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/thumbnail.png)
+You can also [see the original repo here.](https://github.com/IMiloDev/Overhaulded-Desktop-Grid)
+
+![Modern Desktop Environment Manage](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/thumbnail.png)
 
 **Designed to make the Windows desktop feel more responsive, organized, and alive.**
 
@@ -57,12 +59,11 @@ Subtle visual details that give the desktop a more refined appearance.
 ## Preview
 
 ![Desktop Grid preview](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Icon_Drag.webp)
-
-**Icon Dragging**
+ **Icon Dragging**
 
 ![Color Scheme preview](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Colorsheme.png)
 
-**Color Scheme**
+**Color Scheme** 
 
 - 🟥 **Red:** Recycle Bin
 - 🟨 **Yellow:** Cell occupied by a folder
@@ -72,7 +73,7 @@ Subtle visual details that give the desktop a more refined appearance.
 
 ## License
 
-See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main/LICENSE) file for the complete license text.
+See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1-ov-file) file for the complete license text.
 
 ![TheFirstLastLarp](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Anothershit.gif)
 */
@@ -83,6 +84,15 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main
   - EnableDesktopGrid: true
     $name: Enable Desktop Grid
     $description: Show the proximity-based desktop grid while dragging icons.
+  - EnableDesktopBlur: true
+    $name: Enable Desktop Blur
+    $description: Apply subtle live Gaussian blur to the desktop background while keeping desktop icons above it.
+  - DesktopBlurAmount: 5
+    $name: Desktop Blur Amount
+    $description: Adjust the subtle Gaussian blur strength applied behind desktop icons.
+    #! $min: 0
+    #! $max: 20
+    #! $format: slider
   - GridOpacity: 100
     $name: Grid Opacity
     $description: Adjust the opacity of the grid highlights.
@@ -99,6 +109,10 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main
   - IconTilt: true
     $name: Icon Tilt
     $description: Apply subtle directional tilt to the native drag image.
+- Animations:
+  - EnableCancelAnimation: true
+    $name: Cancel Animation
+    $description: Fade the dragged icon and desktop grid when a drag operation is cancelled.
 - IconSettling:
   - EnableIconSettling: true
     $name: Enable Icon Settling
@@ -125,6 +139,7 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main
 #include <shellapi.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
+#include <wincodec.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <dcomp.h>
@@ -143,10 +158,14 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main
 #include <climits>
 #include <cstdint>
 #include <vector>
+#include <string>
 
 namespace {
 
 constexpr UINT_PTR kSubclassId = 0x4F444747;
+constexpr float kGridFrostedFadeInDurationMs = 220.0f;
+
+float SmoothStep(float value);
 constexpr int kFrameIntervalMs = 16;
 constexpr LONGLONG kIconSettleFrameInterval100ns = 166667;
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
@@ -178,7 +197,6 @@ constexpr float kFolderDropAnimationMs = 560.0f;
 constexpr ULONGLONG kReleaseHoldMs = 820;
 constexpr ULONGLONG kHideDroppedItemsMaxMs =
     static_cast<ULONGLONG>(kFolderDropAnimationMs) + 250;
-constexpr ULONGLONG kRendererIdleReleaseMs = 5000;
 
 struct Dib {
     HBITMAP bitmap = nullptr;
@@ -250,6 +268,8 @@ std::atomic<bool> g_freePlacementMode{false};
 std::atomic<bool> g_whiteboardDrawn{false};
 std::atomic<bool> g_desktopGridEnabled{true};
 std::atomic<int> g_gridOpacity{100};
+std::atomic<bool> g_desktopBlurEnabled{true};
+std::atomic<int> g_desktopBlurAmount{5};
 std::atomic<bool> g_folderHighlightEnabled{true};
 std::atomic<bool> g_occupiedCellHighlightEnabled{true};
 std::atomic<bool> g_iconTiltEnabled{true};
@@ -299,6 +319,564 @@ int g_lastOverlayWidth = 0;
 int g_lastOverlayHeight = 0;
 bool g_overlayPositionValid = false;
 
+
+constexpr wchar_t kGridFrostedHostClass[] = L"OverhauldedGridWallpaperBlurHost";
+UINT g_gridFrostedHostCommandMessage = 0;
+
+enum class GridFrostedHostCommandType : UINT {
+    Create, Destroy, PositionAndShow, Hide
+};
+
+struct GridFrostedHostCommand {
+    GridFrostedHostCommandType type;
+    HWND parent = nullptr;
+    HWND host = nullptr;
+    HWND insertAfter = HWND_TOP;
+    HWND wallpaperWorker = nullptr;
+    HINSTANCE module = nullptr;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    bool success = false;
+    bool reorderWallpaperWorker = false;
+};
+
+bool DispatchGridFrostedHostCommand(HWND desktopView, GridFrostedHostCommand& command) {
+    if (!desktopView || !IsWindow(desktopView) || !g_gridFrostedHostCommandMessage)
+        return false;
+    SendMessageW(desktopView, g_gridFrostedHostCommandMessage,
+        0, reinterpret_cast<LPARAM>(&command));
+    return command.success;
+}
+
+
+LRESULT CALLBACK GridFrostedHostWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_NCHITTEST) return HTTRANSPARENT;
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+struct DesktopWallpaperTarget {
+    HWND parent = nullptr;
+    HWND desktopView = nullptr;
+    HWND wallpaperWorker = nullptr;
+    bool raisedDesktop = false;
+};
+
+DesktopWallpaperTarget FindDesktopWallpaperTarget(HWND desktopView) {
+    DesktopWallpaperTarget target = {};
+    if (!desktopView || !IsWindow(desktopView)) return target;
+
+    HWND desktopParent = GetParent(desktopView);
+    if (!desktopParent || !IsWindow(desktopParent)) return target;
+
+    wchar_t parentClass[64] = {};
+    GetClassNameW(desktopParent, parentClass, ARRAYSIZE(parentClass));
+
+    if (wcscmp(parentClass, L"Progman") == 0) {
+        target.desktopView = desktopView;
+        target.raisedDesktop =
+            (GetWindowLongPtrW(desktopParent, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) != 0;
+
+        if (target.raisedDesktop) {
+            target.parent = desktopParent;
+            HWND worker = FindWindowExW(desktopParent, desktopView,
+                L"WorkerW", nullptr);
+            target.wallpaperWorker = worker && IsWindow(worker) ? worker : nullptr;
+            return target;
+        }
+
+        HWND worker = FindWindowExW(nullptr, desktopParent, L"WorkerW", nullptr);
+        if (worker && IsWindow(worker)) {
+            target.parent = worker;
+            target.wallpaperWorker = worker;
+        }
+        return target;
+    }
+
+    if (wcscmp(parentClass, L"WorkerW") == 0) {
+        HWND wallpaperWorker = FindWindowExW(nullptr, desktopParent,
+            L"WorkerW", nullptr);
+        if (wallpaperWorker && IsWindow(wallpaperWorker)) {
+            target.parent = wallpaperWorker;
+            target.desktopView = desktopView;
+            target.wallpaperWorker = wallpaperWorker;
+            target.raisedDesktop = false;
+        }
+    }
+
+    return target;
+}
+
+class GridFrostedHost {
+public:
+    HWND Window() const { return host_; }
+
+    bool PrepareWallpaperForCursor(POINT cursor, float blurAmount,
+                                   HMONITOR& monitor, RECT& rect,
+                                   int& width, int& height, int& radius) {
+        if (blurAmount < 0.5f) return false;
+        monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(mi);
+        if (!monitor || !GetMonitorInfoW(monitor, &mi)) return false;
+        rect = mi.rcMonitor;
+        width = rect.right - rect.left;
+        height = rect.bottom - rect.top;
+        if (width <= 0 || height <= 0 ||
+            static_cast<uint64_t>(width) * height > 16777216ull) return false;
+        radius = std::clamp(static_cast<int>(std::lround(blurAmount)), 0, 20);
+        const bool rebuild = monitor_ != monitor ||
+            memcmp(&lastRect_, &rect, sizeof(rect)) != 0 ||
+            radius != lastRadius_ || !pixelsReady_;
+        if (!rebuild) return true;
+        if (!BuildWallpaper(width, height, radius)) return false;
+        if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
+        sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
+        monitor_ = monitor;
+        lastRect_ = rect;
+        lastRadius_ = radius;
+        return true;
+    }
+
+    bool Prewarm(POINT cursor, float blurAmount) {
+        HMONITOR monitor = nullptr;
+        RECT rect = {};
+        int width = 0, height = 0, radius = 0;
+        return PrepareWallpaperForCursor(cursor, blurAmount,
+            monitor, rect, width, height, radius);
+    }
+
+    bool Update(POINT cursor, float blurAmount, float opacityMultiplier = 1.0f) {
+        if (blurAmount < 0.5f) { Hide(); return true; }
+        HMONITOR monitor = nullptr;
+        RECT rect = {};
+        int width = 0, height = 0, radius = 0;
+        if (!PrepareWallpaperForCursor(cursor, blurAmount,
+                monitor, rect, width, height, radius)) {
+            Hide(); return false;
+        }
+
+        HWND desktopView = g_defView.load();
+        if (!desktopView || !IsWindow(desktopView)) { Hide(); return false; }
+        const DesktopWallpaperTarget target =
+            FindDesktopWallpaperTarget(desktopView);
+        if (!target.parent || !IsWindow(target.parent)) { Hide(); return false; }
+        if (!EnsureWindow(target.parent, desktopView)) return false;
+
+        const POINT childPosition = {rect.left, rect.top};
+        const bool targetChanged = hostParent_ != target.parent ||
+            hostDesktopView_ != desktopView || hostWallpaperWorker_ != target.wallpaperWorker;
+        const bool positionChanged = !shown_ || targetChanged ||
+            hostX_ != childPosition.x || hostY_ != childPosition.y ||
+            hostWidth_ != width || hostHeight_ != height;
+        if (positionChanged) {
+            GridFrostedHostCommand positionCommand = {};
+            positionCommand.type = GridFrostedHostCommandType::PositionAndShow;
+            positionCommand.host = host_;
+            positionCommand.insertAfter = target.raisedDesktop ? target.desktopView : HWND_TOP;
+            positionCommand.wallpaperWorker = target.wallpaperWorker;
+            positionCommand.reorderWallpaperWorker = targetChanged || !shown_;
+            positionCommand.x = childPosition.x;
+            positionCommand.y = childPosition.y;
+            positionCommand.width = width;
+            positionCommand.height = height;
+            if (!DispatchGridFrostedHostCommand(desktopView, positionCommand)) {
+                Hide(); return false;
+            }
+            hostParent_ = target.parent;
+            hostDesktopView_ = desktopView;
+            hostWallpaperWorker_ = target.wallpaperWorker;
+            hostX_ = childPosition.x;
+            hostY_ = childPosition.y;
+            hostWidth_ = width;
+            hostHeight_ = height;
+        }
+
+        const ULONGLONG now = GetTickCount64();
+        if (!shown_) fadeStartTick_ = now;
+        float fadeProgress = std::clamp(
+            static_cast<float>(now - fadeStartTick_) / kGridFrostedFadeInDurationMs,
+            0.0f, 1.0f);
+        fadeProgress = SmoothStep(fadeProgress);
+        fadeProgress *= std::clamp(opacityMultiplier, 0.0f, 1.0f);
+        if (!PresentCompositionFrame(width, height, fadeProgress)) {
+            Hide(); return false;
+        }
+        monitor_ = monitor;
+        lastRect_ = rect;
+        lastRadius_ = radius;
+        shown_ = true;
+        return true;
+    }
+
+    void Hide() {
+        if (host_ && shown_) {
+            GridFrostedHostCommand command = {};
+            command.type = GridFrostedHostCommandType::Hide;
+            command.host = host_;
+            DispatchGridFrostedHostCommand(g_defView.load(), command);
+        }
+        shown_ = false;
+    }
+
+    void ClearCpuCache() {
+        std::vector<uint32_t>().swap(pixels_);
+        pixelsReady_ = false;
+        monitor_ = nullptr;
+        lastRect_ = {};
+        lastRadius_ = -1;
+        if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
+        sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
+    }
+
+    void ReleaseForIdle() {
+        Hide();
+        ReleaseCompositionResources();
+        if (host_) {
+            GridFrostedHostCommand command = {};
+            command.type = GridFrostedHostCommandType::Destroy;
+            command.host = host_;
+            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            host_ = nullptr;
+        }
+        shown_ = false;
+        hostParent_ = hostDesktopView_ = hostWallpaperWorker_ = nullptr;
+        hostX_ = hostY_ = hostWidth_ = hostHeight_ = 0;
+        fadeStartTick_ = 0;
+    }
+
+    void Shutdown() {
+        Hide();
+        ReleaseCompositionResources();
+        if (host_) {
+            GridFrostedHostCommand command = {};
+            command.type = GridFrostedHostCommandType::Destroy;
+            command.host = host_;
+            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            host_ = nullptr;
+        }
+        std::vector<uint32_t>().swap(pixels_);
+        pixelsReady_ = false;
+        if (classRegistered_) {
+            UnregisterClassW(kGridFrostedHostClass, module_);
+            classRegistered_ = false;
+        }
+        module_ = nullptr;
+        hostParent_ = hostDesktopView_ = hostWallpaperWorker_ = nullptr;
+        hostX_ = hostY_ = hostWidth_ = hostHeight_ = 0;
+        monitor_ = nullptr;
+        lastRect_ = {};
+        lastRadius_ = -1;
+        fadeStartTick_ = 0;
+    }
+
+private:
+    bool EnsureWindow(HWND parent, HWND desktopView) {
+        if (host_ && IsWindow(host_)) {
+            if (hostParent_ == parent) return true;
+            ReleaseCompositionResources();
+            GridFrostedHostCommand destroyCommand = {};
+            destroyCommand.type = GridFrostedHostCommandType::Destroy;
+            destroyCommand.host = host_;
+            if (!DispatchGridFrostedHostCommand(desktopView, destroyCommand)) return false;
+            host_ = nullptr;
+            hostParent_ = nullptr;
+        } else if (host_) {
+            host_ = nullptr;
+            hostParent_ = nullptr;
+            ReleaseCompositionResources();
+        }
+        module_ = g_overlayModuleInstance;
+        if (!module_) return false;
+        if (!classRegistered_) {
+            WNDCLASSEXW wc = {};
+            wc.cbSize = sizeof(wc);
+            wc.lpfnWndProc = GridFrostedHostWndProc;
+            wc.hInstance = module_;
+            wc.lpszClassName = kGridFrostedHostClass;
+            if (!RegisterClassExW(&wc)) return false;
+            classRegistered_ = true;
+        }
+        GridFrostedHostCommand createCommand = {};
+        createCommand.type = GridFrostedHostCommandType::Create;
+        createCommand.parent = parent;
+        createCommand.module = module_;
+        if (!DispatchGridFrostedHostCommand(desktopView, createCommand)) return false;
+        host_ = createCommand.host;
+        return host_ != nullptr;
+    }
+
+    void ReleaseCompositionResources() {
+        if (g_d2dContext && compositionTargetBitmap_) {
+            ID2D1Image* currentTarget = nullptr;
+            g_d2dContext->GetTarget(&currentTarget);
+            if (currentTarget == compositionTargetBitmap_) {
+                g_d2dContext->SetTarget(nullptr);
+            }
+            if (currentTarget) currentTarget->Release();
+        }
+        if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
+        if (compositionTargetBitmap_) {
+            compositionTargetBitmap_->Release();
+            compositionTargetBitmap_ = nullptr;
+        }
+        if (compositionVisual_) { compositionVisual_->Release(); compositionVisual_ = nullptr; }
+        if (compositionTarget_) { compositionTarget_->Release(); compositionTarget_ = nullptr; }
+        if (compositionSwapChain_) { compositionSwapChain_->Release(); compositionSwapChain_ = nullptr; }
+        compositionAttached_ = false;
+        compositionWidth_ = compositionHeight_ = 0;
+    }
+
+    bool EnsureCompositionResources(int width, int height) {
+        if (!host_ || !g_d3dDevice || !g_d2dContext || !g_compositionDevice) return false;
+
+        if (compositionSwapChain_ &&
+            (compositionWidth_ != width || compositionHeight_ != height)) {
+            if (compositionTargetBitmap_) {
+                compositionTargetBitmap_->Release();
+                compositionTargetBitmap_ = nullptr;
+            }
+            HRESULT hr = compositionSwapChain_->ResizeBuffers(
+                0, static_cast<UINT>(width), static_cast<UINT>(height),
+                DXGI_FORMAT_UNKNOWN, 0);
+            if (FAILED(hr)) return false;
+        }
+
+        if (!compositionSwapChain_) {
+            IDXGIDevice* dxgiDevice = nullptr;
+            IDXGIAdapter* adapter = nullptr;
+            IDXGIFactory2* factory = nullptr;
+            HRESULT hr = g_d3dDevice->QueryInterface(
+                __uuidof(IDXGIDevice), reinterpret_cast<void**>(&dxgiDevice));
+            if (SUCCEEDED(hr)) hr = dxgiDevice->GetAdapter(&adapter);
+            if (SUCCEEDED(hr)) hr = adapter->GetParent(
+                __uuidof(IDXGIFactory2), reinterpret_cast<void**>(&factory));
+            if (adapter) adapter->Release();
+            if (SUCCEEDED(hr)) {
+                DXGI_SWAP_CHAIN_DESC1 desc = {};
+                desc.Width = static_cast<UINT>(width);
+                desc.Height = static_cast<UINT>(height);
+                desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                desc.SampleDesc.Count = 1;
+                desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+                desc.BufferCount = 2;
+                desc.Scaling = DXGI_SCALING_STRETCH;
+                desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+                desc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+                hr = factory->CreateSwapChainForComposition(
+                    g_d3dDevice, &desc, nullptr, &compositionSwapChain_);
+            }
+            if (factory) factory->Release();
+            if (dxgiDevice) dxgiDevice->Release();
+            if (FAILED(hr)) return false;
+        }
+
+        if (!compositionTarget_) {
+            HRESULT hr = g_compositionDevice->CreateTargetForHwnd(
+                host_, TRUE, &compositionTarget_);
+            if (FAILED(hr)) return false;
+        }
+        if (!compositionVisual_) {
+            HRESULT hr = g_compositionDevice->CreateVisual(&compositionVisual_);
+            if (FAILED(hr)) return false;
+        }
+        if (!compositionAttached_) {
+            HRESULT hr = compositionVisual_->SetContent(compositionSwapChain_);
+            if (SUCCEEDED(hr)) hr = compositionTarget_->SetRoot(compositionVisual_);
+            if (FAILED(hr)) return false;
+            compositionAttached_ = true;
+        }
+
+        if (!compositionTargetBitmap_) {
+            IDXGISurface* surface = nullptr;
+            HRESULT hr = compositionSwapChain_->GetBuffer(
+                0, __uuidof(IDXGISurface), reinterpret_cast<void**>(&surface));
+            if (FAILED(hr)) return false;
+            D2D1_BITMAP_PROPERTIES1 properties = {};
+            properties.pixelFormat = D2D1::PixelFormat(
+                DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
+            properties.dpiX = properties.dpiY = 96.0f;
+            properties.bitmapOptions = D2D1_BITMAP_OPTIONS_TARGET |
+                D2D1_BITMAP_OPTIONS_CANNOT_DRAW;
+            hr = g_d2dContext->CreateBitmapFromDxgiSurface(
+                surface, &properties, &compositionTargetBitmap_);
+            surface->Release();
+            if (FAILED(hr)) return false;
+            compositionWidth_ = width;
+            compositionHeight_ = height;
+        }
+
+        if (!sourceBitmap_ || sourceBitmapWidth_ != width || sourceBitmapHeight_ != height) {
+            if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
+            D2D1_BITMAP_PROPERTIES1 properties = {};
+            properties.pixelFormat = D2D1::PixelFormat(
+                DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
+            properties.dpiX = properties.dpiY = 96.0f;
+            properties.bitmapOptions = D2D1_BITMAP_OPTIONS_NONE;
+            HRESULT hr = g_d2dContext->CreateBitmap(
+                D2D1::SizeU(static_cast<UINT32>(width), static_cast<UINT32>(height)),
+                pixels_.data(), static_cast<UINT32>(width * 4),
+                &properties, &sourceBitmap_);
+            if (FAILED(hr)) return false;
+            sourceBitmapWidth_ = width;
+            sourceBitmapHeight_ = height;
+        }
+        return true;
+    }
+
+    bool PresentCompositionFrame(int width, int height, float opacity) {
+        if (!EnsureCompositionResources(width, height)) return false;
+        HRESULT hr = S_OK;
+        ID2D1Image* previousTarget = nullptr;
+        g_d2dContext->GetTarget(&previousTarget);
+        g_d2dContext->SetTarget(compositionTargetBitmap_);
+        g_d2dContext->BeginDraw();
+        g_d2dContext->Clear(D2D1::ColorF(D2D1::ColorF::Black, 0.0f));
+        g_d2dContext->DrawBitmap(sourceBitmap_,
+            D2D1::RectF(0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)),
+            opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        hr = g_d2dContext->EndDraw();
+        g_d2dContext->SetTarget(previousTarget);
+        if (previousTarget) previousTarget->Release();
+        if (FAILED(hr)) return false;
+        hr = compositionSwapChain_->Present(0, 0);
+        if (SUCCEEDED(hr)) hr = g_compositionDevice->Commit();
+        return SUCCEEDED(hr);
+    }
+
+    bool BuildWallpaper(int width, int height, int radius) {
+        pixelsReady_ = false;
+        wchar_t wallpaper[MAX_PATH] = {};
+        if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(wallpaper),
+                wallpaper, 0) || !wallpaper[0]) return false;
+
+        const HRESULT initHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const bool uninitialize = SUCCEEDED(initHr);
+        if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) return false;
+
+        IWICImagingFactory* factory = nullptr;
+        IWICBitmapDecoder* decoder = nullptr;
+        IWICBitmapFrameDecode* frame = nullptr;
+        IWICFormatConverter* converter = nullptr;
+        IWICBitmapScaler* scaler = nullptr;
+        bool success = false;
+        do {
+            HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+            if (FAILED(hr)) break;
+            hr = factory->CreateDecoderFromFilename(wallpaper, nullptr,
+                GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder);
+            if (FAILED(hr)) break;
+            hr = decoder->GetFrame(0, &frame);
+            if (FAILED(hr)) break;
+            hr = factory->CreateFormatConverter(&converter);
+            if (FAILED(hr)) break;
+            hr = converter->Initialize(frame, GUID_WICPixelFormat32bppPBGRA,
+                WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
+            if (FAILED(hr)) break;
+            hr = factory->CreateBitmapScaler(&scaler);
+            if (FAILED(hr)) break;
+            hr = scaler->Initialize(converter, width, height,
+                WICBitmapInterpolationModeFant);
+            if (FAILED(hr)) break;
+
+            const UINT stride = static_cast<UINT>(width) * 4;
+            const UINT bytes = stride * static_cast<UINT>(height);
+            pixels_.resize(static_cast<size_t>(width) * height);
+            hr = scaler->CopyPixels(nullptr, stride, bytes,
+                reinterpret_cast<BYTE*>(pixels_.data()));
+            if (FAILED(hr)) break;
+
+            if (radius > 0) {
+                std::vector<uint32_t> scratch(pixels_.size());
+                for (int pass = 0; pass < 3; ++pass) {
+                    BoxBlur(pixels_, scratch, width, height, radius, true);
+                    BoxBlur(scratch, pixels_, width, height, radius, false);
+                }
+            }
+            pixelsReady_ = true;
+            success = true;
+        } while (false);
+
+        if (scaler) scaler->Release();
+        if (converter) converter->Release();
+        if (frame) frame->Release();
+        if (decoder) decoder->Release();
+        if (factory) factory->Release();
+        if (uninitialize) CoUninitialize();
+        return success;
+    }
+
+    static void BoxBlur(const std::vector<uint32_t>& source,
+                        std::vector<uint32_t>& destination,
+                        int width, int height, int radius, bool horizontal) {
+        const int major = horizontal ? height : width;
+        const int minor = horizontal ? width : height;
+        const int window = radius * 2 + 1;
+        for (int a = 0; a < major; ++a) {
+            uint64_t sums[4] = {};
+            auto pixelAt = [&](int b) -> uint32_t {
+                b = std::clamp(b, 0, minor - 1);
+                const size_t index = horizontal
+                    ? static_cast<size_t>(a) * width + b
+                    : static_cast<size_t>(b) * width + a;
+                return source[index];
+            };
+            for (int k = -radius; k <= radius; ++k) {
+                const uint32_t pixel = pixelAt(k);
+                for (int c = 0; c < 4; ++c) sums[c] += (pixel >> (c * 8)) & 0xFF;
+            }
+            for (int b = 0; b < minor; ++b) {
+                uint32_t result = 0;
+                for (int c = 0; c < 4; ++c)
+                    result |= static_cast<uint32_t>(sums[c] / window) << (c * 8);
+                const size_t index = horizontal
+                    ? static_cast<size_t>(a) * width + b
+                    : static_cast<size_t>(b) * width + a;
+                destination[index] = result;
+                const uint32_t removePixel = pixelAt(b - radius);
+                const uint32_t addPixel = pixelAt(b + radius + 1);
+                for (int c = 0; c < 4; ++c) {
+                    sums[c] -= (removePixel >> (c * 8)) & 0xFF;
+                    sums[c] += (addPixel >> (c * 8)) & 0xFF;
+                }
+            }
+        }
+    }
+
+    HWND host_ = nullptr;
+    HINSTANCE module_ = nullptr;
+    bool classRegistered_ = false;
+    bool shown_ = false;
+    HWND hostParent_ = nullptr;
+    HWND hostDesktopView_ = nullptr;
+    HWND hostWallpaperWorker_ = nullptr;
+    int hostX_ = 0;
+    int hostY_ = 0;
+    int hostWidth_ = 0;
+    int hostHeight_ = 0;
+    bool pixelsReady_ = false;
+    HMONITOR monitor_ = nullptr;
+    RECT lastRect_ = {};
+    int lastRadius_ = -1;
+    ULONGLONG fadeStartTick_ = 0;
+    std::vector<uint32_t> pixels_;
+    IDXGISwapChain1* compositionSwapChain_ = nullptr;
+    IDCompositionTarget* compositionTarget_ = nullptr;
+    IDCompositionVisual* compositionVisual_ = nullptr;
+    ID2D1Bitmap1* compositionTargetBitmap_ = nullptr;
+    ID2D1Bitmap1* sourceBitmap_ = nullptr;
+    int compositionWidth_ = 0;
+    int compositionHeight_ = 0;
+    int sourceBitmapWidth_ = 0;
+    int sourceBitmapHeight_ = 0;
+    bool compositionAttached_ = false;
+};
+static GridFrostedHost g_gridFrosted;
+
+LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam);
+
 uint64_t MixSceneHash(uint64_t hash, int64_t value) {
     hash ^= static_cast<uint64_t>(value);
     hash *= 1099511628211ull;
@@ -314,7 +892,7 @@ HWND DesktopInsertAfter() {
 
     HWND window = desktopRoot;
     while ((window = GetWindow(window, GW_HWNDPREV)) != nullptr) {
-        if (window == g_overlay || !IsWindowVisible(window)) continue;
+        if (window == g_overlay || window == g_gridFrosted.Window() || !IsWindowVisible(window)) continue;
 
         const LONG_PTR exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
         if (exStyle & WS_EX_TOPMOST) return HWND_TOP;
@@ -447,6 +1025,8 @@ void ReleaseD2DTarget() {
     }
 }
 
+void UnregisterOverlayWindowClass();
+
 bool CreateOverlay(bool gpuComposition) {
     if (g_overlay && IsWindow(g_overlay)) return true;
 
@@ -462,7 +1042,7 @@ bool CreateOverlay(bool gpuComposition) {
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = moduleInstance;
     wc.lpszClassName = kOverlayWindowClassName;
-    if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassW(&wc)) {
         return false;
     }
     g_overlayModuleInstance = moduleInstance;
@@ -475,18 +1055,24 @@ bool CreateOverlay(bool gpuComposition) {
         exStyle, kOverlayWindowClassName, L"", WS_POPUP,
         0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
     g_overlayPositionValid = false;
-    if (g_overlay && gpuComposition &&
+    if (!g_overlay) {
+        UnregisterOverlayWindowClass();
+        return false;
+    }
+    if (gpuComposition &&
         !SetLayeredWindowAttributes(g_overlay, 0, 255, LWA_ALPHA)) {
         DestroyWindow(g_overlay);
         g_overlay = nullptr;
+        UnregisterOverlayWindowClass();
         return false;
     }
-    return g_overlay != nullptr;
+    return true;
 }
 
 void DestroyOverlay() {
     if (g_overlay && IsWindow(g_overlay)) DestroyWindow(g_overlay);
     g_overlay = nullptr;
+    UnregisterOverlayWindowClass();
 }
 
 void UnregisterOverlayWindowClass() {
@@ -754,11 +1340,18 @@ public:
     explicit SharedSrwLockGuard(SRWLOCK& lock) : m_lock(lock) {
         AcquireSRWLockShared(&m_lock);
     }
-    ~SharedSrwLockGuard() { ReleaseSRWLockShared(&m_lock); }
+    ~SharedSrwLockGuard() { if (m_locked) ReleaseSRWLockShared(&m_lock); }
+    void Unlock() {
+        if (m_locked) {
+            ReleaseSRWLockShared(&m_lock);
+            m_locked = false;
+        }
+    }
     SharedSrwLockGuard(const SharedSrwLockGuard&) = delete;
     SharedSrwLockGuard& operator=(const SharedSrwLockGuard&) = delete;
 private:
     SRWLOCK& m_lock;
+    bool m_locked = true;
 };
 
 class ExclusiveSrwLockGuard {
@@ -797,11 +1390,18 @@ LRESULT CALLBACK DragImageSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
 ULONGLONG g_dragStartTick = 0;
 POINT g_releaseCursor = {};
 std::atomic<bool> g_dropFinished{false};
+std::atomic<bool> g_blurDropFadeActive{false};
+std::atomic<ULONGLONG> g_blurDropFadeStart{0};
+constexpr ULONGLONG kBlurDropFadeDurationMs = 220;
 std::vector<uint32_t> g_dropImagePixels;
 int g_dropImageWidth = 0;
 int g_dropImageHeight = 0;
 POINT g_dropImageOffset = {};
 std::atomic<bool> g_dropAnimationActive{false};
+std::atomic<bool> g_cancelAnimationEnabled{true};
+std::atomic<bool> g_cancelAnimationActive{false};
+ULONGLONG g_cancelAnimationStart = 0;
+constexpr ULONGLONG kCancelAnimationMs = 180;
 ULONGLONG g_dropAnimationStart = 0;
 POINT g_dropAnimationStartCenter = {};
 POINT g_dropAnimationTargetCenter = {};
@@ -833,15 +1433,18 @@ int GetIconSettleDurationMs() {
 void LoadSettings() {
     g_desktopGridEnabled.store(Wh_GetIntSetting(L"DesktopGrid.EnableDesktopGrid") != 0);
     g_gridOpacity.store(std::clamp(Wh_GetIntSetting(L"DesktopGrid.GridOpacity"), 0, 100));
+    g_desktopBlurEnabled.store(Wh_GetIntSetting(L"DesktopGrid.EnableDesktopBlur") != 0);
+    g_desktopBlurAmount.store(std::clamp(Wh_GetIntSetting(L"DesktopGrid.DesktopBlurAmount"), 0, 20));
     g_folderHighlightEnabled.store(Wh_GetIntSetting(L"DesktopGrid.FolderHighlight") != 0);
     g_occupiedCellHighlightEnabled.store(Wh_GetIntSetting(L"DesktopGrid.OccupiedCellHighlight") != 0);
     g_iconTiltEnabled.store(Wh_GetIntSetting(L"DragAndDrop.IconTilt") != 0);
+    g_cancelAnimationEnabled.store(Wh_GetIntSetting(L"Animations.EnableCancelAnimation") != 0);
     g_iconSettlingEnabled.store(Wh_GetIntSetting(L"IconSettling.EnableIconSettling") != 0);
     g_iconSettleDurationMs.store(std::clamp(
         Wh_GetIntSetting(L"IconSettling.IconSettleDuration"), 100, 1000));
-    PCWSTR frameRate = Wh_GetStringSetting(L"IconSettling.IconSettleFrameRate");
-    const bool use30Fps = frameRate && wcscmp(frameRate, L"30") == 0;
-    Wh_FreeStringSetting(frameRate);
+    const auto frameRate = WindhawkUtils::StringSetting::make(
+        L"IconSettling.IconSettleFrameRate");
+    const bool use30Fps = wcscmp(frameRate.get(), L"30") == 0;
     g_iconSettleFrameRate.store(use30Fps ? 30 : 60);
     if (!g_iconTiltEnabled.load()) {
         g_tiltX.store(0.0f);
@@ -887,6 +1490,7 @@ bool EnsureSurface(int width, int height) {
 }
 
 void HideOverlay() {
+    g_gridFrosted.Hide();
     if (g_overlay && IsWindowVisible(g_overlay)) ShowWindow(g_overlay, SW_HIDE);
 }
 
@@ -1270,6 +1874,27 @@ void RenderWhiteboard() {
 
 bool RenderDropAnimation(ULONGLONG now) {
     if (!g_dropAnimationActive.load() || !g_overlay || !IsWindow(g_overlay)) return false;
+
+    if (g_blurDropFadeActive.load()) {
+        const ULONGLONG fadeStart = g_blurDropFadeStart.load();
+        const ULONGLONG fadeElapsed = now >= fadeStart ? now - fadeStart : 0;
+        const float fadeProgress = std::clamp(
+            static_cast<float>(fadeElapsed) / kBlurDropFadeDurationMs,
+            0.0f, 1.0f);
+        const float blurOpacity = 1.0f - SmoothStep(fadeProgress);
+        if (g_desktopGridEnabled.load() && g_desktopBlurEnabled.load() &&
+            g_rendererReady && blurOpacity > 0.001f) {
+            g_gridFrosted.Update(g_releaseCursor,
+                static_cast<float>(g_desktopBlurAmount.load()), blurOpacity);
+        } else {
+            g_gridFrosted.Hide();
+        }
+        if (fadeProgress >= 1.0f) {
+            g_blurDropFadeActive.store(false);
+            g_gridFrosted.Hide();
+        }
+    }
+
     SharedSrwLockGuard imageGuard(g_dropImageLock);
     if (!g_dropAnimationActive.load()) return false;
     const float t = std::clamp(static_cast<float>(now - g_dropAnimationStart) /
@@ -1360,7 +1985,8 @@ bool RenderDropAnimation(ULONGLONG now) {
 
 void ReleaseInactiveDropAnimationBitmap() {
     ExclusiveSrwLockGuard imageGuard(g_dropImageLock);
-    if (!g_dropAnimationActive.load() && g_dropAnimationBitmap) {
+    if (!g_dropAnimationActive.load() && !g_cancelAnimationActive.load() &&
+        g_dropAnimationBitmap) {
         g_dropAnimationBitmap->Release();
         g_dropAnimationBitmap = nullptr;
         g_dropAnimationBitmapGeneration = UINT_MAX;
@@ -1390,6 +2016,14 @@ void RenderGrid() {
 
     const ULONGLONG releasedAt = g_releaseTick.load();
     const ULONGLONG now = GetTickCount64();
+    const bool cancelAnimation = g_cancelAnimationActive.load();
+    const float cancelProgress = cancelAnimation
+        ? std::clamp(static_cast<float>(now - g_cancelAnimationStart) /
+                     static_cast<float>(kCancelAnimationMs), 0.0f, 1.0f)
+        : 0.0f;
+    const float cancelPresence = cancelAnimation
+        ? 1.0f - SmoothStep(cancelProgress)
+        : 1.0f;
     POINT cursor = {};
     if (releasedAt) {
         cursor = g_releaseCursor;
@@ -1568,6 +2202,8 @@ void RenderGrid() {
     sceneHash = MixSceneHash(sceneHash, g_pitchX);
     sceneHash = MixSceneHash(sceneHash, g_pitchY);
     sceneHash = MixSceneHash(sceneHash, g_gridOpacity.load());
+    sceneHash = MixSceneHash(sceneHash, g_desktopBlurEnabled.load());
+    sceneHash = MixSceneHash(sceneHash, g_desktopBlurAmount.load());
     sceneHash = MixSceneHash(sceneHash, g_folderHighlightEnabled.load());
     sceneHash = MixSceneHash(sceneHash, g_occupiedCellHighlightEnabled.load());
     sceneHash = MixSceneHash(sceneHash, g_iconTiltEnabled.load());
@@ -1604,6 +2240,9 @@ void RenderGrid() {
 
     bool timedAnimationActive = sinceGrab <
         kAppearMs + kAppearStaggerMs * (kVisibleRadiusCells + 0.5f);
+    if (cancelAnimation && cancelProgress < 1.0f) {
+        timedAnimationActive = true;
+    }
     if (releasedAt && now - releasedAt < static_cast<ULONGLONG>(kSettleMs)) {
         timedAnimationActive = true;
     }
@@ -1697,7 +2336,7 @@ void RenderGrid() {
 
             float presence = SmoothStep(
                 (sinceGrab - kAppearStaggerMs * nearestCells) / kAppearMs);
-            if (settle > 0.0f) {
+            if (settle > 0.0f && !cancelAnimation) {
                 if (isDropCell) {
 
                     const float press = SmoothStep(std::min(1.0f, settle / 0.5f));
@@ -1708,6 +2347,7 @@ void RenderGrid() {
                     presence *= 1.0f - SmoothStep(settle);
                 }
             }
+            presence *= cancelPresence;
             if (presence <= 0.01f) continue;
             squareSize *= 0.88f + 0.12f * presence;
             const float configuredOpacity = g_gridOpacity.load() / 100.0f;
@@ -1732,7 +2372,6 @@ void RenderGrid() {
                 radius,
                 radius
             };
-
             const float red = isRecycleBin ? 1.0f : (isFolder ? 1.0f :
                 (isOccupied ? 0.08f : 1.0f));
             const float green = isRecycleBin ? 0.08f : (isFolder ? 0.72f :
@@ -1752,6 +2391,54 @@ void RenderGrid() {
         }
     }
 
+    if (cancelAnimation && cancelProgress < 1.0f) {
+        SharedSrwLockGuard imageGuard(g_dropImageLock);
+        if (g_dropImageWidth > 0 && g_dropImageHeight > 0 &&
+            !g_dropImagePixels.empty()) {
+            const unsigned bitmapGeneration = g_dragGeneration.load();
+            if (g_dropAnimationBitmap &&
+                g_dropAnimationBitmapGeneration != bitmapGeneration) {
+                g_dropAnimationBitmap->Release();
+                g_dropAnimationBitmap = nullptr;
+                g_dropAnimationBitmapGeneration = UINT_MAX;
+            }
+            if (!g_dropAnimationBitmap) {
+                const D2D1_BITMAP_PROPERTIES properties = {
+                    D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                      D2D1_ALPHA_MODE_PREMULTIPLIED),
+                    96.0f, 96.0f
+                };
+                if (SUCCEEDED(g_d2dTarget->CreateBitmap(
+                        D2D1::SizeU(static_cast<UINT32>(g_dropImageWidth),
+                                    static_cast<UINT32>(g_dropImageHeight)),
+                        g_dropImagePixels.data(),
+                        static_cast<UINT32>(g_dropImageWidth * sizeof(uint32_t)),
+                        &properties, &g_dropAnimationBitmap))) {
+                    g_dropAnimationBitmapGeneration = bitmapGeneration;
+                }
+            }
+
+            if (g_dropAnimationBitmap) {
+                const float eased = SmoothStep(cancelProgress);
+                const float opacity = 1.0f - eased;
+                const float centerX = static_cast<float>(
+                    cursor.x - g_dropImageOffset.x +
+                    g_dropImageWidth * 0.5f - surfaceOrigin.x);
+                const float centerY = static_cast<float>(
+                    cursor.y - g_dropImageOffset.y +
+                    g_dropImageHeight * 0.5f - surfaceOrigin.y);
+                const float halfW = g_dropImageWidth * 0.5f;
+                const float halfH = g_dropImageHeight * 0.5f;
+                const D2D1_RECT_F destination = D2D1::RectF(
+                    centerX - halfW, centerY - halfH,
+                    centerX + halfW, centerY + halfH);
+                g_d2dTarget->DrawBitmap(
+                    g_dropAnimationBitmap, destination, opacity,
+                    D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+            }
+        }
+    }
+
     const HRESULT drawResult = g_d2dTarget->EndDraw();
     if (FAILED(drawResult)) {
         g_hasLastScene = false;
@@ -1759,6 +2446,28 @@ void RenderGrid() {
         if (g_gpuRenderer) RecoverRenderer();
         else ReleaseD2DTarget();
         return;
+    }
+
+    dragStateGuard.Unlock();
+    if (g_desktopBlurEnabled.load()) {
+        float blurOpacity = 1.0f;
+        if (g_blurDropFadeActive.load()) {
+            const ULONGLONG fadeStart = g_blurDropFadeStart.load();
+            const ULONGLONG fadeElapsed = now >= fadeStart ? now - fadeStart : 0;
+            const float progress = std::clamp(
+                static_cast<float>(fadeElapsed) / kBlurDropFadeDurationMs,
+                0.0f, 1.0f);
+            const float eased = progress * progress * (3.0f - 2.0f * progress);
+            blurOpacity = 1.0f - eased;
+        }
+        if (blurOpacity > 0.001f) {
+            g_gridFrosted.Update(cursor,
+                static_cast<float>(g_desktopBlurAmount.load()), blurOpacity);
+        } else {
+            g_gridFrosted.Hide();
+        }
+    } else {
+        g_gridFrosted.Hide();
     }
 
     if (g_gpuRenderer) {
@@ -1789,6 +2498,7 @@ void RenderGrid() {
 }
 
 void StopDrag() {
+    g_cancelAnimationActive.store(false);
     HWND listView = g_listView.load();
     if (g_dragImageListViewSubclassed.exchange(false) && listView && IsWindow(listView)) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(listView, DragImageSubclassProc);
@@ -2552,6 +3262,9 @@ void BeginDrag(HWND listView, const NMLISTVIEW* notification) {
     g_baseCenter.y += static_cast<LONG>(std::lround(g_pitchY * kGridVerticalOffsetCells));
     CacheFolderCells(listView, notification->iItem);
     g_dragButton = notification->hdr.code == LVN_BEGINRDRAG ? VK_RBUTTON : VK_LBUTTON;
+    // A new drag takes priority over the previous drop's blur fade.
+    g_blurDropFadeActive.store(false);
+    g_blurDropFadeStart.store(0);
     g_releaseTick = 0;
     g_dropFinished = false;
     g_dragStartTick = GetTickCount64();
@@ -2563,8 +3276,54 @@ void BeginDrag(HWND listView, const NMLISTVIEW* notification) {
     WakeRenderThread();
 }
 
+LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam) {
+    auto* command = reinterpret_cast<GridFrostedHostCommand*>(lParam);
+    if (!command) return 0;
+    switch (command->type) {
+    case GridFrostedHostCommandType::Create:
+        command->host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+            WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY,
+            kGridFrostedHostClass, L"Overhaulded Desktop Wallpaper Blur", WS_CHILD,
+            0, 0, 1, 1, command->parent, nullptr, command->module, nullptr);
+        command->success = command->host != nullptr;
+        break;
+    case GridFrostedHostCommandType::Destroy:
+        command->success = command->host && IsWindow(command->host) &&
+            DestroyWindow(command->host);
+        break;
+    case GridFrostedHostCommandType::PositionAndShow:
+        command->success = command->host && IsWindow(command->host);
+        if (command->success) {
+            POINT position = {command->x, command->y};
+            HWND parent = GetParent(command->host);
+            if (!parent) {
+                command->success = false;
+            } else {
+                MapWindowPoints(HWND_DESKTOP, parent, &position, 1);
+                command->success = SetWindowPos(command->host, command->insertAfter,
+                    position.x, position.y, command->width, command->height,
+                    SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+            }
+        }
+        if (command->success && command->reorderWallpaperWorker &&
+            command->wallpaperWorker && IsWindow(command->wallpaperWorker) &&
+            GetParent(command->wallpaperWorker) == GetParent(command->host)) {
+            SetWindowPos(command->wallpaperWorker, command->host, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+        break;
+    case GridFrostedHostCommandType::Hide:
+        command->success = command->host && IsWindow(command->host);
+        if (command->success) ShowWindow(command->host, SW_HIDE);
+        break;
+    }
+    return 1;
+}
+
 LRESULT CALLBACK DefViewSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR refData) {
+    if (message == g_gridFrostedHostCommandMessage)
+        return HandleGridFrostedHostCommand(hwnd, lParam);
     if (message == WM_NOTIFY && lParam) {
         const NMHDR* header = reinterpret_cast<const NMHDR*>(lParam);
         HWND listView = g_listView.load();
@@ -2785,7 +3544,24 @@ LRESULT CALLBACK DragImageSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
 
 void FinishDrag(HRESULT result) {
     if (!g_dragActive.load()) return;
+    if (result == DRAGDROP_S_CANCEL) {
+        POINT cursor = {};
+        GetCursorPos(&cursor);
+        g_releaseCursor = cursor;
+        g_releaseTick.store(GetTickCount64());
+        if (g_cancelAnimationEnabled.load()) {
+            g_cancelAnimationStart = GetTickCount64();
+            g_cancelAnimationActive.store(true);
+            WakeRenderThread();
+        }
+        return;
+    }
     if (result == DRAGDROP_S_DROP) {
+        g_releaseCursor = {};
+        GetCursorPos(&g_releaseCursor);
+        g_blurDropFadeStart.store(GetTickCount64());
+        g_blurDropFadeActive.store(true);
+        WakeRenderThread();
         if (!g_dropFinished.exchange(true)) {
             HWND listView = g_listView.load();
             RECT folderBounds = {};
@@ -2919,6 +3695,7 @@ void WaitForRenderFrame(HANDLE timer, const LARGE_INTEGER& frameStartQpc,
 
 void ShutdownRenderer() {
     HideOverlay();
+    g_gridFrosted.Shutdown();
     {
         ExclusiveSrwLockGuard imageGuard(g_dropImageLock);
         if (g_dropAnimationBitmap) {
@@ -2943,8 +3720,10 @@ DWORD WINAPI RenderThread(LPVOID) {
     HANDLE wakeEvent = g_wakeEvent;
     ULONGLONG lastDiscovery = 0;
     bool discoverDesktop = true;
-    ULONGLONG lastActivity = GetTickCount64();
     ULONGLONG nextRendererAttempt = 0;
+    bool blurPrewarmed = false;
+    ULONGLONG rendererIdleSince = 0;
+    constexpr ULONGLONG kRendererIdleReleaseMs = 5000;
     LARGE_INTEGER renderQpcFrequency = {};
     QueryPerformanceFrequency(&renderQpcFrequency);
 
@@ -2963,9 +3742,59 @@ DWORD WINAPI RenderThread(LPVOID) {
             discoverDesktop = false;
         }
 
-        const bool dragActive = g_dragActive.load();
-        if (dragActive || g_iconSettleActive.load()) lastActivity = now;
+        const bool rendererBusy = g_dragActive.load() ||
+            g_iconSettleActive.load() || g_cancelAnimationActive.load() ||
+            g_blurDropFadeActive.load();
+        if (rendererBusy) {
+            rendererIdleSince = 0;
+        } else if (g_rendererReady) {
+            if (!rendererIdleSince) rendererIdleSince = now;
+            if (now - rendererIdleSince >= kRendererIdleReleaseMs) {
+                g_gridFrosted.ReleaseForIdle();
+                ReleaseGpuResources();
+                DestroyOverlay();
+                if (g_d2dFactory) { g_d2dFactory->Release(); g_d2dFactory = nullptr; }
+                if (g_d2dFactory1) { g_d2dFactory1->Release(); g_d2dFactory1 = nullptr; }
+                g_surface.Destroy();
+                g_surfaceWidth = g_surfaceHeight = 0;
+                g_rendererReady = false;
+                g_hasLastScene = false;
+                g_lastFrameWasAnimated = false;
+                rendererIdleSince = 0;
+            }
+        }
 
+        if (!rendererBusy && g_desktopBlurEnabled.load() &&
+            g_desktopGridEnabled.load() && !blurPrewarmed &&
+            now >= nextRendererAttempt && g_desktopBlurAmount.load() >= 1) {
+            POINT prewarmCursor = {};
+            if (GetCursorPos(&prewarmCursor) &&
+                g_gridFrosted.Prewarm(prewarmCursor,
+                    static_cast<float>(g_desktopBlurAmount.load()))) {
+                blurPrewarmed = true;
+            } else {
+                nextRendererAttempt = now + 1000;
+            }
+        }
+        if (!g_desktopBlurEnabled.load()) {
+            blurPrewarmed = false;
+            g_gridFrosted.ClearCpuCache();
+        }
+
+        if (g_cancelAnimationActive.load()) {
+            if (now - g_cancelAnimationStart >= kCancelAnimationMs) {
+                StopDrag();
+            } else if (g_rendererReady && g_desktopGridEnabled.load()) {
+                RenderGrid();
+                if (g_freePlacementMode) g_gridFrosted.Hide();
+            } else {
+                HideOverlay();
+            }
+            WaitForRenderFrame(iconSettleTimer, loopQpc, renderQpcFrequency);
+            continue;
+        }
+
+        const bool dragActive = g_dragActive.load();
         if (dragActive) {
             if (g_desktopGridEnabled.load() && !g_rendererReady &&
                 now >= nextRendererAttempt) {
@@ -2992,9 +3821,11 @@ DWORD WINAPI RenderThread(LPVOID) {
                         const bool dropRendered = RenderDropAnimation(now);
                         if (!dropRendered && !g_dropAnimationActive.load()) {
                             RenderGrid();
+                            if (g_freePlacementMode) g_gridFrosted.Hide();
                         }
                     } else {
                         RenderGrid();
+                        if (g_freePlacementMode) g_gridFrosted.Hide();
                     }
                 } else {
                     HideOverlay();
@@ -3004,15 +3835,47 @@ DWORD WINAPI RenderThread(LPVOID) {
             }
         }
 
-        HideOverlay();
+        if (g_blurDropFadeActive.load()) {
+            const ULONGLONG fadeStart = g_blurDropFadeStart.load();
+            const ULONGLONG fadeElapsed = now >= fadeStart ? now - fadeStart : 0;
+            const float fadeProgress = std::clamp(
+                static_cast<float>(fadeElapsed) / kBlurDropFadeDurationMs,
+                0.0f, 1.0f);
+            const float eased = SmoothStep(fadeProgress);
+            const float blurOpacity = 1.0f - eased;
+            if (g_desktopGridEnabled.load() && g_desktopBlurEnabled.load() &&
+                g_rendererReady && blurOpacity > 0.001f) {
+                g_gridFrosted.Update(g_releaseCursor,
+                    static_cast<float>(g_desktopBlurAmount.load()), blurOpacity);
+            } else {
+                g_gridFrosted.Hide();
+            }
+            if (fadeProgress >= 1.0f) {
+                g_blurDropFadeActive.store(false);
+                g_gridFrosted.Hide();
+            }
+            if (g_iconSettleActive.load()) {
+                if (g_overlay && IsWindowVisible(g_overlay)) ShowWindow(g_overlay, SW_HIDE);
+                WaitForRenderFrame(iconSettleTimer, loopQpc, renderQpcFrequency);
+                continue;
+            }
+            if (fadeProgress < 1.0f) {
+                WaitForRenderFrame(iconSettleTimer, loopQpc, renderQpcFrequency);
+                continue;
+            }
+        }
+
         if (g_iconSettleActive.load()) {
+            if (g_overlay && IsWindowVisible(g_overlay)) {
+                ShowWindow(g_overlay, SW_HIDE);
+            }
             WaitForRenderFrame(iconSettleTimer, loopQpc, renderQpcFrequency);
             continue;
         }
 
-        if (g_rendererReady && now - lastActivity >= kRendererIdleReleaseMs) {
-            ShutdownRenderer();
-        }
+        g_gridFrosted.Hide();
+        HideOverlay();
+
         WaitIdle(wakeEvent, g_hideDroppedItems.load() ? 50 : 1000);
     }
 
@@ -3029,7 +3892,7 @@ DWORD WINAPI RenderThread(LPVOID) {
     return 0;
 }
 
-}
+} // namespace
 
 BOOL Wh_ModInit() {
     LoadSettings();
@@ -3041,6 +3904,8 @@ BOOL Wh_ModInit() {
     }
 
     g_dragImageMessage = RegisterWindowMessageW(DI_GETDRAGIMAGE);
+    g_gridFrostedHostCommandMessage = RegisterWindowMessageW(
+        L"OverhauldedDesktopGrid_FrostedHostCommand");
 
     g_iconSettleFrameMessage = RegisterWindowMessageW(
         L"OverhauldedDesktopGrid_IconSettleFrame");
@@ -3099,4 +3964,5 @@ void Wh_ModUninit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+    WakeRenderThread();
 }
