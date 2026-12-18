@@ -277,7 +277,6 @@ namespace {
 constexpr DWORD kMinIntervalMs = 2000;
 constexpr DWORD kMaxIntervalMs = 300 * 1000;
 constexpr DWORD kHttpTimeoutMs = 5000;
-constexpr DWORD kDiscoveryLogCooldownMs = 60 * 1000;
 
 struct Preset {
     std::string id;
@@ -1338,7 +1337,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
     uint16_t port = 0;
     bool portValid = false;
-    DWORD lastDiscoveryLog = 0;
     std::wstring lastAppliedName;   // preset name currently believed active
     std::wstring lastTargetName;    // target applied on the previous pass
     std::wstring lastProblem;       // avoid repeating the same error log
@@ -1361,11 +1359,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
         waitMs = settings.intervalMs;
 
         if (!portValid) {
-            DWORD now = GetTickCount();
-            if (now - lastDiscoveryLog >= kDiscoveryLogCooldownMs ||
-                lastDiscoveryLog == 0) {
-                lastDiscoveryLog = now;
-            }
             uint16_t found = 0;
             if (DiscoverSonarPort(http, &found)) {
                 port = found;
@@ -1576,6 +1569,9 @@ struct EchoFixState {
     // "deviceId|sessionIdentifier" keys of sessions this mod muted, so they
     // can be restored when the option is turned off or the mod stops.
     std::set<std::wstring> mutedSessions;
+    // The set as last written to local storage; storage is only rewritten
+    // when it actually changes (the poll runs every few seconds).
+    std::set<std::wstring> persistedMutes;
 };
 
 // The set of muted sessions is also kept in local storage, so the mutes can
@@ -1736,23 +1732,27 @@ void ApplyEchoFix(EchoFixState& state) {
         }
     }
     // Remember our mutes in local storage so they can be undone even after a
-    // Windhawk or mod restart.
-    PersistEchoMutes(state.mutedSessions);
+    // Windhawk or mod restart — but only when the set actually changed.
+    if (state.mutedSessions != state.persistedMutes) {
+        PersistEchoMutes(state.mutedSessions);
+        state.persistedMutes = state.mutedSessions;
+    }
 }
 
 // Unmutes exactly the sessions this mod muted, leaving yours untouched.
 void RestoreEchoFix(EchoFixState& state) {
+    // One enumerator for the whole pass instead of one per stored key.
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    const bool haveEnumerator = SUCCEEDED(CoCreateInstance(
+        __uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+        IID_PPV_ARGS(&enumerator)));
     for (const std::wstring& key : state.mutedSessions) {
+        if (!haveEnumerator) break;
         size_t sep = key.find(L'|');
         if (sep == std::wstring::npos) continue;
         std::wstring deviceId = key.substr(0, sep);
         std::wstring sessionId = key.substr(sep + 1);
 
-        ComPtr<IMMDeviceEnumerator> enumerator;
-        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
-                                    CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
-            continue;
-        }
         ComPtr<IMMDevice> device;
         if (FAILED(enumerator->GetDevice(deviceId.c_str(), &device))) {
             continue;
@@ -1797,6 +1797,7 @@ void RestoreEchoFix(EchoFixState& state) {
     }
     state.mutedSessions.clear();
     PersistEchoMutes(state.mutedSessions);  // forget the stored mutes too
+    state.persistedMutes.clear();
 }
 
 DWORD WINAPI EchoFixThread(LPVOID) {
