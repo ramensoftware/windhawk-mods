@@ -17964,7 +17964,7 @@ static HookStage wireView(HMODULE m) {
 static HookStage wireGroups(HMODULE m) {
     // taskbar.dll
     TrayAction hideTray = nullptr, setHideTimer = nullptr;
-    WindhawkUtils::SYMBOL_HOOK groupSymbolHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(public: void __cdecl TrayUI::_Hide(void))"},
          &hideTray, nullptr, true},
         {{LR"(public: void __cdecl TrayUI::_SetAutoHideTimer(void))"},
@@ -17995,8 +17995,8 @@ static HookStage wireGroups(HMODULE m) {
          &oldJump,
          jump,
          true}};
-    bool ok = WindhawkUtils::HookSymbols(m, groupSymbolHooks,
-                                         ARRAYSIZE(groupSymbolHooks));
+    bool ok = WindhawkUtils::HookSymbols(m, taskbarDllHooks,
+                                         ARRAYSIZE(taskbarDllHooks));
     if (ok && groupId) {
         if (hideTray && setHideTimer && hideTray != setHideTimer) {
             scheduleTrayHide = setHideTimer;
