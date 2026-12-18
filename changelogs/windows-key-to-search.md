@@ -1,3 +1,11 @@
+## 1.3 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a549cdc3f9d5e8fb0b22938ac6a35578a1d2c158/mods/windows-key-to-search.wh.cpp))
+
+* Keys typed right after tapping the Windows key are now delivered to Search instead of being lost.
+* Search opens reliably with taskbar replacements such as RetroBar, and their Start button opens Start again.
+* Tapping the Windows key with Start or the Run dialog open now opens Search instead of only closing them.
+* Tapping again quickly while Search is closing reopens it instead of being ignored.
+* Search opens faster and no longer depends on the taskbar Search button.
+
 ## 1.2 ([Nov 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b7bb26e58746bf1e7f0fe17711a5e37394b049bf/mods/windows-key-to-search.wh.cpp))
 
 * Search now opens without simulating Win+S, so Win+S remaps (e.g. PowerToys Keyboard Manager) no longer interfere. Thanks to Asteski.

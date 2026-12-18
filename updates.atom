@@ -2,12 +2,151 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-18T13:01:09.000Z</updated>
+    <updated>2026-12-18T18:04:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Clock to Left 2.3.21]]></title>
+        <id>https://windhawk.net/mods/taskbar-clock-to-left#5816061a701d312e225279fadde30c8896bbb758</id>
+        <link href="https://windhawk.net/mods/taskbar-clock-to-left"/>
+        <updated>2026-12-18T18:04:00.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The clock now automatically reserves space on crowded, centered taskbars. Windows may shrink app buttons or move them into the overflow menu.</li>
+<li>Fixed clock text shifting when the notification bell appears or disappears.</li>
+<li>Fixed clock height issues when using Taskbar Clock Customization.</li>
+<li>Improved taskbar layout compatibility and startup behavior.</li>
+</ul>
+]]></content>
+        <author>
+            <name>pleromyst</name>
+            <uri>https://github.com/pleromyst</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Dynamic Island for Windows 1.5.0]]></title>
+        <id>https://windhawk.net/mods/dynamic-island-for-windows#92a042cde7be673da4ca9d6b82f8f750445c0598</id>
+        <link href="https://windhawk.net/mods/dynamic-island-for-windows"/>
+        <updated>2026-12-18T18:03:54.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Redesigned the idle clock with separate hour and minute indicators. Right-click <strong>Clock character</strong> to choose Sky Cat, Aurora Planet, Astronaut or Black Hole and toggle clock reactions.</li>
+<li>Added hourly forecasts, a sky view and an optional Air Quality tab with Indian, US and European indices. Air Quality is off by default.</li>
+<li>Added strip mode, a <strong>Hide in these apps</strong> list and configurable Pomodoro cycles with short and long breaks.</li>
+<li>Added Transfers for downloads, uploads and file copies. Per-app rates require Windows 11 24H2+ and a 64-bit Windhawk host. Taskbar and file progress depend on the app. Transfers saves daily byte totals by app path. Finished download history and online Steam cover searches are optional.</li>
+<li>Enabled File Tray by default. Navigate with page buttons, the mouse wheel or both. Paste a screenshot to save it as a PNG.</li>
+<li>Added optional clipboard history for text, images and files. Windows encrypts the list for your account. Images and thumbnails are unencrypted PNGs. Older entries expire shortly after midnight or on next load.</li>
+<li>Added a Bluetooth devices tab with battery levels where available. Click the microphone dot to toggle the default recording device. Windows retains mute after exit.</li>
+<li>Added on-demand song recognition using an unofficial Shazam API. See <strong>Network access</strong> in the mod description for the data each online feature sends.</li>
+<li>Global shortcuts are opt-in. Enable hide/show or Quick Lookup, or assign a key to microphone mute or song recognition. Existing shortcut preferences are preserved.</li>
+<li>Updated translations, moved clipboard image encoding and microphone checks off the UI thread, and fixed artwork and graphics recovery issues.</li>
+<li>Improved Discord and WhatsApp notification timing and fixed unexpected Do Not Disturb alerts.</li>
+<li>Improved media switching, artwork updates, seeking and audio detection on virtual devices.</li>
+<li>Removed the Game Overlay. The Hardware Monitor tab remains available.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Himanshu</name>
+            <uri>https://github.com/devcode90</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows Key to Search 1.3]]></title>
+        <id>https://windhawk.net/mods/windows-key-to-search#a549cdc3f9d5e8fb0b22938ac6a35578a1d2c158</id>
+        <link href="https://windhawk.net/mods/windows-key-to-search"/>
+        <updated>2026-12-18T18:03:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Keys typed right after tapping the Windows key are now delivered to Search instead of being lost.</li>
+<li>Search opens reliably with taskbar replacements such as RetroBar, and their Start button opens Start again.</li>
+<li>Tapping the Windows key with Start or the Run dialog open now opens Search instead of only closing them.</li>
+<li>Tapping again quickly while Search is closing reopens it instead of being ignored.</li>
+<li>Search opens faster and no longer depends on the taskbar Search button.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Tyler</name>
+            <uri>https://github.com/snowtyler</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skins for Office 1.0.6]]></title>
+        <id>https://windhawk.net/mods/office-skins#a5e2949f975eb17f6d16041c14c62351a6f23152</id>
+        <link href="https://windhawk.net/mods/office-skins"/>
+        <updated>2026-12-18T18:03:43.000Z</updated>
+        <content type="html"><![CDATA[<h1>Skins for Office</h1>
+<p>Recolors the window around your document in 64-bit Microsoft 365 Word, Excel and PowerPoint
+for Windows: title bar, ribbon tabs, ribbon, the area around the document, status bar, search
+box, scroll bars and the app's accent color (Word blue, Excel green, PowerPoint orange).
+Your documents, workbooks and slides are not changed.</p>
+<p><a href="https://analyticendeavors.com/?utm_source=office-skins&amp;utm_medium=windhawk-readme&amp;utm_campaign=readme-cta"><img src="https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/visit-analyticendeavors-v1.png" alt="Visit analyticendeavors.com"></a></p>
+<p><strong>Made by Analytic Endeavors.</strong> We're Microsoft MVPs who help teams get more from Power BI and
+Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
+our free community tools. If your team needs a hand with its data and reporting work, we'd like to hear from you.</p>
+<p><img src="https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v1.webp" alt="The Skins tab in PowerPoint while the skin changes"></p>
+<p><img src="https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v1.webp" alt="The Skins tab"></p>
+<h2>The Skins tab</h2>
+<p>Word, Excel and PowerPoint get a <strong>Skins</strong> tab after View. A pick shows at once in every open
+Word, Excel and PowerPoint window.</p>
+<ul>
+<li><strong>Everyday</strong>, <strong>Vintage</strong> and <strong>Fun</strong>: the skins, with a preview of each.
+<ul>
+<li>Everyday: Analytic Endeavors, Blue Hills, Classic Gray, Midnight Orchid, Arctic Frost,
+Graph Paper, High Contrast Ink.</li>
+<li>Vintage: Vintage Blue, Vintage Silver, Vintage Black, 2007-era looks. Picking one also
+turns on Gradient, unless Just this app is ticked.</li>
+<li>Fun: Phosphor Terminal, Neon Grid, and Starship Console, Hazard Suit, Orc Hall and Terran
+Console from Skins &amp; Tools for Power BI.</li>
+</ul>
+</li>
+<li><strong>None</strong>: Office's own colors. <strong>Surprise me</strong>: a random skin.</li>
+<li><strong>Just this app</strong>: when ticked, picks change only the app you are in; when clear, a pick
+changes Word, Excel and PowerPoint together.</li>
+<li><strong>Gradient</strong>: the area around the page or slide fades from the skin color at the top into
+the skin's accent at the bottom, like Office 2007. Buttons there light up see-through when
+hovered or pressed, so the fade shows through them.</li>
+<li><strong>Accent</strong>: keeps the skin and swaps only its accent color.</li>
+<li><strong>Auto light/dark</strong>: follows Windows' light and dark mode, with one skin for each. Pick a
+skin while Windows is light and one while it is dark.</li>
+<li><strong>Pause skin</strong>: plain Office for a screen share; click again to bring the skin back.</li>
+<li><strong>Analytic Endeavors</strong>: Our website and More free tools open analyticendeavors.com in your
+browser. Nothing is sent before you click.</li>
+</ul>
+<p>The tab is a small Office add-in served by the mod itself. Nothing is registered in Windows,
+and Office keeps no record of the add-in. Turned off in one app's COM Add-ins list, it stays off
+in that app until it is turned on there again. Remove in that list does not take it away: untick
+it there, or turn off the mod. On PCs where an IT policy blocks add-ins the tab does not appear;
+the skin setting below still works, after restarting the app.</p>
+<p>Your picks are kept in the mod's storage in Windhawk, so they come back when the mod is turned
+on again, and go when the mod is removed.</p>
+<h2>Notes</h2>
+<ul>
+<li>Made for Office's <strong>Black</strong> theme (File &gt; Account &gt; Office Theme). The other themes work
+but look less like the skin.</li>
+<li>For 64-bit Office on Intel and AMD PCs; 32-bit Office and Windows on ARM are not supported.</li>
+<li>Turning the mod off or updating it takes the tab away at once and brings Office's own colors
+back. After turning it on or updating it, restart the app to get the tab.</li>
+<li>If an app has not let go of the tab within 5 seconds of a turn-off or an update, the turn-off
+waits until it does (Windhawk's log says so).</li>
+<li>The first start after installing, and the first after each Office update, takes longer while
+Windhawk downloads Microsoft's public symbols for Office's user interface library and the mod
+finds what to recolor in them.</li>
+<li>With Windows high contrast on, the mod leaves Office alone.</li>
+<li>The see-through Mica effect behind the title bar and page is turned off so the skin color
+shows solid. None and Pause show Office's own colors, drawn solid.</li>
+<li>The page, the cells and the slide keep the app's own colors. In the Black theme, Word's
+&quot;Switch Modes&quot; button turns the page white or dark.</li>
+<li>Red error and warning colors are left alone.</li>
+<li>The settings below are the starting point; a change there is copied to the Skins tab.</li>
+<li>To hide the Analytic Endeavors group, turn on Advanced &gt; Hide the Analytic Endeavors group in
+the mod's settings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Translucent ChatGPT 1.0]]></title>
         <id>https://windhawk.net/mods/translucent-chatgpt#9591f7ca773079369eceb3dd58d3b8f5e9b4ad59</id>
@@ -751,118 +890,6 @@ behavior is appropriate for your setup.</p>
         <author>
             <name>Ikkecode</name>
             <uri>https://github.com/ikkecode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 11 Native Four Column Snap Layout 1.2]]></title>
-        <id>https://windhawk.net/mods/windows-11-native-four-column-snap-layout#8bd886907fdbe8ed117f4e2831110d49f1542361</id>
-        <link href="https://windhawk.net/mods/windows-11-native-four-column-snap-layout"/>
-        <updated>2026-12-17T13:05:17.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed keyboard selection of the tenth Snap Layout item by remapping the shortcut from 10 to 0.</li>
-<li>Preserved native keyboard navigation and individual zone selection.</li>
-<li>Improved picker state validation and handling of unexpected layout insertion results.</li>
-<li>Improved diagnostic logging for unavailable optional hooks.</li>
-<li>Updated compatibility documentation and compiler metadata.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Hoffelhas</name>
-            <uri>https://github.com/Hoffelhas</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Helper 2.7.2]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-helper#13a1c16b1cc6a9088299b3dbc5f5226f900be97a</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-helper"/>
-        <updated>2026-12-17T13:05:11.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Existing setting keys keep their values; <strong>Windows Version</strong> now defaults to Auto-detect, with manual entries kept as overrides.</li>
-<li>Added Create and Remove desktop hotkeys (Alt+C, Alt+Delete and their Alt+Shift variants).</li>
-<li>Previous/Next/Last-used switching now uses its own modifier (<code>UtilityModifier</code>), and Pin Window uses the same modifier. Moving windows with Previous/Next/Last-used uses the Move Window modifier, adding Alt+Shift+Z/X/Q move shortcuts by default.</li>
-<li>The separate Move to Previous/Next keys were replaced by the Move Window modifier with the Previous/Next keys.</li>
-<li>Create/Remove hotkeys are available only when the selected Windows Version matches the detected layout (or the automatic pre-.3085 alternate interface).</li>
-<li>Added optional desktop switch slide animation on Windows 11 24H2/25H2, respecting Windows animation effects.</li>
-<li>Fixed Windows 11 22H2/23H2 pre-.3085 interface detection and Create/Remove hotkey availability.</li>
-</ul>
-]]></content>
-        <author>
-            <name>u2x1</name>
-            <uri>https://github.com/u2x1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Translucent Task Manager 1.1]]></title>
-        <id>https://windhawk.net/mods/translucent-taskmgr#6ed0be0cc65bb4772b7343ad55a82bacb07d435d</id>
-        <link href="https://windhawk.net/mods/translucent-taskmgr"/>
-        <updated>2026-12-17T13:05:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Background opacity (0–100, default 20) now tints the whole window uniformly: lists, charts, navigation, header and title bar.</li>
-<li>Native caption buttons stay fully visible at every opacity; a newly launched window no longer shows a duplicated title bar.</li>
-<li>Lists get Settings-style scroll bars with a visible thumb; Shift+mouse wheel scrolls horizontally.</li>
-<li>The row font setting (Segoe UI Variable, on by default) applies immediately when changed.</li>
-<li>Theme switches are seamless; the title area stays tinted when resizing from the top edge.</li>
-<li>The page header becomes transparent in maximized and snapped windows too.</li>
-<li>Faster list text and scrolling; dragging the Performance splitter and resizing the window no longer lag.</li>
-<li>Rendering optimizations and cleanup fixes on unload.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Andrey Gritsay</name>
-            <uri>https://github.com/Andreigr0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Ping Diagnostics 1.0]]></title>
-        <id>https://windhawk.net/mods/ping-diagnostics#eba457f0ce651e815d5e810e7787a5f81164a7b0</id>
-        <link href="https://windhawk.net/mods/ping-diagnostics"/>
-        <updated>2026-12-17T11:01:47.000Z</updated>
-        <content type="html"><![CDATA[<h1>Ping Diagnostics</h1>
-<p>A taskbar button shows the current ping. Clicking it opens a small window that says
-what is wrong and what to do about it.</p>
-<p><img src="https://raw.githubusercontent.com/Parallax373/windhawk-mods/images/ping-diagnostics.png" alt="Ping Diagnostics"></p>
-<ul>
-<li><strong>Cause</strong>: the router, the ISP, a busy connection, or just one slow server. Hover over
-the icons to see the response time of each part of the route.</li>
-<li><strong>Advice</strong>: whether restarting the router or closing an app is going to help.</li>
-<li><strong>Internet usage</strong>: which apps are using the connection right now.</li>
-<li><strong>Wi-Fi networks</strong>: connect, disconnect, and turn Wi-Fi on or off.</li>
-<li><strong>Ports in use</strong>: which app is using a port, with an option to end it.</li>
-<li><strong>Problem history</strong>: when a problem happened, how long it lasted, the ping and the
-cause. It's a CSV file separated by semicolons, kept
-separately for each user of the PC.</li>
-</ul>
-<p>The interface is available in English and Polish.</p>
-<h2>Good to know</h2>
-<ul>
-<li>Windows 11 is required. Internet usage per app requires a recent version. It
-includes local traffic between programs on the same PC, and traffic of Windows
-services is shown as a single entry.</li>
-<li>While the mod is enabled, it pings four addresses once a second, also when the window is
-closed: the router, the first device of the ISP, the chosen address (1.1.1.1 by default)
-and 8.8.8.8, or 9.9.9.9 if 8.8.8.8 is the chosen address. The second address can't be
-changed. Only disabling the mod stops the pings. It doesn't send any other data.</li>
-<li>Windows shows the list of Wi-Fi networks only when location is turned on in Settings.</li>
-<li>Connecting to a new Wi-Fi network creates a regular Windows network profile with the
-password. Windows makes it available to all users of the PC and connects to the network
-automatically. The profile, and Wi-Fi being turned on or off, remain after the mod is
-disabled. Profiles can be removed in Settings &gt; Network &amp; internet &gt; Wi-Fi.</li>
-<li>Measuring runs in a separate <code>windhawk.exe</code> process. The button, the window and the
-per-app usage are in Explorer.</li>
-</ul>
-<h2>Styling</h2>
-<p>The window uses the Windows theme and can be styled with the Windows 11 Taskbar Styler
-mod: <code>Button#PingDiagButton</code>, <code>FontIcon#PingDiagIcon</code>, <code>TextBlock#PingDiagText</code>,
-<code>Border#PingDiagPanel</code>, <code>TextBlock#PingDiagTitle</code>, <code>TextBlock#PingDiagSubtitle</code>,
-<code>FontIcon#PingDiagCauseIcon</code>, <code>TextBlock#PingDiagPing</code>.</p>
-<p>Example: target <code>Border#PingDiagPanel</code>, style <code>CornerRadius=12</code>.</p>
-<h2>Credits</h2>
-<p>Access to the taskbar's XAML tree is based on the method used in Taskbar Fluent Media
-Player by Salyts (MIT license).</p>
-]]></content>
-        <author>
-            <name>Parallax373</name>
-            <uri>https://github.com/Parallax373</uri>
         </author>
     </entry>
 </feed>

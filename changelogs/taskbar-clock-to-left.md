@@ -1,3 +1,10 @@
+## 2.3.21 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5816061a701d312e225279fadde30c8896bbb758/mods/taskbar-clock-to-left.wh.cpp))
+
+* The clock now automatically reserves space on crowded, centered taskbars. Windows may shrink app buttons or move them into the overflow menu.
+* Fixed clock text shifting when the notification bell appears or disappears.
+* Fixed clock height issues when using Taskbar Clock Customization.
+* Improved taskbar layout compatibility and startup behavior.
+
 ## 2.3.20 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e9aecef56034c5edcaea6b1307129841fc73f701/mods/taskbar-clock-to-left.wh.cpp))
 
 * Fix clock placement on Windows 11 Insider builds that use the newer system tray layout.

@@ -1394,6 +1394,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
+    "halo-island": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797617475439,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797617475439,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Silo",
+        "compilerOptions": "-ladvapi32 -ld3d11 -ldcomp -ldwmapi -ldxgi -lgdi32 -lole32 -loleaut32 -lshell32 -luuid -luser32 -lshcore -ld2d1 -ldwrite -lruntimeobject -lwindowsapp -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm",
+        "description": "A GPU Liquid Glass Dynamic Island for Windows 11 with modular dashboards, VelunaMusic companion bridge, and taskbar dock.",
+        "github": "https://github.com/siloneedsleep",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "HaloIsland",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8913",
+      "source": {
+        "sha256": "bb310062fd7fa64805b930c18aa751588ca827d868885e322069413c00f15715",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e2a44d82c4bd485a01a6a4b60dea15be7a7e8ac4/mods/halo-island.wh.cpp"
+      }
+    },
     "hide-tray-app-icons": {
       "details": {
         "defaultSorting": 9,
@@ -1544,40 +1573,6 @@
       "source": {
         "sha256": "ba11cec25bdfc48b0439be7d973891e648c5b57e53ff74e6bd919af81f2cec3d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
-      }
-    },
-    "lockscreen-background": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1794796718242,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1794796718242,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "sunnyturtle01",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32 -luuid -luserenv -lmfplat -lmfreadwrite -lmfuuid -lgdiplus",
-        "description": "Use local videos, GIFs, and images as the Windows 11 lock screen and optional sign-in wallpaper.",
-        "github": "https://github.com/quyle231003",
-        "include": [
-          "LockApp.exe",
-          "explorer.exe",
-          "LogonUI.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Animated Wallpaper for the Windows Lock Screen",
-        "version": "0.2.16"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7220",
-      "source": {
-        "sha256": "bb4c6638764e7f2b49bc822e1b4ed547667ed746e26c4e416e584b02c4fd8d42",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/760b91ecf9f50687cd4b2ed315b32d32ad8372ea/mods/lockscreen-background.wh.cpp"
       }
     },
     "logonui-user-list-tab": {
@@ -2066,39 +2061,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/72f2f7ddf47bc846939169421bd07a3d6f8a6bb7/mods/notch-liquid-hover.wh.cpp"
       }
     },
-    "office-skins": {
+    "npp-ui": {
       "details": {
-        "defaultSorting": 10,
-        "published": 1797357900959,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "defaultSorting": 0,
+        "published": 1797617475439,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797534403930,
-        "users": 1
+        "updated": 1797617475439,
+        "users": 0
       },
       "metadata": {
-        "architecture": [
-          "amd64"
-        ],
-        "author": "Analytic Endeavors",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
-        "description": "Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab",
-        "github": "https://github.com/ae-reid-havens",
-        "homepage": "https://analyticendeavors.com/",
+        "author": "DanRotaru",
+        "compilerOptions": "-lcomctl32 -ldwmapi -luxtheme -lgdi32 -ld2d1 -ldwrite -luuid",
+        "description": "Gives Notepad++ a Windows 11 look: a Mica or Acrylic window that shows through the code area, code background tints, redesigned tabs, thin scrollbars and more",
+        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
+        "github": "https://github.com/DanRotaru",
+        "homepage": "https://dan13.me/",
         "include": [
-          "winword.exe",
-          "excel.exe",
-          "powerpnt.exe"
+          "notepad++.exe"
         ],
-        "license": "CC-BY-ND-4.0",
-        "name": "Skins for Office",
-        "version": "1.0.6"
+        "name": "Notepad++ UI",
+        "version": "1.0.0"
       },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8755",
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8916",
       "source": {
-        "sha256": "26c7dd66c27938cb67f80f4b1233363bcf08f3575ec5dfce8f06a4d140c8b290",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f7d7e1b7379d7a1df6270375c87d043b9f779c70/mods/office-skins.wh.cpp"
+        "sha256": "c0789b95b668ab0e0106b05a7988e344aa7a60f5714e3e525aca655575cc8c28",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5efc983911b6f63d244a20b905f9decda55c3529/mods/npp-ui.wh.cpp"
       }
     },
     "og-fonts-cpl": {
@@ -2728,7 +2718,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797433507252,
+        "updated": 1797617475439,
         "users": 4
       },
       "metadata": {
@@ -2747,7 +2737,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Stacks – Dossiers d’applications",
-        "version": "1.0.37"
+        "version": "1.0.41"
       },
       "metadataEnglish": {
         "description": "Keep apps together in a folder on your Windows 11 taskbar. Drag the folder between app buttons or keep your folders beside Start.",
@@ -2755,8 +2745,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7969",
       "source": {
-        "sha256": "28454787a85c143dae1a176e8bb20fd6a5e8af63c27635d23192b573f1fdd80d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c047b6c43f4463d79336161db833983e4ac65c83/mods/taskbar-folders-xaml.wh.cpp"
+        "sha256": "0b17ce410c20a407083f552a80beb2ec6f58ad958686854bdd6ebf2e2b9dd4a8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d4ad78a85dea3ced3d649a9883ce673b366d2a0/mods/taskbar-folders-xaml.wh.cpp"
       }
     },
     "taskbar-iphone-duo-status": {
@@ -3100,7 +3090,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797161155820,
+        "updated": 1797617475439,
         "users": 1
       },
       "metadata": {
@@ -3113,12 +3103,12 @@
         ],
         "license": "MIT",
         "name": "Dynamic Island for Windows 10 & 11 (TGIsland)",
-        "version": "1.0.0"
+        "version": "1.5.5"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8448",
       "source": {
-        "sha256": "8d7e03b51e9165f0af119a8b4ae1dad3d68ffc4b40066d8ea4019ca69782ee48",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/344ebc1cc4b39fee833ad32f5e97bc72e25f9ecd/mods/tgisland-dynamic-island.wh.cpp"
+        "sha256": "27b660a37862c695554f3e522429449f3dee0e30863ac35d510888f1c65f832f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/836493440892e4310ccc776ae6a072f6447694fc/mods/tgisland-dynamic-island.wh.cpp"
       }
     },
     "three-zones-taskbar": {
