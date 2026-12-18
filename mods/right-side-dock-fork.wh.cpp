@@ -17,7 +17,7 @@ A full-height, light, animated dock on the right edge of the primary monitor.
 It contains 14 customizable buttons by default (Windows built-in apps + common tools):
 
 1. Run
-2. This PC
+2. This PC1
 3. File Explorer
 4. Google Chrome
 5. Microsoft Edge
