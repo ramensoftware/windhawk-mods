@@ -413,7 +413,8 @@ void LoadSettings() {
     maxItems = maxItems <= 0 ? 0 : std::clamp(maxItems, minItems, 100);
     int minLines = std::clamp(Wh_GetIntSetting(L"minimumTextLines"), 1, 100);
     int maxLines = std::clamp(Wh_GetIntSetting(L"maximumTextLines"), minLines, 100);
-    bool keepScale = !Wh_GetIntSetting(L"scaleContent");
+    bool keepScale = (widthPercent != 100 || maxItems > 0) &&
+                     !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
     std::wstring hidden;
     for (auto const& tab : kTabSettings) {
