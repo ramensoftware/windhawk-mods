@@ -601,7 +601,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         mem.clear();
         for (const [k, v] of next) mem.set(k, v);
         loaded = true;
-        // The first pull runs while this script is still starting up: apply after it.
+        // Applied after the caller returns, so a pull from inside arm() never runs it midway.
+        // (A pull during startup finds openerCopy not yet defined and returns false; the theme
+        // tick asks again within two seconds.)
         setTimeout(() => { try { applyState(); } catch {} }, 0);
       }
       return true;
@@ -2537,7 +2539,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // A theme switch changes no element the observer watches, so the colors check the theme
   // every two seconds, and only while one is set.
   let themeTimer = 0;
-  const onThemeTick = () => { store.arm(); if (themeTimer) listen(); applySkin(); if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors(); };
+  const onThemeTick = () => {
+    store.arm();
+    // arm() can start a newer copy (see pullOpener), which has already removed this one.
+    if (!current()) return;
+    listen(); applySkin(); if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors();
+  };
   function restoreFolderColors() {
     document.querySelectorAll('[data-olkt-color]').forEach(box => box.removeAttribute('data-olkt-color'));
     if (colorStyle) colorStyle.remove();
