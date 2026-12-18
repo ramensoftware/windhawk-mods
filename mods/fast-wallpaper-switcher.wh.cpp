@@ -134,6 +134,15 @@ and an empty field means off. If one doesn't work,
 another program (komorebi's whkd, for example) is already using it. Check the
 mod's log.
 
+## ⏱️ Auto change
+
+Set **Auto change - every (minutes)** in the settings to change the wallpaper
+by itself. 0 means off (the default). It waits while the PC is locked or an
+app is full screen. With "Same source as the hotkeys" it follows the last
+source you used (pictures, Wallpaper Engine or Wallhaven); otherwise it
+steps through your wallpaper folder. In Wallhaven mode this connects to
+wallhaven.cc every N minutes (see Network use and privacy).
+
 ## ⭐ Favorites from everywhere
 
 Turn on **Favorites from everywhere** in the settings. Then `Q` in the picker
@@ -244,7 +253,9 @@ Next / previous / random hotkeys step through the loaded results in this mode.
 API key is set in the settings. Clear the key to turn it off completely. It
 connects when you press `W`, `R`, `B` or `Enter` in the picker, when you open
 the picker while Wallhaven is the remembered mode, when you use next /
-previous / random in this mode, when you change its settings, and once
+previous / random in this mode, every N minutes when Auto change is on
+with "Same source as the hotkeys" and Wallhaven was the last mode you used
+(no key press needed), when you change its settings, and once
 at start-up if Wallhaven was the mode you used last. The mod sends your API
 key and your search settings (categories, purity, sorting, search words,
 resolution, ratios, colour, page) to `wallhaven.cc`. Thumbnails and full
@@ -311,7 +322,9 @@ PowerShell one-liner:
   through Windows itself, the same as Settings > Personalization > Background.
   Windows saves it in your profile, so the last wallpaper stays after you
   disable or remove the mod (for a video wallpaper that is a still of it). It
-  also replaces a Slideshow or Windows Spotlight background. The mod keeps its caches
+  also replaces a Slideshow or Windows Spotlight background. With Auto change
+  on, this also happens by itself every N minutes, without any key press.
+  The mod keeps its caches
   (video stills, Wallhaven thumbnails) in its own Windhawk storage
   folder, which is removed with the mod. Outside it, the mod only
   writes your Wallhaven downloads, into the folder you chose. The caches are
@@ -323,7 +336,10 @@ PowerShell one-liner:
   mod is disabled. When you pick a picture or a video while Wallpaper Engine
   is running, the mod tells it to close its wallpaper on that monitor
   (`-control closeWallpaper`), including one you set in Wallpaper Engine
-  yourself. When Wallpaper Engine mode has no transition window (for example
+  yourself. With Auto change on, this also happens by itself every N
+  minutes, so it can close a Wallpaper Engine wallpaper you set yourself.
+  With "Same source as the hotkeys" in Wallpaper Engine mode, Auto change
+  sends `-control openWallpaper` instead. When Wallpaper Engine mode has no transition window (for example
   the transition is None and "reveal the live wallpaper" is off), the
   wallpaper's preview picture is set as the Windows wallpaper first, so a
   short flash shows the right picture. After the picker closes, if no window
@@ -386,7 +402,7 @@ Screenshots, sample wallpapers, subject cutouts and companion mods are all there
 - folder: ""
   $name: Wallpaper folder
   $description: Full path of the folder with your pictures. Leave empty to choose it from the picker (the first time it asks, or press F in it).
-- transition: ink
+- transition: circle
   $name: Transition
   $options:
   - fade: Fade
@@ -1009,7 +1025,7 @@ struct WhConfig {
 
 struct Config {
     std::wstring folder;
-    int transition = 4;  // Ink
+    int transition = 1;  // Circle
     int weTransition = 12;  // Wallpaper Engine mode's own transition (12 = None)
     int pickerStyle = 0;  // 0 strip, 1 fan
     int durationMs = 700;
@@ -1357,7 +1373,7 @@ void LoadConfig() {
                            : t == L"random" ? 15
                            : t == L"none" ? 12
                            : t == L"circle" ? 1
-                                            : 4;  // default: Ink
+                                            : 1;  // default: Circle
     }
     const int storedWe = UserGetInt(L"pickedWeTransition", -1);
     if (storedWe >= 0 && storedWe < (int)Transition::Count) {
