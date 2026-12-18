@@ -862,6 +862,39 @@ Settings ReadSettings() {
 HANDLE g_stopEvent;
 HANDLE g_workerThread;
 
+// ---- $dynamicSelect option helpers (pre-2.0 compatible)
+// Windhawk 2.0 declares Wh_SetDynamicSelectOption & friends in a header that
+// older compilers don't have, so the options are written directly to local
+// storage under ::wh_select_option::<path>::<value> with Wh_SetStringValue /
+// Wh_DeleteValue, which every version has. Values written per path are
+// remembered here, since local storage can't be listed for clearing.
+static std::map<std::wstring, std::vector<std::wstring>> g_selectOptionValues;
+
+void ClearDynamicSelectOptions(PCWSTR settingPath) {
+    std::wstring path = settingPath ? settingPath : L"";
+    auto it = g_selectOptionValues.find(path);
+    if (it != g_selectOptionValues.end()) {
+        for (const auto& value : it->second) {
+            std::wstring name =
+                L"::wh_select_option::" + path + L"::" + value;
+            Wh_DeleteValue(name.c_str());
+        }
+        g_selectOptionValues.erase(it);
+    }
+}
+
+void SetDynamicSelectOption(PCWSTR settingPath, PCWSTR value, PCWSTR label) {
+    std::wstring path = settingPath ? settingPath : L"";
+    std::wstring val = value ? value : L"";
+    std::wstring name = L"::wh_select_option::" + path + L"::" + val;
+    Wh_SetStringValue(name.c_str(), label ? label : L"");
+    auto& values = g_selectOptionValues[path];
+    for (const auto& existing : values) {
+        if (existing == val) return;  // already remembered
+    }
+    values.push_back(val);
+}
+
 // Fills the Games list and Default preset dropdowns with Sonar's current game
 // presets, so the UI offers a real choice instead of free text. Only rewritten
 // when the preset set actually changes.
