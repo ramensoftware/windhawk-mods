@@ -2,12 +2,52 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-18T06:00:41.000Z</updated>
+    <updated>2026-12-18T09:04:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.9.1]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#8e35c6f448526ca2e491440c85fc837b2086f862</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2026-12-18T09:04:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>By page shows each page of the Bookmarks pane as a card: the page's heading and its bookmarks sit in one box, so names keep their room.</li>
+<li>Icons on every Bookmarks row tell pages, groups and bookmarks apart, with the names lined up.</li>
+<li>A bookmark group with bookmarks on several pages shows on each of them, headed with that page's share (&quot;2 of 6&quot;). Folding it on any page folds the whole group.</li>
+<li>A bookmark's glyphs and the caret that opens what it carries are one button at the right of the row, and More options takes less room, leaving more of each name.</li>
+<li>Stencil blocks deleted from a copied report stay deleted after Power BI restarts.</li>
+<li>The mod's description of Bookmarks matches what it does now: the inspector in Power BI's own pane, page cards, icons, &quot;2 of 6&quot; group headings and the breakdown on each row's glyphs.</li>
+<li>A click on a block in Stencil selects the block, also when its scrim wraps other blocks. The block's Scrim button selects the scrim, and the scrim's bar now starts with a ‹ Block button that goes back to the block.</li>
+<li>The Edit scrims bar no longer sits on top of Stencil's strip. It takes the strip's place under the page, and the strip comes back when the editor closes, so its Edit scrims and Refit buttons can no longer throw away or overwrite your edits.</li>
+<li>Edit scrims offers every scrim color, with the same menu as Stencil: theme colors, light tints, neutrals and a hex box.</li>
+<li>Esc in an Edit scrims x, y, w or h box puts the value back instead of closing the editor without asking.</li>
+<li>Stencil's &quot;scrims off&quot; count stays right while Edit scrims is open.</li>
+<li>The x, y, w and h boxes' arrows match the bar, dark or light in every skin and in Power BI's own look, and no longer cover the numbers.</li>
+<li>Drawings among related tables take clicks in Model view's Annotate mode. Power BI's layer of relationship lines covered them, so a group frame or shape inside it could not be selected, moved or right-clicked. The lines still take their own clicks.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Theme Sync 0.7.1]]></title>
+        <id>https://windhawk.net/mods/cursor-theme-sync#c8c3a5ce97b40bc78da929687abedc9d26c318a2</id>
+        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
+        <updated>2026-12-18T09:04:52.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>When another mod brings the cursor back and reloads the registry scheme (for example cursor-idle-fade), the dark cursors are re-applied within a few milliseconds instead of about 0.1 s, so the light cursor no longer flashes.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Anqarium</name>
+            <uri>https://github.com/Anqarium</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Independent taskbar per monitor 1.7.3]]></title>
         <id>https://windhawk.net/mods/taskbar-independent-per-monitor#36e803c970976029db42a7f32d386fa38ac19247</id>
@@ -825,41 +865,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>Analytic Endeavors</name>
             <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smart Process Priority & RAM Optimizer 1.1.2]]></title>
-        <id>https://windhawk.net/mods/smart-process-priority-ram-optimizer#ef9b60c1d6fce206c14905657af10ad521763b5a</id>
-        <link href="https://windhawk.net/mods/smart-process-priority-ram-optimizer"/>
-        <updated>2026-12-16T15:00:49.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Stop treating Windows shell overlays, fullscreen browser videos, media players, and code editors as 3D games</li>
-<li>Fix High Performance power plan activation failing with an invalid parameter error</li>
-<li>Fix inactive browser tabs, closed video streams, and idle high-memory apps staying locked in memory</li>
-<li>Use smooth auto-adaptive memory thresholds for any RAM size starting from 4 GB, with manual override still supported</li>
-<li>Prevent aggressive memory trimming when plenty of free RAM is available and back off automatically if an app reloads pages</li>
-<li>Protect active disk writes, compilers, and language servers from background CPU throttling</li>
-<li>General bug fixes and stability improvements</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win+V Panel Tweaks 1.4.0]]></title>
-        <id>https://windhawk.net/mods/winv-panel-tweaks#410b9eeddda5e7f9e9eeb1c9c1899b8422ecd8b1</id>
-        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
-        <updated>2026-12-16T12:05:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Turn on &quot;Clipboard search box&quot; to filter loaded previews as you type, including in the Pinned view. Search is off by default to preserve Win+V keyboard navigation. When enabled, the search box takes focus on open. Press Enter to paste the first result or Esc to clear the filter.</li>
-<li>Hold Alt, press 1 through 9 on the number row or numeric keypad, and release Alt to paste a numbered item. The numbers follow the visible results. Quick-paste is on by default and can be turned off independently.</li>
-</ul>
-]]></content>
-        <author>
-            <name>jayll1303</name>
-            <uri>https://github.com/jayll1303</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,19 @@
+## 1.9.1 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8e35c6f448526ca2e491440c85fc837b2086f862/mods/pbid-tweaks.wh.cpp))
+
+* By page shows each page of the Bookmarks pane as a card: the page's heading and its bookmarks sit in one box, so names keep their room.
+* Icons on every Bookmarks row tell pages, groups and bookmarks apart, with the names lined up.
+* A bookmark group with bookmarks on several pages shows on each of them, headed with that page's share ("2 of 6"). Folding it on any page folds the whole group.
+* A bookmark's glyphs and the caret that opens what it carries are one button at the right of the row, and More options takes less room, leaving more of each name.
+* Stencil blocks deleted from a copied report stay deleted after Power BI restarts.
+* The mod's description of Bookmarks matches what it does now: the inspector in Power BI's own pane, page cards, icons, "2 of 6" group headings and the breakdown on each row's glyphs.
+* A click on a block in Stencil selects the block, also when its scrim wraps other blocks. The block's Scrim button selects the scrim, and the scrim's bar now starts with a ‹ Block button that goes back to the block.
+* The Edit scrims bar no longer sits on top of Stencil's strip. It takes the strip's place under the page, and the strip comes back when the editor closes, so its Edit scrims and Refit buttons can no longer throw away or overwrite your edits.
+* Edit scrims offers every scrim color, with the same menu as Stencil: theme colors, light tints, neutrals and a hex box.
+* Esc in an Edit scrims x, y, w or h box puts the value back instead of closing the editor without asking.
+* Stencil's "scrims off" count stays right while Edit scrims is open.
+* The x, y, w and h boxes' arrows match the bar, dark or light in every skin and in Power BI's own look, and no longer cover the numbers.
+* Drawings among related tables take clicks in Model view's Annotate mode. Power BI's layer of relationship lines covered them, so a group frame or shape inside it could not be selected, moved or right-clicked. The lines still take their own clicks.
+
 ## 1.8.2 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/79cec6a1ec4d3a44e15c1f3764cae32e69e92322/mods/pbid-tweaks.wh.cpp))
 
 * New Analytic Endeavors group after Skins on the View ribbon, with two small buttons: Our website and More free tools. Each opens analyticendeavors.com in your default browser; nothing is sent until you click one.

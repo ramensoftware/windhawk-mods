@@ -205,6 +205,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e46439a7f596862739b1ed4e32f642530cf0418/mods/anima-windhawk-engine.wh.cpp"
       }
     },
+    "animated-dynamic-cursor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797584899825,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797584899825,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Deepma1ya",
+        "compilerOptions": "-ldwmapi -lgdi32 -luser32 -lshell32",
+        "description": "Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, bounces, shakes-to-find and cross-fades around its hotspot.",
+        "github": "https://github.com/Deepma1ya",
+        "include": [
+          "windhawk.exe",
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Animated Dynamic Cursor",
+        "version": "1.9.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8812",
+      "source": {
+        "sha256": "47810bc592fb6933bff636c377130fbcd5c9a33b4deb66616590f46e545081c2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f9372111cd666c66b0d75c33c29c68bb084aab04/mods/animated-dynamic-cursor.wh.cpp"
+      }
+    },
     "animated-gradient-borders": {
       "details": {
         "defaultSorting": 20,

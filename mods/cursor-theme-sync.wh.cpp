@@ -2,7 +2,7 @@
 // @id              cursor-theme-sync
 // @name            Cursor Theme Sync
 // @description     Switches the system cursors to the dark or the original light set when the Windows app theme changes
-// @version         0.7.0
+// @version         0.7.1
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -60,7 +60,10 @@ mod applies its cursors again when that happens:
   Windows theme with its own cursors); the mod only reads that key;
 - when a program announces the reload (`WM_SETTINGCHANGE` with `SPI_SETCURSORS`);
 - shortly after the mouse is used (raw mouse input, at most one check every 0.1 s), and
-  once more 0.3 s later if another mod had changed the cursor at that moment;
+  once more 0.3 s later if another mod had changed the cursor at that moment. The first
+  input after a pause of half a second is checked every few milliseconds for the next 0.1 s,
+  so a mod that shows the cursor again on that input and reloads the registry scheme a moment
+  later (cursor-idle-fade) is noticed at once;
 - for about four minutes after every pass (sign-in).
 
 A check compares the pixels of one system cursor with the mod's cursor and with the
@@ -76,7 +79,9 @@ are not compared.
   selected in Mouse settings. That scheme is what the mod shows in light mode. If a dark
   scheme is selected there, light mode shows it too.
 - After another program reloads the cursors silently, the registry scheme's cursor can show
-  until the mouse moves, and for about 0.1 s after that.
+  until the mouse moves, and for a few milliseconds after that. In the first input after a
+  pause the mod's cursor is back within about 2 to 10 ms of the reload (measured with a stand-in
+  for cursor-idle-fade); after later inputs it can take up to 0.1 s.
 - Windows doesn't deliver raw mouse input to the mod while a program running as
   administrator has focus, so a reload in that time is noticed when such a program loses
   focus and the mouse moves again.
@@ -180,6 +185,13 @@ constexpr DWORD kInputCheckDelayMs = 100;
 // shows the cursor again on the same mouse input, so the first check can come before its
 // reload.
 constexpr DWORD kFollowUpDelayMs = 300;
+// The first mouse input after a pause of kIdleGapMs is checked more often: a mod that shows
+// the cursor again on that input (cursor-idle-fade) puts its own cursor back and reloads the
+// registry scheme a few ms later, and every ms the registry scheme's cursor shows is seen.
+// The delays count from the input. A check that finds the mod's cursor does not end the
+// series, since the reload can still follow.
+constexpr DWORD kIdleGapMs = 500;
+constexpr DWORD kBurstDelaysMs[] = {2, 4, 7, 11, 16, 22, 30, 40, 52, 66, 82};
 
 // After a change of the selected cursor scheme the pass waits this long, so the writer can
 // finish its values and its own reload first.
@@ -340,9 +352,13 @@ bool IsAnimated(const std::wstring& path) {
 // of the previous pass. The cursors that were set are added to g_expected, together with
 // the registry scheme's cursor they replace. Returns false if a cursor failed in a way
 // that a later retry can fix. A missing file or scheme is a settings problem and does not
-// count. Caller must hold g_mutex.
-bool ApplyScheme(const std::wstring& schemeName) {
-    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+// count. With alreadyReloaded the system has just reloaded the registry scheme itself, so
+// the mod does not reload it a second time, which would show the registry scheme's cursors
+// for longer. Caller must hold g_mutex.
+bool ApplyScheme(const std::wstring& schemeName, bool alreadyReloaded) {
+    if (!alreadyReloaded) {
+        SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+    }
 
     std::vector<std::wstring> paths;
     if (!ReadSchemePaths(schemeName, paths)) {
@@ -394,7 +410,7 @@ bool ApplyScheme(const std::wstring& schemeName) {
 }
 
 // Caller must hold g_mutex.
-void ApplyCurrentThemeLocked() {
+void ApplyCurrentThemeLocked(bool alreadyReloaded = false) {
     g_expected.clear();
     g_applyIncomplete = false;
 
@@ -403,10 +419,10 @@ void ApplyCurrentThemeLocked() {
             // The scheme the user selected in Mouse settings.
             SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
         } else {
-            g_applyIncomplete = !ApplyScheme(g_settings.lightScheme);
+            g_applyIncomplete = !ApplyScheme(g_settings.lightScheme, alreadyReloaded);
         }
     } else {
-        g_applyIncomplete = !ApplyScheme(g_settings.darkScheme);
+        g_applyIncomplete = !ApplyScheme(g_settings.darkScheme, alreadyReloaded);
     }
 
     // Keep only the cursors the system shows as they were set. One that already looks
@@ -479,7 +495,7 @@ CursorState RepairIfReloaded(bool retryIncomplete) {
     const CursorState state = CheckCursors();
     if (state == CursorState::Reloaded) {
         Wh_Log(L"The cursors were reloaded from the registry scheme; applying again");
-        ApplyCurrentThemeLocked();
+        ApplyCurrentThemeLocked(true);
     }
     return state;
 }
@@ -555,6 +571,19 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
+// Milliseconds on a clock that is exact to the millisecond (GetTickCount64 advances only
+// every 15.6 ms, too coarse for the series of checks).
+ULONGLONG NowMs() {
+    static const LONGLONG frequency = [] {
+        LARGE_INTEGER value;
+        QueryPerformanceFrequency(&value);
+        return value.QuadPart;
+    }();
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+    return static_cast<ULONGLONG>(counter.QuadPart * 1000 / frequency);
+}
+
 // Earliest of the deadlines that are set (0 means not set), as a wait timeout.
 DWORD TimeoutUntil(ULONGLONG now, std::initializer_list<ULONGLONG> deadlines) {
     ULONGLONG next = 0;
@@ -613,20 +642,32 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
     ULONGLONG verifyAt = 0;      // Next check of the schedule after a pass.
     ULONGLONG inputCheckAt = 0;  // Check after mouse input.
     ULONGLONG followUpAt = 0;    // Second check after one that found another mod's cursor.
+    // The series of checks after the first input after a pause: the next step (-1: none),
+    // the time of that input, and the time of the last input the thread saw.
+    int burstStep = -1;
+    ULONGLONG burstStart = 0;
+    ULONGLONG lastInputAt = 0;
+
+    // A timer with 1 ms resolution: the timeout of the wait below is rounded up to the
+    // system tick (up to 15.6 ms), too coarse for the series of checks. Without it (before
+    // Windows 10 1803) the checks still work, only later.
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                          TIMER_ALL_ACCESS);
 
     // A later request moves the pass, so a burst of changes leads to one pass.
     auto scheduleApply = [&](DWORD delayMs) {
-        applyAt = std::max(applyAt, GetTickCount64() + delayMs);
+        applyAt = std::max(applyAt, NowMs() + delayMs);
     };
 
     // The checks start again after every pass of a theme, settings or scheme change.
     auto afterPass = [&](bool restartSchedule) {
         if (restartSchedule) {
             verifyStep = 0;
-            verifyAt = GetTickCount64() + kVerifyDelaysMs[0];
+            verifyAt = NowMs() + kVerifyDelaysMs[0];
         }
         inputCheckAt = 0;
         followUpAt = 0;
+        burstStep = -1;
         g_mouseUsed = false;
         mouseWanted = window && MouseWatchNeeded();
     };
@@ -636,7 +677,7 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
     afterPass(true);
 
     // The stop event comes first, so it wins over everything else.
-    HANDLE handles[4];
+    HANDLE handles[5];
     DWORD handleCount = 0;
     handles[handleCount++] = g_stopEvent;
     handles[handleCount++] = g_settingsEvent;
@@ -647,6 +688,10 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
     const DWORD cursorsIndex = handleCount;
     if (watchCursors) {
         handles[handleCount++] = cursorsChanged;
+    }
+    const DWORD timerIndex = handleCount;
+    if (timer) {
+        handles[handleCount++] = timer;
     }
 
     while (true) {
@@ -660,12 +705,24 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
         // The window's thread waits only here, where it also handles its messages, so a
         // broadcast sender (the theme change itself) is never kept waiting. While a pass is
         // pending, the checks wait for it (the pass resets them), so only its time counts.
-        const ULONGLONG waitStart = GetTickCount64();
+        const ULONGLONG waitStart = NowMs();
         const DWORD timeout =
             applyAt ? TimeoutUntil(waitStart, {applyAt})
                     : TimeoutUntil(waitStart, {verifyAt, inputCheckAt, followUpAt});
-        const DWORD result = MsgWaitForMultipleObjectsEx(handleCount, handles, timeout, QS_ALLINPUT,
-                                                         MWMO_INPUTAVAILABLE);
+        DWORD waitTimeout = timeout;
+        if (timer) {
+            if (timeout == INFINITE) {
+                CancelWaitableTimer(timer);
+            } else {
+                LARGE_INTEGER due;
+                due.QuadPart = -static_cast<LONGLONG>(timeout) * 10000 - 1;  // Relative, in 100 ns.
+                if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
+                    waitTimeout = INFINITE;
+                }
+            }
+        }
+        const DWORD result = MsgWaitForMultipleObjectsEx(handleCount, handles, waitTimeout,
+                                                         QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0) {
             break;  // Stop requested.
         }
@@ -684,6 +741,8 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
             }
             // Mouse settings writes the values one by one, then reloads the cursors.
             scheduleApply(kSchemeChangeDelayMs);
+        } else if (timer && result == WAIT_OBJECT_0 + timerIndex) {
+            // A deadline is due; they are handled below.
         } else if (result == WAIT_OBJECT_0 + handleCount) {
             MSG msg;
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -702,7 +761,7 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
             scheduleApply(0);
         }
 
-        const ULONGLONG now = GetTickCount64();
+        const ULONGLONG now = NowMs();
         if (applyAt) {
             // A pass is due anyway: no checks until then.
             if (now >= applyAt) {
@@ -715,8 +774,15 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
         if (g_mouseUsed) {
             g_mouseUsed = false;
             if (!inputCheckAt) {
-                inputCheckAt = now + kInputCheckDelayMs;
+                if (!lastInputAt || now - lastInputAt >= kIdleGapMs) {
+                    burstStep = 0;
+                    burstStart = now;
+                    inputCheckAt = now + kBurstDelaysMs[0];
+                } else {
+                    inputCheckAt = now + kInputCheckDelayMs;
+                }
             }
+            lastInputAt = now;
         }
         if (inputCheckAt && now >= inputCheckAt) {
             inputCheckAt = 0;
@@ -725,8 +791,13 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
                 afterPass(false);
                 continue;
             }
-            if (state == CursorState::Other && !followUpAt) {
-                followUpAt = now + kFollowUpDelayMs;
+            if (burstStep >= 0 && ++burstStep < static_cast<int>(ARRAYSIZE(kBurstDelaysMs))) {
+                inputCheckAt = burstStart + kBurstDelaysMs[burstStep];
+            } else {
+                burstStep = -1;
+                if (state == CursorState::Other && !followUpAt) {
+                    followUpAt = now + kFollowUpDelayMs;
+                }
             }
         }
         if (followUpAt && now >= followUpAt) {
@@ -752,7 +823,7 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
     if (classRegistered) {
         UnregisterClassW(kWindowClass, instance);
     }
-    for (HANDLE event : {themeChanged, cursorsChanged}) {
+    for (HANDLE event : {themeChanged, cursorsChanged, timer}) {
         if (event) {
             CloseHandle(event);
         }

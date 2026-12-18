@@ -4768,7 +4768,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797418960000,
+        "updated": 1797584692000,
         "users": 34
       },
       "metadata": {
@@ -4781,7 +4781,7 @@
         ],
         "license": "MIT",
         "name": "Cursor Theme Sync",
-        "version": "0.7.0"
+        "version": "0.7.1"
       }
     },
     "cursor-trail": {
@@ -15750,7 +15750,7 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797422704000,
+        "updated": 1797584697000,
         "users": 16
       },
       "metadata": {
@@ -15766,7 +15766,7 @@
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins & Tools for Power BI",
-        "version": "1.8.2"
+        "version": "1.9.1"
       }
     },
     "peek-desktop": {
