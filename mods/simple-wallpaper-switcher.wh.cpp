@@ -27614,16 +27614,11 @@ struct SettingsView {
         }
         if (index == static_cast<int>(sections.size()) - 1) {
             auto rows = AddActionGroup(L"Windhawk settings");
-            wuxc::Button native, copy;
-            native.Content(winrt::box_value(winrt::hstring{L"Open Windhawk settings"}));
-            native.Click([](auto const&, auto const&) {
-                ShellExecuteW(nullptr, L"open", L"windhawk://home", nullptr, nullptr, SW_SHOWNORMAL);
-            });
+            wuxc::Button copy;
             copy.Content(winrt::box_value(winrt::hstring{L"Copy settings"}));
             copy.Click([this](auto const&, auto const&) {
                 status.Text(CopyDraft() ? L"Settings copied as JSON." : L"Could not copy settings.");
             });
-            AddActionRow(rows, L"Open the mod settings in Windhawk.", native);
             AddActionRow(rows, L"Copy the current draft as JSON for manual import in Windhawk Advanced.", copy);
             auto helpRows=AddActionGroup(L"Help & diagnostics");
             const auto addHelpAction = [&](int index) {
@@ -28688,9 +28683,6 @@ struct CompatibilitySettings {
         }
         if(group==static_cast<int>(sections.size())-1){
             auto& card = AddGroup(L"Windhawk settings");
-            AddAction(card, L"Open the mod settings in Windhawk.", L"Open Windhawk", [] {
-                ShellExecuteW(nullptr, L"open", L"windhawk://home", nullptr, nullptr, SW_SHOWNORMAL);
-            });
             AddAction(card, L"Copy the current draft as JSON for manual import.", L"Copy settings", [this] {
                 SetStatus(CopySettingsDraft(draft) ? L"Settings copied as JSON." : L"Could not copy settings.");
             });
