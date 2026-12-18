@@ -166,7 +166,6 @@ paths. Only open workspaces you trust.
 
 using Microsoft::WRL::ComPtr;
 using Locations = std::vector<std::wstring>;
-static constexpr wchar_t sessionKey[] = L"Software\\ExplorerTabManager";
 // Older Explorer builds can close the folder window when the native
 // tab strip is attached. Keep the standalone panel independent of XAML.
 static constexpr bool supportsNativeStrip(DWORD build) {
@@ -415,7 +414,7 @@ static std::wstring sessionFilePath() {
     return std::wstring(directory.data()) + L"\\session-" + sid.get() + L".bin";
 }
 
-// Both the old registry format and the new payload end with a MULTI_SZ.
+// The session payload ends with a MULTI_SZ.
 // Bound every scan by the size of the input, including its final empty string.
 static Locations parseFolders(PCWSTR text, size_t chars) {
     Locations paths;
@@ -553,27 +552,6 @@ static bool persistSession(const std::wstring& path, const Locations& paths, DWO
     if (!saveSession(path.c_str(), paths, index)) return false;
     sessionWriteFailed = loadSession(path.c_str(), previousIndex) != paths || previousIndex != index;
     return !sessionWriteFailed;
-}
-
-static Locations loadLegacySession(PCWSTR key, DWORD& index) {
-    DWORD bytes = 0;
-    if (RegGetValueW(HKEY_CURRENT_USER, key, L"Folders", RRF_RT_REG_MULTI_SZ, nullptr, nullptr, &bytes) ||
-        bytes < 3 * sizeof(wchar_t) || bytes > maxSessionBytes || bytes % sizeof(wchar_t)) return {};
-    std::vector<wchar_t> data(bytes / sizeof(wchar_t));
-    if (RegGetValueW(HKEY_CURRENT_USER, key, L"Folders", RRF_RT_REG_MULTI_SZ, nullptr, data.data(), &bytes) ||
-        bytes % sizeof(wchar_t)) return {};
-    auto paths = parseFolders(data.data(), bytes / sizeof(wchar_t));
-    DWORD size = sizeof(index);
-    if (RegGetValueW(HKEY_CURRENT_USER, key, L"ActiveTab", RRF_RT_REG_DWORD, nullptr, &index, &size) ||
-        index >= paths.size()) index = 0;
-    return paths;
-}
-
-static void clearMatchingLegacySession(PCWSTR key, const Locations& expected, DWORD activeIndex) {
-    DWORD index = 0;
-    if (expected.empty() || loadLegacySession(key, index) != expected || activeIndex != index) return;
-    if (RegDeleteKeyValueW(HKEY_CURRENT_USER, key, L"Folders") == ERROR_SUCCESS)
-        RegDeleteKeyValueW(HKEY_CURRENT_USER, key, L"ActiveTab");
 }
 
 static bool isLandingPage(const std::wstring& path) {
@@ -1670,7 +1648,6 @@ struct WindowRouter {
 // Slot numbers, not user-visible titles, identify the encrypted snapshots.
 // Version 0.5 used one fixed label as its active-workspace marker. Import
 // only slots that existed, keeping their original numbers and files.
-static constexpr PCWSTR legacySpaces[] = {L"Main", L"Video", L"Stock", L"Games", L"Personal"};
 static std::wstring workspaceFile(const std::wstring& path, unsigned index) {
     return path + L".space" + std::to_wstring(index);
 }
@@ -1878,14 +1855,9 @@ struct Preferences {
     bool decode(const std::wstring& data) {
         if (data.size()>65536 || data.find(L'\0')!=data.npos) return false;
         auto candidate=*this;
-        std::wstring head=L"Explorer Tab Memory Settings 1\r\n";
-        bool legacy=data.starts_with(head);
-        // Build 162417 exported an extra appearance flag. Accept both
-        // values on import, but write the original v2 format again.
-        bool hasTile=data.starts_with(L"Explorer Tab Memory Settings 3\r\n");
-        bool managerFormat=data.starts_with(L"Explorer Tab Manager Settings 2\r\n");
-        if (!managerFormat && !legacy && !hasTile && !data.starts_with(L"Explorer Tab Memory Settings 2\r\n")) return false;
-        size_t p=managerFormat ? ARRAYSIZE(L"Explorer Tab Manager Settings 2\r\n")-1 : head.size();
+        constexpr wchar_t header[]=L"Explorer Tab Manager Settings 2\r\n";
+        if (!data.starts_with(header)) return false;
+        size_t p=ARRAYSIZE(header)-1;
         for (size_t i=0;i<optionCount;++i) {
             auto key=std::wstring(options[i].key)+L"=";
             if (data.compare(p,key.size(),key)) return false;
@@ -1893,25 +1865,16 @@ struct Preferences {
             if (data.compare(p,3,L"1\r\n") && data.compare(p,3,L"0\r\n")) return false;
             candidate.value[i]=data[p]==L'1';
             p+=3;
-            if (hasTile && !wcscmp(options[i].key,L"showWorkspacesButton")) {
-                constexpr wchar_t removed[]=L"showWorkspaceBackground=";
-                if (data.compare(p,ARRAYSIZE(removed)-1,removed)) return false;
-                p+=ARRAYSIZE(removed)-1;
-                if (data.compare(p,3,L"1\r\n") && data.compare(p,3,L"0\r\n")) return false;
-                p+=3;
-            }
         }
-        if (!legacy) {
-            for (unsigned i=0;i<KeyCount;++i) {
-                auto prefix=keyPrefix(i);
-                if (data.compare(p,prefix.size(),prefix)) return false;
-                p+=prefix.size();
-                auto end=data.find(L"\r\n",p);
-                if (end==data.npos || !parseKey(data.substr(p,end-p),candidate.keys[i])) return false;
-                p=end+2;
-            }
-            if (!validKeys(candidate.keys)) return false;
+        for (unsigned i=0;i<KeyCount;++i) {
+            auto prefix=keyPrefix(i);
+            if (data.compare(p,prefix.size(),prefix)) return false;
+            p+=prefix.size();
+            auto end=data.find(L"\r\n",p);
+            if (end==data.npos || !parseKey(data.substr(p,end-p),candidate.keys[i])) return false;
+            p=end+2;
         }
+        if (!validKeys(candidate.keys)) return false;
         std::wstring key=L"excludedFolders=";
         if (data.compare(p,key.size(),key)) return false;
         candidate.rules=data.substr(p+key.size());
@@ -1990,25 +1953,15 @@ static SpaceList readSpaces(const std::wstring& file, unsigned& active, bool* na
     const auto meta = file + L".workspace";
     DWORD slot = 0;
     auto records = loadSession(meta.c_str(), slot);
-    if (records.empty() && !missingFile(meta)) return {};
-    if (!records.empty() && (records.size() != 1 || records[0].find(L'\t') != std::wstring::npos)) {
-        auto items = decodeSpaces(records);
-        if (slot >= items.size()) return {};
-        active = items[slot].id;
-        if (named) *named=true;
-        return items;
+    if (records.empty()) {
+        if (!missingFile(meta)) return {};
+        active = 0;
+        return {{0, L"Main"}};
     }
-
-    active = 0;
-    if (!records.empty()) {
-        auto it = std::find(std::begin(legacySpaces), std::end(legacySpaces), records[0]);
-        if (it == std::end(legacySpaces)) return {};
-        active = static_cast<unsigned>(it - std::begin(legacySpaces));
-    }
-    SpaceList items;
-    for (unsigned i = 0; i < ARRAYSIZE(legacySpaces); ++i)
-        if (!i || i == active || !missingFile(workspaceFile(file, i)))
-            items.push_back({i, legacySpaces[i]});
+    auto items = decodeSpaces(records);
+    if (slot >= items.size()) return {};
+    active = items[slot].id;
+    if (named) *named=true;
     return items;
 }
 
@@ -2250,7 +2203,6 @@ struct Session {
     DeferredTabs deferred;
     unsigned workspace = 0;
     std::wstring filePath;
-    PCWSTR legacyKey;
     HWND lastFrame = nullptr;
     ULONGLONG readyAt = 0, retryAt = 0, shrinkAt = 0;
     Locations smaller;
@@ -2280,8 +2232,8 @@ struct Session {
     }
     DWORD activeIndex = 0, savedIndex = 0;
     bool restoreOnOpen;
-    Session(std::wstring storage, bool startEmpty, PCWSTR legacy = sessionKey)
-        : filePath(std::move(storage)), legacyKey(legacy), restoreOnOpen(startEmpty) {
+    Session(std::wstring storage, bool startEmpty)
+        : filePath(std::move(storage)), restoreOnOpen(startEmpty) {
         bool named=false;
         if (!filePath.empty()) workspace=readWorkspace(filePath,named);
         DWORD unused = 0;
@@ -2297,13 +2249,6 @@ struct Session {
         }
         if (pending.empty() && !filePath.empty() && keepHistory)
             pending = loadSession((filePath + L".rescue").c_str(), savedIndex);
-        if (pending.empty()) {
-            pending = loadLegacySession(legacyKey, savedIndex);
-            if (pending.empty() || !saveSession(filePath.c_str(), pending, savedIndex)) return;
-            DWORD index = 0;
-            if (loadSession(filePath.c_str(), index) != pending || index != savedIndex) return;
-        }
-        clearMatchingLegacySession(legacyKey, pending, savedIndex);
     }
 
     bool saveCurrent(const Locations& all,DWORD selected,bool final=false) const {
@@ -2547,7 +2492,6 @@ struct Session {
                 for (size_t i = 0; i < savedHistory.size() && i < strip.size(); ++i)
                     if (!savedHistory[i].back.empty()) std::erase(firstActivation, strip[i]);
             }
-            clearMatchingLegacySession(legacyKey, pending, savedIndex);
             pending.clear();
             savedHistory.clear();
             expected.clear();
@@ -3176,7 +3120,7 @@ static PortableSpace parsePortable(const std::wstring& text) {
         return part;
     };
     auto format = line();
-    if (format != L"Explorer Tab Manager 1" && format != L"Explorer Tab Memory Saver 1") return {};
+    if (format != L"Explorer Tab Manager 1") return {};
     PortableSpace item;
     item.title = line();
     if (item.title != trimTitle(item.title) || titleError({}, item.title, UINT_MAX)) return {};
