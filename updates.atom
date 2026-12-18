@@ -2,12 +2,116 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-18T09:04:57.000Z</updated>
+    <updated>2026-12-18T11:02:52.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[New Outlook Patcher 1.0.0]]></title>
+        <id>https://windhawk.net/mods/new-outlook-patcher#35ae4a861491ff62acbc521833135c06ca99291d</id>
+        <link href="https://windhawk.net/mods/new-outlook-patcher"/>
+        <updated>2026-12-18T11:02:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>New Outlook Patcher</h1>
+<p><img src="https://i.imgur.com/w6nGv1N.png" alt="Before and After"></p>
+<p>Ports the functionality of <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a>
+to a single lightweight Windhawk mod without requiring <code>.NET</code>, <code>System32</code> DLL placement,
+or Image File Execution Options (<code>AppVerifier</code>) registry modifications.</p>
+<h2>Features</h2>
+<ul>
+<li><strong>Advertisements</strong>:
+<ul>
+<li>First item ad in the email list (including loading shimmer/placeholder)</li>
+<li>Lower-left OneDrive subscription banner</li>
+<li>Right/bottom display ads panel</li>
+<li>&quot;Tips&quot; popups (including Rewards sweepstakes popups)</li>
+</ul>
+</li>
+<li><strong>Product placement</strong>:
+<ul>
+<li>Sidebar icons: Word, Excel, PowerPoint, To Do (legacy &amp; ToDoMetaOs), OneDrive, More apps</li>
+<li>Title bar buttons: Microsoft Rewards &amp; Buy Microsoft 365 (with right-aligned header group fix)</li>
+</ul>
+</li>
+<li><strong>Developer Tools</strong>:
+<ul>
+<li>Press <code>F12</code> to open WebView2 DevTools</li>
+</ul>
+</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Settings can be toggled <strong>without restarting</strong> Outlook.</li>
+<li>Disabling or uninstalling the mod cleanly removes injected styles, attributes, observers, and F12 hooks.</li>
+<li>If <code>olk.exe</code> is already running when you enable this mod for the first time, restart Outlook once so its WebView2 initialization can be hooked.</li>
+</ul>
+<h2>Credits &amp; Upstream</h2>
+<ul>
+<li>Original project: <a href="https://github.com/valinet/NewOutlookPatcher">valinet/NewOutlookPatcher</a> (GPL-3.0)</li>
+<li>Active fork (rules &amp; modern Outlook fixes): <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a> (GPL-3.0)</li>
+<li>WebView2 COM hooking &amp; per-thread teardown infrastructure based on <a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp">outlook-refined</a> (MIT)</li>
+</ul>
+<hr>
+<h1>新版 Outlook 去广告与精简</h1>
+<p>将 <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a> 的全部功能移植为单个轻量级 Windhawk 插件，无需 <code>.NET</code> 运行时，无需向 <code>System32</code> 写入 DLL，也无需修改 <code>IFEO</code> / <code>AppVerifier</code> 注册表。</p>
+<h2>主要功能</h2>
+<ul>
+<li><strong>广告屏蔽</strong>：
+<ul>
+<li>邮件列表首条广告（含加载占位/骨架屏）</li>
+<li>左下角 OneDrive 订阅推广横幅</li>
+<li>右侧/底部展示广告面板</li>
+<li>各类 Tips 功能提示弹窗（含 Rewards 抽奖弹窗）</li>
+</ul>
+</li>
+<li><strong>产品推广入口屏蔽</strong>：
+<ul>
+<li>侧边栏图标：Word、Excel、PowerPoint、To Do（新旧版本）、OneDrive、更多应用（More apps）</li>
+<li>标题栏按钮：Microsoft Rewards、购买 Microsoft 365（含右侧按钮组对齐修复）</li>
+</ul>
+</li>
+<li><strong>开发者工具</strong>：
+<ul>
+<li>按 <code>F12</code> 打开 WebView2 DevTools</li>
+</ul>
+</li>
+</ul>
+<h2>使用说明</h2>
+<ul>
+<li>所有 13 项开关均支持<strong>免重启热切换</strong>。</li>
+<li>禁用或卸载插件时会自动清理注入的样式、属性、<code>MutationObserver</code> 与 <code>F12</code> 监听。</li>
+<li>首次启用本插件时，若 <code>olk.exe</code> 已在运行，请重启一次新版 Outlook 以完成 WebView2 初始化 Hook。</li>
+</ul>
+<h2>上游来源与致谢</h2>
+<ul>
+<li>原版注入 DLL 项目：<a href="https://github.com/valinet/NewOutlookPatcher">valinet/NewOutlookPatcher</a>（GPL-3.0）</li>
+<li>最新活跃 Fork（规则与新版 Outlook 适配参考）：<a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a>（GPL-3.0）</li>
+<li>WebView2 COM Hook 与跨线程安全卸载架构参考自 <a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp">outlook-refined</a>（MIT）</li>
+</ul>
+]]></content>
+        <author>
+            <name>poohpiggy</name>
+            <uri>https://github.com/poohpiggy</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tab Memory Saver 1.0.0]]></title>
+        <id>https://windhawk.net/mods/explorer-tab-memory#9d2df1a807bc6a06cc4aaac633db3725bfbcfe86</id>
+        <link href="https://windhawk.net/mods/explorer-tab-memory"/>
+        <updated>2026-12-18T11:02:47.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Reduce the initial wait on Home and This PC from 360 ms to 45 ms.</li>
+<li>Show the active folder first. On supported Windows 11 builds, the other tabs load in the background without flashing each folder on screen.</li>
+<li>Keep a saved folder in its original position when opening it from a link.</li>
+<li>Keep the last complete session if Explorer closes during restoration.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Maxxwell Quinn</name>
+            <uri>https://github.com/MXXQN</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Skins & Tools for Power BI 1.9.1]]></title>
         <id>https://windhawk.net/mods/pbid-tweaks#8e35c6f448526ca2e491440c85fc837b2086f862</id>
@@ -828,43 +932,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>Inotox</name>
             <uri>https://github.com/Inotox</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Siri Plus Launchpad 2.1.0]]></title>
-        <id>https://windhawk.net/mods/siri-plus-launchpad#a55b7f74b8564ff39c8539c8ad983ce130c54e9b</id>
-        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
-        <updated>2026-12-17T08:02:24.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The settings' scroll bar and the page dots beside the apps can be dragged. Touchpads scroll smoothly in the apps' grid, and touchpad drivers that scroll with scroll-bar messages now work too.</li>
-<li>New option: a shortcut of your own that opens and closes the launcher from any program (none by default).</li>
-<li>New option: Original Siri can open with Applications already shown.</li>
-<li>Tabs can be reordered: right-click a tab → Move left / Move right.</li>
-<li>New option for docks that hide when Windows' Start or Search comes up (such as Nexus Dock): the Windows key alone opens the launcher without Windows activating Start or Search behind it.</li>
-<li>An HTTP 403 from the AI service now explains that it usually comes from the country or the network, not the key, and points to Windows voice typing, which needs no key.</li>
-<li>App icons that Windows returns without color while its icon cache is busy are requested again and replaced.</li>
-<li>New option: Mac-style icon tiles. Every app's icon becomes a rounded-square tile. Square icons and round (Android) icons fill the tile, and logos sit on a tile that is automatic, light, dark, a custom color or the icon's most common color. Off by default.</li>
-<li>The mod's page and its Help link to the Windhawk Mods by Thiago Discord server.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Outlook Refined 0.10.0]]></title>
-        <id>https://windhawk.net/mods/outlook-refined#5e9dbbe49db55251a0e896cf78b6468999abca2a</id>
-        <link href="https://windhawk.net/mods/outlook-refined"/>
-        <updated>2026-12-17T08:02:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message; where the organization blocks moving items between accounts, the new message gets the recipients, subject and text written so far. New setting: Switch From in place.</li>
-<li>The readme now opens with what the mod does, followed by a short note on Analytic Endeavors, who made it, with a link to its website.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
         </author>
     </entry>
 </feed>

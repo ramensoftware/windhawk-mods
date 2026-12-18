@@ -2012,41 +2012,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/edf77445e10b8bf406a53f4e0fa8bec4402c9289/mods/new-menu.wh.cpp"
       }
     },
-    "new-outlook-patcher": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797513050687,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797513050687,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "poohpiggy",
-        "description": "屏蔽新版 Outlook (olk.exe) 中的邮件列表广告、OneDrive 横幅、广告面板、提示弹窗、侧边栏/标题栏推广入口，并支持 F12 打开开发者工具。",
-        "github": "https://github.com/poohpiggy",
-        "include": [
-          "olk.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "新版 Outlook 去广告与精简",
-        "version": "1.0.0"
-      },
-      "metadataEnglish": {
-        "description": "Removes ads, promotional sidebar/titlebar items, and tips in New Outlook (olk.exe), and enables F12 DevTools",
-        "name": "New Outlook Patcher"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8868",
-      "source": {
-        "sha256": "921d455630b6a38d506abd80236c3cc3e6cd8e6a784e94e275f5280bdd3164b6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1692bb6e7523f55c6ea78ac6d866d2bd5e7e547e/mods/new-outlook-patcher.wh.cpp"
-      }
-    },
     "notch-dock": {
       "details": {
         "defaultSorting": 0,

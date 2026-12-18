@@ -2,12 +2,99 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-17T19:00:28.000Z</updated>
+    <updated>2026-12-18T11:02:52.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[New Outlook Patcher 1.0.0]]></title>
+        <id>https://windhawk.net/mods/new-outlook-patcher#35ae4a861491ff62acbc521833135c06ca99291d</id>
+        <link href="https://windhawk.net/mods/new-outlook-patcher"/>
+        <updated>2026-12-18T11:02:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>New Outlook Patcher</h1>
+<p><img src="https://i.imgur.com/w6nGv1N.png" alt="Before and After"></p>
+<p>Ports the functionality of <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a>
+to a single lightweight Windhawk mod without requiring <code>.NET</code>, <code>System32</code> DLL placement,
+or Image File Execution Options (<code>AppVerifier</code>) registry modifications.</p>
+<h2>Features</h2>
+<ul>
+<li><strong>Advertisements</strong>:
+<ul>
+<li>First item ad in the email list (including loading shimmer/placeholder)</li>
+<li>Lower-left OneDrive subscription banner</li>
+<li>Right/bottom display ads panel</li>
+<li>&quot;Tips&quot; popups (including Rewards sweepstakes popups)</li>
+</ul>
+</li>
+<li><strong>Product placement</strong>:
+<ul>
+<li>Sidebar icons: Word, Excel, PowerPoint, To Do (legacy &amp; ToDoMetaOs), OneDrive, More apps</li>
+<li>Title bar buttons: Microsoft Rewards &amp; Buy Microsoft 365 (with right-aligned header group fix)</li>
+</ul>
+</li>
+<li><strong>Developer Tools</strong>:
+<ul>
+<li>Press <code>F12</code> to open WebView2 DevTools</li>
+</ul>
+</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Settings can be toggled <strong>without restarting</strong> Outlook.</li>
+<li>Disabling or uninstalling the mod cleanly removes injected styles, attributes, observers, and F12 hooks.</li>
+<li>If <code>olk.exe</code> is already running when you enable this mod for the first time, restart Outlook once so its WebView2 initialization can be hooked.</li>
+</ul>
+<h2>Credits &amp; Upstream</h2>
+<ul>
+<li>Original project: <a href="https://github.com/valinet/NewOutlookPatcher">valinet/NewOutlookPatcher</a> (GPL-3.0)</li>
+<li>Active fork (rules &amp; modern Outlook fixes): <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a> (GPL-3.0)</li>
+<li>WebView2 COM hooking &amp; per-thread teardown infrastructure based on <a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp">outlook-refined</a> (MIT)</li>
+</ul>
+<hr>
+<h1>新版 Outlook 去广告与精简</h1>
+<p>将 <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a> 的全部功能移植为单个轻量级 Windhawk 插件，无需 <code>.NET</code> 运行时，无需向 <code>System32</code> 写入 DLL，也无需修改 <code>IFEO</code> / <code>AppVerifier</code> 注册表。</p>
+<h2>主要功能</h2>
+<ul>
+<li><strong>广告屏蔽</strong>：
+<ul>
+<li>邮件列表首条广告（含加载占位/骨架屏）</li>
+<li>左下角 OneDrive 订阅推广横幅</li>
+<li>右侧/底部展示广告面板</li>
+<li>各类 Tips 功能提示弹窗（含 Rewards 抽奖弹窗）</li>
+</ul>
+</li>
+<li><strong>产品推广入口屏蔽</strong>：
+<ul>
+<li>侧边栏图标：Word、Excel、PowerPoint、To Do（新旧版本）、OneDrive、更多应用（More apps）</li>
+<li>标题栏按钮：Microsoft Rewards、购买 Microsoft 365（含右侧按钮组对齐修复）</li>
+</ul>
+</li>
+<li><strong>开发者工具</strong>：
+<ul>
+<li>按 <code>F12</code> 打开 WebView2 DevTools</li>
+</ul>
+</li>
+</ul>
+<h2>使用说明</h2>
+<ul>
+<li>所有 13 项开关均支持<strong>免重启热切换</strong>。</li>
+<li>禁用或卸载插件时会自动清理注入的样式、属性、<code>MutationObserver</code> 与 <code>F12</code> 监听。</li>
+<li>首次启用本插件时，若 <code>olk.exe</code> 已在运行，请重启一次新版 Outlook 以完成 WebView2 初始化 Hook。</li>
+</ul>
+<h2>上游来源与致谢</h2>
+<ul>
+<li>原版注入 DLL 项目：<a href="https://github.com/valinet/NewOutlookPatcher">valinet/NewOutlookPatcher</a>（GPL-3.0）</li>
+<li>最新活跃 Fork（规则与新版 Outlook 适配参考）：<a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a>（GPL-3.0）</li>
+<li>WebView2 COM Hook 与跨线程安全卸载架构参考自 <a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp">outlook-refined</a>（MIT）</li>
+</ul>
+]]></content>
+        <author>
+            <name>poohpiggy</name>
+            <uri>https://github.com/poohpiggy</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Tray Icons Monitor 1.0.0]]></title>
         <id>https://windhawk.net/mods/taskbar-tray-icons-monitor#6c32a89fc2afe3feb5e3aaebdf409dc4c50045a1</id>
@@ -1304,63 +1391,6 @@ gestures keep working.</li>
         <author>
             <name>gilnett</name>
             <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.0]]></title>
-        <id>https://windhawk.net/mods/overhaulded-desktop-grid#8b882f0182cdc334148fd569e15e6c4548bfd121</id>
-        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
-        <updated>2026-12-10T16:04:31.000Z</updated>
-        <content type="html"><![CDATA[<h1>Overhaulded Desktop Grid</h1>
-<p>A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.</p>
-<p>Overhaulded Desktop Grid introduces an interactive desktop grid, visual drop-target feedback, and smooth icon settling animations — while keeping the familiar Windows desktop workflow.</p>
-<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/thumbnail.png" alt="Overhaulded Desktop Grid"></p>
-<p><strong>Designed to make the Windows desktop feel more responsive, organized, and alive.</strong></p>
-<hr>
-<h2>Features</h2>
-<h3>Desktop Grid</h3>
-<p>An interactive grid that enhances the desktop icon arrangement experience.</p>
-<ul>
-<li>Fixed grid that remains independent of the dragged icon.</li>
-<li>Dynamic cell highlighting based on cursor proximity.</li>
-<li>Visual feedback for folder and occupied cells.</li>
-<li>Support for dragging multiple selected icons while preserving their relative positions.</li>
-</ul>
-<h3>Icon Settling</h3>
-<p>Smooth animations that help desktop icons settle into their new positions.</p>
-<ul>
-<li>Animated icon repositioning.</li>
-<li>Approximately 60 FPS animation target.</li>
-<li>Configurable animation duration and frame rate.</li>
-<li>Designed to preserve the native Windows desktop interaction model.</li>
-</ul>
-<h3>Visual Effects</h3>
-<p>Subtle visual details that give the desktop a more refined appearance.</p>
-<ul>
-<li>Translucent grid cells.</li>
-<li>Folder and occupied-cell highlighting.</li>
-<li>Subtle icon tilt during dragging.</li>
-<li>Smooth visual transitions.</li>
-</ul>
-<hr>
-<h2>Preview</h2>
-<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Icon_Drag.webp" alt="Desktop Grid preview"></p>
-<p><strong>Icon Dragging</strong></p>
-<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Colorsheme.png" alt="Color Scheme preview"></p>
-<p><strong>Color Scheme</strong></p>
-<ul>
-<li>🟥 <strong>Red:</strong> Recycle Bin</li>
-<li>🟨 <strong>Yellow:</strong> Cell occupied by a folder</li>
-<li>🟦 <strong>Blue:</strong> Cell occupied by another item</li>
-</ul>
-<hr>
-<h2>License</h2>
-<p>See the <a href="https://github.com/IMiloDev/Overhaulded-Desktop-Grid/blob/main/LICENSE">LICENSE</a> file for the complete license text.</p>
-<p><img src="https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Anothershit.gif" alt="TheFirstLastLarp"></p>
-]]></content>
-        <author>
-            <name>IMiloDev</name>
-            <uri>https://github.com/IMiloDev</uri>
         </author>
     </entry>
 </feed>
