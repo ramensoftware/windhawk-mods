@@ -46,24 +46,32 @@ untouched.
 An AI model (u2netp, Apache 2.0, run locally with Windows ML) finds the main
 figure on the cover so that it can be animated.
 
+## How this mod differs from similar mods
+
+There are other Windhawk mods that display music information or audio visualizations on the desktop. However, Spotify Desktop Background focuses on a different experience: turning the desktop itself into an animated visual extension of the music playing in Spotify.
+
+- **Compared with Desktop Audio Visualizer Plus:** That mod provides an audio visualizer with features such as lyrics, album artwork, and audio-reactive elements. Spotify Desktop Background instead focuses on a full-desktop animated background generated from the current album artwork. It can also use an AI model to detect and animate the main figure on the cover, blend visual elements between tracks, and adapt its effects to the music's rhythm.
+
+- **Compared with SMTC Now Playing Desktop Widgets:** That mod displays now-playing information through desktop widgets. Spotify Desktop Background is not a conventional information widget. It creates a full-desktop visual experience, combining animated album artwork, background effects, song transitions, audio-reactive animations, and synchronized lyrics in two different visual themes.
+
+The goal is not to replace general-purpose audio visualizers or now-playing widgets. It is to provide a Spotify-focused desktop experience in which the album artwork, lyrics, and music-reactive effects work together as one continuous visual presentation.
+
 ## Audio
 The equalizer and the rhythm effects read the audio that your PC outputs
 (WASAPI loopback). Nothing is recorded, stored or sent anywhere.
 
-## Internet connections
-Both can be turned off in the settings.
 
-- **AI model** (setting `ia`, "Use AI to animate the figure on the cover"):
-  the first time a cover is processed, the mod downloads the u2netp model
-  (about 4.5 MB) from
-  [rembg's GitHub release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
-  into the mod's storage folder. Nothing is sent except the download request.
-  The file is checked against a pinned SHA-256 after the download and before
-  every load; a file that does not match is discarded. The download is also
-  skipped when `animacion` ("Animations and transitions") is off.
-- **Lyrics** (setting `letra`, "Show lyrics"): for **every track that plays**,
-  the mod queries [LRCLIB](https://lrclib.net) with the track title, the artist
-  and the duration. The album is not sent.
+## Internet connections
+
+This mod makes external connections only for the optional AI model download and synchronized lyrics. Both features can be disabled through the mod settings.
+
+- **AI model** (setting `ia`, "Use AI to animate the figure on the cover"): When AI-based figure animation is enabled and the model is not already available locally, the mod downloads the u2netp model (approximately 4.5 MB) from the [rembg GitHub release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0). The model is stored in the mod's storage folder and runs locally using Windows ML. No album artwork, audio, or personal files are uploaded to the model provider. The download request is the only information sent to the hosting service. The downloaded file is checked against a pinned SHA-256 hash before it is accepted and loaded. A file that fails validation is rejected.
+
+- **Lyrics** (setting `letra`, "Show lyrics"): For each track, the mod queries [LRCLIB](https://lrclib.net) using the track title, artist name, and duration to find synchronized lyrics. The album name, audio, and personal files are not sent. Lyrics retrieval runs asynchronously so that the network request does not need to run directly in the visual rendering loop.
+
+Disabling `ia` or `animacion` prevents the AI model download. Disabling `letra` prevents LRCLIB requests.
+
+The mod does not continuously upload or stream user data to either service. These connections are used only for the specific features described above.
 
 ## Notes
 - It only reads Spotify desktop (Windows media session).
