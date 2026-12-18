@@ -2,8 +2,8 @@
 // @id              task-view-desktop-name-fixes
 // @name            Better Virtual Desktop Names
 // @name:pt-BR      Melhores nomes de áreas de trabalho virtuais
-// @description     See more of your virtual desktop names in Task View (Win+Tab), with adaptive text fitting and longer names enabled by default.
-// @description:pt-BR Veja mais dos nomes das áreas de trabalho no Win+Tab, com ajuste automático do texto e nomes mais longos por padrão.
+// @description     See more of your virtual desktop names in Task View (Win+Tab), with adaptive text fitting, longer names, and smooth desktop-row scrolling from anywhere.
+// @description:pt-BR Veja mais dos nomes das áreas de trabalho no Win+Tab, com ajuste automático do texto, nomes mais longos e rolagem suave da faixa de desktops em qualquer ponto.
 // @version         3.0.11
 // @author          Gabriel Eger
 // @github          https://github.com/GabriielEger
@@ -18,11 +18,11 @@
 /*
 # Better Virtual Desktop Names
 
-**Give every virtual desktop a meaningful name — and see more of it in Task View (Win+Tab).**
+**Make Windows 11 Task View (Win+Tab) effortless to read and navigate.**
 
-Organize work, study and personal projects without squeezing their names into tiny labels. This mod
-makes better use of the space Windows already provides and lets you enter longer desktop names by
-default.
+Give every virtual desktop a clear, descriptive name—without squeezing it into tiny labels—and scroll
+smoothly through your desktop bar from anywhere in Task View, even while dragging a window to
+another desktop. Everything works out of the box while keeping the native Windows 11 look and feel.
 
 ![Before and after / Antes e depois — illustrative comparison](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/Better%20Virtual%20Desktop%20Names%20Comparison%20%28official%20image%29.png)
 
@@ -32,24 +32,31 @@ Comparação ilustrativa baseada em capturas de tela, com apresentação visual 
 
 ## What you get
 
-- **Longer names from the start:** the rename field allows up to 256 character positions by default
+- **More readable desktop names:** automatically uses available width, reduces font size gently, or
+  wraps text onto multiple lines only when needed—short names keep their normal native size.
+- **Longer names out of the box:** the rename field allows up to 256 character positions by default
   (adjustable up to 4,096, or unlimited input). Windows still decides which names can be saved.
-- **More readable names:** automatically use available width, reduce the font gently or wrap text
-  when needed. Short names keep their normal font size.
+- **Scroll desktops from anywhere:** use the mouse wheel anywhere in Task View—over window previews,
+  empty space, or even while holding and dragging a window—to smoothly scroll the virtual desktop
+  row at Windows' native wheel pace.
 - **Full name on hover:** hover over a shortened name to see the full text when supported.
 - **Easier renaming:** a wider editing field gives you more room to type and review your name.
-- **Your choice of style:** six profiles, with an adaptive default that works without manual tuning.
-- **Familiar Task View:** keeps the native Windows layout and leaves Alt+Tab window titles alone.
+- **Six ready-to-use profiles:** works great on the adaptive default, with full customization when
+  you want it.
+- **Native Windows feel:** preserves the Task View layout, leaves Alt+Tab window titles untouched,
+  and uses zero global mouse hooks.
 
 ## Get started
 
 1. Enable the mod in Windhawk on Windows 11 (x64; ARM64 untested).
 2. Open Task View with **Win+Tab**. If it was already open or the mod is still starting, close and
    reopen it once initialization finishes.
-3. Click a desktop name to rename it. Try names like `Project planning and research` or `Study —
-   languages and notes`.
+3. Click any desktop name to rename it (try `Project planning and research` or `Study — languages
+   and notes`), or spin the mouse wheel anywhere in Task View—including while dragging a window—to
+   glide through your desktops.
 
-That's it. The adaptive profile and extended rename input are enabled by default for new installations.
+That's it. The adaptive profile, extended rename input, and smooth anywhere scrolling are enabled by
+default for new installations.
 
 ## Make it yours
 
@@ -62,20 +69,22 @@ That's it. The adaptive profile and extended rename input are enabled by default
 | Width only | Uses more width without changing native typography. |
 | Custom | Lets you choose the fitting behavior yourself. |
 
-Open **Settings** to change the profile, text sizing, spacing, tooltip and rename options. You can
-turn off longer names at any time or choose a finite input limit. A limit of 0 removes the rename
-field’s input cap, not Windows' own validation. A native limit already greater than the configured
-value is never reduced. Most characters use one position; some, such as emoji, use more (UTF-16
-counting).
+Open **Settings** to change the profile, text sizing, spacing, tooltip, rename, and navigation
+options. Under **Navigation**, **Scroll virtual desktops from anywhere in Task View** is enabled by
+default and can be toggled off at any time. You can also turn off longer names or choose a finite
+input limit. A limit of 0 removes the rename field's input cap, not Windows' own validation. A
+native limit already greater than the configured value is never reduced. Most characters use one
+position; some, such as emoji, use more (UTF-16 counting).
 
 ## Good to know
 
 - Designed for native Windows 11 Task View on x64; unsupported builds may leave it inactive.
 - **Related mods:** Task View Customizer changes the broader desktop-list appearance and behavior;
-  this mod focuses on per-name adaptive fitting and rename input. Taskbar Styler can apply fixed
-  styles to the same controls, but cannot express the complete adaptive fitting strategy. CoverTabby
-  provides a different switcher experience; its custom desktop gallery is not modified. Avoid
-  competing rules on the same controls. Compatibility with combinations is not guaranteed.
+  this mod focuses on per-name adaptive fitting, rename input, and XAML-local anywhere desktop-row
+  scrolling. Taskbar Styler can apply fixed styles to the same controls, but cannot express the
+  complete adaptive fitting strategy. CoverTabby provides a different switcher experience; its
+  custom desktop gallery is not modified. Avoid competing rules on the same controls. Compatibility
+  with combinations is not guaranteed.
 - Long names may still be rejected or shortened by Windows when saved. If a name cannot fit legibly,
   it may still show an ellipsis. The full-name tooltip is conditional on the available control and
   settings.
@@ -90,34 +99,43 @@ No built-in telemetry or direct changes to stored desktop names.
 
 ## Português (Brasil)
 
-**Dê nomes mais descritivos às suas áreas de trabalho e veja mais do texto na Visão de Tarefas (Win+Tab).**
+**Deixe a Visão de Tarefas (Win+Tab) do Windows 11 muito mais fácil de ler e navegar.**
 
-Organize trabalho, estudos e projetos pessoais sem depender de nomes curtos demais. O mod aproveita
-melhor o espaço disponível no Windows e permite digitar nomes mais longos desde a instalação.
+Dê nomes claros e descritivos a cada área de trabalho — sem espremer o texto em rótulos minúsculos
+— e role suavemente a faixa de áreas de trabalho de qualquer ponto da Visão de Tarefas, inclusive
+enquanto segura e arrasta uma janela para outro desktop. Tudo já vem pronto para usar, preservando
+o visual nativo do Windows 11.
 
 ### O que você ganha
 
+- **Nomes muito mais legíveis:** aproveita automaticamente a largura disponível e, apenas quando
+  necessário, reduz suavemente a fonte ou quebra o texto em linhas — nomes curtos mantêm o tamanho
+  nativo normal.
 - **Nomes mais longos por padrão:** digite até 256 caracteres comuns no campo de renomeação
   (ajustável até 4.096 ou entrada sem limite). O Windows continua decidindo quais nomes podem ser
   salvos.
-- **Nomes mais legíveis:** aproveita a largura disponível e, quando necessário, reduz suavemente a
-  fonte ou quebra o texto em linhas. Nomes curtos mantêm o tamanho normal da fonte.
+- **Role as áreas de trabalho de qualquer lugar:** use a roda do mouse em qualquer parte da Visão de
+  Tarefas — sobre prévias de janelas, espaços vazios ou enquanto segura e arrasta uma janela — para
+  rolar suavemente a faixa de desktops na cadência nativa do Windows.
 - **Nome completo ao passar o mouse:** passe o mouse sobre um nome abreviado para ver o texto
   completo, quando suportado.
 - **Renomeação mais confortável:** um campo mais largo facilita digitar e revisar o nome.
-- **Seis estilos:** escolha a apresentação que preferir ou mantenha o modo adaptativo, sem precisar
-  configurar nada.
-- **A experiência familiar do Windows:** preserva o layout nativo e não altera títulos de janelas no Alt+Tab.
+- **Seis estilos prontos:** funciona perfeitamente no modo adaptativo padrão, com personalização
+  completa quando quiser.
+- **Experiência nativa do Windows:** preserva o layout da Visão de Tarefas, não altera títulos de
+  janelas no Alt+Tab e não usa ganchos globais de mouse.
 
 ### Como usar
 
 1. Ative o mod no Windhawk, no Windows 11 (x64; ARM64 não homologado).
 2. Abra a Visão de Tarefas com **Win+Tab**. Se já estiver aberta ou o mod ainda estiver
    inicializando, feche e abra novamente após a inicialização.
-3. Clique no nome de uma área de trabalho para renomeá-la. Experimente `Planejamento de projetos e
-   pesquisa` ou `Estudos — idiomas e anotações`.
+3. Clique no nome de uma área de trabalho para renomeá-la (experimente `Planejamento de projetos e
+   pesquisa` ou `Estudos — idiomas e anotações`), ou gire a roda do mouse em qualquer ponto da Visão
+   de Tarefas — inclusive arrastando uma janela — para navegar suavemente entre seus desktops.
 
-O perfil Adaptativo e a ampliação do limite de entrada já vêm ativos em novas instalações.
+O perfil Adaptativo, a ampliação do limite de entrada e a rolagem suave em qualquer ponto já vêm
+ativos em novas instalações.
 
 ### Personalize do seu jeito
 
@@ -130,22 +148,24 @@ O perfil Adaptativo e a ampliação do limite de entrada já vêm ativos em nova
 | Somente largura | Amplia o espaço sem alterar a tipografia nativa. |
 | Personalizado | Permite escolher individualmente os ajustes. |
 
-Abra **Configurações** para alterar perfil, fonte, espaçamento, dica de nome completo e renomeação.
-É possível desativar os nomes longos ou definir um limite finito. O valor 0 remove o limite do
-campo, não a validação do Windows. Um limite nativo que já seja maior que o configurado nunca é
-reduzido. A maioria dos caracteres ocupa uma posição; alguns, como emojis, ocupam mais de uma
-(contagem UTF-16).
+Abra **Configurações** para alterar perfil, fonte, espaçamento, dica de nome completo, renomeação e
+navegação. Em **Navegação**, **Rolar áreas de trabalho em qualquer parte da Visão de Tarefas** já
+vem ativado por padrão e pode ser desativado a qualquer momento. Também é possível desativar os
+nomes longos ou definir um limite finito. O valor 0 remove o limite do campo, não a validação do
+Windows. Um limite nativo que já seja maior que o configurado nunca é reduzido. A maioria dos
+caracteres ocupa uma posição; alguns, como emojis, ocupam mais de uma (contagem UTF-16).
 
 ### Informações úteis
 
 - Feito para a Visão de Tarefas nativa do Windows 11 x64; builds incompatíveis podem manter o mod
   inativo.
 - **Mods relacionados:** Task View Customizer personaliza a aparência e o comportamento geral da
-  lista de áreas de trabalho; este mod se concentra no ajuste adaptativo de cada nome e na entrada
-  de renomeação. Taskbar Styler permite estilos fixos nos mesmos controles, mas não expressa toda
-  a estratégia de ajuste adaptativo. CoverTabby oferece outra experiência de alternância; sua galeria
-  personalizada não é modificada. Evite regras concorrentes nos mesmos controles. A compatibilidade
-  entre combinações não é garantida.
+  lista de áreas de trabalho; este mod se concentra no ajuste adaptativo de cada nome, na entrada de
+  renomeação e na rolagem local do XAML em qualquer ponto da Visão de Tarefas. Taskbar Styler
+  permite estilos fixos nos mesmos controles, mas não expressa toda a estratégia de ajuste
+  adaptativo. CoverTabby oferece outra experiência de alternância; sua galeria personalizada não é
+  modificada. Evite regras concorrentes nos mesmos controles. A compatibilidade entre combinações
+  não é garantida.
 - O Windows ainda pode rejeitar ou encurtar um nome ao salvar. Quando não houver espaço suficiente,
   as reticências podem permanecer. A dica de nome completo depende do controle e das configurações.
 - Nomes longos aceitos e salvos pelo Windows podem permanecer após desativar o mod. Outras
@@ -330,6 +350,14 @@ Sem telemetria própria ou alterações diretas nos nomes armazenados.
     #! $showIf: {Shrink: true}
   $name: Renaming
   $name:pt-BR: Renomeação
+- navigation:
+  - ScrollAnywhere: true
+    $name: Scroll virtual desktops from anywhere in Task View
+    $name:pt-BR: Rolar áreas de trabalho em qualquer parte da Visão de Tarefas
+    $description: Enabled by default. Use the mouse wheel anywhere in Task View—including over window previews, empty space, or while dragging a window to another desktop—to smoothly scroll the virtual desktop row.
+    $description:pt-BR: Ativo por padrão. Use a roda do mouse em qualquer parte da Visão de Tarefas — sobre prévias de janelas, espaços vazios ou enquanto arrasta uma janela para outra área de trabalho — para rolar suavemente a faixa de áreas de trabalho virtuais.
+  $name: Navigation
+  $name:pt-BR: Navegação
 */
 // ==/WindhawkModSettings==
 
@@ -357,11 +385,15 @@ Sem telemetria própria ou alterações diretas nos nomes armazenados.
 #ifdef GetCurrentTime
 #undef GetCurrentTime
 #endif
+#include <winrt/Windows.Devices.Input.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Data.h>
 #include <utility>
@@ -1319,6 +1351,272 @@ constexpr CleanupAction OwnerCleanup(bool cleaned, bool dead, bool alive,
 } // namespace tv3eventpolicy
 
 
+namespace tv3scroll {
+constexpr double kDefaultPixelsPerNotch = 160.0;
+constexpr double kMinOffsetChange = 0.01;
+constexpr double kWheelUnit = 120.0;
+constexpr unsigned kMaxAncestorHops = 64;
+constexpr unsigned kMaxScrollDiscoveryAttempts = 6;
+constexpr uint64_t kBurstWindowMs = 450;
+constexpr unsigned kDefaultWheelScrollLines = 3;
+constexpr unsigned kWheelPageScroll = 0xFFFFFFFFu;
+constexpr double kMinPixelsPerLine = 48.0;
+constexpr double kViewportFractionPerLine = 0.05;
+constexpr double kMaxViewportFractionPerNotch = 0.85;
+
+// Match Windows XAML ScrollViewer native wheel distance: ~15% of ViewportWidth
+// at the default 3-line setting (5% per line), honoring SPI_GETWHEELSCROLLLINES
+// (including WHEEL_PAGESCROLL) with safe lower/upper bounds.
+inline double ComputePixelsPerNotch(
+    double viewportWidth,
+    unsigned wheelScrollLines = kDefaultWheelScrollLines) noexcept {
+    if (!std::isfinite(viewportWidth) || viewportWidth <= 0.0)
+        return kDefaultPixelsPerNotch;
+    if (wheelScrollLines == 0)
+        return 0.0;
+    const double pageStep =
+        std::max(kDefaultPixelsPerNotch, viewportWidth * kMaxViewportFractionPerNotch);
+    if (wheelScrollLines == kWheelPageScroll)
+        return pageStep;
+    const double lines = static_cast<double>(std::min(wheelScrollLines, 100u));
+    const double byViewport = viewportWidth * kViewportFractionPerLine * lines;
+    const double byFloor = kMinPixelsPerLine * lines;
+    return std::min(std::max(byViewport, byFloor), pageStep);
+}
+
+struct TargetResult {
+    bool move = false;
+    double target = 0.0;
+};
+
+// Pure deterministic LTR horizontal scroll calculation using the native
+// ScrollableWidth span. Positive vertical wheel delta scrolls toward earlier
+// desktops (smaller offset); negative scrolls toward later desktops.
+inline TargetResult ComputeTarget(double currentOffset,
+                                  double scrollableWidth,
+                                  double wheelDelta,
+                                  double pixelsPerNotch = kDefaultPixelsPerNotch,
+                                  bool isRtl = false) noexcept {
+    if (isRtl)
+        return {false, currentOffset};
+    if (!std::isfinite(currentOffset) || !std::isfinite(scrollableWidth) ||
+        !std::isfinite(wheelDelta) || !std::isfinite(pixelsPerNotch))
+        return {false, currentOffset};
+    if (scrollableWidth <= 0.0 || pixelsPerNotch <= 0.0 || wheelDelta == 0.0)
+        return {false, currentOffset};
+    // Reject transient incoherent samples instead of forcing a repair jump.
+    if (currentOffset < -kMinOffsetChange ||
+        currentOffset > scrollableWidth + kMinOffsetChange)
+        return {false, currentOffset};
+    const double base = std::clamp(currentOffset, 0.0, scrollableWidth);
+    const double notches = wheelDelta / kWheelUnit;
+    const double requested = base - notches * pixelsPerNotch;
+    if (!std::isfinite(requested))
+        return {false, base};
+    const double target = std::clamp(requested, 0.0, scrollableWidth);
+    if (std::fabs(target - base) < kMinOffsetChange)
+        return {false, base};
+    return {true, target};
+}
+
+// Compatibility overload for extent/viewport inputs (pure tests and prototype).
+inline TargetResult ComputeTargetFromExtent(
+    double currentOffset,
+    double extentWidth,
+    double viewportWidth,
+    double wheelDelta,
+    double pixelsPerNotch = kDefaultPixelsPerNotch,
+    bool isRtl = false) noexcept {
+    if (!std::isfinite(extentWidth) || !std::isfinite(viewportWidth) ||
+        extentWidth < 0.0 || viewportWidth < 0.0)
+        return {false, currentOffset};
+    const double span = std::max(0.0, extentWidth - viewportWidth);
+    return ComputeTarget(currentOffset, span, wheelDelta, pixelsPerNotch, isRtl);
+}
+
+// Minimal bounded per-binding offset reconciliation for rapid wheel bursts
+// where native HorizontalOffset readback may lag an accepted ChangeView by
+// a frame. Automatically resets on native movement, expiry, or viewer change.
+struct BurstState {
+    bool hasPending = false;
+    double lastObserved = 0.0;
+    double lastRequested = 0.0;
+    uint64_t lastRequestMs = 0;
+};
+
+inline void ResetBurst(BurstState& state) noexcept {
+    state = {};
+}
+
+inline double EffectiveOffset(BurstState& state,
+                              double observedOffset,
+                              double scrollableWidth,
+                              uint64_t nowMs,
+                              double wheelDelta = 0.0,
+                              uint64_t windowMs = kBurstWindowMs) noexcept {
+    if (!std::isfinite(observedOffset) || !std::isfinite(scrollableWidth) ||
+        scrollableWidth <= 0.0) {
+        ResetBurst(state);
+        return observedOffset;
+    }
+    if (state.hasPending) {
+        const bool expired =
+            nowMs < state.lastRequestMs || (nowMs - state.lastRequestMs) > windowMs;
+        if (expired || !std::isfinite(state.lastObserved) ||
+            !std::isfinite(state.lastRequested)) {
+            ResetBurst(state);
+            return observedOffset;
+        }
+        const double lo =
+            std::min(state.lastObserved, state.lastRequested) - kMinOffsetChange;
+        const double hi =
+            std::max(state.lastObserved, state.lastRequested) + kMinOffsetChange;
+        // Outside our in-flight animation envelope -> external/native scroll moved it.
+        if (observedOffset < lo || observedOffset > hi) {
+            ResetBurst(state);
+            return observedOffset;
+        }
+        // Animation already settled at the requested target.
+        if (std::fabs(observedOffset - state.lastRequested) < kMinOffsetChange) {
+            ResetBurst(state);
+            return observedOffset;
+        }
+        // Reversal mid-animation: once the strip has visibly started moving,
+        // reverse from the current visual position instead of continuing forward.
+        const double pendingDir = state.lastRequested - state.lastObserved;
+        const bool isOpposite =
+            std::isfinite(wheelDelta) && wheelDelta != 0.0 &&
+            ((pendingDir > 0.0 && wheelDelta > 0.0) ||
+             (pendingDir < 0.0 && wheelDelta < 0.0));
+        const bool visiblyMoved =
+            std::fabs(observedOffset - state.lastObserved) >= kMinOffsetChange;
+        if (isOpposite && visiblyMoved) {
+            ResetBurst(state);
+            return observedOffset;
+        }
+        return std::clamp(state.lastRequested, 0.0, scrollableWidth);
+    }
+    return observedOffset;
+}
+
+inline void RecordAccepted(BurstState& state,
+                           double observedOffset,
+                           double acceptedTarget,
+                           uint64_t nowMs) noexcept {
+    if (!std::isfinite(observedOffset) || !std::isfinite(acceptedTarget)) {
+        ResetBurst(state);
+        return;
+    }
+    state.hasPending = true;
+    state.lastObserved = observedOffset;
+    state.lastRequested = acceptedTarget;
+    state.lastRequestMs = nowMs;
+}
+
+enum class RouteReject : unsigned {
+    None = 0,
+    Disabled,
+    NotReady,
+    Stopping,
+    DeliveryStopped,
+    StaleGeneration,
+    WrongThread,
+    InvalidBinding,
+    SurfaceInactive,
+    InvalidViewer,
+    HorizontalDisabled,
+    UnsupportedRtl,
+    AlreadyHandled,
+    OriginNotEligible,
+    InDesktopStrip,
+    InProtectedControl,
+    EditingOrIme,
+    DragOrButton,
+    ModifierPressed,
+    NonMouseDevice,
+    HorizontalWheel,
+    NoMovement,
+};
+
+struct RouteContext {
+    bool featureEnabled = false;
+    bool modReady = false;
+    bool stopping = false;
+    bool deliveryStopped = false;
+    bool generationCurrent = false;
+    bool onOwnerThread = false;
+    bool bindingValid = false;
+    bool surfaceActive = false;
+    bool viewerValid = false;
+    bool viewerHorizontalEnabled = false;
+    bool isRtl = false;
+    bool alreadyHandled = false;
+    bool originEligible = false;
+    bool inDesktopStrip = false;
+    bool inProtectedControl = false;
+    bool editingOrIme = false;
+    bool buttonOrDragOrCapture = false;
+    bool modifierPressed = false;
+    bool isMouseDevice = false;
+    bool isHorizontalWheel = false;
+    double wheelDelta = 0.0;
+    double currentOffset = 0.0;
+    double scrollableWidth = 0.0;
+    double pixelsPerNotch = kDefaultPixelsPerNotch;
+};
+
+struct RouteDecision {
+    RouteReject reject = RouteReject::None;
+    bool shouldRequest = false;
+    double target = 0.0;
+};
+
+// Normative decision order matching BVDN-SCROLL-SRS-001 §4.2.
+inline RouteDecision EvaluateRoute(RouteContext const& ctx) noexcept {
+    if (!ctx.featureEnabled) return {RouteReject::Disabled, false, 0.0};
+    if (!ctx.modReady) return {RouteReject::NotReady, false, 0.0};
+    if (ctx.stopping) return {RouteReject::Stopping, false, 0.0};
+    if (ctx.deliveryStopped) return {RouteReject::DeliveryStopped, false, 0.0};
+    if (!ctx.generationCurrent) return {RouteReject::StaleGeneration, false, 0.0};
+    if (!ctx.onOwnerThread) return {RouteReject::WrongThread, false, 0.0};
+    if (!ctx.bindingValid) return {RouteReject::InvalidBinding, false, 0.0};
+    if (!ctx.surfaceActive) return {RouteReject::SurfaceInactive, false, 0.0};
+    if (!ctx.viewerValid) return {RouteReject::InvalidViewer, false, 0.0};
+    if (!ctx.viewerHorizontalEnabled) return {RouteReject::HorizontalDisabled, false, 0.0};
+    if (ctx.isRtl) return {RouteReject::UnsupportedRtl, false, 0.0};
+    if (ctx.alreadyHandled) return {RouteReject::AlreadyHandled, false, 0.0};
+    if (ctx.inDesktopStrip) return {RouteReject::InDesktopStrip, false, 0.0};
+    if (ctx.inProtectedControl) return {RouteReject::InProtectedControl, false, 0.0};
+    if (!ctx.originEligible) return {RouteReject::OriginNotEligible, false, 0.0};
+    if (ctx.editingOrIme) return {RouteReject::EditingOrIme, false, 0.0};
+    if (ctx.buttonOrDragOrCapture) return {RouteReject::DragOrButton, false, 0.0};
+    if (ctx.modifierPressed) return {RouteReject::ModifierPressed, false, 0.0};
+    if (!ctx.isMouseDevice) return {RouteReject::NonMouseDevice, false, 0.0};
+    if (ctx.isHorizontalWheel) return {RouteReject::HorizontalWheel, false, 0.0};
+    const auto calc = ComputeTarget(ctx.currentOffset, ctx.scrollableWidth,
+                                    ctx.wheelDelta, ctx.pixelsPerNotch, ctx.isRtl);
+    if (!calc.move) return {RouteReject::NoMovement, false, calc.target};
+    return {RouteReject::None, true, calc.target};
+}
+
+// Mark PointerRoutedEventArgs::Handled only when our synchronous ChangeView
+// request both executed without throwing and was accepted by the ScrollViewer.
+inline bool ShouldMarkHandled(bool changeViewSucceeded,
+                              bool changeViewAccepted) noexcept {
+    return changeViewSucceeded && changeViewAccepted;
+}
+
+inline bool AllowScrollDiscovery(bool featureEnabled,
+                                 bool generationCurrent,
+                                 bool surfaceLoaded,
+                                 bool alreadyBound,
+                                 unsigned attempts) noexcept {
+    return featureEnabled && generationCurrent && surfaceLoaded &&
+           !alreadyBound && attempts < kMaxScrollDiscoveryAttempts;
+}
+}  // namespace tv3scroll
+
+
 // Layout controller: all XAML objects are accessed on their owning UI thread.
 namespace tv3 {
 namespace x = winrt::Windows::UI::Xaml;
@@ -1333,6 +1631,7 @@ struct Config {
     bool expand, autoReserve, explicitWidth, editorExpand, editorShrink,
         tooltip, nativeLeft, widthOnly;
     bool extendRenameLimit;
+    bool scrollAnywhere;
     int renameLimit;
     double percent, left, gap, reserve, normal, lineFactor, heightCap,
         editorPercent;
@@ -1376,6 +1675,7 @@ static Config ReadConfig() {
     a.extendRenameLimit = Wh_GetIntSetting(L"editor.ExtendLimit") != 0;
     a.renameLimit = Read(L"editor.NameLimit", 0, 4096);
     a.editorPercent = Decimal(L"editor.Reduction", 12.5, 0, 40);
+    a.scrollAnywhere = Wh_GetIntSetting(L"navigation.ScrollAnywhere") != 0;
     auto mode = tv3fit::Profile::Adaptive;
     auto profile = WindhawkUtils::StringSetting::make(L"profile");
     {
@@ -2607,7 +2907,8 @@ static HINSTANCE endpointInstance = nullptr;
 static ATOM endpointAtom = 0;
 static std::atomic<bool> stopping{false};
 static std::atomic<bool> nativeReady{false};
-static std::atomic<unsigned> generation{1}, discovered{0}, appliedErrors{0}, rootHits{0}, rootTraces{0}, wakeTraces{0};
+static std::atomic<bool> scrollEnabled{false};
+static std::atomic<unsigned> generation{1}, discovered{0}, appliedErrors{0}, rootHits{0}, rootTraces{0}, wakeTraces{0}, scrollTraces{0}, scrollMoveTraces{0};
 static std::atomic<ULONGLONG> sessionUntil{0};
 static std::atomic<unsigned> sessionEpoch{0};
 static std::atomic<ULONGLONG> lastBegin{0};
@@ -2803,20 +3104,37 @@ struct Tracked {
         return ok;
     }
 };
+struct ScrollWatch;
+static void DeleteScrollWatch(ScrollWatch* p) noexcept;
+static bool DetachScrollWatch(ScrollWatch& w) noexcept;
+static unsigned LiveScrollWitnesses(ScrollWatch const& w) noexcept;
+struct ScrollWatchDeleter {
+    void operator()(ScrollWatch* p) const noexcept { DeleteScrollWatch(p); }
+};
 struct PendingRoot {
     WeakTarget root;
     std::optional<WeakTarget> anchor;
     std::unique_ptr<RootWatch> watch;
+    std::unique_ptr<ScrollWatch, ScrollWatchDeleter> scrollWatch;
     unsigned epoch{};
-    unsigned attempts{}, materializationAttempts{};
+    unsigned attempts{}, materializationAttempts{}, scrollAttempts{};
     ULONGLONG next{}, listProbeAt{};
     bool dirty = true, preseed = false, listProbePending = false;
     explicit PendingRoot(x::FrameworkElement const& element, unsigned current)
         : root(element), epoch(current) {}
+    bool DetachScroll() noexcept {
+        if (!scrollWatch) return true;
+        if (!DetachScrollWatch(*scrollWatch)) return false;
+        scrollWatch.reset();
+        return true;
+    }
     bool Detach() noexcept {
-        if (!watch) return true;
-        if (!watch->Detach()) return false;
-        watch.reset(); return true;
+        bool ok = DetachScroll();
+        if (watch) {
+            if (watch->Detach()) watch.reset();
+            else ok = false;
+        }
+        return ok;
     }
 };
 struct ThreadState {
@@ -3155,7 +3473,7 @@ static void Tick() noexcept {
             s.restoreFailures = 0;
             s.cfg = nextConfig; s.generation = nextGeneration; s.cache.items.clear();
             for (auto& item : s.entries) { item.second->entry.failed = false; item.second->entry.request.Start(now); }
-            for (auto& item : s.pendingRoots) { item.second.dirty = true; item.second.next = 0; }
+            for (auto& item : s.pendingRoots) { item.second.dirty = true; item.second.next = 0; item.second.scrollAttempts = 0; }
             RequestWork(s);
         }
         // Do not reset valid fits just because Win+Tab opens. All remaining
@@ -3206,8 +3524,10 @@ static unsigned DeadOwnerWitnesses(ThreadState const& s) noexcept {
         if (item.second->events) live += item.second->events->LiveDelegates();
         if (item.second->ime) live += item.second->ime->witness.Live();
     }
-    for (auto const& item : s.pendingRoots)
+    for (auto const& item : s.pendingRoots) {
         if (item.second.watch) live += item.second.watch->witness.Live() + item.second.watch->listEvents.LiveDelegates();
+        if (item.second.scrollWatch) live += LiveScrollWitnesses(*item.second.scrollWatch);
+    }
     return live;
 }
 struct WalkBudget {
@@ -3705,6 +4025,597 @@ static unsigned InstallXaml(HMODULE mod) {
 }
 
 
+// Experimental Task View anywhere wheel scrolling (SCROLL-01).
+// Scoped strictly to a positively proved native TaskViewTimeline surface and
+// its DesktopsList ScrollViewer on the owning UI thread. No global input hooks.
+struct ScrollSignal {
+    tv3events::native::OwnerThread owner;
+    HWND window;
+    void* const rootId;
+    const std::atomic<bool>& deliveryStopped;
+    bool stopped = false;
+    tv3scroll::BurstState burst{};
+    WeakTarget surface, bar, list, viewer;
+    ScrollSignal(HWND hwnd, void* id, const std::atomic<bool>& stoppedFlag,
+                 x::FrameworkElement const& surf,
+                 x::FrameworkElement const& barEl,
+                 c::ListView const& listEl,
+                 c::ScrollViewer const& viewerEl)
+        : window(hwnd),
+          rootId(id),
+          deliveryStopped(stoppedFlag),
+          surface(surf),
+          bar(barEl),
+          list(listEl),
+          viewer(viewerEl) {}
+};
+
+struct ScrollWatch {
+    std::shared_ptr<ScrollSignal> signal;
+    tv3events::CallbackWitness<1> witness;
+    std::optional<winrt::event_token> wheelToken;
+    bool attached = false;
+
+    ScrollWatch(HWND hwnd, void* rootId, const std::atomic<bool>& stoppedFlag,
+                x::FrameworkElement const& surf,
+                x::FrameworkElement const& barEl,
+                c::ListView const& listEl,
+                c::ScrollViewer const& viewerEl)
+        : signal(std::make_shared<ScrollSignal>(
+              hwnd, rootId, stoppedFlag, surf, barEl, listEl, viewerEl)) {}
+
+    bool Attach() noexcept;
+    bool Detach() noexcept {
+        if (!signal->owner.Current()) return false;
+        signal->stopped = true;
+        tv3scroll::ResetBurst(signal->burst);
+        try {
+            auto surf = signal->surface.get();
+            if (!surf) {
+                if (witness.Live()) return false;
+                wheelToken.reset();
+                attached = false;
+                return true;
+            }
+            if (wheelToken) {
+                auto iface = surf.as<x::IUIElement>();
+                auto abi = tv3events::native::Abi(iface);
+                if (SUCCEEDED(abi->remove_PointerWheelChanged(*wheelToken)))
+                    wheelToken.reset();
+            }
+            attached = false;
+            return !wheelToken && !witness.Live();
+        } catch (...) {
+            return false;
+        }
+    }
+    ~ScrollWatch() {
+        if (witness.Live())
+            Wh_Log(L"Unexpected scroll delegate lifetime");
+    }
+};
+
+static void DeleteScrollWatch(ScrollWatch* p) noexcept { delete p; }
+static bool DetachScrollWatch(ScrollWatch& w) noexcept { return w.Detach(); }
+static unsigned LiveScrollWitnesses(ScrollWatch const& w) noexcept {
+    return w.witness.Live();
+}
+
+static bool IsDesktopCardOrItem(x::DependencyObject const& node) noexcept {
+    try {
+        if (node.try_as<c::ListViewItem>() || node.try_as<c::TextBox>())
+            return true;
+        if (auto fe = node.try_as<x::FrameworkElement>()) {
+            if (IsTarget(fe.Name())) return true;
+            if (winrt::get_class_name(fe) ==
+                L"WindowsInternal.ComposableShell.Experiences.Switcher."
+                L"VirtualDesktopElementThemed")
+                return true;
+        }
+    } catch (...) {}
+    return false;
+}
+
+static bool IsDescendantOf(x::DependencyObject const& child,
+                           x::DependencyObject const& ancestor,
+                           unsigned maxHops = tv3scroll::kMaxAncestorHops) noexcept {
+    try {
+        auto cur = child;
+        for (unsigned hop = 0; cur && hop <= maxHops; ++hop) {
+            if (cur == ancestor) return true;
+            cur = m::VisualTreeHelper::GetParent(cur);
+        }
+    } catch (...) {}
+    return false;
+}
+
+// Locate the single canonical ScrollViewer belonging to DesktopsList's own
+// template (or an enclosing ScrollViewer strictly inside VirtualDesktopBar if
+// the list template delegates horizontal scrolling to its bar container).
+// Never descend into desktop cards/items/TextBoxes and reject ambiguous
+// multiple candidates or unsupported RTL / non-horizontal viewers.
+static c::ScrollViewer FindDesktopListScrollViewer(
+    x::FrameworkElement const& bar,
+    c::ListView const& list,
+    x::XamlRoot const& expectedRoot,
+    PCWSTR& reason) noexcept {
+    reason = L"ok";
+    if (!list || !expectedRoot || !list.IsLoaded()) {
+        reason = L"list_unloaded";
+        return nullptr;
+    }
+    try {
+        if (list.XamlRoot() != expectedRoot) {
+            reason = L"root_mismatch";
+            return nullptr;
+        }
+        WalkBudget budget;
+        budget.maxNodes = 128;
+        budget.maxMs = 4;
+        std::vector<std::pair<x::DependencyObject, unsigned>> queue;
+        queue.emplace_back(list, 0);
+        c::ScrollViewer found{nullptr};
+        unsigned matches = 0;
+        for (size_t i = 0; i < queue.size(); ++i) {
+            auto [node, depth] = queue[i];
+            if (!budget.Available(depth)) break;
+            ++budget.count;
+            if (!node) continue;
+            if (depth > 0 && IsDesktopCardOrItem(node)) continue;
+            if (auto sv = node.try_as<c::ScrollViewer>()) {
+                if (sv.IsLoaded() && sv.XamlRoot() == expectedRoot) {
+                    ++matches;
+                    if (matches > 1) {
+                        reason = L"ambiguous_viewer";
+                        return nullptr; // reject ambiguity
+                    }
+                    found = sv;
+                }
+                continue; // do not look for nested ScrollViewers inside it
+            }
+            int count = m::VisualTreeHelper::GetChildrenCount(node);
+            for (int j = 0; j < count && queue.size() < budget.maxNodes &&
+                            budget.Available(depth + 1); ++j)
+                queue.emplace_back(m::VisualTreeHelper::GetChild(node, j), depth + 1);
+        }
+        bool innerHorizDisabled = false;
+        if (found && matches == 1) {
+            if (found.HorizontalScrollMode() == c::ScrollMode::Disabled) {
+                innerHorizDisabled = true;
+                found = nullptr;
+            } else if (found.FlowDirection() != x::FlowDirection::LeftToRight) {
+                reason = L"rtl";
+                return nullptr;
+            } else if (auto panel = list.ItemsPanelRoot();
+                       panel && !IsDescendantOf(panel, found, 32)) {
+                reason = L"panel_mismatch";
+                return nullptr;
+            } else {
+                return found;
+            }
+        }
+        // Fallback strictly within VirtualDesktopBar: check whether DesktopsList
+        // is wrapped by a single canonical horizontal ScrollViewer inside bar.
+        if (bar) {
+            c::ScrollViewer ancestorFound{nullptr};
+            unsigned ancestorMatches = 0;
+            auto cur = m::VisualTreeHelper::GetParent(list);
+            for (unsigned hop = 0; cur && hop < 16; ++hop) {
+                if (auto sv = cur.try_as<c::ScrollViewer>()) {
+                    if (sv.IsLoaded() && sv.XamlRoot() == expectedRoot &&
+                        sv.HorizontalScrollMode() != c::ScrollMode::Disabled) {
+                        ++ancestorMatches;
+                        if (ancestorMatches > 1) {
+                            reason = L"ambiguous_ancestor_viewer";
+                            return nullptr;
+                        }
+                        ancestorFound = sv;
+                    }
+                }
+                if (cur == bar) break;
+                cur = m::VisualTreeHelper::GetParent(cur);
+            }
+            if (ancestorFound && ancestorMatches == 1) {
+                if (ancestorFound.FlowDirection() != x::FlowDirection::LeftToRight) {
+                    reason = L"rtl";
+                    return nullptr;
+                }
+                return ancestorFound;
+            }
+        }
+        reason = innerHorizDisabled ? L"horiz_disabled" : L"no_viewer";
+        return nullptr;
+    } catch (...) {
+        reason = L"exception";
+        return nullptr;
+    }
+}
+
+static bool HasActiveTextEditOrIme(ThreadState& s,
+                                   x::XamlRoot const& xr) noexcept {
+    for (auto const& item : s.entries) {
+        auto const& t = *item.second;
+        if (t.ime && t.ime->signal && t.ime->signal->composing) return true;
+        if (t.entry.editor) {
+            try {
+                if (auto e = t.entry.weak.get()) {
+                    if (auto box = e.try_as<c::TextBox>();
+                        box && box.FocusState() != x::FocusState::Unfocused)
+                        return true;
+                }
+            } catch (...) {
+                return true; // fail safe on ambiguous editor state
+            }
+        }
+    }
+    try {
+        if (auto focused = x::Input::FocusManager::GetFocusedElement(xr)) {
+            if (focused.try_as<c::TextBox>() ||
+                focused.try_as<c::RichEditBox>() ||
+                focused.try_as<c::PasswordBox>())
+                return true;
+        }
+    } catch (...) {}
+    return false;
+}
+
+struct WheelOriginResult {
+    bool eligible = false;
+    bool inStrip = false;
+    bool inProtected = false;
+};
+
+static WheelOriginResult ClassifyWheelOrigin(
+    x::DependencyObject const& orig,
+    x::FrameworkElement const& surface,
+    x::FrameworkElement const& bar,
+    c::ListView const& list,
+    c::ScrollViewer const& viewer) noexcept {
+    WheelOriginResult res{};
+    if (!orig || !surface) return res;
+    try {
+        auto cur = orig;
+        for (unsigned hop = 0; cur && hop <= tv3scroll::kMaxAncestorHops; ++hop) {
+            if (cur.try_as<c::TextBox>() || cur.try_as<c::RichEditBox>() ||
+                cur.try_as<c::PasswordBox>() || cur.try_as<c::Slider>() ||
+                cur.try_as<c::ComboBox>() ||
+                cur.try_as<c::MenuFlyoutPresenter>() ||
+                cur.try_as<c::Primitives::Popup>() ||
+                cur.try_as<c::Primitives::ScrollBar>()) {
+                res.inProtected = true;
+                return res;
+            }
+            if (auto sv = cur.try_as<c::ScrollViewer>(); sv && sv != viewer) {
+                if (sv.VerticalScrollMode() != c::ScrollMode::Disabled &&
+                    sv.ScrollableHeight() > tv3scroll::kMinOffsetChange) {
+                    res.inProtected = true;
+                    return res;
+                }
+            }
+            if (cur == surface) {
+                res.eligible = true;
+                return res;
+            }
+            if (cur == bar || cur == list || cur == viewer) {
+                res.inStrip = true;
+            } else if (auto fe = cur.try_as<x::FrameworkElement>()) {
+                if (DesktopBar(fe) || fe.Name() == L"DesktopsList" ||
+                    IsTarget(fe.Name()) ||
+                    winrt::get_class_name(fe) ==
+                        L"WindowsInternal.ComposableShell.Experiences.Switcher."
+                        L"VirtualDesktopElementThemed") {
+                    res.inStrip = true;
+                }
+            }
+            cur = m::VisualTreeHelper::GetParent(cur);
+        }
+    } catch (...) {
+        return {};
+    }
+    return res;
+}
+
+static bool AnyScrollModifierPressed() noexcept {
+    return (GetKeyState(VK_CONTROL) < 0) || (GetKeyState(VK_SHIFT) < 0) ||
+           (GetKeyState(VK_MENU) < 0) || (GetKeyState(VK_LWIN) < 0) ||
+           (GetKeyState(VK_RWIN) < 0);
+}
+
+static void HandleScrollWheel(
+    std::shared_ptr<ScrollSignal> const& state,
+    x::Input::PointerRoutedEventArgs const& args) noexcept {
+    if (!state || !args) return;
+    if (!scrollEnabled.load() || !nativeReady.load() || stopping.load() ||
+        state->deliveryStopped.load() || state->stopped ||
+        !state->owner.Owns(state->window))
+        return;
+    if (!local || local->endpoint.load() != state->window ||
+        local->cleaned.load() || local->deliveryStopped.load() ||
+        local->generation != generation.load() || !local->cfg.scrollAnywhere)
+        return;
+    Guard guard;
+    if (!guard) return;
+    try {
+        auto surf = state->surface.get();
+        auto bar = state->bar.get();
+        auto listObj = state->list.get();
+        auto viewerObj = state->viewer.get();
+        auto list = listObj ? listObj.try_as<c::ListView>() : c::ListView{nullptr};
+        auto viewer = viewerObj ? viewerObj.try_as<c::ScrollViewer>() : c::ScrollViewer{nullptr};
+        if (!surf || !bar || !list || !viewer) return;
+        const bool surfLoaded =
+            surf.IsLoaded() && surf.Visibility() == x::Visibility::Visible;
+        auto xr = surf.XamlRoot();
+        const bool sameRoot = xr && bar.XamlRoot() == xr &&
+                              list.XamlRoot() == xr && viewer.XamlRoot() == xr;
+        const bool viewerLive =
+            sameRoot && list.IsLoaded() && viewer.IsLoaded() &&
+            viewer.Visibility() == x::Visibility::Visible;
+
+        tv3scroll::RouteContext ctx{};
+        ctx.featureEnabled = scrollEnabled.load() && local->cfg.scrollAnywhere;
+        ctx.modReady = nativeReady.load();
+        ctx.stopping = stopping.load();
+        ctx.deliveryStopped = state->deliveryStopped.load() || state->stopped;
+        ctx.generationCurrent = local->generation == generation.load();
+        ctx.onOwnerThread = state->owner.Current();
+        ctx.bindingValid = !state->stopped;
+        ctx.surfaceActive = surfLoaded && sameRoot;
+        ctx.viewerValid = viewerLive;
+        if (!ctx.surfaceActive || !ctx.viewerValid) return;
+
+        ctx.viewerHorizontalEnabled =
+            viewer.HorizontalScrollMode() != c::ScrollMode::Disabled;
+        ctx.isRtl = viewer.FlowDirection() != x::FlowDirection::LeftToRight;
+        ctx.alreadyHandled = args.Handled();
+        if (ctx.alreadyHandled) return;
+
+        auto point = args.GetCurrentPoint(nullptr);
+        if (!point) return;
+        ctx.isMouseDevice =
+            point.PointerDevice().PointerDeviceType() ==
+            winrt::Windows::Devices::Input::PointerDeviceType::Mouse;
+        auto props = point.Properties();
+        const bool leftDrag = props.IsLeftButtonPressed();
+        // Allow left-button press so users can smoothly scroll the desktop bar
+        // while dragging a window thumbnail to another virtual desktop, both
+        // outside and over the desktop tiles strip (where native ScrollViewer
+        // leaves PointerWheelChanged unhandled during drag). Text selection,
+        // scrollbar drag, popups and non-drag strip hover remain excluded.
+        ctx.buttonOrDragOrCapture =
+            props.IsRightButtonPressed() || props.IsMiddleButtonPressed() ||
+            props.IsXButton1Pressed() || props.IsXButton2Pressed();
+        ctx.isHorizontalWheel = props.IsHorizontalMouseWheel();
+        ctx.wheelDelta = static_cast<double>(props.MouseWheelDelta());
+
+        auto orig = args.OriginalSource().try_as<x::DependencyObject>();
+        auto origin = ClassifyWheelOrigin(orig, surf, bar, list, viewer);
+        ctx.originEligible = origin.eligible;
+        ctx.inDesktopStrip = origin.inStrip && !leftDrag;
+        ctx.inProtectedControl = origin.inProtected;
+
+        ctx.editingOrIme = HasActiveTextEditOrIme(*local, xr);
+        ctx.modifierPressed = AnyScrollModifierPressed();
+
+        const auto now = GetTickCount64();
+        const double observed = viewer.HorizontalOffset();
+        const double limit = viewer.ScrollableWidth();
+        const double viewport = viewer.ViewportWidth();
+        UINT wheelLines = tv3scroll::kDefaultWheelScrollLines;
+        if (!SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &wheelLines, 0))
+            wheelLines = tv3scroll::kDefaultWheelScrollLines;
+        ctx.scrollableWidth = limit;
+        ctx.pixelsPerNotch = tv3scroll::ComputePixelsPerNotch(viewport, wheelLines);
+        ctx.currentOffset = tv3scroll::EffectiveOffset(
+            state->burst, observed, limit, now, ctx.wheelDelta);
+
+        const auto decision = tv3scroll::EvaluateRoute(ctx);
+        if (!decision.shouldRequest) {
+            auto& budget = decision.reject == tv3scroll::RouteReject::NoMovement
+                               ? scrollMoveTraces
+                               : scrollTraces;
+            const unsigned cap =
+                decision.reject == tv3scroll::RouteReject::NoMovement ? 16u : 32u;
+            if (budget.fetch_add(1) < cap)
+                Wh_Log(L"SCROLL reject owner=%lu code=%d scrollable=%.1f offset=%.1f delta=%.0f",
+                       local->tid, static_cast<int>(decision.reject),
+                       limit, observed, ctx.wheelDelta);
+            return;
+        }
+
+        bool accepted = false;
+        bool callOk = false;
+        try {
+            accepted = viewer.ChangeView(
+                winrt::box_value(decision.target)
+                    .as<f::IReference<double>>(),
+                nullptr, nullptr, false);
+            callOk = true;
+        } catch (...) {
+            tv3scroll::ResetBurst(state->burst);
+            return;
+        }
+        if (tv3scroll::ShouldMarkHandled(callOk, accepted)) {
+            tv3scroll::RecordAccepted(state->burst, observed, decision.target, now);
+            if (scrollMoveTraces.fetch_add(1) < 16)
+                Wh_Log(L"SCROLL move owner=%lu offset=%.1f->%.1f scrollable=%.1f",
+                       local->tid, observed, decision.target, limit);
+            try {
+                args.Handled(true);
+            } catch (...) {
+                // View change already accepted; do not reissue or roll back.
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL handled write failed after accepted ChangeView owner=%lu",
+                           local->tid);
+            }
+        } else {
+            tv3scroll::ResetBurst(state->burst);
+            if (scrollTraces.fetch_add(1) < 32)
+                Wh_Log(L"SCROLL changeview_rejected owner=%lu target=%.1f scrollable=%.1f",
+                       local->tid, decision.target, limit);
+        }
+    } catch (...) {
+        tv3scroll::ResetBurst(state->burst);
+    }
+}
+
+bool ScrollWatch::Attach() noexcept {
+    try {
+        if (!signal->owner.Current() || wheelToken || witness.Live())
+            return false;
+        auto surf = signal->surface.get();
+        if (!surf) return false;
+        auto state = signal;
+        auto w = witness.New(0);
+        wheelToken = surf.PointerWheelChanged(x::Input::PointerEventHandler{
+            [state, w](auto const&, x::Input::PointerRoutedEventArgs const& args) noexcept {
+                (void)w;
+                HandleScrollWheel(state, args);
+            }});
+        attached = true;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+static bool ScrollBindingStillValid(ScrollWatch const& watch,
+                                    x::FrameworkElement const& surface) noexcept {
+    if (!watch.attached || !watch.signal || watch.signal->stopped) return false;
+    try {
+        auto surf = watch.signal->surface.get();
+        auto bar = watch.signal->bar.get();
+        auto listObj = watch.signal->list.get();
+        auto viewerObj = watch.signal->viewer.get();
+        auto list = listObj ? listObj.try_as<c::ListView>() : c::ListView{nullptr};
+        auto viewer = viewerObj ? viewerObj.try_as<c::ScrollViewer>() : c::ScrollViewer{nullptr};
+        if (!surf || surf != surface || !bar || !list || !viewer) return false;
+        if (!surf.IsLoaded() || !list.IsLoaded() || !viewer.IsLoaded()) return false;
+        auto xr = surf.XamlRoot();
+        if (!xr || bar.XamlRoot() != xr || list.XamlRoot() != xr ||
+            viewer.XamlRoot() != xr)
+            return false;
+        return viewer.HorizontalScrollMode() != c::ScrollMode::Disabled &&
+               viewer.FlowDirection() == x::FlowDirection::LeftToRight;
+    } catch (...) {
+        return false;
+    }
+}
+
+static bool HasScrollBindingForXamlRoot(ThreadState const& s,
+                                        void* excludeKey,
+                                        x::XamlRoot const& xr) noexcept {
+    if (!xr) return false;
+    for (auto const& item : s.pendingRoots) {
+        if (item.first == excludeKey || !item.second.scrollWatch ||
+            !item.second.scrollWatch->attached)
+            continue;
+        try {
+            if (auto surf = item.second.scrollWatch->signal->surface.get();
+                surf && surf.XamlRoot() == xr)
+                return true;
+        } catch (...) {}
+    }
+    return false;
+}
+
+// Reconcile experimental scroll subscriptions on the owning UI thread.
+// Always runs on owner work so OFF fences and detaches even if fitting
+// settings restoration is deferred by active IME composition.
+static void ReconcileScroll(ThreadState& s) noexcept {
+    if (stopping.load() || s.cleaned.load() || s.deliveryStopped.load()) return;
+    const bool enabled = scrollEnabled.load();
+    if (!enabled) {
+        for (auto& item : s.pendingRoots) {
+            item.second.scrollAttempts = 0;
+            if (item.second.scrollWatch && item.second.DetachScroll()) {
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL detached reason=disabled owner=%lu", s.tid);
+            }
+        }
+        return;
+    }
+    const bool genCurrent = s.generation == generation.load();
+    if (!genCurrent || !s.cfg.scrollAnywhere) return;
+
+    for (auto& item : s.pendingRoots) {
+        auto& candidate = item.second;
+        try {
+            auto root = candidate.root.get();
+            const bool isTimeline = root && TimelineRoot(root);
+            const bool loaded = isTimeline && root.IsLoaded();
+            if (!loaded) {
+                if (candidate.scrollWatch && candidate.DetachScroll()) {
+                    if (scrollTraces.fetch_add(1) < 32)
+                        Wh_Log(L"SCROLL detached reason=unloaded owner=%lu", s.tid);
+                }
+                if (isTimeline) candidate.scrollAttempts = 0;
+                continue;
+            }
+            if (candidate.scrollWatch) {
+                if (ScrollBindingStillValid(*candidate.scrollWatch, root))
+                    continue;
+                if (!candidate.DetachScroll()) continue;
+                candidate.scrollAttempts = 0;
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL detached reason=stale owner=%lu", s.tid);
+            }
+            if (!tv3scroll::AllowScrollDiscovery(
+                    enabled, genCurrent, loaded, candidate.scrollWatch != nullptr,
+                    candidate.scrollAttempts))
+                continue;
+            auto xr = root.XamlRoot();
+            if (!xr) {
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL skip owner=%lu reason=no_xamlroot", s.tid);
+                continue;
+            }
+            if (HasScrollBindingForXamlRoot(s, item.first, xr))
+                continue;
+            ++candidate.scrollAttempts;
+            auto bar = TimelineBar(root);
+            if (!bar) {
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL skip owner=%lu attempt=%u reason=no_bar",
+                           s.tid, candidate.scrollAttempts);
+                continue;
+            }
+            WalkBudget listBudget;
+            listBudget.maxNodes = 512;
+            listBudget.maxMs = 4;
+            auto list = FindDesktopList(bar, listBudget);
+            if (!list) {
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL skip owner=%lu attempt=%u reason=no_list",
+                           s.tid, candidate.scrollAttempts);
+                continue;
+            }
+            PCWSTR viewerReason = L"ok";
+            auto viewer = FindDesktopListScrollViewer(bar, list, xr, viewerReason);
+            if (!viewer) {
+                if (scrollTraces.fetch_add(1) < 32)
+                    Wh_Log(L"SCROLL skip owner=%lu attempt=%u reason=%ls",
+                           s.tid, candidate.scrollAttempts, viewerReason);
+                continue;
+            }
+
+            candidate.scrollWatch.reset(new ScrollWatch(
+                s.endpoint.load(), item.first, s.deliveryStopped,
+                root, bar, list, viewer));
+            if (!candidate.scrollWatch->Attach()) {
+                Wh_Log(L"SCROLL attach failed owner=%lu", s.tid);
+                candidate.DetachScroll();
+            } else if (scrollTraces.fetch_add(1) < 32) {
+                Wh_Log(L"SCROLL bound owner=%lu scrollable=%.1f", s.tid,
+                       viewer.ScrollableWidth());
+            }
+        } catch (...) {
+            DiscoveryError(L"reconcile scroll");
+        }
+    }
+}
+
+
 // A message-only window is a private owner-thread transport, not a subclass
 // or hook on Explorer's dispatch functions. All timers are callback-less and
 // only exist while a finite fit/discovery request is pending.
@@ -3714,6 +4625,7 @@ static void PrepareKnownRoots(ThreadState& s) noexcept {
         if (!candidate.anchor && !candidate.watch) continue;
         candidate.dirty = true; candidate.next = 0;
         candidate.materializationAttempts = 0;
+        candidate.scrollAttempts = 0;
         candidate.listProbeAt = 0;
         if (candidate.watch) candidate.watch->signal->listActive = false;
     }
@@ -3730,7 +4642,10 @@ static void RunOwnerWork(ThreadState& s, bool knownOnly = false) noexcept {
     s.posted = false;
     if (s.timer) { KillTimer(s.endpoint.load(), kRetry); s.timer = false; }
     const bool rootsPending = ScanRoots(knownOnly);
-    if (!s.deliveryStopped.load()) Tick();
+    if (!s.deliveryStopped.load()) {
+        Tick();
+        ReconcileScroll(s);
+    }
     s.inEndpoint = false;
     if (!stopping.load() && !s.deliveryStopped.load() && s.endpoint.load() && (rootsPending || s.work)) {
         s.timer = SetTimer(s.endpoint.load(), kRetry, 16, nullptr) != 0;
@@ -4235,6 +5150,8 @@ static DWORD WINAPI Bootstrap(void*) noexcept {
                     nativeReady.store(true);
                     Wh_Log(L"READY 3.0.11 xaml=%u host=%u resolve_ms=%llu",
                            xamlCount, hostCount, GetTickCount64() - start);
+                    Wh_Log(L"SCROLL config enabled=%u",
+                           scrollEnabled.load() ? 1u : 0u);
                 }
             } else
                 Wh_Log(
@@ -4276,6 +5193,7 @@ BOOL Wh_ModInit() {
     try {
         registry = new Registry;
         registry->config = ReadConfig();
+        scrollEnabled.store(registry->config.scrollAnywhere);
         stopping.store(false);
         bootstrapStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!bootstrapStop || !RegisterEndpoint()) {
@@ -4317,7 +5235,9 @@ void Wh_ModSettingsChanged() {
             std::lock_guard lock(registry->mutex);
             registry->config = config;
             ++generation;
+            scrollEnabled.store(config.scrollAnywhere);
         }
+        Wh_Log(L"SCROLL config enabled=%u", config.scrollAnywhere ? 1u : 0u);
         WakeOwners();
     } catch (...) {
         Wh_Log(L"SETTINGS update rejected");
@@ -4327,6 +5247,7 @@ void Wh_ModBeforeUninit() {
     using namespace tv3;
     stopping.store(true);
     nativeReady.store(false);
+    scrollEnabled.store(false);
     if (bootstrapStop)
         SetEvent(bootstrapStop);
     // HookSymbols is synchronous and not cancellable. Never unload executable
@@ -4406,12 +5327,15 @@ TV3_ASSERT_TRIVIAL_STORAGE(sourceTraceCount);
 // Session, work and discovery state.
 TV3_ASSERT_TRIVIAL_STORAGE(stopping);
 TV3_ASSERT_TRIVIAL_STORAGE(nativeReady);
+TV3_ASSERT_TRIVIAL_STORAGE(scrollEnabled);
 TV3_ASSERT_TRIVIAL_STORAGE(generation);
 TV3_ASSERT_TRIVIAL_STORAGE(discovered);
 TV3_ASSERT_TRIVIAL_STORAGE(appliedErrors);
 TV3_ASSERT_TRIVIAL_STORAGE(rootHits);
 TV3_ASSERT_TRIVIAL_STORAGE(rootTraces);
 TV3_ASSERT_TRIVIAL_STORAGE(wakeTraces);
+TV3_ASSERT_TRIVIAL_STORAGE(scrollTraces);
+TV3_ASSERT_TRIVIAL_STORAGE(scrollMoveTraces);
 TV3_ASSERT_TRIVIAL_STORAGE(sessionUntil);
 TV3_ASSERT_TRIVIAL_STORAGE(sessionEpoch);
 TV3_ASSERT_TRIVIAL_STORAGE(lastBegin);
