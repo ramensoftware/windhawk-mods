@@ -24,11 +24,6 @@ Organize work, study and personal projects without squeezing their names into ti
 makes better use of the space Windows already provides and lets you enter longer desktop names by
 default.
 
-
-![Real Task View before / Antes](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/TaskView_Before_original.webp)
-
-![Real Task View after / Depois](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/TaskView_After_original.webp)
-
 ![Before and after / Antes e depois — illustrative comparison](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/Better%20Virtual%20Desktop%20Names%20Comparison%20%28official%20image%29.png)
 
 Illustrative comparison based on screenshots, with AI-assisted visual presentation; not an unmodified screenshot.
