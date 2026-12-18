@@ -21,7 +21,9 @@
   Leave at -1 to leave unlisted devices untouched (the default).
 
 Volumes are applied when Windhawk starts, whenever settings change, and on
-device connect/disconnect events.
+device connect/disconnect events. Note: Windows saves endpoint volumes, so a
+volume this mod set stays after the mod is disabled or removed — reset it in
+the Windows sound settings if you want the previous level back.
 */
 // ==/WindhawkModReadme==
 
@@ -42,7 +44,6 @@ device connect/disconnect events.
 
 #include <windows.h>
 
-#include <audiopolicy.h>
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
