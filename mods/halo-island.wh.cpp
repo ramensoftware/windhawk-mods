@@ -6,7 +6,6 @@
 // @author          Silo
 // @github          https://github.com/siloneedsleep
 // @include         windhawk.exe
-// @architecture    x86-64
 // @compilerOptions -ladvapi32 -ld3d11 -ldcomp -ldwmapi -ldxgi -lgdi32 -lole32 -loleaut32 -lshell32 -luuid -luser32 -lshcore -ld2d1 -ldwrite -lruntimeobject -lwindowsapp -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm
 // @license         MIT
 // ==/WindhawkMod==
