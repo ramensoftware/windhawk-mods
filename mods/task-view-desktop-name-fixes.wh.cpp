@@ -79,12 +79,13 @@ position; some, such as emoji, use more (UTF-16 counting).
 ## Good to know
 
 - Designed for native Windows 11 Task View on x64; unsupported builds may leave it inactive.
-- **Related mods:** Task View Customizer changes the broader desktop-list appearance and behavior;
-  this mod focuses on per-name adaptive fitting, rename input, and XAML-local anywhere desktop-row
-  scrolling. Taskbar Styler can apply fixed styles to the same controls, but cannot express the
-  complete adaptive fitting strategy. CoverTabby provides a different switcher experience; its
-  custom desktop gallery is not modified. Avoid competing rules on the same controls. Compatibility
-  with combinations is not guaranteed.
+- **Related mods:** Task View Customizer changes the broader desktop-list appearance and behavior
+  (including scroll animation speed on the same desktop list); this mod focuses on per-name adaptive
+  fitting, rename input, and XAML-local anywhere desktop-row scrolling. Taskbar Styler can apply
+  fixed styles to the same controls, but cannot express the complete adaptive fitting strategy.
+  CoverTabby provides a different switcher experience; its custom desktop gallery is not modified.
+  Avoid competing rules or overlapping scroll settings on the same controls; running both together
+  may alter scroll animation timing and compatibility is not guaranteed.
 - Long names may still be rejected or shortened by Windows when saved. If a name cannot fit legibly,
   it may still show an ellipsis. The full-name tooltip is conditional on the available control and
   settings.
@@ -160,12 +161,13 @@ caracteres ocupa uma posição; alguns, como emojis, ocupam mais de uma (contage
 - Feito para a Visão de Tarefas nativa do Windows 11 x64; builds incompatíveis podem manter o mod
   inativo.
 - **Mods relacionados:** Task View Customizer personaliza a aparência e o comportamento geral da
-  lista de áreas de trabalho; este mod se concentra no ajuste adaptativo de cada nome, na entrada de
-  renomeação e na rolagem local do XAML em qualquer ponto da Visão de Tarefas. Taskbar Styler
-  permite estilos fixos nos mesmos controles, mas não expressa toda a estratégia de ajuste
-  adaptativo. CoverTabby oferece outra experiência de alternância; sua galeria personalizada não é
-  modificada. Evite regras concorrentes nos mesmos controles. A compatibilidade entre combinações
-  não é garantida.
+  lista de áreas de trabalho (incluindo a velocidade da animação de rolagem na mesma lista); este
+  mod se concentra no ajuste adaptativo de cada nome, na entrada de renomeação e na rolagem local
+  do XAML em qualquer ponto da Visão de Tarefas. Taskbar Styler permite estilos fixos nos mesmos
+  controles, mas não expressa toda a estratégia de ajuste adaptativo. CoverTabby oferece outra
+  experiência de alternância; sua galeria personalizada não é modificada. Evite regras concorrentes
+  ou ajustes de rolagem sobrepostos nos mesmos controles; usar ambos juntos pode alterar o tempo da
+  animação de rolagem e a compatibilidade não é garantida.
 - O Windows ainda pode rejeitar ou encurtar um nome ao salvar. Quando não houver espaço suficiente,
   as reticências podem permanecer. A dica de nome completo depende do controle e das configurações.
 - Nomes longos aceitos e salvos pelo Windows podem permanecer após desativar o mod. Outras
@@ -3701,9 +3703,9 @@ static void QueueRoot(x::FrameworkElement const& root, bool force, bool nativeAs
     if (proved && candidates.size() >= limit) {
         // A proved root must not be starved by speculative candidates.
         auto unused = std::find_if(candidates.begin(), candidates.end(), [](auto const& item) {
-            return !item.second.anchor && !item.second.watch;
+            return !item.second.anchor && !item.second.watch && !item.second.scrollWatch;
         });
-        if (unused != candidates.end()) candidates.erase(unused);
+        if (unused != candidates.end() && unused->second.Detach()) candidates.erase(unused);
     }
     // Reserve two bounded slots for full roots/bars if earlier per-card
     // registrations filled the normal allowance. Never evict live delegates.
@@ -3805,7 +3807,7 @@ static bool ScanRoots(bool knownOnly = false, void* onlyRoot = nullptr) noexcept
                     !s.rootBudget.Search(epoch, ShowThread()))) {
                     candidate.dirty = false;
                     candidate.listProbePending = false;
-                    if (!candidate.watch && !candidate.anchor) { it = s.pendingRoots.erase(it); continue; }
+                    if (!candidate.watch && !candidate.anchor && candidate.Detach()) { it = s.pendingRoots.erase(it); continue; }
                     ++it; continue;
                 }
                 ++candidate.attempts;
@@ -3825,7 +3827,7 @@ static bool ScanRoots(bool knownOnly = false, void* onlyRoot = nullptr) noexcept
                     // coverage for templates materialized after the animation.
                     candidate.next = now + tv3eventpolicy::RootRetry(candidate.attempts);
                     more = more || candidate.dirty;
-                    if (!candidate.dirty && !candidate.watch) { it = s.pendingRoots.erase(it); continue; }
+                    if (!candidate.dirty && !candidate.watch && candidate.Detach()) { it = s.pendingRoots.erase(it); continue; }
                     ++it; continue;
                 }
                 candidate.anchor.emplace(anchor);
