@@ -39,6 +39,14 @@
         Mutes only Discord when it uses the "SteelSeries Sonar - Microphone"
         device, exactly like muting it per-app in Windows' Volume Mixer. Turn
         off to unmute what this mod muted; manual mutes are left untouched.
+    - writePresetAudioSettings: true
+      $name: Write audio settings into presets
+      $description: >-
+        When on, the mod stores this game's volume boost / smart volume and
+        spatial audio values in its Sonar preset — but only at the moment it
+        switches to that preset, so manual edits you make in Sonar while
+        staying on one are respected. Turn off to switch presets without ever
+        changing fields inside them.
   $name: General
 
 - games:
@@ -49,7 +57,11 @@
         $name: Process trigger (.exe, optional)
       - spatial: ""
         $name: Spatial audio
-        #! $dynamicSelect: true
+        $description: "On or off for this game. Leave Default to follow the global setting."
+        $options:
+          - "": Default (follow global)
+          - on: On
+          - off: Off
       - volumeBoostDb: 0
         $name: Volume boost (dB)
         $description: >-
@@ -61,7 +73,11 @@
         #! $max: 12
       - smartVolume: ""
         $name: Smart volume
-        #! $dynamicSelect: true
+        $description: "On or off for this game. Leave Default to follow the global setting."
+        $options:
+          - "": Default (follow global)
+          - on: On
+          - off: Off
   $name: Games list
   $description: >-
     Add one row per game. Pick a game from the dropdown — it is filled with
@@ -87,7 +103,9 @@
       $description: >-
         Written to Sonar as the Spatial audio Headphone/Speaker choice when the
         mod turns virtual surround on for a preset.
-      #! $dynamicSelect: true
+      $options:
+        - Headphone: Headphone
+        - Speaker: Speaker
     - immersionDb: -6
       $name: Immersion (dB)
       $description: >-
@@ -154,9 +172,10 @@ running, it can restore a default preset (or leave Sonar alone).
 - Runs as a Windhawk *tool mod* in its own `windhawk.exe` process — nothing is
   injected into games or Sonar.
 - Finds the local Sonar API automatically (the port SteelSeries Sonar listens
-  on, validated with `GET /configs`).
-- Every few seconds it scans running processes against your Games list and
-  applies the mapped preset via `PUT /configs/{id}/select`.
+  on, validated with `GET /configs`). All traffic stays on your PC
+  (`127.0.0.1`) — the mod never connects to the internet.
+- At the configured check interval it scans running processes against your
+  Games list and applies the mapped preset via `PUT /configs/{id}/select`.
 
 ## Settings
 
@@ -195,13 +214,18 @@ running, it can restore a default preset (or leave Sonar alone).
   is kept as-is.
 - **Volume boost & Smart volume** — a separate section with Sonar's Volume
   Boost Gain (0–12 dB, written to the preset's `generalGain`) and Smart
-  Volume on/off + level (written into `smartVolume`). Applied to every
-  preset the mod switches to; nothing is written when values already match.
+  Volume on/off + level (written into `smartVolume`). Applied when the mod
+  switches to a preset; nothing is written when values already match. The
+  **Write audio settings into presets** toggle (in *General*) can turn these
+  writes off entirely — then only the preset switch happens and fields inside
+  your Sonar presets are never modified.
 - **Mute Discord microphone** (in *General*) — mutes only Discord when it
   uses the "SteelSeries Sonar - Microphone" device, the same per-app mute
   Windows' Volume Mixer applies. A mute you set yourself is left alone;
-  turning the option off unmutes only what the mod muted. Works through Core
-  Audio and does not need the Sonar API.
+  turning the option off unmutes only what the mod muted. The list of sessions
+  the mod muted is remembered across restarts, so a crash or reload can never
+  leave your mic stuck muted. Works through Core Audio and does not need the
+  Sonar API.
 - **Default preset** — applied to the game channel when no mapped game is
   running. Leave empty to never touch Sonar outside games.
 - **Check interval (seconds)** — how often processes are scanned (2–300).
@@ -209,8 +233,10 @@ running, it can restore a default preset (or leave Sonar alone).
 ## Notes
 
 - SteelSeries Sonar must be running; the mod retries discovery automatically.
-- Manual preset changes in Sonar are respected: the mod only switches when its
-  target differs from what Sonar currently reports for the game channel.
+- Manual changes in Sonar are respected: the mod only switches presets when
+  its target differs from what Sonar currently reports, and it writes audio
+  fields into a preset only at the moment of switching (see *Write audio
+  settings into presets*).
 */
 // ==/WindhawkModReadme==
 
@@ -733,6 +759,7 @@ struct Settings {
     bool smartVolumeEnabled = false;   // smartVolume.enabled on applied presets
     int smartVolumeLevelPercent = 0;   // smartVolume.volumeLevel as percent
     bool micMuteEnabled = false;       // mute app sessions on Sonar's mic device
+    bool writePresetAudioSettings = true;  // store audio fields when switching presets
     std::wstring defaultPreset;    // applied when no game is running
     DWORD intervalMs = 5000;
 };
@@ -794,19 +821,8 @@ Settings ReadSettings() {
                  std::move(volBoost), std::move(smartVol)});
         }
     }
-    PCWSTR autoMatch = Wh_GetStringSetting(L"generalSettings.autoMatch");
-    if (!autoMatch) autoMatch = Wh_GetStringSetting(L"autoMatch");  // old key
-    if (autoMatch) {
-        settings.autoMatch = _wcsicmp(autoMatch, L"false") != 0 &&
-                             wcscmp(autoMatch, L"0") != 0;
-        Wh_FreeStringSetting(autoMatch);
-    }
-    PCWSTR spatialAudio = Wh_GetStringSetting(L"spatialSettings.enabled");
-    if (spatialAudio) {
-        settings.spatialAudio = _wcsicmp(spatialAudio, L"false") != 0 &&
-                                wcscmp(spatialAudio, L"0") != 0;
-        Wh_FreeStringSetting(spatialAudio);
-    }
+    settings.autoMatch = Wh_GetIntSetting(L"generalSettings.autoMatch") != 0;
+    settings.spatialAudio = Wh_GetIntSetting(L"spatialSettings.enabled") != 0;
     PCWSTR formFactor = Wh_GetStringSetting(L"spatialSettings.formFactor");
     if (formFactor) {
         std::wstring mode(formFactor);
@@ -826,31 +842,20 @@ Settings ReadSettings() {
     if (boostDb < 0) boostDb = 0;
     if (boostDb > 12) boostDb = 12;
     settings.volumeBoostDb = boostDb;
-    PCWSTR smartVol = Wh_GetStringSetting(L"volumeSettings.smartVolumeEnabled");
-    if (smartVol) {
-        settings.smartVolumeEnabled = _wcsicmp(smartVol, L"false") != 0 &&
-                                      wcscmp(smartVol, L"0") != 0;
-        Wh_FreeStringSetting(smartVol);
-    }
+    settings.smartVolumeEnabled = Wh_GetIntSetting(L"volumeSettings.smartVolumeEnabled") != 0;
     LONG smartLevelPct = Wh_GetIntSetting(L"volumeSettings.smartVolumeLevelPercent");
     if (smartLevelPct < 0) smartLevelPct = 0;
     if (smartLevelPct > 100) smartLevelPct = 100;
     settings.smartVolumeLevelPercent = smartLevelPct;
-    PCWSTR micMute = Wh_GetStringSetting(L"generalSettings.muteMicrophone");
-    if (!micMute) micMute = Wh_GetStringSetting(L"micSettings.muteMicrophone");  // old key
-    if (micMute) {
-        settings.micMuteEnabled = _wcsicmp(micMute, L"false") != 0 &&
-                                  wcscmp(micMute, L"0") != 0;
-        Wh_FreeStringSetting(micMute);
-    }
+    settings.micMuteEnabled = Wh_GetIntSetting(L"generalSettings.muteMicrophone") != 0;
+    settings.writePresetAudioSettings =
+        Wh_GetIntSetting(L"generalSettings.writePresetAudioSettings") != 0;
     PCWSTR def = Wh_GetStringSetting(L"generalSettings.defaultPreset");
-    if (!def) def = Wh_GetStringSetting(L"defaultPreset");  // old key
     if (def) {
         settings.defaultPreset = Trim(std::wstring(def));
         Wh_FreeStringSetting(def);
     }
     LONG interval = Wh_GetIntSetting(L"generalSettings.checkIntervalSeconds");
-    if (!interval) interval = Wh_GetIntSetting(L"checkIntervalSeconds");  // old key
     settings.intervalMs = (DWORD)(interval * 1000);
     if (settings.intervalMs < kMinIntervalMs) settings.intervalMs = kMinIntervalMs;
     if (settings.intervalMs > kMaxIntervalMs) settings.intervalMs = kMaxIntervalMs;
@@ -1342,6 +1347,35 @@ struct MicMuteState {
     int lastLoggedCount = -1;             // avoid repeating identical logs
 };
 
+// The set of sessions the mod has muted is persisted in Windhawk's local
+// storage, so a crash or reload can never leave the mic stuck muted: on
+// startup the list is loaded back and those sessions are unmuted like any
+// other one owned by the mod.
+constexpr wchar_t kMutedSessionsKey[] = L"::sonar-manager::muted-mic-sessions";
+
+void SaveMutedSessions(const std::set<std::wstring>& sessions) {
+    std::wstring joined;
+    for (const auto& id : sessions) {
+        if (!joined.empty()) joined += L'\n';
+        joined += id;
+    }
+    Wh_SetStringValue(kMutedSessionsKey, joined.c_str());
+}
+
+void LoadMutedSessions(std::set<std::wstring>& sessions) {
+    wchar_t buffer[8192] = {};
+    size_t length = Wh_GetStringValue(kMutedSessionsKey, buffer, ARRAYSIZE(buffer));
+    if (length == 0 || length >= ARRAYSIZE(buffer)) return;  // missing or too small
+    std::wstring text(buffer, length);
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t newline = text.find(L'\n', start);
+        if (newline == std::wstring::npos) newline = text.size();
+        if (newline > start) sessions.insert(text.substr(start, newline - start));
+        start = newline + 1;
+    }
+}
+
 // Base exe name (without extension) of a running process, e.g. "Discord".
 std::wstring GetProcessBaseName(DWORD pid) {
     if (pid == 0) return {};
@@ -1489,6 +1523,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
         Wh_Log(L"COM init failed; microphone mute will stay unavailable");
     }
     MicMuteState micState;
+    // Recover sessions muted by a previous run so they can be unmuted instead
+    // of being left stuck muted after a crash or mod reload.
+    LoadMutedSessions(micState.mutedSessions);
 
     uint16_t port = 0;
     bool portValid = false;
@@ -1504,28 +1541,14 @@ DWORD WINAPI WorkerThread(LPVOID) {
         }
     };
 
-    // Fixed choices for the per-game Spatial audio dropdown.
-    ClearDynamicSelectOptions(L"games.spatial");
-    SetDynamicSelectOption(L"games.spatial", L"", L"Default (follow global)");
-    SetDynamicSelectOption(L"games.spatial", L"on", L"On");
-    SetDynamicSelectOption(L"games.spatial", L"off", L"Off");
-
-    // Fixed choices for the per-game Smart volume dropdown.
-    ClearDynamicSelectOptions(L"games.smartVolume");
-    SetDynamicSelectOption(L"games.smartVolume", L"", L"Default (follow global)");
-    SetDynamicSelectOption(L"games.smartVolume", L"on", L"On");
-    SetDynamicSelectOption(L"games.smartVolume", L"off", L"Off");
-
-    // Fixed choices for the global Headphone/Speaker spatial mode.
-    ClearDynamicSelectOptions(L"spatialSettings.formFactor");
-    SetDynamicSelectOption(L"spatialSettings.formFactor", L"Headphone", L"Headphone");
-    SetDynamicSelectOption(L"spatialSettings.formFactor", L"Speaker", L"Speaker");
-
-    while (WaitForSingleObject(g_stopEvent, 1000) == WAIT_TIMEOUT) {
+    while (true) {
         Settings settings = ReadSettings();
 
         // Microphone mute is pure Core Audio: works even without the Sonar API.
-        if (comReady) ApplyMicMute(settings.micMuteEnabled, micState);
+        if (comReady) {
+            ApplyMicMute(settings.micMuteEnabled, micState);
+            SaveMutedSessions(micState.mutedSessions);
+        }
 
         if (!portValid) {
             DWORD now = GetTickCount();
@@ -1609,36 +1632,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
             continue;
         }
 
-        // Spatial audio: a per-game override wins over the global setting.
-        bool haveSpatialOverride = false;
-        bool spatialOn = settings.spatialAudio;
-        for (const auto& entry : settings.games) {
-            if (!entry.spatial.empty() &&
-                _wcsicmp(entry.preset.c_str(), target.name.c_str()) == 0) {
-                spatialOn = (_wcsicmp(entry.spatial.c_str(), L"on") == 0);
-                haveSpatialOverride = true;
-                break;
-            }
-        }
-        if (haveSpatialOverride || spatialOn) {
-            ApplySpatialAudio(http, port, configsJson, target, spatialOn,
-                              settings);
-        }
-
-        // Volume boost / smart volume apply to every preset we switch to;
-        // a per-game override in the Games list wins over the global value.
-        int effBoostDb = settings.volumeBoostDb;
-        bool effSmartOn = settings.smartVolumeEnabled;
-        for (const auto& entry : settings.games) {
-            if (_wcsicmp(entry.preset.c_str(), target.name.c_str()) != 0) continue;
-            if (!entry.volBoost.empty()) effBoostDb = _wtoi(entry.volBoost.c_str());
-            if (!entry.smartVol.empty()) {
-                effSmartOn = (_wcsicmp(entry.smartVol.c_str(), L"on") == 0);
-            }
-        }
-        ApplyVolumeSettings(http, port, configsJson, target, settings,
-                            effBoostDb, effSmartOn);
-
         std::wstring currentName;
         for (const auto& preset : presets) {
             if (preset.id == currentGameId) {
@@ -1646,9 +1639,44 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 break;
             }
         }
-        if (_wcsicmp(currentName.c_str(), target.name.c_str()) == 0 &&
-            !lastAppliedName.empty()) {
-            continue;  // already on the right preset
+        const bool alreadyOnTarget =
+            !lastAppliedName.empty() &&
+            _wcsicmp(currentName.c_str(), target.name.c_str()) == 0;
+        if (alreadyOnTarget) continue;  // already on the right preset
+
+        // Preset fields are only written at the moment of switching to a
+        // preset, so manual edits made in Sonar while staying on one are
+        // respected. The toggle can turn these writes off entirely.
+        if (settings.writePresetAudioSettings) {
+            // Spatial audio: a per-game override wins over the global setting.
+            bool haveSpatialOverride = false;
+            bool spatialOn = settings.spatialAudio;
+            for (const auto& entry : settings.games) {
+                if (!entry.spatial.empty() &&
+                    _wcsicmp(entry.preset.c_str(), target.name.c_str()) == 0) {
+                    spatialOn = (_wcsicmp(entry.spatial.c_str(), L"on") == 0);
+                    haveSpatialOverride = true;
+                    break;
+                }
+            }
+            if (haveSpatialOverride || spatialOn) {
+                ApplySpatialAudio(http, port, configsJson, target, spatialOn,
+                                  settings);
+            }
+
+            // Volume boost / smart volume apply to every preset we switch to;
+            // a per-game override in the Games list wins over the global value.
+            int effBoostDb = settings.volumeBoostDb;
+            bool effSmartOn = settings.smartVolumeEnabled;
+            for (const auto& entry : settings.games) {
+                if (_wcsicmp(entry.preset.c_str(), target.name.c_str()) != 0) continue;
+                if (!entry.volBoost.empty()) effBoostDb = _wtoi(entry.volBoost.c_str());
+                if (!entry.smartVol.empty()) {
+                    effSmartOn = (_wcsicmp(entry.smartVol.c_str(), L"on") == 0);
+                }
+            }
+            ApplyVolumeSettings(http, port, configsJson, target, settings,
+                                effBoostDb, effSmartOn);
         }
 
         char path[128];
@@ -1661,11 +1689,21 @@ DWORD WINAPI WorkerThread(LPVOID) {
             logProblem(L"Failed to switch Sonar preset to \"" + targetName +
                        L"\"; will retry.");
         }
+
+        // Sleep for the configured check interval before the next pass.
+        if (WaitForSingleObject(g_stopEvent, settings.intervalMs) ==
+            WAIT_OBJECT_0) {
+            break;
+        }
     }
 
     // Unmute the sessions this mod muted itself before shutting down, so
-    // disabling/unloading the mod never leaves the mic stuck muted.
-    if (comReady) ApplyMicMute(false, micState);
+    // disabling/unloading the mod never leaves the mic stuck muted. The
+    // persisted list is cleared along with it.
+    if (comReady) {
+        ApplyMicMute(false, micState);
+        SaveMutedSessions(micState.mutedSessions);
+    }
 
     if (comReady) CoUninitialize();
     Wh_Log(L"Stopped");
