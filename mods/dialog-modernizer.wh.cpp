@@ -295,7 +295,6 @@ you get the classic dialogs.
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <commoncontrols.h>
-#include <cpl.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <set>
@@ -3012,6 +3011,11 @@ void FollowOwnerResponse(DialogWindow& dialog) {
     dialog.ownerReleased = hung;
     Wh_Log(L"pid %u %s responding; %s its window", dialog.clientPid, hung ? L"stopped" : L"is", hung ? L"releasing" : L"owned by");
     SetWindowLongPtrW(dialog.hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(hung ? nullptr : dialog.owner));
+    // Unowned, it would get a taskbar button of its own.
+    constexpr GUID kTaskbarList = {0x56FDF344, 0xFD6D, 0x11D0, {0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90}};
+    if (auto taskbar = winrt::try_create_instance<ITaskbarList>(kTaskbarList); taskbar && SUCCEEDED(taskbar->HrInit())) {
+        taskbar->DeleteTab(dialog.hwnd);
+    }
 }
 
 bool CallerIsGone(DialogWindow& dialog) {
@@ -17120,6 +17124,9 @@ bool PumpUntil(HANDLE event, HANDLE process, DWORD timeoutMs) {
     while (!quit) {
         ULONGLONG elapsed = GetTickCount64() - start;
         if (elapsed >= timeoutMs) {
+            // A nested modal loop may have run past the timeout after the
+            // event was set.
+            signaled = WaitForSingleObject(event, 0) == WAIT_OBJECT_0;
             break;
         }
         DWORD wait = MsgWaitForMultipleObjectsEx(ARRAYSIZE(waits), waits, static_cast<DWORD>(timeoutMs - elapsed),
@@ -22217,7 +22224,15 @@ struct FolderLockGuard {
 SRWLOCK g_folderLock = SRWLOCK_INIT;
 // Not destroyed at process exit, which would release its file dialogs off
 // their threads; emptied at unload instead.
-[[clang::no_destroy]] std::map<HWND, std::shared_ptr<FolderNative>> g_folderWindows;
+[[clang::no_destroy]] std::optional<std::map<HWND, std::shared_ptr<FolderNative>>> g_folderWindowMap;
+
+// The attached dialogs, under g_folderLock; reset in ClientUninit.
+std::map<HWND, std::shared_ptr<FolderNative>>& FolderWindows() {
+    if (!g_folderWindowMap) {
+        g_folderWindowMap.emplace();
+    }
+    return *g_folderWindowMap;
+}
 std::vector<HANDLE> g_folderThreads;
 std::atomic<uint32_t> g_folderSerial{0};
 thread_local FolderNative* t_folderAction = nullptr;  // POD, never owns a window
@@ -22252,8 +22267,8 @@ struct WizardDispatch {
 
 std::shared_ptr<FolderNative> FolderNativeFor(HWND hwnd) {
     FolderLockGuard guard(g_folderLock, false);
-    auto it = g_folderWindows.find(hwnd);
-    return it == g_folderWindows.end() ? nullptr : it->second;
+    auto it = FolderWindows().find(hwnd);
+    return it == FolderWindows().end() ? nullptr : it->second;
 }
 HWND FolderDialogForNative(HWND hwnd) {
     return t_folderAction && t_folderAction->hwnd == hwnd ? t_folderAction->broker.load() : nullptr;
@@ -22562,8 +22577,8 @@ void DetachFolder(std::shared_ptr<FolderNative> const& state, bool restore) {
     }
     state->finished = true; SetEvent(state->update);
     FolderLockGuard guard(g_folderLock);
-    auto it = g_folderWindows.find(state->hwnd);
-    if (it != g_folderWindows.end() && it->second == state) g_folderWindows.erase(it);
+    auto it = FolderWindows().find(state->hwnd);
+    if (it != FolderWindows().end() && it->second == state) FolderWindows().erase(it);
 }
 
 LRESULT CALLBACK FolderCbt(int code, WPARAM wParam, LPARAM lParam) {
@@ -25782,31 +25797,65 @@ bool ReadNativeProperties(FolderNative& state,PropertyState& model) {
 }
 // A Control Panel applet's icon as it names itself to the shell: the one
 // whose name the sheet's title carries when its file holds several.
+struct AppletIconSearch {
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels;
+    LPCWSTR match = nullptr;
+    std::wstring name;
+    int checked = 0;
+};
+
+BOOL CALLBACK FindAppletIcon(HMODULE module, LPCWSTR, LPWSTR name, LONG_PTR data) {
+    auto& search = *reinterpret_cast<AppletIconSearch*>(data);
+    if (++search.checked > 64) {
+        return FALSE;
+    }
+    auto icon = static_cast<HICON>(LoadImageW(module, name, IMAGE_ICON, search.width, search.height, 0));
+    if (!icon) {
+        return TRUE;
+    }
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels;
+    bool same = IconPixels(icon, width, height, pixels) && width == search.width && height == search.height &&
+                pixels == search.pixels;
+    DestroyIcon(icon);
+    if (!same) {
+        return TRUE;
+    }
+    if (IS_INTRESOURCE(name)) {
+        search.match = name;
+    } else {
+        search.name = name;
+        search.match = search.name.c_str();
+    }
+    return FALSE;
+}
+
+// The applet's icon, at 48 px: the resource of the page's module that the
+// sheet shows in its caption. The applet itself isn't called: the shell has
+// it initialized for the open sheet.
 HICON PropertyAppletIcon(HWND page) {
     auto module = reinterpret_cast<HMODULE>(GetWindowLongPtrW(page, GWLP_HINSTANCE));
-    auto applet = module ? reinterpret_cast<APPLET_PROC>(GetProcAddress(module, "CPlApplet")) : nullptr;
     HWND sheet = GetParent(page);
-    if (!applet)
+    if (!module || !sheet) {
         return nullptr;
-    // CPL_INIT comes before any other message, as the shell sends it. No
-    // CPL_EXIT after: the applet's page is open and still needs its state.
-    if (!applet(sheet, CPL_INIT, 0, 0))
-        return nullptr;
-    LONG count = static_cast<LONG>(applet(sheet, CPL_GETCOUNT, 0, 0));
-    if (count <= 0 || count > 32)
-        return nullptr;
-    std::wstring title = PropertyRawText(sheet);
-    for (LONG i = 0; i < count; ++i) {
-        CPLINFO info{};
-        if (applet(sheet, CPL_INQUIRE, i, reinterpret_cast<LPARAM>(&info)) != 0 || !info.idIcon || info.idIcon == CPL_DYNAMIC_RES)
-            continue;
-        WCHAR name[128]{};
-        if (info.idName && info.idName != CPL_DYNAMIC_RES)
-            LoadStringW(module, static_cast<UINT>(info.idName), name, ARRAYSIZE(name));
-        if (count == 1 || (name[0] && title.find(name) != std::wstring::npos))
-            return static_cast<HICON>(LoadImageW(module, MAKEINTRESOURCEW(info.idIcon), IMAGE_ICON, 48, 48, LR_SHARED));
     }
-    return nullptr;
+    auto shown = reinterpret_cast<HICON>(SendMessageW(sheet, WM_GETICON, ICON_BIG, 0));
+    if (!shown) {
+        shown = reinterpret_cast<HICON>(GetClassLongPtrW(sheet, GCLP_HICON));
+    }
+    AppletIconSearch search;
+    if (!shown || !IconPixels(shown, search.width, search.height, search.pixels) || search.width <= 0 ||
+        search.height <= 0) {
+        return nullptr;
+    }
+    EnumResourceNamesW(module, RT_GROUP_ICON, FindAppletIcon, reinterpret_cast<LONG_PTR>(&search));
+    if (!search.match) {
+        return nullptr;
+    }
+    return static_cast<HICON>(LoadImageW(module, search.match, IMAGE_ICON, 48, 48, LR_SHARED));
 }
 // The program a page comes from, as its file describes it.
 std::wstring PropertyPageProgram(HWND page) {
@@ -26339,10 +26388,10 @@ bool AttachFilePicker(HWND hwnd,LONG_PTR style) {
     }
     state->wizardExStyle=style;state->serial=++g_folderSerial;GetWindowRect(hwnd,&state->originalRect);
     state->update=CreateEventW(nullptr,FALSE,FALSE,nullptr);if(!state->update)return false;
-    {FolderLockGuard lock(g_folderLock);g_folderWindows.emplace(hwnd,state);}
+    {FolderLockGuard lock(g_folderLock);FolderWindows().emplace(hwnd,state);}
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, FolderSubclass, 0)) {
         FolderLockGuard lock(g_folderLock);
-        g_folderWindows.erase(hwnd);
+        FolderWindows().erase(hwnd);
         return false;
     }
     auto events=winrt::make_self<NativePickerEvents>(state);
@@ -26466,8 +26515,8 @@ void AttachProperties(HWND page) {
     if(state->propertyAppId.size()>128)return;
     state->wizardExStyle=style;state->serial=++g_folderSerial;GetWindowRect(root,&state->originalRect);
     state->update=CreateEventW(nullptr,FALSE,FALSE,nullptr);if(!state->update)return;
-    {FolderLockGuard guard(g_folderLock);g_folderWindows.emplace(root,state);}
-    if(!WindhawkUtils::SetWindowSubclassFromAnyThread(root,FolderSubclass,0)) {FolderLockGuard guard(g_folderLock);g_folderWindows.erase(root);return;}
+    {FolderLockGuard guard(g_folderLock);FolderWindows().emplace(root,state);}
+    if(!WindhawkUtils::SetWindowSubclassFromAnyThread(root,FolderSubclass,0)) {FolderLockGuard guard(g_folderLock);FolderWindows().erase(root);return;}
     state->cbt=SetWindowsHookExW(WH_CBT,FolderCbt,nullptr,GetCurrentThreadId());
     OwnSetExStyle(root,(style|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW)&~WS_EX_APPWINDOW);
     if(!state->cbt||!OwnSetLayeredWindowAttributes(root,0,0,LWA_ALPHA)||!PostMessageW(root,FolderMessage(),kFolderStart,state->serial))DetachFolder(state,true);
@@ -26611,9 +26660,9 @@ void AttachFolder(HWND page) {
     state->hwnd = root; state->owner = GetWindow(root, GW_OWNER); state->serial = ++g_folderSerial;
     state->update = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!state->update) return;
-    { FolderLockGuard guard(g_folderLock); g_folderWindows.emplace(root, state); }
+    { FolderLockGuard guard(g_folderLock); FolderWindows().emplace(root, state); }
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(root, FolderSubclass, 0)) {
-        FolderLockGuard guard(g_folderLock); g_folderWindows.erase(root); return;
+        FolderLockGuard guard(g_folderLock); FolderWindows().erase(root); return;
     }
     state->cbt = SetWindowsHookExW(WH_CBT, FolderCbt, nullptr, GetCurrentThreadId());
     // Cloaked, the sheet would still sit in File Explorer's taskbar group
@@ -26645,9 +26694,9 @@ void AttachRecycleBin(HWND page) {
     state->hwnd = root; state->owner = GetWindow(root, GW_OWNER); state->serial = ++g_folderSerial;
     state->update = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!state->update) return;
-    { FolderLockGuard guard(g_folderLock); g_folderWindows.emplace(root, state); }
+    { FolderLockGuard guard(g_folderLock); FolderWindows().emplace(root, state); }
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(root, FolderSubclass, 0)) {
-        FolderLockGuard guard(g_folderLock); g_folderWindows.erase(root); return;
+        FolderLockGuard guard(g_folderLock); FolderWindows().erase(root); return;
     }
     state->cbt = SetWindowsHookExW(WH_CBT, FolderCbt, nullptr, GetCurrentThreadId());
     // Cloaked, the sheet would still sit in File Explorer's taskbar group
@@ -26681,9 +26730,9 @@ void AttachArchive(HWND page) {
     state->wizard=true;state->hwnd=root;state->pages[0]=page;state->owner=GetWindow(root,GW_OWNER);
     state->serial=++g_folderSerial;state->wizardExStyle=style;GetWindowRect(root,&state->originalRect);
     state->update=CreateEventW(nullptr,FALSE,FALSE,nullptr);if (!state->update) return;
-    { FolderLockGuard guard(g_folderLock);g_folderWindows.emplace(root,state); }
+    { FolderLockGuard guard(g_folderLock);FolderWindows().emplace(root,state); }
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(root,FolderSubclass,0)) {
-        FolderLockGuard guard(g_folderLock);g_folderWindows.erase(root);return;
+        FolderLockGuard guard(g_folderLock);FolderWindows().erase(root);return;
     }
     state->cbt=SetWindowsHookExW(WH_CBT,FolderCbt,nullptr,GetCurrentThreadId());
     OwnSetExStyle(root,(style|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW)&~WS_EX_APPWINDOW);
@@ -26715,9 +26764,9 @@ void AttachShortcut(HWND page) {
     state->shortcutHeadings[1]=FolderResourceString(L"appwiz.cpl",2203);
     GetWindowRect(root,&state->originalRect);
     state->update=CreateEventW(nullptr,FALSE,FALSE,nullptr);if (!state->update) return;
-    {FolderLockGuard guard(g_folderLock);g_folderWindows.emplace(root,state);}
+    {FolderLockGuard guard(g_folderLock);FolderWindows().emplace(root,state);}
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(root,FolderSubclass,0)) {
-        FolderLockGuard guard(g_folderLock);g_folderWindows.erase(root);return;
+        FolderLockGuard guard(g_folderLock);FolderWindows().erase(root);return;
     }
     state->cbt=SetWindowsHookExW(WH_CBT,FolderCbt,nullptr,GetCurrentThreadId());
     OwnSetExStyle(root,(style|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW)&~WS_EX_APPWINDOW);
@@ -26754,11 +26803,11 @@ void AttachFind(HWND dialog, bool startedLayered, int what = kFindWhat) {
         return;
     {
         FolderLockGuard guard(g_folderLock);
-        g_folderWindows.emplace(dialog, state);
+        FolderWindows().emplace(dialog, state);
     }
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(dialog, FolderSubclass, 0)) {
         FolderLockGuard guard(g_folderLock);
-        g_folderWindows.erase(dialog);
+        FolderWindows().erase(dialog);
         return;
     }
     state->cbt = SetWindowsHookExW(WH_CBT, FolderCbt, nullptr, GetCurrentThreadId());
@@ -26796,9 +26845,9 @@ void AttachBluetooth(HWND page) {
     state->owner=GetWindow(root,GW_OWNER);state->serial=++g_folderSerial;state->wizardExStyle=style;
     GetWindowRect(root,&state->originalRect);
     state->update=CreateEventW(nullptr,FALSE,FALSE,nullptr);if (!state->update) return;
-    {FolderLockGuard guard(g_folderLock);g_folderWindows.emplace(root,state);}
+    {FolderLockGuard guard(g_folderLock);FolderWindows().emplace(root,state);}
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(root,FolderSubclass,0)) {
-        FolderLockGuard guard(g_folderLock);g_folderWindows.erase(root);return;
+        FolderLockGuard guard(g_folderLock);FolderWindows().erase(root);return;
     }
     state->cbt=SetWindowsHookExW(WH_CBT,FolderCbt,nullptr,GetCurrentThreadId());
     OwnSetExStyle(root,(style|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW)&~WS_EX_APPWINDOW);
@@ -27076,7 +27125,7 @@ void RestoreFolderWindows(bool onlyDisabled = false) {
     std::vector<std::shared_ptr<FolderNative>> windows;
     {
         FolderLockGuard guard(g_folderLock, false);
-        for (auto const& [hwnd, state] : g_folderWindows) {
+        for (auto const& [hwnd, state] : FolderWindows()) {
             if (!onlyDisabled || !NativeDialogEnabled(*state)) windows.push_back(state);
         }
     }
@@ -27123,8 +27172,8 @@ NativeHiding HiddenNative(HWND hwnd) {
         return NativeHiding::Layered;
     }
     if (TryAcquireSRWLockShared(&g_folderLock)) {
-        auto it = g_folderWindows.find(hwnd);
-        if (it != g_folderWindows.end() && !it->second->detached) {
+        auto it = FolderWindows().find(hwnd);
+        if (it != FolderWindows().end() && !it->second->detached) {
             auto const& state = *it->second;
             hiding = state.wizard || state.properties || state.picker || state.find ? NativeHiding::Layered : NativeHiding::Cloaked;
         }
@@ -27424,7 +27473,7 @@ void ClientUninit() {
     JoinFolderThreads();
     {
         FolderLockGuard guard(g_folderLock);
-        g_folderWindows.clear();
+        g_folderWindowMap.reset();
     }
     if (g_standInClassRegistered) {
         UnregisterClassW(kStandInClassName, reinterpret_cast<HINSTANCE>(&__ImageBase));
