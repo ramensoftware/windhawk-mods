@@ -7,6 +7,7 @@
 // @github          https://github.com/TomberWolf
 // @include         explorer.exe
 // @license         MIT
+// @architecture    x86-64
 // @compilerOptions -luser32 -lgdi32 -ldwmapi -ladvapi32 -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid
 // ==/WindhawkMod==
 
@@ -23,6 +24,9 @@ Win+Ctrl+Alt+S to open it, a shortcut which can be changed in the settings
 here in Windhawk. Win+Ctrl+Alt+R adds the window under the mouse pointer as a
 new app, which can be changed in the settings window.
 
+|![Image](https://raw.githubusercontent.com/TomberWolf/assets/refs/heads/main/windhawk-mods/per-app-themes/settings-app.png  "App Settings") | ![Image](https://raw.githubusercontent.com/TomberWolf/assets/refs/heads/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif  "Taskbar Change On Click") |
+|--|--|
+
 * "Inherit" (apps only) uses the global value. The taskbar theme is set per app
   only.
 * "Default" means the mod does not touch this property.
@@ -32,7 +36,12 @@ new app, which can be changed in the settings window.
   the app is maximized or in full screen, for example for video players.
 * Apps drawing their own title bar may ignore title bar, color and backdrop.
 * The appearance of elevated (administrator) windows can't be changed.
-* Everything is reset when the mod is disabled.
+* Window attributes are reset when the mod is disabled.
+* The taskbar theme is written to the registry, because Windows offers no other
+  way. It is restored when the app loses the focus, when the mod is disabled and
+  when you sign out. After a crash it is restored the next time the mod runs.
+
+Requires Windows 11 (22H2 or later for the backdrop effect).
 */
 // ==/WindhawkModReadme==
 
@@ -70,14 +79,17 @@ new app, which can be changed in the settings window.
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Shapes.h>
 
 #include <windows.h>
 #include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 #include <dwmapi.h>
 #include <objbase.h>
 #include <propsys.h>
+#include <sddl.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
@@ -98,7 +110,7 @@ constexpr PCWSTR kPersonalize =
 enum { kTitleBar, kBackdrop, kCorners, kTaskbar, kFields };
 const std::vector<PCWSTR> kOptions[kFields] = {
     {L"Default", L"System", L"Light", L"Dark"},
-    {L"Default", L"None", L"Mica", L"Acrylic", L"Tabbed"},
+    {L"Default", L"None", L"Mica", L"Acrylic", L"Mica Alt"},
     {L"Default", L"Square", L"Rounded", L"Rounded small"},
     {L"Default", L"Light", L"Dark"}};
 
@@ -116,6 +128,7 @@ Rule g_global = {L"*", {0, 0, 0, 0}, L"none", 0};
 std::vector<Rule> g_rules;
 int g_taskbarDelay;
 DWORD g_hotkey, g_openHotkey;
+bool g_shortcutTaken[2];  // Add, open: already used by another app.
 std::map<HWND, std::map<DWORD, DWORD>> g_originals;
 UINT_PTR g_timer;
 
@@ -130,7 +143,7 @@ constexpr UINT kReloadMessage = WM_APP + 1;
 constexpr UINT kRebuildMessage = WM_APP + 2;
 constexpr UINT kReloadMessageNoShow = WM_APP + 3;
 constexpr UINT kOpenMessage = WM_APP + 4;
-constexpr UINT kOpenShortcutsMessage = WM_APP + 5;
+constexpr UINT kRecordedMessage = WM_APP + 5;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Shortcut recorder
@@ -139,15 +152,12 @@ HHOOK g_keyHook;
 PCWSTR g_recording;  // Storage name of the shortcut being recorded.
 UINT g_recordMods;
 
-// Stored as modifiers in the high word and the key in the low word. A plain key
-// is a value of an older version and means Win+Ctrl+Alt.
-DWORD ReadShortcut(PCWSTR name, wchar_t fallback) {
-    DWORD value = Wh_GetIntValue(name, fallback);
-    if (value && !HIWORD(value)) {
-        value |= (MOD_WIN | MOD_CONTROL | MOD_ALT) << 16;
-    }
-    return value;
+// Stored as modifiers in the high word and the key in the low word.
+DWORD ReadShortcut(PCWSTR name, DWORD fallback) {
+    return Wh_GetIntValue(name, fallback);
 }
+
+const DWORD kDefaultAddKey = MAKELONG(L'R', MOD_WIN | MOD_CONTROL | MOD_ALT);
 
 std::wstring ShortcutText(DWORD value, PCWSTR off) {
     if (!LOWORD(value)) return off;
@@ -190,13 +200,14 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
         // Shift alone isn't enough, it would take over normal typing.
         bool usable = g_recordMods & (MOD_WIN | MOD_CONTROL | MOD_ALT);
         if (key == VK_ESCAPE || key == VK_BACK || usable) {
-            if (key == VK_BACK) Wh_SetIntValue(g_recording, 0);
-            else if (key != VK_ESCAPE) {
-                Wh_SetIntValue(g_recording, MAKELONG(key, g_recordMods));
-            }
-            PostMessageW(g_control, kReloadMessage, 0, 0);
-            PostMessageW(g_control, kRebuildMessage, 0, 0);
-            g_recording = nullptr;  // Unhooked by the reload.
+            // The value is stored by the control window, the hook has to be
+            // fast. -1 means that nothing is stored.
+            WPARAM value = key == VK_ESCAPE ? (WPARAM)-1
+                           : key == VK_BACK ? 0
+                                            : MAKELONG(key, g_recordMods);
+            PostMessageW(g_control, kRecordedMessage, value,
+                         (LPARAM)g_recording);
+            g_recording = nullptr;  // Unhooked by the message.
         }
     }
     return 1;
@@ -217,18 +228,14 @@ bool RuleFromString(const std::wstring& s, Rule* r) {
         if (c == L'\t') parts.emplace_back();
         else parts.back() += c;
     }
-    // Older versions stored no value for the last field.
-    if ((parts.size() != kFields + 2 && parts.size() != kFields + 3) ||
-        parts[0].empty()) {
-        return false;
-    }
+    if (parts.size() != kFields + 3 || parts[0].empty()) return false;
     r->match = parts[0];
     for (int i = 0; i < kFields; i++) {
         int v = _wtoi(parts[i + 1].c_str());
         r->values[i] = v >= -1 && v < (int)kOptions[i].size() ? v : -1;
     }
     r->color = parts[kFields + 1];
-    r->maxOnly = parts.size() > kFields + 2 ? _wtoi(parts[kFields + 2].c_str()) : -1;
+    r->maxOnly = _wtoi(parts[kFields + 2].c_str());
     if (r->maxOnly < -1 || r->maxOnly > 1) r->maxOnly = -1;
     return true;
 }
@@ -399,7 +406,7 @@ void LoadSettings() {
     }
     Wh_FreeStringSetting(text);
     g_openHotkey = MAKELONG(key, modifiers);
-    g_hotkey = ReadShortcut(L"addKey", L'R');
+    g_hotkey = ReadShortcut(L"addKey", kDefaultAddKey);
     g_taskbarDelay = Wh_GetIntValue(L"taskbarDelay", 300);
 }
 
@@ -539,22 +546,70 @@ void ApplyWindow(HWND hwnd) {
     SetAttr(hwnd, kAttrText, hasColor ? &text : nullptr, kColorDefault);
 }
 
-void WriteTaskbarTheme(DWORD light) {
-    if (ReadTheme(L"SystemUsesLightTheme") == light) return;
-    RegSetKeyValueW(HKEY_CURRENT_USER, kPersonalize, L"SystemUsesLightTheme",
-                    REG_DWORD, &light, sizeof(light));
+// The saved values are stored per user, as the storage of a mod is shared by all
+// sessions on the machine.
+std::wstring StorageName(PCWSTR base) {
+    static std::wstring sid;
+    if (sid.empty()) {
+        HANDLE token = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            BYTE buffer[256];
+            DWORD size = sizeof(buffer);
+            PWSTR text = nullptr;
+            if (GetTokenInformation(token, TokenUser, buffer, size, &size) &&
+                ConvertSidToStringSidW(((TOKEN_USER*)buffer)->User.Sid,
+                                       &text)) {
+                sid = text;
+                LocalFree(text);
+            }
+            CloseHandle(token);
+        }
+        if (sid.empty()) sid = L"user";
+    }
+    return std::wstring(base) + L"_" + sid;
+}
+
+enum BroadcastMode { kNoBroadcast, kAsyncBroadcast, kSyncBroadcast };
+
+void Broadcast() {
     SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
                         (LPARAM)L"ImmersiveColorSet", SMTO_ABORTIFHUNG, 200,
                         nullptr);
 }
 
-// The original value is stored persistently, so that it survives a crash.
-void RestoreTaskbar() {
-    int original = Wh_GetIntValue(L"originalTheme", -1);
-    if (original >= 0) {
-        WriteTaskbarTheme(original);
-        Wh_DeleteValue(L"originalTheme");
+DWORD WINAPI BroadcastThread(void*) {
+    Broadcast();
+    return 0;
+}
+
+// Slow windows must not block the settings window, so this runs on a thread.
+void WriteTaskbarTheme(DWORD light, BroadcastMode mode) {
+    if (ReadTheme(L"SystemUsesLightTheme") == light) return;
+    RegSetKeyValueW(HKEY_CURRENT_USER, kPersonalize, L"SystemUsesLightTheme",
+                    REG_DWORD, &light, sizeof(light));
+    if (mode == kSyncBroadcast) {
+        Broadcast();
+    } else if (mode == kAsyncBroadcast) {
+        if (HANDLE thread = CreateThread(nullptr, 0, BroadcastThread, nullptr, 0,
+                                         nullptr)) {
+            CloseHandle(thread);
+        }
     }
+}
+
+// The original value is stored persistently, so that it survives a crash. It is
+// only written back if nothing else has changed the value in the meantime.
+void RestoreTaskbar(BroadcastMode mode = kAsyncBroadcast) {
+    std::wstring original = StorageName(L"originalTheme");
+    std::wstring applied = StorageName(L"appliedTheme");
+    int value = Wh_GetIntValue(original.c_str(), -1);
+    if (value < 0) return;
+    int ours = Wh_GetIntValue(applied.c_str(), -1);
+    if (ours < 0 || (int)ReadTheme(L"SystemUsesLightTheme") == ours) {
+        WriteTaskbarTheme(value, mode);
+    }
+    Wh_DeleteValue(original.c_str());
+    Wh_DeleteValue(applied.c_str());
 }
 
 bool IsMaximizedOrFullscreen(HWND hwnd) {
@@ -573,6 +628,24 @@ bool IsMaximizedOrFullscreen(HWND hwnd) {
 
 HWND g_watchedWindow;  // Focused window whose size decides the taskbar.
 bool g_watchedMaximized;
+HWINEVENTHOOK g_locationHook;
+
+void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
+                           LONG idChild, DWORD, DWORD);
+
+// Location events are frequent, so they are only listened to for this window.
+void WatchWindow(HWND hwnd) {
+    if (hwnd == g_watchedWindow && (g_locationHook || !hwnd)) return;
+    if (g_locationHook) UnhookWinEvent(g_locationHook);
+    g_locationHook = nullptr;
+    g_watchedWindow = hwnd;
+    if (!hwnd) return;
+    DWORD pid = 0;
+    DWORD tid = GetWindowThreadProcessId(hwnd, &pid);
+    g_locationHook =
+        SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
+                        nullptr, WinEventProc, pid, tid, WINEVENT_OUTOFCONTEXT);
+}
 
 void UpdateTaskbar() {
     HWND hwnd = GetForegroundWindow();
@@ -597,7 +670,7 @@ void UpdateTaskbar() {
 
     Rule style = EffectiveStyle(hwnd);
     int theme = style.values[kTaskbar];
-    g_watchedWindow = theme && style.maxOnly == 1 ? hwnd : nullptr;
+    WatchWindow(theme && style.maxOnly == 1 ? hwnd : nullptr);
     if (g_watchedWindow) {
         g_watchedMaximized = IsMaximizedOrFullscreen(hwnd);
         if (!g_watchedMaximized) theme = 0;
@@ -606,10 +679,12 @@ void UpdateTaskbar() {
         RestoreTaskbar();
         return;
     }
-    if (Wh_GetIntValue(L"originalTheme", -1) < 0) {
-        Wh_SetIntValue(L"originalTheme", ReadTheme(L"SystemUsesLightTheme"));
+    std::wstring original = StorageName(L"originalTheme");
+    if (Wh_GetIntValue(original.c_str(), -1) < 0) {
+        Wh_SetIntValue(original.c_str(), ReadTheme(L"SystemUsesLightTheme"));
     }
-    WriteTaskbarTheme(theme == 1);
+    Wh_SetIntValue(StorageName(L"appliedTheme").c_str(), theme == 1);
+    WriteTaskbarTheme(theme == 1, kAsyncBroadcast);
 }
 
 // A timer callback also works while a menu or dialog runs its own loop.
@@ -659,7 +734,7 @@ void RestoreAll() {
         }
     }
     g_originals.clear();
-    RestoreTaskbar();
+    RestoreTaskbar(kSyncBroadcast);
 }
 
 void Commit() {
@@ -674,6 +749,7 @@ void Commit() {
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxc = winrt::Windows::UI::Xaml::Controls;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
+namespace wuxs = winrt::Windows::UI::Xaml::Shapes;
 namespace wuxh = winrt::Windows::UI::Xaml::Hosting;
 using winrt::Windows::UI::Color;
 
@@ -685,8 +761,8 @@ enum Str {
     sLook, sTitleBar, sTitleBarInfo, sColor, sColorInfo, sBackdrop,
     sBackdropInfo, sCorners, sCornersInfo, sTaskbarHead, sTaskbar, sTaskbarInfo, sMaxOnly, sMaxOnlyInfo,
     sRemove, sInherit, sDefault, sSystem, sLight, sDark, sNone, sSquare,
-    sRounded, sSmall, sCustom, sTheme, sMaterial, sSolid, sLanguage, sAuto,
-    sOpenKey, sAddKey, sKeyInfo, sOpenInfo, sOff, sPress, sBehavior, sDelay, sDelayInfo, sAdd, sCount
+    sRounded, sSmall, sCustom, sTheme, sMaterial, sSolid, sLanguage,
+    sOpenKey, sAddKey, sKeyInfo, sOpenInfo, sOff, sPress, sBehavior, sDelay, sDelayInfo, sAdd, sInUse, sAcrylic, sRecordHelp, sCount
 };
 
 struct Tr {
@@ -698,7 +774,7 @@ constexpr Tr kStrings[sCount] = {
     {L"Appearance", L"Darstellung", L"Apparence", L"Apariencia", L"Aspetto"},
     {L"Shortcuts", L"Tastenkürzel", L"Raccourcis", L"Atajos", L"Scorciatoie"},
     {L"Rules", L"Regeln", L"Règles", L"Reglas", L"Regole"},
-    {L"This window", L"Dieses Fenster", L"Cette fenêtre", L"Esta ventana", L"Questa finestra"},
+    {L"Settings window", L"Konfigurationsfenster", L"Fenêtre de configuration", L"Ventana de configuración", L"Finestra di configurazione"},
     {L"Applies to every app without its own value.", L"Gilt für jede App ohne eigenen Wert.", L"S’applique à toute application sans valeur propre.", L"Se aplica a toda aplicación sin valor propio.", L"Vale per ogni app senza un valore proprio."},
     {L"Apps with their own settings.", L"Apps mit eigenen Einstellungen.", L"Applications avec leurs propres réglages.", L"Aplicaciones con ajustes propios.", L"App con impostazioni proprie."},
     {L"Your apps", L"Deine Apps", L"Vos applications", L"Tus aplicaciones", L"Le tue app"},
@@ -716,18 +792,18 @@ constexpr Tr kStrings[sCount] = {
     {L"Executable name or window class", L"Name der Programmdatei oder Fensterklasse", L"Nom de l’exécutable ou classe de fenêtre", L"Nombre del ejecutable o clase de ventana", L"Nome dell’eseguibile o classe di finestra"},
     {L"Window", L"Fenster", L"Fenêtre", L"Ventana", L"Finestra"},
     {L"Title bar", L"Titelleiste", L"Barre de titre", L"Barra de título", L"Barra del titolo"},
-    {L"Light or dark title bar", L"Helle oder dunkle Titelleiste", L"Barre de titre claire ou sombre", L"Barra de título clara u oscura", L"Barra del titolo chiara o scura"},
+    {L"Display mode of the title bar", L"Anzeigemodus der Titelleiste", L"Mode d’affichage de la barre de titre", L"Modo de visualización de la barra de título", L"Modalità di visualizzazione della barra del titolo"},
     {L"Title bar color", L"Titelleistenfarbe", L"Couleur de la barre de titre", L"Color de la barra de título", L"Colore della barra del titolo"},
-    {L"A custom color covers the backdrop", L"Eine eigene Farbe überdeckt den Hintergrundeffekt", L"Une couleur personnalisée masque l’effet", L"Un color propio tapa el efecto", L"Un colore personalizzato copre l’effetto"},
-    {L"Backdrop", L"Hintergrundeffekt", L"Effet d’arrière-plan", L"Efecto de fondo", L"Effetto di sfondo"},
-    {L"Material of the title bar", L"Material der Titelleiste", L"Matériau de la barre de titre", L"Material de la barra de título", L"Materiale della barra del titolo"},
+    {L"Custom color for the title bar", L"Benutzerdefinierte Farbe für die Titelleiste", L"Couleur personnalisée pour la barre de titre", L"Color personalizado para la barra de título", L"Colore personalizzato per la barra del titolo"},
+    {L"Transparency effect", L"Transparenzeffekt", L"Effet de transparence", L"Efecto de transparencia", L"Effetto di trasparenza"},
+    {L"Transparency effect of the window surface", L"Transparenzeffekt der Fensterfläche", L"Effet de transparence de la surface de la fenêtre", L"Efecto de transparencia de la superficie de la ventana", L"Effetto di trasparenza della superficie della finestra"},
     {L"Corners", L"Ecken", L"Coins", L"Esquinas", L"Angoli"},
-    {L"Maximized windows are always square", L"Maximierte Fenster sind immer eckig", L"Les fenêtres agrandies restent carrées", L"Las ventanas maximizadas son rectas", L"Le finestre ingrandite restano squadrate"},
+    {L"Appearance of the window corners", L"Erscheinungsbild der Fensterecken", L"Apparence des coins de la fenêtre", L"Aspecto de las esquinas de la ventana", L"Aspetto degli angoli della finestra"},
     {L"Taskbar", L"Taskleiste", L"Barre des tâches", L"Barra de tareas", L"Barra delle applicazioni"},
-    {L"Taskbar theme", L"Taskleisten-Design", L"Thème de la barre des tâches", L"Tema de la barra de tareas", L"Tema della barra delle applicazioni"},
+    {L"Mode", L"Modus", L"Mode", L"Modo", L"Modalità"},
     {L"Follows the focused window", L"Folgt dem Fenster im Fokus", L"Suit la fenêtre active", L"Sigue a la ventana activa", L"Segue la finestra attiva"},
     {L"Only when maximized", L"Nur wenn maximiert", L"Uniquement si agrandie", L"Solo si está maximizada", L"Solo se ingrandita"},
-    {L"Also applies to full screen windows", L"Gilt auch für Vollbildfenster", L"Valable aussi en plein écran", L"También a pantalla completa", L"Vale anche a schermo intero"},
+    {L"Maximized and full screen windows", L"Maximierte und Vollbildfenster", L"Fenêtres agrandies et en plein écran", L"Ventanas maximizadas y a pantalla completa", L"Finestre ingrandite e a schermo intero"},
     {L"Remove app", L"App entfernen", L"Supprimer l’application", L"Eliminar aplicación", L"Rimuovi app"},
     {L"Inherit", L"Vererben", L"Hériter", L"Heredar", L"Eredita"},
     {L"Default", L"Standard", L"Par défaut", L"Predeterminado", L"Predefinito"},
@@ -736,24 +812,26 @@ constexpr Tr kStrings[sCount] = {
     {L"Dark", L"Dunkel", L"Sombre", L"Oscuro", L"Scuro"},
     {L"None", L"Keine", L"Aucun", L"Ninguno", L"Nessuno"},
     {L"Square", L"Eckig", L"Carrés", L"Rectas", L"Squadrati"},
-    {L"Rounded", L"Rund", L"Arrondis", L"Redondeadas", L"Arrotondati"},
-    {L"Rounded small", L"Leicht rund", L"Peu arrondis", L"Poco redondeadas", L"Poco arrotondati"},
-    {L"Custom", L"Eigene", L"Personnalisée", L"Personalizado", L"Personalizzato"},
-    {L"Theme", L"Design", L"Thème", L"Tema", L"Tema"},
-    {L"Material", L"Fenstermaterial", L"Matériau", L"Material", L"Materiale"},
+    {L"Rounded", L"Abgerundet", L"Arrondis", L"Redondeadas", L"Arrotondati"},
+    {L"Less rounded", L"Weniger abgerundet", L"Moins arrondis", L"Menos redondeadas", L"Meno arrotondati"},
+    {L"Custom", L"Benutzerdefiniert", L"Personnalisée", L"Personalizado", L"Personalizzato"},
+    {L"Mode", L"Modus", L"Mode", L"Modo", L"Modalità"},
+    {L"Transparency effect", L"Transparenzeffekt", L"Effet de transparence", L"Efecto de transparencia", L"Effetto di trasparenza"},
     {L"Solid", L"Einfarbig", L"Uni", L"Sólido", L"Tinta unita"},
     {L"Language", L"Sprache", L"Langue", L"Idioma", L"Lingua"},
-    {L"Automatic", L"Automatisch", L"Automatique", L"Automático", L"Automatico"},
-    {L"Open this window", L"Dieses Fenster öffnen", L"Ouvrir cette fenêtre", L"Abrir esta ventana", L"Apri questa finestra"},
-    {L"Add the window under the mouse", L"Fenster unter der Maus hinzufügen", L"Ajouter la fenêtre sous la souris", L"Añadir la ventana bajo el ratón", L"Aggiungi la finestra sotto il mouse"},
-    {L"Click, then press the shortcut. Esc cancels, Backspace disables.", L"Anklicken und Kombination drücken. Esc bricht ab, Rücktaste schaltet aus.", L"Cliquez puis appuyez. Échap annule, Retour arrière désactive.", L"Haz clic y pulsa. Esc cancela, Retroceso desactiva.", L"Fai clic e premi. Esc annulla, Backspace disattiva."},
-    {L"Set in the settings of this mod in Windhawk", L"In den Einstellungen dieser Mod in Windhawk festlegen", L"À définir dans les paramètres de ce mod dans Windhawk", L"Se define en los ajustes de este mod en Windhawk", L"Si imposta nelle impostazioni di questa mod in Windhawk"},
+    {L"Open the settings window", L"Konfigurationsfenster öffnen", L"Ouvrir la fenêtre de configuration", L"Abrir la ventana de configuración", L"Apri la finestra di configurazione"},
+    {L"Add the window under the mouse pointer", L"Fenster unter dem Mauszeiger hinzufügen", L"Ajouter la fenêtre sous le pointeur de la souris", L"Añadir la ventana bajo el puntero del ratón", L"Aggiungi la finestra sotto il puntatore del mouse"},
+    {L"Adds the window under the mouse pointer", L"Fügt das Fenster hinzu, das sich unter dem Mauszeiger befindet", L"Ajoute la fenêtre située sous le pointeur de la souris", L"Añade la ventana que está bajo el puntero del ratón", L"Aggiunge la finestra che si trova sotto il puntatore del mouse"},
+    {L"Set in the mod settings in Windhawk.", L"Wird in den Mod-Einstellungen in Windhawk festgelegt.", L"Défini dans les paramètres du mod dans Windhawk.", L"Se define en los ajustes del mod en Windhawk.", L"Si imposta nelle impostazioni della mod in Windhawk."},
     {L"Off", L"Aus", L"Désactivé", L"Desactivado", L"Disattivato"},
     {L"Press keys …", L"Tasten drücken …", L"Appuyez …", L"Pulsa las teclas …", L"Premi i tasti …"},
     {L"Behavior", L"Verhalten", L"Comportement", L"Comportamiento", L"Comportamento"},
     {L"Taskbar switch delay", L"Umschaltverzögerung der Taskleiste", L"Délai de changement de la barre", L"Retardo de la barra de tareas", L"Ritardo della barra"},
-    {L"Avoids flicker when switching windows quickly", L"Verhindert Flackern beim schnellen Fensterwechsel", L"Évite le scintillement", L"Evita parpadeos", L"Evita lo sfarfallio"},
-    {L"Add", L"Hinzufügen", L"Ajouter", L"Añadir", L"Aggiungi"}};
+    {L"Allows a smooth transition when switching windows quickly", L"Ermöglicht sanften Übergang bei schnellem Fensterwechsel", L"Permet une transition fluide lors d’un changement rapide de fenêtre", L"Permite una transición suave al cambiar rápidamente de ventana", L"Consente una transizione fluida durante un rapido cambio di finestra"},
+    {L"Add", L"Hinzufügen", L"Ajouter", L"Añadir", L"Aggiungi"},
+    {L"Already used by another app", L"Bereits von einer anderen App belegt", L"Déjà utilisé par une autre application", L"Ya lo usa otra aplicación", L"Già usato da un’altra app"},
+    {L"Acrylic", L"Acryl", L"Acrylique", L"Acrílico", L"Acrilico"},
+    {L"Click, then press the shortcut. Esc cancels, Backspace disables.", L"Anklicken und Kombination drücken. Esc bricht ab, Rücktaste schaltet aus.", L"Cliquez puis appuyez. Échap annule, Retour arrière désactive.", L"Haz clic y pulsa. Esc cancela, Retroceso desactiva.", L"Fai clic e premi. Esc annulla, Backspace disattiva."}};
 
 constexpr int kAppearancePage = -2, kAppsPage = -3, kShortcutsPage = -4;
 constexpr UINT_PTR kPickTimer = 7;
@@ -765,7 +843,11 @@ wuxc::TextBox g_matchBox{nullptr};
 wuxc::TextBlock g_pageTitle{nullptr};
 winrt::Windows::UI::Composition::SpriteVisual g_sprite{nullptr};
 
-PCWSTR T(int id) {
+int g_uiLang;
+bool g_uiDark;
+
+// Read once per build of the window, not for every text and color.
+void RefreshUiSettings() {
     int lang = Wh_GetIntValue(L"uiLanguage", 0) - 1;
     if (lang < 0 || lang > 4) {
         WORD id16 = PRIMARYLANGID(GetUserDefaultUILanguage());
@@ -775,12 +857,17 @@ PCWSTR T(int id) {
                : id16 == LANG_ITALIAN ? 4
                                       : 0;
     }
-    return kStrings[id].text[lang];
+    g_uiLang = lang;
+    int theme = Wh_GetIntValue(L"uiTheme", 0);
+    g_uiDark = theme ? theme == 2 : !ReadTheme(L"AppsUseLightTheme");
+}
+
+PCWSTR T(int id) {
+    return kStrings[id].text[g_uiLang];
 }
 
 bool UiDark() {
-    int theme = Wh_GetIntValue(L"uiTheme", 0);
-    return theme ? theme == 2 : !ReadTheme(L"AppsUseLightTheme");
+    return g_uiDark;
 }
 
 wuxm::SolidColorBrush Brush(BYTE a, BYTE r, BYTE g, BYTE b) {
@@ -1178,6 +1265,59 @@ wuxc::Button Dropdown(const std::vector<std::wstring>& labels, int selected,
     return button;
 }
 
+// A stroked or filled path, for the icons which Segoe Fluent Icons doesn't have.
+wuxs::Path PathShape(const std::wstring& data, bool fill) {
+    std::wstring xaml =
+        L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+        L"Data='" + data + L"' StrokeThickness='1.3' StrokeStartLineCap='Round' "
+        L"StrokeEndLineCap='Round' StrokeLineJoin='Round'/>";
+    auto path = wux::Markup::XamlReader::Load(winrt::hstring{xaml})
+                    .as<wuxs::Path>();
+    wuxm::SolidColorBrush ink = Shade(228);
+    if (fill) path.Fill(ink);
+    path.Stroke(ink);
+    return path;
+}
+
+// Paint Brush and Cursor Click of the Fluent UI System Icons (20 px, regular),
+// Copyright (c) 2020 Microsoft Corporation, MIT License:
+// https://github.com/microsoft/fluentui-system-icons/blob/main/LICENSE
+constexpr PCWSTR kPaintBrushIcon = L"M5.5 1.99902C5.22386 1.99902 5 2.22288 5 2.49902L5.00002 11.0034C5.00002 12.1079 5.89545 13.0034 7.00002 13.0034H8.00411V16.0007C8.00411 17.1053 8.89954 18.0007 10.0041 18.0007C11.1087 18.0007 12.0041 17.1053 12.0041 16.0007V13.0034H13C14.1046 13.0034 15 12.1079 15 11.0034V9.50339L15 9.49897V2.49902C15 2.22288 14.7761 1.99902 14.5 1.99902H5.5ZM6.00002 10.0034H14V11.0034C14 11.5557 13.5523 12.0034 13 12.0034H11.5041C11.228 12.0034 11.0041 12.2272 11.0041 12.5034V16.0007C11.0041 16.553 10.5564 17.0007 10.0041 17.0007C9.45183 17.0007 9.00411 16.553 9.00411 16.0007V12.5034C9.00411 12.2272 8.78026 12.0034 8.50411 12.0034H7.00002C6.44773 12.0034 6.00002 11.5557 6.00002 11.0034V10.0034ZM14 9.00339H6V2.99902H10V4.49902C10 4.77517 10.2239 4.99902 10.5 4.99902C10.7761 4.99902 11 4.77517 11 4.49902V2.99902H12V5.50122C12 5.77736 12.2239 6.00122 12.5 6.00122C12.7761 6.00122 13 5.77736 13 5.50122V2.99902H14V9.00339Z";
+constexpr PCWSTR kCursorHoverIcon = L"M 2 7.75 A 2.75 2.75 0 0 1 4.75 5 L 23.25 5 A 2.75 2.75 0 0 1 26 7.75 L 26 19.25 A 2.75 2.75 0 0 1 23.25 22 L 23.177 22 A 1.75 1.75 0 0 0 22.937 20.5 L 23.25 20.5 C 23.94 20.5 24.5 19.94 24.5 19.25 L 24.5 7.75 C 24.5 7.06 23.94 6.5 23.25 6.5 L 4.75 6.5 C 4.06 6.5 3.5 7.06 3.5 7.75 L 3.5 19.25 C 3.5 19.94 4.06 20.5 4.75 20.5 L 10.75 20.5 L 10.75 22 L 4.75 22 A 2.75 2.75 0 0 1 2 19.25 Z M 13.03 11.97 A 0.75 0.75 0 0 0 11.75 12.5 L 11.75 25.25 A 0.75 0.75 0 0 0 13.076 25.73 L 16.469 21.659 A 0.25 0.25 0 0 1 16.696 21.571 L 21.394 22.242 A 0.75 0.75 0 0 0 22.03 20.97 Z M 13.25 23.178 L 13.25 14.311 L 19.379 20.439 L 16.909 20.087 A 1.75 1.75 0 0 0 15.317 20.698 Z";  // 28 px grid
+
+// The filled shape of such an icon, scaled from its grid (20 px, or 28 px for
+// larger icons) to 18 px.
+wux::FrameworkElement FluentPath(PCWSTR data, double grid = 20) {
+    std::wstring xaml =
+        L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+        L"Data='F1 " + std::wstring(data) + L"'/>";
+    auto path = wux::Markup::XamlReader::Load(winrt::hstring{xaml})
+                    .as<wuxs::Path>();
+    path.Fill(Shade(228));
+    wuxc::Canvas canvas;
+    canvas.Width(grid);
+    canvas.Height(grid);
+    canvas.Children().Append(path);
+    wuxc::Viewbox box;
+    box.Width(18);
+    box.Height(18);
+    box.Child(canvas);
+    return box;
+}
+
+// "corner": the outline of a rounded corner.
+wux::FrameworkElement MakeIcon(PCWSTR glyph, double size) {
+    if (wcscmp(glyph, L"corner") == 0) {
+        wuxs::Path corner = PathShape(L"M 3,16 L 3,9 A 6,6 0 0 1 9,3 L 16,3", false);
+        corner.Width(18);
+        corner.Height(18);
+        return corner;
+    }
+    if (wcscmp(glyph, L"pick") == 0) return FluentPath(kCursorHoverIcon, 28);
+    if (wcscmp(glyph, L"brush") == 0) return FluentPath(kPaintBrushIcon);
+    return Glyph(glyph, size);
+}
+
 // Class names have no extension, show them with a different icon.
 PCWSTR RuleGlyph(const std::wstring& match) {
     return match.find(L'.') == std::wstring::npos ? L"\uE737" : L"\uECAA";
@@ -1272,8 +1412,9 @@ wuxc::Grid RowContent(PCWSTR glyph, const std::wstring& title,
     }
     grid.MinHeight(48);
 
-    wuxc::FontIcon icon = Glyph(glyph, 18);
+    wux::FrameworkElement icon = MakeIcon(glyph, 18);
     icon.Margin({0, 0, 16, 0});
+    icon.VerticalAlignment(wux::VerticalAlignment::Center);
     grid.Children().Append(icon);
 
     wuxc::StackPanel text;
@@ -1479,25 +1620,75 @@ wux::FrameworkElement ColorControl() {
     return row;
 }
 
-// A switch in the style of the Taskbar Fluent Media Player.
-wuxc::ToggleSwitch MaxOnlySwitch() {
-    wuxc::ToggleSwitch toggle;
-    for (PCWSTR key : {L"ToggleSwitchFillOn", L"ToggleSwitchFillOnPointerOver",
-                       L"ToggleSwitchFillOnPressed", L"ToggleSwitchStrokeOn",
-                       L"ToggleSwitchStrokeOnPointerOver",
-                       L"ToggleSwitchStrokeOnPressed"}) {
-        toggle.Resources().Insert(winrt::box_value(winrt::hstring(key)),
-                                  Accent());
-    }
-    toggle.OnContent(winrt::box_value(winrt::hstring(L"")));
-    toggle.OffContent(winrt::box_value(winrt::hstring(L"")));
-    toggle.MinWidth(0);
-    toggle.IsOn(CurrentRule().maxOnly == 1);
-    toggle.Toggled([](auto const& sender, auto&&) {
-        CurrentRule().maxOnly = sender.template as<wuxc::ToggleSwitch>().IsOn();
+// Windows 11's switch as the Taskbar Fluent Media Player draws it: 40x20 with a
+// 12px knob, which grows under the pointer.
+wuxc::Grid MaxOnlySwitch() {
+    bool dark = UiDark();
+    wuxc::Grid sw;
+    sw.Width(40);
+    sw.Height(20);
+    sw.VerticalAlignment(wux::VerticalAlignment::Center);
+    sw.HorizontalAlignment(wux::HorizontalAlignment::Right);
+    sw.Background(Brush(0, 0, 0, 0));
+
+    wuxc::Border track;
+    track.CornerRadius({10, 10, 10, 10});
+    track.BorderThickness({1, 1, 1, 1});
+
+    wuxs::Ellipse knob;
+    knob.Width(12);
+    knob.Height(12);
+    knob.HorizontalAlignment(wux::HorizontalAlignment::Left);
+    knob.VerticalAlignment(wux::VerticalAlignment::Center);
+    knob.Margin({4, 0, 0, 0});
+    wuxm::CompositeTransform knobX;
+    knobX.CenterX(6.0);
+    knobX.CenterY(6.0);
+    knob.RenderTransform(knobX);
+    sw.Children().Append(track);
+    sw.Children().Append(knob);
+
+    auto state = std::make_shared<bool>(CurrentRule().maxOnly == 1);
+    auto paint = [=](bool on) {
+        knobX.TranslateX(on ? 20.0 : 0.0);
+        if (on) {
+            wuxm::SolidColorBrush accent = Accent();
+            Color c = accent.Color();
+            bool light = (c.R * 299 + c.G * 587 + c.B * 114) / 1000 > 160;
+            track.Background(accent);
+            track.BorderBrush(accent);
+            knob.Fill(light ? Brush(255, 0, 0, 0) : Brush(255, 255, 255, 255));
+        } else {
+            track.Background(Brush(0, 0, 0, 0));
+            track.BorderBrush(dark ? Brush(160, 255, 255, 255)
+                                   : Brush(140, 0, 0, 0));
+            knob.Fill(dark ? Brush(220, 255, 255, 255) : Brush(210, 0, 0, 0));
+        }
+    };
+    paint(*state);
+    auto size = [knobX](double x, double y) {
+        knobX.ScaleX(x);
+        knobX.ScaleY(y);
+    };
+    sw.Tapped([state, paint](auto&&, auto const& e) {
+        e.Handled(true);
+        *state = !*state;
+        paint(*state);
+        CurrentRule().maxOnly = *state;
         Commit();
     });
-    return toggle;
+    sw.PointerEntered([=](auto&&, auto&&) {
+        if (!*state) track.Background(dark ? Brush(18, 255, 255, 255) : Brush(14, 0, 0, 0));
+        size(14.0 / 12.0, 14.0 / 12.0);
+    });
+    sw.PointerExited([=](auto&&, auto&&) {
+        if (!*state) track.Background(Brush(0, 0, 0, 0));
+        size(1.0, 1.0);
+    });
+    sw.PointerPressed([size](auto&&, auto&&) { size(17.0 / 12.0, 14.0 / 12.0); });
+    sw.PointerReleased([size](auto&&, auto&&) { size(14.0 / 12.0, 14.0 / 12.0); });
+    sw.PointerCaptureLost([size](auto&&, auto&&) { size(1.0, 1.0); });
+    return sw;
 }
 
 wuxc::Button FieldCombo(int field) {
@@ -1506,14 +1697,26 @@ wuxc::Button FieldCombo(int field) {
     int inherit = isRule && field != kTaskbar;
     const std::vector<std::wstring> options[kFields] = {
         {T(sDefault), T(sSystem), T(sLight), T(sDark)},
-        {T(sDefault), T(sNone), L"Mica", L"Acrylic", L"Tabbed"},
+        {T(sDefault), T(sNone), L"Mica", T(sAcrylic), L"Mica Alt"},
         {T(sDefault), T(sSquare), T(sRounded), T(sSmall)},
         {T(sDefault), T(sLight), T(sDark)}};
-    std::vector<std::wstring> items = options[field];
-    if (inherit) items.insert(items.begin(), T(sInherit));
-    int value = std::max(CurrentRule().values[field], inherit ? -1 : 0);
-    return Combo(items, value + inherit, [field, inherit](int index) {
-        CurrentRule().values[field] = index - inherit;
+    // Shown order of the stored values, which map to DWM's own numbers.
+    const std::vector<int> order[kFields] = {
+        {0, 1, 2, 3}, {0, 2, 4, 3, 1}, {0, 2, 3, 1}, {0, 1, 2}};
+    std::vector<std::wstring> items;
+    if (inherit) items.push_back(T(sInherit));
+    for (int value : order[field]) items.push_back(options[field][value]);
+
+    int value = CurrentRule().values[field];
+    int selected = 0;
+    if (value >= 0 || !inherit) {
+        auto it = std::find(order[field].begin(), order[field].end(),
+                            std::max(value, 0));
+        selected = (int)(it - order[field].begin()) + inherit;
+    }
+    std::vector<int> shown = order[field];
+    return Combo(items, selected, [field, inherit, shown](int index) {
+        CurrentRule().values[field] = index < inherit ? -1 : shown[index - inherit];
         Commit();
     });
 }
@@ -1524,6 +1727,7 @@ void RulePage(wuxc::StackPanel const& page) {
     if (isRule) {
         g_matchBox = wuxc::TextBox();
         g_matchBox.Width(260);
+        g_matchBox.MaxLength(260);
         StyleTextBox(g_matchBox);
         g_matchBox.Text(CurrentRule().match);
         g_matchBox.LostFocus([](auto&&, auto&&) { CommitMatch(); });
@@ -1540,10 +1744,10 @@ void RulePage(wuxc::StackPanel const& page) {
     Row(look, L"\uE790", T(sTitleBar), T(sTitleBarInfo), FieldCombo(kTitleBar));
     Row(look, L"\uE66A", T(sColor), T(sColorInfo), ColorControl());
     Row(look, L"\uF5EF", T(sBackdrop), T(sBackdropInfo), FieldCombo(kBackdrop));
-    Row(look, L"\uE71A", T(sCorners), T(sCornersInfo), FieldCombo(kCorners));
+    Row(look, L"corner", T(sCorners), T(sCornersInfo), FieldCombo(kCorners));
     if (isRule) {
         wuxc::StackPanel taskbar = Section(page, T(sTaskbarHead));
-        Row(taskbar, L"\uE90E", T(sTaskbar), T(sTaskbarInfo),
+        Row(taskbar, L"brush", T(sTaskbar), T(sTaskbarInfo),
             FieldCombo(kTaskbar));
         Row(taskbar, L"\uE740", T(sMaxOnly), T(sMaxOnlyInfo),
             MaxOnlySwitch());
@@ -1576,6 +1780,7 @@ void ShowManualEntry(wuxc::Button const& anchor) {
 
     wuxc::TextBox box;
     StyleTextBox(box);
+    box.MaxLength(260);
     panel.Children().Append(box);
 
     wuxc::Button add;
@@ -1625,11 +1830,11 @@ void AppsPage(wuxc::StackPanel const& page) {
     if (g_rules.empty()) Row(list, L"\uE946", T(sNoApps), L"", nullptr);
 
     wuxc::StackPanel add = Section(page, T(sAddApp));
-    wuxc::Button pick = ClickRow(add, L"\uE7C9", T(sPick), T(sPickInfo));
+    wuxc::Button pick = ClickRow(add, L"pick", T(sPick), T(sPickInfo));
     pick.ClickMode(wuxc::ClickMode::Press);
     pick.Click([](auto&& sender, auto&&) {
         sender.template as<wuxc::Button>().Content(
-            RowContent(L"\uE7C9", T(sPicking), L"", nullptr));
+            RowContent(L"pick", T(sPicking), L"", nullptr));
         SetTimer(g_window, kPickTimer, 30, nullptr);
     });
     ClickRow(add, L"\uE71D", T(sRunning), T(sRunningInfo))
@@ -1653,22 +1858,24 @@ void StoredCombo(wuxc::StackPanel const& card, PCWSTR glyph, int title,
 
 void AppearancePage(wuxc::StackPanel const& page) {
     wuxc::StackPanel card = Section(page, T(sWindow));
-    StoredCombo(card, L"\uE793", sTheme, L"uiTheme",
-                {T(sAuto), T(sLight), T(sDark)});
+    StoredCombo(card, L"brush", sTheme, L"uiTheme",
+                {T(sSystem), T(sLight), T(sDark)});
     StoredCombo(card, L"\uF5EF", sMaterial, L"uiMaterial",
-                {L"Mica", L"Acrylic", T(sSolid)});
+                {L"Mica", T(sAcrylic), T(sSolid)});
     StoredCombo(card, L"\uF2B7", sLanguage, L"uiLanguage",
-                {T(sAuto), L"English", L"Deutsch", L"Français", L"Español",
+                {T(sSystem), L"English", L"Deutsch", L"Français", L"Español",
                  L"Italiano"});
 }
 
-wuxc::Button KeyButton(PCWSTR key, wchar_t fallback) {
+wuxc::Button KeyButton(PCWSTR key, DWORD fallback) {
     wuxc::Button button;
     StyleButton(button);
     button.MinWidth(190);
     button.Padding({11, 5, 11, 6});
     button.Content(winrt::box_value(winrt::hstring(
         ShortcutText(ReadShortcut(key, fallback), T(sOff)))));
+    wuxc::ToolTipService::SetToolTip(
+        button, winrt::box_value(winrt::hstring(T(sRecordHelp))));
     button.Click([key](auto&& sender, auto&&) {
         StopRecording();
         // Registered shortcuts would fire instead of being recorded.
@@ -1688,8 +1895,10 @@ void ShortcutsPage(wuxc::StackPanel const& page) {
     wuxc::StackPanel keys = Section(page, T(sShortcuts));
     wuxc::TextBlock current = Label(ShortcutText(g_openHotkey, T(sOff)));
     current.Opacity(0.7);
-    Row(keys, L"\uE765", T(sOpenKey), T(sOpenInfo), current);
-    Row(keys, L"\uE710", T(sAddKey), T(sKeyInfo), KeyButton(L"addKey", L'R'));
+    Row(keys, L"\uE765", T(sOpenKey),
+        T(g_shortcutTaken[1] ? sInUse : sOpenInfo), current);
+    Row(keys, L"pick", T(sAddKey), T(g_shortcutTaken[0] ? sInUse : sKeyInfo),
+        KeyButton(L"addKey", kDefaultAddKey));
 
     const std::vector<int> delays = {0, 100, 300, 500, 1000};
     std::vector<std::wstring> items;
@@ -1745,7 +1954,7 @@ void NavHeading(wuxc::StackPanel const& list, int title) {
 wux::UIElement BuildSidebar() {
     wuxc::StackPanel list;
     NavHeading(list, sRules);
-    NavItem(list, L"\uED35", sGlobal, -1, g_page == -1);
+    NavItem(list, L"\uE70C", sGlobal, -1, g_page == -1);
     NavItem(list, L"\uE71D", sApps, kAppsPage,
             g_page == kAppsPage || g_page >= 0);
     NavHeading(list, sWindow);
@@ -1804,6 +2013,7 @@ void HideTitleBarIcon(HWND hwnd) {
 
 void Rebuild() {
     if (!g_source) return;
+    RefreshUiSettings();
     try {
         BOOL dark = UiDark();
         DwmSetWindowAttribute(g_window, kAttrDark, &dark, sizeof(dark));
@@ -1944,7 +2154,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-// The mod's icon is drawn at runtime
+// The mod's icon is drawn at runtime: a window on a blue tile, with a light and
+// a dark half.
 HICON CreateAppIcon(int size) {
     BITMAPINFO info = {};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB};
@@ -2010,6 +2221,7 @@ void OpenWindow() {
         SetForegroundWindow(g_window);
         return;
     }
+    RefreshUiSettings();
     try {
         if (!g_xaml) {
             g_xaml = wuxh::WindowsXamlManager::InitializeForCurrentThread();
@@ -2027,7 +2239,7 @@ void OpenWindow() {
         winrt::check_hresult(native->get_WindowHandle(&g_island));
         int dpi = GetDpiForWindow(g_window);
         SetWindowPos(g_window, nullptr, 0, 0, MulDiv(940, dpi, 96),
-                     MulDiv(720, dpi, 96), SWP_NOMOVE | SWP_NOZORDER);
+                     MulDiv(756, dpi, 96), SWP_NOMOVE | SWP_NOZORDER);
         RECT rc;
         GetClientRect(g_window, &rc);
         SetWindowPos(g_island, nullptr, 0, 0, rc.right, rc.bottom,
@@ -2058,12 +2270,12 @@ void RegisterModHotkeys() {
     for (int id = 1; id <= 2; id++) {
         UnregisterHotKey(g_control, id);
         DWORD value = keys[id - 1];
-        if (LOWORD(value) &&
+        g_shortcutTaken[id - 1] =
+            LOWORD(value) &&
             !RegisterHotKey(g_control, id, HIWORD(value) | MOD_NOREPEAT,
-                            LOWORD(value))) {
-            // Without a working shortcut the window is the only way to fix it.
+                            LOWORD(value));
+        if (g_shortcutTaken[id - 1]) {
             Wh_Log(L"Shortcut %s is in use", ShortcutText(value, L"").c_str());
-            PostMessageW(g_control, kOpenShortcutsMessage, 0, 0);
         }
     }
 }
@@ -2072,9 +2284,14 @@ LRESULT CALLBACK ControlProc(HWND hwnd, UINT msg, WPARAM wParam,
                              LPARAM lParam) {
     if (msg == kOpenMessage) {
         OpenWindow();
-    } else if (msg == kOpenShortcutsMessage) {
-        OpenWindow();
-        if (g_window) SelectPage(kShortcutsPage);
+    } else if (msg == kRecordedMessage) {
+        if (wParam != (WPARAM)-1) {
+            Wh_SetIntValue((PCWSTR)lParam, (int)wParam);
+        }
+        LoadSettings();
+        RegisterModHotkeys();
+        ApplyAll();
+        Rebuild();
     } else if (msg == WM_HOTKEY && wParam == 2) {
         OpenWindow();
     } else if (msg == WM_HOTKEY) {
@@ -2090,6 +2307,8 @@ LRESULT CALLBACK ControlProc(HWND hwnd, UINT msg, WPARAM wParam,
         Rebuild();
     } else if (msg == kRebuildMessage) {
         Rebuild();
+    } else if (msg == WM_ENDSESSION && wParam) {
+        RestoreTaskbar(kNoBroadcast);  // The value would stay until next time.
     } else if (msg == WM_CLOSE) {
         EndMenu();
         if (g_window) DestroyWindow(g_window);
@@ -2124,7 +2343,7 @@ DWORD WINAPI WorkerThread(void*) {
     SetEvent(g_ready);
     if (!g_control) return 1;
 
-    RestoreTaskbar();  // Left over if the previous process was killed.
+    RestoreTaskbar(kSyncBroadcast);  // Left over if the process was killed.
     LoadSettings();
     LoadRules();
     RegisterModHotkeys();
@@ -2135,9 +2354,6 @@ DWORD WINAPI WorkerThread(void*) {
                         nullptr, WinEventProc, 0, 0, flags),
         SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW, nullptr,
                         WinEventProc, 0, 0, flags),
-        SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE,
-                        EVENT_OBJECT_LOCATIONCHANGE, nullptr, WinEventProc, 0,
-                        0, flags),
     };
     ApplyAll();
     if (!Wh_GetIntValue(L"opened", 0)) {  // First start.
@@ -2162,6 +2378,7 @@ DWORD WINAPI WorkerThread(void*) {
     for (HWINEVENTHOOK hook : hooks) {
         if (hook) UnhookWinEvent(hook);
     }
+    if (g_locationHook) UnhookWinEvent(g_locationHook);
     if (g_timer) KillTimer(nullptr, g_timer);
     RestoreAll();
     DestroyIcon(g_iconBig);
@@ -2172,7 +2389,21 @@ DWORD WINAPI WorkerThread(void*) {
     return 0;
 }
 
+// The window attributes and XAML Islands in the shell need Windows 11.
+bool IsWindows11() {
+    using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    auto getVersion =
+        ntdll ? (RtlGetVersionFn)GetProcAddress(ntdll, "RtlGetVersion") : nullptr;
+    OSVERSIONINFOW info = {sizeof(info)};
+    return getVersion && getVersion(&info) == 0 && info.dwBuildNumber >= 22000;
+}
+
 BOOL WhTool_ModInit() {
+    if (!IsWindows11()) {
+        Wh_Log(L"This mod requires Windows 11");
+        return FALSE;
+    }
     g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_ready) return FALSE;
     g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
