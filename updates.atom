@@ -2,12 +2,32 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-18T11:02:52.000Z</updated>
+    <updated>2026-12-18T12:04:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Wheel Context Menu 0.3]]></title>
+        <id>https://windhawk.net/mods/wheel-context-menu#fb410ceef26d63b9822ad4f2d98a7afe6db2a1b1</id>
+        <link href="https://windhawk.net/mods/wheel-context-menu"/>
+        <updated>2026-12-18T12:04:48.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Submenus now open on hover. The highlighted entry's submenu appears right away as a dimmed preview, and scrolling stays on the current menu, so you can scroll straight past entries that have submenus. Move the cursor out to the preview to use it, and back over the menu to return.</li>
+<li>Choice of opening animation for submenus (fade, grow, fan or none) and its length</li>
+<li>Manage configs in Menu options: save, load, rename and delete profiles of your choices, or restore the defaults; the same actions are on the Settings tab under Saved configs</li>
+<li>The highlight no longer flickers back to the centre while the cursor crosses the gap between two items</li>
+<li>&quot;Go back&quot; on an empty click now closes the menu when there is nowhere to go back to</li>
+<li>Lower memory use at large text sizes</li>
+<li>New defaults for settings you haven't changed: submenus open on hover, the theme follows Windows with an accent-coloured outline, three recent choices show on top, and the last choice is noted in the centre. Tilt stays off.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Johhannas Reyn</name>
+            <uri>https://github.com/JohhannasReyn</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[New Outlook Patcher 1.0.0]]></title>
         <id>https://windhawk.net/mods/new-outlook-patcher#35ae4a861491ff62acbc521833135c06ca99291d</id>
@@ -879,59 +899,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>neel0012-r</name>
             <uri>https://github.com/neel0012-r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Radio Taskbar 1.0.2]]></title>
-        <id>https://windhawk.net/mods/radio-taskbar#cba598912148c7421dd095ab99f87dd023c31d43</id>
-        <link href="https://windhawk.net/mods/radio-taskbar"/>
-        <updated>2026-12-17T11:01:36.000Z</updated>
-        <content type="html"><![CDATA[<h1>Radio Taskbar</h1>
-<p>A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.</p>
-<h2>Preview</h2>
-<p><img src="https://i.imgur.com/fhqyE35.png" alt="Screenshot"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Native Taskbar Integration:</strong> The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.</li>
-<li><strong>Modern Windows 11 Flyout:</strong> Click the station name (or right-click the widget) to open a flyout with a scrollable station list, a play/pause button and an interactive volume slider.</li>
-<li><strong>Quick Controls:</strong>
-<ul>
-<li><strong>Left-click Play/Pause icon:</strong> Start or stop playback.</li>
-<li><strong>Left-click station name / Right-click widget:</strong> Open or close the station &amp; volume flyout.</li>
-<li><strong>Media keys (optional):</strong> Enable <em>Control the radio with media keys</em> in the settings to use Play/Pause, Next and Previous. They are only captured while the radio is playing, so other players keep working the rest of the time.</li>
-<li><strong>Mouse wheel:</strong> Scroll over the widget to adjust volume.</li>
-</ul>
-</li>
-</ul>
-<p><img src="https://i.imgur.com/HujrWgz.gif" alt="GIF"></p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Maximum widget width (px):</strong> Maximum width before long station names are truncated with an ellipsis.</li>
-<li><strong>Widget text color:</strong> Custom hex color (e.g. <code>#FFFFFF</code> (white), <code>#00D4FF</code> (blue)) or <code>auto</code> to follow the active Windows theme.</li>
-<li><strong>Station name font size (px):</strong> Custom font size in pixels for the station name (<code>0</code> = default size).</li>
-<li><strong>Initial volume (0-100):</strong> Default audio volume when the mod loads.</li>
-<li><strong>Autoplay on startup:</strong> Automatically starts playing the selected station when the mod starts.</li>
-<li><strong>Control the radio with media keys:</strong> Off by default. While the radio plays, Play/Pause, Next and Previous keys control it instead of other players.</li>
-<li><strong>Radio Stations:</strong> Add your favorite stations using a <strong>Station name</strong> and a <strong>Stream URL</strong>. If the name is left empty, the URL is shown instead.</li>
-</ul>
-<h3>How to find compatible radio stream URLs</h3>
-<p>This mod plays direct <strong>MP3</strong> or <strong>AAC</strong> audio streams (HTTP/HTTPS). HLS playlists (<code>.m3u8</code>) are not supported.</p>
-<ol>
-<li>Go to <a href="https://www.radio-browser.info/">radio-browser.info</a>.</li>
-<li>Search for your desired radio station.</li>
-<li>Copy the direct stream URL and paste it into the <strong>Stream URL</strong> field in the mod settings.</li>
-</ol>
-<h3>Notes</h3>
-<ul>
-<li>Requires the Windows 11 taskbar. The first time the mod is enabled, Windhawk may show a &quot;Loading symbols&quot; window for <code>taskbar.dll</code>; this is normal and happens only once per Windows version.</li>
-<li>The widget is shown on the primary taskbar only.</li>
-<li>If a stream cannot be reached or the connection drops, playback stops and the widget switches back to the paused state.</li>
-<li><strong>Network access:</strong> The mod connects only to the stream URLs you enter, and only while a station is playing (or at sign-in with <em>Autoplay on startup</em> enabled). Nothing is contacted while playback is stopped.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Inotox</name>
-            <uri>https://github.com/Inotox</uri>
         </author>
     </entry>
 </feed>

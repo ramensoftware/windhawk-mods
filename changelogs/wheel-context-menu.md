@@ -1,3 +1,13 @@
+## 0.3 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/fb410ceef26d63b9822ad4f2d98a7afe6db2a1b1/mods/wheel-context-menu.wh.cpp))
+
+* Submenus now open on hover. The highlighted entry's submenu appears right away as a dimmed preview, and scrolling stays on the current menu, so you can scroll straight past entries that have submenus. Move the cursor out to the preview to use it, and back over the menu to return.
+* Choice of opening animation for submenus (fade, grow, fan or none) and its length
+* Manage configs in Menu options: save, load, rename and delete profiles of your choices, or restore the defaults; the same actions are on the Settings tab under Saved configs
+* The highlight no longer flickers back to the centre while the cursor crosses the gap between two items
+* "Go back" on an empty click now closes the menu when there is nowhere to go back to
+* Lower memory use at large text sizes
+* New defaults for settings you haven't changed: submenus open on hover, the theme follows Windows with an accent-coloured outline, three recent choices show on top, and the last choice is noted in the centre. Tilt stays off.
+
 ## 0.2 ([Dec 5, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a22a9af5c28cc19a2e4ea7a9094ee87abb7aa2be/mods/wheel-context-menu.wh.cpp))
 
 * Menu icons, shown beside each item (can be turned off)

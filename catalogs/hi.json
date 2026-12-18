@@ -25509,7 +25509,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796464988000,
+        "updated": 1797595488000,
         "users": 93
       },
       "metadata": {
@@ -25522,7 +25522,7 @@
           "explorer.exe"
         ],
         "name": "Wheel Context Menu",
-        "version": "0.2"
+        "version": "0.3"
       }
     },
     "widget-board-size-position": {
