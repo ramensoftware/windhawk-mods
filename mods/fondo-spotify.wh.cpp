@@ -1,80 +1,121 @@
 // ==WindhawkMod==
-// @id              fondo-spotify
-// @name            Fondo Spotify
-// @description     Al sonar Spotify muestra portada, progreso y letra animados.
-// @version         2.7
+// @id              spotify-desktop-background
+// @name            Spotify Desktop Background
+// @name:es-ES      Fondo Spotify
+// @description     Shows animated album art, progress and synced lyrics on the desktop while Spotify plays
+// @description:es-ES Al sonar Spotify muestra portada, progreso y letra animados sobre el escritorio.
+// @version         2.8
 // @author          Angel Escamilla
 // @github          https://github.com/Angelescamilla26
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshell32 -luser32 -luuid -lmsimg32 -lwinmm
+// @compilerOptions -lgdi32 -lgdiplus -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshell32 -luser32 -luuid -lmsimg32 -lwinmm -lbcrypt
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Fondo Spotify
+# Spotify Desktop Background
 
-- **Sin música:** tu fondo de pantalla, sin cambios.
-- **Tema Alertas:** la letra aparece como ventanas de alerta simuladas (estilo
-  Windows Vista), una sobre otra, máximo 4; las viejas se desvanecen.
-- **Fondo en movimiento:** manchas de color de la portada que se desplazan y
-  laten con los graves (se puede apagar en los ajustes).
-- **Ahorro:** se pausa por completo mientras haya otra ventana al frente (Chrome,
-  etc.) o la pantalla esté bloqueada, y continúa al volver al escritorio.
-- **Cambio de canción:** la portada anterior se encoge y sale deslizándose a la
-  izquierda (empieza unos instantes antes de que termine la canción) y la nueva
-  entra por la derecha con un pequeño rebote, un destello y un cambio gradual
-  de los colores del fondo.
-- **Efectos según el ritmo:** el mod escucha el audio y ajusta los efectos a cada
-  canción: golpes de graves (urbano), vaivén al compás (regional, cumbia),
-  destellos (rápida, bailable) o movimiento lento (baladas). No sabe el género:
-  lo deduce del sonido, así que es una aproximación.
-- **Con Spotify sonando:** fondo difuminado con los colores del disco, portada
-  animada, ecualizador, barra de progreso y letra sincronizada.
+While **Spotify desktop** is playing, this mod covers the desktop with a moving
+background in the colors of the album cover, plus the cover itself, a progress
+bar and synced lyrics. When nothing is playing, your normal wallpaper is shown
+untouched.
 
-La IA (modelo u2netp, Apache 2.0, con Windows ML) identifica la figura de la
-portada y le da movimiento. Todo se procesa en tu PC.
+<!-- Add a screenshot or GIF here, hosted on i.imgur.com or
+     raw.githubusercontent.com:
+![Preview](https://i.imgur.com/REPLACE_ME.gif) -->
 
-El ecualizador escucha el audio que sale de tu PC (WASAPI) sin grabarlo ni
-enviarlo.
+## Features
+- **Moving background:** soft color blobs taken from the cover that drift and
+  pulse with the bass.
+- **Cover card:** rounded cover with glow, title, artist, progress bar and an
+  equalizer.
+- **Synced lyrics** in two themes: *Normal* (scrolling, with the sung part
+  highlighted) and *Simulated Windows alerts* (the lyrics appear as fake
+  Windows Vista-style dialogs, at most 4 at a time, which freeze and fade out).
+  The alerts are only drawn pictures, they are not real windows.
+- **Song change animation:** the old card shrinks and slides out (starting a
+  moment before the song ends) and the new one slides in with a small bounce,
+  while the background colors blend into the new ones.
+- **Effects that follow the rhythm:** the mod listens to the audio your PC
+  plays and adapts the effects (bass hits, swaying with the beat, flashes, or
+  slow movement for calm songs). It does not know the genre; it infers it from
+  the sound, so it is only an approximation.
+- **Saves resources:** it stops drawing while another window is in front, or
+  the screen is locked, and resumes when you go back to the desktop. When Spotify
+  is not playing it does not poll; it waits for Windows media events.
 
-## Conexiones a internet
-- La primera vez descarga el modelo (4.5 MB) desde
-  [rembg en GitHub](https://github.com/danielgatis/rembg/releases/tag/v0.0.0).
-- Envía título, artista, álbum y duración a [LRCLIB](https://lrclib.net) para
-  buscar la letra (se puede desactivar).
+An AI model (u2netp, Apache 2.0, run locally with Windows ML) finds the main
+figure on the cover so that it can be animated.
 
-Usa el ajuste de fondo "Rellenar". No usar junto con otros mods de fondo animado.
+## Audio
+The equalizer and the rhythm effects read the audio that your PC outputs
+(WASAPI loopback). Nothing is recorded, stored or sent anywhere.
+
+## Internet connections
+Both can be turned off in the settings.
+
+- **AI model** (setting `ia`, "Use AI to animate the figure on the cover"):
+  the first time a cover is processed, the mod downloads the u2netp model
+  (about 4.5 MB) from
+  [rembg's GitHub release](https://github.com/danielgatis/rembg/releases/tag/v0.0.0)
+  into the mod's storage folder. Nothing is sent except the download request.
+  The file is checked against a pinned SHA-256 after the download and before
+  every load; a file that does not match is discarded. The download is also
+  skipped when `animacion` ("Animations and transitions") is off.
+- **Lyrics** (setting `letra`, "Show lyrics"): for **every track that plays**,
+  the mod queries [LRCLIB](https://lrclib.net) with the track title, the artist
+  and the duration. The album is not sent.
+
+## Notes
+- It only reads Spotify desktop (Windows media session).
+- Use the "Fill" wallpaper fit. Do not combine it with other animated
+  wallpaper mods.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
 - tema: normal
-  $name: Tema de la letra
+  $name: Lyrics theme
+  $name:es-ES: Tema de la letra
   $options:
+  - normal: Normal (scrolling lyrics)
+  - alertas: Simulated Windows alerts
+  $options:es-ES:
   - normal: Normal (letra con desplazamiento)
   - alertas: Alertas de Windows simuladas
 - fondoVivo: true
-  $name: Fondo en movimiento
+  $name: Moving background
+  $name:es-ES: Fondo en movimiento
 - transicion: true
-  $name: Animación al cambiar de canción (necesita fondo en movimiento)
+  $name: Animation when the song changes (needs the moving background)
+  $name:es-ES: Animación al cambiar de canción (necesita fondo en movimiento)
 - ritmo: true
-  $name: Efectos según el ritmo de la canción
+  $name: Effects that follow the rhythm of the song
+  $name:es-ES: Efectos según el ritmo de la canción
 - ia: true
-  $name: Usar IA para animar la figura de la portada
+  $name: Use AI to animate the figure on the cover
+  $name:es-ES: Usar IA para animar la figura de la portada
 - umbral: 35
-  $name: Sensibilidad de la detección de la figura (10 a 90)
+  $name: Figure detection sensitivity (10 to 90)
+  $name:es-ES: Sensibilidad de la detección de la figura (10 a 90)
 - letra: true
-  $name: Mostrar letra de la canción
+  $name: Show lyrics
+  $name:es-ES: Mostrar letra de la canción
 - desfase: 0
-  $name: Ajuste de la letra (ms)
-  $description: Positivo adelanta la letra, negativo la atrasa.
+  $name: Lyrics offset (ms)
+  $name:es-ES: Ajuste de la letra (ms)
+  $description: Positive shows the lyrics earlier, negative later.
+  $description:es-ES: Positivo adelanta la letra, negativo la atrasa.
 - animacion: true
-  $name: Animaciones y transiciones
+  $name: Animations and transitions
+  $name:es-ES: Animaciones y transiciones
 - barra: true
-  $name: Barra de progreso
+  $name: Progress bar
+  $name:es-ES: Barra de progreso
 - logo: false
-  $name: Recortar la franja de Spotify en la portada
+  $name: Crop the Spotify strip from the cover
+  $name:es-ES: Recortar la franja de Spotify en la portada
 */
 // ==/WindhawkModSettings==
 
@@ -84,6 +125,7 @@ Usa el ajuste de fondo "Rellenar". No usar junto con otros mods de fondo animado
 #include <mmsystem.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <bcrypt.h>
 
 #include <algorithm>
 #include <array>
@@ -237,11 +279,19 @@ std::vector<Vista> g_vistas;
 std::map<HWND, PL> g_cuadros;
 std::atomic<unsigned> g_gen{1};
 std::atomic<bool> g_fin{false};
-HANDLE g_evFin, g_evListo;
+HANDLE g_evFin, g_evListo, g_evDespierta;
+std::atomic<bool> g_sesCambio{false}, g_cerrando{false};
+HWINEVENTHOOK g_hook1, g_hook2;
+HWND g_hwSis;
+UINT g_msgTaskbar;
 std::thread g_hiloUi, g_hiloTrab;
 DWORD g_tidUi;
 ULONG_PTR g_gdip;
 gp::FontFamily* g_ff = nullptr;  // se crea una sola vez en el hilo de trabajo
+bool g_es = false;  // el idioma de Windows es espanol
+
+// Texto en el idioma de Windows (espanol o ingles).
+PCWSTR T(PCWSTR es, PCWSTR en) { return g_es ? es : en; }
 
 // ---------------------------------------------------------------- utilidades
 
@@ -306,6 +356,37 @@ Masc Recortar(const std::vector<float>& a, float lim) {
     return m;
 }
 
+// SHA-256 del modelo u2netp.onnx (se comprueba tras la descarga y antes de
+// cada carga).
+constexpr BYTE kHash[32] = {0x30, 0x9c, 0x84, 0x69, 0x25, 0x8d, 0xda, 0x74, 0x27, 0x93, 0xdc, 0xe0, 0xeb, 0xea, 0x8e, 0x6d, 0xd3, 0x93, 0x17, 0x4f, 0x89, 0x93, 0x47, 0x33, 0xec, 0xc8, 0xb1, 0x4c, 0x76, 0xf4, 0xdd, 0xd8};
+
+bool HashModeloOk(const std::wstring& ruta) {
+    HANDLE f = CreateFileW(ruta.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER sz{};
+    std::vector<BYTE> datos;
+    bool ok = GetFileSizeEx(f, &sz) && sz.QuadPart == (LONGLONG)kTam;
+    if (ok) {
+        datos.resize((size_t)sz.QuadPart);
+        DWORD leidos = 0;
+        ok = ReadFile(f, datos.data(), (DWORD)datos.size(), &leidos, nullptr) &&
+             leidos == datos.size();
+    }
+    CloseHandle(f);
+    if (!ok) return false;
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE hh = nullptr;
+    BYTE h[32] = {};
+    ok = BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
+         BCryptCreateHash(alg, &hh, nullptr, 0, nullptr, 0, 0) == 0 &&
+         BCryptHashData(hh, datos.data(), (ULONG)datos.size(), 0) == 0 &&
+         BCryptFinishHash(hh, h, sizeof(h), 0) == 0;
+    if (hh) BCryptDestroyHash(hh);
+    if (alg) BCryptCloseAlgorithmProvider(alg, 0);
+    return ok && memcmp(h, kHash, sizeof(h)) == 0;
+}
+
 struct Modelo {
     ml::LearningModelSession ses{nullptr};
     winrt::hstring ent, sal;
@@ -321,18 +402,19 @@ struct Modelo {
         CreateDirectoryW(dir, nullptr);
         std::wstring ruta = std::wstring(dir) + L"\\u2netp.onnx";
 
-        if (TamArchivo(ruta) != kTam) {
+        if (!HashModeloOk(ruta)) {  // no esta, o no es el archivo esperado
             std::wstring tmp = ruta + L".tmp";
+            DeleteFileW(tmp.c_str());
             WH_GET_URL_CONTENT_OPTIONS op{};
             op.optionsSize = sizeof(op);
             op.targetFilePath = tmp.c_str();
             const WH_URL_CONTENT* r = Wh_GetUrlContent(kUrl, &op);
-            bool bien = r && r->statusCode == 200 && TamArchivo(tmp) == kTam;
+            bool bien = r && r->statusCode == 200 && HashModeloOk(tmp);
             if (r) Wh_FreeUrlContent(r);
             if (!bien || !MoveFileExW(tmp.c_str(), ruta.c_str(),
                                       MOVEFILE_REPLACE_EXISTING)) {
                 DeleteFileW(tmp.c_str());
-                Wh_Log(L"No se pudo descargar el modelo");
+                Wh_Log(L"Could not download a valid model");
                 return false;
             }
         }
@@ -1328,7 +1410,7 @@ std::unique_ptr<gp::Bitmap> DibujarAlerta(const std::wstring& texto,
     const float m = 20 * u, dw = 440 * u, tb = 31 * u, bd = 7 * u, pie = 52 * u;
     const float tx = bd + 70 * u, tw = dw - 2 * bd - 90 * u;
     const gp::FontFamily& ff = *g_ff;
-    const std::wstring tt = colgada ? titulo + L" (No responde)" : titulo;
+    const std::wstring tt = colgada ? titulo + T(L" (No responde)", L" (Not responding)") : titulo;
     gp::Font fm(&ff, 17 * u, gp::FontStyleRegular, gp::UnitPixel);
     gp::StringFormat fmt;
     fmt.SetTrimming(gp::StringTrimmingEllipsisWord);
@@ -1441,10 +1523,15 @@ std::unique_ptr<gp::Bitmap> DibujarAlerta(const std::wstring& texto,
         }
     }
 
-    static const wchar_t* nombres[4][2] = {{L"Sí", L"No"},
-                                           {L"Aceptar", nullptr},
-                                           {L"Reintentar", L"Cancelar"},
-                                           {L"Aceptar", L"Cancelar"}};
+    static const wchar_t* const nombresEs[4][2] = {{L"Sí", L"No"},
+                                                   {L"Aceptar", nullptr},
+                                                   {L"Reintentar", L"Cancelar"},
+                                                   {L"Aceptar", L"Cancelar"}};
+    static const wchar_t* const nombresEn[4][2] = {{L"Yes", L"No"},
+                                                   {L"OK", nullptr},
+                                                   {L"Retry", L"Cancel"},
+                                                   {L"OK", L"Cancel"}};
+    auto& nombres = g_es ? nombresEs : nombresEn;
     float bw = 92 * u, bh = 26 * u, by = tb + cont + (pie - bh) / 2;
     gp::Font fb(&ff, 14 * u, gp::FontStyleRegular, gp::UnitPixel);
     gp::StringFormat fc;
@@ -1918,18 +2005,21 @@ Res Consultar(Pista p, std::wstring clave) {
             res.v = LeerLrc(elegida);
         }
     } catch (winrt::hresult_error const& e) {
-        res.aviso = L"Error al leer la letra: ";
+        res.aviso = T(L"Error al leer la letra: ", L"Error reading lyrics: ");
         res.aviso += e.message().c_str();
     } catch (...) {
-        res.aviso = L"Error al leer la letra";
+        res.aviso = T(L"Error al leer la letra", L"Error reading lyrics");
     }
     if (res.v.empty() && res.aviso.empty()) {
         if (respondio) {
-            res.aviso = L"LRCLIB no tiene letra sincronizada de esta canción";
+            res.aviso = T(L"LRCLIB no tiene letra sincronizada de esta canción",
+                         L"LRCLIB has no synced lyrics for this song");
         } else if (est == 0) {
-            res.aviso = L"No hay conexión con LRCLIB";
+            res.aviso = T(L"No hay conexión con LRCLIB", L"Cannot reach LRCLIB");
         } else {
-            res.aviso = L"LRCLIB respondió con error " + std::to_wstring(est);
+            res.aviso = std::wstring(T(L"LRCLIB respondió con error ",
+                                   L"LRCLIB returned error ")) +
+                        std::to_wstring(est);
         }
     }
     return res;
@@ -2102,6 +2192,14 @@ PL Papel(IDesktopWallpaper* dw, const RECT& rc, std::wstring* ruta = nullptr) {
     return DibujarEscritorio(rc.right - rc.left, rc.bottom - rc.top, r, col);
 }
 
+// Suscripcion a los eventos de una sesion de Spotify.
+struct SubSes {
+    mc::GlobalSystemMediaTransportControlsSession ses{nullptr};
+    mc::GlobalSystemMediaTransportControlsSession::PlaybackInfoChanged_revoker r1;
+    mc::GlobalSystemMediaTransportControlsSession::MediaPropertiesChanged_revoker r2;
+    mc::GlobalSystemMediaTransportControlsSession::TimelinePropertiesChanged_revoker r3;
+};
+
 void Trabajo() {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -2152,12 +2250,55 @@ void Trabajo() {
         double reloj = 0, rawAnt = -1;
         long long selloAnt = -1;
 
+        // Eventos de Windows en lugar de sondeo: el hilo duerme hasta que
+        // cambia algo (sesion de medios, ventana al frente, ajustes, monitores).
+        bool pausadoVentana = false;
+        mc::GlobalSystemMediaTransportControlsSessionManager::SessionsChanged_revoker
+            revMgr;
+        std::vector<SubSes> subs;
+        auto suscribir = [&]() {
+            subs.clear();
+            if (!mgr) return;
+            for (auto const& se : mgr.GetSessions()) {
+                if (Minus(se.SourceAppUserModelId().c_str()).find(L"spotify") ==
+                    std::wstring::npos) {
+                    continue;
+                }
+                subs.emplace_back();
+                SubSes& q = subs.back();
+                q.ses = se;
+                q.r1 = se.PlaybackInfoChanged(winrt::auto_revoke, [](auto&&, auto&&) {
+                    SetEvent(g_evDespierta);
+                });
+                q.r2 = se.MediaPropertiesChanged(winrt::auto_revoke, [](auto&&, auto&&) {
+                    SetEvent(g_evDespierta);
+                });
+                q.r3 = se.TimelinePropertiesChanged(winrt::auto_revoke, [](auto&&, auto&&) {
+                    SetEvent(g_evDespierta);
+                });
+            }
+        };
         ULONGLONG sigFrame = 0;
         for (;;) {
             ULONGLONG ya = GetTickCount64();
-            DWORD espera =
-                vivo ? (sigFrame > ya ? (DWORD)(sigFrame - ya) : 0) : 200;
-            if (WaitForSingleObject(g_evFin, espera) != WAIT_TIMEOUT) break;
+            DWORD espera;
+            if (vivo) {
+                espera = sigFrame > ya ? (DWORD)(sigFrame - ya) : 0;
+            } else if (pausadoVentana) {
+                espera = 1000;  // otra ventana al frente: despierta el hook
+            } else if (sonaba || ya - ultSon < 2500 || consulta.valid() ||
+                       pendiente) {
+                espera = 200;
+            } else if (!mgr) {
+                espera = 5000;  // reintentar la conexion con Windows
+            } else {
+                espera = 30000;  // reposo: solo despiertan los eventos
+            }
+            HANDLE hs[2] = {g_evFin, g_evDespierta};
+            DWORD cual = vivo ? WaitForSingleObject(g_evFin, espera)
+                              : WaitForMultipleObjects(2, hs, FALSE, espera);
+            if (cual == WAIT_OBJECT_0) break;
+            if (cual == WAIT_OBJECT_0 + 1) tPoll = 0;  // evento: revisar ya
             ULONGLONG ini = GetTickCount64();
             sigFrame = ini > sigFrame + 66 ? ini + 33 : sigFrame + 33;  // 30 fps
             try {
@@ -2171,16 +2312,23 @@ void Trabajo() {
                 if (gen != g_gen) {
                     gen = g_gen;
                     cache.clear();
-                    clave.clear();
                     fase = 0;
                     esperaCambio = false;
                     alertas.clear();
                     ultAlerta = -9;
+                    // La cancion sigue siendo la misma: no se vuelve a pedir la
+                    // letra, salvo que se acabe de activar y falte.
+                    if (c.letra && letra.empty() && !sinLetra &&
+                        !consulta.valid() && !clave.empty()) {
+                        pendiente = true;
+                        tCambio = GetTickCount64() - 1500;
+                    }
                 }
                 if (vistas.empty()) continue;
 
                 // Otra ventana al frente en todos los monitores: no se hace
                 // nada (ni audio, ni dibujo) hasta volver al escritorio.
+                pausadoVentana = false;
                 bool todasOcupadas = true;
                 for (auto const& v : vistas) {
                     if (!Ocupado(v.rc)) {
@@ -2191,6 +2339,7 @@ void Trabajo() {
                 if (todasOcupadas) {
                     audio.Cerrar();
                     vivo = false;
+                    pausadoVentana = true;
                     continue;
                 }
 
@@ -2204,13 +2353,22 @@ void Trabajo() {
                                 GlobalSystemMediaTransportControlsSessionManager::
                                     RequestAsync()
                                         .get();
+                            revMgr = mgr.SessionsChanged(
+                                winrt::auto_revoke, [](auto&&, auto&&) {
+                                    g_sesCambio = true;
+                                    SetEvent(g_evDespierta);
+                                });
+                            g_sesCambio = true;
                         }
+                        if (g_sesCambio.exchange(false)) suscribir();
                         p = LeerSpotify(mgr, clave,
                                         actual.arte.empty() ||
                                             GetTickCount64() - tCambio < 5000);
                     } catch (winrt::hresult_error const& e) {
                         Wh_Log(L"Spotify: %s", e.message().c_str());
                         mgr = nullptr;
+                        revMgr = decltype(revMgr){};
+                        subs.clear();
                     }
 
                     t = GetTickCount64();
@@ -2228,7 +2386,7 @@ void Trabajo() {
                             ultAlerta = -9;
                             verL++;
                             pendiente = c.letra;
-                            aviso = L"Buscando letra...";
+                            aviso = T(L"Buscando letra...", L"Searching for lyrics...");
                             cambio = true;
                             limArte = t + 1200;
                             reloj = 0;
@@ -2395,7 +2553,8 @@ void Trabajo() {
                     std::wstring pie =
                         actual.dur > 1 || letra.empty()
                             ? L""
-                            : L"Spotify no informa el tiempo de la canción";
+                            : T(L"Spotify no informa el tiempo de la canción",
+                              L"Spotify does not report the song time");
                     double ahora = c.animacion ? GetTickCount64() / 1000.0 : 0;
                     std::vector<Paso> pasos;
                     std::vector<std::pair<HWND, PL>> salida;
@@ -2588,7 +2747,7 @@ void Trabajo() {
                 Wh_Log(L"Error %08X: %s", (unsigned)e.code(),
                        e.message().c_str());
             } catch (...) {
-                Wh_Log(L"Error desconocido");
+                Wh_Log(L"Unknown error");
             }
         }
         g_ff = nullptr;
@@ -2602,12 +2761,36 @@ void Trabajo() {
 HWND g_padre, g_iconos, g_atras;
 bool g_nuevo;  // escritorio de Windows 11 24H2 o posterior
 
+constexpr UINT WM_REVISAR = WM_APP + 1;
+
+// Pide al hilo de ventanas que revise monitores y escritorio.
+void PedirRevisar() { PostThreadMessageW(g_tidUi, WM_REVISAR, 0, 0); }
+
+// Cambio de ventana al frente o de escritorio (bloqueo): despierta al hilo de
+// trabajo, que asi no necesita revisar nada por su cuenta.
+void CALLBACK HookFg(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+    SetEvent(g_evDespierta);
+}
+
+// Ventana oculta de nivel superior: recibe los avisos de Windows de que
+// cambiaron los monitores o de que Explorer se reinicio.
+LRESULT CALLBACK ProcSis(HWND hw, UINT m, WPARAM wp, LPARAM lp) {
+    if (m == WM_DISPLAYCHANGE || (g_msgTaskbar && m == g_msgTaskbar)) {
+        PedirRevisar();
+        return 0;
+    }
+    return DefWindowProcW(hw, m, wp, lp);
+}
+
 LRESULT CALLBACK Proc(HWND hw, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
         case WM_NCHITTEST:
             return HTTRANSPARENT;
         case WM_ERASEBKGND:
             return 1;
+        case WM_DESTROY:  // Explorer cerro su escritorio: hay que volver a crear
+            if (!g_cerrando) PedirRevisar();
+            break;
         case WM_PAINT: {
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(hw, &ps);
@@ -2686,9 +2869,11 @@ void Cerrar() {
         std::lock_guard<std::mutex> k(g_mx);
         v.swap(g_vistas);
     }
+    g_cerrando = true;
     for (auto& q : v) {
         if (IsWindow(q.hw)) DestroyWindow(q.hw);
     }
+    g_cerrando = false;
     std::lock_guard<std::mutex> k(g_mx);
     g_cuadros.clear();
 }
@@ -2714,7 +2899,7 @@ void Revisar() {
 
     Cerrar();
     if (!BuscarEscritorio()) {
-        Wh_Log(L"No se encontro el escritorio");
+        Wh_Log(L"Desktop window not found");
         return;
     }
     std::vector<Vista> nuevas;
@@ -2742,6 +2927,7 @@ void Revisar() {
         g_vistas = nuevas;
     }
     g_gen++;
+    SetEvent(g_evDespierta);
 }
 
 void Interfaz() {
@@ -2751,23 +2937,59 @@ void Interfaz() {
     g_tidUi = GetCurrentThreadId();
     SetEvent(g_evListo);
 
+    HINSTANCE inst = GetModuleHandleW(nullptr);
     WNDCLASSW wc{};
     wc.lpfnWndProc = Proc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = inst;
     wc.lpszClassName = kClase;
     RegisterClassW(&wc);
+    const WCHAR* kClaseSis = L"FondoSpotifySys_" WH_MOD_ID;
+    WNDCLASSW ws{};
+    ws.lpfnWndProc = ProcSis;
+    ws.hInstance = inst;
+    ws.lpszClassName = kClaseSis;
+    RegisterClassW(&ws);
+    g_msgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
+    g_hwSis = CreateWindowExW(WS_EX_TOOLWINDOW, kClaseSis, L"", WS_POPUP, 0, 0, 0,
+                              0, nullptr, nullptr, inst, nullptr);
+    g_hook1 = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                              nullptr, HookFg, 0, 0, WINEVENT_OUTOFCONTEXT);
+    g_hook2 = SetWinEventHook(EVENT_SYSTEM_DESKTOPSWITCH,
+                              EVENT_SYSTEM_DESKTOPSWITCH, nullptr, HookFg, 0, 0,
+                              WINEVENT_OUTOFCONTEXT);
 
-    Revisar();
-    SetTimer(nullptr, 0, 2000, nullptr);
+    // Solo se usa un temporizador si no se encontro el escritorio (por ejemplo,
+    // mientras Explorer arranca): se reintenta cada 2 s hasta lograrlo.
+    UINT_PTR reintento = 0;
+    auto revisar = [&]() {
+        Revisar();
+        bool vacio;
+        {
+            std::lock_guard<std::mutex> k(g_mx);
+            vacio = g_vistas.empty();
+        }
+        if (vacio && !reintento) {
+            reintento = SetTimer(nullptr, 0, 2000, nullptr);
+        } else if (!vacio && reintento) {
+            KillTimer(nullptr, reintento);
+            reintento = 0;
+        }
+    };
+    revisar();
     while (GetMessageW(&m, nullptr, 0, 0) > 0) {
-        if (!m.hwnd && m.message == WM_TIMER) {
-            Revisar();
+        if (!m.hwnd && (m.message == WM_REVISAR || m.message == WM_TIMER)) {
+            revisar();
         } else {
             DispatchMessageW(&m);
         }
     }
+    if (reintento) KillTimer(nullptr, reintento);
+    if (g_hook1) UnhookWinEvent(g_hook1);
+    if (g_hook2) UnhookWinEvent(g_hook2);
+    if (g_hwSis) DestroyWindow(g_hwSis);
     Cerrar();
-    UnregisterClassW(kClase, wc.hInstance);
+    UnregisterClassW(kClaseSis, inst);
+    UnregisterClassW(kClase, inst);
 }
 
 // ---------------------------------------------------------------------- mod
@@ -2797,6 +3019,8 @@ BOOL WhTool_ModInit() {
     Ajustes();
     g_evFin = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_evListo = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_evDespierta = CreateEventW(nullptr, FALSE, FALSE, nullptr);  // auto-reset
+    g_es = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
     g_hiloUi = std::thread(Interfaz);
     WaitForSingleObject(g_evListo, INFINITE);
     g_hiloTrab = std::thread(Trabajo);
@@ -2806,6 +3030,7 @@ BOOL WhTool_ModInit() {
 void WhTool_ModSettingsChanged() {
     Ajustes();
     g_gen++;
+    SetEvent(g_evDespierta);
 }
 
 void WhTool_ModUninit() {
@@ -2815,6 +3040,7 @@ void WhTool_ModUninit() {
     if (g_hiloUi.joinable()) g_hiloUi.join();
     CloseHandle(g_evFin);
     CloseHandle(g_evListo);
+    CloseHandle(g_evDespierta);
     gp::GdiplusShutdown(g_gdip);
 }
 
