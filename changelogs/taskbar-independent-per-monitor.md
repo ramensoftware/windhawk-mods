@@ -1,3 +1,14 @@
+## 1.7.3 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/36e803c970976029db42a7f32d386fa38ac19247/mods/taskbar-independent-per-monitor.wh.cpp))
+
+* With the *Slide* animation on, a pin on a secondary taskbar no longer disappears after closing the
+  app's window there.
+* Removed the temporary workaround for #7900 (fixed in *Disable grouping on the taskbar* 1.3.13).
+  The readme now asks for that version or later.
+* *Always on all taskbars* now also works for UWP apps (e.g. Settings) that were minimized or suspended.
+* Tested on Windows 11 ARM64, the readme now lists it.
+* Jump list: *Pin to taskbar* and *Unpin from taskbar* on one taskbar also work when clicked slowly.
+  Unpinning from the Start menu right after closing a jump list now works normally.
+
 ## 1.7.2 ([Nov 25, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f11433e958a8f8a44449a19aefc096eedec76c22/mods/taskbar-independent-per-monitor.wh.cpp))
 
 **1.7.2**

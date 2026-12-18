@@ -2328,6 +2328,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62691e0d1f8865afd807afd161780930ec339680/mods/remember-apps-in-tray.wh.cpp"
       }
     },
+    "restore-tray-icons-on-explorer-restart": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797573861898,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797573861898,
+        "users": 0
+      },
+      "metadata": {
+        "author": "yzqb",
+        "compilerOptions": "-lshell32",
+        "description": "当 explorer.exe 重启时，在不重启软件的情况下自动恢复消失的系统托盘图标。",
+        "github": "https://github.com/yzqb",
+        "license": "MIT",
+        "name": "资源管理器重启后恢复托盘图标",
+        "version": "1.0.0"
+      },
+      "metadataEnglish": {
+        "description": "Automatically restores missing system tray icons when explorer.exe restarts without restarting your apps.",
+        "name": "Restore Tray Icons on Explorer Restart"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8895",
+      "source": {
+        "sha256": "d7a99c3b4c5b3207e4ce85cb43d059c16edf81a8edf4d70c42e2ae95cb64f42c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/85374b3d9a3c4f67da8f688c622c758609fb51f0/mods/restore-tray-icons-on-explorer-restart.wh.cpp"
+      }
+    },
     "ryjs-launchpad": {
       "details": {
         "defaultSorting": 0,

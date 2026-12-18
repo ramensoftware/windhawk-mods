@@ -201,7 +201,7 @@
         "ratingUsers": 17,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797210069000,
+        "updated": 1797573636000,
         "users": 87
       },
       "metadata": {
@@ -214,7 +214,7 @@
           "windhawk.exe"
         ],
         "name": "Endless Desktop",
-        "version": "2.0.0"
+        "version": "2.1.0"
       }
     },
     "add-virtual-folders-to-nav-top": {
@@ -21477,7 +21477,7 @@
         "ratingUsers": 25,
         "reviews": 0,
         "trendingSorting": 1.1024671675932758,
-        "updated": 1795636928000,
+        "updated": 1797573641000,
         "users": 421
       },
       "metadata": {
@@ -21485,7 +21485,7 @@
           "x86-64"
         ],
         "author": "2ndSky95",
-        "compilerOptions": "-lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore",
+        "compilerOptions": "-lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore -ldwmapi",
         "description": "Each taskbar shows only the windows of its own monitor and has its own pinned items",
         "github": "https://github.com/2ndSky95",
         "include": [
@@ -21495,7 +21495,7 @@
         ],
         "license": "MIT",
         "name": "Independent taskbar per monitor",
-        "version": "1.7.2"
+        "version": "1.7.3"
       }
     },
     "taskbar-jump-list-on-cursor-pos": {
