@@ -23,24 +23,26 @@ mod makes the panel bigger or smaller, hides the tabs you turn off, scales
 clipboard items, labels pinned previews, and adds keyboard-first clipboard
 filtering, Alt+1-9 quick-paste, and a pinned-only view.
 
-![A taller Win+V panel showing more clipboard entries, with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
+![The Win+V clipboard panel with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
 
 ## Panel size
 
 Panel width is a percentage of the normal 360 display-scaled pixels.
-The Clipboard tab fits the first visible items after search or Pinned filtering.
-By default it reserves at least one item and fits up to five. Scroll for more.
-Missing items reserve the minimum text height. Equal item limits reserve a
-fixed count, but taller previews still need more space. The usable screen
-area limits the panel size. Other tabs retain their Windows height.
+By default the Clipboard tab keeps the Windows panel height. Set "Maximum
+visible items" above 0 to fit the first visible items after search or Pinned
+filtering instead, and scroll for more. "Minimum visible items" reserves space
+when there are fewer entries; missing items use the minimum text height.
+Equal item limits reserve a fixed count, but taller previews still need more
+space. The usable screen area limits the panel size, and other tabs retain
+their Windows height.
 
-Text previews show one to three wrapped lines by default. Change the minimum
-to reserve more space or the maximum to read longer previews. These limits
-do not change pasted text or image card size.
+Text previews use Windows' normal three-line card by default. Change the
+minimum to reserve more space or the maximum to show longer previews. These
+limits do not change pasted text or image card size.
 
 "Scale content with the panel" follows panel width so fitting additional
-rows does not enlarge the content. Panel height (%) and Dynamic clipboard
-height are no longer used.
+rows does not enlarge the content. Panel height (%) is no longer used; set
+"Maximum visible items" to 0 to keep the Windows height.
 
 ## Clipboard item size
 
@@ -107,8 +109,9 @@ label is kept for that specific Windows history item while it remains pinned.
 Labels are saved as plain text in Windhawk's mod storage, which is shared by
 the whole PC: labels are kept apart per Windows account, but other accounts on
 the PC can usually read them. Up to 256 labels of 160 characters each are kept,
-and they remain while the mod is disabled. Labels work only on the panel page
-the mod knows; if Windows changes that page, the other tweaks keep working.
+and they remain while the mod is disabled. Labels and item fitting work only
+on the panel page the mod knows; if Windows changes that page, the other
+tweaks keep working.
 Unpinning or deleting an item clears its label while the mod runs; if you do
 that while it is disabled, stale labels are cleaned up after it is enabled and
 loads the complete history again. Save and Clear close the editor only after
@@ -190,13 +193,13 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
     Percent of the default width (360). Between 50 and 300.
 - minimumVisibleItems: 1
   $name: Minimum visible items
-  $description: Reserve space for at least this many clipboard items (1 to 100). Missing items use Minimum text lines.
-- maximumVisibleItems: 5
+  $description: Reserve space for at least this many clipboard items (1 to 100). Missing items use Minimum text lines. Used when Maximum visible items is above 0.
+- maximumVisibleItems: 0
   $name: Maximum visible items
-  $description: Fit up to this many items before scrolling (1 to 100), subject to screen space. Values below the minimum use the minimum.
-- minimumTextLines: 1
+  $description: Fit up to this many items before scrolling (1 to 100), subject to screen space. Values below the minimum use the minimum. 0 keeps the Windows panel height.
+- minimumTextLines: 3
   $name: Minimum text lines
-  $description: Reserve at least this many lines per text preview (1 to 100).
+  $description: Reserve at least this many lines per text preview (1 to 100). The default 3 matches Windows' normal card.
 - maximumTextLines: 3
   $name: Maximum text lines
   $description: Limit wrapped text to this many lines (1 to 100). Values below the minimum use the minimum.
@@ -406,7 +409,8 @@ void LoadSettings() {
     int widthPercent = GetPanelPercentSetting(L"panelWidth");
     int itemScalePercent = GetClipboardItemScaleSetting();
     int minItems = std::clamp(Wh_GetIntSetting(L"minimumVisibleItems"), 1, 100);
-    int maxItems = std::clamp(Wh_GetIntSetting(L"maximumVisibleItems"), minItems, 100);
+    int maxItems = Wh_GetIntSetting(L"maximumVisibleItems");
+    maxItems = maxItems <= 0 ? 0 : std::clamp(maxItems, minItems, 100);
     int minLines = std::clamp(Wh_GetIntSetting(L"minimumTextLines"), 1, 100);
     int maxLines = std::clamp(Wh_GetIntSetting(L"maximumTextLines"), minLines, 100);
     bool keepScale = !Wh_GetIntSetting(L"scaleContent");
@@ -889,7 +893,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     pinnedStyle.textContent = [
         customLines ? textCard + ':not(.winv-preview-editing){height:auto}' +
           textCard + ' .clipboard-history-items-list-item-text,' + textCard + ' .winv-preview-label{' +
-          'display:block;height:auto;min-height:' + lineHeight(minLines) + ';max-height:' + lineHeight(maxLines) +
+          'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + maxLines +
+          ';height:auto;min-height:' + lineHeight(minLines) + ';max-height:' + lineHeight(maxLines) +
           ';overflow:hidden;align-self:flex-start}' : '',
         'li[data-winv-hidden],li[data-winv-unpinned]{display:none!important}',
         '.winv-pinned-action{margin-left:auto;margin-right:calc(var(--expanded-view-scale-ratio, 1) * 0.25rem)}',
@@ -1953,9 +1958,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       return hasRows ? count * step : first.height + (count - 1) * step;
     }
     function fitPanel(header, rows) {
-      if (!config.maxItems || !labelsEnabled) return;
+      if (!labelsEnabled) return;
       var height = 0;
-      if (isElementVisible(header)) {
+      if (config.maxItems && isElementVisible(header)) {
         var count = Math.min(rows.length, config.maxItems);
         var anchor = count ? rows[count - 1] : header;
         var bottom = anchor.getBoundingClientRect().bottom;
@@ -2120,7 +2125,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     document.addEventListener('keyup', onKeyUp, true);
     document.addEventListener('mousedown', onMouseDown, true);
     var observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, characterData: !!config.clipboardSearch || config.maxItems && customLines,
+    observer.observe(document.body, { childList: true, subtree: true, characterData: !!config.clipboardSearch || customLines,
       attributes: true, attributeFilter: ['tabindex'] });
     S.pinnedPass = schedule;
     S.runPassSync = pass;
@@ -2161,7 +2166,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
 
     hookSizeInfo(root.viewDimensionsProvider);
     hookDelegationModel(root.delegationModel);
-    if (config.maxItems || config.pinnedView || config.clipboardSearch || config.quickPaste) {
+    if (config.maxItems || config.pinnedView || config.clipboardSearch || config.quickPaste || customLines) {
       installPinned(root.expandedViewModel, root.delegationModel);
     } else {
       clearPinned();
@@ -2200,7 +2205,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     return 'waiting';
   }
   if (!hidden.length && !config.maxItems && !config.keepScale && !config.pinnedView && !config.clipboardSearch && !config.quickPaste &&
-      (!config.itemScale || config.itemScale === 100)) {
+      !customLines && (!config.itemScale || config.itemScale === 100)) {
     // Everything was restored: drop the subscriptions and the state.
     S.subs.forEach(function (s) { s.dispose(); });
     delete window.__winvPanelTweaks;
@@ -2363,9 +2368,10 @@ std::wstring HandlePreviewStoreMessage(std::wstring_view message, int* panelHeig
         wj::JsonObject reply;
         if (op == L"height" && panelHeight) {
             double height = request.GetNamedNumber(L"height");
-            if (!(height >= 0 && height <= INT_MAX) || height != static_cast<int>(height)) return {};
-            *panelHeight = static_cast<int>(height);
-            ok = true;
+            if (height >= 0 && height <= INT_MAX && height == static_cast<int>(height)) {
+                *panelHeight = static_cast<int>(height);
+                ok = true;
+            }
         } else if (op == L"hello") {
             ok = !g_previewStoragePrefix.empty();
             reply.Insert(L"labels", PreviewLabelsObject());
