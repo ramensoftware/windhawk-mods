@@ -16,8 +16,8 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.0
-// @author          Markc719, fork by UseAbout
+// @version         1.0.1
+// @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
 // @include         explorer.exe
@@ -30,26 +30,43 @@
 /*
 # Desktop App Groups Plus
 
-A fork of **Desktop App Groups** by Markc719 for Windows 11 and Windhawk, with
-many extra options for the group tiles on the desktop:
+A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Windhawk. Desktop App Groups Plus turns desktop shortcuts and files into groups that live on the desktop as customizable tiles, with many extra tile options on top of the original mod.
 
-- Tile shapes and proportions: square, horizontal / vertical rectangle in
-  4:3, 3:2, 2:1 or 16:9; the icon grid adapts (up to 3x3 and more icons).
-- Background styles: frosted glass, solid colour or outline; light / normal /
-  dense background; corner roundness from small to fully round.
-- Labels: show or hide, three text sizes, one-line label with an ellipsis.
-- App counter: corner badge, number in the label, or off.
-- Tile shadow and accent highlight under the mouse.
-- Drag behaviour: desktop icon grid snapping, screen edge snapping, magnetic
-  alignment to neighbouring tiles with guide lines, bring-to-front on click,
-  lock in place.
-- A compact two-page settings panel: Basic and Advanced, for one group or
-  for all groups at once.
+![Desktop App Groups Plus tiles on the desktop](https://raw.githubusercontent.com/UseAbout/desktop-app-groups-plus/main/docs/screenshots/en-tiles.png)
 
-Based on Desktop App Groups by Markc719 (MIT License). Source code,
-screenshots and the standalone installer live at
-https://github.com/UseAbout/desktop-app-groups-plus
+## Features
 
+- **Tile shapes and proportions:** square, horizontal or vertical rectangle in 4:3, 3:2, 2:1 or 16:9; the icon grid adapts automatically.
+- **Background styles:** glass, solid colour or outline; light, normal or dense background; corner roundness from small to fully round.
+- **Labels and app counter:** show or hide the label, three label sizes, single-line mode with ellipsis; app counter as a corner badge, in the label, or off.
+- **Tile shadow and hover highlight** in the Windows accent colour.
+- **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place.
+- **Two-page settings panel:** Basic and Advanced, for one group or all groups at once, with one-click reset.
+- **Localization:** the interface supports 15 languages plus "Same as Windows". The new Plus settings are fully translated into Russian, English, German, French, Chinese (Simplified and Traditional), Korean and Japanese; the remaining original languages cover the basic settings.
+
+## How to use
+
+- **Create a group:** drag one desktop icon onto another. A new group tile appears where the icons were. Groups can also be created from the desktop "New" menu when installed with the standalone installer from the repository below.
+- **Add apps or files:** drag shortcuts and files onto a group tile, or into an open group window.
+- **Open a group:** click its tile. The popup shows the group's apps; the folder button opens the group as a normal folder window.
+- **Rearrange or remove apps:** drag apps inside the popup. Drag an app out of the popup to take it out of the group. A group that is down to one app returns that app to the desktop and disappears (unless disabled in the group settings).
+- **Rename a group:** click its name at the top of the popup, or press F2.
+- **Right-click:** right-click an app in the popup for its usual menu (Open file location, Pin to taskbar, Properties, ...); right-click a tile for the group folder's menu.
+- **Settings:** the gear button next to the group's name opens the Basic / Advanced settings panel (shape, proportions, style, background density, corners, icon grid, label, app counter, shadow, hover highlight, snapping and more). Apply changes to this group or all groups.
+- **Colour-code groups:** pick one of eight presets or any custom colour; the tile and popup are tinted to match.
+- **Do not enable together with the original Desktop App Groups mod:** both mods handle desktop icon drops and create groups, so use one at a time. If you switch from the original mod, remove or disable it first.
+
+## How groups are stored
+
+Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` (not on the desktop) and are drawn by the mod as tiles. They contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their folder icon. **If you disable the mod or uninstall it, the tiles disappear and the grouped shortcuts stay in that folder** - copy or move them back to the desktop from `%LOCALAPPDATA%\DesktopAppGroups\Groups` if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
+
+## Uninstalling
+
+Disable or remove the mod in Windhawk, or uninstall "Desktop App Groups Plus" from Windows Settings -> Apps -> Installed apps if it was installed with the standalone installer. Your grouped shortcuts and files remain in `%LOCALAPPDATA%\DesktopAppGroups\Groups`; move them back to the desktop manually if needed. Windhawk itself stays installed and can be removed separately.
+
+![Group popup and settings](https://raw.githubusercontent.com/UseAbout/desktop-app-groups-plus/main/docs/screenshots/en-popup.png)
+
+Source code, 7-language documentation, screenshots and the standalone installer: https://github.com/UseAbout/desktop-app-groups-plus
 */
 // ==/WindhawkModReadme==
 
@@ -884,6 +901,10 @@ using Microsoft::WRL::ComPtr;
 // be unloaded.
 
 std::atomic<int> g_busyCount{0};
+// Set while the mod is being unloaded, so queued work on the desktop thread
+// (tile sync, icon placement) stops instead of re-creating windows or timers
+// after the teardown started.
+std::atomic<bool> g_stopping{false};
 
 struct BusyScope {
     BusyScope() { g_busyCount++; }
@@ -2696,16 +2717,16 @@ UINT g_msgStopPlacing = 0;      // Clears the to-do list (when the mod stops).
 UINT g_msgSyncTiles = 0;        // Brings the desktop's group tiles up to date.
 UINT g_msgStopTiles = 0;        // Destroys the group tiles (when the mod stops).
 UINT g_msgCreateGroup = 0;      // Makes a new, empty group (desktop "Create" menu).
-constexpr UINT_PTR kPlacementTimer = 0x5DA6;  // An unusual number, to avoid
-                                              // clashing with DefView's timers.
+constexpr UINT_PTR kPlacementTimer = 0x5DB7;  // Our own timer ID, different from
+                                              // the original mod's and DefView's.
 
 void RegisterPlacementMessages() {
-    g_msgGetItemPosition = RegisterWindowMessageW(L"DesktopAppGroups_GetItemPosition");
-    g_msgPlaceItem = RegisterWindowMessageW(L"DesktopAppGroups_PlaceItem");
-    g_msgStopPlacing = RegisterWindowMessageW(L"DesktopAppGroups_StopPlacing");
-    g_msgSyncTiles = RegisterWindowMessageW(L"DesktopAppGroups_SyncTiles");
-    g_msgStopTiles = RegisterWindowMessageW(L"DesktopAppGroups_StopTiles");
-    g_msgCreateGroup = RegisterWindowMessageW(L"DesktopAppGroups_CreateGroup");
+    g_msgGetItemPosition = RegisterWindowMessageW(L"DesktopAppGroupsPlus_GetItemPosition");
+    g_msgPlaceItem = RegisterWindowMessageW(L"DesktopAppGroupsPlus_PlaceItem");
+    g_msgStopPlacing = RegisterWindowMessageW(L"DesktopAppGroupsPlus_StopPlacing");
+    g_msgSyncTiles = RegisterWindowMessageW(L"DesktopAppGroupsPlus_SyncTiles");
+    g_msgStopTiles = RegisterWindowMessageW(L"DesktopAppGroupsPlus_StopTiles");
+    g_msgCreateGroup = RegisterWindowMessageW(L"DesktopAppGroupsPlus_CreateGroup");
 }
 
 struct Placement {
@@ -2759,6 +2780,9 @@ bool PlaceViewItem(const std::wstring& path, POINT position) {
 
 // Adds to the to-do list. (Desktop's thread; `desktopWindow` is DefView.)
 void QueuePlacement(HWND desktopWindow, const std::wstring& path, POINT position) {
+    if (g_stopping || !desktopWindow || !g_desktopDefView) {
+        return;  // The mod is unloading: don't arm timers again.
+    }
     g_placements.push_back({path, position, GetTickCount64() + 3000});
     SetTimer(desktopWindow, kPlacementTimer, 50, nullptr);
 }
@@ -2835,8 +2859,11 @@ void AskDesktopToPlace(const std::wstring& path, POINT position) {
 
 // ---- 5. Groups --------------------------------------------------------------
 //
-// A group is a normal folder on your desktop. That keeps it simple and safe:
-// if you uninstall the mod, your shortcuts are still in an ordinary folder.
+// A group is a folder stored in %LOCALAPPDATA%\DesktopAppGroups\Groups (see
+// GetGroupsRootPath) and drawn on the desktop as a tile. Your shortcuts and
+// files stay in that ordinary folder, so if you disable or uninstall the mod
+// nothing is deleted - but the folder is no longer shown as a desktop icon,
+// so copy its contents back to the desktop if you want them there.
 //
 // Each group also has some data of the mod's own: a marker saying "this
 // folder is a group", the order you arranged its apps in, its own settings
@@ -3468,7 +3495,29 @@ std::wstring ReadGroupValue(const std::wstring& folderPath, PCWSTR name) {
     return ReadGroupIniValue(folderPath, kGroupIniSection, name);
 }
 
+std::wstring GetGroupsRootPath();
+
 bool IsGroupFolder(const std::wstring& folderPath) {
+    // Only folders that live directly in this mod's groups root are groups.
+    // Ordinary desktop folders - including groups made by the original
+    // Desktop App Groups mod - are left alone.
+    std::wstring root = GetGroupsRootPath();
+    if (root.size() >= 2 && (root.back() == L'\\' || root.back() == L'/')) {
+        root.pop_back();
+    }
+    if (root.empty() || folderPath.size() <= root.size() + 1) {
+        return false;
+    }
+    if (_wcsnicmp(folderPath.c_str(), root.c_str(), root.size()) != 0) {
+        return false;
+    }
+    WCHAR separator = folderPath[root.size()];
+    if (separator != L'\\' && separator != L'/') {
+        return false;
+    }
+    if (folderPath.find_first_of(L"\\/", root.size() + 1) != std::wstring::npos) {
+        return false;  // A nested folder inside a group, not a group itself.
+    }
     return ReadGroupValue(folderPath, L"IsGroup") == L"1";
 }
 
@@ -3677,7 +3726,11 @@ void SaveNewGroupTilePosition(const std::wstring& folderPath, const RECT& oldIco
 void ApplyDesktopIconPresetIfChanged() {
     int preset = std::clamp(g_settings.desktopIconSize, 0, 2);
     std::wstring key = UserValueName(L"AppliedDesktopIconPreset");
-    int last = Wh_GetIntValue(key.c_str(), -1);
+    int last;
+    {
+        std::lock_guard<std::mutex> lock(g_storageLock);
+        last = Wh_GetIntValue(key.c_str(), -1);
+    }
     if (last == preset) {
         return;
     }
@@ -3693,7 +3746,10 @@ void ApplyDesktopIconPresetIfChanged() {
             RequestGroupCheck(folderPath);
         }
     }
-    Wh_SetIntValue(key.c_str(), preset);
+    {
+        std::lock_guard<std::mutex> lock(g_storageLock);
+        Wh_SetIntValue(key.c_str(), preset);
+    }
     RequestTilesSync();
     Wh_Log(L"Applied desktop icon size %d for all groups", preset);
 }
@@ -4789,7 +4845,8 @@ void RemoveAttributes(const std::wstring& path, DWORD attributesToRemove) {
 
 // Tidies up a half-made group after something went wrong: our own files, then
 // the folder if it's empty. If some apps did get moved in, the folder stays
-// (unhidden), so nothing disappears from view.
+// in the groups root (with its hidden/read-only flags cleared), so the files
+// remain reachable.
 void CleanUpFailedGroup(const std::wstring& groupPath) {
     ForgetStoredGroup(GroupIdOf(groupPath));  // Its icon details, if any were saved.
 
@@ -4924,7 +4981,7 @@ bool CreateGroup(const std::vector<DesktopItem>& items, std::wstring* groupPathO
 // in an Explorer window...
 //
 // So a background thread asks Windows to report every file added, removed or
-// renamed anywhere inside the Desktop folder (ReadDirectoryChangesW). When
+// renamed anywhere inside the groups root folder (ReadDirectoryChangesW). When
 // something changes inside a group, it waits until things have been quiet
 // for 100 ms (one drop can cause several changes within a few
 // milliseconds), then checks that group once.
@@ -6669,6 +6726,10 @@ std::wstring CleanGroupName(std::wstring name) {
 // Renames the group folder. The desktop label updates by itself, and the
 // group watcher (section 7) notices the rename and fixes up the icon.
 void RenameGroup(const std::wstring& typedName) {
+    HWND popupWindow = g_popupWindow;
+    if (!popupWindow) {
+        return;
+    }
     std::wstring oldPath = g_popup.folderPath;
     size_t lastSlash = oldPath.find_last_of(L'\\');
     std::wstring parent = oldPath.substr(0, lastSlash);
@@ -6700,6 +6761,7 @@ void RenameGroup(const std::wstring& typedName) {
         return;
     }
     operation->SetOperationFlags(FOF_ALLOWUNDO);
+    operation->SetOwnerWindow(popupWindow);
     operation->RenameItem(folder.Get(), newName.c_str(), nullptr);
     HRESULT result = operation->PerformOperations();
     BOOL aborted = FALSE;
@@ -6710,6 +6772,13 @@ void RenameGroup(const std::wstring& typedName) {
     }
 
     Wh_Log(L"Renamed group \"%s\" to \"%s\"", oldName.c_str(), newName.c_str());
+    // If another group's popup opened while the rename prompt was showing,
+    // leave its state alone; the group watcher/tile sync still updates the
+    // tile name.
+    if (g_popupWindow != popupWindow || g_popup.folderPath != oldPath) {
+        RequestTilesSync();
+        return;
+    }
     g_popup.folderPath = newPath;
     g_popup.title = newName;
     // The apps' paths include the folder name, so update those too.
@@ -9119,6 +9188,8 @@ TileSettings ReadTileSettings(const std::wstring& folderPath) {
     return s;
 }
 
+class TileDropTarget;
+
 struct GroupTile {
     HWND hwnd = nullptr;
     std::wstring folderPath;  // The group's folder (in the groups folder).
@@ -9158,12 +9229,19 @@ struct GroupTile {
     POINT pressCursor = {};     // Cursor (screen) when the button went down.
     POINT grabOffset = {};      // Cursor minus the window's corner.
 
-    IUnknown* dropTarget = nullptr;  // TileDropTarget, registered with OLE.
+    // Cached tile picture (shadow, icon, badge, label) without the hover
+    // highlight. Rebuilt only when the group's apps or tile settings change,
+    // so hovering and dragging don't read the folder and reload every icon.
+    int tint = 0;
+    bool baseValid = false;
+    std::vector<Pixel> basePixels;
+    std::vector<GroupEntry> cachedApps;
+
+    TileDropTarget* dropTarget = nullptr;  // Registered with OLE; released with the tile.
 };
 
 std::vector<GroupTile*> g_tiles;  // Desktop thread only.
 std::wstring g_tileClassName;
-bool g_tilesOleReady = false;
 
 // Helpers for a tile's right-click menu (see ShowTileContextMenu).
 IContextMenu2* g_tileMenu2 = nullptr;
@@ -9644,23 +9722,41 @@ void SaveNewGroupTilePosition(const std::wstring& folderPath, const RECT& oldIco
     WriteGroupValue(folderPath, L"TilePos", pos.c_str());
 }
 
-// Draws a tile (its picture, optional hover highlight, app-count badge and
-// optional name) into `canvas`.
-void PaintTileCanvas(GroupTile* tile, IconCanvas& canvas) {
-    std::vector<GroupEntry> apps = ListGroupFiles(tile->folderPath);
-    int tint = GetGroupSetting(tile->folderPath, kSettingTint);
-    IconCanvas icon = DrawGroupTileIcon(tile->tileW, tile->tileH, apps, tint, tile->fill,
-                                        tile->style, tile->corners, tile->iconDensity);
-    int iconLeft = (canvas.Width() - tile->tileW) / 2;
+bool SameGroupEntries(const std::vector<GroupEntry>& a, const std::vector<GroupEntry>& b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (size_t i = 0; i < a.size(); i++) {
+        if (a[i].path != b[i].path || a[i].name != b[i].name ||
+            a[i].isFolder != b[i].isFolder || a[i].size != b[i].size) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The rounded-rectangle bounds used by the tile picture and its highlight.
+void TileShapeBounds(const GroupTile* tile, int iconLeft, float* left, float* top, float* right,
+                     float* bottom, float* radius, float* step) {
     float minSide = (float)std::min(tile->tileW, tile->tileH);
     float inset = minSide * 0.03f;
     int cornerIndex = std::clamp(tile->corners, 0, kTileCornerPresets - 1);
-    float radius = minSide * kTileCornerFactors[cornerIndex];
-    float left = (float)iconLeft + inset, top = inset;
-    float right = (float)iconLeft + tile->tileW - inset;
-    float bottom = (float)tile->tileH - inset;
-    float step = std::max(1.0f, tile->dpi / 96.0f);
-    bool highlighted = tile->hoverGlow && (tile->hovered || tile->dragging);
+    *radius = minSide * kTileCornerFactors[cornerIndex];
+    *left = (float)iconLeft + inset;
+    *top = inset;
+    *right = (float)iconLeft + tile->tileW - inset;
+    *bottom = (float)tile->tileH - inset;
+    *step = std::max(1.0f, tile->dpi / 96.0f);
+}
+
+// Draws the static part of a tile (shadow, icon, app-count badge and optional
+// name) into `canvas`, using the apps already listed from the group's folder.
+void PaintTileBase(GroupTile* tile, IconCanvas& canvas, const std::vector<GroupEntry>& apps) {
+    IconCanvas icon = DrawGroupTileIcon(tile->tileW, tile->tileH, apps, tile->tint, tile->fill,
+                                        tile->style, tile->corners, tile->iconDensity);
+    int iconLeft = (canvas.Width() - tile->tileW) / 2;
+    float left, top, right, bottom, radius, step;
+    TileShapeBounds(tile, iconLeft, &left, &top, &right, &bottom, &radius, &step);
 
     if (tile->shadow) {
         // A soft shadow: a few widening, slightly lowered rounded rectangles
@@ -9673,26 +9769,11 @@ void PaintTileCanvas(GroupTile* tile, IconCanvas& canvas) {
                                    0.10f);
         }
     }
-    if (highlighted) {
-        // A soft accent halo outside the tile while the mouse is over it (or
-        // while it's being dragged): widening rings, faintest at the outside.
-        COLORREF accent = TileAccentColor();
-        for (int layer = 3; layer >= 1; layer--) {
-            float grow = layer * step * 1.6f;
-            canvas.FillRoundedRect(left - grow, top - grow, right + grow, bottom + grow,
-                                   radius + grow, 0, 0, accent, 0.34f / layer, grow + 1.0f);
-        }
-    }
     const std::vector<Pixel>& pixels = icon.Pixels();
     for (int y = 0; y < tile->tileH; y++) {
         for (int x = 0; x < tile->tileW; x++) {
             canvas.BlendPixel(iconLeft + x, y, pixels[(size_t)y * tile->tileW + x]);
         }
-    }
-    if (highlighted) {
-        // A crisp accent ring hugging the tile's edge.
-        canvas.FillRoundedRect(left - 1.0f, top - 1.0f, right + 1.0f, bottom + 1.0f,
-                               radius + 1.0f, 0, 0, TileAccentColor(), 0.95f, 2.0f * step);
     }
 
     std::wstring labelText = tile->title;
@@ -9765,14 +9846,64 @@ void PaintTileCanvas(GroupTile* tile, IconCanvas& canvas) {
     canvas.BlendMask(mask, 0, labelTop, RGB(255, 255, 255));
 }
 
-// Puts the tile's picture on its see-through window.
+// The soft accent halo drawn behind the tile while the mouse is over it or it
+// is being dragged.
+void PaintTileHalo(GroupTile* tile, IconCanvas& canvas) {
+    int iconLeft = (canvas.Width() - tile->tileW) / 2;
+    float left, top, right, bottom, radius, step;
+    TileShapeBounds(tile, iconLeft, &left, &top, &right, &bottom, &radius, &step);
+    COLORREF accent = TileAccentColor();
+    for (int layer = 3; layer >= 1; layer--) {
+        float grow = layer * step * 1.6f;
+        canvas.FillRoundedRect(left - grow, top - grow, right + grow, bottom + grow,
+                               radius + grow, 0, 0, accent, 0.34f / layer, grow + 1.0f);
+    }
+}
+
+// The crisp accent ring hugging the tile's edge, drawn over the cached picture.
+void PaintTileRing(GroupTile* tile, IconCanvas& canvas) {
+    int iconLeft = (canvas.Width() - tile->tileW) / 2;
+    float left, top, right, bottom, radius, step;
+    TileShapeBounds(tile, iconLeft, &left, &top, &right, &bottom, &radius, &step);
+    canvas.FillRoundedRect(left - 1.0f, top - 1.0f, right + 1.0f, bottom + 1.0f,
+                           radius + 1.0f, 0, 0, TileAccentColor(), 0.95f, 2.0f * step);
+}
+
+// Puts the tile's picture on its see-through window. The static part is cached
+// in the tile; hover/drag redraws only blend the highlight around/over it.
 void RenderTile(GroupTile* tile) {
     if (!tile->hwnd || tile->width <= 0 || tile->height <= 0) {
         return;
     }
-    IconCanvas canvas(tile->width, tile->height);
-    PaintTileCanvas(tile, canvas);
-    std::vector<Pixel> pixels = canvas.Pixels();
+    size_t pixelCount = (size_t)tile->width * tile->height;
+    if (!tile->baseValid || tile->basePixels.size() != pixelCount) {
+        std::vector<GroupEntry> apps = ListGroupFiles(tile->folderPath);
+        IconCanvas base(tile->width, tile->height);
+        PaintTileBase(tile, base, apps);
+        tile->basePixels = base.Pixels();
+        tile->cachedApps = std::move(apps);
+        tile->baseValid = true;
+    }
+
+    std::vector<Pixel> pixels;
+    bool highlighted = tile->hoverGlow && (tile->hovered || tile->dragging);
+    if (highlighted) {
+        IconCanvas canvas(tile->width, tile->height);
+        PaintTileHalo(tile, canvas);
+        for (int y = 0; y < tile->height; y++) {
+            for (int x = 0; x < tile->width; x++) {
+                const Pixel& pixel = tile->basePixels[(size_t)y * tile->width + x];
+                if (pixel.a) {
+                    canvas.BlendPixel(x, y, pixel);
+                }
+            }
+        }
+        PaintTileRing(tile, canvas);
+        pixels = canvas.Pixels();
+    } else {
+        pixels = tile->basePixels;
+    }
+
     // Layered windows let the mouse through see-through (alpha 0) pixels.
     // Give the empty pixels the tiniest opacity, so the whole tile window -
     // the tile picture and the label area around it - catches clicks and
@@ -9820,6 +9951,9 @@ class TileDropTarget : public IDropTarget {
 public:
     explicit TileDropTarget(GroupTile* tile) : m_tile(tile) {}
 
+    // Called when the tile is destroyed, in case OLE still holds a reference.
+    void DetachTile() { m_tile = nullptr; }
+
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** result) override {
         if (riid == IID_IUnknown || riid == IID_IDropTarget) {
             *result = static_cast<IDropTarget*>(this);
@@ -9839,14 +9973,20 @@ public:
     }
 
     HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+        BusyScope busy;
         return SetEffect(data, effect);
     }
     HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL, DWORD* effect) override {
+        BusyScope busy;
         return SetEffect(nullptr, effect);
     }
-    HRESULT STDMETHODCALLTYPE DragLeave() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE DragLeave() override {
+        BusyScope busy;
+        return S_OK;
+    }
 
     HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+        BusyScope busy;
         *effect = DROPEFFECT_NONE;
         if (!data || !m_tile || m_tile->folderPath.empty() ||
             !IsGroupFolder(m_tile->folderPath)) {
@@ -10280,6 +10420,9 @@ bool RegisterTileClass() {
 // Asks the desktop's thread to bring the tiles up to date (they can only be
 // created and changed on that thread). Safe to call from any thread.
 void RequestTilesSync() {
+    if (g_stopping) {
+        return;
+    }
     HWND defView = g_desktopDefView;
     if (defView && g_msgSyncTiles) {
         PostMessageW(defView, g_msgSyncTiles, 0, 0);
@@ -10291,6 +10434,9 @@ void DestroyTile(GroupTile* tile) {
         return;
     }
     HWND hwnd = tile->hwnd;
+    if (tile->dropTarget) {
+        tile->dropTarget->DetachTile();
+    }
     if (hwnd && IsWindow(hwnd)) {
         if (tile->dropTarget) {
             RevokeDragDrop(hwnd);
@@ -10320,6 +10466,9 @@ void DestroyAllTiles() {
 
 GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
                       const TileSettings& settings, HWND defView) {
+    if (g_stopping) {
+        return nullptr;
+    }
     POINT screenPos = {};
     bool havePos = ReadTilePosition(folderPath, &screenPos);
     if (!havePos) {
@@ -10351,6 +10500,7 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
     tile->edgeSnap = settings.edgeSnap;
     tile->smartAlign = settings.smartAlign;
     tile->raiseOnUse = settings.raiseOnUse;
+    tile->tint = GetGroupSetting(folderPath, kSettingTint);
     tile->dpi = (int)dpi;
     int tileW = 0, tileH = 0, width = 0, height = 0;
     if (!ComputeTileMetrics(settings, (int)dpi, &tileW, &tileH, &width, &height)) {
@@ -10402,10 +10552,8 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
     // get the mouse: the whole tile window is the group's working area.
     SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
-    if (!g_tilesOleReady) {
-        OleInitialize(nullptr);
-        g_tilesOleReady = true;
-    }
+    // Explorer's desktop thread already has OLE initialized (DefView registers
+    // its own drop target), so RegisterDragDrop works without OleInitialize.
     TileDropTarget* dropTarget = new TileDropTarget(tile);
     tile->dropTarget = dropTarget;  // Keeps one reference; released with the tile.
     if (FAILED(RegisterDragDrop(hwnd, dropTarget))) {
@@ -10425,6 +10573,9 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
 // or with one app instead of being removed by the "one app left" rule.
 // Desktop thread only (the menu helper sends g_msgCreateGroup to DefView).
 void CreateEmptyDesktopGroup() {
+    if (g_stopping) {
+        return;
+    }
     std::wstring groupsRoot = GetGroupsRootPath();
     if (groupsRoot.empty()) {
         return;
@@ -10480,6 +10631,9 @@ void CreateEmptyDesktopGroup() {
 // groups, removes tiles of groups that are gone, updates the others (their
 // size, name, apps, colour). Desktop thread only (see RequestTilesSync).
 void SyncGroupTiles() {
+    if (g_stopping) {
+        return;
+    }
     HWND defView = g_desktopDefView;
     if (!defView || !IsWindow(defView) || !g_windowClassesRegistered ||
         g_tileClassName.empty()) {
@@ -10526,12 +10680,18 @@ void SyncGroupTiles() {
             CreateTile(folderPath, name, s, defView);
             continue;
         }
+        int tint = GetGroupSetting(folderPath, kSettingTint);
         bool geometryChanged = tile->title != name || tile->preset != s.preset ||
                                tile->shape != s.shape || tile->ratio != s.ratio ||
                                tile->showLabel != s.showLabel ||
                                tile->labelSize != s.labelSize ||
                                tile->labelSingleLine != s.labelSingleLine;
         bool labelFontChanged = tile->labelSize != s.labelSize;
+        bool appearanceChanged =
+            geometryChanged || tile->fill != s.fill || tile->style != s.style ||
+            tile->corners != s.corners || tile->iconDensity != s.iconDensity ||
+            tile->countMode != s.countMode || tile->shadow != s.shadow ||
+            tile->hoverGlow != s.hoverGlow || tile->tint != tint;
         tile->locked = s.locked;
         tile->fill = s.fill;
         tile->style = s.style;
@@ -10542,6 +10702,7 @@ void SyncGroupTiles() {
         tile->labelSingleLine = s.labelSingleLine;
         tile->shadow = s.shadow;
         tile->hoverGlow = s.hoverGlow;
+        tile->tint = tint;
         tile->snapToGrid = s.snapToGrid;
         tile->edgeSnap = s.edgeSnap;
         tile->smartAlign = s.smartAlign;
@@ -10589,6 +10750,13 @@ void SyncGroupTiles() {
                 SaveTilePosition(tile, x, y);
             }
         }
+        // Rebuild the cached tile picture only when its apps or look changed;
+        // hover and drag repaints reuse it.
+        std::vector<GroupEntry> apps = ListGroupFiles(tile->folderPath);
+        if (!tile->baseValid || appearanceChanged ||
+            !SameGroupEntries(tile->cachedApps, apps)) {
+            tile->baseValid = false;
+        }
         RenderTile(tile);
     }
 
@@ -10598,51 +10766,6 @@ void SyncGroupTiles() {
             SetWindowPos(tile->hwnd, HWND_TOP, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
-    }
-}
-
-// Moves group folders left on the Desktop by an older version of the mod
-// into the groups folder, where Explorer doesn't draw them itself. (A
-// folder's file ID stays the same when it moves on the same drive, so its
-// saved data, order and settings follow it.)
-void MigrateGroupsFromDesktop() {
-    std::wstring desktopPath = GetDesktopFolderPath();
-    std::wstring groupsRoot = GetGroupsRootPath();
-    if (desktopPath.empty() || groupsRoot.empty()) {
-        return;
-    }
-    HWND list = g_desktopList;
-    POINT listOrigin = {0, 0};
-    if (list) {
-        MapWindowPoints(list, nullptr, &listOrigin, 1);
-    }
-    for (const std::wstring& name : FindAllFolders(desktopPath)) {
-        std::wstring oldPath = desktopPath + L"\\" + name;
-        if (!IsGroupFolder(oldPath)) {
-            continue;
-        }
-        RECT oldIconRect = {};
-        POINT viewPos = {};
-        if (AskDesktopForPosition(oldPath, &viewPos)) {
-            oldIconRect = {listOrigin.x + viewPos.x, listOrigin.y + viewPos.y,
-                           listOrigin.x + viewPos.x + 48, listOrigin.y + viewPos.y + 48};
-        }
-        std::wstring newPath = groupsRoot + L"\\" + name;
-        for (int number = 2; GetFileAttributesW(newPath.c_str()) != INVALID_FILE_ATTRIBUTES;
-             number++) {
-            newPath = groupsRoot + L"\\" + name + L" (" + std::to_wstring(number) + L")";
-        }
-        if (!MoveFileExW(oldPath.c_str(), newPath.c_str(), 0)) {
-            Wh_Log(L"Couldn't move group \"%s\" into the groups folder (error %u)",
-                   oldPath.c_str(), (unsigned)GetLastError());
-            continue;
-        }
-        SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, oldPath.c_str(),
-                       nullptr);
-        if (oldIconRect.right > oldIconRect.left) {
-            SaveNewGroupTilePosition(newPath, oldIconRect);
-        }
-        Wh_Log(L"Moved group \"%s\" into the groups folder", newPath.c_str());
     }
 }
 
@@ -11010,10 +11133,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     Wh_Log(L"Couldn't watch the desktop for hovering");
                 }
 
-                // Groups from older versions of the mod are folders on the
-                // desktop; move them into the groups folder and show them as
-                // tiles instead.
-                MigrateGroupsFromDesktop();
                 RequestTilesSync();
 
                 // Start keeping group icons up to date. Only the explorer.exe
@@ -11074,8 +11193,9 @@ void RegisterWindowClasses() {
 
 // Called first. Returning FALSE tells Windhawk to unload the mod.
 BOOL Wh_ModInit() {
-    Wh_Log(L"Desktop App Groups: starting in explorer.exe process %u",
+    Wh_Log(L"Desktop App Groups Plus: starting in explorer.exe process %u",
            (unsigned)GetCurrentProcessId());
+    g_stopping.store(false);
     LoadSettings();
     g_userPrefix = CurrentUserPrefix();
     LoadAllGroupsSettings();
@@ -11137,20 +11257,24 @@ void Wh_ModSettingsChanged() {
 // must be undone here, because the mod's code is about to be removed from
 // Explorer. (Windhawk removes the DoDragDrop hook for us.)
 void Wh_ModUninit() {
-    Wh_Log(L"Desktop App Groups: stopping");
+    Wh_Log(L"Desktop App Groups Plus: stopping");
+    g_stopping.store(true);
     StopWorker();
 
     // Stop watching the desktop. First clear the placing to-do list and its
     // timer: timers can only be stopped from the window's own thread, which
-    // SendMessage runs this on.
-    if (HWND defView = g_desktopDefView) {
+    // SendMessage runs this on. Forget g_desktopDefView before the sends so
+    // queued messages arriving during unload are ignored.
+    HWND defView = g_desktopDefView;
+    g_desktopDefView = nullptr;
+    if (defView) {
         SendMessageW(defView, g_msgStopPlacing, 0, 0);
         SendMessageW(defView, g_msgStopTiles, 0, 0);  // Destroy the group tiles.
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(defView, DefViewSubclassProc);
-        g_desktopDefView = nullptr;
     }
     if (HWND list = g_desktopList) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(list, DesktopListSubclassProc);
+        g_desktopList = nullptr;
     }
 
     // Close the popup if it's open. SendMessage runs this on the popup's own
