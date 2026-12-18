@@ -10,7 +10,7 @@
 // @description:es-ES Agrupa tus aplicaciones en carpetas en la barra de Windows 11. Arrastra una carpeta entre las aplicaciones o coloca tus carpetas junto a Inicio.
 // @description:fr-FR Regroupez vos applications dans la barre des tâches de Windows 11. Glissez un dossier entre les applications ou placez vos dossiers à côté de Démarrer.
 // @description:de-DE Gruppiere Apps in Ordnern auf der Windows-11-Taskleiste. Ziehe einen Ordner zwischen die App-Symbole oder platziere deine Ordner neben Start.
-// @version         1.0.37
+// @version         1.0.41
 // @author          mamt104
 // @github          https://github.com/mamt104
 // @license         MIT
@@ -29,6 +29,12 @@
 ![Office opens above the Windows taskbar and shows Word, Excel, photocraft and PowerPoint](https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-opens.gif)
 
 Click a folder on the main Windows 11 taskbar to see its apps. Click a tile to launch an app or switch to an open window, depending on your settings.
+
+On supported Windows 11 tablet layouts, the main taskbar stays expanded while a folder is open, including Add apps and search. Closing the folder restores normal taskbar behavior. This works automatically and leaves the Windows settings unchanged.
+
+## Native Windows background
+
+Choose **Folder design → Windows** and set **Windows background** to **Acrylic** for live blur or **Mica** for a subtle wallpaper tint. Acrylic uses the shell theme. Its background opacity defaults to 80%. Lower this value to see more through the panel. The folder menu can override the design. Both materials follow the system setting for transparency on Windows 11 build 22621 and later. Windows can switch to a solid surface in high contrast, battery saver or a remote session.
 
 ## Put the folder where you want it
 
@@ -102,6 +108,10 @@ Sulla barra principale, una cartella può prendere il posto di una delle sue app
 Dal menu **…** della cartella puoi scegliere **Aspetto**, cercare al suo interno o annullare l’ultimo spostamento disponibile. **Ctrl+F** avvia la ricerca e **F2** rinomina la cartella. Per togliere una singola app, fai clic destro sulla sua tessera e scegli **Rimuovi dalla cartella**.
 
 In Windhawk, **Clic su un’app già aperta** permette di scegliere tra il normale avvio e il ritorno alla finestra dell’app. L’opzione vale sia per le tessere sia per le app elencate facendo clic destro sulla cartella. Un collegamento trascinato dal desktop resta anche sul desktop. Trascinando una tessera fuori dalla cartella, Windows crea il collegamento e la mod rimuove la tessera dopo l’esportazione. [Guida all’installazione e ai comandi in inglese](https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders)
+
+Per lo sfondo nativo imposta **Design delle cartelle → Windows** e scegli **Sfondo Windows → Acrilico**. L’opacità dello sfondo acrilico parte dall’80%. Prova il 65% per vedere più colori dietro il pannello. Testo e icone mantengono la loro opacità. Mica riprende il colore del desktop. Con **… → Aspetto → Windows** puoi ripristinare lo stile della singola cartella. Servono Windows 11 22H2 o successivo e gli effetti di trasparenza attivi. In risparmio energetico, con un tema a contrasto o in una sessione remota il pannello può restare opaco.
+
+In modalità tablet, la barra principale resta espansa mentre usi una cartella, anche in **Aggiungi app** e nella ricerca. Alla chiusura torna a seguire Windows. La funzione è automatica sulle versioni compatibili e lascia invariate le impostazioni di sistema.
 
 Il pannello della cartella mantiene le transizioni animate. Per tornare da Aggiungi app usa la freccia in alto a sinistra, Esc, Alt+Sinistra o il tasto Indietro del mouse. Premi di nuovo i tre puntini per chiudere il menu. Le cartelle indipendenti non aggiungono segnaposti alla barra.
 
@@ -247,6 +257,48 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
   - mocha: Mocha
   - oled: Mitternacht OLED
   - paper: Papier
+- windowsMaterial: acrylic
+  $name: Windows background
+  $description: "For the Windows design on Windows 11 22H2 or later. Acrylic blurs what is behind the panel. Mica uses the desktop wallpaper. Both respect Transparency effects."
+  $options:
+  - acrylic: Acrylic
+  - mica: Mica
+  - solid: Solid
+  $name:it-IT: Sfondo Windows
+  $description:it-IT: "Con lo stile Windows, Acrilico sfoca quello che c’è dietro la cartella. Mica usa lo sfondo del desktop. Entrambi seguono gli effetti di trasparenza da Windows 11 22H2."
+  $options:it-IT:
+  - acrylic: Acrilico
+  - mica: Mica
+  - solid: Opaco
+  $name:es-ES: Fondo de Windows
+  $description:es-ES: "Con el diseño Windows, Acrílico desenfoca el contenido detrás de la carpeta y Mica usa el fondo del escritorio. Requiere Windows 11 22H2 o posterior."
+  $options:es-ES:
+  - acrylic: Acrílico
+  - mica: Mica
+  - solid: Opaco
+  $name:fr-FR: Arrière-plan Windows
+  $description:fr-FR: "Avec le style Windows, Acrylique floute le contenu derrière le dossier et Mica utilise le fond d’écran. Nécessite Windows 11 22H2 ou une version ultérieure."
+  $options:fr-FR:
+  - acrylic: Acrylique
+  - mica: Mica
+  - solid: Opaque
+  $name:de-DE: Windows-Hintergrund
+  $description:de-DE: "Im Windows-Design zeichnet Acryl den Hintergrund des Ordners weich. Mica nutzt das Desktopbild. Erfordert Windows 11 22H2 oder neuer."
+  $options:de-DE:
+  - acrylic: Acryl
+  - mica: Mica
+  - solid: Deckend
+- acrylicOpacity: 80
+  $name: Acrylic background opacity (%)
+  $description: "20 to 95. At 80 the tint follows the Windows acrylic window preset. Lower values show more of the blurred background. Text and icons are unaffected."
+  $name:it-IT: Opacità dello sfondo acrilico (%)
+  $description:it-IT: "Da 20 a 95. Il valore di partenza è 80. Abbassalo per vedere di più lo sfondo sfocato. Testo e icone restano nitidi."
+  $name:es-ES: Opacidad del fondo acrílico (%)
+  $description:es-ES: "De 20 a 95. El valor inicial es 80. Redúcelo para ver más del fondo desenfocado. El texto y los iconos conservan su opacidad."
+  $name:fr-FR: Opacité du fond acrylique (%)
+  $description:fr-FR: "De 20 à 95. La valeur initiale est 80. Réduisez-la pour voir davantage l’arrière-plan flouté. Le texte et les icônes restent nets."
+  $name:de-DE: Deckkraft des Acryl-Hintergrunds (%)
+  $description:de-DE: "20 bis 95. Standardwert 80. Niedrigere Werte lassen mehr vom unscharfen Hintergrund durchscheinen. Text und Symbole bleiben unverändert."
 - panelAccent: ""
   $name: Accent color
   $description: "Selection follows the Windows accent. Other details use the folder design. Enter a color such as #76B5F5 to override both."
@@ -278,8 +330,21 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
 #include <windhawk_utils.h>
 #include <windowsx.h>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
+
+// Composited grid painting. Bit 0 caches the pixels, bit 1 limits alpha work to dirty areas.
+#ifndef TSAC_MODE
+#define TSAC_MODE 3
+#endif
+#ifndef TSAC_LOG
+#define TSAC_LOG 0
+#endif
+#ifndef TSAC_VERIFY
+#define TSAC_VERIFY 0
+#endif
+static_assert(TSAC_MODE >= 0 && TSAC_MODE <= 3);
 #include <condition_variable>
 #include <thread>
 #undef GetCurrentTime
@@ -764,6 +829,14 @@ struct AppearanceSettings {
     COLORREF accent = CLR_INVALID;
     bool operator==(const AppearanceSettings&) const = default;
 };
+// These are local preferences. Never pass them directly to DWM. Its
+// transient-window material chooses the brightest variant of acrylic.
+enum class PanelMaterial { Solid, Mica, Acrylic };
+static constexpr BYTE normalizeTintOpacity(int value) {
+    return static_cast<BYTE>(value <= 0 ? 80 : std::clamp(value, 20, 95));
+}
+static std::atomic<PanelMaterial> windowsMaterial{PanelMaterial::Acrylic};
+static std::atomic<BYTE> acrylicOpacity{80};
 static std::atomic<AppearanceSettings> appearanceSettings{AppearanceSettings{}};
 enum class FolderPlacement { Normal, LeftOfStart, RightOfStart };
 static std::atomic<FolderPlacement> folderPlacement = FolderPlacement::Normal;
@@ -777,6 +850,11 @@ static void readAppearanceSettings() {
                               : FolderPlacement::Normal);
     auto click = WindhawkUtils::StringSetting::make(L"runningAppClick");
     preferOpenWindow.store(click.get() && equal(click.get(), L"activate"));
+    acrylicOpacity.store(normalizeTintOpacity(Wh_GetIntSetting(L"acrylicOpacity")));
+    auto material = WindhawkUtils::StringSetting::make(L"windowsMaterial");
+    windowsMaterial.store(material.get() && equal(material.get(), L"solid") ? PanelMaterial::Solid :
+                          material.get() && equal(material.get(), L"mica") ? PanelMaterial::Mica :
+                          PanelMaterial::Acrylic);
     auto preset = WindhawkUtils::StringSetting::make(L"panelPreset");
     auto accent = WindhawkUtils::StringSetting::make(L"panelAccent");
     FolderStyle style =
@@ -1746,7 +1824,8 @@ enum : UINT_PTR {
     kFileSurfaceTimer,
     kModalDrainTimer,
     kBackgroundMenuTimer,
-    kPreviewTimer
+    kPreviewTimer,
+    kTabletTouchTimer
 };
 static constexpr UINT kExportReady = WM_APP + 326;
 static constexpr UINT kCheckBackgroundMenu = WM_APP + 332;
@@ -3560,7 +3639,27 @@ struct PanelMorphSurface {
         if (dc) DeleteDC(dc);
     }
 };
+// Exact key, not a hash. Cache is panel-owned and does not own GDI handles.
+struct TsacKey {
+    std::vector<uint64_t> fields;
+    std::vector<wstring> labels;
+    bool operator==(const TsacKey&) const = default;
+};
+struct TsacEntry {
+    TsacKey key;
+    std::vector<RGBQUAD> pixels; // unscaled, original premultiplied BGRA
+    ULONGLONG born{};
+};
+struct TsacSample {
+    uint64_t us{}, bbox{}, alpha{}, copied{};
+    unsigned passes{}, hit{}, partial{}, aborted{}, failed{}, mismatch{};
+};
 struct FolderPanel : FolderPalette {
+    std::shared_ptr<const TsacEntry> tsacCache;
+    uint64_t tsacIconGeneration{};
+    bool tsacCacheDisabled = false;
+    std::array<TsacSample, 8> tsacSamples{};
+    unsigned tsacCount{};
     HWINEVENTHOOK windowHook{};
     std::shared_ptr<const std::vector<App>> windowMembers;
     unsigned windowRevision = ~0u, clickSerial{};
@@ -3570,7 +3669,10 @@ struct FolderPanel : FolderPalette {
     WindowMatches openWindows;
     std::optional<App> pendingClick;
     bool appearanceReady = false, systemDark = false;
-    bool acrylic = false, bufferedPaint = false, canComposite = true;
+    bool systemBackdrop = false, bufferedPaint = false, canComposite = true;
+    PanelMaterial appliedMaterial = PanelMaterial::Solid;
+    PanelMaterial activeMaterial = PanelMaterial::Solid;
+    BYTE tintOpacity = 80;
     W::UI::ViewManagement::UISettings effects{nullptr};
     W::UI::ViewManagement::UISettings::AdvancedEffectsEnabledChanged_revoker effectsChanged;
     FolderStyle shownStyle = FolderStyle::Inherit,
@@ -3679,6 +3781,141 @@ struct FolderPanel : FolderPalette {
     int bufferWidth = 0, bufferHeight = 0;
 };
 [[clang::no_destroy]] static std::optional<FolderPanel> panel;
+// Windows 11 can collapse the touch taskbar as soon as the folder's Win32
+// popup takes focus. Keep only the primary bar expanded for this interaction.
+// The XAML state lives on the controller thread. TrayUI can run separately
+// and only needs the published HWND, never the panel or a XAML object.
+using BarExpansionQuery = bool(WINAPI*)(void*, HWND, bool);
+using BarExpansionUpdate = void(WINAPI*)(void*, HWND, int);
+using TrayAction = void(WINAPI*)(void*);
+static BarExpansionQuery oldBarExpansionQuery{};
+static BarExpansionUpdate updateBarExpansion{};
+static TrayAction oldTrayHide{}, scheduleTrayHide{};
+static std::atomic<HWND> folderBar{};
+static bool slatePosture();
+
+struct TabletFolderState {
+    unsigned opening{};
+    bool touchPending{};
+    // Only the coordinator which actually tried to collapse this live view.
+    // Invalidate it on XAML detach, even if the tray HWND survives.
+    void* deferred{};
+};
+static TabletFolderState tabletFolder;
+
+static bool WINAPI folderExpansionQuery(void* self, HWND window, bool expanded) {
+    const bool native = oldBarExpansionQuery(self, window, expanded);
+    if (!window || folderBar.load() != window || stopping ||
+        GetCurrentThreadId() != uiThread || !updateBarExpansion)
+        return native;
+    if (native) {
+        if (tabletFolder.deferred && tabletFolder.deferred != self)
+            tabletFolder.deferred = nullptr;
+        return true;
+    }
+    tabletFolder.deferred = self;
+    return true;
+}
+static void WINAPI folderTrayHide(void* self) {
+    // The primary tray also has a direct hide path independent of XAML.
+    // Let Explorer reschedule its own check without changing system settings.
+    const HWND owner = folderBar.load();
+    if (owner && !stopping && scheduleTrayHide &&
+        GetWindowThreadProcessId(owner, nullptr) == GetCurrentThreadId()) {
+        scheduleTrayHide(self);
+        return;
+    }
+    oldTrayHide(self);
+}
+static void cancelTabletTouch() noexcept {
+    if (std::exchange(tabletFolder.touchPending, false) && controller)
+        KillTimer(controller, kTabletTouchTimer);
+}
+static void releaseFolderBar(bool recheck = true) noexcept {
+    cancelTabletTouch();
+    const auto owner = folderBar.exchange(nullptr);
+    auto self = std::exchange(tabletFolder.deferred, nullptr);
+    if (!owner || !recheck || !self || !updateBarExpansion ||
+        GetCurrentThreadId() != uiThread || !ui || ui->rootDetached ||
+        ui->primary != owner || !ui->frame || !IsWindow(owner) || tray() != owner)
+        return;
+    duringCleanup([&] {
+        // Re-evaluate the real focus, flyouts and pointer position. A different
+        // open shell surface may still need the expanded bar.
+        constexpr int pointerOverFrameChanged = 7;
+        if (ui->frame.IsLoaded())
+            updateBarExpansion(self, owner, pointerOverFrameChanged);
+    });
+}
+static bool folderOnTablet() noexcept {
+    if (stopping || !ui || !ui->primary || ui->rootDetached ||
+        GetCurrentThreadId() != uiThread)
+        return false;
+    bool slate = false;
+    duringCleanup([&] {
+        slate = slatePosture();
+        // On some convertibles the rotation sensor isn't exposed to Explorer.
+        // The stock expanded tablet frame measures 72 DIPs. Require touch and
+        // a folded keyboard as well, so a tall desktop bar alone never opts in.
+        if (!slate && GetSystemMetrics(SM_MAXIMUMTOUCHES) > 0 &&
+            GetSystemMetrics(SM_CONVERTIBLESLATEMODE) == 0 && ui->frame &&
+            std::abs(ui->frame.ActualHeight() - 72.) <= 1.) {
+            slate = true;
+        }
+    });
+    return slate;
+}
+static void syncFolderBar(bool slate) noexcept {
+    if (!slate || stopping || !ui || ui->rootDetached || !ui->primary) {
+        releaseFolderBar();
+        return;
+    }
+    if (tabletFolder.opening || tabletFolder.touchPending ||
+        (panel && panel->window && IsWindowVisible(panel->window))) {
+        if (folderBar.exchange(ui->primary) != ui->primary)
+            tabletFolder.deferred = nullptr;
+    } else {
+        releaseFolderBar();
+    }
+}
+// Touch release can reach the shell before Button.Click. A single bounded
+// timeout covers a lost capture or a long press that opens a menu instead.
+static void primeTabletTouch() noexcept {
+    if (folderBar.load() || !controller || !folderOnTablet())
+        return;
+    if (SetTimer(controller, kTabletTouchTimer, 700, nullptr)) {
+        tabletFolder.touchPending = true;
+        syncFolderBar(true);
+    }
+}
+static void finishTabletTouch(bool expectClick = false) noexcept {
+    if (!tabletFolder.touchPending) return;
+    if (expectClick && controller && SetTimer(controller, kTabletTouchTimer, 65, nullptr))
+        return;
+    cancelTabletTouch();
+    syncFolderBar(true);
+}
+// Switching folders parks the first popup, and may even destroy and recreate
+// its HWND. Treat the whole operation as one transition, including failures.
+struct OpeningFolderBar {
+    OpeningFolderBar() noexcept {
+        ++tabletFolder.opening;
+        cancelTabletTouch();
+        const bool slate = folderOnTablet();
+        syncFolderBar(slate);
+        Wh_Log(L"Folder opening: tablet=%d, keep expanded=%d.", int(slate), !!folderBar.load());
+    }
+    ~OpeningFolderBar() {
+        if (!--tabletFolder.opening && (!panel || !panel->window ||
+                                        !IsWindowVisible(panel->window)))
+            releaseFolderBar();
+    }
+};
+static void panelLeftTaskbar() noexcept {
+    if (!tabletFolder.opening)
+        releaseFolderBar();
+}
+
 static void syncOpenPlate() noexcept {
     if (!ui || !panel || stopping) return;
     for (auto& t : ui->tiles) duringCleanup([&] {
@@ -4604,7 +4841,9 @@ static bool panelTransparencyEnabled() {
         L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &enabled, &size) ==
         ERROR_SUCCESS && enabled != 0;
 }
-static bool canUseAcrylic(FolderStyle style, bool highContrast) {
+static bool canUseBackdrop(FolderStyle style, bool highContrast, PanelMaterial material) {
+    if (material == PanelMaterial::Solid)
+        return false;
     if (style != FolderStyle::Windows || highContrast ||
         !panel->bufferedPaint || !panel->canComposite ||
         GetSystemMetrics(SM_REMOTESESSION) || !panelTransparencyEnabled())
@@ -4614,49 +4853,141 @@ static bool canUseAcrylic(FolderStyle style, bool highContrast) {
     return SUCCEEDED(DwmIsCompositionEnabled(&composing)) && composing &&
         !(GetSystemPowerStatus(&power) && power.SystemStatusFlag == 1);
 }
-// Only the folder HWND gets the tinted acrylic. The taskbar and other
-// windows keep their own policies. Fall back to the original GDI palette
-// if this version of Windows cannot apply the accent policy.
-static void setPanelAcrylic(bool enable) {
-    if (!enable && !panel->acrylic)
-        return;
-    struct Policy { DWORD state, flags, tint, animation; };
+static void setForegroundOpacity(BYTE opacity);
+
+// A global layered alpha on this HWND interferes with DWM's per-pixel glass.
+// Independent drag images and the page transition overlay keep their own alpha.
+static bool layered(bool enabled) {
+    enabled = enabled && !panel->systemBackdrop;
+    const HWND w = panel->window;
+    const LONG_PTR style = GetWindowLongPtrW(w, GWL_EXSTYLE);
+    panel->layered = (style & WS_EX_LAYERED) != 0;
+    if (panel->layered == enabled)
+        return true;
+    const LONG_PTR flag = WS_EX_LAYERED;
+    SetLastError(ERROR_SUCCESS);
+    if (!SetWindowLongPtrW(w, GWL_EXSTYLE, enabled ? style | flag : style & ~flag) &&
+        GetLastError() != ERROR_SUCCESS)
+        return false;
+    panel->layered = enabled;
+    SetWindowPos(w, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                 SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    return true;
+}
+
+// Acrylic on this Win32 popup has two independent parts. DWM samples
+// the desktop. The client draws a theme tint UNDER the foreground pixels.
+// This keeps the tint stable through focus changes, fades and page transitions.
+// The accent policy is private. Treat failure as unsupported and repaint solid.
+static HRESULT setGlassSampling(HWND w, bool on) {
+    struct Policy { DWORD state, flags, abgr, animation; };
     struct Attribute { DWORD id; void* data; SIZE_T bytes; };
-    using SetAttribute = BOOL(WINAPI*)(HWND, const Attribute*);
-    static auto set = reinterpret_cast<SetAttribute>(GetProcAddress(
+    using SetAttribute = BOOL(WINAPI*)(HWND, Attribute*);
+    static const auto set = reinterpret_cast<SetAttribute>(GetProcAddress(
         GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
-    constexpr DWORD accentPolicy = 19, acrylicBlurBehind = 4;
-    // The tint is AABBGGRR. Keep the system blur visible under both themes.
-    Policy policy{};
-    if (enable)
-        policy = {acrylicBlurBehind, 2, panel->dark ? 0xD5282828u : 0xDCFCFCFCu, 0};
-    Attribute attribute{accentPolicy, &policy, sizeof(policy)};
-    if (set && set(panel->window, &attribute)) {
-        panel->acrylic = enable;
-    } else {
-        if (panel->acrylic && set) {
-            policy = {};
-            set(panel->window, &attribute);
-        }
-        panel->acrylic = false;
+    if (!set)
+        return E_NOTIMPL;
+    // ACCENT_ENABLE_ACRYLICBLURBEHIND needs nonzero alpha. The actual
+    // tint is composited once per pixel below, never as a whole-window fade.
+    Policy policy{on ? 4u : 0u, 0, on ? 0x01000000u : 0u, 0};
+    Attribute attribute{19, &policy, sizeof(policy)};  // WCA_ACCENT_POLICY
+    SetLastError(ERROR_SUCCESS);
+    if (set(w, &attribute))
+        return S_OK;
+    const DWORD error = GetLastError();
+    return error ? HRESULT_FROM_WIN32(error) : E_FAIL;
+}
+static HRESULT setGlassAlpha(HWND w, bool on) {
+    // Let DWM respect the alpha of the client bitmap. On Windows 11 the
+    // blur itself comes from the accent above. The OS copies the region.
+    DWM_BLURBEHIND bb{};
+    bb.dwFlags = DWM_BB_ENABLE;
+    bb.fEnable = on ? TRUE : FALSE;
+    if (on) {
+        bb.hRgnBlur = CreateRectRgn(0, 0, -1, -1);
+        if (!bb.hRgnBlur)
+            return E_OUTOFMEMORY;
+        bb.dwFlags |= DWM_BB_BLURREGION;
     }
+    const HRESULT hr = DwmEnableBlurBehindWindow(w, &bb);
+    if (bb.hRgnBlur)
+        DeleteObject(bb.hRgnBlur);
+    return hr;
+}
+static void clearBackdrop(HWND w, PanelMaterial old) {
+    if (old == PanelMaterial::Acrylic) {
+        setGlassSampling(w, false);
+        setGlassAlpha(w, false);
+    } else if (old == PanelMaterial::Mica) {
+        const DWORD none = 1; // DWMSBT_NONE
+        const MARGINS zero{};
+        DwmSetWindowAttribute(w, 38, &none, sizeof(none));
+        DwmExtendFrameIntoClientArea(w, &zero);
+    }
+}
+static HRESULT configureBackdrop(HWND w, PanelMaterial old, PanelMaterial next) {
+    if (old != next)
+        clearBackdrop(w, old);
+    HRESULT hr = S_OK;
+    if (next == PanelMaterial::Acrylic) {
+        hr = setGlassAlpha(w, true);
+        if (SUCCEEDED(hr))
+            hr = setGlassSampling(w, true);
+    } else if (next == PanelMaterial::Mica) {
+        // DWMWA_SYSTEMBACKDROP_TYPE and DWMSBT_MAINWINDOW, Windows 11 22H2+.
+        const MARGINS full{-1, -1, -1, -1};
+        const DWORD mica = 2;
+        hr = DwmExtendFrameIntoClientArea(w, &full);
+        if (SUCCEEDED(hr))
+            hr = DwmSetWindowAttribute(w, 38, &mica, sizeof(mica));
+    }
+    if (FAILED(hr))
+        clearBackdrop(w, next);
+    return hr;
+}
+static void setPanelMaterial(PanelMaterial material) {
+    if (material == PanelMaterial::Solid && !panel->systemBackdrop)
+        return;
+    panel->tsacCache.reset();
+    if (material != PanelMaterial::Solid && !layered(false)) {
+        Wh_Log(L"Stacks: could not clear WS_EX_LAYERED, using a solid background");
+        material = PanelMaterial::Solid;
+    }
+    const HRESULT hr = configureBackdrop(panel->window, panel->activeMaterial, material);
+    panel->activeMaterial = SUCCEEDED(hr) ? material : PanelMaterial::Solid;
+    panel->systemBackdrop = panel->activeMaterial != PanelMaterial::Solid;
+    if (FAILED(hr)) {
+        Wh_Log(L"Stacks: %ls failed (0x%08lX), using solid background",
+               material == PanelMaterial::Acrylic ? L"acrylic" : L"mica", (DWORD)hr);
+    } else if (panel->activeMaterial == PanelMaterial::Acrylic) {
+        Wh_Log(L"Stacks: acrylic, %ls, tint %u%%",
+               panel->dark ? L"dark" : L"light", unsigned(panel->tintOpacity));
+    }
+    if (!panel->systemBackdrop)
+        setForegroundOpacity(255);
 }
 static void fallbackToSolid() {
     panel->canComposite = false;
-    if (!panel->acrylic)
+    if (!panel->systemBackdrop)
         return;
-    setPanelAcrylic(false);
+    Wh_Log(L"Stacks: buffered painting failed, retrying on the next open");
+    setPanelMaterial(PanelMaterial::Solid);
     RedrawWindow(panel->window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 static void applyPanelStyle(FolderStyle choice, bool force = false) {
     if (!panel->window)
         return;
     auto settings = appearanceSettings.load();
+    const auto material = windowsMaterial.load();
+    const auto opacity = acrylicOpacity.load();
     panel->requestedStyle = choice;
     auto style = choice == FolderStyle::Inherit ? settings.preset : choice;
     if (!force && panel->appearanceReady && panel->shownStyle == style &&
-        panel->appliedSettings == settings)
+        panel->appliedSettings == settings && panel->appliedMaterial == material &&
+        panel->tintOpacity == opacity)
         return;
+    panel->tsacCache.reset();
     HIGHCONTRASTW hc{sizeof(hc)};
     SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0);
     bool highContrast = (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
@@ -4665,6 +4996,12 @@ static void applyPanelStyle(FolderStyle choice, bool force = false) {
                              : settings.accent;
     auto next = paletteFor(style, panel->systemDark, settings.accent,
                            highContrast, selection);
+    if (style == FolderStyle::Windows && material == PanelMaterial::Acrylic && !highContrast) {
+        // WinUI's base acrylic fallback, used if the effect is disabled
+        // or the compositor cannot provide the requested blur.
+        next.surface = next.tile = next.tileEdge = next.headerLeft = next.headerRight =
+            next.dark ? RGB(28, 28, 28) : RGB(238, 238, 238);
+    }
     HBRUSH background = CreateSolidBrush(next.surface),
            search = CreateSolidBrush(next.field);
     if (!background || !search) {
@@ -4682,6 +5019,8 @@ static void applyPanelStyle(FolderStyle choice, bool force = false) {
     panel->shownStyle = style;
     panel->appearanceReady = true;
     panel->appliedSettings = settings;
+    panel->appliedMaterial = material;
+    panel->tintOpacity = opacity;
     if (oldBackground)
         DeleteObject(oldBackground);
     if (oldSearch)
@@ -4694,12 +5033,17 @@ static void applyPanelStyle(FolderStyle choice, bool force = false) {
                         : DWMWCP_ROUND;
     DwmSetWindowAttribute(panel->window, DWMWA_WINDOW_CORNER_PREFERENCE,
                           &corners, sizeof(corners));
-    const bool wasAcrylic = panel->acrylic;
-    setPanelAcrylic(canUseAcrylic(style, highContrast));
-    if (wasAcrylic != panel->acrylic && panel->shade.duration)
+    const bool hadBackdrop = panel->systemBackdrop;
+    const bool allowed = canUseBackdrop(style, highContrast, material);
+    setPanelMaterial(allowed ? material : PanelMaterial::Solid);
+    if (style == FolderStyle::Windows && !allowed && material != PanelMaterial::Solid)
+        Wh_Log(L"Stacks: background disabled (contrast=%d, buffered=%d, paint=%d, remote=%d, effects=%d)",
+               int(highContrast), int(panel->bufferedPaint), int(panel->canComposite),
+               GetSystemMetrics(SM_REMOTESESSION), int(panelTransparencyEnabled()));
+    if (hadBackdrop != panel->systemBackdrop && panel->shade.duration)
         hideContentShade();
-    COLORREF border = panel->acrylic ? (next.dark ? 0x191919u : 0xC5C5C5u)
-        : next.finish == TileFinish::Plain ? DWMWA_COLOR_DEFAULT : next.rim;
+    COLORREF border = panel->systemBackdrop || next.finish == TileFinish::Plain
+                          ? DWMWA_COLOR_DEFAULT : next.rim;
     DwmSetWindowAttribute(panel->window, DWMWA_BORDER_COLOR, &border,
                           sizeof(border));
     if (panel->list) {
@@ -4777,8 +5121,76 @@ struct PanelMatte {
             EndBufferedPaint(handle, FALSE);
     }
 };
+// Only live grid WM_PAINT supplies this optional work record. Other callers
+// (page snapshots, owner-draw commands, face) retain the original path.
+struct TsacWork {
+    TsacSample sample;
+    std::array<RECT, 32> dirty{};
+    unsigned dirtyCount{};
+    RGBQUAD* capture{}; // local, tightly packed; never a panel-owned pointer
+};
+static inline void tsacRecover(RGBQUAD& b, const RGBQUAD& w) {
+    int through = std::min({w.rgbRed - b.rgbRed, w.rgbGreen - b.rgbGreen,
+                            w.rgbBlue - b.rgbBlue});
+    b.rgbReserved = BYTE(255 - std::max(0, through));
+}
+static inline void tsacScale(RGBQUAD& b, BYTE opacity) {
+    // Match the existing rounding and alpha-zero behavior exactly.
+    if (opacity != 255 && b.rgbReserved) {
+        auto scale = [opacity](BYTE c) { return BYTE((c * opacity + 127) / 255); };
+        b = {scale(b.rgbBlue), scale(b.rgbGreen), scale(b.rgbRed), scale(b.rgbReserved)};
+    }
+}
+// Theme parameters from Microsoft WinUI, SystemControlAcrylicWindowBrush:
+// https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Materials/Acrylic/AcrylicBrush_themeresources.xaml
+// SystemChromeAltHighColor = #1C1C1C (dark) or #FFFFFF (light), opacity 0.8.
+// This is the premultiplied BGRA tint for a Win32 bitmap.
+static constexpr RGBQUAD windowTint(bool dark, BYTE percent) {
+    const unsigned alpha = (255u * percent + 50u) / 100u;
+    const BYTE v = BYTE(((dark ? 28u : 255u) * alpha + 127u) / 255u);
+    return {v, v, v, BYTE(alpha)};
+}
+static RGBQUAD panelTint() {
+    return panel->activeMaterial == PanelMaterial::Acrylic
+               ? windowTint(panel->dark, panel->tintOpacity) : RGBQUAD{};
+}
+// Source-over in premultiplied space. Opaque icon and text pixels survive
+// unchanged. Scale the animation first so the tint never fades with them.
+static inline void composePanelPixel(RGBQUAD& b, BYTE opacity, RGBQUAD tint) {
+    tsacScale(b, opacity);
+    if (!tint.rgbReserved || b.rgbReserved == 255)
+        return;
+    if (!b.rgbReserved) {
+        b = tint;
+        return;
+    }
+    const unsigned through = 255u - b.rgbReserved;
+    const unsigned neutral = (tint.rgbBlue * through + 127u) / 255u;
+    b.rgbBlue = BYTE(b.rgbBlue + neutral);
+    b.rgbGreen = BYTE(b.rgbGreen + neutral);
+    b.rgbRed = BYTE(b.rgbRed + neutral);
+    b.rgbReserved = BYTE(b.rgbReserved + (tint.rgbReserved * through + 127u) / 255u);
+}
+static bool clearPanelSurface(HDC dc, const RECT& r) {
+    if (IsRectEmpty(&r))
+        return true;
+    const RGBQUAD tint = panelTint();
+    if (!tint.rgbReserved)
+        return FillRect(dc, &r, (HBRUSH)GetStockObject(BLACK_BRUSH)) != 0;
+    PanelMatte surface;
+    if (!surface.begin(dc, r))
+        return false;
+    GdiFlush();
+    for (LONG y = 0; y < r.bottom - r.top; ++y)
+        std::fill_n(surface.bits + size_t(y) * surface.stride, r.right - r.left, tint);
+    return SUCCEEDED(EndBufferedPaint(std::exchange(surface.handle, nullptr), TRUE));
+}
+static uint64_t tsacArea(const RECT& r) {
+    return IsRectEmpty(&r) ? 0 : uint64_t(r.right - r.left) * uint64_t(r.bottom - r.top);
+}
 template<class Draw>
-static bool paintAcrylicContent(HDC target, const RECT& r, Draw draw, BYTE opacity = 255) {
+static bool paintAcrylicContent(HDC target, const RECT& r, Draw draw, BYTE opacity = 255,
+                               TsacWork* work = nullptr, bool snapshot = false) {
     if (IsRectEmpty(&r))
         return true;
     PanelMatte black, white;
@@ -4786,28 +5198,48 @@ static bool paintAcrylicContent(HDC target, const RECT& r, Draw draw, BYTE opaci
         return false;
     const auto window = panel->window;
     const auto serial = panel->viewSerial;
+    if (work) ++work->sample.passes;
     draw(black.dc, (HBRUSH)GetStockObject(BLACK_BRUSH));
     // Shell icon providers may dispatch messages and invalidate the page.
-    if (panel->window != window || panel->viewSerial != serial)
+    if (!panel || panel->window != window || panel->viewSerial != serial) {
+        if (work) work->sample.aborted = 1;
         return true;
+    }
+    if (work) ++work->sample.passes;
     draw(white.dc, (HBRUSH)GetStockObject(WHITE_BRUSH));
-    if (panel->window != window || panel->viewSerial != serial)
+    if (!panel || panel->window != window || panel->viewSerial != serial) {
+        if (work) work->sample.aborted = 1;
         return true;
+    }
     GdiFlush();
-    for (LONG y = 0; y < r.bottom - r.top; ++y) {
-        auto b = black.bits + size_t(y) * black.stride;
-        auto w = white.bits + size_t(y) * white.stride;
-        for (LONG x = 0; x < r.right - r.left; ++x) {
-            int through = std::min({w[x].rgbRed - b[x].rgbRed,
-                                    w[x].rgbGreen - b[x].rgbGreen,
-                                    w[x].rgbBlue - b[x].rgbBlue});
-            b[x].rgbReserved = BYTE(255 - std::max(0, through));
-            if (opacity != 255 && b[x].rgbReserved) {
-                auto scale = [opacity](BYTE c) { return BYTE((c * opacity + 127) / 255); };
-                b[x] = {scale(b[x].rgbBlue), scale(b[x].rgbGreen),
-                        scale(b[x].rgbRed), scale(b[x].rgbReserved)};
+    const auto width = size_t(r.right - r.left);
+    // Previous-page and outgoing-page snapshots are alpha blended on top
+    // of the live panel. Leave their background transparent.
+    const RGBQUAD tint = snapshot ? RGBQUAD{} : panelTint();
+    // Keep the original draw clip. Only skip CPU reconstruction in holes in
+    // the update region. BeginPaint already clips the destination to that region.
+    // This deliberately avoids changing tile culling, text or overlap order.
+    auto reconstruct = [&]<bool Capture>(const RECT& part) {
+        for (LONG y = part.top - r.top; y < part.bottom - r.top; ++y) {
+            auto b = black.bits + size_t(y) * black.stride;
+            auto w = white.bits + size_t(y) * white.stride;
+            for (LONG x = part.left - r.left; x < part.right - r.left; ++x) {
+                tsacRecover(b[x], w[x]);
+                if constexpr (Capture)
+                    work->capture[size_t(y) * width + x] = b[x];
+                composePanelPixel(b[x], opacity, tint);
             }
         }
+        if (work) work->sample.alpha += tsacArea(part);
+    };
+    if (work && work->capture) {
+        reconstruct.template operator()<true>(r);
+    } else if (work && work->dirtyCount) {
+        work->sample.partial = 1;
+        for (unsigned i = 0; i < work->dirtyCount; ++i)
+            reconstruct.template operator()<false>(work->dirty[i]);
+    } else {
+        reconstruct.template operator()<false>(r);
     }
     return SUCCEEDED(EndBufferedPaint(std::exchange(black.handle, nullptr), TRUE));
 }
@@ -5781,7 +6213,7 @@ static void hideContentShade() {
 static bool startContentShade(bool departing, BYTE opacity = 255) {
     // A rapid reversal keeps the last presented image until its replacement is ready.
     releaseShadePixels();
-    if (panel->acrylic && !departing) {
+    if (panel->systemBackdrop && !departing) {
         // Fade in the controls on the live backdrop instead of covering it
         // with an opaque image of the neutral palette.
         hideContentShade();
@@ -5831,11 +6263,11 @@ static bool startContentShade(bool departing, BYTE opacity = 255) {
     }
     panel->shadeStock = stock;
     panel->departingPage = departing;
-    panel->alphaShade = panel->acrylic && departing;
+    panel->alphaShade = panel->systemBackdrop && departing;
     if (panel->alphaShade) {
         if (!paintAcrylicContent(dc, client, [&](HDC dst, HBRUSH matte) {
                 snapshotPage(dst, client, matte);
-            }))
+            }, 255, nullptr, true))
             return false;
     } else if (departing)
         snapshotPage(dc, client);
@@ -6119,10 +6551,18 @@ static void panelPosition(double now, bool layout = false) {
     if (resized && !layout)
         RedrawWindow(panel->contentFrames ? panel->contentCover : panel->window, nullptr, nullptr,
                      RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
-    if (panel->layered && (panel->reveal.duration || layout || !panel->morph.duration))
-        SetLayeredWindowAttributes(panel->window, 0,
-            (BYTE)std::lround(255 * std::clamp(panel->reveal.value(now), 0.0, 1.0)),
-            LWA_ALPHA);
+    if (panel->reveal.duration || layout || !panel->morph.duration) {
+        const BYTE alpha = static_cast<BYTE>(std::lround(
+            255 * std::clamp(panel->reveal.value(now), 0.0, 1.0)));
+        if (panel->systemBackdrop) {
+            // DWM owns the glass. Only fade the premultiplied contents. The
+            // pager drives its own opacity during the Add / Back transition.
+            if (!panel->shade.duration && !panel->departingPage)
+                setForegroundOpacity(alpha);
+        } else if (panel->layered) {
+            SetLayeredWindowAttributes(panel->window, 0, alpha, LWA_ALPHA);
+        }
+    }
     if (uploadFailed)
         releaseMorphSurface();
     else if (!panel->morph.duration)
@@ -6161,7 +6601,7 @@ static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
             // A deliberate page change takes over a still-fading entrance at
             // the edge that was actually on screen.
             panel->reveal.set(1);
-            if (distance && ((panel->acrylic && !panel->morphSurface) ||
+            if (distance && ((panel->systemBackdrop && !panel->morphSurface) ||
                              beginMorphSurface(from, dest))) {
                 panel->morphFrom = from;
                 panel->morph.set(0);
@@ -6185,15 +6625,6 @@ static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
     panelPosition(now, true);
     if (!panel->frame)
         showPanelContent();
-}
-static void layered(bool enabled) {
-    if (panel->layered == enabled)
-        return;
-    auto style = GetWindowLongPtrW(panel->window, GWL_EXSTYLE);
-    SetWindowLongPtrW(
-        panel->window, GWL_EXSTYLE,
-        enabled ? (style | WS_EX_LAYERED) : (style & ~WS_EX_LAYERED));
-    panel->layered = enabled;
 }
 static void revealPanel(bool firstPaintReady = false) {
     panel->closing = false;
@@ -6738,6 +7169,12 @@ static void moveApp(int from, int to, bool swapPair = false) {
 static void drawGrid(HDC, HBRUSH = nullptr);
 static void paintGrid(HWND);
 static bool pageWheel(UINT, WPARAM);
+static bool isPanelCommandButton(HWND h) {
+    return h && panel &&
+        (h == panel->add || h == panel->more || h == panel->back ||
+         h == panel->lens || h == panel->prev || h == panel->next);
+}
+static void paintCommandButton(HWND h, UINT msg, WPARAM wp);
 static LRESULT CALLBACK
 panelChild(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR sub, DWORD_PTR) {
     try {
@@ -6745,8 +7182,18 @@ panelChild(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR sub, DWORD_PTR) {
             RemoveWindowSubclass(h, panelChild, sub);
             return DefSubclassProc(h, msg, wp, lp);
         }
+        // BUTTON can erase the entire client before WM_DRAWITEM. That
+        // separate fill can reach the compositor during a fade or resize.
+        // Own only painting. BUTTON still handles clicks, capture, keyboard,
+        // focus, automation and BN_CLICKED notifications.
+        if (msg == WM_ERASEBKGND && isPanelCommandButton(h))
+            return TRUE;
         if (!panel->window)
             return DefSubclassProc(h, msg, wp, lp);
+        if ((msg == WM_PAINT || msg == WM_PRINTCLIENT) && isPanelCommandButton(h)) {
+            paintCommandButton(h, msg, wp);
+            return 0;
+        }
         if ((msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL) &&
             pageWheel(msg, wp))
             return 0;
@@ -7226,6 +7673,8 @@ static int appImage(int index) {
         DestroyIcon(entry.handle);
     }
     entry = {icon, std::move(source), ++panel->iconClock};
+    ++panel->tsacIconGeneration;
+    panel->tsacCache.reset();
     panel->imageSlots.emplace(entry.source.target, slot);
     return slot;
 }
@@ -7371,7 +7820,7 @@ static void drawGrid(HDC dc, HBRUSH matte) {
     if (panel->previousPage && enter > 0.001 && panel->slide) {
         int x = int(std::lround(-panel->slide * px(18) * (1 - enter)));
         BLENDFUNCTION alpha{AC_SRC_OVER, 0, (BYTE)std::lround(255 * enter),
-                            BYTE(panel->acrylic ? AC_SRC_ALPHA : 0)};
+                            BYTE(panel->systemBackdrop ? AC_SRC_ALPHA : 0)};
         AlphaBlend(dc, x, 0, panel->previousWidth, panel->previousHeight,
                    panel->previousPage, 0, 0, panel->previousWidth,
                    panel->previousHeight, alpha);
@@ -7889,8 +8338,8 @@ static void capturePreviousPage() {
         return;
     }
     auto stock = SelectObject(dc, bmp);
-    if (panel->acrylic) {
-        if (!paintAcrylicContent(dc, r, drawGrid)) {
+    if (panel->systemBackdrop) {
+        if (!paintAcrylicContent(dc, r, drawGrid, 255, nullptr, true)) {
             SelectObject(dc, stock);
             DeleteObject(bmp);
             DeleteDC(dc);
@@ -7907,6 +8356,278 @@ static void capturePreviousPage() {
     panel->previousWidth = r.right;
     panel->previousHeight = r.bottom;
 }
+// Batch telemetry: compact CSV records, no disk I/O or log formatting in
+// the timed interval. Flush at eight samples or when the panel closes.
+static void tsacFlush() noexcept {
+    if constexpr (!TSAC_LOG) return;
+    if (!panel || !panel->tsacCount) return;
+    const unsigned n = std::exchange(panel->tsacCount, 0u);
+    try {
+        wstring line;
+        for (unsigned i = 0; i < n; ++i) {
+            const auto& s = panel->tsacSamples[i];
+            if (i) line += L';';
+            const uint64_t values[] = {s.us, s.bbox, s.alpha, s.copied,
+                s.passes, s.hit, s.partial, s.aborted, s.failed, s.mismatch};
+            for (unsigned j = 0; j < std::size(values); ++j) {
+                if (j) line += L',';
+                line += std::to_wstring(values[j]);
+            }
+        }
+        Wh_Log(L"TSAC1 mode=%d verify=%d pid=%lu tid=%lu n=%u data=%ls",
+               TSAC_MODE, TSAC_VERIFY, GetCurrentProcessId(), GetCurrentThreadId(),
+               n, line.c_str());
+    } catch (...) {} // benchmark instrumentation must not break Explorer
+}
+static void tsacRecord(const TsacSample& s) noexcept {
+    if constexpr (!TSAC_LOG) return;
+    if (!panel) return;
+    panel->tsacSamples[panel->tsacCount++] = s;
+    if (panel->tsacCount == panel->tsacSamples.size()) tsacFlush();
+}
+// Snapshot a complex update region before BeginPaint (which validates it).
+// Bounded stack storage, no HRGN ownership changes and no extra allocation.
+static void tsacDirty(HRGN region, TsacWork& work) {
+    struct RegionStorage { RGNDATAHEADER header; RECT rects[32]; };
+    RegionStorage storage{};
+    auto bytes = GetRegionData(region, sizeof(storage), reinterpret_cast<RGNDATA*>(&storage));
+    if (!bytes || bytes < sizeof(RGNDATAHEADER) ||
+        storage.header.dwSize != sizeof(RGNDATAHEADER) || storage.header.iType != RDH_RECTANGLES ||
+        storage.header.nCount < 2 || storage.header.nCount > std::size(storage.rects) ||
+        bytes < sizeof(RGNDATAHEADER) + storage.header.nCount * sizeof(RECT))
+        return;
+    work.dirtyCount = storage.header.nCount;
+    std::copy_n(storage.rects, work.dirtyCount, work.dirty.begin());
+}
+static void tsacClipDirty(TsacWork& work, HDC target, const RECT& r) {
+    uint64_t area = 0;
+    unsigned count = 0;
+    for (unsigned i = 0; i < work.dirtyCount; ++i) {
+        RECT part{};
+        if (IntersectRect(&part, &work.dirty[i], &r)) {
+            work.dirty[count++] = part;
+            area += tsacArea(part);
+        }
+    }
+    // Only worthwhile when at least 25% of the bounding rectangle is a hole.
+    work.dirtyCount = count && area * 4 <= tsacArea(r) * 3 ? count : 0;
+    if (!work.dirtyCount) return;
+    // Defend against an update-region change during BeginPaint. Every skipped
+    // rectangle must be invisible on the actual destination DC. RGNDATA is
+    // banded and sorted; reject unexpected order instead of guessing.
+    auto hidden = [&](LONG l, LONG t, LONG rr, LONG b) {
+        RECT gap{l, t, rr, b};
+        return IsRectEmpty(&gap) || !RectVisible(target, &gap);
+    };
+    RECT clip{};
+    if (!target || GetClipBox(target, &clip) == ERROR || GetMapMode(target) != MM_TEXT) {
+        work.dirtyCount = 0;
+        return;
+    }
+    LONG y = r.top;
+    for (unsigned i = 0; i < count;) {
+        const auto top = work.dirty[i].top, bottom = work.dirty[i].bottom;
+        if (top < y || !hidden(r.left, y, r.right, top)) {
+            work.dirtyCount = 0; return;
+        }
+        LONG x = r.left;
+        do {
+            const auto& part = work.dirty[i++];
+            if (part.bottom != bottom || part.left < x || !hidden(x, top, part.left, bottom)) {
+                work.dirtyCount = 0; return;
+            }
+            x = part.right;
+        } while (i < count && work.dirty[i].top == top);
+        if (!hidden(x, top, r.right, bottom)) { work.dirtyCount = 0; return; }
+        y = bottom;
+    }
+    if (!hidden(r.left, y, r.right, r.bottom)) work.dirtyCount = 0;
+}
+// Cache only a settled geometry with no previous-page blend or visible focus
+// XOR. Hover/press may animate elsewhere; an intersecting animated tile is
+// eligible only at the existing, frozen frameSample. Never quantize motion.
+static std::optional<TsacKey> tsacGridKey(HDC dc, const RECT& r, const RECT& client) {
+    if (!panel || !panel->window || panel->closing || panel->highContrast ||
+        panel->finish != TileFinish::Plain || panel->previousPage || panel->dragging ||
+        panel->dragImage || panel->incoming.token || panel->tsacCacheDisabled ||
+        !panel->icons || panel->tiles.size() > 512 ||
+        !tsacArea(r) || tsacArea(r) > (8u * 1024u * 1024u / sizeof(RGBQUAD)))
+        return {};
+    const auto window = panel->window;
+    const auto serial = panel->viewSerial;
+    if (GetFocus() == panel->list &&
+        !(SendMessageW(panel->list, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
+        return {};
+    if (!panel || panel->window != window || panel->viewSerial != serial)
+        return {};
+    const auto now = panel->frame ? panel->frameSample : motionTime();
+    if (panel->arrival.active(now) || panel->arrival.value(now) != 0.) return {};
+    TsacKey key;
+    auto& f = key.fields;
+    f.reserve(40 + panel->tiles.size() * 6);
+    auto add = [&](auto v) { f.push_back(static_cast<uint64_t>(v)); };
+    auto rect = [&](const RECT& b) { add(b.left); add(b.top); add(b.right); add(b.bottom); };
+    rect(r); rect(client);
+    add(reinterpret_cast<uintptr_t>(window)); add(reinterpret_cast<uintptr_t>(panel->list));
+    add(serial); add(panel->tsacIconGeneration); add(panel->dpi);
+    add(panel->columns); add(panel->capacity); add(panel->cellWidth); add(panel->cellHeight);
+    add(panel->iconSize); add(panel->lineHeight); add(firstItem()); add(panel->choosing);
+    add(panel->surface); add(panel->foreground); add(panel->buttonFace); add(panel->accent);
+    add(panel->selectionFace); add(panel->selectionHot); add(panel->selectionMark);
+    const auto font = panel->captionFont ? panel->captionFont : panel->normalFont;
+    add(reinterpret_cast<uintptr_t>(font));
+    add(reinterpret_cast<uintptr_t>(panel->icons));
+    add(GetDeviceCaps(dc, BITSPIXEL)); add(GetDeviceCaps(dc, PLANES)); add(GetLayout(dc));
+    // System text-rendering settings can change without a different HFONT.
+    BOOL smoothing = FALSE; UINT type = 0, contrast = 0, orientation = 0;
+    if (!SystemParametersInfoW(SPI_GETFONTSMOOTHING, 0, &smoothing, 0) ||
+        !SystemParametersInfoW(SPI_GETFONTSMOOTHINGTYPE, 0, &type, 0) ||
+        !SystemParametersInfoW(SPI_GETFONTSMOOTHINGCONTRAST, 0, &contrast, 0) ||
+        !SystemParametersInfoW(SPI_GETFONTSMOOTHINGORIENTATION, 0, &orientation, 0))
+        return {};
+    add(smoothing); add(type); add(contrast); add(orientation);
+    for (int i = 0; i < (int)panel->tiles.size(); ++i) {
+        const auto& t = panel->tiles[i];
+        if (t.dx.active(now) || t.dy.active(now) || t.dx.value(now) != 0. || t.dy.value(now) != 0.)
+            return {}; // overlap and moving geometry stay on the original renderer
+        const int index = firstItem() + i;
+        AppRects a;
+        if (!appRects(index, a)) continue;
+        RECT visible{};
+        if (!IntersectRect(&visible, &a.cell, &r)) continue;
+        if (!panel->frame && (t.hover.active(now) || t.press.active(now))) return {};
+        const auto& app = panel->apps[index];
+        const auto slot = panel->imageSlots.find(app.target);
+        if (slot == panel->imageSlots.end() || slot->second < 0 ||
+            size_t(slot->second) >= panel->glyphs.size()) return {};
+        const auto& icon = panel->glyphs[slot->second];
+        if (!icon.handle || !icon.source.matches(app)) return {}; // no shell call in key
+        add(index); add(reinterpret_cast<uintptr_t>(icon.handle));
+        add(std::bit_cast<uint64_t>(t.hover.value(now)));
+        add(std::bit_cast<uint64_t>(t.press.value(now)));
+        add(!panel->choosing && panel->selection.contains(app.target));
+        add(!panel->choosing && panel->openWindows.contains(app.target));
+        key.labels.push_back(app.name);
+    }
+    return key;
+}
+static bool tsacPresent(HDC target, const RECT& r, const TsacEntry& entry,
+                        BYTE opacity, TsacWork& work) {
+    PanelMatte black;
+    if (!black.begin(target, r)) return false;
+    GdiFlush();
+    const auto width = size_t(r.right - r.left);
+    const RGBQUAD tint = panelTint();
+    for (LONG y = 0; y < r.bottom - r.top; ++y) {
+        auto row = black.bits + size_t(y) * black.stride;
+        const auto src = entry.pixels.data() + size_t(y) * width;
+        if (opacity == 255 && !tint.rgbReserved) {
+            std::copy_n(src, width, row);
+        } else {
+            for (size_t x = 0; x < width; ++x) {
+                auto pixel = src[x];
+                composePanelPixel(pixel, opacity, tint);
+                row[x] = pixel;
+            }
+        }
+    }
+    work.sample.copied += tsacArea(r);
+    return SUCCEEDED(EndBufferedPaint(std::exchange(black.handle, nullptr), TRUE));
+}
+static bool tsacPaintGrid(HDC target, const RECT& r, const RECT& client, TsacWork& work) {
+    const BYTE opacity = panel->foregroundOpacity;
+    const auto window = panel->window;
+    const auto serial = panel->viewSerial;
+    std::shared_ptr<TsacEntry> candidate;
+    if constexpr ((TSAC_MODE & 1) != 0) {
+        try {
+            // Focus on the foreground fade: no cache overhead on normal settled paints.
+            // Last fade frame (opacity 255) can use the same unscaled entry.
+            if (opacity != 255 || panel->tsacCache) {
+                auto key = tsacGridKey(target, r, client);
+                if (!panel || panel->window != window || panel->viewSerial != serial) {
+                    work.sample.aborted = 1;
+                    return true;
+                }
+                auto cached = panel->tsacCache;
+                if (key && cached && GetTickCount64() - cached->born <= 250 &&
+                    cached->key == *key && cached->pixels.size() == tsacArea(r)) {
+                    work.sample.hit = 1;
+                    if constexpr (TSAC_VERIFY) {
+                        // Shadow validation presents fresh baseline pixels, not cached pixels.
+                        // The comparison is on the unscaled BGRA, including transparent pixels.
+                        candidate = std::make_shared<TsacEntry>();
+                        candidate->pixels.resize(size_t(tsacArea(r)));
+                        work.capture = candidate->pixels.data();
+                        bool ok = paintAcrylicContent(target, r, drawGrid, opacity, &work);
+                        work.capture = nullptr;
+                        if (ok && !work.sample.aborted && panel && panel->window == window &&
+                            panel->viewSerial == serial) {
+                            for (size_t i = 0; i < cached->pixels.size(); ++i) {
+                                const auto& a = cached->pixels[i]; const auto& b = candidate->pixels[i];
+                                if (a.rgbBlue != b.rgbBlue || a.rgbGreen != b.rgbGreen ||
+                                    a.rgbRed != b.rgbRed || a.rgbReserved != b.rgbReserved)
+                                    ++work.sample.mismatch;
+                            }
+                            if (work.sample.mismatch) {
+                                panel->tsacCacheDisabled = true;
+                                panel->tsacCache.reset();
+                                Wh_Log(L"TSAC pixel verification mismatch: cache disabled for this panel");
+                            }
+                        }
+                        return ok;
+                    }
+                    if (tsacPresent(target, r, *cached, opacity, work)) {
+                        // Preserve the LRU ordering of warm icon accesses on cache hits.
+                        if (panel && panel->window == window && panel->viewSerial == serial) {
+                            for (int i = 0; i < (int)panel->tiles.size(); ++i) {
+                                AppRects a; RECT visible{};
+                                const int index = firstItem() + i;
+                                if (!appRects(index, a) || !IntersectRect(&visible, &a.cell, &r)) continue;
+                                auto it = panel->imageSlots.find(panel->apps[index].target);
+                                if (it != panel->imageSlots.end() && it->second >= 0 &&
+                                    size_t(it->second) < panel->glyphs.size())
+                                    panel->glyphs[it->second].use = ++panel->iconClock;
+                            }
+                        }
+                        return true;
+                    }
+                    work.sample.hit = 0; // retry the original renderer on presentation failure
+                }
+                if (panel && panel->window == window && panel->viewSerial == serial)
+                    panel->tsacCache.reset();
+                if (key && opacity != 255 && !work.dirtyCount) {
+                    candidate = std::make_shared<TsacEntry>();
+                    candidate->key = std::move(*key);
+                    candidate->pixels.resize(size_t(tsacArea(r)));
+                    work.capture = candidate->pixels.data();
+                }
+            }
+        } catch (...) {
+            // Cache allocation/key failure must not disable acrylic.
+            candidate.reset(); work.capture = nullptr;
+        }
+    }
+    if (!panel || panel->window != window || panel->viewSerial != serial) {
+        work.sample.aborted = 1;
+        return true;
+    }
+    const bool ok = paintAcrylicContent(target, r, drawGrid, opacity, &work);
+    work.capture = nullptr;
+    if (candidate && ok && !work.sample.aborted && panel && panel->window == window &&
+        panel->viewSerial == serial) {
+        try {
+            // Revalidate the whole key after both passes; never publish an invalidated page.
+            const auto after = tsacGridKey(target, r, client);
+            if (after && panel && panel->window == window && panel->viewSerial == serial &&
+                *after == candidate->key) {
+                candidate->born = GetTickCount64();
+                panel->tsacCache = std::move(candidate);
+            }
+        } catch (...) {} // still presented the original pixels
+    }
+    return ok;
+}
 static void paintGrid(HWND h) {
     // BeginPaint validates the update region. Capture it before taking the
     // paint DC.
@@ -7914,12 +8635,26 @@ static void paintGrid(HWND h) {
         panel->paintRegion = CreateRectRgn(0, 0, 0, 0);
     int regionType =
         panel->paintRegion ? GetUpdateRgn(h, panel->paintRegion, FALSE) : ERROR;
+    TsacWork work;
+    const double tsacStart = TSAC_LOG && panel->systemBackdrop ? motionTime() : 0.;
+    if constexpr ((TSAC_MODE & 2) != 0) {
+        if (panel->systemBackdrop && regionType == COMPLEXREGION)
+            tsacDirty(panel->paintRegion, work);
+    }
     PAINTSTRUCT ps{};
     HDC screen = BeginPaint(h, &ps);
     RECT r{};
     GetClientRect(h, &r);
-    if (panel->acrylic) {
-        if (paintAcrylicContent(screen, ps.rcPaint, drawGrid, panel->foregroundOpacity)) {
+    if (panel->systemBackdrop) {
+        work.sample.bbox = tsacArea(ps.rcPaint);
+        if constexpr ((TSAC_MODE & 2) != 0) tsacClipDirty(work, screen, ps.rcPaint);
+        const bool ok = tsacPaintGrid(screen, ps.rcPaint, r, work);
+        work.sample.failed = !ok;
+        if constexpr (TSAC_LOG) {
+            work.sample.us = uint64_t(std::max(0., (motionTime() - tsacStart) * 1000.));
+            if (work.sample.bbox && tsacStart > 0.) tsacRecord(work.sample);
+        }
+        if (ok) {
             EndPaint(h, &ps);
             return;
         }
@@ -8485,8 +9220,9 @@ static void drawCommand(const DRAWITEMSTRUCT& di, HBRUSH matte = nullptr) {
     bool focus =
         (di.itemState & ODS_FOCUS) && !(di.itemState & ODS_NOFOCUSRECT);
     int saved = SaveDC(di.hDC);
-    double hover = panel->controls[di.hwndItem].value(
-        panel->frame ? panel->frameSample : motionTime());
+    const auto control = panel->controls.find(di.hwndItem);
+    const double hover = control == panel->controls.end() ? 0. :
+        control->second.value(panel->frame ? panel->frameSample : motionTime());
     const bool fileCommand = panel->finish == TileFinish::Plain &&
         di.hwndItem == panel->add && panel->choosing && r.right > px(90);
     if (fileCommand) {
@@ -8590,6 +9326,90 @@ static void drawCommand(const DRAWITEMSTRUCT& di, HBRUSH matte = nullptr) {
     RestoreDC(di.hDC, saved);
     DeleteObject(fill);
     DeleteObject(pen);
+}
+
+// Render the button as a complete unit. The black pass becomes the output
+// buffer. The white coverage pass targets only a memory DC, is discarded
+// before presentation and can never be copied to the child window.
+static bool bufferCommandButton(const DRAWITEMSTRUCT& item) {
+    const auto& r = item.rcItem;
+    if (IsRectEmpty(&r))
+        return true;
+    PanelMatte output;
+    if (!panel->bufferedPaint || !output.begin(item.hDC, r))
+        return false;
+    auto copy = item;
+    copy.hDC = output.dc;
+    if (panel->systemBackdrop) {
+        PanelMatte coverage;
+        if (!coverage.begin(output.dc, r))
+            return false;
+        const BYTE opacity = panel->foregroundOpacity;
+        const auto tint = panelTint();
+        drawCommand(copy, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        copy.hDC = coverage.dc;
+        drawCommand(copy, (HBRUSH)GetStockObject(WHITE_BRUSH));
+        GdiFlush();
+        for (LONG y = 0; y < r.bottom - r.top; ++y) {
+            auto row = output.bits + size_t(y) * output.stride;
+            const auto white = coverage.bits + size_t(y) * coverage.stride;
+            for (LONG x = 0; x < r.right - r.left; ++x) {
+                tsacRecover(row[x], white[x]);
+                composePanelPixel(row[x], opacity, tint);
+            }
+        }
+    } else {
+        drawCommand(copy);
+    }
+    return SUCCEEDED(EndBufferedPaint(std::exchange(output.handle, nullptr), TRUE));
+}
+
+static void presentCommandButton(const DRAWITEMSTRUCT& item) {
+    if (!item.hDC || bufferCommandButton(item))
+        return;
+    if (panel->systemBackdrop)
+        fallbackToSolid();
+    drawCommand(item);
+}
+
+static void paintCommandButton(HWND h, UINT msg, WPARAM wp) {
+    const bool printing = msg == WM_PRINTCLIENT;
+    if (printing && !wp)
+        return;
+    // WM_PRINTCLIENT and the explicit-DC form of WM_PAINT borrow the DC.
+    // Only the normal WM_PAINT owns a BeginPaint / EndPaint pair.
+    struct ButtonPaint {
+        HWND h;
+        PAINTSTRUCT ps{};
+        bool ownsDC;
+        ~ButtonPaint() {
+            if (ownsDC) EndPaint(h, &ps);
+        }
+    } paint{h, {}, !wp};
+    HDC dc = wp ? reinterpret_cast<HDC>(wp) : BeginPaint(h, &paint.ps);
+    if (!dc || (paint.ownsDC && IsRectEmpty(&paint.ps.rcPaint)))
+        return;
+    DRAWITEMSTRUCT item{};
+    item.CtlType = ODT_BUTTON;
+    item.CtlID = static_cast<UINT>(GetDlgCtrlID(h));
+    item.itemAction = ODA_DRAWENTIRE;
+    item.hwndItem = h;
+    item.hDC = dc;
+    if (!GetClientRect(h, &item.rcItem) || IsRectEmpty(&item.rcItem))
+        return;
+    const auto state = SendMessageW(h, BM_GETSTATE, 0, 0);
+    if (state & BST_PUSHED) item.itemState |= ODS_SELECTED;
+    if ((state & BST_FOCUS) || GetFocus() == h) item.itemState |= ODS_FOCUS;
+    if (SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)
+        item.itemState |= ODS_NOFOCUSRECT;
+    if (!IsWindowEnabled(h)) item.itemState |= ODS_DISABLED;
+    if (printing) {
+        // The outgoing page is rendered into its own bitmap, in the caller's
+        // coordinate system. Apply the page tint and fade only once.
+        drawCommand(item, panel->printMatte);
+    } else {
+        presentCommandButton(item);
+    }
 }
 
 static void beginAdding(const wstring& dest) {
@@ -9128,6 +9948,8 @@ static void stopPanelInteraction(HWND w) {
     panel->incoming = {};
     panel->dropHover = false;
     ++panel->viewSerial;
+    panel->tsacCache.reset();
+    tsacFlush();
     stopPanelActivationCheck(w);
     stopWindowTracking(w);
     duringCleanup([] { finishDrag(); });
@@ -9173,6 +9995,7 @@ static void closePanel() {
     while (PeekMessageW(&old, w, kOpenApp, kCheckActivation, PM_REMOVE)) {
     }
     panel->parkedWindow = std::exchange(panel->window, nullptr);
+    panelLeftTaskbar();
 }
 static bool anchorScreenRect(HWND, FrameworkElement const&, RECT&);
 static void rescalePanel(HWND w, UINT dpi) {
@@ -9211,6 +10034,8 @@ static void rescalePanel(HWND w, UINT dpi) {
         ReleaseDC(panel->list, dc);
     }
     panel->cellHeight = px(5) + panel->iconSize + px(5) + 2 * panel->lineHeight + px(9);
+    panel->tsacCache.reset();
+    ++panel->tsacIconGeneration;
     ListView_SetImageList(panel->list, nullptr, LVSIL_NORMAL);
     if (auto icons = std::exchange(panel->icons, nullptr)) ImageList_Destroy(icons);
     for (auto& icon : panel->glyphs) if (icon.handle) DestroyIcon(icon.handle);
@@ -9265,8 +10090,14 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                         panel->fallbackTimer != (msg == WM_TIMER))
                         return 0;
                     tickPanel();
-                    if (panel->window == w && panel->list)
-                        UpdateWindow(panel->list);
+                    if (panel->window == w && panel->list) {
+                        // Flush already dirty children together. Do not mark
+                        // the whole window dirty again on a hover-only frame.
+                        if (panel->systemBackdrop)
+                            RedrawWindow(w, nullptr, nullptr, RDW_UPDATENOW | RDW_ALLCHILDREN);
+                        else
+                            UpdateWindow(panel->list);
+                    }
                     return 0;
                 }
                 if (wp == kPanelActivationTimer) {
@@ -9295,6 +10126,7 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             break;
             case WM_DISPLAYCHANGE:
                 panel->timingReadAt = 0;
+                if (w == panel->window) syncFolderBar(folderOnTablet());
                 PostMessageW(w, kPanelEffectsChanged, 0, 0);
                 break;
             case WM_NCCALCSIZE:
@@ -9323,8 +10155,8 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                     panel->timingReadAt = 0;
                 break;
             case WM_POWERBROADCAST:
-                if (wp == PBT_APMPOWERSTATUSCHANGE ||
-                    wp == PBT_POWERSETTINGCHANGE) {
+                if (wp == PBT_APMPOWERSTATUSCHANGE || wp == PBT_POWERSETTINGCHANGE ||
+                    wp == PBT_APMRESUMEAUTOMATIC || wp == PBT_APMRESUMESUSPEND) {
                     panel->timingReadAt = 0;
                     PostMessageW(w, kPanelEffectsChanged, 0, 0);
                 }
@@ -9339,8 +10171,10 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             case WM_DWMCOLORIZATIONCOLORCHANGED:
             case WM_SETTINGCHANGE:
                 if (panel->window == w) {
+                    if (msg == WM_SETTINGCHANGE) syncFolderBar(folderOnTablet());
+                    panel->canComposite = true;
                     try {
-                        if (ui->root)
+                        if (ui && ui->root)
                             panel->systemDark =
                                 ui->root.ActualTheme() == X::ElementTheme::Dark;
                     } catch (...) {
@@ -9413,19 +10247,30 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             case WM_PAINT: {
                 PAINTSTRUCT ps{};
                 HDC dc = BeginPaint(w, &ps);
-                if (panel->acrylic && !panel->choosing && !panel->filtering) {
-                    FillRect(dc, &ps.rcPaint, (HBRUSH)GetStockObject(BLACK_BRUSH));
-                } else if (!panel->acrylic ||
-                           !paintAcrylicContent(dc, ps.rcPaint, [&](HDC dst, HBRUSH matte) {
-                               paintPanelFace(dst, ps.rcPaint, matte);
-                           }, panel->foregroundOpacity)) {
-                    if (panel->acrylic)
+                const bool painted = panel->systemBackdrop &&
+                    ((!panel->choosing && !panel->filtering)
+                        ? clearPanelSurface(dc, ps.rcPaint)
+                        : paintAcrylicContent(dc, ps.rcPaint, [&](HDC dst, HBRUSH matte) {
+                              paintPanelFace(dst, ps.rcPaint, matte);
+                          }, panel->foregroundOpacity));
+                if (!painted) {
+                    if (panel->systemBackdrop)
                         fallbackToSolid();
                     paintPanelFace(dc, ps.rcPaint);
                 }
                 EndPaint(w, &ps);
                 return 0;
             }
+            case WM_CTLCOLORBTN:
+                // Changes to the caption (Add apps / From file) and focus
+                // can trigger a native background fill outside WM_PAINT.
+                if (isPanelCommandButton(reinterpret_cast<HWND>(lp))) {
+                    auto dc = reinterpret_cast<HDC>(wp);
+                    SetBkMode(dc, TRANSPARENT);
+                    SetTextColor(dc, panel->foreground);
+                    return reinterpret_cast<LRESULT>(GetStockObject(NULL_BRUSH));
+                }
+                break;
             case WM_CTLCOLORSTATIC: {
                 auto dc = reinterpret_cast<HDC>(wp);
                 SetTextColor(dc, panel->foreground);
@@ -9434,12 +10279,17 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             }
             case WM_DRAWITEM: {
                 const auto& item = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
-                if (panel->acrylic && WindowFromDC(item.hDC)) {
+                // Immediate redraws on native state changes must use the
+                // same final-pixel path as the animation's WM_PAINT.
+                if (item.CtlType == ODT_BUTTON && isPanelCommandButton(item.hwndItem)) {
+                    presentCommandButton(item);
+                    return TRUE;
+                }
+                if (panel->systemBackdrop && WindowFromDC(item.hDC)) {
                     if (item.hwndItem == panel->contentCover) {
-                        FillRect(item.hDC, &item.rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
-                        return TRUE;
-                    }
-                    if (paintAcrylicContent(item.hDC, item.rcItem, [&](HDC dst, HBRUSH matte) {
+                        if (clearPanelSurface(item.hDC, item.rcItem))
+                            return TRUE;
+                    } else if (paintAcrylicContent(item.hDC, item.rcItem, [&](HDC dst, HBRUSH matte) {
                             auto copy = item;
                             copy.hDC = dst;
                             drawCommand(copy, matte);
@@ -9617,6 +10467,7 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 break;
             case WM_DESTROY:
+                panelLeftTaskbar();
                 panel->effectsChanged.revoke();
                 panel->effects = nullptr;
                 stopPanelInteraction(w);
@@ -9672,7 +10523,8 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                 if (panel->titleFont)
                     DeleteObject(panel->titleFont);
                 *panel = FolderPanel{};
-            syncOpenPlate();
+                panelLeftTaskbar();
+                syncOpenPlate();
                 break;
         }
     } catch (...) {
@@ -9816,9 +10668,12 @@ static void openPanel(wstring id,
     panel->reveal.set(panel->motion ? 0 : 1);
     if (panel->parkedWindow) {
         panel->window = std::exchange(panel->parkedWindow, nullptr);
-        // A parked window can miss a notification while the shell restarts.
+        // Recover from a transient paint failure, including when Explorer
+        // reused the same HWND without sending a settings notification.
+        panel->canComposite = true;
         restorePanelStyle(themeChanged ||
-            panel->acrylic != canUseAcrylic(panel->shownStyle, panel->highContrast));
+            panel->systemBackdrop != canUseBackdrop(panel->shownStyle,
+                panel->highContrast, windowsMaterial.load()));
     } else if (!createPanel(owner, anchor)) {
         destroyPanel();
         return;
@@ -9887,6 +10742,7 @@ static void displayFolder(const wstring& dest,
     LONG middle = bar.left + (bar.right - bar.left) / 2;
     RECT rect{middle - 1, bar.top, middle + 1, bar.bottom};
     anchorScreenRect(owner, anchor, rect);
+    OpeningFolderBar transition;
     openPanel(dest, rect, bar, owner,
               !anchor || anchor.ActualTheme() == X::ElementTheme::Dark,
               forDrop);
@@ -10598,6 +11454,7 @@ static void restoreRepeaterMargin() {
 }
 static void detachView(bool keepPreviews) {
     ui->rootDetached = true;
+    releaseFolderBar(false);
     cancelPreviews();
     cancelBackgroundMenu();
     off(ui->frameOff);
@@ -13390,6 +14247,7 @@ static void beginFolderGesture(const wstring& id,
     if (projection->pending) return;
     projection->ignoreClick.clear();
     projection->gesture = {id, pointer, origin, origin, false, mouse};
+    if (!mouse) primeTabletTouch();
     projection->gesture.lastContact = motionTime();
     if (auto t = projection->tiles.find(id); t != projection->tiles.end())
         projection->gesture.grabbedX = t->second.x.value(motionTime());
@@ -13559,6 +14417,7 @@ static void endFolderGesture(bool commit) {
         return;
     auto order = draggedFolderOrder();
     auto g = std::exchange(projection->gesture, FolderGesture{});
+    if (!g.mouse) finishTabletTouch(commit && !g.moved);
     if (g.moved || !commit) {
         projection->ignoreClick = g.id;
         projection->ignoreUntil = motionTime() + 400;
@@ -14335,6 +15194,8 @@ static bool slatePosture() {
 static void refreshRowMetrics(bool slate, double scale) {
     bool changed = ui->measuredSlate &&
                    (*ui->measuredSlate != slate || std::abs(ui->measuredScale - scale) > .0001);
+    if (ui->measuredSlate && *ui->measuredSlate != slate)
+        syncFolderBar(slate || folderOnTablet());
     ui->measuredSlate = slate;
     ui->measuredScale = scale;
     if (!changed)
@@ -14818,6 +15679,7 @@ static void watchFrame() {
         requestLayout();
         if (std::exchange(ui->rootDetached, true))
             return;
+        releaseFolderBar(false);
         duringCleanup(syncShellPresence);
         cancelPreviews();
         cancelBackgroundMenu();
@@ -15317,6 +16179,7 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (msg == WM_DESTROY) {
             stopPlacementFrames();
+            releaseFolderBar(false);
             previewTimerPending = false;
             stopExitFrames();
             return 0;
@@ -15335,6 +16198,7 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             } finish{h};
             stopPlacementFrames();  // Revoke on the XAML thread before any other teardown.
+            releaseFolderBar();
             duringCleanup(destroyPanel);
             while (!exports->empty())
                 duringCleanup([] { finishExport(exports->back().get(), false); });
@@ -15397,6 +16261,10 @@ static LRESULT CALLBACK controlProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         if (msg == WM_TIMER) {
+            if (wp == kTabletTouchTimer) {
+                finishTabletTouch();
+                return 0;
+            }
             if (wp == kPreviewTimer) {
                 previewTick();
                 return 0;
@@ -17003,8 +17871,14 @@ static HookStage wireView(HMODULE m) {
     Append appendItem = nullptr;
     FramePeerBounds peerBounds = nullptr;
     ShowAt menuShow = nullptr, baseShow = nullptr;
+    BarExpansionQuery expansionQuery = nullptr;
+    BarExpansionUpdate expansionUpdate = nullptr;
     // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK viewSymbolHooks[] = {
+        {{LR"(public: bool __cdecl winrt::Taskbar::implementation::ViewCoordinator::ShouldTaskbarBeExpanded(unsigned __int64,bool))"},
+         &expansionQuery, nullptr, true},
+        {{LR"(public: void __cdecl winrt::Taskbar::implementation::ViewCoordinator::UpdateIsExpanded(unsigned __int64,enum TaskbarTipTest::TaskbarExpandCollapseReason))"},
+         &expansionUpdate, nullptr, true},
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskListButton,struct winrt::Taskbar::ITaskListButton>::get_IsRunning(bool *))"},
          &getRunning,
          nullptr,
@@ -17067,6 +17941,13 @@ static HookStage wireView(HMODULE m) {
     if (!moved && !applied && !boundary && !appMenu && !menuWith && !menuWithout && !peer)
         return HookStage::RetrySymbols;
 
+    // A missing optional method must never disable the folder buttons.
+    if (expansionQuery && expansionUpdate) {
+        updateBarExpansion = expansionUpdate;
+        if (!hook(expansionQuery, folderExpansionQuery, &oldBarExpansionQuery))
+            updateBarExpansion = nullptr;
+    }
+    Wh_Log(L"Tablet folder expansion (XAML) = %d.", !!updateBarExpansion);
     getButtonRunning = getRunning;
     hook(setRunning, onButtonRunning, &setButtonRunning);
     if (menuWith || menuWithout) {
@@ -17082,7 +17963,12 @@ static HookStage wireView(HMODULE m) {
 }
 static HookStage wireGroups(HMODULE m) {
     // taskbar.dll
+    TrayAction hideTray = nullptr, setHideTimer = nullptr;
     WindhawkUtils::SYMBOL_HOOK groupSymbolHooks[] = {
+        {{LR"(public: void __cdecl TrayUI::_Hide(void))"},
+         &hideTray, nullptr, true},
+        {{LR"(public: void __cdecl TrayUI::_SetAutoHideTimer(void))"},
+         &setHideTimer, nullptr, true},
         {{LR"(public: virtual long __cdecl CTaskGroup::GetToolTipText(struct ITaskItem *,unsigned short *,int))"},
          &oldGroupTip,
          groupTip,
@@ -17112,6 +17998,12 @@ static HookStage wireGroups(HMODULE m) {
     bool ok = WindhawkUtils::HookSymbols(m, groupSymbolHooks,
                                          ARRAYSIZE(groupSymbolHooks));
     if (ok && groupId) {
+        if (hideTray && setHideTimer && hideTray != setHideTimer) {
+            scheduleTrayHide = setHideTimer;
+            if (!WindhawkUtils::SetFunctionHook(hideTray, folderTrayHide, &oldTrayHide))
+                scheduleTrayHide = nullptr;
+        }
+        Wh_Log(L"Tablet folder expansion (tray) = %d.", !!scheduleTrayHide);
         if (!oldClick && !oldLaunch)
             Wh_Log(L"Native folder pins are unavailable on this Explorer build.");
         return HookStage::Queued;
