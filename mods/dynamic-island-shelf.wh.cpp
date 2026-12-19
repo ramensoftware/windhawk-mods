@@ -4,7 +4,7 @@
 // @name:tr-TR      Dosya Rafı
 // @description     A notch-style island at the top of the screen with a file shelf, PDF tools, calendar, reminders, clipboard, quick controls, media and system stats
 // @description:tr-TR Ekranın üstünde, üzerine gelince açılan ada: dosya rafı, PDF araçları, takvim, hatırlatıcı, pano, denetimler, müzik ve sistem bilgisi
-// @version         3.3
+// @version         3.4
 // @author          Nmuysa171
 // @github          https://github.com/Nmuysa171
 // @include         windhawk.exe
@@ -65,11 +65,11 @@ Inspired by the Nashi and PixelPerch apps; the code is written independently.
 - hotkey: true
   $name: Ctrl+Shift+Space opens the island
   $name:tr-TR: Ctrl+Shift+Boşluk adayı açsın
-- openDelayMs: 120
+- openDelayMs: 350
   $name: Open delay (milliseconds)
   $name:tr-TR: Açılma gecikmesi (milisaniye)
-  $description: How long the mouse rests on the island before it opens
-  $description:tr-TR: Fare adanın üzerinde bu kadar durunca açılır
+  $description: How long the mouse must rest still on the island before it opens; a click opens it at once
+  $description:tr-TR: Fare adanın üzerinde bu kadar kıpırdamadan durunca açılır; tıklayınca hemen açılır
 - closeDelayMs: 500
   $name: Close delay (milliseconds)
   $name:tr-TR: Kapanma gecikmesi (milisaniye)
@@ -276,7 +276,7 @@ const PROPERTYKEY PKEY_Device_FriendlyName = {
 
 struct {
     bool hotkey = true;
-    int openDelayMs = 120;
+    int openDelayMs = 350;
     int closeDelayMs = 500;
     std::atomic<int> jpegQuality = 90;
     bool hideOnMaximized = true;
@@ -7196,6 +7196,23 @@ void ChooseMonitor() {
     }
 }
 
+// Opening waits until the mouse has come to rest on the island; just passing
+// over it on the way somewhere else does not open it.
+POINT g_hoverFrom;
+
+void WaitForHover() {
+    GetCursorPos(&g_hoverFrom);
+    SetTimer(g_hwnd, kHoverTimer, g_settings.openDelayMs, nullptr);
+}
+
+// A small tremble of the hand does not count as moving.
+bool HoverMoved() {
+    POINT pt;
+    return GetCursorPos(&pt) &&
+           hypotf((float)(pt.x - g_hoverFrom.x),
+                  (float)(pt.y - g_hoverFrom.y)) > 6 * g_scale;
+}
+
 void OnTick() {
     ULONGLONG now = GetTickCount64();
     // If the island moves under the cursor by itself (monitor change, growing
@@ -7205,7 +7222,7 @@ void OnTick() {
         TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, g_hwnd, 0};
         g_mouseTracked = TrackMouseEvent(&track);
         BringToFront();
-        SetTimer(g_hwnd, kHoverTimer, g_settings.openDelayMs, nullptr);
+        WaitForHover();
     }
     static ULONGLONG refreshed, mirrored;
     ChooseMonitor();
@@ -7235,14 +7252,16 @@ void OnTick() {
     // In fullscreen the island hides; it shows when the mouse reaches the top
     // center (like the Mac menu bar) and hides again after the mouse leaves and
     // the island closes.
-    static bool peek;
+    static bool peek, wasAtTop;
     {
         MONITORINFO mi = CurrentMonitorInfo();
         POINT pt;
         bool atTop = GetCursorPos(&pt) && pt.y <= mi.rcMonitor.top + 2 &&
                      abs(pt.x - (mi.rcMonitor.left + mi.rcMonitor.right) / 2) <
-                         kOpenW / 2 * g_scale;
-        peek = atTop || (peek && (g_open || IsCursorInside()));
+                         ClosedWidth() / 2 * g_scale;
+        // Two checks in a row: touching the edge for a moment is not enough.
+        peek = (atTop && wasAtTop) || (peek && (g_open || IsCursorInside()));
+        wasAtTop = atTop;
     }
     if (fg && fg != g_hwnd) {
         bool covered = IsFullscreen(fg) ||
@@ -7492,10 +7511,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 g_pulse += 1;
                 Redraw();
             } else if (wParam == kHoverTimer) {
-                KillTimer(hwnd, kHoverTimer);
                 // Button held: a window or text is being dragged, do not open.
-                if (!g_open && IsCursorInside() &&
-                    GetAsyncKeyState(VK_LBUTTON) >= 0) {
+                if (g_open || !IsCursorInside() ||
+                    GetAsyncKeyState(VK_LBUTTON) < 0) {
+                    KillTimer(hwnd, kHoverTimer);
+                } else if (HoverMoved()) {
+                    WaitForHover();
+                } else {
                     SetOpen(true);
                 }
             }
@@ -7556,11 +7578,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 g_mouseTracked = TrackMouseEvent(&track);
                 if (!g_open) {
                     BringToFront();
-                    SetTimer(hwnd, kHoverTimer,
-                             g_settings.openDelayMs, nullptr);
+                    WaitForHover();
                 }
             }
             if (!g_open) {
+                if (HoverMoved()) {
+                    WaitForHover();
+                }
                 return 0;
             }
             if ((wParam & MK_LBUTTON) &&
