@@ -15006,6 +15006,32 @@
         "version": "1.0.3"
       }
     },
+    "npp-ui": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797692508000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797692508000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "DanRotaru",
+        "compilerOptions": "-lcomctl32 -ldwmapi -luxtheme -lgdi32 -ld2d1 -ldwrite -luuid",
+        "description": "Gives Notepad++ a Windows 11 look: a Mica or Acrylic window that shows through the code area, code background tints, redesigned tabs, thin scrollbars and more",
+        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
+        "github": "https://github.com/DanRotaru",
+        "homepage": "https://dan13.me/",
+        "include": [
+          "notepad++.exe"
+        ],
+        "name": "Notepad++ UI",
+        "version": "1.0.0"
+      }
+    },
     "numbered-taskbar": {
       "details": {
         "defaultSorting": 630,
@@ -16729,7 +16755,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 2, 36],
         "ratingUsers": 38,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 10.45237025892418,
         "updated": 1795943017000,
         "users": 647
@@ -20822,7 +20848,7 @@
         "rating": 9,
         "ratingBreakdown": [4, 0, 2, 0, 21],
         "ratingUsers": 27,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -0.45971557039205546,
         "updated": 1797617040000,
         "users": 227

@@ -87,6 +87,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/551626fc4ba33799255fe2bfde14812a3de20ea4/mods/aegis-capsule.wh.cpp"
       }
     },
+    "aero-snap-and-peek": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797692824766,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797692824766,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "stephenrblake",
+        "compilerOptions": "-lgdi32 -lwevtapi -lole32 -lwindowscodecs -lshcore -ladvapi32 -ldwmapi -lmsimg32 -ldcomp -ld3d11 -luuid",
+        "description": "Windows 7-style Snap outlines and Show desktop hover with aligned glass reflections.",
+        "github": "https://github.com/stephenrblake",
+        "include": [
+          "dwm.exe",
+          "explorer.exe"
+        ],
+        "license": "MPL-2.0",
+        "name": "Aero Snap and Peek",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8942",
+      "source": {
+        "sha256": "cf443676b5f2c6f7eb677c4a7a7131b8f52564a95fb9ff0726e886ed66f06f11",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/640956495d645d48909744fb2da6b607740ad3a2/mods/aero-snap-and-peek.wh.cpp"
+      }
+    },
     "alembiq-dice-roll": {
       "details": {
         "defaultSorting": 0,
@@ -608,6 +641,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/04a7e9261f8af64d69dbcf0461b15e58650d9433/mods/claude-usage-monitor.wh.cpp"
       }
     },
+    "close-recycle-bin-on-empty": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797692824766,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797692824766,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "1Dot",
+        "compilerOptions": "-lshell32 -lole32 -luuid",
+        "description": "Close the current Recycle Bin window or tab after successfully emptying it",
+        "github": "https://github.com/1-Dot",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Close Recycle Bin on Empty",
+        "version": "1.1.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8941",
+      "source": {
+        "sha256": "f861594ecca1e36931ac63c173976dcadc3502aa893c45811ea638b4977e0f5e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/35d7b41444506181e24d8a5090a8a7c8a2140348/mods/close-recycle-bin-on-empty.wh.cpp"
+      }
+    },
     "colored-borders": {
       "details": {
         "defaultSorting": 0,
@@ -1033,6 +1098,37 @@
       "source": {
         "sha256": "c82f7a13386ad5b524f22de7da4534ce6bea5e5e757d785931950232b4c29b14",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/377422560e8caf15307cd14891f2d27d58e75417/mods/drag-window-across-desktops.wh.cpp"
+      }
+    },
+    "dynamic-fluid-hud": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797692824766,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797692824766,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "neel0012-r",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lole32 -luuid -lwinmm",
+        "description": "Apple iOS 26-style optical Liquid Glass Volume & Brightness HUD with live backdrop refraction, RGB dispersion, and interactive click-drag-scroll control.",
+        "github": "https://github.com/neel0012-r",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Dynamic Liquid Glass Volume & Brightness HUD",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8948",
+      "source": {
+        "sha256": "0713d7545e9fd4605f5bc9823f38f60b06fd60425654f5b0f06ddb36c0f340a7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9a670a7cba5e93a6c3a09a322b8f982d408b7160/mods/dynamic-fluid-hud.wh.cpp"
       }
     },
     "dynamic-island": {
@@ -2166,36 +2262,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/72f2f7ddf47bc846939169421bd07a3d6f8a6bb7/mods/notch-liquid-hover.wh.cpp"
       }
     },
-    "npp-ui": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1797617475439,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797617475439,
-        "users": 1
-      },
-      "metadata": {
-        "author": "DanRotaru",
-        "compilerOptions": "-lcomctl32 -ldwmapi -luxtheme -lgdi32 -ld2d1 -ldwrite -luuid",
-        "description": "Gives Notepad++ a Windows 11 look: a Mica or Acrylic window that shows through the code area, code background tints, redesigned tabs, thin scrollbars and more",
-        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
-        "github": "https://github.com/DanRotaru",
-        "homepage": "https://dan13.me/",
-        "include": [
-          "notepad++.exe"
-        ],
-        "name": "Notepad++ UI",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8916",
-      "source": {
-        "sha256": "c0789b95b668ab0e0106b05a7988e344aa7a60f5714e3e525aca655575cc8c28",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5efc983911b6f63d244a20b905f9decda55c3529/mods/npp-ui.wh.cpp"
-      }
-    },
     "og-fonts-cpl": {
       "details": {
         "defaultSorting": 30,
@@ -2584,6 +2650,37 @@
       "source": {
         "sha256": "5ba3e1fa113cf84ebfee93f9fc039d02875db630e658647c33319f9c194e0827",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
+      }
+    },
+    "spotlight-run": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797692824766,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797692824766,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "sulfur",
+        "compilerOptions": "-lcomctl32 -ldwmapi -lgdi32 -lgdiplus -ladvapi32 -lshell32 -lole32 -luuid",
+        "description": "Centers and restyles the classic Windows Run dialog while keeping its native controls.",
+        "github": "https://github.com/sulfur",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Spotlight Run",
+        "version": "1.4.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8952",
+      "source": {
+        "sha256": "807d5ce2235e6af0c76365c430e6998dabbc643e2f81c28774f1bd3f3c07a09c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7017d5a39ae0d12e092a8b30582816b5d8f1e0c0/mods/spotlight-run.wh.cpp"
       }
     },
     "start-button-hover-reveal": {

@@ -2,12 +2,68 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-18T18:04:00.000Z</updated>
+    <updated>2026-12-19T15:01:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Notepad++ UI 1.0.0]]></title>
+        <id>https://windhawk.net/mods/npp-ui#4c9ce0865c075128ef2b9f9e3f1a413e5c2a0243</id>
+        <link href="https://windhawk.net/mods/npp-ui"/>
+        <updated>2026-12-19T15:01:48.000Z</updated>
+        <content type="html"><![CDATA[<h1>Notepad++ UI</h1>
+<p>Gives Notepad++ a Windows 11 look.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/npp-ui/screenshots/main.png" alt="Notepad++ UI"></p>
+<ul>
+<li><strong>Window material</strong>: Mica, Mica Alt or Acrylic behind the whole window,
+title bar included. It can be made darker or lighter, and can stay on while
+the window is inactive.</li>
+<li><strong>Code background</strong>: let the material show through the code, or put a tint
+on top of it: the color of your Notepad++ theme, black, white, blue, purple,
+green, amber, your own color or a gradient, with adjustable opacity. Only the
+background becomes transparent; the text stays fully opaque.</li>
+<li><strong>Tabs</strong>: rounded pills, pills with an accent line, browser-style tabs, an
+underline or plain text, with your own accent color, height and font size.
+Modern buttons scroll the tabs when they don't fit, in a few designs. Less
+space above the tabs, below the window buttons. Closing, pinning,
+dragging and the tab colors of Notepad++ keep working.</li>
+<li><strong>Document List</strong>: taller rows without the header, a dot on unsaved files,
+an accent line on the current one and a line on the side of the editor.</li>
+<li><strong>Dot color</strong>: the unsaved-file dot like the tab text, blue or your own
+color.</li>
+<li><strong>Font size</strong>: one size for all the text in the code, instead of the sizes
+of the theme. Zooming still works.</li>
+<li><strong>Scrollbars</strong>: thin scrollbars drawn over the code, or none at all.</li>
+<li><strong>More</strong>: subtle current line, extra line spacing, transparent side panels,
+hidden title bar text and icon, window border color.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Requires Windows 11 22H2 or newer for the window material. &quot;Transparency
+effects&quot; must be on in Windows Settings &gt; Personalization &gt; Colors.</li>
+<li>The colors of the code come from your Notepad++ theme. With a dark theme, use
+Notepad++'s dark mode (or set the material's theme to dark), so that light
+text isn't shown on a light window.</li>
+<li>Windows draws the title bar, so &quot;Darker / lighter&quot; starts below it. At 0 the
+title bar and the rest of the window are seamless. For the same reason, the
+title keeps its place when the icon is hidden.</li>
+<li>With a window material, the text of the code is smoothed in grayscale
+instead of ClearType, which needs an opaque background, so it can look a bit
+thinner.</li>
+<li>The code area needs Notepad++'s DirectWrite rendering. While the mod is on, it
+switches to &quot;DirectWrite (default)&quot; if another mode is selected in
+Preferences &gt; MISC.</li>
+<li>Vertical tabs keep Notepad++'s own tab design.</li>
+<li>Floating panels and dialogs aren't changed.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Clock to Left 2.3.21]]></title>
         <id>https://windhawk.net/mods/taskbar-clock-to-left#5816061a701d312e225279fadde30c8896bbb758</id>
@@ -873,23 +929,6 @@ behavior is appropriate for your setup.</p>
         <author>
             <name>DarkionAvey</name>
             <uri>https://github.com/DarkionAvey</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Adaptive Microphone Icon Visibility 2.0.1]]></title>
-        <id>https://windhawk.net/mods/adaptive-microphone-icon-visibility#2f02ac3b3acf70a380806d9bfdb85dd896b611ef</id>
-        <link href="https://windhawk.net/mods/adaptive-microphone-icon-visibility"/>
-        <updated>2026-12-17T13:05:23.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame.</li>
-<li>Improved support for the native vertical taskbar (<code>WrapGrid</code> layout).</li>
-<li>Track all main-stack icons and apply updates on secondary taskbars.</li>
-<li>Use <code>&lt;unknown&gt;</code> as the sentinel for unattributed capture sessions so it cannot be accidentally whitelisted.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Ikkecode</name>
-            <uri>https://github.com/ikkecode</uri>
         </author>
     </entry>
 </feed>
