@@ -1349,13 +1349,13 @@ bool g_hooked = false;
 std::atomic<bool> g_extensionsHooked{false};
 
 void HookExtensions(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK fileExplorerExtensionsDllHooks[] = {
         {{LR"(private: void __cdecl winrt::FileExplorerExtensions::implementation::MenuFlyoutControl::AppendMenuItem(struct winrt::Microsoft::UI::Xaml::Controls::CommandBarFlyout &,struct winrt::WindowsUdk::UI::MenuItem const &))"},
          &AppendMenuItem_Original,
          AppendMenuItem_Hook,
          false},
     };
-    g_hooked = WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+    g_hooked = WindhawkUtils::HookSymbols(module, fileExplorerExtensionsDllHooks, ARRAYSIZE(fileExplorerExtensionsDllHooks));
     Wh_Log(L"HookSymbols returned %d, AppendMenuItem=%p", g_hooked ? 1 : 0, (void*)AppendMenuItem_Original);
 }
 
