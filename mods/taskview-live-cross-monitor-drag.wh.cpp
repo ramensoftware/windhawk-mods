@@ -514,7 +514,8 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
     static const WCHAR kSymReevaluateAll[] =
         L"?ReevaluateAll@?$consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataView@UISwitchItemDataView@Multitasking@ComposableShell@Internal@Windows@winrt@@@impl@winrt@@QEBA@XZ";
 
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    // twinui.pcshell.dll
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
         {{kSymCreateFiltered}, &g_createFilteredOrig, CreateFilteredItemCollection_Hook, false},
         {{kSymCreateView}, &g_createViewOrig, CreateView_Hook, false},
         {{kSymFrameDtor}, &g_taskViewFrameDtorOrig, TaskViewFrameDtor_Hook, false},
@@ -525,7 +526,7 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
     symOpts.optionsSize = sizeof(symOpts);
     symOpts.noUndecoratedSymbols = TRUE;
 
-    if (WindhawkUtils::HookSymbols(twinuiMod, hooks, ARRAYSIZE(hooks), &symOpts)) {
+    if (WindhawkUtils::HookSymbols(twinuiMod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks), &symOpts)) {
         Wh_Log(L"twinui.pcshell.dll hooked via HookSymbols (reevaluateSym=%p)", g_reevaluateAllSymbol);
         return true;
     }
