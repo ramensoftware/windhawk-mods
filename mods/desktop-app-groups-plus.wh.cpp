@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.3
+// @version         1.0.4
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -1008,7 +1008,16 @@ enum class Text {
     LabelAndCounter,
     TileFineTuning,
     TileBehaviour,
-    Count
+    TileMenuOpen,
+    TileMenuRename,
+    TileMenuOpenFolder,
+    TileMenuDissolve,
+    TileMenuArrangeRow,
+    TileMenuArrangeGrid,
+    TileMenuDelete,
+    TileMenuDeleteTitle,
+    TileMenuDeleteConfirm,
+    Count,
 };
 constexpr int kTextCount = (int)Text::Count;
 
@@ -1103,6 +1112,15 @@ const Translation kTranslations[] = {
          L"Label and counter",
          L"Tile details",
          L"Tile behaviour",
+         L"Open",
+         L"Rename",
+         L"Open folder",
+         L"Dissolve group (return items to Desktop)",
+         L"Arrange all tiles in a row",
+         L"Arrange all tiles in a grid",
+         L"Delete group…",
+         L"Delete group",
+         L"Delete this group and all shortcuts and files in it?\n\nThe group folder will be moved to the Recycle Bin.",
      }},
     {L"de",
      {
@@ -1189,6 +1207,15 @@ const Translation kTranslations[] = {
          L"Beschriftung und Zähler",
          L"Kacheldetails",
          L"Kachelverhalten",
+         L"Öffnen",
+         L"Umbenennen",
+         L"Ordner öffnen",
+         L"Gruppe auflösen (Elemente auf den Desktop zurücklegen)",
+         L"Alle Kacheln in einer Reihe anordnen",
+         L"Alle Kacheln im Raster anordnen",
+         L"Gruppe löschen…",
+         L"Gruppe löschen",
+         L"Diese Gruppe und alle Verknüpfungen und Dateien darin löschen?\n\nDer Gruppenordner wird in den Papierkorb verschoben.",
      }},
     {L"es",
      {
@@ -1229,52 +1256,61 @@ const Translation kTranslations[] = {
          L"Esta carpeta está vacía",
          L"Carpeta",
          L"Nuevo grupo",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
+         L"Icono del escritorio",
+         L"Pequeño",
+         L"Mediano",
+         L"Grande",
+         L"Forma",
          L"Horizontal",
-         L"Square",
+         L"Cuadrado",
          L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
+         L"Tamaño",
+         L"Mostrar etiqueta bajo la tarjeta",
+         L"Contador de apps",
+         L"Bloquear en su sitio",
+         L"Proporciones",
+         L"Densidad del fondo",
+         L"Claro",
          L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Denso",
+         L"Sombra de la tarjeta",
+         L"Ajustar a la cuadrícula del escritorio",
+         L"Ajustar a los bordes de la pantalla",
+         L"Básico",
+         L"Avanzado",
+         L"Ventana del grupo",
+         L"Estilo de fondo",
+         L"Cristal",
+         L"Sólido",
+         L"Contorno",
+         L"Esquinas",
+         L"Pequeñas",
+         L"Medianas",
+         L"Grandes",
+         L"Redondas",
+         L"Resaltar al pasar el cursor",
+         L"Tamaño de etiqueta",
+         L"Etiqueta en una línea",
+         L"Cuadrícula de iconos",
+         L"Más grande",
+         L"Más densa",
+         L"Alinear con los vecinos",
+         L"Traer al frente al hacer clic",
+         L"Insignia en la esquina",
+         L"En la etiqueta",
+         L"Desactivado",
+         L"Etiqueta y contador",
+         L"Detalles de la tarjeta",
+         L"Comportamiento de la tarjeta",
+         L"Abrir",
+         L"Cambiar nombre",
+         L"Abrir carpeta",
+         L"Disolver grupo (devolver elementos al escritorio)",
+         L"Organizar todas las tarjetas en una fila",
+         L"Organizar todas las tarjetas en una cuadrícula",
+         L"Eliminar grupo…",
+         L"Eliminar grupo",
+         L"¿Eliminar este grupo y todos los accesos directos y archivos que contiene?\n\nLa carpeta del grupo se moverá a la Papelera de reciclaje.",
      }},
     {L"fr",
      {
@@ -1361,6 +1397,15 @@ const Translation kTranslations[] = {
          L"Étiquette et compteur",
          L"Détails de la tuile",
          L"Comportement de la tuile",
+         L"Ouvrir",
+         L"Renommer",
+         L"Ouvrir le dossier",
+         L"Dissoudre le groupe (remettre les éléments sur le bureau)",
+         L"Aligner toutes les tuiles sur une ligne",
+         L"Aligner toutes les tuiles en grille",
+         L"Supprimer le groupe…",
+         L"Supprimer le groupe",
+         L"Supprimer ce groupe ainsi que tous ses raccourcis et fichiers ?\n\nLe dossier du groupe sera déplacé vers la Corbeille.",
      }},
     {L"it",
      {
@@ -1401,52 +1446,61 @@ const Translation kTranslations[] = {
          L"Questa cartella è vuota",
          L"Cartella",
          L"Nuovo gruppo",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
-         L"Horizontal",
-         L"Square",
-         L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
-         L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Icona del desktop",
+         L"Piccolo",
+         L"Medio",
+         L"Grande",
+         L"Forma",
+         L"Orizzontale",
+         L"Quadrato",
+         L"Verticale",
+         L"Dimensione",
+         L"Mostra etichetta sotto la tessera",
+         L"Contatore app",
+         L"Blocca sul posto",
+         L"Proporzioni",
+         L"Densità dello sfondo",
+         L"Chiaro",
+         L"Normale",
+         L"Denso",
+         L"Ombra della tessera",
+         L"Aggancia alla griglia del desktop",
+         L"Aggancia ai bordi dello schermo",
+         L"Base",
+         L"Avanzate",
+         L"Finestra del gruppo",
+         L"Stile dello sfondo",
+         L"Vetro",
+         L"Tinta unita",
+         L"Contorno",
+         L"Angoli",
+         L"Piccoli",
+         L"Medi",
+         L"Grandi",
+         L"Arrotondati",
+         L"Evidenzia al passaggio del mouse",
+         L"Dimensione etichetta",
+         L"Etichetta su una riga",
+         L"Griglia di icone",
+         L"Più grande",
+         L"Più densa",
+         L"Allinea ai vicini",
+         L"Porta in primo piano al clic",
+         L"Badge nell'angolo",
+         L"Nell'etichetta",
+         L"Disattivato",
+         L"Etichetta e contatore",
+         L"Dettagli tessera",
+         L"Comportamento tessera",
+         L"Apri",
+         L"Rinomina",
+         L"Apri cartella",
+         L"Sciogli gruppo (riporta gli elementi sul desktop)",
+         L"Disponi tutte le tessere in una riga",
+         L"Disponi tutte le tessere in una griglia",
+         L"Elimina gruppo…",
+         L"Elimina gruppo",
+         L"Eliminare questo gruppo e tutti i collegamenti e file al suo interno?\n\nLa cartella del gruppo verrà spostata nel Cestino.",
      }},
     {L"ja",
      {
@@ -1533,6 +1587,15 @@ const Translation kTranslations[] = {
          L"ラベルとカウンター",
          L"タイルの詳細",
          L"タイルの動作",
+         L"開く",
+         L"名前の変更",
+         L"フォルダーを開く",
+         L"グループを解散 (項目をデスクトップに戻す)",
+         L"すべてのタイルを 1 行に整列",
+         L"すべてのタイルをグリッドに整列",
+         L"グループを削除…",
+         L"グループを削除",
+         L"このグループとその中のすべてのショートカットとファイルを削除しますか?\n\nグループ フォルダーはごみ箱に移動されます。",
      }},
     {L"ko",
      {
@@ -1619,6 +1682,15 @@ const Translation kTranslations[] = {
          L"레이블 및 카운터",
          L"타일 세부 정보",
          L"타일 동작",
+         L"열기",
+         L"이름 바꾸기",
+         L"폴더 열기",
+         L"그룹 해제(항목을 바탕 화면으로 되돌리기)",
+         L"모든 타일을 한 줄로 정렬",
+         L"모든 타일을 그리드로 정렬",
+         L"그룹 삭제…",
+         L"그룹 삭제",
+         L"이 그룹과 그 안의 모든 바로 가기 및 파일을 삭제할까요?\n\n그룹 폴더는 휴지통으로 이동됩니다.",
      }},
     {L"nl",
      {
@@ -1659,52 +1731,61 @@ const Translation kTranslations[] = {
          L"Deze map is leeg",
          L"Map",
          L"Nieuwe groep",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
-         L"Horizontal",
-         L"Square",
-         L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
-         L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Bureaubladpictogram",
+         L"Klein",
+         L"Middel",
+         L"Groot",
+         L"Vorm",
+         L"Horizontaal",
+         L"Vierkant",
+         L"Verticaal",
+         L"Grootte",
+         L"Label onder tegel tonen",
+         L"App-teller",
+         L"Vastzetten op plaats",
+         L"Verhoudingen",
+         L"Achtergronddichtheid",
+         L"Licht",
+         L"Normaal",
+         L"Dicht",
+         L"Tegelschaduw",
+         L"Uitlijnen op bureaubladraster",
+         L"Uitlijnen op schermranden",
+         L"Basis",
+         L"Geavanceerd",
+         L"Groepsvenster",
+         L"Achtergrondstijl",
+         L"Glas",
+         L"Effen",
+         L"Omlijning",
+         L"Hoeken",
+         L"Klein",
+         L"Middel",
+         L"Groot",
+         L"Rond",
+         L"Markeren bij aanwijzen",
+         L"Labelgrootte",
+         L"Label op één regel",
+         L"Pictogramraster",
+         L"Groter",
+         L"Dichter",
+         L"Uitlijnen op buren",
+         L"Naar voren bij klikken",
+         L"Badge in hoek",
+         L"In het label",
+         L"Uit",
+         L"Label en teller",
+         L"Tegeldetails",
+         L"Tegelgedrag",
+         L"Openen",
+         L"Naam wijzigen",
+         L"Map openen",
+         L"Groep opheffen (items terug naar bureaublad)",
+         L"Alle tegels in één rij rangschikken",
+         L"Alle tegels in een raster rangschikken",
+         L"Groep verwijderen…",
+         L"Groep verwijderen",
+         L"Deze groep en alle snelkoppelingen en bestanden erin verwijderen?\n\nDe groepsmap wordt naar de Prullenbak verplaatst.",
      }},
     {L"pl",
      {
@@ -1745,52 +1826,61 @@ const Translation kTranslations[] = {
          L"Ten folder jest pusty",
          L"Folder",
          L"Nowa grupa",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
-         L"Horizontal",
-         L"Square",
-         L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
-         L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Ikona na pulpicie",
+         L"Mały",
+         L"Średni",
+         L"Duży",
+         L"Kształt",
+         L"Poziomy",
+         L"Kwadrat",
+         L"Pionowy",
+         L"Rozmiar",
+         L"Pokaż etykietę pod kafelkiem",
+         L"Licznik aplikacji",
+         L"Zablokuj w miejscu",
+         L"Proporcje",
+         L"Gęstość tła",
+         L"Jasne",
+         L"Normalne",
+         L"Gęste",
+         L"Cień kafelka",
+         L"Przyciągaj do siatki pulpitu",
+         L"Przyciągaj do krawędzi ekranu",
+         L"Podstawowe",
+         L"Zaawansowane",
+         L"Okno grupy",
+         L"Styl tła",
+         L"Szkło",
+         L"Jednolity",
+         L"Obrys",
+         L"Rogi",
+         L"Małe",
+         L"Średnie",
+         L"Duże",
+         L"Zaokrąglone",
+         L"Podświetlaj po najechaniu",
+         L"Rozmiar etykiety",
+         L"Etykieta w jednej linii",
+         L"Siatka ikon",
+         L"Większa",
+         L"Gęstsza",
+         L"Wyrównaj do sąsiadów",
+         L"Przenieś na wierzch po kliknięciu",
+         L"Plakietka w rogu",
+         L"W etykiecie",
+         L"Wyłączone",
+         L"Etykieta i licznik",
+         L"Szczegóły kafelka",
+         L"Zachowanie kafelka",
+         L"Otwórz",
+         L"Zmień nazwę",
+         L"Otwórz folder",
+         L"Rozwiąż grupę (przenieś elementy z powrotem na pulpit)",
+         L"Ułóż wszystkie kafelki w jednym rzędzie",
+         L"Ułóż wszystkie kafelki w siatce",
+         L"Usuń grupę…",
+         L"Usuń grupę",
+         L"Usunąć tę grupę oraz wszystkie skróty i pliki w niej?\n\nFolder grupy zostanie przeniesiony do Kosza.",
      }},
     {L"pt",
      {
@@ -1831,52 +1921,61 @@ const Translation kTranslations[] = {
          L"Esta pasta está vazia",
          L"Pasta",
          L"Novo grupo",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
+         L"Ícone da área de trabalho",
+         L"Pequeno",
+         L"Médio",
+         L"Grande",
+         L"Forma",
          L"Horizontal",
-         L"Square",
+         L"Quadrado",
          L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
+         L"Tamanho",
+         L"Mostrar rótulo sob o bloco",
+         L"Contador de apps",
+         L"Bloquear no lugar",
+         L"Proporções",
+         L"Densidade do fundo",
+         L"Claro",
          L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Denso",
+         L"Sombra do bloco",
+         L"Ajustar à grade da área de trabalho",
+         L"Ajustar às bordas da tela",
+         L"Básico",
+         L"Avançado",
+         L"Janela do grupo",
+         L"Estilo de fundo",
+         L"Vidro",
+         L"Sólido",
+         L"Contorno",
+         L"Cantos",
+         L"Pequenos",
+         L"Médios",
+         L"Grandes",
+         L"Arredondados",
+         L"Destacar ao passar o mouse",
+         L"Tamanho do rótulo",
+         L"Rótulo em uma linha",
+         L"Grade de ícones",
+         L"Maior",
+         L"Mais densa",
+         L"Alinhar aos vizinhos",
+         L"Trazer para frente ao clicar",
+         L"Selo no canto",
+         L"No rótulo",
+         L"Desativado",
+         L"Rótulo e contador",
+         L"Detalhes do bloco",
+         L"Comportamento do bloco",
+         L"Abrir",
+         L"Renomear",
+         L"Abrir pasta",
+         L"Dissolver grupo (devolver itens para a área de trabalho)",
+         L"Organizar todos os blocos em uma linha",
+         L"Organizar todos os blocos em uma grade",
+         L"Excluir grupo…",
+         L"Excluir grupo",
+         L"Excluir este grupo e todos os atalhos e arquivos contidos nele?\n\nA pasta do grupo será movida para a Lixeira.",
      }},
     {L"ru",
      {
@@ -1963,6 +2062,15 @@ const Translation kTranslations[] = {
          L"Подпись и счётчик",
          L"Детали плитки",
          L"Поведение плитки",
+         L"Открыть",
+         L"Переименовать",
+         L"Открыть папку",
+         L"Растворить группу (вернуть элементы на рабочий стол)",
+         L"Выровнять все плитки в ряд",
+         L"Выровнять все плитки сеткой",
+         L"Удалить группу…",
+         L"Удалить группу",
+         L"Удалить эту группу и все ярлыки и файлы в ней?\n\nПапка группы будет перемещена в Корзину.",
      }},
     {L"tr",
      {
@@ -2003,52 +2111,61 @@ const Translation kTranslations[] = {
          L"Bu klasör boş",
          L"Klasör",
          L"Yeni grup",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
-         L"Horizontal",
-         L"Square",
-         L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
+         L"Masaüstü simgesi",
+         L"Küçük",
+         L"Orta",
+         L"Büyük",
+         L"Şekil",
+         L"Yatay",
+         L"Kare",
+         L"Dikey",
+         L"Boyut",
+         L"Kutucuk altında etiketi göster",
+         L"Uygulama sayacı",
+         L"Yerinde kilitle",
+         L"Oranlar",
+         L"Arka plan yoğunluğu",
+         L"Açık",
          L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Yoğun",
+         L"Kutucuk gölgesi",
+         L"Masaüstü kılavuz çizgisine yapıştır",
+         L"Ekran kenarlarına yapıştır",
+         L"Temel",
+         L"Gelişmiş",
+         L"Grup penceresi",
+         L"Arka plan stili",
+         L"Cam",
+         L"Düz",
+         L"Çerçeve",
+         L"Köşeler",
+         L"Küçük",
+         L"Orta",
+         L"Büyük",
+         L"Yuvarlak",
+         L"Üzerine gelince vurgula",
+         L"Etiket boyutu",
+         L"Tek satırda etiket",
+         L"Simge ızgarası",
+         L"Daha büyük",
+         L"Daha sık",
+         L"Komşulara hizala",
+         L"Tıklamada öne getir",
+         L"Köşede rozet",
+         L"Etiketin içinde",
+         L"Kapalı",
+         L"Etiket ve sayaç",
+         L"Kutucuk ayrıntıları",
+         L"Kutucuk davranışı",
+         L"Aç",
+         L"Yeniden adlandır",
+         L"Klasörü aç",
+         L"Grubu dağıt (öğeleri masaüstüne geri döndür)",
+         L"Tüm kutucukları tek satırda hizala",
+         L"Tüm kutucukları ızgarada hizala",
+         L"Grubu sil…",
+         L"Grubu sil",
+         L"Bu grup ve içindeki tüm kısayollar ve dosyalar silinsin mi?\n\nGrup klasörü Geri Dönüşüm Kutusu'na taşınacak.",
      }},
     {L"uk",
      {
@@ -2089,52 +2206,61 @@ const Translation kTranslations[] = {
          L"Ця папка порожня",
          L"Папка",
          L"Нова група",
-         L"Desktop icon",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Shape",
-         L"Horizontal",
-         L"Square",
-         L"Vertical",
-         L"Size",
-         L"Show label under tile",
-         L"App counter",
-         L"Lock in place",
-         L"Proportions",
-         L"Background density",
-         L"Light",
-         L"Normal",
-         L"Dense",
-         L"Tile shadow",
-         L"Snap to desktop grid",
-         L"Snap to screen edges",
-         L"Basic",
-         L"Advanced",
-         L"Group window",
-         L"Background style",
-         L"Glass",
-         L"Solid",
-         L"Outline",
-         L"Corners",
-         L"Small",
-         L"Medium",
-         L"Large",
-         L"Round",
-         L"Highlight on hover",
-         L"Label size",
-         L"Label on one line",
-         L"Icon grid",
-         L"Larger",
-         L"Denser",
-         L"Align to neighbours",
-         L"Bring to front on click",
-         L"Badge in corner",
-         L"In the label",
-         L"Off",
-         L"Label and counter",
-         L"Tile details",
-         L"Tile behaviour",
+         L"Значок на робочому столі",
+         L"Малий",
+         L"Середній",
+         L"Великий",
+         L"Форма",
+         L"Горизонтальна",
+         L"Квадрат",
+         L"Вертикальна",
+         L"Розмір",
+         L"Показувати підпис під плиткою",
+         L"Лічильник програм",
+         L"Закріпити на місці",
+         L"Пропорції",
+         L"Щільність фону",
+         L"Світлий",
+         L"Звичайний",
+         L"Щільний",
+         L"Тінь плитки",
+         L"Прив’язувати до сітки робочого столу",
+         L"Прив’язувати до країв екрана",
+         L"Основні",
+         L"Додаткові",
+         L"Вікно групи",
+         L"Стиль фону",
+         L"Скло",
+         L"Суцільний",
+         L"Контур",
+         L"Кути",
+         L"Малі",
+         L"Середні",
+         L"Великі",
+         L"Заокруглені",
+         L"Підсвічувати при наведенні",
+         L"Розмір підпису",
+         L"Підпис в один рядок",
+         L"Сітка значків",
+         L"Більша",
+         L"Щільніша",
+         L"Вирівнювати із сусідами",
+         L"Піднімати наверх при кліку",
+         L"Значок у куті",
+         L"У підписі",
+         L"Вимкнено",
+         L"Підпис і лічильник",
+         L"Деталі плитки",
+         L"Поведінка плитки",
+         L"Відкрити",
+         L"Перейменувати",
+         L"Відкрити папку",
+         L"Розпустити групу (повернути елементи на робочий стіл)",
+         L"Вирівняти всі плитки в ряд",
+         L"Вирівняти всі плитки сіткою",
+         L"Видалити групу…",
+         L"Видалити групу",
+         L"Видалити цю групу та всі ярлики й файли в ній?\n\nПапку групи буде переміщено до Кошика.",
      }},
     {L"zh-CN",
      {
@@ -2221,6 +2347,15 @@ const Translation kTranslations[] = {
          L"标签和计数",
          L"磁贴细节",
          L"磁贴行为",
+         L"打开",
+         L"重命名",
+         L"打开文件夹",
+         L"解散分组（将项目移回桌面）",
+         L"将所有磁贴排成一行",
+         L"将所有磁贴排列成网格",
+         L"删除分组…",
+         L"删除分组",
+         L"要删除此分组及其中的所有快捷方式和文件吗？\n\n分组文件夹将被移到回收站。",
      }},
     {L"zh-TW",
      {
@@ -2307,6 +2442,15 @@ const Translation kTranslations[] = {
          L"標籤與計數",
          L"磚塊詳細資料",
          L"磚塊行為",
+         L"開啟",
+         L"重新命名",
+         L"開啟資料夾",
+         L"解散群組（將項目移回桌面）",
+         L"將所有磚塊排列成一行",
+         L"將所有磚塊排列成網格",
+         L"刪除群組…",
+         L"刪除群組",
+         L"要刪除此群組及其中的所有捷徑與檔案嗎？\n\n群組資料夾將被移至資源回收筒。",
      }},
 };
 
@@ -5278,11 +5422,132 @@ void DissolveGroup(const std::wstring& folderPath,
     }
 }
 
+// A group being dissolved or deleted from its tile menu shouldn't be touched by
+// the watcher at the same time. Keyed by folder path, compared without case.
+std::mutex g_busyGroupsLock;
+std::set<std::wstring> g_busyGroups;
+
+bool GroupPathIsBusy(const std::wstring& folderPath) {
+    std::lock_guard<std::mutex> lock(g_busyGroupsLock);
+    for (const std::wstring& path : g_busyGroups) {
+        if (_wcsicmp(path.c_str(), folderPath.c_str()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void SetGroupPathBusy(const std::wstring& folderPath, bool busy) {
+    std::lock_guard<std::mutex> lock(g_busyGroupsLock);
+    if (busy) {
+        g_busyGroups.insert(folderPath);
+    } else {
+        for (auto it = g_busyGroups.begin(); it != g_busyGroups.end();) {
+            if (_wcsicmp(it->c_str(), folderPath.c_str()) == 0) {
+                it = g_busyGroups.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+}
+
+struct GroupBusyScope {
+    std::wstring path;
+    explicit GroupBusyScope(const std::wstring& folderPath) : path(folderPath) {
+        SetGroupPathBusy(path, true);
+    }
+    ~GroupBusyScope() { SetGroupPathBusy(path, false); }
+};
+
+// "Dissolve group" from the tile menu: moves every item in the group back to
+// the Desktop (undoable), then removes the group's own hidden files and the
+// empty folder. Unlike DissolveGroup (the one-app-left rule), this works for
+// any number of items. If moving fails, the folder is left as it was.
+void DissolveGroupToDesktop(const std::wstring& folderPath) {
+    if (!IsGroupFolder(folderPath)) {
+        return;
+    }
+    GroupBusyScope busy(folderPath);
+    std::vector<GroupEntry> entries = ListGroupFiles(folderPath);
+    std::wstring desktopPath = GetDesktopFolderPath();
+    if (desktopPath.empty()) {
+        Wh_Log(L"Couldn't find the Desktop folder to dissolve \"%s\"", folderPath.c_str());
+        return;
+    }
+    std::wstring id = GroupIdOf(folderPath);
+
+    ComPtr<IFileOperation> operation;
+    ComPtr<IShellItem> destination;
+    if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
+                                IID_PPV_ARGS(&operation))) ||
+        FAILED(SHCreateItemFromParsingName(desktopPath.c_str(), nullptr,
+                                           IID_PPV_ARGS(&destination)))) {
+        Wh_Log(L"Couldn't start dissolving \"%s\"", folderPath.c_str());
+        return;
+    }
+    operation->SetOperationFlags(FOF_ALLOWUNDO | FOF_RENAMEONCOLLISION);
+    bool queuedAll = true;
+    for (const GroupEntry& entry : entries) {
+        ComPtr<IShellItem> source;
+        if (FAILED(SHCreateItemFromParsingName(entry.path.c_str(), nullptr,
+                                               IID_PPV_ARGS(&source)))) {
+            queuedAll = false;
+            break;
+        }
+        operation->MoveItem(source.Get(), destination.Get(), nullptr, nullptr);
+    }
+    if (!queuedAll) {
+        Wh_Log(L"Couldn't queue all items of \"%s\" to dissolve it", folderPath.c_str());
+        return;
+    }
+    HRESULT result = operation->PerformOperations();
+    BOOL aborted = FALSE;
+    operation->GetAnyOperationsAborted(&aborted);
+    if (FAILED(result) || aborted) {
+        Wh_Log(L"Dissolving \"%s\" didn't finish (error 0x%08X)", folderPath.c_str(),
+               (unsigned)result);
+        return;
+    }
+
+    // Delete our own hidden files, then the (now empty) folder. RemoveDirectoryW
+    // refuses to remove a folder that still has anything in it.
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileW((folderPath + L"\\*").c_str(), &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring name = found.cFileName;
+            if (_wcsicmp(name.c_str(), L"desktop.ini") == 0 || IsIconFile(name)) {
+                std::wstring path = folderPath + L"\\" + name;
+                SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(path.c_str());
+            }
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    DWORD attributes = GetFileAttributesW(folderPath.c_str());
+    if (attributes != INVALID_FILE_ATTRIBUTES) {
+        SetFileAttributesW(folderPath.c_str(),
+                           attributes & ~(FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY));
+    }
+    if (RemoveDirectoryW(folderPath.c_str())) {
+        if (!id.empty()) {
+            ForgetStoredGroup(id);
+        }
+        SHChangeNotify(SHCNE_RMDIR, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, folderPath.c_str(), nullptr);
+        Wh_Log(L"Dissolved group \"%s\" (%d items returned to the Desktop)", folderPath.c_str(),
+               (int)entries.size());
+    } else {
+        Wh_Log(L"Couldn't remove the dissolved group folder (error %u)", (unsigned)GetLastError());
+    }
+    RequestTilesSync();
+}
+
 // Looks at a group after it changed: remove it if it's down to one app,
 // otherwise make sure its icon is up to date.
 void CheckGroup(const std::wstring& folderPath) {
-    if (!IsGroupFolder(folderPath)) {
-        return;  // Not a group (or no longer exists).
+    if (!IsGroupFolder(folderPath) || GroupPathIsBusy(folderPath)) {
+        return;  // Not a group, no longer exists, or busy dissolving from its menu.
     }
     // Make sure its data is where the setting says (it may have just been
     // changed, or the group may be from an older version of the mod).
@@ -5785,6 +6050,9 @@ struct {
     ULONGLONG leftTime = 0;       // When the mouse left (0 = it hasn't).
     std::vector<PopupItem> items;
     int hovered = -1;
+    int keyboard = -1;            // The app selected with the keyboard (arrows / type search).
+    std::wstring typeSearch;      // Letters typed to jump to an app...
+    ULONGLONG typeSearchTime = 0; // ...and when the last one was typed.
     int pressed = -1;             // The app the mouse button went down on, or -1.
     POINT pressPoint = {};        // Where it went down, to tell clicks from drags.
     bool titleHovered = false;
@@ -6712,7 +6980,7 @@ void PaintPopup(HWND window, HDC screen) {
         }
 
         float highlight = 0;
-        if (!g_popup.reordering && i == g_popup.hovered) {
+        if (!g_popup.reordering && (i == g_popup.hovered || i == g_popup.keyboard)) {
             highlight = (i == g_popup.pressed) ? colors.pressedOpacity : colors.hoverOpacity;
         }
         DrawPopupApp(canvas, item, cell, colors.shade, highlight, colors);
@@ -7228,6 +7496,31 @@ void DragScrollBar(HWND window, POINT point) {
     InvalidateRect(window, nullptr, FALSE);
 }
 
+// Selects an app using the keyboard (arrows or type-ahead search), scrolling
+// it into view if needed and highlighting it like the mouse does.
+void PopupSelectFromKeyboard(HWND window, int index) {
+    if (index < 0 || index >= (int)g_popup.items.size()) {
+        return;
+    }
+    g_popup.keyboard = index;
+    RECT client;
+    GetClientRect(window, &client);
+    RECT cell = PopupCellRect(index, client.right);
+    float viewTop = (float)ContentTop();
+    float viewBottom = viewTop + g_popup.viewportHeight;
+    if (cell.top < viewTop + g_popup.scrollTarget) {
+        g_popup.scrollTarget = (float)cell.top - viewTop;
+    } else if (cell.bottom > viewBottom + g_popup.scrollTarget) {
+        g_popup.scrollTarget = (float)cell.bottom - viewBottom;
+    }
+    g_popup.scrollTarget =
+        std::clamp(g_popup.scrollTarget, 0.0f, (float)MaxScroll());
+    if (std::fabs(g_popup.scrollTarget - g_popup.scroll) >= 0.5f) {
+        StartScrolling(window);
+    }
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 // --- Closing when the mouse leaves -------------------------------------------
 //
 // A popup opened by hovering is just a peek: it closes once the mouse has
@@ -7525,6 +7818,8 @@ void ClosePopupAnimated(HWND window) {
     GetWindowRect(window, &current);
     g_popup.fullRect = current;
     g_popup.hovered = -1;
+    g_popup.keyboard = -1;
+    g_popup.typeSearch.clear();
     StartOpenClose(window, 2);
 }
 
@@ -7596,6 +7891,11 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
         case WM_MOUSEMOVE: {
             if (g_popup.animation) {
                 return 0;  // Ignore the mouse while opening or closing.
+            }
+            if (g_popup.keyboard >= 0) {
+                g_popup.keyboard = -1;
+                g_popup.typeSearch.clear();
+                InvalidateRect(window, nullptr, FALSE);
             }
             // Ask for a WM_MOUSELEAVE message when the mouse leaves.
             if (!g_popup.trackingMouse) {
@@ -7700,6 +8000,8 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
             if (g_popup.animation) {
                 return 0;
             }
+            g_popup.keyboard = -1;
+            g_popup.typeSearch.clear();
             // If you double-click a group out of habit, the first click opens
             // the popup and the second lands on it. Ignore presses that come
             // within Windows' double-click time of the popup opening. (Not
@@ -7810,7 +8112,7 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
             }
             return 0;
 
-        case WM_KEYDOWN:
+        case WM_KEYDOWN: {
             if (wParam == VK_ESCAPE && g_popup.reordering) {
                 // Esc while rearranging puts the app back where it was.
                 FinishReorder(window, false);
@@ -7822,9 +8124,89 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wParam,
             } else if (wParam == VK_ESCAPE) {
                 ClosePopupAnimated(window);
             } else if (wParam == VK_F2) {
-                StartRename(window);  // F2 renames, as it does in Explorer.
+                if (!IsSettingsPanelOpen() && !g_popup.reordering) {
+                    StartRename(window);  // F2 renames, as it does in Explorer.
+                }
+            } else if (!IsSettingsPanelOpen() && !g_popup.reordering && !g_popup.renameBox) {
+                int count = (int)g_popup.items.size();
+                if (count > 0 &&
+                    (wParam == VK_RETURN || wParam == VK_LEFT || wParam == VK_RIGHT ||
+                     wParam == VK_UP || wParam == VK_DOWN || wParam == VK_HOME ||
+                     wParam == VK_END)) {
+                    g_popup.typeSearch.clear();
+                    int index = g_popup.keyboard;
+                    if (wParam == VK_RETURN) {
+                        if (index >= 0 && index < count) {
+                            LaunchPopupItem(window, index);
+                        }
+                        return 0;
+                    }
+                    int columns = std::max(1, PopupColumns());
+                    if (wParam == VK_HOME) {
+                        index = 0;
+                    } else if (wParam == VK_END) {
+                        index = count - 1;
+                    } else if (index < 0) {
+                        index = (wParam == VK_UP || wParam == VK_LEFT) ? count - 1 : 0;
+                    } else if (wParam == VK_LEFT) {
+                        if (index % columns > 0) {
+                            index--;
+                        }
+                    } else if (wParam == VK_RIGHT) {
+                        if (index % columns < columns - 1 && index + 1 < count) {
+                            index++;
+                        }
+                    } else if (wParam == VK_UP) {
+                        if (index >= columns) {
+                            index -= columns;
+                        }
+                    } else if (wParam == VK_DOWN) {
+                        if (index + columns < count) {
+                            index += columns;
+                        }
+                    }
+                    PopupSelectFromKeyboard(window, std::clamp(index, 0, count - 1));
+                    return 0;
+                }
             }
             return 0;
+        }
+
+        case WM_CHAR: {
+            if (g_popup.renameBox || IsSettingsPanelOpen() || g_popup.reordering ||
+                wParam < L' ' || wParam == 127) {
+                break;
+            }
+            int count = (int)g_popup.items.size();
+            if (count == 0) {
+                return 0;
+            }
+            ULONGLONG now = GetTickCount64();
+            if (now - g_popup.typeSearchTime > 1000) {
+                g_popup.typeSearch.clear();
+            }
+            g_popup.typeSearchTime = now;
+            WCHAR ch = (WCHAR)wParam;
+            CharLowerBuffW(&ch, 1);
+            g_popup.typeSearch.push_back(ch);
+            int start = 0;
+            if (g_popup.typeSearch.size() == 1) {
+                start = g_popup.keyboard >= 0 ? (g_popup.keyboard + 1) % count : 0;
+            } else {
+                start = g_popup.keyboard >= 0 ? g_popup.keyboard : 0;
+            }
+            for (int n = 0; n < count; n++) {
+                int i = (start + n) % count;
+                std::wstring name = g_popup.items[i].name;
+                CharLowerBuffW(name.data(), (DWORD)name.size());
+                if (name.size() >= g_popup.typeSearch.size() &&
+                    name.compare(0, g_popup.typeSearch.size(), g_popup.typeSearch) == 0) {
+                    PopupSelectFromKeyboard(window, i);
+                    break;
+                }
+            }
+            return 0;
+        }
 
         case kMsgFinishRename:
             FinishRename(window, wParam != 0, true);
@@ -9150,6 +9532,9 @@ void ShowGroupPopup(const std::wstring& folderPath, const std::wstring& title,
     g_popup.scrollTarget = 0;
     g_popup.openedTime = GetTickCount64();
     g_popup.hovered = -1;
+    g_popup.keyboard = -1;
+    g_popup.typeSearch.clear();
+    g_popup.typeSearchTime = 0;
     g_popup.pressed = -1;
     g_popup.titleHovered = false;
     g_popup.titlePressed = false;
@@ -9325,6 +9710,7 @@ struct GroupTile {
     int width = 0, height = 0;
     HFONT labelFont = nullptr;
     RECT rect = {};           // Screen coordinates of the whole tile window.
+    std::wstring layoutKey;   // Display layout TilePos/layout positions belong to.
 
     // Mouse state.
     bool trackingMouse = false;
@@ -9350,10 +9736,6 @@ struct GroupTile {
 
 std::vector<GroupTile*> g_tiles;  // Desktop thread only.
 std::wstring g_tileClassName;
-
-// Helpers for a tile's right-click menu (see ShowTileContextMenu).
-IContextMenu2* g_tileMenu2 = nullptr;
-IContextMenu3* g_tileMenu3 = nullptr;
 
 constexpr UINT_PTR kTileHoverTimer = 1;
 
@@ -9552,16 +9934,146 @@ void SnapTilePosition(GroupTile* tile, int* x, int* y) {
     }
 }
 
+// ---- Remembering tile positions per display layout --------------------------
+//
+// TilePos holds the current position (kept for compatibility and for the
+// single-app dissolve fallback). TileLayouts remembers positions for up to 8
+// monitor arrangements, keyed by a hash of all monitors' device names, work
+// areas and DPIs, so changing resolution, scaling or unplugging a monitor and
+// coming back later restores every tile to where it was.
+
+BOOL CALLBACK CollectDisplayLayoutProc(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
+    auto* parts = (std::vector<std::wstring>*)param;
+    MONITORINFOEXW info = {};
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(monitor, &info)) {
+        return TRUE;
+    }
+    UINT dpiX = 96, dpiY = 96;
+    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+    WCHAR text[256] = L"";
+    swprintf_s(text, L"%s:%ld,%ld,%ld,%ld:%ld,%ld,%ld,%ld:%u", info.szDevice,
+               info.rcMonitor.left, info.rcMonitor.top, info.rcMonitor.right,
+               info.rcMonitor.bottom, info.rcWork.left, info.rcWork.top, info.rcWork.right,
+               info.rcWork.bottom, dpiX);
+    parts->push_back(text);
+    return TRUE;
+}
+
+std::wstring CurrentDisplayLayoutKey() {
+    std::vector<std::wstring> parts;
+    EnumDisplayMonitors(nullptr, nullptr, CollectDisplayLayoutProc, (LPARAM)&parts);
+    if (parts.empty()) {
+        return L"";
+    }
+    std::sort(parts.begin(), parts.end());
+    ULONGLONG hash = 1469598103934665603ULL;
+    for (const std::wstring& part : parts) {
+        for (WCHAR ch : part) {
+            hash ^= (unsigned)ch;
+            hash *= 1099511628211ULL;
+        }
+        hash ^= 0xFF;
+        hash *= 1099511628211ULL;
+    }
+    WCHAR text[17] = L"";
+    swprintf_s(text, L"%016llX", hash);
+    return text;
+}
+
+bool ParseLayoutPosition(const std::wstring& item, POINT* point) {
+    size_t equals = item.find(L'=');
+    if (equals == std::wstring::npos) {
+        return false;
+    }
+    std::wstring coords = item.substr(equals + 1);
+    WCHAR* end = nullptr;
+    long x = wcstol(coords.c_str(), &end, 10);
+    if (!end || *end != L',') {
+        return false;
+    }
+    long y = wcstol(end + 1, &end, 10);
+    if (!end || *end != L'\0') {
+        return false;
+    }
+    point->x = x;
+    point->y = y;
+    return true;
+}
+
+bool ReadLayoutPosition(const std::wstring& folderPath, const std::wstring& layoutKey,
+                        POINT* point) {
+    if (layoutKey.empty()) {
+        return false;
+    }
+    std::wstring text = ReadGroupValue(folderPath, L"TileLayouts");
+    for (size_t start = 0; start < text.size();) {
+        size_t end = text.find(L';', start);
+        if (end == std::wstring::npos) {
+            end = text.size();
+        }
+        std::wstring item = text.substr(start, end - start);
+        size_t equals = item.find(L'=');
+        if (equals != std::wstring::npos &&
+            _wcsicmp(item.substr(0, equals).c_str(), layoutKey.c_str()) == 0 &&
+            ParseLayoutPosition(item, point)) {
+            return true;
+        }
+        start = end + 1;
+    }
+    return false;
+}
+
+void WriteTileLayoutPosition(const std::wstring& folderPath, const std::wstring& layoutKey,
+                             int x, int y) {
+    if (layoutKey.empty()) {
+        return;
+    }
+    std::wstring text = ReadGroupValue(folderPath, L"TileLayouts");
+    std::vector<std::wstring> entries;
+    for (size_t start = 0; start < text.size();) {
+        size_t end = text.find(L';', start);
+        if (end == std::wstring::npos) {
+            end = text.size();
+        }
+        std::wstring item = text.substr(start, end - start);
+        size_t equals = item.find(L'=');
+        if (equals != std::wstring::npos &&
+            _wcsicmp(item.substr(0, equals).c_str(), layoutKey.c_str()) != 0) {
+            entries.push_back(item);
+        }
+        start = end + 1;
+    }
+    const size_t kMaxLayouts = 8;
+    if (entries.size() >= kMaxLayouts) {
+        entries.erase(entries.begin(), entries.begin() + (entries.size() - kMaxLayouts + 1));
+    }
+    entries.push_back(layoutKey + L"=" + std::to_wstring(x) + L"," + std::to_wstring(y));
+    std::wstring result;
+    for (const std::wstring& entry : entries) {
+        if (!result.empty()) {
+            result += L';';
+        }
+        result += entry;
+    }
+    WriteGroupValue(folderPath, L"TileLayouts", result.c_str());
+}
+
 void SaveTilePosition(GroupTile* tile, int screenX, int screenY) {
     tile->rect = {screenX, screenY, screenX + tile->width, screenY + tile->height};
     std::wstring pos = std::to_wstring(screenX) + L"," + std::to_wstring(screenY);
     WriteGroupValue(tile->folderPath, L"TilePos", pos.c_str());
+    std::wstring layoutKey = CurrentDisplayLayoutKey();
+    if (!layoutKey.empty()) {
+        tile->layoutKey = layoutKey;
+        WriteTileLayoutPosition(tile->folderPath, layoutKey, screenX, screenY);
+    }
 }
 
 // ---- Alignment guides and smart alignment while dragging --------------------
 
 std::wstring g_guideClassName;
-HWND g_guideWindow = nullptr;  // Desktop thread only; made on first use.
+HWND g_guideWindows[2] = {nullptr, nullptr};  // 0 = vertical strip, 1 = horizontal strip.
 
 struct GuideWindowState {
     bool visible = false;
@@ -9569,7 +10081,6 @@ struct GuideWindowState {
     int vx = 0, vTop = 0, vBottom = 0;
     bool horizontal = false;
     int hy = 0, hLeft = 0, hRight = 0;
-    RECT box = {};
 };
 GuideWindowState g_guides;
 
@@ -9588,8 +10099,12 @@ COLORREF TileAccentColor() {
 }
 
 LRESULT CALLBACK GuideWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_NCDESTROY && g_guideWindow == window) {
-        g_guideWindow = nullptr;
+    if (message == WM_NCDESTROY) {
+        for (HWND& guide : g_guideWindows) {
+            if (guide == window) {
+                guide = nullptr;
+            }
+        }
     }
     return DefWindowProcW(window, message, wParam, lParam);
 }
@@ -9604,69 +10119,50 @@ bool RegisterGuideClass() {
 }
 
 void HideGuideWindow() {
-    if (g_guides.visible && g_guideWindow && IsWindow(g_guideWindow)) {
-        ShowWindow(g_guideWindow, SW_HIDE);
+    for (HWND guide : g_guideWindows) {
+        if (guide && IsWindow(guide)) {
+            ShowWindow(guide, SW_HIDE);
+        }
     }
     g_guides = {};
 }
 
 void DestroyGuideWindow() {
-    if (g_guideWindow && IsWindow(g_guideWindow)) {
-        DestroyWindow(g_guideWindow);
+    for (HWND& guide : g_guideWindows) {
+        if (guide && IsWindow(guide)) {
+            DestroyWindow(guide);
+        }
+        guide = nullptr;
     }
-    g_guideWindow = nullptr;
     g_guides = {};
 }
 
-// Shows (or updates) thin accent lines marking the edges/centres a dragged
-// tile lined up with. The window is click-through and never takes focus.
-void ShowGuideLines(bool vertical, int vx, int vTop, int vBottom, bool horizontal, int hy,
-                    int hLeft, int hRight) {
-    if (!vertical && !horizontal) {
-        HideGuideWindow();
-        return;
+// Draws one thin accent strip (the vertical or horizontal guide line) into a
+// small layered window. Two strips instead of one bounding box means even
+// very large multi-monitor layouts need only a few kilobytes of bitmap.
+bool UpdateGuideStrip(int which, bool shown, int left, int top, int width, int height,
+                      COLORREF accent) {
+    if (!shown) {
+        if (g_guideWindows[which] && IsWindow(g_guideWindows[which])) {
+            ShowWindow(g_guideWindows[which], SW_HIDE);
+        }
+        return true;
     }
-    const int thickness = 2;
-    const int pad = 3;
-    int minX = INT_MAX, minY = INT_MAX, maxX = INT_MIN, maxY = INT_MIN;
-    if (vertical) {
-        minX = std::min(minX, vx);
-        maxX = std::max(maxX, vx + thickness);
-        minY = std::min(minY, vTop);
-        maxY = std::max(maxY, vBottom);
+    if (width <= 0 || height <= 0 || width > 32767 || height > 32767) {
+        return false;
     }
-    if (horizontal) {
-        minX = std::min(minX, hLeft);
-        maxX = std::max(maxX, hRight);
-        minY = std::min(minY, hy);
-        maxY = std::max(maxY, hy + thickness);
-    }
-    RECT box = {minX - pad, minY - pad, maxX + pad + 1, maxY + pad + 1};
-    int width = box.right - box.left, height = box.bottom - box.top;
-    if (width <= 0 || height <= 0 || width > 4000 || height > 3000) {
-        HideGuideWindow();
-        return;
-    }
-    if (g_guides.visible && g_guides.vertical == vertical &&
-        g_guides.horizontal == horizontal && g_guides.vx == vx && g_guides.vTop == vTop &&
-        g_guides.vBottom == vBottom && g_guides.hy == hy && g_guides.hLeft == hLeft &&
-        g_guides.hRight == hRight && g_guides.box.left == box.left &&
-        g_guides.box.top == box.top) {
-        return;  // Nothing moved: keep what's already on screen.
-    }
-    if (!g_guideWindow && !g_guideClassName.empty()) {
-        g_guideWindow = CreateWindowExW(
+    if (!g_guideWindows[which] && !g_guideClassName.empty()) {
+        g_guideWindows[which] = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
                 WS_EX_TOPMOST,
-            g_guideClassName.c_str(), L"", WS_POPUP, box.left, box.top, width, height,
+            g_guideClassName.c_str(), L"", WS_POPUP, left, top, width, height,
             nullptr, nullptr, g_module, nullptr);
     }
-    if (!g_guideWindow || !IsWindow(g_guideWindow)) {
-        return;
+    HWND window = g_guideWindows[which];
+    if (!window || !IsWindow(window)) {
+        return false;
     }
 
-    // Draw the lines into a premultiplied 32-bit picture and hand it to the
-    // layered window.
     BITMAPINFO info = {};
     info.bmiHeader.biSize = sizeof(info.bmiHeader);
     info.bmiHeader.biWidth = width;
@@ -9682,37 +10178,31 @@ void ShowGuideLines(bool vertical, int vx, int vTop, int vBottom, bool horizonta
     if (bitmap && bits) {
         memset(bits, 0, (size_t)width * height * 4);
         Pixel* pixels = (Pixel*)bits;
-        COLORREF accent = TileAccentColor();
         BYTE alpha = 235;
         Pixel line = {(BYTE)(GetBValue(accent) * alpha / 255),
                       (BYTE)(GetGValue(accent) * alpha / 255),
                       (BYTE)(GetRValue(accent) * alpha / 255), alpha};
-        auto plot = [&](int sx, int sy) {
-            int lx = sx - box.left, ly = sy - box.top;
-            if (lx >= 0 && ly >= 0 && lx < width && ly < height) {
-                pixels[(size_t)ly * width + lx] = line;
-            }
-        };
-        if (vertical) {
-            for (int x = vx; x < vx + thickness; x++) {
-                for (int y = vTop; y <= vBottom; y++) {
-                    plot(x, y);
+        const int thickness = 2;
+        const int pad = 3;
+        if (which == 0) {
+            for (int y = 0; y < height; y++) {
+                for (int x = pad; x < pad + thickness && x < width; x++) {
+                    pixels[(size_t)y * width + x] = line;
                 }
             }
-        }
-        if (horizontal) {
-            for (int y = hy; y < hy + thickness; y++) {
-                for (int x = hLeft; x <= hRight; x++) {
-                    plot(x, y);
+        } else {
+            for (int y = pad; y < pad + thickness && y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    pixels[(size_t)y * width + x] = line;
                 }
             }
         }
         HGDIOBJ previous = SelectObject(memoryDc, bitmap);
         SIZE size = {width, height};
         POINT source = {0, 0};
-        POINT destination = {box.left, box.top};
+        POINT destination = {left, top};
         BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        ok = UpdateLayeredWindow(g_guideWindow, screenDc, &destination, &size, memoryDc,
+        ok = UpdateLayeredWindow(window, screenDc, &destination, &size, memoryDc,
                                  &source, 0, &blend, ULW_ALPHA) != FALSE;
         SelectObject(memoryDc, previous);
     }
@@ -9722,20 +10212,54 @@ void ShowGuideLines(bool vertical, int vx, int vTop, int vBottom, bool horizonta
     DeleteDC(memoryDc);
     ReleaseDC(nullptr, screenDc);
     if (ok) {
-        if (!g_guides.visible) {
-            ShowWindow(g_guideWindow, SW_SHOWNOACTIVATE);
-        }
-        g_guides.visible = true;
-        g_guides.vertical = vertical;
-        g_guides.horizontal = horizontal;
-        g_guides.vx = vx;
-        g_guides.vTop = vTop;
-        g_guides.vBottom = vBottom;
-        g_guides.hy = hy;
-        g_guides.hLeft = hLeft;
-        g_guides.hRight = hRight;
-        g_guides.box = box;
+        ShowWindow(window, SW_SHOWNOACTIVATE);
     }
+    return ok;
+}
+
+// Shows (or updates) thin accent lines marking the edges/centres a dragged
+// tile lined up with. The windows are click-through and never take focus.
+void ShowGuideLines(bool vertical, int vx, int vTop, int vBottom, bool horizontal, int hy,
+                    int hLeft, int hRight) {
+    if (!vertical && !horizontal) {
+        HideGuideWindow();
+        return;
+    }
+    if (g_guides.visible && g_guides.vertical == vertical &&
+        g_guides.horizontal == horizontal && g_guides.vx == vx && g_guides.vTop == vTop &&
+        g_guides.vBottom == vBottom && g_guides.hy == hy && g_guides.hLeft == hLeft &&
+        g_guides.hRight == hRight) {
+        return;  // Nothing moved: keep what's already on screen.
+    }
+    const int thickness = 2;
+    const int pad = 3;
+    COLORREF accent = TileAccentColor();
+    bool ok = true;
+    if (vertical) {
+        ok = UpdateGuideStrip(0, true, vx - pad, vTop - pad, thickness + pad * 2,
+                              (vBottom - vTop + 1) + pad * 2, accent) && ok;
+    } else {
+        UpdateGuideStrip(0, false, 0, 0, 0, 0, accent);
+    }
+    if (horizontal) {
+        ok = UpdateGuideStrip(1, true, hLeft - pad, hy - pad, (hRight - hLeft + 1) + pad * 2,
+                              thickness + pad * 2, accent) && ok;
+    } else {
+        UpdateGuideStrip(1, false, 0, 0, 0, 0, accent);
+    }
+    if (!ok) {
+        HideGuideWindow();
+        return;
+    }
+    g_guides.visible = true;
+    g_guides.vertical = vertical;
+    g_guides.vx = vx;
+    g_guides.vTop = vTop;
+    g_guides.vBottom = vBottom;
+    g_guides.horizontal = horizontal;
+    g_guides.hy = hy;
+    g_guides.hLeft = hLeft;
+    g_guides.hRight = hRight;
 }
 
 // While dragging a tile with "Align to neighbours" on, magnet its picture to
@@ -10204,63 +10728,40 @@ private:
     ULONG m_refCount = 1;
 };
 
-// The group folder's usual right-click menu (Open, Cut, Copy, Delete,
-// Properties and so on), for a tile. Unlike the popup's version, running a
-// command doesn't close the tile: if it deletes the group, the tile is
-// removed when the group is.
-void ShowTileContextMenu(HWND window, const std::wstring& path, POINT screenPoint) {
-    ComPtr<IShellItem> item;
-    ComPtr<IContextMenu> menu;
-    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item))) ||
-        FAILED(item->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&menu)))) {
-        Wh_Log(L"Couldn't get the right-click menu for \"%s\"", path.c_str());
-        return;
+// Custom right-click menu for a tile. It replaces the shell's folder menu so
+// "Delete" cannot silently wipe a group (it asks first), and adds a safe way
+// to dissolve the group back to the Desktop and to arrange all tiles.
+enum TileMenuCommand : UINT {
+    kTileMenuNone = 0,
+    kTileMenuOpen = 1,
+    kTileMenuRename = 2,
+    kTileMenuOpenFolder = 3,
+    kTileMenuDissolve = 4,
+    kTileMenuArrangeRow = 5,
+    kTileMenuArrangeGrid = 6,
+    kTileMenuDelete = 7,
+};
+
+UINT ShowTileContextMenu(HWND window, POINT screenPoint) {
+    HMENU menu = CreatePopupMenu();
+    if (!menu) {
+        return kTileMenuNone;
     }
-    HMENU popupMenu = CreatePopupMenu();
-    if (!popupMenu) {
-        return;
-    }
-    bool shiftHeld = GetKeyState(VK_SHIFT) < 0;
-    UINT flags = CMF_NORMAL | (shiftHeld ? CMF_EXTENDEDVERBS : 0);
-    if (FAILED(menu->QueryContextMenu(popupMenu, 0, kFirstMenuCommand, kLastMenuCommand,
-                                      flags))) {
-        DestroyMenu(popupMenu);
-        return;
-    }
-    ComPtr<IContextMenu2> menu2;
-    ComPtr<IContextMenu3> menu3;
-    menu.As(&menu2);
-    menu.As(&menu3);
-    g_tileMenu2 = menu2.Get();
-    g_tileMenu3 = menu3.Get();
-    // Bring the desktop to the front first, so clicking anywhere else
-    // dismisses the menu as usual.
-    if (HWND root = GetAncestor(window, GA_ROOT)) {
-        SetForegroundWindow(root);
-    }
-    UINT command = TrackPopupMenuEx(popupMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+    AppendMenuW(menu, MF_STRING, kTileMenuOpen, Tr(Text::TileMenuOpen));
+    AppendMenuW(menu, MF_STRING, kTileMenuRename, Tr(Text::TileMenuRename));
+    AppendMenuW(menu, MF_STRING, kTileMenuOpenFolder, Tr(Text::TileMenuOpenFolder));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTileMenuDissolve, Tr(Text::TileMenuDissolve));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTileMenuArrangeRow, Tr(Text::TileMenuArrangeRow));
+    AppendMenuW(menu, MF_STRING, kTileMenuArrangeGrid, Tr(Text::TileMenuArrangeGrid));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTileMenuDelete, Tr(Text::TileMenuDelete));
+    SetMenuDefaultItem(menu, kTileMenuOpen, FALSE);
+    UINT command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     screenPoint.x, screenPoint.y, window, nullptr);
-    g_tileMenu2 = nullptr;
-    g_tileMenu3 = nullptr;
-    PostMessageW(window, WM_NULL, 0, 0);
-    if (command >= kFirstMenuCommand) {
-        HWND owner = g_desktopDefView ? (HWND)g_desktopDefView : GetShellWindow();
-        CMINVOKECOMMANDINFOEX invoke = {};
-        invoke.cbSize = sizeof(invoke);
-        invoke.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE |
-                       (shiftHeld ? CMIC_MASK_SHIFT_DOWN : 0) |
-                       (GetKeyState(VK_CONTROL) < 0 ? CMIC_MASK_CONTROL_DOWN : 0);
-        invoke.hwnd = owner;
-        invoke.lpVerb = MAKEINTRESOURCEA(command - kFirstMenuCommand);
-        invoke.lpVerbW = MAKEINTRESOURCEW(command - kFirstMenuCommand);
-        invoke.nShow = SW_SHOWNORMAL;
-        invoke.ptInvoke = screenPoint;
-        HRESULT result = menu->InvokeCommand((CMINVOKECOMMANDINFO*)&invoke);
-        if (FAILED(result) && result != HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
-            Wh_Log(L"  ...that command failed (error 0x%08X)", (unsigned)result);
-        }
-    }
-    DestroyMenu(popupMenu);
+    DestroyMenu(menu);
+    return command;
 }
 
 void OpenTilePopup(GroupTile* tile, bool byHover) {
@@ -10301,24 +10802,193 @@ void ClickTile(GroupTile* tile, bool byHover) {
     OpenTilePopup(tile, byHover);
 }
 
-LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    BusyScope busy;
-    // While a right-click menu is open, pass the messages it needs for its
-    // submenus and icons to the menu object.
-    if ((g_tileMenu2 || g_tileMenu3) &&
-        (message == WM_INITMENUPOPUP || message == WM_DRAWITEM ||
-         message == WM_MEASUREITEM || message == WM_MENUCHAR)) {
-        LRESULT result = 0;
-        if (g_tileMenu3 &&
-            SUCCEEDED(g_tileMenu3->HandleMenuMsg2(message, wParam, lParam, &result))) {
-            return result;
-        }
-        if (g_tileMenu2 && message != WM_MENUCHAR &&
-            SUCCEEDED(g_tileMenu2->HandleMenuMsg(message, wParam, lParam))) {
-            return message == WM_INITMENUPOPUP ? 0 : TRUE;
+// Lays out all tiles on the anchor tile's monitor: in a centered row (wrapping
+// into rows if the screen is too narrow), or in a centered grid.
+void ArrangeAllTiles(GroupTile* anchor, bool grid) {
+    if (!anchor || g_tiles.empty()) {
+        return;
+    }
+    std::vector<GroupTile*> tiles;
+    for (GroupTile* tile : g_tiles) {
+        if (tile && tile->hwnd) {
+            tiles.push_back(tile);
         }
     }
+    if (tiles.empty()) {
+        return;
+    }
+    std::sort(tiles.begin(), tiles.end(), [](GroupTile* a, GroupTile* b) {
+        if (a->rect.top != b->rect.top) {
+            return a->rect.top < b->rect.top;
+        }
+        return a->rect.left < b->rect.left;
+    });
 
+    POINT center = {(anchor->rect.left + anchor->rect.right) / 2,
+                    (anchor->rect.top + anchor->rect.bottom) / 2};
+    HMONITOR monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info = {};
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(monitor, &info)) {
+        return;
+    }
+    RECT work = info.rcWork;
+    UINT dpi = 96, dpiY = 96;
+    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+    int gap = MulDiv(24, (int)dpi, 96);
+    int margin = MulDiv(24, (int)dpi, 96);
+
+    auto placeTile = [](GroupTile* tile, int x, int y) {
+        RECT rect = {x, y, x + tile->width, y + tile->height};
+        ClampTilePosition(rect, &x, &y);
+        HWND parent = GetParent(tile->hwnd);
+        if (parent) {
+            POINT client = {x, y};
+            MapWindowPoints(nullptr, parent, &client, 1);
+            SetWindowPos(tile->hwnd, nullptr, client.x, client.y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        SaveTilePosition(tile, x, y);
+        tile->rect = {x, y, x + tile->width, y + tile->height};
+    };
+
+    int workW = (int)(work.right - work.left);
+    int workH = (int)(work.bottom - work.top);
+    int maxW = 0, maxH = 0;
+    for (GroupTile* tile : tiles) {
+        maxW = std::max(maxW, tile->width);
+        maxH = std::max(maxH, tile->height);
+    }
+
+    if (grid) {
+        int cols = std::max(1, (workW - 2 * margin + gap) / std::max(1, maxW + gap));
+        cols = std::min(cols, (int)tiles.size());
+        int rows = ((int)tiles.size() + cols - 1) / cols;
+        int gridW = cols * maxW + (cols - 1) * gap;
+        int gridH = rows * maxH + (rows - 1) * gap;
+        int left = work.left + std::max(margin / 2, (workW - gridW) / 2);
+        int top = work.top + std::max(margin / 2, (workH - gridH) / 2);
+        for (int i = 0; i < (int)tiles.size(); i++) {
+            int col = i % cols, row = i / cols;
+            int x = left + col * (maxW + gap) + (maxW - tiles[i]->width) / 2;
+            int y = top + row * (maxH + gap) + (maxH - tiles[i]->height) / 2;
+            placeTile(tiles[i], x, y);
+        }
+    } else {
+        std::vector<std::vector<GroupTile*>> rows(1);
+        int rowWidth = 0;
+        for (GroupTile* tile : tiles) {
+            int add = (rows.back().empty() ? 0 : gap) + tile->width;
+            if (!rows.back().empty() && rowWidth + add > workW - 2 * margin) {
+                rows.emplace_back();
+                rowWidth = 0;
+            }
+            rowWidth += (rows.back().empty() ? 0 : gap) + tile->width;
+            rows.back().push_back(tile);
+        }
+        int rowsCount = (int)rows.size();
+        std::vector<int> rowWidths(rowsCount, 0), rowHeights(rowsCount, 0);
+        int totalH = 0;
+        for (int r = 0; r < rowsCount; r++) {
+            for (GroupTile* tile : rows[r]) {
+                rowWidths[r] += (rowWidths[r] ? gap : 0) + tile->width;
+                rowHeights[r] = std::max(rowHeights[r], tile->height);
+            }
+            totalH += rowHeights[r] + (r ? gap : 0);
+        }
+        int y = work.top + std::max(margin / 2, (workH - totalH) / 2);
+        for (int r = 0; r < rowsCount; r++) {
+            int x = work.left + std::max(margin / 2, (workW - rowWidths[r]) / 2);
+            for (GroupTile* tile : rows[r]) {
+                placeTile(tile, x, y + (rowHeights[r] - tile->height) / 2);
+                x += tile->width + gap;
+            }
+            y += rowHeights[r] + gap;
+        }
+    }
+    RequestTilesSync();
+}
+
+// Moves the group folder (with everything in it) to the Recycle Bin.
+void DeleteGroupFolderToRecycleBin(HWND owner, const std::wstring& folderPath) {
+    ComPtr<IShellItem> folder;
+    ComPtr<IFileOperation> operation;
+    if (FAILED(SHCreateItemFromParsingName(folderPath.c_str(), nullptr, IID_PPV_ARGS(&folder))) ||
+        FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
+                                IID_PPV_ARGS(&operation)))) {
+        Wh_Log(L"Couldn't start deleting group \"%s\"", folderPath.c_str());
+        return;
+    }
+    operation->SetOwnerWindow(owner);
+    operation->SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING);
+    operation->DeleteItem(folder.Get(), nullptr);
+    HRESULT result = operation->PerformOperations();
+    BOOL aborted = FALSE;
+    operation->GetAnyOperationsAborted(&aborted);
+    if (FAILED(result) || aborted) {
+        Wh_Log(L"Couldn't delete group \"%s\" (error 0x%08X)", folderPath.c_str(),
+               (unsigned)result);
+        return;
+    }
+    RequestTilesSync();
+    Wh_Log(L"Deleted group \"%s\" to the Recycle Bin", folderPath.c_str());
+}
+
+void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
+    if (!tile) {
+        return;
+    }
+    HWND owner = GetAncestor(tileWindow, GA_ROOT);
+    if (!owner) {
+        owner = tileWindow;
+    }
+    switch (command) {
+        case kTileMenuOpen:
+            OpenTilePopup(tile, false);
+            break;
+        case kTileMenuRename:
+            OpenTilePopup(tile, false);
+            if (g_popupWindow) {
+                PostMessageW(g_popupWindow, WM_KEYDOWN, VK_F2, 0);
+            }
+            break;
+        case kTileMenuOpenFolder: {
+            SHELLEXECUTEINFOW info = {};
+            info.cbSize = sizeof(info);
+            info.hwnd = owner;
+            info.lpVerb = L"open";
+            info.lpFile = tile->folderPath.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            if (!ShellExecuteExW(&info)) {
+                Wh_Log(L"Couldn't open the group folder (error %u)", (unsigned)GetLastError());
+            }
+            break;
+        }
+        case kTileMenuDissolve:
+            DissolveGroupToDesktop(tile->folderPath);
+            break;
+        case kTileMenuArrangeRow:
+            ArrangeAllTiles(tile, false);
+            break;
+        case kTileMenuArrangeGrid:
+            ArrangeAllTiles(tile, true);
+            break;
+        case kTileMenuDelete: {
+            if (MessageBoxW(owner, Tr(Text::TileMenuDeleteConfirm), Tr(Text::TileMenuDeleteTitle),
+                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
+                break;
+            }
+            if (g_popupWindow && g_popup.folderPath == tile->folderPath) {
+                ClosePopupAnimated(g_popupWindow);
+            }
+            DeleteGroupFolderToRecycleBin(owner, tile->folderPath);
+            break;
+        }
+    }
+}
+
+LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    BusyScope busy;
     if (message == WM_NCCREATE) {
         CREATESTRUCTW* create = (CREATESTRUCTW*)lParam;
         GroupTile* tile = (GroupTile*)create->lpCreateParams;
@@ -10532,7 +11202,10 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (g_popupWindow && g_popup.folderPath == tile->folderPath) {
                 ClosePopupAnimated(g_popupWindow);
             }
-            ShowTileContextMenu(window, tile->folderPath, screenPoint);
+            UINT command = ShowTileContextMenu(window, screenPoint);
+            if (command) {
+                RunTileMenuCommand(window, tile, command);
+            }
             return 0;
         }
     }
@@ -10610,8 +11283,12 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
     if (g_stopping) {
         return nullptr;
     }
+    std::wstring layoutKey = CurrentDisplayLayoutKey();
     POINT screenPos = {};
-    bool havePos = ReadTilePosition(folderPath, &screenPos);
+    bool havePos = ReadLayoutPosition(folderPath, layoutKey, &screenPos);
+    if (!havePos) {
+        havePos = ReadTilePosition(folderPath, &screenPos);
+    }
     if (!havePos) {
         screenPos = {0, 0};
     }
@@ -10671,11 +11348,8 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
     RECT rect = {screenPos.x, screenPos.y, screenPos.x + width, screenPos.y + height};
     int x = screenPos.x, y = screenPos.y;
     ClampTilePosition(rect, &x, &y);
-    tile->rect = {x, y, x + width, y + height};
-    if (!havePos || x != screenPos.x || y != screenPos.y) {
-        std::wstring pos = std::to_wstring(x) + L"," + std::to_wstring(y);
-        WriteGroupValue(tile->folderPath, L"TilePos", pos.c_str());
-    }
+    tile->layoutKey = layoutKey;
+    SaveTilePosition(tile, x, y);
 
     POINT client = {x, y};
     MapWindowPoints(nullptr, defView, &client, 1);
@@ -10787,6 +11461,7 @@ void SyncGroupTiles() {
     }
     auto pathFor = [&](const std::wstring& name) { return groupsRoot + L"\\" + name; };
     std::vector<std::wstring> groups = FindAllGroups(groupsRoot);
+    std::wstring currentLayoutKey = CurrentDisplayLayoutKey();
 
     // 1. Remove tiles whose group is gone (deleted, or moved elsewhere). A
     // renamed group gets a new tile below, at the same remembered spot.
@@ -10823,8 +11498,15 @@ void SyncGroupTiles() {
             continue;
         }
         int tint = GetGroupSetting(folderPath, kSettingTint);
+        bool layoutChanged = !currentLayoutKey.empty() && tile->layoutKey != currentLayoutKey;
+        POINT layoutPos = {};
+        bool haveLayoutPos = layoutChanged && !tile->dragging &&
+                             ReadLayoutPosition(folderPath, currentLayoutKey, &layoutPos);
         UINT dpi = 96, dpiY = 96;
         POINT probe = {tile->rect.left + 24, tile->rect.top + 24};
+        if (haveLayoutPos) {
+            probe = {layoutPos.x + 24, layoutPos.y + 24};
+        }
         HMONITOR monitor = MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST);
         GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
         bool dpiChanged = !tile->dragging && (int)dpi != tile->dpi;
@@ -10833,6 +11515,7 @@ void SyncGroupTiles() {
                                tile->showLabel != s.showLabel ||
                                tile->labelSize != s.labelSize ||
                                tile->labelSingleLine != s.labelSingleLine;
+        bool relayout = geometryChanged || (layoutChanged && !tile->dragging);
         bool labelFontChanged = tile->labelSize != s.labelSize;
         bool appearanceChanged =
             geometryChanged || tile->fill != s.fill || tile->style != s.style ||
@@ -10854,13 +11537,20 @@ void SyncGroupTiles() {
         tile->edgeSnap = s.edgeSnap;
         tile->smartAlign = s.smartAlign;
         tile->raiseOnUse = s.raiseOnUse;
-        if (geometryChanged) {
-            // Its size, shape, proportions, label or name changed. Keep it
-            // where it is (centred on the same spot) and update its font,
+        if (relayout) {
+            // Size, shape, proportions, label, name, DPI or display layout
+            // changed. Keep the tile centred on the same spot (or restore its
+            // remembered place for this display layout) and update its font,
             // size and remembered place.
             RECT oldRect = tile->rect;
-            int centerX = (oldRect.left + oldRect.right) / 2;
-            int centerY = oldRect.top + tile->tileH / 2;
+            int centerX, centerY;
+            if (haveLayoutPos) {
+                centerX = layoutPos.x + tile->width / 2;
+                centerY = layoutPos.y + tile->tileH / 2;
+            } else {
+                centerX = (oldRect.left + oldRect.right) / 2;
+                centerY = oldRect.top + tile->tileH / 2;
+            }
             tile->title = name;
             tile->folderPath = folderPath;
             tile->preset = s.preset;
@@ -10868,7 +11558,7 @@ void SyncGroupTiles() {
             tile->ratio = s.ratio;
             tile->showLabel = s.showLabel;
 
-            if (dpiChanged || !tile->labelFont || labelFontChanged) {
+            if (dpiChanged || layoutChanged || !tile->labelFont || labelFontChanged) {
                 if (tile->labelFont) {
                     DeleteObject(tile->labelFont);
                 }
@@ -10890,8 +11580,11 @@ void SyncGroupTiles() {
                 MapWindowPoints(nullptr, defView, &client, 1);
                 SetWindowPos(tile->hwnd, nullptr, client.x, client.y, width, height,
                              SWP_NOZORDER | SWP_NOACTIVATE);
+                tile->layoutKey = currentLayoutKey;
                 SaveTilePosition(tile, x, y);
             }
+        } else {
+            tile->layoutKey = currentLayoutKey;
         }
         // Rebuild the cached tile picture only when its apps or look changed;
         // hover and drag repaints reuse it.
