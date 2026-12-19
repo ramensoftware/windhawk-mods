@@ -5285,7 +5285,7 @@ static void EnsureInjected() {
     }
     // The capsule goes on the left in RootGrid, on top.
     CreateHost(s.cap, L"SkyglassCapsule");
-    s.cap.grid.Width(kCapW);
+    s.cap.grid.Width(s.capW);
     s.cap.grid.HorizontalAlignment(HorizontalAlignment::Left);
     s.cap.grid.VerticalAlignment(VerticalAlignment::Stretch);
     s.capShown = true;
