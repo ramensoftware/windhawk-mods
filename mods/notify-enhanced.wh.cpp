@@ -118,9 +118,9 @@ Notification Center (Win+N) keeps working as usual.
   - auto: Auto - follow Windows
   - dark: Dark
   - light: Light
-- liquidGlass: false
-  $name: Liquid Glass effect (Experimental)
-  $description: Uses a clearer Apple-style optical Liquid Glass pill with chromatic bezel refraction and light shimmer instead of the classic frosted look.
+- liquidGlass: true
+  $name: Liquid Glass effect
+  $description: Uses real-time Apple-style optical Liquid Glass with live backdrop lens refraction, RGB prism edge dispersion, Fresnel specular highlights, and fluid bounce animations.
 - ambientMode: true
   $name: Ambient glow (Beta)
   $description: Experimental. Picks the dominant color of the notification icon and spreads a soft glow from it across the notch. Behavior may change in future versions.
@@ -146,7 +146,7 @@ Notification Center (Win+N) keeps working as usual.
 - customSoundPath: ""
   $name: Custom sound file
   $description: Path to the audio file (.mp3, .wav, .m4a, .aac, .wma, .flac, .ogg), used when Notification sound is set to Custom file. Click the browse button to choose a file from File Explorer.
-  $format: filePath
+  #! $format: filePath
 - customSoundVolume: 85
   $name: Custom sound volume
   $description: Playback volume for the custom sound, from 1 to 100.
@@ -829,6 +829,12 @@ CreateWindowInBandEx_t CreateWindowInBandEx_Original = nullptr;
 using SetWindowPos_t = BOOL(WINAPI*)(HWND, HWND, int, int, int, int, UINT);
 SetWindowPos_t SetWindowPos_Original = nullptr;
 
+using DeferWindowPos_t = HDWP(WINAPI*)(HDWP, HWND, HWND, int, int, int, int, UINT);
+DeferWindowPos_t DeferWindowPos_Original = nullptr;
+
+using MoveWindow_t = BOOL(WINAPI*)(HWND, int, int, int, int, BOOL);
+MoveWindow_t MoveWindow_Original = nullptr;
+
 using ShowWindow_t = BOOL(WINAPI*)(HWND, int);
 ShowWindow_t ShowWindow_Original = nullptr;
 
@@ -999,7 +1005,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
-    if ((uFlags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE) &&
+    if ((uFlags & SWP_HIDEWINDOW) == 0 &&
         IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
         ApplyCloak(hWnd, true);
         int offX = OffscreenX();
@@ -1014,9 +1020,55 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
             g_bannerLastX.store(X);
         }
         X = offX;
+        uFlags &= ~SWP_SHOWWINDOW;
         uFlags |= SWP_NOACTIVATE;
     }
     return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+}
+
+HDWP WINAPI DeferWindowPos_Hook(HDWP hWinPosInfo,
+                                HWND hWnd,
+                                HWND hWndInsertAfter,
+                                int x,
+                                int y,
+                                int cx,
+                                int cy,
+                                UINT uFlags) {
+    if ((uFlags & SWP_HIDEWINDOW) == 0 &&
+        IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
+        ApplyCloak(hWnd, true);
+        int offX = OffscreenX();
+        if (uFlags & SWP_NOMOVE) {
+            RECT rc{};
+            if (GetWindowRect(hWnd, &rc)) {
+                if (rc.left < offX - 50) g_bannerLastX.store(rc.left);
+                y = rc.top;
+            }
+            uFlags &= ~SWP_NOMOVE;
+        } else if (x < offX - 50) {
+            g_bannerLastX.store(x);
+        }
+        x = offX;
+        uFlags &= ~SWP_SHOWWINDOW;
+        uFlags |= SWP_NOACTIVATE;
+    }
+    return DeferWindowPos_Original(hWinPosInfo, hWnd, hWndInsertAfter, x, y,
+                                   cx, cy, uFlags);
+}
+
+BOOL WINAPI MoveWindow_Hook(HWND hWnd,
+                            int X,
+                            int Y,
+                            int nWidth,
+                            int nHeight,
+                            BOOL bRepaint) {
+    if (IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
+        ApplyCloak(hWnd, true);
+        int offX = OffscreenX();
+        if (X < offX - 50) g_bannerLastX.store(X);
+        X = offX;
+    }
+    return MoveWindow_Original(hWnd, X, Y, nWidth, nHeight, bRepaint);
 }
 
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
@@ -1148,6 +1200,10 @@ BOOL Init() {
 
     WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
                                    &SetWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(DeferWindowPos, DeferWindowPos_Hook,
+                                   &DeferWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook,
+                                   &MoveWindow_Original);
     WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook,
                                    &ShowWindow_Original);
     WindhawkUtils::SetFunctionHook(ShowWindowAsync, ShowWindowAsync_Hook,
@@ -1176,6 +1232,10 @@ BOOL Init() {
 void InitExplorerHooks() {
     WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
                                    &SetWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(DeferWindowPos, DeferWindowPos_Hook,
+                                   &DeferWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook,
+                                   &MoveWindow_Original);
     WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook,
                                    &ShowWindow_Original);
     WindhawkUtils::SetFunctionHook(ShowWindowAsync, ShowWindowAsync_Hook,
@@ -1203,6 +1263,59 @@ constexpr UINT_PTR TIMER_MORPH_EXPAND = 3;
 constexpr UINT_PTR TIMER_MORPH_HIDE = 4;
 constexpr UINT_PTR TIMER_CURSOR_POLL = 5;
 constexpr UINT_PTR TIMER_HOOK_REFRESH = 6;
+constexpr UINT_PTR TIMER_LIQUID_REFRACT = 7;
+
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+
+// ---------------------------------------------------------------------------
+// Optical Liquid Glass SDF & Bilinear Backdrop Sampling Helpers
+// ---------------------------------------------------------------------------
+
+inline float LgClampF(float v, float lo, float hi) {
+    return (v < lo) ? lo : ((v > hi) ? hi : v);
+}
+
+inline uint8_t LgClampByte(float v) {
+    if (v <= 0.0f) return 0;
+    if (v >= 255.0f) return 255;
+    return static_cast<uint8_t>(v + 0.5f);
+}
+
+inline float LgSdRoundedBox(float px, float py, float halfW, float halfH, float r) {
+    float qx = std::fabs(px) - (halfW - r);
+    float qy = std::fabs(py) - (halfH - r);
+    float ox = (std::max)(qx, 0.0f);
+    float oy = (std::max)(qy, 0.0f);
+    return std::sqrt(ox * ox + oy * oy) + (std::min)((std::max)(qx, qy), 0.0f) - r;
+}
+
+inline void LgSampleBGRA(const uint8_t* src, int w, int h, float fx, float fy,
+                         float& outR, float& outG, float& outB) {
+    fx = LgClampF(fx, 0.0f, static_cast<float>(w - 1) - 0.001f);
+    fy = LgClampF(fy, 0.0f, static_cast<float>(h - 1) - 0.001f);
+    int x0 = static_cast<int>(fx);
+    int y0 = static_cast<int>(fy);
+    int x1 = (std::min)(x0 + 1, w - 1);
+    int y1 = (std::min)(y0 + 1, h - 1);
+    float tx = fx - static_cast<float>(x0);
+    float ty = fy - static_cast<float>(y0);
+
+    const uint8_t* p00 = src + (y0 * w + x0) * 4;
+    const uint8_t* p10 = src + (y0 * w + x1) * 4;
+    const uint8_t* p01 = src + (y1 * w + x0) * 4;
+    const uint8_t* p11 = src + (y1 * w + x1) * 4;
+
+    float w00 = (1.0f - tx) * (1.0f - ty);
+    float w10 = tx * (1.0f - ty);
+    float w01 = (1.0f - tx) * ty;
+    float w11 = tx * ty;
+
+    outB = p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11;
+    outG = p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11;
+    outR = p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11;
+}
 
 struct NotificationItem {
     std::wstring appName;
@@ -2314,6 +2427,100 @@ struct NotchRenderer {
     wuc::SpriteVisual textVisual{nullptr};
     wuc::SpriteVisual closeVisual{nullptr};
 
+    wuc::CompositionDrawingSurface liquidGlassSurface{nullptr};
+    wuc::CompositionSurfaceBrush liquidGlassBrush{nullptr};
+    HDC bgCapDC = nullptr;
+    HBITMAP bgCapBmp = nullptr;
+    HGDIOBJ bgCapOld = nullptr;
+    uint8_t* bgCapBits = nullptr;
+    int bgCapW = 0;
+    int bgCapH = 0;
+    std::vector<uint8_t> glassOutBuf;
+
+    // Live morph tracking so liquidGlassSurface matches exact pill dimensions
+    // during expand & collapse (prevents oval stretching on retract).
+    float morphFromW = 0.0f;
+    float morphFromH = 0.0f;
+    float morphFromR = 0.0f;
+    float morphToW = 0.0f;
+    float morphToH = 0.0f;
+    float morphToR = 0.0f;
+    uint64_t morphStartTick = 0;
+    float morphDurationMs = 340.0f;
+
+    // Tactile Liquid Glass click / press-down state
+    bool pressed = false;
+    float pressLocalX = 0.0f;
+    float pressLocalY = 0.0f;
+    float pressGlow = 0.0f;
+
+    void BeginGlassMorph(float fromW, float fromH, float fromR,
+                         float toW, float toH, float toR, float durMs) {
+        morphFromW = fromW;
+        morphFromH = fromH;
+        morphFromR = fromR;
+        morphToW = toW;
+        morphToH = toH;
+        morphToR = toR;
+        morphDurationMs = (durMs > 1.0f) ? durMs : 1.0f;
+        morphStartTick = GetTickCount64();
+    }
+
+    ~NotchRenderer() {
+        CleanupLiquidCapture();
+    }
+
+    void CleanupLiquidCapture() {
+        if (bgCapDC) {
+            if (bgCapOld) {
+                SelectObject(bgCapDC, bgCapOld);
+                bgCapOld = nullptr;
+            }
+            if (bgCapBmp) {
+                DeleteObject(bgCapBmp);
+                bgCapBmp = nullptr;
+            }
+            DeleteDC(bgCapDC);
+            bgCapDC = nullptr;
+        }
+        bgCapBits = nullptr;
+        bgCapW = 0;
+        bgCapH = 0;
+    }
+
+    bool EnsureBgCaptureBuffer(int w, int h) {
+        if (w <= 0 || h <= 0) return false;
+        if (bgCapDC && bgCapBmp && bgCapBits && bgCapW == w && bgCapH == h) {
+            return true;
+        }
+        CleanupLiquidCapture();
+        HDC screenDC = GetDC(nullptr);
+        if (!screenDC) return false;
+        bgCapDC = CreateCompatibleDC(screenDC);
+        ReleaseDC(nullptr, screenDC);
+        if (!bgCapDC) return false;
+
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = w;
+        bi.bmiHeader.biHeight = -h;  // top-down 32-bit BGRA
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+
+        void* bits = nullptr;
+        bgCapBmp = CreateDIBSection(bgCapDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!bgCapBmp || !bits) {
+            CleanupLiquidCapture();
+            return false;
+        }
+        bgCapOld = SelectObject(bgCapDC, bgCapBmp);
+        bgCapBits = static_cast<uint8_t*>(bits);
+        bgCapW = w;
+        bgCapH = h;
+        return true;
+    }
+
     wuc::CompositionDrawingSurface ambientSurface{nullptr};
     wuc::CompositionDrawingSurface shimmerSurface{nullptr};
     wuc::CompositionDrawingSurface glassRimSurface{nullptr};
@@ -2371,14 +2578,18 @@ struct NotchRenderer {
     std::deque<NotificationItem> queue;
 
     static constexpr float SPRING_DAMPING = 0.86f;
-    static constexpr float SPRING_DAMPING_LIQUID_DROP = 0.72f;
-    static constexpr float SPRING_DAMPING_LIQUID_EXPAND = 0.76f;
-    static constexpr float SPRING_DAMPING_ICON_POP = 0.68f;
-    static constexpr float SPRING_DAMPING_RETRACT = 0.88f;
+    static constexpr float SPRING_DAMPING_LIQUID_DROP = 0.62f;
+    static constexpr float SPRING_DAMPING_LIQUID_EXPAND = 0.66f;
+    static constexpr float SPRING_DAMPING_ICON_POP = 0.58f;
+    static constexpr float SPRING_DAMPING_LIQUID_HOVER = 0.64f;
+    static constexpr float SPRING_DAMPING_LIQUID_CLICK = 0.58f;
+    static constexpr float SPRING_DAMPING_RETRACT = 0.86f;
     static constexpr int64_t SPRING_PERIOD_ICON_100NS = 1050000;     // 105 ms
     static constexpr int64_t SPRING_PERIOD_EXPAND_100NS = 980000;    // 98 ms
-    static constexpr int64_t SPRING_PERIOD_RETRACT_100NS = 860000;   // 86 ms
+    static constexpr int64_t SPRING_PERIOD_RETRACT_100NS = 720000;   // 72 ms (snappy 1:1 circle settle)
     static constexpr int64_t SPRING_PERIOD_CLOSE_100NS = 1020000;    // 102 ms
+    static constexpr int64_t SPRING_PERIOD_HOVER_100NS = 820000;     // 82 ms
+    static constexpr int64_t SPRING_PERIOD_CLICK_100NS = 520000;     // 52 ms
 
     static wu::Color ToWinrtColor(Rgba c) {
         return wu::Color{c.a, c.r, c.g, c.b};
@@ -2621,6 +2832,12 @@ struct NotchRenderer {
         bindSurface(textVisual, textSurface);
         bindSurface(closeVisual, closeSurface);
 
+        liquidGlassSurface = graphics.CreateDrawingSurface(
+            {1.0f, 1.0f}, wgd::DirectXPixelFormat::B8G8R8A8UIntNormalized,
+            wgd::DirectXAlphaMode::Premultiplied);
+        liquidGlassBrush = compositor.CreateSurfaceBrush(liquidGlassSurface);
+        liquidGlassBrush.Stretch(wuc::CompositionStretch::Fill);
+
         glassRimSurface = graphics.CreateDrawingSurface(
             {1.0f, 1.0f}, wgd::DirectXPixelFormat::B8G8R8A8UIntNormalized,
             wgd::DirectXAlphaMode::Premultiplied);
@@ -2670,19 +2887,27 @@ struct NotchRenderer {
     void ApplyTheme() {
         auto s = GetSettingsCopy();
         activeTheme = ResolveTheme(s);
+        if (hwnd) {
+            SetWindowDisplayAffinity(
+                hwnd, (activeTheme.useGlass && s.liquidGlass)
+                          ? WDA_EXCLUDEFROMCAPTURE
+                          : WDA_NONE);
+        }
         if (activeTheme.useGlass) {
             auto tintBrush =
                 compositor.CreateColorBrush(ToWinrtColor(activeTheme.tint));
             if (s.liquidGlass) {
-                // Pure 0 px blur Liquid Glass: skip HostBackdropBlur completely
-                // so wallpaper details pass through crystal-clear inside the rim.
-                backdrop.Brush(nullptr);
-                tint.Brush(tintBrush);
+                // Real-time optical Liquid Glass: render live desktop refraction,
+                // chromatic prism edge dispersion, and Fresnel specular rim into
+                // liquidGlassSurface while excluding this window from capture.
+                backdrop.Brush(liquidGlassBrush);
+                tint.Brush(nullptr);
                 for (int i = 0; i < 2; i++) {
                     shoulderBackdrop[i].Brush(nullptr);
                     shoulderTint[i].Brush(tintBrush);
                 }
             } else {
+                if (hwnd) KillTimer(hwnd, TIMER_LIQUID_REFRACT);
                 auto back = compositor.CreateHostBackdropBrush();
                 backdrop.Brush(back);
                 tint.Brush(tintBrush);
@@ -2692,6 +2917,7 @@ struct NotchRenderer {
                 }
             }
         } else {
+            if (hwnd) KillTimer(hwnd, TIMER_LIQUID_REFRACT);
             Rgba solid = activeTheme.tint;
             solid.a = static_cast<uint8_t>(std::max<int>(solid.a, 0xEE));
             auto back = compositor.CreateColorBrush(ToWinrtColor(solid));
@@ -2701,6 +2927,232 @@ struct NotchRenderer {
                 shoulderBackdrop[i].Brush(back);
                 shoulderTint[i].Brush(nullptr);
             }
+        }
+    }
+
+    // Real-time SDF Optical Liquid Glass Pass (exact Volume HUD crystal glass optics
+    // + live morph dimension tracking + tactile click glass ripple)
+    void RenderLiquidGlassBackdrop() {
+        if (phase == Phase::Hidden || !hwnd || !liquidGlassSurface) return;
+        auto s = GetSettingsCopy();
+        if (!s.liquidGlass || !activeTheme.useGlass) {
+            KillTimer(hwnd, TIMER_LIQUID_REFRACT);
+            return;
+        }
+
+        // Compute live interpolated dimensions so the refracted glass surface matches
+        // the pill's real width/height during expand & collapse (no oval stretching).
+        float targetW = curTotalW;
+        float targetH = curTotalH;
+        float targetR = curRadiusPx;
+        if (morphToW > 1.0f && morphToH > 1.0f) {
+            float elapsed = static_cast<float>(GetTickCount64() - morphStartTick);
+            float u = LgClampF(elapsed / morphDurationMs, 0.0f, 1.0f);
+            float inv = 1.0f - u;
+            float ease = 1.0f - inv * inv * inv;  // smooth cubic ease-out
+            targetW = morphFromW + (morphToW - morphFromW) * ease;
+            targetH = morphFromH + (morphToH - morphFromH) * ease;
+            targetR = morphFromR + (morphToR - morphFromR) * ease;
+        } else if (phase == Phase::IosIconIn ||
+                   phase == Phase::IosRetractToIcon ||
+                   phase == Phase::ClosingOut) {
+            targetW = curPillW;
+            targetH = curPillH;
+            targetR = curPillH * 0.5f;
+        }
+        float targetOffX = curMarginX + (curTotalW - targetW) * 0.5f;
+
+        int surfW = (std::max)(2, static_cast<int>(std::round(targetW)));
+        int surfH = (std::max)(2, static_cast<int>(std::round(targetH)));
+        int capPad = (std::max)(8, static_cast<int>(std::ceil(16.0f * scale)));
+        int capW = surfW + 2 * capPad;
+        int capH = surfH + 2 * capPad;
+
+        if (!EnsureBgCaptureBuffer(capW, capH)) return;
+
+        int screenX = frameRect.left + static_cast<int>(std::round(targetOffX)) - capPad;
+        int screenY = frameRect.top + static_cast<int>(std::round(curTopY)) - capPad;
+
+        HDC screenDC = GetDC(nullptr);
+        if (!screenDC) return;
+        BOOL bltOk = BitBlt(bgCapDC, 0, 0, capW, capH, screenDC, screenX, screenY,
+                            SRCCOPY | CAPTUREBLT);
+        ReleaseDC(nullptr, screenDC);
+        if (!bltOk) return;
+
+        const size_t neededBytes = static_cast<size_t>(surfW) * surfH * 4;
+        if (glassOutBuf.size() != neededBytes) {
+            glassOutBuf.resize(neededBytes);
+        }
+
+        // Body geometry inside surfW x surfH (excluding concave shoulders on Hanging)
+        const float bodyLeft = curFloating ? 0.0f : curShPx;
+        const float bodyRight = curFloating ? static_cast<float>(surfW)
+                                            : (static_cast<float>(surfW) - curShPx);
+        const float bodyW = (std::max)(2.0f, bodyRight - bodyLeft);
+        const float bodyH = static_cast<float>(surfH);
+        const float rClamped = (std::min)(targetR, (std::min)(bodyW, bodyH) * 0.5f);
+
+        // For Hanging attached notch, extend SDF top upward by rClamped so the top
+        // edge stays flat against the screen bezel while sides & bottom refract.
+        const float sdfHalfW = bodyW * 0.5f;
+        const float sdfHalfH = curFloating ? (bodyH * 0.5f) : ((bodyH + rClamped) * 0.5f);
+        const float sdfCx = (bodyLeft + bodyRight) * 0.5f;
+        const float sdfCy = curFloating ? (bodyH * 0.5f) : ((bodyH - rClamped) * 0.5f);
+
+        // Exact Volume HUD crystal Liquid Glass optical parameters
+        const float rimThick = 12.5f * scale;
+        const float maxRefract = (13.5f + pressGlow * 2.5f) * scale;
+        const float dispDelta = 1.9f * scale;  // subtle optical prism, never rainbow-y
+        const float eps = 0.75f;
+        const bool darkTint = !activeTheme.isLight;
+
+        const float customTintAlpha = s.hasCustomTint
+                                          ? (static_cast<float>(s.customTintColor.a) / 255.0f) * 0.42f
+                                          : 0.0f;
+        const float ctR = static_cast<float>(s.customTintColor.r);
+        const float ctG = static_cast<float>(s.customTintColor.g);
+        const float ctB = static_cast<float>(s.customTintColor.b);
+
+        const bool hasClickFx = (pressGlow > 0.015f);
+        const float clickRadius = 56.0f * scale;
+        const float invClickRadSq = 1.0f / (clickRadius * clickRadius);
+
+        uint8_t* dst = glassOutBuf.data();
+        const uint8_t* bg = bgCapBits;
+
+        for (int y = 0; y < surfH; ++y) {
+            uint8_t* row = dst + (y * surfW) * 4;
+            const float fyBase = static_cast<float>(y) + 0.5f;
+            const float dy = fyBase - sdfCy;
+
+            for (int x = 0; x < surfW; ++x) {
+                const float fxBase = static_cast<float>(x) + 0.5f;
+                const float dx = fxBase - sdfCx;
+                const float sd = LgSdRoundedBox(dx, dy, sdfHalfW, sdfHalfH, rClamped);
+
+                if (sd >= 0.75f) {
+                    uint8_t* p = row + x * 4;
+                    p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0;
+                    continue;
+                }
+
+                float gx = LgSdRoundedBox(dx + eps, dy, sdfHalfW, sdfHalfH, rClamped) -
+                           LgSdRoundedBox(dx - eps, dy, sdfHalfW, sdfHalfH, rClamped);
+                float gy = LgSdRoundedBox(dx, dy + eps, sdfHalfW, sdfHalfH, rClamped) -
+                           LgSdRoundedBox(dx, dy - eps, sdfHalfW, sdfHalfH, rClamped);
+                float gLen = std::sqrt(gx * gx + gy * gy) + 1e-5f;
+                float nx = gx / gLen;
+                float ny = gy / gLen;
+
+                float depth = (std::max)(0.0f, -sd);
+                float edge = LgClampF(1.0f - depth / rimThick, 0.0f, 1.0f);
+                float bend = edge * edge * edge;
+                constexpr float kMag = 0.035f;
+
+                float sampleX = fxBase + static_cast<float>(capPad) + dx * (-kMag) - nx * (bend * maxRefract);
+                float sampleY = fyBase + static_cast<float>(capPad) + dy * (-kMag) - ny * (bend * maxRefract);
+
+                // Tactile click radial glass lens ripple right under the cursor
+                float clickSpec = 0.0f;
+                if (hasClickFx) {
+                    float cdx = fxBase - pressLocalX;
+                    float cdy = fyBase - pressLocalY;
+                    float distSq = cdx * cdx + cdy * cdy;
+                    float falloff = std::exp(-distSq * invClickRadSq * 2.2f);
+                    float rippleLens = falloff * pressGlow;
+                    sampleX -= cdx * (0.085f * rippleLens);
+                    sampleY -= cdy * (0.085f * rippleLens);
+                    clickSpec = rippleLens * 0.28f;
+                }
+
+                float rC, gC, bC, tmp1, tmp2;
+                if (edge > 0.08f) {
+                    float dShift = bend * dispDelta;
+                    LgSampleBGRA(bg, capW, capH, sampleX - nx * dShift, sampleY - ny * dShift, rC, tmp1, tmp2);
+                    LgSampleBGRA(bg, capW, capH, sampleX,               sampleY,               tmp1, gC, tmp2);
+                    LgSampleBGRA(bg, capW, capH, sampleX + nx * dShift, sampleY + ny * dShift, tmp1, tmp2, bC);
+                } else {
+                    LgSampleBGRA(bg, capW, capH, sampleX, sampleY, rC, gC, bC);
+                }
+
+                // Exact Volume HUD crystal micro-diffusion (0.82 / 0.18)
+                float br, bgC, bb;
+                LgSampleBGRA(bg, capW, capH, sampleX + 1.6f * scale, sampleY + 1.6f * scale, br, bgC, bb);
+                rC = rC * 0.82f + br  * 0.18f;
+                gC = gC * 0.82f + bgC * 0.18f;
+                bC = bC * 0.82f + bb  * 0.18f;
+
+                // Exact Volume HUD crystal tint curve
+                if (darkTint) {
+                    rC = rC * 0.80f + 16.0f;
+                    gC = gC * 0.80f + 18.0f;
+                    bC = bC * 0.80f + 24.0f;
+                } else {
+                    rC = rC * 0.88f + 28.0f;
+                    gC = gC * 0.88f + 30.0f;
+                    bC = bC * 0.88f + 34.0f;
+                }
+
+                if (customTintAlpha > 0.001f) {
+                    rC = rC * (1.0f - customTintAlpha) + ctR * customTintAlpha;
+                    gC = gC * (1.0f - customTintAlpha) + ctG * customTintAlpha;
+                    bC = bC * (1.0f - customTintAlpha) + ctB * customTintAlpha;
+                }
+
+                // Exact Volume HUD pure white Fresnel specular highlights (zero rainbow edges!)
+                float dotTL = (std::max)(0.0f, nx * (-0.64f) + ny * (-0.77f));
+                float dotBR = (std::max)(0.0f, nx * ( 0.64f) + ny * ( 0.77f));
+                float rimBand = LgClampF(1.0f - depth / (2.8f * scale), 0.0f, 1.0f);
+                float fresnel = edge * edge * (0.22f + pressGlow * 0.10f);
+                float specTL  = (dotTL * dotTL * dotTL) * rimBand * 0.92f;
+                float specBR  = (dotBR * dotBR) * rimBand * 0.42f;
+                float darkRim = LgClampF(1.0f - depth / (1.4f * scale), 0.0f, 1.0f) *
+                                (std::max)(0.0f, ny * 0.85f) * 0.18f;
+
+                float gloss = (specTL + specBR + fresnel + clickSpec) * 255.0f;
+                rC = LgClampF(rC + gloss - darkRim * 110.0f, 0.0f, 255.0f);
+                gC = LgClampF(gC + gloss - darkRim * 110.0f, 0.0f, 255.0f);
+                bC = LgClampF(bC + gloss - darkRim * 100.0f, 0.0f, 255.0f);
+
+                uint8_t* p = row + x * 4;
+                p[0] = LgClampByte(bC);
+                p[1] = LgClampByte(gC);
+                p[2] = LgClampByte(rC);
+                p[3] = 255;
+            }
+        }
+
+        // Smooth decay of click glow once mouse button is released
+        if (!pressed && pressGlow > 0.0f) {
+            pressGlow *= 0.82f;
+            if (pressGlow < 0.015f) pressGlow = 0.0f;
+        }
+
+        auto surfInterop = liquidGlassSurface.as<ICompositionDrawingSurfaceInterop>();
+        surfInterop->Resize({surfW, surfH});
+        POINT offset{};
+        winrt::com_ptr<ID2D1DeviceContext> ctx;
+        if (SUCCEEDED(surfInterop->BeginDraw(nullptr, IID_PPV_ARGS(ctx.put()), &offset))) {
+            ctx->SetDpi(96.0f, 96.0f);
+            ctx->SetTransform(D2D1::Matrix3x2F::Translation(
+                static_cast<float>(offset.x), static_cast<float>(offset.y)));
+            D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+                D2D1_BITMAP_OPTIONS_NONE,
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                  D2D1_ALPHA_MODE_PREMULTIPLIED));
+            winrt::com_ptr<ID2D1Bitmap1> bmp;
+            if (SUCCEEDED(ctx->CreateBitmap(
+                    D2D1::SizeU(static_cast<UINT32>(surfW), static_cast<UINT32>(surfH)),
+                    glassOutBuf.data(), static_cast<UINT32>(surfW * 4), props,
+                    bmp.put())) &&
+                bmp) {
+                ctx->DrawBitmap(bmp.get(),
+                                D2D1::RectF(0.0f, 0.0f, static_cast<float>(surfW),
+                                            static_cast<float>(surfH)),
+                                1.0f, D2D1_INTERPOLATION_MODE_LINEAR);
+            }
+            surfInterop->EndDraw();
         }
     }
 
@@ -2760,14 +3212,14 @@ struct NotchRenderer {
                             }
                             D2D1_GRADIENT_STOP arcStops[3] = {
                                 {0.00f,
-                                 D2D1::ColorF(0.55f, 0.92f, 1.00f,
-                                              activeTheme.isLight ? 0.80f : 0.62f)},
+                                 D2D1::ColorF(1.00f, 1.00f, 1.00f,
+                                              activeTheme.isLight ? 0.65f : 0.52f)},
                                 {0.55f,
                                  D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                              activeTheme.isLight ? 0.72f : 0.48f)},
+                                              activeTheme.isLight ? 0.45f : 0.32f)},
                                 {1.00f,
-                                 D2D1::ColorF(0.88f, 0.76f, 1.00f,
-                                              activeTheme.isLight ? 0.56f : 0.34f)},
+                                 D2D1::ColorF(1.00f, 1.00f, 1.00f,
+                                              activeTheme.isLight ? 0.22f : 0.16f)},
                             };
                             winrt::com_ptr<ID2D1GradientStopCollection> arcCols;
                             winrt::com_ptr<ID2D1LinearGradientBrush> arcGrad;
@@ -3033,7 +3485,9 @@ struct NotchRenderer {
     }
 
     void DrawGlassRimLayer(const ModSettings& s) {
-        if (!s.liquidGlass) {
+        if (!s.liquidGlass || activeTheme.useGlass) {
+            // Optical Liquid Glass renders authentic Fresnel specular highlights
+            // and RGB chromatic dispersion directly on liquidGlassSurface.
             glassRimVisual.IsVisible(false);
             return;
         }
@@ -3257,12 +3711,12 @@ struct NotchRenderer {
 
         D2D1_GRADIENT_STOP stops[5] = {
             {0.00f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
-            {0.28f, D2D1::ColorF(0.45f, 0.90f, 1.00f,
-                                 activeTheme.isLight ? 0.14f : 0.08f)},
-            {0.50f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                 activeTheme.isLight ? 0.28f : 0.18f)},
-            {0.72f, D2D1::ColorF(1.00f, 0.76f, 0.44f,
-                                 activeTheme.isLight ? 0.13f : 0.08f)},
+            {0.28f, D2D1::ColorF(1.0f, 1.0f, 1.0f,
+                                 activeTheme.isLight ? 0.10f : 0.07f)},
+            {0.50f, D2D1::ColorF(1.0f, 1.0f, 1.0f,
+                                 activeTheme.isLight ? 0.24f : 0.17f)},
+            {0.72f, D2D1::ColorF(1.0f, 1.0f, 1.0f,
+                                 activeTheme.isLight ? 0.10f : 0.07f)},
             {1.00f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
         };
         winrt::com_ptr<ID2D1GradientStopCollection> stopCol;
@@ -3331,14 +3785,14 @@ struct NotchRenderer {
             }
 
             D2D1_GRADIENT_STOP ringStops[5] = {
-                {0.00f, D2D1::ColorF(0.42f, 0.90f, 1.00f,
-                                     activeTheme.isLight ? 0.96f : 0.94f)},
+                {0.00f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
+                                     activeTheme.isLight ? 0.88f : 0.82f)},
                 {0.25f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                     activeTheme.isLight ? 0.96f : 0.92f)},
-                {0.52f, D2D1::ColorF(0.84f, 0.92f, 1.00f, 0.46f)},
-                {0.78f, D2D1::ColorF(0.84f, 0.64f, 1.00f, 0.54f)},
-                {1.00f, D2D1::ColorF(1.00f, 0.70f, 0.36f,
-                                     activeTheme.isLight ? 0.94f : 0.90f)},
+                                     activeTheme.isLight ? 0.64f : 0.52f)},
+                {0.52f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.16f)},
+                {0.78f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.24f)},
+                {1.00f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
+                                     activeTheme.isLight ? 0.58f : 0.46f)},
             };
             winrt::com_ptr<ID2D1GradientStopCollection> rimCols;
             if (SUCCEEDED(ctx->CreateGradientStopCollection(
@@ -3950,6 +4404,12 @@ struct NotchRenderer {
                             dropDamp));
                 root.StartAnimation(L"Opacity", Fade(1.0f, 220));
 
+                if (s.liquidGlass && activeTheme.useGlass) {
+                    BeginGlassMorph(curPillW, curPillH, pillR,
+                                    curPillW, curPillH, pillR, 1.0f);
+                    RenderLiquidGlassBackdrop();
+                    SetTimer(hwnd, TIMER_LIQUID_REFRACT, 16, nullptr);
+                }
                 PlayCustomSoundForItem(item);
                 SetTimer(hwnd, TIMER_MORPH_EXPAND, 360, nullptr);
             } else {
@@ -4069,6 +4529,17 @@ struct NotchRenderer {
         root.StartAnimation(L"Opacity", Fade(1.0f, 200));
         closeVisual.StartAnimation(L"Opacity", Fade(hovered ? 1.0f : 0.0f, 150));
         StartShimmerSweep(s);
+        if (s.liquidGlass && activeTheme.useGlass) {
+            if (fromHiddenOrPill) {
+                BeginGlassMorph(curPillW, curPillH, curPillH * 0.5f,
+                                curTotalW, curTotalH, curRadiusPx, 340.0f);
+            } else {
+                BeginGlassMorph(curTotalW, curTotalH, curRadiusPx,
+                                curTotalW, curTotalH, curRadiusPx, 1.0f);
+            }
+            RenderLiquidGlassBackdrop();
+            SetTimer(hwnd, TIMER_LIQUID_REFRACT, 16, nullptr);
+        }
 
         remainingMsOnPause = static_cast<uint64_t>(s.durationMs);
         expireAtTick = GetTickCount64() + remainingMsOnPause;
@@ -4133,8 +4604,16 @@ struct NotchRenderer {
                 L"Offset", Spring3({iconCenterX, iconCenterY, 0.0f},
                                    SPRING_PERIOD_RETRACT_100NS,
                                    SPRING_DAMPING_RETRACT));
+            root.StartAnimation(
+                L"Scale", Spring3({1.0f, 1.0f, 1.0f},
+                                  SPRING_PERIOD_RETRACT_100NS,
+                                  SPRING_DAMPING_RETRACT));
 
-            SetTimer(hwnd, TIMER_MORPH_HIDE, 415, nullptr);
+            if (s.liquidGlass && activeTheme.useGlass) {
+                BeginGlassMorph(curTotalW, curTotalH, curRadiusPx,
+                                curPillW, curPillH, pillR, 330.0f);
+            }
+            SetTimer(hwnd, TIMER_MORPH_HIDE, 430, nullptr);
         } else {
             CompleteRetractUpward();
         }
@@ -4145,6 +4624,8 @@ struct NotchRenderer {
         if (phase == Phase::Hidden || phase == Phase::ClosingOut) return;
         bool alreadyCircle = (phase == Phase::IosRetractToIcon);
         phase = Phase::ClosingOut;
+        BeginGlassMorph(curPillW, curPillH, curPillH * 0.5f,
+                        curPillW, curPillH, curPillH * 0.5f, 1.0f);
 
         // Lock width to curPillW and center X on curMarginX + (curTotalW - curPillW)/2
         // so the circle pill travels 100% straight vertically upward.
@@ -4219,7 +4700,10 @@ struct NotchRenderer {
         KillTimer(hwnd, TIMER_SETTLE_FALLBACK);
         if (phase != Phase::ClosingOut) return;
         phase = Phase::Hidden;
+        pressed = false;
+        pressGlow = 0.0f;
         KillTimer(hwnd, TIMER_CURSOR_POLL);
+        KillTimer(hwnd, TIMER_LIQUID_REFRACT);
         UpdateTransparentHitState(false);
         ShowWindow(hwnd, SW_HIDE);
 
@@ -4271,10 +4755,17 @@ struct NotchRenderer {
             TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
             TrackMouseEvent(&tme);
 
+            auto s = GetSettingsCopy();
             if (phase == Phase::Expanded) {
                 closeVisual.StartAnimation(L"Opacity", Fade(1.0f, 140));
+                if (s.liquidGlass) {
+                    root.StartAnimation(
+                        L"Scale",
+                        Spring3({1.022f, 1.022f, 1.0f},
+                                SPRING_PERIOD_HOVER_100NS,
+                                SPRING_DAMPING_LIQUID_HOVER));
+                }
             }
-            auto s = GetSettingsCopy();
             if (s.pauseOnHover) {
                 uint64_t now = GetTickCount64();
                 remainingMsOnPause =
@@ -4293,17 +4784,24 @@ struct NotchRenderer {
     }
 
     void OnMouseLeave() {
-        if (!hovered) return;
+        if (!hovered && !pressed) return;
         hovered = false;
+        pressed = false;
         if (closeBtnHovered) {
             closeBtnHovered = false;
             DrawCloseLayer(false);
         }
+        auto s = GetSettingsCopy();
         if (phase == Phase::Expanded) {
             closeVisual.StartAnimation(L"Opacity", Fade(0.0f, 140));
+            if (s.liquidGlass) {
+                root.StartAnimation(
+                    L"Scale",
+                    Spring3({1.0f, 1.0f, 1.0f}, SPRING_PERIOD_HOVER_100NS,
+                            SPRING_DAMPING_LIQUID_HOVER));
+            }
         }
         if (phase == Phase::Expanded || phase == Phase::IosIconIn) {
-            auto s = GetSettingsCopy();
             if (s.pauseOnHover) {
                 UINT waitMs = static_cast<UINT>(
                     std::clamp<uint64_t>(remainingMsOnPause, 700, 30000));
@@ -4323,13 +4821,50 @@ struct NotchRenderer {
         }
     }
 
-    void OnLeftClick(int x, int y) {
+    void OnLeftButtonDown(int x, int y) {
         if (phase != Phase::Expanded && phase != Phase::IosIconIn) return;
         if (!IsPointInVisibleNotch(x, y)) return;
+        auto s = GetSettingsCopy();
+        pressed = true;
+        float targetW = (phase == Phase::IosIconIn) ? curPillW : curTotalW;
+        float offX = curMarginX + (curTotalW - targetW) * 0.5f;
+        pressLocalX = static_cast<float>(x) - offX;
+        pressLocalY = static_cast<float>(y) - curTopY;
+        pressGlow = 1.0f;
+        if (s.liquidGlass) {
+            root.StartAnimation(
+                L"Scale",
+                Spring3({0.962f, 0.962f, 1.0f}, SPRING_PERIOD_CLICK_100NS,
+                        SPRING_DAMPING_LIQUID_CLICK));
+            if (activeTheme.useGlass) {
+                RenderLiquidGlassBackdrop();
+            }
+        }
+    }
+
+    void OnLeftClick(int x, int y) {
+        bool wasPressed = pressed;
+        pressed = false;
+        if (phase != Phase::Expanded && phase != Phase::IosIconIn) return;
+        if (!IsPointInVisibleNotch(x, y)) {
+            if (wasPressed && GetSettingsCopy().liquidGlass) {
+                root.StartAnimation(
+                    L"Scale",
+                    Spring3({1.0f, 1.0f, 1.0f}, SPRING_PERIOD_HOVER_100NS,
+                            SPRING_DAMPING_LIQUID_HOVER));
+            }
+            return;
+        }
         POINT pt{x, y};
         bool clickedClose =
             (phase == Phase::Expanded && PtInRect(&closeBtnDipRect, pt));
         auto s = GetSettingsCopy();
+        if (s.liquidGlass) {
+            pressGlow = 0.85f;
+            if (activeTheme.useGlass) {
+                RenderLiquidGlassBackdrop();
+            }
+        }
         if (!clickedClose && s.clickAction == ClickAction::OpenApp) {
             NotificationItem itemCopy = currentItem;
             DismissOrAdvance();
@@ -4358,7 +4893,7 @@ void PlayCustomSoundForItem(const NotificationItem& item) {
 }
 
 void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
-                                 DWORD,
+                                 DWORD event,
                                  HWND hwnd,
                                  LONG idObject,
                                  LONG idChild,
@@ -4366,7 +4901,25 @@ void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
                                  DWORD) {
     if (!hwnd || idObject != OBJID_WINDOW || idChild != 0) return;
     if (!IsCoreWindowClass(hwnd) || !IsBannerTitleHwnd(hwnd)) return;
-    if (g_wakeEvent) SetEvent(g_wakeEvent);
+
+    // Cross-process fail-safe: immediately cloak & push the native toast banner
+    // offscreen from explorer.exe too (covers cases where ShellExperienceHost
+    // was already running before mod injection or uncloaks via DWM).
+    if (ShellToastSuppressor::IsTrackedOrToastWindow(hwnd) &&
+        ShellToastSuppressor::ShouldHideBannerNow()) {
+        RECT rc{};
+        BOOL cloaked = FALSE;
+        DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+        int offX = ShellToastSuppressor::OffscreenX();
+        bool onScreen = GetWindowRect(hwnd, &rc) && (rc.left < offX - 50);
+        if (onScreen || !cloaked) {
+            ShellToastSuppressor::SuppressToastWindowNow(hwnd);
+        }
+    }
+
+    if (event != 0x8017 /* EVENT_OBJECT_CLOAKED */ && g_wakeEvent) {
+        SetEvent(g_wakeEvent);
+    }
 }
 
 void RefreshBannerWinEventHook() {
@@ -4381,8 +4934,9 @@ void RefreshBannerWinEventHook() {
     }
     DWORD pid = FindBannerProcessPid();
     if (pid != 0) {
+        constexpr DWORD kEventObjectUncloaked = 0x8018;
         g_winHook = SetWinEventHook(
-            EVENT_OBJECT_CREATE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+            EVENT_OBJECT_CREATE, kEventObjectUncloaked, nullptr,
             ToastWinEventProc, pid, 0, WINEVENT_OUTOFCONTEXT);
         if (g_winHook) g_winHookPid = pid;
     }
@@ -4415,6 +4969,12 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
                     g_renderer->DrawIconLayer(g_renderer->currentItem);
                     g_renderer->DrawTextLayer(g_renderer->currentItem, curS);
                     g_renderer->DrawCloseLayer(g_renderer->closeBtnHovered);
+                    if (curS.liquidGlass && g_renderer->activeTheme.useGlass) {
+                        g_renderer->RenderLiquidGlassBackdrop();
+                        SetTimer(hWnd, TIMER_LIQUID_REFRACT, 16, nullptr);
+                    } else {
+                        KillTimer(hWnd, TIMER_LIQUID_REFRACT);
+                    }
                 }
             }
             return 0;
@@ -4439,6 +4999,9 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
                 if (wParam == TIMER_CURSOR_POLL) {
                     g_renderer->PollCursorHitState();
                 }
+                if (wParam == TIMER_LIQUID_REFRACT) {
+                    g_renderer->RenderLiquidGlassBackdrop();
+                }
             }
             return 0;
         case WM_MOUSEMOVE:
@@ -4457,6 +5020,12 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
                     }
                 }
                 g_renderer->OnMouseLeave();
+            }
+            return 0;
+        case WM_LBUTTONDOWN:
+            if (g_renderer) {
+                g_renderer->OnLeftButtonDown(GET_X_LPARAM(lParam),
+                                             GET_Y_LPARAM(lParam));
             }
             return 0;
         case WM_LBUTTONUP:
@@ -4753,7 +5322,7 @@ TargetProcess DetectTargetProcess() {
 }
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Notify Enhanced v1.1.0 init");
+    Wh_Log(L"Notify Enhanced v1.1.0 init (Optical Liquid Glass)");
     g_target = DetectTargetProcess();
     LoadSettings();
 
