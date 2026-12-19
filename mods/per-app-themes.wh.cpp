@@ -18,14 +18,14 @@ The look of apps can be customized individually: corner radius, theme of the
 app (dark / light), title bar including its own color, and, matching that, the
 taskbar as soon as the app is in focus.
 
+|![App settings](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png) | ![Taskbar follows the focused app](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif) |
+|--|--|
+
 All settings are in the mod's own window, with rules for single apps and global
 defaults. The window opens by itself the first time. After that, press
 Win+Ctrl+Alt+S to open it, a shortcut which can be changed in the settings
 here in Windhawk. Win+Ctrl+Alt+R adds the window under the mouse pointer as a
 new app, which can be changed in the settings window.
-
-|![App Settings](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png) | ![Taskbar Change On Click](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif) |
-|--|--|
 
 * "Inherit" (apps only) uses the global value. The taskbar theme is set per app
   only.
@@ -33,13 +33,16 @@ new app, which can be changed in the settings window.
 * An app is matched by its executable name or its window class.
 * The taskbar theme is a system-wide Windows setting ("Windows mode") and
   follows the focused window, on all monitors. Optionally it only changes while
-  the app is maximized or in full screen, for example for video players.
+  the app is maximized or in full screen, for example for video players, crative
+  sessions and so on.
 * Apps drawing their own title bar may ignore title bar, color and backdrop.
-* The appearance of elevated (administrator) windows can't be changed.
+* The appearance of elevated (administrator) windows can't be changed (comes with Windhawk 2).
 * Window attributes are reset when the mod is disabled.
-* The taskbar theme is written to the registry, because Windows offers no other
-  way. It is restored when the app loses the focus, when the mod is disabled and
-  when you sign out. After a crash it is restored the next time the mod runs.
+* The taskbar theme is the "Windows mode" setting, which the mod writes to the
+  registry. It is restored when the app loses the focus, when the mod is
+  disabled and when you sign out. After a crash it is restored the next time the
+  mod runs. If the mod doesn't run again, for example because it was disabled or
+  removed in the meantime, the changed value stays.
 
 Requires Windows 11 (22H2 or later for the backdrop effect).
 */
@@ -577,23 +580,50 @@ void Broadcast() {
                         nullptr);
 }
 
+// One thread sends the broadcasts. Requests which come in while it is busy
+// merge into one more broadcast, as the event is not counted.
+HANDLE g_broadcastEvent;
+HANDLE g_broadcastThread;
+bool g_broadcastStop;
+
 DWORD WINAPI BroadcastThread(void*) {
-    Broadcast();
-    return 0;
+    for (;;) {
+        WaitForSingleObject(g_broadcastEvent, INFINITE);
+        if (g_broadcastStop) return 0;
+        Broadcast();
+    }
 }
 
-// Slow windows must not block the settings window, so this runs on a thread.
+void StartBroadcastThread() {
+    g_broadcastEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_broadcastEvent) {
+        g_broadcastThread =
+            CreateThread(nullptr, 0, BroadcastThread, nullptr, 0, nullptr);
+    }
+}
+
+void StopBroadcastThread() {
+    if (g_broadcastThread) {
+        g_broadcastStop = true;
+        SetEvent(g_broadcastEvent);
+        WaitForSingleObject(g_broadcastThread, 2000);
+        CloseHandle(g_broadcastThread);
+    }
+    if (g_broadcastEvent) CloseHandle(g_broadcastEvent);
+    g_broadcastThread = nullptr;
+    g_broadcastEvent = nullptr;
+}
+
+// Slow windows must not block the settings window, so the broadcast runs on
+// its own thread.
 void WriteTaskbarTheme(DWORD light, BroadcastMode mode) {
     if (ReadTheme(L"SystemUsesLightTheme") == light) return;
     RegSetKeyValueW(HKEY_CURRENT_USER, kPersonalize, L"SystemUsesLightTheme",
                     REG_DWORD, &light, sizeof(light));
-    if (mode == kSyncBroadcast) {
+    if (mode == kSyncBroadcast || (mode == kAsyncBroadcast && !g_broadcastThread)) {
         Broadcast();
     } else if (mode == kAsyncBroadcast) {
-        if (HANDLE thread = CreateThread(nullptr, 0, BroadcastThread, nullptr, 0,
-                                         nullptr)) {
-            CloseHandle(thread);
-        }
+        SetEvent(g_broadcastEvent);
     }
 }
 
@@ -647,7 +677,10 @@ void WatchWindow(HWND hwnd) {
                         nullptr, WinEventProc, pid, tid, WINEVENT_OUTOFCONTEXT);
 }
 
+bool g_sessionEnding;  // Apps are closing, focus changes must not write again.
+
 void UpdateTaskbar() {
+    if (g_sessionEnding) return;
     HWND hwnd = GetForegroundWindow();
     if (!hwnd) return;
     DWORD pid = 0;
@@ -695,6 +728,7 @@ void CALLBACK TaskbarTimer(HWND, UINT, UINT_PTR id, DWORD) {
 }
 
 void ScheduleTaskbar() {
+    if (g_sessionEnding) return;
     if (g_timer) KillTimer(nullptr, g_timer);
     g_timer = SetTimer(nullptr, 0, g_taskbarDelay, TaskbarTimer);
 }
@@ -2308,6 +2342,9 @@ LRESULT CALLBACK ControlProc(HWND hwnd, UINT msg, WPARAM wParam,
     } else if (msg == kRebuildMessage) {
         Rebuild();
     } else if (msg == WM_ENDSESSION && wParam) {
+        g_sessionEnding = true;
+        if (g_timer) KillTimer(nullptr, g_timer);
+        g_timer = 0;
         RestoreTaskbar(kNoBroadcast);  // The value would stay until next time.
     } else if (msg == WM_CLOSE) {
         EndMenu();
@@ -2343,6 +2380,7 @@ DWORD WINAPI WorkerThread(void*) {
     SetEvent(g_ready);
     if (!g_control) return 1;
 
+    StartBroadcastThread();
     RestoreTaskbar(kSyncBroadcast);  // Left over if the process was killed.
     LoadSettings();
     LoadRules();
@@ -2380,6 +2418,7 @@ DWORD WINAPI WorkerThread(void*) {
     }
     if (g_locationHook) UnhookWinEvent(g_locationHook);
     if (g_timer) KillTimer(nullptr, g_timer);
+    StopBroadcastThread();
     RestoreAll();
     DestroyIcon(g_iconBig);
     DestroyIcon(g_iconSmall);
