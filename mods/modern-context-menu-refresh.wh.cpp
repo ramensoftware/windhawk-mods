@@ -18,7 +18,7 @@ Adds the native **Refresh** option right under **Group by** in the Windows 11 mo
 ![Before and After](https://raw.githubusercontent.com/chohaibsoufiane/windhawk-mod-assets/main/modern-context-menu-refresh/comparison.png)
 
 - Hooks `Windows.UI.FileExplorer.dll` inside `explorer.exe` (`ContextMenuPresenter_Old` and `ContextMenuPresenter`).
-- Copies the native `Refresh` entry from the classic menu (original icon and behavior).
+- Copies the native `Refresh` command entry from the classic menu (matched by shell command ID so it works on any display language; the modern presenter maps the native icon).
 - Only touches background menus missing `Refresh`. No system files modified.
 */
 // ==/WindhawkModReadme==
@@ -27,6 +27,23 @@ Adds the native **Refresh** option right under **Group by** in the Windows 11 mo
 #include <windhawk_utils.h>
 #include <cwctype>
 #include <string>
+
+// Command IDs in DefView's background menu. Depending on idCmdFirst, IDs may
+// be SFVIDM-based (0x7103...) or offset by +0x800 in Explorer (0x7903...).
+constexpr UINT kRefreshCmdIds[] = {0x7103, 0x7903};           // Refresh
+constexpr UINT kGroupByCmdIds[] = {0x7104, 0x7904};           // Group by
+constexpr UINT kSortByCmdIds[] = {0x7001, 0x710F, 0x790F};    // Sort by
+constexpr UINT kViewCmdIds[] = {0x7002, 0x7117, 0x7917};      // View
+
+template <size_t N>
+static bool ContainsId(const UINT (&ids)[N], UINT id) {
+    for (UINT candidate : ids) {
+        if (id == candidate) {
+            return true;
+        }
+    }
+    return false;
+}
 
 static std::wstring NormalizeMenuLabel(const WCHAR* raw) {
     if (!raw) {
@@ -71,6 +88,25 @@ static bool GetMenuItemText(HMENU menu, UINT index, std::wstring& outText) {
     return true;
 }
 
+static int FindItemByIds(HMENU menu, const auto& ids) {
+    int count = GetMenuItemCount(menu);
+    for (int i = 0; i < count; ++i) {
+        MENUITEMINFOW mii{};
+        mii.cbSize = sizeof(mii);
+        mii.fMask = MIIM_ID | MIIM_FTYPE;
+        if (!GetMenuItemInfoW(menu, static_cast<UINT>(i), TRUE, &mii)) {
+            continue;
+        }
+        if ((mii.fType & MFT_SEPARATOR) != 0) {
+            continue;
+        }
+        if (ContainsId(ids, mii.wID)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static void MaybeInjectRefresh(const wchar_t* hookName, HMENU classicMenu, HMENU miniMenu) {
     if (!classicMenu || !miniMenu) {
         return;
@@ -81,48 +117,66 @@ static void MaybeInjectRefresh(const wchar_t* hookName, HMENU classicMenu, HMENU
         return;
     }
 
-    int groupByIdx = -1;
-    int sortByIdx = -1;
-    int viewIdx = -1;
-
-    std::wstring text;
-    for (int i = 0; i < miniCount; ++i) {
-        if (!GetMenuItemText(miniMenu, static_cast<UINT>(i), text)) {
-            continue;
-        }
-        std::wstring norm = NormalizeMenuLabel(text.c_str());
-        if (norm == L"refresh") {
-            return;
-        }
-        if (norm == L"group by") {
-            groupByIdx = i;
-        } else if (norm == L"sort by") {
-            sortByIdx = i;
-        } else if (norm == L"view") {
-            viewIdx = i;
-        }
-    }
-
-    int anchorIdx = groupByIdx >= 0 ? groupByIdx : (sortByIdx >= 0 ? sortByIdx : viewIdx);
-    if (anchorIdx < 0) {
+    // Primary path: language-independent lookup by command ID.
+    if (FindItemByIds(miniMenu, kRefreshCmdIds) >= 0) {
         return;
     }
 
-    int classicCount = GetMenuItemCount(classicMenu);
-    int refreshIdx = -1;
-    std::wstring refreshRawText;
-    for (int i = 0; i < classicCount; ++i) {
-        if (!GetMenuItemText(classicMenu, static_cast<UINT>(i), text)) {
-            continue;
+    int anchorIdx = FindItemByIds(miniMenu, kGroupByCmdIds);
+    if (anchorIdx < 0) {
+        anchorIdx = FindItemByIds(miniMenu, kSortByCmdIds);
+    }
+    if (anchorIdx < 0) {
+        anchorIdx = FindItemByIds(miniMenu, kViewCmdIds);
+    }
+
+    int refreshIdx = FindItemByIds(classicMenu, kRefreshCmdIds);
+
+    // Fallback: English label match in case a shell view uses a different offset.
+    std::wstring text;
+    if (anchorIdx < 0 || refreshIdx < 0) {
+        int groupByIdx = -1;
+        int sortByIdx = -1;
+        int viewIdx = -1;
+        for (int i = 0; i < miniCount; ++i) {
+            if (!GetMenuItemText(miniMenu, static_cast<UINT>(i), text)) {
+                continue;
+            }
+            std::wstring norm = NormalizeMenuLabel(text.c_str());
+            if (norm == L"refresh") {
+                return;
+            }
+            if (norm == L"group by") {
+                groupByIdx = i;
+            } else if (norm == L"sort by") {
+                sortByIdx = i;
+            } else if (norm == L"view") {
+                viewIdx = i;
+            }
         }
-        if (NormalizeMenuLabel(text.c_str()) == L"refresh") {
-            refreshIdx = i;
-            refreshRawText = text;
-            break;
+        if (anchorIdx < 0) {
+            anchorIdx = groupByIdx >= 0 ? groupByIdx : (sortByIdx >= 0 ? sortByIdx : viewIdx);
+        }
+        if (refreshIdx < 0) {
+            int classicCount = GetMenuItemCount(classicMenu);
+            for (int i = 0; i < classicCount; ++i) {
+                if (!GetMenuItemText(classicMenu, static_cast<UINT>(i), text)) {
+                    continue;
+                }
+                if (NormalizeMenuLabel(text.c_str()) == L"refresh") {
+                    refreshIdx = i;
+                    break;
+                }
+            }
         }
     }
 
-    if (refreshIdx < 0) {
+    if (anchorIdx < 0 || refreshIdx < 0) {
+        return;
+    }
+
+    std::wstring refreshRawText;
+    if (!GetMenuItemText(classicMenu, static_cast<UINT>(refreshIdx), refreshRawText)) {
         return;
     }
 
@@ -143,13 +197,13 @@ static void MaybeInjectRefresh(const wchar_t* hookName, HMENU classicMenu, HMENU
     }
 }
 
-using MenuTransform_t = HMENU*(__fastcall*)(void* pThis, HMENU* outMiniMenu, HMENU classicMenu);
+using MenuTransform_t = HMENU*(*)(void* pThis, HMENU* outMiniMenu, HMENU classicMenu);
 static MenuTransform_t TryCreateMiniMenuFromClassic_Original = nullptr;
 static MenuTransform_t FilterClassicMenu_Original = nullptr;
 static MenuTransform_t TryCreateMiniMenuFromClassic_Old_Original = nullptr;
 static MenuTransform_t FilterClassicMenu_Old_Original = nullptr;
 
-static HMENU* __fastcall TryCreateMiniMenuFromClassic_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
+static HMENU* TryCreateMiniMenuFromClassic_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
     HMENU* result = TryCreateMiniMenuFromClassic_Original(pThis, outMiniMenu, classicMenu);
     if (result && *result) {
         MaybeInjectRefresh(L"TryCreateMiniMenuFromClassic", classicMenu, *result);
@@ -157,7 +211,7 @@ static HMENU* __fastcall TryCreateMiniMenuFromClassic_Hook(void* pThis, HMENU* o
     return result;
 }
 
-static HMENU* __fastcall FilterClassicMenu_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
+static HMENU* FilterClassicMenu_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
     HMENU* result = FilterClassicMenu_Original(pThis, outMiniMenu, classicMenu);
     if (result && *result) {
         MaybeInjectRefresh(L"FilterClassicMenu", classicMenu, *result);
@@ -165,7 +219,7 @@ static HMENU* __fastcall FilterClassicMenu_Hook(void* pThis, HMENU* outMiniMenu,
     return result;
 }
 
-static HMENU* __fastcall TryCreateMiniMenuFromClassic_Old_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
+static HMENU* TryCreateMiniMenuFromClassic_Old_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
     HMENU* result = TryCreateMiniMenuFromClassic_Old_Original(pThis, outMiniMenu, classicMenu);
     if (result && *result) {
         MaybeInjectRefresh(L"Old::TryCreateMiniMenuFromClassic", classicMenu, *result);
@@ -173,7 +227,7 @@ static HMENU* __fastcall TryCreateMiniMenuFromClassic_Old_Hook(void* pThis, HMEN
     return result;
 }
 
-static HMENU* __fastcall FilterClassicMenu_Old_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
+static HMENU* FilterClassicMenu_Old_Hook(void* pThis, HMENU* outMiniMenu, HMENU classicMenu) {
     HMENU* result = FilterClassicMenu_Old_Original(pThis, outMiniMenu, classicMenu);
     if (result && *result) {
         MaybeInjectRefresh(L"Old::FilterClassicMenu_Old", classicMenu, *result);
@@ -249,7 +303,4 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     return HookFileExplorerSymbols(module);
-}
-
-void Wh_ModUninit() {
 }
