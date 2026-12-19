@@ -21073,6 +21073,8 @@ struct StatusWindow {
 // the unloading thread read them.
 SRWLOCK g_statusLock = SRWLOCK_INIT;
 std::vector<std::shared_ptr<StatusWindow>> g_statusWindows;
+// Its size, read without the lock: outside Explorer it stays 0.
+std::atomic<size_t> g_statusWindowCount = 0;
 SRWLOCK g_statusSessionLock = SRWLOCK_INIT;
 // Every session thread, joined before the mod unloads.
 std::vector<HANDLE> g_statusThreads;
@@ -21143,7 +21145,7 @@ void UnparkWindow(HWND hwnd, bool& parked, POINT& home, std::optional<POINT> own
 // Where the app moves a parked window becomes where it goes back to.
 bool KeepParked(HWND hwnd, int x, int y) {
     bool kept = false;
-    if (!hwnd) {
+    if (!hwnd || g_statusWindowCount == 0) {
         return false;
     }
     // Held only briefly, and never while a lock of the app's is taken.
@@ -21931,6 +21933,7 @@ void ForgetStatusWindow(StatusWindow& window) {
     UnhookStatusWindow(window);
     AcquireSRWLockExclusive(&g_statusLock);
     std::erase_if(g_statusWindows, [&](auto& item) { return item.get() == &window; });
+    g_statusWindowCount = g_statusWindows.size();
     ReleaseSRWLockExclusive(&g_statusLock);
 }
 
@@ -22043,6 +22046,7 @@ void AttachStatusWindow(HWND hwnd, bool font = false) {
     }
     AcquireSRWLockExclusive(&g_statusLock);
     g_statusWindows.push_back(window);
+    g_statusWindowCount = g_statusWindows.size();
     ReleaseSRWLockExclusive(&g_statusLock);
     HideStatusWindow(*window);
     // Already showing an operation.
@@ -22115,6 +22119,7 @@ void DetachStatusWindows() {
     AcquireSRWLockExclusive(&g_statusLock);
     std::vector<std::shared_ptr<StatusWindow>> windows = std::move(g_statusWindows);
     g_statusWindows.clear();
+    g_statusWindowCount = 0;
     ReleaseSRWLockExclusive(&g_statusLock);
     for (auto& window : windows) {
         SetEvent(window->stop);
