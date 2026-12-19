@@ -7,7 +7,6 @@
 // @github          https://github.com/mayanksh3khar
 // @include         StartMenuExperienceHost.exe
 // @include         windhawk.exe
-// @architecture    x86-64
 // @compilerOptions -lbcrypt -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN
 // @license         GPL-3.0-or-later
 // ==/WindhawkMod==
@@ -8716,6 +8715,20 @@ static fire_and_forget UpdateVolume(std::shared_ptr<MusicView> view) {
     view->busy=false;
 }
 
+struct PlayerWindow { std::wstring source; HWND window = nullptr; };
+
+static BOOL CALLBACK FindPlayerWindowProc(HWND window, LPARAM data) {
+    if (!IsAppWindow(window)) return TRUE;
+    auto& player = *reinterpret_cast<PlayerWindow*>(data);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window,&pid);
+    std::wstring appId, path;
+    WindowIdentity(window,appId,path);
+    if (_wcsicmp(appId.c_str(),player.source.c_str()) && !MatchesPlayer(pid,player.source)) return TRUE;
+    player.window=window;
+    return FALSE;
+}
+
 static void OpenPlayer(std::wstring source) {
     if (source.empty()) return;
     HWND start = GetForegroundWindow();
@@ -8725,19 +8738,8 @@ static void OpenPlayer(std::wstring source) {
                GetWindowThreadProcessId(start,&pid) && pid == GetCurrentProcessId();
     };
     winrt::init_apartment(winrt::apartment_type::single_threaded);
-    struct PlayerWindow { std::wstring source; HWND window = nullptr; } player{source};
-    auto findPlayer = [](HWND window, LPARAM data)->BOOL {
-        if (!IsAppWindow(window)) return TRUE;
-        auto& player = *reinterpret_cast<PlayerWindow*>(data);
-        DWORD pid = 0;
-        GetWindowThreadProcessId(window,&pid);
-        std::wstring appId, path;
-        WindowIdentity(window,appId,path);
-        if (_wcsicmp(appId.c_str(),player.source.c_str()) && !MatchesPlayer(pid,player.source)) return TRUE;
-        player.window=window;
-        return FALSE;
-    };
-    EnumWindows(findPlayer,reinterpret_cast<LPARAM>(&player));
+    PlayerWindow player{source};
+    EnumWindows(FindPlayerWindowProc, reinterpret_cast<LPARAM>(&player));
     if (player.window) {
         RequestForeground(player.window);
     } else {
@@ -8765,7 +8767,7 @@ static void OpenPlayer(std::wstring source) {
             for (int i=0; i<12 && !g_stop && startStillActive(); ++i) {
                 Sleep(100);
                 if (g_stop || !startStillActive()) break;
-                EnumWindows(findPlayer,reinterpret_cast<LPARAM>(&player));
+                EnumWindows(FindPlayerWindowProc, reinterpret_cast<LPARAM>(&player));
                 if (player.window && !g_stop && startStillActive()) {
                     RequestForeground(player.window);
                     break;
@@ -10476,16 +10478,18 @@ static void PickerWorker() {
     CoUninitialize();
 }
 
+static BOOL CALLBACK ClosePickerWindowProc(HWND window, LPARAM) {
+    wchar_t name[32]{};
+    GetClassNameW(window,name,ARRAYSIZE(name));
+    if (wcscmp(name,L"#32770") == 0) PostMessageW(window,WM_CLOSE,0,0);
+    return TRUE;
+}
+
 static void StopPicker() {
     stopPicker = true;
     if (pickerStop) SetEvent(pickerStop.get());
     while (pickerThreadId.load()) {
-        EnumThreadWindows(pickerThreadId.load(), [](HWND window, LPARAM) -> BOOL {
-            wchar_t name[32]{};
-            GetClassNameW(window,name,ARRAYSIZE(name));
-            if (wcscmp(name,L"#32770") == 0) PostMessageW(window,WM_CLOSE,0,0);
-            return TRUE;
-        }, 0);
+        EnumThreadWindows(pickerThreadId.load(), ClosePickerWindowProc, 0);
         Sleep(50);
     }
     JoinWorker(pickerThread);
@@ -11254,6 +11258,17 @@ static void SelectOutput(std::wstring const& id) {
     for (auto role : {eConsole,eMultimedia,eCommunications})
         check_hresult(policy->SetDefaultEndpoint(id.c_str(),role));
 }
+struct MixerWindowSearch { DWORD pid; HWND window; };
+
+static BOOL CALLBACK FindMixerWindowProc(HWND hwnd, LPARAM data) {
+    auto& target=*reinterpret_cast<MixerWindowSearch*>(data);
+    DWORD owner=0;
+    GetWindowThreadProcessId(hwnd,&owner);
+    if (owner!=target.pid || !IsWindowVisible(hwnd) || GetWindow(hwnd,GW_OWNER)) return TRUE;
+    target.window=hwnd;
+    return FALSE;
+}
+
 static void Identify(Channel& c,DWORD pid,std::vector<Channel> const& previous) {
     for (auto& old:previous) if (old.key==c.key) {
         c.label=old.label; c.path=old.path; c.icon=old.icon;
@@ -11262,15 +11277,8 @@ static void Identify(Channel& c,DWORD pid,std::vector<Channel> const& previous) 
     c.label=pid ? L"App "+std::to_wstring(pid) : L"System sounds";
     if (!pid) return;
     // Prefer the packaged app or window artwork over a generic host executable.
-    struct Search { DWORD pid; HWND window; } search{pid,nullptr};
-    EnumWindows([](HWND hwnd,LPARAM data)->BOOL {
-        auto& target=*reinterpret_cast<Search*>(data);
-        DWORD owner=0;
-        GetWindowThreadProcessId(hwnd,&owner);
-        if (owner!=target.pid || !IsWindowVisible(hwnd) || GetWindow(hwnd,GW_OWNER)) return TRUE;
-        target.window=hwnd;
-        return FALSE;
-    },reinterpret_cast<LPARAM>(&search));
+    MixerWindowSearch search{pid, nullptr};
+    EnumWindows(FindMixerWindowProc, reinterpret_cast<LPARAM>(&search));
     AppInfo app;
     if (search.window) WindowIdentity(search.window,app.aumid,app.exe);
     if (app.exe.empty() || app.aumid.empty()) {
@@ -13232,7 +13240,7 @@ static bool IsStartHostProcess() {
 static bool g_isToolModProcessLauncher = false;
 static HANDLE g_toolModProcessMutex = nullptr;
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     sysstats::LoadSettings();
     if (!sysstats::Start(false)) return FALSE;
     wallpaper::stopPicker = false;
@@ -13252,11 +13260,11 @@ static BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-static void WhTool_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     sysstats::LoadSettings();
 }
 
-static void WhTool_ModUninit() {
+void WhTool_ModUninit() {
     wallpaper::StopPicker();
     sysstats::Stop();
 }
