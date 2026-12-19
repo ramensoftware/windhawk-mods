@@ -21095,12 +21095,46 @@ void ParkWindow(HWND hwnd, bool& parked, POINT& home) {
     SetWindowPos(hwnd, nullptr, kParkedPosition, kParkedPosition, 0, 0, kParkFlags);
 }
 
-void UnparkWindow(HWND hwnd, bool& parked, POINT& home) {
+// A place on a monitor: one the app computed from the parked window, or
+// an owned window created over its parked owner, is still off-screen. It
+// then moves with its owner's place, or is centered on its owner's monitor.
+POINT OnMonitor(HWND hwnd, POINT at, std::optional<POINT> ownerHome) {
+    RECT rect;
+    if (!GetWindowRect(hwnd, &rect)) {
+        return at;
+    }
+    LONG width = rect.right - rect.left;
+    LONG height = rect.bottom - rect.top;
+    auto visible = [&](POINT point) {
+        RECT place{point.x, point.y, point.x + width, point.y + height};
+        return MonitorFromRect(&place, MONITOR_DEFAULTTONULL) != nullptr;
+    };
+    if (visible(at)) {
+        return at;
+    }
+    if (ownerHome) {
+        POINT shifted{at.x - kParkedPosition + ownerHome->x, at.y - kParkedPosition + ownerHome->y};
+        if (visible(shifted)) {
+            return shifted;
+        }
+    }
+    POINT anchor = ownerHome ? *ownerHome : POINT{0, 0};
+    MONITORINFO info{sizeof(info)};
+    if (!GetMonitorInfoW(MonitorFromPoint(anchor, MONITOR_DEFAULTTOPRIMARY), &info)) {
+        return at;
+    }
+    RECT const& work = info.rcWork;
+    return {work.left + std::max<LONG>(0, (work.right - work.left - width) / 2),
+            work.top + std::max<LONG>(0, (work.bottom - work.top - height) / 2)};
+}
+
+void UnparkWindow(HWND hwnd, bool& parked, POINT& home, std::optional<POINT> ownerHome = std::nullopt) {
     AcquireSRWLockExclusive(&g_statusLock);
     bool was = std::exchange(parked, false);
     POINT at = home;
     ReleaseSRWLockExclusive(&g_statusLock);
     if (was) {
+        at = OnMonitor(hwnd, at, ownerHome);
         OwnWindowChange own;
         SetWindowPos(hwnd, nullptr, at.x, at.y, 0, 0, kParkFlags);
     }
@@ -21109,9 +21143,11 @@ void UnparkWindow(HWND hwnd, bool& parked, POINT& home) {
 // Where the app moves a parked window becomes where it goes back to.
 bool KeepParked(HWND hwnd, int x, int y) {
     bool kept = false;
-    if (!hwnd || !TryAcquireSRWLockExclusive(&g_statusLock)) {
+    if (!hwnd) {
         return false;
     }
+    // Held only briefly, and never while a lock of the app's is taken.
+    AcquireSRWLockExclusive(&g_statusLock);
     for (auto& window : g_statusWindows) {
         if (window->hwnd == hwnd && window->parked) {
             window->home = {x, y};
@@ -21147,7 +21183,7 @@ void UnhideStatusWindow(StatusWindow& window) {
         return;
     }
     window.hidden = false;
-    UnparkWindow(window.hwnd, window.parked, window.home);
+    UnparkWindow(window.hwnd, window.parked, window.home, std::nullopt);
     OwnSetExStyle(window.hwnd, window.exStyle);
     RedrawWindow(window.hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
     // A visible window doesn't get its taskbar button back from the style.
@@ -21168,17 +21204,19 @@ void HideConflictsWindow(StatusWindow& window, HWND conflicts) {
                       window.conflictsExStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT |
                           WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
     OwnSetLayeredWindowAttributes(conflicts, 0, 0, LWA_ALPHA);
-    window.conflicts = conflicts;
     // A new window each time: the last one's place doesn't carry over.
     AcquireSRWLockExclusive(&g_statusLock);
     window.conflictsParked = false;
     ReleaseSRWLockExclusive(&g_statusLock);
-    ParkWindow(conflicts, window.conflictsParked, window.conflictsHome);
+    window.conflicts = conflicts;
 }
 
 void UnhideConflictsWindow(StatusWindow& window) {
     if (HWND conflicts = window.conflicts.load()) {
-        UnparkWindow(conflicts, window.conflictsParked, window.conflictsHome);
+        AcquireSRWLockExclusive(&g_statusLock);
+        POINT ownerHome = window.home;
+        ReleaseSRWLockExclusive(&g_statusLock);
+        UnparkWindow(conflicts, window.conflictsParked, window.conflictsHome, ownerHome);
         window.conflicts = nullptr;
         OwnSetExStyle(conflicts, window.conflictsExStyle);
         RedrawWindow(conflicts, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
@@ -21976,6 +22014,9 @@ LRESULT CALLBACK StatusWindowMessageProc(int code, WPARAM wParam, LPARAM lParam)
                    ConflictsWindowOwner(message->hwnd, GetWindow(message->hwnd, GW_OWNER))) {
         if (!shown && owner->conflicts == message->hwnd) {
             owner->conflicts = nullptr;
+        } else if (shown && owner->conflicts == message->hwnd && !owner->classic) {
+            // After the show: a position it carried is applied by then.
+            ParkWindow(message->hwnd, owner->conflictsParked, owner->conflictsHome);
         }
     }
     g_activeCalls--;
@@ -22290,12 +22331,11 @@ SRWLOCK g_folderLock = SRWLOCK_INIT;
 // their threads; emptied at unload instead.
 [[clang::no_destroy]] std::optional<std::map<HWND, std::shared_ptr<FolderNative>>> g_folderWindowMap;
 
-// The attached dialogs, under g_folderLock; reset in ClientUninit.
+// The attached dialogs, under g_folderLock; made in ClientInit and reset in
+// ClientUninit. Never made here: readers hold the lock shared.
 std::map<HWND, std::shared_ptr<FolderNative>>& FolderWindows() {
-    if (!g_folderWindowMap) {
-        g_folderWindowMap.emplace();
-    }
-    return *g_folderWindowMap;
+    [[clang::no_destroy]] static std::map<HWND, std::shared_ptr<FolderNative>> none;
+    return g_folderWindowMap ? *g_folderWindowMap : none;
 }
 std::vector<HANDLE> g_folderThreads;
 std::atomic<uint32_t> g_folderSerial{0};
@@ -27505,6 +27545,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 
 BOOL ClientInit() {
     LoadClientSettings();
+    g_folderWindowMap.emplace();
     g_unloadEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_unloadEvent) {
         return FALSE;
