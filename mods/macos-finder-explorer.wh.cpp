@@ -9,7 +9,7 @@
 // @donateUrl       https://livepix.gg/kurokobr
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lhid -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid -luxtheme
+// @compilerOptions -ladvapi32 -lcomctl32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lhid -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid -luxtheme
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
@@ -75,9 +75,10 @@ Join the Discord server **Windhawk Mods by Thiago**: https://discord.gg/RVXwxDtM
   Choosing a tag every item already has takes it off. Click a tag in the
   sidebar to see its items. Windows has no tags of its own, so each tag is a
   folder of shortcuts in the mod's own storage folder, which Windhawk
-  deletes with the mod; a tag doesn't follow an item that is moved or
-  renamed afterwards. If you use the separate
-  Explorer Tags mod, turn it off, since both add a Tags submenu.
+  deletes with the mod. Each Windows account has its own tags, but other
+  accounts on the PC can open that folder, so tags aren't private. A tag
+  doesn't follow an item that is moved or renamed afterwards. If you use the
+  separate Explorer Tags mod, turn it off, since both add a Tags submenu.
 - **Blue folders** - Windows' yellow folder icon is replaced by a blue folder
   in the Finder's style, drawn by the mod (no icon pack needed). Desktop,
   Documents, Downloads, Music, Pictures and Videos get the blue folder with
@@ -225,8 +226,10 @@ Entre no servidor do Discord **Windhawk Mods by Thiago**: https://discord.gg/RVX
   têm tira a etiqueta. Clique numa etiqueta da barra lateral para ver os itens
   dela. O Windows não tem etiquetas próprias, então cada etiqueta é uma pasta
   de atalhos na pasta do próprio mod no Windhawk, que o Windhawk apaga junto
-  com o mod; a etiqueta não acompanha um item movido ou renomeado depois. Se você usa o mod Explorer Tags separado,
-  desative-o, porque os dois põem um submenu Etiquetas.
+  com o mod. Cada conta do Windows tem as suas etiquetas, mas outras contas do
+  PC podem abrir essa pasta, então as etiquetas não são privadas. A etiqueta
+  não acompanha um item movido ou renomeado depois. Se você usa o mod Explorer
+  Tags separado, desative-o, porque os dois põem um submenu Etiquetas.
 - **Pastas azuis** - o ícone amarelo de pasta do Windows vira uma pasta azul
   no estilo do Finder, desenhada pelo próprio mod (sem pacote de ícones).
   Mesa, Documentos, Downloads, Músicas, Imagens e Vídeos ganham a pasta azul
@@ -354,6 +357,7 @@ miniatura do que têm dentro.
 #include <vssym32.h>
 #include <wincodec.h>
 #include <shcore.h>
+#include <sddl.h>
 
 #include <algorithm>
 #include <atomic>
@@ -363,6 +367,7 @@ miniatura do que têm dentro.
 #include <ctime>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -7791,8 +7796,9 @@ void Hook() {
 // Tags
 //
 // The Finder's seven color tags. Windows has no tags of its own, so a tagged
-// item is a shortcut to it in a folder per color, under Tags in the mod's
-// storage folder (Wh_GetModStoragePath, removed by Windhawk with the mod): a
+// item is a shortcut to it in a folder per color, under Tags\\<account SID>
+// in the mod's storage folder (Wh_GetModStoragePath, removed by Windhawk with
+// the mod, and shared by every account on the PC): a
 // tag in the sidebar opens its folder, and the shortcuts work in any program. Items are tagged with the
 // toolbar's Tags button, the Tags submenu of the classic right-click menu
 // ("Show more options"), or by dropping them on a tag in the sidebar. The
@@ -7831,16 +7837,45 @@ PCWSTR Name(int i) {
     return Tr(kColors[i].name);
 }
 
+// The security identifier of the account File Explorer runs as.
+std::wstring UserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return {};
+    std::wstring result;
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    if (size) {
+        std::vector<BYTE> buffer(size);
+        if (GetTokenInformation(token, TokenUser, buffer.data(), size, &size)) {
+            PWSTR text = nullptr;
+            auto user = reinterpret_cast<TOKEN_USER*>(buffer.data());
+            if (ConvertSidToStringSidW(user->User.Sid, &text)) {
+                result = text;
+                LocalFree(text);
+            }
+        }
+    }
+    CloseHandle(token);
+    return result;
+}
+
 // In the mod's own storage folder, so Windhawk removes the tags with the mod.
+// The storage folder is shared by every account on the PC, so each account
+// has its own subfolder, named after its security identifier.
 std::wstring const& Root() {
     static const std::wstring root = [] {
         WCHAR storage[MAX_PATH];
         size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
-        if (!length)
+        std::wstring sid = UserSid();
+        if (!length || sid.empty())
             return std::wstring();
         // Windhawk may not have made the storage folder yet.
-        CreateDirectoryW(storage, nullptr);
-        return std::wstring(storage, length) + L"\\Tags";
+        std::wstring tags = std::wstring(storage, length);
+        CreateDirectoryW(tags.c_str(), nullptr);
+        tags += L"\\Tags";
+        CreateDirectoryW(tags.c_str(), nullptr);
+        return tags + L"\\" + sid;
     }();
     return root;
 }
@@ -13751,8 +13786,11 @@ struct Entry {
 
 // By File Explorer window. A plain map under a lock (not thread_local), so
 // nothing of the mod's is left on File Explorer's threads after it unloads.
+// It holds WinRT objects of the File Explorer windows' threads, so it isn't
+// released by the automatic destructor at process exit, when those threads
+// are gone. Emptied by Forget (Detach), then reset in Wh_ModUninit.
 std::mutex g_entriesMutex;
-std::unordered_map<HWND, Entry> g_entries;
+[[clang::no_destroy]] std::optional<std::unordered_map<HWND, Entry>> g_entries;
 
 struct Job {
     std::mutex mutex;
@@ -13784,8 +13822,10 @@ void OnDataRequested(HWND hWnd, wadt::DataRequestedEventArgs const& args) {
     std::wstring title;
     {
         std::lock_guard<std::mutex> lock(g_entriesMutex);
-        auto it = g_entries.find(hWnd);
-        if (it == g_entries.end() || it->second.paths.empty())
+        if (!g_entries)
+            return;
+        auto it = g_entries->find(hWnd);
+        if (it == g_entries->end() || it->second.paths.empty())
             return;
         paths = it->second.paths;
         title = it->second.title;
@@ -13831,7 +13871,9 @@ bool Share(HWND hWnd,
         winrt::com_ptr<IInterop> shareInterop;
         {
             std::lock_guard<std::mutex> lock(g_entriesMutex);
-            Entry& entry = g_entries[hWnd];
+            if (!g_entries)
+                g_entries.emplace();
+            Entry& entry = (*g_entries)[hWnd];
             entry.paths = std::move(paths);
             entry.title = std::move(title);
             if (!entry.manager) {
@@ -13870,11 +13912,13 @@ void Forget(HWND hWnd) {
     Entry entry;
     {
         std::lock_guard<std::mutex> lock(g_entriesMutex);
-        auto it = g_entries.find(hWnd);
-        if (it == g_entries.end())
+        if (!g_entries)
+            return;
+        auto it = g_entries->find(hWnd);
+        if (it == g_entries->end())
             return;
         entry = std::move(it->second);
-        g_entries.erase(it);
+        g_entries->erase(it);
     }
     try {
         if (entry.manager)
@@ -19533,6 +19577,11 @@ void Wh_ModUninit() {
         UnregisterClassW(kSearchClassName, GetCurrentModuleHandle());
     if (g_goToClassRegistered)
         UnregisterClassW(kGoToClassName, GetCurrentModuleHandle());
+    // Every window is detached by now, so Forget has emptied the map.
+    {
+        std::lock_guard<std::mutex> lock(FinderShareUi::g_entriesMutex);
+        FinderShareUi::g_entries.reset();
+    }
     FinderPathMenu::Uninitialize();
     QuickLook::Uninitialize();
 
