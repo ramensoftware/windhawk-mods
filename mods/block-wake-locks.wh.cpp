@@ -48,10 +48,14 @@ Common media players and screen recorders (`vlc.exe`, `mpv.exe`, `obs64.exe`)
 are excluded by default.
 
 To customize which applications are targeted, open the mod's **Advanced** tab
-in Windhawk and configure **Custom process exclusion list** (to allow specific
-apps) or **Custom process inclusion list** (to target only specific apps).
-Using Windhawk's inclusion/exclusion lists prevents the mod from loading into
-excluded processes at all.
+in Windhawk:
+
+- To let an app keep its wake locks, add it to **Custom process exclusion
+  list**.
+- To target only specific apps, enable **Ignore mod inclusion/exclusion lists**
+  and add those apps to **Custom process inclusion list**.
+
+Using these lists prevents the mod from loading into excluded processes at all.
 
 ## How it works
 
@@ -69,6 +73,9 @@ fallback to `kernel32.dll`):
 - Wake locks already held by a running app before the mod is enabled or before
   settings change will remain active until the app updates its wake lock or is
   restarted.
+- **Only on battery** and **Only when app is in background** are evaluated at
+  the moment an app requests a wake lock; a continuous lock that was already
+  granted or blocked does not change retroactively until the app updates it.
 - Kernel-level driver wake locks (such as active audio streams or hardware
   devices) are managed outside user-mode processes and are not affected by this
   mod.
