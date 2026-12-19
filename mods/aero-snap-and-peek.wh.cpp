@@ -24,7 +24,7 @@
 
 | Aero Snap | Aero Peek |
 |:---:|:---:|
-| [![Glass outline with diagonal reflections](https://raw.githubusercontent.com/stephenrblake/windows-aero-glass/013ea15999293ba9334104d97de717cbf9290b50/screenshots/aero-snap.png)](https://raw.githubusercontent.com/stephenrblake/windows-aero-glass/013ea15999293ba9334104d97de717cbf9290b50/screenshots/aero-snap.png) | [![Overlapping glass outlines on the desktop](https://raw.githubusercontent.com/stephenrblake/windows-aero-glass/49113d1c2f0b0822376daa95b07fdfed9d0fdce4/screenshots/aero-peek.png)](https://raw.githubusercontent.com/stephenrblake/windows-aero-glass/49113d1c2f0b0822376daa95b07fdfed9d0fdce4/screenshots/aero-peek.png) |
+| [![Glass outline with diagonal reflections](https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg)](https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg) | [![Overlapping glass outlines on the desktop](https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg)](https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg) |
 
 The iconic Aero Snap and Peek have returned to Windows 11!
 Faithful to the original with some tasteful edits for the modern era, this mod recreates
