@@ -6,7 +6,7 @@
 // @author          mayanksh3khar
 // @github          https://github.com/mayanksh3khar
 // @include         StartMenuExperienceHost.exe
-// @include         explorer.exe
+// @include         windhawk.exe
 // @architecture    x86-64
 // @compilerOptions -lbcrypt -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN
 // @license         GPL-3.0-or-later
@@ -71,6 +71,8 @@ Build your own Start menu layout with **20 custom widgets** and **native Windows
 - **Wallpaper** lets you browse Wallhaven or a local folder and set an image as your desktop background.
 
 ### PC performance
+
+Windhawk runs a separate helper process for PC stats and the Photos and Wallpaper folder pickers. It starts and stops with the mod.
 
 - **CPU** shows how busy your processor is.
 - **GPU** shows how busy your graphics processor is.
@@ -2353,7 +2355,7 @@ static void WireQuickLaunch(FrameworkElement const& r) {
 }
 // ===========================================================================
 // System stats (NET / RAM / CPU / GPU tiles)
-//   explorer.exe       : collector thread samples PDH / DXGI / D3DKMT and hands every
+//   Windhawk helper    : collector thread samples PDH / DXGI / D3DKMT and hands every
 //                        sample to the Start menu over a named pipe (no files)
 //   Start menu process : reads the pipe once per second and draws the tiles
 // ===========================================================================
@@ -2373,7 +2375,6 @@ static constexpr double kH = 152.0;
 
 static HANDLE g_stopEvent = nullptr;
 static HANDLE g_thread = nullptr;
-static HANDLE g_collectorMutex = nullptr;
 
 static std::wstring Lower(std::wstring s) {
     for (auto& c : s) c = (wchar_t)std::towlower(c);
@@ -2895,7 +2896,7 @@ static Stats CollectorSample(Config const& cfg) {
 }
 
 // ---------------------------------------------------------------------------
-// Session pipe: Start requests one sample from Explorer per visible tick.
+// Session pipe: Start requests one sample from the helper per visible tick.
 // ---------------------------------------------------------------------------
 
 static std::wstring StatsPipeName() {
@@ -3535,7 +3536,7 @@ static std::shared_ptr<UiFrame> BuildFrame(bool ok, Stats const& s, History& h, 
     return f;
 }
 
-// used when the collector in explorer.exe is not reachable: RAM and CPU can be read in-process
+// used when the collector in the helper is not reachable: RAM and CPU can be read in-process
 static Stats LocalFallback() {
     Stats s;
     MEMORYSTATUSEX ms = {};
@@ -3584,7 +3585,7 @@ static DWORD WINAPI UiWorker(LPVOID) {
                     ULONGLONG t = GetTickCount64();
                     if (lastOpenLog == 0 || t - lastOpenLog > 30000) {
                         lastOpenLog = t;
-                        Wh_Log(L"Cannot open the stats pipe (error %lu). Is the collector running in explorer.exe?",
+                        Wh_Log(L"Cannot open the stats pipe (error %lu). Is the Windhawk helper running?",
                                GetLastError());
                     }
                 }
@@ -3615,7 +3616,7 @@ static DWORD WINAPI UiWorker(LPVOID) {
             }
 
             ULONGLONG now = GetTickCount64();
-            // Limit each reader to one outstanding byte, even if Explorer is busy.
+            // Limit each reader to one outstanding byte, even if the helper is busy.
             if (pipe != INVALID_HANDLE_VALUE && requestTime && now - requestTime >= 10000) {
                 CloseHandle(pipe);
                 pipe = INVALID_HANDLE_VALUE;
@@ -3668,23 +3669,8 @@ static void WireGpu(FrameworkElement const& r) {
 
 // ---- lifecycle ----
 
-static bool AcquireCollectorRole() {
-    g_collectorMutex = CreateMutexW(nullptr, FALSE, L"Local\\StartMenuWidgetsStatsCollector");
-    if (!g_collectorMutex) return false;
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_collectorMutex);
-        g_collectorMutex = nullptr;
-        return false;
-    }
-    return true;
-}
-
 static void Stop();
 static bool Start(bool isUi) {
-    if (!isUi && !AcquireCollectorRole()) {
-        Wh_Log(L"Another stats collector is already running");
-        return true;
-    }
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (isUi) g_demandChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (g_stopEvent && (!isUi || g_demandChanged))
@@ -3707,10 +3693,6 @@ static void Stop() {
     if (g_demandChanged) {
         CloseHandle(g_demandChanged);
         g_demandChanged = nullptr;
-    }
-    if (g_collectorMutex) {
-        CloseHandle(g_collectorMutex);
-        g_collectorMutex = nullptr;
     }
 }
 
@@ -10433,10 +10415,16 @@ static bool ChooseFolder(std::wstring current, bool photos) {
     return true;
 }
 
-// Explorer owns the shell dialog. Scope both directions to this shell session.
+// Publish the helper PID only after the dialog thread is ready. Include it
+// in the event names so stale handles cannot target a restarted helper.
+static std::wstring PickerPidKey() {
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    return L"pickerPid_" + std::to_wstring(session);
+}
 static winrt::handle pickerStop;
-static std::wstring PickerName(bool photos, bool result) {
-    return std::wstring(L"Local\\StartMenuWidgets.Picker") +
+static std::wstring PickerName(DWORD pid, bool photos, bool result) {
+    return std::wstring(L"Local\\StartMenuWidgets.Picker.") + std::to_wstring(pid) +
            (photos ? L".Photos" : L".Wallpaper") + (result ? L".Done" : L".Open");
 }
 
@@ -10449,10 +10437,11 @@ static void PickerWorker() {
     PSECURITY_DESCRIPTOR sd = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return;
     SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    const DWORD pid = GetCurrentProcessId();
     winrt::handle requests[2], results[2];
     for (int i = 0; i < 2; ++i) {
-        requests[i].attach(CreateEventW(&sa, FALSE, FALSE, PickerName(i,false).c_str()));
-        results[i].attach(CreateEventW(&sa, FALSE, FALSE, PickerName(i,true).c_str()));
+        requests[i].attach(CreateEventW(&sa, FALSE, FALSE, PickerName(pid,i,false).c_str()));
+        results[i].attach(CreateEventW(&sa, FALSE, FALSE, PickerName(pid,i,true).c_str()));
     }
     LocalFree(sd);
     if (!requests[0] || !requests[1] || !results[0] || !results[1]) {
@@ -10460,6 +10449,12 @@ static void PickerWorker() {
         return;
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return;
+    const auto pidKey = PickerPidKey();
+    if (!Wh_SetIntValue(pidKey.c_str(), static_cast<int>(pid))) {
+        Wh_Log(L"Cannot publish folder picker PID");
+        CoUninitialize();
+        return;
+    }
     pickerThreadId = GetCurrentThreadId();
     HANDLE waits[] = {pickerStop.get(), requests[0].get(), requests[1].get()};
     while (!stopPicker) {
@@ -10476,6 +10471,7 @@ static void PickerWorker() {
             Wh_Log(L"Folder picker failed: %08X", static_cast<unsigned>(to_hresult().value));
         }
     }
+    Wh_DeleteValue(pidKey.c_str());
     pickerThreadId = 0;
     CoUninitialize();
 }
@@ -10512,15 +10508,18 @@ static int PickerVersion(bool photos) {
 }
 
 static void OpenFolderPicker(bool photos=false) {
-    DWORD explorer = 0;
-    GetWindowThreadProcessId(GetShellWindow(), &explorer);
-    winrt::handle request{OpenEventW(EVENT_MODIFY_STATE, FALSE, PickerName(photos,false).c_str())};
-    winrt::handle result{OpenEventW(SYNCHRONIZE, FALSE, PickerName(photos,true).c_str())};
+    DWORD pid = static_cast<DWORD>(Wh_GetIntValue(PickerPidKey().c_str(), 0));
+    if (!pid) {
+        Wh_Log(L"Folder picker helper is not ready");
+        return;
+    }
+    winrt::handle request{OpenEventW(EVENT_MODIFY_STATE, FALSE, PickerName(pid,photos,false).c_str())};
+    winrt::handle result{OpenEventW(SYNCHRONIZE, FALSE, PickerName(pid,photos,true).c_str())};
     if (!request || !result) {
         Wh_Log(L"Folder picker unavailable (error %lu)", GetLastError());
         return;
     }
-    if (explorer) AllowSetForegroundWindow(explorer);
+    AllowSetForegroundWindow(pid);
     std::lock_guard guard(pickerLock);
     WaitForSingleObject(result.get(), 0);  // consume any stale completion
     if (Wh_SetIntValue(photos ? L"photosPickerRequest" : L"wallpaperPickerRequest", static_cast<int>(GetTickCount())) &&
@@ -13228,25 +13227,121 @@ static bool IsStartHostProcess() {
     return _wcsicmp(name, L"StartMenuExperienceHost.exe") == 0;
 }
 
-BOOL Wh_ModInit() {
-    g_stop=false;
-    g_qlStop=false;
-    wallpaper::stopPicker=false;
-    lyrics::stopping=false;
-    g_isStartHost = IsStartHostProcess();
-    sysstats::LoadSettings();
+// Windhawk's tool-mod pattern for 1.x and the compatible 2.x host:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+static bool g_isToolModProcessLauncher = false;
+static HANDLE g_toolModProcessMutex = nullptr;
 
-    if (!g_isStartHost) {
-        // Explorer hosts the stats collector and the wallpaper folder dialog.
-        Wh_Log(L"Init in explorer.exe (stats collector)");
-        if (!sysstats::Start(false)) return FALSE;
-        if (sysstats::g_collectorMutex) {
-            wallpaper::pickerStop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-            if (wallpaper::pickerStop) wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
+static BOOL WhTool_ModInit() {
+    sysstats::LoadSettings();
+    if (!sysstats::Start(false)) return FALSE;
+    wallpaper::stopPicker = false;
+    wallpaper::pickerStop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!wallpaper::pickerStop) {
+        sysstats::Stop();
+        return FALSE;
+    }
+    try {
+        wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
+    } catch (...) {
+        wallpaper::pickerStop.close();
+        sysstats::Stop();
+        return FALSE;
+    }
+    Wh_Log(L"Started stats and folder picker helper (PID %lu)", GetCurrentProcessId());
+    return TRUE;
+}
+
+static void WhTool_ModSettingsChanged() {
+    sysstats::LoadSettings();
+}
+
+static void WhTool_ModUninit() {
+    wallpaper::StopPicker();
+    sysstats::Stop();
+}
+
+static void WINAPI ToolEntryPoint() {
+    // The two worker threads keep this dedicated process alive.
+    ExitThread(0);
+}
+
+static BOOL InitToolOrLauncher() {
+    DWORD session = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &session) || !session) return FALSE;
+    int argc = 0;
+    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return FALSE;
+    bool service = false, tool = false, ours = false;
+    for (int i = 1; i < argc; ++i) {
+        if (!wcscmp(argv[i], L"-service") || !wcscmp(argv[i], L"-service-start") ||
+            !wcscmp(argv[i], L"-service-stop")) service = true;
+        if (!tool && !wcscmp(argv[i], L"-tool-mod")) {
+            tool = true;
+            ours = i + 1 < argc && !wcscmp(argv[i + 1], WH_MOD_ID);
         }
+    }
+    LocalFree(argv);
+    if (service || (tool && !ours)) return FALSE;
+    if (!tool) {
+        g_isToolModProcessLauncher = true;
         return TRUE;
     }
 
+    // Keep the single-instance handle until process exit, including during teardown.
+    g_toolModProcessMutex = CreateMutexW(nullptr, FALSE, L"windhawk-tool-mod_" WH_MOD_ID);
+    if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) ExitProcess(1);
+
+    auto base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
+    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    auto entry = base + nt->OptionalHeader.AddressOfEntryPoint;
+    if (!Wh_SetFunctionHook(entry, reinterpret_cast<void*>(ToolEntryPoint), nullptr) ||
+        !WhTool_ModInit()) {
+        Wh_Log(L"Failed to initialize the Start Menu Widgets helper");
+        ExitProcess(1);
+    }
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) return;
+    wchar_t path[MAX_PATH];
+    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (!length || length >= ARRAYSIZE(path)) return;
+    std::wstring command = std::wstring(L"\"") + path + L"\" -tool-mod \"" WH_MOD_ID L"\"";
+
+    HMODULE kernel = GetModuleHandleW(L"kernelbase.dll");
+    if (!kernel) kernel = GetModuleHandleW(L"kernel32.dll");
+    using CreateProcessInternal = BOOL(WINAPI*)(
+        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
+        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
+    auto launch = kernel ? reinterpret_cast<CreateProcessInternal>(
+        GetProcAddress(kernel, "CreateProcessInternalW")) : nullptr;
+    if (!launch) {
+        Wh_Log(L"Cannot locate CreateProcessInternalW");
+        return;
+    }
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi{};
+    if (!launch(nullptr, path, command.data(), nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"Cannot start the widget helper (error %lu)", GetLastError());
+        return;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
+BOOL Wh_ModInit() {
+    g_isStartHost = IsStartHostProcess();
+    if (!g_isStartHost) return InitToolOrLauncher();
+    g_stop=false;
+    g_qlStop=false;
+    lyrics::stopping=false;
+    sysstats::LoadSettings();
     Wh_Log(L"Init in the Start menu process");
     g_smoothAnimation = Wh_GetIntSetting(L"smoothAnimation") != 0;
     weatherw::LoadSettings();
@@ -13262,19 +13357,22 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    sysstats::LoadSettings();
-    if (g_isStartHost) {
-        g_smoothAnimation = Wh_GetIntSetting(L"smoothAnimation") != 0;
-        lyrics::LoadSettings();
-        weatherw::SettingsChanged();
+    if (g_isToolModProcessLauncher) return;
+    if (!g_isStartHost) {
+        WhTool_ModSettingsChanged();
+        return;
     }
+    sysstats::LoadSettings();
+    g_smoothAnimation = Wh_GetIntSetting(L"smoothAnimation") != 0;
+    lyrics::LoadSettings();
+    weatherw::SettingsChanged();
 }
 
 void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) return;
     if (!g_isStartHost) {
-        wallpaper::StopPicker();
-        sysstats::Stop();
-        return;
+        WhTool_ModUninit();
+        ExitProcess(0);
     }
     { std::lock_guard lock(g_qlWaitMu); g_qlStop = true; }
     if (g_qlWake) SetEvent(g_qlWake.get());
