@@ -1426,6 +1426,10 @@ void Overlay::UpdateOverride() {
 
 bool Overlay::Create() {
     HINSTANCE instance = GetModuleHandle(nullptr);
+    // The handle the overlay thread started with may be outdated (see Run).
+    if (HMONITOR monitor = MonitorFromRect(&m_area, MONITOR_DEFAULTTONULL)) {
+        m_monitor = monitor;
+    }
     UpdateOverride();
     m_width = m_area.right - m_area.left;
     m_height = m_area.bottom - m_area.top;
@@ -2055,6 +2059,16 @@ void Overlay::CollectBodies() {
         m_bodies.push_back({kGroundKey, nullptr, ground, true});
     }
     m_sky = m_nextSky;
+    // Snow on a window right under a taskbar at the top (snapped, say) would
+    // be hidden under the taskbar, and the window would catch everything that
+    // falls, as the taskbar did.
+    if (m_sky > m_area.top) {
+        for (Body& b : m_bodies) {
+            if (b.snowCap && b.rc.top <= m_sky) {
+                b.snowCap = false;
+            }
+        }
+    }
 }
 
 static bool Covers(const RECT& rc, const RECT& area) {
@@ -3588,6 +3602,20 @@ RunResult Overlay::Run() {
                 // Explorer restarted and took the wallpaper layer with it.
                 Wh_Log(L"The overlay window is gone");
                 return RunResult::Retry;
+            }
+
+            // Explorer resizes the wallpaper layer with the virtual screen,
+            // and Windows may move a window off a monitor that was gone for a
+            // moment: put the overlay back over its monitor, snow and all.
+            RECT rc;
+            if (GetWindowRect(m_hwnd, &rc) && !EqualRect(&rc, &m_area)) {
+                POINT origin = {m_area.left, m_area.top};
+                if (m_behind) {
+                    ScreenToClient(m_layer.parent, &origin);
+                }
+                SetWindowPos(m_hwnd, nullptr, origin.x, origin.y, m_width,
+                             m_height,
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
             }
             if (WantBehind() != m_wantBehind) {
                 Wh_Log(L"\"Where it falls\" changed");
