@@ -2,13 +2,13 @@
 // @id              screen-edge-actions
 // @name            Screen Edge Actions
 // @description     Assign mouse-wheel and middle-click actions to the edges and corners of your screens. Adjust volume, control media, navigate windows, or launch applications, folders, and shortcuts.
-// @version         1.0.0
+// @version         1.0.1
 // @author          nami
 // @github          https://github.com/nakunakumanami-design
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
-// @compilerOptions -lshell32 -lgdi32
+// @compilerOptions -lshell32 -lole32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -35,10 +35,8 @@ Adjust volume, control media, navigate windows, or launch applications, folders,
       #! $max: 300
     - RequireCtrl: false
       $name: Require Ctrl to trigger
-    - ShowFeedback: false
-      $name: Show action labels
   $name: General
-  $description: Sensitivity and feedback options
+  $description: Edge sensitivity and activation
 - TopLeft:
     - Up: none
       $name: Wheel up
@@ -544,6 +542,9 @@ Adjust volume, control media, navigate windows, or launch applications, folders,
 #include <array>
 #include <string>
 #include <shellapi.h>
+#include <objbase.h>
+#include <memory>
+#include <new>
 
 namespace {
 
@@ -557,7 +558,6 @@ struct Configuration {
     int edgeWidth = 12;
     int cornerSize = 64;
     bool requireCtrl = false;
-    bool showFeedback = false;
     std::array<Action, ZoneCount> wheelUp{};
     std::array<Action, ZoneCount> wheelDown{};
     std::array<Action, ZoneCount> middle{};
@@ -569,14 +569,19 @@ Configuration g_config;
 HANDLE g_thread = nullptr;
 HANDLE g_ready = nullptr;
 DWORD g_threadId = 0;
+HANDLE g_launcherThread = nullptr;
+HANDLE g_launcherReady = nullptr;
+DWORD g_launcherThreadId = 0;
+bool g_launcherInitialized = false;
 HHOOK g_hook = nullptr;
 bool g_hookInstalled = false;
-HWND g_feedbackWindow = nullptr;
-constexpr UINT_PTR kFeedbackTimer = 711;
-constexpr UINT kFeedbackMessage = WM_APP + 175;
-POINT g_lastTriggerPoint{};
 bool g_swallowMiddleUp = false;
 constexpr UINT kLaunchMessage = WM_APP + 174;
+constexpr UINT kReloadSettingsMessage = WM_APP + 176;
+struct LaunchRequest {
+    std::wstring target;
+    std::wstring args;
+};
 
 
 std::wstring ReadText(const std::wstring& name) {
@@ -612,7 +617,6 @@ void LoadSettings() {
     g_config.edgeWidth = clamp(Wh_GetIntSetting(L"General.EdgeWidth"), 1, 100);
     g_config.cornerSize = clamp(Wh_GetIntSetting(L"General.CornerSize"), 1, 300);
     g_config.requireCtrl = Wh_GetIntSetting(L"General.RequireCtrl") != 0;
-    g_config.showFeedback = Wh_GetIntSetting(L"General.ShowFeedback") != 0;
     constexpr PCWSTR names[ZoneCount] = {
         L"TopLeft", L"TopEdge", L"TopRight", L"LeftEdge",
         L"RightEdge", L"BottomLeft", L"BottomEdge", L"BottomRight"
@@ -713,47 +717,42 @@ std::wstring ExpandEnv(const std::wstring& value) {
     return expanded;
 }
 
-void LaunchTarget(Zone zone) {
-    const std::wstring target = ExpandEnv(g_config.targets[zone]);
-    const std::wstring args = ExpandEnv(g_config.arguments[zone]);
-    if (target.empty()) {
-        Wh_Log(L"Screen Edge Actions: launch target not configured for zone %d", zone);
-        return;
-    }
+void LaunchTarget(const std::wstring& rawTarget, const std::wstring& rawArgs) {
+    const std::wstring target = ExpandEnv(rawTarget);
+    const std::wstring args = ExpandEnv(rawArgs);
+    if (target.empty()) return;
     HINSTANCE result = ShellExecuteW(nullptr, L"open", target.c_str(),
                                      args.empty() ? nullptr : args.c_str(),
                                      nullptr, SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(result) <= 32) {
-        Wh_Log(L"Screen Edge Actions: unable to open target (zone %d, code %lld)",
-               zone, static_cast<long long>(reinterpret_cast<INT_PTR>(result)));
+        Wh_Log(L"Screen Edge Actions: unable to open target (code %lld)",
+               static_cast<long long>(reinterpret_cast<INT_PTR>(result)));
     }
 }
 
-PCWSTR ZoneName(Zone zone) {
-    constexpr PCWSTR names[ZoneCount] = {
-        L"Top-left", L"Top", L"Top-right", L"Left", L"Right",
-        L"Bottom-left", L"Bottom", L"Bottom-right"
-    };
-    return zone < ZoneCount ? names[zone] : L"Unknown";
-}
-
-PCWSTR ActionName(Action action) {
-    switch (action) {
-    case Action::VolumeUp: return L"Volume up";
-    case Action::VolumeDown: return L"Volume down";
-    case Action::Mute: return L"Mute / unmute";
-    case Action::PlayPause: return L"Play / pause";
-    case Action::Next: return L"Next track";
-    case Action::Previous: return L"Previous track";
-    case Action::DesktopLeft: return L"Desktop left";
-    case Action::DesktopRight: return L"Desktop right";
-    case Action::TabPrevious: return L"Previous tab";
-    case Action::TabNext: return L"Next tab";
-    case Action::PageUp: return L"Page up";
-    case Action::PageDown: return L"Page down";
-    case Action::Launch: return L"Open target";
-    default: return L"Disabled";
+DWORD WINAPI LauncherThread(LPVOID) {
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED |
+                                         COINIT_DISABLE_OLE1DDE);
+    MSG msg{};
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    g_launcherInitialized = SUCCEEDED(hr);
+    if (g_launcherReady) SetEvent(g_launcherReady);
+    // ShellExecute supports a limited set of operations even without COM, but
+    // avoid using it in a partially initialized launcher.
+    if (FAILED(hr)) {
+        Wh_Log(L"Screen Edge Actions: launcher COM initialization failed (0x%08lx)",
+               static_cast<unsigned long>(hr));
+        return 1;
     }
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kLaunchMessage) {
+            std::unique_ptr<LaunchRequest> request(
+                reinterpret_cast<LaunchRequest*>(msg.lParam));
+            if (request) LaunchTarget(request->target, request->args);
+        }
+    }
+    CoUninitialize();
+    return 0;
 }
 
 Action AssignedAction(Zone zone, bool wheel, bool up) {
@@ -780,51 +779,20 @@ bool DoAction(Zone zone, Action action) {
     case Action::TabNext: return SendChord(VK_CONTROL, VK_TAB, false);
     case Action::PageUp: return SendMediaKey(VK_PRIOR);
     case Action::PageDown: return SendMediaKey(VK_NEXT);
-    case Action::Launch:
-        if (g_config.targets[zone].empty()) return false;
-        return PostThreadMessageW(g_threadId, kLaunchMessage,
-                                  static_cast<WPARAM>(zone), 0) != FALSE;
+    case Action::Launch: {
+        if (g_config.targets[zone].empty() || !g_launcherThread) return false;
+        auto request = std::unique_ptr<LaunchRequest>(new (std::nothrow)
+            LaunchRequest{g_config.targets[zone], g_config.arguments[zone]});
+        if (!request) return false;
+        if (!PostThreadMessageW(g_launcherThreadId, kLaunchMessage, 0,
+                                reinterpret_cast<LPARAM>(request.get()))) {
+            return false;
+        }
+        request.release();
+        return true;
+    }
     }
     return false;
-}
-
-void ShowActionFeedback(Zone zone, bool wheel, bool up, POINT pt) {
-    if (!g_feedbackWindow) return;
-    std::wstring label = ZoneName(zone);
-    label += L"  |  ";
-    if (wheel) {
-        label += up ? L"Wheel up: " : L"Wheel down: ";
-        label += ActionName(AssignedAction(zone, true, up));
-    } else {
-        label += L"Middle click: ";
-        label += ActionName(AssignedAction(zone, false, false));
-    }
-    SetWindowTextW(g_feedbackWindow, label.c_str());
-    // Keep the label entirely on the containing monitor; no focus or mouse capture.
-    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{sizeof(mi)};
-    if (!GetMonitorInfoW(mon, &mi)) return;
-    constexpr int width = 270, height = 32;
-    int x = pt.x + 18;
-    int y = pt.y + 18;
-    if (x + width > mi.rcMonitor.right) x = mi.rcMonitor.right - width;
-    if (y + height > mi.rcMonitor.bottom) y = pt.y - height - 18;
-    if (x < mi.rcMonitor.left) x = mi.rcMonitor.left;
-    if (y < mi.rcMonitor.top) y = mi.rcMonitor.top;
-    SetWindowPos(g_feedbackWindow, HWND_TOPMOST, x, y, width, height,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    KillTimer(nullptr, kFeedbackTimer);
-    SetTimer(nullptr, kFeedbackTimer, 850, nullptr);
-}
-
-void QueueFeedback(Zone zone, bool wheel, bool up, POINT pt) {
-    if (!g_config.showFeedback) return;
-    // This mouse hook runs on the same thread as the message loop; messages
-    // therefore preserve the action and placement without shared-memory races.
-    g_lastTriggerPoint = pt;
-    PostThreadMessageW(g_threadId, kFeedbackMessage,
-                       static_cast<WPARAM>(zone),
-                       static_cast<LPARAM>((wheel ? 1 : 0) | (up ? 2 : 0)));
 }
 
 LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
@@ -846,20 +814,17 @@ LRESULT CALLBACK MouseHook(int code, WPARAM wParam, LPARAM lParam) {
         return CallNextHookEx(nullptr, code, wParam, lParam);
     }
     Zone zone = WhichZone(ev->pt);
-    g_lastTriggerPoint = ev->pt;
     if (zone == ZoneCount) {
         return CallNextHookEx(nullptr, code, wParam, lParam);
     }
     if (wParam == WM_MOUSEWHEEL) {
         SHORT delta = static_cast<SHORT>(HIWORD(ev->mouseData));
         if (delta != 0 && DoAction(zone, AssignedAction(zone, true, delta > 0))) {
-            QueueFeedback(zone, true, delta > 0, ev->pt);
             return 1;
         }
     } else if (wParam == WM_MBUTTONDOWN && !g_swallowMiddleUp) {
         if (DoAction(zone, AssignedAction(zone, false, false))) {
             g_swallowMiddleUp = true;
-            QueueFeedback(zone, false, false, ev->pt);
             return 1;
         }
     }
@@ -884,45 +849,13 @@ DWORD WINAPI HookThread(LPVOID) {
         Wh_Log(L"Screen Edge Actions: SetWindowsHookEx failed: %lu", GetLastError());
         return 1;
     }
-    if (g_config.showFeedback) {
-        // Static, click-through, non-activating label. Never overlays persistently.
-        g_feedbackWindow = CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-            L"STATIC", L"", WS_POPUP | SS_CENTER | SS_CENTERIMAGE,
-            0, 0, 270, 32, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (g_feedbackWindow) {
-            SetLayeredWindowAttributes(g_feedbackWindow, 0, 222, LWA_ALPHA);
-            SendMessageW(g_feedbackWindow, WM_SETFONT,
-                         reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), FALSE);
-        }
-    }
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == kFeedbackMessage) {
-            if (msg.wParam < ZoneCount) {
-                ShowActionFeedback(static_cast<Zone>(msg.wParam),
-                                   (msg.lParam & 1) != 0, (msg.lParam & 2) != 0,
-                                   g_lastTriggerPoint);
-            }
-            continue;
-        }
-        if (msg.message == WM_TIMER && msg.wParam == kFeedbackTimer) {
-            KillTimer(nullptr, kFeedbackTimer);
-            if (g_feedbackWindow) ShowWindow(g_feedbackWindow, SW_HIDE);
-            continue;
-        }
-        if (msg.message == kLaunchMessage) {
-            if (msg.wParam < ZoneCount) {
-                LaunchTarget(static_cast<Zone>(msg.wParam));
-            }
+        if (msg.message == kReloadSettingsMessage) {
+            LoadSettings();
             continue;
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
-    }
-    KillTimer(nullptr, kFeedbackTimer);
-    if (g_feedbackWindow) {
-        DestroyWindow(g_feedbackWindow);
-        g_feedbackWindow = nullptr;
     }
     UnhookWindowsHookEx(g_hook);
     g_hook = nullptr;
@@ -933,37 +866,60 @@ DWORD WINAPI HookThread(LPVOID) {
 
 BOOL WhTool_ModInit() {
     LoadSettings();
-    g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_ready) return FALSE;
-    g_thread = CreateThread(nullptr, 0, HookThread, nullptr, 0, &g_threadId);
-    if (!g_thread) {
-        CloseHandle(g_ready);
-        g_ready = nullptr;
+    g_launcherInitialized = false;
+    g_launcherReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_launcherReady) return FALSE;
+    g_launcherThread = CreateThread(nullptr, 0, LauncherThread, nullptr, 0,
+                                    &g_launcherThreadId);
+    if (!g_launcherThread) {
+        CloseHandle(g_launcherReady);
+        g_launcherReady = nullptr;
         return FALSE;
     }
-    // Wait until the hook is registered or installation failed.
+    WaitForSingleObject(g_launcherReady, INFINITE);
+    CloseHandle(g_launcherReady);
+    g_launcherReady = nullptr;
+    if (!g_launcherInitialized) {
+        WaitForSingleObject(g_launcherThread, INFINITE);
+        CloseHandle(g_launcherThread);
+        g_launcherThread = nullptr;
+        return FALSE;
+    }
+    g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_ready) {
+        g_hookInstalled = false;
+        g_thread = CreateThread(nullptr, 0, HookThread, nullptr, 0, &g_threadId);
+    }
+    if (!g_thread) {
+        if (g_ready) CloseHandle(g_ready);
+        g_ready = nullptr;
+        PostThreadMessageW(g_launcherThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_launcherThread, INFINITE);
+        CloseHandle(g_launcherThread);
+        g_launcherThread = nullptr;
+        return FALSE;
+    }
     WaitForSingleObject(g_ready, INFINITE);
+    CloseHandle(g_ready);
+    g_ready = nullptr;
     if (!g_hookInstalled) {
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
-        CloseHandle(g_ready);
         g_thread = nullptr;
-        g_ready = nullptr;
+        PostThreadMessageW(g_launcherThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_launcherThread, INFINITE);
+        CloseHandle(g_launcherThread);
+        g_launcherThread = nullptr;
         return FALSE;
     }
-    CloseHandle(g_ready);
-    g_ready = nullptr;
     Wh_Log(L"Screen Edge Actions: mouse hook thread running");
     return TRUE;
 }
 
-#if SEA_NATIVE_TOOL
-void WhTool_ModSettingsChanged(BOOL* bReload) {
-    *bReload = TRUE; // Restart the native tool host on settings changes.
+void WhTool_ModSettingsChanged() {
+    // Executed on the host's management thread. The hook thread owns g_config.
+    if (g_thread) PostThreadMessageW(g_threadId, kReloadSettingsMessage, 0, 0);
 }
-#else
-void WhTool_ModSettingsChanged();
-#endif
 
 void WhTool_ModUninit() {
     if (g_thread) {
@@ -972,23 +928,20 @@ void WhTool_ModUninit() {
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
+    if (g_launcherThread) {
+        PostThreadMessageW(g_launcherThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_launcherThread, INFINITE);
+        CloseHandle(g_launcherThread);
+        g_launcherThread = nullptr;
+    }
     Wh_Log(L"Screen Edge Actions: stopped");
 }
-
 
 #if !SEA_NATIVE_TOOL
 // Windhawk 1.x tool launcher. Windhawk 2.x uses windhawk_tool_mod.h instead.
 // Based on Windhawk's official "Mods as tools" compatibility implementation.
 // This legacy host does not provide UIAccess for elevated-window input.
 
-void WhTool_ModSettingsChanged() {
-    // The legacy launcher calls this in the dedicated process.
-    // Reload settings and replace the hook without terminating that process.
-    WhTool_ModUninit();
-    if (!WhTool_ModInit()) {
-        Wh_Log(L"Screen Edge Actions: restart after settings change failed");
-    }
-}
 
 bool g_isToolModProcessLauncher = false;
 HANDLE g_toolModProcessMutex = nullptr;
