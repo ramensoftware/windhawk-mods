@@ -989,34 +989,23 @@ bool ReadPackedColorNames(const ImageView& image, const unsigned char* code, int
     uint32_t threshold = 0;
     int32_t offsetsDisplacement = 0;
     for (size_t i = 0; i + 10 <= kColorNameScanBytes; ++i) {
+        // The scan goes byte by byte and doesn't look at REX prefixes: a
+        // prefixed instruction matches one byte later as its unprefixed form.
+        // The table validation in the end is what rejects a wrong match.
         const unsigned char* c = code + i;
-        const bool rex = (c[0] & 0xF0) == 0x40;
-        const unsigned char* op = rex ? c + 1 : c;
-        // The scan goes byte by byte, so an instruction refused for its REX
-        // prefix is skipped whole: without the prefix, its opcode would match
-        // as a different instruction one byte later. The table validation in
-        // the end is what rejects a wrong match.
         if (!haveBias) {
-            // lea r32, [rdx + disp32]: no REX.W, no REX.X, no REX.B.
-            if (op[0] == 0x8D && (op[1] & 0xC7) == 0x82) {
-                if (rex && (c[0] & 0x0B) != 0) {
-                    ++i;
-                    continue;
-                }
-                std::memcpy(&bias, op + 2, sizeof(bias));
+            // lea r32, [rdx + disp32]
+            if (c[0] == 0x8D && (c[1] & 0xC7) == 0x82) {
+                std::memcpy(&bias, c + 2, sizeof(bias));
                 haveBias = true;
             }
         } else if (!haveThreshold) {
-            // cmp r32, imm32 (or its short form for eax), then jb. No REX.W.
+            // cmp r32, imm32 (or its short form for eax), then jb.
             const unsigned char* imm = nullptr;
-            if (op[0] == 0x81 && (op[1] & 0xF8) == 0xF8) {
-                imm = op + 2;
-            } else if (op[0] == 0x3D) {
-                imm = op + 1;
-            }
-            if (imm && rex && (c[0] & 0x08) != 0) {
-                ++i;
-                continue;
+            if (c[0] == 0x81 && (c[1] & 0xF8) == 0xF8) {
+                imm = c + 2;
+            } else if (c[0] == 0x3D) {
+                imm = c + 1;
             }
             const unsigned char* next = imm ? imm + 4 : nullptr;
             if (next && (next[0] == 0x72 || (next[0] == 0x0F && next[1] == 0x82))) {
@@ -1025,9 +1014,9 @@ bool ReadPackedColorNames(const ImageView& image, const unsigned char* code, int
             }
         } else if (!haveOffsets) {
             // movzx r32, word ptr [base + index*2 + disp32]
-            if (op[0] == 0x0F && op[1] == 0xB7 && (op[2] & 0xC7) == 0x84 &&
-                (op[3] & 0xC0) == 0x40) {
-                std::memcpy(&offsetsDisplacement, op + 4, sizeof(offsetsDisplacement));
+            if (c[0] == 0x0F && c[1] == 0xB7 && (c[2] & 0xC7) == 0x84 &&
+                (c[3] & 0xC0) == 0x40) {
+                std::memcpy(&offsetsDisplacement, c + 4, sizeof(offsetsDisplacement));
                 haveOffsets = true;
             }
         }
