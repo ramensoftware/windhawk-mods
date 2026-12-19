@@ -2288,7 +2288,13 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     glanceTimer -= dt;
                     if (glanceTimer <= 0.0f) { glanceTarget = -glanceTarget; glanceTimer = RandRange(0.7f, 1.2f); }
                     if (canCursorPanic && distCur < catchRadius) { phase = Phase::Alerted; phaseTime = 0.0f; wantAlert = true; break; }
-                    if (phaseTime >= lowWait || netflixPopcornActive || curCfg.stayUp) { doLowFirst = false; startBodyY = bodyY; targetBodyY = kYFull; phase = Phase::Emerging; phaseTime = 0.0f; }
+                    if (phaseTime >= lowWait || netflixPopcornActive || curCfg.stayUp) {
+                        doLowFirst = false;
+                        startBodyY = bodyY;
+                        targetBodyY = kYFull;
+                        phase = Phase::Emerging;
+                        phaseTime = 0.0f;
+                    }
                     break;
                 case Phase::Active: {
                     if (posY > anchorY) { posY = anchorY; fPosY = (float)posY; }
@@ -2318,7 +2324,12 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 
                     wantSuspicious = IsNearCloseCorner(cur, scale) && sleepAmt < 0.3f && dizzyTimer <= 0.0f && petAmt < 0.1f;
                     if (canCursorPanic && distCur < catchRadius) { phase = Phase::Alerted; phaseTime = 0.0f; wantAlert = true; break; }
-                    if (!netflixPopcornActive && !curCfg.stayUp && phaseTime >= watchLimit) { phase = Phase::Retreating; phaseTime = 0.0f; startBodyY = bodyY; startGripY = gripY; }
+                    if (!netflixPopcornActive && !curCfg.stayUp && phaseTime >= watchLimit) {
+                        phase = Phase::Retreating;
+                        phaseTime = 0.0f;
+                        startBodyY = bodyY;
+                        startGripY = gripY;
+                    }
                     break;
                 }
                 case Phase::Alerted:
@@ -2338,8 +2349,16 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             }
         }
 
-        if (!sp1.initialized) { sp1.baseX = (float)posX + (kCxBase - 18.0f) * scale; sp1.baseY = (float)posY + (kYFull - 26.0f) * scale; sp1.initialized = true; }
-        if (!sp2.initialized) { sp2.baseX = (float)posX + (kCxBase + 22.0f) * scale; sp2.baseY = (float)posY + (kYFull - 20.0f) * scale; sp2.initialized = true; }
+        if (!sp1.initialized) {
+            sp1.baseX = (float)posX + (kCxBase - 18.0f) * scale;
+            sp1.baseY = (float)posY + (kYFull - 26.0f) * scale;
+            sp1.initialized = true;
+        }
+        if (!sp2.initialized) {
+            sp2.baseX = (float)posX + (kCxBase + 22.0f) * scale;
+            sp2.baseY = (float)posY + (kYFull - 20.0f) * scale;
+            sp2.initialized = true;
+        }
         sp1.phase += dt; sp2.phase += dt;
         sp1.x = sp1.baseX + sinf(sp1.phase * 1.9f) * 2.0f * scale; sp1.y = sp1.baseY + cosf(sp1.phase * 1.4f) * 2.0f * scale;
         sp2.x = sp2.baseX + cosf(sp2.phase * 1.7f) * 2.2f * scale; sp2.y = sp2.baseY + sinf(sp2.phase * 2.1f) * 1.8f * scale;
@@ -2484,7 +2503,12 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         st.popcornPieceHeld = popcornHoldAmt;
         st.waveRightAmt = (welcomeWaveTimer > 0.0f) ? sinf(Clamp(welcomeWaveTimer / 1.65f, 0.0f, 1.0f) * kPi) : 0.0f;
         st.waveRightPhase = welcomeWavePhase;
-        st.mouthMode = mouthMode; st.presetId = activePreset; st.appMood = appMood; st.hat = curCfg.hat; st.cfg = curCfg; st.previewCard = curCfg.previewMode;
+        st.mouthMode = mouthMode;
+        st.presetId = activePreset;
+        st.appMood = appMood;
+        st.hat = curCfg.hat;
+        st.cfg = curCfg;
+        st.previewCard = curCfg.previewMode;
         for (int i = 0; i < 2; ++i) {
             st.lookX[i] = smoothLookX[i]; st.lookY[i] = smoothLookY[i];
             st.topLid[i] = smoothTopLid[i]; st.botLid[i] = smoothBotLid[i]; st.lidTilt[i] = smoothLidTilt[i];
@@ -2549,10 +2573,26 @@ BOOL Wh_ModInit() {
 
     g_isOwner = true;
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) { ReleaseMutex(g_mutex); CloseHandle(g_mutex); g_mutex = nullptr; g_isOwner = false; DeleteCriticalSection(&g_cfgLock); return FALSE; }
+    if (!g_stopEvent) {
+        ReleaseMutex(g_mutex);
+        CloseHandle(g_mutex);
+        g_mutex = nullptr;
+        g_isOwner = false;
+        DeleteCriticalSection(&g_cfgLock);
+        return FALSE;
+    }
 
     g_thread = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
-    if (!g_thread) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; ReleaseMutex(g_mutex); CloseHandle(g_mutex); g_mutex = nullptr; g_isOwner = false; DeleteCriticalSection(&g_cfgLock); return FALSE; }
+    if (!g_thread) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+        ReleaseMutex(g_mutex);
+        CloseHandle(g_mutex);
+        g_mutex = nullptr;
+        g_isOwner = false;
+        DeleteCriticalSection(&g_cfgLock);
+        return FALSE;
+    }
 
     return TRUE;
 }
