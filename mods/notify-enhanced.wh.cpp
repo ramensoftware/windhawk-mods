@@ -56,8 +56,12 @@ Notification Center (Win+N) keeps working as usual.
 **Appearance**
 - Follows the Windows light or dark mode automatically, or can be forced to
   either theme.
-- Frosted glass backdrop, with a solid tint fallback when Windows transparency
-  effects are turned off.
+- **Liquid Glass effect** renders real-time optical refraction of the live
+  desktop behind the island with subtle chromatic edge dispersion, Fresnel
+  specular highlights, and tactile click feedback (requires *Frosted glass* and
+  Windows transparency effects).
+- Classic frosted glass backdrop, with a solid tint fallback when Windows
+  transparency effects are turned off.
 - Adjustable size, corner radius, shoulder curve, position and colors.
 - Ambient glow (Beta) tints the notch with the dominant color of the
   notification icon.
@@ -83,6 +87,10 @@ Notification Center (Win+N) keeps working as usual.
   read-only mode and follow Windows Do Not Disturb and per-app banner settings
   (when *Compact notifications in full-screen* is enabled, notifications also
   display while Do Not Disturb is active over full-screen apps).
+- While *Liquid Glass effect* is enabled, the island uses
+  `WDA_EXCLUDEFROMCAPTURE` so it can refract the live desktop behind itself
+  without capturing itself. Because of this, the island does not appear in
+  screenshots, screen recordings, or screen sharing while Liquid Glass is active.
 - Ambient glow is in Beta. Behavior and appearance may change in future versions.
 
 ## Why Notify Enhanced is a separate mod
@@ -120,7 +128,7 @@ Notification Center (Win+N) keeps working as usual.
   - light: Light
 - liquidGlass: true
   $name: Liquid Glass effect
-  $description: Uses real-time Apple-style optical Liquid Glass with live backdrop lens refraction, RGB prism edge dispersion, Fresnel specular highlights, and fluid bounce animations.
+  $description: Uses real-time optical Liquid Glass with live desktop refraction, subtle chromatic edge dispersion, Fresnel specular highlights, and fluid bounce animations. Requires Frosted glass and Windows transparency effects; hides the island from screenshots and screen capture while active.
 - ambientMode: true
   $name: Ambient glow (Beta)
   $description: Experimental. Picks the dominant color of the notification icon and spreads a soft glow from it across the notch. Behavior may change in future versions.
@@ -129,7 +137,7 @@ Notification Center (Win+N) keeps working as usual.
   $description: Hides the native banner in the bottom-right corner so notifications only appear here. Notification Center (Win+N) is not affected.
 - glassBackdrop: true
   $name: Frosted glass
-  $description: Blurs the desktop behind the notification. Falls back to a solid tint when Windows transparency effects are off.
+  $description: Enables translucent glass effects behind the notification (live optical refraction when Liquid Glass is on, or classic desktop blur when it is off). Falls back to a solid tint when Windows transparency effects are off.
 - clickAction: open
   $name: Left-click action
   $description: What happens when you left-click the notification. Right-click and the close button always dismiss.
@@ -343,7 +351,7 @@ struct ModSettings {
     int cornerRadiusDip = 28;
     int shoulderDip = 16;
     int topOffsetDip = 10;
-    bool liquidGlass = false;
+    bool liquidGlass = true;
     bool glassBackdrop = true;
     bool ambientMode = true;
     bool hasCustomTint = false;
@@ -748,9 +756,9 @@ bool ShouldHideBannerNow() {
     // ShellExperienceHost runs in an AppContainer where foreground/fullscreen
     // checks can differ from explorer.exe.
     if (HWND marker = FindWindowW(kAliveWndClass, nullptr)) {
-        WCHAR state[16]{};
+        WCHAR state[24]{};
         if (InternalGetWindowText(marker, state, ARRAYSIZE(state)) > 0) {
-            return wcscmp(state, L"pass") != 0;
+            return wcsncmp(state, L"hide", 4) == 0;
         }
         return true;
     }
@@ -856,6 +864,29 @@ void ApplyCloak(HWND hWnd, bool cloak) {
     }
 }
 
+void CallSetWindowPosSafe(HWND hWnd, int x, int y, UINT extraFlags = 0) {
+    UINT flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | extraFlags;
+    if (g_target == TargetProcess::Explorer) {
+        flags |= SWP_ASYNCWINDOWPOS;
+    }
+    if (SetWindowPos_Original) {
+        SetWindowPos_Original(hWnd, nullptr, x, y, 0, 0, flags);
+    } else {
+        SetWindowPos(hWnd, nullptr, x, y, 0, 0, flags);
+    }
+}
+
+void RestoreToastPositionIfOffscreen(HWND hWnd) {
+    int restoreX = g_bannerLastX.load();
+    if (restoreX == INT_MIN) return;
+    RECT rc{};
+    int offX = OffscreenX();
+    if (GetWindowRect(hWnd, &rc) && rc.left >= offX - 50) {
+        ApplyCloak(hWnd, false);
+        CallSetWindowPosSafe(hWnd, restoreX, rc.top);
+    }
+}
+
 void SuppressToastWindowNow(HWND hWnd) {
     ApplyCloak(hWnd, true);
     RECT rc{};
@@ -867,13 +898,7 @@ void SuppressToastWindowNow(HWND hWnd) {
         }
         y = rc.top;
     }
-    if (SetWindowPos_Original) {
-        SetWindowPos_Original(hWnd, nullptr, offX, y, 0, 0,
-                              SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    } else {
-        SetWindowPos(hWnd, nullptr, offX, y, 0, 0,
-                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
+    CallSetWindowPosSafe(hWnd, offX, y);
 }
 
 void RefreshTrackedToasts(bool forceUncloak = false) {
@@ -895,17 +920,9 @@ void RefreshTrackedToasts(bool forceUncloak = false) {
         if (!GetWindowRect(h, &rc)) continue;
         if (hide) {
             if (rc.left < offX - 50) g_bannerLastX.store(rc.left);
-            if (SetWindowPos_Original) {
-                SetWindowPos_Original(
-                    h, nullptr, offX, rc.top, 0, 0,
-                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-            }
+            CallSetWindowPosSafe(h, offX, rc.top);
         } else if (restoreX != INT_MIN && rc.left >= offX - 50) {
-            if (SetWindowPos_Original) {
-                SetWindowPos_Original(
-                    h, nullptr, restoreX, rc.top, 0, 0,
-                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-            }
+            CallSetWindowPosSafe(h, restoreX, rc.top);
         }
     }
 }
@@ -1005,23 +1022,34 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
-    if ((uFlags & SWP_HIDEWINDOW) == 0 &&
-        IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
-        ApplyCloak(hWnd, true);
-        int offX = OffscreenX();
-        if (uFlags & SWP_NOMOVE) {
-            RECT rc{};
-            if (GetWindowRect(hWnd, &rc)) {
-                if (rc.left < offX - 50) g_bannerLastX.store(rc.left);
-                Y = rc.top;
+    if ((uFlags & SWP_HIDEWINDOW) == 0 && IsTrackedOrToastWindow(hWnd)) {
+        if (ShouldHideBannerNow()) {
+            ApplyCloak(hWnd, true);
+            int offX = OffscreenX();
+            if (uFlags & SWP_NOMOVE) {
+                RECT rc{};
+                if (GetWindowRect(hWnd, &rc)) {
+                    if (rc.left < offX - 50) g_bannerLastX.store(rc.left);
+                    Y = rc.top;
+                }
+                uFlags &= ~SWP_NOMOVE;
+            } else if (X < offX - 50) {
+                g_bannerLastX.store(X);
             }
-            uFlags &= ~SWP_NOMOVE;
-        } else if (X < offX - 50) {
-            g_bannerLastX.store(X);
+            X = offX;
+            uFlags &= ~SWP_SHOWWINDOW;
+            uFlags |= SWP_NOACTIVATE;
+        } else if (uFlags & SWP_NOMOVE) {
+            int restoreX = g_bannerLastX.load();
+            RECT rc{};
+            if (restoreX != INT_MIN && GetWindowRect(hWnd, &rc) &&
+                rc.left >= OffscreenX() - 50) {
+                ApplyCloak(hWnd, false);
+                X = restoreX;
+                Y = rc.top;
+                uFlags &= ~SWP_NOMOVE;
+            }
         }
-        X = offX;
-        uFlags &= ~SWP_SHOWWINDOW;
-        uFlags |= SWP_NOACTIVATE;
     }
     return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
@@ -1072,38 +1100,22 @@ BOOL WINAPI MoveWindow_Hook(HWND hWnd,
 }
 
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    if (nCmdShow != SW_HIDE && IsTrackedOrToastWindow(hWnd) &&
-        ShouldHideBannerNow()) {
-        ApplyCloak(hWnd, true);
-        RECT rc{};
-        int offX = OffscreenX();
-        int y = 0;
-        if (GetWindowRect(hWnd, &rc)) {
-            if (rc.left < offX - 50) g_bannerLastX.store(rc.left);
-            y = rc.top;
-        }
-        if (SetWindowPos_Original) {
-            SetWindowPos_Original(hWnd, nullptr, offX, y, 0, 0,
-                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (nCmdShow != SW_HIDE && IsTrackedOrToastWindow(hWnd)) {
+        if (ShouldHideBannerNow()) {
+            SuppressToastWindowNow(hWnd);
+        } else {
+            RestoreToastPositionIfOffscreen(hWnd);
         }
     }
     return ShowWindow_Original(hWnd, nCmdShow);
 }
 
 BOOL WINAPI ShowWindowAsync_Hook(HWND hWnd, int nCmdShow) {
-    if (nCmdShow != SW_HIDE && IsTrackedOrToastWindow(hWnd) &&
-        ShouldHideBannerNow()) {
-        ApplyCloak(hWnd, true);
-        RECT rc{};
-        int offX = OffscreenX();
-        int y = 0;
-        if (GetWindowRect(hWnd, &rc)) {
-            if (rc.left < offX - 50) g_bannerLastX.store(rc.left);
-            y = rc.top;
-        }
-        if (SetWindowPos_Original) {
-            SetWindowPos_Original(hWnd, nullptr, offX, y, 0, 0,
-                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (nCmdShow != SW_HIDE && IsTrackedOrToastWindow(hWnd)) {
+        if (ShouldHideBannerNow()) {
+            SuppressToastWindowNow(hWnd);
+        } else {
+            RestoreToastPositionIfOffscreen(hWnd);
         }
     }
     return ShowWindowAsync_Original(hWnd, nCmdShow);
@@ -1145,17 +1157,18 @@ HANDLE WINAPI CreateFileW_Hook(LPCWSTR lpFileName,
         if (len > mediaDir.size() + 4 &&
             _wcsnicmp(lpFileName, mediaDir.c_str(), mediaDir.size()) == 0) {
             const wchar_t* file = lpFileName + mediaDir.size();
-            bool markerActive = false;
+            bool shouldMute = false;
             if (HWND marker = FindWindowW(kAliveWndClass, nullptr)) {
-                WCHAR state[16]{};
-                markerActive =
-                    !(InternalGetWindowText(marker, state, ARRAYSIZE(state)) >
-                          0 &&
-                      wcscmp(state, L"pass") == 0);
+                WCHAR state[24]{};
+                if (InternalGetWindowText(marker, state, ARRAYSIZE(state)) > 0) {
+                    shouldMute = (wcsstr(state, L"+mute") != nullptr);
+                } else {
+                    shouldMute = true;
+                }
             }
             if (_wcsicmp(lpFileName + len - 4, L".wav") == 0 &&
                 !wcschr(file, L'\\') && _wcsnicmp(file, L"Alarm", 5) != 0 &&
-                _wcsnicmp(file, L"Ring", 4) != 0 && markerActive) {
+                _wcsnicmp(file, L"Ring", 4) != 0 && shouldMute) {
                 SetLastError(ERROR_FILE_NOT_FOUND);
                 return INVALID_HANDLE_VALUE;
             }
@@ -1229,21 +1242,7 @@ BOOL Init() {
     return TRUE;
 }
 
-void InitExplorerHooks() {
-    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
-                                   &SetWindowPos_Original);
-    WindhawkUtils::SetFunctionHook(DeferWindowPos, DeferWindowPos_Hook,
-                                   &DeferWindowPos_Original);
-    WindhawkUtils::SetFunctionHook(MoveWindow, MoveWindow_Hook,
-                                   &MoveWindow_Original);
-    WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook,
-                                   &ShowWindow_Original);
-    WindhawkUtils::SetFunctionHook(ShowWindowAsync, ShowWindowAsync_Hook,
-                                   &ShowWindowAsync_Original);
-    WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
-                                   DwmSetWindowAttribute_Hook,
-                                   &DwmSetWindowAttribute_Original);
-}
+
 
 }  // namespace ShellToastSuppressor
 
@@ -1264,6 +1263,7 @@ constexpr UINT_PTR TIMER_MORPH_HIDE = 4;
 constexpr UINT_PTR TIMER_CURSOR_POLL = 5;
 constexpr UINT_PTR TIMER_HOOK_REFRESH = 6;
 constexpr UINT_PTR TIMER_LIQUID_REFRACT = 7;
+constexpr UINT_PTR TIMER_MARKER_REFRESH = 8;
 
 #ifndef WDA_EXCLUDEFROMCAPTURE
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
@@ -1342,19 +1342,28 @@ std::atomic<HWND> g_markerHwnd{nullptr};
 void UpdateMarkerWindowState() {
     HWND marker = g_markerHwnd.load();
     if (!marker) return;
-    bool allow = g_hideDefaultBanner.load();
-    if (allow) {
-        QUERY_USER_NOTIFICATION_STATE st = QUNS_ACCEPTS_NOTIFICATIONS;
-        bool fullscreen = IsFullscreenActive(&st);
-        if (st == QUNS_NOT_PRESENT || st == QUNS_PRESENTATION_MODE) {
-            allow = false;
-        } else if (QuietHoursActive() && !g_bypassQuietHours.load()) {
-            allow = g_showInFullscreen.load() && fullscreen;
-        } else if (fullscreen && !g_showInFullscreen.load()) {
-            allow = false;
-        }
+
+    QUERY_USER_NOTIFICATION_STATE st = QUNS_ACCEPTS_NOTIFICATIONS;
+    bool fullscreen = IsFullscreenActive(&st);
+    bool islandActive = true;
+    if (st == QUNS_NOT_PRESENT || st == QUNS_PRESENTATION_MODE) {
+        islandActive = false;
+    } else if (QuietHoursActive() && !g_bypassQuietHours.load()) {
+        islandActive = g_showInFullscreen.load() && fullscreen;
+    } else if (fullscreen && !g_showInFullscreen.load()) {
+        islandActive = false;
     }
-    SetWindowTextW(marker, allow ? L"hide" : L"pass");
+
+    bool hideBanner = g_hideDefaultBanner.load() && islandActive;
+    bool muteNativeSound = (g_shellSoundMode.load() != 0) &&
+                           !(QuietHoursActive() && !g_bypassQuietHours.load() &&
+                             !(g_showInFullscreen.load() && fullscreen));
+
+    std::wstring state = hideBanner ? L"hide" : L"pass";
+    if (muteNativeSound) {
+        state += L"+mute";
+    }
+    SetWindowTextW(marker, state.c_str());
 }
 HANDLE g_uiThread = nullptr;
 HANDLE g_watcherThread = nullptr;
@@ -1455,17 +1464,13 @@ struct CustomSoundPlayer {
         }
     }
 
-    static std::wstring EffectiveSoundPath(const ModSettings& s) {
-        return s.customSoundPath;
-    }
-
     void PlayIfConfigured(const NotificationItem& item) {
         if (item.silentAudio || item.loopingAudio ||
             !IsAppAudioAllowed(item.aumid)) {
             return;
         }
         auto s = GetSettingsCopy();
-        std::wstring soundPath = EffectiveSoundPath(s);
+        const std::wstring& soundPath = s.customSoundPath;
         if (s.soundMode != SoundMode::CustomFile || soundPath.empty()) {
             return;
         }
@@ -2435,6 +2440,9 @@ struct NotchRenderer {
     uint8_t* bgCapBits = nullptr;
     int bgCapW = 0;
     int bgCapH = 0;
+    int lastLiquidSurfW = 0;
+    int lastLiquidSurfH = 0;
+    UINT liquidTimerIntervalMs = 0;
     std::vector<uint8_t> glassOutBuf;
 
     // Live morph tracking so liquidGlassSurface matches exact pill dimensions
@@ -2930,8 +2938,9 @@ struct NotchRenderer {
         }
     }
 
-    // Real-time SDF Optical Liquid Glass Pass (exact Volume HUD crystal glass optics
-    // + live morph dimension tracking + tactile click glass ripple)
+    // Real-time SDF optical Liquid Glass pass: captures the live desktop behind
+    // the island, applies convex-edge refraction, subtle RGB chromatic dispersion,
+    // Fresnel specular rim highlights, and tactile click ripple.
     void RenderLiquidGlassBackdrop() {
         if (phase == Phase::Hidden || !hwnd || !liquidGlassSurface) return;
         auto s = GetSettingsCopy();
@@ -2979,6 +2988,7 @@ struct NotchRenderer {
                             SRCCOPY | CAPTUREBLT);
         ReleaseDC(nullptr, screenDC);
         if (!bltOk) return;
+        GdiFlush();
 
         const size_t neededBytes = static_cast<size_t>(surfW) * surfH * 4;
         if (glassOutBuf.size() != neededBytes) {
@@ -3000,10 +3010,10 @@ struct NotchRenderer {
         const float sdfCx = (bodyLeft + bodyRight) * 0.5f;
         const float sdfCy = curFloating ? (bodyH * 0.5f) : ((bodyH - rClamped) * 0.5f);
 
-        // Exact Volume HUD crystal Liquid Glass optical parameters
+        // Optical refraction and dispersion parameters scaled to display DPI
         const float rimThick = 12.5f * scale;
         const float maxRefract = (13.5f + pressGlow * 2.5f) * scale;
-        const float dispDelta = 1.9f * scale;  // subtle optical prism, never rainbow-y
+        const float dispDelta = 1.9f * scale;  // subtle RGB chromatic edge dispersion
         const float eps = 0.75f;
         const bool darkTint = !activeTheme.isLight;
 
@@ -3076,14 +3086,14 @@ struct NotchRenderer {
                     LgSampleBGRA(bg, capW, capH, sampleX, sampleY, rC, gC, bC);
                 }
 
-                // Exact Volume HUD crystal micro-diffusion (0.82 / 0.18)
+                // Subtle 2-tap crystal micro-diffusion (0.82 / 0.18)
                 float br, bgC, bb;
                 LgSampleBGRA(bg, capW, capH, sampleX + 1.6f * scale, sampleY + 1.6f * scale, br, bgC, bb);
                 rC = rC * 0.82f + br  * 0.18f;
                 gC = gC * 0.82f + bgC * 0.18f;
                 bC = bC * 0.82f + bb  * 0.18f;
 
-                // Exact Volume HUD crystal tint curve
+                // Subtle optical glass tint for text legibility
                 if (darkTint) {
                     rC = rC * 0.80f + 16.0f;
                     gC = gC * 0.80f + 18.0f;
@@ -3100,7 +3110,7 @@ struct NotchRenderer {
                     bC = bC * (1.0f - customTintAlpha) + ctB * customTintAlpha;
                 }
 
-                // Exact Volume HUD pure white Fresnel specular highlights (zero rainbow edges!)
+                // Directional Fresnel specular rim highlights and inner glass depth
                 float dotTL = (std::max)(0.0f, nx * (-0.64f) + ny * (-0.77f));
                 float dotBR = (std::max)(0.0f, nx * ( 0.64f) + ny * ( 0.77f));
                 float rimBand = LgClampF(1.0f - depth / (2.8f * scale), 0.0f, 1.0f);
@@ -3130,7 +3140,23 @@ struct NotchRenderer {
         }
 
         auto surfInterop = liquidGlassSurface.as<ICompositionDrawingSurfaceInterop>();
-        surfInterop->Resize({surfW, surfH});
+        if (surfW != lastLiquidSurfW || surfH != lastLiquidSurfH) {
+            surfInterop->Resize({surfW, surfH});
+            lastLiquidSurfW = surfW;
+            lastLiquidSurfH = surfH;
+        }
+
+        // Run at 60 Hz while morphing or pressed; step down to ~12 Hz once settled
+        bool needsHighRate =
+            (phase != Phase::Expanded) || pressed || (pressGlow > 0.015f) ||
+            (morphToW > 1.0f &&
+             static_cast<float>(GetTickCount64() - morphStartTick) <
+                 morphDurationMs + 32.0f);
+        UINT desiredMs = needsHighRate ? 16 : 80;
+        if (liquidTimerIntervalMs != desiredMs) {
+            liquidTimerIntervalMs = desiredMs;
+            SetTimer(hwnd, TIMER_LIQUID_REFRACT, desiredMs, nullptr);
+        }
         POINT offset{};
         winrt::com_ptr<ID2D1DeviceContext> ctx;
         if (SUCCEEDED(surfInterop->BeginDraw(nullptr, IID_PPV_ARGS(ctx.put()), &offset))) {
@@ -4704,6 +4730,7 @@ struct NotchRenderer {
         pressGlow = 0.0f;
         KillTimer(hwnd, TIMER_CURSOR_POLL);
         KillTimer(hwnd, TIMER_LIQUID_REFRACT);
+        liquidTimerIntervalMs = 0;
         UpdateTransparentHitState(false);
         ShowWindow(hwnd, SW_HIDE);
 
@@ -4984,6 +5011,10 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
                 UpdateMarkerWindowState();
                 return 0;
             }
+            if (wParam == TIMER_MARKER_REFRESH) {
+                UpdateMarkerWindowState();
+                return 0;
+            }
             if (g_renderer) {
                 if (wParam == TIMER_EXPIRE) g_renderer->OnExpireTimer();
                 if (wParam == TIMER_SETTLE_FALLBACK) g_renderer->FinishHide();
@@ -5192,6 +5223,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
 
     RefreshBannerWinEventHook();
     SetTimer(hwnd, TIMER_HOOK_REFRESH, 5000, nullptr);
+    SetTimer(hwnd, TIMER_MARKER_REFRESH, 500, nullptr);
 
     bool quit = false;
     while (!quit && !g_unloading.load()) {
@@ -5212,6 +5244,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     }
 
     KillTimer(hwnd, TIMER_HOOK_REFRESH);
+    KillTimer(hwnd, TIMER_MARKER_REFRESH);
     if (g_winHook) {
         UnhookWinEvent(g_winHook);
         g_winHook = nullptr;
@@ -5270,14 +5303,12 @@ BOOL Init() {
         g_stopEvent = nullptr;
         return FALSE;
     }
-    ShellToastSuppressor::InitExplorerHooks();
     return TRUE;
 }
 
 void Uninit() {
     g_unloading.store(true);
     if (g_stopEvent) SetEvent(g_stopEvent);
-    ShellToastSuppressor::RefreshTrackedToasts(true);
 
     if (g_watcherThread) {
         WaitForSingleObject(g_watcherThread, INFINITE);
@@ -5289,6 +5320,7 @@ void Uninit() {
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
+    ShellToastSuppressor::RefreshTrackedToasts(true);
     if (g_wakeEvent) {
         CloseHandle(g_wakeEvent);
         g_wakeEvent = nullptr;
@@ -5322,7 +5354,7 @@ TargetProcess DetectTargetProcess() {
 }
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Notify Enhanced v1.1.0 init (Optical Liquid Glass)");
+    Wh_Log(L"Notify Enhanced %s init", WH_MOD_VERSION);
     g_target = DetectTargetProcess();
     LoadSettings();
 
