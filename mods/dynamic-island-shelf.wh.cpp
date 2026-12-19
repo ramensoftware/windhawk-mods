@@ -4,7 +4,7 @@
 // @name:tr-TR      Dosya Rafı
 // @description     A notch-style island at the top of the screen with a file shelf, PDF tools, calendar, reminders, clipboard, quick controls, media and system stats
 // @description:tr-TR Ekranın üstünde, üzerine gelince açılan ada: dosya rafı, PDF araçları, takvim, hatırlatıcı, pano, denetimler, müzik ve sistem bilgisi
-// @version         3.5
+// @version         3.6
 // @author          Nmuysa171
 // @github          https://github.com/Nmuysa171
 // @include         windhawk.exe
@@ -71,7 +71,7 @@ Windows 11.
 ## Good to know
 
 - **Weather:** off until you type a city. After that, while the Calendar tab is
-  open and at most every 30 minutes, the city name is sent to
+  open and at most every 30 minutes (5 after a failed try), the city name is sent to
   geocoding-api.open-meteo.com and the coordinates it returns to
   api.open-meteo.com. Remove the Calendar tab in the settings to turn it off.
   Everything else stays on this PC.
@@ -2232,9 +2232,6 @@ void Put(IDispatch* object, PCWSTR name, Var value) {
     Invoke(object, name, DISPATCH_PROPERTYPUT, {value});
 }
 
-// When opening a PDF, Word asks that the document will be converted and waits
-// forever on this prompt when invisible. The prompt is turned off only for the
-// duration of the job.
 ////////////////////////////////////////////////////////////////////////////////
 // Persistent data. Windhawk's storage belongs to the computer and is shared by
 // its accounts, so every name carries the account's SID.
@@ -2289,8 +2286,11 @@ std::wstring LoadText(PCWSTR name) {
 // first, so it is also put back at the next start if the process was killed.
 
 constexpr PCWSTR kPdfWarning = L"DisableConvertPdfWarning";
+// The unloading thread can restore while the job thread is still writing.
+std::mutex g_pdfWarningMutex;
 
 void RestorePdfWarning() {
+    std::lock_guard lock(g_pdfWarningMutex);
     // <1: value existed, 0: not>|<old value>|<key>
     std::wstring saved = LoadText(L"wordWarning");
     size_t first = saved.find(L'|'), second = saved.find(L'|', first + 1);
@@ -2321,10 +2321,14 @@ class QuietPdfOpen {
         }
         std::wstring key = std::wstring(L"Software\\Microsoft\\Office\\") +
                            (number + 1) + L".0\\Word\\Options";
+        std::lock_guard lock(g_pdfWarningMutex);
+        // The key is missing if this user has never opened Word; Word creates it
+        // at its first start anyway.
         HKEY options = nullptr;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0,
-                          KEY_QUERY_VALUE | KEY_SET_VALUE, &options)) {
-            return;  // Never creates the key.
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, key.c_str(), 0, nullptr, 0,
+                            KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &options,
+                            nullptr)) {
+            return;
         }
         DWORD before = 0, quiet = 1;
         size = sizeof(before);
@@ -5380,8 +5384,9 @@ bool g_weatherBusy;
 
 void RefreshWeather(bool force = false) {
     ULONGLONG age = GetTickCount64() - g_weatherAt;
-    if (g_city.empty() || g_weatherBusy || (!force && g_weatherAt &&
-                          age < (g_weather.ok ? 30 : 1) * 60000ull)) {
+    // A failed try is repeated after 5 minutes.
+    if (g_city.empty() || g_weatherBusy ||
+        (!force && g_weatherAt && age < (g_weather.ok ? 30 : 5) * 60000ull)) {
         return;
     }
     g_weatherBusy = true;
