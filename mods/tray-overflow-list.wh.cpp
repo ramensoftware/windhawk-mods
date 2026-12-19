@@ -2,7 +2,7 @@
 // @id tray-overflow-list
 // @name Tray Overflow List
 // @description Hidden tray icons in a list with application names
-// @version 0.1.8.8
+// @version 0.2.0
 // @author HeyOkay
 // @github https://github.com/HeyOkay
 // @homepage https://github.com/HeyOkay/TrayOverflowList
@@ -26,8 +26,13 @@ preview](https://raw.githubusercontent.com/HeyOkay/TrayOverflowList/70bedeeab69d
 
 The original tray controls handle clicks, context menus, and dragging. The mod
 preserves the native flyout background and derives its width from the original
-grid measurements. Long lists scroll
-vertically, and long names are shortened with an ellipsis.
+grid measurements. Long lists scroll vertically, and long names are shortened
+with an ellipsis.
+
+Outside clicks close the flyout faster. Left-clicking the chevron keeps its
+native timing; right-clicking it and clicking other taskbar areas can dismiss
+the flyout quickly. Tray icon menus retain their native behavior. Windows can
+still keep the flyout open while the pointer is near its invisible border.
 
 ## Settings
 
@@ -43,8 +48,11 @@ the flyout to apply the new settings.
 
 ## Compatibility
 
-Tested on Windows 11 26H2 build 26300.9457, x64, with an English Windows
-interface. Other Windows builds and display languages have not been verified.
+Tested on Windows 11 26H2 build 26300.9974, x64, with
+Windhawk 2.0.0-beta.1. Other Windows builds and display languages have not been
+verified. The precise left-chevron exclusion is implemented for the primary
+x64 taskbar. Unsupported or unknown geometry keeps the native wait. ARM64
+runtime behavior and secondary taskbars have not been verified.
 This mod uses internal tray interfaces, so Windows updates can affect
 compatibility.
 
@@ -67,6 +75,7 @@ flyout geometry. Disable them when investigating layout problems.
 #include <windhawk_utils.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cwctype>
 #include <functional>
@@ -91,6 +100,7 @@ std::atomic<bool> g_unloading;
 std::atomic<DWORD> g_overflowThreadId;
 // Extend the highlight to the native flyout's right edge.
 constexpr int kRightAdjust = 1;
+constexpr wf::TimeSpan kFastDismissInterval = std::chrono::milliseconds(1);
 int g_rowHeight = 33;
 using NameSuffixList = std::vector<std::wstring>;
 NameSuffixList g_nameSuffixes{L".Root", L".App", L".Runner"};
@@ -222,6 +232,23 @@ struct IconInfo {
     std::wstring toolTip;
     std::wstring name;
 };
+
+// Some tray icons inherit their host's executable name instead of the app name.
+// Prefer the icon's own text for these generic names, retaining the host name
+// if neither alternative is available.
+std::wstring SelectTrayName(IconInfo const& info) {
+    if (info.appName.empty())
+        return info.name.empty() ? info.toolTip : info.name;
+    bool useFallback = _wcsicmp(info.appName.c_str(), L"Windhawk mod") == 0 ||
+                       _wcsicmp(info.appName.c_str(), L"Windows Explorer") == 0;
+    if (!useFallback)
+        return info.appName;
+    if (!info.toolTip.empty())
+        return info.toolTip;
+    if (!info.name.empty())
+        return info.name;
+    return info.appName;
+}
 
 [[clang::no_destroy]] Markup::IXamlMember g_contentVmMember{nullptr};
 [[clang::no_destroy]] Markup::IXamlMember g_configurationMember{nullptr};
@@ -477,6 +504,9 @@ struct State : std::enable_shared_from_this<State> {
     winrt::weak_ref<Controls::Grid> scrollParent;
     winrt::weak_ref<Controls::ScrollViewer> scroll;
     winrt::weak_ref<Controls::ItemCollection> collection;
+    winrt::weak_ref<IDispatcherTimer> dismissTimer;
+    wf::TimeSpan dismissInterval{};
+    bool dismissIntervalSaved = false;
     std::vector<SavedProperty> saved;
     std::unordered_map<void*, std::unordered_set<void*>> savedKeys;
     std::unordered_map<void*, SavedLabel> labels;
@@ -505,6 +535,35 @@ struct LiveState {
 };
 LiveState GetLiveState(State const& s) {
     return {s.root.get(), s.items.get(), s.scrollParent.get(), s.scroll.get()};
+}
+void RestoreDismissInterval(State& s) {
+    if (!s.dismissIntervalSaved)
+        return;
+    if (auto timer = s.dismissTimer.get())
+        timer.Interval(s.dismissInterval);
+    s.dismissTimer = {};
+    s.dismissIntervalSaved = false;
+}
+void ConfigureDismissInterval(State& s,
+                              IDispatcherTimer const& timer,
+                              bool outsideClick) {
+    auto previous = s.dismissTimer.get();
+    if (previous != timer) {
+        RestoreDismissInterval(s);
+        if (!outsideClick)
+            return;
+        auto interval = timer.Interval();
+        if (interval <= kFastDismissInterval)
+            return;
+        s.dismissTimer = winrt::make_weak(timer);
+        s.dismissInterval = interval;
+        s.dismissIntervalSaved = true;
+    }
+    if (s.dismissIntervalSaved) {
+        // The shortened interval is persistent on the native timer. Restore
+        // its original value for every chevron/menu/keyboard invocation.
+        timer.Interval(outsideClick ? kFastDismissInterval : s.dismissInterval);
+    }
 }
 struct CallbackScope {
     State& state;
@@ -752,6 +811,15 @@ bool Restore(State& s) {
     auto live = GetLiveState(s);
     if (!RevokeCallbacks(s, live))
         return false;
+    bool intervalRestored = true;
+    try {
+        RestoreDismissInterval(s);
+    } catch (...) {
+        Wh_Log(L"Could not restore native tray dismiss interval");
+        // Restore the layout even if the native timer is temporarily unusable.
+        // Keep its saved interval so the next cleanup attempt can retry it.
+        intervalRestored = false;
+    }
     while (!s.labels.empty())
         RemoveLabel(s, s.labels.begin()->first);
     for (auto it = s.saved.rbegin(); it != s.saved.rend(); ++it) {
@@ -788,7 +856,7 @@ bool Restore(State& s) {
     s.rows.clear();
     s.saved.clear();
     s.savedKeys.clear();
-    return true;
+    return intervalRestored;
 }
 void EnsureRow(State& s,
                FrameworkElement const& row,
@@ -994,9 +1062,7 @@ void UpdateRow(State& s,
         IconInfo info;
         info.viewModel = fe.DataContext();
         ReadIconInfo(info);
-        std::wstring name = info.appName.empty()
-                                ? (info.name.empty() ? info.toolTip : info.name)
-                                : info.appName;
+        std::wstring name = SelectTrayName(info);
         name = CleanTrayName(std::move(name));
         if (name.empty())
             name = L"Application";
@@ -1250,6 +1316,171 @@ void Attach(void* manager, Controls::Control const& root) {
     }
     Wh_Log(L"List attached: native content width=%f", width);
 }
+// Keep the native queued light-dismiss callback and its foreground/menu/cursor
+// checks. Only shorten the timer started by this manager's conditions handler.
+thread_local State* g_dismissState = nullptr;
+using DismissConditions_t = void(WINAPI*)(void*);
+DismissConditions_t DismissConditionsOriginal;
+using TimerStart_t = HRESULT(WINAPI*)(void*);
+TimerStart_t TimerStartOriginal;
+bool g_timerStartRegistered = false;
+bool g_timerStartApplied = false;
+
+using ChevronCurrent_t = wf::IInspectable*(WINAPI*)(wf::IInspectable*);
+ChevronCurrent_t ChevronCurrentOriginal;
+// Native MSVC ABI: explicit RECT return storage, owned by-value element wrapper,
+// HWND. The native callee consumes the wrapper; never pass a borrowed element.
+using ElementScreenRect_t = RECT*(WINAPI*)(RECT*, void**, HWND);
+ElementScreenRect_t ElementScreenRectOriginal;
+
+bool TryGetChevronRect(HWND taskbar, RECT& rectangle) {
+    try {
+#if defined(__x86_64__) || defined(_M_X64)
+        if (!ChevronCurrentOriginal || !ElementScreenRectOriginal ||
+            !IsWindow(taskbar))
+            return false;
+        wf::IInspectable current{nullptr};
+        ChevronCurrentOriginal(&current);
+        auto element = current.try_as<FrameworkElement>();
+        if (!element || element.ActualWidth() <= 0 || element.ActualHeight() <= 0)
+            return false;
+        auto copy = element;
+        void* owned = winrt::detach_abi(copy);
+        ElementScreenRectOriginal(&rectangle, &owned, taskbar);
+        RECT taskbarRect, intersection;
+        return !IsRectEmpty(&rectangle) && GetWindowRect(taskbar, &taskbarRect) &&
+               IntersectRect(&intersection, &rectangle, &taskbarRect);
+#else
+        // The explicit private return/parameter ABI was verified on x64 only.
+        return false;
+#endif
+    } catch (...) {
+        // Unknown geometry must keep native timing, including restoration of
+        // any shortened interval left by the preceding external click.
+        return false;
+    }
+}
+
+bool InspectDismissWindow(HWND window, HWND& taskbar) {
+    WCHAR name[128];
+    if (!window || !GetClassNameW(window, name, ARRAYSIZE(name)))
+        return false;
+    if (_wcsicmp(name, L"TopLevelWindowForOverflowXamlIsland") == 0)
+        return false;
+    if (_wcsicmp(name, L"Shell_TrayWnd") == 0 ||
+        _wcsicmp(name, L"Shell_SecondaryTrayWnd") == 0)
+        taskbar = window;
+    return true;
+}
+bool IsExternalMouseClick() {
+    bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    auto left = GetAsyncKeyState(swapped ? VK_RBUTTON : VK_LBUTTON) & 0x8000;
+    auto right = GetAsyncKeyState(swapped ? VK_LBUTTON : VK_RBUTTON) & 0x8000;
+    if (!((left | right |
+           GetAsyncKeyState(VK_MBUTTON)) & 0x8000))
+        return false;
+    POINT point;
+    if (!GetCursorPos(&point))
+        return false;
+    HWND hit = WindowFromPoint(point);
+    if (!hit)
+        return false;
+    HWND taskbar = nullptr;
+    if (!InspectDismissWindow(hit, taskbar))
+        return false;
+    HWND window = GetAncestor(hit, GA_ROOT);
+    if (!window)
+        return false;
+    // Include intermediate owners: a tray icon's menu can be owned by the
+    // overflow island, whose root owner is the taskbar.
+    for (int depth = 0; window && depth < 32; ++depth) {
+        if (!InspectDismissWindow(window, taskbar))
+            return false;
+        window = GetWindow(window, GW_OWNER);
+    }
+    if (window)
+        return false;
+    if (!left || !taskbar)
+        return true;
+    // The native static current-chevron lookup describes the primary tray.
+    if (taskbar != FindWindowW(L"Shell_TrayWnd", nullptr))
+        return false;
+    RECT chevron{};
+    return TryGetChevronRect(taskbar, chevron) && !PtInRect(&chevron, point);
+}
+
+HRESULT WINAPI TimerStartHook(void* self) {
+    auto state = g_dismissState;
+    if (state && !g_unloading && !state->detaching) {
+        try {
+            wf::IInspectable object{nullptr};
+            winrt::copy_from_abi(object, self);
+            if (auto timer = object.try_as<IDispatcherTimer>()) {
+                ConfigureDismissInterval(*state, timer, IsExternalMouseClick());
+            }
+        } catch (...) {
+            Wh_Log(L"Could not shorten native tray dismiss interval");
+        }
+    }
+    return TimerStartOriginal(self);
+}
+
+void WINAPI DismissConditionsHook(void* manager) {
+    std::shared_ptr<State> state;
+    if (!g_unloading && GetCurrentThreadId() == g_overflowThreadId.load() &&
+        g_states) {
+        for (auto const& candidate : *g_states) {
+            if (candidate->manager == manager && !candidate->detaching) {
+                state = candidate;
+                break;
+            }
+        }
+    }
+    if (!state) {
+        DismissConditionsOriginal(manager);
+        return;
+    }
+    CallbackScope callback(*state);
+    struct DismissScope {
+        State* previous;
+        explicit DismissScope(State* value)
+            : previous(std::exchange(g_dismissState, value)) {}
+        ~DismissScope() { g_dismissState = previous; }
+    } scope(state.get());
+    DismissConditionsOriginal(manager);
+}
+
+void EnsureTimerStartHook() {
+    if (g_unloading || GetCurrentThreadId() != g_overflowThreadId.load() ||
+        !DismissConditionsOriginal || g_timerStartApplied)
+        return;
+    try {
+        if (!g_timerStartRegistered) {
+            // Sample the real public COM implementation on the XAML thread.
+            // The projected Start wrapper is folded with unrelated setters.
+            DispatcherTimer sample;
+            auto timer = sample.as<IDispatcherTimer>();
+            // IInspectable's six slots, then Interval get/put, IsEnabled,
+            // Tick add/remove, Start. The SDK ABI defines Start at slot 11.
+            auto start = (*reinterpret_cast<void***>(winrt::get_abi(timer)))[11];
+            MEMORY_BASIC_INFORMATION memory{};
+            if (!VirtualQuery(start, &memory, sizeof(memory)) ||
+                memory.AllocationBase != GetModuleHandleW(L"Windows.UI.Xaml.dll"))
+                return;
+            if (!WindhawkUtils::SetFunctionHook(reinterpret_cast<TimerStart_t>(start), TimerStartHook,
+                                               &TimerStartOriginal))
+                return;
+            g_timerStartRegistered = true;
+        }
+        if (!g_unloading && Wh_ApplyHookOperations()) {
+            g_timerStartApplied = true;
+            Wh_Log(L"Native tray light-dismiss timer hook ready");
+        }
+    } catch (...) {
+        Wh_Log(L"Native tray light-dismiss timer hook unavailable");
+    }
+}
+
 thread_local void* showing = nullptr;
 using Show_t = void(WINAPI*)(void*, POINT, int);
 Show_t ShowOriginal;
@@ -1261,6 +1492,7 @@ void WINAPI ShowHook(void* self, POINT pt, int kind) {
         ~ShowingScope() { showing = previous; }
     } scope(self);
     ShowOriginal(self, pt, kind);
+    EnsureTimerStartHook();
 }
 using Measure_t = void(WINAPI*)(void*, wf::Size const*);
 Measure_t MeasureOriginal;
@@ -1431,6 +1663,24 @@ bool HookSystemTraySymbols(HMODULE module) {
     // clang-format off
     // SystemTray.dll, Taskbar.View.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+        {
+            {LR"(public: static struct winrt::SystemTray::ChevronIconView __cdecl winrt::SystemTray::implementation::ChevronIconView::TryGetCurrent(void))"},
+            &ChevronCurrentOriginal,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(struct tagRECT __cdecl GetScreenRectFromXamlElement(struct winrt::Windows::UI::Xaml::FrameworkElement,struct HWND__ *))"},
+            &ElementScreenRectOriginal,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(private: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::OnLightDismissConditionsChanged(void))"},
+            &DismissConditionsOriginal,
+            DismissConditionsHook,
+            true,
+        },
         {
             {LR"(public: void __cdecl winrt::SystemTray::OverflowXamlIslandManager::Show(struct tagPOINT,enum winrt::WindowsUdk::UI::Shell::InputDeviceKind))"},
             &ShowOriginal,
