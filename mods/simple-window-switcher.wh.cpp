@@ -2,7 +2,7 @@
 // @id              simple-window-switcher
 // @name            WindowSwitcher++
 // @description     Customizable Alt+Tab replacement with live previews, application grouping, multiple layouts, animations, and precision touchpad controls
-// @version         3.1
+// @version         3.2
 // @author          Lone
 // @github          https://github.com/Louis047
 // @include         windhawk.exe
@@ -78,13 +78,14 @@ Choose a layout under **Appearance → Layout → Switcher Layout**.
 | Alt+Ctrl+Tab | Open sticky mode, which stays open after releasing Alt. |
 | Alt+Backtick | Cycle backward or cycle the current application's windows, according to **Alt+Backtick Behavior**. The current application's group expands automatically in same-app mode. |
 | Win+Alt+Tab | Temporarily bypass the per-monitor window filter. If that filter is off, switch between current-desktop and all-desktops scope for this invocation. |
+| W / A / S / D (optional) | Enable WASD Navigation under Accessibility for Up / Left / Down / Right. WASD Mapping uses US key positions by default (ZQSD on French AZERTY) or the letters on the active layout. Hold Alt after Alt+Tab or Alt+Backtick, or release the modifiers after Ctrl+Alt+Tab in sticky mode. |
 | Tab / Shift+Tab, arrow keys | Navigate entries while the switcher is open. Shift+Tab follows the configured backward shortcut. |
 | Page Up / Page Down | Navigate overflow pages. |
 | Enter / Space, left-click an entry | Activate the selected or clicked window, or toggle the desktop entry. |
 | Esc | Leave an expanded application group, or dismiss the switcher. |
 | Ctrl tap | Expand or collapse an application group when grouping is enabled. |
 | Enter, Space, or click on Back | Return to the application list when Keyboard Group Dwell is enabled. |
-| Q / Ctrl+W / Delete | Close the selected entry. |
+| Q / Ctrl+W / Delete | Close the selected entry. If Q shares a navigation key, use Ctrl+W or Delete instead. |
 | Close button / middle-click | Close the entry under the pointer. |
 | Click outside | Dismiss the switcher. |
 
@@ -1015,6 +1016,15 @@ nothing failed.
     - reverseScrollDirection: false
       $name: Reverse Scroll Direction
       $description: Invert the scroll wheel direction.
+    - wasdNavigation: false
+      $name: WASD Navigation
+      $description: Navigate with W, A, S and D while the switcher is open. Navigation takes priority over the Q close shortcut.
+    - wasdMapping: physical
+      $name: WASD Mapping
+      $description: Physical positions use the US WASD keys (ZQSD on French AZERTY). Letters follow the switcher's keyboard layout, which can differ from the previous app's layout when Windows uses a separate input method for each app.
+      $options:
+      - physical: Physical key positions (default)
+      - letters: Letters on the active layout
     - backwardShortcut: altShiftTab
       $name: Backward Shortcut
       $description: Shortcut for moving backward. Alt+Backtick has its own setting.
@@ -1606,6 +1616,8 @@ struct Settings {
     WCHAR headerContentOrientation[32];
     WCHAR iconSize[32];
     WCHAR backwardShortcut[32];
+    bool wasdNavigation;
+    bool wasdUseLetters;
     WCHAR altBacktickBehavior[32];
     WCHAR thumbnailPosition[32];
     WCHAR thumbnailAlignment[32];
@@ -21844,6 +21856,29 @@ static void HandleQueuedRawTouchpadFrame(WPARAM wParam) {
     s_rawFrameDispatchTick = 0;
 }
 
+static WPARAM WasdArrowKey(WPARAM key, LPARAM keyData) {
+    if (g_settings.wasdUseLetters) {
+        switch (key) {
+            case 'W': return VK_UP;
+            case 'A': return VK_LEFT;
+            case 'S': return VK_DOWN;
+            case 'D': return VK_RIGHT;
+        }
+        return 0;
+    }
+
+    // US WASD positions. Include the extended bit to exclude unrelated keys.
+    UINT scan = (keyData >> 16) & 0x1FF;
+    if (!scan) scan = MapVirtualKeyW(static_cast<UINT>(key), MAPVK_VK_TO_VSC_EX);
+    switch (scan) {
+        case 0x11: return VK_UP;
+        case 0x1E: return VK_LEFT;
+        case 0x1F: return VK_DOWN;
+        case 0x20: return VK_RIGHT;
+    }
+    return 0;
+}
+
 static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     const bool forwardedHotkey = uMsg == WM_SWS_EXPLORER_HOTKEY;
     DWORD forwardedAssistToken = 0;
@@ -22873,6 +22908,16 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 CycleLinear(-1);
                 return 0;
             }
+            if (g_settings.wasdNavigation) {
+                WPARAM arrow = WasdArrowKey(wParam, lParam);
+                if (arrow && !((GetKeyState(VK_CONTROL) | GetKeyState(VK_LWIN) |
+                               GetKeyState(VK_RWIN)) & 0x8000)) {
+                    wParam = arrow;
+                } else if (arrow && wParam == 'Q') {
+                    // Never let a modified navigation key fall through to close.
+                    return 0;
+                }
+            }
             // The dock is horizontal whatever the task-list orientation.
             if (!LayoutIsVertical() || DockLayoutActive()) {
                 if (wParam == VK_LEFT) { CycleLinear(-1); return 0; }
@@ -22902,7 +22947,9 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                 }
                 return 0;
             }
-            bool isCtrlW = (wParam == 'W' && (GetKeyState(VK_CONTROL) & 0x8000) != 0);
+            // Windows reports AltGr as Ctrl + Right Alt.
+            bool isCtrlW = wParam == 'W' && (GetKeyState(VK_CONTROL) & 0x8000) &&
+                           !(GetKeyState(VK_RMENU) & 0x8000);
             if (wParam == 'Q' || wParam == VK_DELETE || isCtrlW) {
                 bool isRepeat = (lParam & 0x40000000) != 0;
                 if (!isRepeat) CloseSwitcherEntry(g_selectedIndex);
@@ -23696,6 +23743,10 @@ static void LoadSettings() {
         wcscmp(g_settings.thumbnailAlignment, L"right") != 0) {
         wcsncpy_s(g_settings.thumbnailAlignment, L"left", _TRUNCATE);
     }
+    g_settings.wasdNavigation = LoadBoolSetting(L"Accessibility.wasdNavigation", false);
+    WCHAR wasdMapping[16];
+    LoadStringSetting(L"Accessibility.wasdMapping", wasdMapping, L"physical");
+    g_settings.wasdUseLetters = wcscmp(wasdMapping, L"letters") == 0;
     LoadStringSetting(L"Accessibility.backwardShortcut", g_settings.backwardShortcut, L"altShiftTab");
     if (wcscmp(g_settings.backwardShortcut, L"altBacktick") == 0) {
         // Alt+Backtick is no longer an entry of this setting: it is configured on its own
