@@ -890,6 +890,7 @@ Source code, 7-language documentation, screenshots and the standalone installer:
 #include <mutex>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using Microsoft::WRL::ComPtr;
@@ -4329,9 +4330,29 @@ std::wstring FileNameOf(const std::wstring& path) {
     return path.substr(path.find_last_of(L'\\') + 1);
 }
 
+// True for UNC paths and for folders on a remote or disconnected drive:
+// asking Windows about files there can block for many seconds (an offline
+// mapped drive, for example), so icon stamps skip them.
+bool IsRemoteOrOfflinePath(const std::wstring& path) {
+    if (path.size() >= 2 && path[0] == L'\\' && path[1] == L'\\') {
+        return true;
+    }
+    if (path.size() >= 2 && path[1] == L':') {
+        WCHAR root[4] = {path[0], L':', L'\\', L'\0'};
+        UINT type = GetDriveTypeW(root);
+        if (type == DRIVE_REMOTE || type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // A cheap stamp of a file's contents/metadata for icon cache invalidation:
 // its last write time mixed with its size. 0 if the file can't be read.
 ULONGLONG FileWriteStamp(const std::wstring& path) {
+    if (IsRemoteOrOfflinePath(path)) {
+        return 0;
+    }
     WIN32_FILE_ATTRIBUTE_DATA data;
     if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
         return 0;
@@ -5144,7 +5165,10 @@ IconCanvas DrawGroupTileIcon(int width, int height, const std::vector<GroupEntry
     float iconFactor = kIconScaleFactors[std::clamp(iconScale, 0, 2)];
 
     // A custom picture replaces the grid of app icons, centred in the tile.
-    if (!customIconPath.empty()) {
+    // Remote/offline pictures are skipped (as with shortcut targets), because
+    // decoding them on the desktop thread could stall it for many seconds;
+    // they also fall back to the grid when the file is missing or unreadable.
+    if (!customIconPath.empty() && !IsRemoteOrOfflinePath(customIconPath)) {
         int customSide =
             std::max(8, (int)std::lround(minSide * 0.68f * iconFactor));
         IconImage custom = LoadPictureFile(customIconPath, customSide);
@@ -5152,8 +5176,9 @@ IconCanvas DrawGroupTileIcon(int width, int height, const std::vector<GroupEntry
             int left = (int)std::lround((w - custom.size) / 2.0f);
             int top = (int)std::lround((h - custom.size) / 2.0f);
             canvas.DrawImage(custom, left, top);
+            return canvas;
         }
-        return canvas;
+        // The picture was moved or deleted: fall back to the grid of app icons.
     }
 
     bool dense = iconDensity != 0;
@@ -5969,7 +5994,7 @@ struct GroupBusyScope {
 // the Desktop (undoable), then removes the group's own hidden files and the
 // empty folder. Unlike DissolveGroup (the one-app-left rule), this works for
 // any number of items. If moving fails, the folder is left as it was.
-void DissolveGroupToDesktop(const std::wstring& folderPath) {
+void DissolveGroupToDesktop(std::wstring folderPath) {
     if (!IsGroupFolder(folderPath)) {
         return;
     }
@@ -6015,10 +6040,34 @@ void DissolveGroupToDesktop(const std::wstring& folderPath) {
         return;
     }
 
-    // Delete our own hidden files, then the (now empty) folder. RemoveDirectoryW
-    // refuses to remove a folder that still has anything in it.
+    // Only delete our own hidden files and the folder when nothing else is
+    // left (a Thumbs.db, a file that couldn't be moved, ...): if something
+    // stays behind, keeping desktop.ini keeps the folder a visible group
+    // instead of a hidden folder with no tile.
+    bool hasOtherItems = false;
     WIN32_FIND_DATAW found;
     HANDLE search = FindFirstFileW((folderPath + L"\\*").c_str(), &found);
+    if (search != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring name = found.cFileName;
+            if (name == L"." || name == L"..") {
+                continue;
+            }
+            if (_wcsicmp(name.c_str(), L"desktop.ini") == 0 || IsIconFile(name)) {
+                continue;
+            }
+            hasOtherItems = true;
+            break;
+        } while (FindNextFileW(search, &found));
+        FindClose(search);
+    }
+    if (hasOtherItems) {
+        Wh_Log(L"Items were moved out, but \"%s\" still has other files; kept the group data",
+               folderPath.c_str());
+        RequestTilesSync();
+        return;
+    }
+    search = FindFirstFileW((folderPath + L"\\*").c_str(), &found);
     if (search != INVALID_HANDLE_VALUE) {
         do {
             std::wstring name = found.cFileName;
@@ -6498,6 +6547,11 @@ HRESULT WINAPI DoDragDrop_Hook(IDataObject* dataObject, IDropSource* dropSource,
 std::wstring g_popupClassName;
 std::wstring g_panelClassName;  // The settings panel's (further down).
 bool g_windowClassesRegistered = false;
+bool g_popupClassRegistered = false;
+bool g_panelClassRegistered = false;
+bool g_tileClassRegistered = false;
+bool g_guideClassRegistered = false;
+bool g_searchClassRegistered = false;
 HMODULE g_module = nullptr;  // This mod's DLL, needed to register the class.
 std::atomic<HWND> g_popupWindow{nullptr};
 
@@ -11973,8 +12027,8 @@ bool CopyFolderTree(HWND owner, const std::wstring& from, const std::wstring& to
     return SHFileOperationW(&operation) == 0 && !operation.fAnyOperationsAborted;
 }
 
-// Deletes a folder tree without asking (only used for our own temporary
-// backup copies, never for groups themselves).
+// Removes a folder this mod has just created itself (a partial copy after a
+// failed duplicate); it goes to the Recycle Bin, never permanently deleted.
 void DeleteFolderTreeQuietly(const std::wstring& path) {
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
         return;
@@ -11985,7 +12039,7 @@ void DeleteFolderTreeQuietly(const std::wstring& path) {
     SHFILEOPSTRUCTW operation = {};
     operation.wFunc = FO_DELETE;
     operation.pFrom = buffer.data();
-    operation.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+    operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
     SHFileOperationW(&operation);
 }
 
@@ -11995,11 +12049,17 @@ void DuplicateGroup(HWND owner, GroupTile* tile) {
     if (!tile || tile->folderPath.empty() || !IsGroupFolder(tile->folderPath)) {
         return;
     }
+    // Copy everything we need before the file operation, which runs its own
+    // message loop: the tile may be renamed or removed while it runs.
+    std::wstring sourcePath = tile->folderPath;
+    std::wstring baseName = tile->title + Tr(Text::CopySuffix);
+    int dpi = tile->dpi;
+    RECT tileRect = tile->rect;
+    int tileWidth = tile->width, tileHeight = tile->height;
     std::wstring groupsRoot = GetGroupsRootPath();
     if (groupsRoot.empty()) {
         return;
     }
-    std::wstring baseName = tile->title + Tr(Text::CopySuffix);
     std::wstring newPath;
     for (int number = 1; number < 100; number++) {
         std::wstring name = baseName;
@@ -12010,28 +12070,29 @@ void DuplicateGroup(HWND owner, GroupTile* tile) {
         if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
             continue;
         }
-        if (CopyFolderTree(owner, tile->folderPath, candidate) &&
+        if (CopyFolderTree(owner, sourcePath, candidate) &&
             GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
             newPath = candidate;
             break;
         }
         DeleteFolderTreeQuietly(candidate);
+        break;  // Not a name clash: retrying other names wouldn't help.
     }
     if (newPath.empty()) {
-        Wh_Log(L"Couldn't duplicate \"%s\"", tile->folderPath.c_str());
+        Wh_Log(L"Couldn't duplicate \"%s\"", sourcePath.c_str());
         return;
     }
 
-    std::wstring oldId = GroupIdOf(tile->folderPath);
+    std::wstring oldId = GroupIdOf(sourcePath);
     std::wstring newId = GroupIdOf(newPath);
     // If the data lives in Windhawk's storage, copy the original's stored
     // values; in folder mode they came along with desktop.ini.
     CopyStoredGroupData(oldId, newId);
     MarkAsGroup(newPath);
 
-    int offset = MulDiv(24, tile->dpi, 96);
-    int x = tile->rect.left + offset, y = tile->rect.top + offset;
-    RECT rect = {x, y, x + tile->width, y + tile->height};
+    int offset = MulDiv(24, dpi, 96);
+    int x = tileRect.left + offset, y = tileRect.top + offset;
+    RECT rect = {x, y, x + tileWidth, y + tileHeight};
     ClampTilePosition(rect, &x, &y);
     WriteGroupValue(newPath, L"TileLayouts", nullptr);  // Start with one fresh position.
     std::wstring position = std::to_wstring(x) + L"," + std::to_wstring(y);
@@ -12043,7 +12104,7 @@ void DuplicateGroup(HWND owner, GroupTile* tile) {
     SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, newPath.c_str(), nullptr);
     RequestGroupCheck(newPath);
     RequestTilesSync();
-    Wh_Log(L"Duplicated \"%s\" as \"%s\"", tile->folderPath.c_str(), newPath.c_str());
+    Wh_Log(L"Duplicated \"%s\" as \"%s\"", sourcePath.c_str(), newPath.c_str());
 }
 
 // Asks for a picture file to use as a tile's icon.
@@ -12128,6 +12189,122 @@ void CreateUnicodeBackupIni(const std::wstring& file) {
     }
 }
 
+// True when `path` is `root` itself or lies inside it (case-insensitive, after
+// resolving relative parts).
+bool IsSameOrInsidePath(const std::wstring& path, const std::wstring& root) {
+    if (path.empty() || root.empty()) {
+        return false;
+    }
+    WCHAR fullA[MAX_PATH * 4], fullB[MAX_PATH * 4];
+    DWORD lenA = GetFullPathNameW(path.c_str(), ARRAYSIZE(fullA), fullA, nullptr);
+    DWORD lenB = GetFullPathNameW(root.c_str(), ARRAYSIZE(fullB), fullB, nullptr);
+    if (lenA == 0 || lenA >= ARRAYSIZE(fullA) || lenB == 0 || lenB >= ARRAYSIZE(fullB)) {
+        return true;  // Be conservative if a path can't be resolved.
+    }
+    std::wstring a(fullA), b(fullB);
+    while (a.size() > 3 && (a.back() == L'\\' || a.back() == L'/')) a.pop_back();
+    while (b.size() > 3 && (b.back() == L'\\' || b.back() == L'/')) b.pop_back();
+    if (a.size() < b.size() || _wcsnicmp(a.c_str(), b.c_str(), b.size()) != 0) {
+        return false;
+    }
+    return a.size() == b.size() || a[b.size()] == L'\\' || a[b.size()] == L'/';
+}
+
+bool ParseBackupInt(const std::wstring& text, int* out) {
+    if (text.empty() || text.find(L'*') != std::wstring::npos) {
+        return false;
+    }
+    WCHAR* end = nullptr;
+    long value = wcstol(text.c_str(), &end, 10);
+    if (!end || *end != L'\0' || value < INT_MIN || value > INT_MAX) {
+        return false;
+    }
+    *out = (int)value;
+    return true;
+}
+
+bool ParseTilePosText(const std::wstring& text, long* x, long* y) {
+    if (text.find(L'*') != std::wstring::npos) {
+        return false;
+    }
+    WCHAR* end = nullptr;
+    long px = wcstol(text.c_str(), &end, 10);
+    if (!end || *end != L',') {
+        return false;
+    }
+    long py = wcstol(end + 1, &end, 10);
+    if (!end || *end != L'\0') {
+        return false;
+    }
+    *x = px;
+    *y = py;
+    return true;
+}
+
+bool IsValidTileLayoutsText(const std::wstring& text) {
+    if (text.find(L'*') != std::wstring::npos) {
+        return false;
+    }
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find(L';', start);
+        if (end == std::wstring::npos) {
+            end = text.size();
+        }
+        std::wstring item = text.substr(start, end - start);
+        if (!item.empty()) {
+            size_t equals = item.find(L'=');
+            if (equals == std::wstring::npos || equals == 0) {
+                return false;
+            }
+            for (size_t i = 0; i < equals; i++) {
+                if (!iswxdigit(item[i])) {
+                    return false;
+                }
+            }
+            long x, y;
+            if (!ParseTilePosText(item.substr(equals + 1), &x, &y)) {
+                return false;
+            }
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
+bool IsSafeBackupGroupName(const std::wstring& name) {
+    if (name.empty() || name == L"." || name == L"..") {
+        return false;
+    }
+    if (name.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos ||
+        name.find(L"..") != std::wstring::npos) {
+        return false;
+    }
+    if (name.front() == L' ' || name.back() == L' ' || name.back() == L'.') {
+        return false;
+    }
+    for (WCHAR ch : name) {
+        if (ch < L' ') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool IsValidBackupStringValue(PCWSTR key, const std::wstring& value) {
+    if (value.find(L'*') != std::wstring::npos) {
+        return false;
+    }
+    if (_wcsicmp(key, L"TilePos") == 0) {
+        long x, y;
+        return ParseTilePosText(value, &x, &y);
+    }
+    if (_wcsicmp(key, L"TileLayouts") == 0) {
+        return IsValidTileLayoutsText(value);
+    }
+    return true;  // TileIconPath, Order: only the packing character is unsafe.
+}
+
 void ExportGroupsAndSettings(HWND owner) {
     std::wstring groupsRoot = GetGroupsRootPath();
     if (groupsRoot.empty()) {
@@ -12135,9 +12312,51 @@ void ExportGroupsAndSettings(HWND owner) {
                     MB_OK | MB_ICONWARNING);
         return;
     }
-    std::wstring destination;
-    if (!PickFolderDialog(owner, Tr(Text::BackupExportTitle), &destination)) {
+    std::wstring chosen;
+    if (!PickFolderDialog(owner, Tr(Text::BackupExportTitle), &chosen) || g_stopping) {
         return;  // Cancelled.
+    }
+    // Never export into a folder whose "Groups" subfolder is the live groups
+    // root or inside it, and never into the groups root itself.
+    if (IsSameOrInsidePath(chosen, groupsRoot) ||
+        IsSameOrInsidePath(chosen + L"\\" + kBackupGroupsFolder, groupsRoot)) {
+        MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::BackupExportTitle),
+                    MB_OK | MB_ICONWARNING);
+        Wh_Log(L"Backup: refusing export folder \"%s\" (overlaps the groups root)",
+               chosen.c_str());
+        return;
+    }
+    // Each backup goes into its own new subfolder, so nothing already in the
+    // chosen folder is overwritten or deleted.
+    SYSTEMTIME now = {};
+    GetLocalTime(&now);
+    WCHAR stamp[32];
+    swprintf_s(stamp, L"%04u%02u%02u-%02u%02u%02u", now.wYear, now.wMonth, now.wDay,
+               now.wHour, now.wMinute, now.wSecond);
+    std::wstring destination;
+    for (int attempt = 1; attempt < 100; attempt++) {
+        std::wstring name = std::wstring(L"DesktopAppGroupsPlus-Backup-") + stamp;
+        if (attempt > 1) {
+            name += L"-" + std::to_wstring(attempt);
+        }
+        std::wstring candidate = chosen + L"\\" + name;
+        if (CreateDirectoryW(candidate.c_str(), nullptr)) {
+            destination = candidate;
+            break;
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS) {
+            break;
+        }
+    }
+    if (destination.empty()) {
+        MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::BackupExportTitle),
+                    MB_OK | MB_ICONWARNING);
+        return;
+    }
+    bool allOk = true;
+    std::wstring backupGroups = destination + L"\\" + kBackupGroupsFolder;
+    if (!CreateDirectoryW(backupGroups.c_str(), nullptr)) {
+        allOk = false;
     }
     std::wstring iniPath = destination + L"\\" + kBackupIniName;
     CreateUnicodeBackupIni(iniPath);
@@ -12147,9 +12366,6 @@ void ExportGroupsAndSettings(HWND owner) {
                             std::to_wstring(GetAllGroupsSetting((GroupSettingId)id)));
     }
 
-    std::wstring backupGroups = destination + L"\\" + kBackupGroupsFolder;
-    CreateDirectoryW(backupGroups.c_str(), nullptr);
-    bool allOk = true;
     for (const std::wstring& name : FindAllGroups(groupsRoot)) {
         std::wstring folderPath = groupsRoot + L"\\" + name;
         std::wstring section = L"Group:" + name;
@@ -12167,7 +12383,6 @@ void ExportGroupsAndSettings(HWND owner) {
             }
         }
         std::wstring target = backupGroups + L"\\" + name;
-        DeleteFolderTreeQuietly(target);
         if (!CopyFolderTree(owner, folderPath, target)) {
             allOk = false;
             Wh_Log(L"Backup: couldn't copy \"%s\"", folderPath.c_str());
@@ -12190,7 +12405,7 @@ void ImportGroupsAndSettings(HWND owner) {
         return;
     }
     std::wstring source;
-    if (!PickFolderDialog(owner, Tr(Text::BackupImportTitle), &source)) {
+    if (!PickFolderDialog(owner, Tr(Text::BackupImportTitle), &source) || g_stopping) {
         return;  // Cancelled.
     }
     std::wstring iniPath = source + L"\\" + kBackupIniName;
@@ -12201,7 +12416,8 @@ void ImportGroupsAndSettings(HWND owner) {
         return;
     }
     if (MessageBoxW(owner, Tr(Text::BackupImportConfirm), Tr(Text::BackupImportTitle),
-                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
+                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES ||
+        g_stopping) {
         return;
     }
 
@@ -12209,8 +12425,9 @@ void ImportGroupsAndSettings(HWND owner) {
     // unless it has its own value.
     for (int id = 0; id < kGroupSettingCount; id++) {
         std::wstring value = ReadBackupIniValue(iniPath, L"AllGroups", kGroupSettings[id].key);
-        if (!value.empty()) {
-            SetAllGroupsSetting((GroupSettingId)id, _wtoi(value.c_str()));
+        int parsed;
+        if (!value.empty() && ParseBackupInt(value, &parsed)) {
+            SetAllGroupsSetting((GroupSettingId)id, parsed);
         }
     }
 
@@ -12227,32 +12444,43 @@ void ImportGroupsAndSettings(HWND owner) {
             continue;
         }
         std::wstring name = sectionName.substr(prefix.size());
-        if (name.empty()) {
+        if (!IsSafeBackupGroupName(name)) {
+            anyFailed = true;
+            Wh_Log(L"Import: skipping unsafe group name \"%s\"", name.c_str());
             continue;
         }
         std::wstring target = groupsRoot + L"\\" + name;
-        if (GetFileAttributesW(target.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        if (!IsInGroupsRoot(target)) {
+            anyFailed = true;
+            Wh_Log(L"Import: skipping group outside the groups root \"%s\"", name.c_str());
+            continue;
+        }
+        DWORD targetAttributes = GetFileAttributesW(target.c_str());
+        if (targetAttributes == INVALID_FILE_ATTRIBUTES) {
             std::wstring backupFolder = backupGroups + L"\\" + name;
-            if (CopyFolderTree(owner, backupFolder, target) &&
-                GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
-                // Copied below.
-            } else {
+            if (!CopyFolderTree(owner, backupFolder, target) ||
+                GetFileAttributesW(target.c_str()) == INVALID_FILE_ATTRIBUTES) {
                 anyFailed = true;
                 Wh_Log(L"Import: couldn't restore group \"%s\"", name.c_str());
                 continue;
             }
+        } else if (!(targetAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            anyFailed = true;
+            Wh_Log(L"Import: \"%s\" exists and isn't a group folder", target.c_str());
+            continue;
         }
         MarkAsGroup(target);
         for (int id = 0; id < kGroupSettingCount; id++) {
             std::wstring value =
                 ReadBackupIniValue(iniPath, sectionName.c_str(), kGroupSettings[id].key);
-            if (!value.empty()) {
-                SetGroupOwnSetting(target, (GroupSettingId)id, _wtoi(value.c_str()));
+            int parsed;
+            if (!value.empty() && ParseBackupInt(value, &parsed)) {
+                SetGroupOwnSetting(target, (GroupSettingId)id, parsed);
             }
         }
         for (PCWSTR key : {L"TilePos", L"TileLayouts", L"TileIconPath", L"Order"}) {
             std::wstring value = ReadBackupIniValue(iniPath, sectionName.c_str(), key);
-            if (!value.empty()) {
+            if (!value.empty() && IsValidBackupStringValue(key, value)) {
                 WriteGroupValue(target, key, value.c_str());
             }
         }
@@ -12455,7 +12683,7 @@ void ArrangeAllTiles(GroupTile* anchor, bool grid) {
 }
 
 // Moves the group folder (with everything in it) to the Recycle Bin.
-void DeleteGroupFolderToRecycleBin(HWND owner, const std::wstring& folderPath) {
+void DeleteGroupFolderToRecycleBin(HWND owner, std::wstring folderPath) {
     ComPtr<IShellItem> folder;
     ComPtr<IFileOperation> operation;
     if (FAILED(SHCreateItemFromParsingName(folderPath.c_str(), nullptr, IID_PPV_ARGS(&folder))) ||
@@ -12479,14 +12707,35 @@ void DeleteGroupFolderToRecycleBin(HWND owner, const std::wstring& folderPath) {
     Wh_Log(L"Deleted group \"%s\" to the Recycle Bin", folderPath.c_str());
 }
 
-void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
+GroupTile* FindTileByFolderPath(const std::wstring& folderPath) {
+    for (GroupTile* tile : g_tiles) {
+        if (tile && _wcsicmp(tile->folderPath.c_str(), folderPath.c_str()) == 0) {
+            return tile;
+        }
+    }
+    return nullptr;
+}
+
+// Runs one command of the tile context menu. The folder path is passed by
+// value, and the tile is looked up again after every dialog: the tile can be
+// renamed or removed (and its GroupTile freed by SyncGroupTiles) while a
+// message box, file dialog or shell operation is open.
+void RunTileMenuCommand(std::wstring folderPath, UINT command) {
+    GroupTile* tile = FindTileByFolderPath(folderPath);
     if (!tile) {
         return;
     }
-    HWND owner = GetAncestor(tileWindow, GA_ROOT);
+    HWND owner = tile->hwnd ? GetAncestor(tile->hwnd, GA_ROOT) : nullptr;
     if (!owner) {
-        owner = tileWindow;
+        owner = g_desktopList.load();
     }
+    if (!owner) {
+        owner = g_desktopDefView.load();
+    }
+    if (!owner) {
+        return;
+    }
+    std::wstring title = tile->title;
     switch (command) {
         case kTileMenuOpen:
             OpenTilePopup(tile, false);
@@ -12502,7 +12751,7 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
             info.cbSize = sizeof(info);
             info.hwnd = owner;
             info.lpVerb = L"open";
-            info.lpFile = tile->folderPath.c_str();
+            info.lpFile = folderPath.c_str();
             info.nShow = SW_SHOWNORMAL;
             if (!ShellExecuteExW(&info)) {
                 Wh_Log(L"Couldn't open the group folder (error %u)", (unsigned)GetLastError());
@@ -12517,7 +12766,12 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
             break;
         case kTileMenuCustomIcon: {
             std::wstring path;
-            if (!PickCustomIconFile(owner, &path)) {
+            if (!PickCustomIconFile(owner, &path) || g_stopping) {
+                break;
+            }
+            GroupTile* current = FindTileByFolderPath(folderPath);
+            if (!current) {
+                Wh_Log(L"Custom icon: group \"%s\" is no longer there", folderPath.c_str());
                 break;
             }
             if (LoadPictureFile(path, 64).size == 0) {
@@ -12525,13 +12779,16 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
                             MB_OK | MB_ICONWARNING);
                 break;
             }
-            WriteGroupValue(tile->folderPath, L"TileIconPath", path.c_str());
+            if (g_stopping || !FindTileByFolderPath(folderPath)) {
+                break;
+            }
+            WriteGroupValue(folderPath, L"TileIconPath", path.c_str());
             RequestTilesSync();
-            Wh_Log(L"Custom icon for \"%s\": \"%s\"", tile->title.c_str(), path.c_str());
+            Wh_Log(L"Custom icon for \"%s\": \"%s\"", title.c_str(), path.c_str());
             break;
         }
         case kTileMenuClearIcon:
-            WriteGroupValue(tile->folderPath, L"TileIconPath", nullptr);
+            WriteGroupValue(folderPath, L"TileIconPath", nullptr);
             RequestTilesSync();
             break;
         case kTileMenuExport:
@@ -12541,7 +12798,7 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
             ImportGroupsAndSettings(owner);
             break;
         case kTileMenuDissolve:
-            DissolveGroupToDesktop(tile->folderPath);
+            DissolveGroupToDesktop(folderPath);
             break;
         case kTileMenuArrangeRow:
             ArrangeAllTiles(tile, false);
@@ -12551,48 +12808,102 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
             break;
         case kTileMenuDelete: {
             if (MessageBoxW(owner, Tr(Text::TileMenuDeleteConfirm), Tr(Text::TileMenuDeleteTitle),
-                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
+                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES ||
+                g_stopping) {
                 break;
             }
-            if (g_popupWindow && g_popup.folderPath == tile->folderPath) {
+            GroupTile* current = FindTileByFolderPath(folderPath);
+            if (!current) {
+                Wh_Log(L"Delete: group \"%s\" is no longer there", folderPath.c_str());
+                break;
+            }
+            if (g_popupWindow && _wcsicmp(g_popup.folderPath.c_str(), folderPath.c_str()) == 0) {
                 ClosePopupAnimated(g_popupWindow);
             }
-            DeleteGroupFolderToRecycleBin(owner, tile->folderPath);
+            DeleteGroupFolderToRecycleBin(owner, folderPath);
             break;
         }
+    }
+}
+
+// Closes the group's popup, shows the tile context menu and runs the chosen
+// command. The folder path is a copy, so the tile can go away while the menu
+// is open; RunTileMenuCommand looks the tile up again afterwards.
+void ShowTileMenu(HWND window, std::wstring folderPath, POINT screenPoint) {
+    if (g_popupWindow && _wcsicmp(g_popup.folderPath.c_str(), folderPath.c_str()) == 0) {
+        ClosePopupAnimated(g_popupWindow);
+    }
+    bool hasCustomIcon = !ReadGroupValue(folderPath, L"TileIconPath").empty();
+    UINT command = ShowTileContextMenu(window, screenPoint, hasCustomIcon);
+    if (command) {
+        RunTileMenuCommand(folderPath, command);
     }
 }
 
 // --- Keyboard navigation of tiles from the desktop ---------------------------
 //
 // When the desktop icon list has focus, Tab selects the first tile (Shift+Tab
-// the last). Then Tab/Shift+Tab cycle through the tiles, the arrow keys move
-// to the nearest tile in that direction, Home/End jump to the first/last one,
-// Enter opens the group, F2 opens it for renaming, Shift+F10 (or the Menu
-// key) opens the tile menu, typing letters selects a tile by its name, and
-// Esc returns to the desktop icons. The focused tile gets an accent ring.
+// the last) and clears the icon list's selection. Then Tab/Shift+Tab step
+// through the tiles, the arrow keys move to the nearest tile in that
+// direction, Home/End jump to the first/last one, Enter opens the group, F2
+// opens it for renaming, Delete opens the group delete confirmation, Shift+F10
+// (or the Menu key) opens the tile menu, typing letters selects a tile by its
+// name, and Esc returns to the desktop icons. Tab past the last tile (or
+// Shift+Tab before the first one) leaves tile mode and lets Explorer handle
+// the key. The focused tile gets an accent ring.
 
 std::vector<GroupTile*> KeyboardTilesInReadingOrder() {
     std::vector<GroupTile*> tiles;
+    int rowHeight = INT_MAX;
     for (GroupTile* tile : g_tiles) {
         if (tile && tile->hwnd && IsWindowVisible(tile->hwnd)) {
             tiles.push_back(tile);
+            rowHeight = std::min(rowHeight, std::max(1, tile->height));
         }
     }
-    std::sort(tiles.begin(), tiles.end(), [](GroupTile* a, GroupTile* b) {
-        int ay = (a->rect.top + a->rect.bottom) / 2, by = (b->rect.top + b->rect.bottom) / 2;
-        int ax = (a->rect.left + a->rect.right) / 2, bx = (b->rect.left + b->rect.right) / 2;
-        if (std::abs(ay - by) > std::min(a->height, b->height) / 2) {
-            return ay < by;
+    if (rowHeight == INT_MAX) {
+        return tiles;
+    }
+    // Group tiles into rows first (a fixed row height keeps the comparator a
+    // strict weak ordering), then order each row from left to right.
+    std::sort(tiles.begin(), tiles.end(), [rowHeight](GroupTile* a, GroupTile* b) {
+        int ay = (a->rect.top + a->rect.bottom) / 2;
+        int by = (b->rect.top + b->rect.bottom) / 2;
+        int rowA = ay / rowHeight;
+        int rowB = by / rowHeight;
+        if (rowA != rowB) {
+            return rowA < rowB;
         }
-        return ax < bx;
+        int ax = (a->rect.left + a->rect.right) / 2;
+        int bx = (b->rect.left + b->rect.right) / 2;
+        if (ax != bx) {
+            return ax < bx;
+        }
+        return _wcsicmp(a->folderPath.c_str(), b->folderPath.c_str()) < 0;
     });
     return tiles;
+}
+
+// Clears the desktop icon list's selection: while a tile is selected its
+// accent ring is the only selection, and Delete / clipboard keys must not act
+// on desktop icons the user can't see are selected.
+void ClearDesktopIconSelection() {
+    HWND list = g_desktopList.load();
+    if (!list) {
+        return;
+    }
+    LVITEMW item = {};
+    item.stateMask = LVIS_SELECTED | LVIS_FOCUSED;
+    item.state = 0;
+    SendToList(list, LVM_SETITEMSTATE, (WPARAM)-1, (LPARAM)&item);
 }
 
 void SetKeyboardTile(GroupTile* next) {
     if (g_keyboardTile == next) {
         return;
+    }
+    if (!g_keyboardTile && next) {
+        ClearDesktopIconSelection();
     }
     if (g_keyboardTile) {
         g_keyboardTile->keyboardFocused = false;
@@ -12662,8 +12973,12 @@ bool KeyboardTileCycle(int step) {
         }
     }
     int count = (int)tiles.size();
-    int next = current < 0 ? (step > 0 ? 0 : count - 1)
-                           : (current + step + count) % count;
+    int next = current < 0 ? (step > 0 ? 0 : count - 1) : current + step;
+    if (next < 0 || next >= count) {
+        // Tab after the last tile (or Shift+Tab before the first one): leave
+        // tile mode and let Explorer move the focus on to the taskbar.
+        return false;
+    }
     SetKeyboardTile(tiles[next]);
     return true;
 }
@@ -12724,13 +13039,13 @@ bool IsDesktopKeyboardWindow(HWND window) {
 }
 
 LRESULT CALLBACK DesktopGetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    BusyScope busy;
     if (code >= 0 && wParam == PM_REMOVE && !g_stopping) {
         MSG* message = (MSG*)lParam;
         if (message && (message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN ||
                         message->message == WM_CHAR)) {
             HWND focus = GetFocus();
             if (IsDesktopKeyboardWindow(focus) || IsDesktopKeyboardWindow(message->hwnd)) {
-                BusyScope busy;
                 LRESULT handled = 0;
                 if (HandleTileKeyboardMessage(message->message, message->wParam, &handled)) {
                     message->message = WM_NULL;
@@ -12764,10 +13079,14 @@ bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
     bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
     bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-    if (ctrl && !alt && (wParam == 'F' || wParam == 'f')) {
-        OpenGlobalSearch();
-        *result = 0;
-        return true;
+    if (ctrl && !alt && !shift && (wParam == 'F' || wParam == 'f')) {
+        // Only take Ctrl+F when there really are tiles to search.
+        if (!KeyboardTilesInReadingOrder().empty()) {
+            OpenGlobalSearch();
+            *result = 0;
+            return true;
+        }
+        return false;
     }
     if (!g_keyboardTile) {
         if (wParam == VK_TAB && !ctrl && !alt) {
@@ -12782,6 +13101,24 @@ bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
         return false;
     }
 
+    // Tile mode. The icon list still has the keyboard focus, so keys the tile
+    // mode doesn't use must not reach it (Delete, clipboard shortcuts) while
+    // other combinations (Alt+Left, Ctrl+Tab, ...) should pass through.
+    if (!alt) {
+        bool clipboardLetter = ctrl && !shift &&
+                               (wParam == 'A' || wParam == 'C' || wParam == 'X' ||
+                                wParam == 'V' || wParam == 'a' || wParam == 'c' ||
+                                wParam == 'x' || wParam == 'v');
+        bool clipboardInsert = (ctrl || shift) && wParam == VK_INSERT;
+        if (clipboardLetter || clipboardInsert) {
+            *result = 0;
+            return true;
+        }
+    }
+    if (ctrl || alt) {
+        return false;
+    }
+
     GroupTile* tile = g_keyboardTile;
     switch (wParam) {
         case VK_ESCAPE:
@@ -12790,6 +13127,7 @@ bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
         case VK_TAB:
             if (!KeyboardTileCycle(shift ? -1 : 1)) {
                 ExitTileKeyboardMode();
+                return false;  // Let Explorer handle Tab and move the focus on.
             }
             break;
         case VK_LEFT:
@@ -12830,14 +13168,18 @@ bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
             break;
         }
         case VK_F2: {
-            std::wstring folder = tile->folderPath;
             GroupTile* current = tile;
             ExitTileKeyboardMode();
             OpenTilePopup(current, false);
             if (g_popupWindow) {
                 PostMessageW(g_popupWindow, WM_KEYDOWN, VK_F2, 0);
             }
-            (void)folder;
+            break;
+        }
+        case VK_DELETE: {
+            std::wstring folder = tile->folderPath;
+            ExitTileKeyboardMode();
+            RunTileMenuCommand(folder, kTileMenuDelete);
             break;
         }
         case VK_APPS:
@@ -12845,28 +13187,15 @@ bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
             if (wParam == VK_F10 && !shift) {
                 return false;
             }
-            std::wstring folder = tile->folderPath;
-            RECT rect = tile->rect;
-            POINT point = {(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+            POINT point = {(tile->rect.left + tile->rect.right) / 2,
+                           (tile->rect.top + tile->rect.bottom) / 2};
+            HWND tileHwnd = tile->hwnd;
             ExitTileKeyboardMode();
-            HWND menuOwner = g_desktopList.load();
-            if (!menuOwner) {
-                menuOwner = g_desktopDefView.load();
-            }
-            UINT command = ShowTileContextMenu(
-                menuOwner, point, !ReadGroupValue(folder, L"TileIconPath").empty());
-            if (command) {
-                GroupTile* current = nullptr;
-                for (GroupTile* candidate : g_tiles) {
-                    if (candidate && _wcsicmp(candidate->folderPath.c_str(), folder.c_str()) == 0) {
-                        current = candidate;
-                        break;
-                    }
-                }
-                if (current) {
-                    HWND tileHwnd = current->hwnd ? current->hwnd : g_desktopList.load();
-                    RunTileMenuCommand(tileHwnd, current, command);
-                }
+            if (tileHwnd) {
+                // Show the menu from the tile window itself, not inside this
+                // message hook, so its modal loop doesn't run inside the hook.
+                PostMessageW(tileHwnd, WM_CONTEXTMENU, (WPARAM)tileHwnd,
+                             MAKELPARAM(point.x, point.y));
             }
             break;
         }
@@ -13095,17 +13424,19 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             RaiseTileToFront(tile);
             return 0;
 
+        case WM_CONTEXTMENU: {
+            POINT screenPoint = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            if (screenPoint.x == -1 && screenPoint.y == -1) {
+                GetCursorPos(&screenPoint);
+            }
+            ShowTileMenu(window, tile->folderPath, screenPoint);
+            return 0;
+        }
+
         case WM_RBUTTONUP: {
             POINT screenPoint;
             GetCursorPos(&screenPoint);
-            if (g_popupWindow && g_popup.folderPath == tile->folderPath) {
-                ClosePopupAnimated(g_popupWindow);
-            }
-            bool hasCustomIcon = !ReadGroupValue(tile->folderPath, L"TileIconPath").empty();
-            UINT command = ShowTileContextMenu(window, screenPoint, hasCustomIcon);
-            if (command) {
-                RunTileMenuCommand(window, tile, command);
-            }
+            ShowTileMenu(window, tile->folderPath, screenPoint);
             return 0;
         }
     }
@@ -13356,8 +13687,11 @@ void SyncGroupTiles() {
     // desktop's) thread sees Tab and the other keys before IsDialogMessage
     // turns them into focus changes. It has to be installed from this thread.
     if (!g_desktopGetMessageHook && g_desktopList.load()) {
+        // A thread hook inside this process: hMod must be nullptr, otherwise
+        // Windows keeps its own reference to the mod DLL after unhooking and
+        // the mod image isn't unloaded when Windhawk unloads it.
         g_desktopGetMessageHook = SetWindowsHookExW(WH_GETMESSAGE,
-                                                    DesktopGetMessageHookProc, g_module,
+                                                    DesktopGetMessageHookProc, nullptr,
                                                     GetCurrentThreadId());
         if (!g_desktopGetMessageHook) {
             Wh_Log(L"Couldn't hook the desktop's message queue (error %u)",
@@ -13682,6 +14016,12 @@ LRESULT CALLBACK DesktopListSubclassProc(HWND list, UINT message, WPARAM wParam,
         // Explorer may hide/show the icon list when "Show desktop icons" is
         // toggled; keep the tiles in step.
         RequestTilesSync();
+    } else if (message == WM_KILLFOCUS) {
+        // Focus went to the taskbar, another window or the popup: leave tile
+        // mode so Enter/type-ahead don't keep going to the old tile later.
+        if (g_keyboardTile) {
+            ExitTileKeyboardMode();
+        }
     } else if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) {
         // Clicking the desktop returns from the tiles to the desktop icons.
         if (g_keyboardTile) {
@@ -13704,6 +14044,10 @@ LRESULT CALLBACK DesktopHostSubclassProc(HWND window, UINT message, WPARAM wPara
     BusyScope busy;
     if (message == WM_SETTINGCHANGE || message == WM_DISPLAYCHANGE) {
         RequestTilesSync();
+    } else if (message == WM_KILLFOCUS) {
+        if (g_keyboardTile) {
+            ExitTileKeyboardMode();
+        }
     } else if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) {
         if (g_keyboardTile) {
             ExitTileKeyboardMode();
@@ -13772,6 +14116,10 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
         // "Show desktop icons" (ShellState), display scaling, theme, etc.:
         // re-check tile visibility and DPI.
         RequestTilesSync();
+    }
+
+    if (message == WM_KILLFOCUS && g_keyboardTile) {
+        ExitTileKeyboardMode();
     }
 
     // Keyboard navigation of the tiles, in case DefView itself has the focus.
@@ -14006,6 +14354,31 @@ void StopWorker() {
 // The names get a number that's different every time the mod loads, so a
 // class left behind by an earlier load (whose message handler no longer
 // exists) can never be picked up by mistake.
+// Unregisters whichever of the mod's window classes actually got registered.
+void UnregisterWindowClasses() {
+    if (g_searchClassRegistered) {
+        UnregisterClassW(g_searchClassName.c_str(), g_module);
+        g_searchClassRegistered = false;
+    }
+    if (g_guideClassRegistered) {
+        UnregisterClassW(g_guideClassName.c_str(), g_module);
+        g_guideClassRegistered = false;
+    }
+    if (g_tileClassRegistered) {
+        UnregisterClassW(g_tileClassName.c_str(), g_module);
+        g_tileClassRegistered = false;
+    }
+    if (g_panelClassRegistered) {
+        UnregisterClassW(g_panelClassName.c_str(), g_module);
+        g_panelClassRegistered = false;
+    }
+    if (g_popupClassRegistered) {
+        UnregisterClassW(g_popupClassName.c_str(), g_module);
+        g_popupClassRegistered = false;
+    }
+    g_windowClassesRegistered = false;
+}
+
 void RegisterWindowClasses() {
     std::wstring suffix = std::to_wstring(GetTickCount64());
     g_popupClassName = L"DesktopAppGroups_Popup_" + suffix;
@@ -14013,12 +14386,16 @@ void RegisterWindowClasses() {
     g_tileClassName = L"DesktopAppGroups_Tile_" + suffix;
     g_guideClassName = L"DesktopAppGroups_Guides_" + suffix;
     g_searchClassName = L"DesktopAppGroups_Search_" + suffix;
-    g_windowClassesRegistered = RegisterPopupClass() && RegisterPanelClass() &&
-                                RegisterTileClass() && RegisterGuideClass() &&
-                                RegisterSearchClass();
+    g_popupClassRegistered = RegisterPopupClass();
+    g_panelClassRegistered = g_popupClassRegistered && RegisterPanelClass();
+    g_tileClassRegistered = g_panelClassRegistered && RegisterTileClass();
+    g_guideClassRegistered = g_tileClassRegistered && RegisterGuideClass();
+    g_searchClassRegistered = g_guideClassRegistered && RegisterSearchClass();
+    g_windowClassesRegistered = g_searchClassRegistered;
     if (!g_windowClassesRegistered) {
         Wh_Log(L"Couldn't register the mod's window classes (error %u)",
                (unsigned)GetLastError());
+        UnregisterWindowClasses();  // Undo a partial registration.
     }
 }
 
@@ -14139,14 +14516,7 @@ void Wh_ModUninit() {
         Sleep(100);
     }
 
-    if (g_windowClassesRegistered) {
-        UnregisterClassW(g_popupClassName.c_str(), g_module);
-        UnregisterClassW(g_panelClassName.c_str(), g_module);
-        UnregisterClassW(g_tileClassName.c_str(), g_module);
-        UnregisterClassW(g_guideClassName.c_str(), g_module);
-        UnregisterClassW(g_searchClassName.c_str(), g_module);
-        g_windowClassesRegistered = false;
-    }
+    UnregisterWindowClasses();
 
     // Stop the watcher last, since the popup can send it requests.
     StopGroupWatcher();
