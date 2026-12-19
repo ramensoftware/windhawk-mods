@@ -14,6 +14,8 @@
 /*
 # Dynamic Liquid Glass Volume & Brightness HUD
 
+![Dynamic Liquid Glass Volume & Brightness HUD Preview](https://github.com/user-attachments/assets/f5d4b074-d695-4871-960d-d6fab0c50785)
+
 Brings true **Apple Liquid Glass** optical physics to Windows' native Volume &
 Brightness HUD — compact Windows-native size, **clickable & draggable** without
 stealing focus or changing the cursor, real live backdrop edge refraction, RGB
@@ -76,6 +78,9 @@ the colored slider bar as you drag it.
 - enableOverscroll: true
   $name: iOS Rubber-Band Overscroll
   $description: Elastic liquid stretch animation when pushing or dragging past 0% or 100%.
+- allowScreenCapture: false
+  $name: Allow Screenshots & Recording
+  $description: Makes the HUD visible to screen recorders (OBS, Snipping Tool, Game Bar). Snapshots the backdrop right before opening instead of updating continuously.
 */
 // ==/WindhawkModSettings==
 
@@ -114,6 +119,9 @@ constexpr UINT_PTR TIMER_BRIGHTNESS_POLL = 2;
 constexpr wchar_t kHudClassName[]        = L"DynamicLiquidGlassHud_WH_v100";
 constexpr float kPi                      = 3.14159265358979323846f;
 
+#ifndef WDA_NONE
+#define WDA_NONE 0x00000000
+#endif
 #ifndef WDA_EXCLUDEFROMCAPTURE
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
 #endif
@@ -150,6 +158,7 @@ struct ModSettings {
     int autoHideMs           = 1900;
     int scalePercent         = 100;
     bool enableOverscroll    = true;
+    bool allowScreenCapture  = false;
 };
 
 // ============================================================================
@@ -507,6 +516,14 @@ public:
         m_settings.autoHideMs          = (std::max)(600, (std::min)(6000, Wh_GetIntSetting(L"autoHideMs")));
         m_settings.scalePercent        = (std::max)(70, (std::min)(150, Wh_GetIntSetting(L"scalePercent")));
         m_settings.enableOverscroll    = Wh_GetIntSetting(L"enableOverscroll") != 0;
+        m_settings.allowScreenCapture  = Wh_GetIntSetting(L"allowScreenCapture") != 0;
+
+        if (m_settings.allowScreenCapture) {
+            SetWindowDisplayAffinity(m_hWnd, WDA_NONE);
+            m_excludeCaptureOk = false;
+        } else {
+            m_excludeCaptureOk = (SetWindowDisplayAffinity(m_hWnd, WDA_EXCLUDEFROMCAPTURE) != FALSE);
+        }
 
         g_hideNativeOsd.store(m_settings.hideNativeOsd);
 
@@ -810,7 +827,7 @@ private:
             m_sunAngle.target = m_sunAngle.value;
             QueryPerformanceCounter(&m_lastFrameTime);
 
-            if (!m_excludeCaptureOk) {
+            if (!m_excludeCaptureOk && !IsWindowVisible(m_hWnd)) {
                 CaptureBackdrop(m_cachedOrigin);
             }
         }
