@@ -1190,6 +1190,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c36d055af74252f063cca5bab4645b33b171094a/mods/dynamic-island-persian.wh.cpp"
       }
     },
+    "dynamic-island-shelf": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797696501655,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797696501655,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Nmuysa171",
+        "compilerOptions": "-lole32 -loleaut32 -lshell32 -lshlwapi -lgdi32 -lgdiplus -ldwmapi -lwindowscodecs -luuid -lpdh -lshcore -lruntimeobject -lwinhttp -lwlanapi -lwinmm -lversion",
+        "description": "A notch-style island at the top of the screen with a file shelf, PDF tools, calendar, reminders, clipboard, quick controls, media and system stats",
+        "github": "https://github.com/Nmuysa171",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Dynamic Island Shelf",
+        "version": "3.6"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8838",
+      "source": {
+        "sha256": "79fd3ac5e3896608fc75d25c8ae15cb22561440fb8526da7d2010ace5180353e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6bb5ede1c084d141681e4e8e415d9f02947d684/mods/dynamic-island-shelf.wh.cpp"
+      }
+    },
     "dynamic-island-xshelt": {
       "details": {
         "defaultSorting": 0,

@@ -27360,20 +27360,22 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797415257000,
+        "updated": 1797696213000,
         "users": 82
       },
       "metadata": {
         "author": "babamohammed",
-        "compilerOptions": "-lgdi32 -luser32 -lshell32 -lole32 -ldwmapi -lshcore -lshlwapi -lcrypt32 -lwindowscodecs -lmsimg32 -lcomctl32",
-        "description": "This mod recreates the Windows 8/8.1 Display Switch (Second screen / Project) pane on Windows 10 and Windows 11, with an optional experimental read-only registry spoof",
+        "compilerOptions": "-lgdi32 -luser32 -lshell32 -lole32 -ldwmapi -lshcore -lshlwapi -lcrypt32 -lwindowscodecs -lmsimg32 -lcomctl32 -lversion -ladvapi32",
+        "description": "This mod restores the Windows 8/8.1 Project pane. Auto defaults to Original on Windows 10, including upgrades, and Recreation on Windows 11.",
         "github": "https://github.com/babamohammed2022",
         "include": [
-          "explorer.exe"
+          "explorer.exe",
+          "DisplaySwitch.exe",
+          "ShellExperienceHost.exe"
         ],
         "license": "GPL-3.0",
         "name": "Windows 8/8.1 Display Switch Recreation",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "win8-family-safety-applet-restorer": {
