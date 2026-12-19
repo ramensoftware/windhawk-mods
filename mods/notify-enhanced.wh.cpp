@@ -3104,9 +3104,9 @@ struct NotchRenderer {
                 float dotTL = (std::max)(0.0f, nx * (-0.64f) + ny * (-0.77f));
                 float dotBR = (std::max)(0.0f, nx * ( 0.64f) + ny * ( 0.77f));
                 float rimBand = LgClampF(1.0f - depth / (2.8f * scale), 0.0f, 1.0f);
-                float fresnel = edge * edge * (0.22f + pressGlow * 0.10f);
-                float specTL  = (dotTL * dotTL * dotTL) * rimBand * 0.92f;
-                float specBR  = (dotBR * dotBR) * rimBand * 0.42f;
+                float fresnel = edge * edge * (0.12f + pressGlow * 0.08f);
+                float specTL  = (dotTL * dotTL * dotTL) * rimBand * 0.62f;
+                float specBR  = (dotBR * dotBR) * rimBand * 0.26f;
                 float darkRim = LgClampF(1.0f - depth / (1.4f * scale), 0.0f, 1.0f) *
                                 (std::max)(0.0f, ny * 0.85f) * 0.18f;
 
@@ -3213,13 +3213,13 @@ struct NotchRenderer {
                             D2D1_GRADIENT_STOP arcStops[3] = {
                                 {0.00f,
                                  D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                              activeTheme.isLight ? 0.65f : 0.52f)},
+                                              activeTheme.isLight ? 0.44f : 0.34f)},
                                 {0.55f,
                                  D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                              activeTheme.isLight ? 0.45f : 0.32f)},
+                                              activeTheme.isLight ? 0.28f : 0.20f)},
                                 {1.00f,
                                  D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                              activeTheme.isLight ? 0.22f : 0.16f)},
+                                              activeTheme.isLight ? 0.14f : 0.10f)},
                             };
                             winrt::com_ptr<ID2D1GradientStopCollection> arcCols;
                             winrt::com_ptr<ID2D1LinearGradientBrush> arcGrad;
@@ -3786,13 +3786,13 @@ struct NotchRenderer {
 
             D2D1_GRADIENT_STOP ringStops[5] = {
                 {0.00f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                     activeTheme.isLight ? 0.88f : 0.82f)},
+                                     activeTheme.isLight ? 0.58f : 0.52f)},
                 {0.25f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                     activeTheme.isLight ? 0.64f : 0.52f)},
-                {0.52f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.16f)},
-                {0.78f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.24f)},
+                                     activeTheme.isLight ? 0.36f : 0.30f)},
+                {0.52f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.10f)},
+                {0.78f, D2D1::ColorF(1.00f, 1.00f, 1.00f, 0.16f)},
                 {1.00f, D2D1::ColorF(1.00f, 1.00f, 1.00f,
-                                     activeTheme.isLight ? 0.58f : 0.46f)},
+                                     activeTheme.isLight ? 0.36f : 0.28f)},
             };
             winrt::com_ptr<ID2D1GradientStopCollection> rimCols;
             if (SUCCEEDED(ctx->CreateGradientStopCollection(
