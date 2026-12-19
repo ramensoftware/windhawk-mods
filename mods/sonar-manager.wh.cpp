@@ -23,7 +23,10 @@
 
     - checkIntervalSeconds: 60
       $name: Check interval (seconds)
-      $description: How often running processes are scanned and Sonar synced.
+      $description: >-
+        The master lever for every periodic activity of the mod: how often
+        running processes are scanned, Sonar is synced and microphone settings
+        are applied — and how often Discord's echo fix refreshes its mutes.
 
     - autoMatch: true
       $name: Automatic game matching
@@ -35,20 +38,19 @@
         cs2.exe can't be recognized reliably - add them with a Process trigger in
         the Games list.
 
-    - writePresetAudioSettings: false
+    - writePresetAudioSettings: true
       $name: Write audio settings into presets
       $description: >-
         When on, the mod stores this game's volume boost / smart volume and
         spatial audio values in its Sonar preset — but only at the moment it
-        switches to that preset. Off by default so your manual sound edits in
-        Sonar are never overwritten; turn on only if you want the mod to keep
-        writing these fields into presets for you. Either way, switching back
-        and forth never changes anything else inside a preset.
+        switches to that preset. On by default; turn off if you want your
+        manual sound edits in Sonar to be left alone entirely, so only the
+        preset switch happens and fields inside presets are never modified.
 
-    - fixDiscordEcho: false
+    - fixDiscordEcho: true
       $name: Fix Discord screen share echo
       $description: >-
-        Off by default. While on and while Discord is running, mutes Discord's
+        On by default. While on and while Discord is running, mutes Discord's
         playback sessions only on Sonar's "SteelSeries Sonar - Microphone"
         output device; no other device is touched. This removes the doubled
         microphone audio viewers hear when you share your screen with sound.
@@ -175,15 +177,27 @@
       $name: Noise gate
       $description: >-
         Turns Sonar's Noise Gate on or off for the applied microphone preset.
+        Hidden while the threshold is computed automatically below.
+      #! $hideIf:
+      #!   noiseGateAutoCompute: true
     - noiseGateThresholdDb: -60
       $name: Noise gate threshold (dB)
       $description: >-
         Level at which the Noise Gate opens, in dB (-100 to 0). Written as
         the microphone preset's noise gate threshold; Sonar's own default is
-        -60.
+        -60. Hidden while the threshold is computed automatically below.
       #! $format: slider
       #! $min: -100
       #! $max: 0
+      #! $hideIf:
+      #!   noiseGateAutoCompute: true
+    - noiseGateAutoCompute: false
+      $name: Automatically compute the threshold for the noise gate effect
+      $description: >-
+        Lets Sonar compute the Noise Gate threshold automatically instead of
+        using the manual value above. Only applied while Apply microphone
+        settings is on. While this is on, the Noise gate and Noise gate
+        threshold settings are unavailable.
     - clearcastAiEnabled: false
       $name: ClearCast AI noise cancellation
       $description: >-
@@ -275,20 +289,22 @@ running, it can restore a default preset (or leave Sonar alone).
   Boost Gain (0–12 dB, written to the preset's `generalGain`) and Smart
   Volume on/off + level (written into `smartVolume`). Applied when the mod
   switches to a preset; nothing is written when values already match. The
-  **Write audio settings into presets** toggle (in *General*, off by default)
+  **Write audio settings into presets** toggle (in *General*, on by default)
   can turn these writes off entirely — then only the preset switch happens and
   fields inside your Sonar presets are never modified.
 - **Microphone processing** — a separate section that writes into the
-  microphone preset currently selected in Sonar: Noise Gate (on/off +
-  threshold in dB, Sonar's own default is -60), ClearCast AI noise
-  cancellation with an intensity slider and the Compressor with its level
-  slider. Applied on every pass; nothing is written when values already
-  match. Turn **Apply microphone settings** off to leave your microphone
-  effects untouched.
+  microphone preset currently selected in Sonar: Noise Gate (on/off, an
+  "automatically compute the threshold" toggle and a manual threshold in dB,
+  Sonar's own default is -60), ClearCast AI noise cancellation with an
+  intensity slider and the Compressor with its level slider. Applied on every
+  pass; nothing is written when values already match. Turn **Apply microphone
+  settings** off to leave your microphone effects untouched.
 - **Default preset** — applied to the game channel when no mapped game is
   running. Leave empty to never touch Sonar outside games.
-- **Check interval (seconds)** — how often processes are scanned (2–300).
-- **Fix Discord screen share echo** — off by default. While on and while
+- **Check interval (seconds)** — the master lever of every periodic activity:
+  how often processes are scanned, Sonar is synced and microphone settings are
+  applied, and how often Discord's echo fix refreshes its mutes (2–300).
+- **Fix Discord screen share echo** — on by default. While on and while
   Discord is running, the mod mutes Discord's *playback* sessions only on the
   `SteelSeries Sonar - Microphone` output device; it only acts while your
   default output device is part of the SteelSeries stack. Viewers of a screen
@@ -828,14 +844,27 @@ struct Settings {
     bool micAudioEnabled = false;      // write microphone processing settings
     int noiseGateThresholdDb = -60;    // noiseGateState.value (dB)
     bool noiseGateEnabled = true;      // noiseGateState.enabled
+    bool noiseGateAutoCompute = false; // automaticNoiseGateState.enabled
     bool clearcastAiEnabled = false;   // noiseCancelingState.enabled
     int clearcastAiIntensity = 90;     // noiseCancelingState.value as percent (0-100)
     bool compressorEnabled = false;    // volumeStabilizerState.enabled
     int compressorLevel = 0;           // volumeStabilizerState.value as percent (0-100)
-    bool writePresetAudioSettings = false;  // store audio fields when switching presets
+    bool writePresetAudioSettings = true;   // store audio fields when switching presets
     std::wstring defaultPreset;    // applied when no game is running
     DWORD intervalMs = 5000;
 };
+
+// Check interval (seconds) is the master lever of the mod: every periodic
+// activity sleeps on this single value, so one setting governs all checks.
+DWORD GetCurrentIntervalMs() {
+    LONG interval = Wh_GetIntSetting(L"generalSettings.checkIntervalSeconds");
+    // Widen before multiplying so an out-of-range value can't overflow int;
+    // the clamp below then brings it back into kMin..kMaxIntervalMs.
+    DWORD ms = (DWORD)((long long)interval * 1000);
+    if (ms < kMinIntervalMs) ms = kMinIntervalMs;
+    if (ms > kMaxIntervalMs) ms = kMaxIntervalMs;
+    return ms;
+}
 
 Settings ReadSettings() {
     Settings settings{};
@@ -852,7 +881,23 @@ Settings ReadSettings() {
             Wh_GetStringSetting(L"games[%d].spatial", i));
         std::wstring spatial = spatialPtr ? spatialPtr : L"";
         if (spatialPtr) Wh_FreeStringSetting(spatialPtr);
-        int volBoost = Wh_GetIntSetting(L"games[%d].volumeBoostDb", i);
+        // Read volume boost as a string so that "key missing" stays
+        // distinguishable from an explicit 0: Wh_GetIntSetting returns 0 for
+        // both, which would make the end-of-array check below spin forever.
+        wchar_t* volBoostPtr = const_cast<wchar_t*>(
+            Wh_GetStringSetting(L"games[%d].volumeBoostDb", i));
+        std::wstring volBoostStr = Trim(volBoostPtr ? volBoostPtr : L"");
+        if (volBoostPtr) Wh_FreeStringSetting(volBoostPtr);
+        int volBoost = -1;  // missing or unparsable: follow the global value
+        if (!volBoostStr.empty()) {
+            bool numeric = true;
+            long parsed = 0;
+            for (wchar_t c : volBoostStr) {
+                if (c < L'0' || c > L'9') { numeric = false; break; }
+                parsed = parsed * 10 + (c - L'0');
+            }
+            if (numeric) volBoost = static_cast<int>(parsed);
+        }
         wchar_t* smartVolPtr = const_cast<wchar_t*>(
             Wh_GetStringSetting(L"games[%d].smartVolume", i));
         std::wstring smartVol = smartVolPtr ? smartVolPtr : L"";
@@ -872,8 +917,11 @@ Settings ReadSettings() {
         if (volBoost != -1 && (volBoost < 0 || volBoost > 12)) {
             volBoost = -1;  // out of range means "follow the global value"
         }
+        // End-of-array test uses only the string fields: the engine writes
+        // schema defaults for every array slot, so an int-based existence
+        // check can never tell a missing key from an explicit zero.
         if (preset.empty() && process.empty() && spatial.empty() &&
-            volBoost == -1 && smartVol.empty()) break;  // end of array
+            smartVol.empty()) break;  // end of array
         if (!preset.empty()) {
             settings.games.push_back({std::move(process), std::move(preset),
                                       std::move(spatial), volBoost,
@@ -915,6 +963,7 @@ Settings ReadSettings() {
     if (noiseGateDb < -100 || noiseGateDb > 0) noiseGateDb = -60;
     settings.noiseGateThresholdDb = noiseGateDb;
     settings.noiseGateEnabled = Wh_GetIntSetting(L"micSettings.noiseGateEnabled") != 0;
+    settings.noiseGateAutoCompute = Wh_GetIntSetting(L"micSettings.noiseGateAutoCompute") != 0;
     settings.clearcastAiEnabled = Wh_GetIntSetting(L"micSettings.clearcastAiEnabled") != 0;
     settings.clearcastAiIntensity = Wh_GetIntSetting(L"micSettings.clearcastAiIntensity");
     if (settings.clearcastAiIntensity < 0) settings.clearcastAiIntensity = 0;
@@ -930,12 +979,7 @@ Settings ReadSettings() {
         settings.defaultPreset = Trim(std::wstring(def));
         Wh_FreeStringSetting(def);
     }
-    LONG interval = Wh_GetIntSetting(L"generalSettings.checkIntervalSeconds");
-    // Widen before multiplying so an out-of-range value can't overflow int;
-    // the clamp below then brings it back into kMin..kMaxIntervalMs.
-    settings.intervalMs = (DWORD)((long long)interval * 1000);
-    if (settings.intervalMs < kMinIntervalMs) settings.intervalMs = kMinIntervalMs;
-    if (settings.intervalMs > kMaxIntervalMs) settings.intervalMs = kMaxIntervalMs;
+    settings.intervalMs = GetCurrentIntervalMs();
     return settings;
 }
 
@@ -943,6 +987,7 @@ Settings ReadSettings() {
 
 HANDLE g_stopEvent;
 HANDLE g_wakeEvent;       // auto-reset; signaled when settings change
+HANDLE g_echoWakeEvent;   // auto-reset; same, for the echo-fix thread only
 volatile bool g_stopRequested = false;
 HANDLE g_workerThread;
 HANDLE g_echoFixThread;
@@ -1446,18 +1491,30 @@ bool ApplyMicSettings(Http& http, uint16_t port,
 
     // Noise Gate: threshold in dB plus its on/off toggle. Numeric edit first,
     // then re-locate the object before toggling (true/false differ in length).
-    if (FindNestedObject(obj, 0, obj.size(), "noiseGateState", &s, &e)) {
-        double cur = 0;
-        if (ReadNumericField(obj, s, e, "value", &cur) &&
-            fabs(cur - settings.noiseGateThresholdDb) > 0.05) {
-            obj = ReplaceNumericField(obj, s, e, "value",
-                                      (double)settings.noiseGateThresholdDb);
-            changed = true;
+    // Skipped while Sonar computes the threshold automatically — those manual
+    // settings are hidden in that case and must not be written back.
+    if (!settings.noiseGateAutoCompute) {
+        if (FindNestedObject(obj, 0, obj.size(), "noiseGateState", &s, &e)) {
+            double cur = 0;
+            if (ReadNumericField(obj, s, e, "value", &cur) &&
+                fabs(cur - settings.noiseGateThresholdDb) > 0.05) {
+                obj = ReplaceNumericField(obj, s, e, "value",
+                                          (double)settings.noiseGateThresholdDb);
+                changed = true;
+            }
+        }
+        if (FindNestedObject(obj, 0, obj.size(), "noiseGateState", &s, &e)) {
+            bool c = false;
+            obj = ReplaceBoolField(obj, s, e, "enabled", settings.noiseGateEnabled,
+                                   &c);
+            changed = changed || c;
         }
     }
-    if (FindNestedObject(obj, 0, obj.size(), "noiseGateState", &s, &e)) {
+
+    // Automatic noise-gate threshold: Sonar stores it in its own state object.
+    if (FindNestedObject(obj, 0, obj.size(), "automaticNoiseGateState", &s, &e)) {
         bool c = false;
-        obj = ReplaceBoolField(obj, s, e, "enabled", settings.noiseGateEnabled,
+        obj = ReplaceBoolField(obj, s, e, "enabled", settings.noiseGateAutoCompute,
                                &c);
         changed = changed || c;
     }
@@ -1708,7 +1765,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
 constexpr wchar_t kSonarDeviceMarker[] = L"SteelSeries";
 constexpr wchar_t kEchoTargetDevice[] = L"SteelSeries Sonar - Microphone";
-constexpr DWORD kEchoFixIntervalMs = 5000;
 
 std::vector<DWORD> DiscordPids() {
     std::vector<DWORD> pids;
@@ -1993,16 +2049,20 @@ DWORD WINAPI EchoFixThread(LPVOID) {
     }
     EchoFixState state;
     LoadEchoMutes(&state.mutedSessions);  // undo mutes from a previous run too
+    DWORD waitMs = GetCurrentIntervalMs();
     while (true) {
         if (Wh_GetIntSetting(L"generalSettings.fixDiscordEcho")) {
             ApplyEchoFix(state);
         } else if (!state.mutedSessions.empty()) {
             RestoreEchoFix(state);  // option turned off — undo our mutes.
         }
-        if (WaitForSingleObject(g_stopEvent, kEchoFixIntervalMs) ==
-            WAIT_OBJECT_0) {
-            break;
-        }
+        // The master lever governs this loop too: sleep on Check interval,
+        // but wake immediately when settings change (g_echoWakeEvent) or the
+        // mod unloads (g_stopEvent).
+        HANDLE handles[2] = { g_stopEvent, g_echoWakeEvent };
+        DWORD waitResult = WaitForMultipleObjects(2, handles, FALSE, waitMs);
+        if (waitResult == WAIT_OBJECT_0) break;  // stop event
+        waitMs = GetCurrentIntervalMs();         // re-read the master lever
     }
     RestoreEchoFix(state);
     CoUninitialize();
@@ -2024,6 +2084,11 @@ BOOL WhTool_ModInit() {
         Wh_Log(L"CreateEvent failed");
         return FALSE;
     }
+    g_echoWakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+    if (!g_echoWakeEvent) {
+        Wh_Log(L"CreateEvent failed");
+        return FALSE;
+    }
     g_workerThread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
     if (!g_workerThread) {
         Wh_Log(L"CreateThread failed");
@@ -2038,12 +2103,16 @@ BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-void WhTool_ModSettingsChanged() { SetEvent(g_wakeEvent); }
+void WhTool_ModSettingsChanged() {
+    SetEvent(g_wakeEvent);
+    SetEvent(g_echoWakeEvent);
+}
 
 void WhTool_ModUninit() {
     Wh_Log(L">");
     g_stopRequested = true;
     SetEvent(g_wakeEvent);
+    SetEvent(g_echoWakeEvent);
     SetEvent(g_stopEvent);
     WaitForSingleObject(g_workerThread, 10 * 1000);
     CloseHandle(g_workerThread);
@@ -2051,6 +2120,7 @@ void WhTool_ModUninit() {
     WaitForSingleObject(g_echoFixThread, 5 * 1000);
     CloseHandle(g_echoFixThread);
     CloseHandle(g_wakeEvent);
+    CloseHandle(g_echoWakeEvent);
     CloseHandle(g_stopEvent);
 }
 
