@@ -4,7 +4,7 @@
 // @name:tr-TR      Dosya Rafı
 // @description     A notch-style island at the top of the screen with a file shelf, PDF tools, calendar, reminders, clipboard, quick controls, media and system stats
 // @description:tr-TR Ekranın üstünde, üzerine gelince açılan ada: dosya rafı, PDF araçları, takvim, hatırlatıcı, pano, denetimler, müzik ve sistem bilgisi
-// @version         3.4
+// @version         3.5
 // @author          Nmuysa171
 // @github          https://github.com/Nmuysa171
 // @include         windhawk.exe
@@ -15,35 +15,83 @@
 /*
 # Dynamic Island Shelf
 
-A small island that sits at the top center of the screen and shows the time,
-date, battery, CPU, temperature, GPU and RAM. Hover it to open, move away to
-close. **Ctrl+Shift+Space** opens it from the keyboard.
+I wanted one quiet place at the top of my screen for the small things I do all
+day: park a few files, turn them into a PDF, check the time, note a reminder.
+So the island stays tiny until I rest the mouse on it, and gets out of the way
+when I move on.
 
-- **Files:** Drop files on the island to keep them on a shelf. Turn them into
-  PDF, merge, split, rotate or shrink PDFs, convert PDF to Word or text, convert
-  images (PNG, JPG, BMP, TIFF) or pack a ZIP. Originals are never changed;
-  results go next to the source or to *Pictures\File Shelf*. Drag files back
-  out to any app.
-- **Quick access:** Pin installed apps with "Add", right-click to remove.
-- **Calendar and weather:** Type "call mom 18:00" or "meeting tomorrow 10:00"
-  and the island reminds you on time.
-- **Screen time:** Which apps you used today and in the last 7 days.
-- **Controls:** Volume, brightness, Wi-Fi, Bluetooth, night light and more.
-- **Notifications:** The same list as the Windows notification center.
-- **Clipboard:** Win+V history; click an item to paste it into your window.
-- **Media and system:** Now playing, temperatures, memory and disks.
+![Opening the island and switching tabs](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/demo.gif)
 
-Every tab, the closed island's items, the file tools and the shelf order can
-be rearranged in the settings. The island works on multiple monitors, shrinks
-to a small clock over fullscreen and maximized windows, and still drops down
-for notifications. The interface is in English or Turkish.
+Rest the mouse on the island (or click it) to open it. **Ctrl+Shift+Space**
+opens it from the keyboard.
 
-Privacy: the weather comes from open-meteo.com, which receives only the city
-name you type. Everything else stays on this PC.
+## A shelf for your files
 
-Converting Office files to PDF uses the Microsoft Office installed on the PC.
+![Files tab](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/files.png)
 
-Inspired by the Nashi and PixelPerch apps; the code is written independently.
+Drop files on the island and they wait there until you need them. Select one
+and turn it into a PDF, merge, split, rotate or shrink PDFs, get a Word or text
+file out of a PDF, convert images (PNG, JPG, BMP, TIFF) or pack a ZIP. Then drag
+the result into any app. Your originals are never changed.
+
+You can also drop straight onto a job:
+
+![Drop zones](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/drop.png)
+
+Other island mods focus on media, notifications or a dock; this one is built
+around working on files.
+
+## Reminders you just type
+
+![Calendar, weather and reminders](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/calendar.png)
+
+Type "call mom 18:00" or "meeting tomorrow 10:00". When it is time, a small
+banner drops down, even over a fullscreen window:
+
+![Reminder banner](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/reminder.png)
+
+## Everything else
+
+| | |
+|---|---|
+| ![Controls](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/controls.png) **Controls:** volume, brightness, Wi-Fi, Bluetooth and more | ![Quick access](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/apps.png) **Quick access:** your pinned apps |
+| ![Clipboard](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/clipboard.png) **Clipboard:** Win+V history, click to paste | ![Notifications](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/notifications.png) **Notifications:** the Windows list, without opening it |
+| ![Screen time](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/usage.png) **Screen time:** today and the last 7 days | ![System](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/system.png) **System:** load, temperatures, memory, disks |
+
+![Media](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/media.png)
+
+## Make it yours
+
+Tabs, the closed island's items, the file tools and the shelf order can all be
+rearranged or removed in the settings. The island can follow the mouse between
+monitors or show on all of them, and shrinks to a small clock over maximized
+and fullscreen windows. The interface is in English or Turkish. Made for
+Windows 11.
+
+## Good to know
+
+- **Weather:** off until you type a city. After that, while the Calendar tab is
+  open and at most every 30 minutes, the city name is sent to
+  geocoding-api.open-meteo.com and the coordinates it returns to
+  api.open-meteo.com. Remove the Calendar tab in the settings to turn it off.
+  Everything else stays on this PC.
+- **Screen time** is counted only while its tab is in the settings. Removing the
+  tab stops the counting and deletes the data.
+- **Microsoft Office** does the conversions from Office files, and from PDF to
+  Word or text. While a PDF is read, the mod sets Word's
+  `DisableConvertPdfWarning` registry value, because Word's question would
+  block the hidden window. The old value is put back when the job ends, or at
+  the next start if the process was killed.
+- **Night light** shows its state and opens the Windows settings page.
+
+## Credits
+
+- The idea of a shelf in an island comes from the Nashi and PixelPerch apps; no
+  code was taken from them.
+- The island goes well with a dock. On my own desktop I pair it with
+  [Taskbar Dock Animation](https://windhawk.net/mods/taskbar-dock-animation) by
+  [Ph0en1x-dev](https://github.com/Ph0en1x-dev), a separate mod that is not
+  part of this one. Thank you for the lovely animation!
 */
 // ==/WindhawkModReadme==
 
@@ -124,6 +172,12 @@ Inspired by the Nashi and PixelPerch apps; the code is written independently.
       - heat: Isı
       - gpu: GPU
       - ram: RAM
+  - - item: date
+  - - item: battery
+  - - item: cpu
+  - - item: heat
+  - - item: gpu
+  - - item: ram
   $name: Closed island items
   $name:tr-TR: Kapalı adadaki bilgiler
   $description: >-
@@ -154,6 +208,13 @@ Inspired by the Nashi and PixelPerch apps; the code is written independently.
       - rotate: Döndür
       - shrink: Küçült
       - zip: ZIP
+  - - tool: merge
+  - - tool: word
+  - - tool: text
+  - - tool: split
+  - - tool: rotate
+  - - tool: shrink
+  - - tool: zip
   $name: File tools
   $name:tr-TR: Dosya araçları
   $description: >-
@@ -199,14 +260,24 @@ Inspired by the Nashi and PixelPerch apps; the code is written independently.
       - clips: Pano
       - music: Müzik
       - system: Sistem
+  - - tab: apps
+  - - tab: calendar
+  - - tab: usage
+  - - tab: controls
+  - - tab: notes
+  - - tab: clips
+  - - tab: music
+  - - tab: system
   $name: Tabs
   $name:tr-TR: Sekmeler
   $description: >-
     The tabs across the top, left to right in this order. Add or delete rows,
-    change the choices to reorder. An empty list shows every tab.
+    change the choices to reorder. An empty list shows every tab. Removing the
+    Screen time tab also stops the counting and deletes its data.
   $description:tr-TR: >-
     Adanın üstündeki sekmeler, soldan sağa bu sırayla. Satır ekleyip silerek
-    göster ya da gizle, seçimleri değiştirerek sırala. Liste boşsa hepsi görünür.
+    göster ya da gizle, seçimleri değiştirerek sırala. Liste boşsa hepsi
+    görünür. Ekran süresi sekmesi silinirse sayım durur, kaydı da silinir.
 */
 // ==/WindhawkModSettings==
 
@@ -225,6 +296,7 @@ Inspired by the Nashi and PixelPerch apps; the code is written independently.
 #include <shcore.h>
 #include <shellscalingapi.h>
 #include <shellapi.h>
+#include <sddl.h>
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
@@ -1597,9 +1669,10 @@ class TempFolder {
 std::wstring Publish(const std::wstring& temp,
                      const std::wstring& base,
                      PCWSTR ext) {
-    std::wstring fallback =
-        OutputFolder() + L"\\" + PathFindFileNameW(base.c_str());
-    for (const std::wstring& candidate : {base, fallback}) {
+    for (bool fallback : {false, true}) {
+        std::wstring candidate =
+            fallback ? OutputFolder() + L"\\" + PathFindFileNameW(base.c_str())
+                     : base;
         for (int i = 1; i < 1000; i++) {
             std::wstring target = candidate;
             if (i > 1) {
@@ -1620,9 +1693,10 @@ std::wstring Publish(const std::wstring& temp,
 }
 
 std::wstring PublishFolder(const std::wstring& base) {
-    std::wstring fallback =
-        OutputFolder() + L"\\" + PathFindFileNameW(base.c_str());
-    for (const std::wstring& candidate : {base, fallback}) {
+    for (bool fallback : {false, true}) {
+        std::wstring candidate =
+            fallback ? OutputFolder() + L"\\" + PathFindFileNameW(base.c_str())
+                     : base;
         for (int i = 1; i < 1000; i++) {
             std::wstring target = candidate;
             if (i > 1) {
@@ -2061,7 +2135,7 @@ std::vector<std::wstring> PdfToImages(const std::wstring& path,
             outputs.push_back(folder);
         }
         WCHAR name[32];
-        swprintf_s(name, L"\\Sayfa %03u", i + 1);
+        swprintf_s(name, T(L"\\Sayfa %03u", L"\\Page %03u"), i + 1);
         Publish(file, folder + name, ExtensionFor(job));
     }
     return outputs;
@@ -2161,6 +2235,79 @@ void Put(IDispatch* object, PCWSTR name, Var value) {
 // When opening a PDF, Word asks that the document will be converted and waits
 // forever on this prompt when invisible. The prompt is turned off only for the
 // duration of the job.
+////////////////////////////////////////////////////////////////////////////////
+// Persistent data. Windhawk's storage belongs to the computer and is shared by
+// its accounts, so every name carries the account's SID.
+
+const std::wstring& UserSid() {
+    static const std::wstring sid = [] {
+        std::wstring result;
+        HANDLE token = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            alignas(TOKEN_USER) BYTE
+                buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+            DWORD size = 0;
+            PWSTR text = nullptr;
+            if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer),
+                                    &size) &&
+                ConvertSidToStringSidW(((TOKEN_USER*)buffer)->User.Sid, &text)) {
+                result = text;
+                LocalFree(text);
+            }
+            CloseHandle(token);
+        }
+        return result;
+    }();
+    return sid;
+}
+
+std::wstring UserKey(PCWSTR name) {
+    return std::wstring(name) + L"-" + UserSid();
+}
+
+// Ends a record in a stored list. Line breaks do not survive portable Windhawk,
+// which keeps the values in an INI file.
+constexpr WCHAR kRecordEnd = 0x1E;
+
+void SaveText(PCWSTR name, const std::wstring& text) {
+    if (text.empty()) {
+        Wh_DeleteValue(UserKey(name).c_str());
+    } else {
+        Wh_SetStringValue(UserKey(name).c_str(), text.c_str());
+    }
+}
+
+std::wstring LoadText(PCWSTR name) {
+    std::vector<WCHAR> buffer(256 * 1024);
+    Wh_GetStringValue(UserKey(name).c_str(), buffer.data(), buffer.size());
+    return buffer.data();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Word asks before it opens a PDF, which would stop an invisible Word. The
+// question is turned off only while a conversion runs. The old state is stored
+// first, so it is also put back at the next start if the process was killed.
+
+constexpr PCWSTR kPdfWarning = L"DisableConvertPdfWarning";
+
+void RestorePdfWarning() {
+    // <1: value existed, 0: not>|<old value>|<key>
+    std::wstring saved = LoadText(L"wordWarning");
+    size_t first = saved.find(L'|'), second = saved.find(L'|', first + 1);
+    if (first == std::wstring::npos || second == std::wstring::npos) {
+        return;
+    }
+    std::wstring key = saved.substr(second + 1);
+    if (saved[0] == L'1') {
+        DWORD value = wcstoul(saved.c_str() + first + 1, nullptr, 10);
+        RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), kPdfWarning, REG_DWORD,
+                        &value, sizeof(value));
+    } else {
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, key.c_str(), kPdfWarning);
+    }
+    SaveText(L"wordWarning", L"");
+}
+
 class QuietPdfOpen {
    public:
     QuietPdfOpen() {
@@ -2169,31 +2316,28 @@ class QuietPdfOpen {
         RegGetValueW(HKEY_CLASSES_ROOT, L"Word.Application\\CurVer", nullptr,
                      RRF_RT_REG_SZ, nullptr, version, &size);
         PCWSTR number = wcsrchr(version, L'.');
-        key = std::wstring(L"Software\\Microsoft\\Office\\") +
-              (number ? number + 1 : L"16") + L".0\\Word\\Options";
-        size = sizeof(before);
-        existed = RegGetValueW(HKEY_CURRENT_USER, key.c_str(), name,
-                               RRF_RT_REG_DWORD, nullptr, &before,
-                               &size) == ERROR_SUCCESS;
-        Set(1);
-    }
-    ~QuietPdfOpen() {
-        if (existed) {
-            Set(before);
-        } else {
-            RegDeleteKeyValueW(HKEY_CURRENT_USER, key.c_str(), name);
+        if (!number) {
+            return;  // Word is not installed.
         }
+        std::wstring key = std::wstring(L"Software\\Microsoft\\Office\\") +
+                           (number + 1) + L".0\\Word\\Options";
+        HKEY options = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, key.c_str(), 0,
+                          KEY_QUERY_VALUE | KEY_SET_VALUE, &options)) {
+            return;  // Never creates the key.
+        }
+        DWORD before = 0, quiet = 1;
+        size = sizeof(before);
+        bool existed = RegGetValueW(options, nullptr, kPdfWarning,
+                                    RRF_RT_REG_DWORD, nullptr, &before,
+                                    &size) == ERROR_SUCCESS;
+        SaveText(L"wordWarning", std::wstring(existed ? L"1|" : L"0|") +
+                                     std::to_wstring(before) + L"|" + key);
+        RegSetValueExW(options, kPdfWarning, 0, REG_DWORD, (const BYTE*)&quiet,
+                       sizeof(quiet));
+        RegCloseKey(options);
     }
-
-   private:
-    static constexpr PCWSTR name = L"DisableConvertPdfWarning";
-    std::wstring key;
-    DWORD before = 0;
-    bool existed = false;
-    void Set(DWORD value) {
-        RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), name, REG_DWORD, &value,
-                        sizeof(value));
-    }
+    ~QuietPdfOpen() { RestorePdfWarning(); }
 };
 
 class Office {
@@ -2492,7 +2636,7 @@ void RunOne(Job job,
                 std::wstring file = temp.NewFile(L".pdf");
                 WriteWholeFile(file, writer.Finish());
                 WCHAR name[32];
-                swprintf_s(name, L"\\Sayfa %03u", (unsigned)i + 1);
+                swprintf_s(name, T(L"\\Sayfa %03u", L"\\Page %03u"), (unsigned)i + 1);
                 Publish(file, folder + name, L".pdf");
             }
             result.outputs.push_back(folder);
@@ -2662,7 +2806,7 @@ struct Reminder {
 
 std::wstring Lower(const std::wstring& text) {
     std::wstring out(text.size(), L'\0');
-    LCMapStringEx(L"tr-TR", LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING,
+    LCMapStringEx(T(L"tr-TR", L"en-US"), LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING,
                   text.c_str(), (int)text.size(), out.data(), (int)out.size(),
                   nullptr, nullptr, 0);
     return out;
@@ -2705,14 +2849,15 @@ bool ParseReminder(const std::wstring& input,
                            [&](PCWSTR x) { return s == x; });
     };
 
-    // "10 dk sonra" (in 10 min)
+    // "10 dk sonra", "in 10 min"
     for (size_t i = 0; i + 2 < words.size(); i++) {
-        size_t at = 0;
-        int value = number(low[i], at);
-        bool minute = is(low[i + 1], {L"dk", L"dakika", L"min"});
-        bool hour = is(low[i + 1], {L"saat", L"sa"});
-        if (value > 0 && at == low[i].size() && (minute || hour) &&
-            low[i + 2] == L"sonra") {
+        size_t at = 0, n = low[i] == L"in" ? i + 1 : i;
+        int value = number(low[n], at);
+        bool minute = is(low[n + 1], {L"dk", L"dakika", L"min", L"mins",
+                                      L"minute", L"minutes"});
+        bool hour = is(low[n + 1], {L"saat", L"sa", L"h", L"hour", L"hours"});
+        if (value > 0 && at == low[n].size() && (minute || hour) &&
+            (n > i || low[i + 2] == L"sonra")) {
             used[i] = used[i + 1] = used[i + 2] = true;
             out.when = now + value * (hour ? 60 : 1);
             goto text;
@@ -2858,16 +3003,16 @@ text:
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Persistent list: one record per line
+// Persistent list
 
 std::vector<std::wstring> LoadLines(PCWSTR name) {
-    std::vector<WCHAR> buffer(256 * 1024);
-    Wh_GetStringValue(name, buffer.data(), buffer.size());
-    return Split(buffer.data(), L'\n');
+    return Split(LoadText(name), kRecordEnd);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Weather (open-meteo.com; only the city name is sent)
+// Weather (open-meteo.com). The city name goes to the geocoding address, the
+// coordinates it returns to the forecast address. Nothing is sent until the
+// user types a city.
 
 struct Weather {
     struct Day {
@@ -2885,7 +3030,7 @@ std::string HttpGet(PCWSTR host, const std::wstring& path) {
         HINTERNET h;
         ~Handle() { WinHttpCloseHandle(h); }
     };
-    Handle session{WinHttpOpen(L"Mozilla/5.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    Handle session{WinHttpOpen(L"Windhawk-" WH_MOD_ID, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                nullptr, nullptr, 0)};
     WinHttpSetTimeouts(session.h, 5000, 5000, 8000, 8000);
     Handle connection{
@@ -3093,7 +3238,7 @@ int BluetoothState(int wanted = -1) {
 }
 
 // Night light has no official API. Windows keeps its state in this registry
-// value; if the format is unexpected it is left alone.
+// value. It is only read, to show on or off; the button opens the settings page.
 using Bytes = std::vector<BYTE>;
 
 int NightState(const Bytes& data) {
@@ -3105,24 +3250,7 @@ int NightState(const Bytes& data) {
                                : -1;
 }
 
-Bytes NightToggled(Bytes data) {
-    if (NightState(data)) {
-        data[18] = 0x13;
-        data.erase(data.begin() + 23, data.begin() + 25);
-    } else {
-        data[18] = 0x15;
-        data.insert(data.begin() + 23, {0x10, 0x00});
-    }
-    for (int i = 10; i < 15; i++) {
-        if (data[i] != 0xFF) {
-            data[i]++;
-            break;
-        }
-    }
-    return data;
-}
-
-int NightLight(int wanted = -1) {
+int NightLight() {
     constexpr PCWSTR key =
         L"Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\Store\\"
         L"DefaultAccount\\Current\\default$windows.data.bluelightreduction."
@@ -3135,15 +3263,7 @@ int NightLight(int wanted = -1) {
         return -1;
     }
     data.resize(size);
-    int state = NightState(data);
-    if (wanted >= 0 && state >= 0 && wanted != state) {
-        data = NightToggled(data);
-        if (!RegSetKeyValueW(HKEY_CURRENT_USER, key, L"Data", REG_BINARY,
-                             data.data(), (DWORD)data.size())) {
-            state = wanted;
-        }
-    }
-    return state;
+    return NightState(data);
 }
 
 Controls ReadControls() {
@@ -3440,7 +3560,7 @@ std::wstring UsageToText(const Usage& usage) {
     for (const auto& [day, apps] : usage) {
         for (const auto& [path, seconds] : apps) {
             all += std::to_wstring(day) + L"|" + std::to_wstring(seconds) + L"|" +
-                   path + L"\n";
+                   path + kRecordEnd;
         }
     }
     return all;
@@ -3557,7 +3677,7 @@ constexpr int kHotkeyId = 1;
 constexpr size_t kMaxItems = 100;
 
 // Sizes are for 96 DPI.
-constexpr float kOpenW = 760, kMaxH = 400, kAlertW = 560;
+constexpr float kOpenW = 760, kMaxH = 400, kAlertW = 420;
 constexpr float kEar = 10, kClosedH = 34;
 constexpr float kPad = 18, kTileW = 92, kTileH = 108, kTileY = 52;
 constexpr float kThumb = 60;
@@ -3688,7 +3808,7 @@ std::vector<Tab> ShownTabs() {
     }
     return all;
 }
-bool g_open, g_hidden;
+bool g_open;
 // With a fullscreen or maximized window the island shrinks and shows only the
 // clock.
 bool g_mini;
@@ -3717,7 +3837,7 @@ Sample g_shared;
 Sample g_now;
 BitmapPtr g_art;
 unsigned g_artId;
-std::atomic<bool> g_systemVisible, g_samplerPaused;
+std::atomic<bool> g_systemVisible;
 std::atomic<int> g_mediaCommand;
 
 void Redraw() {
@@ -3903,23 +4023,21 @@ class Sampler {
         }
         Sample sample;
         while (!stop) {
-            if (!g_samplerPaused) {
-                ReadSystem(sample, query, counter);
-                if (round++ % 2 == 0) {
-                    ReadGpu(sample, gpuQuery, gpuCounter);
-                }
-                try {
-                    ReadMedia(sample);
-                } catch (const winrt::hresult_error&) {
-                    sample.hasMedia = sample.playing = false;
-                    media = nullptr;
-                }
-                {
-                    std::lock_guard lock(g_sampleMutex);
-                    g_shared = sample;
-                }
-                PostMessageW(g_hwnd, WM_APP_SAMPLE, 0, 0);
+            ReadSystem(sample, query, counter);
+            if (round++ % 2 == 0) {
+                ReadGpu(sample, gpuQuery, gpuCounter);
             }
+            try {
+                ReadMedia(sample);
+            } catch (const winrt::hresult_error&) {
+                sample.hasMedia = sample.playing = false;
+                media = nullptr;
+            }
+            {
+                std::lock_guard lock(g_sampleMutex);
+                g_shared = sample;
+            }
+            PostMessageW(g_hwnd, WM_APP_SAMPLE, 0, 0);
             std::unique_lock lock(mutex);
             wake.wait_for(lock, std::chrono::milliseconds(1000),
                           [this] { return poked; });
@@ -4100,7 +4218,7 @@ void SaveShelf() {
         }
         all += item.path;
     }
-    Wh_SetStringValue(L"items", all.c_str());
+    SaveText(L"items", all);
 }
 
 void RequestThumb(const std::wstring& path) {
@@ -4229,9 +4347,7 @@ std::vector<std::wstring> AddFromHdrop(HDROP drop, int* added) {
 }
 
 void LoadShelf() {
-    std::vector<WCHAR> buffer(kMaxItems * 1024);
-    Wh_GetStringValue(L"items", buffer.data(), buffer.size());
-    std::wstring all = buffer.data();
+    std::wstring all = LoadText(L"items");
     for (size_t start = 0; start < all.size();) {
         size_t end = min(all.find(L'|', start), all.size());
         std::wstring path = all.substr(start, end - start);
@@ -4323,7 +4439,8 @@ std::wstring SaveClipboardImage() {
     SYSTEMTIME t;
     GetLocalTime(&t);
     WCHAR name[64];
-    swprintf_s(name, L"\\Pano %04d-%02d-%02d %02d.%02d.%02d", t.wYear, t.wMonth,
+    swprintf_s(name, T(L"\\Pano %04d-%02d-%02d %02d.%02d.%02d",
+                       L"\\Clipboard %04d-%02d-%02d %02d.%02d.%02d"), t.wYear, t.wMonth,
                t.wDay, t.wHour, t.wMinute, t.wSecond);
     TempFolder temp;
     std::wstring file = temp.NewFile(L".png");
@@ -4472,8 +4589,7 @@ struct Fonts {
     Gdiplus::Font bigIcon{&icons, 23, Gdiplus::FontStyleRegular,
                           Gdiplus::UnitPixel};
     // Windows 11's display font for crisp small text (the same as the taskbar
-    // clock). Plus Jakarta drew blurry, cramped letters at 10-13 px and was
-    // removed. Sizes are whole pixels so the glyphs land on the pixel grid.
+    // clock). Sizes are whole pixels so the glyphs land on the pixel grid.
     Font Make(bool strong, float size) {
         Gdiplus::FontFamily variable(strong ? L"Segoe UI Variable Text Semibold"
                                             : L"Segoe UI Variable Text");
@@ -4542,7 +4658,7 @@ Gdiplus::Color Rgb(int rgb, float alpha = 1) {
                           (BYTE)(rgb >> 8), (BYTE)rgb);
 }
 
-// Odak "Glass" colors: surfaces are translucent white, the selected one solid
+// "Glass" colors: surfaces are translucent white, the selected one solid
 // white; color only in data.
 constexpr int kWhite = 0xF7F4F2, kMuted = 0xCFC9C8, kSolid = 0xF4F1EF,
               kDark = 0x1D1B1F, kBlue = 0xAEBBD0, kGreen = 0xA9C9B1,
@@ -4658,9 +4774,8 @@ bool Flashing() {
 }
 
 bool Pulsing() {
-    return !g_hidden &&
-           (g_jobsPending || (!g_open && g_now.playing) ||
-            (g_open && g_tab == Tab::Music && g_now.playing));
+    return g_jobsPending || (!g_open && g_now.playing) ||
+           (g_open && g_tab == Tab::Music && g_now.playing);
 }
 
 // Decides which buttons are shown and the island's size from the selection.
@@ -4742,7 +4857,7 @@ void UpdateLayout() {
 
     if (!g_alerts.empty()) {
         g_w.target = kAlertW;
-        g_h.target = 84;
+        g_h.target = 56;
     } else if (g_open) {
         g_w.target = kOpenW;
         g_h.target = g_dropHover           ? 196
@@ -4835,6 +4950,9 @@ int ClosedGroup(int item) {
 }
 
 float ClosedItemWidth(int item) {
+    if (item == 4 && g_english) {
+        return 63;  // "Temp" is longer than the other labels.
+    }
     static const float widths[] = {48, 56, 58, 54, 54, 54, 54};
     return widths[item];
 }
@@ -4903,7 +5021,7 @@ void DrawClosed(Gdiplus::Graphics& g, float w, float h) {
             Text(g, PercentText(power.BatteryLifePercent),
                  g_fonts->smallBold, RectF(x + 27, 0, 30, h), Rgb(kWhite));
         } else {
-            static const PCWSTR names[] = {L"CPU", T(L"Isı", L"Temp"), L"GPU", L"RAM"};
+            const PCWSTR names[] = {L"CPU", T(L"Isı", L"Temp"), L"GPU", L"RAM"};
             int value = item == 3   ? g_now.cpu
                         : item == 4 ? g_now.cpuTemp
                         : item == 5 ? g_now.gpu
@@ -4913,7 +5031,7 @@ void DrawClosed(Gdiplus::Graphics& g, float w, float h) {
             Ring(g, r, 2.2f, value / 100.0, color);
             Text(g, value < 0 ? L"–" : std::to_wstring(value), g_fonts->mini,
                  RectF(r.X - 4, r.Y, r.Width + 8, r.Height), Rgb(kWhite), kCenter);
-            Text(g, names[item - 3], g_fonts->small, RectF(x + 26, 0, 26, h),
+            Text(g, names[item - 3], g_fonts->small, RectF(x + 26, 0, 34, h),
                  Rgb(kMuted));
         }
         x += ClosedItemWidth(item);
@@ -4966,7 +5084,7 @@ RectF DropZoneRect(int index) {
 }
 
 void DrawDropZones(Gdiplus::Graphics& g) {
-    static const struct {
+    const struct {
         PCWSTR icon, text;
         int color;
     } zones[] = {{L"\uE8B7", T(L"Rafa koy", L"Add to shelf"), kBlue},
@@ -5217,9 +5335,9 @@ void SaveReminders() {
               [](const Reminder& a, const Reminder& b) { return a.when < b.when; });
     std::wstring all;
     for (const Reminder& r : g_reminders) {
-        all += std::to_wstring(r.when) + L"|" + r.text + L"\n";
+        all += std::to_wstring(r.when) + L"|" + r.text + kRecordEnd;
     }
-    Wh_SetStringValue(L"reminders", all.c_str());
+    SaveText(L"reminders", all);
 }
 
 void LoadReminders() {
@@ -5262,7 +5380,7 @@ bool g_weatherBusy;
 
 void RefreshWeather(bool force = false) {
     ULONGLONG age = GetTickCount64() - g_weatherAt;
-    if (g_weatherBusy || (!force && g_weatherAt &&
+    if (g_city.empty() || g_weatherBusy || (!force && g_weatherAt &&
                           age < (g_weather.ok ? 30 : 1) * 60000ull)) {
         return;
     }
@@ -5366,11 +5484,7 @@ void RunToggle(int toggle) {
             change(g_controls.bluetooth, BluetoothState);
             break;
         case kNight:
-            if (g_controls.night < 0) {
-                open(L"ms-settings:nightlight");
-            } else {
-                change(g_controls.night, NightLight);
-            }
+            open(L"ms-settings:nightlight");
             break;
         case kCaptions: {
             INPUT keys[6]{};
@@ -5500,9 +5614,9 @@ bool g_picking;
 void SaveApps() {
     std::wstring all;
     for (const App& app : g_apps) {
-        all += app.path + L"|" + app.name + L"\n";
+        all += app.path + L"|" + app.name + kRecordEnd;
     }
-    Wh_SetStringValue(L"apps", all.c_str());
+    SaveText(L"apps", all);
 }
 
 void LoadApps() {
@@ -5546,7 +5660,55 @@ std::vector<App> ShownApps() {
 Usage g_usage;
 bool g_usageWeek;
 
+// Counted only while the Screen time tab is in use.
+bool UsageOn() {
+    auto tabs = ShownTabs();
+    return std::find(tabs.begin(), tabs.end(), Tab::Usage) != tabs.end();
+}
+
+// A file, because the list can outgrow a stored value.
+std::wstring UsageFile() {
+    WCHAR folder[MAX_PATH] = L"";
+    if (!Wh_GetModStoragePath(folder, ARRAYSIZE(folder))) {
+        return {};
+    }
+    return std::wstring(folder) + L"\\" + UserKey(L"usage") + L".txt";
+}
+
+void SaveUsage() {
+    std::wstring file = UsageFile(), temp = file + L".new";
+    if (!UsageOn() || file.empty()) {
+        return;
+    }
+    try {
+        WriteWholeFile(temp, winrt::to_string(UsageToText(g_usage)));
+        MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING);
+    } catch (const UserError&) {
+        Wh_Log(L"Could not save the screen time");
+    }
+}
+
+// Called at start and when the settings change.
+void LoadUsage() {
+    std::wstring file = UsageFile();
+    if (!UsageOn()) {
+        g_usage.clear();
+        DeleteFileW(file.c_str());
+    } else if (g_usage.empty()) {
+        try {
+            g_usage = UsageFromLines(
+                Split(std::wstring(winrt::to_hstring(ReadWholeFile(file))),
+                      kRecordEnd),
+                DayOf(Now()));
+        } catch (const UserError&) {  // No file yet.
+        }
+    }
+}
+
 void CountUsage() {
+    if (!UsageOn()) {
+        return;
+    }
     static ULONGLONG last, saved;
     static HWND lastWindow;
     static std::wstring program;
@@ -5565,8 +5727,7 @@ void CountUsage() {
     }
     LASTINPUTINFO input{.cbSize = sizeof(input)};
     GetLastInputInfo(&input);
-    bool away = (DWORD)now - input.dwTime > 3 * 60 * 1000 && !g_hidden &&
-                !g_now.playing;
+    bool away = (DWORD)now - input.dwTime > 3 * 60 * 1000 && !g_now.playing;
     if (first || program.empty() || away) {
         return;
     }
@@ -5581,7 +5742,7 @@ void CountUsage() {
     }
     if (now - saved > 60000) {
         saved = now;
-        Wh_SetStringValue(L"usage", UsageToText(g_usage).c_str());
+        SaveUsage();
     }
 }
 
@@ -5741,7 +5902,9 @@ void DrawCalendar(Gdiplus::Graphics& g) {
         Input(g, RectF(sky.X + 10, sky.Y + 8, 190, 28), Field::City,
               T(L"Şehir yaz, Enter'a bas", L"Type a city, press Enter"));
     } else {
-        std::wstring name = g_weather.city.empty() ? g_city : g_weather.city;
+        std::wstring name = !g_weather.city.empty() ? g_weather.city
+                            : g_city.empty()        ? T(L"Hava durumu", L"Weather")
+                                                    : g_city;
         float w = min(140.0f, TextWidth(name, g_fonts->bold) + 4);
         Text(g, name, g_fonts->bold, RectF(sky.X + 16, sky.Y + 10, w, 22),
              Rgb(kWhite));
@@ -5768,7 +5931,8 @@ void DrawCalendar(Gdiplus::Graphics& g) {
                  RectF(x, sky.Y + 104, 49, 14), Rgb(kMuted), kCenter);
         }
     } else {
-        Text(g, g_weatherBusy || g_weather.error.empty() ? T(L"Yükleniyor…", L"Loading…")
+        Text(g, g_city.empty() ? T(L"Kalemle şehrini yaz", L"Set your city with the pencil")
+                : g_weatherBusy || g_weather.error.empty() ? T(L"Yükleniyor…", L"Loading…")
                                                          : g_weather.error,
              g_fonts->normal, RectF(sky.X + 16, sky.Y + 50, leftW - 32, 24),
              Rgb(kMuted));
@@ -6322,16 +6486,16 @@ void DrawSystem(Gdiplus::Graphics& g) {
 
 void DrawAlert(Gdiplus::Graphics& g) {
     float x = (kOpenW - kAlertW) / 2;
-    RectF bell(x + 18, 20, 44, 44);
-    FillRound(g, bell, 22, Rgb(kWhite, 0.16f));
-    Text(g, L"", g_fonts->bigIcon, bell, Rgb(kOrange), kCenter);
-    Text(g, g_alerts[0], g_fonts->title, RectF(x + 76, 18, kAlertW - 280, 26),
+    RectF bell(x + 14, 12, 32, 32);
+    FillRound(g, bell, 16, Rgb(kWhite, 0.16f));
+    Text(g, L"", g_fonts->icon, bell, Rgb(kOrange), kCenter);
+    Text(g, g_alerts[0], g_fonts->bold, RectF(x + 56, 10, kAlertW - 236, 20),
          Rgb(kWhite));
-    Text(g, ClockText(), g_fonts->normal, RectF(x + 76, 44, 100, 20), Rgb(kMuted));
-    Button(g, RectF(x + kAlertW - 196, 25, 96, 34), T(L"10 dk sonra", L"In 10 min"),
-           kCmdAlertLater, false, 17);
-    Button(g, RectF(x + kAlertW - 92, 25, 74, 34), T(L"Tamam", L"OK"), kCmdAlertOk, true,
-           17);
+    Text(g, ClockText(), g_fonts->small, RectF(x + 56, 29, 100, 16), Rgb(kMuted));
+    Button(g, RectF(x + kAlertW - 172, 14, 92, 28), T(L"10 dk sonra", L"In 10 min"),
+           kCmdAlertLater, false);
+    Button(g, RectF(x + kAlertW - 74, 14, 60, 28), T(L"Tamam", L"OK"), kCmdAlertOk,
+           true);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -6354,7 +6518,7 @@ void SubmitField() {
     } else if (g_field == Field::City) {
         if (!g_input.empty()) {
             g_city = g_input;
-            Wh_SetStringValue(L"city", g_city.c_str());
+            SaveText(L"city", g_city);
             g_weather = {};
             RefreshWeather(true);
         }
@@ -6543,7 +6707,7 @@ void IslandPath(Gdiplus::GraphicsPath& path, float w, float h, float r) {
 // function.
 std::unique_ptr<Gdiplus::Bitmap> g_wallpaper;
 
-// Like Odak's blurred wallpaper: warm at the top left, navy toward the bottom.
+// Like a blurred wallpaper: warm at the top left, navy toward the bottom.
 void Wallpaper(Gdiplus::Graphics& g, float w) {
     auto& cache = g_wallpaper;
     if (!cache) {
@@ -6619,7 +6783,7 @@ void ApplyScale(float scale) {
 void Render() {
     g_dirty = false;
     g_hits.clear();
-    if (g_hidden || !g_surface.image) {
+    if (!g_surface.image) {
         return;
     }
     float w = (float)g_w.value, h = (float)max(2.0, g_h.value);
@@ -7128,7 +7292,7 @@ BOOL CALLBACK CollectMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
 }
 
 // Adds, removes and redraws the copies to match the monitors.
-void UpdateMirrors(bool force) {
+void UpdateMirrors() {
     std::vector<HMONITOR> wanted;
     if (g_settings.allScreens) {
         std::vector<HMONITOR> all;
@@ -7169,11 +7333,9 @@ void UpdateMirrors(bool force) {
             }
             g_mirrors.push_back({monitor, hwnd});
             it = g_mirrors.end() - 1;
-            force = true;
         }
         RenderMirror(*it);
     }
-    (void)force;
 }
 
 
@@ -7192,7 +7354,7 @@ void ChooseMonitor() {
         g_monitor = target;
         ApplyScale(MonitorScale(target));
         UpdateLayout();
-        UpdateMirrors(true);
+        UpdateMirrors();
     }
 }
 
@@ -7218,7 +7380,7 @@ void OnTick() {
     // If the island moves under the cursor by itself (monitor change, growing
     // from the small clock) Windows sends no mouse move; hover is caught here
     // too.
-    if (!g_open && !g_mouseTracked && !g_hidden && IsCursorInside()) {
+    if (!g_open && !g_mouseTracked && IsCursorInside()) {
         TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, g_hwnd, 0};
         g_mouseTracked = TrackMouseEvent(&track);
         BringToFront();
@@ -7228,7 +7390,7 @@ void OnTick() {
     ChooseMonitor();
     if (now - mirrored >= 1000) {
         mirrored = now;
-        UpdateMirrors(false);
+        UpdateMirrors();
     }
     CountUsage();
     CheckAlerts();
@@ -7245,13 +7407,13 @@ void OnTick() {
         // A newly focused window may be topmost; the island must not stay under
         // it.
         lastFg = fg;
-        if (!g_hidden && fg != g_hwnd) {
+        if (fg != g_hwnd) {
             BringToFront();
         }
     }
-    // In fullscreen the island hides; it shows when the mouse reaches the top
-    // center (like the Mac menu bar) and hides again after the mouse leaves and
-    // the island closes.
+    // Over a fullscreen window the small clock grows when the mouse reaches the
+    // top center (like the Mac menu bar) and shrinks again after the mouse
+    // leaves and the island closes.
     static bool peek, wasAtTop;
     {
         MONITORINFO mi = CurrentMonitorInfo();
@@ -7274,20 +7436,6 @@ void OnTick() {
             g_mini = mini;
             if (mini) {
                 SetOpen(false);
-            }
-            UpdateLayout();
-        }
-        bool hidden = false;
-        if (hidden != g_hidden) {
-            g_hidden = hidden;
-            g_samplerPaused = hidden;
-            if (hidden) {
-                SetOpen(false);
-                ShowWindow(g_hwnd, SW_HIDE);
-            } else {
-                SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
-                                 SWP_SHOWWINDOW);
             }
             UpdateLayout();
         }
@@ -7530,11 +7678,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             return 0;
         case WM_HOTKEY:
-            if (!g_hidden) {
-                SetOpen(!g_open);
-                // Give the mouse time to reach the island if it is far away.
-                g_keepOpenUntil = GetTickCount64() + 4000;
-            }
+            SetOpen(!g_open);
+            // Give the mouse time to reach the island if it is far away.
+            g_keepOpenUntil = GetTickCount64() + 4000;
             return 0;
         case WM_DPICHANGED:
         case WM_DISPLAYCHANGE:
@@ -7686,6 +7832,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         case WM_APP_SETTINGS:
             LoadSettings();
+            LoadUsage();
             ApplyHotkey();
             UpdateLayout();
             return 0;
@@ -7719,7 +7866,7 @@ void MessageLoop() {
         if (!moving) {
             WaitMessage();
             QueryPerformanceCounter(&g_lastFrame);
-        } else if (g_hidden || FAILED(DwmFlush())) {
+        } else if (FAILED(DwmFlush())) {
             Sleep(8);
         }
     }
@@ -7747,6 +7894,7 @@ DWORD WINAPI UiThread(void*) {
         g_scale = GetDpiForWindow(g_hwnd) / 96.0f;
         g_fonts = std::make_unique<Fonts>();
         g_surface.Create();
+        RestorePdfWarning();
         LoadSettings();
         ApplyHotkey();
         g_thumbWorker.Start(COINIT_APARTMENTTHREADED);
@@ -7757,10 +7905,8 @@ DWORD WINAPI UiThread(void*) {
         SortItems();
         LoadReminders();
         LoadApps();
-        g_usage = UsageFromLines(LoadLines(L"usage"), DayOf(Now()));
-        WCHAR city[128] = L"";
-        Wh_GetStringValue(L"city", city, ARRAYSIZE(city));
-        g_city = *city ? city : T(L"İstanbul", L"London");
+        LoadUsage();
+        g_city = LoadText(L"city");
         UpdateLayout();
         g_w.value = g_w.target;
         g_h.value = g_h.target;
@@ -7784,7 +7930,7 @@ DWORD WINAPI UiThread(void*) {
         g_jobWorker.Stop();
         g_dataWorker.Stop();
         g_netWorker.Stop();
-        Wh_SetStringValue(L"usage", UsageToText(g_usage).c_str());
+        SaveUsage();
         g_icons.clear();
         g_wallpaper.reset();
         g_clips.clear();
@@ -7816,8 +7962,12 @@ void WhTool_ModSettingsChanged() {
 void WhTool_ModUninit() {
     WaitForSingleObject(g_readyEvent, 5000);
     PostMessageW(g_hwnd, WM_APP_QUIT, 0, 0);
-    // If a job is running, wait briefly, then the process exits.
-    WaitForSingleObject(g_uiThread, 5000);
+    // A conversion can take minutes. Then the process ends at once, because the
+    // worker threads are still running and must not see destroyed globals.
+    if (WaitForSingleObject(g_uiThread, 5000) == WAIT_TIMEOUT) {
+        RestorePdfWarning();
+        TerminateProcess(GetCurrentProcess(), 0);
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
