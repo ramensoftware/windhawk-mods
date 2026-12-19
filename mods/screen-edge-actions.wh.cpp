@@ -8,7 +8,6 @@
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
-// @architecture    x86-64
 // @compilerOptions -lshell32 -lgdi32
 // @license         MIT
 // ==/WindhawkMod==
