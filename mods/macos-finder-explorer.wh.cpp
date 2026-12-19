@@ -74,8 +74,9 @@ Join the Discord server **Windhawk Mods by Thiago**: https://discord.gg/RVXwxDtM
   options), or by dropping them on a tag in the sidebar's **Tags** section.
   Choosing a tag every item already has takes it off. Click a tag in the
   sidebar to see its items. Windows has no tags of its own, so each tag is a
-  folder of shortcuts under **Tags** in your user folder; a tag doesn't follow
-  an item that is moved or renamed afterwards. If you use the separate
+  folder of shortcuts in the mod's own storage folder, which Windhawk
+  deletes with the mod; a tag doesn't follow an item that is moved or
+  renamed afterwards. If you use the separate
   Explorer Tags mod, turn it off, since both add a Tags submenu.
 - **Blue folders** - Windows' yellow folder icon is replaced by a blue folder
   in the Finder's style, drawn by the mod (no icon pack needed). Desktop,
@@ -85,12 +86,42 @@ Join the Discord server **Windhawk Mods by Thiago**: https://discord.gg/RVXwxDtM
   in the List view; in the Icons view, a folder that has items keeps
   Windows' own folder. For the whole set of Mac icons there too, use the
   [Resource Redirect](https://windhawk.net/mods/icon-resource-redirect) mod
-  with a macOS icon theme instead. Windows keeps icons in a cache, so some
-  folders may only change after File Explorer restarts. Turn off icon theme
-  mods (such as Resource Redirect) to see the mod's folders, since they
-  replace the same icon.
+  with a macOS icon theme instead. The folders are blue on the desktop too,
+  since it's part of File Explorer. Windows keeps icons in a cache, so some
+  folders may only change after File Explorer restarts; if blue folders stay
+  after the mod is turned off, restart File Explorer (or sign out and back
+  in). Turn off icon theme mods (such as Resource Redirect) to see the mod's
+  folders, since they replace the same icon.
 - **Rounded selections**, Finder row spacing, and two-finger touchpad swipes
   for back and forward.
+
+## How it differs from other mods
+
+MacOS Finder Explorer is part of a series of mods by Thiago Silva that
+rebuild macOS tools on Windows, with Mac OS 27 Finder Bar, Siri Plus
+Launchpad and MacOS Widgets. It isn't a theme: it rebuilds the
+Finder's layout and tools inside File Explorer, with nothing to set up. Code
+from other mods was a starting point, adapted to work as part of the Finder
+rather than as those mods do:
+
+- **Explorer New Look** (DanRotaru), the base: it restyles File Explorer,
+  with settings and themes. This mod replaces the window's layout with the
+  Finder's: the traffic-light buttons, the Finder toolbar and its four views,
+  the folder's name in place of a single tab, the path bar, the Finder status
+  bar with the icon size slider, the Finder sidebar with Cloud Storage and
+  Tags, spring-loaded folders, eject buttons and the Finder shortcuts.
+- **Quick Look** (David Ravelo): the same way of finding Windows' preview
+  handlers, in the Finder's Quick Look window, centered over the window,
+  following the arrow keys, with text, pictures, a details card and Open
+  with.
+- **Explorer Tags** (buedgik): tags are shortcut folders here too, as the
+  Finder's seven colors, in the sidebar, on the toolbar's Tags button and by
+  drag and drop.
+- **Explorer Touchpad Swipe Navigation** (Megz): two-finger swipes for back
+  and forward, as on a Mac's trackpad.
+
+Turning off Quick Look and Explorer Tags is only needed because both would
+add the same shortcut or menu.
 
 ## Finder shortcuts
 
@@ -193,8 +224,8 @@ Entre no servidor do Discord **Windhawk Mods by Thiago**: https://discord.gg/RVX
   **Etiquetas** da barra lateral. Escolher uma etiqueta que todos os itens já
   têm tira a etiqueta. Clique numa etiqueta da barra lateral para ver os itens
   dela. O Windows não tem etiquetas próprias, então cada etiqueta é uma pasta
-  de atalhos em **Tags** na sua pasta de usuário; a etiqueta não acompanha um
-  item movido ou renomeado depois. Se você usa o mod Explorer Tags separado,
+  de atalhos na pasta do próprio mod no Windhawk, que o Windhawk apaga junto
+  com o mod; a etiqueta não acompanha um item movido ou renomeado depois. Se você usa o mod Explorer Tags separado,
   desative-o, porque os dois põem um submenu Etiquetas.
 - **Pastas azuis** - o ícone amarelo de pasta do Windows vira uma pasta azul
   no estilo do Finder, desenhada pelo próprio mod (sem pacote de ícones).
@@ -205,12 +236,43 @@ Entre no servidor do Discord **Windhawk Mods by Thiago**: https://discord.gg/RVX
   itens continua com a pasta do Windows. Para ter todos os ícones do Mac
   também ali, use o mod
   [Resource Redirect](https://windhawk.net/mods/icon-resource-redirect) com
-  um tema de ícones do macOS no lugar. O Windows guarda os ícones em cache,
-  então algumas pastas podem mudar só depois de reiniciar o Explorador.
-  Desative mods de tema de ícones (como o Resource Redirect) para ver as
-  pastas do mod, porque eles trocam o mesmo ícone.
+  um tema de ícones do macOS no lugar. As pastas ficam azuis também na Área
+  de Trabalho, porque ela faz parte do Explorador. O Windows guarda os ícones
+  em cache, então algumas pastas podem mudar só depois de reiniciar o
+  Explorador; se pastas azuis continuarem depois de desligar o mod, reinicie
+  o Explorador (ou saia e entre de novo na sua conta). Desative mods de tema
+  de ícones (como o Resource Redirect) para ver as pastas do mod, porque eles
+  trocam o mesmo ícone.
 - **Seleções arredondadas**, espaçamento de linhas do Finder e gestos de dois
   dedos no touchpad para voltar e avançar.
+
+## Como ele difere de outros mods
+
+O MacOS Finder Explorer faz parte de uma série de mods de Thiago Silva que
+recriam as ferramentas do macOS no Windows, com o Mac OS 27 Finder Bar, o
+Siri Plus Launchpad e o MacOS Widgets. Ele não é um tema: recria o layout e
+as ferramentas do Finder dentro do Explorador, sem nada para configurar. O
+código de outros mods foi ponto de partida, adaptado para funcionar como
+parte do Finder, e não como nesses mods:
+
+- **Explorer New Look** (DanRotaru), a base: ele muda o visual do
+  Explorador, com configurações e temas. Este mod troca o layout da janela
+  pelo do Finder: os botões coloridos, a barra de ferramentas do Finder e
+  suas quatro visualizações, o nome da pasta no lugar de uma aba única, a
+  barra de caminho, o rodapé do Finder com o controle de tamanho dos ícones,
+  a barra lateral do Finder com Nuvem e Etiquetas, pastas que abrem ao
+  segurar um arquivo, botões de ejetar e os atalhos do Finder.
+- **Quick Look** (David Ravelo): o mesmo jeito de achar as pré-visualizações
+  do Windows, na janela do Quick Look do Finder, no centro da janela,
+  seguindo as setas, com texto, imagens, um cartão de detalhes e Abrir com.
+- **Explorer Tags** (buedgik): aqui as etiquetas também são pastas de
+  atalhos, nas sete cores do Finder, na barra lateral, no botão Etiquetas da
+  barra e arrastando.
+- **Explorer Touchpad Swipe Navigation** (Megz): gestos de dois dedos para
+  voltar e avançar, como no trackpad do Mac.
+
+Desativar o Quick Look e o Explorer Tags só é preciso porque os dois
+poriam o mesmo atalho ou menu.
 
 ## Atalhos do Finder
 
@@ -487,8 +549,6 @@ struct Settings {
     // toolbar replaces them.
     static constexpr bool showCommandBar = false;
     static constexpr bool showAddressBar = false;
-    static constexpr bool showSearchBox = true;
-    static constexpr bool addressFullPath = false;
     static constexpr bool roundedTabs = headerInPanel;
     static constexpr bool showStatusBar = true;
     static constexpr bool showFolderSize = true;
@@ -689,6 +749,85 @@ bool RunFromWindowThread(HWND hWnd,
     SendMessageW(hWnd, runFromWindowThreadRegisteredMsg, 0, (LPARAM)&param);
     UnhookWindowsHookEx(hook);
     return true;
+}
+
+// Modal loops that run with the mod's code on the call stack: menus in the
+// TrackPopupMenu(Ex) hooks, drags in the DoDragDrop hook, window moves the mod
+// starts, and shell commands the mod invokes (which can show a dialog). The
+// mod is freed only once all of them have returned: the ones that can be are
+// cancelled when it starts to unload, then all are waited for, with no time
+// limit.
+namespace ModalCalls {
+
+enum class Kind { Menu, Move, Other };
+
+struct Entry {
+    Kind kind;
+    HWND hWnd;
+};
+
+std::mutex g_mutex;
+std::unordered_map<UINT64, Entry> g_entries;
+UINT64 g_nextId;
+std::atomic<int> g_count;
+
+class Scope {
+   public:
+    Scope(Kind kind, HWND hWnd) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        m_id = ++g_nextId;
+        g_entries[m_id] = {kind, hWnd};
+        g_count++;
+    }
+    ~Scope() {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_entries.erase(m_id);
+        g_count--;
+    }
+    Scope(Scope const&) = delete;
+    Scope& operator=(Scope const&) = delete;
+
+   private:
+    UINT64 m_id;
+};
+
+// Menus end on their own thread (EndMenu); a move loop ends on WM_CANCELMODE;
+// drags end when the wrapped drop source sees g_unloading. Shell dialogs are
+// left to the user.
+void Cancel() {
+    std::vector<Entry> entries;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        for (auto const& [id, entry] : g_entries)
+            entries.push_back(entry);
+    }
+    for (Entry const& entry : entries) {
+        if (!entry.hWnd || !IsWindow(entry.hWnd))
+            continue;
+        if (entry.kind == Kind::Menu) {
+            RunFromWindowThread(
+                entry.hWnd, [](PVOID) { EndMenu(); }, nullptr);
+        } else if (entry.kind == Kind::Move) {
+            PostMessageW(entry.hWnd, WM_CANCELMODE, 0, 0);
+        }
+    }
+}
+
+void WaitForAll() {
+    // Cancelled again now and then, for a menu that opened meanwhile.
+    for (int i = 0; g_count > 0; i++) {
+        if (i % 20 == 0)
+            Cancel();
+        Sleep(50);
+    }
+}
+
+}  // namespace ModalCalls
+
+template <typename Menu>
+HRESULT InvokeModal(Menu& menu, CMINVOKECOMMANDINFO* info) {
+    ModalCalls::Scope scope(ModalCalls::Kind::Other, nullptr);
+    return menu->InvokeCommand(info);
 }
 
 std::vector<HWND> GetExplorerWindows() {
@@ -1407,8 +1546,8 @@ winrt::com_ptr<IDWriteRenderingParams> g_textParams;
 // glyphs fitted to the pixel grid vertically keeps the baseline and the
 // horizontal strokes sharp and the curves smooth, and a higher grayscale
 // contrast gives the stems their full color, like WinUI's text.
-void SetCrispText(ID2D1RenderTarget* rt) {
-    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+// Made once, in InitRendering, before any window draws.
+void CreateTextParams() {
     if (!g_textParams && g_dwriteFactory) {
         winrt::com_ptr<IDWriteRenderingParams> defaults;
         g_dwriteFactory->CreateRenderingParams(defaults.put());
@@ -1430,6 +1569,10 @@ void SetCrispText(ID2D1RenderTarget* rt) {
                 DWRITE_RENDERING_MODE_GDI_CLASSIC, g_textParams.put());
         }
     }
+}
+
+void SetCrispText(ID2D1RenderTarget* rt) {
+    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     if (g_textParams)
         rt->SetTextRenderingParams(g_textParams.get());
 }
@@ -1451,6 +1594,12 @@ struct TextFormats {
     winrt::com_ptr<IDWriteTextFormat> icon32;    // glyphs
     winrt::com_ptr<IDWriteTextFormat> chevron;   // glyphs
     winrt::com_ptr<IDWriteTextFormat> address;   // 14, left
+    // The single-tab title, the path menu and Quick Look.
+    winrt::com_ptr<IDWriteTextFormat> finderTitle;    // 15 bold display, left
+    winrt::com_ptr<IDWriteTextFormat> semibold13Center;
+    winrt::com_ptr<IDWriteTextFormat> center12;
+    winrt::com_ptr<IDWriteTextFormat> icon11;
+    winrt::com_ptr<IDWriteTextFormat> cardName;  // 18 semibold display, left
     winrt::com_ptr<IDWriteInlineObject> ellipsis;
 } g_text;
 
@@ -1503,6 +1652,7 @@ bool InitRendering() {
             reinterpret_cast<IUnknown**>(g_dwriteFactory.put())))) {
         return false;
     }
+    CreateTextParams();
 
     PCWSTR uiFont = L"Segoe UI Variable Text";
     auto base = CreateFormat(uiFont, 14, DWRITE_FONT_WEIGHT_NORMAL,
@@ -1544,6 +1694,18 @@ bool InitRendering() {
     g_text.icon18 = icon(18);
     g_text.icon32 = icon(32);
     g_text.chevron = icon(10);
+    g_text.finderTitle =
+        CreateFormat(L"Segoe UI Variable Display", 15, DWRITE_FONT_WEIGHT_BOLD,
+                     DWRITE_TEXT_ALIGNMENT_LEADING);
+    g_text.semibold13Center = CreateFormat(uiFont, 13,
+                                           DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                           DWRITE_TEXT_ALIGNMENT_CENTER);
+    g_text.center12 = CreateFormat(uiFont, 12, DWRITE_FONT_WEIGHT_NORMAL,
+                                   DWRITE_TEXT_ALIGNMENT_CENTER);
+    g_text.icon11 = icon(11);
+    g_text.cardName = CreateFormat(L"Segoe UI Variable Display", 18,
+                                   DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                   DWRITE_TEXT_ALIGNMENT_LEADING);
     return g_text.label && g_text.header && g_text.tile && g_text.status &&
            g_text.center && g_text.title && g_text.section && g_text.icon14 &&
            g_text.icon16 && g_text.icon18 && g_text.icon32 && g_text.chevron &&
@@ -1974,6 +2136,9 @@ std::vector<HANDLE> g_workerThreads;
 // Starts a tracked worker thread; returns false if it couldn't be started.
 bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, LPVOID param) {
     std::lock_guard<std::mutex> lock(g_workerThreadsMutex);
+    // None once the mod is unloading: WaitForWorkerThreads may have run.
+    if (g_unloading)
+        return false;
     // Handles of finished threads are closed as new ones start.
     std::erase_if(g_workerThreads, [](HANDLE thread) {
         if (WaitForSingleObject(thread, 0) != WAIT_OBJECT_0)
@@ -2023,6 +2188,17 @@ constexpr UINT kMsgDrivesChanged = WM_APP + 17;
 // job's number, kFolderSizeDone set when finished; lParam: bytes so far).
 constexpr UINT kMsgFolderSize = WM_APP + 30;
 constexpr WPARAM kFolderSizeDone = 0x80000000;
+// The free space of the folder's drive, asked by FreeSpaceThread.
+constexpr UINT kMsgFreeSpace = WM_APP + 31;
+
+// A free space request: filled in on a worker thread, read by the window.
+struct FreeSpaceJob {
+    HWND overlay = nullptr;
+    std::wstring path;
+    std::mutex mutex;
+    bool done = false;
+    std::wstring text;
+};
 constexpr UINT_PTR kTimerTick = 1;
 constexpr UINT_PTR kTimerUnnudge = 2;
 constexpr UINT_PTR kTimerReloadFavorites = 3;
@@ -2262,6 +2438,9 @@ struct WindowState {
         tabPills;
     winrt::weak_ref<wf::IInspectable> addButton;
     double addButtonShift = 0;
+    // The shifts this window last stored (StoreShift), times 10.
+    int storedTabShift10 = INT_MIN;
+    int storedAddShift10 = INT_MIN;
     RECT addButtonRect{};      // In client pixels, measured with the shift.
     HWND hookedTitleBar = nullptr;  // The subclassed title bar window.
     // The passthrough region added for the new tab button, if any.
@@ -2424,9 +2603,6 @@ struct WindowState {
     ULONGLONG lastLoad = 0;
     ULONG drivesNotify = 0;
     std::wstring currentParsing;
-    // The current folder's path as shown in the address bar instead of the
-    // breadcrumb ("Show the full path").
-    std::wstring addressPath;
     // File Explorer's icons switched to the other mode's file (ApplyThemeIcons),
     // with their original file.
     std::vector<std::pair<winrt::weak_ref<wf::IInspectable>, winrt::hstring>>
@@ -2445,11 +2621,13 @@ struct WindowState {
     } folderNames;
     // The path bar's folders, from the top one (This PC) to the current one.
     std::vector<PathSegment> pathSegments;
-    // The free space shown in the status bar, for this folder.
+    // The free space shown in the status bar, for this folder: asked on a
+    // worker thread when the folder changes or the shell reports a change
+    // of free space (SHCNE_FREESPACE), never on the window's thread.
     struct {
         std::wstring path;
         std::wstring text;
-        ULONGLONG time = 0;
+        std::shared_ptr<FreeSpaceJob> job;
     } freeSpaceCache;
     struct {
         int count = -1;
@@ -2587,27 +2765,35 @@ constexpr UINT kMsgHeaderHeight = WM_APP + 12;
 // across windows and sessions so that a new window puts them there from the
 // start instead of moving them once they're measured.
 constexpr double kUnknownShift = -1e9;
-double g_tabShiftDip = kUnknownShift;
-double g_addButtonShiftDip = kUnknownShift;
+// Shared by every window, each on its own thread.
+std::atomic<double> g_tabShiftDip{kUnknownShift};
+std::atomic<double> g_addButtonShiftDip{kUnknownShift};
 
-double LoadShift(PCWSTR name, double* cache) {
-    if (*cache == kUnknownShift) {
-        int value = Wh_GetIntValue(name, INT_MIN);
-        *cache = value == INT_MIN ? 0 : value / 10.0;
-        if (value == INT_MIN)
-            *cache = kUnknownShift;
+double LoadShift(PCWSTR name, std::atomic<double>* cache) {
+    double value = cache->load();
+    if (value == kUnknownShift) {
+        int stored = Wh_GetIntValue(name, INT_MIN);
+        if (stored != INT_MIN) {
+            value = stored / 10.0;
+            cache->store(value);
+        }
     }
-    return *cache;
+    return value;
 }
 
-void StoreShift(PCWSTR name, double* cache, double value) {
+// Stored when this window's own value changes, not whenever it differs from
+// the shared one: two windows with different values (on monitors with
+// different scaling) don't write over each other again and again.
+void StoreShift(PCWSTR name,
+                std::atomic<double>* cache,
+                int* windowStored,
+                double value) {
     int stored = static_cast<int>(std::lround(value * 10));
-    int previous = *cache == kUnknownShift
-                       ? INT_MIN
-                       : static_cast<int>(std::lround(*cache * 10));
-    *cache = value;
-    if (stored != previous)
-        Wh_SetIntValue(name, stored);
+    if (stored == *windowStored)
+        return;
+    *windowStored = stored;
+    cache->store(value);
+    Wh_SetIntValue(name, stored);
 }
 
 void PostToThreadOverlays(DWORD threadId) {
@@ -2962,37 +3148,6 @@ void SaveAndSet(WindowState* s,
 void TeardownRoundedTabs(WindowState* s);
 void UpdateRoundedTabs(WindowState* s);
 
-constexpr WCHAR kPathTextName[] = L"MacOSFinderExplorerPath";
-
-// The grid of the breadcrumb, where the full path's text goes; it has no
-// text of its own.
-muxc::Grid PathGrid(mux::FrameworkElement const& navBar,
-                    mux::FrameworkElement* breadcrumb = nullptr) {
-    auto bar = FindByName(navBar, L"PART_BreadcrumbBar");
-    if (breadcrumb)
-        *breadcrumb = bar;
-    return bar ? muxm::VisualTreeHelper::GetParent(bar).try_as<muxc::Grid>()
-               : nullptr;
-}
-
-// Removes the text showing the full path ("Show the full path"); with
-// `keep`, all but one, which is returned.
-muxc::TextBlock RemovePathTexts(muxc::Grid const& grid, bool keep) {
-    muxc::TextBlock kept{nullptr};
-    auto children = grid.Children();
-    for (uint32_t i = children.Size(); i-- > 0;) {
-        auto child = children.GetAt(i).try_as<muxc::TextBlock>();
-        if (!child)
-            continue;
-        if (keep && !kept && child.Name() == kPathTextName) {
-            kept = child;
-            continue;
-        }
-        children.RemoveAt(i);
-    }
-    return kept;
-}
-
 // In light mode, the panel's part of the header is opaque. The address bar's
 // grid reaches above its row, into the gap below the tabs, where the sidebar
 // window draws the backdrop's tint over it, cutting off its rounded corners.
@@ -3071,16 +3226,6 @@ void RemovePanelTop(WindowState* s) {
     }
 }
 
-void RemovePathTexts(WindowState* s) {
-    try {
-        auto object = s->navBar.get();
-        auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
-        if (auto grid = navBar ? PathGrid(navBar) : nullptr)
-            RemovePathTexts(grid, false);
-    } catch (...) {
-    }
-}
-
 void RestoreThemeIcons(WindowState* s);
 
 void RestoreHeader(WindowState* s) {
@@ -3103,7 +3248,6 @@ void RestoreHeader(WindowState* s) {
     } catch (...) {
     }
     s->captionPatch = nullptr;
-    RemovePathTexts(s);
     RemovePanelTop(s);
     RestoreThemeIcons(s);
     s->tintGradient = nullptr;
@@ -3333,11 +3477,6 @@ void AlignHeaderInsets(WindowState* s) {
         BarExtents nav, command;
         FindBarExtents(navBar, navBar, nav);
         FindBarExtents(commandBar, commandBar, command);
-        if (!g_settings.showSearchBox) {
-            // The address bar can be wider than the extents' filter allows.
-            if (auto grid = FindByName(navBar, L"FileExplorerAddressBarGrid"))
-                nav.last = grid;
-        }
         if (!nav.first || !nav.last || !command.first || !command.last)
             return;
         // Everything in the command bar's coordinates, whose edges are the
@@ -3730,80 +3869,6 @@ void UpdateCaptionTint(WindowState* s) {
     }
 }
 
-// The "Show the search box" setting: the search box is collapsed, and its
-// column (3* of the address bar row) made Auto, so the address bar takes its
-// room.
-void ApplySearchBox(WindowState* s, mux::FrameworkElement const& navBar) {
-    if (g_settings.showSearchBox)
-        return;
-    auto search = FindByName(navBar, L"FileExplorerSearchBox");
-    if (!search)
-        return;
-    if (search.Visibility() != mux::Visibility::Collapsed) {
-        SaveAndSet(s, search, mux::UIElement::VisibilityProperty(),
-                   winrt::box_value(mux::Visibility::Collapsed));
-    }
-    auto grid =
-        muxm::VisualTreeHelper::GetParent(search).try_as<muxc::Grid>();
-    if (!grid)
-        return;
-    int column = muxc::Grid::GetColumn(search);
-    auto columns = grid.ColumnDefinitions();
-    if (column < 0 || column >= static_cast<int>(columns.Size()))
-        return;
-    auto definition = columns.GetAt(column);
-    if (definition.Width().GridUnitType != mux::GridUnitType::Auto) {
-        SaveAndSet(s, definition, muxc::ColumnDefinition::WidthProperty(),
-                   winrt::box_value(mux::GridLengthHelper::Auto()));
-    }
-}
-
-// The "Show the full path" setting: the breadcrumb is collapsed, and a text
-// with the folder's path shown in its column. Clicks go through the text, so
-// that clicking it still edits the path.
-void ApplyFullPath(WindowState* s, mux::FrameworkElement const& navBar) {
-    if (!g_settings.addressFullPath)
-        return;
-    mux::FrameworkElement breadcrumb{nullptr};
-    auto grid = PathGrid(navBar, &breadcrumb);
-    if (!grid)
-        return;
-    if (breadcrumb.Visibility() != mux::Visibility::Collapsed) {
-        SaveAndSet(s, breadcrumb, mux::UIElement::VisibilityProperty(),
-                   winrt::box_value(mux::Visibility::Collapsed));
-    }
-    // Found in the grid each time (the address bar may be rebuilt).
-    muxc::TextBlock text = RemovePathTexts(grid, true);
-    if (!text) {
-        text = muxc::TextBlock();
-        text.Name(kPathTextName);
-        text.VerticalAlignment(mux::VerticalAlignment::Center);
-        text.TextTrimming(mux::TextTrimming::CharacterEllipsis);
-        text.TextWrapping(mux::TextWrapping::NoWrap);
-        text.IsHitTestVisible(false);
-        text.Margin(mux::Thickness{4, 0, 4, 1});
-        muxc::Grid::SetColumn(text, muxc::Grid::GetColumn(breadcrumb));
-        muxc::Grid::SetRow(text, muxc::Grid::GetRow(breadcrumb));
-        grid.Children().Append(text);
-    }
-    if (text.Text() != s->addressPath)
-        text.Text(s->addressPath);
-}
-
-// Shows the current folder's path in the text, if there is one.
-void UpdatePathText(WindowState* s) {
-    try {
-        auto object = s->navBar.get();
-        auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
-        auto text = navBar ? FindByName(navBar, kPathTextName)
-                                 .try_as<muxc::TextBlock>()
-                           : nullptr;
-        if (text && text.Text() != s->addressPath)
-            text.Text(s->addressPath);
-    } catch (...) {
-    }
-}
-
 // In light mode, the address bar and the search box have a 70% white
 // background, made for File Explorer's gray header: on the panel (white by
 // default) they would not show. They get a faint gray instead.
@@ -3878,8 +3943,6 @@ void ApplyAddressBarParts(WindowState* s, mux::FrameworkElement const& navBar) {
         ApplyThemeIcons(s, navBar);
         if (auto object = s->commandBarControl.get())
             ApplyThemeIcons(s, object.as<mux::DependencyObject>());
-        ApplySearchBox(s, navBar);
-        ApplyFullPath(s, navBar);
         ApplyLightInputs(s, navBar);
         ApplyPanelTop(s, navBar);
     } catch (...) {
@@ -3970,6 +4033,8 @@ bool ApplyHeader(WindowState* s, mux::XamlRoot const& xamlRoot) {
     if (auto tabList = FindByName(content, L"TabListView")) {
         s->tabListBase = tabList.Margin();
         double cached = LoadShift(L"tabShift10", &g_tabShiftDip);
+        if (cached != kUnknownShift)
+            s->storedTabShift10 = static_cast<int>(std::lround(cached * 10));
         s->tabListShift = (cached != kUnknownShift ? cached : kTabsShift) +
                           PanelTabsExtraDip(s);
         // Saved for the restore; ApplyTabShift sets it.
@@ -4977,7 +5042,7 @@ void AlignTabs(WindowState* s) {
                      static_cast<int>(std::lround(extra * s->dpi / 96.0));
         int difference = target - pillRect.left;
         if (std::abs(difference) <= 1) {
-            StoreShift(L"tabShift10", &g_tabShiftDip,
+            StoreShift(L"tabShift10", &g_tabShiftDip, &s->storedTabShift10,
                        s->tabListShift - extra);
             return;
         }
@@ -5108,6 +5173,8 @@ void AlignAddButton(WindowState* s, mux::UIElement const& content) {
                            winrt::box_value(mux::CornerRadius{8, 8, 8, 8}));
             }
             double cached = LoadShift(L"addButtonShift10", &g_addButtonShiftDip);
+            if (cached != kUnknownShift)
+                s->storedAddShift10 = static_cast<int>(std::lround(cached * 10));
             if (cached != kUnknownShift && cached != 0) {
                 muxm::TranslateTransform transform;
                 transform.Y(cached);
@@ -5143,7 +5210,7 @@ void AlignAddButton(WindowState* s, mux::UIElement const& content) {
         double shift = s->addButtonShift + pillCenter + offset - buttonCenter;
         if (std::abs(shift - s->addButtonShift) < 0.5) {
             StoreShift(L"addButtonShift10", &g_addButtonShiftDip,
-                       s->addButtonShift);
+                       &s->storedAddShift10, s->addButtonShift);
             return;
         }
         muxm::TranslateTransform transform;
@@ -6384,12 +6451,14 @@ PROPERTYKEY GetSizeKey() {
     return key;
 }
 
-// Counts the size of folders on a worker thread (showFolderSize).
+// Counts the size of folders on a worker thread (showFolderSize), and of the
+// selected files whose size the view doesn't have (read from the file).
 struct FolderSizeParams {
     HWND overlay;
     UINT job;
     std::shared_ptr<std::atomic<bool>> cancel;
     std::vector<std::wstring> paths;
+    std::vector<std::wstring> files;
 };
 
 // A path FindFirstFileEx takes even when longer than MAX_PATH.
@@ -6401,6 +6470,17 @@ std::wstring LongPath(std::wstring const& path) {
     return L"\\\\?\\" + path;
 }
 
+// A network share (UNC) or a mapped network drive.
+bool IsRemotePath(PCWSTR path) {
+    if (path[0] == L'\\' && path[1] == L'\\')
+        return true;
+    if (path[0] && path[1] == L':') {
+        WCHAR root[] = {path[0], L':', L'\\', 0};
+        return GetDriveTypeW(root) == DRIVE_REMOTE;
+    }
+    return false;
+}
+
 DWORD WINAPI FolderSizeThread(LPVOID param) {
     auto* p = static_cast<FolderSizeParams*>(param);
     auto cancelled = [p]() {
@@ -6408,6 +6488,17 @@ DWORD WINAPI FolderSizeThread(LPVOID param) {
     };
 
     ULONGLONG size = 0;
+    for (auto const& file : p->files) {
+        if (cancelled())
+            break;
+        WIN32_FILE_ATTRIBUTE_DATA data;
+        if (GetFileAttributesExW(LongPath(file).c_str(), GetFileExInfoStandard,
+                                 &data) &&
+            !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            size += (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) |
+                    data.nFileSizeLow;
+        }
+    }
     ULONGLONG lastPost = GetTickCount64();
     std::vector<std::wstring> stack;
     for (auto const& path : p->paths)
@@ -6459,7 +6550,8 @@ DWORD WINAPI FolderSizeThread(LPVOID param) {
 // already counted; an empty list stops counting.
 void UpdateFolderSize(WindowState* s,
                       std::wstring key,
-                      std::vector<std::wstring> paths) {
+                      std::vector<std::wstring> paths,
+                      std::vector<std::wstring> files) {
     auto& f = s->folderSize;
     if (key == f.key)
         return;
@@ -6470,11 +6562,11 @@ void UpdateFolderSize(WindowState* s,
     f.job = static_cast<UINT>((f.job + 1) & ~kFolderSizeDone);
     f.size = 0;
     f.done = true;
-    if (paths.empty() || !s->overlay)
+    if ((paths.empty() && files.empty()) || !s->overlay)
         return;
     auto* p = new FolderSizeParams{s->overlay, f.job,
                                    std::make_shared<std::atomic<bool>>(false),
-                                   std::move(paths)};
+                                   std::move(paths), std::move(files)};
     auto cancel = p->cancel;
     if (!StartWorkerThread(FolderSizeThread, p)) {
         delete p;
@@ -6670,6 +6762,42 @@ std::vector<PathSegment> BuildPathSegments(PCIDLIST_ABSOLUTE pidl) {
     return segments;
 }
 
+DWORD WINAPI FreeSpaceThread(LPVOID param) {
+    auto* job = static_cast<std::shared_ptr<FreeSpaceJob>*>(param);
+    std::wstring text;
+    ULARGE_INTEGER available{};
+    WCHAR sizeText[64];
+    if (!g_unloading &&
+        GetDiskFreeSpaceExW((*job)->path.c_str(), &available, nullptr,
+                            nullptr) &&
+        StrFormatByteSizeEx(available.QuadPart,
+                            SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT,
+                            sizeText, ARRAYSIZE(sizeText)) == S_OK) {
+        text = TrF(L"{0} available", {sizeText});
+    }
+    {
+        std::lock_guard<std::mutex> lock((*job)->mutex);
+        (*job)->text = std::move(text);
+        (*job)->done = true;
+    }
+    if (!g_unloading)
+        PostMessageW((*job)->overlay, kMsgFreeSpace, 0, 0);
+    delete job;
+    return 0;
+}
+
+void StartFreeSpace(WindowState* s, std::wstring const& path) {
+    auto job = std::make_shared<FreeSpaceJob>();
+    job->overlay = s->overlay;
+    job->path = path;
+    auto* param = new std::shared_ptr<FreeSpaceJob>(job);
+    if (!StartWorkerThread(FreeSpaceThread, param)) {
+        delete param;
+        return;
+    }
+    s->freeSpaceCache.job = std::move(job);
+}
+
 void UpdateViewInfo(WindowState* s) {
     std::wstring parsing;
     std::wstring status = s->statusText;
@@ -6720,14 +6848,6 @@ void UpdateViewInfo(WindowState* s) {
                 parsing = names.parsing;
                 folderTitle = names.title;
                 fileSystemPath = names.fileSystemPath;
-                if (g_settings.addressFullPath) {
-                    std::wstring path =
-                        GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEEDITING);
-                    if (path != s->addressPath) {
-                        s->addressPath = std::move(path);
-                        UpdatePathText(s);
-                    }
-                }
                 ILFree(pidl);
             }
         }
@@ -6774,9 +6894,11 @@ void UpdateViewInfo(WindowState* s) {
 
         auto& key = s->statusKey;
         ULONGLONG now = GetTickCount64();
+        // Made again when the view or its selection changes, or when asked
+        // (key.time set to 0: a folder size or free space arrived).
         if (key.count != count || key.selected != selected ||
             key.first != first || key.focused != focused ||
-            key.folder != parsing || now - key.time > 2000) {
+            key.folder != parsing || key.time == 0) {
             key.count = count;
             key.selected = selected;
             key.first = first;
@@ -6788,6 +6910,7 @@ void UpdateViewInfo(WindowState* s) {
             bool haveSize = false;
             std::wstring folderKey;
             std::vector<std::wstring> folderPaths;
+            std::vector<std::wstring> filePaths;
             winrt::com_ptr<IShellItemArray> selection;
             if (selected > 0 && selected <= 2000 &&
                 SUCCEEDED(folderView->GetSelection(FALSE, selection.put())) &&
@@ -6814,8 +6937,9 @@ void UpdateViewInfo(WindowState* s) {
                             SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,
                                                            &path)) &&
                             path) {
-                            // Whole drives would take too long.
-                            if (!PathIsRootW(path)) {
+                            // Whole drives would take too long, and so
+                            // would network shares.
+                            if (!PathIsRootW(path) && !IsRemotePath(path)) {
                                 folderKey += path;
                                 folderKey += L'|';
                                 folderPaths.push_back(path);
@@ -6833,25 +6957,23 @@ void UpdateViewInfo(WindowState* s) {
                         continue;
                     }
                     // Some files have no System.Size in the view (archives
-                    // among them): their size is read from the file.
+                    // among them): their size is read from the file, on the
+                    // worker thread that counts the folders.
                     PWSTR path = nullptr;
-                    WIN32_FILE_ATTRIBUTE_DATA data;
                     if ((attributes & SFGAO_FILESYSTEM) &&
                         SUCCEEDED(
                             item->GetDisplayName(SIGDN_FILESYSPATH, &path)) &&
-                        path &&
-                        GetFileAttributesExW(path, GetFileExInfoStandard,
-                                             &data) &&
-                        !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                        size +=
-                            (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) |
-                            data.nFileSizeLow;
-                        haveSize = true;
+                        path) {
+                        folderKey += L'>';
+                        folderKey += path;
+                        folderKey += L'|';
+                        filePaths.push_back(path);
                     }
                     CoTaskMemFree(path);
                 }
             }
-            UpdateFolderSize(s, std::move(folderKey), std::move(folderPaths));
+            UpdateFolderSize(s, std::move(folderKey), std::move(folderPaths),
+                             std::move(filePaths));
             auto const& folderSize = s->folderSize;
             if (!folderSize.key.empty()) {
                 size += folderSize.size;
@@ -6860,24 +6982,14 @@ void UpdateViewInfo(WindowState* s) {
             status = FormatStatus(count, selected, size, haveSize,
                                   !folderSize.key.empty() && !folderSize.done);
             // The Finder status bar: "18 items, 274 GB available".
-            // The free space is asked again when the folder changes, or
-            // after 10 seconds, not on every selection change: on a network
-            // drive or a disk that is spinning up, asking can take a while.
             auto& space = s->freeSpaceCache;
-            if (fileSystemPath != space.path || now - space.time > 10000) {
+            if (fileSystemPath != space.path) {
                 space.path = fileSystemPath;
-                space.time = now;
                 space.text.clear();
-                ULARGE_INTEGER available{};
-                WCHAR sizeText[64];
+                space.job = nullptr;
                 if (g_settings.finderStatusBar && !fileSystemPath.empty() &&
-                    GetDiskFreeSpaceExW(fileSystemPath.c_str(), &available,
-                                        nullptr, nullptr) &&
-                    StrFormatByteSizeEx(
-                        available.QuadPart,
-                        SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeText,
-                        ARRAYSIZE(sizeText)) == S_OK) {
-                    space.text = TrF(L"{0} available", {sizeText});
+                    s->overlay) {
+                    StartFreeSpace(s, fileSystemPath);
                 }
             }
             freeSpace = space.text;
@@ -7103,7 +7215,7 @@ bool PinToQuickAccess(PCWSTR parsing) {
     info.lpVerb = "pintohome";
     info.lpVerbW = L"pintohome";
     info.nShow = SW_SHOWNORMAL;
-    hr = menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+    hr = InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
     if (popup)
         DestroyMenu(popup);
     return SUCCEEDED(hr);
@@ -7679,9 +7791,9 @@ void Hook() {
 // Tags
 //
 // The Finder's seven color tags. Windows has no tags of its own, so a tagged
-// item is a shortcut to it in a folder per color, under Tags in the user
-// folder (for example C:\Users\Name\Tags\Red): a tag in the sidebar opens its
-// folder, and the shortcuts work in any program. Items are tagged with the
+// item is a shortcut to it in a folder per color, under Tags in the mod's
+// storage folder (Wh_GetModStoragePath, removed by Windhawk with the mod): a
+// tag in the sidebar opens its folder, and the shortcuts work in any program. Items are tagged with the
 // toolbar's Tags button, the Tags submenu of the classic right-click menu
 // ("Show more options"), or by dropping them on a tag in the sidebar. The
 // shortcut folders and the right-click submenu follow the "Explorer Tags" mod
@@ -7719,25 +7831,26 @@ PCWSTR Name(int i) {
     return Tr(kColors[i].name);
 }
 
+// In the mod's own storage folder, so Windhawk removes the tags with the mod.
 std::wstring const& Root() {
     static const std::wstring root = [] {
-        std::wstring result;
-        PWSTR profile = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr,
-                                           &profile)) &&
-            profile) {
-            result = std::wstring(profile) + L"\\Tags";
-        }
-        CoTaskMemFree(profile);
-        return result;
+        WCHAR storage[MAX_PATH];
+        size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
+        if (!length)
+            return std::wstring();
+        // Windhawk may not have made the storage folder yet.
+        CreateDirectoryW(storage, nullptr);
+        return std::wstring(storage, length) + L"\\Tags";
     }();
     return root;
 }
 
+// The folders keep the English names whatever the display language, so a
+// tag isn't lost when the language changes.
 std::wstring Folder(int i) {
     if (Root().empty() || i < 0 || i >= kCount)
         return {};
-    return Root() + L"\\" + Name(i);
+    return Root() + L"\\" + kColors[i].name;
 }
 
 bool EnsureFolder(int i) {
@@ -8229,20 +8342,18 @@ TrackPopupMenuEx_t TrackPopupMenuEx_Original;
 using TrackPopupMenu_t = decltype(&TrackPopupMenu);
 TrackPopupMenu_t TrackPopupMenu_Original;
 
-// Calls inside the hooks, waited for when the mod unloads; and the depth,
-// since TrackPopupMenu can call TrackPopupMenuEx.
-std::atomic<int> g_calls;
+// Each call is a modal loop with the hook on the stack (ModalCalls), owned
+// by the window that owns the menu; and the depth, since TrackPopupMenu can
+// call TrackPopupMenuEx.
 thread_local int t_depth;
 
 struct CallScope {
-    CallScope() {
-        g_calls++;
+    explicit CallScope(HWND owner)
+        : modal(ModalCalls::Kind::Menu, owner) {
         t_depth++;
     }
-    ~CallScope() {
-        t_depth--;
-        g_calls--;
-    }
+    ~CallScope() { t_depth--; }
+    ModalCalls::Scope modal;
 };
 
 template <typename Original>
@@ -8322,7 +8433,7 @@ BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu,
                                   int y,
                                   HWND hWnd,
                                   LPTPMPARAMS params) {
-    CallScope scope;
+    CallScope scope(hWnd);
     return TrackWithTags(menu, flags, hWnd, [&]() {
         return TrackPopupMenuEx_Original(menu, flags, x, y, hWnd, params);
     });
@@ -8335,7 +8446,7 @@ BOOL WINAPI TrackPopupMenu_Hook(HMENU menu,
                                 int reserved,
                                 HWND hWnd,
                                 const RECT* rect) {
-    CallScope scope;
+    CallScope scope(hWnd);
     return TrackWithTags(menu, flags, hWnd, [&]() {
         return TrackPopupMenu_Original(menu, flags, x, y, reserved, hWnd,
                                        rect);
@@ -8347,24 +8458,6 @@ void Hook() {
                                    &TrackPopupMenuEx_Original);
     WindhawkUtils::SetFunctionHook(TrackPopupMenu, TrackPopupMenu_Hook,
                                    &TrackPopupMenu_Original);
-}
-
-// A menu open in a window keeps the hook's code running: closed while the
-// hooks are still there, then waited for.
-void CloseMenus() {
-    if (g_calls <= 0)
-        return;
-    for (HWND hWnd : GetExplorerWindows()) {
-        RunFromWindowThread(
-            hWnd, [](PVOID) { EndMenu(); }, nullptr);
-    }
-}
-
-void Uninitialize() {
-    for (int i = 0; i < 200 && g_calls > 0; i++)
-        Sleep(50);
-    if (g_calls > 0)
-        Wh_Log(L"A menu is still open while unloading");
 }
 
 }  // namespace Tags
@@ -8948,6 +9041,9 @@ struct Painter {
     // skipped (the hit list is still built), so a hover change doesn't lay
     // out and render the text of the whole sidebar.
     D2D1_RECT_F clip{-1e9f, -1e9f, 1e9f, 1e9f};
+    // The hovered item, saved before the hits are built again (s->hover
+    // indexes the old list while they are).
+    std::optional<Hit> hoverHit;
 
     bool Outside(D2D1_RECT_F const& r) const {
         return r.right < clip.left - 1 || r.left > clip.right + 1 ||
@@ -10283,6 +10379,8 @@ class DragImageDropSource final : public IDropSource {
     }
     HRESULT STDMETHODCALLTYPE QueryContinueDrag(BOOL escape,
                                                 DWORD keys) override {
+        if (g_unloading)
+            return DRAGDROP_S_CANCEL;
         return inner->QueryContinueDrag(escape, keys);
     }
     HRESULT STDMETHODCALLTYPE GiveFeedback(DWORD effect) override {
@@ -10393,16 +10491,19 @@ HRESULT WINAPI DoDragDrop_Hook(LPDATAOBJECT data,
                                LPDROPSOURCE source,
                                DWORD okEffects,
                                LPDWORD effect) {
-    if (!g_settings.homeStyleDragImage || g_unloading || !data || !source)
+    // The drag's loop runs with this hook on the stack (ModalCalls): the
+    // wrapped drop source cancels it when the mod unloads.
+    ModalCalls::Scope modal(ModalCalls::Kind::Other, nullptr);
+    if (g_unloading || !data || !source)
         return DoDragDrop_Original(data, source, okEffects, effect);
     DragImage image;
-    if (!BeginDragImage(&image, data))
-        return DoDragDrop_Original(data, source, okEffects, effect);
-    auto* wrapper = new DragImageDropSource(source, &image);
+    bool custom = g_settings.homeStyleDragImage && BeginDragImage(&image, data);
+    auto* wrapper = new DragImageDropSource(source, custom ? &image : nullptr);
     HRESULT hr = DoDragDrop_Original(data, wrapper, okEffects, effect);
     wrapper->image = nullptr;
     wrapper->Release();
-    EndDragImage(&image);
+    if (custom)
+        EndDragImage(&image);
     return hr;
 }
 
@@ -10573,9 +10674,7 @@ void PaintFinderTitle(Painter& p) {
     WindowState* s = p.s;
     if (!s->singleTabHidden || IsRectEmpty(&s->finderTitleRect))
         return;
-    static winrt::com_ptr<IDWriteTextFormat> format =
-        CreateFormat(L"Segoe UI Variable Display", 15,
-                     DWRITE_FONT_WEIGHT_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING);
+    auto const& format = g_text.finderTitle;
     D2D1_RECT_F r = PxRectToDip(s, s->finderTitleRect);
     // The overlay hides the tab row's own tint here.
     if (p.palette.tint.a > 0)
@@ -10661,10 +10760,9 @@ void PaintFinderTabBar(Painter& p) {
     float width = (tabsRight - bar.left) / count;
     // The hovered tab (for its close button).
     int hoverTab = -1;
-    if (s->hover >= 0 && s->hover < (int)s->hits.size()) {
-        auto const& hit = s->hits[s->hover];
-        if (hit.kind == kHitFinderTab || hit.kind == kHitFinderTabClose)
-            hoverTab = hit.index;
+    if (p.hoverHit && (p.hoverHit->kind == kHitFinderTab ||
+                       p.hoverHit->kind == kHitFinderTabClose)) {
+        hoverTab = p.hoverHit->index;
     }
     std::vector<int> tabHits(count, -1);
     for (int i = 0; i < count; i++) {
@@ -10674,7 +10772,7 @@ void PaintFinderTabBar(Painter& p) {
         // The close button's hit first, so that it wins over the tab's.
         D2D1_RECT_F close{r.left + 6, r.top + (r.bottom - r.top - 18) / 2,
                           r.left + 24, r.top + (r.bottom - r.top + 18) / 2};
-        int closeHit = p.AddHit(close, kHitFinderTabClose, i);
+        p.AddHit(close, kHitFinderTabClose, i);
         int hit = p.AddHit(r, kHitFinderTab, i);
         tabHits[i] = hit;
         if (tab.selected)
@@ -10690,7 +10788,8 @@ void PaintFinderTabBar(Painter& p) {
         // The close button: always there, faint; clearer on the hovered
         // tab and the active one.
         {
-            if (s->hover == closeHit)
+            if (p.hoverHit && p.hoverHit->kind == kHitFinderTabClose &&
+                p.hoverHit->index == i)
                 p.Fill(close, ColorF(neutral, dark ? 0.14f : 0.12f), 4);
             D2D1_COLOR_F closeColor = p.palette.textSecondary;
             if (hoverTab != i && !tab.selected)
@@ -10701,8 +10800,8 @@ void PaintFinderTabBar(Painter& p) {
     // The line under the inactive tabs, joining the active one to the
     // panel.
     D2D1_RECT_F plus{tabsRight, bar.top, bar.right, bar.bottom};
-    int plusHit = p.AddHit(plus, kHitFinderTabNew, 0);
-    if (s->hover == plusHit)
+    p.AddHit(plus, kHitFinderTabNew, 0);
+    if (p.hoverHit && p.hoverHit->kind == kHitFinderTabNew)
         p.Fill(plus, hover, 0);
     p.Fill({plus.left, plus.top + 6, plus.left + 1, plus.bottom - 6}, line, 0);
     p.Text(L"\uE710", g_text.icon12.get(), plus, p.palette.textSecondary);
@@ -10774,6 +10873,7 @@ void Paint(WindowState* s, HDC hdc, RECT const& paintRect) {
         };
         std::optional<Hit> pressedHit = savedHit(s->pressed);
         std::optional<Hit> hoverHit = savedHit(s->hover);
+        painter.hoverHit = hoverHit;
         s->hits.clear();
         PaintBackdropTint(painter);
         if (s->translucent)
@@ -10965,7 +11065,7 @@ void EjectDrive(WindowState* s, PCIDLIST_ABSOLUTE pidl) {
         info.lpVerb = "eject";
         info.lpVerbW = L"eject";
         info.nShow = SW_SHOWNORMAL;
-        hr = menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+        hr = InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
         if (popup)
             DestroyMenu(popup);
     }
@@ -11460,7 +11560,7 @@ bool InvokeVerb(IContextMenu* menu, HWND hWnd, PCSTR verb, PCWSTR verbW) {
     info.lpVerbW = verbW;
     info.nShow = SW_SHOWNORMAL;
     HRESULT hr =
-        menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+        InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
     if (popup)
         DestroyMenu(popup);
     return SUCCEEDED(hr);
@@ -11470,7 +11570,7 @@ bool InvokeVerb(IContextMenu* menu, HWND hWnd, PCSTR verb, PCWSTR verbW) {
 // the folder's own, with "Pin to Quick access" turned into "Unpin from Quick
 // access" (run on the folder's Quick access entry).
 void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt,
-                          std::wstring const& pinnedParsing = {}) {
+                          std::wstring pinnedParsing = {}) {
     winrt::com_ptr<IShellFolder> parent;
     PCUITEMID_CHILD child = nullptr;
     if (!pidl ||
@@ -11483,6 +11583,7 @@ void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt,
                                      menu.put_void()))) {
         return;
     }
+    HWND hWnd = s->hWnd;
 
     HMENU popup = CreatePopupMenu();
     if (!popup)
@@ -11541,7 +11642,6 @@ void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt,
 
         s->menu2 = menu.try_as<IContextMenu2>();
         s->menu3 = menu.try_as<IContextMenu3>();
-        HWND hWnd = s->hWnd;
         UINT command =
             TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x,
                              pt.y, owner ? owner : s->overlay, nullptr);
@@ -11570,11 +11670,14 @@ void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt,
             info.lpVerbW = MAKEINTRESOURCEW(command - 1);
             info.nShow = SW_SHOWNORMAL;
             info.ptInvoke = pt;
-            menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+            InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
         }
     }
     DestroyMenu(popup);
-    RequestLoad(s, true);
+    // The command may show a dialog (Format, a delete confirmation), during
+    // which the window can be detached.
+    if ((s = FindWindowState(hWnd)))
+        RequestLoad(s, true);
 }
 
 // Invalidates a DIP rect, grown by a couple of pixels for the stroke and
@@ -12111,102 +12214,6 @@ PCWSTR FinderTitleGlyph(WindowState*) {
     return L"\uE8D5";
 }
 
-mux::UIElement BuildFinderTitle(WindowState* s, double width, double height) {
-    muxc::Grid root;
-    root.Width(width);
-    root.Height(height);
-    root.Background(XamlBrush(RGB(0, 0, 0), 0));
-
-    muxc::StackPanel row;
-    row.Orientation(muxc::Orientation::Horizontal);
-    row.VerticalAlignment(mux::VerticalAlignment::Center);
-    row.HorizontalAlignment(mux::HorizontalAlignment::Left);
-    row.IsHitTestVisible(false);
-
-    // Just the name, in bold, like the Finder's.
-    s->finderTitleIcon = nullptr;
-
-    muxc::TextBlock text;
-    text.FontSize(15);
-    text.FontWeight(winrt::Microsoft::UI::Text::FontWeights::Bold());
-    text.Foreground(XamlBrush(NeutralColor(), g_darkMode ? 0.95f : 0.9f));
-    text.VerticalAlignment(mux::VerticalAlignment::Center);
-    text.TextTrimming(mux::TextTrimming::CharacterEllipsis);
-    text.MaxWidth(std::max(width - 30, 20.0));
-    text.Text(s->folderTitle);
-    row.Children().Append(text);
-    root.Children().Append(row);
-    s->finderTitleText = TryMakeWeak(text);
-    s->finderShownTitle = s->folderTitle;
-
-    // Pressing arms a drag (PointerMoved moves the window once the mouse
-    // moved far enough); released without moving, the path menu opens. A
-    // right-click opens it too.
-    HWND hWnd = s->hWnd;
-    auto weakRoot = winrt::make_weak(root);
-    auto pressed = root.PointerPressed(
-        [hWnd, weakRoot](wf::IInspectable const&,
-                         mux::Input::PointerRoutedEventArgs const& e) {
-            auto element = weakRoot.get();
-            WindowState* s = FindWindowState(hWnd);
-            if (!element || !s || !s->overlay)
-                return;
-            auto properties = e.GetCurrentPoint(element).Properties();
-            if (properties.IsRightButtonPressed()) {
-                e.Handled(true);
-                s->titleArmed = false;
-                PostMessageW(s->overlay, kMsgFinderCommand, kCmdFinderPathMenu,
-                             0);
-                return;
-            }
-            if (!properties.IsLeftButtonPressed())
-                return;
-            e.Handled(true);
-            GetCursorPos(&s->titlePressPoint);
-            s->titleArmed = true;
-        });
-    auto moved = root.PointerMoved(
-        [hWnd, weakRoot](wf::IInspectable const&,
-                         mux::Input::PointerRoutedEventArgs const& e) {
-            auto element = weakRoot.get();
-            WindowState* s = FindWindowState(hWnd);
-            if (!element || !s || !s->overlay || !s->titleArmed)
-                return;
-            if (!e.GetCurrentPoint(element).Properties().IsLeftButtonPressed() ||
-                !(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
-                return;
-            }
-            POINT pt;
-            GetCursorPos(&pt);
-            if (std::abs(pt.x - s->titlePressPoint.x) <
-                    GetSystemMetrics(SM_CXDRAG) &&
-                std::abs(pt.y - s->titlePressPoint.y) <
-                    GetSystemMetrics(SM_CYDRAG)) {
-                return;
-            }
-            s->titleArmed = false;
-            PostMessageW(s->overlay, kMsgFinderCommand, kCmdFinderDrag, 0);
-        });
-    auto released = root.PointerReleased(
-        [hWnd](wf::IInspectable const&,
-               mux::Input::PointerRoutedEventArgs const& e) {
-            WindowState* s = FindWindowState(hWnd);
-            if (!s || !s->overlay || !s->titleArmed)
-                return;
-            s->titleArmed = false;
-            e.Handled(true);
-            PostMessageW(s->overlay, kMsgFinderCommand, kCmdFinderPathMenu, 0);
-        });
-    s->xamlRevokers.push_back([weakRoot, pressed, moved, released]() {
-        if (auto element = weakRoot.get()) {
-            element.PointerPressed(pressed);
-            element.PointerMoved(moved);
-            element.PointerReleased(released);
-        }
-    });
-    return root;
-}
-
 // Hides the tab row's tab and new tab button while there's a single tab.
 void UpdateSingleTab(WindowState* s) {
     try {
@@ -12440,41 +12447,6 @@ void AlignFinderTabs(WindowState* s) {
         s->tabRowShift = shift;
     } catch (...) {
     }
-    if (true)
-        return;
-    try {
-        auto object = s->tabList.get();
-        auto tabList = object ? object.try_as<mux::FrameworkElement>() : nullptr;
-        RECT listRect;
-        if (!tabList || !MeasureXamlElement(s, s->tabList, &listRect))
-            return;
-        RECT pillRect{};
-        bool found = false;
-        for (auto const& [itemWeak, pillWeak] : s->tabPills) {
-            if (MeasureXamlElement(s, pillWeak, &pillRect) &&
-                pillRect.bottom > pillRect.top) {
-                found = true;
-                break;
-            }
-        }
-        if (!found)
-            return;
-        // The list is measured with its own transform: its place in the
-        // layout is without it.
-        int shiftPx = static_cast<int>(std::lround(s->tabRowShift * s->dpi /
-                                                   96.0));
-        int difference = (listRect.top + listRect.bottom) / 2 - shiftPx -
-                         (pillRect.top + pillRect.bottom) / 2;
-        if (std::abs(difference) <= 1)
-            return;
-        s->tabRowShift += difference * 96.0 / s->dpi;
-        s->tabRowShift = std::clamp(s->tabRowShift, -30.0, 30.0);
-        muxm::TranslateTransform transform;
-        transform.Y(s->tabRowShift);
-        SaveAndSet(s, tabList, mux::UIElement::RenderTransformProperty(),
-                   transform);
-    } catch (...) {
-    }
 }
 
 void UpdateFinderXaml(WindowState* s,
@@ -12544,28 +12516,10 @@ void UpdateFinderXaml(WindowState* s,
     UpdateSingleTab(s);
     SetTitlePassthrough(s, s->singleTabHidden ? s->finderTitleRect : RECT{});
     // The name is drawn by the sidebar window (PaintFinderTitle).
-    if (false) {
-        double width = dip(s->finderTitleRect.right - s->finderTitleRect.left);
-        auto popup = EnsurePopup(s->finderTitlePopup, xamlRoot);
-        if (rebuild || !popup.Child()) {
-            popup.Child(BuildFinderTitle(
-                s, width,
-                dip(s->finderTitleRect.bottom - s->finderTitleRect.top)));
-        } else if (auto root =
-                       popup.Child().try_as<mux::FrameworkElement>()) {
-            if (root.Width() != width)
-                root.Width(width);
-        }
-        popup.HorizontalOffset(dip(s->finderTitleRect.left - islandRect.left));
-        popup.VerticalOffset(dip(s->finderTitleRect.top - islandRect.top));
-        if (!popup.IsOpen())
-            popup.IsOpen(true);
-    } else {
-        ClosePopup(s->finderTitlePopup);
-        s->finderTitleText = nullptr;
-        s->finderTitleIcon = nullptr;
-        s->finderShownTitle.clear();
-    }
+    ClosePopup(s->finderTitlePopup);
+    s->finderTitleText = nullptr;
+    s->finderTitleIcon = nullptr;
+    s->finderShownTitle.clear();
 
     UpdateFinderBarVisual(s);
 }
@@ -12961,7 +12915,7 @@ bool InvokeViewVerb(WindowState* s,
     info.lpVerbW = verbW;
     info.nShow = SW_SHOWNORMAL;
     HRESULT hr =
-        menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+        InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
     if (popup)
         DestroyMenu(popup);
     if (FAILED(hr))
@@ -13101,7 +13055,7 @@ void SendExplorerShortcut(WindowState* s, std::initializer_list<WORD> keys) {
 
 // Right-click on a tab of the Finder tab bar: close it, or a new tab.
 void ShowFinderTabMenu(WindowState* s, int index, POINT pt) {
-    enum { kClose = 1, kCloseOthers, kNew };
+    enum { kClose = 1, kNew };
     HMENU popup = CreatePopupMenu();
     if (!popup)
         return;
@@ -13297,9 +13251,12 @@ PCWSTR PathMenuGlyph(PCIDLIST_ABSOLUTE pidl) {
 namespace FinderPathMenu {
 
 constexpr WCHAR kClassName[] = L"MacOSFinderExplorerPathMenu_" WH_MOD_ID;
-bool g_registered = false;
-HWND g_open = nullptr;
-ULONGLONG g_closedAt = 0;
+bool g_registered = false;  // In Wh_ModInit.
+// Per File Explorer window thread: the open menu and when the last one closed.
+thread_local HWND t_open = nullptr;
+thread_local ULONGLONG t_closedAt = 0;
+// Menus alive, waited for when the mod unloads.
+std::atomic<int> g_live;
 
 struct Item {
     std::wstring text;
@@ -13368,18 +13325,13 @@ void Colors(D2D1_COLOR_F* back,
     *separator = ColorF(dark ? RGB(0x3C, 0x3C, 0x3C) : RGB(0xD6, 0xD6, 0xD6));
 }
 
+// The shared formats (InitRendering), released in UninitRendering.
 winrt::com_ptr<IDWriteTextFormat> TextFormat() {
-    static winrt::com_ptr<IDWriteTextFormat> format =
-        CreateFormat(L"Segoe UI Variable Text", 13, DWRITE_FONT_WEIGHT_NORMAL,
-                     DWRITE_TEXT_ALIGNMENT_LEADING);
-    return format;
+    return g_text.label;
 }
 
 winrt::com_ptr<IDWriteTextFormat> IconFormat() {
-    static winrt::com_ptr<IDWriteTextFormat> format =
-        CreateFormat(IconFontFamily(), 14, DWRITE_FONT_WEIGHT_NORMAL,
-                     DWRITE_TEXT_ALIGNMENT_CENTER);
-    return format;
+    return g_text.icon14;
 }
 
 void Paint(HWND hWnd, Menu* m) {
@@ -13558,12 +13510,12 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 Close(hWnd);
             break;
         case WM_CLOSE:
-            g_closedAt = GetTickCount64();
+            t_closedAt = GetTickCount64();
             DestroyWindow(hWnd);
             return 0;
         case WM_NCDESTROY:
-            if (g_open == hWnd)
-                g_open = nullptr;
+            if (t_open == hWnd)
+                t_open = nullptr;
             if (m) {
                 for (auto& item : m->items) {
                     if (item.pidl)
@@ -13571,6 +13523,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 }
                 delete m;
                 SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
+                g_live--;
             }
             break;
     }
@@ -13589,25 +13542,15 @@ void Show(WindowState* s,
     };
     // A click on the name while it's open closes it (the click took the
     // focus away first): not opened again right away.
-    if (g_open || GetTickCount64() - g_closedAt < 250) {
-        if (g_open)
-            DestroyWindow(g_open);
+    if (t_open || GetTickCount64() - t_closedAt < 250) {
+        if (t_open)
+            DestroyWindow(t_open);
         freeItems();
         return;
     }
-    if (!g_registered) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = WndProc;
-        wc.hInstance = GetCurrentModuleHandle();
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.lpszClassName = kClassName;
-        if (!RegisterClassExW(&wc) &&
-            GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            freeItems();
-            return;
-        }
-        g_registered = true;
+    if (!g_registered || g_unloading) {
+        freeItems();
+        return;
     }
 
     auto* m = new Menu;
@@ -13646,6 +13589,7 @@ void Show(WindowState* s,
         return;
     }
     SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(m));
+    g_live++;
     DWORD corner = 2;  // DWMWCP_ROUND
     DwmSetWindowAttribute(hWnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */,
                           &corner, sizeof(corner));
@@ -13655,16 +13599,38 @@ void Show(WindowState* s,
     BOOL dark = g_darkMode;
     DwmSetWindowAttribute(hWnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark,
                           sizeof(dark));
-    g_open = hWnd;
+    t_open = hWnd;
     ShowWindow(hWnd, SW_SHOW);
     SetForegroundWindow(hWnd);
     SetFocus(hWnd);
 }
 
+void RegisterWindowClass() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.style = CS_DROPSHADOW;
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = GetCurrentModuleHandle();
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kClassName;
+    g_registered = RegisterClassExW(&wc) != 0;
+    if (!g_registered)
+        Wh_Log(L"RegisterClassEx failed for the path menu: %u", GetLastError());
+}
+
+// On the File Explorer window's thread (Detach): its open menu goes.
+void CloseFor(HWND explorer) {
+    if (!t_open || !IsWindow(t_open))
+        return;
+    auto* m = reinterpret_cast<Menu*>(GetWindowLongPtrW(t_open, GWLP_USERDATA));
+    if (m && m->explorer == explorer)
+        DestroyWindow(t_open);
+}
+
+// After every window was detached: no menu is left with this module's
+// window procedure.
 void Uninitialize() {
-    if (g_open && IsWindow(g_open))
-        DestroyWindow(g_open);
-    g_open = nullptr;
+    while (g_live > 0)
+        Sleep(20);
     if (g_registered)
         UnregisterClassW(kClassName, GetCurrentModuleHandle());
     g_registered = false;
@@ -13783,8 +13749,10 @@ struct Entry {
     std::wstring title;
 };
 
-// By File Explorer window; used on the window's thread only.
-thread_local std::unordered_map<HWND, Entry> t_entries;
+// By File Explorer window. A plain map under a lock (not thread_local), so
+// nothing of the mod's is left on File Explorer's threads after it unloads.
+std::mutex g_entriesMutex;
+std::unordered_map<HWND, Entry> g_entries;
 
 struct Job {
     std::mutex mutex;
@@ -13812,17 +13780,24 @@ void FinishOne(std::shared_ptr<Job> const& job, ws::IStorageItem item) {
 }
 
 void OnDataRequested(HWND hWnd, wadt::DataRequestedEventArgs const& args) {
-    auto it = t_entries.find(hWnd);
-    if (it == t_entries.end() || it->second.paths.empty())
-        return;
+    std::vector<std::wstring> paths;
+    std::wstring title;
+    {
+        std::lock_guard<std::mutex> lock(g_entriesMutex);
+        auto it = g_entries.find(hWnd);
+        if (it == g_entries.end() || it->second.paths.empty())
+            return;
+        paths = it->second.paths;
+        title = it->second.title;
+    }
     auto request = args.Request();
     auto data = request.Data();
-    data.Properties().Title(it->second.title);
+    data.Properties().Title(title);
     auto job = std::make_shared<Job>();
     job->data = data;
     job->deferral = request.GetDeferral();
-    job->pending = it->second.paths.size();
-    for (auto const& path : it->second.paths) {
+    job->pending = paths.size();
+    for (auto const& path : paths) {
         try {
             DWORD attributes = GetFileAttributesW(path.c_str());
             if (attributes != INVALID_FILE_ATTRIBUTES &&
@@ -13853,29 +13828,36 @@ bool Share(HWND hWnd,
            std::vector<std::wstring> paths,
            std::wstring title) {
     try {
-        Entry& entry = t_entries[hWnd];
-        entry.paths = std::move(paths);
-        entry.title = std::move(title);
-        if (!entry.manager) {
-            auto factory =
-                winrt::get_activation_factory<wadt::DataTransferManager>();
-            winrt::com_ptr<IInterop> interop;
-            winrt::check_hresult(
-                static_cast<::IUnknown*>(winrt::get_abi(factory))
-                    ->QueryInterface(kInteropIid, interop.put_void()));
-            wadt::DataTransferManager manager{nullptr};
-            winrt::check_hresult(interop->GetForWindow(
-                hWnd, winrt::guid_of<wadt::DataTransferManager>(),
-                winrt::put_abi(manager)));
-            entry.token = manager.DataRequested(
-                [hWnd](wadt::DataTransferManager const&,
-                       wadt::DataRequestedEventArgs const& args) {
-                    OnDataRequested(hWnd, args);
-                });
-            entry.interop = interop;
-            entry.manager = manager;
+        winrt::com_ptr<IInterop> shareInterop;
+        {
+            std::lock_guard<std::mutex> lock(g_entriesMutex);
+            Entry& entry = g_entries[hWnd];
+            entry.paths = std::move(paths);
+            entry.title = std::move(title);
+            if (!entry.manager) {
+                auto factory =
+                    winrt::get_activation_factory<wadt::DataTransferManager>();
+                winrt::com_ptr<IInterop> interop;
+                winrt::check_hresult(
+                    static_cast<::IUnknown*>(winrt::get_abi(factory))
+                        ->QueryInterface(kInteropIid, interop.put_void()));
+                wadt::DataTransferManager manager{nullptr};
+                winrt::check_hresult(interop->GetForWindow(
+                    hWnd, winrt::guid_of<wadt::DataTransferManager>(),
+                    winrt::put_abi(manager)));
+                entry.token = manager.DataRequested(
+                    [hWnd](wadt::DataTransferManager const&,
+                           wadt::DataRequestedEventArgs const& args) {
+                        OnDataRequested(hWnd, args);
+                    });
+                entry.interop = interop;
+                entry.manager = manager;
+            }
+            shareInterop = entry.interop;
         }
-        winrt::check_hresult(entry.interop->ShowShareUIForWindow(hWnd));
+        // Outside the lock: the share window can ask for the data right away
+        // (OnDataRequested).
+        winrt::check_hresult(shareInterop->ShowShareUIForWindow(hWnd));
         return true;
     } catch (...) {
         Wh_Log(L"Share window: error %08X", winrt::to_hresult().value);
@@ -13885,15 +13867,20 @@ bool Share(HWND hWnd,
 
 // The window is detached or closed.
 void Forget(HWND hWnd) {
-    auto it = t_entries.find(hWnd);
-    if (it == t_entries.end())
-        return;
+    Entry entry;
+    {
+        std::lock_guard<std::mutex> lock(g_entriesMutex);
+        auto it = g_entries.find(hWnd);
+        if (it == g_entries.end())
+            return;
+        entry = std::move(it->second);
+        g_entries.erase(it);
+    }
     try {
-        if (it->second.manager)
-            it->second.manager.DataRequested(it->second.token);
+        if (entry.manager)
+            entry.manager.DataRequested(entry.token);
     } catch (...) {
     }
-    t_entries.erase(it);
 }
 
 }  // namespace FinderShareUi
@@ -13936,12 +13923,12 @@ void FinderShare(WindowState* s) {
     info.lpVerbW = L"Windows.ModernShare";
     info.nShow = SW_SHOWNORMAL;
     HRESULT hr =
-        menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+        InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
     if (FAILED(hr)) {
         // Older builds call it "Share".
         info.lpVerb = "Share";
         info.lpVerbW = L"Share";
-        hr = menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+        hr = InvokeModal(menu, reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
     }
     DestroyMenu(popup);
     if (FAILED(hr))
@@ -14234,18 +14221,8 @@ void OpenFinderSearch(WindowState* s) {
     }
     if (IsRectEmpty(&s->finderBarRect))
         return;
-    if (!g_searchClassRegistered) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.lpfnWndProc = SearchWndProc;
-        wc.hInstance = GetCurrentModuleHandle();
-        wc.hCursor = LoadCursorW(nullptr, IDC_IBEAM);
-        wc.lpszClassName = kSearchClassName;
-        if (!RegisterClassExW(&wc) &&
-            GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            return;
-        }
-        g_searchClassRegistered = true;
-    }
+    if (!g_searchClassRegistered || g_unloading)
+        return;
 
     // A new search: of the folder shown now.
     if (s->searchScope)
@@ -14428,19 +14405,8 @@ void OpenGoToFolder(WindowState* s) {
         SetFocus(GetWindow(s->goToWindow, GW_CHILD));
         return;
     }
-    if (!g_goToClassRegistered) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.style = CS_DROPSHADOW;
-        wc.lpfnWndProc = GoToWndProc;
-        wc.hInstance = GetCurrentModuleHandle();
-        wc.hCursor = LoadCursorW(nullptr, IDC_IBEAM);
-        wc.lpszClassName = kGoToClassName;
-        if (!RegisterClassExW(&wc) &&
-            GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            return;
-        }
-        g_goToClassRegistered = true;
-    }
+    if (!g_goToClassRegistered || g_unloading)
+        return;
     // Centered over the panel, just under the toolbar.
     RECT panel = PanelRect(s);
     int width = std::min<int>(Scale(s, 460), panel.right - panel.left -
@@ -14647,7 +14613,9 @@ void HandleFinderCommand(WindowState* s, int command) {
             // the mouse until the next click.
             if (GetAsyncKeyState(VK_LBUTTON) & 0x8000) {
                 ReleaseCapture();
-                SendMessageW(s->hWnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
+                HWND hWnd = s->hWnd;
+                ModalCalls::Scope modal(ModalCalls::Kind::Move, hWnd);
+                SendMessageW(hWnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
             }
             break;
     }
@@ -14733,6 +14701,9 @@ struct View {
     // Starting a preview handler calls another process, and COM handles this
     // thread's messages meanwhile: a load or a close that comes then waits.
     bool busy = false;
+    // The window was destroyed during a load (with its File Explorer
+    // window): `delete` waits until the load returns (LoadItem).
+    bool destroyed = false;
     bool closePending = false;
 };
 
@@ -14764,39 +14735,25 @@ D2D1_RECT_F FullScreenRect() {
             (kHeaderH + kButton) / 2};
 }
 
+// The shared formats (InitRendering), released in UninitRendering.
 winrt::com_ptr<IDWriteTextFormat> TitleFormat() {
-    static auto format =
-        CreateFormat(L"Segoe UI Variable Text", 13, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     DWRITE_TEXT_ALIGNMENT_CENTER);
-    return format;
+    return g_text.semibold13Center;
 }
 
 winrt::com_ptr<IDWriteTextFormat> ButtonFormat() {
-    static auto format =
-        CreateFormat(L"Segoe UI Variable Text", 12, DWRITE_FONT_WEIGHT_NORMAL,
-                     DWRITE_TEXT_ALIGNMENT_CENTER);
-    return format;
+    return g_text.center12;
 }
 
 winrt::com_ptr<IDWriteTextFormat> GlyphFormat() {
-    static auto format =
-        CreateFormat(IconFontFamily(), 11, DWRITE_FONT_WEIGHT_NORMAL,
-                     DWRITE_TEXT_ALIGNMENT_CENTER);
-    return format;
+    return g_text.icon11;
 }
 
 winrt::com_ptr<IDWriteTextFormat> CardNameFormat() {
-    static auto format =
-        CreateFormat(L"Segoe UI Variable Display", 18,
-                     DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING);
-    return format;
+    return g_text.cardName;
 }
 
 winrt::com_ptr<IDWriteTextFormat> CardInfoFormat() {
-    static auto format =
-        CreateFormat(L"Segoe UI Variable Text", 13, DWRITE_FONT_WEIGHT_NORMAL,
-                     DWRITE_TEXT_ALIGNMENT_LEADING);
-    return format;
+    return g_text.label;
 }
 
 float TextWidth(IDWriteTextFormat* format, std::wstring const& text) {
@@ -15073,24 +15030,27 @@ void ReadDetails(IShellItem* item, Load* r) {
 DWORD WINAPI LoadThread(LPVOID param) {
     auto* r = static_cast<Load*>(param);
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    winrt::com_ptr<IShellItem> item;
-    if (!g_unloading && r->current->load() == r->generation &&
-        SUCCEEDED(SHCreateItemFromParsingName(r->parsing.c_str(), nullptr,
-                                              IID_PPV_ARGS(item.put())))) {
-        bool done = false;
-        if (r->tryText && !r->path.empty())
-            done = ReadText(r);
-        if (!done && !r->folder) {
-            SIIGBF flags = SIIGBF_RESIZETOFIT;
-            if (!r->picture)
-                flags |= SIIGBF_THUMBNAILONLY;
-            done = GetImage(item.get(), r->pixels, flags, r);
-        }
-        if (!done) {
-            r->card = true;
-            GetImage(item.get(), 256, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK,
-                     r);
-            ReadDetails(item.get(), r);
+    // In a block of its own: the item is released before CoUninitialize.
+    {
+        winrt::com_ptr<IShellItem> item;
+        if (!g_unloading && r->current->load() == r->generation &&
+            SUCCEEDED(SHCreateItemFromParsingName(r->parsing.c_str(), nullptr,
+                                                  IID_PPV_ARGS(item.put())))) {
+            bool done = false;
+            if (r->tryText && !r->path.empty())
+                done = ReadText(r);
+            if (!done && !r->folder) {
+                SIIGBF flags = SIIGBF_RESIZETOFIT;
+                if (!r->picture)
+                    flags |= SIIGBF_THUMBNAILONLY;
+                done = GetImage(item.get(), r->pixels, flags, r);
+            }
+            if (!done) {
+                r->card = true;
+                GetImage(item.get(), 256, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK,
+                         r);
+                ReadDetails(item.get(), r);
+            }
         }
     }
     if (SUCCEEDED(co))
@@ -15443,6 +15403,11 @@ bool LoadItem(View* v, IShellItem* item) {
     v->busy = true;
     LoadItemNow(v, item);
     v->busy = false;
+    if (v->destroyed) {
+        ClearContent(v);
+        delete v;
+        return false;
+    }
     if (v->closePending) {
         DestroyWindow(hWnd);
         return false;
@@ -15853,7 +15818,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 KillTimer(hWnd, kTimerFollow);
                 KillTimer(hWnd, kTimerShow);
                 v->current->store(0);
-                ClearContent(v);
+                // Not while a load is inside the preview handler: LoadItem
+                // clears it once the load returns.
+                if (!v->busy)
+                    ClearContent(v);
             }
             break;
         case WM_NCDESTROY:
@@ -15866,7 +15834,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                     DeleteObject(v->editBrush);
                 if (t_view == v)
                     t_view = nullptr;
-                delete v;
+                if (v->busy)
+                    v->destroyed = true;
+                else
+                    delete v;
                 SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
             }
             {
@@ -15891,22 +15862,11 @@ void CloseOpen() {
 bool Show(WindowState* s) {
     if (g_unloading)
         return false;
+    if (!g_registered)
+        return false;
     auto item = SelectedItem(s);
     if (!item)
         return false;
-    if (!g_registered) {
-        WNDCLASSEXW wc{sizeof(wc)};
-        wc.style = CS_DBLCLKS;
-        wc.lpfnWndProc = WndProc;
-        wc.hInstance = GetCurrentModuleHandle();
-        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.lpszClassName = kClassName;
-        if (!RegisterClassExW(&wc) &&
-            GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            return false;
-        }
-        g_registered = true;
-    }
     auto* v = new View;
     v->explorer = s->hWnd;
     v->dpi = GetDpiForWindow(s->hWnd);
@@ -15969,14 +15929,50 @@ bool InFileList(HWND focus) {
     return false;
 }
 
-void Uninitialize() {
+void RegisterWindowClass() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.style = CS_DBLCLKS;
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = GetCurrentModuleHandle();
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kClassName;
+    g_registered = RegisterClassExW(&wc) != 0;
+    if (!g_registered)
+        Wh_Log(L"RegisterClassEx failed for Quick Look: %u", GetLastError());
+}
+
+// On the File Explorer window's thread (Detach): its Quick Look windows
+// close. One that is loading (inside a preview handler) closes as soon as
+// the load returns.
+void CloseFor(HWND explorer) {
     std::vector<HWND> windows;
     {
         std::lock_guard<std::mutex> lock(g_windowsMutex);
         windows = g_windows;
     }
     for (HWND hWnd : windows) {
-        SendMessageTimeoutW(hWnd, WM_CLOSE, 0, 0, SMTO_BLOCK, 2000, nullptr);
+        auto* v = reinterpret_cast<View*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+        if (!v || v->explorer != explorer ||
+            GetWindowThreadProcessId(hWnd, nullptr) != GetCurrentThreadId()) {
+            continue;
+        }
+        if (v->busy)
+            v->closePending = true;
+        else
+            DestroyWindow(hWnd);
+    }
+}
+
+// After every window was detached: waits, without a limit, until no Quick
+// Look window is left with this module's window procedure.
+void Uninitialize() {
+    for (;;) {
+        {
+            std::lock_guard<std::mutex> lock(g_windowsMutex);
+            if (g_windows.empty())
+                break;
+        }
+        Sleep(20);
     }
     if (g_registered)
         UnregisterClassW(kClassName, GetCurrentModuleHandle());
@@ -16725,6 +16721,8 @@ void Detach(WindowState* s, bool destroying) {
     if (s->goToWindow && IsWindow(s->goToWindow))
         DestroyWindow(s->goToWindow);
     s->goToWindow = nullptr;
+    QuickLook::CloseFor(s->hWnd);
+    FinderPathMenu::CloseFor(s->hWnd);
     FinderShareUi::Forget(s->hWnd);
     if (s->searchScope)
         ILFree(s->searchScope);
@@ -17223,6 +17221,22 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             }
             return 0;
 
+        case kMsgFreeSpace: {
+            auto& space = s->freeSpaceCache;
+            if (!space.job)
+                return 0;
+            {
+                std::lock_guard<std::mutex> lock(space.job->mutex);
+                if (!space.job->done)
+                    return 0;
+                space.text = space.job->text;
+            }
+            space.job = nullptr;
+            s->statusKey.time = 0;
+            UpdateViewInfo(s);
+            return 0;
+        }
+
         case kMsgFavoritesChanged:
             // The shell may finish pinning a little later, so load the
             // favorites again once it surely has.
@@ -17241,7 +17255,6 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             // A drive was added, removed or formatted, or a file operation
             // changed the free space: the status bar asks again on the next
             // tick instead of waiting for its caches to expire.
-            s->freeSpaceCache.time = 0;
             s->freeSpaceCache.path.clear();
             s->folderNames.time = 0;
             s->statusKey.time = 0;
@@ -17343,8 +17356,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                     (GetAsyncKeyState(VK_LBUTTON) & 0x8000)) {
                     s->pressed = -1;
                     ReleaseCapture();
-                    SendMessageW(s->hWnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION,
-                                 0);
+                    HWND hWnd = s->hWnd;
+                    ModalCalls::Scope modal(ModalCalls::Kind::Move, hWnd);
+                    SendMessageW(hWnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
                     return 0;
                 }
             }
@@ -17978,6 +17992,9 @@ thread_local int t_depth;
 
 std::mutex g_mutex;
 std::set<HWND> g_edits;
+// The rename boxes' parents (a CtrlNotifySink or the file list), subclassed
+// too, and tracked on their own: a parent can outlive its edit.
+std::set<HWND> g_parents;
 // The window each rename box's rounded region was given to (ApplyRegion),
 // and the size and radius it was made for.
 struct RegionState {
@@ -18271,8 +18288,11 @@ LRESULT CALLBACK ParentSubclassProc(HWND hWnd,
         SetBkColor(hdc, Background());
         return reinterpret_cast<LRESULT>(BackgroundBrush());
     }
-    if (uMsg == WM_NCDESTROY)
+    if (uMsg == WM_NCDESTROY) {
         RemoveWindowSubclass(hWnd, ParentSubclassProc, uIdSubclass);
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_parents.erase(hWnd);
+    }
     return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
@@ -18326,25 +18346,29 @@ void TryAttach(HWND hWnd, HWND parent) {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_edits.insert(hWnd);
     }
-    SetWindowSubclass(parent, ParentSubclassProc, 0, 0);
+    if (SetWindowSubclass(parent, ParentSubclassProc, 0, 0)) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_parents.insert(parent);
+    }
     if (!SetWindowSubclass(hWnd, EditSubclassProc, 0, 0))
         Forget(hWnd);
 }
 
-// Rename boxes still open when the mod unloads: plain again.
+// Rename boxes still open when the mod unloads: plain again. Every parent
+// that was subclassed loses the subclass, whether or not its edit is still
+// there.
 void Uninitialize() {
-    std::vector<HWND> edits;
+    std::vector<HWND> edits, parents;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         edits.assign(g_edits.begin(), g_edits.end());
+        parents.assign(g_parents.begin(), g_parents.end());
     }
     for (HWND hWnd : edits) {
         RunFromWindowThread(
             hWnd,
             [](PVOID param) {
                 HWND hWnd = static_cast<HWND>(param);
-                if (HWND parent = GetParent(hWnd))
-                    RemoveWindowSubclass(parent, ParentSubclassProc, 0);
                 RemoveWindowSubclass(hWnd, EditSubclassProc, 0);
                 RemoveRegion(hWnd);
                 Forget(hWnd);
@@ -18352,8 +18376,20 @@ void Uninitialize() {
             },
             hWnd);
     }
+    for (HWND parent : parents) {
+        RunFromWindowThread(
+            parent,
+            [](PVOID param) {
+                HWND parent = static_cast<HWND>(param);
+                RemoveWindowSubclass(parent, ParentSubclassProc, 0);
+                std::lock_guard<std::mutex> lock(g_mutex);
+                g_parents.erase(parent);
+            },
+            parent);
+    }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_edits.clear();
+    g_parents.clear();
     g_regions.clear();
     if (g_brush) {
         DeleteObject(g_brush);
@@ -18659,8 +18695,9 @@ bool HookFileExplorerExtensionsIfLoaded(bool applyHooks) {
     Wh_Log(L"Hooking FileExplorerExtensions.dll");
     if (!WindhawkUtils::HookSymbols(module, fileExplorerExtensionsDllHooks,
                                     ARRAYSIZE(fileExplorerExtensionsDllHooks))) {
+        // Tried once: the flag stays set, so later loads of the DLL don't
+        // resolve its symbols again.
         Wh_Log(L"HookSymbols failed for FileExplorerExtensions.dll");
-        g_fileExplorerExtensionsHooked = false;
         return false;
     }
 
@@ -18668,7 +18705,7 @@ bool HookFileExplorerExtensionsIfLoaded(bool applyHooks) {
                    NavigationBarControl_OnApplyTemplate_Original ||
                    CommandBarControl_OnDpiChanged_Original ||
                    CommandBarControl_Wave1_OnDpiChanged_Original;
-    if (applyHooks)
+    if (applyHooks && !g_unloading)
         Wh_ApplyHookOperations();
     return true;
 }
@@ -19292,6 +19329,24 @@ void Update() {
 
 }  // namespace TouchpadSwipe
 
+// The search field's and Go to Folder's windows.
+void RegisterSearchClasses() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = SearchWndProc;
+    wc.hInstance = GetCurrentModuleHandle();
+    wc.hCursor = LoadCursorW(nullptr, IDC_IBEAM);
+    wc.lpszClassName = kSearchClassName;
+    g_searchClassRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_searchClassRegistered)
+        Wh_Log(L"RegisterClassEx failed for search: %u", GetLastError());
+    wc.style = CS_DROPSHADOW;
+    wc.lpfnWndProc = GoToWndProc;
+    wc.lpszClassName = kGoToClassName;
+    g_goToClassRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_goToClassRegistered)
+        Wh_Log(L"RegisterClassEx failed for Go to Folder: %u", GetLastError());
+}
+
 BOOL Wh_ModInit() {
     Wh_Log(L">");
 
@@ -19320,8 +19375,13 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     g_overlayClassRegistered = true;
+    // Every class once, here: one left registered by an earlier load (with
+    // its window procedure in that unloaded module) isn't reused.
     RegisterMenuOwnerClass();
     RegisterDragImageClass();
+    RegisterSearchClasses();
+    FinderPathMenu::RegisterWindowClass();
+    QuickLook::RegisterWindowClass();
 
     HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
     if (!uxtheme)
@@ -19392,7 +19452,7 @@ void RelayoutRows(WindowState* s);
 
 void Wh_ModBeforeUninit() {
     Wh_Log(L">");
-    Tags::CloseMenus();
+    ModalCalls::Cancel();
     // The rows the mod padded get their own padding back while the hooks are
     // still there: each file list is refreshed and repainted, which measures
     // its rows again (RowPadding::g_restore). Rows created later have their
@@ -19453,6 +19513,9 @@ void Wh_ModUninit() {
     // anything is freed. Their blocking work stops early once g_unloading is
     // set.
     WaitForWorkerThreads();
+    // Menus, drags, window moves and shell dialogs still running with the
+    // mod's code on their stack.
+    ModalCalls::WaitForAll();
 
     {
         std::lock_guard<std::mutex> lock(g_xamlSourcesMutex);
@@ -19472,7 +19535,6 @@ void Wh_ModUninit() {
         UnregisterClassW(kGoToClassName, GetCurrentModuleHandle());
     FinderPathMenu::Uninitialize();
     QuickLook::Uninitialize();
-    Tags::Uninitialize();
 
     NinePatch::Uninitialize();
     FreeGlassBuffers();
