@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: 16 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
-// @version         0.11.1
+// @description     Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
+// @version         0.12.0
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
@@ -31,7 +31,7 @@ Microsoft Fabric: report design, semantic models, training and custom apps. This
 our free community tools. If your team needs a hand with its data and reporting work, we'd like
 to hear from you.
 
-![Outlook cycling through its 16 skins](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-hero-v1.webp)
+![Outlook cycling through its skins](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-hero-v1.webp)
 
 ![Folder pane](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/folder-pane.png)
 
@@ -86,7 +86,7 @@ so the message is snoozed exactly as Outlook's own presets do it; the mod sends
 nothing itself. A message open in a window of its own may keep Outlook's presets.
 
 **Skins:** a Skins tab on the ribbon, beside Home, View and Help, recolors
-the whole window in one of 16 skins, the same ones as the Skins for Office mod:
+the whole window in one of 18 skins, the same ones as the Skins for Office mod:
 Everyday (Analytic Endeavors, Blue Hills, Classic Gray and more), Vintage (Blue,
 Silver and Black, after Office 2007) and Fun (Phosphor Terminal, Neon Grid and
 more). Grays take the skin's colors and Outlook's blues its accent. Every skin
@@ -231,6 +231,8 @@ in English.
   - hazard: Hazard Suit
   - orc: Orc Hall
   - terran: Terran Console
+  - eggplant: Eggplant
+  - noir: Noir
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -4320,6 +4322,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     ['hazard', 'Hazard Suit', 2, [0x070604, 0x0f0c07, 0x19140b, 0x2a2111, 0x4a3a1c, 0xc8963c, 0xffb43a, 0xffd27a], 0xff9d00],
     ['orc', 'Orc Hall', 2, [0x0e0b09, 0x1b1612, 0x2a221b, 0x40342a, 0x5e4c3b, 0xa08a6a, 0xefdcae, 0xfff1cc], 0xb3121b],
     ['terran', 'Terran Console', 2, [0x05090b, 0x0b1419, 0x13212a, 0x1d3240, 0x2e4d5f, 0x7f97a6, 0xd4dee5, 0xf0f5f8], 0xffb020],
+    ['eggplant', 'Eggplant', 2, [0x90b0a8, 0xa0c0b8, 0xffffff, 0x709088, 0x506860, 0x304040, 0x000000, 0x000000], 0x800080],
+    ['noir', 'Noir', 2, [0x0c0d10, 0x15171c, 0x1e2128, 0x2c3039, 0x3d4250, 0x8a93a8, 0xe6ebf2, 0xffffff], 0x55b24a],
   ].map(([id, name, family, ramp, accent]) => ({ id, name, family, ramp, accent }));
   const SKIN_FAMILIES = ['Everyday', 'Vintage', 'Fun'];
   const skinById = id => SKINS.find(s => s.id === id) || null;
