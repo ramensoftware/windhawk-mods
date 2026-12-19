@@ -505,80 +505,50 @@ static void* g_reevaluateAllSymbol = nullptr;
 static bool HookTwinuiModule(HMODULE twinuiMod) {
     if (!twinuiMod || g_twinuiHooked.exchange(true)) return g_twinuiHooked.load();
 
-    static const WCHAR kSymCreateFiltered[] =
-        L"?CreateFilteredItemCollection@TaskViewFrame@@AEAAXAEBUSwitchItemDataView@Multitasking@ComposableShell@Internal@Windows@winrt@@@Z";
-    static const WCHAR kSymCreateView[] =
-        L"?CreateView@?$consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataSource@USwitchItemDataView@Multitasking@ComposableShell@Internal@Windows@winrt@@@impl@winrt@@QEBA@XZ";
-    static const WCHAR kSymFrameDtor[] =
-        L"??1TaskViewFrame@@UEAA@XZ";
-    static const WCHAR kSymReevaluateAll[] =
-        L"?ReevaluateAll@?$consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataView@UISwitchItemDataView@Multitasking@ComposableShell@Internal@Windows@winrt@@@impl@winrt@@QEBA@XZ";
-
     // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
-        {{kSymCreateFiltered}, &g_createFilteredOrig, CreateFilteredItemCollection_Hook, false},
-        {{kSymCreateView}, &g_createViewOrig, CreateView_Hook, false},
-        {{kSymFrameDtor}, &g_taskViewFrameDtorOrig, TaskViewFrameDtor_Hook, false},
-        {{kSymReevaluateAll}, &g_reevaluateAllSymbol, nullptr, true},
+        {
+            {
+                LR"(private: void __cdecl TaskViewFrame::CreateFilteredItemCollection(struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView const &))",
+                LR"(private: void __cdecl TaskViewFrame::CreateFilteredItemCollection(struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView const & __ptr64) __ptr64)",
+            },
+            &g_createFilteredOrig,
+            CreateFilteredItemCollection_Hook,
+        },
+        {
+            {
+                LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataSource<struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView>::CreateView(void)const )",
+                LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataSource<struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView>::CreateView(void)const __ptr64)",
+            },
+            &g_createViewOrig,
+            CreateView_Hook,
+        },
+        {
+            {
+                LR"(public: virtual __cdecl TaskViewFrame::~TaskViewFrame(void))",
+                LR"(public: virtual __cdecl TaskViewFrame::~TaskViewFrame(void) __ptr64)",
+            },
+            &g_taskViewFrameDtorOrig,
+            TaskViewFrameDtor_Hook,
+        },
+        {
+            {
+                LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataView<struct winrt::Windows::Internal::ComposableShell::Multitasking::ISwitchItemDataView>::ReevaluateAll(void)const )",
+                LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataView<struct winrt::Windows::Internal::ComposableShell::Multitasking::ISwitchItemDataView>::ReevaluateAll(void)const __ptr64)",
+            },
+            &g_reevaluateAllSymbol,
+            nullptr,
+            true,
+        },
     };
 
-    WH_HOOK_SYMBOLS_OPTIONS symOpts = {};
-    symOpts.optionsSize = sizeof(symOpts);
-    symOpts.noUndecoratedSymbols = TRUE;
-
-    if (WindhawkUtils::HookSymbols(twinuiMod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks), &symOpts)) {
-        Wh_Log(L"twinui.pcshell.dll hooked via HookSymbols (reevaluateSym=%p)", g_reevaluateAllSymbol);
-        return true;
-    }
-
-    Wh_Log(L"HookSymbols failed; scanning twinui.pcshell.dll symbols via Wh_FindFirstSymbol");
-    void* addrCreateFiltered = nullptr;
-    void* addrCreateView = nullptr;
-    void* addrFrameDtor = nullptr;
-    void* addrReevaluateAll = nullptr;
-
-    WH_FIND_SYMBOL_OPTIONS findOpts = {};
-    findOpts.optionsSize = sizeof(findOpts);
-    findOpts.noUndecoratedSymbols = TRUE;
-
-    WH_FIND_SYMBOL findData = {};
-    HANDLE hFind = Wh_FindFirstSymbol(twinuiMod, &findOpts, &findData);
-    if (hFind) {
-        do {
-            const WCHAR* dec = findData.symbolDecorated ? findData.symbolDecorated : findData.symbol;
-            if (!dec) continue;
-            if (!addrCreateFiltered && wcscmp(dec, kSymCreateFiltered) == 0) {
-                addrCreateFiltered = findData.address;
-            } else if (!addrCreateView && wcscmp(dec, kSymCreateView) == 0) {
-                addrCreateView = findData.address;
-            } else if (!addrFrameDtor && wcscmp(dec, kSymFrameDtor) == 0) {
-                addrFrameDtor = findData.address;
-            } else if (!addrReevaluateAll && wcscmp(dec, kSymReevaluateAll) == 0) {
-                addrReevaluateAll = findData.address;
-            }
-            if (addrCreateFiltered && addrCreateView && addrFrameDtor && addrReevaluateAll) break;
-        } while (Wh_FindNextSymbol(hFind, &findData));
-        Wh_FindCloseSymbol(hFind);
-    }
-
-    Wh_Log(L"FindFirstSymbol result: CreateFiltered=%p CreateView=%p Dtor=%p Reeval=%p",
-           addrCreateFiltered, addrCreateView, addrFrameDtor, addrReevaluateAll);
-
-    if (!addrCreateFiltered || !addrCreateView || !addrFrameDtor) {
-        Wh_Log(L"Failed to resolve required twinui.pcshell.dll symbols; live refresh disabled");
+    if (!WindhawkUtils::HookSymbols(twinuiMod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks))) {
+        Wh_Log(L"Failed to hook twinui.pcshell.dll symbols; live refresh disabled");
         g_twinuiHooked = false;
         return false;
     }
 
-    Wh_SetFunctionHook(addrCreateFiltered, reinterpret_cast<void*>(CreateFilteredItemCollection_Hook),
-                       reinterpret_cast<void**>(&g_createFilteredOrig));
-    Wh_SetFunctionHook(addrCreateView, reinterpret_cast<void*>(CreateView_Hook),
-                       reinterpret_cast<void**>(&g_createViewOrig));
-    Wh_SetFunctionHook(addrFrameDtor, reinterpret_cast<void*>(TaskViewFrameDtor_Hook),
-                       reinterpret_cast<void**>(&g_taskViewFrameDtorOrig));
-
-    g_reevaluateAllSymbol = addrReevaluateAll;
-    Wh_Log(L"twinui.pcshell.dll hooked via Wh_FindFirstSymbol");
+    Wh_Log(L"twinui.pcshell.dll hooked via HookSymbols (reevaluateSym=%p)", g_reevaluateAllSymbol);
     return true;
 }
 
