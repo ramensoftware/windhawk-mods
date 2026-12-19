@@ -138,11 +138,13 @@ To reinstall, repeat either installation method.
 
 ## Local storage
 
-Windhawk stores your layout and Quick launch history locally. Notes and To-Do use plain UTF-8 files named **notes.json** and **tasks.json** in the mod's storage folder.
+Windhawk's mod storage is shared across Windows accounts on this PC. The mod uses your Windows account ID (SID) to keep your layout, Quick launch history, folder choices and widget preferences separate.
 
-The mod caches weather images by filename in **Weather/Icons** and **Weather/Backgrounds** under the mod storage folder. All 18 images together use about 522 KiB. To refresh an image, disable the mod and delete its cached copy. The mod downloads it again when needed. Forecasts and air quality still require an internet connection.
+Notes and To-Do are plain UTF-8 files named **notes.json** and **tasks.json** under `Users/<SID>/`. **Other accounts with access to the storage folder can still read these files.** Avoid storing sensitive information here.
 
-Downloaded desktop backgrounds go in the **Wallpaper** subfolder. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.
+All accounts share the weather image cache in **Weather/Icons** and **Weather/Backgrounds** under the mod storage folder. All 18 images together use about 522 KiB. To refresh an image, disable the mod and delete its cached copy. The mod downloads it again when needed. Forecasts and air quality still require an internet connection.
+
+Downloaded desktop backgrounds go in **Users/<SID>/Wallpaper**. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.
 
 ## Changes to Windows settings
 
@@ -1501,6 +1503,48 @@ static std::wstring CurrentUserSid() {
     return out;
 }
 
+// Both the Start host and the tool resolve their own process token before
+// starting workers. Never fall back to reading an unprefixed personal key.
+namespace userstore {
+static wchar_t sid[256]{};
+
+static bool Initialize() {
+    const auto id = CurrentUserSid();
+    if (id.empty() || id.size() >= ARRAYSIZE(sid)) {
+        Wh_Log(L"Cannot determine the Windows account for widget storage");
+        return false;
+    }
+    std::copy_n(id.c_str(), id.size() + 1, sid);
+    return true;
+}
+
+static std::wstring Key(PCWSTR name) {
+    return std::wstring(sid) + L"." + name;
+}
+
+static int GetInt(PCWSTR name, int fallback) {
+    return Wh_GetIntValue(Key(name).c_str(), fallback);
+}
+static BOOL SetInt(PCWSTR name, int value) {
+    return Wh_SetIntValue(Key(name).c_str(), value);
+}
+static size_t GetString(PCWSTR name, PWSTR buffer, size_t size) {
+    return Wh_GetStringValue(Key(name).c_str(), buffer, size);
+}
+static BOOL SetString(PCWSTR name, PCWSTR value) {
+    return Wh_SetStringValue(Key(name).c_str(), value);
+}
+static size_t GetBinary(PCWSTR name, void* buffer, size_t size) {
+    return Wh_GetBinaryValue(Key(name).c_str(), buffer, size);
+}
+static BOOL SetBinary(PCWSTR name, const void* buffer, size_t size) {
+    return Wh_SetBinaryValue(Key(name).c_str(), buffer, size);
+}
+static void Erase(PCWSTR name) {
+    Wh_DeleteValue(Key(name).c_str());
+}
+} // namespace userstore
+
 // Windows records the account picture files per user in the registry
 static std::wstring AccountPicturePath() {
     std::wstring sid = CurrentUserSid();
@@ -1646,13 +1690,13 @@ static void SaveRecentLocked() {
         if (record.find_first_of(L"\r\n") != std::wstring::npos) continue;
         if (data.size() + record.size() <= kPortableTextLimit) data += record;
     }
-    if (!Wh_SetStringValue(L"quickLaunchRecent", data.c_str()))
+    if (!userstore::SetString(L"quickLaunchRecent", data.c_str()))
         Wh_Log(L"Could not save Quick launch history");
 }
 
 static void LoadRecent() {
     std::vector<wchar_t> buf(kPortableTextLimit + 1);
-    if (!Wh_GetStringValue(L"quickLaunchRecent", buf.data(), buf.size())) return;
+    if (!userstore::GetString(L"quickLaunchRecent", buf.data(), buf.size())) return;
     std::wistringstream input(buf.data());
     std::wstring version, key, exe, name;
     if (!(input >> version) || version != L"V1") return;
@@ -1683,7 +1727,7 @@ static void RecordUse(const AppInfo& a, bool front) {
     if (front) g_recent.insert(g_recent.begin(), a.key);
     else g_recent.push_back(a.key);
     if (g_recent.size() > kRecentMax) {
-        Wh_DeleteValue(IconValueName(g_recent.back()).c_str());
+        userstore::Erase(IconValueName(g_recent.back()).c_str());
         g_apps.erase(g_recent.back());
         g_icons.erase(g_recent.back());
         g_recent.pop_back();
@@ -1863,12 +1907,12 @@ static void SaveIcon(const std::wstring& key, const IconData& ic) {
     int hdr[3] = {ic.w, ic.h, ic.src};
     memcpy(buf.data(), hdr, 12);
     memcpy(buf.data() + 12, ic.px.data(), ic.px.size());
-    Wh_SetBinaryValue(IconValueName(key).c_str(), buf.data(), buf.size());
+    userstore::SetBinary(IconValueName(key).c_str(), buf.data(), buf.size());
 }
 
 static bool LoadSavedIcon(const std::wstring& key, IconData& ic) {
     std::vector<BYTE> buf(12 + kRecentIconSize * kRecentIconSize * 4);
-    size_t n = Wh_GetBinaryValue(IconValueName(key).c_str(), buf.data(), buf.size());
+    size_t n = userstore::GetBinary(IconValueName(key).c_str(), buf.data(), buf.size());
     if (n < 12) return false;
     int hdr[3];
     memcpy(hdr, buf.data(), 12);
@@ -2195,7 +2239,7 @@ static void WireQuickLaunch(FrameworkElement const& r) {
     Show(toggle,square);
     const auto setting = std::wstring(L"quickLaunchMode_") +
         std::wstring(unbox_value_or<hstring>(r.Tag(),L"").c_str());
-    auto mode = std::make_shared<int>(square ? std::clamp((int)Wh_GetIntValue(setting.c_str(),0),0,2) : 0);
+    auto mode = std::make_shared<int>(square ? std::clamp((int)userstore::GetInt(setting.c_str(),0),0,2) : 0);
 
     struct Cell { Button btn; Image img; TextBlock label; };
     auto cells = std::make_shared<std::vector<Cell>>();
@@ -2343,7 +2387,7 @@ static void WireQuickLaunch(FrameworkElement const& r) {
     if (square) {
         WIDGET_EVENT(toggle, Click)([=](auto&&,auto&&) {
             *mode = (*mode + 1) % 3;
-            Wh_SetIntValue(setting.c_str(),*mode);
+            userstore::SetInt(setting.c_str(),*mode);
             arrange();
             refresh();
         });
@@ -8609,7 +8653,7 @@ static std::shared_ptr<WidgetAnimationClock> LoadingWave(Grid const& panel) {
 
 struct MusicView {
     weak_ref<FrameworkElement> root;
-    bool enabled = Wh_GetIntValue(L"musicShowLyrics",1) != 0;
+    bool enabled = userstore::GetInt(L"musicShowLyrics",1) != 0;
     bool busy = false, updating = false;
     weak_ref<Border> volumePanel;
     weak_ref<Flyout> volumeFlyout;
@@ -8792,7 +8836,7 @@ static void WireMusic(FrameworkElement const& root, std::shared_ptr<MusicView> v
         WIDGET_EVENT(action,Click)([view,openOnly](auto&&,auto&&){
             if (!openOnly && view->available==1) {
                 view->enabled=!view->enabled;
-                Wh_SetIntValue(L"musicShowLyrics",view->enabled);
+                userstore::SetInt(L"musicShowLyrics",view->enabled);
                 view->light=-1;
                 return;
             }
@@ -9895,10 +9939,14 @@ static fs::path Folder() {
     return fs::path(path.data());
 }
 
+static fs::path UserFolder() {
+    return Folder() / L"Users" / userstore::sid;
+}
+
 // Only a missing file represents an empty list. Report unreadable files.
 static Windows::Data::Json::JsonArray Read(PCWSTR file, size_t capacity) {
     using Windows::Data::Json::JsonArray;
-    auto path = Folder() / file;
+    auto path = UserFolder() / file;
     if (!fs::exists(path)) return JsonArray{};
     auto length = fs::file_size(path);
     if (!length || length > capacity * 4) throw std::runtime_error("Invalid widget file size");
@@ -9914,7 +9962,7 @@ static Windows::Data::Json::JsonArray Read(PCWSTR file, size_t capacity) {
 
 static bool Write(PCWSTR file, const winrt::hstring& json) {
     try {
-        auto path = Folder() / file;
+        auto path = UserFolder() / file;
         fs::create_directories(path.parent_path());
         auto bytes = winrt::to_string(json);
         if (winrt::to_hstring(bytes) != json) return false;
@@ -10357,7 +10405,7 @@ static void ChangeDesktop(Item const& item, bool local, bool undo) {
     auto snapshot = Capture(desktop.get());
     fs::path path(item.file);
     if (!local) {
-        auto directory = widgetstorage::Folder() / L"Wallpaper";
+        auto directory = widgetstorage::UserFolder() / L"Wallpaper";
         fs::create_directories(directory);
         // Keep only the slots needed for the active desktop and one-step undo.
         unsigned slot = 0;
@@ -10389,7 +10437,7 @@ static std::atomic<DWORD> pickerThreadId{0};
 
 static std::wstring LocalFolder(bool photos=false) {
     std::vector<wchar_t> saved(32768);
-    if (!Wh_GetStringValue(photos ? L"photosPickedFolder" : L"wallpaperPickedFolder", saved.data(), saved.size())) return {};
+    if (!userstore::GetString(photos ? L"photosPickedFolder" : L"wallpaperPickedFolder", saved.data(), saved.size())) return {};
     return saved.data();
 }
 
@@ -10411,7 +10459,7 @@ static bool ChooseFolder(std::wstring current, bool photos) {
     check_hresult(dialog->GetResult(folder.put()));
     PWSTR path = nullptr;
     check_hresult(folder->GetDisplayName(SIGDN_FILESYSPATH, &path));
-    bool saved = Wh_SetStringValue(photos ? L"photosPickedFolder" : L"wallpaperPickedFolder", path);
+    bool saved = userstore::SetString(photos ? L"photosPickedFolder" : L"wallpaperPickedFolder", path);
     CoTaskMemFree(path);
     if (!saved) throw hresult_error(E_FAIL);
     return true;
@@ -10419,10 +10467,10 @@ static bool ChooseFolder(std::wstring current, bool photos) {
 
 // Publish the helper PID only after the dialog thread is ready. Include it
 // in the event names so stale handles cannot target a restarted helper.
-static std::wstring PickerPidKey() {
+static std::wstring PickerKey(PCWSTR name) {
     DWORD session = 0;
     ProcessIdToSessionId(GetCurrentProcessId(), &session);
-    return L"pickerPid_" + std::to_wstring(session);
+    return std::wstring(name) + L"_" + std::to_wstring(session);
 }
 static winrt::handle pickerStop;
 static std::wstring PickerName(DWORD pid, bool photos, bool result) {
@@ -10451,8 +10499,8 @@ static void PickerWorker() {
         return;
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return;
-    const auto pidKey = PickerPidKey();
-    if (!Wh_SetIntValue(pidKey.c_str(), static_cast<int>(pid))) {
+    const auto pidKey = PickerKey(L"pickerPid");
+    if (!userstore::SetInt(pidKey.c_str(), static_cast<int>(pid))) {
         Wh_Log(L"Cannot publish folder picker PID");
         CoUninitialize();
         return;
@@ -10463,9 +10511,9 @@ static void PickerWorker() {
         DWORD event = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
         if (event != WAIT_OBJECT_0+1 && event != WAIT_OBJECT_0+2) break;
         bool photos = event == WAIT_OBJECT_0+2;
-        auto key = photos ? L"photosPickerRequest" : L"wallpaperPickerRequest";
-        int request = Wh_GetIntValue(key,0);
-        if (!request || !Wh_SetIntValue(key,0) ||
+        const auto key = PickerKey(photos ? L"photosPickerRequest" : L"wallpaperPickerRequest");
+        int request = userstore::GetInt(key.c_str(), 0);
+        if (!request || !userstore::SetInt(key.c_str(), 0) ||
             GetTickCount()-static_cast<DWORD>(request)>=5000 || stopPicker) continue;
         try {
             if (ChooseFolder(LocalFolder(photos),photos)) SetEvent(results[photos].get());
@@ -10473,7 +10521,7 @@ static void PickerWorker() {
             Wh_Log(L"Folder picker failed: %08X", static_cast<unsigned>(to_hresult().value));
         }
     }
-    Wh_DeleteValue(pidKey.c_str());
+    userstore::Erase(pidKey.c_str());
     pickerThreadId = 0;
     CoUninitialize();
 }
@@ -10512,7 +10560,7 @@ static int PickerVersion(bool photos) {
 }
 
 static void OpenFolderPicker(bool photos=false) {
-    DWORD pid = static_cast<DWORD>(Wh_GetIntValue(PickerPidKey().c_str(), 0));
+    DWORD pid = static_cast<DWORD>(userstore::GetInt(PickerKey(L"pickerPid").c_str(), 0));
     if (!pid) {
         Wh_Log(L"Folder picker helper is not ready");
         return;
@@ -10526,7 +10574,8 @@ static void OpenFolderPicker(bool photos=false) {
     AllowSetForegroundWindow(pid);
     std::lock_guard guard(pickerLock);
     WaitForSingleObject(result.get(), 0);  // consume any stale completion
-    if (Wh_SetIntValue(photos ? L"photosPickerRequest" : L"wallpaperPickerRequest", static_cast<int>(GetTickCount())) &&
+    const auto key = PickerKey(photos ? L"photosPickerRequest" : L"wallpaperPickerRequest");
+    if (userstore::SetInt(key.c_str(), static_cast<int>(GetTickCount())) &&
         SetEvent(request.get())) pendingPicker[photos] = std::move(result);
 }
 
@@ -10549,7 +10598,7 @@ static fire_and_forget Update(std::shared_ptr<View> v, int direction, bool actio
             automatic=false;
             v->due=GetTickCount64()+60000;
             v->advanceOnOpen=false;
-            v->local = Wh_GetIntValue(L"wallpaperLocal", 1) != 0;
+            v->local = userstore::GetInt(L"wallpaperLocal", 1) != 0;
             auto source = Get<Button>(root,L"SwitchSource");
             auto hint = v->local ? L"Browse online images from Wallhaven" : L"Switch to a local folder";
             ToolTipService::SetToolTip(source, box_value(hstring(hint)));
@@ -10690,7 +10739,7 @@ static void Wire(FrameworkElement const& root) {
         WIDGET_EVENT(button, ActualThemeChanged)([](FrameworkElement const& sender, auto&&){ StyleWallpaperButton(sender); });
     }
     WIDGET_EVENT(Get<Button>(root,L"SwitchSource"), Click)([v](auto&&,auto&&) {
-        if (Wh_SetIntValue(L"wallpaperLocal", !Wh_GetIntValue(L"wallpaperLocal", 1))) {
+        if (userstore::SetInt(L"wallpaperLocal", !userstore::GetInt(L"wallpaperLocal", 1))) {
             ++settingsVersion;
             Update(v,1);
         }
@@ -10760,7 +10809,7 @@ struct View : slideshow::Motion {
     bool busy=false;
     bool hovering=false, visible=false, pendingOpen=false;
     ULONGLONG due=0, closedAt=0, remaining=60000;
-    bool autoscroll=Wh_GetIntValue(L"photosAutoscroll",1)!=0;
+    bool autoscroll=userstore::GetInt(L"photosAutoscroll",1)!=0;
     int folderVersion=wallpaper::PickerVersion(true);
     DispatcherTimer timer;
 };
@@ -10807,7 +10856,7 @@ static fire_and_forget Update(std::shared_ptr<View> view,int direction) {
                 view->items=std::move(files);
                 if (view->items.empty()) message=L"No photos found";
                 std::vector<wchar_t> last(32768);
-                if (Wh_GetStringValue(L"photosLastFile",last.data(),last.size())) {
+                if (userstore::GetString(L"photosLastFile",last.data(),last.size())) {
                     auto it=std::find_if(view->items.begin(),view->items.end(),
                         [&](const auto& item){return item.file==last.data();});
                     if (it!=view->items.end()) view->index=int(it-view->items.begin());
@@ -10830,7 +10879,7 @@ static fire_and_forget Update(std::shared_ptr<View> view,int direction) {
             if (view->visible && !g_stop && !view->pendingOpen) {
                 view->index=target;
                 slideshow::Transition(*view,root,bitmap);
-                Wh_SetStringValue(L"photosLastFile",view->items[target].file.c_str());
+                userstore::SetString(L"photosLastFile",view->items[target].file.c_str());
             }
         }
     } catch (...) { message=L"Unable to load photos"; }
@@ -10897,7 +10946,7 @@ static void Wire(FrameworkElement const& root) {
         auto tile=view->root.get();
         if (!tile) return;
         view->autoscroll=!view->autoscroll;
-        Wh_SetIntValue(L"photosAutoscroll",view->autoscroll ? 1 : 0);
+        userstore::SetInt(L"photosAutoscroll",view->autoscroll ? 1 : 0);
         Get<FontIcon>(tile,L"AutoscrollMark").Glyph(view->autoscroll ? L"\uE73E" : L"\uE711");
         view->pendingOpen=false;
         view->due=GetTickCount64()+60000;
@@ -11460,14 +11509,14 @@ static Grid MakeRow(std::shared_ptr<View> const& view,Channel const& c,bool mast
     }
     if (!master) {
         auto key=PinKey(c);
-        bool pinned=Wh_GetIntValue(key.c_str(),0)!=0;
+        bool pinned=userstore::GetInt(key.c_str(),0)!=0;
         if (pinned) pin.Content().as<FontIcon>().Foreground(Media::SolidColorBrush(
             Windows::UI::ViewManagement::UISettings().GetColorValue(Windows::UI::ViewManagement::UIColorType::Accent)));
         auto hint=pinned ? L"Unpin" : L"Pin to top";
         ToolTipService::SetToolTip(pin,box_value(hstring(hint)));
         Automation::AutomationProperties::SetName(pin,hint);
         WIDGET_EVENT(pin, Click)([view,key,pinned](auto&&,auto&&){
-            Wh_SetIntValue(key.c_str(),!pinned);
+            userstore::SetInt(key.c_str(),!pinned);
             view->rebuild=true;
             Refresh(view);
         });
@@ -11555,7 +11604,7 @@ static fire_and_forget Refresh(std::shared_ptr<View> view) {
             if (rows.size()>1) {
                 std::map<std::wstring,bool> pins;
                 for (size_t i=1;i<rows.size();++i)
-                    pins[rows[i].key]=Wh_GetIntValue(PinKey(rows[i]).c_str(),0)!=0;
+                    pins[rows[i].key]=userstore::GetInt(PinKey(rows[i]).c_str(),0)!=0;
                 std::sort(rows.begin()+1,rows.end(),[&](auto& a,auto& b){
                     if (pins.at(a.key)!=pins.at(b.key)) return pins.at(a.key);
                     return a.label==b.label ? a.key<b.key : a.label<b.label;
@@ -11729,7 +11778,7 @@ static Layout DefaultLayout() {
 static constexpr int kMaxCells = 16;
 static Layout LoadLayout() {
     std::vector<wchar_t> buffer(kPortableTextLimit + 1);
-    if (!Wh_GetStringValue(L"widgetLayoutV1",buffer.data(),buffer.size())) return DefaultLayout();
+    if (!userstore::GetString(L"widgetLayoutV1",buffer.data(),buffer.size())) return DefaultLayout();
     std::wistringstream input(buffer.data());
     Layout layout;
     size_t count;
@@ -11766,7 +11815,7 @@ static bool SaveLayout(const Layout& layout) {
     out << (layout.showLabels ? 1 : 0);
     auto data = out.str();
     if (data.size() > kPortableTextLimit || data.find_first_of(L"\r\n") != std::wstring::npos ||
-        !Wh_SetStringValue(L"widgetLayoutV1",data.c_str())) return false;
+        !userstore::SetString(L"widgetLayoutV1",data.c_str())) return false;
     PublishSavedLayout(layout);
     return true;
 }
@@ -13235,117 +13284,8 @@ static bool IsStartHostProcess() {
     return _wcsicmp(name, L"StartMenuExperienceHost.exe") == 0;
 }
 
-// Windhawk's tool-mod pattern for 1.x and the compatible 2.x host:
-// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-static bool g_isToolModProcessLauncher = false;
-static HANDLE g_toolModProcessMutex = nullptr;
-
-BOOL WhTool_ModInit() {
-    sysstats::LoadSettings();
-    if (!sysstats::Start(false)) return FALSE;
-    wallpaper::stopPicker = false;
-    wallpaper::pickerStop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
-    if (!wallpaper::pickerStop) {
-        sysstats::Stop();
-        return FALSE;
-    }
-    try {
-        wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
-    } catch (...) {
-        wallpaper::pickerStop.close();
-        sysstats::Stop();
-        return FALSE;
-    }
-    Wh_Log(L"Started stats and folder picker helper (PID %lu)", GetCurrentProcessId());
-    return TRUE;
-}
-
-void WhTool_ModSettingsChanged() {
-    sysstats::LoadSettings();
-}
-
-void WhTool_ModUninit() {
-    wallpaper::StopPicker();
-    sysstats::Stop();
-}
-
-static void WINAPI ToolEntryPoint() {
-    // The two worker threads keep this dedicated process alive.
-    ExitThread(0);
-}
-
-static BOOL InitToolOrLauncher() {
-    DWORD session = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &session) || !session) return FALSE;
-    int argc = 0;
-    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return FALSE;
-    bool service = false, tool = false, ours = false;
-    for (int i = 1; i < argc; ++i) {
-        if (!wcscmp(argv[i], L"-service") || !wcscmp(argv[i], L"-service-start") ||
-            !wcscmp(argv[i], L"-service-stop")) service = true;
-        if (!tool && !wcscmp(argv[i], L"-tool-mod")) {
-            tool = true;
-            ours = i + 1 < argc && !wcscmp(argv[i + 1], WH_MOD_ID);
-        }
-    }
-    LocalFree(argv);
-    if (service || (tool && !ours)) return FALSE;
-    if (!tool) {
-        g_isToolModProcessLauncher = true;
-        return TRUE;
-    }
-
-    // Keep the single-instance handle until process exit, including during teardown.
-    g_toolModProcessMutex = CreateMutexW(nullptr, FALSE, L"windhawk-tool-mod_" WH_MOD_ID);
-    if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) ExitProcess(1);
-
-    auto base = reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
-    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    auto entry = base + nt->OptionalHeader.AddressOfEntryPoint;
-    if (!Wh_SetFunctionHook(entry, reinterpret_cast<void*>(ToolEntryPoint), nullptr) ||
-        !WhTool_ModInit()) {
-        Wh_Log(L"Failed to initialize the Start Menu Widgets helper");
-        ExitProcess(1);
-    }
-    return TRUE;
-}
-
-void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
-    wchar_t path[MAX_PATH];
-    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (!length || length >= ARRAYSIZE(path)) return;
-    std::wstring command = std::wstring(L"\"") + path + L"\" -tool-mod \"" WH_MOD_ID L"\"";
-
-    HMODULE kernel = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernel) kernel = GetModuleHandleW(L"kernel32.dll");
-    using CreateProcessInternal = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto launch = kernel ? reinterpret_cast<CreateProcessInternal>(
-        GetProcAddress(kernel, "CreateProcessInternalW")) : nullptr;
-    if (!launch) {
-        Wh_Log(L"Cannot locate CreateProcessInternalW");
-        return;
-    }
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi{};
-    if (!launch(nullptr, path, command.data(), nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"Cannot start the widget helper (error %lu)", GetLastError());
-        return;
-    }
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-}
-
-BOOL Wh_ModInit() {
-    g_isStartHost = IsStartHostProcess();
-    if (!g_isStartHost) return InitToolOrLauncher();
+static BOOL StartHost_ModInit() {
+    if (!userstore::Initialize()) return FALSE;
     g_stop=false;
     g_qlStop=false;
     lyrics::stopping=false;
@@ -13364,24 +13304,14 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
-    if (g_isToolModProcessLauncher) return;
-    if (!g_isStartHost) {
-        WhTool_ModSettingsChanged();
-        return;
-    }
+static void StartHost_ModSettingsChanged() {
     sysstats::LoadSettings();
     g_smoothAnimation = Wh_GetIntSetting(L"smoothAnimation") != 0;
     lyrics::LoadSettings();
     weatherw::SettingsChanged();
 }
 
-void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher) return;
-    if (!g_isStartHost) {
-        WhTool_ModUninit();
-        ExitProcess(0);
-    }
+static void StartHost_ModUninit() {
     { std::lock_guard lock(g_qlWaitMu); g_qlStop = true; }
     if (g_qlWake) SetEvent(g_qlWake.get());
     g_stop = true;
@@ -13425,4 +13355,220 @@ void Wh_ModUninit() {
             Wh_Log(L"CardHost: kept AdaptiveCards.%s.Uwp.dll loaded (DllCanUnloadNow 0x%08X)", name, unsigned(ready));
     }
     if (initialized) uninit_apartment();
+}
+
+BOOL WhTool_ModInit() {
+    if (!userstore::Initialize()) return FALSE;
+    sysstats::LoadSettings();
+    if (!sysstats::Start(false)) return FALSE;
+    wallpaper::stopPicker = false;
+    wallpaper::pickerStop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+    if (!wallpaper::pickerStop) {
+        sysstats::Stop();
+        return FALSE;
+    }
+    try {
+        wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
+    } catch (...) {
+        wallpaper::pickerStop.close();
+        sysstats::Stop();
+        return FALSE;
+    }
+    Wh_Log(L"Started stats and folder picker helper (PID %lu)", GetCurrentProcessId());
+    return TRUE;
+}
+
+void WhTool_ModSettingsChanged() {
+    sysstats::LoadSettings();
+}
+
+void WhTool_ModUninit() {
+    wallpaper::StopPicker();
+    sysstats::Stop();
+}
+
+// Windhawk tool-mod template with Start host dispatch before each callback.
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    if (IsStartHostProcess()) {
+        g_isStartHost = true;
+        return StartHost_ModInit();
+    }
+
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (g_isStartHost) {
+        return;
+    }
+
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isStartHost) {
+        StartHost_ModSettingsChanged();
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isStartHost) {
+        StartHost_ModUninit();
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
