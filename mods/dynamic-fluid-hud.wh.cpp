@@ -207,7 +207,6 @@ struct Spring {
 std::atomic<bool> g_hideNativeOsd{true};
 std::atomic<bool> g_shuttingDown{false};
 std::atomic<HWND> g_hHudWnd{nullptr};
-std::atomic<HWND> g_confirmedWin11Osd{nullptr};
 HANDLE g_hHudThread  = nullptr;
 HANDLE g_hReadyEvent = nullptr;
 
@@ -353,103 +352,76 @@ bool ContainsCaseInsensitive(const wchar_t* haystack, const wchar_t* needle) {
     return false;
 }
 
-bool IsKnownNonOsdFlyout(HWND hWnd) {
+std::wstring ThreadDescriptionOf(HWND hWnd) {
     using GetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PWSTR*);
     static auto fn = reinterpret_cast<GetThreadDescriptionFn>(
         GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
-    if (!fn) return false;
+    if (!fn) return {};
 
     DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
-    if (!tid) return false;
+    if (!tid) return {};
 
     HANDLE hThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
-    if (!hThread) return false;
+    if (!hThread) return {};
 
+    std::wstring result;
     PWSTR desc = nullptr;
-    bool nonOsd = false;
     if (SUCCEEDED(fn(hThread, &desc)) && desc) {
-        static constexpr const wchar_t* kExcluded[] = {
-            L"Snap", L"TaskView", L"VirtualDesktop", L"Multitasking",
-            L"AltTab", L"StartMenu", L"Search", L"Notification",
-            L"Widgets", L"Copilot", L"ActionCenter", L"QuickSettings",
-            L"JumpList", L"Taskbar"
-        };
-        for (const wchar_t* kw : kExcluded) {
-            if (ContainsCaseInsensitive(desc, kw)) {
-                nonOsd = true;
-                break;
-            }
-        }
+        result = desc;
         LocalFree(desc);
     }
     CloseHandle(hThread);
-    return nonOsd;
+    return result;
+}
+
+bool GetInternalTitle(HWND hWnd, wchar_t* buf, int cap) {
+    using InternalGetWindowTextFn = int(WINAPI*)(HWND, LPWSTR, int);
+    static auto fn = reinterpret_cast<InternalGetWindowTextFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "InternalGetWindowText"));
+    if (fn) {
+        return fn(hWnd, buf, cap) > 0;
+    }
+    return GetWindowTextW(hWnd, buf, cap) > 0;
 }
 
 // ============================================================================
 // Native Windows 10 & 11 OSD Suppression Hooks
 // ============================================================================
 
-bool IsNativeOsdWindow(HWND hWnd, int overrideW = -1, int overrideH = -1,
-                       int overrideX = 0, int overrideY = 0, bool hasOverridePos = false) {
+bool IsNativeOsdWindow(HWND hWnd, int overrideW = -1, int overrideH = -1) {
     if (!hWnd || hWnd == g_hHudWnd.load()) return false;
 
     wchar_t cls[64] = {};
     if (GetClassNameW(hWnd, cls, 64) == 0) return false;
 
-    RECT rc{};
-    if (!GetWindowRect(hWnd, &rc)) return false;
+    // Windows 11 native hardware OSD (all positions & DPIs, never matches Snap/TaskView)
+    if (wcscmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
+        wcscmp(cls, L"XamlExplorerHostIslandWindow_WASDK") == 0) {
+        if (ThreadDescriptionOf(hWnd).find(L"HardwareConfirmator") != std::wstring::npos) {
+            return true;
+        }
+        wchar_t title[64] = {};
+        if (GetInternalTitle(hWnd, title, ARRAYSIZE(title)) &&
+            wcscmp(title, L"Hardware Confirmator") == 0) {
+            return true;
+        }
+        return false;
+    }
 
-    int w = (overrideW > 0) ? overrideW : (rc.right - rc.left);
-    int h = (overrideH > 0) ? overrideH : (rc.bottom - rc.top);
-    int x = hasOverridePos ? overrideX : rc.left;
-    int y = hasOverridePos ? overrideY : rc.top;
-
-    const float dpiScale = GetWindowDpiScale(hWnd);
-    const float logicalW = static_cast<float>(w) / dpiScale;
-    const float logicalH = static_cast<float>(h) / dpiScale;
-
+    // Windows 10 native hardware OSD (including media controls across all DPIs)
     if (wcscmp(cls, L"NativeHWNDHost") == 0) {
         if (GetWindowTextLengthW(hWnd) == 0 &&
             FindWindowExW(hWnd, nullptr, L"DirectUIHWND", nullptr) != nullptr) {
-            // Covers Win10 volume/brightness flyout (including media controls) across all DPIs
-            if (logicalW > 0.0f && logicalW <= 700.0f &&
-                logicalH > 0.0f && logicalH <= 260.0f) {
-                return true;
-            }
-        }
-    }
-
-    if (wcscmp(cls, L"XamlExplorerHostIslandWindow") == 0) {
-        if (hWnd == g_confirmedWin11Osd.load()) {
-            return true;
-        }
-
-        LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-        if ((exStyle & WS_EX_TOPMOST) && (exStyle & WS_EX_NOACTIVATE)) {
-            if (IsKnownNonOsdFlyout(hWnd)) {
-                return false;
-            }
-
-            // Win11 native volume/brightness pill is compact (~200x52 logical px)
-            // and sits in the lower half of the monitor, never at the top edge (Snap Assist bar).
-            if (logicalW >= 100.0f && logicalW <= 380.0f &&
-                logicalH >= 32.0f && logicalH <= 115.0f) {
-                HMONITOR hMon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
-                MONITORINFO mi{};
-                mi.cbSize = sizeof(mi);
-                if (GetMonitorInfoW(hMon, &mi)) {
-                    const int monW = mi.rcMonitor.right - mi.rcMonitor.left;
-                    const int monH = mi.rcMonitor.bottom - mi.rcMonitor.top;
-                    const int winCenterX = x + w / 2;
-                    const int monCenterX = mi.rcMonitor.left + monW / 2;
-                    const bool nearHorizontalCenter =
-                        std::abs(winCenterX - monCenterX) <= static_cast<int>(120.0f * dpiScale);
-                    const bool inLowerHalf = y >= mi.rcMonitor.top + (monH / 2);
-                    if (nearHorizontalCenter && inLowerHalf) {
-                        g_confirmedWin11Osd.store(hWnd);
-                        return true;
-                    }
+            RECT rc{};
+            if (GetWindowRect(hWnd, &rc)) {
+                int w = (overrideW > 0) ? overrideW : (rc.right - rc.left);
+                int h = (overrideH > 0) ? overrideH : (rc.bottom - rc.top);
+                const float dpiScale = GetWindowDpiScale(hWnd);
+                const float logicalW = static_cast<float>(w) / dpiScale;
+                const float logicalH = static_cast<float>(h) / dpiScale;
+                if (logicalW > 0.0f && logicalW <= 700.0f &&
+                    logicalH > 0.0f && logicalH <= 260.0f) {
+                    return true;
                 }
             }
         }
@@ -469,8 +441,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int
     if (g_hideNativeOsd.load() && (uFlags & SWP_SHOWWINDOW)) {
         int overrideW = (!(uFlags & SWP_NOSIZE) && cx > 0) ? cx : -1;
         int overrideH = (!(uFlags & SWP_NOSIZE) && cy > 0) ? cy : -1;
-        bool hasPos = !(uFlags & SWP_NOMOVE);
-        if (IsNativeOsdWindow(hWnd, overrideW, overrideH, X, Y, hasPos)) {
+        if (IsNativeOsdWindow(hWnd, overrideW, overrideH)) {
             uFlags = (uFlags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
         }
     }
@@ -1834,7 +1805,6 @@ BOOL Wh_ModInit() {
 
     Wh_Log(L"Initializing Dynamic Liquid Glass HUD v%s", WH_MOD_VERSION);
     g_shuttingDown.store(false);
-    g_confirmedWin11Osd.store(nullptr);
 
     if (!WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook, &ShowWindow_Original)) {
         Wh_Log(L"Failed to hook ShowWindow");
