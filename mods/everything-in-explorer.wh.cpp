@@ -7729,7 +7729,6 @@ static void TryHookFileExplorerExtensions(HMODULE hMod, bool applyNow) {
         {
             {
                 LR"(private: bool __cdecl winrt::FileExplorerExtensions::implementation::SearchBoxControlVM::IsSearchLocation(void))",
-                LR"(?IsSearchLocation@SearchBoxControlVM@implementation@FileExplorerExtensions@winrt@@AEAA_NXZ)",
             },
             reinterpret_cast<void**>(&pOriginalSearchBoxIsSearchLocation),
             reinterpret_cast<void*>(Hook_SearchBoxIsSearchLocation),
@@ -7738,7 +7737,6 @@ static void TryHookFileExplorerExtensions(HMODULE hMod, bool applyNow) {
         {
             {
                 LR"(public: void __cdecl winrt::FileExplorerExtensions::implementation::SearchBoxControlVM::SearchText(struct winrt::hstring const &))",
-                LR"(?SearchText@SearchBoxControlVM@implementation@FileExplorerExtensions@winrt@@QEAAXAEBUhstring@4@@Z)",
             },
             reinterpret_cast<void**>(&pOriginalSearchBoxSetText),
             reinterpret_cast<void*>(Hook_SearchBoxSetText),
@@ -7779,7 +7777,6 @@ static void TryHookExplorerFrameSearchBox(HMODULE hMod, bool applyNow) {
         {
             {
                 LR"(public: virtual long __cdecl CSearchBox::SetSearchText(unsigned short const *,enum tagSBSST_FLAGS))",
-                LR"(?SetSearchText@CSearchBox@@UEAAJPEBGW4tagSBSST_FLAGS@@@Z)",
             },
             reinterpret_cast<void**>(&pOriginalCSearchBoxSetSearchText),
             reinterpret_cast<void*>(Hook_CSearchBoxSetSearchText),
@@ -7871,7 +7868,6 @@ static void TryHookWindowsUiFileExplorer(HMODULE hMod, bool applyNow) {
         {
             {
                 LR"(public: virtual long __cdecl winrt::WindowsUdk::UI::Shell::implementation::FileExplorerSearchController::SetText(unsigned short const *,enum SSCTEXTFLAGS))",
-                LR"(?SetText@FileExplorerSearchController@implementation@Shell@UI@WindowsUdk@winrt@@UEAAJPEBGW4SSCTEXTFLAGS@@@Z)",
             },
             reinterpret_cast<void**>(&pOriginalFileExplorerSearchControllerSetText),
             reinterpret_cast<void*>(Hook_FileExplorerSearchControllerSetText),
@@ -8431,7 +8427,6 @@ BOOL Wh_ModInit() {
         {
             {
                 LR"(private: long __cdecl CDefView::_SetTextFilter(unsigned short const *,unsigned short const *,enum SET_TEXT_FILTER_FLAGS))",
-                LR"(?_SetTextFilter@CDefView@@AEAAJPEBG0W4SET_TEXT_FILTER_FLAGS@@@Z)",
             },
             reinterpret_cast<void**>(&pOriginalSetTextFilter),
             reinterpret_cast<void*>(Hook_SetTextFilter),
