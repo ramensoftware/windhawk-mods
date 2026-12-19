@@ -189,7 +189,7 @@ HANDLE g_stopEvent = nullptr;
 HANDLE g_thread = nullptr;
 
 // Wheel deltas collected from WM_INPUT (Raw Input) on the overlay window.
-volatile LONG g_wheelDelta = 0;
+LONG g_wheelDelta = 0;
 
 enum class Phase {
     Dormant,
@@ -303,7 +303,8 @@ static AppMood DetectForegroundAppMood() {
     }
 
     if (ContainsInsensitive(title, L" - YouTube")) return AppMood::YouTube;
-    if (ContainsInsensitive(title, L" - Netflix")) return AppMood::Netflix;
+    if (ContainsInsensitive(title, L" - Netflix") || _wcsicmp(title, L"Netflix") == 0 ||
+        _wcsnicmp(title, L"Netflix - ", 10) == 0) return AppMood::Netflix;
 
     if (ContainsInsensitive(modPath, L"spotify.exe") || ContainsInsensitive(title, L" - Spotify") ||
         ContainsInsensitive(title, L" - SoundCloud") || ContainsInsensitive(title, L" - Deezer") ||
@@ -869,6 +870,7 @@ static void DrawPreviewBadge(HDC memDc, uint32_t* pixels, int winW, int winH, fl
     SetTextColor(maskDc, RGB(255, 255, 255));
     RECT local = { 0, 0, textW, textH };
     DrawTextW(maskDc, buf, -1, &local, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    GdiFlush();
 
     const uint32_t* mask = (const uint32_t*)maskBits;
     for (int y = 0; y < textH; ++y) {
@@ -1675,6 +1677,14 @@ static int GetTaskbarAnchorY(const RECT& rcWork, int winH, float scale) {
     return rcWork.bottom - winH;
 }
 
+// Monotonic time in milliseconds with sub-millisecond resolution (for frame pacing).
+static double NowMs() {
+    LARGE_INTEGER freq, count;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&count);
+    return (double)count.QuadPart * 1000.0 / (double)freq.QuadPart;
+}
+
 // Scale factor of the taskbar's monitor. Read every frame, so display scale changes apply without a restart.
 static float GetTaskbarDpiScale() {
     UINT dpi = 0;
@@ -1738,7 +1748,7 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             UINT size = sizeof(ri);
             if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
                 ri.header.dwType == RIM_TYPEMOUSE && (ri.data.mouse.usButtonFlags & RI_MOUSE_WHEEL)) {
-                InterlockedExchangeAdd(&g_wheelDelta, (LONG)(short)ri.data.mouse.usButtonData);
+                g_wheelDelta += (LONG)(short)ri.data.mouse.usButtonData;
             }
             break;  // DefWindowProc must still see WM_INPUT to clean it up
         }
@@ -1868,11 +1878,14 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     int bounces = 0, lClickStreak = 0;
     ULONGLONG lastLClickTick = 0;
 
-    ULONGLONG lastTick = GetTickCount64();
+    double lastFrameMs = NowMs();
+    double nextFrameMs = 0.0;
     unsigned renderFrame = 0;
 
     for (;;) {
-        DWORD waitMs = (phase == Phase::Dormant && !curCfg.previewMode) ? 80 : 18;
+        // Wake at the next frame deadline, or earlier when input arrives.
+        const double nowMs = NowMs();
+        const DWORD waitMs = nowMs >= nextFrameMs ? 0 : (DWORD)(nextFrameMs - nowMs + 0.999);
         if (MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, waitMs, QS_ALLINPUT) == WAIT_OBJECT_0) break;
 
         MSG msg;
@@ -1880,6 +1893,10 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             if (msg.message == WM_QUIT) goto cleanup;
             TranslateMessage(&msg); DispatchMessageW(&msg);
         }
+
+        // Woken by input before the frame is due: the messages were handled, no frame yet.
+        if (NowMs() < nextFrameMs) continue;
+        nextFrameMs = NowMs() + ((phase == Phase::Dormant && !curCfg.previewMode) ? 80.0 : 18.0);
 
         curCfg = SnapshotConfig();
 
@@ -1903,9 +1920,9 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             }
         }
 
-        ULONGLONG now = GetTickCount64();
-        float dt = Clamp((float)(now - lastTick) / 1000.0f, 0.001f, 0.05f);
-        lastTick = now; totalTime += dt; phaseTime += dt;
+        const double frameNowMs = NowMs();
+        float dt = Clamp((float)(frameNowMs - lastFrameMs) / 1000.0f, 0.001f, 0.05f);
+        lastFrameMs = frameNowMs; totalTime += dt; phaseTime += dt;
 
         appPollTimer -= dt;
         if (appPollTimer <= 0.0f) {
@@ -2013,7 +2030,8 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             }
         }
 
-        const LONG wDelta = InterlockedExchange(&g_wheelDelta, 0);
+        const LONG wDelta = g_wheelDelta;
+        g_wheelDelta = 0;
         if (wDelta != 0) {
             if (idleTimer >= 300.0f) {
                 welcomeWaveTimer = 1.65f;
