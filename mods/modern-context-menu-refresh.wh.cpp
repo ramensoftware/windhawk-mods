@@ -182,77 +182,60 @@ static HMENU* __fastcall FilterClassicMenu_Old_Hook(void* pThis, HMENU* outMiniM
 }
 
 static bool HookFileExplorerSymbols(HMODULE module) {
-    WH_FIND_SYMBOL findData{};
-    HANDLE hFind = Wh_FindFirstSymbol(module, nullptr, &findData);
-    if (!hFind) {
-        Wh_Log(L"Wh_FindFirstSymbol failed for Windows.UI.FileExplorer.dll");
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {
+                LR"(public: class wil::unique_any_t<class wil::details::unique_storage<struct wil::details::resource_policy<struct HMENU__ *,int (__cdecl*)(struct HMENU__ *),&int __cdecl DestroyMenu(struct HMENU__ *),struct wistd::integral_constant<unsigned __int64,0>,struct HMENU__ *,struct HMENU__ *,0,std::nullptr_t> > > __cdecl ContextMenuPresenter::TryCreateMiniMenuFromClassic(struct HMENU__ *))",
+            },
+            &TryCreateMiniMenuFromClassic_Original,
+            TryCreateMiniMenuFromClassic_Hook,
+            true,
+        },
+        {
+            {
+                LR"(private: class wil::unique_any_t<class wil::details::unique_storage<struct wil::details::resource_policy<struct HMENU__ *,int (__cdecl*)(struct HMENU__ *),&int __cdecl DestroyMenu(struct HMENU__ *),struct wistd::integral_constant<unsigned __int64,0>,struct HMENU__ *,struct HMENU__ *,0,std::nullptr_t> > > __cdecl ContextMenuPresenter::FilterClassicMenu(struct HMENU__ *))",
+            },
+            &FilterClassicMenu_Original,
+            FilterClassicMenu_Hook,
+            true,
+        },
+        {
+            {
+                LR"(public: class wil::unique_any_t<class wil::details::unique_storage<struct wil::details::resource_policy<struct HMENU__ *,int (__cdecl*)(struct HMENU__ *),&int __cdecl DestroyMenu(struct HMENU__ *),struct wistd::integral_constant<unsigned __int64,0>,struct HMENU__ *,struct HMENU__ *,0,std::nullptr_t> > > __cdecl ContextMenuPresenter_Old::TryCreateMiniMenuFromClassic(struct HMENU__ *))",
+            },
+            &TryCreateMiniMenuFromClassic_Old_Original,
+            TryCreateMiniMenuFromClassic_Old_Hook,
+            true,
+        },
+        {
+            {
+                LR"(private: class wil::unique_any_t<class wil::details::unique_storage<struct wil::details::resource_policy<struct HMENU__ *,int (__cdecl*)(struct HMENU__ *),&int __cdecl DestroyMenu(struct HMENU__ *),struct wistd::integral_constant<unsigned __int64,0>,struct HMENU__ *,struct HMENU__ *,0,std::nullptr_t> > > __cdecl ContextMenuPresenter_Old::FilterClassicMenu_Old(struct HMENU__ *))",
+            },
+            &FilterClassicMenu_Old_Original,
+            FilterClassicMenu_Old_Hook,
+            true,
+        },
+    };
+
+    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+        Wh_Log(L"HookSymbols failed for Windows.UI.FileExplorer.dll");
         return false;
     }
 
-    void* addrTryCreate = nullptr;
-    void* addrFilter = nullptr;
-    void* addrTryCreateOld = nullptr;
-    void* addrFilterOld = nullptr;
-
-    do {
-        if (!findData.symbol) {
-            continue;
-        }
-        if (wcsstr(findData.symbol, L"dtor$") != nullptr ||
-            wcsstr(findData.symbol, L"catch$") != nullptr) {
-            continue;
-        }
-        if (!addrTryCreate &&
-            wcsstr(findData.symbol, L"ContextMenuPresenter::TryCreateMiniMenuFromClassic(struct HMENU__ *)") != nullptr) {
-            addrTryCreate = findData.address;
-        }
-        if (!addrFilter &&
-            wcsstr(findData.symbol, L"ContextMenuPresenter::FilterClassicMenu(struct HMENU__ *)") != nullptr) {
-            addrFilter = findData.address;
-        }
-        if (!addrTryCreateOld &&
-            wcsstr(findData.symbol, L"ContextMenuPresenter_Old::TryCreateMiniMenuFromClassic(struct HMENU__ *)") != nullptr) {
-            addrTryCreateOld = findData.address;
-        }
-        if (!addrFilterOld &&
-            wcsstr(findData.symbol, L"ContextMenuPresenter_Old::FilterClassicMenu_Old(struct HMENU__ *)") != nullptr) {
-            addrFilterOld = findData.address;
-        }
-    } while (Wh_FindNextSymbol(hFind, &findData));
-
-    Wh_FindCloseSymbol(hFind);
-
-    bool anyHooked = false;
-    if (addrTryCreate && WindhawkUtils::SetFunctionHook(
-            reinterpret_cast<MenuTransform_t>(addrTryCreate),
-            TryCreateMiniMenuFromClassic_Hook,
-            &TryCreateMiniMenuFromClassic_Original)) {
-        Wh_Log(L"Hooked ContextMenuPresenter::TryCreateMiniMenuFromClassic");
-        anyHooked = true;
-    }
-    if (addrFilter && WindhawkUtils::SetFunctionHook(
-            reinterpret_cast<MenuTransform_t>(addrFilter),
-            FilterClassicMenu_Hook,
-            &FilterClassicMenu_Original)) {
-        Wh_Log(L"Hooked ContextMenuPresenter::FilterClassicMenu");
-        anyHooked = true;
-    }
-    if (addrTryCreateOld && WindhawkUtils::SetFunctionHook(
-            reinterpret_cast<MenuTransform_t>(addrTryCreateOld),
-            TryCreateMiniMenuFromClassic_Old_Hook,
-            &TryCreateMiniMenuFromClassic_Old_Original)) {
-        Wh_Log(L"Hooked ContextMenuPresenter_Old::TryCreateMiniMenuFromClassic");
-        anyHooked = true;
-    }
-    if (addrFilterOld && WindhawkUtils::SetFunctionHook(
-            reinterpret_cast<MenuTransform_t>(addrFilterOld),
-            FilterClassicMenu_Old_Hook,
-            &FilterClassicMenu_Old_Original)) {
-        Wh_Log(L"Hooked ContextMenuPresenter_Old::FilterClassicMenu_Old");
-        anyHooked = true;
+    if (!TryCreateMiniMenuFromClassic_Original &&
+        !FilterClassicMenu_Original &&
+        !TryCreateMiniMenuFromClassic_Old_Original &&
+        !FilterClassicMenu_Old_Original) {
+        Wh_Log(L"No supported ContextMenuPresenter symbols found");
+        return false;
     }
 
-    return anyHooked;
+    Wh_Log(L"Hooked Windows.UI.FileExplorer.dll (New=%d/%d, Old=%d/%d)",
+           TryCreateMiniMenuFromClassic_Original != nullptr,
+           FilterClassicMenu_Original != nullptr,
+           TryCreateMiniMenuFromClassic_Old_Original != nullptr,
+           FilterClassicMenu_Old_Original != nullptr);
+    return true;
 }
 
 BOOL Wh_ModInit() {
