@@ -33,10 +33,10 @@ new app, which can be changed in the settings window.
 * An app is matched by its executable name or its window class.
 * The taskbar theme is a system-wide Windows setting ("Windows mode") and
   follows the focused window, on all monitors. Optionally it only changes while
-  the app is maximized or in full screen, for example for video players, crative
+  the app is maximized or in full screen, for example for video players, creative
   sessions and so on.
 * Apps drawing their own title bar may ignore title bar, color and backdrop.
-* The appearance of elevated (administrator) windows can't be changed (comes with Windhawk 2).
+* The appearance of elevated (administrator) windows can't be changed.
 * Window attributes are reset when the mod is disabled.
 * The taskbar theme is the "Windows mode" setting, which the mod writes to the
   registry. It is restored when the app loses the focus, when the mod is
