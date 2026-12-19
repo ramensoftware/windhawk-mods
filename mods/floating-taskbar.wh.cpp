@@ -9,7 +9,6 @@
 // @github          https://github.com/chaochenzhudian
 // @include         explorer.exe
 // @include         ShellHost.exe
-// @include         ShellExperienceHost.exe
 // @architecture    x86-64
 // @compilerOptions -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
 // ==/WindhawkMod==
@@ -40,16 +39,19 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
   - **Linear gradient**: Two-color gradient with configurable opacity, angle (`0°` left-to-right, `45°` top-left to bottom-right, `90°` top-to-bottom, `180°` right-to-left), and start/end stop positions (`0–100%`).
   - **Custom XAML**: Supply any valid XAML brush (e.g., `<SolidColorBrush Color="#CC202020" />`). Leaving it empty falls back to the system background.
 - **Click-Through Empty Space**: Empty areas around and beneath the floating bar pass mouse clicks through to windows underneath and automatically update when layout or tray width changes.
-- **Tray & Quick Settings Alignment**: Automatically keeps the system tray positioned inside the right edge of the floating bar, repositions tray context menus near the cursor, and aligns the Quick Settings panel (`ControlCenterWindow`) with the right edge of the bar without visible jumping.
+- **Tray & Quick Settings Alignment**: Automatically keeps the system tray positioned inside the right edge of the floating bar, including the Windows 11 25H2 layout where the tray is hosted inside `TaskbarFrame`. Quick Settings is aligned with the right edge of the bar without visible jumping on Windows 11 24H2 and later, where it is hosted as `ControlCenterWindow` in `ShellHost.exe`.
+- **Popups & Window Animations**: Positions tray overflow flyouts and taskbar XAML context menus near the pointer, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
 
 ### Notes & Compatibility
 
 - **Physical Pixels & Mixed DPI**: Width, area height, bottom gap, and corner radii are specified in physical pixels. The same values will appear differently on monitors with different DPI scaling.
 - **Multi-Window Highlight Cleanup**: Multi-window taskbar buttons are detected via Chinese (`个运行窗口`) and English (`running window`) accessibility names. On other Windows display languages, those highlights may not be hidden.
+- **Minimize / Restore Animation Matching**: Matching a window to its floating taskbar button currently relies on English or Chinese button accessibility names. On other Windows display languages, the native taskbar animation target is left unchanged.
+- **Quick Settings Compatibility**: Quick Settings alignment requires Windows 11 24H2 or later. On earlier builds, the mod does not inject into the legacy `ShellExperienceHost.exe` Quick Settings implementation, so that alignment is not applied.
 - **Differences from Other Mods**: Compared to *Windows 11 Taskbar Styler*, *Taskbar height and icon size*, and *MacOS Style Dock*, this mod integrates click-through outer space, system tray & Quick Settings alignment, automatic tray layout reassertion, tooltip rounding, Start button focus-ring cleanup, and multi-window highlight cleanup. Because it modifies properties on `RootGrid` and `BackgroundFill`, combining it with a *Taskbar Styler* theme that targets the same elements is not supported.
 - **Enable / Disable**: Use Windhawk's built-in mod toggle; all taskbar modifications are restored automatically when disabled.
 
-### Contact email:chaochenzhudian@gmail.com
+Contact email: chaochenzhudian@gmail.com
 
 ---
 
@@ -69,16 +71,19 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
   - **线性渐变**：双色渐变，支持设置透明度、渐变角度（`0°` 从左到右、`45°` 左上到右下、`90°` 从上到下、`180°` 从右到左）以及起止渐变位置（`0–100%`）。
   - **自定义 XAML**：支持填入任意合法 XAML 画刷（示例：`<SolidColorBrush Color="#CC202020" />`），留空时跟随系统背景。
 - **空白区域点击穿透**：悬浮条两侧及底部间隙的透明区域支持鼠标点击穿透，并在布局或托盘宽度变化时自动同步可点击区域。
-- **托盘与面板跟随对齐**：自动将系统托盘保持在悬浮条右端；修正托盘右键菜单弹出位置使其贴近鼠标；让快速设置面板对齐悬浮条右端且打开时无明显跳动。
+- **托盘与面板跟随对齐**：自动将系统托盘保持在悬浮条右端，并兼容 Windows 11 25H2 将托盘放入 `TaskbarFrame` 的布局；在 Windows 11 24H2 及更高版本中，让由 `ShellHost.exe` 托管的快速设置面板（`ControlCenterWindow`）对齐悬浮条右端且打开时无明显跳动。
+- **弹出菜单与窗口动画**：让托盘溢出面板及任务栏 XAML 右键菜单位于鼠标附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
 
 ### 注意事项与兼容性
 
 - **物理像素与多 DPI**：长度、区域高度、悬浮间距和圆角均以物理像素计算，在不同缩放比例的显示器上视觉尺寸会有所不同。
 - **多窗口高亮清理**：多窗口状态目前通过任务栏按钮的中文（`个运行窗口`）或英文（`running window`）辅助功能名称识别，在其他 Windows 显示语言下可能无法隐藏该高亮。
+- **最小化/恢复动画匹配**：当前依靠英文或中文任务栏按钮辅助功能名称匹配窗口与按钮；在其他 Windows 显示语言下，会保留系统原生的动画目标位置。
+- **快速设置兼容性**：快速设置面板对齐需要 Windows 11 24H2 或更高版本。在更早的版本中，本 Mod 不会注入旧版 `ShellExperienceHost.exe` 快速设置实现，因此不会应用该对齐。
 - **与其他 Mod 的区别与冲突**：相比 *Windows 11 Taskbar Styler*、*Taskbar height and icon size* 和 *MacOS Style Dock*，本 Mod 额外整合了外围空白区点击穿透、托盘与快速设置面板对齐、托盘布局自动保持、提示框圆角、开始按钮焦点框隐藏以及多窗口高亮清理。由于本 Mod 会修改 `RootGrid` 和 `BackgroundFill` 属性，不支持与同时修改这些属性的 *Taskbar Styler* 主题混用。
 - **启用与禁用**：直接使用 Windhawk 自带的 Mod 开关即可，禁用或卸载时会自动还原原始任务栏状态。
 
-### 联系邮箱：chaochenzhudian@gmail.com
+联系邮箱：chaochenzhudian@gmail.com
 */
 // ==/WindhawkModReadme==
 
@@ -395,7 +400,11 @@ struct SavedTaskbarToolTip {
 
 struct SavedTaskbarAncestorHeight {
     winrt::weak_ref<FrameworkElement> element;
+    bool heightLocalStateSaved = false;
+    bool heightHadLocalValue = false;
     double originalHeight = std::numeric_limits<double>::quiet_NaN();
+    bool alignmentLocalStateSaved = false;
+    bool alignmentHadLocalValue = false;
     VerticalAlignment originalAlignment{VerticalAlignment::Stretch};
     bool alignToBottom = false;
 };
@@ -423,6 +432,10 @@ struct AppliedTaskbarState {
     double savedRootGridMaxWidth = std::numeric_limits<double>::infinity();
     double savedRootGridWidth = std::numeric_limits<double>::quiet_NaN();
     HorizontalAlignment savedRootGridAlignment{HorizontalAlignment::Stretch};
+    bool rootGridMinWidthHadLocalValue = false;
+    bool rootGridMaxWidthHadLocalValue = false;
+    bool rootGridWidthHadLocalValue = false;
+    bool rootGridAlignmentHadLocalValue = false;
     bool rootGridWidthSaved = false;
     // Explorer hosts TaskbarFrame inside Border > ScrollContentPresenter >
     // ScrollViewer. All of them must grow with the configured area height;
@@ -518,8 +531,7 @@ HostKind GetHostKind() {
     PCWSTR executableName = wcsrchr(executablePath, L'\\');
     executableName = executableName ? executableName + 1 : executablePath;
 
-    if (EqualsIgnoreCase(executableName, L"ShellHost.exe") ||
-        EqualsIgnoreCase(executableName, L"ShellExperienceHost.exe")) {
+    if (EqualsIgnoreCase(executableName, L"ShellHost.exe")) {
         return HostKind::ControlCenter;
     }
 
@@ -540,6 +552,7 @@ HWND FindTaskbarWindowOnMonitor(HMONITOR monitor);
 double GetTaskbarWindowScale(HWND taskbarWnd);
 void ReassertFramePropertiesOnCurrentThread();
 void KickTaskbarRelayout();
+void ScheduleTaskbarLayoutCalibration();
 
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
@@ -636,9 +649,16 @@ bool FindCurrentTaskButtonRect(
     HWND taskbarWnd,
     HWND targetWindow,
     RECT& resultRect) {
+    if (g_unloading) {
+        return false;
+    }
+
     FrameworkElement taskbarFrame = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_appliedMutex);
+        if (!g_appliedTaskbarStates) {
+            return false;
+        }
         for (auto const& applied : *g_appliedTaskbarStates) {
             if (applied.taskbarWnd != taskbarWnd) {
                 continue;
@@ -668,7 +688,7 @@ bool FindCurrentTaskButtonRect(
     }
 
     WCHAR titleBuffer[512]{};
-    const int titleLength = GetWindowTextW(
+    const int titleLength = InternalGetWindowText(
         targetWindow, titleBuffer, ARRAYSIZE(titleBuffer));
     if (titleLength <= 0) {
         return false;
@@ -748,6 +768,10 @@ void CorrectShellHookMinRect(
     UINT msg,
     WPARAM wParam,
     LPARAM lParam) {
+    if (g_unloading) {
+        return;
+    }
+
     static const UINT shellHookMessage =
         RegisterWindowMessageW(L"SHELLHOOK");
     constexpr WPARAM kShellGetMinRect = 5;
@@ -809,6 +833,8 @@ __int64 WINAPI CTaskBand_WndProc_Hook(
     unsigned int msg,
     unsigned __int64 wParam,
     __int64 lParam) {
+    HookScope hookScope;
+
     const __int64 result =
         CTaskBand_WndProc_Original(pThis, hWnd, msg, wParam, lParam);
     CorrectShellHookMinRect(msg, static_cast<WPARAM>(wParam),
@@ -919,8 +945,23 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                 const int popupWidth =
                     (uFlags & SWP_NOSIZE) || cx <= 0 ? currentWidth : cx;
                 if (popupWidth > 0) {
-                    X = cursor.x - popupWidth / 2;
-                    uFlags &= ~SWP_NOMOVE;
+                    int targetX = cursor.x - popupWidth / 2;
+                    MONITORINFO monitorInfo{};
+                    monitorInfo.cbSize = sizeof(monitorInfo);
+                    HMONITOR monitor = MonitorFromPoint(
+                        POINT{cursor.x, cursor.y}, MONITOR_DEFAULTTONEAREST);
+                    if (monitor && GetMonitorInfoW(monitor, &monitorInfo)) {
+                        const int minLeft = monitorInfo.rcWork.left;
+                        const int maxLeft = std::max(
+                            minLeft, static_cast<int>(monitorInfo.rcWork.right) -
+                                          popupWidth);
+                        targetX = std::clamp(targetX, minLeft, maxLeft);
+                    }
+                    X = targetX;
+                    if (uFlags & SWP_NOMOVE) {
+                        Y = popupRect.top;
+                        uFlags &= ~SWP_NOMOVE;
+                    }
                 }
             }
         }
@@ -980,8 +1021,10 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
             }
         }
 
+        const bool isTaskbarWindow =
+            areaHeightPx > 0 && IsTaskbarWindowClass(hWnd);
         int previousTaskbarHeight = 0;
-        if (areaHeightPx > 0) {
+        if (isTaskbarWindow) {
             RECT previousRect{};
             if (GetWindowRect(hWnd, &previousRect)) {
                 previousTaskbarHeight = previousRect.bottom - previousRect.top;
@@ -990,7 +1033,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
         const BOOL result = SetWindowPos_Original(
             hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
         RECT resizedRect{};
-        if (result && previousTaskbarHeight > 0 &&
+        if (result && isTaskbarWindow && previousTaskbarHeight > 0 &&
             previousTaskbarHeight < areaHeightPx &&
             GetWindowRect(hWnd, &resizedRect) &&
             resizedRect.bottom - resizedRect.top >= areaHeightPx) {
@@ -998,8 +1041,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
             // 60-pixel window to the configured 75-pixel area after the mod's
             // first Loaded pass. Reassert after that native resize completes;
             // doing it before this point leaves the XAML host at 48 DIP.
-            ReassertFramePropertiesOnCurrentThread();
-            KickTaskbarRelayout();
+            ScheduleTaskbarLayoutCalibration();
         }
         return result;
     }
@@ -3131,9 +3173,33 @@ void SetAncestorHeightsForFrame(FrameworkElement const& frame,
                 }
             }
             if (!alreadySaved) {
-                record.savedAncestorHeights.push_back(
-                    {winrt::make_weak(current), current.Height(),
-                     current.VerticalAlignment(), isScrollViewer});
+                SavedTaskbarAncestorHeight saved;
+                saved.element = winrt::make_weak(current);
+                saved.alignToBottom = isScrollViewer;
+                try {
+                    auto unsetValue = DependencyProperty::UnsetValue();
+                    saved.heightHadLocalValue =
+                        current.ReadLocalValue(
+                            FrameworkElement::HeightProperty()) !=
+                        unsetValue;
+                    if (saved.heightHadLocalValue) {
+                        saved.originalHeight = current.Height();
+                    }
+                    saved.heightLocalStateSaved = true;
+                    if (isScrollViewer) {
+                        saved.alignmentHadLocalValue =
+                            current.ReadLocalValue(
+                                FrameworkElement::VerticalAlignmentProperty()) !=
+                            unsetValue;
+                        if (saved.alignmentHadLocalValue) {
+                            saved.originalAlignment =
+                                current.VerticalAlignment();
+                        }
+                        saved.alignmentLocalStateSaved = true;
+                    }
+                } catch (...) {
+                }
+                record.savedAncestorHeights.push_back(std::move(saved));
             }
 
             current.Height(heightDip);
@@ -4001,6 +4067,40 @@ void DetachAppliedTaskbarCallbacks(AppliedTaskbarState& record) {
     record.savedFocusVisuals.clear();
 }
 
+void RestoreRootGridWidthProperties(
+    Grid const& rootGrid,
+    AppliedTaskbarState const& record) {
+    if (record.rootGridWidthSaved) {
+        if (record.rootGridMinWidthHadLocalValue) {
+            rootGrid.MinWidth(record.savedRootGridMinWidth);
+        } else {
+            rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
+        }
+        if (record.rootGridMaxWidthHadLocalValue) {
+            rootGrid.MaxWidth(record.savedRootGridMaxWidth);
+        } else {
+            rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
+        }
+        if (record.rootGridWidthHadLocalValue) {
+            rootGrid.Width(record.savedRootGridWidth);
+        } else {
+            rootGrid.ClearValue(FrameworkElement::WidthProperty());
+        }
+        if (record.rootGridAlignmentHadLocalValue) {
+            rootGrid.HorizontalAlignment(record.savedRootGridAlignment);
+        } else {
+            rootGrid.ClearValue(
+                FrameworkElement::HorizontalAlignmentProperty());
+        }
+        return;
+    }
+
+    rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
+    rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
+    rootGrid.ClearValue(FrameworkElement::WidthProperty());
+    rootGrid.ClearValue(FrameworkElement::HorizontalAlignmentProperty());
+}
+
 bool RestoreFrame(AppliedTaskbarState& record) {
     bool restored = true;
     RemoveClickThroughRegion(record);
@@ -4026,13 +4126,25 @@ bool RestoreFrame(AppliedTaskbarState& record) {
         for (auto const& saved : record.savedAncestorHeights) {
             if (auto ancestor = saved.element.get()) {
                 try {
-                    if (std::isnan(saved.originalHeight)) {
+                    if (saved.heightLocalStateSaved &&
+                        !saved.heightHadLocalValue) {
                         ancestor.ClearValue(
                             FrameworkElement::HeightProperty());
-                    } else {
+                    } else if (saved.heightHadLocalValue) {
                         ancestor.Height(saved.originalHeight);
                     }
-                    ancestor.VerticalAlignment(saved.originalAlignment);
+                    if (saved.alignToBottom) {
+                        if (saved.alignmentLocalStateSaved) {
+                            if (saved.alignmentHadLocalValue) {
+                                ancestor.VerticalAlignment(
+                                    saved.originalAlignment);
+                            } else {
+                                ancestor.ClearValue(
+                                    FrameworkElement::
+                                        VerticalAlignmentProperty());
+                            }
+                        }
+                    }
                 } catch (...) {
                 }
             }
@@ -4053,19 +4165,7 @@ bool RestoreFrame(AppliedTaskbarState& record) {
         }
         if (rootGrid) {
             try {
-                if (record.rootGridWidthSaved) {
-                    rootGrid.MinWidth(record.savedRootGridMinWidth);
-                    rootGrid.MaxWidth(record.savedRootGridMaxWidth);
-                    rootGrid.Width(record.savedRootGridWidth);
-                    rootGrid.HorizontalAlignment(
-                        record.savedRootGridAlignment);
-                } else {
-                    rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
-                    rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
-                    rootGrid.ClearValue(FrameworkElement::WidthProperty());
-                    rootGrid.ClearValue(
-                        FrameworkElement::HorizontalAlignmentProperty());
-                }
+                RestoreRootGridWidthProperties(rootGrid, record);
                 rootGrid.ClearValue(Grid::CornerRadiusProperty());
                 rootGrid.ClearValue(Panel::BackgroundProperty());
                 rootGrid.ClearValue(FrameworkElement::MarginProperty());
@@ -4255,10 +4355,33 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         }
 
         try {
-            record.savedRootGridMinWidth = rootGrid.MinWidth();
-            record.savedRootGridMaxWidth = rootGrid.MaxWidth();
-            record.savedRootGridWidth = rootGrid.Width();
-            record.savedRootGridAlignment = rootGrid.HorizontalAlignment();
+            auto unsetValue = DependencyProperty::UnsetValue();
+            record.rootGridMinWidthHadLocalValue =
+                rootGrid.ReadLocalValue(FrameworkElement::MinWidthProperty()) !=
+                unsetValue;
+            record.rootGridMaxWidthHadLocalValue =
+                rootGrid.ReadLocalValue(FrameworkElement::MaxWidthProperty()) !=
+                unsetValue;
+            record.rootGridWidthHadLocalValue =
+                rootGrid.ReadLocalValue(FrameworkElement::WidthProperty()) !=
+                unsetValue;
+            record.rootGridAlignmentHadLocalValue =
+                rootGrid.ReadLocalValue(
+                    FrameworkElement::HorizontalAlignmentProperty()) !=
+                unsetValue;
+            if (record.rootGridMinWidthHadLocalValue) {
+                record.savedRootGridMinWidth = rootGrid.MinWidth();
+            }
+            if (record.rootGridMaxWidthHadLocalValue) {
+                record.savedRootGridMaxWidth = rootGrid.MaxWidth();
+            }
+            if (record.rootGridWidthHadLocalValue) {
+                record.savedRootGridWidth = rootGrid.Width();
+            }
+            if (record.rootGridAlignmentHadLocalValue) {
+                record.savedRootGridAlignment =
+                    rootGrid.HorizontalAlignment();
+            }
             record.rootGridWidthSaved = true;
         } catch (...) {
         }
@@ -4280,18 +4403,7 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         } else {
             frame.MinWidth(record.savedFrameMinWidth);
             frame.MaxWidth(record.savedFrameMaxWidth);
-            if (record.rootGridWidthSaved) {
-                rootGrid.MinWidth(record.savedRootGridMinWidth);
-                rootGrid.MaxWidth(record.savedRootGridMaxWidth);
-                rootGrid.Width(record.savedRootGridWidth);
-                rootGrid.HorizontalAlignment(record.savedRootGridAlignment);
-            } else {
-                rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
-                rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
-                rootGrid.ClearValue(FrameworkElement::WidthProperty());
-                rootGrid.ClearValue(
-                    FrameworkElement::HorizontalAlignmentProperty());
-            }
+            RestoreRootGridWidthProperties(rootGrid, record);
         }
 
         frame.HorizontalAlignment(HorizontalAlignment::Center);
@@ -4419,8 +4531,19 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         // Explorer. Property assignments alone leave the freshly created
         // XAML island arranged at its old 48-DIP size, so commit the expanded
         // frame and ancestor chain before this callback returns.
-        frame.InvalidateMeasure();
-        frame.UpdateLayout();
+        try {
+            frame.InvalidateMeasure();
+            frame.UpdateLayout();
+        } catch (winrt::hresult_error const& ex) {
+            Wh_Log(L"Failed to update taskbar layout: %08X %s",
+                   static_cast<unsigned int>(ex.code()),
+                   ex.message().c_str());
+            RestoreFrame(record);
+            return false;
+        } catch (...) {
+            RestoreFrame(record);
+            return false;
+        }
     }
 
     double hoverRadius = toDip(hoverCornerRadiusSetting);
@@ -4911,6 +5034,26 @@ void ApplyToFrameWhenNeeded(void* taskbarFrameThis) {
     }
 }
 
+HWND FindAppliedTaskbarWindowForFrame(FrameworkElement const& frame) {
+    if (!frame || g_unloading) {
+        return nullptr;
+    }
+
+    std::lock_guard<std::mutex> lock(g_appliedMutex);
+    if (!g_appliedTaskbarStates) {
+        return nullptr;
+    }
+
+    for (auto const& applied : *g_appliedTaskbarStates) {
+        auto appliedFrame = applied.frame.get();
+        if (appliedFrame && appliedFrame == frame) {
+            return applied.taskbarWnd;
+        }
+    }
+
+    return nullptr;
+}
+
 XamlRoot GetXamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
     if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1]) {
         return nullptr;
@@ -5352,10 +5495,11 @@ void ScheduleRegionSyncAfterLayout() {
     }
 }
 
-// A freshly loaded taskbar can finish Explorer's initial layout after
-// OnLoaded has already called ApplyToFrameWhenNeeded. Coalesce those loads
-// into bounded calibration callbacks instead of polling in a worker thread.
-void ScheduleTaskbarLayoutCalibrationAfterCreate() {
+// A freshly loaded or natively resized taskbar can finish Explorer's layout
+// after the hook which requested the work has returned. Coalesce those
+// requests into bounded timer-queue callbacks instead of re-entering Explorer's
+// layout code synchronously.
+void ScheduleTaskbarLayoutCalibration() {
     if (g_unloading) {
         return;
     }
@@ -5476,7 +5620,9 @@ int WINAPI TaskbarFrame_MeasureOverride_Hook(
     HookScope hookScope;
 
     int ret = TaskbarFrame_MeasureOverride_Original(pThis, size, resultSize);
-    ApplyToFrameWhenNeeded(pThis);
+    if (!g_unloading) {
+        ApplyToFrameWhenNeeded(pThis);
+    }
 
     // Taskbar.TaskbarFrame computes its own desired size from the current
     // content. Explorer uses that result to size the XAML host even when the
@@ -5486,7 +5632,7 @@ int WINAPI TaskbarFrame_MeasureOverride_Hook(
     // Publish the configured width while the measure result is still ours;
     // otherwise the host stays at the natural content width and clips the
     // right side of the floating bar.
-    if (ret >= 0 && resultSize) {
+    if (!g_unloading && ret >= 0 && resultSize) {
         try {
             FrameworkElement frame = nullptr;
             static_cast<IUnknown*>(pThis)
@@ -5498,14 +5644,18 @@ int WINAPI TaskbarFrame_MeasureOverride_Hook(
                 frame.IsLoaded() && frame.XamlRoot() &&
                 ClassNameEquals(winrt::get_class_name(frame),
                                 L"Taskbar.TaskbarFrame")) {
-                HWND taskbarWnd = FindTaskbarWindowForFrame(frame);
-                const double scale = GetEffectiveScale(frame, taskbarWnd);
-                const double requestedWidth = GetTaskbarWidthDip(
-                    taskbarWidthSetting, frame, taskbarWnd, scale);
-                if (requestedWidth > 0 &&
-                    std::isfinite(requestedWidth)) {
-                    resultSize->Width =
-                        static_cast<float>(requestedWidth);
+                HWND taskbarWnd =
+                    FindAppliedTaskbarWindowForFrame(frame);
+                if (taskbarWnd && IsWindow(taskbarWnd) && !g_unloading) {
+                    const double scale =
+                        GetEffectiveScale(frame, taskbarWnd);
+                    const double requestedWidth = GetTaskbarWidthDip(
+                        taskbarWidthSetting, frame, taskbarWnd, scale);
+                    if (requestedWidth > 0 &&
+                        std::isfinite(requestedWidth)) {
+                        resultSize->Width =
+                            static_cast<float>(requestedWidth);
+                    }
                 }
             }
         } catch (...) {
@@ -5533,7 +5683,7 @@ void WINAPI TaskbarFrame_OnLoaded_Hook(void* pThis, void* sender, void* args) {
 
     TaskbarFrame_OnLoaded_Original(pThis, sender, args);
     ApplyToFrameWhenNeeded(pThis);
-    ScheduleTaskbarLayoutCalibrationAfterCreate();
+    ScheduleTaskbarLayoutCalibration();
 }
 
 using TaskbarFrame_OnPointerMoved_t =
@@ -5823,7 +5973,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
         if (!g_taskbarViewDllLoaded.exchange(true)) {
             if (HookTaskbarViewDllSymbols(module)) {
                 Wh_ApplyHookOperations();
-                ScheduleTaskbarLayoutCalibrationAfterCreate();
+                ScheduleTaskbarLayoutCalibration();
             }
         }
     }
@@ -5832,7 +5982,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
         if (!g_systemTrayDllLoaded.exchange(true)) {
             if (HookSystemTrayDllSymbols(module)) {
                 Wh_ApplyHookOperations();
-                ScheduleTaskbarLayoutCalibrationAfterCreate();
+                ScheduleTaskbarLayoutCalibration();
             }
         }
     }
@@ -6261,7 +6411,7 @@ void Wh_ModSettingsChanged() {
 
     const int areaHeightPx = g_settingTaskbarAreaHeight.load();
     if (areaHeightPx > 0 && HasUndersizedTaskbarWindow(areaHeightPx)) {
-        ScheduleTaskbarLayoutCalibrationAfterCreate();
+        ScheduleTaskbarLayoutCalibration();
     }
 
     RepositionControlCenterWindows();
