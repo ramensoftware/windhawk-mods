@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              dynamic-fluid-hud
 // @name            Dynamic Liquid Glass Volume & Brightness HUD
-// @description     Apple iOS 26-style real optical Liquid Glass Volume & Brightness HUD with interactive click-drag-scroll control, live backdrop Snell's-law edge refraction, RGB prism dispersion, and refracting glass slider lens at Windows' native OSD size and position.
+// @description     Apple iOS 26-style optical Liquid Glass Volume & Brightness HUD with live backdrop refraction, RGB dispersion, and interactive click-drag-scroll control.
 // @version         1.0.0
 // @author          neel0012-r
 // @github          https://github.com/neel0012-r
@@ -14,7 +14,7 @@
 /*
 # Dynamic Liquid Glass Volume & Brightness HUD
 
-![Dynamic Liquid Glass Volume & Brightness HUD Preview](https://github.com/user-attachments/assets/f5d4b074-d695-4871-960d-d6fab0c50785)
+![Dynamic Liquid Glass Volume & Brightness HUD Preview](https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/Recording%202026-12-19%20184239.gif)
 
 Brings true **Apple Liquid Glass** optical physics to Windows' native Volume &
 Brightness HUD — compact Windows-native size, **clickable & draggable** without
