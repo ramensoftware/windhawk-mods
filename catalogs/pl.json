@@ -888,6 +888,32 @@
         "version": "0.6.1"
       }
     },
+    "animated-dynamic-cursor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797710498000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797710498000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Deepma1ya",
+        "compilerOptions": "-ldwmapi -lgdi32 -luser32 -lshell32",
+        "description": "Replaces the static mouse cursor with a physically simulated, animated cursor that swings, wobbles, squashes, bounces, shakes-to-find and cross-fades around its hotspot.",
+        "github": "https://github.com/Deepma1ya",
+        "include": [
+          "windhawk.exe",
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Animated Dynamic Cursor",
+        "version": "1.9.1"
+      }
+    },
     "antigravity-portable": {
       "details": {
         "defaultSorting": 200,
@@ -17946,6 +17972,28 @@
         "version": "1.1"
       }
     },
+    "restore-tray-icons-on-explorer-restart": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797710508000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797710508000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "yzqb",
+        "compilerOptions": "-lshell32",
+        "description": "Automatically restores missing system tray icons when explorer.exe restarts without restarting your apps.",
+        "github": "https://github.com/yzqb",
+        "license": "MIT",
+        "name": "Restore Tray Icons on Explorer Restart",
+        "version": "1.0.0"
+      }
+    },
     "retrobar-clock-flyout-fix": {
       "details": {
         "defaultSorting": 1500,
@@ -27754,6 +27802,34 @@
         "license": "MIT",
         "name": "Mawaqit Prayer Clock",
         "version": "0.9.0"
+      }
+    },
+    "windhawk-quick-file-name": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797710502000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797710502000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Wapply",
+        "compilerOptions": "-lole32 -luuid -lcomctl32 -lmsimg32 -ldwmapi -luxtheme -lgdi32",
+        "description": "Adds a split-button filename generator with customizable presets, visual block editor, and optional auto-renaming to the \"Save As\" dialog",
+        "github": "https://github.com/Wapply",
+        "include": [
+          "zen.exe",
+          "firefox.exe",
+          "chrome.exe",
+          "msedge.exe",
+          "brave.exe"
+        ],
+        "name": "Quick File Name",
+        "version": "1.0.0"
       }
     },
     "windhawk-topbar": {

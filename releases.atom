@@ -2,12 +2,169 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-19T19:04:59.000Z</updated>
+    <updated>2026-12-19T20:01:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.0]]></title>
+        <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#6e8a897fbe6ba04f103375351d20eb3c32164cde</id>
+        <link href="https://windhawk.net/mods/restore-tray-icons-on-explorer-restart"/>
+        <updated>2026-12-19T20:01:48.000Z</updated>
+        <content type="html"><![CDATA[<h1>Restore Tray Icons on Explorer Restart</h1>
+<p>Automatically restores system tray icons for apps that do not handle Windows'
+<code>TaskbarCreated</code> message when <code>explorer.exe</code> restarts — without closing or
+restarting those apps.</p>
+<h2>How to use</h2>
+<ol>
+<li>Open the <strong>Advanced</strong> tab of this mod.</li>
+<li>Add the executable names of apps that lose their tray icon (e.g.
+<code>nearby_share.exe</code>) to <strong>Custom process inclusion list</strong> and click <strong>Save</strong>.
+Only add apps that actually lose their tray icon after Explorer restarts.</li>
+<li>Restart that app once so this mod can record its tray icon; after that, its
+tray icon will automatically come back whenever <code>explorer.exe</code> restarts.</li>
+</ol>
+<hr>
+<h1>资源管理器重启后恢复托盘图标</h1>
+<p>当 <code>explorer.exe</code> 重启时，自动为未监听 <code>TaskbarCreated</code> 消息的软件原地恢复消失的系统托盘图标，无需关闭或重启软件。</p>
+<h2>使用方法</h2>
+<ol>
+<li>打开本插件的 <strong>高级</strong> 选项卡。</li>
+<li>在 <strong>自定义进程包含列表</strong> 中添加会丢失托盘图标的程序名（例如 <code>nearby_share.exe</code>），点击 <strong>保存</strong>。仅添加重启资源管理器后确实会丢图标的程序即可。</li>
+<li>首次启用后重启一次该程序以记录其托盘图标，此后每次资源管理器重启都会自动恢复图标。</li>
+</ol>
+]]></content>
+        <author>
+            <name>yzqb</name>
+            <uri>https://github.com/yzqb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick File Name 1.0.0]]></title>
+        <id>https://windhawk.net/mods/windhawk-quick-file-name#6578ffd1f7c7ca5cf3d8cc11374d98d16a6ecdbf</id>
+        <link href="https://windhawk.net/mods/windhawk-quick-file-name"/>
+        <updated>2026-12-19T20:01:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Quick File Name</h1>
+<p>Adds a native split button with a dice icon and preset dropdown arrow right next to the <strong>Save</strong> button in the Windows &quot;Save As&quot; dialog, preserving the original file extension.</p>
+<p><img src="https://raw.githubusercontent.com/Wapply/windhawk-quick-file-name/0852984833415c502b8368077f0f69f1587e6a5e/test.gif" alt="Quick File Name demo"></p>
+<h2>Supported Programs</h2>
+<p>By default, this mod applies to the following browsers:</p>
+<ul>
+<li>Zen Browser (<code>zen.exe</code>)</li>
+<li>Mozilla Firefox (<code>firefox.exe</code>)</li>
+<li>Google Chrome (<code>chrome.exe</code>)</li>
+<li>Microsoft Edge (<code>msedge.exe</code>)</li>
+<li>Brave (<code>brave.exe</code>)</li>
+</ul>
+<p>To enable it in other applications (such as Opera, Vivaldi, LibreWolf, Notepad, etc.), add their executable names to the <strong>Custom process inclusion list</strong> in the mod's <strong>Advanced</strong> tab in Windhawk.</p>
+<h2>Features</h2>
+<ul>
+<li><strong>Split button next to Save:</strong> Click the dice icon to generate a filename with the active preset, or click the dropdown arrow to switch presets or open the visual <strong>Preset Editor</strong>.</li>
+<li><strong>Visual horizontal block builder:</strong> Click <strong>Edit Presets...</strong> in the dropdown menu to stack compact horizontal blocks (<code>YYYY</code>, <code>MM</code>, <code>DD</code>, <code>ss</code>, <code>ID:6</code>, <code>Orig</code>, separators, etc.), drag them to reorder, resize random blocks from the <strong>Length</strong> row (or with the mouse wheel), and preview the result live.</li>
+<li><strong>Customizable button width:</strong> Adjust the width of the random split button directly from Settings.</li>
+<li><strong>Automatic mode:</strong> Enable <strong>Auto ID</strong> in Settings to automatically rename files using the active preset as soon as the &quot;Save As&quot; dialog opens.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Wapply</name>
+            <uri>https://github.com/Wapply</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Animated Dynamic Cursor 1.9.1]]></title>
+        <id>https://windhawk.net/mods/animated-dynamic-cursor#477f0ac1262d4e57a9e1f032b09a2d8a5499eb7f</id>
+        <link href="https://windhawk.net/mods/animated-dynamic-cursor"/>
+        <updated>2026-12-19T20:01:38.000Z</updated>
+        <content type="html"><![CDATA[<h1>Animated Dynamic Cursor</h1>
+<p><img src="https://raw.githubusercontent.com/Deepma1ya/animated-dynamic-cursor/main/assets/demo.gif" alt="Animated Dynamic Cursor in Notepad"></p>
+<p>Turns the Windows mouse pointer into a responsive physics toy while keeping it
+100% accurate for clicking, dragging and precision work.</p>
+<ul>
+<li>The <strong>tip (hotspot) of the cursor is always locked 1:1 to the real cursor
+position</strong>. Only the body of the cursor swings, wobbles and deforms around
+that tip.</li>
+<li>The cursor is <strong>mirrored live</strong>: whatever cursor Windows is currently showing
+(arrow, hand, busy ring, I-beam, resize, custom themes) is captured, cached
+and animated.</li>
+<li><strong>Pendulum swing &amp; trail</strong> - quick starts make the tail lag behind, gliding
+adds subtle aerodynamic sway, and sudden stops whip the body forward with
+momentum before settling with an elastic wobble.</li>
+<li><strong>Customizable floaty stretchy cursor morphs</strong> - changing cursor shapes (such
+as normal to typing I-beam, hand, or resize) triggers an elastic
+squash-and-stretch pop with a gentle buoyant float, with adjustable intensity,
+float height, and speed.</li>
+<li><strong>Motion blur</strong> - optional directional and rotational motion blur streaks
+smoothly behind fast flicks, edge rebounds, and wheel spins while keeping the
+cursor tip readable.</li>
+<li><strong>Screen edge bump &amp; squash</strong> - hitting a monitor edge physically bounces the
+cursor inward with a springy wall bonk and squash; dragging along an edge
+tilts it. Works on multi-monitor layouts.</li>
+<li><strong>Special cursor personalities</strong> - resize arrows stretch like an elastic
+accordion, link hands poke and pop, busy rings optionally spin like a fidget
+spinner, crosshairs focus when held, and forbidden cursors shake &quot;no&quot; on click.</li>
+<li><strong>Click recoil &amp; scroll nudge</strong> - left / right / middle clicks squash and kick
+the cursor; the scroll wheel gives any cursor a playful rotational nudge and
+spin around the hotspot backed by both a self-healing mouse hook and Raw Input.</li>
+<li><strong>Squash and stretch</strong> - fast flicks stretch the cursor along the movement
+direction.</li>
+<li><strong>Flicker-free with apps that swap cursors</strong> - the mirrored cursor is
+identified by its pixels, not its handle, and debounced. Apps such as
+Paint that re-create or briefly flip the cursor while you draw no longer make
+it flicker, and brief hidden / blank / covered moments never flash the native
+cursor.</li>
+<li><strong>Shake to find</strong> (off by default) - wiggle the mouse quickly back and forth and the cursor
+springs up to a big size so you can spot it, then eases back down. The hotspot
+never moves, and the gesture is ignored while any mouse button is held.</li>
+<li><strong>Jelly stop</strong> - stopping abruptly after a fast flick makes the cursor squash
+along its direction of travel and wobble back like jelly.</li>
+<li><strong>Press depth &amp; double-click pulse</strong> - the cursor sinks slightly while a button
+is held and springs back on release; a quick second click adds an extra punch.</li>
+<li><strong>Smooth shape transitions</strong> - changing cursor shapes cross-fades the old
+picture into the new one instead of swapping instantly.</li>
+<li><strong>Appear animation</strong> - when the cursor comes back after being hidden (for
+example while typing) or when the mod starts, it pops in with a soft fade and a
+small bounce.</li>
+<li><strong>Low-power idle</strong> - while the cursor is perfectly still the render loop
+blocks on an event and wakes instantly on any mouse input. A slow timeout
+(about 7 checks per second) only catches cursor shape changes that happen
+without movement.</li>
+</ul>
+<h2>How it works</h2>
+<p>The mod runs as a Windhawk <em>tool mod</em> in its own <code>windhawk.exe</code> process: the
+input hooks, Raw Input, Magnification API and the physics / drawing loop all live
+there, so nothing here can hang or crash <code>explorer.exe</code>. The only thing that needs
+<code>explorer.exe</code> is creating a window in the UIAccess band (above Start, Search and
+the notification center), so inside <code>explorer.exe</code> the mod just creates that
+window and pumps its messages. The tool process draws into it. If that window
+does not exist, the tool process falls back to its own topmost window.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>Cursor reverts to native over Task Manager or elevated overlays</strong> - if a
+higher-privilege opaque window sits above the overlay band, the mod
+automatically restores the native cursor while hovering over it so your cursor
+never vanishes.</li>
+<li><strong>Animation stops after the mod's process was ended</strong> - the mod runs in its own
+<code>windhawk.exe -tool-mod</code> process. If that process is crashed or ended from Task
+Manager, Windows gives you the normal pointer back, but nothing restarts the
+animation. Disable and re-enable the mod in Windhawk to start it again.</li>
+<li><strong>Other cursor mods</strong> - this mod includes its own motion blur and shake-to-find.
+Do not run it together with Cursor Motion Blur, Pointer Afterimage Motion Blur,
+Shake to Find Cursor or the macOS magnifying cursor mod: two mods hiding the
+native pointer and drawing their own will fight each other.</li>
+</ul>
+<h2>Credits</h2>
+<p>The demo recording uses the <a href="https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647">Windows 11 Tail Cursor Concept</a>
+by <a href="https://www.deviantart.com/jepricreations">jepriCreations</a> (CC BY-NC-ND 3.0).
+The cursor art is not bundled with the mod - the mod mirrors whatever cursor Windows
+is currently showing, so it works with any cursor set.</p>
+]]></content>
+        <author>
+            <name>Deepma1ya</name>
+            <uri>https://github.com/Deepma1ya</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[iOS-style Tinted Icons 0.1]]></title>
         <id>https://windhawk.net/mods/ios-tinted-icons#a94747b55ff2331412d578cfa2dfaa945c396ebe</id>
@@ -1348,126 +1505,6 @@ on display updates, the selected area, hardware, and encoder throughput.</p>
         <author>
             <name>HeyOkay</name>
             <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dock Language Bar to tray 1.0.0]]></title>
-        <id>https://windhawk.net/mods/langbar-tray-indicator#22f771e36cab738812718acf2ca6b937db7fc257</id>
-        <link href="https://windhawk.net/mods/langbar-tray-indicator"/>
-        <updated>2026-12-14T17:02:22.000Z</updated>
-        <content type="html"><![CDATA[<p>Shows the keyboard layout indicator in tray, with the classic Win32 layout selection menu from the Labguage Bar.
-Effectively this means docking the Language Bar interface into the tray area.</p>
-<p>Unlike other layout indicator mods this one does not go out of sync with current layout in elevated windows.
-This mod should work with any taskbar variant that shows system tray icons.
-For this mod to have effect you have to make sure the Language Bar is active in Windows settings.</p>
-<p><img src="https://i.imgur.com/JFSmEfm.png" alt="screenshot"></p>
-]]></content>
-        <author>
-            <name>Anixx</name>
-            <uri>https://github.com/Anixx</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[System Tray Overflow Hotkey 1.0.0]]></title>
-        <id>https://windhawk.net/mods/tray-overflow-hotkey#819e070da8b707c4d66c1ca23afec2252604fd52</id>
-        <link href="https://windhawk.net/mods/tray-overflow-hotkey"/>
-        <updated>2026-12-14T12:03:46.000Z</updated>
-        <content type="html"><![CDATA[<h1>System Tray Overflow Hotkey</h1>
-<p>Press a configurable global hotkey (default: <strong>Alt + X</strong>) anywhere to open or
-close the Windows 11 system tray <strong>&quot;Show hidden icons&quot;</strong> overflow popup
-(<code>TopLevelWindowForOverflowXamlIsland</code>).</p>
-<p><img src="https://raw.githubusercontent.com/Fernweh2026/windhawk-mods/refs/heads/assets/tray-overflow-hotkey/preview.png" alt="System Tray Overflow Hotkey side-by-side
-preview"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Global overflow toggle</strong>: Opens or closes the hidden tray icons popup from
-any window without moving the mouse to the taskbar chevron.</li>
-<li><strong>Quick Settings side-by-side co-open</strong> (enabled by default): Opens Windows
-11 <strong>Quick Settings</strong> alongside the hidden icons popup, placing the smaller
-hidden icons popup to the left of Quick Settings (bottom-aligned) so both
-panels remain visible without overlapping brightness, volume, or toggle
-controls. Clicking inside either panel (or right-clicking a tray icon to use
-its context menu) will not dismiss the panels; click outside, press <code>Esc</code>, or
-press the hotkey again to close both.</li>
-<li><strong>Smart toggle</strong>: If either Quick Settings or the hidden icons popup is
-already open, pressing the hotkey closes whichever panel is open.</li>
-<li><strong>Auto-hidden taskbar support</strong>: Keeps an auto-hidden taskbar visible while
-the overflow popup is open, then restores auto-hide when closed.</li>
-</ul>
-<h2>Requirements and limitations</h2>
-<ul>
-<li>Designed for <strong>Windows 11</strong>. Side-by-side Quick Settings co-open requires
-<strong>Windows 11 24H2 or newer</strong>, where Quick Settings is hosted by
-<code>ShellHost.exe</code>.</li>
-<li>Global hotkeys registered with <code>RegisterHotKey</code> cannot trigger while an
-elevated (administrator) window has keyboard focus unless Windhawk or the
-hotkey source holds matching privileges.</li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Taskbar auto-hide expansion hooks are adapted from <a href="https://windhawk.net/mods/taskbar-auto-hide-when-maximized">Taskbar auto-hide when
-maximized</a> by
-<a href="https://github.com/m417z">m417z</a>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Fernweh2026</name>
-            <uri>https://github.com/Fernweh2026</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Remove "Hide Folders" Button from Save Dialog 1.0]]></title>
-        <id>https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog#7a8bab6db5bc55dbd47a03b2711eaa6efd9b6bbb</id>
-        <link href="https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog"/>
-        <updated>2026-12-14T11:01:59.000Z</updated>
-        <content type="html"><![CDATA[<h1>Remove &quot;Hide Folders&quot; Button from Save Dialog</h1>
-<p>The &quot;Hide Folders&quot; button in the Save dialog footer is a leftover from the
-Windows Vista era, originally intended to keep the dialog compact on
-low-resolution displays by hiding the folder view. On modern high-resolution
-displays, it serves little purpose and only adds clutter to the footer.</p>
-<p>This mod removes the &quot;Hide Folders&quot; button from the Save dialog footer.</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">Before</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_before.png" alt=""></td>
-</tr>
-</tbody>
-</table>
-<table>
-<thead>
-<tr>
-<th style="text-align:left">After</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_after.png" alt=""></td>
-</tr>
-</tbody>
-</table>
-<h2>Additional tweaks (Windows 11 only)</h2>
-<p>In addition to removing the &quot;Hide Folders&quot; button, this mod keeps the Save
-dialog's folder view permanently expanded:</p>
-<ul>
-<li><strong>Auto-expand a hidden folder view:</strong> If the folder view was previously
-hidden, the Save dialog opens expanded automatically.</li>
-<li><strong>Prevent hiding the folder view:</strong> Stops the folder view from being hidden
-when pressing <code>Alt+B</code> or shrinking the dialog window vertically.</li>
-<li><strong>Enforce minimum height:</strong> Raises the Save dialog's minimum height so its
-folder view matches the Open dialog's minimum height.</li>
-</ul>
-<p>On Windows 10, these additional tweaks are automatically disabled, so only the
-&quot;Hide Folders&quot; button is removed. If the folder view was previously hidden,
-resize the dialog window vertically to expand it again.</p>
-]]></content>
-        <author>
-            <name>Kitsune</name>
-            <uri>https://github.com/AromaKitsune</uri>
         </author>
     </entry>
 </feed>

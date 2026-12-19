@@ -2,12 +2,169 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-19T19:05:04.000Z</updated>
+    <updated>2026-12-19T20:01:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.0]]></title>
+        <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#6e8a897fbe6ba04f103375351d20eb3c32164cde</id>
+        <link href="https://windhawk.net/mods/restore-tray-icons-on-explorer-restart"/>
+        <updated>2026-12-19T20:01:48.000Z</updated>
+        <content type="html"><![CDATA[<h1>Restore Tray Icons on Explorer Restart</h1>
+<p>Automatically restores system tray icons for apps that do not handle Windows'
+<code>TaskbarCreated</code> message when <code>explorer.exe</code> restarts — without closing or
+restarting those apps.</p>
+<h2>How to use</h2>
+<ol>
+<li>Open the <strong>Advanced</strong> tab of this mod.</li>
+<li>Add the executable names of apps that lose their tray icon (e.g.
+<code>nearby_share.exe</code>) to <strong>Custom process inclusion list</strong> and click <strong>Save</strong>.
+Only add apps that actually lose their tray icon after Explorer restarts.</li>
+<li>Restart that app once so this mod can record its tray icon; after that, its
+tray icon will automatically come back whenever <code>explorer.exe</code> restarts.</li>
+</ol>
+<hr>
+<h1>资源管理器重启后恢复托盘图标</h1>
+<p>当 <code>explorer.exe</code> 重启时，自动为未监听 <code>TaskbarCreated</code> 消息的软件原地恢复消失的系统托盘图标，无需关闭或重启软件。</p>
+<h2>使用方法</h2>
+<ol>
+<li>打开本插件的 <strong>高级</strong> 选项卡。</li>
+<li>在 <strong>自定义进程包含列表</strong> 中添加会丢失托盘图标的程序名（例如 <code>nearby_share.exe</code>），点击 <strong>保存</strong>。仅添加重启资源管理器后确实会丢图标的程序即可。</li>
+<li>首次启用后重启一次该程序以记录其托盘图标，此后每次资源管理器重启都会自动恢复图标。</li>
+</ol>
+]]></content>
+        <author>
+            <name>yzqb</name>
+            <uri>https://github.com/yzqb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Quick File Name 1.0.0]]></title>
+        <id>https://windhawk.net/mods/windhawk-quick-file-name#6578ffd1f7c7ca5cf3d8cc11374d98d16a6ecdbf</id>
+        <link href="https://windhawk.net/mods/windhawk-quick-file-name"/>
+        <updated>2026-12-19T20:01:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Quick File Name</h1>
+<p>Adds a native split button with a dice icon and preset dropdown arrow right next to the <strong>Save</strong> button in the Windows &quot;Save As&quot; dialog, preserving the original file extension.</p>
+<p><img src="https://raw.githubusercontent.com/Wapply/windhawk-quick-file-name/0852984833415c502b8368077f0f69f1587e6a5e/test.gif" alt="Quick File Name demo"></p>
+<h2>Supported Programs</h2>
+<p>By default, this mod applies to the following browsers:</p>
+<ul>
+<li>Zen Browser (<code>zen.exe</code>)</li>
+<li>Mozilla Firefox (<code>firefox.exe</code>)</li>
+<li>Google Chrome (<code>chrome.exe</code>)</li>
+<li>Microsoft Edge (<code>msedge.exe</code>)</li>
+<li>Brave (<code>brave.exe</code>)</li>
+</ul>
+<p>To enable it in other applications (such as Opera, Vivaldi, LibreWolf, Notepad, etc.), add their executable names to the <strong>Custom process inclusion list</strong> in the mod's <strong>Advanced</strong> tab in Windhawk.</p>
+<h2>Features</h2>
+<ul>
+<li><strong>Split button next to Save:</strong> Click the dice icon to generate a filename with the active preset, or click the dropdown arrow to switch presets or open the visual <strong>Preset Editor</strong>.</li>
+<li><strong>Visual horizontal block builder:</strong> Click <strong>Edit Presets...</strong> in the dropdown menu to stack compact horizontal blocks (<code>YYYY</code>, <code>MM</code>, <code>DD</code>, <code>ss</code>, <code>ID:6</code>, <code>Orig</code>, separators, etc.), drag them to reorder, resize random blocks from the <strong>Length</strong> row (or with the mouse wheel), and preview the result live.</li>
+<li><strong>Customizable button width:</strong> Adjust the width of the random split button directly from Settings.</li>
+<li><strong>Automatic mode:</strong> Enable <strong>Auto ID</strong> in Settings to automatically rename files using the active preset as soon as the &quot;Save As&quot; dialog opens.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Wapply</name>
+            <uri>https://github.com/Wapply</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Animated Dynamic Cursor 1.9.1]]></title>
+        <id>https://windhawk.net/mods/animated-dynamic-cursor#477f0ac1262d4e57a9e1f032b09a2d8a5499eb7f</id>
+        <link href="https://windhawk.net/mods/animated-dynamic-cursor"/>
+        <updated>2026-12-19T20:01:38.000Z</updated>
+        <content type="html"><![CDATA[<h1>Animated Dynamic Cursor</h1>
+<p><img src="https://raw.githubusercontent.com/Deepma1ya/animated-dynamic-cursor/main/assets/demo.gif" alt="Animated Dynamic Cursor in Notepad"></p>
+<p>Turns the Windows mouse pointer into a responsive physics toy while keeping it
+100% accurate for clicking, dragging and precision work.</p>
+<ul>
+<li>The <strong>tip (hotspot) of the cursor is always locked 1:1 to the real cursor
+position</strong>. Only the body of the cursor swings, wobbles and deforms around
+that tip.</li>
+<li>The cursor is <strong>mirrored live</strong>: whatever cursor Windows is currently showing
+(arrow, hand, busy ring, I-beam, resize, custom themes) is captured, cached
+and animated.</li>
+<li><strong>Pendulum swing &amp; trail</strong> - quick starts make the tail lag behind, gliding
+adds subtle aerodynamic sway, and sudden stops whip the body forward with
+momentum before settling with an elastic wobble.</li>
+<li><strong>Customizable floaty stretchy cursor morphs</strong> - changing cursor shapes (such
+as normal to typing I-beam, hand, or resize) triggers an elastic
+squash-and-stretch pop with a gentle buoyant float, with adjustable intensity,
+float height, and speed.</li>
+<li><strong>Motion blur</strong> - optional directional and rotational motion blur streaks
+smoothly behind fast flicks, edge rebounds, and wheel spins while keeping the
+cursor tip readable.</li>
+<li><strong>Screen edge bump &amp; squash</strong> - hitting a monitor edge physically bounces the
+cursor inward with a springy wall bonk and squash; dragging along an edge
+tilts it. Works on multi-monitor layouts.</li>
+<li><strong>Special cursor personalities</strong> - resize arrows stretch like an elastic
+accordion, link hands poke and pop, busy rings optionally spin like a fidget
+spinner, crosshairs focus when held, and forbidden cursors shake &quot;no&quot; on click.</li>
+<li><strong>Click recoil &amp; scroll nudge</strong> - left / right / middle clicks squash and kick
+the cursor; the scroll wheel gives any cursor a playful rotational nudge and
+spin around the hotspot backed by both a self-healing mouse hook and Raw Input.</li>
+<li><strong>Squash and stretch</strong> - fast flicks stretch the cursor along the movement
+direction.</li>
+<li><strong>Flicker-free with apps that swap cursors</strong> - the mirrored cursor is
+identified by its pixels, not its handle, and debounced. Apps such as
+Paint that re-create or briefly flip the cursor while you draw no longer make
+it flicker, and brief hidden / blank / covered moments never flash the native
+cursor.</li>
+<li><strong>Shake to find</strong> (off by default) - wiggle the mouse quickly back and forth and the cursor
+springs up to a big size so you can spot it, then eases back down. The hotspot
+never moves, and the gesture is ignored while any mouse button is held.</li>
+<li><strong>Jelly stop</strong> - stopping abruptly after a fast flick makes the cursor squash
+along its direction of travel and wobble back like jelly.</li>
+<li><strong>Press depth &amp; double-click pulse</strong> - the cursor sinks slightly while a button
+is held and springs back on release; a quick second click adds an extra punch.</li>
+<li><strong>Smooth shape transitions</strong> - changing cursor shapes cross-fades the old
+picture into the new one instead of swapping instantly.</li>
+<li><strong>Appear animation</strong> - when the cursor comes back after being hidden (for
+example while typing) or when the mod starts, it pops in with a soft fade and a
+small bounce.</li>
+<li><strong>Low-power idle</strong> - while the cursor is perfectly still the render loop
+blocks on an event and wakes instantly on any mouse input. A slow timeout
+(about 7 checks per second) only catches cursor shape changes that happen
+without movement.</li>
+</ul>
+<h2>How it works</h2>
+<p>The mod runs as a Windhawk <em>tool mod</em> in its own <code>windhawk.exe</code> process: the
+input hooks, Raw Input, Magnification API and the physics / drawing loop all live
+there, so nothing here can hang or crash <code>explorer.exe</code>. The only thing that needs
+<code>explorer.exe</code> is creating a window in the UIAccess band (above Start, Search and
+the notification center), so inside <code>explorer.exe</code> the mod just creates that
+window and pumps its messages. The tool process draws into it. If that window
+does not exist, the tool process falls back to its own topmost window.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>Cursor reverts to native over Task Manager or elevated overlays</strong> - if a
+higher-privilege opaque window sits above the overlay band, the mod
+automatically restores the native cursor while hovering over it so your cursor
+never vanishes.</li>
+<li><strong>Animation stops after the mod's process was ended</strong> - the mod runs in its own
+<code>windhawk.exe -tool-mod</code> process. If that process is crashed or ended from Task
+Manager, Windows gives you the normal pointer back, but nothing restarts the
+animation. Disable and re-enable the mod in Windhawk to start it again.</li>
+<li><strong>Other cursor mods</strong> - this mod includes its own motion blur and shake-to-find.
+Do not run it together with Cursor Motion Blur, Pointer Afterimage Motion Blur,
+Shake to Find Cursor or the macOS magnifying cursor mod: two mods hiding the
+native pointer and drawing their own will fight each other.</li>
+</ul>
+<h2>Credits</h2>
+<p>The demo recording uses the <a href="https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647">Windows 11 Tail Cursor Concept</a>
+by <a href="https://www.deviantart.com/jepricreations">jepriCreations</a> (CC BY-NC-ND 3.0).
+The cursor art is not bundled with the mod - the mod mirrors whatever cursor Windows
+is currently showing, so it works with any cursor set.</p>
+]]></content>
+        <author>
+            <name>Deepma1ya</name>
+            <uri>https://github.com/Deepma1ya</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Fast Wallpaper Switcher 1.3.5]]></title>
         <id>https://windhawk.net/mods/fast-wallpaper-switcher#3af9f4b47ec4269ab3762f8f798315149f204b7a</id>
@@ -894,63 +1051,6 @@ or Image File Execution Options (<code>AppVerifier</code>) registry modification
         <author>
             <name>poohpiggy</name>
             <uri>https://github.com/poohpiggy</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Tab Memory Saver 1.0.0]]></title>
-        <id>https://windhawk.net/mods/explorer-tab-memory#9d2df1a807bc6a06cc4aaac633db3725bfbcfe86</id>
-        <link href="https://windhawk.net/mods/explorer-tab-memory"/>
-        <updated>2026-12-18T11:02:47.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Reduce the initial wait on Home and This PC from 360 ms to 45 ms.</li>
-<li>Show the active folder first. On supported Windows 11 builds, the other tabs load in the background without flashing each folder on screen.</li>
-<li>Keep a saved folder in its original position when opening it from a link.</li>
-<li>Keep the last complete session if Explorer closes during restoration.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Maxxwell Quinn</name>
-            <uri>https://github.com/MXXQN</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skins & Tools for Power BI 1.9.1]]></title>
-        <id>https://windhawk.net/mods/pbid-tweaks#8e35c6f448526ca2e491440c85fc837b2086f862</id>
-        <link href="https://windhawk.net/mods/pbid-tweaks"/>
-        <updated>2026-12-18T09:04:57.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>By page shows each page of the Bookmarks pane as a card: the page's heading and its bookmarks sit in one box, so names keep their room.</li>
-<li>Icons on every Bookmarks row tell pages, groups and bookmarks apart, with the names lined up.</li>
-<li>A bookmark group with bookmarks on several pages shows on each of them, headed with that page's share (&quot;2 of 6&quot;). Folding it on any page folds the whole group.</li>
-<li>A bookmark's glyphs and the caret that opens what it carries are one button at the right of the row, and More options takes less room, leaving more of each name.</li>
-<li>Stencil blocks deleted from a copied report stay deleted after Power BI restarts.</li>
-<li>The mod's description of Bookmarks matches what it does now: the inspector in Power BI's own pane, page cards, icons, &quot;2 of 6&quot; group headings and the breakdown on each row's glyphs.</li>
-<li>A click on a block in Stencil selects the block, also when its scrim wraps other blocks. The block's Scrim button selects the scrim, and the scrim's bar now starts with a ‹ Block button that goes back to the block.</li>
-<li>The Edit scrims bar no longer sits on top of Stencil's strip. It takes the strip's place under the page, and the strip comes back when the editor closes, so its Edit scrims and Refit buttons can no longer throw away or overwrite your edits.</li>
-<li>Edit scrims offers every scrim color, with the same menu as Stencil: theme colors, light tints, neutrals and a hex box.</li>
-<li>Esc in an Edit scrims x, y, w or h box puts the value back instead of closing the editor without asking.</li>
-<li>Stencil's &quot;scrims off&quot; count stays right while Edit scrims is open.</li>
-<li>The x, y, w and h boxes' arrows match the bar, dark or light in every skin and in Power BI's own look, and no longer cover the numbers.</li>
-<li>Drawings among related tables take clicks in Model view's Annotate mode. Power BI's layer of relationship lines covered them, so a group frame or shape inside it could not be selected, moved or right-clicked. The lines still take their own clicks.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Theme Sync 0.7.1]]></title>
-        <id>https://windhawk.net/mods/cursor-theme-sync#c8c3a5ce97b40bc78da929687abedc9d26c318a2</id>
-        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
-        <updated>2026-12-18T09:04:52.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>When another mod brings the cursor back and reloads the registry scheme (for example cursor-idle-fade), the dark cursors are re-applied within a few milliseconds instead of about 0.1 s, so the light cursor no longer flashes.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Anqarium</name>
-            <uri>https://github.com/Anqarium</uri>
         </author>
     </entry>
 </feed>
