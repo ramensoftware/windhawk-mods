@@ -26,8 +26,8 @@
 # Free Window Resize
 
 Lets you drag the edges of windows that normally cannot be resized, and removes the
-minimum and maximum size an application imposes on its own windows. Made for Stremio,
-works for every program by default.
+minimum and maximum size an application imposes on its own windows.
+It works for every program by default.
 
 ## Leave a program out
 Open the mod's **Settings** and add the program's `.exe` name (for example `game.exe`)
@@ -55,7 +55,7 @@ Windows) may still refuse some sizes.
 - liftSizeLimits: true
   $name: Lift size limits
   $description: Ignore the minimum and maximum window size the program asks for.
-- includeBorderless: true
+- includeBorderless: false
   $name: Include borderless windows
   $description: Also make large windows without a title bar resizable.
 - excludedProcesses: [""]
@@ -73,11 +73,12 @@ constexpr wchar_t kExcludedProcessSetting[] = L"excludedProcesses[%d]";
 constexpr int kMinBorderlessWidth = 200;
 constexpr int kMinBorderlessHeight = 150;
 constexpr UINT kFrameChangedFlags =
-    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED |
+    SWP_ASYNCWINDOWPOS;
 
 struct Settings {
     bool liftSizeLimits = true;
-    bool includeBorderless = true;
+    bool includeBorderless = false;
 };
 
 Settings g_settings;
@@ -161,9 +162,15 @@ void Release(HWND window) {
     UnmarkTracked(window);
 }
 
+bool IsLeavingCaptionedMode(HWND window, DWORD newStyle) {
+    auto currentStyle = static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE));
+    return HasCaption(currentStyle) && !HasCaption(newStyle);
+}
+
 template <typename StyleValue>
 StyleValue KeepThickFrameIfTracked(HWND window, int index, StyleValue value) {
-    if (index == GWL_STYLE && IsTracked(window)) {
+    if (index == GWL_STYLE && IsTracked(window) &&
+        !IsLeavingCaptionedMode(window, static_cast<DWORD>(value))) {
         value |= WS_THICKFRAME;
     }
     return value;
@@ -308,6 +315,7 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
+    EnumWindows(ReleaseTrackedWindow, 0);
     GlobalDeleteAtom(g_trackedProperty);
 }
 
