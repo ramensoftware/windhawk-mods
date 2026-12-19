@@ -4756,6 +4756,33 @@
         "version": "1.6.6"
       }
     },
+    "cursor-scheme-preservation": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797707089000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797707089000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "wdhairyaa",
+        "description": "Prevents Windows 11 from resetting custom mouse cursor schemes when changing pointer size in Settings",
+        "github": "https://github.com/wdhairyaa",
+        "include": [
+          "SystemSettings.exe"
+        ],
+        "license": "MIT",
+        "name": "Cursor Scheme Preservation",
+        "version": "1.0"
+      }
+    },
     "cursor-theme-sync": {
       "details": {
         "defaultSorting": 400,
@@ -9468,7 +9495,7 @@
         "ratingUsers": 33,
         "reviews": 0,
         "trendingSorting": 18.18357157963516,
-        "updated": 1797113044000,
+        "updated": 1797707104000,
         "users": 637
       },
       "metadata": {
@@ -9482,7 +9509,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Fast Wallpaper Switcher",
-        "version": "1.3.0"
+        "version": "1.3.5"
       }
     },
     "faster-virtual-desktop-switching": {
@@ -11619,6 +11646,30 @@
         ],
         "name": "Invisible Window Borders",
         "version": "1.0.0"
+      }
+    },
+    "ios-tinted-icons": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797707099000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797707099000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "gesteral",
+        "compilerOptions": "-lgdi32 -luser32 -ldwmapi -lshell32 -lole32 -luuid -ladvapi32",
+        "description": "Recolor desktop, taskbar and Explorer icons into one palette, like the iOS 18 \"Tinted\" home screen",
+        "github": "https://github.com/gesteral",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "iOS-style Tinted Icons",
+        "version": "0.1"
       }
     },
     "island-media-controls": {
@@ -19646,6 +19697,36 @@
       "metadataEnglish": {
         "description": "Group Microsoft Sticky Notes into one Alt+Tab entry, bring open notes forward together, and use compact previews.",
         "name": "Sticky Notes: Alt+Tab group"
+      }
+    },
+    "storage-explorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797707094000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797707094000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DanRotaru",
+        "compilerOptions": "-ladvapi32 -lcomctl32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid",
+        "description": "See what takes up space on your drives (Ctrl+Shift+P) and search files and folders (Ctrl+Shift+F) in a window for File Explorer, with a folder tree that shows sizes",
+        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
+        "github": "https://github.com/DanRotaru",
+        "homepage": "https://dan13.me/",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Storage Explorer",
+        "version": "1.0.0"
       }
     },
     "sumatrapdf-wheel-scroll-tabs": {

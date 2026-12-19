@@ -2,12 +2,423 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-19T15:01:48.000Z</updated>
+    <updated>2026-12-19T19:04:59.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[iOS-style Tinted Icons 0.1]]></title>
+        <id>https://windhawk.net/mods/ios-tinted-icons#a94747b55ff2331412d578cfa2dfaa945c396ebe</id>
+        <link href="https://windhawk.net/mods/ios-tinted-icons"/>
+        <updated>2026-12-19T19:04:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>iOS-style Tinted Icons</h1>
+<p>Brings the iOS 18 <strong>Tinted</strong> home screen look to Windows: icons on the desktop,
+the taskbar and in File Explorer are recolored into one palette, while their
+shape, shading and transparency stay intact. No files are changed; the mod
+only recolors icons in memory.</p>
+<p><img src="https://raw.githubusercontent.com/gesteral/ios-tinted-icons/main/examples.jpg" alt="Examples"></p>
+<h2>Settings</h2>
+<p><strong>Style</strong> – how icons are painted:</p>
+<table>
+<thead>
+<tr>
+<th>Style</th>
+<th>Look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Soft</td>
+<td>light and dark parts of the icon are mapped onto the palette. Works with any icon (recommended)</td>
+</tr>
+<tr>
+<td>Pastel</td>
+<td>the same, lighter and softer</td>
+</tr>
+<tr>
+<td>Dark</td>
+<td>deep, low-key colors, like iOS dark icons</td>
+</tr>
+<tr>
+<td>iOS tinted</td>
+<td>icons with a solid background tile get a dark tile and a colored symbol, others fall back to Soft</td>
+</tr>
+<tr>
+<td>Off</td>
+<td>app icons keep their colors (use it if you only want colored folders)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Palette</strong> – 13 color themes, plus <strong>Windows accent</strong> (follows Settings →
+Personalization → Colors) and <strong>Custom</strong> (built around <em>Custom color</em>).</p>
+<p><strong>Custom color</strong> – one <code>#RRGGBB</code> color, used by the Custom palette and by
+Custom folders. The mod builds the shadows and highlights around it.</p>
+<p><strong>Brightness</strong> – shift the result darker (negative) or lighter (positive).</p>
+<p><strong>Folders</strong> – yellow Windows folders can follow the icon palette, keep their
+original color or get their own: black, white, graphite, blue, green, red,
+pink, purple, orange, accent or custom. Folders that show a preview of their
+content are recolored too; the preview inside keeps its colors.</p>
+<p><strong>Tint tray icons</strong> – also paint the icons next to the clock (off by default).</p>
+<h2>Examples</h2>
+<table>
+<thead>
+<tr>
+<th>Look</th>
+<th>Style</th>
+<th>Palette</th>
+<th>Folders</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calm blue desktop</td>
+<td>Soft</td>
+<td>Ice</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Pink</td>
+<td>Soft</td>
+<td>Sakura</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Light and airy</td>
+<td>Pastel</td>
+<td>Lavender</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Night mode</td>
+<td>Dark</td>
+<td>Aurora</td>
+<td>Black</td>
+</tr>
+<tr>
+<td>Neon</td>
+<td>Soft</td>
+<td>Cyber</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Closest to iOS 18</td>
+<td>iOS tinted</td>
+<td>Midnight</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Black and white</td>
+<td>Soft</td>
+<td>Graphite</td>
+<td>Black</td>
+</tr>
+<tr>
+<td>Luxury</td>
+<td>Soft</td>
+<td>Gold</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Matches your Windows color</td>
+<td>Soft</td>
+<td>Windows accent</td>
+<td>Windows accent</td>
+</tr>
+<tr>
+<td>Only black folders, apps untouched</td>
+<td>Off</td>
+<td>–</td>
+<td>Black</td>
+</tr>
+<tr>
+<td>Only colored folders</td>
+<td>Off</td>
+<td>–</td>
+<td>Custom (pick a color)</td>
+</tr>
+</tbody>
+</table>
+<h2>Tips</h2>
+<ul>
+<li>Desktop and File Explorer icons update right away. Taskbar buttons of apps
+that are already running keep the old look until the app is restarted;
+restart Explorer (Task Manager → Windows Explorer → Restart) to refresh
+everything at once.</li>
+<li><strong>After disabling the mod</strong> Explorer rebuilds its icons. Taskbar buttons and
+tray icons of apps that are already running keep their colors until the app
+sends its icon again; restart Explorer (Task Manager → Windows Explorer →
+Restart) to get every original icon back at once.</li>
+<li>Turning <em>Tint tray icons</em> on or off, or changing the palette while it is on,
+asks apps to re-add their tray icons.</li>
+<li><strong>Open/Save dialogs of other apps</strong> run inside those apps. To recolor
+folders there too, add the apps on the mod's <em>Advanced</em> tab → <em>Custom process
+inclusion list</em> (for example <code>chrome.exe</code>, <code>firefox.exe</code>, <code>Telegram.exe</code>). In
+other apps the mod only paints folders, never the app's own icons.</li>
+<li>Icons that are already gray (for example custom dark icons) are left as they
+are. Wide, mostly yellow app icons and image thumbnails (for example a yellow
+logo with a transparent background) may be treated as folders.</li>
+</ul>
+<h2>How it works</h2>
+<p>Everything inside Explorer that turns an icon into pixels (image lists, the
+taskbar) first asks <code>GetIconInfo</code> for a copy of the icon bitmaps; folder
+previews come from the thumbnail cache. The mod recolors those copies and
+remembers which ones are already recolored, so nothing is painted twice.</p>
+]]></content>
+        <author>
+            <name>gesteral</name>
+            <uri>https://github.com/gesteral</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Storage Explorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/storage-explorer#7202bf3e831663386209b57b5e3bfbbd8237d086</id>
+        <link href="https://windhawk.net/mods/storage-explorer"/>
+        <updated>2026-12-19T19:04:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>Storage Explorer</h1>
+<p>A storage analyzer and a file search for <strong>File Explorer</strong>, in one Windows 11
+(WinUI 3) style window:</p>
+<ol>
+<li><strong>Storage</strong> (<strong>Ctrl+Shift+P</strong>) - see what takes up the space on your
+drives, and delete what you don't need.</li>
+<li><strong>Search</strong> (<strong>Ctrl+Shift+F</strong>) - find files and folders in a folder,
+on a drive or on the whole PC, with results while you type.</li>
+</ol>
+<p>Press a shortcut in File Explorer to open the window. Both tabs share a folder
+tree with the size of each folder.</p>
+<p>Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File
+Explorer.</p>
+<h2>Storage</h2>
+<p>See which folders and files are the largest, go into them, and free up space. Open
+it with <strong>Ctrl+Shift+P</strong>, or with the <strong>Storage</strong> tab.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/storage-explorer/screenshots/storage.gif" alt="Storage"></p>
+<ul>
+<li><strong>Drives open right away</strong> - click a drive to see what's on it, without waiting
+for a scan, and open its folders in the same way. Click <strong>Analyze sizes</strong> to
+count the sizes of the folders in the one you're in.</li>
+<li><strong>Folders are analyzed first</strong> when you open them from the sidebar or the Home
+page: the folder open in File Explorer, your user folder, Downloads, or any
+other folder. <strong>All drives</strong> analyzes the whole PC.</li>
+<li><strong>Details table</strong> - name, share of the folder, size on disk, size, number of
+items, type and modified date.</li>
+<li><strong>Browse the results</strong> - double-click a folder to open it, and use the Back,
+Forward and Up buttons or the address bar to move around, like in File
+Explorer. Click the empty part of the address bar to type or paste a path.</li>
+<li><strong>Largest files</strong> - the 1,000 largest files in the current folder and all of
+its subfolders, in one list.</li>
+<li><strong>Filter</strong> by name or extension.</li>
+<li><strong>Selection rectangle</strong> - drag over the list to select items. Hold Ctrl to
+toggle them, or Shift to add them to the selection.</li>
+<li><strong>Delete</strong> files and folders, to the Recycle Bin or permanently. The sizes are
+updated without a new scan.</li>
+</ul>
+<h2>Search</h2>
+<p>Find any file or folder by its name, type or extension. Open it with
+<strong>Ctrl+Shift+F</strong>, or with the <strong>Search</strong> tab.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/storage-explorer/screenshots/search.gif" alt="Search"></p>
+<ul>
+<li><strong>Location</strong> - type or paste a path, like <code>C:\Users</code> or <code>%TEMP%</code>, or choose
+from the list: the folder open in File Explorer, a drive, all drives (This PC),
+your user folder, Downloads, the last folders, or any other folder.</li>
+<li><strong>Navigation</strong> - Home shows the drives and folders to choose from. Back,
+Forward and Up open other locations, and Refresh reads the location again.</li>
+<li><strong>Without a search</strong> - you see what's in the folder. Double-click a subfolder to
+open it in the list.</li>
+<li><strong>Name</strong> - all of the words must be in the name, in any order. <code>*</code> and <code>?</code> are
+wildcards for the whole name, like <code>*.pdf</code> or <code>report*</code>.</li>
+<li><strong>Type</strong> - files, folders, documents, pictures, audio, video, archives, code
+or applications. Fills in the extensions of the type, which you can change.</li>
+<li><strong>Extensions</strong> - one or more, like <code>pdf, docx</code>.</li>
+<li><strong>Regex</strong> - off by default. Searches the name with a regular
+expression, ignoring case, like <code>^IMG_\d+\.jpe?g$</code>.</li>
+<li><strong>Results</strong> - name, folder, size, type and modified date. Click a column header
+to sort by it. Right-click to open, show in File Explorer, copy the path,
+analyze the storage of a folder, or see the properties.</li>
+<li><strong>Selection rectangle</strong> - drag over the list to select items, like in Storage.</li>
+</ul>
+<p>The location is read once when you choose it, without an index which has to be
+kept up to date. You see the progress meanwhile, and can cancel it. After that,
+searches in it and in its subfolders only take a moment. Press F5 to see files
+which were added or changed since.</p>
+<h2>Sidebar</h2>
+<ul>
+<li><strong>Folder tree</strong> - your drives and their folders, with the space they use. Click
+the arrow to expand a folder without opening it.</li>
+<li><strong>Click a folder</strong> to open it in the tab that's shown: to see what's in it in
+Storage, or to search in it in Search.</li>
+<li><strong>Right-click a folder</strong> to analyze its storage, search in it, open it in File
+Explorer, copy its path, see its properties or delete it.</li>
+<li>The sizes of folders show up once you analyze them. To count them in the
+background whenever you expand a folder, turn on <strong>Calculate sizes in the
+sidebar</strong> in the settings.</li>
+<li>The drive stays at the top while you scroll through its folders.</li>
+<li>Both tabs share the tree: it stays as it is when you switch to a tab without an
+open folder.</li>
+</ul>
+<h2>Table and grid</h2>
+<p>The lists of both tabs are shown as a table with details, or as a grid with large
+icons. Switch with the two buttons above the list; the choice is remembered.</p>
+<h2>App settings</h2>
+<p>The <strong>Settings</strong> button at the bottom of the sidebar opens them, and the back
+button next to the title closes them:</p>
+<ul>
+<li><strong>App theme</strong> - Auto (like Windows), Light or Dark.</li>
+<li><strong>Density</strong> - Normal, or Compact with smaller rows, like the compact view of
+File Explorer.</li>
+<li><strong>Open with</strong> - the tab of the shortcut you pressed, or the last used tab.</li>
+<li><strong>Hidden files and folders</strong> - show or hide them in the lists and in the tree.</li>
+<li><strong>Maximum search results</strong> - 20,000 by default, up to 200,000.</li>
+<li><strong>Folders to skip</strong> - the contents of folders with these names aren't searched,
+like <code>node_modules, .git</code>.</li>
+<li><strong>Analyze drives when they open</strong> - off by default.</li>
+<li><strong>Calculate sizes in the sidebar</strong> - count the sizes of folders when you expand
+a drive or a folder in the sidebar. Off by default.</li>
+<li><strong>Confirm before deleting</strong> - on by default. Deleting permanently, or in the
+Windows folder, always asks.</li>
+</ul>
+<h2>Keys</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Search</th>
+<th>Storage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl+Shift+F, Ctrl+Shift+P</td>
+<td>Open it from File Explorer</td>
+<td>Open it from File Explorer</td>
+</tr>
+<tr>
+<td>Enter, double-click</td>
+<td>Open the file or folder. Without a search, open the folder in the list</td>
+<td>Open the folder, or show the file in File Explorer</td>
+</tr>
+<tr>
+<td>Ctrl+Enter</td>
+<td>Show in File Explorer</td>
+<td></td>
+</tr>
+<tr>
+<td>Ctrl+C</td>
+<td>Copy the paths</td>
+<td></td>
+</tr>
+<tr>
+<td>Ctrl+F</td>
+<td>Go to the search box</td>
+<td>Filter</td>
+</tr>
+<tr>
+<td>Ctrl+L, Alt+D</td>
+<td>Go to the location box</td>
+<td>Enter a path in the address bar</td>
+</tr>
+<tr>
+<td>Enter, Alt+Down in the location box</td>
+<td>Open the path, show the list</td>
+<td></td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Read the location again</td>
+<td>Read or scan the current folder again</td>
+</tr>
+<tr>
+<td>Alt+Left, mouse back button</td>
+<td>Go back</td>
+<td>Go back</td>
+</tr>
+<tr>
+<td>Alt+Right, mouse forward button</td>
+<td>Go forward</td>
+<td>Go forward</td>
+</tr>
+<tr>
+<td>Backspace, Alt+Up in the list</td>
+<td>Search in the parent folder</td>
+<td>Go to the parent folder</td>
+</tr>
+<tr>
+<td>Delete, Shift+Delete</td>
+<td></td>
+<td>Delete, delete permanently</td>
+</tr>
+</tbody>
+</table>
+<p>In the folder tree, the Right and Left arrow keys expand and collapse folders,
+Enter opens the folder and Delete deletes it.</p>
+<p>The shortcuts which open the window can be changed in the mod's settings in
+Windhawk.</p>
+<h2>Notes</h2>
+<ul>
+<li>At most 20,000 results are shown, unless you change that in the settings. All
+of them are counted.</li>
+<li><strong>Size on disk</strong> is the space a file really uses, so online-only OneDrive
+files count as 0.</li>
+<li>Files moved to the Recycle Bin use space until the Recycle Bin is emptied.</li>
+<li>File Explorer doesn't run as administrator, so some system folders can't be
+read. The status bar shows how many.</li>
+<li>Files with several hard links (mostly in <code>C:\Windows\WinSxS</code>) are counted once
+for each link, like in File Explorer's Properties window.</li>
+<li>Links to other folders (junctions and symbolic links) aren't followed, and
+aren't in the folder tree.</li>
+<li>On network drives, the folder tree only shows the sizes of folders which you
+analyzed, as counting them can take very long.</li>
+<li>Folders which were scanned before open with the sizes from then. Press F5 to
+scan them again.</li>
+<li>The list of files is kept in memory while the window is open (about 150 MB for
+1 million files and folders).</li>
+<li>The window runs in the File Explorer window it was opened from, and closes
+together with it.</li>
+<li>Drives, the Windows folder, Program Files and your user folder itself can't be
+deleted from the window.</li>
+</ul>
+<hr>
+<h3>Author</h3>
+<ul>
+<li><strong>Created and maintained by DanRotaru (<a href="https://github.com/DanRotaru">GitHub</a>).</strong></li>
+</ul>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Scheme Preservation 1.0]]></title>
+        <id>https://windhawk.net/mods/cursor-scheme-preservation#3c17d7a94ed7bd3db5d0774974ef93b01a88aea4</id>
+        <link href="https://windhawk.net/mods/cursor-scheme-preservation"/>
+        <updated>2026-12-19T19:04:49.000Z</updated>
+        <content type="html"><![CDATA[<h1>Cursor Scheme Preservation</h1>
+<p>In Windows 11, changing the mouse pointer <strong>Size</strong> slider under <strong>Settings &gt;
+Accessibility &gt; Mouse pointer and touch</strong> causes Windows to overwrite your
+active custom cursor scheme (<code>.cur</code> and <code>.ani</code> files selected in **Control Panel</p>
+<blockquote>
+<p>Mouse &gt; Pointers**) with default Ease of Access cursors, forcing you to
+reselect your scheme every time.</p>
+</blockquote>
+<p>This mod hooks <code>RegSetValueExW</code>, <code>RegSetKeyValueW</code>, and <code>SystemParametersInfoW</code>
+in <code>SystemSettings.exe</code>. When you change the pointer size while a custom cursor
+scheme is active, it intercepts and skips the registry overwrites to
+<code>HKCU\Control Panel\Cursors</code> (<code>(Default)</code>, <code>Scheme Source</code>, and cursor role
+paths) while allowing <code>CursorBaseSize</code> and <code>SPI_SETCURSORS</code> to proceed—so
+your custom scheme stays untouched in the registry and reloads at the new size
+with zero flicker, while native pointer-style/color changes and themes continue
+to work normally.</p>
+<h2>Before</h2>
+<p><img src="https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/before.gif" alt="Before"></p>
+<h2>After</h2>
+<p><img src="https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/after.gif" alt="After"></p>
+]]></content>
+        <author>
+            <name>wdhairyaa</name>
+            <uri>https://github.com/wdhairyaa</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Notepad++ UI 1.0.0]]></title>
         <id>https://windhawk.net/mods/npp-ui#4c9ce0865c075128ef2b9f9e3f1a413e5c2a0243</id>
@@ -1057,339 +1468,6 @@ resize the dialog window vertically to expand it again.</p>
         <author>
             <name>Kitsune</name>
             <uri>https://github.com/AromaKitsune</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[File Explorer Navigation Pane Customizer 1.34]]></title>
-        <id>https://windhawk.net/mods/explorer-navigation-pane-filter#96ea50ca82bd7e1b4be0d459cde773b482a635a1</id>
-        <link href="https://windhawk.net/mods/explorer-navigation-pane-filter"/>
-        <updated>2026-12-14T11:01:54.000Z</updated>
-        <content type="html"><![CDATA[<h1>File Explorer Navigation Pane Customizer</h1>
-<p>Customize the left-hand navigation pane in Windows 11 File Explorer.
-Choose which entries and dividers you see, organize entries within their groups,
-style the rows, and set how the pane scrolls and responds to clicks. Enable each
-option independently in <strong>Settings</strong>.</p>
-<p><img src="https://raw.githubusercontent.com/KirillShchetinnikov/windhawk-mods/fb667c43779a3fe097deac952a5884a6302f097d/navigation-pane-readme-example.png" alt="File Explorer navigation pane before and after customization"></p>
-<p>The customized pane hides Home, Gallery, the upper divider, pin icons and the
-scrollbar. The pinned folders stay visible and the mouse wheel still scrolls
-the pane.</p>
-<h2>Layout</h2>
-<ul>
-<li>Choose Home, Gallery, OneDrive, This PC, Network, Linux, Libraries or
-Recycle Bin individually. The presets use shell identities across display languages.
-For work or school accounts, <strong>Hide OneDrive</strong> can also match unpinned
-entries named <code>OneDrive - &lt;organization&gt;</code>.</li>
-<li>Use <strong>Also hide entries named</strong> for pinned folders and other entries you
-want to match by their displayed name. Separate names with semicolons.</li>
-<li>In <strong>Order by list</strong>, enter the names in the order you want, separated by
-semicolons. The listed entries exchange positions within the same group.
-For example, if Home is above Gallery, enter <code>Gallery; Home</code> to swap them.
-Entries omitted from the list keep their positions.</li>
-<li>In <strong>Exact entry positions</strong>, enter <code>This PC = 1; Network = 4</code> to move
-entries to specific positions in their own group. Numbering starts at 1.
-A number beyond the last entry means the last position. Other entries
-shift to make room. When rules share a position, the first matching rule
-takes it. <strong>Order by list</strong> applies to entries without an assigned position.</li>
-<li>Use <strong>Hide first divider from the top</strong> and <strong>Hide second divider from the
-top</strong> to control the first two lines. To target additional lines, list the
-entries immediately below them in <strong>Hide dividers before specified entries</strong>.
-Scrolling and hiding a line do not change divider numbering.</li>
-<li>Layout rules cover top-level entries and the entries directly under Desktop
-when <strong>Show all folders</strong> groups them there. Hiding a section also hides its
-branch from the pane.</li>
-</ul>
-<p>Turning off a hide option or disabling the mod refreshes the navigation tree
-when the Explorer refresh symbol is available. If Windows does not provide
-the symbol, reopen the Explorer window. Clear both ordering settings to
-restore the normal order.</p>
-<h2>Appearance</h2>
-<ul>
-<li>Use <strong>Font size (points)</strong> to change the navigation pane text size. Set it
-to 0 to use Explorer's default.</li>
-<li>Enable <strong>Use custom row effects</strong>, then choose alternating row shading,
-hover, and selection independently. <strong>Hide pin icons on the right</strong> also
-works with the native row appearance.</li>
-</ul>
-<h2>Scrolling and interaction</h2>
-<ul>
-<li>Enable <strong>Hide item name tooltips</strong> to suppress hover popups in the navigation pane.</li>
-<li>Enable <strong>Hide vertical scroll bar</strong> to hide the bar in the navigation pane.
-You can still scroll with the mouse wheel or navigate with the keyboard.</li>
-<li><strong>Start new tabs at the top of the navigation pane</strong> also applies to new
-windows. Switching tabs preserves their scroll positions.</li>
-<li><strong>Remember manual scroll position</strong> keeps the viewport steady during
-background updates and lets Explorer reveal the folder you navigate to.</li>
-<li><strong>Reuse folder icons between tabs</strong> reduces placeholder icon flicker.</li>
-<li><strong>Suppress provisional arrows on pinned folders</strong> briefly skips drawing
-arrows while Explorer checks for subfolders.</li>
-<li><strong>Open a new tab with middle-click anywhere on a row</strong> extends Explorer's
-middle-click behavior to the blank area of a navigation row.</li>
-</ul>
-<h2>How this mod differs</h2>
-<ul>
-<li><strong>Layout within Explorer's groups.</strong> Reorder entries by list or assign exact
-positions. Exact positions take priority when both rules are set. Combine
-ordering with visibility rules and keep only the dividers the layout needs.
-Visibility and ordering also cover entries directly under Desktop when
-<strong>Show all folders</strong> is on.</li>
-<li><strong>Visibility and live updates.</strong> The eight presets identify shell entries
-independently of the display language. Custom names support exact, prefix,
-and substring matching. The mod applies visibility and order when Explorer
-changes the tree and restores
-entries in open windows when their hide rules are removed. Hide Home, Gallery
-&amp; OneDrive in Explorer focuses on hiding entries by label and uses a periodic
-scan. <a href="https://windhawk.net/mods/hide-home-gallery-explorer">Hide Home, Gallery &amp; OneDrive in Explorer</a></li>
-<li><strong>Individual dividers.</strong> The first and second dividers have separate switches.
-Other dividers can be targeted by the entry immediately below them. Hiding
-a divider also removes the space it reserved. Explorer TreeLine Killer
-provides a shared line-visibility control and separate upper and lower gap
-settings. <a href="https://windhawk.net/mods/explorer-treeline-killer">Explorer TreeLine Killer</a></li>
-<li><strong>Row appearance.</strong> Alternating shading, hover highlighting, and selection
-highlighting can be enabled independently. Font size and pin visibility are
-also independent of the row effects. Explorer TreeItem Tweaker offers
-detailed settings for fonts, colors, borders, row geometry, and icons.
-<a href="https://windhawk.net/mods/explorer-treeitem-tweaker">Explorer TreeItem Tweaker</a></li>
-<li><strong>Space used by pins.</strong> Hiding pins releases their slot in the row. The
-spacing mod offers configurable pin opacity, pane padding, a thin pane-edge
-divider, separator length, and vertical positioning for expand arrows.
-<a href="https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes">File Explorer navigation pane spacing fixes</a></li>
-<li><strong>Scrolling and tooltips.</strong> Hide the vertical scroll bar while keeping wheel
-and keyboard navigation. Control the full-name popup for clipped labels
-separately. New tabs and windows can start at the top of the pane, and
-existing tabs keep their scroll positions.</li>
-<li><strong>Full-row middle-click.</strong> Middle-click the space beside a folder name to
-use Explorer's native action for opening that folder in a new tab.</li>
-<li><strong>New tab and window behavior.</strong> The mod reuses known folder icons while
-Explorer loads them, suppresses temporary expand arrows on pinned shortcuts
-while Explorer checks for children, and prevents a filtered selection from
-redirecting the tab to a different folder.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Kirill Shchetinnikov</name>
-            <uri>https://github.com/KirillShchetinnikov</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Resolution and aspect ratio columns in Explorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/explorer-media-resolution-columns#1122322a9546af054f2aae789eb39a17222d5929</id>
-        <link href="https://windhawk.net/mods/explorer-media-resolution-columns"/>
-        <updated>2026-12-13T15:00:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>Resolution and aspect ratio columns in Explorer</h1>
-<p>Adds two columns to File Explorer's details view:</p>
-<ul>
-<li><strong>Resolution</strong> – for example <code>3840 × 2160</code>, <code>1080 × 1920</code>, <code>6000 × 4000</code></li>
-<li><strong>Aspect ratio</strong> – for example <code>16:9</code>, <code>2.39:1</code>, <code>9:16</code>, <code>4:5</code>, <code>1.43:1</code></li>
-</ul>
-<p><img src="https://i.imgur.com/nNX4if4.png" alt="Resolution and Aspect ratio columns in Explorer"></p>
-<h2>How to use</h2>
-<ol>
-<li>Enable the mod.</li>
-<li>Open a folder in <strong>Details</strong> view (Ctrl+Shift+6).</li>
-<li>Right-click a column header, click <strong>More...</strong> and tick <strong>Resolution</strong>
-and/or <strong>Aspect ratio</strong>.</li>
-</ol>
-<p>Or let the mod add them to video and photo folders for you (see below).</p>
-<h2>Where the values come from</h2>
-<p>The mod only uses metadata Windows already provides: frame width and height
-for videos, and image width and height for pictures. Files Windows can't read
-(for example ProRes MOV, MXF, BRAW or R3D without extra codecs) show an empty
-cell. Installing a codec / property handler pack makes more formats work.</p>
-<p>The aspect ratio is based on the stored pixel dimensions, so <strong>anamorphic</strong>
-footage shows the squeezed (storage) ratio, not the display ratio.</p>
-<h2>Aspect ratio names</h2>
-<p>The ratio is width ÷ height, so it doesn't depend on the resolution: 1280×720,
-1920×1080, 2560×1440 and 3840×2160 are all <code>16:9</code>. Ratios within 1% of a
-common ratio get its name (<code>1:1</code>, <code>5:4</code>, <code>4:3</code>, <code>3:2</code>, <code>16:10</code>, <code>16:9</code>,
-<code>1.85:1</code>, <code>17:9</code>, <code>2:1</code>), and anything from 2.33 to 2.40 shows as <code>2.39:1</code>.
-Portrait files show the flipped name (<code>9:16</code>, <code>4:5</code>, ...). Other ratios show
-as a decimal, for example <code>1.43:1</code> or <code>1:1.43</code>.</p>
-<h2>Showing the columns automatically</h2>
-<p>Off by default. With <strong>Add the columns to video and photo folders
-automatically</strong> on, the mod checks each folder you open. If at least half of
-its files are videos or images, Resolution and Aspect ratio are added to the
-folder's columns a moment after it opens, just as if you had ticked them under
-<strong>More...</strong>. This works for any folder, whatever folder type Windows picked for
-it (also <em>General items</em>). If the folder contains videos, Windows' own
-<strong>Length</strong> column is added too (setting: <strong>Also add Length in folders with
-videos</strong>).</p>
-<p>The columns are added to a folder only once. If you remove them, they stay
-removed for that folder. Folders keep their view mode and column widths: if a
-folder opens in icon view, switch to Details (Ctrl+Shift+6) to see the
-columns.</p>
-<p>Explorer saves these columns with the folder's view, like any column you add
-yourself. After you disable the mod, Resolution and Aspect ratio disappear
-from those folders when they're next opened, but <strong>Length stays</strong> (it's a
-Windows column). Remove it by hand, or reset the folder views (Folder Options &gt;
-View &gt; <strong>Reset Folders</strong> resets all folders).</p>
-<h2>Speed and network shares</h2>
-<p>Values are read in the background and appear a moment after the folder opens,
-so showing the columns never makes Explorer wait. Each file is read once and
-remembered until it changes.</p>
-<p>On network shares, reading metadata can be slow, so sorting by these columns
-never reads files: it uses the values loaded so far, and files that haven't
-loaded yet sort to the end. Showing or sorting a column in a network folder
-starts loading every image and video in that folder in the background, so
-sorting again a little later gives the complete order. On local drives,
-sorting is always complete: values that haven't loaded yet are read first, so
-the first sort of a large folder on a slow drive can take a moment.</p>
-<h2>Limitations</h2>
-<ul>
-<li>The columns are meant for regular file system folders (local drives and
-network shares). In Libraries, search results or the Gallery they may be
-listed under <strong>More...</strong>, but may not show values.</li>
-<li>Images wider or taller than 65,535 pixels show an aspect ratio but no
-resolution.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Alchimistje</name>
-            <uri>https://github.com/Alchimistje</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Glide Smooth Scrolling 1.0.0]]></title>
-        <id>https://windhawk.net/mods/glide-smooth-scrolling#f308ae52939d8bc270f73632aba32ca93e4d4ef3</id>
-        <link href="https://windhawk.net/mods/glide-smooth-scrolling"/>
-        <updated>2026-12-13T14:03:18.000Z</updated>
-        <content type="html"><![CDATA[<h1>Glide Smooth Scrolling</h1>
-<p>Ports Glide's rolling-speed estimation, exact-distance easing, acceleration,
-flick momentum, independent axes, Shift+wheel and display-paced wheel replay.
-Ctrl+wheel, injected input, and (by default) high-resolution input pass through.
-Clicking, changing target windows, or entering an excluded app cancels motion.
-Apps that consume only whole wheel notches can still scroll in steps.</p>
-<p>Wheel actions on taskbars, tray icons (including the overflow panel), and
-Chromium tabs/toolbars pass through unchanged. This keeps browser tab-switching
-and tray wheel-action mods responsive. Browser page content remains smoothed;
-moving from the page onto tabs or toolbars cancels any remaining glide.
-Browser tabs/toolbars are detected only when Chromium exposes page bounds.
-If those bounds are unavailable, browser smoothing stays enabled, but the
-tab/toolbar wheel-action bypass cannot be applied reliably.</p>
-<p>WinMac Dock is excluded automatically. Glide also checks its visible window
-regions, including popups and the separate dock surface, and cancels pending
-replay there so window-switching, volume and other wheel actions receive the
-original notches. Dock windows are discovered at startup and once per second;
-their current bounds and custom regions are checked for each wheel event.</p>
-<p>Choose a Feel preset. Fine-tuning values of -1 inherit that preset; restore all
-fine-tuning values to -1 to reset. Distance and acceleration use percentages
-because Windhawk settings are integers. Coasting is the exponential time constant
-(about 500 ms for macOS), not the time until the motion completely stops.</p>
-<p><strong>Normal scrolling in these apps:</strong> enter executable names separated by semicolons,
-for example <code>chrome.exe; Code.exe; my-app.exe</code>. Matching is case-insensitive,
-ignores surrounding whitespace, and uses exact names, not paths or wildcards.
-This replaces Glide's tray &quot;Normal scrolling in &lt;appname&gt;&quot; checkbox: upstream
-remembers the last foreground process and adds/removes its executable from the
-same exclusion list. Rules apply to the window under the pointer, not just focus.
-Built-in exclusions, WPF, higher-integrity windows and fullscreen games remain.
-Explorer (explorer.exe) is also always excluded; users do not need to add it
-to the list. Its classic controls may accumulate small wheel events into steps.</p>
-<p>Exam/anti-cheat pause removes this mod's mouse hook while a matching process
-runs (checked every second). It does not disable Windhawk or its other mods.
-The optional shortcut toggles smoothing until the mod restarts. Enable/disable
-and launch at sign-in are managed by Windhawk; no extra tray icon, updater,
-Slint UI, config file, or autostart entry is installed. Windhawk provides logs.</p>
-<h2>Explorer and legacy Win32 controls</h2>
-<p>Explorer is excluded automatically, and this mod does not provide native
-smooth scrolling for classic Win32 controls. For those, use <a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a>
-by <a href="https://github.com/crazyboyybs">crazyboyybs</a>.
-When using both mods, add any other apps handled by Smooth Scroll for Win32 to
-this mod's <strong>Exclusions</strong> list to avoid overlapping scroll processing.</p>
-<h2>Chrome and Edge</h2>
-<p>Chromium browsers add their own smooth-scrolling animation to every wheel event,
-so on top of Glide they can feel slightly rubbery. For the most direct feel,
-turn it off at <code>chrome://flags/#smooth-scrolling</code> (or <code>edge://flags/#smooth-scrolling</code>).</p>
-<h2>Feel preset defaults</h2>
-<p>Each Feel supplies the defaults below. Set a Fine-tuning value to <strong>-1</strong> to
-use the selected preset's value, and set <strong>Keep coasting after a quick flick</strong>
-to <strong>Use Feel preset</strong> to inherit its On/Off state. This option defaults to
-<strong>Off</strong>, overriding the preset's coasting state until you change it. Explicit overrides remain
-in effect when you change Feel. Times marked with ≈ are rounded for display.</p>
-<table>
-<thead>
-<tr>
-<th>Setting</th>
-<th>macOS Magic Mouse</th>
-<th>macOS Trackpad</th>
-<th>Subtle</th>
-<th>Snappy</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Distance per notch</td>
-<td>100%</td>
-<td>100%</td>
-<td>100%</td>
-<td>100%</td>
-</tr>
-<tr>
-<td>Glide time</td>
-<td>≈249.6 ms</td>
-<td>≈332.9 ms</td>
-<td>≈166.4 ms</td>
-<td>≈124.8 ms</td>
-</tr>
-<tr>
-<td>Keep coasting after a quick flick</td>
-<td>On</td>
-<td>On</td>
-<td>Off</td>
-<td>On</td>
-</tr>
-<tr>
-<td>Coasting</td>
-<td>≈499.5 ms</td>
-<td>≈499.5 ms</td>
-<td>≈499.5 ms (inactive while coasting is Off)</td>
-<td>≈99.5 ms</td>
-</tr>
-<tr>
-<td>Acceleration</td>
-<td>200%</td>
-<td>300%</td>
-<td>50%</td>
-<td>150%</td>
-</tr>
-<tr>
-<td>Top speed</td>
-<td>40 notches/s</td>
-<td>50 notches/s</td>
-<td>40 notches/s</td>
-<td>50 notches/s</td>
-</tr>
-<tr>
-<td>Maximum gap between flick notches</td>
-<td>45 ms</td>
-<td>60 ms</td>
-<td>45 ms</td>
-<td>40 ms</td>
-</tr>
-<tr>
-<td>Notches needed for a flick</td>
-<td>3</td>
-<td>2</td>
-<td>3</td>
-<td>3</td>
-</tr>
-<tr>
-<td>Acceleration window</td>
-<td>120 ms</td>
-<td>150 ms</td>
-<td>100 ms</td>
-<td>100 ms</td>
-</tr>
-</tbody>
-</table>
-<p>Natural scrolling, high-resolution wheel smoothing, exclusions and shortcuts
-are independent settings; choosing a Feel does not change them.</p>
-<h2>Credits</h2>
-<p>Based on <a href="https://github.com/Tech-Savant20/glide">Glide</a> by
-<a href="https://github.com/Tech-Savant20">Tech-Savant20</a> and the Glide contributors.
-Licensed under <a href="https://github.com/Tech-Savant20/glide/blob/6b7a54b38c327f6e7f0a92f83aa79ab41fea12ca/LICENSE-APACHE">Apache 2.0</a>.</p>
-]]></content>
-        <author>
-            <name>Asteski</name>
-            <uri>https://github.com/Asteski</uri>
         </author>
     </entry>
 </feed>

@@ -2,12 +2,445 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-19T18:02:20.000Z</updated>
+    <updated>2026-12-19T19:05:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.3.5]]></title>
+        <id>https://windhawk.net/mods/fast-wallpaper-switcher#3af9f4b47ec4269ab3762f8f798315149f204b7a</id>
+        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
+        <updated>2026-12-19T19:05:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the transition image sitting slightly higher than the final wallpaper, which made the real wallpaper appear a bit lower when the transition ended.</li>
+<li>Added the option to hide transitions and styles from the whole list.</li>
+<li>Fixed the flickering issue on Windows 10.</li>
+<li>Added wallpaper search.</li>
+<li>Added wallpaper sorting, so wallpapers can be sorted however you want.</li>
+<li>Added Favorites from everywhere, including non-default wallpaper folders.</li>
+<li>Added a Radial fan layout with high-quality pictures.</li>
+<li>Added Auto change, which changes the wallpaper every set number of minutes.</li>
+<li>Changed the default transition from Ink to Circle for new installs.</li>
+</ul>
+]]></content>
+        <author>
+            <name>sarthakaksh</name>
+            <uri>https://github.com/sarthakaksh</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[iOS-style Tinted Icons 0.1]]></title>
+        <id>https://windhawk.net/mods/ios-tinted-icons#a94747b55ff2331412d578cfa2dfaa945c396ebe</id>
+        <link href="https://windhawk.net/mods/ios-tinted-icons"/>
+        <updated>2026-12-19T19:04:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>iOS-style Tinted Icons</h1>
+<p>Brings the iOS 18 <strong>Tinted</strong> home screen look to Windows: icons on the desktop,
+the taskbar and in File Explorer are recolored into one palette, while their
+shape, shading and transparency stay intact. No files are changed; the mod
+only recolors icons in memory.</p>
+<p><img src="https://raw.githubusercontent.com/gesteral/ios-tinted-icons/main/examples.jpg" alt="Examples"></p>
+<h2>Settings</h2>
+<p><strong>Style</strong> – how icons are painted:</p>
+<table>
+<thead>
+<tr>
+<th>Style</th>
+<th>Look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Soft</td>
+<td>light and dark parts of the icon are mapped onto the palette. Works with any icon (recommended)</td>
+</tr>
+<tr>
+<td>Pastel</td>
+<td>the same, lighter and softer</td>
+</tr>
+<tr>
+<td>Dark</td>
+<td>deep, low-key colors, like iOS dark icons</td>
+</tr>
+<tr>
+<td>iOS tinted</td>
+<td>icons with a solid background tile get a dark tile and a colored symbol, others fall back to Soft</td>
+</tr>
+<tr>
+<td>Off</td>
+<td>app icons keep their colors (use it if you only want colored folders)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Palette</strong> – 13 color themes, plus <strong>Windows accent</strong> (follows Settings →
+Personalization → Colors) and <strong>Custom</strong> (built around <em>Custom color</em>).</p>
+<p><strong>Custom color</strong> – one <code>#RRGGBB</code> color, used by the Custom palette and by
+Custom folders. The mod builds the shadows and highlights around it.</p>
+<p><strong>Brightness</strong> – shift the result darker (negative) or lighter (positive).</p>
+<p><strong>Folders</strong> – yellow Windows folders can follow the icon palette, keep their
+original color or get their own: black, white, graphite, blue, green, red,
+pink, purple, orange, accent or custom. Folders that show a preview of their
+content are recolored too; the preview inside keeps its colors.</p>
+<p><strong>Tint tray icons</strong> – also paint the icons next to the clock (off by default).</p>
+<h2>Examples</h2>
+<table>
+<thead>
+<tr>
+<th>Look</th>
+<th>Style</th>
+<th>Palette</th>
+<th>Folders</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calm blue desktop</td>
+<td>Soft</td>
+<td>Ice</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Pink</td>
+<td>Soft</td>
+<td>Sakura</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Light and airy</td>
+<td>Pastel</td>
+<td>Lavender</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Night mode</td>
+<td>Dark</td>
+<td>Aurora</td>
+<td>Black</td>
+</tr>
+<tr>
+<td>Neon</td>
+<td>Soft</td>
+<td>Cyber</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Closest to iOS 18</td>
+<td>iOS tinted</td>
+<td>Midnight</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Black and white</td>
+<td>Soft</td>
+<td>Graphite</td>
+<td>Black</td>
+</tr>
+<tr>
+<td>Luxury</td>
+<td>Soft</td>
+<td>Gold</td>
+<td>Same as icons</td>
+</tr>
+<tr>
+<td>Matches your Windows color</td>
+<td>Soft</td>
+<td>Windows accent</td>
+<td>Windows accent</td>
+</tr>
+<tr>
+<td>Only black folders, apps untouched</td>
+<td>Off</td>
+<td>–</td>
+<td>Black</td>
+</tr>
+<tr>
+<td>Only colored folders</td>
+<td>Off</td>
+<td>–</td>
+<td>Custom (pick a color)</td>
+</tr>
+</tbody>
+</table>
+<h2>Tips</h2>
+<ul>
+<li>Desktop and File Explorer icons update right away. Taskbar buttons of apps
+that are already running keep the old look until the app is restarted;
+restart Explorer (Task Manager → Windows Explorer → Restart) to refresh
+everything at once.</li>
+<li><strong>After disabling the mod</strong> Explorer rebuilds its icons. Taskbar buttons and
+tray icons of apps that are already running keep their colors until the app
+sends its icon again; restart Explorer (Task Manager → Windows Explorer →
+Restart) to get every original icon back at once.</li>
+<li>Turning <em>Tint tray icons</em> on or off, or changing the palette while it is on,
+asks apps to re-add their tray icons.</li>
+<li><strong>Open/Save dialogs of other apps</strong> run inside those apps. To recolor
+folders there too, add the apps on the mod's <em>Advanced</em> tab → <em>Custom process
+inclusion list</em> (for example <code>chrome.exe</code>, <code>firefox.exe</code>, <code>Telegram.exe</code>). In
+other apps the mod only paints folders, never the app's own icons.</li>
+<li>Icons that are already gray (for example custom dark icons) are left as they
+are. Wide, mostly yellow app icons and image thumbnails (for example a yellow
+logo with a transparent background) may be treated as folders.</li>
+</ul>
+<h2>How it works</h2>
+<p>Everything inside Explorer that turns an icon into pixels (image lists, the
+taskbar) first asks <code>GetIconInfo</code> for a copy of the icon bitmaps; folder
+previews come from the thumbnail cache. The mod recolors those copies and
+remembers which ones are already recolored, so nothing is painted twice.</p>
+]]></content>
+        <author>
+            <name>gesteral</name>
+            <uri>https://github.com/gesteral</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Storage Explorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/storage-explorer#7202bf3e831663386209b57b5e3bfbbd8237d086</id>
+        <link href="https://windhawk.net/mods/storage-explorer"/>
+        <updated>2026-12-19T19:04:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>Storage Explorer</h1>
+<p>A storage analyzer and a file search for <strong>File Explorer</strong>, in one Windows 11
+(WinUI 3) style window:</p>
+<ol>
+<li><strong>Storage</strong> (<strong>Ctrl+Shift+P</strong>) - see what takes up the space on your
+drives, and delete what you don't need.</li>
+<li><strong>Search</strong> (<strong>Ctrl+Shift+F</strong>) - find files and folders in a folder,
+on a drive or on the whole PC, with results while you type.</li>
+</ol>
+<p>Press a shortcut in File Explorer to open the window. Both tabs share a folder
+tree with the size of each folder.</p>
+<p>Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File
+Explorer.</p>
+<h2>Storage</h2>
+<p>See which folders and files are the largest, go into them, and free up space. Open
+it with <strong>Ctrl+Shift+P</strong>, or with the <strong>Storage</strong> tab.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/storage-explorer/screenshots/storage.gif" alt="Storage"></p>
+<ul>
+<li><strong>Drives open right away</strong> - click a drive to see what's on it, without waiting
+for a scan, and open its folders in the same way. Click <strong>Analyze sizes</strong> to
+count the sizes of the folders in the one you're in.</li>
+<li><strong>Folders are analyzed first</strong> when you open them from the sidebar or the Home
+page: the folder open in File Explorer, your user folder, Downloads, or any
+other folder. <strong>All drives</strong> analyzes the whole PC.</li>
+<li><strong>Details table</strong> - name, share of the folder, size on disk, size, number of
+items, type and modified date.</li>
+<li><strong>Browse the results</strong> - double-click a folder to open it, and use the Back,
+Forward and Up buttons or the address bar to move around, like in File
+Explorer. Click the empty part of the address bar to type or paste a path.</li>
+<li><strong>Largest files</strong> - the 1,000 largest files in the current folder and all of
+its subfolders, in one list.</li>
+<li><strong>Filter</strong> by name or extension.</li>
+<li><strong>Selection rectangle</strong> - drag over the list to select items. Hold Ctrl to
+toggle them, or Shift to add them to the selection.</li>
+<li><strong>Delete</strong> files and folders, to the Recycle Bin or permanently. The sizes are
+updated without a new scan.</li>
+</ul>
+<h2>Search</h2>
+<p>Find any file or folder by its name, type or extension. Open it with
+<strong>Ctrl+Shift+F</strong>, or with the <strong>Search</strong> tab.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/storage-explorer/screenshots/search.gif" alt="Search"></p>
+<ul>
+<li><strong>Location</strong> - type or paste a path, like <code>C:\Users</code> or <code>%TEMP%</code>, or choose
+from the list: the folder open in File Explorer, a drive, all drives (This PC),
+your user folder, Downloads, the last folders, or any other folder.</li>
+<li><strong>Navigation</strong> - Home shows the drives and folders to choose from. Back,
+Forward and Up open other locations, and Refresh reads the location again.</li>
+<li><strong>Without a search</strong> - you see what's in the folder. Double-click a subfolder to
+open it in the list.</li>
+<li><strong>Name</strong> - all of the words must be in the name, in any order. <code>*</code> and <code>?</code> are
+wildcards for the whole name, like <code>*.pdf</code> or <code>report*</code>.</li>
+<li><strong>Type</strong> - files, folders, documents, pictures, audio, video, archives, code
+or applications. Fills in the extensions of the type, which you can change.</li>
+<li><strong>Extensions</strong> - one or more, like <code>pdf, docx</code>.</li>
+<li><strong>Regex</strong> - off by default. Searches the name with a regular
+expression, ignoring case, like <code>^IMG_\d+\.jpe?g$</code>.</li>
+<li><strong>Results</strong> - name, folder, size, type and modified date. Click a column header
+to sort by it. Right-click to open, show in File Explorer, copy the path,
+analyze the storage of a folder, or see the properties.</li>
+<li><strong>Selection rectangle</strong> - drag over the list to select items, like in Storage.</li>
+</ul>
+<p>The location is read once when you choose it, without an index which has to be
+kept up to date. You see the progress meanwhile, and can cancel it. After that,
+searches in it and in its subfolders only take a moment. Press F5 to see files
+which were added or changed since.</p>
+<h2>Sidebar</h2>
+<ul>
+<li><strong>Folder tree</strong> - your drives and their folders, with the space they use. Click
+the arrow to expand a folder without opening it.</li>
+<li><strong>Click a folder</strong> to open it in the tab that's shown: to see what's in it in
+Storage, or to search in it in Search.</li>
+<li><strong>Right-click a folder</strong> to analyze its storage, search in it, open it in File
+Explorer, copy its path, see its properties or delete it.</li>
+<li>The sizes of folders show up once you analyze them. To count them in the
+background whenever you expand a folder, turn on <strong>Calculate sizes in the
+sidebar</strong> in the settings.</li>
+<li>The drive stays at the top while you scroll through its folders.</li>
+<li>Both tabs share the tree: it stays as it is when you switch to a tab without an
+open folder.</li>
+</ul>
+<h2>Table and grid</h2>
+<p>The lists of both tabs are shown as a table with details, or as a grid with large
+icons. Switch with the two buttons above the list; the choice is remembered.</p>
+<h2>App settings</h2>
+<p>The <strong>Settings</strong> button at the bottom of the sidebar opens them, and the back
+button next to the title closes them:</p>
+<ul>
+<li><strong>App theme</strong> - Auto (like Windows), Light or Dark.</li>
+<li><strong>Density</strong> - Normal, or Compact with smaller rows, like the compact view of
+File Explorer.</li>
+<li><strong>Open with</strong> - the tab of the shortcut you pressed, or the last used tab.</li>
+<li><strong>Hidden files and folders</strong> - show or hide them in the lists and in the tree.</li>
+<li><strong>Maximum search results</strong> - 20,000 by default, up to 200,000.</li>
+<li><strong>Folders to skip</strong> - the contents of folders with these names aren't searched,
+like <code>node_modules, .git</code>.</li>
+<li><strong>Analyze drives when they open</strong> - off by default.</li>
+<li><strong>Calculate sizes in the sidebar</strong> - count the sizes of folders when you expand
+a drive or a folder in the sidebar. Off by default.</li>
+<li><strong>Confirm before deleting</strong> - on by default. Deleting permanently, or in the
+Windows folder, always asks.</li>
+</ul>
+<h2>Keys</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Search</th>
+<th>Storage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ctrl+Shift+F, Ctrl+Shift+P</td>
+<td>Open it from File Explorer</td>
+<td>Open it from File Explorer</td>
+</tr>
+<tr>
+<td>Enter, double-click</td>
+<td>Open the file or folder. Without a search, open the folder in the list</td>
+<td>Open the folder, or show the file in File Explorer</td>
+</tr>
+<tr>
+<td>Ctrl+Enter</td>
+<td>Show in File Explorer</td>
+<td></td>
+</tr>
+<tr>
+<td>Ctrl+C</td>
+<td>Copy the paths</td>
+<td></td>
+</tr>
+<tr>
+<td>Ctrl+F</td>
+<td>Go to the search box</td>
+<td>Filter</td>
+</tr>
+<tr>
+<td>Ctrl+L, Alt+D</td>
+<td>Go to the location box</td>
+<td>Enter a path in the address bar</td>
+</tr>
+<tr>
+<td>Enter, Alt+Down in the location box</td>
+<td>Open the path, show the list</td>
+<td></td>
+</tr>
+<tr>
+<td>F5</td>
+<td>Read the location again</td>
+<td>Read or scan the current folder again</td>
+</tr>
+<tr>
+<td>Alt+Left, mouse back button</td>
+<td>Go back</td>
+<td>Go back</td>
+</tr>
+<tr>
+<td>Alt+Right, mouse forward button</td>
+<td>Go forward</td>
+<td>Go forward</td>
+</tr>
+<tr>
+<td>Backspace, Alt+Up in the list</td>
+<td>Search in the parent folder</td>
+<td>Go to the parent folder</td>
+</tr>
+<tr>
+<td>Delete, Shift+Delete</td>
+<td></td>
+<td>Delete, delete permanently</td>
+</tr>
+</tbody>
+</table>
+<p>In the folder tree, the Right and Left arrow keys expand and collapse folders,
+Enter opens the folder and Delete deletes it.</p>
+<p>The shortcuts which open the window can be changed in the mod's settings in
+Windhawk.</p>
+<h2>Notes</h2>
+<ul>
+<li>At most 20,000 results are shown, unless you change that in the settings. All
+of them are counted.</li>
+<li><strong>Size on disk</strong> is the space a file really uses, so online-only OneDrive
+files count as 0.</li>
+<li>Files moved to the Recycle Bin use space until the Recycle Bin is emptied.</li>
+<li>File Explorer doesn't run as administrator, so some system folders can't be
+read. The status bar shows how many.</li>
+<li>Files with several hard links (mostly in <code>C:\Windows\WinSxS</code>) are counted once
+for each link, like in File Explorer's Properties window.</li>
+<li>Links to other folders (junctions and symbolic links) aren't followed, and
+aren't in the folder tree.</li>
+<li>On network drives, the folder tree only shows the sizes of folders which you
+analyzed, as counting them can take very long.</li>
+<li>Folders which were scanned before open with the sizes from then. Press F5 to
+scan them again.</li>
+<li>The list of files is kept in memory while the window is open (about 150 MB for
+1 million files and folders).</li>
+<li>The window runs in the File Explorer window it was opened from, and closes
+together with it.</li>
+<li>Drives, the Windows folder, Program Files and your user folder itself can't be
+deleted from the window.</li>
+</ul>
+<hr>
+<h3>Author</h3>
+<ul>
+<li><strong>Created and maintained by DanRotaru (<a href="https://github.com/DanRotaru">GitHub</a>).</strong></li>
+</ul>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Scheme Preservation 1.0]]></title>
+        <id>https://windhawk.net/mods/cursor-scheme-preservation#3c17d7a94ed7bd3db5d0774974ef93b01a88aea4</id>
+        <link href="https://windhawk.net/mods/cursor-scheme-preservation"/>
+        <updated>2026-12-19T19:04:49.000Z</updated>
+        <content type="html"><![CDATA[<h1>Cursor Scheme Preservation</h1>
+<p>In Windows 11, changing the mouse pointer <strong>Size</strong> slider under <strong>Settings &gt;
+Accessibility &gt; Mouse pointer and touch</strong> causes Windows to overwrite your
+active custom cursor scheme (<code>.cur</code> and <code>.ani</code> files selected in **Control Panel</p>
+<blockquote>
+<p>Mouse &gt; Pointers**) with default Ease of Access cursors, forcing you to
+reselect your scheme every time.</p>
+</blockquote>
+<p>This mod hooks <code>RegSetValueExW</code>, <code>RegSetKeyValueW</code>, and <code>SystemParametersInfoW</code>
+in <code>SystemSettings.exe</code>. When you change the pointer size while a custom cursor
+scheme is active, it intercepts and skips the registry overwrites to
+<code>HKCU\Control Panel\Cursors</code> (<code>(Default)</code>, <code>Scheme Source</code>, and cursor role
+paths) while allowing <code>CursorBaseSize</code> and <code>SPI_SETCURSORS</code> to proceed—so
+your custom scheme stays untouched in the registry and reloads at the new size
+with zero flicker, while native pointer-style/color changes and themes continue
+to work normally.</p>
+<h2>Before</h2>
+<p><img src="https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/before.gif" alt="Before"></p>
+<h2>After</h2>
+<p><img src="https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/after.gif" alt="After"></p>
+]]></content>
+        <author>
+            <name>wdhairyaa</name>
+            <uri>https://github.com/wdhairyaa</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.4]]></title>
         <id>https://windhawk.net/mods/taskbar-thumbnail-stats#dae2366ff282cc0e7d617e291bb0ff0185ef6598</id>
@@ -518,107 +951,6 @@ or Image File Execution Options (<code>AppVerifier</code>) registry modification
         <author>
             <name>Anqarium</name>
             <uri>https://github.com/Anqarium</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Independent taskbar per monitor 1.7.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-independent-per-monitor#36e803c970976029db42a7f32d386fa38ac19247</id>
-        <link href="https://windhawk.net/mods/taskbar-independent-per-monitor"/>
-        <updated>2026-12-18T06:00:41.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>With the <em>Slide</em> animation on, a pin on a secondary taskbar no longer disappears after closing the
-app's window there.</li>
-<li>Removed the temporary workaround for #7900 (fixed in <em>Disable grouping on the taskbar</em> 1.3.13).
-The readme now asks for that version or later.</li>
-<li><em>Always on all taskbars</em> now also works for UWP apps (e.g. Settings) that were minimized or suspended.</li>
-<li>Tested on Windows 11 ARM64, the readme now lists it.</li>
-<li>Jump list: <em>Pin to taskbar</em> and <em>Unpin from taskbar</em> on one taskbar also work when clicked slowly.
-Unpinning from the Start menu right after closing a jump list now works normally.</li>
-</ul>
-]]></content>
-        <author>
-            <name>2ndSky95</name>
-            <uri>https://github.com/2ndSky95</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Endless Desktop 2.1.0]]></title>
-        <id>https://windhawk.net/mods/adaptive-windows#4e6b2f76bbd75d38c8123c315fbcfd4dacf8f95d</id>
-        <link href="https://windhawk.net/mods/adaptive-windows"/>
-        <updated>2026-12-18T06:00:36.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Arrangements: save up to three window arrangements and bring them back later with a hotkey or from the tray menu. Windows are matched by their program.</li>
-<li>Presentation mode (Win+Ctrl+Alt+P or the tray menu): the endless desktop stays still while sharing the screen.</li>
-<li>New option to keep small windows (like Blip or mini players) floating instead of in the grid.</li>
-<li>New option to let an app's secondary (owned) windows join the grid (<a href="https://github.com/brideinflame-rgb/Endless-desktop/issues/3">#3</a>).</li>
-<li>The mouse gesture key can now be Alt, Win or Ctrl+Alt.</li>
-<li>With &quot;Zoom out when changing segments&quot; off, the Win+Ctrl+Alt+arrow shortcuts slide the desktop just like Shift + mouse wheel.</li>
-<li>With &quot;a window's edge&quot; stops, the view no longer rests with a sliver of a window at the other side of the screen: it picks a clean stop, or the last window in view widens a little to fill the screen.</li>
-<li>After waking from sleep or a monitor change, windows of the endless desktop are put back in place.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Translucent Menus 1.4.0]]></title>
-        <id>https://windhawk.net/mods/explorer-translucent-menus#0be6894bc141a085f00b96fd17ac178ebadb6a3e</id>
-        <link href="https://windhawk.net/mods/explorer-translucent-menus"/>
-        <updated>2026-12-17T20:01:54.000Z</updated>
-        <content type="html"><![CDATA[<h3>Added</h3>
-<ul>
-<li>Hot-reloading for appearance &amp; behavior settings: Changes to colors, tint opacity, non-Native materials, hover highlight style/geometry, click fade mode &amp; duration, corner style, border settings, icon repair, and individual tooltip toggles now apply immediately without reloading the mod; full reload is only requested when hook or subclass topology changes.</li>
-<li>Status bar view button tooltips (styleStatusBarTooltips): Enabled by default; styles the Details and Large thumbnails button tooltips in File Explorer's status bar (including unthemed DirectUI tooltips).</li>
-<li>Expanded corner styles (cornerStyle): Replaced roundedCorners with none (DWMWCP_DONOTROUND), small (DWMWCP_ROUNDSMALL, default), and round (DWMWCP_ROUND). Tooltips and InfoTips stay capped at DWMWCP_ROUNDSMALL when rounding is enabled, and DWMWA_WINDOW_CORNER_PREFERENCE is protected from late Shell/UxTheme overwrites.</li>
-<li>System accent hover highlight: Added accent support to hoverHighlight.highlightColor to follow the Windows accent color.</li>
-<li>Custom DWM border color (borderColor): Preserved hideMenuBorder (default true) for backward compatibility and added borderColor (native, accent, or #RRGGBB) when borders are shown, suppressing inner GDI/UxTheme outlines to avoid double borders.</li>
-<li>Configurable click fade duration: Added hoverHighlight.selectionFadeDuration (50–2000 ms, default 350 ms) for the Recreate fade animation mode.</li>
-<li>Classic Win32/UAH highlight margin alignment: Added hoverHighlight.alignUahHighlight (enabled by default) to expand hover highlights horizontally to the full item row on native Win32 menus such as the title bar menu.</li>
-<li>Simplified Chinese (zh-CN) localization: Added Chinese translations for all settings while keeping Windows material names and Tooltip untranslated.</li>
-</ul>
-<h3>Performance</h3>
-<ul>
-<li>Optimized DrawHighlight hot path: Extracted FillHighlightBits() to skip exterior margins and bulk-fill solid interior spans without per-pixel sqrt, and eliminated per-hover backup DIB allocations.</li>
-<li>Lifecycle &amp; rendering hardening: Tightened CreateWindowExW fast-path filtering and top-level tooltip attachment checks for safe unload, scoped FillRect tooltip clearing strictly to unthemed tooltips with valid brushes, added degenerate-rect guards for status bar detection, and cached per-popup corner/border attributes against mid-popup hot-reload tearing.</li>
-</ul>
-<h3>Upgrade Notes</h3>
-<ul>
-<li>roundedCorners was replaced by cornerStyle (default small). If you previously disabled rounded corners, set Corner style to Square (DWMWCP_DONOTROUND).</li>
-<li>hideMenuBorder is preserved so existing border preferences carry over automatically; disable Hide menu border to use Menu border color.</li>
-</ul>
-]]></content>
-        <author>
-            <name>alkali210</name>
-            <uri>https://github.com/alkali210</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Mac OS 27 Finder Bar 1.3.0]]></title>
-        <id>https://windhawk.net/mods/mac-os-27-finder-bar#b281c15b9f2dc158f2d30aa6de5576f80ff76131</id>
-        <link href="https://windhawk.net/mods/mac-os-27-finder-bar"/>
-        <updated>2026-12-17T19:00:33.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Controls menu: when the app in front is playing music or video, a Controls menu joins its menus with play/pause, stop, next, previous, the app's own volume, shuffle and repeat.</li>
-<li>Live Activities (optional, as in macOS 27.3): what's playing and a running timer become compact ovals to the left of the icons.</li>
-<li>Desktops (optional): one dot per virtual desktop; click to switch, mouse wheel to move between them, right-click to create or close one. They can be pinned to the center of the bar, with the notice pills flowing out of them.</li>
-<li>Tray as a list: each app in a row with its name; the arrow or a right-click opens the app's own menu.</li>
-<li>About This PC: a glass window with the computer's name, Windows edition and version, processor, memory, graphics, system disk and user.</li>
-<li>Notification buttons: when a notification has buttons, click its pill to see and use them.</li>
-<li>System Monitor (optional): CPU and memory use on the bar, with details on click.</li>
-<li>Win+N and Win+A (optional) can open the bar's notifications and Control Center instead of Windows' own.</li>
-<li>More frosted glass: the &quot;Clear ↔ frosted&quot; and &quot;Background blur&quot; sliders go much further at the right end, and a &quot;Sequoia look&quot; button applies it in one click (idea from ckillerz).</li>
-<li>Russian translation.</li>
-<li>Hide in full screen works with the handle, hiding the handle too; new delays before the bar shows and hides when hidden by a maximized window.</li>
-<li>The Restart, Shut Down and Sign Out box fades in and out; About This PC and What's New close on a click outside.</li>
-<li>With the handle and &quot;Window color&quot;, the bar only takes a maximized window's color.</li>
-<li>A click on a notice pill with no action closes it; the brightness pill also shows for the laptop's brightness keys.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Thiago Silva</name>
-            <uri>https://github.com/brideinflame-rgb</uri>
         </author>
     </entry>
 </feed>

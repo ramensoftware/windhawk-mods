@@ -3,7 +3,7 @@
 // @name            Fast Wallpaper Switcher
 // @description     Browse your pictures, videos, Wallpaper Engine and Wallhaven wallpapers in an animated picker with 14 layouts, and switch with 14 transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.
 // @homepage        https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets
-// @version         1.3.0
+// @version         1.3.5
 // @author          sarthakaksh
 // @github          https://github.com/sarthakaksh
 // @include         windhawk.exe
@@ -134,6 +134,41 @@ and an empty field means off. If one doesn't work,
 another program (komorebi's whkd, for example) is already using it. Check the
 mod's log.
 
+## ⏱️ Auto change
+
+Set **Auto change - every (minutes)** in the settings to change the wallpaper
+by itself. 0 means off (the default). It waits while the PC is locked or an
+app is full screen. With "Same source as the hotkeys" it follows the last
+source you used (pictures, Wallpaper Engine or Wallhaven); otherwise it
+steps through your wallpaper folder. In Wallhaven mode this connects to
+wallhaven.cc every N minutes (see Network use and privacy).
+
+## ⭐ Favorites from everywhere
+
+Turn on **Favorites from everywhere** in the settings. Then `Q` in the picker
+shows your starred wallpapers from all saved folders and from Wallpaper Engine
+together in one list. Press `Q` again to go back. Each wallpaper keeps its own
+transition (Images or Wallpaper Engine), and `V` still stars / unstars.
+Search is not available in this list. Wallhaven downloads are not included.
+With the setting off, `Q` works as before (current folder only).
+
+## 🔍 Sharper Radial fan
+
+Turn on **Radial fan - high quality pictures** in the settings if the big
+wedges of the Radial fan look soft. It loads larger pictures (up to
+2560x1440), so it uses more memory. It is off by default. Small source pictures
+(like some Wallpaper Engine previews) can't get sharper than the file itself:
+use `C` in the picker to set a custom high-resolution thumbnail for those.
+
+## 🙈 Hiding picker styles
+
+Don't use some of the 14 picker styles? List them in **Hide picker styles** in
+the settings (for example `fan, deck, tunnel`). `S` and `H` (and their Shift
+versions) then skip them. Normal styles are strip, fan, slant, cards,
+coverflow, deck, flow, liquid and orbit. Full-screen styles are hex, spiral,
+fisheye, tunnel and radial. Empty means nothing is hidden. If you hide every
+style of one group, that group ignores the setting.
+
 ## 🎬 Video wallpapers
 
 Put `.mp4`, `.m4v`, `.mov`, `.wmv` or `.webm` files in your wallpaper folder.
@@ -218,7 +253,9 @@ Next / previous / random hotkeys step through the loaded results in this mode.
 API key is set in the settings. Clear the key to turn it off completely. It
 connects when you press `W`, `R`, `B` or `Enter` in the picker, when you open
 the picker while Wallhaven is the remembered mode, when you use next /
-previous / random in this mode, when you change its settings, and once
+previous / random in this mode, every N minutes when Auto change is on
+with "Same source as the hotkeys" and Wallhaven was the last mode you used
+(no key press needed), when you change its settings, and once
 at start-up if Wallhaven was the mode you used last. The mod sends your API
 key and your search settings (categories, purity, sorting, search words,
 resolution, ratios, colour, page) to `wallhaven.cc`. Thumbnails and full
@@ -285,7 +322,9 @@ PowerShell one-liner:
   through Windows itself, the same as Settings > Personalization > Background.
   Windows saves it in your profile, so the last wallpaper stays after you
   disable or remove the mod (for a video wallpaper that is a still of it). It
-  also replaces a Slideshow or Windows Spotlight background. The mod keeps its caches
+  also replaces a Slideshow or Windows Spotlight background. With Auto change
+  on, this also happens by itself every N minutes, without any key press.
+  The mod keeps its caches
   (video stills, Wallhaven thumbnails) in its own Windhawk storage
   folder, which is removed with the mod. Outside it, the mod only
   writes your Wallhaven downloads, into the folder you chose. The caches are
@@ -297,7 +336,10 @@ PowerShell one-liner:
   mod is disabled. When you pick a picture or a video while Wallpaper Engine
   is running, the mod tells it to close its wallpaper on that monitor
   (`-control closeWallpaper`), including one you set in Wallpaper Engine
-  yourself. When Wallpaper Engine mode has no transition window (for example
+  yourself. With Auto change on, this also happens by itself every N
+  minutes, so it can close a Wallpaper Engine wallpaper you set yourself.
+  With "Same source as the hotkeys" in Wallpaper Engine mode, Auto change
+  sends `-control openWallpaper` instead. When Wallpaper Engine mode has no transition window (for example
   the transition is None and "reveal the live wallpaper" is off), the
   wallpaper's preview picture is set as the Windows wallpaper first, so a
   short flash shows the right picture. After the picker closes, if no window
@@ -360,7 +402,7 @@ Screenshots, sample wallpapers, subject cutouts and companion mods are all there
 - folder: ""
   $name: Wallpaper folder
   $description: Full path of the folder with your pictures. Leave empty to choose it from the picker (the first time it asks, or press F in it).
-- transition: ink
+- transition: circle
   $name: Transition
   $options:
   - fade: Fade
@@ -399,6 +441,9 @@ Screenshots, sample wallpapers, subject cutouts and companion mods are all there
   - breathe: Breathe (colour-first light breath)
   - random: Random (a different transition each time)
   - none: None (instant, no animation)
+- hideTransitions: ""
+  $name: Hide transitions
+  $description: "Names of transitions to leave out of the Random transition and the T key in the picker, separated by commas. Example: burn, glitch, dust. Names: fade, circle, slide, zoom, ink, slash, whip, glitch, hyperspace, burn, freeze, dust, anime, breathe, none, random. Empty = nothing hidden. If you hide all of them, the setting is ignored."
 - duration: 700
   $name: Transition length (ms)
   $description: 0 = no transition, the wallpaper just changes.
@@ -476,12 +521,34 @@ Screenshots, sample wallpapers, subject cutouts and companion mods are all there
   - fisheye: Fisheye grid (tidy grid, tiles swell near the mouse)
   - tunnel: Depth tunnel (frames on corridor walls, fly through)
   - radial: Radial fan (wedges fanning from the right edge, rotate to scroll)
+- hideStyles: ""
+  $name: Hide picker styles
+  $description: "Names of picker styles to skip when you press S / H (and Shift+S / Shift+H) in the picker, separated by commas. Example: fan, deck, tunnel. Normal styles: strip, fan, slant, cards, coverflow, deck, flow, liquid, orbit. Full-screen styles: hex, spiral, fisheye, tunnel, radial. Empty = nothing hidden. If you hide all styles of one group, that group ignores this setting."
+- sortBy: name
+  $name: Sort wallpapers by
+  $description: How the wallpapers are ordered in the picker, and for next / previous. Videos are sorted together with pictures.
+  $options:
+  - name: Name (natural order, 2 before 10)
+  - modified: Date modified
+  - created: Date created
+  - size: File size
+  - type: File type (extension)
+  - random: Random (a new shuffle each time the folder is listed)
+- sortOrder: asc
+  $name: Sort order
+  $description: Ascending = A to Z, oldest first, smallest first. Descending = Z to A, newest first, biggest first. Ignored for Random.
+  $options:
+  - asc: Ascending
+  - desc: Descending
 - ambient: false
   $name: Ambient backdrop
   $description: Full-screen picker styles show a blurred, darkened copy of the selected wallpaper behind them (cross-fades as you browse). Off = flat dark dim.
 - showHints: true
   $name: Show the key guide in the picker
   $description: "The line of key hints under the wallpaper name (browse, Enter, T transition, S style...). Turn off for a cleaner picker. The name and the position counter always stay."
+- favAllSources: false
+  $name: Favorites from everywhere
+  $description: "When on, pressing Q in the picker shows your starred wallpapers from ALL saved folders and from Wallpaper Engine together in one list. Off = Q only shows favorites of the current folder (Images mode)."
 - radLive: true
   $name: Radial fan - live previews (Wallpaper Engine)
   $description: "Wallpaper Engine wallpapers near the middle of the Radial fan play live. Video wallpapers play their real video, the others play their preview.gif. Off = still pictures."
@@ -494,6 +561,9 @@ Screenshots, sample wallpapers, subject cutouts and companion mods are all there
   $options:
   - custom: Custom thumbnail first (that wallpaper stays a still picture)
   - live: Live preview first (the video or gif plays, the custom thumbnail is only shown while it loads)
+- radHiQ: false
+  $name: Radial fan - high quality pictures
+  $description: "Loads sharper pictures for the big wedges of the Radial fan (up to 2560x1440). Uses more memory (roughly 50-100 MB more while the fan is open) and the first open can take a moment longer. Off = normal quality."
 - monitors: cursor
   $name: Monitors to change
   $options:
@@ -521,6 +591,19 @@ Screenshots, sample wallpapers, subject cutouts and companion mods are all there
   $name: Hotkey - previous picture
 - hotkeyRandom: ""
   $name: Hotkey - random picture
+- autoMinutes: 0
+  $name: Auto change - every (minutes)
+  $description: "Changes the wallpaper by itself every this many minutes (1 to 1440). 0 = off (default). It waits while the picker is open, a transition is running, the PC is locked or a full-screen app / game is running."
+- autoOrder: next
+  $name: Auto change - order
+  $options:
+  - next: In order (next picture)
+  - random: Random
+- autoSource: folder
+  $name: Auto change - source
+  $options:
+  - folder: Always the wallpaper folder (pictures and videos)
+  - current: Same source as the hotkeys (Wallpaper Engine / Wallhaven if that was the last mode)
 - weExe: ""
   $name: Wallpaper Engine executable
   $description: Full path of wallpaper64.exe (or wallpaper32.exe). Leave empty to auto-detect from Steam.
@@ -942,7 +1025,7 @@ struct WhConfig {
 
 struct Config {
     std::wstring folder;
-    int transition = 4;  // Ink
+    int transition = 1;  // Circle
     int weTransition = 12;  // Wallpaper Engine mode's own transition (12 = None)
     int pickerStyle = 0;  // 0 strip, 1 fan
     int durationMs = 700;
@@ -960,6 +1043,8 @@ struct Config {
     int monitors = 0;  // 0 cursor, 1 primary, 2 all
     bool ambient = true;
     bool showHints = true;
+    int sortBy = 0;  // 0 name, 1 modified, 2 created, 3 size, 4 type, 5 random
+    bool sortDesc = false;
     std::wstring hotkeys[4];
     std::wstring weExe;
     std::wstring weFolder;
@@ -970,6 +1055,11 @@ struct Config {
     bool radLive = true;
     int radLiveFps = 30;
     bool radCustomFirst = true;
+    bool radHiQ = false;
+    bool favAll = false;
+    int autoMinutes = 0;  // 0 = off
+    bool autoRandom = false;
+    bool autoFolderOnly = true;
     WhConfig wh;
 };
 Config g_cfg;  // (main thread only)
@@ -977,6 +1067,39 @@ Config g_cfg;  // (main thread only)
 // Each mode has its own transition: Wallpaper Engine mode or normal images.
 inline int& TransitionFor(bool we) {
     return we ? g_cfg.weTransition : g_cfg.transition;
+}
+
+// Transitions the user hid in the settings: skipped by Random and by T.
+bool g_transitionHidden[(int)Transition::Count] = {};
+
+// The next (or previous) transition that isn't hidden. If every one is
+// hidden, the current one stays.
+int NextTransition(int current, bool backwards) {
+    const int count = (int)Transition::Count;
+    int t = current;
+    for (int i = 0; i < count; i++) {
+        t = (t + (backwards ? count - 1 : 1)) % count;
+        if (!g_transitionHidden[t]) {
+            return t;
+        }
+    }
+    return current;
+}
+
+// Picker styles the user hid in the settings: skipped by S and H.
+bool g_styleHidden[(int)PickerStyle::Count] = {};
+
+// The next (or previous) style of a group (first .. first + count - 1) that
+// isn't hidden. If every one is hidden, the current one stays.
+int StepStyle(int from, int first, int count, bool backwards) {
+    int t = from;
+    for (int i = 0; i < count; i++) {
+        t = first + ((t - first + (backwards ? count - 1 : 1)) % count);
+        if (!g_styleHidden[t]) {
+            return t;
+        }
+    }
+    return from;
 }
 
 // Actions: the events' order, and the hotkeys' ids (+ 1).
@@ -1250,7 +1373,7 @@ void LoadConfig() {
                            : t == L"random" ? 15
                            : t == L"none" ? 12
                            : t == L"circle" ? 1
-                                            : 4;  // default: Ink
+                                            : 1;  // default: Circle
     }
     const int storedWe = UserGetInt(L"pickedWeTransition", -1);
     if (storedWe >= 0 && storedWe < (int)Transition::Count) {
@@ -1307,6 +1430,96 @@ void LoadConfig() {
     g_cfg.dustMs = std::clamp(Wh_GetIntSetting(L"dustDuration"), 300, 10000);
     g_cfg.animeMs = std::clamp(Wh_GetIntSetting(L"animeDuration"), 300, 10000);
     g_cfg.breatheMs = std::clamp(Wh_GetIntSetting(L"breatheDuration"), 300, 10000);
+    {
+        static const struct {
+            PCWSTR key;
+            int id;
+        } kHideMap[] = {
+            {L"fade", (int)Transition::Fade},
+            {L"circle", (int)Transition::Circle},
+            {L"slide", (int)Transition::Slide},
+            {L"zoom", (int)Transition::Zoom},
+            {L"ink", (int)Transition::Ink},
+            {L"slash", (int)Transition::Slash},
+            {L"whip", (int)Transition::Whip},
+            {L"glitch", (int)Transition::Glitch},
+            {L"warp", (int)Transition::Warp},
+            {L"hyperspace", (int)Transition::Warp},
+            {L"burn", (int)Transition::Burn},
+            {L"freeze", (int)Transition::Freeze},
+            {L"dust", (int)Transition::Dust},
+            {L"anime", (int)Transition::Anime},
+            {L"breathe", (int)Transition::Breathe},
+            {L"none", (int)Transition::None},
+            {L"random", (int)Transition::Random},
+        };
+        for (bool& h : g_transitionHidden) {
+            h = false;
+        }
+        // Split the text at commas, semicolons and spaces; names are not
+        // case sensitive and unknown words are ignored.
+        const std::wstring list = GetSettingString(L"hideTransitions");
+        size_t pos = 0;
+        while (pos <= list.size()) {
+            size_t end = list.find_first_of(L",; \t", pos);
+            if (end == std::wstring::npos) {
+                end = list.size();
+            }
+            std::wstring word = list.substr(pos, end - pos);
+            pos = end + 1;
+            for (auto& ch : word) {
+                ch = (wchar_t)towlower(ch);
+            }
+            for (const auto& e : kHideMap) {
+                if (word == e.key) {
+                    g_transitionHidden[e.id] = true;
+                }
+            }
+        }
+    }
+    {
+        static const struct {
+            PCWSTR key;
+            int id;
+        } kStyleHideMap[] = {
+            {L"strip", (int)PickerStyle::Strip},
+            {L"fan", (int)PickerStyle::Fan},
+            {L"slant", (int)PickerStyle::Slant},
+            {L"cards", (int)PickerStyle::Cards},
+            {L"coverflow", (int)PickerStyle::Coverflow},
+            {L"deck", (int)PickerStyle::Deck},
+            {L"flow", (int)PickerStyle::Flow},
+            {L"liquid", (int)PickerStyle::Liquid},
+            {L"orbit", (int)PickerStyle::Orbit},
+            {L"hex", (int)PickerStyle::Hex},
+            {L"hexagons", (int)PickerStyle::Hex},
+            {L"spiral", (int)PickerStyle::Spiral},
+            {L"fisheye", (int)PickerStyle::Fisheye},
+            {L"tunnel", (int)PickerStyle::Tunnel},
+            {L"radial", (int)PickerStyle::Radial},
+        };
+        for (bool& h : g_styleHidden) {
+            h = false;
+        }
+        const std::wstring styleList = GetSettingString(L"hideStyles");
+        size_t spos = 0;
+        while (spos <= styleList.size()) {
+            size_t send = styleList.find_first_of(L",; \t", spos);
+            if (send == std::wstring::npos) {
+                send = styleList.size();
+            }
+            std::wstring word = styleList.substr(spos, send - spos);
+            spos = send + 1;
+            for (auto& ch : word) {
+                ch = (wchar_t)towlower(ch);
+            }
+            for (const auto& e : kStyleHideMap) {
+                if (word == e.key) {
+                    g_styleHidden[e.id] = true;
+                }
+            }
+        }
+    }
     g_whipLight = GetSettingString(L"whipBackdrop") == L"beige" ? 1 : 0;
     g_whipSpin = std::clamp(
         (_wtoi(GetSettingString(L"whipSpin").c_str()) + 90) / 180, 1, 8);
@@ -1317,6 +1530,16 @@ void LoadConfig() {
     g_cfg.monitors = m == L"primary" ? 1 : m == L"all" ? 2 : 0;
     g_cfg.ambient = Wh_GetIntSetting(L"ambient") != 0;
     g_cfg.showHints = Wh_GetIntSetting(L"showHints") != 0;
+    {
+        const std::wstring sb = GetSettingString(L"sortBy");
+        g_cfg.sortBy = sb == L"modified"  ? 1
+                       : sb == L"created" ? 2
+                       : sb == L"size"    ? 3
+                       : sb == L"type"    ? 4
+                       : sb == L"random"  ? 5
+                                          : 0;
+        g_cfg.sortDesc = GetSettingString(L"sortOrder") == L"desc";
+    }
     g_cfg.hotkeys[ActionPicker] = GetSettingString(L"hotkeyPicker");
     g_cfg.hotkeys[ActionNext] = GetSettingString(L"hotkeyNext");
     g_cfg.hotkeys[ActionPrev] = GetSettingString(L"hotkeyPrev");
@@ -1332,6 +1555,11 @@ void LoadConfig() {
     g_cfg.radLive = Wh_GetIntSetting(L"radLive") != 0;
     g_cfg.radLiveFps = std::clamp(Wh_GetIntSetting(L"radLiveFps"), 10, 60);
     g_cfg.radCustomFirst = GetSettingString(L"radLivePriority") != L"live";
+    g_cfg.radHiQ = Wh_GetIntSetting(L"radHiQ") != 0;
+    g_cfg.favAll = Wh_GetIntSetting(L"favAllSources") != 0;
+    g_cfg.autoMinutes = std::clamp(Wh_GetIntSetting(L"autoMinutes"), 0, 1440);
+    g_cfg.autoRandom = GetSettingString(L"autoOrder") == L"random";
+    g_cfg.autoFolderOnly = GetSettingString(L"autoSource") != L"current";
     // Flash fix: how long the finished picture covers the desktop.
     g_holdMs = std::clamp(Wh_GetIntSetting(L"holdMs"), 200, 10000);
     g_holdPerMB = std::clamp(Wh_GetIntSetting(L"holdPerMB"), 0, 1000);
@@ -1405,6 +1633,14 @@ void LoadConfig() {
 // ---------------------------------------------------------------------------
 // The pictures in a folder, sorted as Explorer sorts them
 // ---------------------------------------------------------------------------
+
+struct WpSortInfo {
+    std::wstring path;
+    std::wstring ext;
+    FILETIME modified{};
+    FILETIME created{};
+    unsigned long long size = 0;
+};
 
 std::vector<std::wstring> ListWallpapersUncached(const std::wstring& folder);
 
@@ -1495,6 +1731,7 @@ std::vector<std::wstring> ListWallpapers(const std::wstring& folder) {
 
 std::vector<std::wstring> ListWallpapersUncached(const std::wstring& folder) {
     std::vector<std::wstring> paths;
+    std::vector<WpSortInfo> infos;
     if (folder.empty()) {
         return paths;
     }
@@ -1530,14 +1767,51 @@ std::vector<std::wstring> ListWallpapersUncached(const std::wstring& folder) {
             }
         }
         if (match) {
-            paths.push_back(base + data.cFileName);
+            WpSortInfo info;
+            info.path = base + data.cFileName;
+            info.ext = extension ? extension : L"";
+            info.modified = data.ftLastWriteTime;
+            info.created = data.ftCreationTime;
+            info.size = ((unsigned long long)data.nFileSizeHigh << 32) |
+                        data.nFileSizeLow;
+            infos.push_back(std::move(info));
         }
-    } while (paths.size() < kWallpaperMax && FindNextFile(find, &data));
+    } while (infos.size() < kWallpaperMax && FindNextFile(find, &data));
     FindClose(find);
-    std::sort(paths.begin(), paths.end(),
-              [](const std::wstring& a, const std::wstring& b) {
-                  return StrCmpLogicalW(a.c_str(), b.c_str()) < 0;
-              });
+
+    if (g_cfg.sortBy == 5) {
+        static std::mt19937 shuffleRng{std::random_device{}()};
+        std::shuffle(infos.begin(), infos.end(), shuffleRng);
+    } else {
+        const int by = g_cfg.sortBy;
+        const bool desc = g_cfg.sortDesc;
+        std::sort(infos.begin(), infos.end(),
+                  [by, desc](const WpSortInfo& a, const WpSortInfo& b) {
+                      int r = 0;
+                      switch (by) {
+                          case 1:
+                              r = CompareFileTime(&a.modified, &b.modified);
+                              break;
+                          case 2:
+                              r = CompareFileTime(&a.created, &b.created);
+                              break;
+                          case 3:
+                              r = a.size < b.size ? -1 : a.size > b.size ? 1 : 0;
+                              break;
+                          case 4:
+                              r = _wcsicmp(a.ext.c_str(), b.ext.c_str());
+                              break;
+                      }
+                      if (r == 0) {  // ties (and "Name") use natural order
+                          r = StrCmpLogicalW(a.path.c_str(), b.path.c_str());
+                      }
+                      return desc ? r > 0 : r < 0;
+                  });
+    }
+    paths.reserve(infos.size());
+    for (WpSortInfo& info : infos) {
+        paths.push_back(std::move(info.path));
+    }
     return paths;
 }
 
@@ -4619,13 +4893,21 @@ void VwShutdown() {
 // ---------------------------------------------------------------------------
 
 // What part of the scaled picture is shown (and so how big it is on the
-// monitor): cut to the monitor if bigger, whole if smaller.
-WICRect WallpaperCut(UINT scaledWidth, UINT scaledHeight, SIZE size) {
+// monitor): cut to the monitor if bigger, whole if smaller. Horizontally the
+// cut is in the middle. For a filling picture ("Fill" / "Span") Windows keeps
+// a third of the cut height above and two thirds below (measured on
+// Windows 11), so the crop must do the same or the transition picture sits
+// higher than the real wallpaper.
+WICRect WallpaperCut(UINT scaledWidth,
+                     UINT scaledHeight,
+                     SIZE size,
+                     DESKTOP_WALLPAPER_POSITION position) {
     const UINT w = std::min<UINT>(scaledWidth, (UINT)size.cx);
     const UINT h = std::min<UINT>(scaledHeight, (UINT)size.cy);
+    const bool fills = position == DWPOS_FILL || position == DWPOS_SPAN;
     WICRect rect;
     rect.X = (INT)((scaledWidth - w) / 2);
-    rect.Y = (INT)((scaledHeight - h) / 2);
+    rect.Y = (INT)std::lround((scaledHeight - h) / (fills ? 3.0 : 2.0));
     rect.Width = (INT)w;
     rect.Height = (INT)h;
     return rect;
@@ -4721,7 +5003,8 @@ ComPtr<IWICBitmapSource> LoadWallpaperPicture(
                 std::max<UINT>(size.cy, (UINT)std::ceil(height * fill));
             break;
     }
-    const WICRect crop = WallpaperCut(scaledWidth, scaledHeight, size);
+    const WICRect crop =
+        WallpaperCut(scaledWidth, scaledHeight, size, position);
     const UINT shownWidth = crop.Width;
     const UINT shownHeight = crop.Height;
     ComPtr<IWICBitmapScaler> scaler;
@@ -9597,6 +9880,26 @@ static bool ZIsAbove(HWND a, HWND b) {
     return false;
 }
 
+// The highest window of the desktop layer: Progman, or (Windows 10 layout) a
+// visible top-level WorkerW that paints the wallpaper / holds the icons.
+static HWND FindDesktopTop() {
+    HWND progman = FindWindow(L"Progman", nullptr);
+    if (!progman) {
+        return nullptr;
+    }
+    for (HWND w = GetTopWindow(nullptr); w; w = GetWindow(w, GW_HWNDNEXT)) {
+        if (w == progman) {
+            return progman;
+        }
+        wchar_t cls[16] = {};
+        GetClassName(w, cls, ARRAYSIZE(cls));
+        if (wcscmp(cls, L"WorkerW") == 0 && IsWindowVisible(w)) {
+            return w;
+        }
+    }
+    return progman;
+}
+
 // Puts `window` directly above the clock widget and the bar, but still under
 // normal app windows. Safe to call every few frames: it does nothing if the
 // position is already right.
@@ -9622,7 +9925,17 @@ static void PlaceTransitionBase(HWND window, bool coverWidgets = true) {
     if (clock && (!IsWindowVisible(clock) || isTopmost(clock))) {
         clock = nullptr;
     }
-    HWND target = clock ? clock : progman;  // no clock: just above the desktop
+    // A clock that is below the desktop layer can't be used as the anchor.
+    if (clock) {
+        HWND top = FindDesktopTop();
+        if (top && ZIsAbove(top, clock)) {
+            clock = nullptr;
+        }
+    }
+    // No clock: just above the whole desktop layer (on Windows 10 that can be
+    // a WorkerW sitting above Progman, which is what paints the wallpaper).
+    HWND desktopTop = FindDesktopTop();
+    HWND target = clock ? clock : (desktopTop ? desktopTop : progman);
 
     HWND prev = GetWindow(target, GW_HWNDPREV);
     if (prev == window) {
@@ -10927,10 +11240,26 @@ void ApplyWallpaper(const std::wstring& pathIn,
         // Any real transition except None, never the same one twice in a row.
         static std::mt19937 randRng{std::random_device{}()};
         static int lastRandom = -1;
-        int pick;
-        do {
-            pick = (int)(randRng() % (unsigned)Transition::Random);
-        } while (pick == (int)Transition::None || pick == lastRandom);
+        // Everything except None, Random and the ones hidden in the settings
+        // (if the user hid all of them, hiding is ignored).
+        std::vector<int> pool;
+        for (int t = 0; t < (int)Transition::Random; t++) {
+            if (t != (int)Transition::None && !g_transitionHidden[t]) {
+                pool.push_back(t);
+            }
+        }
+        if (pool.empty()) {
+            for (int t = 0; t < (int)Transition::Random; t++) {
+                if (t != (int)Transition::None) {
+                    pool.push_back(t);
+                }
+            }
+        }
+        int pick = pool[randRng() % pool.size()];
+        // Never the same one twice in a row (when there is a choice).
+        while (pool.size() > 1 && pick == lastRandom) {
+            pick = pool[randRng() % pool.size()];
+        }
         lastRandom = pick;
         chosen = pick;
         // Subject transitions use the cutout remembered for this wallpaper.
@@ -11125,6 +11454,7 @@ struct CarouselState {
     bool we = false;                  // this list is Wallpaper Engine's
     std::vector<std::wstring> names;  // WE: titles
     std::vector<std::wstring> jsons;  // WE: project.json paths
+    bool mixed = false;               // combined favorites list (jsons[i] empty = image)
     bool wh = false;                  // this list is Wallhaven's (titles are in `names`)
     std::vector<WhItem> whItems;      // Wallhaven: the pictures
     bool whGallery = false;           // Wallhaven: showing the downloaded pictures
@@ -11269,9 +11599,34 @@ struct CarouselState {
     float radHub = 0;
     SIZE radThumb{};
     ComPtr<IDWriteTextFormat> radBig, radSmall;
+    // Search box (Images / Wallpaper Engine).
+    bool searching = false;
+    D2D1_RECT_F searchRect{};
 };
 
 CarouselState g_car;
+
+// ---- Search (main thread only) ----
+std::wstring g_searchQuery;
+bool g_searchNoMatch = false;
+bool g_searchReload = false;
+
+// Every word of the query must be inside the name (not case sensitive).
+bool SearchMatch(const std::wstring& name) {
+    size_t pos = 0;
+    while (pos < g_searchQuery.size()) {
+        size_t end = g_searchQuery.find(L' ', pos);
+        if (end == std::wstring::npos) {
+            end = g_searchQuery.size();
+        }
+        const std::wstring word = g_searchQuery.substr(pos, end - pos);
+        pos = end + 1;
+        if (!word.empty() && !StrStrIW(name.c_str(), word.c_str())) {
+            return false;
+        }
+    }
+    return true;
+}
 
 bool WhPickerShowsOnlineBatch() {
     return g_car.hwnd && g_car.wh && !g_car.whGallery;
@@ -11340,6 +11695,8 @@ std::wstring CarName(int index, bool withExt) {
     const CarouselState& C = g_car;
     if (index < 0 || index >= CarCount()) return L"";
     if ((C.we || C.wh) && index < (int)C.names.size()) return C.names[index];
+    if (C.mixed && index < (int)C.names.size() && !C.names[index].empty())
+        return C.names[index];
     std::wstring n = PathFindFileName(C.paths[index].c_str());
     if (!withExt) {
         const size_t dot = n.find_last_of(L'.');
@@ -11367,6 +11724,9 @@ std::wstring CarModeName() {
         }
         return s;
     }
+    if (C.mixed) {
+        return L"Favorites (all folders + Wallpaper Engine)";
+    }
     return C.we ? L"Wallpaper Engine"
                 : (g_favOnly ? L"Images (favorites)" : L"Images");
 }
@@ -11379,7 +11739,8 @@ std::wstring CarFavPath(int index) {
     if (index < 0 || index >= CarCount()) {
         return L"";
     }
-    if (C.we && index < (int)C.jsons.size()) {
+    if ((C.we || C.mixed) && index < (int)C.jsons.size() &&
+        !C.jsons[index].empty()) {
         return C.jsons[index];
     }
     if (C.wh && index < (int)C.whItems.size()) {
@@ -11533,7 +11894,22 @@ void CarVideoMark(ID2D1DCRenderTarget* target,
 }
 
 // The transition of the mode the picker is showing now.
-int& CarTransition() { return TransitionFor(g_car.we); }
+// In the combined favorites list, an item with a project.json is a
+// Wallpaper Engine one.
+bool CarItemIsWe(int index) {
+    const CarouselState& C = g_car;
+    if (C.we) {
+        return true;
+    }
+    const int n = CarCount();
+    if (!C.mixed || n <= 0) {
+        return false;
+    }
+    const int i = ((index % n) + n) % n;
+    return i < (int)C.jsons.size() && !C.jsons[i].empty();
+}
+
+int& CarTransition() { return TransitionFor(CarItemIsWe(g_car.target)); }
 
 // 0 band, 1 hexagons, 2 spiral, 3 fisheye grid, 4 tunnel.
 int CarMode() {
@@ -12039,7 +12415,7 @@ void HexSetup() {
     const float gridH = C.hexH + 2.5f * C.hexPitchY;
     C.hexTop = std::round(20 * C.scale);
     C.hexLabelY = C.hexTop + gridH + std::round(14 * C.scale);
-    C.hexBandH = std::ceil(C.hexLabelY + std::round(86 * C.scale));
+    C.hexBandH = std::ceil(C.hexLabelY + std::round(116 * C.scale));
     C.hexAmt.assign(CarCount(), 0.0f);
     C.hexShow.assign(CarCount(), 0.0f);
 
@@ -12498,7 +12874,7 @@ void FishSetup() {
     C.fxPosition = {C.monitor.left,
                     C.monitor.top + (LONG)((monitorH - height) / 2)};
     C.fishGap = std::round(10 * s);
-    const float labelH = std::round(92 * s);
+    const float labelH = std::round(122 * s);
     const float area = height - labelH - std::round(24 * s);
     const float sigma = kFishRadius * 0.5f;
     const float extra = (kFishPeak - 1.0f) * sigma * 2.5066f;  // extra tiles
@@ -12970,6 +13346,62 @@ void CarRequest() {
     }
 }
 
+// Small sharp-cornered search field under the key guide.
+void CarSearchBox(ID2D1DCRenderTarget* target,
+                  ID2D1SolidColorBrush* brush,
+                  float y,
+                  float alpha) {
+    CarouselState& C = g_car;
+    C.searchRect = {0, 0, 0, 0};
+    if (C.wh || !C.chipSmall || alpha <= 0.02f) {
+        return;
+    }
+    const float s = C.scale;
+    const bool typing = C.searching;
+    const bool active = typing || !g_searchQuery.empty();
+    if (!active) {
+        return;  // hidden until you press /
+    }
+    const bool placeholder = g_searchQuery.empty();
+    const bool caretOn = ((int)(NowSeconds() / 0.4)) % 2 == 0;
+    const std::wstring body =
+        placeholder ? std::wstring(L"type to search") : g_searchQuery;
+    std::wstring tail;
+    if (!g_searchQuery.empty()) {
+        tail = L"   \u00B7   " +
+               std::to_wstring(g_searchNoMatch ? 0 : CarCount());
+    }
+    const std::wstring sizing = body + (typing ? L"_" : L"") + tail;
+    const std::wstring shown =
+        body + (typing ? (caretOn ? L"_" : L" ") : L"") + tail;
+    const float maxW = C.size.cx * 0.5f;
+    ComPtr<IDWriteTextLayout> measure, layout;
+    if (FAILED(C.dwrite->CreateTextLayout(sizing.c_str(), (UINT32)sizing.size(),
+                                          C.chipSmall.Get(), maxW, 100.0f,
+                                          measure.GetAddressOf())) ||
+        FAILED(C.dwrite->CreateTextLayout(shown.c_str(), (UINT32)shown.size(),
+                                          C.chipSmall.Get(), maxW, 100.0f,
+                                          layout.GetAddressOf()))) {
+        return;
+    }
+    DWRITE_TEXT_METRICS mm{};
+    measure->GetMetrics(&mm);
+    const float padX = std::round(12 * s), padY = std::round(4 * s);
+    const float w = std::max(std::round(96 * s), mm.width + 2 * padX);
+    const float h = mm.height + 2 * padY;
+    const float x = std::round((C.size.cx - w) / 2);
+    const D2D1_RECT_F r{x, y, x + w, y + h};
+    brush->SetColor(D2D1::ColorF(0, 0, 0, 0.6f * alpha));
+    target->FillRoundedRectangle({r, h / 2, h / 2}, brush);
+    if (g_searchNoMatch) {
+        brush->SetColor(D2D1::ColorF(1.0f, 0.72f, 0.45f, 0.95f * alpha));
+    } else {
+        brush->SetColor(D2D1::ColorF(1, 1, 1, (placeholder ? 0.5f : 0.95f) * alpha));
+    }
+    target->DrawTextLayout({x + padX, y + padY}, layout.Get(), brush);
+    C.searchRect = r;
+}
+
 // Draws a pill with a line of text, centered; returns where it ends.
 float CarPill(ID2D1DCRenderTarget* target,
               ID2D1SolidColorBrush* brush,
@@ -12983,7 +13415,9 @@ float CarPill(ID2D1DCRenderTarget* target,
               float maxWidth) {
     CarouselState& C = g_car;
     // The key guide is the only pill drawn with the hint format.
-    if (format == C.hintFormat.Get() && !g_cfg.showHints) {
+    const bool isHint = format == C.hintFormat.Get();
+    if (isHint && !g_cfg.showHints) {
+        CarSearchBox(target, brush, y, std::min(1.0f, textAlpha / 0.7f));
         return y;
     }
     ComPtr<IDWriteTextLayout> layout;
@@ -13012,6 +13446,10 @@ float CarPill(ID2D1DCRenderTarget* target,
     target->FillRoundedRectangle({rect, radius, radius}, brush);
     brush->SetColor(D2D1::ColorF(1, 1, 1, textAlpha));
     target->DrawTextLayout({(C.size.cx - w) / 2, y + padY}, layout.Get(), brush);
+    if (isHint) {
+        CarSearchBox(target, brush, rect.bottom + std::round(6 * C.scale),
+                     std::min(1.0f, textAlpha / 0.7f));
+    }
     return rect.bottom;
 }
 
@@ -14035,7 +14473,13 @@ void CarSetMode(int mode) {
                   C.monitor.bottom - C.monitor.top - 1};
         C.position = {C.monitor.left, C.monitor.top};
         C.radHub = std::round(std::min(C.size.cx, C.size.cy) * 0.11f);
-        C.radThumb = {C.size.cx / 3, C.size.cy / 3};
+        if (g_cfg.radHiQ) {
+            // Sharp pictures for the big wedges (capped so 4K stays reasonable).
+            C.radThumb = {std::min<LONG>(C.size.cx, 2560),
+                          std::min<LONG>(C.size.cy, 1440)};
+        } else {
+            C.radThumb = {C.size.cx / 3, C.size.cy / 3};
+        }
         C.radScroll = C.target;
         C.radVel = 0;
         for (CarouselItem& it : C.items) {  // read again at the bigger size
@@ -17047,7 +17491,7 @@ void RadStartClose() {
     CarouselState& C = g_car;
     const int i = CarIndex(C.target);
     const std::wstring path = C.paths[i];
-    const std::wstring weJson = C.we && i < (int)C.jsons.size()
+    const std::wstring weJson = (C.we || C.mixed) && i < (int)C.jsons.size()
                                     ? C.jsons[i]
                                     : std::wstring();
     C.radClosing = true;
@@ -17093,7 +17537,7 @@ void CarApply(bool chooseSubject = false) {
     const int applyIndex = CarIndex(g_car.target);
     const std::wstring path = g_car.paths[applyIndex];
     const std::wstring weJson =
-        g_car.we && applyIndex < (int)g_car.jsons.size()
+        (g_car.we || g_car.mixed) && applyIndex < (int)g_car.jsons.size()
             ? g_car.jsons[applyIndex]
             : std::wstring();
     if (g_car.wh && applyIndex < (int)g_car.whItems.size()) {
@@ -17187,6 +17631,7 @@ void CarInstallWh(std::vector<WhItem> items, bool gallery, int start) {
     C.generation = ++g_carouselGeneration;
     C.we = false;
     C.wh = true;
+    C.mixed = false;
     C.whGallery = gallery;
     C.whItems = std::move(items);
     C.paths = std::move(paths);
@@ -17379,6 +17824,11 @@ void CarToggleMode(int only = -1) {
         return;
     }
     const int curMode = C.wh ? 2 : C.we ? 1 : 0;
+    if (only < 0) {  // W pressed by the user: leave the search
+        g_searchQuery.clear();
+        g_searchNoMatch = false;
+        C.searching = false;
+    }
     const int step = GetKeyState(VK_SHIFT) < 0 ? 2 : 1;  // Shift+W = back
     int cand[2] = {(curMode + step) % 3, (curMode + 2 * step) % 3};
     if (only < 0 && (g_whSwitchPending || g_weSwitchPending)) {
@@ -17426,9 +17876,17 @@ void CarToggleMode(int only = -1) {
                 continue;
             }
             for (const auto& it : list) {
+                if (!SearchMatch(it.title)) {
+                    continue;
+                }
                 paths.push_back(it.preview);
                 names.push_back(it.title);
                 jsons.push_back(it.json);
+            }
+            if (paths.empty()) {
+                g_searchNoMatch = true;
+                why = L"No match";
+                continue;
             }
             want = 1;
         } else if (m == 2) {
@@ -17468,6 +17926,25 @@ void CarToggleMode(int only = -1) {
                 why = L"No images in the folder";
                 continue;
             }
+            if (!g_searchQuery.empty()) {
+                std::vector<std::wstring> kept;
+                for (const auto& p : paths) {
+                    std::wstring n = PathFindFileName(p.c_str());
+                    const size_t dot = n.find_last_of(L'.');
+                    if (dot != std::wstring::npos && dot > 0) {
+                        n.resize(dot);
+                    }
+                    if (SearchMatch(n)) {
+                        kept.push_back(p);
+                    }
+                }
+                if (kept.empty()) {
+                    g_searchNoMatch = true;
+                    why = L"No match";
+                    continue;
+                }
+                paths = std::move(kept);
+            }
             want = 0;
         }
     }
@@ -17488,6 +17965,7 @@ void CarToggleMode(int only = -1) {
     C.generation = ++g_carouselGeneration;
     C.we = want == 1;
     C.wh = want == 2;
+    C.mixed = false;
     C.whGallery = false;
     C.whItems = std::move(whItems);
     C.paths = std::move(paths);
@@ -17514,7 +17992,7 @@ void CarToggleMode(int only = -1) {
         start = IndexOfPath(C.paths, SelectedPathFor(C.monitor));
         if (start < 0) start = IndexOfPath(C.paths, g_lastPath);
     }
-    C.target = std::max(0, start);
+    C.target = g_searchReload ? 0 : std::max(0, start);
     C.scroll = C.target;
     C.lqVel = 0;
 
@@ -17558,6 +18036,171 @@ void CarToggleMode(int only = -1) {
 // used. 1-9 jumps to one, the cross removes it from the list.
 // ---------------------------------------------------------------------------
 
+std::vector<std::wstring> FolderHistoryLoad();  // (defined further down)
+
+// Favorites from every saved folder + Wallpaper Engine, as one list.
+// The three vectors line up: for an image, name and json are empty; for a
+// Wallpaper Engine wallpaper, path = its preview, name = title, json =
+// project.json. Returns false (and touches nothing) if there are none.
+bool FavAllBuild(std::vector<std::wstring>* outPaths,
+                 std::vector<std::wstring>* outNames,
+                 std::vector<std::wstring>* outJsons) {
+    std::vector<std::wstring> paths, names, jsons;
+    std::unordered_map<std::wstring, bool> seen;
+    auto lower = [](std::wstring s) {
+        for (auto& ch : s) {
+            ch = (wchar_t)towlower(ch);
+        }
+        return s;
+    };
+
+    std::vector<std::wstring> folders = FolderHistoryLoad();
+    if (!g_cfg.folder.empty()) {
+        bool have = false;
+        for (const auto& f : folders) {
+            have = have || _wcsicmp(f.c_str(), g_cfg.folder.c_str()) == 0;
+        }
+        if (!have) {
+            folders.push_back(g_cfg.folder);
+        }
+    }
+    for (const auto& folder : folders) {
+        if (!PathFileExists(folder.c_str())) {
+            continue;
+        }
+        for (const auto& p : ListWallpapersUncached(folder)) {
+            if (!IsFavorite(p) || !seen.emplace(lower(p), true).second) {
+                continue;
+            }
+            paths.push_back(p);
+            names.push_back(L"");
+            jsons.push_back(L"");
+        }
+    }
+
+    WeRefreshIfStale();
+    std::vector<WeItem> we;
+    if (WeSnapshot(&we)) {
+        for (const auto& it : we) {
+            if (!IsFavorite(it.json) || !seen.emplace(lower(it.json), true).second) {
+                continue;
+            }
+            paths.push_back(it.preview);
+            names.push_back(it.title);
+            jsons.push_back(it.json);
+        }
+    }
+    if (paths.empty()) {
+        return false;
+    }
+    *outPaths = std::move(paths);
+    *outNames = std::move(names);
+    *outJsons = std::move(jsons);
+    return true;
+}
+
+// Puts the combined favorites list into the open picker without closing it.
+void CarInstallMixed(std::vector<std::wstring> paths,
+                     std::vector<std::wstring> names,
+                     std::vector<std::wstring> jsons) {
+    CarouselState& C = g_car;
+    if (!C.hwnd || paths.empty()) {
+        return;
+    }
+    g_searchQuery.clear();
+    g_searchNoMatch = false;
+    C.searching = false;
+    C.generation = ++g_carouselGeneration;
+    C.we = false;
+    C.wh = false;
+    C.whGallery = false;
+    C.mixed = true;
+    C.whItems.clear();
+    C.paths = std::move(paths);
+    C.names = std::move(names);
+    C.jsons = std::move(jsons);
+    C.items.assign(C.paths.size(), CarouselItem{});
+    C.infoIndex = -1;
+    for (auto& e : C.ambCache) {
+        e.bmp.Reset();
+        e.index = -1;
+    }
+    C.ambFrom = C.ambTo = -1;
+    C.ambDrawnTo = -2;
+    C.ambAlpha = -1;
+    C.wrap = CarCount() >= 9;
+
+    int start = IndexOfPath(C.paths, SelectedPathFor(C.monitor));
+    if (start < 0) {
+        start = WeCurrentIndex(C.jsons);
+    }
+    if (start < 0) {
+        start = IndexOfPath(C.paths, g_lastPath);
+    }
+    C.target = std::max(0, start);
+    C.scroll = C.target;
+    C.lqVel = 0;
+
+    HexSetup();
+    C.hexClock = 0;
+    C.hexDrag = C.hexDragMoved = false;
+    HexReveal(true);
+    if (C.spiral) {
+        SpiralSetup();
+        C.spScroll = C.target;
+        C.spVel = 0;
+        C.spClock = 0;
+    }
+    if (C.fish) {
+        FishSetup();
+        const double row = std::clamp(C.target / C.fishCols, 0, C.fishRows - 1);
+        C.fishScroll = C.fishScrollTarget = row;
+        C.fishVel = 0;
+        C.fishClock = 0;
+        C.fishFc = C.target % C.fishCols;
+        C.fishFr = C.target / C.fishCols;
+        C.fishFcV = C.fishFrV = 0;
+        C.fishDrag = C.fishDragMoved = false;
+    }
+    if (C.tun) {
+        TunnelSetup();
+        C.tunScroll = C.target;
+        C.tunVel = 0;
+        C.tunClock = 0;
+    }
+    C.openStart = NowSeconds();  // a short fade-in
+    C.openLen = 0.18;
+    CarRequest();
+    CarKick();
+}
+
+// Q with the "Favorites from everywhere" setting on.
+void CarToggleFavAll() {
+    CarouselState& C = g_car;
+    if (C.mixed) {
+        g_favOnly = false;
+        UserSetInt(L"favOnly", 0);
+        SetSwitchNote(L"All wallpapers", 2.0);
+        CarToggleMode(0);
+        return;
+    }
+    std::vector<std::wstring> paths, names, jsons;
+    if (!FavAllBuild(&paths, &names, &jsons)) {
+        SetSwitchNote(L"No favorites yet  \u00B7  press V on a wallpaper", 3.0);
+        CarKick();
+        return;
+    }
+    g_favOnly = true;
+    UserSetInt(L"favOnly", 1);
+    g_weMode = false;
+    g_whMode = false;
+    g_weSwitchPending = false;
+    g_whSwitchPending = false;
+    UserSetInt(L"pickedWeMode", 0);
+    CarInstallMixed(std::move(paths), std::move(names), std::move(jsons));
+    SetSwitchNote(L"Favorites from all folders + Wallpaper Engine", 2.5);
+}
+
 // V: star / unstar the selected wallpaper.
 void CarToggleFavorite() {
     CarouselState& C = g_car;
@@ -17580,6 +18223,10 @@ void CarToggleFavorite() {
 void CarToggleFavOnly() {
     CarouselState& C = g_car;
     if (!C.hwnd || C.switchTo >= 0) {
+        return;
+    }
+    if (g_cfg.favAll) {
+        CarToggleFavAll();
         return;
     }
     if (C.we || C.wh) {
@@ -17605,6 +18252,67 @@ void CarToggleFavOnly() {
     UserSetInt(L"favOnly", g_favOnly ? 1 : 0);
     SetSwitchNote(g_favOnly ? L"Favorites only" : L"All wallpapers", 2.0);
     CarToggleMode(0);  // reloads the picker in place with the new list
+}
+
+// ---- Search: name filter for Images and Wallpaper Engine ----
+
+void CarSearchApply() {
+    CarouselState& C = g_car;
+    g_searchNoMatch = false;
+    g_searchReload = true;
+    CarToggleMode(C.we ? 1 : 0);  // reloads the picker in place, filtered
+    g_searchReload = false;
+    C.openStart = NowSeconds() - 1.0;  // no fade-in on every key
+    C.openLen = 0.16;
+    CarKick();
+}
+
+void CarSearchBegin() {
+    CarouselState& C = g_car;
+    if (!C.hwnd || C.switchTo >= 0 || C.radClosing) {
+        return;
+    }
+    if (C.wh || C.mixed) {
+        SetSwitchNote(L"Search works in Images and Wallpaper Engine modes", 3.0);
+        CarKick();
+        return;
+    }
+    C.searching = true;
+    CarKick();
+}
+
+// While typing. Returns true when the key was used (so no shortcut fires).
+bool CarSearchKey(WPARAM vk) {
+    CarouselState& C = g_car;
+    switch (vk) {
+        case VK_ESCAPE:
+            C.searching = false;
+            if (!g_searchQuery.empty()) {
+                g_searchQuery.clear();
+                CarSearchApply();
+            } else {
+                CarKick();
+            }
+            return true;
+        case VK_RETURN:
+            C.searching = false;
+            CarKick();
+            return true;
+        case VK_BACK:
+            if (!g_searchQuery.empty()) {
+                g_searchQuery.pop_back();
+                CarSearchApply();
+            }
+            return true;
+        case VK_LEFT:
+        case VK_RIGHT:
+        case VK_UP:
+        case VK_DOWN:
+        case VK_PRIOR:
+        case VK_NEXT:
+            return false;  // browsing still works
+    }
+    return true;  // everything else is text
 }
 
 constexpr size_t kFolderMax = 9;
@@ -18282,7 +18990,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             if (wParam == 3) {
                 // Slow tick: keeps the loading line up to date (seconds,
                 // counters) and clears it when it is over.
-                const bool show = !CarStatusText().empty();
+                const bool show = !CarStatusText().empty() || C.searching;
                 if (show || C.statusShown) {
                     C.statusShown = show;
                     CarKick();
@@ -18391,6 +19099,14 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 FoKey(wParam);  // the folder list is open: it takes the keys
                 return 0;
             }
+            if (C.searching && CarSearchKey(wParam)) {
+                return 0;
+            }
+            if (wParam == VK_OEM_2 ||
+                (wParam == 'F' && GetKeyState(VK_CONTROL) < 0)) {
+                CarSearchBegin();
+                return 0;
+            }
             if (wParam == VK_TAB) {
                 FoOpen();
                 return 0;
@@ -18460,10 +19176,9 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     }
                     break;
                 case 'T': {
-                    const int count = (int)Transition::Count;
-                    const int dir = GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;
-                    CarTransition() = (CarTransition() + dir) % count;
-                    UserSetInt(C.we ? L"pickedWeTransition"
+                    CarTransition() = NextTransition(
+                        CarTransition(), GetKeyState(VK_SHIFT) < 0);
+                    UserSetInt(CarItemIsWe(C.target) ? L"pickedWeTransition"
                                         : L"pickedTransition",
                                    CarTransition());
                     CarKick();
@@ -18474,13 +19189,14 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     // full-screen style). From a full-screen style it goes
                     // back to the last of those.
                     int next;
+                    const int count = (int)PickerStyle::Hex;
                     if (IsFullStyle(g_cfg.pickerStyle)) {
-                        next = g_bandStyle;
+                        next = g_styleHidden[g_bandStyle]
+                                   ? StepStyle(g_bandStyle, 0, count, false)
+                                   : g_bandStyle;
                     } else {
-                        const int count = (int)PickerStyle::Hex;
-                        const int dir =
-                            GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;
-                        next = (g_cfg.pickerStyle + dir) % count;
+                        next = StepStyle(g_cfg.pickerStyle, 0, count,
+                                         GetKeyState(VK_SHIFT) < 0);
                     }
                     g_bandStyle = next;
                     CarSetStyle(next);
@@ -18491,17 +19207,17 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                     // (Hexagons, Spiral, ...). From a normal style it goes
                     // to the last full-screen one used.
                     int next;
+                    const int firstFull = (int)PickerStyle::Hex;
+                    const int count = (int)PickerStyle::Count - firstFull;
                     if (IsFullStyle(g_cfg.pickerStyle)) {
-                        const int count =
-                            (int)PickerStyle::Count - (int)PickerStyle::Hex;
-                        const int dir =
-                            GetKeyState(VK_SHIFT) < 0 ? count - 1 : 1;
-                        next = (int)PickerStyle::Hex +
-                               (g_cfg.pickerStyle - (int)PickerStyle::Hex + dir) %
-                                   count;
+                        next = StepStyle(g_cfg.pickerStyle, firstFull, count,
+                                         GetKeyState(VK_SHIFT) < 0);
                     } else {
                         g_bandStyle = g_cfg.pickerStyle;
-                        next = g_fullStyle;
+                        next = g_styleHidden[g_fullStyle]
+                                   ? StepStyle(g_fullStyle, firstFull, count,
+                                               false)
+                                   : g_fullStyle;
                     }
                     g_fullStyle = next;
                     CarSetStyle(next);
@@ -18528,7 +19244,7 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
                 case 'C': {
                     // Wallpaper Engine mode only: C = choose a custom
                     // thumbnail, Shift+C = back to the Steam one.
-                    if (C.we) {
+                    if (C.we || CarItemIsWe(C.target)) {
                         const int ci = CarIndex(C.target);
                         if (ci >= 0 && ci < (int)C.jsons.size()) {
                             g_pendingThumbJson = C.jsons[ci];
@@ -18578,6 +19294,17 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             // The nearest to the middle of the pictures under the mouse.
             const float x = (float)GET_X_LPARAM(lParam);
             const float y = (float)GET_Y_LPARAM(lParam);
+            if (!C.wh && C.searchRect.right > C.searchRect.left &&
+                x >= C.searchRect.left && x <= C.searchRect.right &&
+                y >= C.searchRect.top && y <= C.searchRect.bottom) {
+                if (C.hexDrag || C.fishDrag) {
+                    C.hexDrag = C.fishDrag = false;
+                    C.hexDragMoved = C.fishDragMoved = false;
+                    ReleaseCapture();
+                }
+                CarSearchBegin();
+                return 0;
+            }
             if (C.hex) {
                 const bool wasDrag = C.hexDragMoved;
                 if (C.hexDrag) {
@@ -18687,6 +19414,14 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             }
             return 0;
         }
+        case WM_CHAR:
+            if (C.searching && wParam >= 32 && wParam != 127 && wParam != '/' &&
+                g_searchQuery.size() < 40 &&
+                !(wParam == ' ' && g_searchQuery.empty())) {
+                g_searchQuery += (wchar_t)wParam;
+                CarSearchApply();
+            }
+            return 0;
         case WM_APP_THUMB: {
             std::unique_ptr<ThumbResult> result((ThumbResult*)lParam);
             const bool ok = result->generation == C.generation &&
@@ -18773,6 +19508,8 @@ LRESULT CALLBACK CarouselProc(HWND hwnd,
             const int closedMonitor = MonitorIndexOf(C.monitor);
             KillTimer(hwnd, 1);
             KillTimer(hwnd, 3);
+            g_searchQuery.clear();
+            g_searchNoMatch = false;
             RlShutdown();
             // A picker that is gone no longer waits for a mode to load.
             g_whSwitchPending = false;
@@ -18867,12 +19604,18 @@ void OpenPanel() {
             return;
         }
     }
+    bool useMix = false;
     if (!useWe && !useWh) {
-        paths = ListWallpapers(g_cfg.folder);
-        if (paths.empty()) {
-            // No folder (or no pictures in it): ask for one.
-            PostMessage(g_hwnd, WM_APP_PICKFOLDER, 0, 0);
-            return;
+        if (g_cfg.favAll && g_favOnly &&
+            FavAllBuild(&paths, &weNames, &weJsons)) {
+            useMix = true;
+        } else {
+            paths = ListWallpapers(g_cfg.folder);
+            if (paths.empty()) {
+                // No folder (or no pictures in it): ask for one.
+                PostMessage(g_hwnd, WM_APP_PICKFOLDER, 0, 0);
+                return;
+            }
         }
     }
     if (!g_panelClassRegistered) {
@@ -18896,6 +19639,7 @@ void OpenPanel() {
     C.paths = std::move(paths);
     C.we = useWe;
     C.wh = useWh;
+    C.mixed = useMix;
     C.whItems = std::move(whItems);
     C.names = std::move(weNames);
     C.jsons = std::move(weJsons);
@@ -18971,7 +19715,7 @@ void OpenPanel() {
     C.slantSmallW = std::round(C.bigW * 0.17f);  // the narrow side slices
     C.slantGap = std::round(10 * C.scale);
     const float margin = std::round(12 * C.scale);
-    const float stripBand = C.bigH + margin * 2 + std::round(100 * C.scale);
+    const float stripBand = C.bigH + margin * 2 + std::round(130 * C.scale);
 
     // The fan: portrait cards on a big circle.
     C.fanH = std::round(std::min(monitorH * 0.42f, monitorW * 0.55f));
@@ -18992,12 +19736,12 @@ void OpenPanel() {
                                  std::fabs(p.h / 2 * std::cos(r)));
     }
     C.fanLabelY = fanBottom + std::round(14 * C.scale);
-    const float fanBand = C.fanLabelY + std::round(86 * C.scale);
+    const float fanBand = C.fanLabelY + std::round(116 * C.scale);
 
     // Liquid: the middle card is half the monitor's width.
     C.lqW = std::round(monitorW * kLqActiveK);
     C.lqH = std::round(std::min(C.lqW * 0.5625f, monitorH * 0.5f));
-    const float lqBand = C.lqH + margin * 2 + std::round(100 * C.scale);
+    const float lqBand = C.lqH + margin * 2 + std::round(130 * C.scale);
     // Orbit: tall portrait cards (~0.52 aspect) inside a slanted window whose
     // horizontal width makes the middle card about 53% of it.
     C.orH = std::round(std::min(monitorH * 0.55f, monitorW * 0.5f));
@@ -19005,7 +19749,7 @@ void OpenPanel() {
     C.orWinH = std::round(C.orH * 1.22f);
     C.orWinW = std::round(C.orW / 0.53f);
     C.orR = (C.orW * 0.5f) / std::sin(0.5f * kOrbStep);
-    const float orBand = C.orWinH + margin * 2 + std::round(100 * C.scale);
+    const float orBand = C.orWinH + margin * 2 + std::round(130 * C.scale);
     const float bandH = std::max({stripBand, fanBand, lqBand, orBand});
     C.orCy = (bandH - orBand) / 2 + margin + C.orWinH / 2;
     C.orLabelY = C.orCy + C.orWinH / 2 + std::round(14 * C.scale);
@@ -19225,6 +19969,59 @@ std::wstring PickThumbnail(HWND owner) {
 // The mod's thread: hidden window (hotkeys), named events, message loop
 // ---------------------------------------------------------------------------
 
+constexpr UINT_PTR kAutoTimer = 2;
+constexpr UINT kAutoRetryMs = 20000;
+
+// (Main thread.) Starts, restarts or stops the auto-change timer.
+void ApplyAutoTimer() {
+    if (!g_hwnd) {
+        return;
+    }
+    KillTimer(g_hwnd, kAutoTimer);
+    if (g_cfg.autoMinutes > 0) {
+        SetTimer(g_hwnd, kAutoTimer, (UINT)g_cfg.autoMinutes * 60000u, nullptr);
+    }
+}
+
+// (Main thread.) One tick of the auto-change timer.
+void AutoChangeTick() {
+    if (g_unloading || g_cfg.autoMinutes <= 0) {
+        KillTimer(g_hwnd, kAutoTimer);
+        return;
+    }
+    bool locked = false;
+    if (HDESK desktop = OpenInputDesktop(0, FALSE, DESKTOP_SWITCHDESKTOP)) {
+        CloseDesktop(desktop);
+    } else {
+        locked = true;
+    }
+    QUERY_USER_NOTIFICATION_STATE notify = QUNS_ACCEPTS_NOTIFICATIONS;
+    const bool fullscreen =
+        SUCCEEDED(SHQueryUserNotificationState(&notify)) &&
+        (notify == QUNS_BUSY || notify == QUNS_RUNNING_D3D_FULL_SCREEN ||
+         notify == QUNS_PRESENTATION_MODE);
+    if (g_busy > 0 || g_applyPending || g_stepPending || g_car.hwnd ||
+        g_fo.hwnd || g_dialogPending || locked || fullscreen) {
+        // Not a good moment: look again soon.
+        SetTimer(g_hwnd, kAutoTimer, kAutoRetryMs, nullptr);
+        return;
+    }
+    SetTimer(g_hwnd, kAutoTimer, (UINT)g_cfg.autoMinutes * 60000u, nullptr);
+
+    const bool usesFolder = g_cfg.autoFolderOnly || (!g_weMode && !g_whMode);
+    if (usesFolder && ListWallpapers(g_cfg.folder).empty()) {
+        return;  // no folder / no pictures: never pop up a dialog by itself
+    }
+    const bool savedWe = g_weMode, savedWh = g_whMode;
+    if (g_cfg.autoFolderOnly) {
+        g_weMode = false;
+        g_whMode = false;
+    }
+    StepWallpaper(g_cfg.autoRandom ? 0 : 1);
+    g_weMode = savedWe;
+    g_whMode = savedWh;
+}
+
 void RunAction(int action) {
     switch (action) {
         case ActionPicker:
@@ -19255,6 +20052,7 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
         case WM_APP_RELOAD:
             LoadConfig();
             RegisterHotkeys();
+            ApplyAutoTimer();
             g_listValid = false;  // (the video setting changes what is listed)
             VwSettingsChanged();
             if (g_weScanning) {
@@ -19289,6 +20087,10 @@ LRESULT CALLBACK MessageProc(HWND hwnd,
             }
             return 0;
         case WM_TIMER:
+            if (wParam == kAutoTimer) {
+                AutoChangeTick();
+                return 0;
+            }
             if (wParam == kHotkeyRetryTimer) {
                 const bool last = --g_hotkeyRetries <= 0;
                 if (TryRegisterHotkeys(last) == 0 || last) {
@@ -19461,6 +20263,7 @@ DWORD WINAPI MainThreadProc(LPVOID) {
             WhStartScan(1);  // Wallhaven is only searched when you use it
         }
         RegisterHotkeys();
+        ApplyAutoTimer();
         ListWallpapers(g_cfg.folder);  // warm the disk and the list for the first press
         VwRestore();  // nothing happens unless a video was playing last time
         HANDLE handles[5] = {g_events[0], g_events[1], g_events[2],

@@ -1,3 +1,15 @@
+## 1.3.5 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3af9f4b47ec4269ab3762f8f798315149f204b7a/mods/fast-wallpaper-switcher.wh.cpp))
+
+* Fixed the transition image sitting slightly higher than the final wallpaper, which made the real wallpaper appear a bit lower when the transition ended.
+* Added the option to hide transitions and styles from the whole list.
+* Fixed the flickering issue on Windows 10.
+* Added wallpaper search.
+* Added wallpaper sorting, so wallpapers can be sorted however you want.
+* Added Favorites from everywhere, including non-default wallpaper folders.
+* Added a Radial fan layout with high-quality pictures.
+* Added Auto change, which changes the wallpaper every set number of minutes.
+* Changed the default transition from Ink to Circle for new installs.
+
 ## 1.3.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1856085c7b543cbf9d829f38bce882c635b85177/mods/fast-wallpaper-switcher.wh.cpp))
 
 * Added 2 new picker styles: Orbit and Radial fan (with live previews for Wallpaper Engine wallpapers).

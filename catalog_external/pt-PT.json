@@ -771,37 +771,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c223fb6da6b3d3ed16236b06ae7f984de236fc03/mods/cursor-click-swap.wh.cpp"
       }
     },
-    "cursor-scheme-preservation": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797565482063,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797565482063,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "wdhairyaa",
-        "description": "Prevents Windows 11 from resetting custom mouse cursor schemes when changing pointer size in Settings",
-        "github": "https://github.com/wdhairyaa",
-        "include": [
-          "SystemSettings.exe"
-        ],
-        "license": "MIT",
-        "name": "Cursor Scheme Preservation",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8848",
-      "source": {
-        "sha256": "ecaf7f9feb24f5235b33328a1ace7cbcdd7ae8dc6de4aa5629c8abe40e32d40e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/31de19d9383072db9a131f934235cfd03bf9096d/mods/cursor-scheme-preservation.wh.cpp"
-      }
-    },
     "desktop-app-groups-plus": {
       "details": {
         "defaultSorting": 0,
@@ -810,7 +779,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797624961820,
+        "updated": 1797707424457,
         "users": 0
       },
       "metadata": {
@@ -827,15 +796,15 @@
         ],
         "license": "MIT",
         "name": "Desktop App Groups Plus",
-        "version": "1.0.2"
+        "version": "1.0.5"
       },
       "metadataEnglish": {
         "description": "Group desktop icons into Start-menu-style folders by dragging one onto another"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8920",
       "source": {
-        "sha256": "41b56f1acb0c3eb162c34cdc06149ae598e628b5431019b015e5145036eef66d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e12c3fc6e423e7218ca2a898a1568df530bf14c3/mods/desktop-app-groups-plus.wh.cpp"
+        "sha256": "9f7e0cf946c54ab87f3a7da14cb35c216f23c4d1ab9b0098c1b734632b86f77b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9980d2dd7e18dc1238ad923b32561ca0c6ded38c/mods/desktop-app-groups-plus.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -1745,34 +1714,6 @@
       "source": {
         "sha256": "46ac5e7b65540d72dc2045c5c6602ada7835c1ea47c2bdabfe99665d43f33212",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/767a70dfc9598e38470203138e63bdae13eef950/mods/ime-non-english-ibeam-cursor.wh.cpp"
-      }
-    },
-    "ios-tinted-icons": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797534403930,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797534403930,
-        "users": 2
-      },
-      "metadata": {
-        "author": "gesteral",
-        "compilerOptions": "-lgdi32 -luser32 -ldwmapi -lshell32 -lole32 -luuid -ladvapi32",
-        "description": "Recolor desktop, taskbar and Explorer icons into one palette, like the iOS 18 \"Tinted\" home screen",
-        "github": "https://github.com/gesteral",
-        "include": [
-          "explorer.exe"
-        ],
-        "name": "iOS-style Tinted Icons",
-        "version": "0.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8879",
-      "source": {
-        "sha256": "d35a3cc62c0653e9cf5c828b1710bff38725388f4af07d8699d3825d5130bcfc",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e84907447ddefef0bf8d51d900c371b70c77b8c/mods/ios-tinted-icons.wh.cpp"
       }
     },
     "kde-style-hot-corners": {
@@ -2835,40 +2776,6 @@
       "source": {
         "sha256": "fefb16e962bb8adab4725a8e317abf9cd0fc3b157369017413a09b486605a933",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/970bf3716cfc4d65fe9fc71c66781a17b8662b4a/mods/start-shutdown-timers.wh.cpp"
-      }
-    },
-    "storage-explorer": {
-      "details": {
-        "defaultSorting": 54,
-        "published": 1797534403930,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797534403930,
-        "users": 6
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "DanRotaru",
-        "compilerOptions": "-ladvapi32 -lcomctl32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid",
-        "description": "See what takes up space on your drives (Ctrl+Shift+P) and search files and folders (Ctrl+Shift+F) in a window for File Explorer, with a folder tree that shows sizes",
-        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
-        "github": "https://github.com/DanRotaru",
-        "homepage": "https://dan13.me/",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Storage Explorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8876",
-      "source": {
-        "sha256": "2fba1a821f01f62f5901fbebec3054d748674ad7c0c1be8a75c26909ee3086f0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ffb8c2a43691fbb28b9c0e9de6f2ae63e2575ba5/mods/storage-explorer.wh.cpp"
       }
     },
     "swipe-for-10start": {
