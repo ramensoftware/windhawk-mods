@@ -2,13 +2,14 @@
 // @id              dynamic-island-shelf
 // @name            Dynamic Island Shelf
 // @name:tr-TR      Dosya Rafı
-// @description     A notch-style island at the top of the screen with a file shelf, PDF tools, calendar, reminders, clipboard, quick controls, media and system stats
-// @description:tr-TR Ekranın üstünde, üzerine gelince açılan ada: dosya rafı, PDF araçları, takvim, hatırlatıcı, pano, denetimler, müzik ve sistem bilgisi
-// @version         3.6
+// @description     A notch-style island at the top of the screen with a file shelf, PDF tools, reminders, clipboard and quick controls, plus an optional rounded bottom bar
+// @description:tr-TR Ekranın üstünde dosya rafı, PDF araçları, hatırlatıcı, pano ve denetimler olan bir ada; istersen yuvarlak bir alt çubuk da ekler
+// @version         4.0
 // @author          Nmuysa171
 // @github          https://github.com/Nmuysa171
 // @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -lshell32 -lshlwapi -lgdi32 -lgdiplus -ldwmapi -lwindowscodecs -luuid -lpdh -lshcore -lruntimeobject -lwinhttp -lwlanapi -lwinmm -lversion
+// @include         explorer.exe
+// @compilerOptions -lole32 -loleaut32 -lshell32 -lshlwapi -lgdi32 -lgdiplus -ldwmapi -lwindowscodecs -luuid -lpdh -lshcore -lruntimeobject -lwinhttp -lwlanapi -lwinmm -lversion -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -18,80 +19,293 @@
 I wanted one quiet place at the top of my screen for the small things I do all
 day: park a few files, turn them into a PDF, check the time, note a reminder.
 So the island stays tiny until I rest the mouse on it, and gets out of the way
-when I move on.
+when I move on. If you like, it also gives the taskbar the same look: a short
+rounded bar at the bottom.
 
 ![Opening the island and switching tabs](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/demo.gif)
 
-Rest the mouse on the island (or click it) to open it. **Ctrl+Shift+Space**
-opens it from the keyboard.
+**On this page:** [Quick start](#quick-start) ·
+[Files](#files) · [Calendar and reminders](#calendar-and-reminders) ·
+[Other tabs](#the-other-tabs) · [Closed island](#the-closed-island) ·
+[Bottom bar](#the-bottom-bar) · [Settings](#all-settings) ·
+[Privacy](#privacy-and-what-the-mod-changes) · [Questions](#questions)
 
-## A shelf for your files
+## Quick start
+
+1. Install the mod. The island appears at the top center of the screen.
+2. **Rest the mouse on it** for a moment, click it, or press
+   **Ctrl+Shift+Space**. Just passing over it does not open it.
+3. Pick a tab with the round icons at the top left.
+4. Move the mouse away and it closes by itself.
+
+| I want to... | Do this |
+|---|---|
+| Put files on the shelf | Drag them onto the island |
+| Turn files into a PDF at once | Drag them onto the island and drop them on **To PDF** |
+| Set a reminder | Calendar tab, type `call mom 18:00`, press Enter |
+| Paste something I copied earlier | Clipboard tab, click it |
+| Open a favorite app | Quick access tab, click it |
+| Get the rounded taskbar | Settings, **Bottom bar**, turn it on |
+
+## Files
 
 ![Files tab](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/files.png)
 
-Drop files on the island and they wait there until you need them. Select one
-and turn it into a PDF, merge, split, rotate or shrink PDFs, get a Word or text
-file out of a PDF, convert images (PNG, JPG, BMP, TIFF) or pack a ZIP. Then drag
-the result into any app. Your originals are never changed.
+**Adding files.** Drag them from anywhere onto the island. The **Paste** button
+takes files you copied, or saves a copied picture as a file. The shelf holds up
+to 100 files and remembers them after a restart.
 
-You can also drop straight onto a job:
+While you drag, the island opens with three places to drop on:
 
 ![Drop zones](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/drop.png)
 
-Other island mods focus on media, notifications or a dock; this one is built
-around working on files.
+- **Add to shelf** only keeps them there.
+- **To PDF** makes one PDF from each file.
+- **Merge into one PDF** joins everything into a single PDF.
 
-## Reminders you just type
+**Choosing files.** Click a file to select it. If nothing is selected, a tool
+works on every file on the shelf.
+
+**The tools**
+
+| Tool | What it does |
+|---|---|
+| **To PDF** | Word, Excel, PowerPoint, text and image files become PDFs |
+| **Merge** | Joins two or more files into one PDF |
+| **Word** | Turns a PDF into an editable Word document |
+| **Text** | Saves the text of a PDF as a text file |
+| **Split** | Saves each page of a PDF as its own file |
+| **Rotate** | Turns the pages of a PDF to the right |
+| **Shrink** | Makes a PDF smaller |
+| **ZIP** | Packs the files into one ZIP |
+| **PNG, JPG, BMP, TIFF** | Converts images, or turns PDF pages into images |
+
+**Where the result goes.** It is saved next to the original and also lands on
+the shelf, already selected. If that folder cannot be written to, it goes to
+*Pictures\File Shelf*. Your originals are never changed.
+
+**Using the result.** Drag it from the island into any app or folder. The small
+buttons under the files open a file, show it in its folder, copy it, copy its
+path, or take it off the shelf. Right-click a file for the same actions.
+Removing a file from the shelf, or pressing **Clear**, never deletes it.
+
+**Works with:** PDF; PNG, JPG, BMP, GIF, TIFF, WebP, HEIC, AVIF, ICO and JXR;
+DOC, DOCX, RTF, ODT, TXT and HTML; XLS, XLSX, CSV and ODS; PPT, PPTX and ODP.
+HEIC, WebP and AVIF need the Windows extension for that format.
+
+**Limits:** Office files, and PDF to Word or text, need Microsoft Office on the
+PC. Password protected files are skipped.
+
+## Calendar and reminders
 
 ![Calendar, weather and reminders](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/calendar.png)
 
-Type "call mom 18:00" or "meeting tomorrow 10:00". When it is time, a small
-banner drops down, even over a fullscreen window:
+Type what you want to remember together with a time, then press Enter:
+
+| You type | You are reminded |
+|---|---|
+| `call mom 18:00` | Today at 18:00, or tomorrow if that has passed |
+| `tea in 10 min` | In ten minutes |
+| `meeting tomorrow 10:00` | Tomorrow at 10:00 |
+| `gym friday 7pm` | On Friday at 19:00 |
+| `rent 15 december 09:00` | On that date |
+
+You can also click a day in the calendar first and type only the text and time.
+Turkish works too, for example `annemi ara yarın 18:00`.
+
+When it is time, a small banner drops down, also over a fullscreen window. **In
+10 min** asks again later, **OK** closes it:
 
 ![Reminder banner](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/reminder.png)
 
-## Everything else
+**Weather:** click the pencil, type your city and press Enter. Until you do,
+nothing is sent anywhere.
 
-| | |
-|---|---|
-| ![Controls](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/controls.png) **Controls:** volume, brightness, Wi-Fi, Bluetooth and more | ![Quick access](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/apps.png) **Quick access:** your pinned apps |
-| ![Clipboard](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/clipboard.png) **Clipboard:** Win+V history, click to paste | ![Notifications](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/notifications.png) **Notifications:** the Windows list, without opening it |
-| ![Screen time](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/usage.png) **Screen time:** today and the last 7 days | ![System](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/system.png) **System:** load, temperatures, memory, disks |
+## The other tabs
+
+![Quick access](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/apps.png)
+
+**Quick access** keeps your favorite apps. Press **Add**, search, and click the
+apps you want. Click one to start it. Right-click to move it to the front or
+remove it from the panel.
+
+![Screen time](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/usage.png)
+
+**Screen time** shows how long you used each app today and in the last 7 days.
+It pauses when you have not touched the PC for 3 minutes, unless something is
+playing.
+
+![Controls](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/controls.png)
+
+**Controls** has sliders for volume and brightness, and buttons for mute, Wi-Fi,
+Bluetooth and live captions. Night light, airplane mode and energy saver open
+their page in Windows settings.
+
+![Notifications](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/notifications.png)
+
+**Notifications** lists what is in the Windows notification center. Click one to
+open its app, or remove it. Windows may ask for permission the first time.
+
+![Clipboard](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/clipboard.png)
+
+**Clipboard** shows your Win+V history. Click an entry to paste it into the
+window you were using. Clipboard history must be on in Windows (press Win+V
+once). Clearing the list keeps the entries you pinned.
 
 ![Media](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/media.png)
 
-## Make it yours
+**Media** shows what is playing, with previous, pause and next.
 
-Tabs, the closed island's items, the file tools and the shelf order can all be
-rearranged or removed in the settings. The island can follow the mouse between
-monitors or show on all of them, and shrinks to a small clock over maximized
-and fullscreen windows. The interface is in English or Turkish. Made for
-Windows 11.
+![System](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/35f51a8b9b1b226e8ec435ff3944e96f1eb3d9bf/images/system.png)
 
-## Good to know
+**System** shows the load and temperature of the processor and graphics card,
+memory, and free space on your disks. A value the PC does not report is shown as
+a dash.
 
-- **Weather:** off until you type a city. After that, while the Calendar tab is
-  open and at most every 30 minutes (5 after a failed try), the city name is sent to
+## The closed island
+
+Closed, it shows the time, date, battery, and small rings for processor,
+temperature, graphics card and memory. You choose which ones, and in which order.
+
+- Over a **maximized** window it shrinks to a small clock, so it does not cover
+  tabs and menus. Move the mouse to the top center to bring it back.
+- In **fullscreen** it is also a small clock, or it hides completely if you turn
+  that on.
+- With **several monitors** it can follow the mouse, stay on the main monitor, or
+  show on all of them.
+
+## The bottom bar
+
+![Bottom bar](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/9d53f088e61f4cbfa3585c307e19b5aa80a574ed/images/bar.png)
+
+Off by default. Turn it on in the settings under **Bottom bar** and the Windows
+11 taskbar becomes a short rounded bar, with your apps and the system tray side
+by side. It is still the real taskbar: pinned apps, right-click menus, previews
+and the tray work as before.
+
+- **Make it yours:** color, transparency, corner radius, gaps, icon size, border,
+  the line before the tray, and the dots under running apps.
+- **Tidier:** the arrow of the hidden icons and the notification bell can be
+  hidden, and "show desktop" becomes a small button at the end.
+- **Out of the way:** clicks beside the bar reach the window behind it.
+- **Going back:** turn it off, and the normal taskbar returns at once.
+
+Good to know:
+
+- It needs a horizontal Windows 11 taskbar. The widgets button is hidden while
+  the bar is on.
+- Use only one mod that changes the look of the taskbar. Turn off *Windows 11
+  Taskbar Styler* or *Floating Taskbar* first.
+- For icons that grow under the mouse, add
+  [Taskbar Dock Animation](https://windhawk.net/mods/taskbar-dock-animation). To
+  hide the bar only behind maximized windows, add
+  [Taskbar auto-hide when maximized](https://windhawk.net/mods/taskbar-auto-hide-when-maximized).
+
+## All settings
+
+Open the mod in Windhawk and go to **Settings**. Changes apply when you save.
+
+**How the island behaves**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Language | Automatic | English, Turkish, or the same as Windows |
+| Ctrl+Shift+Space opens the island | On | Turn it off if another program needs this shortcut |
+| Open delay | 350 ms | How long the mouse must rest on the island before it opens |
+| Close delay | 500 ms | How long it stays open after the mouse leaves |
+| Shrink over maximized windows | On | Shows only a small clock there |
+| Show on every monitor | On | A closed island on top of each monitor |
+| Follow the mouse between monitors | On | The island opens on the monitor you are using |
+
+**What the island shows**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Closed island items | All | Clock, date, battery, CPU, temperature, GPU, RAM, in your order |
+| Tabs | All | Which tabs there are, and their order |
+| File tools | All | Which tools the Files tab has, and their order |
+| Shelf order | Order added | Or by name, date or type |
+| JPG quality | 90 | 1 to 100, higher is sharper and larger |
+
+**Look of the island**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Size | 100 | 80 to 150 percent, for small or very large screens |
+| Color | Empty | Your own color, such as `#101418`. The text is light, so choose a dark one |
+| Opacity | 100 | 40 to 100, lower is more transparent |
+| Animations | On | When off, the island opens and closes at once |
+| 12-hour clock | Off | 6:30 instead of 18:30 |
+| Hide completely in fullscreen | Off | No clock over games and videos. Reminders still drop down |
+
+**Bottom bar**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Turn on the bottom bar | Off | The switch for everything below |
+| Color | Empty | Your own color, or empty to follow the light or dark Windows theme |
+| Color strength | 72 | 0 to 100, lower lets more of the background through |
+| Corner radius | 15 | 0 is square, 40 is very round |
+| Gap above, gap below | 2, 4 | Lifts the bar off the screen edge and sets its height |
+| Space at both ends | 6 | Room before the first and after the last icon |
+| App icon size | 0 | Up to 48. 0 keeps the size Windows uses |
+| Corner radius of the app buttons | 10 | The highlight behind an app |
+| Thin border | On | A soft line around the bar |
+| Line before the tray | On | Separates the apps from the system tray |
+| Dots under running apps | On | A dot for a running app, a wider one for the app in front |
+| Show desktop as a small button | On | Replaces the thin line at the end of the taskbar |
+| Hide the arrow of the hidden icons | On | Turn it off if you use the icons behind it |
+| Hide the notification bell | On | The clock still opens the notification center |
+| Clicks beside the bar reach the window below | On | The empty sides no longer block other windows |
+
+### Ideas to try
+
+- **Quiet:** keep only Clock in the closed island items, and turn on *Hide
+  completely in fullscreen*.
+- **Glass:** set the color strength of the bottom bar to 30 and the opacity of
+  the island to 85.
+- **One color:** use the same color, such as `#101418`, for the island and the
+  bottom bar.
+- **Large screen:** set the island to 125 and the app icons to 32.
+
+**To hide a tab you do not need,** delete its row in **Tabs**. An empty list
+shows everything.
+
+## Privacy and what the mod changes
+
+- **Weather** is the only thing that uses the internet. After you type a city,
+  and only while the Calendar tab is open, its name is sent to
   geocoding-api.open-meteo.com and the coordinates it returns to
-  api.open-meteo.com. Remove the Calendar tab in the settings to turn it off.
-  Everything else stays on this PC.
+  api.open-meteo.com, at most every 30 minutes (5 after a failed try). Remove the
+  Calendar tab to turn it off. Everything else stays on this PC.
 - **Screen time** is counted only while its tab is in the settings. Removing the
   tab stops the counting and deletes the data.
-- **Microsoft Office** does the conversions from Office files, and from PDF to
-  Word or text. While a PDF is read, the mod sets Word's
-  `DisableConvertPdfWarning` registry value, because Word's question would
-  block the hidden window. The old value is put back when the job ends, or at
-  the next start if the process was killed.
-- **Night light** shows its state and opens the Windows settings page.
+- **Word setting:** while a PDF is read through Word, the mod sets Word's
+  `DisableConvertPdfWarning` registry value, because Word's question would block
+  the hidden window. The old value is put back when the job ends, or at the next
+  start if the process was killed.
+
+## Questions
+
+**The island does not open.** Keep the mouse still on it for a moment, or click
+it. You can make the open delay shorter in the settings.
+
+**The shortcut does nothing.** Another program is probably using
+Ctrl+Shift+Space.
+
+**A brightness slider is missing.** Some external monitors cannot be adjusted by
+Windows.
+
+**How is it different from the other island mods?** They focus on media,
+notifications or a dock. This one is built around working on files.
 
 ## Credits
 
 - The idea of a shelf in an island comes from the Nashi and PixelPerch apps; no
   code was taken from them.
-- The island goes well with a dock. On my own desktop I pair it with
-  [Taskbar Dock Animation](https://windhawk.net/mods/taskbar-dock-animation) by
-  [Ph0en1x-dev](https://github.com/Ph0en1x-dev), a separate mod that is not
-  part of this one. Thank you for the lovely animation!
+- The bottom bar was inspired by the dock themes of
+  [Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler)
+  by [m417z](https://github.com/m417z). It is written from scratch for this mod.
 */
 // ==/WindhawkModReadme==
 
@@ -278,12 +492,129 @@ Windows 11.
     Adanın üstündeki sekmeler, soldan sağa bu sırayla. Satır ekleyip silerek
     göster ya da gizle, seçimleri değiştirerek sırala. Liste boşsa hepsi
     görünür. Ekran süresi sekmesi silinirse sayım durur, kaydı da silinir.
+- island:
+  - size: 100
+    $name: "Size (80-150)"
+    $name:tr-TR: "Boyut (80-150)"
+    $description: >-
+      Percent of the normal size.
+    $description:tr-TR: >-
+      Normal boyutun yüzdesi.
+  - color: ""
+    $name: "Color (#RRGGBB)"
+    $name:tr-TR: "Renk (#RRGGBB)"
+    $description: >-
+      The text is light, so choose a dark color, for example #101418. Leave it
+      empty for the default look.
+    $description:tr-TR: >-
+      Yazılar açık renkli, o yüzden koyu bir renk seç, örneğin #101418. Boş
+      bırakırsan varsayılan görünüm kalır.
+  - opacity: 100
+    $name: "Opacity (40-100)"
+    $name:tr-TR: "Opaklık (40-100)"
+  - animations: true
+    $name: "Animations"
+    $name:tr-TR: "Animasyonlar"
+  - clock12: false
+    $name: "12-hour clock"
+    $name:tr-TR: "12 saatlik saat"
+  - hideInFullscreen: false
+    $name: "Hide completely in fullscreen"
+    $name:tr-TR: "Tam ekranda tamamen gizlen"
+    $description: >-
+      When off, a small clock stays on top of games and videos. Reminders drop
+      down either way.
+    $description:tr-TR: >-
+      Kapalıyken oyun ve videoların üstünde küçük bir saat kalır. Hatırlatmalar
+      iki durumda da aşağı açılır.
+  $name: Look of the island
+  $name:tr-TR: Adanın görünümü
+- bottomBar:
+  - enabled: false
+    $name: "Turn on the bottom bar"
+    $name:tr-TR: "Alt çubuğu aç"
+    $description: >-
+      Turns the Windows 11 taskbar into a short rounded bar with the apps and
+      the system tray side by side. When off, the taskbar is not touched.
+    $description:tr-TR: >-
+      Windows 11 görev çubuğunu, uygulamalarla sistem simgelerinin yan yana
+      durduğu kısa ve yuvarlak bir çubuğa çevirir. Kapalıyken görev çubuğuna
+      dokunulmaz.
+  - color: ""
+    $name: "Color (#RRGGBB)"
+    $name:tr-TR: "Renk (#RRGGBB)"
+    $description: >-
+      For example #2B2628. Leave it empty to follow the light or dark Windows
+      theme.
+    $description:tr-TR: >-
+      Örneğin #2B2628. Boş bırakırsan Windows'un açık ya da koyu temasını
+      izler.
+  - opacity: 72
+    $name: "Color strength (0-100)"
+    $name:tr-TR: "Renk yoğunluğu (0-100)"
+    $description: >-
+      Lower values let more of what is behind the bar shine through.
+    $description:tr-TR: >-
+      Düşük değerlerde çubuğun arkası daha çok görünür.
+  - radius: 15
+    $name: "Corner radius (0-40)"
+    $name:tr-TR: "Köşe yuvarlaklığı (0-40)"
+  - topGap: 2
+    $name: "Gap above the bar (0-20)"
+    $name:tr-TR: "Çubuğun üstündeki boşluk (0-20)"
+  - bottomGap: 4
+    $name: "Gap below the bar (0-20)"
+    $name:tr-TR: "Çubuğun altındaki boşluk (0-20)"
+  - padding: 6
+    $name: "Space at both ends (0-40)"
+    $name:tr-TR: "İki uçtaki boşluk (0-40)"
+  - iconSize: 0
+    $name: "App icon size (0-48)"
+    $name:tr-TR: "Uygulama simgesi boyutu (0-48)"
+    $description: >-
+      0 keeps the size Windows uses.
+    $description:tr-TR: >-
+      0 yazarsan Windows'un boyutu değişmez.
+  - buttonRadius: 10
+    $name: "Corner radius of the app buttons (0-24)"
+    $name:tr-TR: "Uygulama düğmelerinin köşe yuvarlaklığı (0-24)"
+  - border: true
+    $name: "Thin border"
+    $name:tr-TR: "İnce kenar çizgisi"
+  - divider: true
+    $name: "Line between the apps and the system tray"
+    $name:tr-TR: "Uygulamalarla sistem simgeleri arasında çizgi"
+  - dots: true
+    $name: "Dots under running apps"
+    $name:tr-TR: "Açık uygulamaların altında nokta"
+  - desktopButton: true
+    $name: "Show desktop as a small button"
+    $name:tr-TR: "Masaüstünü göster, küçük düğme olsun"
+  - hideChevron: true
+    $name: "Hide the arrow of the hidden icons"
+    $name:tr-TR: "Gizli simgeler okunu gizle"
+  - hideBell: true
+    $name: "Hide the notification bell"
+    $name:tr-TR: "Bildirim zilini gizle"
+  - clickThrough: true
+    $name: "Clicks beside the bar reach the window below"
+    $name:tr-TR: "Çubuğun yanındaki tıklamalar alttaki pencereye geçsin"
+  $name: Bottom bar
+  $name:tr-TR: Alt çubuk
+  $description: >-
+    Do not use it together with another mod that changes the look of the
+    taskbar, such as Windows 11 Taskbar Styler.
+  $description:tr-TR: >-
+    Görev çubuğunun görünümünü değiştiren başka bir modla (örneğin Windows 11
+    Taskbar Styler) birlikte kullanma.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <windowsx.h>
 #include <mmsystem.h>
+
+#include <windhawk_utils.h>
 
 #include <dwmapi.h>
 #include <endpointvolume.h>
@@ -323,6 +654,10 @@ using std::min;
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Notifications.Management.h>
 #include <winrt/Windows.UI.Notifications.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Shapes.h>
+#include <winrt/Windows.UI.Xaml.h>
 
 #include <atomic>
 #include <cmath>
@@ -356,6 +691,12 @@ struct {
     bool followCursor = true;
     std::vector<int> closedItems;  // empty means all
     std::vector<int> tools;        // empty means all
+    float size = 1;
+    int color = -1;  // -1: the default look
+    BYTE opacity = 255;
+    bool animations = true;
+    bool clock12 = false;
+    bool hideInFullscreen = false;
     int sortFiles = 0;  // 0: order added, 1: name, 2: date, 3: type
 } g_settings;
 
@@ -363,6 +704,19 @@ struct {
 // setting overrides it).
 std::atomic<bool> g_english =
     PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_TURKISH;
+
+// Reads a #RRGGBB setting; -1 if it is empty or not a color.
+int ReadColorSetting(PCWSTR name) {
+    PCWSTR value = Wh_GetStringSetting(name);
+    PCWSTR digits = *value == L'#' ? value + 1 : value;
+    int color = -1;
+    if (wcslen(digits) == 6 &&
+        wcsspn(digits, L"0123456789abcdefABCDEF") == 6) {
+        color = (int)wcstol(digits, nullptr, 16);
+    }
+    Wh_FreeStringSetting(value);
+    return color;
+}
 
 inline PCWSTR T(PCWSTR turkish, PCWSTR english) {
     return g_english ? english : turkish;
@@ -4761,7 +5115,11 @@ std::wstring ClockText() {
     SYSTEMTIME t;
     GetLocalTime(&t);
     WCHAR text[16];
-    swprintf_s(text, L"%02d:%02d", t.wHour, t.wMinute);
+    if (g_settings.clock12) {
+        swprintf_s(text, L"%d:%02d", (t.wHour + 11) % 12 + 1, t.wMinute);
+    } else {
+        swprintf_s(text, L"%02d:%02d", t.wHour, t.wMinute);
+    }
     return text;
 }
 
@@ -6768,7 +7126,7 @@ float MonitorScale(HMONITOR monitor) {
     if (FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dx, &dy)) || !dx) {
         dx = 96;
     }
-    return dx / 96.0f;
+    return dx / 96.0f * g_settings.size;
 }
 
 // When the monitor scale changes, the drawing surface and thumbnails are
@@ -6812,10 +7170,11 @@ void Render() {
         float radius = min(h / 2 - 1, (float)(14 + 16 * g_fade));
         Gdiplus::GraphicsPath shape;
         IslandPath(shape, w, h, radius);
-        Gdiplus::SolidBrush base(Gdiplus::Color(255, 0x1F, 0x1C, 0x20));
+        Gdiplus::SolidBrush base(
+            Rgb(g_settings.color >= 0 ? g_settings.color : 0x1F1C20));
         g.FillPath(&base, &shape);
         bool open = g_open || g_fade > 0;
-        if (open) {
+        if (open && g_settings.color < 0) {
             // Filling leaves a soft edge, clipping does not; the paper is
             // clipped one pixel inside.
             auto state = g.Save();
@@ -6865,7 +7224,7 @@ void Render() {
                    mi.rcMonitor.top};
     POINT source{0, 0};
     SIZE size{pixelW, pixelH};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, g_settings.opacity, AC_SRC_ALPHA};
     GdiFlush();
     UpdateLayeredWindow(g_hwnd, nullptr, &position, &size, g_surface.dc, &source,
                         0, &blend, ULW_ALPHA);
@@ -6884,6 +7243,14 @@ bool Animate() {
                   g_fade != fadeTarget;
     if (!moving) {
         return false;
+    }
+    if (!g_settings.animations) {
+        g_w.value = g_w.target;
+        g_h.value = g_h.target;
+        g_w.velocity = g_h.velocity = 0;
+        g_fade = fadeTarget;
+        Redraw();
+        return true;
     }
     double response = g_open ? 0.36 : 0.30, damping = g_open ? 0.80 : 1.0;
     // Small steps keep the spring stable even at low frame rates.
@@ -7231,6 +7598,10 @@ void RenderMirror(const Mirror& m) {
     bool full = here && GetWindowRect(fg, &fr) && fr.left <= mi.rcMonitor.left &&
                 fr.top <= mi.rcMonitor.top && fr.right >= mi.rcMonitor.right &&
                 fr.bottom >= mi.rcMonitor.bottom && !IsZoomed(fg);
+    if (full && g_settings.hideInFullscreen) {
+        ShowWindow(m.hwnd, SW_HIDE);
+        return;
+    }
     // With a fullscreen or maximized window the copy shrinks too.
     bool mainMini = g_mini;
     g_mini = full || (here && g_settings.hideOnMaximized && IsZoomed(fg));
@@ -7265,7 +7636,8 @@ void RenderMirror(const Mirror& m) {
         float radius = min(h / 2 - 1, 14.0f);
         Gdiplus::GraphicsPath shape;
         IslandPath(shape, w, h, radius);
-        Gdiplus::SolidBrush base(Gdiplus::Color(255, 0x1F, 0x1C, 0x20));
+        Gdiplus::SolidBrush base(
+            Rgb(g_settings.color >= 0 ? g_settings.color : 0x1F1C20));
         g.FillPath(&base, &shape);
         Gdiplus::GraphicsPath edge;
         edge.AddArc(0.5f, h - 2 * radius - 0.5f, 2 * radius, 2 * radius, 180, -90);
@@ -7279,7 +7651,7 @@ void RenderMirror(const Mirror& m) {
                    mi.rcMonitor.top};
     POINT source{0, 0};
     SIZE size{pixelW, pixelH};
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, g_settings.opacity, AC_SRC_ALPHA};
     GdiFlush();
     UpdateLayeredWindow(m.hwnd, nullptr, &position, &size, dc, &source, 0,
                         &blend, ULW_ALPHA);
@@ -7444,6 +7816,11 @@ void OnTick() {
             }
             UpdateLayout();
         }
+        bool away = g_settings.hideInFullscreen && mini && !g_open &&
+                    g_alerts.empty() && IsFullscreen(fg);
+        if (away == (IsWindowVisible(g_hwnd) != FALSE)) {
+            ShowWindow(g_hwnd, away ? SW_HIDE : SW_SHOWNOACTIVATE);
+        }
     }
     if (g_flashUntil && now >= g_flashUntil) {
         g_flashUntil = 0;
@@ -7561,6 +7938,16 @@ void LoadSettings() {
     g_settings.hideOnMaximized = Wh_GetIntSetting(L"hideOnMaximized") != 0;
     g_settings.allScreens = Wh_GetIntSetting(L"allScreens") != 0;
     g_settings.followCursor = Wh_GetIntSetting(L"followCursor") != 0;
+    g_settings.size =
+        std::clamp(Wh_GetIntSetting(L"island.size"), 80, 150) / 100.0f;
+    g_settings.color = ReadColorSetting(L"island.color");
+    g_settings.opacity =
+        (BYTE)(std::clamp(Wh_GetIntSetting(L"island.opacity"), 40, 100) * 255 /
+               100);
+    g_settings.animations = Wh_GetIntSetting(L"island.animations") != 0;
+    g_settings.clock12 = Wh_GetIntSetting(L"island.clock12") != 0;
+    g_settings.hideInFullscreen =
+        Wh_GetIntSetting(L"island.hideInFullscreen") != 0;
     // Reads the dropdown list settings in order; the same value is never taken
     // twice.
     auto readList = [](PCWSTR format, std::initializer_list<PCWSTR> names) {
@@ -7839,6 +8226,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             LoadSettings();
             LoadUsage();
             ApplyHotkey();
+            ApplyScale(MonitorScale(g_monitor));
             UpdateLayout();
             return 0;
         case WM_APP_QUIT:
@@ -7896,7 +8284,10 @@ DWORD WINAPI UiThread(void*) {
         kClassName, L"Dosya Rafı", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
         wc.hInstance, nullptr);
     if (g_hwnd) {
-        g_scale = GetDpiForWindow(g_hwnd) / 96.0f;
+        CurrentMonitorInfo();
+        g_settings.size =
+            std::clamp(Wh_GetIntSetting(L"island.size"), 80, 150) / 100.0f;
+        g_scale = MonitorScale(g_monitor);
         g_fonts = std::make_unique<Fonts>();
         g_surface.Create();
         RestorePdfWarning();
@@ -7975,6 +8366,950 @@ void WhTool_ModUninit() {
     }
 }
 
+
+////////////////////////////////////////////////////////////////////////////////
+// Bottom bar. This part runs in explorer.exe, and only while it is turned on in
+// the settings. It gives the Windows 11 taskbar the look of a short floating
+// bar: the apps and the system tray sit side by side on one rounded
+// background. Every changed property is recorded and put back when the bar is
+// turned off or the mod is unloaded.
+
+#ifdef _WIN64
+
+namespace BottomBar {
+
+namespace wf = winrt::Windows::Foundation;
+namespace wux = winrt::Windows::UI::Xaml;
+using winrt::Windows::UI::Color;
+using wux::DependencyObject;
+using wux::DependencyProperty;
+using wux::FrameworkElement;
+using wux::UIElement;
+using wux::Media::VisualTreeHelper;
+
+struct Settings {
+    bool enabled = false;
+    int color = -1;  // -1: follows the Windows theme
+    int opacity = 72;
+    int radius = 15;
+    int topGap = 2;
+    int bottomGap = 4;
+    int padding = 6;
+    int iconSize = 0;  // 0: unchanged
+    int buttonRadius = 10;
+    bool border = true;
+    bool divider = true;
+    bool dots = true;
+    bool hideChevron = true;
+    bool hideBell = true;
+    bool desktopButton = true;
+    bool clickThrough = true;
+};
+
+std::mutex g_settingsMutex;
+Settings g_current;
+
+Settings CurrentSettings() {
+    std::lock_guard lock(g_settingsMutex);
+    return g_current;
+}
+
+void LoadSettings() {
+    Settings s;
+    auto number = [](PCWSTR name, int low, int high) {
+        return std::clamp(Wh_GetIntSetting(name), low, high);
+    };
+    s.enabled = Wh_GetIntSetting(L"bottomBar.enabled") != 0;
+    s.color = ReadColorSetting(L"bottomBar.color");
+    s.opacity = number(L"bottomBar.opacity", 0, 100);
+    s.radius = number(L"bottomBar.radius", 0, 40);
+    s.topGap = number(L"bottomBar.topGap", 0, 20);
+    s.bottomGap = number(L"bottomBar.bottomGap", 0, 20);
+    s.padding = number(L"bottomBar.padding", 0, 40);
+    s.iconSize = number(L"bottomBar.iconSize", 0, 48);
+    s.buttonRadius = number(L"bottomBar.buttonRadius", 0, 24);
+    s.border = Wh_GetIntSetting(L"bottomBar.border") != 0;
+    s.divider = Wh_GetIntSetting(L"bottomBar.divider") != 0;
+    s.dots = Wh_GetIntSetting(L"bottomBar.dots") != 0;
+    s.hideChevron = Wh_GetIntSetting(L"bottomBar.hideChevron") != 0;
+    s.hideBell = Wh_GetIntSetting(L"bottomBar.hideBell") != 0;
+    s.desktopButton = Wh_GetIntSetting(L"bottomBar.desktopButton") != 0;
+    s.clickThrough = Wh_GetIntSetting(L"bottomBar.clickThrough") != 0;
+    std::lock_guard lock(g_settingsMutex);
+    g_current = s;
+}
+
+// A changed property and its earlier local value.
+struct Change {
+    winrt::weak_ref<DependencyObject> object;
+    void* id;
+    DependencyProperty property;
+    wf::IInspectable before;
+};
+
+struct StateWatch {
+    winrt::weak_ref<wux::VisualStateGroup> group;
+    winrt::event_token token;
+};
+
+// The line or dot under an app.
+struct Indicator {
+    winrt::weak_ref<FrameworkElement> element;
+    winrt::hstring state;
+    bool pending;
+};
+
+// One per taskbar. Used only on the taskbar's own thread.
+struct Bar {
+    DWORD thread = 0;
+    winrt::weak_ref<FrameworkElement> frame;
+    winrt::weak_ref<FrameworkElement> repeater;
+    winrt::weak_ref<FrameworkElement> background;
+    winrt::weak_ref<FrameworkElement> host;
+    winrt::weak_ref<FrameworkElement> tray;
+    winrt::event_token layoutToken{};
+    std::vector<Change> changes;
+    std::vector<StateWatch> watches;
+    std::vector<Indicator> indicators;
+    std::map<void*, winrt::weak_ref<DependencyObject>> styled;
+    wux::Media::TranslateTransform iconsMove{nullptr};
+    wux::Media::TranslateTransform trayMove{nullptr};
+    double trayWidth = -1;
+    ULONGLONG burstStart = 0;
+    int burst = 0;
+    bool touched = false;
+    bool light = false;
+    bool busy = false;
+    bool mainBar = false;
+    HWND window = nullptr;
+    RECT region{};
+};
+
+// Only touched on the taskbar thread.
+[[clang::no_destroy]] std::vector<std::unique_ptr<Bar>> g_bars;
+std::atomic<bool> g_hooked;
+std::atomic<bool> g_stopping;
+
+UINT BarMessage() {
+    static UINT message =
+        RegisterWindowMessageW(L"Windhawk_BottomBar_" WH_MOD_ID);
+    return message;
+}
+
+void LogError(PCWSTR where) {
+    Wh_Log(L"Bottom bar, %s: %08X", where, (unsigned)winrt::to_hresult());
+}
+
+void Set(Bar& bar, DependencyObject const& object,
+         DependencyProperty const& property, wf::IInspectable const& value) {
+    void* id = winrt::get_abi(object);
+    bool known = std::any_of(
+        bar.changes.begin(), bar.changes.end(), [&](const Change& c) {
+            return c.id == id && c.property == property && c.object.get();
+        });
+    if (!known) {
+        bar.changes.push_back({winrt::make_weak(object), id, property,
+                               object.ReadLocalValue(property)});
+    }
+    object.SetValue(property, value);
+    bar.touched = true;
+}
+
+void ApplyRegion(Bar& bar) {
+    if (!bar.window || IsRectEmpty(&bar.region)) {
+        return;
+    }
+    RECT box{};
+    if (GetWindowRgnBox(bar.window, &box) == SIMPLEREGION &&
+        EqualRect(&box, &bar.region)) {
+        return;
+    }
+    SetWindowRgn(bar.window, CreateRectRgnIndirect(&bar.region), TRUE);
+}
+
+void Restore(Bar& bar) {
+    for (const StateWatch& watch : bar.watches) {
+        if (auto group = watch.group.get()) {
+            group.CurrentStateChanged(watch.token);
+        }
+    }
+    bar.watches.clear();
+    bar.indicators.clear();
+    for (auto it = bar.changes.rbegin(); it != bar.changes.rend(); ++it) {
+        auto object = it->object.get();
+        if (!object) {
+            continue;
+        }
+        try {
+            if (it->before == DependencyProperty::UnsetValue()) {
+                object.ClearValue(it->property);
+            } else {
+                object.SetValue(it->property, it->before);
+            }
+        } catch (...) {
+            LogError(L"restore");
+        }
+    }
+    bar.changes.clear();
+    bar.styled.clear();
+    bar.iconsMove = nullptr;
+    bar.trayMove = nullptr;
+    bar.trayWidth = -1;
+    if (!IsRectEmpty(&bar.region) && bar.window) {
+        SetWindowRgn(bar.window, nullptr, TRUE);
+    }
+    bar.region = {};
+    bar.window = nullptr;
+}
+
+// Calls the function for every element under the node, until it returns true.
+template <typename F>
+bool Walk(DependencyObject const& node, F const& function) {
+    int count = VisualTreeHelper::GetChildrenCount(node);
+    for (int i = 0; i < count; i++) {
+        auto child = VisualTreeHelper::GetChild(node, i);
+        if (auto element = child.try_as<FrameworkElement>();
+            element && function(element)) {
+            return true;
+        }
+        if (Walk(child, function)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+FrameworkElement FindNamed(DependencyObject const& node, std::wstring_view name) {
+    FrameworkElement found{nullptr};
+    Walk(node, [&](FrameworkElement const& element) {
+        if (element.Name() != name) {
+            return false;
+        }
+        found = element;
+        return true;
+    });
+    return found;
+}
+
+FrameworkElement FindClass(DependencyObject const& node, std::wstring_view name) {
+    FrameworkElement found{nullptr};
+    Walk(node, [&](FrameworkElement const& element) {
+        if (winrt::get_class_name(element) != name) {
+            return false;
+        }
+        found = element;
+        return true;
+    });
+    return found;
+}
+
+DependencyObject RootOf(DependencyObject node) {
+    while (auto parent = VisualTreeHelper::GetParent(node)) {
+        node = parent;
+    }
+    return node;
+}
+
+bool IsInside(DependencyObject node, DependencyObject const& ancestor) {
+    while (node && node != ancestor) {
+        node = VisualTreeHelper::GetParent(node);
+    }
+    return node != nullptr;
+}
+
+// The layout position in the window. Render transforms, such as ours or the
+// ones of a hover animation, are not counted.
+double LayoutX(UIElement element) {
+    double x = 0;
+    while (element) {
+        x += element.ActualOffset().x;
+        auto parent = VisualTreeHelper::GetParent(element);
+        element = parent ? parent.try_as<UIElement>() : nullptr;
+    }
+    return x;
+}
+
+Color MakeColor(int rgb, double alpha) {
+    return {(BYTE)(alpha * 255 + 0.5), (BYTE)(rgb >> 16), (BYTE)(rgb >> 8),
+            (BYTE)rgb};
+}
+
+wux::Media::SolidColorBrush Brush(int rgb, double alpha) {
+    return wux::Media::SolidColorBrush(MakeColor(rgb, alpha));
+}
+
+int InkColor(const Bar& bar) {
+    return bar.light ? 0x1F1C20 : 0xF7F4F2;
+}
+
+// A line that fades out toward its ends.
+wux::Media::LinearGradientBrush LineBrush(int rgb, bool vertical) {
+    wux::Media::LinearGradientBrush brush;
+    brush.StartPoint({0, 0});
+    brush.EndPoint(vertical ? wf::Point{0, 1} : wf::Point{1, 1});
+    auto stop = [&](double offset, double alpha) {
+        wux::Media::GradientStop s;
+        s.Offset(offset);
+        s.Color(MakeColor(rgb, alpha));
+        brush.GradientStops().Append(s);
+    };
+    if (vertical) {
+        stop(0.15, 0);
+        stop(0.5, 0.25);
+        stop(0.85, 0);
+    } else {
+        stop(0, 0.5);
+        stop(0.35, 0.18);
+        stop(0.7, 0.18);
+        stop(1, 0.4);
+    }
+    return brush;
+}
+
+// A small dot for running apps, a wider one for the app in front.
+void StyleIndicator(Bar& bar, FrameworkElement const& indicator,
+                    winrt::hstring const& state) {
+    using wux::Shapes::Shape;
+    bool active = state == L"ActiveRunningIndicator";
+    bool attention = state == L"RequestingAttentionRunningIndicator";
+    Set(bar, indicator, FrameworkElement::WidthProperty(),
+        winrt::box_value(active ? 14.0 : 4.0));
+    Set(bar, indicator, Shape::FillProperty(),
+        attention ? Brush(0xE39A8E, 1) : Brush(InkColor(bar), active ? 1 : 0.65));
+}
+
+void WatchIndicator(Bar& bar, FrameworkElement const& button,
+                    FrameworkElement const& indicator) {
+    using wux::Shapes::Rectangle;
+    Set(bar, indicator, FrameworkElement::HeightProperty(), winrt::box_value(4.0));
+    Set(bar, indicator, Rectangle::RadiusXProperty(), winrt::box_value(2.0));
+    Set(bar, indicator, Rectangle::RadiusYProperty(), winrt::box_value(2.0));
+    wux::Media::TranslateTransform up;
+    up.Y(-3);
+    Set(bar, indicator, UIElement::RenderTransformProperty(), up);
+    Walk(button, [&](FrameworkElement const& element) {
+        for (auto const& group :
+             wux::VisualStateManager::GetVisualStateGroups(element)) {
+            if (group.Name() != L"RunningIndicatorStates") {
+                continue;
+            }
+            auto now = group.CurrentState();
+            StyleIndicator(bar, indicator, now ? now.Name() : winrt::hstring());
+            bar.indicators.push_back({winrt::make_weak(indicator), {}, false});
+            auto token = group.CurrentStateChanged(
+                [&bar, weak = winrt::make_weak(indicator)](
+                    wf::IInspectable const&,
+                    wux::VisualStateChangedEventArgs const& args) {
+                    try {
+                        auto strong = weak.get();
+                        auto state = args.NewState();
+                        if (!strong || !state) {
+                            return;
+                        }
+                        // The new state writes its own size and color after
+                        // this event, so ours follow with the next layout.
+                        for (Indicator& item : bar.indicators) {
+                            if (item.element.get() == strong) {
+                                item.state = state.Name();
+                                item.pending = true;
+                            }
+                        }
+                        strong.InvalidateMeasure();
+                    } catch (...) {
+                        LogError(L"indicator");
+                    }
+                });
+            bar.watches.push_back({winrt::make_weak(group), token});
+            return true;
+        }
+        return false;
+    });
+}
+
+// Returns false while the button's parts are not created yet.
+bool StyleButton(Bar& bar, const Settings& s, FrameworkElement const& button) {
+    auto back = FindNamed(button, L"BackgroundElement");
+    if (!back) {
+        return false;
+    }
+    if (auto border = back.try_as<wux::Controls::Border>()) {
+        double r = s.buttonRadius;
+        Set(bar, border, wux::Controls::Border::CornerRadiusProperty(),
+            winrt::box_value(wux::CornerRadius{r, r, r, r}));
+    }
+    if (s.iconSize) {
+        if (auto icon = FindNamed(button, L"Icon")) {
+            if (icon.try_as<wux::Controls::Image>()) {
+                auto size = winrt::box_value((double)s.iconSize);
+                Set(bar, icon, FrameworkElement::WidthProperty(), size);
+                Set(bar, icon, FrameworkElement::HeightProperty(), size);
+            } else if (icon.ActualWidth() > 0) {
+                // The taskbar itself controls the size of the Start icon, so it
+                // is only drawn smaller or larger.
+                wux::Media::ScaleTransform scale;
+                scale.ScaleX(s.iconSize / icon.ActualWidth());
+                scale.ScaleY(scale.ScaleX());
+                Set(bar, icon, UIElement::RenderTransformOriginProperty(),
+                    winrt::box_value(wf::Point{0.5f, 0.5f}));
+                Set(bar, icon, UIElement::RenderTransformProperty(), scale);
+            }
+        }
+    }
+    if (s.dots) {
+        if (auto indicator = FindNamed(button, L"RunningIndicator")) {
+            WatchIndicator(bar, button, indicator);
+        }
+    }
+    return true;
+}
+
+// Turns the thin "show desktop" line at the end into a small button.
+void StyleDesktopButton(Bar& bar, FrameworkElement const& stack) {
+    using wux::Controls::Grid;
+    using wux::Shapes::Rectangle;
+    using wux::Shapes::Shape;
+    auto pipe = FindNamed(stack, L"ShowDesktopPipe");
+    if (!pipe) {
+        return;
+    }
+    auto width = winrt::box_value(32.0);
+    Set(bar, stack, FrameworkElement::WidthProperty(), width);
+    Set(bar, stack, FrameworkElement::MarginProperty(),
+        winrt::box_value(wux::Thickness{}));
+    Walk(stack, [&](FrameworkElement const& element) {
+        auto name = element.Name();
+        if (name == L"SystemTrayIcon" || name == L"ContainerGrid") {
+            Set(bar, element, FrameworkElement::WidthProperty(), width);
+        }
+        return false;
+    });
+    Set(bar, pipe, Grid::RowProperty(), winrt::box_value(0));
+    Set(bar, pipe, Grid::RowSpanProperty(), winrt::box_value(3));
+    Set(bar, pipe, Grid::ColumnProperty(), winrt::box_value(0));
+    Set(bar, pipe, Grid::ColumnSpanProperty(), winrt::box_value(3));
+    Set(bar, pipe, UIElement::VisibilityProperty(),
+        winrt::box_value(wux::Visibility::Visible));
+    Set(bar, pipe, UIElement::OpacityProperty(), winrt::box_value(1.0));
+    Set(bar, pipe, FrameworkElement::HorizontalAlignmentProperty(),
+        winrt::box_value(wux::HorizontalAlignment::Center));
+    Set(bar, pipe, FrameworkElement::VerticalAlignmentProperty(),
+        winrt::box_value(wux::VerticalAlignment::Center));
+    Set(bar, pipe, FrameworkElement::MarginProperty(),
+        winrt::box_value(wux::Thickness{}));
+    Set(bar, pipe, FrameworkElement::WidthProperty(), winrt::box_value(16.0));
+    Set(bar, pipe, FrameworkElement::HeightProperty(), winrt::box_value(12.0));
+    Set(bar, pipe, Rectangle::RadiusXProperty(), winrt::box_value(3.0));
+    Set(bar, pipe, Rectangle::RadiusYProperty(), winrt::box_value(3.0));
+    Set(bar, pipe, Shape::StrokeProperty(), Brush(InkColor(bar), 1));
+    Set(bar, pipe, Shape::StrokeThicknessProperty(), winrt::box_value(1.5));
+    // Almost invisible, but it still receives the mouse.
+    Set(bar, pipe, Shape::FillProperty(), Brush(InkColor(bar), 0.01));
+}
+
+void StyleTray(Bar& bar, const Settings& s, FrameworkElement const& tray) {
+    using wux::Controls::Grid;
+    using wux::Controls::StackPanel;
+    auto collapsed = winrt::box_value(wux::Visibility::Collapsed);
+    std::vector<FrameworkElement> hidden;
+    FrameworkElement desktop{nullptr}, bell{nullptr}, panel{nullptr};
+    Walk(tray, [&](FrameworkElement const& element) {
+        auto name = element.Name();
+        if (name == L"ShowDesktopStack") {
+            desktop = element;
+        } else if (name == L"NotificationCenterButton") {
+            bell = element;
+        } else if (name == L"SystemTrayFrameGrid") {
+            panel = element;
+        } else if (s.hideChevron && winrt::get_class_name(element) ==
+                                        L"SystemTray.ChevronIconView") {
+            hidden.push_back(element);
+        }
+        return false;
+    });
+    if (bell && s.hideBell) {
+        if (auto icon = FindClass(bell, L"SystemTray.TextIconContent")) {
+            hidden.push_back(icon);
+        }
+    }
+    for (auto const& element : hidden) {
+        Set(bar, element, UIElement::VisibilityProperty(), collapsed);
+    }
+    if (desktop && s.desktopButton) {
+        StyleDesktopButton(bar, desktop);
+    }
+    // Only the main taskbar shows the network and volume button.
+    auto controls = FindNamed(tray, L"ControlCenterButton");
+    bar.mainBar =
+        controls && controls.Visibility() == wux::Visibility::Visible;
+    if (panel && s.divider) {
+        bool grid = panel.try_as<Grid>() != nullptr;
+        if (grid || panel.try_as<StackPanel>()) {
+            Set(bar, panel,
+                grid ? Grid::BorderThicknessProperty()
+                     : StackPanel::BorderThicknessProperty(),
+                winrt::box_value(wux::Thickness{1, 0, 0, 0}));
+            Set(bar, panel,
+                grid ? Grid::BorderBrushProperty()
+                     : StackPanel::BorderBrushProperty(),
+                LineBrush(InkColor(bar), true));
+            Set(bar, panel,
+                grid ? Grid::PaddingProperty() : StackPanel::PaddingProperty(),
+                winrt::box_value(wux::Thickness{8, 0, 0, 0}));
+        }
+    }
+}
+
+void StyleBackground(Bar& bar, const Settings& s,
+                     FrameworkElement const& background,
+                     FrameworkElement const& host) {
+    using wux::Controls::Grid;
+    auto collapsed = winrt::box_value(wux::Visibility::Collapsed);
+    for (PCWSTR name : {L"BackgroundFill", L"BackgroundStroke"}) {
+        if (auto part = FindNamed(background, name)) {
+            Set(bar, part, UIElement::VisibilityProperty(), collapsed);
+        }
+    }
+    int rgb = s.color >= 0 ? s.color : bar.light ? 0xF1EDEC : 0x2B2628;
+    double opacity = s.opacity / 100.0;
+    wux::Media::AcrylicBrush glass;
+    glass.BackgroundSource(wux::Media::AcrylicBackgroundSource::HostBackdrop);
+    glass.TintColor(MakeColor(rgb, 1));
+    glass.TintOpacity(opacity);
+    glass.FallbackColor(MakeColor(rgb, max(opacity, 0.9)));
+    double r = s.radius;
+    Set(bar, host, wux::Controls::Panel::BackgroundProperty(), glass);
+    Set(bar, host, Grid::CornerRadiusProperty(),
+        winrt::box_value(wux::CornerRadius{r, r, r, r}));
+    if (s.border) {
+        Set(bar, host, Grid::BorderThicknessProperty(),
+            winrt::box_value(wux::Thickness{1, 1, 1, 1}));
+        Set(bar, host, Grid::BorderBrushProperty(),
+            LineBrush(InkColor(bar), false));
+    }
+}
+
+BOOL CALLBACK CollectTaskbar(HWND window, LPARAM list) {
+    DWORD process = 0;
+    WCHAR name[40] = L"";
+    GetWindowThreadProcessId(window, &process);
+    GetClassNameW(window, name, ARRAYSIZE(name));
+    if (process == GetCurrentProcessId() &&
+        (!wcscmp(name, L"Shell_TrayWnd") ||
+         !wcscmp(name, L"Shell_SecondaryTrayWnd"))) {
+        ((std::vector<HWND>*)list)->push_back(window);
+    }
+    return TRUE;
+}
+
+std::vector<HWND> TaskbarWindows() {
+    std::vector<HWND> windows;
+    EnumWindows(CollectTaskbar, (LPARAM)&windows);
+    return windows;
+}
+
+// The window of this bar, needed to let clicks through beside it. XAML does not
+// tell it, so it is found by kind and width. Null if it is not certain.
+HWND WindowOf(const Bar& bar, int width) {
+    HWND found = nullptr;
+    for (HWND window : TaskbarWindows()) {
+        WCHAR name[40] = L"";
+        RECT r;
+        GetClassNameW(window, name, ARRAYSIZE(name));
+        bool mainBar = !wcscmp(name, L"Shell_TrayWnd");
+        if (mainBar != bar.mainBar || !GetClientRect(window, &r) ||
+            abs(r.right - width) > 2) {
+            continue;
+        }
+        if (found) {
+            return nullptr;
+        }
+        found = window;
+    }
+    return found;
+}
+
+bool FindParts(Bar& bar, FrameworkElement const& frame) {
+    if (!bar.repeater.get() || !bar.background.get() || !bar.host.get()) {
+        auto root = FindNamed(frame, L"RootGrid");
+        if (!root) {
+            return false;
+        }
+        auto repeater = FindNamed(root, L"TaskbarFrameRepeater");
+        auto background = FindClass(root, L"Taskbar.TaskbarBackground");
+        if (!repeater || !background ||
+            !VisualTreeHelper::GetChildrenCount(background)) {
+            return false;
+        }
+        auto host = VisualTreeHelper::GetChild(background, 0)
+                        .try_as<wux::Controls::Grid>();
+        if (!host) {
+            return false;
+        }
+        bar.repeater = winrt::make_weak(repeater);
+        bar.background = winrt::make_weak(background);
+        bar.host = winrt::make_weak(host.as<FrameworkElement>());
+    }
+    if (!bar.tray.get()) {
+        auto tray = FindClass(RootOf(frame), L"SystemTray.SystemTrayFrame");
+        if (!tray) {
+            return false;
+        }
+        bar.tray = winrt::make_weak(tray);
+        bar.trayWidth = -1;
+    }
+    return true;
+}
+
+void Move(Bar& bar, wux::Media::TranslateTransform& move,
+          FrameworkElement const& element, double x, double y) {
+    if (!move) {
+        move = wux::Media::TranslateTransform();
+        Set(bar, element, UIElement::RenderTransformProperty(), move);
+    }
+    if (fabs(move.X() - x) > 0.4) {
+        move.X(x);
+        bar.touched = true;
+    }
+    if (fabs(move.Y() - y) > 0.1) {
+        move.Y(y);
+    }
+}
+
+void Update(Bar& bar, const Settings& s) {
+    auto frame = bar.frame.get();
+    if (!frame) {
+        return;
+    }
+    auto xamlRoot = frame.XamlRoot();
+    if (!xamlRoot) {
+        return;
+    }
+    double width = xamlRoot.Size().Width, height = xamlRoot.Size().Height;
+    if (width < height || height <= 0) {
+        Restore(bar);  // A vertical taskbar keeps its own look.
+        return;
+    }
+    if (!FindParts(bar, frame)) {
+        return;
+    }
+    auto repeater = bar.repeater.get(), background = bar.background.get(),
+         host = bar.host.get(), tray = bar.tray.get();
+    bool light = frame.ActualTheme() == wux::ElementTheme::Light;
+    if (light != bar.light) {
+        Restore(bar);
+        bar.light = light;
+    }
+    if (bar.changes.empty()) {
+        StyleBackground(bar, s, background, host);
+    }
+
+    std::erase_if(bar.indicators, [&](Indicator& item) {
+        auto element = item.element.get();
+        if (element && item.pending) {
+            item.pending = false;
+            StyleIndicator(bar, element, item.state);
+        }
+        return !element;
+    });
+
+    // The buttons come and go; each is styled once. The part between the first
+    // and the last one is the width of the apps.
+    double left = 1e9, right = -1e9;
+    std::erase_if(bar.styled,
+                  [](auto const& entry) { return !entry.second.get(); });
+    int count = VisualTreeHelper::GetChildrenCount(repeater);
+    for (int i = 0; i < count; i++) {
+        auto child =
+            VisualTreeHelper::GetChild(repeater, i).try_as<FrameworkElement>();
+        if (!child || IsInside(tray, child)) {
+            continue;
+        }
+        if (winrt::get_class_name(child) == L"Taskbar.AugmentedEntryPointButton") {
+            // The widgets button stands far away from the apps.
+            if (child.Visibility() != wux::Visibility::Collapsed) {
+                Set(bar, child, UIElement::VisibilityProperty(),
+                    winrt::box_value(wux::Visibility::Collapsed));
+            }
+            continue;
+        }
+        double x = child.ActualOffset().x, w = child.ActualWidth();
+        if (x < -1000 || w <= 0 ||
+            child.Visibility() != wux::Visibility::Visible) {
+            continue;
+        }
+        left = min(left, x);
+        right = max(right, x + w);
+        void* id = winrt::get_abi(child);
+        if (!bar.styled.contains(id) && StyleButton(bar, s, child)) {
+            bar.styled.emplace(id, winrt::make_weak(child.as<DependencyObject>()));
+        }
+    }
+    if (left > right) {
+        return;
+    }
+    if (tray.ActualWidth() != bar.trayWidth) {
+        bar.trayWidth = tray.ActualWidth();
+        StyleTray(bar, s, tray);
+    }
+
+    bool trayInside = IsInside(tray, repeater);
+    double icons = right - left, trayWidth = bar.trayWidth;
+    double total = min(width, icons + trayWidth + 2 * s.padding);
+    double start = floor((width - total) / 2);
+    double iconsX = start + s.padding - (LayoutX(repeater) + left);
+    double trayX = start + s.padding + icons - LayoutX(tray);
+    if (trayInside) {
+        trayX -= iconsX;  // It moves along with the apps.
+    }
+    double y = (s.topGap - s.bottomGap) / 2.0;
+    Move(bar, bar.iconsMove, repeater, iconsX, y);
+    Move(bar, bar.trayMove, tray, trayX, trayInside ? 0 : y);
+
+    double backX = LayoutX(background);
+    wux::Thickness margin{start - backX, (double)s.topGap,
+                          backX + background.ActualWidth() - start - total,
+                          (double)s.bottomGap};
+    auto old = host.Margin();
+    if (fabs(old.Left - margin.Left) > 0.4 ||
+        fabs(old.Right - margin.Right) > 0.4 || old.Top != margin.Top ||
+        old.Bottom != margin.Bottom) {
+        Set(bar, host, FrameworkElement::MarginProperty(),
+            winrt::box_value(margin));
+    }
+
+    if (s.clickThrough) {
+        double scale = xamlRoot.RasterizationScale();
+        if (!bar.window || !IsWindow(bar.window)) {
+            bar.window = WindowOf(bar, (int)lround(width * scale));
+        }
+        RECT client{};
+        if (bar.window && GetClientRect(bar.window, &client)) {
+            bar.region = {max(0L, (LONG)floor((start - 2) * scale)), 0,
+                          min(client.right, (LONG)ceil((start + total + 2) * scale)),
+                          client.bottom};
+            ApplyRegion(bar);
+        }
+    }
+}
+
+
+void SafeUpdate(Bar& bar) {
+    if (bar.busy || g_stopping) {
+        return;
+    }
+    // If our changes and someone else's keep undoing each other, the layout
+    // would never end and Windows would close Explorer. Then we give way.
+    ULONGLONG now = GetTickCount64();
+    if (now - bar.burstStart > 2000) {
+        bar.burstStart = now;
+        bar.burst = 0;
+    }
+    if (bar.burst > 40) {
+        return;
+    }
+    bar.busy = true;
+    bar.touched = false;
+    try {
+        if (Settings s = CurrentSettings(); s.enabled) {
+            Update(bar, s);
+        }
+    } catch (...) {
+        LogError(L"update");
+    }
+    bar.burst += bar.touched;
+    bar.busy = false;
+}
+
+// Runs on the taskbar's thread.
+LRESULT CALLBACK TaskbarProc(HWND window, UINT message, WPARAM wParam,
+                             LPARAM lParam, DWORD_PTR) {
+    if (message == BarMessage()) {
+        // wParam 1: the settings changed, 0: everything goes back.
+        DWORD thread = GetCurrentThreadId();
+        for (auto& bar : g_bars) {
+            if (bar->thread != thread) {
+                continue;
+            }
+            try {
+                Restore(*bar);
+                if (wParam) {
+                    SafeUpdate(*bar);
+                } else if (auto frame = bar->frame.get()) {
+                    frame.LayoutUpdated(bar->layoutToken);
+                }
+            } catch (...) {
+                LogError(L"message");
+            }
+        }
+        if (!wParam) {
+            std::erase_if(g_bars,
+                          [&](auto& bar) { return bar->thread == thread; });
+        }
+        return 0;
+    }
+    LRESULT result = DefSubclassProc(window, message, wParam, lParam);
+    if (message == WM_WINDOWPOSCHANGED && !g_stopping) {
+        // The taskbar sets its own region now and then.
+        for (auto& bar : g_bars) {
+            if (bar->window == window && !bar->busy) {
+                bar->busy = true;
+                ApplyRegion(*bar);
+                bar->busy = false;
+            }
+        }
+    }
+    return result;
+}
+
+void Attach(void* overrides) {
+    wf::IUnknown unknown{nullptr};
+    winrt::copy_from_abi(unknown, overrides);
+    auto frame = unknown.try_as<FrameworkElement>();
+    if (!frame) {
+        return;
+    }
+    for (auto& bar : g_bars) {
+        if (bar->frame.get() == frame) {
+            return;
+        }
+    }
+    std::erase_if(g_bars, [](auto& bar) { return !bar->frame.get(); });
+    auto bar = std::make_unique<Bar>();
+    bar->thread = GetCurrentThreadId();
+    bar->frame = winrt::make_weak(frame);
+    bar->layoutToken = frame.LayoutUpdated(
+        [raw = bar.get()](wf::IInspectable const&, wf::IInspectable const&) {
+            SafeUpdate(*raw);
+        });
+    g_bars.push_back(std::move(bar));
+    for (HWND window : TaskbarWindows()) {
+        if (GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId()) {
+            WindhawkUtils::SetWindowSubclassFromAnyThread(window, TaskbarProc, 0);
+        }
+    }
+}
+
+using MeasureOverride_t = int(WINAPI*)(void*, wf::Size, wf::Size*);
+MeasureOverride_t MeasureOverride_Original;
+int WINAPI MeasureOverride_Hook(void* self, wf::Size size, wf::Size* result) {
+    int hr = MeasureOverride_Original(self, size, result);
+    if (!g_stopping && CurrentSettings().enabled) {
+        try {
+            Attach(self);
+        } catch (...) {
+            LogError(L"attach");
+        }
+    }
+    return hr;
+}
+
+bool HookTaskbarView(HMODULE module) {
+    if (g_hooked.exchange(true)) {
+        return false;
+    }
+    // Taskbar.View.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {{
+        {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+        &MeasureOverride_Original,
+        MeasureOverride_Hook,
+    }};
+    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+        Wh_Log(L"The taskbar's symbols were not found");
+        return false;
+    }
+    return true;
+}
+
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE module = LoadLibraryExW_Original(name, file, flags);
+    if (module && !g_hooked && !g_stopping && CurrentSettings().enabled &&
+        module == GetModuleHandleW(L"Taskbar.View.dll") &&
+        HookTaskbarView(module)) {
+        Wh_ApplyHookOperations();
+    }
+    return module;
+}
+
+// A taskbar that is already running does not lay itself out again by itself, so
+// the hook would not see it. Its content is made one pixel narrower for a
+// moment.
+void RequestLayout() {
+    for (int narrower : {1, 0}) {
+        for (HWND window : TaskbarWindows()) {
+            HWND content = FindWindowExW(
+                window, nullptr,
+                L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr);
+            RECT r;
+            if (content && GetClientRect(window, &r)) {
+                SetWindowPos(content, nullptr, 0, 0, r.right - narrower, r.bottom,
+                             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+        if (narrower) {
+            Sleep(150);
+        }
+    }
+}
+
+BOOL Init() {
+    LoadSettings();
+    if (HMODULE module = GetModuleHandleW(L"Taskbar.View.dll")) {
+        if (CurrentSettings().enabled) {
+            HookTaskbarView(module);
+        }
+        return TRUE;
+    }
+    if (HMODULE kernel = GetModuleHandleW(L"kernelbase.dll")) {
+        auto target = (LoadLibraryExW_t)GetProcAddress(kernel, "LoadLibraryExW");
+        WindhawkUtils::SetFunctionHook(target, LoadLibraryExW_Hook,
+                                       &LoadLibraryExW_Original);
+    }
+    return TRUE;
+}
+
+void AfterInit() {
+    if (g_hooked) {
+        RequestLayout();
+    }
+}
+
+void SettingsChanged() {
+    LoadSettings();
+    if (CurrentSettings().enabled && !g_hooked) {
+        HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
+        if (module && HookTaskbarView(module)) {
+            Wh_ApplyHookOperations();
+        }
+    }
+    for (HWND window : TaskbarWindows()) {
+        SendMessageW(window, BarMessage(), 1, 0);
+    }
+    if (CurrentSettings().enabled) {
+        RequestLayout();
+    }
+}
+
+void Uninit() {
+    g_stopping = true;
+    for (HWND window : TaskbarWindows()) {
+        SendMessageW(window, BarMessage(), 0, 0);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TaskbarProc);
+    }
+}
+
+}  // namespace BottomBar
+
+#endif  // _WIN64
+
+// The mod is also loaded in explorer.exe, only for the bottom bar.
+bool IsExplorer() {
+    WCHAR path[MAX_PATH] = L"";
+    GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    return !_wcsicmp(PathFindFileNameW(path), L"explorer.exe");
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
@@ -7988,6 +9323,9 @@ void WhTool_ModUninit() {
 // * WhTool_ModUninit
 //
 // Currently, other callbacks are not supported.
+//
+// This mod is also loaded in explorer.exe for the bottom bar; the parts marked
+// "explorer.exe" are not in the original code.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
@@ -7998,6 +9336,14 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
+    if (IsExplorer()) {  // explorer.exe
+#ifdef _WIN64
+        return BottomBar::Init();
+#else
+        return FALSE;
+#endif
+    }
+
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
         sessionId == 0) {
@@ -8077,6 +9423,13 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
+#ifdef _WIN64
+    if (IsExplorer()) {  // explorer.exe
+        BottomBar::AfterInit();
+        return;
+    }
+#endif
+
     if (!g_isToolModProcessLauncher) {
         return;
     }
@@ -8138,6 +9491,13 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
+#ifdef _WIN64
+    if (IsExplorer()) {  // explorer.exe
+        BottomBar::SettingsChanged();
+        return;
+    }
+#endif
+
     if (g_isToolModProcessLauncher) {
         return;
     }
@@ -8146,6 +9506,13 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
+#ifdef _WIN64
+    if (IsExplorer()) {  // explorer.exe
+        BottomBar::Uninit();
+        return;
+    }
+#endif
+
     if (g_isToolModProcessLauncher) {
         return;
     }
