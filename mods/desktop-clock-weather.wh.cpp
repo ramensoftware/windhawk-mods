@@ -2,7 +2,7 @@
 // @id              desktop-clock-weather
 // @name            Desktop Clock & Weather
 // @description     Time, weekday, date and weekly weather on the desktop - behind icons, not clickable
-// @version         1.0.8
+// @version         1.0.9
 // @author          DineroOne
 // @license         MIT
 // @github          https://github.com/DineroOne
@@ -14,7 +14,8 @@
 /*
 # Desktop Clock & Weather
 
-![Illustration of the widget](https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/screenshot-small.png)
+![Illustration of the widget (mockup)](https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/light.png)
+![Illustration of the widget (mockup)](https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/dark.png)
 
 The widget is drawn directly on the desktop: **above the wallpaper but below icons and folders**,
 so it never intercepts clicks.
