@@ -1,8 +1,10 @@
 // ==WindhawkMod==
 // @id              octagonal-windows
 // @name            Octagonal Windows
-// @description     Makes Windows 11 window borders octagonal.
-// @version         1.0.1
+// @name:de         Achteckige Fenster
+// @description     Makes Windows 11 window borders octagonal. The corner sizes can be customized individually.
+// @description:de  Verleiht Windows 11-Fenstern achteckige Rahmen mit individuell einstellbaren Eckengrößen.
+// @version         1.0.2
 // @author          JER-10000
 // @github          https://github.com/JER-10000
 // @include         dwm.exe
@@ -28,6 +30,7 @@
 # Octagonal Windows
 
 Makes Windows 11 window borders octagonal. You can change the size of each corner.
+There are also options for the space between border and window content.
 
 The mod was [originally
 submitted](https://github.com/ramensoftware/windhawk-mods/pull/3587) by
@@ -85,6 +88,7 @@ A dark taskbar background combined with the Lucent style from Windows 11 Taskbar
 /*
 - radius: 12
   $name: Corner size
+  $name:de: Eckengröße
   $description: >-
     Corner size in pixels. Default Win11 is 8. Use smaller values (e.g. 4 or
     0) for less beveled corners, or larger values (e.g. 10-20) for more
@@ -92,41 +96,135 @@ A dark taskbar background combined with the Lucent style from Windows 11 Taskbar
     your DPI scaling.
 
     Set to -1 to keep the original size.
+  $description:de: >-
+    Größe der abgeschrägten Fensterecken in Pixeln. Der Windows-11-Standardwert
+    beträgt 8. Kleinere Werte (z. B. 4 oder 0) erzeugen weniger stark
+    abgeschrägte Ecken, größere Werte (z. B. 10 bis 20) stärkere Abschrägungen.
+    Werte über 20 können abhängig von der DPI-Skalierung Darstellungsfehler
+    verursachen.
+
+    Mit -1 wird die ursprüngliche Größe beibehalten.
+
 - perCornerRadius: ""
   $name: Per-corner size
+  $name:de: Individuelle Eckengrößen
   $description: >-
     Overrides the size of each corner, in the order top-left, top-right,
     bottom-right, bottom-left. For example, 8,8,0,0 bevels only the top corners.
+  $description:de: >-
+    Legt die Größe jeder Ecke einzeln fest. Die Reihenfolge lautet:
+    oben links, oben rechts, unten rechts, unten links.
+
+    Beispiel: 8,8,0,0 schrägt ausschließlich die beiden oberen Ecken ab.
+
 - smallRadius: 6
   $name: Small corner size
+  $name:de: Kleine Eckengröße
   $description: >-
     Corner size for elements that use a smaller size, such as context menus.
     Default Win11 is 4.
 
     Set to -1 to keep the original size.
+  $description:de: >-
+    Eckengröße für Elemente, die normalerweise kleinere Ecken verwenden,
+    beispielsweise Kontextmenüs. Der Windows-11-Standardwert beträgt 4.
+
+    Mit -1 wird die ursprüngliche Größe beibehalten.
+
 - tooltipRadius: -1
   $name: Tooltip corner size
+  $name:de: Eckengröße für Tooltips
   $description: >-
     Corner size for standard tooltips. Note that this doesn't affect modern
     (WinUI) tooltips. Values above 8 may cause visual artifacts depending on
     your DPI scaling.
 
     Set to -1 to leave tooltips unchanged.
+  $description:de: >-
+    Eckengröße für klassische Tooltips (Infotexte). Moderne Tooltips auf
+    WinUI-Basis sind hiervon nicht betroffen.
+
+    Werte über 8 können abhängig von der DPI-Skalierung Darstellungsfehler
+    verursachen.
+
+    Mit -1 bleiben Tooltips unverändert.
+
 - roundMaximizedAndSnapped: none
   $name: Beveled corners for maximized and snapped windows
+  $name:de: Abgeschrägte Ecken bei maximierten und angedockten Fenstern
   $description: >-
     Windows 11 squares off the corners of maximized and snapped windows. This
     option enables beveling for them using the "Corner size" value above.
+  $description:de: >-
+    Windows 11 stellt maximierte und angedockte Fenster normalerweise mit
+    rechtwinkligen Ecken dar.
+
+    Mit dieser Einstellung können auch diese Fenster abgeschrägte Ecken
+    erhalten. Dabei wird der Wert aus der Einstellung "Eckengröße" verwendet.
   $options:
   - none: Leave them square
   - snapped: Bevel snapped windows
   - snappedAndMaximized: Bevel snapped and maximized windows
+  $options:de:
+  - none: Rechtwinklige Ecken beibehalten
+  - snapped: Angedockte Fenster abschrägen
+  - snappedAndMaximized: Angedockte und maximierte Fenster abschrägen
+
+- contentSpacing: 1
+  $name: Border-to-content spacing
+  $name:de: Abstand zwischen Fensterrahmen und Inhalt
+  $description: >-
+    Distance between the window border and its content in pixels for normal windows.
+
+    Higher values increase the spacing between the border and content.
+
+    Default: 1 pixel.
+
+    Use 0 for overlaying the border with the content.
+  $description:de: >-
+    Legt bei normalen Fenstern den Abstand zwischen dem Fensterrahmen
+    und dem Fensterinhalt in Pixeln fest.
+
+    Höhere Werte vergrößern den Abstand.
+
+    Standardwert: 1 Pixel.
+
+    Mit 0 überlappt der Rahmen den Fensterinhalt.
+
+- adjustContentCornerToSpacing: TRUE
+  $name: Adjust content corner to spacing
+  $name:de: Inhaltsecken an den Rahmenabstand anpassen
+  $description: >-
+    This will only affect the normal windows if you have a costum spacing
+    (any value at "Border-to-content spacing" that is not 1).
+  $description:de: >-
+    Passt die Abschrägung der Inhaltsecken an den eingestellten
+    Rahmenabstand an.
+
+    Diese Einstellung wirkt sich nur auf normale Fenster aus, wenn
+    unter "Abstand zwischen Fensterrahmen und Inhalt" ein anderer
+    Wert als 1 eingestellt wurde.
+
 - excludedPrograms: [""]
   $name: Excluded programs
+  $name:de: Ausgeschlossene Programme
   $description: >-
     Windows of these programs keep their original corner size.
 
     Entries can be process names, paths or application IDs, for example:
+
+    mspaint.exe
+
+    C:\Windows\System32\notepad.exe
+
+    Microsoft.WindowsCalculator_8wekyb3d8bbwe!App
+  $description:de: >-
+    Fenster der hier eingetragenen Programme behalten ihre ursprüngliche
+    Eckengröße und werden von der Mod nicht verändert.
+
+    Sie können Prozessnamen, Dateipfade oder Anwendungs-IDs angeben.
+
+    Beispiele:
 
     mspaint.exe
 
@@ -180,6 +278,10 @@ struct {
     float smallRadius;
     float tooltipRadius;
     RoundMaximizedAndSnapped roundMaximizedAndSnapped;
+
+    int contentSpacing;
+    bool adjustContentCornerToSpacing;
+
     std::unordered_set<std::wstring> excludedPrograms;
 } g_settings;
 
@@ -534,6 +636,7 @@ bool IsPerCornerRadius(float radius) {
 // hooks on those functions adjust each corner accordingly.
 struct CornerRadiusDeltas {
     float px[kCornerCount];
+    bool isNormalWindow = false;
 };
 
 thread_local const CornerRadiusDeltas* g_cornerRadiusDeltas;
@@ -638,12 +741,20 @@ long WINAPI SetRectangle_Hook(void* pThis,
         bottomLeftX = bottomLeftY = AdjustedCornerRadius(bottomLeftX, 2);
         bottomRightX = bottomRightY = AdjustedCornerRadius(bottomRightX, 3);
         
-        int borderThickness = 1;
+        int borderThickness = g_cornerRadiusDeltas->isNormalWindow ? g_settings.contentSpacing : 1;
         float radiusMultiplier = 1.6;
 
-        return SetRectangle_Original(pThis, left + borderThickness, top + borderThickness, right - borderThickness, bottom - borderThickness, topLeftX*radiusMultiplier,
-                                 topLeftY*radiusMultiplier, topRightX*radiusMultiplier, topRightY*radiusMultiplier, bottomLeftX*radiusMultiplier,
-                                 bottomLeftY*radiusMultiplier, bottomRightX*radiusMultiplier, bottomRightY*radiusMultiplier, flag);
+        int adjustContentCornerToSpacingValue;
+        if(g_cornerRadiusDeltas->isNormalWindow && g_settings.adjustContentCornerToSpacing){
+            adjustContentCornerToSpacingValue = borderThickness - 1;
+        }else{
+            adjustContentCornerToSpacingValue = 0;
+        }
+        return SetRectangle_Original(pThis, left + borderThickness, top + borderThickness, right - borderThickness, bottom - borderThickness, (topLeftX - adjustContentCornerToSpacingValue)*radiusMultiplier,
+                                (topLeftY - adjustContentCornerToSpacingValue)*radiusMultiplier, (topRightX - adjustContentCornerToSpacingValue)*radiusMultiplier, (topRightY - adjustContentCornerToSpacingValue)*radiusMultiplier, (bottomLeftX - adjustContentCornerToSpacingValue)*radiusMultiplier,
+                                (bottomLeftY - adjustContentCornerToSpacingValue)*radiusMultiplier, (bottomRightX - adjustContentCornerToSpacingValue)*radiusMultiplier, (bottomRightY - adjustContentCornerToSpacingValue)*radiusMultiplier, flag);
+        
+        
     }else{
         return SetRectangle_Original(pThis, left, top, right, bottom, topLeftX,
                                      topLeftY, topRightX, topRightY,
@@ -1144,6 +1255,10 @@ long WINAPI SetBorderParameters_Hook(void* pThis,
     CornerRadiusDeltas deltas;
     if (perCorner) {
         deltas = CornerRadiusDeltasForDpi(dpi);
+
+        // Check whether the normal window radius is used.
+        deltas.isNormalWindow =
+        (cornerRadius == g_settings.radius);
     }
     SetBorderCornerRadiusDeltas(pThis, perCorner ? &deltas : nullptr);
 
@@ -1298,6 +1413,11 @@ void LoadSettings() {
             RoundMaximizedAndSnapped::snappedAndMaximized;
     }
     Wh_FreeStringSetting(roundMaximizedAndSnapped);
+
+    g_settings.contentSpacing =
+    std::clamp(Wh_GetIntSetting(L"contentSpacing"), 0, 30);
+
+    g_settings.adjustContentCornerToSpacing = Wh_GetIntSetting(L"adjustContentCornerToSpacing");
 
     std::unordered_set<std::wstring> excludedPrograms;
 
