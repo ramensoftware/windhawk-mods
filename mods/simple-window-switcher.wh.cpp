@@ -1021,7 +1021,7 @@ nothing failed.
       $description: Navigate with W, A, S and D while the switcher is open. Navigation takes priority over the Q close shortcut.
     - wasdMapping: physical
       $name: WASD Mapping
-      $description: Physical positions use the US WASD keys (ZQSD on French AZERTY). Choose letters to follow the active keyboard layout.
+      $description: Physical positions use the US WASD keys (ZQSD on French AZERTY). Letters follow the switcher's keyboard layout, which can differ from the previous app's layout when Windows uses a separate input method for each app.
       $options:
       - physical: Physical key positions (default)
       - letters: Letters on the active layout
