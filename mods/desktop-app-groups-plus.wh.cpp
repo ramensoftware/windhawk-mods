@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.4
+// @version         1.0.5
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -38,11 +38,18 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 
 - **Tile shapes and proportions:** square, horizontal or vertical rectangle in 4:3, 3:2, 2:1 or 16:9; the icon grid adapts automatically.
 - **Background styles:** glass, solid colour or outline; light, normal or dense background; corner roundness from small to fully round.
-- **Labels and app counter:** show or hide the label, three label sizes, single-line mode with ellipsis; app counter as a corner badge, in the label, or off.
+- **Labels and app counter:** show or hide the label, three label sizes, single-line mode with ellipsis, label colour (presets or any custom colour); app counter as a corner badge, in the label, or off.
+- **Custom tile icon:** choose a picture (PNG, JPG, GIF, BMP or ICO) to show on a tile instead of the grid of app icons.
+- **Tile icon size:** small, normal or large icons inside the tile grid.
 - **Tile shadow and hover highlight** in the Windows accent colour.
+- **Keyboard navigation:** from the desktop, Tab selects the first tile (Shift+Tab the last), the arrow keys move between tiles, Home/End jump to the first/last tile, letters select a tile by name, Enter opens the group, F2 renames it, Shift+F10 (or the Menu key) opens the tile menu and Esc returns to the desktop icons. In the popup, arrows/Home/End move through the apps, Enter launches the selected app and typing jumps to an app by name.
+- **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
+- **Search across all groups:** press Ctrl+F on the desktop (or choose "Search all groups..." in the tile menu) and type to find and launch an app from any group.
+- **Per-monitor layout memory:** tile positions are remembered for up to 8 monitor arrangements (resolution, scaling, connected monitors) and restored when the layout comes back.
 - **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place.
-- **Two-page settings panel:** Basic and Advanced, for one group or all groups at once, with one-click reset.
-- **Localization:** the interface supports 15 languages plus "Same as Windows". The new Plus settings are fully translated into Russian, English, German, French, Chinese (Simplified and Traditional), Korean and Japanese; the remaining original languages cover the basic settings.
+- **Two-page settings panel:** Basic and Advanced, for one group or all groups at once, with "Reset appearance to defaults" and "Reset to all-groups settings".
+- **Export, import and duplicate:** back up all groups and settings to a folder (`DesktopAppGroupsPlus-Backup.ini` plus copies of the group folders) and restore them later, or duplicate a single group from its tile menu.
+- **Localization:** the interface is fully translated into all 15 supported languages plus "Same as Windows".
 
 ## How to use
 
@@ -50,9 +57,9 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 - **Add apps or files:** drag shortcuts and files onto a group tile, or into an open group window.
 - **Open a group:** click its tile. The popup shows the group's apps; the folder button opens the group as a normal folder window.
 - **Rearrange or remove apps:** drag apps inside the popup. Drag an app out of the popup to take it out of the group. A group that is down to one app returns that app to the desktop and disappears (unless disabled in the group settings).
-- **Rename a group:** click its name at the top of the popup, or press F2.
-- **Right-click:** right-click an app in the popup for its usual menu (Open file location, Pin to taskbar, Properties, ...); right-click a tile for the group folder's menu.
-- **Settings:** the gear button next to the group's name opens the Basic / Advanced settings panel (shape, proportions, style, background density, corners, icon grid, label, app counter, shadow, hover highlight, snapping and more). Apply changes to this group or all groups.
+- **Rename a group:** click its name at the top of the popup, press F2, or use Rename in the tile menu / tile keyboard mode.
+- **Right-click:** right-click an app in the popup for its usual menu (Open file location, Pin to taskbar, Properties, ...); right-click a tile for the group's own menu (see above).
+- **Settings:** the gear button next to the group's name opens the Basic / Advanced settings panel (shape, proportions, style, background density, corners, icon grid, tile icon size, label, label colour, app counter, shadow, hover highlight, snapping and more). Apply changes to this group or all groups.
 - **Colour-code groups:** pick one of eight presets or any custom colour; the tile and popup are tinted to match.
 - **Do not enable together with the original Desktop App Groups mod:** both mods handle desktop icon drops and create groups, so use one at a time. If you switch from the original mod, remove or disable it first.
 
@@ -62,7 +69,7 @@ Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` (not on the
 
 ## Uninstalling
 
-Disable or remove the mod in Windhawk, or uninstall "Desktop App Groups Plus" from Windows Settings -> Apps -> Installed apps if it was installed with the standalone installer. Your grouped shortcuts and files remain in `%LOCALAPPDATA%\DesktopAppGroups\Groups`; move them back to the desktop manually if needed. Windhawk itself stays installed and can be removed separately.
+Disable or remove the mod in Windhawk, or uninstall "Desktop App Groups Plus" from Windows Settings -> Apps -> Installed apps if it was installed with the standalone installer. Your grouped shortcuts and files remain in `%LOCALAPPDATA%\DesktopAppGroups\Groups`; move them back to the desktop manually if needed. The standalone uninstaller also saves the group list and settings to `group-data-backup.reg` / `group-settings-backup.reg` in `%LOCALAPPDATA%\DesktopAppGroups`, which the installer restores on a fresh install; delete that folder after uninstalling to remove everything. Windhawk itself stays installed and can be removed separately.
 
 ![Group popup and settings](https://raw.githubusercontent.com/UseAbout/desktop-app-groups-plus/main/docs/screenshots/en-popup.png)
 
@@ -1017,6 +1024,29 @@ enum class Text {
     TileMenuDelete,
     TileMenuDeleteTitle,
     TileMenuDeleteConfirm,
+    TileMenuDuplicate,
+    TileMenuSearch,
+    TileMenuCustomIcon,
+    TileMenuClearIcon,
+    TileMenuExport,
+    TileMenuImport,
+    TileGridIconSize,
+    TileLabelColour,
+    ResetStyle,
+    SearchPlaceholder,
+    SearchNoMatches,
+    FileFilterImages,
+    FileFilterAll,
+    CustomIconLoadFailed,
+    BackupExportTitle,
+    BackupImportTitle,
+    BackupExportDone,
+    BackupExportFailed,
+    BackupImportConfirm,
+    BackupNotFound,
+    BackupImportDone,
+    BackupImportFailed,
+    CopySuffix,
     Count,
 };
 constexpr int kTextCount = (int)Text::Count;
@@ -1121,6 +1151,29 @@ const Translation kTranslations[] = {
          L"Delete group…",
          L"Delete group",
          L"Delete this group and all shortcuts and files in it?\n\nThe group folder will be moved to the Recycle Bin.",
+         L"Duplicate group",
+         L"Search all groups…",
+         L"Custom tile icon…",
+         L"Remove custom icon",
+         L"Export groups and settings…",
+         L"Import groups and settings…",
+         L"Icon size in tile",
+         L"Label colour",
+         L"Reset appearance to defaults",
+         L"Search apps in all groups…",
+         L"No matches",
+         L"Images",
+         L"All files",
+         L"Couldn't load this image. Choose a PNG, JPG, GIF, BMP or ICO file.",
+         L"Export groups and settings",
+         L"Import groups and settings",
+         L"Groups and settings exported.",
+         L"Couldn't export groups and settings.",
+         L"Import groups and settings from this folder?\n\nMissing groups will be restored and the saved settings applied. Existing groups are kept.",
+         L"This folder doesn't contain a Desktop App Groups Plus backup.",
+         L"Groups and settings imported.",
+         L"Couldn't import groups and settings.",
+         L" - Copy",
      }},
     {L"de",
      {
@@ -1216,6 +1269,29 @@ const Translation kTranslations[] = {
          L"Gruppe löschen…",
          L"Gruppe löschen",
          L"Diese Gruppe und alle Verknüpfungen und Dateien darin löschen?\n\nDer Gruppenordner wird in den Papierkorb verschoben.",
+         L"Gruppe duplizieren",
+         L"Alle Gruppen durchsuchen…",
+         L"Eigenes Kachelsymbol…",
+         L"Eigenes Symbol entfernen",
+         L"Gruppen und Einstellungen exportieren…",
+         L"Gruppen und Einstellungen importieren…",
+         L"Symbolgröße in der Kachel",
+         L"Farbe der Beschriftung",
+         L"Darstellung auf Standard zurücksetzen",
+         L"Apps in allen Gruppen suchen…",
+         L"Keine Treffer",
+         L"Bilder",
+         L"Alle Dateien",
+         L"Dieses Bild konnte nicht geladen werden. Wählen Sie eine PNG-, JPG-, GIF-, BMP- oder ICO-Datei.",
+         L"Gruppen und Einstellungen exportieren",
+         L"Gruppen und Einstellungen importieren",
+         L"Gruppen und Einstellungen exportiert.",
+         L"Gruppen und Einstellungen konnten nicht exportiert werden.",
+         L"Gruppen und Einstellungen aus diesem Ordner importieren?\n\nFehlende Gruppen werden wiederhergestellt und die gespeicherten Einstellungen übernommen. Vorhandene Gruppen bleiben erhalten.",
+         L"Dieser Ordner enthält keine Desktop App Groups Plus-Sicherung.",
+         L"Gruppen und Einstellungen importiert.",
+         L"Gruppen und Einstellungen konnten nicht importiert werden.",
+         L" - Kopie",
      }},
     {L"es",
      {
@@ -1311,6 +1387,29 @@ const Translation kTranslations[] = {
          L"Eliminar grupo…",
          L"Eliminar grupo",
          L"¿Eliminar este grupo y todos los accesos directos y archivos que contiene?\n\nLa carpeta del grupo se moverá a la Papelera de reciclaje.",
+         L"Duplicar grupo",
+         L"Buscar en todos los grupos…",
+         L"Icono de mosaico personalizado…",
+         L"Quitar icono personalizado",
+         L"Exportar grupos y ajustes…",
+         L"Importar grupos y ajustes…",
+         L"Tamaño del icono en el mosaico",
+         L"Color de la etiqueta",
+         L"Restablecer apariencia a los valores predeterminados",
+         L"Buscar aplicaciones en todos los grupos…",
+         L"Sin coincidencias",
+         L"Imágenes",
+         L"Todos los archivos",
+         L"No se pudo cargar esta imagen. Elige un archivo PNG, JPG, GIF, BMP o ICO.",
+         L"Exportar grupos y ajustes",
+         L"Importar grupos y ajustes",
+         L"Grupos y ajustes exportados.",
+         L"No se pudieron exportar los grupos y ajustes.",
+         L"¿Importar grupos y ajustes desde esta carpeta?\n\nSe restaurarán los grupos que falten y se aplicarán los ajustes guardados. Los grupos existentes se conservan.",
+         L"Esta carpeta no contiene una copia de seguridad de Desktop App Groups Plus.",
+         L"Grupos y ajustes importados.",
+         L"No se pudieron importar los grupos y ajustes.",
+         L" - Copia",
      }},
     {L"fr",
      {
@@ -1406,6 +1505,29 @@ const Translation kTranslations[] = {
          L"Supprimer le groupe…",
          L"Supprimer le groupe",
          L"Supprimer ce groupe ainsi que tous ses raccourcis et fichiers ?\n\nLe dossier du groupe sera déplacé vers la Corbeille.",
+         L"Dupliquer le groupe",
+         L"Rechercher dans tous les groupes…",
+         L"Icône de tuile personnalisée…",
+         L"Supprimer l’icône personnalisée",
+         L"Exporter les groupes et les paramètres…",
+         L"Importer les groupes et les paramètres…",
+         L"Taille des icônes dans la tuile",
+         L"Couleur du libellé",
+         L"Rétablir l’apparence par défaut",
+         L"Rechercher des applications dans tous les groupes…",
+         L"Aucun résultat",
+         L"Images",
+         L"Tous les fichiers",
+         L"Impossible de charger cette image. Choisissez un fichier PNG, JPG, GIF, BMP ou ICO.",
+         L"Exporter les groupes et les paramètres",
+         L"Importer les groupes et les paramètres",
+         L"Groupes et paramètres exportés.",
+         L"Impossible d’exporter les groupes et les paramètres.",
+         L"Importer les groupes et les paramètres depuis ce dossier ?\n\nLes groupes manquants seront restaurés et les paramètres enregistrés appliqués. Les groupes existants sont conservés.",
+         L"Ce dossier ne contient pas de sauvegarde Desktop App Groups Plus.",
+         L"Groupes et paramètres importés.",
+         L"Impossible d’importer les groupes et les paramètres.",
+         L" - Copie",
      }},
     {L"it",
      {
@@ -1501,6 +1623,29 @@ const Translation kTranslations[] = {
          L"Elimina gruppo…",
          L"Elimina gruppo",
          L"Eliminare questo gruppo e tutti i collegamenti e file al suo interno?\n\nLa cartella del gruppo verrà spostata nel Cestino.",
+         L"Duplica gruppo",
+         L"Cerca in tutti i gruppi…",
+         L"Icona della tessera personalizzata…",
+         L"Rimuovi icona personalizzata",
+         L"Esporta gruppi e impostazioni…",
+         L"Importa gruppi e impostazioni…",
+         L"Dimensione icone nella tessera",
+         L"Colore etichetta",
+         L"Ripristina aspetto predefinito",
+         L"Cerca app in tutti i gruppi…",
+         L"Nessun risultato",
+         L"Immagini",
+         L"Tutti i file",
+         L"Impossibile caricare questa immagine. Scegli un file PNG, JPG, GIF, BMP o ICO.",
+         L"Esporta gruppi e impostazioni",
+         L"Importa gruppi e impostazioni",
+         L"Gruppi e impostazioni esportati.",
+         L"Impossibile esportare gruppi e impostazioni.",
+         L"Importare gruppi e impostazioni da questa cartella?\n\nI gruppi mancanti verranno ripristinati e le impostazioni salvate applicate. I gruppi esistenti vengono conservati.",
+         L"Questa cartella non contiene un backup di Desktop App Groups Plus.",
+         L"Gruppi e impostazioni importati.",
+         L"Impossibile importare gruppi e impostazioni.",
+         L" - Copia",
      }},
     {L"ja",
      {
@@ -1596,6 +1741,29 @@ const Translation kTranslations[] = {
          L"グループを削除…",
          L"グループを削除",
          L"このグループとその中のすべてのショートカットとファイルを削除しますか?\n\nグループ フォルダーはごみ箱に移動されます。",
+         L"グループを複製",
+         L"すべてのグループを検索…",
+         L"タイルのカスタム アイコン…",
+         L"カスタム アイコンを削除",
+         L"グループと設定をエクスポート…",
+         L"グループと設定をインポート…",
+         L"タイル内のアイコンの大きさ",
+         L"ラベルの色",
+         L"外観を既定に戻す",
+         L"すべてのグループのアプリを検索…",
+         L"一致なし",
+         L"画像",
+         L"すべてのファイル",
+         L"この画像を読み込めませんでした。PNG、JPG、GIF、BMP、ICO ファイルを選択してください。",
+         L"グループと設定をエクスポート",
+         L"グループと設定をインポート",
+         L"グループと設定をエクスポートしました。",
+         L"グループと設定をエクスポートできませんでした。",
+         L"このフォルダーからグループと設定をインポートしますか?\n\n不足しているグループは復元され、保存された設定が適用されます。既存のグループは保持されます。",
+         L"このフォルダーには Desktop App Groups Plus のバックアップがありません。",
+         L"グループと設定をインポートしました。",
+         L"グループと設定をインポートできませんでした。",
+         L" - コピー",
      }},
     {L"ko",
      {
@@ -1691,6 +1859,29 @@ const Translation kTranslations[] = {
          L"그룹 삭제…",
          L"그룹 삭제",
          L"이 그룹과 그 안의 모든 바로 가기 및 파일을 삭제할까요?\n\n그룹 폴더는 휴지통으로 이동됩니다.",
+         L"그룹 복제",
+         L"모든 그룹 검색…",
+         L"사용자 지정 타일 아이콘…",
+         L"사용자 지정 아이콘 제거",
+         L"그룹 및 설정 내보내기…",
+         L"그룹 및 설정 가져오기…",
+         L"타일 아이콘 크기",
+         L"레이블 색",
+         L"모양을 기본값으로 재설정",
+         L"모든 그룹에서 앱 검색…",
+         L"일치 항목 없음",
+         L"이미지",
+         L"모든 파일",
+         L"이미지를 불러올 수 없습니다. PNG, JPG, GIF, BMP 또는 ICO 파일을 선택하세요.",
+         L"그룹 및 설정 내보내기",
+         L"그룹 및 설정 가져오기",
+         L"그룹 및 설정을 내보냈습니다.",
+         L"그룹 및 설정을 내보낼 수 없습니다.",
+         L"이 폴더에서 그룹 및 설정을 가져오시겠습니까?\n\n없는 그룹은 복원되고 저장된 설정이 적용됩니다. 기존 그룹은 유지됩니다.",
+         L"이 폴더에는 Desktop App Groups Plus 백업이 없습니다.",
+         L"그룹 및 설정을 가져왔습니다.",
+         L"그룹 및 설정을 가져올 수 없습니다.",
+         L" - 복사본",
      }},
     {L"nl",
      {
@@ -1786,6 +1977,29 @@ const Translation kTranslations[] = {
          L"Groep verwijderen…",
          L"Groep verwijderen",
          L"Deze groep en alle snelkoppelingen en bestanden erin verwijderen?\n\nDe groepsmap wordt naar de Prullenbak verplaatst.",
+         L"Groep dupliceren",
+         L"Alle groepen doorzoeken…",
+         L"Aangepast tegelpictogram…",
+         L"Aangepast pictogram verwijderen",
+         L"Groepen en instellingen exporteren…",
+         L"Groepen en instellingen importeren…",
+         L"Pictogramgrootte in tegel",
+         L"Kleur van het label",
+         L"Uiterlijk terugzetten naar standaard",
+         L"Apps in alle groepen zoeken…",
+         L"Geen resultaten",
+         L"Afbeeldingen",
+         L"Alle bestanden",
+         L"Kan deze afbeelding niet laden. Kies een PNG-, JPG-, GIF-, BMP- of ICO-bestand.",
+         L"Groepen en instellingen exporteren",
+         L"Groepen en instellingen importeren",
+         L"Groepen en instellingen geëxporteerd.",
+         L"Kan groepen en instellingen niet exporteren.",
+         L"Groepen en instellingen uit deze map importeren?\n\nOntbrekende groepen worden hersteld en de opgeslagen instellingen toegepast. Bestaande groepen blijven behouden.",
+         L"Deze map bevat geen back-up van Desktop App Groups Plus.",
+         L"Groepen en instellingen geïmporteerd.",
+         L"Kan groepen en instellingen niet importeren.",
+         L" - Kopie",
      }},
     {L"pl",
      {
@@ -1881,6 +2095,29 @@ const Translation kTranslations[] = {
          L"Usuń grupę…",
          L"Usuń grupę",
          L"Usunąć tę grupę oraz wszystkie skróty i pliki w niej?\n\nFolder grupy zostanie przeniesiony do Kosza.",
+         L"Duplikuj grupę",
+         L"Przeszukaj wszystkie grupy…",
+         L"Niestandardowa ikona kafelka…",
+         L"Usuń niestandardową ikonę",
+         L"Eksportuj grupy i ustawienia…",
+         L"Importuj grupy i ustawienia…",
+         L"Rozmiar ikon na kafelku",
+         L"Kolor etykiety",
+         L"Przywróć domyślny wygląd",
+         L"Szukaj aplikacji we wszystkich grupach…",
+         L"Brak wyników",
+         L"Obrazy",
+         L"Wszystkie pliki",
+         L"Nie można wczytać tego obrazu. Wybierz plik PNG, JPG, GIF, BMP lub ICO.",
+         L"Eksportuj grupy i ustawienia",
+         L"Importuj grupy i ustawienia",
+         L"Wyeksportowano grupy i ustawienia.",
+         L"Nie można wyeksportować grup i ustawień.",
+         L"Zaimportować grupy i ustawienia z tego folderu?\n\nBrakujące grupy zostaną przywrócone, a zapisane ustawienia zastosowane. Istniejące grupy zostaną zachowane.",
+         L"Ten folder nie zawiera kopii zapasowej Desktop App Groups Plus.",
+         L"Zaimportowano grupy i ustawienia.",
+         L"Nie można zaimportować grup i ustawień.",
+         L" - Kopia",
      }},
     {L"pt",
      {
@@ -1976,6 +2213,29 @@ const Translation kTranslations[] = {
          L"Excluir grupo…",
          L"Excluir grupo",
          L"Excluir este grupo e todos os atalhos e arquivos contidos nele?\n\nA pasta do grupo será movida para a Lixeira.",
+         L"Duplicar grupo",
+         L"Pesquisar em todos os grupos…",
+         L"Ícone de bloco personalizado…",
+         L"Remover ícone personalizado",
+         L"Exportar grupos e configurações…",
+         L"Importar grupos e configurações…",
+         L"Tamanho do ícone no bloco",
+         L"Cor do rótulo",
+         L"Redefinir aparência para o padrão",
+         L"Pesquisar aplicativos em todos os grupos…",
+         L"Nenhum resultado",
+         L"Imagens",
+         L"Todos os arquivos",
+         L"Não foi possível carregar esta imagem. Escolha um arquivo PNG, JPG, GIF, BMP ou ICO.",
+         L"Exportar grupos e configurações",
+         L"Importar grupos e configurações",
+         L"Grupos e configurações exportados.",
+         L"Não foi possível exportar os grupos e configurações.",
+         L"Importar grupos e configurações desta pasta?\n\nGrupos ausentes serão restaurados e as configurações salvas aplicadas. Os grupos existentes serão mantidos.",
+         L"Esta pasta não contém um backup do Desktop App Groups Plus.",
+         L"Grupos e configurações importados.",
+         L"Não foi possível importar os grupos e configurações.",
+         L" - Cópia",
      }},
     {L"ru",
      {
@@ -2071,6 +2331,29 @@ const Translation kTranslations[] = {
          L"Удалить группу…",
          L"Удалить группу",
          L"Удалить эту группу и все ярлыки и файлы в ней?\n\nПапка группы будет перемещена в Корзину.",
+         L"Дублировать группу",
+         L"Поиск по всем группам…",
+         L"Свой значок плитки…",
+         L"Убрать свой значок",
+         L"Экспорт групп и настроек…",
+         L"Импорт групп и настроек…",
+         L"Размер значков в плитке",
+         L"Цвет подписи",
+         L"Сбросить оформление",
+         L"Поиск приложений во всех группах…",
+         L"Ничего не найдено",
+         L"Изображения",
+         L"Все файлы",
+         L"Не удалось загрузить это изображение. Выберите файл PNG, JPG, GIF, BMP или ICO.",
+         L"Экспорт групп и настроек",
+         L"Импорт групп и настроек",
+         L"Группы и настройки экспортированы.",
+         L"Не удалось экспортировать группы и настройки.",
+         L"Импортировать группы и настройки из этой папки?\n\nНедостающие группы будут восстановлены, а сохранённые настройки применены. Существующие группы останутся на месте.",
+         L"В этой папке нет резервной копии Desktop App Groups Plus.",
+         L"Группы и настройки импортированы.",
+         L"Не удалось импортировать группы и настройки.",
+         L" - копия",
      }},
     {L"tr",
      {
@@ -2166,6 +2449,29 @@ const Translation kTranslations[] = {
          L"Grubu sil…",
          L"Grubu sil",
          L"Bu grup ve içindeki tüm kısayollar ve dosyalar silinsin mi?\n\nGrup klasörü Geri Dönüşüm Kutusu'na taşınacak.",
+         L"Grubu çoğalt",
+         L"Tüm gruplarda ara…",
+         L"Özel kutucuk simgesi…",
+         L"Özel simgeyi kaldır",
+         L"Grupları ve ayarları dışa aktar…",
+         L"Grupları ve ayarları içe aktar…",
+         L"Kutucuktaki simge boyutu",
+         L"Etiket rengi",
+         L"Görünümü varsayılana sıfırla",
+         L"Tüm gruplardaki uygulamalarda ara…",
+         L"Eşleşme yok",
+         L"Resimler",
+         L"Tüm dosyalar",
+         L"Bu resim yüklenemedi. PNG, JPG, GIF, BMP veya ICO dosyası seçin.",
+         L"Grupları ve ayarları dışa aktar",
+         L"Grupları ve ayarları içe aktar",
+         L"Gruplar ve ayarlar dışa aktarıldı.",
+         L"Gruplar ve ayarlar dışa aktarılamadı.",
+         L"Bu klasörden gruplar ve ayarlar içe aktarılsın mı?\n\nEksik gruplar geri yüklenir ve kayıtlı ayarlar uygulanır. Mevcut gruplar korunur.",
+         L"Bu klasörde Desktop App Groups Plus yedeği yok.",
+         L"Gruplar ve ayarlar içe aktarıldı.",
+         L"Gruplar ve ayarlar içe aktarılamadı.",
+         L" - Kopya",
      }},
     {L"uk",
      {
@@ -2261,6 +2567,29 @@ const Translation kTranslations[] = {
          L"Видалити групу…",
          L"Видалити групу",
          L"Видалити цю групу та всі ярлики й файли в ній?\n\nПапку групи буде переміщено до Кошика.",
+         L"Дублювати групу",
+         L"Пошук по всіх групах…",
+         L"Власний значок плитки…",
+         L"Прибрати власний значок",
+         L"Експорт груп і налаштувань…",
+         L"Імпорт груп і налаштувань…",
+         L"Розмір значків у плитці",
+         L"Колір підпису",
+         L"Скинути оформлення",
+         L"Пошук програм у всіх групах…",
+         L"Нічого не знайдено",
+         L"Зображення",
+         L"Усі файли",
+         L"Не вдалося завантажити це зображення. Виберіть файл PNG, JPG, GIF, BMP або ICO.",
+         L"Експорт груп і налаштувань",
+         L"Імпорт груп і налаштувань",
+         L"Групи й налаштування експортовано.",
+         L"Не вдалося експортувати групи й налаштування.",
+         L"Імпортувати групи й налаштування з цієї папки?\n\nВідсутні групи буде відновлено, а збережені налаштування застосовано. Наявні групи залишаться на місці.",
+         L"У цій папці немає резервної копії Desktop App Groups Plus.",
+         L"Групи й налаштування імпортовано.",
+         L"Не вдалося імпортувати групи й налаштування.",
+         L" - копія",
      }},
     {L"zh-CN",
      {
@@ -2356,6 +2685,29 @@ const Translation kTranslations[] = {
          L"删除分组…",
          L"删除分组",
          L"要删除此分组及其中的所有快捷方式和文件吗？\n\n分组文件夹将被移到回收站。",
+         L"复制组",
+         L"搜索所有组…",
+         L"自定义磁贴图标…",
+         L"移除自定义图标",
+         L"导出组和设置…",
+         L"导入组和设置…",
+         L"磁贴中的图标大小",
+         L"标签颜色",
+         L"将外观重置为默认值",
+         L"在所有组中搜索应用…",
+         L"没有匹配项",
+         L"图像",
+         L"所有文件",
+         L"无法加载此图像。请选择 PNG、JPG、GIF、BMP 或 ICO 文件。",
+         L"导出组和设置",
+         L"导入组和设置",
+         L"已导出组和设置。",
+         L"无法导出组和设置。",
+         L"从此文件夹导入组和设置？\n\n缺少的组将被恢复，已保存的设置将被应用。现有组将保留。",
+         L"此文件夹中没有 Desktop App Groups Plus 备份。",
+         L"已导入组和设置。",
+         L"无法导入组和设置。",
+         L" - 副本",
      }},
     {L"zh-TW",
      {
@@ -2451,6 +2803,29 @@ const Translation kTranslations[] = {
          L"刪除群組…",
          L"刪除群組",
          L"要刪除此群組及其中的所有捷徑與檔案嗎？\n\n群組資料夾將被移至資源回收筒。",
+         L"複製群組",
+         L"搜尋所有群組…",
+         L"自訂磚塊圖示…",
+         L"移除自訂圖示",
+         L"匯出群組與設定…",
+         L"匯入群組與設定…",
+         L"磚塊中的圖示大小",
+         L"標籤色彩",
+         L"將外觀重設為預設值",
+         L"在所有群組中搜尋應用程式…",
+         L"沒有相符項目",
+         L"影像",
+         L"所有檔案",
+         L"無法載入此影像。請選擇 PNG、JPG、GIF、BMP 或 ICO 檔案。",
+         L"匯出群組與設定",
+         L"匯入群組與設定",
+         L"已匯出群組與設定。",
+         L"無法匯出群組與設定。",
+         L"從此資料夾匯入群組與設定？\n\n缺少的群組將會還原，並套用已儲存的設定。現有群組會保留。",
+         L"此資料夾中沒有 Desktop App Groups Plus 備份。",
+         L"已匯入群組與設定。",
+         L"無法匯入群組與設定。",
+         L" - 複本",
      }},
 };
 
@@ -2516,16 +2891,17 @@ struct {
 std::atomic<bool> g_dataInFolder{false};
 
 void LoadSettings() {
-    // Text settings must be freed after reading them.
-    PCWSTR trigger = Wh_GetStringSetting(L"groupTrigger");
-    if (wcscmp(trigger, L"shift") == 0) {
-        g_settings.trigger = GroupTrigger::Shift;
-    } else if (wcscmp(trigger, L"always") == 0) {
-        g_settings.trigger = GroupTrigger::Always;
-    } else {
-        g_settings.trigger = GroupTrigger::Hover;
+    // StringSetting frees each text setting when it goes out of scope.
+    {
+        auto trigger = WindhawkUtils::StringSetting::make(L"groupTrigger");
+        if (wcscmp(trigger.get(), L"shift") == 0) {
+            g_settings.trigger = GroupTrigger::Shift;
+        } else if (wcscmp(trigger.get(), L"always") == 0) {
+            g_settings.trigger = GroupTrigger::Always;
+        } else {
+            g_settings.trigger = GroupTrigger::Hover;
+        }
     }
-    Wh_FreeStringSetting(trigger);
 
     g_settings.hoverDelayMs = Wh_GetIntSetting(L"hoverDelay");
     if (g_settings.hoverDelayMs < 0) {
@@ -2534,10 +2910,11 @@ void LoadSettings() {
 
     // Booleans come back from Windhawk as 0 or 1.
     // With "hover", a single click opens groups too.
-    PCWSTR openWith = Wh_GetStringSetting(L"openWith");
-    g_settings.openWithSingleClick = wcscmp(openWith, L"double") != 0;
-    g_settings.openWithHover = wcscmp(openWith, L"hover") == 0;
-    Wh_FreeStringSetting(openWith);
+    {
+        auto openWith = WindhawkUtils::StringSetting::make(L"openWith");
+        g_settings.openWithSingleClick = wcscmp(openWith.get(), L"double") != 0;
+        g_settings.openWithHover = wcscmp(openWith.get(), L"hover") == 0;
+    }
     g_settings.openHoverDelayMs = std::max(50, Wh_GetIntSetting(L"openHoverDelay"));
     g_settings.openAnyFolder = Wh_GetIntSetting(L"openAnyFolder") != 0;
 
@@ -2547,19 +2924,21 @@ void LoadSettings() {
     g_settings.maxIconRows = std::clamp(Wh_GetIntSetting(L"maxIconRows"), 1, 30);
     g_settings.maxListRows = std::clamp(Wh_GetIntSetting(L"maxListRows"), 1, 60);
 
-    PCWSTR desktopIconSize = Wh_GetStringSetting(L"desktopIconSize");
-    if (wcscmp(desktopIconSize, L"small") == 0) {
-        g_settings.desktopIconSize = 0;
-    } else if (wcscmp(desktopIconSize, L"medium") == 0) {
-        g_settings.desktopIconSize = 1;
-    } else {
-        g_settings.desktopIconSize = 2;  // Large: fills the standard icon cell.
+    {
+        auto desktopIconSize = WindhawkUtils::StringSetting::make(L"desktopIconSize");
+        if (wcscmp(desktopIconSize.get(), L"small") == 0) {
+            g_settings.desktopIconSize = 0;
+        } else if (wcscmp(desktopIconSize.get(), L"medium") == 0) {
+            g_settings.desktopIconSize = 1;
+        } else {
+            g_settings.desktopIconSize = 2;  // Large: fills the standard icon cell.
+        }
     }
-    Wh_FreeStringSetting(desktopIconSize);
 
-    PCWSTR language = Wh_GetStringSetting(L"language");
-    g_languageIndex = FindLanguage(language);
-    Wh_FreeStringSetting(language);
+    {
+        auto language = WindhawkUtils::StringSetting::make(L"language");
+        g_languageIndex = FindLanguage(language.get());
+    }
     g_settings.animatePopup = Wh_GetIntSetting(L"animatePopup") != 0;
     g_dataInFolder = Wh_GetIntSetting(L"groupDataInFolder") != 0;
 }
@@ -3557,6 +3936,24 @@ void ForgetStoredGroup(const std::wstring& id) {
     }
 }
 
+// Copies one group's stored values to another group's ID (used when a group
+// is duplicated: the copy gets the same settings, app order and tile
+// positions as the original). Hold nothing; takes g_storageLock itself.
+void CopyStoredGroupData(const std::wstring& fromId, const std::wstring& toId) {
+    if (fromId.empty() || toId.empty() || fromId == toId) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_storageLock);
+    auto source = g_groupData.find(fromId);
+    if (source == g_groupData.end()) {
+        return;
+    }
+    g_groupData[toId] = source->second;
+    if (SaveStoredGroup(toId)) {
+        SaveGroupIdList();
+    }
+}
+
 // --- Group data, wherever it's kept ------------------------------------------
 
 // Where a folder's data belongs. A group's follows the "Keep group data
@@ -3749,6 +4146,8 @@ enum GroupSettingId {
     kSettingTileLabelSingleLine,
     kSettingSmartAlign,
     kSettingRaiseOnUse,
+    kSettingTileLabelColor,
+    kSettingTileIconScale,
     kGroupSettingCount
 };
 
@@ -3784,6 +4183,8 @@ const GroupSettingInfo kGroupSettings[kGroupSettingCount] = {
     {L"TileLabelSingleLine", 0},// 1 = keep the tile label on one line with an ellipsis.
     {L"SmartAlign", 0},         // 1 = magnet a dragged tile to other tiles' edges/centres.
     {L"RaiseOnUse", 0},         // 1 = clicking or dragging a tile brings it above the others.
+    {L"TileLabelColor", -1},    // Label colour, or -1 for the default white label.
+    {L"TileIconScale", 1},      // 0 = small icons in the tile, 1 = normal, 2 = large.
 };
 
 // Group colours. A colour is stored as a COLORREF, a number of the form
@@ -3902,7 +4303,6 @@ void ApplyDesktopIconPresetIfChanged() {
             if (GetGroupOwnSetting(folderPath, kSettingDesktopIcon, &ownValue)) {
                 ClearGroupOwnSetting(folderPath, kSettingDesktopIcon);
             }
-            RequestGroupCheck(folderPath);
         }
     }
     {
@@ -4514,6 +4914,88 @@ IconImage LoadItemIcon(const std::wstring& path, int pixels) {
     return image;
 }
 
+// Loads a picture file (PNG, JPG, GIF, BMP or ICO) into a square icon of
+// `pixels` x `pixels`, keeping its proportions and centring it with a
+// see-through margin if it isn't square. WIC does the decoding; for things it
+// can't read (rare icon formats) we fall back to Windows' own icon extractor.
+IconImage LoadPictureFile(const std::wstring& path, int pixels) {
+    IconImage image;
+    if (path.empty() || pixels <= 0) {
+        return image;
+    }
+    std::vector<Pixel> source;
+    int side = 0;
+    bool loaded = false;
+    ComPtr<IWICImagingFactory> factory;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS(&factory)))) {
+        ComPtr<IWICBitmapDecoder> decoder;
+        ComPtr<IWICBitmapFrameDecode> frame;
+        ComPtr<IWICFormatConverter> converter;
+        if (SUCCEEDED(factory->CreateDecoderFromFilename(
+                path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad,
+                &decoder)) &&
+            SUCCEEDED(decoder->GetFrame(0, &frame)) &&
+            SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
+            SUCCEEDED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppBGRA,
+                                           WICBitmapDitherTypeNone, nullptr, 0.0,
+                                           WICBitmapPaletteTypeCustom))) {
+            UINT width = 0, height = 0;
+            converter->GetSize(&width, &height);
+            if (width > 0 && height > 0 && width <= 16384 && height <= 16384) {
+                // Decode at a sensible size: at most 1024 pixels on the long
+                // side, and at least twice the icon we're making.
+                int longSide = (int)std::max(width, height);
+                int limit = std::max(1024, pixels * 2);
+                double factor = longSide > limit ? (double)limit / longSide : 1.0;
+                int targetW = std::max(1, (int)std::lround(width * factor));
+                int targetH = std::max(1, (int)std::lround(height * factor));
+                ComPtr<IWICBitmapSource> scaledSource = converter;
+                ComPtr<IWICBitmapScaler> scaler;
+                if (targetW != (int)width || targetH != (int)height) {
+                    if (SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
+                        SUCCEEDED(scaler->Initialize(converter.Get(), targetW, targetH,
+                                                     WICBitmapInterpolationModeCubic))) {
+                        scaledSource = scaler;
+                    }
+                }
+                UINT readW = 0, readH = 0;
+                scaledSource->GetSize(&readW, &readH);
+                std::vector<BYTE> bytes((size_t)readW * readH * 4);
+                if (readW > 0 && readH > 0 &&
+                    SUCCEEDED(scaledSource->CopyPixels(nullptr, readW * 4, (UINT)bytes.size(),
+                                                       bytes.data()))) {
+                    side = (int)std::max(readW, readH);
+                    source.assign((size_t)side * side, Pixel{0, 0, 0, 0});
+                    int offsetX = (side - (int)readW) / 2, offsetY = (side - (int)readH) / 2;
+                    for (UINT y = 0; y < readH; y++) {
+                        for (UINT x = 0; x < readW; x++) {
+                            const BYTE* p = &bytes[((size_t)y * readW + x) * 4];
+                            Pixel& dst = source[(size_t)(y + offsetY) * side + (x + offsetX)];
+                            BYTE a = p[3];
+                            dst = {(BYTE)(p[0] * a / 255), (BYTE)(p[1] * a / 255),
+                                   (BYTE)(p[2] * a / 255), a};
+                        }
+                    }
+                    loaded = true;
+                }
+            }
+        }
+    }
+    if (!loaded) {
+        int shellSide = 0;
+        std::vector<Pixel> shell = LoadIconPixels(path, 256, &shellSide);
+        if (shell.empty()) {
+            return image;
+        }
+        source.swap(shell);
+        side = shellSide;
+    }
+    image.pixels = ResizeSquare(source, side, pixels);
+    image.size = pixels;
+    return image;
+}
+
 // Draws the whole group icon at one size.
 // A colour `amount` (0 to 1) of the way from `from` to `to`.
 COLORREF MixColors(COLORREF from, COLORREF to, float amount) {
@@ -4522,22 +5004,15 @@ COLORREF MixColors(COLORREF from, COLORREF to, float amount) {
                mix(GetBValue(from), GetBValue(to)));
 }
 
-// How much of the desktop icon's square the tile fills, for the three
-// "Desktop icon" sizes (0 = small, 1 = medium, 2 = large). Windows draws
-// every desktop icon in the same square (48 px at 100% scaling), so the
-// presets scale the tile inside that square: Small 32 px, Medium 40 px,
-// Large 48 px. The label and the icon's place on the desktop don't change.
-const float kDesktopIconTileScales[] = {32.0f / 48.0f, 40.0f / 48.0f, 1.0f};
-
-// Draws the whole group icon at one size. `tint` is the group's colour, or
-// kNoTint. `desktopIconSize` (0, 1 or 2) scales the tile inside the square.
-IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint,
-                         int desktopIconSize) {
+// Draws the whole group icon (the folder's own icon, shown by Explorer in
+// lists and dialogs) at one size. It is always drawn at full size inside the
+// square: the desktop tile size only affects the tile on the desktop, which
+// the mod draws itself (see DrawGroupTileIcon), so changing it no longer
+// rewrites the folder's .ico file.
+IconCanvas DrawGroupIcon(int size, const std::vector<GroupEntry>& apps, int tint) {
     IconCanvas canvas(size);
-    float full = (float)size;
-    float scale = kDesktopIconTileScales[std::clamp(desktopIconSize, 0, 2)];
-    float s = full * scale;            // The tile's own (unscaled) size.
-    float offset = (full - s) / 2.0f;  // See-through margin around the tile.
+    float s = (float)size;
+    float offset = 0.0f;
 
     // The tile: frosted white, so it shows up on dark and colourful
     // wallpapers. With a group colour, frosted in that colour instead, a bit
@@ -4613,9 +5088,12 @@ constexpr int kTileCountInLabel = 2;
 // icons inside are square cells: the short side fits two cells (three with
 // the denser grid), and a longer side fits as many more as there's room for
 // (for example 3x2 in a 3:2 tile, 4x2 in a 2:1 one, 2x2 in a square).
+// `iconScale` (0 = small, 1 = normal, 2 = large) changes how much of each
+// cell an icon fills. When `customIconPath` points to a readable picture,
+// it is shown instead of the grid of app icons.
 IconCanvas DrawGroupTileIcon(int width, int height, const std::vector<GroupEntry>& apps,
                              int tint, int fillLevel, int style, int corners,
-                             int iconDensity) {
+                             int iconDensity, int iconScale, const std::wstring& customIconPath) {
     IconCanvas canvas(width, height);
     float w = (float)width, h = (float)height;
     float minSide = std::min(w, h);
@@ -4661,6 +5139,23 @@ IconCanvas DrawGroupTileIcon(int width, int height, const std::vector<GroupEntry
     canvas.FillRoundedRect(inset, inset, w - inset, h - inset, radius, fill, fillOpacity,
                            border, borderOpacity, borderWidth);
 
+    // The icon size choices: how much of each cell an icon fills.
+    static const float kIconScaleFactors[3] = {0.80f, 1.0f, 1.14f};
+    float iconFactor = kIconScaleFactors[std::clamp(iconScale, 0, 2)];
+
+    // A custom picture replaces the grid of app icons, centred in the tile.
+    if (!customIconPath.empty()) {
+        int customSide =
+            std::max(8, (int)std::lround(minSide * 0.68f * iconFactor));
+        IconImage custom = LoadPictureFile(customIconPath, customSide);
+        if (custom.size > 0) {
+            int left = (int)std::lround((w - custom.size) / 2.0f);
+            int top = (int)std::lround((h - custom.size) / 2.0f);
+            canvas.DrawImage(custom, left, top);
+        }
+        return canvas;
+    }
+
     bool dense = iconDensity != 0;
     int cellsShort = dense ? 3 : 2;
     float padding = minSide * (dense ? 0.10f : 0.13f);
@@ -4673,13 +5168,15 @@ IconCanvas DrawGroupTileIcon(int width, int height, const std::vector<GroupEntry
     float gridHeight = rows * cell + (rows - 1) * gap;
     float gridLeft = (w - gridWidth) / 2;
     float gridTop = (h - gridHeight) / 2;
-    int cellPixels = std::max(1, (int)std::lround(cell));
+    int cellPixels = std::max(1, (int)std::lround(cell * iconFactor));
 
     int count = std::min((int)apps.size(), columns * rows);
     for (int i = 0; i < count; i++) {
         int column = i % columns, row = i / columns;
-        int left = (int)std::lround(gridLeft + column * (cell + gap));
-        int top = (int)std::lround(gridTop + row * (cell + gap));
+        int slotLeft = (int)std::lround(gridLeft + column * (cell + gap));
+        int slotTop = (int)std::lround(gridTop + row * (cell + gap));
+        int left = slotLeft + ((int)std::lround(cell) - cellPixels) / 2;
+        int top = slotTop + ((int)std::lround(cell) - cellPixels) / 2;
         canvas.DrawImage(LoadItemIcon(apps[i].path, cellPixels), left, top);
     }
     return canvas;
@@ -4789,8 +5286,7 @@ std::vector<BYTE> EncodeIconBitmap(const IconCanvas& canvas) {
 }
 
 bool WriteGroupIconFile(const std::wstring& iconPath,
-                        const std::vector<GroupEntry>& apps, int tint,
-                        int desktopIconSize) {
+                        const std::vector<GroupEntry>& apps, int tint) {
     const int sizes[] = {16, 20, 24, 32, 40, 48, 64, 96, 128, 256};
     const int count = ARRAYSIZE(sizes);
 
@@ -4798,7 +5294,7 @@ bool WriteGroupIconFile(const std::wstring& iconPath,
     // classic format, which every part of Windows can read.
     std::vector<std::vector<BYTE>> pictures(count);
     for (int i = 0; i < count; i++) {
-        IconCanvas canvas = DrawGroupIcon(sizes[i], apps, tint, desktopIconSize);
+        IconCanvas canvas = DrawGroupIcon(sizes[i], apps, tint);
         if (sizes[i] == 256) {
             if (!EncodePng(canvas, &pictures[i])) {
                 Wh_Log(L"Couldn't save the 256x256 picture as PNG");
@@ -4847,7 +5343,7 @@ const WCHAR kIconFilePrefix[] = L"group-icon-";
 
 // Bump this whenever the icon's look or format changes, and every group gets
 // a fresh icon the next time the mod starts.
-const int kIconVersion = 2;
+const int kIconVersion = 3;
 
 // Does this group already have an up-to-date icon file that exists?
 bool GroupHasIcon(const std::wstring& folderPath) {
@@ -4867,13 +5363,14 @@ bool GroupHasIcon(const std::wstring& folderPath) {
 }
 
 // A short "fingerprint" of what the icon shows: the first four apps' file
-// names, the group's colour, and the size of the tile on the desktop. If it
-// hasn't changed, the icon doesn't need redrawing. (std::hash turns any text
-// into a number; equal text always gives the same number.)
-std::wstring IconFingerprint(const std::vector<GroupEntry>& apps, int tint,
-                             int desktopIconSize) {
-    std::wstring shown = L"tint " + std::to_wstring(tint) + L"|desktop " +
-                         std::to_wstring(desktopIconSize) + L"|";
+// names and the group's colour. (The desktop tile size isn't part of it: the
+// tile is drawn by the mod itself, so changing its size doesn't need a new
+// icon file for the folder.) If it hasn't changed, the icon doesn't need
+// redrawing. (std::hash turns any text into a number; equal text always
+// gives the same number.)
+std::wstring IconFingerprint(const std::vector<GroupEntry>& apps, int tint) {
+    std::wstring shown = L"tint " + std::to_wstring(tint) + L"|v" +
+                         std::to_wstring(kIconVersion) + L"|";
     for (size_t i = 0; i < apps.size() && i < 4; i++) {
         shown += apps[i].path.substr(apps[i].path.find_last_of(L'\\') + 1) + L"|";
     }
@@ -4891,12 +5388,11 @@ bool ApplyGroupIcon(const std::wstring& folderPath,
                     const std::vector<GroupEntry>& apps) {
     ULONGLONG startTime = GetTickCount64();
     int tint = GetGroupSetting(folderPath, kSettingTint);
-    int desktopIconSize = GetGroupSetting(folderPath, kSettingDesktopIcon);
-    std::wstring fingerprint = IconFingerprint(apps, tint, desktopIconSize);
+    std::wstring fingerprint = IconFingerprint(apps, tint);
     std::wstring iconName = kIconFilePrefix + std::to_wstring(GetTickCount64()) + L".ico";
     std::wstring iconPath = folderPath + L"\\" + iconName;
 
-    if (!WriteGroupIconFile(iconPath, apps, tint, desktopIconSize)) {
+    if (!WriteGroupIconFile(iconPath, apps, tint)) {
         Wh_Log(L"Couldn't save the icon for \"%s\"", folderPath.c_str());
         return false;
     }
@@ -4965,8 +5461,7 @@ void RefreshGroupIcon(const std::wstring& folderPath,
                       const std::vector<GroupEntry>& apps) {
     if (GroupHasIcon(folderPath) &&
         ReadGroupValue(folderPath, L"IconFingerprint") ==
-            IconFingerprint(apps, GetGroupSetting(folderPath, kSettingTint),
-                            GetGroupSetting(folderPath, kSettingDesktopIcon))) {
+            IconFingerprint(apps, GetGroupSetting(folderPath, kSettingTint))) {
         return;
     }
     ApplyGroupIcon(folderPath, apps);
@@ -5110,6 +5605,29 @@ void CleanUpFailedGroup(const std::wstring& groupPath) {
 
 void RequestGroupCheck(const std::wstring& folderPath);  // In section 7.
 
+// Creates a new, uniquely named folder directly inside the groups root:
+// "base", "base (2)", "base (3)" and so on. Shared by group creation and the
+// desktop "New -> App Group" helper.
+std::wstring CreateUniqueGroupFolder(const std::wstring& baseName) {
+    std::wstring groupsRoot = GetGroupsRootPath();
+    if (groupsRoot.empty()) {
+        return L"";
+    }
+    for (int number = 1; number < 100; number++) {
+        std::wstring candidate = groupsRoot + L"\\" + baseName;
+        if (number > 1) {
+            candidate += L" (" + std::to_wstring(number) + L")";
+        }
+        if (CreateDirectoryW(candidate.c_str(), nullptr)) {
+            return candidate;
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS) {
+            break;
+        }
+    }
+    return L"";
+}
+
 bool CreateGroup(const std::vector<DesktopItem>& items, std::wstring* groupPathOut) {
     std::wstring groupsRoot = GetGroupsRootPath();
     if (groupsRoot.empty() || !EnsureGroupsRootExists()) {
@@ -5119,20 +5637,7 @@ bool CreateGroup(const std::vector<DesktopItem>& items, std::wstring* groupPathO
 
     // 1. Create "New group" (in the mod's language), or "New group (2)" if
     //    that name is taken, etc., and hide it while we set it up.
-    std::wstring groupPath;
-    for (int number = 1; number < 100; number++) {
-        std::wstring candidate = groupsRoot + L"\\" + Tr(Text::NewGroup);
-        if (number > 1) {
-            candidate += L" (" + std::to_wstring(number) + L")";
-        }
-        if (CreateDirectoryW(candidate.c_str(), nullptr)) {
-            groupPath = candidate;
-            break;
-        }
-        if (GetLastError() != ERROR_ALREADY_EXISTS) {
-            break;
-        }
-    }
+    std::wstring groupPath = CreateUniqueGroupFolder(Tr(Text::NewGroup));
     if (groupPath.empty()) {
         Wh_Log(L"Couldn't create the group folder");
         return false;
@@ -8525,8 +9030,8 @@ enum class PanelAction {
     Page, Scope, DesktopIconSize, TileShape, TileRatio, TileFill, ShowTileLabel,
     ShowAppCount, TileShadow, LockTile, SnapToGrid, EdgeSnap, TileStyle, TileCorners,
     TileIconDensity, TileHoverGlow, TileLabelSize, TileLabelSingleLine, SmartAlign,
-    RaiseOnUse, View, Columns, IconSize, Spacing, ShowNames, Tint, Sort,
-    RemoveWhenOneLeft, Reset
+    RaiseOnUse, TileLabelColor, TileIconScale, View, Columns, IconSize, Spacing,
+    ShowNames, Tint, Sort, RemoveWhenOneLeft, Reset, ResetStyle
 };
 
 // Something you can click: one option of a choice, a toggle switch, or the
@@ -8633,6 +9138,10 @@ GroupSettingId SettingForAction(PanelAction action) {
             return kSettingSmartAlign;
         case PanelAction::RaiseOnUse:
             return kSettingRaiseOnUse;
+        case PanelAction::TileLabelColor:
+            return kSettingTileLabelColor;
+        case PanelAction::TileIconScale:
+            return kSettingTileIconScale;
         case PanelAction::View:
             return kSettingView;
         case PanelAction::Columns:
@@ -8745,28 +9254,59 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
         return widest;
     };
 
+    // A colour section: a heading, then a row of colour swatches: None (the
+    // default), the presets, and Custom.
+    auto addSwatchRow = [&](const std::wstring& name, PanelAction action) {
+        y += Px(6);
+        addText(name, {padding, y, right, y + Px(20)}, PanelTextStyle::Section,
+                SettingForAction(action));
+        y += Px(22);
+        std::vector<int> swatches = {kNoTint};
+        for (COLORREF preset : kTintPresets) {
+            swatches.push_back((int)preset);
+        }
+        swatches.push_back(kCustomTint);
+        int count = (int)swatches.size();
+        int size = Px(24);
+        int spare = (right - padding) - count * size;  // Shared out as gaps.
+        for (int i = 0; i < count; i++) {
+            int left = padding + i * size + spare * i / (count - 1);
+            PanelControl swatch;
+            swatch.action = action;
+            swatch.value = swatches[i];
+            swatch.isSwatch = true;
+            swatch.rect = {left, y, left + size, y + size};
+            layout.controls.push_back(swatch);
+        }
+        y += Px(28);
+    };
+
+    // Rows are kept fairly compact so the Advanced page fits on a 1080p
+    // screen without scrolling.
+    const int rowHeight = 34;
+
     // A setting's row: its name on the left, its choices on the right.
     auto addChoiceRow = [&](const std::wstring& name, PanelAction action,
                             const std::vector<std::pair<int, std::wstring>>& options,
                             int optionWidth) {
         int choicesWidth = choiceWidth(options, optionWidth) * (int)options.size();
         need(TextWidth(font, name) + Px(12) + choicesWidth);
-        addText(name, {padding, y, right - choicesWidth - Px(8), y + Px(40)},
+        addText(name, {padding, y, right - choicesWidth - Px(8), y + Px(rowHeight)},
                 PanelTextStyle::Row, SettingForAction(action));
-        addChoices(action, options, {right - choicesWidth, y + Px(6), right, y + Px(34)});
-        y += Px(40);
+        addChoices(action, options, {right - choicesWidth, y + Px(5), right, y + Px(rowHeight - 5)});
+        y += Px(rowHeight);
     };
 
     auto addToggleRow = [&](const std::wstring& name, PanelAction action) {
         need(TextWidth(font, name) + Px(56));
-        addText(name, {padding, y, right - Px(48), y + Px(40)}, PanelTextStyle::Row,
+        addText(name, {padding, y, right - Px(48), y + Px(rowHeight)}, PanelTextStyle::Row,
                 SettingForAction(action));
         PanelControl toggle;
         toggle.action = action;
         toggle.isToggle = true;
-        toggle.rect = {right - Px(40), y + Px(10), right, y + Px(30)};
+        toggle.rect = {right - Px(40), y + Px(7), right, y + Px(27)};
         layout.controls.push_back(toggle);
-        y += Px(40);
+        y += Px(rowHeight);
     };
 
     // Other folders (not groups) share the all-groups settings, so with
@@ -8774,15 +9314,15 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
     bool isGroup = g_popup.isGroup;
     std::wstring title = Tr(isGroup ? Text::GroupSettings : Text::FolderSettings);
     need(TextWidth(g_popup.titleFont, title));
-    addText(title, {padding, y, right, y + Px(28)}, PanelTextStyle::Title);
-    y += Px(36);
+    addText(title, {padding, y, right, y + Px(26)}, PanelTextStyle::Title);
+    y += Px(32);
 
     std::vector<std::pair<int, std::wstring>> scopes = {
         {0, Tr(isGroup ? Text::ThisGroup : Text::ThisFolder)},
         {1, Tr(g_settings.openAnyFolder ? Text::All : Text::AllGroups)}};
     need(2 * choiceWidth(scopes, 0) + Px(16));
     addChoices(PanelAction::Scope, scopes, {padding, y, right, y + Px(32)});
-    y += Px(42);
+    y += Px(38);
 
     // Two pages keep the panel short: the basic look most people change,
     // and the finer details.
@@ -8792,7 +9332,7 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
     };
     need(2 * choiceWidth(pages, 0) + Px(16));
     addChoices(PanelAction::Page, pages, {padding, y, right, y + Px(32)});
-    y += Px(44);
+    y += Px(40);
 
     // What some rows depend on: the list view has no rows of icons or names
     // under them, and the label's own tune-ups only matter when the label is
@@ -8801,18 +9341,18 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
     bool advanced = g_panel.page == 1;
     if (!advanced) {
         // --- Basic page: the popup's and the tile's main look. -------------
-        addText(Tr(Text::GroupWindow), {padding, y, right, y + Px(24)},
+        addText(Tr(Text::GroupWindow), {padding, y, right, y + Px(22)},
                 PanelTextStyle::Section);
-        y += Px(24);
+        y += Px(22);
         addChoiceRow(Tr(Text::View), PanelAction::View,
                      {{0, Tr(Text::Icons)}, {1, Tr(Text::List)}}, 60);
         addChoiceRow(Tr(Text::IconSize), PanelAction::IconSize,
                      {{32, Tr(Text::Small)}, {48, Tr(Text::Medium)}, {64, Tr(Text::Large)}}, 60);
 
         y += Px(4);
-        addText(Tr(Text::DesktopIconSize), {padding, y, right, y + Px(24)},
+        addText(Tr(Text::DesktopIconSize), {padding, y, right, y + Px(22)},
                 PanelTextStyle::Section, kSettingDesktopIcon);
-        y += Px(24);
+        y += Px(22);
         addChoiceRow(Tr(Text::TileShape), PanelAction::TileShape,
                      {{kTileShapeHorizontal, Tr(Text::ShapeHorizontal)},
                       {kTileShapeSquare, Tr(Text::ShapeSquare)},
@@ -8840,33 +9380,12 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
                      48);
 
         // A row of colour swatches: None, the presets, and Custom.
-        y += Px(8);
-        addText(Tr(Text::Colour), {padding, y, right, y + Px(24)}, PanelTextStyle::Section,
-                kSettingTint);
-        y += Px(28);
-        std::vector<int> swatches = {kNoTint};
-        for (COLORREF preset : kTintPresets) {
-            swatches.push_back((int)preset);
-        }
-        swatches.push_back(kCustomTint);
-        int count = (int)swatches.size();
-        int size = Px(24);
-        int spare = (right - padding) - count * size;  // Shared out as gaps.
-        for (int i = 0; i < count; i++) {
-            int left = padding + i * size + spare * i / (count - 1);
-            PanelControl swatch;
-            swatch.action = PanelAction::Tint;
-            swatch.value = swatches[i];
-            swatch.isSwatch = true;
-            swatch.rect = {left, y, left + size, y + size};
-            layout.controls.push_back(swatch);
-        }
-        y += Px(32);
+        addSwatchRow(Tr(Text::Colour), PanelAction::Tint);
     } else {
         // --- Advanced page: finer details, layout and behaviour. -----------
-        addText(Tr(Text::GroupWindow), {padding, y, right, y + Px(24)},
+        addText(Tr(Text::GroupWindow), {padding, y, right, y + Px(22)},
                 PanelTextStyle::Section);
-        y += Px(24);
+        y += Px(22);
         if (!listView) {
             addChoiceRow(Tr(isGroup ? Text::AppsPerRow : Text::ItemsPerRow), PanelAction::Columns,
                          {{3, L"3"}, {4, L"4"}, {5, L"5"}, {6, L"6"}}, 36);
@@ -8883,9 +9402,9 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
         }
 
         y += Px(4);
-        addText(Tr(Text::TileFineTuning), {padding, y, right, y + Px(24)},
+        addText(Tr(Text::TileFineTuning), {padding, y, right, y + Px(22)},
                 PanelTextStyle::Section);
-        y += Px(24);
+        y += Px(22);
         addChoiceRow(Tr(Text::TileFill), PanelAction::TileFill,
                      {{0, Tr(Text::FillLight)},
                       {1, Tr(Text::FillNormal)},
@@ -8893,13 +9412,18 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
                      60);
         addChoiceRow(Tr(Text::TileIconGrid), PanelAction::TileIconDensity,
                      {{0, Tr(Text::GridStandard)}, {1, Tr(Text::GridDense)}}, 72);
+        addChoiceRow(Tr(Text::TileGridIconSize), PanelAction::TileIconScale,
+                     {{0, Tr(Text::DesktopIconSmall)},
+                      {1, Tr(Text::DesktopIconMedium)},
+                      {2, Tr(Text::DesktopIconLarge)}},
+                     60);
         addToggleRow(Tr(Text::TileShadow), PanelAction::TileShadow);
         addToggleRow(Tr(Text::TileHoverGlow), PanelAction::TileHoverGlow);
 
         y += Px(4);
-        addText(Tr(Text::LabelAndCounter), {padding, y, right, y + Px(24)},
+        addText(Tr(Text::LabelAndCounter), {padding, y, right, y + Px(22)},
                 PanelTextStyle::Section);
-        y += Px(24);
+        y += Px(22);
         addToggleRow(Tr(Text::ShowTileLabel), PanelAction::ShowTileLabel);
         if (PanelValue(PanelAction::ShowTileLabel) != 0) {
             addChoiceRow(Tr(Text::TileLabelSize), PanelAction::TileLabelSize,
@@ -8908,6 +9432,7 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
                           {2, Tr(Text::DesktopIconLarge)}},
                          60);
             addToggleRow(Tr(Text::TileLabelSingleLine), PanelAction::TileLabelSingleLine);
+            addSwatchRow(Tr(Text::TileLabelColour), PanelAction::TileLabelColor);
         }
         addChoiceRow(Tr(Text::ShowAppCount), PanelAction::ShowAppCount,
                      {{kTileCountBadge, Tr(Text::CountBadge)},
@@ -8916,31 +9441,40 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
                      68);
 
         y += Px(4);
-        addText(Tr(Text::TileBehaviour), {padding, y, right, y + Px(24)},
+        addText(Tr(Text::TileBehaviour), {padding, y, right, y + Px(22)},
                 PanelTextStyle::Section);
-        y += Px(24);
+        y += Px(22);
         addToggleRow(Tr(Text::LockTile), PanelAction::LockTile);
         addToggleRow(Tr(Text::SnapToGrid), PanelAction::SnapToGrid);
         addToggleRow(Tr(Text::EdgeSnap), PanelAction::EdgeSnap);
         addToggleRow(Tr(Text::SmartAlign), PanelAction::SmartAlign);
         addToggleRow(Tr(Text::RaiseOnUse), PanelAction::RaiseOnUse);
+
+        y += Px(6);
+        PanelControl resetStyle;
+        resetStyle.action = PanelAction::ResetStyle;
+        resetStyle.caption = Tr(Text::ResetStyle);
+        need(TextWidth(font, resetStyle.caption) + Px(32));
+        resetStyle.rect = {padding, y, right, y + Px(30)};
+        layout.controls.push_back(resetStyle);
+        y += Px(30);
     }
 
-    y += Px(12);
+    y += Px(8);
     if (g_panel.allGroups) {
         std::wstring note =
             Tr(g_settings.openAnyFolder ? Text::AppliesToGroupsAndFolders : Text::AppliesToGroups);
         need(TextWidth(font, note));
-        addText(note, {padding, y, right, y + Px(32)}, PanelTextStyle::Note);
+        addText(note, {padding, y, right, y + Px(30)}, PanelTextStyle::Note);
     } else {
         PanelControl reset;
         reset.action = PanelAction::Reset;
         reset.caption = Tr(isGroup ? Text::ResetToAllGroups : Text::ResetToShared);
         need(TextWidth(font, reset.caption) + Px(32));
-        reset.rect = {padding, y, right, y + Px(32)};
+        reset.rect = {padding, y, right, y + Px(30)};
         layout.controls.push_back(reset);
     }
-    y += Px(32) + padding;
+    y += Px(30) + padding;
 
     layout.size = {width, y};
     return layout;
@@ -8990,7 +9524,7 @@ void DrawSwatch(IconCanvas& canvas, const PanelControl& control, bool hovered,
     float outer = (r.right - r.left) / 2.0f;
     float inner = outer - Px(4);
 
-    int current = PanelValue(PanelAction::Tint);
+    int current = PanelValue(control.action);
     bool customChosen = current != kNoTint && !IsPresetTint(current);
     bool selected = control.value == kCustomTint ? customChosen : current == control.value;
 
@@ -9083,9 +9617,11 @@ void PaintPanel(HWND window, HDC screen) {
         }
 
         COLORREF textColor = colors.text;
-        if (control.action == PanelAction::Reset) {
-            // A text button. Faded when there's nothing to reset.
-            bool enabled = GroupHasAnyOwnSettings();
+        if (control.action == PanelAction::Reset || control.action == PanelAction::ResetStyle) {
+            // A text button. "Reset to all-groups" is faded when there's
+            // nothing to reset; "Reset appearance" is always available.
+            bool enabled = control.action == PanelAction::ResetStyle ||
+                           GroupHasAnyOwnSettings();
             if (enabled && hovered) {
                 canvas.FillRoundedRect((float)r.left, (float)r.top, (float)r.right,
                                        (float)r.bottom, (float)Px(6), colors.shade,
@@ -9181,6 +9717,54 @@ void PositionSettingsPanel() {
     InvalidateRect(g_panel.window, nullptr, FALSE);
 }
 
+// The settings that make up a tile's look. "Reset appearance" puts these
+// back to their built-in defaults (and removes a custom tile icon) without
+// touching the popup layout, sorting or the tile's behaviour switches.
+const GroupSettingId kTileAppearanceSettings[] = {
+    kSettingDesktopIcon,       kSettingTileShape,          kSettingTileRatio,
+    kSettingTileFill,          kSettingTileStyle,          kSettingTileCorners,
+    kSettingTileIconDensity,   kSettingTileIconScale,      kSettingShowTileLabel,
+    kSettingShowAppCount,      kSettingTileLabelSize,      kSettingTileLabelSingleLine,
+    kSettingTileShadow,        kSettingTileHoverGlow,      kSettingTileLabelColor,
+};
+
+void ResetTileAppearance() {
+    if (g_panel.allGroups) {
+        for (GroupSettingId id : kTileAppearanceSettings) {
+            SetAllGroupsSetting(id, kGroupSettings[id].defaultValue);
+        }
+        std::wstring groupsRoot = GetGroupsRootPath();
+        if (!groupsRoot.empty()) {
+            for (const std::wstring& folder : FindAllGroups(groupsRoot)) {
+                std::wstring groupPath = groupsRoot + L"\\" + folder;
+                for (GroupSettingId id : kTileAppearanceSettings) {
+                    int ownValue;
+                    if (GetGroupOwnSetting(groupPath, id, &ownValue)) {
+                        ClearGroupOwnSetting(groupPath, id);
+                    }
+                }
+                if (!ReadGroupValue(groupPath, L"TileIconPath").empty()) {
+                    WriteGroupValue(groupPath, L"TileIconPath", nullptr);
+                }
+            }
+        }
+        Wh_Log(L"Reset tile appearance for all groups");
+    } else {
+        for (GroupSettingId id : kTileAppearanceSettings) {
+            SetGroupOwnSetting(g_popup.folderPath, id, kGroupSettings[id].defaultValue);
+        }
+        if (!ReadGroupValue(g_popup.folderPath, L"TileIconPath").empty()) {
+            WriteGroupValue(g_popup.folderPath, L"TileIconPath", nullptr);
+        }
+        Wh_Log(L"Reset tile appearance for \"%s\"", g_popup.title.c_str());
+    }
+    if (HWND popup = g_popupWindow) {
+        ApplyPopupSettings(popup);
+    }
+    RequestTilesSync();
+    RefreshSettingsPanel();
+}
+
 // Changes a setting, for this group or for all groups (whichever the switch
 // says), then updates the popup so you can see the result.
 void ChangeGroupSetting(GroupSettingId id, int value) {
@@ -9197,7 +9781,7 @@ void ChangeGroupSetting(GroupSettingId id, int value) {
             if (GetGroupOwnSetting(groupPath, id, &ownValue)) {
                 ClearGroupOwnSetting(groupPath, id);
             }
-            if (id == kSettingSort || id == kSettingTint || id == kSettingDesktopIcon) {
+            if (id == kSettingSort || id == kSettingTint) {
                 RequestGroupCheck(groupPath);
             }
         }
@@ -9210,7 +9794,7 @@ void ChangeGroupSetting(GroupSettingId id, int value) {
                 if (GetGroupOwnSetting(groupPath, id, &ownValue)) {
                     ClearGroupOwnSetting(groupPath, id);
                 }
-                if (id == kSettingSort || id == kSettingTint || id == kSettingDesktopIcon) {
+                if (id == kSettingSort || id == kSettingTint) {
                     RequestGroupCheck(groupPath);
                 }
             }
@@ -9218,7 +9802,7 @@ void ChangeGroupSetting(GroupSettingId id, int value) {
         Wh_Log(L"Set %s to %d for all groups", kGroupSettings[id].key, value);
     } else {
         SetGroupOwnSetting(g_popup.folderPath, id, value);
-        if (id == kSettingSort || id == kSettingTint || id == kSettingDesktopIcon) {
+        if (id == kSettingSort || id == kSettingTint) {
             RequestGroupCheck(g_popup.folderPath);
         }
         Wh_Log(L"Set %s to %d for \"%s\"", kGroupSettings[id].key, value,
@@ -9231,16 +9815,17 @@ void ChangeGroupSetting(GroupSettingId id, int value) {
     RequestTilesSync();  // The tile shows the new size, colour or content.
 }
 
-// Opens Windows' standard colour picker. While it's open, the popup loses
-// focus, which would normally make it close; menuOpen tells it to stay open,
-// as for right-click menus. Returns false if the picker was cancelled.
-bool PickCustomTint(int* tint) {
+// Opens Windows' standard colour picker for a colour setting (the group
+// colour or the label colour). While it's open, the popup loses focus, which
+// would normally make it close; menuOpen tells it to stay open, as for
+// right-click menus. Returns false if the picker was cancelled.
+bool PickCustomColor(PanelAction action, int* tint) {
     // The picker's 16 "custom colours" boxes. "static" keeps them between
     // uses (until Explorer restarts).
     static COLORREF customColors[16] = {};
 
     HWND popup = g_popupWindow;
-    int current = PanelValue(PanelAction::Tint);
+    int current = PanelValue(action);
 
     CHOOSECOLORW picker = {};
     picker.lStructSize = sizeof(picker);
@@ -9301,14 +9886,19 @@ void ActivatePanelControl(const PanelControl& control) {
             RequestTilesSync();
             break;
 
-        case PanelAction::Tint: {
+        case PanelAction::Tint:
+        case PanelAction::TileLabelColor: {
             int tint = control.value;
-            if (tint == kCustomTint && !PickCustomTint(&tint)) {
+            if (tint == kCustomTint && !PickCustomColor(control.action, &tint)) {
                 break;
             }
-            ChangeGroupSetting(kSettingTint, tint);
+            ChangeGroupSetting(SettingForAction(control.action), tint);
             break;
         }
+
+        case PanelAction::ResetStyle:
+            ResetTileAppearance();
+            break;
 
         default: {
             int value = control.isToggle ? (PanelValue(control.action) ? 0 : 1) : control.value;
@@ -9500,6 +10090,602 @@ void ToggleSettingsPanel(HWND popup) {
     }
 }
 
+// --- Searching apps across all groups ----------------------------------------
+//
+// A small search window opened from the desktop (Ctrl+F, the tile menu or the
+// keyboard tile mode). It lists apps from every group whose name contains
+// what you type, and launches the chosen one with Enter or a click. Like the
+// popup, it is drawn on a canvas so it can blur the desktop behind it.
+
+struct SearchHit {
+    std::wstring name;
+    std::wstring path;
+    std::wstring group;
+    IconImage icon;
+    bool iconLoaded = false;
+};
+
+struct {
+    HWND window = nullptr;
+    std::wstring query;
+    std::vector<SearchHit> index;
+    std::vector<int> matches;  // Indices into `index`.
+    int selected = 0;
+    int scroll = 0;
+    int hovered = -1;
+    int dpi = 96;
+    bool dark = false;
+    bool highContrast = false;
+    bool glass = false;
+    bool trackingMouse = false;
+    RECT workArea = {};
+    RECT fullRect = {};
+    HFONT labelFont = nullptr;
+    HFONT titleFont = nullptr;
+    HFONT symbolFont = nullptr;
+} g_search;
+
+std::wstring g_searchClassName;
+
+int SPx(int value) {
+    return MulDiv(value, g_search.dpi, 96);
+}
+
+int SearchRowHeight() {
+    return SPx(44);
+}
+
+int SearchRowsTop() {
+    return SPx(12 + 40 + 8);
+}
+
+int SearchVisibleRows() {
+    return 8;
+}
+
+void FreeSearchFonts() {
+    if (g_search.labelFont) {
+        DeleteObject(g_search.labelFont);
+        g_search.labelFont = nullptr;
+    }
+    if (g_search.titleFont) {
+        DeleteObject(g_search.titleFont);
+        g_search.titleFont = nullptr;
+    }
+    if (g_search.symbolFont) {
+        DeleteObject(g_search.symbolFont);
+        g_search.symbolFont = nullptr;
+    }
+}
+
+void CreateSearchFonts() {
+    FreeSearchFonts();
+    NONCLIENTMETRICSW metrics = {};
+    metrics.cbSize = sizeof(metrics);
+    SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0,
+                               g_search.dpi);
+    LOGFONTW label = metrics.lfMessageFont;
+    label.lfQuality = ANTIALIASED_QUALITY;
+    g_search.labelFont = CreateFontIndirectW(&label);
+    LOGFONTW title = metrics.lfMessageFont;
+    title.lfHeight = MulDiv(title.lfHeight, 5, 4);
+    title.lfWeight = FW_SEMIBOLD;
+    title.lfQuality = ANTIALIASED_QUALITY;
+    g_search.titleFont = CreateFontIndirectW(&title);
+    for (PCWSTR fontName : {L"Segoe Fluent Icons", L"Segoe MDL2 Assets"}) {
+        if (g_search.symbolFont) {
+            DeleteObject(g_search.symbolFont);
+        }
+        g_search.symbolFont = CreateFontW(
+            -SPx(16), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH,
+            fontName);
+        WCHAR actualName[LF_FACESIZE] = L"";
+        HDC dc = GetDC(nullptr);
+        HGDIOBJ previousFont = SelectObject(dc, g_search.symbolFont);
+        GetTextFaceW(dc, LF_FACESIZE, actualName);
+        SelectObject(dc, previousFont);
+        ReleaseDC(nullptr, dc);
+        if (_wcsicmp(actualName, fontName) == 0) {
+            break;
+        }
+    }
+}
+
+bool EnableSearchBlur(HWND window) {
+    if (!IsTransparencyEnabled()) {
+        return false;
+    }
+    auto setCompositionAttribute = GetSetWindowCompositionAttribute();
+    if (!setCompositionAttribute) {
+        return false;
+    }
+    MARGINS everywhere = {-1, -1, -1, -1};
+    DwmExtendFrameIntoClientArea(window, &everywhere);
+    AccentPolicy accent = {};
+    accent.state = 4;
+    accent.flags = 2;
+    DWORD alpha = (DWORD)std::lround(g_settings.popupOpacity * 2.55);
+    COLORREF base = g_search.dark ? RGB(32, 32, 32) : RGB(243, 243, 243);
+    accent.tintColor = (alpha << 24) | base;
+    WindowCompositionAttributeData data = {19, &accent, sizeof(accent)};
+    return setCompositionAttribute(window, &data) != FALSE;
+}
+
+PopupColors GetSearchColors() {
+    COLORREF accent = GetSysColor(COLOR_HIGHLIGHT);
+    if (g_search.highContrast) {
+        COLORREF window = GetSysColor(COLOR_WINDOW);
+        return {window, window, GetSysColor(COLOR_WINDOWTEXT), GetSysColor(COLOR_GRAYTEXT),
+                accent, accent, 0.45f, 0.30f, GetSysColor(COLOR_HIGHLIGHTTEXT)};
+    }
+    if (g_search.dark) {
+        return {RGB(44, 44, 44), RGB(50, 50, 50), RGB(255, 255, 255), RGB(170, 170, 170),
+                accent, RGB(255, 255, 255), 0.10f, 0.05f, RGB(255, 255, 255)};
+    }
+    return {RGB(249, 249, 249), RGB(255, 255, 255), RGB(0, 0, 0), RGB(96, 96, 96), accent,
+            RGB(0, 0, 0), 0.07f, 0.035f, RGB(255, 255, 255)};
+}
+
+SIZE SearchWindowSize() {
+    int width = SPx(460);
+    int rows = 0;
+    if (!g_search.query.empty()) {
+        rows = g_search.matches.empty()
+                   ? 1
+                   : std::min((int)g_search.matches.size(), SearchVisibleRows());
+    }
+    int height = SearchRowsTop() + rows * SearchRowHeight() + SPx(8);
+    return {width, height};
+}
+
+RECT SearchRectForSize(SIZE size) {
+    const RECT& work = g_search.workArea;
+    int x = work.left + ((work.right - work.left) - size.cx) / 2;
+    int y = work.top + ((work.bottom - work.top) - size.cy) / 3;
+    x = std::max((int)work.left, x);
+    y = std::max((int)work.top, y);
+    return {x, y, x + size.cx, y + size.cy};
+}
+
+void ResizeSearchWindow() {
+    if (!g_search.window) {
+        return;
+    }
+    SIZE size = SearchWindowSize();
+    RECT rect = SearchRectForSize(size);
+    g_search.fullRect = rect;
+    SetWindowPos(g_search.window, nullptr, rect.left, rect.top, size.cx, size.cy,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    InvalidateRect(g_search.window, nullptr, FALSE);
+}
+
+void RecomputeSearchMatches() {
+    g_search.matches.clear();
+    g_search.selected = 0;
+    g_search.scroll = 0;
+    g_search.hovered = -1;
+    std::wstring query = g_search.query;
+    CharLowerBuffW(query.data(), (DWORD)query.size());
+    if (!query.empty()) {
+        std::vector<std::pair<int, int>> found;  // {score, index}: 0 = starts with, 1 = contains.
+        for (int i = 0; i < (int)g_search.index.size(); i++) {
+            std::wstring name = g_search.index[i].name;
+            CharLowerBuffW(name.data(), (DWORD)name.size());
+            size_t position = name.find(query);
+            if (position != std::wstring::npos) {
+                found.push_back({position == 0 ? 0 : 1, i});
+            }
+        }
+        std::stable_sort(found.begin(), found.end(),
+                         [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (size_t i = 0; i < found.size() && i < 60; i++) {
+            g_search.matches.push_back(found[i].second);
+        }
+    }
+    ResizeSearchWindow();
+}
+
+void LaunchSearchHit(int index) {
+    if (index < 0 || index >= (int)g_search.matches.size()) {
+        return;
+    }
+    std::wstring path = g_search.index[g_search.matches[index]].path;
+    if (HWND window = g_search.window) {
+        DestroyWindow(window);
+    }
+    SHELLEXECUTEINFOW info = {};
+    info.cbSize = sizeof(info);
+    info.lpFile = path.c_str();
+    info.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&info)) {
+        Wh_Log(L"Couldn't launch \"%s\" (error %u)", path.c_str(), (unsigned)GetLastError());
+    }
+}
+
+void EnsureSearchSelectionVisible() {
+    int visible = SearchVisibleRows();
+    if (g_search.selected < g_search.scroll) {
+        g_search.scroll = g_search.selected;
+    } else if (g_search.selected >= g_search.scroll + visible) {
+        g_search.scroll = g_search.selected - visible + 1;
+    }
+    g_search.scroll = std::clamp(g_search.scroll, 0,
+                                 std::max(0, (int)g_search.matches.size() - visible));
+}
+
+int SearchRowAtPoint(POINT point) {
+    RECT client;
+    GetClientRect(g_search.window, &client);
+    int top = SearchRowsTop();
+    if (point.y < top) {
+        return -1;
+    }
+    int row = (point.y - top) / SearchRowHeight() + g_search.scroll;
+    if (row < 0 || row >= (int)g_search.matches.size()) {
+        return -1;
+    }
+    if (point.y >= top + SearchVisibleRows() * SearchRowHeight()) {
+        return -1;
+    }
+    return row;
+}
+
+void PaintSearch(HWND window, HDC screen) {
+    RECT client;
+    GetClientRect(window, &client);
+    if (client.right <= 0 || client.bottom <= 0) {
+        return;
+    }
+    PopupColors colors = GetSearchColors();
+    IconCanvas canvas(client.right, client.bottom);
+    if (!g_search.glass) {
+        canvas.FillAll(colors.background);
+    }
+
+    int padding = SPx(12);
+    RECT field = {padding, padding, client.right - padding, padding + SPx(40)};
+    canvas.FillRoundedRect((float)field.left, (float)field.top, (float)field.right,
+                           (float)field.bottom, (float)SPx(8), colors.field,
+                           g_search.glass ? 0.55f : 1.0f, colors.dimText, 0.25f, 1.0f);
+
+    RECT glyph = {field.left + SPx(8), field.top, field.left + SPx(36), field.bottom};
+    TextMask glyphMask = RenderTextMask(g_search.symbolFont, L"\xE721",
+                                        glyph.right - glyph.left, glyph.bottom - glyph.top,
+                                        DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    canvas.BlendMask(glyphMask, glyph.left, glyph.top, colors.dimText);
+
+    RECT text = {glyph.right + SPx(2), field.top, field.right - SPx(8), field.bottom};
+    int textWidth = text.right - text.left;
+    int textHeight = text.bottom - text.top;
+    if (g_search.query.empty()) {
+        TextMask placeholder = RenderTextMask(g_search.titleFont, Tr(Text::SearchPlaceholder),
+                                              textWidth - SPx(6), textHeight,
+                                              DT_LEFT | DT_VCENTER | DT_SINGLELINE |
+                                                  DT_END_ELLIPSIS | DT_NOPREFIX);
+        canvas.BlendMask(placeholder, text.left + SPx(6), text.top, colors.dimText);
+    } else {
+        TextMask typed = RenderTextMask(g_search.titleFont, g_search.query, textWidth,
+                                        textHeight,
+                                        DT_LEFT | DT_VCENTER | DT_SINGLELINE |
+                                            DT_END_ELLIPSIS | DT_NOPREFIX);
+        canvas.BlendMask(typed, text.left, text.top, colors.text);
+    }
+    // A caret after the text, like a text field's.
+    int caretX = text.left + std::min(TextWidth(g_search.titleFont, g_search.query),
+                                      std::max(0, textWidth - SPx(4)));
+    canvas.FillRoundedRect((float)caretX + 1.0f, (float)field.top + SPx(9),
+                           (float)caretX + 1.0f + (float)SPx(2),
+                           (float)field.bottom - SPx(9), (float)SPx(1), colors.text, 0.9f);
+
+    int rowsTop = SearchRowsTop();
+    int rowHeight = SearchRowHeight();
+    if (!g_search.query.empty() && g_search.matches.empty()) {
+        RECT message = {padding, rowsTop, client.right - padding, rowsTop + rowHeight};
+        TextMask empty = RenderTextMask(g_search.labelFont, Tr(Text::SearchNoMatches),
+                                        message.right - message.left,
+                                        message.bottom - message.top,
+                                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        canvas.BlendMask(empty, message.left, message.top, colors.dimText);
+    } else {
+        int visible = SearchVisibleRows();
+        for (int row = 0; row < visible; row++) {
+            int matchIndex = g_search.scroll + row;
+            if (matchIndex >= (int)g_search.matches.size()) {
+                break;
+            }
+            SearchHit& hit = g_search.index[g_search.matches[matchIndex]];
+            RECT cell = {padding, rowsTop + row * rowHeight, client.right - padding,
+                         rowsTop + (row + 1) * rowHeight};
+            bool chosen = matchIndex == g_search.selected;
+            bool hovered = matchIndex == g_search.hovered;
+            if (chosen || hovered) {
+                canvas.FillRoundedRect((float)cell.left + SPx(2), (float)cell.top + SPx(2),
+                                       (float)cell.right - SPx(2), (float)cell.bottom - SPx(2),
+                                       (float)SPx(6), chosen ? colors.accent : colors.shade,
+                                       chosen ? 0.22f : colors.hoverOpacity);
+            }
+            int iconSide = SPx(28);
+            int iconLeft = cell.left + SPx(10);
+            int iconTop = cell.top + (rowHeight - iconSide) / 2;
+            if (!hit.iconLoaded) {
+                hit.icon = LoadItemIcon(hit.path, iconSide);
+                hit.iconLoaded = true;
+            }
+            if (hit.icon.size > 0) {
+                canvas.DrawImage(hit.icon, iconLeft, iconTop);
+            }
+            int nameLeft = iconLeft + iconSide + SPx(10);
+            int groupWidth = std::min(TextWidth(g_search.labelFont, hit.group) + SPx(12),
+                                      (int)(cell.right - nameLeft) / 2);
+            RECT nameRect = {nameLeft, cell.top, cell.right - SPx(10) - groupWidth, cell.bottom};
+            TextMask nameMask = RenderTextMask(g_search.labelFont, hit.name,
+                                               std::max(10, (int)(nameRect.right - nameRect.left)),
+                                               rowHeight,
+                                               DT_LEFT | DT_VCENTER | DT_SINGLELINE |
+                                                   DT_END_ELLIPSIS | DT_NOPREFIX);
+            canvas.BlendMask(nameMask, nameRect.left, nameRect.top, colors.text);
+            if (groupWidth > SPx(24)) {
+                RECT groupRect = {cell.right - SPx(10) - groupWidth, cell.top, cell.right - SPx(10),
+                                  cell.bottom};
+                TextMask groupMask =
+                    RenderTextMask(g_search.labelFont, hit.group, groupWidth, rowHeight,
+                                   DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS |
+                                       DT_NOPREFIX);
+                canvas.BlendMask(groupMask, groupRect.left, groupRect.top, colors.dimText);
+            }
+        }
+    }
+
+    if (g_search.highContrast) {
+        canvas.FillRoundedRect(0, 0, (float)client.right, (float)client.bottom, (float)SPx(8), 0,
+                               0, colors.text, 1.0f, (float)SPx(1));
+    }
+
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = client.right;
+    info.bmiHeader.biHeight = -client.bottom;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP buffer = CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!buffer || !bits) {
+        return;
+    }
+    memcpy(bits, canvas.Pixels().data(), (size_t)client.right * client.bottom * sizeof(Pixel));
+    HDC dc = CreateCompatibleDC(screen);
+    HGDIOBJ previousBitmap = SelectObject(dc, buffer);
+    BitBlt(screen, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, previousBitmap);
+    DeleteDC(dc);
+    DeleteObject(buffer);
+}
+
+LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    BusyScope busy;
+    switch (message) {
+        case WM_MOUSEACTIVATE:
+            return MA_ACTIVATE;
+
+        case WM_PAINT: {
+            PAINTSTRUCT paint;
+            HDC dc = BeginPaint(window, &paint);
+            PaintSearch(window, dc);
+            EndPaint(window, &paint);
+            return 0;
+        }
+
+        case WM_ERASEBKGND:
+            return 1;
+
+        case WM_MOUSEMOVE: {
+            if (!g_search.trackingMouse) {
+                TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, window, 0};
+                TrackMouseEvent(&track);
+                g_search.trackingMouse = true;
+            }
+            POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            int row = SearchRowAtPoint(point);
+            if (row != g_search.hovered) {
+                g_search.hovered = row;
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        }
+
+        case WM_MOUSELEAVE:
+            g_search.trackingMouse = false;
+            g_search.hovered = -1;
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
+
+        case WM_LBUTTONUP: {
+            POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            int row = SearchRowAtPoint(point);
+            if (row >= 0) {
+                LaunchSearchHit(row);
+            }
+            return 0;
+        }
+
+        case WM_KEYDOWN: {
+            int count = (int)g_search.matches.size();
+            if (wParam == VK_ESCAPE) {
+                DestroyWindow(window);
+            } else if (wParam == VK_BACK) {
+                if (!g_search.query.empty()) {
+                    g_search.query.pop_back();
+                    RecomputeSearchMatches();
+                    InvalidateRect(window, nullptr, FALSE);
+                }
+            } else if (wParam == VK_UP && count > 0) {
+                g_search.selected = std::max(0, g_search.selected - 1);
+                EnsureSearchSelectionVisible();
+                InvalidateRect(window, nullptr, FALSE);
+            } else if (wParam == VK_DOWN && count > 0) {
+                g_search.selected = std::min(count - 1, g_search.selected + 1);
+                EnsureSearchSelectionVisible();
+                InvalidateRect(window, nullptr, FALSE);
+            } else if (wParam == VK_PRIOR && count > 0) {
+                g_search.selected = std::max(0, g_search.selected - SearchVisibleRows());
+                EnsureSearchSelectionVisible();
+                InvalidateRect(window, nullptr, FALSE);
+            } else if (wParam == VK_NEXT && count > 0) {
+                g_search.selected = std::min(count - 1, g_search.selected + SearchVisibleRows());
+                EnsureSearchSelectionVisible();
+                InvalidateRect(window, nullptr, FALSE);
+            } else if (wParam == VK_RETURN) {
+                if (count > 0) {
+                    LaunchSearchHit(g_search.selected);
+                }
+            } else if (wParam == 'V' && (GetKeyState(VK_CONTROL) & 0x8000)) {
+                if (OpenClipboard(window)) {
+                    HANDLE data = GetClipboardData(CF_UNICODETEXT);
+                    if (data) {
+                        if (const WCHAR* text = (const WCHAR*)GlobalLock(data)) {
+                            for (const WCHAR* p = text; *p && g_search.query.size() < 120; p++) {
+                                if (*p >= L' ' && *p != 127) {
+                                    g_search.query.push_back(*p);
+                                } else if (*p == L'\n' || *p == L'\r') {
+                                    break;
+                                }
+                            }
+                            GlobalUnlock(data);
+                            RecomputeSearchMatches();
+                            InvalidateRect(window, nullptr, FALSE);
+                        }
+                    }
+                    CloseClipboard();
+                }
+            }
+            return 0;
+        }
+
+        case WM_CHAR: {
+            WCHAR ch = (WCHAR)wParam;
+            if (ch >= L' ' && ch != 127 && g_search.query.size() < 120) {
+                g_search.query.push_back(ch);
+                RecomputeSearchMatches();
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        }
+
+        case WM_ACTIVATE:
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                PostMessageW(window, WM_CLOSE, 0, 0);
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(window);
+            return 0;
+
+        case WM_NCDESTROY:
+            g_search.window = nullptr;
+            g_search.trackingMouse = false;
+            g_search.hovered = -1;
+            FreeSearchFonts();
+            g_search.index.clear();
+            g_search.matches.clear();
+            break;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+
+bool RegisterSearchClass() {
+    WNDCLASSEXW windowClass = {};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.style = CS_DROPSHADOW;
+    windowClass.lpfnWndProc = SearchWindowProc;
+    windowClass.hInstance = g_module;
+    windowClass.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    windowClass.lpszClassName = g_searchClassName.c_str();
+    return RegisterClassExW(&windowClass) != 0;
+}
+
+void CloseGlobalSearch() {
+    if (HWND window = g_search.window) {
+        DestroyWindow(window);
+    }
+}
+
+void OpenGlobalSearch() {
+    if (g_stopping) {
+        return;
+    }
+    if (g_search.window) {
+        DestroyWindow(g_search.window);
+    }
+    if (!g_windowClassesRegistered || g_searchClassName.empty()) {
+        return;
+    }
+    if (g_popupWindow) {
+        ClosePopupAnimated(g_popupWindow);
+    }
+    g_search.index.clear();
+    g_search.query.clear();
+    g_search.matches.clear();
+    g_search.selected = 0;
+    g_search.scroll = 0;
+    g_search.hovered = -1;
+    g_search.trackingMouse = false;
+    std::wstring root = GetGroupsRootPath();
+    if (!root.empty()) {
+        for (const std::wstring& group : FindAllGroups(root)) {
+            for (const GroupEntry& entry : ListGroupFiles(root + L"\\" + group)) {
+                g_search.index.push_back({entry.name, entry.path, group});
+                if (g_search.index.size() >= 5000) {
+                    break;
+                }
+            }
+            if (g_search.index.size() >= 5000) {
+                break;
+            }
+        }
+    }
+    POINT cursor;
+    GetCursorPos(&cursor);
+    HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info = {};
+    info.cbSize = sizeof(info);
+    if (!GetMonitorInfoW(monitor, &info)) {
+        RECT work = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+        g_search.workArea = work;
+    } else {
+        g_search.workArea = info.rcWork;
+    }
+    UINT dpiX = 96, dpiY = 96;
+    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+    g_search.dpi = (int)dpiX;
+    g_search.dark = IsSystemDarkMode();
+    g_search.highContrast = IsHighContrast();
+    CreateSearchFonts();
+    SIZE size = SearchWindowSize();
+    RECT rect = SearchRectForSize(size);
+    HWND window = CreateWindowExW(WS_EX_TOOLWINDOW, g_searchClassName.c_str(), L"Search",
+                                  WS_POPUP, rect.left, rect.top, size.cx, size.cy, nullptr,
+                                  nullptr, g_module, nullptr);
+    if (!window) {
+        Wh_Log(L"Couldn't create the search window (error %u)", (unsigned)GetLastError());
+        FreeSearchFonts();
+        return;
+    }
+    g_search.window = window;
+    g_search.fullRect = rect;
+    DWORD cornerPreference = 2;
+    DwmSetWindowAttribute(window, 33, &cornerPreference, sizeof(cornerPreference));
+    BOOL darkMode = g_search.dark;
+    DwmSetWindowAttribute(window, 20, &darkMode, sizeof(darkMode));
+    g_search.glass =
+        g_settings.blurredPopup && !g_search.highContrast && EnableSearchBlur(window);
+    ShowWindow(window, SW_SHOW);
+    SetForegroundWindow(window);
+    InvalidateRect(window, nullptr, FALSE);
+}
+
 // Opens the popup for a group (or other folder), beside it on the desktop.
 // `anchor` is the group's icon and `item` is the icon plus its label, both
 // in screen coordinates. `byHover`: opened by hovering, so it doesn't take
@@ -9655,6 +10841,9 @@ struct TileSettings {
     bool edgeSnap = false;            // Dropped tiles snap to the screen edges.
     bool smartAlign = false;          // Magnet to other tiles while dragging.
     bool raiseOnUse = false;          // Clicking or dragging brings the tile to the front.
+    int iconScale = 1;                // 0 = small tile icons, 1 = normal, 2 = large.
+    int labelColor = -1;              // Label colour, or -1 for the default white.
+    std::wstring customIconPath;      // Picture shown instead of the app icons.
 };
 
 TileSettings ReadTileSettings(const std::wstring& folderPath) {
@@ -9678,6 +10867,9 @@ TileSettings ReadTileSettings(const std::wstring& folderPath) {
     s.edgeSnap = GetGroupSetting(folderPath, kSettingEdgeSnap) != 0;
     s.smartAlign = GetGroupSetting(folderPath, kSettingSmartAlign) != 0;
     s.raiseOnUse = GetGroupSetting(folderPath, kSettingRaiseOnUse) != 0;
+    s.iconScale = std::clamp(GetGroupSetting(folderPath, kSettingTileIconScale), 0, 2);
+    s.labelColor = GetGroupSetting(folderPath, kSettingTileLabelColor);
+    s.customIconPath = ReadGroupValue(folderPath, L"TileIconPath");
     return s;
 }
 
@@ -9705,6 +10897,10 @@ struct GroupTile {
     bool edgeSnap = false;    // Snap to the screen edges after a drag.
     bool smartAlign = false;  // Magnet to other tiles while dragging.
     bool raiseOnUse = false;  // Bring the tile above others when clicked/dragged.
+    int iconScale = 1;        // 0 = small tile icons, 1 = normal, 2 = large.
+    int labelColor = -1;      // Label colour, or -1 for the default white.
+    std::wstring customIconPath;  // Picture shown instead of the app icons.
+    bool keyboardFocused = false; // Selected with the keyboard from the desktop.
     int dpi = 96;
     int tileW = 48, tileH = 48;  // The tile picture's size in pixels.
     int width = 0, height = 0;
@@ -9736,6 +10932,14 @@ struct GroupTile {
 
 std::vector<GroupTile*> g_tiles;  // Desktop thread only.
 std::wstring g_tileClassName;
+
+// Keyboard navigation of the tiles from the desktop (Tab enters it, arrows
+// and Tab move between tiles, Enter opens, Shift+F10 opens the menu, Esc
+// leaves). Only one tile is highlighted at a time.
+GroupTile* g_keyboardTile = nullptr;
+std::wstring g_tileTypeSearch;
+ULONGLONG g_tileTypeSearchTime = 0;
+void ExitTileKeyboardMode();
 
 constexpr UINT_PTR kTileHoverTimer = 1;
 
@@ -10407,7 +11611,8 @@ void TileShapeBounds(const GroupTile* tile, int iconLeft, float* left, float* to
 // name) into `canvas`, using the apps already listed from the group's folder.
 void PaintTileBase(GroupTile* tile, IconCanvas& canvas, const std::vector<GroupEntry>& apps) {
     IconCanvas icon = DrawGroupTileIcon(tile->tileW, tile->tileH, apps, tile->tint, tile->fill,
-                                        tile->style, tile->corners, tile->iconDensity);
+                                        tile->style, tile->corners, tile->iconDensity,
+                                        tile->iconScale, tile->customIconPath);
     int iconLeft = (canvas.Width() - tile->tileW) / 2;
     float left, top, right, bottom, radius, step;
     TileShapeBounds(tile, iconLeft, &left, &top, &right, &bottom, &radius, &step);
@@ -10497,7 +11702,8 @@ void PaintTileBase(GroupTile* tile, IconCanvas& canvas, const std::vector<GroupE
             }
         }
     }
-    canvas.BlendMask(mask, 0, labelTop, RGB(255, 255, 255));
+    COLORREF labelColor = tile->labelColor >= 0 ? (COLORREF)tile->labelColor : RGB(255, 255, 255);
+    canvas.BlendMask(mask, 0, labelTop, labelColor);
 }
 
 // The soft accent halo drawn behind the tile while the mouse is over it or it
@@ -10540,7 +11746,8 @@ void RenderTile(GroupTile* tile) {
     }
 
     std::vector<Pixel> pixels;
-    bool highlighted = tile->hoverGlow && (tile->hovered || tile->dragging);
+    bool highlighted =
+        (tile->hoverGlow && (tile->hovered || tile->dragging)) || tile->keyboardFocused;
     if (highlighted) {
         IconCanvas canvas(tile->width, tile->height);
         PaintTileHalo(tile, canvas);
@@ -10740,9 +11947,335 @@ enum TileMenuCommand : UINT {
     kTileMenuArrangeRow = 5,
     kTileMenuArrangeGrid = 6,
     kTileMenuDelete = 7,
+    kTileMenuDuplicate = 8,
+    kTileMenuSearch = 9,
+    kTileMenuCustomIcon = 10,
+    kTileMenuClearIcon = 11,
+    kTileMenuExport = 12,
+    kTileMenuImport = 13,
 };
 
-UINT ShowTileContextMenu(HWND window, POINT screenPoint) {
+// Copies a folder tree with Explorer's own file engine (used for duplicating a
+// group and for backups). `to` is the new folder's full path.
+bool CopyFolderTree(HWND owner, const std::wstring& from, const std::wstring& to) {
+    std::vector<WCHAR> fromBuffer(from.begin(), from.end());
+    fromBuffer.push_back(L'\0');
+    fromBuffer.push_back(L'\0');
+    std::vector<WCHAR> toBuffer(to.begin(), to.end());
+    toBuffer.push_back(L'\0');
+    toBuffer.push_back(L'\0');
+    SHFILEOPSTRUCTW operation = {};
+    operation.hwnd = owner;
+    operation.wFunc = FO_COPY;
+    operation.pFrom = fromBuffer.data();
+    operation.pTo = toBuffer.data();
+    operation.fFlags = FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR | FOF_NOERRORUI | FOF_SILENT;
+    return SHFileOperationW(&operation) == 0 && !operation.fAnyOperationsAborted;
+}
+
+// Deletes a folder tree without asking (only used for our own temporary
+// backup copies, never for groups themselves).
+void DeleteFolderTreeQuietly(const std::wstring& path) {
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
+    std::vector<WCHAR> buffer(path.begin(), path.end());
+    buffer.push_back(L'\0');
+    buffer.push_back(L'\0');
+    SHFILEOPSTRUCTW operation = {};
+    operation.wFunc = FO_DELETE;
+    operation.pFrom = buffer.data();
+    operation.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+    SHFileOperationW(&operation);
+}
+
+// Creates a copy of a group: the folder (shortcuts and files), its settings,
+// app order, custom icon and tile position, slightly offset from the original.
+void DuplicateGroup(HWND owner, GroupTile* tile) {
+    if (!tile || tile->folderPath.empty() || !IsGroupFolder(tile->folderPath)) {
+        return;
+    }
+    std::wstring groupsRoot = GetGroupsRootPath();
+    if (groupsRoot.empty()) {
+        return;
+    }
+    std::wstring baseName = tile->title + Tr(Text::CopySuffix);
+    std::wstring newPath;
+    for (int number = 1; number < 100; number++) {
+        std::wstring name = baseName;
+        if (number > 1) {
+            name += L" (" + std::to_wstring(number) + L")";
+        }
+        std::wstring candidate = groupsRoot + L"\\" + name;
+        if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            continue;
+        }
+        if (CopyFolderTree(owner, tile->folderPath, candidate) &&
+            GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            newPath = candidate;
+            break;
+        }
+        DeleteFolderTreeQuietly(candidate);
+    }
+    if (newPath.empty()) {
+        Wh_Log(L"Couldn't duplicate \"%s\"", tile->folderPath.c_str());
+        return;
+    }
+
+    std::wstring oldId = GroupIdOf(tile->folderPath);
+    std::wstring newId = GroupIdOf(newPath);
+    // If the data lives in Windhawk's storage, copy the original's stored
+    // values; in folder mode they came along with desktop.ini.
+    CopyStoredGroupData(oldId, newId);
+    MarkAsGroup(newPath);
+
+    int offset = MulDiv(24, tile->dpi, 96);
+    int x = tile->rect.left + offset, y = tile->rect.top + offset;
+    RECT rect = {x, y, x + tile->width, y + tile->height};
+    ClampTilePosition(rect, &x, &y);
+    WriteGroupValue(newPath, L"TileLayouts", nullptr);  // Start with one fresh position.
+    std::wstring position = std::to_wstring(x) + L"," + std::to_wstring(y);
+    WriteGroupValue(newPath, L"TilePos", position.c_str());
+
+    std::vector<GroupEntry> apps = ListGroupFiles(newPath);
+    RefreshGroupIcon(newPath, apps);
+    MarkAsGroup(newPath);
+    SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, newPath.c_str(), nullptr);
+    RequestGroupCheck(newPath);
+    RequestTilesSync();
+    Wh_Log(L"Duplicated \"%s\" as \"%s\"", tile->folderPath.c_str(), newPath.c_str());
+}
+
+// Asks for a picture file to use as a tile's icon.
+bool PickCustomIconFile(HWND owner, std::wstring* pathOut) {
+    WCHAR file[MAX_PATH] = L"";
+    std::wstring filter;
+    filter += Tr(Text::FileFilterImages);
+    filter.push_back(L'\0');
+    filter += L"*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico";
+    filter.push_back(L'\0');
+    filter += Tr(Text::FileFilterAll);
+    filter.push_back(L'\0');
+    filter += L"*.*";
+    filter.push_back(L'\0');
+    filter.push_back(L'\0');
+    OPENFILENAMEW dialog = {};
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = owner;
+    dialog.lpstrFilter = filter.c_str();
+    dialog.lpstrFile = file;
+    dialog.nMaxFile = ARRAYSIZE(file);
+    dialog.lpstrTitle = Tr(Text::TileMenuCustomIcon);
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
+    if (!GetOpenFileNameW(&dialog)) {
+        return false;
+    }
+    *pathOut = file;
+    return true;
+}
+
+// --- Backups: export and import groups and settings ---------------------------
+
+const WCHAR kBackupIniName[] = L"DesktopAppGroupsPlus-Backup.ini";
+const WCHAR kBackupGroupsFolder[] = L"Groups";
+
+bool PickFolderDialog(HWND owner, const std::wstring& title, std::wstring* folderOut) {
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL,
+                                IID_PPV_ARGS(&dialog)))) {
+        return false;
+    }
+    DWORD options = 0;
+    if (SUCCEEDED(dialog->GetOptions(&options))) {
+        dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    }
+    dialog->SetTitle(title.c_str());
+    if (FAILED(dialog->Show(owner))) {
+        return false;
+    }
+    ComPtr<IShellItem> result;
+    PWSTR path = nullptr;
+    if (FAILED(dialog->GetResult(&result)) ||
+        FAILED(result->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+        return false;
+    }
+    *folderOut = path;
+    CoTaskMemFree(path);
+    return true;
+}
+
+void WriteBackupIniValue(const std::wstring& file, PCWSTR section, PCWSTR key,
+                         const std::wstring& value) {
+    WritePrivateProfileStringW(section, key, value.c_str(), file.c_str());
+}
+
+std::wstring ReadBackupIniValue(const std::wstring& file, PCWSTR section, PCWSTR key) {
+    std::vector<WCHAR> buffer(32768, L'\0');
+    GetPrivateProfileStringW(section, key, L"", buffer.data(), (DWORD)buffer.size(), file.c_str());
+    return buffer.data();
+}
+
+// Writes an empty UTF-16 INI file, so the profile functions keep non-ASCII
+// group names and paths (they would otherwise create an ANSI file).
+void CreateUnicodeBackupIni(const std::wstring& file) {
+    HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (handle != INVALID_HANDLE_VALUE) {
+        WORD bom = 0xFEFF;
+        DWORD written = 0;
+        WriteFile(handle, &bom, sizeof(bom), &written, nullptr);
+        CloseHandle(handle);
+    }
+}
+
+void ExportGroupsAndSettings(HWND owner) {
+    std::wstring groupsRoot = GetGroupsRootPath();
+    if (groupsRoot.empty()) {
+        MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::BackupExportTitle),
+                    MB_OK | MB_ICONWARNING);
+        return;
+    }
+    std::wstring destination;
+    if (!PickFolderDialog(owner, Tr(Text::BackupExportTitle), &destination)) {
+        return;  // Cancelled.
+    }
+    std::wstring iniPath = destination + L"\\" + kBackupIniName;
+    CreateUnicodeBackupIni(iniPath);
+    WriteBackupIniValue(iniPath, L"Backup", L"Version", L"1");
+    for (int id = 0; id < kGroupSettingCount; id++) {
+        WriteBackupIniValue(iniPath, L"AllGroups", kGroupSettings[id].key,
+                            std::to_wstring(GetAllGroupsSetting((GroupSettingId)id)));
+    }
+
+    std::wstring backupGroups = destination + L"\\" + kBackupGroupsFolder;
+    CreateDirectoryW(backupGroups.c_str(), nullptr);
+    bool allOk = true;
+    for (const std::wstring& name : FindAllGroups(groupsRoot)) {
+        std::wstring folderPath = groupsRoot + L"\\" + name;
+        std::wstring section = L"Group:" + name;
+        for (int id = 0; id < kGroupSettingCount; id++) {
+            int value;
+            if (GetGroupOwnSetting(folderPath, (GroupSettingId)id, &value)) {
+                WriteBackupIniValue(iniPath, section.c_str(), kGroupSettings[id].key,
+                                    std::to_wstring(value));
+            }
+        }
+        for (PCWSTR key : {L"TilePos", L"TileLayouts", L"TileIconPath", L"Order"}) {
+            std::wstring value = ReadGroupValue(folderPath, key);
+            if (!value.empty()) {
+                WriteBackupIniValue(iniPath, section.c_str(), key, value);
+            }
+        }
+        std::wstring target = backupGroups + L"\\" + name;
+        DeleteFolderTreeQuietly(target);
+        if (!CopyFolderTree(owner, folderPath, target)) {
+            allOk = false;
+            Wh_Log(L"Backup: couldn't copy \"%s\"", folderPath.c_str());
+        }
+    }
+
+    std::wstring message =
+        std::wstring(Tr(allOk ? Text::BackupExportDone : Text::BackupExportFailed)) +
+        L"\n\n" + destination;
+    MessageBoxW(owner, message.c_str(), Tr(Text::BackupExportTitle),
+                MB_OK | (allOk ? MB_ICONINFORMATION : MB_ICONWARNING));
+    Wh_Log(L"Exported backup to \"%s\" (ok=%d)", destination.c_str(), allOk ? 1 : 0);
+}
+
+void ImportGroupsAndSettings(HWND owner) {
+    std::wstring groupsRoot = GetGroupsRootPath();
+    if (groupsRoot.empty() || !EnsureGroupsRootExists()) {
+        MessageBoxW(owner, Tr(Text::BackupImportFailed), Tr(Text::BackupImportTitle),
+                    MB_OK | MB_ICONWARNING);
+        return;
+    }
+    std::wstring source;
+    if (!PickFolderDialog(owner, Tr(Text::BackupImportTitle), &source)) {
+        return;  // Cancelled.
+    }
+    std::wstring iniPath = source + L"\\" + kBackupIniName;
+    if (GetFileAttributesW(iniPath.c_str()) == INVALID_FILE_ATTRIBUTES ||
+        ReadBackupIniValue(iniPath, L"Backup", L"Version").empty()) {
+        MessageBoxW(owner, Tr(Text::BackupNotFound), Tr(Text::BackupImportTitle),
+                    MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (MessageBoxW(owner, Tr(Text::BackupImportConfirm), Tr(Text::BackupImportTitle),
+                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) {
+        return;
+    }
+
+    // The all-groups settings first: these are the defaults every group uses
+    // unless it has its own value.
+    for (int id = 0; id < kGroupSettingCount; id++) {
+        std::wstring value = ReadBackupIniValue(iniPath, L"AllGroups", kGroupSettings[id].key);
+        if (!value.empty()) {
+            SetAllGroupsSetting((GroupSettingId)id, _wtoi(value.c_str()));
+        }
+    }
+
+    std::vector<WCHAR> sections(65536, L'\0');
+    GetPrivateProfileSectionNamesW(sections.data(), (DWORD)sections.size(), iniPath.c_str());
+    std::wstring backupGroups = source + L"\\" + kBackupGroupsFolder;
+    bool anyFailed = false;
+    int restored = 0;
+    for (const WCHAR* section = sections.data(); *section;
+         section += wcslen(section) + 1) {
+        std::wstring sectionName = section;
+        const std::wstring prefix = L"Group:";
+        if (sectionName.compare(0, prefix.size(), prefix) != 0) {
+            continue;
+        }
+        std::wstring name = sectionName.substr(prefix.size());
+        if (name.empty()) {
+            continue;
+        }
+        std::wstring target = groupsRoot + L"\\" + name;
+        if (GetFileAttributesW(target.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            std::wstring backupFolder = backupGroups + L"\\" + name;
+            if (CopyFolderTree(owner, backupFolder, target) &&
+                GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                // Copied below.
+            } else {
+                anyFailed = true;
+                Wh_Log(L"Import: couldn't restore group \"%s\"", name.c_str());
+                continue;
+            }
+        }
+        MarkAsGroup(target);
+        for (int id = 0; id < kGroupSettingCount; id++) {
+            std::wstring value =
+                ReadBackupIniValue(iniPath, sectionName.c_str(), kGroupSettings[id].key);
+            if (!value.empty()) {
+                SetGroupOwnSetting(target, (GroupSettingId)id, _wtoi(value.c_str()));
+            }
+        }
+        for (PCWSTR key : {L"TilePos", L"TileLayouts", L"TileIconPath", L"Order"}) {
+            std::wstring value = ReadBackupIniValue(iniPath, sectionName.c_str(), key);
+            if (!value.empty()) {
+                WriteGroupValue(target, key, value.c_str());
+            }
+        }
+        MarkAsGroup(target);
+        std::vector<GroupEntry> apps = ListGroupFiles(target);
+        RefreshGroupIcon(target, apps);
+        MarkAsGroup(target);
+        SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, target.c_str(),
+                       nullptr);
+        RequestGroupCheck(target);
+        restored++;
+    }
+    RequestTilesSync();
+    Wh_Log(L"Imported backup from \"%s\" (%d groups, failed=%d)", source.c_str(), restored,
+           anyFailed ? 1 : 0);
+    std::wstring message =
+        std::wstring(Tr(anyFailed ? Text::BackupImportFailed : Text::BackupImportDone)) +
+        L"\n\n" + source;
+    MessageBoxW(owner, message.c_str(), Tr(Text::BackupImportTitle),
+                MB_OK | (anyFailed ? MB_ICONWARNING : MB_ICONINFORMATION));
+}
+
+UINT ShowTileContextMenu(HWND window, POINT screenPoint, bool hasCustomIcon) {
     HMENU menu = CreatePopupMenu();
     if (!menu) {
         return kTileMenuNone;
@@ -10750,11 +12283,20 @@ UINT ShowTileContextMenu(HWND window, POINT screenPoint) {
     AppendMenuW(menu, MF_STRING, kTileMenuOpen, Tr(Text::TileMenuOpen));
     AppendMenuW(menu, MF_STRING, kTileMenuRename, Tr(Text::TileMenuRename));
     AppendMenuW(menu, MF_STRING, kTileMenuOpenFolder, Tr(Text::TileMenuOpenFolder));
+    AppendMenuW(menu, MF_STRING, kTileMenuDuplicate, Tr(Text::TileMenuDuplicate));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTileMenuCustomIcon, Tr(Text::TileMenuCustomIcon));
+    AppendMenuW(menu, MF_STRING | (hasCustomIcon ? 0 : MF_GRAYED), kTileMenuClearIcon,
+                Tr(Text::TileMenuClearIcon));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kTileMenuDissolve, Tr(Text::TileMenuDissolve));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kTileMenuArrangeRow, Tr(Text::TileMenuArrangeRow));
     AppendMenuW(menu, MF_STRING, kTileMenuArrangeGrid, Tr(Text::TileMenuArrangeGrid));
+    AppendMenuW(menu, MF_STRING, kTileMenuSearch, Tr(Text::TileMenuSearch));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTileMenuExport, Tr(Text::TileMenuExport));
+    AppendMenuW(menu, MF_STRING, kTileMenuImport, Tr(Text::TileMenuImport));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kTileMenuDelete, Tr(Text::TileMenuDelete));
     SetMenuDefaultItem(menu, kTileMenuOpen, FALSE);
@@ -10777,6 +12319,9 @@ void OpenTilePopup(GroupTile* tile, bool byHover) {
 // A click on a tile (or hovering it, with "open groups with: hovering"):
 // opens the popup, or closes it when it's already open for this group.
 void ClickTile(GroupTile* tile, bool byHover) {
+    if (g_keyboardTile) {
+        ExitTileKeyboardMode();
+    }
     if (!IsGroupFolder(tile->folderPath)) {
         RequestTilesSync();  // The group is gone; tidy up.
         return;
@@ -10964,6 +12509,37 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
             }
             break;
         }
+        case kTileMenuDuplicate:
+            DuplicateGroup(owner, tile);
+            break;
+        case kTileMenuSearch:
+            OpenGlobalSearch();
+            break;
+        case kTileMenuCustomIcon: {
+            std::wstring path;
+            if (!PickCustomIconFile(owner, &path)) {
+                break;
+            }
+            if (LoadPictureFile(path, 64).size == 0) {
+                MessageBoxW(owner, Tr(Text::CustomIconLoadFailed), Tr(Text::TileMenuCustomIcon),
+                            MB_OK | MB_ICONWARNING);
+                break;
+            }
+            WriteGroupValue(tile->folderPath, L"TileIconPath", path.c_str());
+            RequestTilesSync();
+            Wh_Log(L"Custom icon for \"%s\": \"%s\"", tile->title.c_str(), path.c_str());
+            break;
+        }
+        case kTileMenuClearIcon:
+            WriteGroupValue(tile->folderPath, L"TileIconPath", nullptr);
+            RequestTilesSync();
+            break;
+        case kTileMenuExport:
+            ExportGroupsAndSettings(owner);
+            break;
+        case kTileMenuImport:
+            ImportGroupsAndSettings(owner);
+            break;
         case kTileMenuDissolve:
             DissolveGroupToDesktop(tile->folderPath);
             break;
@@ -10985,6 +12561,323 @@ void RunTileMenuCommand(HWND tileWindow, GroupTile* tile, UINT command) {
             break;
         }
     }
+}
+
+// --- Keyboard navigation of tiles from the desktop ---------------------------
+//
+// When the desktop icon list has focus, Tab selects the first tile (Shift+Tab
+// the last). Then Tab/Shift+Tab cycle through the tiles, the arrow keys move
+// to the nearest tile in that direction, Home/End jump to the first/last one,
+// Enter opens the group, F2 opens it for renaming, Shift+F10 (or the Menu
+// key) opens the tile menu, typing letters selects a tile by its name, and
+// Esc returns to the desktop icons. The focused tile gets an accent ring.
+
+std::vector<GroupTile*> KeyboardTilesInReadingOrder() {
+    std::vector<GroupTile*> tiles;
+    for (GroupTile* tile : g_tiles) {
+        if (tile && tile->hwnd && IsWindowVisible(tile->hwnd)) {
+            tiles.push_back(tile);
+        }
+    }
+    std::sort(tiles.begin(), tiles.end(), [](GroupTile* a, GroupTile* b) {
+        int ay = (a->rect.top + a->rect.bottom) / 2, by = (b->rect.top + b->rect.bottom) / 2;
+        int ax = (a->rect.left + a->rect.right) / 2, bx = (b->rect.left + b->rect.right) / 2;
+        if (std::abs(ay - by) > std::min(a->height, b->height) / 2) {
+            return ay < by;
+        }
+        return ax < bx;
+    });
+    return tiles;
+}
+
+void SetKeyboardTile(GroupTile* next) {
+    if (g_keyboardTile == next) {
+        return;
+    }
+    if (g_keyboardTile) {
+        g_keyboardTile->keyboardFocused = false;
+        if (g_keyboardTile->hwnd) {
+            RenderTile(g_keyboardTile);
+        }
+    }
+    g_keyboardTile = next;
+    if (g_keyboardTile) {
+        g_keyboardTile->keyboardFocused = true;
+        if (g_keyboardTile->hwnd) {
+            RenderTile(g_keyboardTile);
+        }
+    }
+}
+
+void ExitTileKeyboardMode() {
+    if (g_keyboardTile) {
+        SetKeyboardTile(nullptr);
+    }
+    g_tileTypeSearch.clear();
+}
+
+bool KeyboardTileMove(int dx, int dy) {
+    if (!g_keyboardTile) {
+        return false;
+    }
+    double cx = (g_keyboardTile->rect.left + g_keyboardTile->rect.right) / 2.0;
+    double cy = (g_keyboardTile->rect.top + g_keyboardTile->rect.bottom) / 2.0;
+    GroupTile* best = nullptr;
+    double bestScore = 1e18;
+    for (GroupTile* tile : g_tiles) {
+        if (!tile || tile == g_keyboardTile || !tile->hwnd || !IsWindowVisible(tile->hwnd)) {
+            continue;
+        }
+        double tx = (tile->rect.left + tile->rect.right) / 2.0;
+        double ty = (tile->rect.top + tile->rect.bottom) / 2.0;
+        double ddx = tx - cx, ddy = ty - cy;
+        double along = dx ? ddx * dx : ddy * dy;
+        if (along <= 1.0) {
+            continue;  // Not in that direction.
+        }
+        double across = dx ? std::fabs(ddy) : std::fabs(ddx);
+        double score = along + across * 2.0;
+        if (score < bestScore) {
+            bestScore = score;
+            best = tile;
+        }
+    }
+    if (best) {
+        SetKeyboardTile(best);
+        return true;
+    }
+    return false;
+}
+
+bool KeyboardTileCycle(int step) {
+    std::vector<GroupTile*> tiles = KeyboardTilesInReadingOrder();
+    if (tiles.empty()) {
+        return false;
+    }
+    int current = -1;
+    for (int i = 0; i < (int)tiles.size(); i++) {
+        if (tiles[i] == g_keyboardTile) {
+            current = i;
+            break;
+        }
+    }
+    int count = (int)tiles.size();
+    int next = current < 0 ? (step > 0 ? 0 : count - 1)
+                           : (current + step + count) % count;
+    SetKeyboardTile(tiles[next]);
+    return true;
+}
+
+void TileKeyboardTypeAhead(WCHAR ch) {
+    ULONGLONG now = GetTickCount64();
+    if (now - g_tileTypeSearchTime > 1000) {
+        g_tileTypeSearch.clear();
+    }
+    g_tileTypeSearchTime = now;
+    CharLowerBuffW(&ch, 1);
+    g_tileTypeSearch.push_back(ch);
+    std::vector<GroupTile*> tiles = KeyboardTilesInReadingOrder();
+    if (tiles.empty()) {
+        return;
+    }
+    int current = -1;
+    for (int i = 0; i < (int)tiles.size(); i++) {
+        if (tiles[i] == g_keyboardTile) {
+            current = i;
+            break;
+        }
+    }
+    int start = 0;
+    if (g_tileTypeSearch.size() == 1) {
+        start = current >= 0 ? (current + 1) % (int)tiles.size() : 0;
+    } else {
+        start = current >= 0 ? current : 0;
+    }
+    for (int n = 0; n < (int)tiles.size(); n++) {
+        int i = (start + n) % (int)tiles.size();
+        std::wstring title = tiles[i]->title;
+        CharLowerBuffW(title.data(), (DWORD)title.size());
+        if (title.size() >= g_tileTypeSearch.size() &&
+            title.compare(0, g_tileTypeSearch.size(), g_tileTypeSearch) == 0) {
+            SetKeyboardTile(tiles[i]);
+            break;
+        }
+    }
+}
+
+// Explorer's desktop message loop runs keyboard messages through
+// IsDialogMessage, which moves the focus to the taskbar on Tab before the
+// icon list ever sees the key. So tile keyboard navigation also listens to
+// the desktop thread's message queue through a thread-local GetMessage hook,
+// where the key can be handled (and consumed) first. The hook only acts when
+// the keyboard focus is on one of the desktop windows, never in folder
+// windows, dialogs or the popup.
+HHOOK g_desktopGetMessageHook = nullptr;
+bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result);
+
+bool IsDesktopKeyboardWindow(HWND window) {
+    if (!window) {
+        return false;
+    }
+    return window == g_desktopList.load() || window == g_desktopDefView.load() ||
+           window == g_desktopHost.load();
+}
+
+LRESULT CALLBACK DesktopGetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code >= 0 && wParam == PM_REMOVE && !g_stopping) {
+        MSG* message = (MSG*)lParam;
+        if (message && (message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN ||
+                        message->message == WM_CHAR)) {
+            HWND focus = GetFocus();
+            if (IsDesktopKeyboardWindow(focus) || IsDesktopKeyboardWindow(message->hwnd)) {
+                BusyScope busy;
+                LRESULT handled = 0;
+                if (HandleTileKeyboardMessage(message->message, message->wParam, &handled)) {
+                    message->message = WM_NULL;
+                    message->wParam = 0;
+                    message->lParam = 0;
+                }
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+// Returns true if the message was meant for tile keyboard navigation and was
+// handled. Called from the desktop windows' subclass procedures and from the
+// message queue hook above.
+bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
+    if (message == WM_CHAR) {
+        if (g_keyboardTile && wParam >= L' ' && wParam != 127) {
+            TileKeyboardTypeAhead((WCHAR)wParam);
+            *result = 0;
+            return true;
+        }
+        return false;
+    }
+    if (message == WM_SYSKEYDOWN) {
+        message = WM_KEYDOWN;  // F10 and the Menu key arrive as system keys.
+    }
+    if (message != WM_KEYDOWN) {
+        return false;
+    }
+    bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    if (ctrl && !alt && (wParam == 'F' || wParam == 'f')) {
+        OpenGlobalSearch();
+        *result = 0;
+        return true;
+    }
+    if (!g_keyboardTile) {
+        if (wParam == VK_TAB && !ctrl && !alt) {
+            std::vector<GroupTile*> tiles = KeyboardTilesInReadingOrder();
+            if (!tiles.empty()) {
+                g_tileTypeSearch.clear();
+                SetKeyboardTile(tiles[shift ? tiles.size() - 1 : 0]);
+                *result = 0;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    GroupTile* tile = g_keyboardTile;
+    switch (wParam) {
+        case VK_ESCAPE:
+            ExitTileKeyboardMode();
+            break;
+        case VK_TAB:
+            if (!KeyboardTileCycle(shift ? -1 : 1)) {
+                ExitTileKeyboardMode();
+            }
+            break;
+        case VK_LEFT:
+            KeyboardTileMove(-1, 0);
+            break;
+        case VK_RIGHT:
+            KeyboardTileMove(1, 0);
+            break;
+        case VK_UP:
+            KeyboardTileMove(0, -1);
+            break;
+        case VK_DOWN:
+            KeyboardTileMove(0, 1);
+            break;
+        case VK_HOME: {
+            std::vector<GroupTile*> tiles = KeyboardTilesInReadingOrder();
+            if (!tiles.empty()) {
+                SetKeyboardTile(tiles.front());
+            }
+            break;
+        }
+        case VK_END: {
+            std::vector<GroupTile*> tiles = KeyboardTilesInReadingOrder();
+            if (!tiles.empty()) {
+                SetKeyboardTile(tiles.back());
+            }
+            break;
+        }
+        case VK_RETURN: {
+            std::wstring folder = tile->folderPath;
+            GroupTile* current = tile;
+            ExitTileKeyboardMode();
+            if (IsGroupFolder(folder)) {
+                ClickTile(current, false);
+            } else {
+                RequestTilesSync();
+            }
+            break;
+        }
+        case VK_F2: {
+            std::wstring folder = tile->folderPath;
+            GroupTile* current = tile;
+            ExitTileKeyboardMode();
+            OpenTilePopup(current, false);
+            if (g_popupWindow) {
+                PostMessageW(g_popupWindow, WM_KEYDOWN, VK_F2, 0);
+            }
+            (void)folder;
+            break;
+        }
+        case VK_APPS:
+        case VK_F10: {
+            if (wParam == VK_F10 && !shift) {
+                return false;
+            }
+            std::wstring folder = tile->folderPath;
+            RECT rect = tile->rect;
+            POINT point = {(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+            ExitTileKeyboardMode();
+            HWND menuOwner = g_desktopList.load();
+            if (!menuOwner) {
+                menuOwner = g_desktopDefView.load();
+            }
+            UINT command = ShowTileContextMenu(
+                menuOwner, point, !ReadGroupValue(folder, L"TileIconPath").empty());
+            if (command) {
+                GroupTile* current = nullptr;
+                for (GroupTile* candidate : g_tiles) {
+                    if (candidate && _wcsicmp(candidate->folderPath.c_str(), folder.c_str()) == 0) {
+                        current = candidate;
+                        break;
+                    }
+                }
+                if (current) {
+                    HWND tileHwnd = current->hwnd ? current->hwnd : g_desktopList.load();
+                    RunTileMenuCommand(tileHwnd, current, command);
+                }
+            }
+            break;
+        }
+        default: {
+            // Letters are handled through WM_CHAR (type-ahead); other keys are
+            // left alone while a tile is selected.
+            return false;
+        }
+    }
+    *result = 0;
+    return true;
 }
 
 LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -11107,6 +13000,9 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
 
         case WM_LBUTTONDOWN: {
             KillTimer(window, kTileHoverTimer);
+            if (g_keyboardTile) {
+                ExitTileKeyboardMode();
+            }
             RaiseTileToFront(tile);
             tile->pressed = true;
             tile->dragging = false;
@@ -11193,6 +13089,9 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             return 0;
 
         case WM_RBUTTONDOWN:
+            if (g_keyboardTile) {
+                ExitTileKeyboardMode();
+            }
             RaiseTileToFront(tile);
             return 0;
 
@@ -11202,7 +13101,8 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             if (g_popupWindow && g_popup.folderPath == tile->folderPath) {
                 ClosePopupAnimated(g_popupWindow);
             }
-            UINT command = ShowTileContextMenu(window, screenPoint);
+            bool hasCustomIcon = !ReadGroupValue(tile->folderPath, L"TileIconPath").empty();
+            UINT command = ShowTileContextMenu(window, screenPoint, hasCustomIcon);
             if (command) {
                 RunTileMenuCommand(window, tile, command);
             }
@@ -11239,6 +13139,10 @@ void DestroyTile(GroupTile* tile) {
     if (!tile) {
         return;
     }
+    if (g_keyboardTile == tile) {
+        g_keyboardTile = nullptr;
+        g_tileTypeSearch.clear();
+    }
     HWND hwnd = tile->hwnd;
     if (tile->dropTarget) {
         tile->dropTarget->DetachTile();
@@ -11262,6 +13166,9 @@ void DestroyTile(GroupTile* tile) {
 
 void DestroyAllTiles() {
     HideGuideWindow();
+    CloseGlobalSearch();
+    g_keyboardTile = nullptr;
+    g_tileTypeSearch.clear();
     std::vector<GroupTile*> tiles;
     tiles.swap(g_tiles);
     for (GroupTile* tile : tiles) {
@@ -11318,6 +13225,9 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
     tile->edgeSnap = settings.edgeSnap;
     tile->smartAlign = settings.smartAlign;
     tile->raiseOnUse = settings.raiseOnUse;
+    tile->iconScale = std::clamp(settings.iconScale, 0, 2);
+    tile->labelColor = settings.labelColor;
+    tile->customIconPath = settings.customIconPath;
     tile->tint = GetGroupSetting(folderPath, kSettingTint);
     tile->dpi = (int)dpi;
     int tileW = 0, tileH = 0, width = 0, height = 0;
@@ -11396,20 +13306,7 @@ void CreateEmptyDesktopGroup() {
     if (groupsRoot.empty() || !EnsureGroupsRootExists()) {
         return;
     }
-    std::wstring groupPath;
-    for (int number = 1; number < 100; number++) {
-        std::wstring candidate = groupsRoot + L"\\" + Tr(Text::NewGroup);
-        if (number > 1) {
-            candidate += L" (" + std::to_wstring(number) + L")";
-        }
-        if (CreateDirectoryW(candidate.c_str(), nullptr)) {
-            groupPath = candidate;
-            break;
-        }
-        if (GetLastError() != ERROR_ALREADY_EXISTS) {
-            break;
-        }
-    }
+    std::wstring groupPath = CreateUniqueGroupFolder(Tr(Text::NewGroup));
     if (groupPath.empty()) {
         Wh_Log(L"Couldn't create an empty group folder");
         return;
@@ -11454,6 +13351,18 @@ void SyncGroupTiles() {
     if (!defView || !IsWindow(defView) || !g_windowClassesRegistered ||
         g_tileClassName.empty()) {
         return;
+    }
+    // Keyboard navigation of the tiles: a GetMessage hook on this (the
+    // desktop's) thread sees Tab and the other keys before IsDialogMessage
+    // turns them into focus changes. It has to be installed from this thread.
+    if (!g_desktopGetMessageHook && g_desktopList.load()) {
+        g_desktopGetMessageHook = SetWindowsHookExW(WH_GETMESSAGE,
+                                                    DesktopGetMessageHookProc, g_module,
+                                                    GetCurrentThreadId());
+        if (!g_desktopGetMessageHook) {
+            Wh_Log(L"Couldn't hook the desktop's message queue (error %u)",
+                   (unsigned)GetLastError());
+        }
     }
     std::wstring groupsRoot = GetGroupsRootPath();
     if (groupsRoot.empty()) {
@@ -11520,13 +13429,17 @@ void SyncGroupTiles() {
         bool appearanceChanged =
             geometryChanged || tile->fill != s.fill || tile->style != s.style ||
             tile->corners != s.corners || tile->iconDensity != s.iconDensity ||
-            tile->countMode != s.countMode || tile->shadow != s.shadow ||
-            tile->hoverGlow != s.hoverGlow || tile->tint != tint;
+            tile->iconScale != s.iconScale || tile->labelColor != s.labelColor ||
+            tile->customIconPath != s.customIconPath || tile->countMode != s.countMode ||
+            tile->shadow != s.shadow || tile->hoverGlow != s.hoverGlow || tile->tint != tint;
         tile->locked = s.locked;
         tile->fill = s.fill;
         tile->style = s.style;
         tile->corners = s.corners;
         tile->iconDensity = s.iconDensity;
+        tile->iconScale = s.iconScale;
+        tile->labelColor = s.labelColor;
+        tile->customIconPath = s.customIconPath;
         tile->countMode = s.countMode;
         tile->labelSize = s.labelSize;
         tile->labelSingleLine = s.labelSingleLine;
@@ -11607,6 +13520,9 @@ void SyncGroupTiles() {
         if (iconsHidden) {
             if (visible) {
                 ShowWindow(tile->hwnd, SW_HIDE);
+            }
+            if (g_keyboardTile) {
+                ExitTileKeyboardMode();
             }
             continue;
         }
@@ -11766,6 +13682,17 @@ LRESULT CALLBACK DesktopListSubclassProc(HWND list, UINT message, WPARAM wParam,
         // Explorer may hide/show the icon list when "Show desktop icons" is
         // toggled; keep the tiles in step.
         RequestTilesSync();
+    } else if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) {
+        // Clicking the desktop returns from the tiles to the desktop icons.
+        if (g_keyboardTile) {
+            ExitTileKeyboardMode();
+        }
+    } else if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN || message == WM_CHAR) {
+        // Keyboard navigation of the tiles (Ctrl+F opens the global search).
+        LRESULT handled = 0;
+        if (HandleTileKeyboardMessage(message, wParam, &handled)) {
+            return handled;
+        }
     }
     return DefSubclassProc(list, message, wParam, lParam);
 }
@@ -11777,6 +13704,18 @@ LRESULT CALLBACK DesktopHostSubclassProc(HWND window, UINT message, WPARAM wPara
     BusyScope busy;
     if (message == WM_SETTINGCHANGE || message == WM_DISPLAYCHANGE) {
         RequestTilesSync();
+    } else if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) {
+        if (g_keyboardTile) {
+            ExitTileKeyboardMode();
+        }
+    } else if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN || message == WM_CHAR) {
+        // On Windows 11 a click on an empty spot of the desktop leaves the
+        // keyboard focus on Progman/WorkerW, not on the icon list, so the
+        // tile keyboard navigation has to listen here as well.
+        LRESULT handled = 0;
+        if (HandleTileKeyboardMessage(message, wParam, &handled)) {
+            return handled;
+        }
     }
     return DefSubclassProc(window, message, wParam, lParam);
 }
@@ -11812,6 +13751,11 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
         return 0;
     }
     if (message == g_msgStopTiles && message) {
+        // Unhook the message queue hook from the thread that installed it.
+        if (g_desktopGetMessageHook) {
+            UnhookWindowsHookEx(g_desktopGetMessageHook);
+            g_desktopGetMessageHook = nullptr;
+        }
         DestroyAllTiles();
         return 0;
     }
@@ -11828,6 +13772,14 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
         // "Show desktop icons" (ShellState), display scaling, theme, etc.:
         // re-check tile visibility and DPI.
         RequestTilesSync();
+    }
+
+    // Keyboard navigation of the tiles, in case DefView itself has the focus.
+    if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN || message == WM_CHAR) {
+        LRESULT handled = 0;
+        if (HandleTileKeyboardMessage(message, wParam, &handled)) {
+            return handled;
+        }
     }
 
     if (message == WM_NOTIFY) {
@@ -12010,7 +13962,6 @@ DWORD WINAPI WorkerThread(LPVOID) {
                                 host, DesktopHostSubclassProc, 0)) {
                     g_desktopHost = host;
                 }
-
                 RequestTilesSync();
 
                 // Start keeping group icons up to date. Only the explorer.exe
@@ -12061,8 +14012,10 @@ void RegisterWindowClasses() {
     g_panelClassName = L"DesktopAppGroups_Settings_" + suffix;
     g_tileClassName = L"DesktopAppGroups_Tile_" + suffix;
     g_guideClassName = L"DesktopAppGroups_Guides_" + suffix;
+    g_searchClassName = L"DesktopAppGroups_Search_" + suffix;
     g_windowClassesRegistered = RegisterPopupClass() && RegisterPanelClass() &&
-                                RegisterTileClass() && RegisterGuideClass();
+                                RegisterTileClass() && RegisterGuideClass() &&
+                                RegisterSearchClass();
     if (!g_windowClassesRegistered) {
         Wh_Log(L"Couldn't register the mod's window classes (error %u)",
                (unsigned)GetLastError());
@@ -12094,10 +14047,10 @@ BOOL Wh_ModInit() {
 
     // Find DoDragDrop inside ole32.dll and ask Windhawk to hook it.
     HMODULE ole32 = LoadLibraryW(L"ole32.dll");
-    void* doDragDrop = ole32 ? (void*)GetProcAddress(ole32, "DoDragDrop") : nullptr;
+    DoDragDrop_t doDragDrop =
+        ole32 ? (DoDragDrop_t)(void*)GetProcAddress(ole32, "DoDragDrop") : nullptr;
     if (!doDragDrop ||
-        !Wh_SetFunctionHook(doDragDrop, (void*)DoDragDrop_Hook,
-                            (void**)&DoDragDrop_Original)) {
+        !WindhawkUtils::SetFunctionHook(doDragDrop, DoDragDrop_Hook, &DoDragDrop_Original)) {
         Wh_Log(L"Couldn't hook DoDragDrop");
         return FALSE;
     }
@@ -12147,8 +14100,16 @@ void Wh_ModUninit() {
     g_desktopDefView = nullptr;
     if (defView) {
         SendMessageW(defView, g_msgStopPlacing, 0, 0);
-        SendMessageW(defView, g_msgStopTiles, 0, 0);  // Destroy the group tiles.
+        // Also unhooks the desktop message queue hook on the desktop's thread
+        // and destroys the group tiles.
+        SendMessageW(defView, g_msgStopTiles, 0, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(defView, DefViewSubclassProc);
+    }
+    // Normally already unhooked by g_msgStopTiles above; this covers a
+    // desktop that disappeared without that message being handled.
+    if (g_desktopGetMessageHook) {
+        UnhookWindowsHookEx(g_desktopGetMessageHook);
+        g_desktopGetMessageHook = nullptr;
     }
     if (HWND list = g_desktopList) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(list, DesktopListSubclassProc);
@@ -12166,6 +14127,10 @@ void Wh_ModUninit() {
     if (HWND popup = g_popupWindow) {
         SendMessageW(popup, kMsgCloseNow, 0, 0);
     }
+    // The search window lives on the desktop thread too.
+    if (HWND search = g_search.window) {
+        SendMessageW(search, WM_CLOSE, 0, 0);
+    }
 
     // Wait for any of the mod's code that's still running to finish (see
     // "Staying safe while unloading" near the top). Usually there's none; if
@@ -12179,6 +14144,7 @@ void Wh_ModUninit() {
         UnregisterClassW(g_panelClassName.c_str(), g_module);
         UnregisterClassW(g_tileClassName.c_str(), g_module);
         UnregisterClassW(g_guideClassName.c_str(), g_module);
+        UnregisterClassW(g_searchClassName.c_str(), g_module);
         g_windowClassesRegistered = false;
     }
 
