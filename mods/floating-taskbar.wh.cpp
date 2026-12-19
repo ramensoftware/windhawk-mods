@@ -411,6 +411,11 @@ struct AppliedTaskbarState {
     Thickness savedFrameMargin{};
     bool frameHeightSet = false;
     bool frameMarginSet = false;
+    double savedRootGridMinWidth = 0;
+    double savedRootGridMaxWidth = std::numeric_limits<double>::infinity();
+    double savedRootGridWidth = std::numeric_limits<double>::quiet_NaN();
+    HorizontalAlignment savedRootGridAlignment{HorizontalAlignment::Stretch};
+    bool rootGridWidthSaved = false;
     // The parent of the taskbar frame gets an explicit height while a custom
     // taskbar area height is in use, so remember the original value for a
     // later restore.
@@ -2667,6 +2672,14 @@ double GetTrayGapDip(int taskbarWidthSetting,
                      FrameworkElement const& trayElement,
                      HWND taskbarWnd,
                      double scale) {
+    // On newer taskbar implementations the tray is an item inside the
+    // TaskbarFrame rather than a sibling of it. It already follows the frame's
+    // right edge, so applying the old sibling margin would push it outside the
+    // floating bar.
+    if (trayElement && IsVisualDescendantOf(trayElement, frame)) {
+        return 0.0;
+    }
+
     double windowWidth = GetWindowWidthDip(taskbarWnd, scale);
 
     double pillWidth = 0.0;
@@ -2701,7 +2714,7 @@ double GetTrayGapDip(int taskbarWidthSetting,
     return gap > 0 ? gap : 0.0;
 }
 
-FrameworkElement FindSiblingTray(FrameworkElement const& frame) {
+FrameworkElement FindTaskbarTray(FrameworkElement const& frame) {
     FrameworkElement parent = nullptr;
     try {
         parent = VisualTreeHelper::GetParent(frame).try_as<FrameworkElement>();
@@ -2741,7 +2754,26 @@ FrameworkElement FindSiblingTray(FrameworkElement const& frame) {
         }
     }
 
-    return nullptr;
+    // Windows 11 25H2 hosts the tray as a TaskbarExtensionElement item in the
+    // frame's TaskbarFrameRepeater:
+    //   TaskbarFrame > RootGrid > TaskbarFrameRepeater
+    //     > TaskbarExtensionElement > ContentPresenter > SystemTrayFrame
+    //
+    // Search by the stable SystemTrayFrame class instead of relying on the
+    // intermediate wrapper names, which have changed between builds.
+    try {
+        return FindChildByPredicate(
+            frame, [](FrameworkElement const& element) {
+                try {
+                    return ClassNameEquals(winrt::get_class_name(element),
+                                           L"SystemTray.SystemTrayFrame");
+                } catch (...) {
+                    return false;
+                }
+            });
+    } catch (...) {
+        return nullptr;
+    }
 }
 
 // While a custom taskbar area height is in use, the taskbar frame gets an
@@ -3094,6 +3126,7 @@ void ScheduleRegionSyncAfterLayout();
 bool TryComputeClickThroughRegionRect(FrameworkElement const& frame,
                                       FrameworkElement const& rootGrid,
                                       FrameworkElement const& trayElement,
+                                      HWND taskbarWnd,
                                       HWND islandHwnd,
                                       HWND topLevelWnd,
                                       RECT& regionRect) {
@@ -3119,7 +3152,10 @@ bool TryComputeClickThroughRegionRect(FrameworkElement const& frame,
     }
 
     winrt::Windows::Foundation::Rect trayDip{};
+    const bool trayIsInsidePill =
+        trayElement && IsVisualDescendantOf(trayElement, rootGrid);
     const bool hasTrayRect =
+        !trayIsInsidePill &&
         TryGetElementRectInContent(trayElement, contentElement, trayDip);
 
     double scale = 0.0;
@@ -3169,6 +3205,35 @@ bool TryComputeClickThroughRegionRect(FrameworkElement const& frame,
         UnionRect(&regionRect, &regionRect, &trayRect);
     }
 
+    // A fixed width describes the complete floating bar. Do not derive its
+    // horizontal click-through bounds from RootGrid.ActualWidth: Explorer can
+    // briefly arrange (or permanently constrain) that element to its natural
+    // content width after the mod has applied the configured width. Using that
+    // smaller rectangle here feeds back into SetWindowRgn and clips away the
+    // right half of the bar, including the tray and both right corners.
+    const int configuredWidthPx = g_settingTaskbarWidth.load();
+    if (configuredWidthPx > 0 && taskbarWnd && IsWindow(taskbarWnd)) {
+        RECT taskbarRect{};
+        if (GetWindowRect(taskbarWnd, &taskbarRect)) {
+            const int taskbarWidth = taskbarRect.right - taskbarRect.left;
+            if (taskbarWidth > 0) {
+                const int pillWidth = std::min(configuredWidthPx, taskbarWidth);
+                const int pillLeftScreen =
+                    taskbarRect.left + (taskbarWidth - pillWidth) / 2;
+                const int pillLeftRelative =
+                    static_cast<int>(pillLeftScreen - topLevelRect.left);
+                const int pillLeft = std::clamp(
+                    pillLeftRelative, 0, topLevelWidth);
+                const int pillRight = std::clamp(
+                    pillLeft + pillWidth, 0, topLevelWidth);
+                if (pillRight > pillLeft) {
+                    regionRect.left = pillLeft;
+                    regionRect.right = pillRight;
+                }
+            }
+        }
+    }
+
     return regionRect.right > regionRect.left &&
            regionRect.bottom > regionRect.top;
 }
@@ -3215,7 +3280,7 @@ void UpdateTaskbarClickThroughRegion(
 
     RECT regionRect{};
     if (!TryComputeClickThroughRegionRect(frame, rootGrid, trayElement,
-                                          islandHwnd, topLevelWnd,
+                                          taskbarWnd, islandHwnd, topLevelWnd,
                                           regionRect)) {
         return;
     }
@@ -3352,14 +3417,15 @@ void RefreshClickThroughRegionForFrame(FrameworkElement const& targetFrame) {
 
     FrameworkElement trayElement = target.tray.get();
     if (!trayElement) {
-        trayElement = FindSiblingTray(targetFrame);
+        trayElement = FindTaskbarTray(targetFrame);
     }
 
     try {
         const int taskbarWidthSetting = g_settingTaskbarWidth.load();
         double scale = GetEffectiveScale(targetFrame, taskbarWnd);
 
-        if (trayElement && target.trayArranged && scale > 0) {
+        if (trayElement && target.trayArranged && scale > 0 &&
+            !IsVisualDescendantOf(trayElement, targetFrame)) {
             double gapDip = GetTrayGapDip(taskbarWidthSetting, targetFrame,
                                           trayElement, taskbarWnd, scale);
             Thickness trayMargin = trayElement.Margin();
@@ -3534,9 +3600,19 @@ bool RestoreFrame(AppliedTaskbarState& record) {
         }
         if (rootGrid) {
             try {
-                rootGrid.ClearValue(FrameworkElement::WidthProperty());
-                rootGrid.ClearValue(
-                    FrameworkElement::HorizontalAlignmentProperty());
+                if (record.rootGridWidthSaved) {
+                    rootGrid.MinWidth(record.savedRootGridMinWidth);
+                    rootGrid.MaxWidth(record.savedRootGridMaxWidth);
+                    rootGrid.Width(record.savedRootGridWidth);
+                    rootGrid.HorizontalAlignment(
+                        record.savedRootGridAlignment);
+                } else {
+                    rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
+                    rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
+                    rootGrid.ClearValue(FrameworkElement::WidthProperty());
+                    rootGrid.ClearValue(
+                        FrameworkElement::HorizontalAlignmentProperty());
+                }
                 rootGrid.ClearValue(Grid::CornerRadiusProperty());
                 rootGrid.ClearValue(Panel::BackgroundProperty());
                 rootGrid.ClearValue(FrameworkElement::MarginProperty());
@@ -3621,7 +3697,7 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         return static_cast<double>(pixels) / scale;
     };
 
-    FrameworkElement trayElement = FindSiblingTray(frame);
+    FrameworkElement trayElement = FindTaskbarTray(frame);
     if (!trayElement && !g_loggedMissingTray.exchange(true)) {
         Wh_Log(L"System tray frame not found next to the taskbar frame");
     }
@@ -3724,6 +3800,15 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
             record.savedFrameMargin = frame.Margin();
         } catch (...) {
         }
+
+        try {
+            record.savedRootGridMinWidth = rootGrid.MinWidth();
+            record.savedRootGridMaxWidth = rootGrid.MaxWidth();
+            record.savedRootGridWidth = rootGrid.Width();
+            record.savedRootGridAlignment = rootGrid.HorizontalAlignment();
+            record.rootGridWidthSaved = true;
+        } catch (...) {
+        }
     }
 
     double appliedFrameHeightDip = 0.0;
@@ -3734,14 +3819,26 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
                                                   taskbarWnd, scale);
             frame.MinWidth(pillWidth);
             frame.MaxWidth(pillWidth);
+            frame.HorizontalAlignment(HorizontalAlignment::Center);
+            rootGrid.MinWidth(pillWidth);
+            rootGrid.MaxWidth(pillWidth);
             rootGrid.Width(pillWidth);
             rootGrid.HorizontalAlignment(HorizontalAlignment::Center);
         } else {
             frame.MinWidth(record.savedFrameMinWidth);
             frame.MaxWidth(record.savedFrameMaxWidth);
-            rootGrid.ClearValue(FrameworkElement::WidthProperty());
-            rootGrid.ClearValue(
-                FrameworkElement::HorizontalAlignmentProperty());
+            if (record.rootGridWidthSaved) {
+                rootGrid.MinWidth(record.savedRootGridMinWidth);
+                rootGrid.MaxWidth(record.savedRootGridMaxWidth);
+                rootGrid.Width(record.savedRootGridWidth);
+                rootGrid.HorizontalAlignment(record.savedRootGridAlignment);
+            } else {
+                rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
+                rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
+                rootGrid.ClearValue(FrameworkElement::WidthProperty());
+                rootGrid.ClearValue(
+                    FrameworkElement::HorizontalAlignmentProperty());
+            }
         }
 
         frame.HorizontalAlignment(HorizontalAlignment::Center);
@@ -3826,6 +3923,8 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         double gapDip =
             GetTrayGapDip(taskbarWidthSetting, frame, trayElement, taskbarWnd,
                           scale);
+        const bool trayInsideFrame =
+            IsVisualDescendantOf(trayElement, frame);
 
         try {
             if (areaHeight > 0) {
@@ -3835,18 +3934,22 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
                 SaveAndApplyVerticalLayout(record.savedVerticalLayouts,
                                            trayElement, barHeight,
                                            VerticalAlignment::Top);
-                Thickness trayMargin = trayElement.Margin();
-                if (std::abs(trayMargin.Left) > 0.05 ||
-                    std::abs(trayMargin.Right - gapDip) > 0.05) {
-                    trayMargin.Left = 0;
-                    trayMargin.Right = gapDip;
-                    trayElement.Margin(trayMargin);
+                if (!trayInsideFrame) {
+                    Thickness trayMargin = trayElement.Margin();
+                    if (std::abs(trayMargin.Left) > 0.05 ||
+                        std::abs(trayMargin.Right - gapDip) > 0.05) {
+                        trayMargin.Left = 0;
+                        trayMargin.Right = gapDip;
+                        trayElement.Margin(trayMargin);
+                    }
                 }
             } else {
                 trayElement.Height(record.savedTrayHeight);
                 trayElement.VerticalAlignment(
                     record.savedTrayVerticalAlignment);
-                trayElement.Margin(Thickness{0, 0, gapDip, 0});
+                if (!trayInsideFrame) {
+                    trayElement.Margin(Thickness{0, 0, gapDip, 0});
+                }
             }
             record.trayArranged = true;
         } catch (winrt::hresult_error const& ex) {
@@ -4082,6 +4185,10 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
             std::abs(currentWidth - expectedWidth) > 2.0) {
             needsApply = true;
         }
+        if (std::abs(appliedFrame.MinWidth() - expectedWidth) > 0.5 ||
+            std::abs(appliedFrame.MaxWidth() - expectedWidth) > 0.5) {
+            needsApply = true;
+        }
     }
 
     if (appliedFrame.HorizontalAlignment() != HorizontalAlignment::Center) {
@@ -4103,6 +4210,18 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
             double currentGridWidth = appliedRootGrid.Width();
             if (std::isnan(currentGridWidth) ||
                 std::abs(currentGridWidth - expectedWidth) > 2.0) {
+                needsApply = true;
+            }
+            if (std::abs(appliedRootGrid.MinWidth() - expectedWidth) > 0.5 ||
+                std::abs(appliedRootGrid.MaxWidth() - expectedWidth) > 0.5 ||
+                appliedRootGrid.HorizontalAlignment() !=
+                    HorizontalAlignment::Center) {
+                needsApply = true;
+            }
+
+            const double actualGridWidth = appliedRootGrid.ActualWidth();
+            if (actualGridWidth <= 0 ||
+                std::abs(actualGridWidth - expectedWidth) > 2.0) {
                 needsApply = true;
             }
         }
@@ -4165,19 +4284,22 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
         }
     }
 
-    if (!needsApply && !applied.trayArranged && FindSiblingTray(appliedFrame)) {
+    if (!needsApply && !applied.trayArranged && FindTaskbarTray(appliedFrame)) {
         needsApply = true;
     }
 
     if (!needsApply && applied.trayArranged) {
-        FrameworkElement currentTray = FindSiblingTray(appliedFrame);
+        FrameworkElement currentTray = FindTaskbarTray(appliedFrame);
         if (currentTray) {
             double gapDip =
                 GetTrayGapDip(taskbarWidthSetting, appliedFrame, currentTray,
                               taskbarWnd, scale);
             Thickness margin = currentTray.Margin();
-            if (std::abs(margin.Right - gapDip) > 0.5 ||
-                std::abs(margin.Left) > 0.5 ||
+            const bool trayInsideFrame =
+                IsVisualDescendantOf(currentTray, appliedFrame);
+            if ((!trayInsideFrame &&
+                 (std::abs(margin.Right - gapDip) > 0.5 ||
+                  std::abs(margin.Left) > 0.5)) ||
                 std::abs(margin.Top) > 0.5 ||
                 std::abs(margin.Bottom) > 0.5) {
                 needsApply = true;
@@ -4235,11 +4357,11 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
             } else if (auto appliedRootGrid = applied.rootGrid.get()) {
                 FrameworkElement trayElement = applied.tray.get();
                 if (!trayElement) {
-                    trayElement = FindSiblingTray(appliedFrame);
+                    trayElement = FindTaskbarTray(appliedFrame);
                 }
                 RECT desiredRegionRect{};
                 if (TryComputeClickThroughRegionRect(
-                        appliedFrame, appliedRootGrid, trayElement,
+                        appliedFrame, appliedRootGrid, trayElement, taskbarWnd,
                         applied.islandHwnd, applied.topLevelWnd,
                         desiredRegionRect) &&
                     !EqualRect(&applied.appliedRegion, &desiredRegionRect)) {
@@ -4885,6 +5007,41 @@ int WINAPI TaskbarFrame_MeasureOverride_Hook(
 
     int ret = TaskbarFrame_MeasureOverride_Original(pThis, size, resultSize);
     ApplyToFrameWhenNeeded(pThis);
+
+    // Taskbar.TaskbarFrame computes its own desired size from the current
+    // content. Explorer uses that result to size the XAML host even when the
+    // frame and RootGrid already have their configured Width/MinWidth/MaxWidth
+    // values. ApplyToFrameWhenNeeded runs after the original measure, so its
+    // property changes cannot affect the result being returned by this pass.
+    // Publish the configured width while the measure result is still ours;
+    // otherwise the host stays at the natural content width and clips the
+    // right side of the floating bar.
+    if (ret >= 0 && resultSize) {
+        try {
+            FrameworkElement frame = nullptr;
+            static_cast<IUnknown*>(pThis)
+                ->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                 winrt::put_abi(frame));
+
+            const int taskbarWidthSetting = g_settingTaskbarWidth.load();
+            if (frame && taskbarWidthSetting > 0 &&
+                frame.IsLoaded() && frame.XamlRoot() &&
+                ClassNameEquals(winrt::get_class_name(frame),
+                                L"Taskbar.TaskbarFrame")) {
+                HWND taskbarWnd = FindTaskbarWindowForFrame(frame);
+                const double scale = GetEffectiveScale(frame, taskbarWnd);
+                const double requestedWidth = GetTaskbarWidthDip(
+                    taskbarWidthSetting, frame, taskbarWnd, scale);
+                if (requestedWidth > 0 &&
+                    std::isfinite(requestedWidth)) {
+                    resultSize->Width =
+                        static_cast<float>(requestedWidth);
+                }
+            }
+        } catch (...) {
+        }
+    }
+
     return ret;
 }
 
@@ -5019,7 +5176,7 @@ void ReassertFramePropertiesOnCurrentThread() {
                 GetBarHeightDip(areaHeight, windowHeight, floatMargin);
 
             auto tray = target.tray.get();
-            bool needFullApply = !tray && FindSiblingTray(frame) != nullptr;
+            bool needFullApply = !tray && FindTaskbarTray(frame) != nullptr;
             if (!needFullApply && tray && areaHeight > 0 && barHeight > 0) {
                 for (auto const& saved : target.savedVerticalLayouts) {
                     if (saved.element.get() == tray &&
@@ -5040,7 +5197,10 @@ void ReassertFramePropertiesOnCurrentThread() {
                     taskbarWidthSetting, frame, taskbarWnd, scale);
                 frame.MinWidth(pillWidth);
                 frame.MaxWidth(pillWidth);
+                frame.HorizontalAlignment(HorizontalAlignment::Center);
                 if (auto rootGrid = target.rootGrid.get()) {
+                    rootGrid.MinWidth(pillWidth);
+                    rootGrid.MaxWidth(pillWidth);
                     rootGrid.Width(pillWidth);
                     rootGrid.HorizontalAlignment(HorizontalAlignment::Center);
                 }
@@ -5078,7 +5238,9 @@ void ReassertFramePropertiesOnCurrentThread() {
                                                   tray, taskbarWnd, scale);
                     tray.Height(barHeight);
                     tray.VerticalAlignment(VerticalAlignment::Top);
-                    tray.Margin(Thickness{0, 0, gapDip, 0});
+                    if (!IsVisualDescendantOf(tray, frame)) {
+                        tray.Margin(Thickness{0, 0, gapDip, 0});
+                    }
                 }
 
                 for (auto const& saved : target.savedVerticalLayouts) {
