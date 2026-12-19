@@ -2,12 +2,96 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-19T16:03:33.000Z</updated>
+    <updated>2026-12-19T18:02:20.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.4]]></title>
+        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#dae2366ff282cc0e7d617e291bb0ff0185ef6598</id>
+        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
+        <updated>2026-12-19T18:02:20.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed File Explorer and the desktop freezing for a few seconds after waking from sleep. The accent color is no longer read through UISettings on the taskbar thread. It's now read from the registry in the background.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HaVeN80</name>
+            <uri>https://github.com/haven80</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Win+V Panel Tweaks 1.5.0]]></title>
+        <id>https://windhawk.net/mods/winv-panel-tweaks#a34224b319a15dc88894aa57bc349c33036dc0d0</id>
+        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
+        <updated>2026-12-19T18:02:15.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Optionally fit the Clipboard tab to a minimum and maximum number of visible items, with scrolling for longer lists. This replaces &quot;Panel height (%)&quot;. By default the panel keeps its Windows height, and other tabs always do.</li>
+<li>Set the minimum and maximum number of lines in each text preview. The default matches Windows' three-line card. Image previews keep their size.</li>
+<li>When item fitting is on, the panel fits search results and pinned items. When there are fewer entries than the minimum, it reserves space for the missing entries using the minimum text height.</li>
+<li>Scale content with the panel now follows panel width so adding more rows keeps text and controls at the same size.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jayll1303</name>
+            <uri>https://github.com/jayll1303</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Drag to Scroll 1.3.0]]></title>
+        <id>https://windhawk.net/mods/drag-to-scroll#83e1a30b927f0ff0bee9e4463c19cbf1530a1a33</id>
+        <link href="https://windhawk.net/mods/drag-to-scroll"/>
+        <updated>2026-12-19T18:02:09.000Z</updated>
+        <content type="html"><![CDATA[<h3>✨ New Features</h3>
+<ul>
+<li>🌊 <strong>Inertial (Momentum) Scrolling:</strong> Turn on <strong>Inertial (Momentum) Scrolling</strong> in Settings (with adjustable <strong>Inertia Glide Distance</strong> from <code>1</code>–<code>100</code>, default <code>30</code>) to let pages glide smoothly to a natural stop after releasing a drag or ending hands-free cruising. Pause briefly before releasing for an instant dead stop, or left-click, right-click, press a key, or spin your scroll wheel mid-glide to stop and interact on the very first try — with automatic <code>Ctrl</code> zoom shielding built in.</li>
+<li>🎯 <strong>Dynamic Axis Switch:</strong> Choose between <strong>Locked Axis</strong> (default) and <strong>Dynamic Axis Switch</strong> under <strong>Axis Mode</strong> to smoothly turn between vertical and horizontal scrolling mid-drag without ever releasing the mouse button (requires <strong>Enable Horizontal Scrolling</strong>; light hand wobble stays locked on track).</li>
+</ul>
+<h3>⚡ Improvements</h3>
+<ul>
+<li>🖥️ <strong>Smoother, Refresh-Rate-Synced Motion:</strong> Continuous cruising and inertial gliding now sync with your monitor's refresh rate with finer scroll steps, delivering noticeably silkier motion on both 60 Hz and high-refresh displays.</li>
+<li>🖱️ <strong>Consistent Flick Speed Across All Mice:</strong> Rebuilt <strong>Dynamic Velocity Mode</strong> to track speed by time rather than mouse events, so flicks feel smooth and consistent whether you use a 125 Hz office mouse or a 1000 Hz gaming mouse.</li>
+</ul>
+<h3>🛠️ Bug Fixes &amp; Stability</h3>
+<ul>
+<li><strong>Instant Physical Scroll Wheel &amp; Zoom:</strong> Spinning your physical scroll wheel now immediately stops cruising or inertial gliding, letting native scrolling and <code>Ctrl + Wheel</code> zoom work on the very first notch — even on 1000 Hz mice.</li>
+<li><strong>More Reliable Right-Clicks &amp; Early Releases:</strong> Enforced a <code>3 px</code> minimum on <strong>Drag Deadzone</strong> so stationary right-click taps never misfire into scrolling. Lifting <code>Ctrl</code> early inside the deadzone now exits cleanly and opens your normal context menu on release, and lifting <code>Ctrl</code> slightly before Right-Click during a drag stops or glides cleanly without popping up stray menus.</li>
+<li><strong>Safer Cruising &amp; Gliding:</strong> Pressing <code>Ctrl</code> now stops Right-Click-anchored cruising cleanly, and inertial gliding automatically stops if the window closes, minimizes, loses focus, or you click another app or the taskbar.</li>
+<li><strong>Cleaner Focus Recovery &amp; Unload:</strong> Fixed edge cases where <code>Ctrl</code> could stay masked after <code>Alt+Tab</code> or popups, eliminated cursor flicker on release, and ensured active mouse capture and scrollbars reset cleanly when unloading or updating the mod.</li>
+</ul>
+<h3>📝 Documentation</h3>
+<ul>
+<li>Updated the README (<strong>Quick Start</strong>, <strong>Recommended Setup</strong>, <strong>Key Highlights</strong>, and <strong>Compatibility</strong>) with refreshed preview demos, <strong>Inertial Scrolling</strong> click-through details, and <strong>Dynamic Axis Switch</strong> in the Recommended Setup.</li>
+<li>Fixed the cruising anchor wording in <strong>Quick Start</strong> and <strong>Continuous Cruising</strong> settings, noted the <code>3 px</code> minimum for <strong>Drag Deadzone</strong>, and simplified wording throughout for everyday users.</li>
+</ul>
+]]></content>
+        <author>
+            <name>ArvindSaini978</name>
+            <uri>https://github.com/ArvindSaini978</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar AI Usage 1.0.4]]></title>
+        <id>https://windhawk.net/mods/taskbar-ai-usage#5539763901bfc0b5c2b2101372b7c41963564224</id>
+        <link href="https://windhawk.net/mods/taskbar-ai-usage"/>
+        <updated>2026-12-19T18:02:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Important for Antigravity users: the mod no longer signs in to Google or calls Google's internal quota API, which Google says can get accounts flagged. It reads the quota from the running Antigravity app or, if you allow it, the Antigravity CLI. A sign-in saved by 1.0.3 is revoked and deleted when 1.0.4 loads.</li>
+<li>Antigravity on a paid plan (Google AI Pro): the Gemini and Gemini weekly meters show again.</li>
+<li>Antigravity: when the app doesn't answer, the flyout offers the Antigravity CLI, or links to its install page if it isn't installed. After the app closes, the last reading stays, marked as stale.</li>
+<li>Antigravity: image, lite, autocomplete, embedding and similar models no longer count toward the Gemini meter.</li>
+<li>Antigravity: additional quota rows that repeat a meter already shown (such as the Orchestrator entries, which use the Gemini quota) are hidden; the others show the app's model names instead of internal identifiers, and a long name no longer squeezes the flyout's bars.</li>
+<li>Antigravity: unused pools show &quot;Not yet started&quot; instead of &quot;Reset time unavailable&quot;, and the account editor explains that a Gemini limit Google doesn't report leaves its arc empty.</li>
+<li>Remote Desktop and display changes: the settings window's taskbar button keeps its icon, and its layout no longer shows stale copies of controls while moving.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sof2245</name>
+            <uri>https://github.com/Sof2245</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 8/8.1 Display Switch Recreation 1.2.0]]></title>
         <id>https://windhawk.net/mods/win8-display-switch-recreation#367fb8a4621cb39ba3299c02a92ee705630e66b5</id>
@@ -535,365 +619,6 @@ Unpinning from the Start menu right after closing a jump list now works normally
         <author>
             <name>Thiago Silva</name>
             <uri>https://github.com/brideinflame-rgb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Tray Icons Monitor 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-tray-icons-monitor#6c32a89fc2afe3feb5e3aaebdf409dc4c50045a1</id>
-        <link href="https://windhawk.net/mods/taskbar-tray-icons-monitor"/>
-        <updated>2026-12-17T19:00:28.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Tray Icons Monitor</h1>
-<p>Shows the tray icons of the apps you select in a separate area of the taskbar,
-on the monitors you choose. It's meant for keeping an eye on a few status icons
-(a build, sync, a VPN) from any monitor.</p>
-<p><strong>This isn't a second system tray.</strong> The mod only shows live copies of the
-selected apps' icons. The real tray stays as it is, on the main taskbar. Other
-icons, the hidden icons menu and the quick settings aren't copied.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/taskbar-tray-icons-monitor/screenshots/main.webp" alt="Taskbar Tray Icons Monitor"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Your apps</strong>: add apps by the full path of their exe
-(<code>C:\Program Files\App\app.exe</code>) or just its file name (<code>app.exe</code>).
-Environment variables such as <code>%LOCALAPPDATA%</code> are allowed.</li>
-<li><strong>Monitors</strong>: show the icons on all monitors, or only on the ones you list
-(<code>2</code>, <code>2, 3</code>), counted from left to right. By default the main taskbar gets
-a copy too (handy for the text); list only your other monitors to leave it
-out.</li>
-<li><strong>Position</strong>: at the left edge of the taskbar, before or after the tray icons,
-or before or after the clock. <strong>Position offset</strong> moves the icons further to
-the right or the left. The icons are part of the taskbar, which makes room for
-them if needed.</li>
-<li><strong>Tooltip as text</strong>: shows the first line of each icon's tooltip next to it
-(e.g. &quot;1 working · 2 idle&quot;), with the text left or right of the icon, or text
-only (<strong>Layout</strong>). Cut parts you don't need with <strong>Remove text</strong>; the hover
-tooltip keeps the full text.</li>
-<li><strong>Text style</strong>: color (automatic for a light or dark taskbar, or your own),
-opacity, font size and maximum width.</li>
-<li><strong>Icon size</strong>: each icon's own size, pixel for pixel like the main tray
-(sharpest), or a custom size scaled with the monitor's DPI.</li>
-<li><strong>Works like the real icon</strong>: left, right, middle and double clicks and the
-context menu are passed to the app.</li>
-</ul>
-<h2>Styling</h2>
-<p>The icons are native XAML elements, so they can be styled with the
-<a href="https://windhawk.net/mods/windows-11-taskbar-styler">Windows 11 Taskbar Styler</a>
-mod. The targets are:</p>
-<ul>
-<li><code>StackPanel#TrayIconsMonitor</code>: the area with all the icons</li>
-<li><code>Button#TrayIconsMonitorButton</code>: the button of an icon</li>
-<li><code>Image#TrayIconsMonitorIcon</code>: the icon</li>
-<li><code>TextBlock#TrayIconsMonitorText</code>: the text</li>
-</ul>
-<h2>Similar mods</h2>
-<ul>
-<li><a href="https://windhawk.net/mods/split-tray">Split Tray</a> splits the tray between
-displays, with rules for which tray each icon goes to. This mod leaves the
-tray alone and shows copies of the icons.</li>
-<li><a href="https://windhawk.net/mods/taskbar-multi-tray">Taskbar multi-tray</a> shows the
-whole system tray on other monitors. This mod shows only the apps you select,
-and can show their tooltips as text.</li>
-</ul>
-<h2>Notes</h2>
-<p>Windows 11 only.</p>
-<p>Icons of apps that were already running when the mod started appear once the
-app updates its icon. The mod asks the listed apps to add their icons again
-when it starts, which works for most apps; otherwise restart the app.</p>
-<p>Created with ❤️ by <a href="https://dan13.me/?utm_source=taskbar-tray-icons-monitor">DanRotaru</a></p>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Paprika 4 Browser Extensions 1.2.0]]></title>
-        <id>https://windhawk.net/mods/paprika-webview-extensions#d5f120b795f174227e730430d1f2d361156e9f19</id>
-        <link href="https://windhawk.net/mods/paprika-webview-extensions"/>
-        <updated>2026-12-17T15:03:53.000Z</updated>
-        <content type="html"><![CDATA[<h1>Paprika 4 Browser Extensions</h1>
-<p>Use Chromium browser extensions inside <a href="https://www.paprikaapp.com/">Paprika Recipe Manager 4's</a> built-in browser (without affecting other browsers on your system)</p>
-<blockquote>
-<p><strong>Note:</strong> Paprika 4 must be restarted to reflect new mod settings.</p>
-</blockquote>
-<p>Recipe sites are notorious for large ad banners, auto-playing videos, cookie pop-ups and paywalls that get in the way of browsing and clipping recipes.</p>
-<p>This mod allows Paprika 4 to load <code>.zip</code>, <code>.crx</code>, or unpacked extensions placed in a directory of your choice.</p>
-<p>Extension onboarding pages, options pages and toolbar popup UIs function normally and are accessible via context menus. They open in separate windows rather than overriding your open recipes.</p>
-<p>Manifest v2 extensions (such as the original uBlock Origin) are fully supported.</p>
-<p><img src="https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/preview.png" alt="Paprika built-in browser running with extensions enabled"></p>
-<hr>
-<h2>How to Use</h2>
-<ol>
-<li>
-<p><strong>Open your extensions folder</strong> (default: <code>%LocalAppData%\Paprika Browser Extensions</code>):</p>
-<p>In Paprika's built-in browser, use <code>Shift + Right-Click</code> (or <code>Ctrl + Shift + E</code>) → <strong>Extensions</strong> → <strong>Open Extensions Folder...</strong>.</p>
-<p><em>(Note: if desired, you can specify a custom folder in the mod's settings)</em></p>
-</li>
-<li>
-<p><strong>Drop extensions inside</strong> as <code>.zip</code> archives, <code>.crx</code> files, or unpacked folders.</p>
-</li>
-<li>
-<p><strong>Restart Paprika</strong> to load any newly added or removed extensions.</p>
-</li>
-</ol>
-<blockquote>
-<p><strong>Note:</strong> If you see popups like this that look like they're coming from Microsoft Edge:</p>
-<p><img src="https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png" alt="Edge WebView2 Extension Permission Request Dialog"></p>
-<p>You can safely click allow.</p>
-<p>Everything stays completely isolated inside Paprika's own separate browser profile - your desktop Microsoft Edge extensions, cookies, and settings remain untouched.</p>
-<p>The popup only looks like it comes from Microsoft Edge as Paprika 4 uses Microsoft Edge WebView2 to power its built-in web browser.</p>
-</blockquote>
-<hr>
-<h2>Accessing Extension Settings &amp; Menus</h2>
-<p>Paprika replaces the normal browser right-click menu with its own recipe tools (<em>Add Photo to Recipe</em>, <em>Copy Photo</em>, <em>Save Photo</em>). To keep both workflows accessible:</p>
-<ul>
-<li><strong>Right-Click:</strong> Opens Paprika's standard recipe menu as usual (to e.g, import site images)</li>
-<li><strong><code>Shift + Right-Click</code>:</strong> Opens the full browser context menu with an <strong>Extensions</strong> submenu at the bottom to open any extension's options page (or use extension right-click tools like uBlock Origin's element picker).</li>
-<li><strong><code>Ctrl + Shift + E</code>:</strong> Opens a quick popup menu anywhere in Paprika to jump straight to an extension's settings or open your extensions folder.</li>
-</ul>
-<p><em>(Note: you can flip the default click behavior in the mod's settings if you prefer normal right-click to open the browser menu.)</em></p>
-<blockquote>
-<p><strong>Note:</strong> Currently, if you try to access uBlock Origin's UI, you won't see the per-website popup menu with the power button allowing you to disable uBO for the current page. Instead, you'll only see the full uBO settings page.</p>
-<p>If you wish to exclude a site from uBO, you must add its domain to the &quot;Trusted sites&quot; tab on this options page, then click Apply changes.</p>
-<p>At this time, I felt that resolving this issue and supporting popup GUIs for problematic extensions would overcomplicate the mod's internals, as it would need to adapt to each extension's code. I might consider this in a future update if I receive enough requests.</p>
-</blockquote>
-<hr>
-<h2>Recommended Extensions</h2>
-<ul>
-<li><strong><a href="https://github.com/gorhill/ublock/releases/latest">uBlock Origin MV2</a></strong> <em>(download the <code>uBlock0_*.chromium.zip</code> release)</em>
-<ul>
-<li><strong>Why:</strong> Recipe blogs are among the heaviest ad-and-tracker pages on the web. Full uBlock Origin strips video overlays, sticky banners, and tracking scripts so pages load fast and Paprika's recipe clipper grabs clean text.</li>
-</ul>
-</li>
-<li><strong><a href="https://gitflic.ru/project/magnolia1234/bpc_uploads/blob?file=bypass-paywalls-chrome-clean-master.zip&amp;branch=main">Bypass Paywalls Clean</a></strong> <em>(click the download icon on the right - downloads the latest <code>.zip</code> Chromium release)</em>
-<ul>
-<li><strong>Why:</strong> Unlocks recipes and food articles behind metered or soft paywalls (such as NYT Cooking, Bon Appétit, Epicurious, and The Telegraph) so you can read and download them directly inside Paprika.</li>
-<li>Recommended to 1. Enable &quot;Check for rule updates at startup&quot; then 2. Go to bottom, 3. Select all sites, 4. Save.</li>
-<li>Also highly recommended to enable all custom site options and accept all permissions.</li>
-<li>There is little risk in doing so, since you won't be accessing anything other than recipe pages from within Paprika, and BPC is a well trusted extension in the community, but please do so at your own discretion.</li>
-</ul>
-</li>
-<li><strong><a href="https://github.com/cavi-au/Consent-O-Matic/releases/latest">Consent-O-Matic</a></strong> (download the <code>*unpacked-release-chromium.zip</code> file) <em>OR</em> <strong><a href="https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies/releases/latest">I still don't care about cookies</a></strong> (download the <code>ISDCAC-chrome-source.zip</code> file)
-<ul>
-<li><strong>Why:</strong> Automatically dismisses annoying cookie dialogs that add yet more barriers to sifting through thousands of meal prep recipes.</li>
-<li>Consent-O-Matic is known to be more lightweight than the latter extension.</li>
-</ul>
-</li>
-</ul>
-<hr>
-<h2>Mod settings</h2>
-<blockquote>
-<p><strong>Note:</strong> Paprika 4 must be restarted to reflect new mod settings.</p>
-</blockquote>
-<h3>Extensions Folder</h3>
-<p>Folder scanned for unpacked extensions, .zip, and .crx files. Defaults to <code>%LocalAppData%\Paprika Browser Extensions</code> (remains saved if the mod is uninstalled). Requires restarting Paprika.</p>
-<h3>Extra Extension Paths</h3>
-<p>Optional semicolon-separated list of additional unpacked folders, .zip files, or .crx files outside Extensions Folder. Requires restarting Paprika.</p>
-<h3>Excluded Extension IDs</h3>
-<p>Optional comma-separated extension IDs, folder names, archive names, or manifest names to skip and uninstall. Requires restarting Paprika.</p>
-<h3>Allow Legacy Manifest V2 Extensions</h3>
-<p>Appends --disable-features=ExtensionManifestV2Disabled to AdditionalBrowserArguments so Manifest V2 extensions load alongside Manifest V3 extensions on WebView2 v158+. Requires restarting Paprika.</p>
-<h3>Default Right-Click Menu</h3>
-<p>Choose which right-click menu opens normally in Paprika's browser; hold Shift while right-clicking to open the other menu. Takes effect immediately.</p>
-<hr>
-<h2>Uninstallation</h2>
-<p>To disable all extensions, you can simply quit Paprika and remove the mod.</p>
-<blockquote>
-<p><strong>Note:</strong> Your extension collection in <code>%LocalAppData%\Paprika Browser Extensions</code> (or your custom extensions folder) remains saved when you uninstall the mod, so you will not lose your downloaded extensions. The mod's internal extracted cache and state files in Windhawk's mod storage are removed automatically.</p>
-</blockquote>
-<p>Installed extension files will remain in Paprika's WebView2 profile directory, but no longer load at startup.</p>
-<p>If you would still like to remove all extension files from Paprika's profile (unnecessary), follow the below steps. This procedure allows the mod to perform its own cleanup.</p>
-<ol>
-<li>Ensure the mod is <strong>enabled</strong> (!)</li>
-<li>Open Paprika and navigate to the browser.</li>
-<li>Open your extensions folder via <code>Shift + Right-Click</code> (or <code>Ctrl + Shift + E</code>) → <strong>Extensions</strong> → <strong>Open Extensions Folder...</strong>.</li>
-<li>Quit Paprika.</li>
-<li>Empty the extensions folder you opened.</li>
-<li>Restart Paprika again and navigate to the browser.</li>
-<li>Quit Paprika.</li>
-<li>Remove the mod.</li>
-</ol>
-<hr>
-<h2>Technical Details</h2>
-<p>Loads unpacked folders, <code>.zip</code> archives, and <code>.crx</code> packages into Paprika Recipe Manager 4's
-embedded WebView2 browser using WebView2's official <code>ICoreWebView2Profile7::AddBrowserExtension</code>
-API, and lets you switch between Paprika's right-click menu and the native Edge WebView2
-right-click menu (with an <strong>Extensions ▸</strong> submenu).</p>
-<h3>How It Works Internally</h3>
-<ol>
-<li>
-<p><strong>Official WebView2 Extension API (No Chromium Internals)</strong></p>
-<ul>
-<li>Hooks <code>WebView2Loader.dll</code>'s <code>CreateCoreWebView2EnvironmentWithOptions</code> and <code>CreateCoreWebView2Environment</code> (including delayed <code>LoadLibraryExW</code> loads) to enable <code>ICoreWebView2EnvironmentOptions6::put_AreBrowserExtensionsEnabled(TRUE)</code> directly on Paprika's options object (avoiding retained mod-owned COM wrappers across unload) and optionally merge <code>--disable-features=ExtensionManifestV2Disabled</code> into <code>AdditionalBrowserArguments</code> without clobbering existing flags.</li>
-<li>Wraps the environment and controller completion handlers across all four WebView2 controller creation paths (<code>CreateCoreWebView2Controller</code>, <code>CreateCoreWebView2CompositionController</code>, and both <code>*WithOptions</code> variants) to reach <code>ICoreWebView2_13::get_Profile</code> → <code>ICoreWebView2Profile7</code>.</li>
-<li>Reconciles extensions through the official profile API: <code>GetBrowserExtensions</code> → <code>Remove</code> (for deleted or excluded extensions) → <code>AddBrowserExtension</code> (for new or updated ones).</li>
-</ul>
-</li>
-<li>
-<p><strong>Background Archive Extraction &amp; Stable Mod-Storage Cache</strong></p>
-<ul>
-<li>Unpacked folders load directly. <code>.zip</code> and <code>.crx</code> packages (CRX2/CRX3 header-parsed with a <code>PK\x03\x04</code> fallback) are extracted on a background worker thread using <code>%windir%\System32\tar.exe</code> into stable per-extension folders under Windhawk's dedicated mod storage (<code>Wh_GetModStoragePath</code>, <code>cache\&lt;SanitizedManifestName&gt;</code>), so Paprika's UI thread never freezes and archive updates keep the same path, extension ID, and saved settings/filter lists.</li>
-<li>Lightweight <code>archive_cache.tsv</code> and <code>installed.tsv</code> files in Windhawk's mod storage track archive signatures and <code>extension_id</code> → path + <code>manifest.json</code> signature, keeping unchanged extensions in place while cleanly uninstalling removed ones and pruning orphaned cache folders without following symlinks or junctions.</li>
-</ul>
-</li>
-<li>
-<p><strong>Standalone Extension Windows, Context Menu Switcher &amp; Safe Unloading</strong></p>
-<ul>
-<li>Opening an extension from the <strong>Extensions ▸</strong> submenu or <code>Ctrl + Shift + E</code>—as well as extension/onboarding navigations intercepted via <code>ICoreWebView2::add_NavigationStarting</code> and <code>ICoreWebView2::add_NewWindowRequested</code>—launches a dedicated resizable WebView2 popup window sharing Paprika's environment/profile so your open recipe page is never replaced.</li>
-<li>Wraps Paprika's <code>ICoreWebView2_11::add_ContextMenuRequested</code> handler in a COM proxy. When Paprika's menu is active, the event forwards untouched; when Edge's native menu is active (via setting or <code>Shift + Right-Click</code>), Paprika's handler is bypassed (<code>put_Handled(FALSE)</code>) and an <strong>Extensions ▸</strong> submenu is inserted via <code>ICoreWebView2Environment9::CreateContextMenuItem</code>.</li>
-<li><code>Ctrl + Shift + E</code> uses <code>WindhawkUtils::SetWindowSubclassFromAnyThread</code> on <code>HwndWrapper[Paprika...]</code> paired with <code>ICoreWebView2Controller::add_AcceleratorKeyPressed</code> (posting out of the WebView2 callback before calling <code>TrackPopupMenuEx</code> to avoid re-entrant modal loops).</li>
-<li>During <code>Wh_ModUninit</code>, a per-UI-thread <code>HWND_MESSAGE</code> cleanup window dismisses any open popup menu (<code>EndMenu</code>), destroys open extension popup windows, unregisters all WebView2 event callbacks (restoring Paprika's original handlers), releases all WebView2 COM references on their owning UI thread, and removes subclasses synchronously via <code>WindhawkUtils::RemoveWindowSubclassFromAnyThread</code>.</li>
-</ul>
-</li>
-</ol>
-<h3>Why This Approach Holds Up Across Paprika Updates</h3>
-<ul>
-<li><strong>No Paprika-specific offsets or patching:</strong> The mod never hooks <code>Paprika.dll</code> internals, WPF visual trees, or private Chromium symbols. As long as Paprika hosts WebView2, Paprika updates will not break it.</li>
-<li><strong>Immutable COM ABI:</strong> Every hooked interface (<code>ICoreWebView2Environment*</code>, <code>ICoreWebView2_11</code>, <code>ICoreWebView2_13</code>, <code>ICoreWebView2Profile7</code>) is a published, versioned Microsoft COM contract whose IIDs and vtable layouts remain stable across WebView2 Runtime updates.</li>
-<li><strong>Compile-time vtable verification:</strong> Every inline COM vtable slot is verified against <code>Microsoft.Web.WebView2.Core.dll</code> metadata and enforced with <code>static_assert(offsetof(...))</code>, preventing silent ABI mismatches without requiring external WebView2 SDK headers.</li>
-<li><strong>Zero external dependencies:</strong> Self-contained C++23 using only standard Windows/COM libraries (<code>ole32</code>, <code>shell32</code>, <code>comctl32</code>) and built-in <code>%windir%\System32\tar.exe</code>, compiling cleanly under Windhawk's Clang toolchain with zero warnings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>sjain882</name>
-            <uri>https://github.com/sjain882</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[iTunes Dark Mode 1.0.0]]></title>
-        <id>https://windhawk.net/mods/itunes-dark-mode#67e648e07187ae61af990ed519b5c35ce1dbb09c</id>
-        <link href="https://windhawk.net/mods/itunes-dark-mode"/>
-        <updated>2026-12-17T14:02:09.000Z</updated>
-        <content type="html"><![CDATA[<h1>iTunes Dark Mode</h1>
-<p>A full dark theme for iTunes for Windows, which has never had one and ignores
-the Windows dark mode setting.</p>
-<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-1.png" alt="iTunes Dark Mode"></p>
-<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-2.png" alt="iTunes Dark Mode"></p>
-<p>It covers the library (songs, albums, artists, playlists, sidebar), For You,
-Browse, Radio and the Store, the mini player, the device (iPhone/iPad) pages,
-Song Info, Preferences, menus, pop-up dialogs, edit boxes and scrollbars.</p>
-<h2>How it works</h2>
-<p>iTunes doesn't use standard Windows controls for most of its interface: it
-draws everything itself through several graphics systems (Apple's CoreGraphics
-and CoreText ports, WebKit, QuartzCore, GDI, GDI+ and Direct2D). The mod hooks
-the colour and drawing functions of each one and remaps colours as they are
-used:</p>
-<ul>
-<li>White and light grey backgrounds become near-black; black and dark grey text
-becomes off-white.</li>
-<li>Coloured accents (selection blue, links, storage bar segments) keep their
-colour.</li>
-<li>Album art and other pictures are left untouched. Grey interface artwork
-(toolbar buttons, headers, tabs, scrollbars) is darkened in memory as iTunes
-loads it.</li>
-<li>Text is checked at the moment it's drawn: it's made light on dark
-backgrounds, and dark on bright, flat ones such as the storage bar.</li>
-<li>Menus, dialogs, buttons, edit boxes, title bars and scrollbars switch to
-Windows' own built-in dark style.</li>
-</ul>
-<p>No iTunes files are modified. Disable the mod and restart iTunes to get the
-original look back.</p>
-<h2>Requirements</h2>
-<ul>
-<li>iTunes for Windows, 64-bit. Tested with iTunes 12.13.12 (the version from
-Apple's website) on Windows 11.</li>
-<li>Windows 10 version 1903 or later, or Windows 11, for the dark menus, title
-bars and scrollbars. The rest of the theme works on older versions too.</li>
-</ul>
-<h2>Settings</h2>
-<p>Restart iTunes after changing any setting.</p>
-<ul>
-<li><strong>Darkness</strong>: 100% is fully dark; lower values give a softer, greyer look.</li>
-<li><strong>Recolour interface images</strong>: darkens iTunes' toolbar, header, tab and
-scrollbar artwork.</li>
-<li><strong>Leave colourful large images alone</strong>: keeps device pictures and other
-colourful artwork as they are.</li>
-<li><strong>Dark Windows menus, dialogs and scrollbars</strong>: uses Windows' built-in dark
-style for the standard controls.</li>
-<li><strong>Debug logging</strong>: writes details of what the mod changes to the Windhawk
-log. Leave it off unless you're reporting a problem.</li>
-</ul>
-<h2>Reporting problems</h2>
-<p>If part of iTunes still looks light or unreadable, turn on <strong>Debug logging</strong>,
-restart iTunes, open the problem screen, and include a screenshot and the
-Windhawk log in your report.</p>
-]]></content>
-        <author>
-            <name>Jake Devereux</name>
-            <uri>https://github.com/farcast3r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Bluetooth Auto-Device Switcher 1.0.0]]></title>
-        <id>https://windhawk.net/mods/bluetooth-auto-device-switcher#aadc617183b48500fd75971adb2f4b1725743812</id>
-        <link href="https://windhawk.net/mods/bluetooth-auto-device-switcher"/>
-        <updated>2026-12-17T14:02:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>Bluetooth Auto-Device Switcher</h1>
-<p>Bluetooth Auto-Device Switcher automatically detects audio-device connections
-and disconnections and changes Windows default audio endpoints according to
-your settings. It is designed for headphones, headsets, speakers, microphones,
-TWS earbuds, multipoint devices, and optionally wired audio devices.</p>
-<h2>Main features</h2>
-<h3>Automatic detection and switching</h3>
-<p>The mod listens to both Bluetooth connection events and Windows Core Audio
-endpoint events. It waits for audio profiles to become ready, prefers a stereo
-profile over hands-free when both are available, and switches the configured
-output and/or input endpoints automatically.</p>
-<h3>Three audio switching modes</h3>
-<ul>
-<li><strong>Output and input:</strong> switch both the speakers/headphones and microphone.</li>
-<li><strong>Output only:</strong> switch the playback device while preserving the current
-microphone.</li>
-<li><strong>Input only:</strong> switch the microphone while preserving the current playback
-device.</li>
-</ul>
-<h3>Automatic language detection for messages</h3>
-<p>The first time a connection is successfully handled, the mod detects the
-Windows system language, not the keyboard language, and stores the result in
-Windhawk's persistent storage. Supported message languages are Spanish,
-English, Korean, Russian, and Chinese, including their regional variants.
-The detected language is reported once and then reused. Users can override it
-or delete the override to trigger a fresh detection.</p>
-<h3>Optional on-screen notifications</h3>
-<p>Notifications can be enabled or disabled globally. When enabled, semantic
-notifications are available with clear colors:</p>
-<ul>
-<li><strong>Green:</strong> successful connection and switch.</li>
-<li><strong>Red:</strong> disconnection and return to the previous device.</li>
-<li><strong>Red:</strong> a confirmed switching or restoration error.</li>
-<li><strong>Orange:</strong> the managed-device limit was exceeded.</li>
-<li><strong>Yellow:</strong> playback was automatically paused after a confirmed restoration.</li>
-</ul>
-<p>The notification queue preserves message order so connection, disconnection,
-error, and pause messages are not lost during rapid multipoint transitions.</p>
-<h3>Smart return to the previous device</h3>
-<p>When Bluetooth disconnects, the mod restores the endpoint used immediately
-before the automatic switch. It maintains a bounded precedence history so
-several connected devices can be handled in the correct order.</p>
-<h3>Intelligent multipoint precedence</h3>
-<p>The state machine understands forward and backward precedence. If device A is
-followed by device B and then B disconnects, the mod returns to A. If A
-disconnects while B is still active, it does not perform an unnecessary switch.
-It also checks the Bluetooth container and active audio endpoints to support
-multipoint headsets and TWS earbuds where one earbud may disconnect while the
-other remains active.</p>
-<h3>Custom notification messages</h3>
-<p>The default messages can be replaced in the settings. Custom messages support
-the <code>{device}</code> placeholder, which is replaced with the real endpoint name.
-The custom text is preserved while the built-in system messages remain
-available in all supported languages.</p>
-<h3>Device filtering</h3>
-<p>Bluetooth device filters can allow or ignore devices by name or keyword. This
-supports both whitelist-style and blacklist-style workflows while keeping the
-automatic switching rules separate from the return-device history.</p>
-<h3>Experimental wired-device support</h3>
-<p>An optional experimental setting allows active wired audio endpoints to trigger
-automatic switching as well. It is disabled by default because Windows can
-report transient endpoint changes for wired hardware. Enable it only when this
-behavior is appropriate for your setup.</p>
-]]></content>
-        <author>
-            <name>Baalgarthem</name>
-            <uri>https://github.com/Baalgarthem</uri>
         </author>
     </entry>
 </feed>

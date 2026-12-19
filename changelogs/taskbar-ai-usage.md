@@ -1,3 +1,13 @@
+## 1.0.4 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5539763901bfc0b5c2b2101372b7c41963564224/mods/taskbar-ai-usage.wh.cpp))
+
+* Important for Antigravity users: the mod no longer signs in to Google or calls Google's internal quota API, which Google says can get accounts flagged. It reads the quota from the running Antigravity app or, if you allow it, the Antigravity CLI. A sign-in saved by 1.0.3 is revoked and deleted when 1.0.4 loads.
+* Antigravity on a paid plan (Google AI Pro): the Gemini and Gemini weekly meters show again.
+* Antigravity: when the app doesn't answer, the flyout offers the Antigravity CLI, or links to its install page if it isn't installed. After the app closes, the last reading stays, marked as stale.
+* Antigravity: image, lite, autocomplete, embedding and similar models no longer count toward the Gemini meter.
+* Antigravity: additional quota rows that repeat a meter already shown (such as the Orchestrator entries, which use the Gemini quota) are hidden; the others show the app's model names instead of internal identifiers, and a long name no longer squeezes the flyout's bars.
+* Antigravity: unused pools show "Not yet started" instead of "Reset time unavailable", and the account editor explains that a Gemini limit Google doesn't report leaves its arc empty.
+* Remote Desktop and display changes: the settings window's taskbar button keeps its icon, and its layout no longer shows stale copies of controls while moving.
+
 ## 1.0.3 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e08c9769e04e12187c90c3dfd84bd2eb9348cab4/mods/taskbar-ai-usage.wh.cpp))
 
 * Antigravity: newer Antigravity versions keep the local server's token off its command line, so the quota showed as unavailable. The mod now reads the token from the discovery file the server writes, and only from a file that names the same process (approach from Taskbar AI Quota Bars 2.28.0 by Cleroth).

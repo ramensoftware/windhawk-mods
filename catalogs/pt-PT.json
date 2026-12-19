@@ -6504,13 +6504,13 @@
         "ratingUsers": 18,
         "reviews": 1,
         "trendingSorting": -0.09040761148879946,
-        "updated": 1794070940000,
+        "updated": 1797703329000,
         "users": 169
       },
       "metadata": {
         "author": "ArvindSaini978",
         "compilerOptions": "-luser32 -lgdi32 -lcrypt32 -ladvapi32",
-        "description": "Hold Ctrl + Right-Click (or pure Right-Click) and drag to scroll smoothly across browsers, documents, editors, and File Explorer—with flick speed boost and hands-free cruising.",
+        "description": "Hold Ctrl + Right-Click (or pure Right-Click) and drag to scroll smoothly across browsers, documents, editors, and File Explorer—with inertial momentum, flick speed boost, and hands-free cruising.",
         "exclude": [
           "unsecapp.exe",
           "sihost.exe",
@@ -6533,7 +6533,7 @@
         ],
         "license": "MIT",
         "name": "Drag to Scroll",
-        "version": "1.2.0"
+        "version": "1.3.0"
       }
     },
     "dropbox-reduce-explorer-cpu-usage": {
@@ -20143,7 +20143,7 @@
         "ratingUsers": 16,
         "reviews": 1,
         "trendingSorting": 0.5855632801083155,
-        "updated": 1797318231000,
+        "updated": 1797703324000,
         "users": 176
       },
       "metadata": {
@@ -20160,7 +20160,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar AI Usage",
-        "version": "1.0.3"
+        "version": "1.0.4"
       }
     },
     "taskbar-app-memory": {
@@ -22973,7 +22973,7 @@
         "ratingUsers": 74,
         "reviews": 0,
         "trendingSorting": 0.472337567942497,
-        "updated": 1797289370000,
+        "updated": 1797703340000,
         "users": 860
       },
       "metadata": {
@@ -22989,7 +22989,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Thumbnail Stats",
-        "version": "1.9.3"
+        "version": "1.9.4"
       }
     },
     "taskbar-thumbnails": {
@@ -28964,7 +28964,7 @@
         "ratingUsers": 35,
         "reviews": 1,
         "trendingSorting": 1.3759736577372805,
-        "updated": 1797422710000,
+        "updated": 1797703335000,
         "users": 833
       },
       "metadata": {
@@ -28980,7 +28980,7 @@
         ],
         "license": "MIT",
         "name": "Win+V Panel Tweaks",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "winver-custom-text": {

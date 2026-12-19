@@ -1,3 +1,7 @@
+## 1.9.4 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dae2366ff282cc0e7d617e291bb0ff0185ef6598/mods/taskbar-thumbnail-stats.wh.cpp))
+
+- Fixed File Explorer and the desktop freezing for a few seconds after waking from sleep. The accent color is no longer read through UISettings on the taskbar thread. It's now read from the registry in the background.
+
 ## 1.9.3 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dad80fc20f908eaf3ae5bd1aee2cc150c1467352/mods/taskbar-thumbnail-stats.wh.cpp))
 
 - Fix the stats line not showing in v1.9.2: the window of a thumbnail is now read from the thumbnail's ThumbnailSource property).

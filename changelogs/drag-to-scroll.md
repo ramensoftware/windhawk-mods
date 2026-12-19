@@ -1,3 +1,23 @@
+## 1.3.0 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/83e1a30b927f0ff0bee9e4463c19cbf1530a1a33/mods/drag-to-scroll.wh.cpp))
+
+### ✨ New Features
+- 🌊 **Inertial (Momentum) Scrolling:** Turn on **Inertial (Momentum) Scrolling** in Settings (with adjustable **Inertia Glide Distance** from `1`–`100`, default `30`) to let pages glide smoothly to a natural stop after releasing a drag or ending hands-free cruising. Pause briefly before releasing for an instant dead stop, or left-click, right-click, press a key, or spin your scroll wheel mid-glide to stop and interact on the very first try — with automatic `Ctrl` zoom shielding built in.
+- 🎯 **Dynamic Axis Switch:** Choose between **Locked Axis** (default) and **Dynamic Axis Switch** under **Axis Mode** to smoothly turn between vertical and horizontal scrolling mid-drag without ever releasing the mouse button (requires **Enable Horizontal Scrolling**; light hand wobble stays locked on track).
+
+### ⚡ Improvements
+- 🖥️ **Smoother, Refresh-Rate-Synced Motion:** Continuous cruising and inertial gliding now sync with your monitor's refresh rate with finer scroll steps, delivering noticeably silkier motion on both 60 Hz and high-refresh displays.
+- 🖱️ **Consistent Flick Speed Across All Mice:** Rebuilt **Dynamic Velocity Mode** to track speed by time rather than mouse events, so flicks feel smooth and consistent whether you use a 125 Hz office mouse or a 1000 Hz gaming mouse.
+
+### 🛠️ Bug Fixes & Stability
+- **Instant Physical Scroll Wheel & Zoom:** Spinning your physical scroll wheel now immediately stops cruising or inertial gliding, letting native scrolling and `Ctrl + Wheel` zoom work on the very first notch — even on 1000 Hz mice.
+- **More Reliable Right-Clicks & Early Releases:** Enforced a `3 px` minimum on **Drag Deadzone** so stationary right-click taps never misfire into scrolling. Lifting `Ctrl` early inside the deadzone now exits cleanly and opens your normal context menu on release, and lifting `Ctrl` slightly before Right-Click during a drag stops or glides cleanly without popping up stray menus.
+- **Safer Cruising & Gliding:** Pressing `Ctrl` now stops Right-Click-anchored cruising cleanly, and inertial gliding automatically stops if the window closes, minimizes, loses focus, or you click another app or the taskbar.
+- **Cleaner Focus Recovery & Unload:** Fixed edge cases where `Ctrl` could stay masked after `Alt+Tab` or popups, eliminated cursor flicker on release, and ensured active mouse capture and scrollbars reset cleanly when unloading or updating the mod.
+
+### 📝 Documentation
+- Updated the README (**Quick Start**, **Recommended Setup**, **Key Highlights**, and **Compatibility**) with refreshed preview demos, **Inertial Scrolling** click-through details, and **Dynamic Axis Switch** in the Recommended Setup.
+- Fixed the cruising anchor wording in **Quick Start** and **Continuous Cruising** settings, noted the `3 px` minimum for **Drag Deadzone**, and simplified wording throughout for everyday users.
+
 ## 1.2.0 ([Nov 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d1647770bf67559be8d1eb209b6a9876a1c56f32/mods/drag-to-scroll.wh.cpp))
 
 ### ✨ New Features

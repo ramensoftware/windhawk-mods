@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.9.3
+// @version         1.9.4
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -215,7 +215,6 @@ slowed down, and only while a thumbnail is actually visible.
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Core.h>
-#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.Animation.h>
@@ -1288,9 +1287,12 @@ void OpenProcessManager(HWND hWnd, const Settings& settings) {
     LaunchProgram(L"taskmgr.exe", L"");
 }
 
+void RefreshAccentColor();
+
 void StatsThreadProc() {
 
     ULONGLONG lastDiagnosticsTick = 0;
+    ULONGLONG lastAccentTick = GetTickCount64();
 
     std::unique_lock<std::mutex> lock(g_statsMutex);
     while (!g_statsStop) {
@@ -1337,6 +1339,11 @@ void StatsThreadProc() {
             } catch (...) {
                 results.push_back({hWnd, std::wstring()});
             }
+        }
+
+        if (now - lastAccentTick >= 2000) {
+            RefreshAccentColor();
+            lastAccentTick = now;
         }
 
         if (now - lastDiagnosticsTick >= 60000) {
@@ -1401,44 +1408,58 @@ void StopStatsThread() {
 }
 
 // ===========================================================================
-// Windows accent color (with change notifications)
+// Windows accent color
 // ===========================================================================
 
-std::mutex g_uiSettingsMutex;
-[[clang::no_destroy]] winrt::Windows::UI::ViewManagement::UISettings
-    g_uiSettings{nullptr};
-winrt::event_token g_colorValuesChangedToken{};
+// Read from the registry on the stats thread, never on a taskbar UI thread:
+// UISettings can block for seconds (e.g. while the system resumes from
+// sleep), and a blocked taskbar thread freezes File Explorer and the desktop.
+// Packed as 0xAARRGGBB; 0 means not read yet.
+std::atomic<uint32_t> g_accentColor{0};
 
-std::optional<Color> GetAccentColor() {
-    try {
-        std::lock_guard<std::mutex> lock(g_uiSettingsMutex);
-        if (!g_uiSettings) {
-            g_uiSettings = winrt::Windows::UI::ViewManagement::UISettings();
-            g_colorValuesChangedToken =
-                g_uiSettings.ColorValuesChanged([](auto&&, auto&&) {
-                    // Any thread: the views re-apply their style on the next
-                    // tick.
-                    g_styleGeneration++;
-                });
-        }
-        return g_uiSettings.GetColorValue(
-            winrt::Windows::UI::ViewManagement::UIColorType::Accent);
-    } catch (...) {
-        HRESULT hr = winrt::to_hresult();
-        Wh_Log(L"Couldn't get the accent color: %08X", hr);
+uint32_t ReadAccentColorFromRegistry() {
+    // AccentPalette: 8 RGBA entries, the 4th is the accent color itself.
+    BYTE palette[32];
+    DWORD size = sizeof(palette);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\"
+                     L"Explorer\\Accent",
+                     L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette,
+                     &size) == ERROR_SUCCESS &&
+        size >= 16) {
+        return 0xFF000000 | (palette[12] << 16) | (palette[13] << 8) |
+               palette[14];
     }
-    return std::nullopt;
+
+    // Fallback: DWM's accent color, 0xAABBGGRR.
+    DWORD value = 0;
+    size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM",
+                     L"AccentColor", RRF_RT_REG_DWORD, nullptr, &value,
+                     &size) == ERROR_SUCCESS) {
+        return 0xFF000000 | ((value & 0xFF) << 16) | (value & 0xFF00) |
+               ((value >> 16) & 0xFF);
+    }
+
+    return 0xFF0078D4;  // Windows' default blue.
 }
 
-void ReleaseAccentColorWatcher() {
-    std::lock_guard<std::mutex> lock(g_uiSettingsMutex);
-    if (g_uiSettings) {
-        try {
-            g_uiSettings.ColorValuesChanged(g_colorValuesChangedToken);
-        } catch (...) {
-        }
-        g_uiSettings = nullptr;
+// Stats thread (and Wh_ModInit). Restyles the views only if it changed.
+void RefreshAccentColor() {
+    uint32_t color = ReadAccentColorFromRegistry();
+    if (g_accentColor.exchange(color) != color) {
+        g_styleGeneration++;
     }
+}
+
+// UI threads: only the cached value, no system call.
+std::optional<Color> GetAccentColor() {
+    uint32_t color = g_accentColor;
+    if (!color) {
+        return std::nullopt;
+    }
+    return Color{0xFF, (uint8_t)(color >> 16), (uint8_t)(color >> 8),
+                 (uint8_t)color};
 }
 
 // ===========================================================================
@@ -2980,6 +3001,7 @@ BOOL Wh_ModInit() {
     Wh_Log(L">");
 
     LoadSettings();
+    RefreshAccentColor();
 
     if (!HookTaskbarDllSymbols()) {
         return FALSE;
@@ -3031,7 +3053,6 @@ void Wh_ModUninit() {
     g_unloading = true;
 
     StopStatsThread();
-    ReleaseAccentColorWatcher();
 
     {
         std::lock_guard<std::mutex> lock(g_mappingMutex);

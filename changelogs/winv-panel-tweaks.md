@@ -1,3 +1,10 @@
+## 1.5.0 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a34224b319a15dc88894aa57bc349c33036dc0d0/mods/winv-panel-tweaks.wh.cpp))
+
+* Optionally fit the Clipboard tab to a minimum and maximum number of visible items, with scrolling for longer lists. This replaces "Panel height (%)". By default the panel keeps its Windows height, and other tabs always do.
+* Set the minimum and maximum number of lines in each text preview. The default matches Windows' three-line card. Image previews keep their size.
+* When item fitting is on, the panel fits search results and pinned items. When there are fewer entries than the minimum, it reserves space for the missing entries using the minimum text height.
+* Scale content with the panel now follows panel width so adding more rows keeps text and controls at the same size.
+
 ## 1.4.0 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/410b9eeddda5e7f9e9eeb1c9c1899b8422ecd8b1/mods/winv-panel-tweaks.wh.cpp))
 
 * Turn on "Clipboard search box" to filter loaded previews as you type, including in the Pinned view. Search is off by default to preserve Win+V keyboard navigation. When enabled, the search box takes focus on open. Press Enter to paste the first result or Esc to clear the filter.

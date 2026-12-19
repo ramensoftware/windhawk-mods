@@ -2,7 +2,7 @@
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
 // @description     Resize the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
-// @version         1.4.0
+// @version         1.5.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
 // @license         MIT
@@ -23,18 +23,26 @@ mod makes the panel bigger or smaller, hides the tabs you turn off, scales
 clipboard items, labels pinned previews, and adds keyboard-first clipboard
 filtering, Alt+1-9 quick-paste, and a pinned-only view.
 
-![A taller Win+V panel showing more clipboard entries, with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
+![The Win+V clipboard panel with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
 
 ## Panel size
 
-The panel is normally 360 x 400 (in display-scaled pixels). Width and height
-are scaled separately, e.g. width 150% and height 100% gives 540 x 400.
-The panel never grows past the usable area of the screen it opens on. A new
-size applies the next time the panel opens.
+Panel width is a percentage of the normal 360 display-scaled pixels.
+By default the Clipboard tab keeps the Windows panel height. Set "Maximum
+visible items" above 0 to fit the first visible items after search or Pinned
+filtering instead, and scroll for more. "Minimum visible items" reserves space
+when there are fewer entries; missing items use the minimum text height.
+Equal item limits reserve a fixed count, but taller previews still need more
+space. The usable screen area limits the panel size, and other tabs retain
+their Windows height.
 
-By default the items keep their normal size, so a taller panel shows more
-clipboard entries and a wider one fits more emoji per row. Turn on "Scale
-content with the panel" to have the items grow with the panel instead.
+Text previews use Windows' normal three-line card by default. Change the
+minimum to reserve more space or the maximum to show longer previews. These
+limits do not change pasted text or image card size.
+
+"Scale content with the panel" follows panel width so fitting additional
+rows does not enlarge the content. Panel height (%) is no longer used; set
+"Maximum visible items" to 0 to keep the Windows height.
 
 ## Clipboard item size
 
@@ -101,8 +109,9 @@ label is kept for that specific Windows history item while it remains pinned.
 Labels are saved as plain text in Windhawk's mod storage, which is shared by
 the whole PC: labels are kept apart per Windows account, but other accounts on
 the PC can usually read them. Up to 256 labels of 160 characters each are kept,
-and they remain while the mod is disabled. Labels work only on the panel page
-the mod knows; if Windows changes that page, the other tweaks keep working.
+and they remain while the mod is disabled. Labels and item fitting work only
+on the panel page the mod knows; if Windows changes that page, the other
+tweaks keep working.
 Unpinning or deleting an item clears its label while the mod runs; if you do
 that while it is disabled, stale labels are cleaned up after it is enabled and
 loads the complete history again. Save and Clear close the editor only after
@@ -182,15 +191,23 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
   $name: Panel width (%)
   $description: >-
     Percent of the default width (360). Between 50 and 300.
-- panelHeight: 100
-  $name: Panel height (%)
-  $description: >-
-    Percent of the default height (400). Between 50 and 300.
+- minimumVisibleItems: 1
+  $name: Minimum visible items
+  $description: Reserve space for at least this many clipboard items (1 to 100). Missing items use Minimum text lines. Used when Maximum visible items is above 0.
+- maximumVisibleItems: 0
+  $name: Maximum visible items
+  $description: Fit up to this many items before scrolling (1 to 100), subject to screen space. Values below the minimum use the minimum. 0 keeps the Windows panel height.
+- minimumTextLines: 3
+  $name: Minimum text lines
+  $description: Reserve at least this many lines per text preview (1 to 100). The default 3 matches Windows' normal card.
+- maximumTextLines: 3
+  $name: Maximum text lines
+  $description: Limit wrapped text to this many lines (1 to 100). Values below the minimum use the minimum.
 - scaleContent: false
   $name: Scale content with the panel
   $description: >-
-    Off: items keep their normal size and a bigger panel shows more of them.
-    On: items grow and shrink with the panel, as Windows does by default.
+    Off: items keep their normal size.
+    On: items grow and shrink with panel width.
 - clipboardItemScale: 100
   $name: Clipboard item size (%)
   $description: >-
@@ -301,7 +318,6 @@ constexpr int kMinClipboardItemScalePercent = 50;
 constexpr int kMaxClipboardItemScalePercent = 200;
 
 std::atomic<int> g_panelWidthPercent = 100;
-std::atomic<int> g_panelHeightPercent = 100;
 std::atomic<bool> g_includePrivateBrowserClipboard;
 
 // Chromium-based browsers use this registered format to say that clipboard
@@ -391,12 +407,15 @@ bool ParseHotkey(std::wstring_view text, UINT* modifiers, UINT* vk) {
 
 void LoadSettings() {
     int widthPercent = GetPanelPercentSetting(L"panelWidth");
-    int heightPercent = GetPanelPercentSetting(L"panelHeight");
     int itemScalePercent = GetClipboardItemScaleSetting();
-    bool resized = widthPercent != 100 || heightPercent != 100;
-    bool keepScale = resized && !Wh_GetIntSetting(L"scaleContent");
+    int minItems = std::clamp(Wh_GetIntSetting(L"minimumVisibleItems"), 1, 100);
+    int maxItems = Wh_GetIntSetting(L"maximumVisibleItems");
+    maxItems = maxItems <= 0 ? 0 : std::clamp(maxItems, minItems, 100);
+    int minLines = std::clamp(Wh_GetIntSetting(L"minimumTextLines"), 1, 100);
+    int maxLines = std::clamp(Wh_GetIntSetting(L"maximumTextLines"), minLines, 100);
+    bool keepScale = (widthPercent != 100 || maxItems > 0) &&
+                     !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
-    g_panelHeightPercent = heightPercent;
     std::wstring hidden;
     for (auto const& tab : kTabSettings) {
         if (Wh_GetIntSetting(tab.settingName)) {
@@ -417,6 +436,10 @@ void LoadSettings() {
     std::wstring config =
         L"{hidden:[" + hidden + L"]," + sizeConfig +
         L",itemScale:" + std::to_wstring(itemScalePercent) +
+        L",minItems:" + std::to_wstring(minItems) +
+        L",maxItems:" + std::to_wstring(maxItems) +
+        L",minLines:" + std::to_wstring(minLines) +
+        L",maxLines:" + std::to_wstring(maxLines) +
         L",pinnedView:true," +
         L"pinnedButton:" +
         (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") +
@@ -437,7 +460,7 @@ void LoadSettings() {
 
     std::lock_guard lock(g_settingsMutex);
     g_pageConfig = config;
-    Wh_Log(L"Panel %d%% x %d%%, page config: %s", widthPercent, heightPercent,
+    Wh_Log(L"Panel width %d%%, page config: %s", widthPercent,
            config.c_str());
 }
 
@@ -512,7 +535,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
 
   function hookSizeInfo(provider) {
     if (!provider || typeof provider.onContainerViewSizeInfoUpdated !== 'function') return;
-    if (!config.keepScale) {
+    if (!config.keepScale && !config.maxItems) {
       if (S.provider) { delete S.provider.onContainerViewSizeInfoUpdated; S.provider = null; }
       return;
     }
@@ -521,10 +544,14 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     if (typeof original !== 'function') return;
     provider.onContainerViewSizeInfoUpdated = function (info) {
       var c = window.__winvPanelTweaks && window.__winvPanelTweaks.config;
-      if (c && c.keepScale && info) {
+      if (c && (c.keepScale || c.maxItems) && info) {
         info = Object.assign({}, info);
-        if (typeof info.totalViewWidth === 'number') info.totalViewWidth = c.contentWidth;
-        if (typeof info.totalViewHeight === 'number') info.totalViewHeight = (info.collapsedViewHeight || 0) + c.contentHeight;
+        if (c.keepScale && typeof info.totalViewWidth === 'number') info.totalViewWidth = c.contentWidth;
+        if (typeof info.totalViewHeight === 'number') {
+          // Height follows the rows, so it cannot also drive their scale.
+          var ratio = (info.totalViewWidth || c.contentWidth) / c.contentWidth;
+          info.totalViewHeight = (info.collapsedViewHeight || 0) + c.contentHeight * ratio;
+        }
       }
       return original.call(this, info);
     };
@@ -814,6 +841,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     each('.winv-has-preview-label', null, function (e) { e.classList.remove('winv-has-preview-label'); });
     each('.winv-preview-label,.winv-preview-editor,.winv-preview-menu-actions', null,
       function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+    each('.winv-text-card', null, function (e) { e.classList.remove('winv-text-card'); });
     each('.winv-preview-editing', null, function (e) { e.classList.remove('winv-preview-editing'); });
     each('li[data-winv-hidden],li[data-winv-unpinned],li[data-winv-index],li [data-winv-tabindex]', null, function (e) {
       var li = (typeof e.closest === 'function' ? e.closest(kItemSelector) : null) || e;
@@ -841,6 +869,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     delete li.__winvPreviewActionCount;
   }
 
+  var minLines = config.minLines || 3, maxLines = config.maxLines || 3;
+  var customLines = minLines !== 3 || maxLines !== 3;
   function installPinned(expandedView, delegation) {
     if (config.quickPaste && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
       S.subs.push(delegation.isViewPresentedToUsers.subscribe(function (visible) {
@@ -857,7 +887,16 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       pinnedStyle.id = 'winv-panel-tweaks-pinned-style';
       (document.head || document.documentElement).appendChild(pinnedStyle);
     }
+    var textCard = '.suggestion-ui-floating .clipboard-history-items-list .clipboard-history-items-list-item.winv-text-card';
+    function lineHeight(lines) {
+      return 'calc(' + (20 * lines) + 'px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor))';
+    }
     pinnedStyle.textContent = [
+        customLines ? textCard + ':not(.winv-preview-editing){height:auto}' +
+          textCard + ' .clipboard-history-items-list-item-text,' + textCard + ' .winv-preview-label{' +
+          'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + maxLines +
+          ';height:auto;min-height:' + lineHeight(minLines) + ';max-height:' + lineHeight(maxLines) +
+          ';overflow:hidden;align-self:flex-start}' : '',
         'li[data-winv-hidden],li[data-winv-unpinned]{display:none!important}',
         '.winv-pinned-action{margin-left:auto;margin-right:calc(var(--expanded-view-scale-ratio, 1) * 0.25rem)}',
         'body[dir=rtl] .winv-pinned-action{margin-right:auto;margin-left:calc(var(--expanded-view-scale-ratio, 1) * 0.25rem)}',
@@ -1053,7 +1092,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   var storeEdits = Object.create(null), clearRequested = false;
   var acknowledgedLabels = Object.assign(Object.create(null), S.previewLabels);
   var pendingMutations = Object.create(null);
-  function notifyPreviewStore(op, id, label) {
+  function notifyPreviewStore(op, id, label, height) {
     var operation = storeQueue.then(function () { return new Promise(function (resolve) {
       if (storeDisposed || !labelsEnabled) { resolve({ ok: false }); return; }
       var serial = ++storeSerial;
@@ -1064,7 +1103,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         // starts a navigation. The tracked WebView cancels the frame navigation;
         // the fragment carries the payload, and nothing goes over the network.
         storeFrame().src = 'about:blank#winv-panel-tweaks.preview:' + encodeURIComponent(JSON.stringify({
-          token: config.labelToken, session: storeSession, request: serial, op: op, id: id || '', label: label || ''
+          token: config.labelToken, session: storeSession, request: serial, op: op, id: id || '', label: label || '', height: height
         }));
       } catch (e) {
         clearTimeout(timer); delete storeRequests[serial]; resolve({ ok: false });
@@ -1902,13 +1941,68 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       }
     }
 
+    var lastHeight = -1, ruler;
+    function missingHeight(count, hasRows) {
+      // Measure native spacing and scaled minimum text height outside the bound list.
+      if (!ruler) {
+        ruler = document.createElement('div');
+        ruler.className = 'suggestion-ui-floating';
+        ruler.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:1px;height:0;overflow:hidden';
+        ruler.setAttribute('aria-hidden', 'true');
+        var card = '<div class="clipboard-history-items-list-item winv-text-card">' +
+          '<div class="clipboard-history-items-list-item-content"><span class="clipboard-history-items-list-item-text"></span></div></div>';
+        ruler.innerHTML = '<div class="clipboard-history-items-list" style="display:flex;flex-direction:column">' + card + card + '</div>';
+        document.body.appendChild(ruler);
+      }
+      var first = ruler.firstChild.firstChild.getBoundingClientRect();
+      var step = ruler.firstChild.lastChild.getBoundingClientRect().top - first.top;
+      return hasRows ? count * step : first.height + (count - 1) * step;
+    }
+    function fitPanel(header, rows) {
+      if (!labelsEnabled) return;
+      var height = 0;
+      if (config.maxItems && isElementVisible(header)) {
+        var count = Math.min(rows.length, config.maxItems);
+        var anchor = count ? rows[count - 1] : header;
+        var bottom = anchor.getBoundingClientRect().bottom;
+        if (count < config.minItems) bottom += missingHeight(config.minItems - count, count > 0);
+        // Account for scrolling, space below the viewport and the title row.
+        var viewport = anchor.parentNode;
+        while (viewport && viewport !== document.body && !viewport.classList.contains('expanded-view-content')) {
+          viewport = viewport.parentNode;
+        }
+        if (viewport && viewport !== document.body) {
+          bottom += viewport.scrollTop + Math.max(0, window.innerHeight - viewport.getBoundingClientRect().bottom);
+        }
+        height = Math.min(2147483647, Math.ceil(32 + bottom));
+      }
+      if (height === lastHeight) return;
+      lastHeight = height;
+      notifyPreviewStore('height', '', '', height);
+    }
+    if (config.maxItems) {
+      window.addEventListener('resize', schedule);
+      S.subs.push({ dispose: function () {
+        window.removeEventListener('resize', schedule);
+        if (ruler && ruler.parentNode) ruler.parentNode.removeChild(ruler);
+      } });
+    }
+
+    function isEmptyHistory(view) {
+      var message = view && ko.unwrap(view.messageViewModel);
+      return view && view.config && ko.unwrap(view.config.datasource) === 7 &&
+        message && ko.unwrap(message.resultStatus) === 2;
+    }
+
     function pass() {
+      var emptyHeader = null;
       var found = null, activeHeader = null, activeEvl = null, searchInput = null;
       each('.category-header-container', null, function (header) {
         // The lists are rendered with foreach ... as: 'expandedViewList', so
         // the list is a context variable (and the data itself).
         var context = ko.contextFor(header);
         var evl = context && (context.expandedViewList || context.$data);
+        if (config.maxItems && isEmptyHistory(evl)) emptyHeader = header;
         var headerConfig = evl && evl.config && evl.config.header;
         if (!headerConfig || ko.unwrap(headerConfig.template) !== kClipboardHeader) return;
         found = evl;
@@ -1929,6 +2023,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       each(kItemSelector, null, function (li) {
         var item = ko.dataFor(li);
         if (!item || !ko.isObservable(item.isPinned)) return;
+        if (customLines || li.classList.contains('winv-text-card')) {
+          li.classList.toggle('winv-text-card', customLines && !!li.querySelector('.clipboard-history-items-list-item-text'));
+        }
         var hideByPin = S.pinnedOnly && !item.isPinned.peek();
         var hideBySearch = queryLower.length > 0 && getItemText(li).toLowerCase().indexOf(queryLower) < 0;
         if (hideByPin || hideBySearch) {
@@ -1950,6 +2047,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       if (activeHeader && activeEvl) {
         updateEmptyState(activeHeader, activeEvl, visibleItems.length);
       }
+      fitPanel(activeHeader || emptyHeader, activeHeader ? visibleItems : []);
 
       if (!activeHeader || !isElementVisible(activeHeader)) {
         S.pasteChord = null;
@@ -2028,7 +2126,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     document.addEventListener('keyup', onKeyUp, true);
     document.addEventListener('mousedown', onMouseDown, true);
     var observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, characterData: !!config.clipboardSearch,
+    observer.observe(document.body, { childList: true, subtree: true, characterData: !!config.clipboardSearch || customLines,
       attributes: true, attributeFilter: ['tabindex'] });
     S.pinnedPass = schedule;
     S.runPassSync = pass;
@@ -2052,11 +2150,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     if (labelsEnabled && expandedView && ko.isObservable(expandedView.viewLists)) {
       S.subs.push(ko.computed(function () {
         var views = ko.unwrap(expandedView.viewLists) || [];
-        if (views.some(function (view) {
-          var message = view && ko.unwrap(view.messageViewModel);
-          return view && view.config && ko.unwrap(view.config.datasource) === 7 &&
-            message && ko.unwrap(message.resultStatus) === 2;
-        })) clearAllPreviewLabels();
+        if (views.some(isEmptyHistory)) clearAllPreviewLabels();
         else reconcilePreviewLabels(views);
         schedule();
       }));
@@ -2073,7 +2167,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
 
     hookSizeInfo(root.viewDimensionsProvider);
     hookDelegationModel(root.delegationModel);
-    if (config.pinnedView || config.clipboardSearch || config.quickPaste) {
+    if (config.maxItems || config.pinnedView || config.clipboardSearch || config.quickPaste || customLines) {
       installPinned(root.expandedViewModel, root.delegationModel);
     } else {
       clearPinned();
@@ -2111,8 +2205,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }, 200);
     return 'waiting';
   }
-  if (!hidden.length && !config.keepScale && !config.pinnedView && !config.clipboardSearch && !config.quickPaste &&
-      (!config.itemScale || config.itemScale === 100)) {
+  if (!hidden.length && !config.maxItems && !config.keepScale && !config.pinnedView && !config.clipboardSearch && !config.quickPaste &&
+      !customLines && (!config.itemScale || config.itemScale === 100)) {
     // Everything was restored: drop the subscriptions and the state.
     S.subs.forEach(function (s) { s.dispose(); });
     delete window.__winvPanelTweaks;
@@ -2259,7 +2353,7 @@ std::wstring PreviewJson(wj::JsonObject const& object) {
     return result;
 }
 
-std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
+std::wstring HandlePreviewStoreMessage(std::wstring_view message, int* panelHeight = nullptr) {
     if (!message.starts_with(kPreviewNotifyPrefix) || message.size() > 4096) return {};
     try {
         auto request = wj::JsonObject::Parse(message.substr(kPreviewNotifyPrefix.size()));
@@ -2273,7 +2367,13 @@ std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
         auto op = request.GetNamedString(L"op");
         bool ok = false;
         wj::JsonObject reply;
-        if (op == L"hello") {
+        if (op == L"height" && panelHeight) {
+            double height = request.GetNamedNumber(L"height");
+            if (height >= 0 && height <= INT_MAX && height == static_cast<int>(height)) {
+                *panelHeight = static_cast<int>(height);
+                ok = true;
+            }
+        } else if (op == L"hello") {
             ok = !g_previewStoragePrefix.empty();
             reply.Insert(L"labels", PreviewLabelsObject());
         } else if (op == L"set") {
@@ -2389,6 +2489,14 @@ wuxc::WebView FindWebView(wux::DependencyObject const& element) {
 }
 
 // pageAbi is the ExpressiveSuggestionUIPage the hook was called for.
+// Only the panel UI thread accesses the page and its last native request.
+// Keep the original this pointer for ResetControlSize while the page is alive.
+winrt::weak_ref<wux::DependencyObject> g_panelPage;
+void* g_panelThis = nullptr;
+wf::Size g_nativeSize{};
+int g_fittedHeight = 0;
+void ApplyFittedHeight(int height);
+
 void TrackPanelWebView(void* pageAbi) {
     if (g_unloading || g_webView.get()) {
         return;
@@ -2422,7 +2530,10 @@ void TrackPanelWebView(void* pageAbi) {
             if (g_unloading || !IsPreviewPanelUri(sender.Source()) || uri.size() > 24000) return;
             try {
                 auto payload = wf::Uri::UnescapeComponent(uri.substr(kPreviewMessageUri.size()));
-                auto reply = HandlePreviewStoreMessage(std::wstring(kPreviewNotifyPrefix) + std::wstring(payload));
+                int height = -1;
+                auto reply = HandlePreviewStoreMessage(
+                    std::wstring(kPreviewNotifyPrefix) + std::wstring(payload), &height);
+                if (height >= 0) ApplyFittedHeight(height);
                 if (!reply.empty()) RunScript(sender, reply);
             } catch (...) {
                 Wh_Log(L"Preview message rejected");
@@ -2434,6 +2545,8 @@ void TrackPanelWebView(void* pageAbi) {
         [](wuxc::WebView const& sender, auto const& args) {
             if (!g_unloading) ApplyScript(sender);
         });
+    g_panelPage = winrt::make_weak(pageElement);
+    g_panelThis = pageAbi;
     g_webView = winrt::make_weak(webView);
     g_panelThreadId = GetCurrentThreadId();
     Wh_Log(L"Found the panel's WebView on thread %u", GetCurrentThreadId());
@@ -2573,18 +2686,16 @@ wf::Size GetWorkAreaSize() {
 
 using ResetControlSize_t = void(WINAPI*)(void* pThis, wf::Size size);
 ResetControlSize_t ResetControlSize_Original;
-void WINAPI ResetControlSize_Hook(void* pThis, wf::Size size) {
+void ResizePanel(void* pThis, wf::Size size) {
     int widthPercent = g_panelWidthPercent;
-    int heightPercent = g_panelHeightPercent;
-    Wh_Log(L"ResetControlSize %.1f x %.1f, scale %d%% x %d%%", size.Width,
-           size.Height, widthPercent, heightPercent);
-    bool resized = widthPercent != 100 || heightPercent != 100;
+    int fitted = g_fittedHeight;
+    bool resized = widthPercent != 100 || fitted;
     if (resized) {
         if (size.Width < 0) {
             size = {kDefaultPanelWidth, kDefaultPanelHeight};
         }
         size.Width *= widthPercent / 100.0f;
-        size.Height *= heightPercent / 100.0f;
+        if (fitted) size.Height = std::min(static_cast<float>(fitted), GetWorkAreaSize().Height);
     }
 
     g_requestedWidth = resized ? size.Width : 0;
@@ -2592,6 +2703,18 @@ void WINAPI ResetControlSize_Hook(void* pThis, wf::Size size) {
     t_inResetControlSize = true;
     ResetControlSize_Original(pThis, size);
     t_inResetControlSize = false;
+}
+
+void ApplyFittedHeight(int height) {
+    if (height == g_fittedHeight) return;
+    g_fittedHeight = height;
+    if (auto page = g_panelPage.get()) ResizePanel(g_panelThis, g_nativeSize);
+}
+
+void WINAPI ResetControlSize_Hook(void* pThis, wf::Size size) {
+    if (g_fittedHeight && (pThis != g_panelThis || !g_panelPage.get())) g_fittedHeight = 0;
+    g_nativeSize = size;
+    ResizePanel(pThis, size);
 
     try {
         TrackPanelWebView(pThis);
@@ -2634,8 +2757,7 @@ HRESULT WINAPI AvailableSizeLookup_Hook(void* pThis,
     if (t_inResetControlSize) {
         g_panelPositionType = key;
     }
-    if (FAILED(hr) || key != g_panelPositionType || g_requestedWidth <= 0 ||
-        (g_panelWidthPercent == 100 && g_panelHeightPercent == 100)) {
+    if (FAILED(hr) || key != g_panelPositionType || g_requestedWidth <= 0) {
         return hr;
     }
     // The layout of the struct comes from reverse engineering. Both sizes hold
