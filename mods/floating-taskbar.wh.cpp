@@ -549,9 +549,8 @@ constexpr WCHAR kControlCenterPillWidthProp[] =
     L"FloatingTaskbarControlCenterPillWidth";
 
 HWND FindTaskbarWindowOnMonitor(HMONITOR monitor);
+HWND FindTaskbarWindowAtPoint(POINT point);
 double GetTaskbarWindowScale(HWND taskbarWnd);
-void ReassertFramePropertiesOnCurrentThread();
-void KickTaskbarRelayout();
 void ScheduleTaskbarLayoutCalibration();
 
 using SetWindowPos_t = decltype(&SetWindowPos);
@@ -615,6 +614,63 @@ std::wstring NormalizeForMatch(std::wstring const& value) {
     return normalized;
 }
 
+bool IsMatchSeparator(WCHAR character) {
+    const WORD codeUnit = static_cast<WORD>(character);
+    return codeUnit == 0x200B || codeUnit == 0x200C ||
+           codeUnit == 0x200D || codeUnit == 0xFEFF ||
+           codeUnit == 0x00AD || std::iswspace(character) ||
+           character == L'-' || character == L'_' ||
+           character == L'|' || character == L':' ||
+           character == L'.' || character == L'/' ||
+           character == L'\\' || character == L'(' ||
+           character == L')' || character == L'[' ||
+           character == L']';
+}
+
+bool ContainsWholeMatchPhrase(std::wstring const& haystack,
+                              std::wstring const& needle) {
+    if (haystack.empty() || needle.empty() || needle.size() > haystack.size()) {
+        return false;
+    }
+
+    for (size_t position = haystack.find(needle); position != std::wstring::npos;
+         position = haystack.find(needle, position + 1)) {
+        const size_t end = position + needle.size();
+        const bool leftBoundary =
+            position == 0 || IsMatchSeparator(haystack[position - 1]);
+        const bool rightBoundary =
+            end == haystack.size() || IsMatchSeparator(haystack[end]);
+        if (leftBoundary && rightBoundary) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int GetTaskButtonTitleMatchScore(
+    std::wstring const& title,
+    std::wstring const& normalizedTitle,
+    std::wstring const& groupName,
+    std::wstring const& normalizedGroupName) {
+    if (normalizedTitle.empty() || normalizedGroupName.empty()) {
+        return 0;
+    }
+    if (normalizedTitle == normalizedGroupName) {
+        return 10000 + static_cast<int>(
+                           std::min(normalizedTitle.size(),
+                                    static_cast<size_t>(1000)));
+    }
+    if (!ContainsWholeMatchPhrase(title, groupName) &&
+        !ContainsWholeMatchPhrase(groupName, title)) {
+        return 0;
+    }
+
+    return static_cast<int>(
+        std::min(std::min(normalizedTitle.size(), normalizedGroupName.size()),
+                 static_cast<size_t>(1000)));
+}
+
 void CollectRunningTaskButtons(
     FrameworkElement const& element,
     std::vector<FrameworkElement>& buttons,
@@ -670,10 +726,8 @@ bool FindCurrentTaskButtonRect(
         }
     }
 
-    RECT taskbarRect{};
     HWND islandWnd = FindIslandWindow(taskbarWnd);
-    if (!taskbarFrame || !islandWnd ||
-        !GetWindowRect(taskbarWnd, &taskbarRect)) {
+    if (!taskbarFrame || !islandWnd) {
         return false;
     }
 
@@ -703,33 +757,27 @@ bool FindCurrentTaskButtonRect(
     if (scale <= 0) {
         return false;
     }
-    const int taskbarWidth = taskbarRect.right - taskbarRect.left;
-    const int configuredWidthPx = g_settingTaskbarWidth.load();
-    double pillWidthPx = configuredWidthPx > 0 ? configuredWidthPx : 0.0;
-    if (pillWidthPx <= 0) {
-        pillWidthPx = taskbarFrame.ActualWidth() * scale;
-    }
-    pillWidthPx = std::clamp(pillWidthPx, 0.0,
-                             static_cast<double>(taskbarWidth));
-    const int contentOriginOffsetX =
-        static_cast<int>(std::lround((taskbarWidth - pillWidthPx) / 2.0));
     POINT islandOrigin{};
     if (!ClientToScreen(islandWnd, &islandOrigin)) {
         return false;
     }
 
+    const std::wstring normalizedTitle = NormalizeForMatch(title);
+    RECT bestRect{};
+    int bestScore = 0;
     for (auto const& button : buttons) {
         winrt::hstring automationName =
             AutomationProperties::GetName(button);
         const std::wstring name =
             LowercaseForMatch({automationName.c_str(), automationName.size()});
         const size_t separator = name.find(L" - ");
-        const std::wstring normalizedTitle = NormalizeForMatch(title);
-        const std::wstring groupName = NormalizeForMatch(
-            separator == std::wstring::npos ? name : name.substr(0, separator));
-        if (groupName.empty() ||
-            (normalizedTitle.find(groupName) == std::wstring::npos &&
-             groupName.find(normalizedTitle) == std::wstring::npos)) {
+        const std::wstring groupName =
+            separator == std::wstring::npos ? name : name.substr(0, separator);
+        const std::wstring normalizedGroupName =
+            NormalizeForMatch(groupName);
+        const int matchScore = GetTaskButtonTitleMatchScore(
+            title, normalizedTitle, groupName, normalizedGroupName);
+        if (matchScore <= bestScore) {
             continue;
         }
 
@@ -743,11 +791,11 @@ bool FindCurrentTaskButtonRect(
                                             static_cast<float>(width),
                                             static_cast<float>(height)});
         RECT candidate{
-            islandOrigin.x + contentOriginOffsetX +
+            islandOrigin.x +
                 static_cast<int>(std::lround(bounds.X * scale)),
             islandOrigin.y +
                 static_cast<int>(std::lround(bounds.Y * scale)),
-            islandOrigin.x + contentOriginOffsetX +
+            islandOrigin.x +
                 static_cast<int>(std::lround(
                     (bounds.X + bounds.Width) * scale)),
             islandOrigin.y +
@@ -756,12 +804,17 @@ bool FindCurrentTaskButtonRect(
         };
         if (candidate.right > candidate.left &&
             candidate.bottom > candidate.top) {
-            resultRect = candidate;
-            return true;
+            bestRect = candidate;
+            bestScore = matchScore;
         }
     }
 
-    return false;
+    if (bestScore <= 0) {
+        return false;
+    }
+
+    resultRect = bestRect;
+    return true;
 }
 
 void CorrectShellHookMinRect(
@@ -934,12 +987,9 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
         if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
             EqualsIgnoreCase(className, L"Xaml_WindowedPopupClass")) {
             POINT cursor{};
-            HWND taskbarWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-            RECT taskbarRect{};
             RECT popupRect{};
-            if (GetCursorPos(&cursor) && taskbarWnd &&
-                GetWindowRect(taskbarWnd, &taskbarRect) &&
-                PtInRect(&taskbarRect, cursor) &&
+            if (GetCursorPos(&cursor) &&
+                FindTaskbarWindowAtPoint(cursor) &&
                 GetWindowRect(hWnd, &popupRect)) {
                 const int currentWidth = popupRect.right - popupRect.left;
                 const int popupWidth =
@@ -1060,8 +1110,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
 
     ULONG_PTR targetRightPx =
         (ULONG_PTR)GetPropW(hWnd, kControlCenterTargetRightProp);
-    if (!targetRightPx ||
-        (uFlags & (SWP_NOSIZE | SWP_NOMOVE)) == (SWP_NOSIZE | SWP_NOMOVE)) {
+    if (!targetRightPx) {
         return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
                                      uFlags);
     }
@@ -3276,6 +3325,23 @@ HWND FindTaskbarWindowOnMonitor(HMONITOR monitor) {
     return context.result;
 }
 
+HWND FindTaskbarWindowAtPoint(POINT point) {
+    HMONITOR monitor =
+        MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
+    if (!monitor) {
+        return nullptr;
+    }
+
+    HWND taskbarWnd = FindTaskbarWindowOnMonitor(monitor);
+    RECT taskbarRect{};
+    if (!taskbarWnd || !GetWindowRect(taskbarWnd, &taskbarRect) ||
+        !PtInRect(&taskbarRect, point)) {
+        return nullptr;
+    }
+
+    return taskbarWnd;
+}
+
 void RepositionControlCenterWindow(HWND controlCenterWnd) {
     if (g_unloading || !controlCenterWnd || !IsWindow(controlCenterWnd)) {
         return;
@@ -3438,13 +3504,8 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
         return;
     }
 
-    if (!IsOverflowFlyoutClassName(className)) {
-        HWND taskbarWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-        RECT taskbarRect{};
-        if (!taskbarWnd || !GetWindowRect(taskbarWnd, &taskbarRect) ||
-            !PtInRect(&taskbarRect, cursor)) {
-            return;
-        }
+    if (!FindTaskbarWindowAtPoint(cursor)) {
+        return;
     }
 
     // Position both the tray overflow host and taskbar XAML context menus
@@ -3489,6 +3550,14 @@ void CALLBACK TaskbarPopupShown(HWINEVENTHOOK hook,
 
     if (g_unloading || event != EVENT_OBJECT_SHOW ||
         idObject != OBJID_WINDOW || idChild != 0 || !hWnd) {
+        return;
+    }
+
+    if (IsControlCenterWindow(hWnd)) {
+        // Fallback for builds which show Quick Settings with a separate
+        // ShowWindow call instead of another hooked SetWindowPos call.
+        g_controlCenterWnd.store(hWnd);
+        RepositionControlCenterWindow(hWnd);
         return;
     }
 
@@ -4538,11 +4607,8 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
             Wh_Log(L"Failed to update taskbar layout: %08X %s",
                    static_cast<unsigned int>(ex.code()),
                    ex.message().c_str());
-            RestoreFrame(record);
-            return false;
         } catch (...) {
-            RestoreFrame(record);
-            return false;
+            Wh_Log(L"Failed to update taskbar layout: unknown exception");
         }
     }
 
