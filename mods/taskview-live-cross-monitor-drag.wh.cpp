@@ -506,11 +506,10 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
     if (!twinuiMod || g_twinuiHooked.exchange(true)) return g_twinuiHooked.load();
 
     // twinui.pcshell.dll
-    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
             {
                 LR"(private: void __cdecl TaskViewFrame::CreateFilteredItemCollection(struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView const &))",
-                LR"(private: void __cdecl TaskViewFrame::CreateFilteredItemCollection(struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView const & __ptr64) __ptr64)",
             },
             &g_createFilteredOrig,
             CreateFilteredItemCollection_Hook,
@@ -518,7 +517,6 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
         {
             {
                 LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataSource<struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView>::CreateView(void)const )",
-                LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataSource<struct winrt::Windows::Internal::ComposableShell::Multitasking::SwitchItemDataView>::CreateView(void)const __ptr64)",
             },
             &g_createViewOrig,
             CreateView_Hook,
@@ -526,7 +524,6 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
         {
             {
                 LR"(public: virtual __cdecl TaskViewFrame::~TaskViewFrame(void))",
-                LR"(public: virtual __cdecl TaskViewFrame::~TaskViewFrame(void) __ptr64)",
             },
             &g_taskViewFrameDtorOrig,
             TaskViewFrameDtor_Hook,
@@ -534,7 +531,6 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
         {
             {
                 LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataView<struct winrt::Windows::Internal::ComposableShell::Multitasking::ISwitchItemDataView>::ReevaluateAll(void)const )",
-                LR"(public: __cdecl winrt::impl::consume_Windows_Internal_ComposableShell_Multitasking_ISwitchItemDataView<struct winrt::Windows::Internal::ComposableShell::Multitasking::ISwitchItemDataView>::ReevaluateAll(void)const __ptr64)",
             },
             &g_reevaluateAllSymbol,
             nullptr,
@@ -542,7 +538,7 @@ static bool HookTwinuiModule(HMODULE twinuiMod) {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(twinuiMod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks))) {
+    if (!WindhawkUtils::HookSymbols(twinuiMod, hooks, ARRAYSIZE(hooks))) {
         Wh_Log(L"Failed to hook twinui.pcshell.dll symbols; live refresh disabled");
         g_twinuiHooked = false;
         return false;
