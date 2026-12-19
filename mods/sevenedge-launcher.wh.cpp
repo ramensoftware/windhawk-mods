@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              sevenedge-launcher
 // @name            Glass Start Menu with Spotlight Search
-// @description     A frosted glass launcher in place of the Start menu, and a Spotlight-style search bar in place of the taskbar search and the Run box
+// @description     A frosted glass launcher in place of the Start menu, and a Spotlight-style search bar in place of the taskbar search and the Run box. Windows 10; not tested on Windows 11
 // @version         0.16.0
 // @author          SEVENEDGE
 // @github          https://github.com/adix65
@@ -88,15 +88,20 @@ be fetched. It's a plain GET request with nothing about you in it.
 
 ## How it differs from other mods
 
-Fullscreen Start, StartPad and Nimbus Menu replace Start, Spotlight Launcher
-adds a search bar, and Modern Run Dialog UI replaces the Run box. This mod
-puts the three into one launcher with one search: the same apps, Settings
-pages, files, sums, units and commands come up whether you open it with the
-Windows key, Win+S or Win+R. It draws its own glass, so it doesn't need
-another tool for the blur.
+Siri Plus Launchpad is the closest: a bigger glass Start for Windows 11 with
+its own search over apps, files and Settings pages, a calculator, power
+commands and timers, plus voice and clipboard features. It replaces only the
+Start menu. Fullscreen Start, StartPad and Nimbus Menu replace Start too,
+Spotlight Launcher adds a search bar, and Modern Run Dialog UI replaces the
+Run box. This mod puts one search behind the Windows key, Win+S, the taskbar
+search box and Win+R, and it runs on Windows 10: the same apps, Settings
+pages, files, sums, units and commands come up whichever way you open it. It
+draws its own glass, so it doesn't need another tool for the blur.
 
 ## Limits
 
+- Made and tested on Windows 10 (21H2). It hasn't been tested on Windows 11,
+  where the panel may open in the wrong place on the centered taskbar.
 - The glass is a picture of the screen taken when the launcher opens; what
   moves behind it afterwards isn't followed.
 - Settings pages are found by their English and Polish names.
