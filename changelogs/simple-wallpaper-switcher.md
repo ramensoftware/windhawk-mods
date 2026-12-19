@@ -1,3 +1,16 @@
+## 0.4.0 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3ef2a4e92dc226e6ec0e71ab9738704c18a87f31/mods/simple-wallpaper-switcher.wh.cpp))
+
+- Expanded the wallpaper picker to six views: Panel, Strip, Sidebar, Fullscreen, Carousel, and Terminal. New layouts include Album, Projection, Film Fan, and three Mosaic layouts: Justified, Masonry, and Bento.
+- Added animated transitions between Mosaic layouts, continuous browsing in Mosaic and Film Fan, and portrait-aware layouts for Fullscreen Thumbnails and Honeycomb.
+- Added multiple wallpaper folders, folder exclusions, and exact or pattern-based filename exclusions. Browse and manage sources from the picker, including in Terminal.
+- Added a tray-accessible Settings window with a shortcut recorder and a Win32 fallback.
+- Added shortcuts for cycling picker views and layouts in both directions, with separate locks for view and layout switching. Added an in-picker shortcut reference.
+- Expanded wallpaper transitions from 9 to 20 effects, including Card Stunt, Golden Angle, Honeycomb, Ink Bleed, and Ripple. Added a configurable Random pool and a duration override.
+- Expanded appearance options with automatic light/dark theme switching where supported, separate picker and control materials, and an optional rounded desktop frame.
+- Improved preview caching for large images and reduced flicker when handing off from the wallpaper animation to the desktop.
+- Added migration for supported 0.3.0 settings and JSON configuration export. Review your preferences in the new Settings window after upgrading, especially if prompted.
+- Updated the mod description and README with screenshots, animated demos, and upgrade instructions.
+
 ## 0.3.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c3c4f0ba5e1bd1999f65a787172512cb78d73d8d/mods/simple-wallpaper-switcher.wh.cpp))
 
 This update expands the compact picker into two ways to browse your wallpaper collection, Gallery and Carousel, and adds slideshow playback, multi-monitor controls, and an expanded tray quick menu.

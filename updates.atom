@@ -2,12 +2,35 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-19T20:01:48.000Z</updated>
+    <updated>2026-12-19T21:03:08.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Simple Wallpaper Switcher 0.4.0]]></title>
+        <id>https://windhawk.net/mods/simple-wallpaper-switcher#3ef2a4e92dc226e6ec0e71ab9738704c18a87f31</id>
+        <link href="https://windhawk.net/mods/simple-wallpaper-switcher"/>
+        <updated>2026-12-19T21:03:08.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Expanded the wallpaper picker to six views: Panel, Strip, Sidebar, Fullscreen, Carousel, and Terminal. New layouts include Album, Projection, Film Fan, and three Mosaic layouts: Justified, Masonry, and Bento.</li>
+<li>Added animated transitions between Mosaic layouts, continuous browsing in Mosaic and Film Fan, and portrait-aware layouts for Fullscreen Thumbnails and Honeycomb.</li>
+<li>Added multiple wallpaper folders, folder exclusions, and exact or pattern-based filename exclusions. Browse and manage sources from the picker, including in Terminal.</li>
+<li>Added a tray-accessible Settings window with a shortcut recorder and a Win32 fallback.</li>
+<li>Added shortcuts for cycling picker views and layouts in both directions, with separate locks for view and layout switching. Added an in-picker shortcut reference.</li>
+<li>Expanded wallpaper transitions from 9 to 20 effects, including Card Stunt, Golden Angle, Honeycomb, Ink Bleed, and Ripple. Added a configurable Random pool and a duration override.</li>
+<li>Expanded appearance options with automatic light/dark theme switching where supported, separate picker and control materials, and an optional rounded desktop frame.</li>
+<li>Improved preview caching for large images and reduced flicker when handing off from the wallpaper animation to the desktop.</li>
+<li>Added migration for supported 0.3.0 settings and JSON configuration export. Review your preferences in the new Settings window after upgrading, especially if prompted.</li>
+<li>Updated the mod description and README with screenshots, animated demos, and upgrade instructions.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HHeitlager</name>
+            <uri>https://github.com/hheitlager</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.0]]></title>
         <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#6e8a897fbe6ba04f103375351d20eb3c32164cde</id>
@@ -964,93 +987,6 @@ the mod's settings.</li>
         <author>
             <name>Johhannas Reyn</name>
             <uri>https://github.com/JohhannasReyn</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[New Outlook Patcher 1.0.0]]></title>
-        <id>https://windhawk.net/mods/new-outlook-patcher#35ae4a861491ff62acbc521833135c06ca99291d</id>
-        <link href="https://windhawk.net/mods/new-outlook-patcher"/>
-        <updated>2026-12-18T11:02:52.000Z</updated>
-        <content type="html"><![CDATA[<h1>New Outlook Patcher</h1>
-<p><img src="https://i.imgur.com/w6nGv1N.png" alt="Before and After"></p>
-<p>Ports the functionality of <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a>
-to a single lightweight Windhawk mod without requiring <code>.NET</code>, <code>System32</code> DLL placement,
-or Image File Execution Options (<code>AppVerifier</code>) registry modifications.</p>
-<h2>Features</h2>
-<ul>
-<li><strong>Advertisements</strong>:
-<ul>
-<li>First item ad in the email list (including loading shimmer/placeholder)</li>
-<li>Lower-left OneDrive subscription banner</li>
-<li>Right/bottom display ads panel</li>
-<li>&quot;Tips&quot; popups (including Rewards sweepstakes popups)</li>
-</ul>
-</li>
-<li><strong>Product placement</strong>:
-<ul>
-<li>Sidebar icons: Word, Excel, PowerPoint, To Do (legacy &amp; ToDoMetaOs), OneDrive, More apps</li>
-<li>Title bar buttons: Microsoft Rewards &amp; Buy Microsoft 365 (with right-aligned header group fix)</li>
-</ul>
-</li>
-<li><strong>Developer Tools</strong>:
-<ul>
-<li>Press <code>F12</code> to open WebView2 DevTools</li>
-</ul>
-</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>Settings can be toggled <strong>without restarting</strong> Outlook.</li>
-<li>Disabling or uninstalling the mod cleanly removes injected styles, attributes, observers, and F12 hooks.</li>
-<li>If <code>olk.exe</code> is already running when you enable this mod for the first time, restart Outlook once so its WebView2 initialization can be hooked.</li>
-</ul>
-<h2>Credits &amp; Upstream</h2>
-<ul>
-<li>Original project: <a href="https://github.com/valinet/NewOutlookPatcher">valinet/NewOutlookPatcher</a> (GPL-3.0)</li>
-<li>Active fork (rules &amp; modern Outlook fixes): <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a> (GPL-3.0)</li>
-<li>WebView2 COM hooking &amp; per-thread teardown infrastructure based on <a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp">outlook-refined</a> (MIT)</li>
-</ul>
-<hr>
-<h1>新版 Outlook 去广告与精简</h1>
-<p>将 <a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a> 的全部功能移植为单个轻量级 Windhawk 插件，无需 <code>.NET</code> 运行时，无需向 <code>System32</code> 写入 DLL，也无需修改 <code>IFEO</code> / <code>AppVerifier</code> 注册表。</p>
-<h2>主要功能</h2>
-<ul>
-<li><strong>广告屏蔽</strong>：
-<ul>
-<li>邮件列表首条广告（含加载占位/骨架屏）</li>
-<li>左下角 OneDrive 订阅推广横幅</li>
-<li>右侧/底部展示广告面板</li>
-<li>各类 Tips 功能提示弹窗（含 Rewards 抽奖弹窗）</li>
-</ul>
-</li>
-<li><strong>产品推广入口屏蔽</strong>：
-<ul>
-<li>侧边栏图标：Word、Excel、PowerPoint、To Do（新旧版本）、OneDrive、更多应用（More apps）</li>
-<li>标题栏按钮：Microsoft Rewards、购买 Microsoft 365（含右侧按钮组对齐修复）</li>
-</ul>
-</li>
-<li><strong>开发者工具</strong>：
-<ul>
-<li>按 <code>F12</code> 打开 WebView2 DevTools</li>
-</ul>
-</li>
-</ul>
-<h2>使用说明</h2>
-<ul>
-<li>所有 13 项开关均支持<strong>免重启热切换</strong>。</li>
-<li>禁用或卸载插件时会自动清理注入的样式、属性、<code>MutationObserver</code> 与 <code>F12</code> 监听。</li>
-<li>首次启用本插件时，若 <code>olk.exe</code> 已在运行，请重启一次新版 Outlook 以完成 WebView2 初始化 Hook。</li>
-</ul>
-<h2>上游来源与致谢</h2>
-<ul>
-<li>原版注入 DLL 项目：<a href="https://github.com/valinet/NewOutlookPatcher">valinet/NewOutlookPatcher</a>（GPL-3.0）</li>
-<li>最新活跃 Fork（规则与新版 Outlook 适配参考）：<a href="https://github.com/dyang886/NewOutlookPatcher">dyang886/NewOutlookPatcher</a>（GPL-3.0）</li>
-<li>WebView2 COM Hook 与跨线程安全卸载架构参考自 <a href="https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp">outlook-refined</a>（MIT）</li>
-</ul>
-]]></content>
-        <author>
-            <name>poohpiggy</name>
-            <uri>https://github.com/poohpiggy</uri>
         </author>
     </entry>
 </feed>

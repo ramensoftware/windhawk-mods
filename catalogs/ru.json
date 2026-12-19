@@ -18822,20 +18822,20 @@
         "ratingUsers": 15,
         "reviews": 0,
         "trendingSorting": -0.39324445848656747,
-        "updated": 1796198487000,
+        "updated": 1797714188000,
         "users": 159
       },
       "metadata": {
         "author": "HHeitlager",
         "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -lcomctl32 -lshlwapi -luuid -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ld2d1 -ldwrite -lwindowscodecs -lgdiplus -ladvapi32 -lshcore",
-        "description": "Browse wallpaper folders, switch with smooth transitions, and position the picker with a snap overlay.",
+        "description": "Browse, preview and switch wallpapers with customizable pickers, themes and animated transitions.",
         "github": "https://github.com/hheitlager",
         "include": [
           "windhawk.exe"
         ],
         "license": "MIT",
         "name": "Simple Wallpaper Switcher",
-        "version": "0.3.0"
+        "version": "0.4.0"
       }
     },
     "simple-window-switcher": {
