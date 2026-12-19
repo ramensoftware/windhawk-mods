@@ -20,7 +20,9 @@ Windows still runs commands, completes paths and manages command history.
 Use the chevron or F4 for history, the folder for Browse, the cross to cancel
 and the return arrow to run. Drag the lens to move the bar.
 
-Type a command name to get up to five local matches. Previous commands take
+Suggestions match command names from the first 64 Run history entries and a
+built-in list of common commands. Paths and arguments are excluded. The mod
+shows up to five matches without indexing installed apps. Previous commands take
 priority for equal scores. Click a result or use the arrow keys to fill the
 edit box. Press Enter to run the current text. Ctrl + Backspace deletes the
 previous word. Ctrl + Z undoes the edit.
@@ -37,16 +39,20 @@ Shown at 150% scale with transparency set to 0%. The examples use sample command
 
 ## Compatibility and privacy
 
+Modern Run Dialog UI provides its own input field and launcher. Spotlight Run
+restyles the original Windows combo box and edit field, so Windows still
+handles path completion, command history and execution.
+
 Tested on Windows 11 x64 with the classic dialog in explorer.exe. The optional
 modern WinUI dialog, high contrast, and dialogs with extra administrative
 controls are left alone. Avoid enabling other Run dialog stylers at the same
 time. Settings apply to the next dialog.
 
 Matching runs locally. No commands are logged or sent over the network by the
-mod. The Fluent taskbar option creates a separate group and stores an icon in
-`%LOCALAPPDATA%\SpotlightRun\FluentRun-v1.ico`. An existing pinned Run shortcut
-may stay separate. With this option off, no icon file is created. The cached
-file can be removed manually after disabling the option and closing Run.
+mod. By default, Run gets a Fluent icon and a separate taskbar group. An
+existing pinned shortcut may stay separate. The icon is cached in Windhawk's
+storage for this mod and removed by Windhawk on uninstall. Enable **Keep the
+Windows taskbar icon** to preserve the original grouping and skip icon creation.
 
 ## Italiano
 
@@ -54,6 +60,9 @@ Premi **Win + R**. La freccia apre la cronologia, la cartella apre Sfoglia.
 Seleziona un suggerimento con le frecce o con un clic e premi Invio per
 eseguirlo. I suggerimenti sono locali. Le impostazioni si applicano alla
 prossima apertura. Serve la finestra Esegui classica di Windows.
+Per impostazione predefinita la mod usa un'icona Fluent e un gruppo separato.
+Attiva **Mantieni l'icona di Windows nella barra delle applicazioni** per
+conservare il gruppo originale ed evitare la creazione del file dell'icona.
 */
 // ==/WindhawkModReadme==
 
@@ -135,7 +144,11 @@ prossima apertura. Serve la finestra Esegui classica di Windows.
 
 namespace {
 constexpr int kCombo = 12298, kBrowse = 12288;
-constexpr int kControls[] = {12297, 12289, 12305, kCombo, kBrowse, IDCANCEL, IDOK};
+constexpr int kDialogIcon = 12297, kInstructions = 12289, kOpenLabel = 12305;
+// Additional controls on administrative variants of the dialog.
+constexpr int kAdminNotice = 12307, kAdminControl1 = 12326, kAdminControl2 = 12327;
+constexpr int kControls[] = {kDialogIcon, kInstructions, kOpenLabel, kCombo,
+                             kBrowse, IDCANCEL, IDOK};
 constexpr UINT_PTR kSubclass = 0x5350524e;
 constexpr wchar_t kProperty[] = L"Windhawk.SpotlightRun.1";
 constexpr DWORD kDarkMode = 20, kCorners = 33, kBorder = 34;
@@ -160,7 +173,7 @@ struct Options {
     int width = 540;
     bool dark = true;
     enum { Cursor, Primary, Windows } monitor = Cursor;
-    wchar_t cue[128] = L"Esegui";
+    wchar_t cue[128]{};
 };
 
 Options ReadOptions() {
@@ -177,7 +190,7 @@ Options ReadOptions() {
     if (width) {
         o.width = std::clamp(width, 420, 1200);
     }
-    PCWSTR theme = Wh_GetStringSetting(L"Theme");
+    auto theme = WindhawkUtils::StringSetting::make(L"Theme");
     DWORD light = 0, bytes = sizeof(light);
     if (!wcscmp(theme, L"auto")) {
         RegGetValueW(HKEY_CURRENT_USER,
@@ -185,18 +198,15 @@ Options ReadOptions() {
                      L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes);
     }
     o.dark = !wcscmp(theme, L"dark") || (wcscmp(theme, L"light") && !light);
-    Wh_FreeStringSetting(theme);
-    PCWSTR mon = Wh_GetStringSetting(L"Monitor");
+    auto mon = WindhawkUtils::StringSetting::make(L"Monitor");
     if (!wcscmp(mon, L"primary")) {
         o.monitor = Options::Primary;
     }
     if (!wcscmp(mon, L"windows")) {
         o.monitor = Options::Windows;
     }
-    Wh_FreeStringSetting(mon);
-    PCWSTR cue = Wh_GetStringSetting(L"Placeholder");
+    auto cue = WindhawkUtils::StringSetting::make(L"Placeholder");
     lstrcpynW(o.cue, cue, ARRAYSIZE(o.cue));
-    Wh_FreeStringSetting(cue);
     return o;
 }
 
@@ -271,9 +281,9 @@ bool IsRun(HWND w) {
         !ClassIs(GetDlgItem(w, kBrowse), L"Button") ||
         !ClassIs(GetDlgItem(w, IDOK), L"Button") ||
         !ClassIs(GetDlgItem(w, IDCANCEL), L"Button") ||
-        !ClassIs(GetDlgItem(w, 12305), L"Static") || !GetDlgItem(w, 12289) ||
-        !GetDlgItem(w, 12297) || GetDlgItem(w, 12307) || GetDlgItem(w, 12326) ||
-        GetDlgItem(w, 12327)) {
+        !ClassIs(GetDlgItem(w, kOpenLabel), L"Static") || !GetDlgItem(w, kInstructions) ||
+        !GetDlgItem(w, kDialogIcon) || GetDlgItem(w, kAdminNotice) ||
+        GetDlgItem(w, kAdminControl1) || GetDlgItem(w, kAdminControl2)) {
         return false;
     }
     for (HWND c = GetWindow(w, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
@@ -406,10 +416,10 @@ constexpr PROPERTYKEY kWindowAppId = {kRelaunchIcon.fmtid, 5};
 
 std::wstring IconResource() {
     wchar_t folder[MAX_PATH]{};
-    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, folder))) {
+    if (!Wh_GetModStoragePath(folder, ARRAYSIZE(folder))) {
         return {};
     }
-    std::wstring dir = std::wstring(folder) + L"\\SpotlightRun";
+    std::wstring dir = folder;
     if (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
         return {};
     }
@@ -1472,7 +1482,7 @@ HMONITOR TargetMonitor(const Skin& s) {
     return MonitorFromWindow(s.dlg, MONITOR_DEFAULTTONEAREST);
 }
 
-bool Layout(Skin& s, HMONITOR monitor) {
+bool Layout(Skin& s, HMONITOR monitor, const RECT* suggested = nullptr) {
     if (s.layingOut) {
         return true;
     }
@@ -1489,8 +1499,11 @@ bool Layout(Skin& s, HMONITOR monitor) {
         int monitorDpi = GetDpiForWindow(s.dlg);
         s.dpi = MulDiv(monitorDpi ? monitorDpi : 96, s.options.scale, 100);
         int w = std::min(s.px(s.options.width), mw - s.px(32)), h = s.px(56);
+        // Preserve the drag position when crossing a DPI boundary.
+        int x = suggested ? suggested->left : r.left + (mw - w) / 2;
+        int y = suggested ? suggested->top : r.top + (mh - h) / 2;
         if (w < s.px(300) ||
-            !SetWindowPos(s.dlg, nullptr, r.left + (mw - w) / 2, r.top + (mh - h) / 2, w, h,
+            !SetWindowPos(s.dlg, nullptr, x, y, w, h,
                           kLayoutFlags | SWP_FRAMECHANGED)) {
             s.layingOut = false;
             return false;
@@ -1688,12 +1701,22 @@ DialogProc(HWND w, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
             case WM_DPICHANGED:
                 if (!s.layingOut && lp) {
                     auto r = (RECT*)lp;
-                    Layout(s, MonitorFromRect(r, MONITOR_DEFAULTTONEAREST));
+                    Layout(s, MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), r);
                 }
                 return 0;
-            case WM_DISPLAYCHANGE:
-                Layout(s, TargetMonitor(s));
+            case WM_DISPLAYCHANGE: {
+                RECT current{};
+                MONITORINFO mi{sizeof(mi)};
+                auto monitor = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
+                if (monitor && GetWindowRect(w, &current) && GetMonitorInfoW(monitor, &mi) &&
+                    current.left >= mi.rcMonitor.left && current.top >= mi.rcMonitor.top &&
+                    current.right <= mi.rcMonitor.right && current.bottom <= mi.rcMonitor.bottom) {
+                    Layout(s, monitor, &current);
+                } else {
+                    Layout(s, monitor ? monitor : TargetMonitor(s));
+                }
                 return 0;
+            }
         }
     }
     return DefSubclassProc(w, msg, wp, lp);
