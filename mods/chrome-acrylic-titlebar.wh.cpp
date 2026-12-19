@@ -2,7 +2,7 @@
 // @id              chrome-acrylic-titlebar
 // @name            Chrome Acrylic Titlebar
 // @description     Show the Windows Acrylic backdrop behind Chrome's tab strip and toolbar
-// @version         1.2.0
+// @version         1.2.1
 // @author          shiinamachi
 // @github          https://github.com/kentakang
 // @homepage        https://github.com/shiinamachi
@@ -32,7 +32,7 @@ Incognito windows get a darker tint, so you can still tell them apart:
   (Settings > Personalization > Colors).
 - Google Chrome, 64-bit. The symbol cache covers the Stable and Beta
   channels; for other channels, see "If the effect doesn't appear" below.
-  Tested with Chrome 158.
+  Tested with Chrome 158 and 159.
 - [Helium](https://github.com/imputnet/helium-windows), 64-bit, also works:
   the symbol cache covers its releases too.
 
@@ -257,6 +257,7 @@ bardelyne (MIT), which also showed the way for an author-hosted symbol cache.
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <iterator>
 #include <string_view>
 
 #include <windhawk_utils.h>
@@ -873,72 +874,232 @@ bool HasExpectedColorChoiceLayout(HMODULE module, const void* paintPath) {
            contains(kIndexCheck, sizeof(kIndexCheck));
 }
 
-// ChromeColorIdName() binary-searches a sorted {ColorId, const char*} table.
-// Find the table from the function's first instructions (`mov r8d, <count>`
-// and `lea rax, [rip + <table>]`) and validate every entry before using it.
+// ChromeColorIdName() looks names up in a table that its first instructions
+// point to. Two layouts are known. Every entry is validated before use, and the
+// ids are used only if the whole table checks out.
+//
+// Up to Chrome 158, a sorted {ColorId, const char*} array of "kColorFooBar"
+// names, found from `mov r8d, <count>` and `lea rax, [rip + <table>]`.
+//
+// From Chrome 159, CSS style names ("--color-foo-bar") concatenated without
+// separators, then a uint16_t array of their start offsets indexed by id, with
+// one more entry for the end of the last name. The id range check is
+// `lea r32, [rdx + <bias>]` and `cmp r32, <threshold>` followed by `jb`, the
+// names come from `lea rax, [rip + <names>]` and the offsets from
+// `movzx edx, word ptr [rax + rcx*2 + <offsets>]`.
 struct ColorNameEntry {
     int id;
     const char* name;
 };
 static_assert(sizeof(ColorNameEntry) == 16);
 
-bool ResolveColorIds(HMODULE module, const void* nameFunction) {
-    const auto* base = reinterpret_cast<const unsigned char*>(module);
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    const size_t imageSize = nt->OptionalHeader.SizeOfImage;
-    const auto inImage = [&](const void* p, size_t size) {
-        const auto* bytes = static_cast<const unsigned char*>(p);
-        return bytes >= base && size <= imageSize &&
-               static_cast<size_t>(bytes - base) <= imageSize - size;
-    };
+constexpr size_t kColorCount = sizeof(g_colorOverrides) / sizeof(g_colorOverrides[0]);
+constexpr size_t kColorNameScanBytes = 0x60;
+constexpr unsigned int kMaxColorNames = 8192;
 
-    constexpr size_t kScanBytes = 0x40;
-    const auto* code = static_cast<const unsigned char*>(nameFunction);
-    if (!inImage(code, kScanBytes)) {
-        return false;
+struct ImageView {
+    const unsigned char* base;
+    size_t size;
+
+    bool Contains(const void* p, size_t length) const {
+        const auto* bytes = static_cast<const unsigned char*>(p);
+        return bytes >= base && length <= size &&
+               static_cast<size_t>(bytes - base) <= size - length;
     }
-    unsigned int count = 0;
-    const ColorNameEntry* table = nullptr;
-    for (size_t i = 0; i + 7 <= kScanBytes; ++i) {
-        if (!count && code[i] == 0x41 && code[i + 1] == 0xB8) {
-            std::memcpy(&count, code + i + 2, sizeof(count));
-        }
-        if (!table && code[i] == 0x48 && code[i + 1] == 0x8D &&
-            (code[i + 2] & 0xC7) == 0x05) {
+};
+
+// The first `lea r64, [rip + <disp32>]` in the scanned code.
+const unsigned char* FindRipRelativeLea(const unsigned char* code) {
+    for (size_t i = 0; i + 7 <= kColorNameScanBytes; ++i) {
+        if (code[i] == 0x48 && code[i + 1] == 0x8D && (code[i + 2] & 0xC7) == 0x05) {
             int32_t displacement = 0;
             std::memcpy(&displacement, code + i + 3, sizeof(displacement));
-            table = reinterpret_cast<const ColorNameEntry*>(code + i + 7 + displacement);
+            return code + i + 7 + displacement;
         }
     }
-    if (count < 16 || count > 8192 || !table ||
-        !inImage(table, count * sizeof(ColorNameEntry))) {
+    return nullptr;
+}
+
+// Whether a "kColorFooBarCR" name has the CSS form "--color-foo-bar-c-r".
+bool MatchesCssColorName(const char* name, const char* css, size_t cssLength) {
+    constexpr char kPrefix[] = "kColor";
+    constexpr char kCssPrefix[] = "--color";
+    constexpr size_t kPrefixLength = sizeof(kPrefix) - 1;
+    constexpr size_t kCssPrefixLength = sizeof(kCssPrefix) - 1;
+    if (std::strncmp(name, kPrefix, kPrefixLength) != 0 || cssLength < kCssPrefixLength ||
+        std::memcmp(css, kCssPrefix, kCssPrefixLength) != 0) {
+        return false;
+    }
+    size_t j = kCssPrefixLength;
+    for (const char* p = name + kPrefixLength; *p; ++p) {
+        char c = *p;
+        if (c >= 'A' && c <= 'Z') {
+            if (j >= cssLength || css[j] != '-') {
+                return false;
+            }
+            ++j;
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+        if (j >= cssLength || css[j] != c) {
+            return false;
+        }
+        ++j;
+    }
+    return j == cssLength;
+}
+
+bool ReadSortedColorNames(const ImageView& image, const unsigned char* code, int* ids) {
+    unsigned int count = 0;
+    for (size_t i = 0; i + 6 <= kColorNameScanBytes; ++i) {
+        if (code[i] == 0x41 && code[i + 1] == 0xB8) {
+            std::memcpy(&count, code + i + 2, sizeof(count));
+            break;
+        }
+    }
+    const auto* table = reinterpret_cast<const ColorNameEntry*>(FindRipRelativeLea(code));
+    if (count < 16 || count > kMaxColorNames || !table ||
+        !image.Contains(table, count * sizeof(ColorNameEntry))) {
         return false;
     }
 
     int previous = INT_MIN;
     for (unsigned int i = 0; i < count; ++i) {
         const ColorNameEntry& entry = table[i];
-        if (entry.id <= previous || !inImage(entry.name, 8) ||
+        if (entry.id <= previous || !image.Contains(entry.name, 8) ||
             std::strncmp(entry.name, "kColor", 6) != 0) {
             return false;
         }
         previous = entry.id;
-        for (ColorOverride& color : g_colorOverrides) {
-            const size_t length = std::strlen(color.name) + 1;
-            if (inImage(entry.name, length) &&
-                std::memcmp(entry.name, color.name, length) == 0) {
-                color.id = entry.id;
+        for (size_t c = 0; c < kColorCount; ++c) {
+            const size_t length = std::strlen(g_colorOverrides[c].name) + 1;
+            if (image.Contains(entry.name, length) &&
+                std::memcmp(entry.name, g_colorOverrides[c].name, length) == 0) {
+                ids[c] = entry.id;
             }
+        }
+    }
+    return true;
+}
+
+bool ReadPackedColorNames(const ImageView& image, const unsigned char* code, int* ids) {
+    bool haveBias = false;
+    bool haveThreshold = false;
+    bool haveOffsets = false;
+    int32_t bias = 0;
+    uint32_t threshold = 0;
+    int32_t offsetsDisplacement = 0;
+    for (size_t i = 0; i + 10 <= kColorNameScanBytes; ++i) {
+        // The scan goes byte by byte and doesn't look at REX prefixes: a
+        // prefixed instruction matches one byte later as its unprefixed form.
+        // The table validation in the end is what rejects a wrong match.
+        const unsigned char* c = code + i;
+        if (!haveBias) {
+            // lea r32, [rdx + disp32]
+            if (c[0] == 0x8D && (c[1] & 0xC7) == 0x82) {
+                std::memcpy(&bias, c + 2, sizeof(bias));
+                haveBias = true;
+            }
+        } else if (!haveThreshold) {
+            // cmp r32, imm32 (or its short form for eax), then jb.
+            const unsigned char* imm = nullptr;
+            if (c[0] == 0x81 && (c[1] & 0xF8) == 0xF8) {
+                imm = c + 2;
+            } else if (c[0] == 0x3D) {
+                imm = c + 1;
+            }
+            const unsigned char* next = imm ? imm + 4 : nullptr;
+            if (next && (next[0] == 0x72 || (next[0] == 0x0F && next[1] == 0x82))) {
+                std::memcpy(&threshold, imm, sizeof(threshold));
+                haveThreshold = true;
+            }
+        } else if (!haveOffsets) {
+            // movzx r32, word ptr [base + index*2 + disp32]
+            if (c[0] == 0x0F && c[1] == 0xB7 && (c[2] & 0xC7) == 0x84 &&
+                (c[3] & 0xC0) == 0x40) {
+                std::memcpy(&offsetsDisplacement, c + 4, sizeof(offsetsDisplacement));
+                haveOffsets = true;
+            }
+        }
+    }
+    const auto* names = reinterpret_cast<const char*>(FindRipRelativeLea(code));
+    if (!haveOffsets || !names) {
+        return false;
+    }
+
+    // Ids pass the check when (uint32_t)(id + bias) >= threshold, which is
+    // [threshold - 2^32 - bias, -bias - 1].
+    const int64_t first = static_cast<int64_t>(threshold) - (int64_t{1} << 32) - bias;
+    const int64_t last = -static_cast<int64_t>(bias) - 1;
+    if (first < 0 || last < first || last - first + 1 > kMaxColorNames) {
+        return false;
+    }
+    const size_t count = static_cast<size_t>(last - first + 1);
+    const char* offsets = names + offsetsDisplacement + first * 2;
+    if (!image.Contains(names, 1) || !image.Contains(offsets, (count + 1) * 2)) {
+        return false;
+    }
+    const auto offsetAt = [offsets](size_t index) {
+        uint16_t value = 0;
+        std::memcpy(&value, offsets + index * 2, sizeof(value));
+        return value;
+    };
+
+    constexpr char kCssPrefix[] = "--color-";
+    constexpr size_t kCssPrefixLength = sizeof(kCssPrefix) - 1;
+    if (offsetAt(0) != 0) {
+        return false;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const uint16_t start = offsetAt(i);
+        const uint16_t end = offsetAt(i + 1);
+        const char* name = names + start;
+        const size_t length = end > start ? end - start : 0;
+        if (length <= kCssPrefixLength || !image.Contains(name, length) ||
+            std::memcmp(name, kCssPrefix, kCssPrefixLength) != 0) {
+            return false;
+        }
+        for (size_t k = kCssPrefixLength; k < length; ++k) {
+            const char ch = name[k];
+            if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-')) {
+                return false;
+            }
+        }
+        for (size_t c = 0; c < kColorCount; ++c) {
+            if (MatchesCssColorName(g_colorOverrides[c].name, name, length)) {
+                ids[c] = static_cast<int>(first + i);
+            }
+        }
+    }
+    return true;
+}
+
+bool ResolveColorIds(HMODULE module, const void* nameFunction) {
+    const auto* base = reinterpret_cast<const unsigned char*>(module);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const ImageView image{base, nt->OptionalHeader.SizeOfImage};
+    const auto* code = static_cast<const unsigned char*>(nameFunction);
+    if (!image.Contains(code, kColorNameScanBytes)) {
+        return false;
+    }
+
+    int ids[kColorCount];
+    std::fill(std::begin(ids), std::end(ids), -1);
+    if (!ReadSortedColorNames(image, code, ids)) {
+        std::fill(std::begin(ids), std::end(ids), -1);
+        if (!ReadPackedColorNames(image, code, ids)) {
+            Wh_Log(L"Color name table not recognized");
+            return false;
         }
     }
 
     int minId = INT_MAX;
     int maxId = INT_MIN;
-    for (const ColorOverride& color : g_colorOverrides) {
-        if (color.id >= 0) {
-            minId = std::min(minId, color.id);
-            maxId = std::max(maxId, color.id);
+    for (size_t c = 0; c < kColorCount; ++c) {
+        g_colorOverrides[c].id = ids[c];
+        if (ids[c] >= 0) {
+            minId = std::min(minId, ids[c]);
+            maxId = std::max(maxId, ids[c]);
         }
     }
     if (minId > maxId) {
@@ -1257,7 +1418,7 @@ bool ResolveAddresses(HMODULE module, void** result) {
         {{L"?GetColor@ColorProvider@ui@@QEBAIH@Z"},
          &address[kGetColor], nullptr, true},
         // std::string ChromeColorIdName(ui::ColorId)
-        // Not called: only its sorted {ColorId, name} table is read (see
+        // Not called: only the name table it points to is read (see
         // ResolveColorIds), because it reports an error for unknown ids.
         {{L"?ChromeColorIdName@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@H@Z"},
          &address[kChromeColorIdName], nullptr, true},
