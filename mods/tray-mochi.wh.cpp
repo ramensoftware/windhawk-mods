@@ -5,7 +5,7 @@
 // @version         1.0
 // @author          _Kalan_
 // @github          https://github.com/Kalan10000
-// @include         explorer.exe
+// @include         windhawk.exe
 // @compilerOptions -lgdi32 -luser32
 // ==/WindhawkMod==
 
@@ -13,9 +13,11 @@
 /*
 # TrayMochi v1.0
 
-TrayMochi is a layered, DPI-aware Windows taskbar companion (`explorer.exe`) that peeks out from
+TrayMochi is a layered, DPI-aware Windows taskbar companion (running in its own `windhawk.exe` process) that peeks out from
 alongside your taskbar, reacts to your cursor and keyboard, adapts to foreground apps and sites,
 and can be dragged, tossed, and customized with palettes, accessories, and physics.
+
+![TrayMochi showcase](https://i.imgur.com/s0Un2xN.gif)
 
 ## Visuals & Presets
 - **10 Named Presets**: *Lime Mochi*, *Matcha Sprout*, *Sakura Puff*, *Berry Bean*, *Honey Butter*,
@@ -61,6 +63,18 @@ and can be dragged, tossed, and customized with palettes, accessories, and physi
   for kernels, carry a piece toward the mouth, and munch.
 - **Chat Apps**: Subtle expression adjustments when chat windows such as Discord, Slack, Telegram,
   or WhatsApp are focused.
+
+## Notes & Limitations
+- Runs in its own background process instead of inside Explorer, so a problem with it can't take the taskbar down.
+- Expects the taskbar at the bottom of the primary monitor. Top or side taskbars and secondary monitors aren't supported yet.
+- Click reactions respond to any click on the desktop, not only clicks on the buddy. Left and right follow your system button-swap setting.
+- Scroll reactions are read through Raw Input, so the mod doesn't sit in the mouse input path.
+- Follows display scale changes on the taskbar's monitor without a restart.
+
+## How It Differs From Similar Mods
+Taskbar Cat, Desktop Companions and Hourly Peek Buddy are related companions. TrayMochi is a single mochi with its
+own peek-from-behind-the-taskbar cycle, cursor panic, toss and bounce physics, hats and presets, and reactions to
+specific apps (YouTube, code editors, music apps, Netflix popcorn, chat apps).
 */
 // ==/WindhawkModReadme==
 
@@ -150,6 +164,8 @@ and can be dragged, tossed, and customized with palettes, accessories, and physi
 #include <wchar.h>
 #include <wctype.h>
 
+#include <windhawk_utils.h>
+
 namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
@@ -168,27 +184,13 @@ constexpr float kHandCarry = 118.0f;
 constexpr float kYCarry = 88.0f;
 
 constexpr int kParticleCount = 18;
-constexpr UINT kWmReloadMochi = WM_APP + 77;
 
 constexpr wchar_t kClassName[] = L"TrayMochiLayerCls";
-constexpr wchar_t kMutexName[] = L"Local\\TrayMochiSingleton";
-
-HANDLE g_mutex = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_thread = nullptr;
-volatile LONG g_reloadRequest = 0;
-bool g_isOwner = false;
 
+// Wheel deltas collected from WM_INPUT (Raw Input) on the overlay window.
 volatile LONG g_wheelDelta = 0;
-
-static LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION && wParam == WM_MOUSEWHEEL) {
-        const MSLLHOOKSTRUCT* ms = (const MSLLHOOKSTRUCT*)lParam;
-        const short delta = (short)HIWORD(ms->mouseData);
-        InterlockedExchangeAdd(&g_wheelDelta, (LONG)delta);
-    }
-    return CallNextHookEx(nullptr, nCode, wParam, lParam);
-}
 
 enum class Phase {
     Dormant,
@@ -301,20 +303,20 @@ static AppMood DetectForegroundAppMood() {
         }
     }
 
-    if (ContainsInsensitive(title, L"youtube")) return AppMood::YouTube;
-    if (ContainsInsensitive(title, L"netflix")) return AppMood::Netflix;
+    if (ContainsInsensitive(title, L" - YouTube")) return AppMood::YouTube;
+    if (ContainsInsensitive(title, L" - Netflix")) return AppMood::Netflix;
 
-    if (ContainsInsensitive(title, L"spotify") || ContainsInsensitive(modPath, L"spotify.exe") ||
-        ContainsInsensitive(title, L"soundcloud") || ContainsInsensitive(title, L"deezer") ||
-        ContainsInsensitive(title, L"tidal") || ContainsInsensitive(title, L"apple music")) {
+    if (ContainsInsensitive(modPath, L"spotify.exe") || ContainsInsensitive(title, L" - Spotify") ||
+        ContainsInsensitive(title, L" - SoundCloud") || ContainsInsensitive(title, L" - Deezer") ||
+        ContainsInsensitive(title, L" - TIDAL") || ContainsInsensitive(title, L"apple music")) {
         return AppMood::Music;
     }
 
     if (ContainsInsensitive(title, L"visual studio code") || ContainsInsensitive(modPath, L"code.exe") ||
-        ContainsInsensitive(modPath, L"cursor.exe") || ContainsInsensitive(title, L"notepad++") ||
-        ContainsInsensitive(title, L"neovim") || ContainsInsensitive(title, L"vim") ||
-        ContainsInsensitive(title, L"pycharm") || ContainsInsensitive(title, L"intellij") ||
-        ContainsInsensitive(title, L"clion") || ContainsInsensitive(title, L"rider")) {
+        ContainsInsensitive(modPath, L"cursor.exe") || ContainsInsensitive(modPath, L"notepad++.exe") ||
+        ContainsInsensitive(modPath, L"vim.exe") || ContainsInsensitive(modPath, L"pycharm64.exe") ||
+        ContainsInsensitive(modPath, L"idea64.exe") || ContainsInsensitive(modPath, L"clion64.exe") ||
+        ContainsInsensitive(modPath, L"rider64.exe")) {
         return AppMood::Coding;
     }
 
@@ -510,8 +512,8 @@ static ModConfig LoadModConfig() {
     cfg.idleAntics = true;
     cfg.specialActions = true;
 
-    PCWSTR preset = Wh_GetStringSetting(L"preset");
-    if (preset) {
+    {
+        WindhawkUtils::StringSetting preset = WindhawkUtils::StringSetting::make(L"preset");
         if (wcscmp(preset, L"matcha_sprout") == 0) cfg.presetId = 1;
         else if (wcscmp(preset, L"sakura_puff") == 0) cfg.presetId = 2;
         else if (wcscmp(preset, L"berry_bean") == 0) cfg.presetId = 3;
@@ -521,11 +523,10 @@ static ModConfig LoadModConfig() {
         else if (wcscmp(preset, L"midnight_cat") == 0) cfg.presetId = 7;
         else if (wcscmp(preset, L"peach_soda") == 0) cfg.presetId = 8;
         else if (wcscmp(preset, L"mint_choco") == 0) cfg.presetId = 9;
-        Wh_FreeStringSetting(preset);
     }
 
-    PCWSTR hat = Wh_GetStringSetting(L"hat");
-    if (hat) {
+    {
+        WindhawkUtils::StringSetting hat = WindhawkUtils::StringSetting::make(L"hat");
         if (wcscmp(hat, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
         else if (wcscmp(hat, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
         else if (wcscmp(hat, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
@@ -537,19 +538,26 @@ static ModConfig LoadModConfig() {
         else if (wcscmp(hat, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
         else if (wcscmp(hat, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
         else if (wcscmp(hat, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
-        Wh_FreeStringSetting(hat);
     }
 
     cfg.useCustomColors = Wh_GetIntSetting(L"useCustomColors") != 0;
 
-    PCWSTR sBody = Wh_GetStringSetting(L"bodyColorHex");
-    if (sBody) { ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB); Wh_FreeStringSetting(sBody); }
-    PCWSTR sHat = Wh_GetStringSetting(L"hatColorHex");
-    if (sHat) { ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB); Wh_FreeStringSetting(sHat); }
-    PCWSTR sAcc = Wh_GetStringSetting(L"accentColorHex");
-    if (sAcc) { ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB); Wh_FreeStringSetting(sAcc); }
-    PCWSTR sEye = Wh_GetStringSetting(L"eyeColorHex");
-    if (sEye) { ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB); Wh_FreeStringSetting(sEye); }
+    {
+        WindhawkUtils::StringSetting sBody = WindhawkUtils::StringSetting::make(L"bodyColorHex");
+        ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB);
+    }
+    {
+        WindhawkUtils::StringSetting sHat = WindhawkUtils::StringSetting::make(L"hatColorHex");
+        ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB);
+    }
+    {
+        WindhawkUtils::StringSetting sAcc = WindhawkUtils::StringSetting::make(L"accentColorHex");
+        ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB);
+    }
+    {
+        WindhawkUtils::StringSetting sEye = WindhawkUtils::StringSetting::make(L"eyeColorHex");
+        ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB);
+    }
 
     cfg.previewMode = Wh_GetIntSetting(L"previewMode") != 0;
 
@@ -558,11 +566,10 @@ static ModConfig LoadModConfig() {
     if (pct > 160) pct = 160;
     cfg.scalePercent = pct;
 
-    PCWSTR freq = Wh_GetStringSetting(L"peekFrequency");
-    if (freq) {
+    {
+        WindhawkUtils::StringSetting freq = WindhawkUtils::StringSetting::make(L"peekFrequency");
         if (wcscmp(freq, L"shy") == 0) cfg.freqMode = 0;
         else if (wcscmp(freq, L"clingy") == 0) cfg.freqMode = 2;
-        Wh_FreeStringSetting(freq);
     }
 
     cfg.stayUp = Wh_GetIntSetting(L"stayUp") != 0;
@@ -586,7 +593,9 @@ static PresetPalette BuildEffectivePalette(const ModConfig& cfg, int activePrese
     pal.padR = cfg.bodyR * 0.86f; pal.padG = cfg.bodyG * 0.86f; pal.padB = cfg.bodyB * 0.86f;
 
     pal.hatR = cfg.hatR; pal.hatG = cfg.hatG; pal.hatB = cfg.hatB;
-    pal.hatShadeR = cfg.hatR * 0.72f; pal.hatShadeG = cfg.hatG * 0.72f; pal.hatShadeB = cfg.hatB * 0.72f;
+    pal.hatShadeR = cfg.hatR * 0.72f;
+    pal.hatShadeG = cfg.hatG * 0.72f;
+    pal.hatShadeB = cfg.hatB * 0.72f;
     pal.hatTrimR = cfg.accentR; pal.hatTrimG = cfg.accentG; pal.hatTrimB = cfg.accentB;
     pal.glossR = Clamp(Lerp(0.95f, cfg.accentR, 0.35f), 0.0f, 1.0f);
     pal.glossG = Clamp(Lerp(0.95f, cfg.accentG, 0.35f), 0.0f, 1.0f);
@@ -597,7 +606,6 @@ static PresetPalette BuildEffectivePalette(const ModConfig& cfg, int activePrese
 
 CRITICAL_SECTION g_cfgLock;
 ModConfig g_cfg = {};
-volatile LONG g_cfgEpoch = 1;
 
 static ModConfig SnapshotConfig() {
     EnterCriticalSection(&g_cfgLock);
@@ -799,7 +807,10 @@ static inline void Over(Pix& d, float sr, float sg, float sb, float sa) {
     if (sa <= 0.0f) return;
     if (sa > 1.0f) sa = 1.0f;
     float inv = 1.0f - sa;
-    d.r = sr * sa + d.r * inv; d.g = sg * sa + d.g * inv; d.b = sb * sa + d.b * inv; d.a = sa + d.a * inv;
+    d.r = sr * sa + d.r * inv;
+    d.g = sg * sa + d.g * inv;
+    d.b = sb * sa + d.b * inv;
+    d.a = sa + d.a * inv;
 }
 static inline void PaintRGB(Pix& p, float d, float scale, float r, float g, float b, float a = 1.0f) {
     Over(p, r, g, b, Cov(d, scale) * a);
@@ -826,19 +837,80 @@ static void SpawnParticle(Particle* parts, int count, float x, float y, float sp
     }
 }
 
-static void DrawPreviewBadge(HDC memDc, int winW, int winH, float scale, const PresetPalette& pal, int presetId) {
+static void DrawPreviewBadge(HDC memDc, uint32_t* pixels, int winW, int winH, float scale,
+                              const PresetPalette& pal, int presetId) {
     HFONT hFont = CreateFontW((int)(13.0f * scale + 0.5f), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                               VARIABLE_PITCH, L"Segoe UI");
     if (!hFont) return;
-    HGDIOBJ oldFont = SelectObject(memDc, hFont);
-    SetBkMode(memDc, TRANSPARENT);
-    SetTextColor(memDc, RGB((int)(pal.inkR * 255.0f), (int)(pal.inkG * 255.0f), (int)(pal.inkB * 255.0f)));
+
     wchar_t buf[64];
     wsprintfW(buf, L"%d/10  %s", presetId + 1, pal.label);
-    RECT rc = { (int)(8.0f * scale), (int)(2.0f * scale), winW - (int)(8.0f * scale), (int)(20.0f * scale) };
-    DrawTextW(memDc, buf, -1, &rc, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
-    SelectObject(memDc, oldFont);
+    const int padX = (int)(8.0f * scale), padY = (int)(2.0f * scale);
+    const int textW = winW - 2 * padX, textH = (int)(20.0f * scale) - padY;
+    if (textW <= 0 || textH <= 0) { DeleteObject(hFont); return; }
+
+    // GDI leaves the alpha byte of text at 0 on a 32-bpp layered surface, so the label would vanish
+    // into the desktop. Draw it white-on-black into a scratch DIB, use the brightness as coverage,
+    // and blend the ink in as premultiplied pixels.
+    BITMAPINFO bmi = {};
+    bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bmi.bmiHeader.biWidth = textW;
+    bmi.bmiHeader.biHeight = -textH;
+    bmi.bmiHeader.biPlanes = 1;
+    bmi.bmiHeader.biBitCount = 32;
+    bmi.bmiHeader.biCompression = BI_RGB;
+    void* maskBits = nullptr;
+    HDC maskDc = CreateCompatibleDC(memDc);
+    HBITMAP maskBm = maskDc ? CreateDIBSection(maskDc, &bmi, DIB_RGB_COLORS, &maskBits, nullptr, 0) : nullptr;
+    if (!maskDc || !maskBm || !maskBits) {
+        if (maskBm) DeleteObject(maskBm);
+        if (maskDc) DeleteDC(maskDc);
+        DeleteObject(hFont);
+        return;
+    }
+
+    HGDIOBJ oldMaskBm = SelectObject(maskDc, maskBm);
+    HGDIOBJ oldFont = SelectObject(maskDc, hFont);
+    memset(maskBits, 0, (size_t)textW * (size_t)textH * 4u);
+    SetBkMode(maskDc, TRANSPARENT);
+    SetTextColor(maskDc, RGB(255, 255, 255));
+    RECT local = { 0, 0, textW, textH };
+    DrawTextW(maskDc, buf, -1, &local, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+
+    const uint32_t* mask = (const uint32_t*)maskBits;
+    for (int y = 0; y < textH; ++y) {
+        const int sy = padY + y;
+        if (sy < 0 || sy >= winH) continue;
+        for (int x = 0; x < textW; ++x) {
+            const int sx = padX + x;
+            if (sx < 0 || sx >= winW) continue;
+            const uint32_t m = mask[y * textW + x];
+            uint32_t peak = (m >> 16) & 0xFF;
+            if (((m >> 8) & 0xFF) > peak) peak = (m >> 8) & 0xFF;
+            if ((m & 0xFF) > peak) peak = m & 0xFF;
+            if (peak == 0) continue;
+
+            const float cov = (float)peak / 255.0f;
+            const float inv = 1.0f - cov;
+            uint32_t& dst = pixels[sy * winW + sx];
+            const float dA = (float)((dst >> 24) & 0xFF);
+            const float dR = (float)((dst >> 16) & 0xFF);
+            const float dG = (float)((dst >> 8) & 0xFF);
+            const float dB = (float)(dst & 0xFF);
+            const float outA = 255.0f * cov + dA * inv;
+            const float outR = 255.0f * pal.inkR * cov + dR * inv;
+            const float outG = 255.0f * pal.inkG * cov + dG * inv;
+            const float outB = 255.0f * pal.inkB * cov + dB * inv;
+            dst = ((uint32_t)(outA + 0.5f) << 24) | ((uint32_t)(outR + 0.5f) << 16) |
+                  ((uint32_t)(outG + 0.5f) << 8) | (uint32_t)(outB + 0.5f);
+        }
+    }
+
+    SelectObject(maskDc, oldFont);
+    SelectObject(maskDc, oldMaskBm);
+    DeleteObject(maskBm);
+    DeleteDC(maskDc);
     DeleteObject(hFont);
 }
 
@@ -1611,18 +1683,27 @@ static int GetTaskbarAnchorY(const RECT& rcWork, int winH, float scale) {
     return rcWork.bottom - winH;
 }
 
+// Scale factor of the taskbar's monitor. Read every frame, so display scale changes apply without a restart.
+static float GetTaskbarDpiScale() {
+    UINT dpi = 0;
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (tray) dpi = GetDpiForWindow(tray);
+    if (dpi == 0) {
+        HDC screenDc = GetDC(nullptr);
+        dpi = screenDc ? (UINT)GetDeviceCaps(screenDc, LOGPIXELSX) : 96u;
+        if (screenDc) ReleaseDC(nullptr, screenDc);
+    }
+    return Clamp((float)dpi / 96.0f, 0.85f, 2.5f);
+}
+
 struct DragState {
-    volatile LONG dragging, dragStartRequest, dragReleaseRequest;
+    bool dragging, dragStartRequest, dragReleaseRequest;
     POINT grabOffset, curPos;
     int winW, winH;
     const uint32_t* pixels;
 };
 
 static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    if (msg == kWmReloadMochi) {
-        InterlockedExchange(&g_reloadRequest, 1);
-        return 1;
-    }
     DragState* ds = (DragState*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
     switch (msg) {
         case WM_NCHITTEST: {
@@ -1638,13 +1719,13 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
                 RECT rc = {}; GetWindowRect(hwnd, &rc);
                 ds->grabOffset.x = pt.x - rc.left; ds->grabOffset.y = pt.y - rc.top;
-                InterlockedExchange(&ds->dragStartRequest, 1);
+                ds->dragStartRequest = true;
                 SetCapture(hwnd);
                 return 0;
             }
             break;
         case WM_MOUSEMOVE:
-            if (ds && InterlockedCompareExchange(&ds->dragging, 0, 0)) {
+            if (ds && ds->dragging) {
                 POINT pt = {}; GetCursorPos(&pt);
                 ds->curPos.x = pt.x - ds->grabOffset.x; ds->curPos.y = pt.y - ds->grabOffset.y;
                 return 0;
@@ -1653,12 +1734,22 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_LBUTTONUP:
         case WM_NCLBUTTONUP:
         case WM_CAPTURECHANGED:
-            if (ds && InterlockedCompareExchange(&ds->dragging, 0, 0)) {
+            if (ds && ds->dragging) {
                 ReleaseCapture();
-                InterlockedExchange(&ds->dragReleaseRequest, 1);
+                ds->dragReleaseRequest = true;
                 return 0;
             }
             break;
+        case WM_INPUT: {
+            // Raw mouse input registered in WorkerProc. Only the wheel is used.
+            RAWINPUT ri = {};
+            UINT size = sizeof(ri);
+            if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
+                ri.header.dwType == RIM_TYPEMOUSE && (ri.data.mouse.usButtonFlags & RI_MOUSE_WHEEL)) {
+                InterlockedExchangeAdd(&g_wheelDelta, (LONG)(short)ri.data.mouse.usButtonData);
+            }
+            break;  // DefWindowProc must still see WM_INPUT to clean it up
+        }
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         default:
@@ -1670,36 +1761,36 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 static DWORD WINAPI WorkerProc(LPVOID) {
     srand((unsigned)(GetTickCount64() ^ (ULONGLONG)GetCurrentProcessId()));
     HINSTANCE hInst = GetModuleHandleW(nullptr);
-    HHOOK mouseHook = SetWindowsHookExW(WH_MOUSE_LL, LowLevelMouseProc, hInst, 0);
 
     WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc); wc.lpfnWndProc = OverlayProc; wc.hInstance = hInst; wc.lpszClassName = kClassName;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-        if (mouseHook) UnhookWindowsHookEx(mouseHook);
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = OverlayProc;
+    wc.hInstance = hInst;
+    wc.lpszClassName = kClassName;
+    if (!RegisterClassExW(&wc)) {
         return 0;
     }
 
-    HDC screenDc = GetDC(nullptr);
-    int dpi = screenDc ? GetDeviceCaps(screenDc, LOGPIXELSX) : 96;
-    HDC memDc = CreateCompatibleDC(screenDc);
-    if (screenDc) ReleaseDC(nullptr, screenDc);
+    HDC memDc = CreateCompatibleDC(nullptr);
     if (!memDc) {
         UnregisterClassW(kClassName, hInst);
-        if (mouseHook) UnhookWindowsHookEx(mouseHook);
         return 0;
     }
 
-    float dpiScale = Clamp((dpi > 0 ? (float)dpi : 96.0f) / 96.0f, 0.85f, 2.5f);
     ModConfig curCfg = SnapshotConfig();
-    int activeScalePct = curCfg.scalePercent;
-    float scale = dpiScale * ((float)activeScalePct / 100.0f);
+    float dpiScale = GetTaskbarDpiScale();
+    float scale = dpiScale * ((float)curCfg.scalePercent / 100.0f);
     int winW = (int)(kBaseW * scale + 0.5f), winH = (int)(kBaseH * scale + 0.5f);
 
     DragState ds = {};
     auto createSurface = [&](int w, int h, HBITMAP& outHbm, uint32_t*& outPix, HGDIOBJ& outOld) -> bool {
         BITMAPINFO bmi = {};
-        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bmi.bmiHeader.biWidth = w; bmi.bmiHeader.biHeight = -h;
-        bmi.bmiHeader.biPlanes = 1; bmi.bmiHeader.biBitCount = 32; bmi.bmiHeader.biCompression = BI_RGB;
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
         void* bits = nullptr;
         HBITMAP hbm = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
         if (!hbm || !bits) { if (hbm) DeleteObject(hbm); return false; }
@@ -1712,7 +1803,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     if (!createSurface(winW, winH, hbm, pixels, oldBm)) {
         DeleteDC(memDc);
         UnregisterClassW(kClassName, hInst);
-        if (mouseHook) UnhookWindowsHookEx(mouseHook);
         return 0;
     }
 
@@ -1721,10 +1811,14 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     if (!hwnd) {
         SelectObject(memDc, oldBm); DeleteObject(hbm); DeleteDC(memDc);
         UnregisterClassW(kClassName, hInst);
-        if (mouseHook) UnhookWindowsHookEx(mouseHook);
         return 0;
     }
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)&ds);
+
+    // Scroll wheel via Raw Input: messages are posted, so the renderer never delays system-wide mouse input.
+    RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_INPUTSINK, hwnd };  // generic desktop page, mouse
+    const bool wheelRegistered = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
+    if (!wheelRegistered) Wh_Log(L"RegisterRawInputDevices failed; scroll reactions disabled");
 
     RECT rcWork = {};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
@@ -1783,6 +1877,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     ULONGLONG lastLClickTick = 0;
 
     ULONGLONG lastTick = GetTickCount64();
+    unsigned renderFrame = 0;
 
     for (;;) {
         DWORD waitMs = (phase == Phase::Dormant && !curCfg.previewMode) ? 80 : 18;
@@ -1795,27 +1890,25 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         }
 
         curCfg = SnapshotConfig();
-        if (InterlockedCompareExchange(&g_reloadRequest, 0, 1) == 1) {
-            curCfg = LoadModConfig();
-            EnterCriticalSection(&g_cfgLock); g_cfg = curCfg; LeaveCriticalSection(&g_cfgLock);
-            SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
-            anchorY = GetTaskbarAnchorY(rcWork, winH, scale);
-            posX = PickSpawnX(rcWork, winW, cur, scale);
-            posY = anchorY;
-            fPosX = (float)posX; fPosY = (float)posY;
-            startBodyY = bodyY; startGripY = gripY; targetBodyY = kYFull;
-            phase = Phase::Emerging; phaseTime = 0.0f;
-            topmostTick = 1.0f;
-            shown = false;
-        }
 
-        if (curCfg.scalePercent != activeScalePct) {
-            activeScalePct = curCfg.scalePercent;
-            scale = dpiScale * ((float)activeScalePct / 100.0f);
-            winW = (int)(kBaseW * scale + 0.5f); winH = (int)(kBaseH * scale + 0.5f);
-            SelectObject(memDc, oldBm); DeleteObject(hbm);
-            createSurface(winW, winH, hbm, pixels, oldBm);
-            shown = false;
+        // Follow the scale setting and the taskbar monitor's DPI. The new surface is created first;
+        // the old one is released only after the new one exists, so a failure keeps the old size.
+        {
+            const float liveDpiScale = GetTaskbarDpiScale();
+            const float liveScale = liveDpiScale * ((float)curCfg.scalePercent / 100.0f);
+            const int liveW = (int)(kBaseW * liveScale + 0.5f), liveH = (int)(kBaseH * liveScale + 0.5f);
+            if (liveW == winW && liveH == winH) {
+                scale = liveScale; dpiScale = liveDpiScale;
+            } else {
+                HBITMAP newHbm = nullptr; uint32_t* newPixels = nullptr; HGDIOBJ prevBm = nullptr;
+                if (createSurface(liveW, liveH, newHbm, newPixels, prevBm)) {
+                    DeleteObject(hbm);  // deselected now: createSurface selected the new bitmap
+                    hbm = newHbm; pixels = newPixels;
+                    winW = liveW; winH = liveH;
+                    scale = liveScale; dpiScale = liveDpiScale;
+                    shown = false;
+                }
+            }
         }
 
         ULONGLONG now = GetTickCount64();
@@ -1886,15 +1979,17 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             sqX = Clamp(sqX, 0.65f, 1.35f); sqY = Clamp(sqY, 0.65f, 1.35f);
         }
 
-        if (InterlockedCompareExchange(&ds.dragStartRequest, 0, 1) == 1) {
-            InterlockedExchange(&ds.dragging, 1);
+        if (ds.dragStartRequest) {
+            ds.dragStartRequest = false;
+            ds.dragging = true;
             ds.curPos.x = posX; ds.curPos.y = posY;
             prevDragPosX = posX; prevDragPosY = posY;
             velX = 0.0f; velY = 0.0f;
             phase = Phase::Dragging; phaseTime = 0.0f;
         }
-        if (InterlockedCompareExchange(&ds.dragReleaseRequest, 0, 1) == 1) {
-            InterlockedExchange(&ds.dragging, 0);
+        if (ds.dragReleaseRequest) {
+            ds.dragReleaseRequest = false;
+            ds.dragging = false;
             fPosX = (float)posX; fPosY = (float)posY;
             const float moveSpeed = sqrtf(velX * velX + velY * velY);
 
@@ -2046,8 +2141,10 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         if (spinEnergy >= 3.1f && phase == Phase::Active && dizzyTimer <= 0.0f) { dizzyTimer = 2.5f; spinEnergy = 0.0f; }
         prevCur = cur;
 
-        bool lDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-        bool rDown = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+        // "Left" means the primary button, so swapped mouse buttons give the same reactions.
+        const bool buttonsSwapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+        bool lDown = (GetAsyncKeyState(buttonsSwapped ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+        bool rDown = (GetAsyncKeyState(buttonsSwapped ? VK_LBUTTON : VK_RBUTTON) & 0x8000) != 0;
         lClickBurst = fmaxf(0.0f, lClickBurst - dt * 2.4f);
         rClickBurst = fmaxf(0.0f, rClickBurst - dt * 2.4f);
         spamMeter = fmaxf(0.0f, spamMeter - dt * 0.85f);
@@ -2066,19 +2163,23 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                 if (lClickStreak >= 3) {
                     lClickStreak = 0;
                     hatBoost = 1.0f;
-                    SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 26.0f, 130.0f);
+                    if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 26.0f, 130.0f);
                     switch (curCfg.hat) {
-                        case HatStyle::PartyHat:  SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 36.0f, 170.0f); break;
+                        case HatStyle:
+                            :PartyHat:  if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 36.0f, 170.0f);
+                            break;
                         case HatStyle::Halo:      wakeTimer = 0.65f; break;
                         case HatStyle::Propeller: propPhase += 6.0f; break;
                         case HatStyle::Wizard:    sqX = 1.15f; sqY = 0.85f; break;
-                        case HatStyle::Sakura:    SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 30.0f, 90.0f); break;
+                        case HatStyle:
+                            :Sakura:    if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 30.0f, 90.0f);
+                            break;
                         default: break;
                     }
                     switch (curCfg.presetId) {
                         case 0: wakeTimer = 0.65f; break;
                         case 3: lovePulse = 1.0f; break;
-                        case 4: SpawnParticle(parts, kParticleCount, kCxBase, bodyY, 60.0f); break;
+                        case 4: if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY, 60.0f); break;
                         case 8: bubbleTimer = 0.0f; break;
                         default: break;
                     }
@@ -2114,7 +2215,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         if (curCfg.specialActions && curCfg.presetId == 8 && phase == Phase::Active) {
             bubbleTimer -= dt;
             if (bubbleTimer <= 0.0f) {
-                SpawnParticle(parts, 1, kCxBase + RandRange(-22.0f, 22.0f), bodyY + 14.0f, 22.0f);
+                if (curCfg.sparkles) SpawnParticle(parts, 1, kCxBase + RandRange(-22.0f, 22.0f), bodyY + 14.0f, 22.0f);
                 bubbleTimer = RandRange(0.7f, 1.4f);
             }
         }
@@ -2161,7 +2262,10 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             fPosX = (float)posX; fPosY = (float)posY;
             previewCycleTimer += dt;
             if (previewCycleTimer >= 3.5f) { previewCycleTimer = 0.0f; previewPresetOffset = (previewPresetOffset + 1) % 10; }
-            gripY = kHandGrip; bodyY = kYFull + sinf(totalTime * 2.5f) * 1.1f + scrollBounce; sleepAmt = 0.0f; phase = Phase::Active;
+            gripY = kHandGrip;
+            bodyY = kYFull + sinf(totalTime * 2.5f) * 1.1f + scrollBounce;
+            sleepAmt = 0.0f;
+            phase = Phase::Active;
         } else {
             previewPresetOffset = 0; previewCycleTimer = 0.0f;
             switch (phase) {
@@ -2264,7 +2368,13 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     posY = anchorY; fPosY = (float)posY;
                     gripY = Lerp(kHandHidden, kHandGrip, EaseOutBack(Clamp(phaseTime / 0.30f, 0.0f, 1.0f)));
                     bodyY = kYHidden;
-                    if (phaseTime >= 0.45f) { phase = Phase::Emerging; phaseTime = 0.0f; startBodyY = kYHidden; sqX = 0.9f; sqY = 1.14f; }
+                    if (phaseTime >= 0.45f) {
+                        phase = Phase::Emerging;
+                        phaseTime = 0.0f;
+                        startBodyY = kYHidden;
+                        sqX = 0.9f;
+                        sqY = 1.14f;
+                    }
                     break;
                 case Phase::Emerging: {
                     posY = anchorY; fPosY = (float)posY;
@@ -2273,12 +2383,22 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     gripY = kHandGrip;
                     bodyY = Lerp(startBodyY, targetBodyY, EaseOutBack(t));
                     launchWiggle = sinf(t * 2.0f * kPi) * 2.6f * (1.0f - t);
-                    if (canCursorPanic && bodyY < 114.0f && distCur < catchRadius) { phase = Phase::Alerted; phaseTime = 0.0f; wantAlert = true; break; }
+                    if (canCursorPanic && bodyY < 114.0f && distCur < catchRadius) {
+                        phase = Phase::Alerted;
+                        phaseTime = 0.0f;
+                        wantAlert = true;
+                        break;
+                    }
                     if (t >= 1.0f) {
                         phaseTime = 0.0f;
                         sqX = 1.08f; sqY = 0.93f;
-                        if (doLowFirst && targetBodyY > kYFull + 1.0f) { phase = Phase::LowPause; glanceTarget = (Rand01() < 0.5f) ? -1.0f : 1.0f; glanceTimer = 0.9f; }
-                        else { phase = Phase::Active; doLowFirst = false; }
+                        if (doLowFirst && targetBodyY > kYFull + 1.0f) {
+                            phase = Phase::LowPause;
+                            glanceTarget = (Rand01() < 0.5f) ? -1.0f : 1.0f;
+                            glanceTimer = 0.9f;
+                        } else {
+                            phase = Phase::Active; doLowFirst = false;
+                        }
                     }
                     break;
                 }
@@ -2287,7 +2407,12 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     gripY = kHandGrip; bodyY = kYStealth + sinf(totalTime * 2.2f) * 0.7f;
                     glanceTimer -= dt;
                     if (glanceTimer <= 0.0f) { glanceTarget = -glanceTarget; glanceTimer = RandRange(0.7f, 1.2f); }
-                    if (canCursorPanic && distCur < catchRadius) { phase = Phase::Alerted; phaseTime = 0.0f; wantAlert = true; break; }
+                    if (canCursorPanic && distCur < catchRadius) {
+                        phase = Phase::Alerted;
+                        phaseTime = 0.0f;
+                        wantAlert = true;
+                        break;
+                    }
                     if (phaseTime >= lowWait || netflixPopcornActive || curCfg.stayUp) {
                         doLowFirst = false;
                         startBodyY = bodyY;
@@ -2323,7 +2448,12 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     else if (appMood == AppMood::Music) jitterX = sinf(totalTime * 5.2f) * 2.1f;
 
                     wantSuspicious = IsNearCloseCorner(cur, scale) && sleepAmt < 0.3f && dizzyTimer <= 0.0f && petAmt < 0.1f;
-                    if (canCursorPanic && distCur < catchRadius) { phase = Phase::Alerted; phaseTime = 0.0f; wantAlert = true; break; }
+                    if (canCursorPanic && distCur < catchRadius) {
+                        phase = Phase::Alerted;
+                        phaseTime = 0.0f;
+                        wantAlert = true;
+                        break;
+                    }
                     if (!netflixPopcornActive && !curCfg.stayUp && phaseTime >= watchLimit) {
                         phase = Phase::Retreating;
                         phaseTime = 0.0f;
@@ -2335,7 +2465,12 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                 case Phase::Alerted:
                     wantAlert = true; gripY = kHandGrip; jitterX = sinf(phaseTime * 75.0f) * 3.8f;
                     bodyY = Lerp(bodyY, fminf(bodyY, kYFull - 2.0f), Clamp(dt * 18.0f, 0.0f, 1.0f));
-                    if (phaseTime >= 0.19f) { phase = Phase::Retreating; phaseTime = 0.0f; startBodyY = bodyY; startGripY = gripY; }
+                    if (phaseTime >= 0.19f) {
+                        phase = Phase::Retreating;
+                        phaseTime = 0.0f;
+                        startBodyY = bodyY;
+                        startGripY = gripY;
+                    }
                     break;
                 case Phase::Retreating: {
                     float t = Clamp(phaseTime / 0.28f, 0.0f, 1.0f);
@@ -2343,7 +2478,11 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     float ht = Clamp((phaseTime - 0.08f) / 0.22f, 0.0f, 1.0f);
                     gripY = Lerp(startGripY, kHandHidden, EaseInCubic(ht));
                     wantAlert = (t < 0.85f);
-                    if (t >= 1.0f && ht >= 1.0f) { phase = Phase::Dormant; phaseTime = 0.0f; dormantWait = RandRange(2.6f, 4.8f) * freqMul; }
+                    if (t >= 1.0f && ht >= 1.0f) {
+                        phase = Phase::Dormant;
+                        phaseTime = 0.0f;
+                        dormantWait = RandRange(2.6f, 4.8f) * freqMul;
+                    }
                     break;
                 }
             }
@@ -2403,16 +2542,31 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             tgtBlush = 0.96f;
             mouthMode = 0;
         } else if (wantAlert || wakeTimer > 0.0f) {
-            tgtOrbR = 13.4f; tgtDotR = 3.8f; tgtArchLift[0] = tgtArchLift[1] = 1.0f; tgtArchAngle[0] = tgtArchAngle[1] = -0.35f;
+            tgtOrbR = 13.4f;
+            tgtDotR = 3.8f;
+            tgtArchLift[0] = tgtArchLift[1] = 1.0f;
+            tgtArchAngle[0] = tgtArchAngle[1] = -0.35f;
             tgtBlush = wantAlert ? 0.96f : 0.72f; mouthMode = 1;
         } else if (dizzyTimer > 0.0f) {
-            tgtOrbR = 12.2f; tgtArchLift[0] = 0.45f; tgtArchLift[1] = -0.15f; tgtArchAngle[0] = -0.55f; tgtArchAngle[1] = 0.45f;
+            tgtOrbR = 12.2f;
+            tgtArchLift[0] = 0.45f;
+            tgtArchLift[1] = -0.15f;
+            tgtArchAngle[0] = -0.55f;
+            tgtArchAngle[1] = 0.45f;
             tgtBlush = 0.98f; mouthMode = 5;
         } else if (wantSuspicious) {
-            tgtTopLid[0] = tgtTopLid[1] = 0.28f; tgtBotLid[0] = tgtBotLid[1] = 0.26f; tgtLidTilt[0] = tgtLidTilt[1] = 0.22f;
-            tgtArchLift[0] = tgtArchLift[1] = -0.45f; tgtArchAngle[0] = tgtArchAngle[1] = 0.85f; mouthMode = 3;
+            tgtTopLid[0] = tgtTopLid[1] = 0.28f;
+            tgtBotLid[0] = tgtBotLid[1] = 0.26f;
+            tgtLidTilt[0] = tgtLidTilt[1] = 0.22f;
+            tgtArchLift[0] = tgtArchLift[1] = -0.45f;
+            tgtArchAngle[0] = tgtArchAngle[1] = 0.85f;
+            mouthMode = 3;
         } else if (curiousTimer > 0.0f) {
-            tgtArchLift[0] = 0.92f; tgtArchAngle[0] = -0.25f; tgtArchLift[1] = -0.3f; tgtArchAngle[1] = 0.75f; mouthMode = 2;
+            tgtArchLift[0] = 0.92f;
+            tgtArchAngle[0] = -0.25f;
+            tgtArchLift[1] = -0.3f;
+            tgtArchAngle[1] = 0.75f;
+            mouthMode = 2;
         } else if (yawnTime > 0.0f) {
             const float yawnEase = sinf(Clamp(yawnTime / 1.7f, 0.0f, 1.0f) * kPi);
             tgtTopLid[0] = tgtTopLid[1] = 0.25f + 0.45f * yawnEase;
@@ -2464,7 +2618,11 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                 float dx = (float)cur.x - ((float)posX + (kCxBase + jitterX + (i == 0 ? -16.0f : 16.0f) + smoothShiftX) * scale);
                 float dy = (float)cur.y - ((float)posY + (bodyY - 1.0f) * scale);
                 float d = sqrtf(dx * dx + dy * dy);
-                if (d > 1.0f) { float amt = Clamp(d / (110.0f * scale), 0.0f, 1.0f); lx = (dx / d) * maxTravel * amt; ly = (dy / d) * maxTravel * amt; }
+                if (d > 1.0f) {
+                    float amt = Clamp(d / (110.0f * scale), 0.0f, 1.0f);
+                    lx = (dx / d) * maxTravel * amt;
+                    ly = (dy / d) * maxTravel * amt;
+                }
             }
             smoothLookX[i] = Lerp(smoothLookX[i], lx, Clamp(dt * 16.0f, 0.0f, 1.0f));
             smoothLookY[i] = Lerp(smoothLookY[i], ly, Clamp(dt * 16.0f, 0.0f, 1.0f));
@@ -2476,16 +2634,22 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         }
 
         FrameState st = {};
-        st.bodyY = bodyY; st.gripY = gripY; st.jitterX = jitterX; st.shiftX = smoothShiftX; st.hatSway = smoothHatSway;
+        st.bodyY = bodyY;
+        st.gripY = gripY;
+        st.jitterX = jitterX;
+        st.shiftX = smoothShiftX;
+        st.hatSway = smoothHatSway;
         st.orbRadius = smoothOrbR; st.dotRadius = smoothDotR; st.happySquint = happySquint;
         st.winkEye[0] = winkEye[0]; st.winkEye[1] = winkEye[1];
         st.spinAlpha = smoothSpinAlpha; st.spinPhase = spinPhase; st.blushAlpha = smoothBlush;
         st.sleepZAlpha = (phase == Phase::Active) ? Clamp((sleepAmt - 0.55f) / 0.4f, 0.0f, 1.0f) : 0.0f;
         st.sleepZPhase = sleepZPhase;
         st.sp1LocalX = (sp1.x - (float)posX) / scale; st.sp1LocalY = (sp1.y - (float)posY) / scale;
-        st.sp1Alpha = (0.35f + 0.35f * sinf(sp1.phase * 3.1f)) * ((phase == Phase::Dormant) ? 0.0f : 1.0f); st.sp1Rad = sp1.radius;
+        st.sp1Alpha = (0.35f + 0.35f * sinf(sp1.phase * 3.1f)) * ((phase == Phase::Dormant) ? 0.0f : 1.0f);
+        st.sp1Rad = sp1.radius;
         st.sp2LocalX = (sp2.x - (float)posX) / scale; st.sp2LocalY = (sp2.y - (float)posY) / scale;
-        st.sp2Alpha = (0.30f + 0.30f * sinf(sp2.phase * 2.7f + 1.8f)) * ((phase == Phase::Dormant) ? 0.0f : 1.0f); st.sp2Rad = sp2.radius;
+        st.sp2Alpha = (0.30f + 0.30f * sinf(sp2.phase * 2.7f + 1.8f)) * ((phase == Phase::Dormant) ? 0.0f : 1.0f);
+        st.sp2Rad = sp2.radius;
         const float musicSq = (appMood == AppMood::Music && phase == Phase::Active)
                               ? sinf(totalTime * 5.2f) * 0.05f : 0.0f;
         st.sqX = sqX + ((curCfg.specialActions && curCfg.presetId == 5 && phase == Phase::Active)
@@ -2511,17 +2675,25 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         st.previewCard = curCfg.previewMode;
         for (int i = 0; i < 2; ++i) {
             st.lookX[i] = smoothLookX[i]; st.lookY[i] = smoothLookY[i];
-            st.topLid[i] = smoothTopLid[i]; st.botLid[i] = smoothBotLid[i]; st.lidTilt[i] = smoothLidTilt[i];
+            st.topLid[i] = smoothTopLid[i];
+            st.botLid[i] = smoothBotLid[i];
+            st.lidTilt[i] = smoothLidTilt[i];
             st.archLift[i] = smoothArchLift[i]; st.archAngle[i] = smoothArchAngle[i];
         }
         for (int i = 0; i < kParticleCount; ++i) st.parts[i] = parts[i];
 
-        RenderSurface(pixels, winW, winH, scale, st);
-        if (curCfg.previewMode) DrawPreviewBadge(memDc, winW, winH, scale, pal, activePreset);
+        // Asleep and parked: render every other frame. The layered window keeps the last frame.
+        ++renderFrame;
+        const bool skipRender = (phase == Phase::Active && sleepAmt > 0.5f && !curCfg.previewMode &&
+                                 shown && (renderFrame & 1u) != 0u);
+        if (!skipRender) {
+            RenderSurface(pixels, winW, winH, scale, st);
+            if (curCfg.previewMode) DrawPreviewBadge(memDc, pixels, winW, winH, scale, pal, activePreset);
 
-        POINT ptDst = { posX, posY }; SIZE szWin = { winW, winH }; POINT ptSrc = { 0, 0 };
-        BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-        UpdateLayeredWindow(hwnd, nullptr, &ptDst, &szWin, memDc, &ptSrc, 0, &bf, ULW_ALPHA);
+            POINT ptDst = { posX, posY }; SIZE szWin = { winW, winH }; POINT ptSrc = { 0, 0 };
+            BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+            UpdateLayeredWindow(hwnd, nullptr, &ptDst, &szWin, memDc, &ptSrc, 0, &bf, ULW_ALPHA);
+        }
 
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
         bool tuckedBehindTray = (phase != Phase::Dragging && !curCfg.previewMode && tray != nullptr);
@@ -2540,67 +2712,230 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     }
 
 cleanup:
-    if (mouseHook) UnhookWindowsHookEx(mouseHook);
+    if (wheelRegistered) {
+        RAWINPUTDEVICE ridRemove = { 0x01, 0x02, RIDEV_REMOVE, nullptr };
+        RegisterRawInputDevices(&ridRemove, 1, sizeof(ridRemove));
+    }
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
     DestroyWindow(hwnd);
-    SelectObject(memDc, oldBm); DeleteObject(hbm); DeleteDC(memDc); UnregisterClassW(kClassName, hInst);
+    SelectObject(memDc, oldBm);
+    DeleteObject(hbm);
+    DeleteDC(memDc);
+    UnregisterClassW(kClassName, hInst);
     return 0;
 }
 
 }  // namespace
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     ModConfig nextCfg = LoadModConfig();
     EnterCriticalSection(&g_cfgLock); g_cfg = nextCfg; LeaveCriticalSection(&g_cfgLock);
-    InterlockedIncrement(&g_cfgEpoch);
 }
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     InitializeCriticalSection(&g_cfgLock);
     ModConfig initCfg = LoadModConfig();
     EnterCriticalSection(&g_cfgLock); g_cfg = initCfg; LeaveCriticalSection(&g_cfgLock);
 
-    g_mutex = CreateMutexW(nullptr, TRUE, kMutexName);
-    if (!g_mutex) return TRUE;
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_mutex); g_mutex = nullptr;
-        HWND existing = FindWindowW(kClassName, nullptr);
-        if (existing && IsWindow(existing)) {
-            PostMessageW(existing, kWmReloadMochi, 0, 0);
-        }
-        return TRUE;
-    }
-
-    g_isOwner = true;
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) {
-        ReleaseMutex(g_mutex);
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
-        g_isOwner = false;
-        DeleteCriticalSection(&g_cfgLock);
-        return FALSE;
-    }
+    if (!g_stopEvent) { DeleteCriticalSection(&g_cfgLock); return FALSE; }
 
     g_thread = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
     if (!g_thread) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-        ReleaseMutex(g_mutex);
-        CloseHandle(g_mutex);
-        g_mutex = nullptr;
-        g_isOwner = false;
+        CloseHandle(g_stopEvent); g_stopEvent = nullptr;
         DeleteCriticalSection(&g_cfgLock);
         return FALSE;
     }
-
     return TRUE;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     if (g_stopEvent) SetEvent(g_stopEvent);
-    if (g_thread) { WaitForSingleObject(g_thread, 3000); CloseHandle(g_thread); g_thread = nullptr; }
+    // No timeout: the worker is still using this module's code and data until it finishes its cleanup.
+    if (g_thread) {
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
     if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
-    if (g_mutex) { if (g_isOwner) { ReleaseMutex(g_mutex); g_mutex = nullptr; } CloseHandle(g_mutex); g_mutex = nullptr; }
     DeleteCriticalSection(&g_cfgLock);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
