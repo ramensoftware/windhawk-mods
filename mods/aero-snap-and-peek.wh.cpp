@@ -122,6 +122,8 @@ The ripple follows the original Windows notification position.
 - hoverDelay: 350
   $name: Aero Peek hot corner dwell time (ms)
   $description: How long to hover over Show desktop before Peek starts (50–5000 ms).
+  #! $min: 50
+  #! $max: 5000
 - advanced:
   - nativeDesktop: false
     $name: Use native desktop during Aero Peek
@@ -143,6 +145,9 @@ The ripple follows the original Windows notification position.
   - streakWidth: 75
     $name: Manual reflection band width (%)
     $description: Only applies in Manual mode. 100% fits the original pattern to the screen. Range 60–200%.
+    #! $min: 60
+    #! $max: 200
+    #! $showIf: {streakMode: manual}
   - fadeDuration: 260
     $name: Aero Peek fade-in duration (ms)
     $description: How long the desktop and outlines take to appear. Set to 0 for an instant transition.
@@ -1459,13 +1464,6 @@ DWORD Pixel(double x, double y, DWORD tint = 0, bool fillOnly = false) {
            (DWORD(g + .5) << 8) | DWORD(b + .5);
 }
 constexpr int snapPeak = 64;  // 25% on the large drag outline
-// Relative to the original at 720p, doubling height multiplies the
-// on-screen width by 1.5. The common atlas has a 1:1 viewport at 1440p.
-inline SIZE Viewport(int w, int h) {
-    double scale = std::pow(std::max(h, 1) / 1440., std::log2(1.5));
-    return {std::clamp<LONG>(std::lround(w / scale), 1, LONG(tw)),
-            std::clamp<LONG>(std::lround(h / scale), 1, LONG(th))};
-}
 bool Prepare(IWICImagingFactory* f, int peak) {
     constexpr int size = side * 2 + 1;
     static_assert(size == tile);
@@ -1660,8 +1658,7 @@ bool Load(int peak = snapPeak) {
     return ok;
 }
 }  // namespace Aero
-// Read display metadata at initialization or settings changes, never in a
-// frame.
+// Refresh the display cache at Snap startup and at each drag or hover.
 namespace Aero {
 enum class Mode { Automatic, Adaptive, Manual };
 struct Display {
@@ -1737,23 +1734,32 @@ double Estimate(int w, int h, UINT dpi) {
                                         : 31.5;
     return inches / std::pow(std::max(96u, dpi) / 96., .35);
 }
+// Both renderers use this ratio of screen pixels to reflection pixels.
+// Only Snap needs to fit the result into a fixed-size bitmap.
+double BandScale(int w,
+                 int h,
+                 Mode mode,
+                 int percent,
+                 double inches,
+                 UINT dpi) {
+    if (mode == Mode::Adaptive)
+        // Doubling display height makes a band 1.5 times as wide.
+        return std::pow(std::max(h, 1) / 1440., std::log2(1.5));
+    if (mode == Mode::Manual)
+        return (w / 1920.) * (std::clamp(percent, 60, 200) / 100.);
+    double diagonal = inches > 0 ? inches : Estimate(w, h, dpi);
+    return std::hypot(double(w), double(h)) / std::hypot(1920., 1080.) *
+           std::sqrt(15.6 / diagonal);
+}
 SIZE ScaledViewport(int w,
                     int h,
                     Mode mode,
                     int percent,
                     double inches,
                     UINT dpi) {
-    if (mode == Mode::Adaptive)
-        return Viewport(w, h);
-    // At 100% a band has its original screen-relative width. Automatic
-    // multiplies physical width by sqrt(diagonal / reference diagonal).
-    const double diagonal = inches > 0 ? inches : Estimate(w, h, dpi);
-    double scale =
-        mode == Mode::Manual
-            ? (w / 1920.) * (std::clamp(percent, 60, 200) / 100.)
-            : (std::hypot(double(w), double(h)) / std::hypot(1920., 1080.)) *
-                  std::sqrt(15.6 / diagonal);
-    scale = std::max({scale, double(w) / tw, double(h) / th});
+    double scale = BandScale(w, h, mode, percent, inches, dpi);
+    if (mode != Mode::Adaptive)
+        scale = std::max({scale, double(w) / tw, double(h) / th});
     return {std::clamp<LONG>(std::lround(w / scale), 1, LONG(tw)),
             std::clamp<LONG>(std::lround(h / scale), 1, LONG(th))};
 }
@@ -1797,16 +1803,16 @@ Options RefreshDisplays() {
     ReleaseSRWLockExclusive(&configLock);
     return next;
 }
-SIZE SelectView(RECT r, int& x, int& y, int& w, int& h) {
-    AcquireSRWLockShared(&configLock);
-    Mode mode = options.mode;
-    int percent = options.percent;
+// Use the display containing the largest part of the target. The default
+// Display supplies 96 DPI when no monitor intersects the rectangle.
+Display DisplayForRect(const Options& config, const RECT& r) {
     Display selected{};
-    LONGLONG best = -1;
-    for (int i = 0; i < options.used; i++) {
-        auto& d = options.displays[i];
+    LONGLONG best = 0;
+    for (int i = 0; i < config.used; ++i) {
+        const auto& d = config.displays[i];
         RECT overlap{};
-        IntersectRect(&overlap, &d.area, &r);
+        if (!IntersectRect(&overlap, &d.area, &r))
+            continue;
         auto area = LONGLONG(overlap.right - overlap.left) *
                     (overlap.bottom - overlap.top);
         if (area > best) {
@@ -1814,9 +1820,25 @@ SIZE SelectView(RECT r, int& x, int& y, int& w, int& h) {
             selected = d;
         }
     }
+    return selected;
+}
+double FrameScale(const Options& config, const RECT& r) {
+    return DisplayForRect(config, r).dpi / double(USER_DEFAULT_SCREEN_DPI);
+}
+double SnapFrameScale(const RECT& target) {
+    AcquireSRWLockShared(&configLock);
+    double scale = FrameScale(options, target);
+    ReleaseSRWLockShared(&configLock);
+    return scale;
+}
+SIZE SelectView(RECT r, int& x, int& y, int& w, int& h) {
+    AcquireSRWLockShared(&configLock);
+    Mode mode = options.mode;
+    int percent = options.percent;
+    Display selected = DisplayForRect(options, r);
     bool multi = options.used > 1;
     ReleaseSRWLockShared(&configLock);
-    if (mode != Mode::Adaptive && multi && best > 0) {
+    if (multi && !IsRectEmpty(&selected.area)) {
         x = selected.area.left;
         y = selected.area.top;
         w = selected.area.right - x;
@@ -1963,7 +1985,6 @@ using SetVisualOffset = void (*)(void*, const POINT*);
 using EnableBorder = HRESULT (*)(void*, bool);
 using GetWindowFramePart = void* (*)(void*, unsigned int);
 using MonitorDpiFromPoint = unsigned int (*)(POINT);
-using GetDisplayDpiScale = HRESULT (*)(void*, HMONITOR, float*);
 using GetRootVisualForDesktop = void* (*)(void*, std::uint64_t);
 using FindWindowDataByHwnd = void* (*)(void*, HWND);
 using SetBorderContent = HRESULT (*)(void*, void*);
@@ -2169,6 +2190,7 @@ struct AtlasState {
     void* owner{};
     void* border{};
     AtlasMargins frameInsets{};
+    double scale{};
     bool attached{};
 };
 AtlasState g_Atlas;
@@ -2273,7 +2295,6 @@ SetVisualOffset g_SetVisualOffset;
 EnableBorder g_EnableBorder;
 GetWindowFramePart g_GetWindowFramePart;
 MonitorDpiFromPoint g_MonitorDpiFromPoint;
-GetDisplayDpiScale g_GetDisplayDpiScale;
 GetRootVisualForDesktop g_GetRootVisualForDesktop;
 FindWindowDataByHwnd g_FindWindowDataByHwnd;
 SetBorderContent g_SetBorderContent;
@@ -2284,7 +2305,6 @@ GetGlobalTime g_GetGlobalTime;
 // validation.
 CRITICAL_SECTION* g_DwmLock;
 void** g_WindowFramesStorage{};
-void** g_DesktopManagerStorage{};
 void* g_WindowBorderVtable{};
 LARGE_INTEGER g_PerformanceFrequency{};
 std::atomic<bool> g_Closing{false};
@@ -2369,22 +2389,6 @@ bool WindowAnimationEnabled() {
         return enabled != FALSE;
     }
     return true;
-}
-
-float DisplayScale() {
-    void* desktopManager =
-        g_DesktopManagerStorage ? *g_DesktopManagerStorage : nullptr;
-    if (!desktopManager)
-        return 1.0f;
-    if (!UsesLegacyVisualApi()) {
-        float scale = 1.0f;
-        if (SUCCEEDED(g_GetDisplayDpiScale(desktopManager, nullptr, &scale)) &&
-            scale > 0.0f)
-            return scale;
-        return 1.0f;
-    }
-    UINT dpi = GetDpiForSystem();
-    return dpi ? static_cast<float>(dpi) / USER_DEFAULT_SCREEN_DPI : 1.0f;
 }
 
 double SheetOpacity(const void* sheet) {
@@ -2869,12 +2873,17 @@ bool UpdateAtlasGeometry(void* list, void* owner, void* sheet, double opacity) {
     return true;
 }
 
-bool EnsureAtlas(void* list, void* owner, void* sheet, double opacity) {
+bool EnsureAtlas(void* list,
+                 void* owner,
+                 void* sheet,
+                 double opacity,
+                 double scale) {
     void* border =
         g_Atlas.sheet == sheet ? g_Atlas.border : FindSheetBorder(sheet);
     if (!border)
         return false;
-    if (g_Atlas.visual && g_Atlas.sheet == sheet) {
+    // A sheet can be reused for a new target on a different DPI monitor.
+    if (g_Atlas.visual && g_Atlas.sheet == sheet && g_Atlas.scale == scale) {
         g_SetBorderContent(border, nullptr);
         g_EnableBorder(border, false);
         UpdateAtlasGeometry(list, owner, sheet, opacity);
@@ -2892,7 +2901,6 @@ bool EnsureAtlas(void* list, void* owner, void* sheet, double opacity) {
                       : nullptr;
     AtlasSizes sizes{};
     AtlasSources sources{};
-    const double scale = DisplayScale();
     for (unsigned int i = 0; i < g_AtlasPartCount; ++i) {
         sources[i] = frame ? g_GetWindowFramePart(frame, i + 9) : nullptr;
         if (sources[i]) {
@@ -2907,7 +2915,7 @@ bool EnsureAtlas(void* list, void* owner, void* sheet, double opacity) {
     AtlasSources custom{};
     void* parent{};
     const int edge = Aero::side;
-    const int side = int(std::round(edge * std::clamp(scale, 1., 4.)));
+    const int side = int(std::round(edge * scale));
     bool ready =
         SUCCEEDED(Aero::makeSource(Aero::atlas, nullptr, &parent)) && parent;
     constexpr int cols[]{0, 1, 2, 0, 2, 0, 1, 2, 1},
@@ -3007,6 +3015,7 @@ bool EnsureAtlas(void* list, void* owner, void* sheet, double opacity) {
     g_Atlas.fill = fill;
     g_Atlas.visual = visual;
     g_Atlas.sheet = sheet;
+    g_Atlas.scale = scale;
     g_Atlas.list = list;
     g_Atlas.owner = owner;
     g_Atlas.border = border;
@@ -3412,7 +3421,8 @@ void AnimateSheet(void* list,
         g_SnapRect = g_Animation.displayed;
         g_SnapRectValid = true;
     }
-    bool atlasReady = EnsureAtlas(list, owner, sheet, opacity);
+    bool atlasReady = EnsureAtlas(list, owner, sheet, opacity,
+                                  Aero::SnapFrameScale(notification->target));
 
     if (initial)
         g_Animation = {};
@@ -3604,7 +3614,8 @@ HRESULT UpdateTransitionHookProc(void* sheet) {
             } else {
                 double opacity = ApplyWin10Animation(sheet);
                 if (g_Atlas.visual && g_Atlas.sheet == sheet)
-                    EnsureAtlas(nullptr, nullptr, sheet, opacity);
+                    EnsureAtlas(nullptr, nullptr, sheet, opacity,
+                                g_Atlas.scale);
 
                 UpdateRipple(sheet);
             }
@@ -3645,9 +3656,8 @@ bool ProfileSymbolsResolved() {
             return false;
         }
     } else if (!g_GetGlobalTime || !g_IsWindowAnimationEnabled ||
-               !g_GetDisplayDpiScale || !g_CreateContainerVisual ||
-               !g_AddChild || !g_InsertChildBefore || !g_InsertChildAfter ||
-               !g_SetSize) {
+               !g_CreateContainerVisual || !g_AddChild ||
+               !g_InsertChildBefore || !g_InsertChildAfter || !g_SetSize) {
         return false;
     }
     if (g_Profile->useRelatedReferenceVisual && !g_FindWindowDataByHwnd)
@@ -3781,9 +3791,6 @@ static const WindhawkUtils::SYMBOL_HOOK uDWMhooks[]{
     {{L"private: static class DynArray<struct CTopLevelWindow::WindowFrame "
       L"*,0> CTopLevelWindow::s_rgpwfWindowFrames"},
      &g_WindowFramesStorage},
-    {{L"private: static class CDesktopManager * "
-      L"CDesktopManager::s_pDesktopManagerInstance"},
-     &g_DesktopManagerStorage},
     {{L"const CWindowBorder::`vftable'"}, &g_WindowBorderVtable},
     // 26XXX+ has this
     {{L"public: static bool __cdecl "
@@ -3843,12 +3850,6 @@ static const WindhawkUtils::SYMBOL_HOOK uDWMhooks[]{
     {{L"public: void __cdecl CAtlasedImage::SetHiddenMargins(struct "
       L"TMILFlagsEnum<enum AtlasHiddenMargins::FlagsEnum>)"},
      &g_SetHiddenMargins,
-     nullptr,
-     true},
-    // 26XXX+ has it
-    {{L"public: long __cdecl CDesktopManager::GetDisplayDPIScale(struct "
-      L"HMONITOR__ *,float *)"},
-     &g_GetDisplayDpiScale,
      nullptr,
      true},
     // 26XXX+ has it
@@ -4023,11 +4024,7 @@ BOOL CALLBACK Collect(HWND w, LPARAM context) {
                                      sizeof(r))) ||
         !IntersectRect(&clip, &r, &scene.bounds))
         return TRUE;
-    double scale = 1.;
-    auto monitor = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
-    for (int i = 0; i < scene.monitors.used; ++i)
-        if (scene.monitors.displays[i].monitor == monitor)
-            scale = scene.monitors.displays[i].dpi / 96.;
+    const double scale = Aero::FrameScale(scene.monitors, r);
     if (r.right - r.left < 48 * scale || r.bottom - r.top < 48 * scale)
         return TRUE;
     scene.sheets.push_back({r, scale});
@@ -4057,13 +4054,8 @@ void Paint(Scene& scene,
         if (!IntersectRect(&a, &scene.bounds, &d.area))
             continue;
         int w = d.area.right - d.area.left, h = d.area.bottom - d.area.top;
-        double inches = d.inches > 0 ? d.inches : Aero::Estimate(w, h, d.dpi);
-        double scale = std::hypot(w, h) / std::hypot(1920., 1080.) *
-                       std::sqrt(15.6 / inches);
-        if (monitors.mode == Aero::Mode::Manual)
-            scale = (w / 1920.) * (monitors.percent / 100.);
-        else if (monitors.mode == Aero::Mode::Adaptive)
-            scale = std::pow(std::max(h, 1) / 1440., std::log2(1.5));
+        double scale = Aero::BandScale(w, h, monitors.mode, monitors.percent,
+                                       d.inches, d.dpi);
         double step = 802. / (1920 * scale);
         if (peak && Aero::ramp) {
             std::array<Span, 128> spans;
