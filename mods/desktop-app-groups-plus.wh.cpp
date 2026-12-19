@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.2
+// @version         1.0.3
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -2432,6 +2432,7 @@ void LoadSettings() {
 // one thread (the worker) and read them on another (the desktop's).
 std::atomic<HWND> g_desktopList{nullptr};
 std::atomic<HWND> g_desktopDefView{nullptr};
+std::atomic<HWND> g_desktopHost{nullptr};  // DefView's top-level parent (Progman/WorkerW).
 
 // The search can end three ways: found it, "not yet" (try again shortly), or
 // "never" (this explorer.exe doesn't own the desktop, so stop looking).
@@ -3735,6 +3736,7 @@ std::vector<std::wstring> FindAllGroups(const std::wstring& groupsRoot);
 void RequestGroupCheck(const std::wstring& folderPath);
 void RequestTilesSync();
 void SaveNewGroupTilePosition(const std::wstring& folderPath, const RECT& oldIconRect);
+bool ReadTileCenter(const std::wstring& folderPath, POINT* center);
 
 void ApplyDesktopIconPresetIfChanged() {
     int preset = std::clamp(g_settings.desktopIconSize, 0, 2);
@@ -3776,10 +3778,68 @@ struct GroupEntry {
     bool isFolder = false;
     ULONGLONG size = 0;    // In bytes, for files.
     size_t position = 0;   // Its place in the saved order (used for sorting).
+    ULONGLONG iconStamp = 0;  // Changes when the app's displayed icon source changes.
 };
 
 std::wstring FileNameOf(const std::wstring& path) {
     return path.substr(path.find_last_of(L'\\') + 1);
+}
+
+// A cheap stamp of a file's contents/metadata for icon cache invalidation:
+// its last write time mixed with its size. 0 if the file can't be read.
+ULONGLONG FileWriteStamp(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
+        return 0;
+    }
+    ULONGLONG write = ((ULONGLONG)data.ftLastWriteTime.dwHighDateTime << 32) |
+                      data.ftLastWriteTime.dwLowDateTime;
+    ULONGLONG size = ((ULONGLONG)data.nFileSizeHigh << 32) | data.nFileSizeLow;
+    return write ^ (size * 0x9E3779B97F4A7C15ULL);
+}
+
+ULONGLONG CombineStamp(ULONGLONG seed, ULONGLONG value) {
+    return seed ^ (value + 0x9E3779B97F4A7C15ULL + (seed << 6) + (seed >> 2));
+}
+
+// What determines the icon Explorer shows for a group entry: the file itself,
+// plus for shortcuts the target (whose icon an app update can change) and any
+// custom icon file. If this changes, a cached tile picture is rebuilt.
+ULONGLONG EntryIconStamp(const std::wstring& path, bool isFolder,
+                         const WIN32_FIND_DATAW& found) {
+    ULONGLONG write = ((ULONGLONG)found.ftLastWriteTime.dwHighDateTime << 32) |
+                      found.ftLastWriteTime.dwLowDateTime;
+    ULONGLONG size = ((ULONGLONG)found.nFileSizeHigh << 32) | found.nFileSizeLow;
+    ULONGLONG stamp = write ^ (size * 0x9E3779B97F4A7C15ULL);
+    if (isFolder) {
+        return stamp;
+    }
+    if (path.size() < 4 || _wcsicmp(path.c_str() + path.size() - 4, L".lnk") != 0) {
+        return stamp;
+    }
+    ComPtr<IShellLinkW> link;
+    ComPtr<IPersistFile> persist;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_PPV_ARGS(&link))) &&
+        SUCCEEDED(link.As(&persist)) &&
+        SUCCEEDED(persist->Load(path.c_str(), STGM_READ))) {
+        WCHAR target[MAX_PATH] = L"";
+        if (SUCCEEDED(link->GetPath(target, ARRAYSIZE(target), nullptr, 0)) && target[0]) {
+            stamp = CombineStamp(stamp, FileWriteStamp(target));
+        }
+        WCHAR iconPath[MAX_PATH] = L"";
+        int iconIndex = 0;
+        if (SUCCEEDED(link->GetIconLocation(iconPath, ARRAYSIZE(iconPath), &iconIndex)) &&
+            iconPath[0]) {
+            std::wstring resolved = iconPath;
+            if (PathIsRelativeW(resolved.c_str())) {
+                resolved = path.substr(0, path.find_last_of(L'\\') + 1) + resolved;
+            }
+            stamp = CombineStamp(stamp, FileWriteStamp(resolved));
+            stamp = CombineStamp(stamp, (ULONGLONG)(DWORD)iconIndex);
+        }
+    }
+    return stamp;
 }
 
 // Lists what's in a group, in the order you arranged them in the popup.
@@ -3811,6 +3871,7 @@ std::vector<GroupEntry> ListGroupFiles(const std::wstring& folderPath) {
         entry.name = fileName;
         entry.isFolder = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
         entry.size = ((ULONGLONG)found.nFileSizeHigh << 32) | found.nFileSizeLow;
+        entry.iconStamp = EntryIconStamp(entry.path, entry.isFolder, found);
 
         ComPtr<IShellItem> shellItem;
         PWSTR displayName = nullptr;
@@ -4781,18 +4842,38 @@ std::wstring GetDesktopFolderPath() {
 // folder so Explorer doesn't draw its own icon for them: the mod draws each
 // group as its own tile on the desktop instead (see "Group tiles").
 std::wstring GetGroupsRootPath() {
-    PWSTR localAppData = nullptr;
-    std::wstring root;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &localAppData))) {
-        root = localAppData;
-    }
-    CoTaskMemFree(localAppData);
-    if (root.empty()) {
-        return root;
-    }
-    root += L"\\DesktopAppGroups\\Groups";
-    SHCreateDirectoryExW(nullptr, root.c_str(), nullptr);
+    // The path is resolved once per process; this is called for every group
+    // value lookup, so it must stay cheap.
+    static std::once_flag once;
+    static std::wstring root;
+    std::call_once(once, []() {
+        PWSTR localAppData = nullptr;
+        std::wstring path;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &localAppData))) {
+            path = localAppData;
+        }
+        CoTaskMemFree(localAppData);
+        if (path.empty()) {
+            return;
+        }
+        path += L"\\DesktopAppGroups\\Groups";
+        root = std::move(path);
+    });
     return root;
+}
+
+// Creates the groups root when it's needed (when a group is created or the
+// watcher starts), rather than on every path lookup.
+bool EnsureGroupsRootExists() {
+    std::wstring root = GetGroupsRootPath();
+    if (root.empty()) {
+        return false;
+    }
+    if (GetFileAttributesW(root.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return true;
+    }
+    SHCreateDirectoryExW(nullptr, root.c_str(), nullptr);
+    return GetFileAttributesW(root.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 // Lists the names of all folders on the desktop (groups or not).
@@ -4887,7 +4968,7 @@ void RequestGroupCheck(const std::wstring& folderPath);  // In section 7.
 
 bool CreateGroup(const std::vector<DesktopItem>& items, std::wstring* groupPathOut) {
     std::wstring groupsRoot = GetGroupsRootPath();
-    if (groupsRoot.empty()) {
+    if (groupsRoot.empty() || !EnsureGroupsRootExists()) {
         Wh_Log(L"Couldn't find where to keep groups");
         return false;
     }
@@ -5081,9 +5162,23 @@ void DissolveGroup(const std::wstring& folderPath,
         return;
     }
 
-    // Remember where the group is, so its last app can go there.
+    // Remember where the group is, so its last app can go there. Groups live
+    // in the groups root, not on the Desktop, so first use the saved tile
+    // position: aim a desktop icon cell at the centre of where the tile was.
     POINT groupPosition = {};
-    bool knowPosition = AskDesktopForPosition(folderPath, &groupPosition);
+    bool knowPosition = false;
+    POINT tileCenter;
+    if (ReadTileCenter(folderPath, &tileCenter)) {
+        UINT dpi = 96, dpiY = 96;
+        GetDpiForMonitor(MonitorFromPoint(tileCenter, MONITOR_DEFAULTTONEAREST),
+                         MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+        int cellW = MulDiv(76, (int)dpi, 96);
+        int cellH = MulDiv(100, (int)dpi, 96);
+        groupPosition = {tileCenter.x - cellW / 2, tileCenter.y - cellH / 2};
+        knowPosition = true;
+    } else {
+        knowPosition = AskDesktopForPosition(folderPath, &groupPosition);
+    }
 
     // Hide the group first and tell Explorer right away, so
     // it disappears from the desktop the moment removal starts, instead of
@@ -5214,7 +5309,7 @@ DWORD WINAPI GroupWatcherThread(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     std::wstring groupsRoot = GetGroupsRootPath();
-    if (groupsRoot.empty()) {
+    if (groupsRoot.empty() || !EnsureGroupsRootExists()) {
         Wh_Log(L"Group watcher: couldn't find the groups folder");
         CoUninitialize();
         return 0;
@@ -9366,6 +9461,28 @@ bool ReadTilePosition(const std::wstring& folderPath, POINT* point) {
     return true;
 }
 
+// The centre of a tile's picture, worked out from its saved TilePos and the
+// group's tile settings. Used when a group is dissolved so its last app can
+// go back where the tile was. False if there's no saved position.
+bool ReadTileCenter(const std::wstring& folderPath, POINT* center) {
+    POINT pos;
+    if (!ReadTilePosition(folderPath, &pos)) {
+        return false;
+    }
+    TileSettings s = ReadTileSettings(folderPath);
+    POINT probe = {pos.x + 24, pos.y + 24};
+    UINT dpi = 96, dpiY = 96;
+    GetDpiForMonitor(MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST),
+                     MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+    int tileW = 0, tileH = 0, width = 0, height = 0;
+    if (!ComputeTileMetrics(s, (int)dpi, &tileW, &tileH, &width, &height)) {
+        return false;
+    }
+    center->x = pos.x + width / 2;
+    center->y = pos.y + tileH / 2;
+    return true;
+}
+
 // Keeps a tile's whole working area on the monitor it's on.
 void ClampTilePosition(const RECT& rect, int* x, int* y) {
     POINT center = {(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
@@ -9388,14 +9505,13 @@ void ClampTilePosition(const RECT& rect, int* x, int* y) {
 // normal desktop icons.
 void SnapTilePosition(GroupTile* tile, int* x, int* y) {
     if (tile->snapToGrid) {
-        const UINT kLvmGetItemSpacing = 0x1000 + 51;  // LVM_GETITEMSPACING
         int cellW = MulDiv(76, tile->dpi, 96);
         int cellH = MulDiv(100, tile->dpi, 96);
         HWND list = g_desktopList;
         POINT origin = {0, 0};
         if (list && IsWindow(list)) {
             DWORD spacing =
-                (DWORD)(UINT_PTR)SendMessageW(list, kLvmGetItemSpacing, FALSE, 0);
+                (DWORD)(UINT_PTR)SendMessageW(list, LVM_GETITEMSPACING, FALSE, 0);
             int cx = LOWORD(spacing), cy = HIWORD(spacing);
             if (cx >= 16 && cy >= 16) {
                 cellW = cx;
@@ -9741,7 +9857,8 @@ bool SameGroupEntries(const std::vector<GroupEntry>& a, const std::vector<GroupE
     }
     for (size_t i = 0; i < a.size(); i++) {
         if (a[i].path != b[i].path || a[i].name != b[i].name ||
-            a[i].isFolder != b[i].isFolder || a[i].size != b[i].size) {
+            a[i].isFolder != b[i].isFolder || a[i].size != b[i].size ||
+            a[i].iconStamp != b[i].iconStamp) {
             return false;
         }
     }
@@ -10371,6 +10488,9 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                 }
                 SaveTilePosition(tile, x, y);
+                // Moving to a monitor with a different scale updates the
+                // tile's DPI, size and font in the next sync.
+                RequestTilesSync();
                 POINT cursor;
                 GetCursorPos(&cursor);
                 RECT placed = {x, y, x + tile->width, y + tile->height};
@@ -10477,6 +10597,14 @@ void DestroyAllTiles() {
     DestroyGuideWindow();
 }
 
+// True when Explorer's "Show desktop icons" option is off. Tiles follow it:
+// they hide with the desktop icons and come back when the icons are shown.
+bool AreDesktopIconsHidden() {
+    SHELLSTATE state = {};
+    SHGetSetSettings(&state, SSF_HIDEICONS, FALSE);
+    return state.fHideIcons != 0;
+}
+
 GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
                       const TileSettings& settings, HWND defView) {
     if (g_stopping) {
@@ -10551,8 +10679,9 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
 
     POINT client = {x, y};
     MapWindowPoints(nullptr, defView, &client, 1);
+    DWORD style = WS_CHILD | (AreDesktopIconsHidden() ? 0 : WS_VISIBLE);
     HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, g_tileClassName.c_str(),
-                                 title.c_str(), WS_CHILD | WS_VISIBLE, client.x, client.y,
+                                 title.c_str(), style, client.x, client.y,
                                  width, height, defView, nullptr, g_module, tile);
     if (!hwnd) {
         Wh_Log(L"Couldn't create the tile for \"%s\" (error %u)", folderPath.c_str(),
@@ -10590,7 +10719,7 @@ void CreateEmptyDesktopGroup() {
         return;
     }
     std::wstring groupsRoot = GetGroupsRootPath();
-    if (groupsRoot.empty()) {
+    if (groupsRoot.empty() || !EnsureGroupsRootExists()) {
         return;
     }
     std::wstring groupPath;
@@ -10694,7 +10823,12 @@ void SyncGroupTiles() {
             continue;
         }
         int tint = GetGroupSetting(folderPath, kSettingTint);
-        bool geometryChanged = tile->title != name || tile->preset != s.preset ||
+        UINT dpi = 96, dpiY = 96;
+        POINT probe = {tile->rect.left + 24, tile->rect.top + 24};
+        HMONITOR monitor = MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST);
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
+        bool dpiChanged = !tile->dragging && (int)dpi != tile->dpi;
+        bool geometryChanged = dpiChanged || tile->title != name || tile->preset != s.preset ||
                                tile->shape != s.shape || tile->ratio != s.ratio ||
                                tile->showLabel != s.showLabel ||
                                tile->labelSize != s.labelSize ||
@@ -10734,11 +10868,7 @@ void SyncGroupTiles() {
             tile->ratio = s.ratio;
             tile->showLabel = s.showLabel;
 
-            POINT probe = {oldRect.left + 24, oldRect.top + 24};
-            HMONITOR monitor = MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST);
-            UINT dpi = 96, dpiY = 96;
-            GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpiY);
-            if ((int)dpi != tile->dpi || !tile->labelFont || labelFontChanged) {
+            if (dpiChanged || !tile->labelFont || labelFontChanged) {
                 if (tile->labelFont) {
                     DeleteObject(tile->labelFont);
                 }
@@ -10773,12 +10903,25 @@ void SyncGroupTiles() {
         RenderTile(tile);
     }
 
-    // Keep the tiles above the desktop's icon list (it's a sibling window).
+    // Keep the tiles above the desktop's icon list (it's a sibling window),
+    // and follow Explorer's "Show desktop icons" option.
+    bool iconsHidden = AreDesktopIconsHidden();
     for (GroupTile* tile : g_tiles) {
-        if (tile->hwnd) {
-            SetWindowPos(tile->hwnd, HWND_TOP, 0, 0, 0, 0,
-                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (!tile->hwnd) {
+            continue;
         }
+        bool visible = IsWindowVisible(tile->hwnd) != FALSE;
+        if (iconsHidden) {
+            if (visible) {
+                ShowWindow(tile->hwnd, SW_HIDE);
+            }
+            continue;
+        }
+        if (!visible) {
+            ShowWindow(tile->hwnd, SW_SHOWNA);
+        }
+        SetWindowPos(tile->hwnd, HWND_TOP, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
 
@@ -10926,8 +11069,23 @@ LRESULT CALLBACK DesktopListSubclassProc(HWND list, UINT message, WPARAM wParam,
             g_hoverIcon = index;  // Don't start again until it moves off.
         }
         return 0;
+    } else if (message == WM_SHOWWINDOW) {
+        // Explorer may hide/show the icon list when "Show desktop icons" is
+        // toggled; keep the tiles in step.
+        RequestTilesSync();
     }
     return DefSubclassProc(list, message, wParam, lParam);
+}
+
+// DefView is a child window, so it doesn't get broadcast messages like
+// WM_SETTINGCHANGE. Watch its top-level parent (Progman/WorkerW) for those.
+LRESULT CALLBACK DesktopHostSubclassProc(HWND window, UINT message, WPARAM wParam,
+                                          LPARAM lParam, DWORD_PTR) {
+    BusyScope busy;
+    if (message == WM_SETTINGCHANGE || message == WM_DISPLAYCHANGE) {
+        RequestTilesSync();
+    }
+    return DefSubclassProc(window, message, wParam, lParam);
 }
 
 LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
@@ -10971,6 +11129,12 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
     if (message == WM_TIMER && wParam == kPlacementTimer) {
         ProcessPlacements(window);
         return 0;
+    }
+
+    if (message == WM_SETTINGCHANGE) {
+        // "Show desktop icons" (ShellState), display scaling, theme, etc.:
+        // re-check tile visibility and DPI.
+        RequestTilesSync();
     }
 
     if (message == WM_NOTIFY) {
@@ -11037,15 +11201,17 @@ void RecoverUnfinishedGroup() {
 // still a group.)
 //
 // Windows can open a file by its ID (OpenFileById), which tells us whether a
-// folder with that ID still exists, wherever it is on the drive. To be safe,
-// this first checks that it works for the Desktop folder itself, and only
-// looks at groups on the same drive as the Desktop.
+// folder with that ID still exists, wherever it is on the drive. Our groups
+// live in the groups root (under LocalAppData), so this uses a handle to that
+// folder rather than the Desktop: it works even when the Desktop is on
+// another drive (for example, redirected to D:).
 void ForgetDeletedGroups() {
-    HANDLE desktop = OpenForInfo(GetDesktopFolderPath());
-    if (desktop == INVALID_HANDLE_VALUE) {
+    std::wstring groupsRoot = GetGroupsRootPath();
+    HANDLE groupFolder = groupsRoot.empty() ? INVALID_HANDLE_VALUE : OpenForInfo(groupsRoot);
+    if (groupFolder == INVALID_HANDLE_VALUE) {
         return;
     }
-    std::wstring desktopId = FileIdText(desktop);
+    std::wstring rootId = FileIdText(groupFolder);
 
     // Turns the hexadecimal digits back into an ID for OpenFileById.
     // (The parts are always in the same places: "V" + 16 digits + "F" + 32.)
@@ -11070,7 +11236,7 @@ void ForgetDeletedGroups() {
         if (!descriptorFor(id, &descriptor)) {
             return -1;
         }
-        HANDLE file = OpenFileById(desktop, &descriptor, FILE_READ_ATTRIBUTES,
+        HANDLE file = OpenFileById(groupFolder, &descriptor, FILE_READ_ATTRIBUTES,
                                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, FILE_FLAG_BACKUP_SEMANTICS);
         if (file != INVALID_HANDLE_VALUE) {
@@ -11082,8 +11248,8 @@ void ForgetDeletedGroups() {
     };
 
     std::vector<std::wstring> gone;
-    if (!desktopId.empty() && exists(desktopId) == 1) {
-        std::wstring drive = desktopId.substr(0, kDriveLength);
+    if (!rootId.empty() && exists(rootId) == 1) {
+        std::wstring volume = rootId.substr(0, kDriveLength);
         std::vector<std::wstring> ids;
         {
             std::lock_guard<std::mutex> lock(g_storageLock);
@@ -11092,12 +11258,12 @@ void ForgetDeletedGroups() {
             }
         }
         for (const std::wstring& id : ids) {
-            if (id.compare(0, drive.size(), drive) == 0 && exists(id) == 0) {
+            if (id.compare(0, volume.size(), volume) == 0 && exists(id) == 0) {
                 gone.push_back(id);
             }
         }
     }
-    CloseHandle(desktop);
+    CloseHandle(groupFolder);
 
     for (const std::wstring& id : gone) {
         ForgetStoredGroup(id);
@@ -11144,6 +11310,12 @@ DWORD WINAPI WorkerThread(LPVOID) {
                 if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
                         list, DesktopListSubclassProc, 0)) {
                     Wh_Log(L"Couldn't watch the desktop for hovering");
+                }
+                // DefView's top-level parent gets display/ShellState broadcasts.
+                HWND host = defView ? GetParent(defView) : nullptr;
+                if (host && WindhawkUtils::SetWindowSubclassFromAnyThread(
+                                host, DesktopHostSubclassProc, 0)) {
+                    g_desktopHost = host;
                 }
 
                 RequestTilesSync();
@@ -11288,6 +11460,11 @@ void Wh_ModUninit() {
     if (HWND list = g_desktopList) {
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(list, DesktopListSubclassProc);
         g_desktopList = nullptr;
+    }
+    HWND host = g_desktopHost;
+    g_desktopHost = nullptr;
+    if (host) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(host, DesktopHostSubclassProc);
     }
 
     // Close the popup if it's open. SendMessage runs this on the popup's own
