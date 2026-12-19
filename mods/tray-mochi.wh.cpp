@@ -164,7 +164,6 @@ specific apps (YouTube, code editors, music apps, Netflix popcorn, chat apps).
 #include <wchar.h>
 #include <wctype.h>
 
-#include <windhawk_utils.h>
 
 namespace {
 
@@ -512,52 +511,46 @@ static ModConfig LoadModConfig() {
     cfg.idleAntics = true;
     cfg.specialActions = true;
 
-    {
-        WindhawkUtils::StringSetting preset = WindhawkUtils::StringSetting::make(L"preset");
-        if (wcscmp(preset, L"matcha_sprout") == 0) cfg.presetId = 1;
-        else if (wcscmp(preset, L"sakura_puff") == 0) cfg.presetId = 2;
-        else if (wcscmp(preset, L"berry_bean") == 0) cfg.presetId = 3;
-        else if (wcscmp(preset, L"honey_butter") == 0) cfg.presetId = 4;
-        else if (wcscmp(preset, L"taro_boba") == 0) cfg.presetId = 5;
-        else if (wcscmp(preset, L"cloud_ghost") == 0) cfg.presetId = 6;
-        else if (wcscmp(preset, L"midnight_cat") == 0) cfg.presetId = 7;
-        else if (wcscmp(preset, L"peach_soda") == 0) cfg.presetId = 8;
-        else if (wcscmp(preset, L"mint_choco") == 0) cfg.presetId = 9;
-    }
+    PCWSTR preset = Wh_GetStringSetting(L"preset");
+    if (wcscmp(preset, L"matcha_sprout") == 0) cfg.presetId = 1;
+    else if (wcscmp(preset, L"sakura_puff") == 0) cfg.presetId = 2;
+    else if (wcscmp(preset, L"berry_bean") == 0) cfg.presetId = 3;
+    else if (wcscmp(preset, L"honey_butter") == 0) cfg.presetId = 4;
+    else if (wcscmp(preset, L"taro_boba") == 0) cfg.presetId = 5;
+    else if (wcscmp(preset, L"cloud_ghost") == 0) cfg.presetId = 6;
+    else if (wcscmp(preset, L"midnight_cat") == 0) cfg.presetId = 7;
+    else if (wcscmp(preset, L"peach_soda") == 0) cfg.presetId = 8;
+    else if (wcscmp(preset, L"mint_choco") == 0) cfg.presetId = 9;
+    Wh_FreeStringSetting(preset);
 
-    {
-        WindhawkUtils::StringSetting hat = WindhawkUtils::StringSetting::make(L"hat");
-        if (wcscmp(hat, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
-        else if (wcscmp(hat, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
-        else if (wcscmp(hat, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
-        else if (wcscmp(hat, L"crown") == 0) cfg.hat = HatStyle::Crown;
-        else if (wcscmp(hat, L"beret") == 0) cfg.hat = HatStyle::Beret;
-        else if (wcscmp(hat, L"top_hat") == 0) cfg.hat = HatStyle::TopHat;
-        else if (wcscmp(hat, L"cat_ears") == 0) cfg.hat = HatStyle::CatEars;
-        else if (wcscmp(hat, L"halo") == 0) cfg.hat = HatStyle::Halo;
-        else if (wcscmp(hat, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
-        else if (wcscmp(hat, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
-        else if (wcscmp(hat, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
-    }
+    PCWSTR hat = Wh_GetStringSetting(L"hat");
+    if (wcscmp(hat, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
+    else if (wcscmp(hat, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
+    else if (wcscmp(hat, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
+    else if (wcscmp(hat, L"crown") == 0) cfg.hat = HatStyle::Crown;
+    else if (wcscmp(hat, L"beret") == 0) cfg.hat = HatStyle::Beret;
+    else if (wcscmp(hat, L"top_hat") == 0) cfg.hat = HatStyle::TopHat;
+    else if (wcscmp(hat, L"cat_ears") == 0) cfg.hat = HatStyle::CatEars;
+    else if (wcscmp(hat, L"halo") == 0) cfg.hat = HatStyle::Halo;
+    else if (wcscmp(hat, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
+    else if (wcscmp(hat, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
+    else if (wcscmp(hat, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
+    Wh_FreeStringSetting(hat);
 
     cfg.useCustomColors = Wh_GetIntSetting(L"useCustomColors") != 0;
 
-    {
-        WindhawkUtils::StringSetting sBody = WindhawkUtils::StringSetting::make(L"bodyColorHex");
-        ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB);
-    }
-    {
-        WindhawkUtils::StringSetting sHat = WindhawkUtils::StringSetting::make(L"hatColorHex");
-        ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB);
-    }
-    {
-        WindhawkUtils::StringSetting sAcc = WindhawkUtils::StringSetting::make(L"accentColorHex");
-        ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB);
-    }
-    {
-        WindhawkUtils::StringSetting sEye = WindhawkUtils::StringSetting::make(L"eyeColorHex");
-        ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB);
-    }
+    PCWSTR sBody = Wh_GetStringSetting(L"bodyColorHex");
+    ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB);
+    Wh_FreeStringSetting(sBody);
+    PCWSTR sHat = Wh_GetStringSetting(L"hatColorHex");
+    ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB);
+    Wh_FreeStringSetting(sHat);
+    PCWSTR sAcc = Wh_GetStringSetting(L"accentColorHex");
+    ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB);
+    Wh_FreeStringSetting(sAcc);
+    PCWSTR sEye = Wh_GetStringSetting(L"eyeColorHex");
+    ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB);
+    Wh_FreeStringSetting(sEye);
 
     cfg.previewMode = Wh_GetIntSetting(L"previewMode") != 0;
 
@@ -566,11 +559,10 @@ static ModConfig LoadModConfig() {
     if (pct > 160) pct = 160;
     cfg.scalePercent = pct;
 
-    {
-        WindhawkUtils::StringSetting freq = WindhawkUtils::StringSetting::make(L"peekFrequency");
-        if (wcscmp(freq, L"shy") == 0) cfg.freqMode = 0;
-        else if (wcscmp(freq, L"clingy") == 0) cfg.freqMode = 2;
-    }
+    PCWSTR freq = Wh_GetStringSetting(L"peekFrequency");
+    if (wcscmp(freq, L"shy") == 0) cfg.freqMode = 0;
+    else if (wcscmp(freq, L"clingy") == 0) cfg.freqMode = 2;
+    Wh_FreeStringSetting(freq);
 
     cfg.stayUp = Wh_GetIntSetting(L"stayUp") != 0;
     cfg.panicOnCursor = Wh_GetIntSetting(L"panicOnCursor") != 0;
@@ -2165,15 +2157,11 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     hatBoost = 1.0f;
                     if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 26.0f, 130.0f);
                     switch (curCfg.hat) {
-                        case HatStyle:
-                            :PartyHat:  if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 36.0f, 170.0f);
-                            break;
+                        case HatStyle::PartyHat:  if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 36.0f, 170.0f); break;
                         case HatStyle::Halo:      wakeTimer = 0.65f; break;
                         case HatStyle::Propeller: propPhase += 6.0f; break;
                         case HatStyle::Wizard:    sqX = 1.15f; sqY = 0.85f; break;
-                        case HatStyle:
-                            :Sakura:    if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 30.0f, 90.0f);
-                            break;
+                        case HatStyle::Sakura:    if (curCfg.sparkles) SpawnParticle(parts, kParticleCount, kCxBase, bodyY - 30.0f, 90.0f); break;
                         default: break;
                     }
                     switch (curCfg.presetId) {
