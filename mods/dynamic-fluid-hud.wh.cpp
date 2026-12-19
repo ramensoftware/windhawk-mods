@@ -36,6 +36,16 @@ the colored slider bar as you drag it.
   Yellow-Gold starting at 80% volume, and Crimson when Muted.
 - **Real Optical Edge Refraction + RGB Dispersion**: Live desktop capture via
   `WDA_EXCLUDEFROMCAPTURE` + real-time SDF convex lens refraction.
+
+### Notes
+- **Native OSD Suppression**: Enabling *Hide Default Windows OSD* hides the stock
+  volume/brightness flyout (including elements that share the Windows 10 flyout,
+  such as media controls).
+- **Brightness Control**: Uses `\\.\LCD` IOCTLs, which apply to built-in laptop/internal
+  displays.
+- **Screenshots & Recording**: Excluded from screen capture by default for live
+  refraction; enable *Allow Screenshots & Recording* in Settings to capture the HUD
+  in OBS, Snipping Tool, or Game Bar.
 */
 // ==/WindhawkModReadme==
 
@@ -93,13 +103,16 @@ the colored slider bar as you drag it.
 #include <winioctl.h>
 #include <mmsystem.h>
 
+#include <windhawk_utils.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cwctype>
+#include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace {
@@ -194,13 +207,19 @@ struct Spring {
 std::atomic<bool> g_hideNativeOsd{true};
 std::atomic<bool> g_shuttingDown{false};
 std::atomic<HWND> g_hHudWnd{nullptr};
-std::thread g_hudThread;
+std::atomic<HWND> g_confirmedWin11Osd{nullptr};
+HANDLE g_hHudThread  = nullptr;
+HANDLE g_hReadyEvent = nullptr;
 
-using ShowWindow_t   = BOOL(WINAPI*)(HWND hWnd, int nCmdShow);
-using SetWindowPos_t = BOOL(WINAPI*)(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags);
+decltype(&ShowWindow)   ShowWindow_Original   = nullptr;
+decltype(&SetWindowPos) SetWindowPos_Original = nullptr;
 
-ShowWindow_t   ShowWindow_Original   = nullptr;
-SetWindowPos_t SetWindowPos_Original = nullptr;
+struct ScopeExitEvent {
+    HANDLE hEvent;
+    ~ScopeExitEvent() {
+        if (hEvent) SetEvent(hEvent);
+    }
+};
 
 // ============================================================================
 // Math & Color Helpers
@@ -288,35 +307,150 @@ void AddRoundedRectPath(Gdiplus::GraphicsPath& path, float x, float y, float w, 
 }
 
 // ============================================================================
+// Dynamic DPI & Thread Description Helpers
+// ============================================================================
+
+float GetWindowDpiScale(HWND hWnd) {
+    using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+    static auto fn = reinterpret_cast<GetDpiForWindowFn>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
+    if (fn && hWnd) {
+        UINT dpi = fn(hWnd);
+        if (dpi >= 72 && dpi <= 480) {
+            return static_cast<float>(dpi) / 96.0f;
+        }
+    }
+    return 1.0f;
+}
+
+float GetMonitorDpiScale(HMONITOR hMon) {
+    if (!hMon) return 1.0f;
+    using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static HMODULE hShcore = LoadLibraryW(L"shcore.dll");
+    static auto fn = hShcore
+        ? reinterpret_cast<GetDpiForMonitorFn>(GetProcAddress(hShcore, "GetDpiForMonitor"))
+        : nullptr;
+    if (fn) {
+        UINT dpiX = 96, dpiY = 96;
+        // MDT_EFFECTIVE_DPI == 0
+        if (SUCCEEDED(fn(hMon, 0, &dpiX, &dpiY)) && dpiX >= 72 && dpiX <= 480) {
+            return static_cast<float>(dpiX) / 96.0f;
+        }
+    }
+    return 1.0f;
+}
+
+bool ContainsCaseInsensitive(const wchar_t* haystack, const wchar_t* needle) {
+    if (!haystack || !needle || !*needle) return false;
+    size_t nLen = wcslen(needle);
+    for (const wchar_t* p = haystack; *p; ++p) {
+        size_t i = 0;
+        while (i < nLen && p[i] && std::towlower(p[i]) == std::towlower(needle[i])) {
+            ++i;
+        }
+        if (i == nLen) return true;
+    }
+    return false;
+}
+
+bool IsKnownNonOsdFlyout(HWND hWnd) {
+    using GetThreadDescriptionFn = HRESULT(WINAPI*)(HANDLE, PWSTR*);
+    static auto fn = reinterpret_cast<GetThreadDescriptionFn>(
+        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetThreadDescription"));
+    if (!fn) return false;
+
+    DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
+    if (!tid) return false;
+
+    HANDLE hThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
+    if (!hThread) return false;
+
+    PWSTR desc = nullptr;
+    bool nonOsd = false;
+    if (SUCCEEDED(fn(hThread, &desc)) && desc) {
+        static constexpr const wchar_t* kExcluded[] = {
+            L"Snap", L"TaskView", L"VirtualDesktop", L"Multitasking",
+            L"AltTab", L"StartMenu", L"Search", L"Notification",
+            L"Widgets", L"Copilot", L"ActionCenter", L"QuickSettings",
+            L"JumpList", L"Taskbar"
+        };
+        for (const wchar_t* kw : kExcluded) {
+            if (ContainsCaseInsensitive(desc, kw)) {
+                nonOsd = true;
+                break;
+            }
+        }
+        LocalFree(desc);
+    }
+    CloseHandle(hThread);
+    return nonOsd;
+}
+
+// ============================================================================
 // Native Windows 10 & 11 OSD Suppression Hooks
 // ============================================================================
 
-bool IsNativeOsdWindow(HWND hWnd) {
+bool IsNativeOsdWindow(HWND hWnd, int overrideW = -1, int overrideH = -1,
+                       int overrideX = 0, int overrideY = 0, bool hasOverridePos = false) {
     if (!hWnd || hWnd == g_hHudWnd.load()) return false;
 
     wchar_t cls[64] = {};
     if (GetClassNameW(hWnd, cls, 64) == 0) return false;
 
+    RECT rc{};
+    if (!GetWindowRect(hWnd, &rc)) return false;
+
+    int w = (overrideW > 0) ? overrideW : (rc.right - rc.left);
+    int h = (overrideH > 0) ? overrideH : (rc.bottom - rc.top);
+    int x = hasOverridePos ? overrideX : rc.left;
+    int y = hasOverridePos ? overrideY : rc.top;
+
+    const float dpiScale = GetWindowDpiScale(hWnd);
+    const float logicalW = static_cast<float>(w) / dpiScale;
+    const float logicalH = static_cast<float>(h) / dpiScale;
+
     if (wcscmp(cls, L"NativeHWNDHost") == 0) {
         if (GetWindowTextLengthW(hWnd) == 0 &&
             FindWindowExW(hWnd, nullptr, L"DirectUIHWND", nullptr) != nullptr) {
-            RECT rc{};
-            if (GetWindowRect(hWnd, &rc)) {
-                int w = rc.right - rc.left;
-                int h = rc.bottom - rc.top;
-                if (w > 0 && w <= 460 && h > 0 && h <= 240) return true;
+            // Covers Win10 volume/brightness flyout (including media controls) across all DPIs
+            if (logicalW > 0.0f && logicalW <= 700.0f &&
+                logicalH > 0.0f && logicalH <= 260.0f) {
+                return true;
             }
         }
     }
 
     if (wcscmp(cls, L"XamlExplorerHostIslandWindow") == 0) {
+        if (hWnd == g_confirmedWin11Osd.load()) {
+            return true;
+        }
+
         LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
         if ((exStyle & WS_EX_TOPMOST) && (exStyle & WS_EX_NOACTIVATE)) {
-            RECT rc{};
-            if (GetWindowRect(hWnd, &rc)) {
-                int w = rc.right - rc.left;
-                int h = rc.bottom - rc.top;
-                if (w >= 100 && w <= 480 && h >= 32 && h <= 160) return true;
+            if (IsKnownNonOsdFlyout(hWnd)) {
+                return false;
+            }
+
+            // Win11 native volume/brightness pill is compact (~200x52 logical px)
+            // and sits in the lower half of the monitor, never at the top edge (Snap Assist bar).
+            if (logicalW >= 100.0f && logicalW <= 380.0f &&
+                logicalH >= 32.0f && logicalH <= 115.0f) {
+                HMONITOR hMon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+                MONITORINFO mi{};
+                mi.cbSize = sizeof(mi);
+                if (GetMonitorInfoW(hMon, &mi)) {
+                    const int monW = mi.rcMonitor.right - mi.rcMonitor.left;
+                    const int monH = mi.rcMonitor.bottom - mi.rcMonitor.top;
+                    const int winCenterX = x + w / 2;
+                    const int monCenterX = mi.rcMonitor.left + monW / 2;
+                    const bool nearHorizontalCenter =
+                        std::abs(winCenterX - monCenterX) <= static_cast<int>(120.0f * dpiScale);
+                    const bool inLowerHalf = y >= mi.rcMonitor.top + (monH / 2);
+                    if (nearHorizontalCenter && inLowerHalf) {
+                        g_confirmedWin11Osd.store(hWnd);
+                        return true;
+                    }
+                }
             }
         }
     }
@@ -332,8 +466,13 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 }
 
 BOOL WINAPI SetWindowPos_Hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags) {
-    if (g_hideNativeOsd.load() && (uFlags & SWP_SHOWWINDOW) && IsNativeOsdWindow(hWnd)) {
-        uFlags = (uFlags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
+    if (g_hideNativeOsd.load() && (uFlags & SWP_SHOWWINDOW)) {
+        int overrideW = (!(uFlags & SWP_NOSIZE) && cx > 0) ? cx : -1;
+        int overrideH = (!(uFlags & SWP_NOSIZE) && cy > 0) ? cy : -1;
+        bool hasPos = !(uFlags & SWP_NOMOVE);
+        if (IsNativeOsdWindow(hWnd, overrideW, overrideH, X, Y, hasPos)) {
+            uFlags = (uFlags & ~SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
+        }
     }
     return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
@@ -362,17 +501,24 @@ public:
 
     bool IsSupported() const { return m_hLcd != INVALID_HANDLE_VALUE; }
 
-    bool Query(int& outPercent) {
+    bool Query(int& outPercent, bool* outPowerSourceChanged = nullptr) {
+        if (outPowerSourceChanged) *outPowerSourceChanged = false;
         if (m_hLcd == INVALID_HANDLE_VALUE) return false;
         DisplayBrightnessIoctl db{};
         DWORD bytesReturned = 0;
         if (DeviceIoControl(m_hLcd, IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS,
                             nullptr, 0, &db, sizeof(db), &bytesReturned, nullptr)) {
             SYSTEM_POWER_STATUS sps{};
+            BYTE acLine = 1;
             int val = db.ucACBrightness;
-            if (GetSystemPowerStatus(&sps) && sps.ACLineStatus == 0) {
-                val = db.ucDCBrightness;
+            if (GetSystemPowerStatus(&sps)) {
+                acLine = sps.ACLineStatus;
+                if (acLine == 0) val = db.ucDCBrightness;
             }
+            if (m_lastACLine != 255 && m_lastACLine != acLine && outPowerSourceChanged) {
+                *outPowerSourceChanged = true;
+            }
+            m_lastACLine = acLine;
             outPercent = (std::max)(0, (std::min)(100, val));
             return true;
         }
@@ -394,6 +540,7 @@ public:
 private:
     HANDLE m_hLcd = INVALID_HANDLE_VALUE;
     bool m_canWrite = false;
+    BYTE m_lastACLine = 255;
 };
 
 // ============================================================================
@@ -476,7 +623,6 @@ public:
         QueryPerformanceFrequency(&m_qpcFreq);
         QueryPerformanceCounter(&m_lastFrameTime);
         m_isWin11 = IsWindows11OrNewer();
-        m_excludeCaptureOk = (SetWindowDisplayAffinity(m_hWnd, WDA_EXCLUDEFROMCAPTURE) != FALSE);
 
         ReloadSettings();
         InitAudio();
@@ -490,24 +636,17 @@ public:
     }
 
     void ReloadSettings() {
-        auto readStr = [](PCWSTR name) -> std::wstring {
-            PCWSTR raw = Wh_GetStringSetting(name);
-            std::wstring res = raw ? raw : L"";
-            if (raw) Wh_FreeStringSetting(raw);
-            return res;
-        };
+        auto pos = WindhawkUtils::StringSetting::make(L"position");
+        if (wcscmp(pos, L"bottom-center") == 0)     m_settings.position = HudPosition::BottomCenter;
+        else if (wcscmp(pos, L"top-left") == 0)     m_settings.position = HudPosition::TopLeft;
+        else if (wcscmp(pos, L"top-center") == 0)   m_settings.position = HudPosition::TopCenter;
+        else if (wcscmp(pos, L"bottom-right") == 0) m_settings.position = HudPosition::BottomRight;
+        else                                        m_settings.position = HudPosition::Auto;
 
-        std::wstring pos = readStr(L"position");
-        if (pos == L"bottom-center")     m_settings.position = HudPosition::BottomCenter;
-        else if (pos == L"top-left")     m_settings.position = HudPosition::TopLeft;
-        else if (pos == L"top-center")   m_settings.position = HudPosition::TopCenter;
-        else if (pos == L"bottom-right") m_settings.position = HudPosition::BottomRight;
-        else                             m_settings.position = HudPosition::Auto;
-
-        std::wstring th = readStr(L"theme");
-        if (th == L"dark")       m_settings.theme = HudTheme::Dark;
-        else if (th == L"light") m_settings.theme = HudTheme::Light;
-        else                     m_settings.theme = HudTheme::Auto;
+        auto th = WindhawkUtils::StringSetting::make(L"theme");
+        if (wcscmp(th, L"dark") == 0)       m_settings.theme = HudTheme::Dark;
+        else if (wcscmp(th, L"light") == 0) m_settings.theme = HudTheme::Light;
+        else                                m_settings.theme = HudTheme::Auto;
 
         m_settings.refractionStrength  = (std::max)(40, (std::min)(160, Wh_GetIntSetting(L"refractionStrength")));
         m_settings.chromaticAberration = Wh_GetIntSetting(L"chromaticAberration") != 0;
@@ -532,8 +671,7 @@ public:
             SetTimer(m_hWnd, TIMER_BRIGHTNESS_POLL, 120, nullptr);
         }
 
-        UpdateCanvasSize();
-        m_cachedOrigin = ComputeWindowOrigin();
+        RefreshDpiAndOrigin(true);
     }
 
     LRESULT OnNcHitTest(int screenX, int screenY) const {
@@ -582,7 +720,7 @@ public:
             return;
         }
 
-        const float s = m_settings.scalePercent / 100.0f;
+        const float s = m_effectiveScale;
         if (static_cast<float>(x) > m_lastTrackX + m_lastTrackW + 12.0f * s) {
             return;
         }
@@ -672,9 +810,10 @@ public:
     void OnBrightnessPoll() {
         if (!m_settings.enableBrightness || m_isDragging) return;
         int cur = 0;
-        if (!m_brightness.Query(cur)) return;
+        bool powerChanged = false;
+        if (!m_brightness.Query(cur, &powerChanged)) return;
 
-        if (!m_hasBrightnessBaseline) {
+        if (!m_hasBrightnessBaseline || powerChanged) {
             m_lastBrightness = cur;
             m_hasBrightnessBaseline = true;
             return;
@@ -734,8 +873,7 @@ public:
             m_hovering = false;
             m_wheelAccum = 0;
             EndDrag();
-            if (ShowWindow_Original) ShowWindow_Original(m_hWnd, SW_HIDE);
-            else ShowWindow(m_hWnd, SW_HIDE);
+            ShowWindow(m_hWnd, SW_HIDE);
             KillTimer(m_hWnd, TIMER_ANIMATION);
             SetHighResTimer(false);
             m_animating = false;
@@ -817,7 +955,7 @@ private:
         m_lastActivityMs = GetTickCount64();
 
         if (!m_visible) {
-            m_cachedOrigin = ComputeWindowOrigin();
+            RefreshDpiAndOrigin(false);
             m_visible = true;
             m_morph.target = 1.0f;
             m_opacity.target = 1.0f;
@@ -833,13 +971,8 @@ private:
         }
 
         if (!IsWindowVisible(m_hWnd)) {
-            if (SetWindowPos_Original) {
-                SetWindowPos_Original(m_hWnd, HWND_TOPMOST, m_cachedOrigin.x, m_cachedOrigin.y,
-                                      m_canvasW, m_canvasH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            } else {
-                SetWindowPos(m_hWnd, HWND_TOPMOST, m_cachedOrigin.x, m_cachedOrigin.y,
-                             m_canvasW, m_canvasH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            }
+            SetWindowPos(m_hWnd, HWND_TOPMOST, m_cachedOrigin.x, m_cachedOrigin.y,
+                         m_canvasW, m_canvasH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         }
 
         m_lastBackdropCaptureMs = 0;
@@ -938,12 +1071,40 @@ private:
         }
     }
 
+    void RebuildCachedFont() {
+        m_pctFontFamily = std::make_unique<Gdiplus::FontFamily>(L"Segoe UI Semibold");
+        const bool hasSemi = m_pctFontFamily->IsAvailable();
+        if (!hasSemi) {
+            m_pctFontFamily = std::make_unique<Gdiplus::FontFamily>(L"Segoe UI");
+        }
+        m_pctFont = std::make_unique<Gdiplus::Font>(
+            m_pctFontFamily.get(),
+            13.5f * m_effectiveScale,
+            hasSemi ? Gdiplus::FontStyleRegular : Gdiplus::FontStyleBold,
+            Gdiplus::UnitPixel);
+    }
+
     void UpdateCanvasSize() {
-        float s = m_settings.scalePercent / 100.0f;
-        m_canvasW = static_cast<int>(332.0f * s);
-        m_canvasH = static_cast<int>(106.0f * s);
+        m_canvasW = (std::max)(64, static_cast<int>(std::round(332.0f * m_effectiveScale)));
+        m_canvasH = (std::max)(32, static_cast<int>(std::round(106.0f * m_effectiveScale)));
         DestroyBuffers();
         CreateBuffers();
+        RebuildCachedFont();
+        m_lastBufferScale = m_effectiveScale;
+    }
+
+    void RefreshDpiAndOrigin(bool forceRebuild) {
+        HWND hFg = GetForegroundWindow();
+        HMONITOR hMon = hFg
+            ? MonitorFromWindow(hFg, MONITOR_DEFAULTTOPRIMARY)
+            : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+        m_monitorDpiScale = GetMonitorDpiScale(hMon);
+        m_effectiveScale  = (m_settings.scalePercent / 100.0f) * m_monitorDpiScale;
+
+        if (forceRebuild || !m_hMemDC || std::fabs(m_effectiveScale - m_lastBufferScale) > 0.01f) {
+            UpdateCanvasSize();
+        }
+        m_cachedOrigin = ComputeWindowOrigin(hMon, m_monitorDpiScale);
     }
 
     void CreateBuffers() {
@@ -983,15 +1144,15 @@ private:
         }
     }
 
-    POINT ComputeWindowOrigin() const {
-        HWND hFg = GetForegroundWindow();
-        HMONITOR hMon = hFg
-            ? MonitorFromWindow(hFg, MONITOR_DEFAULTTOPRIMARY)
-            : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    POINT ComputeWindowOrigin(HMONITOR hMon, float dpiScale) const {
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
         GetMonitorInfoW(hMon, &mi);
         RECT wa = mi.rcWork;
+
+        auto sc = [dpiScale](int px) -> int {
+            return static_cast<int>(std::round(px * dpiScale));
+        };
 
         HudPosition effectivePos = m_settings.position;
         if (effectivePos == HudPosition::Auto) {
@@ -1000,15 +1161,15 @@ private:
 
         switch (effectivePos) {
             case HudPosition::BottomCenter:
-                return {wa.left + ((wa.right - wa.left) - m_canvasW) / 2, wa.bottom - m_canvasH - 4};
+                return {wa.left + ((wa.right - wa.left) - m_canvasW) / 2, wa.bottom - m_canvasH - sc(4)};
             case HudPosition::TopLeft:
-                return {wa.left + 14, wa.top + 14};
+                return {wa.left + sc(14), wa.top + sc(14)};
             case HudPosition::TopCenter:
-                return {wa.left + ((wa.right - wa.left) - m_canvasW) / 2, wa.top + 12};
+                return {wa.left + ((wa.right - wa.left) - m_canvasW) / 2, wa.top + sc(12)};
             case HudPosition::BottomRight:
-                return {wa.right - m_canvasW - 12, wa.bottom - m_canvasH - 6};
+                return {wa.right - m_canvasW - sc(12), wa.bottom - m_canvasH - sc(6)};
             default:
-                return {wa.left + 14, wa.top + 14};
+                return {wa.left + sc(14), wa.top + sc(14)};
         }
     }
 
@@ -1308,7 +1469,7 @@ private:
 
         std::memset(m_pBits, 0, static_cast<size_t>(m_canvasW) * m_canvasH * 4);
 
-        const float s        = m_settings.scalePercent / 100.0f;
+        const float s        = m_effectiveScale;
         const float morph    = ClampF(m_morph.value, 0.0f, 1.25f);
         const float alpha    = ClampF(m_opacity.value, 0.0f, 1.0f);
         const float lvl      = ClampF(m_level.value, 0.0f, 1.0f);
@@ -1396,32 +1557,25 @@ private:
                 int pct = (std::max)(0, (std::min)(100, static_cast<int>(lvl * 100.0f + 0.5f)));
                 std::wstring pctStr = m_muted ? L"0%" : (std::to_wstring(pct) + L"%");
 
-                Gdiplus::FontFamily semiFam(L"Segoe UI Semibold");
-                const bool hasSemi = semiFam.IsAvailable();
-                Gdiplus::FontFamily fallbackFam(L"Segoe UI");
-                Gdiplus::Font pctFont(
-                    hasSemi ? &semiFam : &fallbackFam,
-                    13.5f * s,
-                    hasSemi ? Gdiplus::FontStyleRegular : Gdiplus::FontStyleBold,
-                    Gdiplus::UnitPixel);
+                if (m_pctFont) {
+                    Gdiplus::StringFormat sf(Gdiplus::StringFormat::GenericTypographic());
+                    sf.SetAlignment(Gdiplus::StringAlignmentFar);
+                    sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+                    sf.SetFormatFlags(sf.GetFormatFlags() | Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsNoClip);
+                    sf.SetTrimming(Gdiplus::StringTrimmingNone);
 
-                Gdiplus::StringFormat sf(Gdiplus::StringFormat::GenericTypographic());
-                sf.SetAlignment(Gdiplus::StringAlignmentFar);
-                sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-                sf.SetFormatFlags(sf.GetFormatFlags() | Gdiplus::StringFormatFlagsNoWrap | Gdiplus::StringFormatFlagsNoClip);
-                sf.SetTrimming(Gdiplus::StringTrimmingNone);
-
-                Gdiplus::RectF pctRect(trackRight + 3.0f * s, py - 0.5f * s, 43.0f * s, pillH);
-                if (darkTint) {
-                    Gdiplus::SolidBrush shadowBrush(Gdiplus::Color(
-                        static_cast<BYTE>(contentAlpha * 55), 0, 0, 0));
-                    Gdiplus::RectF shadowRect(pctRect.X, pctRect.Y + 0.8f * s, pctRect.Width, pctRect.Height);
-                    g.DrawString(pctStr.c_str(), -1, &pctFont, shadowRect, &sf, &shadowBrush);
+                    Gdiplus::RectF pctRect(trackRight + 3.0f * s, py - 0.5f * s, 43.0f * s, pillH);
+                    if (darkTint) {
+                        Gdiplus::SolidBrush shadowBrush(Gdiplus::Color(
+                            static_cast<BYTE>(contentAlpha * 55), 0, 0, 0));
+                        Gdiplus::RectF shadowRect(pctRect.X, pctRect.Y + 0.8f * s, pctRect.Width, pctRect.Height);
+                        g.DrawString(pctStr.c_str(), -1, m_pctFont.get(), shadowRect, &sf, &shadowBrush);
+                    }
+                    Gdiplus::SolidBrush pctBrush(Gdiplus::Color(
+                        static_cast<BYTE>(contentAlpha * 248),
+                        fgColor.GetR(), fgColor.GetG(), fgColor.GetB()));
+                    g.DrawString(pctStr.c_str(), -1, m_pctFont.get(), pctRect, &sf, &pctBrush);
                 }
-                Gdiplus::SolidBrush pctBrush(Gdiplus::Color(
-                    static_cast<BYTE>(contentAlpha * 248),
-                    fgColor.GetR(), fgColor.GetG(), fgColor.GetB()));
-                g.DrawString(pctStr.c_str(), -1, &pctFont, pctRect, &sf, &pctBrush);
             }
             g.Flush(Gdiplus::FlushIntentionSync);
         }
@@ -1459,7 +1613,12 @@ private:
     bool m_isWin11 = false;
     bool m_excludeCaptureOk = false;
     float m_backdropLuma = 0.3f;
+    float m_monitorDpiScale = 1.0f;
+    float m_effectiveScale = 1.0f;
+    float m_lastBufferScale = 0.0f;
     POINT m_cachedOrigin{0, 0};
+    std::unique_ptr<Gdiplus::FontFamily> m_pctFontFamily;
+    std::unique_ptr<Gdiplus::Font> m_pctFont;
 
     // Interactive state & cached geometry
     bool m_hovering = false;
@@ -1526,9 +1685,6 @@ private:
 LRESULT CALLBACK HudWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     auto* ctrl = reinterpret_cast<LiquidGlassHudController*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
     switch (msg) {
-        case WM_NCCREATE:
-            return TRUE;
-
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
 
@@ -1599,14 +1755,15 @@ LRESULT CALLBACK HudWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-void HudThreadMain() {
+DWORD WINAPI HudThreadProc(LPVOID) {
+    ScopeExitEvent readyGuard{g_hReadyEvent};
     HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     Gdiplus::GdiplusStartupInput gdipInput{};
     ULONG_PTR gdipToken = 0;
     if (Gdiplus::GdiplusStartup(&gdipToken, &gdipInput, nullptr) != Gdiplus::Ok) {
         if (SUCCEEDED(coHr)) CoUninitialize();
-        return;
+        return 0;
     }
 
     HMODULE hMod = nullptr;
@@ -1620,10 +1777,11 @@ void HudThreadMain() {
     wc.hInstance = hMod;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kHudClassName;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"RegisterClassExW failed: %lu", GetLastError());
         Gdiplus::GdiplusShutdown(gdipToken);
         if (SUCCEEDED(coHr)) CoUninitialize();
-        return;
+        return 0;
     }
 
     HWND hWnd = CreateWindowExW(
@@ -1635,6 +1793,7 @@ void HudThreadMain() {
         LiquidGlassHudController controller(hWnd);
         SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&controller));
         g_hHudWnd.store(hWnd);
+        if (g_hReadyEvent) SetEvent(g_hReadyEvent);
 
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -1649,6 +1808,7 @@ void HudThreadMain() {
     UnregisterClassW(kHudClassName, hMod);
     Gdiplus::GdiplusShutdown(gdipToken);
     if (SUCCEEDED(coHr)) CoUninitialize();
+    return 0;
 }
 
 } // namespace
@@ -1658,43 +1818,72 @@ void HudThreadMain() {
 // ============================================================================
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing Dynamic Liquid Glass HUD v1.0.0");
-    g_shuttingDown.store(false);
+    // Only run inside the primary desktop shell explorer.exe process
+    const wchar_t* cmdLine = GetCommandLineW();
+    if (ContainsCaseInsensitive(cmdLine, L"/factory") ||
+        ContainsCaseInsensitive(cmdLine, L"-Embedding")) {
+        return FALSE;
+    }
+    if (HWND hTray = FindWindowW(L"Shell_TrayWnd", nullptr)) {
+        DWORD trayPid = 0;
+        GetWindowThreadProcessId(hTray, &trayPid);
+        if (trayPid != 0 && trayPid != GetCurrentProcessId()) {
+            return FALSE;
+        }
+    }
 
-    if (!Wh_SetFunctionHook(
-            reinterpret_cast<void*>(ShowWindow),
-            reinterpret_cast<void*>(ShowWindow_Hook),
-            reinterpret_cast<void**>(&ShowWindow_Original))) {
+    Wh_Log(L"Initializing Dynamic Liquid Glass HUD v%s", WH_MOD_VERSION);
+    g_shuttingDown.store(false);
+    g_confirmedWin11Osd.store(nullptr);
+
+    if (!WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook, &ShowWindow_Original)) {
         Wh_Log(L"Failed to hook ShowWindow");
         return FALSE;
     }
 
-    if (!Wh_SetFunctionHook(
-            reinterpret_cast<void*>(SetWindowPos),
-            reinterpret_cast<void*>(SetWindowPos_Hook),
-            reinterpret_cast<void**>(&SetWindowPos_Original))) {
+    if (!WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook, &SetWindowPos_Original)) {
         Wh_Log(L"Failed to hook SetWindowPos");
         return FALSE;
     }
 
-    g_hudThread = std::thread(HudThreadMain);
+    g_hReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_hReadyEvent) {
+        Wh_Log(L"Failed to create ready event");
+        return FALSE;
+    }
+
+    g_hHudThread = CreateThread(nullptr, 0, HudThreadProc, nullptr, 0, nullptr);
+    if (!g_hHudThread) {
+        Wh_Log(L"Failed to create HUD thread");
+        CloseHandle(g_hReadyEvent);
+        g_hReadyEvent = nullptr;
+        return FALSE;
+    }
+
     return TRUE;
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Uninitializing Dynamic Liquid Glass HUD v1.0.0");
+    Wh_Log(L"Uninitializing Dynamic Liquid Glass HUD v%s", WH_MOD_VERSION);
     g_shuttingDown.store(true);
 
-    for (int i = 0; i < 40 && !g_hHudWnd.load(); ++i) {
-        Sleep(10);
+    if (g_hReadyEvent) {
+        WaitForSingleObject(g_hReadyEvent, INFINITE);
     }
 
-    HWND hWnd = g_hHudWnd.load();
-    if (hWnd) {
+    if (HWND hWnd = g_hHudWnd.load()) {
         PostMessageW(hWnd, WM_APP_SHUTDOWN, 0, 0);
     }
-    if (g_hudThread.joinable()) {
-        g_hudThread.join();
+
+    if (g_hHudThread) {
+        WaitForSingleObject(g_hHudThread, INFINITE);
+        CloseHandle(g_hHudThread);
+        g_hHudThread = nullptr;
+    }
+
+    if (g_hReadyEvent) {
+        CloseHandle(g_hReadyEvent);
+        g_hReadyEvent = nullptr;
     }
 }
 
