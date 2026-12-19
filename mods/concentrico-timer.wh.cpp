@@ -6,7 +6,7 @@
 // @author          gutenbar
 // @github          https://github.com/gutenbar
 // @include         windhawk.exe
-// @compilerOptions -lgdiplus -lgdi32 -luser32 -lwinmm
+// @compilerOptions -lgdiplus -lgdi32 -luser32 -lwinmm -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -170,6 +170,7 @@ start stopped at the set time.
 
 #include <windowsx.h>
 #include <mmsystem.h>
+#include <sddl.h>
 
 #include <algorithm>
 #include <atomic>
@@ -296,6 +297,12 @@ std::atomic<HWND> g_mainHwnd{nullptr};
 std::atomic<bool> g_stopping{false};
 HINSTANCE g_hinst = nullptr;
 
+// Suffix appended to every storage value name, so that each Windows account
+// on the PC gets its own timers instead of sharing Windhawk's (machine-wide)
+// mod storage. Built once in WhTool_ModInit; empty (shared, old behavior)
+// if the current user's SID could not be determined.
+std::wstring g_storeSuffix;
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -320,10 +327,42 @@ long long Gcd(long long a, long long b) {
     return a;
 }
 
+// Current user's SID as a string, e.g. "_S-1-5-21-...-1001", or empty if it
+// could not be determined.
+std::wstring GetUserSidSuffix() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return L"";
+    }
+    std::wstring suffix;
+    DWORD len = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &len);
+    if (len > 0) {
+        std::vector<BYTE> buf(len);
+        if (GetTokenInformation(token, TokenUser, buf.data(), len, &len)) {
+            auto* tokenUser = (TOKEN_USER*)buf.data();
+            LPWSTR sidStr = nullptr;
+            if (ConvertSidToStringSidW(tokenUser->User.Sid, &sidStr)) {
+                suffix = L"_";
+                suffix += sidStr;
+                LocalFree(sidStr);
+            }
+        }
+    }
+    CloseHandle(token);
+    return suffix;
+}
+
 // Storage key for timer `idx`: "state", "state2", ...
 std::wstring Key(const wchar_t* base, int idx) {
-    return idx == 0 ? std::wstring(base)
-                    : std::wstring(base) + std::to_wstring(idx + 1);
+    std::wstring k = idx == 0 ? std::wstring(base)
+                              : std::wstring(base) + std::to_wstring(idx + 1);
+    return k + g_storeSuffix;
+}
+
+// Storage key not tied to a specific timer, e.g. "timer2Open".
+std::wstring Key(const wchar_t* base) {
+    return std::wstring(base) + g_storeSuffix;
 }
 
 long long ParseDurationMs(const std::wstring& in) {
@@ -1502,13 +1541,14 @@ bool ShowSetTimeDialog(Widget& w, long long& ms, bool& startNow) {
     t.Item(BS_PUSHBUTTON | WS_TABSTOP, 143, 60, 50, 14, IDCANCEL, kButton,
            L"Cancel");
 
-    SetTimeCtx ctx{&w, 0, Wh_GetIntValue(L"setTimeStartNow", 1) != 0};
+    SetTimeCtx ctx{&w, 0,
+                   Wh_GetIntValue(Key(L"setTimeStartNow").c_str(), 1) != 0};
     INT_PTR r = DialogBoxIndirectParamW(g_hinst, t.Get(), w.hwnd,
                                         SetTimeDlgProc, (LPARAM)&ctx);
     if (r != IDOK) {
         return false;
     }
-    Wh_SetIntValue(L"setTimeStartNow", ctx.startNow ? 1 : 0);
+    Wh_SetIntValue(Key(L"setTimeStartNow").c_str(), ctx.startNow ? 1 : 0);
     ms = ctx.resultMs;
     startNow = ctx.startNow;
     return true;
@@ -1518,9 +1558,17 @@ bool ShowSetTimeDialog(Widget& w, long long& ms, bool& startNow) {
 // Window
 // ---------------------------------------------------------------------------
 
+// One redraw per second, resynced to the wall clock on every tick so the
+// readout and hands stay aligned to the real second boundary even if
+// Windows delays or coalesces the timer (which matters over the long runs
+// this widget is meant for).
+UINT TickIntervalMs(const Widget& w) {
+    return (UINT)(RemainingMs(w) % 1000) + 10;
+}
+
 void UpdateTimers(Widget& w) {
     if (w.running) {
-        SetTimer(w.hwnd, TIMER_TICK, 50, nullptr);
+        SetTimer(w.hwnd, TIMER_TICK, TickIntervalMs(w), nullptr);
     } else {
         KillTimer(w.hwnd, TIMER_TICK);
     }
@@ -1732,10 +1780,10 @@ void ShowMenu(Widget& w, POINT pt) {
     } else if (cmd == ID_SECOND_TIMER) {
         if (w.index == 0) {
             if (CreateWidgetWindow(g_w[1])) {
-                Wh_SetIntValue(L"timer2Open", 1);
+                Wh_SetIntValue(Key(L"timer2Open").c_str(), 1);
             }
         } else {
-            Wh_SetIntValue(L"timer2Open", 0);
+            Wh_SetIntValue(Key(L"timer2Open").c_str(), 0);
             DestroyWindow(w.hwnd);
         }
     } else if (cmd == ID_TEST_SOUND) {
@@ -1851,6 +1899,9 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     Finish(*w, true);
                 } else {
                     Render(*w);
+                    if (w->running) {
+                        SetTimer(h, TIMER_TICK, TickIntervalMs(*w), nullptr);
+                    }
                 }
             } else if (wp == TIMER_ALERT) {
                 w->blinkOn = !w->blinkOn;
@@ -1895,9 +1946,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                                  0, 0, 0, 0,
                                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                     OnStateChanged(x);
-                } else {
-                    SaveState(x);
                 }
+                // A closed timer's state lives only in storage, and
+                // RestoreState() starts fresh if the duration setting
+                // changed, so there is nothing to update here.
             }
             return 0;
         }
@@ -1950,7 +2002,7 @@ DWORD WINAPI WidgetThread(LPVOID) {
 
     if (CreateWidgetWindow(g_w[0])) {
         g_mainHwnd = g_w[0].hwnd;
-        if (Wh_GetIntValue(L"timer2Open", 0)) {
+        if (Wh_GetIntValue(Key(L"timer2Open").c_str(), 0)) {
             CreateWidgetWindow(g_w[1]);
         }
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -1988,6 +2040,7 @@ BOOL WhTool_ModInit() {
     Wh_Log(L"Init");
 
     g_hinst = GetSelfModule();
+    g_storeSuffix = GetUserSidSuffix();
     LoadSettings(g_set);
     g_stopping = false;
     g_thread = CreateThread(nullptr, 0, WidgetThread, nullptr, 0, &g_threadId);
