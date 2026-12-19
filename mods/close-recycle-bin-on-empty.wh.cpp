@@ -4,7 +4,7 @@
 // @name:zh-CN      清空后关闭回收站
 // @description     Close the current Recycle Bin window or tab after successfully emptying it
 // @description:zh-CN 成功清空回收站后，自动关闭当前回收站窗口或标签页
-// @version         1.1.1
+// @version         1.1.2
 // @author          1Dot
 // @github          https://github.com/1-Dot
 // @include         explorer.exe
@@ -35,7 +35,7 @@ browser message and Close Tab command are undocumented and may vary by build.
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
-#include <windhawk_api.h>
+#include <windhawk_utils.h>
 #include <wrl/client.h>
 #include <atomic>
 #include <memory>
@@ -106,6 +106,13 @@ struct Target {
 std::atomic<UINT_PTR> g_pending{};
 std::atomic<unsigned> g_callbacks{};
 
+struct CallbackGuard {
+    CallbackGuard() { ++g_callbacks; }
+    ~CallbackGuard() { --g_callbacks; }
+    CallbackGuard(const CallbackGuard&) = delete;
+    CallbackGuard& operator=(const CallbackGuard&) = delete;
+};
+
 bool Inspect(Target& t, bool close, UINT_PTR request = 0) {
     if (g_unloading || t.thread != GetCurrentThreadId() ||
         !IsExplorerWindow(t.root) || ActiveTab(t.root) != t.tab)
@@ -118,11 +125,10 @@ bool Inspect(Target& t, bool close, UINT_PTR request = 0) {
         return true;
     }
     if (view != t.view || (request && g_pending != request)) return false;
-    if (t.tab == t.root)
-        SendMessageW(t.root, WM_CLOSE, 0, 0);
-    else
-        SendMessageW(t.tab, WM_COMMAND, kCloseTab, 1);
-    return true;
+    // Let Explorer unwind its command handler before processing the close.
+    // Only legacy windows without a tab host use WM_CLOSE.
+    return t.tab == t.root ? PostMessageW(t.root, WM_CLOSE, 0, 0)
+                           : PostMessageW(t.tab, WM_COMMAND, kCloseTab, 1);
 }
 
 // One short UI request at a time. Messages carry only a serial number.
@@ -133,8 +139,7 @@ Target g_target;
 bool g_close{}, g_claimed{}, g_ok{};
 
 LRESULT CALLBACK UiHook(int code, WPARAM wp, LPARAM lp) {
-    ++g_callbacks;
-    struct Leave { ~Leave() { --g_callbacks; } } leave;
+    CallbackGuard guard;
     auto* msg = reinterpret_cast<const CWPRETSTRUCT*>(lp);
     if (code == HC_ACTION && msg->message == g_uiMessage && msg->wParam) {
         Target local{};
@@ -174,8 +179,10 @@ bool OnUi(Target& t, bool close) {
     }
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROCRET, UiHook, nullptr, t.thread);
     if (hook) {
-        SendMessageTimeoutW(t.root, g_uiMessage, id, 0,
-                            SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 500, nullptr);
+        if (!SendMessageTimeoutW(t.root, g_uiMessage, id, 0,
+                            SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 500, nullptr)) {
+            Wh_Log(L"UI dispatch failed or timed out (close=%d)", close);
+        }
         UnhookWindowsHookEx(hook);
     }
     std::lock_guard guard(g_lock);
@@ -214,10 +221,12 @@ HRESULT EmptyAndClose(Original original, HWND owner, Path path, DWORD flags) {
 }
 
 HRESULT WINAPI EmptyWHook(HWND owner, LPCWSTR path, DWORD flags) {
+    CallbackGuard guard;
     return EmptyAndClose(g_emptyW, owner, path, flags);
 }
 
 HRESULT WINAPI EmptyAHook(HWND owner, LPCSTR path, DWORD flags) {
+    CallbackGuard guard;
     return EmptyAndClose(g_emptyA, owner, path, flags);
 }
 
@@ -227,21 +236,9 @@ BOOL Wh_ModInit() {
     g_unloading = false;
     g_uiMessage = RegisterWindowMessageW(
         L"Windhawk.CloseRecycleBinOnEmpty.UiTask.v2");
-    HMODULE shell = GetModuleHandleW(L"shell32.dll");
-    if (!shell || !g_uiMessage) return FALSE;
-
-    auto* emptyW = reinterpret_cast<void*>(GetProcAddress(shell, "SHEmptyRecycleBinW"));
-    auto* emptyA = reinterpret_cast<void*>(GetProcAddress(shell, "SHEmptyRecycleBinA"));
-    if (!emptyW || !Wh_SetFunctionHook(emptyW, reinterpret_cast<void*>(EmptyWHook),
-                                     reinterpret_cast<void**>(&g_emptyW))) {
-        return FALSE;
-    }
-    if (emptyA && emptyA != emptyW &&
-        !Wh_SetFunctionHook(emptyA, reinterpret_cast<void*>(EmptyAHook),
-                            reinterpret_cast<void**>(&g_emptyA))) {
-        return FALSE;
-    }
-    return TRUE;
+    return g_uiMessage &&
+           WindhawkUtils::SetFunctionHook(SHEmptyRecycleBinW, EmptyWHook, &g_emptyW) &&
+           WindhawkUtils::SetFunctionHook(SHEmptyRecycleBinA, EmptyAHook, &g_emptyA);
 }
 
 void Wh_ModBeforeUninit() {
@@ -249,6 +246,6 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    // A timed-out callback can still be returning from Explorer.
+    // Wait for open confirmation dialogs, deletion progress and timed-out UI callbacks.
     while (g_callbacks.load()) Sleep(10);
 }
