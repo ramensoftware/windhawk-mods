@@ -992,19 +992,31 @@ bool ReadPackedColorNames(const ImageView& image, const unsigned char* code, int
         const unsigned char* c = code + i;
         const bool rex = (c[0] & 0xF0) == 0x40;
         const unsigned char* op = rex ? c + 1 : c;
+        // The scan goes byte by byte, so an instruction refused for its REX
+        // prefix is skipped whole: without the prefix, its opcode would match
+        // as a different instruction one byte later. The table validation in
+        // the end is what rejects a wrong match.
         if (!haveBias) {
             // lea r32, [rdx + disp32]: no REX.W, no REX.X, no REX.B.
-            if ((!rex || (c[0] & 0x0B) == 0) && op[0] == 0x8D && (op[1] & 0xC7) == 0x82) {
+            if (op[0] == 0x8D && (op[1] & 0xC7) == 0x82) {
+                if (rex && (c[0] & 0x0B) != 0) {
+                    ++i;
+                    continue;
+                }
                 std::memcpy(&bias, op + 2, sizeof(bias));
                 haveBias = true;
             }
         } else if (!haveThreshold) {
-            // cmp r32, imm32 (or its short form for eax), then jb.
+            // cmp r32, imm32 (or its short form for eax), then jb. No REX.W.
             const unsigned char* imm = nullptr;
-            if ((!rex || (c[0] & 0x08) == 0) && op[0] == 0x81 && (op[1] & 0xF8) == 0xF8) {
+            if (op[0] == 0x81 && (op[1] & 0xF8) == 0xF8) {
                 imm = op + 2;
-            } else if (!rex && op[0] == 0x3D) {
+            } else if (op[0] == 0x3D) {
                 imm = op + 1;
+            }
+            if (imm && rex && (c[0] & 0x08) != 0) {
+                ++i;
+                continue;
             }
             const unsigned char* next = imm ? imm + 4 : nullptr;
             if (next && (next[0] == 0x72 || (next[0] == 0x0F && next[1] == 0x82))) {
@@ -1417,7 +1429,7 @@ bool ResolveAddresses(HMODULE module, void** result) {
         {{L"?GetColor@ColorProvider@ui@@QEBAIH@Z"},
          &address[kGetColor], nullptr, true},
         // std::string ChromeColorIdName(ui::ColorId)
-        // Not called: only its sorted {ColorId, name} table is read (see
+        // Not called: only the name table it points to is read (see
         // ResolveColorIds), because it reports an error for unknown ids.
         {{L"?ChromeColorIdName@@YA?AV?$basic_string@DU?$char_traits@D@__Cr@std@@V?$allocator@D@23@@__Cr@std@@H@Z"},
          &address[kChromeColorIdName], nullptr, true},
