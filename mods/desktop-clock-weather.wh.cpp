@@ -14,7 +14,8 @@
 /*
 # Desktop Clock & Weather
 
-![Illustration of the widget](https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/screenshot-small.png)
+![Illustration of the widget (mockup)](https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/light.png)
+![Illustration of the widget (mockup)](https://raw.githubusercontent.com/DineroOne/windhawk-desktop-clock-weather/main/dark.png)
 
 The widget is drawn directly on the desktop: **above the wallpaper but below icons and folders**,
 so it never intercepts clicks.
