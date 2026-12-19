@@ -48,12 +48,19 @@ frame inside DWM and shares its reflection settings with desktop Peek.
 enables native Peek on hover. Here Explorer draws the glass outlines and
 crossfades the desktop over your windows.
 
+The two effects share a desktop-aligned reflection pattern, monitor sizing
+and opacity. Keeping the renderer together makes the glass match when
+switching between Snap and Peek. Adding it to both existing mods would
+duplicate the renderer and introduce graphics resources and custom
+animation paths into mods built around simpler native effects.
+
 The [reflection gradient](https://github.com/ramensoftware/windows-11-taskbar-styling-guide/blob/main/Themes/Windows7/ThemeResources/AeroPeek.png)
 is built into the mod. No extra glass software is required.
 
 ## Aero Peek notes
 
-Windows 11 can hide the Show desktop button. To enable it, right-click
+Aero Peek uses its own hot corner, even when Windows hides the Show desktop
+button. To show the native button as well, right-click
 an empty area of the taskbar, select **Taskbar settings**, expand
 **Taskbar behaviors**, and check **Select the far corner of the taskbar
 to show the desktop**.
@@ -65,7 +72,22 @@ at the configured Aero Peek fade-out duration.
 For a temporary preview, hover without clicking and move away to return.
 Disabling Aero Peek leaves clicks to the [Windows taskbar setting](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows).
 
+The default crossfade uses a snapshot of the wallpaper and desktop icons.
+Live wallpapers and widgets may disappear during Peek. For those desktops,
+try **Advanced settings > Use native desktop during Aero Peek**. Windows
+then handles the desktop transition while the glass outlines still fade.
+
 ## Aero Snap notes
+
+**Required for Snap**: In Windhawk, open **Settings > Advanced settings >
+More advanced settings > Process inclusion list**. Add `dwm.exe` on its
+own line and save. Windhawk excludes Desktop Window Manager by default.
+Peek alone does not require this step.
+
+Snap prepares about 48 MB of graphics data in Desktop Window Manager at
+startup so the first drag can animate immediately. Peek briefly uses two
+32-bit desktop-sized bitmaps during its standard crossfade setup. On two
+side-by-side 4K screens that is about 133 MB before GPU allocations.
 
 Snap uses the build profiles from [Disable acrylic Snap preview](https://windhawk.net/mods/disable-acrylic-snap-preview)
 for Windows 11 builds 22000, 22621, 22631, 26100, 26200 and 26300.
@@ -101,6 +123,9 @@ The ripple follows the original Windows notification position.
   $name: Aero Peek hot corner dwell time (ms)
   $description: How long to hover over Show desktop before Peek starts (50–5000 ms).
 - advanced:
+  - nativeDesktop: false
+    $name: Use native desktop during Aero Peek
+    $description: Try this for live wallpapers or desktop widgets. Windows reveals the live desktop while the outlines fade. The custom desktop crossfade is disabled.
   - motionQuality: high
     $name: Aero Snap motion style
     $description: Changes how the outline looks while moving. All styles use the same speed and finish with a sharp frame.
@@ -131,9 +156,16 @@ The ripple follows the original Windows notification position.
   $name: Advanced settings
 */
 // ==/WindhawkModSettings==
+
+#include <d3d11.h>
+#include <dcomp.h>
+#include <dwmapi.h>
+#include <shellscalingapi.h>
+#include <shldisp.h>
 #include <wincodec.h>
 #include <windhawk_utils.h>
 #include <winevt.h>
+#include <wrl/client.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -141,6 +173,8 @@ The ripple follows the original Windows notification position.
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
+#include <vector>
 
 namespace Aero {
 
@@ -1628,11 +1662,10 @@ bool Load(int peak = snapPeak) {
 }  // namespace Aero
 // Read display metadata at initialization or settings changes, never in a
 // frame.
-#include <shellscalingapi.h>
-#include <cwchar>
 namespace Aero {
 enum class Mode { Automatic, Adaptive, Manual };
 struct Display {
+    HMONITOR monitor{};
     WCHAR name[CCHDEVICENAME]{};
     RECT area{};
     double inches{};
@@ -1688,7 +1721,7 @@ BOOL CALLBACK CollectDisplay(HMONITOR m, HDC, LPRECT, LPARAM arg) {
     auto& d = config.displays[config.used++];
     d.area = info.rcMonitor;
     std::wmemcpy(d.name, info.szDevice, CCHDEVICENAME);
-    d.inches = DisplayInches(info.szDevice);
+    d.monitor = m;
     UINT dx{}, dy{};
     if (SUCCEEDED(GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &dx, &dy)) &&
         dx >= 96 && dx <= 480)
@@ -1739,6 +1772,31 @@ SIZE TextureView(int w,
 }
 SRWLOCK configLock = SRWLOCK_INIT;
 Options options{};
+// Query display geometry once per drag or hover. Keep EDID reads out of
+// frame updates. A concurrent settings change always wins.
+Options RefreshDisplays() {
+    Options old{}, next{};
+    AcquireSRWLockShared(&configLock);
+    old = options;
+    ReleaseSRWLockShared(&configLock);
+    if (!EnumDisplayMonitors(nullptr, nullptr, CollectDisplay, LPARAM(&next)) ||
+        !next.used)
+        return old;
+    for (int i = 0; i < next.used; ++i) {
+        auto& d = next.displays[i];
+        const auto& prev = old.displays[i];
+        bool same = i < old.used && prev.monitor == d.monitor &&
+                    !wcscmp(prev.name, d.name) &&
+                    EqualRect(&prev.area, &d.area) && prev.dpi == d.dpi;
+        d.inches = same ? prev.inches : DisplayInches(d.name);
+    }
+    AcquireSRWLockExclusive(&configLock);
+    next.mode = options.mode;
+    next.percent = options.percent;
+    options = next;
+    ReleaseSRWLockExclusive(&configLock);
+    return next;
+}
 SIZE SelectView(RECT r, int& x, int& y, int& w, int& h) {
     AcquireSRWLockShared(&configLock);
     Mode mode = options.mode;
@@ -1768,10 +1826,6 @@ SIZE SelectView(RECT r, int& x, int& y, int& w, int& h) {
 }
 }  // namespace Aero
 
-namespace Aero {
-// End of Snap renderer
-}  // namespace Aero
-
 int ReflectionPeak() {
     int opacity = std::clamp(Wh_GetIntSetting(L"reflectionOpacity"), 0, 100);
     return (255 * opacity + 50) / 100;
@@ -1779,14 +1833,11 @@ int ReflectionPeak() {
 int loadedSnapPeak{};
 void ReadWidth(Aero::Options& next) {
     using Aero::Mode;
-    auto setting = Wh_GetStringSetting(L"advanced.streakMode");
-    if (setting) {
-        if (!wcscmp(setting, L"manual"))
-            next.mode = Mode::Manual;
-        if (!wcscmp(setting, L"adaptive"))
-            next.mode = Mode::Adaptive;
-        Wh_FreeStringSetting(setting);
-    }
+    auto setting = WindhawkUtils::StringSetting::make(L"advanced.streakMode");
+    if (!wcscmp(setting, L"manual"))
+        next.mode = Mode::Manual;
+    else if (!wcscmp(setting, L"adaptive"))
+        next.mode = Mode::Adaptive;
     next.percent =
         std::clamp(Wh_GetIntSetting(L"advanced.streakWidth"), 60, 200);
 }
@@ -1794,34 +1845,25 @@ void ConfigureStreaks(bool initial = false) {
     using namespace Aero;
     Options next{};
     ReadWidth(next);
-    auto quality = Wh_GetStringSetting(L"advanced.motionQuality");
+    auto quality =
+        WindhawkUtils::StringSetting::make(L"advanced.motionQuality");
     LONG level = 2;
-    if (quality) {
-        if (!wcscmp(quality, L"basic"))
-            level = 0;
-        else if (!wcscmp(quality, L"standard"))
-            level = 1;
-        Wh_FreeStringSetting(quality);
-    }
+    if (!wcscmp(quality, L"basic"))
+        level = 0;
+    else if (!wcscmp(quality, L"standard"))
+        level = 1;
     InterlockedExchange(&Aero::motionQuality, level);
-    if (!initial) {
-        AcquireSRWLockShared(&configLock);
-        bool unchanged =
-            options.mode == next.mode && options.percent == next.percent;
-        ReleaseSRWLockShared(&configLock);
-        if (unchanged)
-            return;
-    }
-    EnumDisplayMonitors(nullptr, nullptr, CollectDisplay,
-                        reinterpret_cast<LPARAM>(&next));
     AcquireSRWLockExclusive(&configLock);
-    options = next;
+    options.mode = next.mode;
+    options.percent = next.percent;
     ReleaseSRWLockExclusive(&configLock);
+    if (!initial)
+        return;
+    next = RefreshDisplays();
     auto& d = next.displays[0];
     int w = d.area.right - d.area.left, h = d.area.bottom - d.area.top;
     if (w > 0 && h > 0) {
-        if (initial && next.used == 1 && w <= 3200 && h <= 1800 &&
-            d.dpi == 96) {
+        if (next.used == 1 && w <= 3200 && h <= 1800 && d.dpi == 96) {
             tw = 3200;
             th = 1800;
             auto v =
@@ -1871,13 +1913,6 @@ struct AtlasMargins {
     LONG cxRightWidth;
     LONG cyTopHeight;
     LONG cyBottomHeight;
-};
-
-struct FloatRect {
-    float left;
-    float top;
-    float right;
-    float bottom;
 };
 
 using AtlasRecord = std::array<int, 6>;
@@ -1934,25 +1969,6 @@ using FindWindowDataByHwnd = void* (*)(void*, HWND);
 using SetBorderContent = HRESULT (*)(void*, void*);
 using ReleaseObject = ULONG (*)(void*);
 using GetGlobalTime = double (*)();
-using CreateImageLegacyMilBrush = HRESULT (*)(void*, void**);
-using UpdateImageLegacyMilBrush = HRESULT (*)(void*,
-                                              double,
-                                              const FloatRect*,
-                                              const FloatRect*,
-                                              const void*,
-                                              int,
-                                              int,
-                                              const void*,
-                                              const void*,
-                                              int,
-                                              int,
-                                              int,
-                                              int,
-                                              const void*);
-using CreateGeometryFromRegion = HRESULT (*)(HRGN, void**);
-using CreateDrawGeometryInstruction = HRESULT (*)(void*, void*, void**);
-using AddRenderInstruction = HRESULT (*)(void*, void*);
-using ValidateVisual = HRESULT (*)(void*);
 using RtlGetVersionFunction = LONG(WINAPI*)(OSVERSIONINFOW*);
 
 enum class RectAnimationAbi {
@@ -2263,13 +2279,6 @@ FindWindowDataByHwnd g_FindWindowDataByHwnd;
 SetBorderContent g_SetBorderContent;
 ReleaseObject g_ReleaseObject;
 GetGlobalTime g_GetGlobalTime;
-CreateObject g_CreateRenderDataVisual;
-CreateImageLegacyMilBrush g_CreateImageLegacyMilBrush;
-UpdateImageLegacyMilBrush g_UpdateImageLegacyMilBrush;
-CreateGeometryFromRegion g_CreateGeometryFromRegion;
-CreateDrawGeometryInstruction g_CreateDrawGeometryInstruction;
-AddRenderInstruction g_AddRenderInstruction;
-ValidateVisual g_ValidateRenderDataVisual;
 // Windhawk resolves CDesktopManager::s_csDwmInstance as CDwmCS; this code
 // treats its storage as CRITICAL_SECTION-compatible, which still needs build
 // validation.
@@ -2277,7 +2286,6 @@ CRITICAL_SECTION* g_DwmLock;
 void** g_WindowFramesStorage{};
 void** g_DesktopManagerStorage{};
 void* g_WindowBorderVtable{};
-void* g_CompositorVtable{};
 LARGE_INTEGER g_PerformanceFrequency{};
 std::atomic<bool> g_Closing{false};
 bool g_BorderDisableFailureLogged{};
@@ -2336,13 +2344,6 @@ void* FindUniqueObjectByVtable(const void* owner,
 
 void* FindSheetBorder(void* sheet) {
     return FindUniqueObjectByVtable(sheet, 0x80, 0x180, g_WindowBorderVtable);
-}
-
-void* FindDesktopCompositor() {
-    void* desktopManager =
-        g_DesktopManagerStorage ? *g_DesktopManagerStorage : nullptr;
-    return FindUniqueObjectByVtable(desktopManager, 0x18, 0x80,
-                                    g_CompositorVtable);
 }
 
 void* VisualChildren(void* visual) {
@@ -3536,6 +3537,8 @@ HRESULT ArrangementHookProc(ArrangementHook original,
 }
 
 HRESULT StartHook(void* list, const SnapNotification* notification) {
+    if (!g_Closing.load())
+        Aero::RefreshDisplays();
     return ArrangementHookProc(g_StartOriginal, list, notification, true);
 }
 
@@ -3722,40 +3725,6 @@ static const WindhawkUtils::SYMBOL_HOOK uDWMhooks[]{
      &g_CreateBitmapsFromAtlasImageStrip},
     {{L"public: static long __cdecl CImage::Create(class CImage * *)"},
      &g_CreateImage},
-    {{L"public: static long __cdecl CRenderDataVisual::Create(class "
-      L"CRenderDataVisual * *)"},
-     &g_CreateRenderDataVisual},
-    {{L"protected: long __cdecl CCompositor::CreateProxy<class "
-      L"CImageLegacyMilBrushProxy>(class CImageLegacyMilBrushProxy * *)"},
-     &g_CreateImageLegacyMilBrush},
-    {{L"public: long __cdecl CImageLegacyMilBrushProxy::Update(double,struct "
-      L"MilRectF const &,struct MilRectF const &,class CDoubleResourceProxy "
-      L"const *,enum MilBrushMappingMode::Enum,enum "
-      L"MilBrushMappingMode::Enum,class CRectResourceProxy const *,class "
-      L"CRectResourceProxy const *,enum MilStretch::Enum,enum "
-      L"MilTileMode::Enum,enum MilHorizontalAlignment::Enum,enum "
-      L"MilVerticalAlignment::Enum,class CBaseImageProxy const *)",
-      L"public: long __cdecl CImageLegacyMilBrushProxy::Update(double,struct "
-      L"D2D_RECT_F const &,struct D2D_RECT_F const &,class "
-      L"CDoubleResourceProxy const *,enum MilBrushMappingMode::Enum,enum "
-      L"MilBrushMappingMode::Enum,class CRectResourceProxy const *,class "
-      L"CRectResourceProxy const *,enum MilStretch::Enum,enum "
-      L"MilTileMode::Enum,enum MilHorizontalAlignment::Enum,enum "
-      L"MilVerticalAlignment::Enum,class CBaseImageProxy const *)"},
-     &g_UpdateImageLegacyMilBrush},
-    {{L"public: static long __cdecl "
-      L"ResourceHelper::CreateGeometryFromHRGN(struct HRGN__ *,class "
-      L"CRgnGeometryProxy * *)"},
-     &g_CreateGeometryFromRegion},
-    {{L"public: static long __cdecl CDrawGeometryInstruction::Create(class "
-      L"CBaseLegacyMilBrushProxy *,class CBaseGeometryProxy *,class "
-      L"CDrawGeometryInstruction * *)"},
-     &g_CreateDrawGeometryInstruction},
-    {{L"public: long __cdecl CRenderDataVisual::AddInstruction(class "
-      L"CRenderDataInstruction *)"},
-     &g_AddRenderInstruction},
-    {{L"public: virtual long __cdecl CRenderDataVisual::ValidateVisual(void)"},
-     &g_ValidateRenderDataVisual},
     {{L"public: long __cdecl CVisual::RemoveSelfFromParent(void)"},
      &g_RemoveSelfFromParent},
     {{L"public: void __cdecl CVisual::SetInsetFromParentLeft(int)"},
@@ -3816,10 +3785,6 @@ static const WindhawkUtils::SYMBOL_HOOK uDWMhooks[]{
       L"CDesktopManager::s_pDesktopManagerInstance"},
      &g_DesktopManagerStorage},
     {{L"const CWindowBorder::`vftable'"}, &g_WindowBorderVtable},
-    {{L"const CCompositor::`vftable'",
-      L"const CCompositor::`vftable'{for "
-      L"`Windows::UI::Composition::IInteropCompositorPartnerCallback'}"},
-     &g_CompositorVtable},
     // 26XXX+ has this
     {{L"public: static bool __cdecl "
       L"CDesktopManager::IsWindowAnimationEnabled(void)"},
@@ -4013,31 +3978,27 @@ void SnapUninit() {
     Aero::FreePixels();
 }
 
-#include <dwmapi.h>
-#include <vector>
 struct {
-    std::atomic<int> hoverDelay, peak, fade, fadeOut, curve, crossfade;
+    std::atomic<int> hoverDelay, peak, fade, fadeOut;
+    std::atomic<bool> nativeDesktop;
 } g_settings;
 using PreviewFn = HRESULT(WINAPI*)(BOOL, HWND, HWND, UINT, void*);
 PreviewFn pDwmpActivateLivePreview{};
 namespace Aero {
 DWORD* ramp{};
-bool PreparePeek(IWICImagingFactory*, int peak) {
-    ramp = MakeBands(peak);
-    return ramp != nullptr;
-}
 }  // namespace Aero
 // Desktop Peek. All windows and GDI objects below belong to one worker.
-#include <shldisp.h>
 namespace Peek {
 HANDLE changed{}, worker{};
 std::atomic<bool> quitting{};
 struct Sheet {
     RECT rect;
+    double scale{1};
 };
 struct Scene {
     RECT bounds{};
     std::vector<Sheet> sheets;
+    Aero::Options monitors{};
 };
 BOOL CALLBACK Collect(HWND w, LPARAM context) {
     auto& scene = *reinterpret_cast<Scene*>(context);
@@ -4060,10 +4021,16 @@ BOOL CALLBACK Collect(HWND w, LPARAM context) {
     RECT r{}, clip{};
     if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r,
                                      sizeof(r))) ||
-        !IntersectRect(&clip, &r, &scene.bounds) || r.right - r.left < 48 ||
-        r.bottom - r.top < 48)
+        !IntersectRect(&clip, &r, &scene.bounds))
         return TRUE;
-    scene.sheets.push_back({r});
+    double scale = 1.;
+    auto monitor = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
+    for (int i = 0; i < scene.monitors.used; ++i)
+        if (scene.monitors.displays[i].monitor == monitor)
+            scale = scene.monitors.displays[i].dpi / 96.;
+    if (r.right - r.left < 48 * scale || r.bottom - r.top < 48 * scale)
+        return TRUE;
+    scene.sheets.push_back({r, scale});
     return scene.sheets.size() < 128;
 }
 DWORD Over(DWORD front, DWORD back) {
@@ -4073,14 +4040,17 @@ DWORD Over(DWORD front, DWORD back) {
         v |= ((((back >> i) & 255) * inv + 127) / 255) << i;
     return front + v;
 }
-void Paint(Scene& scene, DWORD* pixels, int width, int peak) {
-    Aero::Options monitors{};
-    AcquireSRWLockShared(&Aero::configLock);
-    monitors.mode = Aero::options.mode;
-    monitors.percent = Aero::options.percent;
-    ReleaseSRWLockShared(&Aero::configLock);
-    EnumDisplayMonitors(nullptr, nullptr, Aero::CollectDisplay,
-                        LPARAM(&monitors));
+// Merge the horizontal spans of the rounded windows on each scanline.
+// All reflections sample the same desktop coordinates, so a covered pixel
+// is identical regardless of which window supplied it.
+struct Span {
+    int left, right;
+};
+void Paint(Scene& scene,
+           DWORD* pixels,
+           int width,
+           int peak,
+           const Aero::Options& monitors) {
     for (int m = 0; m < monitors.used; m++) {
         auto& d = monitors.displays[m];
         RECT a{};
@@ -4095,52 +4065,86 @@ void Paint(Scene& scene, DWORD* pixels, int width, int peak) {
         else if (monitors.mode == Aero::Mode::Adaptive)
             scale = std::pow(std::max(h, 1) / 1440., std::log2(1.5));
         double step = 802. / (1920 * scale);
-        // Keep only the foremost sheet's reflection in each overlap.
-        // Every rim is drawn in the second pass, including those behind it.
-        if (peak && Aero::ramp)
-            for (auto it = scene.sheets.rbegin(); it != scene.sheets.rend();
-                 ++it) {
-                RECT c{};
-                if (!IntersectRect(&c, &it->rect, &a))
+        if (peak && Aero::ramp) {
+            std::array<Span, 128> spans;
+            for (int y = a.top; y < a.bottom; ++y) {
+                size_t n = 0;
+                for (const auto& sheet : scene.sheets) {
+                    const auto& r = sheet.rect;
+                    if (y < r.top || y >= r.bottom)
+                        continue;
+                    double radius = Aero::radius * sheet.scale;
+                    double dy = std::min(y - r.top, r.bottom - 1 - y) + .5;
+                    int inset = 0;
+                    if (dy < radius) {
+                        double edge =
+                            radius - std::sqrt(dy * (2 * radius - dy));
+                        inset = int(std::ceil(edge - .5));
+                    }
+                    int left = std::max(a.left, r.left + inset),
+                        right = std::min(a.right, r.right - inset);
+                    if (left < right)
+                        spans[n++] = {left, right};
+                }
+                if (!n)
                     continue;
-                for (int y = c.top; y < c.bottom; y++) {
-                    auto row = pixels + (y - scene.bounds.top) * width;
+                std::sort(spans.begin(), spans.begin() + n,
+                          [](Span x, Span z) { return x.left < z.left; });
+                auto row = pixels + (y - scene.bounds.top) * width;
+                for (size_t i = 0; i < n;) {
+                    int x = spans[i].left, end = spans[i++].right;
+                    while (i < n && spans[i].left <= end) {
+                        end = std::max(end, spans[i].right);
+                        ++i;
+                    }
                     double k =
-                        568.77 + step * ((c.left - d.area.left - w * .5) -
+                        568.77 + step * ((x - d.area.left - w * .5) -
                                          .7404 * (y - d.area.top - h * .5));
-                    for (int x = c.left; x < c.right; x++, k += step) {
-                        double dx = std::min(x - it->rect.left,
-                                             it->rect.right - 1 - x) +
-                                    .5;
-                        double dy = std::min(y - it->rect.top,
-                                             it->rect.bottom - 1 - y) +
-                                    .5;
-                        if (dx < 10 && dy < 10 &&
-                            (10 - dx) * (10 - dx) + (10 - dy) * (10 - dy) > 100)
-                            continue;
+                    for (; x < end; ++x, k += step)
                         row[x - scene.bounds.left] = Aero::ramp[std::clamp(
                             int(k * 32 + .5), 64, 1136 * 32)];
-                    }
                 }
             }
+        }
+        // Cache the corner and its straight-edge samples at each window DPI.
+        // Pixel() is constant along an edge beyond the corner radius.
+        constexpr int stride = 5 * (Aero::outer + Aero::radius + 1) + 1;
+        std::array<DWORD, stride * stride> rimPixels;
+        double cachedScale = 0;
+        // Rims remain in their original back-to-front order.
         for (auto it = scene.sheets.rbegin(); it != scene.sheets.rend(); ++it) {
             RECT r = it->rect, c{};
-            InflateRect(&r, 9, 9);
+            const double scale = std::clamp(it->scale, 1., 5.);
+            const int pad = int(std::ceil(Aero::outer * scale));
+            const int corner = pad + int(std::ceil((Aero::radius + 1) * scale));
+            const int edge = pad + int(std::ceil(2 * scale));
+            InflateRect(&r, pad, pad);
             if (!IntersectRect(&c, &r, &a))
                 continue;
-            for (int y = c.top; y < c.bottom; y++) {
+            if (cachedScale != scale) {
+                cachedScale = scale;
+                for (int y = 0; y <= corner; ++y)
+                    for (int x = 0; x <= corner; ++x)
+                        rimPixels[y * stride + x] =
+                            Aero::Pixel(Aero::outer + (x - pad + .5) / scale,
+                                        Aero::outer + (y - pad + .5) / scale);
+            }
+            for (int y = c.top; y < c.bottom; ++y) {
                 int dy = std::min(y - r.top, r.bottom - 1 - y);
                 auto row = pixels + (y - scene.bounds.top) * width;
-                for (int x = c.left; x < c.right; x++) {
-                    if (dy >= 20 && x >= r.left + 20 && x < r.right - 20) {
-                        x = r.right - 21;
+                for (int x = c.left; x < c.right; ++x) {
+                    if (dy >= corner && x >= r.left + corner &&
+                        x < r.right - corner) {
+                        x = r.right - corner - 1;
                         continue;
                     }
                     int dx = std::min(x - r.left, r.right - 1 - x);
-                    if (dx >= 11 && dy >= 11 && (dx >= 20 || dy >= 20))
+                    if (dx >= edge && dy >= edge &&
+                        (dx >= corner || dy >= corner))
                         continue;
+                    auto rim = rimPixels[std::min(dy, corner) * stride +
+                                         std::min(dx, corner)];
                     auto& dst = row[x - scene.bounds.left];
-                    auto rim = Aero::Pixel(dx + .5, dy + .5);
                     if (rim)
                         dst = Over(rim, dst);
                 }
@@ -4355,6 +4359,7 @@ bool Build(int peak, Surface& surface, Crossfade& contents) {
     POINT pos{GetSystemMetrics(SM_XVIRTUALSCREEN),
               GetSystemMetrics(SM_YVIRTUALSCREEN)};
     Scene scene{{pos.x, pos.y, pos.x + w, pos.y + h}, {}};
+    scene.monitors = Aero::RefreshDisplays();
     scene.sheets.reserve(128);
     EnumWindows(Collect, LPARAM(&scene));
     if (scene.sheets.empty())
@@ -4370,12 +4375,13 @@ bool Build(int peak, Surface& surface, Crossfade& contents) {
 
     if (bmp) {
         auto old = SelectObject(dc, bmp);
-        if (g_settings.crossfade && (g_settings.fade || g_settings.fadeOut)) {
+        if (!g_settings.nativeDesktop &&
+            (g_settings.fade || g_settings.fadeOut)) {
             contents.Begin(pos, SIZE{w, h}, dc, bits);
             GdiFlush();
         }
         memset(bits, 0, size_t(w) * h * 4);
-        Paint(scene, static_cast<DWORD*>(bits), w, peak);
+        Paint(scene, static_cast<DWORD*>(bits), w, peak, scene.monitors);
         surface.dc = dc;
         surface.bitmap = bmp;
         surface.old = old;
@@ -4420,8 +4426,20 @@ bool InCorner(HWND tray, POINT pt) {
 // movement, context menus, drags from elsewhere and other windows alone.
 std::atomic<unsigned> clicks{};
 bool pressed{};
+std::atomic<bool> takeClicks{};
+bool TaskbarCorner(const MOUSEHOOKSTRUCT& m) {
+    HWND tray = GetAncestor(m.hwnd, GA_ROOT);
+    wchar_t cls[64]{};
+    return InCorner(tray, m.pt) && GetClassNameW(tray, cls, 64) &&
+           (!wcscmp(cls, L"Shell_TrayWnd") ||
+            !wcscmp(cls, L"Shell_SecondaryTrayWnd"));
+}
 LRESULT CALLBACK CornerMouse(int code, WPARAM msg, LPARAM data) {
     if (code == HC_ACTION && !quitting) {
+        if (msg == WM_MOUSEMOVE || msg == WM_NCMOUSEMOVE) {
+            if (TaskbarCorner(*reinterpret_cast<MOUSEHOOKSTRUCT*>(data)))
+                SetEvent(changed);
+        }
         if (msg == WM_LBUTTONUP && pressed) {
             pressed = false;
             return 1;
@@ -4429,11 +4447,7 @@ LRESULT CALLBACK CornerMouse(int code, WPARAM msg, LPARAM data) {
         if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK) {
             pressed = false;
             auto& m = *reinterpret_cast<MOUSEHOOKSTRUCT*>(data);
-            HWND tray = GetAncestor(m.hwnd, GA_ROOT);
-            wchar_t cls[64]{};
-            if (InCorner(tray, m.pt) && GetClassNameW(tray, cls, 64) &&
-                (!wcscmp(cls, L"Shell_TrayWnd") ||
-                 !wcscmp(cls, L"Shell_SecondaryTrayWnd"))) {
+            if (takeClicks && TaskbarCorner(m)) {
                 pressed = true;
                 ++clicks;
                 SetEvent(changed);
@@ -4471,22 +4485,17 @@ bool Interrupted() {
             GetAsyncKeyState(VK_ESCAPE)) &
            0x8000;
 }
-double Ease(double t, int curve) {
-    if (curve == 1)
-        return t * (2 - t);
-    if (curve == 2)
-        return t;
-    const double smooth = t * t * (3 - 2 * t);
-    return curve == 3 ? (smooth + t) * .5 : smooth;
+double Ease(double t) {
+    return .5 * (t + t * t * (3 - 2 * t));
 }
 struct Fade {
     double start{}, target{}, duration{};
-    int curve{};
+
     double At(double elapsed) const {
         if (elapsed >= duration)
             return target;
         return start +
-               (target - start) * Ease(std::max(0., elapsed) / duration, curve);
+               (target - start) * Ease(std::max(0., elapsed) / duration);
     }
 };
 struct Polynomial {
@@ -4496,21 +4505,10 @@ Polynomial Coefficients(const Fade& f) {
     double d = f.duration * .001, v = f.target - f.start;
     if (d <= 0)
         return {};
-    if (f.curve == 1)
-        return {2 * v / d, -v / (d * d), 0};
-    if (f.curve == 2)
-        return {v / d, 0, 0};
-    double k = f.curve == 3 ? .5 : 1.;
-    return {(1 - k) * v / d, 3 * k * v / (d * d), -2 * k * v / (d * d * d)};
+    return {.5 * v / d, 1.5 * v / (d * d), -v / (d * d * d)};
 }
-// END_CURVES
-}  // namespace Peek
 // One animation for both surfaces. The worker only monitors pointer exit
 // and the lifetime of the visual tree. No frame-by-frame bitmap uploads.
-#include <d3d11.h>
-#include <dcomp.h>
-#include <wrl/client.h>
-namespace Peek {
 using Microsoft::WRL::ComPtr;
 struct ComposedFade {
     ComPtr<ID3D11Device> gpu;
@@ -4775,10 +4773,11 @@ DWORD WINAPI Run(void*) {
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     IShellDispatch4* shell{};
     HHOOK mouse{};
-    ULONGLONG retry{}, handoff{};
+    ULONGLONG retry{}, handoff{}, releaseAt{};
     if (SUCCEEDED(com))
         CoCreateInstance(CLSID_Shell, nullptr, CLSCTX_INPROC_SERVER,
                          IID_PPV_ARGS(&shell));
+    takeClicks = shell != nullptr;
     int loaded = -1;
     HWND overlay{};
     bool showing = false;
@@ -4793,11 +4792,15 @@ DWORD WINAPI Run(void*) {
     ULONGLONG entered{};
     bool blocked = false;
     while (!quitting) {
-        if (shell && !mouse && GetTickCount64() >= retry) {
+        if (!mouse && GetTickCount64() >= retry) {
             DWORD owner{};
+            HWND desktop = GetShellWindow();
+            if (desktop && GetWindowThreadProcessId(desktop, &owner) &&
+                owner != GetCurrentProcessId())
+                break;
             DWORD thread = GetWindowThreadProcessId(
                 FindWindowW(L"Shell_TrayWnd", nullptr), &owner);
-            if (thread && owner == GetCurrentProcessId())
+            if (desktop && thread && owner == GetCurrentProcessId())
                 mouse =
                     SetWindowsHookExW(WH_MOUSE, CornerMouse, nullptr, thread);
             retry = GetTickCount64() + 2000;
@@ -4808,11 +4811,25 @@ DWORD WINAPI Run(void*) {
         // only active transitions from the compositor and sleep when settled.
         if (fading && !anim.Active() && FAILED(DwmFlush()))
             Sleep(4);
-        DWORD wait = MsgWaitForMultipleObjects(1, &changed, FALSE,
-                                               fading ? (anim.Active() ? 4 : 0)
-                                               : showing || entered ? 16
-                                                                    : 85,
-                                               QS_ALLINPUT);
+        // Release the cached device after a burst of hovers. With a working
+        // hook the idle worker otherwise sleeps until entry or shutdown.
+        DWORD timeout = mouse ? INFINITE : 2000;
+        if (fading)
+            timeout = anim.Active() ? 4 : 0;
+        else if (showing || entered || blocked || handoff)
+            timeout = 16;
+        else if (anim.gpu) {
+            auto now = GetTickCount64();
+            if (!releaseAt)
+                releaseAt = now + 10000;
+            if (now >= releaseAt) {
+                anim.ReleaseDevice();
+                releaseAt = 0;
+            } else
+                timeout = std::min<DWORD>(timeout, DWORD(releaseAt - now));
+        }
+        DWORD wait =
+            MsgWaitForMultipleObjects(1, &changed, FALSE, timeout, QS_ALLINPUT);
         if (wait == WAIT_OBJECT_0 + 1) {
             MSG msg{};
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
@@ -4836,8 +4853,8 @@ DWORD WINAPI Run(void*) {
                 if (anim.Active())
                     alpha = fade.At(1000. * (now.QuadPart - last.QuadPart) /
                                     freq.QuadPart);
-                fade = {alpha, 0., g_settings.fadeOut.load() * std::sqrt(alpha),
-                        fade.curve};
+                fade = {alpha, 0.,
+                        g_settings.fadeOut.load() * std::sqrt(alpha)};
                 last = now;
                 if (anim.Active())
                     anim.RevealDesktop(fade);
@@ -4888,7 +4905,7 @@ DWORD WINAPI Run(void*) {
             entered = 0;
             blocked = false;
         } else if (Interrupted() &&
-                   !(mouse && (GetAsyncKeyState(VK_LBUTTON) & 0x8000)))
+                   !(mouse && shell && (GetAsyncKeyState(VK_LBUTTON) & 0x8000)))
             blocked = true;
         if (showing) {
             if (entering && (!inside || blocked)) {
@@ -4910,8 +4927,8 @@ DWORD WINAPI Run(void*) {
 
                 entering = false;
                 // Reverse from the last displayed opacity even on early exit.
-                fade = {alpha, 0., g_settings.fadeOut.load() * std::sqrt(alpha),
-                        fade.curve};
+                fade = {alpha, 0.,
+                        g_settings.fadeOut.load() * std::sqrt(alpha)};
                 if (anim.Active() && FAILED(anim.Play(fade)))
                     fade.duration = 0;
                 QueryPerformanceCounter(&last);
@@ -4952,23 +4969,24 @@ DWORD WINAPI Run(void*) {
             continue;
         blocked = true;
         int peak = g_settings.peak;
-        if (peak && peak != loaded && SUCCEEDED(com)) {
+        if (peak && peak != loaded) {
             if (Aero::ramp)
                 HeapFree(GetProcessHeap(), 0, Aero::ramp);
-            Aero::ramp = nullptr;
-            if (Aero::PreparePeek(nullptr, peak))
-                loaded = peak;
-            else
-                loaded = -1;
+            Aero::ramp = Aero::MakeBands(peak);
+            loaded = Aero::ramp ? peak : -1;
         }
         if (quitting || !OnButton(true) || Interrupted())
             continue;
+        DWORD shellOwner{};
+        if (!GetWindowThreadProcessId(GetShellWindow(), &shellOwner) ||
+            shellOwner != GetCurrentProcessId())
+            continue;
+        releaseAt = 0;
         if (!Build(peak, surface, contents)) {
             contents.Clear();
             continue;
         }
-        fade = {0., 1., double(g_settings.fade.load()),
-                g_settings.curve.load()};
+        fade = {0., 1., double(g_settings.fade.load())};
         HRESULT result =
             contents.background.dc
                 ? anim.Prepare(contents.background, surface, contents.origin)
@@ -5029,6 +5047,7 @@ DWORD WINAPI Run(void*) {
         peeking = !anim.Active() && !contents.paper;
         QueryPerformanceCounter(&last);
     }
+    takeClicks = false;
     if (mouse)
         UnhookWindowsHookEx(mouse);
     if (shell)
@@ -5077,14 +5096,14 @@ void LoadSettings() {
     Aero::Options next{};
     ReadWidth(next);
     AcquireSRWLockExclusive(&Aero::configLock);
-    Aero::options = next;
+    Aero::options.mode = next.mode;
+    Aero::options.percent = next.percent;
     ReleaseSRWLockExclusive(&Aero::configLock);
     g_settings.fade =
         std::clamp(Wh_GetIntSetting(L"advanced.fadeDuration"), 0, 500);
     g_settings.fadeOut =
         std::clamp(Wh_GetIntSetting(L"advanced.fadeOutDuration"), 0, 500);
-    g_settings.crossfade = 1;
-    g_settings.curve = 3;
+    g_settings.nativeDesktop = Wh_GetIntSetting(L"advanced.nativeDesktop") != 0;
     g_settings.hoverDelay =
         std::clamp(Wh_GetIntSetting(L"hoverDelay"), 50, 5000);
     g_settings.peak = ReflectionPeak();
@@ -5108,11 +5127,6 @@ bool running{};
 bool Enabled() {
     return Wh_GetIntSetting(host == Host::Snap ? L"enableSnap"
                                                : L"enablePeek") != 0;
-}
-void Record() {
-    DWORD state[]{GetCurrentProcessId(), DWORD(running)};
-    Wh_SetBinaryValue(host == Host::Snap ? L"snapHost" : L"peekHost", state,
-                      sizeof(state));
 }
 }  // namespace Bundle
 BOOL Wh_ModInit() {
@@ -5139,12 +5153,9 @@ BOOL Wh_ModInit() {
     // worker, texture allocation or graphics device.
     if (Enabled()) {
         running = host == Host::Snap ? SnapInit() : PeekInit();
-        if (!running) {
-            Record();
+        if (!running)
             return FALSE;
-        }
     }
-    Record();
     return TRUE;
 }
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
