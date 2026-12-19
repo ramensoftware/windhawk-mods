@@ -2,7 +2,7 @@
 // @id              explorer-list-status-indent-fix
 // @name            File Explorer List view indent fix and files area spacing
 // @description     Removes the empty space before every item in the List, Small icons and Content views of File Explorer, and evens out the gaps around the items, icons and names of the files area
-// @version         1.1
+// @version         1.2
 // @author          NDruce
 // @github          https://github.com/NDruce
 // @donateUrl       https://ko-fi.com/and_b/tip
