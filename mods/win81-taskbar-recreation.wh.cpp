@@ -37,8 +37,10 @@
 **IMPORTANT:** If the native taskbar occasionally flashes through or appears
 behind the recreated taskbar because of a transparency/compositing issue, enable
 **Make the native taskbar fully transparent** in Settings. This optional,
-off-by-default setting may help mitigate the issue. The mod attempts to restore
-the native taskbar's original style and opacity when it is disabled.
+off-by-default setting may help mitigate the issue while the integrated tray
+takeover is active; it is never applied in fallback or while takeover is deferred.
+The mod attempts to restore the native taskbar's original style and opacity when
+the setting is disabled or the takeover stops.
 
 This mod recreates the look of the Windows 7, 8, 8.1 and 10 taskbars on
 Windows 10 and 11. Choose a preset or customize individual Start options.
@@ -418,13 +420,13 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
     - win10: "Windows 10"
     - custom: "Personalizado (opções individuais)"
 - makeNativeTaskbarTransparent: false
-  $name: "Make the native taskbar fully transparent"
-  $name:it: "Rendi completamente trasparente la barra nativa"
-  $name:es: "Hacer completamente transparente la barra nativa"
-  $name:fr: "Rendre la barre native complètement transparente"
-  $name:pt: "Tornar a barra nativa totalmente transparente"
-  $name:de: "Native Taskleiste vollständig transparent machen"
-  $name:nl: "De oorspronkelijke taakbalk volledig transparant maken"
+  $name: "Make the native taskbar fully transparent (integrated tray only)"
+  $name:it: "Rendi completamente trasparente la barra nativa (solo tray integrato)"
+  $name:es: "Hacer completamente transparente la barra nativa (solo con bandeja integrada)"
+  $name:fr: "Rendre la barre native complètement transparente (barre intégrée uniquement)"
+  $name:pt: "Tornar a barra nativa totalmente transparente (somente com bandeja integrada)"
+  $name:de: "Native Taskleiste vollständig transparent machen (nur bei integriertem Infobereich)"
+  $name:nl: "De oorspronkelijke taakbalk volledig transparant maken (alleen met geïntegreerd systeemvak)"
   $name:pl: "Całkowicie przezroczysty natywny pasek zadań"
   $name:sv: "Gör det inbyggda aktivitetsfältet helt genomskinligt"
   $name:ro: "Fă bara de activități nativă complet transparentă"
@@ -16641,6 +16643,8 @@ static bool StartPrivateTray() {
         StopPrivateTray();
         return false;
     }
+    if (makeNativeTaskbarTransparent.load())
+        T81ApplyNativeTaskbarOpacity(s->native);
     RefreshLanguageIndicator();
     // Broadcasting at the same time as importing can make some apps register
     // with a new ID and duplicate. Broadcast only if this backend yielded no
@@ -36671,9 +36675,11 @@ void Paint(HWND hwnd) {
  * update the destination, and always unregister on hide/source change/unload.
  * Reimplemented in native C++/GDI+; no WPF control or bitmap-capture fallback
  * is embedded. GPL-3.0-or-later. */
+static void T81FlushPreviewItemCloseRequest();
 void HidePreview() {
     if (!s)
         return;
+    T81FlushPreviewItemCloseRequest();
     s->previewOpeningAnimated=false;
     if (s->preview) {
         KillTimer(s->preview, TIMER_PEEK);
@@ -37038,6 +37044,20 @@ static void T81ResetPreviewItemCloseAnimation() {
     s->previewItemCloseStartPopup = RECT{};
     s->previewItemCloseTargetPopup = RECT{};
 }
+// If an in-flight close animation is interrupted, honor the user's original
+// request after validating that the HWND still belongs to the same process.
+static void T81FlushPreviewItemCloseRequest() {
+    if (!s || !s->previewItemCloseActive)
+        return;
+    const HWND hwnd = s->previewItemCloseWindow;
+    const DWORD expectedPid = s->previewItemClosePid;
+    T81ResetPreviewItemCloseAnimation();
+    DWORD actualPid = 0;
+    if (hwnd && expectedPid && IsWindow(hwnd))
+        GetWindowThreadProcessId(hwnd, &actualPid);
+    if (actualPid == expectedPid && IsWindow(hwnd))
+        RequestTaskClose(hwnd);
+}
 static void T81FitPreviewToRemainingItems() {
     if (!s || !s->preview || !IsWindow(s->preview) || s->previews.empty())
         return;
@@ -37136,7 +37156,7 @@ static void T81FinishPreviewItemCloseAnimation() {
         targets.size() != s->previews.size() ||
         s->previews[(size_t)closingIndex].hwnd != closingWindow ||
         s->previews[(size_t)closingIndex].processId != closingPid) {
-        T81ResetPreviewItemCloseAnimation();
+        T81FlushPreviewItemCloseRequest();
         return;
     }
     KillTimer(s->preview, TIMER_PREVIEW_ITEM_CLOSE);
@@ -37182,9 +37202,12 @@ static void T81FinishPreviewItemCloseAnimation() {
         RequestTaskClose(closingWindow);
 }
 static void TickPreviewItemCloseAnimation() {
-    if (!s || !s->previewItemCloseActive || !s->preview ||
-        !IsWindow(s->preview))
+    if (!s || !s->previewItemCloseActive)
         return;
+    if (!s->preview || !IsWindow(s->preview)) {
+        T81FlushPreviewItemCloseRequest();
+        return;
+    }
     const size_t count = s->previews.size();
     if (s->previewItemCloseIndex < 0 ||
         (size_t)s->previewItemCloseIndex >= count ||
@@ -37192,7 +37215,7 @@ static void TickPreviewItemCloseAnimation() {
         s->previewItemCloseTargetCells.size() != count ||
         s->previewItemCloseStartThumbs.size() != count ||
         s->previewItemCloseTargetThumbs.size() != count) {
-        T81ResetPreviewItemCloseAnimation();
+        T81FlushPreviewItemCloseRequest();
         return;
     }
     const ULONGLONG elapsed = GetTickCount64() - s->previewItemCloseStart;
@@ -50847,16 +50870,12 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 InvalidateRect(s->overflowPanel, nullptr, FALSE);
             return 0;
         case WM_UPDATE_SETTINGS:
-            if (makeNativeTaskbarTransparent.load()) {
-                const bool recoveryReady =
-                    g_t81Recovery ||
-                    (s->native && StartT81RecoveryBridge(s->native));
-                if (recoveryReady)
-                    T81ApplyNativeTaskbarOpacity(s->native);
-                else
-                    Wh_Log(L"[T81-NATIVE-ALPHA] skipped: recovery bridge "
-                           L"unavailable");
+            if (makeNativeTaskbarTransparent.load() && s->privateActive &&
+                T81RecoveryReady()) {
+                T81ApplyNativeTaskbarOpacity(s->native);
             } else {
+                // Keep the native tray visible in fallback/deferred takeover,
+                // and restore its original alpha whenever takeover is inactive.
                 T81RestoreNativeTaskbarOpacity();
             }
             // Tear down the search and join its workers when the current skin
@@ -52270,15 +52289,6 @@ DWORD WINAPI UIThread(LPVOID) {
                         L"[T81-DIAG] private tray unavailable or disabled; "
                         L"native taskbar remains available");
                     LogTaskbarDiagnostics(L"startup-fallback");
-                }
-                if (makeNativeTaskbarTransparent.load()) {
-                    const bool recoveryReady =
-                        g_t81Recovery || StartT81RecoveryBridge(local.native);
-                    if (recoveryReady)
-                        T81ApplyNativeTaskbarOpacity(local.native);
-                    else
-                        Wh_Log(L"[T81-NATIVE-ALPHA] skipped: recovery bridge "
-                               L"unavailable");
                 }
                 while (!quitting.load()) {
                     BOOL messageResult = GetMessageW(&msg, nullptr, 0, 0);
