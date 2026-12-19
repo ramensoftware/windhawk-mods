@@ -21048,6 +21048,13 @@ struct StatusWindow {
     // the same way while it's open.
     std::atomic<HWND> conflicts{nullptr};
     LONG_PTR conflictsExStyle = 0;
+    // Where each would be: while hidden they wait off-screen, where DWM
+    // has nothing of them to draw (some builds draw a frame for a fully
+    // transparent window). Under g_statusLock.
+    bool parked = false;
+    POINT home{};
+    bool conflictsParked = false;
+    POINT conflictsHome{};
 
     ~StatusWindow() {
         if (brokerKnown) {
@@ -21070,6 +21077,54 @@ SRWLOCK g_statusSessionLock = SRWLOCK_INIT;
 // Every session thread, joined before the mod unloads.
 std::vector<HANDLE> g_statusThreads;
 
+constexpr int kParkedPosition = -32000;
+constexpr UINT kParkFlags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE;
+
+void ParkWindow(HWND hwnd, bool& parked, POINT& home) {
+    RECT rect;
+    if (!GetWindowRect(hwnd, &rect)) {
+        return;
+    }
+    AcquireSRWLockExclusive(&g_statusLock);
+    if (!parked) {
+        home = {rect.left, rect.top};
+        parked = true;
+    }
+    ReleaseSRWLockExclusive(&g_statusLock);
+    OwnWindowChange own;
+    SetWindowPos(hwnd, nullptr, kParkedPosition, kParkedPosition, 0, 0, kParkFlags);
+}
+
+void UnparkWindow(HWND hwnd, bool& parked, POINT& home) {
+    AcquireSRWLockExclusive(&g_statusLock);
+    bool was = std::exchange(parked, false);
+    POINT at = home;
+    ReleaseSRWLockExclusive(&g_statusLock);
+    if (was) {
+        OwnWindowChange own;
+        SetWindowPos(hwnd, nullptr, at.x, at.y, 0, 0, kParkFlags);
+    }
+}
+
+// Where the app moves a parked window becomes where it goes back to.
+bool KeepParked(HWND hwnd, int x, int y) {
+    bool kept = false;
+    if (!hwnd || !TryAcquireSRWLockExclusive(&g_statusLock)) {
+        return false;
+    }
+    for (auto& window : g_statusWindows) {
+        if (window->hwnd == hwnd && window->parked) {
+            window->home = {x, y};
+            kept = true;
+        } else if (window->conflicts == hwnd && window->conflictsParked) {
+            window->conflictsHome = {x, y};
+            kept = true;
+        }
+    }
+    ReleaseSRWLockExclusive(&g_statusLock);
+    return kept;
+}
+
 // Fully transparent, click-through, without a taskbar button: UI Automation
 // still sees its elements, which it doesn't for a cloaked or hidden window.
 void HideStatusWindow(StatusWindow& window) {
@@ -21083,6 +21138,7 @@ void HideStatusWindow(StatusWindow& window) {
                        WS_EX_NOACTIVATE) &
                           ~WS_EX_APPWINDOW);
     OwnSetLayeredWindowAttributes(window.hwnd, 0, 0, LWA_ALPHA);
+    ParkWindow(window.hwnd, window.parked, window.home);
 }
 
 // Any thread of the app can: the style isn't the window thread's.
@@ -21091,6 +21147,7 @@ void UnhideStatusWindow(StatusWindow& window) {
         return;
     }
     window.hidden = false;
+    UnparkWindow(window.hwnd, window.parked, window.home);
     OwnSetExStyle(window.hwnd, window.exStyle);
     RedrawWindow(window.hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
     // A visible window doesn't get its taskbar button back from the style.
@@ -21112,10 +21169,17 @@ void HideConflictsWindow(StatusWindow& window, HWND conflicts) {
                           WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
     OwnSetLayeredWindowAttributes(conflicts, 0, 0, LWA_ALPHA);
     window.conflicts = conflicts;
+    // A new window each time: the last one's place doesn't carry over.
+    AcquireSRWLockExclusive(&g_statusLock);
+    window.conflictsParked = false;
+    ReleaseSRWLockExclusive(&g_statusLock);
+    ParkWindow(conflicts, window.conflictsParked, window.conflictsHome);
 }
 
 void UnhideConflictsWindow(StatusWindow& window) {
-    if (HWND conflicts = window.conflicts.exchange(nullptr)) {
+    if (HWND conflicts = window.conflicts.load()) {
+        UnparkWindow(conflicts, window.conflictsParked, window.conflictsHome);
+        window.conflicts = nullptr;
         OwnSetExStyle(conflicts, window.conflictsExStyle);
         RedrawWindow(conflicts, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
     }
@@ -27242,6 +27306,26 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hwnd, int index, LONG_PTR value) {
 }
 #endif
 
+using SetWindowPos_t = decltype(&SetWindowPos);
+SetWindowPos_t SetWindowPos_Original;
+BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int width, int height, UINT flags) {
+    if (!(flags & SWP_NOMOVE) && ForeignCall(__builtin_return_address(0)) && KeepParked(hwnd, x, y)) {
+        x = kParkedPosition;
+        y = kParkedPosition;
+    }
+    return SetWindowPos_Original(hwnd, after, x, y, width, height, flags);
+}
+
+using MoveWindow_t = decltype(&MoveWindow);
+MoveWindow_t MoveWindow_Original;
+BOOL WINAPI MoveWindow_Hook(HWND hwnd, int x, int y, int width, int height, BOOL repaint) {
+    if (ForeignCall(__builtin_return_address(0)) && KeepParked(hwnd, x, y)) {
+        x = kParkedPosition;
+        y = kParkedPosition;
+    }
+    return MoveWindow_Original(hwnd, x, y, width, height, repaint);
+}
+
 template <typename T>
 bool HookExport(HMODULE module, PCSTR name, T hook, T* original) {
     auto target = reinterpret_cast<T>(GetProcAddress(module, name));
@@ -27302,6 +27386,8 @@ bool HookUser32(HMODULE user32) {
     hooked &= HookExport(user32, "SetLayeredWindowAttributes", SetLayeredWindowAttributes_Hook,
                          &SetLayeredWindowAttributes_Original);
     hooked &= HookExport(user32, "SetWindowLongW", SetWindowLongW_Hook, &SetWindowLongW_Original);
+    hooked &= HookExport(user32, "SetWindowPos", SetWindowPos_Hook, &SetWindowPos_Original);
+    hooked &= HookExport(user32, "MoveWindow", MoveWindow_Hook, &MoveWindow_Original);
 #ifdef _WIN64
     hooked &= HookExport(user32, "SetWindowLongPtrW", SetWindowLongPtrW_Hook, &SetWindowLongPtrW_Original);
 #endif
