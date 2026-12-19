@@ -1,6 +1,6 @@
 // ==WindhawkMod==
-// @id              windhawk-topbar-beta
-// @name            Top Bar for Windows Beta
+// @id              windhawk-topbar
+// @name            Top Bar for Windows 10 & 11
 // @donateUrl       https://www.patreon.com/WasiXGamer/join
 // @description     A working Top Bar with Flyouts for Windows 10 & 11 through Windhawk.
 // @version         1.5.1
@@ -65407,6 +65407,35 @@ static void HideManagedWindow(HWND h) {
 
 static void ShowManagedWindow(HWND h) {
     if (!h || !IsWindow(h) || IsHungAppWindow(h)) return;
+    // Bring parked off-screen windows back onto the active monitor BEFORE removing
+    // them from s_hiddenManagedWindows so SyncSlidesWithLiveWindowsOnUiThread never
+    // mistakes them for windows moved to another monitor and prunes them from the slide!
+    if (!IsIconic(h) && !IsZoomed(h)) {
+        HMONITOR barMon = GetBarMonitor();
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        RECT wr{};
+        if (barMon && GetMonitorInfoW(barMon, &mi) && GetWindowRect(h, &wr)) {
+            const bool offscreen = (wr.right <= mi.rcMonitor.left + 40 ||
+                                    wr.left >= mi.rcMonitor.right - 40 ||
+                                    wr.bottom <= mi.rcMonitor.top + 40 ||
+                                    wr.top >= mi.rcMonitor.bottom - 40);
+            if (offscreen) {
+                auto itS = s_savedSlideState.find(h);
+                LONG tx = mi.rcWork.left;
+                LONG ty = mi.rcWork.top;
+                if (itS != s_savedSlideState.end() && itS->second.hasRect &&
+                    itS->second.rawRect.right > mi.rcMonitor.left + 40 &&
+                    itS->second.rawRect.left < mi.rcMonitor.right - 40) {
+                    tx = itS->second.rawRect.left;
+                    ty = itS->second.rawRect.top;
+                }
+                s_lastSelfPlacementTick.store(GetTickCount64());
+                SetWindowPos(h, nullptr, tx, ty, 0, 0,
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOSIZE);
+            }
+        }
+    }
     s_hiddenManagedWindows.erase(h);
     if (IsIconic(h)) {
         s_lastSelfPlacementTick.store(GetTickCount64());
@@ -66282,8 +66311,9 @@ static void CancelSlideAnimationOnUiThread(bool finishImmediately) {
         }
         if (hdwp) EndDeferWindowPos(hdwp);
         // Record any app-enforced minimum sizes after an animated resize settles.
+        bool learnedNewMin = false;
         for (const auto& item : s_animItems) {
-            if (item.hideOnComplete || !item.hwnd || !IsWindow(item.hwnd) || IsIconic(item.hwnd)) continue;
+            if (item.hideOnComplete || !item.hwnd || !IsWindow(item.hwnd) || IsIconic(item.hwnd) || IsZoomed(item.hwnd)) continue;
             const int eW = item.endRect.right - item.endRect.left;
             const int eH = item.endRect.bottom - item.endRect.top;
             if (eW <= 0 || eH <= 0) continue;
@@ -66291,10 +66321,16 @@ static void CancelSlideAnimationOnUiThread(bool finishImmediately) {
             if (GetWindowRect(item.hwnd, &curRaw)) {
                 const int aW = curRaw.right - curRaw.left;
                 const int aH = curRaw.bottom - curRaw.top;
-                if (aW > eW + 8 || aH > eH + 8) {
+                if (aW > eW + 10 || aH > eH + 10) {
                     SIZE& ms = s_observedMinSizes[item.hwnd];
-                    if (aW > eW + 8) ms.cx = std::max<LONG>(ms.cx, std::min<LONG>(aW, 4096));
-                    if (aH > eH + 8) ms.cy = std::max<LONG>(ms.cy, std::min<LONG>(aH, 4096));
+                    if (aW > eW + 10) {
+                        LONG newW = std::min<LONG>(aW, 4096);
+                        if (newW > ms.cx + 4) { ms.cx = newW; learnedNewMin = true; }
+                    }
+                    if (aH > eH + 10) {
+                        LONG newH = std::min<LONG>(aH, 4096);
+                        if (newH > ms.cy + 4) { ms.cy = newH; learnedNewMin = true; }
+                    }
                 }
             }
         }
@@ -66311,6 +66347,11 @@ static void CancelSlideAnimationOnUiThread(bool finishImmediately) {
             }
         }
         PersistHiddenManagedWindows();
+        s_animItems.clear();
+        if (learnedNewMin && !s_retiling.load() && !s_switchingSlide.load()) {
+            ScheduleRetile(25);
+        }
+        return;
     }
     s_animItems.clear();
 }
@@ -66632,7 +66673,12 @@ static void SyncSlidesWithLiveWindowsOnUiThread() {
                 return true;
             }
             if (!IsBarMonitor(h, barMon)) {
-                return true;
+                // Only prune windows moved to ANOTHER physical monitor.
+                // Never delete a window parked off-screen by slide/strip switching!
+                if (GetSystemMetrics(SM_CMONITORS) <= 1) return false;
+                HMONITOR wMon = MonitorFromWindow(h, MONITOR_DEFAULTTONULL);
+                if (!wMon) return false;
+                if (wMon != barMon) return true;
             }
             return false;
         }), vec.end());
@@ -66824,12 +66870,16 @@ static void SwitchSlideOnUiThread(int targetIdx, HWND preferFocusHwnd = nullptr)
         if (nextIsManual) {
             ApplySavedWindowPlacementVisible(h, st, barMon, &pendingVerify);
         } else {
-            s_hiddenManagedWindows.erase(h);
             s_lastSelfPlacementTick.store(GetTickCount64());
             if (st.iconic) {
+                s_hiddenManagedWindows.erase(h);
                 if (!IsIconic(h)) ShowWindow(h, SW_SHOWMINNOACTIVE);
             } else if (nextLayout != L"scrollable") {
+                // ShowManagedWindow brings parked off-screen windows back onto barMon
+                // BEFORE erasing from s_hiddenManagedWindows.
                 ShowManagedWindow(h);
+            } else {
+                s_hiddenManagedWindows.erase(h);
             }
         }
     }
