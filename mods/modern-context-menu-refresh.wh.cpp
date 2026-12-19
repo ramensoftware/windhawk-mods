@@ -183,7 +183,7 @@ static HMENU* __fastcall FilterClassicMenu_Old_Hook(void* pThis, HMENU* outMiniM
 
 static bool HookFileExplorerSymbols(HMODULE module) {
     // Windows.UI.FileExplorer.dll
-    WindhawkUtils::SYMBOL_HOOK windowsUiFileExplorerDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
             {
                 LR"(public: class wil::unique_any_t<class wil::details::unique_storage<struct wil::details::resource_policy<struct HMENU__ *,int (__cdecl*)(struct HMENU__ *),&int __cdecl DestroyMenu(struct HMENU__ *),struct wistd::integral_constant<unsigned __int64,0>,struct HMENU__ *,struct HMENU__ *,0,std::nullptr_t> > > __cdecl ContextMenuPresenter::TryCreateMiniMenuFromClassic(struct HMENU__ *))",
@@ -218,8 +218,7 @@ static bool HookFileExplorerSymbols(HMODULE module) {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(module, windowsUiFileExplorerDllHooks,
-                                    ARRAYSIZE(windowsUiFileExplorerDllHooks))) {
+    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
         Wh_Log(L"HookSymbols failed for Windows.UI.FileExplorer.dll");
         return false;
     }
