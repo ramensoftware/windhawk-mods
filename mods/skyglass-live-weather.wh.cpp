@@ -28,7 +28,7 @@
 // @description:ja  タスクバーが窓の外の空になります。昼と夜、雨、雪、雷雨。クリックで予報も表示
 // @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
 // @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
-// @version         1.1.2
+// @version         1.1.3
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -61,6 +61,7 @@ Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the setti
 * Windows 11, taskbar at the bottom. Tested on build 26300.
 * Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
 * 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
+* Tap an hour in the forecast to see the weather for that hour: the sky, the temperature and the cards switch to it. Tap it again, or "Now", to go back.
 * 14 languages, picked from Windows: English, Russian, German, French, Spanish, Portuguese, Italian, Polish, Turkish, Ukrainian, Chinese (Simplified), Japanese, Korean and Vietnamese. Units follow your region.
 * Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.
 
@@ -1445,6 +1446,8 @@ struct HourW {
     double t = 0, temp = 0;
     int code = 0, pop = -1;
     bool isDay = true;
+    CurrentW c;         // everything the forecast says about this hour (what the panel shows when you tap it)
+    bool full = false;  // `c` is filled in (old cached answers only have the fields above)
 };
 
 struct DayW {
@@ -1471,6 +1474,7 @@ struct WeatherData {
     SkyWeather sky;
     double kp = 0;
     double aqi = NAN, pm25 = NAN, pm10 = NAN;  // air quality (US AQI, µg/m³); NAN = not shown
+    double aqiAt = 0;                          // when it was read: an old reading is not shown
     bool error = false;
     double utcOffset = NAN;  // the place's offset from UTC in seconds (from the Open-Meteo response)
     bool noPlace = false;  // place unknown (geolocation off, city not found)
@@ -2229,6 +2233,13 @@ static bool ParseWeather(const std::string& body, const Place& place, double kp,
             auto codes = h.GetNamedArray(L"weather_code");
             JsonArray pops = h.HasKey(L"precipitation_probability") ? h.GetNamedArray(L"precipitation_probability") : JsonArray();
             JsonArray days = h.HasKey(L"is_day") ? h.GetNamedArray(L"is_day") : JsonArray();
+            // Optional arrays: a cached answer from an older version doesn't have them.
+            auto arr = [&](const wchar_t* k) { return h.HasKey(k) ? h.GetNamedArray(k) : JsonArray(); };
+            JsonArray aFeels = arr(L"apparent_temperature"), aHum = arr(L"relative_humidity_2m"), aPres = arr(L"pressure_msl"),
+                      aWind = arr(L"wind_speed_10m"), aDir = arr(L"wind_direction_10m"), aGust = arr(L"wind_gusts_10m"),
+                      aUv = arr(L"uv_index"), aVis = arr(L"visibility"), aCloud = arr(L"cloud_cover"), aRain = arr(L"rain"),
+                      aShow = arr(L"showers"), aSnow = arr(L"snowfall"), aPrec = arr(L"precipitation");
+            bool full = h.HasKey(L"apparent_temperature") && h.HasKey(L"wind_speed_10m");
             for (uint32_t i = 0; i < times.Size(); i++) {
                 HourW hw;
                 hw.t = ParseLocalIso(ArrStr(times, i), off);
@@ -2237,6 +2248,26 @@ static bool ParseWeather(const std::string& body, const Place& place, double kp,
                 double p = ArrNum(pops, i, -1);
                 hw.pop = std::isnan(p) ? -1 : (int)p;
                 hw.isDay = ArrNum(days, i, 1) != 0;
+                if (full) {
+                    auto& c = hw.c;
+                    c.temp = hw.temp;
+                    c.code = hw.code;
+                    c.isDay = hw.isDay;
+                    c.feels = ArrNum(aFeels, i);
+                    c.humidity = ArrNum(aHum, i);
+                    c.pressure = ArrNum(aPres, i);
+                    c.wind = ArrNum(aWind, i, 0);
+                    c.gusts = ArrNum(aGust, i, 0);
+                    c.windFrom = ArrNum(aDir, i, 270);
+                    c.uv = ArrNum(aUv, i, 0);
+                    c.visibility = ArrNum(aVis, i, 20000);
+                    c.cloud = ArrNum(aCloud, i, 0);
+                    c.rain = ArrNum(aRain, i, 0);
+                    c.showers = ArrNum(aShow, i, 0);
+                    c.snowfall = ArrNum(aSnow, i, 0);
+                    c.precipitation = ArrNum(aPrec, i, 0);
+                    hw.full = !std::isnan(c.feels);
+                }
                 hours.push_back(hw);
             }
         }
@@ -2451,7 +2482,7 @@ static void DataThread() {
     }
 
     double lastPlace = 0, lastWeather = 0, lastLoop = NowMs(), kp = 0, lastKp = 0;
-    double aqi = NAN, pm25 = NAN, pm10 = NAN;
+    double aqi = NAN, pm25 = NAN, pm10 = NAN, aqiAt = 0;
     bool noPlace = false;
     std::wstring lastMode, lastCity;
     int lastLang = -1;
@@ -2524,7 +2555,7 @@ static void DataThread() {
                     place.lang = LangCode();
                     noPlace = false;
                     SavePlace(place);
-                    if (moved) { lastWeather = 0; aqi = pm25 = pm10 = NAN; }
+                    if (moved) { lastWeather = 0; aqi = pm25 = pm10 = NAN; aqiAt = 0; }
                     LOG(L"place: %.2f, %.2f %s", place.lat, place.lon, place.name.c_str());
                 } else if (notFound || noPlace || !place.valid()) {
                     // No place: draw the sky for the center of the time zone, but don't show
@@ -2547,10 +2578,11 @@ static void DataThread() {
 
             if (place.valid() && !noPlace && (g_refreshRequested || resumed || NowMs() - lastWeather > 10 * 60000)) {
                 g_refreshRequested = false;
-                wchar_t url[1200];
+                wchar_t url[1600];
                 swprintf_s(url,
                            L"https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=%s"
-                           L"&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+                           L"&hourly=temperature_2m,weather_code,precipitation_probability,is_day,apparent_temperature,relative_humidity_2m,pressure_msl,"
+                           L"wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,cloud_cover,rain,showers,snowfall,precipitation"
                            L"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max"
                            L"&minutely_15=precipitation&past_minutely_15=4&forecast_minutely_15=0"
                            L"&wind_speed_unit=ms&timezone=auto&forecast_days=7&forecast_hours=25",
@@ -2565,14 +2597,18 @@ static void DataThread() {
                 }
                 if (g_dataStop) return;
                 // Air quality rides along with the forecast; a failure leaves the previous values.
+                // Not when the forecast itself just failed: one retry in 2 minutes is enough load on a struggling network.
                 if (CurrentSettings().showAirQuality) {
-                    if (!FetchAirQuality(place, &aqi, &pm25, &pm10)) LOG(L"air quality unavailable");
+                    if (status != 200) {}
+                    else if (FetchAirQuality(place, &aqi, &pm25, &pm10)) aqiAt = NowMs();
+                    else LOG(L"air quality unavailable");
                 } else {
                     aqi = pm25 = pm10 = NAN;
                 }
                 WeatherData d;
                 if (status == 200 && ParseWeather(body, place, kp, d)) {
                     d.aqi = aqi;
+                    d.aqiAt = aqiAt;
                     d.pm25 = pm25;
                     d.pm10 = pm10;
                     d.fetchedAt = NowMs();
@@ -4484,6 +4520,7 @@ struct SurfaceHost {
     double leavingAlpha = 0;
     RollingNumber tempText;
     WaveText descText;
+    float capW = 182;  // capsule width: as wide as its text needs, at most kCapW
     double hover = 0, hoverT = 0, press = 0, pressT = 0;
     bool darkTaskbar = true;
     double lastThemeCheck = 0;
@@ -4651,6 +4688,28 @@ static void UpdateCapsuleTip(WeatherData const& d) {
     Automation::AutomationProperties::SetName(g, tip);
 }
 
+// "Size to fit": the capsule is no wider than the icon plus the longer of the two text lines.
+static void ApplyCapsuleOffset();
+static void FitCapsuleWidth() {
+    auto& s = g_tb;
+    if (!s.cap.grid) return;
+    auto width = [&](const wchar_t* font, float size, DWRITE_FONT_WEIGHT w, const std::wstring& t) {
+        auto l = CachedLayout(s.gfx.Format(font, size, w), t, false);
+        DWRITE_TEXT_METRICS m{};
+        if (l) l->GetMetrics(&m);
+        return m.widthIncludingTrailingWhitespace;
+    };
+    float tx = 6 + 66 + 9;  // where the text starts (DrawCapsuleFrame)
+    float tw = std::max(width(L"Segoe UI Variable Text", 14.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, s.tempText.cur),
+                        width(L"Segoe UI Variable Text", 11.5f, DWRITE_FONT_WEIGHT_NORMAL, s.descText.cur));
+    float w = std::clamp(std::ceil(tx + tw + 10), 100.f, kCapW);
+    if (std::abs(w - s.capW) < 0.5f) return;
+    s.capW = w;
+    LOG(L"capsule width %.0f (text %.0f)", w, tw);
+    s.cap.grid.Width(w);
+    ApplyCapsuleOffset();
+}
+
 static void UpdateData(double now) {
     auto& s = g_tb;
     uint32_t v = g_dataVersion.load();
@@ -4694,6 +4753,7 @@ static void UpdateData(double now) {
         s.tempText.Set(FmtTemp(s.data.cur.temp), now / 1000.0, s.tempText.cur.empty() ? NAN : 0, NAN);
         s.descText.Set(WmoText(s.data.cur.code, false), now / 1000.0);
     }
+    if (fresh) FitCapsuleWidth();
 }
 
 // --- When not to draw ----------------------------------------------------------
@@ -4938,12 +4998,14 @@ static void OnRendering() {
         SkyTime skyTime{skyMs, qms(), qms, partFrames, capMs};
         bool skyDue = !s.saver || now - s.lastSaverSky >= 2000;
         if (s.sky.anchor && !s.skyOff && skyDue) {
+            // In the energy saver this runs every 2 s, so the crossfade is timed by the clock, not by frames.
+            double fadeDt = s.saver && s.lastSaverSky > 0 ? std::min((now - s.lastSaverSky) / 1000, 2.5) : dt;
             s.lastSaverSky = now;
             s.band.Resize(s.sky.w, s.sky.h, s.sky.scale);
             DrawOn(s.sky, [&](ID2D1DeviceContext* dc) {
                 s.band.Draw(dc, s.gfx, s.brushes, s.sprites, dt);
                 if (s.leavingAlpha > 0) {
-                    s.leavingAlpha = std::max(0.0, s.leavingAlpha - dt / 2);
+                    s.leavingAlpha = std::max(0.0, s.leavingAlpha - fadeDt / 2);
                     D2D1_LAYER_PARAMETERS1 lp = D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                                                        D2D1::IdentityMatrix(), (float)Smooth(s.leavingAlpha), nullptr);
                     dc->PushLayer(&lp, nullptr);
@@ -5053,16 +5115,16 @@ static double FindCapsuleX() {
     const double gap = 6;
     auto hit = [&](double x) -> const std::pair<double, double>* {
         for (auto& b : busy)
-            if (x < b.second + gap && x + kCapW > b.first - gap) return &b;
+            if (x < b.second + gap && x + s.capW > b.first - gap) return &b;
         return nullptr;
     };
     double left = CurrentSettings().capsuleOffset;
-    if (left + kCapW <= W && !hit(left)) return left;
-    double x = W - kCapW;
+    if (left + s.capW <= W && !hit(left)) return left;
+    double x = W - s.capW;
     for (int i = 0; i < 64 && x >= 0; i++) {
         auto b = hit(x);
         if (!b) return x;
-        x = b->first - gap - kCapW;
+        x = b->first - gap - s.capW;
     }
     return NAN;
 }
@@ -6001,6 +6063,15 @@ struct Tween {
     double tiltX = 0, tiltY = 0, tiltA = 0;
     double refreshT0 = -1e9;
     double statHover[6]{}, hourHover[32]{};
+    // Stat cards tilt towards the mouse: while hovered each is drawn into its own image and turned in 3D.
+    com_ptr<ID2D1Bitmap1> statBmp[6];
+    UINT statBmpW[6]{}, statBmpH[6]{};
+    double statTX[6]{}, statTY[6]{};
+    // Tapped hour: the hero and the cards show the forecast for it (0 = now).
+    double selHour = 0;
+    bool reapply = false;  // selection changed: fill the texts in again
+    int dayIdx = 0;        // which day of the week list the shown day is
+    double uvShown = 0;
     D2D1_RECT_F refreshRect{}, heroRect{}, hourlyRect{}, statRects[6]{};
 } g_pn;
 
@@ -6017,6 +6088,7 @@ static void PanelReleaseGraphics() {
     p.dc = nullptr;
     p.target = nullptr;
     p.heroBmp = nullptr;
+    for (auto& b : p.statBmp) b = nullptr;
     p.swap = nullptr;
     p.visual = nullptr;
     p.dtarget = nullptr;
@@ -6141,6 +6213,7 @@ static void PanelShow() {
     DwmSetWindowAttribute(p.hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
     p.amb.dark = p.dark;
     p.seen = 0;
+    p.selHour = 0;
     PanelApplyData(NowMs() / 1000.0, true);
     RECT r = PanelPlace(p.contentH);
     p.viewH = (r.bottom - r.top) / p.scale;
@@ -6410,7 +6483,7 @@ static std::wstring VisText(double m) {
 }
 
 // The air quality card: with the setting on and a reading to show.
-static bool AirShown(const WeatherData& d) { return CurrentSettings().showAirQuality && d.valid && !std::isnan(d.aqi); }
+static bool AirShown(const WeatherData& d) { return CurrentSettings().showAirQuality && d.valid && !std::isnan(d.aqi) && NowMs() - d.aqiAt < kStaleMs; }
 
 static const wchar_t* AqiLabel(double aqi) {
     return aqi <= 50 ? T(S_AQI_GOOD) : aqi <= 100 ? T(S_AQI_MOD) : aqi <= 150 ? T(S_AQI_SENS) : aqi <= 200 ? T(S_AQI_BAD) : aqi <= 300 ? T(S_AQI_VBAD) : T(S_AQI_HAZ);
@@ -6446,7 +6519,8 @@ static void PanelApplyData(double now, bool initial) {
     // New hour without new data: hourly temperatures shift by one slot.
     static int64_t seenHour = -1;
     int64_t hour = (int64_t)(NowMs() / HOUR_MS);
-    if (v == p.seen && hour == seenHour && !initial) return;
+    if (v == p.seen && hour == seenHour && !initial && !p.reapply) return;
+    p.reapply = false;
     p.seen = v;
     seenHour = hour;
     p.data = Snapshot();
@@ -6456,10 +6530,17 @@ static void PanelApplyData(double now, bool initial) {
         p.desc.Set(d.error ? T(S_NO_CONNECTION) : T(S_LOADING), now);
         return;
     }
-    p.sky = SkyAt(NowMs() + d.timeShiftMs, d.place.lat, d.place.lon);
+    // A tapped hour replaces "now" everywhere in the panel (not during an effect preview).
+    const HourW* sel = nullptr;
+    if (p.selHour && !d.demo)
+        for (auto& h : d.hourly)
+            if (h.t == p.selHour && h.full && h.t > NowMs() - 3600000) sel = &h;
+    if (!sel) p.selHour = 0;
+    double selShift = sel ? sel->t - NowMs() : 0;
+    p.sky = SkyAt(NowMs() + d.timeShiftMs + selShift, d.place.lat, d.place.lon);
     p.lastSky = NowMs();
     p.hero.mode = SkyScene::Hero;
-    p.hero.timeShiftMs = d.timeShiftMs;
+    p.hero.timeShiftMs = d.timeShiftMs + selShift;
     PanelHeroSky(p.sky, d.place, initial);
     p.amb.sky = p.sky;
     p.place.Set(d.noPlace ? std::wstring(T(S_SET_CITY)) : d.place.name.empty() ? std::wstring(T(S_HERE)) : d.place.name, now);
@@ -6469,17 +6550,24 @@ static void PanelApplyData(double now, bool initial) {
         PanelLayoutHeight();
         return;
     }
+    const CurrentW& c = sel ? sel->c : d.cur;
+    SkyWeather skyW = sel ? WithSkyEvents(WeatherFromCurrent(c), d.place.lat, d.place.lon, sel->t, d.kp, 0) : d.sky;
     SkyScene before = p.hero;
-    if (p.hero.SetWeather(d.sky) && before.hasW && !initial) {
+    if (p.hero.SetWeather(skyW) && before.hasW && !initial) {
         p.heroLeaving = before;
         p.leavingA = 1;
     }
-    p.amb.w = d.sky;
+    p.amb.w = skyW;
     p.amb.hasW = true;
-    p.glass.Set(d.sky, p.sky.night, d.cur.temp);
+    p.glass.Set(skyW, p.sky.night, c.temp);
 
-    auto& c = d.cur;
-    const DayW* today = d.daily.empty() ? nullptr : &d.daily[0];
+    // The day the shown moment belongs to (the week list is noon-based).
+    p.dayIdx = 0;
+    if (sel)
+        for (size_t i = 0; i < d.daily.size(); i++)
+            if (std::abs(d.daily[i].t - sel->t) <= 12 * HOUR_MS) p.dayIdx = (int)i;
+    const DayW* today = d.daily.empty() ? nullptr : &d.daily[std::min<size_t>(p.dayIdx, d.daily.size() - 1)];
+    p.uvShown = c.uv;
     double oldT = p.bigTemp.cur.empty() ? NAN : 0;
     static double lastTemp = NAN;
     if (!std::isnan(lastTemp)) oldT = lastTemp;
@@ -6491,12 +6579,14 @@ static void PanelApplyData(double now, bool initial) {
     p.sub.Set(sub, now);
 
     std::wstring ev;
-    if (d.sky.rainbow && !p.sky.night) ev = T(S_RAINBOW);
-    else if (d.sky.aurora > 0.05 && p.sky.night) ev = T(S_AURORA);
-    else if (d.sky.meteors > 0 && p.sky.night) ev = std::wstring(T(S_METEORS)) + L" · " + std::to_wstring(std::lround(d.sky.meteors)) + T(S_PER_HOUR);
-    else if (d.sky.hail) ev = T(S_HAIL);
-    else if (d.sky.blizzard) ev = T(S_BLIZZARD);
+    if (skyW.rainbow && !p.sky.night) ev = T(S_RAINBOW);
+    else if (skyW.aurora > 0.05 && p.sky.night) ev = T(S_AURORA);
+    else if (skyW.meteors > 0 && p.sky.night) ev = std::wstring(T(S_METEORS)) + L" · " + std::to_wstring(std::lround(skyW.meteors)) + T(S_PER_HOUR);
+    else if (skyW.hail) ev = T(S_HAIL);
+    else if (skyW.blizzard) ev = T(S_BLIZZARD);
     std::wstring badge = d.demo ? std::wstring(T(S_PREVIEW)) + (ev.empty() ? L"" : L" · " + ev) : ev;
+    // A tapped hour is named in the badge: "Tomorrow · 15:00".
+    if (sel) badge = DayName(sel->t, p.dayIdx, d.utcOffset) + L" · " + FmtTime(sel->t, d.utcOffset) + (ev.empty() ? L"" : L" · " + ev);
     p.badge.Set(badge.empty() ? L" " : badge, now);
 
     // Readings
@@ -6523,7 +6613,7 @@ static void PanelApplyData(double now, bool initial) {
     // Hourly and week
     auto hours = PanelHours(d);
     if (p.hourT.size() != hours.size()) p.hourT.assign(hours.size(), RollingNumber{});
-    for (size_t i = 0; i < hours.size(); i++) p.hourT[i].Set(FmtTemp(i == 0 ? c.temp : hours[i].temp), now);
+    for (size_t i = 0; i < hours.size(); i++) p.hourT[i].Set(FmtTemp(i == 0 ? d.cur.temp : hours[i].temp), now);
     size_t n = d.daily.size();
     if (p.dayLo.size() != n) {
         p.dayLo.assign(n, RollingNumber{});
@@ -6540,7 +6630,7 @@ static void PanelApplyData(double now, bool initial) {
         p.barA[i].Set((d.daily[i].min - lo) / span, now);
         p.barB[i].Set((d.daily[i].max - lo) / span, now);
     }
-    p.nowDot.Set(Clamp01((c.temp - lo) / span), now);
+    p.nowDot.Set(Clamp01((d.cur.temp - lo) / span), now);
     if (AirShown(d)) {
         auto pm = [](double v) { wchar_t b[16]; swprintf_s(b, L"%ld", std::isnan(v) ? 0L : std::lround(v)); return std::wstring(std::isnan(v) ? L"—" : b); };
         p.airV.Set(std::to_wstring(std::lround(d.aqi)), now);
@@ -6684,81 +6774,149 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
 
 // --- Readings ------------------------------------------------------------------
 
-static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, double now, double dt) {
+// Stat cards. Hovered ones tilt towards the mouse like the sky: each is drawn into its own
+// image (StatsPrepass), then turned in 3D here.
+static D2D1_MATRIX_4X4_F HeroTilt(float cx, float cy, double rxDeg, double ryDeg, double s);
+static void PanelRecover(HRESULT hr);
+static constexpr float kTiltM = 10;  // margin around the card in that image, for the tilted corners
+
+static D2D1_RECT_F StatRect(int i) {
+    float cw = (kInner - 2 * kGap) / 3, y0 = kPad + kHeroH + kGap;
+    int row = i / 3, col = i % 3;
+    float x = kPad + col * (cw + kGap), y = y0 + (row ? kStatRow1 + kGap : 0), h = row ? kStatRow2 : kStatRow1;
+    return D2D1::RectF(x, y, x + cw, y + h);
+}
+
+static void StatsUpdate(double dt) {
+    auto& p = g_pn;
+    for (int i = 0; i < 6; i++) {
+        D2D1_RECT_F r = StatRect(i);
+        p.statRects[i] = r;
+        float my = p.my + (float)p.scrollY;
+        bool hov = In(r, p.mx, my) && p.mouseIn && !p.dragging;
+        double e = std::min(1.0, dt * (hov ? 12 : 8));
+        p.statHover[i] += ((hov ? 1 : 0) - p.statHover[i]) * e;
+        double tx = 0, ty = 0;
+        if (hov) {
+            double ux = std::clamp((p.mx - r.left) / (r.right - r.left) - 0.5, -0.5, 0.5);
+            double uy = std::clamp((my - r.top) / (r.bottom - r.top) - 0.5, -0.5, 0.5);
+            tx = -uy * 16;
+            ty = ux * 16;
+        }
+        p.statTX[i] += (tx - p.statTX[i]) * e;
+        p.statTY[i] += (ty - p.statTY[i]) * e;
+    }
+}
+
+static void DrawStatBody(ID2D1DeviceContext* dc, const PanelColors& pc, int i, D2D1_RECT_F r, double now) {
     auto& p = g_pn;
     auto& b = p.b;
-    float cw = (kInner - 2 * kGap) / 3;
+    float cw = r.right - r.left;
     static const StatIcon icons[6] = {StatIcon::Wind, StatIcon::Drop, StatIcon::Gauge, StatIcon::Uv, StatIcon::Eye, StatIcon::Sun};
     static const StrId names[6] = {S_WIND, S_HUMIDITY, S_PRESSURE, S_UV, S_VISIBILITY, S_SUN};
     auto fK = PF(11), fV = PF(16, DWRITE_FONT_WEIGHT_SEMI_BOLD), fS = PF(11);
-    for (int i = 0; i < 6; i++) {
-        int row = i / 3, col = i % 3;
-        float x = kPad + col * (cw + kGap), y = y0 + (row ? kStatRow1 + kGap : 0), h = row ? kStatRow2 : kStatRow1;
-        D2D1_RECT_F r = D2D1::RectF(x, y, x + cw, y + h);
-        p.statRects[i] = r;
-        bool hov = In(r, p.mx, p.my + (float)p.scrollY) && p.mouseIn;
-        p.statHover[i] += ((hov ? 1 : 0) - p.statHover[i]) * std::min(1.0, dt * 12);
-        float lift = (float)(-2 * p.statHover[i]);
-        r.top += lift;
-        r.bottom += lift;
-        Card(dc, pc, r, 12);
-        if (p.statHover[i] > 0.01) FillRound(dc, b.Get(dc, WithA(pc.card, p.statHover[i] * 0.8)), r, 12);
-        float tx = r.left + 10, ty = r.top + 7;
-        DrawStatIcon(dc, b.Get(dc, WithA(pc.fg2, 0.8)), icons[i], tx, ty + 1, 13);
-        DrawTextAt(dc, b.Get(dc, pc.fg2), fK, T(names[i]), tx + 18, ty, pc.fg2);
-        p.statV[i].Draw(dc, b.Get(dc, pc.fg), fV, tx, ty + 18, 22, pc.fg, now);
-        if (i == 0) {
-            const wchar_t* u = nullptr;
-            FmtWind(0, &u);
-            auto bx = CharBoxes(fV, p.statV[0].cur, true);
-            float vw = bx.empty() ? 0 : bx.back().first + bx.back().second;
-            DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11, DWRITE_FONT_WEIGHT_SEMI_BOLD), u, tx + vw + 4, ty + 22.5f, pc.fg2);
-        }
-        p.statS[i].Draw(dc, b.Get(dc, pc.fg3), fS, tx, ty + 40, pc.fg3, now, cw - 20);
-        if (i == 3) {
-            // UV scale: green to purple, the dot is the current value.
-            float bx0 = tx, bx1 = r.right - 10, by = ty + 60;
-            auto g = LinearBrush(dc, D2D1::Point2F(bx0, 0), D2D1::Point2F(bx1, 0),
-                                 {{0, Col(78, 201, 107)}, {0.25f, Col(242, 211, 60)}, {0.5f, Col(245, 155, 56)}, {0.75f, Col(234, 75, 70)}, {1, Col(164, 87, 214)}});
-            FillRound(dc, g.get(), D2D1::RectF(bx0, by, bx1, by + 4), 2);
-            double uv = p.data.valid && !std::isnan(p.data.cur.uv) ? p.data.cur.uv : 0;  // stod threw every frame when there was no data
-            static Tween uvT;
-            uvT.Set(Clamp01(uv / 11), now);
-            float dx = bx0 + (float)(uvT.Get(now) * (bx1 - bx0));
-            FillCircle(dc, b.Get(dc, Col(0, 0, 0, 0.25)), dx, by + 2, 6);
-            FillCircle(dc, b.Get(dc, Col(255, 255, 255)), dx, by + 2, 4);
-        }
-        if (i == 5 && !p.data.daily.empty()) {
-            // Sun arc: dashed from sunrise to sunset, the sun where it is now.
-            auto& d0 = p.data.daily[0];
-            float ax0 = tx - 4, aw = cw - 12, ay = ty + 56;
-            auto px = [&](float u) { return ax0 + u / 100 * aw; };
-            auto fgc = pc.fg;
-            {
-                com_ptr<ID2D1PathGeometry> g;
-                com_ptr<ID2D1GeometrySink> s;
-                if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(g.put())) && SUCCEEDED(g->Open(s.put()))) {
-                s->BeginFigure(D2D1::Point2F(px(6), ay + 22), D2D1_FIGURE_BEGIN_HOLLOW);
-                s->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(px(50), ay - 14), D2D1::Point2F(px(94), ay + 22)));
-                s->EndFigure(D2D1_FIGURE_END_OPEN);
-                s->Close();
-                dc->DrawGeometry(g.get(), b.Get(dc, WithA(fgc, 0.25)), 1, RoundStroke(true));
-                }
+    Card(dc, pc, r, 12);
+    float tx = r.left + 10, ty = r.top + 7;
+    DrawStatIcon(dc, b.Get(dc, WithA(pc.fg2, 0.8)), icons[i], tx, ty + 1, 13);
+    DrawTextAt(dc, b.Get(dc, pc.fg2), fK, T(names[i]), tx + 18, ty, pc.fg2);
+    p.statV[i].Draw(dc, b.Get(dc, pc.fg), fV, tx, ty + 18, 22, pc.fg, now);
+    if (i == 0) {
+        const wchar_t* u = nullptr;
+        FmtWind(0, &u);
+        auto bx = CharBoxes(fV, p.statV[0].cur, true);
+        float vw = bx.empty() ? 0 : bx.back().first + bx.back().second;
+        DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11, DWRITE_FONT_WEIGHT_SEMI_BOLD), u, tx + vw + 4, ty + 22.5f, pc.fg2);
+    }
+    p.statS[i].Draw(dc, b.Get(dc, pc.fg3), fS, tx, ty + 40, pc.fg3, now, cw - 20);
+    if (i == 3) {
+        // UV scale: green to purple, the dot is the current value.
+        float bx0 = tx, bx1 = r.right - 10, by = ty + 60;
+        auto g = LinearBrush(dc, D2D1::Point2F(bx0, 0), D2D1::Point2F(bx1, 0),
+                             {{0, Col(78, 201, 107)}, {0.25f, Col(242, 211, 60)}, {0.5f, Col(245, 155, 56)}, {0.75f, Col(234, 75, 70)}, {1, Col(164, 87, 214)}});
+        FillRound(dc, g.get(), D2D1::RectF(bx0, by, bx1, by + 4), 2);
+        double uv = p.data.valid && !std::isnan(p.uvShown) ? p.uvShown : 0;  // stod threw every frame when there was no data
+        static Tween uvT;
+        uvT.Set(Clamp01(uv / 11), now);
+        float dx = bx0 + (float)(uvT.Get(now) * (bx1 - bx0));
+        FillCircle(dc, b.Get(dc, Col(0, 0, 0, 0.25)), dx, by + 2, 6);
+        FillCircle(dc, b.Get(dc, Col(255, 255, 255)), dx, by + 2, 4);
+    }
+    if (i == 5 && !p.data.daily.empty()) {
+        // Sun arc: dashed from sunrise to sunset, the sun where it is now.
+        auto& d0 = p.data.daily[std::min<size_t>(p.dayIdx, p.data.daily.size() - 1)];
+        float ax0 = tx - 4, aw = cw - 12, ay = ty + 56;
+        auto px = [&](float u) { return ax0 + u / 100 * aw; };
+        auto fgc = pc.fg;
+        {
+            com_ptr<ID2D1PathGeometry> g;
+            com_ptr<ID2D1GeometrySink> s;
+            if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(g.put())) && SUCCEEDED(g->Open(s.put()))) {
+            s->BeginFigure(D2D1::Point2F(px(6), ay + 22), D2D1_FIGURE_BEGIN_HOLLOW);
+            s->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(px(50), ay - 14), D2D1::Point2F(px(94), ay + 22)));
+            s->EndFigure(D2D1_FIGURE_END_OPEN);
+            s->Close();
+            dc->DrawGeometry(g.get(), b.Get(dc, WithA(fgc, 0.25)), 1, RoundStroke(true));
             }
-            dc->DrawLine(D2D1::Point2F(px(0), ay + 22), D2D1::Point2F(px(100), ay + 22), b.Get(dc, WithA(fgc, 0.2)), 1);
-            double nowMs = NowMs();
-            if (nowMs >= d0.sunrise && nowMs <= d0.sunset) {
-                double q = Clamp01((nowMs - d0.sunrise) / (d0.sunset - d0.sunrise));
-                // Point on the same Bezier curve as the dashes.
-                double u = 1 - q;
-                float sx = (float)(u * u * px(6) + 2 * u * q * px(50) + q * q * px(94));
-                float sy = (float)(u * u * (ay + 22) + 2 * u * q * (ay - 14) + q * q * (ay + 22));
-                auto glow = p.gfx.Disc(255, 201, 77);
-                Blit(dc, glow, sx - 9, sy - 9, sx + 9, sy + 9, 0.55f);
-                FillCircle(dc, b.Get(dc, Col(255, 201, 77)), sx, sy, 3.6f);
-            }
+        }
+        dc->DrawLine(D2D1::Point2F(px(0), ay + 22), D2D1::Point2F(px(100), ay + 22), b.Get(dc, WithA(fgc, 0.2)), 1);
+        double nowMs = p.selHour ? p.selHour : NowMs();  // a tapped hour moves the sun there
+        if (nowMs >= d0.sunrise && nowMs <= d0.sunset) {
+            double q = Clamp01((nowMs - d0.sunrise) / (d0.sunset - d0.sunrise));
+            // Point on the same Bezier curve as the dashes.
+            double u = 1 - q;
+            float sx = (float)(u * u * px(6) + 2 * u * q * px(50) + q * q * px(94));
+            float sy = (float)(u * u * (ay + 22) + 2 * u * q * (ay - 14) + q * q * (ay + 22));
+            auto glow = p.gfx.Disc(255, 201, 77);
+            Blit(dc, glow, sx - 9, sy - 9, sx + 9, sy + 9, 0.55f);
+            FillCircle(dc, b.Get(dc, Col(255, 201, 77)), sx, sy, 3.6f);
         }
     }
+}
+
+// Draws the hovered cards into their images (own BeginDraw/EndDraw, like the sky). False: the device was lost.
+static bool StatsPrepass(double now) {
+    auto& p = g_pn;
+    auto pc = PanelPalette(p.dark);
+    for (int i = 0; i < 6; i++) {
+        if (p.statHover[i] <= 0.01) continue;
+        D2D1_RECT_F r = StatRect(i);
+        float w = r.right - r.left + 2 * kTiltM, h = r.bottom - r.top + 2 * kTiltM;
+        UINT pw = (UINT)std::ceil(w * p.scale), ph = (UINT)std::ceil(h * p.scale);
+        if (!p.statBmp[i] || p.statBmpW[i] != pw || p.statBmpH[i] != ph) {
+            p.statBmp[i] = SceneSprites::Target(p.dc.get(), pw, ph);
+            p.statBmpW[i] = pw;
+            p.statBmpH[i] = ph;
+        }
+        if (!p.statBmp[i]) continue;
+        p.dc->SetTarget(p.statBmp[i].get());
+        p.dc->BeginDraw();
+        p.dc->Clear(D2D1::ColorF(0, 0, 0, 0));
+        p.dc->SetTransform(D2D1::Matrix3x2F::Scale(p.scale, p.scale));
+        p.dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        Guard(L"stat card", [&] { DrawStatBody(p.dc.get(), pc, i, D2D1::RectF(kTiltM, kTiltM, w - kTiltM, h - kTiltM), now); });
+        HRESULT hr = p.dc->EndDraw();
+        if (hr == D2DERR_RECREATE_TARGET) { PanelRecover(hr); return false; }
+    }
+    return true;
+}
+
+static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, double now) {
+    auto& p = g_pn;
+    auto& b = p.b;
+    for (int pass = 0; pass < 2; pass++)  // tilted cards last, so they lie over their neighbours
+        for (int i = 0; i < 6; i++) {
+            D2D1_RECT_F r = StatRect(i);
+            bool tilt = p.statHover[i] > 0.01 && p.statBmp[i];
+            if (tilt != (pass == 1)) continue;
+            if (!tilt) {
+                DrawStatBody(dc, pc, i, r, now);
+                continue;
+            }
+            float hv = (float)p.statHover[i], cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+            D2D1_RECT_F dest = D2D1::RectF(r.left - kTiltM, r.top - kTiltM, r.left - kTiltM + p.statBmpW[i] / p.scale, r.top - kTiltM + p.statBmpH[i] / p.scale);
+            auto m4 = HeroTilt(cx, cy, p.statTX[i], p.statTY[i], 1 + 0.025 * hv);
+            dc->DrawBitmap(p.statBmp[i].get(), &dest, 1, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, &m4);
+        }
 }
 
 // --- Air quality --------------------------------------------------------------------
@@ -6818,7 +6976,7 @@ static void DrawHourly(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
         D2D1_RECT_F r = D2D1::RectF(x, ay, x + kHourW, ay + ah);
         bool hov = !p.dragMoved && p.mouseIn && In(r, p.mx, p.my + (float)p.scrollY) && In(p.hourlyRect, p.mx, p.my + (float)p.scrollY);
         p.hourHover[i] += ((hov ? 1 : 0) - p.hourHover[i]) * std::min(1.0, dt * 12);
-        if (i == 0) FillRound(dc, b.Get(dc, Col(138, 180, 255, 0.14)), r, 10);
+        if (p.selHour ? hours[i].t == p.selHour : i == 0) FillRound(dc, b.Get(dc, Col(138, 180, 255, 0.14)), r, 10);
         if (p.hourHover[i] > 0.01) FillRound(dc, b.Get(dc, WithA(pc.card, p.hourHover[i] * 1.6)), r, 10);
         bool newDay = false;
         std::wstring label = i == 0 ? std::wstring(T(S_NOW)) : HourLabel(hours[i].t, p.data.utcOffset, &newDay);
@@ -6970,7 +7128,7 @@ static void PanelFrame() {
     }
     if (nowMs - p.lastSky > 30000 && p.data.place.valid()) {
         p.lastSky = nowMs;
-        p.sky = SkyAt(nowMs + p.data.timeShiftMs, p.data.place.lat, p.data.place.lon);
+        p.sky = SkyAt(nowMs + p.data.timeShiftMs + (p.selHour ? p.selHour - nowMs : 0), p.data.place.lat, p.data.place.lon);
         PanelHeroSky(p.sky, p.data.place, false);
         p.amb.sky = p.sky;
     }
@@ -7033,6 +7191,8 @@ static void PanelFrame() {
     }
     HRESULT hr = p.dc->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET) { PanelRecover(hr); return; }
+    StatsUpdate(dt);
+    if (!StatsPrepass(now)) return;
     double tB = FrameStats::Ms();
 
     // 2. The whole window.
@@ -7062,7 +7222,7 @@ static void PanelFrame() {
             dc->DrawBitmap(p.heroBmp.get(), &heroR, 1, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, &m4);
         }
         float y = kPad + kHeroH + kGap;
-        { Reveal rv(dc, now, 1); DrawStats(dc, pc, y, now, dt); }
+        { Reveal rv(dc, now, 1); DrawStats(dc, pc, now); }
         y += kStatRow1 + kGap + kStatRow2 + kGap;
         if (AirShown(p.data)) {
             { Reveal rv(dc, now, 2); DrawAir(dc, pc, y, now); }
@@ -7107,6 +7267,19 @@ static void PanelFrame() {
 }
 
 // --- Window and thread ----------------------------------------------------------
+
+// A tap on an hour in the forecast: the hero and the cards switch to that hour; the same hour or "Now" goes back.
+static void PanelPickHour(float x, float y) {
+    auto& p = g_pn;
+    if (!In(p.hourlyRect, x, y)) return;
+    auto hours = PanelHours(p.data);
+    float u = x - p.hourlyRect.left + (float)p.hourScroll;
+    int i = (int)std::floor(u / (kHourW + kHourGap));
+    if (u < 0 || i < 0 || i >= (int)hours.size() || u - i * (kHourW + kHourGap) > kHourW) return;
+    bool back = i == 0 || hours[i].t == p.selHour || !hours[i].full || p.data.demo;
+    p.selHour = back ? 0 : hours[i].t;
+    p.reapply = true;
+}
 
 static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     auto& p = g_pn;
@@ -7200,6 +7373,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (p.dragging) {
                 p.dragging = false;
                 ReleaseCapture();
+                if (!p.dragMoved) PanelPickHour(GET_X_LPARAM(lp) / p.scale, GET_Y_LPARAM(lp) / p.scale + (float)p.scrollY);
             }
             p.dragMoved = false;
             return 0;
@@ -7247,7 +7421,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             GetCursorPos(&pt);
             ScreenToClient(h, &pt);
             float x = pt.x / p.scale, y = pt.y / p.scale + (float)p.scrollY;
-            SetCursor(LoadCursorW(nullptr, In(p.refreshRect, x, y) ? IDC_HAND : IDC_ARROW));
+            SetCursor(LoadCursorW(nullptr, In(p.refreshRect, x, y) || In(p.hourlyRect, x, y) ? IDC_HAND : IDC_ARROW));
             return TRUE;
         }
         case WM_CLOSE:
