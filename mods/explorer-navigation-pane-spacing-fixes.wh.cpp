@@ -5,6 +5,7 @@
 // @version         1.0
 // @author          NDruce
 // @github          https://github.com/NDruce
+// @donateUrl       https://ko-fi.com/and_b/tip
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lcomctl32 -lgdi32
