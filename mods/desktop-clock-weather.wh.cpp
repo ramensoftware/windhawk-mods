@@ -2,7 +2,7 @@
 // @id              desktop-clock-weather
 // @name            Desktop Clock & Weather
 // @description     Time, weekday, date and weekly weather on the desktop - behind icons, not clickable
-// @version         1.0.8
+// @version         1.0.9
 // @author          DineroOne
 // @license         MIT
 // @github          https://github.com/DineroOne
