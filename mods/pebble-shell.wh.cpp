@@ -37,7 +37,13 @@ bar and follow its layout and scale, independent of the Windows taskbar.
   managers and any earlier local Winpulse shells to avoid competing shortcuts.
 - Changes made in Pebble Shell settings override the corresponding Windhawk
   setting until you change that value in Windhawk.
-- Press Win to open the workspace overview and search for apps.
+- By default, Pebble Shell replaces the Windows Start menu. Win, Ctrl+Esc and
+  opening Start bring up the workspace overview and app search instead.
+  Turn off **Replace the Windows Start menu** in Shortcuts to restore Start.
+  The separate overview shortcut defaults to Win+Tab.
+- In Settings, choose Simple for everyday controls or Advanced for layout,
+  appearance and animation. Bar > Hover panels controls each preview without
+  hiding its button or changing its click action.
 - Open Settings to rearrange bar items, adjust panel scale or restore the
   Windows taskbar, which is hidden by default.
 - Allow desktop apps to access notifications in Windows privacy settings
@@ -278,9 +284,24 @@ Notifications placement by m417z. Licensed under GPL-3.0.
 - frameRate: 0
   $name: Frame rate (0 = monitor)
   $name:tr: Kare hızı (0 = monitör)
+- replaceStart: true
+  $name: Replace the Windows Start menu
+  $description: Redirect Win, Ctrl+Esc and Start to the workspace overview. Disable to use Windows Start.
+- hoverMedia: true
+  $name: Hover panel - Music
+- hoverClock: true
+  $name: Hover panel - Clock
+- hoverResources: true
+  $name: Hover panel - System resources
+- hoverBattery: true
+  $name: Hover panel - Battery
+- hoverAi: true
+  $name: Hover panel - AI usage
+- hoverTasks: true
+  $name: Hover panel - Taskbar window previews
 - overviewShortcut: "Win+Tab"
-  $name: Overview shortcut (Win+Tab also enables Win alone)
-  $name:tr: Genel görünüm kısayolu (Win+Tab tek başına Win tuşunu da etkinleştirir)
+  $name: Overview shortcut (independent of Start replacement)
+  $name:tr: Genel görünüm kısayolu (Başlat ayarından bağımsız)
 - sidebarShortcut: "Win+N"
   $name: Notification center shortcut
   $name:tr: Bildirim merkezi kısayolu
@@ -3190,7 +3211,9 @@ namespace {
 // Settings
 // ============================================================================
 
+std::atomic<bool> replaceStartEnabled{true};
 struct Config {
+    bool replaceStart = true, hoverMedia = true, hoverClock = true, hoverResources = true, hoverBattery = true, hoverAi = true, hoverTasks = true;
     std::wstring palette = L"orchid", theme = L"dark";
     int iconStyle = 0;
     bool iconFilled = false;
@@ -3283,6 +3306,14 @@ void LoadConfig() {
     c.screenCorners = BoolSetting(L"screenCorners", true);
     c.frameRate = IntSetting(L"frameRate", 0, 0, 500);
     c.overviewKey = Setting(L"overviewShortcut", L"Win+Tab");
+    c.replaceStart = BoolSetting(L"replaceStart", true);
+    c.hoverMedia = BoolSetting(L"hoverMedia", true);
+    c.hoverClock = BoolSetting(L"hoverClock", true);
+    c.hoverResources = BoolSetting(L"hoverResources", true);
+    c.hoverBattery = BoolSetting(L"hoverBattery", true);
+    c.hoverAi = BoolSetting(L"hoverAi", true);
+    c.hoverTasks = BoolSetting(L"hoverTasks", true);
+    replaceStartEnabled.store(c.replaceStart);
     // Empty means "no shortcut" for the optional ones.
     c.sidebarKey = Trim(SettingOrEmpty(L"sidebarShortcut"));
     c.sessionKey = Trim(SettingOrEmpty(L"sessionShortcut"));
@@ -6143,18 +6174,18 @@ void DrawBar(Surface& s) {
     // Hover targets for popups (bar coordinates == monitor-relative DIPs)
     PopKind k = PopKind::None;
     D2D1_RECT_F a{};
-    if (hoveredAi>=0) {
+    if (C.hoverAi && hoveredAi>=0) {
         if (aiHover!=hoveredAi) S.hoverSince=NowMs();
         aiHover=hoveredAi;
         k=PopKind::AiUsagePanel; a=aiAnchor;
-    } else if (hoveredTask) {
+    } else if (C.hoverTasks && hoveredTask) {
         if (miniHover!=hoveredTask) S.hoverSince=NowMs();
         miniHover=hoveredTask;
         k=PopKind::TaskPreview; a=taskAnchor;
-    } else if (showRes && Hover(br.resources)) { k = PopKind::Resources; a = br.resources; }
-    else if (showMed && Hover(br.media)) { k = PopKind::Media; a = br.media; }
-    else if (Hover(br.clock)) { k = PopKind::Clock; a = br.clock; }
-    else if (bat && Hover(br.battery)) { k = PopKind::Battery; a = br.battery; }
+    } else if (C.hoverResources && showRes && Hover(br.resources)) { k = PopKind::Resources; a = br.resources; }
+    else if (C.hoverMedia && showMed && Hover(br.media)) { k = PopKind::Media; a = br.media; }
+    else if (C.hoverClock && Hover(br.clock)) { k = PopKind::Clock; a = br.clock; }
+    else if (C.hoverBattery && bat && Hover(br.battery)) { k = PopKind::Battery; a = br.battery; }
     if (k != PopKind::None) {
         if (S.hoverKind != k || S.hoverMon != s.mon) S.hoverSince = NowMs();
         S.hoverKind = k;
@@ -6525,6 +6556,7 @@ bool CoversDisplay(HWND h, const RECT& rc) {
 std::set<HWND> captureOverlays;
 constexpr UINT WM_CAPTURE_OVERLAY = WM_APP + 365;
 constexpr UINT WM_REDIRECT_START = WM_APP + 366;
+constexpr UINT WM_SAVE_PREFERENCES = WM_APP + 367;
 bool IsStartHost(HWND h) {
     if (!h) return false;
     auto path = ProcessPath(h);
@@ -7004,7 +7036,8 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
         if (injected && down && k->vkCode != VK_LWIN && k->vkCode != VK_RWIN) CancelWinTap(2);
         if (!injected) {
             // Ctrl+Esc is the other standard Start gesture. Keep Ctrl+Shift+Esc for Task Manager.
-            if (down && k->vkCode == VK_ESCAPE && Down(VK_CONTROL) && !Down(VK_SHIFT) &&
+            bool replace = replaceStartEnabled.load();
+            if (replace && down && k->vkCode == VK_ESCAPE && Down(VK_CONTROL) && !Down(VK_SHIFT) &&
                 !Down(VK_MENU) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
                 if (g_swallowVk != VK_ESCAPE) PostMessageW(g_msgWnd, WM_SHELL_HOTKEY, 0, 0);
                 g_swallowVk = VK_ESCAPE;
@@ -7014,7 +7047,7 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
             if (down && !winKey) CancelWinTap(1);
             if (winKey && down && !Down(k->vkCode)) {
                 g_winTap = 0;
-                if (g_overviewReady && !Down(VK_CONTROL) && !Down(VK_SHIFT) &&
+                if (replace && g_overviewReady && !Down(VK_CONTROL) && !Down(VK_SHIFT) &&
                     !Down(VK_MENU) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
                     g_winTap = k->vkCode;
                     g_winUseAtDown = TilingWinUses();
@@ -7026,8 +7059,8 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
             }
             if (!down && winKey) {
                 if (g_winTap == k->vkCode && TilingWinUses() != g_winUseAtDown) CancelWinTap(4);
-                bool tap = g_winTap == k->vkCode;
-                if (tap) g_winTap = 0;
+                bool tap = replace && g_winTap == k->vkCode;
+                if (g_winTap == k->vkCode) g_winTap = 0;
                 // Mask every bare release, even when the down-time mask already arrived.
                 bool replaced = false;
                 if (tap || g_winMaskPending == k->vkCode) {
@@ -7241,8 +7274,12 @@ void OnClipTimer(UINT_PTR id);
 void PlaceSidebar();
 LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+        case WM_SAVE_PREFERENCES:
+            if (wp) Wh_SetStringValue(L"welcomeSeen", L"1");
+            else Wh_SetStringValue(L"advancedSettings", lp ? L"1" : L"0");
+            return 0;
         case WM_REDIRECT_START:
-            RedirectStart((HWND)wp);
+            if (C.replaceStart) RedirectStart((HWND)wp);
             return 0;
         case WM_CAPTURE_OVERLAY: {
             HWND overlay = (HWND)wp;
@@ -10141,6 +10178,14 @@ const std::vector<CPage>& Pages() {
                 {L"workspaceStyle", CT::Chips, L"Workspace buttons", nullptr,
                  {{L"icons", L"App icons"}, {L"numbers", L"Numbers"}, {L"roman", L"Roman"}, {L"dots", L"Dots"}}},
             }},
+            {L"Hover panels", ic::widgets, {
+                {L"hoverMedia", CT::Switch, L"Music", ic::music_note},
+                {L"hoverClock", CT::Switch, L"Clock", ic::schedule},
+                {L"hoverResources", CT::Switch, L"System resources", ic::memory},
+                {L"hoverBattery", CT::Switch, L"Battery", ic::widgets},
+                {L"hoverAi", CT::Switch, L"AI usage", ic::auto_awesome},
+                {L"hoverTasks", CT::Switch, L"Taskbar window previews", ic::apps},
+            }},
             {L"Clock", ic::schedule, {
                 {L"timeFormat", CT::Text, L"Time format", nullptr},
                 {L"dateFormat", CT::Text, L"Date format", nullptr},
@@ -10224,6 +10269,7 @@ const std::vector<CPage>& Pages() {
         }},
         {L"Shortcuts", ic::keyboard, {
             {L"Shell", ic::dashboard, {
+                {L"replaceStart", CT::Switch, L"Replace the Windows Start menu", ic::keyboard},
                 {L"overviewShortcut", CT::Text, L"Overview", nullptr},
                 {L"sidebarShortcut", CT::Text, L"Notification center", nullptr},
                 {L"sessionShortcut", CT::Text, L"Session screen (optional)", nullptr},
@@ -10260,6 +10306,13 @@ std::wstring CurrentValue(const wchar_t* key) {
     auto i = [](int v) { return std::to_wstring(v); };
     static const wchar_t* styles[] = {L"rounded", L"outlined", L"sharp"};
     if (k == L"palette") return C.palette;
+    if (k == L"replaceStart") return b(C.replaceStart);
+    if (k == L"hoverMedia") return b(C.hoverMedia);
+    if (k == L"hoverClock") return b(C.hoverClock);
+    if (k == L"hoverResources") return b(C.hoverResources);
+    if (k == L"hoverBattery") return b(C.hoverBattery);
+    if (k == L"hoverAi") return b(C.hoverAi);
+    if (k == L"hoverTasks") return b(C.hoverTasks);
     if (k == L"theme") return C.theme;
     if (k == L"iconStyle") return std::wstring(styles[C.iconStyle]) + (C.iconFilled ? L"Filled" : L"");
     if (k == L"barStyle") return C.barStyle;
@@ -10324,8 +10377,42 @@ void Change(const CItem& it, const std::wstring& v) {
     ApplyConfigChange();
 }
 
+// Derive both views from the same controls so switching never resets a setting.
+const std::vector<CPage>& SimplePages() {
+    static const auto pages = [] {
+        auto filtered = Pages();
+        static const std::set<std::wstring_view> keep = {
+            L"theme", L"windowMode", L"hideTaskbar", L"mainMonitor",
+            L"showLeftSection", L"floatingTaskbar", L"showAiUsage", L"showResources", L"showMedia",
+            L"showScreenshot", L"showPicker", L"showClipboard", L"showCalculator", L"showTerminal",
+            L"terminal", L"showMic", L"showVolume", L"showTheme",
+            L"hoverMedia", L"hoverClock", L"hoverResources", L"hoverBattery", L"hoverAi", L"hoverTasks",
+            L"dndSilence", L"dndNote", L"replaceStart", L"overviewShortcut", L"sidebarShortcut", L"sessionShortcut"
+        };
+        for (auto& page : filtered) {
+            for (auto& section : page.sections)
+                std::erase_if(section.items, [](const CItem& item) {
+                    return !item.key || !keep.contains(item.key);
+                });
+            std::erase_if(page.sections, [](const CSection& section){ return section.items.empty(); });
+        }
+        // Keep the single-purpose mode and notification sections on Quick.
+        auto& quick = filtered.front().sections;
+        for (auto& page : filtered) {
+            std::wstring_view name = page.name;
+            if (name != L"Tiling" && name != L"Interface") continue;
+            quick.insert(quick.end(),page.sections.begin(),page.sections.end());
+            page.sections.clear();
+        }
+        std::erase_if(filtered, [](const CPage& page){ return page.sections.empty(); });
+        return filtered;
+    }();
+    return pages;
+}
+
 Surface* g_settings;
 struct SettingsState {
+    bool advanced = false, welcome = false;
     int page = 0;
     float scroll = 0;
     std::wstring editKey, editText;
@@ -10364,7 +10451,12 @@ void CommitEdit() {
 }
 
 int layoutDrag=-1;
+void FinishWelcome() {
+    SS.welcome = false;
+    PostMessageW(g_msgWnd, WM_SAVE_PREFERENCES, 1, 0);
+}
 void CloseSettings() {
+    if (SS.welcome) FinishWelcome();
     layoutDrag=-1;
     CommitEdit();
     SS.open = false;
@@ -10740,6 +10832,39 @@ float DrawBarEditor(float x,float y,float w,D2D1_RECT_F panel) {
     return top+height-y;
 }
 
+void DrawWelcome(float W, float H) {
+    float w = std::min(536.f, W - 48), x = (W - w) / 2;
+    float y = std::max(48.f, (H - 364) / 2);
+    if (H >= 450) {
+        Sparkle(W/2, y+26, 24, T.primary);
+        y += 62;
+    }
+    Text(L"Welcome to Pebble Shell", R(x,y,w,42), 28, T.onLayer0, 600, 1);
+    y += 58;
+    auto tip = [&](const wchar_t* icon, const std::wstring& label, const std::wstring& hint) {
+        Fill(R(x,y,w,62),16,T.layer1);
+        Icon(icon,x+28,y+31,22,T.primary);
+        Text(label,R(x+54,y+7,w-68,24),16,T.onLayer1,600);
+        Text(hint,R(x+54,y+31,w-68,22),13,T.subtext);
+        y+=70;
+    };
+    tip(ic::keyboard, L"Workspaces and app search", C.replaceStart ?
+        L"Win and Ctrl+Esc open the overview instead of Windows Start." :
+        L"Windows Start is enabled. Change this in Shortcuts.");
+    tip(ic::settings, L"Make it yours", L"Open the notification center and select the settings gear.");
+    if (H >= 450)
+        tip(ic::widgets, L"Hover panels", L"Choose which previews appear in Bar > Hover panels.");
+    y += 12;
+    auto settings = R(x,y,w/2-5,46), done = R(x+w/2+5,y,w/2-5,46);
+    if (Button(settings,23,T.secondaryContainer,T.onSecondaryContainer)) {
+        FinishWelcome();
+        g_frameWanted = true;
+    }
+    if (Button(done,23,T.primary,T.onPrimary)) CloseSettings();
+    Text(L"Open settings",settings,15,T.onSecondaryContainer,600,1);
+    Text(L"Get started",done,15,T.onPrimary,600,1);
+}
+
 void DrawSettings(Surface& s) {
     float t = Animate(Key("settings"), SS.open ? 1.f : 0.f, SS.open ? 350.f : 150.f, SS.open ? kExprDefault : kEmphAccel);
     if (!SS.open && t <= 0.01f) {
@@ -10761,8 +10886,17 @@ void DrawSettings(Surface& s) {
         layoutDrag=-1;
     }
     // title bar
-    Text(L"Settings", R(0, 10, W, 40), 22, T.onLayer0, 500, 1);
+    if (!SS.welcome) Text(L"Settings", R(0, 10, W, 40), 22, T.onLayer0, 500, 1);
     D2D1_RECT_F close = R(W - 52, 12, 36, 36);
+    if (SS.welcome) {
+        DrawWelcome(W,H);
+        Icon(ic::close, close.left+18, close.top+18,20,T.onLayer0);
+        if (Clicked(close) || std::find(s.in.keys.begin(),s.in.keys.end(),VK_ESCAPE)!=s.in.keys.end())
+            CloseSettings();
+        G.dc->PopLayer();
+        G.dc->SetTransform(D2D1::Matrix3x2F::Identity());
+        return;
+    }
     if (Button(close, 18, Col{0, 0, 0, 0}, T.onLayer0)) CloseSettings();
     Icon(ic::close, close.left + 18, close.top + 18, 20, T.onLayer0);
     // nav rail
@@ -10771,9 +10905,27 @@ void DrawSettings(Surface& s) {
     if (Button(fab, 16, T.primaryContainer, T.onPrimaryContainer)) OpenWindhawk();
     Icon(ic::open_in_new, fab.left + 26, fab.top + 28, 20, T.onPrimaryContainer);
     Text(L"Windhawk", R(fab.left + 44, fab.top, 100, 56), 15, T.onPrimaryContainer, 500);
-    ry += 76;
-    auto& pages = Pages();
-    float navStep=std::min(54.f,(H-154)/pages.size());
+    ry += 66;
+    Fill(R(railX,ry,150,36),18,T.layer1);
+    for (int i=0; i<2; ++i) {
+        auto rect=R(railX+(i?68:2),ry+2,i?80:66,32);
+        bool selected = SS.advanced == (i!=0);
+        Col fg = selected ? T.onSecondaryContainer : T.onLayer1;
+        if (Button(rect,16,selected ? T.secondaryContainer : Col{0,0,0,0},fg) && !selected) {
+            CommitEdit();
+            layoutDrag=-1;
+            SS.advanced=i!=0;
+            SS.page=0;
+            SS.scroll=0;
+            SnapAnim(Key("set-scroll"),0);
+            PostMessageW(g_msgWnd, WM_SAVE_PREFERENCES, 0, SS.advanced);
+            g_frameWanted=true;
+        }
+        Text(i ? L"Advanced" : L"Simple",rect,13,fg,selected ? 600 : 450,1);
+    }
+    ry += 48;
+    auto& pages = SS.advanced ? Pages() : SimplePages();
+    float navStep=std::min(54.f,(H-ry-10)/pages.size());
     for (size_t i = 0; i < pages.size(); i++) {
         D2D1_RECT_F item = R(railX, ry, 150, navStep-4);
         bool sel = SS.page == (int)i;
@@ -10972,6 +11124,12 @@ void UiMain() {
     SyncClipListener(C.showClipboard);
     RequestRefresh(WindowsChanged | SoundChanged);
     SetTimer(g_msgWnd, TIMER_SLOW, 1000, nullptr);
+    wchar_t pref[8]{};
+    SS.advanced = Wh_GetStringValue(L"advancedSettings", pref, ARRAYSIZE(pref)) && pref[0]==L'1';
+    if (!g_mons.empty() && !Wh_GetStringValue(L"welcomeSeen", pref, ARRAYSIZE(pref))) {
+        SS.welcome=true;
+        OpenSettings();
+    }
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     double next = NowMs();
@@ -18957,7 +19115,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
             if (HWND ui = refreshTarget.load()) PostMessageW(ui, WM_CAPTURE_OVERLAY, (WPARAM)h, FALSE);
     } else if ((ev == EVENT_SYSTEM_FOREGROUND || ev == EVENT_OBJECT_SHOW ||
                 ev == EVENT_OBJECT_UNCLOAKED) && GetAncestor(h, GA_ROOT) == h) {
-        if (ev == EVENT_SYSTEM_FOREGROUND && IsStartHost(h)) {
+        if (replaceStartEnabled.load() && ev == EVENT_SYSTEM_FOREGROUND && IsStartHost(h)) {
             if (HWND ui = refreshTarget.load()) PostMessageW(ui, WM_REDIRECT_START, (WPARAM)h, 0);
             return;
         }
@@ -20920,7 +21078,8 @@ int wmain(int argc, wchar_t** argv) {
             s.in.px=570; s.in.py=213;
             s.in.click=true; s.in.cx=mx; s.in.cy=my;
         }
-        if (std::wstring(name)==L"media-toggle.png") {
+        if (std::wstring(name)==L"media-toggle.png" || std::wstring(name)==L"advanced-click.png" ||
+            std::wstring(name)==L"welcome-click.png") {
             s.in.click=true; s.in.cx=mx; s.in.cy=my;
         }
         if (std::wstring(name).ends_with(L"-scroll.png")) s.in.wheel=-3;
@@ -20953,14 +21112,17 @@ int wmain(int argc, wchar_t** argv) {
         shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"floating-bar.png",wall,76,20);
 #ifdef WP_TEST_DLL
         auto media=g_barRects[0].media;
-        for (int click=0;click<2;++click) {
+        for (int click=0;click<4;++click) {
+            C.hoverMedia=click<2;
             auto before=g_cmds.size();
             g_shared.hasMedia=true;
             shoot(Kind::Bar,1920,(int)(Hb()+BarMargin()*2),L"media-toggle.png",wall,
                   (media.left+media.right)/2,(media.top+media.bottom)/2);
-            if (g_cmds.size()!=before+1 || S.popPinned || S.hoverKind!=PopKind::Media ||
-                g_shared.playing!=(click==0)) return 23;
+            if (g_cmds.size()!=before+1 || S.popPinned ||
+                S.hoverKind!=(C.hoverMedia ? PopKind::Media : PopKind::None) ||
+                g_shared.playing!=(click%2==0)) return 23;
         }
+        C.hoverMedia=true;
         g_cmds.clear(); // no real player commands
 #endif
         shoot(Kind::Bar,1366,(int)(Hb()+BarMargin()*2),L"floating-compact.png",wall);
@@ -20991,6 +21153,19 @@ int wmain(int argc, wchar_t** argv) {
             if (!ShellItemIcon(term.icon,32) && term.icon!=term.path) ShellItemIcon(term.path,32);
         }
         SS.open=true;
+        SS.welcome=true;
+        shoot(Kind::Settings,980,700,L"welcome.png",wall);
+        shoot(Kind::Settings,980,700,L"welcome-click.png",wall,342,534);
+        if (SS.welcome || !SS.open) return 32;
+        SS.advanced=false;
+        SS.page=1;
+        shoot(Kind::Settings,980,700,L"simple.png",wall);
+        SS.page=0;
+        shoot(Kind::Settings,980,700,L"quick.png",wall);
+        SS.page=int(SimplePages().size())-1;
+        shoot(Kind::Settings,980,700,L"shortcuts.png",wall);
+        shoot(Kind::Settings,980,700,L"advanced-click.png",wall,122,154);
+        if (!SS.advanced || SS.page!=0) return 31;
         SS.page=2;
         shoot(Kind::Settings,980,700,L"layout.png",wall);
         shoot(Kind::Settings,980,700,L"drag-layout.png",wall,350,208);
