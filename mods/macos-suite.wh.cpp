@@ -81,10 +81,18 @@ nothing is applied twice.
   `%LOCALAPPDATA%\MacSuite\snap`.
 - "Search icon online" in the Launchpad sends the app's name to public icon
   sources (Apple, Microsoft Store, Steam, GOG, selfh.st, dashboard-icons,
-  Wikipedia). Downloaded icons are kept in `%LOCALAPPDATA%\MacSuite\icons`.
+  Wikipedia, plus `cdn.jsdelivr.net` and whatever image host those answers
+  point to). Steam and GOG are queried for every app searched. Downloaded icons are kept in `%LOCALAPPDATA%\MacSuite\icons`.
 - The optional AI key (Gemini or Groq) is only used for that search, sends only
   the app's name, and is stored unencrypted in the mod's settings. The mod
   ships with no key.
+- Dock: with "macOS icons" turned on, four PNGs (Launchpad, Finder, Recycle Bin)
+  are downloaded from `cdn.jsdelivr.net` (public GitHub repositories) the first
+  time and kept in `%LOCALAPPDATA%\MacSuite\icons`. It is off by default.
+- Dock: while it runs, Win+D minimizes every window with the Genie animation
+  (a second press restores the front one) instead of Windows' Show Desktop.
+- Dock: with "Icons magnified over windows" on (the default), Windows' "Automatically hide the taskbar" is
+  switched on while the Dock runs, and put back when the mod unloads.
 - The Wi-Fi network list needs Windows location access turned on.
 - Do Not Disturb and the Windows Media Player song reading use undocumented
   Windows features that an update could break.
@@ -269,9 +277,9 @@ work of:
   - recycleBin: true
     $name: Papelera de Reciclaje
     $description: "Muestra la Papelera de Reciclaje al extremo derecho del dock tras un separador."
-  - macIcons: true
+  - macIcons: false
     $name: "Iconos de macOS en Inicio, Explorador y Papelera"
-    $description: "Activado: la primera vez se descargan los iconos de Launchpad, Finder y la papelera desde repositorios públicos de GitHub (necesita internet). Desactivado: se usan los de Windows."
+    $description: "Activado: se descargan los iconos de Launchpad, Finder y la papelera desde repositorios públicos de GitHub (necesita internet). Desactivado: se usan los de Windows."
   $name: "6 · Dock — Elementos"
 - behavior:
   - alwaysOnTop: false
@@ -522,6 +530,8 @@ private:
 std::atomic<bool> g_dockEnabled{true};
 // The top bar shows what the Windows tray does, so the Dock can hide that.
 std::atomic<bool> g_hideWindowsTray{false};
+// Whether the Genie part runs in this process (the Dock's Store watcher and Win+D need it).
+std::atomic<bool> g_genieOn{false};
 // Set by the Dock on each app window: its icon's screen x, plus 0x10000.
 constexpr WCHAR kIconXProp[] = L"MacSuite.IconX";
 
@@ -22083,7 +22093,7 @@ LRESULT CALLBACK TaskbarHotkeyProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lP
                           (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)))) {
             front = GetWindow(front, GW_HWNDNEXT);
         }
-        if (front) genie::MarkMinimizeAll(front);
+        if (front && suite::g_genieOn) genie::MarkMinimizeAll(front);
     }
     return DefSubclassProc(hWnd, msg, wParam, lParam);
 }
@@ -22136,7 +22146,7 @@ void ToggleMinimizeAll(HWND owner) {
 
     if (!open.empty()) {
         HWND current = open.front();
-        genie::MarkMinimizeAll(current);
+        if (suite::g_genieOn) genie::MarkMinimizeAll(current);
         for (size_t i = open.size(); i-- > 1;) ShowQuietly(open[i], SW_SHOWMINNOACTIVE);
         PostMessageW(current, WM_SYSCOMMAND, SC_MINIMIZE, 0);
         g_hiddenByAll = open;
@@ -22160,7 +22170,7 @@ void RestoreCurrentWindow(HWND owner, bool recheck) {
     if (recheck) {
         if (IsIconic(current) || GetForegroundWindow() == current) return;
     } else {
-        genie::MarkMinimizeAll(current);
+        if (suite::g_genieOn) genie::MarkMinimizeAll(current);
         if (IsIconic(current)) PostMessageW(current, WM_SYSCOMMAND, SC_RESTORE, 0);
         SetTimer(owner, kKeepFrontTimer, 600, nullptr);
     }
@@ -22226,7 +22236,7 @@ DWORD WINAPI WindowEventThread(void* ready) {
 
 void InstallWindowVisibilityHooks(void*) {
     if (g_windowEventThread || g_unloading) return;
-    genie::StoreWatchStart();
+    if (suite::g_genieOn) genie::StoreWatchStart();
     if (!g_keyboardHook && FindTaskbar()) {
         g_keyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, MinimizeAllKeyProc, ModuleInstance(), 0);
     }
@@ -30575,6 +30585,7 @@ BOOL Wh_ModInit() {
     // Not in ShellExperienceHost: the notifications hook the same functions there, and a
     // function takes one hook per mod. Its windows need no minimize animation.
     if (g_wanted.minimize && !IsShellExperienceHost()) g_active.minimize = genie::Init();
+    g_genieOn = g_active.minimize;
 #ifdef _WIN64
     if (IsExplorer()) {
         if (g_wanted.launchpad) g_active.launchpad = launchpad::Init();
