@@ -194,6 +194,10 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr long long kMaxDurationMs = 3660LL * 86400 * 1000;
 constexpr long long kMinDurationMs = 1000;
+// How overdue a timer can be when its widget (re)opens and still ring
+// normally; older than this, it's shown as finished without a sound (see
+// CreateWidgetWindow).
+constexpr long long kMissedAlarmGraceMs = 60 * 1000;
 constexpr int kTimers = 2;
 constexpr wchar_t kClassName[] = L"WindhawkAnalogTimerWidget";
 
@@ -258,6 +262,9 @@ struct Widget {
     int wheelAccum = 0;
 
     bool soundOpen = false;
+    // Set by Finish() only when it actually played the alarm sound/beep;
+    // gates the TIMER_ALERT repeat-beep fallback (see Finish()).
+    bool alarmAudible = false;
 };
 
 struct Palette {
@@ -366,6 +373,13 @@ std::wstring Key(const wchar_t* base) {
     return std::wstring(base) + g_storeSuffix;
 }
 
+// iswdigit() also accepts non-ASCII Unicode digits (e.g. full-width digits
+// from an East Asian IME), which the `c - L'0'` arithmetic below can't
+// convert correctly. Restrict to the ASCII digits it's built for.
+bool IsAsciiDigit(wchar_t c) {
+    return c >= L'0' && c <= L'9';
+}
+
 long long ParseDurationMs(const std::wstring& in) {
     std::wstring s;
     for (wchar_t c : in) {
@@ -382,7 +396,7 @@ long long ParseDurationMs(const std::wstring& in) {
         std::vector<long long> parts;
         long long cur = 0;
         for (wchar_t c : s) {
-            if (iswdigit(c)) {
+            if (IsAsciiDigit(c)) {
                 cur = cur * 10 + (c - L'0');
                 if (cur > 100000000) {
                     return 0;
@@ -405,11 +419,11 @@ long long ParseDurationMs(const std::wstring& in) {
     } else {
         size_t i = 0;
         while (i < s.size()) {
-            if (!iswdigit(s[i])) {
+            if (!IsAsciiDigit(s[i])) {
                 return 0;
             }
             long long n = 0;
-            while (i < s.size() && iswdigit(s[i])) {
+            while (i < s.size() && IsAsciiDigit(s[i])) {
                 n = n * 10 + (s[i++] - L'0');
                 if (n > 100000000) {
                     return 0;
@@ -1591,7 +1605,8 @@ void Finish(Widget& w, bool playSound) {
     w.remainingMs = 0;
     w.blinkOn = true;
     w.alertTicks = 0;
-    if (playSound && g_set.sound != SoundMode::None) {
+    w.alarmAudible = playSound && g_set.sound != SoundMode::None;
+    if (w.alarmAudible) {
         PlayAlarm(w);
     }
     OnStateChanged(w);
@@ -1700,9 +1715,10 @@ bool CreateWidgetWindow(Widget& w) {
         // The trigger moment already passed before this widget (re)opened:
         // either the app wasn't running when the timer ended (closed, OS
         // sign-out, restart), or this is the second timer being reopened
-        // after it finished while closed. Show it as finished, but don't
-        // ring for something that happened out of sight.
-        Finish(w, false);
+        // after it finished while closed. Ring only if it ended moments
+        // ago; for anything older, show it as finished without a sound.
+        long long overdueMs = (NowFt() - w.endFt) / 10000;
+        Finish(w, overdueMs <= kMissedAlarmGraceMs);
     } else {
         w.blinkOn = w.finished;
         UpdateTimers(w);
@@ -1906,8 +1922,8 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             } else if (wp == TIMER_ALERT) {
                 w->blinkOn = !w->blinkOn;
                 w->alertTicks++;
-                if (g_set.sound == SoundMode::Repeat && w->alertTicks <= 120 &&
-                    w->alertTicks % 2 == 0) {
+                if (w->alarmAudible && g_set.sound == SoundMode::Repeat &&
+                    w->alertTicks <= 120 && w->alertTicks % 2 == 0) {
                     if (w->soundOpen) {
                         if (!IsSoundPlaying(*w)) {
                             mciSendStringW(
