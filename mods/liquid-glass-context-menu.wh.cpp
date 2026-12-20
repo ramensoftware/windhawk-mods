@@ -1,30 +1,35 @@
 // ==WindhawkMod==
 // @id              liquid-glass-context-menu
 // @name            Liquid Glass Context Menu
-// @description     Replaces Desktop and File Explorer right-click menus with Liquid Glass or Frosted Glass, a 120 FPS refracting hover pill, crisp DirectWrite text, and Windows 11 icons.
+// @description     Replaces classic Explorer right-click menus with Liquid Glass or Frosted Glass, a smooth refracting hover pill, crisp DirectWrite text, and Windows 11 icons.
 // @version         1.0.0
 // @author          neel0012-r
 // @github          https://github.com/neel0012-r
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -lgdiplus -luser32 -ldwmapi -lwinmm -lshell32 -ladvapi32 -lole32 -ld2d1 -ldwrite
+// @compilerOptions -lgdi32 -lgdiplus -luser32 -lshell32 -ladvapi32 -lole32 -ld2d1 -ldwrite
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Liquid Glass Context Menu
 
-Replaces Desktop and File Explorer right-click menus with **Pure Optical Liquid Glass** or **Frosted Glass**, a **120 FPS refracting Liquid Glass hover pill**, **crisp DirectWrite typography**, and **Windows 11 style icons** — while leaving your Taskbar completely untouched.
+Replaces classic Win32 right-click menus in `explorer.exe` with **Pure Optical Liquid Glass** or **Frosted Glass**, a **smooth refracting Liquid Glass hover pill**, **crisp DirectWrite typography**, and **Windows 11 style icons** — while leaving your Taskbar completely untouched.
 
 ## Preview
 ![Liquid Glass Context Menu Preview](https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/Screen%20Recording%202026-12-20%20125537.gif)
 
 ## Features
-- **Per-Context Glass Styles**: Use **Pure Liquid Glass** on the Desktop and **Frosted Glass** in File Explorer (both customizable) while keeping a **0 ms refracting Liquid Glass hover pill** in both modes.
-- **Adaptive Black & White Contrast**: Automatically samples the live background behind each menu and submenu to switch between crisp dark and light text.
-- **Crisp DirectWrite Typography**: Renders smooth, normal-weight `Segoe UI` (or any custom font / `.ttf` file) with zero ClearType pixelation.
-- **Windows 11 Top Action Strip**: Quick access bar with icons and labels for Cut, Copy, Paste, Rename, Share, and Delete (switchable between labeled, icon-only, or classic vertical list).
-- **Real App & Fluent Icons**: Displays native 32-bit icons from Explorer and installed apps alongside crisp Windows 11 Fluent shell icons, with smooth cascading submenus and automatic dismissal on `Alt+Tab` or focus change.
-- **Zero Idle Overhead**: Hooks and timers run only while a context menu is open (`0%` idle CPU).
+- **Per-Context Glass Styles**: Use **Pure Liquid Glass** on the Desktop and **Frosted Glass** in File Explorer (both customizable) while keeping a refracting **Liquid Glass hover pill** and tactile press feedback in both modes.
+- **Adaptive Black & White Contrast**: Automatically samples the live backdrop behind each menu and submenu when it opens to choose dark or light text.
+- **Crisp DirectWrite Typography**: Renders smooth, normal-weight `Segoe UI` (or any custom installed font / `.ttf` file) with grayscale DirectWrite antialiasing.
+- **Windows 11 Top Action Strip**: Quick-access bar with icons and labels for Cut, Copy, Paste, Rename, Share, and Delete (switchable between labeled, icon-only, or classic vertical list).
+- **Real App & Official Fluent Icons**: Displays native 32-bit icons from Explorer and installed apps alongside official Windows Fluent / MDL2 shell icons, with smooth cascading submenus and automatic dismissal on `Alt+Tab` or focus change.
+- **Zero Idle Overhead & Accessibility**: Hooks and timers run only while a context menu is open (`0%` idle CPU), and menus automatically fall back to native Windows menus when a screen reader is active.
+
+## Notes
+- **Windows 11**: Applies to classic Win32 Explorer menus (e.g. after clicking *Show more options* or when classic context menus are enabled) as well as standard Win32 popup menus inside `explorer.exe`.
+- **Display Language**: Native app icons work in all languages; the top quick-action strip and Fluent shell icon matching currently rely on English display labels.
+- **Backdrop**: The glass backdrop is captured once when each menu opens (static snapshot while open).
 */
 // ==/WindhawkModReadme==
 
@@ -102,10 +107,10 @@ Replaces Desktop and File Explorer right-click menus with **Pure Optical Liquid 
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
+
 #include <windows.h>
-#include <dwmapi.h>
 #include <gdiplus.h>
-#include <mmsystem.h>
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <d2d1.h>
@@ -124,19 +129,12 @@ Replaces Desktop and File Explorer right-click menus with **Pure Optical Liquid 
 #include <unordered_map>
 #include <vector>
 
-#ifndef WM_MOUSEWHEEL
-#define WM_MOUSEWHEEL 0x020A
-#endif
-#ifndef WM_UNINITMENUPOPUP
-#define WM_UNINITMENUPOPUP 0x0125
-#endif
-
 namespace {
 
 // ============================================================================
 // Constants
 // ============================================================================
-constexpr wchar_t  kMenuWindowClass[]   = L"LiquidGlassContextMenuWnd_v6";
+constexpr wchar_t  kMenuWindowClass[]   = L"LiquidGlassContextMenuWnd";
 constexpr UINT_PTR kAnimTimerId         = 1;
 constexpr UINT_PTR kSubmenuTimerId      = 2;
 constexpr UINT     kAnimTickMs          = 8;   // ~120 FPS
@@ -179,8 +177,12 @@ struct ModSettings {
     bool         showShortcuts       = true;
 };
 
+SRWLOCK           g_settingsLock    = SRWLOCK_INIT;
 ModSettings       g_settings;
 std::atomic<bool> g_modUnloading{false};
+std::atomic<bool> g_menuBusy{false};
+std::atomic<HWND> g_menuRootHwnd{nullptr};
+HINSTANCE         g_modInstance     = nullptr;
 ULONG_PTR         g_gdipToken       = 0;
 bool              g_classRegistered = false;
 
@@ -1145,7 +1147,9 @@ std::wstring NormalizeAppKey(const std::wstring& s) {
     std::wstring out;
     out.reserve(s.size());
     for (wchar_t c : s) {
-        if (std::iswalnum(c)) out.push_back(static_cast<wchar_t>(std::towlower(c)));
+        if (std::iswalnum(c) || c == L'+' || c == L'#') {
+            out.push_back(static_cast<wchar_t>(std::towlower(c)));
+        }
     }
     return out;
 }
@@ -1214,8 +1218,9 @@ struct AppIndexEntry {
 };
 
 struct UniversalAppIndex {
-    SRWLOCK lock = SRWLOCK_INIT;
-    bool    built = false;
+    SRWLOCK           lock = SRWLOCK_INIT;
+    std::atomic<bool> ready{false};
+    HANDLE            workerThread = nullptr;
     std::unordered_map<std::wstring, AppIndexEntry> keyToEntry;
 
     void AddEntry(const std::wstring& rawKey, const AppIndexEntry& entry, bool overwrite = false) {
@@ -1372,46 +1377,62 @@ struct UniversalAppIndex {
         RegCloseKey(hApps);
     }
 
-    void EnsureBuilt() {
-        AcquireSRWLockExclusive(&lock);
-        if (!built) {
-            built = true;
-            IndexShellAppsFolder();
-            IndexUninstallKey(HKEY_CURRENT_USER,  L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
-            IndexUninstallKey(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
-            IndexUninstallKey(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
-            wchar_t envBuf[MAX_PATH * 2]{};
-            if (ExpandEnvironmentStringsW(L"%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs", envBuf, static_cast<DWORD>(std::size(envBuf))) > 0) {
-                IndexStartMenuDir(envBuf, 0);
-            }
-            if (ExpandEnvironmentStringsW(L"%AppData%\\Microsoft\\Windows\\Start Menu\\Programs", envBuf, static_cast<DWORD>(std::size(envBuf))) > 0) {
-                IndexStartMenuDir(envBuf, 0);
-            }
-            IndexAppPathsRoot(HKEY_LOCAL_MACHINE);
-            IndexAppPathsRoot(HKEY_CURRENT_USER);
-            IndexHkcrApplications();
+    static DWORD WINAPI WorkerThreadProc(LPVOID param) {
+        auto* self = static_cast<UniversalAppIndex*>(param);
+        HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        // Build into a temporary index with zero lock contention on Explorer's UI thread
+        UniversalAppIndex temp;
+        if (!g_modUnloading.load()) temp.IndexShellAppsFolder();
+        if (!g_modUnloading.load()) temp.IndexUninstallKey(HKEY_CURRENT_USER,  L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+        if (!g_modUnloading.load()) temp.IndexUninstallKey(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+        if (!g_modUnloading.load()) temp.IndexUninstallKey(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
+        wchar_t envBuf[MAX_PATH * 2]{};
+        if (!g_modUnloading.load() && ExpandEnvironmentStringsW(L"%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs", envBuf, static_cast<DWORD>(std::size(envBuf))) > 0) {
+            temp.IndexStartMenuDir(envBuf, 0);
         }
+        if (!g_modUnloading.load() && ExpandEnvironmentStringsW(L"%AppData%\\Microsoft\\Windows\\Start Menu\\Programs", envBuf, static_cast<DWORD>(std::size(envBuf))) > 0) {
+            temp.IndexStartMenuDir(envBuf, 0);
+        }
+        if (!g_modUnloading.load()) temp.IndexAppPathsRoot(HKEY_LOCAL_MACHINE);
+        if (!g_modUnloading.load()) temp.IndexAppPathsRoot(HKEY_CURRENT_USER);
+        if (!g_modUnloading.load()) temp.IndexHkcrApplications();
+
+        if (!g_modUnloading.load()) {
+            AcquireSRWLockExclusive(&self->lock);
+            self->keyToEntry = std::move(temp.keyToEntry);
+            self->ready.store(true);
+            ReleaseSRWLockExclusive(&self->lock);
+        }
+
+        if (SUCCEEDED(hrCo)) CoUninitialize();
+        return 0;
+    }
+
+    void StartBackgroundBuild() {
+        ready.store(false);
+        workerThread = CreateThread(nullptr, 0, WorkerThreadProc, this, 0, nullptr);
+    }
+
+    void StopAndClear() {
+        if (workerThread) {
+            WaitForSingleObject(workerThread, 5000);
+            CloseHandle(workerThread);
+            workerThread = nullptr;
+        }
+        AcquireSRWLockExclusive(&lock);
+        ready.store(false);
+        keyToEntry.clear();
         ReleaseSRWLockExclusive(&lock);
     }
 
     bool FindEntry(const std::wstring& key, AppIndexEntry& out) {
-        if (key.size() < 2) return false;
-        EnsureBuilt();
+        if (key.size() < 2 || !ready.load()) return false;
         bool found = false;
         AcquireSRWLockShared(&lock);
         auto it = keyToEntry.find(key);
         if (it != keyToEntry.end()) {
             out = it->second;
             found = true;
-        } else if (key.size() >= 4) {
-            // Prefix match for versioned uninstall DisplayNames (e.g. "sumatrapdf352" starts with "sumatrapdf")
-            for (const auto& kv : keyToEntry) {
-                if (kv.first.size() > key.size() && kv.first.compare(0, key.size(), key) == 0) {
-                    out = kv.second;
-                    found = true;
-                    break;
-                }
-            }
         }
         ReleaseSRWLockShared(&lock);
         return found;
@@ -1806,14 +1827,13 @@ struct MenuPanel {
 struct MenuSession {
     HWND                                    ownerHwnd     = nullptr;
     HWND                                    initialFg     = nullptr;
-    UINT                                    fuFlags       = 0;
     bool                                    isDesktop     = false;
     bool                                    running       = true;
     UINT                                    selectedCmdId = 0;
     bool                                    hasSelection  = false;
+    ModSettings                             settings;
     std::vector<std::unique_ptr<MenuPanel>> panels;
     HHOOK                                   mouseHook     = nullptr;
-    HHOOK                                   kbHook        = nullptr;
     LARGE_INTEGER                           qpcFreq{};
     LARGE_INTEGER                           qpcLast{};
 };
@@ -1837,6 +1857,10 @@ void ReloadCustomFontCollection() {
 }
 
 std::unique_ptr<Gdiplus::FontFamily> CreateMenuFontFamily() {
+    AcquireSRWLockShared(&g_settingsLock);
+    struct SharedUnlock {
+        ~SharedUnlock() { ReleaseSRWLockShared(&g_settingsLock); }
+    } lockGuard;
     if (g_privateFonts && g_privateFonts->GetFamilyCount() > 0) {
         int found = 0;
         Gdiplus::FontFamily fam;
@@ -1866,7 +1890,10 @@ DWRITE_FONT_WEIGHT ResolveDWriteWeight(bool isDefaultItem) {
 
 IDWriteTextFormat* CreateDWriteMenuFormat(float fontSizePx, DWRITE_FONT_WEIGHT weight, DWRITE_TEXT_ALIGNMENT hAlign) {
     if (!g_dwriteFactory) return nullptr;
-    const wchar_t* face = g_settings.fontFamily.empty() ? L"Segoe UI" : g_settings.fontFamily.c_str();
+    AcquireSRWLockShared(&g_settingsLock);
+    std::wstring faceStr = g_settings.fontFamily.empty() ? L"Segoe UI" : g_settings.fontFamily;
+    ReleaseSRWLockShared(&g_settingsLock);
+    const wchar_t* face = faceStr.c_str();
     IDWriteTextFormat* fmt = nullptr;
     HRESULT hr = g_dwriteFactory->CreateTextFormat(
         face,
@@ -2099,7 +2126,7 @@ void ExtractMenuItems(
     bool useQuickBar = (allowQuickBar && quickCount >= 2);
 
     for (auto& it : rawItems) {
-        if (useQuickBar && outQuick.size() < 5 && IsQuickBarCandidate(it)) {
+        if (useQuickBar && outQuick.size() < 6 && IsQuickBarCandidate(it)) {
             outQuick.push_back(std::move(it));
             continue;
         }
@@ -2120,87 +2147,64 @@ void ExtractMenuItems(
 // ============================================================================
 // Settings Loader
 // ============================================================================
+ModSettings GetSettingsSnapshot() {
+    AcquireSRWLockShared(&g_settingsLock);
+    ModSettings copy = g_settings;
+    ReleaseSRWLockShared(&g_settingsLock);
+    return copy;
+}
+
 void LoadModSettings() {
     ModSettings s{};
 
-    PCWSTR modeStr = Wh_GetStringSetting(L"glassMode");
-    if (modeStr) {
-        std::wstring v(modeStr);
-        if (v == L"dark")       s.glassMode = GlassMode::Dark;
-        else if (v == L"light") s.glassMode = GlassMode::Light;
-        else                    s.glassMode = GlassMode::Auto;
-        Wh_FreeStringSetting(modeStr);
-    }
+    auto modeStr = WindhawkUtils::StringSetting::make(L"glassMode");
+    if (wcscmp(modeStr, L"dark") == 0)       s.glassMode = GlassMode::Dark;
+    else if (wcscmp(modeStr, L"light") == 0) s.glassMode = GlassMode::Light;
+    else                                     s.glassMode = GlassMode::Auto;
 
     s.refractStrength     = std::clamp(Wh_GetIntSetting(L"refractStrength"), 40, 160);
     s.chromaticDispersion = Wh_GetIntSetting(L"chromaticDispersion") != 0;
-    s.itemHeight          = std::clamp(Wh_GetIntSetting(L"itemHeight"), 20, 32);
+    s.itemHeight          = std::clamp(Wh_GetIntSetting(L"itemHeight"), 22, 32);
     s.cornerRadius        = std::clamp(Wh_GetIntSetting(L"cornerRadius"), 6, 22);
     s.showShortcuts       = Wh_GetIntSetting(L"showShortcuts") != 0;
 
-    PCWSTR deskGlassStr = Wh_GetStringSetting(L"desktopGlassStyle");
-    if (deskGlassStr) {
-        s.desktopGlassStyle = (std::wstring(deskGlassStr) == L"frosted") ? GlassStyle::Frosted : GlassStyle::Liquid;
-        Wh_FreeStringSetting(deskGlassStr);
-    }
+    auto deskGlassStr = WindhawkUtils::StringSetting::make(L"desktopGlassStyle");
+    s.desktopGlassStyle = (wcscmp(deskGlassStr, L"frosted") == 0) ? GlassStyle::Frosted : GlassStyle::Liquid;
 
-    PCWSTR expGlassStr = Wh_GetStringSetting(L"explorerGlassStyle");
-    if (expGlassStr) {
-        s.explorerGlassStyle = (std::wstring(expGlassStr) == L"liquid") ? GlassStyle::Liquid : GlassStyle::Frosted;
-        Wh_FreeStringSetting(expGlassStr);
-    }
+    auto expGlassStr = WindhawkUtils::StringSetting::make(L"explorerGlassStyle");
+    s.explorerGlassStyle = (wcscmp(expGlassStr, L"liquid") == 0) ? GlassStyle::Liquid : GlassStyle::Frosted;
 
-    PCWSTR wtStr = Wh_GetStringSetting(L"textWeight");
-    if (wtStr) {
-        std::wstring v(wtStr);
-        if (v == L"bold")          s.textWeight = TextWeight::Bold;
-        else if (v == L"semibold") s.textWeight = TextWeight::Semibold;
-        else                       s.textWeight = TextWeight::Regular;
-        Wh_FreeStringSetting(wtStr);
-    }
+    auto wtStr = WindhawkUtils::StringSetting::make(L"textWeight");
+    if (wcscmp(wtStr, L"bold") == 0)          s.textWeight = TextWeight::Bold;
+    else if (wcscmp(wtStr, L"semibold") == 0) s.textWeight = TextWeight::Semibold;
+    else                                      s.textWeight = TextWeight::Regular;
 
-    PCWSTR qbStr = Wh_GetStringSetting(L"quickBarStyle");
-    if (qbStr) {
-        std::wstring v(qbStr);
-        if (v == L"off")        s.quickBarMode = QuickBarMode::Off;
-        else if (v == L"icons") s.quickBarMode = QuickBarMode::IconsOnly;
-        else                    s.quickBarMode = QuickBarMode::Labeled;
-        Wh_FreeStringSetting(qbStr);
-    }
+    auto qbStr = WindhawkUtils::StringSetting::make(L"quickBarStyle");
+    if (wcscmp(qbStr, L"off") == 0)        s.quickBarMode = QuickBarMode::Off;
+    else if (wcscmp(qbStr, L"icons") == 0) s.quickBarMode = QuickBarMode::IconsOnly;
+    else                                   s.quickBarMode = QuickBarMode::Labeled;
 
-    PCWSTR iconStr = Wh_GetStringSetting(L"iconMode");
-    if (iconStr) {
-        std::wstring v(iconStr);
-        if (v == L"native")    s.iconStyle = IconStyle::Windows;
-        else if (v == L"none") s.iconStyle = IconStyle::None;
-        else                   s.iconStyle = IconStyle::Hybrid;
-        Wh_FreeStringSetting(iconStr);
-    }
+    auto iconStr = WindhawkUtils::StringSetting::make(L"iconMode");
+    if (wcscmp(iconStr, L"native") == 0)    s.iconStyle = IconStyle::Windows;
+    else if (wcscmp(iconStr, L"none") == 0) s.iconStyle = IconStyle::None;
+    else                                    s.iconStyle = IconStyle::Hybrid;
 
-    PCWSTR famStr = Wh_GetStringSetting(L"fontFamily");
-    if (famStr) {
-        s.fontFamily = famStr;
-        Wh_FreeStringSetting(famStr);
-    }
-    PCWSTR pathStr = Wh_GetStringSetting(L"fontFilePath");
-    if (pathStr) {
-        s.fontFilePath = pathStr;
-        Wh_FreeStringSetting(pathStr);
-    }
+    auto famStr  = WindhawkUtils::StringSetting::make(L"fontFamily");
+    auto pathStr = WindhawkUtils::StringSetting::make(L"fontFilePath");
+    s.fontFamily   = famStr.get();
+    s.fontFilePath = pathStr.get();
 
-    PCWSTR spdStr = Wh_GetStringSetting(L"animSpeed");
-    if (spdStr) {
-        std::wstring v(spdStr);
-        if (v == L"snappy")      s.animSpeed = AnimSpeed::Snappy;
-        else if (v == L"normal") s.animSpeed = AnimSpeed::Normal;
-        else                     s.animSpeed = AnimSpeed::Fluid;
-        Wh_FreeStringSetting(spdStr);
-    }
+    auto spdStr = WindhawkUtils::StringSetting::make(L"animSpeed");
+    if (wcscmp(spdStr, L"snappy") == 0)      s.animSpeed = AnimSpeed::Snappy;
+    else if (wcscmp(spdStr, L"normal") == 0) s.animSpeed = AnimSpeed::Normal;
+    else                                     s.animSpeed = AnimSpeed::Fluid;
 
+    AcquireSRWLockExclusive(&g_settingsLock);
     g_settings = std::move(s);
     if (g_gdipToken) {
         ReloadCustomFontCollection();
     }
+    ReleaseSRWLockExclusive(&g_settingsLock);
 }
 
 // ============================================================================
@@ -2227,7 +2231,7 @@ void DrawFallbackText(
     g.DrawString(text.c_str(), -1, &font, rc, &sf, &br);
 }
 
-void MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const RECT* parentRect) {
+bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const RECT* parentRect) {
     HMONITOR hMon = MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST);
     UINT dpi = GetMonitorDpi(hMon);
     float s = static_cast<float>(dpi) / 96.0f;
@@ -2347,7 +2351,9 @@ void MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
     panel.winY = py - static_cast<int>(std::round(padOuter));
 
     float avgLum = 64.0f;
-    CaptureScreenRegionBGRA(panel.winX, panel.winY, panel.winW, panel.winH, panel.rawBackdropBGRA, avgLum);
+    if (!CaptureScreenRegionBGRA(panel.winX, panel.winY, panel.winW, panel.winH, panel.rawBackdropBGRA, avgLum)) {
+        return false;
+    }
 
     if (g_settings.glassMode == GlassMode::Dark) {
         panel.darkGlass = true;
@@ -2394,6 +2400,7 @@ void MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
             panel.darkGlass,
             s);
     }
+    return true;
 }
 
 void RenderPanel(MenuPanel& panel) {
@@ -2809,18 +2816,17 @@ MenuPanel* CreateAndShowPanel(MenuSession& session, HMENU hMenu, int depth, int 
     ExtractMenuItems(hMenu, session.ownerHwnd, origSubPos, allowQuick, panel->quickItems, panel->items);
     if (panel->quickItems.empty() && panel->items.empty()) return nullptr;
 
-    MeasureAndLayoutPanel(*panel, anchorX, anchorY, parentRect);
+    if (!MeasureAndLayoutPanel(*panel, anchorX, anchorY, parentRect)) return nullptr;
     panel->spOpen.Snap(0.25f);
     panel->spOpen.target = 1.0f;
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
     panel->hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kMenuWindowClass,
         L"",
         WS_POPUP,
         panel->winX, panel->winY, panel->winW, panel->winH,
-        nullptr, nullptr, hInst, panel.get());
+        nullptr, nullptr, g_modInstance, panel.get());
 
     if (!panel->hwnd) return nullptr;
 
@@ -2956,7 +2962,8 @@ bool IsPointInsideAnyPanel(const MenuSession& session, POINT ptScreen) {
 }
 
 // ============================================================================
-// Temporary Session Hooks (Active ONLY while Menu Is Open -> 0% Idle CPU)
+// Temporary Mouse Hook (Active ONLY while Menu Is Open -> 0% Idle CPU)
+// Only performs a cheap rectangle test to dismiss on outside clicks.
 // ============================================================================
 LRESULT CALLBACK SessionMouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION && t_activeSession && t_activeSession->running) {
@@ -2964,64 +2971,70 @@ LRESULT CALLBACK SessionMouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
             const auto* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
             if (!IsPointInsideAnyPanel(*t_activeSession, ms->pt)) {
                 t_activeSession->running = false;
+                if (HWND rootHwnd = g_menuRootHwnd.load()) {
+                    PostMessageW(rootHwnd, WM_NULL, 0, 0);
+                }
             }
         }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
 
-LRESULT CALLBACK SessionKeyboardHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION && t_activeSession && t_activeSession->running && !t_activeSession->panels.empty()) {
-        if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-            const auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
-            MenuPanel& topPanel = *t_activeSession->panels.back();
+bool HandleMenuKeyDown(MenuSession& session, WPARAM vk) {
+    if (session.panels.empty()) return false;
+    MenuPanel& topPanel = *session.panels.back();
 
-            // Instantly dismiss menu on Win key or Alt+Tab (and pass key through cleanly!)
-            if (kb->vkCode == VK_LWIN || kb->vkCode == VK_RWIN ||
-                (kb->vkCode == VK_TAB && (GetAsyncKeyState(VK_MENU) & 0x8000))) {
-                t_activeSession->running = false;
-                return CallNextHookEx(nullptr, nCode, wParam, lParam);
-            }
-            if (kb->vkCode == VK_ESCAPE) {
-                if (t_activeSession->panels.size() > 1) {
-                    CloseSubmenusFromDepth(*t_activeSession, topPanel.depth);
-                } else {
-                    t_activeSession->running = false;
-                }
-                return 1;
-            }
-            if (kb->vkCode == VK_DOWN)  { MoveSelectionKeyboard(topPanel, +1); return 1; }
-            if (kb->vkCode == VK_UP)    { MoveSelectionKeyboard(topPanel, -1); return 1; }
-            if (kb->vkCode == VK_RIGHT) {
-                if (topPanel.hoverIndex >= 0 &&
-                    topPanel.hoverIndex < static_cast<int>(topPanel.items.size()) &&
-                    topPanel.items[topPanel.hoverIndex].hSubMenu) {
-                    OpenSubmenuForItem(topPanel, topPanel.hoverIndex);
-                    if (t_activeSession->panels.size() > static_cast<size_t>(topPanel.depth + 1)) {
-                        MoveSelectionKeyboard(*t_activeSession->panels.back(), +1);
-                    }
-                }
-                return 1;
-            }
-            if (kb->vkCode == VK_LEFT) {
-                if (t_activeSession->panels.size() > 1) {
-                    CloseSubmenusFromDepth(*t_activeSession, topPanel.depth);
-                }
-                return 1;
-            }
-            if (kb->vkCode == VK_RETURN) {
-                if (topPanel.hoverQuickIdx >= 0 && topPanel.hoverQuickIdx < static_cast<int>(topPanel.quickItems.size())) {
-                    ExecuteCommandItem(*t_activeSession, topPanel.quickItems[topPanel.hoverQuickIdx]);
-                } else if (topPanel.hoverIndex >= 0 && topPanel.hoverIndex < static_cast<int>(topPanel.items.size())) {
-                    const auto& it = topPanel.items[topPanel.hoverIndex];
-                    if (it.hSubMenu) OpenSubmenuForItem(topPanel, topPanel.hoverIndex);
-                    else ExecuteCommandItem(*t_activeSession, it);
-                }
-                return 1;
+    // Let Win key or Alt+Tab dismiss the menu and pass through to Windows
+    if (vk == VK_LWIN || vk == VK_RWIN ||
+        (vk == VK_TAB && (GetAsyncKeyState(VK_MENU) & 0x8000))) {
+        session.running = false;
+        return false;
+    }
+    if (vk == VK_ESCAPE) {
+        if (session.panels.size() > 1) {
+            CloseSubmenusFromDepth(session, topPanel.depth);
+        } else {
+            session.running = false;
+        }
+        return true;
+    }
+    if (vk == VK_DOWN) {
+        MoveSelectionKeyboard(topPanel, +1);
+        return true;
+    }
+    if (vk == VK_UP) {
+        MoveSelectionKeyboard(topPanel, -1);
+        return true;
+    }
+    if (vk == VK_RIGHT) {
+        if (topPanel.hoverIndex >= 0 &&
+            topPanel.hoverIndex < static_cast<int>(topPanel.items.size()) &&
+            topPanel.items[topPanel.hoverIndex].hSubMenu) {
+            OpenSubmenuForItem(topPanel, topPanel.hoverIndex);
+            if (session.panels.size() > static_cast<size_t>(topPanel.depth + 1)) {
+                MoveSelectionKeyboard(*session.panels.back(), +1);
             }
         }
+        return true;
     }
-    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+    if (vk == VK_LEFT) {
+        if (session.panels.size() > 1) {
+            CloseSubmenusFromDepth(session, topPanel.depth);
+        }
+        return true;
+    }
+    if (vk == VK_RETURN) {
+        if (topPanel.hoverQuickIdx >= 0 && topPanel.hoverQuickIdx < static_cast<int>(topPanel.quickItems.size())) {
+            ExecuteCommandItem(session, topPanel.quickItems[topPanel.hoverQuickIdx]);
+        } else if (topPanel.hoverIndex >= 0 && topPanel.hoverIndex < static_cast<int>(topPanel.items.size())) {
+            const auto& it = topPanel.items[topPanel.hoverIndex];
+            if (it.hSubMenu) OpenSubmenuForItem(topPanel, topPanel.hoverIndex);
+            else ExecuteCommandItem(session, it);
+        }
+        return true;
+    }
+    // Swallow other keystrokes (e.g. Delete, F2, letters) while menu is open like a native menu
+    return true;
 }
 
 // ============================================================================
@@ -3231,11 +3244,33 @@ BOOL RunLiquidGlassMenu(HMENU hMenu, UINT fuFlags, int x, int y, HWND ownerHwnd,
         return FALSE;
     }
 
+    // Fall back to native menu when a screen reader is active for accessibility
+    BOOL screenReader = FALSE;
+    if (SystemParametersInfoW(SPI_GETSCREENREADER, 0, &screenReader, 0) && screenReader) {
+        return FALSE;
+    }
+
+    // One-menu-at-a-time guard: protects single-threaded D2D factory and safe unload wait
+    bool expected = false;
+    if (!g_menuBusy.compare_exchange_strong(expected, true)) {
+        return FALSE;
+    }
+    struct MenuBusyGuard {
+        ~MenuBusyGuard() {
+            g_menuRootHwnd.store(nullptr);
+            g_menuBusy.store(false);
+        }
+    } busyGuard;
+
+    if (g_modUnloading.load()) {
+        return FALSE;
+    }
+
     MenuSession session;
     session.ownerHwnd = ownerHwnd;
     session.initialFg = GetForegroundWindow();
-    session.fuFlags   = fuFlags;
     session.isDesktop = IsDesktopWindow(ownerHwnd);
+    session.settings  = GetSettingsSnapshot();
     QueryPerformanceFrequency(&session.qpcFreq);
     QueryPerformanceCounter(&session.qpcLast);
 
@@ -3244,10 +3279,9 @@ BOOL RunLiquidGlassMenu(HMENU hMenu, UINT fuFlags, int x, int y, HWND ownerHwnd,
 
     *handled = true;
     t_activeSession = &session;
+    g_menuRootHwnd.store(root->hwnd);
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
-    session.mouseHook = SetWindowsHookExW(WH_MOUSE_LL, SessionMouseHookProc, hInst, 0);
-    session.kbHook    = SetWindowsHookExW(WH_KEYBOARD_LL, SessionKeyboardHookProc, hInst, 0);
+    session.mouseHook = SetWindowsHookExW(WH_MOUSE_LL, SessionMouseHookProc, g_modInstance, 0);
     SetTimer(root->hwnd, kAnimTimerId, kAnimTickMs, nullptr);
 
     MSG msg{};
@@ -3257,12 +3291,18 @@ BOOL RunLiquidGlassMenu(HMENU hMenu, UINT fuFlags, int x, int y, HWND ownerHwnd,
             if (r == 0) PostQuitMessage(static_cast<int>(msg.wParam));
             break;
         }
+        if (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN) {
+            if (HandleMenuKeyDown(session, msg.wParam)) {
+                continue;
+            }
+        } else if (msg.message == WM_CHAR || msg.message == WM_SYSCHAR) {
+            continue;
+        }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
 
     KillTimer(root->hwnd, kAnimTimerId);
-    if (session.kbHook)    UnhookWindowsHookEx(session.kbHook);
     if (session.mouseHook) UnhookWindowsHookEx(session.mouseHook);
     CloseSubmenusFromDepth(session, 0);
     t_activeSession = nullptr;
@@ -3311,23 +3351,54 @@ BOOL WINAPI TrackPopupMenu_Hook(HMENU hMenu, UINT uFlags, int x, int y, int nRes
     return TrackPopupMenu_Original(hMenu, uFlags, x, y, nReserved, hWnd, prcRect);
 }
 
+void CleanupGraphicsResources() {
+    if (g_dwriteFactory) {
+        g_dwriteFactory->Release();
+        g_dwriteFactory = nullptr;
+    }
+    if (g_d2dFactory) {
+        g_d2dFactory->Release();
+        g_d2dFactory = nullptr;
+    }
+    AcquireSRWLockExclusive(&g_settingsLock);
+    g_privateFonts.reset();
+    g_loadedFontPath.clear();
+    ReleaseSRWLockExclusive(&g_settingsLock);
+    if (g_gdipToken) {
+        Gdiplus::GdiplusShutdown(g_gdipToken);
+        g_gdipToken = 0;
+    }
+}
+
 } // namespace
 
 // ============================================================================
 // Windhawk Entrypoints
 // ============================================================================
 BOOL Wh_ModInit() {
-    Wh_Log(L"Liquid Glass Context Menu v%s initializing", L"1.0.0");
+    Wh_Log(L"Initializing v%s", WH_MOD_VERSION);
 
     g_modUnloading.store(false);
+    g_menuBusy.store(false);
+    g_menuRootHwnd.store(nullptr);
+
+    if (!GetModuleHandleExW(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            reinterpret_cast<LPCWSTR>(&Wh_ModInit),
+            &g_modInstance)) {
+        g_modInstance = GetModuleHandleW(nullptr);
+    }
+
     LoadModSettings();
 
     Gdiplus::GdiplusStartupInput gdipInput{};
     if (Gdiplus::GdiplusStartup(&g_gdipToken, &gdipInput, nullptr) != Gdiplus::Ok) {
-        Wh_Log(L"Liquid Glass Context Menu: GdiplusStartup failed");
+        Wh_Log(L"GdiplusStartup failed");
         return FALSE;
     }
+    AcquireSRWLockExclusive(&g_settingsLock);
     ReloadCustomFontCollection();
+    ReleaseSRWLockExclusive(&g_settingsLock);
 
     D2D1CreateFactory(
         D2D1_FACTORY_TYPE_SINGLE_THREADED,
@@ -3339,58 +3410,39 @@ BOOL Wh_ModInit() {
         kIID_IDWriteFactory,
         reinterpret_cast<IUnknown**>(&g_dwriteFactory));
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc{};
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = MenuPanelWndProc;
-    wc.hInstance     = hInst;
+    wc.hInstance     = g_modInstance;
     wc.hCursor       = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kMenuWindowClass;
 
-    if (!RegisterClassExW(&wc)) {
-        Wh_Log(L"Liquid Glass Context Menu: RegisterClassExW failed (%lu)", GetLastError());
-        g_privateFonts.reset();
-        Gdiplus::GdiplusShutdown(g_gdipToken);
-        g_gdipToken = 0;
+    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        Wh_Log(L"RegisterClassExW failed (%lu)", GetLastError());
+        CleanupGraphicsResources();
         return FALSE;
     }
     g_classRegistered = true;
 
-    HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
-    if (!hUser32) {
-        Wh_Log(L"Liquid Glass Context Menu: user32.dll not found");
-        UnregisterClassW(kMenuWindowClass, hInst);
+    if (!WindhawkUtils::SetFunctionHook(
+            TrackPopupMenuEx,
+            TrackPopupMenuEx_Hook,
+            &TrackPopupMenuEx_Original)) {
+        Wh_Log(L"Failed to hook TrackPopupMenuEx");
+        UnregisterClassW(kMenuWindowClass, g_modInstance);
         g_classRegistered = false;
-        g_privateFonts.reset();
-        Gdiplus::GdiplusShutdown(g_gdipToken);
-        g_gdipToken = 0;
+        CleanupGraphicsResources();
         return FALSE;
     }
 
-    auto pTrackEx = reinterpret_cast<void*>(GetProcAddress(hUser32, "TrackPopupMenuEx"));
-    auto pTrack   = reinterpret_cast<void*>(GetProcAddress(hUser32, "TrackPopupMenu"));
+    WindhawkUtils::SetFunctionHook(
+        TrackPopupMenu,
+        TrackPopupMenu_Hook,
+        &TrackPopupMenu_Original);
 
-    if (!pTrackEx || !Wh_SetFunctionHook(
-            pTrackEx,
-            reinterpret_cast<void*>(TrackPopupMenuEx_Hook),
-            reinterpret_cast<void**>(&TrackPopupMenuEx_Original))) {
-        Wh_Log(L"Liquid Glass Context Menu: failed to hook TrackPopupMenuEx");
-        UnregisterClassW(kMenuWindowClass, hInst);
-        g_classRegistered = false;
-        g_privateFonts.reset();
-        Gdiplus::GdiplusShutdown(g_gdipToken);
-        g_gdipToken = 0;
-        return FALSE;
-    }
+    g_appIndex.StartBackgroundBuild();
 
-    if (pTrack) {
-        Wh_SetFunctionHook(
-            pTrack,
-            reinterpret_cast<void*>(TrackPopupMenu_Hook),
-            reinterpret_cast<void**>(&TrackPopupMenu_Original));
-    }
-
-    Wh_Log(L"Liquid Glass Context Menu initialized successfully");
+    Wh_Log(L"Initialized successfully");
     return TRUE;
 }
 
@@ -3398,26 +3450,30 @@ void Wh_ModSettingsChanged() {
     LoadModSettings();
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"Liquid Glass Context Menu unloading");
+void Wh_ModBeforeUninit() {
     g_modUnloading.store(true);
+    if (HWND hwnd = g_menuRootHwnd.load()) {
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+    }
+}
+
+void Wh_ModUninit() {
+    Wh_Log(L"Unloading");
+    g_modUnloading.store(true);
+    if (HWND hwnd = g_menuRootHwnd.load()) {
+        PostMessageW(hwnd, WM_NULL, 0, 0);
+    }
+
+    // Wait for any active modal menu loop to finish cleanly before freeing GDI+/D2D or unregistering class
+    while (g_menuBusy.load()) {
+        Sleep(10);
+    }
+
+    g_appIndex.StopAndClear();
 
     if (g_classRegistered) {
-        UnregisterClassW(kMenuWindowClass, GetModuleHandleW(nullptr));
+        UnregisterClassW(kMenuWindowClass, g_modInstance);
         g_classRegistered = false;
     }
-    if (g_dwriteFactory) {
-        g_dwriteFactory->Release();
-        g_dwriteFactory = nullptr;
-    }
-    if (g_d2dFactory) {
-        g_d2dFactory->Release();
-        g_d2dFactory = nullptr;
-    }
-    g_privateFonts.reset();
-    g_loadedFontPath.clear();
-    if (g_gdipToken) {
-        Gdiplus::GdiplusShutdown(g_gdipToken);
-        g_gdipToken = 0;
-    }
+    CleanupGraphicsResources();
 }
