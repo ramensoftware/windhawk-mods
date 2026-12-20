@@ -26,7 +26,7 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
 ## Notes
 - `WDA_EXCLUDEFROMCAPTURE` requires Windows 10 version 2004 or later.
 - Adding `explorer.exe` to the inclusion list affects **all** top-level windows owned by the Windows Explorer process, 
-including the taskbar, desktop icons, Start menu, system tray, and context menus.
+including the taskbar and desktop.
 
 */
 // ==/WindhawkModReadme==
@@ -185,6 +185,15 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
         UpdateTaskbarIconIfNeeded(hWnd);
     }
 
+    // clear taskbar-hidden state when window is hidden
+    if (uMsg == WM_WINDOWPOSCHANGED && (((WINDOWPOS *)lParam)->flags & SWP_HIDEWINDOW))
+    {
+        std::lock_guard<std::mutex> lock(g_windowsMutex);
+        auto it = g_excludedWindows.find(hWnd);
+        if (it != g_excludedWindows.end())
+            it->second.taskbarIconHidden = false;
+    }
+
     // clean up tracking if the window closes normally
     if (uMsg == WM_NCDESTROY)
     {
@@ -297,28 +306,12 @@ HWND WINAPI CreateWindowExW_hook(
     return hWnd;
 }
 
-bool IsShowCommand(int nCmdShow)
-{
-    switch (nCmdShow)
-    {
-    case SW_SHOWNORMAL:
-    case SW_SHOWMAXIMIZED:
-    case SW_SHOWNOACTIVATE:
-    case SW_SHOW:
-    case SW_RESTORE:
-    case SW_SHOWDEFAULT:
-        return true;
-    default:
-        return false;
-    }
-}
-
 using ShowWindow_t = decltype(&ShowWindow);
 ShowWindow_t ShowWindow_orig = nullptr;
 
 BOOL WINAPI ShowWindow_hook(HWND hWnd, int nCmdShow)
 {
-    if (IsShowCommand(nCmdShow))
+    if (nCmdShow != SW_HIDE)
         ExcludeFromCapture(hWnd, true);
 
     return ShowWindow_orig(hWnd, nCmdShow);
@@ -329,7 +322,7 @@ ShowWindowAsync_t ShowWindowAsync_orig = nullptr;
 
 BOOL WINAPI ShowWindowAsync_hook(HWND hWnd, int nCmdShow)
 {
-    if (IsShowCommand(nCmdShow))
+    if (nCmdShow != SW_HIDE)
         ExcludeFromCapture(hWnd, true);
 
     return ShowWindowAsync_orig(hWnd, nCmdShow);
@@ -454,7 +447,7 @@ void Wh_ModUninit()
 
         Wh_Log(L"Unhidden: HWND=%p affinity=%lu result=%d", hWnd, state.originalAffinity, result);
 
-        if (state.taskbarIconHidden && IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
+        if (state.taskbarIconHidden && IsWindowVisible(hWnd))
             SetTaskbarIconVisible(hWnd, true);
     }
 }
@@ -482,7 +475,7 @@ void Wh_ModSettingsChanged()
             else if (state.taskbarIconHidden)
             {
                 state.taskbarIconHidden = false;
-                if (IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
+                if (IsWindowVisible(hWnd))
                     toShow.push_back(hWnd);
             }
         }
