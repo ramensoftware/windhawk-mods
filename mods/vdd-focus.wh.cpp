@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              vdd-focus
 // @name            VDD Focus
-// @description     Keep primary monitor focus when clicking selected secondary windows. Caps Lock+click bypasses. F8 toggles.
-// @version         0.9.2
+// @description     Keep primary monitor focus when clicking selected secondary windows. Triple-click or Caps Lock+click activates. F8 toggles.
+// @version         0.9.3
 // @author          kersonik
 // @github          https://github.com/kersonik
 // @include         explorer.exe
@@ -74,7 +74,11 @@ clicks and controls requiring hardware input may fail. Hold Caps Lock to bypass.
 
 Protection applies even between two windows on secondary displays.
 F13 allows one normal left click within 5 seconds. F8 toggles protection. Caps Lock+click bypasses once.
-Discord requires Caps Lock + click for text input while protected.
+Triple-click the same protected window or recognized taskbar button to activate it.
+The first two clicks are routed normally; the third uses normal Windows input.
+The timing and distance use Windows double-click settings. Disable TripleClick
+in Settings to turn this off.
+Discord requires an explicit bypass for text input while protected.
 Recognized taskbar buttons raise an open secondary application
 window without requesting activation. Hover briefly before clicking.
 Unrecognized buttons, Alt+Tab and tray icons still activate normally.
@@ -88,6 +92,8 @@ Some apps can still take focus. Locked mouse capture is not changed.
 
 // ==WindhawkModSettings==
 /*
+- TripleClick: true
+  $name: Allow activation with a triple left click
 - TextCursor: true
   $name: Allow activation under an I-beam cursor
 - Hotkey: true
@@ -107,7 +113,7 @@ static bool textCursor, controller;
 static constexpr wchar_t tag[] = L"VddFocusTarget_712DC9_v9";
 static HWND held;
 static DWORD heldPid;
-static bool hotkey, discord;
+static bool hotkey, discord, tripleClickEnabled;
 static INT_PTR app=1;
 static bool IsDiscord(HWND root) {
     return GetPropW(root,tag)==(HANDLE)2;
@@ -366,20 +372,26 @@ static BOOL CALLBACK FindApp(HWND h, LPARAM data) {
     m->target=h;
     return FALSE;
 }
-static bool BarClick(HWND bar,POINT pt,HWND fg) {
+static HWND BarTarget(HWND bar, POINT pt) {
     AcquireSRWLockShared(&cacheLock);
     Button b=cached;
     ReleaseSRWLockShared(&cacheLock);
-    if (b.bar!=bar || !b.app || !PtInRect(&b.rect,pt) || GetTickCount64()-b.time>400) {
+    if (b.bar!=bar || !b.app || !PtInRect(&b.rect,pt) || GetTickCount64()-b.time>400)
+        return nullptr;
+    Match m{b.app,nullptr};
+    EnumWindows(FindApp,reinterpret_cast<LPARAM>(&m));
+    return m.target;
+}
+static bool BarClick(HWND bar,POINT pt,HWND fg,HWND* routedWindow) {
+    HWND target=BarTarget(bar,pt);
+    if (!target) {
         Wh_Log(L"BAR unrecognized");
         return false;
     }
-    Match m{b.app,nullptr};
-    EnumWindows(FindApp,reinterpret_cast<LPARAM>(&m));
-    if (!m.target || fg==m.target) return false;
-    if (!RaiseOnly(m.target)) return false;
+    if (fg==target || !RaiseOnly(target)) return false;
     barHeld=true;
-    Wh_Log(L"BAR queued app=%d window=%p fg=%p",b.app,m.target,fg);
+    *routedWindow=target;
+    Wh_Log(L"BAR queued window=%p fg=%p",target,fg);
     return true;
 }
 static bool PostButton(HWND h, POINT pt, bool down) {
@@ -389,12 +401,12 @@ static bool PostButton(HWND h, POINT pt, bool down) {
     return PostMessageW(h,down ? WM_LBUTTONDOWN : WM_LBUTTONUP,keys,
                         MAKELPARAM(pt.x,pt.y)) != FALSE;
 }
-static void ReleaseHeld(POINT pt) {
+static bool ReleaseHeld(POINT pt) {
     HWND h = held;
     held = nullptr;
     DWORD pid = 0;
-    if (h && GetWindowThreadProcessId(h,&pid) && pid == heldPid)
-        PostButton(h,pt,false);
+    return h && GetWindowThreadProcessId(h,&pid) && pid == heldPid &&
+           PostButton(h,pt,false);
 }
 static constexpr wchar_t clickName[]=L"Local\\VddOneClick_712DC9";
 static HANDLE clickEvent;
@@ -414,11 +426,99 @@ static bool CapsHeld() {
     CloseHandle(event);
     return down;
 }
-static bool Route(POINT pt) {
+// Track complete, successfully routed physical clicks only.
+struct ClickTarget {
+    HWND window{};
+    HWND surface{};
+    DWORD pid{};
+    bool Same(const ClickTarget& other) const {
+        return window && window==other.window && surface==other.surface &&
+               pid==other.pid;
+    }
+};
+struct TripleClickSequence {
+    ClickTarget target{};
+    POINT anchor{}, downPoint{};
+    ULONGLONG downTime{};
+    unsigned completed{};
+    bool pending{};
+
+    void Clear() { *this={}; }
+    static bool Near(POINT a, POINT b, int rx, int ry) {
+        long long dx=(long long)a.x-b.x, dy=(long long)a.y-b.y;
+        return dx>=-rx && dx<=rx && dy>=-ry && dy<=ry;
+    }
+    bool Continues(ClickTarget next, POINT pt, ULONGLONG now,
+                   DWORD gap, int rx, int ry) const {
+        return completed && !pending && target.Same(next) &&
+               now>=downTime && now-downTime<=gap && Near(anchor,pt,rx,ry);
+    }
+    bool Third(ClickTarget next, POINT pt, ULONGLONG now,
+               DWORD gap, int rx, int ry) const {
+        return completed==2 && Continues(next,pt,now,gap,rx,ry);
+    }
+    void RoutedDown(ClickTarget next, POINT pt, ULONGLONG now,
+                    DWORD gap, int rx, int ry) {
+        if (!next.window || !next.pid) { Clear(); return; }
+        if (completed>=2 || !Continues(next,pt,now,gap,rx,ry)) {
+            Clear();
+            target=next;
+            anchor=pt;
+        }
+        pending=true;
+        downPoint=pt;
+        downTime=now;
+    }
+    void Move(POINT pt, int rx, int ry) {
+        if ((pending && !Near(downPoint,pt,rx,ry)) ||
+            (completed && !Near(anchor,pt,rx,ry))) Clear();
+    }
+    void Released(POINT pt, ULONGLONG now, DWORD gap, int rx, int ry) {
+        if (!pending) return;
+        if (now<downTime || now-downTime>gap || !Near(downPoint,pt,rx,ry) ||
+            !Near(anchor,pt,rx,ry)) { Clear(); return; }
+        pending=false;
+        ++completed;
+    }
+};
+static TripleClickSequence tripleClick;
+static int ClickRadius(int metric) {
+    int radius=GetSystemMetrics(metric)/2;
+    return radius>0 ? radius : 1;
+}
+static ClickTarget ClickTargetAt(POINT pt) {
+    HWND root=GetAncestor(WindowFromPoint(pt),GA_ROOT);
+    if (!root) return {};
+    HWND target=nullptr;
+    if (IsBar(root)) {
+        target=BarTarget(root,pt);
+    } else {
+        MONITORINFO mi{};
+        mi.cbSize=sizeof(mi);
+        if (!GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONULL),&mi) ||
+            (mi.dwFlags & MONITORINFOF_PRIMARY) || !GetPropW(root,tag)) return {};
+        target=root;
+    }
+    if (!target || target==GetForegroundWindow()) return {};
+    DWORD pid=0;
+    GetWindowThreadProcessId(target,&pid);
+    return pid ? ClickTarget{target,root,pid} : ClickTarget{};
+}
+// Shared with the existing F13 one-click bypass.
+static bool AllowOneClick() {
+    if (!clickEvent) return false;
+    resetTimer=SetTimer(nullptr,0,500,nullptr);
+    if (!resetTimer) return false;
+    if (SetEvent(clickEvent)) return true;
+    KillTimer(nullptr,resetTimer);
+    resetTimer=0;
+    return false;
+}
+static bool Route(POINT pt,HWND* routedWindow) {
     if (CapsHeld() ||
         WaitForSingleObject(paused,0)!=WAIT_TIMEOUT) return false;
     HWND bar=GetAncestor(WindowFromPoint(pt),GA_ROOT);
-    if (IsBar(bar)) return BarClick(bar,pt,GetForegroundWindow());
+    if (IsBar(bar)) return BarClick(bar,pt,GetForegroundWindow(),routedWindow);
     MONITORINFO mi{};
     mi.cbSize=sizeof(mi);
     if (!GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONULL),&mi) ||
@@ -453,36 +553,76 @@ static bool Route(POINT pt) {
     if (!GetWindow(root,GW_OWNER)) RaiseOnly(root);
     held=h;
     heldPid=pid;
+    *routedWindow=root;
     Wh_Log(L"ROUTE down fg=%p root=%p hit=%p",fg,root,h);
     return true;
 }
 static LRESULT CALLBACK Mouse(int code,WPARAM w,LPARAM l) {
-    if (code==HC_ACTION && (w==WM_LBUTTONDOWN || w==WM_LBUTTONUP)) {
-        auto m=reinterpret_cast<MSLLHOOKSTRUCT*>(l);
-        if (!(m->flags & LLMHF_INJECTED)) {
-            if (w==WM_LBUTTONDOWN && clickEvent) {
-                if (resetTimer) { KillTimer(nullptr,resetTimer); resetTimer=0; }
-                ResetEvent(clickEvent);
-                bool take=GetTickCount64()<armedUntil;
-                armedUntil=0;
-                if (take) {
-                    SetEvent(clickEvent);
-                    resetTimer=SetTimer(nullptr,0,500,nullptr);
-                    return CallNextHookEx(nullptr,code,w,l);
-                }
+    if (code!=HC_ACTION || (w!=WM_LBUTTONDOWN && w!=WM_LBUTTONUP &&
+        w!=WM_MOUSEMOVE && w!=WM_RBUTTONDOWN && w!=WM_MBUTTONDOWN &&
+        w!=WM_XBUTTONDOWN && w!=WM_MOUSEWHEEL && w!=WM_MOUSEHWHEEL))
+        return CallNextHookEx(nullptr,code,w,l);
+
+    auto m=reinterpret_cast<MSLLHOOKSTRUCT*>(l);
+    if (m->flags & LLMHF_INJECTED)
+        return CallNextHookEx(nullptr,code,w,l);
+    if (w==WM_MOUSEMOVE) {
+        if (tripleClick.pending || tripleClick.completed)
+            tripleClick.Move(m->pt,ClickRadius(SM_CXDOUBLECLK),ClickRadius(SM_CYDOUBLECLK));
+        return CallNextHookEx(nullptr,code,w,l);
+    }
+    if (w!=WM_LBUTTONDOWN && w!=WM_LBUTTONUP) {
+        tripleClick.Clear();
+        return CallNextHookEx(nullptr,code,w,l);
+    }
+
+    auto now=GetTickCount64();
+    DWORD gap=GetDoubleClickTime();
+    int rx=ClickRadius(SM_CXDOUBLECLK), ry=ClickRadius(SM_CYDOUBLECLK);
+    if (w==WM_LBUTTONDOWN) {
+        if (clickEvent) {
+            if (resetTimer) { KillTimer(nullptr,resetTimer); resetTimer=0; }
+            ResetEvent(clickEvent);
+            bool take=now<armedUntil;
+            armedUntil=0;
+            if (take) {
+                tripleClick.Clear();
+                if (AllowOneClick()) return CallNextHookEx(nullptr,code,w,l);
             }
-            if (w==WM_LBUTTONUP && barHeld) {
-                barHeld=false;
-                Wh_Log(L"BAR up fg=%p",GetForegroundWindow());
-                return 1;
-            }
-            if (w==WM_LBUTTONUP && held) {
-                ReleaseHeld(m->pt);
-                Wh_Log(L"ROUTE up fg=%p",GetForegroundWindow());
-                return 1;
-            }
-            if (w==WM_LBUTTONDOWN && Route(m->pt)) return 1;
         }
+        ClickTarget target{};
+        if (tripleClickEnabled && clickEvent && !CapsHeld() &&
+            WaitForSingleObject(paused,0)==WAIT_TIMEOUT)
+            target=ClickTargetAt(m->pt);
+        if (tripleClick.Third(target,m->pt,now,gap,rx,ry)) {
+            tripleClick.Clear();
+            if (AllowOneClick()) {
+                Wh_Log(L"TRIPLE next click activates hwnd=%p",target.window);
+                return CallNextHookEx(nullptr,code,w,l);
+            }
+        }
+        HWND routedWindow=nullptr;
+        if (Route(m->pt,&routedWindow)) {
+            if (routedWindow && routedWindow==target.window)
+                tripleClick.RoutedDown(target,m->pt,now,gap,rx,ry);
+            else tripleClick.Clear();
+            return 1;
+        }
+        tripleClick.Clear();
+    } else {
+        if (barHeld) {
+            barHeld=false;
+            tripleClick.Released(m->pt,now,gap,rx,ry);
+            Wh_Log(L"BAR up fg=%p",GetForegroundWindow());
+            return 1;
+        }
+        if (held) {
+            if (ReleaseHeld(m->pt)) tripleClick.Released(m->pt,now,gap,rx,ry);
+            else tripleClick.Clear();
+            Wh_Log(L"ROUTE up fg=%p",GetForegroundWindow());
+            return 1;
+        }
+        tripleClick.Clear();
     }
     return CallNextHookEx(nullptr,code,w,l);
 }
@@ -511,9 +651,11 @@ static DWORD WINAPI Control(void*) {
                 resetTimer=0;
                 ResetEvent(clickEvent);
             } else if (m.message==WM_HOTKEY && m.wParam==13 && f13) {
+                tripleClick.Clear();
                 armedUntil=GetTickCount64()+5000;
                 Wh_Log(L"F13 next click");
             } else if (m.message == WM_HOTKEY && m.wParam == 1) {
+                tripleClick.Clear();
                 armedUntil=0;
                 bool resume = WaitForSingleObject(paused, 0) == WAIT_OBJECT_0;
                 if (resume) ResetEvent(paused);
@@ -754,11 +896,12 @@ BOOL Wh_ModInit() {
     if (!n || n >= MAX_PATH) return FALSE;
     auto name = wcsrchr(path, L'\\');
     if (!name) return FALSE;
-    Wh_Log(L"VDD 0.9.2 loaded %s PID %lu",name+1,GetCurrentProcessId());
+    Wh_Log(L"VDD 0.9.3 loaded %s PID %lu",name+1,GetCurrentProcessId());
     controller = !_wcsicmp(name + 1, L"explorer.exe");
     app=ProcessIdForApp(name+1);
     discord=app==2;
     textCursor = Wh_GetIntSetting(L"TextCursor") != 0;
+    tripleClickEnabled = Wh_GetIntSetting(L"TripleClick") != 0;
     paused = controller ? nullptr : OpenEventW(SYNCHRONIZE,FALSE,pauseName);
     if (!paused) paused=CreateEventW(nullptr,TRUE,FALSE,pauseName);
     if (!paused) { Wh_Log(L"Event error %lu",GetLastError()); return FALSE; }
