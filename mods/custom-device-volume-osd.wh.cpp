@@ -2,7 +2,7 @@
 // @id              custom-device-volume-osd
 // @name            Custom Audio Device Volume OSD
 // @description     Shows a custom OSD for a selected audio output device and can hide Windows 11's volume popup.
-// @version         1.8
+// @version         1
 // @author          Razrim
 // @github          https://github.com/Razrim
 // @include         explorer.exe
@@ -33,9 +33,11 @@ Shows a volume OSD for a specific audio output device (useful with Voicemeeter o
 // ==WindhawkModSettings==
 /*
 - deviceName: ""
-  $name: Target Audio Device Name$description: "Part of the playback device name. To see yours: press Win+R, run mmsys.cpl (Playback tab), or enable mod logging and check Output."
+  $name: Target Audio Device Name
+  $description: "Part of the playback device name. To see yours: press Win+R, run mmsys.cpl (Playback tab), or enable mod logging and check Output."
 - customLabel: ""
-  $name: Custom Display Label (Optional)$description: Title shown on the OSD.
+  $name: Custom Display Label (Optional)
+  $description: Title shown on the OSD.
 - barColorHex: "3B82F6"
   $name: Progress Bar Color (HEX)
 - bgColorHex: "18181B"
@@ -49,7 +51,8 @@ Shows a volume OSD for a specific audio output device (useful with Voicemeeter o
 - durationMs: 1500
   $name: Display Duration (ms)
 - hideWin11VolumeOsd: true
-  $name: Hide Windows 11 Volume OSD$description: Hides Windows 11's built-in volume indicator.
+  $name: Hide Windows 11 Volume OSD
+  $description: Hides Windows 11's built-in volume indicator.
 */
 // ==/WindhawkModSettings==
 
@@ -405,4 +408,115 @@ LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         return 0;
     }
-    if (msg
+    if (msg == WM_TIMER && wParam == kPollTimerId) {
+        if (g_reloadRequested.exchange(false)) {
+            ReleaseAudioBindings();
+            LoadSettings();
+            BindTargetEndpoint();
+        }
+        if (!g_endpointVol) {
+            BindTargetEndpoint();
+        } else {
+            float v = 0.0f;
+            BOOL m = FALSE;
+            if (SUCCEEDED(g_endpointVol->GetMasterVolumeLevelScalar(&v)) &&
+                SUCCEEDED(g_endpointVol->GetMute(&m))) {
+                if (g_hasState && (m != g_lastMute || (v - g_lastVol > 0.004f) || (g_lastVol - v > 0.004f))) {
+                    g_lastMute = m;
+                    g_lastVol = v;
+                    ShowCustomOsd(v, m != FALSE);
+                }
+            }
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+DWORD WINAPI WorkerThread(LPVOID) {
+    ImmDisableIME(GetCurrentThreadId());
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    HINSTANCE hInst = GetModuleHandleW(nullptr);
+
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = OsdWndProc;
+    wc.hInstance = hInst;
+    wc.lpszClassName = kOsdClassName;
+    RegisterClassExW(&wc);
+
+    g_osdHwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE,
+        kOsdClassName, L"CustomAudioOSD", WS_POPUP,
+        0, 0, g_cfg.width, 58, nullptr, nullptr, hInst, nullptr);
+
+    WNDCLASSEXW mwc{};
+    mwc.cbSize = sizeof(mwc);
+    mwc.lpfnWndProc = MsgWndProc;
+    mwc.hInstance = hInst;
+    mwc.lpszClassName = kMsgClassName;
+    RegisterClassExW(&mwc);
+
+    g_msgHwnd = CreateWindowExW(0, kMsgClassName, nullptr, 0,
+                              0, 0, 0, 0, HWND_MESSAGE, nullptr, hInst, nullptr);
+
+    BindTargetEndpoint();
+    SetTimer(g_msgHwnd, kPollTimerId, 80, nullptr);
+
+    MSG msg{};
+    while (g_running.load() && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    if (g_msgHwnd) {
+        KillTimer(g_msgHwnd, kPollTimerId);
+        DestroyWindow(g_msgHwnd);
+        g_msgHwnd = nullptr;
+    }
+    if (g_osdHwnd) {
+        DestroyWindow(g_osdHwnd);
+        g_osdHwnd = nullptr;
+    }
+    ReleaseAudioBindings();
+    if (g_enumerator) {
+        g_enumerator->Release();
+        g_enumerator = nullptr;
+    }
+
+    UnregisterClassW(kOsdClassName, hInst);
+    UnregisterClassW(kMsgClassName, hInst);
+
+    if (SUCCEEDED(hr)) CoUninitialize();
+    return 0;
+}
+
+} // namespace
+
+BOOL Wh_ModInit() {
+    LoadSettings();
+    InitWin11VolumeHideHook();
+    g_running.store(true);
+    g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
+    return g_thread != nullptr;
+}
+
+void Wh_ModUninit() {
+    g_running.store(false);
+    if (g_msgHwnd) {
+        PostMessageW(g_msgHwnd, WM_QUIT, 0, 0);
+    }
+    if (g_thread) {
+        WaitForSingleObject(g_thread, 3000);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+    if (g_hardwareConfirmatorModule) {
+        FreeLibrary(g_hardwareConfirmatorModule);
+        g_hardwareConfirmatorModule = nullptr;
+    }
+}
+
+void Wh_ModSettingsChanged() {
+    g_reloadRequested.store(true);
+}
