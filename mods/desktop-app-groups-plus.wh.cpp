@@ -10873,13 +10873,7 @@ void RecomputeSearchMatches() {
     ResizeSearchWindow();
 }
 
-void LaunchSearchHit(int index) {
-    if (index < 0 || index >= (int)g_search.matches.size()) {
-        return;
-    }
-    const SearchHit& hit = g_search.index[g_search.matches[index]];
-    std::wstring path = hit.path;
-    bool isGroup = hit.isGroup;
+void LaunchSearchPath(const std::wstring& path, bool isGroup) {
     if (HWND window = g_search.window) {
         DestroyWindow(window);
     }
@@ -10897,13 +10891,7 @@ void LaunchSearchHit(int index) {
     }
 }
 
-void OpenSearchHitLocation(int index) {
-    if (index < 0 || index >= (int)g_search.matches.size()) {
-        return;
-    }
-    const SearchHit& hit = g_search.index[g_search.matches[index]];
-    std::wstring path = hit.path;
-    bool isGroup = hit.isGroup;
+void OpenSearchLocationPath(const std::wstring& path, bool isGroup) {
     if (HWND window = g_search.window) {
         DestroyWindow(window);
     }
@@ -10925,6 +10913,22 @@ void OpenSearchHitLocation(int index) {
     } else {
         Wh_Log(L"Couldn't find \"%s\" to open its location", path.c_str());
     }
+}
+
+void LaunchSearchHit(int index) {
+    if (index < 0 || index >= (int)g_search.matches.size()) {
+        return;
+    }
+    const SearchHit& hit = g_search.index[g_search.matches[index]];
+    LaunchSearchPath(hit.path, hit.isGroup);
+}
+
+void OpenSearchHitLocation(int index) {
+    if (index < 0 || index >= (int)g_search.matches.size()) {
+        return;
+    }
+    const SearchHit& hit = g_search.index[g_search.matches[index]];
+    OpenSearchLocationPath(hit.path, hit.isGroup);
 }
 
 void EnsureSearchSelectionVisible() {
@@ -11149,6 +11153,11 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
             if (row < 0) {
                 return 0;
             }
+            // Capture the hit before the menu runs: if the background index
+            // refreshes meanwhile, row numbers could point at another item.
+            const SearchHit& clicked = g_search.index[g_search.matches[row]];
+            std::wstring clickedPath = clicked.path;
+            bool clickedIsGroup = clicked.isGroup;
             g_search.selected = row;
             POINT screen = point;
             ClientToScreen(window, &screen);
@@ -11168,9 +11177,9 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
                 return 0;
             }
             if (command == 1) {
-                LaunchSearchHit(row);
+                LaunchSearchPath(clickedPath, clickedIsGroup);
             } else if (command == 2) {
-                OpenSearchHitLocation(row);
+                OpenSearchLocationPath(clickedPath, clickedIsGroup);
             }
             if (IsWindow(window)) {
                 InvalidateRect(window, nullptr, FALSE);
@@ -11245,11 +11254,40 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
             return 0;
         }
 
-        case kMsgSearchRefresh:
+        case kMsgSearchRefresh: {
+            if (g_search.menuOpen) {
+                // Don't reorder or reset rows under an open context menu; the
+                // watcher posts another refresh once the index changes again.
+                return 0;
+            }
+            // Keep the selected row on the same item across re-indexing.
+            std::wstring selectedPath;
+            bool selectedIsGroup = false;
+            int selectedOffset = std::max(0, g_search.selected - g_search.scroll);
+            if (g_search.selected >= 0 && g_search.selected < (int)g_search.matches.size()) {
+                const SearchHit& selected =
+                    g_search.index[g_search.matches[g_search.selected]];
+                selectedPath = selected.path;
+                selectedIsGroup = selected.isGroup;
+            }
             RefreshSearchIndexCopy();
             RecomputeSearchMatches();
+            if (!selectedPath.empty()) {
+                for (int i = 0; i < (int)g_search.matches.size(); i++) {
+                    const SearchHit& hit = g_search.index[g_search.matches[i]];
+                    if (hit.isGroup == selectedIsGroup &&
+                        _wcsicmp(hit.path.c_str(), selectedPath.c_str()) == 0) {
+                        g_search.selected = i;
+                        g_search.scroll = std::clamp(
+                            std::max(0, i - selectedOffset), 0,
+                            std::max(0, (int)g_search.matches.size() - SearchVisibleRows()));
+                        break;
+                    }
+                }
+            }
             InvalidateRect(window, nullptr, FALSE);
             return 0;
+        }
 
         case WM_ACTIVATE:
             if (LOWORD(wParam) == WA_INACTIVE && !g_search.menuOpen) {
@@ -13000,10 +13038,15 @@ bool IsValidBackupStringValue(PCWSTR key, const std::wstring& value) {
     return true;  // TileIconPath, Order: only the packing character is unsafe.
 }
 
+constexpr PCWSTR kExportBackupPrefix = L"DesktopAppGroupsPlus-Backup-";
+// Quick backups use their own prefix so pruning them never touches manual
+// exports that happen to be saved into the same folder.
+constexpr PCWSTR kQuickBackupPrefix = L"DesktopAppGroupsPlus-QuickBackup-";
+
 // Creates a new timestamped backup folder inside `parent` and copies all groups
 // and settings into it. Sets `destinationOut` to the new folder (empty if it
 // couldn't be created) and returns whether everything was copied.
-bool CreateBackupInParent(HWND owner, const std::wstring& parent,
+bool CreateBackupInParent(HWND owner, const std::wstring& parent, PCWSTR namePrefix,
                           std::wstring* destinationOut) {
     destinationOut->clear();
     SYSTEMTIME now = {};
@@ -13013,7 +13056,7 @@ bool CreateBackupInParent(HWND owner, const std::wstring& parent,
                now.wHour, now.wMinute, now.wSecond);
     std::wstring destination;
     for (int attempt = 1; attempt < 100; attempt++) {
-        std::wstring name = std::wstring(L"DesktopAppGroupsPlus-Backup-") + stamp;
+        std::wstring name = std::wstring(namePrefix) + stamp;
         if (attempt > 1) {
             name += L"-" + std::to_wstring(attempt);
         }
@@ -13096,7 +13139,7 @@ void ExportGroupsAndSettings(HWND owner) {
     // Each backup goes into its own new subfolder, so nothing already in the
     // chosen folder is overwritten or deleted.
     std::wstring destination;
-    bool allOk = CreateBackupInParent(owner, chosen, &destination);
+    bool allOk = CreateBackupInParent(owner, chosen, kExportBackupPrefix, &destination);
     if (destination.empty()) {
         MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::BackupExportTitle),
                     MB_OK | MB_ICONWARNING);
@@ -13136,7 +13179,7 @@ std::wstring GetQuickBackupRoot() {
 }
 
 void PruneQuickBackups(const std::wstring& root, size_t keep) {
-    const std::wstring prefix = L"DesktopAppGroupsPlus-Backup-";
+    const std::wstring prefix = kQuickBackupPrefix;
     std::vector<std::wstring> names;
     WIN32_FIND_DATAW found;
     HANDLE search = FindFirstFileW((root + L"\\*").c_str(), &found);
@@ -13171,9 +13214,9 @@ void PruneQuickBackups(const std::wstring& root, size_t keep) {
         SHFILEOPSTRUCTW operation = {};
         operation.wFunc = FO_DELETE;
         operation.pFrom = buffer.data();
-        operation.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+        operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
         if (SHFileOperationW(&operation) == 0) {
-            Wh_Log(L"Removed old quick backup \"%s\"", full.c_str());
+            Wh_Log(L"Removed old quick backup \"%s\" (to Recycle Bin)", full.c_str());
         }
     }
 }
@@ -13193,7 +13236,7 @@ void CreateQuickBackup(HWND owner) {
         return;
     }
     std::wstring destination;
-    bool allOk = CreateBackupInParent(owner, root, &destination);
+    bool allOk = CreateBackupInParent(owner, root, kQuickBackupPrefix, &destination);
     if (destination.empty()) {
         MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::TileMenuBackup),
                     MB_OK | MB_ICONWARNING);
