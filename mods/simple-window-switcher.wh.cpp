@@ -3881,6 +3881,7 @@ static void TryShellInvocationHandoff(ShellInvocationPhase phase);
 static bool ActivateRawTouchpadWindow();
 static void ReconcileDeferredKeyboardReleaseAfterReveal();
 static bool TryCommitProtectedRapidKeyboardRelease();
+static void HandleAltRelease(bool fromPoll);
 
 static inline int DpiScale(int val, int dpi) { return MulDiv(val, dpi, 96); }
 
@@ -16186,6 +16187,16 @@ static bool FinishPendingTouchpadLift() {
     return !g_isPendingShow;
 }
 
+static bool CanPollKeyboardRelease() {
+    return s_altSessionOwner && s_altHeld && !g_isSticky &&
+           !g_keyboardPendingForegroundHandoff && !g_isTouchpadGestureActive &&
+           !g_touchpadInvocation;
+}
+
+static bool KeyboardAltReleased() {
+    return CanPollKeyboardRelease() && !(GetAsyncKeyState(VK_MENU) & 0x8000);
+}
+
 static void RevealPendingSwitcher() {
     if (!g_isPendingShow || !g_hSwitcher) {
         return;
@@ -16348,6 +16359,13 @@ static void RevealPendingSwitcher() {
     // for the raw lift to arrive. Never expose a frame after that release edge.
     if (FinishPendingTouchpadLift()) {
         return;
+    }
+
+    // Alt-up can reach the source while frame zero is being painted.
+    // Finish the pending switch before presenting or taking keyboard focus.
+    if (KeyboardAltReleased()) {
+        HandleAltRelease(true);
+        if (!g_isPendingShow) return;
     }
 
     if (rapidPending) {
@@ -17030,7 +17048,10 @@ static void ShowSwitcher(bool sticky, HWND invocationSource = nullptr,
         }
 
         if (!sticky && !g_isTouchpadGestureActive) {
-            SetTimer(g_hSwitcher, SWS_ALT_POLL_TIMER_ID, 50, NULL);
+            // A hidden keyboard session relies on polling until it gets focus.
+            const UINT interval = !touchpadInvocation && s_altSessionOwner &&
+                                  !g_keyboardPendingForegroundHandoff ? 15 : 50;
+            SetTimer(g_hSwitcher, SWS_ALT_POLL_TIMER_ID, interval, NULL);
         }
         if (s_touchpadPending) {
             ArmRapidPendingTimer();
@@ -22172,7 +22193,19 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
                          (UINT)(g_showDelayDeadlineTick - now), NULL);
                 return 0;
             }
+            // Alt can be released in the source window between polls. Check
+            // before revealing, since presentation restarts the poll timer
+            // and could turn the next application's arrow into navigation.
+            if (!g_isPendingShow) return 0;
+            if (KeyboardAltReleased()) {
+                HandleAltRelease(true);
+                if (!g_isPendingShow) return 0;
+            }
             RevealPendingSwitcher();
+            // The source can also receive Alt-up during frame preparation.
+            if (g_isVisible && !g_animExitActive && KeyboardAltReleased()) {
+                HandleAltRelease(true);
+            }
             return 0;
         }
 
@@ -22634,6 +22667,20 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
         if (!g_isVisible && !g_isPendingShow) {
             HWND hFg = GetForegroundWindow();
+            // A registered hotkey consumes Tab-down. While the UI is hidden,
+            // the source can otherwise interpret Alt-up as a menu request.
+            if (hFg && !IsSwitcherWindow(hFg) &&
+                (id == SWS_HOTKEY_ALTTAB || id == SWS_HOTKEY_ALTSHIFTTAB) &&
+                EffectiveShowDelay(false, false) > 0 &&
+                (GetAsyncKeyState(VK_TAB) & 0x8000) &&
+                (GetAsyncKeyState(VK_LMENU) & 0x8000) &&
+                !(GetAsyncKeyState(VK_RMENU) & 0x8000) &&
+                !((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_LWIN) |
+                   GetAsyncKeyState(VK_RWIN)) & 0x8000) &&
+                GetForegroundWindow() == hFg) {
+                TapUnassignedKeyForForeground();
+            }
+
             auto stage = forwardedHotkey
                 ? ReadLegacyShellStage(g_hSwitcher, forwardedAssistToken, static_cast<DWORD>(lParam))
                 : ActivationWindow{};
@@ -25316,6 +25363,37 @@ static bool RefreshTouchpadGestureKinds() {
     return UpdateTouchpadGestureTakeover(TouchpadGestureTakeoverWanted());
 }
 
+// The source receives Alt-up while the switcher is hidden. A following key
+// can reach it before WM_TIMER runs and prevent foreground activation.
+// Borrow the idle animation timer only during the first and last rapid
+// intervals of a pending keyboard switch. Keep WM_TIMER as the fallback.
+static bool WaitForPendingAltRelease(HANDLE timer) {
+    if (!timer || !g_isPendingShow || !CanPollKeyboardRelease() ||
+        s_sessionShell.window || s_combinedRawSeen || s_commitStarted) {
+        return false;
+    }
+
+    const ULONGLONG now = GetTickCount64();
+    if (now >= g_showDelayDeadlineTick) return false;
+    const ULONGLONG remaining = g_showDelayDeadlineTick - now;
+    const ULONGLONG delay = EffectiveShowDelay(false, false);
+    if (remaining > SWS_KEYBOARD_RAPID_PENDING_MS &&
+        remaining + SWS_KEYBOARD_RAPID_PENDING_MS <= delay) {
+        return false;
+    }
+
+    LARGE_INTEGER due{};
+    due.QuadPart = -30000;  // 3 ms in 100 ns units.
+    if (!SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) return false;
+
+    DWORD wake = MsgWaitForMultipleObjectsEx(
+        1, &timer, INFINITE, QS_ALLINPUT, MWMO_ALERTABLE | MWMO_INPUTAVAILABLE);
+    if (wake == WAIT_OBJECT_0 && g_isPendingShow && KeyboardAltReleased()) {
+        HandleAltRelease(true);
+    }
+    return wake != WAIT_FAILED;
+}
+
 static DWORD WINAPI SwitcherThread(LPVOID lpParam) {
     // Recover before UI/runtime initialization can fail. Once the HWND exists,
     // another attempt below supplies timer-based retries for transient failures.
@@ -25499,7 +25577,7 @@ static DWORD WINAPI SwitcherThread(LPVOID lpParam) {
                     }
                 }
             }
-        } else {
+        } else if (!WaitForPendingAltRelease(hAnimTimer)) {
             MsgWaitForMultipleObjectsEx(
                 0, NULL,
                 INFINITE,
