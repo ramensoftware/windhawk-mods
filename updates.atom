@@ -2,12 +2,115 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T11:02:21.000Z</updated>
+    <updated>2026-12-20T12:03:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Desktop Weather 1.2.1]]></title>
+        <id>https://windhawk.net/mods/desktop-snowfall#d50ced575d52b2b6b9c8f8c1c5e78dcf5a396009</id>
+        <link href="https://windhawk.net/mods/desktop-snowfall"/>
+        <updated>2026-12-20T12:03:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed: the snow no longer resets every few minutes on PCs where a display briefly connects and disconnects (a TV or a sleeping second monitor, for example).</li>
+<li>Fixed: with the taskbar at the top of the screen, snow, rain and leaves now come out from under the taskbar instead of disappearing right at the top.</li>
+</ul>
+]]></content>
+        <author>
+            <name>mikybuilds</name>
+            <uri>https://github.com/mikybuilds</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Aero Snap and Peek 1.0]]></title>
+        <id>https://windhawk.net/mods/aero-snap-and-peek#cc624099da6a3bf30228b0320b86e07bdc9c6423</id>
+        <link href="https://windhawk.net/mods/aero-snap-and-peek"/>
+        <updated>2026-12-20T12:03:53.000Z</updated>
+        <content type="html"><![CDATA[<h1>Aero Snap and Peek</h1>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Aero Snap</th>
+<th style="text-align:center">Aero Peek</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg"><img src="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg" alt="Glass outline with diagonal reflections"></a></td>
+<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg"><img src="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg" alt="Overlapping glass outlines on the desktop"></a></td>
+</tr>
+</tbody>
+</table>
+<p>The iconic Aero Snap and Peek have returned to Windows 11!
+Faithful to the original with some tasteful edits for the modern era, this mod recreates
+the memories of &quot;Your PC, Simplified&quot; but in glorious 1440p and 280 Hz (or more)!</p>
+<p>Improvements include:</p>
+<ul>
+<li>a higher fidelity Aero reflection texture</li>
+<li>smoother window frame corners</li>
+<li>customizable hover dwell and fade times</li>
+</ul>
+<h2>Compatibility</h2>
+<p>Disable <strong>Disable acrylic Snap preview</strong> and <strong>Aero Peek on &quot;Show desktop&quot;
+button hover</strong> before enabling the corresponding features here. Running
+two mods on the same preview or hot corner can cause conflicts.</p>
+<p><a href="https://windhawk.net/mods/disable-acrylic-snap-preview">QCQ171-C's Snap mod</a>
+restores the Windows 10 animation. This mod builds a rounded, reflective
+frame inside DWM and shares its reflection settings with desktop Peek.
+<a href="https://windhawk.net/mods/taskbar-show-desktop-button-aero-peek">m417z's Peek mod</a>
+enables native Peek on hover. Here Explorer draws the glass outlines and
+crossfades the desktop over your windows.</p>
+<p>The two effects share a desktop-aligned reflection pattern, monitor sizing
+and opacity. Keeping the renderer together makes the glass match when
+switching between Snap and Peek. Adding it to both existing mods would
+duplicate the renderer and introduce graphics resources and custom
+animation paths into mods built around simpler native effects.</p>
+<p>The <a href="https://github.com/ramensoftware/windows-11-taskbar-styling-guide/blob/main/Themes/Windows7/ThemeResources/AeroPeek.png">reflection gradient</a>
+is built into the mod. No extra glass software is required.</p>
+<h2>Aero Peek notes</h2>
+<p>Aero Peek uses its own hot corner, even when Windows hides the Show desktop
+button. To show the native button as well, right-click
+an empty area of the taskbar, select <strong>Taskbar settings</strong>, expand
+<strong>Taskbar behaviors</strong>, and check <strong>Select the far corner of the taskbar
+to show the desktop</strong>.</p>
+<p>With Aero Peek enabled, click anywhere in the far-right hot corner to
+toggle the desktop immediately, even before the hover delay expires.
+Clicking during Peek keeps the desktop visible while the outlines fade
+at the configured Aero Peek fade-out duration.
+For a temporary preview, hover without clicking and move away to return.
+Disabling Aero Peek leaves clicks to the <a href="https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows">Windows taskbar setting</a>.</p>
+<p>The default crossfade uses a snapshot of the wallpaper and desktop icons.
+Live wallpapers and widgets may disappear during Peek. For those desktops,
+try <strong>Advanced settings &gt; Use native desktop during Aero Peek</strong>. Windows
+then handles the desktop transition while the glass outlines still fade.</p>
+<h2>Aero Snap notes</h2>
+<p><strong>Required for Snap</strong>: In Windhawk, open <strong>Settings &gt; Advanced settings &gt;
+More advanced settings &gt; Process inclusion list</strong>. Add <code>dwm.exe</code> on its
+own line and save. Windhawk excludes Desktop Window Manager by default.
+Peek alone does not require this step.</p>
+<p>Snap prepares about 48 MB of graphics data in Desktop Window Manager at
+startup so the first drag can animate immediately. Peek briefly uses two
+32-bit desktop-sized bitmaps during its standard crossfade setup. On two
+side-by-side 4K screens that is about 133 MB before GPU allocations.</p>
+<p>Snap uses the build profiles from <a href="https://windhawk.net/mods/disable-acrylic-snap-preview">Disable acrylic Snap preview</a>
+for Windows 11 builds 22000, 22621, 22631, 26100, 26200 and 26300.
+Only build 26200 has been tested with this renderer. If the build is
+unknown or required uDWM symbols are missing, Snap stays inactive.</p>
+<p>Open <strong>Settings → System → Multitasking</strong> and expand <strong>Snap windows</strong>.
+The Windows option <strong>When I drag a window, let me snap it without dragging
+all the way to the screen edge</strong> allows early activation. Turn it off if
+you prefer to drag all the way to the edge. Windows controls this setting
+and offers no distance slider here. Aero Snap and Peek leaves it unchanged.
+The ripple follows the original Windows notification position.</p>
+<p><a href="https://support.microsoft.com/en-gb/windows/experience/snap-your-windows">Microsoft's Snap settings guide</a></p>
+]]></content>
+        <author>
+            <name>stephenrblake</name>
+            <uri>https://github.com/stephenrblake</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Close Recycle Bin on Empty 1.1.2]]></title>
         <id>https://windhawk.net/mods/close-recycle-bin-on-empty#106d03f908143b03282648eb9cb5d26a00f3aabf</id>
@@ -899,59 +1002,6 @@ to work normally.</p>
         <author>
             <name>jayll1303</name>
             <uri>https://github.com/jayll1303</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Drag to Scroll 1.3.0]]></title>
-        <id>https://windhawk.net/mods/drag-to-scroll#83e1a30b927f0ff0bee9e4463c19cbf1530a1a33</id>
-        <link href="https://windhawk.net/mods/drag-to-scroll"/>
-        <updated>2026-12-19T18:02:09.000Z</updated>
-        <content type="html"><![CDATA[<h3>✨ New Features</h3>
-<ul>
-<li>🌊 <strong>Inertial (Momentum) Scrolling:</strong> Turn on <strong>Inertial (Momentum) Scrolling</strong> in Settings (with adjustable <strong>Inertia Glide Distance</strong> from <code>1</code>–<code>100</code>, default <code>30</code>) to let pages glide smoothly to a natural stop after releasing a drag or ending hands-free cruising. Pause briefly before releasing for an instant dead stop, or left-click, right-click, press a key, or spin your scroll wheel mid-glide to stop and interact on the very first try — with automatic <code>Ctrl</code> zoom shielding built in.</li>
-<li>🎯 <strong>Dynamic Axis Switch:</strong> Choose between <strong>Locked Axis</strong> (default) and <strong>Dynamic Axis Switch</strong> under <strong>Axis Mode</strong> to smoothly turn between vertical and horizontal scrolling mid-drag without ever releasing the mouse button (requires <strong>Enable Horizontal Scrolling</strong>; light hand wobble stays locked on track).</li>
-</ul>
-<h3>⚡ Improvements</h3>
-<ul>
-<li>🖥️ <strong>Smoother, Refresh-Rate-Synced Motion:</strong> Continuous cruising and inertial gliding now sync with your monitor's refresh rate with finer scroll steps, delivering noticeably silkier motion on both 60 Hz and high-refresh displays.</li>
-<li>🖱️ <strong>Consistent Flick Speed Across All Mice:</strong> Rebuilt <strong>Dynamic Velocity Mode</strong> to track speed by time rather than mouse events, so flicks feel smooth and consistent whether you use a 125 Hz office mouse or a 1000 Hz gaming mouse.</li>
-</ul>
-<h3>🛠️ Bug Fixes &amp; Stability</h3>
-<ul>
-<li><strong>Instant Physical Scroll Wheel &amp; Zoom:</strong> Spinning your physical scroll wheel now immediately stops cruising or inertial gliding, letting native scrolling and <code>Ctrl + Wheel</code> zoom work on the very first notch — even on 1000 Hz mice.</li>
-<li><strong>More Reliable Right-Clicks &amp; Early Releases:</strong> Enforced a <code>3 px</code> minimum on <strong>Drag Deadzone</strong> so stationary right-click taps never misfire into scrolling. Lifting <code>Ctrl</code> early inside the deadzone now exits cleanly and opens your normal context menu on release, and lifting <code>Ctrl</code> slightly before Right-Click during a drag stops or glides cleanly without popping up stray menus.</li>
-<li><strong>Safer Cruising &amp; Gliding:</strong> Pressing <code>Ctrl</code> now stops Right-Click-anchored cruising cleanly, and inertial gliding automatically stops if the window closes, minimizes, loses focus, or you click another app or the taskbar.</li>
-<li><strong>Cleaner Focus Recovery &amp; Unload:</strong> Fixed edge cases where <code>Ctrl</code> could stay masked after <code>Alt+Tab</code> or popups, eliminated cursor flicker on release, and ensured active mouse capture and scrollbars reset cleanly when unloading or updating the mod.</li>
-</ul>
-<h3>📝 Documentation</h3>
-<ul>
-<li>Updated the README (<strong>Quick Start</strong>, <strong>Recommended Setup</strong>, <strong>Key Highlights</strong>, and <strong>Compatibility</strong>) with refreshed preview demos, <strong>Inertial Scrolling</strong> click-through details, and <strong>Dynamic Axis Switch</strong> in the Recommended Setup.</li>
-<li>Fixed the cruising anchor wording in <strong>Quick Start</strong> and <strong>Continuous Cruising</strong> settings, noted the <code>3 px</code> minimum for <strong>Drag Deadzone</strong>, and simplified wording throughout for everyday users.</li>
-</ul>
-]]></content>
-        <author>
-            <name>ArvindSaini978</name>
-            <uri>https://github.com/ArvindSaini978</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar AI Usage 1.0.4]]></title>
-        <id>https://windhawk.net/mods/taskbar-ai-usage#5539763901bfc0b5c2b2101372b7c41963564224</id>
-        <link href="https://windhawk.net/mods/taskbar-ai-usage"/>
-        <updated>2026-12-19T18:02:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Important for Antigravity users: the mod no longer signs in to Google or calls Google's internal quota API, which Google says can get accounts flagged. It reads the quota from the running Antigravity app or, if you allow it, the Antigravity CLI. A sign-in saved by 1.0.3 is revoked and deleted when 1.0.4 loads.</li>
-<li>Antigravity on a paid plan (Google AI Pro): the Gemini and Gemini weekly meters show again.</li>
-<li>Antigravity: when the app doesn't answer, the flyout offers the Antigravity CLI, or links to its install page if it isn't installed. After the app closes, the last reading stays, marked as stale.</li>
-<li>Antigravity: image, lite, autocomplete, embedding and similar models no longer count toward the Gemini meter.</li>
-<li>Antigravity: additional quota rows that repeat a meter already shown (such as the Orchestrator entries, which use the Gemini quota) are hidden; the others show the app's model names instead of internal identifiers, and a long name no longer squeezes the flyout's bars.</li>
-<li>Antigravity: unused pools show &quot;Not yet started&quot; instead of &quot;Reset time unavailable&quot;, and the account editor explains that a Gemini limit Google doesn't report leaves its arc empty.</li>
-<li>Remote Desktop and display changes: the settings window's taskbar button keeps its icon, and its layout no longer shows stale copies of controls while moving.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sof2245</name>
-            <uri>https://github.com/Sof2245</uri>
         </author>
     </entry>
 </feed>

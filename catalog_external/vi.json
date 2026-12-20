@@ -87,39 +87,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/551626fc4ba33799255fe2bfde14812a3de20ea4/mods/aegis-capsule.wh.cpp"
       }
     },
-    "aero-snap-and-peek": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797692824766,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797692824766,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "stephenrblake",
-        "compilerOptions": "-lgdi32 -lwevtapi -lole32 -lwindowscodecs -lshcore -ladvapi32 -ldwmapi -lmsimg32 -ldcomp -ld3d11 -luuid",
-        "description": "Windows 7-style Snap outlines and Show desktop hover with aligned glass reflections.",
-        "github": "https://github.com/stephenrblake",
-        "include": [
-          "dwm.exe",
-          "explorer.exe"
-        ],
-        "license": "MPL-2.0",
-        "name": "Aero Snap and Peek",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8942",
-      "source": {
-        "sha256": "cf443676b5f2c6f7eb677c4a7a7131b8f52564a95fb9ff0726e886ed66f06f11",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/640956495d645d48909744fb2da6b607740ad3a2/mods/aero-snap-and-peek.wh.cpp"
-      }
-    },
     "alembiq-dice-roll": {
       "details": {
         "defaultSorting": 0,
@@ -1629,6 +1596,35 @@
       "source": {
         "sha256": "ba11cec25bdfc48b0439be7d973891e648c5b57e53ff74e6bd919af81f2cec3d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
+      }
+    },
+    "lagoon-island-for-windows": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797768517205,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797768517205,
+        "users": 0
+      },
+      "metadata": {
+        "author": "theonlyBatman-cave-bit",
+        "compilerOptions": "-lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm",
+        "description": "A pill overlay for the top of the screen: tasks, notes, folders, reminders, media and system readouts.",
+        "github": "https://github.com/theonlyBatman-cave-bit",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Lagoon",
+        "version": "1.0.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8822",
+      "source": {
+        "sha256": "8634919a41fcd0c1103094c85695005a7af456f399a985f44cb61c178e733598",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9c0c38976a6e4a80c17e66ff6fe92cf6695e8b2/mods/lagoon-island-for-windows.wh.cpp"
       }
     },
     "liquid-glass-context-menu": {

@@ -361,6 +361,35 @@
         "version": "1.1.0"
       }
     },
+    "aero-snap-and-peek": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797768233000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797768233000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "stephenrblake",
+        "compilerOptions": "-lgdi32 -lwevtapi -lole32 -lwindowscodecs -lshcore -ladvapi32 -ldwmapi -lmsimg32 -ldcomp -ld3d11 -luuid",
+        "description": "Windows 7-style Snap outlines and Show desktop hover with aligned glass reflections.",
+        "github": "https://github.com/stephenrblake",
+        "include": [
+          "dwm.exe",
+          "explorer.exe"
+        ],
+        "license": "MPL-2.0",
+        "name": "Aero Snap and Peek",
+        "version": "1.0"
+      }
+    },
     "aero-tray": {
       "details": {
         "defaultSorting": 18488,
@@ -5765,7 +5794,7 @@
         "ratingUsers": 327,
         "reviews": 0,
         "trendingSorting": 6.2316004048543245,
-        "updated": 1795132905000,
+        "updated": 1797768237000,
         "users": 6248
       },
       "metadata": {
@@ -5777,7 +5806,7 @@
           "windhawk.exe"
         ],
         "name": "Desktop Weather",
-        "version": "1.2"
+        "version": "1.2.1"
       }
     },
     "desktop-sticky-notes": {

@@ -2,12 +2,100 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-20T11:02:21.000Z</updated>
+    <updated>2026-12-20T12:03:53.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Aero Snap and Peek 1.0]]></title>
+        <id>https://windhawk.net/mods/aero-snap-and-peek#cc624099da6a3bf30228b0320b86e07bdc9c6423</id>
+        <link href="https://windhawk.net/mods/aero-snap-and-peek"/>
+        <updated>2026-12-20T12:03:53.000Z</updated>
+        <content type="html"><![CDATA[<h1>Aero Snap and Peek</h1>
+<table>
+<thead>
+<tr>
+<th style="text-align:center">Aero Snap</th>
+<th style="text-align:center">Aero Peek</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg"><img src="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-snap.jpg" alt="Glass outline with diagonal reflections"></a></td>
+<td style="text-align:center"><a href="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg"><img src="https://raw.githubusercontent.com/stephenrblake/aero-snap-and-peek/46ae707dc14cae82e48f577081b1905f06da476e/screenshots/aero-peek.jpg" alt="Overlapping glass outlines on the desktop"></a></td>
+</tr>
+</tbody>
+</table>
+<p>The iconic Aero Snap and Peek have returned to Windows 11!
+Faithful to the original with some tasteful edits for the modern era, this mod recreates
+the memories of &quot;Your PC, Simplified&quot; but in glorious 1440p and 280 Hz (or more)!</p>
+<p>Improvements include:</p>
+<ul>
+<li>a higher fidelity Aero reflection texture</li>
+<li>smoother window frame corners</li>
+<li>customizable hover dwell and fade times</li>
+</ul>
+<h2>Compatibility</h2>
+<p>Disable <strong>Disable acrylic Snap preview</strong> and <strong>Aero Peek on &quot;Show desktop&quot;
+button hover</strong> before enabling the corresponding features here. Running
+two mods on the same preview or hot corner can cause conflicts.</p>
+<p><a href="https://windhawk.net/mods/disable-acrylic-snap-preview">QCQ171-C's Snap mod</a>
+restores the Windows 10 animation. This mod builds a rounded, reflective
+frame inside DWM and shares its reflection settings with desktop Peek.
+<a href="https://windhawk.net/mods/taskbar-show-desktop-button-aero-peek">m417z's Peek mod</a>
+enables native Peek on hover. Here Explorer draws the glass outlines and
+crossfades the desktop over your windows.</p>
+<p>The two effects share a desktop-aligned reflection pattern, monitor sizing
+and opacity. Keeping the renderer together makes the glass match when
+switching between Snap and Peek. Adding it to both existing mods would
+duplicate the renderer and introduce graphics resources and custom
+animation paths into mods built around simpler native effects.</p>
+<p>The <a href="https://github.com/ramensoftware/windows-11-taskbar-styling-guide/blob/main/Themes/Windows7/ThemeResources/AeroPeek.png">reflection gradient</a>
+is built into the mod. No extra glass software is required.</p>
+<h2>Aero Peek notes</h2>
+<p>Aero Peek uses its own hot corner, even when Windows hides the Show desktop
+button. To show the native button as well, right-click
+an empty area of the taskbar, select <strong>Taskbar settings</strong>, expand
+<strong>Taskbar behaviors</strong>, and check <strong>Select the far corner of the taskbar
+to show the desktop</strong>.</p>
+<p>With Aero Peek enabled, click anywhere in the far-right hot corner to
+toggle the desktop immediately, even before the hover delay expires.
+Clicking during Peek keeps the desktop visible while the outlines fade
+at the configured Aero Peek fade-out duration.
+For a temporary preview, hover without clicking and move away to return.
+Disabling Aero Peek leaves clicks to the <a href="https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows">Windows taskbar setting</a>.</p>
+<p>The default crossfade uses a snapshot of the wallpaper and desktop icons.
+Live wallpapers and widgets may disappear during Peek. For those desktops,
+try <strong>Advanced settings &gt; Use native desktop during Aero Peek</strong>. Windows
+then handles the desktop transition while the glass outlines still fade.</p>
+<h2>Aero Snap notes</h2>
+<p><strong>Required for Snap</strong>: In Windhawk, open <strong>Settings &gt; Advanced settings &gt;
+More advanced settings &gt; Process inclusion list</strong>. Add <code>dwm.exe</code> on its
+own line and save. Windhawk excludes Desktop Window Manager by default.
+Peek alone does not require this step.</p>
+<p>Snap prepares about 48 MB of graphics data in Desktop Window Manager at
+startup so the first drag can animate immediately. Peek briefly uses two
+32-bit desktop-sized bitmaps during its standard crossfade setup. On two
+side-by-side 4K screens that is about 133 MB before GPU allocations.</p>
+<p>Snap uses the build profiles from <a href="https://windhawk.net/mods/disable-acrylic-snap-preview">Disable acrylic Snap preview</a>
+for Windows 11 builds 22000, 22621, 22631, 26100, 26200 and 26300.
+Only build 26200 has been tested with this renderer. If the build is
+unknown or required uDWM symbols are missing, Snap stays inactive.</p>
+<p>Open <strong>Settings → System → Multitasking</strong> and expand <strong>Snap windows</strong>.
+The Windows option <strong>When I drag a window, let me snap it without dragging
+all the way to the screen edge</strong> allows early activation. Turn it off if
+you prefer to drag all the way to the edge. Windows controls this setting
+and offers no distance slider here. Aero Snap and Peek leaves it unchanged.
+The ripple follows the original Windows notification position.</p>
+<p><a href="https://support.microsoft.com/en-gb/windows/experience/snap-your-windows">Microsoft's Snap settings guide</a></p>
+]]></content>
+        <author>
+            <name>stephenrblake</name>
+            <uri>https://github.com/stephenrblake</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Close Recycle Bin on Empty 1.1.2]]></title>
         <id>https://windhawk.net/mods/close-recycle-bin-on-empty#106d03f908143b03282648eb9cb5d26a00f3aabf</id>
@@ -1498,59 +1586,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>neel0012-r</name>
             <uri>https://github.com/neel0012-r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Radio Taskbar 1.0.2]]></title>
-        <id>https://windhawk.net/mods/radio-taskbar#cba598912148c7421dd095ab99f87dd023c31d43</id>
-        <link href="https://windhawk.net/mods/radio-taskbar"/>
-        <updated>2026-12-17T11:01:36.000Z</updated>
-        <content type="html"><![CDATA[<h1>Radio Taskbar</h1>
-<p>A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.</p>
-<h2>Preview</h2>
-<p><img src="https://i.imgur.com/fhqyE35.png" alt="Screenshot"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Native Taskbar Integration:</strong> The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.</li>
-<li><strong>Modern Windows 11 Flyout:</strong> Click the station name (or right-click the widget) to open a flyout with a scrollable station list, a play/pause button and an interactive volume slider.</li>
-<li><strong>Quick Controls:</strong>
-<ul>
-<li><strong>Left-click Play/Pause icon:</strong> Start or stop playback.</li>
-<li><strong>Left-click station name / Right-click widget:</strong> Open or close the station &amp; volume flyout.</li>
-<li><strong>Media keys (optional):</strong> Enable <em>Control the radio with media keys</em> in the settings to use Play/Pause, Next and Previous. They are only captured while the radio is playing, so other players keep working the rest of the time.</li>
-<li><strong>Mouse wheel:</strong> Scroll over the widget to adjust volume.</li>
-</ul>
-</li>
-</ul>
-<p><img src="https://i.imgur.com/HujrWgz.gif" alt="GIF"></p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Maximum widget width (px):</strong> Maximum width before long station names are truncated with an ellipsis.</li>
-<li><strong>Widget text color:</strong> Custom hex color (e.g. <code>#FFFFFF</code> (white), <code>#00D4FF</code> (blue)) or <code>auto</code> to follow the active Windows theme.</li>
-<li><strong>Station name font size (px):</strong> Custom font size in pixels for the station name (<code>0</code> = default size).</li>
-<li><strong>Initial volume (0-100):</strong> Default audio volume when the mod loads.</li>
-<li><strong>Autoplay on startup:</strong> Automatically starts playing the selected station when the mod starts.</li>
-<li><strong>Control the radio with media keys:</strong> Off by default. While the radio plays, Play/Pause, Next and Previous keys control it instead of other players.</li>
-<li><strong>Radio Stations:</strong> Add your favorite stations using a <strong>Station name</strong> and a <strong>Stream URL</strong>. If the name is left empty, the URL is shown instead.</li>
-</ul>
-<h3>How to find compatible radio stream URLs</h3>
-<p>This mod plays direct <strong>MP3</strong> or <strong>AAC</strong> audio streams (HTTP/HTTPS). HLS playlists (<code>.m3u8</code>) are not supported.</p>
-<ol>
-<li>Go to <a href="https://www.radio-browser.info/">radio-browser.info</a>.</li>
-<li>Search for your desired radio station.</li>
-<li>Copy the direct stream URL and paste it into the <strong>Stream URL</strong> field in the mod settings.</li>
-</ol>
-<h3>Notes</h3>
-<ul>
-<li>Requires the Windows 11 taskbar. The first time the mod is enabled, Windhawk may show a &quot;Loading symbols&quot; window for <code>taskbar.dll</code>; this is normal and happens only once per Windows version.</li>
-<li>The widget is shown on the primary taskbar only.</li>
-<li>If a stream cannot be reached or the connection drops, playback stops and the widget switches back to the paused state.</li>
-<li><strong>Network access:</strong> The mod connects only to the stream URLs you enter, and only while a station is playing (or at sign-in with <em>Autoplay on startup</em> enabled). Nothing is contacted while playback is stopped.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Inotox</name>
-            <uri>https://github.com/Inotox</uri>
         </author>
     </entry>
 </feed>

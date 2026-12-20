@@ -1,3 +1,8 @@
+## 1.2.1 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d50ced575d52b2b6b9c8f8c1c5e78dcf5a396009/mods/desktop-snowfall.wh.cpp))
+
+* Fixed: the snow no longer resets every few minutes on PCs where a display briefly connects and disconnects (a TV or a sleeping second monitor, for example).
+* Fixed: with the taskbar at the top of the screen, snow, rain and leaves now come out from under the taskbar instead of disappearing right at the top.
+
 ## 1.2 ([Nov 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/21ab62591ab5ab1f5a1fea30751db35e97370152/mods/desktop-snowfall.wh.cpp))
 
 * The mod is now called Desktop Weather. It's the same mod, and your settings are kept.
