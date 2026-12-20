@@ -6,7 +6,7 @@
 // @author          _Kalan_
 // @github          https://github.com/Kalan10000
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -luser32 -lole32 -loleaut32 -luuid
+// @compilerOptions -lgdi32 -luser32 -lole32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -58,9 +58,10 @@ and can be dragged, dropped, and customized with palettes, accessories, and phys
 - **Cursor, Headpats & Input Reactions**: Eyes track the cursor, blink (including occasional double
   blinks), squint on clicks, get dizzy from rapid cursor swirling or click spam, and
   react to headpats, taskbar-edge hover peeks, mouse wheel scrolling, and keyboard typing/Enter hops.
-- **Password Privacy**: When a password field is focused, he looks away,
+- **Password Privacy** (off by default, turn on in settings): When a password field is focused, he looks away,
   closes his eyes, and covers them with his hands (palms facing him). Detection uses UI Automation,
   so classic Windows password boxes and password fields in Chrome, Edge and Firefox are covered.
+  UI Automation is only loaded while this is on, and it is skipped while the focused app is not responding.
 - **Idle Antics & Sleeping**: Idling leads into a drowsy state with floating `Z`s; moving the mouse,
   scrolling, or typing wakes the buddy up (with a welcome wave after longer idle periods), and
   occasional yawns can play during active idle time.
@@ -172,6 +173,9 @@ and password privacy).
 - specialActions: true
   $name: Hat and Preset Actions
   $description: Enables double-click love hops and triple-click hat or preset actions.
+- passwordPrivacy: false
+  $name: Password Privacy
+  $description: Covers his eyes while a password field is focused. Off by default. In browsers and Electron apps this turns on their accessibility support, which uses some CPU and memory.
 */
 // ==/WindhawkModSettings==
 
@@ -215,10 +219,7 @@ constexpr wchar_t kClassName[] = L"TrayMochiLayerCls";
 HANDLE g_stopEvent = nullptr;
 HANDLE g_thread = nullptr;
 
-// Wheel deltas collected from WM_INPUT (Raw Input) on the overlay window.
-volatile LONG g_wheelDelta = 0;
-
-// UI Automation client, created on the worker thread. Used for password field detection.
+// UI Automation client, created on the worker thread when Password Privacy is on. Used for password field detection.
 static IUIAutomation* g_uia = nullptr;
 
 // Letters as rounded strokes on a 4 x 6 grid (x right, y down). Each glyph is a polyline.
@@ -357,21 +358,46 @@ static bool ContainsInsensitive(const wchar_t* hay, const wchar_t* needle) {
     return false;
 }
 
-// Streaming services that get the popcorn break. Matches the bare service name (app window),
-// "Service - ..." (browser tab title, where the browser adds its own suffix) and " - Service".
+// Matches a service name in a window title. Covers the bare name ("Netflix"), a title that starts with it
+// ("Netflix - Watch", "Discord | #general") and a title that carries it after a separator, which is how
+// browser tabs show it ("Stranger Things - Netflix - Google Chrome").
+static bool TitleNamesService(const wchar_t* title, const wchar_t* name) {
+    const size_t n = wcslen(name);
+    if (_wcsicmp(title, name) == 0) return true;
+    if (_wcsnicmp(title, name, n) == 0 && title[n] == L' ' && (title[n + 1] == L'-' || title[n + 1] == L'|')) return true;
+    wchar_t sep[64];
+    wcscpy_s(sep, _countof(sep), L" - ");
+    wcscat_s(sep, _countof(sep), name);
+    if (ContainsInsensitive(title, sep)) return true;
+    wcscpy_s(sep, _countof(sep), L" | ");
+    wcscat_s(sep, _countof(sep), name);
+    return ContainsInsensitive(title, sep);
+}
+
+// Streaming services that get the popcorn break.
 static bool IsStreamingService(const wchar_t* title) {
     static const wchar_t* kServices[] = {
         L"Netflix", L"Crunchyroll", L"Disney+", L"Paramount+", L"Prime Video",
         L"Hulu", L"Apple TV", L"Peacock", L"HBO Max"
     };
     for (const wchar_t* svc : kServices) {
-        const size_t n = wcslen(svc);
-        if (_wcsicmp(title, svc) == 0) return true;
-        if (_wcsnicmp(title, svc, n) == 0 && title[n] == L' ' && title[n + 1] == L'-') return true;
-        wchar_t suffix[64];
-        wcscpy_s(suffix, _countof(suffix), L" - ");
-        wcscat_s(suffix, _countof(suffix), svc);
-        if (ContainsInsensitive(title, suffix)) return true;
+        if (TitleNamesService(title, svc)) return true;
+    }
+    return false;
+}
+
+// Native messaging apps are matched by process name. Windows and browser tabs are matched by service name,
+// so a mail folder or search called "Messages" no longer triggers the letters.
+static bool IsMessagingApp(const wchar_t* title, const wchar_t* modPath) {
+    if (ContainsInsensitive(modPath, L"discord.exe") || ContainsInsensitive(modPath, L"slack.exe") ||
+        ContainsInsensitive(modPath, L"telegram.exe") || ContainsInsensitive(modPath, L"whatsapp.exe")) {
+        return true;
+    }
+    static const wchar_t* kChats[] = {
+        L"Discord", L"Slack", L"Telegram", L"WhatsApp", L"Messenger", L"Messages for web"
+    };
+    for (const wchar_t* svc : kChats) {
+        if (TitleNamesService(title, svc)) return true;
     }
     return false;
 }
@@ -414,13 +440,7 @@ static AppMood DetectForegroundAppMood(HWND& outFg) {
         return AppMood::Coding;
     }
 
-    // Messaging apps, both native and as browser tabs (the tab title carries the service name).
-    if (ContainsInsensitive(title, L"discord") || ContainsInsensitive(modPath, L"discord.exe") ||
-        ContainsInsensitive(title, L"slack") || ContainsInsensitive(title, L"telegram") ||
-        ContainsInsensitive(title, L"whatsapp") || ContainsInsensitive(title, L"messenger") ||
-        ContainsInsensitive(title, L"messages")) {
-        return AppMood::Chat;
-    }
+    if (IsMessagingApp(title, modPath)) return AppMood::Chat;
 
     // Any other browser window counts as a website.
     if (ContainsInsensitive(modPath, L"chrome.exe") || ContainsInsensitive(modPath, L"msedge.exe") ||
@@ -432,9 +452,22 @@ static AppMood DetectForegroundAppMood(HWND& outFg) {
     return AppMood::Default;
 }
 
-// True when the focused control is a password field. UI Automation exposes IsPassword for
-// classic Windows edit boxes and for web/Chromium/Firefox inputs alike.
+// Classic Win32 password boxes can be checked without UI Automation, so no other app is touched.
+static bool IsClassicPasswordFocused() {
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    GUITHREADINFO gti = {};
+    gti.cbSize = sizeof(gti);
+    if (!GetGUIThreadInfo(GetWindowThreadProcessId(fg, nullptr), &gti) || !gti.hwndFocus) return false;
+    wchar_t cls[16] = {};
+    if (!GetClassNameW(gti.hwndFocus, cls, ARRAYSIZE(cls))) return false;
+    return _wcsicmp(cls, L"Edit") == 0 && (GetWindowLongW(gti.hwndFocus, GWL_STYLE) & ES_PASSWORD) != 0;
+}
+
+// Web and Electron password fields need UI Automation. Only called when Password Privacy is on, and
+// only while he is out. Browsers and Electron apps turn on accessibility support when this is queried.
 static bool IsPasswordFieldFocused() {
+    if (IsClassicPasswordFocused()) return true;
     if (!g_uia) return false;
     IUIAutomationElement* el = nullptr;
     if (FAILED(g_uia->GetFocusedElement(&el)) || !el) return false;
@@ -442,6 +475,25 @@ static bool IsPasswordFieldFocused() {
     const HRESULT hr = el->get_CurrentIsPassword(&isPassword);
     el->Release();
     return SUCCEEDED(hr) && isPassword;
+}
+
+// UI Automation is created on first use and only while Password Privacy is on.
+static void EnsureUia() {
+    if (g_uia) return;
+    CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
+                     IID_IUIAutomation, (void**)&g_uia);
+    if (!g_uia) return;
+    // A hung app must not stall the worker for long.
+    IUIAutomation2* uia2 = nullptr;
+    if (SUCCEEDED(g_uia->QueryInterface(IID_IUIAutomation2, (void**)&uia2)) && uia2) {
+        uia2->put_ConnectionTimeout(200);
+        uia2->put_TransactionTimeout(200);
+        uia2->Release();
+    }
+}
+
+static void ReleaseUia() {
+    if (g_uia) { g_uia->Release(); g_uia = nullptr; }
 }
 
 static bool ParseHexColor(PCWSTR s, float& outR, float& outG, float& outB) {
@@ -607,7 +659,15 @@ struct ModConfig {
     bool sparkles;
     bool idleAntics;
     bool specialActions;
+    bool passwordPrivacy;
 };
+
+// Wh_GetStringSetting never returns NULL, so the value is copied and freed without null checks.
+static void ReadString(PCWSTR name, wchar_t (&out)[32]) {
+    PCWSTR value = Wh_GetStringSetting(name);
+    wcsncpy_s(out, _countof(out), value, _TRUNCATE);
+    Wh_FreeStringSetting(value);
+}
 
 static ModConfig LoadModConfig() {
     ModConfig cfg = {};
@@ -626,67 +686,61 @@ static ModConfig LoadModConfig() {
     cfg.sparkles = true;
     cfg.idleAntics = true;
     cfg.specialActions = true;
+    cfg.passwordPrivacy = false;
 
-    PCWSTR preset = Wh_GetStringSetting(L"preset");
-    if (preset) {
-        if (wcscmp(preset, L"matcha_sprout") == 0) cfg.presetId = 1;
-        else if (wcscmp(preset, L"sakura_puff") == 0) cfg.presetId = 2;
-        else if (wcscmp(preset, L"berry_bean") == 0) cfg.presetId = 3;
-        else if (wcscmp(preset, L"honey_butter") == 0) cfg.presetId = 4;
-        else if (wcscmp(preset, L"taro_boba") == 0) cfg.presetId = 5;
-        else if (wcscmp(preset, L"cloud_ghost") == 0) cfg.presetId = 6;
-        else if (wcscmp(preset, L"midnight_cat") == 0) cfg.presetId = 7;
-        else if (wcscmp(preset, L"peach_soda") == 0) cfg.presetId = 8;
-        else if (wcscmp(preset, L"mint_choco") == 0) cfg.presetId = 9;
-        Wh_FreeStringSetting(preset);
-    }
+    wchar_t s[32];
 
-    PCWSTR hat = Wh_GetStringSetting(L"hat");
-    if (hat) {
-        if (wcscmp(hat, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
-        else if (wcscmp(hat, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
-        else if (wcscmp(hat, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
-        else if (wcscmp(hat, L"crown") == 0) cfg.hat = HatStyle::Crown;
-        else if (wcscmp(hat, L"beret") == 0) cfg.hat = HatStyle::Beret;
-        else if (wcscmp(hat, L"top_hat") == 0) cfg.hat = HatStyle::TopHat;
-        else if (wcscmp(hat, L"cat_ears") == 0) cfg.hat = HatStyle::CatEars;
-        else if (wcscmp(hat, L"halo") == 0) cfg.hat = HatStyle::Halo;
-        else if (wcscmp(hat, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
-        else if (wcscmp(hat, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
-        else if (wcscmp(hat, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
-        Wh_FreeStringSetting(hat);
-    }
+    ReadString(L"preset", s);
+    if (wcscmp(s, L"matcha_sprout") == 0) cfg.presetId = 1;
+    else if (wcscmp(s, L"sakura_puff") == 0) cfg.presetId = 2;
+    else if (wcscmp(s, L"berry_bean") == 0) cfg.presetId = 3;
+    else if (wcscmp(s, L"honey_butter") == 0) cfg.presetId = 4;
+    else if (wcscmp(s, L"taro_boba") == 0) cfg.presetId = 5;
+    else if (wcscmp(s, L"cloud_ghost") == 0) cfg.presetId = 6;
+    else if (wcscmp(s, L"midnight_cat") == 0) cfg.presetId = 7;
+    else if (wcscmp(s, L"peach_soda") == 0) cfg.presetId = 8;
+    else if (wcscmp(s, L"mint_choco") == 0) cfg.presetId = 9;
+
+    ReadString(L"hat", s);
+    if (wcscmp(s, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
+    else if (wcscmp(s, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
+    else if (wcscmp(s, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
+    else if (wcscmp(s, L"crown") == 0) cfg.hat = HatStyle::Crown;
+    else if (wcscmp(s, L"beret") == 0) cfg.hat = HatStyle::Beret;
+    else if (wcscmp(s, L"top_hat") == 0) cfg.hat = HatStyle::TopHat;
+    else if (wcscmp(s, L"cat_ears") == 0) cfg.hat = HatStyle::CatEars;
+    else if (wcscmp(s, L"halo") == 0) cfg.hat = HatStyle::Halo;
+    else if (wcscmp(s, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
+    else if (wcscmp(s, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
+    else if (wcscmp(s, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
 
     cfg.useCustomColors = Wh_GetIntSetting(L"useCustomColors") != 0;
 
-    PCWSTR sBody = Wh_GetStringSetting(L"bodyColorHex");
-    if (sBody) { ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB); Wh_FreeStringSetting(sBody); }
-    PCWSTR sHat = Wh_GetStringSetting(L"hatColorHex");
-    if (sHat) { ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB); Wh_FreeStringSetting(sHat); }
-    PCWSTR sAcc = Wh_GetStringSetting(L"accentColorHex");
-    if (sAcc) { ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB); Wh_FreeStringSetting(sAcc); }
-    PCWSTR sEye = Wh_GetStringSetting(L"eyeColorHex");
-    if (sEye) { ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB); Wh_FreeStringSetting(sEye); }
+    // ParseHexColor leaves the defaults in place when the text isn't a valid color.
+    ReadString(L"bodyColorHex", s);
+    ParseHexColor(s, cfg.bodyR, cfg.bodyG, cfg.bodyB);
+    ReadString(L"hatColorHex", s);
+    ParseHexColor(s, cfg.hatR, cfg.hatG, cfg.hatB);
+    ReadString(L"accentColorHex", s);
+    ParseHexColor(s, cfg.accentR, cfg.accentG, cfg.accentB);
+    ReadString(L"eyeColorHex", s);
+    ParseHexColor(s, cfg.eyeR, cfg.eyeG, cfg.eyeB);
 
     cfg.previewMode = Wh_GetIntSetting(L"previewMode") != 0;
 
-    int pct = Wh_GetIntSetting(L"scalePercent");
-    if (pct < 75) pct = 75;
-    if (pct > 160) pct = 160;
-    cfg.scalePercent = pct;
+    const int pct = Wh_GetIntSetting(L"scalePercent");
+    cfg.scalePercent = pct < 75 ? 75 : (pct > 160 ? 160 : pct);
 
-    PCWSTR freq = Wh_GetStringSetting(L"peekFrequency");
-    if (freq) {
-        if (wcscmp(freq, L"shy") == 0) cfg.freqMode = 0;
-        else if (wcscmp(freq, L"clingy") == 0) cfg.freqMode = 2;
-        Wh_FreeStringSetting(freq);
-    }
+    ReadString(L"peekFrequency", s);
+    if (wcscmp(s, L"shy") == 0) cfg.freqMode = 0;
+    else if (wcscmp(s, L"clingy") == 0) cfg.freqMode = 2;
 
     cfg.stayUp = Wh_GetIntSetting(L"stayUp") != 0;
     cfg.panicOnCursor = Wh_GetIntSetting(L"panicOnCursor") != 0;
     cfg.sparkles = Wh_GetIntSetting(L"sparkles") != 0;
     cfg.idleAntics = Wh_GetIntSetting(L"idleAntics") != 0;
     cfg.specialActions = Wh_GetIntSetting(L"specialActions") != 0;
+    cfg.passwordPrivacy = Wh_GetIntSetting(L"passwordPrivacy") != 0;
     return cfg;
 }
 
@@ -1420,11 +1474,11 @@ static inline void CreatureScreen(float lx, float ly, float cx, float centerY, f
 }
 
 // Inverse of CreatureScreen: maps a screen-space sample back into the creature's rest frame.
-static inline void CreatureLocal(float x, float y, float cx, float centerY, float jelly, float neck, float angle,
-                                 float& outX, float& outY) {
+// c and s are cos and sin of the swing angle, computed once per frame by the caller.
+static inline void CreatureLocal(float x, float y, float cx, float centerY, float jelly, float neck,
+                                 float c, float s, float& outX, float& outY) {
     const float pivotY = centerY - 35.0f * (1.0f + jelly) * (1.0f + neck);
     const float dx = x - cx, dy = y - pivotY;
-    const float c = cosf(angle), s = sinf(angle);
     const float qx = cx + dx * c + dy * s;
     const float qy = pivotY - dx * s + dy * c;
     float nx = qx, ny = qy;
@@ -1541,6 +1595,9 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
         handCY[h] += 22.0f * (1.0f - cosf(st.swingAngle)) * 0.5f;
     }
 
+    // The swing angle is the same for every pixel in the frame, so its sine and cosine are computed once here.
+    const float swingC = cosf(st.swingAngle), swingS = sinf(st.swingAngle);
+
     auto toU8 = [](float v) -> uint32_t {
         int i = (int)(v * 255.0f + 0.5f);
         return (uint32_t)(i < 0 ? 0 : (i > 255 ? 255 : i));
@@ -1567,7 +1624,7 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
             const float xs = x, ys = y;
             if (fabsf(st.swingAngle) > 1e-4f || st.neckStretch > 1e-4f || fabsf(st.jelly) > 1e-4f) {
                 float cxl = x, cyl = y;
-                CreatureLocal(x, y, cx, st.bodyY + 12.0f, st.jelly, st.neckStretch, st.swingAngle, cxl, cyl);
+                CreatureLocal(x, y, cx, st.bodyY + 12.0f, st.jelly, st.neckStretch, swingC, swingS, cxl, cyl);
                 x = cxl; y = cyl;
             }
 
@@ -1903,7 +1960,7 @@ static float GetTaskbarDpiScale() {
 
 struct DragState {
     bool dragging, dragStartRequest, dragReleaseRequest;
-    POINT grabOffset, curPos;
+    LONG wheelDelta;   // Raw Input wheel total, read and cleared by the worker loop
     int winW, winH;
     const uint32_t* pixels;
 };
@@ -1984,18 +2041,8 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         }
         case WM_NCLBUTTONDOWN:
             if (wParam == HTCAPTION && ds) {
-                POINT pt = { (short)LOWORD(lParam), (short)HIWORD(lParam) };
-                RECT rc = {}; GetWindowRect(hwnd, &rc);
-                ds->grabOffset.x = pt.x - rc.left; ds->grabOffset.y = pt.y - rc.top;
                 ds->dragStartRequest = true;
                 SetCapture(hwnd);
-                return 0;
-            }
-            break;
-        case WM_MOUSEMOVE:
-            if (ds && ds->dragging) {
-                POINT pt = {}; GetCursorPos(&pt);
-                ds->curPos.x = pt.x - ds->grabOffset.x; ds->curPos.y = pt.y - ds->grabOffset.y;
                 return 0;
             }
             break;
@@ -2011,9 +2058,9 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_INPUT: {
             RAWINPUT ri = {};
             UINT size = sizeof(ri);
-            if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
+            if (ds && GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
                 ri.header.dwType == RIM_TYPEMOUSE && (ri.data.mouse.usButtonFlags & RI_MOUSE_WHEEL)) {
-                InterlockedExchangeAdd(&g_wheelDelta, (LONG)(short)ri.data.mouse.usButtonData);
+                ds->wheelDelta += (LONG)(short)ri.data.mouse.usButtonData;
             }
             break;
         }
@@ -2026,14 +2073,9 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 }
 
 static DWORD WINAPI WorkerProc(LPVOID) {
-    // UI Automation needs COM on this thread. RPC_E_CHANGED_MODE means COM was already set up
-    // with another model, which is fine, so UIA is still created in that case.
+    // UI Automation is not created here. It is created on first use, only while Password Privacy is on (see EnsureUia).
     const HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool coInited = SUCCEEDED(coHr);
-    if (coInited || coHr == RPC_E_CHANGED_MODE) {
-        CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
-                         IID_IUIAutomation, (void**)&g_uia);
-    }
 
     srand((unsigned)(GetTickCount64() ^ (ULONGLONG)GetCurrentProcessId()));
     HINSTANCE hInst = GetModuleHandleW(nullptr);
@@ -2129,6 +2171,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     HWND fgNow = nullptr;
     HWND talkFg = nullptr;
     bool passwordFocused = false;
+    float pwPollTimer = 0.0f;
     float smoothCover = 0.0f;
 
     float talkBurstTimer = RandRange(2.0f, 4.0f), talkActiveTimer = 0.0f, talkFlap = 0.0f, talkBob = 0.0f;
@@ -2172,7 +2215,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 
     float propPhase = 0.0f;
     float hatBoost = 0.0f, lovePulse = 0.0f, bubbleTimer = 0.6f;
-    int bounces = 0, lClickStreak = 0;
+    int lClickStreak = 0;
     ULONGLONG lastLClickTick = 0;
 
     double lastFrameMs = NowMs();
@@ -2220,7 +2263,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         appPollTimer -= dt;
         if (appPollTimer <= 0.0f) {
             appMood = DetectForegroundAppMood(fgNow);
-            passwordFocused = IsPasswordFieldFocused();
             if (fgNow != talkFg) {
                 talkFg = fgNow;
                 talkActiveTimer = 0.0f;
@@ -2232,6 +2274,23 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
         anchorY = GetTaskbarAnchorY(rcWork, (int)(kBaseH * scale + 0.5f), scale);
         bool fullScreen = !curCfg.previewMode && phase != Phase::Dragging && phase != Phase::Falling && IsFullscreenForeground(rcWork);
+
+        // Password privacy. Off: nothing is queried and the UI Automation client is released.
+        // On: checked every 200 ms, only while he is out and not fullscreen, and never for a hung app.
+        pwPollTimer -= dt;
+        if (!curCfg.passwordPrivacy) {
+            passwordFocused = false;
+            ReleaseUia();
+        } else if (phase == Phase::Active && !fullScreen) {
+            if (pwPollTimer <= 0.0f) {
+                pwPollTimer = 0.2f;
+                EnsureUia();
+                const HWND pwFg = GetForegroundWindow();
+                passwordFocused = (pwFg != nullptr) && !::IsHungAppWindow(pwFg) && IsPasswordFieldFocused();
+            }
+        } else {
+            passwordFocused = false;
+        }
 
         const bool netflixPopcornActive = (appMood == AppMood::Netflix && !fullScreen && !curCfg.previewMode);
         if (netflixPopcornActive) {
@@ -2292,7 +2351,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         if (ds.dragStartRequest) {
             ds.dragStartRequest = false;
             ds.dragging = true;
-            ds.curPos.x = posX; ds.curPos.y = posY;
             prevDragPosX = posX; prevDragPosY = posY;
             velX = 0.0f; velY = 0.0f;
             phase = Phase::Dragging; phaseTime = 0.0f;
@@ -2312,7 +2370,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             velX = Clamp(velX + 36.0f * scale * pendOmega * cosf(pendAngle), -1400.0f, 1400.0f);
             velY = Clamp(velY - 36.0f * scale * pendOmega * sinf(pendAngle), -1400.0f, 1400.0f);
             const float throwSpeed = sqrtf(velX * velX + velY * velY);
-            bounces = 0;
 
             if (throwSpeed > 35.0f) {
                 // Launched: flies, falls with gravity, turns upright, and squishes once on landing.
@@ -2341,7 +2398,8 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             }
         }
 
-        const LONG wDelta = InterlockedExchange(&g_wheelDelta, 0);
+        const LONG wDelta = ds.wheelDelta;
+        ds.wheelDelta = 0;
         if (wDelta != 0) {
             if (idleTimer >= 300.0f) {
                 welcomeWaveTimer = 2.6f;
@@ -2701,7 +2759,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                         fallPlan.active = false;   // landed: he is upright
                         calmTimer = 1.0f;          // a second of calm after landing
                         sqX = 1.22f; sqY = 0.78f;
-                        phase = Phase::Active; phaseTime = 0.0f; bounces = 0;
+                        phase = Phase::Active; phaseTime = 0.0f;
                         if (curCfg.sparkles) SpawnParticle(parts, 3, kCxBase, kYFull + 24.0f, 46.0f);
                     }
                     break;
