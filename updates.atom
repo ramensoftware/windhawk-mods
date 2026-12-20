@@ -2,12 +2,136 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T10:00:42.000Z</updated>
+    <updated>2026-12-20T11:02:21.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Close Recycle Bin on Empty 1.1.2]]></title>
+        <id>https://windhawk.net/mods/close-recycle-bin-on-empty#106d03f908143b03282648eb9cb5d26a00f3aabf</id>
+        <link href="https://windhawk.net/mods/close-recycle-bin-on-empty"/>
+        <updated>2026-12-20T11:02:21.000Z</updated>
+        <content type="html"><![CDATA[<h1>Close Recycle Bin on Empty</h1>
+<p>Use <strong>Empty Recycle Bin</strong> in File Explorer to close the current Recycle Bin
+tab after a successful operation. Explorer handles confirmation and deletion.
+Other tabs stay open. Cancelling or leaving items in the bin keeps the tab open.</p>
+<p>The mod checks the original view again before closing. It skips ambiguous
+targets and never searches background windows. If Windows supplies no owner,
+only the foreground Explorer window is eligible.</p>
+<p>Only SHEmptyRecycleBinW/A calls in explorer.exe are intercepted. Explorer's
+browser message and Close Tab command are undocumented and may vary by build.</p>
+]]></content>
+        <author>
+            <name>1Dot</name>
+            <uri>https://github.com/1-Dot</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Block Wake Locks 1.0.0]]></title>
+        <id>https://windhawk.net/mods/block-wake-locks#a7482b2b7262b7f93719bb392d63c73b26e58f20</id>
+        <link href="https://windhawk.net/mods/block-wake-locks"/>
+        <updated>2026-12-20T11:02:16.000Z</updated>
+        <content type="html"><![CDATA[<h1>Block Wake Locks</h1>
+<p>Prevents applications from keeping your display turned on or preventing your PC
+from entering sleep via Windows wake-lock APIs.</p>
+<p>Many desktop apps, browsers, Electron apps, and paused games hold display or
+system wake locks even when idle or in the background, risking OLED burn-in and
+draining laptop batteries. This mod lets you selectively block those wake locks
+without requiring elevated <code>powercfg /requestsoverride</code> commands.</p>
+<h2>Features</h2>
+<ul>
+<li><strong>Per-type wake-lock control</strong>: Independently block display wake locks
+(<code>ES_DISPLAY_REQUIRED</code> / <code>PowerRequestDisplayRequired</code>), system sleep wake
+locks (<code>ES_SYSTEM_REQUIRED</code> / <code>PowerRequestSystemRequired</code>), Modern Standby
+execution requests (<code>PowerRequestExecutionRequired</code>, which also implies
+<code>PowerRequestSystemRequired</code> on PCs without Modern Standby), and away mode
+requests (<code>ES_AWAYMODE_REQUIRED</code> / <code>PowerRequestAwayModeRequired</code>).</li>
+<li><strong>Battery-only mode</strong>: Optionally block wake locks only while running on
+battery power and allow normal behavior when plugged into AC power.</li>
+<li><strong>Background-only mode</strong>: Optionally allow an app to keep the display or
+system awake while one of its windows is in the foreground, while blocking
+wake locks requested in the background.</li>
+<li><strong>Live settings reload</strong>: Changes apply immediately without restarting apps.</li>
+</ul>
+<h2>Process targeting</h2>
+<p>Common media players and screen recorders (<code>vlc.exe</code>, <code>mpv.exe</code>, <code>obs64.exe</code>)
+are excluded by default.</p>
+<p>To customize which applications are targeted, open the mod's <strong>Advanced</strong> tab
+in Windhawk:</p>
+<ul>
+<li>To let an app keep its wake locks, add it to <strong>Custom process exclusion
+list</strong>.</li>
+<li>To target only specific apps, enable <strong>Ignore mod inclusion/exclusion lists</strong>
+and add those apps to <strong>Custom process inclusion list</strong>.</li>
+</ul>
+<p>Using these lists prevents the mod from loading into excluded processes at all.</p>
+<h2>How it works</h2>
+<p>The mod hooks the documented Win32 power-request APIs in <code>kernelbase.dll</code> (with
+fallback to <code>kernel32.dll</code>):</p>
+<ul>
+<li><code>SetThreadExecutionState</code>: Strips blocked flags from requests while allowing
+unblocked flags and wake-lock release calls (<code>ES_CONTINUOUS</code>) to pass through.</li>
+<li><code>PowerSetRequest</code>, <code>PowerClearRequest</code>, and <code>PowerCreateRequest</code>: Suppresses
+blocked power request types while maintaining balanced per-handle reference
+counts so subsequent <code>PowerClearRequest</code> calls behave consistently.</li>
+</ul>
+<h2>Notes and limitations</h2>
+<ul>
+<li>Wake locks already held by a running app before the mod is enabled or before
+settings change will remain active until the app updates its wake lock or is
+restarted.</li>
+<li><strong>Only on battery</strong> and <strong>Only when app is in background</strong> are evaluated at
+the moment an app requests a wake lock; a continuous lock that was already
+granted or blocked does not change retroactively until the app updates it.</li>
+<li>Kernel-level driver wake locks (such as active audio streams or hardware
+devices) are managed outside user-mode processes and are not affected by this
+mod.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dingtaiqi</name>
+            <uri>https://github.com/Dingtaiqi</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.1.3]]></title>
+        <id>https://windhawk.net/mods/skyglass-live-weather#03f5e2d6478be672699780a1966540b60beda2c3</id>
+        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
+        <updated>2026-12-20T11:02:11.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the mod being enabled but invisible on some newer Windows builds. Thanks to Ladis92 for finding the cause.</li>
+<li>New: air quality card (US AQI, PM2.5, PM10) in the forecast panel, with a setting to turn it off.</li>
+<li>Two-finger touchpad scrolling now works in the forecast panel.</li>
+<li>In energy saver mode the sky stays on the taskbar (still, not animated), so the text on it stays readable.</li>
+<li>The mod logs why it can't find the taskbar, which helps with bug reports.</li>
+<li>New: tap an hour in the hourly forecast and the sky, temperature and cards switch to that hour. Tap it again, or &quot;Now&quot;, to go back. Requested in ramensoftware/windhawk-mods#8488.</li>
+<li>The stat cards tilt slightly under the mouse like a 3D card instead of highlighting.</li>
+<li>The taskbar capsule now fits its text instead of leaving empty space. Requested in ramensoftware/windhawk-mods#8487.</li>
+<li>Air quality older than 3 hours is no longer shown, and it isn't requested after a failed forecast.</li>
+</ul>
+]]></content>
+        <author>
+            <name>EvZem</name>
+            <uri>https://github.com/EvZem1</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Wallpaper Switch 1.2.0]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-wallpaper-switch#17d7ab312d80d56d3f73864792ad13afa60b9836</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-wallpaper-switch"/>
+        <updated>2026-12-20T11:02:06.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add <code>cycleWallpaperHotkey</code> setting to cycle the active virtual desktop to the next unused wallpaper in the configured folder and preserve cycled selections across desktop position changes.</li>
+<li>Add <code>refreshWallpapersHotkey</code> setting to re-scan the folder, re-shuffle (when enabled), and re-apply wallpapers across all virtual desktops immediately.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dev-StudioCode</name>
+            <uri>https://github.com/Dev-StudioCode</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Tab Manager 1.0.1]]></title>
         <id>https://windhawk.net/mods/explorer-tab-manager#bca72856c6867089b985c64bf169ad8f71120690</id>
@@ -828,127 +952,6 @@ to work normally.</p>
         <author>
             <name>Sof2245</name>
             <uri>https://github.com/Sof2245</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 8/8.1 Display Switch Recreation 1.2.0]]></title>
-        <id>https://windhawk.net/mods/win8-display-switch-recreation#367fb8a4621cb39ba3299c02a92ee705630e66b5</id>
-        <link href="https://windhawk.net/mods/win8-display-switch-recreation"/>
-        <updated>2026-12-19T16:03:33.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added three panel modes: Automatic (default), Recreation, and Original</li>
-<li>Changed the Windows 10 default to Original, including for users upgrading from 1.1.0 without a saved panel-mode selection (This enables read-only registry hooks and uses the native flyout instead of Recreation. Recreation appearance settings, context menu, and Win+P cycling do not apply in Original mode. Select Recreation to keep the previous behavior)</li>
-<li>Automatic uses Recreation on Windows 11. Original has been verified on Windows 10 21H2 and Windows 10 22H2; availability on other Windows 10 builds is not guaranteed. If Automatic shows the standard Windows Project flyout, select Recreation.</li>
-<li>Improved original-mode activation by extending the read-only registry hooks to DisplaySwitch.exe and ShellExperienceHost.exe. No registry values are written</li>
-<li>Improved registry query handling for missing values, buffer sizes, type restrictions, and aligned native information structures</li>
-<li>Added a Win+P fallback in Recreation for DisplaySwitch.exe launches without arguments. Commands such as /extend remain unchanged</li>
-<li>Improved Explorer process selection, including initialization before shell windows exist, to avoid duplicate recreation windows and keyboard hooks</li>
-<li>Added registry diagnostics, hook self-tests, and readable Windows version information</li>
-<li>Improved C++ exception handling during initialization, settings changes, and diagnostics</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notepad++ UI 1.0.0]]></title>
-        <id>https://windhawk.net/mods/npp-ui#4c9ce0865c075128ef2b9f9e3f1a413e5c2a0243</id>
-        <link href="https://windhawk.net/mods/npp-ui"/>
-        <updated>2026-12-19T15:01:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>Notepad++ UI</h1>
-<p>Gives Notepad++ a Windows 11 look.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/npp-ui/screenshots/main.png" alt="Notepad++ UI"></p>
-<ul>
-<li><strong>Window material</strong>: Mica, Mica Alt or Acrylic behind the whole window,
-title bar included. It can be made darker or lighter, and can stay on while
-the window is inactive.</li>
-<li><strong>Code background</strong>: let the material show through the code, or put a tint
-on top of it: the color of your Notepad++ theme, black, white, blue, purple,
-green, amber, your own color or a gradient, with adjustable opacity. Only the
-background becomes transparent; the text stays fully opaque.</li>
-<li><strong>Tabs</strong>: rounded pills, pills with an accent line, browser-style tabs, an
-underline or plain text, with your own accent color, height and font size.
-Modern buttons scroll the tabs when they don't fit, in a few designs. Less
-space above the tabs, below the window buttons. Closing, pinning,
-dragging and the tab colors of Notepad++ keep working.</li>
-<li><strong>Document List</strong>: taller rows without the header, a dot on unsaved files,
-an accent line on the current one and a line on the side of the editor.</li>
-<li><strong>Dot color</strong>: the unsaved-file dot like the tab text, blue or your own
-color.</li>
-<li><strong>Font size</strong>: one size for all the text in the code, instead of the sizes
-of the theme. Zooming still works.</li>
-<li><strong>Scrollbars</strong>: thin scrollbars drawn over the code, or none at all.</li>
-<li><strong>More</strong>: subtle current line, extra line spacing, transparent side panels,
-hidden title bar text and icon, window border color.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>Requires Windows 11 22H2 or newer for the window material. &quot;Transparency
-effects&quot; must be on in Windows Settings &gt; Personalization &gt; Colors.</li>
-<li>The colors of the code come from your Notepad++ theme. With a dark theme, use
-Notepad++'s dark mode (or set the material's theme to dark), so that light
-text isn't shown on a light window.</li>
-<li>Windows draws the title bar, so &quot;Darker / lighter&quot; starts below it. At 0 the
-title bar and the rest of the window are seamless. For the same reason, the
-title keeps its place when the icon is hidden.</li>
-<li>With a window material, the text of the code is smoothed in grayscale
-instead of ClearType, which needs an opaque background, so it can look a bit
-thinner.</li>
-<li>The code area needs Notepad++'s DirectWrite rendering. While the mod is on, it
-switches to &quot;DirectWrite (default)&quot; if another mode is selected in
-Preferences &gt; MISC.</li>
-<li>Vertical tabs keep Notepad++'s own tab design.</li>
-<li>Floating panels and dialogs aren't changed.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Clock to Left 2.3.21]]></title>
-        <id>https://windhawk.net/mods/taskbar-clock-to-left#5816061a701d312e225279fadde30c8896bbb758</id>
-        <link href="https://windhawk.net/mods/taskbar-clock-to-left"/>
-        <updated>2026-12-18T18:04:00.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The clock now automatically reserves space on crowded, centered taskbars. Windows may shrink app buttons or move them into the overflow menu.</li>
-<li>Fixed clock text shifting when the notification bell appears or disappears.</li>
-<li>Fixed clock height issues when using Taskbar Clock Customization.</li>
-<li>Improved taskbar layout compatibility and startup behavior.</li>
-</ul>
-]]></content>
-        <author>
-            <name>pleromyst</name>
-            <uri>https://github.com/pleromyst</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dynamic Island for Windows 1.5.0]]></title>
-        <id>https://windhawk.net/mods/dynamic-island-for-windows#92a042cde7be673da4ca9d6b82f8f750445c0598</id>
-        <link href="https://windhawk.net/mods/dynamic-island-for-windows"/>
-        <updated>2026-12-18T18:03:54.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Redesigned the idle clock with separate hour and minute indicators. Right-click <strong>Clock character</strong> to choose Sky Cat, Aurora Planet, Astronaut or Black Hole and toggle clock reactions.</li>
-<li>Added hourly forecasts, a sky view and an optional Air Quality tab with Indian, US and European indices. Air Quality is off by default.</li>
-<li>Added strip mode, a <strong>Hide in these apps</strong> list and configurable Pomodoro cycles with short and long breaks.</li>
-<li>Added Transfers for downloads, uploads and file copies. Per-app rates require Windows 11 24H2+ and a 64-bit Windhawk host. Taskbar and file progress depend on the app. Transfers saves daily byte totals by app path. Finished download history and online Steam cover searches are optional.</li>
-<li>Enabled File Tray by default. Navigate with page buttons, the mouse wheel or both. Paste a screenshot to save it as a PNG.</li>
-<li>Added optional clipboard history for text, images and files. Windows encrypts the list for your account. Images and thumbnails are unencrypted PNGs. Older entries expire shortly after midnight or on next load.</li>
-<li>Added a Bluetooth devices tab with battery levels where available. Click the microphone dot to toggle the default recording device. Windows retains mute after exit.</li>
-<li>Added on-demand song recognition using an unofficial Shazam API. See <strong>Network access</strong> in the mod description for the data each online feature sends.</li>
-<li>Global shortcuts are opt-in. Enable hide/show or Quick Lookup, or assign a key to microphone mute or song recognition. Existing shortcut preferences are preserved.</li>
-<li>Updated translations, moved clipboard image encoding and microphone checks off the UI thread, and fixed artwork and graphics recovery issues.</li>
-<li>Improved Discord and WhatsApp notification timing and fixed unexpected Do Not Disturb alerts.</li>
-<li>Improved media switching, artwork updates, seeking and audio detection on virtual devices.</li>
-<li>Removed the Game Overlay. The Hardware Monitor tab remains available.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Himanshu</name>
-            <uri>https://github.com/devcode90</uri>
         </author>
     </entry>
 </feed>

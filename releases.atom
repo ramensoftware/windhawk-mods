@@ -2,12 +2,99 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-20T10:00:42.000Z</updated>
+    <updated>2026-12-20T11:02:21.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Close Recycle Bin on Empty 1.1.2]]></title>
+        <id>https://windhawk.net/mods/close-recycle-bin-on-empty#106d03f908143b03282648eb9cb5d26a00f3aabf</id>
+        <link href="https://windhawk.net/mods/close-recycle-bin-on-empty"/>
+        <updated>2026-12-20T11:02:21.000Z</updated>
+        <content type="html"><![CDATA[<h1>Close Recycle Bin on Empty</h1>
+<p>Use <strong>Empty Recycle Bin</strong> in File Explorer to close the current Recycle Bin
+tab after a successful operation. Explorer handles confirmation and deletion.
+Other tabs stay open. Cancelling or leaving items in the bin keeps the tab open.</p>
+<p>The mod checks the original view again before closing. It skips ambiguous
+targets and never searches background windows. If Windows supplies no owner,
+only the foreground Explorer window is eligible.</p>
+<p>Only SHEmptyRecycleBinW/A calls in explorer.exe are intercepted. Explorer's
+browser message and Close Tab command are undocumented and may vary by build.</p>
+]]></content>
+        <author>
+            <name>1Dot</name>
+            <uri>https://github.com/1-Dot</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Block Wake Locks 1.0.0]]></title>
+        <id>https://windhawk.net/mods/block-wake-locks#a7482b2b7262b7f93719bb392d63c73b26e58f20</id>
+        <link href="https://windhawk.net/mods/block-wake-locks"/>
+        <updated>2026-12-20T11:02:16.000Z</updated>
+        <content type="html"><![CDATA[<h1>Block Wake Locks</h1>
+<p>Prevents applications from keeping your display turned on or preventing your PC
+from entering sleep via Windows wake-lock APIs.</p>
+<p>Many desktop apps, browsers, Electron apps, and paused games hold display or
+system wake locks even when idle or in the background, risking OLED burn-in and
+draining laptop batteries. This mod lets you selectively block those wake locks
+without requiring elevated <code>powercfg /requestsoverride</code> commands.</p>
+<h2>Features</h2>
+<ul>
+<li><strong>Per-type wake-lock control</strong>: Independently block display wake locks
+(<code>ES_DISPLAY_REQUIRED</code> / <code>PowerRequestDisplayRequired</code>), system sleep wake
+locks (<code>ES_SYSTEM_REQUIRED</code> / <code>PowerRequestSystemRequired</code>), Modern Standby
+execution requests (<code>PowerRequestExecutionRequired</code>, which also implies
+<code>PowerRequestSystemRequired</code> on PCs without Modern Standby), and away mode
+requests (<code>ES_AWAYMODE_REQUIRED</code> / <code>PowerRequestAwayModeRequired</code>).</li>
+<li><strong>Battery-only mode</strong>: Optionally block wake locks only while running on
+battery power and allow normal behavior when plugged into AC power.</li>
+<li><strong>Background-only mode</strong>: Optionally allow an app to keep the display or
+system awake while one of its windows is in the foreground, while blocking
+wake locks requested in the background.</li>
+<li><strong>Live settings reload</strong>: Changes apply immediately without restarting apps.</li>
+</ul>
+<h2>Process targeting</h2>
+<p>Common media players and screen recorders (<code>vlc.exe</code>, <code>mpv.exe</code>, <code>obs64.exe</code>)
+are excluded by default.</p>
+<p>To customize which applications are targeted, open the mod's <strong>Advanced</strong> tab
+in Windhawk:</p>
+<ul>
+<li>To let an app keep its wake locks, add it to <strong>Custom process exclusion
+list</strong>.</li>
+<li>To target only specific apps, enable <strong>Ignore mod inclusion/exclusion lists</strong>
+and add those apps to <strong>Custom process inclusion list</strong>.</li>
+</ul>
+<p>Using these lists prevents the mod from loading into excluded processes at all.</p>
+<h2>How it works</h2>
+<p>The mod hooks the documented Win32 power-request APIs in <code>kernelbase.dll</code> (with
+fallback to <code>kernel32.dll</code>):</p>
+<ul>
+<li><code>SetThreadExecutionState</code>: Strips blocked flags from requests while allowing
+unblocked flags and wake-lock release calls (<code>ES_CONTINUOUS</code>) to pass through.</li>
+<li><code>PowerSetRequest</code>, <code>PowerClearRequest</code>, and <code>PowerCreateRequest</code>: Suppresses
+blocked power request types while maintaining balanced per-handle reference
+counts so subsequent <code>PowerClearRequest</code> calls behave consistently.</li>
+</ul>
+<h2>Notes and limitations</h2>
+<ul>
+<li>Wake locks already held by a running app before the mod is enabled or before
+settings change will remain active until the app updates its wake lock or is
+restarted.</li>
+<li><strong>Only on battery</strong> and <strong>Only when app is in background</strong> are evaluated at
+the moment an app requests a wake lock; a continuous lock that was already
+granted or blocked does not change retroactively until the app updates it.</li>
+<li>Kernel-level driver wake locks (such as active audio streams or hardware
+devices) are managed outside user-mode processes and are not affected by this
+mod.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Dingtaiqi</name>
+            <uri>https://github.com/Dingtaiqi</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Tab Manager 1.0.1]]></title>
         <id>https://windhawk.net/mods/explorer-tab-manager#bca72856c6867089b985c64bf169ad8f71120690</id>
@@ -1464,80 +1551,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>Inotox</name>
             <uri>https://github.com/Inotox</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Icon Toggle 1.0]]></title>
-        <id>https://windhawk.net/mods/tray-icon-toggle#83e9becff2b2f63154b2f293519b5e6c54bae199</id>
-        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
-        <updated>2026-12-15T15:00:39.000Z</updated>
-        <content type="html"><![CDATA[<h1>Tray Icon Toggle</h1>
-<p>My hidden icons menu (the <code>^</code> next to the clock) kept filling up with icons I
-never click. Windows lets you move them between the taskbar and that menu, but
-not get rid of them, and the Windhawk mod I'd been using for this wanted each
-app's executable name typed into its settings. So I made this: right-click the
-menu, flip a switch, and the icon is gone.</p>
-<p><img src="https://raw.githubusercontent.com/LeandroRibeir0/tray-icon-toggle/main/docs/demo.gif" alt="Demo"></p>
-<h2>How it works</h2>
-<p>Open the hidden icons menu and right-click any empty spot in it. A list of your
-apps opens above the menu. Turn an app off and its icon leaves the menu right
-away; turn it back on and it returns. Click anywhere else to close the list.</p>
-<p>The apps you see in the menu at that moment come first, under &quot;Running&quot;. Hidden
-ones stay in that group too, so you can always bring them back. Below them is
-every other app that has ever put an icon in the tray and is still installed,
-taken from the history Windows keeps. You can hide one of those before it even
-starts.</p>
-<p>Each app shows up with its real name and icon instead of the tooltip text,
-since tooltips change all the time (&quot;Connected&quot;, &quot;Syncing&quot;, and so on). If a
-name is too long to fit, hover it to read the whole thing.</p>
-<h2>A few details</h2>
-<p>When an icon is hidden, the others move over to fill its place, so the menu
-doesn't end up with gaps. The app itself keeps running normally.</p>
-<p>The list matches your Windows theme (light or dark) and accent color. It also
-uses your Windows display language if it's one of these: English, Spanish,
-Portuguese, French, German, Italian, Dutch, Polish, Russian, Ukrainian,
-Turkish, Chinese, Japanese or Korean. Anything else falls back to English.</p>
-<p>This only touches the hidden icons menu. Icons that sit directly on the taskbar
-stay where they are, and you can still drag icons between the two places as
-usual.</p>
-<p>If you disable or uninstall the mod, every hidden icon comes back immediately.</p>
-<p>I've tested it on Windows 11 26H2 (build 26300). It hooks into internal parts
-of the taskbar, so a big Windows update could break it. If that happens, please
-open an issue on
-<a href="https://github.com/LeandroRibeir0/tray-icon-toggle/issues">GitHub</a>.</p>
-<h2>Similar mods</h2>
-<p><a href="https://windhawk.net/mods/disable-tray-icons">Disable Tray Icons</a> stops the
-listed apps from creating tray icons at all, so they're gone from the taskbar
-too, and you type each executable name in its settings. Tray Icon Toggle only
-touches the hidden icons menu, and you pick apps from a list.</p>
-<p><a href="https://windhawk.net/mods/system-tray-folders">System Tray Folders</a> sorts the
-icons in the same menu into folders, and <a href="https://windhawk.net/mods/nested-tray-drawer">Nested Tray
-Drawer</a> moves the ones you drag
-onto its arrow into a second drawer. Both keep every icon reachable; this mod
-is for the ones you never want to see.</p>
-]]></content>
-        <author>
-            <name>Leandro Ribeiro</name>
-            <uri>https://github.com/leandroribeir0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Anytime Upgrade Restorer 1.0]]></title>
-        <id>https://windhawk.net/mods/windows-anytime-upgrade-restorer#8f2651af5f25b116bdf814d154567b289c2a5e32</id>
-        <link href="https://windhawk.net/mods/windows-anytime-upgrade-restorer"/>
-        <updated>2026-12-15T13:02:08.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows Anytime Upgrade Control Panel Restorer</h1>
-<p>Restores the decorational Windows Anytime Upgrade Application. You can launch it from &quot;Control Panel\System and Security&quot;.
-This mod downloads WindowsAnytimeUpgradeui.exe and dui70.dll from the Microsoft Symbol Server (msdl.microsoft.com) and uses these files for the application. Downloads happen on the first tool-process start after enabling the mod, and again whenever a cached file is missing or fails validation. The files are stored in Windhawk mod storage and are checked against pinned SHA-256 hashes before use.</p>
-<p>Supported languages are English, Italian, Spanish, French, Portuguese, and German. The language is selected automatically based on the current Windows display language.</p>
-<p>Not-supported languages will use English.</p>
-<h2>WARNING</h2>
-<p>This application should only show &quot;Windows Anytime Upgrade is not in this edition of Windows&quot;. But if it doesn't, and it shows upgrade options, then keep in mind that this application CANNOT upgrade Windows editions. It is only for decoration.</p>
-<p><img src="https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview1.PNG" alt="preview1"></p>
-]]></content>
-        <author>
-            <name>RandomGuy5747</name>
-            <uri>https://github.com/RandomGuy5747</uri>
         </author>
     </entry>
 </feed>

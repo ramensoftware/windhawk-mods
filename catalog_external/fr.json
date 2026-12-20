@@ -427,42 +427,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/274788b3d3eb83e1c58ebd1efaae511451a02971/mods/blink-screenshot.wh.cpp"
       }
     },
-    "block-wake-locks": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797651667990,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797651667990,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Dingtaiqi",
-        "compilerOptions": "-luser32",
-        "description": "Prevent apps from blocking display off or system sleep via wake locks, with per-flag, battery-only, and background-only filters",
-        "exclude": [
-          "windhawk.exe",
-          "windhawk-mod.exe",
-          "vlc.exe",
-          "mpv.exe",
-          "obs64.exe"
-        ],
-        "github": "https://github.com/Dingtaiqi",
-        "include": [
-          "*"
-        ],
-        "license": "MIT",
-        "name": "Block Wake Locks",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8919",
-      "source": {
-        "sha256": "c84074af25256e7b8b6aa73e4e2e8d290c8b35f4abcae925b2d35b3752b2ebf7",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/73e55b09a81435a19da1ed184ca4a51bf11b5b12/mods/block-wake-locks.wh.cpp"
-      }
-    },
     "bt-battery-taskbar-widget": {
       "details": {
         "defaultSorting": 9,
@@ -609,38 +573,6 @@
       "source": {
         "sha256": "9e6bc7c97c27ec713148b0dc9b182ae559569dfe3ba33e54fb2b64ff407f17ea",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/04a7e9261f8af64d69dbcf0461b15e58650d9433/mods/claude-usage-monitor.wh.cpp"
-      }
-    },
-    "close-recycle-bin-on-empty": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797692824766,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797692824766,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "1Dot",
-        "compilerOptions": "-lshell32 -lole32 -luuid",
-        "description": "Close the current Recycle Bin window or tab after successfully emptying it",
-        "github": "https://github.com/1-Dot",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Close Recycle Bin on Empty",
-        "version": "1.1.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8941",
-      "source": {
-        "sha256": "f861594ecca1e36931ac63c173976dcadc3502aa893c45811ea638b4977e0f5e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/35d7b41444506181e24d8a5090a8a7c8a2140348/mods/close-recycle-bin-on-empty.wh.cpp"
       }
     },
     "colored-borders": {

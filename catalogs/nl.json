@@ -1636,6 +1636,38 @@
         "version": "1.2"
       }
     },
+    "block-wake-locks": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797764536000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797764536000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Dingtaiqi",
+        "compilerOptions": "-luser32",
+        "description": "Prevent apps from blocking display off or system sleep via wake locks, with per-flag, battery-only, and background-only filters",
+        "exclude": [
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "vlc.exe",
+          "mpv.exe",
+          "obs64.exe"
+        ],
+        "github": "https://github.com/Dingtaiqi",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Block Wake Locks",
+        "version": "1.0.0"
+      }
+    },
     "block-win-v": {
       "details": {
         "defaultSorting": 318,
@@ -3938,6 +3970,34 @@
         ],
         "name": "Close Explorer on Esc",
         "version": "1.2"
+      }
+    },
+    "close-recycle-bin-on-empty": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797764541000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797764541000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "1Dot",
+        "compilerOptions": "-lshell32 -lole32 -luuid",
+        "description": "Close the current Recycle Bin window or tab after successfully emptying it",
+        "github": "https://github.com/1-Dot",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Close Recycle Bin on Empty",
+        "version": "1.1.2"
       }
     },
     "cmd-folder-larp": {
@@ -18847,7 +18907,7 @@
         "ratingUsers": 36,
         "reviews": 3,
         "trendingSorting": 7.009890892475915,
-        "updated": 1797357604000,
+        "updated": 1797764531000,
         "users": 321
       },
       "metadata": {
@@ -18855,7 +18915,7 @@
           "x86-64"
         ],
         "author": "EvZem",
-        "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof",
+        "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof -lhid",
         "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
         "github": "https://github.com/EvZem1",
         "include": [
@@ -18863,7 +18923,7 @@
         ],
         "license": "MIT",
         "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.1.0"
+        "version": "1.1.3"
       }
     },
     "sleep-countdown-reset": {
@@ -25190,7 +25250,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796745746000,
+        "updated": 1797764526000,
         "users": 54
       },
       "metadata": {
@@ -25204,7 +25264,7 @@
         ],
         "license": "MIT",
         "name": "Virtual Desktop Wallpaper Switch",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "visible-wallpaper-without-explorer-exe": {
