@@ -64,21 +64,22 @@ namespace {
 constexpr UINT kMsgStop = WM_APP + 1;
 constexpr UINT_PTR kReplayTimerId = 1;
 constexpr UINT_PTR kVerifyTimerId = 2;
-constexpr UINT_PTR kWatchdogTimerId = 3;
 
 constexpr DWORD kInitialReplayDelayMs = 1000;
 constexpr DWORD kRetryReplayDelayMs = 1500;
 constexpr int kMaxReplayRetries = 12;
 constexpr DWORD kVerifyDelayMs = 3000;
 constexpr int kMaxVerifyAttempts = 2;
-constexpr DWORD kWatchdogIntervalMs = 2000;
+constexpr int kMaxGenerationAttempts = kMaxReplayRetries + kMaxVerifyAttempts + 2;
 
 constexpr wchar_t kListenerWindowClass[] = L"WindhawkRestoreTrayIconsListener";
 
 constexpr uint32_t kSnapshotMagic = 0x54524857;  // 'WHRT'
 constexpr uint32_t kSnapshotVersion = 1;
+constexpr uint32_t kMaxSnapshotIcons = 64;
 constexpr int32_t kMaxSerializedIconDim = 512;
 constexpr int32_t kMaxSerializedMaskHeight = 1024;
+constexpr ULONGLONG kMaxReloadSnapshotAge100Ns = 60ULL * 10000000ULL;
 constexpr ULONGLONG kStaleSnapshotAge100Ns =
     24ULL * 60ULL * 60ULL * 10000000ULL;
 
@@ -185,9 +186,7 @@ uint64_t g_restartGeneration = 0;
 ULONGLONG g_lastRestartTick = 0;
 int g_replayRetriesRemaining = 0;
 int g_verifyAttemptsRemaining = 0;
-HWND g_lastTrayHwnd = nullptr;
-HWND g_lastTriggeredTrayHwnd = nullptr;
-bool g_sawTrayMissing = false;
+int g_generationBudgetRemaining = 0;
 
 std::mutex g_listenerMutex;
 HANDLE g_listenerThread = nullptr;
@@ -307,18 +306,23 @@ bool ReadPod(HANDLE file, T& value) {
     return ReadAllBytes(file, &value, sizeof(T));
 }
 
-std::wstring GetTempDirPath() {
-    wchar_t buf[MAX_PATH]{};
-    DWORD len = GetTempPathW(MAX_PATH, buf);
-    if (len == 0 || len >= MAX_PATH) {
+std::wstring GetSnapshotDirPath() {
+    WCHAR storage[MAX_PATH]{};
+    size_t len = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
+    if (len == 0 || len >= ARRAYSIZE(storage)) {
         return L"";
     }
-    return std::wstring(buf, len);
+    CreateDirectoryW(storage, nullptr);  // Usually exists already.
+    std::wstring dir(storage, len);
+    if (dir.back() != L'\\') {
+        dir += L'\\';
+    }
+    return dir;
 }
 
 std::wstring GetProcessSnapshotPath() {
-    std::wstring tempDir = GetTempDirPath();
-    if (tempDir.empty()) {
+    std::wstring snapshotDir = GetSnapshotDirPath();
+    if (snapshotDir.empty()) {
         return L"";
     }
 
@@ -334,12 +338,12 @@ std::wstring GetProcessSnapshotPath() {
     wchar_t fileName[128]{};
     wsprintfW(fileName, L"wh_restore_tray_%lu_%08lx%08lx.bin",
               GetCurrentProcessId(), createTime.HighPart, createTime.LowPart);
-    return tempDir + fileName;
+    return snapshotDir + fileName;
 }
 
 void CleanupStaleSnapshots(const std::wstring& selfPath) {
-    std::wstring tempDir = GetTempDirPath();
-    if (tempDir.empty()) {
+    std::wstring snapshotDir = GetSnapshotDirPath();
+    if (snapshotDir.empty()) {
         return;
     }
 
@@ -350,7 +354,7 @@ void CleanupStaleSnapshots(const std::wstring& selfPath) {
     now.HighPart = nowFt.dwHighDateTime;
 
     WIN32_FIND_DATAW fd{};
-    HANDLE find = FindFirstFileW((tempDir + L"wh_restore_tray_*.bin").c_str(), &fd);
+    HANDLE find = FindFirstFileW((snapshotDir + L"wh_restore_tray_*.bin").c_str(), &fd);
     if (find == INVALID_HANDLE_VALUE) {
         return;
     }
@@ -359,7 +363,7 @@ void CleanupStaleSnapshots(const std::wstring& selfPath) {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
             continue;
         }
-        std::wstring fullPath = tempDir + fd.cFileName;
+        std::wstring fullPath = snapshotDir + fd.cFileName;
         if (_wcsicmp(fullPath.c_str(), selfPath.c_str()) == 0) {
             continue;
         }
@@ -427,6 +431,7 @@ bool WriteSerializedIcon(HANDLE file, HICON hIcon) {
 
     if (ii.hbmColor) {
         BITMAP bmColor{};
+        bool colorOk = false;
         if (GetObjectW(ii.hbmColor, sizeof(bmColor), &bmColor) &&
             bmColor.bmWidth > 0 && bmColor.bmHeight > 0 &&
             bmColor.bmWidth <= kMaxSerializedIconDim &&
@@ -452,12 +457,15 @@ bool WriteSerializedIcon(HANDLE file, HICON hIcon) {
                     hasColor = 1;
                     colorWidth = bmColor.bmWidth;
                     colorHeight = bmColor.bmHeight;
-                } else {
-                    colorBits.clear();
+                    colorOk = true;
                 }
-            } else {
-                colorBits.clear();
             }
+        }
+        if (!colorOk) {
+            // Do not fall back to writing a 1x-tall color icon mask as monochrome.
+            cleanupIconInfo();
+            uint8_t hasIcon = 0;
+            return WritePod(file, hasIcon);
         }
     }
 
@@ -614,8 +622,11 @@ void SaveIconsSnapshot() {
     std::lock_guard<std::mutex> lock(g_iconsMutex);
 
     std::vector<const StoredIcon*> liveIcons;
-    liveIcons.reserve(g_icons.size());
+    liveIcons.reserve(std::min<size_t>(g_icons.size(), kMaxSnapshotIcons));
     for (const auto& entry : g_icons) {
+        if (liveIcons.size() >= kMaxSnapshotIcons) {
+            break;
+        }
         if (IsOwnedLiveWindow(entry.hwnd)) {
             liveIcons.push_back(&entry);
         }
@@ -699,6 +710,27 @@ void LoadIconsSnapshot() {
         return;
     }
 
+    // Only restore snapshots from an immediate mod update/reload; ignore older
+    // snapshots left by a long disable so stale/deleted icons are not revived.
+    BY_HANDLE_FILE_INFORMATION fileInfo{};
+    FILETIME nowFt{};
+    GetSystemTimeAsFileTime(&nowFt);
+    if (GetFileInformationByHandle(file, &fileInfo)) {
+        ULARGE_INTEGER now{};
+        now.LowPart = nowFt.dwLowDateTime;
+        now.HighPart = nowFt.dwHighDateTime;
+        ULARGE_INTEGER writeTime{};
+        writeTime.LowPart = fileInfo.ftLastWriteTime.dwLowDateTime;
+        writeTime.HighPart = fileInfo.ftLastWriteTime.dwHighDateTime;
+        if (now.QuadPart > writeTime.QuadPart &&
+            (now.QuadPart - writeTime.QuadPart) > kMaxReloadSnapshotAge100Ns) {
+            CloseHandle(file);
+            DeleteFileW(path.c_str());
+            Wh_Log(L"Discarded stale reload snapshot");
+            return;
+        }
+    }
+
     uint32_t magic = 0;
     uint32_t version = 0;
     uint32_t count = 0;
@@ -707,7 +739,7 @@ void LoadIconsSnapshot() {
               ReadPod(file, count) &&
               magic == kSnapshotMagic &&
               version == kSnapshotVersion &&
-              count <= 64;
+              count <= kMaxSnapshotIcons;
 
     std::vector<StoredIcon> restored;
     if (ok) {
@@ -1136,14 +1168,11 @@ bool IconAlreadyPresentInTray(NOTIFYICONDATAW& nid) {
     return IconPresentByRect(nid);
 }
 
-void MarkIconRestored(const IconKey& key, uint64_t generation, bool verified) {
+void MarkIconRestored(const IconKey& key, uint64_t generation) {
     std::lock_guard<std::mutex> lock(g_iconsMutex);
     for (auto& entry : g_icons) {
         if (entry.key == key) {
             entry.lastRestoredGen = generation;
-            if (verified) {
-                entry.lastVerifiedGen = generation;
-            }
             break;
         }
     }
@@ -1191,12 +1220,12 @@ ReplayResult ReplayTrackedIcons(uint64_t generation, ULONGLONG restartTick) {
                    entry.addData.hWnd, entry.addData.uID,
                    static_cast<unsigned long long>(generation));
             ApplyIconVersion(entry);
-            MarkIconRestored(entry.key, generation, false);
+            MarkIconRestored(entry.key, generation);
             result.anyRestored = true;
         } else if (IconAlreadyPresentInTray(entry.addData)) {
             Wh_Log(L"Tray icon already present (hwnd=%p, id=%u); scheduling verify",
                    entry.addData.hWnd, entry.addData.uID);
-            MarkIconRestored(entry.key, generation, false);
+            MarkIconRestored(entry.key, generation);
             result.anyRestored = true;
         } else {
             Wh_Log(L"NIM_ADD failed (hwnd=%p, id=%u, err=%lu); will retry",
@@ -1257,7 +1286,7 @@ VerifyResult VerifyRestoredIcons(uint64_t generation) {
                 DWORD err = GetLastError();
                 Wh_Log(L"Re-add on verify failed (hwnd=%p, id=%u, err=%lu); will retry",
                        entry.addData.hWnd, entry.addData.uID, err);
-                MarkIconRestored(entry.key, generation - 1, false);
+                MarkIconRestored(entry.key, generation - 1);
                 result.anyNeedsRetry = true;
             }
         }
@@ -1268,26 +1297,21 @@ VerifyResult VerifyRestoredIcons(uint64_t generation) {
     return result;
 }
 
-void TriggerReplayCycle(HWND hwnd, const wchar_t* reason) {
+void TriggerReplayCycle(HWND hwnd) {
     ++g_restartGeneration;
     g_lastRestartTick = GetTickCount64();
     g_replayRetriesRemaining = kMaxReplayRetries;
     g_verifyAttemptsRemaining = kMaxVerifyAttempts;
+    g_generationBudgetRemaining = kMaxGenerationAttempts;
     KillTimer(hwnd, kVerifyTimerId);
     SetTimer(hwnd, kReplayTimerId, kInitialReplayDelayMs, nullptr);
-    Wh_Log(L"Scheduled tray icon replay (%s, gen=%llu)",
-           reason, static_cast<unsigned long long>(g_restartGeneration));
+    Wh_Log(L"Received TaskbarCreated broadcast (gen=%llu)",
+           static_cast<unsigned long long>(g_restartGeneration));
 }
 
 LRESULT CALLBACK ListenerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (g_taskbarCreatedMsg != 0 && msg == g_taskbarCreatedMsg) {
-        HWND currentTray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (currentTray) {
-            g_lastTrayHwnd = currentTray;
-            g_lastTriggeredTrayHwnd = currentTray;
-            g_sawTrayMissing = false;
-        }
-        TriggerReplayCycle(hwnd, L"TaskbarCreated");
+        TriggerReplayCycle(hwnd);
         return 0;
     }
 
@@ -1295,14 +1319,18 @@ LRESULT CALLBACK ListenerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         case WM_TIMER:
             if (wParam == kReplayTimerId) {
                 KillTimer(hwnd, kReplayTimerId);
+                if (g_generationBudgetRemaining <= 0 || g_stopping.load()) {
+                    return 0;
+                }
+                --g_generationBudgetRemaining;
                 ReplayResult res =
                     ReplayTrackedIcons(g_restartGeneration, g_lastRestartTick);
-                if (res.anyRestored && !g_stopping.load()) {
-                    g_verifyAttemptsRemaining = kMaxVerifyAttempts;
+                if (res.anyRestored && g_verifyAttemptsRemaining > 0 &&
+                    g_generationBudgetRemaining > 0 && !g_stopping.load()) {
                     SetTimer(hwnd, kVerifyTimerId, kVerifyDelayMs, nullptr);
                 }
                 if (res.anyNeedsRetry && g_replayRetriesRemaining > 0 &&
-                    !g_stopping.load()) {
+                    g_generationBudgetRemaining > 0 && !g_stopping.load()) {
                     --g_replayRetriesRemaining;
                     SetTimer(hwnd, kReplayTimerId, kRetryReplayDelayMs, nullptr);
                 }
@@ -1310,32 +1338,20 @@ LRESULT CALLBACK ListenerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
             if (wParam == kVerifyTimerId) {
                 KillTimer(hwnd, kVerifyTimerId);
+                if (g_generationBudgetRemaining <= 0 || g_stopping.load()) {
+                    return 0;
+                }
+                --g_generationBudgetRemaining;
                 VerifyResult res = VerifyRestoredIcons(g_restartGeneration);
                 if (res.anyReadded && g_verifyAttemptsRemaining > 0 &&
-                    !g_stopping.load()) {
+                    g_generationBudgetRemaining > 0 && !g_stopping.load()) {
                     --g_verifyAttemptsRemaining;
                     SetTimer(hwnd, kVerifyTimerId, kVerifyDelayMs, nullptr);
                 }
-                if (res.anyNeedsRetry && !g_stopping.load()) {
-                    if (g_replayRetriesRemaining < 4) {
-                        g_replayRetriesRemaining = 4;
-                    }
+                if (res.anyNeedsRetry && g_replayRetriesRemaining > 0 &&
+                    g_generationBudgetRemaining > 0 && !g_stopping.load()) {
+                    --g_replayRetriesRemaining;
                     SetTimer(hwnd, kReplayTimerId, kRetryReplayDelayMs, nullptr);
-                }
-                return 0;
-            }
-            if (wParam == kWatchdogTimerId) {
-                HWND currentTray = FindWindowW(L"Shell_TrayWnd", nullptr);
-                if (!currentTray) {
-                    g_sawTrayMissing = true;
-                    g_lastTriggeredTrayHwnd = nullptr;
-                } else if (currentTray != g_lastTrayHwnd || g_sawTrayMissing) {
-                    g_lastTrayHwnd = currentTray;
-                    g_sawTrayMissing = false;
-                    if (currentTray != g_lastTriggeredTrayHwnd) {
-                        g_lastTriggeredTrayHwnd = currentTray;
-                        TriggerReplayCycle(hwnd, L"Shell_TrayWnd watchdog");
-                    }
                 }
                 return 0;
             }
@@ -1343,7 +1359,6 @@ LRESULT CALLBACK ListenerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         case kMsgStop:
             KillTimer(hwnd, kReplayTimerId);
             KillTimer(hwnd, kVerifyTimerId);
-            KillTimer(hwnd, kWatchdogTimerId);
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
@@ -1397,15 +1412,9 @@ DWORD WINAPI ListenerThreadProc(LPVOID) {
         ChangeWindowMessageFilterEx(hwnd, g_taskbarCreatedMsg, MSGFLT_ALLOW, nullptr);
     }
 
-    g_lastTrayHwnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-    g_lastTriggeredTrayHwnd = nullptr;
-    g_sawTrayMissing = (g_lastTrayHwnd == nullptr);
-    SetTimer(hwnd, kWatchdogTimerId, kWatchdogIntervalMs, nullptr);
-
     g_listenerHwnd.store(hwnd);
 
     if (g_stopping.load()) {
-        KillTimer(hwnd, kWatchdogTimerId);
         DestroyWindow(hwnd);
     } else {
         MSG msg{};
