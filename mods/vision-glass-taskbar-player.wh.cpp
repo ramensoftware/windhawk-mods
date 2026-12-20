@@ -27,15 +27,15 @@ A frosted glass media player embedded directly inside the Windows 11 XAML taskba
 - **Playing (compact):** Single `32px` milky-glass capsule (`208px`) with concentric `22×22` circular album art, song title, artist, and a hairline progress bar.
 - **Idle / paused (`32×32` mini orb):** With **Shrink to mini orb when not playing** enabled (on by default), smoothly tucks into a circular `32×32` glass disc when idle or paused for `4s`.
 - **On hover:** Smoothly brightens and glides open (`364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`. Buttons on the pill stay clickable even while the popup card is open.
-- **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art, monochrome seek slider, aligned Shuffle/Repeat controls (including `Repeat One`), and time-synced lyrics from [LRCLIB](https://lrclib.net) (with an optional **Prefer Latin / Romanized lyrics** toggle and duration-overrun filtering for mismatched uploads).
+- **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art with a softly blurred Ambient Mode glow behind the artwork (keeping the taskbar pill monochrome), monochrome seek slider with coalesced preview-while-dragging seeking, aligned Shuffle/Repeat controls (including `Repeat One`), automatic `-10s / +10s` skip fallback and dimming with hover tooltips when an app disables a control, and time-synced lyrics from [LRCLIB](https://lrclib.net) (with an optional **Prefer Latin / Romanized lyrics** toggle, variant-mismatch scoring, and duration-overrun filtering).
 - **Event-driven & lightweight:** Subscribes to Windows SMTC change events instead of polling every media app, and runs its UI progress timer only while playing or while the popup card is open (`250ms` interval).
-- **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`), defaults to the **Right** edge (clear of Windows Widgets on centered taskbars, switchable to **Left**) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music, browsers, VLC, and Windows Media Player via Windows SMTC.
+- **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`) on both primary and secondary monitor taskbars, defaults to the **Right** edge (clear of Windows Widgets on centered taskbars, switchable to **Left**) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music (including `"Artist — Album"` metadata cleanup), browsers, VLC, and Windows Media Player via Windows SMTC.
 - **Tested on:** Windows 11 build `26300` (125% DPI, auto-hide taskbar, TranslucentTB).
 
 ### Privacy & network access
 **Fetch synced lyrics from LRCLIB** is **on by default** and can be disabled in settings. To avoid leaking tracks you never look at, requests are only sent **when the popup card is opened** (and on subsequent track changes while the card remains open).
 
-When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no preferred synced lyrics are found, or when **Prefer Latin / Romanized lyrics** is turned on and `/api/get` returns non-Latin script — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
+When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no matching synced lyrics are found, if `/api/get` returns a variant mismatch or timestamps past track duration, or when **Prefer Latin / Romanized lyrics** is turned on and `/api/get` returns non-Latin script — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
 */
 // ==/WindhawkModReadme==
 
@@ -84,6 +84,7 @@ When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.Media.h>
 #include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.Storage.Streams.h>
@@ -107,6 +108,7 @@ When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <queue>
@@ -117,6 +119,7 @@ When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net
 #include <vector>
 
 using namespace winrt::Windows::Foundation;
+using namespace winrt::Windows::Graphics::Imaging;
 using namespace winrt::Windows::Media;
 using namespace winrt::Windows::Media::Control;
 using namespace winrt::Windows::Storage::Streams;
@@ -195,6 +198,11 @@ struct MediaState {
     bool isPlaying = false;
     bool isShuffling = false;
     int repeatMode = 0; // 0=none, 1=track, 2=list
+    bool canPrev = false;
+    bool canNext = false;
+    bool canSeek = false;
+    bool canShuffle = false;
+    bool canRepeat = false;
     double posSec = 0.0;
     double durSec = 0.0;
     std::chrono::steady_clock::time_point capturedAt{};
@@ -218,6 +226,7 @@ struct LyricRequest {
 // All UI-thread XAML objects live inside one optional struct so they are only
 // destroyed in RemoveFromTaskbar() on the UI thread, never on process exit.
 struct UiState {
+    HWND hwnd = nullptr;
     Grid rootGrid{nullptr};
     Border pill{nullptr};
     SolidColorBrush pillBgBrush{nullptr};
@@ -235,6 +244,7 @@ struct UiState {
     CompositeTransform leftTrans{nullptr};
     CompositeTransform rightTrans{nullptr};
     Border card{nullptr};
+    Border ambientLayer{nullptr};
     CompositeTransform cardTrans{nullptr};
     CompositeTransform progScale{nullptr};
     Grid artHost{nullptr};
@@ -244,6 +254,10 @@ struct UiState {
     TextBlock pillTitle{nullptr};
     TextBlock pillArtist{nullptr};
     FontIcon pillPlayIcon{nullptr};
+    Button pillPrevBtn{nullptr};
+    Button pillNextBtn{nullptr};
+    FontIcon pillPrevIcon{nullptr};
+    FontIcon pillNextIcon{nullptr};
     Border pillProgTrack{nullptr};
     Border pillProgFill{nullptr};
     Flyout flyout{nullptr};
@@ -273,6 +287,13 @@ struct UiState {
     TextBlock fDuration{nullptr};
     TextBlock fMiniLyric{nullptr};
     Slider fSeek{nullptr};
+    StackPanel seekWrap{nullptr};
+    Grid shufWrap{nullptr};
+    Grid repWrap{nullptr};
+    Button fPrevBtn{nullptr};
+    Button fNextBtn{nullptr};
+    FontIcon fPrevIcon{nullptr};
+    FontIcon fNextIcon{nullptr};
     FontIcon fPlayIcon{nullptr};
     Button fShuffleBtn{nullptr};
     Button fRepeatBtn{nullptr};
@@ -285,22 +306,26 @@ struct UiState {
     std::vector<TextBlock> lyrBlocks;
     std::vector<CompositeTransform> lyrTransforms;
     int lastLyrHighlight = -1;
+    bool lyrNeedsScroll = false;
     std::wstring lastMiniLyric;
     StackPanel appsPanel{nullptr};
     bool seeking = false;
+    bool updatingSeekUi = false;
+    uint64_t appliedThumbVersion = 0;
     std::wstring uiThumbKey;
     std::wstring uiLyricKey;
     std::wstring lastAppsSig;
+    std::wstring lastTipKey;
 };
 
-[[clang::no_destroy]] static std::optional<UiState> g_ui;
+static std::mutex g_uiMapMutex;
+[[clang::no_destroy]] static std::optional<std::map<HWND, UiState>> g_uis;
 
 static ModConfig g_cfg;
 static std::atomic<bool> g_unloading{false};
-static std::atomic<bool> g_injected{false};
-static std::atomic<bool> g_cardOpened{false};
-static std::atomic<bool> g_thumbDirty{false};
-static std::atomic<HWND> g_taskbarWnd{nullptr};
+static std::atomic<bool> g_reinjectRequested{false};
+static std::atomic<int> g_openCardCount{0};
+static std::atomic<uint64_t> g_thumbVersion{0};
 static std::atomic<bool> g_workersStarted{false};
 
 static std::mutex g_stateMutex;
@@ -312,12 +337,16 @@ static std::wstring g_loadedLyricKey;
 static std::vector<LyricLine> g_lyrics;
 static std::wstring g_lyricStatus = L"Open popup to load lyrics";
 [[clang::no_destroy]] static IRandomAccessStream g_thumbStream{nullptr};
+[[clang::no_destroy]] static IRandomAccessStream g_ambientStream{nullptr};
 static std::wstring g_thumbKey;
 static bool g_thumbCleared = false;
 static std::chrono::steady_clock::time_point g_optShuffleUntil{};
 static bool g_optShuffleVal = false;
 static std::chrono::steady_clock::time_point g_optRepeatUntil{};
 static int g_optRepeatVal = 0;
+static std::chrono::steady_clock::time_point g_optSeekUntil{};
+static std::chrono::steady_clock::time_point g_optSeekAt{};
+static double g_optSeekVal = 0.0;
 
 [[clang::no_destroy]] static std::optional<std::thread> g_worker;
 [[clang::no_destroy]] static std::optional<std::thread> g_cmdWorker;
@@ -343,6 +372,8 @@ static HINTERNET g_activeHttpReq = nullptr;
 static void* CTaskBand_ITaskListWndSite_vftable = nullptr;
 using GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void* sharedPtrOut);
 static GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original = nullptr;
+static void* CSecondaryTaskBand_ITaskListWndSite_vftable = nullptr;
+static GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original = nullptr;
 using FrameHeight_t = int(WINAPI*)(void* pThis);
 static FrameHeight_t TaskbarHost_FrameHeight_Original = nullptr;
 using Decref_t = void(WINAPI*)(void* pThis);
@@ -719,7 +750,8 @@ static std::vector<LyricLine> ParseLrcText(std::string const& synced, std::strin
 }
 
 static std::wstring CleanTrackPart(std::wstring s) {
-    for (wchar_t const* sep : {L"(", L"[", L"|", L" - From", L" - Single", L" - Remaster", L" - Live"}) {
+    for (wchar_t const* sep :
+         {L"(", L"[", L"|", L" - From", L" - Single", L" - EP", L" - Remaster", L" - Live"}) {
         size_t p = s.find(sep);
         if (p != std::wstring::npos && p > 1) s.resize(p);
     }
@@ -729,12 +761,25 @@ static std::wstring CleanTrackPart(std::wstring s) {
     return s;
 }
 
+static std::wstring CleanDisplayArtist(std::wstring s) {
+    // Strip Apple Music's " — Album" suffix concatenated inside SMTC Artist().
+    size_t p = s.find(L" \u2014 ");
+    if (p != std::wstring::npos && p > 0) s.resize(p);
+    while (!s.empty() && s.back() == L' ') s.pop_back();
+    return s;
+}
+
 static std::wstring FirstArtist(std::wstring s) {
-    for (wchar_t const* sep : {L",", L"&", L" feat", L" ft.", L" x "}) {
+    // Apple Music for Windows concatenates "Artist — Album" inside Artist().
+    for (wchar_t const* sep :
+         {L"\u2014", L"\u2013", L" - ", L";", L",", L"&", L" \u2022 ", L" feat", L" ft.", L" x "}) {
         size_t p = s.find(sep);
         if (p != std::wstring::npos && p > 1) s.resize(p);
     }
-    while (!s.empty() && s.back() == L' ') s.pop_back();
+    while (!s.empty() && (s.back() == L' ' || s.back() == L'-' || s.back() == L'\u2014' ||
+                          s.back() == L'\u2013' || s.back() == L'\u2022')) {
+        s.pop_back();
+    }
     return s;
 }
 
@@ -790,6 +835,86 @@ static bool LyricsFitDuration(std::vector<LyricLine> const& lines, double durSec
     return lines.back().timeSec <= durSec + kMaxTimestampOverrunSec;
 }
 
+static std::wstring ToLowerAscii(std::wstring s) {
+    for (auto& ch : s) {
+        if (ch >= L'A' && ch <= L'Z') ch = static_cast<wchar_t>(ch - L'A' + L'a');
+    }
+    return s;
+}
+
+static bool ContainsToken(std::wstring const& haystack, const wchar_t* needle) {
+    size_t nlen = wcslen(needle);
+    if (nlen == 0) return false;
+    size_t pos = 0;
+    while ((pos = haystack.find(needle, pos)) != std::wstring::npos) {
+        bool leftOk = (pos == 0) || !iswalnum(haystack[pos - 1]);
+        size_t end = pos + nlen;
+        bool rightOk = (end >= haystack.size()) || !iswalnum(haystack[end]);
+        if (leftOk && rightOk) return true;
+        pos += 1;
+    }
+    return false;
+}
+
+static bool ContainsVariantToken(std::wstring const& low, const wchar_t* v) {
+    if (wcscmp(v, L"lofi") == 0) {
+        return ContainsToken(low, L"lofi") || ContainsToken(low, L"lo-fi");
+    }
+    return ContainsToken(low, v);
+}
+
+static std::wstring StripVariantDashSuffix(std::wstring s, const wchar_t* const* variants,
+                                           size_t variantCount) {
+    size_t dash = s.rfind(L" - ");
+    while (dash != std::wstring::npos && dash > 1) {
+        std::wstring tail = s.substr(dash + 3);
+        bool hasVariant = false;
+        for (size_t i = 0; i < variantCount; ++i) {
+            if (ContainsVariantToken(tail, variants[i])) {
+                hasVariant = true;
+                break;
+            }
+        }
+        if (!hasVariant) break;
+        s.resize(dash);
+        while (!s.empty() && (s.back() == L' ' || s.back() == L'-')) s.pop_back();
+        dash = s.rfind(L" - ");
+    }
+    return s;
+}
+
+// Penalizes mismatched track variants (e.g. Remix/Reprise/Lofi/Live vs original)
+// so a 2s-closer remix cannot beat the real song with a different intro length.
+static double ComputeTitleMismatchPenalty(std::wstring const& playingTitle,
+                                          std::wstring const& candTitle) {
+    if (candTitle.empty()) return 0.0;
+    std::wstring pLow = ToLowerAscii(playingTitle);
+    std::wstring cLow = ToLowerAscii(candTitle);
+    static const wchar_t* const kVariants[] = {
+        L"remix",        L"reprise",  L"lofi",      L"slowed",    L"reverb",
+        L"sped up",      L"live",     L"acoustic",  L"instrumental", L"karaoke",
+        L"unplugged",    L"cover",    L"mashup",    L"dj",        L"mix",
+        L"edit",         L"redux",    L"flip",      L"bootleg",   L"nightcore",
+        L"8d",
+    };
+    const size_t kVariantCount = sizeof(kVariants) / sizeof(kVariants[0]);
+    double penalty = 0.0;
+    for (size_t i = 0; i < kVariantCount; ++i) {
+        if (ContainsVariantToken(pLow, kVariants[i]) !=
+            ContainsVariantToken(cLow, kVariants[i])) {
+            penalty += 15.0;
+        }
+    }
+    std::wstring pBase = StripVariantDashSuffix(ToLowerAscii(CleanTrackPart(playingTitle)),
+                                                kVariants, kVariantCount);
+    std::wstring cBase = StripVariantDashSuffix(ToLowerAscii(CleanTrackPart(candTitle)),
+                                                kVariants, kVariantCount);
+    if (!pBase.empty() && !cBase.empty() && pBase != cBase) {
+        penalty += 3.0;
+    }
+    return penalty;
+}
+
 static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
                                                 std::wstring const& artist,
                                                 double durSec) {
@@ -806,11 +931,11 @@ static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
     std::string body = HttpGetLrclib(getPath);
     if (g_unloading) return {};
     std::vector<LyricLine> bestSynced;
-    double bestSyncedDiff = 1e9;
+    double bestSyncedScore = 1e9;
     std::vector<LyricLine> bestLatinSynced;
-    double bestLatinDiff = 1e9;
+    double bestLatinScore = 1e9;
     std::vector<LyricLine> bestOobSynced;
-    double bestOobDiff = 1e9;
+    double bestOobScore = 1e9;
     std::vector<LyricLine> bestAnyPlain;
     std::vector<LyricLine> bestLatinPlain;
 
@@ -818,16 +943,19 @@ static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
         auto parsed = ParseLrcText(ExtractJsonField(body, "syncedLyrics"), "");
         if (!parsed.empty()) {
             bool fits = LyricsFitDuration(parsed, durSec);
-            if (fits && (!preferLatin || !HasSubstantialNonLatin(parsed))) {
+            std::wstring getTitle = Utf8ToWide(ExtractJsonField(body, "trackName"));
+            double penalty = ComputeTitleMismatchPenalty(title, getTitle);
+            if (fits && penalty == 0.0 && (!preferLatin || !HasSubstantialNonLatin(parsed))) {
                 return parsed;
             }
             double d = ExtractJsonNumber(body, "duration", 0);
             double diff = (durSec > 10.0) ? ((d > 0.0) ? std::fabs(d - durSec) : 1e6) : 0.0;
+            double score = diff + penalty;
             if (fits) {
-                bestSyncedDiff = diff;
+                bestSyncedScore = score;
                 bestSynced = std::move(parsed);
             } else {
-                bestOobDiff = diff;
+                bestOobScore = score;
                 bestOobSynced = std::move(parsed);
             }
         } else {
@@ -859,25 +987,28 @@ static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
             std::string obj = arr.substr(
                 pos, nextObj == std::string::npos ? std::string::npos : (nextObj - pos));
             std::string sy = ExtractJsonField(obj, "syncedLyrics");
+            std::wstring candTitle = Utf8ToWide(ExtractJsonField(obj, "trackName"));
+            double penalty = ComputeTitleMismatchPenalty(title, candTitle);
             double d = ExtractJsonNumber(obj, "duration", 0);
             double diff = (durSec > 10.0) ? ((d > 0.0) ? std::fabs(d - durSec) : 1e6) : 0.0;
+            double score = diff + penalty;
             if (!sy.empty()) {
                 auto parsed = ParseLrcText(sy, "");
                 if (!parsed.empty()) {
                     bool fits = LyricsFitDuration(parsed, durSec);
                     bool closeEnough = (durSec <= 10.0 || diff <= kMaxLatinDurationDiffSec);
                     if (fits) {
-                        if ((bestOobSynced.empty() || closeEnough) && diff < bestSyncedDiff) {
-                            bestSyncedDiff = diff;
+                        if ((bestOobSynced.empty() || closeEnough) && score < bestSyncedScore) {
+                            bestSyncedScore = score;
                             bestSynced = parsed;
                         }
                         if (preferLatin && closeEnough &&
-                            IsMostlyLatinLyrics(parsed) && diff < bestLatinDiff) {
-                            bestLatinDiff = diff;
+                            IsMostlyLatinLyrics(parsed) && score < bestLatinScore) {
+                            bestLatinScore = score;
                             bestLatinSynced = std::move(parsed);
                         }
-                    } else if (diff < bestOobDiff) {
-                        bestOobDiff = diff;
+                    } else if (score < bestOobScore) {
+                        bestOobScore = score;
                         bestOobSynced = std::move(parsed);
                     }
                 }
@@ -913,8 +1044,111 @@ static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
     return {};
 }
 
-static void RequestLyricsForCurrentTrackIfNeeded() {
-    if (g_unloading || !g_cardOpened) return;
+// Builds a softly Gaussian-blurred, saturation-boosted 32-bit top-down BMP
+// from a 16x16 BGRA buffer so XAML's ImageBrush renders a true multi-color
+// YouTube Ambient Mode halo around the album art with zero extra dependencies.
+static std::vector<uint8_t> BuildBlurredAmbientBmp(const uint8_t* srcBgra, int w, int h) {
+    if (!srcBgra || w <= 0 || h <= 0) return {};
+    size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    std::vector<float> buf(count * 3);
+    std::vector<float> tmp(count * 3);
+    for (size_t i = 0; i < count; ++i) {
+        buf[i * 3 + 0] = static_cast<float>(srcBgra[i * 4 + 0]);
+        buf[i * 3 + 1] = static_cast<float>(srcBgra[i * 4 + 1]);
+        buf[i * 3 + 2] = static_cast<float>(srcBgra[i * 4 + 2]);
+    }
+    for (int pass = 0; pass < 3; ++pass) {
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                float s0 = 0.f, s1 = 0.f, s2 = 0.f;
+                for (int dy = -1; dy <= 1; ++dy) {
+                    int yy = std::clamp(y + dy, 0, h - 1);
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        int xx = std::clamp(x + dx, 0, w - 1);
+                        size_t k = (static_cast<size_t>(yy) * w + xx) * 3;
+                        s0 += buf[k + 0];
+                        s1 += buf[k + 1];
+                        s2 += buf[k + 2];
+                    }
+                }
+                size_t dst = (static_cast<size_t>(y) * w + x) * 3;
+                tmp[dst + 0] = s0 / 9.f;
+                tmp[dst + 1] = s1 / 9.f;
+                tmp[dst + 2] = s2 / 9.f;
+            }
+        }
+        buf.swap(tmp);
+    }
+
+    const uint32_t dataSize = static_cast<uint32_t>(count * 4);
+    const uint32_t fileSize = 54 + dataSize;
+    std::vector<uint8_t> bmp(fileSize, 0);
+    auto put16 = [&](size_t off, uint16_t v) {
+        bmp[off] = static_cast<uint8_t>(v & 0xFF);
+        bmp[off + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+    };
+    auto put32 = [&](size_t off, uint32_t v) {
+        bmp[off] = static_cast<uint8_t>(v & 0xFF);
+        bmp[off + 1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+        bmp[off + 2] = static_cast<uint8_t>((v >> 16) & 0xFF);
+        bmp[off + 3] = static_cast<uint8_t>((v >> 24) & 0xFF);
+    };
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    put32(2, fileSize);
+    put32(10, 54);
+    put32(14, 40);
+    put32(18, static_cast<uint32_t>(w));
+    put32(22, static_cast<uint32_t>(-h)); // negative height = top-down rows
+    put16(26, 1);
+    put16(28, 32);
+    put32(34, dataSize);
+
+    for (size_t i = 0; i < count; ++i) {
+        float b = buf[i * 3 + 0];
+        float g = buf[i * 3 + 1];
+        float r = buf[i * 3 + 2];
+        float lum = 0.0722f * b + 0.7152f * g + 0.2126f * r;
+        const float satBoost = 1.45f;
+        b = std::clamp(lum + (b - lum) * satBoost, 0.f, 255.f);
+        g = std::clamp(lum + (g - lum) * satBoost, 0.f, 255.f);
+        r = std::clamp(lum + (r - lum) * satBoost, 0.f, 255.f);
+        bmp[54 + i * 4 + 0] = static_cast<uint8_t>(std::lround(b));
+        bmp[54 + i * 4 + 1] = static_cast<uint8_t>(std::lround(g));
+        bmp[54 + i * 4 + 2] = static_cast<uint8_t>(std::lround(r));
+        bmp[54 + i * 4 + 3] = 255;
+    }
+    return bmp;
+}
+
+static bool AnyCardOpen() {
+    return g_openCardCount.load() > 0;
+}
+
+static UiState* FindUiOnThread(HWND hw) {
+    std::lock_guard<std::mutex> lk(g_uiMapMutex);
+    if (!g_uis || !hw) return nullptr;
+    auto it = g_uis->find(hw);
+    return it == g_uis->end() ? nullptr : &it->second;
+}
+
+static std::vector<HWND> GetLiveInjectedWnds() {
+    std::vector<HWND> out;
+    std::lock_guard<std::mutex> lk(g_uiMapMutex);
+    if (!g_uis) return out;
+    for (auto const& kv : *g_uis) {
+        if (kv.first && IsWindow(kv.first)) out.push_back(kv.first);
+    }
+    return out;
+}
+
+static bool HasInjectedWnd(HWND hw) {
+    std::lock_guard<std::mutex> lk(g_uiMapMutex);
+    return g_uis && g_uis->find(hw) != g_uis->end();
+}
+
+static void RequestLyricsForCurrentTrackIfNeeded(bool forceOpen = false) {
+    if (g_unloading || (!forceOpen && !AnyCardOpen())) return;
     LyricRequest req;
     bool enqueue = false;
     {
@@ -1011,8 +1245,8 @@ static bool IsReadableMemoryRange(const void* ptr, size_t size) {
     return p >= base && (p - base) + size <= mbi.RegionSize;
 }
 
-static HWND FindCurrentProcessTaskbarWnd() {
-    HWND found = nullptr;
+static std::vector<HWND> FindCurrentProcessTaskbarWnds() {
+    std::vector<HWND> found;
     EnumWindows(
         [](HWND hw, LPARAM lp) -> BOOL {
             DWORD pid = 0;
@@ -1020,9 +1254,9 @@ static HWND FindCurrentProcessTaskbarWnd() {
             if (pid != GetCurrentProcessId()) return TRUE;
             wchar_t cls[64]{};
             GetClassNameW(hw, cls, 64);
-            if (_wcsicmp(cls, L"Shell_TrayWnd") == 0) {
-                *reinterpret_cast<HWND*>(lp) = hw;
-                return FALSE;
+            if (_wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
+                _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
+                reinterpret_cast<std::vector<HWND>*>(lp)->push_back(hw);
             }
             return TRUE;
         },
@@ -1033,23 +1267,34 @@ static HWND FindCurrentProcessTaskbarWnd() {
 static XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
     try {
         if (!hTaskbarWnd) return nullptr;
-        HWND hSw = (HWND)GetPropW(hTaskbarWnd, L"TaskbandHWND");
+        wchar_t clsBuf[64]{};
+        GetClassNameW(hTaskbarWnd, clsBuf, ARRAYSIZE(clsBuf));
+        bool isSecondary = (_wcsicmp(clsBuf, L"Shell_SecondaryTrayWnd") == 0);
+        HWND hSw = isSecondary
+                       ? FindWindowExW(hTaskbarWnd, nullptr, L"WorkerW", nullptr)
+                       : (HWND)GetPropW(hTaskbarWnd, L"TaskbandHWND");
         if (!hSw) return nullptr;
         void* tb = (void*)GetWindowLongPtrW(hSw, 0);
-        if (!tb || !CTaskBand_ITaskListWndSite_vftable || !CTaskBand_GetTaskbarHost_Original) {
+        void* expectedVftable = isSecondary
+                                    ? CSecondaryTaskBand_ITaskListWndSite_vftable
+                                    : CTaskBand_ITaskListWndSite_vftable;
+        auto getTaskbarHost = isSecondary
+                                  ? CSecondaryTaskBand_GetTaskbarHost_Original
+                                  : CTaskBand_GetTaskbarHost_Original;
+        if (!tb || !expectedVftable || !getTaskbarHost) {
             return nullptr;
         }
 
         void* site = tb;
         for (int i = 0;; ++i) {
             if (!IsReadableMemoryRange(site, sizeof(void*))) return nullptr;
-            if (*(void**)site == CTaskBand_ITaskListWndSite_vftable) break;
+            if (*(void**)site == expectedVftable) break;
             if (i == 20) return nullptr;
             site = (void**)site + 1;
         }
 
         void* hostPtr[2]{};
-        CTaskBand_GetTaskbarHost_Original(site, hostPtr);
+        getTaskbarHost(site, hostPtr);
         if (!hostPtr[0]) return nullptr;
 
         size_t taskbarElementIUnknownOffset = 0x10;
@@ -1255,10 +1500,44 @@ static void SendMediaCommand(std::wstring cmd, double seekSec = 0.0, std::wstrin
         NotifySmtcWorker();
         return;
     }
+    if (cmd == L"prev" || cmd == L"next") {
+        bool doSeek = false;
+        double targetSec = 0.0;
+        {
+            std::lock_guard<std::mutex> lk(g_stateMutex);
+            if (!g_media.hasSession) return;
+            bool isPrev = (cmd == L"prev");
+            bool canSkip = isPrev ? g_media.canPrev : g_media.canNext;
+            if (!canSkip) {
+                if (!g_media.canSeek) return;
+                auto now = std::chrono::steady_clock::now();
+                double cur = g_media.posSec;
+                if (g_media.isPlaying && g_media.capturedAt.time_since_epoch().count() > 0) {
+                    cur += std::chrono::duration<double>(now - g_media.capturedAt).count();
+                }
+                double delta = isPrev ? -10.0 : 10.0;
+                targetSec = std::max(0.0, cur + delta);
+                if (g_media.durSec > 0.0 && targetSec > g_media.durSec) targetSec = g_media.durSec;
+                g_optSeekVal = targetSec;
+                g_optSeekAt = now;
+                g_optSeekUntil = now + std::chrono::milliseconds(1500);
+                g_media.posSec = targetSec;
+                g_media.capturedAt = now;
+                doSeek = true;
+            }
+        }
+        if (doSeek) {
+            EnqueueMediaCommand({L"seek", targetSec, false, 0});
+        } else {
+            EnqueueMediaCommand({std::move(cmd), 0.0, false, 0});
+        }
+        return;
+    }
     if (cmd == L"shuffle") {
         bool nextVal = false;
         {
             std::lock_guard<std::mutex> lk(g_stateMutex);
+            if (!g_media.hasSession || !g_media.canShuffle) return;
             bool base = (std::chrono::steady_clock::now() < g_optShuffleUntil)
                             ? g_optShuffleVal
                             : g_media.isShuffling;
@@ -1274,6 +1553,7 @@ static void SendMediaCommand(std::wstring cmd, double seekSec = 0.0, std::wstrin
         int nextMode = 0;
         {
             std::lock_guard<std::mutex> lk(g_stateMutex);
+            if (!g_media.hasSession || !g_media.canRepeat) return;
             int cur = (std::chrono::steady_clock::now() < g_optRepeatUntil)
                           ? g_optRepeatVal
                           : g_media.repeatMode;
@@ -1283,6 +1563,24 @@ static void SendMediaCommand(std::wstring cmd, double seekSec = 0.0, std::wstrin
             g_media.repeatMode = nextMode;
         }
         EnqueueMediaCommand({L"repeat", 0.0, false, nextMode});
+        return;
+    }
+    if (cmd == L"seek") {
+        double clamped = seekSec;
+        {
+            std::lock_guard<std::mutex> lk(g_stateMutex);
+            if (!g_media.hasSession || !g_media.canSeek) return;
+            auto now = std::chrono::steady_clock::now();
+            clamped = (g_media.durSec > 0.0)
+                          ? std::clamp(seekSec, 0.0, g_media.durSec)
+                          : std::max(0.0, seekSec);
+            g_optSeekVal = clamped;
+            g_optSeekAt = now;
+            g_optSeekUntil = now + std::chrono::milliseconds(1500);
+            g_media.posSec = clamped;
+            g_media.capturedAt = now;
+        }
+        EnqueueMediaCommand({L"seek", clamped, false, 0});
         return;
     }
     EnqueueMediaCommand({std::move(cmd), seekSec, false, 0});
@@ -1298,6 +1596,13 @@ static void CommandWorkerLoop() {
             if (g_unloading) break;
             mc = std::move(g_cmdQueue.front());
             g_cmdQueue.pop();
+            // Coalesce consecutive seek commands so only the newest target executes.
+            if (mc.cmd == L"seek") {
+                while (!g_cmdQueue.empty() && g_cmdQueue.front().cmd == L"seek") {
+                    mc = std::move(g_cmdQueue.front());
+                    g_cmdQueue.pop();
+                }
+            }
         }
         try {
             auto mgr = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
@@ -1321,7 +1626,34 @@ static void CommandWorkerLoop() {
             } else if (mc.cmd == L"next") {
                 (void)s.TrySkipNextAsync().get();
             } else if (mc.cmd == L"seek") {
-                (void)s.TryChangePlaybackPositionAsync((int64_t)(mc.seekSec * 10000000.0)).get();
+                auto pb = s.GetPlaybackInfo();
+                if (!pb || !pb.Controls() || !pb.Controls().IsPlaybackPositionEnabled()) {
+                    {
+                        std::lock_guard<std::mutex> lk(g_stateMutex);
+                        g_optSeekUntil = {};
+                    }
+                    Wh_Log(L"Seek(%.2fs) skipped: session reports CanSeek=0", mc.seekSec);
+                    NotifySmtcWorker();
+                    continue;
+                }
+                int64_t relTicks = static_cast<int64_t>(std::llround(mc.seekSec * 10000000.0));
+                int64_t startTicks = 0;
+                if (auto tl = s.GetTimelineProperties()) {
+                    startTicks = tl.StartTime().count();
+                }
+                int64_t absTicks = startTicks + relTicks;
+                bool ok = s.TryChangePlaybackPositionAsync(absTicks).get();
+                if (!ok && absTicks != relTicks) {
+                    ok = s.TryChangePlaybackPositionAsync(relTicks).get();
+                }
+                if (!ok) {
+                    {
+                        std::lock_guard<std::mutex> lk(g_stateMutex);
+                        g_optSeekUntil = {};
+                    }
+                    NotifySmtcWorker();
+                }
+                Wh_Log(L"Seek(%.2fs, abs=%lld) -> %d", mc.seekSec, (long long)absTicks, ok ? 1 : 0);
             }
         } catch (...) {}
     }
@@ -1358,18 +1690,20 @@ static void FetchThumbnailOnWorker(GlobalSystemMediaTransportControlsSession con
         if (!props || !props.Thumbnail()) {
             std::lock_guard<std::mutex> lk(g_stateMutex);
             g_thumbStream = nullptr;
+            g_ambientStream = nullptr;
             g_thumbKey = cacheKey;
             g_thumbCleared = true;
-            g_thumbDirty = true;
+            g_thumbVersion.fetch_add(1);
             return;
         }
         auto stream = props.Thumbnail().OpenReadAsync().get();
         if (!stream || stream.Size() == 0 || stream.Size() > 5 * 1024 * 1024) {
             std::lock_guard<std::mutex> lk(g_stateMutex);
             g_thumbStream = nullptr;
+            g_ambientStream = nullptr;
             g_thumbKey = cacheKey;
             g_thumbCleared = true;
-            g_thumbDirty = true;
+            g_thumbVersion.fetch_add(1);
             return;
         }
         uint32_t sz = static_cast<uint32_t>(stream.Size());
@@ -1378,16 +1712,17 @@ static void FetchThumbnailOnWorker(GlobalSystemMediaTransportControlsSession con
         if (loaded == 0) {
             std::lock_guard<std::mutex> lk(g_stateMutex);
             g_thumbStream = nullptr;
+            g_ambientStream = nullptr;
             g_thumbKey = cacheKey;
             g_thumbCleared = true;
-            g_thumbDirty = true;
+            g_thumbVersion.fetch_add(1);
             return;
         }
         std::vector<uint8_t> buf(loaded);
         reader.ReadBytes(winrt::array_view<uint8_t>(buf));
 
         // Write into an agile InMemoryRandomAccessStream on the worker thread so
-        // the UI thread only has to call BitmapImage::SetSource() synchronously.
+        // UI threads only clone the stream and call BitmapImage::SetSource() synchronously.
         InMemoryRandomAccessStream mem;
         DataWriter writer(mem.GetOutputStreamAt(0));
         writer.WriteBytes(winrt::array_view<uint8_t const>(buf));
@@ -1395,27 +1730,60 @@ static void FetchThumbnailOnWorker(GlobalSystemMediaTransportControlsSession con
         writer.DetachStream();
         mem.Seek(0);
 
+        InMemoryRandomAccessStream ambientMem{nullptr};
+        try {
+            auto decoder = BitmapDecoder::CreateAsync(mem).get();
+            BitmapTransform xform;
+            xform.ScaledWidth(16);
+            xform.ScaledHeight(16);
+            xform.InterpolationMode(BitmapInterpolationMode::Linear);
+            auto pixelData = decoder.GetPixelDataAsync(
+                BitmapPixelFormat::Bgra8,
+                BitmapAlphaMode::Ignore,
+                xform,
+                ExifOrientationMode::RespectExifOrientation,
+                ColorManagementMode::ColorManageToSRgb).get();
+            auto px = pixelData.DetachPixelData();
+            if (px.size() == 16u * 16u * 4u) {
+                auto bmpBytes = BuildBlurredAmbientBmp(px.data(), 16, 16);
+                if (!bmpBytes.empty()) {
+                    InMemoryRandomAccessStream am;
+                    DataWriter aw(am.GetOutputStreamAt(0));
+                    aw.WriteBytes(winrt::array_view<uint8_t const>(bmpBytes));
+                    aw.StoreAsync().get();
+                    aw.DetachStream();
+                    am.Seek(0);
+                    ambientMem = am;
+                }
+            }
+        } catch (...) {}
+        mem.Seek(0);
+
         std::lock_guard<std::mutex> lk(g_stateMutex);
         g_thumbStream = mem;
+        g_ambientStream = ambientMem;
         g_thumbKey = cacheKey;
         g_thumbCleared = false;
-        g_thumbDirty = true;
+        g_thumbVersion.fetch_add(1);
     } catch (...) {}
 }
 
 // ===========================================================================
-// UI Builders & Sync (UI thread only; guarded by g_ui.has_value())
+// UI Builders & Sync (per-taskbar UI thread; looked up safely by HWND)
 // ===========================================================================
-static void RefreshUiOnThread();
+static void RefreshUiOnThread(HWND hw);
 
 static void ApplyThumbnailOnUiThread(UiState& ui) {
-    if (!g_thumbDirty.exchange(false)) return;
+    uint64_t ver = g_thumbVersion.load();
+    if (ui.appliedThumbVersion == ver) return;
     IRandomAccessStream stream{nullptr};
+    IRandomAccessStream ambientStream{nullptr};
     std::wstring key;
     bool cleared = false;
     {
         std::lock_guard<std::mutex> lk(g_stateMutex);
         stream = g_thumbStream;
+        ambientStream = g_ambientStream;
         key = g_thumbKey;
         cleared = g_thumbCleared;
     }
@@ -1426,14 +1794,20 @@ static void ApplyThumbnailOnUiThread(UiState& ui) {
         ui.artFallback.Visibility(Visibility::Visible);
         ui.fArtBorder.Background(BrushARGB(34, 255, 255, 255));
         ui.fArtFallback.Visibility(Visibility::Visible);
+        if (ui.ambientLayer) {
+            ui.ambientLayer.Background(nullptr);
+            ui.ambientLayer.Opacity(0.0);
+        }
         ui.uiThumbKey = key;
+        ui.appliedThumbVersion = ver;
         return;
     }
     try {
-        stream.Seek(0);
+        auto cloned = stream.CloneStream();
+        cloned.Seek(0);
         BitmapImage bmp;
         bmp.DecodePixelWidth(160);
-        bmp.SetSource(stream);
+        bmp.SetSource(cloned);
         ImageBrush b1;
         b1.ImageSource(bmp);
         b1.Stretch(Stretch::UniformToFill);
@@ -1445,7 +1819,40 @@ static void ApplyThumbnailOnUiThread(UiState& ui) {
         ui.artFallback.Visibility(Visibility::Collapsed);
         ui.fArtBorder.Background(b2);
         ui.fArtFallback.Visibility(Visibility::Collapsed);
+        if (ui.ambientLayer) {
+            if (ambientStream) {
+                auto ambClone = ambientStream.CloneStream();
+                ambClone.Seek(0);
+                BitmapImage ambBmp;
+                ambBmp.SetSource(ambClone);
+                ImageBrush ab;
+                ab.ImageSource(ambBmp);
+                ab.Stretch(Stretch::UniformToFill);
+                ui.ambientLayer.Background(ab);
+                try {
+                    ui.ambientLayer.Opacity(0.0);
+                    Storyboard asb;
+                    DoubleAnimation aa;
+                    aa.From(0.0);
+                    aa.To(0.48);
+                    aa.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(420)));
+                    CubicEase ae;
+                    ae.EasingMode(EasingMode::EaseOut);
+                    aa.EasingFunction(ae);
+                    Storyboard::SetTarget(aa, ui.ambientLayer);
+                    Storyboard::SetTargetProperty(aa, L"Opacity");
+                    asb.Children().Append(aa);
+                    asb.Begin();
+                } catch (...) {
+                    ui.ambientLayer.Opacity(0.48);
+                }
+            } else {
+                ui.ambientLayer.Background(nullptr);
+                ui.ambientLayer.Opacity(0.0);
+            }
+        }
         ui.uiThumbKey = key;
+        ui.appliedThumbVersion = ver;
     } catch (...) {}
 }
 
@@ -1470,9 +1877,10 @@ static Button MakeIconButton(const wchar_t* glyph, double glyphSize, double btnS
     return b;
 }
 
-static void SelectTab(int idx) {
-    if (!g_ui) return;
-    auto& ui = *g_ui;
+static void SelectTab(HWND hw, int idx) {
+    UiState* uip = FindUiOnThread(hw);
+    if (!uip) return;
+    auto& ui = *uip;
     ui.activeTab = idx;
     if (!ui.pageNow) return;
     Grid target = (idx == 0 ? ui.pageNow : (idx == 1 ? ui.pageLyr : ui.pageApps));
@@ -1485,7 +1893,10 @@ static void SelectTab(int idx) {
     ui.tabNowBtn.Opacity(idx == 0 ? 1.0 : 0.55);
     ui.tabLyrBtn.Opacity(idx == 1 ? 1.0 : 0.55);
     ui.tabAppsBtn.Opacity(idx == 2 ? 1.0 : 0.55);
-    if (idx == 1) ui.lastLyrHighlight = -1;
+    if (idx == 1) {
+        ui.lastLyrHighlight = -1;
+        ui.lyrNeedsScroll = true;
+    }
     try {
         target.Opacity(0.0);
         Storyboard sb;
@@ -1503,9 +1914,10 @@ static void SelectTab(int idx) {
     } catch (...) {
         target.Opacity(1.0);
     }
+    if (idx == 1 && ui.flyoutOpen) RefreshUiOnThread(hw);
 }
 
-static Button MakeTabButton(const wchar_t* label, int idx, Border& underlineOut) {
+static Button MakeTabButton(HWND hw, const wchar_t* label, int idx, Border& underlineOut) {
     StackPanel sp;
     sp.Orientation(Orientation::Vertical);
     sp.Margin({10, 2, 10, 0});
@@ -1532,13 +1944,13 @@ static Button MakeTabButton(const wchar_t* label, int idx, Border& underlineOut)
     b.Background(BrushARGB(0, 0, 0, 0));
     b.BorderThickness({0, 0, 0, 0});
     b.Padding({0, 0, 0, 0});
-    b.Click([idx](IInspectable const&, RoutedEventArgs const&) {
-        if (!g_unloading) SelectTab(idx);
+    b.Click([hw, idx](IInspectable const&, RoutedEventArgs const&) {
+        if (!g_unloading) SelectTab(hw, idx);
     });
     return b;
 }
 
-static PillVisualState GetRestingPillState() {
+static PillVisualState GetRestingPillState(HWND hw) {
     ModConfig cfg;
     bool hasSession = false;
     bool isPlaying = false;
@@ -1548,13 +1960,15 @@ static PillVisualState GetRestingPillState() {
         hasSession = g_media.hasSession;
         isPlaying = g_media.isPlaying;
     }
-    bool orbExpired = g_ui ? g_ui->orbExpired : false;
+    UiState* uip = FindUiOnThread(hw);
+    bool orbExpired = uip ? uip->orbExpired : false;
     return ComputeRestingPillState(cfg.shrinkWhenNotPlaying, hasSession, isPlaying, orbExpired);
 }
 
-static void TransitionPillState(PillVisualState next) {
-    if (!g_ui || !g_ui->pill || g_unloading) return;
-    auto& ui = *g_ui;
+static void TransitionPillState(HWND hw, PillVisualState next) {
+    UiState* uip = FindUiOnThread(hw);
+    if (!uip || !uip->pill || g_unloading) return;
+    auto& ui = *uip;
     try {
         bool expand = (next == PillVisualState::Expanded);
         bool toOrb = (next == PillVisualState::Orb);
@@ -1706,25 +2120,25 @@ static void ApplyPillPlacement(UiState& ui, const ModConfig& cfg) {
     }
 }
 
-static void OpenPopup(int tabIdx) {
+static void OpenPopup(HWND hw, int tabIdx) {
     try {
-        if (!g_ui || !g_ui->flyout || !g_ui->pill || g_unloading) return;
-        g_cardOpened = true;
-        RequestLyricsForCurrentTrackIfNeeded();
-        SelectTab(tabIdx);
-        if (g_ui->flyoutOpen) return;
+        UiState* uip = FindUiOnThread(hw);
+        if (!uip || !uip->flyout || !uip->pill || g_unloading) return;
+        RequestLyricsForCurrentTrackIfNeeded(true);
+        SelectTab(hw, tabIdx);
+        if (uip->flyoutOpen) return;
         const ModConfig cfg = GetConfig();
-        ApplyPillPlacement(*g_ui, cfg);
+        ApplyPillPlacement(*uip, cfg);
         try {
-            g_ui->flyout.OverlayInputPassThroughElement(g_ui->pill);
+            uip->flyout.OverlayInputPassThroughElement(uip->pill);
         } catch (...) {}
-        double rootW = g_ui->rootGrid ? g_ui->rootGrid.ActualWidth() : 0.0;
+        double rootW = uip->rootGrid ? uip->rootGrid.ActualWidth() : 0.0;
         PillLayout lay = ComputePillLayout(cfg, rootW);
         FlyoutShowOptions opts;
         opts.Placement(lay.popupAlignRight ? FlyoutPlacementMode::TopEdgeAlignedRight
                                            : FlyoutPlacementMode::TopEdgeAlignedLeft);
         opts.ShowMode(FlyoutShowMode::Standard);
-        g_ui->flyout.ShowAt(g_ui->pill, opts);
+        uip->flyout.ShowAt(uip->pill, opts);
     } catch (...) {}
 }
 
@@ -1755,14 +2169,18 @@ static void BuildFlyout(UiState& ui) {
     try {
         ui.flyout.LightDismissOverlayMode(LightDismissOverlayMode::Off);
     } catch (...) {}
-    ui.flyoutOpenedToken = ui.flyout.Opened([](IInspectable const&, IInspectable const&) {
-        if (!g_ui || g_unloading) return;
-        auto& u = *g_ui;
-        u.flyoutOpen = true;
-        g_cardOpened = true;
+    HWND hw = ui.hwnd;
+    ui.flyoutOpenedToken = ui.flyout.Opened([hw](IInspectable const&, IInspectable const&) {
+        UiState* uip = FindUiOnThread(hw);
+        if (!uip || g_unloading) return;
+        auto& u = *uip;
+        if (!u.flyoutOpen) {
+            u.flyoutOpen = true;
+            g_openCardCount.fetch_add(1);
+        }
         RequestLyricsForCurrentTrackIfNeeded();
         if (u.progressTimer && !u.progressTimer.IsEnabled()) u.progressTimer.Start();
-        RefreshUiOnThread();
+        RefreshUiOnThread(hw);
         try {
             if (!u.card || !u.cardTrans) return;
             u.card.Opacity(0.0);
@@ -1812,11 +2230,15 @@ static void BuildFlyout(UiState& ui) {
         }
     });
     ui.hasFlyoutOpenedToken = true;
-    ui.flyoutClosedToken = ui.flyout.Closed([](IInspectable const&, IInspectable const&) {
-        if (!g_ui || g_unloading) return;
-        g_ui->flyoutOpen = false;
-        g_cardOpened = false;
-        if (g_ui->collapseTimer) g_ui->collapseTimer.Start();
+    ui.flyoutClosedToken = ui.flyout.Closed([hw](IInspectable const&, IInspectable const&) {
+        UiState* uip = FindUiOnThread(hw);
+        if (!uip || g_unloading) return;
+        if (uip->flyoutOpen) {
+            uip->flyoutOpen = false;
+            int prev = g_openCardCount.load();
+            while (prev > 0 && !g_openCardCount.compare_exchange_weak(prev, prev - 1)) {}
+        }
+        if (uip->collapseTimer) uip->collapseTimer.Start();
     });
     ui.hasFlyoutClosedToken = true;
 
@@ -1833,7 +2255,7 @@ static void BuildFlyout(UiState& ui) {
                                winrt::box_value(ScrollBarVisibility::Disabled)));
     ui.flyout.FlyoutPresenterStyle(ps);
 
-    // Tall vertical smoked-glass card floating 10px above the taskbar pill
+    // Tall vertical smoked-glass card with a multi-color YouTube Ambient Mode halo
     ui.card = Border();
     ui.cardTrans = CompositeTransform();
     ui.card.RenderTransformOrigin({0.5, 1.0});
@@ -1845,9 +2267,10 @@ static void BuildFlyout(UiState& ui) {
     ui.card.Background(BrushARGB(245, 16, 18, 24));
     ui.card.BorderBrush(MakeGlassRimBrush(92, 50, 28));
     ui.card.BorderThickness({1, 1, 1, 1});
-    ui.card.Padding({22, 16, 22, 18});
+    ui.card.Padding({0, 0, 0, 0});
 
     Grid root;
+    root.Margin({22, 16, 22, 18});
     RowDefinition r0;
     r0.Height(GridLengthHelper::Auto());
     RowDefinition r1;
@@ -1859,9 +2282,9 @@ static void BuildFlyout(UiState& ui) {
     tabs.Orientation(Orientation::Horizontal);
     tabs.HorizontalAlignment(HorizontalAlignment::Center);
     tabs.Margin({0, 0, 0, 14});
-    ui.tabNowBtn = MakeTabButton(L"Now Playing", 0, ui.tabNowLine);
-    ui.tabLyrBtn = MakeTabButton(L"Lyrics", 1, ui.tabLyrLine);
-    ui.tabAppsBtn = MakeTabButton(L"Apps", 2, ui.tabAppsLine);
+    ui.tabNowBtn = MakeTabButton(hw, L"Now Playing", 0, ui.tabNowLine);
+    ui.tabLyrBtn = MakeTabButton(hw, L"Lyrics", 1, ui.tabLyrLine);
+    ui.tabAppsBtn = MakeTabButton(hw, L"Apps", 2, ui.tabAppsLine);
     tabs.Children().Append(ui.tabNowBtn);
     tabs.Children().Append(ui.tabLyrBtn);
     tabs.Children().Append(ui.tabAppsBtn);
@@ -1934,21 +2357,28 @@ static void BuildFlyout(UiState& ui) {
     Grid::SetRow(meta, 1);
     ui.pageNow.Children().Append(meta);
 
-    // Seek slider: handledEventsToo=true is required because Slider handles pointer events internally
-    StackPanel seekStack;
-    seekStack.Margin({0, 0, 0, 10});
+    // Seek slider: wire both handled pointer events and ValueChanged so click, drag, wheel,
+    // and keyboard seeks all work reliably across Windows 11 XAML Slider internals.
+    ui.seekWrap = StackPanel();
+    ui.seekWrap.Margin({0, 0, 0, 10});
+    ui.seekWrap.Background(BrushARGB(0, 0, 0, 0));
     ui.fSeek = Slider();
     ui.fSeek.Minimum(0);
     ui.fSeek.Maximum(100);
     ui.fSeek.Value(0);
+    ui.fSeek.IsThumbToolTipEnabled(false);
     StyleSeekSliderMonochrome(ui.fSeek);
-    auto commitSeek = []() {
-        if (!g_ui || !g_ui->seeking || !g_ui->fSeek) return;
-        g_ui->seeking = false;
-        SendMediaCommand(L"seek", g_ui->fSeek.Value());
+    auto commitSeek = [hw]() {
+        UiState* uip = FindUiOnThread(hw);
+        if (!uip || !uip->seeking || !uip->fSeek) return;
+        uip->seeking = false;
+        double target = uip->fSeek.Value();
+        if (uip->fElapsed) uip->fElapsed.Text(FmtTime(target));
+        SendMediaCommand(L"seek", target);
+        RefreshUiOnThread(hw);
     };
-    auto pressH = PointerEventHandler([](IInspectable const&, PointerRoutedEventArgs const&) {
-        if (g_ui) g_ui->seeking = true;
+    auto pressH = PointerEventHandler([hw](IInspectable const&, PointerRoutedEventArgs const&) {
+        if (UiState* uip = FindUiOnThread(hw)) uip->seeking = true;
     });
     auto releaseH = PointerEventHandler([commitSeek](IInspectable const&, PointerRoutedEventArgs const&) {
         commitSeek();
@@ -1956,17 +2386,29 @@ static void BuildFlyout(UiState& ui) {
     auto lostH = PointerEventHandler([commitSeek](IInspectable const&, PointerRoutedEventArgs const&) {
         commitSeek();
     });
+    auto cancelH = PointerEventHandler([hw](IInspectable const&, PointerRoutedEventArgs const&) {
+        if (UiState* uip = FindUiOnThread(hw)) uip->seeking = false;
+    });
     try {
-        ui.fSeek.AddHandler(UIElement::PointerPressedEvent(), pressH.as<IInspectable>(), true);
-        ui.fSeek.AddHandler(UIElement::PointerReleasedEvent(), releaseH.as<IInspectable>(), true);
-        ui.fSeek.AddHandler(UIElement::PointerCaptureLostEvent(), lostH.as<IInspectable>(), true);
+        ui.fSeek.AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(pressH), true);
+        ui.fSeek.AddHandler(UIElement::PointerReleasedEvent(), winrt::box_value(releaseH), true);
+        ui.fSeek.AddHandler(UIElement::PointerCaptureLostEvent(), winrt::box_value(lostH), true);
+        ui.fSeek.AddHandler(UIElement::PointerCanceledEvent(), winrt::box_value(cancelH), true);
     } catch (...) {
+        Wh_Log(L"Seek slider AddHandler fallback");
         ui.fSeek.PointerPressed(pressH);
         ui.fSeek.PointerReleased(releaseH);
         ui.fSeek.PointerCaptureLost(lostH);
+        ui.fSeek.PointerCanceled(cancelH);
     }
+    ui.fSeek.ValueChanged([hw](IInspectable const&, RangeBaseValueChangedEventArgs const& e) {
+        UiState* uip = FindUiOnThread(hw);
+        if (!uip || !uip->seeking || uip->updatingSeekUi || g_unloading) return;
+        if (uip->fElapsed) uip->fElapsed.Text(FmtTime(e.NewValue()));
+    });
 
     Grid timesRow;
+    timesRow.IsHitTestVisible(false);
     ui.fElapsed = TextBlock();
     ui.fElapsed.Text(L"0:00");
     ui.fElapsed.FontSize(10.5);
@@ -1982,10 +2424,10 @@ static void BuildFlyout(UiState& ui) {
     timesRow.Margin({0, -4, 0, 0});
     timesRow.Children().Append(ui.fElapsed);
     timesRow.Children().Append(ui.fDuration);
-    seekStack.Children().Append(ui.fSeek);
-    seekStack.Children().Append(timesRow);
-    Grid::SetRow(seekStack, 2);
-    ui.pageNow.Children().Append(seekStack);
+    ui.seekWrap.Children().Append(ui.fSeek);
+    ui.seekWrap.Children().Append(timesRow);
+    Grid::SetRow(ui.seekWrap, 2);
+    ui.pageNow.Children().Append(ui.seekWrap);
 
     // Centered transport row with aligned 36x48 shuffle/repeat containers
     StackPanel ctrl;
@@ -1995,10 +2437,11 @@ static void BuildFlyout(UiState& ui) {
     ctrl.Height(52);
     ctrl.Margin({0, 2, 0, 4});
 
-    Grid shufWrap;
-    shufWrap.Width(36);
-    shufWrap.Height(48);
-    shufWrap.VerticalAlignment(VerticalAlignment::Center);
+    ui.shufWrap = Grid();
+    ui.shufWrap.Width(36);
+    ui.shufWrap.Height(48);
+    ui.shufWrap.VerticalAlignment(VerticalAlignment::Center);
+    ui.shufWrap.Background(BrushARGB(0, 0, 0, 0));
     ui.fShuffleBtn = MakeIconButton(L"\uE8B1", 13.5, 32, 240, []() { SendMediaCommand(L"shuffle"); });
     ui.fShuffleBtn.Opacity(0.45);
     ui.fShuffleBtn.HorizontalAlignment(HorizontalAlignment::Center);
@@ -2011,12 +2454,13 @@ static void BuildFlyout(UiState& ui) {
     ui.fShuffleDot.VerticalAlignment(VerticalAlignment::Bottom);
     ui.fShuffleDot.Margin({0, 0, 0, 2});
     ui.fShuffleDot.Visibility(Visibility::Collapsed);
-    shufWrap.Children().Append(ui.fShuffleBtn);
-    shufWrap.Children().Append(ui.fShuffleDot);
+    ui.shufWrap.Children().Append(ui.fShuffleBtn);
+    ui.shufWrap.Children().Append(ui.fShuffleDot);
 
-    auto prevB = MakeIconButton(L"\uE892", 16, 36, 245, []() { SendMediaCommand(L"prev"); });
-    prevB.VerticalAlignment(VerticalAlignment::Center);
-    prevB.Margin({12, 0, 12, 0});
+    ui.fPrevBtn = MakeIconButton(L"\uE892", 16, 36, 245, []() { SendMediaCommand(L"prev"); });
+    ui.fPrevIcon = ui.fPrevBtn.Content().try_as<FontIcon>();
+    ui.fPrevBtn.VerticalAlignment(VerticalAlignment::Center);
+    ui.fPrevBtn.Margin({12, 0, 12, 0});
 
     ui.fPlayIcon = FontIcon();
     ui.fPlayIcon.FontFamily(FontFamily(L"Segoe Fluent Icons"));
@@ -2036,14 +2480,16 @@ static void BuildFlyout(UiState& ui) {
         if (!g_unloading) SendMediaCommand(L"toggle");
     });
 
-    auto nextB = MakeIconButton(L"\uE893", 16, 36, 245, []() { SendMediaCommand(L"next"); });
-    nextB.VerticalAlignment(VerticalAlignment::Center);
-    nextB.Margin({12, 0, 12, 0});
+    ui.fNextBtn = MakeIconButton(L"\uE893", 16, 36, 245, []() { SendMediaCommand(L"next"); });
+    ui.fNextIcon = ui.fNextBtn.Content().try_as<FontIcon>();
+    ui.fNextBtn.VerticalAlignment(VerticalAlignment::Center);
+    ui.fNextBtn.Margin({12, 0, 12, 0});
 
-    Grid repWrap;
-    repWrap.Width(36);
-    repWrap.Height(48);
-    repWrap.VerticalAlignment(VerticalAlignment::Center);
+    ui.repWrap = Grid();
+    ui.repWrap.Width(36);
+    ui.repWrap.Height(48);
+    ui.repWrap.VerticalAlignment(VerticalAlignment::Center);
+    ui.repWrap.Background(BrushARGB(0, 0, 0, 0));
     ui.fRepeatIcon = FontIcon();
     ui.fRepeatIcon.FontFamily(FontFamily(L"Segoe Fluent Icons"));
     ui.fRepeatIcon.Glyph(L"\uE8EE");
@@ -2071,14 +2517,14 @@ static void BuildFlyout(UiState& ui) {
     ui.fRepeatDot.VerticalAlignment(VerticalAlignment::Bottom);
     ui.fRepeatDot.Margin({0, 0, 0, 2});
     ui.fRepeatDot.Visibility(Visibility::Collapsed);
-    repWrap.Children().Append(ui.fRepeatBtn);
-    repWrap.Children().Append(ui.fRepeatDot);
+    ui.repWrap.Children().Append(ui.fRepeatBtn);
+    ui.repWrap.Children().Append(ui.fRepeatDot);
 
-    ctrl.Children().Append(shufWrap);
-    ctrl.Children().Append(prevB);
+    ctrl.Children().Append(ui.shufWrap);
+    ctrl.Children().Append(ui.fPrevBtn);
     ctrl.Children().Append(playB);
-    ctrl.Children().Append(nextB);
-    ctrl.Children().Append(repWrap);
+    ctrl.Children().Append(ui.fNextBtn);
+    ctrl.Children().Append(ui.repWrap);
     Grid::SetRow(ctrl, 3);
     ui.pageNow.Children().Append(ctrl);
 
@@ -2125,14 +2571,43 @@ static void BuildFlyout(UiState& ui) {
     ui.pageApps.Children().Append(appScroll);
     host.Children().Append(ui.pageApps);
 
-    ui.card.Child(root);
+    Grid cardHost;
+    ui.ambientLayer = Border();
+    ui.ambientLayer.CornerRadius({23, 23, 23, 23});
+    ui.ambientLayer.Opacity(0.0);
+    ui.ambientLayer.IsHitTestVisible(false);
+
+    Border ambientVignette;
+    ambientVignette.CornerRadius({23, 23, 23, 23});
+    ambientVignette.IsHitTestVisible(false);
+    LinearGradientBrush vigBrush;
+    vigBrush.StartPoint({0.5f, 0.0f});
+    vigBrush.EndPoint({0.5f, 1.0f});
+    auto addVigStop = [&](uint8_t a, double off) {
+        GradientStop gs;
+        gs.Color(Color{a, 16, 18, 24});
+        gs.Offset(off);
+        vigBrush.GradientStops().Append(gs);
+    };
+    addVigStop(105, 0.0);
+    addVigStop(18, 0.24);
+    addVigStop(220, 0.56);
+    addVigStop(245, 1.0);
+    ambientVignette.Background(vigBrush);
+
+    cardHost.Children().Append(ui.ambientLayer);
+    cardHost.Children().Append(ambientVignette);
+    cardHost.Children().Append(root);
+    ui.card.Child(cardHost);
     ui.flyout.Content(ui.card);
-    SelectTab(0);
+    SelectTab(hw, 0);
 }
 
-static void RefreshUiOnThread() {
-    if (g_unloading || !g_ui || !g_ui->pill) return;
-    auto& ui = *g_ui;
+static void RefreshUiOnThread(HWND hw) {
+    if (g_unloading) return;
+    UiState* uip = FindUiOnThread(hw);
+    if (!uip || !uip->pill) return;
+    auto& ui = *uip;
     ApplyThumbnailOnUiThread(ui);
 
     MediaState m;
@@ -2169,9 +2644,25 @@ static void RefreshUiOnThread() {
     if (elapsed < 0) elapsed = 0;
     if (m.durSec > 0 && elapsed > m.durSec) elapsed = m.durSec;
 
+    std::wstring displayArtist = CleanDisplayArtist(m.artist);
     ui.pillTitle.Text(m.hasSession ? (m.title.empty() ? m.appName : m.title) : L"Nothing playing");
-    ui.pillArtist.Text(m.hasSession ? (m.artist.empty() ? m.appName : m.artist) : L"Ready for media");
+    ui.pillArtist.Text(m.hasSession ? (displayArtist.empty() ? m.appName : displayArtist) : L"Ready for media");
     ui.pillPlayIcon.Glyph(m.isPlaying ? L"\uE769" : L"\uE768");
+
+    auto applySkipButton = [](Button const& btn, FontIcon const& icon, bool hasSession,
+                              bool canSkip, bool canSeek, const wchar_t* skipGlyph,
+                              const wchar_t* fallbackGlyph) {
+        if (!btn) return;
+        bool active = hasSession && (canSkip || canSeek);
+        bool usingFallback = hasSession && !canSkip && canSeek;
+        btn.IsEnabled(active);
+        btn.Opacity(canSkip && hasSession ? 1.0 : (usingFallback ? 0.88 : 0.28));
+        if (icon) icon.Glyph(usingFallback ? fallbackGlyph : skipGlyph);
+    };
+    applySkipButton(ui.pillPrevBtn, ui.pillPrevIcon, m.hasSession, m.canPrev, m.canSeek,
+                    L"\uE892", L"\uEB9E");
+    applySkipButton(ui.pillNextBtn, ui.pillNextIcon, m.hasSession, m.canNext, m.canSeek,
+                    L"\uE893", L"\uEB9D");
 
     if (!m.hasSession) {
         ui.artEllipse.Fill(nullptr);
@@ -2179,6 +2670,10 @@ static void RefreshUiOnThread() {
         ui.artFallback.Visibility(Visibility::Visible);
         ui.fArtBorder.Background(BrushARGB(34, 255, 255, 255));
         ui.fArtFallback.Visibility(Visibility::Visible);
+        if (ui.ambientLayer) {
+            ui.ambientLayer.Background(nullptr);
+            ui.ambientLayer.Opacity(0.0);
+        }
         ui.uiThumbKey.clear();
     }
 
@@ -2195,17 +2690,17 @@ static void RefreshUiOnThread() {
         ui.orbExpired = false;
         if (ui.orbShrinkTimer && ui.orbShrinkTimer.IsEnabled()) ui.orbShrinkTimer.Stop();
         if (!ui.hovered && !ui.flyoutOpen && ui.pillState == PillVisualState::Orb) {
-            TransitionPillState(PillVisualState::Compact);
+            TransitionPillState(hw, PillVisualState::Compact);
         }
     } else if (!m.hasSession) {
         ui.orbExpired = true;
         if (ui.orbShrinkTimer && ui.orbShrinkTimer.IsEnabled()) ui.orbShrinkTimer.Stop();
         if (!ui.hovered && !ui.flyoutOpen && ui.pillState != PillVisualState::Orb) {
-            TransitionPillState(PillVisualState::Orb);
+            TransitionPillState(hw, PillVisualState::Orb);
         }
     } else if (!ui.hovered && !ui.flyoutOpen) {
         if (ui.orbExpired) {
-            if (ui.pillState != PillVisualState::Orb) TransitionPillState(PillVisualState::Orb);
+            if (ui.pillState != PillVisualState::Orb) TransitionPillState(hw, PillVisualState::Orb);
         } else if (ui.orbShrinkTimer && !ui.orbShrinkTimer.IsEnabled()) {
             ui.orbShrinkTimer.Start();
         }
@@ -2217,19 +2712,74 @@ static void RefreshUiOnThread() {
 
     ui.fApp.Text(m.hasSession ? m.appName : L"MEDIA");
     ui.fTitle.Text(m.hasSession ? (m.title.empty() ? m.appName : m.title) : L"Nothing playing");
-    ui.fArtist.Text(m.hasSession ? (m.artist.empty() ? m.appName : m.artist)
+    ui.fArtist.Text(m.hasSession ? (displayArtist.empty() ? m.appName : displayArtist)
                                  : L"Spotify, Apple Music, or browser");
     ui.fPlayIcon.Glyph(m.isPlaying ? L"\uE769" : L"\uE768");
-    ui.fShuffleBtn.Opacity(m.isShuffling ? 1.0 : 0.45);
-    ui.fShuffleDot.Visibility(m.isShuffling ? Visibility::Visible : Visibility::Collapsed);
-    ui.fRepeatBtn.Opacity(m.repeatMode > 0 ? 1.0 : 0.45);
-    ui.fRepeatDot.Visibility(m.repeatMode > 0 ? Visibility::Visible : Visibility::Collapsed);
+    applySkipButton(ui.fPrevBtn, ui.fPrevIcon, m.hasSession, m.canPrev, m.canSeek,
+                    L"\uE892", L"\uEB9E");
+    applySkipButton(ui.fNextBtn, ui.fNextIcon, m.hasSession, m.canNext, m.canSeek,
+                    L"\uE893", L"\uEB9D");
+    bool shufOk = m.hasSession && m.canShuffle;
+    ui.fShuffleBtn.IsEnabled(shufOk);
+    ui.fShuffleBtn.Opacity(shufOk ? (m.isShuffling ? 1.0 : 0.45) : 0.22);
+    ui.fShuffleDot.Visibility((shufOk && m.isShuffling) ? Visibility::Visible : Visibility::Collapsed);
+    bool repOk = m.hasSession && m.canRepeat;
+    ui.fRepeatBtn.IsEnabled(repOk);
+    ui.fRepeatBtn.Opacity(repOk ? (m.repeatMode > 0 ? 1.0 : 0.45) : 0.22);
+    ui.fRepeatDot.Visibility((repOk && m.repeatMode > 0) ? Visibility::Visible : Visibility::Collapsed);
     ui.fRepeatIcon.Glyph(m.repeatMode == 1 ? L"\uE8ED" : L"\uE8EE");
+    bool seekOk = m.hasSession && m.canSeek;
+    ui.fSeek.IsEnabled(seekOk);
+    ui.fSeek.Opacity(seekOk ? 1.0 : 0.40);
+    std::wstring tipKey = (m.hasSession ? m.appName : L"none") + L"|" +
+                          std::to_wstring((int)m.canPrev) + std::to_wstring((int)m.canNext) +
+                          std::to_wstring((int)m.canSeek) + std::to_wstring((int)m.canShuffle) +
+                          std::to_wstring((int)m.canRepeat) + std::to_wstring((int)m.isShuffling) +
+                          std::to_wstring(m.repeatMode);
+    if (tipKey != ui.lastTipKey) {
+        ui.lastTipKey = tipKey;
+        auto setTip = [](DependencyObject const& el, std::wstring const& text) {
+            if (!el) return;
+            try {
+                if (text.empty()) ToolTipService::SetToolTip(el, nullptr);
+                else ToolTipService::SetToolTip(el, winrt::box_value(text));
+            } catch (...) {}
+        };
+        std::wstring prevTip = !m.hasSession ? L"No active media"
+                               : (m.canPrev ? L"Previous"
+                                  : (m.canSeek ? L"Back 10s"
+                                     : (L"Not supported by " + m.appName)));
+        std::wstring nextTip = !m.hasSession ? L"No active media"
+                               : (m.canNext ? L"Next"
+                                  : (m.canSeek ? L"Forward 10s"
+                                     : (L"Not supported by " + m.appName)));
+        std::wstring shufTip = !m.hasSession ? L"No active media"
+                               : (m.canShuffle ? (m.isShuffling ? L"Shuffle: On" : L"Shuffle: Off")
+                                  : (L"Shuffle not supported by " + m.appName + L" via Windows"));
+        std::wstring repTip = !m.hasSession ? L"No active media"
+                              : (m.canRepeat ? (m.repeatMode == 1 ? L"Repeat: One"
+                                                : (m.repeatMode == 2 ? L"Repeat: All" : L"Repeat: Off"))
+                                 : (L"Repeat not supported by " + m.appName + L" via Windows"));
+        std::wstring seekTip = !m.hasSession ? L""
+                               : (m.canSeek ? L""
+                                  : (L"Seeking not supported by " + m.appName + L" via Windows"));
+        setTip(ui.pillPrevBtn, prevTip);
+        setTip(ui.pillNextBtn, nextTip);
+        setTip(ui.fPrevBtn, prevTip);
+        setTip(ui.fNextBtn, nextTip);
+        setTip(ui.shufWrap, shufTip);
+        setTip(ui.repWrap, repTip);
+        setTip(ui.seekWrap, seekTip);
+    }
     if (!ui.seeking) {
         ui.fElapsed.Text(FmtTime(elapsed));
         ui.fDuration.Text(m.durSec > 0 ? FmtTime(m.durSec) : L"--:--");
-        ui.fSeek.Maximum(m.durSec > 0 ? m.durSec : 100.0);
-        ui.fSeek.Value(m.durSec > 0 ? elapsed : 0.0);
+        ui.updatingSeekUi = true;
+        try {
+            ui.fSeek.Maximum(m.durSec > 0 ? m.durSec : 100.0);
+            ui.fSeek.Value(m.durSec > 0 ? elapsed : 0.0);
+        } catch (...) {}
+        ui.updatingSeekUi = false;
     }
 
     if (ui.uiLyricKey != lyrKey || ui.lyrBlocks.size() != lyr.size()) {
@@ -2255,8 +2805,11 @@ static void RefreshUiOnThread() {
             tb.RenderTransform(ct);
             if (ln.timeSec >= 0) {
                 double ts = ln.timeSec;
-                tb.Tapped([ts](IInspectable const&, TappedRoutedEventArgs const&) {
-                    if (!g_unloading) SendMediaCommand(L"seek", ts);
+                tb.Tapped([hw, ts](IInspectable const&, TappedRoutedEventArgs const&) {
+                    if (g_unloading) return;
+                    double target = std::max(0.0, ts - (GetConfig().lyricOffsetMs / 1000.0));
+                    SendMediaCommand(L"seek", target);
+                    RefreshUiOnThread(hw);
                 });
             }
             ui.lyrBlocks.push_back(tb);
@@ -2269,7 +2822,8 @@ static void RefreshUiOnThread() {
 
     int activeIdx = -1;
     std::wstring curLyric;
-    double lyrTime = elapsed + (cfg.lyricOffsetMs / 1000.0);
+    double displayTime = (ui.seeking && ui.fSeek) ? ui.fSeek.Value() : elapsed;
+    double lyrTime = displayTime + (cfg.lyricOffsetMs / 1000.0);
     if (!lyr.empty() && lyr[0].timeSec >= 0) {
         for (int i = 0; i < (int)lyr.size(); ++i) {
             if (lyr[i].timeSec <= lyrTime + 0.15) activeIdx = i;
@@ -2339,12 +2893,19 @@ static void RefreshUiOnThread() {
         animLyric(ui.lastLyrHighlight, false);
         animLyric(activeIdx, true);
         ui.lastLyrHighlight = activeIdx;
+        ui.lyrNeedsScroll = true;
+    }
+    if (ui.lyrNeedsScroll && ui.activeTab == 1 && ui.lyrScroll &&
+        ui.lastLyrHighlight >= 0 && ui.lastLyrHighlight < (int)ui.lyrBlocks.size()) {
         try {
-            if (ui.activeTab == 1 && ui.lyrScroll) {
-                auto pt = ui.lyrBlocks[activeIdx].TransformToVisual(ui.lyrPanel).TransformPoint({0, 0});
-                double vpH = ui.lyrScroll.ViewportHeight();
+            double vpH = ui.lyrScroll.ViewportHeight();
+            if (vpH > 0.0) {
+                auto pt = ui.lyrBlocks[ui.lastLyrHighlight]
+                              .TransformToVisual(ui.lyrPanel)
+                              .TransformPoint({0, 0});
                 double targetY = std::max(0.0, (double)pt.Y - (vpH * 0.36));
                 ui.lyrScroll.ChangeView(nullptr, targetY, nullptr, false);
+                ui.lyrNeedsScroll = false;
             }
         } catch (...) {}
     }
@@ -2383,8 +2944,9 @@ static void RefreshUiOnThread() {
                 t1.FontWeight(FontWeights::SemiBold());
                 t1.TextTrimming(TextTrimming::CharacterEllipsis);
 
+                std::wstring dispArt = CleanDisplayArtist(s.artist);
                 TextBlock t2;
-                t2.Text(s.appName + (s.artist.empty() ? L"" : (L" · " + s.artist)) +
+                t2.Text(s.appName + (dispArt.empty() ? L"" : (L" · " + dispArt)) +
                         (s.isPlaying ? L"  • Playing" : L""));
                 t2.Foreground(BrushARGB(160, 255, 255, 255));
                 t2.FontSize(10.5);
@@ -2403,7 +2965,7 @@ static void RefreshUiOnThread() {
     }
 }
 
-static void RemoveFromTaskbar();
+static void RemoveFromTaskbar(HWND hTaskbarWnd);
 
 static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
     try {
@@ -2416,17 +2978,26 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         auto rootFe = xamlRoot.Content().try_as<FrameworkElement>();
         auto grid = FindTaskbarRootGrid(rootFe);
         if (!grid) {
-            Wh_Log(L"FindTaskbarRootGrid returned null");
+            Wh_Log(L"FindTaskbarRootGrid returned null (hwnd=%p)", hTaskbarWnd);
             return false;
         }
         const ModConfig cfg = GetConfig();
-        Wh_Log(L"Found RootGrid, injecting pill (width=%d)", cfg.pillWidth);
+        Wh_Log(L"Found RootGrid (hwnd=%p), injecting pill (width=%d)", hTaskbarWnd, cfg.pillWidth);
 
-        if (g_ui && g_ui->pill && g_ui->rootGrid == grid) return true;
-        if (g_ui) RemoveFromTaskbar();
+        if (UiState* existing = FindUiOnThread(hTaskbarWnd)) {
+            if (existing->pill && existing->rootGrid == grid) return true;
+            RemoveFromTaskbar(hTaskbarWnd);
+        }
 
-        g_ui.emplace();
-        auto& ui = *g_ui;
+        UiState* uip = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(g_uiMapMutex);
+            if (!g_uis) g_uis.emplace();
+            auto res = g_uis->emplace(hTaskbarWnd, UiState{});
+            uip = &res.first->second;
+            uip->hwnd = hTaskbarWnd;
+        }
+        auto& ui = *uip;
         ui.rootGrid = grid;
         BuildFlyout(ui);
 
@@ -2460,36 +3031,39 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
 
         ui.collapseTimer = DispatcherTimer();
         ui.collapseTimer.Interval(std::chrono::milliseconds(260));
-        ui.collapseTimer.Tick([](IInspectable const&, IInspectable const&) {
-            if (!g_ui || g_unloading) return;
-            g_ui->collapseTimer.Stop();
-            if (!g_ui->flyoutOpen && g_ui->hovered) {
-                TransitionPillState(GetRestingPillState());
-                RefreshUiOnThread();
+        ui.collapseTimer.Tick([hTaskbarWnd](IInspectable const&, IInspectable const&) {
+            UiState* uip = FindUiOnThread(hTaskbarWnd);
+            if (!uip || g_unloading) return;
+            uip->collapseTimer.Stop();
+            if (!uip->flyoutOpen && uip->hovered) {
+                TransitionPillState(hTaskbarWnd, GetRestingPillState(hTaskbarWnd));
+                RefreshUiOnThread(hTaskbarWnd);
             }
         });
         ui.hideIconsTimer = DispatcherTimer();
         ui.hideIconsTimer.Interval(std::chrono::milliseconds(120));
-        ui.hideIconsTimer.Tick([](IInspectable const&, IInspectable const&) {
-            if (!g_ui || g_unloading) return;
-            g_ui->hideIconsTimer.Stop();
-            if (!g_ui->hovered && !g_ui->flyoutOpen) {
-                if (g_ui->leftControls) g_ui->leftControls.Visibility(Visibility::Collapsed);
-                if (g_ui->rightControls) g_ui->rightControls.Visibility(Visibility::Collapsed);
-                if (g_ui->moreBtn) g_ui->moreBtn.Visibility(Visibility::Collapsed);
-                if (g_ui->pillState == PillVisualState::Orb) {
-                    if (g_ui->pillTextPanel) g_ui->pillTextPanel.Visibility(Visibility::Collapsed);
-                    if (g_ui->artHost) g_ui->artHost.Margin({0, 0, 0, 0});
-                    if (g_ui->pill) g_ui->pill.Padding({4, 0, 4, 0});
+        ui.hideIconsTimer.Tick([hTaskbarWnd](IInspectable const&, IInspectable const&) {
+            UiState* uip = FindUiOnThread(hTaskbarWnd);
+            if (!uip || g_unloading) return;
+            uip->hideIconsTimer.Stop();
+            if (!uip->hovered && !uip->flyoutOpen) {
+                if (uip->leftControls) uip->leftControls.Visibility(Visibility::Collapsed);
+                if (uip->rightControls) uip->rightControls.Visibility(Visibility::Collapsed);
+                if (uip->moreBtn) uip->moreBtn.Visibility(Visibility::Collapsed);
+                if (uip->pillState == PillVisualState::Orb) {
+                    if (uip->pillTextPanel) uip->pillTextPanel.Visibility(Visibility::Collapsed);
+                    if (uip->artHost) uip->artHost.Margin({0, 0, 0, 0});
+                    if (uip->pill) uip->pill.Padding({4, 0, 4, 0});
                 }
             }
         });
         ui.orbShrinkTimer = DispatcherTimer();
         ui.orbShrinkTimer.Interval(std::chrono::milliseconds(kOrbPauseDelayMs));
-        ui.orbShrinkTimer.Tick([](IInspectable const&, IInspectable const&) {
-            if (!g_ui || g_unloading) return;
-            g_ui->orbShrinkTimer.Stop();
-            if (g_ui->hovered || g_ui->flyoutOpen) return;
+        ui.orbShrinkTimer.Tick([hTaskbarWnd](IInspectable const&, IInspectable const&) {
+            UiState* uip = FindUiOnThread(hTaskbarWnd);
+            if (!uip || g_unloading) return;
+            uip->orbShrinkTimer.Stop();
+            if (uip->hovered || uip->flyoutOpen) return;
             ModConfig c;
             bool playing = false;
             {
@@ -2498,28 +3072,30 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
                 playing = g_media.hasSession && g_media.isPlaying;
             }
             if (c.shrinkWhenNotPlaying && !playing) {
-                g_ui->orbExpired = true;
-                TransitionPillState(PillVisualState::Orb);
+                uip->orbExpired = true;
+                TransitionPillState(hTaskbarWnd, PillVisualState::Orb);
             }
         });
         ui.progressTimer = DispatcherTimer();
         ui.progressTimer.Interval(std::chrono::milliseconds(250));
-        ui.progressTimer.Tick([](IInspectable const&, IInspectable const&) {
+        ui.progressTimer.Tick([hTaskbarWnd](IInspectable const&, IInspectable const&) {
             try {
-                if (!g_unloading && g_injected) RefreshUiOnThread();
+                if (!g_unloading && FindUiOnThread(hTaskbarWnd)) RefreshUiOnThread(hTaskbarWnd);
             } catch (...) {}
         });
 
-        ui.pill.PointerEntered([](IInspectable const&, PointerRoutedEventArgs const&) {
-            if (!g_ui || g_unloading) return;
-            if (g_ui->collapseTimer) g_ui->collapseTimer.Stop();
-            if (g_ui->hideIconsTimer) g_ui->hideIconsTimer.Stop();
-            if (g_ui->orbShrinkTimer) g_ui->orbShrinkTimer.Stop();
-            if (!g_ui->hovered) TransitionPillState(PillVisualState::Expanded);
+        ui.pill.PointerEntered([hTaskbarWnd](IInspectable const&, PointerRoutedEventArgs const&) {
+            UiState* uip = FindUiOnThread(hTaskbarWnd);
+            if (!uip || g_unloading) return;
+            if (uip->collapseTimer) uip->collapseTimer.Stop();
+            if (uip->hideIconsTimer) uip->hideIconsTimer.Stop();
+            if (uip->orbShrinkTimer) uip->orbShrinkTimer.Stop();
+            if (!uip->hovered) TransitionPillState(hTaskbarWnd, PillVisualState::Expanded);
         });
-        ui.pill.PointerExited([](IInspectable const&, PointerRoutedEventArgs const&) {
-            if (!g_ui || g_unloading) return;
-            if (!g_ui->flyoutOpen && g_ui->collapseTimer) g_ui->collapseTimer.Start();
+        ui.pill.PointerExited([hTaskbarWnd](IInspectable const&, PointerRoutedEventArgs const&) {
+            UiState* uip = FindUiOnThread(hTaskbarWnd);
+            if (!uip || g_unloading) return;
+            if (!uip->flyoutOpen && uip->collapseTimer) uip->collapseTimer.Start();
         });
 
         Grid row;
@@ -2545,8 +3121,9 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         ui.leftTrans.TranslateX(-8.0);
         ui.leftControls.RenderTransform(ui.leftTrans);
         ui.leftControls.Visibility(Visibility::Collapsed);
-        ui.leftControls.Children().Append(
-            MakeIconButton(L"\uE892", 11, 22, 220, []() { SendMediaCommand(L"prev"); }));
+        ui.pillPrevBtn = MakeIconButton(L"\uE892", 11, 22, 220, []() { SendMediaCommand(L"prev"); });
+        ui.pillPrevIcon = ui.pillPrevBtn.Content().try_as<FontIcon>();
+        ui.leftControls.Children().Append(ui.pillPrevBtn);
         ui.pillPlayIcon = FontIcon();
         ui.pillPlayIcon.FontFamily(FontFamily(L"Segoe Fluent Icons"));
         ui.pillPlayIcon.Glyph(L"\uE768");
@@ -2564,16 +3141,17 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
             if (!g_unloading) SendMediaCommand(L"toggle");
         });
         ui.leftControls.Children().Append(playBtn);
-        ui.leftControls.Children().Append(
-            MakeIconButton(L"\uE893", 11, 22, 220, []() { SendMediaCommand(L"next"); }));
+        ui.pillNextBtn = MakeIconButton(L"\uE893", 11, 22, 220, []() { SendMediaCommand(L"next"); });
+        ui.pillNextIcon = ui.pillNextBtn.Content().try_as<FontIcon>();
+        ui.leftControls.Children().Append(ui.pillNextBtn);
         Grid::SetColumn(ui.leftControls, 0);
         row.Children().Append(ui.leftControls);
 
         Grid midGrid;
         midGrid.Background(BrushARGB(0, 0, 0, 0));
         midGrid.VerticalAlignment(VerticalAlignment::Stretch);
-        midGrid.Tapped([](IInspectable const&, TappedRoutedEventArgs const&) {
-            if (!g_unloading) OpenPopup(0);
+        midGrid.Tapped([hTaskbarWnd](IInspectable const&, TappedRoutedEventArgs const&) {
+            if (!g_unloading) OpenPopup(hTaskbarWnd, 0);
         });
         ColumnDefinition mc0;
         mc0.Width(GridLengthHelper::Auto());
@@ -2653,7 +3231,9 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         Grid::SetColumn(midGrid, 1);
         row.Children().Append(midGrid);
 
-        ui.moreBtn = MakeIconButton(L"\uE712", 10.5, 20, 200, []() { OpenPopup(0); });
+        ui.moreBtn = MakeIconButton(L"\uE712", 10.5, 20, 200, [hTaskbarWnd]() {
+            OpenPopup(hTaskbarWnd, 0);
+        });
         ui.moreBtn.Opacity(0.0);
         ui.moreBtn.VerticalAlignment(VerticalAlignment::Center);
         ui.moreBtn.Visibility(Visibility::Collapsed);
@@ -2670,9 +3250,9 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         ui.rightControls.RenderTransform(ui.rightTrans);
         ui.rightControls.Visibility(Visibility::Collapsed);
         ui.rightControls.Children().Append(
-            MakeIconButton(L"\uE8BD", 11, 22, 215, []() { OpenPopup(1); }));
+            MakeIconButton(L"\uE8BD", 11, 22, 215, [hTaskbarWnd]() { OpenPopup(hTaskbarWnd, 1); }));
         ui.rightControls.Children().Append(
-            MakeIconButton(L"\uE8FD", 11, 22, 215, []() { OpenPopup(2); }));
+            MakeIconButton(L"\uE8FD", 11, 22, 215, [hTaskbarWnd]() { OpenPopup(hTaskbarWnd, 2); }));
         Grid::SetColumn(ui.rightControls, 3);
         row.Children().Append(ui.rightControls);
 
@@ -2683,30 +3263,46 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         Canvas::SetZIndex(ui.pill, 10);
         grid.Children().Append(ui.pill);
         ui.rootGridSizeChangedToken = grid.SizeChanged(
-            [](IInspectable const&, SizeChangedEventArgs const&) {
-                if (!g_ui || !g_ui->pill || g_unloading) return;
-                ApplyPillPlacement(*g_ui, GetConfig());
+            [hTaskbarWnd](IInspectable const&, SizeChangedEventArgs const&) {
+                UiState* uip = FindUiOnThread(hTaskbarWnd);
+                if (!uip || !uip->pill || g_unloading) return;
+                ApplyPillPlacement(*uip, GetConfig());
             });
         ui.hasRootGridSizeToken = true;
-        g_injected = true;
-        RefreshUiOnThread();
-        Wh_Log(L"Pill injected cleanly");
+        RefreshUiOnThread(hTaskbarWnd);
+        Wh_Log(L"Pill injected cleanly (hwnd=%p)", hTaskbarWnd);
         return true;
     } catch (winrt::hresult_error const& ex) {
         Wh_Log(L"Inject hresult_error 0x%08X: %s", ex.code().value, ex.message().c_str());
-        RemoveFromTaskbar();
+        RemoveFromTaskbar(hTaskbarWnd);
         return false;
     } catch (...) {
         Wh_Log(L"Inject unknown exception");
-        RemoveFromTaskbar();
+        RemoveFromTaskbar(hTaskbarWnd);
         return false;
     }
 }
 
-static void RemoveFromTaskbar() {
-    if (g_ui) {
+static void RemoveFromTaskbar(HWND hTaskbarWnd) {
+    std::optional<UiState> doomed;
+    {
+        std::lock_guard<std::mutex> lk(g_uiMapMutex);
+        if (g_uis) {
+            auto it = g_uis->find(hTaskbarWnd);
+            if (it != g_uis->end()) {
+                doomed.emplace(std::move(it->second));
+                g_uis->erase(it);
+            }
+        }
+    }
+    if (doomed) {
         try {
-            auto& ui = *g_ui;
+            auto& ui = *doomed;
+            if (ui.flyoutOpen) {
+                ui.flyoutOpen = false;
+                int prev = g_openCardCount.load();
+                while (prev > 0 && !g_openCardCount.compare_exchange_weak(prev, prev - 1)) {}
+            }
             if (ui.collapseTimer) ui.collapseTimer.Stop();
             if (ui.hideIconsTimer) ui.hideIconsTimer.Stop();
             if (ui.orbShrinkTimer) ui.orbShrinkTimer.Stop();
@@ -2737,10 +3333,8 @@ static void RemoveFromTaskbar() {
                 }
             }
         } catch (...) {}
-        g_ui.reset();
+        doomed.reset();
     }
-    g_injected = false;
-    g_cardOpened = false;
 }
 
 // ===========================================================================
@@ -2784,23 +3378,24 @@ static void WorkerLoop() {
 
     while (!g_unloading) {
         try {
-            HWND hw = g_taskbarWnd.load();
-            if (!hw || !IsWindow(hw)) {
-                hw = FindCurrentProcessTaskbarWnd();
-                g_taskbarWnd.store(hw);
+            bool needReinject = g_reinjectRequested.exchange(false);
+            auto allTaskbars = FindCurrentProcessTaskbarWnds();
+            for (HWND hw : allTaskbars) {
+                if (g_unloading) break;
+                if (!hw || !IsWindow(hw)) continue;
+                if (needReinject || !HasInjectedWnd(hw)) {
+                    RunFromWindowThread(
+                        hw,
+                        [](void* p) {
+                            HWND w = reinterpret_cast<HWND>(p);
+                            if (!g_unloading) InjectIntoTaskbar(w);
+                        },
+                        hw);
+                }
             }
 
-            if (hw && !g_injected) {
-                RunFromWindowThread(
-                    hw,
-                    [](void* p) {
-                        HWND w = reinterpret_cast<HWND>(p);
-                        if (!g_unloading) InjectIntoTaskbar(w);
-                    },
-                    hw);
-            }
-
-            if (!g_injected) {
+            auto liveWnds = GetLiveInjectedWnds();
+            if (liveWnds.empty()) {
                 std::unique_lock<std::mutex> lk(g_smtcMutex);
                 g_smtcCv.wait_for(lk, std::chrono::seconds(1), []() {
                     return g_unloading || g_smtcDirty;
@@ -2885,13 +3480,23 @@ static void WorkerLoop() {
                                                   ? 1
                                                   : (rm == MediaPlaybackAutoRepeatMode::List ? 2 : 0);
                         }
+                        if (auto ctrls = pb.Controls()) {
+                            next.canPrev = ctrls.IsPreviousEnabled();
+                            next.canNext = ctrls.IsNextEnabled();
+                            next.canSeek = ctrls.IsPlaybackPositionEnabled();
+                            next.canShuffle = ctrls.IsShuffleEnabled();
+                            next.canRepeat = ctrls.IsRepeatEnabled();
+                        }
                     }
                     auto tl = chosen.GetTimelineProperties();
                     if (tl) {
                         auto dur = tl.EndTime() > tl.StartTime()
                                        ? (tl.EndTime() - tl.StartTime())
                                        : tl.EndTime();
-                        double basePos = std::chrono::duration<double>(tl.Position()).count();
+                        auto relPos = tl.Position() > tl.StartTime()
+                                          ? (tl.Position() - tl.StartTime())
+                                          : tl.Position();
+                        double basePos = std::chrono::duration<double>(relPos).count();
                         double ageSec = 0.0;
                         auto lastUpd = tl.LastUpdatedTime();
                         if (next.isPlaying && lastUpd.time_since_epoch().count() > 0) {
@@ -2917,6 +3522,20 @@ static void WorkerLoop() {
                 auto now = std::chrono::steady_clock::now();
                 if (now < g_optShuffleUntil) next.isShuffling = g_optShuffleVal;
                 if (now < g_optRepeatUntil) next.repeatMode = g_optRepeatVal;
+                if (now < g_optSeekUntil) {
+                    double adv = next.isPlaying
+                                     ? std::chrono::duration<double>(now - g_optSeekAt).count()
+                                     : 0.0;
+                    double expected = g_optSeekVal + std::max(0.0, adv);
+                    if (std::fabs(next.posSec - expected) < 3.0) {
+                        g_optSeekUntil = {};
+                    } else {
+                        next.posSec = (next.durSec > 0.0)
+                                          ? std::clamp(expected, 0.0, next.durSec)
+                                          : expected;
+                        next.capturedAt = now;
+                    }
+                }
                 bool trackChanged = (next.title + L"|" + next.artist) !=
                                     (g_media.title + L"|" + g_media.artist);
                 g_media = next;
@@ -2925,6 +3544,7 @@ static void WorkerLoop() {
                     needThumb = true;
                 }
                 if (trackChanged) {
+                    g_optSeekUntil = {};
                     g_lastLyricKey.clear();
                     g_loadedLyricKey.clear();
                     g_lyrics.clear();
@@ -2936,14 +3556,19 @@ static void WorkerLoop() {
             if (needThumb && chosen) {
                 FetchThumbnailOnWorker(chosen, next.cacheKey);
             }
-            if (g_cardOpened) {
+            if (AnyCardOpen()) {
                 RequestLyricsForCurrentTrackIfNeeded();
             }
 
-            if (g_injected && !g_unloading) {
-                HWND curHw = g_taskbarWnd.load();
-                if (curHw && IsWindow(curHw)) {
-                    RunFromWindowThread(curHw, [](void*) { RefreshUiOnThread(); }, nullptr);
+            if (!g_unloading) {
+                for (HWND curHw : GetLiveInjectedWnds()) {
+                    if (g_unloading) break;
+                    if (curHw && IsWindow(curHw)) {
+                        RunFromWindowThread(
+                            curHw,
+                            [](void* p) { RefreshUiOnThread(reinterpret_cast<HWND>(p)); },
+                            curHw);
+                    }
                 }
             }
         } catch (...) {}
@@ -2951,7 +3576,7 @@ static void WorkerLoop() {
         if (g_unloading) break;
 
         std::unique_lock<std::mutex> lk(g_smtcMutex);
-        if (!g_injected) {
+        if (GetLiveInjectedWnds().empty()) {
             // While waiting for Taskbar.TaskbarFrame at startup, retry every 1s.
             g_smtcCv.wait_for(lk, std::chrono::seconds(1), []() {
                 return g_unloading || g_smtcDirty;
@@ -2974,8 +3599,7 @@ static void WorkerLoop() {
 static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
     TrayUI_StartTaskbar_Original(pThis);
     if (g_unloading) return;
-    RemoveFromTaskbar();
-    g_taskbarWnd.store(FindCurrentProcessTaskbarWnd());
+    g_reinjectRequested.store(true);
     NotifySmtcWorker();
 }
 
@@ -2985,6 +3609,8 @@ static bool HookTaskbarDll() {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &CTaskBand_ITaskListWndSite_vftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, &CTaskBand_GetTaskbarHost_Original},
+        {{LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"}, &CSecondaryTaskBand_ITaskListWndSite_vftable, nullptr, true},
+        {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"}, &CSecondaryTaskBand_GetTaskbarHost_Original, nullptr, true},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &TaskbarHost_FrameHeight_Original},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &Std_Ref_Decref_Original},
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"}, &TrayUI_StartTaskbar_Original, TrayUI_StartTaskbar_Hook},
@@ -3005,15 +3631,12 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    g_taskbarWnd.store(FindCurrentProcessTaskbarWnd());
     if (!g_workersStarted.exchange(true)) {
         g_worker.emplace(WorkerLoop);
         g_cmdWorker.emplace(CommandWorkerLoop);
         g_lyricWorker.emplace(LyricWorkerLoop);
     }
 }
-
-static std::atomic<bool> g_prevFlyoutHideNeeded{false};
 
 void Wh_ModSettingsChanged() {
     const ModConfig prevCfg = GetConfig();
@@ -3029,25 +3652,31 @@ void Wh_ModSettingsChanged() {
             g_lyricStatus = nowCfg.enableLyrics ? L"Open popup to load lyrics"
                                                 : L"Lyrics disabled in settings";
         }
-        if (nowCfg.enableLyrics && g_cardOpened) {
+        if (nowCfg.enableLyrics && AnyCardOpen()) {
             RequestLyricsForCurrentTrackIfNeeded();
         }
     }
     bool moved = (prevCfg.position != nowCfg.position) ||
                  (std::abs(prevCfg.leftMargin - nowCfg.leftMargin) > 20);
-    if (moved) g_prevFlyoutHideNeeded.store(true);
-    HWND hw = g_taskbarWnd.load();
-    if (g_injected && hw && IsWindow(hw) && !g_unloading) {
+    if (g_unloading) return;
+    struct SettingsApplyCtx {
+        HWND hw;
+        bool hideFlyout;
+    };
+    for (HWND hw : GetLiveInjectedWnds()) {
+        SettingsApplyCtx ctx{hw, moved};
         RunFromWindowThread(
             hw,
-            [](void*) {
-                if (!g_ui || !g_ui->pill) return;
-                auto& ui = *g_ui;
-                if (g_prevFlyoutHideNeeded.exchange(false) && ui.flyoutOpen && ui.flyout) {
+            [](void* p) {
+                auto* ctx = reinterpret_cast<SettingsApplyCtx*>(p);
+                UiState* uip = FindUiOnThread(ctx->hw);
+                if (!uip || !uip->pill) return;
+                auto& ui = *uip;
+                if (ctx->hideFlyout && ui.flyoutOpen && ui.flyout) {
                     try {
-                    ui.flyout.OverlayInputPassThroughElement(nullptr);
-                } catch (...) {}
-                ui.flyout.Hide();
+                        ui.flyout.OverlayInputPassThroughElement(nullptr);
+                    } catch (...) {}
+                    ui.flyout.Hide();
                 }
                 if (ui.expandSb) {
                     ui.expandSb.Stop();
@@ -3083,9 +3712,9 @@ void Wh_ModSettingsChanged() {
                                             : (double)cfg.collapsedWidth);
                 ui.pill.Width(targetW);
                 ApplyPillPlacement(ui, cfg);
-                RefreshUiOnThread();
+                RefreshUiOnThread(ctx->hw);
             },
-            nullptr);
+            &ctx);
     }
 }
 
@@ -3108,11 +3737,14 @@ void Wh_ModUninit() {
         if (g_lyricWorker && g_lyricWorker->joinable()) g_lyricWorker->join();
         g_lyricWorker.reset();
 
-        HWND hw = g_taskbarWnd.load();
-        if (hw && IsWindow(hw)) {
-            RunFromWindowThread(hw, [](void*) { RemoveFromTaskbar(); }, nullptr);
+        for (HWND hw : GetLiveInjectedWnds()) {
+            RunFromWindowThread(
+                hw,
+                [](void* p) { RemoveFromTaskbar(reinterpret_cast<HWND>(p)); },
+                hw);
         }
-        // Release agile stream after workers have joined so it never leaks or tears down on exit.
+        // Release agile streams after workers have joined so they never leak or tear down on exit.
         g_thumbStream = nullptr;
+        g_ambientStream = nullptr;
     } catch (...) {}
 }
