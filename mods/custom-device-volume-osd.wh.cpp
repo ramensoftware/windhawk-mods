@@ -3,7 +3,8 @@
 // @name            Custom Audio Device Volume OSD
 // @description     Shows a custom OSD for a selected audio output device and can hide Windows 11's volume popup.
 // @version         1.8
-// @author          Razrim
+// @author          Mirza
+// @github          https://github.com/Razrim
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -luser32 -limm32 -lshcore
@@ -25,7 +26,7 @@ Shows a volume OSD for a specific audio output device (useful with Voicemeeter o
 3. Alternatively, enable mod logging in Windhawk and check the **Output** log (`Audio endpoint [...]`) to see the exact names Windows detects.
 
 ### Credits & License Note
-- Windows 11 volume OSD suppression hook logic is adapted from **On-Screen Indicator Position** by mario0318 (GPL-3.0).[cite: 2]
+- Windows 11 volume OSD suppression hook logic is adapted from **On-Screen Indicator Position** by mario0318 (GPL-3.0).
 */
 // ==/WindhawkModReadme==
 
@@ -130,7 +131,8 @@ bool InitWin11VolumeHideHook() {
         return false;
     }
 
-    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+    // Windows.Internal.HardwareConfirmator.dll
+    WindhawkUtils::SYMBOL_HOOK windowsInternalHardwareConfirmatorDllHooks[] = {
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Windows::Internal::HardwareConfirmator::implementation::HardwareConfirmatorHost,struct winrt::Windows::Internal::HardwareConfirmator::IHardwareConfirmatorHost>::ShowVolume(int))"},
             &ShowVolumeThunk_Original,
@@ -145,7 +147,7 @@ bool InitWin11VolumeHideHook() {
         },
     };
 
-    if (!HookSymbols(g_hardwareConfirmatorModule, symbolHooks, ARRAYSIZE(symbolHooks))) {
+    if (!HookSymbols(g_hardwareConfirmatorModule, windowsInternalHardwareConfirmatorDllHooks, ARRAYSIZE(windowsInternalHardwareConfirmatorDllHooks))) {
         Wh_Log(L"Failed to hook ShowVolume symbols");
         return false;
     }
