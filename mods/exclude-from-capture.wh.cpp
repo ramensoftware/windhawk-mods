@@ -65,10 +65,6 @@ struct {
 
 void SetTaskbarIconVisible(HWND hWnd, bool visible)
 {
-    if (!g_settings.hideTaskbarIcon) {
-        return;
-    }
-
     HRESULT hrCoInit = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
     ITaskbarList* pTaskbarList = nullptr;
@@ -95,6 +91,18 @@ void SetTaskbarIconVisible(HWND hWnd, bool visible)
     }
 }
 
+bool ShouldHideTaskbarIcon(HWND hWnd)
+{
+    LONG_PTR styleEx = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+
+    if (styleEx & WS_EX_TOOLWINDOW)
+        return false;
+
+    HWND hOwner = GetWindow(hWnd, GW_OWNER);
+
+    return !hOwner || (styleEx & WS_EX_APPWINDOW);
+}
+
 LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR dwRefData)
 {
     // force normal cursor through window message
@@ -105,8 +113,16 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
     }
 
     // rehide taskbar icon whenever the window is shown
-    if (uMsg == WM_SHOWWINDOW && wParam == TRUE) {
+    if (uMsg == WM_SHOWWINDOW && wParam == TRUE &&
+        g_settings.hideTaskbarIcon && ShouldHideTaskbarIcon(hWnd))
+    {
         SetTaskbarIconVisible(hWnd, false);
+
+        std::lock_guard<std::mutex> lock(g_windowsMutex);
+
+        auto it = g_excludedWindows.find(hWnd);
+        if (it != g_excludedWindows.end())
+            it->second.taskbarIconHidden = true;
     }
 
     // clean up tracking if the window closes normally
@@ -204,10 +220,20 @@ VOID ExcludeFromCapture(HWND hWnd)
     }
 
     Wh_Log(L"Hidden: %p", hWnd);
-    SetWindowDisplayAffinity(hWnd, WDA_EXCLUDEFROMCAPTURE);
 
-    if (IsWindowVisible(hWnd)) {
+    SetWindowDisplayAffinity_orig(hWnd, WDA_EXCLUDEFROMCAPTURE);
+
+    if (g_settings.hideTaskbarIcon &&
+        IsWindowVisible(hWnd) &&
+        ShouldHideTaskbarIcon(hWnd))
+    {
         SetTaskbarIconVisible(hWnd, false);
+
+        std::lock_guard<std::mutex> lock(g_windowsMutex);
+
+        auto it = g_excludedWindows.find(hWnd);
+        if (it != g_excludedWindows.end())
+            it->second.taskbarIconHidden = true;
     }
 
     WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc, 0);
