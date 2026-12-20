@@ -1,0 +1,796 @@
+// ==WindhawkMod==
+// @id              vdd-focus
+// @name            VDD Focus
+// @description     Keep primary monitor focus when clicking selected secondary windows. Caps Lock+click bypasses. F8 toggles.
+// @version         0.9.2
+// @author          kersonik
+// @github          https://github.com/kersonik
+// @include         explorer.exe
+// @include         Discord.exe
+// @include         Spotify.exe
+// @include         brave.exe
+// @include         ChatGPT.exe
+// @include         steam.exe
+// @include         steamwebhelper.exe
+// @include         Taskmgr.exe
+// @include         EpicGamesLauncher.exe
+// @include         EpicWebHelper.exe
+// @include         EADesktop.exe
+// @include         UbisoftConnect.exe
+// @include         upc.exe
+// @include         PrismLauncher.exe
+// @include         Modrinth App.exe
+// @include         ModrinthApp.exe
+// @include         chrome.exe
+// @include         msedge.exe
+// @include         firefox.exe
+// @include         Copilot.exe
+// @include         Code.exe
+// @include         Obsidian.exe
+// @include         Antigravity.exe
+// @include         Arduino IDE.exe
+// @include         obs64.exe
+// @include         Medal.exe
+// @include         HWiNFO64.exe
+// @include         HWMonitor.exe
+// @include         DiskInfo64.exe
+// @include         DiskInfo32.exe
+// @include         WizTree64.exe
+// @include         WizTree.exe
+// @include         voicemeeter.exe
+// @include         voicemeeterpro.exe
+// @include         voicemeeter8.exe
+// @include         voicemeeter_x64.exe
+// @include         voicemeeterpro_x64.exe
+// @include         voicemeeter8x64.exe
+// @include         Peace.exe
+// @include         vlc.exe
+// @include         notepad.exe
+// @include         WindowsTerminal.exe
+// @include         CalculatorApp.exe
+// @include         WinRAR.exe
+// @include         WinSCP.exe
+// @include         blender.exe
+// @include         gimp-3.0.exe
+// @include         gimp-3.2.exe
+// @include         RobloxStudioBeta.exe
+// @include         PacketTracer.exe
+// @include         OpenCode.exe
+// @include         Twinkle Tray.exe
+// @include         Telegram.exe
+// @include         WhatsApp.exe
+// @exclude         RobloxPlayerBeta.exe
+// @compilerOptions -lcomctl32 -luser32 -lole32 -loleaut32
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# VDD Focus
+Windows 11. Keep the game on the primary display. Use the other display
+for the listed desktop apps. Add more desktop apps by executable name
+in Advanced > Custom process inclusion list. Explorer intercepts physical left clicks over marked secondary windows and
+posts button messages directly. No keyboard interception. Dragging, double
+clicks and controls requiring hardware input may fail. Hold Caps Lock to bypass.
+
+Protection applies even between two windows on secondary displays.
+F13 allows one normal left click within 5 seconds. F8 toggles protection. Caps Lock+click bypasses once.
+Discord requires Caps Lock + click for text input while protected.
+Recognized taskbar buttons raise an open secondary application
+window without requesting activation. Hover briefly before clicking.
+Unrecognized buttons, Alt+Tab and tray icons still activate normally.
+Other apps retain text cursor and edit control detection.
+If selecting page text steals focus, disable TextCursor in Settings.
+Click the game to restore keyboard focus after typing.
+A thread-local CBT hook vetoes activation of the clicked window for 350 ms.
+Some apps can still take focus. Locked mouse capture is not changed.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- TextCursor: true
+  $name: Allow activation under an I-beam cursor
+- Hotkey: true
+  $name: Reserve F8 for switching protection
+*/
+// ==/WindhawkModSettings==
+
+#include <windows.h>
+#include <commctrl.h>
+#include <uiautomationclient.h>
+#include <windhawk_utils.h>
+
+static constexpr wchar_t pauseName[] = L"Local\\VddFocusPaused_712DC9_v9";
+static HANDLE paused, stopSignal, worker;
+static bool textCursor, controller;
+
+static constexpr wchar_t tag[] = L"VddFocusTarget_712DC9_v9";
+static HWND held;
+static DWORD heldPid;
+static bool hotkey, discord;
+static INT_PTR app=1;
+static bool IsDiscord(HWND root) {
+    return GetPropW(root,tag)==(HANDLE)2;
+}
+static UINT raiseMessage;
+static bool RaiseOnly(HWND root) {
+    if (!raiseMessage || !PostMessageW(root,raiseMessage,0,0)) {
+        Wh_Log(L"RAISE post failed %lu",GetLastError());
+        return false;
+    }
+    return true;
+}
+static HWND Cover(HWND h) {
+    RECT r{};
+    if (!GetWindowRect(h,&r)) return nullptr;
+    HWND above=h;
+    for (int i=0;i<512;++i) {
+        above=GetWindow(above,GW_HWNDPREV);
+        if (!above) break;
+        if (!IsWindowVisible(above) || IsIconic(above) || GetWindow(above,GW_OWNER) ||
+            (GetWindowLongPtrW(above,GWL_EXSTYLE)&(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_TRANSPARENT)))
+            continue;
+        RECT a{},overlap{};
+        if (GetWindowRect(above,&a) && IntersectRect(&overlap,&r,&a) &&
+            overlap.right-overlap.left>64 && overlap.bottom-overlap.top>64) return above;
+    }
+    return nullptr;
+}
+struct Button {
+    HWND bar;
+    RECT rect;
+    int app;
+    ULONGLONG time;
+};
+static SRWLOCK cacheLock=SRWLOCK_INIT;
+static Button cached{};
+static bool barHeld;
+static bool IsBar(HWND h) {
+    wchar_t cls[64]{};
+    return h && GetClassNameW(h,cls,64) &&
+        (!_wcsicmp(cls,L"Shell_TrayWnd") || !_wcsicmp(cls,L"Shell_SecondaryTrayWnd"));
+}
+struct AppEntry { const wchar_t* key; int id; };
+static constexpr AppEntry executables[] = {
+    {L"Discord.exe", 2},
+    {L"Spotify.exe", 3},
+    {L"brave.exe", 4},
+    {L"ChatGPT.exe", 5},
+    {L"steam.exe", 6},
+    {L"steamwebhelper.exe", 6},
+    {L"Taskmgr.exe", 7},
+    {L"EpicGamesLauncher.exe", 8},
+    {L"EpicWebHelper.exe", 8},
+    {L"EADesktop.exe", 9},
+    {L"UbisoftConnect.exe", 10},
+    {L"upc.exe", 10},
+    {L"PrismLauncher.exe", 11},
+    {L"Modrinth App.exe", 12},
+    {L"ModrinthApp.exe", 12},
+    {L"chrome.exe", 13},
+    {L"msedge.exe", 14},
+    {L"firefox.exe", 15},
+    {L"Copilot.exe", 16},
+    {L"Code.exe", 17},
+    {L"Obsidian.exe", 18},
+    {L"Antigravity.exe", 19},
+    {L"Arduino IDE.exe", 20},
+    {L"obs64.exe", 21},
+    {L"Medal.exe", 22},
+    {L"HWiNFO64.exe", 23},
+    {L"HWMonitor.exe", 24},
+    {L"DiskInfo64.exe", 25},
+    {L"DiskInfo32.exe", 25},
+    {L"WizTree64.exe", 26},
+    {L"WizTree.exe", 26},
+    {L"voicemeeter.exe", 27},
+    {L"voicemeeterpro.exe", 27},
+    {L"voicemeeter8.exe", 27},
+    {L"voicemeeter_x64.exe", 27},
+    {L"voicemeeterpro_x64.exe", 27},
+    {L"voicemeeter8x64.exe", 27},
+    {L"Peace.exe", 28},
+    {L"vlc.exe", 29},
+    {L"notepad.exe", 30},
+    {L"WindowsTerminal.exe", 31},
+    {L"CalculatorApp.exe", 32},
+    {L"WinRAR.exe", 33},
+    {L"WinSCP.exe", 34},
+    {L"blender.exe", 35},
+    {L"gimp-3.0.exe", 36},
+    {L"gimp-3.2.exe", 36},
+    {L"RobloxStudioBeta.exe", 37},
+    {L"PacketTracer.exe", 38},
+    {L"OpenCode.exe", 39},
+    {L"Twinkle Tray.exe", 40},
+    {L"Telegram.exe", 41},
+    {L"WhatsApp.exe", 42},
+};
+static constexpr AppEntry aliases[] = {
+    {L"Discord", 2},
+    {L"Spotify", 3},
+    {L"Brave", 4},
+    {L"ChatGPT", 5},
+    {L"Steam", 6},
+    {L"Steam Client", 6},
+    {L"Task Manager", 7},
+    {L"Správce úloh", 7},
+    {L"Taskmgr", 7},
+    {L"Epic Games Launcher", 8},
+    {L"EpicGamesLauncher", 8},
+    {L"Epic Games", 8},
+    {L"EpicGames", 8},
+    {L"EA app", 9},
+    {L"EADesktop", 9},
+    {L"Ubisoft Connect", 10},
+    {L"UbisoftConnect", 10},
+    {L"Uplay", 10},
+    {L"Prism Launcher", 11},
+    {L"PrismLauncher", 11},
+    {L"Modrinth", 12},
+    {L"Google Chrome", 13},
+    {L"Chrome", 13},
+    {L"Microsoft Edge", 14},
+    {L"MSEdge", 14},
+    {L"Firefox", 15},
+    {L"Copilot", 16},
+    {L"Visual Studio Code", 17},
+    {L"VSCode", 17},
+    {L"Microsoft Visual Studio Code", 17},
+    {L"Obsidian", 18},
+    {L"Antigravity", 19},
+    {L"Arduino IDE", 20},
+    {L"ArduinoIDE", 20},
+    {L"OBS Studio", 21},
+    {L"obs64", 21},
+    {L"OBS Project", 21},
+    {L"OBSProject", 21},
+    {L"Medal", 22},
+    {L"HWiNFO", 23},
+    {L"HWMonitor", 24},
+    {L"CrystalDiskInfo", 25},
+    {L"DiskInfo64", 25},
+    {L"WizTree", 26},
+    {L"Voicemeeter", 27},
+    {L"Peace", 28},
+    {L"VLC", 29},
+    {L"Notepad", 30},
+    {L"Poznámkový blok", 30},
+    {L"Windows Terminal", 31},
+    {L"WindowsTerminal", 31},
+    {L"Terminál", 31},
+    {L"Calculator", 32},
+    {L"Kalkulačka", 32},
+    {L"WindowsCalculator", 32},
+    {L"WinRAR", 33},
+    {L"WinSCP", 34},
+    {L"Blender", 35},
+    {L"GIMP", 36},
+    {L"GNU Image Manipulation Program", 36},
+    {L"Roblox Studio", 37},
+    {L"RobloxStudio", 37},
+    {L"Cisco Packet Tracer", 38},
+    {L"PacketTracer", 38},
+    {L"OpenCode", 39},
+    {L"Twinkle Tray", 40},
+    {L"TwinkleTray", 40},
+    {L"Telegram", 41},
+    {L"WhatsApp", 42},
+};
+static int ProcessIdForApp(const wchar_t* exe) {
+    for (auto& row : executables)
+        if (!_wcsicmp(exe,row.key)) return row.id;
+    return 1;
+}
+static bool Letter(wchar_t c) {
+    return (c>=L'a' && c<=L'z') || (c>=L'A' && c<=L'Z');
+}
+static int AppId(const wchar_t* text, bool label=false) {
+    if (!text || !*text) return 0;
+    for (auto& row : aliases) {
+        size_t n=wcslen(row.key);
+        for (auto p=text; *p; ++p) {
+            if (p!=text && (label || (Letter(p[-1]) && row.id>4))) {
+                if (label) break;
+                continue;
+            }
+            if (!_wcsnicmp(p,row.key,n) && !Letter(p[n])) return row.id;
+        }
+    }
+    return 0;
+}
+// UIA calls run outside the low-level mouse callback.
+static DWORD WINAPI Scan(void*) {
+    if (FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED))) return 0;
+    auto dpi=SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    IUIAutomation* ui=nullptr;
+    IUIAutomationTreeWalker* walker=nullptr;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation),nullptr,CLSCTX_INPROC_SERVER,
+             __uuidof(IUIAutomation),(void**)&ui))) ui->get_RawViewWalker(&walker);
+    if (!walker) Wh_Log(L"Taskbar UIA unavailable");
+    while (walker && WaitForSingleObject(stopSignal,35)==WAIT_TIMEOUT) {
+        POINT p;
+        if (!GetCursorPos(&p)) continue;
+        HWND bar=GetAncestor(WindowFromPoint(p),GA_ROOT);
+        if (!IsBar(bar)) continue;
+        if (cached.bar==bar && PtInRect(&cached.rect,p) &&
+            GetTickCount64()-cached.time<200) continue;
+        Button b{};
+        IUIAutomationElement* e=nullptr;
+        ui->ElementFromPoint(p,&e);
+        for (int i=0;e && i<6;++i) {
+            BSTR cls=nullptr;
+            e->get_CurrentClassName(&cls);
+            bool button=cls && wcsstr(cls,L"TaskListButton");
+            SysFreeString(cls);
+            if (button) {
+                BSTR id=nullptr,name=nullptr;
+                e->get_CurrentAutomationId(&id);
+                e->get_CurrentName(&name);
+                b.app=AppId(id);
+                if (!b.app) b.app=AppId(name,true);
+                SysFreeString(id);
+                SysFreeString(name);
+                if (SUCCEEDED(e->get_CurrentBoundingRectangle(&b.rect))) {
+                    b.bar=bar;
+                    b.time=GetTickCount64();
+                }
+                break;
+            }
+            IUIAutomationElement* parent=nullptr;
+            walker->GetParentElement(e,&parent);
+            e->Release();
+            e=parent;
+        }
+        if (e) e->Release();
+        AcquireSRWLockExclusive(&cacheLock);
+        cached=b;
+        ReleaseSRWLockExclusive(&cacheLock);
+    }
+    if (walker) walker->Release();
+    if (ui) ui->Release();
+    if (dpi) SetThreadDpiAwarenessContext(dpi);
+    CoUninitialize();
+    return 0;
+}
+struct Match { int app; HWND target; };
+static BOOL CALLBACK FindApp(HWND h, LPARAM data) {
+    auto m=reinterpret_cast<Match*>(data);
+    if ((INT_PTR)GetPropW(h,tag)!=m->app || !IsWindowVisible(h) ||
+        GetWindow(h,GW_OWNER) || (GetWindowLongPtrW(h,GWL_EXSTYLE)&WS_EX_TOOLWINDOW))
+        return TRUE;
+    MONITORINFO mi{};
+    mi.cbSize=sizeof(mi);
+    if (!GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONULL),&mi) ||
+        (mi.dwFlags & MONITORINFOF_PRIMARY)) return TRUE;
+    m->target=h;
+    return FALSE;
+}
+static bool BarClick(HWND bar,POINT pt,HWND fg) {
+    AcquireSRWLockShared(&cacheLock);
+    Button b=cached;
+    ReleaseSRWLockShared(&cacheLock);
+    if (b.bar!=bar || !b.app || !PtInRect(&b.rect,pt) || GetTickCount64()-b.time>400) {
+        Wh_Log(L"BAR unrecognized");
+        return false;
+    }
+    Match m{b.app,nullptr};
+    EnumWindows(FindApp,reinterpret_cast<LPARAM>(&m));
+    if (!m.target || fg==m.target) return false;
+    if (!RaiseOnly(m.target)) return false;
+    barHeld=true;
+    Wh_Log(L"BAR queued app=%d window=%p fg=%p",b.app,m.target,fg);
+    return true;
+}
+static bool PostButton(HWND h, POINT pt, bool down) {
+    if (!ScreenToClient(h,&pt)) return false;
+    WPARAM keys = down ? MK_LBUTTON : 0;
+    if (GetAsyncKeyState(VK_CONTROL)&0x8000) keys |= MK_CONTROL;
+    return PostMessageW(h,down ? WM_LBUTTONDOWN : WM_LBUTTONUP,keys,
+                        MAKELPARAM(pt.x,pt.y)) != FALSE;
+}
+static void ReleaseHeld(POINT pt) {
+    HWND h = held;
+    held = nullptr;
+    DWORD pid = 0;
+    if (h && GetWindowThreadProcessId(h,&pid) && pid == heldPid)
+        PostButton(h,pt,false);
+}
+static constexpr wchar_t clickName[]=L"Local\\VddOneClick_712DC9";
+static HANDLE clickEvent;
+static ULONGLONG armedUntil;
+static UINT_PTR resetTimer;
+static bool CapsHeld() {
+    HANDLE bypass=OpenEventW(SYNCHRONIZE,FALSE,clickName);
+    if (bypass) {
+        bool active=WaitForSingleObject(bypass,0)==WAIT_OBJECT_0;
+        CloseHandle(bypass);
+        if (active) return true;
+    }
+    if (GetAsyncKeyState(VK_CAPITAL)&0x8000) return true;
+    HANDLE event=OpenEventW(SYNCHRONIZE,FALSE,L"Local\\VddPhysicalCaps_712DC9");
+    if (!event) return false;
+    bool down=WaitForSingleObject(event,0)==WAIT_OBJECT_0;
+    CloseHandle(event);
+    return down;
+}
+static bool Route(POINT pt) {
+    if (CapsHeld() ||
+        WaitForSingleObject(paused,0)!=WAIT_TIMEOUT) return false;
+    HWND bar=GetAncestor(WindowFromPoint(pt),GA_ROOT);
+    if (IsBar(bar)) return BarClick(bar,pt,GetForegroundWindow());
+    MONITORINFO mi{};
+    mi.cbSize=sizeof(mi);
+    if (!GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONULL),&mi) ||
+        (mi.dwFlags & MONITORINFOF_PRIMARY)) return false;
+    HWND h=WindowFromPoint(pt);
+    HWND root=GetAncestor(h,GA_ROOT);
+    HWND fg=GetForegroundWindow();
+    if (!root || fg==root || !GetPropW(root,tag) || !IsWindowEnabled(h)) return false;
+    DWORD pid=0, rootPid=0;
+    GetWindowThreadProcessId(h,&pid);
+    GetWindowThreadProcessId(root,&rootPid);
+    if (!pid) return false;
+    // Some desktop apps host a child window in a separate web process.
+    if (pid!=rootPid && GetAncestor(h,GA_ROOT)!=root) return false;
+    RECT rc;
+    POINT local=pt;
+    if (!ScreenToClient(h,&local) || !GetClientRect(h,&rc) || !PtInRect(&rc,local))
+        return false;
+    if (!IsDiscord(root)) {
+    wchar_t cls[128]{};
+    GetClassNameW(h,cls,128);
+    if (!_wcsicmp(cls,L"Edit") || !_wcsnicmp(cls,L"RichEdit",8)) return false;
+    CURSORINFO ci{};
+    ci.cbSize=sizeof(ci);
+    if (textCursor && GetCursorInfo(&ci) &&
+        ci.hCursor==LoadCursorW(nullptr,MAKEINTRESOURCEW(32513))) return false;
+    }
+    if (!PostButton(h,pt,true)) {
+        Wh_Log(L"POST failed %lu",GetLastError());
+        return false;
+    }
+    if (!GetWindow(root,GW_OWNER)) RaiseOnly(root);
+    held=h;
+    heldPid=pid;
+    Wh_Log(L"ROUTE down fg=%p root=%p hit=%p",fg,root,h);
+    return true;
+}
+static LRESULT CALLBACK Mouse(int code,WPARAM w,LPARAM l) {
+    if (code==HC_ACTION && (w==WM_LBUTTONDOWN || w==WM_LBUTTONUP)) {
+        auto m=reinterpret_cast<MSLLHOOKSTRUCT*>(l);
+        if (!(m->flags & LLMHF_INJECTED)) {
+            if (w==WM_LBUTTONDOWN && clickEvent) {
+                if (resetTimer) { KillTimer(nullptr,resetTimer); resetTimer=0; }
+                ResetEvent(clickEvent);
+                bool take=GetTickCount64()<armedUntil;
+                armedUntil=0;
+                if (take) {
+                    SetEvent(clickEvent);
+                    resetTimer=SetTimer(nullptr,0,500,nullptr);
+                    return CallNextHookEx(nullptr,code,w,l);
+                }
+            }
+            if (w==WM_LBUTTONUP && barHeld) {
+                barHeld=false;
+                Wh_Log(L"BAR up fg=%p",GetForegroundWindow());
+                return 1;
+            }
+            if (w==WM_LBUTTONUP && held) {
+                ReleaseHeld(m->pt);
+                Wh_Log(L"ROUTE up fg=%p",GetForegroundWindow());
+                return 1;
+            }
+            if (w==WM_LBUTTONDOWN && Route(m->pt)) return 1;
+        }
+    }
+    return CallNextHookEx(nullptr,code,w,l);
+}
+static DWORD WINAPI Control(void*) {
+    HANDLE singleton=CreateMutexW(nullptr,FALSE,L"Local\\VddFocusMouse_712DC9_v9");
+    if (!singleton) return 0;
+    DWORD lock=WaitForSingleObject(singleton,0);
+    if (lock!=WAIT_OBJECT_0 && lock!=WAIT_ABANDONED) { CloseHandle(singleton); return 0; }
+    auto dpi=SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HHOOK mouse=SetWindowsHookExW(WH_MOUSE_LL,Mouse,GetModuleHandleW(nullptr),0);
+    if (mouse) Wh_Log(L"ROUTE ready");
+    else Wh_Log(L"ROUTE failed %lu",GetLastError());
+    if (hotkey && !RegisterHotKey(nullptr, 1, MOD_NOREPEAT, VK_F8)) {
+        Wh_Log(L"F8 registration failed: %lu", GetLastError());
+    }
+    clickEvent=CreateEventW(nullptr,TRUE,FALSE,clickName);
+    bool f13=mouse && clickEvent && RegisterHotKey(nullptr,13,MOD_NOREPEAT,VK_F13);
+    if (!f13) Wh_Log(L"F13 unavailable");
+    HANDLE scanner=CreateThread(nullptr,0,Scan,nullptr,0,nullptr);
+    while (MsgWaitForMultipleObjects(1, &stopSignal, FALSE, INFINITE,
+                                     QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
+        MSG m;
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            if (m.message==WM_TIMER && resetTimer && m.wParam==resetTimer) {
+                KillTimer(nullptr,resetTimer);
+                resetTimer=0;
+                ResetEvent(clickEvent);
+            } else if (m.message==WM_HOTKEY && m.wParam==13 && f13) {
+                armedUntil=GetTickCount64()+5000;
+                Wh_Log(L"F13 next click");
+            } else if (m.message == WM_HOTKEY && m.wParam == 1) {
+                armedUntil=0;
+                bool resume = WaitForSingleObject(paused, 0) == WAIT_OBJECT_0;
+                if (resume) ResetEvent(paused);
+                else SetEvent(paused);
+                Wh_Log(L"Protection %s",resume ? L"ON" : L"OFF");
+                Beep(resume ? 1050 : 470, 75);
+            } else {
+                DispatchMessageW(&m);
+            }
+        }
+    }
+    if (mouse) UnhookWindowsHookEx(mouse);
+    if (f13) UnregisterHotKey(nullptr,13);
+    if (resetTimer) KillTimer(nullptr,resetTimer);
+    if (clickEvent) { ResetEvent(clickEvent); CloseHandle(clickEvent); }
+    POINT p{};
+    GetCursorPos(&p);
+    ReleaseHeld(p);
+    if (scanner) { WaitForSingleObject(scanner,INFINITE); CloseHandle(scanner); }
+    if (hotkey) UnregisterHotKey(nullptr, 1);
+    if (dpi) SetThreadDpiAwarenessContext(dpi);
+    ReleaseMutex(singleton);
+    CloseHandle(singleton);
+    return 0;
+}
+
+static thread_local HWND protectedRoot;
+static thread_local ULONGLONG untilTick;
+
+static const wchar_t* PassReason(HWND root, LPARAM info) {
+    if (HIWORD(info) != WM_LBUTTONDOWN && HIWORD(info) != WM_LBUTTONDBLCLK)
+        return L"other mouse button";
+    if (LOWORD(info) != HTCLIENT) return L"non-client area";
+    if (CapsHeld()) return L"Caps Lock";
+    if (WaitForSingleObject(paused,0) != WAIT_TIMEOUT) return L"paused";
+    if (!root) return L"missing target root";
+    // Decide by destination alone. The foreground can be transiently NULL.
+    HMONITOR dst = MonitorFromWindow(root,MONITOR_DEFAULTTONULL);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (!dst || !GetMonitorInfoW(dst,&mi)) return L"target monitor unavailable";
+    if (mi.dwFlags & MONITORINFOF_PRIMARY) return L"target on primary";
+    if (discord) return nullptr;
+    POINT pt;
+    if (GetCursorPos(&pt)) {
+        wchar_t cls[128]{};
+        GetClassNameW(WindowFromPoint(pt),cls,128);
+        if (!_wcsicmp(cls,L"Edit") || !_wcsnicmp(cls,L"RichEdit",8))
+            return L"edit control";
+    }
+    CURSORINFO ci{};
+    ci.cbSize = sizeof(ci);
+    if (textCursor && GetCursorInfo(&ci) &&
+        ci.hCursor == LoadCursorW(nullptr,MAKEINTRESOURCEW(32513))) return L"I-beam";
+    return nullptr;
+}
+
+static bool Block(HWND h) {
+    return h && protectedRoot && GetTickCount64() < untilTick &&
+           GetAncestor(h, GA_ROOT) == protectedRoot &&
+           !CapsHeld() &&
+           WaitForSingleObject(paused,0) == WAIT_TIMEOUT;
+}
+// One local CBT hook per participating UI thread. No system-wide hook.
+static SRWLOCK guardLock = SRWLOCK_INIT;
+static HHOOK guards[64]{};
+static bool closing;
+static thread_local bool guarded;
+
+static LRESULT CALLBACK BeforeActivation(int code, WPARAM w, LPARAM l) {
+    if ((code == HCBT_ACTIVATE || code == HCBT_SETFOCUS) && protectedRoot &&
+        GetTickCount64() < untilTick) {
+        HWND h = reinterpret_cast<HWND>(w);
+        if (Block(h)) {
+            Wh_Log(L"CBT VETO %s hwnd=%p", code == HCBT_ACTIVATE ?
+                   L"ACTIVATE" : L"SETFOCUS", h);
+            return 1;
+        }
+    }
+    return CallNextHookEx(nullptr,code,w,l);
+}
+
+static void EnsureGuard() {
+    if (guarded) return;
+    DWORD error = ERROR_NOT_ENOUGH_MEMORY;
+    AcquireSRWLockExclusive(&guardLock);
+    if (!closing) {
+        for (auto& hook : guards) {
+            if (hook) continue;
+            hook = SetWindowsHookExW(WH_CBT,BeforeActivation,nullptr,GetCurrentThreadId());
+            if (!hook) error = GetLastError();
+            guarded = hook != nullptr;
+            break;
+        }
+    }
+    ReleaseSRWLockExclusive(&guardLock);
+    if (guarded) Wh_Log(L"CBT ready thread=%lu", GetCurrentThreadId());
+    else Wh_Log(L"CBT failed error=%lu",error);
+}
+
+static void StopGuards() {
+    AcquireSRWLockExclusive(&guardLock);
+    closing = true;
+    ReleaseSRWLockExclusive(&guardLock);
+    for (auto hook : guards) if (hook) UnhookWindowsHookEx(hook);
+}
+
+static decltype(&SetFocus) focusFn;
+static decltype(&SetActiveWindow) activeFn;
+static decltype(&SetForegroundWindow) frontFn;
+static HWND WINAPI FocusHook(HWND h) {
+    if (!Block(h)) return focusFn(h);
+    Wh_Log(L"Blocked SetFocus");
+    return nullptr;
+}
+static HWND WINAPI ActiveHook(HWND h) {
+    if (!Block(h)) return activeFn(h);
+    Wh_Log(L"Blocked SetActiveWindow");
+    return nullptr;
+}
+static BOOL WINAPI FrontHook(HWND h) {
+    if (!Block(h)) return frontFn(h);
+    Wh_Log(L"Blocked SetForegroundWindow");
+    return FALSE;
+}
+static void ShowInPlace(HWND h) {
+    MONITORINFO mi{};
+    mi.cbSize=sizeof(mi);
+    if (!IsWindowVisible(h) || GetWindow(h,GW_OWNER) ||
+        !GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONULL),&mi) ||
+        (mi.dwFlags & MONITORINFOF_PRIMARY)) return;
+    HWND fg=GetForegroundWindow();
+    if (fg==h) return;
+    EnsureGuard();
+    protectedRoot=h;
+    untilTick=GetTickCount64()+350;
+    bool wasMin=IsIconic(h);
+    if (wasMin) ShowWindow(h,SW_SHOWNOACTIVATE);
+    constexpr UINT flags=SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_SHOWWINDOW;
+    bool pinned=(GetWindowLongPtrW(h,GWL_EXSTYLE)&WS_EX_TOPMOST)!=0;
+    HWND insert=pinned ? HWND_TOPMOST : HWND_TOP;
+    if (!pinned && fg && !(GetWindowLongPtrW(fg,GWL_EXSTYLE)&WS_EX_TOPMOST) &&
+        MonitorFromWindow(fg,MONITOR_DEFAULTTONULL)!=MonitorFromWindow(h,MONITOR_DEFAULTTONULL))
+        insert=fg;
+    BOOL ok=SetWindowPos(h,insert,0,0,0,0,flags);
+    DWORD err=ok ? 0 : GetLastError();
+    HWND above=Cover(h);
+    if (!pinned && (above || !ok) && IsWindow(h) && !GetWindow(h,GW_OWNER)) {
+        if (SetWindowPos(h,HWND_TOPMOST,0,0,0,0,flags)) {
+            if (!SetWindowPos(h,HWND_NOTOPMOST,0,0,0,0,flags)) {
+                Wh_Log(L"RAISE restoring normal order failed %lu",GetLastError());
+                SetWindowPos(h,HWND_NOTOPMOST,0,0,0,0,flags);
+            }
+        }
+    }
+    Wh_Log(L"RAISE hwnd=%p err=%lu minimized=%d->%d cover=%p->%p fg=%p->%p",
+        h,err,(int)wasMin,(int)IsIconic(h),above,Cover(h),fg,GetForegroundWindow());
+}
+static LRESULT CALLBACK Filter(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR) {
+    if (raiseMessage && msg==raiseMessage && GetPropW(h,tag)) {
+        ShowInPlace(h);
+        return 0;
+    }
+    if (msg == WM_MOUSEACTIVATE) {
+        protectedRoot = nullptr;
+        HWND root = GetAncestor(h,GA_ROOT);
+        HWND fg = GetForegroundWindow();
+        Wh_Log(L"MOUSE root=%p foreground=%p state=%s", root, fg,
+               !fg ? L"none" : fg == root ? L"target" : L"other");
+        auto reason = PassReason(root,l);
+        if (!reason) {
+            EnsureGuard();
+            protectedRoot = root;
+            untilTick = GetTickCount64() + 350;
+            Wh_Log(L"KEEP root=%p hit=%p",root,h);
+            return MA_NOACTIVATE;
+        }
+        Wh_Log(L"PASS %s",reason);
+    } else if (msg == WM_ACTIVATE && LOWORD(w) != WA_INACTIVE) {
+        Wh_Log(L"ACTIVATED %p type=%u foreground=%p",h,(unsigned)LOWORD(w),GetForegroundWindow());
+        protectedRoot = nullptr;
+    } else if (msg == WM_LBUTTONDOWN) {
+        HWND root=GetAncestor(h,GA_ROOT);
+        if (root && GetForegroundWindow()!=root &&
+            !PassReason(root,MAKELPARAM(HTCLIENT,WM_LBUTTONDOWN))) {
+            EnsureGuard();
+            protectedRoot=root;
+            untilTick=GetTickCount64()+350;
+        }
+        Wh_Log(L"CLICK %p foreground=%p",h,GetForegroundWindow());
+    }
+    return DefSubclassProc(h,msg,w,l);
+}
+
+static BOOL CALLBACK Visit(HWND h, LPARAM add) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) return TRUE;
+    if (!add) {
+        RemovePropW(h,tag);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, Filter);
+    } else {
+        bool ok = WindhawkUtils::SetWindowSubclassFromAnyThread(h, Filter, 0);
+        if (ok && GetAncestor(h,GA_ROOT)==h) SetPropW(h,tag,(HANDLE)app);
+        if (!ok || !(GetWindowLongPtrW(h,GWL_STYLE) & WS_CHILD))
+            Wh_Log(L"Window %p attached=%d",h,(int)ok);
+    }
+    return TRUE;
+}
+
+static BOOL CALLBACK Tree(HWND h, LPARAM add) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h,&pid);
+    if (pid == GetCurrentProcessId()) {
+        Visit(h,add);
+        EnumChildWindows(h,Visit,add);
+    }
+    return TRUE;
+}
+
+static decltype(&CreateWindowExW) original;
+static HWND WINAPI CreateHook(DWORD ex, LPCWSTR cls, LPCWSTR title, DWORD style,
+    int x, int y, int width, int height, HWND parent, HMENU menu,
+    HINSTANCE inst, LPVOID param) {
+    HWND h = original(ex, cls, title, style, x, y, width, height,
+                      parent, menu, inst, param);
+    DWORD err = GetLastError();
+    if (h && parent != HWND_MESSAGE) Visit(h, 1);
+    SetLastError(err);
+    return h;
+}
+
+BOOL Wh_ModInit() {
+    raiseMessage=RegisterWindowMessageW(L"VddFocus.Raise.712DC9.v9");
+    if (!raiseMessage) return FALSE;
+    wchar_t path[MAX_PATH]{};
+    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return FALSE;
+    auto name = wcsrchr(path, L'\\');
+    if (!name) return FALSE;
+    Wh_Log(L"VDD 0.9.2 loaded %s PID %lu",name+1,GetCurrentProcessId());
+    controller = !_wcsicmp(name + 1, L"explorer.exe");
+    app=ProcessIdForApp(name+1);
+    discord=app==2;
+    textCursor = Wh_GetIntSetting(L"TextCursor") != 0;
+    paused = controller ? nullptr : OpenEventW(SYNCHRONIZE,FALSE,pauseName);
+    if (!paused) paused=CreateEventW(nullptr,TRUE,FALSE,pauseName);
+    if (!paused) { Wh_Log(L"Event error %lu",GetLastError()); return FALSE; }
+    if (controller) {
+        hotkey=Wh_GetIntSetting(L"Hotkey")!=0;
+        {
+            stopSignal = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            if (stopSignal) worker = CreateThread(nullptr, 0, Control, nullptr, 0, nullptr);
+        }
+    } else if (!Wh_SetFunctionHook((void*)SetFocus,(void*)FocusHook,(void**)&focusFn) ||
+               !Wh_SetFunctionHook((void*)SetActiveWindow,(void*)ActiveHook,(void**)&activeFn) ||
+               !Wh_SetFunctionHook((void*)SetForegroundWindow,(void*)FrontHook,(void**)&frontFn) ||
+               !Wh_SetFunctionHook((void*)CreateWindowExW, (void*)CreateHook,
+                                     (void**)&original)) {
+        Wh_Log(L"Hook setup failed");
+        CloseHandle(paused);
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!controller) EnumWindows(Tree, 1);
+}
+
+void Wh_ModUninit() {
+    if (!controller) { StopGuards(); EnumWindows(Tree, 0); }
+    if (worker) {
+        SetEvent(stopSignal);
+        WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
+    }
+    if (stopSignal) CloseHandle(stopSignal);
+    CloseHandle(paused);
+}
