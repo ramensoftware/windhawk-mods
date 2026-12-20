@@ -2,7 +2,7 @@
 // @id              vision-glass-taskbar-player
 // @name            Vision Glass Taskbar Player
 // @description     Frosted glass media player mod embedded inside the Windows 11 taskbar with Search-pill styling, hover-expanding controls, album art, vertical popup card, and synced LRCLIB lyrics.
-// @version         3.2.0
+// @version         3.3.0
 // @author          Aditya-0x
 // @github          https://github.com/Aditya-0x
 // @homepage        https://github.com/Aditya-0x/TaskbarMusicPlayer
@@ -28,13 +28,13 @@ A frosted glass media player embedded directly inside the Windows 11 XAML taskba
 - **On hover:** Smoothly brightens and glides open (`208px → 364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`.
 - **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art, monochrome seek slider, aligned Shuffle/Repeat controls (including `Repeat One`), and time-synced lyrics from [LRCLIB](https://lrclib.net).
 - **Event-driven & lightweight:** Subscribes to Windows SMTC change events instead of polling every media app, and runs its UI progress timer only while playing or while the popup card is open (`250ms` interval).
-- **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`), auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music, browsers, VLC, and Windows Media Player via Windows SMTC.
+- **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`), supports anchoring to the **Left** or **Right** edge (clear of Windows Widgets on centered taskbars) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music, browsers, VLC, and Windows Media Player via Windows SMTC.
 - **Tested on:** Windows 11 build `26300` (125% DPI, auto-hide taskbar, TranslucentTB).
 
 ### Privacy & network access
 **Fetch synced lyrics from LRCLIB** is **on by default** and can be disabled in settings. To avoid leaking tracks you never look at, requests are only sent **when the popup card is opened** (and on subsequent track changes while the card remains open).
 
-When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no synced lyrics are found — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.2`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
+When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no preferred synced lyrics are found — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
 */
 // ==/WindhawkModReadme==
 
@@ -46,14 +46,26 @@ When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net
 - pillWidth: 364
   $name: Expanded pill width on hover (px)
   $description: Width when hovering over the pill (reveals prev, play/pause, next, lyrics, apps). Keep around 350-380 to stay clear of the centered Start button.
+- position: left
+  $name: Taskbar position
+  $description: Anchor the pill to the left edge or the right edge (next to the system tray, clear of Windows Widgets on centered taskbars).
+  $options:
+  - left: Left edge
+  - right: Right edge
 - leftMargin: 8
-  $name: Left margin (px)
-  $description: Distance from the left edge of the taskbar.
+  $name: Horizontal margin (px)
+  $description: Distance from the anchored edge (0-2000 px). Automatically clamped to the taskbar width so the pill never goes off-screen.
 - hideWhenIdle: false
   $name: Hide when no media session is active
+- shrinkWhenNotPlaying: true
+  $name: Shrink to mini orb when not playing
+  $description: Smoothly shrinks the pill into a 32x32 circular glass disc when idle or paused for 4 seconds. Hover to expand, click to open the popup.
 - enableLyrics: true
   $name: Fetch synced lyrics from LRCLIB
   $description: Sends cleaned track title, first artist, and duration to lrclib.net only when the popup card is open.
+- preferLatinLyrics: true
+  $name: Prefer Latin / Romanized lyrics
+  $description: When LRCLIB has multiple uploads (e.g. Urdu, Devanagari, and Romanized Hinglish), prefer synced Latin-script lyrics within 10s of track duration. Falls back to the original script if none exist.
 - lyricOffsetMs: 0
   $name: Lyric sync offset (ms)
   $description: Fine-tune synced lyric timing (positive = earlier, negative = later, -5000 to 5000).
@@ -124,12 +136,37 @@ using XamlControl = winrt::Windows::UI::Xaml::Controls::Control;
 // ===========================================================================
 // Settings & Shared State (no_destroy avoids teardown aborts on process exit)
 // ===========================================================================
+enum class PillPosition {
+    Left,
+    Right,
+};
+
+struct PillLayout {
+    bool alignRight = false;
+    double marginLeft = 0.0;
+    double marginRight = 0.0;
+    bool popupAlignRight = false;
+};
+
+static constexpr int kMaxTaskbarMargin = 2000;
+static constexpr double kOrbSize = 32.0;
+static constexpr int kOrbPauseDelayMs = 4000;
+
+enum class PillVisualState {
+    Orb,
+    Compact,
+    Expanded,
+};
+
 struct ModConfig {
     int collapsedWidth = 208;
     int pillWidth = 364;
+    PillPosition position = PillPosition::Left;
     int leftMargin = 8;
     bool hideWhenIdle = false;
+    bool shrinkWhenNotPlaying = true;
     bool enableLyrics = true;
+    bool preferLatinLyrics = true;
     int lyricOffsetMs = 0;
 };
 
@@ -187,8 +224,11 @@ struct UiState {
     StackPanel rightControls{nullptr};
     Button moreBtn{nullptr};
     bool hovered = false;
+    PillVisualState pillState = PillVisualState::Compact;
+    bool orbExpired = false;
     DispatcherTimer collapseTimer{nullptr};
     DispatcherTimer hideIconsTimer{nullptr};
+    DispatcherTimer orbShrinkTimer{nullptr};
     DispatcherTimer progressTimer{nullptr};
     Storyboard expandSb{nullptr};
     CompositeTransform leftTrans{nullptr};
@@ -196,6 +236,8 @@ struct UiState {
     Border card{nullptr};
     CompositeTransform cardTrans{nullptr};
     CompositeTransform progScale{nullptr};
+    Grid artHost{nullptr};
+    StackPanel pillTextPanel{nullptr};
     XamlEllipse artEllipse{nullptr};
     FontIcon artFallback{nullptr};
     TextBlock pillTitle{nullptr};
@@ -205,7 +247,11 @@ struct UiState {
     Border pillProgFill{nullptr};
     Flyout flyout{nullptr};
     winrt::event_token flyoutOpenedToken{};
+    bool hasFlyoutOpenedToken = false;
     winrt::event_token flyoutClosedToken{};
+    bool hasFlyoutClosedToken = false;
+    winrt::event_token rootGridSizeChangedToken{};
+    bool hasRootGridSizeToken = false;
     bool flyoutOpen = false;
     int activeTab = 0;
     Border tabNowLine{nullptr};
@@ -314,13 +360,66 @@ static void NotifySmtcWorker() {
     g_smtcCv.notify_one();
 }
 
+static PillPosition ParsePillPosition(const wchar_t* raw) {
+    if (!raw) return PillPosition::Left;
+    std::wstring s(raw);
+    auto isSpace = [](wchar_t ch) {
+        return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n';
+    };
+    while (!s.empty() && isSpace(s.front())) s.erase(s.begin());
+    while (!s.empty() && isSpace(s.back())) s.pop_back();
+    for (auto& ch : s) {
+        if (ch >= L'A' && ch <= L'Z') ch = static_cast<wchar_t>(ch - L'A' + L'a');
+    }
+    return (s == L"right") ? PillPosition::Right : PillPosition::Left;
+}
+
+static PillLayout ComputePillLayout(const ModConfig& cfg, double rootWidth) {
+    PillLayout out;
+    double rawMargin = static_cast<double>(std::clamp(cfg.leftMargin, 0, kMaxTaskbarMargin));
+    double maxReserve = static_cast<double>(std::max(cfg.collapsedWidth, cfg.pillWidth));
+    double effMargin = rawMargin;
+    bool validRoot = std::isfinite(rootWidth) && rootWidth > 0.0;
+    if (validRoot) {
+        double maxAllowed = std::max(0.0, rootWidth - maxReserve);
+        effMargin = std::clamp(rawMargin, 0.0, maxAllowed);
+    }
+    if (cfg.position == PillPosition::Right) {
+        out.alignRight = true;
+        out.marginLeft = 0.0;
+        out.marginRight = effMargin;
+        out.popupAlignRight = true;
+    } else {
+        out.alignRight = false;
+        out.marginLeft = effMargin;
+        out.marginRight = 0.0;
+        double pillCenter = effMargin + static_cast<double>(cfg.collapsedWidth) * 0.5;
+        out.popupAlignRight = validRoot && (pillCenter > rootWidth * 0.5);
+    }
+    return out;
+}
+
+static PillVisualState ComputeRestingPillState(bool shrinkWhenNotPlaying,
+                                               bool hasSession,
+                                               bool isPlaying,
+                                               bool orbExpired) {
+    if (!shrinkWhenNotPlaying || (hasSession && isPlaying)) return PillVisualState::Compact;
+    if (!hasSession || orbExpired) return PillVisualState::Orb;
+    return PillVisualState::Compact;
+}
+
 static void LoadSettings() {
     ModConfig c;
     c.collapsedWidth = std::clamp(Wh_GetIntSetting(L"collapsedWidth"), 150, 300);
-    c.pillWidth = std::clamp(Wh_GetIntSetting(L"pillWidth"), 320, 500);
-    c.leftMargin = std::clamp(Wh_GetIntSetting(L"leftMargin"), 0, 200);
+    c.pillWidth = std::max(c.collapsedWidth, std::clamp(Wh_GetIntSetting(L"pillWidth"), 320, 500));
+    PCWSTR rawPos = Wh_GetStringSetting(L"position");
+    c.position = ParsePillPosition(rawPos);
+    Wh_FreeStringSetting(rawPos);
+    c.leftMargin = std::clamp(Wh_GetIntSetting(L"leftMargin"), 0, kMaxTaskbarMargin);
     c.hideWhenIdle = Wh_GetIntSetting(L"hideWhenIdle") != 0;
+    c.shrinkWhenNotPlaying = Wh_GetIntSetting(L"shrinkWhenNotPlaying") != 0;
     c.enableLyrics = Wh_GetIntSetting(L"enableLyrics") != 0;
+    c.preferLatinLyrics = Wh_GetIntSetting(L"preferLatinLyrics") != 0;
     c.lyricOffsetMs = std::clamp(Wh_GetIntSetting(L"lyricOffsetMs"), -5000, 5000);
     std::lock_guard<std::mutex> lk(g_stateMutex);
     g_cfg = c;
@@ -527,7 +626,7 @@ static void AbortActiveHttpRequest() {
 
 static std::string HttpGetLrclib(std::string const& path) {
     if (g_unloading) return "";
-    HINTERNET hSess = WinHttpOpen(L"VisionGlassTaskbarPlayer/3.2",
+    HINTERNET hSess = WinHttpOpen(L"VisionGlassTaskbarPlayer/3.3",
                                   WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                   nullptr, nullptr, 0);
     if (!hSess) return "";
@@ -653,10 +752,64 @@ static std::wstring FirstArtist(std::wstring s) {
     return s;
 }
 
+static constexpr double kMaxLatinDurationDiffSec = 10.0;
+static constexpr double kMaxTimestampOverrunSec = 10.0;
+
+struct ScriptCounts {
+    size_t latin = 0;
+    size_t nonLatin = 0;
+};
+
+static ScriptCounts CountScriptLetters(std::vector<LyricLine> const& lines) {
+    ScriptCounts out;
+    for (auto const& line : lines) {
+        for (wchar_t ch : line.text) {
+            uint32_t cp = static_cast<uint32_t>(ch);
+            // Ignore ASCII digits, punctuation, whitespace, symbols, and surrogate pairs.
+            if (cp < 0x0041 || (cp > 0x005A && cp < 0x0061) || (cp > 0x007A && cp < 0x00C0)) {
+                continue;
+            }
+            if (cp == 0x00D7 || cp == 0x00F7) continue;
+            if ((cp >= 0x2000 && cp <= 0x2BFF) || (cp >= 0x3000 && cp <= 0x303F) ||
+                (cp >= 0xD800 && cp <= 0xDFFF) || (cp >= 0xFE00 && cp <= 0xFE0F) ||
+                cp == 0xFEFF || (cp >= 0xFF00 && cp <= 0xFF64)) {
+                continue;
+            }
+            if ((cp >= 0x0041 && cp <= 0x005A) || (cp >= 0x0061 && cp <= 0x007A) ||
+                (cp >= 0x00C0 && cp <= 0x024F) || (cp >= 0x1E00 && cp <= 0x1EFF)) {
+                ++out.latin;
+            } else {
+                ++out.nonLatin;
+            }
+        }
+    }
+    return out;
+}
+
+static bool IsMostlyLatinLyrics(std::vector<LyricLine> const& lines) {
+    ScriptCounts sc = CountScriptLetters(lines);
+    size_t total = sc.latin + sc.nonLatin;
+    return total > 0 && sc.latin * 10 >= total * 7;
+}
+
+static bool HasSubstantialNonLatin(std::vector<LyricLine> const& lines) {
+    ScriptCounts sc = CountScriptLetters(lines);
+    size_t total = sc.latin + sc.nonLatin;
+    return total > 0 && sc.nonLatin > 0 && sc.latin * 10 < total * 7;
+}
+
+// Rejects mislabeled LRCLIB uploads whose timestamps run well past the track length.
+static bool LyricsFitDuration(std::vector<LyricLine> const& lines, double durSec) {
+    if (durSec <= 10.0 || lines.empty() || lines.back().timeSec < 0.0) return true;
+    return lines.back().timeSec <= durSec + kMaxTimestampOverrunSec;
+}
+
 static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
                                                 std::wstring const& artist,
                                                 double durSec) {
-    if (g_unloading || !GetConfig().enableLyrics || title.empty()) return {};
+    const ModConfig cfg = GetConfig();
+    if (g_unloading || !cfg.enableLyrics || title.empty()) return {};
+    const bool preferLatin = cfg.preferLatinLyrics;
     std::wstring cleanTitle = CleanTrackPart(title);
     std::wstring firstArt = FirstArtist(artist);
 
@@ -666,47 +819,110 @@ static std::vector<LyricLine> FetchSyncedLyrics(std::wstring const& title,
     if (durSec > 10.0) getPath += "&duration=" + std::to_string((int)std::round(durSec));
     std::string body = HttpGetLrclib(getPath);
     if (g_unloading) return {};
+    std::vector<LyricLine> bestSynced;
+    double bestSyncedDiff = 1e9;
+    std::vector<LyricLine> bestLatinSynced;
+    double bestLatinDiff = 1e9;
+    std::vector<LyricLine> bestOobSynced;
+    double bestOobDiff = 1e9;
+    std::vector<LyricLine> bestAnyPlain;
+    std::vector<LyricLine> bestLatinPlain;
+
     if (!body.empty()) {
         auto parsed = ParseLrcText(ExtractJsonField(body, "syncedLyrics"), "");
-        if (!parsed.empty()) return parsed;
+        if (!parsed.empty()) {
+            bool fits = LyricsFitDuration(parsed, durSec);
+            if (fits && (!preferLatin || !HasSubstantialNonLatin(parsed))) {
+                return parsed;
+            }
+            double d = ExtractJsonNumber(body, "duration", 0);
+            double diff = (durSec > 10.0) ? ((d > 0.0) ? std::fabs(d - durSec) : 1e6) : 0.0;
+            if (fits) {
+                bestSyncedDiff = diff;
+                bestSynced = std::move(parsed);
+            } else {
+                bestOobDiff = diff;
+                bestOobSynced = std::move(parsed);
+            }
+        } else {
+            auto parsedPlain = ParseLrcText("", ExtractJsonField(body, "plainLyrics"));
+            if (!parsedPlain.empty()) {
+                if (preferLatin && IsMostlyLatinLyrics(parsedPlain)) {
+                    bestLatinPlain = std::move(parsedPlain);
+                } else {
+                    bestAnyPlain = std::move(parsedPlain);
+                }
+            }
+        }
     }
 
-    // 2) Fallback fuzzy search (/api/search)
+    // 2) Fallback fuzzy search (/api/search) — also runs for non-Latin or overrun /api/get
     std::vector<std::string> queries;
     if (!firstArt.empty()) {
         queries.push_back("/api/search?q=" + UrlEncodeUtf8(cleanTitle + L" " + firstArt));
     }
     queries.push_back("/api/search?q=" + UrlEncodeUtf8(cleanTitle));
 
-    std::string bestPlain;
     for (auto const& q : queries) {
         if (g_unloading) return {};
         std::string arr = HttpGetLrclib(q);
         if (arr.size() < 5 || arr[0] != '[') continue;
-        double bestDiff = 1e9;
-        std::string bestSynced;
         size_t pos = 0;
         while ((pos = arr.find("{\"id\":", pos)) != std::string::npos) {
             size_t nextObj = arr.find("{\"id\":", pos + 6);
             std::string obj = arr.substr(
                 pos, nextObj == std::string::npos ? std::string::npos : (nextObj - pos));
             std::string sy = ExtractJsonField(obj, "syncedLyrics");
+            double d = ExtractJsonNumber(obj, "duration", 0);
+            double diff = (durSec > 10.0) ? ((d > 0.0) ? std::fabs(d - durSec) : 1e6) : 0.0;
             if (!sy.empty()) {
-                double d = ExtractJsonNumber(obj, "duration", 0);
-                double diff = (durSec > 10.0 && d > 0) ? std::fabs(d - durSec) : 0.0;
-                if (diff < bestDiff) {
-                    bestDiff = diff;
-                    bestSynced = sy;
+                auto parsed = ParseLrcText(sy, "");
+                if (!parsed.empty()) {
+                    bool fits = LyricsFitDuration(parsed, durSec);
+                    bool closeEnough = (durSec <= 10.0 || diff <= kMaxLatinDurationDiffSec);
+                    if (fits) {
+                        if ((bestOobSynced.empty() || closeEnough) && diff < bestSyncedDiff) {
+                            bestSyncedDiff = diff;
+                            bestSynced = parsed;
+                        }
+                        if (preferLatin && closeEnough &&
+                            IsMostlyLatinLyrics(parsed) && diff < bestLatinDiff) {
+                            bestLatinDiff = diff;
+                            bestLatinSynced = std::move(parsed);
+                        }
+                    } else if (diff < bestOobDiff) {
+                        bestOobDiff = diff;
+                        bestOobSynced = std::move(parsed);
+                    }
                 }
-            } else if (bestPlain.empty()) {
-                bestPlain = ExtractJsonField(obj, "plainLyrics");
+            } else {
+                std::string pl = ExtractJsonField(obj, "plainLyrics");
+                if (!pl.empty()) {
+                    auto parsedPlain = ParseLrcText("", pl);
+                    if (!parsedPlain.empty()) {
+                        if (bestAnyPlain.empty()) bestAnyPlain = parsedPlain;
+                        if (preferLatin && bestLatinPlain.empty() &&
+                            (durSec <= 10.0 || diff <= kMaxLatinDurationDiffSec) &&
+                            IsMostlyLatinLyrics(parsedPlain)) {
+                            bestLatinPlain = std::move(parsedPlain);
+                        }
+                    }
+                }
             }
             if (nextObj == std::string::npos) break;
             pos = nextObj;
         }
-        if (!bestSynced.empty()) return ParseLrcText(bestSynced, "");
+        if (preferLatin) {
+            if (!bestLatinSynced.empty()) return bestLatinSynced;
+        } else if (!bestSynced.empty()) {
+            return bestSynced;
+        }
     }
-    if (!bestPlain.empty()) return ParseLrcText("", bestPlain);
+    if (preferLatin && !bestLatinSynced.empty()) return bestLatinSynced;
+    if (!bestSynced.empty()) return bestSynced;
+    if (!bestOobSynced.empty()) return bestOobSynced;
+    if (preferLatin && !bestLatinPlain.empty()) return bestLatinPlain;
+    if (!bestAnyPlain.empty()) return bestAnyPlain;
     if (!body.empty()) return ParseLrcText("", ExtractJsonField(body, "plainLyrics"));
     return {};
 }
@@ -1336,11 +1552,28 @@ static Button MakeTabButton(const wchar_t* label, int idx, Border& underlineOut)
     return b;
 }
 
-static void SetPillExpanded(bool expand) {
+static PillVisualState GetRestingPillState() {
+    ModConfig cfg;
+    bool hasSession = false;
+    bool isPlaying = false;
+    {
+        std::lock_guard<std::mutex> lk(g_stateMutex);
+        cfg = g_cfg;
+        hasSession = g_media.hasSession;
+        isPlaying = g_media.isPlaying;
+    }
+    bool orbExpired = g_ui ? g_ui->orbExpired : false;
+    return ComputeRestingPillState(cfg.shrinkWhenNotPlaying, hasSession, isPlaying, orbExpired);
+}
+
+static void TransitionPillState(PillVisualState next) {
     if (!g_ui || !g_ui->pill || g_unloading) return;
     auto& ui = *g_ui;
     try {
+        bool expand = (next == PillVisualState::Expanded);
+        bool toOrb = (next == PillVisualState::Orb);
         ui.hovered = expand;
+        ui.pillState = next;
         if (ui.hideIconsTimer) ui.hideIconsTimer.Stop();
 
         double curW = ui.pill.ActualWidth() > 0 ? ui.pill.ActualWidth() : ui.pill.Width();
@@ -1350,25 +1583,37 @@ static void SetPillExpanded(bool expand) {
         }
 
         const ModConfig cfg = GetConfig();
-        double targetW = expand ? (double)cfg.pillWidth : (double)cfg.collapsedWidth;
+        double targetW = expand ? (double)cfg.pillWidth
+                                : (toOrb ? kOrbSize : (double)cfg.collapsedWidth);
+        if (!toOrb) {
+            ui.pill.Padding({4, 0, 6, 0});
+            if (ui.artHost) ui.artHost.Margin({0, 0, 8, 0});
+            if (ui.pillTextPanel) ui.pillTextPanel.Visibility(Visibility::Visible);
+        }
         if (expand) {
             if (ui.leftControls) ui.leftControls.Visibility(Visibility::Visible);
             if (ui.rightControls) ui.rightControls.Visibility(Visibility::Visible);
             if (ui.moreBtn) ui.moreBtn.Visibility(Visibility::Visible);
         }
         if (ui.pillProgTrack) {
-            ui.pillProgTrack.Margin(expand ? Thickness{30, 0, 4, 1.5} : Thickness{30, 0, 12, 1.5});
+            if (toOrb) {
+                ui.pillProgTrack.Visibility(Visibility::Collapsed);
+            } else {
+                ui.pillProgTrack.Margin(
+                    expand ? Thickness{30, 0, 4, 1.5} : Thickness{30, 0, 12, 1.5});
+            }
         }
 
         Storyboard sb;
-        auto wDur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(expand ? 340 : 260));
+        auto wDur = DurationHelper::FromTimeSpan(
+            std::chrono::milliseconds(expand ? 340 : (toOrb ? 300 : 260)));
         DoubleAnimation wAnim;
         wAnim.From(curW);
         wAnim.To(targetW);
         wAnim.Duration(wDur);
-        if (expand) {
+        if (expand || toOrb) {
             ExponentialEase ee;
-            ee.Exponent(4.8);
+            ee.Exponent(expand ? 4.8 : 4.6);
             ee.EasingMode(EasingMode::EaseOut);
             wAnim.EasingFunction(ee);
         } else {
@@ -1395,7 +1640,32 @@ static void SetPillExpanded(bool expand) {
             sb.Children().Append(bgAnim);
         }
 
-        auto fDur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(expand ? 240 : 120));
+        if (ui.artHost) {
+            DoubleAnimation artOp;
+            artOp.To(toOrb ? 0.78 : 1.0);
+            artOp.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(toOrb ? 220 : 180)));
+            CubicEase artEase;
+            artEase.EasingMode(EasingMode::EaseOut);
+            artOp.EasingFunction(artEase);
+            Storyboard::SetTarget(artOp, ui.artHost);
+            Storyboard::SetTargetProperty(artOp, L"Opacity");
+            sb.Children().Append(artOp);
+        }
+
+        if (ui.pillTextPanel) {
+            DoubleAnimation txtOp;
+            txtOp.To(toOrb ? 0.0 : 1.0);
+            txtOp.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(toOrb ? 110 : 200)));
+            txtOp.BeginTime(TimeSpan{std::chrono::milliseconds(toOrb ? 0 : 40)});
+            CubicEase txtEase;
+            txtEase.EasingMode(toOrb ? EasingMode::EaseIn : EasingMode::EaseOut);
+            txtOp.EasingFunction(txtEase);
+            Storyboard::SetTarget(txtOp, ui.pillTextPanel);
+            Storyboard::SetTargetProperty(txtOp, L"Opacity");
+            sb.Children().Append(txtOp);
+        }
+
+        auto fDur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(expand ? 240 : 110));
         auto fDelay = TimeSpan{std::chrono::milliseconds(expand ? 55 : 0)};
         CubicEase fEase;
         fEase.EasingMode(expand ? EasingMode::EaseOut : EasingMode::EaseIn);
@@ -1434,14 +1704,39 @@ static void SetPillExpanded(bool expand) {
     } catch (...) {}
 }
 
+static void ApplyPillPlacement(UiState& ui, const ModConfig& cfg) {
+    double rootW = 0.0;
+    if (ui.rootGrid) rootW = ui.rootGrid.ActualWidth();
+    PillLayout lay = ComputePillLayout(cfg, rootW);
+    if (ui.pill) {
+        ui.pill.HorizontalAlignment(lay.alignRight ? HorizontalAlignment::Right
+                                                   : HorizontalAlignment::Left);
+        ui.pill.Margin({lay.marginLeft, 0.0, lay.marginRight, 0.0});
+    }
+    if (ui.flyout) {
+        auto fp = lay.popupAlignRight ? FlyoutPlacementMode::TopEdgeAlignedRight
+                                      : FlyoutPlacementMode::TopEdgeAlignedLeft;
+        ui.flyout.Placement(fp);
+    }
+}
+
 static void OpenPopup(int tabIdx) {
     try {
         if (!g_ui || !g_ui->flyout || !g_ui->pill || g_unloading) return;
         g_cardOpened = true;
         RequestLyricsForCurrentTrackIfNeeded();
         SelectTab(tabIdx);
+        if (g_ui->flyoutOpen) return;
+        const ModConfig cfg = GetConfig();
+        ApplyPillPlacement(*g_ui, cfg);
+        try {
+            g_ui->flyout.OverlayInputPassThroughElement(g_ui->pill);
+        } catch (...) {}
+        double rootW = g_ui->rootGrid ? g_ui->rootGrid.ActualWidth() : 0.0;
+        PillLayout lay = ComputePillLayout(cfg, rootW);
         FlyoutShowOptions opts;
-        opts.Placement(FlyoutPlacementMode::Top);
+        opts.Placement(lay.popupAlignRight ? FlyoutPlacementMode::TopEdgeAlignedRight
+                                           : FlyoutPlacementMode::TopEdgeAlignedLeft);
         opts.ShowMode(FlyoutShowMode::Standard);
         g_ui->flyout.ShowAt(g_ui->pill, opts);
     } catch (...) {}
@@ -1466,8 +1761,14 @@ static void StyleSeekSliderMonochrome(Slider const& sl) {
 
 static void BuildFlyout(UiState& ui) {
     ui.flyout = Flyout();
-    ui.flyout.Placement(FlyoutPlacementMode::Top);
+    const ModConfig initCfg = GetConfig();
+    ui.flyout.Placement(initCfg.position == PillPosition::Right
+                            ? FlyoutPlacementMode::TopEdgeAlignedRight
+                            : FlyoutPlacementMode::TopEdgeAlignedLeft);
     ui.flyout.ShouldConstrainToRootBounds(false);
+    try {
+        ui.flyout.LightDismissOverlayMode(LightDismissOverlayMode::Off);
+    } catch (...) {}
     ui.flyoutOpenedToken = ui.flyout.Opened([](IInspectable const&, IInspectable const&) {
         if (!g_ui || g_unloading) return;
         auto& u = *g_ui;
@@ -1524,12 +1825,14 @@ static void BuildFlyout(UiState& ui) {
             if (u.card) u.card.Opacity(1.0);
         }
     });
+    ui.hasFlyoutOpenedToken = true;
     ui.flyoutClosedToken = ui.flyout.Closed([](IInspectable const&, IInspectable const&) {
         if (!g_ui || g_unloading) return;
         g_ui->flyoutOpen = false;
         g_cardOpened = false;
         if (g_ui->collapseTimer) g_ui->collapseTimer.Start();
     });
+    ui.hasFlyoutClosedToken = true;
 
     Style ps;
     ps.TargetType(winrt::xaml_typename<FlyoutPresenter>());
@@ -1893,12 +2196,35 @@ static void RefreshUiOnThread() {
         ui.uiThumbKey.clear();
     }
 
-    if (m.hasSession && m.durSec > 0) {
+    if (m.hasSession && m.durSec > 0 && ui.pillState != PillVisualState::Orb) {
         ui.pillProgTrack.Visibility(Visibility::Visible);
         if (ui.progScale) ui.progScale.ScaleX(std::clamp(elapsed / m.durSec, 0.0, 1.0));
     } else {
         ui.pillProgTrack.Visibility(Visibility::Collapsed);
         if (ui.progScale) ui.progScale.ScaleX(0.0);
+    }
+
+    // Apple-style 32x32 mini orb when idle (immediate) or paused (after grace delay).
+    if (!cfg.shrinkWhenNotPlaying || (m.hasSession && m.isPlaying)) {
+        ui.orbExpired = false;
+        if (ui.orbShrinkTimer && ui.orbShrinkTimer.IsEnabled()) ui.orbShrinkTimer.Stop();
+        if (!ui.hovered && !ui.flyoutOpen && ui.pillState == PillVisualState::Orb) {
+            TransitionPillState(PillVisualState::Compact);
+        }
+    } else if (!m.hasSession) {
+        ui.orbExpired = true;
+        if (ui.orbShrinkTimer && ui.orbShrinkTimer.IsEnabled()) ui.orbShrinkTimer.Stop();
+        if (!ui.hovered && !ui.flyoutOpen && ui.pillState != PillVisualState::Orb) {
+            TransitionPillState(PillVisualState::Orb);
+        }
+    } else if (!ui.hovered && !ui.flyoutOpen) {
+        if (ui.orbExpired) {
+            if (ui.pillState != PillVisualState::Orb) TransitionPillState(PillVisualState::Orb);
+        } else if (ui.orbShrinkTimer && !ui.orbShrinkTimer.IsEnabled()) {
+            ui.orbShrinkTimer.Start();
+        }
+    } else if (ui.orbShrinkTimer && ui.orbShrinkTimer.IsEnabled()) {
+        ui.orbShrinkTimer.Stop();
     }
 
     if (!ui.flyoutOpen) return;
@@ -2111,48 +2437,53 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         Wh_Log(L"Found RootGrid, injecting pill (width=%d)", cfg.pillWidth);
 
         if (g_ui && g_ui->pill && g_ui->rootGrid == grid) return true;
-        if (g_ui) {
-            if (g_ui->flyout) {
-                g_ui->flyout.Opened(g_ui->flyoutOpenedToken);
-                g_ui->flyout.Closed(g_ui->flyoutClosedToken);
-                g_ui->flyout.Hide();
-            }
-            if (g_ui->pill && g_ui->rootGrid) {
-                uint32_t idx = 0;
-                if (g_ui->rootGrid.Children().IndexOf(g_ui->pill, idx)) {
-                    g_ui->rootGrid.Children().RemoveAt(idx);
-                }
-            }
-        }
+        if (g_ui) RemoveFromTaskbar();
 
         g_ui.emplace();
         auto& ui = *g_ui;
+        ui.rootGrid = grid;
         BuildFlyout(ui);
+
+        bool initHasSession = false;
+        bool initIsPlaying = false;
+        {
+            std::lock_guard<std::mutex> lk(g_stateMutex);
+            initHasSession = g_media.hasSession;
+            initIsPlaying = g_media.isPlaying;
+        }
+        bool startAsOrb = cfg.shrinkWhenNotPlaying && (!initHasSession || !initIsPlaying);
+        ui.pillState = startAsOrb ? PillVisualState::Orb : PillVisualState::Compact;
+        ui.orbExpired = startAsOrb;
 
         // Single-layer native Windows 11 glass capsule matching the built-in Search pill (32px, r=16)
         ui.pillBgBrush = BrushARGB(34, 255, 255, 255);
         ui.pill = Border();
         ui.pill.Name(L"VisionGlassPlayerPill");
-        ui.pill.Width((double)cfg.collapsedWidth);
+        ui.pill.Width(startAsOrb ? kOrbSize : (double)cfg.collapsedWidth);
         ui.pill.Height(32);
         ui.pill.CornerRadius({16, 16, 16, 16});
         ui.pill.Background(ui.pillBgBrush);
         ui.pill.BorderBrush(MakeGlassRimBrush(62, 36, 22));
         ui.pill.BorderThickness({1, 1, 1, 1});
-        ui.pill.HorizontalAlignment(HorizontalAlignment::Left);
         ui.pill.VerticalAlignment(VerticalAlignment::Center);
-        ui.pill.Margin({(double)cfg.leftMargin, 0, 0, 0});
-        ui.pill.Padding({4, 0, 6, 0});
+        ui.pill.Padding(startAsOrb ? Thickness{4, 0, 4, 0} : Thickness{4, 0, 6, 0});
+        try {
+            ui.flyout.OverlayInputPassThroughElement(ui.pill);
+        } catch (...) {}
+        ApplyPillPlacement(ui, cfg);
 
         ui.collapseTimer = DispatcherTimer();
         ui.collapseTimer.Interval(std::chrono::milliseconds(260));
         ui.collapseTimer.Tick([](IInspectable const&, IInspectable const&) {
             if (!g_ui || g_unloading) return;
             g_ui->collapseTimer.Stop();
-            if (!g_ui->flyoutOpen && g_ui->hovered) SetPillExpanded(false);
+            if (!g_ui->flyoutOpen && g_ui->hovered) {
+                TransitionPillState(GetRestingPillState());
+                RefreshUiOnThread();
+            }
         });
         ui.hideIconsTimer = DispatcherTimer();
-        ui.hideIconsTimer.Interval(std::chrono::milliseconds(145));
+        ui.hideIconsTimer.Interval(std::chrono::milliseconds(120));
         ui.hideIconsTimer.Tick([](IInspectable const&, IInspectable const&) {
             if (!g_ui || g_unloading) return;
             g_ui->hideIconsTimer.Stop();
@@ -2160,6 +2491,29 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
                 if (g_ui->leftControls) g_ui->leftControls.Visibility(Visibility::Collapsed);
                 if (g_ui->rightControls) g_ui->rightControls.Visibility(Visibility::Collapsed);
                 if (g_ui->moreBtn) g_ui->moreBtn.Visibility(Visibility::Collapsed);
+                if (g_ui->pillState == PillVisualState::Orb) {
+                    if (g_ui->pillTextPanel) g_ui->pillTextPanel.Visibility(Visibility::Collapsed);
+                    if (g_ui->artHost) g_ui->artHost.Margin({0, 0, 0, 0});
+                    if (g_ui->pill) g_ui->pill.Padding({4, 0, 4, 0});
+                }
+            }
+        });
+        ui.orbShrinkTimer = DispatcherTimer();
+        ui.orbShrinkTimer.Interval(std::chrono::milliseconds(kOrbPauseDelayMs));
+        ui.orbShrinkTimer.Tick([](IInspectable const&, IInspectable const&) {
+            if (!g_ui || g_unloading) return;
+            g_ui->orbShrinkTimer.Stop();
+            if (g_ui->hovered || g_ui->flyoutOpen) return;
+            ModConfig c;
+            bool playing = false;
+            {
+                std::lock_guard<std::mutex> lk(g_stateMutex);
+                c = g_cfg;
+                playing = g_media.hasSession && g_media.isPlaying;
+            }
+            if (c.shrinkWhenNotPlaying && !playing) {
+                g_ui->orbExpired = true;
+                TransitionPillState(PillVisualState::Orb);
             }
         });
         ui.progressTimer = DispatcherTimer();
@@ -2174,7 +2528,8 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
             if (!g_ui || g_unloading) return;
             if (g_ui->collapseTimer) g_ui->collapseTimer.Stop();
             if (g_ui->hideIconsTimer) g_ui->hideIconsTimer.Stop();
-            if (!g_ui->hovered) SetPillExpanded(true);
+            if (g_ui->orbShrinkTimer) g_ui->orbShrinkTimer.Stop();
+            if (!g_ui->hovered) TransitionPillState(PillVisualState::Expanded);
         });
         ui.pill.PointerExited([](IInspectable const&, PointerRoutedEventArgs const&) {
             if (!g_ui || g_unloading) return;
@@ -2241,11 +2596,13 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         midGrid.ColumnDefinitions().Append(mc0);
         midGrid.ColumnDefinitions().Append(mc1);
 
-        Grid artHost;
-        artHost.Width(22);
-        artHost.Height(22);
-        artHost.Margin({0, 0, 8, 0});
-        artHost.VerticalAlignment(VerticalAlignment::Center);
+        ui.artHost = Grid();
+        ui.artHost.Width(22);
+        ui.artHost.Height(22);
+        ui.artHost.Margin(startAsOrb ? Thickness{0, 0, 0, 0} : Thickness{0, 0, 8, 0});
+        ui.artHost.HorizontalAlignment(HorizontalAlignment::Center);
+        ui.artHost.VerticalAlignment(VerticalAlignment::Center);
+        ui.artHost.Opacity(startAsOrb ? 0.78 : 1.0);
         ui.artEllipse = XamlEllipse();
         ui.artEllipse.Width(22);
         ui.artEllipse.Height(22);
@@ -2255,14 +2612,16 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         ui.artFallback.Glyph(L"\uE8D6");
         ui.artFallback.FontSize(11);
         ui.artFallback.Foreground(BrushARGB(215, 255, 255, 255));
-        artHost.Children().Append(ui.artEllipse);
-        artHost.Children().Append(ui.artFallback);
-        Grid::SetColumn(artHost, 0);
-        midGrid.Children().Append(artHost);
+        ui.artHost.Children().Append(ui.artEllipse);
+        ui.artHost.Children().Append(ui.artFallback);
+        Grid::SetColumn(ui.artHost, 0);
+        midGrid.Children().Append(ui.artHost);
 
-        StackPanel txt;
-        txt.VerticalAlignment(VerticalAlignment::Center);
-        txt.Margin({0, 0, 6, 2});
+        ui.pillTextPanel = StackPanel();
+        ui.pillTextPanel.VerticalAlignment(VerticalAlignment::Center);
+        ui.pillTextPanel.Margin({0, 0, 6, 2});
+        ui.pillTextPanel.Opacity(startAsOrb ? 0.0 : 1.0);
+        ui.pillTextPanel.Visibility(startAsOrb ? Visibility::Collapsed : Visibility::Visible);
         ui.pillTitle = TextBlock();
         ui.pillTitle.Text(L"Nothing playing");
         ui.pillTitle.FontFamily(FontFamily(L"Segoe UI Variable Text"));
@@ -2280,10 +2639,10 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         ui.pillArtist.LineHeight(10.5);
         ui.pillArtist.LineStackingStrategy(LineStackingStrategy::BlockLineHeight);
         ui.pillArtist.TextTrimming(TextTrimming::CharacterEllipsis);
-        txt.Children().Append(ui.pillTitle);
-        txt.Children().Append(ui.pillArtist);
-        Grid::SetColumn(txt, 1);
-        midGrid.Children().Append(txt);
+        ui.pillTextPanel.Children().Append(ui.pillTitle);
+        ui.pillTextPanel.Children().Append(ui.pillArtist);
+        Grid::SetColumn(ui.pillTextPanel, 1);
+        midGrid.Children().Append(ui.pillTextPanel);
 
         ui.pillProgTrack = Border();
         ui.pillProgTrack.Height(1.5);
@@ -2337,7 +2696,12 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         Grid::SetColumnSpan(ui.pill, colSpan);
         Canvas::SetZIndex(ui.pill, 10);
         grid.Children().Append(ui.pill);
-        ui.rootGrid = grid;
+        ui.rootGridSizeChangedToken = grid.SizeChanged(
+            [](IInspectable const&, SizeChangedEventArgs const&) {
+                if (!g_ui || !g_ui->pill || g_unloading) return;
+                ApplyPillPlacement(*g_ui, GetConfig());
+            });
+        ui.hasRootGridSizeToken = true;
         g_injected = true;
         RefreshUiOnThread();
         Wh_Log(L"Pill injected cleanly");
@@ -2359,11 +2723,25 @@ static void RemoveFromTaskbar() {
             auto& ui = *g_ui;
             if (ui.collapseTimer) ui.collapseTimer.Stop();
             if (ui.hideIconsTimer) ui.hideIconsTimer.Stop();
+            if (ui.orbShrinkTimer) ui.orbShrinkTimer.Stop();
             if (ui.progressTimer) ui.progressTimer.Stop();
             if (ui.expandSb) ui.expandSb.Stop();
+            if (ui.hasRootGridSizeToken && ui.rootGrid) {
+                ui.rootGrid.SizeChanged(ui.rootGridSizeChangedToken);
+                ui.hasRootGridSizeToken = false;
+            }
             if (ui.flyout) {
-                ui.flyout.Opened(ui.flyoutOpenedToken);
-                ui.flyout.Closed(ui.flyoutClosedToken);
+                if (ui.hasFlyoutOpenedToken) {
+                    ui.flyout.Opened(ui.flyoutOpenedToken);
+                    ui.hasFlyoutOpenedToken = false;
+                }
+                if (ui.hasFlyoutClosedToken) {
+                    ui.flyout.Closed(ui.flyoutClosedToken);
+                    ui.hasFlyoutClosedToken = false;
+                }
+                try {
+                    ui.flyout.OverlayInputPassThroughElement(nullptr);
+                } catch (...) {}
                 ui.flyout.Hide();
             }
             if (ui.pill && ui.rootGrid) {
@@ -2649,32 +3027,76 @@ void Wh_ModAfterInit() {
     }
 }
 
+static std::atomic<bool> g_prevFlyoutHideNeeded{false};
+
 void Wh_ModSettingsChanged() {
-    bool prevLyrics = GetConfig().enableLyrics;
+    const ModConfig prevCfg = GetConfig();
     LoadSettings();
-    bool nowLyrics = GetConfig().enableLyrics;
-    if (prevLyrics != nowLyrics) {
+    const ModConfig nowCfg = GetConfig();
+    if (prevCfg.enableLyrics != nowCfg.enableLyrics ||
+        prevCfg.preferLatinLyrics != nowCfg.preferLatinLyrics) {
         {
             std::lock_guard<std::mutex> lk(g_stateMutex);
             g_lastLyricKey.clear();
             g_loadedLyricKey.clear();
             g_lyrics.clear();
-            g_lyricStatus = nowLyrics ? L"Open popup to load lyrics"
-                                      : L"Lyrics disabled in settings";
+            g_lyricStatus = nowCfg.enableLyrics ? L"Open popup to load lyrics"
+                                                : L"Lyrics disabled in settings";
         }
-        if (nowLyrics && g_cardOpened) {
+        if (nowCfg.enableLyrics && g_cardOpened) {
             RequestLyricsForCurrentTrackIfNeeded();
         }
     }
+    bool moved = (prevCfg.position != nowCfg.position) ||
+                 (std::abs(prevCfg.leftMargin - nowCfg.leftMargin) > 20);
+    if (moved) g_prevFlyoutHideNeeded.store(true);
     HWND hw = g_taskbarWnd.load();
     if (g_injected && hw && IsWindow(hw) && !g_unloading) {
         RunFromWindowThread(
             hw,
             [](void*) {
                 if (!g_ui || !g_ui->pill) return;
+                auto& ui = *g_ui;
+                if (g_prevFlyoutHideNeeded.exchange(false) && ui.flyoutOpen && ui.flyout) {
+                    try {
+                    ui.flyout.OverlayInputPassThroughElement(nullptr);
+                } catch (...) {}
+                ui.flyout.Hide();
+                }
+                if (ui.expandSb) {
+                    ui.expandSb.Stop();
+                    ui.expandSb = nullptr;
+                }
+                if (ui.orbShrinkTimer) ui.orbShrinkTimer.Stop();
                 const ModConfig cfg = GetConfig();
-                g_ui->pill.Width(g_ui->hovered ? (double)cfg.pillWidth : (double)cfg.collapsedWidth);
-                g_ui->pill.Margin({(double)cfg.leftMargin, 0, 0, 0});
+                if (!ui.hovered && !ui.flyoutOpen) {
+                    bool hasSess = false;
+                    bool playing = false;
+                    {
+                        std::lock_guard<std::mutex> lk(g_stateMutex);
+                        hasSess = g_media.hasSession;
+                        playing = g_media.isPlaying;
+                    }
+                    bool wantOrb = cfg.shrinkWhenNotPlaying && (!hasSess || !playing);
+                    ui.orbExpired = wantOrb;
+                    ui.pillState = wantOrb ? PillVisualState::Orb : PillVisualState::Compact;
+                    ui.pill.Padding(wantOrb ? Thickness{4, 0, 4, 0} : Thickness{4, 0, 6, 0});
+                    if (ui.artHost) {
+                        ui.artHost.Margin(wantOrb ? Thickness{0, 0, 0, 0} : Thickness{0, 0, 8, 0});
+                        ui.artHost.Opacity(wantOrb ? 0.78 : 1.0);
+                    }
+                    if (ui.pillTextPanel) {
+                        ui.pillTextPanel.Visibility(wantOrb ? Visibility::Collapsed : Visibility::Visible);
+                        ui.pillTextPanel.Opacity(wantOrb ? 0.0 : 1.0);
+                    }
+                }
+                double targetW = (ui.pillState == PillVisualState::Expanded)
+                                     ? (double)cfg.pillWidth
+                                     : (ui.pillState == PillVisualState::Orb
+                                            ? kOrbSize
+                                            : (double)cfg.collapsedWidth);
+                ui.pill.Width(targetW);
+                ApplyPillPlacement(ui, cfg);
                 RefreshUiOnThread();
             },
             nullptr);
