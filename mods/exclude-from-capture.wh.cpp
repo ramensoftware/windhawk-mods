@@ -45,10 +45,8 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
 #include <dwmapi.h>
 #include <mutex>
 #include <shobjidl.h>
-#include <string>
 #include <unordered_map>
 #include <windhawk_utils.h>
-
 
 struct ExcludedWindow
 {
@@ -123,6 +121,7 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
         return TRUE;
     }
 
+    // rehide taskbar icon whenever the window is shown
     if (uMsg == WM_SHOWWINDOW && wParam == TRUE && g_settings.hideTaskbarIcon && ShouldHideTaskbarIcon(hWnd))
     {
         SetTaskbarIconVisible(hWnd, false);
@@ -145,82 +144,15 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
 }
 
 // -----------------------------------------------------------------------------
-// Window eligibility
-// -----------------------------------------------------------------------------
-
-// window eligibility checks mostly from the translucent-windows mod
-std::wstring GetWindowClass(HWND hWnd)
-{
-    WCHAR buffer[MAX_PATH];
-    GetClassNameW(hWnd, buffer, MAX_PATH);
-    return buffer;
-}
-
-BOOL IsWindowClass(HWND hWnd, LPCWSTR className)
-{
-    return GetWindowClass(hWnd) == className;
-}
-
-BOOL IsWindowCloaked(HWND hwnd)
-{
-    BOOL isCloaked = FALSE;
-    return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &isCloaked, sizeof(isCloaked))) && isCloaked;
-}
-
-BOOL IsWindowEligible(HWND hWnd)
-{
-    BOOL isFlyoutWindow = IsWindowClass(hWnd, TOOLTIPS_CLASS) || IsWindowClass(hWnd, L"DropDown") ||
-                          IsWindowClass(hWnd, L"ViewControlClass");
-    if (isFlyoutWindow)
-        return FALSE;
-
-    LONG_PTR styleEx = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-    LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
-
-    HWND hParentWnd = GetAncestor(hWnd, GA_PARENT);
-    if (hParentWnd && hParentWnd != GetDesktopWindow())
-        return FALSE;
-
-    BOOL hasTitleBar = (style & WS_CAPTION) == WS_CAPTION;
-    BOOL hasCaptionButtons = (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) != 0;
-    BOOL hasSystemMenu = (style & WS_SYSMENU) != 0;
-    BOOL hasThickFrame = (style & WS_THICKFRAME) == WS_THICKFRAME;
-    BOOL isWindowCEF = (IsWindowClass(hWnd, L"Chrome_WidgetWin_1") || IsWindowClass(hWnd, L"Chrome_WidgetWin_0"));
-
-    // https://devblogs.microsoft.com/oldnewthing/20200302-00/?p=103507
-    //  Allow containers of Windows Store apps (WinStore.exe, Settings.exe, etc.)
-    //  Allow also Chromium Embedded Framework (Brave.exe) created as cloaked.
-    if (IsWindowCloaked(hWnd) && !IsWindowClass(hWnd, L"ApplicationFrameWindow") && !isWindowCEF)
-        return FALSE;
-
-    // Windows become disabled even when they are displayed (e.g. Recycle Bin) when a pop-up window opens in front.
-    if (!IsWindowEnabled(hWnd) && !IsWindowVisible(hWnd))
-        return FALSE;
-
-    // Pass ineligible CEF windows like Discord/Vencord
-    if (isWindowCEF && (hasCaptionButtons || hasTitleBar))
-        return TRUE;
-    // Fixes Snipping Tool recording
-    if ((styleEx & WS_EX_NOACTIVATE) || (styleEx & WS_EX_TRANSPARENT))
-        return FALSE;
-    // Most top-level windows
-    if ((style & WS_POPUPWINDOW) == WS_POPUPWINDOW || (style & WS_OVERLAPPEDWINDOW) == WS_OVERLAPPEDWINDOW ||
-        (styleEx & WS_EX_DLGMODALFRAME) == WS_EX_DLGMODALFRAME)
-        return TRUE;
-    // Overlapped windows like the Win32 progress window
-    if (hasTitleBar && hasSystemMenu && (hasCaptionButtons || hasThickFrame))
-        return TRUE;
-
-    return FALSE;
-}
-
-// -----------------------------------------------------------------------------
 // Mod functionality
 // -----------------------------------------------------------------------------
 
 VOID ExcludeFromCapture(HWND hWnd)
 {
-    if (!IsWindowEligible(hWnd))
+    if (!IsWindow(hWnd) || GetAncestor(hWnd, GA_ROOT) != hWnd)
+        return;
+
+    if (!IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
         return;
 
     DWORD originalAffinity = WDA_NONE;
