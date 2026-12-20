@@ -4,7 +4,7 @@
 // @name:zh-CN      Explorer 上下文菜单半透明
 // @description     Translucent materials and optional borderless classic context menus for File Explorer
 // @description:zh-CN 对 Explorer 经典上下文菜单应用半透明材质
-// @version         1.4.0
+// @version         1.4.1
 // @author          alkali210
 // @github          https://github.com/alkali210
 // @include         explorer.exe
@@ -40,15 +40,15 @@ ordinary controls, and other processes unchanged.
 
 Materials in light and dark themes
 
-![materials](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/01-materials-light-dark.png)
+![materials](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/01-materials-v141.png)
 
 Tint and transparency adjustments
 
-![tint](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/02-tint-transparency.png)
+![tint](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/02-tint-transparency-v141.png)
 
 Borders, submenus, hover highlights, and file tooltips
 
-![Borders, submenus, custom hover highlight colors and corner radii, and a translucent file tooltip](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/03-border-highlight.png)
+![Borders, submenus, custom hover highlight colors and corner radii, and a translucent file tooltip](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/explorer-translucent-menus/screenshots/03-border-highlight-v141.png)
 
 ## Requirements
 
@@ -145,6 +145,13 @@ unchanged.
 These four options are enabled by default on new installs and can be turned
 off independently.
 
+**Tooltip horizontal extra padding** and **Tooltip vertical extra padding** add
+extra DPI-scaled inner padding (in DIP, 0–64, default 0) to modified file
+InfoTips and status bar tooltips to approximate Windows 11 XAML tooltips (for
+example, 4 horizontal and 2 vertical on top of the native theme margins).
+Navigation pane in-place label tooltips keep native padding so their text stays
+aligned over the truncated item.
+
 Unloading or reloading the mod clears its state from existing tooltip windows
 before they can be reused.
 
@@ -163,7 +170,9 @@ Replay captures the visible hover appearance before the pressed-state paint,
 including the material, text, and icons. The fade is clipped to the custom
 highlight even when Windows drew the item offscreen. The non-interactive
 overlay runs on a separate thread, so menu command delivery does not wait
-for it to show or finish the fade.
+for it to show or finish the fade. By default, a new click fade replaces an
+earlier one; enable **Allow overlapping click fades** (off by default) to let
+multiple fades play at the same time (useful with longer fade durations).
 It respects Windows' selection-fade and UI-effects settings and never changes
 global animation preferences.
 
@@ -369,6 +378,11 @@ This implementation is distributed under GPL-3.0-or-later.
       $name:zh-CN: 点击淡出动画时长（毫秒）
       $description: Duration in milliseconds for Recreate fade animation (50-2000, default 350). Set to 0 to use the default 350 ms.
       $description:zh-CN: “重现淡出动画”的持续时间，单位为毫秒（50-2000，默认 350）。设为 0 时使用默认 350 毫秒。
+    - selectionFadeMultiple: false
+      $name: Allow overlapping click fades
+      $name:zh-CN: 允许多个点击淡出动画同时存在
+      $description: Allow multiple Recreate fade animations to play simultaneously instead of replacing the previous one. Useful with long fade durations.
+      $description:zh-CN: 允许多个“重现淡出动画”同时播放，而不是在新的点击开始时截断上一个动画。适合配合较长的淡出时长使用。
   $name: Hover highlight
   $name:zh-CN: 悬停高亮
 - cornerStyle: small
@@ -414,6 +428,16 @@ This implementation is distributed under GPL-3.0-or-later.
   $name:zh-CN: 对状态栏视图切换按钮 Tooltip 应用材质
   $description: Style the tooltips that appear when hovering over the Details and Large thumbnails view buttons in File Explorer's status bar. Other window and toolbar tooltips are unchanged.
   $description:zh-CN: 为悬停在文件资源管理器状态栏的详细信息和大缩略图视图切换按钮上时显示的 Tooltip 应用样式。其他窗口和工具栏 Tooltip 保持不变。
+- tooltipPaddingX: 0
+  $name: Tooltip horizontal extra padding (DIP)
+  $name:zh-CN: Tooltip 水平额外边距（DIP）
+  $description: Extra left and right inner padding in DIP (0-64, default 0) for modified file InfoTips and status bar tooltips. Navigation pane in-place label tooltips keep native padding.
+  $description:zh-CN: 为已修改的文件信息 Tooltip 和状态栏按钮 Tooltip 添加左右额外内边距（DIP，0-64，默认 0）。导航窗格原地标签 Tooltip 保持原生边距。
+- tooltipPaddingY: 0
+  $name: Tooltip vertical extra padding (DIP)
+  $name:zh-CN: Tooltip 垂直额外边距（DIP）
+  $description: Extra top and bottom inner padding in DIP (0-64, default 0) for modified file InfoTips and status bar tooltips. Navigation pane in-place label tooltips keep native padding.
+  $description:zh-CN: 为已修改的文件信息 Tooltip 和状态栏按钮 Tooltip 添加上下额外内边距（DIP，0-64，默认 0）。导航窗格原地标签 Tooltip 保持原生边距。
 - repairIcons: true
   $name: Repair legacy icon transparency
   $name:zh-CN: 修复旧版图标透明度
@@ -610,6 +634,12 @@ void ParseBorderColorSetting(bool hideMenuBorder,
     mode = BorderMode::Native;
 }
 
+constexpr int kMaxTooltipPadding = 64;
+
+int ClampTooltipPadding(int value) {
+    return value < 0 ? 0 : value > kMaxTooltipPadding ? kMaxTooltipPadding : value;
+}
+
 struct Settings {
     CornerStyle cornerStyle = CornerStyle::Small;
     bool ctrlBypass;
@@ -633,13 +663,19 @@ struct Settings {
     bool styleFileInfoTips = false;
     bool styleNavigationTooltips = false;
     bool styleStatusBarTooltips = false;
+    int tooltipPaddingX = 0;
+    int tooltipPaddingY = 0;
     SelectionFade selectionFade = SelectionFade::Replay;
     DWORD selectionFadeDuration = kDefaultSelectionReplayDuration;
+    bool selectionFadeMultiple = false;
 
     bool SuppressNativeBorder() const { return borderMode != BorderMode::Native; }
     bool MatchMenuForeground() const { return matchMenuForeground && theme != 0; }
     bool StyleTooltips() const {
         return styleFileInfoTips || styleNavigationTooltips || styleStatusBarTooltips;
+    }
+    bool HasTooltipPadding() const {
+        return tooltipPaddingX > 0 || tooltipPaddingY > 0;
     }
 };
 SRWLOCK g_settingsLock = SRWLOCK_INIT;
@@ -858,8 +894,10 @@ struct Popup : Backdrop {
 struct SelectionReplay {
     RECT screenRect;
     HBITMAP bitmap;
+    SelectionReplay* next;
 };
 
+constexpr size_t kMaxSelectionReplays = 8;
 constexpr PCWSTR kSelectionReplayClass =
     L"ExplorerTranslucentMenus.SelectionReplay";
 SRWLOCK g_selectionReplayLock = SRWLOCK_INIT;
@@ -891,12 +929,33 @@ void DiscardSelectionReplay(SelectionReplay* replay) {
     HeapFree(GetProcessHeap(), 0, replay);
 }
 
+void DiscardSelectionReplayList(SelectionReplay* head) {
+    while (head) {
+        SelectionReplay* next = head->next;
+        head->next = nullptr;
+        DiscardSelectionReplay(head);
+        head = next;
+    }
+}
+
+SelectionReplay* ReverseSelectionReplayList(SelectionReplay* head) {
+    SelectionReplay* reversed = nullptr;
+    while (head) {
+        SelectionReplay* next = head->next;
+        head->next = reversed;
+        reversed = head;
+        head = next;
+    }
+    return reversed;
+}
+
 struct SelectionReplaySurface {
     HWND hwnd = nullptr;
     HDC dc = nullptr;
     HGDIOBJ oldBitmap = nullptr;
     SelectionReplay* replay = nullptr;
     ULONGLONG started = 0;
+    ULONGLONG order = 0;
     DWORD duration = kDefaultSelectionReplayDuration;
     BYTE alpha = 255;
 };
@@ -997,29 +1056,72 @@ DWORD WINAPI SelectionReplayThreadProc(void*) {
     if (!RegisterClassExW(&windowClass))
         return 0;
 
-    SelectionReplaySurface surface;
+    SelectionReplaySurface surfaces[kMaxSelectionReplays]{};
+    ULONGLONG nextOrder = 0;
+    auto clearAllSurfaces = [&]() {
+        for (auto& surface : surfaces) {
+            if (surface.replay)
+                ClearSelectionReplaySurface(surface);
+        }
+    };
+    auto startReplay = [&](SelectionReplay* replay, bool allowMultiple) {
+        if (!allowMultiple) {
+            clearAllSurfaces();
+            if (!CreateSelectionReplaySurface(instance, replay, surfaces[0])) {
+                ClearSelectionReplaySurface(surfaces[0]);
+            } else {
+                surfaces[0].order = ++nextOrder;
+            }
+            return;
+        }
+        SelectionReplaySurface* slot = nullptr;
+        for (auto& surface : surfaces) {
+            if (!surface.replay) {
+                slot = &surface;
+                break;
+            }
+        }
+        if (!slot) {
+            slot = &surfaces[0];
+            for (size_t i = 1; i < kMaxSelectionReplays; ++i) {
+                if (surfaces[i].order < slot->order)
+                    slot = &surfaces[i];
+            }
+            ClearSelectionReplaySurface(*slot);
+        }
+        if (!CreateSelectionReplaySurface(instance, replay, *slot)) {
+            ClearSelectionReplaySurface(*slot);
+        } else {
+            slot->order = ++nextOrder;
+        }
+    };
+
     HANDLE events[] = {g_selectionReplayStop, g_selectionReplayRequest};
     bool quit = false;
     while (!quit) {
         DWORD timeout = INFINITE;
-        if (surface.replay) {
+        ULONGLONG now = GetTickCount64();
+        for (auto& surface : surfaces) {
+            if (!surface.replay)
+                continue;
             const DWORD duration = surface.duration;
-            ULONGLONG elapsed = GetTickCount64() - surface.started;
+            ULONGLONG elapsed = now >= surface.started ? now - surface.started : 0;
             if (!IsWindow(surface.hwnd) || elapsed >= duration) {
                 ClearSelectionReplaySurface(surface);
-            } else {
-                BYTE alpha = static_cast<BYTE>(255 - elapsed * 255 / duration);
-                if (alpha != surface.alpha) {
-                    if (!PresentSelectionReplay(surface, surface.replay, alpha))
-                        ClearSelectionReplaySurface(surface);
-                    else
-                        surface.alpha = alpha;
-                }
-                if (surface.replay) {
-                    ULONGLONG remaining = duration - elapsed;
-                    timeout = static_cast<DWORD>(remaining < 16 ? remaining : 16);
-                }
+                continue;
             }
+            BYTE alpha = static_cast<BYTE>(255 - elapsed * 255 / duration);
+            if (alpha != surface.alpha) {
+                if (!PresentSelectionReplay(surface, surface.replay, alpha)) {
+                    ClearSelectionReplaySurface(surface);
+                    continue;
+                }
+                surface.alpha = alpha;
+            }
+            ULONGLONG remaining = duration - elapsed;
+            DWORD wait = static_cast<DWORD>(remaining < 16 ? remaining : 16);
+            if (wait < timeout)
+                timeout = wait;
         }
         DWORD result = MsgWaitForMultipleObjectsEx(
             ARRAYSIZE(events), events, timeout, QS_ALLINPUT,
@@ -1027,11 +1129,34 @@ DWORD WINAPI SelectionReplayThreadProc(void*) {
         if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
             break;
         if (result == WAIT_OBJECT_0 + 1) {
-            if (SelectionReplay* replay = g_selectionReplayPending.exchange(
+            if (SelectionReplay* pending = g_selectionReplayPending.exchange(
                     nullptr, std::memory_order_acq_rel)) {
-                ClearSelectionReplaySurface(surface);
-                if (!CreateSelectionReplaySurface(instance, replay, surface))
-                    ClearSelectionReplaySurface(surface);
+                const bool allowMultiple = ReadSettings().selectionFadeMultiple;
+                if (!allowMultiple) {
+                    // pending is the LIFO head, so it is the newest request.
+                    SelectionReplay* older = pending->next;
+                    pending->next = nullptr;
+                    DiscardSelectionReplayList(older);
+                    startReplay(pending, false);
+                } else {
+                    SelectionReplay* fifo = ReverseSelectionReplayList(pending);
+                    size_t total = 0;
+                    for (SelectionReplay* item = fifo; item; item = item->next)
+                        ++total;
+                    while (total > kMaxSelectionReplays && fifo) {
+                        SelectionReplay* drop = fifo;
+                        fifo = fifo->next;
+                        drop->next = nullptr;
+                        DiscardSelectionReplay(drop);
+                        --total;
+                    }
+                    while (fifo) {
+                        SelectionReplay* next = fifo->next;
+                        fifo->next = nullptr;
+                        startReplay(fifo, true);
+                        fifo = next;
+                    }
+                }
             }
         } else if (result == WAIT_OBJECT_0 + ARRAYSIZE(events)) {
             // Bound each batch so message traffic cannot starve stop or fade.
@@ -1047,7 +1172,7 @@ DWORD WINAPI SelectionReplayThreadProc(void*) {
             }
         }
     }
-    ClearSelectionReplaySurface(surface);
+    clearAllSurfaces();
     UnregisterClassW(kSelectionReplayClass, instance);
     return 0;
 }
@@ -1064,7 +1189,7 @@ void CloseSelectionReplayWorkerHandles() {
     g_selectionReplayThread = nullptr;
     g_selectionReplayStop = nullptr;
     g_selectionReplayRequest = nullptr;
-    DiscardSelectionReplay(g_selectionReplayPending.exchange(
+    DiscardSelectionReplayList(g_selectionReplayPending.exchange(
         nullptr, std::memory_order_acq_rel));
 }
 
@@ -1092,25 +1217,41 @@ bool EnsureSelectionReplayWorker() {
     return true;
 }
 
-// The newest queued replay replaces any unclaimed request. The worker takes
-// ownership with exchange, so a superseded bitmap can only be freed once.
+// In single-replay mode, the newest queued replay replaces any unclaimed
+// request. In multi-replay mode, requests push onto a lock-free LIFO stack
+// drained atomically by the worker via exchange(nullptr).
 bool SubmitSelectionReplay(SelectionReplay* replay) {
     SelectionReplayErrorGuard errorGuard;
     if (!replay)
         return false;
+    replay->next = nullptr;
+    const bool allowMultiple = ReadSettings().selectionFadeMultiple;
     bool queued = false;
+    SelectionReplay* toDiscard = nullptr;
     {
         SelectionReplayLockGuard lockGuard;
         if (!g_selectionReplayStopping && EnsureSelectionReplayWorker()) {
-            replay = g_selectionReplayPending.exchange(
-                replay, std::memory_order_acq_rel);
+            if (allowMultiple) {
+                SelectionReplay* head =
+                    g_selectionReplayPending.load(std::memory_order_relaxed);
+                do {
+                    replay->next = head;
+                } while (!g_selectionReplayPending.compare_exchange_weak(
+                    head, replay, std::memory_order_release,
+                    std::memory_order_relaxed));
+            } else {
+                toDiscard = g_selectionReplayPending.exchange(
+                    replay, std::memory_order_acq_rel);
+            }
+            replay = nullptr;
             queued = SetEvent(g_selectionReplayRequest) != FALSE;
             if (!queued)
-                DiscardSelectionReplay(g_selectionReplayPending.exchange(
+                DiscardSelectionReplayList(g_selectionReplayPending.exchange(
                     nullptr, std::memory_order_acq_rel));
         }
     }
     DiscardSelectionReplay(replay);
+    DiscardSelectionReplayList(toDiscard);
     return queued;
 }
 
@@ -2884,6 +3025,8 @@ struct InfoTipPaint {
     HTHEME theme;
     bool dark;
     bool unthemed;
+    int padX;
+    int padY;
 };
 thread_local const InfoTipPaint* t_infoTipPaint = nullptr;
 
@@ -3496,6 +3639,7 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
         (flags & (DT_CALCRECT | DT_MODIFYSTRING | DT_INTERNAL)))
         return g_drawText(dc, text, length, rect, flags);
 
+    RECT drawRect = *rect;
     HTHEME theme;
     int part, state;
     COLORREF color;
@@ -3504,6 +3648,8 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
         part = TTP_STANDARD;
         state = TTSS_NORMAL;
         color = paint->dark ? RGB(245, 245, 245) : RGB(25, 25, 25);
+        if (paint->padX || paint->padY)
+            OffsetRect(&drawRect, paint->padX, paint->padY);
     } else {
         const DRAWITEMSTRUCT* item;
         const Popup* popup = DrawingPopupForDC(dc, &item);
@@ -3526,7 +3672,7 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
     params.pBlendFunction = &blend;
     HDC bufferDC = nullptr;
     HPAINTBUFFER buffer =
-        BeginBufferedPaint(dc, rect, BPBF_TOPDOWNDIB, &params, &bufferDC);
+        BeginBufferedPaint(dc, &drawRect, BPBF_TOPDOWNDIB, &params, &bufferDC);
     if (!buffer)
         return g_drawText(dc, text, length, rect, flags);
     if (HGDIOBJ font = GetCurrentObject(dc, OBJ_FONT))
@@ -3545,7 +3691,7 @@ DrawTextHook(HDC dc, PCWSTR text, int length, RECT* rect, UINT flags) {
         *reinterpret_cast<int*>(param) = result;
         return result;
     };
-    RECT bounds = *rect;
+    RECT bounds = drawRect;
     HRESULT result = g_drawThemeTextEx(theme, bufferDC, part, state, text,
                                        length, flags, &bounds, &opts);
     HRESULT end = EndBufferedPaint(buffer, SUCCEEDED(result));
@@ -3840,20 +3986,98 @@ HWND InfoTipSource(HWND hwnd, bool& noCurrentTool, bool show, HWND activeSource)
     return nullptr;
 }
 
+bool SupportsTooltipPadding(HWND source) {
+    return source && !WindowClassIs(source, WC_TREEVIEWW);
+}
+
+int ScaleDip(int dip, UINT dpi) {
+    if (dip <= 0)
+        return 0;
+    if (!dpi)
+        dpi = 96;
+    return static_cast<int>((static_cast<LONGLONG>(dip) * dpi + 48) / 96);
+}
+
+bool ExpandTooltipWindowPos(HWND hwnd, WINDOWPOS& pos, int padX, int padY) {
+    if (padX <= 0 && padY <= 0)
+        return false;
+    RECT current{};
+    bool haveCurrent = false;
+    int x = pos.x;
+    int y = pos.y;
+    int cx = pos.cx;
+    int cy = pos.cy;
+    if (pos.flags & (SWP_NOSIZE | SWP_NOMOVE)) {
+        haveCurrent = GetWindowRect(hwnd, &current) && !IsRectEmpty(&current);
+        if (pos.flags & SWP_NOSIZE) {
+            if (!haveCurrent)
+                return false;
+            cx = current.right - current.left;
+            cy = current.bottom - current.top;
+        }
+        if ((pos.flags & SWP_NOMOVE) && haveCurrent) {
+            x = current.left;
+            y = current.top;
+        }
+    }
+    if (cx <= 0 || cy <= 0)
+        return false;
+    cx += padX * 2;
+    cy += padY * 2;
+    int clampedX = x;
+    int clampedY = y;
+    if (!(pos.flags & SWP_NOMOVE) || haveCurrent) {
+        RECT probe{x, y, x + cx, y + cy};
+        MONITORINFO monitor{sizeof(monitor)};
+        HMONITOR handle = MonitorFromRect(&probe, MONITOR_DEFAULTTONEAREST);
+        if (handle && GetMonitorInfoW(handle, &monitor)) {
+            if (clampedX + cx > monitor.rcMonitor.right)
+                clampedX = monitor.rcMonitor.right - cx;
+            if (clampedY + cy > monitor.rcMonitor.bottom)
+                clampedY = monitor.rcMonitor.bottom - cy;
+            if (clampedX < monitor.rcMonitor.left)
+                clampedX = monitor.rcMonitor.left;
+            if (clampedY < monitor.rcMonitor.top)
+                clampedY = monitor.rcMonitor.top;
+        }
+    }
+    pos.cx = cx;
+    pos.cy = cy;
+    pos.flags &= ~SWP_NOSIZE;
+    if (clampedX != x || clampedY != y) {
+        pos.x = clampedX;
+        pos.y = clampedY;
+        pos.flags &= ~SWP_NOMOVE;
+    }
+    return true;
+}
+
 struct InfoTipState {
     Backdrop backdrop{};
     HWND source = nullptr;
     HTHEME palette = nullptr;
+    SIZE expandedSize{};
+    int padX = 0;
+    int padY = 0;
     unsigned calls = 0;
     bool busy = false;
     bool styled = false;
     bool buffered = false;
+    bool hasExpandedSize = false;
     bool detached = false;
     bool destroying = false;
+
+    void ClearPadding() {
+        expandedSize = {};
+        padX = 0;
+        padY = 0;
+        hasExpandedSize = false;
+    }
 
     void Reset() {
         styled = false;
         source = nullptr;
+        ClearPadding();
         busy = true;
         if (palette) {
             CloseThemeData(palette);
@@ -3885,16 +4109,19 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
                                   DWORD_PTR) {
     CallGuard call;
     const bool detach = message == g_detachInfoTipMessage || message == WM_NCDESTROY;
-    const auto* pos = (message == WM_WINDOWPOSCHANGING ||
-                       message == WM_WINDOWPOSCHANGED)
-        ? reinterpret_cast<const WINDOWPOS*>(lp) : nullptr;
+    auto* pos = (message == WM_WINDOWPOSCHANGING ||
+                 message == WM_WINDOWPOSCHANGED)
+        ? reinterpret_cast<WINDOWPOS*>(lp) : nullptr;
     const bool show = pos && message == WM_WINDOWPOSCHANGING &&
                       (pos->flags & SWP_SHOWWINDOW);
+    const bool resize = !show && pos && message == WM_WINDOWPOSCHANGING &&
+                        !(pos->flags & (SWP_HIDEWINDOW | SWP_NOSIZE)) &&
+                        pos->cx > 0 && pos->cy > 0;
     const bool hide = pos && message == WM_WINDOWPOSCHANGED &&
                       (pos->flags & SWP_HIDEWINDOW);
     const bool paint = message == WM_PAINT || message == WM_PRINTCLIENT ||
                        (message == WM_PRINT && (lp & PRF_CLIENT));
-    if (!detach && !show && !hide && !paint)
+    if (!detach && !show && !resize && !hide && !paint)
         return DefSubclassProc(hwnd, message, wp, lp);
 
     DWORD incoming = GetLastError();
@@ -3902,15 +4129,20 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
     if (paint)
         t_infoTipPaint = nullptr;
     auto* state = static_cast<InfoTipState*>(GetPropW(hwnd, kInfoTipStateProperty));
+    if (resize && (!state || !state->hasExpandedSize) &&
+        !ReadSettings().HasTooltipPadding()) {
+        SetLastError(incoming);
+        return DefSubclassProc(hwnd, message, wp, lp);
+    }
     HWND source = nullptr;
     if (!detach && !hide && (!state || !state->busy) &&
         !g_stopping.load(std::memory_order_relaxed)) {
         bool noCurrentTool = false;
-        HWND activeSource = (paint && !show && state && state->styled &&
+        HWND activeSource = (paint && !show && !resize && state && state->styled &&
                              IsWindowVisible(hwnd))
                                 ? state->source
                                 : nullptr;
-        source = InfoTipSource(hwnd, noCurrentTool, show, activeSource);
+        source = InfoTipSource(hwnd, noCurrentTool, show || resize, activeSource);
         // Querying a control sends a synchronous message. Read the property
         // again in case that dispatch detached the subclass.
         auto* current = static_cast<InfoTipState*>(GetPropW(hwnd, kInfoTipStateProperty));
@@ -3944,7 +4176,32 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
         state->destroying = message == WM_NCDESTROY;
         if (!state->destroying && IsWindowVisible(hwnd))
             InvalidateRect(hwnd, nullptr, TRUE);
+    } else if (resize && !state->styled && !state->busy) {
+        // Comctl32 sizes a hidden tooltip via SetWindowPos(SWP_NOACTIVATE)
+        // before SWP_SHOWWINDOW or AnimateWindow. Expand the rect here without
+        // mutating comctl32 margins or changing DWM timing.
+        state->ClearPadding();
+        if (source && SupportsTooltipPadding(source)) {
+            const Settings settings = ReadSettings();
+            if (settings.HasTooltipPadding() && EffectsAllowed(settings)) {
+                const UINT dpi = GetDpiForWindow(hwnd);
+                const int padX = ScaleDip(
+                    ClampTooltipPadding(settings.tooltipPaddingX), dpi);
+                const int padY = ScaleDip(
+                    ClampTooltipPadding(settings.tooltipPaddingY), dpi);
+                if (ExpandTooltipWindowPos(hwnd, *pos, padX, padY)) {
+                    state->padX = padX;
+                    state->padY = padY;
+                    state->expandedSize = {pos->cx, pos->cy};
+                    state->hasExpandedSize = true;
+                }
+            }
+        }
     } else if (!hide && !state->busy && state->source != source) {
+        const bool hadPendingPadding = !state->styled && state->hasExpandedSize;
+        const SIZE pendingSize = state->expandedSize;
+        const int pendingPadX = state->padX;
+        const int pendingPadY = state->padY;
         state->Reset();
         state->source = source;
         if (!state->detached && source && !HasBackdropChanges(state->backdrop)) {
@@ -3967,6 +4224,27 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
                         !state->detached;
                     state->busy = false;
                     if (state->styled) {
+                        if (SupportsTooltipPadding(source)) {
+                            if (hadPendingPadding) {
+                                state->padX = pendingPadX;
+                                state->padY = pendingPadY;
+                                state->expandedSize = pendingSize;
+                                state->hasExpandedSize = true;
+                            } else if (pos && message == WM_WINDOWPOSCHANGING &&
+                                       settings.HasTooltipPadding()) {
+                                const UINT dpi = GetDpiForWindow(hwnd);
+                                const int padX = ScaleDip(
+                                    ClampTooltipPadding(settings.tooltipPaddingX), dpi);
+                                const int padY = ScaleDip(
+                                    ClampTooltipPadding(settings.tooltipPaddingY), dpi);
+                                if (ExpandTooltipWindowPos(hwnd, *pos, padX, padY)) {
+                                    state->padX = padX;
+                                    state->padY = padY;
+                                    state->expandedSize = {pos->cx, pos->cy};
+                                    state->hasExpandedSize = true;
+                                }
+                            }
+                        }
                         ETM_LOG(L"%s hwnd=%p view=%p material=%s",
                                 InfoTipLabel(source), hwnd, source,
                                 MaterialName(settings.material));
@@ -3977,6 +4255,34 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
                 }
             }
         }
+    } else if ((resize || (show && !(pos->flags & SWP_NOSIZE) &&
+                           pos->cx > 0 && pos->cy > 0)) &&
+               state->styled && !state->busy &&
+               source == state->source && SupportsTooltipPadding(source)) {
+        // Tooltip text changed while staying visible (e.g. moving between
+        // adjacent status bar buttons without hiding). Re-apply extra padding
+        // to the newly measured native size.
+        const Settings settings = ReadSettings();
+        const bool sizeEcho = state->hasExpandedSize &&
+                              (pos->flags & SWP_NOMOVE) &&
+                              pos->cx == state->expandedSize.cx &&
+                              pos->cy == state->expandedSize.cy;
+        if (!sizeEcho) {
+            const UINT dpi = GetDpiForWindow(hwnd);
+            const int padX = ScaleDip(
+                ClampTooltipPadding(settings.tooltipPaddingX), dpi);
+            const int padY = ScaleDip(
+                ClampTooltipPadding(settings.tooltipPaddingY), dpi);
+            if ((padX > 0 || padY > 0) &&
+                ExpandTooltipWindowPos(hwnd, *pos, padX, padY)) {
+                state->padX = padX;
+                state->padY = padY;
+                state->expandedSize = {pos->cx, pos->cy};
+                state->hasExpandedSize = true;
+            } else {
+                state->ClearPadding();
+            }
+        }
     }
 
     InfoTipPaint target{};
@@ -3984,7 +4290,8 @@ LRESULT CALLBACK InfoTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
         HTHEME windowTheme = GetWindowTheme(hwnd);
         HTHEME paintTheme = windowTheme ? windowTheme : state->palette;
         target = {hwnd, reinterpret_cast<HDC>(wp), paintTheme,
-                  state->backdrop.dark, windowTheme == nullptr};
+                  state->backdrop.dark, windowTheme == nullptr,
+                  state->padX, state->padY};
         if (target.theme)
             t_infoTipPaint = &target;
     }
@@ -4103,6 +4410,8 @@ Settings LoadSettingsFromWindhawk() {
         WindhawkUtils::StringSetting::make(L"hoverHighlight.selectionFade"));
     settings.selectionFadeDuration = ParseSelectionFadeDuration(
         Wh_GetIntSetting(L"hoverHighlight.selectionFadeDuration"));
+    settings.selectionFadeMultiple =
+        Wh_GetIntSetting(L"hoverHighlight.selectionFadeMultiple") != 0;
     settings.repairIcons = Wh_GetIntSetting(L"repairIcons") != 0;
     settings.removeIconBackground =
         Wh_GetIntSetting(L"removeIconBackground") != 0;
@@ -4119,6 +4428,10 @@ Settings LoadSettingsFromWindhawk() {
         Wh_GetIntSetting(L"styleNavigationTooltips") != 0;
     settings.styleStatusBarTooltips =
         Wh_GetIntSetting(L"styleStatusBarTooltips") != 0;
+    settings.tooltipPaddingX =
+        ClampTooltipPadding(Wh_GetIntSetting(L"tooltipPaddingX"));
+    settings.tooltipPaddingY =
+        ClampTooltipPadding(Wh_GetIntSetting(L"tooltipPaddingY"));
     settings.ctrlBypass = Wh_GetIntSetting(L"ctrlBypass") != 0;
     return settings;
 }
