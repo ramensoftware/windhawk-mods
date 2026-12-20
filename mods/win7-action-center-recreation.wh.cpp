@@ -56,7 +56,7 @@ The DLL and generated language resources are stored in Windhawk's per-mod storag
 
 Original mode never installs a global low-level mouse hook. A process-filtered window event hook tracks when its flyout is shown or hidden. Mouse-button state is sampled every 25 ms only while the flyout is visible, alongside foreground events. Very short clicks and pre-focus toggle samples can still be missed. If window-event tracking is unavailable, sampling is disabled and dismissal falls back to native behavior and foreground events. The former standard/recovery input-path setting has been removed; old saved values no longer restore the unsafe hook path.
 
-For the exact `control.exe /name Microsoft.ActionCenter` request on the legacy worker, the mod creates the system control.exe process directly and does not wait for it. Success means only that the process was created, not that the page opened. Other commands and unsupported execution flags retain native behavior and may still block. This is preventive recovery, not a watchdog: it cannot interrupt an already hung component. A stop event wakes an idle worker immediately; it cannot cancel arbitrary synchronous COM calls already in progress. Outside the visible flyout, the optional modern health supplement is the only periodic worker wake-up (every 30 seconds); if it is disabled, the idle worker waits for messages or the stop event.
+For the exact `control.exe /name Microsoft.ActionCenter` request on the legacy worker, the mod creates the system control.exe process directly and does not wait for it. Success means only that the process was created, not that the page opened. Other commands and unsupported execution flags retain native behavior and may still block. This is preventive recovery, not a watchdog: it cannot interrupt an already hung component. A stop event wakes an idle worker immediately; it cannot cancel arbitrary synchronous COM calls already in progress. For tray recovery, `TaskbarCreated` triggers an immediate retry. If the first native `NIM_ADD` fails, a one-shot retry runs after 1 second and then every 5 seconds until the first success. As a fallback for taskbar replacements that do not deliver a usable broadcast, the Action Center worker rechecks its icon every 3 seconds and the private-tray watcher searches for a replacement host every 1 second; both also wake immediately for relevant events. These checks stay in this mod because the missed recovery is its responsibility, and do not require changing another mod. When Windows 8.1 Taskbar Recreation is running, original mode also copies the Action Center icon into its private notification area. Outside the visible flyout, the worker's tray-recovery check runs every 3 seconds; the optional modern health supplement adds its 30-second check if enabled.
 
 ## Compatibility and cleanup
 
@@ -13615,6 +13615,9 @@ static const GUID kFlagGuid = {
 static HWND g_trayCallbackWindow = nullptr; // worker-thread owned
 static UINT g_trayCallbackMessage = 0;
 static UINT g_trayVersion = 0;
+static void RetryOriginalFlag() noexcept;
+static void CancelOriginalFlagRetry(HWND owner = nullptr) noexcept;
+static void ScheduleOriginalFlagRetry(HWND owner) noexcept;
 static wchar_t g_nativeTooltip[128] = {};
 static bool g_writingHealthTooltip = false;
 
@@ -13824,7 +13827,8 @@ static LRESULT CALLBACK TraySubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM 
             Recreation::g_privateTrayReplayRequested.store(
                 true, std::memory_order_release);
             WakePrivateTrayRecovery();
-            Wh_Log(L"TaskbarCreated received by Action Center owner; private tray replay queued");
+            RetryOriginalFlag();
+            Wh_Log(L"TaskbarCreated received by Action Center owner; original and private tray replay queued");
             return DefSubclassProc(hwnd, message, wp, lp);
         }
         if (g_outsideDismissMessage && message == g_outsideDismissMessage) {
@@ -13842,8 +13846,12 @@ static LRESULT CALLBACK TraySubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM 
         }
         if (message == WM_NCDESTROY) {
             RemoveWindowSubclass(hwnd, TraySubclass, kTraySubclassId);
-            if (g_trayCallbackWindow == hwnd)
+            if (g_trayCallbackWindow == hwnd) {
                 g_trayCallbackWindow = nullptr;
+                CancelOriginalFlagRetry(hwnd);
+                if (!g_stop)
+                    g_restartOriginalSession.store(true, std::memory_order_release);
+            }
         } else if (!g_stop && message == g_trayCallbackMessage) {
             UINT event = g_trayVersion >= NOTIFYICON_VERSION_4 ? LOWORD(lp) : (UINT)lp;
             UINT id = g_trayVersion >= NOTIFYICON_VERSION_4 ? HIWORD(lp) : (UINT)wp;
@@ -13962,6 +13970,50 @@ static void UninstallFlyoutLifecycleHook() noexcept {
 static NOTIFYICONDATAW g_retryFlag = {};
 static HICON g_retryFlagIcon = nullptr;
 static bool g_retryFlagValid = false;
+static constexpr UINT_PTR kOriginalFlagRetryTimerId = 0xAC3101;
+static HWND g_originalFlagRetryTimerWindow = nullptr;
+static UINT g_originalFlagRetryDelay = 1000;
+static void CALLBACK OriginalFlagRetryTimerProc(HWND hwnd, UINT, UINT_PTR timerId, DWORD) noexcept {
+    if (timerId != kOriginalFlagRetryTimerId || hwnd != g_originalFlagRetryTimerWindow)
+        return;
+    KillTimer(hwnd, timerId);
+    g_originalFlagRetryTimerWindow = nullptr;
+    g_originalFlagRetryDelay = 5000;
+    if (!g_stop) {
+        RetryOriginalFlag();
+        if (g_retryFlagValid && g_retryFlag.hWnd == hwnd &&
+            g_originalFlagRetryDelay >= 5000 && !g_originalFlagRetryTimerWindow)
+            ScheduleOriginalFlagRetry(hwnd);
+    }
+}
+static void CancelOriginalFlagRetry(HWND owner) noexcept {
+    if (g_originalFlagRetryTimerWindow && owner &&
+        owner != g_originalFlagRetryTimerWindow)
+        return;
+    if (g_originalFlagRetryTimerWindow)
+        KillTimer(g_originalFlagRetryTimerWindow, kOriginalFlagRetryTimerId);
+    g_originalFlagRetryTimerWindow = nullptr;
+    g_originalFlagRetryDelay = 1000;
+}
+static void ScheduleOriginalFlagRetry(HWND owner) noexcept {
+    if (g_stop || !owner || !IsWindow(owner) ||
+        GetWindowThreadProcessId(owner, nullptr) != g_workerThreadId.load())
+        return;
+    if (g_originalFlagRetryTimerWindow == owner)
+        return;
+    if (g_originalFlagRetryTimerWindow) {
+        KillTimer(g_originalFlagRetryTimerWindow, kOriginalFlagRetryTimerId);
+        g_originalFlagRetryTimerWindow = nullptr;
+    }
+    if (SetTimer(owner, kOriginalFlagRetryTimerId, g_originalFlagRetryDelay,
+                 OriginalFlagRetryTimerProc)) {
+        g_originalFlagRetryTimerWindow = owner;
+        Wh_Log(L"Original Action Center tray retry scheduled in %u ms hwnd=%p",
+               g_originalFlagRetryDelay, owner);
+    } else {
+        Wh_Log(L"Original Action Center tray retry timer failed: %lu", GetLastError());
+    }
+}
 static void ClearRetryFlag() noexcept {
     PrivateTrayStateLock stateLock;
     g_retryFlagValid = false;
@@ -14331,6 +14383,17 @@ static BOOL WINAPI TrackTrayIcon(DWORD operation, PNOTIFYICONDATAW data) noexcep
         EnsurePrivateTrayRecoveryWatcher();
     BOOL result = g_originalNotify(operation, data);
     DWORD error = GetLastError();
+    if (data && data->cbSize >= sizeof(NOTIFYICONDATAW) &&
+        GetCurrentThreadId() == g_workerThreadId.load() && data->uID == 0x7B &&
+        (data->uFlags & NIF_GUID) && IsEqualGUID(data->guidItem, kFlagGuid)) {
+        if (result && (operation == NIM_ADD || operation == NIM_MODIFY)) {
+            CancelOriginalFlagRetry();
+        } else if (operation == NIM_DELETE) {
+            CancelOriginalFlagRetry();
+        } else if (!result && operation == NIM_ADD && g_retryFlagValid) {
+            ScheduleOriginalFlagRetry(data->hWnd);
+        }
+    }
     if (result && data && data->cbSize >= sizeof(NOTIFYICONDATAW) &&
         GetCurrentThreadId() == g_workerThreadId.load() && data->uID == 0x7B &&
         (data->uFlags & NIF_GUID) && IsEqualGUID(data->guidItem, kFlagGuid)) {
@@ -14387,7 +14450,10 @@ static void RetryOriginalFlag() noexcept {
     probe.uID = g_retryFlag.uID;
     probe.uFlags = NIF_GUID;
     probe.guidItem = kFlagGuid;
-    if (g_originalNotify(NIM_MODIFY, &probe)) return;
+    if (g_originalNotify(NIM_MODIFY, &probe)) {
+        CancelOriginalFlagRetry(g_retryFlag.hWnd);
+        return;
+    }
     if (!FindWindowW(L"Shell_TrayWnd", nullptr)) return;
     // Bypass capture while publishing our owned snapshot; TrackTrayIcon must
     // still install the callback subclass on a successful recovered ADD.
@@ -14405,22 +14471,24 @@ static void RetryOriginalFlag() noexcept {
     }
 }
 
-// Independent timer for private-tray recovery. The Action Center COM worker
-// can be delayed during Explorer/taskbar recreation; this thread keeps looking
-// for the CNI mapping and republishes the same GUID as soon as the new host is
-// available. EnsurePrivateTrayFlag serializes duplicate attempts with the
-// original worker and all Shell_NotifyIcon callbacks.
+// Private-tray recovery uses fast event wake-ups plus a conservative one-second
+// fallback poll so a replacement host is found even when no broadcast arrives.
+// Technical reason: a taskbar restart can replace the bridge PID/HWND after this
+// mod has mirrored to the old host; TaskbarCreated may arrive before the new
+// bridge is ready (or not reach this owner). Waiting only on the event would then
+// leave the cached private-host registration stale indefinitely. Re-discovering
+// at 1 s checks the bridge's published ready/PID and finds the new Shell_TrayWnd;
+// the interval bounds the OpenFileMapping/OpenProcess/EnumWindows fallback cost.
 static DWORD WINAPI PrivateTrayRecoveryProc(LPVOID) noexcept {
     Wh_Log(L"Action Center private tray recovery watcher started pid=%lu",
            GetCurrentProcessId());
-    ULONGLONG lastHeartbeat = 0;
     while (!g_stop && !g_privateTrayRecoveryStop.load(std::memory_order_acquire)) {
-        DWORD wait = g_privateTrayRecoveryWakeEvent
-                         ? WaitForSingleObject(g_privateTrayRecoveryWakeEvent, 500)
-                         : WAIT_TIMEOUT;
+        if (!g_privateTrayRecoveryWakeEvent)
+            break;
+        DWORD wait = WaitForSingleObject(g_privateTrayRecoveryWakeEvent, 1000);
         if (g_stop || g_privateTrayRecoveryStop.load(std::memory_order_acquire))
             break;
-        if (wait == WAIT_FAILED) {
+        if (wait != WAIT_OBJECT_0 && wait != WAIT_TIMEOUT) {
             Wh_Log(L"Action Center private tray watcher wait failed error=%lu",
                    GetLastError());
             break;
@@ -14432,36 +14500,19 @@ static DWORD WINAPI PrivateTrayRecoveryProc(LPVOID) noexcept {
             haveSnapshot = g_retryFlagValid && g_retryFlagIcon;
             owner = g_retryFlag.hWnd;
         }
-        const ULONGLONG now = GetTickCount64();
-        if (!haveSnapshot) {
-            if (!lastHeartbeat || now - lastHeartbeat >= 5000) {
-                Wh_Log(L"Action Center private tray watcher alive but no icon snapshot pid=%lu",
-                       GetCurrentProcessId());
-                lastHeartbeat = now;
-            }
+        if (!haveSnapshot)
             continue;
-        }
         if (!IsWindow(owner)) {
             if (!g_restartOriginalSession.exchange(true, std::memory_order_acq_rel)) {
-                Wh_Log(L"Action Center tray owner HWND became invalid; requesting a fresh original session owner=%p pid=%lu",
+                Wh_Log(L"Action Center tray owner HWND became invalid after a tray event; requesting a fresh original session owner=%p pid=%lu",
                        owner, GetCurrentProcessId());
                 DWORD workerTid = g_workerThreadId.load(std::memory_order_acquire);
                 if (workerTid)
                     PostThreadMessageW(workerTid, WM_NULL, 0, 0);
             }
-            if (!lastHeartbeat || now - lastHeartbeat >= 5000) {
-                Wh_Log(L"Action Center private tray watcher alive but owner window is invalid owner=%p pid=%lu",
-                       owner, GetCurrentProcessId());
-                lastHeartbeat = now;
-            }
             continue;
         }
         EnsurePrivateTrayFlag();
-        if (!lastHeartbeat || now - lastHeartbeat >= 5000) {
-            Wh_Log(L"Action Center private tray watcher poll completed owner=%p pid=%lu",
-                   owner, GetCurrentProcessId());
-            lastHeartbeat = now;
-        }
     }
     Wh_Log(L"Action Center private tray recovery watcher stopped pid=%lu",
            GetCurrentProcessId());
@@ -14502,6 +14553,7 @@ class TraySession final {
                 Wh_Log(L"Original Action Center Stop raised a C++ exception");
             }
         }
+        CancelOriginalFlagRetry();
         RemovePrivateTrayFlag();
         ClearRetryFlag();
         UninstallFlyoutLifecycleHook();
@@ -14748,6 +14800,10 @@ static void RunMain() {
     }
     session.Started();
     Wh_Log(L"Original Action Center session started");
+    // Keep a slower owner-thread fallback as well as TaskbarCreated: native
+    // tray registration can be lost during Explorer recovery without a usable
+    // callback, and RetryOriginalFlag checks NIM_MODIFY before re-adding. The
+    // 3 s cadence limits redundant Shell calls while bounding recovery latency.
     ULONGLONG nextTrayRetry = 0;
     ULONGLONG nextHealthPoll = GetTickCount64();
     while (!g_stop) {
@@ -14758,7 +14814,7 @@ static void RunMain() {
         const ULONGLONG now = GetTickCount64();
         if (now >= nextTrayRetry) {
             RetryOriginalFlag();
-            nextTrayRetry = GetTickCount64() + 2000;
+            nextTrayRetry = GetTickCount64() + 3000;
         }
         if (g_modernHealthStatus && now >= nextHealthPoll) {
             if (g_trayCallbackWindow) PollModernHealth();
@@ -14767,11 +14823,12 @@ static void RunMain() {
         const bool visible = g_visibilityHook && TrackedFlyoutVisible();
         if (visible) PollVisibleFlyoutMouse();
         DWORD delay = WorkerWaitMilliseconds(visible, g_modernHealthStatus,
-                                               GetTickCount64(), nextHealthPoll);
-        ULONGLONG retryNow = GetTickCount64();
-        DWORD retryDelay = nextTrayRetry > retryNow ?
-            static_cast<DWORD>(nextTrayRetry - retryNow) : 0;
-        if (delay > retryDelay) delay = retryDelay;
+                                              GetTickCount64(), nextHealthPoll);
+        const ULONGLONG retryNow = GetTickCount64();
+        const DWORD retryDelay = nextTrayRetry > retryNow
+            ? static_cast<DWORD>(nextTrayRetry - retryNow) : 0;
+        if (delay > retryDelay)
+            delay = retryDelay;
         const DWORD result = MsgWaitForMultipleObjectsEx(1, &g_stopEvent, delay,
                                                          QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0) break;
@@ -14912,6 +14969,8 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     g_stop = false;
+    g_originalFlagRetryTimerWindow = nullptr;
+    g_originalFlagRetryDelay = 1000;
     g_restartOriginalSession.store(false, std::memory_order_release);
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) {
