@@ -3,7 +3,7 @@
 // @name            Custom Audio Device Volume OSD
 // @description     Shows a custom OSD for a selected audio output device and can hide Windows 11's volume popup.
 // @version         1.8
-// @author          Mirza
+// @author          Razrim
 // @github          https://github.com/Razrim
 // @include         explorer.exe
 // @architecture    x86-64
