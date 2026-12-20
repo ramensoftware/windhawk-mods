@@ -11,8 +11,6 @@
 // @license         MIT
 // ==/WindhawkMod==
 
-// Emberveil Settings UI: 1.0.0 (embedded canonical fragments; see source markers).
-
 // ==WindhawkModReadme==
 /*
 
@@ -60,12 +58,14 @@ Changes to the clock and popup apply while Settings is open. Choose **Save to Wi
 
 ## Good to Know
 - **Windows 11 only.** Supports primary and secondary monitors.
-- **Internet access.** Prayer times come from Mawaqit and are cached locally.
-- **Windows notifications.** Prayer alerts and tests temporarily register Mawaqit as a separate sender. The mod removes the registration on unload, and Windows discards it at sign-out.
+- **Internet access.** The mod fetches your selected mosque’s page from mawaqit.net over HTTPS and caches the schedule locally. It fetches when the cache is missing or stale, at the refresh interval (weekly by default), when mosque or schedule settings change, and when you choose **Refresh prayer times**. Mawaqit receives the mosque identifier and can see your IP address.
+- **Windows notifications.** Mawaqit temporarily registers a separate sender for prayer alerts and tests, and restores it at startup if notifications are enabled or the sender was registered before. The mod removes the registration on unload, and Windows discards it at sign-out.
 - **No account required.** Simply select your mosque.
 - **Mosque-specific schedules.** Prayer times reflect the schedule and adjustments published by your selected mosque.
 
 ## Upgrading
+If you saved settings locally in v0.9.0, they remain active. Use **Save to Windhawk** to move them into Windhawk settings. Windows treats the renamed prayer notification sender as new, so you may need to reapply its notification preferences.
+
 Settings keys and defaults are retained from v0.8.0. If you are upgrading from v0.7.1, back up your settings first: the v0.8.0 redesign retained the mosque identifier, selected theme, and taskbar position. Reapply your other preferences manually.
 
 ## Credits and Acknowledgements
@@ -11988,41 +11988,41 @@ struct WindhawkStorage {
     bool portable = false;
 };
 
-static WindhawkStorage LocateWindhawkStorage() {
+static std::wstring WindhawkRootFromEngineDll() {
+    const auto engine = GetModuleHandleW(L"windhawk.dll");
+    if (!engine) return {};
     WCHAR path[MAX_PATH];
-    const auto probe = [&](HMODULE module, int parents) -> WindhawkStorage {
-        const DWORD length = GetModuleFileNameW(module, path, ARRAYSIZE(path));
-        if (!length || length >= ARRAYSIZE(path)) return {};
-        std::wstring root(path, length);
-        for (int i = 0; i < parents; ++i) {
-            const auto slash = root.find_last_of(L'\\');
-            if (slash == root.npos) return {};
-            root.resize(slash);
-        }
-        const auto ini = root + L"\\windhawk.ini";
-        if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
-        WCHAR portable[4]{};
-        if (GetPrivateProfileStringW(L"Storage", L"Portable", L"", portable,
-                                     ARRAYSIZE(portable), ini.c_str()) != 1) return {};
-        if (portable[0] == L'1') return {std::move(root), {}, true};
-        if (portable[0] != L'0') return {};
-        WCHAR registry[MAX_PATH];
-        const DWORD count = GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"",
-            registry, ARRAYSIZE(registry), ini.c_str());
-        if (!count || count >= ARRAYSIZE(registry) - 1) return {};
-        std::wstring key(registry, count);
-        if (!key.starts_with(L"HKLM\\")) return {};
-        key.erase(0, 5);
-        // This path is also used in a .reg section header.
-        if (key.empty() || key.find_first_of(L"[]\r\n") != key.npos) return {};
-        key += L"\\Engine\\Mods\\" WH_MOD_ID;
-        return {std::move(root), std::move(key), false};
-    };
-    if (const auto engine = GetModuleHandleW(L"windhawk.dll")) {
-        auto installation = probe(engine, 4);
-        if (!installation.root.empty()) return installation;
+    const DWORD length = GetModuleFileNameW(engine, path, ARRAYSIZE(path));
+    if (!length || length >= ARRAYSIZE(path)) return {};
+    std::wstring root(path, length);
+    for (int i = 0; i < 4; ++i) {
+        const auto slash = root.find_last_of(L'\\');
+        if (slash == root.npos) return {};
+        root.resize(slash);
     }
-    return {};
+    return root;
+}
+
+static WindhawkStorage LocateWindhawkStorage(std::wstring root) {
+    if (root.empty()) return {};
+    const auto ini = root + L"\\windhawk.ini";
+    if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
+    WCHAR portable[4]{};
+    if (GetPrivateProfileStringW(L"Storage", L"Portable", L"", portable,
+                                 ARRAYSIZE(portable), ini.c_str()) != 1) return {};
+    if (portable[0] == L'1') return {std::move(root), {}, true};
+    if (portable[0] != L'0') return {};
+    WCHAR registry[MAX_PATH];
+    const DWORD count = GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"",
+        registry, ARRAYSIZE(registry), ini.c_str());
+    if (!count || count >= ARRAYSIZE(registry) - 1) return {};
+    std::wstring key(registry, count);
+    if (!key.starts_with(L"HKLM\\")) return {};
+    key.erase(0, 5);
+    // This path is also used in a .reg section header.
+    if (key.empty() || key.find_first_of(L"[]\r\n") != key.npos) return {};
+    key += L"\\Engine\\Mods\\" WH_MOD_ID;
+    return {std::move(root), std::move(key), false};
 }
 
 struct WindhawkSettingValue {
@@ -12166,13 +12166,9 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
 
 static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& values,
                                     HWND owner, std::wstring& error) {
-    const auto storage = LocateWindhawkStorage();
-    if (storage.root.empty()) {
-        error = localization::Text(L"Could not locate Windhawk settings.");
-        return false;
-    }
-    const auto cli = storage.root + L"\\windhawk-cli.exe";
-    const auto attrs = GetFileAttributesW(cli.c_str());
+    const auto root = WindhawkRootFromEngineDll();
+    const auto cli = root.empty() ? std::wstring{} : root + L"\\windhawk-cli.exe";
+    const auto attrs = cli.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(cli.c_str());
     DWORD result;
     std::vector<WindhawkSettingValue> registryValues;
     const auto* writtenValues = &values;
@@ -12189,10 +12185,16 @@ static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& val
             if (result == ERROR_SUCCESS && exitCode != 0)
                 result = ERROR_WRITE_FAULT;
         }
-    } else if (storage.portable) {
-        error = localization::Text(L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.");
-        return false;
     } else {
+        const auto storage = LocateWindhawkStorage(root);
+        if (storage.root.empty()) {
+            error = localization::Text(L"Could not locate Windhawk settings.");
+            return false;
+        }
+        if (storage.portable) {
+            error = localization::Text(L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.");
+            return false;
+        }
         // Preserve unrelated Windhawk edits while the registry save awaits approval.
         for (const auto& entry : values) {
             if (entry.writeToRegistry) registryValues.push_back(entry);
