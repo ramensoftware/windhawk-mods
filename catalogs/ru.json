@@ -16065,7 +16065,7 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797584697000,
+        "updated": 1797800557000,
         "users": 18
       },
       "metadata": {
@@ -16081,7 +16081,7 @@
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins & Tools for Power BI",
-        "version": "1.9.1"
+        "version": "1.9.2"
       }
     },
     "peek-desktop": {

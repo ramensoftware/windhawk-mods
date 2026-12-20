@@ -1,3 +1,8 @@
+## 1.9.2 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0576c18899e5af721cdd44c06a24bd94d3d65955/mods/pbid-tweaks.wh.cpp))
+
+* The readme shows the skins and the tools as they look in the current build: the Analytic Endeavors group on the View ribbon, Bookmarks' page cards and Stencil's scrim bar.
+* In Model view's Annotate mode, a relationship line takes clicks only where it is drawn, so the inside of a bend stays clickable even if Power BI stops limiting a line's clicks to its stroke.
+
 ## 1.9.1 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8e35c6f448526ca2e491440c85fc837b2086f862/mods/pbid-tweaks.wh.cpp))
 
 * By page shows each page of the Bookmarks pane as a card: the page's heading and its bookmarks sit in one box, so names keep their room.

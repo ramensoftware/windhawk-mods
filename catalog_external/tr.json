@@ -3383,6 +3383,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
+    "tray-mochi": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797800822738,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797800822738,
+        "users": 0
+      },
+      "metadata": {
+        "author": "_Kalan_",
+        "compilerOptions": "-lgdi32 -luser32 -lole32 -luuid",
+        "description": "A playful taskbar buddy with presets, hats, physics, app reactions, and sparkles.",
+        "github": "https://github.com/Kalan10000",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "TrayMochi",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8953",
+      "source": {
+        "sha256": "09706f5fb1eae47439d7654eb25f3d9642cb7f326c1bba5228f4443b7980cf7d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0b03b474a5d315d73ce29291a2276e8010e10a28/mods/tray-mochi.wh.cpp"
+      }
+    },
     "tray-order-lock": {
       "details": {
         "defaultSorting": 30,
@@ -3568,6 +3596,39 @@
       "source": {
         "sha256": "195dbba1474a3bfc23dcc01b2c98b2656987ec1a0119d90c4762253e15c4ca8b",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f98072f17856a7719260358bd6a3d49c8a32d0a/mods/wave-desktop-clock.wh.cpp"
+      }
+    },
+    "wifi-ethernet": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797800822738,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797800822738,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "whoiserick",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion",
+        "description": "Replaces the Wi-Fi signal bars with the Ethernet icon on the primary Windows 11 taskbar.",
+        "github": "https://github.com/whoiserick",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Show Ethernet icon for Wi-Fi",
+        "twitter": "https://x.com/6hrn2_4fjc9cvmw",
+        "version": "1.6"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8996",
+      "source": {
+        "sha256": "bd62f8dce52d0bfbe9313236713e60be00f3be1c636aec79bbfc803736404bfd",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ec10d04f93eba81d3a46890d9a1cf447f0966656/mods/wifi-ethernet.wh.cpp"
       }
     },
     "win10vd-in-win11vd": {

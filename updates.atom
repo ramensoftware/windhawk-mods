@@ -2,12 +2,27 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T19:03:52.000Z</updated>
+    <updated>2026-12-20T21:02:37.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.9.2]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#0576c18899e5af721cdd44c06a24bd94d3d65955</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2026-12-20T21:02:37.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The readme shows the skins and the tools as they look in the current build: the Analytic Endeavors group on the View ribbon, Bookmarks' page cards and Stencil's scrim bar.</li>
+<li>In Model view's Annotate mode, a relationship line takes clicks only where it is drawn, so the inside of a bend stays clickable even if Power BI stops limiting a line's clicks to its stroke.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Stacks – App Folders 1.0.41]]></title>
         <id>https://windhawk.net/mods/taskbar-folders-xaml#9d88611f7fc1160a54b8a80a5a0e042caa23e1d6</id>
@@ -751,169 +766,6 @@ is currently showing, so it works with any cursor set.</p>
         <author>
             <name>sarthakaksh</name>
             <uri>https://github.com/sarthakaksh</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[iOS-style Tinted Icons 0.1]]></title>
-        <id>https://windhawk.net/mods/ios-tinted-icons#a94747b55ff2331412d578cfa2dfaa945c396ebe</id>
-        <link href="https://windhawk.net/mods/ios-tinted-icons"/>
-        <updated>2026-12-19T19:04:59.000Z</updated>
-        <content type="html"><![CDATA[<h1>iOS-style Tinted Icons</h1>
-<p>Brings the iOS 18 <strong>Tinted</strong> home screen look to Windows: icons on the desktop,
-the taskbar and in File Explorer are recolored into one palette, while their
-shape, shading and transparency stay intact. No files are changed; the mod
-only recolors icons in memory.</p>
-<p><img src="https://raw.githubusercontent.com/gesteral/ios-tinted-icons/main/examples.jpg" alt="Examples"></p>
-<h2>Settings</h2>
-<p><strong>Style</strong> – how icons are painted:</p>
-<table>
-<thead>
-<tr>
-<th>Style</th>
-<th>Look</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Soft</td>
-<td>light and dark parts of the icon are mapped onto the palette. Works with any icon (recommended)</td>
-</tr>
-<tr>
-<td>Pastel</td>
-<td>the same, lighter and softer</td>
-</tr>
-<tr>
-<td>Dark</td>
-<td>deep, low-key colors, like iOS dark icons</td>
-</tr>
-<tr>
-<td>iOS tinted</td>
-<td>icons with a solid background tile get a dark tile and a colored symbol, others fall back to Soft</td>
-</tr>
-<tr>
-<td>Off</td>
-<td>app icons keep their colors (use it if you only want colored folders)</td>
-</tr>
-</tbody>
-</table>
-<p><strong>Palette</strong> – 13 color themes, plus <strong>Windows accent</strong> (follows Settings →
-Personalization → Colors) and <strong>Custom</strong> (built around <em>Custom color</em>).</p>
-<p><strong>Custom color</strong> – one <code>#RRGGBB</code> color, used by the Custom palette and by
-Custom folders. The mod builds the shadows and highlights around it.</p>
-<p><strong>Brightness</strong> – shift the result darker (negative) or lighter (positive).</p>
-<p><strong>Folders</strong> – yellow Windows folders can follow the icon palette, keep their
-original color or get their own: black, white, graphite, blue, green, red,
-pink, purple, orange, accent or custom. Folders that show a preview of their
-content are recolored too; the preview inside keeps its colors.</p>
-<p><strong>Tint tray icons</strong> – also paint the icons next to the clock (off by default).</p>
-<h2>Examples</h2>
-<table>
-<thead>
-<tr>
-<th>Look</th>
-<th>Style</th>
-<th>Palette</th>
-<th>Folders</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Calm blue desktop</td>
-<td>Soft</td>
-<td>Ice</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Pink</td>
-<td>Soft</td>
-<td>Sakura</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Light and airy</td>
-<td>Pastel</td>
-<td>Lavender</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Night mode</td>
-<td>Dark</td>
-<td>Aurora</td>
-<td>Black</td>
-</tr>
-<tr>
-<td>Neon</td>
-<td>Soft</td>
-<td>Cyber</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Closest to iOS 18</td>
-<td>iOS tinted</td>
-<td>Midnight</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Black and white</td>
-<td>Soft</td>
-<td>Graphite</td>
-<td>Black</td>
-</tr>
-<tr>
-<td>Luxury</td>
-<td>Soft</td>
-<td>Gold</td>
-<td>Same as icons</td>
-</tr>
-<tr>
-<td>Matches your Windows color</td>
-<td>Soft</td>
-<td>Windows accent</td>
-<td>Windows accent</td>
-</tr>
-<tr>
-<td>Only black folders, apps untouched</td>
-<td>Off</td>
-<td>–</td>
-<td>Black</td>
-</tr>
-<tr>
-<td>Only colored folders</td>
-<td>Off</td>
-<td>–</td>
-<td>Custom (pick a color)</td>
-</tr>
-</tbody>
-</table>
-<h2>Tips</h2>
-<ul>
-<li>Desktop and File Explorer icons update right away. Taskbar buttons of apps
-that are already running keep the old look until the app is restarted;
-restart Explorer (Task Manager → Windows Explorer → Restart) to refresh
-everything at once.</li>
-<li><strong>After disabling the mod</strong> Explorer rebuilds its icons. Taskbar buttons and
-tray icons of apps that are already running keep their colors until the app
-sends its icon again; restart Explorer (Task Manager → Windows Explorer →
-Restart) to get every original icon back at once.</li>
-<li>Turning <em>Tint tray icons</em> on or off, or changing the palette while it is on,
-asks apps to re-add their tray icons.</li>
-<li><strong>Open/Save dialogs of other apps</strong> run inside those apps. To recolor
-folders there too, add the apps on the mod's <em>Advanced</em> tab → <em>Custom process
-inclusion list</em> (for example <code>chrome.exe</code>, <code>firefox.exe</code>, <code>Telegram.exe</code>). In
-other apps the mod only paints folders, never the app's own icons.</li>
-<li>Icons that are already gray (for example custom dark icons) are left as they
-are. Wide, mostly yellow app icons and image thumbnails (for example a yellow
-logo with a transparent background) may be treated as folders.</li>
-</ul>
-<h2>How it works</h2>
-<p>Everything inside Explorer that turns an icon into pixels (image lists, the
-taskbar) first asks <code>GetIconInfo</code> for a copy of the icon bitmaps; folder
-previews come from the thumbnail cache. The mod recolors those copies and
-remembers which ones are already recolored, so nothing is painted twice.</p>
-]]></content>
-        <author>
-            <name>gesteral</name>
-            <uri>https://github.com/gesteral</uri>
         </author>
     </entry>
 </feed>
