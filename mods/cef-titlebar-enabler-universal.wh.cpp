@@ -300,6 +300,7 @@ using namespace std::string_view_literals;
 #define CEF_EXPORT __cdecl
 #define cef_window_handle_t HWND
 #define ANY_MINOR -1
+#define QUERY_END_MARKER 1337
 #define PIPE_NAME L"\\\\.\\pipe\\CTEWH-IPC-%d"
 #define LAST_TESTED_CEF_VERSION 158 // Update this whenever Spotify bumps the CEF version (after verifying everything works)
 #define CR_RT_1ST_VERSION 119 // First Spotify version to support Chrome runtime
@@ -631,10 +632,6 @@ cef_string_t* GenerateCefString(std::u16string str) {
     cefStr->length = str.size();
     memcpy(cefStr->str, str.c_str(), str.size() * sizeof(char16_t));
     return cefStr;
-}
-
-cef_string_t* GenerateCefString(std::wstring str) {
-    return GenerateCefString(std::u16string(str.begin(), str.end()));
 }
 
 int AddFunctionToObj(cef_v8value_t* obj, std::u16string name, cef_v8handler_t* handler) {
@@ -1410,9 +1407,7 @@ _cef_panel_t* CEF_EXPORT cef_panel_create_hook(cef_panel_delegate_t* delegate) {
 typedef void* CEF_EXPORT (*cef_urlrequest_create_t)(struct _cef_request_t* request, void* client, void* request_context);
 cef_urlrequest_create_t CEF_EXPORT cef_urlrequest_create_original;
 void* CEF_EXPORT cef_urlrequest_create_hook(struct _cef_request_t* request, void* client, void* request_context) {
-    cef_string_t* url = request->get_url(request);
-    std::wstring urlStr(url->str, url->str + url->length);
-    cef_string_userfree_utf16_free(url);
+    std::wstring urlStr = TakeCefString(request->get_url(request));
     Wh_Log(L"cef_urlrequest_create_hook: %s", urlStr.c_str());
     if (cte_settings.blockupdates && urlStr.find(L"https://spclient.wg.spotify.com/desktop-update/v2/update") != std::wstring::npos) {
         Wh_Log(L"Blocked update check");
@@ -1890,7 +1885,7 @@ void HandleWindhawkComm(LPCWSTR command) {
             .blockupdates =          cte_settings.blockupdates,
             .allowuntested =         cte_settings.allowuntested,
 
-            .endMarker =             1337
+            .endMarker =             QUERY_END_MARKER
         };
         DWORD bytesWritten;
         BOOL result = WriteFile(g_hPipe, &queryResponse, sizeof(queryResponse), &bytesWritten, &overlapped);
@@ -2167,7 +2162,7 @@ int ConnectToNamedPipe() {
     g_hClientPipe.store(hPipe);
 
     g_pipeThread = std::thread([]() {
-        wchar_t buffer[512];
+        cte_queryResponse_t response;
         DWORD bytesRead;
         OVERLAPPED overlapped = {};
         overlapped.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL);
@@ -2179,7 +2174,7 @@ int ConnectToNamedPipe() {
 
         while (!g_shouldClosePipe.load()) {
             HANDLE hPipe = g_hClientPipe.load();
-            BOOL result = ReadFile(hPipe, buffer, sizeof(cte_queryResponse_t), &bytesRead, &overlapped);
+            BOOL result = ReadFile(hPipe, &response, sizeof(response), &bytesRead, &overlapped);
             if (!result) {
                 int error = GetLastError();
                 if (error == ERROR_IO_PENDING) {
@@ -2209,14 +2204,13 @@ int ConnectToNamedPipe() {
                 }
             }
 
-            cte_queryResponse_t* response = (cte_queryResponse_t*)buffer;
-            if (response->endMarker == 1337) {
-                response->success = TRUE;
+            if (bytesRead == sizeof(response) && response.endMarker == QUERY_END_MARKER) {
+                response.success = TRUE;
                 // Notify the condition variable
                 {
                     std::lock_guard<std::mutex> lock(g_ipcMutex);
-                    g_queryResponse = *response;
-                    g_queryResponseId = g_queryResponse.queryId;
+                    g_queryResponse = response;
+                    g_queryResponseId = response.queryId;
                 }
                 g_queryResponseCv.notify_one();
             }
@@ -2517,10 +2511,8 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
     }
 
     if (ipcRes != 0) {
-        std::wstring msg;
-        swprintf_s(msg.data(), 20, L"IPC Error: %d", ipcRes);
-        std::u16string uMsg(msg.begin(), msg.end());
-        SetException(exception, uMsg);
+        std::wstring msg = L"IPC Error: " + std::to_wstring(ipcRes);
+        SetException(exception, std::u16string(msg.begin(), msg.end()));
     }
     return TRUE;
 }
