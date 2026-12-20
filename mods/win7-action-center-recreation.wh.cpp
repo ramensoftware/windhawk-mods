@@ -1,8 +1,8 @@
 // ==WindhawkMod==
-// @id             win7-action-center-recreation
+// @id             win7-action-center-recreation2
 // @name           Windows 7/8.1 Action Center Restorer
 // @description    This mod restores the classic Action Center flag and flyout and includes a custom Windows 7/8.1 recreation
-// @version        3.0.0
+// @version        3.1.0
 // @author         babamohammed
 // @github         https://github.com/babamohammed2022
 // @include        explorer.exe
@@ -9241,53 +9241,13 @@ static BOOL PublishTrayIcon(BOOL preferAdd) {
     BuildTrayTooltip(tipBuf, ARRAYSIZE(tipBuf));
     StringCchCopyW(nid.szTip, ARRAYSIZE(nid.szTip), tipBuf);
 
-    BOOL ok = FALSE;
-    if (preferAdd || !g_Ctx.trayIconAdded) {
-        // After explorer restart the GUID may still be registered against a
-        // dead HWND. Delete first, then ADD cleanly.
-        NOTIFYICONDATAW delNid = {0};
-        delNid.cbSize = sizeof(delNid);
-        delNid.hWnd = nid.hWnd;
-        delNid.uID = nid.uID;
-        delNid.uFlags = NIF_GUID;
-        delNid.guidItem = nid.guidItem;
-        Shell_NotifyIconW(NIM_DELETE, &delNid);
-
+    // One stable GUID for all attempts. MODIFY first is idempotent and
+    // avoids deleting an icon which the shell has already accepted.
+    (void)preferAdd;
+    BOOL ok = Shell_NotifyIconW(NIM_MODIFY, &nid);
+    if (!ok) {
         ok = Shell_NotifyIconW(NIM_ADD, &nid);
-        if (!ok) {
-            // Retry without GUID (some tray rebuilds reject GUID reuse briefly)
-            NOTIFYICONDATAW nidNoGuid = nid;
-            nidNoGuid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
-            ZeroMemory(&nidNoGuid.guidItem, sizeof(nidNoGuid.guidItem));
-            ok = Shell_NotifyIconW(NIM_ADD, &nidNoGuid);
-            if (ok) {
-                nid = nidNoGuid;
-                Wh_Log(L"Tray icon added without GUID (fallback)");
-            }
-        }
-        if (!ok)
-            ok = Shell_NotifyIconW(NIM_MODIFY, &nid);
-    } else {
-        ok = Shell_NotifyIconW(NIM_MODIFY, &nid);
-        if (!ok) {
-            // MODIFY failed (icon lost after explorer restart) -> full re-add
-            NOTIFYICONDATAW delNid = {0};
-            delNid.cbSize = sizeof(delNid);
-            delNid.hWnd = nid.hWnd;
-            delNid.uID = nid.uID;
-            delNid.uFlags = NIF_GUID;
-            delNid.guidItem = nid.guidItem;
-            Shell_NotifyIconW(NIM_DELETE, &delNid);
-            ok = Shell_NotifyIconW(NIM_ADD, &nid);
-            if (!ok) {
-                NOTIFYICONDATAW nidNoGuid = nid;
-                nidNoGuid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
-                ZeroMemory(&nidNoGuid.guidItem, sizeof(nidNoGuid.guidItem));
-                ok = Shell_NotifyIconW(NIM_ADD, &nidNoGuid);
-                if (ok)
-                    nid = nidNoGuid;
-            }
-        }
+        if (!ok) ok = Shell_NotifyIconW(NIM_MODIFY, &nid);
     }
 
     if (!ok) {
@@ -9373,48 +9333,21 @@ static void RunTrayIconRecoveryAttempt() {
         return;
     KillTimer(g_Ctx.hWndMsgHandler, TRAY_RETRY_TIMER_ID);
 
-    // Wait until the taskbar exists before calling Shell_NotifyIcon.
-    if (!FindWindowW(L"Shell_TrayWnd", NULL)) {
-        UINT attempt = ++g_Ctx.trayRetryAttempt;
-        UINT delay = (attempt < 10) ? 300 : 1000;
-        if (attempt < 60) {
-            SetTimer(g_Ctx.hWndMsgHandler, TRAY_RETRY_TIMER_ID, delay, NULL);
-            if (attempt == 1 || (attempt % 5) == 0)
-                Wh_Log(L"Tray not ready yet (attempt %u), retry in %ums", attempt, delay);
-        } else {
-            Wh_Log(L"Tray icon recovery paused (no Shell_TrayWnd) after %u attempts", attempt);
-        }
-        return;
-    }
-
-    // Forza un refresh dello stato di sicurezza prima di riprovare
-    RefreshSecurityState();
-
-    // Prefer a full re-add after explorer restart.
-    if (PublishTrayIcon(TRUE)) {
-        // IsTrayIconReachable can lag briefly after NIM_ADD; treat ADD success
-        // as good enough, and let health timer re-check.
+    // Do not stop retrying during a slow logon. All operations use the
+    // same GUID, on this owner thread; never switch to a second identity.
+    if (IsTrayIconReachable() ||
+        (FindWindowW(L"Shell_TrayWnd", NULL) && PublishTrayIcon(FALSE))) {
         g_Ctx.trayRetryAttempt = 0;
-        Wh_Log(L"Tray icon available after taskbar restart");
-        KillTimer(g_Ctx.hWndMsgHandler, TRAY_HEALTH_TIMER_ID);
-        SetTimer(g_Ctx.hWndMsgHandler, TRAY_HEALTH_TIMER_ID, 15000, NULL);
+        Wh_Log(L"Action Center tray registration confirmed");
         return;
     }
-
-    UINT attempt = ++g_Ctx.trayRetryAttempt;
-    if (attempt >= 40) {
-        Wh_Log(L"Tray icon recovery paused after %u attempts", attempt);
-        return; // Il timer di health riproverà più tardi.
-    }
-
-    // Backoff esponenziale
-    UINT delay = 150u << (attempt < 6 ? attempt : 6);
-    if (delay > 8000)
-        delay = 8000;
+    if (g_Ctx.trayRetryAttempt < 1000) ++g_Ctx.trayRetryAttempt;
+    UINT attempt = g_Ctx.trayRetryAttempt;
+    UINT delay = attempt < 10 ? 1000 : 5000;
     SetTimer(g_Ctx.hWndMsgHandler, TRAY_RETRY_TIMER_ID, delay, NULL);
+    if (attempt == 1 || attempt % 12 == 0)
+        Wh_Log(L"Action Center icon absent; retry %u in %ums", attempt, delay);
 
-    if (attempt == 1 || (attempt % 5) == 0)
-        Wh_Log(L"Retry attempt %u scheduled in %ums", attempt, delay);
 }
 
 // ============================================================================
@@ -10828,10 +10761,13 @@ void CreateNotifyWindow() {
 // ============================================================================
 // Tray Message Handler
 // ============================================================================
+static std::atomic<bool> g_privateTrayReplayRequested{false};
+
 LRESULT CALLBACK TrayMsgHandlerProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     try {
         if (g_Ctx.taskbarCreatedMessage && uMsg == g_Ctx.taskbarCreatedMessage) {
             Wh_Log(L"TaskbarCreated received; scheduling tray icon re-creation");
+            g_privateTrayReplayRequested.store(true, std::memory_order_release);
 
             // After explorer restart the old balloon no longer belongs to a valid
             // tray icon. Release its local HICON before scheduling recovery.
@@ -10928,26 +10864,8 @@ LRESULT CALLBACK TrayMsgHandlerProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
                     } else if (++g_TrayHealthFailureCount >= TRAY_HEALTH_PROBE_STRIKES) {
                         UINT failedProbes = g_TrayHealthFailureCount;
                         g_TrayHealthFailureCount = 0;
-                        if (g_TrayRecoveryCycleCount >= TRAY_HEALTH_MAX_RECOVERIES) {
-                            // Terminal state: recovery NIM_DELETE/NIM_ADD cycles
-                            // reflow the whole notification area, so they are
-                            // capped. If the icon is still unreachable after this
-                            // many consecutive cycles, further churn can only
-                            // make things worse. The genuine "taskbar rebuilt"
-                            // case is covered by the TaskbarCreated handler,
-                            // which resets this counter and starts fresh. The
-                            // (non-destructive) probe keeps running and recovery
-                            // resumes automatically if it starts succeeding.
-                            Wh_Log(
-                                L"Tray still unreachable after %u consecutive recovery cycles; pausing destructive recovery until the taskbar is recreated or the probe succeeds",
-                                g_TrayRecoveryCycleCount);
-                        } else {
-                            ++g_TrayRecoveryCycleCount;
-                            Wh_Log(
-                                L"Tray reachability probe (NIM_MODIFY) failed %u consecutive times; scheduling recovery %u of %u",
-                                failedProbes, g_TrayRecoveryCycleCount, TRAY_HEALTH_MAX_RECOVERIES);
-                            ScheduleTrayIconRecovery();
-                        }
+                        Wh_Log(L"Tray probe failed %u times; scheduling idempotent recovery", failedProbes);
+                        ScheduleTrayIconRecovery();
                     }
                 }
                 return 0;
@@ -13093,6 +13011,33 @@ static HANDLE g_worker = nullptr;
 static HANDLE g_stopEvent = nullptr; // closed only after the worker has exited
 static std::atomic<bool> g_useWin7Icons{true};
 static std::atomic<DWORD> g_workerThreadId{0};
+static std::atomic<bool> g_restartOriginalSession{false};
+// The private tray recovery runs independently of the COM/session worker: the
+// companion tray may publish its bridge after Explorer has replaced a taskbar.
+static CRITICAL_SECTION g_privateTrayStateLock{};
+static bool g_privateTrayStateLockReady = false;
+static HANDLE g_privateTrayRecoveryWakeEvent = nullptr;
+static HANDLE g_privateTrayRecoveryThread = nullptr;
+static std::atomic<bool> g_privateTrayRecoveryStop{false};
+static DWORD WINAPI PrivateTrayRecoveryProc(LPVOID) noexcept;
+static void EnsurePrivateTrayRecoveryWatcher() noexcept;
+static void WakePrivateTrayRecovery() noexcept {
+    if (g_privateTrayRecoveryWakeEvent)
+        SetEvent(g_privateTrayRecoveryWakeEvent);
+}
+class PrivateTrayStateLock final {
+  public:
+    PrivateTrayStateLock() noexcept {
+        if (g_privateTrayStateLockReady)
+            EnterCriticalSection(&g_privateTrayStateLock);
+    }
+    ~PrivateTrayStateLock() noexcept {
+        if (g_privateTrayStateLockReady)
+            LeaveCriticalSection(&g_privateTrayStateLock);
+    }
+    PrivateTrayStateLock(const PrivateTrayStateLock&) = delete;
+    PrivateTrayStateLock& operator=(const PrivateTrayStateLock&) = delete;
+};
 // Recovery avoids synchronous ShellExecute extension/DDE work on the legacy
 // flyout thread for the exact Action Center command only.
 static decltype(&ShellExecuteExW) g_nativeShellExecuteEx = nullptr;
@@ -13873,6 +13818,15 @@ static ULONGLONG g_callbackTick = 0;
 static LRESULT CALLBACK TraySubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR,
                                      DWORD_PTR) noexcept {
     try {
+        static const UINT taskbarCreatedMessage =
+            RegisterWindowMessageW(L"TaskbarCreated");
+        if (taskbarCreatedMessage && message == taskbarCreatedMessage) {
+            Recreation::g_privateTrayReplayRequested.store(
+                true, std::memory_order_release);
+            WakePrivateTrayRecovery();
+            Wh_Log(L"TaskbarCreated received by Action Center owner; private tray replay queued");
+            return DefSubclassProc(hwnd, message, wp, lp);
+        }
         if (g_outsideDismissMessage && message == g_outsideDismissMessage) {
             if (wp == 1) {
                 HWND foreground = GetForegroundWindow();
@@ -13984,6 +13938,7 @@ static bool InstallFlyoutLifecycleHook() noexcept {
 }
 
 static void UninstallFlyoutLifecycleHook() noexcept {
+    PrivateTrayStateLock stateLock;
     if (g_foregroundDismissHook) {
         UnhookWinEvent(g_foregroundDismissHook);
         g_foregroundDismissHook = nullptr;
@@ -14004,8 +13959,376 @@ static void UninstallFlyoutLifecycleHook() noexcept {
     g_callbackGesture = false;
 }
 
+static NOTIFYICONDATAW g_retryFlag = {};
+static HICON g_retryFlagIcon = nullptr;
+static bool g_retryFlagValid = false;
+static void ClearRetryFlag() noexcept {
+    PrivateTrayStateLock stateLock;
+    g_retryFlagValid = false;
+    if (g_retryFlagIcon) DestroyIcon(g_retryFlagIcon);
+    g_retryFlagIcon = nullptr;
+    g_retryFlag = {};
+}
+// Optional interoperability with Windows 8.1 Taskbar Recreation's private
+// notification area. Shell_NotifyIcon alone updates Explorer's native tray,
+// which that mod hides during integrated takeover. Its private host accepts
+// the same pointer-free ManagedShell wire packet used by Shell_NotifyIcon.
+// This is deliberately best-effort: if the companion mod isn't active, the
+// original Shell_NotifyIcon path remains unchanged.
+#pragma pack(push, 4)
+struct ACPrivateTrayWireIcon {
+    DWORD cbSize, hwnd32, id, flags, callback, icon32;
+    WCHAR tip[128];
+    DWORD state, stateMask;
+    WCHAR info[256];
+    DWORD version;
+    WCHAR title[64];
+    DWORD infoFlags;
+    GUID guid;
+    DWORD balloonIcon;
+};
+struct ACPrivateTrayWireData {
+    DWORD magic, message;
+    ACPrivateTrayWireIcon icon;
+};
+#pragma pack(pop)
+static_assert(offsetof(ACPrivateTrayWireData, icon) == 8,
+              "Taskbar Recreation tray wire header");
+static_assert(sizeof(ACPrivateTrayWireIcon) == 956,
+              "Taskbar Recreation tray wire ABI");
+
+struct ACPrivateTrayBridgeState {
+    volatile LONG ready, autoTray, pid;
+};
+// Windhawk prefixes locally installed mod IDs with "local@". Check both
+// that runtime ID and the published ID used by a store-installed copy.
+static constexpr PCWSTR kACPrivateTrayBridgeNames[] = {
+    L"Local\\windhawk-t81-cni-local@win81-taskbar-recreation",
+    L"Local\\windhawk-t81-cni-win81-taskbar-recreation",
+};
+static HWND g_privateTrayHost = nullptr;
+static DWORD g_privateTrayHostPid = 0;
+static HWND g_privateTrayOwner = nullptr;
+static UINT g_privateTrayIconId = 0;
+static bool g_privateTrayRegistered = false;
+static DWORD g_privateTrayLastFindFailure = MAXDWORD;
+static ULONGLONG g_privateTrayLastFindLogAt = 0;
+static HWND g_privateTrayLastFailedHost = nullptr;
+static ULONGLONG g_privateTrayVerifyAt = 0;
+
+enum : DWORD {
+    AC_PRIVATE_TRAY_FIND_OK = 0,
+    AC_PRIVATE_TRAY_FIND_OPEN_MAPPING = 1,
+    AC_PRIVATE_TRAY_FIND_MAP_VIEW = 2,
+    AC_PRIVATE_TRAY_FIND_NOT_READY = 3,
+    AC_PRIVATE_TRAY_FIND_NO_PID = 4,
+    AC_PRIVATE_TRAY_FIND_OPEN_PROCESS = 5,
+    AC_PRIVATE_TRAY_FIND_PROCESS_EXITED = 6,
+    AC_PRIVATE_TRAY_FIND_NO_WINDOW = 7,
+};
+
+struct ACPrivateTrayWindowSearch {
+    DWORD pid;
+    HWND hwnd;
+};
+static BOOL CALLBACK FindACPrivateTrayWindow(HWND hwnd, LPARAM parameter) {
+    auto* search = reinterpret_cast<ACPrivateTrayWindowSearch*>(parameter);
+    DWORD pid = 0;
+    wchar_t className[64] = {};
+    if (GetWindowThreadProcessId(hwnd, &pid) == 0 || pid != search->pid ||
+        !GetClassNameW(hwnd, className, ARRAYSIZE(className)) ||
+        lstrcmpW(className, L"Shell_TrayWnd") != 0)
+        return TRUE;
+    search->hwnd = hwnd;
+    return FALSE;
+}
+
+static HWND FindACPrivateTrayHost(DWORD* hostPid,
+                                 DWORD* failureStatus) noexcept {
+    if (hostPid)
+        *hostPid = 0;
+    if (failureStatus)
+        *failureStatus = AC_PRIVATE_TRAY_FIND_OK;
+    HANDLE mapping = nullptr;
+    for (PCWSTR name : kACPrivateTrayBridgeNames) {
+        mapping = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name);
+        if (mapping)
+            break;
+    }
+    if (!mapping) {
+        if (failureStatus)
+            *failureStatus = AC_PRIVATE_TRAY_FIND_OPEN_MAPPING;
+        return nullptr;
+    }
+    auto* bridge = static_cast<const ACPrivateTrayBridgeState*>(
+        MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0,
+                      sizeof(ACPrivateTrayBridgeState)));
+    if (!bridge) {
+        if (failureStatus)
+            *failureStatus = AC_PRIVATE_TRAY_FIND_MAP_VIEW;
+        CloseHandle(mapping);
+        return nullptr;
+    }
+    bool ready = InterlockedCompareExchange(
+                     const_cast<volatile LONG*>(&bridge->ready), 0, 0) == 1;
+    DWORD pid = (DWORD)InterlockedCompareExchange(
+        const_cast<volatile LONG*>(&bridge->pid), 0, 0);
+    UnmapViewOfFile(bridge);
+    CloseHandle(mapping);
+    if (!ready || !pid) {
+        if (failureStatus)
+            *failureStatus = ready ? AC_PRIVATE_TRAY_FIND_NO_PID
+                                   : AC_PRIVATE_TRAY_FIND_NOT_READY;
+        return nullptr;
+    }
+    HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    if (!process) {
+        if (failureStatus)
+            *failureStatus = AC_PRIVATE_TRAY_FIND_OPEN_PROCESS;
+        return nullptr;
+    }
+    bool alive = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+    CloseHandle(process);
+    if (!alive) {
+        if (failureStatus)
+            *failureStatus = AC_PRIVATE_TRAY_FIND_PROCESS_EXITED;
+        return nullptr;
+    }
+    ACPrivateTrayWindowSearch search{pid, nullptr};
+    EnumWindows(FindACPrivateTrayWindow, (LPARAM)&search);
+    if (!search.hwnd) {
+        if (failureStatus)
+            *failureStatus = AC_PRIVATE_TRAY_FIND_NO_WINDOW;
+        return nullptr;
+    }
+    if (hostPid)
+        *hostPid = pid;
+    return search.hwnd;
+}
+static const wchar_t* ACPrivateTrayFindFailureName(DWORD status) {
+    switch (status) {
+        case AC_PRIVATE_TRAY_FIND_OPEN_MAPPING: return L"open-mapping";
+        case AC_PRIVATE_TRAY_FIND_MAP_VIEW: return L"map-view";
+        case AC_PRIVATE_TRAY_FIND_NOT_READY: return L"bridge-not-ready";
+        case AC_PRIVATE_TRAY_FIND_NO_PID: return L"bridge-no-pid";
+        case AC_PRIVATE_TRAY_FIND_OPEN_PROCESS: return L"open-process";
+        case AC_PRIVATE_TRAY_FIND_PROCESS_EXITED: return L"process-exited";
+        case AC_PRIVATE_TRAY_FIND_NO_WINDOW: return L"tray-window-not-found";
+        default: return L"unknown";
+    }
+}
+
+static bool SendACPrivateTrayMessage(HWND host, DWORD operation,
+                                     const NOTIFYICONDATAW& source) noexcept {
+    if (!host || !IsWindow(host) ||
+        (ULONG_PTR)source.hWnd > MAXDWORD ||
+        (ULONG_PTR)source.hIcon > MAXDWORD)
+        return false;
+    ACPrivateTrayWireData wire{};
+    wire.magic = 0;
+    wire.message = operation;
+    auto& icon = wire.icon;
+    icon.cbSize = sizeof(icon);
+    icon.hwnd32 = (DWORD)(ULONG_PTR)source.hWnd;
+    icon.id = source.uID;
+    icon.flags = source.uFlags;
+    icon.callback = source.uCallbackMessage;
+    icon.icon32 = (DWORD)(ULONG_PTR)source.hIcon;
+    icon.state = source.dwState;
+    icon.stateMask = source.dwStateMask;
+    icon.version = source.uVersion;
+    icon.infoFlags = source.dwInfoFlags;
+    icon.balloonIcon = (DWORD)(ULONG_PTR)source.hBalloonIcon;
+    if (source.uFlags & NIF_TIP)
+        StringCchCopyW(icon.tip, ARRAYSIZE(icon.tip), source.szTip);
+    if (source.uFlags & NIF_INFO) {
+        StringCchCopyW(icon.info, ARRAYSIZE(icon.info), source.szInfo);
+        StringCchCopyW(icon.title, ARRAYSIZE(icon.title), source.szInfoTitle);
+    }
+    if (source.uFlags & NIF_GUID)
+        icon.guid = source.guidItem;
+    COPYDATASTRUCT copy{};
+    copy.dwData = 1;
+    copy.cbData = sizeof(wire);
+    copy.lpData = &wire;
+    DWORD_PTR response = 0;
+    return SendMessageTimeoutW(host, WM_COPYDATA, 0, (LPARAM)&copy,
+                               SMTO_ABORTIFHUNG | SMTO_BLOCK, 500,
+                               &response) != 0 && response != 0;
+}
+
+static NOTIFYICONDATAW PrivateTrayFlagData() noexcept {
+    NOTIFYICONDATAW data{};
+    data.cbSize = sizeof(data);
+    data.hWnd = g_retryFlag.hWnd;
+    data.uID = g_retryFlag.uID;
+    data.uFlags = NIF_GUID | NIF_ICON | NIF_MESSAGE | NIF_TIP;
+    data.guidItem = kFlagGuid;
+    data.hIcon = g_retryFlagIcon;
+    data.uCallbackMessage = g_retryFlag.uCallbackMessage;
+    StringCchCopyW(data.szTip, ARRAYSIZE(data.szTip), g_retryFlag.szTip);
+    return data;
+}
+
+static void EnsurePrivateTrayFlag() noexcept {
+    PrivateTrayStateLock stateLock;
+    if (!g_retryFlagValid || !IsWindow(g_retryFlag.hWnd) || !g_retryFlagIcon)
+        return;
+    DWORD pid = 0, findFailure = AC_PRIVATE_TRAY_FIND_OK;
+    HWND host = FindACPrivateTrayHost(&pid, &findFailure);
+    if (!host) {
+        const ULONGLONG now = GetTickCount64();
+        if (g_privateTrayLastFindFailure != findFailure ||
+            now - g_privateTrayLastFindLogAt >= 5000) {
+            Wh_Log(L"Action Center private tray discovery failed stage=%ls (%lu); retrying pid=%lu owner=%p",
+                   ACPrivateTrayFindFailureName(findFailure), findFailure,
+                   GetCurrentProcessId(), g_retryFlag.hWnd);
+            g_privateTrayLastFindFailure = findFailure;
+            g_privateTrayLastFindLogAt = now;
+        }
+        return;
+    }
+    if (g_privateTrayLastFindFailure != AC_PRIVATE_TRAY_FIND_OK) {
+        Wh_Log(L"Action Center private tray bridge ready pid=%lu host=%p",
+               pid, host);
+        g_privateTrayLastFindFailure = AC_PRIVATE_TRAY_FIND_OK;
+        g_privateTrayLastFindLogAt = 0;
+    }
+    const bool sameHost = host == g_privateTrayHost &&
+                          pid == g_privateTrayHostPid &&
+                          g_privateTrayRegistered;
+    const bool forcedReplay = Recreation::g_privateTrayReplayRequested.exchange(
+        false, std::memory_order_acq_rel);
+    NOTIFYICONDATAW data = PrivateTrayFlagData();
+    if (sameHost && !forcedReplay) {
+        if (!g_privateTrayVerifyAt || GetTickCount64() < g_privateTrayVerifyAt)
+            return;
+        // Match the referenced recovery mod's post-replay verification: a
+        // NIM_MODIFY accepted by the private host proves that its icon model
+        // still contains this GUID. If not, fall through to an idempotent ADD.
+        if (SendACPrivateTrayMessage(host, NIM_MODIFY, data)) {
+            g_privateTrayVerifyAt = 0;
+            Wh_Log(L"Action Center icon verified in recreated notification area host=%p",
+                   host);
+            return;
+        }
+        Wh_Log(L"Action Center icon missing from recreated notification area; replaying ADD");
+        g_privateTrayRegistered = false;
+    }
+    if (sameHost)
+        g_privateTrayRegistered = false;
+    if (!SendACPrivateTrayMessage(host, NIM_ADD, data)) {
+        if (g_privateTrayLastFailedHost != host) {
+            Wh_Log(L"Could not mirror Action Center icon to private tray host=%p error=%lu",
+                   host, GetLastError());
+            g_privateTrayLastFailedHost = host;
+        }
+        return;
+    }
+    g_privateTrayLastFailedHost = nullptr;
+    g_privateTrayHost = host;
+    g_privateTrayHostPid = pid;
+    g_privateTrayOwner = data.hWnd;
+    g_privateTrayIconId = data.uID;
+    g_privateTrayRegistered = true;
+    g_privateTrayVerifyAt = GetTickCount64() + 3000;
+    if (g_trayVersion) {
+        data.uFlags = NIF_GUID;
+        data.uVersion = g_trayVersion;
+        SendACPrivateTrayMessage(host, NIM_SETVERSION, data);
+    }
+    Wh_Log(L"Action Center icon mirrored to recreated notification area host=%p pid=%lu",
+           host, pid);
+}
+
+static void MirrorPrivateTrayOperation(DWORD operation,
+                                       const NOTIFYICONDATAW* source) noexcept {
+    PrivateTrayStateLock stateLock;
+    if (operation == NIM_DELETE) {
+        if (!g_privateTrayRegistered || !g_privateTrayHost)
+            return;
+        NOTIFYICONDATAW data{};
+        data.cbSize = sizeof(data);
+        data.hWnd = source ? source->hWnd : g_privateTrayOwner;
+        data.uID = source ? source->uID : g_privateTrayIconId;
+        data.uFlags = NIF_GUID;
+        data.guidItem = kFlagGuid;
+        if (SendACPrivateTrayMessage(g_privateTrayHost, NIM_DELETE, data)) {
+            g_privateTrayRegistered = false;
+            g_privateTrayHost = nullptr;
+            g_privateTrayHostPid = 0;
+            g_privateTrayOwner = nullptr;
+            g_privateTrayIconId = 0;
+            g_privateTrayVerifyAt = 0;
+        }
+        return;
+    }
+    EnsurePrivateTrayFlag();
+    if (!g_privateTrayRegistered || !source ||
+        !IsWindow(g_privateTrayHost))
+        return;
+    if (operation == NIM_ADD || operation == NIM_MODIFY ||
+        operation == NIM_SETVERSION) {
+        NOTIFYICONDATAW data = *source;
+        data.cbSize = sizeof(data);
+        data.hWnd = g_retryFlag.hWnd;
+        data.uID = g_retryFlag.uID;
+        data.uFlags |= NIF_GUID;
+        data.guidItem = kFlagGuid;
+        SendACPrivateTrayMessage(g_privateTrayHost, operation, data);
+        if (operation == NIM_SETVERSION)
+            g_trayVersion = source->uVersion;
+    }
+}
+
+static void RemovePrivateTrayFlag() noexcept {
+    PrivateTrayStateLock stateLock;
+    if (!g_privateTrayRegistered)
+        return;
+    NOTIFYICONDATAW data{};
+    data.cbSize = sizeof(data);
+    data.hWnd = g_privateTrayOwner;
+    data.uID = g_privateTrayIconId;
+    data.uFlags = NIF_GUID;
+    data.guidItem = kFlagGuid;
+    MirrorPrivateTrayOperation(NIM_DELETE, &data);
+}
+
 static decltype(&Shell_NotifyIconW) g_originalNotify = nullptr;
 static BOOL WINAPI TrackTrayIcon(DWORD operation, PNOTIFYICONDATAW data) noexcept {
+    // Capture failed ADDs too: the legacy host may not try again after logon.
+    if (data && data->cbSize >= sizeof(NOTIFYICONDATAW) &&
+        GetCurrentThreadId() == g_workerThreadId.load() && data->uID == 0x7B &&
+        (data->uFlags & NIF_GUID) && IsEqualGUID(data->guidItem, kFlagGuid)) {
+        PrivateTrayStateLock stateLock;
+        if (operation == NIM_ADD) {
+            ClearRetryFlag();
+            g_retryFlag = *data;
+            g_retryFlagIcon = data->hIcon ? CopyIcon(data->hIcon) : nullptr;
+            g_retryFlag.hIcon = g_retryFlagIcon;
+            g_retryFlagValid = g_retryFlagIcon != nullptr;
+            if (g_retryFlagValid)
+                g_restartOriginalSession.store(false, std::memory_order_release);
+        } else if (operation == NIM_DELETE) {
+            Wh_Log(L"Action Center tray icon snapshot deleted by component pid=%lu owner=%p",
+                   GetCurrentProcessId(), data->hWnd);
+            ClearRetryFlag();
+        } else if (operation == NIM_MODIFY && g_retryFlagValid) {
+            if ((data->uFlags & NIF_ICON) && data->hIcon) {
+                HICON copy = CopyIcon(data->hIcon);
+                if (copy) {
+                    DestroyIcon(g_retryFlagIcon);
+                    g_retryFlag.hIcon = g_retryFlagIcon = copy;
+                }
+            }
+            if (data->uFlags & NIF_TIP)
+                wcsncpy_s(g_retryFlag.szTip, data->szTip, _TRUNCATE);
+        }
+    }
+    if (data && data->cbSize >= sizeof(NOTIFYICONDATAW) &&
+        GetCurrentThreadId() == g_workerThreadId.load() && data->uID == 0x7B &&
+        (data->uFlags & NIF_GUID) && IsEqualGUID(data->guidItem, kFlagGuid))
+        EnsurePrivateTrayRecoveryWatcher();
     BOOL result = g_originalNotify(operation, data);
     DWORD error = GetLastError();
     if (result && data && data->cbSize >= sizeof(NOTIFYICONDATAW) &&
@@ -14015,7 +14338,10 @@ static BOOL WINAPI TrackTrayIcon(DWORD operation, PNOTIFYICONDATAW data) noexcep
             if (GetWindowThreadProcessId(data->hWnd, nullptr) == GetCurrentThreadId()) {
                 g_trayCallbackWindow = data->hWnd;
                 g_trayCallbackMessage = data->uCallbackMessage;
-                g_trayVersion = 0;
+                {
+                    PrivateTrayStateLock stateLock;
+                    g_trayVersion = 0;
+                }
                 bool installed =
                     SetWindowSubclass(data->hWnd, TraySubclass, kTraySubclassId, 0) != FALSE;
                 Wh_Log(L"Tray callback subclass installed=%d hwnd=%p", installed, data->hWnd);
@@ -14023,6 +14349,7 @@ static BOOL WINAPI TrackTrayIcon(DWORD operation, PNOTIFYICONDATAW data) noexcep
                     g_trayCallbackWindow = nullptr;
             }
         } else if (operation == NIM_SETVERSION) {
+            PrivateTrayStateLock stateLock;
             g_trayVersion = data->uVersion;
         } else if (operation == NIM_DELETE) {
             if (g_trayCallbackWindow == data->hWnd) {
@@ -14035,8 +14362,126 @@ static BOOL WINAPI TrackTrayIcon(DWORD operation, PNOTIFYICONDATAW data) noexcep
             wcsncpy_s(g_nativeTooltip, data->szTip, _TRUNCATE);
         }
     }
+    if (data && data->cbSize >= sizeof(NOTIFYICONDATAW) &&
+        GetCurrentThreadId() == g_workerThreadId.load() && data->uID == 0x7B &&
+        (data->uFlags & NIF_GUID) && IsEqualGUID(data->guidItem, kFlagGuid)) {
+        // Mirror even when the native Shell call failed: integrated takeover
+        // intentionally hides that native notification area.
+        MirrorPrivateTrayOperation(operation, data);
+        WakePrivateTrayRecovery();
+    }
     SetLastError(error);
     return result;
+}
+
+// Called only by the original component owner thread. GUID never changes.
+static void RetryOriginalFlag() noexcept {
+    PrivateTrayStateLock stateLock;
+    if (!g_retryFlagValid || !IsWindow(g_retryFlag.hWnd)) return;
+    // The recreated tray can start after this component. Re-publish once per
+    // private-host lifetime, independently of native Shell_NotifyIcon status.
+    EnsurePrivateTrayFlag();
+    NOTIFYICONDATAW probe = {};
+    probe.cbSize = sizeof(probe);
+    probe.hWnd = g_retryFlag.hWnd;
+    probe.uID = g_retryFlag.uID;
+    probe.uFlags = NIF_GUID;
+    probe.guidItem = kFlagGuid;
+    if (g_originalNotify(NIM_MODIFY, &probe)) return;
+    if (!FindWindowW(L"Shell_TrayWnd", nullptr)) return;
+    // Bypass capture while publishing our owned snapshot; TrackTrayIcon must
+    // still install the callback subclass on a successful recovered ADD.
+    NOTIFYICONDATAW retry = g_retryFlag;
+    HICON icon = retry.hIcon ? CopyIcon(retry.hIcon) : nullptr;
+    if (!icon) return;
+    retry.hIcon = icon;
+    BOOL added = TrackTrayIcon(NIM_ADD, &retry);
+    DestroyIcon(icon);
+    if (added) {
+        NOTIFYICONDATAW version = probe;
+        version.uVersion = NOTIFYICON_VERSION_4;
+        TrackTrayIcon(NIM_SETVERSION, &version);
+        Wh_Log(L"Original Action Center icon recovered (same GUID)");
+    }
+}
+
+// Independent timer for private-tray recovery. The Action Center COM worker
+// can be delayed during Explorer/taskbar recreation; this thread keeps looking
+// for the CNI mapping and republishes the same GUID as soon as the new host is
+// available. EnsurePrivateTrayFlag serializes duplicate attempts with the
+// original worker and all Shell_NotifyIcon callbacks.
+static DWORD WINAPI PrivateTrayRecoveryProc(LPVOID) noexcept {
+    Wh_Log(L"Action Center private tray recovery watcher started pid=%lu",
+           GetCurrentProcessId());
+    ULONGLONG lastHeartbeat = 0;
+    while (!g_stop && !g_privateTrayRecoveryStop.load(std::memory_order_acquire)) {
+        DWORD wait = g_privateTrayRecoveryWakeEvent
+                         ? WaitForSingleObject(g_privateTrayRecoveryWakeEvent, 500)
+                         : WAIT_TIMEOUT;
+        if (g_stop || g_privateTrayRecoveryStop.load(std::memory_order_acquire))
+            break;
+        if (wait == WAIT_FAILED) {
+            Wh_Log(L"Action Center private tray watcher wait failed error=%lu",
+                   GetLastError());
+            break;
+        }
+        bool haveSnapshot = false;
+        HWND owner = nullptr;
+        {
+            PrivateTrayStateLock stateLock;
+            haveSnapshot = g_retryFlagValid && g_retryFlagIcon;
+            owner = g_retryFlag.hWnd;
+        }
+        const ULONGLONG now = GetTickCount64();
+        if (!haveSnapshot) {
+            if (!lastHeartbeat || now - lastHeartbeat >= 5000) {
+                Wh_Log(L"Action Center private tray watcher alive but no icon snapshot pid=%lu",
+                       GetCurrentProcessId());
+                lastHeartbeat = now;
+            }
+            continue;
+        }
+        if (!IsWindow(owner)) {
+            if (!g_restartOriginalSession.exchange(true, std::memory_order_acq_rel)) {
+                Wh_Log(L"Action Center tray owner HWND became invalid; requesting a fresh original session owner=%p pid=%lu",
+                       owner, GetCurrentProcessId());
+                DWORD workerTid = g_workerThreadId.load(std::memory_order_acquire);
+                if (workerTid)
+                    PostThreadMessageW(workerTid, WM_NULL, 0, 0);
+            }
+            if (!lastHeartbeat || now - lastHeartbeat >= 5000) {
+                Wh_Log(L"Action Center private tray watcher alive but owner window is invalid owner=%p pid=%lu",
+                       owner, GetCurrentProcessId());
+                lastHeartbeat = now;
+            }
+            continue;
+        }
+        EnsurePrivateTrayFlag();
+        if (!lastHeartbeat || now - lastHeartbeat >= 5000) {
+            Wh_Log(L"Action Center private tray watcher poll completed owner=%p pid=%lu",
+                   owner, GetCurrentProcessId());
+            lastHeartbeat = now;
+        }
+    }
+    Wh_Log(L"Action Center private tray recovery watcher stopped pid=%lu",
+           GetCurrentProcessId());
+    return 0;
+}
+
+static void EnsurePrivateTrayRecoveryWatcher() noexcept {
+    PrivateTrayStateLock stateLock;
+    if (g_stop || !g_retryFlagValid || !g_privateTrayRecoveryWakeEvent ||
+        g_privateTrayRecoveryThread)
+        return;
+    g_privateTrayRecoveryStop.store(false, std::memory_order_release);
+    g_privateTrayRecoveryThread = CreateThread(
+        nullptr, 0, PrivateTrayRecoveryProc, nullptr, 0, nullptr);
+    if (!g_privateTrayRecoveryThread) {
+        Wh_Log(L"Private tray recovery watcher creation failed: %lu", GetLastError());
+        return;
+    }
+    Wh_Log(L"Action Center private tray recovery watcher armed pid=%lu",
+           GetCurrentProcessId());
 }
 
 // RAII closes the original session before its COM references are released.
@@ -14057,6 +14502,8 @@ class TraySession final {
                 Wh_Log(L"Original Action Center Stop raised a C++ exception");
             }
         }
+        RemovePrivateTrayFlag();
+        ClearRetryFlag();
         UninstallFlyoutLifecycleHook();
     }
 };
@@ -14301,17 +14748,30 @@ static void RunMain() {
     }
     session.Started();
     Wh_Log(L"Original Action Center session started");
+    ULONGLONG nextTrayRetry = 0;
     ULONGLONG nextHealthPoll = GetTickCount64();
     while (!g_stop) {
+        if (g_restartOriginalSession.load(std::memory_order_acquire)) {
+            Wh_Log(L"Original Action Center owner HWND is gone; rebuilding the original session");
+            break;
+        }
         const ULONGLONG now = GetTickCount64();
+        if (now >= nextTrayRetry) {
+            RetryOriginalFlag();
+            nextTrayRetry = GetTickCount64() + 2000;
+        }
         if (g_modernHealthStatus && now >= nextHealthPoll) {
             if (g_trayCallbackWindow) PollModernHealth();
             nextHealthPoll = GetTickCount64() + 30000;
         }
         const bool visible = g_visibilityHook && TrackedFlyoutVisible();
         if (visible) PollVisibleFlyoutMouse();
-        const DWORD delay = WorkerWaitMilliseconds(visible, g_modernHealthStatus,
-                                                   GetTickCount64(), nextHealthPoll);
+        DWORD delay = WorkerWaitMilliseconds(visible, g_modernHealthStatus,
+                                               GetTickCount64(), nextHealthPoll);
+        ULONGLONG retryNow = GetTickCount64();
+        DWORD retryDelay = nextTrayRetry > retryNow ?
+            static_cast<DWORD>(nextTrayRetry - retryNow) : 0;
+        if (delay > retryDelay) delay = retryDelay;
         const DWORD result = MsgWaitForMultipleObjectsEx(1, &g_stopEvent, delay,
                                                          QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0) break;
@@ -14338,12 +14798,20 @@ static DWORD WINAPI WorkerProc(LPVOID) noexcept {
         Wh_Log(L"Original Action Center COM apartment could not be initialized");
         return 1;
     }
-    try {
-        RunMain();
-    } catch (const std::exception &error) {
-        Wh_Log(L"Original Action Center worker exception: %S", error.what());
-    } catch (...) {
-        Wh_Log(L"Original Action Center worker exception");
+    while (!g_stop) {
+        try {
+            RunMain();
+        } catch (const std::exception &error) {
+            Wh_Log(L"Original Action Center worker exception: %S", error.what());
+        } catch (...) {
+            Wh_Log(L"Original Action Center worker exception");
+        }
+        if (g_stop ||
+            !g_restartOriginalSession.exchange(false, std::memory_order_acq_rel))
+            break;
+        Wh_Log(L"Restarting original Action Center session after owner-window loss");
+        if (g_stopEvent && WaitForSingleObject(g_stopEvent, 1000) == WAIT_OBJECT_0)
+            break;
     }
     g_workerThreadId = 0;
     return 0;
@@ -14434,16 +14902,26 @@ BOOL Wh_ModInit() {
         Wh_Log(L"Could not hook SHRegGetValueW");
         return FALSE;
     }
+    if (!InitializeCriticalSectionEx(&g_privateTrayStateLock, 0, 0)) {
+        Wh_Log(L"Private tray recovery lock initialization failed: %lu", GetLastError());
+        return FALSE;
+    }
+    g_privateTrayStateLockReady = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
     g_stop = false;
+    g_restartOriginalSession.store(false, std::memory_order_release);
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) {
         Wh_Log(L"Original worker stop-event creation failed: %lu", GetLastError());
         return;
     }
+    g_privateTrayRecoveryStop = false;
+    g_privateTrayRecoveryWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_privateTrayRecoveryWakeEvent)
+        Wh_Log(L"Private tray recovery wake-event creation failed: %lu", GetLastError());
     Wh_Log(L"Original startup: creating worker pid=%lu", GetCurrentProcessId());
     g_worker = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
     if (!g_worker)
@@ -14457,15 +14935,35 @@ BOOL Wh_ModSettingsChanged(BOOL *bReload) {
 
 void Wh_ModUninit() {
     g_stop = true;
+    HANDLE recoveryThread = nullptr;
+    {
+        PrivateTrayStateLock stateLock;
+        g_privateTrayRecoveryStop = true;
+        WakePrivateTrayRecovery();
+        recoveryThread = g_privateTrayRecoveryThread;
+        g_privateTrayRecoveryThread = nullptr;
+    }
     if (g_stopEvent) SetEvent(g_stopEvent);
+    if (recoveryThread) {
+        WaitForSingleObject(recoveryThread, INFINITE);
+        CloseHandle(recoveryThread);
+    }
     if (g_worker) {
         WaitForSingleObject(g_worker, INFINITE);
         CloseHandle(g_worker);
         g_worker = nullptr;
     }
+    if (g_privateTrayRecoveryWakeEvent) {
+        CloseHandle(g_privateTrayRecoveryWakeEvent);
+        g_privateTrayRecoveryWakeEvent = nullptr;
+    }
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
+    }
+    if (g_privateTrayStateLockReady) {
+        DeleteCriticalSection(&g_privateTrayStateLock);
+        g_privateTrayStateLockReady = false;
     }
 }
 } // namespace Original
