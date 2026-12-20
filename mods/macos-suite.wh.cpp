@@ -644,7 +644,10 @@ bool FitUnderBar(HWND window) {
 #include <dwmapi.h>
 #include <d2d1.h>
 #include <math.h>
+#if defined(__i386__) || defined(__x86_64__) || defined(_M_IX86) || defined(_M_X64)
 #include <emmintrin.h>
+#define MAC_HAVE_SSE2 1
+#endif
 #include <atomic>
 #include <memory>
 #include <unordered_map>
@@ -2604,6 +2607,7 @@ static void MacGenieWarp(MacGenieShape const& s, float tt, float shift, const DW
             (long long)((((float)xStart + 0.5f - leftC) * perPixel - 0.5f) * 65536.0f);
         const long long most = ((long long)(W - 1) << 16) - 1;
         DWORD* out = dst + (size_t)yC * canvasW;
+#ifdef MAC_HAVE_SSE2
         const __m128i zero = _mm_setzero_si128();
         const __m128i down = _mm_set1_epi16((short)fy);
         for (int xC = xStart; xC < xEnd; ++xC, fx += step) {
@@ -2621,6 +2625,27 @@ static void MacGenieWarp(MacGenieShape const& s, float tt, float shift, const DW
                 v, _mm_srai_epi16(_mm_mullo_epi16(_mm_sub_epi16(next, v), across), 7));
             out[xC] = (DWORD)_mm_cvtsi128_si32(_mm_packus_epi16(h, h));
         }
+#else
+        const int down = fy;
+        for (int xC = xStart; xC < xEnd; ++xC, fx += step) {
+            const long long u = fx < 0 ? 0 : fx > most ? most : fx;
+            const int x0 = (int)(u >> 16);
+            const int across = (int)((u >> 9) & 127);
+            const DWORD* p0 = row0 + x0;
+            const DWORD* p1 = row1 + x0;
+            DWORD px = 0;
+            for (int ch = 0; ch < 32; ch += 8) {
+                const int a0 = (int)((p0[0] >> ch) & 255), a1 = (int)((p0[1] >> ch) & 255);
+                const int b0 = (int)((p1[0] >> ch) & 255), b1 = (int)((p1[1] >> ch) & 255);
+                const int v0 = a0 + (((b0 - a0) * down) >> 7);
+                const int v1 = a1 + (((b1 - a1) * down) >> 7);
+                int h = v0 + (((v1 - v0) * across) >> 7);
+                h = h < 0 ? 0 : h > 255 ? 255 : h;
+                px |= (DWORD)h << ch;
+            }
+            out[xC] = px;
+        }
+#endif
         // Soft sides: the two end pixels only as far as the funnel covers them.
         auto soften = [&](int x, float cover) {
             if (x < xStart || x >= xEnd || cover >= 1.0f) return;
