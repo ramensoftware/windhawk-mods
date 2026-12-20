@@ -202,26 +202,26 @@ BOOL CALLBACK ApplyEnumWindowsProc(HWND hWnd, LPARAM)
 // Hooks
 // -----------------------------------------------------------------------------
 
-using DefWindowProc_t = decltype(&DefWindowProcW);
-DefWindowProc_t DefWindowProc_orig;
+using ShowWindow_t = decltype(&ShowWindow);
+ShowWindow_t ShowWindow_orig = nullptr;
 
-LRESULT WINAPI DefWindowProc_hook(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
+BOOL WINAPI ShowWindow_hook(HWND hWnd, int nCmdShow)
 {
-    if (Msg == WM_NCCREATE)
+    if (nCmdShow != SW_HIDE)
         ExcludeFromCapture(hWnd);
 
-    return DefWindowProc_orig(hWnd, Msg, wParam, lParam);
+    return ShowWindow_orig(hWnd, nCmdShow);
 }
 
-using DefDlgProc_t = decltype(&DefDlgProcW);
-DefDlgProc_t DefDlgProc_orig;
+using SetWindowPos_t = decltype(&SetWindowPos);
+SetWindowPos_t SetWindowPos_orig = nullptr;
 
-LRESULT WINAPI DefDlgProc_hook(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam)
+BOOL WINAPI SetWindowPos_hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags)
 {
-    if (Msg == WM_NCCREATE)
+    if (uFlags & SWP_SHOWWINDOW)
         ExcludeFromCapture(hWnd);
 
-    return DefDlgProc_orig(hWnd, Msg, wParam, lParam);
+    return SetWindowPos_orig(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
 
 using SetCursor_t = decltype(&SetCursor);
@@ -293,8 +293,8 @@ BOOL Wh_ModInit()
 
     LoadSettings();
 
-    WindhawkUtils::SetFunctionHook(DefWindowProcW, DefWindowProc_hook, &DefWindowProc_orig);
-    WindhawkUtils::SetFunctionHook(DefDlgProcW, DefDlgProc_hook, &DefDlgProc_orig);
+    WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_hook, &ShowWindow_orig);
+    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_hook, &SetWindowPos_orig);
     WindhawkUtils::SetFunctionHook(SetCursor, SetCursor_hook, &SetCursor_orig);
     WindhawkUtils::SetFunctionHook(SetWindowDisplayAffinity, SetWindowDisplayAffinity_hook,
                                    &SetWindowDisplayAffinity_orig);
