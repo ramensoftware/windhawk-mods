@@ -2,7 +2,7 @@
 // @id              wifi-ethernet
 // @name            Show Ethernet icon for Wi-Fi
 // @description     Replaces the Wi-Fi signal bars with the Ethernet icon on the primary Windows 11 taskbar.
-// @version         1.4
+// @version         1.5
 // @author          whoiserick
 // @github          https://github.com/whoiserick
 // @twitter         https://x.com/6hrn2_4fjc9cvmw
@@ -22,8 +22,17 @@
 /*
 # Show Ethernet icon for Wi-Fi
 
+![Ethernet icon on the Windows 11 taskbar](https://raw.githubusercontent.com/whoiserick/windhawk-mods/wifi-ethernet-preview/wifi-ethernet.png)
+
 Prefer the wired network icon? This mod shows the Windows Ethernet monitor
 and cable in place of the Wi-Fi waves on the primary Windows 11 taskbar.
+
+Taskbar tray system icon tweaks can hide the network icon. This mod keeps
+the network control visible and follows its live connection state. A
+Taskbar Styler selector such as `[Text=...]` matches once when the control
+is styled. Here the original glyph stays bound to Windows and determines
+when a separate Ethernet icon is visible, even if the same control is
+reused for a different connection state.
 
 All signal strengths use the same icon. To check signal strength, open
 Quick Settings. Airplane mode and offline icons keep their usual appearance.
@@ -40,9 +49,13 @@ by m417z, under GPL-3.0-only.
 #include <windhawk_utils.h>
 
 #include <functional>
-#include <string>
+#include <atomic>
+#include <list>
+
 
 #undef GetCurrentTime
+
+#include <winrt/Windows.UI.Xaml.Data.h>
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -144,17 +157,10 @@ FrameworkElement FindSystemTrayFrame(FrameworkElement xamlRootContent) {
 }
 
 void* CTaskBand_ITaskListWndSite_vftable;
-
-void* CSecondaryTaskBand_ITaskListWndSite_vftable;
-
 using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
 CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original;
 
 void* TaskbarHost_FrameHeight_Original;
-
-using CSecondaryTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis,
-                                                           void** result);
-CSecondaryTaskBand_GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original;
 
 using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
 std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
@@ -164,7 +170,7 @@ XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
         return nullptr;
     }
 
-    size_t taskbarElementIUnknownOffset = 0x10;
+    size_t taskbarElementIUnknownOffset;
 
 #if defined(_M_X64)
     {
@@ -175,7 +181,9 @@ XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
             b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
             taskbarElementIUnknownOffset = b[7];
         } else {
-            std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]); return nullptr;
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+            std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
+            return nullptr;
         }
     }
 #elif defined(_M_ARM64)
@@ -189,7 +197,9 @@ XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
             p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
             taskbarElementIUnknownOffset = (p[3] >> 12) & 0xFF;
         } else {
-            std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]); return nullptr;
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+            std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
+            return nullptr;
         }
     }
 #else
@@ -303,20 +313,12 @@ bool HookTaskbarDllSymbols() {
             &CTaskBand_ITaskListWndSite_vftable,
         },
         {
-            {LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
-            &CSecondaryTaskBand_ITaskListWndSite_vftable,
-        },
-        {
             {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
             &CTaskBand_GetTaskbarHost_Original,
         },
         {
             {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
             &TaskbarHost_FrameHeight_Original,
-        },
-        {
-            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
-            &CSecondaryTaskBand_GetTaskbarHost_Original,
         },
         {
             {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
@@ -327,143 +329,403 @@ bool HookTaskbarDllSymbols() {
     return HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
 }
 
-using namespace winrt::Windows::Foundation;
-using TB = Controls::TextBlock;
-DispatcherTimer timer{nullptr};
-winrt::weak_ref<TB> original;
-winrt::weak_ref<Controls::Grid> grid;
-TB monitor{nullptr};
-winrt::weak_ref<FrameworkElement> iconLayer;
-double opacity = 1;
-int64_t token = 0;
-bool watching = false;
+using TextBlock = Controls::TextBlock;
+using Grid = Controls::Grid;
 
-// Match only the Wi-Fi signal glyphs used by the taskbar.
-bool wifi(winrt::hstring const& s) {
-    if (s.size()!=1) return false;
-    auto c=s[0];
-    return (c>=0xF8C3 && c<=0xF8C6) || (c>=0xEC3C && c<=0xEC3F)
-        || (c>=0xE872 && c<=0xE875);
-}
+std::atomic<bool> g_unloading = false;
+std::atomic<bool> g_systemTrayModuleHooked = false;
 
-void clearIcon() {
-    if (auto t=original.get()) {
-        if(watching) t.UnregisterPropertyChangedCallback(TB::TextProperty(),token);
-        if(auto layer=iconLayer.get()) layer.Opacity(opacity);
-        iconLayer={};
+bool IsWifi(winrt::hstring const& text) {
+    if (text.size() != 1) {
+        return false;
     }
-    watching=false;
-    if(auto g=grid.get(); g && monitor) {
-        uint32_t i;
-        if(g.Children().IndexOf(monitor,i)) g.Children().RemoveAt(i);
-    }
-    monitor=nullptr;
-    original={};
-    grid={};
+    const auto glyph = text[0];
+    return (glyph >= 0xEC3C && glyph <= 0xEC3F) ||
+           (glyph >= 0xF8C3 && glyph <= 0xF8C6) ||
+           (glyph >= 0xE872 && glyph <= 0xE874);
 }
 
-void update() {
-    auto t=original.get();
-    if(!t || !monitor) return;
-    bool on=wifi(t.Text());
-    monitor.Foreground(t.Foreground());
-    monitor.Visibility(on?Visibility::Visible:Visibility::Collapsed);
-    if(auto layer=iconLayer.get()) layer.Opacity(on?0:opacity);
+void BindStyle(TextBlock const& target, TextBlock const& source,
+               DependencyProperty const& property, PCWSTR path) {
+    Data::Binding binding;
+    binding.Source(source);
+    binding.Path(PropertyPath(path));
+    binding.Mode(Data::BindingMode::OneWay);
+    target.SetBinding(property, binding);
 }
 
+// All visual state is confined to the primary taskbar thread. The XAML
+// tree owns the visuals. No strong UI references survive Explorer shutdown.
+struct IconState {
+    winrt::weak_ref<TextBlock> source;
+    winrt::weak_ref<FrameworkElement> layer;
+    winrt::weak_ref<TextBlock> overlay;
+    int64_t callback;
+    double originalOpacity;
+    bool active = false;
 
-bool scan(FrameworkElement e,int depth) {
-    if(!e || depth>28) return false;
-    if(auto t=e.try_as<TB>(); t && t.Name()==L"InnerTextBlock" && wifi(t.Text())) {
-        auto p=Media::VisualTreeHelper::GetParent(t);
-        for(int i=0;p && i<12;i++,p=Media::VisualTreeHelper::GetParent(p)) {
-            if(winrt::get_class_name(p)!=L"SystemTray.TextIconContent") continue;
-            auto layer=p.as<FrameworkElement>();
-            auto g=Media::VisualTreeHelper::GetParent(p).try_as<Controls::Grid>();
-            if(!g) continue;
-            TB m;
-            m.Text(L"\uE839");
-            m.FontFamily(Media::FontFamily(L"Segoe Fluent Icons, Segoe MDL2 Assets"));
-            m.FontSize(t.FontSize());
-            m.HorizontalAlignment(HorizontalAlignment::Center);
-            m.VerticalAlignment(VerticalAlignment::Center);
-            m.IsHitTestVisible(false);
-            Automation::AutomationProperties::SetAccessibilityView(m,Automation::Peers::AccessibilityView::Raw);
-            // The signal indicator has multiple layers. Hide the entire
-            // original visual but keep its bindings and hit target intact.
-            opacity=layer.Opacity();
-            iconLayer=winrt::make_weak(layer);
-            Controls::Grid::SetColumn(m,Controls::Grid::GetColumn(layer));
-            Controls::Grid::SetRow(m,Controls::Grid::GetRow(layer));
-            original=winrt::make_weak(t);
-            grid=winrt::make_weak(g);
-            monitor=m;
-            g.Children().Append(m);
-            token=t.RegisterPropertyChangedCallback(TB::TextProperty(),[](auto&&,auto&&) noexcept {
-                try {update();} catch(...) {}
-            });
-            watching=true;
-            update();
-            return true;
+    void Restore() {
+        if (!active) {
+            return;
         }
-    }
-    return !!EnumChildElements(e,[depth](FrameworkElement child){return scan(child,depth+1);});
-}
-
-void refresh() noexcept {
-    try {
-        if(auto t=original.get(); t && t.IsLoaded() && monitor && monitor.IsLoaded()) {
-            if(wifi(t.Text())) {
-                auto layer=iconLayer.get();
-                if(layer && (layer.Opacity()!=0 || monitor.Foreground()!=t.Foreground())) update();
-                return;
+        if (auto content = layer.get()) {
+            content.Opacity(originalOpacity);
+        }
+        if (auto monitor = overlay.get()) {
+            auto parent = Media::VisualTreeHelper::GetParent(monitor);
+            auto grid = parent ? parent.try_as<Grid>() : nullptr;
+            uint32_t index;
+            if (grid && grid.Children().IndexOf(monitor, index)) {
+                grid.Children().RemoveAt(index);
             }
         }
-        clearIcon();
-        auto h=FindCurrentProcessTaskbarWnd();
-        if(!h) return;
-        auto root=GetTaskbarXamlRoot(h);
-        if(!root || !root.Content()) return;
-        auto f=FindSystemTrayFrame(root.Content().as<FrameworkElement>());
-        if(!f) return;
-        auto g=FindChildByName(f,L"SystemTrayFrameGrid");
-        if (g) scan(FindChildByName(g, L"ControlCenterButton"), 0);
-    } catch(...) {Wh_Log(L"Taskbar unavailable");}
-}
+        overlay = {};
+        active = false;
+    }
 
-BOOL Wh_ModInit() {return HookTaskbarDllSymbols();}
-void startIcon() {
-    if(auto h=FindCurrentProcessTaskbarWnd()) RunFromWindowThread(h,[](void*) noexcept {
-        try {
-            timer=DispatcherTimer();
-            timer.Interval(std::chrono::seconds(3));
-            timer.Tick([](auto&&,auto&&) noexcept {refresh();});
-            timer.Start();
-            refresh();
-        } catch(...) {Wh_Log(L"Could not start");}
-    },nullptr);
-}
-
-HANDLE cancelWait=nullptr, startup=nullptr;
-void Wh_ModAfterInit() {
-    if(FindCurrentProcessTaskbarWnd()) { startIcon(); return; }
-    cancelWait=CreateEvent(nullptr,TRUE,FALSE,nullptr);
-    if(cancelWait) startup=CreateThread(nullptr,0,[](void*) -> DWORD {
-        for(int i=0; i<240 && WaitForSingleObject(cancelWait,250)==WAIT_TIMEOUT; i++) {
-            if(FindCurrentProcessTaskbarWnd()) { startIcon(); break; }
+    void Update(TextBlock const& text) {
+        if (!IsWifi(text.Text())) {
+            Restore();
+            return;
         }
-        return 0;
-    },nullptr,0,nullptr);
+        // A change in signal strength needs no layout or style changes.
+        if (active) {
+            return;
+        }
+        auto content = layer.get();
+        if (!content) {
+            return;
+        }
+        auto parent = Media::VisualTreeHelper::GetParent(content);
+        auto grid = parent ? parent.try_as<Grid>() : nullptr;
+        if (!grid) {
+            return;
+        }
+
+        TextBlock monitor;
+        monitor.Text(L"\uE839");
+        monitor.HorizontalAlignment(HorizontalAlignment::Center);
+        monitor.VerticalAlignment(VerticalAlignment::Center);
+        monitor.IsHitTestVisible(false);
+        Automation::AutomationProperties::SetAccessibilityView(
+            monitor, Automation::Peers::AccessibilityView::Raw);
+        Grid::SetColumn(monitor, Grid::GetColumn(content));
+        Grid::SetRow(monitor, Grid::GetRow(content));
+        BindStyle(monitor, text, TextBlock::ForegroundProperty(), L"Foreground");
+        BindStyle(monitor, text, TextBlock::FontSizeProperty(), L"FontSize");
+        BindStyle(monitor, text, TextBlock::FontFamilyProperty(), L"FontFamily");
+
+        // The signal waves are drawn in multiple layers. Leave the original
+        // text and its system binding intact, including its hit target.
+        originalOpacity = content.Opacity();
+        overlay = winrt::make_weak(monitor);
+        grid.Children().Append(monitor);
+        active = true;
+        content.Opacity(0);
+        Wh_Log(L"Ethernet overlay applied");
+    }
+
+    void Detach() {
+        if (auto text = source.get()) {
+            text.UnregisterPropertyChangedCallback(TextBlock::TextProperty(),
+                                                   callback);
+        }
+        Restore();
+    }
+};
+
+using LoadedRevoker = FrameworkElement::Loaded_revoker;
+[[clang::no_destroy]] std::list<LoadedRevoker> g_pending;
+[[clang::no_destroy]] std::list<IconState> g_icons;
+
+void WatchIcon(FrameworkElement const& icon) {
+    auto child = FindChildByName(icon, L"ContainerGrid");
+    if (!child || !(child = FindChildByName(child, L"ContentGrid"))) {
+        return;
+    }
+    auto content = FindChildByClassName(child, L"SystemTray.TextIconContent");
+    if (!content || !(child = FindChildByName(content, L"ContainerGrid")) ||
+        !(child = FindChildByName(child, L"Base")) ||
+        !(child = FindChildByName(child, L"InnerTextBlock"))) {
+        return;
+    }
+    auto text = child.try_as<TextBlock>();
+    if (!text) {
+        return;
+    }
+
+    for (auto it = g_icons.begin(); it != g_icons.end();) {
+        auto previous = it->source.get();
+        if (previous == text) {
+            return;
+        }
+        if (!previous || !previous.IsLoaded() || it->layer.get() == content) {
+            it->Detach();
+            it = g_icons.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    // Observe the base glyph even if this icon starts offline or empty.
+    // The other control center glyphs never create an overlay.
+    auto& state = g_icons.emplace_back();
+    state.source = winrt::make_weak(text);
+    state.layer = winrt::make_weak(content);
+    state.callback = text.RegisterPropertyChangedCallback(
+        TextBlock::TextProperty(), [&state](auto const& sender, auto const&) noexcept {
+            if (!g_unloading) {
+                try {
+                    state.Update(sender.template as<TextBlock>());
+                } catch (...) {
+                    Wh_Log(L"Unable to update tray glyph");
+                }
+            }
+        });
+    state.Update(text);
 }
+
+void ScanExisting(FrameworkElement const& element, int depth = 0) {
+    if (!element || depth > 16) {
+        return;
+    }
+    if (element.Name() == L"SystemTrayIcon") {
+        WatchIcon(element);
+        return;
+    }
+    EnumChildElements(element, [depth](FrameworkElement child) {
+        ScanExisting(child, depth + 1);
+        return false;
+    });
+}
+
+void OnTaskbarThread(void*) noexcept {
+    try {
+        if (g_unloading) {
+            g_pending.clear();
+            for (auto& icon : g_icons) {
+                try {
+                    icon.Detach();
+                } catch (...) {
+                    Wh_Log(L"Unable to detach tray glyph");
+                }
+            }
+            g_icons.clear();
+            return;
+        }
+        auto taskbar = FindCurrentProcessTaskbarWnd();
+        auto root = GetTaskbarXamlRoot(taskbar);
+        if (!root || !root.Content()) {
+            return;
+        }
+        auto frame = FindSystemTrayFrame(root.Content().as<FrameworkElement>());
+        if (frame) {
+            auto grid = FindChildByName(frame, L"SystemTrayFrameGrid");
+            if (grid) {
+                ScanExisting(FindChildByName(grid, L"ControlCenterButton"));
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Taskbar unavailable");
+    }
+}
+
+using IconView_IconView_t = void*(WINAPI*)(void*);
+IconView_IconView_t IconView_IconView_Original;
+
+void* WINAPI IconView_IconView_Hook(void* self) {
+    void* result = IconView_IconView_Original(self);
+    if (g_unloading) {
+        return result;
+    }
+    auto taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (!taskbar || GetWindowThreadProcessId(taskbar, nullptr) != GetCurrentThreadId()) {
+        return result;
+    }
+    try {
+        FrameworkElement icon = nullptr;
+        ((IUnknown**)self)[1]->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                             winrt::put_abi(icon));
+        if (!icon) {
+            return result;
+        }
+        auto entry = g_pending.emplace(g_pending.end());
+        *entry = icon.Loaded(winrt::auto_revoke,
+            [entry](auto const& sender, RoutedEventArgs const&) noexcept {
+                try {
+                    g_pending.erase(entry);
+                    if (g_unloading) {
+                        return;
+                    }
+                    auto view = sender.template as<FrameworkElement>();
+                    if (view.Name() != L"SystemTrayIcon") {
+                        return;
+                    }
+                    auto parent = Media::VisualTreeHelper::GetParent(view);
+                    while (parent) {
+                        auto element = parent.template try_as<FrameworkElement>();
+                        if (element && element.Name() == L"ControlCenterButton") {
+                            WatchIcon(view);
+                            break;
+                        }
+                        parent = Media::VisualTreeHelper::GetParent(parent);
+                    }
+                } catch (...) {
+                    Wh_Log(L"Unable to watch tray icon");
+                }
+            });
+    } catch (...) {
+        Wh_Log(L"Unable to observe icon creation");
+    }
+    return result;
+}
+
+bool HookSystemTraySymbols(HMODULE module) {
+    // SystemTray.dll, Taskbar.View.dll
+    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+        {
+            {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
+            &IconView_IconView_Original,
+            IconView_IconView_Hook,
+        },
+    };
+
+    if (!HookSymbols(module, symbolHooks, ARRAYSIZE(symbolHooks))) {
+        Wh_Log(L"HookSymbols failed");
+        return false;
+    }
+
+    return true;
+}
+
+VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT* puPtrLen) {
+    void* pFixedFileInfo = nullptr;
+    UINT uPtrLen = 0;
+
+    HRSRC hResource =
+        FindResource(hModule, MAKEINTRESOURCE(VS_VERSION_INFO), RT_VERSION);
+    if (hResource) {
+        HGLOBAL hGlobal = LoadResource(hModule, hResource);
+        if (hGlobal) {
+            void* pData = LockResource(hGlobal);
+            if (pData) {
+                if (!VerQueryValue(pData, L"\\", &pFixedFileInfo, &uPtrLen) ||
+                    uPtrLen == 0) {
+                    pFixedFileInfo = nullptr;
+                    uPtrLen = 0;
+                }
+            }
+        }
+    }
+
+    if (puPtrLen) {
+        *puPtrLen = uPtrLen;
+    }
+
+    return (VS_FIXEDFILEINFO*)pFixedFileInfo;
+}
+
+HMODULE GetSystemTrayModuleHandle() {
+    HMODULE module = GetModuleHandle(L"SystemTray.dll");
+    if (!module) {
+        module = GetModuleHandle(L"Taskbar.View.dll");
+        if (module) {
+            // Starting with Taskbar.View.dll 2604.8002.200.6000, the SystemTray
+            // types moved out of Taskbar.View.dll into SystemTray.dll, so don't
+            // hook Taskbar.View.dll at this version and above.
+            VS_FIXEDFILEINFO* fixedFileInfo =
+                GetModuleVersionInfo(module, nullptr);
+            WORD moduleMajor =
+                fixedFileInfo ? HIWORD(fixedFileInfo->dwFileVersionMS) : 0;
+            if (!moduleMajor || moduleMajor >= 2604) {
+                Wh_Log(L"Skipping Taskbar.View.dll version %d", moduleMajor);
+                module = nullptr;
+            }
+        }
+    }
+    if (!module) {
+        module = GetModuleHandle(L"ExplorerExtensions.dll");
+    }
+
+    return module;
+}
+
+void HandleLoadedModuleIfSystemTray(HMODULE module, LPCWSTR lpLibFileName) {
+    if (!g_systemTrayModuleHooked && GetSystemTrayModuleHandle() == module &&
+        !g_systemTrayModuleHooked.exchange(true)) {
+        Wh_Log(L"Loaded %s", lpLibFileName);
+
+        if (HookSystemTraySymbols(module)) {
+            Wh_ApplyHookOperations();
+        }
+    }
+}
+
+using LoadLibraryExW_t = decltype(&LoadLibraryExW);
+LoadLibraryExW_t LoadLibraryExW_Original;
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
+                                   HANDLE hFile,
+                                   DWORD dwFlags) {
+    HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
+    if (module && !g_unloading && !g_systemTrayModuleHooked) {
+        HandleLoadedModuleIfSystemTray(module, lpLibFileName);
+    }
+
+    return module;
+}
+
+BOOL Wh_ModInit() {
+    Wh_Log(L">");
+
+
+
+    if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
+        g_systemTrayModuleHooked = true;
+        if (!HookSystemTraySymbols(systemTrayModule)) {
+            return FALSE;
+        }
+    } else {
+        Wh_Log(L"System tray module not loaded yet");
+
+        HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
+        auto pKernelBaseLoadLibraryExW =
+            (decltype(&LoadLibraryExW))GetProcAddress(kernelBaseModule,
+                                                      "LoadLibraryExW");
+        WindhawkUtils::SetFunctionHook(pKernelBaseLoadLibraryExW,
+                                       LoadLibraryExW_Hook,
+                                       &LoadLibraryExW_Original);
+    }
+
+    if (!HookTaskbarDllSymbols()) {
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    Wh_Log(L">");
+
+    if (!g_systemTrayModuleHooked) {
+        if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
+            if (!g_systemTrayModuleHooked.exchange(true)) {
+                Wh_Log(L"Got system tray module");
+
+                if (HookSystemTraySymbols(systemTrayModule)) {
+                    Wh_ApplyHookOperations();
+                }
+            }
+        }
+    }
+
+    if (auto taskbar = FindCurrentProcessTaskbarWnd()) {
+        RunFromWindowThread(taskbar, OnTaskbarThread, nullptr);
+    }
+}
+
 void Wh_ModBeforeUninit() {
-    if(cancelWait) SetEvent(cancelWait);
-    if(startup) {WaitForSingleObject(startup,INFINITE);CloseHandle(startup);}
-    if(cancelWait) CloseHandle(cancelWait);
-    if(auto h=FindCurrentProcessTaskbarWnd()) RunFromWindowThread(h,[](void*) noexcept {
-        try {
-            if(timer) timer.Stop();
-            timer=nullptr;
-            clearIcon();
-        } catch(...) {}
-    },nullptr);
+    g_unloading = true;
+    if (auto taskbar = FindCurrentProcessTaskbarWnd()) {
+        RunFromWindowThread(taskbar, OnTaskbarThread, nullptr);
+    }
 }
