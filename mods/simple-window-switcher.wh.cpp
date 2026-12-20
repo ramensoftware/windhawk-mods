@@ -22667,14 +22667,17 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
 
         if (!g_isVisible && !g_isPendingShow) {
             HWND hFg = GetForegroundWindow();
-            // A registered hotkey consumes Tab-down. While the UI is hidden,
-            // the source can otherwise interpret Alt-up as a menu request.
-            if (hFg && !IsSwitcherWindow(hFg) &&
-                (id == SWS_HOTKEY_ALTTAB || id == SWS_HOTKEY_ALTSHIFTTAB) &&
+            // A registered hotkey consumes the trigger key-down. While hidden,
+            // keep the source from interpreting Alt-up as a menu request.
+            // AltGr uses Ctrl+Alt, so exclude sticky chords and held Ctrl.
+            const int triggerKey =
+                (id == SWS_HOTKEY_ALTTAB || id == SWS_HOTKEY_ALTSHIFTTAB) ? VK_TAB :
+                id == SWS_HOTKEY_ALTBACKTICK ? VK_OEM_3 :
+                id == SWS_HOTKEY_ALTBACKTICK_UK ? VK_OEM_8 : 0;
+            if (triggerKey && hFg && !IsSwitcherWindow(hFg) &&
                 EffectiveShowDelay(false, false) > 0 &&
-                (GetAsyncKeyState(VK_TAB) & 0x8000) &&
-                (GetAsyncKeyState(VK_LMENU) & 0x8000) &&
-                !(GetAsyncKeyState(VK_RMENU) & 0x8000) &&
+                (GetAsyncKeyState(triggerKey) & 0x8000) &&
+                (GetAsyncKeyState(VK_MENU) & 0x8000) &&
                 !((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_LWIN) |
                    GetAsyncKeyState(VK_RWIN)) & 0x8000) &&
                 GetForegroundWindow() == hFg) {
