@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.5.6
+// @version         1.6.1
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -2236,63 +2236,63 @@ void PushAudioChunks(BYTE* data, UINT32 frames, WAVEFORMATEX* format) {
     const float rmsTreble = std::sqrt(static_cast<float>(sumTreble * invFrames));
     const float rmsVolume = std::sqrt(static_cast<float>(sumVolume * invFrames));
 
-    // Volume-independent AGC so the 4-band EQ works identically at low laptop volume (e.g. Bluetooth neckbands)
-    static float s_agcPeak = 0.08f;
+    // Fast-enough, volume-independent AGC with proper per-band scaling so bars actually
+    // expand cleanly at ANY Windows/Bluetooth volume without flatlining as tiny dots.
+    static float s_agcPeak = 0.02f;
+    static float s_bandPeak[4] = {0.008f, 0.015f, 0.025f, 0.030f};
+    const bool hasSignal = (rmsVolume >= 0.00005f);
+
     float agcScale = 1.0f;
-    if (rmsVolume >= 0.00005f) {
+    if (hasSignal) {
         if (rmsVolume > s_agcPeak) {
-            s_agcPeak = s_agcPeak * 0.70f + rmsVolume * 0.30f;
+            s_agcPeak = s_agcPeak * 0.80f + rmsVolume * 0.20f;
         } else {
             s_agcPeak = s_agcPeak * 0.992f + rmsVolume * 0.008f;
         }
-        s_agcPeak = std::clamp(s_agcPeak, 0.00025f, 0.45f);
-        agcScale = std::clamp(0.16f / s_agcPeak, 1.0f, 90.0f);
+        s_agcPeak = std::clamp(s_agcPeak, 0.0005f, 0.45f);
+        agcScale = std::clamp(0.22f / s_agcPeak, 1.0f, 120.0f);
     }
 
-    const float normBass = rmsBass * agcScale;
-    const float normMidBass = rmsMidBass * agcScale;
-    const float normUpperMid = rmsUpperMid * agcScale;
-    const float normTreble = rmsTreble * agcScale;
-    const float normVolume = rmsVolume * agcScale;
-
-    const bool isSuperBass = (normBass >= 0.14f);
-    const bool isSuperTreble = (normTreble >= 0.024f);
-
-    const float bassGain = isSuperBass ? 4.6f : 3.8f;
-    const float trebleGain = isSuperTreble ? 22.0f : 18.0f;
-    const float midBassGain = 6.2f;
-    const float upperMidGain = 11.0f;
-    const float volumeGain = 4.0f;
-
-    // Soft-knee progressive curve so normal songs hover at 30-65% height,
-    // requiring true peak punch to reach 100% full height
-    auto ApplyCurve = [](float val) -> float {
-        float clamped = std::clamp(val, 0.0f, 1.0f);
-        return std::pow(clamped, 1.25f);
+    const float rawBands[4] = {
+        rmsTreble * agcScale,
+        rmsUpperMid * agcScale,
+        (0.45f * rmsMidBass + 0.55f * rmsVolume) * agcScale,
+        rmsBass * agcScale
     };
 
-    const bool hasSignal = (rmsVolume >= 0.00005f);
+    // Per-band slow envelope so every bar uses its full dynamic range (no dead dots)
+    // while keeping bassShare awareness so normal talking videos don't spam thunder.
+    const float bassShare = std::clamp(rmsBass / (rmsVolume + 0.00005f), 0.0f, 1.2f);
+    const float bassPresence = std::clamp((bassShare - 0.10f) / 0.42f, 0.48f, 1.15f);
 
-    // Right side: Bass
-    const float rawBass = hasSignal ? ApplyCurve(normBass * bassGain) : 0.0f;
+    // Gentle soft-knee curve so normal music sits vibrantly between 45%-82% height
+    // and real drops punch cleanly into purple & thunder.
+    float targets[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    if (hasSignal) {
+        static constexpr float kBandFloors[4] = {0.018f, 0.028f, 0.060f, 0.045f};
+        static constexpr float kBandBoosts[4] = {1.10f, 1.05f, 0.96f, 1.08f};
+        for (int k = 0; k < 4; ++k) {
+            const float val = rawBands[k];
+            if (val > s_bandPeak[k]) {
+                s_bandPeak[k] = s_bandPeak[k] * 0.78f + val * 0.22f;
+            } else {
+                s_bandPeak[k] = s_bandPeak[k] * 0.996f + val * 0.004f;
+            }
+            s_bandPeak[k] = std::clamp(s_bandPeak[k], kBandFloors[k], 1.2f);
 
-    // Center-Right: Lil bass and more towards volume
-    const float scaledMidBass = std::clamp(normMidBass * midBassGain, 0.0f, 1.0f);
-    const float scaledVolume = std::clamp(normVolume * volumeGain, 0.0f, 1.0f);
-    const float rawCenterRight = hasSignal ? ApplyCurve(0.40f * scaledMidBass + 0.60f * scaledVolume) : 0.0f;
+            float norm = val / s_bandPeak[k];
+            if (k == 3) {
+                norm *= bassPresence;
+            }
+            const float shaped = std::tanh(std::max(0.0f, norm * kBandBoosts[k]));
+            targets[k] = std::clamp(std::pow(shaped, 0.78f) * 1.12f, 0.0f, 1.0f);
+        }
+    }
 
-    // Center-Left: Lil bit treble (upper midrange)
-    const float rawCenterLeft = hasSignal ? ApplyCurve(normUpperMid * upperMidGain) : 0.0f;
-
-    // Left side: Treble
-    const float rawTreble = hasSignal ? ApplyCurve(normTreble * trebleGain) : 0.0f;
-
-    // Visualizer bars layout from Left to Right:
-    // [0] = Left side: Treble
-    // [1] = Center-Left: Lil bit treble
-    // [2] = Center-Right: Lil bass and more towards volume
-    // [3] = Right side: Bass
-    const float targets[4] = { rawTreble, rawCenterLeft, rawCenterRight, rawBass };
+    const float rawTreble = targets[0];
+    const float rawCenterLeft = targets[1];
+    const float rawCenterRight = targets[2];
+    const float rawBass = targets[3];
 
     {
         std::lock_guard lock(g_stateMutex);
@@ -2301,12 +2301,12 @@ void PushAudioChunks(BYTE* data, UINT32 frames, WAVEFORMATEX* format) {
             if (targets[k] > 0.02f) active = true;
 
             if (targets[k] > g_state.audioBands[k]) {
-                // Snappy attack for beats & transients
-                const float attack = (k == 0) ? 0.85f : (k == 3 ? 0.80f : 0.75f);
+                // Responsive musical attack
+                const float attack = (k == 0) ? 0.62f : (k == 3 ? 0.58f : 0.54f);
                 g_state.audioBands[k] = g_state.audioBands[k] * (1.0f - attack) + targets[k] * attack;
             } else {
-                // Smooth natural decay
-                const float decay = (k == 3) ? 0.88f : (k == 2 ? 0.85f : 0.78f);
+                // Smooth fluid decay
+                const float decay = (k == 3) ? 0.85f : (k == 2 ? 0.83f : 0.79f);
                 g_state.audioBands[k] = g_state.audioBands[k] * decay + targets[k] * (1.0f - decay);
             }
         }
@@ -3620,6 +3620,7 @@ double StopwatchElapsed() {
 std::mutex g_tgTimerMutex;
 struct TgTimerSnapshot {
     bool available = false;
+    bool signedIn = true;
     bool running = false;
     unsigned long long elapsed = 0;
     unsigned long long updatedAt = 0;
@@ -3692,11 +3693,17 @@ bool TgTimerRequest(const std::wstring& name, const std::string& command, TgTime
     }
     CloseHandle(pipe);
     int running = 0;
-    if (!ok || !memchr(response, '\n', used) ||
-        sscanf(response, "TG1 %d %llu %llu %llu", &running, &out->elapsed, &out->updatedAt, &out->generation) != 4 ||
-        (running != 0 && running != 1) || out->elapsed > 9007199254740991ULL ||
+    int signedIn = 1;
+    const int parsed = ok && memchr(response, '\n', used)
+        ? sscanf(response, "TG1 %d %llu %llu %llu %d", &running, &out->elapsed, &out->updatedAt, &out->generation, &signedIn)
+        : 0;
+    if ((parsed != 4 && parsed != 5) ||
+        (running != 0 && running != 1) || (signedIn != 0 && signedIn != 1) ||
+        out->elapsed > 9007199254740991ULL ||
         out->updatedAt > 9007199254740991ULL) return false;
-    out->running = running != 0; out->available = true;
+    out->running = running != 0;
+    out->signedIn = (parsed == 5) ? (signedIn != 0) : true;
+    out->available = true;
     return true;
 }
 
@@ -3882,6 +3889,21 @@ void RefreshTgTimerSnapshot() {
 }
 
 void ToggleStopwatch() {
+    if (g_settings.tgTimerSync) {
+        TgTimerSnapshot snap;
+        {
+            std::lock_guard lock(g_tgTimerMutex);
+            snap = g_tgTimerSnapshot;
+        }
+        // If TG Timer isn't signed in (or not running), open it instead of starting the stopwatch.
+        if (!snap.available || !snap.signedIn) {
+            const std::wstring tgTimerPath = FindInstalledTgTimerPath();
+            if (!tgTimerPath.empty()) {
+                ShellExecuteW(nullptr, L"open", tgTimerPath.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            }
+            return;
+        }
+    }
     if (g_stopwatchRunning) {
         g_stopwatchAccumulated += NowSeconds() - g_stopwatchStarted;
         g_stopwatchRunning = false;
@@ -3915,6 +3937,7 @@ struct VisibleTimerDisplay {
 
 std::vector<VisibleTimerDisplay> CollectVisibleTimerDisplays(const Settings& settings) {
     std::vector<VisibleTimerDisplay> out;
+    bool hasRemoteStopwatch = false;
     if (settings.showTimer || settings.tgTimerCountdown) {
         std::vector<TgTimerEntry> remote;
         if (settings.tgTimerCountdown) {
@@ -3924,6 +3947,7 @@ std::vector<VisibleTimerDisplay> CollectVisibleTimerDisplays(const Settings& set
         const double wallMs = TgTimerWallMilliseconds();
         for (const auto& entry : remote) {
             if (entry.running || remote.size() == 1) {
+                if (!entry.isCountdown) hasRemoteStopwatch = true;
                 out.push_back({entry.label, ComputeTimerEntrySeconds(entry, wallMs)});
                 if (out.size() >= 4) break;
             }
@@ -3933,11 +3957,11 @@ std::vector<VisibleTimerDisplay> CollectVisibleTimerDisplays(const Settings& set
             out.push_back({L"Timer", 0.0});
         }
     }
-    if (settings.showStopwatch) {
+    if (settings.showStopwatch && !hasRemoteStopwatch) {
         if (out.empty()) {
             out.push_back({L"", StopwatchElapsed()});
         } else if (out.size() == 1) {
-            // Display stopwatch alongside active timer when both are enabled
+            // Display stopwatch alongside active countdown timer when both are enabled
             out.push_back({L"SW", StopwatchElapsed()});
         }
     }
@@ -6547,7 +6571,7 @@ class Renderer {
                                 artistRect, smallTextFormat_.Get(), mutedBrush_.Get(), now, 30.0f);
                 mutedBrush_->SetOpacity(0.50f);
 
-                const bool isMediaPlaying = state.media.playing || ((now - state.lastAudioActiveTime) < 1.0);
+                const bool isMediaPlaying = state.media.playing;
                 DrawWaveform(state, waveRect, isMediaPlaying);
 
                 // Timeline (Interactive Scrubber)
@@ -6738,7 +6762,7 @@ class Renderer {
             const float waveRight = rect.right - 14.0f - shiftX;
             const float waveLeft = waveRight - waveW;
             D2D1_RECT_F waveRect = D2D1::RectF(waveLeft, cy - waveH * 0.5f, waveRight, cy + waveH * 0.5f);
-            const bool isMediaPlaying = state.media.playing || ((now - state.lastAudioActiveTime) < 1.0);
+            const bool isMediaPlaying = state.media.playing;
             DrawWaveform(state, waveRect, isMediaPlaying);
 
             // 5. Song Title & Artist in the middle
@@ -7094,34 +7118,7 @@ class Renderer {
         const float maxH = availableH * 0.88f;
         const float minH = barWidth;
 
-        float maxBand = 0.0f;
-        for (float val : state.audioBands) {
-            if (val > maxBand) maxBand = val;
-        }
-        const bool hasRealAudio = (maxBand > 0.035f);
         const double now = NowSeconds();
-
-        // Procedural rhythmic simulations for fallback when loopback stream is quiet/restricted:
-        const double t0 = now * 14.0;
-        const float treblePulse = std::pow(std::max(0.0f, std::sin(static_cast<float>(t0))), 6.0f);
-        const float trebleJitter = 0.15f * std::cos(static_cast<float>(now * 23.0));
-        const float sim0 = Clamp(0.12f + 0.65f * treblePulse + trebleJitter, 0.08f, 0.95f);
-
-        const double t1 = now * 7.5;
-        const float midTrebleWave = 0.5f + 0.5f * std::sin(static_cast<float>(t1 + 0.8f));
-        const float midTrebleHarmonic = 0.25f * std::sin(static_cast<float>(t1 * 2.2f));
-        const float sim1 = Clamp(0.20f + 0.55f * midTrebleWave + midTrebleHarmonic, 0.10f, 0.88f);
-
-        const double t2 = now * 4.5;
-        const float volBreath = 0.5f + 0.5f * std::sin(static_cast<float>(t2));
-        const float lowMidPulse = 0.35f * std::pow(std::max(0.0f, std::sin(static_cast<float>(now * 4.0 + 0.3f))), 3.0f);
-        const float sim2 = Clamp(0.25f + 0.45f * volBreath + lowMidPulse, 0.12f, 0.90f);
-
-        const double t3 = now * 4.0;
-        const float kick = std::pow(std::max(0.0f, std::sin(static_cast<float>(t3))), 8.0f);
-        const float subBassSustain = 0.25f * (0.5f + 0.5f * std::sin(static_cast<float>(now * 2.0)));
-        const float sim3 = Clamp(0.18f + 0.72f * kick + subBassSustain, 0.10f, 0.98f);
-
         const D2D1_COLOR_F baseColor = accentBrush_ ? accentBrush_->GetColor() : D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.9f);
         const D2D1_COLOR_F electricPurple = D2D1::ColorF(0.72f, 0.16f, 1.0f, 1.0f); // Vibrant neon electric purple
 
@@ -7130,20 +7127,12 @@ class Renderer {
         float barXs[4]   = { 0.0f, 0.0f, 0.0f, 0.0f };
 
         for (size_t i = 0; i < count; ++i) {
-            float amp = 0.0f;
-            if (hasRealAudio) {
-                // Visualizer bars layout from Left to Right:
-                // i = 0: Left side (Treble)
-                // i = 1: Center-Left (Lil bit treble)
-                // i = 2: Center-Right (Lil bass & more towards volume)
-                // i = 3: Right side (Bass)
-                amp = Clamp(state.audioBands[i], 0.02f, 1.0f);
-            } else {
-                if (i == 0) amp = sim0;
-                else if (i == 1) amp = sim1;
-                else if (i == 2) amp = sim2;
-                else amp = sim3;
-            }
+            // Visualizer bars layout from Left to Right:
+            // i = 0: Left side (Treble)
+            // i = 1: Center-Left (Lil bit treble)
+            // i = 2: Center-Right (Lil bass & more towards volume)
+            // i = 3: Right side (Bass)
+            const float amp = Clamp(state.audioBands[i], 0.0f, 1.0f);
             barAmps[i] = amp;
 
             const float h = std::clamp(minH + amp * (maxH - minH), minH, maxH);
@@ -7155,15 +7144,15 @@ class Renderer {
             const float heightRatio = (h - minH) / std::max(1.0f, (maxH - minH));
 
             // Smooth gradual transition to electric purple as the bar approaches full height
-            // Starts turning purple past 52% height, reaching full glowing purple at 95%+
-            const float purpleRatio = std::clamp((heightRatio - 0.52f) / 0.44f, 0.0f, 1.0f);
+            // Starts turning purple past 46% height, reaching full glowing purple around 90%+
+            const float purpleRatio = std::clamp((heightRatio - 0.46f) / 0.44f, 0.0f, 1.0f);
             const float purpleMix = purpleRatio * purpleRatio * (3.0f - 2.0f * purpleRatio); // smoothstep
 
             D2D1_COLOR_F barColor = D2D1::ColorF(
                 baseColor.r * (1.0f - purpleMix) + electricPurple.r * purpleMix,
                 baseColor.g * (1.0f - purpleMix) + electricPurple.g * purpleMix,
                 baseColor.b * (1.0f - purpleMix) + electricPurple.b * purpleMix,
-                0.55f + 0.45f * heightRatio
+                0.68f + 0.32f * heightRatio
             );
 
             ComPtr<ID2D1SolidColorBrush> barBrush;
@@ -7185,10 +7174,10 @@ class Renderer {
             }
         }
 
-        // Thunder / Lightning animation when bass is high and bars reach highest height:
+        // Thunder / Lightning animation reserved for true peak bass drops:
         const float bassAmp = barAmps[3];
         const float maxAmp = std::max({ barAmps[0], barAmps[1], barAmps[2], barAmps[3] });
-        const bool isThunderActive = (bassAmp >= 0.80f) && (maxAmp >= 0.85f);
+        const bool isThunderActive = (bassAmp >= 0.86f) && (maxAmp >= 0.90f);
 
         if (isThunderActive) {
             // Thunder bolt centered over the peak bass bar
