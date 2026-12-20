@@ -2,12 +2,40 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T14:01:42.000Z</updated>
+    <updated>2026-12-20T18:02:26.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[File Explorer navigation pane: thin divider, even padding 1.1]]></title>
+        <id>https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes#1df148360333bb3d5c574b76bd211275622422d5</id>
+        <link href="https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes"/>
+        <updated>2026-12-20T18:02:26.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added donation URL</li>
+</ul>
+]]></content>
+        <author>
+            <name>NDruce</name>
+            <uri>https://github.com/NDruce</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[File Explorer List view indent fix and files area spacing 1.2]]></title>
+        <id>https://windhawk.net/mods/explorer-list-status-indent-fix#9807fa57adec6af571841566d5e8ff706843e3e9</id>
+        <link href="https://windhawk.net/mods/explorer-list-status-indent-fix"/>
+        <updated>2026-12-20T18:02:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added donation URL</li>
+</ul>
+]]></content>
+        <author>
+            <name>NDruce</name>
+            <uri>https://github.com/NDruce</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Floating Taskbar 2.1.18]]></title>
         <id>https://windhawk.net/mods/floating-taskbar#18dad5c1e830f95c4ab022c2701f7c1cf8e3c090</id>
@@ -961,51 +989,6 @@ deleted from the window.</li>
         <author>
             <name>DanRotaru</name>
             <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Scheme Preservation 1.0]]></title>
-        <id>https://windhawk.net/mods/cursor-scheme-preservation#3c17d7a94ed7bd3db5d0774974ef93b01a88aea4</id>
-        <link href="https://windhawk.net/mods/cursor-scheme-preservation"/>
-        <updated>2026-12-19T19:04:49.000Z</updated>
-        <content type="html"><![CDATA[<h1>Cursor Scheme Preservation</h1>
-<p>In Windows 11, changing the mouse pointer <strong>Size</strong> slider under <strong>Settings &gt;
-Accessibility &gt; Mouse pointer and touch</strong> causes Windows to overwrite your
-active custom cursor scheme (<code>.cur</code> and <code>.ani</code> files selected in **Control Panel</p>
-<blockquote>
-<p>Mouse &gt; Pointers**) with default Ease of Access cursors, forcing you to
-reselect your scheme every time.</p>
-</blockquote>
-<p>This mod hooks <code>RegSetValueExW</code>, <code>RegSetKeyValueW</code>, and <code>SystemParametersInfoW</code>
-in <code>SystemSettings.exe</code>. When you change the pointer size while a custom cursor
-scheme is active, it intercepts and skips the registry overwrites to
-<code>HKCU\Control Panel\Cursors</code> (<code>(Default)</code>, <code>Scheme Source</code>, and cursor role
-paths) while allowing <code>CursorBaseSize</code> and <code>SPI_SETCURSORS</code> to proceed—so
-your custom scheme stays untouched in the registry and reloads at the new size
-with zero flicker, while native pointer-style/color changes and themes continue
-to work normally.</p>
-<h2>Before</h2>
-<p><img src="https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/before.gif" alt="Before"></p>
-<h2>After</h2>
-<p><img src="https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/after.gif" alt="After"></p>
-]]></content>
-        <author>
-            <name>wdhairyaa</name>
-            <uri>https://github.com/wdhairyaa</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.4]]></title>
-        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#dae2366ff282cc0e7d617e291bb0ff0185ef6598</id>
-        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
-        <updated>2026-12-19T18:02:20.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed File Explorer and the desktop freezing for a few seconds after waking from sleep. The accent color is no longer read through UISettings on the taskbar thread. It's now read from the registry in the background.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HaVeN80</name>
-            <uri>https://github.com/haven80</uri>
         </author>
     </entry>
 </feed>

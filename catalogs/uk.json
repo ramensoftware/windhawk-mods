@@ -8182,7 +8182,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.16192491552340768,
-        "updated": 1795313096000,
+        "updated": 1797789741000,
         "users": 189
       },
       "metadata": {
@@ -8191,12 +8191,13 @@
         ],
         "author": "NDruce",
         "description": "Removes the empty space before every item in the List, Small icons and Content views of File Explorer, and evens out the gaps around the items, icons and names of the files area",
+        "donateUrl": "https://ko-fi.com/and_b/tip",
         "github": "https://github.com/NDruce",
         "include": [
           "explorer.exe"
         ],
         "name": "File Explorer List view indent fix and files area spacing",
-        "version": "1.1"
+        "version": "1.2"
       }
     },
     "explorer-media-resolution-columns": {
@@ -8319,7 +8320,7 @@
         "ratingUsers": 9,
         "reviews": 0,
         "trendingSorting": -0.23507354586793713,
-        "updated": 1795208543000,
+        "updated": 1797789746000,
         "users": 156
       },
       "metadata": {
@@ -8329,12 +8330,13 @@
         "author": "NDruce",
         "compilerOptions": "-lcomctl32 -lgdi32",
         "description": "Tidies up the navigation pane of File Explorer: a thin divider next to the files area, even padding on all sides, faded or hidden pin icons, longer or shorter separators and a vertical offset of the expand arrows",
+        "donateUrl": "https://ko-fi.com/and_b/tip",
         "github": "https://github.com/NDruce",
         "include": [
           "explorer.exe"
         ],
         "name": "File Explorer navigation pane: thin divider, even padding",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "explorer-navigation-pane-tweaks": {

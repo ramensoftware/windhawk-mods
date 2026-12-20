@@ -637,7 +637,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797707424457,
+        "updated": 1797789995788,
         "users": 3
       },
       "metadata": {
@@ -654,15 +654,15 @@
         ],
         "license": "MIT",
         "name": "Desktop App Groups Plus",
-        "version": "1.0.5"
+        "version": "1.0.6"
       },
       "metadataEnglish": {
         "description": "Group desktop icons into Start-menu-style folders by dragging one onto another"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8920",
       "source": {
-        "sha256": "9f7e0cf946c54ab87f3a7da14cb35c216f23c4d1ab9b0098c1b734632b86f77b",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9980d2dd7e18dc1238ad923b32561ca0c6ded38c/mods/desktop-app-groups-plus.wh.cpp"
+        "sha256": "3031ca69ab87bbc16511936af9a050daf483d83a91c61e536f3ca87e91a0a7e3",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ca79a26ad26bfd47b4aaf5ebe0f94d37dcf02f7f/mods/desktop-app-groups-plus.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -2144,6 +2144,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/72f2f7ddf47bc846939169421bd07a3d6f8a6bb7/mods/notch-liquid-hover.wh.cpp"
       }
     },
+    "notepad-hide-menu-bar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797789995788,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797789995788,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Badger",
+        "compilerOptions": "-lcomctl32",
+        "description": "Hides the menu bar in classic Notepad and allows toggling it with a customizable hotkey",
+        "github": "https://github.com/Bager-git",
+        "include": [
+          "notepad.exe"
+        ],
+        "name": "Notepad Hide Menu Bar",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8923",
+      "source": {
+        "sha256": "bced8d5bce4bbc6da27e907ba3fa3ea6b8b751d58681dca257a31ee9de31a2b5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/90efc31d54f7fb8ecdcdea9c30558901df694983/mods/notepad-hide-menu-bar.wh.cpp"
+      }
+    },
     "og-fonts-cpl": {
       "details": {
         "defaultSorting": 20,
@@ -3384,7 +3412,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797344137502,
+        "updated": 1797789995788,
         "users": 3
       },
       "metadata": {
@@ -3401,12 +3429,12 @@
         ],
         "license": "MIT",
         "name": "Tray Order Lock",
-        "version": "0.4.1"
+        "version": "0.4.2"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8760",
       "source": {
-        "sha256": "1f5311088dc5bff2fe99e7abc6c8918830b9ab97786ba41f75b82449fc8ca014",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e0c056f8e83a561a7e5ce5718230ca38d94591df/mods/tray-order-lock.wh.cpp"
+        "sha256": "75a3cb1fe10380095259ff0e59ba2afbfe5216c5c840c0aeef9fc63aa2eb179d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/63a770358cd43289b0daa15b4acee34328190493/mods/tray-order-lock.wh.cpp"
       }
     },
     "ultimate-minimize-animation": {
