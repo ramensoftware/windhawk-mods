@@ -2,7 +2,7 @@
 // @id              dynamic-island-for-windows
 // @name            Dynamic Island for Windows
 // @description     A living, breathing pill overlay inspired by iPhone's Dynamic Island. Reacts to media, downloads, clipboard, battery, and more.
-// @version         1.5.0
+// @version         1.5.1
 // @author          Himanshu
 // @homepage        https://island-site-phi.vercel.app/
 // @github          https://github.com/devcode90
@@ -22,6 +22,8 @@ Control music, check the weather and follow transfers from one expandable island
 The mod rendered these previews with sample data.
 
 ## Clock characters
+
+In **Settings → Modules & Features**, turn off **Illustrated clock** for a centered time and date. **Calendar tab**, **Weather module** and **Transfers** can each be disabled. To keep the expanded cards and simplify the pill, turn off **Weather on the collapsed island** or **Transfer rings on the collapsed island**.
 
 Right-click the island and choose **Clock character**. The gold inner dot shows the hour and the outer dot shows the minute. **React to clock** adds a short movement each minute and twelve rays on the hour. Your choice is saved across restarts.
 
@@ -483,7 +485,10 @@ We love community contributions! To ensure high-quality updates, please follow t
     $description: Show CPU, GPU, memory, disk and network statistics on the Hardware Monitor tab.
   - Weather: true
     $name: Weather module
-    $description: Shows the weather on the right side of the pill. Turn off to only show the clock.
+    $description: Turn off to hide Weather and Air Quality and stop their background updates.
+  - WeatherInPill: true
+    $name: Weather on the collapsed island
+    $description: Turn off to hide the temperature and air quality in the pill while keeping the expanded tabs.
   - WeatherCity: ""
     $name: Weather City (Optional)
     $description: Enter your city (e.g. London). Leave blank to use auto IP geolocation.
@@ -512,7 +517,7 @@ We love community contributions! To ensure high-quality updates, please follow t
     $description: The air quality index next to the temperature, in its colour (green good, yellow moderate, orange poor, red very poor).
   - Transfers: true
     $name: Transfers
-    $description: "Track downloads, uploads and copies using available Windows counters, window titles, taskbar progress and partial files in Downloads. Per-app rates require Windows 11 24H2 or later and a 64-bit Windhawk host. Saves daily totals by application path even if finished download history is off."
+    $description: "Turn off to hide the Transfers tab and rings and stop monitoring. Tracks downloads, uploads and copies using available Windows counters, window titles, taskbar progress and partial files in Downloads. Per-app rates require Windows 11 24H2 or later and a 64-bit Windhawk host. Saves daily totals by application path even if finished download history is off."
   - TransfersInPill: true
     $name: Transfer rings on the collapsed island
     $description: While something downloads or uploads, progress rings (one per transfer, up to three) with the percentage and time left, or the speed, replace the weather on the collapsed island.
@@ -597,6 +602,12 @@ We love community contributions! To ensure high-quality updates, please follow t
       - zh: 简体中文 (Simplified Chinese)
       - ja: 日本語 (Japanese)
       - ko: 한국어 (Korean)
+  - ClockDesign: true
+    $name: Illustrated clock
+    $description: Turn off for a centered time and date without the character, sky, glow or clock animations. Your selected character is saved.
+  - CalendarTab: true
+    $name: Calendar tab
+    $description: Show the monthly calendar when scrolling through the expanded island. Turning this off keeps the date on the clock.
   - ClockFormat: system
     $name: Clock format
     $description: Choose 12-hour or 24-hour time, or follow your Windows locale setting.
@@ -2393,6 +2404,12 @@ struct Ui {
         }
         if (!f.f) return nullptr;
         f.f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        // A line that doesn't fit ends in "…" instead of being cut mid-letter. Made once, here: a sign keeps a copy of
+        // the format it was made from, with that format's own sign, so making one at every draw builds a chain that is
+        // never freed (1.5.0 grew by gigabytes a day that way).
+        DWRITE_TRIMMING trim = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+        Microsoft::WRL::ComPtr<IDWriteInlineObject> ellipsis;
+        if (SUCCEEDED(dw->CreateEllipsisTrimmingSign(f.f.Get(), &ellipsis))) f.f->SetTrimming(&trim, ellipsis.Get());
         formats.push_back(f);
         return formats.back().f.Get();
     }
@@ -2424,12 +2441,6 @@ inline void Text(Ui& ui, const std::wstring& s, float px, DWRITE_FONT_WEIGHT wei
     f->SetTextAlignment(a);
     f->SetParagraphAlignment(pa);
     f->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
-    if (!wrap) {
-        // One line that doesn't fit ends in "…" instead of being cut mid-letter.
-        DWRITE_TRIMMING trim = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
-        Microsoft::WRL::ComPtr<IDWriteInlineObject> ellipsis;
-        if (ui.dw && SUCCEEDED(ui.dw->CreateEllipsisTrimmingSign(f, &ellipsis))) f->SetTrimming(&trim, ellipsis.Get());
-    }
     ui.rt->DrawTextW(s.c_str(), UINT32(s.size()), f, r, b, D2D1_DRAW_TEXT_OPTIONS_CLIP);
 }
 
@@ -8715,6 +8726,9 @@ struct Settings {
     float tintOpacity = 0.72f;
     float pillOpacity = 0.96f;
     bool weather = true;
+    bool weatherInPill = true;
+    bool calendarTab = true;
+    bool clockDesign = true;
     std::wstring weatherCity;
     bool weatherFahrenheit = false;
     int weatherAnimation = 2;          // Modules.WeatherAnimation: 0 off, 1 expanded only, 2 everywhere
@@ -9437,12 +9451,39 @@ inline D2D1_COLOR_F MicMutedColor() {
     return D2D1::ColorF(1.0f, 0.231f, 0.188f, 1.0f);  // #FF3B30
 }
 
-// Where the mic dot was last drawn, in client pixels (r == 0: not drawn). Render
-// thread only: written by DrawPrivacyDots, read by the click handler.
+// Render thread only. Publish hit targets with the frame that actually reached
+// the screen. A split island may draw a separate indicator on each pill.
 struct MicDotHitGeometry {
-    float x = 0.0f, y = 0.0f, r = 0.0f;
+    float x = 0, y = 0, r = 0;
+    bool collapsed = false;
+    bool Contains(float px, float py, float extra = 0) const {
+        const float dx = px - x, dy = py - y;
+        return r > 0 && dx * dx + dy * dy <= (r + extra) * (r + extra);
+    }
 };
-MicDotHitGeometry g_micDotHit;
+struct MicDotTargets {
+    MicDotHitGeometry dots[2]{};
+    int count = 0;
+    void Add(float x, float y, float scale, bool collapsed) {
+        if (count < 2 && scale > 0)
+            dots[count++] = {x, y, std::max(8.f, 12.f * scale), collapsed};
+    }
+    MicDotHitGeometry Hit(float x, float y) const {
+        for (int i = 0; i < count; ++i)
+            if (dots[i].Contains(x, y)) return dots[i];
+        return {};
+    }
+    bool HoldsHover(float x, float y) const {
+        for (int i = 0; i < count; ++i) {
+            const auto& dot = dots[i];
+            if (dot.collapsed && std::abs(x - dot.x) <= dot.r * 1.25f &&
+                std::abs(y - dot.y) <= dot.r * 2.5f) return true;
+        }
+        return false;
+    }
+};
+MicDotTargets g_micDots, g_frameMicDots;
+MicDotHitGeometry g_pressedMicDot;
 
 // Local results offer Copy, Open and Show for files or Open for a Steam game.
 int DropButtonCount(const DropSnapshot& d) {
@@ -9961,8 +10002,13 @@ std::wstring FormatWithName(const wchar_t* format, const std::wstring& name) {
 // renderer, the scroll handler and the hit tests can all share this. That
 // arithmetic used to be copy-pasted in seven places, which is exactly how they
 // drifted out of sync.
+// The primary page (clock or media) is always available.
+int PrimaryAndCalendarCount(const Settings& settings) {
+    return settings.calendarTab ? 2 : 1;
+}
+
 int ActiveTabCount(const Settings& settings) {
-    int count = 2;  // primary (media or clock) + calendar
+    int count = PrimaryAndCalendarCount(settings);
     if (settings.weather) ++count;
     if (settings.weather && settings.airQuality) ++count;
     if (settings.transfers) ++count;
@@ -9980,7 +10026,7 @@ int NormalizedTabIndex(const Settings& settings) {
     return ((raw % total) + total) % total;
 }
 
-// Tab order is always: primary, calendar, weather?, hardware?, file tray?
+// Tab order is always: primary, calendar?, weather?, air quality?, transfers?, hardware?, file tray?, ...
 // The expensive GPU / network counters are only sampled while the hardware card
 // is actually on screen, so that check needs the card's real index rather than
 // assuming it is the last tab -- which stopped being true once the File Tray
@@ -9996,7 +10042,7 @@ int MediaTabIndex(const Settings& settings) {
 // Weather comes right after the calendar, then Air Quality.
 // In the idle view (no media) the tab list never has a pinned Lyrics tab in front.
 int WeatherTabIndexIn(const Settings& settings, bool mediaView) {
-    return settings.weather ? 2 + (mediaView ? MediaTabIndex(settings) : 0) : -1;
+    return settings.weather ? PrimaryAndCalendarCount(settings) + (mediaView ? MediaTabIndex(settings) : 0) : -1;
 }
 
 bool AirQualityTabOn(const Settings& settings) { return settings.weather && settings.airQuality; }
@@ -10004,21 +10050,21 @@ bool AirQualityTabOn(const Settings& settings) { return settings.weather && sett
 // Transfers comes right after Air quality.
 int TransfersTabIndexIn(const Settings& settings, bool mediaView) {
     if (!settings.transfers) return -1;
-    return 2 + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (mediaView ? MediaTabIndex(settings) : 0);
+    return PrimaryAndCalendarCount(settings) + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (mediaView ? MediaTabIndex(settings) : 0);
 }
 
 int HardwareMonitorTabIndex(const Settings& settings) {
     if (!settings.hardwareMonitorModule) {
         return -1;
     }
-    return 2 + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (settings.transfers ? 1 : 0) + MediaTabIndex(settings);
+    return PrimaryAndCalendarCount(settings) + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (settings.transfers ? 1 : 0) + MediaTabIndex(settings);
 }
 
 int FileTrayTabIndex(const Settings& settings) {
     if (!settings.fileTrayModule) {
         return -1;
     }
-    return 2 + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (settings.transfers ? 1 : 0) +
+    return PrimaryAndCalendarCount(settings) + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (settings.transfers ? 1 : 0) +
            (settings.hardwareMonitorModule ? 1 : 0) + MediaTabIndex(settings);
 }
 
@@ -10027,7 +10073,7 @@ int ClipboardTabIndex(const Settings& settings) {
     if (!settings.clipboardTab) {
         return -1;
     }
-    return 2 + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (settings.transfers ? 1 : 0) +
+    return PrimaryAndCalendarCount(settings) + (settings.weather ? 1 : 0) + (AirQualityTabOn(settings) ? 1 : 0) + (settings.transfers ? 1 : 0) +
            (settings.hardwareMonitorModule ? 1 : 0) + (settings.fileTrayModule ? 1 : 0) + MediaTabIndex(settings);
 }
 
@@ -11879,6 +11925,9 @@ void LoadSettings() {
     next.pillOpacity = Clamp((localOpacity >= 0 ? localOpacity : settingOpacity) / 100.0f,
                              0.35f, 1.0f);
     next.weather = Wh_GetIntSetting(L"Modules.Weather") != 0;
+    next.weatherInPill = Wh_GetIntSetting(L"Modules.WeatherInPill") != 0;
+    next.calendarTab = Wh_GetIntSetting(L"Modules.CalendarTab") != 0;
+    next.clockDesign = Wh_GetIntSetting(L"Modules.ClockDesign") != 0;
     next.weatherCity = GetStringSettingWithFallback(L"Modules.WeatherCity", L"Weather.WeatherCity", L"CalendarWeather.WeatherCity");
     next.weatherFahrenheit = Wh_GetIntSetting(L"Modules.WeatherFahrenheit") != 0;
     {
@@ -22361,7 +22410,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     AppendMenuW(themeMenu, MF_STRING | (activeTheme >= kCustomThemeIndex ? MF_CHECKED : 0),
                 kThemeMenuIdBase + static_cast<UINT>(kCustomThemeIndex), L"Custom Colors");
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(themeMenu), L"Theme");
-    if (HMENU characters = CreatePopupMenu()) {
+    if (HMENU characters = CurrentSettings()->clockDesign ? CreatePopupMenu() : nullptr) {
         for (int i = 0; i < kClockCharacterCount; ++i) {
             AppendMenuW(characters, MF_STRING, kClockCharacterBase + i, kClockCharacters[i]);
         }
@@ -23196,6 +23245,7 @@ class Renderer {
         // True while the island is collapsing to nothing (auto-hide / fullscreen).
         islandHiding_ = primary.width < 1.0f && primary.height < 1.0f && !secondary;
 
+        g_frameMicDots = {};
         const float hoverScale = (settings.expandOnHover && (hover || pinned)) ? 1.025f : 1.0f;
         const float scale = hoverScale;
         hoverScale_ = scale;
@@ -23277,6 +23327,7 @@ class Renderer {
 
         const bool presented = UpdateLayeredWindowIndirect(hwnd_, &info) != FALSE;
         if (presented) {
+            g_micDots = g_frameMicDots;
             stageValid_ = true;
             lastOrigin_ = stage.origin;
             lastBounds_ = bounds;
@@ -23398,7 +23449,7 @@ class Renderer {
         metrics.clockWidth =
             MeasureTextWidthCached(WidestDigitForm(clock), fmt, idleClockWidthCache_);
 
-        metrics.hasWeather = settings.weather;
+        metrics.hasWeather = settings.weather && settings.weatherInPill;
         if (metrics.hasWeather) {
             // Mirrors the label DrawIdleDashboard builds, including the no-data
             // placeholder, so the reserved slot matches what gets drawn.
@@ -24426,7 +24477,6 @@ class Renderer {
     }
 
     void DrawPrivacyDots(const SharedState& state, const Settings& settings, D2D1_RECT_F rect, double now) {
-        g_micDotHit.r = 0.0f;
         const float height = rect.bottom - rect.top;
         if (height > 55.0f) return;
 
@@ -24442,14 +24492,10 @@ class Renderer {
         const float x = rect.right - margin - dotR;
 
         if (!cam) {
-            // Remember the mic dot in client pixels: `rect` is unscaled around the
-            // pill's centre, which the render transform scales by sizeScale.
-            const float scale = settings.sizeScale > 0.05f ? settings.sizeScale : 1.0f;
-            const float cx = (rect.left + rect.right) * 0.5f;
-            const float cy = (rect.top + rect.bottom) * 0.5f;
-            g_micDotHit.x = cx + (x - cx) * scale;
-            g_micDotHit.y = cy + (dotY - cy) * scale;
-            g_micDotHit.r = 12.0f * scale;
+            D2D1_MATRIX_3X2_F m;
+            target_->GetTransform(&m);
+            g_frameMicDots.Add(x * m._11 + dotY * m._21 + m._31,
+                               x * m._12 + dotY * m._22 + m._32, m._11, true);
         }
 
         if (cam) {
@@ -27322,7 +27368,7 @@ class Renderer {
             paint->SetColor(color);
             target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x,y), r,r), paint);
         };
-        if (settings.clockAccentGlow) {
+        if (settings.clockDesign && settings.clockAccentGlow) {
             const D2D1_GRADIENT_STOP haze[] = {
                 {0, WithAlpha(sky, dark ? .70f : .37f)}, {.55f, WithAlpha(sky, .27f)}, {1, WithAlpha(sky, 0)}};
             if (auto* brush = UseRadialGradient(clockHaze_, haze, 3, D2D1::Point2F(288,141), 335,193))
@@ -27347,7 +27393,7 @@ class Renderer {
             return path.Get();
         };
         const auto silver = D2D1::ColorF(dark ? 0xE4FAFF : 0x263F72);
-        if (paint) {
+        if (settings.clockDesign && paint) {
             if (night || character >= 3) {
                 for (auto p : {D2D1::Point2F(45,33), {106,19}, {158,34}, {211,18}, {227,108},
                                {254,29}, {315,16}, {355,44}, {280,113}, {346,117}, {301,46},
@@ -27650,12 +27696,12 @@ class Renderer {
         auto timeText = FormatIslandTime(local, settings.clockFollowSystem, settings.use24HourClock, settings.showSeconds);
         const auto dateText = FormatIslandDate(local, settings.dateFormat, L"dddd, MMMM d");
         std::wstring suffix;
-        if (timeText.size()>3 && (timeText.ends_with(L" AM") || timeText.ends_with(L" PM"))) {
+        if (settings.clockDesign && timeText.size()>3 && (timeText.ends_with(L" AM") || timeText.ends_with(L" PM"))) {
             suffix = timeText.substr(timeText.size()-2);
             timeText.resize(timeText.size()-3);
         }
         auto line = [&](const std::wstring& str, IDWriteTextFormat* fmt, float x, float y, float width,
-                        float maxHeight, D2D1_COLOR_F color) -> float {
+                        float maxHeight, D2D1_COLOR_F color, bool center = false) -> float {
             if (!fmt || !paint || str.empty() || !dwriteFactory_) return 0;
             ComPtr<IDWriteTextLayout> layout;
             if (FAILED(dwriteFactory_->CreateTextLayout(str.c_str(),static_cast<UINT32>(str.size()),fmt,4096,200,&layout))) return 0;
@@ -27665,6 +27711,7 @@ class Renderer {
             DWRITE_TEXT_METRICS tm{};
             if (FAILED(layout->GetMetrics(&tm)) || tm.width<=0 || tm.height<=0) return 0;
             const float k = std::min({1.f,width/tm.width,maxHeight/tm.height});
+            if (center) x += (width - k * tm.width) * .5f;
             target_->SetTransform(D2D1::Matrix3x2F::Scale(k,k) *
                                   D2D1::Matrix3x2F::Translation(x-k*tm.left,y-k*(tm.top+tm.height*.5f)) * scene);
             paint->SetColor(color);
@@ -27675,12 +27722,19 @@ class Renderer {
         const float shift = privacy ? -10.f : 0.f;
         const float ty = (settings.dateFirst ? 97.f : 66.f)+shift;
         const float dy = (settings.dateFirst ? 51.f : 113.f)+shift;
-        const float span = line(timeText,timeDashboardFormat_.Get(),29,ty,suffix.empty()?202.f:167.f,80,ink);
-        if (!suffix.empty()) {
-            line(suffix,dateDashboardFormat_.Get(),36+span,ty+9,31,23,
-                    dark ? MixColor(light,ink,.44f) : ink);
+        if (!settings.clockDesign) {
+            const float timeY = (settings.dateFirst ? 111.f : 72.f) + shift;
+            const float dateY = (settings.dateFirst ? 54.f : 129.f) + shift;
+            line(timeText,timeDashboardFormat_.Get(),26,timeY,328,76,ink,true);
+            line(dateText,dateDashboardFormat_.Get(),26,dateY,328,24,WithAlpha(ink,.83f),true);
+        } else {
+            const float span = line(timeText,timeDashboardFormat_.Get(),29,ty,suffix.empty()?202.f:167.f,80,ink);
+            if (!suffix.empty()) {
+                line(suffix,dateDashboardFormat_.Get(),36+span,ty+9,31,23,
+                        dark ? MixColor(light,ink,.44f) : ink);
+            }
+            line(dateText,dateDashboardFormat_.Get(),32,dy,196,23,WithAlpha(ink,.83f));
         }
-        line(dateText,dateDashboardFormat_.Get(),32,dy,196,23,WithAlpha(ink,.83f));
         target_->SetTransform(original);
 
         if (camActive || micActive || micMuted) {
@@ -27744,6 +27798,11 @@ class Renderer {
                     paint->SetColor(WithAlpha(base,.95f));
                     target_->FillRoundedRectangle(D2D1::RoundedRect({bx,143,bx+bw,167},12,12),paint);
                     dot(bx+12,155,3.5f,dotColor);
+                    if (!camActive && h > 100.f) {
+                        const float dx = bx + 12;
+                        g_frameMicDots.Add(dx * scene._11 + 155 * scene._21 + scene._31,
+                                           dx * scene._12 + 155 * scene._22 + scene._32, scene._11, false);
+                    }
                     line(label,fmt,bx+21,155,bw-30,18,ink);
                     target_->SetTransform(original);
                 }
@@ -27933,7 +27992,7 @@ class Renderer {
             // Expanded Mode. Order must match ActiveTabCount()/FileTrayTabIndex().
             std::vector<int> activeTabs;
             activeTabs.push_back(3); // Time (shown first when the island expands/on hover)
-            activeTabs.push_back(0); // Calendar
+            if (settings.calendarTab) activeTabs.push_back(0); // Calendar
             if (settings.weather) activeTabs.push_back(1);
             if (AirQualityTabOn(settings)) activeTabs.push_back(7);  // Air quality
             if (settings.transfers) activeTabs.push_back(8);         // Transfers
@@ -28335,7 +28394,7 @@ class Renderer {
             const bool lyricsFirst = settings.lyricsPinnedFirst && settings.lyrics;
             if (lyricsFirst) activeTabs.push_back(5);  // Lyrics (pinned first)
             activeTabs.push_back(0); // Media
-            activeTabs.push_back(1); // Calendar
+            if (settings.calendarTab) activeTabs.push_back(1); // Calendar
             if (settings.weather) activeTabs.push_back(2);
             if (AirQualityTabOn(settings)) activeTabs.push_back(7);  // Air quality
             if (settings.transfers) activeTabs.push_back(8);         // Transfers
@@ -33693,7 +33752,7 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
                 // width here was the whole bug behind windhawk-mods#5086: dead
                 // air around a short "9:41", and clipping on "10:41:32 PM" once
                 // Text size reached 140.
-                activity.width = settings.weather ? 170.0f : 96.0f;
+                activity.width = settings.weather && settings.weatherInPill ? 170.0f : 96.0f;
                 activity.height = IdleStripLayout::kHeight;
             }
             break;
@@ -35766,6 +35825,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     POINT dp;
                     GetCursorPos(&dp);
                     ScreenToClient(hwnd, &dp);
+                    if (g_micDots.Hit(dp.x, dp.y).r > 0) {
+                        SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                        return TRUE;
+                    }
                     int dropButtons = 0;
                     {
                         std::lock_guard lock(g_stateMutex);
@@ -35836,6 +35899,15 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (g_lookupUi.open) {
                     s_trayPressActive = false;
                     return 0;  // handled on button-up by HandleLookupClick
+                }
+
+                // Claim the press before media, swipe or click-to-expand handling.
+                g_pressedMicDot = g_micDots.Hit(xPos, yPos);
+                if (g_pressedMicDot.r > 0) {
+                    s_touchStartTime = 0;
+                    s_trayPressActive = false;
+                    SetCapture(hwnd);
+                    return 0;
                 }
 
                 // File Tray: remember a press on a row so moving the mouse picks it up
@@ -36072,8 +36144,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             }
             return 0;
 
+        case WM_CANCELMODE:
+            g_pressedMicDot = {};
+            break;
         case WM_CAPTURECHANGED:
             if (reinterpret_cast<HWND>(lParam) != hwnd) {
+                g_pressedMicDot = {};
                 if (g_scrubbing.exchange(false)) {
                     g_layoutDirty = true;
                 }
@@ -36088,6 +36164,20 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         case WM_LBUTTONUP:
             {
+                if (g_pressedMicDot.r > 0) {
+                    const auto pressed = g_pressedMicDot;
+                    g_pressedMicDot = {};
+                    const bool captured = GetCapture() == hwnd;
+                    if (captured) ReleaseCapture();
+                    // A small release tolerance allows normal hand movement. Never
+                    // fall through to expansion or media actions on a cancelled tap.
+                    if (captured && !g_lookupUi.open && !g_manuallyHidden.load() &&
+                        pressed.Contains(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), 3.f) &&
+                        g_micDots.Hit(pressed.x, pressed.y).r > 0) {
+                        ToggleMicMute();
+                    }
+                    return 0;
+                }
                 if (g_scrubbing.load()) {
                     g_scrubbing = false;
                     ReleaseCapture();
@@ -36153,16 +36243,6 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     HandleSongIdClick(hwnd);
                     TriggerNudge();
                     return 0;
-                }
-
-                // The mic dot on a single collapsed pill: a click mutes or unmutes the microphone.
-                if (kinds.size() <= 1 && g_micDotHit.r > 0.0f) {
-                    const float dx = static_cast<float>(xPos) - g_micDotHit.x;
-                    const float dy = static_cast<float>(yPos) - g_micDotHit.y;
-                    if (dx * dx + dy * dy <= g_micDotHit.r * g_micDotHit.r) {
-                        ToggleMicMute();
-                        return 0;
-                    }
                 }
 
                 if (!kinds.empty() && kinds[0] == IslandKind::Drop &&
@@ -37017,7 +37097,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
         const std::vector<IslandKind> kinds = ChooseActivities(snapshot, *frameSettings, now);
         g_lyricsTabAvailable.store(
-            frameSettings->lyrics && frameSettings->media && snapshot.media.available,
+            frameSettings->lyrics && std::find(kinds.begin(), kinds.end(), IslandKind::Media) != kinds.end(),
             std::memory_order_relaxed);
         Activity primary = ActivityForKind(kinds[0], *frameSettings, snapshot);
         std::optional<Activity> secondary;
@@ -37135,6 +37215,22 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         bool isHoverExpanded = frameSettings->expandOnHover ? hover : (hover && g_clickExpanded.load());
+        // The top/bottom edge is crossed before the cursor reaches the dot.
+        // Keep that narrow lane collapsed and allow a short approach from the side.
+        static double micHoverSince = -1.0;
+        if (!hover || !frameSettings->expandOnHover || pinned ||
+            g_trayDragOver.load() || g_micDots.count == 0 ||
+            heightSpring.value > 55.f * frameSettings->sizeScale) {
+            micHoverSince = -1.0;
+        } else {
+            if (micHoverSince < 0) micHoverSince = now;
+            POINT local = cursor;
+            if (now - micHoverSince < 0.12 ||
+                (ScreenToClient(hwnd, &local) && g_micDots.HoldsHover(local.x, local.y)) ||
+                (g_pressedMicDot.r > 0 && g_pressedMicDot.collapsed)) {
+                isHoverExpanded = false;
+            }
+        }
         if (currentlyHidden && !frameSettings->unhideOnHover) {
             isHoverExpanded = false;
         } else if (isHoverExpanded || hoverUnhides || pinned || isTransientAlert || unhideGraceActive) {
@@ -37546,7 +37642,8 @@ DWORD WINAPI RenderThreadProc(void*) {
                     skyInterval = 1.0 / 30.0;
                 } else if (expandedView && now - g_aqiTabSeenAt.load(std::memory_order_relaxed) < 0.5) {
                     skyInterval = 1.0 / 20.0;
-                } else if (!expandedView && primary.kind == IslandKind::Idle && frameSettings->weatherAnimation == 2 &&
+                } else if (!expandedView && primary.kind == IslandKind::Idle && frameSettings->weatherInPill &&
+                       frameSettings->weatherAnimation == 2 &&
                            snapshot.weather.hasData && now - snapshot.weather.lastUpdated < 3600.0) {
                     // Whether the collapsed icon moves changes slowly: worked out at most once every 10 s.
                     static double movesCheckedAt = -100.0;
@@ -37614,7 +37711,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         // Stop scheduling after the final neutral pose. A character selection
         // previews one reaction the next time its dashboard is visible.
         static double previewStart = -10.0, nextClockFrame = 0.0;
-        const bool showReaction = !stripActive && !isHidden && !isFullscreen &&
+        const bool showReaction = frameSettings->clockDesign && !stripActive && !isHidden && !isFullscreen &&
             primary.kind == IslandKind::Idle &&
             (pinned || isHoverExpanded) && NormalizedTabIndex(*frameSettings) == 0 &&
             g_clockMotion.load() && !g_skyPaused.load() && !TransferReducedMotion();
