@@ -4,7 +4,7 @@
 // @description     Smooth fullscreen zoom for Windows using Alt, Shift or Win + Scroll, or touchpad pinch. Stay fully interactive while zoomed. Inspired by the macOS zoom experience.
 // @version         1.1.0
 // @author          Gaurav Nehra
-// @github          https://github.com/gauravrocks009/Windhawk-Fluid-Zoom
+// @github          https://github.com/gauravrocks009/
 // @include         windhawk.exe
 // @compilerOptions -lshell32 -lgdi32 -lhid
 // @license         MIT
