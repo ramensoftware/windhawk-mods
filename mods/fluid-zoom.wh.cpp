@@ -2,7 +2,7 @@
 // @id              fluid-zoom
 // @name            Fluid-Zoom
 // @description     Smooth fullscreen zoom for Windows using Alt, Shift, Caps Lock, or Win + Scroll, or touchpad pinch. Stay fully interactive while zoomed. Inspired by the macOS zoom experience.
-// @version         1.1.0
+// @version         1.2.0
 // @author          Gaurav Nehra
 // @github          https://github.com/gauravrocks009
 // @include         windhawk.exe
@@ -333,6 +333,7 @@ struct PtpDevice { HANDLE h; BYTE *data; PtpLayout L; PtpFrame f; };  // data ==
 static PtpDevice  g_ptp[PTP_MAX_DEVICES];
 static int        g_nPtp = 0;
 static bool       g_bRawInput = false;
+static DWORD      g_dwRawInputFlags = 0;
 static PinchState g_pinch = {};
 static DWORD      g_dwPinchTick = 0;
 static int        g_iPinchSum = 0;
@@ -368,9 +369,11 @@ static void UpdateRawInputRegistration() {
     // since the overlay never becomes the foreground window.
     bool reports = g_bPinchZoom && g_bTouchpadScroll && g_bHasPtp;
     DWORD flags = RIDEV_DEVNOTIFY | (reports ? RIDEV_INPUTSINK : 0);
+    if (g_bRawInput && flags == g_dwRawInputFlags) return;  // unchanged: registering again may re-send arrivals
     RAWINPUTDEVICE rid = {0x0D, 0x05, flags, g_hOverlay};
     g_bRawInput = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
-    if (!g_bRawInput) Wh_Log(L"[PTP] RegisterRawInputDevices failed: %lu", GetLastError());
+    if (g_bRawInput) g_dwRawInputFlags = flags;
+    else Wh_Log(L"[PTP] RegisterRawInputDevices failed: %lu", GetLastError());
 }
 
 static bool KeyDown(int vk) { return GetAsyncKeyState(vk) < 0; }
@@ -804,7 +807,7 @@ static DWORD WINAPI ZoomThread(LPVOID) {
     g_bModHeld = g_bModUsed = g_bOverlayShown = g_bPinchCtrl = g_bPinchActive = false;
     g_bAltGrPending = false; g_dwAltGrTime = 0;
     g_bHasPtp = HasPrecisionTouchpad();
-    g_pinch = {}; g_nPtp = 0; g_bRawInput = false; g_iPtpLogLeft = PTP_LOG_REPORTS; g_bMagFailLogged = false;
+    g_pinch = {}; g_nPtp = 0; g_bRawInput = false; g_dwRawInputFlags = 0; g_iPtpLogLeft = PTP_LOG_REPORTS; g_bMagFailLogged = false;
     LARGE_INTEGER fq; QueryPerformanceFrequency(&fq); g_qpcFreq = fq.QuadPart;
 
     if (!LoadMagnificationAPI()) { Wh_Log(L"Magnification.dll unavailable: %lu", GetLastError()); return 1; }
@@ -860,6 +863,7 @@ static DWORD WINAPI ZoomThread(LPVOID) {
         RAWINPUTDEVICE rid = {0x0D, 0x05, RIDEV_REMOVE, NULL};
         if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) Wh_Log(L"[PTP] raw input removal failed: %lu", GetLastError());
         g_bRawInput = false;
+        g_dwRawInputFlags = 0;
     }
     if (g_hOverlay)   DestroyWindow(g_hOverlay);  // also kills its timers
     FreePtpDevices();
