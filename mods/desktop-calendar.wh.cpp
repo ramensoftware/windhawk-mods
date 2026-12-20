@@ -2,9 +2,11 @@
 // @id              desktop-calendar
 // @name            Desktop Calendar
 // @name:es-ES      Calendario de escritorio
+// @name:fr-FR      Calendrier de bureau
 // @description     Desktop calendars, weather and twelve visual themes
 // @description:es-ES Calendarios, tiempo y doce temas visuales en tu escritorio
-// @version         1.1
+// @description:fr-FR Calendriers, météo et douze thèmes pour le bureau
+// @version         1.2
 // @author          SharkIT-sys
 // @github          https://github.com/SharkIT-sys
 // @license         MIT
@@ -41,9 +43,15 @@ SOFTWARE.
 # Desktop Calendar
 
 A desktop calendar for Windows 11 with read-only iCalendar subscriptions.
-It runs in its own Windhawk tool process. English is the fallback language;
-Spanish Windows UI languages use Spanish controls. Month and weekday names
-follow the user's regional settings.
+It runs in its own Windhawk tool process. Settings → Theme → Language offers
+Automatic (Windows), English, Español and Français. Language is the second
+setting, below Theme and before the panel settings; there is no language control
+inside the widget. Automatic keeps Windows UI and regional settings, with
+English fallback. An explicit language changes calendar labels, day/month names
+and standard date/time formats even on a different Windows language. It does
+not change Windhawk's own language: mod settings/help use Windhawk's host
+localization. Imported titles, notes, calendar names and custom date literals
+are never translated. The saved first day of the week remains independent.
 
 Add HTTPS or webcal subscriptions in Settings. Google Calendar provides a
 secret iCal address; iCloud provides a Public Calendar link. Anyone with a
@@ -58,7 +66,7 @@ from left to right. Clock, date and weather sizes are independent and fitted to
 the available space, with extra panel height reserved for the calendar.
 Date format is editable: `dddd, d MMMM yyyy`, `dd/MM/yyyy`, or for Spanish
 `dddd, d 'de' MMMM 'de' yyyy`. Quote literal text with single quotes. Month and
-weekday names follow Windows regional settings. The viewed period stays on a
+weekday names follow the selected language (Windows region in Automatic). The viewed period stays on a
 separate line; navigation never changes today's header date or weather.
 Clock color and Date color each accept `auto` or `#RRGGBB`, independently of
 the weather. Automatic colors follow the theme accent and text respectively;
@@ -81,7 +89,7 @@ title, calendar grids and meeting cards with their own time column.
 Light/dark variants share their family's geometry. These are visual adaptations,
 not exact replicas or account integrations. The top weather/date/clock row
 and its independent sizes and colors remain available in every theme.
-The viewed-period title follows Windows regional date formatting. First day of
+The viewed-period title uses the selected language's date formatting. First day of
 the week follows Windows by default or can be set explicitly to any weekday;
 this rotates all calendar views without altering subscription WKST rules.
 Entire widget opacity has a 10% display minimum, including a saved value of 0%.
@@ -94,6 +102,10 @@ Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
 control stays available and the state is remembered after restarting.
 
 Compact view shows colored event dots; Month view shows event labels.
+Click an event in the Day, Week or Compact agenda to read its full title,
+dates, calendar, notes, location and link when supplied by the subscription.
+The details panel preserves line breaks and scrolls with the wheel or arrows;
+Close returns to the agenda. Links and notes are displayed as plain text.
 Both use +N for events that do not fit. The refresh icon rotates during a
 refresh. Failed downloads retain the last valid data in memory for that source.
 Import issues and download failures are logged in Windhawk.
@@ -124,7 +136,7 @@ revealing the approximate location. Calendar requests include the URL path
 and query, including any private access token. Requests happen on load, after
 settings changes, on manual refresh and every 15 minutes by default (minimum 5).
 WinHTTP uses automatic proxy detection, disables cookies and authentication,
-and identifies itself as `desktop-calendar/1.1`. Each response is limited to
+and identifies itself as `desktop-calendar/1.2`. Each response is limited to
 8 MiB of iCalendar text, parsed for display and never executed.
 
 Enabled weather with two valid coordinates sends HTTPS GET requests to
@@ -192,10 +204,23 @@ Añade tus suscripciones HTTPS o webcal en Configuración. Cambia de vista con
 las pestañas Compacta, Mes, Semana, Día y Año. Pulsa una fecha para consultar
 su agenda y arrastra el título para mover el panel. Bloqueo impide los cambios
 con clics, rueda o arrastre y permite desbloquearlo con el mismo selector.
+Pulsa un evento de la agenda de Día, Semana o Compacta para leer su título
+completo, fechas, calendario, notas, ubicación y enlace cuando los facilite
+la suscripción. La ficha conserva los saltos de línea y se desplaza con la
+rueda o las flechas; Cerrar vuelve a la agenda. Los datos se muestran como texto.
 La posición se guarda al terminar de arrastrar y al cerrar el mod; se restaura
 dentro del área útil de los monitores disponibles. Los meses, días y títulos
-de periodo siguen la región de Windows. Primer día de la semana permite usar
+de periodo siguen el idioma elegido o la región en Automático. Primer día de la semana permite usar
 la región o elegir cualquier día; no cambia el WKST de las suscripciones.
+En los ajustes del mod, Idioma aparece justo debajo de Tema y antes de los
+ajustes del panel. Automático conserva el idioma y la región de Windows;
+English, Español y Français cambian los textos, días, meses y formatos horarios
+del calendario. Los formatos estándar de fecha siguen el idioma elegido.
+El primer día de semana y los literales de fecha personalizados se conservan.
+No se traducen los títulos, notas ni nombres personales de calendarios.
+El selector no cambia el idioma global de Windhawk: sus ajustes usan el idioma
+del anfitrión, con metadatos en inglés, español y francés. No hay un selector
+adicional dentro del calendario.
 En opacidad A todo el widget se muestra al menos un 10%, incluso si guardas 0%.
 Solo al fondo conserva su rango y mantiene visibles los textos.
 Las recurrencias admiten BYDAY, BYMONTHDAY, BYMONTH, BYSETPOS y WKST además de
@@ -242,7 +267,7 @@ actualización: año anterior, actual y siguiente. El código y el año se enví
 a ese servicio y revelan la ubicación aproximada. Se consulta al cargar,
 guardar ajustes, pulsar actualizar y cada 15 minutos por defecto (mínimo 5).
 Se usa detección automática de proxy, sin cookies ni autenticación, con el
-agente `desktop-calendar/1.1`. Cada respuesta admite hasta 8 MiB de texto
+agente `desktop-calendar/1.2`. Cada respuesta admite hasta 8 MiB de texto
 iCalendar, que solo se analiza para mostrarlo y nunca se ejecuta.
 Con el tiempo activado y ambas coordenadas válidas se consulta por HTTPS
 `api.open-meteo.com/v1/forecast`. Se envían las coordenadas redondeadas a tres
@@ -254,6 +279,65 @@ el equipo y al cambiar la hora o el día local. Respuestas JSON de hasta 64 KiB,
 con la misma política WinHTTP anterior. Datos de Open-Meteo bajo CC BY 4.0.
 Vacía los enlaces y el código municipal, y desactiva el tiempo o vacía una de
 sus coordenadas para detener todas las consultas posteriores.
+
+## Français
+
+Calendrier de bureau pour Windows 11 avec abonnements iCalendar en lecture
+seule, cinq vues, douze thèmes, météo et jours fériés. Il fonctionne dans son
+propre processus Windhawk, indépendamment de l’Explorateur.
+
+Dans les réglages du mod, Langue est la deuxième option, après Thème et avant
+les réglages du panneau : Automatique (Windows), English, Español et Français.
+Le choix est enregistré. Une langue explicite change les boutons, messages,
+jours, mois et formats standard de date/heure, quelle que soit la langue de
+Windows. Automatique conserve le comportement régional de Windows, avec
+l’anglais comme langue de repli. Le premier jour de la semaine reste indépendant.
+Les titres, notes, noms personnels de calendriers et textes littéraux des
+formats de date ne sont pas traduits. Le format par défaut suit la langue
+choisie ; les autres formats personnalisés restent enregistrés. Le sélecteur
+ne change pas la langue globale de Windhawk : les réglages suivent la langue
+de l’application hôte, avec métadonnées en anglais, espagnol et français.
+
+Utiliser les vues Compact, Mois, Semaine, Jour et Année. Cliquer sur un événement
+de l’agenda Compact, Semaine ou Jour ouvre une fiche avec le titre complet,
+les dates/heures de cette occurrence, le calendrier, les notes, le lieu et le
+lien fournis par l’abonnement. Les paragraphes sont conservés ; la molette ou
+les flèches permettent de tout lire. Fermer revient à l’agenda. Les données
+sont du texte en lecture seule : aucun lien ni code importé n’est exécuté.
+Les exceptions et annulations sont prises en compte dans les limites de
+l’importateur. Les pièces jointes et les données non exportées ne sont pas
+récupérées. Une actualisation ferme la fiche pour éviter une occurrence
+obsolète. Verrou bloque les clics, la navigation et le déplacement du panneau.
+
+Ajouter les URL HTTPS/webcal dans Calendriers. Google fournit une adresse iCal
+secrète ; iCloud fournit un lien public. Toute personne possédant le lien public
+peut lire les événements : conserver ces liens privés. Faire glisser l’en-tête
+pour déplacer le panneau ; sa position est enregistrée. Couleurs, dimensions,
+opacité et tailles date/heure/météo restent indépendantes dans tous les thèmes.
+Acrylique simule le verre en GDI sans flou natif. L’opacité du widget entier a
+un minimum visible de 10 % ; l’arrière-plan seul conserve 0 à 100 %.
+
+### Réseau et données
+
+Aucune requête avec les valeurs par défaut : URL, code communal et coordonnées
+vides. Les calendriers utilisent des GET HTTPS WinHTTP avec détection du proxy,
+sans cookies ni authentification. Les URL et leurs éventuels jetons privés
+sont envoyés aux services configurés. Actualisation au chargement, après les
+réglages, sur demande et toutes les 15 minutes par défaut (minimum 5), avec une
+limite de 8 Mio par réponse iCalendar. Un code INE espagnol valide sans URL
+alternative envoie à festivos.io le code et les années précédente, actuelle
+et suivante, ce qui révèle la zone approximative. Données sous CC BY 4.0.
+
+La météo exige deux coordonnées valides et utilise Open-Meteo par HTTPS.
+Latitude/longitude arrondies à trois décimales, unités et variables demandées
+sont envoyées ; le service reçoit aussi l’adresse IP. Le nom du lieu et les
+calendriers ne sont pas envoyés. Requêtes au chargement, après les réglages et
+toutes les 10 minutes par défaut (5–60), nouvel essai après une minute en cas
+d’échec ; aussi sur clic, reprise et changement d’heure/date. Réponses JSON
+limitées à 64 Kio, données sous CC BY 4.0. Les échecs conservent la dernière
+lecture valide en mémoire ; un astérisque indique une lecture ancienne ou un
+échec. Pour arrêter les requêtes suivantes, effacer les URL et le code communal,
+puis désactiver la météo ou effacer une coordonnée.
 */
 // ==/WindhawkModReadme==
 
@@ -261,8 +345,10 @@ sus coordenadas para detener todas las consultas posteriores.
 /*
 - theme: original
   $name: Theme
+  $name:fr-FR: "Thème"
   $name:es-ES: Tema
   $description: Original preserves your custom colors. Other themes change the panel style without overwriting your colors, opacity or calendar settings. Save to remember the choice.
+  $description:fr-FR: "Original conserve vos couleurs personnalisées. Les autres thèmes changent le style sans écraser couleurs, opacité ou calendriers. Enregistrez pour conserver le choix."
   $description:es-ES: Original conserva tus colores personalizados. Los demás temas cambian el estilo sin sobrescribir los colores, la opacidad ni los calendarios. Guarda para recordar la elección.
   $options:
     - original: Original (customizable, dark by default)
@@ -277,6 +363,19 @@ sus coordenadas para detener todas las consultas posteriores.
     - rose-pine: Rosé Pine
     - outlook-light: Outlook light
     - outlook-dark: Outlook dark
+  $options:fr-FR:
+    - original: "Original (personnalisable, sombre par défaut)"
+    - original-light: "Original clair"
+    - google-light: "Google Calendar clair"
+    - google-dark: "Google Calendar sombre"
+    - apple-light: "Apple Calendar clair"
+    - apple-dark: "Apple Calendar sombre"
+    - acrylic: "Acrylique (verre simulé)"
+    - dock: "Dock flottant"
+    - classic-xp: "XP classique"
+    - rose-pine: "Rosé Pine"
+    - outlook-light: "Outlook clair"
+    - outlook-dark: "Outlook sombre"
   $options:es-ES:
     - original: Original (personalizable, oscuro por defecto)
     - original-light: Original claro
@@ -290,108 +389,171 @@ sus coordenadas para detener todas las consultas posteriores.
     - rose-pine: Rosé Pine
     - outlook-light: Outlook claro
     - outlook-dark: Outlook oscuro
+- language: auto
+  $name: Language
+  $name:es-ES: Idioma
+  $name:fr-FR: Langue
+  $description: Automatic keeps Windows UI and regional settings. English, Spanish or French overrides the calendar texts, day/month names and standard date/time formats. Custom date literals and the first day of the week are preserved. Windhawk settings use the host language.
+  $description:es-ES: Automático conserva el idioma y la región de Windows. Inglés, español o francés cambian los textos del calendario, días, meses y formatos de fecha/hora. Se conservan los literales personalizados y el primer día de semana. Los ajustes siguen el idioma de Windhawk.
+  $description:fr-FR: Automatique conserve la langue et la région de Windows. Anglais, espagnol ou français changent les textes du calendrier, jours, mois et formats de date/heure. Les textes de date personnalisés et le premier jour de semaine sont conservés. Les réglages suivent la langue de Windhawk.
+  $options:
+    - auto: Automatic (Windows)
+    - en: English
+    - es: Español
+    - fr: Français
+  $options:es-ES:
+    - auto: Automático (Windows)
+    - en: English
+    - es: Español
+    - fr: Français
+  $options:fr-FR:
+    - auto: Automatique (Windows)
+    - en: English
+    - es: Español
+    - fr: Français
 - opacity: 94
   $name: Panel opacity (%)
+  $name:fr-FR: "Opacité du panneau (%)"
   $name:es-ES: Opacidad del panel (%)
   $description: In Entire widget mode, values below 10% display at 10% so the panel remains visible. Background-only mode retains its full 0–100% range.
+  $description:fr-FR: "En mode Widget entier, le minimum visible est de 10 %. Le mode Arrière-plan uniquement conserve la plage de 0 à 100 %."
   $description:es-ES: A todo el widget muestra al menos un 10% para que el panel siga visible. Solo al fondo conserva el rango completo de 0–100%.
 - opacityMode: background
   $name: Apply transparency
+  $name:fr-FR: "Appliquer la transparence"
   $name:es-ES: Aplicar transparencia
   $options:
     - background: Background only
     - total: Entire widget
+  $options:fr-FR:
+    - background: "Arrière-plan uniquement"
+    - total: "Widget entier"
   $options:es-ES:
     - background: Solo al fondo
     - total: A todo el widget
 - width: 390
   $name: Panel width (px at 96 DPI)
+  $name:fr-FR: "Largeur du panneau (px à 96 PPP)"
   $name:es-ES: Ancho del panel (px a 96 DPI)
 - height: 454
   $name: Panel height (px at 96 DPI)
+  $name:fr-FR: "Hauteur du panneau (px à 96 PPP)"
   $name:es-ES: Altura del panel (px a 96 DPI)
 - showClock: true
   $name: Show clock in the header
+  $name:fr-FR: "Afficher l’heure dans l’en-tête"
   $name:es-ES: Mostrar reloj en la cabecera
   $description: Show local time in the upper-right corner. The date and viewed period remain visible.
+  $description:fr-FR: "Afficher l’heure locale en haut à droite. La date et la période consultée restent visibles."
   $description:es-ES: Muestra la hora local en la esquina superior derecha. La fecha y el periodo consultado siguen visibles.
 - clockSize: 28
   $name: Clock size (px at 96 DPI)
+  $name:fr-FR: "Taille de l’heure (px à 96 PPP)"
   $name:es-ES: Tamaño de la hora (px a 96 DPI)
   $description: 12–48. Automatically fits the available width without overlapping the weather.
+  $description:fr-FR: "12–48. S’adapte à la largeur disponible sans chevaucher la météo."
   $description:es-ES: 12–48. Se adapta al espacio disponible sin solaparse con el tiempo.
 - clockColor: auto
   $name: Clock color
+  $name:fr-FR: "Couleur de l’heure"
   $name:es-ES: Color de la hora
   $description: auto follows the theme accent, or enter #RRGGBB. Contrast adapts to the theme without changing the saved color.
+  $description:fr-FR: "auto suit l’accent du thème ; sinon, saisir #RRGGBB. Le contraste s’adapte au thème sans changer la couleur enregistrée."
   $description:es-ES: auto sigue el acento del tema; también admite #RRGGBB. El contraste se adapta al tema sin cambiar el color guardado.
 - dateSize: 16
   $name: Date size (px at 96 DPI)
+  $name:fr-FR: "Taille de la date (px à 96 PPP)"
   $name:es-ES: Tamaño de la fecha (px a 96 DPI)
   $description: 10–28. Today's weekday, day, month and year. Independent of the clock.
+  $description:fr-FR: "10–28. Jour de la semaine, jour, mois et année. Indépendant de l’heure."
   $description:es-ES: 10–28. Día de la semana, día, mes y año de hoy. Independiente de la hora.
 - dateColor: auto
   $name: Date color
+  $name:fr-FR: "Couleur de la date"
   $name:es-ES: Color de la fecha
   $description: auto follows the theme text, or enter #RRGGBB. Independent of the clock and weather colors, with contrast adapted to the theme.
+  $description:fr-FR: "auto suit le texte du thème ; sinon, saisir #RRGGBB. Indépendant des couleurs de l’heure et de la météo, avec contraste adapté."
   $description:es-ES: auto sigue el texto del tema; también admite #RRGGBB. Independiente de la hora y del tiempo, con contraste adaptado al tema.
 - dateFormat: "dddd, d MMMM yyyy"
   $name: Date format
+  $name:fr-FR: "Format de la date"
   $name:es-ES: Formato de la fecha
   $description: "Windows date format. d = day, ddd/dddd = weekday, M/MM = month number, MMM/MMMM = month name, yy/yyyy = year. Quote literal text with single quotes. Example: dddd, d 'of' MMMM yyyy."
+  $description:fr-FR: "Format Windows : d = jour, ddd/dddd = jour de semaine, M/MM = numéro du mois, MMM/MMMM = nom du mois, yy/yyyy = année. Texte littéral entre apostrophes. Exemple : dddd d MMMM yyyy. Le format par défaut suit la langue choisie."
   $description:es-ES: "Formato de fecha de Windows. d = día, ddd/dddd = día de la semana, M/MM = mes numérico, MMM/MMMM = nombre del mes, yy/yyyy = año. Texto literal entre comillas simples. Ejemplo: dddd, d 'de' MMMM 'de' yyyy."
 - weather:
     - enabled: true
       $name: Show today's weather
+      $name:fr-FR: "Afficher la météo du jour"
       $name:es-ES: Mostrar el tiempo de hoy
       $description: No requests until both coordinates are valid. Hover for details; click to refresh.
+      $description:fr-FR: "Aucune requête avant de définir deux coordonnées valides. Survoler pour les détails ; cliquer pour actualiser."
       $description:es-ES: Sin consultas hasta configurar ambas coordenadas válidas. Pasa el ratón para ver detalles; pulsa para actualizar.
     - latitude: ""
       $name: Latitude
+      $name:fr-FR: "Latitude"
       $name:es-ES: Latitud
       $description: Decimal degrees with a dot, −90 to 90. Sent to Open-Meteo rounded to three decimals.
+      $description:fr-FR: "Degrés décimaux avec un point, de −90 à 90. Envoyée à Open-Meteo avec trois décimales."
       $description:es-ES: Grados decimales con punto, de −90 a 90. Se envía a Open-Meteo redondeada a tres decimales.
     - longitude: ""
       $name: Longitude
+      $name:fr-FR: "Longitude"
       $name:es-ES: Longitud
       $description: Decimal degrees with a dot, −180 to 180. Clear either coordinate to stop weather requests.
+      $description:fr-FR: "Degrés décimaux avec un point, de −180 à 180. Effacer une coordonnée pour arrêter les requêtes météo."
       $description:es-ES: Grados decimales con punto, de −180 a 180. Vacía cualquiera de las coordenadas para detener las consultas.
     - placeName: ""
       $name: Place name
+      $name:fr-FR: "Nom du lieu"
       $name:es-ES: Nombre del lugar
       $description: Optional label, kept locally and never sent to the weather service.
+      $description:fr-FR: "Libellé facultatif, conservé localement et jamais envoyé au service météo."
       $description:es-ES: Etiqueta opcional, guardada localmente y nunca enviada al servicio meteorológico.
     - units: metric
       $name: Units
+      $name:fr-FR: "Unités"
       $name:es-ES: Unidades
       $options:
         - metric: Celsius and km/h
         - imperial: Fahrenheit and mph
+      $options:fr-FR:
+        - metric: "Celsius et km/h"
+        - imperial: "Fahrenheit et mph"
       $options:es-ES:
         - metric: Celsius y km/h
         - imperial: Fahrenheit y mph
     - updateMinutes: 10
       $name: Update interval (minutes)
+      $name:fr-FR: "Intervalle d’actualisation (minutes)"
       $name:es-ES: Intervalo de actualización (minutos)
       $description: 5–60. Independent of calendar refresh. Failed requests retry after one minute.
+      $description:fr-FR: "5–60. Indépendant de l’actualisation des calendriers. Nouvelle tentative après une minute en cas d’échec."
       $description:es-ES: 5–60. Independiente de los calendarios. Los fallos se reintentan al minuto.
     - fontSize: 14
       $name: Weather size (px at 96 DPI)
+      $name:fr-FR: "Taille de la météo (px à 96 PPP)"
       $name:es-ES: Tamaño del tiempo (px a 96 DPI)
       $description: 10–28. Text and icon scale together; the header reserves space automatically.
+      $description:fr-FR: "10–28. Texte et icône changent ensemble ; l’en-tête réserve automatiquement l’espace."
       $description:es-ES: 10–28. Texto e icono se escalan juntos; la cabecera reserva el espacio automáticamente.
     - fontFamily: Segoe UI
       $name: Weather font
+      $name:fr-FR: "Police de la météo"
       $name:es-ES: Fuente del tiempo
     - color: auto
       $name: Weather color
+      $name:fr-FR: "Couleur de la météo"
       $name:es-ES: Color del tiempo
       $description: auto follows the calendar theme, or enter #RRGGBB. Contrast is adapted to each theme without changing the saved color.
+      $description:fr-FR: "auto suit le thème du calendrier ; sinon, saisir #RRGGBB. Le contraste s’adapte sans changer la couleur enregistrée."
       $description:es-ES: auto sigue el tema del calendario; también admite #RRGGBB. Se adapta el contraste de cada tema sin cambiar el color guardado.
   $name: Weather
+  $name:fr-FR: "Météo"
   $name:es-ES: Tiempo meteorológico
 - initialView: compact
   $name: Initial view
+  $name:fr-FR: "Vue initiale"
   $name:es-ES: Vista inicial
   $options:
     - compact: Compact month
@@ -399,6 +561,12 @@ sus coordenadas para detener todas las consultas posteriores.
     - week: Week
     - day: Day
     - year: Year
+  $options:fr-FR:
+    - compact: "Mois compact"
+    - month: "Mois avec événements"
+    - week: "Semaine"
+    - day: "Jour"
+    - year: "Année"
   $options:es-ES:
     - compact: Mensual compacta
     - month: Mensual con eventos
@@ -407,8 +575,10 @@ sus coordenadas para detener todas las consultas posteriores.
     - year: Anual
 - weekStart: locale
   $name: First day of the week
+  $name:fr-FR: "Premier jour de la semaine"
   $name:es-ES: Primer día de la semana
   $description: Follow Windows regional settings or choose a day. Applies to every calendar view; subscription recurrence rules keep their own WKST.
+  $description:fr-FR: "Suivre la région de Windows ou choisir un jour. S’applique à toutes les vues ; les récurrences des abonnements conservent leur propre WKST."
   $description:es-ES: Sigue la región de Windows o elige un día. Se aplica a todas las vistas; las reglas de las suscripciones conservan su propio WKST.
   $options:
     - locale: Windows regional setting
@@ -419,6 +589,15 @@ sus coordenadas para detener todas las consultas posteriores.
     - friday: Friday
     - saturday: Saturday
     - sunday: Sunday
+  $options:fr-FR:
+    - locale: "Région de Windows"
+    - monday: "Lundi"
+    - tuesday: "Mardi"
+    - wednesday: "Mercredi"
+    - thursday: "Jeudi"
+    - friday: "Vendredi"
+    - saturday: "Samedi"
+    - sunday: "Dimanche"
   $options:es-ES:
     - locale: Configuración regional de Windows
     - monday: Lunes
@@ -430,56 +609,76 @@ sus coordenadas para detener todas las consultas posteriores.
     - sunday: Domingo
 - background: "#171D29"
   $name: Background color
+  $name:fr-FR: "Couleur de l’arrière-plan"
   $name:es-ES: Color de fondo
   $description: Custom background for the Original theme. Saved when using other themes.
+  $description:fr-FR: "Arrière-plan personnalisé du thème Original. Conservé avec les autres thèmes."
   $description:es-ES: Fondo personalizado del tema Original. Se conserva al usar otros temas.
 - text: "#EEF4FF"
   $name: Text color
+  $name:fr-FR: "Couleur du texte"
   $name:es-ES: Color del texto
   $description: Custom text for the Original theme. Saved when using other themes.
+  $description:fr-FR: "Texte personnalisé du thème Original. Conservé avec les autres thèmes."
   $description:es-ES: Texto personalizado del tema Original. Se conserva al usar otros temas.
 - accent: "#82D9CD"
   $name: Selection color
+  $name:fr-FR: "Couleur de sélection"
   $name:es-ES: Color de selección
   $description: Custom accent for Original and Original light (adapted for contrast).
+  $description:fr-FR: "Accent personnalisé pour Original et Original clair (contraste adapté)."
   $description:es-ES: Acento personalizado de Original y Original claro (adaptado al contraste).
 - refresh: 15
   $name: Refresh interval (minutes)
+  $name:fr-FR: "Intervalle d’actualisation (minutes)"
   $name:es-ES: Intervalo de actualización (minutos)
   $description: Refresh every 15 minutes by default, with a minimum of 5 minutes. Empty subscription fields disable network access.
+  $description:fr-FR: "Actualisation toutes les 15 minutes par défaut, au minimum 5 minutes. Les abonnements vides désactivent l’accès au réseau."
   $description:es-ES: Actualiza cada 15 minutos por defecto, con un mínimo de 5 minutos. Los campos de suscripción vacíos desactivan el acceso a la red.
 - holidays:
     - municipality: ""
       $name: Holiday municipality (INE code, not postal code)
+      $name:fr-FR: "Commune des jours fériés (code INE, pas postal)"
       $name:es-ES: Municipio de los festivos (código INE, no postal)
       $description: Five-digit INE code. Madrid is 28079. Sends this code and the previous, current and next year to festivos.io each refresh to get published national, regional and local holidays. Leave empty to disable.
+      $description:fr-FR: "Code INE espagnol à cinq chiffres, par exemple 28079 pour Madrid. À chaque actualisation, ce code et les années précédente, actuelle et suivante sont envoyés à festivos.io pour obtenir les jours fériés publiés. Laisser vide pour désactiver."
       $description:es-ES: Cinco dígitos del INE. Madrid es 28079. Envía este código y el año anterior, actual y siguiente a festivos.io en cada actualización para obtener los festivos nacionales, autonómicos y locales publicados. Vacío para desactivar.
     - url: ""
       $name: Alternative holiday URL
+      $name:fr-FR: "URL alternative des jours fériés"
       $name:es-ES: Enlace alternativo de festivos
       $description: An HTTPS or webcal URL replaces the municipal source.
+      $description:fr-FR: "Une URL HTTPS ou webcal remplace la source municipale."
       $description:es-ES: Una URL HTTPS o webcal sustituye la fuente municipal.
     - color: "#FF7575"
       $name: Holiday and Sunday color
+      $name:fr-FR: "Couleur des jours fériés et dimanches"
       $name:es-ES: Color de festivos y domingos
     - markSundays: true
       $name: Highlight Sundays
+      $name:fr-FR: "Mettre les dimanches en évidence"
       $name:es-ES: Resaltar los domingos
   $name: Holidays
+  $name:fr-FR: "Jours fériés"
   $name:es-ES: Festivos
 - sources:
     - - name: ""
         $name: Name
+        $name:fr-FR: "Nom"
         $name:es-ES: Nombre
       - url: ""
         $name: HTTPS or webcal URL
+        $name:fr-FR: "URL HTTPS ou webcal"
         $name:es-ES: Enlace HTTPS o webcal
       - color: "#82D9CD"
         $name: Event color
+        $name:fr-FR: "Couleur des événements"
         $name:es-ES: Color de eventos
   $name: Calendars
+  $name:fr-FR: "Calendriers"
   $name:es-ES: Calendarios
   $description: Up to 16 read-only iCalendar subscriptions. Leave URLs empty to disable calendar downloads.
+  $description:fr-FR: "Jusqu’à 16 abonnements iCalendar en lecture seule. Laisser les URL vides pour désactiver les téléchargements de calendriers."
   $description:es-ES: Hasta 16 suscripciones iCalendar de solo lectura. Deja los enlaces vacíos para desactivar sus descargas.
 */
 // ==/WindhawkModSettings==
@@ -500,7 +699,9 @@ sus coordenadas para detener todas las consultas posteriores.
 #include <charconv>
 #include <cctype>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -517,6 +718,30 @@ struct Source {
     bool holiday = false;
 };
 enum class Mode { Compact, Month, Week, Day, Year };
+enum class Language { Automatic, English, Spanish, French };
+thread_local Language displayLanguage = Language::Automatic;
+struct LanguageScope {
+    Language previous = displayLanguage;
+    explicit LanguageScope(Language language) { displayLanguage = language; }
+    ~LanguageScope() { displayLanguage = previous; }
+};
+Language ParseLanguage(std::wstring_view value) {
+    if (value == L"en") return Language::English;
+    if (value == L"es") return Language::Spanish;
+    if (value == L"fr") return Language::French;
+    return Language::Automatic;
+}
+Language ActiveLanguage() {
+    if (displayLanguage != Language::Automatic) return displayLanguage;
+    const auto language = PRIMARYLANGID(GetUserDefaultUILanguage());
+    return language == LANG_SPANISH ? Language::Spanish : language == LANG_FRENCH ? Language::French : Language::English;
+}
+PCWSTR CalendarLocale(Language language = displayLanguage) {
+    if (language == Language::English) return L"en-US";
+    if (language == Language::Spanish) return L"es-ES";
+    if (language == Language::French) return L"fr-FR";
+    return LOCALE_NAME_USER_DEFAULT;
+}
 enum class Theme { Original, OriginalLight, GoogleLight, GoogleDark, AppleLight, AppleDark,
     Acrylic, Dock, ClassicXP, RosePine, OutlookLight, OutlookDark, Count };
 constexpr PCWSTR ThemeKeys[] = {L"original", L"original-light", L"google-light", L"google-dark",
@@ -554,6 +779,7 @@ struct Settings {
     std::wstring clockColor = L"auto", dateColor = L"auto";
     WeatherSettings weather;
     int weekStart = -1; // -1 follows Windows; 0 = Monday ... 6 = Sunday.
+    Language language = Language::Automatic;
 };
 struct WeatherReading {
     std::wstring key;
@@ -562,10 +788,22 @@ struct WeatherReading {
     bool valid = false, failed = false, day = true, details = false, daily = false;
     system_clock::time_point fetched{};
 };
+using EventText = std::shared_ptr<const std::wstring>;
+EventText ShareEventText(std::wstring value = {}) {
+    static const auto empty = std::make_shared<const std::wstring>();
+    return value.empty() ? empty : std::make_shared<const std::wstring>(std::move(value));
+}
+struct EventDetails {
+    EventText description = ShareEventText(), location = ShareEventText();
+    EventText url = ShareEventText(), title = ShareEventText();
+};
 struct Event {
     sys_days start, end;
     int minute;
     std::wstring title;
+    std::shared_ptr<const EventDetails> details;
+    sys_seconds endTime{}; // Local occurrence end, before rounding to calendar days.
+    int second = 0;
 };
 enum ImportIssue : unsigned {
     UnsupportedRule = 1,
@@ -601,8 +839,18 @@ bool StopRequested() {
     return stopEvent && WaitForSingleObject(stopEvent, 0) != WAIT_TIMEOUT;
 }
 
-PCWSTR UiText(PCWSTR english, PCWSTR spanish) {
-    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH ? spanish : english;
+PCWSTR UiText(PCWSTR english, PCWSTR spanish, PCWSTR french = nullptr) {
+    const auto language = ActiveLanguage();
+    if (language == Language::Spanish) return spanish;
+    if (language == Language::French && french) return french;
+    return english;
+}
+
+std::wstring EventCaption(const Event& event) {
+    // Imported text remains unchanged; only the generated missing-title label
+    // is translated again when the user changes language without reimporting.
+    return event.details && event.details->title->empty()
+        ? UiText(L"Untitled", L"Sin título", L"Sans titre") : event.title;
 }
 
 template<typename... Args>
@@ -649,15 +897,16 @@ std::wstring WeatherKey(const WeatherSettings& config) {
 }
 
 std::vector<Source> SourcesForYear(const Settings& config, int currentYear) {
+    const LanguageScope language(config.language);
     auto sources = config.sources;
     if (!config.holidayUrl.empty()) {
-        sources.push_back({UiText(L"Holiday", L"Festivo"), config.holidayUrl, config.holidayColor, true});
+        sources.push_back({UiText(L"Holiday", L"Festivo", L"Jour férié"), config.holidayUrl, config.holidayColor, true});
     } else if (ValidMunicipality(config.municipality)) {
         for (int offset : {0, 1, -1}) {
             const int year = currentYear + offset;
             auto url = L"https://festivos.io/v1/" + std::to_wstring(year) +
                 L"/municipio/" + config.municipality + L".ics";
-            sources.push_back({UiText(L"Holiday", L"Festivo"), std::move(url), config.holidayColor, true});
+            sources.push_back({UiText(L"Holiday", L"Festivo", L"Jour férié"), std::move(url), config.holidayColor, true});
         }
     }
     return sources;
@@ -828,6 +1077,8 @@ void LoadSettings() {
         Wh_GetIntSetting(L"showClock") != 0,
         ParseTheme(Setting(L"theme")),
     };
+    next.language = ParseLanguage(Setting(L"language"));
+    const LanguageScope language(next.language);
     const auto size = [](PCWSTR key, int fallback, int minimum, int maximum) {
         const int value = Wh_GetIntSetting(key);
         return std::clamp(value ? value : fallback, minimum, maximum);
@@ -856,7 +1107,7 @@ void LoadSettings() {
         auto url = Trim(Setting(L"sources[%d].url", index));
         if (url.empty()) continue;
         auto name = Setting(L"sources[%d].name", index);
-        if (name.empty()) name = UiText(L"Calendar ", L"Calendario ") + std::to_wstring(index + 1);
+        if (name.empty()) name = UiText(L"Calendar ", L"Calendario ", L"Calendrier ") + std::to_wstring(index + 1);
         next.sources.push_back({std::move(name), std::move(url),
             Color(Setting(L"sources[%d].color", index), next.accent)});
     }
@@ -1113,18 +1364,18 @@ DWORD WINAPI WeatherLoop(void*) {
 
 PCWSTR WeatherCondition(int code) {
     switch (code) {
-        case 0: return UiText(L"Clear", L"Despejado");
-        case 1: return UiText(L"Mostly clear", L"Poco nuboso");
-        case 2: return UiText(L"Partly cloudy", L"Parcialmente nuboso");
-        case 3: return UiText(L"Cloudy", L"Nublado");
-        case 45: case 48: return UiText(L"Fog", L"Niebla");
-        case 51: case 53: case 55: case 56: case 57: return UiText(L"Drizzle", L"Llovizna");
-        case 61: case 63: case 65: case 66: case 67: return UiText(L"Rain", L"Lluvia");
-        case 71: case 73: case 75: case 77: return UiText(L"Snow", L"Nieve");
-        case 80: case 81: case 82: return UiText(L"Rain showers", L"Chubascos");
-        case 85: case 86: return UiText(L"Snow showers", L"Chubascos de nieve");
-        case 95: case 96: case 99: return UiText(L"Thunderstorms", L"Tormentas");
-        default: return UiText(L"Weather", L"Tiempo");
+        case 0: return UiText(L"Clear", L"Despejado", L"Ciel dégagé");
+        case 1: return UiText(L"Mostly clear", L"Poco nuboso", L"Plutôt dégagé");
+        case 2: return UiText(L"Partly cloudy", L"Parcialmente nuboso", L"Partiellement nuageux");
+        case 3: return UiText(L"Cloudy", L"Nublado", L"Nuageux");
+        case 45: case 48: return UiText(L"Fog", L"Niebla", L"Brouillard");
+        case 51: case 53: case 55: case 56: case 57: return UiText(L"Drizzle", L"Llovizna", L"Bruine");
+        case 61: case 63: case 65: case 66: case 67: return UiText(L"Rain", L"Lluvia", L"Pluie");
+        case 71: case 73: case 75: case 77: return UiText(L"Snow", L"Nieve", L"Neige");
+        case 80: case 81: case 82: return UiText(L"Rain showers", L"Chubascos", L"Averses");
+        case 85: case 86: return UiText(L"Snow showers", L"Chubascos de nieve", L"Averses de neige");
+        case 95: case 96: case 99: return UiText(L"Thunderstorms", L"Tormentas", L"Orages");
+        default: return UiText(L"Weather", L"Tiempo", L"Météo");
     }
 }
 
@@ -1234,21 +1485,28 @@ Date ParseDate(std::string_view value, std::string_view zone = {}) {
     return ParseDate(value, timezones, zone);
 }
 
-std::wstring EventTitle(std::string_view raw) {
+std::wstring CalendarText(std::string_view raw, bool multiline = true, bool unescape = true) {
     std::string text;
-    for (size_t index = 0; index < raw.size() && text.size() < 2048; ++index) {
+    for (size_t index = 0; index < raw.size(); ++index) {
         char ch = raw[index];
-        if (ch == '\\' && index + 1 < raw.size()) {
+        if (unescape && ch == '\\' && index + 1 < raw.size()) {
             ch = raw[++index];
-            if (ch == 'n' || ch == 'N') ch = ' ';
+            if (ch == 'n' || ch == 'N') ch = multiline ? '\n' : ' ';
         }
-        if (static_cast<unsigned char>(ch) >= 32) text += ch;
+        if (static_cast<unsigned char>(ch) >= 32 || (multiline && (ch == '\n' || ch == '\t'))) text += ch;
     }
-    if (text.empty()) return UiText(L"Untitled", L"Sin título");
     int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
     std::wstring result(size, L'\0');
     MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), result.data(), size);
     return result;
+}
+
+std::wstring EventTitle(std::string_view raw) {
+    auto text = CalendarText(raw, false);
+    if (text.size() > 2048) {
+        text.resize(text[2047] >= 0xD800 && text[2047] <= 0xDBFF ? 2047 : 2048);
+    }
+    return text.empty() ? UiText(L"Untitled", L"Sin título", L"Sans titre") : text;
 }
 
 int WeekdayIndex(sys_days date) {
@@ -1462,7 +1720,8 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
     };
     struct Component {
         Date start, end, recurrence;
-        std::wstring title = UiText(L"Untitled", L"Sin título");
+        std::wstring title = UiText(L"Untitled", L"Sin título", L"Sans titre");
+        EventDetails details;
         std::string uid, rule, rawStart, startZone, rawRecurrence, recurrenceZone, stamp;
         std::vector<Occurrence> extra;
         std::vector<Date> excluded;
@@ -1470,6 +1729,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         unsigned issues = 0;
         bool cancelled = false, hasRecurrence = false, hasTitle = false;
         bool hasStart = false, future = false;
+        bool hasDescription = false, hasLocation = false, hasUrl = false;
     } current;
     std::vector<Component> components;
     bool inside = false, complete = false;
@@ -1515,7 +1775,21 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             if (name == "DTSTAMP") current.stamp = value;
             if (name == "SUMMARY") {
                 current.title = EventTitle(value);
+                current.details.title = ShareEventText(CalendarText(value));
                 current.hasTitle = true;
+            }
+            if (name == "DESCRIPTION") {
+                current.details.description = ShareEventText(CalendarText(value));
+                current.hasDescription = true;
+            }
+            if (name == "LOCATION") {
+                current.details.location = ShareEventText(CalendarText(value));
+                current.hasLocation = true;
+            }
+            if (name == "URL") {
+                // URI values do not use iCalendar TEXT escaping. Display only.
+                current.details.url = ShareEventText(CalendarText(value, false, false));
+                current.hasUrl = true;
             }
             if (name == "STATUS") current.cancelled = value == "CANCELLED";
             if (name == "RRULE") current.rule = value;
@@ -1582,11 +1856,13 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         return start.minute < 0 ? seconds(days{1}) : seconds::zero();
     };
     bool eventLimitExceeded = false;
-    auto append = [&](Date date, seconds duration, const std::wstring& title) {
+    auto append = [&](Date date, seconds duration, const std::wstring& title,
+                      const std::shared_ptr<const EventDetails>& details) {
         if (cancelled()) return false;
         if (feed.events.size() >= MaxEvents) { eventLimitExceeded = true; return false; }
         const auto end = ceil<days>(moment(date) + duration);
-        feed.events.push_back({date.day, std::max(date.day + days{1}, end), date.minute, title});
+        feed.events.push_back({date.day, std::max(date.day + days{1}, end), date.minute, title,
+                               details, moment(date) + duration, date.second});
         return true;
     };
     auto newer = [](const Component& left, const Component& right) {
@@ -1617,6 +1893,9 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
         const auto* master = group.master;
         if (master && master->cancelled) continue;
         const seconds masterDuration = master ? durationOf(*master) : seconds::zero();
+        const auto masterDetails = std::make_shared<const EventDetails>(master ? master->details : EventDetails{});
+        std::map<const Component*, std::shared_ptr<const EventDetails>> exceptionDetails;
+        std::map<const Component*, std::wstring> exceptionTitles;
         std::map<DateKey, const Component*> overrides, ranges;
         for (const auto& [key, exception] : group.exceptions) {
             if (cancelled()) return false;
@@ -1628,6 +1907,28 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             }
             overrides.emplace(key, exception);
             if (exception->future) ranges.emplace(key, exception);
+        }
+        // A missing property inherits the active series value; an explicit
+        // empty property clears it. Resolve once, sharing notes across instances.
+        auto activeDetails = masterDetails;
+        auto activeTitle = master ? master->title : std::wstring(UiText(L"Untitled", L"Sin título", L"Sans titre"));
+        for (const auto& [key, exception] : overrides) {
+            auto resolved = activeDetails;
+            if (exception->hasTitle || exception->hasDescription || exception->hasLocation || exception->hasUrl) {
+                auto details = *activeDetails;
+                if (exception->hasTitle) details.title = exception->details.title;
+                if (exception->hasDescription) details.description = exception->details.description;
+                if (exception->hasLocation) details.location = exception->details.location;
+                if (exception->hasUrl) details.url = exception->details.url;
+                resolved = std::make_shared<const EventDetails>(std::move(details));
+            }
+            exceptionDetails.emplace(exception, resolved);
+            const auto title = exception->hasTitle ? exception->title : activeTitle;
+            exceptionTitles.emplace(exception, title);
+            if (exception->future && !exception->cancelled) {
+                activeDetails = std::move(resolved);
+                activeTitle = title;
+            }
         }
         if (master && master->start.valid) {
             std::set<DateKey> emitted;
@@ -1641,6 +1942,7 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
                 Date date = original;
                 auto duration = masterDuration;
                 const auto* title = &master->title;
+                auto details = masterDetails;
                 auto range = ranges.upper_bound(key);
                 if (range != ranges.begin()) {
                     const auto& change = *std::prev(range)->second;
@@ -1673,10 +1975,11 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
                         date = ParseDate(formatted, timezones, zone);
                         if (!date.valid) { feed.issues |= UnsupportedException; return true; }
                         if (change.end.valid) duration = durationOf(change);
-                        if (change.hasTitle) title = &change.title;
+                        title = &exceptionTitles.at(&change);
+                        details = exceptionDetails.at(&change);
                     } else feed.issues |= UnsupportedException;
                 }
-                return append(date, duration, *title);
+                return append(date, duration, *title, details);
             };
             if (!emit(master->start, master->rawStart, master->startZone)) return false;
             for (const auto& extra : master->extra)
@@ -1693,8 +1996,8 @@ bool ParseCalendar(std::string_view body, Feed& feed) {
             if (exception->cancelled) continue;
             const auto start = exception->start.valid ? exception->start : exception->recurrence;
             const auto duration = exception->end.valid || !master ? durationOf(*exception, start) : masterDuration;
-            const auto& title = exception->hasTitle || !master ? exception->title : master->title;
-            if (!append(start, duration, title)) return false;
+            const auto& title = exceptionTitles.at(exception);
+            if (!append(start, duration, title, exceptionDetails.at(exception))) return false;
         }
     }
     return !StopRequested() && feed.events.size() <= MaxEvents;
@@ -1851,13 +2154,13 @@ std::array<std::wstring, N> LocaleNames(LCTYPE first, const PCWSTR (&fallback)[N
 constexpr PCWSTR EnglishMonths[] = {L"January", L"February", L"March", L"April", L"May",
     L"June", L"July", L"August", L"September", L"October", L"November", L"December"};
 constexpr PCWSTR EnglishWeekdays[] = {L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa", L"Su"};
-const auto MonthNames = LocaleNames(LOCALE_SMONTHNAME1, EnglishMonths);
-// Windows numbers these from Monday; painting rotates them to the selected first day.
-const auto WeekdayNames = LocaleNames(LOCALE_SSHORTESTDAYNAME1, EnglishWeekdays);
-const PCWSTR ModeNames[] = {UiText(L"Compact", L"Compacta"), UiText(L"Month", L"Mes"),
-    UiText(L"Week", L"Semana"), UiText(L"Day", L"Día"), UiText(L"Year", L"Año")};
-const PCWSTR ShortModeNames[] = {L"Cmp", UiText(L"Mth", L"Mes"), UiText(L"Wk", L"Sem"),
-    UiText(L"Day", L"Día"), UiText(L"Yr", L"Año")};
+PCWSTR ModeName(Mode mode, bool shortName = false) {
+    const PCWSTR names[] = {UiText(L"Compact", L"Compacta", L"Compact"), UiText(L"Month", L"Mes", L"Mois"),
+        UiText(L"Week", L"Semana", L"Semaine"), UiText(L"Day", L"Día", L"Jour"), UiText(L"Year", L"Año", L"Année")};
+    const PCWSTR shortNames[] = {L"Cmp", UiText(L"Mth", L"Mes", L"M."), UiText(L"Wk", L"Sem", L"Sem"),
+        UiText(L"Day", L"Día", L"Jr"), UiText(L"Yr", L"Año", L"An")};
+    return (shortName ? shortNames : names)[int(mode)];
+}
 
 struct ToolbarLayout {
     int tabsRight, top;
@@ -1982,18 +2285,32 @@ struct View {
     unsigned refreshFrame = 0;
     struct DayTarget { RECT area; sys_days day; };
     std::vector<DayTarget> dayTargets;
+    struct EventTarget { RECT area; Event event; std::wstring source; };
+    std::vector<EventTarget> eventTargets;
+    std::optional<EventTarget> eventDetails;
+    RECT detailsClose{}, detailsPrevious{}, detailsNext{}, detailsBounds{};
+    int detailsOffset = 0, detailsMaximum = 0;
     int Scale(int value) const { return MulDiv(value, dpi, 96); }
+    void CloseDetails() {
+        eventDetails.reset();
+        detailsOffset = detailsMaximum = 0;
+        detailsClose = detailsPrevious = detailsNext = detailsBounds = {};
+    }
     void Select(sys_days value) {
         selected = value;
         year_month_day date(value);
         month = date.year() / date.month();
         agendaOffset = 0;
         dayTargets.clear();
+        eventTargets.clear();
+        CloseDetails();
     }
     void ChangeMode(Mode value) {
         mode = value;
         agendaOffset = 0;
         dayTargets.clear();
+        eventTargets.clear();
+        CloseDetails();
     }
     void Navigate(int amount) {
         if (mode == Mode::Week) Select(selected + days(amount * 7));
@@ -2003,7 +2320,11 @@ struct View {
     bool ScrollAgenda(int amount) {
         if (!agendaPage || agendaCount <= agendaPage) return false;
         agendaOffset = std::clamp(agendaOffset + amount, 0, agendaCount - agendaPage);
+        eventTargets.clear();
         return true;
+    }
+    void ScrollDetails(int amount) {
+        detailsOffset = std::clamp(detailsOffset + amount, 0, detailsMaximum);
     }
 };
 
@@ -2049,15 +2370,24 @@ DWORD ClockStamp(const SYSTEMTIME& local) {
     return (DWORD(local.wDay) * 24 + local.wHour) * 60 + local.wMinute;
 }
 
-std::wstring HeaderClock(const SYSTEMTIME& local) {
+std::wstring LocalizedTime(const SYSTEMTIME& local, bool showSeconds = false) {
     wchar_t clock[48]{};
-    swprintf(clock, std::size(clock), L"%02u:%02u", unsigned(local.wHour), unsigned(local.wMinute));
+    if (displayLanguage != Language::Automatic &&
+        GetTimeFormatEx(CalendarLocale(), showSeconds ? 0 : TIME_NOSECONDS, &local, nullptr,
+                        clock, int(std::size(clock))) > 1) return clock;
+    if (showSeconds) swprintf(clock, std::size(clock), L"%02u:%02u:%02u", unsigned(local.wHour), unsigned(local.wMinute), unsigned(local.wSecond));
+    else swprintf(clock, std::size(clock), L"%02u:%02u", unsigned(local.wHour), unsigned(local.wMinute));
     return clock;
 }
 
+std::wstring HeaderClock(const SYSTEMTIME& local) { return LocalizedTime(local); }
+
 std::wstring HeaderDate(const SYSTEMTIME& local, const Settings& config,
-                        PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
+                        PCWSTR locale = nullptr) {
+    if (!locale) locale = CalendarLocale(config.language);
     wchar_t buffer[512]{};
+    if (config.language != Language::Automatic && config.dateFormat == L"dddd, d MMMM yyyy" &&
+        GetDateFormatEx(locale, DATE_LONGDATE, &local, nullptr, buffer, int(std::size(buffer)), nullptr)) return buffer;
     if (GetDateFormatEx(locale, 0, &local, config.dateFormat.c_str(), buffer, int(std::size(buffer)), nullptr)) return buffer;
     if (GetDateFormatEx(locale, 0, &local, L"dddd, d MMMM yyyy", buffer, int(std::size(buffer)), nullptr)) return buffer;
     swprintf(buffer, std::size(buffer), L"%02u/%02u/%04u", unsigned(local.wDay), unsigned(local.wMonth), unsigned(local.wYear));
@@ -2093,8 +2423,9 @@ EventCellLayout LayoutEventCell(int count, int stored, bool counterFitsHeader) {
     return {visible, count - visible, counterOnOwnRow};
 }
 
-std::wstring CalendarDateText(sys_days day, DWORD flags, PCWSTR locale = LOCALE_NAME_USER_DEFAULT,
+std::wstring CalendarDateText(sys_days day, DWORD flags, PCWSTR locale = nullptr,
                               PCWSTR picture = nullptr) {
+    if (!locale) locale = CalendarLocale();
     const year_month_day date(day);
     SYSTEMTIME value{WORD(int(date.year())), WORD(unsigned(date.month())), 0, WORD(unsigned(date.day()))};
     wchar_t buffer[256]{};
@@ -2109,16 +2440,92 @@ std::wstring CalendarDateText(sys_days day, DWORD flags, PCWSTR locale = LOCALE_
     return fallback;
 }
 
-std::wstring PeriodCaption(const View& view, PCWSTR locale = LOCALE_NAME_USER_DEFAULT) {
+std::wstring PeriodCaption(const View& view, PCWSTR locale = nullptr) {
+    if (!locale) locale = CalendarLocale(view.config.language);
     if (view.mode == Mode::Year) return CalendarDateText(sys_days(view.month / 1), 0, locale, L"yyyy");
     if (view.mode == Mode::Day) return CalendarDateText(view.selected, DATE_LONGDATE, locale);
     if (view.mode == Mode::Week) {
-        const auto start = WeekBeginning(view.selected, FirstWeekday(view.config, locale));
+        const auto start = WeekBeginning(view.selected, FirstWeekday(view.config));
         const auto end = start + days{6};
         const DWORD flags = year_month_day(start).year() == year_month_day(end).year() ? DATE_MONTHDAY : DATE_SHORTDATE;
         return CalendarDateText(start, flags, locale) + L" – " + CalendarDateText(end, flags, locale);
     }
     return CalendarDateText(sys_days(view.month / 1), DATE_YEARMONTH, locale);
+}
+
+std::wstring EventDetailText(const Event& event, std::wstring_view source) {
+    auto dateText = [](sys_days day) { return CalendarDateText(day, DATE_LONGDATE); };
+    auto timeText = [](int minute, int second) {
+        SYSTEMTIME value{};
+        value.wHour = WORD(minute / 60); value.wMinute = WORD(minute % 60); value.wSecond = WORD(second);
+        return LocalizedTime(value, second != 0);
+    };
+    auto text = (event.details && !event.details->title->empty() ? *event.details->title : EventCaption(event)) +
+        L"\n\n" + dateText(event.start);
+    if (event.minute < 0) {
+        if (event.end > event.start + days{1}) text += L" – " + dateText(event.end - days{1});
+        text += std::wstring(L"\n") + UiText(L"All day", L"Todo el día", L"Toute la journée");
+    } else {
+        text += L"\n" + timeText(event.minute, event.second);
+        const auto start = sys_seconds(event.start) + minutes(event.minute) + seconds(event.second);
+        if (event.endTime > start) {
+            const auto endDay = floor<days>(event.endTime);
+            const auto time = event.endTime - endDay;
+            const auto minute = duration_cast<minutes>(time);
+            text += L" – ";
+            if (endDay != event.start) text += dateText(endDay) + L" ";
+            text += timeText(int(minute.count()), int((time - minute).count()));
+        }
+        text += std::wstring(L"\n") + UiText(L"Local time", L"Hora local", L"Heure locale");
+    }
+    text += std::wstring(L"\n\n") + UiText(L"Calendar: ", L"Calendario: ", L"Calendrier : ") + std::wstring(source);
+    if (event.details) {
+        if (!event.details->location->empty())
+            text += std::wstring(L"\n\n") + UiText(L"Location\n", L"Ubicación\n", L"Lieu\n") + *event.details->location;
+        if (!event.details->url->empty())
+            text += std::wstring(L"\n\n") + UiText(L"Link\n", L"Enlace\n", L"Lien\n") + *event.details->url;
+        if (!event.details->description->empty())
+            text += std::wstring(L"\n\n") + UiText(L"Notes\n", L"Notas\n", L"Notes\n") + *event.details->description;
+    }
+    return text;
+}
+
+// Measure explicit lines as well as wrapping long words/URLs. Never ellipsize
+// notes, and never split a UTF-16 surrogate pair at a wrapping boundary.
+std::vector<std::wstring> WrapDetailText(HDC dc, std::wstring_view text, int width) {
+    std::vector<std::wstring> lines;
+    std::wstring expanded;
+    for (wchar_t ch : text) {
+        if (ch == L'\t') expanded += L"    ";
+        else expanded += ch;
+    }
+    text = expanded;
+    while (!text.empty()) {
+        const auto newline = text.find(L'\n');
+        auto paragraph = text.substr(0, newline);
+        if (paragraph.ends_with(L"\r")) paragraph.remove_suffix(1);
+        if (paragraph.empty()) lines.emplace_back();
+        while (!paragraph.empty()) {
+            int fit = 0;
+            SIZE measured{};
+            GetTextExtentExPointW(dc, paragraph.data(), int(paragraph.size()), std::max(1, width), &fit, nullptr, &measured);
+            size_t count = std::min(paragraph.size(), size_t(std::max(1, fit)));
+            if (count < paragraph.size()) {
+                const auto space = paragraph.substr(0, count).find_last_of(L" \t");
+                if (space != paragraph.npos && space > 0) count = space + 1;
+                if (count && paragraph[count - 1] >= 0xD800 && paragraph[count - 1] <= 0xDBFF) {
+                    if (count > 1) --count;
+                    else if (paragraph.size() > 1) ++count;
+                }
+            }
+            lines.emplace_back(paragraph.substr(0, count));
+            paragraph.remove_prefix(count);
+        }
+        if (newline == text.npos) break;
+        text.remove_prefix(newline + 1);
+        if (text.empty()) lines.emplace_back();
+    }
+    return lines;
 }
 
 RECT ClampPanel(RECT work, POINT point, int width, int height) {
@@ -2214,6 +2621,10 @@ void CompositeLayer(DWORD* pixels, const DWORD* mask, size_t count,
 }
 
 void Paint(HWND window, View& view) {
+    const LanguageScope language(view.config.language);
+    const auto MonthNames = LocaleNames(LOCALE_SMONTHNAME1, EnglishMonths, CalendarLocale());
+    // Windows names start at Monday; rotate only when painting the chosen week start.
+    const auto WeekdayNames = LocaleNames(LOCALE_SSHORTESTDAYNAME1, EnglishWeekdays, CalendarLocale());
     PAINTSTRUCT paint{};
     HDC destination = BeginPaint(window, &paint);
     RECT area{};
@@ -2358,9 +2769,9 @@ void Paint(HWND window, View& view) {
             ? ReadableColor(accent, background) : weatherColor, weatherConfig.size + 8, true, false, FW_NORMAL, L"Segoe UI Symbol");
         const int textLeft = icon.right + 4;
         const RECT textArea{textLeft, rect.top, rect.right, rect.bottom};
-        auto title = !WeatherConfigured(weatherConfig) ? std::wstring(UiText(L"Location", L"Ubicación")) :
+        auto title = !WeatherConfigured(weatherConfig) ? std::wstring(UiText(L"Location", L"Ubicación", L"Lieu")) :
             reading.valid ? Temperature(reading.temperature, weatherConfig) :
-            std::wstring(reading.failed ? UiText(L"Unavailable", L"Sin datos") : UiText(L"Loading…", L"Cargando…"));
+            std::wstring(reading.failed ? UiText(L"Unavailable", L"Sin datos", L"Indisponible") : UiText(L"Loading…", L"Cargando…", L"Chargement…"));
         if (reading.failed || WeatherStale(reading, weatherConfig)) title += L" *";
         if (reading.valid) {
             const auto full = title + L"  " + WeatherCondition(reading.code);
@@ -2404,7 +2815,7 @@ void Paint(HWND window, View& view) {
     };
     const auto controlsColor = view.interactionLocked ? muted : palette.apple ? accent : foreground;
     toolbarLabel(L"‹", toolbar.previous, controlsColor, heading);
-    toolbarLabel(UiText(L"Today", L"Hoy"), toolbar.today, view.interactionLocked ? muted : accent,
+    toolbarLabel(UiText(L"Today", L"Hoy", L"Auj."), toolbar.today, view.interactionLocked ? muted : accent,
                  width < 420 ? tiny : small);
     toolbarLabel(L"›", toolbar.next, controlsColor, heading);
     const bool busy = refreshing.load();
@@ -2415,7 +2826,7 @@ void Paint(HWND window, View& view) {
     const int checkX = toolbar.lock.right - 14;
     const auto lockColor = view.interactionLocked ? accent : muted;
     const int lockTop = toolbar.lock.top, lockHeight = toolbar.lock.bottom - toolbar.lock.top;
-    label(width < 420 ? UiText(L"Lock", L"Bloq.") : UiText(L"Lock", L"Bloqueo"), toolbar.lock.left, lockTop,
+    label(width < 420 ? UiText(L"Lock", L"Bloq.", L"Verr.") : UiText(L"Lock", L"Bloqueo", L"Verrou"), toolbar.lock.left, lockTop,
           checkX - toolbar.lock.left - 2, lockHeight, lockColor, width < 420 ? tiny : small);
     const int checkTop = lockTop + (lockHeight - 14) / 2;
     fill(checkX, checkTop, 14, 14, lockColor, 2);
@@ -2438,15 +2849,15 @@ void Paint(HWND window, View& view) {
         }
         SIZE extent{};
         SelectObject(dc, small);
-        GetTextExtentPoint32W(dc, ModeNames[index], int(std::wcslen(ModeNames[index])), &extent);
+        GetTextExtentPoint32W(dc, ModeName(Mode(index)), int(std::wcslen(ModeName(Mode(index)))), &extent);
         const bool full = extent.cx <= scale(area.right - area.left - 2);
         const auto tabColor = active && (outlook || rose || xp) ? accent : active && styled
             ? google ? ContrastText(accent) : ReadableColor(foreground, palette.activeTab)
             : active ? accent : muted;
-        toolbarLabel(full ? ModeNames[index] : ShortModeNames[index], area, tabColor, full ? small : tiny);
+        toolbarLabel(ModeName(Mode(index), !full), area, tabColor, full ? small : tiny);
     }
 
-    struct AgendaRow { int minute; std::wstring title, source; COLORREF color; bool holiday; };
+    struct AgendaRow { int minute; std::wstring title, source; COLORREF color; bool holiday; Event event{}; };
     struct CalendarDay {
         std::vector<AgendaRow> entries;
         std::vector<COLORREF> colors;
@@ -2510,7 +2921,7 @@ void Paint(HWND window, View& view) {
                             cell.colors.push_back(source.color);
                     }
                     if ((view.mode == Mode::Month || view.mode == Mode::Week) && eventSlots > 0) {
-                        AgendaRow row{day == event.start ? event.minute : -1, event.title,
+                        AgendaRow row{day == event.start ? event.minute : -1, EventCaption(event),
                                       source.name, source.color, source.holiday};
                         auto position = std::upper_bound(cell.entries.begin(), cell.entries.end(), row, earlier);
                         if (position != cell.entries.end() || int(cell.entries.size()) < eventSlots) {
@@ -2521,7 +2932,7 @@ void Paint(HWND window, View& view) {
                 }
                 if (hasAgenda && event.start <= view.selected && view.selected < event.end) {
                     agenda.push_back({event.start == view.selected ? event.minute : -1,
-                                      event.title, source.name, source.color, source.holiday});
+                                      EventCaption(event), source.name, source.color, source.holiday, event});
                 }
             }
         }
@@ -2534,9 +2945,9 @@ void Paint(HWND window, View& view) {
     };
     auto timeText = [](int minute) -> std::wstring {
         if (minute < 0) return {};
-        wchar_t clock[8]{};
-        swprintf(clock, std::size(clock), L"%02d:%02d", minute / 60, minute % 60);
-        return clock;
+        SYSTEMTIME clock{};
+        clock.wHour = WORD(minute / 60); clock.wMinute = WORD(minute % 60);
+        return LocalizedTime(clock);
     };
     auto barText = [](COLORREF color) {
         int luminance = 299 * GetRValue(color) + 587 * GetGValue(color) + 114 * GetBValue(color);
@@ -2773,6 +3184,7 @@ void Paint(HWND window, View& view) {
     view.agendaPage = 0;
     view.agendaPrevious = view.agendaNext = view.agendaBounds = {};
     view.agendaCount = int(agenda.size());
+    view.eventTargets.clear();
     if (hasAgenda) {
         std::ranges::stable_sort(agenda, earlier);
         const int top = view.mode == Mode::Day ? gridTop : gridTop + weekdayHeight + gridHeight + (styled ? 12 : 2);
@@ -2786,12 +3198,13 @@ void Paint(HWND window, View& view) {
         else fill(Margin, top, gridWidth, 1, muted);
         auto title = std::to_wstring(unsigned(selected.day())) + L" " +
                      MonthNames[unsigned(selected.month()) - 1];
+        if (view.config.language != Language::Automatic) title = CalendarDateText(view.selected, DATE_MONTHDAY);
         const auto& selectedCell = calendar[(view.selected - first).count()];
         const auto selectedColor = dayColor(view.selected, selectedCell.holiday, foreground);
         if (apple) {
             fittedLabel(std::to_wstring(unsigned(selected.day())), {Margin + 8, top + 2, Margin + 46, top + 44},
                 selectedColor, 32, true, false, FW_LIGHT);
-            fittedLabel(MonthNames[unsigned(selected.month()) - 1] + L" " + std::to_wstring(int(selected.year())),
+            fittedLabel(CalendarDateText(view.selected, DATE_YEARMONTH),
                 {Margin + 52, top + 6, width - 122, top + 40}, muted, 13, false, false, FW_NORMAL);
         } else label(title, google ? Margin + 8 : 19, top + (google ? 6 : 2), width - (google ? 150 : 142), 25,
               selectedColor, normal);
@@ -2805,15 +3218,17 @@ void Paint(HWND window, View& view) {
             label(amount, width - 93, arrowTop, 55, 25, muted, small, true);
             label(L"↓", width - 38, arrowTop, 21, 25, accent, normal, true);
         }
-        if (agenda.empty()) label(UiText(L"No events", L"Sin eventos"), styled ? Margin + 12 : 19, top + agendaHeader, width - 38, 25, muted, normal);
+        if (agenda.empty()) label(UiText(L"No events", L"Sin eventos", L"Aucun événement"), styled ? Margin + 12 : 19, top + agendaHeader, width - 38, 25, muted, normal);
         const int end = std::min(view.agendaCount, view.agendaOffset + view.agendaPage);
         for (int index = view.agendaOffset; index < end; ++index) {
             const auto& row = agenda[index];
             int y = top + agendaHeader + (index - view.agendaOffset) * agendaRowHeight;
+            const RECT target{Margin, y, width - Margin, std::min(bodyBottom, y + agendaRowHeight)};
+            if (target.bottom > target.top) view.eventTargets.push_back({target, row.event, row.source});
             const auto rowColor = original ? row.color : ReadableColor(row.color, background);
             auto detail = timeText(row.minute);
             if (styled) {
-                if (detail.empty()) detail = UiText(L"All day", L"Todo el día");
+                if (detail.empty()) detail = UiText(L"All day", L"Todo el día", L"Journée");
                 if (google) {
                     label(detail, Margin - 1, y + 3, 58, 24, muted, tiny, true);
                     fill(Margin + 58, y, 1, agendaRowHeight, palette.divider);
@@ -2869,12 +3284,63 @@ void Paint(HWND window, View& view) {
             } else {
                 fill(19, y + 4, 3, 26, indicatorColor(row.color, background));
                 label(row.title, 29, y, width - 48, 20, row.holiday ? rowColor : foreground, normal);
-                if (detail.empty()) detail = UiText(L"All day / ongoing", L"Todo el día / en curso");
+                if (detail.empty()) detail = UiText(L"All day / ongoing", L"Todo el día / en curso", L"Toute la journée / en cours");
                 label(detail + L"  ·  " + row.source, 29, y + 18, width - 48, 16, muted, small);
             }
         }
     }
-    if (view.weatherHovered && weatherConfig.enabled) {
+    if (view.eventDetails) {
+        const int left = Margin, top = gridTop, right = width - Margin, bottom = bodyBottom;
+        fill(left, top, right - left, bottom - top, palette.divider, 12);
+        fill(left + 1, top + 1, right - left - 2, bottom - top - 2, background, 10);
+        view.detailsClose = {right - 92, top + 6, right - 8, top + 34};
+        label(UiText(L"Event details", L"Detalles del evento", L"Détails de l’événement"), left + 12, top + 6, right - left - 112, 28, accent, normal);
+        label(UiText(L"Close ×", L"Cerrar ×", L"Fermer ×"), right - 92, top + 6, 84, 28, accent, small, true);
+        view.detailsBounds = {left + 12, top + 44, right - 22, bottom - 38};
+        SelectObject(dc, normal);
+        const auto lines = WrapDetailText(dc, EventDetailText(view.eventDetails->event, view.eventDetails->source),
+                                          scale(view.detailsBounds.right - view.detailsBounds.left));
+        TEXTMETRICW metrics{};
+        GetTextMetricsW(dc, &metrics);
+        const int lineHeight = std::max(18, MulDiv(metrics.tmHeight + metrics.tmExternalLeading, 96, view.dpi) + 3);
+        const int pageHeight = std::max(1, int(view.detailsBounds.bottom - view.detailsBounds.top));
+        view.detailsMaximum = std::max(0, int(lines.size()) * lineHeight - pageHeight);
+        view.detailsOffset = std::clamp(view.detailsOffset, 0, view.detailsMaximum);
+        const int saved = SaveDC(dc), savedMask = maskDc ? SaveDC(maskDc) : 0;
+        const auto& bounds = view.detailsBounds;
+        IntersectClipRect(dc, scale(bounds.left), scale(bounds.top), scale(bounds.right), scale(bounds.bottom));
+        if (maskDc) IntersectClipRect(maskDc, scale(bounds.left), scale(bounds.top), scale(bounds.right), scale(bounds.bottom));
+        for (size_t index = 0; index < lines.size(); ++index) {
+            const int y = bounds.top + int(index) * lineHeight - view.detailsOffset;
+            if (y + lineHeight > bounds.top && y < bounds.bottom) {
+                RECT line{scale(bounds.left), scale(y), scale(bounds.right), scale(y + lineHeight)};
+                SelectObject(dc, normal);
+                SetTextColor(dc, foreground);
+                DrawTextW(dc, lines[index].data(), int(lines[index].size()), &line, DT_SINGLELINE | DT_NOPREFIX);
+                if (maskDc) {
+                    SelectObject(maskDc, normal);
+                    DrawTextW(maskDc, lines[index].data(), int(lines[index].size()), &line, DT_SINGLELINE | DT_NOPREFIX);
+                }
+            }
+        }
+        RestoreDC(dc, saved);
+        if (maskDc) RestoreDC(maskDc, savedMask);
+        view.detailsPrevious = view.detailsNext = {};
+        if (view.detailsMaximum) {
+            const int trackHeight = bounds.bottom - bounds.top;
+            const int thumbHeight = std::max(12, trackHeight * pageHeight / (view.detailsMaximum + pageHeight));
+            const int thumbTop = bounds.top + MulDiv(trackHeight - thumbHeight, view.detailsOffset, view.detailsMaximum);
+            fill(right - 10, bounds.top, 2, trackHeight, palette.divider);
+            fill(right - 12, thumbTop, 6, thumbHeight, accent, 4);
+            view.detailsPrevious = {right - 84, bottom - 32, right - 50, bottom - 6};
+            view.detailsNext = {right - 44, bottom - 32, right - 10, bottom - 6};
+            label(L"↑", right - 84, bottom - 32, 34, 26, accent, normal, true);
+            label(L"↓", right - 44, bottom - 32, 34, 26, accent, normal, true);
+            label(UiText(L"Scroll to read more", L"Desplaza para leer más", L"Défiler pour lire la suite"), left + 12, bottom - 32,
+                  right - left - 100, 26, muted, tiny);
+        }
+    }
+    if (!view.eventDetails && view.weatherHovered && weatherConfig.enabled) {
         const int left = Margin, top = gridTop - 6;
         const int cardWidth = std::min(330, width - 2 * Margin);
         const int cardHeight = std::min(194, height - top - Margin);
@@ -2886,26 +3352,26 @@ void Paint(HWND window, View& view) {
             label(text, left + 12, top + 8 + row * 22, cardWidth - 24, 21,
                 secondary ? detailColor : textColor, secondary ? small : normal);
         };
-        cardLine(weatherConfig.place.empty() ? UiText(L"Today's weather", L"Tiempo de hoy") : weatherConfig.place, 0);
+        cardLine(weatherConfig.place.empty() ? UiText(L"Today's weather", L"Tiempo de hoy", L"Météo du jour") : weatherConfig.place, 0);
         if (reading.valid) {
             cardLine(Temperature(reading.temperature, weatherConfig) + L" · " + WeatherCondition(reading.code), 1);
-            cardLine(reading.details ? std::wstring(UiText(L"Feels like: ", L"Sensación: ")) + Temperature(reading.feels, weatherConfig) :
-                UiText(L"Feels like: unavailable", L"Sensación: no disponible"), 2);
-            cardLine(reading.daily ? std::wstring(UiText(L"High: ", L"Máx.: ")) + Temperature(reading.high, weatherConfig) +
-                UiText(L"  Low: ", L"  Mín.: ") + Temperature(reading.low, weatherConfig) :
-                UiText(L"High/low: unavailable", L"Máxima/mínima: no disponibles"), 3);
-            cardLine(reading.details ? std::wstring(UiText(L"Humidity: ", L"Humedad: ")) + WeatherNumber(reading.humidity) + L" %  ·  " +
+            cardLine(reading.details ? std::wstring(UiText(L"Feels like: ", L"Sensación: ", L"Ressenti : ")) + Temperature(reading.feels, weatherConfig) :
+                UiText(L"Feels like: unavailable", L"Sensación: no disponible", L"Ressenti indisponible"), 2);
+            cardLine(reading.daily ? std::wstring(UiText(L"High: ", L"Máx.: ", L"Max. : ")) + Temperature(reading.high, weatherConfig) +
+                UiText(L"  Low: ", L"  Mín.: ", L"  Min. : ") + Temperature(reading.low, weatherConfig) :
+                UiText(L"High/low: unavailable", L"Máxima/mínima: no disponibles", L"Max./min. indisponibles"), 3);
+            cardLine(reading.details ? std::wstring(UiText(L"Humidity: ", L"Humedad: ", L"Humidité : ")) + WeatherNumber(reading.humidity) + L" %  ·  " +
                 WeatherNumber(reading.wind) + (weatherConfig.imperial ? L" mph" : L" km/h") :
-                UiText(L"Humidity/wind: unavailable", L"Humedad/viento: no disponibles"), 4);
+                UiText(L"Humidity/wind: unavailable", L"Humedad/viento: no disponibles", L"Humidité/vent indisponibles"), 4);
             const auto age = duration_cast<minutes>(system_clock::now() - reading.fetched).count();
-            cardLine(std::wstring(UiText(L"Fetched ", L"Consultado hace ")) + std::to_wstring(std::max<decltype(age)>(0, age)) + L" min", 5, true);
+            cardLine(std::wstring(UiText(L"Fetched ", L"Consultado hace ", L"Actualisé il y a ")) + std::to_wstring(std::max<decltype(age)>(0, age)) + L" min", 5, true);
             cardLine(reading.failed || WeatherStale(reading, weatherConfig) ?
-                UiText(L"Previous reading · click to retry", L"Lectura anterior · pulsa para reintentar") :
-                UiText(L"Click to refresh", L"Pulsa para actualizar"), 6, true);
+                UiText(L"Previous reading · click to retry", L"Lectura anterior · pulsa para reintentar", L"Ancienne mesure · cliquer pour réessayer") :
+                UiText(L"Click to refresh", L"Pulsa para actualizar", L"Cliquer pour actualiser"), 6, true);
         } else {
-            cardLine(!WeatherConfigured(weatherConfig) ? UiText(L"Set latitude and longitude in Settings.", L"Configura latitud y longitud en Ajustes.") :
-                reading.failed ? UiText(L"Weather unavailable · click to retry", L"Tiempo no disponible · pulsa para reintentar") :
-                UiText(L"Loading weather…", L"Consultando el tiempo…"), 2);
+            cardLine(!WeatherConfigured(weatherConfig) ? UiText(L"Set latitude and longitude in Settings.", L"Configura latitud y longitud en Ajustes.", L"Définir latitude/longitude dans Réglages.") :
+                reading.failed ? UiText(L"Weather unavailable · click to retry", L"Tiempo no disponible · pulsa para reintentar", L"Météo indisponible · réessayer") :
+                UiText(L"Loading weather…", L"Consultando el tiempo…", L"Chargement de la météo…"), 2);
         }
         cardLine(L"Open-Meteo.com · CC BY 4.0", 7, true);
     }
@@ -2948,11 +3414,17 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 view->config = pending;
             }
             if (previousMode != view->config.initialView) view->ChangeMode(view->config.initialView);
+            {
+                const LanguageScope language(view->config.language);
+                SetWindowTextW(window, UiText(L"Desktop Calendar", L"Calendario de escritorio", L"Calendrier de bureau"));
+            }
             view->weatherHovered = false;
             ApplyAppearance(window, *view);
             [[fallthrough]];
         }
         case RefreshMessage:
+            view->CloseDetails();
+            view->eventTargets.clear();
             SyncRefreshAnimation(window, *view);
             InvalidateRect(window, nullptr, FALSE);
             return 0;
@@ -3049,6 +3521,13 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 return 0;
             }
             if (view->interactionLocked) return 0;
+            if (view->eventDetails && y >= header.gridTop) {
+                if (PtInRect(&view->detailsClose, point)) view->CloseDetails();
+                else if (PtInRect(&view->detailsPrevious, point)) view->ScrollDetails(-120);
+                else if (PtInRect(&view->detailsNext, point)) view->ScrollDetails(120);
+                InvalidateRect(window, nullptr, FALSE);
+                return 0;
+            }
             if (view->config.weather.enabled && PtInRect(&header.weather, point)) {
                 if (weatherWakeEvent) SetEvent(weatherWakeEvent);
                 return 0;
@@ -3072,6 +3551,16 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             else if (PtInRect(&view->agendaPrevious, point)) view->ScrollAgenda(-1);
             else if (PtInRect(&view->agendaNext, point)) view->ScrollAgenda(1);
             else {
+                const auto eventHit = std::ranges::find_if(view->eventTargets, [&](const View::EventTarget& target) {
+                    return PtInRect(&target.area, point);
+                });
+                if (eventHit != view->eventTargets.end()) {
+                    view->eventDetails = *eventHit; // Snapshot; never retain pointers into a refreshed feed.
+                    view->detailsOffset = 0;
+                    view->weatherHovered = false;
+                    InvalidateRect(window, nullptr, FALSE);
+                    return 0;
+                }
                 auto hit = std::ranges::find_if(view->dayTargets, [&](const View::DayTarget& target) {
                     return PtInRect(&target.area, {x, y});
                 });
@@ -3092,7 +3581,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             ScreenToClient(window, &point);
             int direction = GET_WHEEL_DELTA_WPARAM(wParam) > 0 ? -1 : 1;
-            if (view->agendaTop && point.y >= view->Scale(view->agendaTop))
+            if (view->eventDetails) view->ScrollDetails(direction * 60);
+            else if (view->agendaTop && point.y >= view->Scale(view->agendaTop))
                 view->ScrollAgenda(direction);
             else view->Navigate(direction);
             InvalidateRect(window, nullptr, FALSE);
@@ -3122,10 +3612,11 @@ DWORD WINAPI UiLoop(void*) {
         view.config = pending;
     }
     view.mode = view.config.initialView;
+    const LanguageScope language(view.config.language);
     view.interactionLocked = Wh_GetIntValue(L"interactionLocked", 0) != 0;
     if (registered) {
         window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            WindowClass, UiText(L"Desktop Calendar", L"Calendario de escritorio"), WS_POPUP,
+            WindowClass, UiText(L"Desktop Calendar", L"Calendario de escritorio", L"Calendrier de bureau"), WS_POPUP,
             0, 0, 1, 1, nullptr, nullptr, module, &view);
     }
     if (window) {
