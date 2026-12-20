@@ -1,3 +1,14 @@
+## 2.1.18 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/18dad5c1e830f95c4ab022c2701f7c1cf8e3c090/mods/floating-taskbar.wh.cpp))
+
+* Improve tray discovery and floating-bar sizing on Windows 11 25H2, including the tray hosted inside `TaskbarFrame`.
+* Keep the floating width, taskbar area height, click-through bounds, and tooltip styling synchronized after Explorer reloads and taskbar resizes.
+* Position taskbar XAML context menus and the tray overflow flyout near the pointer on primary and secondary taskbars while keeping them within the monitor work area.
+* Redirect minimize and restore animations to the current buttons on the floating taskbar, with more reliable title matching and corrected placement in fixed-width and auto-width layouts.
+* Keep Quick Settings aligned on Windows 11 24H2 and later, including separate show calls, while skipping hidden or DWM-cloaked windows.
+* Remove the ineffective legacy `ShellExperienceHost.exe` injection and document that Quick Settings alignment requires Windows 11 24H2 or later.
+* Restore original XAML local and inherited values safely when the mod is disabled.
+* Update the English and Chinese README sections, including feature, compatibility, language, and contact information.
+
 ## 2.1.17 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ff073cf10d2ae59487a29d276676b470b2ebad68/mods/floating-taskbar.wh.cpp))
 
 * Hide the Start button focus rectangle on the taskbar and restore its original focus visual properties when unloading or restoring.

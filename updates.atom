@@ -2,12 +2,33 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T12:03:57.000Z</updated>
+    <updated>2026-12-20T14:01:42.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Floating Taskbar 2.1.18]]></title>
+        <id>https://windhawk.net/mods/floating-taskbar#18dad5c1e830f95c4ab022c2701f7c1cf8e3c090</id>
+        <link href="https://windhawk.net/mods/floating-taskbar"/>
+        <updated>2026-12-20T14:01:42.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Improve tray discovery and floating-bar sizing on Windows 11 25H2, including the tray hosted inside <code>TaskbarFrame</code>.</li>
+<li>Keep the floating width, taskbar area height, click-through bounds, and tooltip styling synchronized after Explorer reloads and taskbar resizes.</li>
+<li>Position taskbar XAML context menus and the tray overflow flyout near the pointer on primary and secondary taskbars while keeping them within the monitor work area.</li>
+<li>Redirect minimize and restore animations to the current buttons on the floating taskbar, with more reliable title matching and corrected placement in fixed-width and auto-width layouts.</li>
+<li>Keep Quick Settings aligned on Windows 11 24H2 and later, including separate show calls, while skipping hidden or DWM-cloaked windows.</li>
+<li>Remove the ineffective legacy <code>ShellExperienceHost.exe</code> injection and document that Quick Settings alignment requires Windows 11 24H2 or later.</li>
+<li>Restore original XAML local and inherited values safely when the mod is disabled.</li>
+<li>Update the English and Chinese README sections, including feature, compatibility, language, and contact information.</li>
+</ul>
+]]></content>
+        <author>
+            <name>chaochenzhudian</name>
+            <uri>https://github.com/chaochenzhudian</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Desktop Weather 1.2.1]]></title>
         <id>https://windhawk.net/mods/desktop-snowfall#d50ced575d52b2b6b9c8f8c1c5e78dcf5a396009</id>
@@ -985,23 +1006,6 @@ to work normally.</p>
         <author>
             <name>HaVeN80</name>
             <uri>https://github.com/haven80</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win+V Panel Tweaks 1.5.0]]></title>
-        <id>https://windhawk.net/mods/winv-panel-tweaks#a34224b319a15dc88894aa57bc349c33036dc0d0</id>
-        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
-        <updated>2026-12-19T18:02:15.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Optionally fit the Clipboard tab to a minimum and maximum number of visible items, with scrolling for longer lists. This replaces &quot;Panel height (%)&quot;. By default the panel keeps its Windows height, and other tabs always do.</li>
-<li>Set the minimum and maximum number of lines in each text preview. The default matches Windows' three-line card. Image previews keep their size.</li>
-<li>When item fitting is on, the panel fits search results and pinned items. When there are fewer entries than the minimum, it reserves space for the missing entries using the minimum text height.</li>
-<li>Scale content with the panel now follows panel width so adding more rows keeps text and controls at the same size.</li>
-</ul>
-]]></content>
-        <author>
-            <name>jayll1303</name>
-            <uri>https://github.com/jayll1303</uri>
         </author>
     </entry>
 </feed>
