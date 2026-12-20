@@ -821,7 +821,6 @@ int WINAPI DPA_InsertPtr_Hook(HDPA hdpa, int i, void* p) {
 
 bool HookTaskbarSymbols() {
     HMODULE module = GetModuleHandle(nullptr);
-    // explorer.exe
     WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
         {
             {LR"(const CTaskBtnGroup::`vftable'{for `ITaskBtnGroup'})"},
