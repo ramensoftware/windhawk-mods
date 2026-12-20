@@ -15,6 +15,8 @@
 /*
 # Explorer Navigation Pane Folder Sizes
 
+![Folder sizes and drive space in the navigation pane (inline display style)](https://raw.githubusercontent.com/NadafMM/windhawk-mods/assets/explorer-nav-pane-folder-sizes-1.0.0.png)
+
 Displays formatted **folder sizes** and **drive space usage** directly inside
 Windows File Explorer's left navigation pane (`CNscTree` / `SysTreeView32`)
 without modifying underlying item names, sorting, renaming, or tooltips.
@@ -72,6 +74,15 @@ otherwise. You can force either one with the **Size source** setting.
 - For instant folder sizes via Everything, install Everything (not the Lite
   version), keep it running, and enable **Tools → Options → Indexes → Index
   file size** and **Index folder size**.
+
+## Related mods
+
+- **[Better file sizes in Explorer details](https://windhawk.net/mods/explorer-details-better-file-sizes)**
+  shows folder sizes in the right-hand file list (Details view), which this mod
+  doesn't touch. It can also mix files and folders when sorting by size, and it
+  works in File Open/Save dialogs too. The two mods complement each other: use
+  this one for the navigation pane and that one for the file list. Both can
+  use the same Everything setup.
 */
 // ==/WindhawkModReadme==
 
