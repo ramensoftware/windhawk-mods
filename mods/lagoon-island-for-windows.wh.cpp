@@ -2,7 +2,7 @@
 // @id              lagoon-island-for-windows
 // @name            Lagoon
 // @description     A pill overlay for the top of the screen: tasks, notes, folders, reminders, media and system readouts.
-// @version         1.0.0
+// @version         1.0.1
 // @author          theonlyBatman-cave-bit
 // @github          https://github.com/theonlyBatman-cave-bit
 // @include         windhawk.exe
@@ -648,12 +648,12 @@ MIT. The upstream copyright notice applies. Source:
     $description: Shrink the game overlay to a narrow strip that fits neatly inside the taskbar area.
   $name: Modules & Features
 - Shortcuts:
-  - HideShowHotkeyEnabled: true
+  - HideShowHotkeyEnabled: false
     $name: Enable hide/show hotkey
-    $description: Toggle the island's visibility instantly with a keyboard shortcut. The hotkey is the only way to bring a hidden island back, so leave this on unless you're comfortable re-enabling it from Windhawk settings.
+    $description: Toggle the island's visibility instantly with a keyboard shortcut. Off by default, because every global hotkey takes that combination away from every app. Turn it on, then pick a combination your keyboard and apps do not already use.
   - HideShowModifiers: ctrl_alt
     $name: Hotkey modifiers
-    $description: Modifier keys combined with the letter/number key below.
+    $description: 'Modifier keys combined with the letter/number key below. Ctrl + Alt is also what Windows reports for AltGr, so a Ctrl + Alt hotkey can stop AltGr characters (like Polish ł or ń) from typing in other apps.'
     $options:
       - ctrl_alt: Ctrl + Alt
       - ctrl_shift: Ctrl + Shift
@@ -665,7 +665,7 @@ MIT. The upstream copyright notice applies. Source:
     $description: A single A-Z or 0-9 key combined with the modifiers above. Falls back to "L" if left blank or invalid.
   - LookupModifiers: ctrl_alt_shift
     $name: Quick Lookup hotkey modifiers
-    $description: Modifier keys combined with the Quick Lookup key below.
+    $description: 'Modifier keys combined with the Quick Lookup key below. Ctrl + Alt is also what Windows reports for AltGr, so a combination containing Ctrl + Alt can stop AltGr characters from typing in other apps.'
     $options:
       - ctrl_alt: Ctrl + Alt
       - ctrl_shift: Ctrl + Shift
@@ -675,9 +675,12 @@ MIT. The upstream copyright notice applies. Source:
   - LookupKey: "Space"
     $name: Quick Lookup hotkey key
     $description: 'Type Space, or a single A-Z or 0-9 key. Falls back to Space if left blank or invalid.'
+  - TaskAddHotkeyEnabled: false
+    $name: Enable Quick Add Task hotkey
+    $description: Registers a system-wide hotkey that opens the new-task box from anywhere. Off by default so the combination stays available to other apps.
   - TaskAddModifiers: ctrl_alt
     $name: Quick Add Task hotkey modifiers
-    $description: Modifier keys combined with the Quick Add Task key below. Needs the Tasks module turned on.
+    $description: 'Modifier keys combined with the Quick Add Task key below. Needs the Tasks module turned on. Ctrl + Alt is also what Windows reports for AltGr, so a Ctrl + Alt hotkey can stop AltGr characters from typing in other apps.'
     $options:
       - ctrl_alt: Ctrl + Alt
       - ctrl_shift: Ctrl + Shift
@@ -687,9 +690,12 @@ MIT. The upstream copyright notice applies. Source:
   - TaskAddKey: "T"
     $name: Quick Add Task hotkey key
     $description: 'A single A-Z or 0-9 key (or Space). Falls back to T if left blank or invalid.'
+  - NoteAddHotkeyEnabled: false
+    $name: Enable Quick Add Note hotkey
+    $description: Registers a system-wide hotkey that opens the new-note box from anywhere. Off by default so the combination stays available to other apps.
   - NoteAddModifiers: ctrl_alt
     $name: Quick Add Note hotkey modifiers
-    $description: Modifier keys combined with the Quick Add Note key below. Needs the Notes module turned on.
+    $description: 'Modifier keys combined with the Quick Add Note key below. Needs the Notes module turned on. Ctrl + Alt is also what Windows reports for AltGr, so a Ctrl + Alt hotkey can stop AltGr characters from typing in other apps.'
     $options:
       - ctrl_alt: Ctrl + Alt
       - ctrl_shift: Ctrl + Shift
@@ -1401,7 +1407,7 @@ struct Settings {
     // the work leading up to it.
     bool capsLock = true;
     bool timerEnabled = true;
-    bool hideShowHotkeyEnabled = true;
+    bool hideShowHotkeyEnabled = false;
     UINT hideShowModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
     UINT hideShowVk = 'L';
 
@@ -1502,8 +1508,10 @@ struct Settings {
     bool mixerModule = true;       // Modules.MixerModule
     bool trayIconsModule = true;   // Modules.TrayIconsModule
     bool trayIconsControl = false; // Modules.TrayIconsControl
+    bool taskAddHotkeyEnabled = false;   // Shortcuts.TaskAddHotkeyEnabled
     UINT taskAddModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
     UINT taskAddVk = 'T';
+    bool noteAddHotkeyEnabled = false;   // Shortcuts.NoteAddHotkeyEnabled
     UINT noteAddModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
     UINT noteAddVk = 'N';
 
@@ -4395,6 +4403,8 @@ void LoadSettings() {
     next.trayIconsControl = Wh_GetIntSetting(L"Modules.TrayIconsControl") != 0;
     {
         // Shared by the Quick Add Task and Quick Add Note hotkeys.
+        next.taskAddHotkeyEnabled = Wh_GetIntSetting(L"Shortcuts.TaskAddHotkeyEnabled") != 0;
+        next.noteAddHotkeyEnabled = Wh_GetIntSetting(L"Shortcuts.NoteAddHotkeyEnabled") != 0;
         auto readHotkey = [](const wchar_t* modKey, const wchar_t* keyKey, UINT* mods, UINT* vk,
                              UINT fallbackVk) {
             const std::wstring modStr = GetStringSettingCopy(modKey);
@@ -4787,9 +4797,11 @@ void LoadSettings() {
             next.lookupModifiers != g_settings.lookupModifiers ||
             next.lookupVk != g_settings.lookupVk ||
             next.tasksModule != g_settings.tasksModule ||
+            next.taskAddHotkeyEnabled != g_settings.taskAddHotkeyEnabled ||
             next.taskAddModifiers != g_settings.taskAddModifiers ||
             next.taskAddVk != g_settings.taskAddVk ||
             next.notesModule != g_settings.notesModule ||
+            next.noteAddHotkeyEnabled != g_settings.noteAddHotkeyEnabled ||
             next.noteAddModifiers != g_settings.noteAddModifiers ||
             next.noteAddVk != g_settings.noteAddVk;
         backdropChanged =
@@ -13946,7 +13958,7 @@ void ApplyTaskHotkey() {
     }
 
     const Settings settings = GetSettingsCopy();
-    if (!settings.tasksModule) {
+    if (!settings.tasksModule || !settings.taskAddHotkeyEnabled) {
         return;
     }
     if (RegisterHotKey(hwnd, ID_TASK_HOTKEY, settings.taskAddModifiers, settings.taskAddVk)) {
@@ -13968,7 +13980,7 @@ void ApplyNoteHotkey() {
     }
 
     const Settings settings = GetSettingsCopy();
-    if (!settings.notesModule) {
+    if (!settings.notesModule || !settings.noteAddHotkeyEnabled) {
         return;
     }
     if (RegisterHotKey(hwnd, ID_NOTE_HOTKEY, settings.noteAddModifiers, settings.noteAddVk)) {
