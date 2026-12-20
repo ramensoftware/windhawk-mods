@@ -46,6 +46,7 @@ including the taskbar, desktop icons, Start menu, system tray, and context menus
 #include <mutex>
 #include <shobjidl.h>
 #include <unordered_map>
+#include <vector>
 #include <windhawk_utils.h>
 
 struct ExcludedWindow
@@ -101,14 +102,70 @@ void SetTaskbarIconVisible(HWND hWnd, bool visible)
 
 bool ShouldHideTaskbarIcon(HWND hWnd)
 {
+    LONG_PTR style = GetWindowLongPtrW(hWnd, GWL_STYLE);
     LONG_PTR styleEx = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
 
     if (styleEx & WS_EX_TOOLWINDOW)
         return false;
 
-    HWND hOwner = GetWindow(hWnd, GW_OWNER);
+    if ((styleEx & WS_EX_NOACTIVATE) && !(styleEx & WS_EX_APPWINDOW))
+        return false;
 
-    return !hOwner || (styleEx & WS_EX_APPWINDOW);
+    HWND hOwner = GetWindow(hWnd, GW_OWNER);
+    if (hOwner && !(styleEx & WS_EX_APPWINDOW))
+        return false;
+
+    // Explorer does not create taskbar buttons for captionless WS_POPUP windows
+    // unless WS_EX_APPWINDOW is explicitly set (catches Qt/Chromium helper windows)
+    if ((style & WS_POPUP) && !(style & WS_CAPTION) && !(styleEx & WS_EX_APPWINDOW))
+        return false;
+
+    // Ignore 0x0 or completely offscreen helper windows
+    RECT rc{};
+    if (GetWindowRect(hWnd, &rc))
+    {
+        if (rc.right - rc.left <= 0 || rc.bottom - rc.top <= 0)
+            return false;
+
+        RECT rcVirtual = {
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+            GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN) + GetSystemMetrics(SM_CYVIRTUALSCREEN)
+        };
+        RECT rcIntersect{};
+        if (!IntersectRect(&rcIntersect, &rc, &rcVirtual))
+            return false;
+    }
+
+    // Ignore DWM-cloaked windows
+    BOOL isCloaked = FALSE;
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &isCloaked, sizeof(isCloaked))) && isCloaked)
+        return false;
+
+    return true;
+}
+
+void UpdateTaskbarIconIfNeeded(HWND hWnd)
+{
+    if (!g_settings.hideTaskbarIcon || !IsWindowVisible(hWnd) || !ShouldHideTaskbarIcon(hWnd))
+        return;
+
+    bool shouldHide = false;
+    {
+        std::lock_guard<std::mutex> lock(g_windowsMutex);
+        auto it = g_excludedWindows.find(hWnd);
+        if (it != g_excludedWindows.end() && !it->second.taskbarIconHidden)
+        {
+            it->second.taskbarIconHidden = true;
+            shouldHide = true;
+        }
+    }
+
+    if (shouldHide)
+    {
+        SetTaskbarIconVisible(hWnd, false);
+    }
 }
 
 LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR dwRefData)
@@ -122,15 +179,10 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
     }
 
     // rehide taskbar icon whenever the window is shown
-    if (uMsg == WM_SHOWWINDOW && wParam == TRUE && g_settings.hideTaskbarIcon && ShouldHideTaskbarIcon(hWnd))
+    if ((uMsg == WM_SHOWWINDOW && wParam == TRUE) ||
+        (uMsg == WM_WINDOWPOSCHANGED && (((WINDOWPOS *)lParam)->flags & SWP_SHOWWINDOW)))
     {
-        SetTaskbarIconVisible(hWnd, false);
-
-        std::lock_guard<std::mutex> lock(g_windowsMutex);
-
-        auto it = g_excludedWindows.find(hWnd);
-        if (it != g_excludedWindows.end())
-            it->second.taskbarIconHidden = true;
+        UpdateTaskbarIconIfNeeded(hWnd);
     }
 
     // clean up tracking if the window closes normally
@@ -147,12 +199,16 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
 // Mod functionality
 // -----------------------------------------------------------------------------
 
-VOID ExcludeFromCapture(HWND hWnd)
+VOID ExcludeFromCapture(HWND hWnd, bool aboutToShow = false)
 {
+    DWORD pid = 0;
+    if (!GetWindowThreadProcessId(hWnd, &pid) || pid != GetCurrentProcessId())
+        return;
+
     if (!IsWindow(hWnd) || GetAncestor(hWnd, GA_ROOT) != hWnd)
         return;
 
-    if (!IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
+    if (!aboutToShow && !IsWindowVisible(hWnd))
         return;
 
     DWORD originalAffinity = WDA_NONE;
@@ -169,18 +225,21 @@ VOID ExcludeFromCapture(HWND hWnd)
 
     SetWindowDisplayAffinity_orig(hWnd, WDA_EXCLUDEFROMCAPTURE);
 
-    if (g_settings.hideTaskbarIcon && IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
+    UpdateTaskbarIconIfNeeded(hWnd);
+
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc, 0))
     {
-        SetTaskbarIconVisible(hWnd, false);
+        Wh_Log(L"Failed to subclass: %p", hWnd);
 
-        std::lock_guard<std::mutex> lock(g_windowsMutex);
+        {
+            std::lock_guard<std::mutex> lock(g_windowsMutex);
+            g_excludedWindows.erase(hWnd);
+        }
 
-        auto it = g_excludedWindows.find(hWnd);
-        if (it != g_excludedWindows.end())
-            it->second.taskbarIconHidden = true;
+        SetWindowDisplayAffinity_orig(hWnd, originalAffinity);
+        return;
     }
 
-    WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc, 0);
 }
 
 // -----------------------------------------------------------------------------
@@ -189,10 +248,6 @@ VOID ExcludeFromCapture(HWND hWnd)
 
 BOOL CALLBACK ApplyEnumWindowsProc(HWND hWnd, LPARAM)
 {
-    DWORD pid = 0;
-    if (!GetWindowThreadProcessId(hWnd, &pid) || pid != GetCurrentProcessId())
-        return TRUE;
-
     ExcludeFromCapture(hWnd);
 
     return TRUE;
@@ -202,15 +257,82 @@ BOOL CALLBACK ApplyEnumWindowsProc(HWND hWnd, LPARAM)
 // Hooks
 // -----------------------------------------------------------------------------
 
+using CreateWindowExA_t = decltype(&CreateWindowExA);
+CreateWindowExA_t CreateWindowExA_orig = nullptr;
+
+HWND WINAPI CreateWindowExA_hook(
+    DWORD dwExStyle, LPCSTR lpClassName, LPCSTR lpWindowName, DWORD dwStyle,
+    int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
+    HINSTANCE hInstance, LPVOID lpParam)
+{
+    HWND hWnd = CreateWindowExA_orig(
+        dwExStyle, lpClassName, lpWindowName, dwStyle,
+        X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
+
+    if (hWnd && (dwStyle & WS_VISIBLE))
+    {
+        ExcludeFromCapture(hWnd, true);
+    }
+
+    return hWnd;
+}
+
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t CreateWindowExW_orig = nullptr;
+
+HWND WINAPI CreateWindowExW_hook(
+    DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle,
+    int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
+    HINSTANCE hInstance, LPVOID lpParam)
+{
+    HWND hWnd = CreateWindowExW_orig(
+        dwExStyle, lpClassName, lpWindowName, dwStyle,
+        X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
+
+    if (hWnd && (dwStyle & WS_VISIBLE))
+    {
+        ExcludeFromCapture(hWnd, true);
+    }
+
+    return hWnd;
+}
+
+bool IsShowCommand(int nCmdShow)
+{
+    switch (nCmdShow)
+    {
+    case SW_SHOWNORMAL:
+    case SW_SHOWMAXIMIZED:
+    case SW_SHOWNOACTIVATE:
+    case SW_SHOW:
+    case SW_RESTORE:
+    case SW_SHOWDEFAULT:
+        return true;
+    default:
+        return false;
+    }
+}
+
 using ShowWindow_t = decltype(&ShowWindow);
 ShowWindow_t ShowWindow_orig = nullptr;
 
 BOOL WINAPI ShowWindow_hook(HWND hWnd, int nCmdShow)
 {
-    if (nCmdShow != SW_HIDE)
-        ExcludeFromCapture(hWnd);
+    if (IsShowCommand(nCmdShow))
+        ExcludeFromCapture(hWnd, true);
 
     return ShowWindow_orig(hWnd, nCmdShow);
+}
+
+using ShowWindowAsync_t = decltype(&ShowWindowAsync);
+ShowWindowAsync_t ShowWindowAsync_orig = nullptr;
+
+BOOL WINAPI ShowWindowAsync_hook(HWND hWnd, int nCmdShow)
+{
+    if (IsShowCommand(nCmdShow))
+        ExcludeFromCapture(hWnd, true);
+
+    return ShowWindowAsync_orig(hWnd, nCmdShow);
 }
 
 using SetWindowPos_t = decltype(&SetWindowPos);
@@ -219,7 +341,7 @@ SetWindowPos_t SetWindowPos_orig = nullptr;
 BOOL WINAPI SetWindowPos_hook(HWND hWnd, HWND hWndInsertAfter, int X, int Y, int cx, int cy, UINT uFlags)
 {
     if (uFlags & SWP_SHOWWINDOW)
-        ExcludeFromCapture(hWnd);
+        ExcludeFromCapture(hWnd, true);
 
     return SetWindowPos_orig(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
 }
@@ -250,8 +372,6 @@ HCURSOR WINAPI SetCursor_hook(HCURSOR hCursor)
 
     return SetCursor_orig(hCursor);
 }
-
-using SetWindowDisplayAffinity_t = decltype(&SetWindowDisplayAffinity);
 
 BOOL WINAPI SetWindowDisplayAffinity_hook(HWND hWnd, DWORD dwAffinity)
 {
@@ -293,7 +413,10 @@ BOOL Wh_ModInit()
 
     LoadSettings();
 
+    WindhawkUtils::SetFunctionHook(CreateWindowExA, CreateWindowExA_hook, &CreateWindowExA_orig);
+    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_hook, &CreateWindowExW_orig);
     WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_hook, &ShowWindow_orig);
+    WindhawkUtils::SetFunctionHook(ShowWindowAsync, ShowWindowAsync_hook, &ShowWindowAsync_orig);
     WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_hook, &SetWindowPos_orig);
     WindhawkUtils::SetFunctionHook(SetCursor, SetCursor_hook, &SetCursor_orig);
     WindhawkUtils::SetFunctionHook(SetWindowDisplayAffinity, SetWindowDisplayAffinity_hook,
@@ -331,7 +454,7 @@ void Wh_ModUninit()
 
         Wh_Log(L"Unhidden: HWND=%p affinity=%lu result=%d", hWnd, state.originalAffinity, result);
 
-        if (state.taskbarIconHidden && IsWindowVisible(hWnd))
+        if (state.taskbarIconHidden && IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
             SetTaskbarIconVisible(hWnd, true);
     }
 }
@@ -342,27 +465,33 @@ void Wh_ModSettingsChanged()
 
     LoadSettings();
 
-    std::lock_guard<std::mutex> lock(g_windowsMutex);
-
-    for (auto &[hWnd, state] : g_excludedWindows)
+    std::vector<HWND> toHide, toShow;
     {
-        if (!IsWindow(hWnd))
-            continue;
+        std::lock_guard<std::mutex> lock(g_windowsMutex);
 
-        if (g_settings.hideTaskbarIcon)
+        for (auto &[hWnd, state] : g_excludedWindows)
         {
-            if (!state.taskbarIconHidden && IsWindowVisible(hWnd))
+            if (g_settings.hideTaskbarIcon)
             {
-                SetTaskbarIconVisible(hWnd, false);
-                state.taskbarIconHidden = true;
+                if (!state.taskbarIconHidden && IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
+                {
+                    state.taskbarIconHidden = true;
+                    toHide.push_back(hWnd);
+                }
+            }
+            else if (state.taskbarIconHidden)
+            {
+                state.taskbarIconHidden = false;
+                if (IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
+                    toShow.push_back(hWnd);
             }
         }
-        else if (state.taskbarIconHidden)
-        {
-            SetTaskbarIconVisible(hWnd, true);
-            state.taskbarIconHidden = false;
-        }
     }
+
+    for (HWND hWnd : toHide)
+        SetTaskbarIconVisible(hWnd, false);
+    for (HWND hWnd : toShow)
+        SetTaskbarIconVisible(hWnd, true);
 
     EnumWindows(ApplyEnumWindowsProc, 0);
 }
