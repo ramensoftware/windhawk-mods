@@ -49,7 +49,7 @@ On a new installation, **-1** in **Custom** mode gives the sidebar and top bar 1
 - **Use opaque context menus** (off) gives right-click menus, three-dot menus, toolbar menus and their submenus a solid background. It also makes sidebar previews and the model picker opaque.
 - **Use translucent notification popups** (on) blurs the content behind brief notifications and removes their borders. Turn it off to restore ChatGPT’s original styling and dismissal animations.
 - **Use iMessage-style Dot chat** (off) centers Dot’s avatar and name in a taller header above the conversation, even when the right panel is open.
-- **Enable performance tweaks** (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.
+- **Enable performance tweaks** (on) reduces layout work while the sidebar moves. It also remembers the heights of completed Mermaid diagrams in this window, and rewrites a few ChatGPT style rules that can make long chats scroll slowly.
 
 ## Skydive (experimental)
 
@@ -142,7 +142,7 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   $description: Place Dot’s avatar and name in a taller header, instead of having them float over the conversation.
 - EnablePerformanceTweaks: true
   $name: Enable performance tweaks
-  $description: Delay hover controls and pause shimmer during fast scrolling, and remember diagram heights.
+  $description: Reduce layout work while the sidebar moves, and remember diagram heights.
 - EnableSkydive: false
   $name: Enable translucency in Skydive (experimental)
   $description: Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Quit and reopen Skydive to refresh existing surfaces.
@@ -208,8 +208,6 @@ if (document.documentElement?.getAttribute('data-aero-window-settings') === wind
   return;
 function installPerformance() {
   const root = document.documentElement;
-  const scrollers = '.thread-scroll-container,.messaging-root .messages-scroll';
-  const fast = 'data-wh-fast-scroll';
   const diagram = '[data-code-block-preview-pane="mermaid"]';
   const waiting = '[role="status"].aspect-video.min-h-60';
   const ready = '[data-mermaid-render-status="ready"]';
@@ -217,10 +215,7 @@ function installPerformance() {
   const sheet = new CSSStyleSheet();
   let disposed = false;
   let listening = false;
-  let stopDiagrams;
-  const active = new Set();
-  let bursts = new WeakMap();
-  // Give focus and an open action menu precedence over pointer hover.
+  let stopDiagrams, restoreRules;
   const supportsReservation = CSS.supports('height', 'attr(data-wh-reserved-height px,0px)');
   const rules = [`
     /* The shell animates these inherited widths every frame. Only the shell
@@ -229,66 +224,15 @@ function installPerformance() {
     ${transcriptInView} {
       --app-shell-animated-left-panel-width: initial;
       --app-shell-left-panel-width: initial;
-    }
-    @media (hover: hover) {
-      .thread-scroll-container[${fast}] :is([data-turn-key],[data-message-id])
-        [class~="[--actions-opacity:0]"]:not(:focus-within):not(:has([aria-expanded="true"])) {
-        --actions-opacity: 0 !important;
-      }
-    }
-    :is(${scrollers})[${fast}] :is(.loading-shimmer,.loading-shimmer-mask,.loading-shimmer-pure-text)
-      { animation-play-state: paused !important; }`];
+    }`];
+  // Do not toggle an attribute or class on the transcript while it scrolls.
+  // It invalidates every message, which gets slower as the app loads more CSS.
   if (supportsReservation)
     rules.push(`
       ${diagram}[${reserved}]:has(${waiting}):not(:has([data-mermaid-streaming],[data-mermaid-render-status])) {
         height: attr(${reserved} px) !important;
       }`);
   sheet.replaceSync(rules.join('\n'));
-
-  function end(sc) {
-    const b = bursts.get(sc);
-    if (!b) return;
-    clearTimeout(b.timer);
-    bursts.delete(sc);
-    if (active.delete(sc)) sc.removeAttribute(fast);
-  }
-  function clearMotion() {
-    if (!active.size) return;
-    for (const sc of active) end(sc);
-    bursts = new WeakMap();
-  }
-  function pointer(e) {
-    if (active.size && (e.movementX || e.movementY)) clearMotion();
-  }
-  function scroll(e) {
-    const sc = e.target;
-    if (!sc.matches?.(scrollers)) return;
-    const now = performance.now();
-    let b = bursts.get(sc);
-    if (!b) {
-      bursts.set(sc, { time: now, y: sc.scrollTop, timer: 0 });
-      return;
-    }
-    const dt = now - b.time;
-    const y = sc.scrollTop,
-      dy = Math.abs(y - b.y);
-    b.time = now;
-    b.y = y;
-    if (dt > 90 || dy < Math.max(6, dt * 0.85)) return;
-    b.deadline = now + 130;
-    if (b.timer) return;
-    active.add(sc);
-    sc.setAttribute(fast, '');
-    // Only one timeout at a time per pane, including browsers without scrollend.
-    b.timer = setTimeout(function check() {
-      const left = b.deadline - performance.now();
-      if (left > 0 && sc.isConnected) b.timer = setTimeout(check, Math.ceil(left));
-      else end(sc);
-    }, 130);
-  }
-  function finished(e) {
-    end(e.target);
-  }
 
   function rememberDiagrams() {
     // A bounded, document-local cache of dimensions. Passive size observations
@@ -416,12 +360,60 @@ function installPerformance() {
     };
   }
 
-  function visibility() {
-    if (document.hidden) clearMotion();
+  // Chromium can keep the root or body marked as affected by :has() until the
+  // page reloads. From then on, one loaded app rule such as
+  //   body:has(> .print) > :not(.print)
+  // makes small changes restyle the whole page, because its last part names no
+  // class or tag. Ask each child about its siblings instead. This matches the
+  // same elements with the same specificity.
+  function narrowRules() {
+    const shape =
+      /^((?:[^,()]|\([^()]*\))*[^\s>+~,]):has\(> (\.[\w-]+)\) > ((?::[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)+)$/;
+    const changed = new Map();
+    const seen = new WeakSet();
+    const stop = new AbortController();
+    function walk(list) {
+      for (const rule of list) {
+        const before = rule.selectorText;
+        const match = before?.includes(':has(> ') && shape.exec(before);
+        if (match) {
+          const [, parent, child, last] = match;
+          rule.selectorText = `${parent} > ${last}:is(:has(~ ${child}), ${child} ~ *, ${child})`;
+          if (rule.selectorText !== before) changed.set(rule, [before, rule.selectorText]);
+        }
+        if (rule.cssRules?.length) walk(rule.cssRules);
+      }
+    }
+    function read(sheet) {
+      if (!sheet || seen.has(sheet)) return;
+      try {
+        walk(sheet.cssRules);
+        seen.add(sheet);
+      } catch {
+        // The sheet is still loading or cannot be read.
+      }
+    }
+    // The app adds style sheets as features are first used.
+    document.addEventListener('load', ({ target }) => {
+      if (target instanceof HTMLLinkElement) read(target.sheet);
+    }, { capture: true, signal: stop.signal });
+    const added = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes) if (node instanceof HTMLStyleElement) read(node.sheet);
+    });
+    added.observe(document.head, { childList: true });
+    for (const sheet of document.styleSheets) read(sheet);
+    return () => {
+      stop.abort();
+      added.disconnect();
+      for (const [rule, [before, after]] of changed)
+        if (rule.selectorText === after) rule.selectorText = before;
+      changed.clear();
+    };
   }
+
   function pagehide(e) {
-    if (e.persisted) clearMotion();
-    else dispose();
+    if (!e.persisted) dispose();
   }
   const events = new AbortController();
   const startup = new MutationObserver(start);
@@ -430,8 +422,8 @@ function installPerformance() {
     disposed = true;
     startup.disconnect();
     events.abort();
-    clearMotion();
     stopDiagrams?.();
+    restoreRules?.();
     if (listening) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
   }
   function start() {
@@ -446,14 +438,8 @@ function installPerformance() {
     listening = true;
     startup.disconnect();
     try {
-      const passive = { capture: true, passive: true, signal: events.signal };
-      document.addEventListener('scroll', scroll, passive);
-      document.addEventListener('scrollend', finished, passive);
-      document.addEventListener('pointermove', pointer, passive);
-      document.addEventListener('pointerdown', clearMotion, passive);
-      document.addEventListener('keydown', clearMotion, passive);
-      document.addEventListener('visibilitychange', visibility, passive);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      restoreRules = narrowRules();
       if (supportsReservation && typeof ResizeObserver === 'function')
         stopDiagrams = rememberDiagrams();
     } catch (error) {
@@ -757,6 +743,16 @@ function hasQueuedAncestor(element, roots) {
   for (let parent = element.parentElement; parent; parent = parent.parentElement)
     if (roots.has(parent)) return true;
   return false;
+}
+
+// A recycled turn can arrive inside a scroll handler, before Chromium lays
+// it out. The initial resize notification runs after layout, before paint.
+function afterRowLayout(callback) {
+  const observer = new ResizeObserver(() => {
+    observer.disconnect();
+    callback();
+  });
+  return observer;
 }
 
 function installMarkers(doc) {
@@ -1613,6 +1609,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
   const pageLayers = new Map();
   let nextId = 0;
   const styledMenus = new Set();
+  const modalFrames = new Set();
   let shareOverlay = null;
   const shareUnderlay = new Set();
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -2328,6 +2325,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     }
   }
 
+  const rowLayout = afterRowLayout(update);
   let queued = 0;
   function restoreMask(transcript) {
     const { value, priority, applied, content } = masks.get(transcript);
@@ -2903,6 +2901,12 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     });
     const overlay =
       share && [...share.parentElement.children].find((e) => e.matches('.codex-dialog-overlay'));
+    // Keep dialog discovery out of root :has() rules. Otherwise even a recycled
+    // chat row can invalidate unrelated descendants throughout the frame.
+    const frames = hasModal && !overlay
+      ? document.querySelectorAll('[data-app-shell-frame]:not(:has([data-aero-glass-dialog]))')
+      : [];
+    syncGlass(new Set(frames), modalFrames, 'data-aero-modal-focus');
     if (shareOverlay && shareOverlay !== overlay) {
       shareOverlay.removeAttribute('data-aero-share-overlay');
       shareOverlay = null;
@@ -2984,6 +2988,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       return;
     if (viewLayers.has(e.target) && !scrollMasks.has(e.target)) return;
     const context = scrollMasks.get(e.target);
+    if (context && queued === rowLayout) return; // update() also positions the mask.
     if (context && e.isTrusted) {
       const state = filtered.get(context.transcript);
       if (state) applyFilter(context.transcript, state.panels, state.header);
@@ -3047,6 +3052,13 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       return;
     }
     if (records.every(labelTextOnly)) return;
+    if (scrollMasks.size && records.every(inMessageContent)) {
+      if (!queued) {
+        queued = rowLayout;
+        rowLayout.observe(document.documentElement);
+      }
+      return;
+    }
     if (records.every(toolbarOnly)) {
       queueBar();
       return;
@@ -3108,7 +3120,8 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       toasts.clear();
     }
     clearTimeout(resizeTimer);
-    cancelAnimationFrame(queued);
+    if (queued === rowLayout) rowLayout.disconnect();
+    else cancelAnimationFrame(queued);
     disposeBar();
     clearFrameBlur();
     syncGlass(new Set(), solidPickers, 'data-aero-opaque-picker');
@@ -3140,6 +3153,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       menu.removeAttribute('data-aero-composer-menu');
       menu.removeAttribute('data-aero-toolbar-shield');
     }
+    syncGlass(new Set(), modalFrames, 'data-aero-modal-focus');
     shareOverlay?.removeAttribute('data-aero-share-overlay');
     for (const layer of shareUnderlay) layer.removeAttribute('data-aero-share-underlay');
     svg.remove();
@@ -3203,6 +3217,21 @@ function installSurfaceMarkers(surfaces) {
     ['data-aero-transcript-backdrop', '[class*="transcriptBackdrop-"]'],
   ]);
   const componentSelector = [...components.values()].join(',');
+  // Track page-wide states here, never with :has() on the root, frame or
+  // workspace. Chromium keeps an element marked as affected by :has() for its
+  // lifetime, even after the rule is gone. Later changes inside it can then
+  // restyle the whole page until the window reloads.
+  const panelComposer = '[data-right-panel-composer-overlay-content]';
+  const pageStates = new Map([
+    ['data-aero-search-open', '.unified-search-dialog[data-state="open"]'],
+    ['data-aero-pets-open', petsTab],
+    ['data-aero-dot-open', '[data-app-shell-main-surface] ' + dotSelector],
+    ['data-aero-dot-portrait-open', '[data-app-shell-frame] [data-aero-dot-portrait]'],
+    ['data-aero-project-picker-open',
+      '[data-chatgpt-project-picker]:is([aria-expanded="true"],[data-state="open"])'],
+    ['data-aero-profile-open', '[data-app-shell-workspace] [data-profile-scroll]'],
+    ['data-aero-panel-composer-focus', panelComposer + ':focus-within'],
+  ]);
   const branches = new Set([root]);
   const changed = new Set();
   let frame = 0;
@@ -3262,6 +3291,8 @@ function installSurfaceMarkers(surfaces) {
     frame = 0;
     syncComponents();
     const glass = !root.classList.contains('electron-opaque');
+    for (const [name, selector] of pageStates)
+      root.toggleAttribute(name, !!document.querySelector(selector));
     for (const [sheet, selector] of surfaces) {
       const media = document.querySelector(selector) ? 'all' : 'not all';
       if (sheet.media !== media) sheet.media = media;
@@ -3336,6 +3367,12 @@ function installSurfaceMarkers(surfaces) {
     );
   }
 
+  // Moving focus changes no attribute, so the observer cannot see it.
+  function focusMoved(event) {
+    const target = event.type === 'focusin' ? event.target : event.relatedTarget;
+    root.toggleAttribute('data-aero-panel-composer-focus', !!target?.closest?.(panelComposer));
+  }
+
   const observer = new SurfaceObserver((records) => {
     for (const record of records) {
       if (record.attributeName === 'class') changed.add(record.target);
@@ -3347,10 +3384,15 @@ function installSurfaceMarkers(surfaces) {
   function stop() {
     observer.disconnect();
     cancelAnimationFrame(frame);
+    document.removeEventListener('focusin', focusMoved);
+    document.removeEventListener('focusout', focusMoved);
+    for (const name of pageStates.keys()) root.removeAttribute(name);
     for (const name of owned.keys()) register(name, new Set());
     for (const name of marked.keys()) mark(name, new Set());
   }
   try {
+    document.addEventListener('focusin', focusMoved);
+    document.addEventListener('focusout', focusMoved);
     observer.observe(root, {
       subtree: true,
       childList: true,
@@ -3366,6 +3408,7 @@ function installSurfaceMarkers(surfaces) {
         'data-aero-space-notifications',
         'data-aero-create-space',
         'data-settings-panel', 'data-orbit-profile-trigger', 'data-control-group', 'aria-label', 'role',
+        'aria-current', 'aria-expanded', 'data-aero-dot-portrait',
       ],
     });
     update();
@@ -3581,11 +3624,12 @@ function installSubmenuOverlap() {
   return { stop, schedule };
 }
 
-// A new markdown child inside a mounted message cannot replace the app title.
+// Replacing turns inside the transcript cannot replace the app title.
 // Measure real pane size changes via ResizeObserver as before.
 function inMessageContent(record) {
   return record.type === 'childList' &&
-    !!record.target.closest?.('.thread-scroll-container [data-message-id],.messages-scroll .message-list [data-message-id]');
+    !!record.target.closest?.(transcriptInView +
+      ',.thread-scroll-container [data-message-id],.messages-scroll .message-list [data-message-id]');
 }
 
 // Share the two 104px scroll fades. Measure every layer before changing any masks.
@@ -3790,8 +3834,7 @@ function installInterfaceFont(useOpenAISans) {
   const textMarker = 'data-aero-ui-font-text';
   const placeholderMarker = 'data-aero-ui-font-placeholder';
   const field = 'input[placeholder],textarea[placeholder]';
-  const marked = new Set(),
-    branches = new Set(),
+  const branches = new Set(),
     removed = new Set(),
     labels = new Set();
   let frame = 0,
@@ -3826,12 +3869,12 @@ function installInterfaceFont(useOpenAISans) {
     }
   }
   function unmark(e) {
-    if (!marked.delete(e)) return;
     e.removeAttribute(textMarker);
     e.removeAttribute(placeholderMarker);
   }
+  // The attributes are the inventory. A detached menu can lose its children
+  // before this frame, so never retain a separate set of its text owners.
   function clearBranch(e) {
-    if (!marked.size) return;
     unmark(e);
     for (const child of e.querySelectorAll('[' + textMarker + '],[' + placeholderMarker + ']'))
       unmark(child);
@@ -3850,8 +3893,6 @@ function installInterfaceFont(useOpenAISans) {
       return;
     }
     if (text && e.firstElementChild && e.querySelector(excluded)) text = false;
-    if (text || placeholder) marked.add(e);
-    else marked.delete(e);
     e.toggleAttribute(textMarker, text);
     e.toggleAttribute(placeholderMarker, placeholder);
   }
@@ -3893,7 +3934,7 @@ function installInterfaceFont(useOpenAISans) {
     else root.removeAttribute('data-aero-ui-font');
     renderButton();
     if (mode === 'openai') scan(document.body);
-    else for (const e of marked) unmark(e);
+    else clearBranch(root);
   }
   function queueParents(e) {
     // An excluded descendant can change whether a label may inherit the font.
@@ -3939,7 +3980,8 @@ function installInterfaceFont(useOpenAISans) {
     }
     if (!frame && (checkHeader || labels.size || removed.size || branches.size))
       frame = requestAnimationFrame(update);
-  });
+    // A mixed update can mark menu labels. Observe toolbar-only removals too.
+  }, true);
   observer.observe(document.body, {
     subtree: true,
     childList: true,
@@ -3951,7 +3993,7 @@ function installInterfaceFont(useOpenAISans) {
     cancelAnimationFrame(frame);
     observer.disconnect();
     resetBatch();
-    for (const e of marked) unmark(e);
+    clearBranch(root);
     for (const button of buttons) removeButton(button);
     if (previous === null) root.removeAttribute('data-aero-ui-font');
     else root.setAttribute('data-aero-ui-font', previous);
@@ -4618,6 +4660,7 @@ function installScrollbars(autoHide = true, larger = true) {
   // Added subtrees often arrive in several batches during one sidebar update.
   // Defer size reads until the frame and measure every candidate before writing.
   const roots = new Set();
+  const rowLayout = afterRowLayout(scan);
   let scanFrame = 0;
   function scan() {
     scanFrame = 0;
@@ -4654,7 +4697,10 @@ function installScrollbars(autoHide = true, larger = true) {
       for (const node of record.addedNodes)
         if (node instanceof HTMLElement) roots.add(node);
     }
-    if (roots.size && !scanFrame) scanFrame = requestAnimationFrame(scan);
+    if (roots.size && !scanFrame) {
+      if (records.every(inMessageContent)) rowLayout.observe(document.documentElement);
+      else scanFrame = requestAnimationFrame(scan);
+    }
     for (const element of states.keys()) if (!element.isConnected) clear(element);
   }, true);
   observer.observe(document.body, { childList: true, subtree: true });
@@ -4665,6 +4711,7 @@ function installScrollbars(autoHide = true, larger = true) {
   }
   function stop() {
     observer.disconnect();
+    rowLayout.disconnect();
     cancelAnimationFrame(scanFrame);
     roots.clear();
     document.removeEventListener('scroll', show, true);
@@ -4880,6 +4927,10 @@ function viewportStyles() {
           min(var(--aero-scrollbar-start,0px),calc(100% - 40px)),black calc(100% - 40px),rgb(0 0 0 / 88%)
           calc(100% - 18px),rgb(0 0 0 / 58%) calc(100% - 8px),transparent 100%) !important;
     }
+    .thread-scroll-container > [data-aero-glass-layer] {
+      --aero-transcript-header-top: inherit;
+      --aero-scrollbar-start: inherit;
+    }
 
     [data-aero-stationary-glass]:not(#aero-native):not(#aero-double), [data-aero-stationary-glass]
       :is([data-composer-body],[data-composer-utility-rail]):not(#aero-native):not(#aero-double) {
@@ -4906,6 +4957,8 @@ const questionSelector =
   '[data-codex-composer-request-navigation],' +
   '[data-question-for-user]:not(:has([data-codex-composer-request-navigation]))';
 const dotSelector = '.messaging-root.messaging-embedded:not([data-floating])';
+const petsTab =
+  'button:is([data-settings-panel-slug="pets"], [aria-label="Mini & Pets"])[aria-current="page"]';
 const coachmark =
   '[role="dialog"]:is([class*="accentTheme-"],' +
   '.bg-coachmark.pointer-events-auto,:has(button[aria-label="Dismiss coachmark"]))';
@@ -5018,7 +5071,6 @@ function styleSections() {
   const zoomButton = 'button:is([aria-label="Zoom out image"], [aria-label="Zoom in image"])';
   const dotControls =
     '[data-control-group]:is(:has([data-orbit-profile-trigger]),[aria-label="Dot controls"])';
-  const petsTab = 'button:is([data-settings-panel-slug="pets"], [aria-label="Mini & Pets"])[aria-current="page"]';
 
   // Capture unmodified app tokens once. Resolve the same mix in each
   // region so that sidebar and conversation can have independent tints.
@@ -5129,8 +5181,7 @@ function styleSections() {
     `],
 
     ['aero-standard-modal-focus', String.raw`
-      ${glass}:has([data-aero-glass-dialog]):not(:has([data-aero-share-overlay]))
-        [data-app-shell-frame]:not(:has([data-aero-glass-dialog])) {
+      ${glass} [data-app-shell-frame][data-aero-modal-focus] {
         filter: blur(4px) !important;
       }
 
@@ -5182,12 +5233,12 @@ function styleSections() {
     `],
 
     ['aero-search-scrollbar', String.raw`
-      :root:has(.unified-search-dialog[data-state="open"]) [data-app-shell-main-surface]
+      :root[data-aero-search-open] [data-app-shell-main-surface]
         .thread-scroll-container {
         scrollbar-color: transparent transparent !important;
       }
 
-      :root:has(.unified-search-dialog[data-state="open"]) [data-app-shell-main-surface]
+      :root[data-aero-search-open] [data-app-shell-main-surface]
         .thread-scroll-container::-webkit-scrollbar-thumb {
         background: transparent !important;
       }
@@ -5291,7 +5342,7 @@ function styleSections() {
 
       ${glass}
         :is([data-pip-obstacle="quick-chat"]:focus-within,
-        :root:has([data-right-panel-composer-overlay-content]:focus-within)
+        :root[data-aero-panel-composer-focus]
         [data-pip-obstacle="quick-chat"]) [class*="floatingSurface-"].bg-surface-elevated-secondary {
         --aero-mini-composer-fill: 35%;
       }
@@ -5828,7 +5879,7 @@ function styleSections() {
       ${glass}
         [data-settings-panel] ${settingsHeader} :is(button,
         .border-primary-outline:has(> input)),
-        ${glass}:has(${petsTab})
+        ${glass}[data-aero-pets-open]
         [data-settings-panel] :is(button:not([role="switch"], :has(> .rounded-2xl.bg-surface.border)),
         .rounded-2xl.bg-surface.border, [data-avatar-overlay-material]) {
         background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
@@ -5857,14 +5908,14 @@ function styleSections() {
         outline: light-dark(rgba(90, 95, 104, 0.48), rgba(190, 194, 202, 0.48)) solid 1px !important;
       }
 
-      ${glass}:has(${petsTab})
+      ${glass}[data-aero-pets-open]
         [data-settings-panel] .rounded-2xl.bg-surface.border-strong {
         background-color: color-mix(in srgb,var(--color-accent,Canvas) 20%,transparent) !important;
       }
 
       ${glass}
         [data-settings-panel] ${settingsHeader} button:enabled:hover,
-        ${glass}:has(${petsTab})
+        ${glass}[data-aero-pets-open]
         [data-settings-panel] button:enabled:hover:not([role="switch"], :has(>
         .rounded-2xl.bg-surface.border)) {
         background-color: color-mix(in srgb,var(--color-surface,Canvas) 28%,transparent) !important;
@@ -6113,8 +6164,8 @@ function styleSections() {
 
       /* Profile can retain the previous Settings inset after the sidebar
          closes. Use the shell's own zero-gutter state for the backing only. */
-      ${glass} [data-app-shell-frame][data-app-shell-compact-page-gutter="false"]
-        [data-app-shell-workspace]:has([data-profile-scroll]) > [data-app-shell-surface-backing] {
+      ${glass}[data-aero-profile-open] [data-app-shell-frame][data-app-shell-compact-page-gutter="false"]
+        [data-app-shell-workspace] > [data-app-shell-surface-backing] {
         inset-inline-start: 0 !important;
       }
     `],
@@ -6507,8 +6558,7 @@ function styleSections() {
     ['aero-page-backing', String.raw`
       /* Keep the project picker's paint below its top edge where it meets
         the composer. */
-      ${glass}:has([data-chatgpt-project-picker]:is([aria-expanded="true"],
-        [data-state="open"]))
+      ${glass}[data-aero-project-picker-open]
         [data-radix-popper-content-wrapper]:has(input[placeholder="Search projects"]) {
         clip-path: inset(0 -24px -24px);
       }
@@ -6889,7 +6939,11 @@ function styleSections() {
             0.4);
       }
 
-      /* The pane clip alone consumes these changing radii. */
+      /* Keep header geometry out of the message tree. Only the pinned layer
+         and the scrollbar track need to inherit viewport offsets. */
+      @property --aero-scrollbar-start { syntax: "*"; inherits: false; }
+      @property --aero-transcript-header-top { syntax: "*"; inherits: false; }
+      @property --aero-transcript-top-padding { syntax: "*"; inherits: false; }
       @property --aero-header-radii {
         syntax: "*";
         inherits: false;
@@ -6970,16 +7024,16 @@ function styleSections() {
 
       /* In split view the toolbar's own bottom border and the workspace
          divider can coincide halfway down the taller Dot portrait. */
-      [data-app-shell-frame]:has([data-aero-dot-portrait])
+      :root[data-aero-dot-portrait-open] [data-app-shell-frame]
         header[data-app-shell-titlebar]::after,
-      [data-app-shell-frame]:has([data-aero-dot-portrait])
+      :root[data-aero-dot-portrait-open] [data-app-shell-frame]
         header[data-app-shell-titlebar] > :is(
           [data-app-shell-header-divider]:not([data-app-shell-header-divider="content"]),
           [aria-hidden="true"].border-b-hairline.border-strong) {
         clip-path: var(--aero-dot-divider-clip, inset(100%)) !important;
       }
 
-      [data-app-shell-frame]:has([data-aero-dot-portrait])
+      :root[data-aero-dot-portrait-open] [data-app-shell-frame]
         [data-app-shell-main-titlebar][class~="after:border-b"]::after {
         border-block-color: transparent !important;
       }
@@ -7044,7 +7098,7 @@ function styleSections() {
         pointer-events: auto;
       }
 
-      ${glass}:has([data-app-shell-main-surface] ${dotSelector})
+      ${glass}[data-aero-dot-open]
         .codex-dialog[data-orbit-profile]:not(#aero-dot-profile-priority) {
         background: transparent !important;
         border-color: transparent !important;
@@ -7052,7 +7106,7 @@ function styleSections() {
         backdrop-filter: none !important;
       }
 
-      ${glass}:has([data-app-shell-main-surface] ${dotSelector})
+      ${glass}[data-aero-dot-open]
         [class~="group/summary-panel"].rounded-2xl:has([data-orbit-profile]):not(#aero-dot-profile-priority) {
         background: color(from var(--color-surface-elevated-secondary, Canvas) srgb r g b / 1)
             !important;
@@ -7189,6 +7243,7 @@ function styleSections() {
       }
 
       [data-aero-scrollbar]::-webkit-scrollbar-track:vertical {
+        --aero-scrollbar-start: inherit;
         margin-top: var(--aero-space-scrollbar-start, var(--aero-scrollbar-start, 0px));
       }
 
