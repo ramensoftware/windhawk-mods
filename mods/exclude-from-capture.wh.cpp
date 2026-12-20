@@ -338,10 +338,10 @@ BOOL Wh_ModInit()
 
     LoadSettings();
 
-    Wh_SetFunctionHook((void *)DefWindowProcW, (void *)DefWindowProc_hook, (void **)&DefWindowProc_orig);
-    Wh_SetFunctionHook((void *)DefDlgProcW, (void *)DefDlgProc_hook, (void **)&DefDlgProc_orig);
-    Wh_SetFunctionHook((void *)SetCursor, (void *)SetCursor_hook, (void **)&SetCursor_orig);
-    Wh_SetFunctionHook((void *)SetWindowDisplayAffinity, (void *)SetWindowDisplayAffinity_hook, (void **)&SetWindowDisplayAffinity_orig);
+    WindhawkUtils::SetFunctionHook(DefWindowProcW, DefWindowProc_hook, &DefWindowProc_orig);
+    WindhawkUtils::SetFunctionHook(DefDlgProcW, DefDlgProc_hook, &DefDlgProc_orig);
+    WindhawkUtils::SetFunctionHook(SetCursor, SetCursor_hook, &SetCursor_orig);
+    WindhawkUtils::SetFunctionHook(SetWindowDisplayAffinity, SetWindowDisplayAffinity_hook, &SetWindowDisplayAffinity_orig);
 
     return TRUE;
 }
