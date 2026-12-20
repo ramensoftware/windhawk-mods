@@ -21688,6 +21688,37 @@
         "version": "2.1"
       }
     },
+    "taskbar-folders-xaml": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797793432000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797793432000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "mamt104",
+        "compilerOptions": "-lole32 -loleaut32 -loleacc -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ldwmapi -lmsimg32 -ladvapi32 -luxtheme",
+        "description": "Keep apps together in a folder on your Windows 11 taskbar. Drag the folder between app buttons or keep your folders beside Start.",
+        "github": "https://github.com/mamt104",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe",
+          "ShellHost.exe",
+          "ShellAppRuntime.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Stacks – App Folders",
+        "version": "1.0.41"
+      }
+    },
     "taskbar-grouping": {
       "details": {
         "defaultSorting": 322590,

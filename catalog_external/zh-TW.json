@@ -2944,41 +2944,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
       }
     },
-    "taskbar-folders-xaml": {
-      "details": {
-        "defaultSorting": 60,
-        "published": 1796129287413,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1797617475439,
-        "users": 6
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "mamt104",
-        "compilerOptions": "-lole32 -loleaut32 -loleacc -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ldwmapi -lmsimg32 -ladvapi32 -luxtheme",
-        "description": "Keep apps together in a folder on your Windows 11 taskbar. Drag the folder between app buttons or keep your folders beside Start.",
-        "github": "https://github.com/mamt104",
-        "include": [
-          "explorer.exe",
-          "ShellExperienceHost.exe",
-          "ShellHost.exe",
-          "ShellAppRuntime.exe"
-        ],
-        "license": "MIT",
-        "name": "Taskbar Stacks – App Folders",
-        "version": "1.0.41"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7969",
-      "source": {
-        "sha256": "0b17ce410c20a407083f552a80beb2ec6f58ad958686854bdd6ebf2e2b9dd4a8",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d4ad78a85dea3ced3d649a9883ce673b366d2a0/mods/taskbar-folders-xaml.wh.cpp"
-      }
-    },
     "taskbar-iphone-duo-status": {
       "details": {
         "defaultSorting": 0,

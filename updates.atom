@@ -2,12 +2,154 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T18:02:26.000Z</updated>
+    <updated>2026-12-20T19:03:52.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Stacks – App Folders 1.0.41]]></title>
+        <id>https://windhawk.net/mods/taskbar-folders-xaml#9d88611f7fc1160a54b8a80a5a0e042caa23e1d6</id>
+        <link href="https://windhawk.net/mods/taskbar-folders-xaml"/>
+        <updated>2026-12-20T19:03:52.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Stacks – App Folders</h1>
+<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-opens.gif" alt="Office opens above the Windows taskbar and shows Word, Excel, photocraft and PowerPoint"></p>
+<p>Click a folder on the main Windows 11 taskbar to see its apps. Click a tile to launch an app or switch to an open window, depending on your settings.</p>
+<p>On supported Windows 11 tablet layouts, the main taskbar stays expanded while a folder is open, including Add apps and search. Closing the folder restores normal taskbar behavior. This works automatically and leaves the Windows settings unchanged.</p>
+<h2>Native Windows background</h2>
+<p>Choose <strong>Folder design → Windows</strong> and set <strong>Windows background</strong> to <strong>Acrylic</strong> for live blur or <strong>Mica</strong> for a subtle wallpaper tint. Acrylic uses the shell theme. Its background opacity defaults to 80%. Lower this value to see more through the panel. The folder menu can override the design. Both materials follow the system setting for transparency on Windows 11 build 22621 and later. Windows can switch to a solid surface in high contrast, battery saver or a remote session.</p>
+<h2>Put the folder where you want it</h2>
+<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/placement-feedback.gif" alt="The Windhawk position menu and the taskbar preview changing together"></p>
+<p>This example illustrates the three positions with icons from the project and the recording. To apply a position to your own taskbar, open the mod’s <strong>Settings</strong>, choose <strong>Folder position on the taskbar</strong> and select <strong>Save settings</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What happens on the main taskbar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Normal taskbar order</strong></td>
+<td>Drag the folder onto the left half of an app button to place it before the app, or the right half to place it after. Release when the buttons make room.</td>
+</tr>
+<tr>
+<td><strong>Immediately left of Start</strong></td>
+<td>All your folders sit together immediately before Start.</td>
+</tr>
+<tr>
+<td><strong>Immediately right of Start</strong></td>
+<td>The same group sits immediately after Start.</td>
+</tr>
+</tbody>
+</table>
+<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/office-reorder.gif" alt="Dragging Office along the taskbar in normal taskbar order"></p>
+<h2>Create a folder and add apps</h2>
+<ol>
+<li>
+<p>Right-click <strong>empty space on the main taskbar</strong>. Select <strong>Create folder…</strong>. In <strong>Create a taskbar folder</strong>, enter a name such as <strong>Office</strong> and choose <strong>Save</strong>.</p>
+<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/create-command.png" alt="Create folder… in the taskbar context menu"></p>
+<p><em>The command added to the taskbar menu, reconstructed from the mod’s English menu entry.</em></p>
+</li>
+<li>
+<p>Open the folder and click <strong>+</strong>. Search for an installed app and select it. <strong>Choose from file</strong> also accepts one or more shortcuts or executables (<code>.lnk</code>, <code>.url</code>, <code>.appref-ms</code>, <code>.exe</code>).</p>
+</li>
+<li>
+<p>To add an app already on the taskbar, right-click <strong>that app’s button</strong> and choose <strong>Move to “Office”</strong>. The command uses your own folder name. Dragging an app button along the taskbar reorders it. Running apps keep their own taskbar buttons.</p>
+</li>
+</ol>
+<h2>Move shortcuts between the desktop and a folder</h2>
+<p><strong>From the desktop into a folder.</strong> Drag a shortcut from the desktop or File Explorer onto the taskbar folder. You can release on its icon or pause for the panel to open and release inside. The desktop shortcut stays in place. The folder stores a copy of the shortcut.</p>
+<p><strong>From a folder onto the desktop.</strong> Open the folder and drag an app tile to an empty spot on the desktop. Release when <strong>Place shortcut on desktop</strong> appears. After Windows creates the shortcut, the tile leaves the folder. The app stays installed.</p>
+<h2>Find the right command</h2>
+<p><img src="https://raw.githubusercontent.com/mamt104/windhawk-mods/7fd7de3934585ca2095bc4442e52b0db85fd1740/guides/taskbar-folders/media/folder-context.png" alt="The English commands in the context menu of an empty taskbar folder"></p>
+<p><em>Right-click menu for an empty folder, reconstructed from the mod’s English menu entries. When you add apps, their names appear below Open folder.</em></p>
+<table>
+<thead>
+<tr>
+<th>Where you click</th>
+<th>What you can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Right-click the folder’s taskbar icon</td>
+<td><strong>Open folder</strong>, launch a member by name, <strong>Add apps…</strong>, <strong>Rename folder…</strong> or <strong>Delete folder…</strong>. The XAML menu places members after the first five under <strong>More apps</strong>.</td>
+</tr>
+<tr>
+<td>Open the folder and click <strong>…</strong></td>
+<td><strong>Add apps…</strong>, <strong>Rename folder…</strong>, <strong>Appearance</strong>, <strong>Create folder…</strong>, <strong>Delete folder…</strong> or <strong>Search this folder</strong>. <strong>Undo move</strong> appears when the last change to the apps can be undone.</td>
+</tr>
+<tr>
+<td>Right-click a tile inside the folder</td>
+<td><strong>Remove from folder</strong> removes that entry. Use <strong>Ctrl+click</strong> to select or deselect tiles, or hold the first tile and click others. Right-click a selected tile to remove the group, or drag the selection together.</td>
+</tr>
+</tbody>
+</table>
+<p>The taskbar app menu omits its current folder from the move destinations. Drag an app to its new position. The other tiles slide out of the way and stay in order. Hold <strong>Shift</strong> to swap two apps instead. With the folder open, <strong>Ctrl+F</strong> searches inside it, <strong>F2</strong> renames it and <strong>Ctrl+Z</strong> undoes the last eligible change to its apps. With a tile focused, <strong>Space</strong> toggles its selection.</p>
+<h2>Choose a design and click behavior</h2>
+<table>
+<thead>
+<tr>
+<th>Windhawk setting</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Click on an already open app</strong></td>
+<td><strong>Launch the app as usual</strong> follows the shortcut. <strong>Switch to its foremost window</strong> looks for a matching open window when you click a tile or choose the app from the folder icon’s menu. If the matching windows are all minimized, it restores one. If it finds no match, it launches the app.</td>
+</tr>
+<tr>
+<td><strong>Folder design</strong></td>
+<td><strong>Windows</strong>, <strong>Prism</strong>, <strong>Nord</strong>, <strong>Mocha</strong>, <strong>Midnight OLED</strong> or <strong>Paper</strong>. Change one folder under <strong>… → Appearance</strong>. <strong>Use Windhawk setting</strong> makes it follow the global choice again.</td>
+</tr>
+<tr>
+<td><strong>Accent color</strong></td>
+<td>Leave it blank for the Windows selection color and the design’s detail colors, or enter a color such as <code>#76B5F5</code> to override both.</td>
+</tr>
+</tbody>
+</table>
+<p>The folder panel keeps its animated transitions. Use the back arrow, Esc, Alt+Left or your mouse back button to return from Add apps. Click the ellipsis again to dismiss its menu. Independent folders add no placeholder to the taskbar row.</p>
+<p>Each Windows account keeps its own folders and shortcut copies. Disabling the mod preserves their contents. For a launcher that follows a directory’s contents, see <a href="https://windhawk.net/mods/taskbar-mini-folders">Taskbar Mini Folders</a>. <a href="https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders">Installation guide</a></p>
+<p>When you delete a folder, Stacks asks Windows to remove its old pin only if the shortcut identifies that folder uniquely. If its icon remains, hold Shift, right-click it and choose <strong>Unpin from taskbar</strong>. Updating or disabling Stacks preserves your folders and leaves Windows pins in place.</p>
+<p>Developed together by mamt104 and ChatGPT (Codex). mamt104 designed the interactions, tested on Windows and reported the bugs that guided the fixes.</p>
+<h3>Italiano</h3>
+<p>Riunisci le app che usi insieme sotto una sola icona. Fai clic destro su uno spazio vuoto della barra e scegli <strong>Crea cartella…</strong>. Trascinaci i collegamenti dal desktop o da Esplora file. Per un’app già sulla barra, fai clic destro sulla sua icona e scegli <strong>Sposta in</strong> con il nome della cartella. Apri la cartella e fai clic su un’app per avviarla.</p>
+<p>Il menu dell’app sulla barra propone solo le altre cartelle come destinazioni. Trascina l’app nella posizione desiderata. Le altre scorrono mantenendo il loro ordine. Tieni premuto <strong>Maiusc</strong> per scambiare direttamente due app. <strong>Ctrl+Z</strong> annulla l’ultimo spostamento. Usa <strong>Ctrl+clic</strong> per selezionare o deselezionare le app e trascinale insieme. Puoi anche tenere premuta la prima e fare clic sulle altre. Trascina un’app sul desktop per crearvi un collegamento. Nelle impostazioni puoi scegliere lo stile e mettere le cartelle a sinistra o a destra di Start. Le app aperte mantengono il proprio pulsante sulla barra e hanno un puntino nella cartella.</p>
+<p>Sulla barra principale, una cartella può prendere il posto di una delle sue app o stare accanto a Start. Con «Ordine normale», trascina la cartella sulla metà sinistra o destra dell’icona di un’app per metterla prima o dopo. Ogni account Windows conserva le proprie cartelle e copie dei collegamenti.</p>
+<p>Dal menu <strong>…</strong> della cartella puoi scegliere <strong>Aspetto</strong>, cercare al suo interno o annullare l’ultimo spostamento disponibile. <strong>Ctrl+F</strong> avvia la ricerca e <strong>F2</strong> rinomina la cartella. Per togliere una singola app, fai clic destro sulla sua tessera e scegli <strong>Rimuovi dalla cartella</strong>.</p>
+<p>In Windhawk, <strong>Clic su un’app già aperta</strong> permette di scegliere tra il normale avvio e il ritorno alla finestra dell’app. L’opzione vale sia per le tessere sia per le app elencate facendo clic destro sulla cartella. Un collegamento trascinato dal desktop resta anche sul desktop. Trascinando una tessera fuori dalla cartella, Windows crea il collegamento e la mod rimuove la tessera dopo l’esportazione. <a href="https://github.com/mamt104/windhawk-mods/tree/taskbar-folders-xaml-preview/guides/taskbar-folders">Guida all’installazione e ai comandi in inglese</a></p>
+<p>Per lo sfondo nativo imposta <strong>Design delle cartelle → Windows</strong> e scegli <strong>Sfondo Windows → Acrilico</strong>. L’opacità dello sfondo acrilico parte dall’80%. Prova il 65% per vedere più colori dietro il pannello. Testo e icone mantengono la loro opacità. Mica riprende il colore del desktop. Con <strong>… → Aspetto → Windows</strong> puoi ripristinare lo stile della singola cartella. Servono Windows 11 22H2 o successivo e gli effetti di trasparenza attivi. In risparmio energetico, con un tema a contrasto o in una sessione remota il pannello può restare opaco.</p>
+<p>In modalità tablet, la barra principale resta espansa mentre usi una cartella, anche in <strong>Aggiungi app</strong> e nella ricerca. Alla chiusura torna a seguire Windows. La funzione è automatica sulle versioni compatibili e lascia invariate le impostazioni di sistema.</p>
+<p>Il pannello della cartella mantiene le transizioni animate. Per tornare da Aggiungi app usa la freccia in alto a sinistra, Esc, Alt+Sinistra o il tasto Indietro del mouse. Premi di nuovo i tre puntini per chiudere il menu. Le cartelle indipendenti non aggiungono segnaposti alla barra.</p>
+<p>Quando elimini una cartella, Stacks chiede a Windows di rimuovere il suo vecchio pin solo se il collegamento identifica quella cartella in modo univoco. Se resta l’icona, tieni premuto Maiusc, fai clic destro e scegli <strong>Rimuovi dalla barra delle applicazioni</strong>. Quando aggiorni o disattivi Stacks, le cartelle e i pin di Windows restano al loro posto.</p>
+<p>Progetto sviluppato insieme da mamt104 e ChatGPT (Codex). mamt104 ha progettato le interazioni, provato la mod su Windows e segnalato i bug che hanno guidato le correzioni.</p>
+<h3>Español</h3>
+<p>Reúne las aplicaciones que usas juntas en un solo icono. Haz clic derecho en un espacio vacío de la barra y elige <strong>Crear carpeta…</strong>. Arrastra accesos directos desde el escritorio o el Explorador de archivos. Para una aplicación que ya está en la barra, haz clic derecho en su icono y elige <strong>Mover a</strong> con el nombre de la carpeta. Abre la carpeta y haz clic en una aplicación para iniciarla.</p>
+<p>Arrastra las aplicaciones para ordenarlas. Para mover varias, mantén pulsada la primera y haz clic en las demás. Arrastra una al escritorio para crear un acceso directo. En los ajustes puedes elegir el diseño y colocar las carpetas a la izquierda o a la derecha de Inicio. Las aplicaciones abiertas mantienen su botón en la barra y muestran un punto en la carpeta.</p>
+<p>En la barra de tareas principal, una carpeta puede ocupar el lugar de una de sus aplicaciones o situarse junto a Inicio. En el orden normal, arrastra la carpeta a la mitad izquierda o derecha del icono de una aplicación para colocarla antes o después. Cada cuenta de Windows conserva sus propias carpetas y copias de los accesos directos.</p>
+<p>Al eliminar una carpeta, Stacks pide a Windows que retire su antiguo icono anclado solo si el acceso directo identifica esa carpeta de forma inequívoca. Si el icono permanece, mantén pulsada Mayús, haz clic derecho y elige <strong>Desanclar de la barra de tareas</strong>. Al actualizar o desactivar Stacks se conservan las carpetas y los iconos anclados de Windows.</p>
+<p>Proyecto desarrollado por mamt104 y ChatGPT (Codex). mamt104 diseñó las interacciones, probó la mod en Windows y comunicó los fallos que guiaron las correcciones.</p>
+<h3>Français</h3>
+<p>Regroupez les applications que vous utilisez ensemble sous une seule icône. Faites un clic droit sur un espace vide de la barre des tâches et choisissez <strong>Créer un dossier…</strong>. Glissez-y des raccourcis depuis le bureau ou l’Explorateur de fichiers. Pour une application déjà dans la barre, faites un clic droit sur son icône et choisissez <strong>Déplacer vers</strong> avec le nom du dossier. Ouvrez le dossier et cliquez sur une application pour la lancer.</p>
+<p>Faites glisser les applications pour les réorganiser. Pour en déplacer plusieurs, maintenez le bouton enfoncé sur la première, puis cliquez sur les autres. Glissez une application sur le bureau pour y placer un raccourci. Les paramètres permettent de choisir l’apparence des dossiers et de les placer de part et d’autre de Démarrer. Une application ouverte conserve son bouton dans la barre et porte un point dans le dossier.</p>
+<p>Dans la barre des tâches principale, un dossier peut prendre la place de l’une de ses applications ou se placer à côté de Démarrer. En ordre normal, faites glisser le dossier sur la moitié gauche ou droite de l’icône d’une application pour le placer avant ou après. Chaque compte Windows conserve ses propres dossiers et copies des raccourcis.</p>
+<p>Quand vous supprimez un dossier, Stacks demande à Windows de retirer son ancienne icône épinglée uniquement si le raccourci identifie ce dossier sans ambiguïté. Si l’icône reste épinglée, maintenez Maj enfoncée, faites un clic droit et choisissez <strong>Désépingler de la barre des tâches</strong>. Les mises à jour et la désactivation de Stacks préservent vos dossiers et les icônes épinglées de Windows.</p>
+<p>Projet développé par mamt104 et ChatGPT (Codex). mamt104 a conçu les interactions, testé le mod sous Windows et signalé les bugs qui ont guidé les corrections.</p>
+<h3>Deutsch</h3>
+<p>Fassen Sie häufig gemeinsam genutzte Apps unter einem Symbol zusammen. Klicken Sie mit der rechten Maustaste auf eine freie Stelle der Taskleiste und wählen Sie <strong>Ordner erstellen…</strong>. Ziehen Sie Verknüpfungen vom Desktop oder aus dem Datei-Explorer auf den Ordner. Ist eine App bereits in der Taskleiste, klicken Sie mit der rechten Maustaste auf ihr Symbol und wählen Sie den Eintrag mit dem gewünschten Ordnernamen. Öffnen Sie den Ordner und klicken Sie auf eine App, um sie zu starten.</p>
+<p>Ziehen Sie Apps, um sie zu sortieren. Um mehrere zu verschieben, halten Sie die erste kurz gedrückt und klicken Sie dann auf die weiteren Apps. Ziehen Sie eine App auf den Desktop, um dort eine Verknüpfung anzulegen. In den Einstellungen wählen Sie das Design und die Position links oder rechts von Start. Geöffnete Apps behalten ihre Schaltfläche in der Taskleiste und sind im Ordner mit einem Punkt markiert.</p>
+<p>Auf der Haupttaskleiste kann ein Ordner den Platz einer seiner Apps einnehmen oder neben Start stehen. Ziehen Sie den Ordner in der normalen Reihenfolge auf die linke oder rechte Hälfte eines App-Symbols, um ihn davor oder dahinter zu platzieren. Jedes Windows-Konto behält seine eigenen Ordner und Kopien der Verknüpfungen.</p>
+<p>Beim Löschen eines Ordners bittet Stacks Windows nur dann, dessen früher angeheftetes Symbol zu lösen, wenn die Verknüpfung den Ordner eindeutig identifiziert. Bleibt das Symbol angeheftet, halten Sie die Umschalttaste gedrückt, klicken Sie mit der rechten Maustaste darauf und wählen Sie <strong>Von Taskleiste lösen</strong>. Beim Aktualisieren oder Deaktivieren von Stacks bleiben Ihre Ordner und die angehefteten Windows-Symbole erhalten.</p>
+<p>Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung entworfen, die Mod unter Windows getestet und Fehler gemeldet, die anschließend behoben wurden.</p>
+]]></content>
+        <author>
+            <name>mamt104</name>
+            <uri>https://github.com/mamt104</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[File Explorer navigation pane: thin divider, even padding 1.1]]></title>
         <id>https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes#1df148360333bb3d5c574b76bd211275622422d5</id>
@@ -772,223 +914,6 @@ remembers which ones are already recolored, so nothing is painted twice.</p>
         <author>
             <name>gesteral</name>
             <uri>https://github.com/gesteral</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Storage Explorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/storage-explorer#7202bf3e831663386209b57b5e3bfbbd8237d086</id>
-        <link href="https://windhawk.net/mods/storage-explorer"/>
-        <updated>2026-12-19T19:04:54.000Z</updated>
-        <content type="html"><![CDATA[<h1>Storage Explorer</h1>
-<p>A storage analyzer and a file search for <strong>File Explorer</strong>, in one Windows 11
-(WinUI 3) style window:</p>
-<ol>
-<li><strong>Storage</strong> (<strong>Ctrl+Shift+P</strong>) - see what takes up the space on your
-drives, and delete what you don't need.</li>
-<li><strong>Search</strong> (<strong>Ctrl+Shift+F</strong>) - find files and folders in a folder,
-on a drive or on the whole PC, with results while you type.</li>
-</ol>
-<p>Press a shortcut in File Explorer to open the window. Both tabs share a folder
-tree with the size of each folder.</p>
-<p>Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File
-Explorer.</p>
-<h2>Storage</h2>
-<p>See which folders and files are the largest, go into them, and free up space. Open
-it with <strong>Ctrl+Shift+P</strong>, or with the <strong>Storage</strong> tab.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/storage-explorer/screenshots/storage.gif" alt="Storage"></p>
-<ul>
-<li><strong>Drives open right away</strong> - click a drive to see what's on it, without waiting
-for a scan, and open its folders in the same way. Click <strong>Analyze sizes</strong> to
-count the sizes of the folders in the one you're in.</li>
-<li><strong>Folders are analyzed first</strong> when you open them from the sidebar or the Home
-page: the folder open in File Explorer, your user folder, Downloads, or any
-other folder. <strong>All drives</strong> analyzes the whole PC.</li>
-<li><strong>Details table</strong> - name, share of the folder, size on disk, size, number of
-items, type and modified date.</li>
-<li><strong>Browse the results</strong> - double-click a folder to open it, and use the Back,
-Forward and Up buttons or the address bar to move around, like in File
-Explorer. Click the empty part of the address bar to type or paste a path.</li>
-<li><strong>Largest files</strong> - the 1,000 largest files in the current folder and all of
-its subfolders, in one list.</li>
-<li><strong>Filter</strong> by name or extension.</li>
-<li><strong>Selection rectangle</strong> - drag over the list to select items. Hold Ctrl to
-toggle them, or Shift to add them to the selection.</li>
-<li><strong>Delete</strong> files and folders, to the Recycle Bin or permanently. The sizes are
-updated without a new scan.</li>
-</ul>
-<h2>Search</h2>
-<p>Find any file or folder by its name, type or extension. Open it with
-<strong>Ctrl+Shift+F</strong>, or with the <strong>Search</strong> tab.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/storage-explorer/screenshots/search.gif" alt="Search"></p>
-<ul>
-<li><strong>Location</strong> - type or paste a path, like <code>C:\Users</code> or <code>%TEMP%</code>, or choose
-from the list: the folder open in File Explorer, a drive, all drives (This PC),
-your user folder, Downloads, the last folders, or any other folder.</li>
-<li><strong>Navigation</strong> - Home shows the drives and folders to choose from. Back,
-Forward and Up open other locations, and Refresh reads the location again.</li>
-<li><strong>Without a search</strong> - you see what's in the folder. Double-click a subfolder to
-open it in the list.</li>
-<li><strong>Name</strong> - all of the words must be in the name, in any order. <code>*</code> and <code>?</code> are
-wildcards for the whole name, like <code>*.pdf</code> or <code>report*</code>.</li>
-<li><strong>Type</strong> - files, folders, documents, pictures, audio, video, archives, code
-or applications. Fills in the extensions of the type, which you can change.</li>
-<li><strong>Extensions</strong> - one or more, like <code>pdf, docx</code>.</li>
-<li><strong>Regex</strong> - off by default. Searches the name with a regular
-expression, ignoring case, like <code>^IMG_\d+\.jpe?g$</code>.</li>
-<li><strong>Results</strong> - name, folder, size, type and modified date. Click a column header
-to sort by it. Right-click to open, show in File Explorer, copy the path,
-analyze the storage of a folder, or see the properties.</li>
-<li><strong>Selection rectangle</strong> - drag over the list to select items, like in Storage.</li>
-</ul>
-<p>The location is read once when you choose it, without an index which has to be
-kept up to date. You see the progress meanwhile, and can cancel it. After that,
-searches in it and in its subfolders only take a moment. Press F5 to see files
-which were added or changed since.</p>
-<h2>Sidebar</h2>
-<ul>
-<li><strong>Folder tree</strong> - your drives and their folders, with the space they use. Click
-the arrow to expand a folder without opening it.</li>
-<li><strong>Click a folder</strong> to open it in the tab that's shown: to see what's in it in
-Storage, or to search in it in Search.</li>
-<li><strong>Right-click a folder</strong> to analyze its storage, search in it, open it in File
-Explorer, copy its path, see its properties or delete it.</li>
-<li>The sizes of folders show up once you analyze them. To count them in the
-background whenever you expand a folder, turn on <strong>Calculate sizes in the
-sidebar</strong> in the settings.</li>
-<li>The drive stays at the top while you scroll through its folders.</li>
-<li>Both tabs share the tree: it stays as it is when you switch to a tab without an
-open folder.</li>
-</ul>
-<h2>Table and grid</h2>
-<p>The lists of both tabs are shown as a table with details, or as a grid with large
-icons. Switch with the two buttons above the list; the choice is remembered.</p>
-<h2>App settings</h2>
-<p>The <strong>Settings</strong> button at the bottom of the sidebar opens them, and the back
-button next to the title closes them:</p>
-<ul>
-<li><strong>App theme</strong> - Auto (like Windows), Light or Dark.</li>
-<li><strong>Density</strong> - Normal, or Compact with smaller rows, like the compact view of
-File Explorer.</li>
-<li><strong>Open with</strong> - the tab of the shortcut you pressed, or the last used tab.</li>
-<li><strong>Hidden files and folders</strong> - show or hide them in the lists and in the tree.</li>
-<li><strong>Maximum search results</strong> - 20,000 by default, up to 200,000.</li>
-<li><strong>Folders to skip</strong> - the contents of folders with these names aren't searched,
-like <code>node_modules, .git</code>.</li>
-<li><strong>Analyze drives when they open</strong> - off by default.</li>
-<li><strong>Calculate sizes in the sidebar</strong> - count the sizes of folders when you expand
-a drive or a folder in the sidebar. Off by default.</li>
-<li><strong>Confirm before deleting</strong> - on by default. Deleting permanently, or in the
-Windows folder, always asks.</li>
-</ul>
-<h2>Keys</h2>
-<table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Search</th>
-<th>Storage</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Ctrl+Shift+F, Ctrl+Shift+P</td>
-<td>Open it from File Explorer</td>
-<td>Open it from File Explorer</td>
-</tr>
-<tr>
-<td>Enter, double-click</td>
-<td>Open the file or folder. Without a search, open the folder in the list</td>
-<td>Open the folder, or show the file in File Explorer</td>
-</tr>
-<tr>
-<td>Ctrl+Enter</td>
-<td>Show in File Explorer</td>
-<td></td>
-</tr>
-<tr>
-<td>Ctrl+C</td>
-<td>Copy the paths</td>
-<td></td>
-</tr>
-<tr>
-<td>Ctrl+F</td>
-<td>Go to the search box</td>
-<td>Filter</td>
-</tr>
-<tr>
-<td>Ctrl+L, Alt+D</td>
-<td>Go to the location box</td>
-<td>Enter a path in the address bar</td>
-</tr>
-<tr>
-<td>Enter, Alt+Down in the location box</td>
-<td>Open the path, show the list</td>
-<td></td>
-</tr>
-<tr>
-<td>F5</td>
-<td>Read the location again</td>
-<td>Read or scan the current folder again</td>
-</tr>
-<tr>
-<td>Alt+Left, mouse back button</td>
-<td>Go back</td>
-<td>Go back</td>
-</tr>
-<tr>
-<td>Alt+Right, mouse forward button</td>
-<td>Go forward</td>
-<td>Go forward</td>
-</tr>
-<tr>
-<td>Backspace, Alt+Up in the list</td>
-<td>Search in the parent folder</td>
-<td>Go to the parent folder</td>
-</tr>
-<tr>
-<td>Delete, Shift+Delete</td>
-<td></td>
-<td>Delete, delete permanently</td>
-</tr>
-</tbody>
-</table>
-<p>In the folder tree, the Right and Left arrow keys expand and collapse folders,
-Enter opens the folder and Delete deletes it.</p>
-<p>The shortcuts which open the window can be changed in the mod's settings in
-Windhawk.</p>
-<h2>Notes</h2>
-<ul>
-<li>At most 20,000 results are shown, unless you change that in the settings. All
-of them are counted.</li>
-<li><strong>Size on disk</strong> is the space a file really uses, so online-only OneDrive
-files count as 0.</li>
-<li>Files moved to the Recycle Bin use space until the Recycle Bin is emptied.</li>
-<li>File Explorer doesn't run as administrator, so some system folders can't be
-read. The status bar shows how many.</li>
-<li>Files with several hard links (mostly in <code>C:\Windows\WinSxS</code>) are counted once
-for each link, like in File Explorer's Properties window.</li>
-<li>Links to other folders (junctions and symbolic links) aren't followed, and
-aren't in the folder tree.</li>
-<li>On network drives, the folder tree only shows the sizes of folders which you
-analyzed, as counting them can take very long.</li>
-<li>Folders which were scanned before open with the sizes from then. Press F5 to
-scan them again.</li>
-<li>The list of files is kept in memory while the window is open (about 150 MB for
-1 million files and folders).</li>
-<li>The window runs in the File Explorer window it was opened from, and closes
-together with it.</li>
-<li>Drives, the Windows folder, Program Files and your user folder itself can't be
-deleted from the window.</li>
-</ul>
-<hr>
-<h3>Author</h3>
-<ul>
-<li><strong>Created and maintained by DanRotaru (<a href="https://github.com/DanRotaru">GitHub</a>).</strong></li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
         </author>
     </entry>
 </feed>
