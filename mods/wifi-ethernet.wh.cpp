@@ -2,7 +2,7 @@
 // @id              wifi-ethernet
 // @name            Show Ethernet icon for Wi-Fi
 // @description     Replaces the Wi-Fi signal bars with the Ethernet icon on the primary Windows 11 taskbar.
-// @version         1.5
+// @version         1.6
 // @author          whoiserick
 // @github          https://github.com/whoiserick
 // @twitter         https://x.com/6hrn2_4fjc9cvmw
@@ -35,7 +35,9 @@ when a separate Ethernet icon is visible, even if the same control is
 reused for a different connection state.
 
 All signal strengths use the same icon. To check signal strength, open
-Quick Settings. Airplane mode and offline icons keep their usual appearance.
+Quick Settings. The mod leaves airplane mode and offline glyphs alone.
+If Windows draws a separate badge inside the Wi-Fi visual, the overlay
+may hide it. Check Quick Settings for the current connection status.
 The mod leaves your connection, network settings and system files unchanged.
 
 Tested on Windows 11 26H2 (x64), build 26300.10253. The mod uses Explorer's
@@ -48,10 +50,10 @@ by m417z, under GPL-3.0-only.
 
 #include <windhawk_utils.h>
 
-#include <functional>
 #include <atomic>
+#include <functional>
 #include <list>
-
+#include <optional>
 
 #undef GetCurrentTime
 
@@ -59,7 +61,6 @@ by m417z, under GPL-3.0-only.
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -435,8 +436,11 @@ struct IconState {
 };
 
 using LoadedRevoker = FrameworkElement::Loaded_revoker;
-[[clang::no_destroy]] std::list<LoadedRevoker> g_pending;
-[[clang::no_destroy]] std::list<IconState> g_icons;
+// Revoke handlers on the taskbar thread at unload. During process exit,
+// XAML may already be gone when global destructors run.
+[[clang::no_destroy]] std::optional<std::list<LoadedRevoker>> g_pending{
+    std::in_place};
+std::list<IconState> g_icons;
 
 void WatchIcon(FrameworkElement const& icon) {
     auto child = FindChildByName(icon, L"ContainerGrid");
@@ -502,7 +506,7 @@ void ScanExisting(FrameworkElement const& element, int depth = 0) {
 void OnTaskbarThread(void*) noexcept {
     try {
         if (g_unloading) {
-            g_pending.clear();
+            g_pending.reset();
             for (auto& icon : g_icons) {
                 try {
                     icon.Detach();
@@ -549,14 +553,17 @@ void* WINAPI IconView_IconView_Hook(void* self) {
         if (!icon) {
             return result;
         }
-        auto entry = g_pending.emplace(g_pending.end());
+        if (!g_pending) {
+            return result;
+        }
+        auto entry = g_pending->emplace(g_pending->end());
         *entry = icon.Loaded(winrt::auto_revoke,
             [entry](auto const& sender, RoutedEventArgs const&) noexcept {
                 try {
-                    g_pending.erase(entry);
-                    if (g_unloading) {
+                    if (g_unloading || !g_pending) {
                         return;
                     }
+                    g_pending->erase(entry);
                     auto view = sender.template as<FrameworkElement>();
                     if (view.Name() != L"SystemTrayIcon") {
                         return;
@@ -581,7 +588,7 @@ void* WINAPI IconView_IconView_Hook(void* self) {
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
-    // SystemTray.dll, Taskbar.View.dll
+    // SystemTray.dll, Taskbar.View.dll or ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
@@ -676,8 +683,6 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 
 BOOL Wh_ModInit() {
     Wh_Log(L">");
-
-
 
     if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
         g_systemTrayModuleHooked = true;
