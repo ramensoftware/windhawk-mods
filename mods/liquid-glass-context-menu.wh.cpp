@@ -137,7 +137,7 @@ namespace {
 constexpr wchar_t  kMenuWindowClass[]   = L"LiquidGlassContextMenuWnd";
 constexpr UINT_PTR kAnimTimerId         = 1;
 constexpr UINT_PTR kSubmenuTimerId      = 2;
-constexpr UINT     kAnimTickMs          = 8;   // ~120 FPS
+constexpr UINT     kAnimTickMs          = 8;   // Smooth high-refresh animation tick
 constexpr UINT     kSubmenuOpenDelayMs  = 110; // Crisp hover delay before opening submenu
 constexpr UINT     kSubmenuCloseDelayMs = 260; // Forgiving delay when moving toward submenu
 
@@ -193,7 +193,7 @@ IDWriteFactory*   g_dwriteFactory   = nullptr;
 static const IID kIID_ID2D1Factory   = {0x06152247, 0x6f50, 0x465a, {0x92, 0x45, 0x11, 0x8b, 0xfd, 0x3b, 0x60, 0x07}};
 static const IID kIID_IDWriteFactory = {0xb859ee5a, 0xd838, 0x4b5b, {0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48}};
 
-std::unique_ptr<Gdiplus::PrivateFontCollection> g_privateFonts;
+std::shared_ptr<Gdiplus::PrivateFontCollection> g_privateFonts;
 std::wstring                                    g_loadedFontPath;
 
 thread_local bool t_inCustomMenu = false;
@@ -500,7 +500,7 @@ void RenderFrostedGlassBox(
 }
 
 // ============================================================================
-// Floating 120 FPS Full-Pill Refracting Hover Lens (Strictly Contained Inside Glass!)
+// Floating smooth Full-Pill Refracting Hover Lens (Strictly Contained Inside Glass!)
 // ============================================================================
 void RenderHoverLiquidGlassLens(
     uint8_t* dst, const uint8_t* baseGlass, int w, int h,
@@ -1241,7 +1241,7 @@ struct UniversalAppIndex {
         if (SUCCEEDED(pAppsFolder->BindToHandler(nullptr, kBHID_EnumItems, kIID_IEnumShellItems, reinterpret_cast<void**>(&pEnum))) && pEnum) {
             IShellItem* pItem = nullptr;
             ULONG fetched = 0;
-            while (pEnum->Next(1, &pItem, &fetched) == S_OK && fetched == 1 && pItem) {
+            while (!g_modUnloading.load() && pEnum->Next(1, &pItem, &fetched) == S_OK && fetched == 1 && pItem) {
                 PWSTR dispName = nullptr;
                 PWSTR parseName = nullptr;
                 if (SUCCEEDED(pItem->GetDisplayName(SIGDN_NORMALDISPLAY, &dispName)) && dispName) {
@@ -1263,12 +1263,13 @@ struct UniversalAppIndex {
 
     // 2. Start Menu .lnk shortcuts
     void IndexStartMenuDir(const std::wstring& dir, int depth) {
-        if (depth > 3 || dir.empty()) return;
+        if (depth > 3 || dir.empty() || g_modUnloading.load()) return;
         std::wstring pattern = dir + L"\\*";
         WIN32_FIND_DATAW fd{};
         HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
         if (hFind == INVALID_HANDLE_VALUE) return;
         do {
+            if (g_modUnloading.load()) break;
             if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
             std::wstring full = dir + L"\\" + fd.cFileName;
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
@@ -1290,7 +1291,7 @@ struct UniversalAppIndex {
         HKEY hParent = nullptr;
         if (RegOpenKeyExW(root, subPath, 0, KEY_READ, &hParent) != ERROR_SUCCESS) return;
         wchar_t subName[256]{};
-        for (DWORD idx = 0; ; ++idx) {
+        for (DWORD idx = 0; !g_modUnloading.load(); ++idx) {
             DWORD nameLen = static_cast<DWORD>(std::size(subName));
             if (RegEnumKeyExW(hParent, idx, subName, &nameLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
             HKEY hSub = nullptr;
@@ -1325,7 +1326,7 @@ struct UniversalAppIndex {
             return;
         }
         wchar_t subName[256]{};
-        for (DWORD idx = 0; ; ++idx) {
+        for (DWORD idx = 0; !g_modUnloading.load(); ++idx) {
             DWORD nameLen = static_cast<DWORD>(std::size(subName));
             if (RegEnumKeyExW(hParent, idx, subName, &nameLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
             HKEY hSub = nullptr;
@@ -1353,7 +1354,7 @@ struct UniversalAppIndex {
         HKEY hApps = nullptr;
         if (RegOpenKeyExW(HKEY_CLASSES_ROOT, L"Applications", 0, KEY_READ, &hApps) != ERROR_SUCCESS) return;
         wchar_t subName[256]{};
-        for (DWORD idx = 0; ; ++idx) {
+        for (DWORD idx = 0; !g_modUnloading.load(); ++idx) {
             DWORD nameLen = static_cast<DWORD>(std::size(subName));
             if (RegEnumKeyExW(hApps, idx, subName, &nameLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) break;
             std::wstring cmdKey = std::wstring(subName) + L"\\shell\\open\\command";
@@ -1415,7 +1416,7 @@ struct UniversalAppIndex {
 
     void StopAndClear() {
         if (workerThread) {
-            WaitForSingleObject(workerThread, 5000);
+            WaitForSingleObject(workerThread, INFINITE);
             CloseHandle(workerThread);
             workerThread = nullptr;
         }
@@ -1832,6 +1833,7 @@ struct MenuSession {
     UINT                                    selectedCmdId = 0;
     bool                                    hasSelection  = false;
     ModSettings                             settings;
+    std::shared_ptr<Gdiplus::PrivateFontCollection> privateFonts;
     std::vector<std::unique_ptr<MenuPanel>> panels;
     HHOOK                                   mouseHook     = nullptr;
     LARGE_INTEGER                           qpcFreq{};
@@ -1849,28 +1851,26 @@ void ReloadCustomFontCollection() {
     g_loadedFontPath = g_settings.fontFilePath;
 
     if (!g_loadedFontPath.empty()) {
-        auto pfc = std::make_unique<Gdiplus::PrivateFontCollection>();
+        auto pfc = std::make_shared<Gdiplus::PrivateFontCollection>();
         if (pfc->AddFontFile(g_loadedFontPath.c_str()) == Gdiplus::Ok && pfc->GetFamilyCount() > 0) {
             g_privateFonts = std::move(pfc);
         }
     }
 }
 
-std::unique_ptr<Gdiplus::FontFamily> CreateMenuFontFamily() {
-    AcquireSRWLockShared(&g_settingsLock);
-    struct SharedUnlock {
-        ~SharedUnlock() { ReleaseSRWLockShared(&g_settingsLock); }
-    } lockGuard;
-    if (g_privateFonts && g_privateFonts->GetFamilyCount() > 0) {
+std::unique_ptr<Gdiplus::FontFamily> CreateMenuFontFamily(
+    const ModSettings& cfg,
+    const std::shared_ptr<Gdiplus::PrivateFontCollection>& privateFonts) {
+    if (privateFonts && privateFonts->GetFamilyCount() > 0) {
         int found = 0;
         Gdiplus::FontFamily fam;
-        if (g_privateFonts->GetFamilies(1, &fam, &found) == Gdiplus::Ok && found > 0) {
+        if (privateFonts->GetFamilies(1, &fam, &found) == Gdiplus::Ok && found > 0) {
             return std::unique_ptr<Gdiplus::FontFamily>(fam.Clone());
         }
     }
 
-    if (!g_settings.fontFamily.empty()) {
-        auto fam = std::make_unique<Gdiplus::FontFamily>(g_settings.fontFamily.c_str());
+    if (!cfg.fontFamily.empty()) {
+        auto fam = std::make_unique<Gdiplus::FontFamily>(cfg.fontFamily.c_str());
         if (fam->IsAvailable()) return fam;
     }
 
@@ -1882,18 +1882,15 @@ std::unique_ptr<Gdiplus::FontFamily> CreateMenuFontFamily() {
     return std::make_unique<Gdiplus::FontFamily>(L"Segoe UI");
 }
 
-DWRITE_FONT_WEIGHT ResolveDWriteWeight(bool isDefaultItem) {
-    if (g_settings.textWeight == TextWeight::Bold)     return DWRITE_FONT_WEIGHT_BOLD;
-    if (g_settings.textWeight == TextWeight::Semibold) return DWRITE_FONT_WEIGHT_SEMI_BOLD;
+DWRITE_FONT_WEIGHT ResolveDWriteWeight(const ModSettings& cfg, bool isDefaultItem) {
+    if (cfg.textWeight == TextWeight::Bold)     return DWRITE_FONT_WEIGHT_BOLD;
+    if (cfg.textWeight == TextWeight::Semibold) return DWRITE_FONT_WEIGHT_SEMI_BOLD;
     return isDefaultItem ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL;
 }
 
-IDWriteTextFormat* CreateDWriteMenuFormat(float fontSizePx, DWRITE_FONT_WEIGHT weight, DWRITE_TEXT_ALIGNMENT hAlign) {
+IDWriteTextFormat* CreateDWriteMenuFormat(const ModSettings& cfg, float fontSizePx, DWRITE_FONT_WEIGHT weight, DWRITE_TEXT_ALIGNMENT hAlign) {
     if (!g_dwriteFactory) return nullptr;
-    AcquireSRWLockShared(&g_settingsLock);
-    std::wstring faceStr = g_settings.fontFamily.empty() ? L"Segoe UI" : g_settings.fontFamily;
-    ReleaseSRWLockShared(&g_settingsLock);
-    const wchar_t* face = faceStr.c_str();
+    const wchar_t* face = cfg.fontFamily.empty() ? L"Segoe UI" : cfg.fontFamily.c_str();
     IDWriteTextFormat* fmt = nullptr;
     HRESULT hr = g_dwriteFactory->CreateTextFormat(
         face,
@@ -2017,6 +2014,7 @@ bool IsQuickBarCandidate(const ParsedMenuItem& item) {
 }
 
 void ExtractMenuItems(
+    const ModSettings& cfg,
     HMENU hMenu,
     HWND ownerHwnd,
     int subIndex,
@@ -2097,7 +2095,7 @@ void ExtractMenuItems(
         item.isDefault   = (mii.fState & MFS_DEFAULT) != 0;
         item.icon        = ClassifyMenuIcon(item.label);
 
-        if (g_settings.iconStyle != IconStyle::None) {
+        if (cfg.iconStyle != IconStyle::None) {
             if (hbmItem == HBMMENU_CALLBACK) {
                 item.nativeIcon = ExtractCallbackMenuBitmap(ownerHwnd, hMenu, mii.wID, mii.dwItemData, 16);
             } else if (hbmItem) {
@@ -2147,11 +2145,11 @@ void ExtractMenuItems(
 // ============================================================================
 // Settings Loader
 // ============================================================================
-ModSettings GetSettingsSnapshot() {
+void GetSettingsSnapshot(ModSettings& outSettings, std::shared_ptr<Gdiplus::PrivateFontCollection>& outPrivateFonts) {
     AcquireSRWLockShared(&g_settingsLock);
-    ModSettings copy = g_settings;
+    outSettings     = g_settings;
+    outPrivateFonts = g_privateFonts;
     ReleaseSRWLockShared(&g_settingsLock);
-    return copy;
 }
 
 void LoadModSettings() {
@@ -2232,6 +2230,7 @@ void DrawFallbackText(
 }
 
 bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const RECT* parentRect) {
+    const ModSettings& cfg = panel.session->settings;
     HMONITOR hMon = MonitorFromPoint(POINT{anchorX, anchorY}, MONITOR_DEFAULTTONEAREST);
     UINT dpi = GetMonitorDpi(hMon);
     float s = static_cast<float>(dpi) / 96.0f;
@@ -2241,20 +2240,20 @@ bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
     mi.cbSize = sizeof(mi);
     GetMonitorInfoW(hMon, &mi);
 
-    float rowH        = static_cast<float>(g_settings.itemHeight) * s;
+    float rowH        = static_cast<float>(cfg.itemHeight) * s;
     float sepH        = 7.0f * s;
     float padY        = 5.0f * s;
     float padX        = 6.0f * s;
     float leftGutter  = 32.0f * s;
     float rightGutter = 22.0f * s;
 
-    bool labeledQuick = (g_settings.quickBarMode == QuickBarMode::Labeled);
+    bool labeledQuick = (cfg.quickBarMode == QuickBarMode::Labeled);
     panel.quickBarH  = panel.quickItems.empty() ? 0.0f : ((labeledQuick ? 48.0f : 34.0f) * s);
     panel.listStartY = panel.quickBarH > 0.0f ? (padY + panel.quickBarH + 5.0f * s) : padY;
 
-    IDWriteTextFormat* fmtMain  = CreateDWriteMenuFormat(13.2f * s, ResolveDWriteWeight(false), DWRITE_TEXT_ALIGNMENT_LEADING);
-    IDWriteTextFormat* fmtBold  = CreateDWriteMenuFormat(13.2f * s, ResolveDWriteWeight(true), DWRITE_TEXT_ALIGNMENT_LEADING);
-    IDWriteTextFormat* fmtShort = CreateDWriteMenuFormat(11.4f * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    IDWriteTextFormat* fmtMain  = CreateDWriteMenuFormat(cfg, 13.2f * s, ResolveDWriteWeight(cfg, false), DWRITE_TEXT_ALIGNMENT_LEADING);
+    IDWriteTextFormat* fmtBold  = CreateDWriteMenuFormat(cfg, 13.2f * s, ResolveDWriteWeight(cfg, true), DWRITE_TEXT_ALIGNMENT_LEADING);
+    IDWriteTextFormat* fmtShort = CreateDWriteMenuFormat(cfg, 11.4f * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_TRAILING);
 
     float maxLabelW = 116.0f * s;
     float maxShortW = 0.0f;
@@ -2282,7 +2281,7 @@ bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
                     layout->Release();
                 }
 
-                if (g_settings.showShortcuts && !item.shortcut.empty() && fmtShort) {
+                if (cfg.showShortcuts && !item.shortcut.empty() && fmtShort) {
                     IDWriteTextLayout* scLayout = nullptr;
                     if (SUCCEEDED(g_dwriteFactory->CreateTextLayout(
                             item.shortcut.c_str(), static_cast<UINT32>(item.shortcut.size()),
@@ -2355,17 +2354,17 @@ bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
         return false;
     }
 
-    if (g_settings.glassMode == GlassMode::Dark) {
+    if (cfg.glassMode == GlassMode::Dark) {
         panel.darkGlass = true;
-    } else if (g_settings.glassMode == GlassMode::Light) {
+    } else if (cfg.glassMode == GlassMode::Light) {
         panel.darkGlass = false;
     } else {
         panel.darkGlass = (avgLum <= 142.0f);
     }
 
     GlassStyle chosenStyle = (panel.session && panel.session->isDesktop)
-        ? g_settings.desktopGlassStyle
-        : g_settings.explorerGlassStyle;
+        ? cfg.desktopGlassStyle
+        : cfg.explorerGlassStyle;
     panel.useFrosted = (chosenStyle == GlassStyle::Frosted);
 
     // Pre-render the full-size Liquid Glass OR Frosted Glass base ONCE right here -> 0ms hover delay!
@@ -2381,7 +2380,7 @@ bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
             static_cast<float>(panel.winH) * 0.5f,
             panel.panelW,
             panel.panelH,
-            static_cast<float>(g_settings.cornerRadius) * s,
+            static_cast<float>(cfg.cornerRadius) * s,
             panel.darkGlass,
             s);
     } else {
@@ -2394,9 +2393,9 @@ bool MeasureAndLayoutPanel(MenuPanel& panel, int anchorX, int anchorY, const REC
             static_cast<float>(panel.winH) * 0.5f,
             panel.panelW,
             panel.panelH,
-            static_cast<float>(g_settings.cornerRadius) * s,
-            static_cast<float>(g_settings.refractStrength) / 100.0f,
-            g_settings.chromaticDispersion,
+            static_cast<float>(cfg.cornerRadius) * s,
+            static_cast<float>(cfg.refractStrength) / 100.0f,
+            cfg.chromaticDispersion,
             panel.darkGlass,
             s);
     }
@@ -2408,6 +2407,7 @@ void RenderPanel(MenuPanel& panel) {
     if (!panel.surface.Ensure(panel.winW, panel.winH)) return;
     const size_t totalBytes = static_cast<size_t>(panel.winW) * panel.winH * 4;
     if (panel.glassBaseCache.size() != totalBytes) return;
+    const ModSettings& cfg = panel.session->settings;
 
     float s = panel.scale;
     float openT = ClampF(panel.spOpen.val, 0.0f, 1.0f);
@@ -2415,14 +2415,14 @@ void RenderPanel(MenuPanel& panel) {
 
     float cx = static_cast<float>(panel.winW) * 0.5f;
     float cy = static_cast<float>(panel.winH) * 0.5f;
-    float panelRad = static_cast<float>(g_settings.cornerRadius) * s;
+    float panelRad = static_cast<float>(cfg.cornerRadius) * s;
 
     uint8_t* dstBits = static_cast<uint8_t*>(panel.surface.bits);
 
     // 1. Blit pre-rendered Pure Liquid Glass / Frosted Glass base 1:1 instantly (clean Windows-default fade-in)
     memcpy(dstBits, panel.glassBaseCache.data(), totalBytes);
 
-    // 2. Render Floating 120 FPS Full-Pill Refracting Hover Lens (Active IMMEDIATELY from Frame 1!)
+    // 2. Render Floating smooth Full-Pill Refracting Hover Lens (Active IMMEDIATELY from Frame 1!)
     float pillA = ClampF(panel.spPillAlpha.val, 0.0f, 1.0f);
     if (pillA > 0.02f && panel.spPillW.val > 4.0f) {
         float velMag      = std::fabs(panel.spPillY.vel) + std::fabs(panel.spPillX.vel);
@@ -2457,7 +2457,7 @@ void RenderPanel(MenuPanel& panel) {
             pillA,
             motionBoost,
             pressT,
-            g_settings.chromaticDispersion,
+            cfg.chromaticDispersion,
             panel.darkGlass,
             s);
     }
@@ -2478,7 +2478,7 @@ void RenderPanel(MenuPanel& panel) {
 
     bool useCustomTtf = (g_privateFonts && g_privateFonts->GetFamilyCount() > 0);
     bool useDirectWrite = (!useCustomTtf && g_d2dFactory != nullptr && g_dwriteFactory != nullptr);
-    bool labeledQuick = (g_settings.quickBarMode == QuickBarMode::Labeled);
+    bool labeledQuick = (cfg.quickBarMode == QuickBarMode::Labeled);
 
     {
         Gdiplus::Graphics g(panel.surface.hdc);
@@ -2497,8 +2497,8 @@ void RenderPanel(MenuPanel& panel) {
         std::unique_ptr<Gdiplus::FontFamily> fam;
         std::unique_ptr<Gdiplus::Font> fItem, fItemBold, fQuick, fShort;
         if (!useDirectWrite) {
-            fam = CreateMenuFontFamily();
-            int baseSt = (g_settings.textWeight != TextWeight::Regular) ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular;
+            fam = CreateMenuFontFamily(cfg, panel.session->privateFonts);
+            int baseSt = (cfg.textWeight != TextWeight::Regular) ? Gdiplus::FontStyleBold : Gdiplus::FontStyleRegular;
             fItem     = std::make_unique<Gdiplus::Font>(fam.get(), 13.0f * s, baseSt, Gdiplus::UnitPixel);
             fItemBold = std::make_unique<Gdiplus::Font>(fam.get(), 13.0f * s, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
             fQuick    = std::make_unique<Gdiplus::Font>(fam.get(), 11.0f * s, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
@@ -2584,10 +2584,10 @@ void RenderPanel(MenuPanel& panel) {
                     };
                     g.DrawLines(&chkPen, pts, 3);
                 }
-            } else if (item.nativeIcon && g_settings.iconStyle != IconStyle::None) {
+            } else if (item.nativeIcon && cfg.iconStyle != IconStyle::None) {
                 float isz = 16.0f * s;
                 g.DrawImage(item.nativeIcon.get(), std::round(iconCx - isz * 0.5f), std::round(iconCy - isz * 0.5f), isz, isz);
-            } else if (!useDirectWrite && g_settings.iconStyle == IconStyle::Hybrid && item.icon != IconKind::None) {
+            } else if (!useDirectWrite && cfg.iconStyle == IconStyle::Hybrid && item.icon != IconKind::None) {
                 DrawVectorIcon(g, item.icon, iconCx, iconCy, 13.6f * s, item.isDisabled ? colDis : (isHov ? colHover : colText));
             }
 
@@ -2598,7 +2598,7 @@ void RenderPanel(MenuPanel& panel) {
                 const Gdiplus::Font& fUse = item.isDefault ? *fItemBold : *fItem;
                 DrawFallbackText(g, item.label, fUse, labelRc, sfLeft, item.isDisabled ? colDis : (isHov ? colHover : colText));
 
-                if (g_settings.showShortcuts && !item.shortcut.empty() && !item.hSubMenu && fShort) {
+                if (cfg.showShortcuts && !item.shortcut.empty() && !item.hSubMenu && fShort) {
                     Gdiplus::RectF scRc(textX, iy, dw - 44.0f * s, item.height);
                     DrawFallbackText(g, item.shortcut, *fShort, scRc, sfRight, colSub);
                 }
@@ -2634,10 +2634,10 @@ void RenderPanel(MenuPanel& panel) {
         if (SUCCEEDED(g_d2dFactory->CreateDCRenderTarget(&rtProps, &rt)) && rt) {
             RECT bindRc{0, 0, panel.winW, panel.winH};
             if (SUCCEEDED(rt->BindDC(panel.surface.hdc, &bindRc))) {
-                IDWriteTextFormat* fmtMain      = CreateDWriteMenuFormat(13.2f * s, ResolveDWriteWeight(false), DWRITE_TEXT_ALIGNMENT_LEADING);
-                IDWriteTextFormat* fmtBold      = CreateDWriteMenuFormat(13.2f * s, ResolveDWriteWeight(true), DWRITE_TEXT_ALIGNMENT_LEADING);
-                IDWriteTextFormat* fmtQuick     = CreateDWriteMenuFormat(11.3f * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
-                IDWriteTextFormat* fmtShort     = CreateDWriteMenuFormat(11.4f * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                IDWriteTextFormat* fmtMain      = CreateDWriteMenuFormat(cfg, 13.2f * s, ResolveDWriteWeight(cfg, false), DWRITE_TEXT_ALIGNMENT_LEADING);
+                IDWriteTextFormat* fmtBold      = CreateDWriteMenuFormat(cfg, 13.2f * s, ResolveDWriteWeight(cfg, true), DWRITE_TEXT_ALIGNMENT_LEADING);
+                IDWriteTextFormat* fmtQuick     = CreateDWriteMenuFormat(cfg, 11.3f * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_CENTER);
+                IDWriteTextFormat* fmtShort     = CreateDWriteMenuFormat(cfg, 11.4f * s, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_TRAILING);
                 IDWriteTextFormat* fmtIconQuick = CreateDWriteIconFormat(15.2f * s);
                 IDWriteTextFormat* fmtIconItem  = CreateDWriteIconFormat(13.6f * s);
 
@@ -2712,7 +2712,7 @@ void RenderPanel(MenuPanel& panel) {
                         IDWriteTextFormat* useFmt = (item.isDefault && fmtBold) ? fmtBold : fmtMain;
                         ID2D1SolidColorBrush* useBr = item.isDisabled ? brDis : (isHov ? brHover : brText);
 
-                        if (!item.isChecked && !item.nativeIcon && g_settings.iconStyle == IconStyle::Hybrid && item.icon != IconKind::None && fmtIconItem) {
+                        if (!item.isChecked && !item.nativeIcon && cfg.iconStyle == IconStyle::Hybrid && item.icon != IconKind::None && fmtIconItem) {
                             if (const wchar_t* glyph = GetFluentIconGlyph(item.icon)) {
                                 float iconCx = dx + 18.0f * s + nudgeX * 0.5f;
                                 D2D1_RECT_F icRc = D2D1::RectF(iconCx - 10.0f * s, iy, iconCx + 10.0f * s, iy + item.height);
@@ -2728,7 +2728,7 @@ void RenderPanel(MenuPanel& panel) {
                             useBr,
                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
 
-                        if (g_settings.showShortcuts && !item.shortcut.empty() && !item.hSubMenu && fmtShort) {
+                        if (cfg.showShortcuts && !item.shortcut.empty() && !item.hSubMenu && fmtShort) {
                             D2D1_RECT_F scRc = D2D1::RectF(textX, iy, dx + dw - 12.0f * s, iy + item.height);
                             rt->DrawText(
                                 item.shortcut.c_str(),
@@ -2812,8 +2812,8 @@ MenuPanel* CreateAndShowPanel(MenuSession& session, HMENU hMenu, int depth, int 
     panel->hMenu   = hMenu;
     panel->depth   = depth;
 
-    bool allowQuick = (depth == 0 && g_settings.quickBarMode != QuickBarMode::Off);
-    ExtractMenuItems(hMenu, session.ownerHwnd, origSubPos, allowQuick, panel->quickItems, panel->items);
+    bool allowQuick = (depth == 0 && session.settings.quickBarMode != QuickBarMode::Off);
+    ExtractMenuItems(session.settings, hMenu, session.ownerHwnd, origSubPos, allowQuick, panel->quickItems, panel->items);
     if (panel->quickItems.empty() && panel->items.empty()) return nullptr;
 
     if (!MeasureAndLayoutPanel(*panel, anchorX, anchorY, parentRect)) return nullptr;
@@ -3200,10 +3200,10 @@ LRESULT CALLBACK MenuPanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
                 // Fast critically damped open spring (~125ms crisp liquid bloom, ZERO overshoot, ZERO sluggishness!)
                 float openStiff = 1100.0f, openDamp = 67.0f;
                 float pillStiff = 460.0f, pillDamp = 26.0f;
-                if (g_settings.animSpeed == AnimSpeed::Snappy) {
+                if (sess.settings.animSpeed == AnimSpeed::Snappy) {
                     openStiff = 1450.0f; openDamp = 76.0f;
                     pillStiff = 680.0f; pillDamp = 36.0f;
-                } else if (g_settings.animSpeed == AnimSpeed::Fluid) {
+                } else if (sess.settings.animSpeed == AnimSpeed::Fluid) {
                     openStiff = 920.0f; openDamp = 61.0f;
                     pillStiff = 420.0f; pillDamp = 23.0f; // Silky liquid-mercury hover pill!
                 }
@@ -3270,7 +3270,7 @@ BOOL RunLiquidGlassMenu(HMENU hMenu, UINT fuFlags, int x, int y, HWND ownerHwnd,
     session.ownerHwnd = ownerHwnd;
     session.initialFg = GetForegroundWindow();
     session.isDesktop = IsDesktopWindow(ownerHwnd);
-    session.settings  = GetSettingsSnapshot();
+    GetSettingsSnapshot(session.settings, session.privateFonts);
     QueryPerformanceFrequency(&session.qpcFreq);
     QueryPerformanceCounter(&session.qpcLast);
 
@@ -3417,7 +3417,7 @@ BOOL Wh_ModInit() {
     wc.hCursor       = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kMenuWindowClass;
 
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wc)) {
         Wh_Log(L"RegisterClassExW failed (%lu)", GetLastError());
         CleanupGraphicsResources();
         return FALSE;
@@ -3459,10 +3459,6 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     Wh_Log(L"Unloading");
-    g_modUnloading.store(true);
-    if (HWND hwnd = g_menuRootHwnd.load()) {
-        PostMessageW(hwnd, WM_NULL, 0, 0);
-    }
 
     // Wait for any active modal menu loop to finish cleanly before freeing GDI+/D2D or unregistering class
     while (g_menuBusy.load()) {
