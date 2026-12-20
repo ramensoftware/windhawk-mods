@@ -23,8 +23,10 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
     - (e.g. firefox.exe)
 3. Click the `Save` button
 
-## Limitations
+## Notes
 - `WDA_EXCLUDEFROMCAPTURE` requires Windows 10 version 2004 or later.
+- Adding `explorer.exe` to the inclusion list affects **all** top-level windows owned by the Windows Explorer process, 
+including the taskbar, desktop icons, Start menu, system tray, and context menus.
 
 */
 // ==/WindhawkModReadme==
