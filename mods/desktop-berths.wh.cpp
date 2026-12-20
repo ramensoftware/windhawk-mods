@@ -2,7 +2,7 @@
 // @id              desktop-berths
 // @name            Desktop Berths
 // @description     Keeps pinned apps static on the left and centers running apps in the middle grouped by virtual desktop (Windows 11).
-// @version         0.1.1
+// @version         0.1.2
 // @author          wurenrumian
 // @github          https://github.com/wurenrumian
 // @homepage        https://github.com/wurenrumian/Desktop-Berths
@@ -2996,6 +2996,30 @@ using ElementArrange_t =
     HRESULT(WINAPI*)(void*, winrt::Windows::Foundation::Rect);
 ElementArrange_t ElementArrange_Original = nullptr;
 
+void SnapElementOffsetX(FrameworkElement const& element, float rectX) {
+    try {
+        auto visual =
+            Hosting::ElementCompositionPreview::GetElementVisual(element);
+        visual.StopAnimation(L"Offset");
+        visual.StopAnimation(L"Translation");
+        if (!IsTaskButton(element)) return;
+        float marginLeft = static_cast<float>(element.Margin().Left);
+        float targetX = rectX + marginLeft;
+        auto offset = visual.Offset();
+        if (std::abs(offset.x - targetX) > 0.5f) {
+            static std::atomic<int> loggedSnaps{0};
+            if (loggedSnaps.fetch_add(1) < 3) {
+                Wh_Log(L"Desktop Berths: snap offset %.1f -> %.1f "
+                       L"(rectX=%.1f mL=%.1f)",
+                       offset.x, targetX, rectX, marginLeft);
+            }
+            offset.x = targetX;
+            visual.Offset(offset);
+        }
+    } catch (...) {
+    }
+}
+
 HRESULT WINAPI ElementArrange_Hook(void* self,
                                    winrt::Windows::Foundation::Rect rect) {
     if (g_useArrangePlan && !g_unloading) {
@@ -3022,11 +3046,7 @@ HRESULT WINAPI ElementArrange_Hook(void* self,
             if (element) {
                 auto found = g_arrangePlan.find(winrt::get_abi(element));
                 if (found != g_arrangePlan.end()) {
-                    auto visual =
-                        Hosting::ElementCompositionPreview::GetElementVisual(
-                            element);
-                    visual.StopAnimation(L"Offset");
-                    visual.StopAnimation(L"Translation");
+                    SnapElementOffsetX(element, found->second.x);
                 }
             }
         } catch (...) {
@@ -3112,6 +3132,16 @@ void ApplyPostArrangePlan() {
     }
     g_layoutActive = true;
     PruneDeadButtonAnims();
+
+    // Ensure every planned TaskListButton reaches its target X immediately
+    // even if ItemsRepeater skipped re-arranging a sibling or stopped an
+    // Offset animation mid-flight during close/launch transitions.
+    for (auto const& [key, placement] : g_arrangePlan) {
+        if (auto element = placement.element.get()) {
+            SuppressSlideAnimation(element);
+            SnapElementOffsetX(element, placement.x);
+        }
+    }
 
     // Pinned visual suppression/restoration.
     bool pinnedHidden = g_settings.pinnedHidden.load();
@@ -3624,6 +3654,7 @@ bool HookTaskbarHostSymbols() {
 }
 
 bool HookTaskbarViewSymbols(HMODULE module) {
+    // Taskbar.View.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::ArrangeOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &ArrangeOverride_Original,
