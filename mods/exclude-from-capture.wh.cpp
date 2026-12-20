@@ -23,6 +23,11 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
     - (e.g. firefox.exe)
 3. Click the `Save` button
 
+## Limitations
+- `WDA_EXCLUDEFROMCAPTURE` requires Windows 10 version 2004 or later.
+- Some context menus and tooltips may still be captured.
+- App windows will have to be manually reopened to revert changes.
+
 */
 // ==/WindhawkModReadme==
 
