@@ -25,7 +25,7 @@ The mod rendered these previews with sample data.
 
 In **Settings → Modules & Features**, turn off **Illustrated clock** for a centered time and date. **Calendar tab**, **Weather module** and **Transfers** can each be disabled. To keep the expanded cards and simplify the pill, turn off **Weather on the collapsed island** or **Transfer rings on the collapsed island**.
 
-Right-click the island and choose **Clock character**. The gold inner dot shows the hour and the outer dot shows the minute. **React to clock** adds a short movement each minute and twelve rays on the hour. Your choice is saved across restarts.
+With **Illustrated clock** enabled under **Settings → Modules & Features**, right-click the island and choose **Clock character**. The gold inner dot shows the hour and the outer dot shows the minute. **React to clock** adds a short movement each minute and twelve rays on the hour. Your choice is saved across restarts.
 
 | Sky Cat | Aurora Planet |
 | :---: | :---: |
@@ -2385,28 +2385,29 @@ struct Ui {
     float scale = 1.0f;
     float opacity = 1.0f;
     SkyArt::Painter* painter = nullptr;
-    struct Format { int key = 0; Microsoft::WRL::ComPtr<IDWriteTextFormat> f; };
-    std::vector<Format> formats;   // by size and weight
+    struct Format { int key = 0; bool wrap = false; Microsoft::WRL::ComPtr<IDWriteTextFormat> f; };
+    std::vector<Format> formats;   // by size, weight and wrapping mode
     std::wstring builtFor;
 
-    IDWriteTextFormat* Font(float px, DWRITE_FONT_WEIGHT weight) {
+    IDWriteTextFormat* Font(float px, DWRITE_FONT_WEIGHT weight, bool wrap) {
         if (!dw) return nullptr;
         if (builtFor != family) { formats.clear(); builtFor = family; }
         const int key = int(px * scale * 10.0f) * 1000 + int(weight);
         for (const Format& f : formats) {
-            if (f.key == key) return f.f.Get();
+            if (f.key == key && f.wrap == wrap) return f.f.Get();
         }
         Format f;
         f.key = key;
+        f.wrap = wrap;
         if (FAILED(dw->CreateTextFormat(family.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                                         px * scale, L"", &f.f))) {
             dw->CreateTextFormat(L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, px * scale, L"", &f.f);
         }
         if (!f.f) return nullptr;
-        f.f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        // A line that doesn't fit ends in "…" instead of being cut mid-letter. Made once, here: a sign keeps a copy of
-        // the format it was made from, with that format's own sign, so making one at every draw builds a chain that is
-        // never freed (1.5.0 grew by gigabytes a day that way).
+        // Keep wrapped descriptions separate from single-line labels. Long
+        // translations wrap first and show an ellipsis only on overflow.
+        f.f->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+        // A sign retains the previous format state, so create it only once.
         DWRITE_TRIMMING trim = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
         Microsoft::WRL::ComPtr<IDWriteInlineObject> ellipsis;
         if (SUCCEEDED(dw->CreateEllipsisTrimmingSign(f.f.Get(), &ellipsis))) f.f->SetTrimming(&trim, ellipsis.Get());
@@ -2435,12 +2436,11 @@ inline void Text(Ui& ui, const std::wstring& s, float px, DWRITE_FONT_WEIGHT wei
                  DWRITE_TEXT_ALIGNMENT a = DWRITE_TEXT_ALIGNMENT_LEADING,
                  DWRITE_PARAGRAPH_ALIGNMENT pa = DWRITE_PARAGRAPH_ALIGNMENT_CENTER, bool wrap = false) {
     if (s.empty() || r.right <= r.left || r.bottom <= r.top) return;
-    IDWriteTextFormat* f = ui.Font(px, weight);
+    IDWriteTextFormat* f = ui.Font(px, weight, wrap);
     ID2D1SolidColorBrush* b = ui.Color(color);
     if (!f || !b) return;
     f->SetTextAlignment(a);
     f->SetParagraphAlignment(pa);
-    f->SetWordWrapping(wrap ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
     ui.rt->DrawTextW(s.c_str(), UINT32(s.size()), f, r, b, D2D1_DRAW_TEXT_OPTIONS_CLIP);
 }
 
@@ -9468,15 +9468,25 @@ struct MicDotTargets {
         if (count < 2 && scale > 0)
             dots[count++] = {x, y, std::max(8.f, 12.f * scale), collapsed};
     }
+    // D2D is bound to the dirty rectangle. Undo its translation once, after
+    // drawing, so every interaction uses the same client pixels as the cursor.
+    MicDotTargets InClientPixels(float left, float top) const {
+        MicDotTargets result = *this;
+        for (int i = 0; i < count; ++i) {
+            result.dots[i].x += left;
+            result.dots[i].y += top;
+        }
+        return result;
+    }
     MicDotHitGeometry Hit(float x, float y) const {
         for (int i = 0; i < count; ++i)
             if (dots[i].Contains(x, y)) return dots[i];
         return {};
     }
-    bool HoldsHover(float x, float y) const {
+    bool HoldsHover(float x, float y, bool approaching) const {
         for (int i = 0; i < count; ++i) {
             const auto& dot = dots[i];
-            if (dot.collapsed && std::abs(x - dot.x) <= dot.r * 1.25f &&
+            if (dot.collapsed && std::abs(x - dot.x) <= dot.r * (approaching ? 2.25f : 1.25f) &&
                 std::abs(y - dot.y) <= dot.r * 2.5f) return true;
         }
         return false;
@@ -23327,7 +23337,8 @@ class Renderer {
 
         const bool presented = UpdateLayeredWindowIndirect(hwnd_, &info) != FALSE;
         if (presented) {
-            g_micDots = g_frameMicDots;
+            g_micDots = g_frameMicDots.InClientPixels(static_cast<float>(dirty.left),
+                                                       static_cast<float>(dirty.top));
             stageValid_ = true;
             lastOrigin_ = stage.origin;
             lastBounds_ = bounds;
@@ -27336,7 +27347,8 @@ class Renderer {
     }
 
 
-    void DrawTimeDashboard(const SharedState& state, D2D1_RECT_F rect, const Settings& settings, double now, float scale, SYSTEMTIME& local) {
+    void DrawTimeDashboard(const SharedState& state, D2D1_RECT_F rect, const Settings& settings,
+                           double now, float scale, SYSTEMTIME& local, bool badgeInteractive) {
         (void)now;
         const bool micActive = state.system.micActive && settings.privacyDots && settings.privacyDotsMic;
         const bool camActive = state.system.cameraActive && settings.privacyDots && settings.privacyDotsCam;
@@ -27798,7 +27810,7 @@ class Renderer {
                     paint->SetColor(WithAlpha(base,.95f));
                     target_->FillRoundedRectangle(D2D1::RoundedRect({bx,143,bx+bw,167},12,12),paint);
                     dot(bx+12,155,3.5f,dotColor);
-                    if (!camActive && h > 100.f) {
+                    if (!camActive && badgeInteractive) {
                         const float dx = bx + 12;
                         g_frameMicDots.Add(dx * scene._11 + 155 * scene._21 + scene._31,
                                            dx * scene._12 + 155 * scene._22 + scene._32, scene._11, false);
@@ -27861,7 +27873,6 @@ class Renderer {
         // clipped smaller as the pill shrank and then vanished outright the
         // instant width crossed the threshold — a pop, not a fade. Blending
         // both views by opacity (with an eased curve) makes it a dissolve.
-        (void)width;
         auto SmoothFade = [](float t) {
             t = Clamp(t, 0.0f, 1.0f);
             return t * t * (3.0f - 2.0f * t);
@@ -28015,8 +28026,13 @@ class Renderer {
                                                      fullCx + fullW * 0.5f, rect.top + fullH);
 
             DrawTabTransition(1, tabIdx, activeTabs, fullRect, now, [&](int activeTabId) {
-                if (activeTabId == 3) DrawTimeDashboard(state, fullRect, settings, now, scale, local);
-                else if (activeTabId == 0) DrawCalendarDashboard(state, fullRect, settings, now, scale, local);
+                if (activeTabId == 3) {
+                    // fullRect covers the final layout even while the live mask
+                    // clips the badge. Ignore taps until the clock is fully shown.
+                    const bool badgeInteractive = !tabAnimating_ &&
+                        dashHeight >= fullH - 0.5f && width >= fullW - 0.5f;
+                    DrawTimeDashboard(state, fullRect, settings, now, scale, local, badgeInteractive);
+                } else if (activeTabId == 0) DrawCalendarDashboard(state, fullRect, settings, now, scale, local);
                 else if (activeTabId == 1) DrawWeatherDashboard(state, fullRect, settings, now, scale, hasWeather, wIcon, wText);
                 else if (activeTabId == 2) DrawHardwareMonitorDashboard(state, fullRect, settings, scale);
                 else if (activeTabId == 4) DrawFileTrayDashboard(state, fullRect, settings, scale);
@@ -37225,9 +37241,11 @@ DWORD WINAPI RenderThreadProc(void*) {
         } else {
             if (micHoverSince < 0) micHoverSince = now;
             POINT local = cursor;
-            if (now - micHoverSince < 0.12 ||
-                (ScreenToClient(hwnd, &local) && g_micDots.HoldsHover(local.x, local.y)) ||
-                (g_pressedMicDot.r > 0 && g_pressedMicDot.collapsed)) {
+            // Only widen the dot's approach area briefly. Hovering elsewhere
+            // should expand immediately, even during a microphone session.
+            if ((g_pressedMicDot.r > 0 && g_pressedMicDot.collapsed) ||
+                (ScreenToClient(hwnd, &local) &&
+                 g_micDots.HoldsHover(local.x, local.y, now - micHoverSince < 0.12))) {
                 isHoverExpanded = false;
             }
         }
