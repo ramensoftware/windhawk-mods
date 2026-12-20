@@ -33,7 +33,9 @@ Adjustable glass transparency throughout the ChatGPT app for Windows. Works best
 
 **Live settings (experimental).** Saving in Windhawk updates open ChatGPT windows. A suspended window may catch up when you return to it.
 
-**Upgrading from 1.0.** Your saved custom transparency carries over automatically. Leave either opacity slider at **-1** to keep its 1.0 value. To set a new opacity, choose **0** (no tint) through **100** (fully opaque). For example, 80% transparency equals 20% opacity.
+**Custom settings.** Leave opacity at **-1** to use the saved transparency shown below it, including any value from 1.0. Set opacity from **0** (no tint) to **100** (fully opaque) to override it. Returning to **-1** restores the saved value. For example, 80% transparency gives 20% opacity.
+
+Older Windhawk versions always show all four fields. Each saved transparency applies only in **Custom** mode when its matching opacity is **-1**.
 
 ## Options
 
@@ -45,8 +47,18 @@ On a new installation, **-1** in **Custom** mode gives the sidebar and top bar 1
 - **Increase scrollbar size** (on) adds 4 pixels to the scrollbar width or height. Turn off both scrollbar options for the original scrollbars.
 - **Increase interface text size** (off) enlarges the wordmark, conversation titles and menu labels, and emphasizes headings. Message text keeps its original size.
 - **Use opaque context menus** (off) gives right-click menus, three-dot menus, toolbar menus and their submenus a solid background. It also makes sidebar previews and the model picker opaque.
+- **Use translucent notification popups** (on) blurs the content behind brief notifications and removes their borders. Turn it off to restore ChatGPT’s original styling and dismissal animations.
 - **Use iMessage-style Dot chat** (off) centers Dot’s avatar and name in a taller header above the conversation, even when the right panel is open.
 - **Enable performance tweaks** (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.
+
+## Skydive (experimental)
+
+Skydive is ChatGPT’s floating bar and task bubbles. The mod runs in the separate `Skydive.exe` process only when you opt in.
+
+- **Enable translucency in Skydive** (off) adds glass to the bar, task bubbles and taskbar animation. It also makes the flower blue and gives tooltips a solid background.
+- **Keep Skydive blurred when minimizing** (on) adds blur to the caption as the bar shrinks toward the taskbar.
+
+Quit and reopen Skydive after enabling the feature. Turning it off stops styling new surfaces. Restart Skydive to refresh existing ones.
 
 ## Other interface changes
 
@@ -78,27 +90,32 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   - custom: Custom
 - ChromeOpacity: -1
   $name: Sidebar and top bar opacity (%)
-  $description: -1 uses your saved 1.0 tint (10% on a new install). 0 adds no tint and 100 is opaque.
+  $description: In Custom, -1 uses the transparency below. Set 0 for no tint or 100 for opaque.
   #! $min: -1
   #! $max: 100
   #! $format: slider
   #! $showIf: {Transparency: custom}
+- ChromeTransparency: 90
+  $name: Saved sidebar and top bar transparency (%)
+  $description: Used in Custom only at -1 opacity. Keeps your 1.0 value. 0 is opaque and 100 adds no tint.
+  #! $min: 0
+  #! $max: 100
+  #! $format: slider
+  #! $showIf: {Transparency: custom, ChromeOpacity: -1}
 - ChatOpacity: -1
   $name: Chat pane opacity (%)
-  $description: -1 uses your saved 1.0 tint (50% on a new install). 0 adds no tint and 100 is opaque.
+  $description: In Custom, -1 uses the transparency below. Set 0 for no tint or 100 for opaque.
   #! $min: -1
   #! $max: 100
   #! $format: slider
   #! $showIf: {Transparency: custom}
-# Keep the original keys in the schema so settings saves retain their values.
-- ChromeTransparency: 90
-  $name: Saved 1.0 sidebar and top bar transparency (%)
-  $description: Only used when sidebar and top bar opacity is -1.
-  #! $hideIf: {Transparency: [full, balanced, low, custom]}
 - ChatTransparency: 50
-  $name: Saved 1.0 chat pane transparency (%)
-  $description: Only used when chat pane opacity is -1.
-  #! $hideIf: {Transparency: [full, balanced, low, custom]}
+  $name: Saved chat pane transparency (%)
+  $description: Used in Custom only at -1 opacity. Keeps your 1.0 value. 0 is opaque and 100 adds no tint.
+  #! $min: 0
+  #! $max: 100
+  #! $format: slider
+  #! $showIf: {Transparency: custom, ChatOpacity: -1}
 - DisableTooltips: false
   $name: Disable tooltips
   $description: Hide tooltips in ChatGPT.
@@ -127,8 +144,8 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   $name: Enable performance tweaks
   $description: Delay hover controls and pause shimmer during fast scrolling, and remember diagram heights.
 - EnableSkydive: false
-  $name: Enable Translucency in Skydive (experimental)
-  $description: Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Disable the standalone Skydive mod first. Quit and reopen Skydive after saving.
+  $name: Enable translucency in Skydive (experimental)
+  $description: Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Quit and reopen Skydive to refresh existing surfaces.
 - SkydiveMinimizeBlur: true
   $name: Keep Skydive blurred when minimizing (experimental)
   $description: Apply acrylic to the extra layer used when the bar shrinks toward the taskbar. Quit and reopen Skydive after saving.
@@ -171,7 +188,6 @@ RunScriptWithOptions g_runWithOptions = nullptr;
 GetIsolate g_getIsolate = nullptr;
 NewString g_newString = nullptr;
 CompileScript g_compileScript = nullptr;
-thread_local bool g_runningHook = false;
 std::atomic<bool> g_stopping = false;
 
 // Keep the renderer readable in this single-file mod. It has no native callback
@@ -7323,15 +7339,15 @@ int ReadOpacity(PCWSTR opacityKey, PCWSTR transparencyKey) {
 
 std::string ReadSettings() {
     auto setting = WindhawkUtils::StringSetting::make(L"Transparency");
-    if (!setting.get() || !*setting.get()) return {};
+    if (!*setting.get()) return {};
     const std::wstring_view mode = setting.get();
     const char* preset = mode == L"custom"     ? "custom"
                          : mode == L"balanced" ? "balanced"
                          : mode == L"low"      ? "low"
                                                : "full";
 
-    const int chrome = ReadOpacity(L"ChromeOpacity", L"ChromeTransparency");
-    const int chat = ReadOpacity(L"ChatOpacity", L"ChatTransparency");
+    const int chrome = mode == L"custom" ? ReadOpacity(L"ChromeOpacity", L"ChromeTransparency") : 0;
+    const int chat = mode == L"custom" ? ReadOpacity(L"ChatOpacity", L"ChatTransparency") : 0;
     // Build the document signature and renderer payload from the same flags.
     const bool flags[] = {
         Wh_GetIntSetting(L"DisableTooltips") != 0,
@@ -7376,7 +7392,7 @@ bool RunInContext(void* isolate, Handle context, std::string_view text) {
 HANDLE g_pipe = INVALID_HANDLE_VALUE;
 HANDLE g_stop = nullptr, g_changed = nullptr, g_worker = nullptr;
 std::string g_bootstrap;
-std::atomic<bool> g_connected = false;
+std::atomic_flag g_bootstrapping{};
 SRWLOCK g_installLock = SRWLOCK_INIT;
 void* g_callTarget = nullptr;
 
@@ -7400,15 +7416,17 @@ DWORD WINAPI SendSettings(void*) {
     OVERLAPPED op{};
     op.hEvent = done;
     ULONG client = 0;
-    if ((ConnectNamedPipe(g_pipe, &op) || GetLastError() == ERROR_PIPE_CONNECTED ||
+    const bool connected =
+        (ConnectNamedPipe(g_pipe, &op) || GetLastError() == ERROR_PIPE_CONNECTED ||
          FinishIo(op)) && GetNamedPipeClientProcessId(g_pipe, &client) &&
-        client == GetCurrentProcessId()) {
-        // The socket is now independent of V8 hooks. Retire the hot hook
-        // from this worker, never from inside the hooked call.
-        AcquireSRWLockExclusive(&g_installLock);
-        if (!g_stopping.load() && g_callTarget && Wh_RemoveFunctionHook(g_callTarget))
-            Wh_ApplyHookOperations();
-        ReleaseSRWLockExclusive(&g_installLock);
+        client == GetCurrentProcessId();
+    // Retire the hook from the worker on success or exhausted retries.
+    // During unload Windhawk owns hook removal.
+    AcquireSRWLockExclusive(&g_installLock);
+    if (!g_stopping.load() && g_callTarget && Wh_RemoveFunctionHook(g_callTarget))
+        Wh_ApplyHookOperations();
+    ReleaseSRWLockExclusive(&g_installLock);
+    if (connected) {
         HANDLE events[] = {g_stop, g_changed};
         std::string previous;
         while (WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
@@ -7438,6 +7456,34 @@ void CloseChannel() {
     if (g_stop) CloseHandle(g_stop);
 }
 
+// Limit the pipe to the browser's Windows account. The worker additionally
+// verifies the client PID before writing any settings.
+HANDLE CreateSettingsPipe(PCSTR path) {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return INVALID_HANDLE_VALUE;
+    SE_TOKEN_USER user{};
+    DWORD size;
+    const BOOL found = GetTokenInformation(token, TokenUser, &user, sizeof(user), &size);
+    CloseHandle(token);
+    if (!found) return INVALID_HANDLE_VALUE;
+
+    alignas(DWORD) BYTE storage[sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE];
+    auto acl = reinterpret_cast<PACL>(storage);
+    SECURITY_DESCRIPTOR descriptor;
+    if (!InitializeAcl(acl, sizeof(storage), ACL_REVISION) ||
+        !AddAccessAllowedAce(acl, ACL_REVISION, FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                             user.TokenUser.User.Sid) ||
+        !InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE))
+        return INVALID_HANDLE_VALUE;
+
+    SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), &descriptor, FALSE};
+    return CreateNamedPipeA(path, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
+        FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_BYTE | PIPE_REJECT_REMOTE_CLIENTS,
+        1, 4096, 4096, 0, &attributes);
+}
+
 bool OpenChannel() {
     std::random_device random;
     const auto session = std::to_string(GetCurrentProcessId()) + "-" +
@@ -7445,9 +7491,7 @@ bool OpenChannel() {
     const auto path = R"(\\.\pipe\translucent-chatgpt-)" + session;
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_changed = CreateEventW(nullptr, FALSE, TRUE, nullptr);
-    g_pipe = CreateNamedPipeA(path.c_str(), PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
-        FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_BYTE | PIPE_REJECT_REMOTE_CLIENTS,
-        1, 4096, 4096, 0, nullptr);
+    g_pipe = CreateSettingsPipe(path.c_str());
     if (!g_stop || !g_changed || g_pipe == INVALID_HANDLE_VALUE) return false;
     g_bootstrap = std::string(R"BOOT((()=>{try{
       const load = process.getBuiltinModule.bind(process);
@@ -7464,15 +7508,22 @@ bool OpenChannel() {
 Handle* Bootstrap(void* function, Handle* result, void* isolate, Handle context,
                   Handle receiver, int argc, Handle* argv) {
     auto returned = g_call(function, result, isolate, context, receiver, argc, argv);
-    if (!g_connected.load() && !g_stopping.load() && !g_runningHook &&
-        result && *result && isolate && g_getIsolate() == isolate) {
-        g_runningHook = true;
-        if (RunInContext(isolate, context, R"CHECK((()=>{try{
+    if (!g_stopping.load() && result && *result && isolate && context &&
+        g_getIsolate() == isolate && !g_bootstrapping.test_and_set()) {
+        // The flag excludes recursive and concurrent callbacks. Leave it set
+        // on success or failure until the worker removes the hook.
+        static unsigned probesLeft = 256, installsLeft = 3;
+        const bool browser = RunInContext(isolate, context, R"CHECK((()=>{try{
             return typeof process === 'object' && process.type === 'browser' &&
               typeof process.getBuiltinModule === 'function';
-        }catch{return false}})())CHECK") && RunInContext(isolate, context, g_bootstrap))
-            g_connected.store(true);
-        g_runningHook = false;
+        }catch{return false}})())CHECK");
+        if (browser && RunInContext(isolate, context, g_bootstrap)) return returned;
+        if (--probesLeft == 0 || (browser && --installsLeft == 0)) {
+            Wh_Log(L"ChatGPT settings bootstrap failed, stopping retries");
+            SetEvent(g_stop);
+        } else {
+            g_bootstrapping.clear();
+        }
     }
     return returned;
 }
@@ -7555,7 +7606,7 @@ HMODULE WINAPI LoadLibraryExHook(LPCWSTR path, HANDLE file, DWORD flags) {
 // starts the Electron settings channel or hooks the browser.
 namespace skydive {
 using namespace std::literals;
-static bool minimizeBlur;
+static std::atomic<bool> enabled{true}, minimizeBlur{};
 
 static decltype(&WindowsCreateString) createString;
 static decltype(&WindowsCreateStringReference) createReference;
@@ -7699,7 +7750,7 @@ static bool OwnsLaunch(mx::DependencyObject const& node, int depth = 0) {
 
 static HRESULT WINAPI ConnectHook(void* self, void* target, void* root) {
     bool ours = false;
-    if (!stopping && root && armed) {
+    if (enabled && !stopping && root && armed) {
         try {
             ours = OwnsLaunch(Copy<mx::XamlRoot>(root).Content());
         } catch (...) {
@@ -7723,7 +7774,7 @@ static void ReduceOpacity(const sb::IDesktopAcrylicController& acrylic) {
 
 static HRESULT WINAPI AddHook(void* self, void* target, bool* ok) {
     auto scope = connecting;
-    if (!stopping && scope && scope->target == target) {
+    if (enabled && !stopping && scope && scope->target == target) {
         try {
             auto controller = Copy<sb::ISystemBackdropControllerWithTargets>(self);
             auto acrylic = controller.as<sb::IDesktopAcrylicController>();
@@ -7758,8 +7809,9 @@ static bool ArmFlight() {
             auto connect = (*reinterpret_cast<void***>(winrt::get_abi(backdrop)))[6];
             auto add = (*reinterpret_cast<void***>(winrt::get_abi(controller)))[7];
             probe.Close();
-            if (Wh_SetFunctionHook(connect, (void*)ConnectHook, (void**)&connectNative) &&
-                Wh_SetFunctionHook(add, (void*)AddHook, (void**)&addNative) &&
+            if (WindhawkUtils::SetFunctionHook(reinterpret_cast<Connect>(connect),
+                                               ConnectHook, &connectNative) &&
+                WindhawkUtils::SetFunctionHook(reinterpret_cast<Add>(add), AddHook, &addNative) &&
                 Wh_ApplyHookOperations())
                 armed = true;
         } catch (...) {
@@ -7881,11 +7933,10 @@ struct Dictionary {
 constexpr int bufferCount = 15;
 static std::atomic<Dictionary*> buffers[bufferCount]{};
 static const WCHAR* Retain(Style style, std::wstring_view xml) {
-    const int first = style == Style::glass     ? 0
-                      : style == Style::blossom ? 1
-                      : style == Style::flight  ? 2
-                                                : 3;
-    const int last = first < 3 ? first + 1 : bufferCount;
+    // Reserve two slots for the animation with and without caption blur.
+    const int first = style == Style::glass ? 0 : style == Style::blossom ? 1 :
+                      style == Style::flight ? 2 : 4;
+    const int last = first < 2 ? first + 1 : first == 2 ? 4 : bufferCount;
     for (int index = first; index < last; ++index) {
         auto& slot = buffers[index];
         auto cached = slot.load();
@@ -7907,9 +7958,15 @@ static const WCHAR* Retain(Style style, std::wstring_view xml) {
     return nullptr;
 }
 
+static bool LooksLikeXaml(std::wstring_view text) {
+    const auto first = text.find_first_not_of(L" \t\r\n\uFEFF");
+    return first != text.npos && text[first] == L'<';
+}
+
 template <class Make>
 static HRESULT WithStyle(PCWSTR data, UINT32 length, bool borrowed, Make make) {
-    if (data && length >= 64 && length <= 1024 * 1024) {
+    if (enabled && data && length >= 64 && length <= 1024 * 1024 &&
+        LooksLikeXaml({data, length})) {
         try {
             std::wstring edited;
             auto style = Edit({data, length}, edited);
@@ -7940,7 +7997,7 @@ static HRESULT WINAPI CreateReferenceHook(PCWSTR data, UINT32 length,
 
 static HRESULT WINAPI ActivateHook(HSTRING name, IInspectable** result) {
     auto hr = activate(name, result);
-    if (FAILED(hr) || !result || !*result || !name) return hr;
+    if (!enabled || FAILED(hr) || !result || !*result || !name) return hr;
     UINT32 n;
     auto p = WindowsGetStringRawBuffer(name, &n);
     if (std::wstring_view(p, n) ==
@@ -7956,14 +8013,20 @@ static HRESULT WINAPI ActivateHook(HSTRING name, IInspectable** result) {
     return hr;
 }
 
+void SettingsChanged() {
+    // Avoid reloading the DLL on a toggle. Existing XAML can still borrow
+    // reference strings from this load, and new surfaces use the saved flags.
+    bool active = Wh_GetIntSetting(L"EnableSkydive") != 0;
+    if (active) minimizeBlur = Wh_GetIntSetting(L"SkydiveMinimizeBlur") != 0;
+    enabled = active;
+}
+
 BOOL Init() {
     minimizeBlur = Wh_GetIntSetting(L"SkydiveMinimizeBlur") != 0;
-    return Wh_SetFunctionHook((void*)WindowsCreateStringReference,
-                              (void*)CreateReferenceHook, (void**)&createReference) &&
-           Wh_SetFunctionHook((void*)WindowsCreateString, (void*)CreateStringHook,
-                              (void**)&createString) &&
-           Wh_SetFunctionHook((void*)RoActivateInstance, (void*)ActivateHook,
-                              (void**)&activate);
+    return WindhawkUtils::SetFunctionHook(WindowsCreateStringReference, CreateReferenceHook,
+                                          &createReference) &&
+           WindhawkUtils::SetFunctionHook(WindowsCreateString, CreateStringHook, &createString) &&
+           WindhawkUtils::SetFunctionHook(RoActivateInstance, ActivateHook, &activate);
 }
 }  // namespace skydive
 
@@ -7992,7 +8055,7 @@ bool InitializeHook() {
     if (auto chrome = GetModuleHandleW(L"chrome.dll")) {
         g_attempted.store(true);
         if (!InstallBrowserHook(chrome))
-            return FALSE;
+            return false;
     } else {
         HMODULE base = GetModuleHandleW(L"kernelbase.dll");
         auto load = base ? reinterpret_cast<LoadLibraryExFn>(
@@ -8000,11 +8063,11 @@ bool InitializeHook() {
                          : nullptr;
         if (!load || !WindhawkUtils::SetFunctionHook(load, LoadLibraryExHook,
                                                      &g_loadLibraryEx)) {
-            return FALSE;
+            return false;
         }
     }
 
-    return TRUE;
+    return true;
 }
 
 BOOL Wh_ModInit() {
@@ -8036,8 +8099,10 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (host != Host::browser) return;
-    SetEvent(g_changed);
+    if (host == Host::skydive)
+        skydive::SettingsChanged();
+    else if (host == Host::browser)
+        SetEvent(g_changed);
 }
 
 void Wh_ModBeforeUninit() {
