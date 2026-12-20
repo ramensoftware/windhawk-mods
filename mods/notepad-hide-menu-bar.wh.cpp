@@ -4,7 +4,7 @@
 // @name:ru-RU      Скрытие панели меню в Блокноте
 // @description     Hides the menu bar in classic Notepad and allows toggling it with a customizable hotkey
 // @description:ru-RU Скрывает строку меню в классическом Блокноте и позволяет переключать её настраиваемой клавишей
-// @version         1.1.0
+// @version         1.0.0
 // @author          Badger
 // @github          https://github.com/Bager-git
 // @include         notepad.exe
@@ -17,7 +17,8 @@
 Hides the top menu bar (`File`, `Edit`, `Format`, `View`, `Help`) in classic Windows Notepad (`notepad.exe`).
 
 - Automatically hides the menu bar on launch.
-- Toggle with `Alt` by default, or set any key/combo (`Win`, `CapsLock`, `Ctrl+W`, `F10`, etc.) in settings.
+- Toggle with `Alt` by default, or configure a custom key/combination (`Ctrl+W`, `Ctrl+Shift+M`, `F10`, etc.) in settings.
+- Pressing `Alt+<letter>` (such as `Alt+F`) while the menu is hidden automatically reveals and opens that menu.
 */
 // ==/WindhawkModReadme==
 
@@ -27,7 +28,8 @@ Hides the top menu bar (`File`, `Edit`, `Format`, `View`, `Help`) in classic Win
 Скрывает верхнюю строку меню (`Файл`, `Правка`, `Формат`, `Вид`, `Справка`) в классическом Блокноте Windows (`notepad.exe`).
 
 - Автоматически скрывает панель меню при запуске.
-- Переключается по `Alt` по умолчанию, либо любой клавишей/комбинацией (`Win`, `CapsLock`, `Ctrl+W`, `F10` и др.) из настроек.
+- Переключается по `Alt` по умолчанию, либо любой клавишей/комбинацией (`Ctrl+W`, `Ctrl+Shift+M`, `F10` и др.) из настроек.
+- Нажатие `Alt+<буква>` (например, `Alt+F`) при скрытом меню автоматически показывает и открывает нужный пункт.
 */
 // ==/WindhawkModReadme:ru-RU==
 
@@ -36,9 +38,13 @@ Hides the top menu bar (`File`, `Edit`, `Format`, `View`, `Help`) in classic Win
 - toggleEnabled: true
   $name: Enable hotkey to toggle menu bar
   $name:ru-RU: Включить клавишу переключения панели меню
+  $description: If disabled, the menu bar remains hidden while the mod is active.
+  $description:ru-RU: Если отключено, панель меню остаётся скрытой всё время работы мода.
 - toggleKey: Alt
-  $name: Toggle key or combination
-  $name:ru-RU: Клавиша или комбинация (напр. Alt, Win, CapsLock, Ctrl+W)
+  $name: Toggle key or combination (e.g. Alt, Ctrl+W, F10)
+  $name:ru-RU: Клавиша или комбинация (напр. Alt, Ctrl+W, F10)
+  $description: "Modifiers: Ctrl, Alt, Shift, Win. Keys: A-Z, 0-9, F1-F24, Tab, Esc, Space, Enter, Backspace, Insert, Delete, Home, End, PgUp, PgDn, Arrows."
+  $description:ru-RU: "Модификаторы: Ctrl, Alt, Shift, Win. Клавиши: A-Z, 0-9, F1-F24, Tab, Esc, Space, Enter, Backspace, Insert, Delete, Home, End, PgUp, PgDn, стрелки."
 */
 // ==/WindhawkModSettings==
 
@@ -46,6 +52,7 @@ Hides the top menu bar (`File`, `Edit`, `Format`, `View`, `Help`) in classic Win
 #include <windows.h>
 #include <atomic>
 #include <cwctype>
+#include <mutex>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -60,11 +67,12 @@ struct WindowState {
 };
 
 std::atomic<bool> g_enabled{true};
+std::mutex g_cfgMutex;
 Hotkey g_hotkey;
 std::unordered_set<HWND> g_windows;
 std::unordered_map<DWORD, HHOOK> g_hooks;
 UINT g_uninitMsg = 0, g_toggleMsg = 0, g_pendingMod = 0;
-bool g_comboUsed = false;
+bool g_comboUsed = false, g_swallowNextSysMenu = false;
 
 UINT ParseVk(const std::wstring& s) {
     if (s.size() == 1) {
@@ -106,21 +114,20 @@ bool IsMod(UINT vk) {
 
 void LoadSettings() {
     g_enabled = Wh_GetIntSetting(L"toggleEnabled") != 0;
-    PCWSTR raw = Wh_GetStringSetting(L"toggleKey");
-    std::wstring str = raw ? raw : L"";
-    if (raw) Wh_FreeStringSetting(raw);
+    auto str = WindhawkUtils::StringSetting::make(L"toggleKey");
+    std::wstring s(str.get());
 
     Hotkey hk;
     size_t pos = 0;
-    while (pos <= str.size()) {
-        size_t next = str.find(L'+', pos);
+    while (pos <= s.size()) {
+        size_t next = s.find(L'+', pos);
         std::wstring tok;
-        for (wchar_t c : str.substr(pos, next - pos))
+        for (wchar_t c : s.substr(pos, next - pos))
             if (!iswspace(c)) tok.push_back(towupper(c));
-        pos = (next == std::wstring::npos) ? str.size() + 1 : next + 1;
+        pos = (next == std::wstring::npos) ? s.size() + 1 : next + 1;
         if (tok.empty()) continue;
 
-        if (pos <= str.size()) {
+        if (pos <= s.size()) {
             if (tok == L"CTRL") hk.ctrl = true;
             else if (tok == L"ALT") hk.alt = true;
             else if (tok == L"SHIFT") hk.shift = true;
@@ -132,32 +139,45 @@ void LoadSettings() {
             hk.valid = (hk.vk != 0);
         }
     }
+    if (!hk.valid && !s.empty()) {
+        Wh_Log(L"Unrecognized toggleKey: %s", s.c_str());
+    }
+    std::lock_guard<std::mutex> lock(g_cfgMutex);
     g_hotkey = hk;
 }
 
 LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && g_enabled && g_hotkey.valid) {
-        UINT vk = NormMod((UINT)wParam);
-        bool up = (lParam & (1LL << 31)) != 0, down = !up && !(lParam & (1LL << 30));
-        HWND hRoot = GetAncestor(GetForegroundWindow(), GA_ROOT);
-        wchar_t cls[32] = {};
-        bool isNotepad = hRoot && GetClassNameW(hRoot, cls, 32) && wcscmp(cls, L"Notepad") == 0;
+    if (code == HC_ACTION && g_enabled) {
+        Hotkey hk;
+        {
+            std::lock_guard<std::mutex> lock(g_cfgMutex);
+            hk = g_hotkey;
+        }
+        bool useSystemAlt = hk.valid && hk.modOnly && NormMod(hk.vk) == VK_MENU;
+        if (hk.valid && !useSystemAlt) {
+            UINT vk = NormMod((UINT)wParam);
+            bool up = (lParam & (1LL << 31)) != 0, down = !up && !(lParam & (1LL << 30));
+            HWND hRoot = GetAncestor(GetForegroundWindow(), GA_ROOT);
+            wchar_t cls[32] = {};
+            bool isNotepad = hRoot && GetClassNameW(hRoot, cls, 32) && wcscmp(cls, L"Notepad") == 0;
 
-        if (g_hotkey.modOnly) {
-            UINT target = NormMod(g_hotkey.vk);
-            if (down) {
-                if (vk == target && !g_pendingMod) { g_pendingMod = vk; g_comboUsed = false; }
-                else if (g_pendingMod && vk != target) g_comboUsed = true;
-            } else if (up && vk == target && g_pendingMod == vk) {
-                g_pendingMod = 0;
-                if (!g_comboUsed && isNotepad) { PostMessageW(hRoot, g_toggleMsg, 0, 0); return 1; }
-            }
-        } else if (down && vk == g_hotkey.vk && isNotepad) {
-            bool c = GetKeyState(VK_CONTROL) < 0, a = GetKeyState(VK_MENU) < 0;
-            bool s = GetKeyState(VK_SHIFT) < 0, w = (GetKeyState(VK_LWIN) < 0) || (GetKeyState(VK_RWIN) < 0);
-            if (c == g_hotkey.ctrl && a == g_hotkey.alt && s == g_hotkey.shift && w == g_hotkey.win) {
-                PostMessageW(hRoot, g_toggleMsg, 0, 0);
-                return 1;
+            if (hk.modOnly) {
+                UINT target = NormMod(hk.vk);
+                if (down) {
+                    if (vk == target) { g_pendingMod = vk; g_comboUsed = false; }
+                    else if (g_pendingMod) g_comboUsed = true;
+                } else if (up && vk == target && g_pendingMod == vk) {
+                    g_pendingMod = 0;
+                    if (!g_comboUsed && isNotepad) { PostMessageW(hRoot, g_toggleMsg, 0, 0); return 1; }
+                }
+            } else if (down && vk == hk.vk && isNotepad) {
+                bool c = GetKeyState(VK_CONTROL) < 0, a = GetKeyState(VK_MENU) < 0;
+                bool s = GetKeyState(VK_SHIFT) < 0, w = (GetKeyState(VK_LWIN) < 0) || (GetKeyState(VK_RWIN) < 0);
+                if (c == hk.ctrl && a == hk.alt && s == hk.shift && w == hk.win) {
+                    if (hk.alt) g_swallowNextSysMenu = true;
+                    PostMessageW(hRoot, g_toggleMsg, 0, 0);
+                    return 1;
+                }
             }
         }
     }
@@ -166,7 +186,33 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wParam, LPARAM lParam) {
 
 LRESULT CALLBACK NotepadSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR dwRefData) {
     auto* st = reinterpret_cast<WindowState*>(dwRefData);
-    if (uMsg == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_KEYMENU && lParam == 0) return 0;
+
+    if (uMsg == WM_ACTIVATE && LOWORD(wParam) == WA_INACTIVE) {
+        g_pendingMod = 0;
+        g_swallowNextSysMenu = false;
+    }
+
+    if (uMsg == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_KEYMENU) {
+        if (g_swallowNextSysMenu && lParam == 0) {
+            g_swallowNextSysMenu = false;
+            return 0;
+        }
+        Hotkey hk;
+        {
+            std::lock_guard<std::mutex> lock(g_cfgMutex);
+            hk = g_hotkey;
+        }
+        bool useSystemAlt = g_enabled && hk.valid && hk.modOnly && NormMod(hk.vk) == VK_MENU;
+        if (lParam == 0 && useSystemAlt) {
+            PostMessageW(hWnd, g_toggleMsg, 0, 0);
+            return 0;
+        }
+        if (lParam != 0 && !GetMenu(hWnd) && st && st->savedMenu) {
+            SetMenu(hWnd, st->savedMenu);
+            DrawMenuBar(hWnd);
+        }
+    }
+
     if (uMsg == g_toggleMsg && st && g_enabled) {
         HMENU cur = GetMenu(hWnd);
         if (!cur && st->savedMenu) SetMenu(hWnd, st->savedMenu);
@@ -174,11 +220,14 @@ LRESULT CALLBACK NotepadSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM
         DrawMenuBar(hWnd);
         return 0;
     }
+
     if (uMsg == g_uninitMsg && st) {
         if (st->savedMenu && !GetMenu(hWnd)) { SetMenu(hWnd, st->savedMenu); DrawMenuBar(hWnd); }
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, NotepadSubclassProc);
         delete st;
         return 0;
     }
+
     LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
     if (uMsg == WM_NCDESTROY) delete st;
     return res;
@@ -236,7 +285,6 @@ void Wh_ModUninit() {
     for (HWND h : g_windows) {
         if (IsWindow(h)) {
             SendMessageW(h, g_uninitMsg, 0, 0);
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, NotepadSubclassProc);
         }
     }
     g_windows.clear();
