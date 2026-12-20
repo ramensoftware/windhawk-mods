@@ -25,7 +25,7 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
 
 ## Notes
 - `WDA_EXCLUDEFROMCAPTURE` requires Windows 10 version 2004 or later.
-- Adding `explorer.exe` to the inclusion list affects **all** top-level windows owned by the Windows Explorer process, 
+- Adding `explorer.exe` to the inclusion list affects **all** top-level windows owned by the Windows Explorer process,
 including the taskbar and desktop.
 
 */
@@ -83,13 +83,9 @@ void SetTaskbarIconVisible(HWND hWnd, bool visible)
         if (SUCCEEDED(pTaskbarList->HrInit()))
         {
             if (visible)
-            {
                 pTaskbarList->AddTab(hWnd);
-            }
             else
-            {
                 pTaskbarList->DeleteTab(hWnd);
-            }
         }
         pTaskbarList->Release();
     }
@@ -127,12 +123,9 @@ bool ShouldHideTaskbarIcon(HWND hWnd)
         if (rc.right - rc.left <= 0 || rc.bottom - rc.top <= 0)
             return false;
 
-        RECT rcVirtual = {
-            GetSystemMetrics(SM_XVIRTUALSCREEN),
-            GetSystemMetrics(SM_YVIRTUALSCREEN),
-            GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN),
-            GetSystemMetrics(SM_YVIRTUALSCREEN) + GetSystemMetrics(SM_CYVIRTUALSCREEN)
-        };
+        RECT rcVirtual = {GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+                          GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                          GetSystemMetrics(SM_YVIRTUALSCREEN) + GetSystemMetrics(SM_CYVIRTUALSCREEN)};
         RECT rcIntersect{};
         if (!IntersectRect(&rcIntersect, &rc, &rcVirtual))
             return false;
@@ -248,7 +241,6 @@ VOID ExcludeFromCapture(HWND hWnd, bool aboutToShow = false)
         SetWindowDisplayAffinity_orig(hWnd, originalAffinity);
         return;
     }
-
 }
 
 // -----------------------------------------------------------------------------
@@ -269,19 +261,15 @@ BOOL CALLBACK ApplyEnumWindowsProc(HWND hWnd, LPARAM)
 using CreateWindowExA_t = decltype(&CreateWindowExA);
 CreateWindowExA_t CreateWindowExA_orig = nullptr;
 
-HWND WINAPI CreateWindowExA_hook(
-    DWORD dwExStyle, LPCSTR lpClassName, LPCSTR lpWindowName, DWORD dwStyle,
-    int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
-    HINSTANCE hInstance, LPVOID lpParam)
+HWND WINAPI CreateWindowExA_hook(DWORD dwExStyle, LPCSTR lpClassName, LPCSTR lpWindowName, DWORD dwStyle, int X, int Y,
+                                 int nWidth, int nHeight, HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,
+                                 LPVOID lpParam)
 {
-    HWND hWnd = CreateWindowExA_orig(
-        dwExStyle, lpClassName, lpWindowName, dwStyle,
-        X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
+    HWND hWnd = CreateWindowExA_orig(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent,
+                                     hMenu, hInstance, lpParam);
 
     if (hWnd && (dwStyle & WS_VISIBLE))
-    {
         ExcludeFromCapture(hWnd, true);
-    }
 
     return hWnd;
 }
@@ -289,19 +277,15 @@ HWND WINAPI CreateWindowExA_hook(
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_orig = nullptr;
 
-HWND WINAPI CreateWindowExW_hook(
-    DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle,
-    int X, int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
-    HINSTANCE hInstance, LPVOID lpParam)
+HWND WINAPI CreateWindowExW_hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName, DWORD dwStyle, int X,
+                                 int Y, int nWidth, int nHeight, HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,
+                                 LPVOID lpParam)
 {
-    HWND hWnd = CreateWindowExW_orig(
-        dwExStyle, lpClassName, lpWindowName, dwStyle,
-        X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
+    HWND hWnd = CreateWindowExW_orig(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent,
+                                     hMenu, hInstance, lpParam);
 
     if (hWnd && (dwStyle & WS_VISIBLE))
-    {
         ExcludeFromCapture(hWnd, true);
-    }
 
     return hWnd;
 }
@@ -379,9 +363,7 @@ BOOL WINAPI SetWindowDisplayAffinity_hook(HWND hWnd, DWORD dwAffinity)
                    it->second.originalAffinity);
 
             if (dwAffinity != WDA_EXCLUDEFROMCAPTURE)
-            {
                 it->second.originalAffinity = dwAffinity;
-            }
 
             dwAffinity = WDA_EXCLUDEFROMCAPTURE;
         }
