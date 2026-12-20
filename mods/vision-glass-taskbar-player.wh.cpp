@@ -1132,6 +1132,24 @@ static UiState* FindUiOnThread(HWND hw) {
     return it == g_uis->end() ? nullptr : &it->second;
 }
 
+static std::vector<HWND> GetAllInjectedWnds() {
+    std::vector<HWND> out;
+    std::lock_guard<std::mutex> lk(g_uiMapMutex);
+    if (!g_uis) return out;
+    for (auto const& kv : *g_uis) out.push_back(kv.first);
+    return out;
+}
+
+static std::vector<HWND> GetDeadInjectedWnds() {
+    std::vector<HWND> out;
+    std::lock_guard<std::mutex> lk(g_uiMapMutex);
+    if (!g_uis) return out;
+    for (auto const& kv : *g_uis) {
+        if (!kv.first || !IsWindow(kv.first)) out.push_back(kv.first);
+    }
+    return out;
+}
+
 static std::vector<HWND> GetLiveInjectedWnds() {
     std::vector<HWND> out;
     std::lock_guard<std::mutex> lk(g_uiMapMutex);
@@ -2389,18 +2407,10 @@ static void BuildFlyout(UiState& ui) {
     auto cancelH = PointerEventHandler([hw](IInspectable const&, PointerRoutedEventArgs const&) {
         if (UiState* uip = FindUiOnThread(hw)) uip->seeking = false;
     });
-    try {
-        ui.fSeek.AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(pressH), true);
-        ui.fSeek.AddHandler(UIElement::PointerReleasedEvent(), winrt::box_value(releaseH), true);
-        ui.fSeek.AddHandler(UIElement::PointerCaptureLostEvent(), winrt::box_value(lostH), true);
-        ui.fSeek.AddHandler(UIElement::PointerCanceledEvent(), winrt::box_value(cancelH), true);
-    } catch (...) {
-        Wh_Log(L"Seek slider AddHandler fallback");
-        ui.fSeek.PointerPressed(pressH);
-        ui.fSeek.PointerReleased(releaseH);
-        ui.fSeek.PointerCaptureLost(lostH);
-        ui.fSeek.PointerCanceled(cancelH);
-    }
+    ui.fSeek.AddHandler(UIElement::PointerPressedEvent(), winrt::box_value(pressH), true);
+    ui.fSeek.AddHandler(UIElement::PointerReleasedEvent(), winrt::box_value(releaseH), true);
+    ui.fSeek.AddHandler(UIElement::PointerCaptureLostEvent(), winrt::box_value(lostH), true);
+    ui.fSeek.AddHandler(UIElement::PointerCanceledEvent(), winrt::box_value(cancelH), true);
     ui.fSeek.ValueChanged([hw](IInspectable const&, RangeBaseValueChangedEventArgs const& e) {
         UiState* uip = FindUiOnThread(hw);
         if (!uip || !uip->seeking || uip->updatingSeekUi || g_unloading) return;
@@ -2603,8 +2613,14 @@ static void BuildFlyout(UiState& ui) {
     SelectTab(hw, 0);
 }
 
+static void RemoveFromTaskbar(HWND hTaskbarWnd);
+
 static void RefreshUiOnThread(HWND hw) {
     if (g_unloading) return;
+    if (!hw || !IsWindow(hw)) {
+        RemoveFromTaskbar(hw);
+        return;
+    }
     UiState* uip = FindUiOnThread(hw);
     if (!uip || !uip->pill) return;
     auto& ui = *uip;
@@ -3296,44 +3312,44 @@ static void RemoveFromTaskbar(HWND hTaskbarWnd) {
         }
     }
     if (doomed) {
-        try {
-            auto& ui = *doomed;
-            if (ui.flyoutOpen) {
-                ui.flyoutOpen = false;
-                int prev = g_openCardCount.load();
-                while (prev > 0 && !g_openCardCount.compare_exchange_weak(prev, prev - 1)) {}
+        auto& ui = *doomed;
+        if (ui.flyoutOpen) {
+            ui.flyoutOpen = false;
+            int prev = g_openCardCount.load();
+            while (prev > 0 && !g_openCardCount.compare_exchange_weak(prev, prev - 1)) {}
+        }
+        try { if (ui.collapseTimer) ui.collapseTimer.Stop(); } catch (...) {}
+        try { if (ui.hideIconsTimer) ui.hideIconsTimer.Stop(); } catch (...) {}
+        try { if (ui.orbShrinkTimer) ui.orbShrinkTimer.Stop(); } catch (...) {}
+        try { if (ui.progressTimer) ui.progressTimer.Stop(); } catch (...) {}
+        try { if (ui.expandSb) ui.expandSb.Stop(); } catch (...) {}
+        if (ui.hasRootGridSizeToken && ui.rootGrid) {
+            try { ui.rootGrid.SizeChanged(ui.rootGridSizeChangedToken); } catch (...) {}
+            ui.hasRootGridSizeToken = false;
+        }
+        if (ui.flyout) {
+            if (ui.hasFlyoutOpenedToken) {
+                try { ui.flyout.Opened(ui.flyoutOpenedToken); } catch (...) {}
+                ui.hasFlyoutOpenedToken = false;
             }
-            if (ui.collapseTimer) ui.collapseTimer.Stop();
-            if (ui.hideIconsTimer) ui.hideIconsTimer.Stop();
-            if (ui.orbShrinkTimer) ui.orbShrinkTimer.Stop();
-            if (ui.progressTimer) ui.progressTimer.Stop();
-            if (ui.expandSb) ui.expandSb.Stop();
-            if (ui.hasRootGridSizeToken && ui.rootGrid) {
-                ui.rootGrid.SizeChanged(ui.rootGridSizeChangedToken);
-                ui.hasRootGridSizeToken = false;
+            if (ui.hasFlyoutClosedToken) {
+                try { ui.flyout.Closed(ui.flyoutClosedToken); } catch (...) {}
+                ui.hasFlyoutClosedToken = false;
             }
-            if (ui.flyout) {
-                if (ui.hasFlyoutOpenedToken) {
-                    ui.flyout.Opened(ui.flyoutOpenedToken);
-                    ui.hasFlyoutOpenedToken = false;
-                }
-                if (ui.hasFlyoutClosedToken) {
-                    ui.flyout.Closed(ui.flyoutClosedToken);
-                    ui.hasFlyoutClosedToken = false;
-                }
-                try {
-                    ui.flyout.OverlayInputPassThroughElement(nullptr);
-                } catch (...) {}
-                ui.flyout.Hide();
+            try { ui.flyout.OverlayInputPassThroughElement(nullptr); } catch (...) {}
+            if (hTaskbarWnd && IsWindow(hTaskbarWnd)) {
+                try { ui.flyout.Hide(); } catch (...) {}
             }
-            if (ui.pill && ui.rootGrid) {
+        }
+        if (hTaskbarWnd && IsWindow(hTaskbarWnd) && ui.pill && ui.rootGrid) {
+            try {
                 uint32_t idx = 0;
                 if (ui.rootGrid.Children().IndexOf(ui.pill, idx)) {
                     ui.rootGrid.Children().RemoveAt(idx);
                 }
-            }
-        } catch (...) {}
-        doomed.reset();
+            } catch (...) {}
+        }
+        try { doomed.reset(); } catch (...) {}
     }
 }
 
@@ -3376,14 +3392,32 @@ static void WorkerLoop() {
         mgrSubscribed = false;
     };
 
+    bool checkSmtc = true;
     while (!g_unloading) {
         try {
             bool needReinject = g_reinjectRequested.exchange(false);
             auto allTaskbars = FindCurrentProcessTaskbarWnds();
+            if (!allTaskbars.empty() && !GetDeadInjectedWnds().empty()) {
+                for (HWND tb : allTaskbars) {
+                    if (g_unloading) break;
+                    if (!tb || !IsWindow(tb)) continue;
+                    if (RunFromWindowThread(
+                            tb,
+                            [](void*) {
+                                for (HWND dhw : GetDeadInjectedWnds()) RemoveFromTaskbar(dhw);
+                            },
+                            nullptr)) {
+                        break;
+                    }
+                }
+            }
+
+            std::vector<HWND> newlyInjected;
             for (HWND hw : allTaskbars) {
                 if (g_unloading) break;
                 if (!hw || !IsWindow(hw)) continue;
-                if (needReinject || !HasInjectedWnd(hw)) {
+                bool wasInjected = HasInjectedWnd(hw);
+                if (needReinject || !wasInjected) {
                     RunFromWindowThread(
                         hw,
                         [](void* p) {
@@ -3391,6 +3425,7 @@ static void WorkerLoop() {
                             if (!g_unloading) InjectIntoTaskbar(w);
                         },
                         hw);
+                    if (!wasInjected && HasInjectedWnd(hw)) newlyInjected.push_back(hw);
                 }
             }
 
@@ -3398,6 +3433,25 @@ static void WorkerLoop() {
             if (liveWnds.empty()) {
                 std::unique_lock<std::mutex> lk(g_smtcMutex);
                 g_smtcCv.wait_for(lk, std::chrono::seconds(1), []() {
+                    return g_unloading || g_smtcDirty;
+                });
+                g_smtcDirty = false;
+                checkSmtc = true;
+                continue;
+            }
+
+            if (!checkSmtc && !needReinject) {
+                for (HWND newHw : newlyInjected) {
+                    if (g_unloading) break;
+                    if (newHw && IsWindow(newHw)) {
+                        RunFromWindowThread(
+                            newHw,
+                            [](void* p) { RefreshUiOnThread(reinterpret_cast<HWND>(p)); },
+                            newHw);
+                    }
+                }
+                std::unique_lock<std::mutex> lk(g_smtcMutex);
+                checkSmtc = g_smtcCv.wait_for(lk, std::chrono::seconds(2), []() {
                     return g_unloading || g_smtcDirty;
                 });
                 g_smtcDirty = false;
@@ -3576,15 +3630,13 @@ static void WorkerLoop() {
         if (g_unloading) break;
 
         std::unique_lock<std::mutex> lk(g_smtcMutex);
-        if (GetLiveInjectedWnds().empty()) {
-            // While waiting for Taskbar.TaskbarFrame at startup, retry every 1s.
-            g_smtcCv.wait_for(lk, std::chrono::seconds(1), []() {
-                return g_unloading || g_smtcDirty;
-            });
-        } else {
-            // Once injected, sleep until SMTC fires an event or unload begins.
-            g_smtcCv.wait(lk, []() { return g_unloading || g_smtcDirty; });
-        }
+        auto waitDur = GetLiveInjectedWnds().empty() ? std::chrono::seconds(1)
+                                                     : std::chrono::seconds(2);
+        // Periodic lightweight wake lets WorkerLoop detect added/removed secondary monitors
+        // without polling SMTC when no media event arrived.
+        checkSmtc = g_smtcCv.wait_for(lk, waitDur, []() {
+            return g_unloading || g_smtcDirty;
+        });
         g_smtcDirty = false;
     }
 
@@ -3737,11 +3789,17 @@ void Wh_ModUninit() {
         if (g_lyricWorker && g_lyricWorker->joinable()) g_lyricWorker->join();
         g_lyricWorker.reset();
 
-        for (HWND hw : GetLiveInjectedWnds()) {
-            RunFromWindowThread(
-                hw,
-                [](void* p) { RemoveFromTaskbar(reinterpret_cast<HWND>(p)); },
-                hw);
+        auto taskbars = FindCurrentProcessTaskbarWnds();
+        for (HWND tb : taskbars) {
+            if (!tb || !IsWindow(tb)) continue;
+            if (RunFromWindowThread(
+                    tb,
+                    [](void*) {
+                        for (HWND hw : GetAllInjectedWnds()) RemoveFromTaskbar(hw);
+                    },
+                    nullptr)) {
+                break;
+            }
         }
         // Release agile streams after workers have joined so they never leak or tear down on exit.
         g_thumbStream = nullptr;
