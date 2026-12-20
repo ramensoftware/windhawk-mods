@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id             win7-action-center-recreation2
+// @id             win7-action-center-recreation
 // @name           Windows 7/8.1 Action Center Restorer
 // @description    This mod restores the classic Action Center flag and flyout and includes a custom Windows 7/8.1 recreation
 // @version        3.1.0
