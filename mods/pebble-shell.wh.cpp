@@ -6504,6 +6504,34 @@ bool MonitorFullscreen(int mon) {
     return false;
 }
 
+// Capture overlays already display a frozen desktop. Do not put a second live bar above it.
+bool CaptureOverlay(HWND h) {
+    if (!h || !IsWindowVisible(h) || IsIconic(h)) return false;
+    auto path = ProcessPath(h);
+    auto exe = PathFindFileNameW(path.c_str());
+    if (_wcsicmp(exe,L"ScreenClippingHost.exe") && _wcsicmp(exe,L"SnippingTool.exe") &&
+        _wcsicmp(exe,L"ScreenSketch.exe")) return false;
+    DWORD cloaked = 0;
+    DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    if (cloaked) return false;
+    LONG style = GetWindowLongW(h,GWL_STYLE);
+    return !(style & WS_CHILD) && !(style & WS_CAPTION) && !(style & WS_THICKFRAME);
+}
+bool CoversDisplay(HWND h, const RECT& rc) {
+    RECT r{};
+    return GetWindowRect(h, &r) && r.left <= rc.left+2 && r.top <= rc.top+2 &&
+           r.right >= rc.right-2 && r.bottom >= rc.bottom-2;
+}
+std::set<HWND> captureOverlays;
+constexpr UINT WM_CAPTURE_OVERLAY = WM_APP + 365;
+constexpr UINT WM_REDIRECT_START = WM_APP + 366;
+bool IsStartHost(HWND h) {
+    if (!h) return false;
+    auto path = ProcessPath(h);
+    return !_wcsicmp(PathFindFileNameW(path.c_str()), L"StartMenuExperienceHost.exe");
+}
+void RedirectStart(HWND h);
+
 void PlaceSurfaces() {
     for (size_t i = 0; i < g_ms.size() && i < g_mons.size(); i++) {
         auto& mon = g_mons[i];
@@ -6511,6 +6539,8 @@ void PlaceSurfaces() {
         int barPx=BarPixels(mon.dpi);
         float barDpi=mon.dpi*BarScale();
         bool full = MonitorFullscreen((int)i);
+        for (HWND overlay : captureOverlays)
+            if (CoversDisplay(overlay, mon.rc)) full = true;
         if (full) {
             Hide(g_ms[i].bar);
             for (auto* c : g_ms[i].corners) Hide(c);
@@ -6706,11 +6736,34 @@ void ToggleDarkMode() {
 struct GammaRamp { WORD level[3][256]; };
 std::mutex gammaLock;
 std::map<std::wstring, GammaRamp> savedGamma;
+#if !defined(WP_TEST) && !defined(WP_STANDALONE)
+// Persist the untinted ramp before touching hardware. Both process roles can restore it.
+std::wstring RampKey(const wchar_t* device) {
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    return Fmt(L"gammaBackup%lu_%s", session, PathFindFileNameW(device));
+}
+void RestoreInterruptedGamma() {
+    DISPLAY_DEVICEW dd{sizeof(dd)};
+    for (DWORD i=0; EnumDisplayDevicesW(nullptr,i,&dd,0); ++i) {
+        auto key = RampKey(dd.DeviceName);
+        GammaRamp base{};
+        if (Wh_GetBinaryValue(key.c_str(), &base, sizeof(base)) != sizeof(base)) continue;
+        if (HDC dc = CreateDCW(nullptr,dd.DeviceName,nullptr,nullptr)) {
+            if (SetDeviceGammaRamp(dc,&base)) Wh_DeleteValue(key.c_str());
+            DeleteDC(dc);
+        }
+    }
+}
+#endif
 void RestoreGammaLocked() {
     for (auto it = savedGamma.begin(); it != savedGamma.end();) {
         HDC dc = CreateDCW(nullptr, it->first.c_str(), nullptr, nullptr);
         bool ok = dc && SetDeviceGammaRamp(dc, &it->second);
         if (dc) DeleteDC(dc);
+#if !defined(WP_TEST) && !defined(WP_STANDALONE)
+        if (ok) Wh_DeleteValue(RampKey(it->first.c_str()).c_str());
+#endif
         if (ok) it = savedGamma.erase(it);
         else ++it;
     }
@@ -6742,6 +6795,19 @@ void ApplyNightLight(bool on) {
             auto it = savedGamma.find(dd.DeviceName);
             if (it != savedGamma.end()) base = it->second;
             else if (!GetDeviceGammaRamp(dc, &base)) { DeleteDC(dc); continue; }
+#if !defined(WP_TEST) && !defined(WP_STANDALONE)
+            auto key = RampKey(dd.DeviceName);
+            bool createdBackup = false;
+            if (it == savedGamma.end()) {
+                GammaRamp pending{};
+                if (Wh_GetBinaryValue(key.c_str(), &pending, sizeof(pending)) == sizeof(pending))
+                    base = pending;
+                else if (!Wh_SetBinaryValue(key.c_str(), &base, sizeof(base))) {
+                    DeleteDC(dc);
+                    continue;
+                } else createdBackup = true;
+            }
+#endif
             GammaRamp next = base;
             for (int j = 0; j < 256; ++j) {
                 next.level[0][j] = WORD(base.level[0][j] * r);
@@ -6749,6 +6815,9 @@ void ApplyNightLight(bool on) {
                 next.level[2][j] = WORD(base.level[2][j] * b);
             }
             if (SetDeviceGammaRamp(dc, &next)) savedGamma[dd.DeviceName] = base;
+#if !defined(WP_TEST) && !defined(WP_STANDALONE)
+            else if (createdBackup) Wh_DeleteValue(key.c_str());
+#endif
             DeleteDC(dc);
         }
         dd.cb = sizeof(dd);
@@ -6896,13 +6965,15 @@ UINT_PTR g_winUseAtDown = 0;
 
 constexpr ULONG_PTR kWinMaskTag = 0x5750544D;
 DWORD g_winMaskPending = 0;
-bool MaskWinStart(DWORD vk, bool release) {
+bool Down(int vk);
+bool MaskWinStart(DWORD vk, bool release, bool tap = false) {
     INPUT keys[3]{};
     for (auto& key : keys) {
         key.type = INPUT_KEYBOARD;
         key.ki.dwExtraInfo = kWinMaskTag;
     }
-    keys[0].ki.wVk = keys[1].ki.wVk = 0xE8;
+    keys[0].ki.wVk = keys[1].ki.wVk = tap && !Down(VK_CONTROL) &&
+        !Down(VK_SHIFT) && !Down(VK_MENU) ? VK_LCONTROL : 0xE8;
     keys[1].ki.dwFlags = KEYEVENTF_KEYUP;
     keys[2].ki.wVk = (WORD)vk;
     keys[2].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
@@ -6924,21 +6995,26 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
         auto* k = (KBDLLHOOKSTRUCT*)lp;
         bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
         bool injected = (k->flags & LLKHF_INJECTED) != 0;
-        if (injected && k->dwExtraInfo == kWinMaskTag && k->vkCode == 0xE8) {
+        if (injected && k->dwExtraInfo == kWinMaskTag &&
+            (k->vkCode == 0xE8 || k->vkCode == VK_LCONTROL)) {
             if (down) g_winMaskPending = 0;
             return CallNextHookEx(nullptr, code, wp, lp);
         }
         // Tiling may consume Win+1 or Win+drag first. Its own mask still cancels the tap.
         if (injected && down && k->vkCode != VK_LWIN && k->vkCode != VK_RWIN) CancelWinTap(2);
         if (!injected) {
+            // Ctrl+Esc is the other standard Start gesture. Keep Ctrl+Shift+Esc for Task Manager.
+            if (down && k->vkCode == VK_ESCAPE && Down(VK_CONTROL) && !Down(VK_SHIFT) &&
+                !Down(VK_MENU) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
+                if (g_swallowVk != VK_ESCAPE) PostMessageW(g_msgWnd, WM_SHELL_HOTKEY, 0, 0);
+                g_swallowVk = VK_ESCAPE;
+                return 1;
+            }
             bool winKey = k->vkCode == VK_LWIN || k->vkCode == VK_RWIN;
             if (down && !winKey) CancelWinTap(1);
             if (winKey && down && !Down(k->vkCode)) {
-                const auto& c = g_keys[0];
-                // Also accept the saved 2.0 default, retaining Win+Tab.
-                bool enabled = c.win && !c.ctrl && !c.alt && !c.shift && (!c.vk || c.vk == VK_TAB);
                 g_winTap = 0;
-                if (enabled && g_overviewReady && !Down(VK_CONTROL) && !Down(VK_SHIFT) &&
+                if (g_overviewReady && !Down(VK_CONTROL) && !Down(VK_SHIFT) &&
                     !Down(VK_MENU) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
                     g_winTap = k->vkCode;
                     g_winUseAtDown = TilingWinUses();
@@ -6952,11 +7028,11 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
                 if (g_winTap == k->vkCode && TilingWinUses() != g_winUseAtDown) CancelWinTap(4);
                 bool tap = g_winTap == k->vkCode;
                 if (tap) g_winTap = 0;
-                // Very fast releases can already be queued before the mask arrives.
+                // Mask every bare release, even when the down-time mask already arrived.
                 bool replaced = false;
-                if (g_winMaskPending == k->vkCode) {
+                if (tap || g_winMaskPending == k->vkCode) {
                     g_winMaskPending = 0;
-                    replaced = MaskWinStart(k->vkCode, true);
+                    replaced = MaskWinStart(k->vkCode, true, tap);
                 }
                 if (tap) PostMessageW(g_msgWnd, WM_SHELL_HOTKEY, 0, 0);
 
@@ -7165,6 +7241,17 @@ void OnClipTimer(UINT_PTR id);
 void PlaceSidebar();
 LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+        case WM_REDIRECT_START:
+            RedirectStart((HWND)wp);
+            return 0;
+        case WM_CAPTURE_OVERLAY: {
+            HWND overlay = (HWND)wp;
+            if (lp && CaptureOverlay(overlay)) captureOverlays.insert(overlay);
+            else captureOverlays.erase(overlay);
+            PlaceSurfaces();
+            DirtyBars();
+            return 0;
+        }
         case WM_PEBBLE_REFRESH:
             SetTimer(h, TIMER_FAST, 25, nullptr);
             return 0;
@@ -7193,6 +7280,8 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 }
             } else if (wp == TIMER_SLOW) {
                 static unsigned heartbeat = 0;
+                if (std::erase_if(captureOverlays, [](HWND w){ return !CaptureOverlay(w); }))
+                    PlaceSurfaces();
                 if (++heartbeat % 2 == 0) RequestRefresh(WindowsChanged | SoundChanged);
                 OnAudioSwitch(3, 0);  // the open device list follows changes made in Windows
                 PollStats();
@@ -7276,6 +7365,17 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
+}
+
+extern Surface* g_overview;
+void RedirectStart(HWND h) {
+    if (h != GetForegroundWindow() || !IsStartHost(h)) return;
+    // Dismiss only the native Start host. Never send Escape to the user's application.
+    PostMessageW(h, WM_CANCELMODE, 0, 0);
+    PostMessageW(h, WM_KEYDOWN, VK_ESCAPE, 1);
+    PostMessageW(h, WM_KEYUP, VK_ESCAPE, 0xC0000001);
+    if (!S.overviewOpen) ToggleOverview(MonUnderCursor());
+    if (g_overview && S.overviewOpen) ForceForeground(g_overview->hwnd);
 }
 
 // ============================================================================
@@ -10959,8 +11059,10 @@ void TilingUninit();
 void TilingSettingsChanged();
 void TrayStart();
 void TrayStop();
+BOOL CALLBACK RecoverWindow(HWND, LPARAM);
 }
 BOOL WhTool_ModInit() {
+    RestoreInterruptedGamma();
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stop || !WPTiling::TilingInit()) return FALSE;
     g_uiThread = CreateThread(nullptr, 0, UiThread, nullptr, 0, &g_uiThreadId);
@@ -14757,11 +14859,39 @@ DWORD WINAPI UiThread(LPVOID) {
 
 // Tray capture must still work when notifications or card rendering are unavailable.
 HANDLE trayThread{};
+void RecoverLostShell() {
+    if (FindWindowW(L"PebbleShellTiling", nullptr)) return;
+    EnumWindows(WPTiling::RecoverWindow, 0);
+    RestoreInterruptedGamma();
+}
+
 DWORD WINAPI TrayWorker(LPVOID) {
     if (!IsShellProcess()) return 0;
-    do {
+    HANDLE waits[] = {g_stopEvent, nullptr};
+    bool missing = false;
+    for (;;) {
         WPTiling::TrayStart();
-    } while (WaitForSingleObject(g_stopEvent, 2000) == WAIT_TIMEOUT);
+        if (!waits[1]) {
+            HWND h = FindWindowW(L"PebbleShellTiling", nullptr);
+            DWORD pid = 0;
+            if (h && GetWindowThreadProcessId(h, &pid) && pid) {
+                waits[1] = OpenProcess(SYNCHRONIZE, FALSE, pid);
+                missing = false;
+            } else if (!missing) {
+                RecoverLostShell();
+                missing = true;
+            }
+        }
+        DWORD result = WaitForMultipleObjects(waits[1] ? 2 : 1, waits, FALSE, waits[1] ? 2000 : 500);
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED) break;
+        if (result == WAIT_OBJECT_0 + 1) {
+            CloseHandle(waits[1]);
+            waits[1] = nullptr;
+            RecoverLostShell();
+            missing = true;
+        }
+    }
+    if (waits[1]) CloseHandle(waits[1]);
     WPTiling::TrayStop();
     return 0;
 }
@@ -14887,7 +15017,10 @@ void CardsBeforeUninit() {
 void CardsUninit() {
     if (g_explorer) {
         StopCards();
-    if (sqliteModule) { FreeLibrary(sqliteModule); sqliteModule = nullptr; }
+        DWORD shellPid = 0;
+        GetWindowThreadProcessId(GetShellWindow(), &shellPid);
+        if (shellPid == GetCurrentProcessId()) RecoverLostShell();
+        if (sqliteModule) { FreeLibrary(sqliteModule); sqliteModule = nullptr; }
     }
 }
 
@@ -17270,6 +17403,7 @@ bool ShouldManage(HWND h, bool& forceFloat) {
     DWORD ownerPid = 0;
     GetWindowThreadProcessId(h, &ownerPid);
     if (ownerPid == GetCurrentProcessId()) return false;
+    if (CaptureOverlay(h) || IsStartHost(h)) return false;
     if (GetAncestor(h, GA_ROOT) != h) return false;
     LONG st = GetWindowLongW(h, GWL_STYLE);
     LONG ex = GetWindowLongW(h, GWL_EXSTYLE);
@@ -18817,6 +18951,22 @@ void NativeFrame() {
 void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
                            LONG idChild, DWORD, DWORD) {
     if (!h || idObj != OBJID_WINDOW || idChild != CHILDID_SELF) return;
+    static std::set<HWND> clipping;
+    if (ev == EVENT_OBJECT_HIDE || ev == EVENT_OBJECT_DESTROY) {
+        if (clipping.erase(h))
+            if (HWND ui = refreshTarget.load()) PostMessageW(ui, WM_CAPTURE_OVERLAY, (WPARAM)h, FALSE);
+    } else if ((ev == EVENT_SYSTEM_FOREGROUND || ev == EVENT_OBJECT_SHOW ||
+                ev == EVENT_OBJECT_UNCLOAKED) && GetAncestor(h, GA_ROOT) == h) {
+        if (ev == EVENT_SYSTEM_FOREGROUND && IsStartHost(h)) {
+            if (HWND ui = refreshTarget.load()) PostMessageW(ui, WM_REDIRECT_START, (WPARAM)h, 0);
+            return;
+        }
+        if (CaptureOverlay(h)) {
+            clipping.insert(h);
+            if (HWND ui = refreshTarget.load()) PostMessageW(ui, WM_CAPTURE_OVERLAY, (WPARAM)h, TRUE);
+            return;
+        }
+    }
     if (ev == EVENT_SYSTEM_FOREGROUND || ev == EVENT_SYSTEM_MINIMIZESTART ||
         ev == EVENT_SYSTEM_MINIMIZEEND || ev == EVENT_OBJECT_SHOW ||
         ev == EVENT_OBJECT_HIDE || ev == EVENT_OBJECT_DESTROY ||
