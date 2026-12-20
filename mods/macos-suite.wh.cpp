@@ -14818,6 +14818,7 @@ bool HookShowStartView() {
         Wh_Log(L"Couldn't load twinui.pcshell.dll");
         return false;
     }
+    // twinui.pcshell.dll
     WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
         {
             {LR"(public: virtual long __cdecl XamlLauncher::ShowStartView(enum IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERSHOWFLAGS))"},
