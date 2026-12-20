@@ -2,24 +2,27 @@
 // @id              tray-mochi
 // @name            TrayMochi
 // @description     A playful taskbar buddy with presets, hats, physics, app reactions, and sparkles.
-// @version         1.0
+// @version         1.0.0
 // @author          _Kalan_
 // @github          https://github.com/Kalan10000
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -luser32
+// @compilerOptions -lgdi32 -luser32 -lole32 -loleaut32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# TrayMochi v1.0
+# TrayMochi v1
 
 TrayMochi is a layered, DPI-aware Windows taskbar companion (running in its own `windhawk.exe` process) that peeks out from
 alongside your taskbar, reacts to your cursor and keyboard, adapts to foreground apps and sites,
-and can be dragged, tossed, and customized with palettes, accessories, and physics.
+and can be dragged, dropped, and customized with palettes, accessories, and physics.
 
-![TrayMochi showcase](https://i.imgur.com/s0Un2xN.gif)
+![Every interaction](https://i.imgur.com/9pqjYSg.gif)
 
 ## Visuals & Presets
+
+![All presets](https://i.imgur.com/SLhpr9B.gif)
+
 - **10 Named Presets**: *Lime Mochi*, *Matcha Sprout*, *Sakura Puff*, *Berry Bean*, *Honey Butter*,
   *Taro Boba*, *Cloud Ghost*, *Midnight Cat*, *Peach Soda*, and *Mint Choco*—each with its own
   body shading, ear/cheek tones, eye palette, blush level, and matching accessory colors.
@@ -31,6 +34,9 @@ and can be dragged, tossed, and customized with palettes, accessories, and physi
   percentages from **75%** to **160%**.
 
 ## Hats & Accessories
+
+![All hats](https://i.imgur.com/AsPdUsA.gif)
+
 - **11 Accessory Styles** (plus *None*): *Sprout*, *Beanie*, *Wizard Hat*, *Crown*, *Beret*,
   *Top Hat*, *Cat Ears* (which swap in pointed ears and inner ear shading), *Halo*, *Propeller Cap*
   (with dynamic blade spin speed), *Party Hat*, and *Sakura Flower*.
@@ -43,12 +49,18 @@ and can be dragged, tossed, and customized with palettes, accessories, and physi
   (automatically retreating when a full-screen window is active).
 - **Stay Up vs. Cursor Panic**: *Stay Up* prevents timed auto-retreats during normal peeking while
   keeping cursor panic active independently whenever *Panic When Cursor Is Close* is enabled.
-- **Drag, Toss & Bounce Physics**: Grab and drag the buddy around the screen with velocity tracking;
-  releasing launches along the cursor's travel angle and speed, complete with wall/floor bounces,
-  squash-and-stretch spring physics, and landing sparkles.
+- **Drag & Throw**: Grab and drag the buddy around the screen. He hangs from the cursor like a pendulum
+  while held, with a centrifugal kick from the swing. Let go while moving the cursor and he is thrown
+  along the cursor's exact direction and speed, going up and down under gravity, turning upright on the
+  way, and squishing once when he lands. A gentle release just drops him straight down. He stays behind
+  the taskbar while dragged. After landing he stays calm for a second, even with
+  *Panic When Cursor Is Close* on.
 - **Cursor, Headpats & Input Reactions**: Eyes track the cursor, blink (including occasional double
-  blinks), squint or wink on clicks, get dizzy from rapid cursor swirling or click spam, and
+  blinks), squint on clicks, get dizzy from rapid cursor swirling or click spam, and
   react to headpats, taskbar-edge hover peeks, mouse wheel scrolling, and keyboard typing/Enter hops.
+- **Password Privacy**: When a password field is focused, he looks away,
+  closes his eyes, and covers them with his hands (palms facing him). Detection uses UI Automation,
+  so classic Windows password boxes and password fields in Chrome, Edge and Firefox are covered.
 - **Idle Antics & Sleeping**: Idling leads into a drowsy state with floating `Z`s; moving the mouse,
   scrolling, or typing wakes the buddy up (with a welcome wave after longer idle periods), and
   occasional yawns can play during active idle time.
@@ -57,12 +69,17 @@ and can be dragged, tossed, and customized with palettes, accessories, and physi
 - **YouTube**: Displays play-button eyes when a YouTube window title is active.
 - **Coding Editors & IDEs**: Displays `</>` code eyes with neutral brows (e.g., VS Code, Cursor,
   Notepad++, Vim/Neovim, JetBrains IDEs).
+- **Dragging**: Hangs from the cursor like a pendulum and can flip over with circular motion. Its body
+  wobbles like jelly, stretching and squishing with centrifugal force, and its hands always drop toward the
+  ground. Released buddies turn upright on the way down.
 - **Music Apps**: Displays music-note eyes with beat-synced bobbing, sway, and squash/stretch
   (e.g., Spotify, Apple Music, SoundCloud, Deezer, Tidal).
-- **Netflix (Non-Fullscreen)**: Brings out a striped popcorn bucket and uses the left hand to reach
+- **Streaming Services (Non-Fullscreen)**: Netflix, Crunchyroll, Disney+, Paramount+, Prime Video, Hulu,
+  Apple TV, Peacock and HBO Max. Brings out a striped popcorn bucket and uses the left hand to reach
   for kernels, carry a piece toward the mouth, and munch.
-- **Chat Apps**: Subtle expression adjustments when chat windows such as Discord, Slack, Telegram,
-  or WhatsApp are focused.
+- **Messaging Apps**: Discord, Slack, Telegram, WhatsApp, and messenger windows (native or in a browser
+  tab) show letters A to Z in the eyes, one letter at a time.
+- **Websites**: Other browser windows get occasional talking bursts with a bobbing head and flapping mouth.
 
 ## Notes & Limitations
 - Runs in its own background process instead of inside Explorer, so a problem with it can't take the taskbar down.
@@ -70,11 +87,13 @@ and can be dragged, tossed, and customized with palettes, accessories, and physi
 - Click reactions respond to any click on the desktop, not only clicks on the buddy. Left and right follow your system button-swap setting.
 - Scroll reactions are read through Raw Input, so the mod doesn't sit in the mouse input path.
 - Follows display scale changes on the taskbar's monitor without a restart.
+- App detection uses the focused window. Minimized windows and closed apps stop their reactions right away.
 
 ## How It Differs From Similar Mods
 Taskbar Cat, Desktop Companions and Hourly Peek Buddy are related companions. TrayMochi is a single mochi with its
-own peek-from-behind-the-taskbar cycle, cursor panic, toss and bounce physics, hats and presets, and reactions to
-specific apps (YouTube, code editors, music apps, Netflix popcorn, chat apps).
+own peek-from-behind-the-taskbar cycle, cursor panic, drag and drop physics, hats and presets, and reactions to
+specific apps (YouTube, code editors, music apps, streaming-service popcorn, messaging letters, website chatter,
+and password privacy).
 */
 // ==/WindhawkModReadme==
 
@@ -163,13 +182,21 @@ specific apps (YouTube, code editors, music apps, Netflix popcorn, chat apps).
 #include <string.h>
 #include <wchar.h>
 #include <wctype.h>
-
+#include <objbase.h>
+#include <uiautomation.h>
 
 namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
 constexpr float kBaseW = 156.0f;
 constexpr float kBaseH = 136.0f;
+// The window has a margin around the buddy, so swings, stretches, and hats are never clipped.
+// The top margin is larger because drag swings and hats reach above the head.
+constexpr float kPadX = 30.0f;
+constexpr float kPadTop = 40.0f;
+constexpr float kPadBottom = 30.0f;
+constexpr float kWinBaseW = kBaseW + 2.0f * kPadX;
+constexpr float kWinBaseH = kBaseH + kPadTop + kPadBottom;
 constexpr float kCxBase = 78.0f;
 
 constexpr float kYHidden = 186.0f;
@@ -180,7 +207,7 @@ constexpr float kHandHidden = 148.0f;
 constexpr float kHandGrip = 121.0f;
 
 constexpr float kHandCarry = 118.0f;
-constexpr float kYCarry = 88.0f;
+constexpr float kYCarry = 92.0f;
 
 constexpr int kParticleCount = 18;
 
@@ -189,7 +216,41 @@ HANDLE g_stopEvent = nullptr;
 HANDLE g_thread = nullptr;
 
 // Wheel deltas collected from WM_INPUT (Raw Input) on the overlay window.
-LONG g_wheelDelta = 0;
+volatile LONG g_wheelDelta = 0;
+
+// UI Automation client, created on the worker thread. Used for password field detection.
+static IUIAutomation* g_uia = nullptr;
+
+// Letters as rounded strokes on a 4 x 6 grid (x right, y down). Each glyph is a polyline.
+// (-1, -1) starts a new stroke, (-9, -9) ends the glyph.
+static const float kGlyph[26][40] = {
+    { 0,6, 2,0, 4,6, -1,-1, 1,4, 3,4, -9,-9 },                                   // A
+    { 0,0, 0,6, 3,6, 4,5, 4,4, 3,3, 0,3, -1,-1, 0,0, 3,0, 4,1, 4,2, 3,3, -9,-9 }, // B
+    { 4,1, 3,0, 1,0, 0,1, 0,5, 1,6, 3,6, 4,5, -9,-9 },                           // C
+    { 0,0, 0,6, 2,6, 3,5, 4,3, 3,1, 2,0, 0,0, -9,-9 },                           // D
+    { 4,0, 0,0, 0,6, 4,6, -1,-1, 0,3, 3,3, -9,-9 },                              // E
+    { 4,0, 0,0, 0,6, -1,-1, 0,3, 3,3, -9,-9 },                                   // F
+    { 4,1, 3,0, 1,0, 0,1, 0,5, 1,6, 3,6, 4,5, 4,3, 2,3, -9,-9 },                 // G
+    { 0,0, 0,6, -1,-1, 4,0, 4,6, -1,-1, 0,3, 4,3, -9,-9 },                       // H
+    { 1,0, 3,0, -1,-1, 2,0, 2,6, -1,-1, 1,6, 3,6, -9,-9 },                       // I
+    { 4,0, 4,5, 3,6, 1,6, 0,5, -9,-9 },                                          // J
+    { 0,0, 0,6, -1,-1, 4,0, 0,3, 4,6, -9,-9 },                                   // K
+    { 0,0, 0,6, 4,6, -9,-9 },                                                    // L
+    { 0,6, 0,0, 2,4, 4,0, 4,6, -9,-9 },                                          // M
+    { 0,6, 0,0, 4,6, 4,0, -9,-9 },                                               // N
+    { 1,0, 3,0, 4,1, 4,5, 3,6, 1,6, 0,5, 0,1, 1,0, -9,-9 },                      // O
+    { 0,6, 0,0, 3,0, 4,1, 4,2, 3,3, 0,3, -9,-9 },                                // P
+    { 1,0, 3,0, 4,1, 4,5, 3,6, 1,6, 0,5, 0,1, 1,0, -1,-1, 3,4, 4,6, -9,-9 },     // Q
+    { 0,6, 0,0, 3,0, 4,1, 4,2, 3,3, 0,3, -1,-1, 2,3, 4,6, -9,-9 },               // R
+    { 4,1, 3,0, 1,0, 0,1, 0,2, 1,3, 3,3, 4,4, 4,5, 3,6, 1,6, 0,5, -9,-9 },       // S
+    { 0,0, 4,0, -1,-1, 2,0, 2,6, -9,-9 },                                        // T
+    { 0,0, 0,5, 1,6, 3,6, 4,5, 4,0, -9,-9 },                                     // U
+    { 0,0, 2,6, 4,0, -9,-9 },                                                    // V
+    { 0,0, 1,6, 2,3, 3,6, 4,0, -9,-9 },                                          // W
+    { 0,0, 4,6, -1,-1, 4,0, 0,6, -9,-9 },                                        // X
+    { 0,0, 2,3, 4,0, -1,-1, 2,3, 2,6, -9,-9 },                                   // Y
+    { 0,0, 4,0, 0,6, 4,6, -9,-9 },                                               // Z
+};
 
 enum class Phase {
     Dormant,
@@ -225,6 +286,7 @@ enum class AppMood {
     Music,
     Chat,
     Netflix,
+    Web,
 };
 
 struct Pix {
@@ -257,6 +319,13 @@ struct PresetPalette {
     float baseBlush;
 };
 
+// Plan for the turn during a fall: a cubic angle curve that ends upright at the landing time.
+struct SpinPlan {
+    float a, b, c, d;
+    float T, endAngle;
+    bool active;
+};
+
 static inline float Clamp(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
@@ -268,6 +337,11 @@ static inline float Lerp(float a, float b, float t) {
 static inline float SmoothStep01(float t) {
     float c = Clamp(t, 0.0f, 1.0f);
     return c * c * (3.0f - 2.0f * c);
+}
+
+// Nearest equivalent angle in (-pi, pi]. A whole turn is invisible, so this never changes the look.
+static inline float WrapTurn(float a) {
+    return a - 6.2831853f * floorf(a / 6.2831853f + 0.5f);
 }
 
 static bool ContainsInsensitive(const wchar_t* hay, const wchar_t* needle) {
@@ -283,9 +357,30 @@ static bool ContainsInsensitive(const wchar_t* hay, const wchar_t* needle) {
     return false;
 }
 
-static AppMood DetectForegroundAppMood() {
+// Streaming services that get the popcorn break. Matches the bare service name (app window),
+// "Service - ..." (browser tab title, where the browser adds its own suffix) and " - Service".
+static bool IsStreamingService(const wchar_t* title) {
+    static const wchar_t* kServices[] = {
+        L"Netflix", L"Crunchyroll", L"Disney+", L"Paramount+", L"Prime Video",
+        L"Hulu", L"Apple TV", L"Peacock", L"HBO Max"
+    };
+    for (const wchar_t* svc : kServices) {
+        const size_t n = wcslen(svc);
+        if (_wcsicmp(title, svc) == 0) return true;
+        if (_wcsnicmp(title, svc, n) == 0 && title[n] == L' ' && title[n + 1] == L'-') return true;
+        wchar_t suffix[64];
+        wcscpy_s(suffix, _countof(suffix), L" - ");
+        wcscat_s(suffix, _countof(suffix), svc);
+        if (ContainsInsensitive(title, suffix)) return true;
+    }
+    return false;
+}
+
+// Returns the app mood of the focused window and reports which window that was.
+static AppMood DetectForegroundAppMood(HWND& outFg) {
     HWND fg = GetForegroundWindow();
-    if (!fg || !IsWindowVisible(fg)) return AppMood::Default;
+    outFg = fg;
+    if (!fg || !IsWindowVisible(fg) || IsIconic(fg)) return AppMood::Default;
 
     wchar_t title[256] = {};
     if (GetWindowTextW(fg, title, 256) <= 0 || !title[0]) return AppMood::Default;
@@ -303,8 +398,7 @@ static AppMood DetectForegroundAppMood() {
     }
 
     if (ContainsInsensitive(title, L" - YouTube")) return AppMood::YouTube;
-    if (ContainsInsensitive(title, L" - Netflix") || _wcsicmp(title, L"Netflix") == 0 ||
-        _wcsnicmp(title, L"Netflix - ", 10) == 0) return AppMood::Netflix;
+    if (IsStreamingService(title)) return AppMood::Netflix;
 
     if (ContainsInsensitive(modPath, L"spotify.exe") || ContainsInsensitive(title, L" - Spotify") ||
         ContainsInsensitive(title, L" - SoundCloud") || ContainsInsensitive(title, L" - Deezer") ||
@@ -320,13 +414,34 @@ static AppMood DetectForegroundAppMood() {
         return AppMood::Coding;
     }
 
+    // Messaging apps, both native and as browser tabs (the tab title carries the service name).
     if (ContainsInsensitive(title, L"discord") || ContainsInsensitive(modPath, L"discord.exe") ||
         ContainsInsensitive(title, L"slack") || ContainsInsensitive(title, L"telegram") ||
-        ContainsInsensitive(title, L"whatsapp")) {
+        ContainsInsensitive(title, L"whatsapp") || ContainsInsensitive(title, L"messenger") ||
+        ContainsInsensitive(title, L"messages")) {
         return AppMood::Chat;
     }
 
+    // Any other browser window counts as a website.
+    if (ContainsInsensitive(modPath, L"chrome.exe") || ContainsInsensitive(modPath, L"msedge.exe") ||
+        ContainsInsensitive(modPath, L"firefox.exe") || ContainsInsensitive(modPath, L"brave.exe") ||
+        ContainsInsensitive(modPath, L"opera.exe") || ContainsInsensitive(modPath, L"vivaldi.exe")) {
+        return AppMood::Web;
+    }
+
     return AppMood::Default;
+}
+
+// True when the focused control is a password field. UI Automation exposes IsPassword for
+// classic Windows edit boxes and for web/Chromium/Firefox inputs alike.
+static bool IsPasswordFieldFocused() {
+    if (!g_uia) return false;
+    IUIAutomationElement* el = nullptr;
+    if (FAILED(g_uia->GetFocusedElement(&el)) || !el) return false;
+    BOOL isPassword = FALSE;
+    const HRESULT hr = el->get_CurrentIsPassword(&isPassword);
+    el->Release();
+    return SUCCEEDED(hr) && isPassword;
 }
 
 static bool ParseHexColor(PCWSTR s, float& outR, float& outG, float& outB) {
@@ -513,45 +628,45 @@ static ModConfig LoadModConfig() {
     cfg.specialActions = true;
 
     PCWSTR preset = Wh_GetStringSetting(L"preset");
-    if (wcscmp(preset, L"matcha_sprout") == 0) cfg.presetId = 1;
-    else if (wcscmp(preset, L"sakura_puff") == 0) cfg.presetId = 2;
-    else if (wcscmp(preset, L"berry_bean") == 0) cfg.presetId = 3;
-    else if (wcscmp(preset, L"honey_butter") == 0) cfg.presetId = 4;
-    else if (wcscmp(preset, L"taro_boba") == 0) cfg.presetId = 5;
-    else if (wcscmp(preset, L"cloud_ghost") == 0) cfg.presetId = 6;
-    else if (wcscmp(preset, L"midnight_cat") == 0) cfg.presetId = 7;
-    else if (wcscmp(preset, L"peach_soda") == 0) cfg.presetId = 8;
-    else if (wcscmp(preset, L"mint_choco") == 0) cfg.presetId = 9;
-    Wh_FreeStringSetting(preset);
+    if (preset) {
+        if (wcscmp(preset, L"matcha_sprout") == 0) cfg.presetId = 1;
+        else if (wcscmp(preset, L"sakura_puff") == 0) cfg.presetId = 2;
+        else if (wcscmp(preset, L"berry_bean") == 0) cfg.presetId = 3;
+        else if (wcscmp(preset, L"honey_butter") == 0) cfg.presetId = 4;
+        else if (wcscmp(preset, L"taro_boba") == 0) cfg.presetId = 5;
+        else if (wcscmp(preset, L"cloud_ghost") == 0) cfg.presetId = 6;
+        else if (wcscmp(preset, L"midnight_cat") == 0) cfg.presetId = 7;
+        else if (wcscmp(preset, L"peach_soda") == 0) cfg.presetId = 8;
+        else if (wcscmp(preset, L"mint_choco") == 0) cfg.presetId = 9;
+        Wh_FreeStringSetting(preset);
+    }
 
     PCWSTR hat = Wh_GetStringSetting(L"hat");
-    if (wcscmp(hat, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
-    else if (wcscmp(hat, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
-    else if (wcscmp(hat, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
-    else if (wcscmp(hat, L"crown") == 0) cfg.hat = HatStyle::Crown;
-    else if (wcscmp(hat, L"beret") == 0) cfg.hat = HatStyle::Beret;
-    else if (wcscmp(hat, L"top_hat") == 0) cfg.hat = HatStyle::TopHat;
-    else if (wcscmp(hat, L"cat_ears") == 0) cfg.hat = HatStyle::CatEars;
-    else if (wcscmp(hat, L"halo") == 0) cfg.hat = HatStyle::Halo;
-    else if (wcscmp(hat, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
-    else if (wcscmp(hat, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
-    else if (wcscmp(hat, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
-    Wh_FreeStringSetting(hat);
+    if (hat) {
+        if (wcscmp(hat, L"sprout") == 0) cfg.hat = HatStyle::Sprout;
+        else if (wcscmp(hat, L"beanie") == 0) cfg.hat = HatStyle::Beanie;
+        else if (wcscmp(hat, L"wizard") == 0) cfg.hat = HatStyle::Wizard;
+        else if (wcscmp(hat, L"crown") == 0) cfg.hat = HatStyle::Crown;
+        else if (wcscmp(hat, L"beret") == 0) cfg.hat = HatStyle::Beret;
+        else if (wcscmp(hat, L"top_hat") == 0) cfg.hat = HatStyle::TopHat;
+        else if (wcscmp(hat, L"cat_ears") == 0) cfg.hat = HatStyle::CatEars;
+        else if (wcscmp(hat, L"halo") == 0) cfg.hat = HatStyle::Halo;
+        else if (wcscmp(hat, L"propeller") == 0) cfg.hat = HatStyle::Propeller;
+        else if (wcscmp(hat, L"party_hat") == 0) cfg.hat = HatStyle::PartyHat;
+        else if (wcscmp(hat, L"sakura") == 0) cfg.hat = HatStyle::Sakura;
+        Wh_FreeStringSetting(hat);
+    }
 
     cfg.useCustomColors = Wh_GetIntSetting(L"useCustomColors") != 0;
 
     PCWSTR sBody = Wh_GetStringSetting(L"bodyColorHex");
-    ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB);
-    Wh_FreeStringSetting(sBody);
+    if (sBody) { ParseHexColor(sBody, cfg.bodyR, cfg.bodyG, cfg.bodyB); Wh_FreeStringSetting(sBody); }
     PCWSTR sHat = Wh_GetStringSetting(L"hatColorHex");
-    ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB);
-    Wh_FreeStringSetting(sHat);
+    if (sHat) { ParseHexColor(sHat, cfg.hatR, cfg.hatG, cfg.hatB); Wh_FreeStringSetting(sHat); }
     PCWSTR sAcc = Wh_GetStringSetting(L"accentColorHex");
-    ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB);
-    Wh_FreeStringSetting(sAcc);
+    if (sAcc) { ParseHexColor(sAcc, cfg.accentR, cfg.accentG, cfg.accentB); Wh_FreeStringSetting(sAcc); }
     PCWSTR sEye = Wh_GetStringSetting(L"eyeColorHex");
-    ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB);
-    Wh_FreeStringSetting(sEye);
+    if (sEye) { ParseHexColor(sEye, cfg.eyeR, cfg.eyeG, cfg.eyeB); Wh_FreeStringSetting(sEye); }
 
     cfg.previewMode = Wh_GetIntSetting(L"previewMode") != 0;
 
@@ -561,9 +676,11 @@ static ModConfig LoadModConfig() {
     cfg.scalePercent = pct;
 
     PCWSTR freq = Wh_GetStringSetting(L"peekFrequency");
-    if (wcscmp(freq, L"shy") == 0) cfg.freqMode = 0;
-    else if (wcscmp(freq, L"clingy") == 0) cfg.freqMode = 2;
-    Wh_FreeStringSetting(freq);
+    if (freq) {
+        if (wcscmp(freq, L"shy") == 0) cfg.freqMode = 0;
+        else if (wcscmp(freq, L"clingy") == 0) cfg.freqMode = 2;
+        Wh_FreeStringSetting(freq);
+    }
 
     cfg.stayUp = Wh_GetIntSetting(L"stayUp") != 0;
     cfg.panicOnCursor = Wh_GetIntSetting(L"panicOnCursor") != 0;
@@ -616,16 +733,19 @@ struct FrameState {
     float bodyY, gripY, jitterX, shiftX, hatSway;
     float orbRadius, dotRadius;
     float lookX[2], lookY[2], topLid[2], botLid[2], lidTilt[2], archLift[2], archAngle[2];
-    float happySquint, winkEye[2], spinAlpha, spinPhase, blushAlpha;
+    float happySquint, spinAlpha, spinPhase, blushAlpha;
     float sleepZAlpha, sleepZPhase;
     float sp1LocalX, sp1LocalY, sp1Alpha, sp1Rad;
     float sp2LocalX, sp2LocalY, sp2Alpha, sp2Rad;
     float sqX, sqY, time;
+    float swingAngle, neckStretch, jelly;
     float propPhase;
     float hatBoost, alphaMul;
     float popcornAmt, popcornMunch, popcornPieceProg, popcornLeftGrab, popcornPieceHeld;
     float waveRightAmt, waveRightPhase;
+    float coverAmt;
     int mouthMode, presetId;
+    int chatLetter;
     AppMood appMood;
     HatStyle hat;
     ModConfig cfg;
@@ -726,6 +846,24 @@ static inline float SdStar4(float px, float py, float cx, float cy, float rOuter
     return sqrtf(dx * dx + dy * dy) * 0.65f - rInner + (dAxis > rOuter ? (dAxis - rOuter) * 0.25f : 0.0f);
 }
 
+// Signed distance (logical pixels) to a rounded letter stroke. Each stroke segment is a capsule,
+// so corners and ends are round instead of pointed.
+static float LetterSdf(int letter, float dx, float dy, float unit) {
+    const float u = dx / unit + 2.0f, v = dy / unit + 3.0f;
+    const float* g = kGlyph[letter];
+    float best = 1e9f;
+    bool havePrev = false;
+    float px = 0.0f, py = 0.0f;
+    for (int i = 0; i < 40; i += 2) {
+        const float x = g[i], y = g[i + 1];
+        if (x < -8.0f) break;
+        if (x < -0.5f) { havePrev = false; continue; }
+        if (havePrev) best = fminf(best, SdCapsule(u, v, px, py, x, y, 0.0f));
+        px = x; py = y; havePrev = true;
+    }
+    return (best - 0.4f) * unit;
+}
+
 static inline float SdCodeEye(float px, float py, float cx, float cy, float r) {
     const float w = r * 0.82f;
     const float h = r * 0.56f;
@@ -752,13 +890,27 @@ static inline float SdMusicNoteEye(float px, float py, float cx, float cy, float
     return fminf(fminf(dHead, dStem), dFlag);
 }
 
-static inline float SdHandShape(float x, float y, float hx, float hy, float side, float tiltRad = 0.0f) {
+// Maps a sample point into the hand's own (unrotated) frame, so the pad and highlight move with the palm.
+static inline void HandLocalPoint(float x, float y, float hx, float hy, float tiltRad,
+                                  float pivotDx, float pivotDy, float& lx, float& ly) {
+    lx = x; ly = y;
+    if (fabsf(tiltRad) <= 1e-4f) return;
+    const float px = hx + pivotDx, py = hy + pivotDy;
+    const float dx = x - px, dy = y - py;
+    const float c = cosf(tiltRad), s = sinf(tiltRad);
+    lx = px + dx * c - dy * s;
+    ly = py + dx * s + dy * c;
+}
+
+static inline float SdHandShape(float x, float y, float hx, float hy, float side, float tiltRad = 0.0f,
+                                float pivotDx = 0.0f, float pivotDy = 0.0f) {
     float rx = x, ry = y;
     if (fabsf(tiltRad) > 1e-4f) {
-        const float dx = x - hx, dy = y - hy;
+        const float px = hx + pivotDx, py = hy + pivotDy;
+        const float dx = x - px, dy = y - py;
         const float c = cosf(tiltRad), s = sinf(tiltRad);
-        rx = hx + dx * c - dy * s;
-        ry = hy + dx * s + dy * c;
+        rx = px + dx * c - dy * s;
+        ry = py + dx * s + dy * c;
     }
     float d = SdEllipse(rx, ry, hx, hy + 5.0f, 7.2f, 5.8f);
     d = Smin(d, SdCircle(rx, ry, hx - 5.2f, hy + 0.6f, 4.0f), 2.1f);
@@ -843,9 +995,6 @@ static void DrawPreviewBadge(HDC memDc, uint32_t* pixels, int winW, int winH, fl
     const int textW = winW - 2 * padX, textH = (int)(20.0f * scale) - padY;
     if (textW <= 0 || textH <= 0) { DeleteObject(hFont); return; }
 
-    // GDI leaves the alpha byte of text at 0 on a 32-bpp layered surface, so the label would vanish
-    // into the desktop. Draw it white-on-black into a scratch DIB, use the brightness as coverage,
-    // and blend the ink in as premultiplied pixels.
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bmi.bmiHeader.biWidth = textW;
@@ -1252,6 +1401,41 @@ static void RenderHat(Pix& p, float x, float y, float scale, float cx, float hea
     }
 }
 
+// The creature's pivot is the top of the head (held at the cursor). From there the body is squished and
+// stretched (jelly), the top half is stretched upward (neck), and the whole thing swings around the pivot.
+static inline void CreatureScreen(float lx, float ly, float cx, float centerY, float jelly, float neck, float angle,
+                                  float& outX, float& outY) {
+    const float jx = cx + (lx - cx) * (1.0f - 0.5f * jelly);
+    const float jy = centerY + (ly - centerY) * (1.0f + jelly);
+    float nx = jx, ny = jy;
+    if (jy < centerY) {
+        nx = cx + (jx - cx) * (1.0f - 0.25f * neck);
+        ny = centerY + (jy - centerY) * (1.0f + neck);
+    }
+    const float px = cx, py = centerY - 35.0f * (1.0f + jelly) * (1.0f + neck);
+    const float dx = nx - px, dy = ny - py;
+    const float c = cosf(angle), s = sinf(angle);
+    outX = px + dx * c - dy * s;
+    outY = py + dx * s + dy * c;
+}
+
+// Inverse of CreatureScreen: maps a screen-space sample back into the creature's rest frame.
+static inline void CreatureLocal(float x, float y, float cx, float centerY, float jelly, float neck, float angle,
+                                 float& outX, float& outY) {
+    const float pivotY = centerY - 35.0f * (1.0f + jelly) * (1.0f + neck);
+    const float dx = x - cx, dy = y - pivotY;
+    const float c = cosf(angle), s = sinf(angle);
+    const float qx = cx + dx * c + dy * s;
+    const float qy = pivotY - dx * s + dy * c;
+    float nx = qx, ny = qy;
+    if (qy < centerY) {
+        nx = cx + (qx - cx) / (1.0f - 0.25f * neck);
+        ny = centerY + (qy - centerY) / (1.0f + neck);
+    }
+    outX = cx + (nx - cx) / (1.0f - 0.5f * jelly);
+    outY = centerY + (ny - centerY) / (1.0f + jelly);
+}
+
 static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const FrameState& st) {
     const PresetPalette pal = BuildEffectivePalette(st.cfg, st.presetId);
     constexpr float strokeW = 1.9f;
@@ -1293,6 +1477,8 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
     float handX[2] = { restHandX[0], restHandX[1] };
     float handY[2] = { restHandY, restHandY };
     float handTilt[2] = { 0.0f, 0.0f };
+    float handPivotDx[2] = { 0.0f, 0.0f };
+    float handPivotDy[2] = { 0.0f, 0.0f };
 
     bool holdingPieceInHand = false;
     float pieceX = mouthX, pieceY = mouthY;
@@ -1325,36 +1511,48 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
 
     if (drawHands && st.waveRightAmt > 0.01f) {
         const float wAmt = SmoothStep01(st.waveRightAmt);
-        const float waveSwing = sinf(st.waveRightPhase * 13.0f);
+        const float waveSwing = sinf(st.waveRightPhase * 8.5f);
         const float waveX = cx + 44.0f + waveSwing * 5.0f;
         const float waveY = st.bodyY - 12.0f - fabsf(waveSwing) * 3.5f;
         handX[1] = Lerp(restHandX[1], waveX, wAmt);
         handY[1] = Lerp(restHandY, waveY, wAmt);
-        handTilt[1] = (2.55f + waveSwing * 0.42f) * wAmt;
+        handTilt[1] = waveSwing * 0.34f * wAmt;
+        handPivotDx[1] = -50.0f;
+        handPivotDy[1] = 76.0f;
+    }
+
+    // Password covering: both hands move up over the eyes, palms toward his face.
+    if (drawHands && st.coverAmt > 0.001f) {
+        const float c = SmoothStep01(st.coverAmt);
+        for (int h = 0; h < 2; ++h) {
+            handX[h] = Lerp(handX[h], ox[h], c);
+            handY[h] = Lerp(handY[h], oy - 1.0f, c);
+            handTilt[h] *= (1.0f - c);
+        }
     }
 
     const float z1t = st.sleepZPhase, z2t = z1t - floorf(z1t + 0.5f) + 0.5f;
     const float z1x = cx + 27.0f + sinf(z1t * 2.0f * kPi) * 2.5f + z1t * 9.0f, z1y = headTopY - 3.0f - z1t * 28.0f, z1a = st.sleepZAlpha * sinf(z1t * kPi);
     const float z2x = cx + 28.0f + sinf(z2t * 2.0f * kPi + 1.4f) * 2.5f + z2t * 10.0f, z2y = headTopY - 2.0f - z2t * 27.0f, z2a = st.sleepZAlpha * sinf(z2t * kPi);
 
-    float minY = drawBody ? (st.bodyY - 88.0f) : (st.gripY - 22.0f);
-    minY = fminf(minY, fminf(st.sp1LocalY - 8.0f, st.sp2LocalY - 8.0f));
-    for (int i = 0; i < kParticleCount; ++i) {
-        if (st.parts[i].alive) minY = fminf(minY, st.parts[i].y - 8.0f);
+    float handCX[2], handCY[2];
+    for (int h = 0; h < 2; ++h) {
+        CreatureScreen(handX[h], handY[h], cx, st.bodyY + 12.0f, st.jelly, st.neckStretch, st.swingAngle, handCX[h], handCY[h]);
+        handCY[h] += 22.0f * (1.0f - cosf(st.swingAngle)) * 0.5f;
     }
-    int startRow = Clamp((int)floorf(minY * scale), 0, winH);
 
     auto toU8 = [](float v) -> uint32_t {
         int i = (int)(v * 255.0f + 0.5f);
         return (uint32_t)(i < 0 ? 0 : (i > 255 ? 255 : i));
     };
 
-    for (int py = startRow; py < winH; ++py) {
-        const float y = ((float)py + 0.5f) / scale;
-        const float edgeShade = st.previewCard ? 0.0f : Clamp((y - (kBaseH - 3.5f)) / 3.5f, 0.0f, 1.0f);
+    for (int py = 0; py < winH; ++py) {
+        const float yRow = ((float)py + 0.5f) / scale - kPadTop;
+        const float edgeShade = st.previewCard ? 0.0f : Clamp((yRow - (kBaseH - 3.5f)) / 3.5f, 0.0f, 1.0f);
 
         for (int px = 0; px < winW; ++px) {
-            const float x = ((float)px + 0.5f) / scale;
+            float x = ((float)px + 0.5f) / scale - kPadX;
+            float y = yRow;
             Pix p = { 0.0f, 0.0f, 0.0f, 0.0f };
 
             if (st.sp1Alpha > 0.01f) {
@@ -1364,6 +1562,13 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
             if (st.sp2Alpha > 0.01f) {
                 float dSp2 = SdStar4(x, y, st.sp2LocalX, st.sp2LocalY, st.sp2Rad, st.sp2Rad * 0.24f);
                 if (dSp2 < 1.8f) Over(p, pal.glossR, pal.glossG, pal.glossB, Cov(dSp2, scale) * st.sp2Alpha);
+            }
+
+            const float xs = x, ys = y;
+            if (fabsf(st.swingAngle) > 1e-4f || st.neckStretch > 1e-4f || fabsf(st.jelly) > 1e-4f) {
+                float cxl = x, cyl = y;
+                CreatureLocal(x, y, cx, st.bodyY + 12.0f, st.jelly, st.neckStretch, st.swingAngle, cxl, cyl);
+                x = cxl; y = cyl;
             }
 
             if (drawBody) {
@@ -1419,8 +1624,7 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
 
                 for (int i = 0; i < 2; ++i) {
                     const float ex = ox[i], ey = oy;
-                    const float squint = fmaxf(st.happySquint, st.winkEye[i]);
-                    if (squint > 0.55f) {
+                    if (st.happySquint > 0.55f) {
                         const float cyArc = ey + 4.8f;
                         Over(p, pal.inkR, pal.inkG, pal.inkB, Cov(SdBottomArc(bx, 2.0f * cyArc - by, ex, cyArc, 7.2f, 1.08f, 1.95f), scale));
                     } else {
@@ -1476,6 +1680,13 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
                                             Over(p, pal.irisR, pal.irisG, pal.irisB, cNote);
                                             Over(p, 1.0f, 1.0f, 1.0f,
                                                  Cov(SdCircle(bx, by, dotX - noteR * 0.22f, dotY + noteR * 0.32f, 1.0f), scale) * cSclera * pAmt * 0.8f);
+                                        }
+                                    } else if (st.appMood == AppMood::Chat) {
+                                        const float unit = st.orbRadius * 0.27f;
+                                        const float cLetter = Cov(LetterSdf(st.chatLetter, bx - dotX, by - dotY, unit), scale);
+                                        const float cL = cLetter * cSclera * pAmt;
+                                        if (cL > 0.0f) {
+                                            Over(p, pal.irisR, pal.irisG, pal.irisB, cL);
                                         }
                                     } else {
                                         const float cDot = Cov(SdCircle(bx, by, dotX, dotY, st.dotRadius), scale) * cSclera * pAmt;
@@ -1556,23 +1767,26 @@ static void RenderSurface(uint32_t* dst, int winW, int winH, float scale, const 
 
             if (drawHands) {
                 for (int h = 0; h < 2; ++h) {
-                    const float hxc = handX[h];
-                    const float hy = handY[h];
+                    const float hxc = handCX[h];
+                    const float hy = handCY[h];
                     const float side = (h == 0) ? -1.0f : 1.0f;
-                    const float dHand = SdHandShape(x, y, hxc, hy, side, handTilt[h]);
+                    const float dHand = SdHandShape(xs, ys, hxc, hy, side, handTilt[h], handPivotDx[h], handPivotDy[h]);
+                    float lx = xs, ly = ys;
+                    HandLocalPoint(xs, ys, hxc, hy, handTilt[h], handPivotDx[h], handPivotDy[h], lx, ly);
                     const float cOuter = Cov(dHand - 1.6f, scale);
                     if (cOuter > 0.0f) {
                         Over(p, pal.inkR, pal.inkG, pal.inkB, cOuter);
                         const float cFill = Cov(dHand, scale);
                         if (cFill > 0.0f) {
                             Over(p, pal.pawR, pal.pawG, pal.pawB, cFill);
-                            const bool hideEatingPad = (h == 0 && st.popcornAmt > 0.02f && st.popcornLeftGrab > 0.02f);
+                            const bool hideEatingPad = (st.coverAmt > 0.5f) ||
+                                                       (h == 0 && st.popcornAmt > 0.02f && st.popcornLeftGrab > 0.02f);
                             if (!hideEatingPad) {
                                 Over(p, pal.padR, pal.padG, pal.padB,
-                                     Cov(SdEllipse(x, y, hxc, hy + 6.5f, 4.0f, 2.2f), scale) * cFill * 0.7f);
+                                     Cov(SdEllipse(lx, ly, hxc, hy + 6.5f, 4.0f, 2.2f), scale) * cFill * 0.7f);
                             }
                             Over(p, 1.0f, 1.0f, 1.0f,
-                                 Cov(SdCircle(x, y, hxc - 1.6f, hy + 0.2f, 1.0f), scale) * cFill * 0.35f);
+                                 Cov(SdCircle(lx, ly, hxc - 1.6f, hy + 0.2f, 1.0f), scale) * cFill * 0.35f);
                         }
                     }
                 }
@@ -1644,15 +1858,6 @@ static bool IsFullscreenForeground(const RECT& rcWork) {
     return (!(style & WS_CAPTION)) || (mi.rcWork.bottom < mi.rcMonitor.bottom && rcFg.bottom >= mi.rcMonitor.bottom - 2);
 }
 
-static bool IsNearCloseCorner(const POINT& pt, float scale) {
-    HWND fg = GetForegroundWindow();
-    if (!fg || !IsWindowVisible(fg)) return false;
-    RECT rc = {};
-    if (!GetWindowRect(fg, &rc) || (rc.right - rc.left) < 220) return false;
-    return pt.x >= (float)rc.right - 68.0f * scale && pt.x <= (float)rc.right + 10.0f * scale &&
-           pt.y >= (float)rc.top - 6.0f * scale && pt.y <= (float)rc.top + 48.0f * scale;
-}
-
 static int PickSpawnX(const RECT& rcWork, int winW, const POINT& cursor, float scale) {
     int width = rcWork.right - rcWork.left;
     int minX = rcWork.left + (int)(width * 0.12f);
@@ -1677,7 +1882,6 @@ static int GetTaskbarAnchorY(const RECT& rcWork, int winH, float scale) {
     return rcWork.bottom - winH;
 }
 
-// Monotonic time in milliseconds with sub-millisecond resolution (for frame pacing).
 static double NowMs() {
     LARGE_INTEGER freq, count;
     QueryPerformanceFrequency(&freq);
@@ -1685,7 +1889,6 @@ static double NowMs() {
     return (double)count.QuadPart * 1000.0 / (double)freq.QuadPart;
 }
 
-// Scale factor of the taskbar's monitor. Read every frame, so display scale changes apply without a restart.
 static float GetTaskbarDpiScale() {
     UINT dpi = 0;
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -1704,6 +1907,69 @@ struct DragState {
     int winW, winH;
     const uint32_t* pixels;
 };
+
+static float PredictFallTime(float y, float vy, float floorY) {
+    const float g = 920.0f, vmax = 560.0f, step = 1.0f / 120.0f;
+    float t = 0.0f;
+    for (int i = 0; i < 600; ++i) {
+        vy += g * step;
+        if (vy > vmax) vy = vmax;
+        y += vy * step;
+        t += step;
+        if (y >= floorY) return t;
+    }
+    return 5.0f;
+}
+
+static SpinPlan MakeSpinPlan(float th0, float w0, float T, float thEnd) {
+    SpinPlan p = {};
+    p.a = th0; p.b = w0; p.T = fmaxf(T, 1e-3f); p.endAngle = thEnd; p.active = true;
+    const float D = thEnd - th0 - w0 * p.T;
+    const float T2 = p.T * p.T, T3 = T2 * p.T;
+    p.d = -(2.0f * D + w0 * p.T) / T3;
+    p.c = -(w0 + 3.0f * p.d * T2) / (2.0f * p.T);
+    return p;
+}
+
+static void EvalSpinPlan(const SpinPlan& p, float t, float& th, float& w) {
+    t = Clamp(t, 0.0f, p.T);
+    th = p.a + p.b * t + p.c * t * t + p.d * t * t * t;
+    w  = p.b + 2.0f * p.c * t + 3.0f * p.d * t * t;
+}
+
+// Precomputes the turn for the whole fall. It picks the upright landing (a whole number of turns) whose
+// spin is closest to his current spin, rejecting any plan that reverses the spin direction or accelerates
+// too hard. The turn is then followed exactly, so he lands upright without any sudden changes.
+static SpinPlan PlanUprightTurn(float th0, float w0, float T) {
+    // The turn must end exactly when he lands, so the plan uses the real remaining time.
+    const float Tc = fmaxf(T, 0.15f);
+    const float maxSpin = 4.0f;                 // rad/s: a calm turn, never a spin
+    SpinPlan best = {};
+    float bestScore = 1e9f;
+    for (int n = -4; n <= 4; ++n) {
+        const float endAngle = 6.2831853f * (float)n;
+        SpinPlan p = MakeSpinPlan(th0, w0, Tc, endAngle);
+        bool ok = true;
+        float maxAcc = 0.0f, maxAbsW = 0.0f;
+        float prevW = w0;
+        const int steps = 24;
+        for (int i = 1; i <= steps; ++i) {
+            float th = 0.0f, w = 0.0f;
+            EvalSpinPlan(p, Tc * (float)i / (float)steps, th, w);
+            if (w0 > 0.05f && w < -0.05f) ok = false;
+            if (w0 < -0.05f && w > 0.05f) ok = false;
+            maxAcc = fmaxf(maxAcc, fabsf(w - prevW) / (Tc / (float)steps));
+            maxAbsW = fmaxf(maxAbsW, fabsf(w));
+            prevW = w;
+        }
+        if (!ok) continue;
+        const float meanRate = (endAngle - th0) / Tc;
+        const float score = fabsf(meanRate - w0) + 0.3f * maxAbsW + 4.0f * fmaxf(0.0f, maxAbsW - maxSpin) + 0.02f * maxAcc;
+        if (score < bestScore) { bestScore = score; best = p; }
+    }
+    if (!best.active) best = MakeSpinPlan(th0, 0.0f, Tc, 0.0f);
+    return best;
+}
 
 static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     DragState* ds = (DragState*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
@@ -1743,14 +2009,13 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             }
             break;
         case WM_INPUT: {
-            // Raw mouse input registered in WorkerProc. Only the wheel is used.
             RAWINPUT ri = {};
             UINT size = sizeof(ri);
             if (GetRawInputData((HRAWINPUT)lParam, RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
                 ri.header.dwType == RIM_TYPEMOUSE && (ri.data.mouse.usButtonFlags & RI_MOUSE_WHEEL)) {
-                g_wheelDelta += (LONG)(short)ri.data.mouse.usButtonData;
+                InterlockedExchangeAdd(&g_wheelDelta, (LONG)(short)ri.data.mouse.usButtonData);
             }
-            break;  // DefWindowProc must still see WM_INPUT to clean it up
+            break;
         }
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
@@ -1761,6 +2026,15 @@ static LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 }
 
 static DWORD WINAPI WorkerProc(LPVOID) {
+    // UI Automation needs COM on this thread. RPC_E_CHANGED_MODE means COM was already set up
+    // with another model, which is fine, so UIA is still created in that case.
+    const HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool coInited = SUCCEEDED(coHr);
+    if (coInited || coHr == RPC_E_CHANGED_MODE) {
+        CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
+                         IID_IUIAutomation, (void**)&g_uia);
+    }
+
     srand((unsigned)(GetTickCount64() ^ (ULONGLONG)GetCurrentProcessId()));
     HINSTANCE hInst = GetModuleHandleW(nullptr);
 
@@ -1770,22 +2044,26 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     wc.hInstance = hInst;
     wc.lpszClassName = kClassName;
     if (!RegisterClassExW(&wc)) {
+        if (g_uia) { g_uia->Release(); g_uia = nullptr; }
+        if (coInited) CoUninitialize();
         return 0;
     }
 
     HDC memDc = CreateCompatibleDC(nullptr);
     if (!memDc) {
         UnregisterClassW(kClassName, hInst);
+        if (g_uia) { g_uia->Release(); g_uia = nullptr; }
+        if (coInited) CoUninitialize();
         return 0;
     }
 
     ModConfig curCfg = SnapshotConfig();
     float dpiScale = GetTaskbarDpiScale();
     float scale = dpiScale * ((float)curCfg.scalePercent / 100.0f);
-    int winW = (int)(kBaseW * scale + 0.5f), winH = (int)(kBaseH * scale + 0.5f);
+    int winW = (int)(kWinBaseW * scale + 0.5f), winH = (int)(kWinBaseH * scale + 0.5f);
 
     DragState ds = {};
-    auto createSurface = [&](int w, int h, HBITMAP& outHbm, uint32_t*& outPix, HGDIOBJ& outOld) -> bool {
+    auto createSurface = [&](int w, int h, HBITMAP& outHbm, uint32_t*& outPix, HGDIOBJ& outPrev) -> bool {
         BITMAPINFO bmi = {};
         bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         bmi.bmiHeader.biWidth = w;
@@ -1796,7 +2074,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         void* bits = nullptr;
         HBITMAP hbm = CreateDIBSection(memDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
         if (!hbm || !bits) { if (hbm) DeleteObject(hbm); return false; }
-        outOld = SelectObject(memDc, hbm); outHbm = hbm; outPix = (uint32_t*)bits;
+        outPrev = SelectObject(memDc, hbm); outHbm = hbm; outPix = (uint32_t*)bits;
         ds.winW = w; ds.winH = h; ds.pixels = outPix;
         return true;
     };
@@ -1805,6 +2083,8 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     if (!createSurface(winW, winH, hbm, pixels, oldBm)) {
         DeleteDC(memDc);
         UnregisterClassW(kClassName, hInst);
+        if (g_uia) { g_uia->Release(); g_uia = nullptr; }
+        if (coInited) CoUninitialize();
         return 0;
     }
 
@@ -1813,12 +2093,13 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     if (!hwnd) {
         SelectObject(memDc, oldBm); DeleteObject(hbm); DeleteDC(memDc);
         UnregisterClassW(kClassName, hInst);
+        if (g_uia) { g_uia->Release(); g_uia = nullptr; }
+        if (coInited) CoUninitialize();
         return 0;
     }
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)&ds);
 
-    // Scroll wheel via Raw Input: messages are posted, so the renderer never delays system-wide mouse input.
-    RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_INPUTSINK, hwnd };  // generic desktop page, mouse
+    RAWINPUTDEVICE rid = { 0x01, 0x02, RIDEV_INPUTSINK, hwnd };
     const bool wheelRegistered = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
     if (!wheelRegistered) Wh_Log(L"RegisterRawInputDevices failed; scroll reactions disabled");
 
@@ -1826,7 +2107,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
     POINT cur = {}; GetCursorPos(&cur); POINT prevCur = cur;
 
-    int anchorY = GetTaskbarAnchorY(rcWork, winH, scale);
+    int anchorY = GetTaskbarAnchorY(rcWork, (int)(kBaseH * scale + 0.5f), scale);
     int posX = PickSpawnX(rcWork, winW, cur, scale), posY = anchorY;
     float fPosX = (float)posX, fPosY = (float)posY, velX = 0.0f, velY = 0.0f;
     int prevDragPosX = posX, prevDragPosY = posY;
@@ -1845,6 +2126,14 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     bool doubleBlinkQueued = false;
     float appPollTimer = 0.0f;
     AppMood appMood = AppMood::Default;
+    HWND fgNow = nullptr;
+    HWND talkFg = nullptr;
+    bool passwordFocused = false;
+    float smoothCover = 0.0f;
+
+    float talkBurstTimer = RandRange(2.0f, 4.0f), talkActiveTimer = 0.0f, talkFlap = 0.0f, talkBob = 0.0f;
+    int chatLetter = 0;
+    float chatLetterTimer = 0.0f;
 
     float idleTimer = 0.0f, sleepAmt = 0.0f, sleepZPhase = 0.0f, wakeTimer = 0.0f;
     float welcomeWaveTimer = 0.0f, welcomeWavePhase = 0.0f;
@@ -1868,7 +2157,15 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     float smoothSpinAlpha = 0.0f, smoothBlush = 0.42f;
 
     float sqX = 1.0f, sqY = 1.0f, svX = 0.0f, svY = 0.0f;
+    float pendAngle = 0.0f, pendOmega = 0.0f, neckStretch = 0.0f, pendPrevVX = 0.0f, pendPrevVY = 0.0f;
+    float pendAx = 0.0f, pendAy = 0.0f;
+    float jelly = 0.0f, jellyVel = 0.0f;
+    SpinPlan fallPlan = {};
+    float fallClock = 0.0f;
+    bool needFallPlan = false;
     float dragAmt = 0.0f;
+    float wallSquish = 0.0f;   // 1 = just hit a side wall, fades out over a moment
+    float calmTimer = 0.0f;    // after landing he ignores the cursor for a second
     Particle parts[kParticleCount] = {};
     float sparkleTimer = RandRange(0.6f, 1.4f);
     float yawnTimer = RandRange(20.0f, 40.0f), yawnTime = 0.0f;
@@ -1883,7 +2180,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
     unsigned renderFrame = 0;
 
     for (;;) {
-        // Wake at the next frame deadline, or earlier when input arrives.
         const double nowMs = NowMs();
         const DWORD waitMs = nowMs >= nextFrameMs ? 0 : (DWORD)(nextFrameMs - nowMs + 0.999);
         if (MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, waitMs, QS_ALLINPUT) == WAIT_OBJECT_0) break;
@@ -1894,24 +2190,21 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             TranslateMessage(&msg); DispatchMessageW(&msg);
         }
 
-        // Woken by input before the frame is due: the messages were handled, no frame yet.
         if (NowMs() < nextFrameMs) continue;
         nextFrameMs = NowMs() + ((phase == Phase::Dormant && !curCfg.previewMode) ? 80.0 : 18.0);
 
         curCfg = SnapshotConfig();
 
-        // Follow the scale setting and the taskbar monitor's DPI. The new surface is created first;
-        // the old one is released only after the new one exists, so a failure keeps the old size.
         {
             const float liveDpiScale = GetTaskbarDpiScale();
             const float liveScale = liveDpiScale * ((float)curCfg.scalePercent / 100.0f);
-            const int liveW = (int)(kBaseW * liveScale + 0.5f), liveH = (int)(kBaseH * liveScale + 0.5f);
+            const int liveW = (int)(kWinBaseW * liveScale + 0.5f), liveH = (int)(kWinBaseH * liveScale + 0.5f);
             if (liveW == winW && liveH == winH) {
                 scale = liveScale; dpiScale = liveDpiScale;
             } else {
                 HBITMAP newHbm = nullptr; uint32_t* newPixels = nullptr; HGDIOBJ prevBm = nullptr;
                 if (createSurface(liveW, liveH, newHbm, newPixels, prevBm)) {
-                    DeleteObject(hbm);  // deselected now: createSurface selected the new bitmap
+                    if (prevBm) DeleteObject(prevBm);
                     hbm = newHbm; pixels = newPixels;
                     winW = liveW; winH = liveH;
                     scale = liveScale; dpiScale = liveDpiScale;
@@ -1926,12 +2219,18 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 
         appPollTimer -= dt;
         if (appPollTimer <= 0.0f) {
-            appMood = DetectForegroundAppMood();
+            appMood = DetectForegroundAppMood(fgNow);
+            passwordFocused = IsPasswordFieldFocused();
+            if (fgNow != talkFg) {
+                talkFg = fgNow;
+                talkActiveTimer = 0.0f;
+                talkBurstTimer = RandRange(2.0f, 4.0f);
+            }
             appPollTimer = 0.2f;
         }
 
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
-        anchorY = GetTaskbarAnchorY(rcWork, winH, scale);
+        anchorY = GetTaskbarAnchorY(rcWork, (int)(kBaseH * scale + 0.5f), scale);
         bool fullScreen = !curCfg.previewMode && phase != Phase::Dragging && phase != Phase::Falling && IsFullscreenForeground(rcWork);
 
         const bool netflixPopcornActive = (appMood == AppMood::Netflix && !fullScreen && !curCfg.previewMode);
@@ -1986,6 +2285,8 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             svX += ((1.0f - sqX) * k - svX * damp) * dt; sqX += svX * dt;
             svY += ((1.0f - sqY) * k - svY * damp) * dt; sqY += svY * dt;
             sqX = Clamp(sqX, 0.65f, 1.35f); sqY = Clamp(sqY, 0.65f, 1.35f);
+            wallSquish = fmaxf(0.0f, wallSquish - dt * 3.0f);
+            calmTimer = fmaxf(0.0f, calmTimer - dt);
         }
 
         if (ds.dragStartRequest) {
@@ -2000,41 +2301,50 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             ds.dragReleaseRequest = false;
             ds.dragging = false;
             fPosX = (float)posX; fPosY = (float)posY;
-            const float moveSpeed = sqrtf(velX * velX + velY * velY);
 
-            if (moveSpeed > 35.0f) {
-                const float speedRatio = Clamp((moveSpeed - 35.0f) / 520.0f, 0.0f, 1.0f);
-                const float dirX = velX / moveSpeed;
-                const float dirY = velY / moveSpeed;
-                const float launchSpeed = Lerp(160.0f, 640.0f, speedRatio);
+            // Keep the swing sane however much he was spun: the angle is wrapped so he always turns
+            // back upright the short way, and the spin rate used for the kick and the turn is limited.
+            pendAngle = WrapTurn(pendAngle);
+            pendOmega = Clamp(pendOmega, -5.0f, 5.0f);
 
-                velX = Clamp(dirX * launchSpeed, -780.0f, 780.0f);
-                velY = Clamp(dirY * launchSpeed, -620.0f, 420.0f);
-                bounces = 0;
+            // Throw: keep the cursor's velocity (its exact direction and speed) plus the swing's
+            // centrifugal kick. Fast releases fly along the cursor's direction; slow ones just drop.
+            velX = Clamp(velX + 36.0f * scale * pendOmega * cosf(pendAngle), -1400.0f, 1400.0f);
+            velY = Clamp(velY - 36.0f * scale * pendOmega * sinf(pendAngle), -1400.0f, 1400.0f);
+            const float throwSpeed = sqrtf(velX * velX + velY * velY);
+            bounces = 0;
+
+            if (throwSpeed > 35.0f) {
+                // Launched: flies, falls with gravity, turns upright, and squishes once on landing.
                 phase = Phase::Falling; phaseTime = 0.0f;
-
-                const float stretch = Lerp(0.08f, 0.22f, speedRatio);
-                sqX = 1.0f - stretch * 0.65f + fabsf(dirX) * 0.04f;
-                sqY = 1.0f + stretch;
+                needFallPlan = true;
+                const float speedRatio = Clamp((throwSpeed - 35.0f) / 900.0f, 0.0f, 1.0f);
+                sqX = 1.0f - 0.10f * speedRatio;
+                sqY = 1.0f + 0.14f * speedRatio;
                 if (curCfg.sparkles) SpawnParticle(parts, 3 + (int)(speedRatio * 5.0f), kCxBase, bodyY + 12.0f, 55.0f + speedRatio * 65.0f);
-            } else if (fPosY >= (float)anchorY - 40.0f * scale) {
-                fPosY = (float)anchorY; posY = anchorY;
-                velX = 0.0f; velY = 0.0f;
-                sqX = 1.14f; sqY = 0.86f;
-                phase = Phase::Active; phaseTime = 0.0f; bounces = 0;
-                if (curCfg.sparkles) SpawnParticle(parts, 3, kCxBase, kYFull + 24.0f, 48.0f);
             } else {
-                velX = 0.0f; velY = 0.0f;
-                bounces = 0;
-                phase = Phase::Falling; phaseTime = 0.0f;
+                // Gentle release: straight drop, no sideways movement.
+                velX = 0.0f;
+                velY = Clamp(velY, 0.0f, 420.0f);
+                if (fPosY >= (float)anchorY - 40.0f * scale) {
+                    // Released at the taskbar: settle straight onto it.
+                    fPosY = (float)anchorY; posY = anchorY;
+                    velY = 0.0f;
+                    sqX = 1.14f; sqY = 0.86f;
+                    phase = Phase::Active; phaseTime = 0.0f;
+                    calmTimer = 1.0f;
+                    if (curCfg.sparkles) SpawnParticle(parts, 3, kCxBase, kYFull + 24.0f, 48.0f);
+                } else {
+                    phase = Phase::Falling; phaseTime = 0.0f;
+                    needFallPlan = true;
+                }
             }
         }
 
-        const LONG wDelta = g_wheelDelta;
-        g_wheelDelta = 0;
+        const LONG wDelta = InterlockedExchange(&g_wheelDelta, 0);
         if (wDelta != 0) {
             if (idleTimer >= 300.0f) {
-                welcomeWaveTimer = 1.65f;
+                welcomeWaveTimer = 2.6f;
                 welcomeWavePhase = 0.0f;
             }
             idleTimer = 0.0f;
@@ -2069,7 +2379,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         }
         if (typedNow) {
             if (idleTimer >= 300.0f) {
-                welcomeWaveTimer = 1.65f;
+                welcomeWaveTimer = 2.6f;
                 welcomeWavePhase = 0.0f;
             }
             idleTimer = 0.0f;
@@ -2095,7 +2405,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         bool moved = abs(cur.x - prevCur.x) > 1 || abs(cur.y - prevCur.y) > 1;
         if (moved) {
             if (idleTimer >= 300.0f) {
-                welcomeWaveTimer = 1.65f;
+                welcomeWaveTimer = 2.6f;
                 welcomeWavePhase = 0.0f;
             }
             if (sleepAmt > 0.45f) wakeTimer = 0.65f;
@@ -2151,7 +2461,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         if (spinEnergy >= 3.1f && phase == Phase::Active && dizzyTimer <= 0.0f) { dizzyTimer = 2.5f; spinEnergy = 0.0f; }
         prevCur = cur;
 
-        // "Left" means the primary button, so swapped mouse buttons give the same reactions.
         const bool buttonsSwapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
         bool lDown = (GetAsyncKeyState(buttonsSwapped ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
         bool rDown = (GetAsyncKeyState(buttonsSwapped ? VK_LBUTTON : VK_RBUTTON) & 0x8000) != 0;
@@ -2237,6 +2546,38 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         }
         if (yawnTime > 0.0f) yawnTime = fmaxf(0.0f, yawnTime - dt);
 
+        if (appMood == AppMood::Chat && !fullScreen && !curCfg.previewMode) {
+            chatLetterTimer += dt;
+            if (chatLetterTimer >= 0.6f) {
+                chatLetterTimer = 0.0f;
+                chatLetter = (chatLetter + 1) % 26;
+            }
+        } else {
+            chatLetterTimer = 0.0f;
+            chatLetter = 0;
+        }
+
+        {
+            const bool talkMood = (appMood == AppMood::Web) && !curCfg.previewMode && !fullScreen;
+            const bool canTalk = talkMood && phase == Phase::Active && sleepAmt < 0.3f && dizzyTimer <= 0.0f && !netflixPopcornActive;
+            if (canTalk) {
+                talkBurstTimer -= dt;
+                if (talkActiveTimer <= 0.0f && talkBurstTimer <= 0.0f) {
+                    talkActiveTimer = RandRange(1.0f, 1.6f);
+                    talkBurstTimer = RandRange(10.0f, 16.0f);
+                }
+                if (talkActiveTimer > 0.0f) {
+                    talkActiveTimer -= dt;
+                    talkFlap += dt;
+                }
+            } else {
+                talkActiveTimer = 0.0f;
+            }
+        }
+        const bool talkingNow = talkActiveTimer > 0.0f;
+        const bool talkOpenNow = talkingNow && fmodf(talkFlap * 5.0f, 1.0f) < 0.5f;
+        talkBob = talkingNow ? -fabsf(sinf(talkFlap * 5.0f * kPi)) * 1.6f : 0.0f;
+
         for (int i = 0; i < kParticleCount; ++i) {
             Particle& q = parts[i];
             if (!q.alive) continue;
@@ -2253,14 +2594,16 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         }
 
         float headCenterScreenX = (float)posX + kCxBase * scale;
-        float headCenterScreenY = (float)posY + bodyY * scale;
-        float distCur = sqrtf(((float)cur.x - headCenterScreenX) * ((float)cur.x - headCenterScreenX) + ((float)cur.y - headCenterScreenY) * ((float)cur.y - headCenterScreenY));
+        float distCur = sqrtf(((float)cur.x - headCenterScreenX) * ((float)cur.x - headCenterScreenX) +
+                              ((float)cur.y - ((float)posY + bodyY * scale)) * ((float)cur.y - ((float)posY + bodyY * scale)));
+
         float catchRadius = 92.0f * scale;
         float jitterX = 0.0f;
         float launchWiggle = 0.0f;
-        bool wantAlert = false, wantSuspicious = false;
+        float neckTarget = 0.0f;
+        bool wantAlert = false;
         float freqMul = (curCfg.freqMode == 0) ? 2.2f : ((curCfg.freqMode == 2) ? 0.35f : 1.0f);
-        const bool canCursorPanic = (!netflixPopcornActive && curCfg.panicOnCursor && petAmt < 0.05f && hoverPeekTimer < 0.1f);
+        const bool canCursorPanic = (!netflixPopcornActive && curCfg.panicOnCursor && petAmt < 0.05f && hoverPeekTimer < 0.1f && calmTimer <= 0.0f);
 
         if (curCfg.previewMode && phase != Phase::Dragging && phase != Phase::Falling) {
             posX = rcWork.right - winW - (int)(18.0f * dpiScale);
@@ -2276,25 +2619,35 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             previewPresetOffset = 0; previewCycleTimer = 0.0f;
             switch (phase) {
                 case Phase::Dragging: {
-                    posX = Clamp((int)ds.curPos.x, rcWork.left, rcWork.right - winW);
-                    posY = Clamp((int)ds.curPos.y, rcWork.top, anchorY);
+                    // Limits are on the visible body: 41 px left and 115 px right of the origin, and
+                    // 68 px above it at the top, so he touches the screen edges exactly.
+                    posX = Clamp((int)lroundf((float)cur.x - kCxBase * scale),
+                                 rcWork.left - (int)(41.0f * scale), rcWork.right - (int)(115.0f * scale));
+                    posY = Clamp((int)lroundf((float)cur.y - (kYCarry + 12.0f - 35.0f * (1.0f + jelly) * (1.0f + neckStretch)) * scale),
+                                 rcWork.top - (int)(68.0f * scale), anchorY);
 
                     const float rawVX = (float)(posX - prevDragPosX) / dt;
                     const float rawVY = (float)(posY - prevDragPosY) / dt;
                     velX = Lerp(velX, Clamp(rawVX, -1400.0f, 1400.0f), 0.55f);
                     velY = Lerp(velY, Clamp(rawVY, -1400.0f, 1400.0f), 0.55f);
+                    neckTarget = Clamp(fabsf(velY) * 0.00022f + fabsf(velX) * 0.00006f, 0.0f, 0.2f);
                     prevDragPosX = posX; prevDragPosY = posY;
                     fPosX = (float)posX; fPosY = (float)posY;
 
-                    bodyY = kYCarry + sinf(totalTime * 6.5f) * 0.85f;
+                    bodyY = kYCarry;
                     gripY = kHandCarry + sinf(totalTime * 6.5f) * 0.65f;
                     wantAlert = false;
 
                     const float speedX = fminf(fabsf(velX) * 0.00020f, 0.14f);
                     const float speedY = fminf(fabsf(velY) * 0.00014f, 0.10f);
                     const float jig = sinf(totalTime * 11.5f) * 0.03f;
-                    const float tX = 1.0f + speedX + jig - speedY * 0.45f;
-                    const float tY = 1.0f - speedX * 0.45f + speedY - jig * 0.45f;
+                    // Pushing the cursor past a side of the screen squashes him against it.
+                    const float rawX = (float)cur.x - kCxBase * scale;
+                    if (rawX < (float)rcWork.left - 41.0f * scale || rawX > (float)rcWork.right - 115.0f * scale)
+                        wallSquish = 1.0f;
+                    const float side = 0.30f * wallSquish;
+                    const float tX = (1.0f + speedX + jig - speedY * 0.45f) * (1.0f - side);
+                    const float tY = (1.0f - speedX * 0.45f + speedY - jig * 0.45f) * (1.0f + side);
                     const float ease = Clamp(dt * 14.0f, 0.0f, 1.0f);
                     sqX = Lerp(sqX, tX, ease);
                     sqY = Lerp(sqY, tY, ease);
@@ -2304,24 +2657,27 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                 case Phase::Falling: {
                     velY += 920.0f * dt;
                     if (velY > 560.0f) velY = 560.0f;
-                    const float airX = powf(0.985f, dt * 60.0f);
+                    // Light air drag only: a sideways launch keeps its momentum through the fall.
+                    const float airX = powf(0.998f, dt * 60.0f);
                     velX *= airX;
+                    // In the last stretch above the taskbar, sideways speed bleeds off completely so
+                    // he lands perfectly straight.
+                    const float heightAbove = (float)anchorY - fPosY;
+                    if (heightAbove < 90.0f * scale) velX *= powf(0.001f, dt);
+                    if (heightAbove < 40.0f * scale) velX = 0.0f;
 
                     fPosX += velX * dt;
                     fPosY += velY * dt;
 
-                    const float leftX = (float)rcWork.left, rightX = (float)(rcWork.right - winW);
-                    if (fPosX < leftX) {
-                        fPosX = leftX; velX = fabsf(velX) * 0.65f;
-                        sqX = 0.88f; sqY = 1.12f;
-                        if (curCfg.sparkles) SpawnParticle(parts, 2, kCxBase - 26.0f, bodyY, 45.0f);
-                    }
-                    if (fPosX > rightX) {
-                        fPosX = rightX; velX = -fabsf(velX) * 0.65f;
-                        sqX = 0.88f; sqY = 1.12f;
-                        if (curCfg.sparkles) SpawnParticle(parts, 2, kCxBase + 26.0f, bodyY, 45.0f);
-                    }
-                    if (fPosY < (float)rcWork.top) { fPosY = (float)rcWork.top; velY = 0.0f; }
+                    // Walls and ceiling stop the throw (no bounce).
+                    // Bounce off the body's edges and the ceiling, squashing on impact.
+                    // A bounce changes the remaining fall time, so the turn is replanned from the current spin.
+                    const float leftX = (float)rcWork.left - 41.0f * scale;
+                    const float rightX = (float)rcWork.right - 115.0f * scale;
+                    if (fPosX < leftX) { fPosX = leftX; velX = fabsf(velX) * 0.6f; wallSquish = 1.0f; needFallPlan = true; }
+                    if (fPosX > rightX) { fPosX = rightX; velX = -fabsf(velX) * 0.6f; wallSquish = 1.0f; needFallPlan = true; }
+                    const float ceilingY = (float)rcWork.top - 68.0f * scale;
+                    if (fPosY < ceilingY) { fPosY = ceilingY; velY = fabsf(velY) * 0.5f; wallSquish = 1.0f; needFallPlan = true; }
 
                     posX = (int)(fPosX + 0.5f);
                     posY = (int)(fPosY + 0.5f);
@@ -2329,6 +2685,9 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     const float stretch = Clamp(fabsf(velY) * 0.00028f, 0.0f, 0.14f);
                     sqY = 1.0f + stretch;
                     sqX = 1.0f - stretch * 0.55f;
+                    // Squash from a wall or ceiling hit, fading out.
+                    sqX *= 1.0f - 0.30f * wallSquish;
+                    sqY *= 1.0f + 0.30f * wallSquish;
                     svX = 0.0f; svY = 0.0f;
 
                     bodyY = Lerp(bodyY, kYFull, Clamp(dt * 8.0f, 0.0f, 1.0f));
@@ -2336,20 +2695,14 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 
                     const float floorY = (float)anchorY;
                     if (fPosY >= floorY) {
+                        // Land, squish once, and stop.
                         fPosY = floorY; posY = (int)floorY;
-                        if (velY > 210.0f && bounces < 1) {
-                            velY = -velY * 0.28f;
-                            velX *= 0.78f;
-                            ++bounces;
-                            sqX = 1.18f; sqY = 0.82f;
-                            if (curCfg.sparkles) SpawnParticle(parts, 4, kCxBase, kYFull + 24.0f, 52.0f);
-                        } else {
-                            velY = 0.0f;
-                            velX = 0.0f;
-                            sqX = 1.14f; sqY = 0.86f;
-                            phase = Phase::Active; phaseTime = 0.0f; bounces = 0;
-                            if (curCfg.sparkles) SpawnParticle(parts, 3, kCxBase, kYFull + 24.0f, 46.0f);
-                        }
+                        velY = 0.0f; velX = 0.0f;
+                        fallPlan.active = false;   // landed: he is upright
+                        calmTimer = 1.0f;          // a second of calm after landing
+                        sqX = 1.22f; sqY = 0.78f;
+                        phase = Phase::Active; phaseTime = 0.0f; bounces = 0;
+                        if (curCfg.sparkles) SpawnParticle(parts, 3, kCxBase, kYFull + 24.0f, 46.0f);
                     }
                     break;
                 }
@@ -2447,13 +2800,12 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     const float peekLift = -hoverPeekTimer * 4.5f;
                     const float musicBob = (appMood == AppMood::Music) ? -fabsf(sinf(totalTime * 5.2f)) * 3.2f : 0.0f;
                     const float munchBob = -popcornMunch * 2.2f;
-                    bodyY = kYFull + sleepAmt * 5.0f + breath + hop + wakeHop + dizzyBob + loveHop + boostPop + ghostBob + petSquish + scrollBounce + typeBob + entBounce + peekLift + musicBob + munchBob;
+                    bodyY = kYFull + sleepAmt * 5.0f + breath + hop + wakeHop + dizzyBob + loveHop + boostPop + ghostBob + petSquish + scrollBounce + typeBob + entBounce + peekLift + musicBob + munchBob + talkBob;
 
                     if (dizzyTimer > 0.0f) jitterX = sinf(totalTime * 16.0f) * 2.6f;
                     else if (petAmt > 0.05f) jitterX = sinf(totalTime * 10.0f) * petAmt * 1.6f;
                     else if (appMood == AppMood::Music) jitterX = sinf(totalTime * 5.2f) * 2.1f;
 
-                    wantSuspicious = IsNearCloseCorner(cur, scale) && sleepAmt < 0.3f && dizzyTimer <= 0.0f && petAmt < 0.1f;
                     if (canCursorPanic && distCur < catchRadius) {
                         phase = Phase::Alerted;
                         phaseTime = 0.0f;
@@ -2534,7 +2886,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         float tgtSpinAlpha = (dizzyTimer > 0.0f) ? 1.0f : 0.0f;
         float tgtBlush = Clamp(pal.baseBlush + Clamp(lClickBurst + rClickBurst, 0.0f, 1.0f) * 0.25f + petAmt * 0.55f + enterHop * 0.3f + popcornAmt * 0.25f + ((welcomeWaveTimer > 0.0f) ? 0.35f : 0.0f), 0.0f, 1.0f);
         float happySquint = fmaxf(fmaxf(Clamp(lClickBurst, 0.0f, 1.0f), dragAmt), fmaxf(petAmt, fmaxf(enterHop * 0.8f, (welcomeWaveTimer > 0.0f) ? 0.75f : 0.0f)));
-        float winkEye[2] = { 0.0f, (rClickBurst > 0.15f) ? Clamp(rClickBurst, 0.0f, 1.0f) : 0.0f };
         int mouthMode = 0;
 
         if (phase == Phase::Dragging || phase == Phase::Falling) {
@@ -2560,13 +2911,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             tgtArchAngle[0] = -0.55f;
             tgtArchAngle[1] = 0.45f;
             tgtBlush = 0.98f; mouthMode = 5;
-        } else if (wantSuspicious) {
-            tgtTopLid[0] = tgtTopLid[1] = 0.28f;
-            tgtBotLid[0] = tgtBotLid[1] = 0.26f;
-            tgtLidTilt[0] = tgtLidTilt[1] = 0.22f;
-            tgtArchLift[0] = tgtArchLift[1] = -0.45f;
-            tgtArchAngle[0] = tgtArchAngle[1] = 0.85f;
-            mouthMode = 3;
         } else if (curiousTimer > 0.0f) {
             tgtArchLift[0] = 0.92f;
             tgtArchAngle[0] = -0.25f;
@@ -2600,10 +2944,25 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             mouthMode = (sleepAmt > 0.48f) ? 4 : 0;
         }
 
+        if (talkingNow && mouthMode == 0) mouthMode = talkOpenNow ? 1 : 0;
+
+        const bool coverWanted = passwordFocused && phase == Phase::Active && !curCfg.previewMode;
+        if (coverWanted) {
+            tgtTopLid[0] = tgtTopLid[1] = 1.0f;
+            tgtBotLid[0] = tgtBotLid[1] = 0.0f;
+            tgtLidTilt[0] = tgtLidTilt[1] = 0.0f;
+            tgtArchLift[0] = tgtArchLift[1] = 0.1f;
+            tgtArchAngle[0] = tgtArchAngle[1] = 0.0f;
+            tgtBlush = fmaxf(tgtBlush, 0.6f);
+            mouthMode = 2;
+        }
+        smoothCover = Lerp(smoothCover, coverWanted ? 1.0f : 0.0f, Clamp(dt * 10.0f, 0.0f, 1.0f));
+
         float tgtShiftX = Clamp(((float)cur.x - headCenterScreenX) / (260.0f * scale), -1.0f, 1.0f) * 3.0f + Clamp(velX * 0.008f, -2.5f, 2.5f);
         if (phase == Phase::LowPause) tgtShiftX = glanceTarget * 2.4f;
         else if (sleepAmt > 0.5f) tgtShiftX = 0.0f;
         tgtShiftX += launchWiggle;
+        if (coverWanted) tgtShiftX = -2.6f;
         float tgtSway = sinf(totalTime * 2.3f) * 0.25f + tgtShiftX * 0.16f
                       + Clamp(velY * 0.003f, -0.6f, 0.6f)
                       + Clamp(velX * 0.002f, -1.1f, 1.1f)
@@ -2630,6 +2989,7 @@ static DWORD WINAPI WorkerProc(LPVOID) {
                     ly = (dy / d) * maxTravel * amt;
                 }
             }
+            if (smoothCover > 0.5f) { lx = -maxTravel; ly = 0.0f; }
             smoothLookX[i] = Lerp(smoothLookX[i], lx, Clamp(dt * 16.0f, 0.0f, 1.0f));
             smoothLookY[i] = Lerp(smoothLookY[i], ly, Clamp(dt * 16.0f, 0.0f, 1.0f));
             smoothTopLid[i] = Lerp(smoothTopLid[i], tgtTopLid[i], Clamp(dt * 24.0f, 0.0f, 1.0f));
@@ -2641,12 +3001,71 @@ static DWORD WINAPI WorkerProc(LPVOID) {
 
         FrameState st = {};
         st.bodyY = bodyY;
+        {
+            const float pendLen = 36.0f * scale;
+            const float gPx = 920.0f;
+
+            if (phase == Phase::Dragging) {
+                // Held by the cursor: hangs like a pendulum and swings.
+                fallPlan.active = false;
+                needFallPlan = false;
+                const float rawAx = Clamp((velX - pendPrevVX) / dt, -6000.0f, 6000.0f);
+                const float rawAy = Clamp((velY - pendPrevVY) / dt, -6000.0f, 6000.0f);
+                pendPrevVX = velX; pendPrevVY = velY;
+                pendAx += (rawAx - pendAx) * 0.2f;
+                pendAy += (rawAy - pendAy) * 0.2f;
+                const float pivotAx = pendAx, pivotAy = pendAy;
+
+                const float sA = sinf(pendAngle), cA = cosf(pendAngle);
+                const float angAcc = (-gPx * sA - (pivotAx * cA - pivotAy * sA)) / pendLen - 0.6f * pendOmega;
+                pendOmega = Clamp(pendOmega + angAcc * dt, -40.0f, 40.0f);
+                pendAngle += pendOmega * dt;
+
+                const float jellyT = Clamp(pendOmega * pendOmega * pendLen * 0.0001f + (fabsf(pivotAx) + fabsf(pivotAy)) * 0.00003f, 0.0f, 0.3f);
+                jellyVel += (150.0f * (jellyT - jelly) - 6.0f * jellyVel) * dt;
+                jelly = Clamp(jelly + jellyVel * dt, -0.1f, 0.5f);
+            } else {
+                pendAx = 0.0f; pendAy = 0.0f;
+                pendPrevVX = velX; pendPrevVY = velY;
+                jellyVel = 0.0f;
+                jelly = Lerp(jelly, 0.0f, Clamp(dt * 10.0f, 0.0f, 1.0f));
+                if (phase == Phase::Falling) {
+                    // Plan the whole turn once at release (and again after each bounce), then follow it.
+                    if (needFallPlan) {
+                        fallPlan = PlanUprightTurn(pendAngle, pendOmega, PredictFallTime(fPosY, velY, (float)anchorY));
+                        fallClock = 0.0f;
+                        needFallPlan = false;
+                    }
+                    if (fallPlan.active) {
+                        fallClock += dt;
+                        if (fallClock < fallPlan.T) {
+                            EvalSpinPlan(fallPlan, fallClock, pendAngle, pendOmega);
+                        } else {
+                            pendAngle = WrapTurn(fallPlan.endAngle);
+                            pendOmega = 0.0f;
+                            fallPlan.active = false;
+                        }
+                    } else {
+                        pendAngle = Lerp(WrapTurn(pendAngle), 0.0f, Clamp(dt * 10.0f, 0.0f, 1.0f));
+                        pendOmega = 0.0f;
+                    }
+                } else {
+                    // Landed or standing: settle upright the short way, never unwinding whole turns.
+                    pendAngle = Lerp(WrapTurn(pendAngle), 0.0f, Clamp(dt * 10.0f, 0.0f, 1.0f));
+                    pendOmega = 0.0f;
+                }
+            }
+        }
+        neckStretch += (neckTarget - neckStretch) * Clamp(dt * (ds.dragging ? 9.0f : 4.0f), 0.0f, 1.0f);
+
         st.gripY = gripY;
+        st.swingAngle = -pendAngle;
+        st.neckStretch = neckStretch;
+        st.jelly = jelly;
         st.jitterX = jitterX;
         st.shiftX = smoothShiftX;
         st.hatSway = smoothHatSway;
         st.orbRadius = smoothOrbR; st.dotRadius = smoothDotR; st.happySquint = happySquint;
-        st.winkEye[0] = winkEye[0]; st.winkEye[1] = winkEye[1];
         st.spinAlpha = smoothSpinAlpha; st.spinPhase = spinPhase; st.blushAlpha = smoothBlush;
         st.sleepZAlpha = (phase == Phase::Active) ? Clamp((sleepAmt - 0.55f) / 0.4f, 0.0f, 1.0f) : 0.0f;
         st.sleepZPhase = sleepZPhase;
@@ -2671,9 +3090,11 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         st.popcornPieceProg = popcornCarryAmt;
         st.popcornLeftGrab = popcornReachAmt;
         st.popcornPieceHeld = popcornHoldAmt;
-        st.waveRightAmt = (welcomeWaveTimer > 0.0f) ? sinf(Clamp(welcomeWaveTimer / 1.65f, 0.0f, 1.0f) * kPi) : 0.0f;
+        st.waveRightAmt = (welcomeWaveTimer > 0.0f) ? sinf(Clamp(welcomeWaveTimer / 2.6f, 0.0f, 1.0f) * kPi) : 0.0f;
         st.waveRightPhase = welcomeWavePhase;
+        st.coverAmt = smoothCover;
         st.mouthMode = mouthMode;
+        st.chatLetter = chatLetter;
         st.presetId = activePreset;
         st.appMood = appMood;
         st.hat = curCfg.hat;
@@ -2688,7 +3109,6 @@ static DWORD WINAPI WorkerProc(LPVOID) {
         }
         for (int i = 0; i < kParticleCount; ++i) st.parts[i] = parts[i];
 
-        // Asleep and parked: render every other frame. The layered window keeps the last frame.
         ++renderFrame;
         const bool skipRender = (phase == Phase::Active && sleepAmt > 0.5f && !curCfg.previewMode &&
                                  shown && (renderFrame & 1u) != 0u);
@@ -2696,17 +3116,21 @@ static DWORD WINAPI WorkerProc(LPVOID) {
             RenderSurface(pixels, winW, winH, scale, st);
             if (curCfg.previewMode) DrawPreviewBadge(memDc, pixels, winW, winH, scale, pal, activePreset);
 
-            POINT ptDst = { posX, posY }; SIZE szWin = { winW, winH }; POINT ptSrc = { 0, 0 };
+            const int padXPx = (int)lroundf(kPadX * scale);
+            const int padTopPx = (int)lroundf(kPadTop * scale);
+            POINT ptDst = { posX - padXPx, posY - padTopPx }; SIZE szWin = { winW, winH }; POINT ptSrc = { 0, 0 };
             BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
             UpdateLayeredWindow(hwnd, nullptr, &ptDst, &szWin, memDc, &ptSrc, 0, &bf, ULW_ALPHA);
         }
 
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        bool tuckedBehindTray = (phase != Phase::Dragging && !curCfg.previewMode && tray != nullptr);
+        bool tuckedBehindTray = (tray != nullptr && !curCfg.previewMode);
         HWND insertAfter = tuckedBehindTray ? tray : HWND_TOPMOST;
 
         if (!shown) {
-            SetWindowPos(hwnd, insertAfter, posX, posY, winW, winH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            const int padXPx = (int)lroundf(kPadX * scale);
+            const int padTopPx = (int)lroundf(kPadTop * scale);
+            SetWindowPos(hwnd, insertAfter, posX - padXPx, posY - padTopPx, winW, winH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             shown = true; topmostTick = 0.0f;
         } else {
             topmostTick += dt;
@@ -2728,6 +3152,8 @@ cleanup:
     DeleteObject(hbm);
     DeleteDC(memDc);
     UnregisterClassW(kClassName, hInst);
+    if (g_uia) { g_uia->Release(); g_uia = nullptr; }
+    if (coInited) CoUninitialize();
     return 0;
 }
 
@@ -2757,7 +3183,6 @@ BOOL WhTool_ModInit() {
 
 void WhTool_ModUninit() {
     if (g_stopEvent) SetEvent(g_stopEvent);
-    // No timeout: the worker is still using this module's code and data until it finishes its cleanup.
     if (g_thread) {
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
@@ -2771,15 +3196,6 @@ void WhTool_ModUninit() {
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-//
-// The mod will load and run in a dedicated windhawk.exe process.
-//
-// Paste the code below as part of the mod code, and use these callbacks:
-// * WhTool_ModInit
-// * WhTool_ModSettingsChanged
-// * WhTool_ModUninit
-//
-// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
