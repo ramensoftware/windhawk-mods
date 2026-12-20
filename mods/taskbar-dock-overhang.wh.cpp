@@ -560,6 +560,7 @@ HMODULE ViewModule() {
     return h?h:GetModuleHandleW(L"ExplorerExtensions.dll");
 }
 bool Hook(HMODULE module) {
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK hooks[]={{
         {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerMoved(void *))"},
         &original,Moved},{
@@ -572,6 +573,7 @@ bool Hook(HMODULE module) {
     return WindhawkUtils::HookSymbols(module,hooks,ARRAYSIZE(hooks));
 }
 bool HookTray(HMODULE module) {
+    // SystemTray.dll
     WindhawkUtils::SYMBOL_HOOK hooks[]={{
         {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::IconView,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerEntered(void *))"},
         &iconEnteredOriginal,TrayInput<&iconEnteredOriginal>,true},{
