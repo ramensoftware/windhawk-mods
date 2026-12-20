@@ -2,7 +2,7 @@
 // @id              pebble-shell
 // @name            Pebble Shell
 // @description     Customize your Windows desktop with a top bar, floating or tiled windows, workspaces, app search, media controls and a notification center.
-// @version         1.8.3
+// @version         1.0
 // @author          moksha
 // @github          https://github.com/anlyetim
 // @license         GPL-3.0
@@ -20,23 +20,55 @@ Pebble Shell brings a customizable top bar, workspaces and a notification
 center to Windows. It includes its own window manager. Choose floating
 windows or automatic tiling in Settings.
 
+![Pebble Shell top bar with sample data](https://raw.githubusercontent.com/anlyetim/windhawk-mods/a630804b49b302235bcc52bef6299768ac7967b0/floating-bar.png)
+
+## How the pieces work together
+
+Unlike a standalone top bar or tiling manager, Pebble Shell uses one
+workspace model for the bar, app search, live previews and window placement.
+The notification center groups messages by app. Its cards share the shell's
+theme, Do Not Disturb switch and reply flow. The AI rings sit inside this
+bar and follow its layout and scale, independent of the Windows taskbar.
+
 ## Getting started
 
-- Disable earlier Winpulse shell and tiling mods before enabling Pebble Shell.
-  The new mod uses separate settings.
+- Disable Compact Notifications before enabling Pebble Shell. Both intercept
+  Windows banners and can show duplicate cards. Also disable other tiling
+  managers and any earlier local Winpulse shells to avoid competing shortcuts.
+- Changes made in Pebble Shell settings override the corresponding Windhawk
+  setting until you change that value in Windhawk.
 - Press Win to open the workspace overview and search for apps.
 - Open Settings to rearrange bar items, adjust panel scale or restore the
   Windows taskbar, which is hidden by default.
 - Allow desktop apps to access notifications in Windows privacy settings
   to populate the notification center.
 
+![Rearrange items in the bar layout editor](https://raw.githubusercontent.com/anlyetim/windhawk-mods/a630804b49b302235bcc52bef6299768ac7967b0/layout.png)
+
 ## AI usage
 
 Hover over a provider icon to see usage for the last five hours and week
 when available. A dash means that the provider has no data for that period.
 The indicators use local Codex session records and Claude usage history.
-For Antigravity, Pebble Shell runs the installed agy usage --json command.
-You can turn off AI usage indicators in Settings.
+When the indicators are enabled and Antigravity is installed, Pebble Shell
+automatically runs `agy usage --json` every five minutes. The CLI may contact
+its provider. Turn off AI usage indicators in Settings to stop these checks.
+
+## Privacy and controls
+
+- The clipboard history button enables an in-memory history of copied text
+  and images, which can include sensitive content. Turning it off clears
+  this history and stops collection. Images are limited to 16 MiB each and
+  the combined history payload to 48 MiB, including pins.
+- Notification cards use local images. The sidebar can optionally fetch
+  missing avatars from HTTPS URLs embedded in notifications. Any sending
+  app can specify a host, which can see your IP address and request time.
+  **Download remote notification avatars** is off by default in Windhawk.
+  Leave it off to prevent these requests.
+- Workspace and closing animations can keep screen captures of windows
+  in memory, including overlapping content. Both effects can be disabled.
+- Night light temporarily adjusts the display gamma ramps. Turn it off
+  to restore the calibration captured before the adjustment.
 
 ## Credits
 
@@ -315,6 +347,11 @@ Notifications placement by m417z. Licensed under GPL-3.0.
     $name: Show the app name
     $description: Adds the app's name before the sender, e.g. "Discord · Anna".
   $name: Avatars
+- remoteAvatars: false
+  $name: Download remote notification avatars
+  $name:tr: Uzak bildirim profil fotoğraflarını indir
+  $description: Allow HTTPS image requests to hosts specified by notifications when no local photo is available.
+  $description:tr: Yerel fotoğraf yoksa bildirimdeki sunucudan HTTPS ile görsel al.
 - animation:
   - enabled: true
     $name: Animate cards
@@ -399,15 +436,67 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   $description: Settings for single apps; they override the ones above. Add one entry per app.
 - monitors:
   - ""
-  $name: Monitörler
-  $description: Her monitör için soldan sağa bir satır ekleyin. İlk satıra 1,2,3 ve ikinci satıra 4,5,6 yazarsanız ilk üç alan solda, diğerleri sağda açılır. Aynı numara iki kez yazılırsa ilk kayıt kullanılır.
+  $name: Monitors
+  $name:tr: Monitörler
+  $description: Add one row per monitor from left to right. Enter 1,2,3 in the first row and 4,5,6 in the second to split workspaces between two monitors. The first assignment wins.
+  $description:tr: Her monitör için soldan sağa bir satır ekleyin. İlk satıra 1,2,3 ve ikinci satıra 4,5,6 yazarsanız ilk üç alan solda, diğerleri sağda açılır. Aynı numara iki kez yazılırsa ilk kayıt kullanılır.
 - shortcuts:
   - - combo: ""
-      $name: Kısayol
-      $description: Win+Q, Win+1 veya Win+Shift+1
+      $name: Shortcut
+      $name:tr: Kısayol
+      $description: Win+Q, Win+1 or Win+Shift+1
+      $description:tr: Win+Q, Win+1 veya Win+Shift+1
     - action: close
-      $name: Görev
+      $name: Action
+      $name:tr: Görev
       $options:
+      - close: Close window
+      - focus-workspace: Switch to numbered workspace
+      - move-to-workspace: Move window and follow to numbered workspace
+      - send-to-workspace: Send window to numbered workspace
+      - scratch-send: Send to scratchpad
+      - scratch-toggle: Toggle scratchpad
+      - scratch-restore: Restore from scratchpad
+      - toggle-floating: Toggle floating
+      - toggle-fullscreen: Toggle fullscreen
+      - terminal: Open terminal
+      - toggle-tiling: Toggle tiling
+      - toggle-minimized: Minimize or restore
+      - toggle-tiling-direction: Change split direction
+      - cycle-focus: Cycle between tiled and floating windows
+      - focus-left: Focus left
+      - focus-right: Focus right
+      - focus-up: Focus up
+      - focus-down: Focus down
+      - move-left: Move left
+      - move-right: Move right
+      - move-up: Move up
+      - move-down: Move down
+      - grow-width: Increase width
+      - shrink-width: Decrease width
+      - grow-height: Increase height
+      - shrink-height: Decrease height
+      - next-workspace: Next workspace
+      - prev-workspace: Previous workspace
+      - next-active-workspace: Next occupied workspace
+      - prev-active-workspace: Previous occupied workspace
+      - recent-workspace: Last workspace
+      - move-workspace-left: Move workspace to left monitor
+      - move-workspace-right: Move workspace to right monitor
+      - move-workspace-up: Move workspace to monitor above
+      - move-workspace-down: Move workspace to monitor below
+      - next-layout: Next layout
+      - layout-tiling: Tree
+      - layout-columns: Columns
+      - layout-rows: Rows
+      - layout-grid: Grid
+      - layout-master: Master and stack
+      - layout-monocle: Monocle
+      - layout-spiral: Spiral
+      - toggle-pause: Pause or resume
+      - redraw: Rearrange windows
+      - exit: Release all windows
+      $options:tr:
       - close: Pencereyi kapat
       - focus-workspace: Çalışma alanına git (tuştaki rakam)
       - move-to-workspace: Pencereyi taşı ve alana git (tuştaki rakam)
@@ -454,37 +543,54 @@ Notifications placement by m417z. Licensed under GPL-3.0.
       - toggle-pause: Duraklat / devam et
       - redraw: Yeniden diz
       - exit: Tüm pencereleri serbest bırak
-  $name: Kısayollar
-  $description: Win+Q → Pencereyi kapat. Win+1 → 1. alana git. Win+Shift+1 → Pencereyi 1. alana taşı ve git. Her satır için görevi alttan seçin. Boş satırlar kısayol oluşturmaz.
+  $name: Shortcuts
+  $name:tr: Kısayollar
+  $description: Choose an action for each shortcut. For example, use Win+Q to close a window, Win+1 to switch to workspace 1 or Win+Shift+1 to move a window there. Empty rows are ignored.
+  $description:tr: Win+Q → Pencereyi kapat. Win+1 → 1. alana git. Win+Shift+1 → Pencereyi 1. alana taşı ve git. Her satır için görevi alttan seçin. Boş satırlar kısayol oluşturmaz.
 - windowMode: tiling
-  $name: Pencere modu
-  $description: Tiling pencereleri dizer. Floating'de her pencere Windows'un açtığı yerde ve boyutta kalır; çalışma alanları ve kaydırma yine çalışır.
+  $name: Window mode
+  $name:tr: Pencere modu
+  $description: Tiling arranges windows automatically. Floating keeps their original position and size with workspace switching and animations.
+  $description:tr: Tiling pencereleri dizer. Floating'de her pencere Windows'un açtığı yerde ve boyutta kalır; çalışma alanları ve kaydırma yine çalışır.
   $options:
   - tiling: Tiling
   - floating: Floating
 - innerGap: 10
-  $name: İç boşluk (px)
+  $name: Gap between windows (px)
+  $name:tr: İç boşluk (px)
 - squareDropHint: false
-  $name: Önizlemede düz köşeler kullan
-  $description: Kapalıyken bırakma alanının köşeleri yuvarlaktır.
+  $name: Use square corners for the drop preview
+  $name:tr: Önizlemede düz köşeler kullan
+  $description: Turn off for rounded corners.
+  $description:tr: Kapalıyken bırakma alanının köşeleri yuvarlaktır.
 - dropRadius: 14
-  $name: Önizleme köşe yarıçapı (px)
-  $description: 1–80 arası bir değer seçin. Ekran ölçeğine göre ayarlanır.
+  $name: Drop preview corner radius (px)
+  $name:tr: Önizleme köşe yarıçapı (px)
+  $description: Choose 1–80. Adjusts to display scale.
+  $description:tr: 1–80 arası bir değer seçin. Ekran ölçeğine göre ayarlanır.
 - hideDropHint: false
-  $name: Bırakma önizlemesini tamamen kapat
-  $description: Win + sol tıkla sürükleyin. Yeşil alan takas, mavi alan bölme veya boş alana taşıma anlamına gelir. Kenardan bölme ağaç düzeninde çalışır.
+  $name: Hide drop preview
+  $name:tr: Bırakma önizlemesini tamamen kapat
+  $description: Drag with Win and the left mouse button. Green swaps windows. Blue splits a tile or moves the window to an empty area. Edge splitting requires tree layout.
+  $description:tr: Win + sol tıkla sürükleyin. Yeşil alan takas, mavi alan bölme veya boş alana taşıma anlamına gelir. Kenardan bölme ağaç düzeninde çalışır.
 - frameHz: 0
-  $name: Kare hızı (Hz)
-  $description: 0 monitör hızını kullanır. Örneğin 60 veya 120 yazarak üst sınır belirleyin.
+  $name: Window animation frame rate (Hz)
+  $name:tr: Kare hızı (Hz)
+  $description: Use 0 for the monitor refresh rate or set a limit such as 60 or 120.
+  $description:tr: 0 monitör hızını kullanır. Örneğin 60 veya 120 yazarak üst sınır belirleyin.
 - disableOpenGrowth: false
   $name: Disable opening animation
   $name:tr: Açılışta büyümeyi kapat
 - openScale: 35
-  $name: Açılış boyutu (%)
-  $description: Hedef bölmenin merkezinden başlar. 10–95 arasında seçin.
+  $name: Opening size (%)
+  $name:tr: Açılış boyutu (%)
+  $description: Start at the center of the target tile. Choose 10–95.
+  $description:tr: Hedef bölmenin merkezinden başlar. 10–95 arasında seçin.
 - openMs: 260
-  $name: Açılış (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Opening duration (ms)
+  $name:tr: Açılış (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - openCurve: material
   $name: Open curve
   $options:
@@ -496,8 +602,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - closeMs: 160
-  $name: Kapanış (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Closing duration (ms)
+  $name:tr: Kapanış (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - closeCurve: material
   $name: Close curve
   $options:
@@ -509,8 +617,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - layoutMs: 240
-  $name: Yerleşim (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Layout duration (ms)
+  $name:tr: Yerleşim (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - layoutCurve: material
   $name: Layout curve
   $options:
@@ -522,8 +632,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - swapMs: 240
-  $name: Yer değiştirme (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Swap duration (ms)
+  $name:tr: Yer değiştirme (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - swapCurve: material
   $name: Swap curve
   $options:
@@ -535,8 +647,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - fullMs: 260
-  $name: Tam ekran (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Fullscreen duration (ms)
+  $name:tr: Tam ekran (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - fullCurve: material
   $name: Fullscreen curve
   $options:
@@ -549,7 +663,8 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - linear: Linear
 - floatingMs: 230
   $name: Floating (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - floatingCurve: material
   $name: Floating curve
   $options:
@@ -561,8 +676,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - liftMs: 180
-  $name: Sürüklerken boşluğu doldurma (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Drag reflow duration (ms)
+  $name:tr: Sürüklerken boşluğu doldurma (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - liftCurve: material
   $name: Drag reflow curve
   $options:
@@ -574,8 +691,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - slideMs: 260
-  $name: Çalışma alanı kayması (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Workspace slide duration (ms)
+  $name:tr: Çalışma alanı kayması (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - slideCurve: material
   $name: Workspace slide curve
   $options:
@@ -587,8 +706,10 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - fadeMs: 90
-  $name: Çalışma alanı geçiş sonu (ms)
-  $description: 20–2000 ms. Küçük değer daha hızlıdır.
+  $name: Workspace fade duration (ms)
+  $name:tr: Çalışma alanı geçiş sonu (ms)
+  $description: 20–2000 ms. Lower values are faster.
+  $description:tr: 20–2000 ms. Küçük değer daha hızlıdır.
 - fadeCurve: material
   $name: Workspace fade curve
   $options:
@@ -600,53 +721,79 @@ Notifications placement by m417z. Licensed under GPL-3.0.
   - easeInOut: Ease in and out
   - linear: Linear
 - disableWindowAnimations: false
-  $name: Pencere açılış, kapanış ve yerleşim animasyonlarını kapat
-  $description: Kapanış efekti için pencerenin ekranda görünen kısmı, üstteki içerik dahil, kısa süre bellekte tutulur.
+  $name: Disable window opening, closing and layout animations
+  $name:tr: Pencere açılış, kapanış ve yerleşim animasyonlarını kapat
+  $description: The closing effect briefly holds a screen capture of the visible window area in memory, including overlapping content.
+  $description:tr: Kapanış efekti için pencerenin ekranda görünen kısmı, üstteki içerik dahil, kısa süre bellekte tutulur.
 - disableWorkspaceSlides: false
-  $name: Çalışma alanı geçiş animasyonunu kapat
-  $description: Geçişlerde GPU kullanılır. Pencere alanlarının ekranda görünen hâli, üstteki içerik dâhil, çalışma alanına dönene kadar bellekte tutulur.
+  $name: Disable workspace animations
+  $name:tr: Çalışma alanı geçiş animasyonunu kapat
+  $description: GPU transitions keep screen captures of visible window areas, including overlapping content, in memory until the workspace is shown again.
+  $description:tr: Geçişlerde GPU kullanılır. Pencere alanlarının ekranda görünen hâli, üstteki içerik dâhil, çalışma alanına dönene kadar bellekte tutulur.
 - workspaceBadge: true
-  $name: Görev çubuğunda çalışma alanlarını göster
-  $description: Aktif alanın numarası daire içinde gösterilir. Atanmamış boş alanlar ilk monitörde listelenir.
+  $name: Show workspace badges on the taskbar
+  $name:tr: Görev çubuğunda çalışma alanlarını göster
+  $description: Fallback when the top bar is unavailable. The active workspace is circled.
+  $description:tr: Aktif alanın numarası daire içinde gösterilir. Atanmamış boş alanlar ilk monitörde listelenir.
 - badgeX1: 160
-  $name: Monitör 1 • Soldan (px)
+  $name: Monitor 1 • Left (px)
+  $name:tr: Monitör 1 • Soldan (px)
 - badgeY1: 5
-  $name: Monitör 1 • Üstten (px)
+  $name: Monitor 1 • Top (px)
+  $name:tr: Monitör 1 • Üstten (px)
 - badgeX2: 70
-  $name: Monitör 2 • Soldan (px)
+  $name: Monitor 2 • Left (px)
+  $name:tr: Monitör 2 • Soldan (px)
 - badgeY2: 5
-  $name: Monitör 2 • Üstten (px)
+  $name: Monitor 2 • Top (px)
+  $name:tr: Monitör 2 • Üstten (px)
 - fullscreenMode: autoHide
-  $name: Tam ekran davranışı
+  $name: Fullscreen behavior
+  $name:tr: Tam ekran davranışı
   $options:
-  - autoHide: Görev çubuğunu otomatik gizle (tüm ekranlar)
+  - autoHide: Temporarily hide the taskbar on this monitor
+  - padded: Fill the workspace with padding
+  $options:tr:
+  - autoHide: Bu monitörün görev çubuğunu geçici olarak gizle
   - padded: Çalışma alanını dış boşluk bırakarak doldur
 - outerGap: 10
-  $name: Dış boşluk (px)
+  $name: Gap at screen edges (px)
+  $name:tr: Dış boşluk (px)
 - focusBorders: true
-  $name: Odak çerçevesi (Windows 11)
+  $name: Highlight the focused window (Windows 11)
+  $name:tr: Odak çerçevesi (Windows 11)
 - activeBorderColor: "#8dbcff"
-  $name: Odaktaki pencere çerçeve rengi
+  $name: Focused window border color
+  $name:tr: Odaktaki pencere çerçeve rengi
 - inactiveBorders: false
-  $name: Diğer pencerelerin çerçevesini de renklendir
+  $name: Color inactive window borders
+  $name:tr: Diğer pencerelerin çerçevesini de renklendir
 - inactiveBorderColor: "#a1a1a1"
-  $name: Diğer pencereler çerçeve rengi
+  $name: Inactive window border color
+  $name:tr: Diğer pencereler çerçeve rengi
 - focusFollowsCursor: false
-  $name: Odak imleci takip etsin
+  $name: Focus follows cursor
+  $name:tr: Odak imleci takip etsin
 - cursorFollowsFocus: false
-  $name: İmleç odağı takip etsin
+  $name: Cursor follows focus
+  $name:tr: İmleç odağı takip etsin
 - workspaceBackAndForth: false
   $name: Workspace back-and-forth
-  $description: Açık olan workspace'e tekrar gitmek bir öncekine döndürür
+  $description: Selecting the current workspace returns to the previous one.
+  $description:tr: Açık olan workspace'e tekrar gitmek bir öncekine döndürür
 - floatNonResizable: true
-  $name: Sabit boyutlu pencereleri ve diyalogları ortada aç
-  $description: Özellikler, dosya aktarımı, onay kutuları ve ayrı araç pencereleri kendi boyutlarıyla floating açılır. Uygulamaya bağlı pencereler ana pencerenin monitöründe ortalanır.
+  $name: Center fixed-size windows and dialogs
+  $name:tr: Sabit boyutlu pencereleri ve diyalogları ortada aç
+  $description: Property sheets, file transfers, confirmations and tools open at their original size. Owned dialogs are centered on the parent window’s monitor.
+  $description:tr: Özellikler, dosya aktarımı, onay kutuları ve ayrı araç pencereleri kendi boyutlarıyla floating açılır. Uygulamaya bağlı pencereler ana pencerenin monitöründe ortalanır.
 - windowRules:
   - - command: ignore
-      $name: Komut
+      $name: Command
+      $name:tr: Komut
       $description: ignore, set-floating --centered, set-tiling, set-fullscreen, move --workspace 3 ...
     - matchProcess: zebar
-      $name: Process (.exe olmadan)
+      $name: Process (without .exe)
+      $name:tr: Process (.exe olmadan)
     - matchClass: ""
       $name: Window class
     - matchTitle: ""
@@ -2155,11 +2302,14 @@ std::wstring RawString(const wchar_t* name) {
 // Values changed in the shell's own settings panel. Each keeps the Windhawk value it replaced:
 // once Windhawk's value differs from that base, Windhawk wins and the override is dropped.
 struct Override { std::wstring value, base; };
+std::map<std::wstring, std::wstring> tileCache;
+std::recursive_mutex overrideLock;
 std::map<std::wstring, Override> g_overrides;
 bool g_overridesLoaded = false;
 constexpr wchar_t kOverridesKey[] = L"settingsPanel";
 
 void LoadOverrides() {
+    std::lock_guard lock(overrideLock);
     g_overridesLoaded = true;
     g_overrides.clear();
     std::vector<wchar_t> buf(32768);
@@ -2177,6 +2327,7 @@ void LoadOverrides() {
 }
 
 void SaveOverrides() {
+    std::lock_guard lock(overrideLock);
     std::wstring all;
     for (auto& [k, o] : g_overrides) all += k + L"\t" + o.value + L"\t" + o.base + L"\x1e";
     Wh_SetStringValue(kOverridesKey, all.c_str());
@@ -2187,11 +2338,12 @@ std::wstring RawValue(const wchar_t* name, bool isInt) {
 }
 
 bool OverrideFor(const wchar_t* name, bool isInt, std::wstring& out) {
+    std::lock_guard lock(overrideLock);
     if (!g_overridesLoaded) LoadOverrides();
     auto it = g_overrides.find(name);
     if (it == g_overrides.end()) return false;
     if (RawValue(name, isInt) != it->second.base) {
-        // Several processes share this list (the shell, Tiling in Explorer): change only this key in what is
+        // Refresh other settings before discarding a stale override.
         // stored now, never write back an older copy of the others.
         LoadOverrides();
         g_overrides.erase(name);
@@ -2203,7 +2355,9 @@ bool OverrideFor(const wchar_t* name, bool isInt, std::wstring& out) {
 }
 
 void SetOverride(const wchar_t* name, const std::wstring& value, bool isInt) {
+    std::lock_guard lock(overrideLock);
     LoadOverrides();  // the stored list as it is now (other processes may have changed it)
+    tileCache.erase(name);
     g_overrides[name] = {value, RawValue(name, isInt)};
     SaveOverrides();
 }
@@ -2535,7 +2689,8 @@ struct Gfx {
     std::wstring family = L"Segoe UI Variable Text";
     int iconStyle = 0;  // 0 rounded, 1 outlined, 2 sharp
     bool iconFilled = false;
-} G;
+};
+[[clang::no_destroy]] Gfx G;
 
 std::vector<uint8_t> Base64(const char* s) {
     static int8_t map[256];
@@ -2955,7 +3110,7 @@ bool Resize(Surface& s, int w, int h) {
     return MakeTarget(s);
 }
 
-std::vector<std::unique_ptr<Surface>> g_surfaces;
+[[clang::no_destroy]] std::vector<std::unique_ptr<Surface>> g_surfaces;
 
 Surface* CreateSurface(Kind k, int mon, bool clickThrough, bool activatable) {
     auto s = std::make_unique<Surface>();
@@ -3093,7 +3248,10 @@ int ScalePreset(const wchar_t* name) {
     return 100;
 }
 
+std::atomic<bool> remoteAvatars{false};
 void LoadConfig() {
+    remoteAvatars = BoolSetting(L"remoteAvatars", false);
+    tileCache.clear();
     Config c;
     c.palette = Setting(L"palette", L"orchid");
     c.theme = Setting(L"theme", L"dark");
@@ -3254,20 +3412,30 @@ struct Ws {
 
 struct Tiling {
     HWND wnd = nullptr;
-    DWORD pid = 0;
+
     bool ok = false;
     std::vector<Ws> ws;
     std::vector<int> monMap;  // tiling monitor index -> our monitor
     uint64_t signature = 0;
 } g_tiling;
-
+constexpr UINT WM_PEBBLE_REFRESH = WM_APP + 361;
+enum Refresh : unsigned { WindowsChanged=1, SoundChanged=2, DevicesChanged=4 };
+std::atomic<HWND> refreshTarget{nullptr};
+std::atomic<unsigned> refreshFlags{0};
+void RequestRefresh(unsigned flags) {
+    if (HWND h = refreshTarget.load()) {
+        if (!refreshFlags.fetch_or(flags)) PostMessageW(h, WM_PEBBLE_REFRESH, 0, 0);
+    }
+}
+bool bridgeTimedOut = false;
 // The bar shows a requested workspace at once; Tiling confirms on the next poll.
 int g_wsPredict = -1;
 double g_wsPredictAt = 0;
 
 LRESULT Ask(int k, int i, int j = 0, bool* ok = nullptr) {
     DWORD_PTR r = 0;
-    bool good = g_tiling.wnd && SendMessageTimeoutW(g_tiling.wnd, WM_TILING, k, MAKELPARAM(i, j), SMTO_ABORTIFHUNG, 90, &r);
+    bool good = !bridgeTimedOut && g_tiling.wnd && SendMessageTimeoutW(g_tiling.wnd, WM_TILING, k, MAKELPARAM(i, j), SMTO_ABORTIFHUNG, 35, &r);
+    if (!good) bridgeTimedOut = true;
     if (ok) *ok = good;
     return good ? (LRESULT)r : -1;
 }
@@ -3310,11 +3478,14 @@ HWND VisibleWorkspaceApp(const Ws& ws) {
 }
 
 bool PollTiling() {
+    bridgeTimedOut = false;
     HWND w = FindWindowW(L"PebbleShellTiling", nullptr);
+    DWORD pid = 0;
+    if (w && (!GetWindowThreadProcessId(w, &pid) || pid != GetCurrentProcessId())) w = nullptr;
     if (w != g_tiling.wnd) {
         g_tiling.wnd = w;
-        g_tiling.pid = 0;
-        if (w) GetWindowThreadProcessId(w, &g_tiling.pid);
+
+
         g_tiling.monMap.clear();
     }
     bool ok = false;
@@ -3354,6 +3525,7 @@ bool PollTiling() {
             list.push_back(s);
         }
     }
+    if (w && bridgeTimedOut) return false;
     g_tiling.ok = ok && n > 0;
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t v) { sig = (sig ^ v) * 1099511628211ull; };
@@ -3376,13 +3548,18 @@ void FocusWorkspace(int idx) {
     if (g_tiling.wnd) PostMessageW(g_tiling.wnd, WM_TILING, 5, MAKELPARAM(idx, 0));
 }
 
-// ---- Tray icons collected by Tiling 1.11.7 (bridge 20..25)
+// The Explorer subclass answers scalar queries against one immutable tray snapshot.
+UINT TrayQueryMessage() {
+    static UINT id = RegisterWindowMessageW(L"PebbleShell.TraySnapshot.v1");
+    return id;
+}
 std::wstring ProcessPath(HWND);
 struct TrayItem {
     HWND hwnd;
     UINT id, msg, version;
     HICON icon;
     std::wstring identity, pin;
+    mutable ComPtr<ID2D1Bitmap> bitmap;
 };
 std::vector<std::wstring> trayPins;
 void LoadTrayPins() {
@@ -3390,15 +3567,15 @@ void LoadTrayPins() {
     if (!Wh_GetStringValue(L"trayPins", buf.data(), buf.size())) return;
     std::wstring all(buf.data());
     for (size_t start = 0, end; start < all.size(); start = end + 1) {
-        end = all.find(L'\n', start);
-        if (end == std::wstring::npos) break;
+        end = all.find_first_of(L"\n\x1e", start);
+        if (end == std::wstring::npos) end = all.size();
         if (end > start) trayPins.push_back(all.substr(start, end - start));
     }
 }
 void SaveTrayPins() {
     std::wstring all;
-    for (auto& key : trayPins) all += key + L"\n";
-    Wh_SetStringValue(L"trayPins", all.c_str());
+    for (auto& key : trayPins) all += key + L"\x1e";
+    if (all.size() < 65535) Wh_SetStringValue(L"trayPins", all.c_str());
 }
 void MatchTrayPins(std::vector<TrayItem>& items) {
     for (auto& key : trayPins) {
@@ -3418,14 +3595,34 @@ bool g_trayOpen = false;
 
 void PollTray() {
     std::vector<TrayItem> list;
-    LRESULT n = g_tiling.wnd ? Ask(20, 0) : 0;
-    for (int i = 0; i < n && i < 64; i++) {
-        TrayItem t{(HWND)Ask(21, i), (UINT)Ask(22, i), (UINT)Ask(23, i), (UINT)Ask(25, i), (HICON)Ask(24, i)};
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    UINT query = TrayQueryMessage();
+    if (!tray || !query) { g_tray.clear(); return; }
+    bool failed = false;
+    auto ask = [&](UINT field, UINT index) {
+        DWORD_PTR value = 0;
+        if (!failed && !SendMessageTimeoutW(tray, query, field, index,
+                                            SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 35, &value))
+            failed = true;
+        return value;
+    };
+    UINT count = (UINT)ask(20, 0);
+    for (UINT i = 0; !failed && i < count && i < 64; ++i) {
+        TrayItem t{(HWND)ask(21,i), (UINT)ask(22,i), (UINT)ask(23,i),
+                   (UINT)ask(25,i), (HICON)ask(24,i)};
+        if (failed) return;
         if (!t.hwnd || t.hwnd == (HWND)-1 || !t.icon || !IsWindow(t.hwnd)) continue;
         auto path = Lower(ProcessPath(t.hwnd));
         if (!path.empty()) t.identity = path + L"|" + std::to_wstring(t.id);
-        list.push_back(t);
+        for (auto& old : g_tray) {
+            if (old.hwnd == t.hwnd && old.id == t.id && old.icon == t.icon && old.identity == t.identity) {
+                t.bitmap = old.bitmap;
+                break;
+            }
+        }
+        list.push_back(std::move(t));
     }
+    if (failed) return;
     MatchTrayPins(list);
     g_tray = std::move(list);
 }
@@ -3593,8 +3790,50 @@ struct Audio {
     float volume = -1;
     bool muted = false, micMuted = false;
     double lastOpen = 0;
-} g_audio;
+};
+[[clang::no_destroy]] Audio g_audio;
 
+// Audio callbacks only enqueue a coalesced UI update. Unregister before replacing endpoints.
+class SoundEvents final : public IAudioEndpointVolumeCallback, public IMMNotificationClient {
+    std::atomic<ULONG> refs{1};
+public:
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (iid == IID_IUnknown || iid == __uuidof(IAudioEndpointVolumeCallback))
+            *out = static_cast<IAudioEndpointVolumeCallback*>(this);
+        else if (iid == __uuidof(IMMNotificationClient))
+            *out = static_cast<IMMNotificationClient*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        auto left = --refs;
+        if (!left) delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override {
+        RequestRefresh(SoundChanged);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override {
+        RequestRefresh(DevicesChanged);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override { RequestRefresh(DevicesChanged); return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { RequestRefresh(DevicesChanged); return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { RequestRefresh(DevicesChanged); return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override { return S_OK; }
+};
+[[clang::no_destroy]] ComPtr<SoundEvents> soundEvents;
+[[clang::no_destroy]] ComPtr<IMMDeviceEnumerator> deviceEvents;
+void DisconnectVolumeEvents() {
+    if (!soundEvents) return;
+    if (g_audio.out) g_audio.out->UnregisterControlChangeNotify(soundEvents.Get());
+    for (auto& mic : g_audio.inputs) mic.endpoint->UnregisterControlChangeNotify(soundEvents.Get());
+}
 void OpenAudio() {
     g_audio.lastOpen=NowMs();
     ComPtr<IMMDeviceEnumerator> en;
@@ -3602,6 +3841,9 @@ void OpenAudio() {
         g_audio.incomplete=true;
         return;
     }
+    DisconnectVolumeEvents();
+    if (!soundEvents) soundEvents.Attach(new SoundEvents);
+    if (!deviceEvents && SUCCEEDED(en->RegisterEndpointNotificationCallback(soundEvents.Get()))) deviceEvents = en;
     ComPtr<IMMDevice> d;
     g_audio.out.Reset();
     if (SUCCEEDED(en->GetDefaultAudioEndpoint(eRender,eConsole,&d)))
@@ -3628,6 +3870,8 @@ void OpenAudio() {
         mic.primary=mic.id==primary;
         g_audio.inputs.push_back(std::move(mic));
     }
+    if (g_audio.out) g_audio.out->RegisterControlChangeNotify(soundEvents.Get());
+    for (auto& mic : g_audio.inputs) mic.endpoint->RegisterControlChangeNotify(soundEvents.Get());
 }
 
 bool InputsMuted(bool requireAll=true) {
@@ -3664,7 +3908,7 @@ bool SwitchInputs() {
 
 // Returns true when volume or mute changed.
 bool PollAudio() {
-    if (NowMs() - g_audio.lastOpen > 5000) OpenAudio();  // follow default device changes
+    if (NowMs() - g_audio.lastOpen > 30000) OpenAudio();  // follow default device changes
     float v = -1;
     BOOL m = FALSE, mm = FALSE;
     if (g_audio.out) {
@@ -3772,17 +4016,7 @@ std::wstring DefaultDeviceId(EDataFlow flow) {
     return current;
 }
 
-// Diagnostics only: the steps' HRESULTs (no device names) go to the mod's storage as "audioLog".
-void LogAudio(const std::wstring& line) {
-    std::vector<wchar_t> buf(4096);
-    std::wstring all;
-    if (Wh_GetStringValue(L"audioLog", buf.data(), buf.size())) all = buf.data();
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    all += Fmt(L"%02d:%02d:%02d ", t.wHour, t.wMinute, t.wSecond) + line + L"\n";
-    if (all.size() > 3000) all = all.substr(all.size() - 3000);
-    Wh_SetStringValue(L"audioLog", all.c_str());
-}
+
 
 bool SetAudioDevice(const std::wstring& id, EDataFlow flow) {
 #ifdef WP_TEST
@@ -3793,23 +4027,23 @@ bool SetAudioDevice(const std::wstring& id, EDataFlow flow) {
         kIidPolicyConfig,                                                                    // Windows 7 and later
         {0xca286fc3, 0x91fd, 0x42c3, {0x8e, 0x9b, 0xca, 0xaf, 0xa6, 0x62, 0x42, 0xe3}},   // Windows 10
         {0x568b9108, 0x44bf, 0x40b4, {0x90, 0x06, 0x86, 0xaf, 0xe5, 0xb5, 0xa6, 0x20}}};  // Vista layout
-    std::wstring log;
+
     bool ok = false;
     for (int i = 0; i < 3 && !ok; i++) {
         void* p = nullptr;
         HRESULT hr = CoCreateInstance(kPolicyConfigClient, nullptr, CLSCTX_ALL, iids[i], &p);
-        log += Fmt(L"[%d] create %08lx", i, (unsigned long)hr);
-        if (FAILED(hr) || !p) { log += L"; "; continue; }
+
+        if (FAILED(hr) || !p) continue;
         for (ERole role : {eConsole, eMultimedia, eCommunications}) {
             HRESULT sr = i == 2 ? ((IPolicyConfigVista*)p)->SetDefaultEndpoint(id.c_str(), role)
                                 : ((IPolicyConfig*)p)->SetDefaultEndpoint(id.c_str(), role);
-            log += Fmt(L" set%d %08lx", (int)role, (unsigned long)sr);
+
         }
         ((IUnknown*)p)->Release();
         ok = DefaultDeviceId(flow) == id;
-        log += ok ? L" -> default; " : L" -> unchanged; ";
+
     }
-    LogAudio(log);
+
     OpenAudio();  // the slider follows the new device at once
     PollAudio();
     return ok;
@@ -4171,7 +4405,7 @@ struct Shared {
 std::mutex g_cmdLock;
 std::vector<std::function<void()>> g_cmds;
 HANDLE g_workEvent;
-std::thread g_worker;
+[[clang::no_destroy]] std::thread g_worker;
 
 void Work(std::function<void()> f) {
     {
@@ -4389,7 +4623,7 @@ void ClosePanelSources();
 void ResolvePanelSources(std::vector<Note>&) {}
 void ClosePanelSources() {}
 #endif
-int PanelIconCheck(bool sample);
+
 void PollNotes() {
     int access = 0;
     std::vector<Note> notes;
@@ -5246,7 +5480,7 @@ bool PollMiniTasks() {
     });
     for (auto [h,pid]:found) {
         wchar_t title[512]{};
-        GetWindowTextW(h,title,512);
+        InternalGetWindowText(h,title,512);
         auto it=std::find_if(miniTasks.begin(),miniTasks.end(),[&](auto& t){return t.hwnd==h && t.pid==pid;});
         if (it!=miniTasks.end()) {
             if (it->title!=title) { it->title=title; changed=true; }
@@ -5847,7 +6081,7 @@ void DrawBar(Surface& s) {
                     TrayClick(item,right,pt);
                 }
             }
-            auto& bmp = g_iconCache[Fmt(L"tray:%p", item.icon)];
+        auto& bmp = item.bitmap;
             if (!bmp) bmp = BitmapFromHicon(item.icon);
             bool moving = dragging && item.identity == s.movingIcon;
             if (moving) ghost = bmp;
@@ -6106,11 +6340,11 @@ void DrawMiniPanel(D2D1_RECT_F box) {
     }
     struct Entry { const wchar_t* label; const wchar_t* icon; MiniAction action; };
     const Entry items[]={
-        {L"Geri getir",ic::open_in_new,MiniAction::Restore},
-        {L"Ekranı kapla",ic::fullscreen,MiniAction::Maximize},
-        {L"Kapat",ic::close,MiniAction::Close},
-        {L"Dosya konumunu aç",ic::open_with,MiniAction::Location},
-        {L"Görevi sonlandır",ic::delete_,MiniAction::End}
+        {L"Restore",ic::open_in_new,MiniAction::Restore},
+        {L"Maximize",ic::fullscreen,MiniAction::Maximize},
+        {L"Close",ic::close,MiniAction::Close},
+        {L"Open file location",ic::open_with,MiniAction::Location},
+        {L"End task",ic::delete_,MiniAction::End}
     };
     for (auto& item:items) {
         bool danger=item.action==MiniAction::End;
@@ -6376,6 +6610,19 @@ void StepPopups() {
 
 // windhawk.exe is 32-bit here: a bare "taskmgr.exe" would resolve to SysWOW64 (the legacy Task Manager).
 // Use the 64-bit system copy through Sysnative when one exists.
+bool ShellOpenQuietly(const wchar_t* file, const wchar_t* args = nullptr) {
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_FLAG_NO_UI;
+    info.lpFile = file;
+    info.lpParameters = args;
+    info.nShow = SW_SHOWNORMAL;
+    return ShellExecuteExW(&info) != FALSE;
+}
+void OpenWindhawk() {
+    wchar_t path[32768];
+    DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (n && n < ARRAYSIZE(path)) Launch(path);
+}
 void Launch(const std::wstring& what, const std::wstring& args) {
     std::wstring file = what;
     BOOL wow = FALSE;
@@ -6385,15 +6632,15 @@ void Launch(const std::wstring& what, const std::wstring& args) {
         std::wstring native = std::wstring(win) + L"\\Sysnative\\" + file;
         if (GetFileAttributesW(native.c_str()) != INVALID_FILE_ATTRIBUTES) file = native;
     }
-    ShellExecuteW(nullptr, nullptr, file.c_str(), args.empty() ? nullptr : args.c_str(), nullptr, SW_SHOWNORMAL);
+    ShellOpenQuietly(file.c_str(), args.empty() ? nullptr : args.c_str());
 }
 
-// A background process may not take the foreground; a synthetic Alt tap lifts the lock.
+// Retry with an unassigned key so foreground activation does not toggle menu bars.
 void ForceForeground(HWND h) {
     if (SetForegroundWindow(h) && GetForegroundWindow() == h) return;
     INPUT in[2]{};
     in[0].type = in[1].type = INPUT_KEYBOARD;
-    in[0].ki.wVk = in[1].ki.wVk = VK_MENU;
+    in[0].ki.wVk = in[1].ki.wVk = 0xE8;
     in[1].ki.dwFlags = KEYEVENTF_KEYUP;
     SendInput(2, in, sizeof(INPUT));
     SetForegroundWindow(h);
@@ -6456,30 +6703,57 @@ void ToggleDarkMode() {
 }
 
 // Night light: warm gamma ramp on every display (ii Hyprsunset equivalent).
+struct GammaRamp { WORD level[3][256]; };
+std::mutex gammaLock;
+std::map<std::wstring, GammaRamp> savedGamma;
+void RestoreGammaLocked() {
+    for (auto it = savedGamma.begin(); it != savedGamma.end();) {
+        HDC dc = CreateDCW(nullptr, it->first.c_str(), nullptr, nullptr);
+        bool ok = dc && SetDeviceGammaRamp(dc, &it->second);
+        if (dc) DeleteDC(dc);
+        if (ok) it = savedGamma.erase(it);
+        else ++it;
+    }
+}
+void RestoreGamma() {
+    std::lock_guard lock(gammaLock);
+    RestoreGammaLocked();
+}
 void ApplyNightLight(bool on) {
+    std::lock_guard lock(gammaLock);
+    if (!on || g_exiting) {
+        RestoreGammaLocked();
+        S.nightLight = !savedGamma.empty();
+        return;
+    }
     double k = C.nightKelvin / 100.0;
     double r = 1, g = 1, b = 1;
     if (on) {
         g = std::clamp((99.4708025861 * std::log(k) - 161.1195681661) / 255, 0.0, 1.0);
         b = k <= 19 ? 0 : std::clamp((138.5177312231 * std::log(k - 10) - 305.0447927307) / 255, 0.0, 1.0);
     }
-    WORD ramp[3][256];
-    for (int i = 0; i < 256; i++) {
-        ramp[0][i] = (WORD)std::min(65535.0, i * 257 * r);
-        ramp[1][i] = (WORD)std::min(65535.0, i * 257 * g);
-        ramp[2][i] = (WORD)std::min(65535.0, i * 257 * b);
-    }
+
     DISPLAY_DEVICEW dd{sizeof(dd)};
     for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); i++) {
         if (!(dd.StateFlags & DISPLAY_DEVICE_ACTIVE)) continue;
         HDC dc = CreateDCW(nullptr, dd.DeviceName, nullptr, nullptr);
         if (dc) {
-            SetDeviceGammaRamp(dc, ramp);
+            GammaRamp base{};
+            auto it = savedGamma.find(dd.DeviceName);
+            if (it != savedGamma.end()) base = it->second;
+            else if (!GetDeviceGammaRamp(dc, &base)) { DeleteDC(dc); continue; }
+            GammaRamp next = base;
+            for (int j = 0; j < 256; ++j) {
+                next.level[0][j] = WORD(base.level[0][j] * r);
+                next.level[1][j] = WORD(base.level[1][j] * g);
+                next.level[2][j] = WORD(base.level[2][j] * b);
+            }
+            if (SetDeviceGammaRamp(dc, &next)) savedGamma[dd.DeviceName] = base;
             DeleteDC(dc);
         }
         dd.cb = sizeof(dd);
     }
-    S.nightLight = on;
+    S.nightLight = !savedGamma.empty();
 }
 
 void SetKeepAwake(bool on) {
@@ -6570,7 +6844,7 @@ bool PollForeground() {
         h = nullptr;
     } else {
         wchar_t t[512]{};
-        GetWindowTextW(h, t, 512);
+        InternalGetWindowText(h, t, 512);
         title = t;
         app = AppName(ProcessPath(RealWindow(h)));
         if (title.empty()) title = app;
@@ -6617,11 +6891,9 @@ Combo g_keys[3];  // overview, sidebar, session
 bool g_overviewReady = true, g_sidebarReady = true, g_sessionReady = true;
 HHOOK g_kbHook, g_mouseHook;
 DWORD g_swallowVk = 0, g_winTap = 0;
-// Tiling (in Explorer) counts its Win shortcuts and Win+mouse drags on its window: a change means Win was used.
+// The window manager counts Win shortcuts and Win+mouse gestures.
 UINT_PTR g_winUseAtDown = 0;
-// Why the last Win press was not a tap (diagnostics, "tapLog"): 0 tap, 1 key, 2 injected key, 3 mouse,
-// 4 Tiling used Win. Mark our own mask so it never cancels the tap.
-int g_winWhy = 0;
+
 constexpr ULONG_PTR kWinMaskTag = 0x5750544D;
 DWORD g_winMaskPending = 0;
 bool MaskWinStart(DWORD vk, bool release) {
@@ -6638,8 +6910,8 @@ bool MaskWinStart(DWORD vk, bool release) {
     if (sent == 1) SendInput(1, keys + 1, sizeof(INPUT));
     return sent == 3;
 }
-constexpr UINT WM_TAP_LOG = WM_APP + 331;
-void CancelWinTap(int why) { if (g_winTap) { g_winTap = 0; g_winWhy = why; } }
+
+void CancelWinTap(int) { g_winTap = 0; }
 UINT_PTR TilingWinUses() {
     HWND t = FindWindowW(L"PebbleShellTiling", nullptr);
     return t ? (UINT_PTR)GetPropW(t, L"WP.WinUse") : 0;
@@ -6670,7 +6942,7 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
                     !Down(VK_MENU) && !Down(VK_LWIN) && !Down(VK_RWIN)) {
                     g_winTap = k->vkCode;
                     g_winUseAtDown = TilingWinUses();
-                    g_winWhy = 0;
+
                     // Suppress Start before a mouse gesture or another hook can cancel the tap.
                     g_winMaskPending = k->vkCode;
                     MaskWinStart(k->vkCode, false);
@@ -6687,7 +6959,7 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM wp, LPARAM lp) {
                     replaced = MaskWinStart(k->vkCode, true);
                 }
                 if (tap) PostMessageW(g_msgWnd, WM_SHELL_HOTKEY, 0, 0);
-                PostMessageW(g_msgWnd, WM_TAP_LOG, tap ? 0 : g_winWhy, 0);
+
                 if (replaced) return 1;
             }
         }
@@ -6733,12 +7005,12 @@ LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp) {
 
 // The keyboard and mouse hooks get their own thread: the UI thread draws, and a hook that answers late is skipped by
 // Windows for that input (the Win tap logic then misses the keys and clicks that cancel it).
-std::thread g_hookThread;
+[[clang::no_destroy]] std::thread g_hookThread;
 DWORD g_hookThreadId = 0;
 void StartHookThread(HINSTANCE inst) {
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_hookThread = std::thread([inst, ready] {
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
         g_hookThreadId = GetCurrentThreadId();
         MSG m;
         PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);
@@ -6886,19 +7158,29 @@ constexpr UINT_PTR TIMER_FAST = 1, TIMER_SLOW = 2, TIMER_REBUILD = 3;
 void OnPanelReplyResult(LPARAM result);
 void OnAppMenu(WPARAM wp, LPARAM lp);
 void OnAudioSwitch(WPARAM what, LPARAM step);
+void SyncClipListener(bool enable);
 void ReadClipboard();
 void OnClipTimer(UINT_PTR id);
 
 void PlaceSidebar();
 LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
+        case WM_PEBBLE_REFRESH:
+            SetTimer(h, TIMER_FAST, 25, nullptr);
+            return 0;
         case WM_TIMER:
             if (wp == TIMER_FAST) {
-                bool changed = PollTiling();
-                changed |= PollForeground();
-                changed |= PollMiniTasks();
+                KillTimer(h, TIMER_FAST);
+                unsigned pending = refreshFlags.exchange(0);
+                if (pending & DevicesChanged) OpenAudio();
+                bool changed = false;
+                if (pending & WindowsChanged) {
+                    changed = PollTiling();
+                    changed |= PollForeground();
+                    changed |= PollMiniTasks();
+                }
                 bool oldMic=g_audio.micMuted;
-                bool vol = PollAudio();
+                bool vol = (pending & (DevicesChanged | SoundChanged)) && PollAudio();
                 if (vol) {
 
                     static bool first = true;
@@ -6910,6 +7192,8 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     DirtyBars();
                 }
             } else if (wp == TIMER_SLOW) {
+                static unsigned heartbeat = 0;
+                if (++heartbeat % 2 == 0) RequestRefresh(WindowsChanged | SoundChanged);
                 OnAudioSwitch(3, 0);  // the open device list follows changes made in Windows
                 PollStats();
                 if (g_trayOpen || !trayPins.empty()) PollTray();
@@ -6926,12 +7210,13 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 KillTimer(h, TIMER_REBUILD);
                 DetectAiApps();
                 BuildSurfaces();
+                RequestRefresh(WindowsChanged);
                 PlaceSurfaces();
                 if (S.sidebarOpen) PlaceSidebar();
                 DirtyAll();
             }
             return 0;
-        case WM_APP+318: return PanelIconCheck(wp!=0);
+
         case WM_APP+319:  // the cards part sent (or couldn't send) a reply: 1 accepted, 2 unknown, other failed
             OnPanelReplyResult(lp);
             return 0;
@@ -6940,6 +7225,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_SHELL_RELOAD:
             LoadConfig();
+            SyncClipListener(C.showClipboard);
             PublishDnd();
             g_darkNow = C.theme != L"light";
             Wh_SetStringValue(L"darkMode", L"");
@@ -6974,18 +7260,7 @@ LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP + 332:  // WM_APP_MENU: an app's right-click menu in the search results
             OnAppMenu(wp, lp);
             return 0;
-        case WM_TAP_LOG: {  // why a Win release did or did not open the overview (no keys or text)
-            static const wchar_t* why[] = {L"tap: overview", L"key", L"injected key", L"mouse", L"Tiling used Win"};
-            std::vector<wchar_t> buf(4096);
-            std::wstring all;
-            if (Wh_GetStringValue(L"tapLog", buf.data(), buf.size())) all = buf.data();
-            SYSTEMTIME t;
-            GetLocalTime(&t);
-            all += Fmt(L"%02d:%02d:%02d ", t.wHour, t.wMinute, t.wSecond) + why[std::clamp((int)wp, 0, 4)] + L"\n";
-            if (all.size() > 2500) all = all.substr(all.size() - 2500);
-            Wh_SetStringValue(L"tapLog", all.c_str());
-            return 0;
-        }
+
         case WM_SHELL_CLICK:
             HandleOutsideClick({(short)LOWORD(lp), (short)HIWORD(lp)});
             return 0;
@@ -7203,7 +7478,10 @@ std::wstring ClipboardText() {
     std::wstring s;
     if (!OpenClipboard(g_msgWnd)) return s;
     if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
-        if (auto* p = (const wchar_t*)GlobalLock(data)) { s = p; GlobalUnlock(data); }
+        if (auto* p = (const wchar_t*)GlobalLock(data)) {
+            s.assign(p, wcsnlen(p, std::min<size_t>(65536, GlobalSize(data) / sizeof(wchar_t))));
+            GlobalUnlock(data);
+        }
     }
     CloseClipboard();
     return s;
@@ -7510,10 +7788,26 @@ struct Todo {
     int id = ++nextId;
 };
 std::vector<Todo> g_todos;
-
+constexpr size_t kTaskLimit = 8192;
+constexpr size_t kTaskCount = 4096;
+std::vector<std::wstring> savedTasks;
 void LoadTodos() {
     g_todos.clear();
-    std::vector<wchar_t> buf(16384);
+    savedTasks.clear();
+    std::vector<wchar_t> buf(65536);
+    wchar_t count[24]{};
+    if (Wh_GetStringValue(L"taskCount", count, ARRAYSIZE(count))) {
+        int n = std::clamp(_wtoi(count), 0, (int)kTaskCount);
+        for (int i = 0; i < n; ++i) {
+            if (!Wh_GetStringValue(Fmt(L"task%d", i).c_str(), buf.data(), buf.size())) continue;
+            std::wstring value(buf.data());
+            if (value.size() < 2) continue;
+            savedTasks.push_back(value);
+            g_todos.push_back({value.substr(2), value[0] == L'1'});
+        }
+        return;
+    }
+    // Import the original newline-separated list on first edit.
     if (!Wh_GetStringValue(L"todos", buf.data(), buf.size())) return;
     std::wstring all = buf.data();
     size_t pos = 0;
@@ -7527,9 +7821,28 @@ void LoadTodos() {
 }
 
 void SaveTodos() {
-    std::wstring all;
-    for (auto& t : g_todos) all += (t.done ? L"1|" : L"0|") + t.text + L"\n";
-    Wh_SetStringValue(L"todos", all.c_str());
+    std::vector<std::wstring> next;
+    for (auto& t : g_todos) {
+        auto line = (t.done ? L"1|" : L"0|") + t.text;
+        for (auto& ch : line) if (ch == L'\r' || ch == L'\n') ch = L' ';
+        size_t i = next.size();
+        if (i >= savedTasks.size() || savedTasks[i] != line) {
+            if (!Wh_SetStringValue(Fmt(L"task%d", (int)i).c_str(), line.c_str())) {
+                ShowMessage(L"Could not save task");
+                savedTasks.clear();
+                return;
+            }
+        }
+        next.push_back(std::move(line));
+    }
+    if (!Wh_SetStringValue(L"taskCount", std::to_wstring(next.size()).c_str())) {
+        ShowMessage(L"Could not save task list");
+        savedTasks.clear();
+        return;
+    }
+    for (size_t i = next.size(); i < savedTasks.size(); ++i)
+        Wh_SetStringValue(Fmt(L"task%d", (int)i).c_str(), L"");
+    savedTasks = std::move(next);
 }
 
 int RemainingTasks() {
@@ -8316,6 +8629,10 @@ void DrawTodo(D2D1_RECT_F r) {
     if (Clicked(field)) SB.inputFocus = true;
     auto submit = [&] {
         std::wstring t = Trim(SB.input);
+            if (t.size() > kTaskLimit || g_todos.size() >= kTaskCount) {
+                ShowMessage(t.size() > kTaskLimit ? L"Task exceeds 8192 characters" : L"Task list is full");
+                return;
+            }
         if (!t.empty()) { g_todos.push_back({t, false}); SaveTodos(); SB.todoDone = false; }
         SB.input.clear();
         g_frameWanted = true;
@@ -8509,7 +8826,7 @@ void DrawSidebar(Surface& s) {
     Text(up, R(upr.left + 12 + 25 + 8, y, upW, 40), 16, T.onLayer0);
     D2D1_RECT_F sys = R(x + w - (4 * 40 + 8), y, 4 * 40 + 8, 48 - 8);
     Fill(sys, 20, T.layer1);
-    SysButton(R(sys.left + 4, y, 40, 40), ic::edit, [] { Launch(L"C:\\Program Files\\Windhawk\\windhawk.exe"); });
+    SysButton(R(sys.left + 4, y, 40, 40), ic::edit, [] { OpenWindhawk(); });
     SysButton(R(sys.left + 44, y, 40, 40), ic::restart_alt, [] { RefreshTheme(); Work([] { PollNotes(); PollRadios(); PollBrightness(); PollMedia(); Notify(); }); });
     SysButton(R(sys.left + 84, y, 40, 40), ic::settings, [] { CloseSidebar(); OpenSettings(); });
     SysButton(R(sys.left + 124, y, 40, 40), ic::power_settings_new, [] { CloseSidebar(); OpenSession(); });
@@ -8766,7 +9083,7 @@ void DrawSession(Surface& s) {
         CloseSession();
         switch (chosen) {
             case 0: LockWorkStation(); break;
-            case 1: SetSuspendState(FALSE, FALSE, FALSE); break;
+            case 1: EnablePrivilege(SE_SHUTDOWN_NAME); SetSuspendState(FALSE, FALSE, FALSE); break;
             case 2: ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_FLAG_PLANNED); break;
             case 3: Launch(L"taskmgr.exe"); break;
             case 4: EnablePrivilege(SE_SHUTDOWN_NAME); ExitWindowsEx(EWX_POWEROFF, SHTDN_REASON_FLAG_PLANNED); break;
@@ -9024,47 +9341,25 @@ ComPtr<ID2D1Bitmap> PanelAppIcon(const NoteGroup& group) {
     return icon;
 }
 
-// Aggregate test only. Never return notification text, application names or source IDs.
-int PanelIconCheck(bool sample) {
-    if (!G.dc) return -1;
-    std::vector<Note> examples;
-    if (sample) {
-        if (!g_appsLoaded) LoadApps();
-        for (auto& app:g_apps) {
-            if (app.name.empty() || app.parsing.empty()) continue;
-            Note n{}; n.app=app.name; n.aumid=app.parsing;
-            examples.push_back(n); examples.push_back(n);
-            if (examples.size()==8) break;
-        }
-    }
-    auto& notes=sample?examples:S.notes;
-    auto groups=GroupNotes(notes);
-    int icons=0,known=0;
-    for(auto& group:groups) {
-        if (!group.aumid.empty() || !group.app.empty()) ++known;
-        if(PanelAppIcon(group)) ++icons;
-    }
-    return (int)std::min<size_t>(notes.size(),255) | (int(std::min<size_t>(groups.size(),255))<<8) |
-           (std::min(known,255)<<16) | (std::min(icons,127)<<24);
-}
 
 
 // Small calculator: + - * / ^ % and parentheses.
 struct Calc {
     const wchar_t* p;
     bool ok = true;
+    unsigned depth = 0;
     void ws() { while (*p == L' ') p++; }
     double num() {
         ws();
-        if (*p == L'(') { p++; double v = expr(); ws(); if (*p == L')') p++; else ok = false; return v; }
-        if (*p == L'-') { p++; return -num(); }
+        if (*p == L'(') { if (++depth > 64) { ok=false; return 0; } p++; double v = expr(); --depth; ws(); if (*p == L')') p++; else ok = false; return v; }
+        if (*p == L'-') { if (++depth > 64) { ok=false; return 0; } p++; double v = -num(); --depth; return v; }
         wchar_t* e;
         double v = wcstod(p, &e);
         if (e == p) ok = false;
         p = e;
         return v;
     }
-    double pow_() { double v = num(); ws(); if (*p == L'^') { p++; v = std::pow(v, pow_()); } return v; }
+    double pow_() { double v = num(); ws(); if (*p == L'^') { if (++depth > 64) { ok=false; return 0; } p++; v = std::pow(v, pow_()); --depth; } return v; }
     double term() {
         double v = pow_();
         for (ws(); *p == L'*' || *p == L'/' || *p == L'%'; ws()) {
@@ -9106,8 +9401,19 @@ std::vector<ClipItem> g_clips;
 int g_clipSeq = 0;
 float g_clipScroll = 0;
 constexpr UINT_PTR TIMER_CLIP_RETRY = 40, TIMER_CLIP_PASTE = 41;
-
+bool listeningForClips = false;
+void SyncClipListener(bool enable) {
+    if (enable && !listeningForClips) listeningForClips = !!AddClipboardFormatListener(g_msgWnd);
+    if (!enable) {
+        if (listeningForClips) RemoveClipboardFormatListener(g_msgWnd);
+        listeningForClips = false;
+        KillTimer(g_msgWnd, TIMER_CLIP_RETRY);
+        KillTimer(g_msgWnd, TIMER_CLIP_PASTE);
+        g_clips.clear();
+    }
+}
 void ReadClipboard() {
+    if (!listeningForClips || !C.showClipboard) return;
     static UINT exclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
     static UINT viewerIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
     static UINT canInclude = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
@@ -9118,7 +9424,7 @@ void ReadClipboard() {
     }
     bool allowed = true;
     if (IsClipboardFormatAvailable(canInclude))
-        if (HANDLE h = GetClipboardData(canInclude))
+        if (HANDLE h = GetClipboardData(canInclude); h && GlobalSize(h) >= sizeof(DWORD))
             if (auto* p = (const DWORD*)GlobalLock(h)) { allowed = *p != 0; GlobalUnlock(h); }
     ClipItem item;
     if (allowed) {
@@ -9126,19 +9432,22 @@ void ReadClipboard() {
             if (HANDLE h = GetClipboardData(CF_UNICODETEXT))
                 if (auto* p = (const wchar_t*)GlobalLock(h)) {
                     size_t n = wcsnlen(p, GlobalSize(h) / sizeof(wchar_t));
-                    item.text.assign(p, std::min<size_t>(n, 200000));
+                try { item.text.assign(p, std::min<size_t>(n, 200000)); } catch (const std::bad_alloc&) {}
                     GlobalUnlock(h);
                 }
         } else if (IsClipboardFormatAvailable(CF_DIB)) {
             if (HANDLE h = GetClipboardData(CF_DIB)) {
                 SIZE_T n = GlobalSize(h);
-                if (n > sizeof(BITMAPINFOHEADER) && n <= (64u << 20))
-                    if (auto* p = (const uint8_t*)GlobalLock(h)) { item.dib.assign(p, p + n); GlobalUnlock(h); }
+                if (n > sizeof(BITMAPINFOHEADER) && n <= (16u << 20))
+                if (auto* p = (const uint8_t*)GlobalLock(h)) {
+                    try { item.dib.assign(p, p + n); } catch (const std::bad_alloc&) {}
+                    GlobalUnlock(h);
+                }
             }
         }
     }
     CloseClipboard();
-    if (item.dib.empty() && Trim(item.text).empty()) return;
+    if (item.dib.empty() && item.text.empty()) return;
     // the same thing copied again moves to the top and keeps its pin
     for (auto it = g_clips.begin(); it != g_clips.end(); ++it)
         if (item.dib.empty() ? it->text == item.text : it->dib == item.dib) {
@@ -9148,11 +9457,19 @@ void ReadClipboard() {
             break;
         }
     item.id = ++g_clipSeq;
-    g_clips.insert(g_clips.begin(), std::move(item));
+    auto bytes = [](const ClipItem& c) { return c.dib.size() + c.text.size() * sizeof(wchar_t); };
+    size_t total = bytes(item);
+    for (auto& c : g_clips) total += bytes(c);
+    while (total > (48u << 20) || g_clips.size() >= 60) {
+        auto it = std::find_if(g_clips.rbegin(), g_clips.rend(), [](auto& c){ return !c.pinned; });
+        if (it == g_clips.rend()) return;
+        total -= bytes(*it);
+        g_clips.erase(std::prev(it.base()));
+    }
+    try { g_clips.insert(g_clips.begin(), std::move(item)); }
+    catch (const std::bad_alloc&) { return; }
     size_t kept = 0;
-    for (auto it = g_clips.begin(); it != g_clips.end();)
-        if (!it->pinned && ++kept > 30) it = g_clips.erase(it);
-        else ++it;
+    std::erase_if(g_clips, [&](auto& c) { return !c.pinned && ++kept > 30; });
     if (S.popKind == PopKind::Clipboard && g_popup) g_popup->dirty = true;
 }
 
@@ -9164,7 +9481,8 @@ ComPtr<ID2D1Bitmap> ClipThumb(ClipItem& item) {
     if (bih->biCompression == BI_BITFIELDS && bih->biSize == sizeof(BITMAPINFOHEADER)) off += 12;
     DWORD colors = bih->biClrUsed ? bih->biClrUsed : (bih->biBitCount <= 8 ? 1u << bih->biBitCount : 0);
     off += colors * 4;
-    std::vector<uint8_t> file(14 + item.dib.size());
+    std::vector<uint8_t> file;
+    try { file.resize(14 + item.dib.size()); } catch (const std::bad_alloc&) { return {}; }
     BITMAPFILEHEADER fh{};
     fh.bfType = 0x4D42;
     fh.bfSize = (DWORD)file.size();
@@ -9409,19 +9727,24 @@ void ClearThumbs() {
     g_ov.clear();
 }
 
+// Both threads live in the tool. Keep preview pixels private to this process.
+std::mutex previewLock;
+HWND previewSource{};
+using PreviewPixels = std::vector<uint32_t>;
+std::shared_ptr<PreviewPixels> previewResult;
 ComPtr<ID2D1Bitmap> TilingPreview(int ws, int j, HWND h) {
     if (Ask(10, ws, j) != 1) return {};
-    HANDLE map = OpenFileMappingW(FILE_MAP_READ, FALSE, Fmt(L"Local\\WindowslandPreview_%u_%u", g_tiling.pid, HandleToULong(h)).c_str());
-    if (!map) return {};
-    ComPtr<ID2D1Bitmap> b;
-    if (auto* px = (uint32_t*)MapViewOfFile(map, FILE_MAP_READ, 0, 0, 320 * 180 * 4)) {
-        std::vector<uint32_t> copy(px, px + 320 * 180);
-        for (auto& v : copy) v |= 0xff000000;
-        D2D1_BITMAP_PROPERTIES bp{{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96, 96};
-        G.dc->CreateBitmap({320, 180}, copy.data(), 320 * 4, bp, &b);
-        UnmapViewOfFile(px);
+    std::shared_ptr<PreviewPixels> pixels;
+    {
+        std::lock_guard lock(previewLock);
+        if (previewSource != h) return {};
+        pixels = std::move(previewResult);
+        previewSource = nullptr;
     }
-    CloseHandle(map);
+    if (!pixels) return {};
+    ComPtr<ID2D1Bitmap> b;
+    D2D1_BITMAP_PROPERTIES bp{{DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, 96, 96};
+    G.dc->CreateBitmap({320, 180}, pixels->data(), 320 * 4, bp, &b);
     return b;
 }
 
@@ -9884,6 +10207,7 @@ std::wstring CurrentValue(const wchar_t* key) {
 
 void ApplyConfigChange() {
     LoadConfig();
+    SyncClipListener(C.showClipboard);
     PublishDnd();  // dndSilence
     g_keys[0] = ParseCombo(C.overviewKey);
     g_keys[1] = ParseCombo(C.sidebarKey);
@@ -10098,7 +10422,7 @@ bool TileIntKey(const std::wstring& k) {
         L"workspaceBackAndForth", L"floatNonResizable"};
     return keys.count(k) > 0;
 }
-std::wstring TileValue(const std::wstring& k) {
+std::wstring ReadTileValue(const std::wstring& k) {
     std::wstring o;
     bool isInt = TileIntKey(k);
     if (OverrideFor(k.c_str(), isInt, o)) return o;
@@ -10113,6 +10437,11 @@ std::wstring TileValue(const std::wstring& k) {
     int v = Wh_GetIntSetting(k.c_str());
     if (auto it = defaults.find(k); it != defaults.end() && v <= 0) v = it->second;
     return std::to_wstring(std::max(v, 0));
+}
+std::wstring TileValue(const std::wstring& k) {
+    auto [it, inserted] = tileCache.try_emplace(k);
+    if (inserted) it->second = ReadTileValue(k);
+    return it->second;
 }
 
 // Tiling's shortcuts (an array of combo + action) shown in panels by what they do.
@@ -10339,7 +10668,7 @@ void DrawSettings(Surface& s) {
     // nav rail
     float railX = 16, ry = 70;
     D2D1_RECT_F fab = R(railX, ry, 150, 56);
-    if (Button(fab, 16, T.primaryContainer, T.onPrimaryContainer)) Launch(L"C:\\Program Files\\Windhawk\\windhawk.exe");
+    if (Button(fab, 16, T.primaryContainer, T.onPrimaryContainer)) OpenWindhawk();
     Icon(ic::open_in_new, fab.left + 26, fab.top + 28, 20, T.onPrimaryContainer);
     Text(L"Windhawk", R(fab.left + 44, fab.top, 100, 56), 15, T.onPrimaryContainer, 500);
     ry += 76;
@@ -10372,7 +10701,7 @@ void DrawSettings(Surface& s) {
     else if (page.sections.empty()) {  // About
         Sparkle(cx + 30, y + 40, 26, T.primary);
         Text(L"Pebble Shell", R(cx + 70, y + 14, cw - 70, 30), 22, T.onLayer1, 600);
-        Text(L"Version 1.8.3  ·  Windhawk tool mod", R(cx + 70, y + 44, cw - 70, 22), 15, T.subtext);
+        Text(L"Version 1.0  ·  Windhawk tool mod", R(cx + 70, y + 44, cw - 70, 22), 15, T.subtext);
         y += 100;
         std::wstring about =
             L"A Windows port of end-4's illogical impulse shell, drawn inside Windhawk.\n\n"
@@ -10515,6 +10844,7 @@ void UiMain() {
     g_keys[1] = ParseCombo(C.sidebarKey);
     g_keys[2] = ParseCombo(C.sessionKey);
     RefreshTheme();
+    refreshTarget.store(g_msgWnd);
     OpenAudio();
     PollAudio();
     PollStats();
@@ -10539,8 +10869,8 @@ void UiMain() {
     g_worker = std::thread(WorkerMain);
     StartHookThread(inst);
     LoadDnd();  // the shell's do not disturb, kept across restarts
-    AddClipboardFormatListener(g_msgWnd);  // clipboard history (the bar's clipboard panel)
-    SetTimer(g_msgWnd, TIMER_FAST, 100, nullptr);
+    SyncClipListener(C.showClipboard);
+    RequestRefresh(WindowsChanged | SoundChanged);
     SetTimer(g_msgWnd, TIMER_SLOW, 1000, nullptr);
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!timer) timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
@@ -10576,8 +10906,10 @@ void UiMain() {
         }
     }
     g_exiting = true;
+    refreshTarget.store(nullptr);
     if (g_workEvent) SetEvent(g_workEvent);
-    RemoveClipboardFormatListener(g_msgWnd);
+    SyncClipListener(false);
+    RestoreGamma();
     StopHookThread();
     if (g_worker.joinable()) g_worker.join();
     TilingGoodbye();
@@ -10590,7 +10922,16 @@ void UiMain() {
     while (!g_surfaces.empty()) DestroySurface(g_surfaces.back().get());
     g_ms.clear();
     g_iconCache.clear();
+    CloseAppMenu();
+    g_overviewShot.Reset();
+    g_sessionShot.Reset();
     S.art.Reset();
+    DisconnectVolumeEvents();
+    if (deviceEvents) deviceEvents->UnregisterEndpointNotificationCallback(soundEvents.Get());
+    deviceEvents.Reset();
+    soundEvents.Reset();
+    g_clips.clear();
+    g_tray.clear();
     g_audio = {};
     DestroyWindow(g_msgWnd);
     g_msgWnd = nullptr;
@@ -10612,24 +10953,37 @@ DWORD WINAPI UiThread(LPVOID) {
 }  // namespace
 
 #if !defined(WP_TEST) && !defined(WP_STANDALONE)
-
+namespace WPTiling {
+BOOL TilingInit();
+void TilingUninit();
+void TilingSettingsChanged();
+void TrayStart();
+void TrayStop();
+}
 BOOL WhTool_ModInit() {
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stop || !WPTiling::TilingInit()) return FALSE;
     g_uiThread = CreateThread(nullptr, 0, UiThread, nullptr, 0, &g_uiThreadId);
+    if (!g_uiThread) WPTiling::TilingUninit();
     return g_uiThread != nullptr;
 }
 
 void WhTool_ModSettingsChanged() {
     if (g_msgWnd) PostMessageW(g_msgWnd, WM_SHELL_RELOAD, 0, 0);
+    WPTiling::TilingSettingsChanged();
 }
 
 void WhTool_ModUninit() {
+    g_exiting = true;
     if (g_stop) SetEvent(g_stop);
+    RestoreGamma();
     if (g_uiThread) {
         WaitForSingleObject(g_uiThread, 10000);
+        RestoreGamma();
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
+    WPTiling::TilingUninit();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -10947,6 +11301,7 @@ constexpr int SQLITE_OPEN_READONLY = 0x1;
 constexpr int SQLITE_ROW = 100;
 constexpr int SQLITE_DONE = 101;
 
+HMODULE sqliteModule = nullptr;
 bool LoadSqlite() {
     if (g_sqlite.loaded) {
         return true;
@@ -10966,6 +11321,8 @@ bool LoadSqlite() {
     *(void**)&g_sqlite.close = get("sqlite3_close");
     g_sqlite.loaded = g_sqlite.open_v2 && g_sqlite.prepare_v2 && g_sqlite.step && g_sqlite.column_blob &&
                       g_sqlite.column_bytes && g_sqlite.finalize && g_sqlite.close;
+    if (g_sqlite.loaded) sqliteModule = module;
+    else { FreeLibrary(module); g_sqlite = {}; }
     return g_sqlite.loaded;
 }
 
@@ -11099,7 +11456,7 @@ std::wstring ImageFromPayload(const std::string& payload, const std::wstring& au
         };
         auto starts = [&](const wchar_t* prefix) { return _wcsnicmp(src.c_str(), prefix, wcslen(prefix)) == 0; };
         if (starts(L"http://") || starts(L"https://")) {
-            continue;  // web images aren't fetched (no network access); the app icon or the letter is used instead
+            continue;  // Cards are local-only. The sidebar has a separate opt-in for HTTPS.
         }
         if (starts(L"ms-appx:///")) {
             std::wstring root = PackagePath(family);
@@ -11588,21 +11945,7 @@ bool FindReplyToast(Command& command) {
     return found;
 }
 
-// The last few reply results, without any message text, so a failure can be traced: the mod's storage key replyLog.
-// 1 sent, 2 unknown, 3 no notification center, 4 toast not in the center, 5 no reply box, 6 text not taken,
-// 7 no send button, 8 send button disabled, 9 no stored toast with a reply box for this sender.
-void LogReply(const wchar_t* from, int result) {
-    std::vector<wchar_t> buffer(2048);
-    Wh_GetStringValue(L"replyLog", buffer.data(), (int)buffer.size());
-    std::wstring log = buffer.data();
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    wchar_t line[64];
-    swprintf(line, 64, L"%02d:%02d:%02d %ls %d\n", t.wHour, t.wMinute, t.wSecond, from, result);
-    log += line;
-    while (log.size() > 1500) log.erase(0, log.find(L'\n') + 1);
-    Wh_SetStringValue(L"replyLog", log.c_str());
-}
+
 
 
 HANDLE g_stopEvent = nullptr;
@@ -12220,7 +12563,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                     anyOfSender = true;
                     int result = FindReplyToast(command) ? centerCommand(command.info, command) : 9;
                     anyOfSender = false;
-                    LogReply(L"panel", result);
+
                     PostMessageW(command.notify, WM_APP + 319, 0, result);
                     continue;
                 }
@@ -12235,7 +12578,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
                         int viaCenter=centerCommand(command.info,command);
                         if (viaCenter==1 || viaCenter==2 || !result || viaCenter>result) result=viaCenter;
                     }
-                    LogReply(L"card", result);
+
                     if (HWND window=g_window.load()) PostMessageW(window,WM_WP_REPLY,command.ticket,result);
                     if (result==1 && onBanner!=known.end()) onBanner->until=0;
                     continue;
@@ -12879,6 +13222,7 @@ IDWriteTextFormat* g_fieldFormat = nullptr;   // reply box: left, vertically cen
 ID2D1DCRenderTarget* g_target = nullptr;
 HDC g_memDC = nullptr;
 HBITMAP g_bitmap = nullptr;
+HGDIOBJ g_originalBitmap = nullptr;
 SIZE g_bitmapSize{};
 
 HMONITOR Monitor() {
@@ -13062,7 +13406,7 @@ std::wstring StripMarkdown(const std::wstring& in, std::vector<MarkRange>& range
     return out;
 }
 
-// Resolve the app locally through the Windows Apps folder. Never fetch web avatars.
+    // Card app icons always come from the local Apps folder.
 ID2D1Bitmap* IconById(const std::wstring& id) {
     if (!g_wic) return nullptr;
     if (id.empty()) return nullptr;
@@ -13569,17 +13913,17 @@ void DrawCard(Card& card, int index, float x, float alpha) {
         }
         FillRounded(button, kFieldRadius, over ? theme.fieldHover : theme.field, alpha);
         auto label=card.info.buttons[i];
-        if (i==card.pressedButton && card.ticket) label=L"Gönderiliyor…";
+        if (i==card.pressedButton && card.ticket) label=L"Sending…";
         if (i==card.pressedButton && card.failed) {
             switch(card.failed) {
-                case 2: label=L"Durum belirsiz · Uygulamayı kontrol et"; break;
-                case 3: label=L"Bildirim merkezi açılmadı"; break;
-                case 4: label=L"Bildirim bulunamadı · Ctrl+C"; break;
-                case 5: label=L"Yanıt alanı bulunamadı"; break;
-                case 6: label=L"Metin aktarılamadı"; break;
-                case 7: label=L"Gönder düğmesi bulunamadı"; break;
-                case 8: label=L"Gönder düğmesi devre dışı"; break;
-                default: label=L"İletilemedi · Tekrar dene";
+                case 2: label=L"Status unknown · Check the app"; break;
+                case 3: label=L"Could not open notification center"; break;
+                case 4: label=L"Notification not found · Ctrl+C"; break;
+                case 5: label=L"Reply field not found"; break;
+                case 6: label=L"Could not enter text"; break;
+                case 7: label=L"Send button not found"; break;
+                case 8: label=L"Send button disabled"; break;
+                default: label=L"Delivery failed · Try again";
             }
         }
         DrawString(label,g_buttonFormat,button,theme.chipInk,alpha);
@@ -13688,14 +14032,20 @@ bool Render() {
     }
     SIZE size{(LONG)(g_settings.width * scale + 0.5f), (LONG)(heightDip * scale + 0.5f)};
     if (size.cx != g_bitmapSize.cx || size.cy != g_bitmapSize.cy) {
-        if (g_bitmap) {
-            DeleteObject(g_bitmap);
-        }
+
         BITMAPINFO bi{};
         bi.bmiHeader = {sizeof(BITMAPINFOHEADER), size.cx, -size.cy, 1, 32, BI_RGB};
         void* bits = nullptr;
-        g_bitmap = CreateDIBSection(g_memDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-        SelectObject(g_memDC, g_bitmap);
+        HBITMAP next = CreateDIBSection(g_memDC, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!next) return false;
+        HGDIOBJ previous = SelectObject(g_memDC, next);
+        if (!previous || previous == HGDI_ERROR) {
+            DeleteObject(next);
+            return false;
+        }
+        if (!g_originalBitmap) g_originalBitmap = previous;
+        if (g_bitmap) DeleteObject(g_bitmap);
+        g_bitmap = next;
         g_bitmapSize = size;
     }
     RECT bindRect{0, 0, size.cx, size.cy};
@@ -13950,11 +14300,15 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             wchar_t cls[32]{};
             if (!data || data->dwData != 0x57505259 || !data->lpData || data->cbData > 65536 || !IsWindow(from) ||
                 !GetClassNameW(from, cls, 32) || wcscmp(cls, L"PebbleShellMsg") != 0) return FALSE;
+            if (data->cbData % sizeof(wchar_t)) return FALSE;
+            auto image = ::ProcessPath(from);
+            if (image.empty() || _wcsicmp(PathFindFileNameW(image.c_str()), L"windhawk.exe") != 0)
+                return FALSE;
             std::wstring all((const wchar_t*)data->lpData, data->cbData / sizeof(wchar_t));
             std::vector<std::wstring> parts;
             for (size_t start = 0, end; (end = all.find(L'\0', start)) != std::wstring::npos; start = end + 1)
                 parts.push_back(all.substr(start, end - start));
-            if (parts.size() < 3 || parts[0].empty() || parts[2].empty()) return FALSE;
+            if (parts.size() != 3 || !::ReplyAllowed(parts[0]) || parts[2].empty()) return FALSE;
             Command command{};
             command.action = Action::Button;
             command.info.title = parts[1];
@@ -14007,9 +14361,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 auto& apps=InstalledApps();
                 if (wParam<=apps.size()) demo.info.app=apps[wParam-1].name;
             }
-            demo.info.title=L"Bildirim önizlemesi";
-            demo.info.text=L"Yeni bildirimler seçtiğin köşede, temanın renkleriyle görünecek.";
-            demo.info.buttons={L"Tamam"};
+            demo.info.title=L"Notification preview";
+            demo.info.text=L"New notifications appear in the selected corner using your theme colors.";
+            demo.info.buttons={L"OK"};
             demo.showAvatar=g_settings.showAvatars;
             demo.shownAt=NowMs();
             LayoutCard(demo);
@@ -14323,10 +14677,15 @@ void ReleaseResources() {
     }
     g_cards.clear();
     if (g_bitmap) {
+        if (g_originalBitmap) SelectObject(g_memDC, g_originalBitmap);
         DeleteObject(g_bitmap);
+        g_bitmap = nullptr;
+        g_originalBitmap = nullptr;
+        g_bitmapSize = {};
     }
     if (g_memDC) {
         DeleteDC(g_memDC);
+        g_memDC = nullptr;
     }
     for (IUnknown* object : std::initializer_list<IUnknown*>{g_target, g_iconFormat, g_bigIconFormat, g_fieldFormat, g_buttonFormat, g_letterFormat,
                                                              g_textFormat, g_titleFormat, g_dwrite, g_wic, g_d2d}) {
@@ -14396,6 +14755,17 @@ DWORD WINAPI UiThread(LPVOID) {
     return 0;
 }
 
+// Tray capture must still work when notifications or card rendering are unavailable.
+HANDLE trayThread{};
+DWORD WINAPI TrayWorker(LPVOID) {
+    if (!IsShellProcess()) return 0;
+    do {
+        WPTiling::TrayStart();
+    } while (WaitForSingleObject(g_stopEvent, 2000) == WAIT_TIMEOUT);
+    WPTiling::TrayStop();
+    return 0;
+}
+
 bool StartCards() {
     g_stopEvent = CreateEvent(nullptr, TRUE, FALSE, nullptr);
     g_wakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
@@ -14403,6 +14773,7 @@ bool StartCards() {
     if (!g_stopEvent || !g_wakeEvent || !g_workerReady) {
         return false;
     }
+    trayThread = CreateThread(nullptr, 0, TrayWorker, nullptr, 0, nullptr);
     // The worker first: the card thread waits for it (see UiThread).
     g_workerThread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
     if (!g_workerThread) {
@@ -14414,15 +14785,19 @@ bool StartCards() {
 
 // Both threads end soon after the stop event: the card thread waits on it, the worker checks it between toasts
 // and while reading a new one.
-// Neither sends messages to the thread unloading the mod, so waiting without a timeout can't deadlock, and the mod's
-// code is never freed while one of them still runs.
+// Let the taskbar process synchronous subclass messages during shutdown.
 void StopCards() {
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
-    for (HANDLE* handle : {&g_uiThread, &g_workerThread, &g_wakeEvent, &g_workerReady, &g_stopEvent}) {
+    for (HANDLE* handle : {&trayThread, &g_uiThread, &g_workerThread, &g_wakeEvent, &g_workerReady, &g_stopEvent}) {
         if (*handle) {
-            if (handle == &g_uiThread || handle == &g_workerThread) {
+            if (handle == &trayThread || handle == &g_uiThread || handle == &g_workerThread) {
+                while (MsgWaitForMultipleObjectsEx(1, handle, INFINITE, QS_SENDMESSAGE,
+                                                   MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1) {
+                    MSG msg;
+                    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+                }
                 WaitForSingleObject(*handle, INFINITE);
             }
             CloseHandle(*handle);
@@ -14433,8 +14808,7 @@ void StopCards() {
 
 ////////////////////////////////////////////////////////////////////////////////
 // Process roles: ShellExperienceHost only hides the banner; explorer hides it too (some builds move it from there),
-// and the shell's explorer also reads the toasts and draws the cards (IsShellProcess). Windhawk's separate "tool mod"
-// process didn't survive reloads, and explorer is always running anyway.
+// Explorer also runs the notification UI and the tray subclass. Tiling runs in the tool process.
 
 // Sound: ShellExperienceHost plays a toast's sound by opening its .wav when the banner comes up, and banners come one
 // at a time (about 7 s each), so with the cards the sounds would keep coming after the cards are gone. While the card
@@ -14513,6 +14887,7 @@ void CardsBeforeUninit() {
 void CardsUninit() {
     if (g_explorer) {
         StopCards();
+    if (sqliteModule) { FreeLibrary(sqliteModule); sqliteModule = nullptr; }
     }
 }
 
@@ -14580,8 +14955,9 @@ void ResolvePanelSources(std::vector<Note>& notes) {
         pictures[path]=data;
         return data;
     };
-    // A web picture (WhatsApp sends its CDN address): downloaded once, kept in memory only.
+    auto deadline = GetTickCount64() + 2500;
     auto webPicture=[&](const std::string& payload) -> std::shared_ptr<std::vector<uint8_t>> {
+        if (!remoteAvatars || g_exiting || GetTickCount64() >= deadline) return nullptr;
         for (size_t at=0;(at=payload.find("<image",at))!=std::string::npos;at++) {
             size_t end=payload.find('>',at);
             if (end==std::string::npos) break;
@@ -14593,12 +14969,30 @@ void ResolvePanelSources(std::vector<Note>& notes) {
             std::shared_ptr<std::vector<uint8_t>> data;
             try {
                 winrt::Windows::Web::Http::HttpClient client;
-                auto buffer=client.GetBufferAsync(winrt::Windows::Foundation::Uri(src)).get();
-                if (buffer.Length()>0 && buffer.Length()<=4194304) {
+                auto ready = [&](auto const& op) {
+                    using winrt::Windows::Foundation::AsyncStatus;
+                    while (op.Status() == AsyncStatus::Started) {
+                        if (!remoteAvatars || g_exiting || GetTickCount64() >= deadline) {
+                            op.Cancel();
+                            return false;
+                        }
+                        Sleep(25);
+                    }
+                    return op.Status() == AsyncStatus::Completed;
+                };
+                using namespace winrt::Windows::Storage::Streams;
+                auto open = client.GetInputStreamAsync(winrt::Windows::Foundation::Uri(src));
+                if (!ready(open)) return nullptr;
+                auto stream = open.GetResults();
+                constexpr uint32_t limit = 4u << 20;
+                auto read = stream.ReadAsync(Buffer(limit + 1), limit + 1, InputStreamOptions::None);
+                if (!ready(read)) return nullptr;
+                auto buffer = read.GetResults();
+                if (buffer.Length()>0 && buffer.Length()<=limit) {
                     data=std::make_shared<std::vector<uint8_t>>(buffer.data(),buffer.data()+buffer.Length());
                 }
             } catch (...) {}
-            if (pictures.size()>256) pictures.clear();
+            if (pictures.size()>16) pictures.clear();
             pictures[src]=data;
             return data;
         }
@@ -14649,7 +15043,7 @@ void ResolvePanelSources(std::vector<Note>& notes) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// illogical winpulse Tiling 1.11.7 (formerly the separate glazewm-tiling mod), runs in explorer.exe.
+// The window manager runs on its own thread inside the existing Windhawk tool.
 // Kept in its own namespace: its names (g_stop, g_hwnd, Trim, ...) are its own.
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -15180,8 +15574,8 @@ void AddShortcut(Settings& s,std::wstring combo,std::wstring action) {
             value=std::to_wstring(key.vk-VK_NUMPAD0);
         else return;
     } else if (action==L"terminal") {
-        action=L"run";
-        value=L"wt.exe";
+            action=L"pebble-terminal";
+
     } else if (action.rfind(L"layout-",0)==0) {
         value=action.substr(7);
         action=L"set-layout";
@@ -15189,21 +15583,9 @@ void AddShortcut(Settings& s,std::wstring combo,std::wstring action) {
     s.bindings.push_back({key,action,value});
 }
 
-void MigrateLayouts() {
-    if (Wh_GetIntValue(L"layoutMigration",0)) return;
-    wchar_t buf[100];
-    for (int i=0;i<1000;++i) {
-        swprintf(buf,100,L"workspaces[%d].name",i);
-        auto name=Trim(GetStr(buf));
-        if (name.empty()) break;
-        swprintf(buf,100,L"workspaces[%d].layout",i);
-        Wh_SetIntValue((L"layout-"+name).c_str(),int(ParseLayout(GetStr(buf))));
-    }
-    Wh_SetIntValue(L"layoutMigration",1);
-}
 
 void LoadSettings() {
-    ::g_overridesLoaded = false;  // the shell's settings window may have changed something
+    ::LoadOverrides();
     Settings s;
     s.openCurve=ParseCurve(GetStr(L"openCurve"));
     s.closeCurve=ParseCurve(GetStr(L"closeCurve"));
@@ -15237,8 +15619,8 @@ void LoadSettings() {
     s.badgeY[0] = TileInt(L"badgeY1");
     s.badgeY[1] = TileInt(L"badgeY2");
     s.padded = GetStr(L"fullscreenMode") == L"padded";
-    s.innerGap = std::max(0, (int)TileInt(L"innerGap"));
-    s.outerGap = std::max(0, (int)TileInt(L"outerGap"));
+    s.innerGap = std::clamp((int)TileInt(L"innerGap"), 0, 80);
+    s.outerGap = std::clamp((int)TileInt(L"outerGap"), 0, 80);
     s.borders = TileInt(L"focusBorders") != 0;
     s.activeColor = ParseColor(GetStr(L"activeBorderColor"), s.activeColor);
     s.inactiveBorders = TileInt(L"inactiveBorders") != 0;
@@ -15867,6 +16249,31 @@ void TransitionsOff(HWND h, ULONGLONG backAt) {
     if (backAt && g_hwnd) SetTimer(g_hwnd, TIMER_TRANSITIONS, 250, nullptr);
 }
 
+// Properties survive the tool process but disappear with the HWND. Never hide
+// a window if it could not be marked for recovery (e.g. higher integrity).
+constexpr wchar_t kHidden[] = L"PebbleShell.Hidden.v1";
+bool ParkWindow(HWND h, bool minimized) {
+    if (!SetPropW(h, kHidden, (HANDLE)(UINT_PTR)(minimized ? 2 : 1))) return false;
+    if (ShowWindowAsync(h, SW_HIDE)) return true;
+    RemovePropW(h, kHidden);
+    return false;
+}
+void ReturnWindow(HWND h, bool minimized) {
+    if (ShowWindowAsync(h, minimized ? SW_SHOWMINNOACTIVE : SW_SHOWNA))
+        RemovePropW(h, kHidden);
+}
+BOOL CALLBACK RecoverWindow(HWND h, LPARAM) {
+    auto state = (UINT_PTR)GetPropW(h, kHidden);
+    if (state == 1 || state == 2) {
+        if (!IsWindowVisible(h)) {
+            ReturnWindow(h, state == 2);
+            SetTransitions(h, true);
+        }
+        else RemovePropW(h, kHidden);
+    }
+    return TRUE;
+}
+
 void HideNode(Node* n) {
     if (n->hiddenByWm) return;
     // A floating window comes back where it was left, also when it was moved by its own title bar.
@@ -15877,7 +16284,10 @@ void HideNode(Node* n) {
     n->hiddenByWm = true;
     n->visTick = GetTickCount();
     TransitionsOff(n->hwnd, 0);
-    ShowWindowAsync(n->hwnd, SW_HIDE);
+    if (!ParkWindow(n->hwnd, n->state == State::Minimized)) {
+        n->hiddenByWm = false;
+        TransitionsOff(n->hwnd, GetTickCount64() + 100);
+    }
 }
 
 void ShowNode(Node* n) {
@@ -15885,8 +16295,7 @@ void ShowNode(Node* n) {
     n->hiddenByWm = false;
     n->visTick = GetTickCount();
     TransitionsOff(n->hwnd, GetTickCount64() + 600);
-    ShowWindowAsync(n->hwnd, n->state == State::Minimized ? SW_SHOWMINNOACTIVE
-                                                          : SW_SHOWNA);
+    ReturnWindow(n->hwnd, n->state == State::Minimized);
 }
 
 void CenterFloat(Node* n, Monitor* m, bool center) {
@@ -16147,25 +16556,21 @@ void ApplyLayout(Workspace* ws, Layout lay) {
     LayoutWs(ws);
 }
 
-// ABM_SETSTATE is global. Only undo auto-hide if this instance enabled it.
-bool ownsAutoHide = false;
+// Hide only the affected monitor's taskbar. Never modify the saved appbar state.
+std::vector<HMONITOR> fullscreenTrays;
+void SyncShellTrays();
 void SyncTaskbar(bool shutdown = false) {
-    bool need = !shutdown && !g_paused && !S.padded &&
-        std::any_of(g_wins.begin(), g_wins.end(), [](Node* n) {
-            return n->state == State::Fullscreen && !n->maximized &&
-                   IsDisplayed(n->ws) && !n->hiddenByWm;
-        });
-    if (need == ownsAutoHide) return;
-    APPBARDATA data{};
-    data.cbSize = sizeof(data);
-    data.hWnd = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!data.hWnd) return;
-    LPARAM flags = SHAppBarMessage(ABM_GETSTATE, &data);
-    if (!!(flags & ABS_AUTOHIDE) != need) {
-        data.lParam = need ? flags | ABS_AUTOHIDE : flags & ~ABS_AUTOHIDE;
-        if (!SHAppBarMessage(ABM_SETSTATE, &data)) return;
-        ownsAutoHide = need;
-    } else if (!need) ownsAutoHide = false;
+    std::vector<HMONITOR> next;
+    if (!shutdown && !g_paused && !S.padded) {
+        for (Node* n : g_wins) {
+            if (n->state == State::Fullscreen && !n->maximized && !n->hiddenByWm &&
+                IsDisplayed(n->ws) && n->ws->mon) next.push_back(n->ws->mon->h);
+        }
+    }
+    if (next != fullscreenTrays) {
+        fullscreenTrays.swap(next);
+        SyncShellTrays();
+    }
 }
 
 void DetachTiling(Node* n);
@@ -16195,6 +16600,7 @@ void FitPreset(Workspace* ws,RECT area,int gap,bool horizontal) {
 }
 void LayoutWs(Workspace* ws) {
     SyncTaskbar();
+    RequestRefresh(WindowsChanged);
     if (!IsDisplayed(ws)) return;
     // A floating or minimized leaf must never consume a layout slot.
     for (auto* n:g_wins)
@@ -16204,6 +16610,7 @@ void LayoutWs(Workspace* ws) {
     int og = MulDiv(S.outerGap, m->dpi, 96);
     int ig = MulDiv(S.innerGap, m->dpi, 96);
     RECT r = m->work;
+    og = std::min(og, std::max(0, (std::min(RW(r), RH(r)) - 1) / 2));
     r.left += og;
     r.top += og;
     r.right -= og;
@@ -16250,6 +16657,7 @@ void SetBorder(Node* n, COLORREF c) {
 }
 
 void UpdateBorders() {
+    RequestRefresh(WindowsChanged);
     HWND fg = GetForegroundWindow();
     for (Node* n : g_wins) {
         COLORREF c = kColorDefault;
@@ -16264,14 +16672,7 @@ void UpdateBorders() {
 void ForceForeground(HWND h) {
     if (!h || GetForegroundWindow() == h) return;
     SendMaskKey();  // gives this process the "last input" right
-    if (SetForegroundWindow(h)) return;
-    HWND fg = GetForegroundWindow();
-    DWORD ft = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    DWORD me = GetCurrentThreadId();
-    if (ft && ft != me) AttachThreadInput(me, ft, TRUE);
-    BringWindowToTop(h);
     SetForegroundWindow(h);
-    if (ft && ft != me) AttachThreadInput(me, ft, FALSE);
 }
 
 void FocusNode(Node* n) {
@@ -16340,8 +16741,8 @@ struct Preview {
     HBITMAP bitmap{};
     void* pixels{};
     RECT rect{};
-    HANDLE shared{};
-    ~Preview() { if(shared) CloseHandle(shared); if (bitmap) DeleteObject(bitmap); previewBytes-=bytes; }
+    std::shared_ptr<PreviewPixels> thumbnail;
+    ~Preview() { if (bitmap) DeleteObject(bitmap); previewBytes-=bytes; }
 };
 using Microsoft::WRL::ComPtr;
 struct Compositor {
@@ -16358,7 +16759,8 @@ struct Compositor {
             SUCCEEDED(device.As(&dxgi)) &&
             SUCCEEDED(DCompositionCreateDevice(dxgi.Get(),IID_PPV_ARGS(comp.GetAddressOf())));
     }
-} gpu;
+};
+[[clang::no_destroy]] Compositor gpu;
 
 struct Slide {
     Workspace* outgoing{};
@@ -16370,7 +16772,8 @@ struct Slide {
     double revealTime{},visibleSince{},fadeTime{},due{},period{};
     ComPtr<IDCompositionTarget> target;
     ComPtr<IDCompositionVisual> root;
-} slide;
+};
+[[clang::no_destroy]] Slide slide;
 // Use continuous compositor curves at native refresh, discrete samples for a custom cap.
 bool SmoothCurve(IDCompositionAnimation* a,float from,float to,int ms,double period,const Curve& curve) {
     // Compositor samples short continuous segments at native refresh.
@@ -16490,7 +16893,8 @@ struct CloseEffect {
     ULONGLONG stamp{};
     std::shared_ptr<Preview> pic;
     ComPtr<IDCompositionTarget> target;
-} closeFx;
+};
+[[clang::no_destroy]] CloseEffect closeFx;
 void ClearClose() {
     if (g_hwnd) KillTimer(g_hwnd,TIMER_EXITFX);
     HWND host=closeFx.host;
@@ -16804,7 +17208,7 @@ std::wstring ClassOf(HWND h) {
 
 std::wstring TitleOf(HWND h) {
     wchar_t b[512] = {};
-    GetWindowTextW(h, b, 512);
+    InternalGetWindowText(h, b, 512);
     return b;
 }
 
@@ -16863,6 +17267,9 @@ bool IsDialogOrPanel(HWND h,const std::wstring& cls,LONG st,LONG ex) {
 bool ShouldManage(HWND h, bool& forceFloat) {
     forceFloat = false;
     if (!IsWindow(h) || !IsWindowVisible(h) || h == g_hwnd) return false;
+    DWORD ownerPid = 0;
+    GetWindowThreadProcessId(h, &ownerPid);
+    if (ownerPid == GetCurrentProcessId()) return false;
     if (GetAncestor(h, GA_ROOT) != h) return false;
     LONG st = GetWindowLongW(h, GWL_STYLE);
     LONG ex = GetWindowLongW(h, GWL_EXSTYLE);
@@ -17155,6 +17562,7 @@ void Unmanage(HWND h) {
     if (n && slide.outgoing) { EndSlide(); n=FindNode(h); }
     if(n) LimitRunningMotion();
     if (!n) return;
+    if (n->hiddenByWm && IsWindow(h)) ReturnWindow(h, n->state == State::Minimized);
     if(h==pad.hwnd) pad={};
     if(h==pad.neighbor) pad.neighbor=nullptr;
     if (h==closeFx.source && (!IsWindow(h) || !IsWindowVisible(h)) && !AnimateClose()) ClearClose();
@@ -17186,9 +17594,7 @@ void UnmanageAll() {
     for (Node* n : g_wins) {
         if (IsWindow(n->hwnd)) {
             if (n->hiddenByWm)
-                ShowWindowAsync(n->hwnd, n->state == State::Minimized
-                                             ? SW_SHOWMINNOACTIVE
-                                             : SW_SHOWNA);
+                ReturnWindow(n->hwnd, n->state == State::Minimized);
             if (n->border != kColorDefault) {
                 COLORREF c = kColorDefault;
                 DwmSetWindowAttribute(n->hwnd, kBorderAttr, &c, sizeof(c));
@@ -17197,6 +17603,7 @@ void UnmanageAll() {
         delete n;
     }
     g_wins.clear();
+    RestoreTransitions(true);
     for (auto& w : g_wss) {
         DeleteSplits(w->root);
         w->focus.clear();
@@ -17233,7 +17640,7 @@ void Sweep() {
         if (n->hiddenByWm && now - n->visTick > 1000 && IsWindowVisible(n->hwnd) && GetForegroundWindow() != n->hwnd) {
             n->visTick = now;
             TransitionsOff(n->hwnd, 0);
-            ShowWindowAsync(n->hwnd, SW_HIDE);
+            ParkWindow(n->hwnd, n->state == State::Minimized);
         }
     std::vector<HWND> fullscreen;
     for (Node* n:g_wins) if (NativeFullscreen(n->hwnd)) fullscreen.push_back(n->hwnd);
@@ -17926,9 +18333,7 @@ void ShellExec(const std::wstring& rest) {
         file = r.substr(0, sp);
         if (sp != std::wstring::npos) params = Trim(r.substr(sp));
     }
-    ShellExecuteW(nullptr, nullptr, file.c_str(),
-                  params.empty() ? nullptr : params.c_str(), nullptr,
-                  SW_SHOWNORMAL);
+    ShellOpenQuietly(file.c_str(), params.empty() ? nullptr : params.c_str());
 }
 
 // The parking workspace never participates in monitor selection or normal focus.
@@ -18412,12 +18817,17 @@ void NativeFrame() {
 void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
                            LONG idChild, DWORD, DWORD) {
     if (!h || idObj != OBJID_WINDOW || idChild != CHILDID_SELF) return;
+    if (ev == EVENT_SYSTEM_FOREGROUND || ev == EVENT_SYSTEM_MINIMIZESTART ||
+        ev == EVENT_SYSTEM_MINIMIZEEND || ev == EVENT_OBJECT_SHOW ||
+        ev == EVENT_OBJECT_HIDE || ev == EVENT_OBJECT_DESTROY ||
+        (ev == EVENT_OBJECT_LOCATIONCHANGE && h == GetForegroundWindow()))
+        RequestRefresh(WindowsChanged);
     if (ev==EVENT_OBJECT_DESTROY) ForgetPending(h);
     if (h==pad.hwnd && ev!=EVENT_OBJECT_DESTROY) {
         auto* parked=FindNode(h);
         if(parked && parked->ws==&parking) {
             if((ev==EVENT_OBJECT_SHOW || ev==EVENT_OBJECT_UNCLOAKED) && IsWindowVisible(h))
-                ShowWindowAsync(h,SW_HIDE);
+                ParkWindow(h, parked->state == State::Minimized);
             return;
         }
     }
@@ -18440,7 +18850,7 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND h, LONG idObj,
                 else {
                     n->visTick = GetTickCount();
                     TransitionsOff(h, 0);
-                    ShowWindowAsync(h, SW_HIDE);
+                    ParkWindow(h, n->state == State::Minimized);
                 }
             }
             break;
@@ -18686,18 +19096,17 @@ void RunProgram(std::wstring v) {
     v = Trim(v);
     if (v.empty()) return;
     wchar_t exp[2048];
-    if (ExpandEnvironmentStringsW(v.c_str(), exp, 2048)) v = exp;
+    DWORD len = ExpandEnvironmentStringsW(v.c_str(), exp, ARRAYSIZE(exp));
+    if (len && len <= ARRAYSIZE(exp)) v = exp;
     std::wstring unq = v;
     if (unq.size() >= 2 && unq.front() == L'"' && unq.back() == L'"')
         unq = unq.substr(1, unq.size() - 2);
     if (GetFileAttributesW(unq.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        ShellExecuteW(nullptr, nullptr, unq.c_str(), nullptr, nullptr,
-                      SW_SHOWNORMAL);
+        ShellOpenQuietly(unq.c_str());
         return;
     }
     if (Lower(v) == L"wt.exe") {
-        if ((INT_PTR)ShellExecuteW(nullptr, nullptr, L"wt.exe", nullptr,
-                                   nullptr, SW_SHOWNORMAL) <= 32)
+        if (!ShellOpenQuietly(L"wt.exe"))
             ShellExec(L"cmd.exe");
         return;
     }
@@ -18800,7 +19209,7 @@ LRESULT CALLBACK MouseProc(int code, WPARAM msg, LPARAM lp);
 DWORD g_kbThreadId = 0;
 HANDLE g_kbThread = nullptr;
 DWORD WINAPI KbThread(LPVOID ready) {
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     MSG m;
     PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);  // a message queue before anyone posts WM_QUIT
     g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, KbProc, GetModuleHandleW(nullptr), 0);
@@ -18815,14 +19224,15 @@ DWORD WINAPI KbThread(LPVOID ready) {
 void StartKbThread() {
     RebuildKeyTable();
     HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return;
     g_kbThread = CreateThread(nullptr, 0, KbThread, ready, 0, &g_kbThreadId);
-    if (g_kbThread) WaitForSingleObject(ready, 2000);
+    if (g_kbThread) WaitForSingleObject(ready, INFINITE);
     CloseHandle(ready);
 }
 void StopKbThread() {
     if (!g_kbThread) return;
     PostThreadMessageW(g_kbThreadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(g_kbThread, 3000);
+    WaitForSingleObject(g_kbThread, INFINITE);
     CloseHandle(g_kbThread);
     g_kbThread = nullptr;
 }
@@ -19529,6 +19939,7 @@ std::vector<TrayIcon> trayIcons;
 std::mutex trayLock;
 std::atomic<HWND> trayWnd{nullptr};
 
+std::vector<TrayIcon> traySnapshot;
 void TrayUpdate(DWORD op, const TrayNid32& n) {
     std::lock_guard<std::mutex> l(trayLock);
     bool byGuid=(n.uFlags & NIF_GUID) && n.cbSize>=offsetof(TrayNid32,hBalloonIcon);
@@ -19551,12 +19962,33 @@ void TrayUpdate(DWORD op, const TrayNid32& n) {
 }
 
 LRESULT CALLBACK TrayHookProc(HWND h, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
+    if (msg >= 0xC000 && msg == TrayQueryMessage()) {
+        std::lock_guard lock(trayLock);
+        if (wp == 20) {
+            std::erase_if(trayIcons, [](const TrayIcon& t) { return !IsWindow(t.hwnd); });
+            traySnapshot.clear();
+            for (const auto& t : trayIcons)
+                if (!t.hidden && t.icon && traySnapshot.size() < 64) traySnapshot.push_back(t);
+            return traySnapshot.size();
+        }
+        if ((size_t)lp >= traySnapshot.size()) return 0;
+        const auto& t = traySnapshot[lp];
+        switch (wp) {
+            case 21: return (LRESULT)t.hwnd;
+            case 22: return t.id;
+            case 23: return t.msg;
+            case 24: return (LRESULT)t.icon;
+            case 25: return t.version;
+        }
+        return 0;
+    }
     if (msg == WM_NCDESTROY) {
         // Windhawk removes the subclass on destruction. Retry when Explorer recreates the tray.
         HWND expected = h;
         if (trayWnd.compare_exchange_strong(expected, nullptr)) {
             std::lock_guard<std::mutex> lock(trayLock);
             trayIcons.clear();
+            traySnapshot.clear();
         }
     } else if (msg == WM_COPYDATA) {
         auto* cd=(COPYDATASTRUCT*)lp;
@@ -19596,6 +20028,7 @@ void TrayStop() {
     if (h && GetWindowThreadProcessId(h, &pid) && pid == GetCurrentProcessId())
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(h, TrayHookProc);
     std::lock_guard<std::mutex> l(trayLock);
+    traySnapshot.clear();
     trayIcons.clear();
 }
 
@@ -19607,20 +20040,31 @@ std::vector<HWND> shellHidden;
 
 void RestoreShellTrays() {
     bool any=!shellHidden.empty();
-    for(HWND t:shellHidden) if(IsWindow(t)) ShowWindowAsync(t,SW_SHOWNOACTIVATE);
+    for (HWND t : shellHidden) if (IsWindow(t)) ReturnWindow(t, false);
     shellHidden.clear();
     if(any && g_hwnd) SetTimer(g_hwnd,TIMER_MONITORS,80,nullptr);
 }
 
 void SyncShellTrays() {
-    if(!shellHideTray || !dotsHeight || GetTickCount64()>dotsUntil) { RestoreShellTrays(); return; }
+    bool all = shellHideTray && dotsHeight && GetTickCount64() <= dotsUntil;
+    if (!all && fullscreenTrays.empty()) { RestoreShellTrays(); return; }
+    auto shouldHide = [&](HWND t) {
+        auto mon = MonitorFromWindow(t, MONITOR_DEFAULTTONEAREST);
+        return all || std::find(fullscreenTrays.begin(), fullscreenTrays.end(), mon) != fullscreenTrays.end();
+    };
+    std::erase_if(shellHidden, [&](HWND t) {
+        if (!IsWindow(t)) return true;
+        if (shouldHide(t)) return false;
+        ReturnWindow(t, false);
+        return true;
+    });
     bool hid=false;
     for(auto cls:{L"Shell_TrayWnd",L"Shell_SecondaryTrayWnd"}) {
         HWND t=nullptr;
         while((t=FindWindowExW(nullptr,t,cls,nullptr))) {
-            if(!IsWindowVisible(t)) continue;
+            if (!IsWindowVisible(t) || !shouldHide(t) || !ParkWindow(t, false)) continue;
             if(std::find(shellHidden.begin(),shellHidden.end(),t)==shellHidden.end()) shellHidden.push_back(t);
-            ShowWindowAsync(t,SW_HIDE);
+
             hid=true;
         }
     }
@@ -19658,21 +20102,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 return g_wss.size();
             }
             if(wp==12)return g_mons.size();
-            if(wp>=20 && wp<=25) {
-                // Tray icons: 20 count, then per icon 21 window, 22 id, 23 callback message, 24 icon, 25 version.
-                std::lock_guard<std::mutex> l(trayLock);
-                trayIcons.erase(std::remove_if(trayIcons.begin(),trayIcons.end(),[](const TrayIcon& t){return !IsWindow(t.hwnd);}),trayIcons.end());
-                std::vector<const TrayIcon*> shown;
-                for(auto& t:trayIcons) if(!t.hidden && t.icon) shown.push_back(&t);
-                if(wp==20) return shown.size();
-                if(i>=shown.size()) return 0;
-                auto* t=shown[i];
-                if(wp==21) return (LRESULT)t->hwnd;
-                if(wp==22) return t->id;
-                if(wp==23) return t->msg;
-                if(wp==24) return (LRESULT)t->icon;
-                return t->version;
-            }
+
             if(wp==11){
                 if(i>=g_mons.size())return -1;
                 return MAKELONG((short)g_mons[i]->rc.left,(short)g_mons[i]->rc.top);
@@ -19699,17 +20129,20 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if(wp==9)return MAKELONG(RW(rc),RH(rc));
             if(wp==10 && n->preview && n->preview->pixels) {
                 auto& p=*n->preview;
-                if(p.shared)return 1;
-                wchar_t name[96];
-                swprintf(name,96,L"Local\\WindowslandPreview_%u_%u",GetCurrentProcessId(),HandleToULong(n->hwnd));
-                auto map=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,320*180*4,name);
-                if(!map)return 0;
-                if(GetLastError()==ERROR_ALREADY_EXISTS){CloseHandle(map);return 0;}
-                auto out=(DWORD*)MapViewOfFile(map,FILE_MAP_WRITE,0,0,0);
-                if(!out){CloseHandle(map);return 0;}
-                for(int y=0;y<180;y++)for(int x=0;x<320;x++)
-                    out[y*320+x]=((DWORD*)p.pixels)[(y*RH(rc)/180)*RW(rc)+x*RW(rc)/320];
-                UnmapViewOfFile(out);p.shared=map;return 1;
+                if (!p.thumbnail) {
+                    if (RW(rc) <= 0 || RH(rc) <= 0) return 0;
+                    auto pixels = std::make_shared<PreviewPixels>(320 * 180);
+                    for (int y = 0; y < 180; ++y) {
+                        auto row = (DWORD*)p.pixels + (y * RH(rc) / 180) * RW(rc);
+                        for (int x = 0; x < 320; ++x)
+                            (*pixels)[y * 320 + x] = row[x * RW(rc) / 320] | 0xff000000;
+                    }
+                    p.thumbnail = std::move(pixels);
+                }
+                std::lock_guard lock(previewLock);
+                previewSource = n->hwnd;
+                previewResult = p.thumbnail;
+                return 1;
             }
             return 0;
         }
@@ -19729,7 +20162,9 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             EndSlide();
             if (wp < S.bindings.size()) {
                 Binding b = S.bindings[wp];
-                if (b.action == L"run") {
+                if (b.action == L"pebble-terminal") {
+                    if (HWND ui = refreshTarget.load(); ui && !g_paused) PostMessageW(ui, WM_APP + 336, 0, 0);
+                } else if (b.action == L"run") {
                     if (!g_paused) RunProgram(b.value);
                 } else {
                     std::wstring cmd = ActionCommand(b);
@@ -19747,24 +20182,11 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 bool wasFloating = S.floatAll;
                 ReloadConfig();
                 if (wasFloating != S.floatAll) {
-                    // diagnostics ("tilingLog"): when and to what the window mode changed
-                    std::vector<wchar_t> buf(2048);
-                    std::wstring all;
-                    if (Wh_GetStringValue(L"tilingLog", buf.data(), buf.size())) all = buf.data();
-                    SYSTEMTIME t;
-                    GetLocalTime(&t);
-                    wchar_t line[64];
-                    swprintf(line, 64, L"%02d:%02d:%02d mode %ls\n", t.wHour, t.wMinute, t.wSecond, S.floatAll ? L"floating" : L"tiling");
-                    all += line;
-                    if (all.size() > 1500) all = all.substr(all.size() - 1500);
-                    Wh_SetStringValue(L"tilingLog", all.c_str());
+
                     ApplyWindowMode();
                 }
                 SetPropW(h, L"WP.Mode", (HANDLE)(UINT_PTR)(S.floatAll ? 2 : 1));  // diagnostics: 1 tiling, 2 floating
-                // diagnostics: the motion settings Tiling actually uses (the settings window changes them)
-                SetPropW(h, L"WP.OpenMs", (HANDLE)(UINT_PTR)S.openMs);
-                SetPropW(h, L"WP.OpenScale", (HANDLE)(UINT_PTR)S.openScale);
-                SetPropW(h, L"WP.Motion", (HANDLE)(UINT_PTR)((S.noMotion ? 1 : 0) | (S.noGrowth ? 2 : 0) | (S.noSlides ? 4 : 0)));
+
             }
             return 0;
         case WM_DISPLAYCHANGE:
@@ -19812,7 +20234,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     UpdateBadges();
                     break;
                 case TIMER_SWEEP:
-                    TrayStart();
+
                     if (!g_paused) Sweep();
                     RebuildKeyTable();
                     break;
@@ -19859,23 +20281,7 @@ double PumpFrames() {
 }
 
 DWORD WINAPI WmThread(LPVOID) {
-    // Only run inside the explorer.exe that owns the taskbar.
-    bool waited = false;
-    for (int i = 0;; i++) {
-        HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (tray) {
-            DWORD tp = 0;
-            GetWindowThreadProcessId(tray, &tp);
-            if (tp != GetCurrentProcessId()) return 0;
-            break;
-        }
-        if (i >= 240) return 0;
-        waited = true;
-        if (WaitForSingleObject(g_stop, 500) == WAIT_OBJECT_0) return 0;
-    }
-    if (waited && WaitForSingleObject(g_stop, 3000) == WAIT_OBJECT_0)
-        return 0;
-
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (!S.noSlides) gpu.Init();
 
@@ -19893,8 +20299,10 @@ DWORD WINAPI WmThread(LPVOID) {
     badgeWc.hInstance = wc.hInstance;
     badgeWc.lpszClassName = badgeClass;
     RegisterClassW(&badgeWc);
+    EnumWindows(RecoverWindow, 0);
     InitWorld();
-    TrayStart();
+    RequestRefresh(WindowsChanged);
+
     SetTimer(g_hwnd,TIMER_BADGE,200,nullptr);
 
     StartKbThread();
@@ -19910,7 +20318,7 @@ DWORD WINAPI WmThread(LPVOID) {
     for (auto& r : ranges)
         if (HWINEVENTHOOK hk = SetWinEventHook(r[0], r[1], nullptr,
                                                WinEventProc, 0, 0,
-                                               WINEVENT_OUTOFCONTEXT))
+                                               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS))
             g_evHooks.push_back(hk);
 
     SetTimer(g_hwnd, TIMER_SWEEP, 2000, nullptr);
@@ -19960,7 +20368,7 @@ DWORD WINAPI WmThread(LPVOID) {
     g_mons.clear();
     for (auto& b : badges) if (b.window) DestroyWindow(b.window);
     UnregisterClassW(badgeClass,wc.hInstance);
-    TrayStop();
+
     RestoreShellTrays();
     RemovePropW(g_hwnd, L"WP.Mode");
     RemovePropW(g_hwnd, L"WP.WinUse");
@@ -19975,19 +20383,23 @@ DWORD WINAPI WmThread(LPVOID) {
 
 
 BOOL TilingInit() {
-    Wh_Log(L"GlazeWM Tiling: init");
-    MigrateLayouts();
+
+
     LoadSettings();
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stop) return FALSE;
     g_thread = CreateThread(nullptr, 0, WmThread, nullptr, 0, nullptr);
-    return TRUE;
+    if (g_thread) return TRUE;
+    CloseHandle(g_stop);
+    g_stop = nullptr;
+    return FALSE;
 }
 
 void TilingUninit() {
-    Wh_Log(L"GlazeWM Tiling: uninit");
+
     if (g_stop) SetEvent(g_stop);
     if (g_thread) {
-        // Service synchronous subclass messages if shutdown runs on a window thread.
+        // Continue processing sent messages while the window manager restores application windows.
         // Leave posted input and quit messages in the queue.
         while (MsgWaitForMultipleObjectsEx(1, &g_thread, INFINITE, QS_SENDMESSAGE,
                                            MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1) {
@@ -20011,16 +20423,14 @@ void TilingSettingsChanged() {
 }  // namespace WPTiling
 
 static bool g_cardHost=false;
-static bool g_tilingHost=false;
+
 void Wh_ModBeforeUninit() { if (g_cardHost) WPCards::CardsBeforeUninit(); }
 BOOL Wh_ModInit() {
     WCHAR module[MAX_PATH]{};
     if (!GetModuleFileNameW(nullptr,module,MAX_PATH)) return FALSE;
     if (_wcsicmp(PathFindFileNameW(module),L"windhawk.exe")!=0) {
         g_cardHost=true;
-        // Tiling lives in explorer.exe only (the cards also run in ShellExperienceHost).
-        if (_wcsicmp(PathFindFileNameW(module),L"explorer.exe")==0) g_tilingHost=WPTiling::TilingInit()!=FALSE;
-        return WPCards::CardsInit() || g_tilingHost;
+        return WPCards::CardsInit();
     }
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
@@ -20149,7 +20559,7 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_tilingHost) WPTiling::TilingSettingsChanged();
+
     if (g_cardHost) return WPCards::CardsSettingsChanged();
     if (g_isToolModProcessLauncher) {
         return;
@@ -20159,7 +20569,7 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    if (g_tilingHost) WPTiling::TilingUninit();
+
     if (g_cardHost) return WPCards::CardsUninit();
     if (g_isToolModProcessLauncher) {
         return;
