@@ -2337,6 +2337,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c4ecee2a9253effa9b72fc22e9b141fb2c22c2c9/mods/pinyin-default-chinese-on-switch.wh.cpp"
       }
     },
+    "pinyin-global-mode": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797757820479,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797757820479,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Barrypp-zzx",
+        "compilerOptions": "-limm32 -ladvapi32 -lshell32",
+        "description": "Switch Microsoft Pinyin between Chinese and English with a hotkey and keep your choice across apps.",
+        "github": "https://github.com/Barrypp-zzx",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Pinyin Global Mode",
+        "version": "0.2.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8971",
+      "source": {
+        "sha256": "30354c1814c6ed636207952e54fc8852f7b03b6e0de98b68b35d5eee1744dbc9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a83f4d00dcb141cde65b34dac660b7efbf90c56f/mods/pinyin-global-mode.wh.cpp"
+      }
+    },
     "power-plans-tray": {
       "details": {
         "defaultSorting": 20,

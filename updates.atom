@@ -2,12 +2,48 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T08:02:21.000Z</updated>
+    <updated>2026-12-20T09:04:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Notify Enhanced 1.1.0]]></title>
+        <id>https://windhawk.net/mods/notify-enhanced#f822eb1284a1895b50dcc9b7413b75e179788a3d</id>
+        <link href="https://windhawk.net/mods/notify-enhanced"/>
+        <updated>2026-12-20T09:04:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added real-time optical Liquid Glass effect with live desktop refraction, subtle chromatic edge dispersion, and Fresnel specular highlights for both Floating pill and Attached notch shapes (with 0% idle CPU usage).</li>
+<li>Improved fluid spring animations with organic droplet-to-pill bounce, hover lift, tactile click squish + lens ripple, and smooth circular collapse without oval distortion.</li>
+<li>Fixed an issue where the native Windows toast banner could still appear alongside Notify Enhanced when Hide Windows toast banner was enabled (hooked DeferWindowPos/MoveWindow, handled SWP_NOMOVE|SWP_NOSIZE show calls, and added an explorer.exe WinEvent uncloak fail-safe).</li>
+<li>Made <code>$format: filePath</code> setting annotation compatible with Windhawk 1.x (<code>#! $format: filePath</code>).</li>
+</ul>
+]]></content>
+        <author>
+            <name>neel0012-r</name>
+            <uri>https://github.com/neel0012-r</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Everything in File Explorer 1.1.1]]></title>
+        <id>https://windhawk.net/mods/everything-in-explorer#23159402922ea7dd72c083154e6348fa050071dd</id>
+        <link href="https://windhawk.net/mods/everything-in-explorer"/>
+        <updated>2026-12-20T09:04:00.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix slow or empty searches with Everything 1.4 when hidden and system files are excluded</li>
+<li>Fix the search box losing focus or clearing typed text shortly after typing on recent Windows 11 builds (fixes #8810)</li>
+<li>Fix an error dialog and tab bar visual glitch when dragging a search tab out into a new window</li>
+<li>Improve typing compatibility with Vietnamese and other keyboard input helpers such as EVKey</li>
+<li>Include Everything version, status, and active settings in startup logs for easier troubleshooting</li>
+<li>General bug fixes and stability improvements</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 8/8.1 Start Screen Recreation 1.5.0]]></title>
         <id>https://windhawk.net/mods/win81-start-screen-recreation#dff04d72d81e86c4a14cf16f5e1620c9b1e7e88c</id>
@@ -857,131 +893,6 @@ Preferences &gt; MISC.</li>
         <author>
             <name>Tyler</name>
             <uri>https://github.com/snowtyler</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skins for Office 1.0.6]]></title>
-        <id>https://windhawk.net/mods/office-skins#a5e2949f975eb17f6d16041c14c62351a6f23152</id>
-        <link href="https://windhawk.net/mods/office-skins"/>
-        <updated>2026-12-18T18:03:43.000Z</updated>
-        <content type="html"><![CDATA[<h1>Skins for Office</h1>
-<p>Recolors the window around your document in 64-bit Microsoft 365 Word, Excel and PowerPoint
-for Windows: title bar, ribbon tabs, ribbon, the area around the document, status bar, search
-box, scroll bars and the app's accent color (Word blue, Excel green, PowerPoint orange).
-Your documents, workbooks and slides are not changed.</p>
-<p><a href="https://analyticendeavors.com/?utm_source=office-skins&amp;utm_medium=windhawk-readme&amp;utm_campaign=readme-cta"><img src="https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/visit-analyticendeavors-v1.png" alt="Visit analyticendeavors.com"></a></p>
-<p><strong>Made by Analytic Endeavors.</strong> We're Microsoft MVPs who help teams get more from Power BI and
-Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
-our free community tools. If your team needs a hand with its data and reporting work, we'd like to hear from you.</p>
-<p><img src="https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v1.webp" alt="The Skins tab in PowerPoint while the skin changes"></p>
-<p><img src="https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v1.webp" alt="The Skins tab"></p>
-<h2>The Skins tab</h2>
-<p>Word, Excel and PowerPoint get a <strong>Skins</strong> tab after View. A pick shows at once in every open
-Word, Excel and PowerPoint window.</p>
-<ul>
-<li><strong>Everyday</strong>, <strong>Vintage</strong> and <strong>Fun</strong>: the skins, with a preview of each.
-<ul>
-<li>Everyday: Analytic Endeavors, Blue Hills, Classic Gray, Midnight Orchid, Arctic Frost,
-Graph Paper, High Contrast Ink.</li>
-<li>Vintage: Vintage Blue, Vintage Silver, Vintage Black, 2007-era looks. Picking one also
-turns on Gradient, unless Just this app is ticked.</li>
-<li>Fun: Phosphor Terminal, Neon Grid, and Starship Console, Hazard Suit, Orc Hall and Terran
-Console from Skins &amp; Tools for Power BI.</li>
-</ul>
-</li>
-<li><strong>None</strong>: Office's own colors. <strong>Surprise me</strong>: a random skin.</li>
-<li><strong>Just this app</strong>: when ticked, picks change only the app you are in; when clear, a pick
-changes Word, Excel and PowerPoint together.</li>
-<li><strong>Gradient</strong>: the area around the page or slide fades from the skin color at the top into
-the skin's accent at the bottom, like Office 2007. Buttons there light up see-through when
-hovered or pressed, so the fade shows through them.</li>
-<li><strong>Accent</strong>: keeps the skin and swaps only its accent color.</li>
-<li><strong>Auto light/dark</strong>: follows Windows' light and dark mode, with one skin for each. Pick a
-skin while Windows is light and one while it is dark.</li>
-<li><strong>Pause skin</strong>: plain Office for a screen share; click again to bring the skin back.</li>
-<li><strong>Analytic Endeavors</strong>: Our website and More free tools open analyticendeavors.com in your
-browser. Nothing is sent before you click.</li>
-</ul>
-<p>The tab is a small Office add-in served by the mod itself. Nothing is registered in Windows,
-and Office keeps no record of the add-in. Turned off in one app's COM Add-ins list, it stays off
-in that app until it is turned on there again. Remove in that list does not take it away: untick
-it there, or turn off the mod. On PCs where an IT policy blocks add-ins the tab does not appear;
-the skin setting below still works, after restarting the app.</p>
-<p>Your picks are kept in the mod's storage in Windhawk, so they come back when the mod is turned
-on again, and go when the mod is removed.</p>
-<h2>Notes</h2>
-<ul>
-<li>Made for Office's <strong>Black</strong> theme (File &gt; Account &gt; Office Theme). The other themes work
-but look less like the skin.</li>
-<li>For 64-bit Office on Intel and AMD PCs; 32-bit Office and Windows on ARM are not supported.</li>
-<li>Turning the mod off or updating it takes the tab away at once and brings Office's own colors
-back. After turning it on or updating it, restart the app to get the tab.</li>
-<li>If an app has not let go of the tab within 5 seconds of a turn-off or an update, the turn-off
-waits until it does (Windhawk's log says so).</li>
-<li>The first start after installing, and the first after each Office update, takes longer while
-Windhawk downloads Microsoft's public symbols for Office's user interface library and the mod
-finds what to recolor in them.</li>
-<li>With Windows high contrast on, the mod leaves Office alone.</li>
-<li>The see-through Mica effect behind the title bar and page is turned off so the skin color
-shows solid. None and Pause show Office's own colors, drawn solid.</li>
-<li>The page, the cells and the slide keep the app's own colors. In the Black theme, Word's
-&quot;Switch Modes&quot; button turns the page white or dark.</li>
-<li>Red error and warning colors are left alone.</li>
-<li>The settings below are the starting point; a change there is copied to the Skins tab.</li>
-<li>To hide the Analytic Endeavors group, turn on Advanced &gt; Hide the Analytic Endeavors group in
-the mod's settings.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Translucent ChatGPT 1.0]]></title>
-        <id>https://windhawk.net/mods/translucent-chatgpt#9591f7ca773079369eceb3dd58d3b8f5e9b4ad59</id>
-        <link href="https://windhawk.net/mods/translucent-chatgpt"/>
-        <updated>2026-12-18T13:01:09.000Z</updated>
-        <content type="html"><![CDATA[<h1>Translucent ChatGPT</h1>
-<p>Adjustable glass transparency throughout the ChatGPT app for Windows. Works best with <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</p>
-<p><img src="https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt7.png" alt="Translucent ChatGPT in dark mode with a sunset visible through the sidebar and chat"></p>
-<p><img src="https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt8.png" alt="Translucent ChatGPT in light mode with a sunlit forest visible through the sidebar and chat"></p>
-<h2>Getting started</h2>
-<ol>
-<li>In Windows Settings, turn on <strong>Transparency effects</strong>.</li>
-<li>In ChatGPT Settings, search for <strong>Translucent sidebar</strong> and turn it on.</li>
-<li>Under <strong>Appearance → Visual Style</strong>, choose how the glass looks.
-<ul>
-<li><strong>Color mode</strong> switches between light and dark.</li>
-<li><strong>Background</strong> sets the color that tints the glass.</li>
-</ul>
-</li>
-<li>In Windhawk, choose a transparency preset and save. Select <strong>Custom</strong> to adjust the sidebar and top bar separately from the chat pane.</li>
-<li>In ChatGPT, choose <strong>File → New Window</strong>. Once the new window opens, close the old one.</li>
-</ol>
-<p><strong>Repeat step 5 after changing the mod settings, updating the mod or disabling it.</strong> You can also fully quit and reopen ChatGPT.</p>
-<h2>Options</h2>
-<p>These defaults apply to new installations. The transparency preset starts at <strong>More transparent</strong>.</p>
-<p>Many of these settings are unrelated to transparency but are designed to complement the transparent look. Depending on your preferences and needs, you may wish to enable some or all of these.</p>
-<ul>
-<li><strong>Disable tooltips</strong> (off) hides hover hints, including native title text. Visible tooltips keep ChatGPT’s own colors, borders and shadows.</li>
-<li><strong>Use OpenAI Sans for interface text</strong> (off) sets the initial interface font. The <strong>UI font</strong> button in the ChatGPT Settings header switches fonts for the current window only.</li>
-<li><strong>Auto-hide scrollbars</strong> (on) shows the thumb while scrolling or hovering over the scrollbar.</li>
-<li><strong>Increase scrollbar size</strong> (on) adds 4 pixels to the scrollbar width or height. Turn off both scrollbar options for the original scrollbars.</li>
-<li><strong>Increase interface text size</strong> (off) enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings. Message text keeps its original size.</li>
-<li><strong>Use opaque context menus</strong> (off) makes right-click, three-dot and toolbar menus solid, including submenus.</li>
-<li><strong>Use iMessage-style Dot chat</strong> (off) places Dot’s avatar and name in a taller header, instead of having them float over the conversation.</li>
-<li><strong>Enable performance tweaks</strong> (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.</li>
-</ul>
-<h2>Other interface changes</h2>
-<p>This mod makes some minor changes to the splash screen and app fade in to complement the alternate look. Recents hover preview cards stay hidden even when tooltips are enabled.</p>
-<h2>Compatibility</h2>
-<p>Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex) on Intel and AMD processors. Native ARM64 builds are unsupported. Tested on Windows 11 25H2 and 26H2.</p>
-<p>This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. The mod uses app-provided markers where available. Some styling still relies on English labels, including usage-limit notices, space creation and notification dialogs, and some image controls. The added font switch is in English.</p>
-]]></content>
-        <author>
-            <name>stephenrblake</name>
-            <uri>https://github.com/stephenrblake</uri>
         </author>
     </entry>
 </feed>

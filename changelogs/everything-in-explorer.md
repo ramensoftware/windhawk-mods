@@ -1,3 +1,12 @@
+## 1.1.1 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/23159402922ea7dd72c083154e6348fa050071dd/mods/everything-in-explorer.wh.cpp))
+
+- Fix slow or empty searches with Everything 1.4 when hidden and system files are excluded
+- Fix the search box losing focus or clearing typed text shortly after typing on recent Windows 11 builds (fixes #8810)
+- Fix an error dialog and tab bar visual glitch when dragging a search tab out into a new window
+- Improve typing compatibility with Vietnamese and other keyboard input helpers such as EVKey
+- Include Everything version, status, and active settings in startup logs for easier troubleshooting
+- General bug fixes and stability improvements
+
 ## 1.1.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/469d271e6ef0cc2246f43c88eff0afb237ef94b1/mods/everything-in-explorer.wh.cpp))
 
 - Fix searches occasionally showing an empty folder when Everything takes longer to reply or is still indexing

@@ -7225,7 +7225,7 @@
         "ratingUsers": 38,
         "reviews": 0,
         "trendingSorting": 27.172064952253326,
-        "updated": 1797346846000,
+        "updated": 1797757440000,
         "users": 957
       },
       "metadata": {
@@ -7242,7 +7242,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Everything in File Explorer",
-        "version": "1.1.0"
+        "version": "1.1.1"
       }
     },
     "excel-wheel-scroll-sheets": {
@@ -15092,7 +15092,7 @@
         "ratingUsers": 14,
         "reviews": 0,
         "trendingSorting": 43.8,
-        "updated": 1797505301000,
+        "updated": 1797757445000,
         "users": 438
       },
       "metadata": {
@@ -15110,7 +15110,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Notify Enhanced",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "now-playing-windhawk": {
