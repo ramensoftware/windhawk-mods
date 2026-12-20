@@ -28,7 +28,7 @@
 
 ## Choose a layout
 
-Open **Layout and placement → Display mode**. Click a layout name below to see it in action.
+Open **Layout and appearance → Display mode**. Click a layout name below to see it in action.
 
 | Layout | What you get |
 | --- | --- |
@@ -36,7 +36,7 @@ Open **Layout and placement → Display mode**. Click a layout name below to see
 | [Compact](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-compact-light.gif) | Track details and a seek bar in a smaller player |
 | [Side expansion](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/layoutpreview/hq-0.10.234/liquid-glass-sideexpansion-dark.gif) | Quick controls that slide out along the taskbar |
 
-For artwork alone when collapsed, choose **Island style → Disc island**. For titles that don't fit, turn on **Scroll long titles**.
+For artwork alone in Side expansion, turn off **Show track information in Side expansion**. For titles that don't fit, turn on **Scroll long titles**.
 
 ## Compare materials
 
@@ -46,22 +46,22 @@ For artwork alone when collapsed, choose **Island style → Disc island**. For t
 
 [Transparent](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-dark.png) · [Transparent borderless](https://raw.githubusercontent.com/usho-lear/island-media-controls/main/previews/materials/0.10.237/transparent-borderless-dark.png) · [Full gallery with light and dark themes](https://github.com/usho-lear/island-media-controls#readme)
 
-**Island appearance** sets the material for the taskbar island and source menu. Choose **Solid Material** for a solid background, or adjust **Blur strength** for Acrylic glass. Set it to 0% for a clear background.
+**Island material** sets the material for the taskbar island and source menu. Choose **Solid Material** for a solid background, or adjust **Blur strength** for Acrylic glass. Set it to 0% for a clear background.
 
-Under **Expanded player → Player material**, Fullsize and Compact can follow the island or use a different material.
+Under **Layout and appearance → Player material**, Fullsize and Compact can follow the island or use a different material.
 
 ## Block or allow an app
 
 1. Right-click the island to open **Block sources**.
 2. Click an app to hide it from the island. Its name appears crossed out and playback continues. Click it again to allow it.
-3. Click outside the menu to save all changes, or press **Esc** to cancel. Windows may ask for administrator approval.
+3. Click outside the menu to save all changes, or press **Esc** to cancel. The menu saves your choices in Windhawk mod storage.
 
-If the island is hidden, edit **Advanced settings → Blocked media sources**. Reopen settings after using the menu to see the latest list.
+If the island is hidden, turn off **Playback and behavior → Hide when no media** to access the menu. IDs entered manually in **Advanced settings → Blocked media sources** are managed separately. Remove them there to allow those apps.
 
 ## Compatibility and screen sharing
 
 - **Taskbar placement** follows the primary taskbar on any edge. On vertical taskbars, the island becomes an artwork button. Side controls expand up or down, and left/right placement maps to top/bottom.
-- **Screen capture** hides the expanded player by default to keep it out of its own background blur. To show it in screenshots, recordings or screen sharing, enable **Advanced settings → Expanded player capturable blurred backdrop**. Blurred materials then use a static background sample.
+- **Screen capture** hides the expanded player by default to keep it out of its own background blur. To show it in screenshots, recordings or screen sharing, enable **Playback and behavior → Expanded player capturable blurred backdrop**. Blurred materials then use a static background sample.
 - **NetEase Cloud Music** may omit high-resolution artwork or playback progress from its Windows media session.
 
 网易云音乐通过 Windows 媒体会话提供的信息有时不完整，可能缺少高清封面或播放进度。
@@ -72,7 +72,7 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
 
 // ==WindhawkModSettings==
 /*
-- Layout:
+- Main:
   - DisplayMode: "fullsize"
     $name: Display mode
     $description: Choose a player above the taskbar or quick controls beside the island.
@@ -91,34 +91,13 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
     - "taskbar_left_edge": "Taskbar - left overlay"
     - "taskbar_center_edge": "Taskbar - center overlay"
     - "taskbar_right_edge": "Taskbar - right overlay"
-  - IslandStyle: "information"
-    $name: Island style
-    $description: Vertical side expansion always uses a disc.
-    $options:
-    - "information": "Information island"
-    - "disc": "Disc island"
-    #! $showIf: {Layout.DisplayMode: side_expand}
-  - PopupExpansionAlignment: "auto"
-    $name: Expanded player direction
-    $description: Automatic follows taskbar placement. Left/right bias anchors the player to the corresponding edge of the island; centered opens directly toward the desktop. On vertical taskbars, left/right bias means upper/lower bias. Screen edges can limit the final position.
-    $options:
-    - "auto": "Automatic"
-    - "left": "Left bias"
-    - "right": "Right bias"
-    - "center": "Centered"
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
-  - SideReverseExpansion: false
-    $name: Reverse expansion direction
-    $description: Reverse the automatic side expansion direction. The secondary island and tray reservation move together. On vertical taskbars this reverses upward/downward expansion.
-    #! $showIf: {Layout.DisplayMode: side_expand}
-  - AutoSizeToTaskbar: true
-    $name: Match taskbar thickness
-    $description: Use layout-recommended dimensions matched to taskbar thickness. Turn off to adjust manual island dimensions.
+  - SideShowTrackInfo: true
+    $name: Show track information in Side expansion
+    $description: Turn off for artwork alone. Vertical side expansion always uses a disc.
+    #! $showIf: {Main.DisplayMode: side_expand}
   - ScrollLongTitles: false
     $name: Scroll long titles
     $description: Scroll overflowing track titles back and forth on the island and in the expanded player.
-  $name: Layout and placement
-- Main:
   - Material: "liquid_glass"
     $name: Island material
     $description: The taskbar island and source menu share a surface. Side controls use the same theme with contrast adjustments.
@@ -202,8 +181,6 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
     - "browser_original": "Browser thumbnail"
     - "mesh_gradient": "Mesh gradient"
     - "energy_flame": "Flame"
-  $name: Island appearance
-- Player:
   - PlayerMaterial: "follow"
     $name: Player material
     $description: Applies to Fullsize and Compact. Side expansion keeps this choice for later. Follow shares the material only. Each player setting applies to its named finish.
@@ -222,11 +199,11 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
     - "fluent_bold": "Fluent bold"
     - "solid_material": "Solid material"
     - "liquid_glass_experimental": "Liquid glass (experimental)"
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
   - AcrylicBlurStrength: 45
     $name: Acrylic blur strength
     $description: Acrylic only. At 0% the player backdrop is clear.
-    #! $showIf: {Player.PlayerMaterial: [follow, acrylic], Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.PlayerMaterial: [follow, acrylic], Main.DisplayMode: [fullsize, compact]}
     #! $min: 0
     #! $max: 100
     #! $format: slider
@@ -237,27 +214,49 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
     - "off": "Off"
     - "dark_only": "Dark mode only"
     - "on": "Always on"
-    #! $showIf: {Player.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Layout.DisplayMode: fullsize}
+    #! $showIf: {Main.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Main.DisplayMode: fullsize}
   - CompactAlbumBackground: true
     $name: Compact album-color background
     $description: Blend album color into the Compact background. Transparent finishes skip this effect.
-    #! $showIf: {Player.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Layout.DisplayMode: compact}
+    #! $showIf: {Main.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Main.DisplayMode: compact}
   - AlbumWashBottomShade: 100
     $name: Darken lower album wash
     $description: Darken the lower album background in Fullsize and dark Compact when album colors are enabled.
-    #! $showIf: {Player.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.PlayerMaterial: [follow, solid_material, mica_like, acrylic, liquid_glass], Main.DisplayMode: [fullsize, compact]}
     #! $min: 0
     #! $max: 100
     #! $format: slider
   - MicaUpperBackgroundOpacity: 100
     $name: Mica-like upper background opacity (%)
     $description: "Fullsize Mica-like upper background only. 100% preserves the current dark/light theme opacity exactly; 0% removes the background, and 130% makes the base fill fully opaque. Artwork and playback controls retain their own opacity."
-    #! $showIf: {Player.PlayerMaterial: [follow, mica_like], Layout.DisplayMode: fullsize}
+    #! $showIf: {Main.PlayerMaterial: [follow, mica_like], Main.DisplayMode: fullsize}
     #! $min: 0
     #! $max: 130
     #! $format: slider
-  $name: Expanded player
+  $name: Layout and appearance
 - Behavior:
+  - PopupExpansionAlignment: "auto"
+    $name: Expanded player direction
+    $description: Automatic follows taskbar placement. Left/right bias anchors the player to the corresponding edge of the island; centered opens directly toward the desktop. On vertical taskbars, left/right bias means upper/lower bias. Screen edges can limit the final position.
+    $options:
+    - "auto": "Automatic"
+    - "left": "Left bias"
+    - "right": "Right bias"
+    - "center": "Centered"
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
+  - SideReverseExpansion: false
+    $name: Reverse expansion direction
+    $description: Reverse the automatic side expansion direction. The secondary island and tray reservation move together. On vertical taskbars this reverses upward/downward expansion.
+    #! $showIf: {Main.DisplayMode: side_expand}
+  - ArtworkWindowControl: true
+    $name: Control the source app from artwork
+    $description: Click the cover to bring the playing app forward, minimize the foreground player, or restore a minimized player.
+  - HideWhenNoMedia: false
+    $name: Hide when no media
+  - AllowScreenCapture: false
+    $name: Expanded player capturable blurred backdrop
+    $description: Hide the expanded player from screenshots, recordings, and screen sharing when off. When on, blurred materials use a static background sample.
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
   - FeedbackLighting: true
     $name: Playback glow
     $description: Show the breathing light during playback and illuminate playback progress.
@@ -267,19 +266,19 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
   - ExpansionHighlight: true
     $name: Expansion highlight
     $description: Light the main island as the side controls open.
-    #! $showIf: {Layout.DisplayMode: side_expand, Main.Material: [transparent_borderless, mica_like, liquid_glass, acrylic, solid_material]}
+    #! $showIf: {Main.DisplayMode: side_expand, Main.Material: [transparent_borderless, mica_like, liquid_glass, acrylic, solid_material]}
   - TransparentHighlight: false
     $name: Expansion highlight
     $description: Allow the transparent island to brighten as the side controls open.
-    #! $showIf: {Layout.DisplayMode: side_expand, Main.Material: transparent}
+    #! $showIf: {Main.DisplayMode: side_expand, Main.Material: transparent}
   - FeedbackAnimation: false
     $name: Button ripple (experimental)
     $description: Enable button-click light ripples inside the playback panel.
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
   - ClassicMorphScaleAnimation: true
     $name: Elastic animation effect
     $description: Enable elastic overshoot and rebound while opening or closing the expanded player. Compact click feedback remains enabled.
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
   - AnimationSpeed: 100
     $name: Animation speed (%)
     $description: "Accepted range: 10-400%. 100% is normal speed; lower values such as 25% are useful for slow-motion animation previews."
@@ -298,33 +297,27 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
     #! $hideIf: {Behavior.HoverScale: 100}
     #! $min: 1
     #! $max: 80
-  $name: Motion and lighting
+  $name: Playback and behavior
 - Advanced:
-  - ArtworkWindowControl: true
-    $name: Control the source app from artwork
-    $description: Click the cover to bring the playing app forward, minimize the foreground player, or restore a minimized player.
-  - HideWhenNoMedia: false
-    $name: Hide when no media
-  - AllowScreenCapture: false
-    $name: Expanded player capturable blurred backdrop
-    $description: Hide the expanded player from screenshots, recordings, and screen sharing when off. When on, blurred materials use a static background sample.
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+  - AutoSizeToTaskbar: true
+    $name: Match taskbar thickness
+    $description: Use layout-recommended dimensions matched to taskbar thickness. Turn off to adjust manual island dimensions.
   - CompactWidth: 169
     $name: Taskbar island width
     $description: "Accepted range: 96–320 px."
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact], Layout.AutoSizeToTaskbar: false}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact], Advanced.AutoSizeToTaskbar: false}
     #! $min: 96
     #! $max: 320
   - SideIslandWidth: 169
     $name: Side expansion island width
     $description: Width when track information is shown on a horizontal taskbar. Vertical taskbars use a circular island sized to taskbar thickness.
-    #! $showIf: {Layout.DisplayMode: side_expand, Layout.IslandStyle: information, Layout.AutoSizeToTaskbar: false}
+    #! $showIf: {Main.DisplayMode: side_expand, Main.SideShowTrackInfo: true, Advanced.AutoSizeToTaskbar: false}
     #! $min: 96
     #! $max: 320
   - Height: 40
     $name: Island height
     $description: "Accepted range: 32–56 px."
-    #! $showIf: {Layout.AutoSizeToTaskbar: false}
+    #! $showIf: {Advanced.AutoSizeToTaskbar: false}
     #! $min: 32
     #! $max: 56
   - MarginLeft: 4
@@ -340,50 +333,50 @@ If the island is hidden, edit **Advanced settings → Blocked media sources**. R
   - ExpandedWidth: 360
     $name: Expanded player width limit
     $description: "Fullsize width limit: 240–640 DIP. Compact control card: 320–640 DIP; values below 320 use 320. Screen boundaries may further limit the result."
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
     #! $min: 240
     #! $max: 640
   - ExpandedHeight: 500
     $name: Expanded player maximum height
     $description: "Accepted range: 430–760 px. In Fullsize mode, the smaller width or height limit determines the final player size."
-    #! $showIf: {Layout.DisplayMode: fullsize}
+    #! $showIf: {Main.DisplayMode: fullsize}
     #! $min: 430
     #! $max: 760
   - ExpandedCornerRadius: 24
     $name: Expanded player corner radius
     $description: "Accepted range: 1-80 px. Scales the shared G2 continuous corner profile for the expanded surface, artwork, controls, highlights, and independent blurred backdrop."
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
     #! $min: 1
     #! $max: 80
   - PopupSpacing: 20
     $name: Expanded player outer spacing
     $description: "Accepted range: 2-40 px."
-    #! $showIf: {Layout.DisplayMode: fullsize}
+    #! $showIf: {Main.DisplayMode: fullsize}
     #! $min: 2
     #! $max: 40
   - PopupCardGap: 8
     $name: Expanded player cover-to-controls gap
     $description: "Accepted range: 0-40 px."
-    #! $showIf: {Layout.DisplayMode: fullsize}
+    #! $showIf: {Main.DisplayMode: fullsize}
     #! $min: 0
     #! $max: 40
   - PopupShadowDepth: 58
     $name: Expanded player shadow depth
     $description: "Accepted range: 0-128 px."
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
     #! $min: 0
     #! $max: 128
   - PopupShadowOpacity: 70
     $name: Expanded player shadow opacity (%)
     $description: "Accepted range: 0-100%."
-    #! $showIf: {Layout.DisplayMode: [fullsize, compact]}
+    #! $showIf: {Main.DisplayMode: [fullsize, compact]}
     #! $hideIf: {Advanced.PopupShadowDepth: 0}
     #! $min: 0
     #! $max: 100
     #! $format: slider
   - BlockedMediaSources: ""
     $name: Blocked media sources
-    $description: "Enter exact Windows media app IDs separated by semicolons. Right-click the island to edit this list. Changes are saved on close. Reopen settings after editing from the island. If the island is hidden, temporarily disable Hide when no media."
+    $description: "Enter Windows media app IDs separated by semicolons. Remove these IDs here to allow them. The right-click menu manages a separate list. If the island is hidden, turn off Hide when no media to access the menu."
   $name: Advanced settings
 */
 // ==/WindhawkModSettings==
@@ -593,6 +586,7 @@ struct Settings {
     bool compactAcrylic = true;
     int compactOpacity = 20;
     bool scrollLongTitles = false;
+    std::vector<std::wstring> manualBlockedSources;
     std::vector<std::wstring> blockedMediaSources;
     int albumWashBottomShade = 100;
     int acrylicBlurStrength = 45;
@@ -707,8 +701,6 @@ using MediaSources = std::vector<std::wstring>;
 MediaSources g_availableSources;
 bool g_sourceMenuOpen = false;
 double g_sourceDiscExtra = 0;
-bool g_sourceMigrationPending = false;
-MediaSources g_preMigrationSources;
 constexpr wchar_t kBlockedSourcesKey[] = L"MenuBlockedMediaSources";
 RuntimeLayout g_layout;
 std::mutex g_pendingSettingsMutex;
@@ -940,6 +932,7 @@ double MainTrackGlowEnvelope() {
     return g_discSideCrossfadeActive?1.0:normal;
 }
 [[clang::no_destroy]] Grid g_compactGlassProjection = nullptr;
+[[clang::no_destroy]] Grid g_playbackLamp = nullptr;
 bool g_compactProjectionPlaying = false;
 double g_compactProjectionReveal = 0.0;
 bool g_compactProjectionRenderingHooked = false;
@@ -2600,6 +2593,16 @@ bool ShowMainExpansionFill() {
     return g_settings.compactOpacity > 0 && g_settings.expansionHighlight;
 }
 
+constexpr DWORD kHostBackdropAttribute = 17;
+HWND g_enabledTaskbarBackdrop = nullptr;
+
+void RestoreTaskbarBackdrop() noexcept {
+    if (auto window = std::exchange(g_enabledTaskbarBackdrop, nullptr)) {
+        BOOL disabled = FALSE;
+        DwmSetWindowAttribute(window, kHostBackdropAttribute, &disabled, sizeof(disabled));
+    }
+}
+
 void ApplyCompactSurface(Border const& background, HWND window) {
     using Preview=hosting::ElementCompositionPreview;
     auto color=IslandBackgroundColor();
@@ -2639,9 +2642,16 @@ void ApplyCompactSurface(Border const& background, HWND window) {
                 local.Brush(gaussian(compositor.CreateBackdropBrush()));
                 layers.Children().InsertAtBottom(local);
             }
-            constexpr DWORD useHostBackdrop=17;
-            BOOL enable=TRUE;
-            winrt::check_hresult(DwmSetWindowAttribute(window,useHostBackdrop,&enable,sizeof(enable)));
+            BOOL previous = FALSE;
+            bool restore = window == g_taskbarWnd.load() && window != g_enabledTaskbarBackdrop &&
+                SUCCEEDED(DwmGetWindowAttribute(window, kHostBackdropAttribute,
+                                                &previous, sizeof(previous))) && !previous;
+            BOOL enable = TRUE;
+            winrt::check_hresult(DwmSetWindowAttribute(window, kHostBackdropAttribute, &enable, sizeof(enable)));
+            if (restore) {
+                RestoreTaskbarBackdrop();
+                g_enabledTaskbarBackdrop = window;
+            }
             auto blur=compositor.CreateSpriteVisual();
             blur.RelativeSizeAdjustment({1,1});
             auto host=compositor.CreateHostBackdropBrush();
@@ -3342,34 +3352,6 @@ std::vector<uint8_t> ReadThumbnailBytes(streams::IRandomAccessStreamReference co
 
 // The layout selector is the schema marker. A stored zero in a new
 // numeric field is an explicit choice, never a signal to use an old value.
-bool HasAppearanceGroups() {
-    auto mode = WindhawkUtils::StringSetting::make(L"Layout.DisplayMode");
-    return mode.get() && mode.get()[0];
-}
-
-const wchar_t* AppearancePath(const wchar_t* path) {
-    static constexpr struct { const wchar_t* oldKey; const wchar_t* key; } fields[] = {
-        {L"Main.DisplayMode", L"Layout.DisplayMode"},
-        {L"Main.Position", L"Layout.Position"},
-        {L"Behavior.PopupExpansionAlignment", L"Layout.PopupExpansionAlignment"},
-        {L"Behavior.SideReverseExpansion", L"Layout.SideReverseExpansion"},
-        {L"Advanced.AutoSizeToTaskbar", L"Layout.AutoSizeToTaskbar"},
-        {L"Main.ScrollLongTitles", L"Layout.ScrollLongTitles"},
-        {L"Main.PopupButtonStyle", L"Player.PopupButtonStyle"},
-        {L"Main.AcrylicBlurStrength", L"Player.AcrylicBlurStrength"},
-        {L"Main.PopupBackdropCoverEffect", L"Player.PopupBackdropCoverEffect"},
-        {L"Main.CompactAlbumBackground", L"Player.CompactAlbumBackground"},
-        {L"Main.AlbumWashBottomShade", L"Player.AlbumWashBottomShade"},
-        {L"Main.MicaUpperBackgroundOpacity", L"Player.MicaUpperBackgroundOpacity"},
-        {L"Behavior.ArtworkWindowControl", L"Advanced.ArtworkWindowControl"},
-        {L"Behavior.HideWhenNoMedia", L"Advanced.HideWhenNoMedia"},
-        {L"Behavior.AllowScreenCapture", L"Advanced.AllowScreenCapture"},
-    };
-    for (auto const& field : fields)
-        if (wcscmp(path,field.oldKey)==0) return field.key;
-    return path;
-}
-
 const wchar_t* GroupedSettingsPath(const wchar_t* legacyPath) {
     struct PathPair { const wchar_t* legacy; const wchar_t* grouped; };
     static constexpr PathPair paths[] = {
@@ -3404,8 +3386,6 @@ const wchar_t* GroupedSettingsPath(const wchar_t* legacyPath) {
 }
 
 int GetGroupedIntSetting(const wchar_t* legacyPath) {
-    if (HasAppearanceGroups())
-        return Wh_GetIntSetting(AppearancePath(GroupedSettingsPath(legacyPath)));
     auto marker = WindhawkUtils::StringSetting::make(L"Behavior.PopupExpansionAlignment");
     bool grouped = marker.get() && marker.get()[0] != L'\0';
     return Wh_GetIntSetting(grouped ? GroupedSettingsPath(legacyPath) : legacyPath);
@@ -3413,7 +3393,6 @@ int GetGroupedIntSetting(const wchar_t* legacyPath) {
 
 std::wstring GetStringSetting(const wchar_t* key, const wchar_t* fallback) {
     auto path = GroupedSettingsPath(key);
-    if (HasAppearanceGroups()) path = AppearancePath(path);
     if (path != key) {
         auto grouped = WindhawkUtils::StringSetting::make(path);
         std::wstring value = grouped.get();
@@ -3486,12 +3465,12 @@ constexpr wchar_t kMigrateLegacyCompactValue[] =
 void ApplySettingsMigrations(Settings* settings) {
     int migratedVersion = Wh_GetIntValue(L"SettingsMigrationVersion", 0);
     if (migratedVersion < kSettingsMigrationVersion) {
-        if (migratedVersion < 1 && !HasAppearanceGroups() && settings->material == L"mica_like") {
+        if (migratedVersion < 1 && settings->material == L"mica_like") {
             Wh_SetIntValue(kMigrateMicaLikeMaterialValue, 1);
         }
         // Intentionally read the removed legacy key: Windhawk keeps stored
         // values available so existing compact-layout users can be migrated.
-        if (migratedVersion < 2 && !HasAppearanceGroups() && Wh_GetIntSetting(L"Main.Compact") != 0) {
+        if (migratedVersion < 2 && Wh_GetIntSetting(L"Main.Compact") != 0) {
             Wh_SetIntValue(kMigrateLegacyCompactValue, 1);
         }
         Wh_SetIntValue(L"SettingsMigrationVersion", kSettingsMigrationVersion);
@@ -3511,16 +3490,27 @@ void ApplySettingsMigrations(Settings* settings) {
     }
 }
 
+MediaSources ReadMenuSources() {
+    std::wstring data(32768, L'\0');
+    data.resize(Wh_GetStringValue(kBlockedSourcesKey, data.data(), data.size()));
+    // Earlier builds used line breaks, which portable mode can't persist.
+    std::replace(data.begin(), data.end(), L'\n', L';');
+    return ParseSources(data, L';');
+}
+
+MediaSources CombinedSources(MediaSources result, MediaSources const& menu) {
+    for (auto const& id : menu)
+        if (FindSource(result, id) == result.end()) result.push_back(id);
+    return result;
+}
+
 Settings ReadSettings() {
     Settings settings;
     settings.position = GetStringSetting(L"Main.Position", L"tray_left");
     settings.compactWidth = Clamp(GetGroupedIntSetting(L"Main.CompactWidth"), 96, 320);
 
     ApplyDisplayModeSetting(&settings);
-    bool grouped = HasAppearanceGroups();
-    settings.sideShowTrackInfo = grouped
-        ? GetStringSetting(L"Layout.IslandStyle", L"information") != L"disc"
-        : Wh_GetIntSetting(L"Main.SideShowTrackInfo") != 0;
+    settings.sideShowTrackInfo = Wh_GetIntSetting(L"Main.SideShowTrackInfo") != 0;
     settings.sideReverseExpansion = GetGroupedIntSetting(L"Main.SideReverseExpansion") != 0;
     settings.popupExpansionAlignment = GetStringSetting(L"Main.PopupExpansionAlignment", L"auto");
     if (settings.popupExpansionAlignment != L"left" &&
@@ -3556,8 +3546,9 @@ Settings ReadSettings() {
     settings.albumWashBottomShade = Clamp(GetGroupedIntSetting(L"Main.AlbumWashBottomShade"),0,100);
     settings.acrylicBlurStrength = Clamp(GetGroupedIntSetting(L"Main.AcrylicBlurStrength"), 0, 100);
     settings.scrollLongTitles = GetGroupedIntSetting(L"Main.ScrollLongTitles") != 0;
-    settings.blockedMediaSources = ParseSources(
+    settings.manualBlockedSources = ParseSources(
         GetStringSetting(L"Advanced.BlockedMediaSources", L""), L';');
+    settings.blockedMediaSources = CombinedSources(settings.manualBlockedSources, ReadMenuSources());
     settings.micaUpperBackgroundOpacity =
         Clamp(GetGroupedIntSetting(L"Main.MicaUpperBackgroundOpacity"), 0, 130);
     if (settings.popupBackdropCoverEffect != L"off" &&
@@ -3611,19 +3602,17 @@ Settings ReadSettings() {
         material==L"liquid_glass" ? L"Main.CompactLiquidBlur" :
         material==L"mica_like" ? L"Main.CompactMicaBlur" : L"Main.CompactBlur";
     settings.compactAcrylic=acrylic || (material!=L"solid_material" &&
-        Wh_GetIntSetting(grouped ? blurKey : L"Main.CompactAcrylic")!=0);
-    settings.compactIslandTint=Wh_GetIntSetting(grouped && borderless
+        Wh_GetIntSetting(blurKey)!=0);
+    settings.compactIslandTint=Wh_GetIntSetting(borderless
         ? L"Main.BorderlessTint" : L"Main.CompactIslandTint")!=0;
-    if (grouped) {
-        auto player=GetStringSetting(L"Player.PlayerMaterial",L"follow");
+    {
+        auto player=GetStringSetting(L"Main.PlayerMaterial",L"follow");
         if (player==L"solid_material" || player==L"mica_like" || player==L"liquid_glass" ||
             player==L"acrylic" || player==L"transparent" || player==L"transparent_borderless")
             settings.playerMaterial=player;
         settings.interactionLighting=Wh_GetIntSetting(L"Behavior.InteractionLighting")!=0;
         settings.expansionHighlight=Wh_GetIntSetting(material==L"transparent"
             ? L"Behavior.TransparentHighlight" : L"Behavior.ExpansionHighlight")!=0;
-    } else {
-        settings.expansionHighlight=settings.feedbackLighting && material!=L"transparent";
     }
     settings.allowScreenCapture =
         GetGroupedIntSetting(L"Main.AllowScreenCapture") != 0;
@@ -10991,9 +10980,10 @@ BOOL CALLBACK MatchSourceWindow(HWND window, LPARAM parameter) {
             UINT32 length = ARRAYSIZE(id);
             if (GetApplicationUserModelId(process, &length, id) == ERROR_SUCCESS &&
                 !_wcsicmp(search.id.c_str(), id)) score = 2;
-            wchar_t path[32768];
-            DWORD chars = ARRAYSIZE(path);
-            if (!score && QueryFullProcessImageNameW(process, 0, path, &chars) &&
+            std::unique_ptr<wchar_t[]> buffer(new (std::nothrow) wchar_t[32768]);
+            auto path = buffer.get();
+            DWORD chars = 32768;
+            if (!score && path && QueryFullProcessImageNameW(process, 0, path, &chars) &&
                 (!_wcsicmp(search.id.c_str(), path) ||
                  !_wcsicmp(search.id.c_str(), PathFindFileNameW(path)) ||
                  !_wcsicmp(search.executable.c_str(), path))) score = 1;
@@ -16909,6 +16899,7 @@ D2D_MATRIX_3X2_F PopupBackdropTransform(RECT host, RECT face, int width, int hei
 // The taskbar thread owns the visual and target dimensions. Capture callbacks
 // submit pixels but never reposition the HWND or change the visual transform.
 void UpdatePopupOverlayDcompVisualTransform(RECT host, RECT face) {
+    std::lock_guard lock(g_popupOverlayWgcMutex);
     if (!g_popupOverlayDcompVisual || !g_popupOverlayDcompDevice ||
         g_popupOverlayWgcTargetWidthPx<=0 || g_popupOverlayWgcTargetHeightPx<=0) return;
     auto matrix=PopupBackdropTransform(host,face,g_popupOverlayWgcTargetWidthPx,
@@ -21640,8 +21631,8 @@ void ApplyExpandedState() {
         if (g_compactHoverLayer)
             g_compactHoverLayer.CornerRadius(g_compactBackgroundBorder.CornerRadius());
     }
-    if (g_compactGlassProjection)
-        ClipPlaybackLamp(g_compactGlassProjection.Parent().try_as<Grid>(),g_layout.compactWidth,g_layout.compactHeight);
+    if (g_playbackLamp)
+        ClipPlaybackLamp(g_playbackLamp,g_layout.compactWidth,g_layout.compactHeight);
     if (auto clipHost = FindChildByName(g_playerGrid, L"Island_MainWashClip")) {
         ApplyMainWashCompositionClip(clipHost, g_layout.compactWidth,
                                     g_layout.compactHeight, g_layout.cornerRadius);
@@ -23244,154 +23235,27 @@ void UpdateRuntimeLayout(HWND hwnd,
     g_layout.progressMarginLeft = Clamp(8.0 * scale, 4.0, 10.0);
 }
 
-// Windhawk exposes setting getters and dynamic option labels, but no setting
-// setter. Only write the existing installed mod's single REG_SZ value. Do not
-// change ACLs, replace the Settings tree or keep a parallel list.
-constexpr wchar_t kBlockedSetting[] = L"Advanced.BlockedMediaSources";
-constexpr wchar_t kSourceSettingsPath[] =
-    L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
-
-struct SourceSave {
-    // The job owns its strings and module reference. It never touches
-    // XAML, Windhawk APIs or the menu, even if settings change mid-prompt.
-    struct WriteJob {
-        HMODULE module{};
-        std::wstring exe,args;
-        static DWORD WINAPI Run(void* context) noexcept {
-            auto job=static_cast<WriteJob*>(context);
-            auto module=job->module;
-            DWORD status=ERROR_CANCELLED;
-            HRESULT init=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
-            if (SUCCEEDED(init)) {
-                SHELLEXECUTEINFOW info{sizeof(info)};
-                info.fMask=SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
-                info.lpVerb=L"runas";
-                info.lpFile=job->exe.c_str();
-                info.lpParameters=job->args.c_str();
-                info.nShow=SW_HIDE;
-                if (ShellExecuteExW(&info) && info.hProcess) {
-                    if (WaitForSingleObject(info.hProcess,INFINITE)==WAIT_OBJECT_0)
-                        GetExitCodeProcess(info.hProcess,&status);
-                    CloseHandle(info.hProcess);
-                }
-                CoUninitialize();
-            }
-            delete job;
-            FreeLibraryAndExitThread(module,status);
-        }
-    };
-    HANDLE worker = nullptr;
-    xaml::DispatcherTimer timer{nullptr};
-    xaml::DispatcherTimer::Tick_revoker tick;
-    MediaSources expected;
-
-    void Stop() noexcept {
-        try { if (timer) timer.Stop(); } catch (...) {}
-        tick.revoke();
-        timer = nullptr;
-        if (worker) CloseHandle(worker);
-        worker = nullptr;
-        expected.clear();
-    }
-
-    void Finish() {
-        auto actual = ParseSources(GetStringSetting(kBlockedSetting,L""), L';');
-        bool saved = actual == expected;
-        Stop();
-        if (saved && g_sourceMigrationPending) {
-            Wh_DeleteValue(kBlockedSourcesKey);
-            g_sourceMigrationPending = false;
-        }
-        if (!saved) {
-            Wh_Log(L"Source list not saved. Keeping previous settings.");
+void SaveMenuSources(MediaSources const& sources) {
+    std::wstring data;
+    for (auto const& id : sources) {
+        if (id.empty() || id.find_first_of(L";\r\n") != std::wstring::npos) {
+            Wh_Log(L"Unsupported source ID");
             return;
         }
-        {
-            std::lock_guard lock(g_settingsMutex);
-            g_settings.blockedMediaSources = std::move(actual);
-        }
-        g_mediaSessionListChanged = true;
-        RequestMediaRefresh();
+        if (!data.empty()) data += L';';
+        data += id;
     }
-
-    static MediaSources Merge(MediaSources result, MediaSources const& before,
-                              MediaSources const& after, bool migrate) {
-        for (auto const& id : before) {
-            auto it = FindSource(result,id);
-            if (FindSource(after,id)==after.end() && it!=result.end()) result.erase(it);
-        }
-        for (auto const& id : after) {
-            if ((migrate || FindSource(before,id)==before.end()) &&
-                FindSource(result,id)==result.end()) result.push_back(id);
-        }
-        return result;
+    if (data.size() >= 32768 || !Wh_SetStringValue(kBlockedSourcesKey, data.c_str())) {
+        Wh_Log(L"Could not save blocked media sources");
+        return;
     }
-
-    void Commit(MediaSources const& before, MediaSources const& after) {
-        if (worker || (before == after && !g_sourceMigrationPending)) return;
-        // Rebase just the toggled IDs in case the settings page was saved too.
-        expected = Merge(ParseSources(GetStringSetting(kBlockedSetting,L""), L';'),
-                         before, after, g_sourceMigrationPending);
-        std::wstring data;
-        for (auto const& id : expected) {
-            if (id.find_first_of(L"\";\r\n") != std::wstring::npos || id.ends_with(L'\\')) {
-                Wh_Log(L"Unsupported source ID");
-                return;
-            }
-            if (!data.empty()) data += L"; ";
-            data += id;
-        }
-        if (data.size()>30000) return;
-        HKEY key{};
-        auto result = RegOpenKeyExW(HKEY_LOCAL_MACHINE,kSourceSettingsPath,0,
-                                    KEY_SET_VALUE | KEY_WOW64_64KEY,&key);
-        if (result == ERROR_SUCCESS) {
-            result = RegSetValueExW(key,kBlockedSetting,0,REG_SZ,
-                reinterpret_cast<BYTE const*>(data.c_str()),DWORD((data.size()+1)*sizeof(wchar_t)));
-            RegCloseKey(key);
-        }
-        if (result == ERROR_SUCCESS) { Finish(); return; }
-        if (result != ERROR_ACCESS_DENIED) {
-            Wh_Log(L"No installed Windhawk settings key (%ld)",result);
-            return;
-        }
-        // No command interpreter. UAC receives only the system registry editor,
-        // a fixed destination and a single quoted string argument.
-        wchar_t system[MAX_PATH]{};
-        UINT len = GetSystemDirectoryW(system,ARRAYSIZE(system));
-        if (!len || len>=ARRAYSIZE(system)) return;
-        std::wstring exe = std::wstring(system)+L"\\reg.exe";
-        std::wstring args = std::wstring(L"add \"HKLM\\")+kSourceSettingsPath+
-            L"\" /v "+kBlockedSetting+L" /t REG_SZ /d \""+data+L"\" /f /reg:64";
-        // ShellExecuteEx(runas) can pump a nested message loop. Never
-        // enter it from CompositionTarget::Rendering on Explorer's UI thread.
-        auto job=std::make_unique<WriteJob>();
-        job->exe=std::move(exe);
-        job->args=std::move(args);
-        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                reinterpret_cast<LPCWSTR>(&WriteJob::Run), &job->module)) return;
-        auto raw=job.release();
-        worker=CreateThread(nullptr,0,WriteJob::Run,raw,0,nullptr);
-        if (!worker) {
-            FreeLibrary(raw->module);
-            delete raw;
-            return;
-        }
-        timer = xaml::DispatcherTimer();
-        timer.Interval(std::chrono::milliseconds(100));
-        tick = timer.Tick(winrt::auto_revoke,[this](auto const&,auto const&) noexcept {
-            try {
-                if (!worker || WaitForSingleObject(worker,0)==WAIT_TIMEOUT) return;
-                DWORD code{};
-                if (GetExitCodeThread(worker,&code) && code==ERROR_SUCCESS) Finish();
-                else Stop();
-            } catch (...) { Stop(); }
-        });
-        timer.Start();
+    {
+        std::lock_guard lock(g_settingsMutex);
+        g_settings.blockedMediaSources = CombinedSources(g_settings.manualBlockedSources, sources);
     }
-};
-[[clang::no_destroy]] SourceSave g_sourceSave;
-
+    g_mediaSessionListChanged = true;
+    RequestMediaRefresh();
+}
 
 struct SourceIdentity {
     std::wstring name;
@@ -23417,9 +23281,10 @@ SourceIdentity ResolveSourceIdentity(std::wstring const& id) {
             GetWindowThreadProcessId(search.best,&pid);
             HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
             if (process) {
-                wchar_t path[32768];
-                DWORD length=ARRAYSIZE(path);
-                bool found=QueryFullProcessImageNameW(process,0,path,&length);
+                std::unique_ptr<wchar_t[]> buffer(new (std::nothrow) wchar_t[32768]);
+                auto path = buffer.get();
+                DWORD length=32768;
+                bool found=path && QueryFullProcessImageNameW(process,0,path,&length);
                 CloseHandle(process);
                 if (found && !PathIsUNCW(path) && PathGetDriveNumberW(path)>=0) {
                     file=path;
@@ -23927,6 +23792,7 @@ struct SourceMenu {
         heading=nullptr;
         scroll=nullptr;
         surface=nullptr;
+        ClearDynamicTransportCompositionClip(clipHost);
         clipHost=nullptr;
         try { if (host) {host.Content(nullptr); host.Close();} } catch (...) {}
         host=nullptr;
@@ -23974,7 +23840,7 @@ struct SourceMenu {
                 else if (!rows[i]->blocked && it!=after.end()) after.erase(it);
             }
             Dispose();
-            if (!cancel) g_sourceSave.Commit(initial,after);
+            if (!cancel && initial != after) SaveMenuSources(after);
             return;
         }
 
@@ -24063,21 +23929,23 @@ struct SourceMenu {
 void DestroySourceMenu() noexcept {
     g_sourceMenu.Dispose();
     g_sourceMenu={};
-    g_sourceSave.Stop();
 }
 
 void ShowMediaSourceMenu() {
     if (g_sourceMenuOpen) {g_sourceMenu.closing=true; return;}
-    if (g_sourceSave.worker || g_unloading || g_expanded || g_popupClosing || !g_playerGrid) return;
+    if (g_unloading || g_expanded || g_popupClosing || !g_playerGrid) return;
     auto& menu=g_sourceMenu;
     menu={};
+    menu.initial = ReadMenuSources();
     {
         std::lock_guard lock(g_settingsMutex);
-        menu.sources=g_availableSources;
-        menu.initial=g_settings.blockedMediaSources;
+        menu.sources = CombinedSources(g_availableSources, menu.initial);
+        // Manual rules are edited in Settings. Don't offer toggles that cannot take effect.
+        std::erase_if(menu.sources, [](auto const& id) {
+            auto const& manual = g_settings.manualBlockedSources;
+            return FindSource(manual, id) != manual.end();
+        });
     }
-    for (auto const& id : menu.initial)
-        if (FindSource(menu.sources,id)==menu.sources.end()) menu.sources.push_back(id);
     menu.disc=UseCircularSideArtwork() && !IsVerticalTaskbar();
     menu.fullWidth=HideCompactTrackInfo() ?
         (g_settings.autoSizeToTaskbar ? Clamp(g_layout.compactHeight*4.2,112.,220.) :
@@ -24101,6 +23969,8 @@ void ShowMediaSourceMenu() {
 }
 
 Grid BuildIslandGrid() {
+    ClearDynamicTransportCompositionClip(g_playbackLamp);
+    g_playbackLamp = nullptr;
     ResetDiscArtwork();
     g_sideWashArtwork.reset();g_mainWashArtwork.reset();
     CancelSideTrackFade();
@@ -24606,6 +24476,7 @@ Grid BuildIslandGrid() {
     }
     UpdateGlassProjection(g_compactGlassProjection, DynamicTransportAccentColor());
     Grid lamp;
+    g_playbackLamp = lamp;
     lamp.UseLayoutRounding(false);
     lamp.IsHitTestVisible(false);
     controls::Canvas::SetZIndex(lamp, -2);
@@ -25361,7 +25232,7 @@ void StartTaskbarLayoutMonitor(FrameworkElement const& root,
     g_taskbarLayoutTimerWindow = hwnd;
     HWND foreground = GetForegroundWindow();
     if (!IsArtworkInputWindow(foreground)) g_lastArtworkForeground = foreground;
-    if (!g_artworkMinimizeEvents)
+    if (g_settings.artworkWindowControl && !g_artworkMinimizeEvents)
         g_artworkMinimizeEvents = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
             nullptr, OnArtworkMinimizeEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
     g_taskbarForegroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND,
@@ -25825,6 +25696,11 @@ void UpdatePlayerContents() {
 
 void RemoveIslandOsResourcesNoexcept() noexcept {
     DestroySourceMenu();
+    RestoreTaskbarBackdrop();
+    ClearDynamicTransportCompositionClip(g_playbackLamp);
+    g_playbackLamp = nullptr;
+    g_compactScroll = {};
+    g_popupScroll = {};
     g_traySizeChanged.revoke();
     g_popupControls.clear();
     g_popupArtworkTaps = {};
@@ -25893,6 +25769,11 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
 
 void RemoveIslandGridImpl() {
     DestroySourceMenu();
+    RestoreTaskbarBackdrop();
+    ClearDynamicTransportCompositionClip(g_playbackLamp);
+    g_playbackLamp = nullptr;
+    g_compactScroll = {};
+    g_popupScroll = {};
     ResetArtworkWindowControl();
     g_islandControls.clear();
     g_islandPointerHandlers = {};
@@ -26201,26 +26082,22 @@ bool ApplyPendingSettings(bool& changed) {
         return false;
     }
 
+    // The menu may have saved since the engine queued this settings snapshot.
+    settings->blockedMediaSources = CombinedSources(settings->manualBlockedSources, ReadMenuSources());
     Settings normalized = *settings;
     bool visualOnlyChange = false;
     {
         std::unique_lock settingsLock(g_settingsMutex);
-        if (g_sourceMigrationPending) {
-            if (settings->blockedMediaSources == g_preMigrationSources) {
-                settings->blockedMediaSources = g_settings.blockedMediaSources;
-                normalized.blockedMediaSources = settings->blockedMediaSources;
-            } else {
-                Wh_DeleteValue(kBlockedSourcesKey);
-                g_sourceMigrationPending = false;
-            }
-        }
         if (*settings == g_settings) return false;
         changed = true;
         // A list-only edit changes session selection, not the XAML tree.
-        if (settings->blockedMediaSources != g_settings.blockedMediaSources) {
+        if (settings->blockedMediaSources != g_settings.blockedMediaSources ||
+            settings->manualBlockedSources != g_settings.manualBlockedSources) {
+            normalized.manualBlockedSources = g_settings.manualBlockedSources;
             normalized.blockedMediaSources=g_settings.blockedMediaSources;
             g_mediaSessionListChanged=true;
             if (normalized==g_settings) {
+                g_settings.manualBlockedSources = std::move(settings->manualBlockedSources);
                 g_settings.blockedMediaSources=std::move(settings->blockedMediaSources);
                 changed=false;
                 settingsLock.unlock();
@@ -26357,14 +26234,6 @@ BOOL Wh_ModInit() {
     g_modActive = false;
     g_mediaRefreshRequested = false;
     g_settings = ReadSettings();
-    std::vector<wchar_t> savedSources(32768);
-    if (Wh_GetStringValue(kBlockedSourcesKey, savedSources.data(), savedSources.size())) {
-        auto& blocked = g_settings.blockedMediaSources;
-        g_preMigrationSources = blocked;
-        for (auto const& id : ParseSources(savedSources.data(), L'\n'))
-            if (FindSource(blocked,id) == blocked.end()) blocked.push_back(id);
-        g_sourceMigrationPending = true;
-    }
 
     if (!HookTaskbarSymbols()) {
         Wh_Log(L"failed to hook taskbar symbols");
