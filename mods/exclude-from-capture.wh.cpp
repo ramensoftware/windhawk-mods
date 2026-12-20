@@ -19,7 +19,7 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
 ## How to exclude windows
 
 1. Go to this mod's `Advanced` tab
-2. Under `Custom process inclusion list`, input the process name/s 
+2. Under `Custom process inclusion list`, input the process name/s
     - (e.g. firefox.exe)
 3. Click the `Save` button
 
@@ -43,13 +43,15 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
 // ==/WindhawkModSettings==
 
 #include <dwmapi.h>
-#include <shobjidl.h>
-#include <windhawk_utils.h>
 #include <mutex>
+#include <shobjidl.h>
 #include <string>
 #include <unordered_map>
+#include <windhawk_utils.h>
 
-struct ExcludedWindow {
+
+struct ExcludedWindow
+{
     DWORD originalAffinity = WDA_NONE;
     bool taskbarIconHidden = false;
 };
@@ -57,7 +59,8 @@ struct ExcludedWindow {
 std::unordered_map<HWND, ExcludedWindow> g_excludedWindows;
 std::mutex g_windowsMutex;
 
-struct {
+struct
+{
     bool hideTaskbarIcon;
     bool forceNormalCursor;
 } g_settings;
@@ -73,26 +76,27 @@ void SetTaskbarIconVisible(HWND hWnd, bool visible)
 {
     HRESULT hrCoInit = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
-    ITaskbarList* pTaskbarList = nullptr;
-    HRESULT hr = CoCreateInstance(
-        CLSID_TaskbarList,
-        NULL,
-        CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(&pTaskbarList)
-    );
+    ITaskbarList *pTaskbarList = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_TaskbarList, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pTaskbarList));
 
-    if (SUCCEEDED(hr) && pTaskbarList) {
-        if (SUCCEEDED(pTaskbarList->HrInit())) {
-            if (visible) {
+    if (SUCCEEDED(hr) && pTaskbarList)
+    {
+        if (SUCCEEDED(pTaskbarList->HrInit()))
+        {
+            if (visible)
+            {
                 pTaskbarList->AddTab(hWnd);
-            } else {
+            }
+            else
+            {
                 pTaskbarList->DeleteTab(hWnd);
             }
         }
         pTaskbarList->Release();
     }
 
-    if (SUCCEEDED(hrCoInit)) {
+    if (SUCCEEDED(hrCoInit))
+    {
         CoUninitialize();
     }
 }
@@ -112,15 +116,14 @@ bool ShouldHideTaskbarIcon(HWND hWnd)
 LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR dwRefData)
 {
     // force normal cursor through window message
-    if (uMsg == WM_SETCURSOR && g_settings.forceNormalCursor) {
+    if (uMsg == WM_SETCURSOR && g_settings.forceNormalCursor)
+    {
         static HCURSOR hArrow = LoadCursorW(nullptr, IDC_ARROW);
         SetCursor(hArrow);
         return TRUE;
     }
 
-    // rehide taskbar icon whenever the window is shown
-    if (uMsg == WM_SHOWWINDOW && wParam == TRUE &&
-        g_settings.hideTaskbarIcon && ShouldHideTaskbarIcon(hWnd))
+    if (uMsg == WM_SHOWWINDOW && wParam == TRUE && g_settings.hideTaskbarIcon && ShouldHideTaskbarIcon(hWnd))
     {
         SetTaskbarIconVisible(hWnd, false);
 
@@ -132,7 +135,8 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
     }
 
     // clean up tracking if the window closes normally
-    if (uMsg == WM_NCDESTROY) {
+    if (uMsg == WM_NCDESTROY)
+    {
         std::lock_guard<std::mutex> lock(g_windowsMutex);
         g_excludedWindows.erase(hWnd);
     }
@@ -225,10 +229,7 @@ VOID ExcludeFromCapture(HWND hWnd)
     {
         std::lock_guard<std::mutex> lock(g_windowsMutex);
 
-        if (!g_excludedWindows.insert({
-            hWnd,
-            { originalAffinity, false }
-        }).second)
+        if (!g_excludedWindows.insert({hWnd, {originalAffinity, false}}).second)
             return;
     }
 
@@ -236,9 +237,7 @@ VOID ExcludeFromCapture(HWND hWnd)
 
     SetWindowDisplayAffinity_orig(hWnd, WDA_EXCLUDEFROMCAPTURE);
 
-    if (g_settings.hideTaskbarIcon &&
-        IsWindowVisible(hWnd) &&
-        ShouldHideTaskbarIcon(hWnd))
+    if (g_settings.hideTaskbarIcon && IsWindowVisible(hWnd) && ShouldHideTaskbarIcon(hWnd))
     {
         SetTaskbarIconVisible(hWnd, false);
 
@@ -249,11 +248,7 @@ VOID ExcludeFromCapture(HWND hWnd)
             it->second.taskbarIconHidden = true;
     }
 
-    WindhawkUtils::SetWindowSubclassFromAnyThread(
-        hWnd,
-        ExcludedWindowSubclassProc,
-        0
-    );
+    WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc, 0);
 }
 
 // -----------------------------------------------------------------------------
@@ -313,7 +308,7 @@ HCURSOR WINAPI SetCursor_hook(HCURSOR hCursor)
             if (hWndUnderMouse)
             {
                 HWND hRoot = GetAncestor(hWndUnderMouse, GA_ROOT);
-                
+
                 std::lock_guard<std::mutex> lock(g_windowsMutex);
                 if (g_excludedWindows.count(hWndUnderMouse) || (hRoot && g_excludedWindows.count(hRoot)))
                     return SetCursor_orig(hArrow);
@@ -335,12 +330,8 @@ BOOL WINAPI SetWindowDisplayAffinity_hook(HWND hWnd, DWORD dwAffinity)
 
         if (it != g_excludedWindows.end())
         {
-            Wh_Log(
-                L"App affinity request: HWND=%p requested=%lu previous=%lu",
-                hWnd,
-                dwAffinity,
-                it->second.originalAffinity
-            );
+            Wh_Log(L"App affinity request: HWND=%p requested=%lu previous=%lu", hWnd, dwAffinity,
+                   it->second.originalAffinity);
 
             if (dwAffinity != WDA_EXCLUDEFROMCAPTURE)
             {
@@ -373,7 +364,8 @@ BOOL Wh_ModInit()
     WindhawkUtils::SetFunctionHook(DefWindowProcW, DefWindowProc_hook, &DefWindowProc_orig);
     WindhawkUtils::SetFunctionHook(DefDlgProcW, DefDlgProc_hook, &DefDlgProc_orig);
     WindhawkUtils::SetFunctionHook(SetCursor, SetCursor_hook, &SetCursor_orig);
-    WindhawkUtils::SetFunctionHook(SetWindowDisplayAffinity, SetWindowDisplayAffinity_hook, &SetWindowDisplayAffinity_orig);
+    WindhawkUtils::SetFunctionHook(SetWindowDisplayAffinity, SetWindowDisplayAffinity_hook,
+                                   &SetWindowDisplayAffinity_orig);
 
     return TRUE;
 }
@@ -384,7 +376,6 @@ void Wh_ModAfterInit()
 
     EnumWindows(ApplyEnumWindowsProc, 0);
 }
-
 
 void Wh_ModUninit()
 {
@@ -397,15 +388,12 @@ void Wh_ModUninit()
         windows.swap(g_excludedWindows);
     }
 
-    for (const auto& [hWnd, state] : windows)
+    for (const auto &[hWnd, state] : windows)
     {
         if (!IsWindow(hWnd))
             continue;
 
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-            hWnd,
-            ExcludedWindowSubclassProc
-        );
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc);
 
         // BOOL result = SetWindowDisplayAffinity_orig(
         //     hWnd,
@@ -432,15 +420,14 @@ void Wh_ModSettingsChanged()
 
     std::lock_guard<std::mutex> lock(g_windowsMutex);
 
-    for (auto& [hWnd, state] : g_excludedWindows)
+    for (auto &[hWnd, state] : g_excludedWindows)
     {
         if (!IsWindow(hWnd))
             continue;
 
         if (g_settings.hideTaskbarIcon)
         {
-            if (!state.taskbarIconHidden &&
-                IsWindowVisible(hWnd))
+            if (!state.taskbarIconHidden && IsWindowVisible(hWnd))
             {
                 SetTaskbarIconVisible(hWnd, false);
                 state.taskbarIconHidden = true;
