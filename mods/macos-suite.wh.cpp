@@ -37,7 +37,7 @@
 // @exclude         PSAgent.exe
 // @exclude         SDXHelper.exe
 // @architecture    x86
-// @architecture    amd64
+// @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lshell32 -lshcore -ladvapi32 -lwindowscodecs -luuid -ldwmapi -ld2d1 -ldwrite -lcomctl32 -lwinhttp -lhid -ldxva2 -lwlanapi -lshlwapi -lsetupapi -lcfgmgr32 -lpropsys -luxtheme
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -14818,14 +14818,14 @@ bool HookShowStartView() {
         Wh_Log(L"Couldn't load twinui.pcshell.dll");
         return false;
     }
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
         {
             {LR"(public: virtual long __cdecl XamlLauncher::ShowStartView(enum IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERSHOWFLAGS))"},
             &XamlLauncher_ShowStartView_Original,
             XamlLauncher_ShowStartView_Hook,
         },
     };
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks))) {
         Wh_Log(L"HookSymbols failed");
         return false;
     }
