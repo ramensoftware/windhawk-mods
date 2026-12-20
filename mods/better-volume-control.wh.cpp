@@ -4,6 +4,7 @@
 // @description     Adds custom volume step, mute, and device-cycling hotkeys.
 // @version         1.0.0
 // @author          Dmitry Kuzin
+// @github          https://github.com/Dimass145
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -lruntimeobject -ladvapi32
@@ -793,6 +794,8 @@ namespace {
 
 } // namespace
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
 extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) {
     if (!ppv) {
         return E_POINTER;
@@ -805,6 +808,7 @@ extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLS
     }
     return CLASS_E_CLASSNOTAVAILABLE;
 }
+#pragma clang diagnostic pop
 
 namespace {
     std::wstring ReadDeviceFriendlyName(IMMDevice* device) {
