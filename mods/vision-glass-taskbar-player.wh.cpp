@@ -24,17 +24,18 @@ A frosted glass media player embedded directly inside the Windows 11 XAML taskba
 
 ![Popup card tabs: Now Playing, Lyrics, and Apps](https://raw.githubusercontent.com/Aditya-0x/TaskbarMusicPlayer/main/assets/popup-showcase.png)
 
-- **Idle (compact):** Single `32px` milky-glass capsule with concentric `22×22` circular album art, song title, artist, and a hairline progress bar.
-- **On hover:** Smoothly brightens and glides open (`208px → 364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`.
-- **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art, monochrome seek slider, aligned Shuffle/Repeat controls (including `Repeat One`), and time-synced lyrics from [LRCLIB](https://lrclib.net).
+- **Playing (compact):** Single `32px` milky-glass capsule (`208px`) with concentric `22×22` circular album art, song title, artist, and a hairline progress bar.
+- **Idle / paused (`32×32` mini orb):** With **Shrink to mini orb when not playing** enabled (on by default), smoothly tucks into a circular `32×32` glass disc when idle or paused for `4s`.
+- **On hover:** Smoothly brightens and glides open (`364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`. Buttons on the pill stay clickable even while the popup card is open.
+- **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art, monochrome seek slider, aligned Shuffle/Repeat controls (including `Repeat One`), and time-synced lyrics from [LRCLIB](https://lrclib.net) (with an optional **Prefer Latin / Romanized lyrics** toggle and duration-overrun filtering for mismatched uploads).
 - **Event-driven & lightweight:** Subscribes to Windows SMTC change events instead of polling every media app, and runs its UI progress timer only while playing or while the popup card is open (`250ms` interval).
-- **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`), supports anchoring to the **Left** or **Right** edge (clear of Windows Widgets on centered taskbars) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music, browsers, VLC, and Windows Media Player via Windows SMTC.
+- **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`), defaults to the **Right** edge (clear of Windows Widgets on centered taskbars, switchable to **Left**) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music, browsers, VLC, and Windows Media Player via Windows SMTC.
 - **Tested on:** Windows 11 build `26300` (125% DPI, auto-hide taskbar, TranslucentTB).
 
 ### Privacy & network access
 **Fetch synced lyrics from LRCLIB** is **on by default** and can be disabled in settings. To avoid leaking tracks you never look at, requests are only sent **when the popup card is opened** (and on subsequent track changes while the card remains open).
 
-When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no preferred synced lyrics are found — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
+When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net` (first `/api/get`, then up to two `/api/search` fallbacks if no preferred synced lyrics are found, or when **Prefer Latin / Romanized lyrics** is turned on and `/api/get` returns non-Latin script — up to **3 requests per track**) containing the **cleaned track title**, **first artist**, and **track duration in seconds**, with `User-Agent: VisionGlassTaskbarPlayer/3.3`. Because SMTC reports any active media session, opening the card while a browser video/tab is active sends that media session's reported title. Only `syncedLyrics` / `plainLyrics` are displayed as text; no telemetry or credentials are transmitted.
 */
 // ==/WindhawkModReadme==
 
@@ -46,9 +47,9 @@ When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net
 - pillWidth: 364
   $name: Expanded pill width on hover (px)
   $description: Width when hovering over the pill (reveals prev, play/pause, next, lyrics, apps). Keep around 350-380 to stay clear of the centered Start button.
-- position: left
+- position: right
   $name: Taskbar position
-  $description: Anchor the pill to the left edge or the right edge (next to the system tray, clear of Windows Widgets on centered taskbars).
+  $description: Anchor the pill to the right edge (next to the system tray, clear of Windows Widgets on centered taskbars) or the left edge.
   $options:
   - left: Left edge
   - right: Right edge
@@ -63,7 +64,7 @@ When triggered, the mod sends outbound HTTPS GET requests to `https://lrclib.net
 - enableLyrics: true
   $name: Fetch synced lyrics from LRCLIB
   $description: Sends cleaned track title, first artist, and duration to lrclib.net only when the popup card is open.
-- preferLatinLyrics: true
+- preferLatinLyrics: false
   $name: Prefer Latin / Romanized lyrics
   $description: When LRCLIB has multiple uploads (e.g. Urdu, Devanagari, and Romanized Hinglish), prefer synced Latin-script lyrics within 10s of track duration. Falls back to the original script if none exist.
 - lyricOffsetMs: 0
@@ -161,12 +162,12 @@ enum class PillVisualState {
 struct ModConfig {
     int collapsedWidth = 208;
     int pillWidth = 364;
-    PillPosition position = PillPosition::Left;
+    PillPosition position = PillPosition::Right;
     int leftMargin = 8;
     bool hideWhenIdle = false;
     bool shrinkWhenNotPlaying = true;
     bool enableLyrics = true;
-    bool preferLatinLyrics = true;
+    bool preferLatinLyrics = false;
     int lyricOffsetMs = 0;
 };
 
@@ -360,20 +361,6 @@ static void NotifySmtcWorker() {
     g_smtcCv.notify_one();
 }
 
-static PillPosition ParsePillPosition(const wchar_t* raw) {
-    if (!raw) return PillPosition::Left;
-    std::wstring s(raw);
-    auto isSpace = [](wchar_t ch) {
-        return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n';
-    };
-    while (!s.empty() && isSpace(s.front())) s.erase(s.begin());
-    while (!s.empty() && isSpace(s.back())) s.pop_back();
-    for (auto& ch : s) {
-        if (ch >= L'A' && ch <= L'Z') ch = static_cast<wchar_t>(ch - L'A' + L'a');
-    }
-    return (s == L"right") ? PillPosition::Right : PillPosition::Left;
-}
-
 static PillLayout ComputePillLayout(const ModConfig& cfg, double rootWidth) {
     PillLayout out;
     double rawMargin = static_cast<double>(std::clamp(cfg.leftMargin, 0, kMaxTaskbarMargin));
@@ -412,9 +399,8 @@ static void LoadSettings() {
     ModConfig c;
     c.collapsedWidth = std::clamp(Wh_GetIntSetting(L"collapsedWidth"), 150, 300);
     c.pillWidth = std::max(c.collapsedWidth, std::clamp(Wh_GetIntSetting(L"pillWidth"), 320, 500));
-    PCWSTR rawPos = Wh_GetStringSetting(L"position");
-    c.position = ParsePillPosition(rawPos);
-    Wh_FreeStringSetting(rawPos);
+    auto pos = WindhawkUtils::StringSetting::make(L"position");
+    c.position = (wcscmp(pos, L"right") == 0) ? PillPosition::Right : PillPosition::Left;
     c.leftMargin = std::clamp(Wh_GetIntSetting(L"leftMargin"), 0, kMaxTaskbarMargin);
     c.hideWhenIdle = Wh_GetIntSetting(L"hideWhenIdle") != 0;
     c.shrinkWhenNotPlaying = Wh_GetIntSetting(L"shrinkWhenNotPlaying") != 0;
