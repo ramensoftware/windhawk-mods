@@ -2,12 +2,12 @@
 // @id              custom-device-volume-osd
 // @name            Custom Audio Device Volume OSD
 // @description     Shows a custom OSD for a selected audio output device and can hide Windows 11's volume popup.
-// @version         1.1
+// @version         1.2
 // @author          Razrim
 // @github          https://github.com/Razrim
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -luuid -lgdi32 -luser32 -lshcore
+// @compilerOptions -lole32 -luuid -lgdi32 -luser32 -lshcore -lshlwapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -15,6 +15,9 @@
 # Custom Audio Device Volume OSD
 
 Shows a volume OSD for a specific audio output device (useful with Voicemeeter or virtual mixers), falling back to the default playback device when no name is set, and optionally hiding Windows 11's built-in volume indicator.
+
+### Why a separate mod?
+Existing merged volume OSD mods primarily follow the default playback device or focus on OSD placement. This mod is geared toward pinning to a named output endpoint (with case-insensitive matching and automatic rebinding on device changes), while keeping default-device fallback and optional Windows 11 indicator suppression.
 
 - **Target Audio Device Name:** Part of the playback device name (case-insensitive). Leave empty to follow the default playback device.
 - **Custom Display Label:** Optional title shown on the OSD.
@@ -52,7 +55,7 @@ Shows a volume OSD for a specific audio output device (useful with Voicemeeter o
   $name: Display Duration (ms)
 - hideWin11VolumeOsd: true
   $name: Hide Windows 11 Volume OSD
-  $description: Hides Windows 11's built-in volume indicator.
+  $description: "Hides Windows 11's built-in volume indicator while a target endpoint is bound."
 */
 // ==/WindhawkModSettings==
 
@@ -91,6 +94,7 @@ ModConfig g_cfg;
 std::mutex g_cfgMutex;
 std::atomic<bool> g_hideWin11VolumeOsd{true};
 std::atomic<bool> g_endpointBound{false};
+std::atomic<bool> g_rebindPending{false};
 std::atomic<bool> g_running{false};
 
 HWND g_osdHwnd = nullptr;
@@ -210,6 +214,16 @@ void LoadSettings() {
     g_hideWin11VolumeOsd.store(Wh_GetIntSetting(L"hideWin11VolumeOsd") != 0);
 }
 
+void RequestRebind(bool reloadSettings) {
+    if (!g_running.load() || g_threadId == 0) return;
+    if (reloadSettings) {
+        LoadSettings();
+    }
+    if (!g_rebindPending.exchange(true)) {
+        PostThreadMessageW(g_threadId, WM_REBIND_AUDIO, 0, 0);
+    }
+}
+
 class EndpointCallback final : public IAudioEndpointVolumeCallback {
     LONG m_refs = 1;
 public:
@@ -257,20 +271,20 @@ public:
         return r;
     }
     STDMETHODIMP OnDeviceStateChanged(LPCWSTR, DWORD) override {
-        if (g_running.load() && g_msgHwnd) PostMessageW(g_msgHwnd, WM_REBIND_AUDIO, 0, 0);
+        RequestRebind(false);
         return S_OK;
     }
     STDMETHODIMP OnDeviceAdded(LPCWSTR) override {
-        if (g_running.load() && g_msgHwnd) PostMessageW(g_msgHwnd, WM_REBIND_AUDIO, 0, 0);
+        RequestRebind(false);
         return S_OK;
     }
     STDMETHODIMP OnDeviceRemoved(LPCWSTR) override {
-        if (g_running.load() && g_msgHwnd) PostMessageW(g_msgHwnd, WM_REBIND_AUDIO, 0, 0);
+        RequestRebind(false);
         return S_OK;
     }
     STDMETHODIMP OnDefaultDeviceChanged(EDataFlow flow, ERole, LPCWSTR) override {
-        if (flow == eRender && g_running.load() && g_msgHwnd) {
-            PostMessageW(g_msgHwnd, WM_REBIND_AUDIO, 0, 0);
+        if (flow == eRender) {
+            RequestRebind(false);
         }
         return S_OK;
     }
@@ -515,10 +529,6 @@ LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         }
         return 0;
     }
-    if (msg == WM_REBIND_AUDIO) {
-        BindTargetEndpoint();
-        return 0;
-    }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
@@ -562,7 +572,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
     MSG msg{};
     while (g_running.load() && GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.hwnd == nullptr && msg.message == WM_REBIND_AUDIO) {
-            LoadSettings();
+            g_rebindPending.store(false);
             BindTargetEndpoint();
             continue;
         }
@@ -624,8 +634,5 @@ void Wh_ModUninit() {
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
-    if (g_threadId != 0) {
-        PostThreadMessageW(g_threadId, WM_REBIND_AUDIO, 0, 0);
-    }
+    RequestRebind(true);
 }
