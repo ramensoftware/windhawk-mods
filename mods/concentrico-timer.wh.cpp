@@ -171,6 +171,7 @@ start stopped at the set time.
 #include <windowsx.h>
 #include <mmsystem.h>
 #include <sddl.h>
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <atomic>
@@ -616,10 +617,7 @@ double UnitFraction(int idx, double v, const Widget& w) {
 // ---------------------------------------------------------------------------
 
 std::wstring GetStr(PCWSTR name) {
-    PCWSTR s = Wh_GetStringSetting(name);
-    std::wstring r = s ? s : L"";
-    Wh_FreeStringSetting(s);
-    return r;
+    return WindhawkUtils::StringSetting::make(name).get();
 }
 
 Hsb ReadHsb(const wchar_t* prefix) {
@@ -1699,13 +1697,15 @@ bool CreateWidgetWindow(Widget& w) {
     Render(w);
     ShowWindow(h, SW_SHOWNOACTIVATE);
     if (w.running && RemainingMs(w) <= 0) {
-        Finish(w, true);  // finished while we were away
+        // The trigger moment already passed before this widget (re)opened:
+        // either the app wasn't running when the timer ended (closed, OS
+        // sign-out, restart), or this is the second timer being reopened
+        // after it finished while closed. Show it as finished, but don't
+        // ring for something that happened out of sight.
+        Finish(w, false);
     } else {
         w.blinkOn = w.finished;
         UpdateTimers(w);
-        if (w.finished) {
-            w.blinkOn = true;
-        }
         Render(w);
     }
     return true;
@@ -1974,7 +1974,8 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 DWORD WINAPI WidgetThread(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    // windhawk.exe's manifest already makes the whole process Per-Monitor V2
+    // DPI aware, so no per-thread override is needed here.
 
     // Make sure this thread has a message queue for PostThreadMessage.
     MSG msg;
