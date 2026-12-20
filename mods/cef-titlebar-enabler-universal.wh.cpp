@@ -10,6 +10,7 @@
 // @include         spotify.exe
 // @include         cefclient.exe
 // @license         MIT
+// @donateUrl       https://github.com/sponsors/Ingan121
 // @compilerOptions -lcomctl32 -luxtheme -ldwmapi -lgdi32 -lversion
 // ==/WindhawkMod==
 
@@ -299,7 +300,7 @@ using namespace std::string_view_literals;
 #define CEF_EXPORT __cdecl
 #define cef_window_handle_t HWND
 #define ANY_MINOR -1
-#define PIPE_NAME L"\\\\.\\pipe\\CTEWH-IPC"
+#define PIPE_NAME L"\\\\.\\pipe\\CTEWH-IPC-%d"
 #define LAST_TESTED_CEF_VERSION 158 // Update this whenever Spotify bumps the CEF version (after verifying everything works)
 #define CR_RT_1ST_VERSION 119 // First Spotify version to support Chrome runtime
 
@@ -434,6 +435,8 @@ struct cte_queryResponse_t {
     BOOL forceextensions;
     BOOL blockupdates;
     BOOL allowuntested;
+
+    UINT endMarker;
 } g_queryResponse;
 
 #pragma region CEF structs (as minimal and cross-version compatible as possible)
@@ -602,6 +605,26 @@ cef_v8value_create_array_t cef_v8value_create_array;
 
 typedef int (*cef_version_info_t)(int entry);
 
+typedef int (*cef_string_utf16_set_t)(const char16_t* src, size_t src_len, cef_string_utf16_t* output, int copy);
+typedef void (*cef_string_userfree_utf16_free_t)(cef_string_userfree_utf16_t str);
+cef_string_utf16_set_t cef_string_utf16_set;
+cef_string_userfree_utf16_free_t cef_string_userfree_utf16_free;
+
+// Copies the message into a CEF-owned buffer that CEF frees itself.
+void SetException(cef_string_t* exception, std::u16string_view msg) {
+    cef_string_utf16_set(msg.data(), msg.size(), exception, 1);
+}
+
+// get_string_value returns NULL for "", otherwise a buffer the caller must free.
+std::wstring TakeCefString(cef_string_userfree_t str) {
+    if (!str) {
+        return {};
+    }
+    std::wstring result(str->str, str->str + str->length);
+    cef_string_userfree_utf16_free(str);
+    return result;
+}
+
 cef_string_t* GenerateCefString(std::u16string str) {
     cef_string_t* cefStr = (cef_string_t*)calloc(1, sizeof(cef_string_t));
     cefStr->str = (char16_t*)calloc(str.size() + 1, sizeof(char16_t));
@@ -611,16 +634,6 @@ cef_string_t* GenerateCefString(std::u16string str) {
 }
 
 cef_string_t* GenerateCefString(std::wstring str) {
-    return GenerateCefString(std::u16string(str.begin(), str.end()));
-}
-
-cef_string_t* FormatCefString(const wchar_t* format, ...) {
-    va_list args;
-    va_start(args, format);
-    int len = _vscwprintf(format, args);
-    std::wstring str(len + 1, L'\0');
-    vswprintf_s(&str[0], len + 1, format, args);
-    va_end(args);
     return GenerateCefString(std::u16string(str.begin(), str.end()));
 }
 
@@ -1399,6 +1412,7 @@ cef_urlrequest_create_t CEF_EXPORT cef_urlrequest_create_original;
 void* CEF_EXPORT cef_urlrequest_create_hook(struct _cef_request_t* request, void* client, void* request_context) {
     cef_string_t* url = request->get_url(request);
     std::wstring urlStr(url->str, url->str + url->length);
+    cef_string_userfree_utf16_free(url);
     Wh_Log(L"cef_urlrequest_create_hook: %s", urlStr.c_str());
     if (cte_settings.blockupdates && urlStr.find(L"https://spclient.wg.spotify.com/desktop-update/v2/update") != std::wstring::npos) {
         Wh_Log(L"Blocked update check");
@@ -1845,37 +1859,41 @@ void HandleWindhawkComm(LPCWSTR command) {
         }
         HANDLE waits[] = {overlapped.hEvent, g_stopEvent};
 
-        wchar_t queryResponse[256];
-        swprintf(queryResponse, 256, L"/WH:QueryResponse:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%lf:%d",
-            /* id */                   queryId,
-            /* showframe */            cte_settings.showframe,
-            /* showframeonothers */    cte_settings.showframeonothers,
-            /* showmenu */             cte_settings.showmenu,
-            /* showcontrols */         cte_settings.showcontrols,
-            /* transparentcontrols */  cte_settings.transparentcontrols,
-            /* transparentrendering */ cte_settings.transparentrendering,
-            /* ignoreminsize */        cte_settings.ignoreminsize,
-            /* noforceddarkmode */     cte_settings.noforceddarkmode,
-            /* forceextensions */      cte_settings.forceextensions,
-            /* blockupdates */         cte_settings.blockupdates,
-            /* allowuntested */        cte_settings.allowuntested,
-            /* isMaximized */          IsZoomed(g_mainHwnd),
-            /* isTopMost */            GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_TOPMOST,
-            /* isLayered */            GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_LAYERED,
-            /* isTransparent */        g_transparentMode,
-            /* isThemingEnabled */     IsAppThemed() && IsThemeActive(),
-            /* isDwmEnabled */         IsDwmEnabled(),
-            /* hwAccelerated */        FindWindowExW(g_mainHwnd, NULL, L"Intermediate D3D Window", NULL) != NULL,
-            /* minWidth */             g_minWidth,
-            /* minHeight */            g_minHeight,
-            /* titleLocked */          g_titleLocked,
-            /* dpi */                  GetDpiForWindowWithFallback(g_mainHwnd),
-            /* speedModSupported */    CreateTrackPlayer_original != NULL,
-            /* playbackSpeed */        g_playbackSpeed,
-            /* immediateSpeedChange */ SetPlaybackSpeed != NULL
-        );
+        cte_queryResponse_t queryResponse = {
+            .success =               FALSE,
+            .queryId =               queryId,
+
+            .isMaximized =           IsZoomed(g_mainHwnd),
+            .isTopMost =             GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_TOPMOST,
+            .isLayered =             GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_LAYERED,
+            .isTransparent =         g_transparentMode,
+            .isThemingEnabled =      IsAppThemed() && IsThemeActive(),
+            .isDwmEnabled =          IsDwmEnabled(),
+            .hwAccelerated =         FindWindowExW(g_mainHwnd, NULL, L"Intermediate D3D Window", NULL) != NULL,
+            .minWidth =              g_minWidth,
+            .minHeight =             g_minHeight,
+            .titleLocked =           g_titleLocked,
+            .dpi =                   (int)GetDpiForWindowWithFallback(g_mainHwnd),
+            .speedModSupported =     CreateTrackPlayer_original != NULL,
+            .playbackSpeed =         g_playbackSpeed,
+            .immediateSpeedChange =  SetPlaybackSpeed != NULL,
+
+            .showframe =             cte_settings.showframe,
+            .showframeonothers =     cte_settings.showframeonothers,
+            .showmenu =              cte_settings.showmenu,
+            .showcontrols =          cte_settings.showcontrols,
+            .transparentcontrols =   cte_settings.transparentcontrols,
+            .ignoreminsize =         cte_settings.ignoreminsize,
+            .transparentrendering =  cte_settings.transparentrendering,
+            .noforceddarkmode =      cte_settings.noforceddarkmode,
+            .forceextensions =       cte_settings.forceextensions,
+            .blockupdates =          cte_settings.blockupdates,
+            .allowuntested =         cte_settings.allowuntested,
+
+            .endMarker =             1337
+        };
         DWORD bytesWritten;
-        BOOL result = WriteFile(g_hPipe, queryResponse, wcslen(queryResponse) * sizeof(wchar_t), &bytesWritten, &overlapped);
+        BOOL result = WriteFile(g_hPipe, &queryResponse, sizeof(queryResponse), &bytesWritten, &overlapped);
         if (!result) {
             int error = GetLastError();
             if (error != ERROR_IO_PENDING) {
@@ -1998,8 +2016,13 @@ void CreateNamedPipeServer() {
         }
         HANDLE waits[] = {overlapped.hEvent, g_stopEvent};
 
+        wchar_t pipeName[28];
+        DWORD sessionId = 0;
+        ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
+        swprintf_s(pipeName, PIPE_NAME, sessionId);
+
         g_hPipe = CreateNamedPipe(
-            PIPE_NAME,                                       // Pipe name
+            pipeName,                                        // Pipe name
             PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,       // Read/Write access with overlapped I/O
             PIPE_TYPE_MESSAGE |                              // Message type pipe
             PIPE_READMODE_MESSAGE |                          // Message-read mode
@@ -2119,8 +2142,13 @@ int ConnectToNamedPipe() {
         return gle;
     }
 
+    wchar_t pipeName[28];
+    DWORD sessionId = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
+    swprintf_s(pipeName, PIPE_NAME, sessionId);
+
     HANDLE hPipe = CreateFile(
-        PIPE_NAME,
+        pipeName,
         GENERIC_READ | GENERIC_WRITE,
         0,
         NULL,
@@ -2151,7 +2179,7 @@ int ConnectToNamedPipe() {
 
         while (!g_shouldClosePipe.load()) {
             HANDLE hPipe = g_hClientPipe.load();
-            BOOL result = ReadFile(hPipe, buffer, sizeof(buffer) - sizeof(wchar_t), &bytesRead, &overlapped);
+            BOOL result = ReadFile(hPipe, buffer, sizeof(cte_queryResponse_t), &bytesRead, &overlapped);
             if (!result) {
                 int error = GetLastError();
                 if (error == ERROR_IO_PENDING) {
@@ -2181,47 +2209,16 @@ int ConnectToNamedPipe() {
                 }
             }
 
-            buffer[bytesRead / sizeof(wchar_t)] = L'\0';
-            Wh_Log(L"Received message: %s", buffer);
-            if (wcsncmp(buffer, L"/WH:QueryResponse:", 18) == 0) {
-                cte_queryResponse_t response = {};
-                if (swscanf(buffer + 18, L"%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%lf:%d",
-                    &response.queryId,
-                    &response.showframe,
-                    &response.showframeonothers,
-                    &response.showmenu,
-                    &response.showcontrols,
-                    &response.transparentcontrols,
-                    &response.transparentrendering,
-                    &response.ignoreminsize,
-                    &response.noforceddarkmode,
-                    &response.forceextensions,
-                    &response.blockupdates,
-                    &response.allowuntested,
-                    &response.isMaximized,
-                    &response.isTopMost,
-                    &response.isLayered,
-                    &response.isTransparent,
-                    &response.isThemingEnabled,
-                    &response.isDwmEnabled,
-                    &response.hwAccelerated,
-                    &response.minWidth,
-                    &response.minHeight,
-                    &response.titleLocked,
-                    &response.dpi,
-                    &response.speedModSupported,
-                    &response.playbackSpeed,
-                    &response.immediateSpeedChange) == 26
-                ) {
-                    response.success = TRUE;
-                    // Notify the condition variable
-                    {
-                        std::lock_guard<std::mutex> lock(g_ipcMutex);
-                        g_queryResponse = response;
-                        g_queryResponseId = g_queryResponse.queryId;
-                    }
-                    g_queryResponseCv.notify_one();
+            cte_queryResponse_t* response = (cte_queryResponse_t*)buffer;
+            if (response->endMarker == 1337) {
+                response->success = TRUE;
+                // Notify the condition variable
+                {
+                    std::lock_guard<std::mutex> lock(g_ipcMutex);
+                    g_queryResponse = *response;
+                    g_queryResponseId = g_queryResponse.queryId;
                 }
+                g_queryResponseCv.notify_one();
             }
         }
 
@@ -2337,10 +2334,7 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
     Wh_Log(L"WindhawkCommV8Handler called with name: %s", name->str);
     std::u16string nameStr(name->str, name->length);
     if (g_hClientPipe.load() == INVALID_HANDLE_VALUE) {
-        cef_string_t* msg = GenerateCefString(u"Disconnected from the Windhawk mod running in the main process. Is the mod unloaded?");
-        *exception = *msg;
-        free(msg->str);
-        free(msg);
+        SetException(exception, u"Disconnected from the Windhawk mod running in the main process. Is the mod unloaded?");
         return TRUE;
     }
 
@@ -2353,10 +2347,7 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             int bottom = arguments[3]->get_int_value(arguments[3]);
             ipcRes = SendNamedPipeMessage((L"/WH:ExtendFrame:" + std::to_wstring(left) + L":" + std::to_wstring(right) + L":" + std::to_wstring(top) + L":" + std::to_wstring(bottom)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (int, int, int, int)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (int, int, int, int)");
             return TRUE;
         }
     } else if (nameStr == u"minimize") {
@@ -2372,31 +2363,21 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             bool layered = arguments[0]->get_bool_value(arguments[0]);
             if (argumentsCount >= 2) {
                 if (!arguments[1]->is_int(arguments[1])) {
-                    cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (bool, optional int, optional string)");
-                    *exception = *msg;
-                    free(msg->str);
-                    free(msg);
+                    SetException(exception, u"Invalid argument types, expected (bool, optional int, optional string)");
                     return TRUE;
                 }
                 int alpha = arguments[1]->get_int_value(arguments[1]);
                 if (argumentsCount >= 3) {
                     if (!arguments[2]->is_string(arguments[2])) {
-                        cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (bool, optional int, optional string)");
-                        *exception = *msg;
-                        free(msg->str);
-                        free(msg);
+                        SetException(exception, u"Invalid argument types, expected (bool, optional int, optional string)");
                         return TRUE;
                     }
-                    cef_string_t* colorArg = arguments[2]->get_string_value(arguments[2]);
-                    std::wstring colorStr(colorArg->str, colorArg->str + colorArg->length);
+                    std::wstring colorStr = TakeCefString(arguments[2]->get_string_value(arguments[2]));
                     int color = 0; // only for format validation
                     if (swscanf(colorStr.c_str(), L"%x", &color) == 1) {
                         ipcRes = SendNamedPipeMessage((L"/WH:SetLayered:" + std::to_wstring(layered) + L":" + std::to_wstring(alpha) + L":" + colorStr).c_str());
                     } else {
-                        cef_string_t* msg = GenerateCefString(u"Invalid color format, expected six-digit hex string");
-                        *exception = *msg;
-                        free(msg->str);
-                        free(msg);
+                        SetException(exception, u"Invalid color format, expected six-digit hex string");
                         return TRUE;
                     }
                 } else {
@@ -2406,10 +2387,7 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
                 ipcRes = SendNamedPipeMessage((L"/WH:SetLayered:" + std::to_wstring(layered)).c_str());
             }
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (bool, optional int, optional string)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (bool, optional int, optional string)");
             return TRUE;
         }
     } else if (nameStr == u"setTransparent") {
@@ -2417,30 +2395,20 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             bool transparent = arguments[0]->get_bool_value(arguments[0]);
             ipcRes = SendNamedPipeMessage((L"/WH:SetTransparent:" + std::to_wstring(transparent)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (bool)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (bool)");
             return TRUE;
         }
     } else if (nameStr == u"setBackdrop") {
         if (argumentsCount == 1 && arguments[0]->is_string(arguments[0])) {
-            cef_string_t* backdropArg = arguments[0]->get_string_value(arguments[0]);
-            std::wstring backdropStr(backdropArg->str, backdropArg->str + backdropArg->length);
+            std::wstring backdropStr = TakeCefString(arguments[0]->get_string_value(arguments[0])); 
             if (backdropStr == L"none" || backdropStr == L"mica" || backdropStr == L"acrylic" || backdropStr == L"tabbed") {
                 ipcRes = SendNamedPipeMessage((L"/WH:SetBackdrop:" + backdropStr).c_str());
             } else {
-                cef_string_t* msg = GenerateCefString(u"Invalid backdrop type, expected 'none', 'mica', 'acrylic', or 'tabbed'");
-                *exception = *msg;
-                free(msg->str);
-                free(msg);
+                SetException(exception, u"Invalid backdrop type, expected 'none', 'mica', 'acrylic', or 'tabbed'");
                 return TRUE;
             }
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (string)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (string)");
             return TRUE;
         }
     } else if (nameStr == u"resizeTo") {
@@ -2449,10 +2417,7 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             int height = arguments[1]->get_int_value(arguments[1]);
             ipcRes = SendNamedPipeMessage((L"/WH:ResizeTo:" + std::to_wstring(width) + L":" + std::to_wstring(height)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (int, int)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (int, int)");
             return TRUE;
         }
     } else if (nameStr == u"setMinSize") {
@@ -2461,10 +2426,7 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             int height = arguments[1]->get_int_value(arguments[1]);
             ipcRes = SendNamedPipeMessage((L"/WH:SetMinSize:" + std::to_wstring(width) + L":" + std::to_wstring(height)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (int, int)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (int, int)");
             return TRUE;
         }
     } else if (nameStr == u"setTopMost") {
@@ -2472,29 +2434,19 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             bool topmost = arguments[0]->get_bool_value(arguments[0]);
             ipcRes = SendNamedPipeMessage((L"/WH:SetTopMost:" + std::to_wstring(topmost)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (bool)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (bool)");
             return TRUE;
         }
     } else if (nameStr == u"setTitle") {
         if (argumentsCount == 1 && arguments[0]->is_string(arguments[0])) {
-            cef_string_t* titleArg = arguments[0]->get_string_value(arguments[0]);
-            std::wstring titleStr(titleArg->str, titleArg->str + titleArg->length);
+            std::wstring titleStr = TakeCefString(arguments[0]->get_string_value(arguments[0])); 
             if (titleStr.length() > 255) {
-                cef_string_t* msg = GenerateCefString(u"Title is too long, max is 255 characters");
-                *exception = *msg;
-                free(msg->str);
-                free(msg);
+                SetException(exception, u"Title is too long, max is 255 characters");
                 return TRUE;
             }
             ipcRes = SendNamedPipeMessage((L"/WH:SetTitle:" + titleStr).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (string)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (string)");
             return TRUE;
         }
     } else if (nameStr == u"lockTitle") {
@@ -2502,10 +2454,7 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             bool lock = arguments[0]->get_bool_value(arguments[0]);
             ipcRes = SendNamedPipeMessage((L"/WH:LockTitle:" + std::to_wstring(lock)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (bool)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (bool)");
             return TRUE;
         }
     } else if (nameStr == u"openSpotifyMenu") {
@@ -2517,18 +2466,12 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             if (speed <= 0 || speed > 5.0) {
                 // Prevent potential ban risk by limiting the playback speed
                 // Note: setting to zero or negative values will be ignored by SetPlaybackSpeed and causes crashes in CreateTrackPlayer
-                cef_string_t* msg = GenerateCefString(u"Playback speed must be faster than 0 and less than or equal to 5.0");
-                *exception = *msg;
-                free(msg->str);
-                free(msg);
+                SetException(exception, u"Playback speed must be faster than 0 and less than or equal to 5.0");
                 return TRUE;
             }
             ipcRes = SendNamedPipeMessage((L"/WH:SetPlaybackSpeed:" + std::to_wstring(speed)).c_str());
         } else {
-            cef_string_t* msg = GenerateCefString(u"Invalid argument types, expected (double)");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Invalid argument types, expected (double)");
             return TRUE;
         }
     #endif
@@ -2568,19 +2511,16 @@ int CEF_CALLBACK WindhawkCommV8Handler(cef_v8handler_t* self, const cef_string_t
             #endif
             *retval = retobj;
         } else {
-            cef_string_t* msg = GenerateCefString(u"Error: Query response not received");
-            *exception = *msg;
-            free(msg->str);
-            free(msg);
+            SetException(exception, u"Error: Query response not received");
             return TRUE;
         }
     }
 
     if (ipcRes != 0) {
-        cef_string_t* msg = FormatCefString(L"IPC Error: %d", ipcRes);
-        *exception = *msg;
-        free(msg->str);
-        free(msg);
+        std::wstring msg;
+        swprintf_s(msg.data(), 20, L"IPC Error: %d", ipcRes);
+        std::u16string uMsg(msg.begin(), msg.end());
+        SetException(exception, uMsg);
     }
     return TRUE;
 }
@@ -2596,45 +2536,49 @@ v8func_exec_t CEF_CALLBACK _getSpotifyModule_original;
 
 int InjectCTEV8Handler(cef_v8value_t* const* arguments, cef_v8value_t** retval) {
     cef_string_t* arg = arguments[0]->get_string_value(arguments[0]); // NULL when it's an empty string
-    if (arg != NULL && last_cancelCosmosRequest_v8handler != NULL && u"ctewh" == std::u16string(arg->str, arg->length)) {
-        Wh_Log(L"CTEWH is being requested");
-        cef_v8value_t* retobj = cef_v8value_create_object(NULL, NULL);
-        AddFunctionToObj(retobj, u"query", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"extendFrame", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"minimize", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"maximizeRestore", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"close", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"focus", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"setLayered", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"setTransparent", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"setBackdrop", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"resizeTo", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"setMinSize", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"setTopMost", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"setTitle", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"lockTitle", last_cancelCosmosRequest_v8handler);
-        AddFunctionToObj(retobj, u"openSpotifyMenu", last_cancelCosmosRequest_v8handler);
-        #ifdef _M_X64
-        AddFunctionToObj(retobj, u"setPlaybackSpeed", last_cancelCosmosRequest_v8handler);
-        #endif
-        cef_v8value_t* initialConfigObj = cef_v8value_create_object(NULL, NULL);
-        AddValueToObj(initialConfigObj, u"showframe", cef_v8value_create_bool(cte_settings.showframe));
-        AddValueToObj(initialConfigObj, u"showframeonothers", cef_v8value_create_bool(cte_settings.showframeonothers));
-        AddValueToObj(initialConfigObj, u"showmenu", cef_v8value_create_bool(cte_settings.showmenu));
-        AddValueToObj(initialConfigObj, u"showcontrols", cef_v8value_create_bool(cte_settings.showcontrols));
-        AddValueToObj(initialConfigObj, u"transparentcontrols", cef_v8value_create_bool(cte_settings.transparentcontrols));
-        AddValueToObj(initialConfigObj, u"transparentrendering", cef_v8value_create_bool(cte_settings.transparentrendering));
-        AddValueToObj(initialConfigObj, u"ignoreminsize", cef_v8value_create_bool(cte_settings.ignoreminsize));
-        AddValueToObj(initialConfigObj, u"noforceddarkmode", cef_v8value_create_bool(cte_settings.noforceddarkmode));
-        AddValueToObj(initialConfigObj, u"forceextensions", cef_v8value_create_bool(cte_settings.forceextensions));
-        AddValueToObj(initialConfigObj, u"blockupdates", cef_v8value_create_bool(cte_settings.blockupdates));
-        AddValueToObj(initialConfigObj, u"allowuntested", cef_v8value_create_bool(cte_settings.allowuntested));
-        AddValueToObj(retobj, u"initialOptions", initialConfigObj);
-        std::wstring stdModVer(WH_MOD_VERSION);
-        AddValueToObj(retobj, u"version", std::u16string(stdModVer.begin(), stdModVer.end()));
+    if (arg != NULL) {
+        if (last_cancelCosmosRequest_v8handler != NULL && u"ctewh" == std::u16string(arg->str, arg->length)) {
+            cef_string_userfree_utf16_free(arg);
+            Wh_Log(L"CTEWH is being requested");
+            cef_v8value_t* retobj = cef_v8value_create_object(NULL, NULL);
+            AddFunctionToObj(retobj, u"query", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"extendFrame", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"minimize", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"maximizeRestore", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"close", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"focus", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"setLayered", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"setTransparent", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"setBackdrop", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"resizeTo", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"setMinSize", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"setTopMost", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"setTitle", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"lockTitle", last_cancelCosmosRequest_v8handler);
+            AddFunctionToObj(retobj, u"openSpotifyMenu", last_cancelCosmosRequest_v8handler);
+            #ifdef _M_X64
+            AddFunctionToObj(retobj, u"setPlaybackSpeed", last_cancelCosmosRequest_v8handler);
+            #endif
+            cef_v8value_t* initialConfigObj = cef_v8value_create_object(NULL, NULL);
+            AddValueToObj(initialConfigObj, u"showframe", cef_v8value_create_bool(cte_settings.showframe));
+            AddValueToObj(initialConfigObj, u"showframeonothers", cef_v8value_create_bool(cte_settings.showframeonothers));
+            AddValueToObj(initialConfigObj, u"showmenu", cef_v8value_create_bool(cte_settings.showmenu));
+            AddValueToObj(initialConfigObj, u"showcontrols", cef_v8value_create_bool(cte_settings.showcontrols));
+            AddValueToObj(initialConfigObj, u"transparentcontrols", cef_v8value_create_bool(cte_settings.transparentcontrols));
+            AddValueToObj(initialConfigObj, u"transparentrendering", cef_v8value_create_bool(cte_settings.transparentrendering));
+            AddValueToObj(initialConfigObj, u"ignoreminsize", cef_v8value_create_bool(cte_settings.ignoreminsize));
+            AddValueToObj(initialConfigObj, u"noforceddarkmode", cef_v8value_create_bool(cte_settings.noforceddarkmode));
+            AddValueToObj(initialConfigObj, u"forceextensions", cef_v8value_create_bool(cte_settings.forceextensions));
+            AddValueToObj(initialConfigObj, u"blockupdates", cef_v8value_create_bool(cte_settings.blockupdates));
+            AddValueToObj(initialConfigObj, u"allowuntested", cef_v8value_create_bool(cte_settings.allowuntested));
+            AddValueToObj(retobj, u"initialOptions", initialConfigObj);
+            std::wstring stdModVer(WH_MOD_VERSION);
+            AddValueToObj(retobj, u"version", std::u16string(stdModVer.begin(), stdModVer.end()));
 
-        *retval = retobj;
-        return TRUE;
+            *retval = retobj;
+            return TRUE;
+        }
+        cef_string_userfree_utf16_free(arg);
     }
     return FALSE;
 }
@@ -2770,9 +2714,11 @@ BOOL InitSpotifyRendererHooks(int major) {
     cef_v8value_create_string = (cef_v8value_create_string_t)GetProcAddress(g_cefModule, (v8FuncPrefix + "create_string").c_str());
     cef_v8value_create_object = (cef_v8value_create_object_t)GetProcAddress(g_cefModule, (v8FuncPrefix + "create_object").c_str());
     cef_v8value_create_array = (cef_v8value_create_array_t)GetProcAddress(g_cefModule, (v8FuncPrefix + "create_array").c_str());
+    cef_string_utf16_set = (cef_string_utf16_set_t)GetProcAddress(g_cefModule, "cef_string_utf16_set");
+    cef_string_userfree_utf16_free = (cef_string_userfree_utf16_free_t)GetProcAddress(g_cefModule, "cef_string_userfree_utf16_free");
 
     // Returning after connecting to the pipe crashes the renderer, so get these functions first
-    if (!cef_v8value_create_function || !cef_v8value_create_bool || !cef_v8value_create_int || !cef_v8value_create_double || !cef_v8value_create_string || !cef_v8value_create_object || !cef_v8value_create_array) {
+    if (!cef_v8value_create_function || !cef_v8value_create_bool || !cef_v8value_create_int || !cef_v8value_create_double || !cef_v8value_create_string || !cef_v8value_create_object || !cef_v8value_create_array || !cef_string_utf16_set || !cef_string_userfree_utf16_free) {
         Wh_Log(L"Failed to get CEF functions");
         return FALSE;
     }
@@ -2970,8 +2916,11 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(cef_window_create_top_level, cef_window_create_top_level_hook, &cef_window_create_top_level_original);
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_hook, &CreateWindowExW_original);
     if (g_isSpotify) {
+        cef_string_userfree_utf16_free = (cef_string_userfree_utf16_free_t)GetProcAddress(g_cefModule, "cef_string_userfree_utf16_free");
+        if (cef_string_userfree_utf16_free) {
+            WindhawkUtils::SetFunctionHook(cef_urlrequest_create, cef_urlrequest_create_hook, &cef_urlrequest_create_original);
+        }
         WindhawkUtils::SetFunctionHook(cef_panel_create, cef_panel_create_hook, &cef_panel_create_original);
-        WindhawkUtils::SetFunctionHook(cef_urlrequest_create, cef_urlrequest_create_hook, &cef_urlrequest_create_original);
         WindhawkUtils::SetFunctionHook(SetWindowThemeAttribute, SetWindowThemeAttribute_hook, &SetWindowThemeAttribute_original);
         WindhawkUtils::SetFunctionHook(DwmExtendFrameIntoClientArea, DwmExtendFrameIntoClientArea_hook, &DwmExtendFrameIntoClientArea_original);
         WindhawkUtils::SetFunctionHook(SetWindowTextW, SetWindowTextW_hook, &SetWindowTextW_original);
