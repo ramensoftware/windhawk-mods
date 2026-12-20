@@ -25,8 +25,6 @@ Optionally, it can also hide the taskbar icons of and force normal cursors on ca
 
 ## Limitations
 - `WDA_EXCLUDEFROMCAPTURE` requires Windows 10 version 2004 or later.
-- Some context menus and tooltips may still be captured.
-- App windows will have to be manually reopened to revert changes.
 
 */
 // ==/WindhawkModReadme==
@@ -327,17 +325,9 @@ void Wh_ModUninit()
 
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc);
 
-        // BOOL result = SetWindowDisplayAffinity_orig(
-        //     hWnd,
-        //     state.originalAffinity
-        // );
+        BOOL result = SetWindowDisplayAffinity_orig(hWnd, state.originalAffinity);
 
-        // Wh_Log(
-        //     L"Unhidden: HWND=%p affinity=%lu result=%d",
-        //     hWnd,
-        //     state.originalAffinity,
-        //     result
-        // );
+        Wh_Log(L"Unhidden: HWND=%p affinity=%lu result=%d", hWnd, state.originalAffinity, result);
 
         if (state.taskbarIconHidden && IsWindowVisible(hWnd))
             SetTaskbarIconVisible(hWnd, true);
