@@ -114,7 +114,7 @@ Check out other amazing projects: [gauravrocks009 on GitHub](https://github.com/
   $description: "Allows vendor-driver touchpads that send injected Ctrl + wheel to zoom the whole screen without holding the modifier. Warning: this can also hijack Ctrl + wheel from remote-control, remapping, or mouse software."
 - touchpadScroll: true
   $name: Touchpad scroll support
-  $description: Lets modifier + two-finger touchpad scroll zoom, by covering the screen with an invisible window while the modifier is held (only active when a Precision Touchpad is present). Turn off if you only use a mouse.
+  $description: Lets modifier + two-finger touchpad scroll zoom, by covering the screen with an invisible window while the modifier is held (only active when a Precision Touchpad is present).
 */
 // ==/WindhawkModSettings==
 
@@ -363,16 +363,14 @@ static bool HasPrecisionTouchpad() {
 }
 
 static void UpdateRawInputRegistration() {
-    bool want = g_hOverlay && g_bPinchZoom && g_bTouchpadScroll && g_bHasPtp;
-    if (want && !g_bRawInput) {
-        RAWINPUTDEVICE rid = {0x0D, 0x05, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, g_hOverlay};
-        g_bRawInput = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
-        if (!g_bRawInput) Wh_Log(L"[PTP] RegisterRawInputDevices failed: %lu", GetLastError());
-    } else if (!want && g_bRawInput) {
-        RAWINPUTDEVICE rid = {0x0D, 0x05, RIDEV_REMOVE, NULL};
-        if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) Wh_Log(L"[PTP] raw input removal failed: %lu", GetLastError());
-        g_bRawInput = false;
-    }
+    if (!g_hOverlay) return;
+    // Stay registered for arrival/removal notifications; reports only arrive with RIDEV_INPUTSINK,
+    // since the overlay never becomes the foreground window.
+    bool reports = g_bPinchZoom && g_bTouchpadScroll && g_bHasPtp;
+    DWORD flags = RIDEV_DEVNOTIFY | (reports ? RIDEV_INPUTSINK : 0);
+    RAWINPUTDEVICE rid = {0x0D, 0x05, flags, g_hOverlay};
+    g_bRawInput = RegisterRawInputDevices(&rid, 1, sizeof(rid)) != FALSE;
+    if (!g_bRawInput) Wh_Log(L"[PTP] RegisterRawInputDevices failed: %lu", GetLastError());
 }
 
 static bool KeyDown(int vk) { return GetAsyncKeyState(vk) < 0; }
@@ -561,9 +559,20 @@ LRESULT CALLBACK LLKbdProc(int nCode, WPARAM wp, LPARAM lp) {
                 if (g_hOverlay) PostMessageW(g_hOverlay, WM_APP_OVERLAY, 1, 0);
             } else if (!down && g_bModHeld) {
                 g_bModHeld = false;
+                if (g_hOverlay) PostMessageW(g_hOverlay, WM_APP_OVERLAY, 0, 0);
+                if (g_bModUsed && g_iModVK == VK_CAPITAL) {
+                    // Undo the Caps Lock toggle from key-down and swallow the original release.
+                    INPUT in[3] = {};
+                    for (INPUT &i : in) {
+                        i.type = INPUT_KEYBOARD;
+                        i.ki.wVk = VK_CAPITAL;
+                        i.ki.dwExtraInfo = INPUT_TAG;
+                    }
+                    in[0].ki.dwFlags = in[2].ki.dwFlags = KEYEVENTF_KEYUP;
+                    if (SendInput(3, in, sizeof(INPUT)) == 3) return 1;
+                }
                 // Auto-repeat re-sends Win-down, so the tap has to come right before the release.
                 if (g_bModUsed && (g_iModVK == VK_MENU || g_iModVK == VK_LWIN)) SendDummyTap();
-                if (g_hOverlay) PostMessageW(g_hOverlay, WM_APP_OVERLAY, 0, 0);
             }
         }
 
@@ -622,6 +631,16 @@ static PtpDevice *FindPtpDevice(HANDLE h) {
     Wh_Log(L"[PTP] device %p: %d finger slot(s) per report, contact count on link %u, y/x unit ratio %d/1000",
            h, d->L.slots, d->L.countLink, (int)(d->L.yScale / d->L.xScale * 1000.0 + 0.5));
     return d;
+}
+
+static void RemovePtpDevice(HANDLE h) {
+    for (int i = 0; i < g_nPtp; i++) {
+        if (g_ptp[i].h != h) continue;
+        if (g_ptp[i].data) HeapFree(GetProcessHeap(), 0, g_ptp[i].data);
+        g_ptp[i] = g_ptp[--g_nPtp];
+        g_ptp[g_nPtp] = {};
+        return;
+    }
 }
 
 static void FreePtpDevices() {
@@ -720,6 +739,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
 
     case WM_INPUT_DEVICE_CHANGE:
+        if (wp == GIDC_REMOVAL) {
+            RemovePtpDevice((HANDLE)lp);
+            g_pinch = {};
+        }
         g_bHasPtp = HasPrecisionTouchpad();
         if (!g_bHasPtp) HideOverlay();
         UpdateRawInputRegistration();
