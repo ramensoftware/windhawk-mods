@@ -4,12 +4,11 @@
 // @name:zh-CN      微软拼音全局中英文模式
 // @description     Switch Microsoft Pinyin between Chinese and English with a hotkey and keep your choice across apps.
 // @description:zh-CN 用快捷键切换微软拼音的中英文模式，切换应用或输入框时自动恢复上次选择。
-// @version         0.2.2
+// @version         0.2.3
 // @author          Barrypp-zzx
 // @github          https://github.com/Barrypp-zzx
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -limm32
+// @include         windhawk.exe
+// @compilerOptions -limm32 -ladvapi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -21,19 +20,28 @@ English in your editor and Pinyin will also use English in your browser.
 
 1. Disable other IME mode locks, including Chinese IME fixed mode.
 2. Select Microsoft Pinyin and click a regular text field.
-3. Press **Ctrl+Space** to switch between Chinese and English. The mod saves
-   your choice and restores it when you move to another window or field.
+3. Press **Ctrl+Space** to switch from the current mode to the other one.
+   The mod saves your choice for your Windows account and restores it
+   when you move to another window or field.
 
 Until you use the hotkey, the mod follows the first mode it can read after
 loading. Only the mod's hotkey saves a preference. Changes made with Shift
 or the taskbar button may be undone at the next check.
+
+## Which mod should I use?
+
+Choose **Chinese IME fixed mode** or **IME Native Mode Lock** if you always
+want Chinese. Those mods hook message dispatch in applications. Pinyin Global
+Mode runs in a dedicated Windhawk process and follows your last hotkey choice
+in either direction. It reserves a shortcut and can take a moment to correct
+the mode after focus changes. Keep only one of these mods enabled.
 
 ## Hotkey conflicts
 
 If you use Ctrl+Space for code completion, turn off **Use Ctrl+Space** to
 use **Ctrl+Alt+M** instead. You can change the letter. The mod also tries
 this shortcut if it can't register Ctrl+Space. If neither is available,
-choose a free shortcut and reload the mod.
+choose a free shortcut and save the settings to try again.
 
 The active shortcut is reserved system-wide, even on the ENG keyboard.
 It doesn't switch keyboard layouts.
@@ -42,8 +50,9 @@ It doesn't switch keyboard layouts.
 
 - Intended for PCs where Microsoft Pinyin is the only Simplified Chinese
   IME. The mod checks the language ID (0x0804), so it can affect other
-  IMEs with that ID. Switching to English also clears Chinese punctuation.
-- The mod runs in 64-bit Explorer and skips standard password fields.
+  IMEs with that ID. The hotkey remembers the Chinese punctuation setting
+  when leaving Chinese and requests it again when switching back.
+- The mod skips standard password fields.
   Elevated apps, custom controls and fields with the IME disabled may
   not respond. If you type immediately after switching windows, the first
   character may use the previous mode.
@@ -57,24 +66,30 @@ It doesn't switch keyboard layouts.
 
 1. 停用 Chinese IME fixed mode 等会锁定输入法模式的工具。
 2. 选择微软拼音，点击普通文本框。
-3. 按 **Ctrl+空格** 切换中英文。模组会记住这次选择，切换窗口或输入框时自动恢复。
+3. 按 **Ctrl+空格** 切换当前的中英文模式。模组按 Windows 账户保存选择，切换窗口或输入框时自动恢复。
 
 在首次使用模组快捷键之前，模组会沿用本次加载后读到的第一个模式。
 只有模组快捷键会保存偏好。用 Shift 或任务栏按钮临时切换后，下次检查时可能恢复原来的模式。
+
+## 该选哪个模组？
+
+如果希望始终使用中文，可以选择 Chinese IME fixed mode 或 IME Native Mode Lock。
+这两款模组会在应用内拦截消息。本模组在独立的 Windhawk 进程中运行，既能记住中文也能记住英文。
+它会占用一个全局快捷键，切换焦点后恢复模式也可能稍有延迟。请只启用其中一款。
 
 ## 快捷键冲突
 
 如果需要用 Ctrl+空格 触发代码补全，请关闭“使用 Ctrl+空格”，改用 **Ctrl+Alt+M**。
 备用字母可以修改。注册 Ctrl+空格 失败时，模组也会尝试使用备用快捷键。
-若没有可用的快捷键，请换一个未被占用的组合键并重新加载模组。
+若没有可用的快捷键，请换一个未被占用的组合键并保存设置，模组会自动重试。
 
 生效的快捷键会在全系统占用，即使选中 ENG 键盘也一样。按下它不会切换键盘布局。
 
 ## 兼容性
 
 - 适合仅安装微软拼音这一种简体中文输入法的电脑。模组按语言 ID（0x0804）识别输入法，
-  其他使用相同 ID 的输入法也可能受影响。切到英文时会同时清除中文标点标志。
-- 模组在 64 位资源管理器中运行，跳过标准密码框。以管理员身份运行的应用、
+  其他使用相同 ID 的输入法也可能受影响。用快捷键从中文切到英文时会记下中文标点设置，切回时尝试恢复。
+- 模组跳过标准密码框。以管理员身份运行的应用、
   自绘控件和禁用输入法的输入框可能无法同步。切窗后立即打字，首字可能仍使用原来的模式。
 */
 // ==/WindhawkModReadme==
@@ -101,22 +116,56 @@ It doesn't switch keyboard layouts.
 
 #include <windows.h>
 #include <imm.h>
+#include <sddl.h>
+#include <shellapi.h>
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 
 namespace {
 // IMM IME window control commands. Not all desktop SDKs declare these.
 constexpr WPARAM kReadMode = 1, kWriteMode = 2, kIsOpen = 5;
 constexpr int kHotkey = 1;
-constexpr wchar_t kStorage[] = L"ManualNativeMode";
 constexpr DWORD kCheckMs = 750;
 constexpr DWORD kTimeoutMs = 45;
-HANDLE stopEvent, worker, readyEvent;
-UINT key;
-bool watchdog, preferSpace;
-DWORD startError;
+enum { kStop, kReload, kEventCount };
+HANDLE events[kEventCount], worker;
 // Accessed only by the worker and its out-of-context callbacks.
 bool focusChanged;
 int desired = -1;
+int punctuation = -1;  // Unknown until the user leaves Chinese via the hotkey.
+wchar_t storage[256];
+
+bool GetStorageName() {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size;
+    BOOL ok = GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size);
+    CloseHandle(token);
+    if (!ok) return false;
+
+    LPWSTR sid;
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid,
+                               &sid)) return false;
+    int length = swprintf_s(storage, L"PinyinMode.%ls", sid);
+    LocalFree(sid);
+    return length > 0;
+}
+
+void LoadPreference() {
+    desired = punctuation = -1;
+    if (!GetStorageName()) {
+        storage[0] = 0;
+        Wh_Log(L"Cannot identify user, keeping mode in memory only");
+        return;
+    }
+    // Bit 0 is the mode. The high bits encode unknown/off/on as 0/1/2.
+    int value = Wh_GetIntValue(storage, -1);
+    if (value >= 0 && value <= 5) {
+        desired = value & 1;
+        punctuation = (value >> 1) - 1;
+    }
+}
 
 struct Target {
     HWND focus;
@@ -172,9 +221,11 @@ void Reconcile(bool manual) {
     const int actual = (mode & IME_CMODE_NATIVE) != 0;
     if (desired < 0) desired = actual;
     if (manual) {
-        // Never learn a mode that Windows restored during a focus change.
-        desired = 1 - desired;
-        if (!Wh_SetIntValue(kStorage, desired))
+        // Shift or an app may have changed the field since our last check.
+        if (actual) punctuation = (mode & IME_CMODE_SYMBOL) != 0;
+        desired = 1 - actual;
+        int value = desired | ((punctuation + 1) << 1);
+        if (storage[0] && !Wh_SetIntValue(storage, value))
             Wh_Log(L"Cannot persist preference, using session memory");
         Wh_Log(L"Selected native mode = %d", desired);
     }
@@ -188,11 +239,17 @@ void Reconcile(bool manual) {
     // Microsoft Pinyin normalizes 0x0400 back to 0x0401 asynchronously.
     // Clear the Chinese punctuation bit when requesting English, keeping width.
     DWORD_PTR ignored = 0;
-    auto next = static_cast<LPARAM>(desired ? (mode | IME_CMODE_NATIVE) :
-        (mode & ~(IME_CMODE_NATIVE | IME_CMODE_SYMBOL)));
+    auto next = mode;
+    if (desired) {
+        next |= IME_CMODE_NATIVE;
+        if (punctuation == 1) next |= IME_CMODE_SYMBOL;
+        if (punctuation == 0) next &= ~IME_CMODE_SYMBOL;
+    } else {
+        next &= ~(IME_CMODE_NATIVE | IME_CMODE_SYMBOL);
+    }
     ++failedWrites;
     // An immediate GET may echo a transient value. Confirm on the next pass.
-    Control(target.ime, kWriteMode, next, ignored);
+    Control(target.ime, kWriteMode, static_cast<LPARAM>(next), ignored);
 }
 
 void CALLBACK OnFocus(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
@@ -200,48 +257,49 @@ void CALLBACK OnFocus(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
     focusChanged = true;
 }
 
-DWORD WINAPI Run(void*) {
-    MSG msg{};
-    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
-    const bool useSpace = preferSpace &&
-        RegisterHotKey(nullptr, kHotkey, MOD_CONTROL | MOD_NOREPEAT, VK_SPACE);
-    if (!useSpace) {
-        if (key < 'A' || key > 'Z') {
-            Wh_Log(L"Expected a single letter A-Z for the alternative shortcut");
-            startError = ERROR_INVALID_PARAMETER;
-        } else if (!RegisterHotKey(nullptr, kHotkey,
-                                   MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, key)) {
-            startError = GetLastError();
-            if (!startError) startError = ERROR_HOTKEY_ALREADY_REGISTERED;
-        }
-        if (startError) {
-            SetEvent(readyEvent);
-            return 0;
-        }
+bool RegisterShortcut() {
+    if (Wh_GetIntSetting(L"CtrlSpace") &&
+        RegisterHotKey(nullptr, kHotkey, MOD_CONTROL | MOD_NOREPEAT, VK_SPACE)) {
+        Wh_Log(L"Using Ctrl+Space");
+        return true;
     }
-    auto listen = [](DWORD event) {
-        return SetWinEventHook(event, event, nullptr, OnFocus, 0, 0, WINEVENT_OUTOFCONTEXT);
-    };
-    auto foreground = listen(EVENT_SYSTEM_FOREGROUND);
-    auto focus = listen(EVENT_OBJECT_FOCUS);
-    if (!foreground || !focus) startError = ERROR_INVALID_HOOK_HANDLE;
-    SetEvent(readyEvent);
-    if (!startError) Wh_Log(L"Using %s", useSpace ? L"Ctrl+Space" : L"Ctrl+Alt+letter");
 
+    WindhawkUtils::StringSetting letter(Wh_GetStringSetting(L"Key"));
+    UINT key = letter[0] && !letter[1] ? letter[0] : 0;
+    if (key >= 'a' && key <= 'z') key -= 'a' - 'A';
+    if (key < 'A' || key > 'Z') {
+        Wh_Log(L"Expected a single letter A-Z for the alternative shortcut");
+        return false;
+    }
+    if (!RegisterHotKey(nullptr, kHotkey,
+                        MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, key)) {
+        Wh_Log(L"Alternative shortcut unavailable (error %lu)", GetLastError());
+        return false;
+    }
+    Wh_Log(L"Using Ctrl+Alt+%c", key);
+    return true;
+}
+
+void Monitor(bool watchdog) {
+    MSG msg{};
+    focusChanged = false;
+    lastTarget = {};
+    failedWrites = 0;
     ULONGLONG due = 0;
     unsigned phase = 0;
-    while (!startError && WaitForSingleObject(stopEvent, 0) == WAIT_TIMEOUT) {
+    for (;;) {
         ULONGLONG now = GetTickCount64();
         DWORD wait = due == MAXULONGLONG ? INFINITE :
                      due <= now ? 0 : static_cast<DWORD>(due - now);
-        DWORD wake = MsgWaitForMultipleObjectsEx(1, &stopEvent, wait, QS_ALLINPUT,
-                                                  MWMO_INPUTAVAILABLE);
-        if (wake == WAIT_OBJECT_0 || wake == WAIT_FAILED) break;
+        DWORD wake = MsgWaitForMultipleObjectsEx(kEventCount, events, wait,
+                                                  QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wake == WAIT_FAILED) {
+            Wh_Log(L"Message wait failed (error %lu)", GetLastError());
+            return;
+        }
+        if (wake != WAIT_TIMEOUT && wake != WAIT_OBJECT_0 + kEventCount) return;
         for (int n = 0; n < 64 && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++n) {
-            if (msg.message == WM_QUIT) {
-                SetEvent(stopEvent);
-                break;
-            }
+            if (msg.message == WM_QUIT) return;
             if (msg.message == WM_HOTKEY && msg.wParam == kHotkey) {
                 Reconcile(true);
                 focusChanged = true;
@@ -258,64 +316,263 @@ DWORD WINAPI Run(void*) {
             Reconcile(false);
             // A control may restore its own conversion mode after activation.
             now = GetTickCount64();
-            if (phase == 0) { due = now + 70; phase = 1; }
-            else if (phase == 1) { due = now + 160; phase = 2; }
-            else due = watchdog ? now + kCheckMs : MAXULONGLONG;
+            if (phase == 0) {
+                due = now + 70;
+                phase = 1;
+            } else if (phase == 1) {
+                due = now + 160;
+                phase = 2;
+            } else {
+                due = watchdog ? now + kCheckMs : MAXULONGLONG;
+            }
         }
     }
-    if (foreground) UnhookWinEvent(foreground);
-    if (focus) UnhookWinEvent(focus);
-    UnregisterHotKey(nullptr, kHotkey);
+}
+
+DWORD WINAPI Run(void*) {
+    MSG msg{};
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+    LoadPreference();
+    auto listen = [](DWORD event) {
+        return SetWinEventHook(event, event, nullptr, OnFocus, 0, 0,
+                               WINEVENT_OUTOFCONTEXT);
+    };
+    do {
+        ResetEvent(events[kReload]);
+        if (RegisterShortcut()) {
+            auto foreground = listen(EVENT_SYSTEM_FOREGROUND);
+            auto focus = listen(EVENT_OBJECT_FOCUS);
+            if (foreground && focus) {
+                Monitor(Wh_GetIntSetting(L"Watchdog") != 0);
+            } else {
+                Wh_Log(L"Cannot register focus hooks");
+            }
+            if (foreground) UnhookWinEvent(foreground);
+            if (focus) UnhookWinEvent(focus);
+            UnregisterHotKey(nullptr, kHotkey);
+            // Discard messages from the old binding before registering again.
+            while (PeekMessageW(&msg, nullptr, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) {}
+        }
+        // Both events are manual-reset. A failed registration leaves this
+        // thread alive and idle until the user changes settings or unloads.
+    } while (WaitForMultipleObjects(kEventCount, events, FALSE, INFINITE) ==
+             WAIT_OBJECT_0 + kReload);
     return 0;
 }
 
-void Stop() {
-    if (worker) {
-        SetEvent(stopEvent);
-        WaitForSingleObject(worker, INFINITE);
-        CloseHandle(worker);
-        worker = nullptr;
+void CloseEvents() {
+    for (auto& event : events) {
+        if (event) CloseHandle(event);
+        event = nullptr;
     }
-    if (readyEvent) CloseHandle(readyEvent);
-    if (stopEvent) CloseHandle(stopEvent);
-    readyEvent = stopEvent = nullptr;
 }
-} // namespace
+}  // namespace
 
-BOOL Wh_ModInit() {
-    DWORD shellPid = 0;
-    HWND shell = GetShellWindow();
-    if (shell && GetWindowThreadProcessId(shell, &shellPid) &&
-        shellPid != GetCurrentProcessId()) return FALSE;
-    PCWSTR letter = Wh_GetStringSetting(L"Key");
-    key = letter && letter[0] && !letter[1] ? letter[0] : 0;
-    Wh_FreeStringSetting(letter);
-    if (key >= 'a' && key <= 'z') key -= 'a' - 'A';
-    watchdog = Wh_GetIntSetting(L"Watchdog") != 0;
-    preferSpace = Wh_GetIntSetting(L"CtrlSpace") != 0;
-    desired = Wh_GetIntValue(kStorage, -1);
-    if (desired != 0 && desired != 1) desired = -1;
-    lastTarget = {};
-    failedWrites = 0;
-    focusChanged = false;
-    startError = 0;
-    stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (stopEvent && readyEvent)
-        worker = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
-    if (!worker || WaitForSingleObject(readyEvent, 3000) != WAIT_OBJECT_0 || startError) {
-        Stop();
-        Wh_Log(L"Cannot register hotkey or start focus hooks (error %lu)", startError);
+BOOL WhTool_ModInit() {
+    for (auto& event : events) {
+        event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!event) {
+            CloseEvents();
+            return FALSE;
+        }
+    }
+    worker = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
+    if (!worker) {
+        CloseEvents();
         return FALSE;
     }
     return TRUE;
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* reload) {
-    *reload = TRUE;
+void WhTool_ModSettingsChanged() {
+    SetEvent(events[kReload]);
+}
+
+void WhTool_ModUninit() {
+    if (worker) {
+        SetEvent(events[kStop]);
+        WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
+        worker = nullptr;
+    }
+    CloseEvents();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
 void Wh_ModUninit() {
-    Stop();
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
