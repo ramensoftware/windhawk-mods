@@ -2,7 +2,7 @@
 // @id              lagoon-island-for-windows
 // @name            Lagoon
 // @description     A pill overlay for the top of the screen: tasks, notes, folders, reminders, media and system readouts.
-// @version         1.0.1
+// @version         1.0.2
 // @author          theonlyBatman-cave-bit
 // @github          https://github.com/theonlyBatman-cave-bit
 // @include         windhawk.exe
@@ -650,7 +650,7 @@ MIT. The upstream copyright notice applies. Source:
 - Shortcuts:
   - HideShowHotkeyEnabled: false
     $name: Enable hide/show hotkey
-    $description: Toggle the island's visibility instantly with a keyboard shortcut. Off by default, because every global hotkey takes that combination away from every app. Turn it on, then pick a combination your keyboard and apps do not already use.
+    $description: Toggle the island's visibility instantly with a keyboard shortcut. Off by default, because every global hotkey takes that combination away from every app. Turn it on, then pick a combination your keyboard and apps do not already use. "Hide Island" in the right-click menu is only offered while this is on, so a hidden island always has a visible way back.
   - HideShowModifiers: ctrl_alt
     $name: Hotkey modifiers
     $description: 'Modifier keys combined with the letter/number key below. Ctrl + Alt is also what Windows reports for AltGr, so a Ctrl + Alt hotkey can stop AltGr characters (like Polish ł or ń) from typing in other apps.'
@@ -4729,7 +4729,8 @@ void LoadSettings() {
     bool settingsChangedWhileHidden = (g_autoHiddenParked.load() || g_manuallyHidden.load());
     bool unhideRequested = (next.autoHideIdleSeconds == 0) ||
                            (next.unhideOnHover && !g_settings.unhideOnHover);
-    if (unhideRequested || (settingsChangedWhileHidden && next.autoHideIdleSeconds == 0)) {
+    if (unhideRequested || (settingsChangedWhileHidden &&
+                            (next.autoHideIdleSeconds == 0 || !next.hideShowHotkeyEnabled))) {
         g_autoHiddenParked = false;
         g_manuallyHidden = false;
         Wh_SetIntValue(L"ManuallyHidden", 0);
@@ -14837,6 +14838,22 @@ bool HandleListRightClick(HWND hwnd, int xClient, int yClient) {
     return true;
 }
 
+// "Ctrl+Alt+L" style label for the hide/show hotkey, shown in the context menu.
+std::wstring HideShowHotkeyLabel(UINT mods, UINT vk) {
+    std::wstring s;
+    auto add = [&s](const std::wstring& part) {
+        if (!s.empty()) s += L"+";
+        s += part;
+    };
+    if (mods & MOD_CONTROL) add(L"Ctrl");
+    if (mods & MOD_ALT) add(L"Alt");
+    if (mods & MOD_SHIFT) add(L"Shift");
+    if (mods & MOD_WIN) add(L"Win");
+    const wchar_t key[2] = {static_cast<wchar_t>(vk), 0};
+    add(key);
+    return s;
+}
+
 void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     bool timerActive = false;
     bool timerRunning = false;
@@ -14847,7 +14864,16 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     }
 
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING, 40, g_manuallyHidden.load() ? L"Show Island" : L"Hide Island");
+    // Only offer Hide Island while the show hotkey exists: a hidden window
+    // cannot be right-clicked, so otherwise there would be no visible way back.
+    if (g_settings.hideShowHotkeyEnabled && g_hotkeyRegistered) {
+        const std::wstring combo =
+            HideShowHotkeyLabel(g_settings.hideShowModifiers, g_settings.hideShowVk);
+        const std::wstring label = g_manuallyHidden.load()
+            ? (L"Show Island (" + combo + L")")
+            : (L"Hide Island (" + combo + L" to show)");
+        AppendMenuW(menu, MF_STRING, 40, label.c_str());
+    }
     AppendMenuW(menu, MF_STRING, 1, L"Dismiss");
 
     HMENU timerMenu = CreatePopupMenu();
@@ -15156,9 +15182,9 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             StopFocusTimer();
             break;
         case 40: {
-            // Only reachable while visible (a hidden window can't be
-            // right-clicked), so in practice this toggles hidden -> the
-            // hotkey is the only way back. That's intentional; see readme.
+            // Offer only while the show hotkey is enabled (checked in
+            // ShowContextMenu): a hidden window can't be right-clicked, so the
+            // hotkey is the only way back.
             const bool nowHidden = !g_manuallyHidden.load();
             g_manuallyHidden = nowHidden;
             Wh_SetIntValue(L"ManuallyHidden", nowHidden ? 1 : 0);
