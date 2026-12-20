@@ -142,13 +142,13 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   $description: Place Dot’s avatar and name in a taller header, instead of having them float over the conversation.
 - EnablePerformanceTweaks: true
   $name: Enable performance tweaks
-  $description: Reduce layout work while the sidebar moves, and remember diagram heights.
+  $description: Reduce layout work while the sidebar moves, remember diagram heights and rewrite a few ChatGPT style rules to improve scrolling.
 - EnableSkydive: false
   $name: Enable translucency in Skydive (experimental)
   $description: Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Quit and reopen Skydive to refresh existing surfaces.
 - SkydiveMinimizeBlur: true
   $name: Keep Skydive blurred when minimizing (experimental)
-  $description: Apply acrylic to the extra layer used when the bar shrinks toward the taskbar. Quit and reopen Skydive after saving.
+  $description: Apply acrylic behind the caption when Skydive creates a minimize animation. Restart Skydive to refresh existing surfaces.
   #! $showIf: {EnableSkydive: true}
 */
 // ==/WindhawkModSettings==
@@ -3408,7 +3408,7 @@ function installSurfaceMarkers(surfaces) {
         'data-aero-space-notifications',
         'data-aero-create-space',
         'data-settings-panel', 'data-orbit-profile-trigger', 'data-control-group', 'aria-label', 'role',
-        'aria-current', 'aria-expanded', 'data-aero-dot-portrait',
+        'aria-current', 'aria-expanded', 'data-aero-dot-portrait', 'data-floating',
       ],
     });
     update();
@@ -7635,12 +7635,16 @@ Handle* Bootstrap(void* function, Handle* result, void* isolate, Handle context,
         // The flag excludes recursive and concurrent callbacks. Leave it set
         // on success or failure until the worker removes the hook.
         static unsigned probesLeft = 256, installsLeft = 3;
-        const bool browser = RunInContext(isolate, context, R"CHECK((()=>{try{
-            return typeof process === 'object' && process.type === 'browser' &&
-              typeof process.getBuiltinModule === 'function';
+        // Node can identify the browser before Electron's window APIs are
+        // available. Reserve the three full attempts for a ready context.
+        const bool ready = RunInContext(isolate, context, R"CHECK((()=>{try{
+            if (typeof process !== 'object' || process.type !== 'browser' ||
+                typeof process.getBuiltinModule !== 'function') return false;
+            const electron = process.getBuiltinModule('module').createRequire(process.execPath)('electron');
+            return !!(electron?.app && electron?.webContents);
         }catch{return false}})())CHECK");
-        if (browser && RunInContext(isolate, context, g_bootstrap)) return returned;
-        if (--probesLeft == 0 || (browser && --installsLeft == 0)) {
+        if (ready && RunInContext(isolate, context, g_bootstrap)) return returned;
+        if (--probesLeft == 0 || (ready && --installsLeft == 0)) {
             Wh_Log(L"ChatGPT settings bootstrap failed, stopping retries");
             SetEvent(g_stop);
         } else {
