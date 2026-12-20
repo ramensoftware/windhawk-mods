@@ -14,8 +14,9 @@
 # Mic Volume Setter (multi-device)
 
 This mod manages **recording devices** (microphones) only — it never touches
-playback device volumes, so it complements rather than replaces volume presets
-aimed at speakers/headphones.
+playback device volumes. For playback devices (speakers/headphones), see
+[Safe Device Volume Presets](https://windhawk.net/mods/audio-hardware-volume-preset);
+the two mods can be installed side by side without interfering.
 
 - **Microphones list** — add as many entries as you need; each one names a
   recording device (its ID works too) and sets that device's volume. On
@@ -25,7 +26,11 @@ aimed at speakers/headphones.
   Leave at -1 to leave unlisted devices untouched (the default).
 
 Volumes are applied when Windhawk starts, whenever settings change, and on
-device connect/disconnect events. Note: Windows saves endpoint volumes, so a
+device connect/disconnect events. Because any device event re-applies the
+configured levels, a microphone volume you changed by hand can be reset by an
+unrelated device connecting or disconnecting — this mod is meant to keep the
+configured levels in effect.
+Note: Windows saves endpoint volumes, so a
 volume this mod set stays after the mod is disabled or removed — reset it in
 the Windows sound settings if you want the previous level back.
 */
@@ -38,6 +43,7 @@ the Windows sound settings if you want the previous level back.
 - rules:
     - - device: ""
         $name: "Microphone"
+        $description: "Pick a microphone, or type part of its name"
         #! $dynamicSelect: true
       - volume: 100
         $name: "Volume (%)"
@@ -53,6 +59,7 @@ the Windows sound settings if you want the previous level back.
 #include <functiondiscoverykeys_devpkey.h>
 #include <shlwapi.h>
 #include <wrl/client.h>
+#include <windhawk_utils.h>
 
 #include <atomic>
 #include <map>
@@ -136,15 +143,18 @@ bool ContainsCi(const std::wstring& text, const std::wstring& needle) {
 // Rebuilds the dropdown options for every rules[i].device entry. Skips the
 // storage writes entirely when the device list hasn't changed, so routine
 // events (e.g. a default-device switch) don't churn local storage.
-void RefreshDeviceOptions() {
+void RefreshDeviceOptions(IMMDeviceEnumerator* sharedEnumerator) {
     static std::vector<std::pair<std::wstring, std::wstring>> lastPublished;
 
-    ComPtr<IMMDeviceEnumerator> enumerator;
-    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
-                                CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
+    ComPtr<IMMDeviceEnumerator> localEnumerator;
+    IMMDeviceEnumerator* enumerator = sharedEnumerator;
+    if (!enumerator &&
+        FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                CLSCTX_ALL, IID_PPV_ARGS(&localEnumerator)))) {
         Wh_Log(L"Failed to create the device enumerator");
         return;
     }
+    if (!enumerator) enumerator = localEnumerator.Get();
 
     ComPtr<IMMDeviceCollection> devices;
     if (FAILED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE,
@@ -178,28 +188,29 @@ void RefreshDeviceOptions() {
 
 // Applies per-rule volumes to selected devices and the global volume to all
 // other active capture devices.
-void ApplyVolumes() {
+void ApplyVolumes(IMMDeviceEnumerator* sharedEnumerator) {
     int globalVolume = Wh_GetIntSetting(L"globalVolume");  // -1 = leave untouched
     if (globalVolume > 100) globalVolume = 100;  // clamp: >1.0 would be rejected
 
     // Collect configured device ids -> volume from the rules array.
     std::vector<std::pair<std::wstring, int>> rules;
     for (int i = 0;; i++) {
-        wchar_t* devPtr = const_cast<wchar_t*>(
-            Wh_GetStringSetting(L"rules[%d].device", i));
-        std::wstring deviceId = devPtr ? devPtr : L"";
-        if (devPtr) Wh_FreeStringSetting(devPtr);
-        if (deviceId.empty()) break;
+        WindhawkUtils::StringSetting deviceSetting =
+            WindhawkUtils::StringSetting::make(L"rules[%d].device", i);
+        if (!deviceSetting.get() || !*deviceSetting.get()) break;
         int volume = ClampPercent(Wh_GetIntSetting(L"rules[%d].volume", i));
-        rules.emplace_back(deviceId, volume);
+        rules.emplace_back(deviceSetting.get(), volume);
     }
 
-    ComPtr<IMMDeviceEnumerator> enumerator;
-    if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
-                                CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
+    ComPtr<IMMDeviceEnumerator> localEnumerator;
+    IMMDeviceEnumerator* enumerator = sharedEnumerator;
+    if (!enumerator &&
+        FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                CLSCTX_ALL, IID_PPV_ARGS(&localEnumerator)))) {
         Wh_Log(L"Failed to create the device enumerator");
         return;
     }
+    if (!enumerator) enumerator = localEnumerator.Get();
 
     ComPtr<IMMDeviceCollection> devices;
     if (FAILED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE,
@@ -312,16 +323,16 @@ DWORD WINAPI WorkerThread(LPVOID) {
             enumerator->RegisterEndpointNotificationCallback(watcher));
     }
 
-    RefreshDeviceOptions();
-    ApplyVolumes();
+    RefreshDeviceOptions(enumerator.Get());
+    ApplyVolumes(enumerator.Get());
 
     HANDLE events[] = {g_stopEvent, g_wakeEvent};
     while (true) {
         DWORD wait = WaitForMultipleObjects(ARRAYSIZE(events), events, FALSE,
                                             INFINITE);
         if (wait == WAIT_OBJECT_0) break;  // stop requested
-        RefreshDeviceOptions();            // device list may have changed
-        ApplyVolumes();
+        RefreshDeviceOptions(enumerator.Get());  // list may have changed
+        ApplyVolumes(enumerator.Get());
     }
 
     if (watching && enumerator) {
@@ -349,6 +360,8 @@ BOOL WhTool_ModInit() {
     g_workerThread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, nullptr);
     if (!g_workerThread) {
         Wh_Log(L"CreateThread failed");
+        CloseHandle(g_wakeEvent);
+        CloseHandle(g_stopEvent);
         return FALSE;
     }
     return TRUE;
@@ -369,9 +382,20 @@ void WhTool_ModUninit() {
     CloseHandle(g_stopEvent);
 }
 
+// clang-format off
 ////////////////////////////////////////////////////////////////////////////////
-// Windhawk tool mod launcher boilerplate (dedicated process).
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
@@ -474,10 +498,9 @@ void Wh_ModAfterInit() {
             return;
     }
 
-    WCHAR commandLine[MAX_PATH + 2 +
-                       (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") /
-                        sizeof(WCHAR)) -
-                   1];
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
 
@@ -495,7 +518,8 @@ void Wh_ModAfterInit() {
         LPSECURITY_ATTRIBUTES lpProcessAttributes,
         LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
         DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
         PHANDLE hRestrictedUserToken);
     CreateProcessInternalW_t pCreateProcessInternalW =
         (CreateProcessInternalW_t)GetProcAddress(kernelModule,
@@ -525,6 +549,7 @@ void Wh_ModSettingsChanged() {
     if (g_isToolModProcessLauncher) {
         return;
     }
+
     WhTool_ModSettingsChanged();
 }
 
@@ -532,6 +557,8 @@ void Wh_ModUninit() {
     if (g_isToolModProcessLauncher) {
         return;
     }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
+// clang-format on
