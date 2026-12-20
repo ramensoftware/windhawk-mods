@@ -1,3 +1,8 @@
+## 1.5.0 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dff04d72d81e86c4a14cf16f5e1620c9b1e7e88c/mods/win81-start-screen-recreation.wh.cpp))
+
+- Added a Windows 8.1-style layout with four tiles in a row
+- Improved icon sharpness when high-resolution icons are available
+
 ## 1.4.1 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/73d2e311ca4dc9c3a31b0e689b7cb03d9cdb4c7c/mods/win81-start-screen-recreation.wh.cpp))
 
 - Improved the Start screen layout and scaling

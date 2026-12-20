@@ -2,12 +2,27 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-19T21:03:08.000Z</updated>
+    <updated>2026-12-20T08:02:21.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 8/8.1 Start Screen Recreation 1.5.0]]></title>
+        <id>https://windhawk.net/mods/win81-start-screen-recreation#dff04d72d81e86c4a14cf16f5e1620c9b1e7e88c</id>
+        <link href="https://windhawk.net/mods/win81-start-screen-recreation"/>
+        <updated>2026-12-20T08:02:21.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a Windows 8.1-style layout with four tiles in a row</li>
+<li>Improved icon sharpness when high-resolution icons are available</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Simple Wallpaper Switcher 0.4.0]]></title>
         <id>https://windhawk.net/mods/simple-wallpaper-switcher#3ef2a4e92dc226e6ec0e71ab9738704c18a87f31</id>
@@ -967,26 +982,6 @@ the mod's settings.</li>
         <author>
             <name>stephenrblake</name>
             <uri>https://github.com/stephenrblake</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wheel Context Menu 0.3]]></title>
-        <id>https://windhawk.net/mods/wheel-context-menu#fb410ceef26d63b9822ad4f2d98a7afe6db2a1b1</id>
-        <link href="https://windhawk.net/mods/wheel-context-menu"/>
-        <updated>2026-12-18T12:04:48.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Submenus now open on hover. The highlighted entry's submenu appears right away as a dimmed preview, and scrolling stays on the current menu, so you can scroll straight past entries that have submenus. Move the cursor out to the preview to use it, and back over the menu to return.</li>
-<li>Choice of opening animation for submenus (fade, grow, fan or none) and its length</li>
-<li>Manage configs in Menu options: save, load, rename and delete profiles of your choices, or restore the defaults; the same actions are on the Settings tab under Saved configs</li>
-<li>The highlight no longer flickers back to the centre while the cursor crosses the gap between two items</li>
-<li>&quot;Go back&quot; on an empty click now closes the menu when there is nowhere to go back to</li>
-<li>Lower memory use at large text sizes</li>
-<li>New defaults for settings you haven't changed: submenus open on hover, the theme follows Windows with an accent-coloured outline, three recent choices show on top, and the last choice is noted in the centre. Tilt stays off.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Johhannas Reyn</name>
-            <uri>https://github.com/JohhannasReyn</uri>
         </author>
     </entry>
 </feed>

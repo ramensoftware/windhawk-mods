@@ -27751,7 +27751,7 @@
         "ratingUsers": 35,
         "reviews": 0,
         "trendingSorting": 1.8720479832839008,
-        "updated": 1796195060000,
+        "updated": 1797753741000,
         "users": 204
       },
       "metadata": {
@@ -27767,7 +27767,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Recriação da Tela Inicial do Windows 8/8.1",
-        "version": "1.4.1"
+        "version": "1.5.0"
       },
       "metadataEnglish": {
         "description": "This mod recreates the Windows 8.1 Start Screen on Windows 10 and Windows 11",
