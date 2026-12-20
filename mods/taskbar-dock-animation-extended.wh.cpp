@@ -1,6 +1,6 @@
 // ==WindhawkMod==
-// @id              taskbar-dock-overhang
-// @name            Taskbar Dock Overhang
+// @id              taskbar-dock-animation-extended
+// @name            Taskbar Dock Animation Extended
 // @description     Live taskbar button magnification for the primary horizontal taskbar
 // @version         1.0.0
 // @author          VibeHurt
@@ -11,13 +11,13 @@
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Taskbar Dock Overhang
+# Taskbar Dock Animation Extended
 
 Hover over an app to lift its icon beyond the taskbar edge. Nearby icons
 follow the pointer in a smooth wave. The taskbar keeps its normal height,
 and notification badges and running indicators move with their buttons.
 
-![Taskbar Dock Overhang in action](https://raw.githubusercontent.com/VibeHurt/windhawk-mods/overhang-media/preview.gif)
+![Taskbar Dock Animation Extended in action](https://raw.githubusercontent.com/VibeHurt/windhawk-mods/overhang-media/preview.gif)
 
 ## Settings
 
