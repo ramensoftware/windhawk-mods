@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.5.5
+// @version         1.5.6
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -570,6 +570,7 @@ std::atomic<bool> g_eyePendingDesktopHide{false};
 std::atomic<bool> g_desktopModeHidden{false};
 std::atomic<bool> g_desktopCheckNeeded{true};
 float g_eyeSlashProgress = 0.0f; // 0.0 = open eye (always on top), 1.0 = full backslash (desktop-only)
+float g_w11MorphProgress = 0.0f; // 0.0 = normal pill, 1.0 = Windows 11 card style
 D2D1_RECT_F g_waveformRect = {};
 bool g_waveformPressed = false;
 D2D1_RECT_F g_scrubberBarRect = {};
@@ -5264,12 +5265,13 @@ class Renderer {
         const float h = (rect.bottom - rect.top) * scale;
         rect = D2D1::RectF(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
 
-        float radius = settings.w11Style ? 8.0f * settings.sizeScale : (rect.bottom - rect.top) * 0.5f;
-        if (!settings.w11Style) {
-            radius = std::min(radius, 44.0f * settings.sizeScale);
-        }
+        const float pillRadius = std::min((rect.bottom - rect.top) * 0.5f, 44.0f * settings.sizeScale);
+        const float cardRadius = 8.0f * settings.sizeScale;
+        const float tMorph = std::clamp(g_w11MorphProgress, 0.0f, 1.0f);
+        const float easedMorph = tMorph * tMorph * (3.0f - 2.0f * tMorph);
+        float radius = pillRadius + (cardRadius - pillRadius) * easedMorph;
         D2D1_ROUNDED_RECT pill = D2D1::RoundedRect(rect, radius, radius);
-        DrawPillSurface(rect, radius, activity.kind, settings.w11Style);
+        DrawPillSurface(rect, radius, activity.kind, easedMorph);
         DrawSeasonalEffects(rect, radius, settings, now);
 
         if (activity.kind == IslandKind::BatteryLow) {
@@ -5283,13 +5285,14 @@ class Renderer {
             accentBrush_->SetOpacity(1.0f);
         }
 
-        if (!settings.w11Style) {
+        if (easedMorph < 0.99f) {
             ComPtr<ID2D1SolidColorBrush> highlight;
-            target_->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 0.10f * settingsOpacity_), &highlight);
+            target_->CreateSolidColorBrush(
+                D2D1::ColorF(1, 1, 1, 0.10f * settingsOpacity_ * (1.0f - easedMorph)), &highlight);
             target_->DrawRoundedRectangle(
                 D2D1::RoundedRect(D2D1::RectF(rect.left + 1, rect.top + 1, rect.right - 1,
                                               rect.bottom - 1),
-                                  radius - 1, radius - 1),
+                                  std::max(0.0f, radius - 1), std::max(0.0f, radius - 1)),
                 highlight.Get(), 1.0f);
         }
 
@@ -5731,7 +5734,7 @@ class Renderer {
         target_->PopLayer();
     }
 
-    void DrawPillSurface(D2D1_RECT_F rect, float radius, IslandKind kind, bool w11Style) {
+    void DrawPillSurface(D2D1_RECT_F rect, float radius, IslandKind kind, float w11Morph) {
         UNREFERENCED_PARAMETER(kind);
 
         if (tintBrush_) {
@@ -5749,25 +5752,14 @@ class Renderer {
                                           blackBrush.Get());
         }
 
-        if (w11Style) {
-            // In Windows 11 style, we draw a double-layer modern border.
-            // Windows 11 uses a very subtle 1px border. In dark mode, it's white with 15% opacity.
-            ComPtr<ID2D1SolidColorBrush> border;
-            target_->CreateSolidColorBrush(
-                D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.15f * settingsOpacity_), &border);
-            if (border) {
-                target_->DrawRoundedRectangle(
-                    D2D1::RoundedRect(D2D1::RectF(rect.left + 0.5f, rect.top + 0.5f,
-                                                  rect.right - 0.5f, rect.bottom - 0.5f),
-                                      radius, radius),
-                    border.Get(), 1.0f);
-            }
-        } else {
+        // Cross-fade pill gloss/rim <-> Windows 11 card border during morph animation
+        const float pillAlpha = 1.0f - w11Morph;
+        if (pillAlpha > 0.01f) {
             // Thin top-edge gloss: simulates iPhone notch glass shine.
             ComPtr<ID2D1SolidColorBrush> gloss;
-            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.055f * settingsOpacity_),
-                                           &gloss);
-            if (gloss) {
+            target_->CreateSolidColorBrush(
+                D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.055f * settingsOpacity_ * pillAlpha), &gloss);
+            if (gloss && (rect.right - radius) > (rect.left + radius)) {
                 D2D1_RECT_F glossLine = D2D1::RectF(rect.left + radius, rect.top + 0.5f,
                                                     rect.right - radius, rect.top + 1.2f);
                 target_->FillRectangle(glossLine, gloss.Get());
@@ -5775,13 +5767,26 @@ class Renderer {
 
             // Outer border: extremely subtle white rim like iPhone Dynamic Island edge.
             ComPtr<ID2D1SolidColorBrush> border;
-            target_->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.08f * settingsOpacity_),
-                                           &border);
+            target_->CreateSolidColorBrush(
+                D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.08f * settingsOpacity_ * pillAlpha), &border);
             if (border) {
                 target_->DrawRoundedRectangle(D2D1::RoundedRect(
                     D2D1::RectF(rect.left + 0.5f, rect.top + 0.5f,
                                 rect.right - 0.5f, rect.bottom - 0.5f),
                     radius, radius), border.Get(), 0.8f);
+            }
+        }
+        if (w11Morph > 0.01f) {
+            // Windows 11 card border: crisp 1px white rim at 15% opacity.
+            ComPtr<ID2D1SolidColorBrush> border;
+            target_->CreateSolidColorBrush(
+                D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.15f * settingsOpacity_ * w11Morph), &border);
+            if (border) {
+                target_->DrawRoundedRectangle(
+                    D2D1::RoundedRect(D2D1::RectF(rect.left + 0.5f, rect.top + 0.5f,
+                                                  rect.right - 0.5f, rect.bottom - 0.5f),
+                                      radius, radius),
+                    border.Get(), 1.0f);
             }
         }
     }
@@ -8412,6 +8417,7 @@ DWORD WINAPI RenderThreadProc(void*) {
     }
     g_desktopModeHidden.store(false);
     g_eyeSlashProgress = IsAlwaysOnTopEnabled() ? 0.0f : 1.0f;
+    g_w11MorphProgress = g_settings.w11Style ? 1.0f : 0.0f;
     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     if (!IsAlwaysOnTopEnabled()) {
         EnsureDesktopZOrder(hwnd);
@@ -8738,6 +8744,27 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         nudgeSpring.Step(dt * speed, 280.0f, 24.0f);
+
+        // Smoothly morph between Normal pill (0.0) and Windows 11 card style (1.0) with an expanding pop
+        static bool s_prevW11Style = g_settings.w11Style;
+        if (g_settings.w11Style != s_prevW11Style) {
+            s_prevW11Style = g_settings.w11Style;
+            widthSpring.velocity += 220.0f * g_settings.sizeScale;
+            heightSpring.velocity += 105.0f * g_settings.sizeScale;
+            needsRender = true;
+        }
+        const float w11Target = g_settings.w11Style ? 1.0f : 0.0f;
+        if (std::abs(g_w11MorphProgress - w11Target) > 0.003f) {
+            const float morphStep = dt * 3.8f * speed;
+            if (g_w11MorphProgress < w11Target) {
+                g_w11MorphProgress = std::min(w11Target, g_w11MorphProgress + morphStep);
+            } else {
+                g_w11MorphProgress = std::max(w11Target, g_w11MorphProgress - morphStep);
+            }
+            needsRender = true;
+        } else {
+            g_w11MorphProgress = w11Target;
+        }
 
         // Animate eye '\' slash downward from top; enter desktop-only mode when bottom tip completes
         const bool wantSlash = !IsAlwaysOnTopEnabled() || g_eyePendingDesktopHide.load();
