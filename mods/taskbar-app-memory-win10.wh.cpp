@@ -2,7 +2,7 @@
 // @id              taskbar-app-memory-win10
 // @name            Taskbar App Memory (Windows 10)
 // @description     Remembers taskbar positions of all apps and individual windows across close/reopen, explorer.exe restarts, and reboots
-// @version         0.1.0
+// @version         0.1.1
 // @author          silidev
 // @github          https://github.com/silidev
 // @homepage        https://github.com/silidev/taskbar-app-memory-win10
@@ -125,17 +125,125 @@ inline std::wstring UnescapeField(const std::wstring& s) {
     return out;
 }
 
+inline std::wstring TrimWhitespace(const std::wstring& s) {
+    size_t start = 0;
+    while (start < s.size() && std::iswspace(s[start])) {
+        ++start;
+    }
+    size_t end = s.size();
+    while (end > start && std::iswspace(s[end - 1])) {
+        --end;
+    }
+    return s.substr(start, end - start);
+}
+
+inline std::wstring StripVolatileMarkers(const std::wstring& s) {
+    std::wstring cur = TrimWhitespace(s);
+    // Strip leading unread/dirty prefixes like "(3) ", "(12+) ", "[4] ", "* ", "• ", "● "
+    bool changed = true;
+    while (changed && !cur.empty()) {
+        changed = false;
+        if (cur.front() == L'*' || cur.front() == L'\u2022' || cur.front() == L'\u25CF') {
+            cur = TrimWhitespace(cur.substr(1));
+            changed = true;
+            continue;
+        }
+        if (cur.front() == L'(' || cur.front() == L'[') {
+            wchar_t closeCh = (cur.front() == L'(') ? L')' : L']';
+            size_t closePos = cur.find(closeCh);
+            if (closePos != std::wstring::npos && closePos > 1 && closePos <= 8) {
+                bool isCounter = true;
+                for (size_t i = 1; i < closePos; ++i) {
+                    if (!std::iswdigit(cur[i]) && cur[i] != L'+') {
+                        isCounter = false;
+                        break;
+                    }
+                }
+                if (isCounter) {
+                    cur = TrimWhitespace(cur.substr(closePos + 1));
+                    changed = true;
+                }
+            }
+        }
+    }
+    // Strip trailing dirty indicators like " •" or " *" or trailing " (3)"
+    changed = true;
+    while (changed && !cur.empty()) {
+        changed = false;
+        if (cur.back() == L'*' || cur.back() == L'\u2022' || cur.back() == L'\u25CF') {
+            cur.pop_back();
+            cur = TrimWhitespace(cur);
+            changed = true;
+            continue;
+        }
+        if (cur.back() == L')') {
+            size_t openPos = cur.rfind(L'(');
+            if (openPos != std::wstring::npos && openPos + 1 < cur.size() - 1 &&
+                cur.size() - openPos <= 8) {
+                bool isCounter = true;
+                for (size_t i = openPos + 1; i < cur.size() - 1; ++i) {
+                    if (!std::iswdigit(cur[i]) && cur[i] != L'+') {
+                        isCounter = false;
+                        break;
+                    }
+                }
+                if (isCounter) {
+                    cur = TrimWhitespace(cur.substr(0, openPos));
+                    changed = true;
+                }
+            }
+        }
+    }
+    return cur;
+}
+
+inline std::wstring NormalizeTitle(const std::wstring& title) {
+    return StripVolatileMarkers(ToLower(title));
+}
+
+inline std::vector<std::wstring> ExtractTitleSegments(const std::wstring& normTitle) {
+    static const wchar_t* kDelims[] = {L" - ", L" \u2014 ", L" \u2013 ", L" | "};
+    std::vector<std::wstring> segs;
+    size_t pos = 0;
+    while (pos <= normTitle.size()) {
+        size_t bestPos = std::wstring::npos;
+        size_t bestLen = 0;
+        for (const wchar_t* d : kDelims) {
+            std::wstring_view dv(d);
+            size_t found = normTitle.find(dv, pos);
+            if (found != std::wstring::npos && (bestPos == std::wstring::npos || found < bestPos)) {
+                bestPos = found;
+                bestLen = dv.size();
+            }
+        }
+        std::wstring raw = (bestPos == std::wstring::npos)
+                               ? normTitle.substr(pos)
+                               : normTitle.substr(pos, bestPos - pos);
+        std::wstring clean = StripVolatileMarkers(raw);
+        if (!clean.empty() &&
+            std::find(segs.begin(), segs.end(), clean) == segs.end()) {
+            segs.push_back(std::move(clean));
+        }
+        if (bestPos == std::wstring::npos) {
+            break;
+        }
+        pos = bestPos + bestLen;
+    }
+    return segs;
+}
+
 // Match a button against persisted entries not yet claimed in `used`.
 // Priority:
 // 1. Same bootId + exact HWND (handles explorer.exe restarts even with identical titles)
-// 2. Exact (appId, title) match (handles multiple Explorer/app windows across close/reopen/reboot)
-// 3. Fallback: appId-only match (handles single-window apps whose title changed)
+// 2. Normalized (appId, title) match (ignores unread counts like "(3) " and dirty markers)
+// 3. Distinguishing title-segment overlap (handles Gmail/WhatsApp/Gemini with changing subjects)
+// 4. Fallback: appId-only match (handles single-window apps whose title changed completely)
 inline int FindBestOrderMatch(const std::vector<OrderEntry>& order,
                               const std::vector<bool>& used,
                               const VisibleButton& btn,
                               uint64_t currentBootId) {
     const std::wstring normAppId = ToLower(btn.appId);
-    const std::wstring normTitle = ToLower(btn.title);
+    const std::wstring normTitle = NormalizeTitle(btn.title);
 
     if (btn.hwnd != 0 && currentBootId != 0) {
         for (size_t i = 0; i < order.size(); ++i) {
@@ -150,14 +258,60 @@ inline int FindBestOrderMatch(const std::vector<OrderEntry>& order,
         for (size_t i = 0; i < order.size(); ++i) {
             if (!used[i] && order[i].isPinned == btn.isPinned &&
                 ToLower(order[i].appId) == normAppId &&
-                ToLower(order[i].title) == normTitle) {
+                NormalizeTitle(order[i].title) == normTitle) {
                 return static_cast<int>(i);
             }
         }
         for (size_t i = 0; i < order.size(); ++i) {
             if (!used[i] && ToLower(order[i].appId) == normAppId &&
-                ToLower(order[i].title) == normTitle) {
+                NormalizeTitle(order[i].title) == normTitle) {
                 return static_cast<int>(i);
+            }
+        }
+
+        // Tier 3: Distinguishing segment overlap for multi-window apps (e.g. multiple Edge windows)
+        auto btnSegs = ExtractTitleSegments(normTitle);
+        if (!btnSegs.empty()) {
+            size_t sameAppCount = 0;
+            std::vector<std::vector<std::wstring>> entrySegs(order.size());
+            for (size_t i = 0; i < order.size(); ++i) {
+                if (ToLower(order[i].appId) == normAppId && !order[i].title.empty()) {
+                    ++sameAppCount;
+                    entrySegs[i] = ExtractTitleSegments(NormalizeTitle(order[i].title));
+                }
+            }
+            if (sameAppCount > 1) {
+                int bestIdx = -1;
+                int bestScore = 0;
+                for (size_t i = 0; i < order.size(); ++i) {
+                    if (used[i] || entrySegs[i].empty()) {
+                        continue;
+                    }
+                    int score = 0;
+                    for (const auto& seg : btnSegs) {
+                        if (std::find(entrySegs[i].begin(), entrySegs[i].end(), seg) ==
+                            entrySegs[i].end()) {
+                            continue;
+                        }
+                        size_t freq = 0;
+                        for (size_t j = 0; j < order.size(); ++j) {
+                            if (std::find(entrySegs[j].begin(), entrySegs[j].end(), seg) !=
+                                entrySegs[j].end()) {
+                                ++freq;
+                            }
+                        }
+                        if (freq < sameAppCount) {
+                            score += static_cast<int>(100 / freq);
+                        }
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestIdx = static_cast<int>(i);
+                    }
+                }
+                if (bestIdx >= 0) {
+                    return bestIdx;
+                }
             }
         }
     }
