@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.5
+// @version         1.0.6
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -40,27 +40,29 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 - **Background styles:** glass, solid colour or outline; light, normal or dense background; corner roundness from small to fully round.
 - **Labels and app counter:** show or hide the label, three label sizes, single-line mode with ellipsis, label colour (presets or any custom colour); app counter as a corner badge, in the label, or off.
 - **Custom tile icon:** choose a picture (PNG, JPG, GIF, BMP or ICO) to show on a tile instead of the grid of app icons.
+- **Windows accent colour:** a tile colour swatch that follows the Windows accent colour automatically.
 - **Tile icon size:** small, normal or large icons inside the tile grid.
 - **Tile shadow and hover highlight** in the Windows accent colour.
 - **Keyboard navigation:** from the desktop, Tab selects the first tile (Shift+Tab the last), the arrow keys move between tiles, Home/End jump to the first/last tile, letters select a tile by name, Enter opens the group, F2 renames it, Shift+F10 (or the Menu key) opens the tile menu and Esc returns to the desktop icons. In the popup, arrows/Home/End move through the apps, Enter launches the selected app and typing jumps to an app by name.
-- **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
-- **Search across all groups:** press Ctrl+F on the desktop (or choose "Search all groups..." in the tile menu) and type to find and launch an app from any group.
+- **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Add files to group..., Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Create backup, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
+- **Search across all groups:** press Ctrl+F on the desktop, choose "Search all groups..." in the tile menu, or use the optional global hotkey (Ctrl+Alt+Space by default, configurable in Windhawk settings). Search accepts several words in any order, finds groups by name, shows recently launched apps when the box is empty, and Ctrl+Enter or the right-click menu opens the file's location.
 - **Per-monitor layout memory:** tile positions are remembered for up to 8 monitor arrangements (resolution, scaling, connected monitors) and restored when the layout comes back.
-- **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place.
+- **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place; hold Ctrl while dropping files onto a group to copy them instead of moving them.
 - **Two-page settings panel:** Basic and Advanced, for one group or all groups at once, with "Reset appearance to defaults" and "Reset to all-groups settings".
-- **Export, import and duplicate:** back up all groups and settings to a folder (`DesktopAppGroupsPlus-Backup.ini` plus copies of the group folders) and restore them later, or duplicate a single group from its tile menu.
+- **Export, import, duplicate and quick backup:** back up all groups and settings to a folder (`DesktopAppGroupsPlus-Backup.ini` plus copies of the group folders) and restore them later, duplicate a single group from its tile menu, or create a quick backup in one click (saved to Documents\DesktopAppGroupsPlus Backups, keeping the five newest copies).
+- **Responsive by design:** shortcut icon stamps and the search index are built on the background group watcher thread, so the desktop thread doesn't open shortcuts on every refresh.
 - **Localization:** the interface is fully translated into all 15 supported languages plus "Same as Windows".
 
 ## How to use
 
 - **Create a group:** drag one desktop icon onto another. A new group tile appears where the icons were. Groups can also be created from the desktop "New" menu when installed with the standalone installer from the repository below.
-- **Add apps or files:** drag shortcuts and files onto a group tile, or into an open group window.
+- **Add apps or files:** drag shortcuts and files onto a group tile, or into an open group window; hold Ctrl while dropping to copy instead of moving. You can also drag icons onto each other, as in the original mod, or use "Add files to group..." in the tile menu.
 - **Open a group:** click its tile. The popup shows the group's apps; the folder button opens the group as a normal folder window.
 - **Rearrange or remove apps:** drag apps inside the popup. Drag an app out of the popup to take it out of the group. A group that is down to one app returns that app to the desktop and disappears (unless disabled in the group settings).
 - **Rename a group:** click its name at the top of the popup, press F2, or use Rename in the tile menu / tile keyboard mode.
 - **Right-click:** right-click an app in the popup for its usual menu (Open file location, Pin to taskbar, Properties, ...); right-click a tile for the group's own menu (see above).
 - **Settings:** the gear button next to the group's name opens the Basic / Advanced settings panel (shape, proportions, style, background density, corners, icon grid, tile icon size, label, label colour, app counter, shadow, hover highlight, snapping and more). Apply changes to this group or all groups.
-- **Colour-code groups:** pick one of eight presets or any custom colour; the tile and popup are tinted to match.
+- **Colour-code groups:** pick one of eight presets, any custom colour, or the Windows accent colour (follows theme changes); the tile and popup are tinted to match.
 - **Do not enable together with the original Desktop App Groups mod:** both mods handle desktop icon drops and create groups, so use one at a time. If you switch from the original mod, remove or disable it first.
 
 ## How groups are stored
@@ -840,6 +842,37 @@ Source code, 7-language documentation, screenshots and the standalone installer:
   $description:uk-UA: "Вимкнено (рекомендовано): порядок, власні налаштування й ознака групи зберігаються в сховищі Windhawk на цьому ПК. Увімкнено: вони зберігаються в прихованому файлі desktop.ini у папці кожної групи, тому переносяться разом із папкою, якщо ви самі копіюєте, резервуєте чи синхронізуєте папку груп (наприклад, DesktopAppGroups у LocalAppData), і папки й надалі розпізнаються як групи після перевстановлення мода. Побічні ефекти: мод записує цей файл щоразу, коли ви змінюєте порядок чи налаштування групи, тож служби синхронізації щоразу завантажують його знову; а дані лишаються в папках після видалення мода. Зміна цього параметра переносить дані наявних груп."
   $description:zh-CN: "关闭（推荐）：每个组的应用顺序、自身设置和组状态保存在此电脑上的 Windhawk 存储中。开启：改为保存在每个组文件夹内的隐藏文件 desktop.ini 中，因此当你自行复制、备份或同步分组文件夹（例如 LocalAppData 中的 DesktopAppGroups）时，这些数据会随文件夹一起移动，并且在重新安装本模组后文件夹仍会被识别为组。开启后的副作用：每次重新排列组或更改其设置时，模组都会写入该文件，因此同步服务每次都会重新上传；卸载模组后数据也会留在文件夹中。更改此设置会迁移现有组的数据。"
   $description:zh-TW: "關閉（建議）：每個群組的應用程式順序、自身設定和群組狀態保存在這台電腦的 Windhawk 儲存空間中。開啟：改為保存在每個群組資料夾內的隱藏檔案 desktop.ini 中，因此當你自行複製、備份或同步群組資料夾（例如 LocalAppData 中的 DesktopAppGroups）時，這些資料會隨資料夾一起移動，而且在重新安裝此模組後資料夾仍會被辨識為群組。開啟後的副作用：每次重新排列群組或變更其設定時，模組都會寫入該檔案，因此同步服務每次都會重新上傳；解除安裝模組後資料也會留在資料夾中。變更此設定會移轉現有群組的資料。"
+- searchHotkey: "Ctrl+Alt+Space"
+  $name: "Global search hotkey"
+  $name:de-DE: "Globaler Such-Hotkey"
+  $name:es-ES: "Atajo global de búsqueda"
+  $name:fr-FR: "Raccourci global de recherche"
+  $name:it-IT: "Scorciatoia globale di ricerca"
+  $name:ja-JP: "グローバル検索ホットキー"
+  $name:ko-KR: "전체 검색 단축키"
+  $name:nl-NL: "Globale zoeksneltoets"
+  $name:pl-PL: "Globalny skrót wyszukiwania"
+  $name:pt-BR: "Atalho global de pesquisa"
+  $name:ru-RU: "Глобальная горячая клавиша поиска"
+  $name:tr-TR: "Genel arama kısayolu"
+  $name:uk-UA: "Глобальна гаряча клавіша пошуку"
+  $name:zh-CN: "全局搜索快捷键"
+  $name:zh-TW: "全域搜尋快速鍵"
+  $description: "Keyboard shortcut that opens search across all groups from any application (for example Ctrl+Alt+Space). Leave empty to turn it off."
+  $description:de-DE: "Tastenkürzel, das die Suche in allen Gruppen aus jeder Anwendung öffnet (zum Beispiel Ctrl+Alt+Space). Leer lassen, um es auszuschalten."
+  $description:es-ES: "Combinación de teclas que abre la búsqueda en todos los grupos desde cualquier aplicación (por ejemplo, Ctrl+Alt+Space). Déjalo vacío para desactivarlo."
+  $description:fr-FR: "Raccourci clavier qui ouvre la recherche dans tous les groupes depuis n'importe quelle application (par exemple Ctrl+Alt+Space). Laissez vide pour le désactiver."
+  $description:it-IT: "Scorciatoia da tastiera che apre la ricerca in tutti i gruppi da qualsiasi applicazione (ad esempio Ctrl+Alt+Space). Lascia vuoto per disattivarla."
+  $description:ja-JP: "任意のアプリからすべてのグループの検索を開くキーボード ショートカット (例: Ctrl+Alt+Space)。空にすると無効になります。"
+  $description:ko-KR: "어떤 앱에서나 모든 그룹 검색을 여는 키보드 단축키입니다(예: Ctrl+Alt+Space). 비워 두면 꺼집니다."
+  $description:nl-NL: "Sneltoets die het zoeken in alle groepen vanuit elke toepassing opent (bijvoorbeeld Ctrl+Alt+Space). Laat leeg om dit uit te schakelen."
+  $description:pl-PL: "Skrót klawiszowy otwierający wyszukiwanie we wszystkich grupach z dowolnej aplikacji (na przykład Ctrl+Alt+Space). Pozostaw pusty, aby wyłączyć."
+  $description:pt-BR: "Atalho de teclado que abre a pesquisa em todos os grupos a partir de qualquer aplicativo (por exemplo, Ctrl+Alt+Space). Deixe vazio para desativar."
+  $description:ru-RU: "Сочетание клавиш, открывающее поиск по всем группам из любого приложения (например, Ctrl+Alt+Space). Оставьте пустым, чтобы отключить."
+  $description:tr-TR: "Herhangi bir uygulamadan tüm gruplarda aramayı açan klavye kısayolu (örneğin Ctrl+Alt+Space). Kapatmak için boş bırakın."
+  $description:uk-UA: "Сполучення клавіш, що відкриває пошук у всіх групах з будь-якої програми (наприклад, Ctrl+Alt+Space). Залиште порожнім, щоб вимкнути."
+  $description:zh-CN: "从任意应用打开所有组搜索的键盘快捷键（例如 Ctrl+Alt+Space）。留空则关闭。"
+  $description:zh-TW: "從任何應用程式開啟所有群組搜尋的鍵盤快速鍵（例如 Ctrl+Alt+Space）。留空即可關閉。"
 */
 // ==/WindhawkModSettings==
 
@@ -1047,8 +1080,14 @@ enum class Text {
     BackupNotFound,
     BackupImportDone,
     BackupImportFailed,
-    CopySuffix,
-    Count,
+CopySuffix,
+TileMenuAddFiles,
+AddFilesFailed,
+TileMenuBackup,
+SearchRecent,
+SearchGroupBadge,
+OpenFileLocation,
+Count,
 };
 constexpr int kTextCount = (int)Text::Count;
 
@@ -1175,6 +1214,12 @@ const Translation kTranslations[] = {
          L"Groups and settings imported.",
          L"Couldn't import groups and settings.",
          L" - Copy",
+         L"Add files to group…",
+         L"Couldn't add one or more files to the group.",
+         L"Create backup",
+         L"Recent",
+         L"Group",
+         L"Open file location",
      }},
     {L"de",
      {
@@ -1293,6 +1338,12 @@ const Translation kTranslations[] = {
          L"Gruppen und Einstellungen importiert.",
          L"Gruppen und Einstellungen konnten nicht importiert werden.",
          L" - Kopie",
+         L"Dateien zur Gruppe hinzufügen…",
+         L"Eine oder mehrere Dateien konnten nicht zur Gruppe hinzugefügt werden.",
+         L"Sicherung erstellen",
+         L"Zuletzt verwendet",
+         L"Gruppe",
+         L"Dateispeicherort öffnen",
      }},
     {L"es",
      {
@@ -1411,6 +1462,12 @@ const Translation kTranslations[] = {
          L"Grupos y ajustes importados.",
          L"No se pudieron importar los grupos y ajustes.",
          L" - Copia",
+         L"Añadir archivos al grupo…",
+         L"No se pudieron añadir uno o más archivos al grupo.",
+         L"Crear copia de seguridad",
+         L"Recientes",
+         L"Grupo",
+         L"Abrir ubicación del archivo",
      }},
     {L"fr",
      {
@@ -1529,6 +1586,12 @@ const Translation kTranslations[] = {
          L"Groupes et paramètres importés.",
          L"Impossible d’importer les groupes et les paramètres.",
          L" - Copie",
+         L"Ajouter des fichiers au groupe…",
+         L"Impossible d’ajouter un ou plusieurs fichiers au groupe.",
+         L"Créer une sauvegarde",
+         L"Récents",
+         L"Groupe",
+         L"Ouvrir l’emplacement du fichier",
      }},
     {L"it",
      {
@@ -1647,6 +1710,12 @@ const Translation kTranslations[] = {
          L"Gruppi e impostazioni importati.",
          L"Impossibile importare gruppi e impostazioni.",
          L" - Copia",
+         L"Aggiungi file al gruppo…",
+         L"Impossibile aggiungere uno o più file al gruppo.",
+         L"Crea backup",
+         L"Recenti",
+         L"Gruppo",
+         L"Apri percorso file",
      }},
     {L"ja",
      {
@@ -1765,6 +1834,12 @@ const Translation kTranslations[] = {
          L"グループと設定をインポートしました。",
          L"グループと設定をインポートできませんでした。",
          L" - コピー",
+         L"グループにファイルを追加…",
+         L"グループに 1 つ以上のファイルを追加できませんでした。",
+         L"バックアップを作成",
+         L"最近使用した項目",
+         L"グループ",
+         L"ファイルの場所を開く",
      }},
     {L"ko",
      {
@@ -1883,6 +1958,12 @@ const Translation kTranslations[] = {
          L"그룹 및 설정을 가져왔습니다.",
          L"그룹 및 설정을 가져올 수 없습니다.",
          L" - 복사본",
+         L"그룹에 파일 추가…",
+         L"그룹에 파일을 하나 이상 추가하지 못했습니다.",
+         L"백업 만들기",
+         L"최근 항목",
+         L"그룹",
+         L"파일 위치 열기",
      }},
     {L"nl",
      {
@@ -2001,6 +2082,12 @@ const Translation kTranslations[] = {
          L"Groepen en instellingen geïmporteerd.",
          L"Kan groepen en instellingen niet importeren.",
          L" - Kopie",
+         L"Bestanden aan groep toevoegen…",
+         L"Kan een of meer bestanden niet aan de groep toevoegen.",
+         L"Back-up maken",
+         L"Recent",
+         L"Groep",
+         L"Bestandslocatie openen",
      }},
     {L"pl",
      {
@@ -2119,6 +2206,12 @@ const Translation kTranslations[] = {
          L"Zaimportowano grupy i ustawienia.",
          L"Nie można zaimportować grup i ustawień.",
          L" - Kopia",
+         L"Dodaj pliki do grupy…",
+         L"Nie udało się dodać co najmniej jednego pliku do grupy.",
+         L"Utwórz kopię zapasową",
+         L"Ostatnie",
+         L"Grupa",
+         L"Otwórz lokalizację pliku",
      }},
     {L"pt",
      {
@@ -2237,6 +2330,12 @@ const Translation kTranslations[] = {
          L"Grupos e configurações importados.",
          L"Não foi possível importar os grupos e configurações.",
          L" - Cópia",
+         L"Adicionar arquivos ao grupo…",
+         L"Não foi possível adicionar um ou mais arquivos ao grupo.",
+         L"Criar backup",
+         L"Recentes",
+         L"Grupo",
+         L"Abrir local do arquivo",
      }},
     {L"ru",
      {
@@ -2355,6 +2454,12 @@ const Translation kTranslations[] = {
          L"Группы и настройки импортированы.",
          L"Не удалось импортировать группы и настройки.",
          L" - копия",
+         L"Добавить файлы в группу…",
+         L"Не удалось добавить один или несколько файлов в группу.",
+         L"Создать резервную копию",
+         L"Недавние",
+         L"Группа",
+         L"Открыть расположение файла",
      }},
     {L"tr",
      {
@@ -2473,6 +2578,12 @@ const Translation kTranslations[] = {
          L"Gruplar ve ayarlar içe aktarıldı.",
          L"Gruplar ve ayarlar içe aktarılamadı.",
          L" - Kopya",
+         L"Gruba dosya ekle…",
+         L"Bir veya daha fazla dosya gruba eklenemedi.",
+         L"Yedek oluştur",
+         L"Son kullanılanlar",
+         L"Grup",
+         L"Dosya konumunu aç",
      }},
     {L"uk",
      {
@@ -2591,6 +2702,12 @@ const Translation kTranslations[] = {
          L"Групи й налаштування імпортовано.",
          L"Не вдалося імпортувати групи й налаштування.",
          L" - копія",
+         L"Додати файли до групи…",
+         L"Не вдалося додати один або кілька файлів до групи.",
+         L"Створити резервну копію",
+         L"Нещодавні",
+         L"Група",
+         L"Відкрити розташування файлу",
      }},
     {L"zh-CN",
      {
@@ -2709,6 +2826,12 @@ const Translation kTranslations[] = {
          L"已导入组和设置。",
          L"无法导入组和设置。",
          L" - 副本",
+         L"将文件添加到组…",
+         L"无法将一个或多个文件添加到组。",
+         L"创建备份",
+         L"最近使用",
+         L"组",
+         L"打开文件位置",
      }},
     {L"zh-TW",
      {
@@ -2827,6 +2950,12 @@ const Translation kTranslations[] = {
          L"已匯入群組與設定。",
          L"無法匯入群組與設定。",
          L" - 複本",
+         L"將檔案加入群組…",
+         L"無法將一或多個檔案加入群組。",
+         L"建立備份",
+         L"最近使用",
+         L"群組",
+         L"開啟檔案位置",
      }},
 };
 
@@ -2884,12 +3013,113 @@ struct {
     int maxIconRows;        // Rows shown before scrolling, with icons...
     int maxListRows;        // ...and in the list view.
     int desktopIconSize;    // Group icon on the desktop: 0 = small, 1 = medium, 2 = large.
+    bool searchHotkeyValid = false;  // A global search hotkey was configured.
+    UINT searchHotkeyMods = 0;
+    UINT searchHotkeyVk = 0;
 } g_settings;
 
 // Whether each group's data is kept in its desktop.ini (true) or in
 // Windhawk's storage (false). See section 5. "atomic" because the group
 // watcher thread reads it too.
 std::atomic<bool> g_dataInFolder{false};
+
+// Parses a hotkey description such as "Ctrl+Alt+Space". Modifiers are Ctrl,
+// Alt, Shift and Win; the key can be A-Z, 0-9, F1-F24 or a common key name
+// (Space, Enter, Tab, Esc, arrows, ...).
+bool ParseHotkeyText(const std::wstring& text, UINT* modsOut, UINT* vkOut) {
+    auto trim = [](const std::wstring& value) {
+        size_t first = value.find_first_not_of(L" \t\r\n");
+        if (first == std::wstring::npos) {
+            return std::wstring();
+        }
+        size_t last = value.find_last_not_of(L" \t\r\n");
+        return value.substr(first, last - first + 1);
+    };
+    std::wstring trimmed = trim(text);
+    if (trimmed.empty()) {
+        return false;
+    }
+    UINT mods = 0, vk = 0;
+    bool haveKey = false;
+    for (size_t start = 0; start <= trimmed.size();) {
+        size_t end = trimmed.find(L'+', start);
+        if (end == std::wstring::npos) {
+            end = trimmed.size();
+        }
+        std::wstring token = trim(trimmed.substr(start, end - start));
+        if (token.empty()) {
+            return false;
+        }
+        CharLowerBuffW(token.data(), (DWORD)token.size());
+        if (token == L"ctrl" || token == L"control") {
+            mods |= MOD_CONTROL;
+        } else if (token == L"alt") {
+            mods |= MOD_ALT;
+        } else if (token == L"shift") {
+            mods |= MOD_SHIFT;
+        } else if (token == L"win" || token == L"windows") {
+            mods |= MOD_WIN;
+        } else {
+            if (haveKey) {
+                return false;
+            }
+            if (token.size() == 1) {
+                WCHAR ch = (WCHAR)towupper(token[0]);
+                if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
+                    vk = (UINT)ch;
+                    haveKey = true;
+                } else {
+                    return false;
+                }
+            } else if (token[0] == L'f' && token.size() >= 2 &&
+                       token.find_first_not_of(L"0123456789", 1) == std::wstring::npos) {
+                int number = _wtoi(token.c_str() + 1);
+                if (number < 1 || number > 24) {
+                    return false;
+                }
+                vk = VK_F1 + (UINT)(number - 1);
+                haveKey = true;
+            } else {
+                static const struct { PCWSTR name; UINT vk; } kKeys[] = {
+                    {L"space", VK_SPACE}, {L"enter", VK_RETURN}, {L"return", VK_RETURN},
+                    {L"tab", VK_TAB}, {L"esc", VK_ESCAPE}, {L"escape", VK_ESCAPE},
+                    {L"backspace", VK_BACK}, {L"back", VK_BACK}, {L"delete", VK_DELETE},
+                    {L"del", VK_DELETE}, {L"insert", VK_INSERT}, {L"ins", VK_INSERT},
+                    {L"home", VK_HOME}, {L"end", VK_END}, {L"pgup", VK_PRIOR},
+                    {L"pageup", VK_PRIOR}, {L"pgdn", VK_NEXT}, {L"pagedown", VK_NEXT},
+                    {L"up", VK_UP}, {L"down", VK_DOWN}, {L"left", VK_LEFT},
+                    {L"right", VK_RIGHT}, {L"pause", VK_PAUSE},
+                };
+                bool matched = false;
+                for (const auto& key : kKeys) {
+                    if (token == key.name) {
+                        vk = key.vk;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) {
+                    return false;
+                }
+                haveKey = true;
+            }
+        }
+        if (end == trimmed.size()) {
+            break;
+        }
+        start = end + 1;
+    }
+    if (!haveKey) {
+        return false;
+    }
+    // Plain letters/numbers would get in the way of normal typing.
+    if (mods == 0 && !(vk >= VK_F1 && vk <= VK_F24)) {
+        return false;
+    }
+    *modsOut = mods;
+    *vkOut = vk;
+    return true;
+}
 
 void LoadSettings() {
     // StringSetting frees each text setting when it goes out of scope.
@@ -2942,6 +3172,24 @@ void LoadSettings() {
     }
     g_settings.animatePopup = Wh_GetIntSetting(L"animatePopup") != 0;
     g_dataInFolder = Wh_GetIntSetting(L"groupDataInFolder") != 0;
+
+    {
+        auto hotkey = WindhawkUtils::StringSetting::make(L"searchHotkey");
+        std::wstring text = hotkey.get() ? hotkey.get() : L"";
+        g_settings.searchHotkeyValid = false;
+        g_settings.searchHotkeyMods = 0;
+        g_settings.searchHotkeyVk = 0;
+        if (text.find_first_not_of(L" \t\r\n") != std::wstring::npos) {
+            UINT mods = 0, vk = 0;
+            if (ParseHotkeyText(text, &mods, &vk)) {
+                g_settings.searchHotkeyValid = true;
+                g_settings.searchHotkeyMods = mods;
+                g_settings.searchHotkeyVk = vk;
+            } else {
+                Wh_Log(L"Invalid global search hotkey \"%s\"", text.c_str());
+            }
+        }
+    }
 }
 
 // ---- 2. Finding the desktop icon list ---------------------------------------
@@ -3593,6 +3841,67 @@ bool WriteStoredText(const std::wstring& name, const std::wstring& text) {
     return true;
 }
 
+// --- Recently launched apps (shown by the search window when it's empty) -----
+constexpr size_t kMaxRecentApps = 8;
+std::mutex g_recentAppsLock;
+std::vector<std::wstring> g_recentApps;
+
+void LoadRecentApps() {
+    std::wstring text;
+    {
+        std::lock_guard<std::mutex> lock(g_storageLock);
+        text = ReadStoredText(UserValueName(L"RecentApps"));
+    }
+    std::vector<std::wstring> recent;
+    for (size_t start = 0; start < text.size();) {
+        size_t end = text.find(L'|', start);
+        if (end == std::wstring::npos) {
+            end = text.size();
+        }
+        std::wstring path = text.substr(start, end - start);
+        if (!path.empty() && recent.size() < kMaxRecentApps) {
+            recent.push_back(path);
+        }
+        start = end + 1;
+    }
+    std::lock_guard<std::mutex> lock(g_recentAppsLock);
+    g_recentApps = std::move(recent);
+}
+
+std::vector<std::wstring> GetRecentApps() {
+    std::lock_guard<std::mutex> lock(g_recentAppsLock);
+    return g_recentApps;
+}
+
+void RecordRecentApp(const std::wstring& path) {
+    if (path.empty()) {
+        return;
+    }
+    std::wstring text;
+    {
+        std::lock_guard<std::mutex> lock(g_recentAppsLock);
+        for (auto it = g_recentApps.begin(); it != g_recentApps.end();) {
+            if (_wcsicmp(it->c_str(), path.c_str()) == 0) {
+                it = g_recentApps.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        g_recentApps.insert(g_recentApps.begin(), path);
+        if (g_recentApps.size() > kMaxRecentApps) {
+            g_recentApps.resize(kMaxRecentApps);
+        }
+        for (size_t i = 0; i < g_recentApps.size(); i++) {
+            if (i) {
+                text.push_back(L'|');
+            }
+            text += g_recentApps[i];
+        }
+    }
+    std::lock_guard<std::mutex> lock(g_storageLock);
+    WriteStoredText(UserValueName(L"RecentApps"), text);
+}
+
 // --- Long text, in pieces ---
 //
 // Long text is split into pieces of at most 30,000 characters, saved as
@@ -4194,6 +4503,7 @@ const GroupSettingInfo kGroupSettings[kGroupSettingCount] = {
 // other colour can be picked with "Custom".
 constexpr int kNoTint = -1;
 constexpr int kCustomTint = -2;  // Only used for the "Custom" swatch itself.
+constexpr int kAccentTint = -3;  // Follow the Windows accent colour.
 const COLORREF kTintPresets[] = {
     RGB(209, 52, 56),   // Red
     RGB(247, 99, 12),   // Orange
@@ -4204,6 +4514,22 @@ const COLORREF kTintPresets[] = {
     RGB(136, 23, 152),  // Purple
     RGB(227, 0, 140),   // Pink
 };
+
+COLORREF SystemAccentColor() {
+    DWORD color = 0;
+    BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque))) {
+        COLORREF accent = RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
+        if (accent) {
+            return accent;
+        }
+    }
+    return RGB(0, 120, 212);
+}
+
+int ResolveTint(int tint) {
+    return tint == kAccentTint ? (int)SystemAccentColor() : tint;
+}
 
 bool IsPresetTint(int tint) {
     for (COLORREF preset : kTintPresets) {
@@ -4367,15 +4693,22 @@ ULONGLONG CombineStamp(ULONGLONG seed, ULONGLONG value) {
     return seed ^ (value + 0x9E3779B97F4A7C15ULL + (seed << 6) + (seed >> 2));
 }
 
-// What determines the icon Explorer shows for a group entry: the file itself,
-// plus for shortcuts the target (whose icon an app update can change) and any
-// custom icon file. If this changes, a cached tile picture is rebuilt.
-ULONGLONG EntryIconStamp(const std::wstring& path, bool isFolder,
-                         const WIN32_FIND_DATAW& found) {
+// A cheap stamp from what FindFirstFile already returned: the entry's own last
+// write time and size. It needs no disk access beyond listing the folder.
+ULONGLONG CheapEntryStamp(const WIN32_FIND_DATAW& found) {
     ULONGLONG write = ((ULONGLONG)found.ftLastWriteTime.dwHighDateTime << 32) |
                       found.ftLastWriteTime.dwLowDateTime;
     ULONGLONG size = ((ULONGLONG)found.nFileSizeHigh << 32) | found.nFileSizeLow;
-    ULONGLONG stamp = write ^ (size * 0x9E3779B97F4A7C15ULL);
+    return write ^ (size * 0x9E3779B97F4A7C15ULL);
+}
+
+// What determines the icon Explorer shows for a group entry: the file itself,
+// plus for shortcuts the target (whose icon an app update can change) and any
+// custom icon file. This reads the shortcut and the target's file details, so
+// it only runs on the group watcher thread (see the icon stamp cache below).
+ULONGLONG ComputeEntryIconStamp(const std::wstring& path, bool isFolder,
+                                const WIN32_FIND_DATAW& found) {
+    ULONGLONG stamp = CheapEntryStamp(found);
     if (isFolder) {
         return stamp;
     }
@@ -4407,6 +4740,26 @@ ULONGLONG EntryIconStamp(const std::wstring& path, bool isFolder,
     return stamp;
 }
 
+// The desktop thread shouldn't open shortcuts or read their targets' file
+// details (a sleeping disk or slow USB drive would stall the desktop). The
+// watcher computes the full stamps and leaves them here; ListGroupFiles on the
+// desktop thread uses the cached value while the entry itself (its write time
+// and size) is unchanged, and otherwise falls back to the cheap stamp and asks
+// the watcher to check the group.
+struct CachedIconStamp {
+    ULONGLONG cheapStamp = 0;
+    ULONGLONG fullStamp = 0;
+};
+
+thread_local bool t_isWatcherThread = false;
+std::mutex g_iconStampCacheLock;
+std::map<std::wstring, std::map<std::wstring, CachedIconStamp>> g_iconStampCache;
+
+std::wstring LowerTextKey(std::wstring text) {
+    CharLowerBuffW(text.data(), (DWORD)text.size());
+    return text;
+}
+
 // Lists what's in a group, in the order you arranged them in the popup.
 // Anything not in the saved order (like apps added since) goes at the end,
 // folders first, then sorted the way Explorer sorts ("App 2" before
@@ -4415,8 +4768,19 @@ ULONGLONG EntryIconStamp(const std::wstring& path, bool isFolder,
 // The order is saved with the group's data as file names separated by "|",
 // a character that can't appear in file names:
 //   Order=Notepad.lnk|Paint.lnk|Calculator.lnk
-std::vector<GroupEntry> ListGroupFiles(const std::wstring& folderPath) {
+std::vector<GroupEntry> ListGroupFiles(const std::wstring& folderPath, bool resolveIcons = false) {
     std::vector<GroupEntry> entries;
+    std::wstring folderKey = LowerTextKey(folderPath);
+    std::map<std::wstring, CachedIconStamp> cachedFolder;
+    if (!resolveIcons) {
+        std::lock_guard<std::mutex> lock(g_iconStampCacheLock);
+        auto cached = g_iconStampCache.find(folderKey);
+        if (cached != g_iconStampCache.end()) {
+            cachedFolder = cached->second;
+        }
+    }
+    std::map<std::wstring, CachedIconStamp> newCache;
+    bool cacheMiss = false;
 
     WIN32_FIND_DATAW found;
     HANDLE search = FindFirstFileW((folderPath + L"\\*").c_str(), &found);
@@ -4436,7 +4800,19 @@ std::vector<GroupEntry> ListGroupFiles(const std::wstring& folderPath) {
         entry.name = fileName;
         entry.isFolder = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
         entry.size = ((ULONGLONG)found.nFileSizeHigh << 32) | found.nFileSizeLow;
-        entry.iconStamp = EntryIconStamp(entry.path, entry.isFolder, found);
+        ULONGLONG cheapStamp = CheapEntryStamp(found);
+        if (resolveIcons) {
+            entry.iconStamp = ComputeEntryIconStamp(entry.path, entry.isFolder, found);
+            newCache[LowerTextKey(fileName)] = {cheapStamp, entry.iconStamp};
+        } else {
+            auto cached = cachedFolder.find(LowerTextKey(fileName));
+            if (cached != cachedFolder.end() && cached->second.cheapStamp == cheapStamp) {
+                entry.iconStamp = cached->second.fullStamp;
+            } else {
+                entry.iconStamp = cheapStamp;
+                cacheMiss = true;
+            }
+        }
 
         ComPtr<IShellItem> shellItem;
         PWSTR displayName = nullptr;
@@ -4450,6 +4826,13 @@ std::vector<GroupEntry> ListGroupFiles(const std::wstring& folderPath) {
         entries.push_back(entry);
     } while (FindNextFileW(search, &found));
     FindClose(search);
+
+    if (resolveIcons) {
+        std::lock_guard<std::mutex> lock(g_iconStampCacheLock);
+        g_iconStampCache[folderKey] = std::move(newCache);
+    } else if (cacheMiss && !t_isWatcherThread) {
+        RequestGroupCheck(folderPath);
+    }
 
     // Turn the saved order into "file name -> position". Names are compared
     // without caring about capitals, like Windows does.
@@ -5412,7 +5795,7 @@ std::wstring IconFingerprint(const std::vector<GroupEntry>& apps, int tint) {
 bool ApplyGroupIcon(const std::wstring& folderPath,
                     const std::vector<GroupEntry>& apps) {
     ULONGLONG startTime = GetTickCount64();
-    int tint = GetGroupSetting(folderPath, kSettingTint);
+    int tint = ResolveTint(GetGroupSetting(folderPath, kSettingTint));
     std::wstring fingerprint = IconFingerprint(apps, tint);
     std::wstring iconName = kIconFilePrefix + std::to_wstring(GetTickCount64()) + L".ico";
     std::wstring iconPath = folderPath + L"\\" + iconName;
@@ -5486,7 +5869,7 @@ void RefreshGroupIcon(const std::wstring& folderPath,
                       const std::vector<GroupEntry>& apps) {
     if (GroupHasIcon(folderPath) &&
         ReadGroupValue(folderPath, L"IconFingerprint") ==
-            IconFingerprint(apps, GetGroupSetting(folderPath, kSettingTint))) {
+            IconFingerprint(apps, ResolveTint(GetGroupSetting(folderPath, kSettingTint)))) {
         return;
     }
     ApplyGroupIcon(folderPath, apps);
@@ -5786,6 +6169,11 @@ void RequestGroupCheck(const std::wstring& folderPath) {
     }
     {
         std::lock_guard<std::mutex> lock(g_checkRequestsLock);  // Released at "}".
+        for (const std::wstring& pending : g_checkRequests) {
+            if (_wcsicmp(pending.c_str(), folderPath.c_str()) == 0) {
+                return;  // Already queued.
+            }
+        }
         g_checkRequests.push_back(folderPath);
     }
     SetEvent(g_watcherWakeEvent);
@@ -6106,7 +6494,7 @@ void CheckGroup(const std::wstring& folderPath) {
     // Make sure its data is where the setting says (it may have just been
     // changed, or the group may be from an older version of the mod).
     MoveGroupData(folderPath, GroupIdOf(folderPath), true);
-    std::vector<GroupEntry> entries = ListGroupFiles(folderPath);
+    std::vector<GroupEntry> entries = ListGroupFiles(folderPath, true);
     // A group made from the desktop's "Create" menu starts out empty, so the
     // "remove when one app is left" rule waits until it has held two or more
     // apps - otherwise the new empty group would remove itself straight away.
@@ -6123,7 +6511,53 @@ void CheckGroup(const std::wstring& folderPath) {
     RefreshGroupIcon(folderPath, entries);
 }
 
+// --- Background search index --------------------------------------------------
+// The watcher builds the index used by the Ctrl+F search window, so opening
+// search (or typing in it) never walks every group folder on the desktop
+// thread. The desktop thread copies the result when the window opens (and
+// again when the watcher posts kMsgSearchRefresh after an update).
+struct SearchIndexApp {
+    std::wstring name;
+    std::wstring path;
+    std::wstring group;
+};
+
+struct SearchIndexGroup {
+    std::wstring name;
+    std::wstring path;
+};
+
+std::mutex g_searchIndexLock;
+std::vector<SearchIndexApp> g_searchIndexApps;
+std::vector<SearchIndexGroup> g_searchIndexGroups;
+void NotifySearchIndexUpdated();
+
+void RebuildSearchIndex(const std::wstring& groupsRoot) {
+    std::vector<SearchIndexApp> apps;
+    std::vector<SearchIndexGroup> groups;
+    for (const std::wstring& group : FindAllGroups(groupsRoot)) {
+        std::wstring folderPath = groupsRoot + L"\\" + group;
+        groups.push_back({group, folderPath});
+        if (apps.size() >= 5000) {
+            continue;
+        }
+        for (const GroupEntry& entry : ListGroupFiles(folderPath)) {
+            apps.push_back({entry.name, entry.path, group});
+            if (apps.size() >= 5000) {
+                break;
+            }
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_searchIndexLock);
+        g_searchIndexApps = std::move(apps);
+        g_searchIndexGroups = std::move(groups);
+    }
+    NotifySearchIndexUpdated();
+}
+
 DWORD WINAPI GroupWatcherThread(LPVOID) {
+    t_isWatcherThread = true;
     // COM must be set up on each thread that uses it (for the icon drawing).
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
@@ -6139,6 +6573,7 @@ DWORD WINAPI GroupWatcherThread(LPVOID) {
     for (const std::wstring& group : FindAllGroups(groupsRoot)) {
         CheckGroup(groupsRoot + L"\\" + group);
     }
+    RebuildSearchIndex(groupsRoot);
     RequestTilesSync();
 
     // FILE_FLAG_OVERLAPPED lets us wait for "changes arrived" and "stop" at
@@ -6193,6 +6628,7 @@ DWORD WINAPI GroupWatcherThread(LPVOID) {
             for (const std::wstring& groupPath : requests) {
                 CheckGroup(groupPath);
             }
+            RebuildSearchIndex(groupsRoot);
             RequestTilesSync();
             continue;
         }
@@ -6202,6 +6638,7 @@ DWORD WINAPI GroupWatcherThread(LPVOID) {
                 CheckGroup(groupsRoot + L"\\" + group);
             }
             changedGroups.clear();
+            RebuildSearchIndex(groupsRoot);
             RequestTilesSync();
             continue;
         }
@@ -7612,6 +8049,7 @@ void LaunchPopupItem(HWND window, int index) {
     // Copy the path first: closing the popup frees the item list.
     std::wstring path = g_popup.items[index].path;
     DestroyWindow(window);
+    RecordRecentApp(path);
 
     SHELLEXECUTEINFOW info = {};
     info.cbSize = sizeof(info);
@@ -8985,7 +9423,7 @@ void ReadPopupLayoutSettings() {
     int iconSize = GetGroupSetting(g_popup.folderPath, kSettingIconSize);
     g_popup.iconSize = iconSize <= 32 ? 32 : (iconSize >= 64 ? 64 : 48);
     g_popup.showLabels = GetGroupSetting(g_popup.folderPath, kSettingShowNames) != 0;
-    g_popup.tint = GetGroupSetting(g_popup.folderPath, kSettingTint);
+    g_popup.tint = ResolveTint(GetGroupSetting(g_popup.folderPath, kSettingTint));
     g_popup.listView = GetGroupSetting(g_popup.folderPath, kSettingView) == 1;
     g_popup.spacing = std::clamp(GetGroupSetting(g_popup.folderPath, kSettingSpacing), 0, 2);
 }
@@ -9315,7 +9753,7 @@ PanelLayout BuildPanelLayoutAt(int width, int* neededWidth) {
         addText(name, {padding, y, right, y + Px(20)}, PanelTextStyle::Section,
                 SettingForAction(action));
         y += Px(22);
-        std::vector<int> swatches = {kNoTint};
+        std::vector<int> swatches = {kNoTint, kAccentTint};
         for (COLORREF preset : kTintPresets) {
             swatches.push_back((int)preset);
         }
@@ -9579,7 +10017,7 @@ void DrawSwatch(IconCanvas& canvas, const PanelControl& control, bool hovered,
     float inner = outer - Px(4);
 
     int current = PanelValue(control.action);
-    bool customChosen = current != kNoTint && !IsPresetTint(current);
+    bool customChosen = current != kNoTint && current != kAccentTint && !IsPresetTint(current);
     bool selected = control.value == kCustomTint ? customChosen : current == control.value;
 
     // The ring. (A rounded rectangle with no fill, just a border, and a
@@ -9594,6 +10032,9 @@ void DrawSwatch(IconCanvas& canvas, const PanelControl& control, bool hovered,
     int fill = control.value;
     if (control.value == kCustomTint && customChosen) {
         fill = current;
+    }
+    if (fill == kAccentTint) {
+        fill = (int)SystemAccentColor();
     }
     if (fill >= 0) {
         canvas.FillRoundedRect(centerX - inner, centerY - inner, centerX + inner,
@@ -10155,9 +10596,12 @@ struct SearchHit {
     std::wstring name;
     std::wstring path;
     std::wstring group;
+    bool isGroup = false;
     IconImage icon;
     bool iconLoaded = false;
 };
+
+void OpenGroupPopupByFolder(const std::wstring& folderPath);
 
 struct {
     HWND window = nullptr;
@@ -10172,6 +10616,7 @@ struct {
     bool highContrast = false;
     bool glass = false;
     bool trackingMouse = false;
+    bool menuOpen = false;
     RECT workArea = {};
     RECT fullRect = {};
     HFONT labelFont = nullptr;
@@ -10180,6 +10625,15 @@ struct {
 } g_search;
 
 std::wstring g_searchClassName;
+std::atomic<HWND> g_searchWindowForNotify{nullptr};
+constexpr UINT kMsgSearchRefresh = WM_APP + 21;
+
+// Called from the watcher thread after the background search index changed.
+void NotifySearchIndexUpdated() {
+    if (HWND window = g_searchWindowForNotify.load()) {
+        PostMessageW(window, kMsgSearchRefresh, 0, 0);
+    }
+}
 
 int SPx(int value) {
     return MulDiv(value, g_search.dpi, 96);
@@ -10191,6 +10645,14 @@ int SearchRowHeight() {
 
 int SearchRowsTop() {
     return SPx(12 + 40 + 8);
+}
+
+bool SearchShowingRecent() {
+    return g_search.query.empty() && !g_search.matches.empty();
+}
+
+int SearchResultsTop() {
+    return SearchRowsTop() + (SearchShowingRecent() ? SPx(24) : 0);
 }
 
 int SearchVisibleRows() {
@@ -10284,12 +10746,12 @@ PopupColors GetSearchColors() {
 SIZE SearchWindowSize() {
     int width = SPx(460);
     int rows = 0;
-    if (!g_search.query.empty()) {
-        rows = g_search.matches.empty()
-                   ? 1
-                   : std::min((int)g_search.matches.size(), SearchVisibleRows());
+    if (!g_search.matches.empty()) {
+        rows = std::min((int)g_search.matches.size(), SearchVisibleRows());
+    } else if (!g_search.query.empty()) {
+        rows = 1;  // "No matches"
     }
-    int height = SearchRowsTop() + rows * SearchRowHeight() + SPx(8);
+    int height = SearchResultsTop() + rows * SearchRowHeight() + SPx(8);
     return {width, height};
 }
 
@@ -10314,21 +10776,92 @@ void ResizeSearchWindow() {
     InvalidateRect(g_search.window, nullptr, FALSE);
 }
 
+void RefreshSearchIndexCopy() {
+    std::vector<SearchHit> items;
+    std::wstring groupBadge = Tr(Text::SearchGroupBadge);
+    {
+        std::lock_guard<std::mutex> lock(g_searchIndexLock);
+        items.reserve(g_searchIndexApps.size() + g_searchIndexGroups.size());
+        for (const SearchIndexApp& app : g_searchIndexApps) {
+            SearchHit hit;
+            hit.name = app.name;
+            hit.path = app.path;
+            hit.group = app.group;
+            hit.isGroup = false;
+            items.push_back(std::move(hit));
+        }
+        for (const SearchIndexGroup& group : g_searchIndexGroups) {
+            SearchHit hit;
+            hit.name = group.name;
+            hit.path = group.path;
+            hit.group = groupBadge;
+            hit.isGroup = true;
+            items.push_back(std::move(hit));
+        }
+    }
+    g_search.index = std::move(items);
+}
+
 void RecomputeSearchMatches() {
     g_search.matches.clear();
     g_search.selected = 0;
     g_search.scroll = 0;
     g_search.hovered = -1;
-    std::wstring query = g_search.query;
-    CharLowerBuffW(query.data(), (DWORD)query.size());
-    if (!query.empty()) {
-        std::vector<std::pair<int, int>> found;  // {score, index}: 0 = starts with, 1 = contains.
+    if (g_search.query.empty()) {
+        // Empty query: show recently launched apps that are still in a group.
+        for (const std::wstring& path : GetRecentApps()) {
+            for (int i = 0; i < (int)g_search.index.size(); i++) {
+                if (!g_search.index[i].isGroup &&
+                    _wcsicmp(g_search.index[i].path.c_str(), path.c_str()) == 0) {
+                    g_search.matches.push_back(i);
+                    break;
+                }
+            }
+            if (g_search.matches.size() >= kMaxRecentApps) {
+                break;
+            }
+        }
+        ResizeSearchWindow();
+        return;
+    }
+
+    // Split the query into words; every word must appear in the app's name
+    // or group name, in any order ("chr map" finds Character Map).
+    std::vector<std::wstring> words;
+    for (size_t start = 0; start < g_search.query.size();) {
+        while (start < g_search.query.size() && iswspace(g_search.query[start])) {
+            start++;
+        }
+        size_t end = start;
+        while (end < g_search.query.size() && !iswspace(g_search.query[end])) {
+            end++;
+        }
+        if (end > start) {
+            std::wstring word = g_search.query.substr(start, end - start);
+            CharLowerBuffW(word.data(), (DWORD)word.size());
+            words.push_back(std::move(word));
+        }
+        start = end;
+    }
+    if (!words.empty()) {
+        std::vector<std::pair<int, int>> found;  // {score, index}; lower score first.
         for (int i = 0; i < (int)g_search.index.size(); i++) {
-            std::wstring name = g_search.index[i].name;
-            CharLowerBuffW(name.data(), (DWORD)name.size());
-            size_t position = name.find(query);
-            if (position != std::wstring::npos) {
-                found.push_back({position == 0 ? 0 : 1, i});
+            const SearchHit& item = g_search.index[i];
+            std::wstring haystack =
+                item.isGroup ? item.name : item.name + L" " + item.group;
+            CharLowerBuffW(haystack.data(), (DWORD)haystack.size());
+            int score = INT_MAX;
+            bool allMatch = true;
+            for (const std::wstring& word : words) {
+                size_t position = haystack.find(word);
+                if (position == std::wstring::npos) {
+                    allMatch = false;
+                    break;
+                }
+                score = std::min(score, (int)position);
+            }
+            if (allMatch) {
+                found.push_back({score, i});
             }
         }
         std::stable_sort(found.begin(), found.end(),
@@ -10344,16 +10877,53 @@ void LaunchSearchHit(int index) {
     if (index < 0 || index >= (int)g_search.matches.size()) {
         return;
     }
-    std::wstring path = g_search.index[g_search.matches[index]].path;
+    const SearchHit& hit = g_search.index[g_search.matches[index]];
+    std::wstring path = hit.path;
+    bool isGroup = hit.isGroup;
     if (HWND window = g_search.window) {
         DestroyWindow(window);
     }
+    if (isGroup) {
+        OpenGroupPopupByFolder(path);
+        return;
+    }
+    RecordRecentApp(path);
     SHELLEXECUTEINFOW info = {};
     info.cbSize = sizeof(info);
     info.lpFile = path.c_str();
     info.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&info)) {
         Wh_Log(L"Couldn't launch \"%s\" (error %u)", path.c_str(), (unsigned)GetLastError());
+    }
+}
+
+void OpenSearchHitLocation(int index) {
+    if (index < 0 || index >= (int)g_search.matches.size()) {
+        return;
+    }
+    const SearchHit& hit = g_search.index[g_search.matches[index]];
+    std::wstring path = hit.path;
+    bool isGroup = hit.isGroup;
+    if (HWND window = g_search.window) {
+        DestroyWindow(window);
+    }
+    if (isGroup) {
+        SHELLEXECUTEINFOW info = {};
+        info.cbSize = sizeof(info);
+        info.lpVerb = L"open";
+        info.lpFile = path.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&info)) {
+            Wh_Log(L"Couldn't open the group folder (error %u)", (unsigned)GetLastError());
+        }
+        return;
+    }
+    PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str());
+    if (pidl) {
+        SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+        ILFree(pidl);
+    } else {
+        Wh_Log(L"Couldn't find \"%s\" to open its location", path.c_str());
     }
 }
 
@@ -10371,7 +10941,7 @@ void EnsureSearchSelectionVisible() {
 int SearchRowAtPoint(POINT point) {
     RECT client;
     GetClientRect(g_search.window, &client);
-    int top = SearchRowsTop();
+    int top = SearchResultsTop();
     if (point.y < top) {
         return -1;
     }
@@ -10433,7 +11003,16 @@ void PaintSearch(HWND window, HDC screen) {
                            (float)field.bottom - SPx(9), (float)SPx(1), colors.text, 0.9f);
 
     int rowsTop = SearchRowsTop();
+    int resultsTop = SearchResultsTop();
     int rowHeight = SearchRowHeight();
+    if (SearchShowingRecent()) {
+        RECT heading = {padding + SPx(10), rowsTop, client.right - padding, resultsTop};
+        TextMask headingMask = RenderTextMask(
+            g_search.labelFont, Tr(Text::SearchRecent), heading.right - heading.left,
+            heading.bottom - heading.top,
+            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        canvas.BlendMask(headingMask, heading.left, heading.top, colors.dimText);
+    }
     if (!g_search.query.empty() && g_search.matches.empty()) {
         RECT message = {padding, rowsTop, client.right - padding, rowsTop + rowHeight};
         TextMask empty = RenderTextMask(g_search.labelFont, Tr(Text::SearchNoMatches),
@@ -10449,8 +11028,8 @@ void PaintSearch(HWND window, HDC screen) {
                 break;
             }
             SearchHit& hit = g_search.index[g_search.matches[matchIndex]];
-            RECT cell = {padding, rowsTop + row * rowHeight, client.right - padding,
-                         rowsTop + (row + 1) * rowHeight};
+            RECT cell = {padding, resultsTop + row * rowHeight, client.right - padding,
+                         resultsTop + (row + 1) * rowHeight};
             bool chosen = matchIndex == g_search.selected;
             bool hovered = matchIndex == g_search.hovered;
             if (chosen || hovered) {
@@ -10564,6 +11143,41 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
             return 0;
         }
 
+        case WM_RBUTTONUP: {
+            POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            int row = SearchRowAtPoint(point);
+            if (row < 0) {
+                return 0;
+            }
+            g_search.selected = row;
+            POINT screen = point;
+            ClientToScreen(window, &screen);
+            HMENU menu = CreatePopupMenu();
+            if (!menu) {
+                return 0;
+            }
+            AppendMenuW(menu, MF_STRING, 1, Tr(Text::TileMenuOpen));
+            AppendMenuW(menu, MF_STRING, 2, Tr(Text::OpenFileLocation));
+            SetMenuDefaultItem(menu, 1, FALSE);
+            g_search.menuOpen = true;
+            UINT command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x,
+                                            screen.y, window, nullptr);
+            g_search.menuOpen = false;
+            DestroyMenu(menu);
+            if (!IsWindow(window)) {
+                return 0;
+            }
+            if (command == 1) {
+                LaunchSearchHit(row);
+            } else if (command == 2) {
+                OpenSearchHitLocation(row);
+            }
+            if (IsWindow(window)) {
+                InvalidateRect(window, nullptr, FALSE);
+            }
+            return 0;
+        }
+
         case WM_KEYDOWN: {
             int count = (int)g_search.matches.size();
             if (wParam == VK_ESCAPE) {
@@ -10592,7 +11206,11 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
                 InvalidateRect(window, nullptr, FALSE);
             } else if (wParam == VK_RETURN) {
                 if (count > 0) {
-                    LaunchSearchHit(g_search.selected);
+                    if (GetKeyState(VK_CONTROL) & 0x8000) {
+                        OpenSearchHitLocation(g_search.selected);
+                    } else {
+                        LaunchSearchHit(g_search.selected);
+                    }
                 }
             } else if (wParam == 'V' && (GetKeyState(VK_CONTROL) & 0x8000)) {
                 if (OpenClipboard(window)) {
@@ -10627,8 +11245,14 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
             return 0;
         }
 
+        case kMsgSearchRefresh:
+            RefreshSearchIndexCopy();
+            RecomputeSearchMatches();
+            InvalidateRect(window, nullptr, FALSE);
+            return 0;
+
         case WM_ACTIVATE:
-            if (LOWORD(wParam) == WA_INACTIVE) {
+            if (LOWORD(wParam) == WA_INACTIVE && !g_search.menuOpen) {
                 PostMessageW(window, WM_CLOSE, 0, 0);
             }
             break;
@@ -10639,7 +11263,11 @@ LRESULT CALLBACK SearchWindowProc(HWND window, UINT message, WPARAM wParam, LPAR
 
         case WM_NCDESTROY:
             g_search.window = nullptr;
+            if (g_searchWindowForNotify.load() == window) {
+                g_searchWindowForNotify.store(nullptr);
+            }
             g_search.trackingMouse = false;
+            g_search.menuOpen = false;
             g_search.hovered = -1;
             FreeSearchFonts();
             g_search.index.clear();
@@ -10666,6 +11294,66 @@ void CloseGlobalSearch() {
     }
 }
 
+// The optional system-wide hotkey that opens the search from any app. It is
+// registered on the desktop's DefView window, so WM_HOTKEY arrives on the
+// desktop thread and is handled by DefViewSubclassProc.
+constexpr int kSearchHotkeyId = 0xD4A1;
+bool g_searchHotkeyRegistered = false;
+bool g_searchHotkeyAttempted = false;
+HWND g_searchHotkeyWindow = nullptr;
+UINT g_searchHotkeyAttemptMods = 0;
+UINT g_searchHotkeyAttemptVk = 0;
+
+void UpdateSearchHotkey(HWND window) {
+    if (!window || !IsWindow(window)) {
+        return;
+    }
+    if (g_searchHotkeyRegistered && g_searchHotkeyWindow != window) {
+        g_searchHotkeyRegistered = false;
+        g_searchHotkeyAttempted = false;
+    }
+    if (g_searchHotkeyRegistered) {
+        if (g_settings.searchHotkeyValid && g_searchHotkeyWindow == window &&
+            g_settings.searchHotkeyMods == g_searchHotkeyAttemptMods &&
+            g_settings.searchHotkeyVk == g_searchHotkeyAttemptVk) {
+            return;
+        }
+        UnregisterHotKey(g_searchHotkeyWindow, kSearchHotkeyId);
+        g_searchHotkeyRegistered = false;
+    }
+    if (!g_settings.searchHotkeyValid) {
+        g_searchHotkeyAttempted = false;
+        return;
+    }
+    if (g_searchHotkeyAttempted && g_searchHotkeyWindow == window &&
+        g_settings.searchHotkeyMods == g_searchHotkeyAttemptMods &&
+        g_settings.searchHotkeyVk == g_searchHotkeyAttemptVk) {
+        return;  // Already tried this combination (it may be taken by another app).
+    }
+    g_searchHotkeyAttempted = true;
+    g_searchHotkeyWindow = window;
+    g_searchHotkeyAttemptMods = g_settings.searchHotkeyMods;
+    g_searchHotkeyAttemptVk = g_settings.searchHotkeyVk;
+    if (RegisterHotKey(window, kSearchHotkeyId,
+                       g_settings.searchHotkeyMods | MOD_NOREPEAT,
+                       g_settings.searchHotkeyVk)) {
+        g_searchHotkeyRegistered = true;
+        Wh_Log(L"Registered the global search hotkey");
+    } else {
+        Wh_Log(L"Couldn't register the global search hotkey (error %u)",
+               (unsigned)GetLastError());
+    }
+}
+
+void UnregisterSearchHotkey() {
+    if (g_searchHotkeyRegistered && g_searchHotkeyWindow) {
+        UnregisterHotKey(g_searchHotkeyWindow, kSearchHotkeyId);
+    }
+    g_searchHotkeyRegistered = false;
+    g_searchHotkeyAttempted = false;
+    g_searchHotkeyWindow = nullptr;
+}
+
 void OpenGlobalSearch() {
     if (g_stopping) {
         return;
@@ -10679,27 +11367,14 @@ void OpenGlobalSearch() {
     if (g_popupWindow) {
         ClosePopupAnimated(g_popupWindow);
     }
-    g_search.index.clear();
     g_search.query.clear();
     g_search.matches.clear();
     g_search.selected = 0;
     g_search.scroll = 0;
     g_search.hovered = -1;
     g_search.trackingMouse = false;
-    std::wstring root = GetGroupsRootPath();
-    if (!root.empty()) {
-        for (const std::wstring& group : FindAllGroups(root)) {
-            for (const GroupEntry& entry : ListGroupFiles(root + L"\\" + group)) {
-                g_search.index.push_back({entry.name, entry.path, group});
-                if (g_search.index.size() >= 5000) {
-                    break;
-                }
-            }
-            if (g_search.index.size() >= 5000) {
-                break;
-            }
-        }
-    }
+    g_search.menuOpen = false;
+    RefreshSearchIndexCopy();
     POINT cursor;
     GetCursorPos(&cursor);
     HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
@@ -10717,6 +11392,7 @@ void OpenGlobalSearch() {
     g_search.dark = IsSystemDarkMode();
     g_search.highContrast = IsHighContrast();
     CreateSearchFonts();
+    RecomputeSearchMatches();  // Fills in recent apps for the empty query too.
     SIZE size = SearchWindowSize();
     RECT rect = SearchRectForSize(size);
     HWND window = CreateWindowExW(WS_EX_TOOLWINDOW, g_searchClassName.c_str(), L"Search",
@@ -10728,6 +11404,7 @@ void OpenGlobalSearch() {
         return;
     }
     g_search.window = window;
+    g_searchWindowForNotify.store(window);
     g_search.fullRect = rect;
     DWORD cornerPreference = 2;
     DwmSetWindowAttribute(window, 33, &cornerPreference, sizeof(cornerPreference));
@@ -11345,15 +12022,7 @@ GuideWindowState g_guides;
 // The Windows accent colour, taken from DWM once; for the hover highlight
 // and the alignment guides.
 COLORREF TileAccentColor() {
-    DWORD color = 0;
-    BOOL opaque = FALSE;
-    if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque))) {
-        COLORREF accent = RGB((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
-        if (accent) {
-            return accent;
-        }
-    }
-    return RGB(0, 120, 212);
+    return SystemAccentColor();
 }
 
 LRESULT CALLBACK GuideWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -11887,21 +12556,24 @@ public:
         return count;
     }
 
-    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data, DWORD keyState, POINTL,
+                                        DWORD* effect) override {
         BusyScope busy;
-        return SetEffect(data, effect);
+        return SetEffect(data, keyState, effect);
     }
-    HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL, DWORD* effect) override {
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD keyState, POINTL, DWORD* effect) override {
         BusyScope busy;
-        return SetEffect(nullptr, effect);
+        return SetEffect(nullptr, keyState, effect);
     }
     HRESULT STDMETHODCALLTYPE DragLeave() override {
         BusyScope busy;
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL, DWORD* effect) override {
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD keyState, POINTL,
+                                   DWORD* effect) override {
         BusyScope busy;
+        DWORD incomingEffect = effect ? *effect : DROPEFFECT_NONE;
         *effect = DROPEFFECT_NONE;
         if (!data || !m_tile || m_tile->folderPath.empty() ||
             !IsGroupFolder(m_tile->folderPath)) {
@@ -11934,6 +12606,12 @@ public:
         }
 
         std::wstring folderPath = m_tile->folderPath;
+        // Holding Ctrl copies the dropped items instead of moving them, as in
+        // Explorer. The effect from DragOver also tells us when the source
+        // itself only allows copying.
+        bool copy = (keyState & MK_CONTROL) != 0 ||
+                    ((incomingEffect & DROPEFFECT_COPY) != 0 &&
+                     (incomingEffect & DROPEFFECT_MOVE) == 0);
         ComPtr<IFileOperation> operation;
         ComPtr<IShellItem> destination;
         if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
@@ -11947,7 +12625,11 @@ public:
             ComPtr<IShellItem> source;
             if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr,
                                                       IID_PPV_ARGS(&source)))) {
-                operation->MoveItem(source.Get(), destination.Get(), nullptr, nullptr);
+                if (copy) {
+                    operation->CopyItem(source.Get(), destination.Get(), nullptr, nullptr);
+                } else {
+                    operation->MoveItem(source.Get(), destination.Get(), nullptr, nullptr);
+                }
             }
         }
         HRESULT result = operation->PerformOperations();
@@ -11955,7 +12637,7 @@ public:
         operation->GetAnyOperationsAborted(&aborted);
         if (SUCCEEDED(result) && !aborted) {
             SHChangeNotify(0, SHCNF_FLUSHNOWAIT, nullptr, nullptr);
-            *effect = DROPEFFECT_MOVE;
+            *effect = copy ? DROPEFFECT_COPY : DROPEFFECT_MOVE;
             RequestGroupCheck(folderPath);
             RequestTilesSync();
         }
@@ -11965,7 +12647,7 @@ public:
 private:
     ~TileDropTarget() = default;
 
-    HRESULT SetEffect(IDataObject* data, DWORD* effect) {
+    HRESULT SetEffect(IDataObject* data, DWORD keyState, DWORD* effect) {
         if (!effect) {
             return S_OK;
         }
@@ -11979,9 +12661,18 @@ private:
             return S_OK;
         }
         DWORD allowed = *effect;
-        *effect = (allowed & DROPEFFECT_MOVE) ? DROPEFFECT_MOVE
-                  : (allowed & DROPEFFECT_COPY) ? DROPEFFECT_COPY
-                                               : DROPEFFECT_NONE;
+        bool ctrl = (keyState & MK_CONTROL) != 0 || (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+        if (ctrl && (allowed & DROPEFFECT_COPY)) {
+            *effect = DROPEFFECT_COPY;
+        } else if (!ctrl && (allowed & DROPEFFECT_MOVE)) {
+            *effect = DROPEFFECT_MOVE;
+        } else if (allowed & DROPEFFECT_COPY) {
+            *effect = DROPEFFECT_COPY;
+        } else if (allowed & DROPEFFECT_MOVE) {
+            *effect = DROPEFFECT_MOVE;
+        } else {
+            *effect = DROPEFFECT_NONE;
+        }
         return S_OK;
     }
 
@@ -12007,7 +12698,11 @@ enum TileMenuCommand : UINT {
     kTileMenuClearIcon = 11,
     kTileMenuExport = 12,
     kTileMenuImport = 13,
+    kTileMenuAddFiles = 14,
+    kTileMenuBackup = 15,
 };
+
+constexpr UINT kMsgTileMenuCommand = WM_APP + 20;  // wParam = tile menu command.
 
 // Copies a folder tree with Explorer's own file engine (used for duplicating a
 // group and for backups). `to` is the new folder's full path.
@@ -12305,6 +13000,78 @@ bool IsValidBackupStringValue(PCWSTR key, const std::wstring& value) {
     return true;  // TileIconPath, Order: only the packing character is unsafe.
 }
 
+// Creates a new timestamped backup folder inside `parent` and copies all groups
+// and settings into it. Sets `destinationOut` to the new folder (empty if it
+// couldn't be created) and returns whether everything was copied.
+bool CreateBackupInParent(HWND owner, const std::wstring& parent,
+                          std::wstring* destinationOut) {
+    destinationOut->clear();
+    SYSTEMTIME now = {};
+    GetLocalTime(&now);
+    WCHAR stamp[32];
+    swprintf_s(stamp, L"%04u%02u%02u-%02u%02u%02u", now.wYear, now.wMonth, now.wDay,
+               now.wHour, now.wMinute, now.wSecond);
+    std::wstring destination;
+    for (int attempt = 1; attempt < 100; attempt++) {
+        std::wstring name = std::wstring(L"DesktopAppGroupsPlus-Backup-") + stamp;
+        if (attempt > 1) {
+            name += L"-" + std::to_wstring(attempt);
+        }
+        std::wstring candidate = parent + L"\\" + name;
+        if (CreateDirectoryW(candidate.c_str(), nullptr)) {
+            destination = candidate;
+            break;
+        }
+        if (GetLastError() != ERROR_ALREADY_EXISTS) {
+            break;
+        }
+    }
+    if (destination.empty()) {
+        return false;
+    }
+    *destinationOut = destination;
+
+    bool allOk = true;
+    std::wstring backupGroups = destination + L"\\" + kBackupGroupsFolder;
+    if (!CreateDirectoryW(backupGroups.c_str(), nullptr)) {
+        allOk = false;
+    }
+    std::wstring iniPath = destination + L"\\" + kBackupIniName;
+    CreateUnicodeBackupIni(iniPath);
+    WriteBackupIniValue(iniPath, L"Backup", L"Version", L"1");
+    for (int id = 0; id < kGroupSettingCount; id++) {
+        WriteBackupIniValue(iniPath, L"AllGroups", kGroupSettings[id].key,
+                            std::to_wstring(GetAllGroupsSetting((GroupSettingId)id)));
+    }
+
+    std::wstring groupsRoot = GetGroupsRootPath();
+    if (!groupsRoot.empty()) {
+        for (const std::wstring& name : FindAllGroups(groupsRoot)) {
+            std::wstring folderPath = groupsRoot + L"\\" + name;
+            std::wstring section = L"Group:" + name;
+            for (int id = 0; id < kGroupSettingCount; id++) {
+                int value;
+                if (GetGroupOwnSetting(folderPath, (GroupSettingId)id, &value)) {
+                    WriteBackupIniValue(iniPath, section.c_str(), kGroupSettings[id].key,
+                                        std::to_wstring(value));
+                }
+            }
+            for (PCWSTR key : {L"TilePos", L"TileLayouts", L"TileIconPath", L"Order"}) {
+                std::wstring value = ReadGroupValue(folderPath, key);
+                if (!value.empty()) {
+                    WriteBackupIniValue(iniPath, section.c_str(), key, value);
+                }
+            }
+            std::wstring target = backupGroups + L"\\" + name;
+            if (!CopyFolderTree(owner, folderPath, target)) {
+                allOk = false;
+                Wh_Log(L"Backup: couldn't copy \"%s\"", folderPath.c_str());
+            }
+        }
+    }
+    return allOk;
+}
+
 void ExportGroupsAndSettings(HWND owner) {
     std::wstring groupsRoot = GetGroupsRootPath();
     if (groupsRoot.empty()) {
@@ -12328,73 +13095,117 @@ void ExportGroupsAndSettings(HWND owner) {
     }
     // Each backup goes into its own new subfolder, so nothing already in the
     // chosen folder is overwritten or deleted.
-    SYSTEMTIME now = {};
-    GetLocalTime(&now);
-    WCHAR stamp[32];
-    swprintf_s(stamp, L"%04u%02u%02u-%02u%02u%02u", now.wYear, now.wMonth, now.wDay,
-               now.wHour, now.wMinute, now.wSecond);
     std::wstring destination;
-    for (int attempt = 1; attempt < 100; attempt++) {
-        std::wstring name = std::wstring(L"DesktopAppGroupsPlus-Backup-") + stamp;
-        if (attempt > 1) {
-            name += L"-" + std::to_wstring(attempt);
-        }
-        std::wstring candidate = chosen + L"\\" + name;
-        if (CreateDirectoryW(candidate.c_str(), nullptr)) {
-            destination = candidate;
-            break;
-        }
-        if (GetLastError() != ERROR_ALREADY_EXISTS) {
-            break;
-        }
-    }
+    bool allOk = CreateBackupInParent(owner, chosen, &destination);
     if (destination.empty()) {
         MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::BackupExportTitle),
                     MB_OK | MB_ICONWARNING);
         return;
     }
-    bool allOk = true;
-    std::wstring backupGroups = destination + L"\\" + kBackupGroupsFolder;
-    if (!CreateDirectoryW(backupGroups.c_str(), nullptr)) {
-        allOk = false;
-    }
-    std::wstring iniPath = destination + L"\\" + kBackupIniName;
-    CreateUnicodeBackupIni(iniPath);
-    WriteBackupIniValue(iniPath, L"Backup", L"Version", L"1");
-    for (int id = 0; id < kGroupSettingCount; id++) {
-        WriteBackupIniValue(iniPath, L"AllGroups", kGroupSettings[id].key,
-                            std::to_wstring(GetAllGroupsSetting((GroupSettingId)id)));
-    }
-
-    for (const std::wstring& name : FindAllGroups(groupsRoot)) {
-        std::wstring folderPath = groupsRoot + L"\\" + name;
-        std::wstring section = L"Group:" + name;
-        for (int id = 0; id < kGroupSettingCount; id++) {
-            int value;
-            if (GetGroupOwnSetting(folderPath, (GroupSettingId)id, &value)) {
-                WriteBackupIniValue(iniPath, section.c_str(), kGroupSettings[id].key,
-                                    std::to_wstring(value));
-            }
-        }
-        for (PCWSTR key : {L"TilePos", L"TileLayouts", L"TileIconPath", L"Order"}) {
-            std::wstring value = ReadGroupValue(folderPath, key);
-            if (!value.empty()) {
-                WriteBackupIniValue(iniPath, section.c_str(), key, value);
-            }
-        }
-        std::wstring target = backupGroups + L"\\" + name;
-        if (!CopyFolderTree(owner, folderPath, target)) {
-            allOk = false;
-            Wh_Log(L"Backup: couldn't copy \"%s\"", folderPath.c_str());
-        }
-    }
-
     std::wstring message =
         std::wstring(Tr(allOk ? Text::BackupExportDone : Text::BackupExportFailed)) +
         L"\n\n" + destination;
     MessageBoxW(owner, message.c_str(), Tr(Text::BackupExportTitle),
                 MB_OK | (allOk ? MB_ICONINFORMATION : MB_ICONWARNING));
     Wh_Log(L"Exported backup to \"%s\" (ok=%d)", destination.c_str(), allOk ? 1 : 0);
+}
+
+// Quick backup: one click in the tile menu, saved into Documents under
+// "DesktopAppGroupsPlus Backups", keeping the five newest copies.
+std::wstring GetQuickBackupRoot() {
+    PWSTR documents = nullptr;
+    std::wstring root;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &documents)) &&
+        documents) {
+        root = std::wstring(documents) + L"\\DesktopAppGroupsPlus Backups";
+    }
+    CoTaskMemFree(documents);
+    if (root.empty()) {
+        return root;
+    }
+    if (!CreateDirectoryW(root.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) {
+        return L"";
+    }
+    DWORD attributes = GetFileAttributesW(root.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+        return L"";
+    }
+    return root;
+}
+
+void PruneQuickBackups(const std::wstring& root, size_t keep) {
+    const std::wstring prefix = L"DesktopAppGroupsPlus-Backup-";
+    std::vector<std::wstring> names;
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileW((root + L"\\*").c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        std::wstring name = found.cFileName;
+        if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            _wcsnicmp(name.c_str(), prefix.c_str(), prefix.size()) == 0) {
+            std::wstring full = root + L"\\" + name;
+            if (GetFileAttributesW((full + L"\\" + kBackupIniName).c_str()) !=
+                INVALID_FILE_ATTRIBUTES) {
+                names.push_back(name);
+            }
+        }
+    } while (FindNextFileW(search, &found));
+    FindClose(search);
+    std::sort(names.begin(), names.end(),
+              [](const std::wstring& a, const std::wstring& b) { return a > b; });
+    for (size_t i = keep; i < names.size(); i++) {
+        std::wstring full = root + L"\\" + names[i];
+        DWORD attributes = GetFileAttributesW(full.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES ||
+            !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
+            (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            continue;
+        }
+        std::vector<WCHAR> buffer(full.begin(), full.end());
+        buffer.push_back(L'\0');
+        buffer.push_back(L'\0');
+        SHFILEOPSTRUCTW operation = {};
+        operation.wFunc = FO_DELETE;
+        operation.pFrom = buffer.data();
+        operation.fFlags = FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+        if (SHFileOperationW(&operation) == 0) {
+            Wh_Log(L"Removed old quick backup \"%s\"", full.c_str());
+        }
+    }
+}
+
+void CreateQuickBackup(HWND owner) {
+    std::wstring groupsRoot = GetGroupsRootPath();
+    if (groupsRoot.empty()) {
+        MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::TileMenuBackup),
+                    MB_OK | MB_ICONWARNING);
+        return;
+    }
+    std::wstring root = GetQuickBackupRoot();
+    if (root.empty()) {
+        MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::TileMenuBackup),
+                    MB_OK | MB_ICONWARNING);
+        Wh_Log(L"Quick backup: couldn't create the backups folder");
+        return;
+    }
+    std::wstring destination;
+    bool allOk = CreateBackupInParent(owner, root, &destination);
+    if (destination.empty()) {
+        MessageBoxW(owner, Tr(Text::BackupExportFailed), Tr(Text::TileMenuBackup),
+                    MB_OK | MB_ICONWARNING);
+        return;
+    }
+    PruneQuickBackups(root, 5);
+    std::wstring message =
+        std::wstring(Tr(allOk ? Text::BackupExportDone : Text::BackupExportFailed)) +
+        L"\n\n" + destination;
+    MessageBoxW(owner, message.c_str(), Tr(Text::TileMenuBackup),
+                MB_OK | (allOk ? MB_ICONINFORMATION : MB_ICONWARNING));
+    Wh_Log(L"Quick backup to \"%s\" (ok=%d)", destination.c_str(), allOk ? 1 : 0);
 }
 
 void ImportGroupsAndSettings(HWND owner) {
@@ -12503,6 +13314,111 @@ void ImportGroupsAndSettings(HWND owner) {
                 MB_OK | (anyFailed ? MB_ICONWARNING : MB_ICONINFORMATION));
 }
 
+bool PickFilesDialog(HWND owner, const std::wstring& title,
+                     std::vector<std::wstring>* pathsOut) {
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL,
+                                IID_PPV_ARGS(&dialog)))) {
+        return false;
+    }
+    DWORD options = 0;
+    if (SUCCEEDED(dialog->GetOptions(&options))) {
+        dialog->SetOptions(options | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST |
+                           FOS_PATHMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
+    }
+    dialog->SetTitle(title.c_str());
+    if (FAILED(dialog->Show(owner))) {
+        return false;
+    }
+    ComPtr<IShellItemArray> results;
+    if (FAILED(dialog->GetResults(&results))) {
+        return false;
+    }
+    DWORD count = 0;
+    results->GetCount(&count);
+    for (DWORD i = 0; i < count; i++) {
+        ComPtr<IShellItem> item;
+        PWSTR path = nullptr;
+        if (SUCCEEDED(results->GetItemAt(i, &item)) &&
+            SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+            if (path && path[0]) {
+                pathsOut->push_back(path);
+            }
+            CoTaskMemFree(path);
+        }
+    }
+    return !pathsOut->empty();
+}
+
+// "Add files to group...": copies the chosen files (or shortcuts) into the
+// group folder, keeping the originals where they are. Existing files are kept;
+// a copy gets a " (2)" suffix like in Explorer.
+void AddFilesToGroup(HWND owner, const std::wstring& folderPath) {
+    std::vector<std::wstring> files;
+    if (!PickFilesDialog(owner, Tr(Text::TileMenuAddFiles), &files) || g_stopping) {
+        return;
+    }
+    // The dialog is modal: the group may have been renamed or removed meanwhile.
+    if (!IsGroupFolder(folderPath)) {
+        Wh_Log(L"Add files: group \"%s\" is no longer there", folderPath.c_str());
+        return;
+    }
+    int copied = 0;
+    bool anyFailed = false;
+    for (const std::wstring& source : files) {
+        if (source.empty()) {
+            continue;
+        }
+        size_t slash = source.find_last_of(L"\\/");
+        std::wstring sourceFolder = slash == std::wstring::npos ? L"" : source.substr(0, slash);
+        if (_wcsicmp(sourceFolder.c_str(), folderPath.c_str()) == 0) {
+            continue;  // Already in this group's folder.
+        }
+        std::wstring name = FileNameOf(source);
+        if (name.empty()) {
+            continue;
+        }
+        std::wstring target = folderPath + L"\\" + name;
+        if (GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            std::wstring base = name, extension;
+            size_t dot = name.find_last_of(L'.');
+            if (dot != std::wstring::npos && dot > 0) {
+                base = name.substr(0, dot);
+                extension = name.substr(dot);
+            }
+            bool foundName = false;
+            for (int number = 2; number < 1000; number++) {
+                target = folderPath + L"\\" + base + L" (" + std::to_wstring(number) + L")" +
+                         extension;
+                if (GetFileAttributesW(target.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                    foundName = true;
+                    break;
+                }
+            }
+            if (!foundName) {
+                anyFailed = true;
+                continue;
+            }
+        }
+        if (!CopyFileW(source.c_str(), target.c_str(), TRUE)) {
+            anyFailed = true;
+            Wh_Log(L"Add files: couldn't copy \"%s\" (error %u)", source.c_str(),
+                   (unsigned)GetLastError());
+        } else {
+            copied++;
+        }
+    }
+    if (copied > 0) {
+        RequestGroupCheck(folderPath);
+        RequestTilesSync();
+        Wh_Log(L"Added %d file(s) to \"%s\"", copied, folderPath.c_str());
+    }
+    if (anyFailed) {
+        MessageBoxW(owner, Tr(Text::AddFilesFailed), Tr(Text::TileMenuAddFiles),
+                    MB_OK | MB_ICONWARNING);
+    }
+}
+
 UINT ShowTileContextMenu(HWND window, POINT screenPoint, bool hasCustomIcon) {
     HMENU menu = CreatePopupMenu();
     if (!menu) {
@@ -12511,6 +13427,7 @@ UINT ShowTileContextMenu(HWND window, POINT screenPoint, bool hasCustomIcon) {
     AppendMenuW(menu, MF_STRING, kTileMenuOpen, Tr(Text::TileMenuOpen));
     AppendMenuW(menu, MF_STRING, kTileMenuRename, Tr(Text::TileMenuRename));
     AppendMenuW(menu, MF_STRING, kTileMenuOpenFolder, Tr(Text::TileMenuOpenFolder));
+    AppendMenuW(menu, MF_STRING, kTileMenuAddFiles, Tr(Text::TileMenuAddFiles));
     AppendMenuW(menu, MF_STRING, kTileMenuDuplicate, Tr(Text::TileMenuDuplicate));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kTileMenuCustomIcon, Tr(Text::TileMenuCustomIcon));
@@ -12523,6 +13440,7 @@ UINT ShowTileContextMenu(HWND window, POINT screenPoint, bool hasCustomIcon) {
     AppendMenuW(menu, MF_STRING, kTileMenuArrangeGrid, Tr(Text::TileMenuArrangeGrid));
     AppendMenuW(menu, MF_STRING, kTileMenuSearch, Tr(Text::TileMenuSearch));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTileMenuBackup, Tr(Text::TileMenuBackup));
     AppendMenuW(menu, MF_STRING, kTileMenuExport, Tr(Text::TileMenuExport));
     AppendMenuW(menu, MF_STRING, kTileMenuImport, Tr(Text::TileMenuImport));
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -12534,6 +13452,8 @@ UINT ShowTileContextMenu(HWND window, POINT screenPoint, bool hasCustomIcon) {
     return command;
 }
 
+GroupTile* FindTileByFolderPath(const std::wstring& folderPath);
+
 void OpenTilePopup(GroupTile* tile, bool byHover) {
     RECT rect = {};
     if (!tile->hwnd || !GetWindowRect(tile->hwnd, &rect)) {
@@ -12542,6 +13462,24 @@ void OpenTilePopup(GroupTile* tile, bool byHover) {
     int iconLeft = rect.left + (rect.right - rect.left - tile->tileW) / 2;
     RECT iconRect = {iconLeft, rect.top, iconLeft + tile->tileW, rect.top + tile->tileH};
     ShowGroupPopup(tile->folderPath, tile->title, iconRect, rect, true, byHover);
+}
+
+// Used when a group row in the search window is chosen: open the group's popup
+// beside its tile, or its folder in Explorer if the tile isn't on the desktop.
+void OpenGroupPopupByFolder(const std::wstring& folderPath) {
+    GroupTile* tile = FindTileByFolderPath(folderPath);
+    if (tile && tile->hwnd && IsWindowVisible(tile->hwnd)) {
+        OpenTilePopup(tile, false);
+        return;
+    }
+    SHELLEXECUTEINFOW info = {};
+    info.cbSize = sizeof(info);
+    info.lpVerb = L"open";
+    info.lpFile = folderPath.c_str();
+    info.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&info)) {
+        Wh_Log(L"Couldn't open the group folder (error %u)", (unsigned)GetLastError());
+    }
 }
 
 // A click on a tile (or hovering it, with "open groups with: hovering"):
@@ -12758,6 +13696,9 @@ void RunTileMenuCommand(std::wstring folderPath, UINT command) {
             }
             break;
         }
+        case kTileMenuAddFiles:
+            AddFilesToGroup(owner, folderPath);
+            break;
         case kTileMenuDuplicate:
             DuplicateGroup(owner, tile);
             break;
@@ -12790,6 +13731,9 @@ void RunTileMenuCommand(std::wstring folderPath, UINT command) {
         case kTileMenuClearIcon:
             WriteGroupValue(folderPath, L"TileIconPath", nullptr);
             RequestTilesSync();
+            break;
+        case kTileMenuBackup:
+            CreateQuickBackup(owner);
             break;
         case kTileMenuExport:
             ExportGroupsAndSettings(owner);
@@ -13177,9 +14121,12 @@ bool HandleTileKeyboardMessage(UINT message, WPARAM wParam, LRESULT* result) {
             break;
         }
         case VK_DELETE: {
-            std::wstring folder = tile->folderPath;
+            HWND tileHwnd = tile->hwnd;
             ExitTileKeyboardMode();
-            RunTileMenuCommand(folder, kTileMenuDelete);
+            if (tileHwnd) {
+                // Run the confirmation from the tile window, outside the hook.
+                PostMessageW(tileHwnd, kMsgTileMenuCommand, kTileMenuDelete, 0);
+            }
             break;
         }
         case VK_APPS:
@@ -13424,6 +14371,10 @@ LRESULT CALLBACK TileWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             RaiseTileToFront(tile);
             return 0;
 
+        case kMsgTileMenuCommand:
+            RunTileMenuCommand(tile->folderPath, (UINT)wParam);
+            return 0;
+
         case WM_CONTEXTMENU: {
             POINT screenPoint = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             if (screenPoint.x == -1 && screenPoint.y == -1) {
@@ -13559,7 +14510,7 @@ GroupTile* CreateTile(const std::wstring& folderPath, const std::wstring& title,
     tile->iconScale = std::clamp(settings.iconScale, 0, 2);
     tile->labelColor = settings.labelColor;
     tile->customIconPath = settings.customIconPath;
-    tile->tint = GetGroupSetting(folderPath, kSettingTint);
+    tile->tint = ResolveTint(GetGroupSetting(folderPath, kSettingTint));
     tile->dpi = (int)dpi;
     int tileW = 0, tileH = 0, width = 0, height = 0;
     if (!ComputeTileMetrics(settings, (int)dpi, &tileW, &tileH, &width, &height)) {
@@ -13683,6 +14634,7 @@ void SyncGroupTiles() {
         g_tileClassName.empty()) {
         return;
     }
+    UpdateSearchHotkey(defView);
     // Keyboard navigation of the tiles: a GetMessage hook on this (the
     // desktop's) thread sees Tab and the other keys before IsDialogMessage
     // turns them into focus changes. It has to be installed from this thread.
@@ -13740,7 +14692,7 @@ void SyncGroupTiles() {
             CreateTile(folderPath, name, s, defView);
             continue;
         }
-        int tint = GetGroupSetting(folderPath, kSettingTint);
+        int tint = ResolveTint(GetGroupSetting(folderPath, kSettingTint));
         bool layoutChanged = !currentLayoutKey.empty() && tile->layoutKey != currentLayoutKey;
         POINT layoutPos = {};
         bool haveLayoutPos = layoutChanged && !tile->dragging &&
@@ -14095,6 +15047,7 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
         return 0;
     }
     if (message == g_msgStopTiles && message) {
+        UnregisterSearchHotkey();
         // Unhook the message queue hook from the thread that installed it.
         if (g_desktopGetMessageHook) {
             UnhookWindowsHookEx(g_desktopGetMessageHook);
@@ -14109,6 +15062,14 @@ LRESULT CALLBACK DefViewSubclassProc(HWND window, UINT message, WPARAM wParam,
     }
     if (message == WM_TIMER && wParam == kPlacementTimer) {
         ProcessPlacements(window);
+        return 0;
+    }
+    if (message == WM_HOTKEY && (int)wParam == kSearchHotkeyId) {
+        if (g_search.window) {
+            SetForegroundWindow(g_search.window);
+        } else {
+            OpenGlobalSearch();
+        }
         return 0;
     }
 
@@ -14406,6 +15367,7 @@ BOOL Wh_ModInit() {
     g_stopping.store(false);
     LoadSettings();
     g_userPrefix = CurrentUserPrefix();
+    LoadRecentApps();
     LoadAllGroupsSettings();
     ApplyDesktopIconPresetIfChanged();
     LoadStoredGroups();
