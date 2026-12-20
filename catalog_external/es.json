@@ -1506,36 +1506,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
-    "explorer-tab-manager": {
-      "details": {
-        "defaultSorting": 30,
-        "published": 1797412769712,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1797651667990,
-        "users": 3
-      },
-      "metadata": {
-        "author": "Maxxwell Quinn",
-        "compilerOptions": "-fms-extensions -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32 -ldwmapi -lgdi32 -luxtheme -lcomctl32 -lruntimeobject",
-        "description": "Find, pin and reopen File Explorer tabs. Keep each project in its own workspace.",
-        "github": "https://github.com/MXXQN",
-        "include": [
-          "windhawk.exe",
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Explorer Tab Manager",
-        "version": "1.0.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8801",
-      "source": {
-        "sha256": "6b32aa2894fa525a93b26358099d2795c1a28185b2b288f0e20deefc8d86be4a",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0d09725d55587017795e5e86935269d9d4474d5a/mods/explorer-tab-manager.wh.cpp"
-      }
-    },
     "file-dialog-explorer-folders": {
       "details": {
         "defaultSorting": 90,
@@ -1746,6 +1716,34 @@
       "source": {
         "sha256": "ba11cec25bdfc48b0439be7d973891e648c5b57e53ff74e6bd919af81f2cec3d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
+      }
+    },
+    "liquid-glass-context-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797761158411,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797761158411,
+        "users": 0
+      },
+      "metadata": {
+        "author": "neel0012-r",
+        "compilerOptions": "-lgdi32 -lgdiplus -luser32 -lshell32 -ladvapi32 -lole32 -ld2d1 -ldwrite",
+        "description": "Replaces classic Explorer right-click menus with Liquid Glass or Frosted Glass, a smooth refracting hover pill, crisp DirectWrite text, and Windows 11 icons.",
+        "github": "https://github.com/neel0012-r",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Liquid Glass Context Menu",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8978",
+      "source": {
+        "sha256": "9b842ca085db213983e017f736d1b619037f86dd494be7dd908bd96a94a79756",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/9faacaff93e987e9ce1867f5a750850fcf5d522e/mods/liquid-glass-context-menu.wh.cpp"
       }
     },
     "logonui-user-list-tab": {

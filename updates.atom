@@ -2,12 +2,86 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-20T09:04:05.000Z</updated>
+    <updated>2026-12-20T10:00:42.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Tab Manager 1.0.1]]></title>
+        <id>https://windhawk.net/mods/explorer-tab-manager#bca72856c6867089b985c64bf169ad8f71120690</id>
+        <link href="https://windhawk.net/mods/explorer-tab-manager"/>
+        <updated>2026-12-20T10:00:42.000Z</updated>
+        <content type="html"><![CDATA[<h1>Explorer Tab Manager</h1>
+<p>Open a folder link twice and Explorer takes you back to the same tab.
+It stays where you left it. When you reopen Explorer, your active folder
+loads first and the other tabs follow in the background.</p>
+<p><img src="https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/c3df904d48b38d0e9c5fa2c78600734fb1747ed3/screenshots/tab-manager.png" alt="Tab manager showing four sample folders"></p>
+<h2>Try it</h2>
+<ol>
+<li>Press <strong>Ctrl+Shift+A</strong> to search your open tabs. Click a result to
+switch folders. The panel stays open so you can switch again.</li>
+<li>Right-click a tab in Explorer and choose <strong>Pin tab</strong> or <strong>Unpin tab</strong>.
+You can also press <strong>Ctrl+Shift+P</strong> for the current tab.</li>
+<li>Press <strong>Ctrl+Shift+Space</strong> and choose <strong>Create with current tabs</strong>.
+Name your workspace. Keep several projects open in separate windows.
+The last workspace you close comes back next time.</li>
+</ol>
+<h2>Features</h2>
+<ul>
+<li><strong>Open tabs</strong>. Search by name or path. Right-click a result to pin,
+unpin, close, open a separate window or create a desktop shortcut.</li>
+<li><strong>Workspaces</strong>. Create, rename, export and import groups of tabs.
+A new workspace starts with Home and your pins. A copy starts with
+your open tabs.</li>
+<li><strong>Recently closed</strong>. Press <strong>Ctrl+Shift+T</strong> to reopen a tab or window.
+Up to 200 entries survive restarts. Clear today, the last 7 or 30 days,
+or the entire list.</li>
+<li><strong>Recovery</strong>. Preview a saved session and add only the missing folders.
+Keep up to five recovery points and a separate emergency copy.</li>
+<li><strong>On demand</strong>. Optionally open just the active folder and your pins.
+Load other folders when you need them or retry unavailable locations.</li>
+<li><strong>Navigation</strong>. Go back within a tab, remember a selected item and
+scroll position, or press <strong>Ctrl+Alt+N</strong> to open a separate window.</li>
+<li><strong>Settings</strong>. Scroll over the tab strip to switch tabs, double-click to
+close the selected tab or use Ctrl+Tab to switch between recent tabs.
+These gestures and shortcuts are optional. You can also exclude folders
+from single-window mode.</li>
+<li><strong>Keyboard shortcuts</strong>. Change or clear individual shortcuts and reset
+them to their defaults. If another app uses a shortcut, pick a new one.</li>
+</ul>
+<h2>Settings and shortcuts</h2>
+<p>Windhawk sets the defaults for all users. Changes in Tab manager apply
+only to your Windows account and take priority over those defaults.
+Use Reset in Tab manager to go back to the Windhawk defaults.</p>
+<p>Create desktop shortcut saves a normal Windows folder shortcut. It stays
+on your desktop and opens the folder even if you remove this mod.</p>
+<h2>Compatibility</h2>
+<p>Requires Windows 11 File Explorer with native tabs and Windhawk.
+No companion app is required. Disable other session savers and window
+routers before enabling this mod, including
+<a href="https://windhawk.net/mods/explorer-tab-memory">Explorer Tab Memory Saver</a>.
+The two mods store sessions separately.</p>
+<p>On compatible x64 systems, use the Workspaces button on the left and
+the Tab manager button next to <strong>+</strong>. You can pin a background tab
+without switching to it, even if both buttons and the pin icon are hidden.
+Pinned tabs stay on the left and resist accidental closing.
+These controls require a compatible Explorer process and matching symbols.
+Native tab strip integration is disabled on builds below 26300.
+You can still use keyboard shortcuts and save pinned folders.</p>
+<p>Some links briefly show a new window. Shortcuts that only bring Explorer
+to the front may not report a destination. Windows can report a different
+tab order after you drag tabs.</p>
+<p>Sessions are stored locally per Windows account. Exported workspaces
+(<code>.etmw</code>), settings (<code>.etms</code>) and desktop shortcuts can contain readable
+paths. Only open workspaces you trust.</p>
+]]></content>
+        <author>
+            <name>Maxxwell Quinn</name>
+            <uri>https://github.com/MXXQN</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Notify Enhanced 1.1.0]]></title>
         <id>https://windhawk.net/mods/notify-enhanced#f822eb1284a1895b50dcc9b7413b75e179788a3d</id>
@@ -875,24 +949,6 @@ Preferences &gt; MISC.</li>
         <author>
             <name>Himanshu</name>
             <uri>https://github.com/devcode90</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Key to Search 1.3]]></title>
-        <id>https://windhawk.net/mods/windows-key-to-search#a549cdc3f9d5e8fb0b22938ac6a35578a1d2c158</id>
-        <link href="https://windhawk.net/mods/windows-key-to-search"/>
-        <updated>2026-12-18T18:03:49.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Keys typed right after tapping the Windows key are now delivered to Search instead of being lost.</li>
-<li>Search opens reliably with taskbar replacements such as RetroBar, and their Start button opens Start again.</li>
-<li>Tapping the Windows key with Start or the Run dialog open now opens Search instead of only closing them.</li>
-<li>Tapping again quickly while Search is closing reopens it instead of being ignored.</li>
-<li>Search opens faster and no longer depends on the taskbar Search button.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Tyler</name>
-            <uri>https://github.com/snowtyler</uri>
         </author>
     </entry>
 </feed>
