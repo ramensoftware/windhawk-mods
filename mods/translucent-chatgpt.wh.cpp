@@ -2330,24 +2330,27 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
 
   let queued = 0;
   function restoreMask(transcript) {
-    const { value, priority, applied } = masks.get(transcript);
+    const { value, priority, applied, content } = masks.get(transcript);
+    content?.removeAttribute('data-aero-paint-rect');
     if (
       transcript.style.getPropertyValue('--aero-transcript-mask') === applied &&
       !transcript.style.getPropertyPriority('--aero-transcript-mask')
     ) {
       transcript.style.setProperty('--aero-transcript-mask', value, priority);
     }
+    sizeForSidebar(null, transcript);
     transcript.removeAttribute('data-aero-fallback-mask');
     masks.delete(transcript);
   }
-  function refreshMask({ scroll, transcript }) {
+  function refreshMask({ scroll, transcript, content, composer }) {
     const viewport = scroll.getBoundingClientRect();
     const bounds = transcript.getBoundingClientRect();
     const origin = bounds.top;
     const zoom = transcript.currentCSSZoom || 1;
     const top = (viewport.top - origin) / zoom;
-    const bottom = (viewport.bottom - origin) / zoom;
-    if (!transcript.isConnected || bottom - top < 50) {
+    const edge = composer?.getBoundingClientRect().top ?? viewport.bottom;
+    const bottom = (Math.min(viewport.bottom, edge) - origin) / zoom;
+    if (!transcript.isConnected || viewport.height / zoom < 50) {
       if (masks.has(transcript)) restoreMask(transcript);
       return false;
     }
@@ -2357,29 +2360,50 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
     const band = header?.getBoundingClientRect();
     const overlaps = band && origin < band.bottom && bounds.bottom > band.top;
     const fadeStart = overlaps ? (band.top - origin) / zoom : top;
-    const fadeEnd = Math.min(overlaps ? (band.bottom - origin) / zoom : top + 24, bottom - 40);
+    // Fade into the actual editor edge. Shorten the fade as the final line
+    // comes to rest so the end of a reply remains fully readable.
+    const fade = composer
+      ? Math.max(0, Math.min(40, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop))
+      : 40;
+    const fadeEnd = Math.min(overlaps ? (band.bottom - origin) / zoom : top + 24, bottom - fade);
     const mask =
       'linear-gradient(to bottom, transparent ' +
       fadeStart +
       'px, black ' +
       fadeEnd +
       'px, black ' +
-      (bottom - 40) +
+      (bottom - fade) +
       'px, rgb(0 0 0 / 88%) ' +
-      (bottom - 18) +
+      (bottom - fade * 0.45) +
       'px, rgb(0 0 0 / 58%) ' +
-      (bottom - 8) +
+      (bottom - fade * 0.2) +
       'px, transparent ' +
       bottom +
       'px)';
     if (!masks.has(transcript)) {
-      transcript.setAttribute('data-aero-fallback-mask', '');
       masks.set(transcript, {
         value: transcript.style.getPropertyValue('--aero-transcript-mask'),
         priority: transcript.style.getPropertyPriority('--aero-transcript-mask'),
       });
     }
-    masks.get(transcript).applied = mask;
+    // Clip the input to the SVG, before the blur. Otherwise a single token
+    // far outside the viewport can repaint the full height of the thread.
+    // Leave a viewport on either side for scrolling and the blur kernel.
+    const state = masks.get(transcript);
+    if (state.content !== content) {
+      state.content?.removeAttribute('data-aero-paint-rect');
+      state.content = content;
+      transcript.setAttribute('data-aero-fallback-mask', content ? 'native' : '');
+    }
+    if (content) {
+      const y = content.getBoundingClientRect().top;
+      const start = Math.floor((viewport.top - y - viewport.height) / zoom);
+      const end = Math.ceil((viewport.bottom - y + viewport.height) / zoom);
+      const rect = start + 'px 200% ' + end + 'px -100%';
+      if (content.getAttribute('data-aero-paint-rect') !== rect)
+        content.setAttribute('data-aero-paint-rect', rect);
+    }
+    state.applied = mask;
     if (transcript.style.getPropertyValue('--aero-transcript-mask') !== mask)
       transcript.style.setProperty('--aero-transcript-mask', mask);
     return true;
@@ -2389,6 +2413,27 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
   const jumpVisibility = new window.MutationObserver((records) => {
     refreshPanels(new Set(records.map((record) => record.target)));
   });
+  // Keep the narrower wrap while the sidebar slides in or out. On close,
+  // release it when the shell drops its page sidebar, before motion ends.
+  // Only the track width changes, so native scroll anchoring can follow the rewrap.
+  function sizeForSidebar(frame, layer) {
+    const closing = frame?.matches('[data-app-shell-sidebar-open="false"][data-app-shell-page-sidebar="true"]');
+    const panel = closing || frame?.matches('[data-app-shell-sidebar-open="true"]')
+      ? frame.querySelector('.app-shell-left-panel') : null;
+    const column = panel?.firstElementChild?.firstElementChild;
+    const visible = panel?.getBoundingClientRect().width;
+    const remaining = visible && column?.style.minWidth && column.style.minWidth === column.style.width
+      ? column.getBoundingClientRect().width - visible : null;
+    const attr = 'data-aero-sidebar-width';
+    if (remaining > 0 || (closing && remaining === 0)) {
+      const width = (layer.getBoundingClientRect().width - remaining) / (layer.currentCSSZoom || 1);
+      if (width > 0) {
+        if (layer.getAttribute(attr) !== String(width)) layer.setAttribute(attr, String(width));
+        return;
+      }
+    }
+    if (layer.hasAttribute(attr)) layer.removeAttribute(attr);
+  }
   let resizeTimer = 0;
   function update() {
     clearTimeout(resizeTimer);
@@ -2482,7 +2527,8 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       visible.add(panel);
       activeGlass.add(panel);
       paired.add(panel);
-      addRegion(layer, panel);
+      // Preserve the editor's paint. No transcript remains behind it to blur.
+      if (scrollMasks.get(layer.parentElement)?.composer !== panel) addRegion(layer, panel);
     }
     // A message viewport may have a sibling composer (compact, Dot, side
     // panels) or contain its own footer (Chat and Work). Never filter the editor.
@@ -2537,12 +2583,12 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
           activePins.add(scroll);
         } else {
           // Also used by renderers without scroll timelines.
-          const context = {
-            scroll,
-            transcript,
-            footer: footer ?? panels[0],
-            glassPanel: panels[0],
-          };
+          const content = performanceTweaks && nativeFlow ? nativeFlow : null;
+          const composer = content && panels.find(p => footer?.contains(p) && p.matches(surfaceSelector));
+          const context = { scroll, transcript, content, composer };
+          // A native passage uses a separate anchor that must survive closing.
+          if (content && masks.has(layer))
+            sizeForSidebar(scroll.hasAttribute('data-thread-native-reading-passage') ? null : frame, layer);
           scrollMasks.set(scroll, context);
           if (!refreshMask(context)) continue;
           activeMasks.add(transcript);
@@ -2960,17 +3006,19 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       const width = scroll.clientWidth;
       const previous = viewportWidths.get(scroll);
       viewportWidths.set(scroll, width);
-      const stationary = glass && scroll.clientHeight && filtered.size === 1 && !scrollMasks.size &&
+      const context = scrollMasks.get(scroll);
+      const single = glass && scroll.clientHeight && filtered.size === 1 &&
         !styledMenus.size && !clippedMenus.size && !popupTargets.size;
       // Streaming can grow the pinned content without moving the glass.
       // resizePin already updated its range. Keep mixed resize batches and
       // any pending structural updates on the normal path.
-      if (stationary && previous === width && width && pinned.get(scroll)?.layer === layer &&
+      if (single && previous === width && width && pinned.get(scroll)?.layer === layer &&
           entries.every(({ target }) => target.parentElement === layer)) return;
-      // Sidebar motion resizes both fixed viewports and pinned transcripts.
+      // Sidebar motion resizes the viewport without changing its surfaces.
       // Reposition their glass before paint, then rediscover once at rest.
-      if (stationary && previous && width && previous !== width && !queued &&
-          (pinned.has(scroll) || fixedHosts.has(scroll))) {
+      if (single && previous && width && previous !== width && !queued &&
+          (pinned.has(scroll) || fixedHosts.has(scroll) || context?.content)) {
+        if (context) refreshMask(context);
         const pinState = pinned.get(scroll);
         if (!clipExpansion(scroll, pinState, glass)) {
           if (pinState?.motion) {
@@ -2993,6 +3041,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks 
       watchToastPortals();
     if (records.every(r => r.attributeName === 'data-app-shell-page-sidebar' ||
         r.attributeName === 'data-app-shell-sidebar-open')) {
+      if (performanceTweaks && scrollMasks.size) schedule();
       for (const [scroll, state] of pinned)
         if (state.motion && !expanding(scroll)) schedule();
       return;
@@ -4814,6 +4863,17 @@ function viewportStyles() {
       transform: translateY(attr(data-aero-resize-y px, 0px)) !important;
     }
 
+    /* Keep the native column in one layout. Switching between flex and grid
+       at the edges of sidebar motion rebuilds the whole transcript twice. */
+    .thread-scroll-container[data-mcp-app-scroll-host] > [data-aero-fallback-mask="native"] {
+      display: grid;
+      grid-template-columns: min(100%, attr(data-aero-sidebar-width px, 100%));
+      grid-template-rows: 1fr;
+      justify-content: center;
+    }
+    :where([data-aero-fallback-mask] > [data-aero-paint-rect]) {
+      clip-path: rect(attr(data-aero-paint-rect type(<length-percentage>+)));
+    }
     [data-aero-glass-layer]:not(#aero-viewport),
       .thread-scroll-container[data-aero-glass-viewport]:not(#aero-viewport) {
       mask-image: linear-gradient(to bottom,transparent var(--aero-transcript-header-top,0px), black
@@ -6199,8 +6259,15 @@ function styleSections() {
         background-image: none !important;
       }
 
+      /* Native scrolling moves the mask every frame. Messages never use it. */
+      @property --aero-transcript-mask {
+        syntax: "*";
+        inherits: false;
+        initial-value: none;
+      }
+
       ${glass}
-        [data-app-shell-main-surface] .thread-scroll-container > [data-aero-fallback-mask] {
+        .thread-scroll-container > [data-aero-fallback-mask] {
         mask-image: var(--aero-transcript-mask, none) !important;
       }
 
