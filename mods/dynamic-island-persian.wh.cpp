@@ -2,7 +2,7 @@
 // @id              dynamic-island-persian
 // @name            Dynamic Island Persian
 // @description     Persian & Iranian edition of Dynamic Island for Windows with Jalali calendar, live Toman Market & Crypto tickers, Focus Timer, RTL To-Do list, and full customization.
-// @version         1.2.0
+// @version         1.2.1
 // @author          ItsReZNuM
 // @github          https://github.com/ItsReZNuM
 // @homepage        https://reznum.ir
@@ -1436,7 +1436,7 @@ static constexpr ThemePalette kThemePalettes[] = {
     {L"espresso",  L"Espresso",           L"#1A1512", L"#F6EEE7", L"#B7A395", L"#2E2420"},
     {L"plum",      L"Plum",               L"#16111C", L"#F1EAF6", L"#AC9BB9", L"#281F33"},
     {L"porcelain", L"Porcelain (Light)",  L"#F5F6F8", L"#14161A", L"#5B6270", L"#D8DBE1"},
-    {L"glass",     L"Glass",              L"#161E2C", L"#FFFFFF", L"#DCE7F7", L"#FFFFFF44"},
+    {L"glass",     L"Glass",              L"#323232", L"#FFFFFF", L"#E2E6EE", L"#FFFFFF38"},
 };
 
 // Custom sits one past the last real palette. Derived, so adding a palette
@@ -4364,20 +4364,20 @@ void LoadSettings() {
     if (next.themePreset == ThemePreset::Graphite && localOpacity < 0) {
         next.pillOpacity = 0.88f;
     } else if (next.themePreset == ThemePreset::Glass) {
-        // Glass uses lighter DWM Blur behind a thin translucent wash so desktop
-        // and window colors show clearly through the frosted surface.
+        // Glass uses neutral #323232 over light DWM Blur (inspired by TranslucentStartMenu)
+        // with no colored wash so desktop and window colors shine cleanly through.
         if (next.backdropMaterial == BackdropMaterial::None) {
             next.backdropMaterial = BackdropMaterial::Blur;
         }
         const bool customTransparency = (localOpacity >= 0 || settingOpacity != 96);
         const float t = Clamp((next.pillOpacity - 0.35f) / 0.65f, 0.0f, 1.0f);
         if (Wh_GetIntSetting(L"Themes.BackdropFillOpacity") == 45) {
-            next.backdropFillAlpha = customTransparency ? (0.88f * std::pow(t, 2.7f)) : 0.09f;
+            next.backdropFillAlpha = customTransparency ? (0.92f * std::pow(t, 2.7f)) : 0.08f;
         } else if (customTransparency) {
-            next.backdropFillAlpha = Clamp(next.backdropFillAlpha * (0.25f + 1.4f * t * t), 0.01f, 0.92f);
+            next.backdropFillAlpha = Clamp(next.backdropFillAlpha * (0.20f + 1.5f * t * t), 0.01f, 0.94f);
         }
         if (Wh_GetIntSetting(L"Themes.BackdropTint") == 55) {
-            next.backdropTint = customTransparency ? Clamp(0.05f + 0.65f * t * t, 0.05f, 0.70f) : 0.18f;
+            next.backdropTint = customTransparency ? Clamp(0.05f + 0.65f * t * t, 0.05f, 0.70f) : 0.145f;
         }
     }
 
@@ -4738,11 +4738,7 @@ HWND CreateBackdropWindow(HWND owner) {
         g_classRegistered = true;
     }
     // No WS_EX_LAYERED (it would kill the accent); WS_EX_TRANSPARENT passes the mouse.
-    // Unowned (hWndParent = nullptr): In Win32, an owned popup window is strictly forced
-    // above its owner in the z-order upon owner activation. If owned by the island, calling
-    // SetForegroundWindow(island) for the right-click context menu (or Quick Lookup) would
-    // bring the backdrop window in front of the island, completely covering the island's
-    // content (text, icons, album art) with blur/acrylic. Unowned popups stay behind the island.
+    // Unowned (hWndParent = nullptr) so context menu activation keeps it behind the island.
     DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
     if (g_settings.alwaysOnTop) exStyle |= WS_EX_TOPMOST;
     HWND hwnd = CreateWindowExW(exStyle, kClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr, nullptr,
@@ -4758,7 +4754,6 @@ void HideSlot(Slot& s) {
         ShowWindow(s.hwnd, SW_HIDE);
     }
     s.visible = false;
-    // Force a fresh accent apply on the next show — DWM can drop it while hidden.
     s.accentState = -1;
 }
 
@@ -4912,9 +4907,7 @@ void Sync(HWND island, POINT origin, const D2D1_RECT_F* rects, const float* radi
     if (unchanged) {
         // Accent can still need a refresh after a settings tick that didn't move geometry.
         for (int i = 0; i < count; ++i) {
-            if (geom[i].valid && g_slots[i].hwnd) {
-                ApplyAccent(g_slots[i], state, color);
-            }
+            if (geom[i].valid && g_slots[i].hwnd) ApplyAccent(g_slots[i], state, color);
         }
         return;
     }
@@ -16593,8 +16586,8 @@ class Renderer {
             return;
         }
         static const D2D1_GRADIENT_STOP kSheenStops[3] = {
-            {0.0f,  D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.11f)},
-            {0.35f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.025f)},
+            {0.0f,  D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.07f)},
+            {0.35f, D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.015f)},
             {1.0f,  D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.0f)},
         };
         ID2D1LinearGradientBrush* brush = UseLinearGradient(
@@ -16631,11 +16624,14 @@ class Renderer {
             // An opaque fill would hide the backdrop, so cap it (and scale with user transparency).
             bg.a = std::min(bg.a, settings.backdropFillAlpha * settingsOpacity_);
         }
-        if (ID2D1SolidColorBrush* fillBrush = AcquireBrush(bg)) {
-            FillIslandShape(rect, radius, settings.w11Style, settings.notchStyle, fillBrush);
+        if (bg.a > 0.002f) {
+            if (ID2D1SolidColorBrush* fillBrush = AcquireBrush(bg)) {
+                FillIslandShape(rect, radius, settings.w11Style, settings.notchStyle, fillBrush);
+            }
         }
 
-        if (settings.materialDepth) {
+        const bool isNeutralGlass = (settings.themePreset == ThemePreset::Glass);
+        if (settings.materialDepth && !isNeutralGlass) {
             FillSurfaceDepth(rect, radius, kind == IslandKind::Media || kind == IslandKind::Idle);
 
             // Media leans on the album-art accent; other surfaces get a whisper
