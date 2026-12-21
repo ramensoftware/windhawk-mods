@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.1
+// @version         0.7.2
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -4734,14 +4734,15 @@ winrt::weak_ref<wux::FrameworkElement> g_specBar;
 winrt::weak_ref<wux::FrameworkElement> g_specNav;
 double g_specNavAdded = 0;  // bottom margin added (taken back, not reset, so
 bool g_specNavHeld = false;  // another copy's change in between survives)
-// The Now playing view's content (album art and visualization), which the
-// NavigationView doesn't hold: it fills the window behind the transport
-// controls and already keeps clear of the playback bar, so it is given just
-// the strip's height as a bottom margin.
+// The presenter of the Now playing view's content (album art and
+// visualization), which the NavigationView doesn't hold: it fills the window
+// behind the transport controls, and its content already keeps clear of the
+// playback bar, so it is given just the strip's height as a bottom margin.
+// It's there with the bar (see NowPlayingHost), the content a moment later,
+// laid out above the strip from the start.
 winrt::weak_ref<wux::FrameworkElement> g_specVis;
 double g_specVisAdded = 0;
 bool g_specVisHeld = false;
-ULONGLONG g_specVisLookedAt = 0;
 [[clang::no_destroy]] wuxc::Primitives::Popup g_specPopup{nullptr};
 [[clang::no_destroy]] wuxc::Image g_specImage{nullptr};
 [[clang::no_destroy]] wuxm::Imaging::WriteableBitmap g_specBitmap{nullptr};
@@ -4875,7 +4876,6 @@ struct Found {
     wux::FrameworkElement exitNowPlaying{nullptr};
     wux::FrameworkElement seekSlider{nullptr};  // the playback bar's seek slider
     wux::FrameworkElement nav{nullptr};         // the NavigationView (pages and pane)
-    wux::FrameworkElement visual{nullptr};      // the Now playing view's content
     std::vector<wuxc::AppBarButton> mine;       // ours, this load's or an older one's
 };
 
@@ -4899,8 +4899,6 @@ void Walk(wux::DependencyObject const& root, Found& f) {
                     if (!f.seekSlider) f.seekSlider = fe;
                 } else if (name == L"navigationBar") {
                     if (!f.nav) f.nav = fe;
-                } else if (name == L"visualization") {
-                    if (!f.visual) f.visual = fe;
                 }
             }
         }
@@ -5215,6 +5213,28 @@ wux::FrameworkElement FindBar(Found const& f, wux::FrameworkElement const& conte
     return nullptr;
 }
 
+// The presenter of the Now playing view's content: the ContentPresenter
+// beside the transport controls' own (TransportControlsPresenter, which
+// holds the bar) in the player element's LayoutRoot. It comes with the bar.
+wux::FrameworkElement NowPlayingHost(wux::FrameworkElement const& bar) {
+    wux::DependencyObject controls{nullptr};
+    for (wux::DependencyObject o = bar; o; o = wuxm::VisualTreeHelper::GetParent(o)) {
+        if (auto fe = o.try_as<wux::FrameworkElement>(); fe && fe.Name() == L"TransportControlsPresenter") {
+            controls = o;
+            break;
+        }
+    }
+    wux::DependencyObject root = controls ? wuxm::VisualTreeHelper::GetParent(controls) : nullptr;
+    if (!root) return nullptr;
+    int n = wuxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < n; i++) {
+        wux::DependencyObject c = wuxm::VisualTreeHelper::GetChild(root, i);
+        if (c == controls) continue;
+        if (auto p = c.try_as<wuxc::ContentPresenter>(); p && p.Name().empty()) return p;
+    }
+    return nullptr;
+}
+
 void TakeBack(wux::FrameworkElement const& el, double added) {
     wux::Thickness m = el.Margin();
     m.Bottom = std::max(0.0, m.Bottom - added);
@@ -5420,12 +5440,8 @@ void UiPass() {
     }
     auto bar = g_specBar.get();
     bool barOk = bar && bar.IsLoaded();
-    // The Now playing view's content can come later than the bar: look for
-    // it every 5 s while the strip shows without it.
-    ULONGLONG now = GetTickCount64();
     if (g_specVisHeld && !g_specVis.get()) g_specVisHeld = false;  // replaced: hold the new one
-    bool lookVis = spec && g_specPopup && !g_specVis.get() && now - g_specVisLookedAt >= 5000;
-    if ((want && !buttonOk) || queue || (spec && !barOk) || lookVis) {
+    if ((want && !buttonOk) || queue || (spec && !barOk)) {
         auto window = wux::Window::Current();
         auto content = window ? window.Content() : nullptr;
         if (!content) {
@@ -5458,9 +5474,16 @@ void UiPass() {
             }
             if (f.nav && !g_specNavHeld) g_specNav = winrt::make_weak(f.nav);
         }
-        if (spec) {
-            g_specVisLookedAt = now;
-            if (f.visual && !g_specVisHeld) g_specVis = winrt::make_weak(f.visual);
+    }
+    // From the bar, a few steps up and across (no search).
+    if (spec && !g_specVis.get()) {
+        if (auto nb = g_specBar.get()) {
+            if (auto host = NowPlayingHost(nb)) {
+                g_specVis = winrt::make_weak(host);
+            } else if (!(g_waitLogged & 4)) {
+                g_waitLogged |= 4;
+                Wh_Log(L"Spectrum: no presenter for the Now playing view; its album art stays put");
+            }
         }
     }
     if (spec && g_specBar.get()) {
