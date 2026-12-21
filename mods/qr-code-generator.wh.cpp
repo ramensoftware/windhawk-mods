@@ -17,6 +17,8 @@
 /*
 # QR Code Generator
 
+![Sample Screenshot](https://raw.githubusercontent.com/DeepakBalaraman/qr-code-generator/master/assets/screenshot.png)
+
 Press **Win+Shift+Q** and a small card rises from the taskbar with whatever you
 last copied already turned into a QR code. Type or paste to change the content
 and the code redraws as you type. Copy the image or save it in whatever format
@@ -3851,16 +3853,18 @@ bool FindEncoderForFormat(int format, CLSID& clsid) {
         count == 0 || size == 0) {
         return false;
     }
-    std::vector<Gdiplus::ImageCodecInfo> encoders(count);
-    if (Gdiplus::GetImageEncoders(
-            count, static_cast<UINT>(encoders.size() * sizeof(encoders[0])),
-            encoders.data()) != Gdiplus::Ok) {
+    // The size returned covers the codec structs plus the name and MIME
+    // strings GDI+ writes after them, so the buffer has to hold all of it.
+    std::vector<BYTE> buffer(size);
+    auto* encoders =
+        reinterpret_cast<Gdiplus::ImageCodecInfo*>(buffer.data());
+    if (Gdiplus::GetImageEncoders(count, size, encoders) != Gdiplus::Ok) {
         return false;
     }
     const PCWSTR mime = EncoderMimeForFormat(format);
-    for (const Gdiplus::ImageCodecInfo& encoder : encoders) {
-        if (encoder.MimeType && _wcsicmp(encoder.MimeType, mime) == 0) {
-            clsid = encoder.Clsid;
+    for (UINT i = 0; i < count; i++) {
+        if (encoders[i].MimeType && _wcsicmp(encoders[i].MimeType, mime) == 0) {
+            clsid = encoders[i].Clsid;
             return true;
         }
     }
@@ -7326,9 +7330,9 @@ LRESULT CALLBACK CardProc(HWND hwnd, UINT message, WPARAM wParam,
         return 0;
     }
     if (message == kTrayCallbackMessage) {
-        // With NOTIFYICON_VERSION_4 the shell follows a left click with mouse
-        // messages and a context-menu message, so only those are acted on to
-        // avoid toggling twice.
+        // Only the selection events open or toggle the card, and only the
+        // context-menu event shows the menu, so the mouse messages that follow
+        // a left click do not toggle it a second time.
         const UINT event = LOWORD(lParam);
         if (event == NIN_SELECT || event == NIN_KEYSELECT) {
             if (g_settings.trayClickMenu) ShowTrayMenu();
@@ -7503,163 +7507,163 @@ bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
-Wh_Log(L">");
-ExitThread(0);
+    Wh_Log(L">");
+    ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
-DWORD sessionId;
-if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-sessionId == 0) {
-return FALSE;
-}
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
 
-bool isExcluded = false;
-bool isToolModProcess = false;
-bool isCurrentToolModProcess = false;
-int argc;
-LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
-if (!argv) {
-Wh_Log(L"CommandLineToArgvW failed");
-return FALSE;
-}
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
 
-for (int i = 1; i < argc; i++) {
-if (wcscmp(argv[i], L"-service") == 0 ||
-wcscmp(argv[i], L"-service-start") == 0 ||
-wcscmp(argv[i], L"-service-stop") == 0) {
-isExcluded = true;
-break;
-}
-}
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
 
-for (int i = 1; i < argc - 1; i++) {
-if (wcscmp(argv[i], L"-tool-mod") == 0) {
-isToolModProcess = true;
-if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
-isCurrentToolModProcess = true;
-}
-break;
-}
-}
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
 
-LocalFree(argv);
+    LocalFree(argv);
 
-if (isExcluded) {
-return FALSE;
-}
+    if (isExcluded) {
+        return FALSE;
+    }
 
-if (isCurrentToolModProcess) {
-g_toolModProcessMutex =
-CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-if (!g_toolModProcessMutex) {
-Wh_Log(L"CreateMutex failed");
-ExitProcess(1);
-}
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
 
-if (GetLastError() == ERROR_ALREADY_EXISTS) {
-Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-ExitProcess(1);
-}
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
 
-if (!WhTool_ModInit()) {
-ExitProcess(1);
-}
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
 
-IMAGE_DOS_HEADER* dosHeader =
-(IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
-IMAGE_NT_HEADERS* ntHeaders =
-(IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
 
-DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
-return TRUE;
-}
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
 
-if (isToolModProcess) {
-return FALSE;
-}
+    if (isToolModProcess) {
+        return FALSE;
+    }
 
-g_isToolModProcessLauncher = true;
-return TRUE;
+    g_isToolModProcessLauncher = true;
+    return TRUE;
 }
 
 void Wh_ModAfterInit() {
-if (!g_isToolModProcessLauncher) {
-return;
-}
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
 
-WCHAR currentProcessPath[MAX_PATH];
-switch (GetModuleFileName(nullptr, currentProcessPath,
-ARRAYSIZE(currentProcessPath))) {
-case 0:
-case ARRAYSIZE(currentProcessPath):
-Wh_Log(L"GetModuleFileName failed");
-return;
-}
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
 
-WCHAR
-commandLine[MAX_PATH + 2 +
-(sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
-swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
-WH_MOD_ID);
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
 
-HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
-if (!kernelModule) {
-kernelModule = GetModuleHandle(L"kernel32.dll");
-if (!kernelModule) {
-Wh_Log(L"No kernelbase.dll/kernel32.dll");
-return;
-}
-}
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
 
-using CreateProcessInternalW_t = BOOL(WINAPI*)(
-HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
-LPSECURITY_ATTRIBUTES lpProcessAttributes,
-LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
-DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-LPSTARTUPINFOW lpStartupInfo,
-LPPROCESS_INFORMATION lpProcessInformation,
-PHANDLE hRestrictedUserToken);
-CreateProcessInternalW_t pCreateProcessInternalW =
-(CreateProcessInternalW_t)GetProcAddress(kernelModule,
-"CreateProcessInternalW");
-if (!pCreateProcessInternalW) {
-Wh_Log(L"No CreateProcessInternalW");
-return;
-}
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
 
-STARTUPINFO si{
-.cb = sizeof(STARTUPINFO),
-.dwFlags = STARTF_FORCEOFFFEEDBACK,
-};
-PROCESS_INFORMATION pi;
-if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
-nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-nullptr, nullptr, &si, &pi, nullptr)) {
-Wh_Log(L"CreateProcess failed");
-return;
-}
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
 
-CloseHandle(pi.hProcess);
-CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-if (g_isToolModProcessLauncher) {
-return;
-}
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
 
-WhTool_ModSettingsChanged();
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-if (g_isToolModProcessLauncher) {
-return;
-}
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
 
-WhTool_ModUninit();
-ExitProcess(0);
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
