@@ -2,7 +2,7 @@
 // @id              lock-screen-all-monitors
 // @name            Lock Screen All Monitors
 // @description     Wallpaper on every monitor at the lock and password screens: Windows' own, or your images or videos spanned or one per monitor, moving together with the mouse
-// @version         0.9.5
+// @version         0.9.6
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -54,8 +54,10 @@ monitor instead of cutting through black. The picture of the screen stays in
 memory for the fade only, never on disk. A secure screen saver (one that shows
 the sign-in screen when it ends) fades into the lock the same way, from its last
 frame. When you sign in, the lock media stays over the desktop until it's drawn,
-then fades out. With Parallax Wallpaper Multi-Monitor + Effects, it waits for
-that wallpaper to be drawn on every monitor.
+then fades out. With a wallpaper mod that supports it, it waits for that
+wallpaper to be drawn on every monitor. With **Fade in from the screen** off
+(it's on by default), there's no fade at the lock and no picture of the screen
+is taken.
 
 ## Windows lock picture (optional)
 
@@ -159,6 +161,9 @@ screen part off until you change a setting.
   $description: "Your own palette, one color per entry (or several in one): #RRGGBB, #RGB or rgb(r, g, b). Fire burns from the first color (its edges) to the last (its core); one color burns from a deeper shade of it to a pale one. Smoke drifts from each color to the next. Empty: the built-in colors (rainbow smoke, orange fire)"
 - passwordScreen: true
   $name: Password screen too
+- lockFade: true
+  $name: Fade in from the screen
+  $description: "At a lock, what was on every monitor fades into the lock media (a picture kept in memory for the fade only), and a secure screen saver fades in from its last frame. Off: no picture of the screen is taken, and the lock comes on as Windows brings it"
 - blur: "0"
   $name: Blur
   $description: Every monitor. Fades in with Windows' own timing
@@ -1728,6 +1733,7 @@ HANDLE OpenUserFile(const std::wstring& path, DWORD access, DWORD share, DWORD d
 CRITICAL_SECTION g_traceLock;
 bool g_traceReady = false;
 std::atomic<bool> g_debugLog{false};
+std::atomic<bool> g_lockFade{true};  // The lock fades in from the screen as it was.
 std::wstring g_logPath;  // Set once at start.
 
 void Trace(const wchar_t* format, ...) {
@@ -1775,6 +1781,7 @@ void Trace(const wchar_t* format, ...) {
 void SetUpLog(const wchar_t* name) {
     g_logPath = g_dir.empty() ? L"" : g_dir + name;
     g_debugLog = Wh_GetIntSetting(L"debugLog") != 0;
+    g_lockFade = Wh_GetIntSetting(L"lockFade") != 0;
 }
 
 // A stored value of this user's (fast user switching: one set per account).
@@ -3452,6 +3459,11 @@ constexpr double kVeilFreshMs = 400;
 constexpr double kVeilStallMs = 1500;
 // A picture is used for this long after it's taken at most.
 constexpr double kVeilKeepMs = 2000;
+// Up for this long by each part's own clock, a picture goes whatever the
+// shared value says (any program of the user's can write to it): a fade
+// started at the stall's limit is done by then, with a moment more for the
+// parts showing it a moment apart.
+constexpr double kVeilMostMs = kVeilStallMs + kVeilFadeMs + 500;
 // The helper's picture up this long and Windows never switched desktops
 // (it does ~20 ms after the lock): it fades on the desktop.
 constexpr double kVeilNoSwitchMs = 300;
@@ -3526,6 +3538,31 @@ LRESULT CALLBACK VeilProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(window, msg, wp, lp);
 }
 
+// A section of the veil's, made by the helper: for the user and SYSTEM
+// (LogonUI) only, and with nothing for a program below medium integrity (a
+// picture is the user's screen). A picture is read-only for everyone but its
+// writer, which keeps its own handle's access (OWNER RIGHTS: the user can't
+// change that either). GetLastError() as CreateFileMappingW left it.
+HANDLE CreateVeilSection(const std::wstring& name, DWORD size, bool picture) {
+    static const std::wstring user = ProcessUserSid();
+    if (user.empty())
+        return nullptr;
+    std::wstring sddl = L"D:P(A;;GA;;;SY)(A;;" + std::wstring(picture ? L"GR" : L"GA") +
+                        L";;;" + user + L")" + (picture ? L"(A;;RC;;;OW)" : L"") +
+                        L"S:(ML;;NWNR;;;ME)";
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd,
+                                                              nullptr))
+        return nullptr;
+    SECURITY_ATTRIBUTES attributes{sizeof(attributes), sd, FALSE};
+    HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, &attributes, PAGE_READWRITE, 0, size,
+                                    name.c_str());
+    DWORD error = GetLastError();
+    LocalFree(sd);
+    SetLastError(error);
+    return map;
+}
+
 // The shared index, as either side sees it.
 class VeilShare {
    public:
@@ -3533,8 +3570,7 @@ class VeilShare {
     bool Open(bool create) {
         if (index_)
             return true;
-        map_ = create ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
-                                           sizeof(VeilIndex), g_veilName.c_str())
+        map_ = create ? CreateVeilSection(g_veilName, sizeof(VeilIndex), false)
                       : OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, g_veilName.c_str());
         if (map_)
             index_ = static_cast<VeilIndex*>(
@@ -3734,6 +3770,11 @@ class Veil {
         }
         if (share_.Seq() != seq_) {
             Trace(L"The screen as it was: taken away (a newer picture)");
+            Drop();
+            return false;
+        }
+        if (ShownFor() > kVeilMostMs) {
+            Trace(L"The screen as it was: taken away (up %.0f ms, the most it stays)", ShownFor());
             Drop();
             return false;
         }
@@ -6176,9 +6217,12 @@ struct VideoPlayer {
     VideoPlayer& operator=(const VideoPlayer&) = delete;
     ~VideoPlayer() { Close(); }
 
-    // It starts to decode; that it can't be opened shows in `error`.
-    HRESULT Open(VideoDevice& device, const std::wstring& file) {
+    // It starts to decode; that it can't be opened shows in `error`. `made`
+    // is set when the next frame to show is made (the playback waits for
+    // it when the decoder's behind), and when the decoder stops.
+    HRESULT Open(VideoDevice& device, const std::wstring& file, HANDLE made) {
         path = file;
+        madeSignal_ = made;
         d3d_ = device.d3d;
         imm_ = device.imm;
         manager_ = device.manager;
@@ -6223,6 +6267,16 @@ struct VideoPlayer {
         SetEvent(room_);
         *pts = At(shown_).time;
         return true;
+    }
+
+    // After a check: ms until the next frame is due on the clock; -1 while
+    // it isn't made yet (`made` says when it is) or the clock's stopped.
+    double MsToNext() {
+        AcquireSRWLockShared(&lock_);
+        long long next = shown_ + 1;
+        double ms = running_ && next < made_ ? std::max(0.0, At(next).due - clock_) : -1;
+        ReleaseSRWLockShared(&lock_);
+        return ms;
     }
 
     // The size of the frame on show.
@@ -6355,6 +6409,7 @@ struct VideoPlayer {
         HRESULT hr = player->Decode();
         if (FAILED(hr))
             player->error = hr;
+        SetEvent(player->madeSignal_);  // The playback sees it stopped.
         if (SUCCEEDED(co))
             CoUninitialize();
         return 0;
@@ -6408,8 +6463,11 @@ struct VideoPlayer {
                     frame.length = length / 1e4;
                     end = std::max(end, time - first + length);
                     AcquireSRWLockExclusive(&lock_);
+                    bool next = made_ <= shown_ + 1;  // The one to show next: waited for.
                     ++made_;
                     ReleaseSRWLockExclusive(&lock_);
+                    if (next)
+                        SetEvent(madeSignal_);
                 }
             }
             if (SUCCEEDED(hr) && (flags & MF_SOURCE_READERF_ENDOFSTREAM)) {
@@ -6503,6 +6561,7 @@ struct VideoPlayer {
     com_ptr<ID3D11DeviceContext> imm_;
     com_ptr<IMFDXGIDeviceManager> manager_;
     HANDLE thread_ = nullptr, stop_ = nullptr, room_ = nullptr;
+    HANDLE madeSignal_ = nullptr;  // The playback's (see Open).
     // Frame n is in frames_[n % kFrames]. The decoder has made the frames
     // before made_; shown_ is on show, and the ones before it are done with.
     Frame frames_[kFrames];
@@ -6540,18 +6599,19 @@ bool DecodeVideoStill(IWICImagingFactory* wic, const std::wstring& path, Decoded
         return false;
     bool ok = false;
     double start = ClockMs();
+    HANDLE made = CreateEventW(nullptr, FALSE, FALSE, nullptr);  // Outlives the player.
     {
         VideoDevice device;
         VideoPlayer player;
         HRESULT hr = device.Create();
         if (SUCCEEDED(hr))
-            hr = player.Open(device, path);
+            hr = player.Open(device, path, made);
         bool got = false;
         LONGLONG pts = 0;
         while (SUCCEEDED(hr) && !got && ClockMs() - start < 8000) {
             hr = player.error;
             got = SUCCEEDED(hr) && player.Tick(&pts);
-            if (!got)
+            if (!got && (!made || WaitForSingleObject(made, 100) == WAIT_FAILED))
                 Sleep(4);
         }
         DWORD w = 0, h = 0;
@@ -6593,6 +6653,8 @@ bool DecodeVideoStill(IWICImagingFactory* wic, const std::wstring& path, Decoded
         if (!ok)
             Trace(L"Can't take the first frame of %s (0x%08lX)", path.c_str(), hr);
     }
+    if (made)
+        CloseHandle(made);
     MFShutdown();
     return ok;
 }
@@ -7682,6 +7744,9 @@ struct VideoState {
     HANDLE thread = nullptr, stop = nullptr;
     unsigned gen = 0;
     std::atomic<bool> displayOn{true};
+    // Set as the display's state changes: a paused playback waits for it.
+    // Made with the first playback, kept until the helper's uninit.
+    HANDLE display = nullptr;
 } g_video;
 
 // GUID_CONSOLE_DISPLAY_STATE: 0 off, 1 on, 2 dimmed.
@@ -7700,7 +7765,8 @@ double ThisThreadCpuMs() {
 
 class Playback {
    public:
-    Playback(unsigned gen, HANDLE stop) : gen_(gen), stop_(stop) {}
+    Playback(unsigned gen, HANDLE stop)
+        : gen_(gen), stop_(stop), made_(CreateEventW(nullptr, FALSE, FALSE, nullptr)) {}
 
     void Run() {
         std::vector<VideoCut> cuts = ReadVideoPlan(gen_);
@@ -7721,7 +7787,7 @@ class Playback {
                     o->player = i;
             if (o->player == players_.size()) {
                 auto player = std::make_unique<VideoPlayer>();
-                hr = player->Open(device_, cut.path);
+                hr = made_ ? player->Open(device_, cut.path, made_) : E_OUTOFMEMORY;
                 if (FAILED(hr)) {
                     Trace(L"Video: can't open %s (0x%08lX)", cut.path.c_str(), hr);
                     player->failed = true;
@@ -7756,6 +7822,8 @@ class Playback {
             o->writer.Close();
         for (auto& p : players_)
             p->Close();
+        if (made_)
+            CloseHandle(made_);  // The decoders are gone.
     }
 
    private:
@@ -7884,14 +7952,38 @@ class Playback {
                 frames_ = 0;
                 copyMs_ = 0;
             }
-            // Checked every 2 ms: frames are taken within a couple of ms of
-            // their time.
-            LARGE_INTEGER due{};
-            due.QuadPart = -20000;
-            if (timer)
+            // Until there's something to do: the next frame due on the clock
+            // (or made, when the decoder's behind; at most 30 ms, as the
+            // clock goes on 34 ms a check at most), a copy on its way back
+            // from the GPU, a frame file to try again. Paused: only those,
+            // and the display coming back.
+            double wait = playing ? 30 : -1;
+            auto upTo = [&wait](double ms) { wait = wait < 0 ? ms : std::min(wait, ms); };
+            for (auto& o : outs_) {
+                if (o->pending >= 0)
+                    upTo(2);
+                if (!o->writer.IsOpen())
+                    upTo(std::max(0.0, o->retryAt - now));
+            }
+            if (playing)
+                for (auto& p : players_)
+                    if (double next = p->failed ? -1 : p->MsToNext(); next >= 0)
+                        upTo(next);
+            HANDLE handles[] = {stop_, made_, g_video.display, timer};
+            DWORD count = g_video.display ? 3 : 2;
+            DWORD timeout = INFINITE;
+            if (wait >= 0 && timer) {
+                // To the ms, where Sleep's tick would be up to 15 ms late.
+                LARGE_INTEGER due{};
+                due.QuadPart = -std::max<LONGLONG>(1, LONGLONG(wait * 10000));
                 SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
-            HANDLE handles[] = {stop_, timer};
-            WaitForMultipleObjects(timer ? 2 : 1, handles, FALSE, timer ? 50 : 2);
+                if (count == 2)
+                    handles[2] = timer;
+                ++count;
+            } else if (wait >= 0) {
+                timeout = DWORD(std::ceil(wait));
+            }
+            WaitForMultipleObjects(count, handles, FALSE, timeout);
         }
         if (broken_)
             Trace(L"Video stopped: the GPU went away; the last frames stay");
@@ -8035,6 +8127,7 @@ class Playback {
 
     unsigned gen_;
     HANDLE stop_;
+    HANDLE made_;  // Set by the decoders (see VideoPlayer::Open).
     VideoDevice device_;
     std::vector<std::unique_ptr<VideoPlayer>> players_;
     std::vector<std::unique_ptr<VideoOut>> outs_;
@@ -8119,6 +8212,8 @@ void StartVideo(unsigned gen, bool any) {
         ReapVideo(0);
     if (!any)
         return;
+    if (!g_video.display)
+        g_video.display = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!stop)
         return;
@@ -8143,6 +8238,10 @@ struct HelperState {
     HANDLE stop = nullptr, prepWake = nullptr;
     HANDLE prepThread = nullptr, curtainThread = nullptr;
     std::atomic<HWND> controller{nullptr};
+    // Set at each switch of the input desktop (see DesktopSwitchEvent), while
+    // the controller's hook for it is on (switchHooked).
+    HANDLE desktopSwitch = nullptr;
+    std::atomic<bool> switchHooked{false};
 } g_helper;
 
 // The lock coming on (see Veil): the helper takes the picture of the screen.
@@ -8156,7 +8255,8 @@ class VeilCapture {
     // The session's lock, as the controller hears of it.
     void SetLocked(bool locked) { locked_ = locked; }
 
-    bool Start(HANDLE stop) {
+    // switched: set at each switch of the input desktop.
+    bool Start(HANDLE stop, HANDLE switched) {
         if (!share_.Open(true)) {
             Trace(L"Can't share the screen picture (%lu): the lock comes on without the fade",
                   GetLastError());
@@ -8168,6 +8268,9 @@ class VeilCapture {
         index->pid = GetCurrentProcessId();
         nextSeq_ = index->seq + 1;
         stop_ = stop;
+        switched_ = switched;
+        if (switched_)
+            SetEvent(switched_);  // A screen saver already showing: looked for at once.
         ask_ = CreateEventW(nullptr, FALSE, FALSE, (g_veilName + L"Ask").c_str());
         lockAsk_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         // A picture published or marked for the lock: OnLock's wait, and
@@ -8204,6 +8307,13 @@ class VeilCapture {
     void Stale() {
         if (stale_)
             SetEvent(stale_);
+    }
+
+    // The fade turned off or on: its devices let go (each one keeps a
+    // driver thread waking), or made again, ready for the next lock.
+    void Refit() {
+        refit_ = true;
+        Stale();
     }
 
     // The session just locked (the controller's thread): a picture taken
@@ -8260,14 +8370,17 @@ class VeilCapture {
     DWORD Run() {
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        FindOutputs();
-        HANDLE waits[] = {stop_, ask_, lockAsk_, stale_};
+        if (g_lockFade)
+            FindOutputs();
+        HANDLE waits[] = {stop_, ask_, lockAsk_, stale_, switched_};
+        const DWORD waitCount = switched_ ? 5 : 4;
         bool saverSeen = false;  // This screen saver's run: watched (or not to be).
         for (;;) {
             // A picture nobody locked for goes after 1.5 s; one for a lock
-            // after 10 s at most (its fade lets it go long before). Twice a
-            // second: a screen saver showing?
-            DWORD timeout = 500;
+            // after 10 s at most (its fade lets it go long before). A screen
+            // saver starting is told by the desktop switch; twice a second
+            // only while there's something to follow (see below).
+            DWORD timeout = INFINITE;
             bool expired = false;
             AcquireSRWLockShared(&lock_);
             LONG state = share_.State();
@@ -8279,18 +8392,24 @@ class VeilCapture {
             }
             // The screen saver's picture, and its desktop came back with no
             // lock (dismissed in Windows' grace period): not for any lock.
-            if (data_ && fromSaver_ && age > 1000 && !locked_ &&
-                _wcsicmp(InputDesktopName().c_str(), L"Default") == 0)
-                expired = true;
+            if (data_ && fromSaver_ && !locked_) {
+                timeout = std::min<DWORD>(timeout, 500);
+                if (age > 1000 && _wcsicmp(InputDesktopName().c_str(), L"Default") == 0)
+                    expired = true;
+            }
             ReleaseSRWLockShared(&lock_);
             if (expired) {
                 Release();
                 continue;
             }
-            DWORD result = WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, timeout);
+            // A screen saver showing whose windows went with no word from
+            // it (it may show new ones), or no switch hook at all.
+            if ((saverSeen && rewatch_) || PollForSaver())
+                timeout = std::min<DWORD>(timeout, 500);
+            DWORD result = WaitForMultipleObjects(waitCount, waits, FALSE, timeout);
             if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
                 break;
-            if (result == WAIT_TIMEOUT) {
+            if (result == WAIT_TIMEOUT || result == WAIT_OBJECT_0 + 4) {
                 bool saver = _wcsicmp(InputDesktopName().c_str(), L"Screen-saver") == 0;
                 // Its windows went with no word from it, and it shows new
                 // ones (it wasn't ending after all): followed again.
@@ -8298,7 +8417,7 @@ class VeilCapture {
                     saverSeen = false;
                 // Over a lock already on, only LogonUI's part can show its
                 // last frame on the way back (see Watch).
-                if (saver && !saverSeen &&
+                if (saver && !saverSeen && g_lockFade &&
                     (!locked_ || Wh_GetIntSetting(L"passwordScreen") != 0)) {
                     saverSeen = true;
                     rewatch_ = false;
@@ -8311,9 +8430,13 @@ class VeilCapture {
             }
             if (result == WAIT_OBJECT_0 + 3) {
                 outputs_.clear();
+                if (refit_.exchange(false) && g_lockFade)
+                    FindOutputs();
                 continue;
             }
             bool forLock = result == WAIT_OBJECT_0 + 2;
+            if (!g_lockFade)
+                continue;  // Turned off since it asked.
             // LogonUI starting while locked: the password screen, not a
             // lock coming on.
             if (!forLock && locked_)
@@ -8330,6 +8453,17 @@ class VeilCapture {
         outputs_.clear();
         CoUninitialize();
         return 0;
+    }
+
+    // With no hook for desktop switches (see DesktopSwitchEvent): looked for
+    // twice a second while a screen saver can bring a lock (a secure one)
+    // or come over one.
+    bool PollForSaver() const {
+        if (!g_lockFade || (switched_ && g_helper.switchHooked))
+            return false;
+        BOOL secure = FALSE;
+        return locked_ ||
+               (SystemParametersInfoW(SPI_GETSCREENSAVESECURE, 0, &secure, 0) && secure);
     }
 
     // Marks a fresh taken picture for the lock.
@@ -8953,8 +9087,7 @@ class VeilCapture {
             for (int tries = 0; tries < 4 && !map; ++tries) {
                 seq = nextSeq_++;
                 std::wstring name = g_veilName + L"." + std::to_wstring(seq);
-                map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
-                                         DWORD(total), name.c_str());
+                map = CreateVeilSection(name, DWORD(total), true);
                 if (map && GetLastError() == ERROR_ALREADY_EXISTS) {
                     CloseHandle(map);  // Someone still holds an old one by that name.
                     map = nullptr;
@@ -9145,9 +9278,11 @@ class VeilCapture {
 
     HANDLE stop_ = nullptr, ask_ = nullptr, lockAsk_ = nullptr, stale_ = nullptr;
     HANDLE published_ = nullptr, changed_ = nullptr;
+    HANDLE switched_ = nullptr;  // The helper's (see Start).
     HANDLE thread_ = nullptr;
     HANDLE coverThread_ = nullptr;  // The saver's desktop held (see CoverThread).
     bool rewatch_ = false;  // The last saver's windows went with no word from it.
+    std::atomic<bool> refit_{false};  // See Refit.
     std::vector<Output> outputs_;  // The capture thread's.
     SRWLOCK lock_ = SRWLOCK_INIT;  // The picture: data_, view_, size_, takenAt_.
     HANDLE data_ = nullptr;
@@ -9258,6 +9393,13 @@ void CALLBACK CurtainWinEvent(HWINEVENTHOOK,
     Evaluate();
 }
 
+// The input desktop switched (a screen saver starting, Windows' secure one,
+// back to the desktop): the capture thread looks (see VeilCapture::Run).
+void CALLBACK DesktopSwitchEvent(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+    if (g_helper.desktopSwitch)
+        SetEvent(g_helper.desktopSwitch);
+}
+
 // The helper only works while the session is locked: the 1 s check and the
 // window hook run from the lock to the unlock, and nothing runs in between.
 constexpr UINT_PTR kCheckTimer = 1, kFirstLookTimer = 2;
@@ -9270,7 +9412,7 @@ void EnterLocked(HWND controller, bool fromLock = false) {
     if (g_lockedMode)
         return;
     g_lockedMode = true;
-    if (fromLock && g_curtain && !g_curtain->Empty() && g_veil) {
+    if (fromLock && g_lockFade && g_curtain && !g_curtain->Empty() && g_veil) {
         if (g_curtain->Leaving())
             g_curtain->Show(false);  // Locked again while signing in: done with that.
         g_veilCapture.OnLock(30);
@@ -9359,8 +9501,11 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             if (wp == PBT_POWERSETTINGCHANGE) {
                 auto* s = reinterpret_cast<const POWERBROADCAST_SETTING*>(lp);
                 if (s && IsEqualGUID(s->PowerSetting, kDisplayState) &&
-                    s->DataLength >= sizeof(DWORD))
+                    s->DataLength >= sizeof(DWORD)) {
                     g_video.displayOn = *reinterpret_cast<const DWORD*>(s->Data) != 0;
+                    if (g_video.display)
+                        SetEvent(g_video.display);
+                }
             }
             return TRUE;
         case kManifestMessage:
@@ -9448,6 +9593,15 @@ DWORD WINAPI CurtainThread(void*) {
     // Comes with the display's state right away, then on each change.
     HPOWERNOTIFY power =
         RegisterPowerSettingNotification(controller, &kDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
+    // Each switch of the input desktop as it happens (a screen saver
+    // starting): the capture thread looks then, with no polling.
+    HWINEVENTHOOK switchHook =
+        SetWinEventHook(EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_DESKTOPSWITCH, nullptr,
+                        DesktopSwitchEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
+    g_helper.switchHooked = switchHook != nullptr;
+    if (!switchHook)
+        Trace(L"No hook for desktop switches (%lu): a screen saver's looked for twice a second",
+              GetLastError());
     MotionShare share;
     if (!share.Open(g_dir, true))
         Trace(L"Can't open the shared motion file");
@@ -9514,6 +9668,10 @@ DWORD WINAPI CurtainThread(void*) {
             break;
     }
     LeaveLocked(controller);
+    if (switchHook) {
+        g_helper.switchHooked = false;
+        UnhookWinEvent(switchHook);
+    }
     if (power)
         UnregisterPowerSettingNotification(power);
     WTSUnRegisterSessionNotification(controller);
@@ -9531,6 +9689,7 @@ BOOL HelperInit() {
     g_helper.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_prepStop = g_helper.stop;
     g_helper.prepWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_helper.desktopSwitch = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_helper.stop || !g_helper.prepWake || g_dir.empty())
         return FALSE;
     g_helper.curtainThread = CreateThread(nullptr, 0, CurtainThread, nullptr, 0, nullptr);
@@ -9538,7 +9697,7 @@ BOOL HelperInit() {
     // The lock's fade-in from the screen as it was: without it, the lock
     // comes on as before.
     g_veilCapture.SetLocked(SessionLocked());
-    g_veilCapture.Start(g_helper.stop);
+    g_veilCapture.Start(g_helper.stop, g_helper.desktopSwitch);
     return g_helper.curtainThread && g_helper.prepThread;
 }
 
@@ -9551,10 +9710,18 @@ void HelperUninit() {
             CloseHandle(thread);
         }
     g_veilCapture.Stop();
+    if (g_helper.desktopSwitch) {
+        CloseHandle(g_helper.desktopSwitch);
+        g_helper.desktopSwitch = nullptr;
+    }
     UnregisterClassW(kVeilClass, ThisModule());
     StopVideo();  // Already told at the unlock; now gone.
-    if (!ReapVideo(8000))
+    if (!ReapVideo(8000)) {
         Trace(L"The video hasn't stopped");
+    } else if (g_video.display) {
+        CloseHandle(g_video.display);
+        g_video.display = nullptr;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -9899,7 +10066,8 @@ DWORD WINAPI SignInThread(void*) {
     // A lock coming on, maybe: the helper takes its picture of the screen
     // now, before Windows switches here (it's wiped if no lock comes).
     g_logonStartedAt = ClockMs();
-    Veil::Ask();
+    if (g_lockFade)
+        Veil::Ask();
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::wstring& dir = g_dir;
     HDESK original = GetThreadDesktop(GetCurrentThreadId());
@@ -9940,13 +10108,16 @@ DWORD WINAPI SignInThread(void*) {
         stage.SetShare(&share);
         stage.SetLookShare(&look, kLookLogonUI);
         stage.SetFxShare(&fxShare);
-        if (Wh_GetIntSetting(L"passwordScreen") != 0) {
+        // No veil thread: nothing waits for a picture (see VeilOnItsWay).
+        if (Wh_GetIntSetting(L"passwordScreen") != 0 && g_lockFade) {
             stage.SetVeil(&g_signInVeil);
             g_signIn.veilThread = CreateThread(nullptr, 0, SignInVeilThread, nullptr, 0, nullptr);
         }
         SignInLoop(stage);
+        // All the way: its windows and code are this module's (it looks at
+        // the stop event on every pass).
         if (g_signIn.veilThread) {
-            WaitForSingleObject(g_signIn.veilThread, 5000);
+            WaitForSingleObject(g_signIn.veilThread, INFINITE);
             CloseHandle(g_signIn.veilThread);
             g_signIn.veilThread = nullptr;
         }
@@ -10558,10 +10729,10 @@ struct IDrawingSurfaceInteropLocal : IUnknown {
 
 // The main monitor's video, in LockApp's copy or LogonUI's picture (UI thread
 // only): the helper's newest frame goes straight into the picture's own
-// bitmap, and the extras (the effect, blur) take it from there.
+// bitmap (g_mainVideoBitmap), and the extras (the effect, blur) take it from
+// there.
 struct MainVideo {
-    wux::Media::Imaging::WriteableBitmap bitmap{nullptr};
-    uint8_t* pixels = nullptr;  // Its buffer, w x h.
+    uint8_t* pixels = nullptr;  // The bitmap's buffer, w x h.
     uint32_t w = 0, h = 0;
     unsigned gen = 0;  // Of the picture in it.
     uint64_t run = 0, seen = 0;
@@ -10573,6 +10744,10 @@ struct MainVideo {
     int logs = 0;
 };
 MainVideo g_mainVideo;
+// The picture's bitmap a frame goes into: let go on the UI thread
+// (DropMainVideo, from Unhook), never by the exit's destructors (LogonUI ends
+// at each sign-in without unloading the mod, its XAML gone by then).
+[[clang::no_destroy]] wux::Media::Imaging::WriteableBitmap g_mainVideoBitmap{nullptr};
 
 struct MainExtras {
     bool failed = false, logged = false;
@@ -11803,7 +11978,7 @@ void RestoreMainStill(const Manifest& m) {
         g_extras->pictureFile.clear();
         g_extras->blurFile.clear();
     }
-    if (!v.bitmap || !v.pixels || !v.gen)
+    if (!g_mainVideoBitmap || !v.pixels || !v.gen)
         return;
     std::wstring file = g_xamlPart.dir + L"g" + std::to_wstring(v.gen) + L"-main.png";
     bool ok = false;
@@ -11818,7 +11993,7 @@ void RestoreMainStill(const Manifest& m) {
              SUCCEEDED(converter->CopyPixels(nullptr, w * 4, w * h * 4, v.pixels));
     }
     if (ok)
-        v.bitmap.Invalidate();
+        g_mainVideoBitmap.Invalidate();
     if (v.logs++ < 8)
         Trace(L"%s", ok ? L"Video stopped; the main monitor's picture back"
                         : L"Video stopped; can't put the main monitor's picture back");
@@ -11830,7 +12005,7 @@ void DropMainVideo(const Manifest& m) {
     } catch (...) {
     }
     MainVideo& v = g_mainVideo;
-    v.bitmap = nullptr;
+    g_mainVideoBitmap = nullptr;
     v.pixels = nullptr;
     v.run = v.seen = 0;
     v.checkAt = 0;
@@ -11861,15 +12036,15 @@ void UpdateMainVideo(BackgroundHook& h, const wux::FrameworkElement& fe, double 
         v.checkAt = now + 100;
         return;
     }
-    if (bitmap != v.bitmap) {
+    if (bitmap != g_mainVideoBitmap) {
         // A new picture (a new cut, or Windows' one in its place): from it.
-        v.bitmap = bitmap;
+        g_mainVideoBitmap = bitmap;
         v.pixels = BitmapBytes(bitmap, v.w, v.h);
         v.run = v.seen = 0;
         v.shown = false;
         ++v.changes;
         if (!v.pixels) {
-            v.bitmap = nullptr;
+            g_mainVideoBitmap = nullptr;
             v.checkAt = now + 500;
             return;
         }
@@ -12894,7 +13069,11 @@ void Wh_ModAfterInit() {
 
 void Wh_ModSettingsChanged() {
     g_debugLog = Wh_GetIntSetting(L"debugLog") != 0;
+    bool fade = Wh_GetIntSetting(L"lockFade") != 0;
+    bool fadeChanged = g_lockFade.exchange(fade) != fade;
     if (g_kind == Kind::Helper) {
+        if (fadeChanged)
+            g_veilCapture.Refit();
         // A settings change gives every part a fresh start.
         for (const wchar_t* name : {L"signInFailures", L"xamlLockAppFails", L"xamlLogonUIFails"})
             Wh_SetIntValue(UserValue(name).c_str(), 0);
