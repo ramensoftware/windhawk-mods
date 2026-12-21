@@ -2,7 +2,7 @@
 // @id              explorer-smart-tabs
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
-// @version         1.3.0
+// @version         1.3.1
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -32,6 +32,12 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
 - deduplicateTabs: true
   $name: Focus existing tab instead of duplicating
   $description: If the folder is already open in a tab, switch to that tab instead of opening a new one.
+- explorerDoubleClickMode: deduplicateOnly
+  $name: Inside File Explorer double-click behavior
+  $description: Controls what happens when double-clicking folders inside an open File Explorer window.
+  $options:
+  - deduplicateOnly: Switch if already open, otherwise stay in the same tab
+  - newTab: Always open in a new tab
 - reuseHomeTab: true
   $name: Reuse open Home tab
   $description: Navigate an already-open Home tab directly instead of opening another tab.
@@ -109,6 +115,7 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
 
 struct ModSettings {
     bool deduplicateTabs = true;
+    std::wstring explorerDoubleClickMode = L"deduplicateonly";
     bool reuseHomeTab = true;
     bool shiftOpensNewWindow = true;
     std::wstring targetWindow = L"first";
@@ -235,6 +242,16 @@ static std::wstring ConvertToNavigableTarget(const std::wstring& path) {
 static void LoadSettings() {
     ModSettings s;
     s.deduplicateTabs = Wh_GetIntSetting(L"deduplicateTabs") != 0;
+
+    PCWSTR explorerMode = Wh_GetStringSetting(L"explorerDoubleClickMode");
+    if (explorerMode && *explorerMode) {
+        s.explorerDoubleClickMode = ToLower(explorerMode);
+    }
+    Wh_FreeStringSetting(explorerMode);
+    if (s.explorerDoubleClickMode != L"newtab") {
+        s.explorerDoubleClickMode = L"deduplicateonly";
+    }
+
     s.reuseHomeTab = Wh_GetIntSetting(L"reuseHomeTab") != 0;
     s.shiftOpensNewWindow = Wh_GetIntSetting(L"shiftOpensNewWindow") != 0;
 
@@ -1014,7 +1031,8 @@ static void NavigateUpOneLevel(IWebBrowser2* pBrowser, bool enableLogging) {
 static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation* pUia,
                                     const ModSettings& settings, HWND clickedRootHwnd,
                                     bool isDesktopClick, const std::wstring& rawTargetPath,
-                                    bool isMiddleClick, bool shiftHeld) {
+                                    bool isMiddleClick, bool shiftHeld,
+                                    IWebBrowser2* pClickedBrowser) {
     bool isVirtual = IsVirtualShellFolder(rawTargetPath);
     std::wstring navTarget = ConvertToNavigableTarget(rawTargetPath);
     std::wstring normalizedTarget = NormalizePath(rawTargetPath);
@@ -1079,6 +1097,16 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"Switched to existing tab for: %s", normalizedTarget.c_str());
         }
+        return;
+    }
+
+    if (!isDesktopClick && !isMiddleClick &&
+        settings.explorerDoubleClickMode == L"deduplicateonly" &&
+        pClickedBrowser) {
+        if (settings.enableLogging) {
+            Wh_Log(L"Navigating current tab in-place to: %s", navTarget.c_str());
+        }
+        NavigateBrowserTo(pClickedBrowser, navTarget);
         return;
     }
 
@@ -1245,7 +1273,7 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, bool isDe
                        rawTargetPath.c_str(), isDesktopClick ? 1 : 0, shiftHeld ? 1 : 0);
             }
             OpenFolderInTabOrWindow(pShellWindows, pUia, settings, clickedRootHwnd, isDesktopClick,
-                                    rawTargetPath, false, shiftHeld);
+                                    rawTargetPath, false, shiftHeld, pClickedBrowser);
             pUia->Release();
         }
 
@@ -1284,7 +1312,7 @@ static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT cli
                             Wh_Log(L"Middle-click target: %s (desktop=%d)", rawTargetPath.c_str(), isDesktopClick ? 1 : 0);
                         }
                         OpenFolderInTabOrWindow(pShellWindows, pUia, settings, clickedRootHwnd, isDesktopClick,
-                                                rawTargetPath, true, false);
+                                                rawTargetPath, true, false, NULL);
                     }
                 }
                 pShellWindows->Release();
