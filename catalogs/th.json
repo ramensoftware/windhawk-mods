@@ -9098,7 +9098,7 @@
         "ratingUsers": 55,
         "reviews": 0,
         "trendingSorting": 7.642227963071707,
-        "updated": 1797537714000,
+        "updated": 1797861831000,
         "users": 1869
       },
       "metadata": {
@@ -9114,7 +9114,7 @@
         ],
         "license": "GPL-3.0-or-later",
         "name": "Explorer Translucent Menus",
-        "version": "1.4.0"
+        "version": "1.4.1"
       }
     },
     "explorer-tree-click-expand": {
@@ -18064,17 +18064,17 @@
         "ratingUsers": 2,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797710508000,
+        "updated": 1797861837000,
         "users": 25
       },
       "metadata": {
         "author": "yzqb",
-        "compilerOptions": "-lshell32",
+        "compilerOptions": "-lshell32 -lgdi32",
         "description": "Automatically restores missing system tray icons when explorer.exe restarts without restarting your apps.",
         "github": "https://github.com/yzqb",
         "license": "MIT",
         "name": "Restore Tray Icons on Explorer Restart",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "retrobar-clock-flyout-fix": {
@@ -24258,7 +24258,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797598869000,
+        "updated": 1797861824000,
         "users": 92
       },
       "metadata": {
@@ -24266,14 +24266,16 @@
           "amd64"
         ],
         "author": "stephenrblake",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32",
         "description": "Adjustable glass transparency throughout the ChatGPT app",
         "github": "https://github.com/stephenrblake",
         "include": [
-          "ChatGPT.exe"
+          "ChatGPT.exe",
+          "Skydive.exe"
         ],
         "license": "MIT",
         "name": "Translucent ChatGPT",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "translucent-flyouts-controller": {

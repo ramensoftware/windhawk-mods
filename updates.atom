@@ -2,12 +2,70 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-21T13:02:01.000Z</updated>
+    <updated>2026-12-21T14:03:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.1]]></title>
+        <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#dec9d436d25e95f6f7af07b08b62f54ee8cf0dfd</id>
+        <link href="https://windhawk.net/mods/restore-tray-icons-on-explorer-restart"/>
+        <updated>2026-12-21T14:03:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Extended the post-restart <code>NIM_ADD</code> retry window from 5.5 s to 19 s (12 retries) to handle slower <code>explorer.exe</code> startups.</li>
+<li>Added post-restore verification after 3 s using <code>NIM_MODIFY</code> to catch Windows 11 XAML taskbar false-success drops and re-add missing icons automatically, bounded by a per-restart attempt budget.</li>
+<li>Preserved tracked tray icons (including serialized icon images) across mod updates/reloads within the same process using the mod's storage folder (<code>Wh_GetModStoragePath</code>), removing the need to restart tracked apps after updating the mod.</li>
+</ul>
+]]></content>
+        <author>
+            <name>yzqb</name>
+            <uri>https://github.com/yzqb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Explorer Translucent Menus 1.4.1]]></title>
+        <id>https://windhawk.net/mods/explorer-translucent-menus#2dca28e6d09e04f169776062ccdfba5fe2d265ab</id>
+        <link href="https://windhawk.net/mods/explorer-translucent-menus"/>
+        <updated>2026-12-21T14:03:51.000Z</updated>
+        <content type="html"><![CDATA[<h3>Added</h3>
+<ul>
+<li>Allow overlapping click fade animations to let multiple fades play at the same time.</li>
+<li>Tooltip horizontal extra padding and Tooltip vertical extra padding add extra DPI-scaled inner padding to modified file InfoTips and status bar Tooltips.</li>
+</ul>
+<h3>Others</h3>
+<ul>
+<li>Update screenshots in README.</li>
+</ul>
+]]></content>
+        <author>
+            <name>alkali210</name>
+            <uri>https://github.com/alkali210</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Translucent ChatGPT 1.1]]></title>
+        <id>https://windhawk.net/mods/translucent-chatgpt#f4161a3c77b1bd949a11df17a11751044d428344</id>
+        <link href="https://windhawk.net/mods/translucent-chatgpt"/>
+        <updated>2026-12-21T14:03:44.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Live settings (experimental).</strong> Save in Windhawk to update open ChatGPT windows. A suspended window may catch up when you return to it.</li>
+<li><strong>Balanced</strong> is now the default for new installs. Custom sliders now set opacity from 0% to 100%. Leave either slider at <strong>-1</strong> to keep its saved 1.0 tint.</li>
+<li>Side chats now use the same message styling and opacity as the main chat.</li>
+<li>Hover over recent chats and projects to see previews, even with tooltips disabled.</li>
+<li>The composer formatting toolbar now blurs the content behind it and respects <strong>Use opaque context menus</strong>.</li>
+<li>Notification popups now use glass by default. Turn off <strong>Use translucent notification popups</strong> to restore the original appearance and animations.</li>
+<li>Improved transparency in headers, Settings, Spaces and file previews.</li>
+<li>Reduced layout work when expanding the sidebar and improved how chats keep your reading position as replies update.</li>
+<li><strong>Skydive (experimental, off by default).</strong> Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Restart Skydive after enabling it. Turning it off stops styling new surfaces.</li>
+</ul>
+]]></content>
+        <author>
+            <name>stephenrblake</name>
+            <uri>https://github.com/stephenrblake</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7/8.1 Action Center Restorer 3.1.0]]></title>
         <id>https://windhawk.net/mods/win7-action-center-recreation#4a3487b91706f0c8523500c3b5d2b09f07a95530</id>
@@ -594,93 +652,6 @@ paths. Only open workspaces you trust.</p>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Simple Wallpaper Switcher 0.4.0]]></title>
-        <id>https://windhawk.net/mods/simple-wallpaper-switcher#3ef2a4e92dc226e6ec0e71ab9738704c18a87f31</id>
-        <link href="https://windhawk.net/mods/simple-wallpaper-switcher"/>
-        <updated>2026-12-19T21:03:08.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Expanded the wallpaper picker to six views: Panel, Strip, Sidebar, Fullscreen, Carousel, and Terminal. New layouts include Album, Projection, Film Fan, and three Mosaic layouts: Justified, Masonry, and Bento.</li>
-<li>Added animated transitions between Mosaic layouts, continuous browsing in Mosaic and Film Fan, and portrait-aware layouts for Fullscreen Thumbnails and Honeycomb.</li>
-<li>Added multiple wallpaper folders, folder exclusions, and exact or pattern-based filename exclusions. Browse and manage sources from the picker, including in Terminal.</li>
-<li>Added a tray-accessible Settings window with a shortcut recorder and a Win32 fallback.</li>
-<li>Added shortcuts for cycling picker views and layouts in both directions, with separate locks for view and layout switching. Added an in-picker shortcut reference.</li>
-<li>Expanded wallpaper transitions from 9 to 20 effects, including Card Stunt, Golden Angle, Honeycomb, Ink Bleed, and Ripple. Added a configurable Random pool and a duration override.</li>
-<li>Expanded appearance options with automatic light/dark theme switching where supported, separate picker and control materials, and an optional rounded desktop frame.</li>
-<li>Improved preview caching for large images and reduced flicker when handing off from the wallpaper animation to the desktop.</li>
-<li>Added migration for supported 0.3.0 settings and JSON configuration export. Review your preferences in the new Settings window after upgrading, especially if prompted.</li>
-<li>Updated the mod description and README with screenshots, animated demos, and upgrade instructions.</li>
-</ul>
-]]></content>
-        <author>
-            <name>HHeitlager</name>
-            <uri>https://github.com/hheitlager</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.0]]></title>
-        <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#6e8a897fbe6ba04f103375351d20eb3c32164cde</id>
-        <link href="https://windhawk.net/mods/restore-tray-icons-on-explorer-restart"/>
-        <updated>2026-12-19T20:01:48.000Z</updated>
-        <content type="html"><![CDATA[<h1>Restore Tray Icons on Explorer Restart</h1>
-<p>Automatically restores system tray icons for apps that do not handle Windows'
-<code>TaskbarCreated</code> message when <code>explorer.exe</code> restarts — without closing or
-restarting those apps.</p>
-<h2>How to use</h2>
-<ol>
-<li>Open the <strong>Advanced</strong> tab of this mod.</li>
-<li>Add the executable names of apps that lose their tray icon (e.g.
-<code>nearby_share.exe</code>) to <strong>Custom process inclusion list</strong> and click <strong>Save</strong>.
-Only add apps that actually lose their tray icon after Explorer restarts.</li>
-<li>Restart that app once so this mod can record its tray icon; after that, its
-tray icon will automatically come back whenever <code>explorer.exe</code> restarts.</li>
-</ol>
-<hr>
-<h1>资源管理器重启后恢复托盘图标</h1>
-<p>当 <code>explorer.exe</code> 重启时，自动为未监听 <code>TaskbarCreated</code> 消息的软件原地恢复消失的系统托盘图标，无需关闭或重启软件。</p>
-<h2>使用方法</h2>
-<ol>
-<li>打开本插件的 <strong>高级</strong> 选项卡。</li>
-<li>在 <strong>自定义进程包含列表</strong> 中添加会丢失托盘图标的程序名（例如 <code>nearby_share.exe</code>），点击 <strong>保存</strong>。仅添加重启资源管理器后确实会丢图标的程序即可。</li>
-<li>首次启用后重启一次该程序以记录其托盘图标，此后每次资源管理器重启都会自动恢复图标。</li>
-</ol>
-]]></content>
-        <author>
-            <name>yzqb</name>
-            <uri>https://github.com/yzqb</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Quick File Name 1.0.0]]></title>
-        <id>https://windhawk.net/mods/windhawk-quick-file-name#6578ffd1f7c7ca5cf3d8cc11374d98d16a6ecdbf</id>
-        <link href="https://windhawk.net/mods/windhawk-quick-file-name"/>
-        <updated>2026-12-19T20:01:42.000Z</updated>
-        <content type="html"><![CDATA[<h1>Quick File Name</h1>
-<p>Adds a native split button with a dice icon and preset dropdown arrow right next to the <strong>Save</strong> button in the Windows &quot;Save As&quot; dialog, preserving the original file extension.</p>
-<p><img src="https://raw.githubusercontent.com/Wapply/windhawk-quick-file-name/0852984833415c502b8368077f0f69f1587e6a5e/test.gif" alt="Quick File Name demo"></p>
-<h2>Supported Programs</h2>
-<p>By default, this mod applies to the following browsers:</p>
-<ul>
-<li>Zen Browser (<code>zen.exe</code>)</li>
-<li>Mozilla Firefox (<code>firefox.exe</code>)</li>
-<li>Google Chrome (<code>chrome.exe</code>)</li>
-<li>Microsoft Edge (<code>msedge.exe</code>)</li>
-<li>Brave (<code>brave.exe</code>)</li>
-</ul>
-<p>To enable it in other applications (such as Opera, Vivaldi, LibreWolf, Notepad, etc.), add their executable names to the <strong>Custom process inclusion list</strong> in the mod's <strong>Advanced</strong> tab in Windhawk.</p>
-<h2>Features</h2>
-<ul>
-<li><strong>Split button next to Save:</strong> Click the dice icon to generate a filename with the active preset, or click the dropdown arrow to switch presets or open the visual <strong>Preset Editor</strong>.</li>
-<li><strong>Visual horizontal block builder:</strong> Click <strong>Edit Presets...</strong> in the dropdown menu to stack compact horizontal blocks (<code>YYYY</code>, <code>MM</code>, <code>DD</code>, <code>ss</code>, <code>ID:6</code>, <code>Orig</code>, separators, etc.), drag them to reorder, resize random blocks from the <strong>Length</strong> row (or with the mouse wheel), and preview the result live.</li>
-<li><strong>Customizable button width:</strong> Adjust the width of the random split button directly from Settings.</li>
-<li><strong>Automatic mode:</strong> Enable <strong>Auto ID</strong> in Settings to automatically rename files using the active preset as soon as the &quot;Save As&quot; dialog opens.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Wapply</name>
-            <uri>https://github.com/Wapply</uri>
         </author>
     </entry>
 </feed>

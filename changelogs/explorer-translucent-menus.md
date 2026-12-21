@@ -1,3 +1,14 @@
+## 1.4.1 ([Dec 21, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2dca28e6d09e04f169776062ccdfba5fe2d265ab/mods/explorer-translucent-menus.wh.cpp))
+
+### Added
+
+- Allow overlapping click fade animations to let multiple fades play at the same time.
+- Tooltip horizontal extra padding and Tooltip vertical extra padding add extra DPI-scaled inner padding to modified file InfoTips and status bar Tooltips.
+
+### Others
+
+- Update screenshots in README.
+
 ## 1.4.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0be6894bc141a085f00b96fd17ac178ebadb6a3e/mods/explorer-translucent-menus.wh.cpp))
 
 ### Added
