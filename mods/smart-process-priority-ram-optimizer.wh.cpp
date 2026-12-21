@@ -247,7 +247,6 @@ If you find this mod useful, you can support its development and maintenance:
 #include <cmath>
 #include <cstdint>
 #include <deque>
-#include <list>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -657,230 +656,6 @@ struct FamilyIdentity {
 static std::atomic<DWORD> g_currentBoostedPid{0};
 static FamilyIdentity g_currentBoostedFamily;
 static std::vector<BoostedProcessEntry> g_boostedProcesses;
-
-// Event-driven Foreground Boost Anti-Oscillation Guard (Dry-Run mode in 1.1.3).
-// Tracks elevate/restore cycles per (rootPid, creationTime) with bounded LRU (64)
-// and asynchronous RegisterWaitForSingleObject eviction on root process exit.
-class ForegroundOscillationGuard {
-  public:
-    static constexpr size_t kMaxFamilies = 64;
-    static constexpr uint64_t kWindowMs = 30000;
-    static constexpr size_t kCycleThreshold = 3;
-
-    struct Key {
-        DWORD rootPid = 0;
-        uint64_t creationTime = 0;
-        bool operator==(const Key& o) const {
-            return rootPid == o.rootPid && creationTime == o.creationTime;
-        }
-    };
-
-    struct KeyHash {
-        size_t operator()(const Key& k) const {
-            return std::hash<uint64_t>{}(k.creationTime) ^
-                   (std::hash<DWORD>{}(k.rootPid) << 1);
-        }
-    };
-
-    struct Result {
-        bool oscillating = false;
-        bool newlyDetected = false;
-        bool suppressReboost = false;
-        size_t cyclesInWindow = 0;
-        uint64_t spanMs = 0;
-    };
-
-    struct WaitContext {
-        ForegroundOscillationGuard* self = nullptr;
-        Key key{};
-    };
-
-    Result RecordBoostCycle(DWORD rootPid, uint64_t creationTime, uint64_t nowMs) {
-        Result res{};
-        if (rootPid == 0 || creationTime == 0) {
-            return res;
-        }
-
-        Key key{rootPid, creationTime};
-        HANDLE waitToUnregister = nullptr;
-        HANDLE procToClose = nullptr;
-        WaitContext* ctxToDelete = nullptr;
-        bool needWaitRegistration = false;
-
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            auto it = m_map.find(key);
-            if (it == m_map.end()) {
-                if (m_lru.size() >= kMaxFamilies) {
-                    Key oldest = m_lru.back();
-                    m_lru.pop_back();
-                    auto itOld = m_map.find(oldest);
-                    if (itOld != m_map.end()) {
-                        waitToUnregister = itOld->second.hWait;
-                        procToClose = itOld->second.hRootProc;
-                        ctxToDelete = itOld->second.waitCtx;
-                        m_map.erase(itOld);
-                    }
-                }
-                m_lru.push_front(key);
-                Entry e{};
-                e.lruIt = m_lru.begin();
-                it = m_map.emplace(key, std::move(e)).first;
-                needWaitRegistration = true;
-            } else {
-                m_lru.splice(m_lru.begin(), m_lru, it->second.lruIt);
-                it->second.lruIt = m_lru.begin();
-            }
-
-            auto& ts = it->second.timestamps;
-            ts.push_back(nowMs);
-            while (!ts.empty() && nowMs >= ts.front() &&
-                   (nowMs - ts.front()) > kWindowMs) {
-                ts.pop_front();
-            }
-
-            res.cyclesInWindow = ts.size();
-            res.spanMs = (!ts.empty() && nowMs >= ts.front()) ? (nowMs - ts.front()) : 0;
-            if (ts.size() > kCycleThreshold) {
-                res.oscillating = true;
-                if (!it->second.detectedLogged) {
-                    it->second.detectedLogged = true;
-                    res.newlyDetected = true;
-                }
-                if (!m_dryRun) {
-                    it->second.guardActive = true;
-                }
-            }
-            res.suppressReboost = (!m_dryRun && it->second.guardActive);
-        }
-
-        // Release evicted wait handle outside mutex
-        if (waitToUnregister) {
-            UnregisterWaitEx(waitToUnregister, INVALID_HANDLE_VALUE);
-        }
-        if (procToClose) {
-            CloseHandle(procToClose);
-        }
-        delete ctxToDelete;
-
-        // Register event-driven exit notification outside mutex
-        if (needWaitRegistration) {
-            HANDLE hProc = OpenProcess(SYNCHRONIZE, FALSE, rootPid);
-            if (hProc) {
-                auto* ctx = new (std::nothrow) WaitContext{this, key};
-                HANDLE hWait = nullptr;
-                if (ctx && RegisterWaitForSingleObject(
-                               &hWait, hProc, &ForegroundOscillationGuard::OnProcessExitCallback,
-                               ctx, INFINITE, WT_EXECUTEONLYONCE)) {
-                    bool attached = false;
-                    {
-                        std::lock_guard<std::mutex> lock(m_mutex);
-                        auto it = m_map.find(key);
-                        if (it != m_map.end() && !it->second.hWait) {
-                            it->second.hRootProc = hProc;
-                            it->second.hWait = hWait;
-                            it->second.waitCtx = ctx;
-                            attached = true;
-                        }
-                    }
-                    if (!attached) {
-                        UnregisterWaitEx(hWait, INVALID_HANDLE_VALUE);
-                        CloseHandle(hProc);
-                        delete ctx;
-                    }
-                } else {
-                    CloseHandle(hProc);
-                    delete ctx;
-                }
-            }
-        }
-
-        return res;
-    }
-
-    void ResetAll() {
-        std::vector<HANDLE> waits;
-        std::vector<HANDLE> procs;
-        std::vector<WaitContext*> ctxs;
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            for (auto& [k, e] : m_map) {
-                if (e.hWait) {
-                    waits.push_back(e.hWait);
-                }
-                if (e.hRootProc) {
-                    procs.push_back(e.hRootProc);
-                }
-                if (e.waitCtx) {
-                    ctxs.push_back(e.waitCtx);
-                }
-            }
-            m_map.clear();
-            m_lru.clear();
-        }
-        for (HANDLE hWait : waits) {
-            UnregisterWaitEx(hWait, INVALID_HANDLE_VALUE);
-        }
-        for (HANDLE hProc : procs) {
-            CloseHandle(hProc);
-        }
-        for (WaitContext* ctx : ctxs) {
-            delete ctx;
-        }
-    }
-
-  private:
-    struct Entry {
-        std::deque<uint64_t> timestamps;
-        bool detectedLogged = false;
-        bool guardActive = false;
-        HANDLE hRootProc = nullptr;
-        HANDLE hWait = nullptr;
-        WaitContext* waitCtx = nullptr;
-        std::list<Key>::iterator lruIt{};
-    };
-
-    static VOID CALLBACK OnProcessExitCallback(PVOID lpParameter, BOOLEAN) {
-        auto* ctx = static_cast<WaitContext*>(lpParameter);
-        if (!ctx || !ctx->self) {
-            return;
-        }
-        ctx->self->EvictExitedRoot(ctx->key);
-    }
-
-    void EvictExitedRoot(const Key& key) {
-        HANDLE hWait = nullptr;
-        HANDLE hProc = nullptr;
-        WaitContext* ctx = nullptr;
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            auto it = m_map.find(key);
-            if (it == m_map.end()) {
-                return;
-            }
-            hWait = it->second.hWait;
-            hProc = it->second.hRootProc;
-            ctx = it->second.waitCtx;
-            m_lru.erase(it->second.lruIt);
-            m_map.erase(it);
-        }
-        // Non-blocking unregister because we are executing inside the wait callback thread
-        if (hWait) {
-            UnregisterWaitEx(hWait, nullptr);
-        }
-        if (hProc) {
-            CloseHandle(hProc);
-        }
-        delete ctx;
-    }
-
-    bool m_dryRun = true;
-    std::mutex m_mutex;
-    std::list<Key> m_lru;
-    std::unordered_map<Key, Entry, KeyHash> m_map;
-};
-
-static ForegroundOscillationGuard g_oscillationGuard;
 
 static std::atomic<ULONGLONG> g_lastFocusChangeTick{0};
 
@@ -1492,6 +1267,9 @@ struct CpuSample {
     std::chrono::steady_clock::time_point sampleTime{};
 };
 static std::unordered_map<DWORD, CpuSample> g_cpuSamples;
+static std::unordered_map<DWORD, CpuSample> g_browserTabCpuSamples;
+static std::atomic<int> g_consecutiveEmptyCleanupPasses{0};
+static std::atomic<int> g_lastCleanupFreePctX10{1000};
 
 // AI Workload Tracking (Inference Activity Timestamps & Dynamic Classification)
 enum class AiClassification : uint8_t {
@@ -2816,12 +2594,65 @@ class WasapiAudioMonitor {
         return m_started.load(std::memory_order_acquire);
     }
 
-    std::unordered_set<DWORD> GetActiveAudiblePids() {
+    void ProcessPendingEvents() {
+        if (!m_started.load(std::memory_order_acquire)) {
+            return;
+        }
         if (m_needsRescan.exchange(false, std::memory_order_acq_rel)) {
             RescanAllEndpoints();
+            return;
         }
 
-        // Snapshot active, non-muted sessions under lock, then verify peak outside lock
+        // 1. Drain sessions queued by OnSessionCreated (all COM registration runs on worker thread)
+        std::vector<IAudioSessionControl*> pending;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            pending.swap(m_pendingAttach);
+        }
+        for (IAudioSessionControl* pCtrl : pending) {
+            if (pCtrl) {
+                if (m_started.load(std::memory_order_acquire)) {
+                    AttachSession(pCtrl);
+                }
+                pCtrl->Release();
+            }
+        }
+
+        // 2. Drain sessions marked expired/disconnected by callbacks (all Unregister/Release on worker)
+        if (m_hasExpired.exchange(false, std::memory_order_acq_rel)) {
+            std::vector<TrackedSession> expiredSessions;
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                for (auto it = m_sessions.begin(); it != m_sessions.end();) {
+                    if (it->expired) {
+                        expiredSessions.push_back(*it);
+                        it = m_sessions.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+            }
+            for (auto& s : expiredSessions) {
+                if (s.pControl && s.pEvents) {
+                    s.pControl->UnregisterAudioSessionNotification(s.pEvents);
+                }
+                if (s.pEvents) {
+                    s.pEvents->Release();
+                }
+                if (s.pMeter) {
+                    s.pMeter->Release();
+                }
+                if (s.pControl) {
+                    s.pControl->Release();
+                }
+            }
+        }
+    }
+
+    std::unordered_set<DWORD> GetActiveAudiblePids() {
+        ProcessPendingEvents();
+
+        // Snapshot active, non-muted, non-expired sessions under lock, then verify peak outside lock
         struct Candidate {
             DWORD pid = 0;
             IAudioMeterInformation* pMeter = nullptr;
@@ -2831,7 +2662,7 @@ class WasapiAudioMonitor {
             std::lock_guard<std::mutex> lock(m_mutex);
             candidates.reserve(m_sessions.size());
             for (const auto& s : m_sessions) {
-                if (s.active && !s.muted && s.volume > 0.0001f && s.pid != 0) {
+                if (!s.expired && s.active && !s.muted && s.volume > 0.0001f && s.pid != 0) {
                     if (s.pMeter) {
                         s.pMeter->AddRef();
                     }
@@ -2867,6 +2698,7 @@ class WasapiAudioMonitor {
         bool active = false;
         bool muted = false;
         float volume = 1.0f;
+        bool expired = false;
     };
 
     struct TrackedManager {
@@ -2969,8 +2801,10 @@ class WasapiAudioMonitor {
         }
 
         HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl* NewSession) override {
+            // Microsoft WASAPI contract: never call RegisterAudioSessionNotification or final
+            // Release inside OnSessionCreated. Queue for the MTA worker thread instead.
             if (m_owner && NewSession) {
-                m_owner->AttachSession(NewSession);
+                m_owner->QueuePendingSession(NewSession);
             }
             return S_OK;
         }
@@ -3040,10 +2874,42 @@ class WasapiAudioMonitor {
         WasapiAudioMonitor* m_owner = nullptr;
     };
 
+    void WakeWorkerRateLimited() {
+        ULONGLONG now = GetTickCount64();
+        ULONGLONG prev = m_lastWakeTick.load(std::memory_order_relaxed);
+        if (now >= prev && (now - prev) < 1000) {
+            return;
+        }
+        if (m_lastWakeTick.compare_exchange_strong(prev, now, std::memory_order_acq_rel)) {
+            if (g_wakeEvent) {
+                SetEvent(g_wakeEvent);
+            }
+        }
+    }
+
     void MarkNeedsRescan() {
         m_needsRescan.store(true, std::memory_order_release);
-        if (g_wakeEvent) {
-            SetEvent(g_wakeEvent);
+        WakeWorkerRateLimited();
+    }
+
+    void QueuePendingSession(IAudioSessionControl* pSessionControl) {
+        if (!pSessionControl || !m_started.load(std::memory_order_acquire)) {
+            return;
+        }
+        pSessionControl->AddRef();
+        bool queued = false;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (m_started.load(std::memory_order_acquire) && m_pendingAttach.size() < 256) {
+                m_pendingAttach.push_back(pSessionControl);
+                queued = true;
+            }
+        }
+        if (queued) {
+            WakeWorkerRateLimited();
+        } else {
+            // Only releases our own AddRef from two lines above (not the caller's final reference)
+            pSessionControl->Release();
         }
     }
 
@@ -3119,7 +2985,7 @@ class WasapiAudioMonitor {
             }
             if (!duplicate && m_started.load(std::memory_order_acquire)) {
                 m_sessions.push_back({pSessionControl, pMeter, listener, pid,
-                                      state == AudioSessionStateActive, muted, volume});
+                                      state == AudioSessionStateActive, muted, volume, false});
                 inserted = true;
             }
         }
@@ -3133,15 +2999,11 @@ class WasapiAudioMonitor {
             pSessionControl->Release();
             return;
         }
-
-        if (state == AudioSessionStateActive && !muted && volume > 0.0001f && g_wakeEvent) {
-            SetEvent(g_wakeEvent);
-        }
     }
 
     void OnSessionStateChanged(IAudioSessionControl* key, AudioSessionState newState) {
         if (newState == AudioSessionStateExpired) {
-            DetachSession(key);
+            MarkSessionExpired(key);
             return;
         }
         bool wake = false;
@@ -3158,8 +3020,8 @@ class WasapiAudioMonitor {
                 }
             }
         }
-        if (wake && g_wakeEvent) {
-            SetEvent(g_wakeEvent);
+        if (wake) {
+            WakeWorkerRateLimited();
         }
     }
 
@@ -3180,52 +3042,49 @@ class WasapiAudioMonitor {
                 }
             }
         }
-        if (wake && g_wakeEvent) {
-            SetEvent(g_wakeEvent);
+        if (wake) {
+            WakeWorkerRateLimited();
         }
     }
 
     void OnSessionDisconnected(IAudioSessionControl* key) {
-        DetachSession(key);
+        MarkSessionExpired(key);
     }
 
-    void DetachSession(IAudioSessionControl* key) {
-        TrackedSession removed{};
-        bool found = false;
+    void MarkSessionExpired(IAudioSessionControl* key) {
+        // Microsoft WASAPI contract: never call UnregisterAudioSessionNotification or final
+        // Release inside IAudioSessionEvents callbacks. Mark expired for worker cleanup.
+        bool marked = false;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
-            for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
-                if (it->pControl == key) {
-                    removed = *it;
-                    m_sessions.erase(it);
-                    found = true;
+            for (auto& s : m_sessions) {
+                if (s.pControl == key) {
+                    s.expired = true;
+                    s.active = false;
+                    marked = true;
                     break;
                 }
             }
         }
-        if (found) {
-            if (removed.pControl && removed.pEvents) {
-                removed.pControl->UnregisterAudioSessionNotification(removed.pEvents);
-            }
-            if (removed.pEvents) {
-                removed.pEvents->Release();
-            }
-            if (removed.pMeter) {
-                removed.pMeter->Release();
-            }
-            if (removed.pControl) {
-                removed.pControl->Release();
-            }
+        if (marked) {
+            m_hasExpired.store(true, std::memory_order_release);
         }
     }
 
     void ClearAllSubscriptions() {
+        std::vector<IAudioSessionControl*> pending;
         std::vector<TrackedSession> sessions;
         std::vector<TrackedManager> managers;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
+            pending.swap(m_pendingAttach);
             sessions.swap(m_sessions);
             managers.swap(m_managers);
+        }
+        for (IAudioSessionControl* pCtrl : pending) {
+            if (pCtrl) {
+                pCtrl->Release();
+            }
         }
         for (auto& s : sessions) {
             if (s.pControl && s.pEvents) {
@@ -3336,11 +3195,14 @@ class WasapiAudioMonitor {
 
     std::atomic<bool> m_started{false};
     std::atomic<bool> m_needsRescan{false};
+    std::atomic<bool> m_hasExpired{false};
+    std::atomic<ULONGLONG> m_lastWakeTick{0};
     std::mutex m_mutex;
     IMMDeviceEnumerator* m_pEnumerator = nullptr;
     DeviceNotificationClient* m_pDeviceClient = nullptr;
     std::vector<TrackedManager> m_managers;
     std::vector<TrackedSession> m_sessions;
+    std::vector<IAudioSessionControl*> m_pendingAttach;
 };
 
 static WasapiAudioMonitor g_wasapiAudioMonitor;
@@ -4051,18 +3913,6 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                 } else {
                     ++it;
                 }
-            }
-        }
-
-        // Event-driven Anti-Oscillation check (Dry-Run mode in 1.1.3)
-        if (!isFamilyContinuation && !isShellOrLauncher && newFamily.IsValid()) {
-            auto oscRes = g_oscillationGuard.RecordBoostCycle(
-                newFamily.rootPid, newFamily.creationTime, GetTickCount64());
-            if (oscRes.newlyDetected) {
-                Wh_Log(L"[ProBalance] Oscillation detected (dry-run): %s (root PID %u, %zu cycles in %llu ms)",
-                       newFamily.rootName.c_str(), newFamily.rootPid,
-                       oscRes.cyclesInWindow,
-                       static_cast<unsigned long long>(oscRes.spanMs));
             }
         }
 
@@ -5014,7 +4864,8 @@ static bool IsVoluntaryComputeTask(
     const ModSettings& settings,
     DWORD coreCount,
     const std::unordered_map<DWORD, std::wstring>* procNames = nullptr,
-    bool isDormantRenderer = false) {
+    bool isDormantRenderer = false,
+    double freeRamPercent = 100.0) {
     // DirectStorage & Game Sanctuary full tree immunity
     DWORD gameSanctuaryPid = GetLiveGameSanctuaryPid();
     if (gameSanctuaryPid != 0) {
@@ -5095,9 +4946,12 @@ static bool IsVoluntaryComputeTask(
                 }
             }
 
-            auto itWin = windowStates.find(parentPid);
-            if (itWin != windowStates.end() && itWin->second.hasVisibleWindow && !itWin->second.isMinimized) {
-                return true;
+            if (freeRamPercent > 20.0) {
+                auto itWin = windowStates.find(parentPid);
+                if (itWin != windowStates.end() && itWin->second.hasVisibleWindow &&
+                    !itWin->second.isMinimized) {
+                    return true;
+                }
             }
 
             {
@@ -5375,7 +5229,8 @@ struct SystemActionArbiter {
         const std::unordered_map<DWORD, DWORD>* parentOf = nullptr,
         const std::unordered_map<DWORD, WindowState>* windowStates =
             nullptr,
-        bool isDormantRenderer = false) const {
+        bool isDormantRenderer = false,
+        double freeRamPercent = 100.0) const {
         uint64_t ageSec = GetProcessAgeSeconds(hProcess);
         if (ageSec < static_cast<uint64_t>(settings.processStartupGraceSeconds)) {
             return {false, VetoReason::StartupGracePeriod,
@@ -5419,7 +5274,7 @@ struct SystemActionArbiter {
                 if (IsVoluntaryComputeTask(pid, hProcess, threadCount, cpuPercent,
                                            false, *parentOf, *windowStates,
                                            settings, hw.coreCount, procNames,
-                                           isDormantRenderer)) {
+                                           isDormantRenderer, freeRamPercent)) {
                     return {false, VetoReason::VoluntaryCompute,
                             L"Protected Compute / Shader / GPU Staging Workload"};
                 }
@@ -6177,7 +6032,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                DWORD threadCount = 0,
                double cpuPercent = 0.0,
                bool capOnly = false,
-               bool isDormantRenderer = false) {
+               bool isDormantRenderer = false,
+               double freeRamPercent = 100.0) {
     TrimAttemptResult result;
     const ModSettings& settings = arbiter.settings;
     auto now = arbiter.now;
@@ -6243,7 +6099,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
     }
     auto postCheck = arbiter.EvaluatePostOpen(
         pid, hProc, ActionType::TrimWorkingSet, ioAct, false, threadCount, cpuPercent, parentOf,
-        windowStates, isDormantRenderer);
+        windowStates, isDormantRenderer, freeRamPercent);
     if (!postCheck.isAllowed) {
         CloseHandle(hProc);
         return result;
@@ -6271,8 +6127,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
 
         if (wsMb >= settings.minProcessMemoryToTrimMb) {
             if (!forceHardTrim) {
-                int cooldownSec =
-                    emergency ? 45 : GetProcessTrimBackoffCooldownSec(pid, origCreationTime);
+                int backoffSec = GetProcessTrimBackoffCooldownSec(pid, origCreationTime);
+                int cooldownSec = emergency ? (std::max)(45, backoffSec) : backoffSec;
                 auto itTrim = g_processLastTrimmed.find(pid);
                 if (itTrim != g_processLastTrimmed.end()) {
                     auto diffSec = std::chrono::duration_cast<std::chrono::seconds>(
@@ -6655,7 +6511,7 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
         TrimAttemptResult attempt =
             TryTrimProcess(pid, name, arbiter, &windowStates, emergency,
                            forceHardTrim, &parentOf, threads, cpu, false,
-                           isDormantRenderer);
+                           isDormantRenderer, freeRamPercent);
         if (attempt.trimmed) {
             stats.processesTrimmed++;
             if (attempt.isSoftTrim) {
@@ -6834,7 +6690,7 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
                 continue;
             }
 
-            double cpuPercent = SampleCpuPercent(pid, hProc);
+            double cpuPercent = SampleCpuPercent(pid, hProc, g_browserTabCpuSamples);
             double procAgeSec = GetProcessAgeSeconds(hProc);
             CloseHandle(hProc);
 
@@ -6897,6 +6753,7 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
         PruneDeadPids(g_rendererLastActiveTime, alivePids);
     }
     PruneDeadPids(g_processLastTrimmed, alivePids);
+    PruneDeadPids(g_browserTabCpuSamples, alivePids);
     PruneAccessDeniedImmunity(alivePids);
     PruneClassifyCache(alivePids);
     PruneIdentityCache(alivePids);
@@ -6964,8 +6821,20 @@ static void PerformMemoryCleanup(const wchar_t* triggerReason,
             return;
         }
 
-        // Record available physical RAM for post-clean growth hysteresis checks
+        // Record available physical RAM and update adaptive empty-pass backoff
         g_lastCleanAvailPhys.store(memAfter.ullAvailPhys, std::memory_order_relaxed);
+        double freeAfterPct =
+            (static_cast<double>(memAfter.ullAvailPhys) / memAfter.ullTotalPhys) * 100.0;
+        g_lastCleanupFreePctX10.store(static_cast<int>(freeAfterPct * 10.0),
+                                      std::memory_order_relaxed);
+        if (trimStats.processesTrimmed > 0) {
+            g_consecutiveEmptyCleanupPasses.store(0, std::memory_order_relaxed);
+        } else {
+            int curEmpty = g_consecutiveEmptyCleanupPasses.load(std::memory_order_relaxed);
+            if (curEmpty < 10) {
+                g_consecutiveEmptyCleanupPasses.store(curEmpty + 1, std::memory_order_relaxed);
+            }
+        }
 
         DWORDLONG freedTotalBytes = trimStats.bytesReclaimed;
 
@@ -7241,7 +7110,6 @@ static DWORD WINAPI HookThreadProc(LPVOID) {
 
 static void MemoryOptimizerWorker() {
     HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    g_wasapiAudioMonitor.Start();
 
     Wh_Log(L"Memory & Priority Optimizer engine started.");
 
@@ -7258,6 +7126,15 @@ static void MemoryOptimizerWorker() {
             ModSettings settings = GetSettingsSnapshot();
 
             try {
+                if (settings.enableAudioShielding) {
+                    if (!g_wasapiAudioMonitor.IsRunning()) {
+                        g_wasapiAudioMonitor.Start();
+                    } else {
+                        g_wasapiAudioMonitor.ProcessPendingEvents();
+                    }
+                } else if (g_wasapiAudioMonitor.IsRunning()) {
+                    g_wasapiAudioMonitor.Stop();
+                }
                 if (g_systemSuspended.load()) {
                     DWORD waitRes = WaitForSingleObject(g_stopEvent, 1000);
                     if (waitRes == WAIT_OBJECT_0) {
@@ -7283,6 +7160,7 @@ static void MemoryOptimizerWorker() {
 
                 if (g_resetSamplesRequested.exchange(false, std::memory_order_acq_rel)) {
                     g_cpuSamples.clear();
+                    g_browserTabCpuSamples.clear();
                     g_lastCalmSampleTime.clear();
                     g_singleCoreSatHits.clear();
                     g_ioSamples.clear();
@@ -7379,8 +7257,20 @@ static void MemoryOptimizerWorker() {
                             std::chrono::duration_cast<std::chrono::seconds>(
                                 now - g_lastTriggerCleanTime)
                                 .count();
+                        int emptyPasses =
+                            g_consecutiveEmptyCleanupPasses.load(std::memory_order_relaxed);
+                        int lastFreeX10 =
+                            g_lastCleanupFreePctX10.load(std::memory_order_relaxed);
+                        int curFreeX10 = static_cast<int>(freePercent * 10.0);
+                        if (lastFreeX10 - curFreeX10 >= 20) {
+                            emptyPasses = 0; // Free RAM dropped by >= 2.0%: react immediately
+                            g_consecutiveEmptyCleanupPasses.store(0, std::memory_order_relaxed);
+                        }
+                        int adaptiveCooldownSec = (emptyPasses <= 0)
+                                                      ? kTriggerCooldownSec
+                                                      : ((emptyPasses == 1) ? 30 : 60);
                         bool triggerCooldownElapsed =
-                            elapsedSinceTrigger >= kTriggerCooldownSec;
+                            elapsedSinceTrigger >= adaptiveCooldownSec;
 
                         SystemHardwareProfile hw = GetHardwareProfile();
                         double effectiveFreeRamThreshold = GetEffectiveRamThreshold(
@@ -7832,8 +7722,6 @@ void WhTool_ModSettingsChanged() {
 
     LogSettingsTransitions(oldSettings, newSettings);
 
-    g_oscillationGuard.ResetAll();
-
     // If foreground boost was disabled, restore boosted process immediately.
     // Note: Background throttling restoration is handled safely by the worker
     // thread upon waking to avoid cross-thread data races on throttled processes.
@@ -7905,11 +7793,9 @@ void WhTool_ModUninit() {
         g_powerWakeEvent = nullptr;
     }
 
-    g_wasapiAudioMonitor.Stop();
-    g_oscillationGuard.ResetAll();
-
     RestoreAllThrottledProcesses();
     RestoreAllSoftTrimmedProcesses();
+    g_browserTabCpuSamples.clear();
     g_audioPidLastActive.clear();
     g_audioPidsCache.clear();
     g_audioWorkerSamples.clear();
