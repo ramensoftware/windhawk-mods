@@ -110,7 +110,10 @@ any network connections**.
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-W#warnings"
 #include <winsock2.h>
+#pragma clang diagnostic pop
 #include <ws2tcpip.h>
 #include <iptypes.h>
 #include <iphlpapi.h>
