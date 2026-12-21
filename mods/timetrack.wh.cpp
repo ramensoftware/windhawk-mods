@@ -8,7 +8,7 @@
 // @homepage        https://github.com/Dev-StudioCode/TimeTrack
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -lole32 -lpsapi -lshell32 -lshlwapi -luser32 -lwtsapi32
+// @compilerOptions -ladvapi32 -lgdi32 -lole32 -lshell32 -lshlwapi -luser32 -lwtsapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -23,9 +23,10 @@ and strictly local JSON storage.
 ### Features
 * **Active Screen Time:** Measures genuine foreground screen time per
   application.
-* **Smart Inactivity & Lock Detection:** Automatically pauses tracking when you
-  step away from keyboard and mouse, lock your workstation (`Win + L`), or
-  switch to a secure desktop.
+* **Smart Inactivity, Lock & Shutdown Detection:** Automatically pauses tracking
+  when you step away from keyboard and mouse, lock your workstation (`Win + L`),
+  or switch to a secure desktop, and flushes stats on sleep, lock, and
+  sign-out/shutdown.
 * **Per-App Duration & Focus Counts:** Records active duration and window focus
   switch counts for every executable.
 * **Modern App Resolution:** Resolves Windows 10/11 UWP apps hosted inside
@@ -33,21 +34,27 @@ and strictly local JSON storage.
 * **System Tray Integration:** Displays a custom tray icon with live daily
   totals on hover and a right-click menu with your top 5 applications, quick
   data folder access, and confirmation-guarded daily reset.
-* **Atomic Local Storage:** Saves daily metrics to human-readable JSON files
-  with automatic midnight rollover into `history/YYYY-MM-DD.json`.
+* **Per-User Local Storage:** Saves daily metrics per Windows account (isolated
+  by user SID with a protected DACL) inside Windhawk's mod storage folder, with
+  automatic midnight rollover into `history/YYYY-MM-DD.json`.
 * **Zero Telemetry & Low Overhead:** Operates 100% offline with minimal memory
   usage and negligible CPU impact.
 
-### Settings & Storage
+### Settings & Notes
 * **Inactivity timeout (seconds):** Seconds without mouse or keyboard input
-  before screen time pauses (default: `120`, range `5`-`86400`).
+  before screen time pauses (default: `120`, range `5`-`86400`). Note that the
+  final timeout interval before becoming idle is counted, and passive viewing
+  without input stops counting once the timeout is reached (raise this setting
+  if you watch long videos without input).
 * **Auto-save interval (seconds):** Frequency to flush updated daily metrics to
   disk (default: `30`, range `5`-`3600`).
 * **Show system tray icon:** Toggle whether the TimeTrack icon is shown in the
   notification area.
 
-Daily logs (`timetrack_today.json` and `history/YYYY-MM-DD.json`) are stored in
-Windhawk's mod storage folder (or `%LocalAppData%\TimeTrack` as fallback).
+Daily logs (`timetrack_today.json` and `history/YYYY-MM-DD.json`) are stored per
+user inside Windhawk's mod storage folder so multiple Windows accounts stay
+private and separate, and Windhawk cleans up the storage when the mod is
+uninstalled.
 
 ---
 
@@ -71,15 +78,13 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 
 // clang-format off
 #include <windows.h>
-#include <psapi.h>
+#include <sddl.h>
 #include <shellapi.h>
-#include <shlobj.h>
 #include <shlwapi.h>
 #include <strsafe.h>
 #include <wtsapi32.h>
 // clang-format on
 
-#include <windhawk_utils.h>
 #if __has_include(<windhawk_tool_mod.h>)
 #include <windhawk_tool_mod.h>
 #endif
@@ -91,7 +96,6 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 #include <cstdlib>
 #include <cwchar>
 #include <cwctype>
-#include <mutex>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -137,24 +141,22 @@ struct DailyStats {
 };
 
 // ---------------------------------------------------------------------------
-// Module State
+// Module State (worker-thread owned except g_trayHwndAtomic)
 // ---------------------------------------------------------------------------
 ModSettings g_settings;
-std::mutex g_settingsMutex;
-
 DailyStats g_dailyStats;
 std::wstring g_currentActiveAppKey;
 std::wstring g_currentActiveAppDisplay;
-std::mutex g_statsMutex;
 
-std::atomic<bool> g_isUserIdle{false};
-std::atomic<bool> g_isSessionLocked{false};
-std::atomic<bool> g_isSystemSuspended{false};
-std::atomic<bool> g_statsDirty{false};
+bool g_isUserIdle = false;
+bool g_isSessionLocked = false;
+bool g_isSystemSuspended = false;
+bool g_statsDirty = false;
+bool g_storageReady = false;
 
-WCHAR g_storageDirectory[MAX_PATH] = {};
-WCHAR g_todayJsonPath[MAX_PATH] = {};
-WCHAR g_historyDirectory[MAX_PATH] = {};
+std::wstring g_storageDirectory;
+std::wstring g_todayJsonPath;
+std::wstring g_historyDirectory;
 
 HANDLE g_stopEvent = nullptr;
 HANDLE g_settingsChangedEvent = nullptr;
@@ -169,6 +171,7 @@ bool g_trayIconAdded = false;
 bool g_wtsRegistered = false;
 bool g_wndClassRegistered = false;
 UINT g_msgTaskbarCreated = 0;
+std::wstring g_lastTrayTip;
 
 // ---------------------------------------------------------------------------
 // String & Time Utilities
@@ -392,33 +395,111 @@ bool ParseUintFieldInRange(const std::wstring& json,
 }
 
 // ---------------------------------------------------------------------------
-// Storage Management & Persistence
+// Per-User Storage Management & Persistence
 // ---------------------------------------------------------------------------
-void InitializeStoragePaths() {
-    WCHAR basePath[MAX_PATH] = {};
+std::wstring CurrentUserSid() {
+    std::wstring result;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        Wh_Log(L"OpenProcessToken failed, error %lu", GetLastError());
+        return result;
+    }
 
-    size_t chars = Wh_GetModStoragePath(basePath, ARRAYSIZE(basePath));
-    if (chars == 0 || basePath[0] == L'\0') {
-        WCHAR localAppData[MAX_PATH] = {};
-        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0,
-                                       localAppData))) {
-            PathCombineW(basePath, localAppData, L"TimeTrack");
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    if (size > 0) {
+        std::vector<BYTE> buf(size);
+        if (GetTokenInformation(token, TokenUser, buf.data(), size, &size)) {
+            LPWSTR sid = nullptr;
+            const auto* tokenUser =
+                reinterpret_cast<const TOKEN_USER*>(buf.data());
+            if (ConvertSidToStringSidW(tokenUser->User.Sid, &sid)) {
+                result = sid;
+                LocalFree(sid);
+            } else {
+                Wh_Log(L"ConvertSidToStringSidW failed, error %lu",
+                       GetLastError());
+            }
         } else {
-            StringCchCopyW(basePath, ARRAYSIZE(basePath), L"C:\\TimeTrack");
+            Wh_Log(L"GetTokenInformation failed, error %lu", GetLastError());
         }
     }
 
-    StringCchCopyW(g_storageDirectory, ARRAYSIZE(g_storageDirectory), basePath);
-    SHCreateDirectoryExW(nullptr, g_storageDirectory, nullptr);
+    CloseHandle(token);
+    return result;
+}
 
-    PathCombineW(g_todayJsonPath, g_storageDirectory, L"timetrack_today.json");
-    PathCombineW(g_historyDirectory, g_storageDirectory, L"history");
-    SHCreateDirectoryExW(nullptr, g_historyDirectory, nullptr);
+bool EnsureDirectory(const std::wstring& dir, PCWSTR sddl = nullptr) {
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, FALSE};
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (sddl && ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                    sddl, SDDL_REVISION_1, &sd, nullptr)) {
+        sa.lpSecurityDescriptor = sd;
+    } else if (sddl) {
+        Wh_Log(L"Couldn't build folder permissions (error %lu); using default",
+               GetLastError());
+    }
+
+    bool ok = CreateDirectoryW(dir.c_str(), sd ? &sa : nullptr) != FALSE ||
+              GetLastError() == ERROR_ALREADY_EXISTS;
+    if (!ok) {
+        Wh_Log(L"CreateDirectoryW(%s) failed, error %lu", dir.c_str(),
+               GetLastError());
+    }
+    if (sd) {
+        LocalFree(sd);
+    }
+    return ok;
+}
+
+bool InitializeStoragePaths() {
+    g_storageReady = false;
+    g_storageDirectory.clear();
+    g_todayJsonPath.clear();
+    g_historyDirectory.clear();
+
+    WCHAR basePath[MAX_PATH] = {};
+    if (!Wh_GetModStoragePath(basePath, ARRAYSIZE(basePath)) ||
+        basePath[0] == L'\0') {
+        Wh_Log(L"Wh_GetModStoragePath failed; tracking without persistence");
+        return false;
+    }
+
+    std::wstring baseDir = basePath;
+    if (!EnsureDirectory(baseDir)) {
+        return false;
+    }
+
+    std::wstring sid = CurrentUserSid();
+    if (sid.empty()) {
+        Wh_Log(L"CurrentUserSid failed; tracking without persistence");
+        return false;
+    }
+
+    std::wstring userDir = baseDir + L"\\" + sid;
+    // Protected DACL: full access for this user, SYSTEM, and Administrators
+    // so Windhawk can still remove the storage folder on uninstall.
+    std::wstring sddl =
+        L"D:P(A;OICI;FA;;;" + sid + L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+    if (!EnsureDirectory(userDir, sddl.c_str())) {
+        return false;
+    }
+
+    std::wstring historyDir = userDir + L"\\history";
+    if (!EnsureDirectory(historyDir)) {
+        return false;
+    }
+
+    g_storageDirectory = userDir;
+    g_todayJsonPath = userDir + L"\\timetrack_today.json";
+    g_historyDirectory = historyDir;
+    g_storageReady = true;
+    return true;
 }
 
 bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
                             const DailyStats& snapshot) {
-    if (targetPath.empty() || snapshot.dateString.empty()) {
+    if (!g_storageReady || targetPath.empty() || snapshot.dateString.empty()) {
         return false;
     }
 
@@ -474,13 +555,8 @@ bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
                         static_cast<int>(jsonContent.size()), utf8Buffer.data(),
                         utf8Len, nullptr, nullptr);
 
-    WCHAR tempPath[MAX_PATH];
-    if (FAILED(StringCchPrintfW(tempPath, ARRAYSIZE(tempPath), L"%s.tmp",
-                                targetPath.c_str()))) {
-        return false;
-    }
-
-    HANDLE hFile = CreateFileW(tempPath, GENERIC_WRITE, 0, nullptr,
+    std::wstring tempPath = targetPath + L".tmp";
+    HANDLE hFile = CreateFileW(tempPath.c_str(), GENERIC_WRITE, 0, nullptr,
                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
         return false;
@@ -493,13 +569,13 @@ bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
     CloseHandle(hFile);
 
     if (!writeOk || bytesWritten != utf8Buffer.size()) {
-        DeleteFileW(tempPath);
+        DeleteFileW(tempPath.c_str());
         return false;
     }
 
-    if (!MoveFileExW(tempPath, targetPath.c_str(),
+    if (!MoveFileExW(tempPath.c_str(), targetPath.c_str(),
                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileW(tempPath);
+        DeleteFileW(tempPath.c_str());
         return false;
     }
 
@@ -507,27 +583,28 @@ bool SaveDailyStatsSnapshot(const std::wstring& targetPath,
 }
 
 void FlushTodayStatsToFile() {
-    DailyStats snapshot;
-    {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        snapshot = g_dailyStats;
+    if (!g_storageReady) {
+        return;
     }
-    if (SaveDailyStatsSnapshot(g_todayJsonPath, snapshot)) {
+    if (SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats)) {
         g_statsDirty = false;
     }
 }
 
 void LoadTodayStatsFromFile() {
     std::wstring todayStr = GetCurrentDateString();
+    g_dailyStats.dateString = todayStr;
+    g_dailyStats.totalScreenTimeSeconds = 0;
+    g_dailyStats.apps.clear();
 
-    HANDLE hFile = CreateFileW(g_todayJsonPath, GENERIC_READ, FILE_SHARE_READ,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                               nullptr);
+    if (!g_storageReady) {
+        return;
+    }
+
+    HANDLE hFile = CreateFileW(g_todayJsonPath.c_str(), GENERIC_READ,
+                               FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                               FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        g_dailyStats.dateString = todayStr;
-        g_dailyStats.totalScreenTimeSeconds = 0;
-        g_dailyStats.apps.clear();
         return;
     }
 
@@ -535,10 +612,6 @@ void LoadTodayStatsFromFile() {
     if (!GetFileSizeEx(hFile, &fileSize64) || fileSize64.QuadPart <= 0 ||
         fileSize64.QuadPart > kMaxJsonLoadBytes) {
         CloseHandle(hFile);
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        g_dailyStats.dateString = todayStr;
-        g_dailyStats.totalScreenTimeSeconds = 0;
-        g_dailyStats.apps.clear();
         return;
     }
 
@@ -549,10 +622,6 @@ void LoadTodayStatsFromFile() {
     CloseHandle(hFile);
 
     if (!readOk || bytesRead == 0) {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        g_dailyStats.dateString = todayStr;
-        g_dailyStats.totalScreenTimeSeconds = 0;
-        g_dailyStats.apps.clear();
         return;
     }
     rawBytes.resize(bytesRead);
@@ -561,10 +630,6 @@ void LoadTodayStatsFromFile() {
                                       static_cast<int>(rawBytes.size()),
                                       nullptr, 0);
     if (wideLen <= 0) {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        g_dailyStats.dateString = todayStr;
-        g_dailyStats.totalScreenTimeSeconds = 0;
-        g_dailyStats.apps.clear();
         return;
     }
 
@@ -572,11 +637,6 @@ void LoadTodayStatsFromFile() {
     MultiByteToWideChar(CP_UTF8, 0, rawBytes.data(),
                         static_cast<int>(rawBytes.size()), json.data(),
                         wideLen);
-
-    std::lock_guard<std::mutex> lock(g_statsMutex);
-    g_dailyStats.dateString = todayStr;
-    g_dailyStats.totalScreenTimeSeconds = 0;
-    g_dailyStats.apps.clear();
 
     const std::wstring dateKey = L"\"date\": \"";
     size_t datePos = json.find(dateKey);
@@ -586,10 +646,10 @@ void LoadTodayStatsFromFile() {
         if (ParseJsonStringAt(json, datePos + dateKey.size() - 1, fileDate,
                               afterQuote) &&
             IsValidDateString(fileDate) && fileDate != todayStr) {
-            WCHAR archivePath[MAX_PATH];
-            std::wstring archiveName = fileDate + L".json";
-            PathCombineW(archivePath, g_historyDirectory, archiveName.c_str());
-            MoveFileExW(g_todayJsonPath, archivePath, MOVEFILE_REPLACE_EXISTING);
+            std::wstring archivePath =
+                g_historyDirectory + L"\\" + fileDate + L".json";
+            MoveFileExW(g_todayJsonPath.c_str(), archivePath.c_str(),
+                        MOVEFILE_REPLACE_EXISTING);
             return;
         }
     }
@@ -737,7 +797,7 @@ std::wstring GetActiveProcessExecutableName() {
 // User Inactivity & Lock Detection
 // ---------------------------------------------------------------------------
 bool CheckIsUserIdle(int thresholdSeconds) {
-    if (g_isSystemSuspended.load() || g_isSessionLocked.load()) {
+    if (g_isSystemSuspended || g_isSessionLocked) {
         return true;
     }
 
@@ -763,89 +823,65 @@ bool CheckIsUserIdle(int thresholdSeconds) {
 // Tracking Tick
 // ---------------------------------------------------------------------------
 bool OnTrackingTick(uint32_t elapsedSeconds) {
-    ModSettings settings;
-    {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
-        settings = g_settings;
-    }
-
-    // 1. Midnight rollover check (snapshot under lock, write after unlock).
+    // 1. Midnight rollover check
     std::wstring currentDate = GetCurrentDateString();
-    bool needArchive = false;
-    DailyStats prevSnapshot;
-    DailyStats resetSnapshot;
-    WCHAR archivePath[MAX_PATH] = {};
-
-    {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        if (g_dailyStats.dateString.empty()) {
-            g_dailyStats.dateString = currentDate;
-        } else if (g_dailyStats.dateString != currentDate) {
-            prevSnapshot = g_dailyStats;
-            if (IsValidDateString(prevSnapshot.dateString)) {
-                std::wstring archiveName = prevSnapshot.dateString + L".json";
-                PathCombineW(archivePath, g_historyDirectory,
-                             archiveName.c_str());
-                needArchive = true;
-            }
-
-            g_dailyStats.dateString = currentDate;
-            g_dailyStats.totalScreenTimeSeconds = 0;
-            g_dailyStats.apps.clear();
-            g_currentActiveAppKey.clear();
-            g_currentActiveAppDisplay.clear();
-            resetSnapshot = g_dailyStats;
+    if (g_dailyStats.dateString.empty()) {
+        g_dailyStats.dateString = currentDate;
+    } else if (g_dailyStats.dateString != currentDate) {
+        if (g_storageReady && IsValidDateString(g_dailyStats.dateString)) {
+            std::wstring archivePath = g_historyDirectory + L"\\" +
+                                       g_dailyStats.dateString + L".json";
+            SaveDailyStatsSnapshot(archivePath, g_dailyStats);
         }
-    }
 
-    if (needArchive) {
-        SaveDailyStatsSnapshot(archivePath, prevSnapshot);
-        SaveDailyStatsSnapshot(g_todayJsonPath, resetSnapshot);
+        g_dailyStats.dateString = currentDate;
+        g_dailyStats.totalScreenTimeSeconds = 0;
+        g_dailyStats.apps.clear();
+        g_currentActiveAppKey.clear();
+        g_currentActiveAppDisplay.clear();
+
+        if (g_storageReady) {
+            SaveDailyStatsSnapshot(g_todayJsonPath, g_dailyStats);
+        }
         g_statsDirty = false;
     }
 
     // 2. Idle / lock check
-    bool wasIdle = g_isUserIdle.load();
-    bool idle = CheckIsUserIdle(settings.idleThresholdSeconds);
-    g_isUserIdle.store(idle);
-
-    if (idle) {
-        return wasIdle != idle;
+    bool wasIdle = g_isUserIdle;
+    g_isUserIdle = CheckIsUserIdle(g_settings.idleThresholdSeconds);
+    if (g_isUserIdle) {
+        return wasIdle != g_isUserIdle;
     }
 
     // 3. Active application tracking
     std::wstring activeExe = GetActiveProcessExecutableName();
     if (activeExe.empty()) {
-        return wasIdle != idle;
+        return wasIdle != g_isUserIdle;
     }
 
     std::wstring activeKey = ToLowerAscii(activeExe);
     bool appChanged = false;
 
-    {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        g_dailyStats.totalScreenTimeSeconds += elapsedSeconds;
+    g_dailyStats.totalScreenTimeSeconds += elapsedSeconds;
 
-        auto& record = g_dailyStats.apps[activeKey];
-        if (record.exeName.empty()) {
-            record.exeName = activeExe;
-            record.activeSeconds = 0;
-            record.focusCount = 0;
-        }
-
-        if (activeKey != g_currentActiveAppKey) {
-            record.focusCount++;
-            record.exeName = activeExe;
-            g_currentActiveAppKey = activeKey;
-            g_currentActiveAppDisplay = activeExe;
-            appChanged = true;
-        }
-
-        record.activeSeconds += elapsedSeconds;
+    auto& record = g_dailyStats.apps[activeKey];
+    if (record.exeName.empty()) {
+        record.exeName = activeExe;
+        record.activeSeconds = 0;
+        record.focusCount = 0;
     }
 
+    if (activeKey != g_currentActiveAppKey) {
+        record.focusCount++;
+        record.exeName = activeExe;
+        g_currentActiveAppKey = activeKey;
+        g_currentActiveAppDisplay = activeExe;
+        appChanged = true;
+    }
+
+    record.activeSeconds += elapsedSeconds;
     g_statsDirty = true;
-    return (wasIdle != idle) || appChanged;
+    return (wasIdle != g_isUserIdle) || appChanged;
 }
 
 // ---------------------------------------------------------------------------
@@ -902,11 +938,11 @@ HICON CreateClockTrayIcon() {
         uint8_t r = static_cast<uint8_t>(fgR * a + bgR * (1.0f - a));
         uint8_t g = static_cast<uint8_t>(fgG * a + bgG * (1.0f - a));
         uint8_t b = static_cast<uint8_t>(fgB * a + bgB * (1.0f - a));
-        uint8_t finalA = static_cast<uint8_t>(std::clamp(outA * 255.0f, 0.0f, 255.0f));
+        uint8_t finalA =
+            static_cast<uint8_t>(std::clamp(outA * 255.0f, 0.0f, 255.0f));
         return (static_cast<uint32_t>(finalA) << 24) |
                (static_cast<uint32_t>(r) << 16) |
-               (static_cast<uint32_t>(g) << 8) |
-               static_cast<uint32_t>(b);
+               (static_cast<uint32_t>(g) << 8) | static_cast<uint32_t>(b);
     };
 
     for (int y = 0; y < size; ++y) {
@@ -917,22 +953,25 @@ HICON CreateClockTrayIcon() {
 
             uint32_t px = 0;
             if (dist < outerRadius + 1.0f) {
-                float discAlpha = std::clamp(outerRadius + 0.5f - dist, 0.0f, 1.0f);
+                float discAlpha =
+                    std::clamp(outerRadius + 0.5f - dist, 0.0f, 1.0f);
                 uint8_t discA = static_cast<uint8_t>(discAlpha * 235.0f);
                 // Dark slate disc (#18202C)
                 px = (static_cast<uint32_t>(discA) << 24) |
                      (0x18U << 16) | (0x20U << 8) | 0x2CU;
 
                 // Cyan ring (#38BDF8)
-                float ringOuter = std::clamp(outerRadius - dist + 0.3f, 0.0f, 1.0f);
-                float ringInner = std::clamp(dist - innerRingRadius + 0.5f, 0.0f, 1.0f);
+                float ringOuter =
+                    std::clamp(outerRadius - dist + 0.3f, 0.0f, 1.0f);
+                float ringInner =
+                    std::clamp(dist - innerRingRadius + 0.5f, 0.0f, 1.0f);
                 float ringAlpha = (std::min)(ringOuter, ringInner) * discAlpha;
                 if (ringAlpha > 0.01f) {
                     px = blendPixel(0x18, 0x20, 0x2C, discA, 0x38, 0xBD, 0xF8,
                                     ringAlpha);
                 }
 
-                // Vertical hour/minute hand (center up to ~60% inner radius)
+                // Vertical hand
                 float vDistX = std::fabs(dx);
                 bool inVertSpan = (dy <= handThickness * 0.5f) &&
                                   (dy >= -innerRingRadius * 0.72f);
@@ -941,14 +980,14 @@ HICON CreateClockTrayIcon() {
                                                    0.0f, 1.0f)
                                       : 0.0f;
 
-                // Horizontal hand (center right to ~55% inner radius)
+                // Horizontal hand
                 float hDistY = std::fabs(dy);
                 bool inHorizSpan = (dx >= -handThickness * 0.5f) &&
                                    (dx <= innerRingRadius * 0.56f);
-                float horizAlpha = inHorizSpan
-                                       ? std::clamp(handThickness - hDistY + 0.4f,
-                                                    0.0f, 1.0f)
-                                       : 0.0f;
+                float horizAlpha =
+                    inHorizSpan
+                        ? std::clamp(handThickness - hDistY + 0.4f, 0.0f, 1.0f)
+                        : 0.0f;
 
                 float handAlpha = (std::max)(vertAlpha, horizAlpha);
                 if (handAlpha > 0.01f) {
@@ -981,7 +1020,8 @@ void EnsureTrayIconInitialized() {
         if (g_trayIcon) {
             g_ownsTrayIcon = true;
         } else {
-            g_trayIcon = LoadIconW(nullptr, reinterpret_cast<LPCWSTR>(IDI_APPLICATION));
+            g_trayIcon = LoadIconW(
+                nullptr, reinterpret_cast<LPCWSTR>(IDI_APPLICATION));
             g_ownsTrayIcon = false;
         }
     }
@@ -992,6 +1032,7 @@ void RemoveTrayIcon() {
         Shell_NotifyIconW(NIM_DELETE, &g_nid);
         g_trayIconAdded = false;
     }
+    g_lastTrayTip.clear();
 }
 
 void UpdateTrayTooltip() {
@@ -999,21 +1040,15 @@ void UpdateTrayTooltip() {
         return;
     }
 
-    uint32_t totalSeconds = 0;
-    std::wstring activeApp = L"None";
-    {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        totalSeconds = g_dailyStats.totalScreenTimeSeconds;
-        if (!g_currentActiveAppDisplay.empty()) {
-            activeApp = g_currentActiveAppDisplay;
-        }
-    }
-
-    std::wstring durationStr = FormatDuration(totalSeconds);
+    std::wstring activeApp = g_currentActiveAppDisplay.empty()
+                                 ? L"None"
+                                 : g_currentActiveAppDisplay;
+    std::wstring durationStr =
+        FormatDuration(g_dailyStats.totalScreenTimeSeconds);
     std::wstring shortApp = TruncateWithEllipsis(activeApp, 48);
 
     WCHAR tip[128];
-    if (g_isUserIdle.load()) {
+    if (g_isUserIdle) {
         StringCchPrintfW(tip, ARRAYSIZE(tip),
                          L"TimeTrack: %s (Idle)\nActive: %s",
                          durationStr.c_str(), shortApp.c_str());
@@ -1022,6 +1057,11 @@ void UpdateTrayTooltip() {
                          durationStr.c_str(), shortApp.c_str());
     }
 
+    if (g_lastTrayTip == tip) {
+        return;
+    }
+
+    g_lastTrayTip = tip;
     StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip), tip);
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
@@ -1031,13 +1071,7 @@ void SyncTrayIconVisibility() {
         return;
     }
 
-    bool showIcon = true;
-    {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
-        showIcon = g_settings.showTrayIcon;
-    }
-
-    if (showIcon && !g_trayIconAdded) {
+    if (g_settings.showTrayIcon && !g_trayIconAdded) {
         EnsureTrayIconInitialized();
         ZeroMemory(&g_nid, sizeof(g_nid));
         g_nid.cbSize = sizeof(NOTIFYICONDATAW);
@@ -1051,9 +1085,10 @@ void SyncTrayIconVisibility() {
 
         if (Shell_NotifyIconW(NIM_ADD, &g_nid)) {
             g_trayIconAdded = true;
+            g_lastTrayTip.clear();
             UpdateTrayTooltip();
         }
-    } else if (!showIcon && g_trayIconAdded) {
+    } else if (!g_settings.showTrayIcon && g_trayIconAdded) {
         RemoveTrayIcon();
     }
 }
@@ -1067,20 +1102,13 @@ void ShowTrayContextMenu(HWND hWnd) {
         return;
     }
 
-    uint32_t totalSeconds = 0;
-    std::wstring activeApp = L"None";
+    std::wstring activeApp = g_currentActiveAppDisplay.empty()
+                                 ? L"None"
+                                 : g_currentActiveAppDisplay;
     std::vector<AppUsageRecord> sortedApps;
-
-    {
-        std::lock_guard<std::mutex> lock(g_statsMutex);
-        totalSeconds = g_dailyStats.totalScreenTimeSeconds;
-        activeApp = g_currentActiveAppDisplay.empty()
-                        ? L"None"
-                        : g_currentActiveAppDisplay;
-        sortedApps.reserve(g_dailyStats.apps.size());
-        for (const auto& pair : g_dailyStats.apps) {
-            sortedApps.push_back(pair.second);
-        }
+    sortedApps.reserve(g_dailyStats.apps.size());
+    for (const auto& pair : g_dailyStats.apps) {
+        sortedApps.push_back(pair.second);
     }
 
     std::sort(sortedApps.begin(), sortedApps.end(),
@@ -1092,9 +1120,10 @@ void ShowTrayContextMenu(HWND hWnd) {
                 L"TimeTrack - Daily Screen Time");
 
     WCHAR totalBuf[128];
-    StringCchPrintfW(totalBuf, ARRAYSIZE(totalBuf), L"  Today: %s%s",
-                     FormatDuration(totalSeconds, true).c_str(),
-                     g_isUserIdle.load() ? L" (Idle)" : L"");
+    StringCchPrintfW(
+        totalBuf, ARRAYSIZE(totalBuf), L"  Today: %s%s",
+        FormatDuration(g_dailyStats.totalScreenTimeSeconds, true).c_str(),
+        g_isUserIdle ? L" (Idle)" : L"");
     AppendMenuW(hMenu, MF_STRING | MF_DISABLED, ID_TRAY_TOTAL_TIME, totalBuf);
 
     WCHAR activeBuf[128];
@@ -1106,7 +1135,8 @@ void ShowTrayContextMenu(HWND hWnd) {
 
     if (!sortedApps.empty()) {
         AppendMenuW(hMenu, MF_STRING | MF_DISABLED, 0, L"Top Apps Today:");
-        size_t displayCount = (std::min)(static_cast<size_t>(5), sortedApps.size());
+        size_t displayCount =
+            (std::min)(static_cast<size_t>(5), sortedApps.size());
         for (size_t i = 0; i < displayCount; ++i) {
             WCHAR appBuf[128];
             StringCchPrintfW(
@@ -1120,7 +1150,8 @@ void ShowTrayContextMenu(HWND hWnd) {
         AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
     }
 
-    AppendMenuW(hMenu, MF_STRING, ID_TRAY_OPEN_FOLDER, L"Open Data Folder");
+    UINT openFlags = MF_STRING | (g_storageReady ? 0 : MF_DISABLED);
+    AppendMenuW(hMenu, openFlags, ID_TRAY_OPEN_FOLDER, L"Open Data Folder");
 
     HMENU hResetSubmenu = CreatePopupMenu();
     if (hResetSubmenu) {
@@ -1159,12 +1190,9 @@ void LoadModSettings() {
         saveInterval = 3600;
     }
 
-    bool showTray = Wh_GetIntSetting(L"showTrayIcon") != 0;
-
-    std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings.idleThresholdSeconds = idleThreshold;
     g_settings.saveIntervalSeconds = saveInterval;
-    g_settings.showTrayIcon = showTray;
+    g_settings.showTrayIcon = Wh_GetIntSetting(L"showTrayIcon") != 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1190,18 +1218,18 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
         case WM_COMMAND:
             switch (LOWORD(wParam)) {
                 case ID_TRAY_OPEN_FOLDER:
-                    ShellExecuteW(nullptr, L"open", g_storageDirectory, nullptr,
-                                  nullptr, SW_SHOWNORMAL);
+                    if (g_storageReady) {
+                        ShellExecuteW(nullptr, L"open",
+                                      g_storageDirectory.c_str(), nullptr,
+                                      nullptr, SW_SHOWNORMAL);
+                    }
                     break;
 
                 case ID_TRAY_RESET_CONFIRM:
-                    {
-                        std::lock_guard<std::mutex> lock(g_statsMutex);
-                        g_dailyStats.totalScreenTimeSeconds = 0;
-                        g_dailyStats.apps.clear();
-                        g_currentActiveAppKey.clear();
-                        g_currentActiveAppDisplay.clear();
-                    }
+                    g_dailyStats.totalScreenTimeSeconds = 0;
+                    g_dailyStats.apps.clear();
+                    g_currentActiveAppKey.clear();
+                    g_currentActiveAppDisplay.clear();
                     g_statsDirty = true;
                     FlushTodayStatsToFile();
                     UpdateTrayTooltip();
@@ -1213,29 +1241,35 @@ LRESULT CALLBACK TrayWndProc(HWND hWnd,
             if (wParam == WTS_SESSION_LOCK ||
                 wParam == WTS_CONSOLE_DISCONNECT ||
                 wParam == WTS_REMOTE_DISCONNECT) {
-                g_isSessionLocked.store(true);
-                g_isUserIdle.store(true);
+                g_isSessionLocked = true;
+                g_isUserIdle = true;
                 UpdateTrayTooltip();
-                if (g_statsDirty.load()) {
+                if (g_statsDirty) {
                     FlushTodayStatsToFile();
                 }
             } else if (wParam == WTS_SESSION_UNLOCK ||
                        wParam == WTS_CONSOLE_CONNECT ||
                        wParam == WTS_REMOTE_CONNECT) {
-                g_isSessionLocked.store(false);
+                g_isSessionLocked = false;
             }
             return 0;
 
         case WM_POWERBROADCAST:
             if (wParam == PBT_APMSUSPEND) {
-                g_isSystemSuspended.store(true);
-                g_isUserIdle.store(true);
-                if (g_statsDirty.load()) {
+                g_isSystemSuspended = true;
+                g_isUserIdle = true;
+                if (g_statsDirty) {
                     FlushTodayStatsToFile();
                 }
             } else if (wParam == PBT_APMRESUMEAUTOMATIC ||
                        wParam == PBT_APMRESUMESUSPEND) {
-                g_isSystemSuspended.store(false);
+                g_isSystemSuspended = false;
+            }
+            return 0;
+
+        case WM_ENDSESSION:
+            if (wParam && g_statsDirty) {
+                FlushTodayStatsToFile();
             }
             return 0;
 
@@ -1325,8 +1359,8 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
     const HANDLE events[] = {g_stopEvent, g_settingsChangedEvent};
     ULONGLONG lastTickMs = GetTickCount64();
     ULONGLONG nextTickMs = lastTickMs + 1000;
+    ULONGLONG pendingMs = 0;
     int saveCounter = 0;
-    int tooltipCounter = 0;
 
     while (WaitForSingleObject(g_stopEvent, 0) != WAIT_OBJECT_0) {
         ULONGLONG nowMs = GetTickCount64();
@@ -1358,33 +1392,34 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
         nowMs = GetTickCount64();
         if (nowMs >= nextTickMs) {
             ULONGLONG elapsedMs = nowMs - lastTickMs;
-            uint32_t elapsedSec = static_cast<uint32_t>(elapsedMs / 1000);
+            lastTickMs = nowMs;
+
+            if (elapsedMs > 5000) {
+                // Drop large gaps (sleep/suspend or blocking popup) rather than
+                // crediting unverified time.
+                pendingMs = 0;
+                elapsedMs = 1000;
+            }
+
+            pendingMs += elapsedMs;
+            uint32_t elapsedSec = static_cast<uint32_t>(pendingMs / 1000);
+            pendingMs %= 1000;
             if (elapsedSec == 0) {
                 elapsedSec = 1;
-            } else if (elapsedSec > 3) {
-                // Clamp large jumps from system sleep/hibernation.
-                elapsedSec = 1;
             }
 
-            lastTickMs = nowMs;
-            nextTickMs = nowMs + 1000;
-
-            bool stateChanged = OnTrackingTick(elapsedSec);
-            tooltipCounter += static_cast<int>(elapsedSec);
-            if (stateChanged || tooltipCounter >= 3) {
-                tooltipCounter = 0;
-                UpdateTrayTooltip();
+            nextTickMs += 1000;
+            if (nextTickMs <= nowMs) {
+                nextTickMs = nowMs + 1000;
             }
+
+            OnTrackingTick(elapsedSec);
+            UpdateTrayTooltip();
 
             saveCounter += static_cast<int>(elapsedSec);
-            int saveInterval = 30;
-            {
-                std::lock_guard<std::mutex> lock(g_settingsMutex);
-                saveInterval = g_settings.saveIntervalSeconds;
-            }
-            if (saveCounter >= saveInterval) {
+            if (saveCounter >= g_settings.saveIntervalSeconds) {
                 saveCounter = 0;
-                if (g_statsDirty.load()) {
+                if (g_statsDirty) {
                     FlushTodayStatsToFile();
                 }
             }
@@ -1392,7 +1427,9 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
     }
 
 shutdown:
-    FlushTodayStatsToFile();
+    if (g_statsDirty) {
+        FlushTodayStatsToFile();
+    }
     CleanupWorkerResources(hInst);
 
     if (SUCCEEDED(hrCom)) {
@@ -1612,9 +1649,10 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    STARTUPINFO si = {};
-    si.cb = sizeof(STARTUPINFO);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
     PROCESS_INFORMATION pi;
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
