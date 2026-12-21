@@ -31,8 +31,8 @@ restart or shut down.
 | Action | Result |
 |---|---|
 | Hold the wheel on an empty spot of the desktop | Opens the menu |
-| Drag to an option and let go | Runs it |
-| Let go without moving, then click | Runs it |
+| Let go of the wheel, then click an option | Runs it |
+| Drag to an option and let go (only with *Release to select*) | Runs it |
 | `Esc`, right click or click outside | Closes |
 
 Restart and shut down ask for a second click (you can turn this off).
@@ -59,7 +59,7 @@ memory are loaded when the menu opens and released when it closes.
 ## En español
 
 **Mantené apretada la ruedita sobre el escritorio** y se abre el menú de
-energía. Arrastrá hasta una opción y soltá, o soltá sin moverte y hacé clic.
+energía. Soltá la ruedita y hacé clic en una opción.
 Todo se cambia en la pestaña **Ajustes**: forma, tamaños, colores, imágenes,
 reloj, textos e idioma.
 */
@@ -88,7 +88,7 @@ reloj, textos e idioma.
     $options:es-ES:
     - cursor: Donde está el mouse
     - center: En el centro de la pantalla
-  - releaseToSelect: true
+  - releaseToSelect: false
     $name: Release to select
     $name:es-ES: Elegir soltando
     $description: Drag to an option and release the middle button
@@ -326,6 +326,7 @@ using std::min;
 #include <powrprof.h>
 #include <shlwapi.h>
 #include <math.h>
+#include <atomic>
 
 using namespace Gdiplus;
 
@@ -347,13 +348,13 @@ static const int MAX_OPCIONES = 8;
 static struct {
     Forma forma;
     bool enElMouse, soltando, confirmar, esmerilado, reloj;
-    int oscuridad, rojo, verde, azul;
+    int oscuridad;
     float tam, velocidad;
     WCHAR confirmacion[96];
     WCHAR imagen[MAX_PATH];
     WCHAR imagenFondo[MAX_PATH];
     float kBoton, kFoto, kSep, kTexto, kReloj, giro;
-    int corrX, corrY, posReloj, formaFoto, tecla;
+    int corrX, corrY, posReloj, formaFoto;
     int cBoton, cSobre, cIcono, cIconoSobre, cTexto, cTinte, cAro;  // 0xRRGGBB
     bool verNombre, verFrase, verAro;
     WCHAR fuente[64], fHora[32], fFecha[48];
@@ -521,9 +522,6 @@ static void LeerOpciones() {
     DWORD abgr = 0x00D47800, bytes = sizeof(abgr);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD, NULL, &abgr, &bytes);
     int acento = ColorAjuste(L"colors.color", ((abgr & 255) << 16) | (abgr & 0xFF00) | ((abgr >> 16) & 255));
-    cfg.rojo = (acento >> 16) & 255;
-    cfg.verde = (acento >> 8) & 255;
-    cfg.azul = acento & 255;
     cfg.cBoton = ColorAjuste(L"colors.buttonColor", Mezcla(acento, 0, .78f));
     cfg.cSobre = ColorAjuste(L"colors.hoverColor", Mezcla(acento, 0xFFFFFF, .5f));
     cfg.cIcono = ColorAjuste(L"colors.iconColor", 0xFFFFFF);
@@ -777,9 +775,10 @@ static void Velo(Graphics &g, float alfa) {
     g.FillRectangle(&velo, 0, 0, ancho, alto);
 }
 
-static void PrepararFondo() {
+static bool PrepararFondo() {
     size_t total = (size_t)ancho * alto;
     fondo = (DWORD *)VirtualAlloc(NULL, total * 4, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!fondo) return false;
 
     Image *propia = *cfg.imagenFondo ? new Image(cfg.imagenFondo) : NULL;
     if (propia && propia->GetLastStatus() == Ok && propia->GetWidth() && propia->GetHeight()) {
@@ -818,6 +817,7 @@ static void PrepararFondo() {
     }
     delete propia;
     CopyMemory(fondo, pixeles, total * 4);
+    return true;
 }
 
 // --- acciones ---------------------------------------------------------------
@@ -857,7 +857,13 @@ static void Ejecutar(Accion a) {
         SetSuspendState(a == HIBERNAR, FALSE, FALSE);
         break;
     case REINICIAR: Apagado(L"/r /t 0"); break;
-    case APAGAR: Apagado(L"/s /hybrid /t 0"); break;
+    case APAGAR: {
+        DWORD rapido = 0, bytes = sizeof(rapido);
+        RegGetValueW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power", L"HiberbootEnabled",
+                     RRF_RT_REG_DWORD, NULL, &rapido, &bytes);
+        Apagado(rapido ? L"/s /hybrid /t 0" : L"/s /t 0");
+        break;
+    }
     default: break;
     }
 }
@@ -889,21 +895,35 @@ static void Sobre(float x, float y) {
     sucio = true;
 }
 
-static void Destruir() {
-    int opcion = elegida;
-    Accion a = opcion >= 0 ? opciones[opcion].accion : NADA;
+// libera todo lo del menu abierto (sirve tambien si quedo a medio abrir)
+static void Liberar() {
     DestroyWindow(ventana);
     ventana = NULL;
     delete foto;
-    for (int i = 0; i < cuantas; i++) delete opciones[i].dibujo;
+    for (int i = 0; i < cuantas; i++) {
+        delete opciones[i].dibujo;
+        opciones[i].dibujo = NULL;
+    }
     delete lienzo;
     foto = NULL;
     lienzo = NULL;
-    SelectObject(dc, dibAntes);
-    DeleteObject(dib);
-    DeleteDC(dc);
-    VirtualFree(fondo, 0, MEM_RELEASE);
+    if (dc) {
+        if (dib) {
+            SelectObject(dc, dibAntes);
+            DeleteObject(dib);
+        }
+        DeleteDC(dc);
+    }
+    dc = NULL;
+    dib = NULL;
+    if (fondo) VirtualFree(fondo, 0, MEM_RELEASE);
+    fondo = NULL;
     GdiplusShutdown(gdi);
+}
+
+static void Destruir() {
+    Accion a = elegida >= 0 ? opciones[elegida].accion : NADA;
+    Liberar();
     Ejecutar(a);
 }
 
@@ -979,9 +999,16 @@ static void Abrir() {
     bi.bmiHeader.biBitCount = 32;
     dc = CreateCompatibleDC(NULL);
     dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, (void **)&pixeles, NULL, 0);
+    if (!dib) {
+        Liberar();
+        return;
+    }
     dibAntes = SelectObject(dc, dib);
     lienzo = new Bitmap(ancho, alto, ancho * 4, PixelFormat32bppPARGB, (BYTE *)pixeles);
-    PrepararFondo();
+    if (!PrepararFondo()) {
+        Liberar();
+        return;
+    }
 
     if (*cfg.imagen) {
         foto = new Image(cfg.imagen);
@@ -1009,6 +1036,9 @@ static void Abrir() {
     inicio = GetTickCount64();
     Dibujar();
     ShowWindow(ventana, SW_SHOW);
+    // una entrada vacia permite tomar el foco desde un proceso en segundo plano
+    INPUT vacia = {};
+    SendInput(1, &vacia, sizeof(INPUT));
     SetForegroundWindow(ventana);
     // zona que se redibuja: todo lo que puede moverse
     zona = {ancho, alto, 0, 0};
@@ -1029,6 +1059,8 @@ static void Abrir() {
 // --- deteccion del gesto ----------------------------------------------------
 
 static UINT_PTR espera;
+static std::atomic<bool> seguir;
+static std::atomic<int> teclaGesto, esperaMs;
 
 static void Soltar() {
     if (espera) KillTimer(NULL, espera);
@@ -1046,44 +1078,73 @@ static bool EsEscritorio(POINT p) {
     return raiz && GetClassNameW(raiz, clase, 32) && (!lstrcmpW(clase, L"Progman") || !lstrcmpW(clase, L"WorkerW"));
 }
 
-static LRESULT CALLBACK Raton(int codigo, WPARAM w, LPARAM l) {
-    if (codigo == HC_ACTION) {
-        POINT p = ((MSLLHOOKSTRUCT *)l)->pt;
-        if (ventana) {
-            if (abs(p.x - origen.x) > 30 || abs(p.y - origen.y) > 30) movido = true;
-            // el boton se apreto sobre el escritorio: el movimiento le llega a el, no a la ventana
-            if (w == WM_MOUSEMOVE) Sobre((float)(p.x - pantalla.x), (float)(p.y - pantalla.y));
-            // sin moverse no se elige nada: el menu pudo abrir con un boton debajo del puntero
-            else if (w == WM_MBUTTONUP && cfg.soltando && movido && !cierre) Elegir(Boton((float)(p.x - pantalla.x), (float)(p.y - pantalla.y)));
-        } else if (w == WM_MBUTTONDOWN) {
-            Soltar();
-            int tecla = Es(L"general.modifier", L"ctrl") ? VK_CONTROL : Es(L"general.modifier", L"alt") ? VK_MENU : Es(L"general.modifier", L"shift") ? VK_SHIFT : 0;
-            if ((!tecla || GetAsyncKeyState(tecla) < 0) && EsEscritorio(p)) {
-                origen = p;
-                espera = SetTimer(NULL, 0, max(100, min(2000, Wh_GetIntSetting(L"general.holdMs"))), Vencio);
-            }
-        } else if (w == WM_MBUTTONUP) {
-            Soltar();
-        } else if (w == WM_MOUSEMOVE && espera && (abs(p.x - origen.x) > 10 || abs(p.y - origen.y) > 10)) {
-            Soltar();
+// corre en el hilo del menu
+static void Gesto(WPARAM w, POINT p) {
+    if (ventana) {
+        if (abs(p.x - origen.x) > 30 || abs(p.y - origen.y) > 30) movido = true;
+        // el boton se apreto sobre el escritorio: el movimiento le llega a el, no a la ventana
+        if (w == WM_MOUSEMOVE) Sobre((float)(p.x - pantalla.x), (float)(p.y - pantalla.y));
+        // sin moverse no se elige nada: el menu pudo abrir con un boton debajo del puntero
+        else if (w == WM_MBUTTONUP && cfg.soltando && movido && !cierre) Elegir(Boton((float)(p.x - pantalla.x), (float)(p.y - pantalla.y)));
+    } else if (w == WM_MBUTTONDOWN) {
+        Soltar();
+        int tecla = teclaGesto;
+        if ((!tecla || GetAsyncKeyState(tecla) < 0) && EsEscritorio(p)) {
+            origen = p;
+            espera = SetTimer(NULL, 0, esperaMs, Vencio);
         }
+    } else if (w == WM_MBUTTONUP) {
+        Soltar();
+    } else if (w == WM_MOUSEMOVE && espera && (abs(p.x - origen.x) > 10 || abs(p.y - origen.y) > 10)) {
+        Soltar();
+    }
+}
+
+// El enganche vive en un hilo aparte que no hace nada mas: dibujar el menu nunca frena el mouse.
+static LRESULT CALLBACK Raton(int codigo, WPARAM w, LPARAM l) {
+    if (codigo == HC_ACTION && (w == WM_MBUTTONDOWN || w == WM_MBUTTONUP || (w == WM_MOUSEMOVE && seguir))) {
+        POINT p = ((MSLLHOOKSTRUCT *)l)->pt;
+        // las coordenadas de pantalla entran en 16 bits con signo
+        PostThreadMessageW(idHilo, WM_APP, w, MAKELPARAM(p.x, p.y));
     }
     return CallNextHookEx(NULL, codigo, w, l);
 }
 
+static DWORD WINAPI Entrada(LPVOID) {
+    HHOOK gancho = SetWindowsHookExW(WH_MOUSE_LL, Raton, modulo, 0);
+    MSG m;
+    while (GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
+    if (gancho) UnhookWindowsHookEx(gancho);
+    return 0;
+}
+
+// el hilo puede no tener cola de mensajes todavia: insistir hasta que termine
+static void Parar(HANDLE h, DWORD id) {
+    do PostThreadMessageW(id, WM_QUIT, 0, 0);
+    while (WaitForSingleObject(h, 200) == WAIT_TIMEOUT);
+    CloseHandle(h);
+}
+
 static DWORD WINAPI Hilo(LPVOID) {
-    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     WNDCLASSW clase = {};
     clase.lpfnWndProc = Ventana;
     clase.hInstance = modulo;
     clase.lpszClassName = L"DesktopPowerMenu";
     RegisterClassW(&clase);
-    HHOOK gancho = SetWindowsHookExW(WH_MOUSE_LL, Raton, modulo, 0);
 
     MSG m;
-    while (GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
+    PeekMessageW(&m, NULL, 0, 0, PM_NOREMOVE);  // crea la cola antes de que lleguen eventos
+    DWORD idEntrada;
+    HANDLE entrada = CreateThread(NULL, 0, Entrada, NULL, 0, &idEntrada);
 
-    UnhookWindowsHookEx(gancho);
+    while (GetMessageW(&m, NULL, 0, 0) > 0) {
+        if (!m.hwnd && m.message == WM_APP) Gesto(m.wParam, {(short)LOWORD(m.lParam), (short)HIWORD(m.lParam)});
+        else DispatchMessageW(&m);
+        // el movimiento solo interesa mientras se espera o con el menu abierto
+        seguir = espera || ventana;
+    }
+
+    if (entrada) Parar(entrada, idEntrada);
     if (ventana) {
         elegida = -1;
         Destruir();
@@ -1092,22 +1153,27 @@ static DWORD WINAPI Hilo(LPVOID) {
     return 0;
 }
 
+static void LeerGesto() {
+    teclaGesto = Es(L"general.modifier", L"ctrl") ? VK_CONTROL : Es(L"general.modifier", L"alt") ? VK_MENU : Es(L"general.modifier", L"shift") ? VK_SHIFT : 0;
+    esperaMs = max(100, min(2000, Wh_GetIntSetting(L"general.holdMs")));
+}
+
 BOOL WhTool_ModInit() {
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        (LPCWSTR)&WhTool_ModInit, &modulo);
+    LeerGesto();
     hilo = CreateThread(NULL, 0, Hilo, NULL, 0, &idHilo);
     return hilo != NULL;
 }
 
-// las opciones se leen al abrir el menu
-void WhTool_ModSettingsChanged() {}
+// las del menu se leen al abrirlo; las del gesto, ahora
+void WhTool_ModSettingsChanged() {
+    LeerGesto();
+}
 
 void WhTool_ModUninit() {
     if (!hilo) return;
-    // el hilo puede no tener cola de mensajes todavia: insistir hasta que termine
-    do PostThreadMessageW(idHilo, WM_QUIT, 0, 0);
-    while (WaitForSingleObject(hilo, 200) == WAIT_TIMEOUT);
-    CloseHandle(hilo);
+    Parar(hilo, idHilo);
     hilo = NULL;
 }
 
