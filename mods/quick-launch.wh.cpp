@@ -889,16 +889,17 @@ struct Texts {
     PCWSTR newName;     // its label
     WORD newNameWidth;  // in dialog units
     PCWSTR cancel;
+    PCWSTR empty;       // the submenu of an empty folder
 };
 
 // English for the languages missing here.
 static Texts const& LocalTexts() {
     static constexpr Texts kTexts[] = {
         {LANG_ENGLISH, L"Edit ", L" bar", nullptr, L"Rename", L"&New name:",
-         44, L"Cancel"},
+         44, L"Cancel", L"(Empty)"},
         {LANG_FRENCH, L"Modifier la barre ", L"",
          L"Modifier la barre de &lancement rapide", L"Renommer",
-         L"&Nouveau nom :", 52, L"Annuler"},
+         L"&Nouveau nom :", 52, L"Annuler", L"(Vide)"},
     };
     LANGID language = PRIMARYLANGID(GetUserDefaultUILanguage());
     for (auto const& texts : kTexts) {
@@ -1389,19 +1390,6 @@ static void AppendLauncherEntry(LauncherMenu& launcher, HMENU menu,
     InsertMenuItemW(menu, GetMenuItemCount(menu), TRUE, &info);
 }
 
-// The text of the submenu of an empty folder, in the language of Windows: the
-// one of its Start menu, in shell32.dll. Its ID is not documented, so the
-// English text if it is gone.
-static std::wstring EmptyFolderText() {
-    constexpr UINT kShellEmptyTextId = 12389;
-    WCHAR text[64]{};
-    HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    if (shell32 &&
-        LoadStringW(shell32, kShellEmptyTextId, text, ARRAYSIZE(text)) > 0)
-        return text;
-    return L"(Empty)";
-}
-
 // As in the Start menu of Windows 98: the folders first, then the files, each
 // by name, without the hidden ones, or "(Empty)".
 static void FillFolderMenu(LauncherMenu& launcher, HMENU menu,
@@ -1424,7 +1412,7 @@ static void FillFolderMenu(LauncherMenu& launcher, HMENU menu,
                                         b.second.displayName.c_str()) < 0;
               });
     if (entries.empty())
-        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, EmptyFolderText().c_str());
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, LocalTexts().empty);
     for (auto& entry : entries)
         AppendLauncherEntry(launcher, menu, entry.second);
 }
