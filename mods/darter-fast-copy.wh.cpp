@@ -64,9 +64,10 @@ as before:
 ## Differences from Windows' copy
 
 - Undo (Ctrl+Z) and Redo work as usual. To get the entry into Explorer's
-  history, each copied file or folder at the top is briefly renamed when the
-  copy ends. With thousands of separately selected files this takes tens of
-  seconds (a folder counts as one). The "Undo with Ctrl+Z" setting turns it off.
+  history, each copied file or folder at the top is briefly renamed before the
+  copy window closes. The "Undo with Ctrl+Z" setting turns this off.
+- A copy of more than 100 separately selected files and folders gets no Undo
+  entry (a folder counts as one). Ctrl+Z then undoes the operation before it.
 - Folder attributes and times are copied too, after the files.
 
 ## Source
@@ -98,13 +99,13 @@ Darter, the command-line and right-click tool:
   $name:tr-TR: Ctrl+Z ile geri alma
   $description: >-
     Adds the mod's copies to Explorer's Undo history. For this, each copied file
-    or folder at the top is briefly renamed when the copy ends, which takes tens
-    of seconds for thousands of separately selected files. Off: no renaming, and
+    or folder at the top is briefly renamed when the copy ends. Copies of more
+    than 100 separately selected items are not added. Off: no renaming, and
     Ctrl+Z does not undo a copy made by the mod.
   $description:tr-TR: >-
     Eklentinin kopyalarını Gezgin'in geri alma geçmişine ekler. Bunun için kopya
     bitince en üstteki her dosya ya da klasör kısa süreliğine yeniden
-    adlandırılır; tek tek seçilmiş binlerce dosyada bu onlarca saniye sürer.
+    adlandırılır. Tek tek seçilmiş 100'den fazla öğenin kopyası eklenmez.
     Kapalıyken ad değiştirilmez ve Ctrl+Z eklentinin kopyasını geri almaz.
 */
 // ==/WindhawkModSettings==
@@ -1773,6 +1774,10 @@ void RemoveStandIn(const std::wstring& path) {
         DeleteFileW(Verbatim(path).c_str());
 }
 
+// Copies of more items than this get no entry: recording one renames every item
+// and takes roughly 15 to 50 ms for each.
+constexpr size_t kUndoMaxItems = 100;
+
 // Puts one "Undo Copy" entry for `items` into Explorer's history.
 void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
                 std::vector<std::wstring>& notes) {
@@ -1911,30 +1916,36 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         }
     }
 
+    const bool record = s.undo && run.size() <= kUndoMaxItems;
     Result r;
     std::unique_ptr<Shared> sh;
+    std::unique_ptr<ShellUi> ui;
     if (!run.empty()) {
-        bool silent = (state.flags & FOF_SILENT) != 0;
-        ShellUi* ui = silent ? nullptr : new ShellUi(state.owner, run);
-        r = Run(run, s, ui, &sh);
-        delete ui;
+        if (!(state.flags & FOF_SILENT)) ui = std::make_unique<ShellUi>(state.owner, run);
+        r = Run(run, s, ui.get(), &sh);
     }
+    // With an undo entry to record, the copy window stays until that is done, so
+    // no item still has its temporary name when the window closes.
+    if (!record) ui.reset();
     std::vector<std::wstring> lost;
     if (!r.cancelled && !r.fallback.empty()) {
         Wh_Log(L"%d item(s) go to Windows' copy", (int)r.fallback.size());
         // Without its own undo entry: the one below covers these items too.
         DWORD flags = state.flags;
-        if (s.undo) flags &= ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD);
+        if (record) flags &= ~(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD);
         lost = HandToWindows(r.fallback, state.owner, flags);
     }
     FinishDirs(sh.get());
 
     // Also after Cancel: what was copied so far can be undone, as with Windows.
-    if (s.undo) {
+    if (record) {
         std::vector<TopItem> copied;
         for (size_t i = 0; i < state.items.size(); i++)
             if (ran[i] && Exists(state.items[i].Dst())) copied.push_back(state.items[i]);
         RecordUndo(copied, state.owner, state.flags, r.notes);
+        ui.reset();
+    } else if (s.undo) {
+        Wh_Log(L"No undo entry: %d items, the limit is %d", (int)run.size(), (int)kUndoMaxItems);
     }
 
     for (size_t i = 0; i < state.items.size(); i++) {
