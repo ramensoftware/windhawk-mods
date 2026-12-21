@@ -11665,7 +11665,6 @@ void NotifyCounted() {
 
 DWORD WINAPI Worker(LPVOID) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     bool sort = false;
     for (;;) {
         std::wstring path;
@@ -11718,8 +11717,6 @@ DWORD WINAPI Worker(LPVOID) {
     }
     if (sort && Enabled())
         NotifyCounted();
-    if (SUCCEEDED(co))
-        CoUninitialize();
     return 0;
 }
 
@@ -11866,18 +11863,22 @@ HRESULT __cdecl CRecursiveFolderOperation_Do_Hook(void* pThis) {
 }
 
 // Hooked once the setting is on, so that the symbols of windows.storage.dll
-// aren't downloaded for nothing.
+// aren't downloaded for nothing. Tried only once: if the symbols can't be
+// hooked, they aren't looked up again on every settings change.
 void HookIfEnabled(bool applyHooks) {
     static std::mutex hookMutex;
-    static bool hooked;
+    static bool attempted;
     std::lock_guard<std::mutex> lock(hookMutex);
-    if (hooked || !Enabled())
+    if (attempted || !Enabled())
         return;
+    attempted = true;
     HMODULE module = LoadLibraryExW(L"windows.storage.dll", nullptr,
                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module)
         return;
 
+    // The copy guards (CRecursiveFolderOperation) are required: without them,
+    // copies, moves and deletes would count the folders' sizes twice.
     // clang-format off
     // windows.storage.dll
     WindhawkUtils::SYMBOL_HOOK folderSizeHooks[] = {
@@ -11910,7 +11911,6 @@ void HookIfEnabled(bool applyHooks) {
             },
             &CRecursiveFolderOperation_Prepare_Original,
             CRecursiveFolderOperation_Prepare_Hook,
-            true,
         },
         {
             {
@@ -11918,7 +11918,6 @@ void HookIfEnabled(bool applyHooks) {
             },
             &CRecursiveFolderOperation_Do_Original,
             CRecursiveFolderOperation_Do_Hook,
-            true,
         },
     };
     // clang-format on
@@ -11927,12 +11926,9 @@ void HookIfEnabled(bool applyHooks) {
         Wh_Log(L"HookSymbols failed for windows.storage.dll");
         return;
     }
-    hooked = true;
-    Wh_Log(L"Folder size hooks: %d %d %d %d",
+    Wh_Log(L"Folder size hooks: %d %d",
            CDefCollection_GetItemProperty_Original != nullptr,
-           CDefCollection_GetItemValueForAsyncCaller_Original != nullptr,
-           CRecursiveFolderOperation_Prepare_Original != nullptr,
-           CRecursiveFolderOperation_Do_Original != nullptr);
+           CDefCollection_GetItemValueForAsyncCaller_Original != nullptr);
     if (applyHooks)
         Wh_ApplyHookOperations();
 }
