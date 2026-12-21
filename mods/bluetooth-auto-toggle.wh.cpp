@@ -51,8 +51,12 @@ Windows boot.
 (leaving radios in Airplane mode or turned off alone).
 - **Safe Power Restoration & Crash Recovery:** Minimizes the off window, ensures
 radios are commanded back on with retries even if the mod is unloaded mid-cycle,
-and persistently tracks in-progress cycles to restore power upon next launch if
-interrupted.
+and persistently tracks in-progress cycles (`cycleInProgress`) so Bluetooth is
+restored upon next launch if the tool process is forcibly killed mid-cycle.
+(Note: an interrupted cycle can leave Bluetooth off until the mod runs again. Also,
+enabling `startupBluetoothState` changes the global Windows Bluetooth radio
+setting, which Windows persists across reboots and remains in effect even after
+the mod is disabled.)
 - **Session-Safe:** Remembers the current Windows logon session across tool
 process restarts using Windows Terminal Services (WTS) logon timestamps.
 - **Graceful Lifecycle & Live Testing:** Responsive to settings updates, mod
@@ -61,14 +65,10 @@ reload, and instant cancellation on shutdown.
 ### Changelog
 
 - **v1.5.0**
-  - Fixed a reconnection loop in continuous monitoring (`toggleOnEveryDeviceConnection`)
-when a Bluetooth device briefly bounces profiles (`IsConnected` false then true)
-after an off-on radio cycle.
-  - Replaced separate connect/disconnect pending lists with a single chronological
-event queue so rapid state transitions are processed in exact order.
-  - Kept post-cycle suppression active for the full 60-second window measured
-from cycle completion (matching both device IDs and normalized device names)
-instead of erasing the suppression entry on the first reconnect event.
+  - Fixed repeated Bluetooth off-on cycles in continuous monitoring when a device
+briefly disconnects and reconnects shortly after a cycle.
+  - Added a README note documenting global Windows Bluetooth state persistence and
+interrupted-cycle recovery behavior.
 - **v1.4.0**
   - Added `applyToAllDevices` setting (enabled by default) and `targetDevices`
 filter list to allow restricting auto-toggle initiation to specific Bluetooth
@@ -127,7 +127,7 @@ restarts.
 
 - toggleOnEveryDeviceConnection: false
   $name: Toggle on Every Device Connection
-  $description: Continuously monitors and cycles Bluetooth whenever any eligible Bluetooth device connects throughout the session (briefly power-cycling the radio and disconnecting active devices). Overrides single-cycle limit for new device connections.
+  $description: Continuously monitors and cycles Bluetooth whenever any eligible Bluetooth device connects throughout the session (with a 60-second post-cycle cooldown per dropped device to prevent reconnection loops; briefly disconnects active devices). Overrides single-cycle limit for new device connections.
 
 - applyToAllDevices: true
   $name: Apply to all devices by default
@@ -406,18 +406,6 @@ static void PruneExpiredDropsLocked(ULONGLONG nowTick) {
   }
 }
 
-static bool IsDroppedEntryMatchedLocked(const std::wstring &id,
-                                        const std::wstring &nameLower) {
-  if (g_droppedByCycle.find(id) != g_droppedByCycle.end()) {
-    return true;
-  }
-  if (!nameLower.empty() &&
-      g_droppedNamesByCycle.find(nameLower) != g_droppedNamesByCycle.end()) {
-    return true;
-  }
-  return false;
-}
-
 static void RecordCycleDroppedDevices(
     const std::vector<std::pair<std::wstring, std::wstring>> &devices,
     ULONGLONG cycleEndTick) {
@@ -441,7 +429,11 @@ static bool IsSuppressedByRecentCycle(const std::wstring &id,
   std::wstring nameLower = ToLower(TrimWhitespace(name));
   AcquireSRWLockExclusive(&g_droppedByCycleLock);
   PruneExpiredDropsLocked(nowTick);
-  bool suppressed = IsDroppedEntryMatchedLocked(id, nameLower);
+  bool suppressed = g_droppedByCycle.find(id) != g_droppedByCycle.end();
+  if (!suppressed && !nameLower.empty()) {
+    suppressed =
+        g_droppedNamesByCycle.find(nameLower) != g_droppedNamesByCycle.end();
+  }
   ReleaseSRWLockExclusive(&g_droppedByCycleLock);
   return suppressed;
 }
@@ -1201,14 +1193,8 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
 
       std::vector<std::wstring> orderedCandidates;
       std::unordered_set<std::wstring> candidateSet;
-      std::vector<std::wstring> absorbedLabels;
 
-      AcquireSRWLockExclusive(&g_droppedByCycleLock);
       AcquireSRWLockExclusive(&g_connectedDevicesLock);
-
-      ULONGLONG nowTick = GetTickCount64();
-      PruneExpiredDropsLocked(nowTick);
-
       for (const auto &ev : pendingEvents) {
         if (!ev.isConnected) {
           g_knownConnectedDeviceIds.erase(ev.id);
@@ -1222,34 +1208,12 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
           continue;
         }
 
-        std::wstring cachedName;
-        auto itName = cachedNamesCopy.find(ev.id);
-        if (itName != cachedNamesCopy.end()) {
-          cachedName = itName->second;
-        }
-        std::wstring nameLower = ToLower(TrimWhitespace(cachedName));
-
-        // Keep post-cycle suppression active for the full cooldown window
-        // without erasing on first reconnect so profile bounces cannot loop.
-        if (IsDroppedEntryMatchedLocked(ev.id, nameLower)) {
-          g_knownConnectedDeviceIds.insert(ev.id);
-          candidateSet.erase(ev.id);
-          absorbedLabels.push_back(cachedName.empty() ? ev.id : cachedName);
-          continue;
-        }
-
         g_knownConnectedDeviceIds.insert(ev.id);
         if (candidateSet.insert(ev.id).second) {
           orderedCandidates.push_back(ev.id);
         }
       }
-
       ReleaseSRWLockExclusive(&g_connectedDevicesLock);
-      ReleaseSRWLockExclusive(&g_droppedByCycleLock);
-
-      for (const auto &label : absorbedLabels) {
-        Wh_Log(L"Absorbing post-cycle reconnect for \"%s\".", label.c_str());
-      }
 
       std::vector<std::wstring> newCandidateIds;
       newCandidateIds.reserve(orderedCandidates.size());
@@ -1480,7 +1444,7 @@ BOOL Wh_ModInit() {
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
     int argc;
-    LPWSTR *argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
@@ -1528,14 +1492,15 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
 
-        IMAGE_DOS_HEADER *dosHeader = (IMAGE_DOS_HEADER *)GetModuleHandle(nullptr);
-        IMAGE_NT_HEADERS *ntHeaders =
-            (IMAGE_NT_HEADERS *)((BYTE *)dosHeader + dosHeader->e_lfanew);
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
 
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        void *entryPoint = (BYTE *)dosHeader + entryPointRVA;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-        Wh_SetFunctionHook(entryPoint, (void *)EntryPoint_Hook, nullptr);
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
@@ -1555,15 +1520,15 @@ void Wh_ModAfterInit() {
     WCHAR currentProcessPath[MAX_PATH];
     switch (GetModuleFileName(nullptr, currentProcessPath,
                               ARRAYSIZE(currentProcessPath))) {
-    case 0:
-    case ARRAYSIZE(currentProcessPath):
-        Wh_Log(L"GetModuleFileName failed");
-        return;
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
     }
 
-    WCHAR commandLine[MAX_PATH + 2 +
-                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) -
-                      1];
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
 
@@ -1576,12 +1541,13 @@ void Wh_ModAfterInit() {
         }
     }
 
-    using CreateProcessInternalW_t = BOOL(WINAPI *)(
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
         HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
         LPSECURITY_ATTRIBUTES lpProcessAttributes,
         LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
         DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
         PHANDLE hRestrictedUserToken);
     CreateProcessInternalW_t pCreateProcessInternalW =
         (CreateProcessInternalW_t)GetProcAddress(kernelModule,
