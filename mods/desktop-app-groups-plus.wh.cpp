@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.7
+// @version         1.0.8
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -5971,14 +5971,20 @@ std::vector<std::wstring> FindAllGroups(const std::wstring& desktopPath) {
 // object" folder per group, and hooks the registry read APIs so that only
 // this explorer.exe process sees those entries: the CLSID keys come from the
 // private hive, and the mod's GUIDs are added to the Desktop\NameSpace and
-// HideDesktopIcons\NewStartPanel keys when Explorer reads them. Nothing is
-// written to HKCU/HKLM; everything disappears when the mod is unloaded.
+// HideDesktopIcons\NewStartPanel keys when Explorer reads them. Each CLSID key
+// also carries System.HideOnDesktop=1, which Windows 11 26H2 checks when it
+// builds the desktop icon list. Nothing is written to HKCU/HKLM; everything
+// disappears when the mod is unloaded.
 
 const WCHAR kFxGuidPrefix[] = L"{70310000-";
 const std::wstring kFxNsPath =
     L"hkcu\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
 const std::wstring kFxHidePath =
     L"hkcu\\software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
+const std::wstring kFxHideHklmPath =
+    L"hklm\\software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
+const std::wstring kFxHideSubKey =
+    L"software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
 const WCHAR kFxShellInstanceClsid[] = L"{0E5AAE11-A475-4C5B-AB00-C66DE400274E}";
 
 std::wstring LowerW(std::wstring value) {
@@ -6090,9 +6096,23 @@ std::set<HKEY> g_fxNsHandles;
 std::set<HKEY> g_fxHideHandles;
 volatile LONG g_fxTrackedCount = 0;
 
-// Normalised, lowercase key paths the hooks care about.
+// Normalised, lowercase key paths the hooks care about. Explorer reads
+// HideDesktopIcons from HKCU and falls back to HKLM when the HKCU key is
+// missing, so values are served for both.
 bool IsHidePath(const std::wstring& path) {
-    return path == kFxHidePath;
+    return path == kFxHidePath || path == kFxHideHklmPath;
+}
+
+// True for the HideDesktopIcons\NewStartPanel sub key passed to SHRegGet*.
+bool IsHideSubKey(const WCHAR* subKey) {
+    if (!subKey || !*subKey) {
+        return false;
+    }
+    std::wstring path = LowerW(subKey);
+    while (!path.empty() && path.back() == L'\\') {
+        path.pop_back();
+    }
+    return path == kFxHideSubKey;
 }
 
 // Writes a value in the private hive, only if it differs, so Explorer is only
@@ -6148,6 +6168,11 @@ void FxRegisterNode(const std::wstring& guid, const std::wstring& name,
     std::wstring base = L"Classes\\CLSID\\" + guid;
     FxRegStr(base, nullptr, name);
     FxRegDword(base, L"System.IsPinnedToNameSpaceTree", 1);
+    // Windows 11 26H2 asks the shell item for PKEY_HideOnDesktop (the
+    // "System.HideOnDesktop" value of its CLSID key) before the
+    // HideDesktopIcons check; without it the namespace entry is shown as a
+    // regular desktop icon.
+    FxRegDword(base, L"System.HideOnDesktop", 1);
     FxRegDword(base, L"SortOrderIndex", sortIndex);
     FxRegStr(base + L"\\DefaultIcon", nullptr, icon);
     FxRegStr(base + L"\\InProcServer32", nullptr, Shell32Path());
@@ -6590,6 +6615,35 @@ LSTATUS WINAPI RegGetValueW_Hook(HKEY hKey, LPCWSTR sub, LPCWSTR value, DWORD fl
     return RegGetValueW_Original(hKey, sub, value, flags, type, data, cb);
 }
 
+// Windows 11 26H2 checks HideDesktopIcons through the kernelbase
+// SHRegGetBoolUSValueW / SHRegGetUSValueW helpers. They open HKCU and fall
+// back to HKLM with NtOpenKey internally, bypassing the RegOpenKeyExW hook, so
+// our groups would otherwise be read from the real HKLM key (not found) and
+// shown on the desktop. Answer these calls for the mod's GUIDs directly.
+using SHRegGetBoolUSValueW_t = BOOL(WINAPI*)(LPCWSTR, LPCWSTR, BOOL, BOOL);
+SHRegGetBoolUSValueW_t SHRegGetBoolUSValueW_Original;
+using SHRegGetUSValueW_t =
+    LSTATUS(WINAPI*)(LPCWSTR, LPCWSTR, LPDWORD, PVOID, LPDWORD, BOOL, PVOID, DWORD);
+SHRegGetUSValueW_t SHRegGetUSValueW_Original;
+
+BOOL WINAPI SHRegGetBoolUSValueW_Hook(LPCWSTR subKey, LPCWSTR value, BOOL ignoreHkcu,
+                                      BOOL defaultValue) {
+    if (g_fxHive && IsOurNodeName(value) && IsHideSubKey(subKey)) {
+        return TRUE;
+    }
+    return SHRegGetBoolUSValueW_Original(subKey, value, ignoreHkcu, defaultValue);
+}
+
+LSTATUS WINAPI SHRegGetUSValueW_Hook(LPCWSTR subKey, LPCWSTR value, LPDWORD type, PVOID data,
+                                     LPDWORD cb, BOOL ignoreHkcu, PVOID defaultData,
+                                     DWORD defaultSize) {
+    if (g_fxHive && IsOurNodeName(value) && IsHideSubKey(subKey)) {
+        return ServeDword(type, (LPBYTE)data, cb);
+    }
+    return SHRegGetUSValueW_Original(subKey, value, type, data, cb, ignoreHkcu, defaultData,
+                                     defaultSize);
+}
+
 FARPROC KernelBaseFunction(const char* name) {
     HMODULE module = GetModuleHandleW(L"kernelbase.dll");
     FARPROC proc = module ? GetProcAddress(module, name) : nullptr;
@@ -6827,6 +6881,14 @@ void InitExplorerIntegration() {
               HookKernelBase("RegGetValueW", RegGetValueW_Hook, &RegGetValueW_Original) &&
               HookKernelBase("RegEnumValueW", RegEnumValueW_Hook, &RegEnumValueW_Original) &&
               HookKernelBase("RegCreateKeyExW", RegCreateKeyExW_Hook, &RegCreateKeyExW_Original);
+    // Optional: present since Windows 10, but the registry hooks above already
+    // cover systems where these helpers don't exist.
+    if (ok && !(HookKernelBase("SHRegGetBoolUSValueW", SHRegGetBoolUSValueW_Hook,
+                               &SHRegGetBoolUSValueW_Original) &&
+                HookKernelBase("SHRegGetUSValueW", SHRegGetUSValueW_Hook,
+                               &SHRegGetUSValueW_Original))) {
+        Wh_Log(L"File Explorer integration: SHReg value hooks unavailable");
+    }
     if (!ok) {
         // The remaining hooks (if any) pass through because g_fxHive is null.
         HKEY hive = g_fxHive;
