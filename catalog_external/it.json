@@ -771,6 +771,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ca79a26ad26bfd47b4aaf5ebe0f94d37dcf02f7f/mods/desktop-app-groups-plus.wh.cpp"
       }
     },
+    "desktop-berths": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797872991262,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797872991262,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "wurenrumian",
+        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lruntimeobject",
+        "description": "Keeps pinned apps static (or hidden) and centers running apps grouped by virtual desktop (Windows 11, left or centered taskbar).",
+        "github": "https://github.com/wurenrumian",
+        "homepage": "https://github.com/wurenrumian/Desktop-Berths",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Desktop Berths",
+        "version": "0.1.7"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8990",
+      "source": {
+        "sha256": "cd903573e343fd9cab84b5b858295bc55db23ff74b64f69d19ebc978e5991ee4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0001f6593ac1925b118e53b76a48519eab951959/mods/desktop-berths.wh.cpp"
+      }
+    },
     "desktop-column-anchor": {
       "details": {
         "defaultSorting": 0,

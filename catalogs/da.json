@@ -27872,7 +27872,7 @@
         "ratingUsers": 19,
         "reviews": 0,
         "trendingSorting": -0.7136241582242435,
-        "updated": 1797865230000,
+        "updated": 1797872653000,
         "users": 110
       },
       "metadata": {
@@ -27888,7 +27888,7 @@
         ],
         "license": "MIT",
         "name": "Mawaqit Prayer Clock",
-        "version": "0.9.1"
+        "version": "0.9.2"
       }
     },
     "windhawk-quick-file-name": {

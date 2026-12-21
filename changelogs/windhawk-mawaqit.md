@@ -1,3 +1,8 @@
+## 0.9.2 ([Dec 21, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b96b481a9224ce41b7d0867754b2f04865fa43f7/mods/windhawk-mawaqit.wh.cpp))
+
+- Fix taskbar pill placement on secondary monitors (KB5135566).
+- List taskbar positions from left to right in both settings menus.
+
 ## 0.9.1 ([Dec 21, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3f715a63d1fd768378cf1d28584edd99388e8cd1/mods/windhawk-mawaqit.wh.cpp))
 
 - Restore pill placement on newer Windows 11 taskbar layouts (after update: KB5135566) and fix clipping of translated prayer statuses at automatic width. (Issue reported #8912)
