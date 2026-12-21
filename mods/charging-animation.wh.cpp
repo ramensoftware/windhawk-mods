@@ -13,6 +13,8 @@
 // @compilerOptions -luser32 -lgdi32 -lshell32 -ladvapi32 -lwinmm
 // ==/WindhawkMod==
 
+// Copyright (c) 2026 Deepak Balaraman.
+
 // ==WindhawkModReadme==
 /*
 # Charging Animation
@@ -24,17 +26,8 @@ Plays an animation, a battery card and an optional sound when the charger is plu
 ## Requirements
 
 - Windows 10 or Windows 11.
-- Windhawk installed, with the mod enabled.
+- Windhawk installed.
 - Windhawk 2.0+ for the color picker in settings. Older versions accept the color as plain text.
-
-## Install
-
-1. In Windhawk, create a new mod and open it for editing.
-2. Paste `charging-animation.wh.cpp` into the editor.
-3. Save the mod, then turn it on in the Mods list.
-4. Open its settings and pick your animations, card and sounds.
-
-Settings rows that do not apply to your choices hide themselves.
 
 ## What each event does
 
@@ -50,7 +43,7 @@ Settings rows that do not apply to your choices hide themselves.
 | --- | --- | --- | --- | --- |
 | Wave | Bends the desktop outward along a growing ring. | Yes | Yes | Yes |
 | Linear Wave | Two straight refraction fronts cross the screen. | Yes | Yes | Yes |
-| Edge Glow | Light band around the borders with a travelling highlight. | No | Yes | Yes |
+| Edge Glow | Light band around the borders with a traveling highlight. | No | Yes | Yes |
 | Bezel | Dark frame pushes the screen inward. Stops at about 2.2 s. | Yes | No | No |
 | Circuit Trace | PCB traces and charge pulses run along the bottom edge. | No | No | No |
 | Matrix Code | Falling character columns. Stops at about 1.8 s. | No | Yes | No |
@@ -73,15 +66,15 @@ Settings rows that do not apply to your choices hide themselves.
 | Style | Look | Backdrop blur |
 | --- | --- | --- |
 | Fluent | Windows 11 acrylic card with icon tile, percentage, status line and level bar. | Yes |
-| Fluent (Minimal) | Compact badge; no status line. | Yes |
-| Fluent (Tiny) | Compact badge using the system battery glyph; no status line. | Yes |
+| Fluent (Minimal) | Compact badge; no status line except alert captions. | Yes |
+| Fluent (Tiny) | Compact badge using the system battery glyph; no status line except alert captions. | Yes |
 | Fluent Banner | Notification card with header, glyph tile and bottom accent bar. | Yes |
 | Fluent Inline | Bare row: glyph, percentage and status line. | No |
 | Fluent Meter | Settings-style card with a full-width level meter. | Yes |
 | Fluent Slider | Card with a slider track and thumb showing the level. | Yes |
 | PineApple (Card) | Square black/white HUD with large battery icon and bottom bar. | No |
 | Galaxy UI | Wide rounded card with large percentage, badge and bottom bar. | Yes |
-| PineApple (Circle) | Ring dial with percentage, status pill and frosted centre. | Yes |
+| PineApple (Circle) | Ring dial with percentage, status pill and frosted center. | Yes |
 | Capsule | Wide glass pill with badge, percentage, status line and capsule bar. | Yes |
 | Halo Dial | Bare 60-tick ring, percentage and uppercase status pill. | No |
 | Dot Matrix | Flat black/white slab with dot-matrix percentage, 20-dot strip and status line. | No |
@@ -93,6 +86,8 @@ Settings rows that do not apply to your choices hide themselves.
 - Every card refreshes once a second and fades out when its duration ends.
 
 ## Settings
+
+Rows that do not apply to your choices hide themselves.
 
 ### Background effect
 
@@ -116,7 +111,7 @@ Settings rows that do not apply to your choices hide themselves.
 - Custom color fields appear only when that event's color is set to `Custom`.
 - `Origin` and `Motion` hide for animations that do not use them; see the table above.
 - `Duration` stops early for Bezel (2200 ms) and Matrix Code (1800 ms).
-- `Cursor Position` uses the pointer when it is on the target monitor; otherwise it uses that monitor's centre.
+- `Cursor Position` uses the pointer when it is on the target monitor; otherwise it uses that monitor's center.
 
 ### Sounds
 
@@ -131,6 +126,7 @@ Settings rows that do not apply to your choices hide themselves.
 - Unresolved aliases play as a Windows system sound at the system volume. A missing file plays nothing.
 - Supports PCM WAV at 8, 16, 24 and 32 bits, plus 32-bit float WAV, including `WAVE_FORMAT_EXTENSIBLE`. Other WAV formats fall back to system playback at system volume.
 - The alert sound shares the same player and volume.
+- Only one sound plays at a time; a new sound, including an alert sound, stops the previous one.
 
 ### Stats panel
 
@@ -161,15 +157,17 @@ Settings rows that do not apply to your choices hide themselves.
 | Charging milestones | On / Off | Off |
 | Milestone levels | Comma-separated, 5-100 | `50, 80, 100` |
 | Alert sound | `.wav` path or system sound alias | Empty |
-| Show card | On / Off | Off |
+| Show card | On / Off | On |
 
-- The mod checks the battery every 15 seconds and right after each power event.
+- The mod reacts to battery level changes and power events right away.
 - Low battery fires once while on battery at or below the threshold. It re-arms when on AC or above the threshold.
+- `Low battery level` also controls when cards turn red, even with the low battery alert off.
 - Milestones fire once per level crossed while charging. `100` is captioned `Fully Charged`; lower levels read `Reached 80%`.
 - Levels already held at startup or plug-in never fire retroactively. Levels crossed while a feature is off are recorded, not replayed later.
 - Alert cards reuse the stats panel style, position, theme, accent and duration. Low battery uses the unplugged palette; milestones use the plugged-in palette.
 - Alerts never start an animation or dim the screen.
-- Every alert option is off by default.
+- The `Low battery alert` and `Charging milestones` switches are off by default; `Show card` is on by default. Set `Alert sound` to also play a sound.
+- If an alert fires together with a power event, the alert sound replaces the event sound.
 
 ### Colors
 
@@ -196,6 +194,7 @@ When on (default), a full-screen app, game or presentation skips the animation, 
 - Wave, Linear Wave and Bezel capture the desktop. Protected full-screen video may come back black; the other 12 animations never capture.
 - On a slow machine, the two wave animations use a coarser pixel step to stay smooth.
 - This mod does not replace Charging Sound. If both play on the same event, you hear two sounds.
+- The low battery alert plays once. For a repeating alarm, use [Low Battery Alarm](https://windhawk.net/mods/low-battery-alarm).
 
 ## Troubleshooting
 
@@ -212,12 +211,6 @@ When on (default), a full-screen app, game or presentation skips the animation, 
 
 - Wave effect inspired by [Magic Pointer](https://windhawk.net/mods/magic-pointer).
 - Power notification handling adapted from [Charging Sound](https://windhawk.net/mods/charging-sound).
-
-## License
-
-MIT. See `LICENSE`.
-
-Copyright (c) 2026 Deepak Balaraman.
 
 More from the author at [dpakb.com](https://dpakb.com) and [GitHub](https://github.com/DeepakBalaraman).
 */
@@ -310,7 +303,7 @@ More from the author at [dpakb.com](https://dpakb.com) and [GitHub](https://gith
       - reverse: Reverse (Collapse)
   - Origin: bottom
     $name: Origin
-    $description: "Where the animation starts or enters from. Cursor Position follows the pointer when it is on the target monitor; otherwise it uses the monitor centre."
+    $description: "Where the animation starts or enters from. Cursor Position follows the pointer when it is on the target monitor; otherwise it uses the monitor center."
     #! $showIf: {Animation: [ripple, linearwave, edgeglow, matrix, aurora, hex, sparks, radar, bloom, sheen, caustic]}
     $options:
       - topleft: Top Left
@@ -460,16 +453,15 @@ More from the author at [dpakb.com](https://dpakb.com) and [GitHub](https://gith
 - Alerts:
   - LowBattery: false
     $name: Low battery alert
-    $description: "Play a sound and show a card when the battery drops to the low level while on battery."
+    $description: "Show a card and play the alert sound (if set) when the battery drops to the low level while on battery."
   - LowThreshold: 20
     $name: Low battery level (%)
-    $description: "The battery level at or below which the low battery alert fires."
+    $description: "The battery level at or below which the low battery alert fires and cards turn red."
     #! $min: 5
     #! $max: 50
-    #! $showIf: {LowBattery: true}
   - Milestones: false
     $name: Charging milestones
-    $description: "Play a sound and show a card when charging reaches a milestone level."
+    $description: "Show a card and play the alert sound (if set) when charging reaches a milestone level."
   - MilestoneLevels: "50, 80, 100"
     $name: Milestone levels (%)
     $description: "Comma-separated battery levels to announce while charging, from 5 to 100."
@@ -477,7 +469,7 @@ More from the author at [dpakb.com](https://dpakb.com) and [GitHub](https://gith
   - Sound: ""
     $name: Alert sound
     $description: "Absolute path to a .wav file, or a system sound alias such as Notification.IM. Leave empty for silence."
-  - ShowCard: false
+  - ShowCard: true
     $name: Show card
     $description: "Show an alert card using the StatsPanel style, position, theme and duration."
 - QuietMode: true
@@ -525,6 +517,9 @@ const GUID DECLSPEC_SELECTANY GUID_ACDC_POWER_SOURCE = { 0x5d3e9a59, 0xe9d5, 0x4
 #ifdef __cplusplus
 }
 #endif
+
+// Local battery percentage GUID so the SDK GUID symbol is not needed at link time.
+const GUID kGUIDBatteryPercentageRemaining = { 0xa7ad8041, 0xb45a, 0x4cae, { 0x87, 0xa3, 0xee, 0xcb, 0xb4, 0x68, 0xa9, 0xe1 } };
 
 ////////////////////////////////////////////////////////////////////////////////
 // Constants & Globals
@@ -579,7 +574,6 @@ struct Settings {
     bool statsPluggedIn = true;
     bool statsUnplugged = true;
     std::wstring statsTheme;
-    std::wstring statsThemeMode;
     std::wstring statsPosition;
     std::wstring statsColor;
     std::wstring statsCustomColor;
@@ -1302,6 +1296,7 @@ bool SessionIsLocked() {
 struct WavJob {
     WAVEFORMATEX fmt{};
     std::vector<uint8_t> data;
+    std::atomic<bool> stop{false};
 };
 
 std::mutex g_soundMtx;
@@ -1313,7 +1308,7 @@ DWORD WINAPI WavPlaybackThread(LPVOID param) {
     auto* holder = static_cast<std::shared_ptr<WavJob>*>(param);
     std::shared_ptr<WavJob> job = *holder;
     delete holder;
-    if (!job || job->data.empty()) {
+    if (!job || job->data.empty() || job->stop.load()) {
         return 0;
     }
     HWAVEOUT hwo = nullptr;
@@ -1331,15 +1326,21 @@ DWORD WINAPI WavPlaybackThread(LPVOID param) {
     WAVEHDR hdr{};
     hdr.lpData = reinterpret_cast<LPSTR>(job->data.data());
     hdr.dwBufferLength = static_cast<DWORD>(job->data.size());
+    bool prepared = false;
     bool written = false;
-    if (waveOutPrepareHeader(hwo, &hdr, sizeof(hdr)) == MMSYSERR_NOERROR) {
-        if (waveOutWrite(hwo, &hdr, sizeof(hdr)) == MMSYSERR_NOERROR) {
+    // waveOutOpen can take a moment while the audio stack starts. A stop asked
+    // for during that time is seen here before anything is played.
+    if (!job->stop.load() && !g_stopping.load() &&
+        waveOutPrepareHeader(hwo, &hdr, sizeof(hdr)) == MMSYSERR_NOERROR) {
+        prepared = true;
+        if (!job->stop.load() && !g_stopping.load() &&
+            waveOutWrite(hwo, &hdr, sizeof(hdr)) == MMSYSERR_NOERROR) {
             written = true;
         }
     }
     if (written) {
         while (!(hdr.dwFlags & WHDR_DONE)) {
-            if (g_stopping.load()) {
+            if (g_stopping.load() || job->stop.load()) {
                 waveOutReset(hwo);
                 break;
             }
@@ -1348,6 +1349,8 @@ DWORD WINAPI WavPlaybackThread(LPVOID param) {
         for (int i = 0; i < 400 && !(hdr.dwFlags & WHDR_DONE); i++) {
             Sleep(5);
         }
+    }
+    if (prepared) {
         waveOutUnprepareHeader(hwo, &hdr, sizeof(hdr));
     }
     {
@@ -1364,6 +1367,11 @@ void StopSoundPlayback() {
     HANDLE thread = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_soundMtx);
+        // The flag lets a worker that has not reached waveOutWrite yet bail
+        // out at once, even before the device handle is recorded.
+        if (g_soundJob) {
+            g_soundJob->stop = true;
+        }
         if (g_soundDevice) {
             waveOutReset(g_soundDevice);
         }
@@ -1372,7 +1380,7 @@ void StopSoundPlayback() {
     // Also stops any alias played through PlaySoundW.
     PlaySoundW(nullptr, nullptr, 0);
     if (thread) {
-        WaitForSingleObject(thread, 2000);
+        WaitForSingleObject(thread, INFINITE);
         std::lock_guard<std::mutex> lock(g_soundMtx);
         if (g_soundThread == thread) {
             CloseHandle(thread);
@@ -1577,51 +1585,82 @@ bool PlayWavWithVolume(const std::wstring& path, int volume) {
             }
         }
     }
-    StopSoundPlayback();
     auto* holder = new std::shared_ptr<WavJob>(job);
-    HANDLE thread = CreateThread(nullptr, 0, WavPlaybackThread, holder, 0, nullptr);
+    HANDLE thread = CreateThread(nullptr, 0, WavPlaybackThread, holder,
+                                 CREATE_SUSPENDED, nullptr);
     if (!thread) {
         delete holder;
         return false;
     }
+    // Publish the job before the worker can run, so the thread always sees the
+    // job as current and StopSoundPlayback can reach it.
     {
         std::lock_guard<std::mutex> lock(g_soundMtx);
         g_soundThread = thread;
         g_soundJob = job;
     }
+    if (ResumeThread(thread) == static_cast<DWORD>(-1)) {
+        Wh_Log(L"Could not start the audio playback thread.");
+        {
+            std::lock_guard<std::mutex> lock(g_soundMtx);
+            if (g_soundThread == thread) {
+                g_soundThread = nullptr;
+                g_soundJob.reset();
+            }
+        }
+        TerminateThread(thread, 0);
+        CloseHandle(thread);
+        delete holder;
+        return false;
+    }
     return true;
 }
 
 bool QuerySoundAliasPath(HKEY root, const std::wstring& subkey, std::wstring& value) {
-    HKEY key = nullptr;
-    if (RegOpenKeyExW(root, subkey.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) {
-        return false;
-    }
-    DWORD type = 0;
-    DWORD size = 0;
-    bool ok = false;
-    if (RegQueryValueExW(key, nullptr, nullptr, &type, nullptr, &size) == ERROR_SUCCESS &&
-        (type == REG_SZ || type == REG_EXPAND_SZ) && size > sizeof(wchar_t)) {
-        std::wstring buf(size / sizeof(wchar_t), L'\0');
-        if (RegQueryValueExW(key, nullptr, nullptr, &type,
-                             reinterpret_cast<LPBYTE>(buf.data()), &size) == ERROR_SUCCESS) {
-            buf.resize(wcslen(buf.c_str()));
-            if (type == REG_EXPAND_SZ && !buf.empty()) {
-                const DWORD need = ExpandEnvironmentStringsW(buf.c_str(), nullptr, 0);
-                if (need > 0) {
-                    std::wstring expanded(need, L'\0');
-                    if (ExpandEnvironmentStringsW(buf.c_str(), expanded.data(), need) > 0) {
-                        expanded.resize(wcslen(expanded.c_str()));
-                        buf = expanded;
+    // windhawk.exe can run as a 32-bit process, so the system sound scheme under
+    // HKLM would otherwise be redirected to WOW6432Node. Read the native view
+    // first and fall back to the process view.
+    const REGSAM nativeView = static_cast<REGSAM>(KEY_READ | KEY_WOW64_64KEY);
+    const REGSAM processView = static_cast<REGSAM>(KEY_READ);
+    const REGSAM views[2] = {
+        root == HKEY_LOCAL_MACHINE ? nativeView : processView,
+        processView,
+    };
+    const int viewCount = root == HKEY_LOCAL_MACHINE ? 2 : 1;
+    for (int view = 0; view < viewCount; view++) {
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(root, subkey.c_str(), 0, views[view], &key) != ERROR_SUCCESS) {
+            continue;
+        }
+        DWORD type = 0;
+        DWORD size = 0;
+        bool ok = false;
+        if (RegQueryValueExW(key, nullptr, nullptr, &type, nullptr, &size) == ERROR_SUCCESS &&
+            (type == REG_SZ || type == REG_EXPAND_SZ) && size > sizeof(wchar_t)) {
+            std::wstring buf(size / sizeof(wchar_t), L'\0');
+            if (RegQueryValueExW(key, nullptr, nullptr, &type,
+                                 reinterpret_cast<LPBYTE>(buf.data()), &size) == ERROR_SUCCESS) {
+                buf.resize(wcslen(buf.c_str()));
+                if (type == REG_EXPAND_SZ && !buf.empty()) {
+                    const DWORD need = ExpandEnvironmentStringsW(buf.c_str(), nullptr, 0);
+                    if (need > 0) {
+                        std::wstring expanded(need, L'\0');
+                        if (ExpandEnvironmentStringsW(buf.c_str(), expanded.data(), need) > 0) {
+                            expanded.resize(wcslen(expanded.c_str()));
+                            buf = expanded;
+                        }
                     }
                 }
+                value = buf;
+                ok = !value.empty();
             }
-            value = buf;
-            ok = !value.empty();
+        }
+        RegCloseKey(key);
+        if (ok) {
+            return true;
         }
     }
-    RegCloseKey(key);
-    return ok;
+    return false;
 }
 
 std::wstring ResolveSoundAlias(const std::wstring& alias) {
@@ -3849,7 +3888,7 @@ private:
         const float innerQ = innerR * innerR * invMaxQ;
         const float bandQ = std::max(innerQ * 0.35f, 0.0001f);
 
-        for (int y = 0; y < h; y++) {
+        workers_.ForRows(0, h, [&](int y) {
             const float dy = static_cast<float>(y) + 0.5f - center_.y;
             const float dy2 = dy * dy;
             uint32_t* row = surface_.Row(y);
@@ -3885,7 +3924,7 @@ private:
                     }
                 }
             }
-        }
+        }, true, 8);
 
         window_.Present(surface_, monitor_.left, monitor_.top, 255);
         firstFrame_ = false;
@@ -3980,7 +4019,7 @@ private:
             return;
         }
 
-        for (int y = 0; y < h; y++) {
+        workers_.ForRows(0, h, [&](int y) {
             const float rowBase =
                 (0.5f - center_.x) * sheenDirX_ +
                 (static_cast<float>(y) + 0.5f - center_.y) * sheenDirY_;
@@ -4001,7 +4040,7 @@ private:
                 }
                 proj += sheenDirX_;
             }
-        }
+        }, true, 8);
 
         window_.Present(surface_, monitor_.left, monitor_.top, 255);
         firstFrame_ = false;
@@ -4074,7 +4113,7 @@ private:
         const uint32_t ink = PackPremultiplied(g_glow.At(t * 0.25f), 1.0f);
         const float invMaxQ = 1.0f / std::max(1.0f, maxRadius_ * maxRadius_);
         const float lutScale = static_cast<float>(kAmbientLutCount - 1);
-        for (int y = 0; y < h; y++) {
+        workers_.ForRows(0, h, [&](int y) {
             const float dy = static_cast<float>(y) + 0.5f - center_.y;
             const float dy2 = dy * dy;
             uint32_t* row = surface_.Row(y);
@@ -4094,7 +4133,7 @@ private:
                     row[x] = ScalePremultiplied(ink, alpha);
                 }
             }
-        }
+        }, true, 8);
 
         window_.Present(surface_, monitor_.left, monitor_.top, 255);
         firstFrame_ = false;
@@ -4183,7 +4222,7 @@ private:
             micaInk_[i] = PackPremultiplied(g_glow.At(t * 0.20f + q * 0.22f), 1.0f);
         }
         const float lutScale = static_cast<float>(kAmbientLutCount - 1);
-        for (int y = 0; y < h; y++) {
+        workers_.ForRows(0, h, [&](int y) {
             const float rc1 = micaRowCos1_[y];
             const float rs1 = micaRowSin1_[y];
             const float rc2 = micaRowCos2_[y];
@@ -4204,7 +4243,7 @@ private:
                     static_cast<int>(pool * lutScale + 0.5f), kAmbientLutCount - 1);
                 row[x] = ScalePremultiplied(micaInk_[idx], alpha);
             }
-        }
+        }, true, 8);
 
         window_.Present(surface_, monitor_.left, monitor_.top, 255);
         firstFrame_ = false;
@@ -7207,7 +7246,7 @@ private:
             return RefreshPineAppleDesktop(stats, title, detail);
         }
         if (KeyIs(style_.theme, L"icons")) {
-            return RefreshFluentTiny(stats, title);
+            return RefreshFluentTiny(stats, title, detail);
         }
         return RefreshFluent(stats, title, detail, KeyIs(style_.theme, L"minimal"));
     }
@@ -7239,7 +7278,8 @@ private:
 
         SIZE titleSize{};
         SIZE detailSize{};
-        const bool showDetail = !minimal && !detail.empty();
+        const bool showDetail =
+            !detail.empty() && (!minimal || !style_.captionOverride.empty());
         HDC measure = CreateCompatibleDC(nullptr);
         if (measure) {
             HGDIOBJ previous = SelectObject(measure, titleFont);
@@ -7456,10 +7496,12 @@ private:
     // Fluent (Tiny): the minimal badge, with the battery drawn from the Segoe
     // Fluent Icons font instead of by hand, so it is the icon the system itself
     // uses. It sits bare, without the tinted tile, and keeps the level bar.
-    bool RefreshFluentTiny(const ChargingStats& stats, const std::wstring& title) {
+    bool RefreshFluentTiny(const ChargingStats& stats, const std::wstring& title,
+                           const std::wstring& detail) {
         const float s = scale_;
         const int basePx = std::clamp(style_.fontPx, 8, 64);
         const int titlePx = std::max(12, static_cast<int>(basePx * 1.05f * s + 0.5f));
+        const int detailPx = std::max(9, static_cast<int>(basePx * 0.62f * s + 0.5f));
         const wchar_t* face = CardIconFace();
         const wchar_t glyphChar = CardBatteryGlyph(stats);
 
@@ -7468,7 +7510,14 @@ private:
             OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
             DEFAULT_PITCH | FF_DONTCARE,
             IsWindows11() ? L"Segoe UI Variable Display" : L"Segoe UI");
-        if (!titleFont) {
+        HFONT detailFont = CreateFontW(
+            -detailPx, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+            OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+            DEFAULT_PITCH | FF_DONTCARE,
+            IsWindows11() ? L"Segoe UI Variable Text" : L"Segoe UI");
+        if (!titleFont || !detailFont) {
+            if (titleFont) DeleteObject(titleFont);
+            if (detailFont) DeleteObject(detailFont);
             return false;
         }
 
@@ -7481,13 +7530,20 @@ private:
         const bool showBar = stats.percent >= 0;
 
         SIZE titleSize{};
+        SIZE detailSize{};
         SIZE ink{};
+        const bool showDetail = !style_.captionOverride.empty() && !detail.empty();
         HFONT iconFont = face ? MakeIconFont(face, iconBox) : nullptr;
         HDC measure = CreateCompatibleDC(nullptr);
         if (measure) {
             HGDIOBJ previous = SelectObject(measure, titleFont);
             GetTextExtentPoint32W(measure, title.c_str(), static_cast<int>(title.size()),
                                   &titleSize);
+            if (showDetail) {
+                SelectObject(measure, detailFont);
+                GetTextExtentPoint32W(measure, detail.c_str(),
+                                      static_cast<int>(detail.size()), &detailSize);
+            }
             // The ink sits inside a much larger em box, so the font is measured
             // and resized once instead of guessed at from the box it goes in.
             if (iconFont) {
@@ -7515,9 +7571,14 @@ private:
             DeleteDC(measure);
         }
 
-        const int textW = std::max(static_cast<int>(titleSize.cx),
-                                   showBar ? minTextW : 0);
+        const int lineGap = std::max(1, static_cast<int>(3.0f * s + 0.5f));
+        const int textW = std::max({static_cast<int>(titleSize.cx),
+                                    static_cast<int>(showDetail ? detailSize.cx : 0),
+                                    showBar ? minTextW : 0});
         int textH = static_cast<int>(titleSize.cy);
+        if (showDetail) {
+            textH += lineGap + static_cast<int>(detailSize.cy);
+        }
         if (showBar) {
             textH += barGap + barH;
         }
@@ -7529,6 +7590,7 @@ private:
                 DeleteObject(iconFont);
             }
             DeleteObject(titleFont);
+            DeleteObject(detailFont);
             return false;
         }
 
@@ -7542,6 +7604,7 @@ private:
                 DeleteObject(iconFont);
             }
             DeleteObject(titleFont);
+            DeleteObject(detailFont);
             return false;
         }
 
@@ -7606,8 +7669,21 @@ private:
         SelectObject(dc, previous);
         CompositeText(theme.title);
 
+        if (showDetail) {
+            mask_.Clear();
+            previous = SelectObject(dc, detailFont);
+            TextOutW(dc, textLeft, textTop + static_cast<int>(titleSize.cy) + lineGap,
+                     detail.c_str(), static_cast<int>(detail.size()));
+            GdiFlush();
+            SelectObject(dc, previous);
+            CompositeText(theme.detail);
+        }
+
         if (showBar) {
-            const int barTop = textTop + static_cast<int>(titleSize.cy) + barGap;
+            const int barTop = textTop + static_cast<int>(titleSize.cy) +
+                               (showDetail ? lineGap + static_cast<int>(detailSize.cy)
+                                           : 0) +
+                               barGap;
             const float barRight = static_cast<float>(textLeft + textW);
             FillRounded(surface_,
                         MakeRect(static_cast<float>(textLeft), static_cast<float>(barTop),
@@ -7639,6 +7715,7 @@ private:
             DeleteObject(iconFont);
         }
         DeleteObject(titleFont);
+        DeleteObject(detailFont);
 
         return PlaceOnScreen(width, height);
     }
@@ -9810,7 +9887,8 @@ private:
 
         int cursorY = shadow + pad;
         DrawDotText(surface_,
-                    static_cast<float>(shadow + pad + (contentW - numberW) / 2),
+                    static_cast<float>(shadow + pad) +
+                        static_cast<float>(contentW - numberW) * 0.5f,
                     static_cast<float>(cursorY), dotPx, gapPx, number, numberInk,
                     0.98f);
         cursorY += numberH;
@@ -10329,8 +10407,8 @@ StatsOverlay g_stats;
 ////////////////////////////////////////////////////////////////////////////////
 // Battery Alerts
 
-// Polling timer on the hidden message window. The power broadcast only reports
-// plug events, so the level is sampled here to catch a threshold crossing.
+// Fallback polling timer on the hidden message window, used only when the
+// battery percentage power notification cannot be registered.
 constexpr UINT_PTR kAlertTimerId = 0x52;
 constexpr UINT kAlertPollMs = 15000;
 
@@ -10342,7 +10420,6 @@ struct AlertTracker {
     bool initialized = false;
     int lastPercent = -1;
     bool lastOnAc = false;
-    bool lastCharging = false;
     bool lowFired = false;
     std::set<int> milestonesFired;
 };
@@ -10374,8 +10451,7 @@ std::set<int> ParseMilestoneLevels(const std::wstring& text) {
 
 // Plays the alert sound and, when allowed, shows the alert card. Returns true
 // when the card was shown, so the caller can keep it from being painted over.
-bool FireAlert(AlertKind kind, const ChargingStats& stats, int milestone) {
-    (void)stats;
+bool FireAlert(AlertKind kind, int milestone) {
     if (ShouldSuppressEffects()) {
         return false;
     }
@@ -10466,7 +10542,6 @@ bool CheckBatteryAlerts(bool powerEvent = false, bool eventOnAc = false) {
         tracker.initialized = true;
         tracker.lastPercent = percent;
         tracker.lastOnAc = onAc;
-        tracker.lastCharging = stats.charging;
         if (onAc) {
             if (percent >= 0) {
                 for (int level : milestones) {
@@ -10522,7 +10597,7 @@ bool CheckBatteryAlerts(bool powerEvent = false, bool eventOnAc = false) {
                 }
                 tracker.milestonesFired.insert(level);
                 if (milestonesEnabled &&
-                    FireAlert(AlertKind::Milestone, stats, level)) {
+                    FireAlert(AlertKind::Milestone, level)) {
                     cardShown = true;
                 }
             }
@@ -10536,7 +10611,7 @@ bool CheckBatteryAlerts(bool powerEvent = false, bool eventOnAc = false) {
             (wasOnAc ||
              (previousPercent >= 0 && previousPercent > lowThreshold))) {
             tracker.lowFired = true;
-            if (FireAlert(AlertKind::LowBattery, stats, 0)) {
+            if (FireAlert(AlertKind::LowBattery, 0)) {
                 cardShown = true;
             }
         }
@@ -10544,7 +10619,6 @@ bool CheckBatteryAlerts(bool powerEvent = false, bool eventOnAc = false) {
 
     tracker.lastPercent = percent;
     tracker.lastOnAc = onAc;
-    tracker.lastCharging = stats.charging;
     return cardShown;
 }
 
@@ -10753,6 +10827,11 @@ LRESULT CALLBACK PowerWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
     }
     if (uMsg == WM_POWERBROADCAST && wParam == PBT_POWERSETTINGCHANGE) {
         POWERBROADCAST_SETTING* pbs = (POWERBROADCAST_SETTING*)lParam;
+        if (pbs && pbs->PowerSetting == kGUIDBatteryPercentageRemaining &&
+            pbs->DataLength == sizeof(DWORD)) {
+            CheckBatteryAlerts();
+            return TRUE;
+        }
         if (pbs && pbs->PowerSetting == GUID_ACDC_POWER_SOURCE && pbs->DataLength == sizeof(DWORD)) {
             DWORD currentACStatus;
             std::memcpy(&currentACStatus, pbs->Data, sizeof(DWORD));
@@ -10822,10 +10901,15 @@ DWORD WINAPI PowerNotifyThread(LPVOID lpParam) {
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"WindhawkChargingAnimation", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, wc.hInstance, NULL);
     if (hwnd) {
         g_messageWindow = hwnd;
-        SetTimer(hwnd, kAlertTimerId, kAlertPollMs, nullptr);
         // Record the battery baseline before any power event can arrive.
         CheckBatteryAlerts();
         HPOWERNOTIFY hPowerNotify = RegisterPowerSettingNotification(hwnd, &GUID_ACDC_POWER_SOURCE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        HPOWERNOTIFY hBatteryNotify = RegisterPowerSettingNotification(
+            hwnd, &kGUIDBatteryPercentageRemaining, DEVICE_NOTIFY_WINDOW_HANDLE);
+        if (!hBatteryNotify) {
+            Wh_Log(L"Battery percentage notifications unavailable, falling back to polling.");
+            SetTimer(hwnd, kAlertTimerId, kAlertPollMs, nullptr);
+        }
 
         g_rippleTimer = CreateWaitableTimerExW(nullptr, nullptr,
                                                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
@@ -10873,6 +10957,7 @@ DWORD WINAPI PowerNotifyThread(LPVOID lpParam) {
             g_rippleTimer = nullptr;
         }
         if (hPowerNotify) UnregisterPowerSettingNotification(hPowerNotify);
+        if (hBatteryNotify) UnregisterPowerSettingNotification(hBatteryNotify);
         KillTimer(hwnd, kAlertTimerId);
         g_messageWindow = nullptr;
         DestroyWindow(hwnd);
@@ -10962,7 +11047,6 @@ void LoadSettings() {
     g_settings.statsPluggedIn = statsPluggedIn;
     g_settings.statsUnplugged = statsUnplugged;
     g_settings.statsTheme = statsTheme.get();
-    g_settings.statsThemeMode = statsThemeMode.get();
     g_settings.statsPosition = statsPosition.get();
     g_settings.statsColor = statsColor.get();
     g_settings.statsCustomColor = statsCustomColor.get();
