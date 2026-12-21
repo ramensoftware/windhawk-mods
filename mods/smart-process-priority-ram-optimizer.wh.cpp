@@ -2594,6 +2594,10 @@ class WasapiAudioMonitor {
         return m_started.load(std::memory_order_acquire);
     }
 
+    bool ConsumeDeferredWake() {
+        return m_wakeDeferred.exchange(false, std::memory_order_acq_rel);
+    }
+
     void ProcessPendingEvents() {
         if (!m_started.load(std::memory_order_acquire)) {
             return;
@@ -2878,12 +2882,16 @@ class WasapiAudioMonitor {
         ULONGLONG now = GetTickCount64();
         ULONGLONG prev = m_lastWakeTick.load(std::memory_order_relaxed);
         if (now >= prev && (now - prev) < 1000) {
+            m_wakeDeferred.store(true, std::memory_order_release);
             return;
         }
         if (m_lastWakeTick.compare_exchange_strong(prev, now, std::memory_order_acq_rel)) {
+            m_wakeDeferred.store(false, std::memory_order_release);
             if (g_wakeEvent) {
                 SetEvent(g_wakeEvent);
             }
+        } else {
+            m_wakeDeferred.store(true, std::memory_order_release);
         }
     }
 
@@ -3196,6 +3204,7 @@ class WasapiAudioMonitor {
     std::atomic<bool> m_started{false};
     std::atomic<bool> m_needsRescan{false};
     std::atomic<bool> m_hasExpired{false};
+    std::atomic<bool> m_wakeDeferred{false};
     std::atomic<ULONGLONG> m_lastWakeTick{0};
     std::mutex m_mutex;
     IMMDeviceEnumerator* m_pEnumerator = nullptr;
@@ -3326,7 +3335,7 @@ GetActiveAudioProcessIdsCached(const ModSettings& settings) {
         }
     }
 
-    g_audioPidsCache = combined;
+    g_audioPidsCache = std::move(combined);
     g_audioPidsCacheTime = now;
     return g_audioPidsCache;
 }
@@ -3531,7 +3540,7 @@ static std::vector<ProcessSnapshotEntry> CaptureProcessSnapshotCached() {
         }
         CloseHandle(hSnap);
 
-        g_processSnapshotCache = result;
+        g_processSnapshotCache = std::move(result);
         g_processSnapshotCacheTime = now;
         return g_processSnapshotCache;
     } catch (...) {
@@ -3820,7 +3829,8 @@ static FamilyIdentity ResolveApplicationRoot(
 
 static double SampleCpuPercent(
     DWORD pid, HANDLE hProcess,
-    std::unordered_map<DWORD, CpuSample>& sampleMap = g_cpuSamples);
+    std::unordered_map<DWORD, CpuSample>& sampleMap = g_cpuSamples,
+    int64_t maxSampleAgeMs = 0);
 
 static void UpdateForegroundBoost(DWORD newForegroundPid,
                                   const ModSettings& settings) {
@@ -4118,7 +4128,7 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
         }
 
         if (!isFamilyContinuation) {
-            g_currentBoostedFamily = newFamily;
+            g_currentBoostedFamily = std::move(newFamily);
         }
         g_currentBoostedPid.store(newForegroundPid, std::memory_order_release);
     } catch (const std::exception& ex) {
@@ -4134,7 +4144,8 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
 
 static double
 SampleCpuPercent(DWORD pid, HANDLE hProcess,
-                 std::unordered_map<DWORD, CpuSample>& sampleMap) {
+                 std::unordered_map<DWORD, CpuSample>& sampleMap,
+                 int64_t maxSampleAgeMs) {
     FILETIME creation, exit, kernel, user;
     if (!GetProcessTimes(hProcess, &creation, &exit, &kernel, &user))
         return -1.0;
@@ -4157,7 +4168,8 @@ SampleCpuPercent(DWORD pid, HANDLE hProcess,
         auto deltaWallMs = std::chrono::duration_cast<std::chrono::milliseconds>(
                                now - it->second.sampleTime)
                                .count();
-        if (deltaWallMs > 0) {
+        if (deltaWallMs > 0 &&
+            (maxSampleAgeMs <= 0 || deltaWallMs <= maxSampleAgeMs)) {
             double deltaTimeMs = delta100ns / 10000.0;
             cpuPercent =
                 (deltaTimeMs / (double)deltaWallMs) * 100.0 / GetSystemCoreCount();
@@ -6127,8 +6139,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
 
         if (wsMb >= settings.minProcessMemoryToTrimMb) {
             if (!forceHardTrim) {
-                int backoffSec = GetProcessTrimBackoffCooldownSec(pid, origCreationTime);
-                int cooldownSec = emergency ? (std::max)(45, backoffSec) : backoffSec;
+                int cooldownSec = GetProcessTrimBackoffCooldownSec(pid, origCreationTime);
                 auto itTrim = g_processLastTrimmed.find(pid);
                 if (itTrim != g_processLastTrimmed.end()) {
                     auto diffSec = std::chrono::duration_cast<std::chrono::seconds>(
@@ -6607,7 +6618,7 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
                         std::chrono::duration_cast<std::chrono::seconds>(
                             now - itFocus->second)
                             .count();
-                    if (inactiveSec < 15 * 60) {
+                    if (inactiveSec < 15LL * 60) {
                         return false;
                     }
                 } else {
@@ -6690,7 +6701,8 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
                 continue;
             }
 
-            double cpuPercent = SampleCpuPercent(pid, hProc, g_browserTabCpuSamples);
+            double cpuPercent = SampleCpuPercent(pid, hProc, g_browserTabCpuSamples,
+                                                 /*maxSampleAgeMs=*/120000);
             double procAgeSec = GetProcessAgeSeconds(hProc);
             CloseHandle(hProc);
 
@@ -6805,8 +6817,8 @@ static void PerformMemoryCleanup(const wchar_t* triggerReason,
             100.0;
         DWORD fgPid = GetForegroundProcessId();
 
-        // Below 10% free RAM, relax the anti-thrashing cooldowns so the mod can
-        // react before the system runs out of memory.
+        // Below 10% free RAM, switch to hard trims and the 30s browser-tab window
+        // while preserving per-process page-fault backoff cooldowns.
         bool emergency = freeRamPercent <= 10.0;
 
         TrimStats trimStats;
@@ -7272,7 +7284,7 @@ static void MemoryOptimizerWorker() {
                         bool triggerCooldownElapsed =
                             elapsedSinceTrigger >= adaptiveCooldownSec;
 
-                        SystemHardwareProfile hw = GetHardwareProfile();
+                        const SystemHardwareProfile& hw = GetHardwareProfile();
                         double effectiveFreeRamThreshold = GetEffectiveRamThreshold(
                             settings.freeRamThresholdPercent, hw.totalRamGb, /*isTieredHogs=*/false);
                         double effectiveTieredThreshold = GetEffectiveRamThreshold(
@@ -7395,8 +7407,13 @@ static void MemoryOptimizerWorker() {
             }
 
             DWORD waitSec = (DWORD)std::clamp(settings.checkIntervalSec, 1, 60);
+            DWORD waitMs = waitSec * 1000;
+            if (g_wasapiAudioMonitor.IsRunning() &&
+                g_wasapiAudioMonitor.ConsumeDeferredWake()) {
+                waitMs = (std::min)(waitMs, 1000UL);
+            }
             DWORD waitRes = WaitForMultipleObjects(ARRAYSIZE(waitHandles), waitHandles,
-                                                   FALSE, waitSec * 1000);
+                                                   FALSE, waitMs);
 
             if (waitRes == WAIT_OBJECT_0) {
                 break;
@@ -7537,7 +7554,7 @@ static void LoadSettings() {
 
     // Hardware-Aware Auto-Tuning:
     // Automatically adapt thresholds to the machine's physical hardware capacity.
-    SystemHardwareProfile hw = GetHardwareProfile();
+    const SystemHardwareProfile& hw = GetHardwareProfile();
     if (hw.isLowCoreCount) {
         if (g_settings.systemCpuContentionThresholdPercent > 50) {
             g_settings.systemCpuContentionThresholdPercent = 50;
