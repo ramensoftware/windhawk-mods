@@ -994,11 +994,11 @@ UINT WINAPI GetAutoHideFlags_Hook(void* self) {
     return g_reportAutoHide ? (flags | ABS_AUTOHIDE) : flags;
 }
 bool HookTaskbarDll(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{L"public: virtual unsigned int __cdecl TrayUI::GetAutoHideFlags(void)"},
          &GetAutoHideFlags_Original, GetAutoHideFlags_Hook},
     };
-    if (!WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
         Wh_Log(L"Explorer: TrayUI::GetAutoHideFlags not found; the taskbar's auto-hide setting "
                L"is switched on while the dock is up instead");
         return false;
