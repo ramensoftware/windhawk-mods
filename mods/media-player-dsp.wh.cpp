@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.2
+// @version         0.7.3
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -4743,6 +4743,15 @@ bool g_specNavHeld = false;  // another copy's change in between survives)
 winrt::weak_ref<wux::FrameworkElement> g_specVis;
 double g_specVisAdded = 0;
 bool g_specVisHeld = false;
+// The room slides in and out instead of jumping: how far it's in (0 to 1),
+// eased frame by frame by CompositionTarget::Rendering, subscribed only
+// while it moves. The strip fades in with it. Applied: how much of each
+// element's Added amount is in its margin now.
+constexpr double kRoomSlideMs = 260;
+double g_roomShown = 0, g_roomFrom = 0, g_roomTo = 0, g_roomMs = 0, g_roomStart = 0;
+bool g_roomSliding = false;
+winrt::event_token g_roomToken{};
+double g_specNavApplied = 0, g_specVisApplied = 0;
 [[clang::no_destroy]] wuxc::Primitives::Popup g_specPopup{nullptr};
 [[clang::no_destroy]] wuxc::Image g_specImage{nullptr};
 [[clang::no_destroy]] wuxm::Imaging::WriteableBitmap g_specBitmap{nullptr};
@@ -5235,47 +5244,109 @@ wux::FrameworkElement NowPlayingHost(wux::FrameworkElement const& bar) {
     return nullptr;
 }
 
-void TakeBack(wux::FrameworkElement const& el, double added) {
+// Moves an element's bottom margin from what was added to the new amount
+// (by the difference, so another copy's change in between survives).
+void SetRoom(wux::FrameworkElement const& el, double& applied, double value) {
+    if (value == applied) return;
     wux::Thickness m = el.Margin();
-    m.Bottom = std::max(0.0, m.Bottom - added);
+    m.Bottom = std::max(0.0, m.Bottom + value - applied);
     el.Margin(m);
+    applied = value;
 }
 
-void ReleaseRoom() {
+void ApplyRoom() {
     if (g_specNavHeld) {
-        if (auto n = g_specNav.get()) TakeBack(n, g_specNavAdded);
-        g_specNavHeld = false;
+        if (auto n = g_specNav.get()) SetRoom(n, g_specNavApplied, g_specNavAdded * g_roomShown);
     }
     if (g_specVisHeld) {
-        if (auto v = g_specVis.get()) TakeBack(v, g_specVisAdded);
-        g_specVisHeld = false;
+        if (auto v = g_specVis.get()) SetRoom(v, g_specVisApplied, g_specVisAdded * g_roomShown);
     }
+    if (g_specImage) g_specImage.Opacity(g_roomShown);
+}
+
+// All the way out: nothing held.
+void DropRoom() {
+    g_specNavHeld = false;
+    g_specVisHeld = false;
+    g_specNavApplied = 0;
+    g_specVisApplied = 0;
+}
+
+void StopRoomSlide() {
+    if (!g_roomSliding) return;
+    wuxm::CompositionTarget::Rendering(g_roomToken);
+    g_roomSliding = false;
+}
+
+void RoomFrame() {
+    if (g_stopping) {
+        StopRoomSlide();
+        return;
+    }
+    const double t = g_roomMs > 0 ? std::clamp((spectrum::detail::NowSec() - g_roomStart) * 1000 / g_roomMs, 0.0, 1.0) : 1.0;
+    const double eased = 1 - (1 - t) * (1 - t) * (1 - t);  // fast, then settling
+    g_roomShown = g_roomFrom + (g_roomTo - g_roomFrom) * eased;
+    ApplyRoom();
+    if (t >= 1) {
+        StopRoomSlide();
+        if (g_roomTo == 0) DropRoom();
+    }
+}
+
+// Starts the room towards in (1) or out (0), from where it is.
+void SlideRoom(double to) {
+    if (g_roomTo == to && (g_roomSliding || g_roomShown == to)) return;
+    g_roomFrom = g_roomShown;
+    g_roomTo = to;
+    g_roomMs = kRoomSlideMs * std::abs(to - g_roomFrom);
+    g_roomStart = spectrum::detail::NowSec();
+    if (!g_roomSliding) {
+        g_roomToken = wuxm::CompositionTarget::Rendering([](wf::IInspectable const&, wf::IInspectable const&) {
+            try {
+                RoomFrame();
+            } catch (...) {
+            }
+        });
+        g_roomSliding = true;
+    }
+}
+
+// slide: eased out (the strip turned off, the bar hidden); else at once (at
+// unload).
+void ReleaseRoom(bool slide) {
+    if (slide) {
+        SlideRoom(0);
+        return;
+    }
+    StopRoomSlide();
+    g_roomShown = g_roomFrom = g_roomTo = 0;
+    ApplyRoom();
+    DropRoom();
 }
 
 // Makes room for the strip: the pages and the Now playing view end at its
-// top.
+// top, sliding up to it. An element held while the room is already in (the
+// Now playing view replaced) gets it at once.
 void HoldRoom(double barTop, double h, wux::FrameworkElement const& content) {
     auto n = g_specNav.get();
     if (n && !g_specNavHeld && n.IsLoaded()) {
         const double bottom = n.TransformToVisual(content).TransformPoint(wf::Point{0, 0}).Y + n.ActualHeight();
         g_specNavAdded = std::max(0.0, bottom - barTop) + h;  // also clears any part under the bar
-        wux::Thickness m = n.Margin();
-        m.Bottom += g_specNavAdded;
-        n.Margin(m);
+        g_specNavApplied = 0;
         g_specNavHeld = true;
     }
     auto v = g_specVis.get();
     if (v && !g_specVisHeld && v.IsLoaded()) {
         g_specVisAdded = h;
-        wux::Thickness m = v.Margin();
-        m.Bottom += g_specVisAdded;
-        v.Margin(m);
+        g_specVisApplied = 0;
         g_specVisHeld = true;
     }
+    ApplyRoom();
+    SlideRoom(1);
 }
 
-void RemoveStrip() {
-    ReleaseRoom();
+void RemoveStrip(bool slide) {
+    ReleaseRoom(slide);
     if (g_specTimer) {
         g_specTimer.Stop();
         g_specTimer.Tick(g_specTickToken);
@@ -5309,7 +5380,7 @@ void PlaceStrip() {
         show = w >= 200 && at.Y - h >= 48;
     }
     if (!show) {
-        ReleaseRoom();
+        ReleaseRoom(true);
         if (g_specPopup.IsOpen()) g_specPopup.IsOpen(false);
         spectrum::detail::g_embedW = 0;
         spectrum::detail::g_embedH = 0;
@@ -5375,6 +5446,7 @@ void StripTick() {
 
 void MakeStrip() {
     wuxc::Image img;
+    img.Opacity(g_roomShown);  // fades in as the room slides in
     img.Stretch(wuxm::Stretch::Fill);
     img.IsHitTestVisible(false);
     wuxa::AutomationProperties::SetName(img, L"Frequency curve");
@@ -5414,7 +5486,7 @@ void StripTheme(wux::FrameworkElement const& el) {
 // Takes the button, its menu and the strip out (at unload).
 void ReleaseUi() {
     RemoveButton();
-    RemoveStrip();
+    RemoveStrip(false);
     g_specBar = nullptr;
     g_specNav = nullptr;
     g_specVis = nullptr;
@@ -5436,11 +5508,14 @@ void UiPass() {
     bool buttonOk = b && b.IsLoaded();
     bool spec = g_spectrumOn.load();
     if (!spec && g_specPopup) {
-        RemoveStrip();
+        RemoveStrip(true);
     }
     auto bar = g_specBar.get();
     bool barOk = bar && bar.IsLoaded();
-    if (g_specVisHeld && !g_specVis.get()) g_specVisHeld = false;  // replaced: hold the new one
+    if (g_specVisHeld && !g_specVis.get()) {  // replaced: hold the new one
+        g_specVisHeld = false;
+        g_specVisApplied = 0;
+    }
     if ((want && !buttonOk) || queue || (spec && !barOk)) {
         auto window = wux::Window::Current();
         auto content = window ? window.Content() : nullptr;
