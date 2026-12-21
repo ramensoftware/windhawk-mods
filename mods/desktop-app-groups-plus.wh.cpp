@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.6
+// @version         1.0.7
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -45,6 +45,7 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 - **Tile shadow and hover highlight** in the Windows accent colour.
 - **Keyboard navigation:** from the desktop, Tab selects the first tile (Shift+Tab the last), the arrow keys move between tiles, Home/End jump to the first/last tile, letters select a tile by name, Enter opens the group, F2 renames it, Shift+F10 (or the Menu key) opens the tile menu and Esc returns to the desktop icons. In the popup, arrows/Home/End move through the apps, Enter launches the selected app and typing jumps to an app by name.
 - **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Add files to group..., Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Create backup, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
+- **Groups in File Explorer:** every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there) and stays in place when the mod is disabled or removed, so the files remain easy to reach.
 - **Search across all groups:** press Ctrl+F on the desktop, choose "Search all groups..." in the tile menu, or use the optional global hotkey (Ctrl+Alt+Space by default, configurable in Windhawk settings). Search accepts several words in any order, finds groups by name, shows recently launched apps when the box is empty, and Ctrl+Enter or the right-click menu opens the file's location.
 - **Per-monitor layout memory:** tile positions are remembered for up to 8 monitor arrangements (resolution, scaling, connected monitors) and restored when the layout comes back.
 - **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place; hold Ctrl while dropping files onto a group to copy them instead of moving them.
@@ -67,11 +68,11 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 
 ## How groups are stored
 
-Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` (not on the desktop) and are drawn by the mod as tiles. They contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their folder icon. **If you disable the mod or uninstall it, the tiles disappear and the grouped shortcuts stay in that folder** - copy or move them back to the desktop from `%LOCALAPPDATA%\DesktopAppGroups\Groups` if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
+Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` and are drawn on the desktop as tiles; each group is also registered as a folder item in File Explorer's Desktop folder and pinned in its navigation pane (hidden from the desktop icon grid so only the tile is shown there). They contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their icon. **If you disable the mod or uninstall it, the tiles disappear, but the grouped shortcuts stay in that folder and remain reachable in File Explorer** - copy or move them back to the desktop if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
 
 ## Uninstalling
 
-Disable or remove the mod in Windhawk, or uninstall "Desktop App Groups Plus" from Windows Settings -> Apps -> Installed apps if it was installed with the standalone installer. Your grouped shortcuts and files remain in `%LOCALAPPDATA%\DesktopAppGroups\Groups`; move them back to the desktop manually if needed. The standalone uninstaller also saves the group list and settings to `group-data-backup.reg` / `group-settings-backup.reg` in `%LOCALAPPDATA%\DesktopAppGroups`, which the installer restores on a fresh install; delete that folder after uninstalling to remove everything. Windhawk itself stays installed and can be removed separately.
+Disable or remove the mod in Windhawk, or uninstall "Desktop App Groups Plus" from Windows Settings -> Apps -> Installed apps if it was installed with the standalone installer. Your grouped shortcuts and files remain in `%LOCALAPPDATA%\DesktopAppGroups\Groups` and stay listed in File Explorer's Desktop folder and navigation pane; move them back to the desktop manually if needed. The standalone uninstaller also saves the group list and settings to `group-data-backup.reg` / `group-settings-backup.reg` in `%LOCALAPPDATA%\DesktopAppGroups`, which the installer restores on a fresh install; delete that folder after uninstalling to remove everything. Windhawk itself stays installed and can be removed separately.
 
 ![Group popup and settings](https://raw.githubusercontent.com/UseAbout/desktop-app-groups-plus/main/docs/screenshots/en-popup.png)
 
@@ -5959,6 +5960,272 @@ std::vector<std::wstring> FindAllGroups(const std::wstring& desktopPath) {
     } while (FindNextFileW(search, &found));
     FindClose(search);
     return groups;
+}
+
+// --- File Explorer integration -----------------------------------------------
+//
+// Groups are also listed in File Explorer's Desktop folder and pinned in its
+// navigation pane, while staying hidden from the desktop icon grid (the mod
+// draws the tiles there). This uses the shell's built-in "shell instance
+// object" folder delegate: per-user HKCU registry entries name a CLSID that
+// shell32 wraps around the group folder, add it to the Desktop namespace, and
+// hide its icon on the desktop via HideDesktopIcons\NewStartPanel. Each
+// group's CLSID is derived from its name; SyncExplorerNamespace keeps the
+// entries in step with the groups and removes stale ones. No administrator
+// rights are needed.
+
+const WCHAR kNamespaceTrackingKey[] = L"Software\\DesktopAppGroupsPlus\\ExplorerNamespace";
+const WCHAR kClsidKeyBase[] = L"Software\\Classes\\CLSID\\";
+const WCHAR kDesktopNamespaceBase[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\";
+const WCHAR kHideDesktopIconsKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel";
+const WCHAR kShellInstanceClsid[] = L"{0E5AAE11-A475-4C5B-AB00-C66DE400274E}";
+const WCHAR kFallbackFolderIcon[] = L"%SystemRoot%\\system32\\imageres.dll,-3";
+
+// A stable GUID for a group name (two FNV-1a passes, then a murmur-style
+// finaliser), so the same group keeps the same File Explorer entry.
+std::wstring NamespaceGuidForGroup(const std::wstring& name) {
+    std::wstring key = L"DesktopAppGroupsPlus\\";
+    key += name;
+    CharLowerBuffW(key.data(), (DWORD)key.size());
+    auto hash = [](const std::wstring& text, unsigned long long seed) {
+        unsigned long long h = seed;
+        for (WCHAR ch : text) {
+            h ^= (unsigned long long)ch;
+            h *= 1099511628211ULL;
+        }
+        h ^= h >> 33;
+        h *= 0xff51afd7ed558ccdULL;
+        h ^= h >> 33;
+        h *= 0xc4ceb9fe1a85ec53ULL;
+        h ^= h >> 33;
+        return h;
+    };
+    unsigned long long a = hash(key, 1469598103934665603ULL);
+    unsigned long long b = hash(key + L"#ns", 1099511628211ULL);
+    WCHAR buffer[64];
+    swprintf_s(buffer, L"{%08X-%04X-%04X-%04X-%012llX}",
+               (unsigned)(a & 0xFFFFFFFFULL), (unsigned)((a >> 32) & 0xFFFFULL),
+               (unsigned)(b & 0xFFFFULL), (unsigned)((b >> 16) & 0xFFFFULL),
+               (unsigned long long)((b >> 32) & 0xFFFFFFFFFFFFULL));
+    return buffer;
+}
+
+bool RegSetStringValue(HKEY root, const std::wstring& subKey, PCWSTR valueName,
+                       const std::wstring& data, DWORD type) {
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(root, subKey.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
+                        nullptr) != ERROR_SUCCESS) {
+        return false;
+    }
+    LONG result = RegSetValueExW(key, valueName, 0, type, (const BYTE*)data.c_str(),
+                                 (DWORD)((data.size() + 1) * sizeof(WCHAR)));
+    RegCloseKey(key);
+    return result == ERROR_SUCCESS;
+}
+
+bool RegSetDwordValue(HKEY root, const std::wstring& subKey, PCWSTR valueName, DWORD data) {
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(root, subKey.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key,
+                        nullptr) != ERROR_SUCCESS) {
+        return false;
+    }
+    LONG result = RegSetValueExW(key, valueName, 0, REG_DWORD, (const BYTE*)&data, sizeof(data));
+    RegCloseKey(key);
+    return result == ERROR_SUCCESS;
+}
+
+std::wstring RegGetStringValue(HKEY root, const std::wstring& subKey, PCWSTR valueName) {
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, subKey.c_str(), 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+        return L"";
+    }
+    DWORD type = 0;
+    DWORD size = 0;
+    std::wstring value;
+    if (RegQueryValueExW(key, valueName, nullptr, &type, nullptr, &size) == ERROR_SUCCESS &&
+        (type == REG_SZ || type == REG_EXPAND_SZ) && size >= sizeof(WCHAR)) {
+        value.resize(size / sizeof(WCHAR));
+        if (RegQueryValueExW(key, valueName, nullptr, &type, (BYTE*)value.data(), &size) !=
+            ERROR_SUCCESS) {
+            value.clear();
+        } else {
+            while (!value.empty() && value.back() == L'\0') {
+                value.pop_back();
+            }
+        }
+    }
+    RegCloseKey(key);
+    return value;
+}
+
+bool RegGetDwordValue(HKEY root, const std::wstring& subKey, PCWSTR valueName, DWORD* out) {
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, subKey.c_str(), 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    DWORD type = 0;
+    DWORD size = sizeof(*out);
+    LONG result = RegQueryValueExW(key, valueName, nullptr, &type, (BYTE*)out, &size);
+    RegCloseKey(key);
+    return result == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(*out);
+}
+
+// The icon File Explorer shows for a group's namespace entry: its generated
+// group-icon-*.ico if present, otherwise the standard folder icon.
+std::wstring NamespaceIconForGroup(const std::wstring& folderPath) {
+    std::wstring resource = ReadGroupIniValue(folderPath, L".ShellClassInfo", L"IconResource");
+    std::wstring iconPath = resource.substr(0, resource.find(L','));
+    while (!iconPath.empty() && (iconPath.front() == L' ' || iconPath.front() == L'"')) {
+        iconPath.erase(iconPath.begin());
+    }
+    while (!iconPath.empty() && (iconPath.back() == L' ' || iconPath.back() == L'"')) {
+        iconPath.pop_back();
+    }
+    if (!iconPath.empty()) {
+        if (PathIsRelativeW(iconPath.c_str())) {
+            iconPath = folderPath + L"\\" + iconPath;
+        }
+        if (GetFileAttributesW(iconPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            return iconPath + L",0";
+        }
+    }
+    return kFallbackFolderIcon;
+}
+
+bool WriteNamespaceRegistration(const std::wstring& guid, const std::wstring& name,
+                                const std::wstring& folderPath, const std::wstring& icon,
+                                DWORD sortIndex) {
+    std::wstring clsid = std::wstring(kClsidKeyBase) + guid;
+    bool ok = true;
+    ok = RegSetStringValue(HKEY_CURRENT_USER, clsid, nullptr, name, REG_SZ) && ok;
+    ok = RegSetStringValue(HKEY_CURRENT_USER, clsid + L"\\DefaultIcon", nullptr, icon,
+                           REG_EXPAND_SZ) && ok;
+    ok = RegSetDwordValue(HKEY_CURRENT_USER, clsid, L"System.IsPinnedToNameSpaceTree", 1) && ok;
+    ok = RegSetDwordValue(HKEY_CURRENT_USER, clsid, L"SortOrderIndex", sortIndex) && ok;
+    ok = RegSetStringValue(HKEY_CURRENT_USER, clsid + L"\\InProcServer32", nullptr,
+                           L"%SystemRoot%\\system32\\shell32.dll", REG_EXPAND_SZ) && ok;
+    ok = RegSetStringValue(HKEY_CURRENT_USER, clsid + L"\\Instance", L"CLSID",
+                           kShellInstanceClsid, REG_SZ) && ok;
+    ok = RegSetDwordValue(HKEY_CURRENT_USER, clsid + L"\\Instance\\InitPropertyBag",
+                          L"Attributes", 0x11) && ok;
+    ok = RegSetStringValue(HKEY_CURRENT_USER, clsid + L"\\Instance\\InitPropertyBag",
+                           L"TargetFolderPath", folderPath, REG_EXPAND_SZ) && ok;
+    ok = RegSetDwordValue(HKEY_CURRENT_USER, clsid + L"\\ShellFolder", L"FolderValueFlags",
+                          0x28) && ok;
+    ok = RegSetDwordValue(HKEY_CURRENT_USER, clsid + L"\\ShellFolder", L"Attributes",
+                          0xF080004D) && ok;
+    ok = RegSetStringValue(HKEY_CURRENT_USER, std::wstring(kDesktopNamespaceBase) + guid, nullptr,
+                           name, REG_SZ) && ok;
+    ok = RegSetDwordValue(HKEY_CURRENT_USER, kHideDesktopIconsKey, guid.c_str(), 1) && ok;
+    return ok;
+}
+
+void RemoveNamespaceRegistration(const std::wstring& guid) {
+    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kClsidKeyBase) + guid).c_str());
+    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(kDesktopNamespaceBase) + guid).c_str());
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kHideDesktopIconsKey, 0, KEY_SET_VALUE, &key) ==
+        ERROR_SUCCESS) {
+        RegDeleteValueW(key, guid.c_str());
+        RegCloseKey(key);
+    }
+}
+
+struct NamespaceGroupInfo {
+    std::wstring name;
+    std::wstring folderPath;
+    std::wstring icon;
+    DWORD sortIndex;
+};
+
+// Makes the File Explorer entries match the current groups: adds entries for
+// new groups, refreshes names/icons, and removes entries for groups that were
+// deleted, dissolved or renamed.
+void SyncExplorerNamespace(const std::wstring& groupsRoot,
+                           const std::vector<std::wstring>& groups) {
+    std::map<std::wstring, NamespaceGroupInfo> wanted;
+    DWORD sortIndex = 0x42;
+    for (const std::wstring& name : groups) {
+        std::wstring path = groupsRoot + L"\\" + name;
+        std::wstring guid = NamespaceGuidForGroup(name);
+        NamespaceGroupInfo info;
+        info.name = name;
+        info.folderPath = path;
+        info.icon = NamespaceIconForGroup(path);
+        info.sortIndex = sortIndex++;
+        wanted[guid] = std::move(info);
+    }
+
+    HKEY tracking = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kNamespaceTrackingKey, 0, nullptr, 0,
+                        KEY_READ | KEY_WRITE, nullptr, &tracking, nullptr) != ERROR_SUCCESS) {
+        Wh_Log(L"Explorer integration: couldn't open the tracking key");
+        return;
+    }
+
+    // Remove entries for groups that no longer exist.
+    std::vector<std::wstring> tracked;
+    for (DWORD index = 0;; index++) {
+        WCHAR nameBuffer[64];
+        DWORD nameLength = ARRAYSIZE(nameBuffer);
+        LONG result = RegEnumValueW(tracking, index, nameBuffer, &nameLength, nullptr, nullptr,
+                                    nullptr, nullptr);
+        if (result == ERROR_NO_MORE_ITEMS) {
+            break;
+        }
+        if (result != ERROR_SUCCESS) {
+            break;
+        }
+        tracked.emplace_back(nameBuffer, nameLength);
+    }
+    for (const std::wstring& guid : tracked) {
+        if (wanted.find(guid) == wanted.end()) {
+            RemoveNamespaceRegistration(guid);
+            RegDeleteValueW(tracking, guid.c_str());
+            Wh_Log(L"Explorer integration: removed %s", guid.c_str());
+        }
+    }
+
+    for (const auto& item : wanted) {
+        const std::wstring& guid = item.first;
+        const NamespaceGroupInfo& info = item.second;
+        std::wstring clsid = std::wstring(kClsidKeyBase) + guid;
+        std::wstring trackedPath =
+            RegGetStringValue(HKEY_CURRENT_USER, kNamespaceTrackingKey, guid.c_str());
+        std::wstring regName = RegGetStringValue(HKEY_CURRENT_USER, clsid, nullptr);
+        std::wstring regIcon =
+            RegGetStringValue(HKEY_CURRENT_USER, clsid + L"\\DefaultIcon", nullptr);
+        std::wstring regTarget = RegGetStringValue(
+            HKEY_CURRENT_USER, clsid + L"\\Instance\\InitPropertyBag", L"TargetFolderPath");
+        std::wstring regNamespaceName = RegGetStringValue(
+            HKEY_CURRENT_USER, std::wstring(kDesktopNamespaceBase) + guid, nullptr);
+        DWORD regSortIndex = 0;
+        bool hasSortIndex =
+            RegGetDwordValue(HKEY_CURRENT_USER, clsid, L"SortOrderIndex", &regSortIndex);
+        DWORD hideValue = 0;
+        bool hasHideValue = RegGetDwordValue(HKEY_CURRENT_USER, kHideDesktopIconsKey,
+                                             guid.c_str(), &hideValue);
+        bool upToDate = trackedPath == info.folderPath && regName == info.name &&
+                        regIcon == info.icon && regTarget == info.folderPath &&
+                        regNamespaceName == info.name && hasSortIndex &&
+                        regSortIndex == info.sortIndex && hasHideValue && hideValue == 1;
+        if (upToDate) {
+            continue;
+        }
+        if (trackedPath != info.folderPath) {
+            RegSetStringValue(HKEY_CURRENT_USER, kNamespaceTrackingKey, guid.c_str(),
+                              info.folderPath, REG_SZ);
+        }
+        if (!WriteNamespaceRegistration(guid, info.name, info.folderPath, info.icon,
+                                        info.sortIndex)) {
+            Wh_Log(L"Explorer integration: couldn't register \"%s\"", info.name.c_str());
+        } else if (trackedPath != info.folderPath) {
+            Wh_Log(L"Explorer integration: registered \"%s\"", info.name.c_str());
+        }
+    }
+    RegCloseKey(tracking);
 }
 
 // --- Creating a group --------------------------------------------------------
@@ -14699,6 +14966,7 @@ void SyncGroupTiles() {
     }
     auto pathFor = [&](const std::wstring& name) { return groupsRoot + L"\\" + name; };
     std::vector<std::wstring> groups = FindAllGroups(groupsRoot);
+    SyncExplorerNamespace(groupsRoot, groups);
     std::wstring currentLayoutKey = CurrentDisplayLayoutKey();
 
     // 1. Remove tiles whose group is gone (deleted, or moved elsewhere). A
