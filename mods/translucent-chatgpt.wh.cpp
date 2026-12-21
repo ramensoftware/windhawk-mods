@@ -2,10 +2,12 @@
 // @id              translucent-chatgpt
 // @name            Translucent ChatGPT
 // @description     Adjustable glass transparency throughout the ChatGPT app
-// @version         1.0
+// @version         1.1
 // @author          stephenrblake
 // @github          https://github.com/stephenrblake
 // @include         ChatGPT.exe
+// @include         Skydive.exe
+// @compilerOptions -lruntimeobject -lole32 -loleaut32
 // @architecture    amd64
 // @license         MIT
 // ==/WindhawkMod==
@@ -27,31 +29,48 @@ Adjustable glass transparency throughout the ChatGPT app for Windows. Works best
 3. Under **Appearance → Visual Style**, choose how the glass looks.
    - **Color mode** switches between light and dark.
    - **Background** sets the color that tints the glass.
-4. In Windhawk, choose a transparency preset and save. Select **Custom** to adjust the sidebar and top bar separately from the chat pane.
-5. In ChatGPT, choose **File → New Window**. Once the new window opens, close the old one.
+4. In Windhawk, choose a transparency preset and save. New installations start with **Balanced**. Choose **Custom** to adjust the sidebar and top bar separately from the chat panes.
 
-**Repeat step 5 after changing the mod settings, updating the mod or disabling it.** You can also fully quit and reopen ChatGPT.
+**Live settings (experimental).** Saving in Windhawk updates open ChatGPT windows. A suspended window may catch up when you return to it.
+
+**Custom settings.** Leave opacity at **-1** to use the saved transparency shown below it, including any value from 1.0. Set opacity from **0** (no tint) to **100** (fully opaque) to override it. Returning to **-1** restores the saved value. For example, 80% transparency gives 20% opacity.
+
+Older Windhawk versions always show all four fields. Each saved transparency applies only in **Custom** mode when its matching opacity is **-1**.
 
 ## Options
 
-These defaults apply to new installations. The transparency preset starts at **More transparent**.
+On a new installation, **-1** in **Custom** mode gives the sidebar and top bar 10% opacity and the chat panes 50% opacity.
 
-Many of these settings are unrelated to transparency but are designed to complement the transparent look. Depending on your preferences and needs, you may wish to enable some or all of these.
-
-- **Disable tooltips** (off) hides hover hints, including native title text. Visible tooltips keep ChatGPT’s own colors, borders and shadows.
+- **Disable tooltips** (off) hides hover hints, including native title text. You can still hover over chats and projects in the sidebar to see their previews.
 - **Use OpenAI Sans for interface text** (off) sets the initial interface font. The **UI font** button in the ChatGPT Settings header switches fonts for the current window only.
 - **Auto-hide scrollbars** (on) shows the thumb while scrolling or hovering over the scrollbar.
 - **Increase scrollbar size** (on) adds 4 pixels to the scrollbar width or height. Turn off both scrollbar options for the original scrollbars.
-- **Increase interface text size** (off) enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings. Message text keeps its original size.
-- **Use opaque context menus** (off) makes right-click, three-dot and toolbar menus solid, including submenus.
-- **Use iMessage-style Dot chat** (off) places Dot’s avatar and name in a taller header, instead of having them float over the conversation.
-- **Enable performance tweaks** (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.
+- **Increase interface text size** (off) enlarges the wordmark, conversation titles and menu labels, and emphasizes headings. Message text keeps its original size.
+- **Use opaque context menus** (off) gives right-click menus, three-dot menus, toolbar menus and their submenus a solid background. It also makes sidebar previews and the model picker opaque.
+- **Use translucent notification popups** (on) blurs the content behind brief notifications and removes their borders. Turn it off to restore ChatGPT’s original styling and dismissal animations.
+- **Use iMessage-style Dot chat** (off) centers Dot’s avatar and name in a taller header above the conversation, even when the right panel is open.
+- **Enable performance tweaks** (on) reduces layout work while the sidebar moves. It also remembers the heights of completed Mermaid diagrams in this window, and rewrites a few ChatGPT style rules that can make long chats scroll slowly.
+
+## Skydive (experimental)
+
+Skydive is ChatGPT’s floating bar and task bubbles. The mod runs in the separate `Skydive.exe` process only when you opt in.
+
+- **Enable translucency in Skydive** (off) adds glass to the bar, task bubbles and taskbar animation. It also makes the flower blue and gives tooltips a solid background.
+- **Keep Skydive blurred when minimizing** (on) adds blur to the caption as the bar shrinks toward the taskbar.
+
+Quit and reopen Skydive after enabling the feature. Turning it off stops styling new surfaces. Restart Skydive to refresh existing ones.
 
 ## Other interface changes
 
-This mod makes some minor changes to the splash screen and app fade in to complement the alternate look. Recents hover preview cards stay hidden even when tooltips are enabled.
+Side chats use the same message styling and opacity as the main chat. The three-dot menu blurs the content behind it in either pane unless you turn on **Use opaque context menus**.
+
+Chat and project previews in the sidebar use a lighter tint than action menus. By default, both blur the content behind them while keeping the popup text sharp.
+
+The mod also adjusts the splash screen and the way the app fades in at startup.
 
 ## Compatibility
+
+If a window still looks unchanged after saving settings or updating the mod, choose **File → New Window** in ChatGPT. If the new window is also unchanged, fully quit and reopen ChatGPT.
 
 Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex) on Intel and AMD processors. Native ARM64 builds are unsupported. Tested on Windows 11 25H2 and 26H2.
 
@@ -61,31 +80,45 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
 
 // ==WindhawkModSettings==
 /*
-- Transparency: full
+- Transparency: balanced
   $name: Transparency
-  $description: After saving, choose File → New Window in ChatGPT, then close the old window.
+  $description: Save to update open ChatGPT windows.
   $options:
   - full: More transparent
   - balanced: Balanced
   - low: More opaque
   - custom: Custom
+- ChromeOpacity: -1
+  $name: Sidebar and top bar opacity (%)
+  $description: In Custom, -1 uses the transparency below. Set 0 for no tint or 100 for opaque.
+  #! $min: -1
+  #! $max: 100
+  #! $format: slider
+  #! $showIf: {Transparency: custom}
 - ChromeTransparency: 90
-  $name: Sidebar and top bar transparency (%)
-  $description: Used in Custom. 0 is opaque and 100 adds no tint.
+  $name: Saved sidebar and top bar transparency (%)
+  $description: Used in Custom only at -1 opacity. Keeps your 1.0 value. 0 is opaque and 100 adds no tint.
   #! $min: 0
+  #! $max: 100
+  #! $format: slider
+  #! $showIf: {Transparency: custom, ChromeOpacity: -1}
+- ChatOpacity: -1
+  $name: Chat pane opacity (%)
+  $description: In Custom, -1 uses the transparency below. Set 0 for no tint or 100 for opaque.
+  #! $min: -1
   #! $max: 100
   #! $format: slider
   #! $showIf: {Transparency: custom}
 - ChatTransparency: 50
-  $name: Chat pane transparency (%)
-  $description: Used in Custom. 0 is opaque and 100 adds no tint.
+  $name: Saved chat pane transparency (%)
+  $description: Used in Custom only at -1 opacity. Keeps your 1.0 value. 0 is opaque and 100 adds no tint.
   #! $min: 0
   #! $max: 100
   #! $format: slider
-  #! $showIf: {Transparency: custom}
+  #! $showIf: {Transparency: custom, ChatOpacity: -1}
 - DisableTooltips: false
   $name: Disable tooltips
-  $description: Hide tooltips in ChatGPT. After saving, choose File → New Window, then close the old window.
+  $description: Hide tooltips in ChatGPT.
 - UseOpenAISans: false
   $name: Use OpenAI Sans for interface text
   $description: Sets the initial font. The font button in ChatGPT Settings changes only the current window.
@@ -97,26 +130,44 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   $description: Add 4 pixels to the width or height. Turn both scrollbar options off to use the app’s scrollbars.
 - LargerInterfaceText: false
   $name: Increase interface text size
-  $description: Enlarge the wordmark, titles, mode buttons and menu labels, and emphasize headings. Message text keeps its original size.
+  $description: Enlarge the wordmark, titles and menu labels, and emphasize headings. Message text keeps its original size.
 - OpaqueContextMenus: false
   $name: Use opaque context menus
-  $description: Use solid backgrounds for right-click, three-dot and toolbar menus, submenus, project hover cards and model selection.
+  $description: Use solid backgrounds for right-click, three-dot and toolbar menus, submenus, sidebar previews and model selection.
+- TranslucentNotificationPopups: true
+  $name: Use translucent notification popups
+  $description: Blur the content behind brief notifications, tint their backgrounds and hide their borders. Turn off to restore the app’s appearance and dismissal animations.
 - IMessageStyleDot: false
   $name: Use iMessage-style Dot chat
   $description: Place Dot’s avatar and name in a taller header, instead of having them float over the conversation.
 - EnablePerformanceTweaks: true
   $name: Enable performance tweaks
-  $description: Delay hover controls and pause shimmer during fast scrolling, and remember diagram heights.
+  $description: Reduce layout work while the sidebar moves, remember diagram heights and rewrite a few ChatGPT style rules to improve scrolling.
+- EnableSkydive: false
+  $name: Enable translucency in Skydive (experimental)
+  $description: Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Quit and reopen Skydive to refresh existing surfaces.
+- SkydiveMinimizeBlur: true
+  $name: Keep Skydive blurred when minimizing (experimental)
+  $description: Apply acrylic behind the caption when Skydive creates a minimize animation. Restart Skydive to refresh existing surfaces.
+  #! $showIf: {EnableSkydive: true}
 */
 // ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
 #include <algorithm>
 #include <atomic>
-#include <memory>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <roapi.h>
+#include <winstring.h>
+#undef GetCurrentTime
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Microsoft.UI.Xaml.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Composition.h>
+#include <winrt/Microsoft.UI.Composition.SystemBackdrops.h>
 
 // The exported V8 entry points use the MS x64 ABI. Local handles are one
 // pointer wide. MaybeLocal return values use the caller's result buffer.
@@ -129,35 +180,20 @@ using CompileScript = Handle* (*)(Handle*, Handle, Handle, void*);
 
 using ValuePredicate = bool (*)(Handle);
 using CallFunction = Handle* (*)(void*, Handle*, void*, Handle, Handle, int, Handle*);
-struct RendererScripts {
-    std::string check;
-    std::string install;
-};
-
 ValuePredicate g_isTrue = nullptr;
 ValuePredicate g_terminating = nullptr;
-CallFunction g_callTarget = nullptr;
 CallFunction g_call = nullptr;
-std::atomic<DWORD> g_ownerThread = 0;
-// A renderer can host more than one document. Settings replacements and
-// reloads can overcount, so the unload wait is always bounded.
-std::atomic<unsigned> g_possibleOwners = 0;
 RunScript g_run = nullptr;
 RunScriptWithOptions g_runWithOptions = nullptr;
 GetIsolate g_getIsolate = nullptr;
 NewString g_newString = nullptr;
 CompileScript g_compileScript = nullptr;
-thread_local bool g_runningHook = false;
-// Windhawk can deliver settings changes while a renderer is executing.
-// Only the short pointer exchange uses this lock.
-SRWLOCK g_settingsLock = SRWLOCK_INIT;
-std::shared_ptr<const RendererScripts> g_scripts;
 std::atomic<bool> g_stopping = false;
 
 // Keep the renderer readable in this single-file mod. It has no native callback
 // pointers.
 constexpr char kApplyStyle[] = R"JS(
-// The hook can also see worker and non-UI contexts. Check before declaring DOM classes.
+// Only install in the main document of a ChatGPT desktop window.
 if (
   typeof window === 'undefined' ||
   typeof document === 'undefined' ||
@@ -172,8 +208,6 @@ if (document.documentElement?.getAttribute('data-aero-window-settings') === wind
   return;
 function installPerformance() {
   const root = document.documentElement;
-  const scrollers = '.thread-scroll-container,.messaging-root .messages-scroll';
-  const fast = 'data-wh-fast-scroll';
   const diagram = '[data-code-block-preview-pane="mermaid"]';
   const waiting = '[role="status"].aspect-video.min-h-60';
   const ready = '[data-mermaid-render-status="ready"]';
@@ -181,71 +215,24 @@ function installPerformance() {
   const sheet = new CSSStyleSheet();
   let disposed = false;
   let listening = false;
-  let stopDiagrams;
-  const active = new Set();
-  let bursts = new WeakMap();
-  // Give focus and an open action menu precedence over pointer hover.
+  let stopDiagrams, restoreRules;
   const supportsReservation = CSS.supports('height', 'attr(data-wh-reserved-height px,0px)');
   const rules = [`
-    @media (hover: hover) {
-      .thread-scroll-container[${fast}] :is([data-turn-key],[data-message-id])
-        [class~="[--actions-opacity:0]"]:not(:focus-within):not(:has([aria-expanded="true"])) {
-        --actions-opacity: 0 !important;
-      }
-    }
-    :is(${scrollers})[${fast}] :is(.loading-shimmer,.loading-shimmer-mask,.loading-shimmer-pure-text)
-      { animation-play-state: paused !important; }`];
+    /* The shell animates these inherited widths every frame. Only the shell
+       needs them. Let the transcript reflow with its viewport without
+       invalidating the style of every message as the sidebar moves. */
+    ${transcriptInView} {
+      --app-shell-animated-left-panel-width: initial;
+      --app-shell-left-panel-width: initial;
+    }`];
+  // Do not toggle an attribute or class on the transcript while it scrolls.
+  // It invalidates every message, which gets slower as the app loads more CSS.
   if (supportsReservation)
     rules.push(`
       ${diagram}[${reserved}]:has(${waiting}):not(:has([data-mermaid-streaming],[data-mermaid-render-status])) {
         height: attr(${reserved} px) !important;
       }`);
   sheet.replaceSync(rules.join('\n'));
-
-  function end(sc) {
-    const b = bursts.get(sc);
-    if (!b) return;
-    clearTimeout(b.timer);
-    bursts.delete(sc);
-    if (active.delete(sc)) sc.removeAttribute(fast);
-  }
-  function clearMotion() {
-    if (!active.size) return;
-    for (const sc of active) end(sc);
-    bursts = new WeakMap();
-  }
-  function pointer(e) {
-    if (active.size && (e.movementX || e.movementY)) clearMotion();
-  }
-  function scroll(e) {
-    const sc = e.target;
-    if (!sc.matches?.(scrollers)) return;
-    const now = performance.now();
-    let b = bursts.get(sc);
-    if (!b) {
-      bursts.set(sc, { time: now, y: sc.scrollTop, timer: 0 });
-      return;
-    }
-    const dt = now - b.time;
-    const y = sc.scrollTop,
-      dy = Math.abs(y - b.y);
-    b.time = now;
-    b.y = y;
-    if (dt > 90 || dy < Math.max(6, dt * 0.85)) return;
-    b.deadline = now + 130;
-    if (b.timer) return;
-    active.add(sc);
-    sc.setAttribute(fast, '');
-    // Only one timeout at a time per pane, including browsers without scrollend.
-    b.timer = setTimeout(function check() {
-      const left = b.deadline - performance.now();
-      if (left > 0 && sc.isConnected) b.timer = setTimeout(check, Math.ceil(left));
-      else end(sc);
-    }, 130);
-  }
-  function finished(e) {
-    end(e.target);
-  }
 
   function rememberDiagrams() {
     // A bounded, document-local cache of dimensions. Passive size observations
@@ -373,12 +360,60 @@ function installPerformance() {
     };
   }
 
-  function visibility() {
-    if (document.hidden) clearMotion();
+  // Chromium can keep the root or body marked as affected by :has() until the
+  // page reloads. From then on, one loaded app rule such as
+  //   body:has(> .print) > :not(.print)
+  // makes small changes restyle the whole page, because its last part names no
+  // class or tag. Ask each child about its siblings instead. This matches the
+  // same elements with the same specificity.
+  function narrowRules() {
+    const shape =
+      /^((?:[^,()]|\([^()]*\))*[^\s>+~,]):has\(> (\.[\w-]+)\) > ((?::[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)+)$/;
+    const changed = new Map();
+    const seen = new WeakSet();
+    const stop = new AbortController();
+    function walk(list) {
+      for (const rule of list) {
+        const before = rule.selectorText;
+        const match = before?.includes(':has(> ') && shape.exec(before);
+        if (match) {
+          const [, parent, child, last] = match;
+          rule.selectorText = `${parent} > ${last}:is(:has(~ ${child}), ${child} ~ *, ${child})`;
+          if (rule.selectorText !== before) changed.set(rule, [before, rule.selectorText]);
+        }
+        if (rule.cssRules?.length) walk(rule.cssRules);
+      }
+    }
+    function read(sheet) {
+      if (!sheet || seen.has(sheet)) return;
+      try {
+        walk(sheet.cssRules);
+        seen.add(sheet);
+      } catch {
+        // The sheet is still loading or cannot be read.
+      }
+    }
+    // The app adds style sheets as features are first used.
+    document.addEventListener('load', ({ target }) => {
+      if (target instanceof HTMLLinkElement) read(target.sheet);
+    }, { capture: true, signal: stop.signal });
+    const added = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes) if (node instanceof HTMLStyleElement) read(node.sheet);
+    });
+    added.observe(document.head, { childList: true });
+    for (const sheet of document.styleSheets) read(sheet);
+    return () => {
+      stop.abort();
+      added.disconnect();
+      for (const [rule, [before, after]] of changed)
+        if (rule.selectorText === after) rule.selectorText = before;
+      changed.clear();
+    };
   }
+
   function pagehide(e) {
-    if (e.persisted) clearMotion();
-    else dispose();
+    if (!e.persisted) dispose();
   }
   const events = new AbortController();
   const startup = new MutationObserver(start);
@@ -387,8 +422,8 @@ function installPerformance() {
     disposed = true;
     startup.disconnect();
     events.abort();
-    clearMotion();
     stopDiagrams?.();
+    restoreRules?.();
     if (listening) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
   }
   function start() {
@@ -403,14 +438,8 @@ function installPerformance() {
     listening = true;
     startup.disconnect();
     try {
-      const passive = { capture: true, passive: true, signal: events.signal };
-      document.addEventListener('scroll', scroll, passive);
-      document.addEventListener('scrollend', finished, passive);
-      document.addEventListener('pointermove', pointer, passive);
-      document.addEventListener('pointerdown', clearMotion, passive);
-      document.addEventListener('keydown', clearMotion, passive);
-      document.addEventListener('visibilitychange', visibility, passive);
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      restoreRules = narrowRules();
       if (supportsReservation && typeof ResizeObserver === 'function')
         stopDiagrams = rememberDiagrams();
     } catch (error) {
@@ -466,13 +495,8 @@ function installAero(settings) {
   const replace = 'windhawk-untinted-aero-release';
   if (root.getAttribute(owner) === windowSignature) return;
   if (root.hasAttribute(owner)) document.dispatchEvent(new Event(replace));
-  // Don't stack this instance on top of a local version in the same window.
-  if (
-    root.hasAttribute(owner) ||
-    root.hasAttribute(marker) ||
-    root.hasAttribute('data-aero-development-payload-active')
-  )
-    return;
+  // An older installer may still own the document after the release event.
+  if (root.hasAttribute(owner) || root.hasAttribute(marker)) return;
   let stopPerformance;
   const active = [],
     styles = [],
@@ -522,8 +546,9 @@ function installAero(settings) {
     installed = true;
     try {
       // Keep the source sections separate for review. Mount fixed styles as
-      // one sheet in source order. The viewer still toggles independently.
+      // one sheet in source order. View-specific sheets toggle independently.
       const options = {
+        surfaces: new Map(),
         disableTooltips: settings[3] === true,
         openAISans: settings[4] === true,
         autoHide: settings[5] !== false,
@@ -531,8 +556,19 @@ function installAero(settings) {
         largerText: settings[7] !== false,
         opaqueMenus: settings[8] === true,
         dotHeader: settings[9] !== false,
+        translucentToasts: settings[11] !== false,
       };
       const { disableTooltips: hideTips, autoHide, largerBars, largerText, opaqueMenus } = options;
+      // Chromium invalidates unrelated descendants on sidebar changes for
+      // some :has() rules, even if their views are absent. Keep those sheets
+      // inactive until their owning surfaces mount.
+      const conditional = new Map([
+        ['aero-settings-pages', '[data-settings-panel]'],
+        ['aero-dot-controls', '[data-orbit-profile-trigger],[data-control-group][aria-label="Dot controls"]'],
+        ['aero-active-preview-backing', '.pdfPreviewPage,section.bg-background-artifact-preview,section.bg-surface .max-w-sm h2[aria-label]'],
+        ['aero-guide-callout-glass', coachmark],
+      ]);
+      const sections = new Map();
       const rules = [];
       let viewer, startup;
       for (const [name, text] of styleSections()) {
@@ -543,8 +579,16 @@ function installAero(settings) {
         if (name === 'aero-tool-tips-disabled' && !hideTips) continue;
         if (name === 'aero-scrollbars' && !autoHide && !largerBars) continue;
         if (name === 'aero-opaque-menus' && !opaqueMenus) continue;
+        if (name === 'aero-notification-popups' && !options.translucentToasts) continue;
         if (!largerText && (name.endsWith('-heading-font') || name === 'aero-interface-size'))
           continue;
+        const group = ['aero-settings-headers-mini-writing', 'aero-plan-limits-glass',
+          'aero-settings-usage-resets-toggles', 'aero-full-reset-clear'].includes(name)
+          ? 'aero-settings-pages' : name;
+        if (conditional.has(group)) {
+          sections.set(group, (sections.get(group) ?? '') + text);
+          continue;
+        }
         if (name.startsWith('adopted-')) {
           const sheet = new CSSStyleSheet();
           sheet.replaceSync(text);
@@ -553,10 +597,11 @@ function installAero(settings) {
           viewer = text;
         } else rules.push(text);
       }
-      for (const [name, text] of [['base', rules.join('\n')], ['aero-image-lightbox', viewer]]) {
+      for (const [name, text] of [['base', rules.join('\n')], ...sections, ['aero-image-lightbox', viewer]]) {
         const style = document.createElement('style');
         style.setAttribute('data-codex-aero-section', name);
-        if (name === 'aero-image-lightbox') style.media = 'not all';
+        if (name === 'aero-image-lightbox' || conditional.has(name)) style.media = 'not all';
+        if (conditional.has(name)) options.surfaces.set(style, conditional.get(name));
         style.textContent = text;
         document.head.append(style);
         styles.push(style);
@@ -624,6 +669,17 @@ function localPaintOnly(record) {
     );
   }
   const el = record.type === 'characterData' ? record.target.parentElement : record.target;
+  // The live activity row swaps decorative icons and outgoing labels while
+  // a turn runs. Its button and any embedded controls remain observable.
+  if (record.type === 'childList') {
+    if (el.matches?.('[data-activity-text-slot]') && labelTextOnly(record)) return true;
+    if (el.matches?.('[data-activity-icon-slot]')) {
+      const unsafe = ':not(span,svg,g,path,circle,rect,line,polyline,polygon,ellipse,use),' +
+        '[role],[tabindex],[contenteditable],[popover],[data-menu-overlay-surface]';
+      return [...record.addedNodes, ...record.removedNodes].every(node =>
+        node.nodeType === Node.ELEMENT_NODE && !node.matches(unsafe) && !node.querySelector(unsafe));
+    }
+  }
   if (
     !el?.closest?.(transcriptInView) ||
     el.closest('button,[role="menu"],[role="dialog"],[contenteditable],aside,[role="alert"]')
@@ -637,8 +693,20 @@ function localPaintOnly(record) {
     (node.nodeType === Node.ELEMENT_NODE &&
       node.attributes.length === 0 && !node.childElementCount &&
       node.matches('span,em,strong,b,i,s,del,mark,br') &&
-      el.closest('[data-message-id] :is(.markdown,[data-markdown-content])'));
+      el.closest('[data-live-response-surface],:is([data-message-id],[data-turn-transcript],' +
+        '[data-turn-key]) :is(.markdown,[data-markdown-content],[data-markdown-text-style])'));
   return Array.from(record.addedNodes).every(plain) && Array.from(record.removedNodes).every(plain);
+}
+// Rewrapping the chat and the sidebar swaps text spans in these labels.
+// They cannot introduce a blur surface or scroll host. Keep font and other
+// observers active, and handle nested content and interactive nodes normally.
+function labelTextOnly(record) {
+  return record.type === 'childList' &&
+    record.target.matches?.('[data-activity-text-slot],[data-marquee-text]') &&
+    [...record.addedNodes, ...record.removedNodes].every(node =>
+      node.nodeType === Node.TEXT_NODE ||
+      (node.localName === 'span' && !node.childElementCount &&
+        !node.matches('[role],[tabindex],[contenteditable],[data-menu-overlay-surface]')));
 }
 function toolbarOnly(record) {
   const target = record.target;
@@ -675,6 +743,16 @@ function hasQueuedAncestor(element, roots) {
   for (let parent = element.parentElement; parent; parent = parent.parentElement)
     if (roots.has(parent)) return true;
   return false;
+}
+
+// A recycled turn can arrive inside a scroll handler, before Chromium lays
+// it out. The initial resize notification runs after layout, before paint.
+function afterRowLayout(callback) {
+  const observer = new ResizeObserver(() => {
+    observer.disconnect();
+    callback();
+  });
+  return observer;
 }
 
 function installMarkers(doc) {
@@ -829,7 +907,8 @@ function installMarkers(doc) {
 }
 
 // Own the SVG overlap filters and transcript masks for one renderer.
-function installOverlapBlur(onPopupMove, opaqueMenus = false) {
+function installOverlapBlur(onPopupMove, opaqueMenus = false, performanceTweaks = false,
+                            translucentToasts = true) {
   const solidMenu = opaqueMenus && opaqueMenuSelector();
   const jumpSelector = jumpControl;
   const emptyMenu =
@@ -848,9 +927,11 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   document.head.append(glassStyle);
   const canPin =
     typeof ScrollTimeline === 'function' && CSS.supports('height', 'attr(data-aero-range px,0px)');
+  const pixelRange = 'rangeEnd' in Animation.prototype && CSS.supports('animation-range-end', '1px');
   function unpin(scroll) {
     const state = pinned.get(scroll);
     if (!state) return;
+    endExpansion(state);
     const top = scroll.scrollTop;
     pinned.delete(scroll);
     state.extent.remove();
@@ -858,6 +939,34 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     state.layer.removeAttribute('data-aero-glass-layer');
     scroll.removeAttribute('data-aero-range');
     if (scroll.isConnected && state.layer.isConnected) scroll.scrollTop = top;
+  }
+  // The requested sidebar state changes first. The page state follows when
+  // the animated panel reaches its destination.
+  function expanding(scroll) {
+    return scroll.closest('[data-app-shell-frame][data-app-shell-sidebar-open="true"]' +
+      '[data-app-shell-page-sidebar="false"]');
+  }
+  // Sticky glass prevents native scroll anchoring. Sample one visible
+  // message at rest, relative to its content so timeline motion cancels.
+  function messageOffset(content, message, scroll) {
+    return (message.getBoundingClientRect().top - content.getBoundingClientRect().top) /
+      (scroll.currentCSSZoom || 1);
+  }
+  function rememberReadingPosition({ target: scroll }) {
+    const state = pinned.get(scroll);
+    if (!state) return;
+    state.anchor = null;
+    const top = scroll.scrollTop;
+    if (state.motion || top <= 0 || Math.round(top) >= state.limit) return;
+    const box = scroll.getBoundingClientRect();
+    const message = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 3)
+      ?.closest('[data-message-id],[data-turn-key],[data-turn-transcript]');
+    const content = message?.closest(transcriptContent);
+    if (content?.parentElement !== state.layer) return;
+    state.anchor = {
+      message, content, top, width: scroll.clientWidth,
+      offset: messageOffset(content, message, scroll),
+    };
   }
   function resizePin(scroll, state) {
     const { layer, timeline, effects } = state;
@@ -887,7 +996,26 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       }
     const span = Math.max(0, Math.round(height - layer.clientHeight));
     const oldTop = scroll.scrollTop;
-    const atEnd = state.limit > 0 && oldTop >= state.limit - 1;
+    // On expansion the app can subtract the height gained by wrapping text
+    // before the pinned scroll range has grown. Recognize that exact offset
+    // only if the previous layout was at the end and the viewport narrowed.
+    const compensated = state.atEnd && span > state.span && expanding(scroll) &&
+      Math.abs(state.limit - oldTop - (span - state.span)) <= 1;
+    // scrollTop may be fractional at zoom. A full pixel up is already
+    // reading history, so a growing reply must not pull it back down.
+    const atEnd = state.limit > 0 && (Math.round(oldTop) >= state.limit || compensated);
+    const anchor = state.anchor;
+    let shift = 0;
+    if (anchor) {
+      // Respect user input, app scroll corrections and sidebar reflow.
+      if (atEnd || state.motion || oldTop !== anchor.top || scroll.clientWidth !== anchor.width ||
+          anchor.content.parentElement !== layer || !anchor.content.contains(anchor.message)) {
+        state.anchor = null;
+      } else if (span !== state.span) {
+        shift = messageOffset(anchor.content, anchor.message, scroll) - anchor.offset;
+        if (shift) state.anchor = null;
+      }
+    }
     if (scroll.getAttribute('data-aero-range') !== String(span))
       scroll.setAttribute('data-aero-range', span);
     const fullHeight = String(layer.clientHeight + span);
@@ -897,10 +1025,22 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     const limit = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
     const previous = state.limit;
     state.limit = limit;
-    const frames = [
-      { transform: 'translate3d(0,0px,0)' },
-      { transform: 'translate3d(0,' + -limit + 'px,0)' },
-    ];
+    state.span = span;
+    state.atEnd = limit > 0 && (atEnd || Math.round(oldTop) >= limit);
+    if (state.motion) {
+      if (atEnd && limit !== previous) scroll.scrollTop = limit;
+      positionExpansion(scroll, state);
+      return;
+    }
+    // Match each pixel of scroll with one pixel of translation. An absolute
+    // timeline range can extend past the current end, so wrapping text need
+    // not rebuild every animation on every frame of a sidebar resize.
+    const range = pixelRange
+      ? (state.range >= limit ? state.range : Math.max(layer.clientHeight, limit * 2))
+      : limit;
+    const changed = state.range !== range;
+    state.range = range;
+    let frames;
     for (const child of flow) {
       const anim = effects.get(child);
       if (!limit) {
@@ -910,7 +1050,13 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
         }
         continue;
       }
-      if (!anim || anim.playState === 'idle') {
+      const starting = !anim || anim.playState === 'idle';
+      if (!starting && !changed) continue;
+      frames ??= [
+        { transform: 'translate3d(0,0px,0)' },
+        { transform: 'translate3d(0,' + -range + 'px,0)' },
+      ];
+      if (starting) {
         // Blink rejects additive transform keyframes on the compositor. On a
         // plain transcript, let the scroll timeline own transform. The app's
         // independent translate still applies. Keep additive behavior for a
@@ -928,13 +1074,18 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
           child,
           child.animate(frames, {
             timeline,
+            rangeEnd: pixelRange ? range + 'px' : 'normal',
             composite: occupied ? 'add' : 'replace',
             fill: 'both',
           }),
         );
-      } else if (limit !== previous) anim.effect.setKeyframes(frames);
+      } else {
+        if (pixelRange) anim.rangeEnd = range + 'px';
+        anim.effect.setKeyframes(frames);
+      }
     }
     if (atEnd && limit !== previous) scroll.scrollTop = limit;
+    else if (shift) scroll.scrollTop = oldTop + shift;
   }
   function pin(scroll, layer, visible) {
     if (!canPin || !layer || !scroll.clientHeight || !layer.children.length) return false;
@@ -952,7 +1103,6 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
           extent,
           timeline: new ScrollTimeline({ source: scroll, axis: 'block' }),
           effects: new Map(),
-          width: scroll.clientWidth,
           limit: null,
         };
         pinned.set(scroll, state);
@@ -1020,7 +1170,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     if (home?.querySelector('[data-composer-utility-rail]')) return home;
     return body.closest(quickSelector) ?? body.closest(surfaceSelector) ?? body;
   }
-  function addToolbarLabels(menu, box, visible, addRegion, modeButton) {
+  function addToolbarLabels(menu, box, visible, addRegion) {
     const parts =
       '.conversation-header-control,.text-conversation-title,[data-app-shell-page-header]';
     const candidates = document.querySelectorAll(parts);
@@ -1030,7 +1180,6 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
         !el.clientHeight ||
         el.contains(menu) ||
         menu.contains(el) ||
-        (modeButton && el.contains(modeButton)) ||
         covered.some((parent) => parent.contains(el))
       )
         continue;
@@ -1457,8 +1606,10 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     retractMenus();
   }
   const filtered = new Map();
+  const pageLayers = new Map();
   let nextId = 0;
   const styledMenus = new Set();
+  const modalFrames = new Set();
   let shareOverlay = null;
   const shareUnderlay = new Set();
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -1486,6 +1637,61 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     filtered.delete(e);
     if (header && ![...filtered.values()].some((state) => state.header === header))
       header.removeAttribute('data-aero-direct-header-blur');
+  }
+  // A live transform animation and an SVG filter can each make Blink paint
+  // offscreen turns during reflow. While the sidebar opens, keep the scroll
+  // range intact and cut out the stationary glass using the toolbar path.
+  function positionExpansion(scroll, state) {
+    const offset = String(-scroll.scrollTop);
+    for (const child of state.motion.children)
+      if (child.getAttribute('data-aero-resize-y') !== offset)
+        child.setAttribute('data-aero-resize-y', offset);
+  }
+  function endExpansion(state) {
+    if (!state.motion) return;
+    const { layer, motion } = state;
+    layer.removeAttribute('data-aero-resizing');
+    for (const child of motion.children) child.removeAttribute('data-aero-resize-y');
+    if (layer.style.clipPath === motion.path && layer.style.getPropertyPriority('clip-path') === 'important')
+      layer.style.setProperty('clip-path', motion.clip, motion.priority);
+    if (layer.style.filter === 'none' && layer.style.getPropertyPriority('filter') === 'important')
+      layer.style.setProperty('filter', motion.filter, 'important');
+    state.motion = null;
+  }
+  function clipExpansion(scroll, state, glass) {
+    if (!performanceTweaks || !canCut || !state || !expanding(scroll) || glass.shield) return;
+    const { layer, effects } = state;
+    if (!state.motion && (!effects.size || glass.value || layer.style.filter !== glass.applied ||
+        layer.style.getPropertyPriority('filter') !== 'important' ||
+        getComputedStyle(layer).clipPath !== 'none' ||
+        [...effects.values()].some(anim => anim.effect.composite !== 'replace'))) return;
+    if (state.motion && (layer.style.clipPath !== state.motion.path ||
+        layer.style.getPropertyPriority('clip-path') !== 'important' || layer.style.filter !== 'none'))
+      return;
+    const boxes = [];
+    if (glass.header) boxes.push({ box: glass.header.getBoundingClientRect(), radius: 0 });
+    for (const panel of glass.panels) {
+      if (!panel.hasAttribute('data-aero-stationary-glass')) return;
+      if (panel.matches(jumpSelector) && (panel.getAttribute('aria-hidden') === 'true' ||
+          panel.classList.contains('opacity-0'))) continue;
+      const box = panel.getBoundingClientRect();
+      if (boxes.some(other => overlaps(box, other.box))) return;
+      boxes.push({ box, radius: (parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0) *
+        (panel.currentCSSZoom || 1) });
+    }
+    const path = menuPath(layer, layer.getBoundingClientRect(), boxes);
+    if (!state.motion) {
+      state.motion = { children: [...effects.keys()], filter: glass.applied,
+        clip: layer.style.clipPath, priority: layer.style.getPropertyPriority('clip-path') };
+      for (const anim of effects.values()) anim.cancel();
+      effects.clear();
+      positionExpansion(scroll, state);
+      layer.setAttribute('data-aero-resizing', '');
+      layer.style.setProperty('filter', 'none', 'important');
+    }
+    layer.style.setProperty('clip-path', path, 'important');
+    state.motion.path = layer.style.clipPath;
+    return state.motion.path.startsWith('path(');
   }
   function syncHeader(state, layer, header) {
     if (state.header !== header) {
@@ -1694,17 +1900,30 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     if (state.shield.out.getAttribute('in') !== input) state.shield.out.setAttribute('in', input);
     positionZone(state.shield, e, panels);
   }
+  function toastMaskOpacity(item, style) {
+    if (style.visibility === 'hidden') return 0;
+    const opacity = Number(getComputedStyle(item).opacity);
+    if (!opacity) return 0;
+    // Keep strokes blurred on entry and while the message is legible.
+    // Ease back to the sharp frame only in the tail of Sonner's exit.
+    if (item.dataset.removed !== 'true' && item.dataset.swipeOut !== 'true') return 1;
+    const t = Math.min(1, opacity * 3);
+    return t * t * (3 - 2 * t);
+  }
   function positionZone(state, e, panels) {
     const r = e.getBoundingClientRect();
     const zoom = e.currentCSSZoom || Number(getComputedStyle(e).zoom) || 1;
     const regions = panels.map((n) => {
       const b = n.getBoundingClientRect();
+      const toast = toasts.get(n);
+      const style = getComputedStyle(n);
       return [
         (b.left - r.left) / zoom,
         (b.top - r.top) / zoom,
         b.width / zoom,
         b.height / zoom,
-        parseFloat(getComputedStyle(n).borderTopLeftRadius) || 0,
+        parseFloat(style.borderTopLeftRadius) || 0,
+        toast ? toastMaskOpacity(toast, style) : 1,
       ];
     });
     // Measure current geometry on each update and reuse the SVG when its inputs match.
@@ -1733,7 +1952,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     const box = [left, top, right - left, bottom - top];
     const shapes = regions
       .map(
-        ([x, y, w, h, r]) =>
+        ([x, y, w, h, r, alpha]) =>
           '<rect x="' +
           (x - left) +
           '" y="' +
@@ -1744,7 +1963,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
           h +
           '" rx="' +
           Math.min(r, w / 2, h / 2) +
-          '" fill="white"/>',
+          '" fill="white"' + (alpha === 1 ? '' : ' opacity="' + alpha + '"') + '/>',
       )
       .join('');
     const zoneImage =
@@ -1768,6 +1987,52 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   // In transparent Electron windows backdrop-filter can leave the transcript sharp.
   // Filter the frame behind portalled menus, preserving its actual sidebar/chat tint.
   let frameBlur, modalOpen = false;
+  // Sonner moves and fades the list item, but only the rounded card paints.
+  // Keep removed=true items until unmount, including swipe-out animations.
+  const toasts = new Map();
+  const toastItem = '.codex-toast-area [data-sonner-toast]';
+  let toastFrame = 0;
+  function moveToasts() {
+    if (toastFrame) cancelAnimationFrame(toastFrame);
+    toastFrame = 0;
+    if (!frameBlur || !toasts.size) return;
+    if (frameBlur.toastZone)
+      positionZone(frameBlur.toastZone, frameBlur.frame, frameBlur.cards);
+    for (const item of toasts.values()) {
+      if ([item, item.closest('[data-sonner-toaster]')].some(node =>
+          node?.getAnimations().some(a => a.playState === 'running'))) {
+        toastFrame = requestAnimationFrame(moveToasts);
+        break;
+      }
+    }
+  }
+  function toastMotion(event) {
+    if (toasts.size && event.target.matches?.('[data-sonner-toast],[data-sonner-toaster]'))
+      moveToasts();
+  }
+  const toastChanges = translucentToasts && new MutationObserver(moveToasts);
+  const toastSizes = translucentToasts && new ResizeObserver(moveToasts);
+  const toastPortals = translucentToasts && new MutationObserver(findToasts);
+  function watchToastPortals() {
+    toastPortals.disconnect();
+    for (const area of document.querySelectorAll('.codex-toast-area'))
+      toastPortals.observe(area, { childList: true, subtree: true });
+    findToasts();
+  }
+  function findToasts() {
+    toastChanges.disconnect();
+    toastSizes.disconnect();
+    toasts.clear();
+    for (const item of document.querySelectorAll(toastItem)) {
+      const card = item.querySelector('.alert-root, [data-dismissible].rounded-2xl');
+      if (!card) continue;
+      toasts.set(card, item);
+      toastChanges.observe(item, { attributes: true });
+      toastSizes.observe(card);
+    }
+    syncFrameBlur();
+    moveToasts();
+  }
   function clearFrameBlur() {
     if (!frameBlur) return;
     const { frame, filter, panels, applied, value, priority } = frameBlur;
@@ -1777,28 +2042,49 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     filter.remove();
     frameBlur = null;
   }
-  // The toolbar can update without a sidebar scan. Keep both sets in one
-  // mask, even when only one of the menus moves or closes.
+  // A menu-sized blur averages entire lines of text into a flat fill under
+  // a short toast. Give each family its own mask in the same frame filter.
+  function frameZone(filter, name, sigma, input) {
+    const mask = name + 'Mask';
+    const zone = v('feImage', { preserveAspectRatio: 'none', result: mask }, filter);
+    v('feComposite', { in: input, in2: mask, operator: 'out', result: name + 'Sharp' }, filter);
+    const blur = v('feGaussianBlur', {
+      in: 'SourceGraphic', stdDeviation: sigma, result: name + 'Soft',
+    }, filter);
+    v('feComposite', {
+      in: name + 'Soft', in2: mask, operator: 'in', result: name + 'Inside',
+    }, filter);
+    // Add complementary premultiplied edges without a seam at rounded corners.
+    v('feComposite', {
+      in: name + 'Inside', in2: name + 'Sharp', operator: 'arithmetic', k2: 1, k3: 1,
+      result: name,
+    }, filter);
+    return { zone, blur };
+  }
   function syncFrameBlur(toolbar = frameBlur?.toolbar ?? []) {
-    const frame = !modalOpen && (toolbar.length || sidebarShields.size || framePickers.size) &&
+    const frame = !modalOpen && (toolbar.length || sidebarShields.size || framePickers.size || toasts.size) &&
       document.querySelector('[data-app-shell-frame]');
     // Top-layer popovers paint outside the frame despite their DOM parent.
     // Keep inline and native surfaces on their existing paths independently.
     const eligible = (p) => {
       if (!p.isConnected || p.contains(frame) || p.closest('[data-native-menu-surface]')) return false;
       if (!frame.contains(p) || p.matches(':popover-open')) return true;
-      // The project card paints the rounded surface inside a top-layer anchor.
-      const host = p.matches(projectCard) && p.closest(':popover-open');
+      // A popup can paint its rounded surface inside a top-layer anchor.
+      const host = p.matches(movingPanel) && p.closest(':popover-open');
       return host && frame.contains(host);
     };
     const useBar = frame && toolbar.every(eligible);
-    const panels = useBar ? [...toolbar] : [];
+    const menus = useBar ? [...toolbar] : [];
+    const cards = [];
     if (frame) {
       for (const panel of sidebarShields)
-        if (eligible(panel)) panels.push(panel);
+        if (eligible(panel)) menus.push(panel);
       for (const panel of framePickers)
-        if (!sidebarShields.has(panel) && eligible(panel)) panels.push(panel);
+        if (!sidebarShields.has(panel) && eligible(panel)) menus.push(panel);
+      for (const card of toasts.keys())
+        if (eligible(card)) cards.push(card);
     }
+    const panels = menus.concat(cards);
     if (!panels.length) {
       clearFrameBlur();
       return false;
@@ -1813,23 +2099,22 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
         filterUnits: 'objectBoundingBox', primitiveUnits: 'userSpaceOnUse',
         'color-interpolation-filters': 'sRGB',
       }, svg);
-      const zone = v('feImage', { preserveAspectRatio: 'none', result: 'zone' }, filter);
-      v('feComposite', { in: 'SourceGraphic', in2: 'zone', operator: 'out', result: 'sharp' }, filter);
-      const blur = v('feGaussianBlur', {
-        in: 'SourceGraphic', stdDeviation: 12, result: 'soft',
-      }, filter);
-      v('feComposite', { in: 'soft', in2: 'zone', operator: 'in', result: 'inside' }, filter);
-      // Add complementary premultiplied edges without a seam at rounded corners.
-      v('feComposite', {
-        in: 'inside', in2: 'sharp', operator: 'arithmetic', k2: 1, k3: 1,
-      }, filter);
-      frameBlur = { frame, filter, zone, blur, panels: [], value: frame.style.filter,
+      frameBlur = { frame, filter, panels: [], value: frame.style.filter,
         priority: frame.style.getPropertyPriority('filter') };
-      positionZone(frameBlur, frame, panels);
+    }
+    if (!!frameBlur.menuZone !== !!menus.length || !!frameBlur.toastZone !== !!cards.length) {
+      const { filter } = frameBlur;
+      filter.replaceChildren();
+      frameBlur.toastZone = cards.length && frameZone(filter, 'toast', 4, 'SourceGraphic');
+      frameBlur.menuZone = menus.length && frameZone(filter, 'menu', 12, cards.length ? 'toast' : 'SourceGraphic');
+    }
+    frameBlur.cards = cards;
+    frameBlur.menus = menus;
+    if (cards.length) positionZone(frameBlur.toastZone, frame, cards);
+    if (menus.length) positionZone(frameBlur.menuZone, frame, menus);
+    if (!frameBlur.applied) {
       frame.style.setProperty('filter', 'url("#aero-local-menu-blur")', 'important');
       frameBlur.applied = frame.style.filter;
-    } else {
-      positionZone(frameBlur, frame, panels);
     }
     for (const panel of frameBlur.panels)
       if (!panels.includes(panel)) panel.removeAttribute('data-aero-local-blur');
@@ -1862,18 +2147,17 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   const contextMenu =
     '[role="menu"][data-radix-menu-content]:not([data-state="closed"],' +
     '[data-radix-menubar-content],.bg-codex-application-menu)';
-  // Hovering a project opens a separate native popover or Radix dialog.
-  // Neither surface is linked to the project's actions button.
-  const projectCard = projectCardSelector();
-  function projectToggle(event) {
+  // Sidebar previews open independently of the row action buttons.
+  const sidebarPreview = sidebarPreviewSelector();
+  function previewToggle(event) {
     const host = event.target;
-    if (host.matches?.(projectCard) || (host.hasAttribute?.('popover') && host.querySelector(projectCard)))
+    if (host.matches?.(sidebarPreview) || (host.hasAttribute?.('popover') && host.querySelector(sidebarPreview)))
       schedule();
   }
   // Right-click menus have no button relationship. Associate only
   // the next new menu with that gesture.
   const projectRow = '[data-sidebar-project-mode],[data-sidebar-project-drop-zone="project-row"]';
-  const sidebarTrigger = '.app-shell-left-panel,' + projectRow +
+  const sidebarTrigger = '.app-shell-left-panel,[data-thread-floating-chat-actions],' + projectRow +
     ',[aria-label="Project actions"],[aria-label^="Project actions for "]';
   let sidebarShields = new Set();
   let framePickers = new Set();
@@ -1888,7 +2172,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   function identifySidebarShields(menus) {
     const next = new Set();
     for (const menu of menus) {
-      if (menu.matches(projectCard)) {
+      if (menu.matches(movingPanel)) {
         next.add(menu);
         continue;
       }
@@ -1957,7 +2241,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   }
   // A popover can move without scrolling the conversation or resizing its
   // contents. Keep its current layer boundaries for the opening animation.
-  const movingPanel = projectCard + ',' + '[data-slot="popover-content"] [class~="group/summary-panel"]';
+  const movingPanel = sidebarPreview + ',' + diffPreview + ',' + summaryPopup + ',' + selectionBar;
   let summaries = new Map(),
     summaryFrame = 0,
     summaryUntil = 0;
@@ -2031,34 +2315,40 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     refreshPanels(changed);
   }
   function refreshPanels(changed) {
+    for (const state of pinned.values()) if (state.motion) return schedule();
     if (!changed.size) return;
-    if (frameBlur?.panels.some((panel) => changed.has(panel)))
-      positionZone(frameBlur, frameBlur.frame, frameBlur.panels);
+    if (frameBlur?.menus.some((panel) => changed.has(panel)))
+      positionZone(frameBlur.menuZone, frameBlur.frame, frameBlur.menus);
     for (const [layer, state] of filtered) {
-      if (state.panels.some((panel) => changed.has(panel)))
+      if (changed.has(layer) || state.panels.some((panel) => changed.has(panel)))
         applyFilter(layer, state.panels, state.header);
     }
   }
 
+  const rowLayout = afterRowLayout(update);
   let queued = 0;
   function restoreMask(transcript) {
-    const { value, priority, applied } = masks.get(transcript);
+    const { value, priority, applied, content } = masks.get(transcript);
+    content?.removeAttribute('data-aero-paint-rect');
     if (
       transcript.style.getPropertyValue('--aero-transcript-mask') === applied &&
       !transcript.style.getPropertyPriority('--aero-transcript-mask')
     ) {
       transcript.style.setProperty('--aero-transcript-mask', value, priority);
     }
+    sizeForSidebar(null, transcript);
     transcript.removeAttribute('data-aero-fallback-mask');
     masks.delete(transcript);
   }
-  function refreshMask({ scroll, transcript }) {
+  function refreshMask({ scroll, transcript, content, composer }) {
     const viewport = scroll.getBoundingClientRect();
-    const origin = transcript.getBoundingClientRect().top;
-    const top = viewport.top - origin;
-    const edge = viewport.bottom;
-    const bottom = edge - origin;
-    if (!transcript.isConnected || bottom - top < 50) {
+    const bounds = transcript.getBoundingClientRect();
+    const origin = bounds.top;
+    const zoom = transcript.currentCSSZoom || 1;
+    const top = (viewport.top - origin) / zoom;
+    const edge = composer?.getBoundingClientRect().top ?? viewport.bottom;
+    const bottom = (Math.min(viewport.bottom, edge) - origin) / zoom;
+    if (!transcript.isConnected || viewport.height / zoom < 50) {
       if (masks.has(transcript)) restoreMask(transcript);
       return false;
     }
@@ -2066,32 +2356,52 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       .closest('[data-aero-conversation-pane]')
       ?.querySelector(':scope > [data-aero-conversation-header]');
     const band = header?.getBoundingClientRect();
-    const overlaps =
-      band && origin < band.bottom && transcript.getBoundingClientRect().bottom > band.top;
-    const fadeStart = overlaps ? band.top - origin : top;
-    const fadeEnd = Math.min(overlaps ? band.bottom - origin : top + 24, bottom - 40);
+    const overlaps = band && origin < band.bottom && bounds.bottom > band.top;
+    const fadeStart = overlaps ? (band.top - origin) / zoom : top;
+    // Fade into the actual editor edge. Shorten the fade as the final line
+    // comes to rest so the end of a reply remains fully readable.
+    const fade = composer
+      ? Math.max(0, Math.min(40, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop))
+      : 40;
+    const fadeEnd = Math.min(overlaps ? (band.bottom - origin) / zoom : top + 24, bottom - fade);
     const mask =
       'linear-gradient(to bottom, transparent ' +
       fadeStart +
       'px, black ' +
       fadeEnd +
       'px, black ' +
-      (bottom - 40) +
+      (bottom - fade) +
       'px, rgb(0 0 0 / 88%) ' +
-      (bottom - 18) +
+      (bottom - fade * 0.45) +
       'px, rgb(0 0 0 / 58%) ' +
-      (bottom - 8) +
+      (bottom - fade * 0.2) +
       'px, transparent ' +
       bottom +
       'px)';
     if (!masks.has(transcript)) {
-      transcript.setAttribute('data-aero-fallback-mask', '');
       masks.set(transcript, {
         value: transcript.style.getPropertyValue('--aero-transcript-mask'),
         priority: transcript.style.getPropertyPriority('--aero-transcript-mask'),
       });
     }
-    masks.get(transcript).applied = mask;
+    // Clip the input to the SVG, before the blur. Otherwise a single token
+    // far outside the viewport can repaint the full height of the thread.
+    // Leave a viewport on either side for scrolling and the blur kernel.
+    const state = masks.get(transcript);
+    if (state.content !== content) {
+      state.content?.removeAttribute('data-aero-paint-rect');
+      state.content = content;
+      transcript.setAttribute('data-aero-fallback-mask', content ? 'native' : '');
+    }
+    if (content) {
+      const y = content.getBoundingClientRect().top;
+      const start = Math.floor((viewport.top - y - viewport.height) / zoom);
+      const end = Math.ceil((viewport.bottom - y + viewport.height) / zoom);
+      const rect = start + 'px 200% ' + end + 'px -100%';
+      if (content.getAttribute('data-aero-paint-rect') !== rect)
+        content.setAttribute('data-aero-paint-rect', rect);
+    }
+    state.applied = mask;
     if (transcript.style.getPropertyValue('--aero-transcript-mask') !== mask)
       transcript.style.setProperty('--aero-transcript-mask', mask);
     return true;
@@ -2101,9 +2411,31 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   const jumpVisibility = new window.MutationObserver((records) => {
     refreshPanels(new Set(records.map((record) => record.target)));
   });
+  // Keep the narrower wrap while the sidebar slides in or out. On close,
+  // release it when the shell drops its page sidebar, before motion ends.
+  // Only the track width changes, so native scroll anchoring can follow the rewrap.
+  function sizeForSidebar(frame, layer) {
+    const closing = frame?.matches('[data-app-shell-sidebar-open="false"][data-app-shell-page-sidebar="true"]');
+    const panel = closing || frame?.matches('[data-app-shell-sidebar-open="true"]')
+      ? frame.querySelector('.app-shell-left-panel') : null;
+    const column = panel?.firstElementChild?.firstElementChild;
+    const visible = panel?.getBoundingClientRect().width;
+    const remaining = visible && column?.style.minWidth && column.style.minWidth === column.style.width
+      ? column.getBoundingClientRect().width - visible : null;
+    const attr = 'data-aero-sidebar-width';
+    if (remaining > 0 || (closing && remaining === 0)) {
+      const width = (layer.getBoundingClientRect().width - remaining) / (layer.currentCSSZoom || 1);
+      if (width > 0) {
+        if (layer.getAttribute(attr) !== String(width)) layer.setAttribute(attr, String(width));
+        return;
+      }
+    }
+    if (layer.hasAttribute(attr)) layer.removeAttribute(attr);
+  }
   let resizeTimer = 0;
   function update() {
     clearTimeout(resizeTimer);
+    for (const state of pinned.values()) endExpansion(state);
     scrollMasks.clear();
     viewLayers.clear();
     queued = 0;
@@ -2125,10 +2457,14 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       visible.add(header);
       headersByLayer.set(layer, header);
     }
+    pageLayers.clear();
     for (const header of document.querySelectorAll('[data-aero-space-sticky-header]')) {
       const scroller = header.closest('[data-aero-space-header-scroll]');
       if (!scroller) continue;
       const pane = header.closest('[data-aero-space-shared-header]');
+      const results = header.nextElementSibling;
+      if (pane && results && !results.nextElementSibling && header.hasAttribute('data-sticky'))
+        pageLayers.set(scroller, { header, layer: results });
       const glass = pane?.querySelector(':scope > [data-aero-conversation-header]') ?? header;
       const band = glass.getBoundingClientRect();
       const viewport = scroller.getBoundingClientRect();
@@ -2189,7 +2525,8 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       visible.add(panel);
       activeGlass.add(panel);
       paired.add(panel);
-      addRegion(layer, panel);
+      // Preserve the editor's paint. No transcript remains behind it to blur.
+      if (scrollMasks.get(layer.parentElement)?.composer !== panel) addRegion(layer, panel);
     }
     // A message viewport may have a sibling composer (compact, Dot, side
     // panels) or contain its own footer (Chat and Work). Never filter the editor.
@@ -2235,16 +2572,21 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       if (nested) {
         if (!transcript) continue;
         layer = transcript;
-        if (pin(scroll, layer, visible)) {
+        // The app's thread host reads passage bounds immediately after
+        // changing scrollTop. A scroll timeline still reports the previous
+        // frame there. Keep native flow for the whole reading session.
+        const nativeFlow = scroll.hasAttribute('data-mcp-app-scroll-host') &&
+          layer.querySelector(':scope > [data-thread-user-message-navigation-content]');
+        if (!nativeFlow && pin(scroll, layer, visible)) {
           activePins.add(scroll);
         } else {
-          // Compatibility for renderers without scroll timelines.
-          const context = {
-            scroll,
-            transcript,
-            footer: footer ?? panels[0],
-            glassPanel: panels[0],
-          };
+          // Also used by renderers without scroll timelines.
+          const content = performanceTweaks && nativeFlow ? nativeFlow : null;
+          const composer = content && panels.find(p => footer?.contains(p) && p.matches(surfaceSelector));
+          const context = { scroll, transcript, content, composer };
+          // A native passage uses a separate anchor that must survive closing.
+          if (content && masks.has(layer))
+            sizeForSidebar(scroll.hasAttribute('data-thread-native-reading-passage') ? null : frame, layer);
           scrollMasks.set(scroll, context);
           if (!refreshMask(context)) continue;
           activeMasks.add(transcript);
@@ -2366,33 +2708,23 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     const popupSurfaces = popups.size
       ? [...editors, ...document.querySelectorAll('[data-aero-conversation-header]')]
       : [];
-    const activeModeButton = document.querySelector('[data-aero-mode-switch] button[aria-pressed="true"]');
-    const modeHeader = activeModeButton?.closest('header[data-app-shell-titlebar]');
-    let fixedModeHeader;
-    for (
-      let element = modeHeader ? activeModeButton : null;
-      element && element !== modeHeader;
-      element = element.parentElement
-    ) {
-      if (getComputedStyle(element).position === 'fixed') {
-        fixedModeHeader = modeHeader;
-        break;
-      }
-    }
     const toolbarMenuSelector =
       '[data-radix-menubar-content][aria-labelledby^="application-menu-trigger-"]';
     let plainComposerBodies;
     const composerMenuSelector =
       '[data-radix-menubar-content]:is([aria-labelledby="application-menu-trigger-view-menu"],' +
       '[aria-labelledby="application-menu-trigger-help-menu"])';
-    const layers = [
-      ...document.querySelectorAll(
-        '.app-shell-left-panel,[data-app-navigation-rail],[data-app-shell-main-surface],' +
-          '[data-app-shell-surface-backing],.sidebar-resize-handle-line,' +
-          'header[data-app-shell-titlebar],[data-codex-composer-root],' +
-          '[data-thread-scroll-footer] aside.bg-surface',
-      ),
-    ];
+    const layers = menus.size
+      ? document.querySelectorAll(
+          '.app-shell-left-panel,[data-app-shell-main-surface],' +
+            '[data-app-shell-surface-backing],.sidebar-resize-handle-line,' +
+            'header[data-app-shell-titlebar],[data-codex-composer-root],' +
+            '[data-thread-scroll-footer] aside.bg-surface',
+        )
+      : [];
+    const composers = [...layers].filter(
+      (e) => e.matches('[data-codex-composer-root]') && e.clientHeight,
+    );
     for (const old of styledMenus)
       if (!menus.has(old)) {
         old.removeAttribute('data-aero-glass-menu');
@@ -2412,9 +2744,6 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       const summary = menu.matches(movingPanel) ? { key: summaryKey(box), bounds: [] } : null;
       if (summary) nextSummaries.set(menu, summary);
       const picker = pickers.has(menu);
-      const composers = layers.filter(
-        (e) => e.matches('[data-codex-composer-root]') && e.clientHeight,
-      );
       const labels = (menu.getAttribute('aria-labelledby') ?? '').split(/\s+/);
       const fromComposer =
         labels.some((id) => document.getElementById(id)?.closest('[data-codex-composer-root]')) ||
@@ -2443,10 +2772,9 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       );
       if (frameBlur?.panels.includes(menu)) continue;
       if (menu.hasAttribute('data-aero-toolbar-shield'))
-        addToolbarLabels(menu, box, visible, addRegion, activeModeButton);
-      if (toolbarMenu || fixedModeHeader) {
-        const target = toolbarMenu ? document : fixedModeHeader;
-        for (const trigger of target.querySelectorAll('[id^="application-menu-trigger-"]')) {
+        addToolbarLabels(menu, box, visible, addRegion);
+      if (toolbarMenu) {
+        for (const trigger of document.querySelectorAll('[id^="application-menu-trigger-"]')) {
           if (trigger.contains(menu) || !trigger.getClientRects().length) continue;
           const label = document.createRange();
           label.selectNodeContents(trigger);
@@ -2501,28 +2829,40 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
         }
       }
       for (const base of layers) {
-        // A titlebar filter would rebase the mode selector's fixed row.
-        if (base === fixedModeHeader) continue;
         // The app can draw the title, controls and divider in a separate portal.
         if (composite && (!base.matches('header[data-app-shell-titlebar]') || composite.contains(base)))
           continue;
         if (base.contains(menu) || menu.contains(base)) continue;
-        if (base.matches('[data-app-navigation-rail]') && base.closest('.app-shell-left-panel'))
-          continue;
-        const scroller = [...base.querySelectorAll('.thread-scroll-container')].find(
+        // Main and side chats can share a surface. A popup may cover both.
+        const scrollers = [...base.querySelectorAll('.thread-scroll-container')].filter(
           (s) => s.clientHeight,
         );
-        const layer =
-          viewLayers.get(scroller) ??
-          scroller?.querySelector(':scope > ' + transcriptLayer) ??
-          base;
-        const target = scroller ?? base;
-        const hit = overlaps(box, target.getBoundingClientRect());
-        if (summary) summary.bounds.push([target, hit]);
-        if (hit && !layer.contains(menu)) {
+        for (const scroller of scrollers.length ? scrollers : [null]) {
+          const target = scroller ?? base;
+          const hit = overlaps(box, target.getBoundingClientRect());
+          if (summary) summary.bounds.push([target, hit]);
+          if (!hit) continue;
+          const layer =
+            viewLayers.get(scroller) ??
+            scroller?.querySelector(':scope > ' + transcriptLayer) ??
+            base;
+          if (layer.contains(menu)) continue;
           addRegion(layer, menu);
           visible.add(layer);
         }
+      }
+    }
+    // The selection bar is a separate portal, outside the frame image blurred
+    // by a sidebar preview. Cut only the preview's rounded footprint out of it.
+    for (const [bar, state] of nextSummaries) {
+      if (!state || !bar.matches(selectionBar) || modalOpen) continue;
+      for (const [preview, peer] of nextSummaries) {
+        if (!peer || !preview.matches(sidebarPreview) || bar.contains(preview)) continue;
+        const hit = overlaps(bar.getBoundingClientRect(), preview.getBoundingClientRect());
+        state.bounds.push([preview, hit]);
+        peer.bounds.push([bar, hit]);
+        if (hit && (filtered.has(bar) || getComputedStyle(bar).filter === 'none'))
+          addRegion(bar, preview);
       }
     }
     followSummaries(nextSummaries);
@@ -2561,6 +2901,12 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     });
     const overlay =
       share && [...share.parentElement.children].find((e) => e.matches('.codex-dialog-overlay'));
+    // Keep dialog discovery out of root :has() rules. Otherwise even a recycled
+    // chat row can invalidate unrelated descendants throughout the frame.
+    const frames = hasModal && !overlay
+      ? document.querySelectorAll('[data-app-shell-frame]:not(:has([data-aero-glass-dialog]))')
+      : [];
+    syncGlass(new Set(frames), modalFrames, 'data-aero-modal-focus');
     if (shareOverlay && shareOverlay !== overlay) {
       shareOverlay.removeAttribute('data-aero-share-overlay');
       shareOverlay = null;
@@ -2570,7 +2916,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       shareOverlay = overlay;
       overlay.setAttribute('data-aero-share-overlay', '');
       const sources = document.querySelectorAll(
-        '.app-shell-left-panel,[data-app-navigation-rail],header[data-app-shell-titlebar],' +
+        '.app-shell-left-panel,header[data-app-shell-titlebar],' +
           '[role="menubar"],.thread-scroll-container > ' + transcriptLayer + ',' +
           '[data-codex-composer-root],[data-thread-scroll-footer] aside.bg-surface,' +
           '[data-app-shell-surface-backing],' +
@@ -2624,6 +2970,17 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     if (!queued) queued = requestAnimationFrame(update);
   }
   function onScroll(e) {
+    const pinState = pinned.get(e.target);
+    if (pinState?.motion) positionExpansion(e.target, pinState);
+    const page = pageLayers.get(e.target);
+    if (page) {
+      const { header, layer } = page;
+      const state = filtered.get(layer);
+      const overlaps = layer.getBoundingClientRect().top < header.getBoundingClientRect().bottom;
+      if (overlaps !== Boolean(state?.header)) schedule();
+      else if (overlaps) syncHeader(state, layer, state.header);
+      return;
+    }
     if (
       !(e.target instanceof Element) ||
       !e.target.matches(messageViewports + ',[data-aero-space-header-scroll]')
@@ -2631,6 +2988,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       return;
     if (viewLayers.has(e.target) && !scrollMasks.has(e.target)) return;
     const context = scrollMasks.get(e.target);
+    if (context && queued === rowLayout) return; // update() also positions the mask.
     if (context && e.isTrusted) {
       const state = filtered.get(context.transcript);
       if (state) applyFilter(context.transcript, state.panels, state.header);
@@ -2640,25 +2998,40 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     if (context) refreshMask(context);
     schedule();
   }
+  const viewportWidths = new WeakMap();
   const sizes = new ResizeObserver((entries) => {
     if (summaries.size && entries.every(({ target }) => summaries.has(target))) {
       trackMotion();
       return;
     }
-    for (const [scroll, state] of pinned) {
-      resizePin(scroll, state);
-      // A sidebar transition changes line wrapping and both glass regions.
-      // Update those before paint. Rediscover surfaces once the width settles.
-      const glass = filtered.get(state.layer);
+    for (const [scroll, state] of pinned) resizePin(scroll, state);
+    if (viewLayers.size === 1) {
+      const [scroll, layer] = viewLayers.entries().next().value;
+      const glass = filtered.get(layer);
       const width = scroll.clientWidth;
-      const resized = width && state.width !== width;
-      state.width = width;
-      if (
-        resized && !queued && glass && scroll.clientHeight &&
-        pinned.size === 1 && filtered.size === 1 && !scrollMasks.size &&
-        !styledMenus.size && !clippedMenus.size && !popupTargets.size
-      ) {
-        applyFilter(state.layer, glass.panels, glass.header);
+      const previous = viewportWidths.get(scroll);
+      viewportWidths.set(scroll, width);
+      const context = scrollMasks.get(scroll);
+      const single = glass && scroll.clientHeight && filtered.size === 1 &&
+        !styledMenus.size && !clippedMenus.size && !popupTargets.size;
+      // Streaming can grow the pinned content without moving the glass.
+      // resizePin already updated its range. Keep mixed resize batches and
+      // any pending structural updates on the normal path.
+      if (single && previous === width && width && pinned.get(scroll)?.layer === layer &&
+          entries.every(({ target }) => target.parentElement === layer)) return;
+      // Sidebar motion resizes the viewport without changing its surfaces.
+      // Reposition their glass before paint, then rediscover once at rest.
+      if (single && previous && width && previous !== width && !queued &&
+          (pinned.has(scroll) || fixedHosts.has(scroll) || context?.content)) {
+        if (context) refreshMask(context);
+        const pinState = pinned.get(scroll);
+        if (!clipExpansion(scroll, pinState, glass)) {
+          if (pinState?.motion) {
+            endExpansion(pinState);
+            resizePin(scroll, pinState);
+          }
+          applyFilter(layer, glass.panels, glass.header);
+        }
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(schedule, 80);
         return;
@@ -2668,6 +3041,24 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     schedule();
   });
   const changes = new SurfaceObserver((records) => {
+    if (translucentToasts && records.some(r => r.target === document.body && r.type === 'childList' &&
+        [...r.addedNodes, ...r.removedNodes].some(n => n.matches?.('.codex-toast-area'))))
+      watchToastPortals();
+    if (records.every(r => r.attributeName === 'data-app-shell-page-sidebar' ||
+        r.attributeName === 'data-app-shell-sidebar-open')) {
+      if (performanceTweaks && scrollMasks.size) schedule();
+      for (const [scroll, state] of pinned)
+        if (state.motion && !expanding(scroll)) schedule();
+      return;
+    }
+    if (records.every(labelTextOnly)) return;
+    if (scrollMasks.size && records.every(inMessageContent)) {
+      if (!queued) {
+        queued = rowLayout;
+        rowLayout.observe(document.documentElement);
+      }
+      return;
+    }
     if (records.every(toolbarOnly)) {
       queueBar();
       return;
@@ -2676,6 +3067,8 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     schedule();
   }, true);
   const watchedAttributes = [
+    'data-app-shell-page-sidebar',
+    'data-app-shell-sidebar-open',
     'data-codex-composer-request-navigation',
     'data-question-for-user',
     'hidden',
@@ -2685,6 +3078,7 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     'data-state',
     'data-menu-overlay-surface',
     'data-aero-sidebar-overflow',
+    'data-aero-space-sticky-header',
     'data-model-picker-view',
     'data-has-composer-surface',
     'data-composer-surface-variant',
@@ -2708,15 +3102,26 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     )
       schedule();
   }
-  document.addEventListener('toggle', projectToggle, true);
+  document.addEventListener('toggle', previewToggle, true);
   document.addEventListener('contextmenu', sidebarGesture, true);
   document.addEventListener('pointerdown', sidebarGesture, true);
   document.addEventListener('transitionend', finishLayout, true);
   document.addEventListener('animationend', finishLayout, true);
   document.addEventListener('scroll', onScroll, true);
+  document.addEventListener('scrollend', rememberReadingPosition, true);
   function stop() {
+    if (translucentToasts) {
+      document.removeEventListener('transitionrun', toastMotion, true);
+      document.removeEventListener('animationstart', toastMotion, true);
+      toastPortals.disconnect();
+      toastChanges.disconnect();
+      toastSizes.disconnect();
+      cancelAnimationFrame(toastFrame);
+      toasts.clear();
+    }
     clearTimeout(resizeTimer);
-    cancelAnimationFrame(queued);
+    if (queued === rowLayout) rowLayout.disconnect();
+    else cancelAnimationFrame(queued);
     disposeBar();
     clearFrameBlur();
     syncGlass(new Set(), solidPickers, 'data-aero-opaque-picker');
@@ -2724,14 +3129,16 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
     popupPositions.disconnect();
     jumpVisibility.disconnect();
     popupTargets.clear();
+    pageLayers.clear();
     sizes.disconnect();
     changes.disconnect();
-    document.removeEventListener('toggle', projectToggle, true);
+    document.removeEventListener('toggle', previewToggle, true);
     document.removeEventListener('contextmenu', sidebarGesture, true);
     document.removeEventListener('pointerdown', sidebarGesture, true);
     document.removeEventListener('transitionend', finishLayout, true);
     document.removeEventListener('animationend', finishLayout, true);
     document.removeEventListener('scroll', onScroll, true);
+    document.removeEventListener('scrollend', rememberReadingPosition, true);
     for (const scroll of pinned.keys()) unpin(scroll);
     syncGlass(new Set(), fixedHosts, 'data-aero-glass-viewport');
     syncGlass(new Set(), frosted, 'data-aero-stationary-glass');
@@ -2746,12 +3153,18 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
       menu.removeAttribute('data-aero-composer-menu');
       menu.removeAttribute('data-aero-toolbar-shield');
     }
+    syncGlass(new Set(), modalFrames, 'data-aero-modal-focus');
     shareOverlay?.removeAttribute('data-aero-share-overlay');
     for (const layer of shareUnderlay) layer.removeAttribute('data-aero-share-underlay');
     svg.remove();
   }
   try {
     update();
+    if (translucentToasts) {
+      document.addEventListener('transitionrun', toastMotion, true);
+      document.addEventListener('animationstart', toastMotion, true);
+      watchToastPortals();
+    }
   } catch (error) {
     stop();
     throw error;
@@ -2759,10 +3172,10 @@ function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   return { stop };
 }
 
-// Each number is opacity in percent. Custom sliders specify transparency.
+// Each number is opacity in percent.
 // The stock frame covers the entire window. Its rounded surface sits on top.
 function installTransparencyPreset(root, [preset, chrome, chat]) {
-  const [edge, body] = preset === 'custom' ? [100 - chrome, 100 - chat]
+  const [edge, body] = preset === 'custom' ? [chrome, chat]
     : preset === 'low' ? [30, 92]
     : preset === 'balanced' ? [10, 50]
     : [0, 0];
@@ -2789,13 +3202,58 @@ function installTransparencyPreset(root, [preset, chrome, chat]) {
   };
 }
 
-function installSurfaceMarkers() {
+function installSurfaceMarkers(surfaces) {
   const root = document.documentElement;
   const overlay = 'data-menu-overlay-surface';
   const sidebar = '.app-shell-left-panel';
   const owned = new Map();
   const marked = new Map();
+  // A [class*=...] ancestor paired with a wildcard or another class attribute
+  // makes Chromium reconsider the entire subtree on unrelated class changes.
+  // Track just the component roots, including class changes on recycled nodes.
+  const components = new Map([
+    ['data-aero-greeting', '[class*="GreetingRegion-"]'],
+    ['data-aero-clearance', '[class*="clearance-"]'],
+    ['data-aero-transcript-backdrop', '[class*="transcriptBackdrop-"]'],
+  ]);
+  const componentSelector = [...components.values()].join(',');
+  // Track page-wide states here, never with :has() on the root, frame or
+  // workspace. Chromium keeps an element marked as affected by :has() for its
+  // lifetime, even after the rule is gone. Later changes inside it can then
+  // restyle the whole page until the window reloads.
+  const panelComposer = '[data-right-panel-composer-overlay-content]';
+  const pageStates = new Map([
+    ['data-aero-search-open', '.unified-search-dialog[data-state="open"]'],
+    ['data-aero-pets-open', petsTab],
+    ['data-aero-dot-open', '[data-app-shell-main-surface] ' + dotSelector],
+    ['data-aero-dot-portrait-open', '[data-app-shell-frame] [data-aero-dot-portrait]'],
+    ['data-aero-project-picker-open',
+      '[data-chatgpt-project-picker]:is([aria-expanded="true"],[data-state="open"])'],
+    ['data-aero-profile-open', '[data-app-shell-workspace] [data-profile-scroll]'],
+    ['data-aero-panel-composer-focus', panelComposer + ':focus-within'],
+  ]);
+  const branches = new Set([root]);
+  const changed = new Set();
   let frame = 0;
+
+  function syncComponents() {
+    for (const branch of branches) {
+      if (!branch.isConnected || hasQueuedAncestor(branch, branches)) continue;
+      changed.add(branch);
+      for (const node of branch.querySelectorAll(componentSelector)) changed.add(node);
+    }
+    branches.clear();
+    for (const [name, selector] of components) {
+      const next = new Set(marked.get(name));
+      for (const node of next)
+        if (!node.isConnected || !node.matches(selector)) next.delete(node);
+      for (const node of changed) {
+        if (node.isConnected && node.matches(selector)) next.add(node);
+      }
+      mark(name, next);
+    }
+    changed.clear();
+  }
 
   function register(name, elements, markExisting = false) {
     const previous = owned.get(name) ?? new Map();
@@ -2820,7 +3278,8 @@ function installSurfaceMarkers() {
     for (const element of marked.get(name) ?? []) {
       if (!elements.has(element)) element.removeAttribute(name);
     }
-    for (const element of elements) element.setAttribute(name, '');
+    for (const element of elements)
+      if (!element.hasAttribute(name)) element.setAttribute(name, '');
     marked.set(name, elements);
   }
 
@@ -2830,7 +3289,14 @@ function installSurfaceMarkers() {
 
   function update() {
     frame = 0;
+    syncComponents();
     const glass = !root.classList.contains('electron-opaque');
+    for (const [name, selector] of pageStates)
+      root.toggleAttribute(name, !!document.querySelector(selector));
+    for (const [sheet, selector] of surfaces) {
+      const media = document.querySelector(selector) ? 'all' : 'not all';
+      if (sheet.media !== media) sheet.media = media;
+    }
     const openGlass = (element) => glass && element.dataset.state === 'open';
     register(
       'data-aero-space-blur-registered',
@@ -2901,16 +3367,32 @@ function installSurfaceMarkers() {
     );
   }
 
-  const observer = new SurfaceObserver(() => {
+  // Moving focus changes no attribute, so the observer cannot see it.
+  function focusMoved(event) {
+    const target = event.type === 'focusin' ? event.target : event.relatedTarget;
+    root.toggleAttribute('data-aero-panel-composer-focus', !!target?.closest?.(panelComposer));
+  }
+
+  const observer = new SurfaceObserver((records) => {
+    for (const record of records) {
+      if (record.attributeName === 'class') changed.add(record.target);
+      for (const node of record.addedNodes)
+        if (node.nodeType === Node.ELEMENT_NODE) branches.add(node);
+    }
     if (!frame) frame = requestAnimationFrame(update);
   });
   function stop() {
     observer.disconnect();
     cancelAnimationFrame(frame);
+    document.removeEventListener('focusin', focusMoved);
+    document.removeEventListener('focusout', focusMoved);
+    for (const name of pageStates.keys()) root.removeAttribute(name);
     for (const name of owned.keys()) register(name, new Set());
     for (const name of marked.keys()) mark(name, new Set());
   }
   try {
+    document.addEventListener('focusin', focusMoved);
+    document.addEventListener('focusout', focusMoved);
     observer.observe(root, {
       subtree: true,
       childList: true,
@@ -2925,6 +3407,8 @@ function installSurfaceMarkers() {
         'class',
         'data-aero-space-notifications',
         'data-aero-create-space',
+        'data-settings-panel', 'data-orbit-profile-trigger', 'data-control-group', 'aria-label', 'role',
+        'aria-current', 'aria-expanded', 'data-aero-dot-portrait', 'data-floating',
       ],
     });
     update();
@@ -2997,7 +3481,16 @@ function installSubmenuOverlap() {
   }
   function update() {
     queued = 0;
-    const menus = [...document.querySelectorAll('[role="menu"][data-state="open"]')].filter(
+    // Scrolling can move two open menus into overlap, but cannot open one.
+    // Count hidden menus too, since scrolling can bring them into view.
+    const open = document.querySelectorAll('[role="menu"][data-state="open"]');
+    if (open.length < 2) {
+      document.removeEventListener('scroll', schedule, true);
+      for (const parent of states.keys()) clear(parent);
+      return;
+    }
+    document.addEventListener('scroll', schedule, true);
+    const menus = [...open].filter(
       (m) => m.clientHeight && getComputedStyle(m).visibility === 'visible',
     );
     const byParent = new Map();
@@ -3111,10 +3604,9 @@ function installSubmenuOverlap() {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['data-state', 'aria-expanded', 'aria-controls', 'aria-labelledby'],
+    attributeFilter: ['role', 'data-state', 'aria-expanded', 'aria-controls', 'aria-labelledby'],
   });
   window.addEventListener('resize', schedule);
-  document.addEventListener('scroll', schedule, true);
   function stop() {
     observer.disconnect();
     window.removeEventListener('resize', schedule);
@@ -3132,379 +3624,12 @@ function installSubmenuOverlap() {
   return { stop, schedule };
 }
 
-function installModeTrack() {
-  // Both are specific to the mode variant. Ignore generic segmented controls.
-  const selector =
-    '.bg-background-mode-toggle-track,button[aria-pressed].bg-background-mode-toggle-selected';
-  const id = 'aero-mode-track-under-selection';
-  const ns = 'http://www.w3.org/2000/svg';
-  const node = (name, attrs, parent) => {
-    const e = document.createElementNS(ns, name);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    parent.append(e);
-    return e;
-  };
-  const svg = node('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, document.body);
-  svg.style.cssText = 'position:absolute;pointer-events:none';
-  const filter = node(
-    'filter',
-    {
-      id,
-      filterUnits: 'objectBoundingBox',
-      primitiveUnits: 'userSpaceOnUse',
-      x: '-30%',
-      y: '-70%',
-      width: '160%',
-      height: '240%',
-      'color-interpolation-filters': 'sRGB',
-    },
-    svg,
-  );
-  node('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 5, result: 'soft' }, filter);
-  const mask = node('feImage', { preserveAspectRatio: 'none', result: 'selected' }, filter);
-  node(
-    'feComposite',
-    { in: 'SourceGraphic', in2: 'selected', operator: 'out', result: 'outside' },
-    filter,
-  );
-  node('feComposite', { in: 'soft', in2: 'selected', operator: 'in', result: 'inside' }, filter);
-  node('feComposite', { in: 'inside', in2: 'outside', operator: 'over' }, filter);
-  let frame = 0;
-  let until = 0;
-  let previous = '';
-  let marked = null;
-  let observed = null;
-  const update = () => {
-    frame = 0;
-    const slider = [...document.querySelectorAll(selector)]
-      .map((anchor) => anchor.parentElement)
-      .find((e) => e?.clientHeight && e.clientWidth && e.querySelector(':scope > button[aria-pressed]'));
-    const track = slider?.querySelector(':scope > .bg-background-mode-toggle-track');
-    const indicator = slider?.querySelector(':scope > ' + modeIndicator);
-    if (slider !== observed) {
-      observer.disconnect();
-      observed?.removeAttribute('data-aero-mode-switch');
-      observed = slider;
-      if (slider) {
-        slider.setAttribute('data-aero-mode-switch', '');
-        observer.observe(slider);
-      }
-    }
-    if (track && indicator) {
-      const a = track.getBoundingClientRect(),
-        b = indicator.getBoundingClientRect();
-      const ratio = track.offsetWidth / a.width || 1;
-      const x = (b.left - a.left) * ratio,
-        y = (b.top - a.top) * ratio,
-        w = b.width * ratio,
-        h = b.height * ratio;
-      const box = [x, y, w, h].map((n) => Math.round(n * 10) / 10);
-      const signature = box.join(',');
-      if (signature !== previous && w && h) {
-        previous = signature;
-        for (const [i, k] of ['x', 'y', 'width', 'height'].entries()) mask.setAttribute(k, box[i]);
-        mask.setAttribute(
-          'href',
-          'data:image/svg+xml,' +
-            encodeURIComponent(
-              '<svg xmlns="http://www.w3.org/2000/svg" width="' +
-                box[2] +
-                '" height="' +
-                box[3] +
-                '"><rect width="100%" height="100%" rx="' +
-                box[3] / 2 +
-                '" fill="white"/></svg>',
-            ),
-        );
-      }
-      if (track !== marked) {
-        marked?.removeAttribute('data-aero-mode-track-blur');
-        track.setAttribute('data-aero-mode-track-blur', '');
-        marked = track;
-      }
-    } else if (marked) {
-      marked.removeAttribute('data-aero-mode-track-blur');
-      marked = null;
-    }
-    if (slider && performance.now() < until) frame = requestAnimationFrame(update);
-  };
-  const schedule = () => {
-    until = performance.now() + 400;
-    if (!frame) frame = requestAnimationFrame(update);
-  };
-  const observer = new ResizeObserver(schedule);
-  const changes = new SurfaceObserver((records) => {
-    if (
-      records.some(
-        (r) =>
-          r.target.closest?.(selector + ',[data-aero-mode-switch]') ||
-          [...r.addedNodes, ...r.removedNodes].some(
-            (n) => n.matches?.(selector) || n.querySelector?.(selector),
-          ),
-      )
-    )
-      schedule();
-  });
-  changes.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['data-state', 'aria-selected', 'aria-pressed', 'class'],
-  });
-  function stop() {
-    cancelAnimationFrame(frame);
-    observer.disconnect();
-    changes.disconnect();
-    observed?.removeAttribute('data-aero-mode-switch');
-    marked?.removeAttribute('data-aero-mode-track-blur');
-    svg.remove();
-  }
-  try {
-    update();
-  } catch (error) {
-    stop();
-    throw error;
-  }
-  return { stop };
-}
-
-function installProfilePeekProxy() {
-  const proxy = document.createElement('div');
-  proxy.setAttribute('data-aero-profile-peek-proxy', '');
-  proxy.setAttribute('aria-hidden', 'true');
-  const selector = '[data-slate-sidebar-content][class*="--app-shell-sidebar-popover-background"]';
-  const watched = new Set();
-  let current = null,
-    frameId = 0;
-  const clear = () => {
-    current?.removeAttribute('data-aero-profile-peek-anchor');
-    current = null;
-    proxy.remove();
-  };
-  const ro = new ResizeObserver(() => schedule());
-  const visible = (e) =>
-    e.clientWidth &&
-    e.clientHeight &&
-    getComputedStyle(e).visibility === 'visible' &&
-    !e.closest('[hidden],[inert]');
-  function sync() {
-    frameId = 0;
-    const panels = new Set(document.querySelectorAll(selector));
-    for (const e of watched)
-      if (!panels.has(e)) {
-        ro.unobserve(e);
-        watched.delete(e);
-      }
-    for (const e of panels)
-      if (!watched.has(e)) {
-        ro.observe(e);
-        watched.add(e);
-      }
-    const panel = [...panels].find(
-      (e) =>
-        visible(e) &&
-        [
-          ...(e.closest('[data-app-shell-frame]')?.querySelectorAll('[data-profile-scroll]') ??
-            []),
-        ].some(visible),
-    );
-    const frame = panel?.closest('[data-app-shell-frame]');
-    if (!frame || document.documentElement.classList.contains('electron-opaque')) {
-      clear();
-      return;
-    }
-    if (current !== panel) {
-      clear();
-      current = panel;
-      current.setAttribute('data-aero-profile-peek-anchor', '');
-    }
-    if (proxy.parentElement !== frame) frame.append(proxy);
-    const b = panel.getBoundingClientRect();
-    for (const [k, v] of Object.entries({
-      x: b.left + 'px',
-      y: b.top + 'px',
-      w: b.width + 'px',
-      h: b.height + 'px',
-      radius: getComputedStyle(panel).borderRadius,
-    })) {
-      const n = '--aero-peek-' + k;
-      if (proxy.style.getPropertyValue(n) !== v) proxy.style.setProperty(n, v);
-    }
-  }
-  function schedule(event) {
-    if (event?.target?.matches?.(messageViewports)) return;
-    if (!frameId) frameId = requestAnimationFrame(sync);
-  }
-  const o = new SurfaceObserver((records) => {
-    if (
-      records.some(
-        (r) =>
-          r.target !== proxy &&
-          (r.type === 'childList' ||
-            r.target.matches?.('[data-slate-sidebar-peeking],' + selector)),
-      )
-    )
-      schedule();
-  });
-  o.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['style', 'class', 'data-slate-sidebar-peeking', 'hidden', 'aria-hidden'],
-  });
-  document.addEventListener('scroll', schedule, true);
-  window.addEventListener('resize', schedule);
-  function stop() {
-    cancelAnimationFrame(frameId);
-    o.disconnect();
-    ro.disconnect();
-    document.removeEventListener('scroll', schedule, true);
-    window.removeEventListener('resize', schedule);
-    clear();
-  }
-  try {
-    sync();
-  } catch (error) {
-    stop();
-    throw error;
-  }
-  return { stop };
-}
-
-function installProfilePeekBlur() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const add = (tag, attrs, parent) => {
-    const e = document.createElementNS(ns, tag);
-    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-    parent.append(e);
-    return e;
-  };
-  const svg = add('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, document.body);
-  svg.style.cssText = 'position:absolute;pointer-events:none';
-  const filter = add(
-    'filter',
-    {
-      id: 'aero-profile-peek-local-filter',
-      filterUnits: 'objectBoundingBox',
-      primitiveUnits: 'userSpaceOnUse',
-      x: '0%',
-      y: '0%',
-      width: '100%',
-      height: '100%',
-      'color-interpolation-filters': 'sRGB',
-    },
-    svg,
-  );
-  add('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 20, result: 'soft' }, filter);
-  const zone = add('feFlood', { 'flood-color': 'white', result: 'zone' }, filter);
-  add(
-    'feComposite',
-    { in: 'SourceGraphic', in2: 'zone', operator: 'out', result: 'outside' },
-    filter,
-  );
-  add('feComposite', { in: 'soft', in2: 'zone', operator: 'in', result: 'inside' }, filter);
-  add(
-    'feComposite',
-    { in: 'inside', in2: 'outside', operator: 'arithmetic', k2: 1, k3: 1 },
-    filter,
-  );
-  let source = null,
-    proxy = null,
-    frameId = 0;
-  const clear = () => {
-    source?.removeAttribute('data-aero-profile-peek-underlay');
-    proxy?.removeAttribute('data-aero-profile-peek-direct');
-    source = null;
-    proxy = null;
-  };
-  const intersect = (a, b) =>
-    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-  const sync = () => {
-    frameId = 0;
-    const panel = document.querySelector('[data-aero-profile-peek-anchor]');
-    const p = document.querySelector('[data-aero-profile-peek-proxy]');
-    const b = panel?.getBoundingClientRect();
-    const sc =
-      b &&
-      [...document.querySelectorAll('[data-profile-scroll]')].find(
-        (e) => e.clientHeight && e.clientWidth && intersect(e.getBoundingClientRect(), b),
-      );
-    const layer =
-      sc &&
-      [...sc.children].find((e) => e.clientHeight && intersect(e.getBoundingClientRect(), b));
-    if (!layer || !p) {
-      clear();
-      return;
-    }
-    if (layer !== source || p !== proxy) {
-      clear();
-      source = layer;
-      proxy = p;
-      source.setAttribute('data-aero-profile-peek-underlay', '');
-      proxy.setAttribute('data-aero-profile-peek-direct', '');
-    }
-    const a = source.getBoundingClientRect(),
-      v = sc.getBoundingClientRect(),
-      scale = a.width / source.offsetWidth || 1;
-    const left = Math.max(b.left, v.left),
-      top = Math.max(b.top, v.top),
-      right = Math.min(b.right, v.right),
-      bottom = Math.min(b.bottom, v.bottom);
-    const rect = [
-      (left - a.left) / scale,
-      (top - a.top) / scale,
-      Math.max(0, right - left) / scale,
-      Math.max(0, bottom - top) / scale,
-    ].map((n) => n.toFixed(2));
-    for (const [i, k] of ['x', 'y', 'width', 'height'].entries())
-      if (zone.getAttribute(k) !== rect[i]) zone.setAttribute(k, rect[i]);
-  };
-  const schedule = (event) => {
-    if (event?.target?.matches?.(messageViewports)) return;
-    if (!frameId) frameId = requestAnimationFrame(sync);
-  };
-  const observer = new SurfaceObserver((records) => {
-    if (
-      records.some(
-        (r) =>
-          !svg.contains(r.target) &&
-          (r.type === 'childList' ||
-            r.target.matches?.('[data-aero-profile-peek-proxy],[data-slate-sidebar-content]') ||
-            r.attributeName === 'data-aero-profile-peek-anchor'),
-      )
-    )
-      schedule();
-  });
-  observer.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ['style', 'data-aero-profile-peek-anchor'],
-  });
-  document.addEventListener('scroll', schedule, true);
-  window.addEventListener('resize', schedule);
-  function stop() {
-    cancelAnimationFrame(frameId);
-    observer.disconnect();
-    document.removeEventListener('scroll', schedule, true);
-    window.removeEventListener('resize', schedule);
-    clear();
-    svg.remove();
-  }
-  try {
-    sync();
-  } catch (error) {
-    stop();
-    throw error;
-  }
-  return { stop };
-}
-
-// A new markdown child inside a mounted message cannot replace the app title.
+// Replacing turns inside the transcript cannot replace the app title.
 // Measure real pane size changes via ResizeObserver as before.
 function inMessageContent(record) {
   return record.type === 'childList' &&
-    !!record.target.closest?.('.thread-scroll-container [data-message-id],.messages-scroll .message-list [data-message-id]');
+    !!record.target.closest?.(transcriptInView +
+      ',.thread-scroll-container [data-message-id],.messages-scroll .message-list [data-message-id]');
 }
 
 // Share the two 104px scroll fades. Measure every layer before changing any masks.
@@ -3709,8 +3834,7 @@ function installInterfaceFont(useOpenAISans) {
   const textMarker = 'data-aero-ui-font-text';
   const placeholderMarker = 'data-aero-ui-font-placeholder';
   const field = 'input[placeholder],textarea[placeholder]';
-  const marked = new Set(),
-    branches = new Set(),
+  const branches = new Set(),
     removed = new Set(),
     labels = new Set();
   let frame = 0,
@@ -3745,12 +3869,12 @@ function installInterfaceFont(useOpenAISans) {
     }
   }
   function unmark(e) {
-    if (!marked.delete(e)) return;
     e.removeAttribute(textMarker);
     e.removeAttribute(placeholderMarker);
   }
+  // The attributes are the inventory. A detached menu can lose its children
+  // before this frame, so never retain a separate set of its text owners.
   function clearBranch(e) {
-    if (!marked.size) return;
     unmark(e);
     for (const child of e.querySelectorAll('[' + textMarker + '],[' + placeholderMarker + ']'))
       unmark(child);
@@ -3769,8 +3893,6 @@ function installInterfaceFont(useOpenAISans) {
       return;
     }
     if (text && e.firstElementChild && e.querySelector(excluded)) text = false;
-    if (text || placeholder) marked.add(e);
-    else marked.delete(e);
     e.toggleAttribute(textMarker, text);
     e.toggleAttribute(placeholderMarker, placeholder);
   }
@@ -3812,7 +3934,7 @@ function installInterfaceFont(useOpenAISans) {
     else root.removeAttribute('data-aero-ui-font');
     renderButton();
     if (mode === 'openai') scan(document.body);
-    else for (const e of marked) unmark(e);
+    else clearBranch(root);
   }
   function queueParents(e) {
     // An excluded descendant can change whether a label may inherit the font.
@@ -3858,7 +3980,8 @@ function installInterfaceFont(useOpenAISans) {
     }
     if (!frame && (checkHeader || labels.size || removed.size || branches.size))
       frame = requestAnimationFrame(update);
-  });
+    // A mixed update can mark menu labels. Observe toolbar-only removals too.
+  }, true);
   observer.observe(document.body, {
     subtree: true,
     childList: true,
@@ -3870,7 +3993,7 @@ function installInterfaceFont(useOpenAISans) {
     cancelAnimationFrame(frame);
     observer.disconnect();
     resetBatch();
-    for (const e of marked) unmark(e);
+    clearBranch(root);
     for (const button of buttons) removeButton(button);
     if (previous === null) root.removeAttribute('data-aero-ui-font');
     else root.setAttribute('data-aero-ui-font', previous);
@@ -3893,16 +4016,12 @@ function installConversationHeader(dotHeader) {
     ' header[data-app-shell-titlebar])';
   const paneProperties = [
     '--aero-header-top',
-    '--aero-header-left',
-    '--aero-header-right',
-    '--aero-header-height',
-    '--aero-header-corner',
     '--aero-header-radii',
   ];
   let state;
   let spaceHeadings = [];
   let spaceScrollers = new Set();
-  let spaceClip;
+  const spaceClips = new Set();
   let pending = 0;
 
   function set(element, name, value) {
@@ -3918,20 +4037,22 @@ function installConversationHeader(dotHeader) {
     }
   }
 
-  function clearSpaceClip() {
-    spaceClip?.removeAttribute('data-aero-space-outer-clip');
-    spaceClip?.style.removeProperty('--aero-space-outer-clip-extension');
-    spaceClip = undefined;
+  function clearSpaceClip(element) {
+    element.removeAttribute('data-aero-space-outer-clip');
+    element.style.removeProperty('--aero-space-outer-clip-extension');
+    spaceClips.delete(element);
   }
 
   function clear() {
-    clearSpaceClip();
+    for (const element of spaceClips) clearSpaceClip(element);
     for (const heading of spaceHeadings) heading.removeAttribute('data-aero-space-sticky-header');
     for (const scroller of spaceScrollers) clearSpaceScroller(scroller);
     spaceHeadings = [];
     spaceScrollers = new Set();
     if (!state) return;
-    const { pane, layer, viewport, host, portrait, transcript } = state;
+    const { pane, layer, viewport, host, portrait, transcript, backing, titlebar } = state;
+    backing.removeAttribute('data-aero-page-band');
+    backing.style.removeProperty('--aero-page-band');
     state = undefined;
     sizes.disconnect();
     layer.remove();
@@ -3945,6 +4066,8 @@ function installConversationHeader(dotHeader) {
     transcript?.removeAttribute('data-aero-transcript-clearance');
     transcript?.style.removeProperty('--aero-transcript-top-padding');
     host?.removeAttribute('data-aero-dot-viewport-host');
+    host?.style.removeProperty('--aero-dot-inset');
+    titlebar?.style.removeProperty('--aero-dot-divider-clip');
     if (!portrait || !portrait.hasAttribute('data-aero-dot-portrait')) return;
     if (portrait.isConnected && portrait.matches(':popover-open')) portrait.hidePopover();
     portrait.removeAttribute('popover');
@@ -3958,6 +4081,10 @@ function installConversationHeader(dotHeader) {
     }
   }
 
+  function fitsToolbar(r, bounds, chat = bounds) {
+    return r.height >= 24 && r.height <= 96 && r.width >= chat.width * 0.45 &&
+      Math.abs(r.top - bounds.top) < 30 && r.right > chat.left && r.left < chat.right;
+  }
   function update() {
     pending = 0;
     const frame = [...document.querySelectorAll(frameSelector)].find(
@@ -3980,7 +4107,9 @@ function installConversationHeader(dotHeader) {
     const viewport =
       dot?.querySelector('.conversation-viewport > .messages-scroll') ??
       pane.querySelector('.thread-scroll-container');
-    const space = pane.matches(spaceSelector) ? pane : pane.querySelector(spaceSelector);
+    const catalog = pane.querySelector(catalogHeader);
+    const space = catalog?.closest(catalogScroller) ??
+      (pane.matches(spaceSelector) ? pane : pane.querySelector(spaceSelector));
     const transcript = dot
       ? null
       : viewport?.querySelector(':scope > * > ' + transcriptContent);
@@ -3989,18 +4118,13 @@ function installConversationHeader(dotHeader) {
       return;
     }
     const bounds = pane.getBoundingClientRect();
-    const toolbar = [...frame.querySelectorAll(toolbarSelector)].find((element) => {
-      const r = element.getBoundingClientRect();
-      return (
-        r.height >= 24 &&
-        r.height <= 96 &&
-        r.width >= bounds.width * 0.45 &&
-        Math.abs(r.top - bounds.top) < 30 &&
-        r.right > bounds.left && r.left < bounds.right
-      );
-    });
-    // The rail and the chat share a backing when the sidebar is collapsed.
-    // Their left edges also travel independently during a sidebar transition.
+    // The shell can also contain a browser or side chat. The conversation
+    // viewport follows the divider even when the shell width stays fixed.
+    const view = dot && viewport?.parentElement?.getBoundingClientRect();
+    const dotBounds = view?.width ? view : null;
+    const toolbar = [...frame.querySelectorAll(toolbarSelector)].find((element) =>
+      fitsToolbar(element.getBoundingClientRect(), bounds, dotBounds ?? bounds)) ?? catalog;
+    // The backing and chat can move independently during a sidebar transition.
     const workspace = pane.closest('[data-app-shell-workspace]') ?? frame;
     const backing = workspace.querySelector('[data-app-shell-surface-backing]');
     const portrait =
@@ -4021,7 +4145,8 @@ function installConversationHeader(dotHeader) {
     }
     const bar = toolbar.getBoundingClientRect();
     const surface = backing.getBoundingClientRect();
-    const top = Math.max(bounds.top - 12, Math.min(bounds.top, surface.top));
+    const zoom = space || dot ? pane.currentCSSZoom || 1 : 1;
+    const top = Math.max(bounds.top - 12 * zoom, Math.min(bounds.top, surface.top));
     if (
       state?.pane !== pane ||
       state.viewport !== viewport ||
@@ -4031,18 +4156,27 @@ function installConversationHeader(dotHeader) {
       state.transcript !== transcript
     ) {
       clear();
-      let host;
+      let host, inset;
       for (
-        let element = dot?.parentElement;
+        let child = dot, element = dot?.parentElement;
         element && element !== pane;
-        element = element.parentElement
+        child = element, element = element.parentElement
       ) {
         const r = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const padding = parseFloat(style.paddingTop);
         if (
-          Math.abs(r.top - bounds.top) <= 1 &&
-          Math.abs(parseFloat(getComputedStyle(element).paddingTop) - bar.height) <= 1
+          Math.abs(r.top - bounds.top) <= zoom &&
+          Math.abs(padding * zoom - bar.height) <= zoom
         ) {
-          host = element;
+          // The workspace row reserves the tab strip for both panes. Extend
+          // only the conversation column, even if the other pane opens later.
+          if (style.display === 'flex' && style.flexDirection.startsWith('row')) {
+            host = child;
+            inset = padding;
+          } else {
+            host = element;
+          }
           break;
         }
       }
@@ -4054,8 +4188,12 @@ function installConversationHeader(dotHeader) {
       const transcriptPadding = transcript
         ? parseFloat(getComputedStyle(transcript).paddingBlockStart) || 0
         : 0;
-      state = { pane, layer, viewport, host, portrait, toolbar, backing, transcript, transcriptPadding };
-      if (host) {
+      const titlebar = portrait ? toolbar.closest('header[data-app-shell-titlebar]') : null;
+      state = { pane, layer, viewport, host, portrait, toolbar, titlebar, backing, transcript, transcriptPadding };
+      if (inset) {
+        host.setAttribute('data-aero-dot-viewport-host', 'column');
+        set(host, '--aero-dot-inset', inset + 'px');
+      } else if (host) {
         // Flex hosts grow into the negative top margin. A fixed full-height
         // host needs that space added back to keep the footer in place.
         const fixed = getComputedStyle(host).flexGrow === '0' &&
@@ -4078,20 +4216,25 @@ function installConversationHeader(dotHeader) {
       }
     }
 
+    state.chat = !!transcript && !space && !dot;
+    layoutHeader(bounds, bar, surface, top, dotBounds, space, zoom);
+  }
+
+  function layoutHeader(bounds, bar, surface, top, dotBounds, space, zoom) {
+    const { pane, backing, viewport, portrait, transcript } = state;
     const corner = Math.abs(surface.left - bounds.left) < 4
       ? getComputedStyle(backing).borderTopLeftRadius : '0px';
     const native = getComputedStyle(pane);
-    set(pane, '--aero-header-top', top - bounds.top + 'px');
-    const dotBody =
-      dot?.querySelector(':scope > .thread-pane, :scope > .workspace > .thread-pane') ?? dot;
-    const dotBounds = dotBody?.getBoundingClientRect();
-    const bodyLeft = dotBounds?.width ? dotBounds.left - bounds.left : 0;
-    const bodyRight = dotBounds?.width
-      ? bounds.right - dotBounds.right - (parseFloat(native.borderRightWidth) || 0)
+    set(pane, '--aero-header-top', (top - bounds.top) / zoom + 'px');
+    const bodyLeft = dotBounds ? (dotBounds.left - bounds.left) / zoom : 0;
+    const bodyRight = dotBounds
+      ? (bounds.right - dotBounds.right) / zoom - (parseFloat(native.borderRightWidth) || 0)
       : 0;
-    set(pane, '--aero-header-left', bodyLeft - pane.clientLeft + 'px');
-    set(pane, '--aero-header-right', bodyRight + 'px');
-    set(pane, '--aero-header-corner', corner);
+    // The pane gains a border when the sidebar opens. Keep its compensation
+    // on the header so the transcript never inherits the changing offset.
+    set(state.layer, '--aero-header-left', bodyLeft - pane.clientLeft + 'px');
+    set(state.layer, '--aero-header-right', bodyRight + 'px');
+    set(state.layer, '--aero-header-corner', corner);
     set(
       pane,
       '--aero-header-radii',
@@ -4103,19 +4246,30 @@ function installConversationHeader(dotHeader) {
       ].join(' '),
     );
     if (portrait) {
-      set(portrait, '--aero-portrait-x', bounds.left + bounds.width / 2 + 'px');
-      set(portrait, '--aero-portrait-max-width', Math.max(80, bounds.width - 160) + 'px');
+      const chat = dotBounds ?? bounds;
+      if (state.titlebar) {
+        const strip = state.titlebar.getBoundingClientRect();
+        const left = Math.max(0, chat.left - strip.left);
+        const right = Math.max(0, strip.right - chat.right);
+        const scale = state.titlebar.currentCSSZoom || 1;
+        const clip = right >= left ? 'inset(0 0 0 ' + (chat.right - strip.left) / scale + 'px)'
+          : 'inset(0 ' + (strip.right - chat.left) / scale + 'px 0 0)';
+        set(state.titlebar, '--aero-dot-divider-clip', clip);
+      }
+      set(portrait, '--aero-portrait-x', (chat.left + chat.width / 2) / zoom + 'px');
+      set(portrait, '--aero-portrait-max-width', Math.max(80, chat.width / zoom - 160) + 'px');
       if (!portrait.matches(':popover-open')) portrait.showPopover();
     }
     const bottom = portrait
-      ? bounds.top + Math.max(bar.height, portrait.offsetHeight + 12)
+      ? bounds.top + Math.max(bar.height, (portrait.offsetHeight + 12) * zoom)
       : bar.bottom;
-    set(pane, '--aero-header-height', Math.max(0, bottom - top) + 'px');
+    if (!space) set(state.layer, '--aero-header-height', Math.max(0, bottom - top) / zoom + 'px');
     if (portrait)
-      set(portrait, '--aero-portrait-y', bounds.top + (bottom - bounds.top) / 2 + 'px');
+      set(portrait, '--aero-portrait-y', (bounds.top + bottom) / (2 * zoom) + 'px');
     if (viewport) {
       const viewportTop = viewport.getBoundingClientRect().top;
-      const overlap = Math.max(0, bottom - viewportTop);
+      const viewportZoom = portrait ? viewport.currentCSSZoom || 1 : 1;
+      const overlap = Math.max(0, bottom - viewportTop) / viewportZoom;
       set(viewport, '--aero-scrollbar-start', overlap + 'px');
       if (transcript) {
         // Reserve space in the scroll flow. Keep it independent of recycled turns and pagination.
@@ -4129,7 +4283,7 @@ function installConversationHeader(dotHeader) {
           transcript.toggleAttribute('data-aero-transcript-clearance', clearance > 0);
         }
       }
-      set(viewport, '--aero-transcript-header-top', top - viewportTop + 'px');
+      set(viewport, '--aero-transcript-header-top', (top - viewportTop) / viewportZoom + 'px');
     }
 
     const candidates = space
@@ -4155,12 +4309,16 @@ function installConversationHeader(dotHeader) {
       (heading) => !candidates.some((other) => other !== heading && other.contains(heading)),
     );
     for (const heading of spaceHeadings) {
-      if (!nextHeadings.includes(heading))
+      if (!nextHeadings.includes(heading)) {
+        sizes.unobserve(heading);
         heading.removeAttribute('data-aero-space-sticky-header');
+      }
     }
     for (const heading of nextHeadings) {
-      if (!heading.hasAttribute('data-aero-space-sticky-header'))
+      if (!heading.hasAttribute('data-aero-space-sticky-header')) {
+        sizes.observe(heading);
         heading.setAttribute('data-aero-space-sticky-header', '');
+      }
     }
     spaceHeadings = nextHeadings;
     const spaceHeader =
@@ -4168,8 +4326,14 @@ function installConversationHeader(dotHeader) {
     pane.toggleAttribute('data-aero-space-shared-header', Boolean(spaceHeader));
     if (spaceHeader) {
       const headerBottom = spaceHeader.getBoundingClientRect().bottom;
-      set(pane, '--aero-header-height', Math.max(0, headerBottom - top) + 'px');
+      // Use the full rounded surface, including the reserved scrollbar gutter.
+      set(state.layer, '--aero-header-height', Math.max(0, headerBottom - top) / zoom + 'px');
+      set(backing, '--aero-page-band', Math.max(0, headerBottom - surface.top) /
+        (backing.currentCSSZoom || 1) + 'px');
+    } else {
+      backing.style.removeProperty('--aero-page-band');
     }
+    backing.toggleAttribute('data-aero-page-band', Boolean(spaceHeader));
     const nextScrollers = new Map();
     for (const heading of nextHeadings) {
       for (
@@ -4195,7 +4359,8 @@ function installConversationHeader(dotHeader) {
       if (!scroller.hasAttribute('data-aero-space-header-scroll'))
         scroller.setAttribute('data-aero-space-header-scroll', '');
       const previous = parseFloat(scroller.style.getPropertyValue('--aero-space-extension')) || 0;
-      const gap = scroller.getBoundingClientRect().top + previous - top;
+      const scale = scroller.currentCSSZoom || 1;
+      const gap = (scroller.getBoundingClientRect().top - top) / scale + previous;
       const extension = gap > 0 && gap <= 24 ? gap : 0;
       if (extension && !scroller.hasAttribute('data-aero-space-scroll-extension')) {
         const style = getComputedStyle(scroller);
@@ -4207,50 +4372,76 @@ function installConversationHeader(dotHeader) {
       set(
         scroller,
         '--aero-space-scrollbar-start',
-        Math.max(0, overlap + extension - previous) + 'px',
+        Math.max(0, overlap / scale + extension - previous) + 'px',
       );
     }
     spaceScrollers = new Set(nextScrollers.keys());
-    let nextClip;
-    let clipExtension = 0;
+    // Each nested overflow clip can cut off the top of the blurred results.
+    const nextClips = new Map();
     if (spaceHeader) {
       for (
         let ancestor = spaceHeader.parentElement;
-        ancestor && frame.contains(ancestor);
+        ancestor && ancestor !== pane && pane.contains(ancestor);
         ancestor = ancestor.parentElement
       ) {
-        const extension = ancestor.getBoundingClientRect().top - top;
+        const extension = (ancestor.getBoundingClientRect().top - top) / (ancestor.currentCSSZoom || 1);
         if (extension <= 0 || extension > 24) continue;
         if (
-          ancestor !== spaceClip &&
+          !spaceClips.has(ancestor) &&
           !/^(hidden|clip)$/.test(getComputedStyle(ancestor).overflowY)
         )
           continue;
-        nextClip = ancestor;
-        clipExtension = extension;
-        break;
+        nextClips.set(ancestor, extension);
       }
     }
-    if (spaceClip !== nextClip) clearSpaceClip();
-    if (nextClip) {
-      spaceClip = nextClip;
-      set(spaceClip, '--aero-space-outer-clip-extension', clipExtension + 'px');
-      if (!spaceClip.hasAttribute('data-aero-space-outer-clip'))
-        spaceClip.setAttribute('data-aero-space-outer-clip', '');
+    for (const element of spaceClips) if (!nextClips.has(element)) clearSpaceClip(element);
+    for (const [element, extension] of nextClips) {
+      set(element, '--aero-space-outer-clip-extension', extension + 'px');
+      if (!spaceClips.has(element)) {
+        spaceClips.add(element);
+        element.setAttribute('data-aero-space-outer-clip', '');
+      }
     }
   }
 
+  let discover = false;
   function schedule() {
+    discover = true;
     if (!pending) pending = requestAnimationFrame(update);
   }
 
   function onSpaceScroll(event) {
-    if (spaceScrollers.has(event.target)) schedule();
+    if (!spaceScrollers.has(event.target)) return;
+    // Once pinned, the blur mask moves but the gutter and tint stay put.
+    if (spaceHeadings.length === 1 && state &&
+        Math.abs(spaceHeadings[0].getBoundingClientRect().bottom -
+          state.layer.getBoundingClientRect().bottom) < 0.5) return;
+    schedule();
   }
 
-  const sizes = new ResizeObserver(schedule);
+  // A sidebar resize moves the existing chat, toolbar and backing together.
+  // Reuse their references for geometry only. Structural changes and window
+  // resizes still select the visible pane and toolbar from scratch.
+  const sizes = new ResizeObserver(() => {
+    if (pending) return;
+    if (!state?.chat) return schedule();
+    discover = false;
+    pending = requestAnimationFrame(() => {
+      pending = 0;
+      if (discover || !state?.chat) return update();
+      const { pane, toolbar, backing, viewport, transcript } = state;
+      const bounds = pane.getBoundingClientRect();
+      const bar = toolbar.getBoundingClientRect();
+      const surface = backing.getBoundingClientRect();
+      if (!bounds.height || !surface.height || !viewport.clientHeight || !transcript.isConnected ||
+          !fitsToolbar(bar, bounds) || document.documentElement.hasAttribute('data-aero-settings-view'))
+        return update();
+      const top = Math.max(bounds.top - 12, Math.min(bounds.top, surface.top));
+      layoutHeader(bounds, bar, surface, top, null, null, 1);
+    });
+  });
   const changes = new SurfaceObserver((records) => {
-    if (!records.every(inMessageContent)) schedule();
+    if (!records.every((record) => inMessageContent(record) || labelTextOnly(record))) schedule();
   });
   changes.observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', schedule);
@@ -4381,7 +4572,7 @@ function installScrollbars(autoHide = true, larger = true) {
 
   // Discover likely scroll hosts. Unfamiliar layouts retain native bars until
   // the first real scroll. Pointer contact also detects known hosts on demand.
-  const hosts = '.thread-scroll-container,.messages-scroll';
+  const hosts = '.thread-scroll-container,.messages-scroll,[data-app-shell-inline-page-header]';
   const candidates = hosts + ',pre,textarea,[data-scroll-container],[data-profile-scroll],' +
     '[data-sidebar-navigation-root],[data-aero-space-header-scroll],[role="listbox"],' +
     '[class*="overflow-"],[class*="croll"],[style*="overflow"]';
@@ -4469,6 +4660,7 @@ function installScrollbars(autoHide = true, larger = true) {
   // Added subtrees often arrive in several batches during one sidebar update.
   // Defer size reads until the frame and measure every candidate before writing.
   const roots = new Set();
+  const rowLayout = afterRowLayout(scan);
   let scanFrame = 0;
   function scan() {
     scanFrame = 0;
@@ -4500,10 +4692,15 @@ function installScrollbars(autoHide = true, larger = true) {
     if (batch.length) apply(batch);
   }
   const observer = new SurfaceObserver((records) => {
-    for (const record of records)
+    for (const record of records) {
+      if (labelTextOnly(record)) continue;
       for (const node of record.addedNodes)
         if (node instanceof HTMLElement) roots.add(node);
-    if (roots.size && !scanFrame) scanFrame = requestAnimationFrame(scan);
+    }
+    if (roots.size && !scanFrame) {
+      if (records.every(inMessageContent)) rowLayout.observe(document.documentElement);
+      else scanFrame = requestAnimationFrame(scan);
+    }
     for (const element of states.keys()) if (!element.isConnected) clear(element);
   }, true);
   observer.observe(document.body, { childList: true, subtree: true });
@@ -4514,6 +4711,7 @@ function installScrollbars(autoHide = true, larger = true) {
   }
   function stop() {
     observer.disconnect();
+    rowLayout.disconnect();
     cancelAnimationFrame(scanFrame);
     roots.clear();
     document.removeEventListener('scroll', show, true);
@@ -4633,18 +4831,16 @@ function startControllers(root, active, settings, options, startup) {
   const { disableTooltips, openAISans, autoHide, largerBars, opaqueMenus, dotHeader } = options;
   active.push(installTransparencyPreset(root, settings));
   active.push(installMarkers(document));
-  active.push(installSurfaceMarkers());
+  active.push(installSurfaceMarkers(options.surfaces));
   active.push(installConversationHeader(dotHeader));
   active.push(installStartupReveal(startup));
-  active.push(installModeTrack());
   const submenus = opaqueMenus ? null : installSubmenuOverlap();
   if (submenus) active.push(submenus);
-  active.push(installOverlapBlur(submenus?.schedule, opaqueMenus));
+  active.push(installOverlapBlur(submenus?.schedule, opaqueMenus, settings[10] === true,
+    options.translucentToasts));
   if (disableTooltips) active.push(installNativeTooltipSuppression());
   active.push(installPanelFades());
   active.push(installModalArtwork());
-  active.push(installProfilePeekProxy());
-  active.push(installProfilePeekBlur());
   active.push(installInterfaceFont(openAISans));
   active.push(installScrollbars(autoHide, largerBars));
   active.push(installImageLightbox());
@@ -4704,12 +4900,36 @@ function viewportStyles() {
       flex: 0 0 auto !important;
       will-change: transform;
     }
+    /* Keep the clipped viewport on a separate layer without promoting
+       the entire moving transcript. The actual opacity stays unchanged. */
+    .thread-scroll-container > [data-aero-glass-layer][data-aero-resizing] {
+      will-change: opacity;
+    }
+    .thread-scroll-container > [data-aero-glass-layer] > [data-aero-resize-y] {
+      will-change: auto;
+      transform: translateY(attr(data-aero-resize-y px, 0px)) !important;
+    }
 
+    /* Keep the native column in one layout. Switching between flex and grid
+       at the edges of sidebar motion rebuilds the whole transcript twice. */
+    .thread-scroll-container[data-mcp-app-scroll-host] > [data-aero-fallback-mask="native"] {
+      display: grid;
+      grid-template-columns: min(100%, attr(data-aero-sidebar-width px, 100%));
+      grid-template-rows: 1fr;
+      justify-content: center;
+    }
+    :where([data-aero-fallback-mask] > [data-aero-paint-rect]) {
+      clip-path: rect(attr(data-aero-paint-rect type(<length-percentage>+)));
+    }
     [data-aero-glass-layer]:not(#aero-viewport),
       .thread-scroll-container[data-aero-glass-viewport]:not(#aero-viewport) {
       mask-image: linear-gradient(to bottom,transparent var(--aero-transcript-header-top,0px), black
           min(var(--aero-scrollbar-start,0px),calc(100% - 40px)),black calc(100% - 40px),rgb(0 0 0 / 88%)
           calc(100% - 18px),rgb(0 0 0 / 58%) calc(100% - 8px),transparent 100%) !important;
+    }
+    .thread-scroll-container > [data-aero-glass-layer] {
+      --aero-transcript-header-top: inherit;
+      --aero-scrollbar-start: inherit;
     }
 
     [data-aero-stationary-glass]:not(#aero-native):not(#aero-double), [data-aero-stationary-glass]
@@ -4719,10 +4939,6 @@ function viewportStyles() {
   `;
 }
 
-// In the animated Chat/Work switch the hidden span after the track is the pill.
-// Older versions used a separate indicator class. The button-only layout has neither.
-const modeIndicator =
-  ':is(.bg-background-mode-toggle-track + span[aria-hidden="true"], [class*="indicator-"])';
 const pendingComposer =
   ':is([class~="group/pending-composer"],[class*="PendingHomeComposer-"])';
 // Shared by DOM discovery and the generated styles. Do not require translated
@@ -4741,6 +4957,8 @@ const questionSelector =
   '[data-codex-composer-request-navigation],' +
   '[data-question-for-user]:not(:has([data-codex-composer-request-navigation]))';
 const dotSelector = '.messaging-root.messaging-embedded:not([data-floating])';
+const petsTab =
+  'button:is([data-settings-panel-slug="pets"], [aria-label="Mini & Pets"])[aria-current="page"]';
 const coachmark =
   '[role="dialog"]:is([class*="accentTheme-"],' +
   '.bg-coachmark.pointer-events-auto,:has(button[aria-label="Dismiss coachmark"]))';
@@ -4748,21 +4966,34 @@ const settingsHeader = '.sticky.bg-surface[class*="after:from-surface"]';
 const threadViewport = '.thread-scroll-container';
 const dotViewport = '.messaging-root .messages-scroll';
 const messageViewports = threadViewport + ',' + dotViewport;
+const catalogScroller =
+  '[data-app-shell-main-surface] [class~="@container/skills-grid"] [data-app-shell-inline-page-header]';
+const catalogHeader = catalogScroller + ' [data-sticky][data-expand-search]';
+const summaryPopup = '[data-slot="popover-content"] [class~="group/summary-panel"]';
+// The unstyled composer popover delegates its fill to the formatting or link row.
+const selectionBar = '[data-slot="popover-content"][aria-label].select-none > ' +
+  '[role="presentation"].bg-surface-elevated-secondary.flex-wrap';
+const diffPreview = '[data-radix-popper-content-wrapper] > [data-side]:has([data-testid="diff-preview-scroll"])';
 
-function projectCardSelector() {
-  return '[class~="[--native-hover-card-width:21rem]"],' +
+function sidebarPreviewSelector() {
+  // Project, thread and artifact previews share a presentation wrapper.
+  // The Radix dialog paints the background. Older clients use a scrollable
+  // child or a native popover instead.
+  return '[data-radix-popper-content-wrapper] > [role="dialog"]:is([aria-label],[aria-labelledby])' +
+    ':has(> [role="presentation"][class~="max-h-[inherit]"][class~="rounded-[inherit]"]),' +
+    '[class~="[--native-hover-card-width:21rem]"],' +
     '[role="dialog"][aria-label].overflow-visible:has(> .overflow-y-auto' +
     '[class~="max-h-[inherit]"][class~="rounded-[inherit]"])';
 }
 
 function opaqueMenuSelector() {
   return ':is([role="menu"],[data-aero-sidebar-overflow],.bg-codex-application-menu,' +
-    '[data-aero-opaque-picker],' + projectCardSelector() + ')';
+    '[data-aero-opaque-picker],' + selectionBar + ',' + sidebarPreviewSelector() + ')';
 }
 
 function actionMenuSelector() {
   const picker = '[data-model-picker-view],[data-model-picker-power-slider]';
-  return ':is([role="menu"],[data-aero-sidebar-overflow],.bg-codex-application-menu)' +
+  return ':is([role="menu"],[data-aero-sidebar-overflow],.bg-codex-application-menu,' + selectionBar + ')' +
     ':not(' + picker + ',:has(' + picker + '))';
 }
 
@@ -4774,7 +5005,12 @@ function styleSections() {
   const glass = desktop + ':not(.electron-opaque)';
   const planLimits = '[data-settings-panel] section:has(> :nth-child(2) > .rounded-2xl.ring-inset ' +
     ':is(progress[max="100"],[role="progressbar"]))';
+  const spaceFile = '[data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"]';
+  const previewFallback = 'section.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label])';
   const settingsShell = ':is([data-settings-panel], main[data-aero-settings-shell])';
+  // Appearance uses outlineSurface for dropdowns with a color or theme preview.
+  // Leave the app's hover and open fills intact.
+  const previewDropdown = 'button.bg-surface.border-default[aria-haspopup="menu"].justify-between';
   const sidebarToggle =
     'button:not(#aero-sidebar-toggle-specificity):is([data-app-shell-sidebar-trigger],' +
     '[aria-controls="app-shell-sidebar"], [aria-label="Hide sidebar"],' +
@@ -4835,7 +5071,6 @@ function styleSections() {
   const zoomButton = 'button:is([aria-label="Zoom out image"], [aria-label="Zoom in image"])';
   const dotControls =
     '[data-control-group]:is(:has([data-orbit-profile-trigger]),[aria-label="Dot controls"])';
-  const petsTab = 'button:is([data-settings-panel-slug="pets"], [aria-label="Mini & Pets"])[aria-current="page"]';
 
   // Capture unmodified app tokens once. Resolve the same mix in each
   // region so that sidebar and conversation can have independent tints.
@@ -4879,7 +5114,7 @@ function styleSections() {
       }
 
       ${glass} [data-app-shell-frame]
-        :is(.app-shell-left-panel, [data-app-navigation-rail], [data-app-shell-main-surface],
+        :is(.app-shell-left-panel, [data-app-shell-main-surface],
             [data-app-shell-surface-backing]) {
         background-color: transparent !important;
         background-image: none !important;
@@ -4889,6 +5124,16 @@ function styleSections() {
         [data-app-shell-surface-backing] {
         background-color: color-mix(in srgb, var(--color-surface, Canvas)
             var(--aero-backing-tint), transparent) !important;
+      }
+
+      /* Both chats already share the surface backing and message styles.
+         The tab stack adds a solid fill. Inactive chats stay mounted when
+         switching to a browser or file tab, so only match the active chat. */
+      ${glass} [data-app-shell-frame][data-app-shell-page-surface="true"]
+        [data-app-shell-main-surface] [data-app-shell-tabs] >
+        :has(> [data-app-shell-tab-panel-controller][data-tab-id^="sidechat"]:not(
+          [hidden], [inert], [aria-hidden="true"])) {
+        background-color: transparent !important;
       }
 
       /* Ease the background to the edge during the first half of the
@@ -4923,7 +5168,7 @@ function styleSections() {
         ${glass} [data-app-shell-frame]:not([data-app-shell-page-surface="true"])
         > :has(> [role="menubar"]),
         ${glass} [data-app-shell-frame]:not([data-app-shell-page-surface="true"])
-        :is(.app-shell-left-panel, [data-app-navigation-rail]:not(.app-shell-left-panel *)) {
+        .app-shell-left-panel {
         background-color: var(--aero-chrome-fill) !important;
         background-image: none !important;
       }
@@ -4936,8 +5181,7 @@ function styleSections() {
     `],
 
     ['aero-standard-modal-focus', String.raw`
-      ${glass}:has([data-aero-glass-dialog]):not(:has([data-aero-share-overlay]))
-        [data-app-shell-frame]:not(:has([data-aero-glass-dialog])) {
+      ${glass} [data-app-shell-frame][data-aero-modal-focus] {
         filter: blur(4px) !important;
       }
 
@@ -4989,27 +5233,29 @@ function styleSections() {
     `],
 
     ['aero-search-scrollbar', String.raw`
-      :root:has(.unified-search-dialog[data-state="open"]) [data-app-shell-main-surface]
+      :root[data-aero-search-open] [data-app-shell-main-surface]
         .thread-scroll-container {
         scrollbar-color: transparent transparent !important;
       }
 
-      :root:has(.unified-search-dialog[data-state="open"]) [data-app-shell-main-surface]
+      :root[data-aero-search-open] [data-app-shell-main-surface]
         .thread-scroll-container::-webkit-scrollbar-thumb {
         background: transparent !important;
       }
     `],
 
     ['aero-summary-no-slide', String.raw`
-      [data-slot="popover-content"] > div:has(> [data-pip-obstacle="thread-summary-panel-popover"]) {
+      [data-slot="popover-content"] > div:has(> :is([data-pip-obstacle="thread-summary-panel-popover"],
+        [class*="--thread-summary-panel-available-height"])) {
         transform: none !important;
       }
     `],
 
+    // Side chat omits the optional picture-in-picture obstacle marker.
+    // Paint the card and sticky rows before the first blur measurement.
     ['aero-summary-stable-fill', String.raw`
       ${glass}
-        [data-slot="popover-content"] [data-pip-obstacle="thread-summary-panel-popover"]
-        [class~="group/summary-panel"] {
+        ${summaryPopup} {
         background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
             !important;
         background-image: none !important;
@@ -5017,11 +5263,9 @@ function styleSections() {
       }
 
       ${glass}
-        [data-slot="popover-content"] [data-pip-obstacle="thread-summary-panel-popover"]
-        [class~="group/summary-panel"] .sticky,
+        ${summaryPopup} .sticky,
         ${glass}
-        [data-slot="popover-content"] [data-pip-obstacle="thread-summary-panel-popover"]
-        [class~="group/summary-panel"] .sticky::before {
+        ${summaryPopup} .sticky::before {
         background-color: transparent !important;
         background-image: none !important;
       }
@@ -5047,9 +5291,31 @@ function styleSections() {
       ${glass}
         [data-app-shell-main-surface] [data-sticky][data-expand-search],
         ${glass}
-        [data-app-shell-main-surface] [data-sticky][data-expand-search]::before {
+        [data-app-shell-main-surface] [data-sticky][data-expand-search]:not([data-aero-space-sticky-header])::before {
         background-color: transparent !important;
         background-image: none !important;
+      }
+
+      ${glass} ${catalogHeader}:not([data-aero-space-sticky-header])::before {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) var(--aero-header-tint),
+            transparent) !important;
+      }
+
+      ${glass} [data-app-shell-frame] [data-app-shell-surface-backing][data-aero-page-band] {
+        --aero-band-color: color-mix(in srgb, var(--color-surface, Canvas) var(--aero-header-tint), transparent);
+        background-image: linear-gradient(var(--aero-band-color), var(--aero-band-color)) !important;
+        background-position: left top !important;
+        background-size: 100% var(--aero-page-band) !important;
+        background-repeat: no-repeat !important;
+      }
+    `],
+
+    ['aero-space-results', String.raw`
+      /* Sites mounts the same full-height results surface for list, grid
+         and empty states. Leave preview tiles and row feedback intact. */
+      ${glass} [data-space-browse] [data-app-shell-inline-page-header]
+        .bg-surface.min-h-full.w-full.flex-1.flex-col {
+        background-color: transparent !important;
       }
     `],
 
@@ -5076,7 +5342,7 @@ function styleSections() {
 
       ${glass}
         :is([data-pip-obstacle="quick-chat"]:focus-within,
-        :root:has([data-right-panel-composer-overlay-content]:focus-within)
+        :root[data-aero-panel-composer-focus]
         [data-pip-obstacle="quick-chat"]) [class*="floatingSurface-"].bg-surface-elevated-secondary {
         --aero-mini-composer-fill: 35%;
       }
@@ -5124,7 +5390,51 @@ function styleSections() {
       }
     `],
 
-    ['aero-borderless-controls-settings-toasts', String.raw`
+    ['aero-notification-popups', String.raw`
+      /* Sonner unmounts after 200ms, before the app's relaxed 300ms
+         transition finishes. Swipe dismissal has its own animation. */
+      @media (prefers-reduced-motion: no-preference) {
+        ${glass} .codex-toast-area
+          [data-sonner-toast][data-removed="true"]:not([data-swipe-out="true"]):has([data-aero-local-blur]) {
+          transition-duration: min(var(--transition-duration-moderate, .2s), .2s) !important;
+        }
+      }
+      /* Paint each toast once. Sonner's extra backing would stack a white
+         surface under the status tint and hide the blurred frame. */
+      ${glass} .codex-toast-area [data-sonner-toast]
+        :has(> .alert-root[data-aero-local-blur]) {
+        background: none !important;
+      }
+      ${glass} .codex-toast-area [data-sonner-toast] [data-aero-local-blur] {
+        border-color: transparent !important;
+        --aero-toast-base: var(--color-surface-elevated-secondary, var(--color-surface, Canvas));
+        background: rgb(from var(--aero-toast-base) r g b / 50%) !important;
+      }
+      ${glass} .codex-toast-area .alert-root[data-aero-local-blur] {
+        &.bg-neutral-solid {
+          background-color: rgb(from var(--color-background-neutral-solid) r g b / 60%) !important;
+        }
+        &:is(.bg-success-solid, .bg-success-surface) {
+          --aero-toast-hue: var(--color-background-success-solid);
+        }
+        &:is(.bg-warning-solid, .bg-warning-surface) {
+          --aero-toast-hue: var(--color-background-warning-solid);
+        }
+        &:is(.bg-danger-solid, .bg-danger-surface) {
+          --aero-toast-hue: var(--color-background-danger-solid);
+        }
+        &:is(.bg-success-solid, .bg-success-surface, .bg-warning-solid,
+            .bg-warning-surface, .bg-danger-solid, .bg-danger-surface) {
+          --aero-toast-opacity: calc(46% + var(--aero-chat-tint) * .16);
+          background-color: light-dark(
+            hsl(from var(--aero-toast-hue) h 100% clamp(42, l, 50) / var(--aero-toast-opacity)),
+            hsl(from var(--aero-toast-hue) h 100% clamp(26, calc(l * .75), 40) / var(--aero-toast-opacity))
+          ) !important;
+          color: light-dark(black, white) !important;
+        }
+      }
+    `],
+    ['aero-borderless-controls-settings', String.raw`
       ${glass} ${borderlessControl},
         ${glass} ${borderlessControl}::before,
         ${glass} ${borderlessControl}::after {
@@ -5240,12 +5550,6 @@ function styleSections() {
 
     ['aero-readability-preview', String.raw`
       ${glass}
-        .bg-background-mode-toggle-track {
-        background-color: color-mix(in srgb,var(--color-background-mode-toggle-track,
-            var(--color-surface,Canvas)) 40%,transparent) !important;
-      }
-
-      ${glass}
         .unified-search-dialog[role="dialog"] [cmdk-root][role="presentation"][data-aero-glass-menu] {
         background-color: color-mix(in srgb,var(--color-surface,Canvas) 50%,transparent) !important;
       }
@@ -5272,12 +5576,6 @@ function styleSections() {
         :is([data-document-preview-frame], [data-page-preview-content], [data-markdown-preview-content]) {
         background-color: var(--color-surface,Canvas) !important;
       }
-
-      ${glass}
-        [data-aero-mode-switch] > ${modeIndicator} {
-        background-color: color-mix(in srgb,var(--color-surface,Canvas) 8%,transparent) !important;
-        backdrop-filter: blur(10px) !important;
-      }
     `],
 
     ['aero-shared-border-ramp', String.raw`
@@ -5294,12 +5592,7 @@ function styleSections() {
         ${tintedBorders}
       }
 
-      :root[data-windhawk-untinted-aero] [data-aero-mode-switch] > ${modeIndicator}:not(#aero-pill-priority) {
-        border-color: rgb(from var(--color-border-mode-toggle-selected) r g b /
-            calc(var(--aero-border-ramp) * 0.25)) !important;
-      }
-
-      :root[data-windhawk-untinted-aero] :is(.app-shell-left-panel,[data-app-navigation-rail]) {
+      :root[data-windhawk-untinted-aero] .app-shell-left-panel {
         --aero-border-ramp: clamp(0%,calc((var(--aero-chrome-tint) - 70%) / 0.3),100%);
         ${tintedBorders}
       }
@@ -5324,20 +5617,6 @@ function styleSections() {
           [data-chatgpt-project-picker]):not(#aero-composer-edge) [data-composer-body] {
           box-shadow: none !important;
         }
-      }
-    `],
-
-    ['aero-outer-track-border', String.raw`
-      [data-aero-mode-switch] > .bg-background-mode-toggle-track {
-        --aero-track-border-alpha: clamp(0%, calc((var(--aero-chat-tint, 0%) - 70%) / 0.3),100%);
-        border: 1px solid rgb(from color-mix(in srgb,currentColor 42%,var(--color-surface,Canvas)) r
-            g b / var(--aero-track-border-alpha)) !important;
-      }
-    `],
-
-    ['aero-mode-slider-track-blur', String.raw`
-      :root[data-windhawk-untinted-aero]:not(.electron-opaque) [data-aero-mode-track-blur] {
-        filter: url("#aero-mode-track-under-selection") !important;
       }
     `],
 
@@ -5477,13 +5756,10 @@ function styleSections() {
     `],
 
     ['aero-shared-settings-shell', String.raw`
-      ${glass}
-        [data-settings-panel] :is([class~="electron:bg-surface"], .absolute.inset-0.bg-surface),
-        ${glass}
-        main[data-aero-settings-shell],
-        ${glass}
-        main[data-aero-settings-shell] :is([class~="electron:bg-surface"],
-        .absolute.inset-0.bg-surface) {
+      ${glass} main[data-aero-settings-shell],
+      ${glass} ${settingsShell} :is([class~="electron:bg-surface"], .absolute.inset-0.bg-surface),
+      /* Fixed footer after the scrolling settings page, including Skydive. */
+      ${glass} ${settingsShell} .scrollbar-stable.overflow-y-auto + .bg-surface.px-panel {
         background-color: transparent !important;
         background-image: none !important;
       }
@@ -5501,6 +5777,7 @@ function styleSections() {
     `],
 
     ['aero-settings-glass-controls', String.raw`
+      ${glass} ${settingsShell} ${previewDropdown}:not([data-state="open"], :enabled:not([aria-disabled="true"]):hover),
       ${glass} ${settingsShell}
         :is(aside.bg-surface.border, [role="alert"].bg-surface.border, [role="status"].bg-surface.border,
         button.bg-background-neutral-soft-alpha[aria-haspopup],
@@ -5529,6 +5806,7 @@ function styleSections() {
         --aero-settings-glass-tone: currentColor;
       }
 
+      ${glass} ${settingsShell} ${previewDropdown}:focus-visible,
       ${glass} ${settingsShell}
         :is(aside.bg-surface.border, [role="alert"].bg-surface.border, [role="status"].bg-surface.border,
         button.bg-background-neutral-soft-alpha[aria-haspopup],
@@ -5601,7 +5879,7 @@ function styleSections() {
       ${glass}
         [data-settings-panel] ${settingsHeader} :is(button,
         .border-primary-outline:has(> input)),
-        ${glass}:has(${petsTab})
+        ${glass}[data-aero-pets-open]
         [data-settings-panel] :is(button:not([role="switch"], :has(> .rounded-2xl.bg-surface.border)),
         .rounded-2xl.bg-surface.border, [data-avatar-overlay-material]) {
         background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
@@ -5630,14 +5908,14 @@ function styleSections() {
         outline: light-dark(rgba(90, 95, 104, 0.48), rgba(190, 194, 202, 0.48)) solid 1px !important;
       }
 
-      ${glass}:has(${petsTab})
+      ${glass}[data-aero-pets-open]
         [data-settings-panel] .rounded-2xl.bg-surface.border-strong {
         background-color: color-mix(in srgb,var(--color-accent,Canvas) 20%,transparent) !important;
       }
 
       ${glass}
         [data-settings-panel] ${settingsHeader} button:enabled:hover,
-        ${glass}:has(${petsTab})
+        ${glass}[data-aero-pets-open]
         [data-settings-panel] button:enabled:hover:not([role="switch"], :has(>
         .rounded-2xl.bg-surface.border)) {
         background-color: color-mix(in srgb,var(--color-surface,Canvas) 28%,transparent) !important;
@@ -5815,10 +6093,11 @@ function styleSections() {
       ${desktop} :is(h1.font-openai-sans,
         [data-settings-panel] h1, [data-app-shell-main-surface] h1, [data-app-shell-main-surface] :is(h2,
         [role="heading"]):is(.heading-lg, .heading-xl, .text-heading-lg, .text-heading-xl),
-        [class*="GreetingRegion-"] :is(h1, h2, [role="heading"]), [role="dialog"] :is(.heading-dialog,
+        [data-aero-greeting] :is(h1, h2, [role="heading"]), [role="dialog"] :is(.heading-dialog,
         h1.heading-lg, h2.heading-lg)):not(:is([data-markdown-text-style], [data-markdown-content],
         [data-message-author-role], ${transcriptContent}, [data-document-preview-frame],
-        [data-page-preview-content], [data-file-viewer-content], [data-code-block], [contenteditable]) *) {
+        [data-page-preview-content], [data-file-viewer-content], [data-code-block], [contenteditable])
+        :where(h1, h2, [role="heading"], .heading-dialog)) {
         font-weight: 700 !important;
       }
     `],
@@ -5885,15 +6164,15 @@ function styleSections() {
 
       /* Profile can retain the previous Settings inset after the sidebar
          closes. Use the shell's own zero-gutter state for the backing only. */
-      ${glass} [data-app-shell-frame][data-app-shell-compact-page-gutter="false"]
-        [data-app-shell-workspace]:has([data-profile-scroll]) > [data-app-shell-surface-backing] {
+      ${glass}[data-aero-profile-open] [data-app-shell-frame][data-app-shell-compact-page-gutter="false"]
+        [data-app-shell-workspace] > [data-app-shell-surface-backing] {
         inset-inline-start: 0 !important;
       }
     `],
 
     ['aero-showcase-glass', String.raw`
       ${glass}
-        [data-app-shell-main-surface] [class~="group/showcase"] [class*="showcaseEmptyState-"],
+        [data-app-shell-main-surface] .group\/showcase [class*="showcaseEmptyState-"],
         ${glass}
         [data-app-shell-main-surface] [data-aero-profile-toolbar] {
         background: transparent !important;
@@ -5968,6 +6247,24 @@ function styleSections() {
       }
     `],
 
+    ['aero-diff-preview', String.raw`
+      /* The preview and full review share a shadow-DOM diff renderer.
+         Tint only the hover popover and let its line colors composite over it. */
+      ${glass} ${diffPreview}[data-aero-glass-menu][data-state="open"] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 45%, transparent) !important;
+      }
+
+      ${glass} ${diffPreview} .bg-surface-elevated-secondary:has(+ [data-testid="diff-preview-scroll"]) {
+        background-color: transparent !important;
+      }
+
+      ${glass} ${diffPreview} [data-testid="diff-preview-scroll"] diffs-container {
+        background-color: transparent !important;
+        --diffs-bg: transparent !important;
+        --color-surface: transparent;
+      }
+    `],
+
     ['aero-sidebar-preview-glass', String.raw`
       ${glass}
         [data-anchor-positioning][data-placement][class*="surface-"][class*="card-"]:not(#aero-anchor-card-glass-priority) {
@@ -5988,81 +6285,9 @@ function styleSections() {
       }
     `],
 
-    ['aero-disable-recents-hover-preview', String.raw`
-      ${desktop} .app-shell-left-panel
-        [data-app-action-sidebar-thread-row] ~ [class*="anchorHost-"]:has(>
-        [data-anchor-positioning][data-placement][class*="surface-"][class*="card-"]) {
-        display: none !important;
-      }
-    `],
-
-    ['aero-profile-sidebar-peek-glass', String.raw`
-      ${glass}
-        [data-app-shell-frame]:has([data-profile-scroll])
-        [data-slate-sidebar-content][class*="--app-shell-sidebar-popover-background"] {
-        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
-        border-color: transparent !important;
-        box-shadow: none !important;
-        backdrop-filter: blur(10px) !important;
-      }
-    `],
-
-    ['aero-profile-peek-proxy-style', String.raw`
-      ${glass}
-        [data-aero-profile-peek-anchor]:not(#aero-peek-native-priority) {
-        anchor-name: --aero-profile-peek-panel;
-        backdrop-filter: none !important;
-      }
-
-      ${glass}
-        [data-aero-profile-peek-proxy] {
-        position: fixed;
-        position-anchor: --aero-profile-peek-panel;
-        left: anchor(left,var(--aero-peek-x));
-        top: anchor(top,var(--aero-peek-y));
-        width: anchor-size(width,var(--aero-peek-w));
-        height: anchor-size(height,var(--aero-peek-h));
-        pointer-events: none;
-        z-index: 39;
-        backdrop-filter: blur(10px);
-        background: transparent;
-        border-radius: var(--aero-peek-radius,12px);
-      }
-    `],
-
-    ['aero-profile-peek-direct-blur', String.raw`
-      ${glass}
-        [data-profile-scroll] > [data-aero-profile-peek-underlay] {
-        filter: url("#aero-profile-peek-local-filter") !important;
-      }
-
-      ${glass}
-        [data-aero-profile-peek-proxy][data-aero-profile-peek-direct] {
-        backdrop-filter: none !important;
-      }
-    `],
-
-    ['aero-profile-peek-semi-solid', String.raw`
-      ${glass}[data-aero-readability="semi"]
-        [data-app-shell-frame]:has([data-profile-scroll])
-        [data-slate-sidebar-content][class*="--app-shell-sidebar-popover-background"] {
-        background: color(from var(--color-surface,Canvas) srgb r g b / 1) !important;
-        backdrop-filter: none !important;
-      }
-
-      :root[data-aero-readability="semi"] [data-aero-profile-peek-proxy] {
-        display: none !important;
-      }
-
-      :root[data-aero-readability="semi"] [data-profile-scroll] >
-        [data-aero-profile-peek-underlay]:not(#aero-semi-profile-peek-priority) {
-        filter: none !important;
-      }
-    `],
-
     ['aero-home-heading-font', String.raw`
       ${desktop} [data-app-shell-main-surface]
-        [class*="GreetingRegion-"] :is(h1, h2, [role="heading"],
+        [data-aero-greeting] :is(h1, h2, [role="heading"],
         [class*="heading-"]):not([data-markdown-text-style] *) {
         font-weight: 700 !important;
       }
@@ -6079,14 +6304,21 @@ function styleSections() {
         [data-app-shell-main-surface] :is([data-thread-footer-background], [data-thread-scroll-footer])
         :is([class*="fade-"], [class*="surface-"], [class*="combined-"]),
         ${glass}
-        [data-app-shell-main-surface] :is([class*="clearance-"], [data-thread-footer-background],
+        [data-app-shell-main-surface] :is([data-aero-clearance], [data-thread-footer-background],
         [data-thread-scroll-footer]) > [class*="fade-"] {
         background-color: transparent !important;
         background-image: none !important;
       }
 
+      /* Native scrolling moves the mask every frame. Messages never use it. */
+      @property --aero-transcript-mask {
+        syntax: "*";
+        inherits: false;
+        initial-value: none;
+      }
+
       ${glass}
-        [data-app-shell-main-surface] .thread-scroll-container > [data-aero-fallback-mask] {
+        .thread-scroll-container > [data-aero-fallback-mask] {
         mask-image: var(--aero-transcript-mask, none) !important;
       }
 
@@ -6168,15 +6400,6 @@ function styleSections() {
         .unified-search-dialog [cmdk-root][role="presentation"][data-aero-glass-menu] {
         background-color: color-mix(in srgb, var(--color-surface, Canvas) 28%, transparent)
             !important;
-      }
-
-      ${glass}
-        [data-slot="popover-content"] [class~="group/summary-panel"][data-aero-glass-menu] .sticky,
-        ${glass}
-        [data-slot="popover-content"] [class~="group/summary-panel"][data-aero-glass-menu]
-        .sticky::before {
-        background-color: transparent !important;
-        background-image: none !important;
       }
 
       ${glass}
@@ -6292,12 +6515,6 @@ function styleSections() {
     `],
 
     ['aero-interface-size', String.raw`
-      ${glass}
-        [data-aero-mode-switch] > button {
-        font-size: 14px !important;
-        font-weight: 700 !important;
-      }
-
       :root {
         --aero-window-title-size: 18px;
       }
@@ -6341,8 +6558,7 @@ function styleSections() {
     ['aero-page-backing', String.raw`
       /* Keep the project picker's paint below its top edge where it meets
         the composer. */
-      ${glass}:has([data-chatgpt-project-picker]:is([aria-expanded="true"],
-        [data-state="open"]))
+      ${glass}[data-aero-project-picker-open]
         [data-radix-popper-content-wrapper]:has(input[placeholder="Search projects"]) {
         clip-path: inset(0 -24px -24px);
       }
@@ -6467,8 +6683,8 @@ function styleSections() {
       ${glass}
         [data-app-shell-main-surface] :is( [data-thread-footer-background],
         [data-thread-footer-background] > *, .conversation-footer, .conversation-footer .composer-wrap,
-        .conversation-footer [class*="transcriptBackdrop-"], .conversation-footer
-        [class*="transcriptBackdrop-"] > * ) {
+        .conversation-footer [data-aero-transcript-backdrop], .conversation-footer
+        [data-aero-transcript-backdrop] > * ) {
         background-color: transparent !important;
         background-image: none !important;
         border-bottom-color: transparent !important;
@@ -6525,7 +6741,7 @@ function styleSections() {
 
       ${glass}
         [data-app-shell-main-surface] [data-activity-open]
-        ${dotSelector} [class*="transcriptBackdrop-"] >
+        ${dotSelector} [data-aero-transcript-backdrop] >
         [class*="combined-"][class*="background-"] {
         background-image: none !important;
       }
@@ -6570,30 +6786,27 @@ function styleSections() {
       }
       /* Clear the Space file preview's initial spinner shell before the file type
         is available. */
-      ${glass}
-        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"]
+      ${glass} ${spaceFile}
         section.relative.flex.h-full.min-h-0.flex-col.bg-surface:not([aria-label]):has(
         [role="status"].overflow-hidden.p-6 > [data-loading-indicator] ),
-        ${glass}
-        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"] >
+        ${glass} ${spaceFile} >
         div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(
         section.relative.flex.h-full.min-h-0.flex-col.bg-surface:not([aria-label])
         [role="status"].overflow-hidden.p-6 > [data-loading-indicator] ) {
         background-color: transparent !important;
       }
-      /* Keep the PDF placeholder transparent while the document viewer is
-        getting ready. */
-      ${glass}
-        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"][aria-label$=".pdf"
-        i] :is(
-        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label]),
-        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label])
-        div.h-full.min-h-0.bg-background-artifact-preview:has(> [role="status"]) ),
-        ${glass}
-        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"][aria-label$=".pdf"
-        i] > div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(
-        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label]) ) {
+      /* The PDF error state drops the positioned wrapper. Keep the surround
+         clear through loading and retry without changing the page canvas. */
+      ${glass} ${spaceFile} ${previewFallback},
+      ${glass} ${spaceFile} ${previewFallback}
+        div.h-full.min-h-0.bg-background-artifact-preview:has(> [role="status"]),
+      ${glass} ${spaceFile} > div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(${previewFallback}) {
         background-color: transparent !important;
+      }
+      /* Sticky column headings in management dialogs cover scrolling rows. */
+      ${glass} [data-aero-glass-dialog] table > thead.sticky.top-0.bg-surface {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 80%, transparent) !important;
+        backdrop-filter: blur(10px) !important;
       }
       /* Keep Settings section headings and action footers on the
         panel backdrop. */
@@ -6682,6 +6895,9 @@ function styleSections() {
         .thread-scroll-container[data-aero-conversation-viewport]) {
         display: flow-root;
       }
+    `],
+
+    ['aero-dot-controls', String.raw`
       /* Dot uses viewer controls inside the title bar. In the compact layout
         the call button sits beside the group. Keep the native hover layer. */
       ${glass} :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
@@ -6713,11 +6929,24 @@ function styleSections() {
         }
       }
 
+    `],
+
+    ['aero-conversation-glass', String.raw`
       /* The header paint is independent of the window controls and
         the portrait. */
       :root {
         --aero-header-tint: calc(var(--aero-chat-tint, 0%) *
             0.4);
+      }
+
+      /* Keep header geometry out of the message tree. Only the pinned layer
+         and the scrollbar track need to inherit viewport offsets. */
+      @property --aero-scrollbar-start { syntax: "*"; inherits: false; }
+      @property --aero-transcript-header-top { syntax: "*"; inherits: false; }
+      @property --aero-transcript-top-padding { syntax: "*"; inherits: false; }
+      @property --aero-header-radii {
+        syntax: "*";
+        inherits: false;
       }
 
       [data-aero-conversation-pane] {
@@ -6745,9 +6974,12 @@ function styleSections() {
             transparent) !important;
       }
 
-      [data-aero-space-sticky-header][data-sticky]::before {
+      /* Keep the overlay's bounds for the blur mask without tinting controls. */
+      [data-aero-space-shared-header] [data-aero-space-sticky-header][data-sticky]::before {
         background-color: transparent !important;
-        background-image: none !important;
+      }
+      [data-aero-space-shared-header] > [data-aero-conversation-header] {
+        visibility: hidden;
       }
 
       [data-aero-space-sticky-header]:not([data-aero-direct-header-blur]) {
@@ -6756,6 +6988,10 @@ function styleSections() {
 
       [data-aero-space-shared-header] [data-aero-space-sticky-header][data-sticky] {
         background-color: transparent !important;
+      }
+
+      [data-aero-space-shared-header]:has(> [data-aero-direct-header-blur])
+        [data-aero-space-sticky-header][data-sticky] {
         backdrop-filter: none !important;
       }
 
@@ -6786,9 +7022,29 @@ function styleSections() {
         height: calc(100% + var(--aero-header-scroll-extension, 0px)) !important;
       }
 
-      [data-aero-dot-viewport-host] {
+      /* In split view the toolbar's own bottom border and the workspace
+         divider can coincide halfway down the taller Dot portrait. */
+      :root[data-aero-dot-portrait-open] [data-app-shell-frame]
+        header[data-app-shell-titlebar]::after,
+      :root[data-aero-dot-portrait-open] [data-app-shell-frame]
+        header[data-app-shell-titlebar] > :is(
+          [data-app-shell-header-divider]:not([data-app-shell-header-divider="content"]),
+          [aria-hidden="true"].border-b-hairline.border-strong) {
+        clip-path: var(--aero-dot-divider-clip, inset(100%)) !important;
+      }
+
+      :root[data-aero-dot-portrait-open] [data-app-shell-frame]
+        [data-app-shell-main-titlebar][class~="after:border-b"]::after {
+        border-block-color: transparent !important;
+      }
+
+      [data-aero-dot-viewport-host]:not([data-aero-dot-viewport-host="column"]) {
         padding-top: 0 !important;
         margin-top: var(--aero-header-top) !important;
+      }
+
+      [data-aero-dot-viewport-host="column"] {
+        margin-top: calc(var(--aero-header-top) - var(--aero-dot-inset)) !important;
       }
 
       [data-aero-dot-viewport-host="full"] {
@@ -6842,7 +7098,7 @@ function styleSections() {
         pointer-events: auto;
       }
 
-      ${glass}:has([data-app-shell-main-surface] ${dotSelector})
+      ${glass}[data-aero-dot-open]
         .codex-dialog[data-orbit-profile]:not(#aero-dot-profile-priority) {
         background: transparent !important;
         border-color: transparent !important;
@@ -6850,7 +7106,7 @@ function styleSections() {
         backdrop-filter: none !important;
       }
 
-      ${glass}:has([data-app-shell-main-surface] ${dotSelector})
+      ${glass}[data-aero-dot-open]
         [class~="group/summary-panel"].rounded-2xl:has([data-orbit-profile]):not(#aero-dot-profile-priority) {
         background: color(from var(--color-surface-elevated-secondary, Canvas) srgb r g b / 1)
             !important;
@@ -6987,6 +7243,7 @@ function styleSections() {
       }
 
       [data-aero-scrollbar]::-webkit-scrollbar-track:vertical {
+        --aero-scrollbar-start: inherit;
         margin-top: var(--aero-space-scrollbar-start, var(--aero-scrollbar-start, 0px));
       }
 
@@ -7067,17 +7324,121 @@ return !document.documentElement ||
   document.documentElement.getAttribute('data-aero-window-settings') === windowSignature;
 )JS";
 
-// A boolean result keeps the check independent of V8's internal value layout.
-// Users can open multiple windows in the same app. A thread ID is only a
-// hint for best-effort teardown, never a cache key for applying the mod.
-constexpr char kCheckPrefix[] = R"CHECK((()=>{try{
-  return typeof window !== 'undefined' && typeof document !== 'undefined' &&
-    window.top === window && location.origin === 'app://-' &&
-    location.pathname === '/index.html' &&
-    typeof window.MutationObserver === 'function' && typeof CSSStyleSheet === 'function' &&
-    document.documentElement?.getAttribute('data-aero-window-settings') !== ')CHECK";
-constexpr char kCheckSuffix[] = R"CHECK(';
-}catch{return false;}})())CHECK";
+// Run once in Owl's browser process. The socket only carries settings, never
+// executable text. Its close event outlives the DLL and owns all JS teardown.
+constexpr char kLive[] = R"LIVE(
+function connect(electron, socket, session, install) {
+  const { app, webContents } = electron;
+  const windows = new Map();
+  let latest, closed = false, input = '';
+
+  // This function is serialized into each top-level app document. Keep the
+  // installer there so subsequent saves only send a small settings array.
+  function update(owner, settings, installer) {
+    if (window.top !== window || location.origin !== 'app://-' ||
+        location.pathname !== '/index.html') return false;
+    const key = Symbol.for('windhawk.translucent-chatgpt');
+    const old = window[key];
+    if (!settings) {
+      if (old?.owner === owner) {
+        delete window[key];
+        document.dispatchEvent(new Event('windhawk-untinted-aero-release'));
+      }
+      return true;
+    }
+    if (old?.owner !== owner) {
+      if (!installer) return false;
+      document.dispatchEvent(new Event('windhawk-untinted-aero-release'));
+      window[key] = { owner, installer };
+    }
+    const signature = settings.join('/');
+    window[key].installer(settings.slice(1), signature);
+    return document.documentElement?.getAttribute('data-aero-window-settings') === signature;
+  }
+
+  const prefix = '(' + update + ')(' + JSON.stringify(session) + ',';
+  const eligible = c => !c.isDestroyed() && c.getType() === 'window' &&
+    c.getURL().split(/[?#]/, 1)[0] === 'app://-/index.html';
+
+  // A suspended window must never stall its siblings. Keep only the newest
+  // pending save while that window's current execution is in flight.
+  async function drain(c, state) {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      while (state.pending && !closed && eligible(c)) {
+        const next = state.pending;
+        state.pending = null;
+        const code = prefix + JSON.stringify(next);
+        try {
+          if (state.installed && await c.executeJavaScript(code + ')')) continue;
+          if (!closed && eligible(c))
+            state.installed = await c.executeJavaScript(code + ',' + install + ')');
+        } catch {
+          // Navigation can destroy a context between discovery and delivery.
+          state.installed = false;
+        }
+      }
+    } finally {
+      state.busy = false;
+    }
+  }
+  function schedule(c, state) {
+    if (!closed && latest && eligible(c)) {
+      state.pending = latest;
+      void drain(c, state);
+    }
+  }
+  function track(_, c) {
+    if (closed || c.isDestroyed() || c.getType() !== 'window' || windows.has(c)) return;
+    const state = {
+      loaded() {
+        state.installed = false;
+        schedule(c, state);
+      },
+      destroyed() { windows.delete(c); },
+    };
+    windows.set(c, state);
+    c.on('did-finish-load', state.loaded);
+    c.once('destroyed', state.destroyed);
+    schedule(c, state);
+  }
+  function stop() {
+    if (closed) return;
+    closed = true;
+    app.off('web-contents-created', track);
+    for (const [c, state] of windows) {
+      c.off('did-finish-load', state.loaded);
+      c.off('destroyed', state.destroyed);
+      if (eligible(c)) c.executeJavaScript(prefix + 'null)').catch(() => {});
+    }
+    windows.clear();
+    socket.destroy();
+  }
+  socket.on('error', stop);
+  socket.on('close', stop);
+  socket.on('data', chunk => {
+    input += chunk;
+    const lines = input.split('\n');
+    input = lines.pop();
+    if (input.length > 512) return stop();
+    if (!lines.length) return;
+    const line = lines.at(-1);
+    if (!/^[\w.+-]+\/(balanced|low|full|custom)\/\d{1,3}\/\d{1,3}(\/(true|false)){9}$/.test(line))
+      return stop();
+    if (latest?.join('/') === line) return;
+    const [version, preset, chrome, chat, ...flags] = line.split('/');
+    latest = [version, preset, +chrome, +chat, ...flags.map(x => x === 'true')];
+    for (const [c, state] of windows) schedule(c, state);
+  });
+  socket.unref();
+  app.on('web-contents-created', track);
+  app.whenReady().then(() => {
+    if (!closed) for (const c of webContents.getAllWebContents()) track(null, c);
+  }).catch(stop);
+}
+)LIVE";
+
 
 // Windhawk supplies the metadata version as a wide string. Only version
 // characters can be embedded directly in a quoted JavaScript string.
@@ -7089,25 +7450,26 @@ std::string VersionPrefix() {
     return std::string(version.begin(), version.end()) + "/";
 }
 
-const std::string kReleaseDocument = R"RELEASE((()=>{try{
-  if (typeof window === 'undefined' || typeof document === 'undefined' ||
-      window.top !== window || location.origin !== 'app://-' ||
-      location.pathname !== '/index.html') return false;
-  const root = document.documentElement, key = 'data-aero-window-settings';
-  if (root && !root.getAttribute(key)?.startsWith(')RELEASE" + VersionPrefix() + R"RELEASE(')) return false;
-  document.dispatchEvent(new Event('windhawk-untinted-aero-release'));
-  return !!root && !root.hasAttribute(key);
-}catch{return false;}})())RELEASE";
+// Windhawk adds defaults for new keys on upgrade. Reserve -1 for inheritance
+// so every explicit opacity, including zero, wins over the old transparency.
+int ReadOpacity(PCWSTR opacityKey, PCWSTR transparencyKey) {
+    const int opacity = Wh_GetIntSetting(opacityKey);
+    if (opacity == -1)
+        return 100 - std::clamp(Wh_GetIntSetting(transparencyKey), 0, 100);
+    return std::clamp(opacity, 0, 100);
+}
 
-void LoadRendererSettings() {
-    const auto setting = WindhawkUtils::StringSetting::make(L"Transparency");
+std::string ReadSettings() {
+    auto setting = WindhawkUtils::StringSetting::make(L"Transparency");
+    if (!*setting.get()) return {};
     const std::wstring_view mode = setting.get();
     const char* preset = mode == L"custom"     ? "custom"
                          : mode == L"balanced" ? "balanced"
                          : mode == L"low"      ? "low"
                                                : "full";
-    const int chrome = std::clamp(Wh_GetIntSetting(L"ChromeTransparency"), 0, 100);
-    const int chat = std::clamp(Wh_GetIntSetting(L"ChatTransparency"), 0, 100);
+
+    const int chrome = mode == L"custom" ? ReadOpacity(L"ChromeOpacity", L"ChromeTransparency") : 0;
+    const int chat = mode == L"custom" ? ReadOpacity(L"ChatOpacity", L"ChatTransparency") : 0;
     // Build the document signature and renderer payload from the same flags.
     const bool flags[] = {
         Wh_GetIntSetting(L"DisableTooltips") != 0,
@@ -7118,34 +7480,15 @@ void LoadRendererSettings() {
         Wh_GetIntSetting(L"OpaqueContextMenus") != 0,
         Wh_GetIntSetting(L"IMessageStyleDot") != 0,
         Wh_GetIntSetting(L"EnablePerformanceTweaks") != 0,
+        Wh_GetIntSetting(L"TranslucentNotificationPopups") != 0,
     };
     std::string signature = VersionPrefix() + preset + "/" +
                             std::to_string(chrome) + "/" + std::to_string(chat);
-    std::string payload = std::string("(() => { const aeroSettings = ['") + preset +
-                          "'," + std::to_string(chrome) + "," + std::to_string(chat);
-    for (bool enabled : flags) {
+    for (bool enabled : flags)
         signature += enabled ? "/true" : "/false";
-        payload += enabled ? ",true" : ",false";
-    }
-    // The probe and the document must agree on exactly the same signature.
-    // Keep installer exceptions separate from the app's own script result.
-    payload += "];\nconst windowSignature = '" + signature + "';\ntry {\n";
-    payload += kApplyStyle;
-    payload += R"JSEND(
-} catch (error) {
-  console.error('Translucent ChatGPT could not initialize', error);
-  return false;
-}
-})();)JSEND";
-    std::shared_ptr<const RendererScripts> next = std::make_shared<RendererScripts>(
-        RendererScripts{std::string(kCheckPrefix) + signature + kCheckSuffix,
-                        std::move(payload)});
-    AcquireSRWLockExclusive(&g_settingsLock);
-    next.swap(g_scripts);
-    ReleaseSRWLockExclusive(&g_settingsLock);
+    return signature + "\n";
 }
 
-// Only the calling renderer owns these handles. No cross-thread V8 operations.
 bool RunInContext(void* isolate, Handle context, std::string_view text) {
     if (!isolate || !context || g_terminating(isolate))
         return false;
@@ -7165,89 +7508,154 @@ bool RunInContext(void* isolate, Handle context, std::string_view text) {
     return result && g_isTrue(result);
 }
 
-void ReleaseDocument(Handle context) {
-    if (g_ownerThread.load() != GetCurrentThreadId())
-        return;
-    if (RunInContext(g_getIsolate(), context, kReleaseDocument) &&
-        g_possibleOwners.fetch_sub(1) == 1) {
-        g_ownerThread.store(0);
-    }
+// The browser process is the only Windhawk client. Keep Node and V8 handles
+// on their own thread. A local, single-instance pipe lets Node wait on its
+// existing event loop and receive EOF on unload, even while JS is suspended.
+HANDLE g_pipe = INVALID_HANDLE_VALUE;
+HANDLE g_stop = nullptr, g_changed = nullptr, g_worker = nullptr;
+std::string g_bootstrap;
+std::atomic_flag g_bootstrapping{};
+SRWLOCK g_installLock = SRWLOCK_INIT;
+void* g_callTarget = nullptr;
+
+bool FinishIo(OVERLAPPED& op) {
+    if (GetLastError() != ERROR_IO_PENDING)
+        return false;
+    HANDLE events[] = {g_stop, op.hEvent};
+    if (WaitForMultipleObjects(2, events, FALSE, INFINITE) != WAIT_OBJECT_0 + 1)
+        CancelIoEx(g_pipe, &op);
+    DWORD bytes;
+    return GetOverlappedResult(g_pipe, &op, &bytes, TRUE) != FALSE;
 }
 
-void ApplyStyle(Handle context) {
-    AcquireSRWLockShared(&g_settingsLock);
-    auto scripts = g_scripts;
-    ReleaseSRWLockShared(&g_settingsLock);
-    if (!scripts)
-        return;
-    void* isolate = g_getIsolate();
-    if (!RunInContext(isolate, context, scripts->check) || g_stopping.load())
-        return;
-    if (RunInContext(isolate, context, scripts->install)) {
-        g_possibleOwners.fetch_add(1);
-        g_ownerThread.store(GetCurrentThreadId());
-        if (g_stopping.load())
-            ReleaseDocument(context);
+DWORD WINAPI SendSettings(void*) {
+    HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!done) {
+        g_stopping.store(true);
+        Wh_Log(L"Could not create the settings delivery event");
+        return 1;
     }
+    OVERLAPPED op{};
+    op.hEvent = done;
+    ULONG client = 0;
+    const bool connected =
+        (ConnectNamedPipe(g_pipe, &op) || GetLastError() == ERROR_PIPE_CONNECTED ||
+         FinishIo(op)) && GetNamedPipeClientProcessId(g_pipe, &client) &&
+        client == GetCurrentProcessId();
+    // Retire the hook from the worker on success or exhausted retries.
+    // During unload Windhawk owns hook removal.
+    AcquireSRWLockExclusive(&g_installLock);
+    if (!g_stopping.load() && g_callTarget && Wh_RemoveFunctionHook(g_callTarget))
+        Wh_ApplyHookOperations();
+    ReleaseSRWLockExclusive(&g_installLock);
+    if (connected) {
+        HANDLE events[] = {g_stop, g_changed};
+        std::string previous;
+        while (WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
+            auto line = ReadSettings();
+            if (line.empty() || line == previous) continue;
+            op = {};
+            op.hEvent = done;
+            ResetEvent(done);
+            DWORD bytes;
+            if (!WriteFile(g_pipe, line.data(), static_cast<DWORD>(line.size()), &bytes, &op) &&
+                !FinishIo(op)) break;
+            previous = std::move(line);
+        }
+    }
+    CloseHandle(done);
+    return 0;
 }
 
-struct ScopedRenderCall {
-    ScopedRenderCall() { g_runningHook = true; }
-    ~ScopedRenderCall() { g_runningHook = false; }
-};
+void CloseChannel() {
+    if (g_worker) {
+        SetEvent(g_stop);
+        WaitForSingleObject(g_worker, INFINITE);
+        CloseHandle(g_worker);
+    }
+    if (g_pipe != INVALID_HANDLE_VALUE) CloseHandle(g_pipe);
+    if (g_changed) CloseHandle(g_changed);
+    if (g_stop) CloseHandle(g_stop);
+}
 
-// While disabling, ordinary Blink callbacks give an active document a
-// chance to release its observers and styles on its own thread. This hook
-// is only requested during shutdown. It has no steady-state callback cost.
-Handle* CallOnUnload(void* function,
-                     Handle* result,
-                     void* isolate,
-                     Handle context,
-                     Handle receiver,
-                     int argc,
-                     Handle* argv) {
-    if (g_runningHook || g_ownerThread.load() != GetCurrentThreadId())
-        return g_call(function, result, isolate, context, receiver, argc, argv);
-    ScopedRenderCall guard;
+// Limit the pipe to the browser's Windows account. The worker additionally
+// verifies the client PID before writing any settings.
+HANDLE CreateSettingsPipe(PCSTR path) {
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
+        return INVALID_HANDLE_VALUE;
+    SE_TOKEN_USER user{};
+    DWORD size;
+    const BOOL found = GetTokenInformation(token, TokenUser, &user, sizeof(user), &size);
+    CloseHandle(token);
+    if (!found) return INVALID_HANDLE_VALUE;
+
+    alignas(DWORD) BYTE storage[sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE];
+    auto acl = reinterpret_cast<PACL>(storage);
+    SECURITY_DESCRIPTOR descriptor;
+    if (!InitializeAcl(acl, sizeof(storage), ACL_REVISION) ||
+        !AddAccessAllowedAce(acl, ACL_REVISION, FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+                             user.TokenUser.User.Sid) ||
+        !InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorDacl(&descriptor, TRUE, acl, FALSE))
+        return INVALID_HANDLE_VALUE;
+
+    SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), &descriptor, FALSE};
+    return CreateNamedPipeA(path, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED |
+        FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_BYTE | PIPE_REJECT_REMOTE_CLIENTS,
+        1, 4096, 4096, 0, &attributes);
+}
+
+bool OpenChannel() {
+    std::random_device random;
+    const auto session = std::to_string(GetCurrentProcessId()) + "-" +
+                         std::to_string(random()) + "-" + std::to_string(random());
+    const auto path = R"(\\.\pipe\translucent-chatgpt-)" + session;
+    g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_changed = CreateEventW(nullptr, FALSE, TRUE, nullptr);
+    g_pipe = CreateSettingsPipe(path.c_str());
+    if (!g_stop || !g_changed || g_pipe == INVALID_HANDLE_VALUE) return false;
+    g_bootstrap = std::string(R"BOOT((()=>{try{
+      const load = process.getBuiltinModule.bind(process);
+      const electron = load('module').createRequire(process.execPath)('electron');
+      if (!electron?.app || !electron?.webContents) return false;
+      const socket = load('net').createConnection('\\\\.\\pipe\\translucent-chatgpt-)BOOT") +
+        session + "');\n(" + kLive + ")(electron,socket,'" + session +
+        "',function(aeroSettings,windowSignature){\n" + kApplyStyle +
+        "\n});return true;}catch{return false}})()";
+    return true;
+}
+
+// Only bootstrap from a live browser callback, never a worker or renderer.
+Handle* Bootstrap(void* function, Handle* result, void* isolate, Handle context,
+                  Handle receiver, int argc, Handle* argv) {
     auto returned = g_call(function, result, isolate, context, receiver, argc, argv);
-    if (result && *result && isolate && g_getIsolate() == isolate)
-        ReleaseDocument(context);
-    return returned;
-}
-
-template <class Original, class... Args>
-Handle* RunWithStyle(Original run,
-                     void* script,
-                     Handle* result,
-                     Handle context,
-                     Args... args) {
-    if (g_runningHook) {
-        return run(script, result, context, args...);
-    }
-
-    ScopedRenderCall guard;
-    Handle* returned = run(script, result, context, args...);
-    if (result && *result) {
-        if (g_stopping.load())
-            ReleaseDocument(context);
-        else
-            ApplyStyle(context);
+    if (!g_stopping.load() && result && *result && isolate && context &&
+        g_getIsolate() == isolate && !g_bootstrapping.test_and_set()) {
+        // The flag excludes recursive and concurrent callbacks. Leave it set
+        // on success or failure until the worker removes the hook.
+        static unsigned probesLeft = 256, installsLeft = 3;
+        // Node can identify the browser before Electron's window APIs are
+        // available. Reserve the three full attempts for a ready context.
+        const bool ready = RunInContext(isolate, context, R"CHECK((()=>{try{
+            if (typeof process !== 'object' || process.type !== 'browser' ||
+                typeof process.getBuiltinModule !== 'function') return false;
+            const electron = process.getBuiltinModule('module').createRequire(process.execPath)('electron');
+            return !!(electron?.app && electron?.webContents);
+        }catch{return false}})())CHECK");
+        if (ready && RunInContext(isolate, context, g_bootstrap)) return returned;
+        if (--probesLeft == 0 || (ready && --installsLeft == 0)) {
+            Wh_Log(L"ChatGPT settings bootstrap failed, stopping retries");
+            SetEvent(g_stop);
+        } else {
+            g_bootstrapping.clear();
+        }
     }
     return returned;
 }
 
-Handle* RunHook(void* script, Handle* result, Handle context) {
-    return RunWithStyle(g_run, script, result, context);
-}
 
-Handle* RunWithOptionsHook(void* script,
-                           Handle* result,
-                           Handle context,
-                           Handle options) {
-    return RunWithStyle(g_runWithOptions, script, result, context, options);
-}
-
-bool InstallRendererHooks(HMODULE chrome) {
+bool InstallBrowserHook(HMODULE chrome) {
     g_getIsolate = reinterpret_cast<GetIsolate>(
         GetProcAddress(chrome, "?GetCurrent@Isolate@v8@@SAPEAV12@XZ"));
     g_newString = reinterpret_cast<NewString>(
@@ -7264,11 +7672,11 @@ bool InstallRendererHooks(HMODULE chrome) {
         GetProcAddress(chrome, "?IsExecutionTerminating@Isolate@v8@@QEAA_NXZ"));
     if (!g_getIsolate || !g_newString || !g_compileScript || !g_isTrue ||
         !g_terminating) {
-        Wh_Log(L"Unsupported ChatGPT renderer, missing V8 exports");
+        Wh_Log(L"Unsupported ChatGPT browser, missing V8 exports");
         return false;
     }
-    // Optional. A changed callback ABI must never be guessed.
-    g_callTarget = reinterpret_cast<CallFunction>(GetProcAddress(
+    // Bootstrap requires this exact callback ABI.
+    auto call = reinterpret_cast<CallFunction>(GetProcAddress(
         chrome,
         "?Call@Function@v8@@QEAA?AV?$MaybeLocal@VValue@v8@@@2@PEAVIsolate@2@"
         "V?$Local@VContext@v8@@@2@V?$Local@VValue@v8@@@2@HQEAV62@@Z"));
@@ -7281,12 +7689,11 @@ bool InstallRendererHooks(HMODULE chrome) {
         GetProcAddress(chrome,
                        "?Run@Script@v8@@QEAA?AV?$MaybeLocal@VValue@v8@@@2@V?$Local@"
                        "VContext@v8@@@2@V?$Local@VData@v8@@@2@@Z"));
-    const bool simpleHook = run && WindhawkUtils::SetFunctionHook(run, RunHook, &g_run);
-    const bool optionsHook =
-        runWithOptions && WindhawkUtils::SetFunctionHook(
-                              runWithOptions, RunWithOptionsHook, &g_runWithOptions);
-    Wh_Log(L"Codex stylesheet hooks: simple=%d options=%d", simpleHook, optionsHook);
-    return simpleHook || optionsHook;
+    if (!call || (!run && !runWithOptions)) return false;
+    g_run = run;
+    g_runWithOptions = runWithOptions;
+    g_callTarget = reinterpret_cast<void*>(call);
+    return WindhawkUtils::SetFunctionHook(call, Bootstrap, &g_call);
 }
 
 using LoadLibraryExFn = decltype(&LoadLibraryExW);
@@ -7295,13 +7702,11 @@ std::atomic<bool> g_attempted = false;
 
 // One thread handles late initialization. A load that races the first
 // module lookup is also checked in Wh_ModAfterInit.
-SRWLOCK g_installLock = SRWLOCK_INIT;
-
 void InstallAfterLoad(HMODULE module) {
     AcquireSRWLockExclusive(&g_installLock);
-    if (!g_stopping.load() && InstallRendererHooks(module)) {
+    if (!g_stopping.load() && InstallBrowserHook(module)) {
         if (!Wh_ApplyHookOperations()) {
-            Wh_Log(L"Unable to apply the renderer hooks");
+            Wh_Log(L"Unable to apply the browser hook");
         }
     }
     ReleaseSRWLockExclusive(&g_installLock);
@@ -7323,33 +7728,460 @@ HMODULE WINAPI LoadLibraryExHook(LPCWSTR path, HANDLE file, DWORD flags) {
     return module;
 }
 
-bool IsChatRenderer() {
-    wchar_t path[32768];
-    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (!length || length == ARRAYSIZE(path))
-        return false;
+// Skydive is a WinUI process with its own XAML and lifecycle. It never
+// starts the Electron settings channel or hooks the browser.
+namespace skydive {
+using namespace std::literals;
+static std::atomic<bool> enabled{true}, minimizeBlur{};
 
-    const std::wstring_view exe(path, length);
-    if (exe.find(L"\\WindowsApps\\OpenAI.Codex_") == std::wstring_view::npos ||
-        !exe.ends_with(L"__2p2nqsd0c76g0\\app\\ChatGPT.exe")) {
-        return false;
-    }
-    const std::wstring_view command(GetCommandLineW());
-    constexpr std::wstring_view type = L" --type=renderer";
-    const auto i = command.find(type);
-    if (i == std::wstring_view::npos)
-        return false;
-    const auto end = i + type.size();
-    return end == command.size() || command[end] == L' ' || command[end] == L'\t';
+static decltype(&WindowsCreateString) createString;
+static decltype(&WindowsCreateStringReference) createReference;
+static decltype(&RoActivateInstance) activate;
+
+static size_t LightAlpha(std::wstring_view xml) {
+    constexpr auto field = LR"(x:Key="ComposerFieldFill" Color="#C0FCFCFC")"sv;
+    auto pos = xml.find(field);
+    if (pos == xml.npos || !xml.contains(LR"(x:Key="ComposerMaterial")")) return xml.npos;
+    return pos + field.find(L"#C0") + 1;
 }
 
-BOOL Wh_ModInit() {
-    if (!IsChatRenderer())
-        return FALSE;
+enum class Style { none, glass, blossom, tips, flight };
+
+static Style EditSurface(std::wstring_view xml, std::wstring& edited) {
+    auto pos = LightAlpha(xml);
+    if (pos != xml.npos) {
+        edited.assign(xml);
+        edited.replace(pos, 2, L"33");
+        return Style::glass;
+    }
+    if (!xml.contains(LR"(x:Name="Blossom")") || !xml.contains(LR"(x:Name="FoldBase")"))
+        return Style::none;
+
+    // Pigment and Energy drive both the open petals and folded logo.
+    // Keep the app's transition curves, edge shine and center glyph.
+    edited.assign(xml);
+    auto palette = [&](std::wstring_view key, const WCHAR* const(&colors)[7]) {
+        auto start = edited.find(key);
+        if (start == xml.npos) return false;
+        auto end = edited.find(L"</LinearGradientBrush>", start);
+        if (end == xml.npos) return false;
+        constexpr auto color = LR"(Color="#)"sv;
+        for (auto value : colors) {
+            auto stop = edited.find(color, start);
+            if (stop >= end) return false;
+            start = stop + color.size();
+            if (start + 6 >= end || edited[start + 6] != L'"') return false;
+            edited.replace(start, 6, value);
+            start += 6;
+        }
+        return edited.find(color, start) >= end;
+    };
+    if (!palette(LR"(x:Key="PigmentFill")", {L"B3F6FF", L"53D7FF", L"1EB5FF", L"1592FF",
+                                             L"0655ED", L"187AFF", L"6ADFFF"}) ||
+        !palette(LR"(x:Key="EnergyFill")", {L"E4FFFF", L"90F7FF", L"55E7FF", L"24C8FF",
+                                            L"0085FF", L"20AFFF", L"91F6FF"}))
+        return Style::none;
+    auto begin = edited.find(LR"(x:Name="Blossom")");
+    auto end = edited.find(LR"(x:Name="DockedCursor")", begin);
+    if (end == xml.npos) return Style::none;
+    constexpr auto base = LR"(Fill="#DDE4EE")"sv;
+    while ((begin = edited.find(base, begin)) < end) {
+        edited.replace(begin, base.size(), LR"(Fill="#258DFF")");
+        begin += base.size();
+    }
+    return Style::blossom;
+}
+
+// Set the fill on the ToolTip itself so its template owns the only frame and padding.
+// Keep named TextBlocks intact: Skydive updates their text at run time.
+static bool BackTips(std::wstring& x) {
+    constexpr auto open = L"<ToolTipService.ToolTip>"sv;
+    constexpr auto close = L"</ToolTipService.ToolTip>"sv;
+    constexpr auto attr = LR"(ToolTipService.ToolTip=")"sv;
+    constexpr auto tipControl =
+        LR"(<ToolTip Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">)"sv;
+    bool changed = false;
+    size_t i = 0;
+    while ((i = x.find(open, i)) != x.npos) {
+        i += open.size();
+        auto end = x.find(close, i);
+        if (end == x.npos) break;
+        if (x.compare(i, 10, L"<TextBlock") == 0) {
+            x.insert(end, L"</ToolTip>");
+            x.insert(i, tipControl);
+            changed = true;
+        }
+    }
+    // Convert literal attached properties on buttons into equivalent content.
+    i = 0;
+    while ((i = x.find(attr, i)) != x.npos) {
+        auto start = x.rfind(L'<', i);
+        auto value = i + attr.size();
+        auto quote = x.find(L'"', value);
+        auto end = x.find(L'>', quote);
+        i = value;
+        if (start == x.npos || quote == x.npos || end == x.npos || value == quote ||
+            x[value] == L'{' || x.find(L'>', start) != end)
+            continue;
+        auto tag = x.substr(start + 1, x.find_first_of(L" \r\n\t", start) - start - 1);
+        if (tag != L"Button" && tag != L"AppBarButton" && tag != L"ToggleButton") continue;
+        auto content = std::wstring(open) + std::wstring(tipControl) +
+                       L"<TextBlock Text=\"" + x.substr(value, quote - value) +
+                       L"\" TextWrapping=\"Wrap\"/></ToolTip>" + std::wstring(close);
+        if (x[end - 1] == L'/')
+            x.replace(end - 1, 2, L">" + content + L"</" + tag + L">");
+        else
+            x.insert(end + 1, content);
+        i = value - attr.size();
+        x.erase(i, quote + 1 - i);
+        changed = true;
+    }
+    return changed;
+}
+
+namespace mx = winrt::Microsoft::UI::Xaml;
+namespace sb = winrt::Microsoft::UI::Composition::SystemBackdrops;
+using Target = winrt::Microsoft::UI::Composition::ICompositionSupportsSystemBackdrop;
+using Connect = HRESULT(WINAPI*)(void*, void*, void*);
+using Add = HRESULT(WINAPI*)(void*, void*, bool*);
+static Connect connectNative;
+static Add addNative;
+struct Launch {
+    void *backdrop, *target, *root;
+};
+static thread_local Launch* connecting;
+static std::atomic<bool> armed{}, stopping{};
+static SRWLOCK setupLock = SRWLOCK_INIT;
+
+template <typename T>
+static T Copy(void* raw) {
+    T value{nullptr};
+    winrt::copy_from_abi(value, raw);
+    return value;
+}
+
+static bool OwnsLaunch(mx::DependencyObject const& node, int depth = 0) {
+    if (!node || depth > 12) return false;
+    if (auto element = node.try_as<mx::FrameworkElement>()) {
+        if (element.Name() == L"SkydiveFlightGlass" ||
+            element.FindName(L"SkydiveFlightGlass")) {
+            return true;
+        }
+    }
+    using Tree = mx::Media::VisualTreeHelper;
+    for (int i = 0, n = Tree::GetChildrenCount(node); i < n; ++i)
+        if (OwnsLaunch(Tree::GetChild(node, i), depth + 1)) return true;
+    return false;
+}
+
+static HRESULT WINAPI ConnectHook(void* self, void* target, void* root) {
+    bool ours = false;
+    if (enabled && !stopping && root && armed) {
+        try {
+            ours = OwnsLaunch(Copy<mx::XamlRoot>(root).Content());
+        } catch (...) {
+            // Fall back to the original WinUI behavior.
+        }
+    }
+    auto prior = connecting;
+    Launch launch{self, target, root};
+    connecting = ours ? &launch : nullptr;
+    auto hr = connectNative(self, target, root);
+    connecting = prior;
+    return hr;
+}
+
+static void ReduceOpacity(const sb::IDesktopAcrylicController& acrylic) {
+    const float tint = acrylic.TintOpacity();
+    const float luminosity = acrylic.LuminosityOpacity();
+    acrylic.TintOpacity(tint * 0.25f);
+    acrylic.LuminosityOpacity(luminosity * 0.25f);
+}
+
+static HRESULT WINAPI AddHook(void* self, void* target, bool* ok) {
+    auto scope = connecting;
+    if (enabled && !stopping && scope && scope->target == target) {
+        try {
+            auto controller = Copy<sb::ISystemBackdropControllerWithTargets>(self);
+            auto acrylic = controller.as<sb::IDesktopAcrylicController>();
+            auto backdrop = Copy<mx::Media::ISystemBackdropOverrides>(scope->backdrop)
+                                .as<mx::Media::ISystemBackdrop>();
+            auto config = backdrop.GetDefaultSystemBackdropConfiguration(
+                Copy<Target>(target), Copy<mx::XamlRoot>(scope->root));
+            if (config && !config.IsHighContrast()) {
+                // The moving artwork never takes focus. Configure its native
+                // acrylic before connecting the first visual, not after a timer.
+                config.IsInputActive(true);
+                controller.SetSystemBackdropConfiguration(config);
+                ReduceOpacity(acrylic);
+            }
+        } catch (...) {
+            // Fall back to the original WinUI behavior.
+        }
+    }
+    return addNative(self, target, ok);
+}
+
+static bool ArmFlight() {
+    if (armed || stopping) return armed && !stopping;
+    if (!TryAcquireSRWLockExclusive(&setupLock)) return false;
+    if (!armed && !stopping && !connectNative && !addNative) {
+        try {
+            auto backdrop = mx::Media::DesktopAcrylicBackdrop()
+                                .as<mx::Media::ISystemBackdropOverrides>();
+            sb::DesktopAcrylicController probe;
+            auto controller = probe.as<sb::ISystemBackdropControllerWithTargets>();
+            // First ISystemBackdropOverrides method and second controller method.
+            auto connect = (*reinterpret_cast<void***>(winrt::get_abi(backdrop)))[6];
+            auto add = (*reinterpret_cast<void***>(winrt::get_abi(controller)))[7];
+            probe.Close();
+            if (WindhawkUtils::SetFunctionHook(reinterpret_cast<Connect>(connect),
+                                               ConnectHook, &connectNative) &&
+                WindhawkUtils::SetFunctionHook(reinterpret_cast<Add>(add), AddHook, &addNative) &&
+                Wh_ApplyHookOperations())
+                armed = true;
+        } catch (...) {
+            // Fall back to the original WinUI behavior.
+        }
+    }
+    ReleaseSRWLockExclusive(&setupLock);
+    return armed && !stopping;
+}
+
+void BeforeUninit() {
+    stopping = true;
+    AcquireSRWLockExclusive(&setupLock);
+    ReleaseSRWLockExclusive(&setupLock);
+}
+
+static bool AllowFlightGlass() {
+    HIGHCONTRASTW contrast{sizeof(HIGHCONTRASTW), 0, nullptr};
+    if (!SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) ||
+        (contrast.dwFlags & HCF_HIGHCONTRASTON))
+        return false;
+    DWORD enabled = 0, size = sizeof(enabled);
+    return RegGetValueW(HKEY_CURRENT_USER,
+                        LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
+                        L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &enabled,
+                        &size) == ERROR_SUCCESS &&
+           enabled;
+}
+
+static bool FlightGlass(std::wstring_view xml, std::wstring& edited) {
+    constexpr auto solid =
+        LR"(<Border Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}"/>)"sv;
+    auto at = xml.find(solid);
+    if (at == xml.npos || xml.find(L"<Grid Name=\"Glass\"") >= at ||
+        xml.find(L"<Grid Name=\"BottomLeft\"") >= at ||
+        xml.find(L"<Grid Name=\"Caption\"", at) == xml.npos ||
+        !xml.contains(L"<Image Name=\"Icon\"") || !AllowFlightGlass())
+        return false;
+    // Each outline tile moves with one corner. A single backdrop in the
+    // nested fill grids is larger than the visible animation and gets cut
+    // square. Give each clipped outline its own matching acrylic instead.
+    constexpr auto tile = LR"(<Grid Name="Tile)"sv;
+    constexpr auto rim = LR"(<Border CornerRadius=")"sv;
+    auto limit = xml.find(L"<Grid Name=\"Caption\"", at);
+    auto next = xml.find(tile, at);
+    if (next >= limit) return false;
+    std::wstring result(xml.substr(0, at));
+    result += L"<Border/>";
+    size_t cursor = at + solid.size();
+    int count = 0;
+    while (next < limit) {
+        auto start = next;
+        next = (std::min)(limit, xml.find(tile, start + tile.size()));
+        auto clip = xml.find(L"</Grid.Clip>", start);
+        auto shadow = xml.find(L"<Grid Name=\"Shadow", start);
+        auto edge = xml.find(rim, shadow);
+        if (clip >= shadow || shadow >= edge || edge >= next) return false;
+        auto radius = edge + rim.size();
+        auto end = xml.find(L'"', radius);
+        if (end >= next || end == radius ||
+            xml.find(L"FlyoutBorderThemeBrush", end) >= next)
+            return false;
+        result.append(xml.substr(cursor, edge - cursor));
+        result += L"<SystemBackdropElement ";
+        if (!count) result += L"Name=\"SkydiveFlightGlass\" ";
+        result += L"CornerRadius=\"";
+        result.append(xml.substr(radius, end - radius));
+        result +=
+            LR"(" UseLayoutRounding="False" IsHitTestVisible="False">
+          <SystemBackdropElement.SystemBackdrop>
+            <DesktopAcrylicBackdrop/>
+          </SystemBackdropElement.SystemBackdrop>
+        </SystemBackdropElement>)";
+        cursor = edge;
+        ++count;
+    }
+    if (!count || !ArmFlight()) return false;
+    // The caption is a sibling of the nine moving tiles and has its own radius.
+    // Retain the host's animated opacity; give its plate the same native material.
+    constexpr auto captionFill =
+        LR"(<Border Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" Opacity="0.72")"sv;
+    auto plate = xml.find(captionFill, limit);
+    auto icon = xml.find(L"<Image Name=\"Icon\"", limit);
+    if (minimizeBlur && plate < icon) {
+        auto corner = xml.find(L"CornerRadius=\"", plate);
+        auto end = xml.find(L"/>", plate);
+        if (corner < end && end < icon) {
+            result.append(xml.substr(cursor, plate - cursor));
+            result +=
+                L"<SystemBackdropElement Name=\"SkydiveFlightCaption\" "
+                L"IsHitTestVisible=\"False\" ";
+            result.append(xml.substr(corner, end - corner));
+            result +=
+                LR"(><SystemBackdropElement.SystemBackdrop><DesktopAcrylicBackdrop/></SystemBackdropElement.SystemBackdrop></SystemBackdropElement>)";
+            cursor = end + 2;
+        }
+    }
+
+    result.append(xml.substr(cursor));
+    edited.swap(result);
+    return true;
+}
+
+static Style Edit(std::wstring_view xml, std::wstring& edited) {
+    if (FlightGlass(xml, edited)) return Style::flight;
+    auto style = EditSurface(xml, edited);
+    if (!xml.contains(L"ToolTipService.ToolTip") || !xml.contains(L"xmlns=")) return style;
+    if (style == Style::none) edited.assign(xml);
+    if (BackTips(edited) && style == Style::none) return Style::tips;
+    return style;
+}
+
+// Reference HSTRINGs borrow their buffers. Retain bounded immutable copies per
+// style for the host lifetime, including across a Windhawk unload.
+struct Dictionary {
+    UINT32 length;
+    WCHAR* text() { return reinterpret_cast<WCHAR*>(this + 1); }
+};
+constexpr int bufferCount = 15;
+static std::atomic<Dictionary*> buffers[bufferCount]{};
+static const WCHAR* Retain(Style style, std::wstring_view xml) {
+    // Reserve two slots for the animation with and without caption blur.
+    const int first = style == Style::glass ? 0 : style == Style::blossom ? 1 :
+                      style == Style::flight ? 2 : 4;
+    const int last = first < 2 ? first + 1 : first == 2 ? 4 : bufferCount;
+    for (int index = first; index < last; ++index) {
+        auto& slot = buffers[index];
+        auto cached = slot.load();
+        if (!cached) {
+            auto heap = GetProcessHeap();
+            auto copy = static_cast<Dictionary*>(
+                HeapAlloc(heap, 0, sizeof(Dictionary) + (xml.size() + 1) * sizeof(WCHAR)));
+            if (!copy) return nullptr;
+            copy->length = static_cast<UINT32>(xml.size());
+            auto p = copy->text();
+            xml.copy(p, xml.size());
+            p[xml.size()] = 0;
+            if (slot.compare_exchange_strong(cached, copy)) return p;
+            HeapFree(heap, 0, copy);
+        }
+        std::wstring_view prior(cached->text(), cached->length);
+        if (prior == xml) return prior.data();
+    }
+    return nullptr;
+}
+
+static bool LooksLikeXaml(std::wstring_view text) {
+    const auto first = text.find_first_not_of(L" \t\r\n\uFEFF");
+    return first != text.npos && text[first] == L'<';
+}
+
+template <class Make>
+static HRESULT WithStyle(PCWSTR data, UINT32 length, bool borrowed, Make make) {
+    if (enabled && data && length >= 64 && length <= 1024 * 1024 &&
+        LooksLikeXaml({data, length})) {
+        try {
+            std::wstring edited;
+            auto style = Edit({data, length}, edited);
+            if (style != Style::none && edited.size() <= UINT32_MAX) {
+                auto p = borrowed ? Retain(style, edited) : edited.data();
+                if (p) {
+                    auto hr = make(p, static_cast<UINT32>(edited.size()));
+                    if (SUCCEEDED(hr)) return hr;
+                }
+            }
+        } catch (...) {
+        }
+    }
+    return make(data, length);
+}
+
+static HRESULT WINAPI CreateStringHook(PCNZWCH data, UINT32 length, HSTRING* out) {
+    return WithStyle(data, length, false,
+                     [&](PCWSTR p, UINT32 n) { return createString(p, n, out); });
+}
+
+static HRESULT WINAPI CreateReferenceHook(PCWSTR data, UINT32 length,
+                                          HSTRING_HEADER* header, HSTRING* out) {
+    return WithStyle(data, length, true, [&](PCWSTR p, UINT32 n) {
+        return createReference(p, n, header, out);
+    });
+}
+
+static HRESULT WINAPI ActivateHook(HSTRING name, IInspectable** result) {
+    auto hr = activate(name, result);
+    if (!enabled || FAILED(hr) || !result || !*result || !name) return hr;
+    UINT32 n;
+    auto p = WindowsGetStringRawBuffer(name, &n);
+    if (std::wstring_view(p, n) ==
+        L"Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController"sv) {
+        try {
+            auto instance = Copy<winrt::Windows::Foundation::IInspectable>(*result);
+            if (auto acrylic = instance.try_as<sb::IDesktopAcrylicController>())
+                ReduceOpacity(acrylic);
+        } catch (...) {
+            // Keep the original activation result if styling is unavailable.
+        }
+    }
+    return hr;
+}
+
+void SettingsChanged() {
+    // Avoid reloading the DLL on a toggle. Existing XAML can still borrow
+    // reference strings from this load, and new surfaces use the saved flags.
+    bool active = Wh_GetIntSetting(L"EnableSkydive") != 0;
+    if (active) minimizeBlur = Wh_GetIntSetting(L"SkydiveMinimizeBlur") != 0;
+    enabled = active;
+}
+
+BOOL Init() {
+    minimizeBlur = Wh_GetIntSetting(L"SkydiveMinimizeBlur") != 0;
+    return WindhawkUtils::SetFunctionHook(WindowsCreateStringReference, CreateReferenceHook,
+                                          &createReference) &&
+           WindhawkUtils::SetFunctionHook(WindowsCreateString, CreateStringHook, &createString) &&
+           WindhawkUtils::SetFunctionHook(RoActivateInstance, ActivateHook, &activate);
+}
+}  // namespace skydive
+
+enum class Host { other, browser, skydive };
+static Host host = Host::other;
+
+static Host IdentifyHost(std::wstring_view exe, std::wstring_view command) {
+    if (exe.find(L"\\WindowsApps\\OpenAI.Codex_") == exe.npos)
+        return Host::other;
+    if (exe.ends_with(L"__2p2nqsd0c76g0\\app\\resources\\skydive\\Skydive.exe"))
+        return Host::skydive;
+    if (exe.ends_with(L"__2p2nqsd0c76g0\\app\\ChatGPT.exe") &&
+        command.find(L" --type=") == command.npos)
+        return Host::browser;
+    return Host::other;
+}
+
+static Host CurrentHost() {
+    wchar_t path[32768];
+    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (!length || length == ARRAYSIZE(path)) return Host::other;
+    return IdentifyHost({path, length}, GetCommandLineW());
+}
+
+bool InitializeHook() {
     if (auto chrome = GetModuleHandleW(L"chrome.dll")) {
         g_attempted.store(true);
-        if (!InstallRendererHooks(chrome))
-            return FALSE;
+        if (!InstallBrowserHook(chrome))
+            return false;
     } else {
         HMODULE base = GetModuleHandleW(L"kernelbase.dll");
         auto load = base ? reinterpret_cast<LoadLibraryExFn>(
@@ -7357,14 +8189,35 @@ BOOL Wh_ModInit() {
                          : nullptr;
         if (!load || !WindhawkUtils::SetFunctionHook(load, LoadLibraryExHook,
                                                      &g_loadLibraryEx)) {
-            return FALSE;
+            return false;
         }
     }
-    LoadRendererSettings();
-    return TRUE;
+
+    return true;
+}
+
+BOOL Wh_ModInit() {
+    host = CurrentHost();
+    if (host == Host::skydive)
+        return Wh_GetIntSetting(L"EnableSkydive") && skydive::Init();
+    if (host != Host::browser) return FALSE;
+    try {
+        if (OpenChannel() && InitializeHook()) return TRUE;
+    } catch (...) {
+        Wh_Log(L"Could not initialize the settings channel");
+    }
+    CloseChannel();
+    return FALSE;
 }
 
 void Wh_ModAfterInit() {
+    if (host != Host::browser) return;
+    g_worker = CreateThread(nullptr, 0, SendSettings, nullptr, 0, nullptr);
+    if (!g_worker) {
+        g_stopping.store(true);
+        Wh_Log(L"Could not start settings delivery");
+        return;
+    }
     if (auto chrome = GetModuleHandleW(L"chrome.dll")) {
         if (!g_attempted.exchange(true))
             InstallAfterLoad(chrome);
@@ -7372,35 +8225,26 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    // The engine thread must not run V8 code. A renderer picks up the new
-    // snapshot on its next eligible script, or when a window is opened.
-    LoadRendererSettings();
+    if (host == Host::skydive)
+        skydive::SettingsChanged();
+    else if (host == Host::browser)
+        SetEvent(g_changed);
 }
 
 void Wh_ModBeforeUninit() {
+    if (host == Host::skydive) {
+        skydive::BeforeUninit();
+        return;
+    }
+    if (host != Host::browser) return;
     g_stopping.store(true);
+    SetEvent(g_stop);
     AcquireSRWLockExclusive(&g_installLock);
     ReleaseSRWLockExclusive(&g_installLock);
-
-    // A frozen renderer may not run any more callbacks. Never wait on
-    // the UI indefinitely, keep a persistent V8 handle or queue mod code
-    // that could run after Windhawk removes the hooks.
-    const DWORD owner = g_ownerThread.load();
-    if (!owner || owner == GetCurrentThreadId())
-        return;
-    if (g_callTarget && WindhawkUtils::SetFunctionHook(g_callTarget, CallOnUnload, &g_call)) {
-        if (!Wh_ApplyHookOperations())
-            Wh_Log(L"Could not enable the temporary cleanup hook");
-    }
-    const ULONGLONG start = GetTickCount64();
-    while (g_ownerThread.load() && GetTickCount64() - start < 180)
-        Sleep(5);
-    if (g_ownerThread.load())
-        Wh_Log(L"Some documents unconfirmed. Close old ChatGPT windows if needed");
+    if (g_worker) WaitForSingleObject(g_worker, INFINITE);
 }
 
 void Wh_ModUninit() {
-    // Any still-open document is self-contained and never calls this module.
-
-    g_scripts.reset();
+    if (host != Host::browser) return;
+    CloseChannel();
 }
