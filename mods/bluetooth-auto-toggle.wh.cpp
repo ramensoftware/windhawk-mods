@@ -2,7 +2,7 @@
 // @id              bluetooth-auto-toggle
 // @name            Bluetooth Auto Toggle
 // @description     Automatically cycles Bluetooth off and back on in milliseconds when a connected device is detected at startup
-// @version         1.4.0
+// @version         1.5.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @include         windhawk.exe
@@ -60,6 +60,15 @@ reload, and instant cancellation on shutdown.
 
 ### Changelog
 
+- **v1.5.0**
+  - Fixed a reconnection loop in continuous monitoring (`toggleOnEveryDeviceConnection`)
+when a Bluetooth device briefly bounces profiles (`IsConnected` false then true)
+after an off-on radio cycle.
+  - Replaced separate connect/disconnect pending lists with a single chronological
+event queue so rapid state transitions are processed in exact order.
+  - Kept post-cycle suppression active for the full 60-second window measured
+from cycle completion (matching both device IDs and normalized device names)
+instead of erasing the suppression entry on the first reconnect event.
 - **v1.4.0**
   - Added `applyToAllDevices` setting (enabled by default) and `targetDevices`
 filter list to allow restricting auto-toggle initiation to specific Bluetooth
@@ -236,11 +245,17 @@ static std::atomic<bool> g_isInitialRun{true};
 static std::unordered_set<std::wstring> g_knownConnectedDeviceIds;
 static SRWLOCK g_connectedDevicesLock = SRWLOCK_INIT;
 
-static std::unordered_map<std::wstring, DWORD> g_droppedByCycle;
+struct PendingDeviceEvent {
+  std::wstring id;
+  bool isConnected;
+};
+
+static constexpr ULONGLONG kDroppedCycleSuppressionMs = 60000;
+static std::unordered_map<std::wstring, ULONGLONG> g_droppedByCycle;
+static std::unordered_map<std::wstring, ULONGLONG> g_droppedNamesByCycle;
 static SRWLOCK g_droppedByCycleLock = SRWLOCK_INIT;
 
-static std::vector<std::wstring> g_pendingConnectedDeviceIds;
-static std::vector<std::wstring> g_pendingDisconnectedDeviceIds;
+static std::vector<PendingDeviceEvent> g_pendingDeviceEvents;
 static std::unordered_map<std::wstring, std::wstring> g_deviceNamesById;
 static SRWLOCK g_pendingDevicesLock = SRWLOCK_INIT;
 
@@ -373,6 +388,64 @@ static bool ShouldDeviceInitiateToggle(const std::wstring &deviceName,
   return applyToAll;
 }
 
+static void PruneExpiredDropsLocked(ULONGLONG nowTick) {
+  for (auto it = g_droppedByCycle.begin(); it != g_droppedByCycle.end();) {
+    if (nowTick - it->second > kDroppedCycleSuppressionMs) {
+      it = g_droppedByCycle.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto it = g_droppedNamesByCycle.begin();
+       it != g_droppedNamesByCycle.end();) {
+    if (nowTick - it->second > kDroppedCycleSuppressionMs) {
+      it = g_droppedNamesByCycle.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+static bool IsDroppedEntryMatchedLocked(const std::wstring &id,
+                                        const std::wstring &nameLower) {
+  if (g_droppedByCycle.find(id) != g_droppedByCycle.end()) {
+    return true;
+  }
+  if (!nameLower.empty() &&
+      g_droppedNamesByCycle.find(nameLower) != g_droppedNamesByCycle.end()) {
+    return true;
+  }
+  return false;
+}
+
+static void RecordCycleDroppedDevices(
+    const std::vector<std::pair<std::wstring, std::wstring>> &devices,
+    ULONGLONG cycleEndTick) {
+  AcquireSRWLockExclusive(&g_droppedByCycleLock);
+  PruneExpiredDropsLocked(cycleEndTick);
+  for (const auto &[id, name] : devices) {
+    if (!id.empty()) {
+      g_droppedByCycle[id] = cycleEndTick;
+    }
+    std::wstring nameLower = ToLower(TrimWhitespace(name));
+    if (!nameLower.empty()) {
+      g_droppedNamesByCycle[nameLower] = cycleEndTick;
+    }
+  }
+  ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+}
+
+static bool IsSuppressedByRecentCycle(const std::wstring &id,
+                                      const std::wstring &name,
+                                      ULONGLONG nowTick) {
+  std::wstring nameLower = ToLower(TrimWhitespace(name));
+  AcquireSRWLockExclusive(&g_droppedByCycleLock);
+  PruneExpiredDropsLocked(nowTick);
+  bool suppressed = IsDroppedEntryMatchedLocked(id, nameLower);
+  ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+  return suppressed;
+}
+
 static DeviceWatcher StartConnectionWatcher(winrt::hstring const &selector) {
   try {
     auto watcher = DeviceInformation::CreateWatcher(
@@ -400,7 +473,7 @@ static DeviceWatcher StartConnectionWatcher(winrt::hstring const &selector) {
             std::wstring id = update.Id().c_str();
             AcquireSRWLockExclusive(&g_pendingDevicesLock);
             g_deviceNamesById.erase(id);
-            g_pendingDisconnectedDeviceIds.push_back(id);
+            g_pendingDeviceEvents.push_back({std::move(id), false});
             ReleaseSRWLockExclusive(&g_pendingDevicesLock);
           } catch (...) {
           }
@@ -414,11 +487,7 @@ static DeviceWatcher StartConnectionWatcher(winrt::hstring const &selector) {
         if (value) {
           bool isConnected = winrt::unbox_value<bool>(value);
           AcquireSRWLockExclusive(&g_pendingDevicesLock);
-          if (isConnected) {
-            g_pendingConnectedDeviceIds.push_back(update.Id().c_str());
-          } else {
-            g_pendingDisconnectedDeviceIds.push_back(update.Id().c_str());
-          }
+          g_pendingDeviceEvents.push_back({update.Id().c_str(), isConnected});
           ReleaseSRWLockExclusive(&g_pendingDevicesLock);
 
           if (isConnected && g_hWakeEvent) {
@@ -682,8 +751,9 @@ static bool GetFirstEligibleConnectedBluetoothDevice(
   return false;
 }
 
-static void PerformBluetoothToggle(bool isManualTest = false,
-                                   bool isConnectionTriggered = false) {
+static void PerformBluetoothToggle(
+    bool isManualTest = false, bool isConnectionTriggered = false,
+    const std::vector<std::wstring> &triggerDeviceIds = {}) {
   Settings cfg;
   AcquireSRWLockShared(&g_settingsLock);
   cfg = g_settings;
@@ -947,15 +1017,37 @@ static void PerformBluetoothToggle(bool isManualTest = false,
   g_isCycling.store(true);
   Wh_SetIntValue(L"cycleInProgress", 1);
 
-  std::vector<std::pair<std::wstring, std::wstring>> connectedNow;
-  if (GetConnectedBluetoothDevices(connectedNow)) {
-    DWORD now = GetTickCount();
-    AcquireSRWLockExclusive(&g_droppedByCycleLock);
-    for (const auto &[id, name] : connectedNow) {
-      g_droppedByCycle[id] = now;
-    }
-    ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+  std::vector<std::pair<std::wstring, std::wstring>> cycleSnapshot;
+  GetConnectedBluetoothDevices(cycleSnapshot);
+  std::unordered_set<std::wstring> snapshotIds;
+  for (const auto &[id, name] : cycleSnapshot) {
+    snapshotIds.insert(id);
   }
+
+  std::vector<std::wstring> extraIds = triggerDeviceIds;
+  AcquireSRWLockShared(&g_connectedDevicesLock);
+  for (const auto &id : g_knownConnectedDeviceIds) {
+    extraIds.push_back(id);
+  }
+  ReleaseSRWLockShared(&g_connectedDevicesLock);
+
+  AcquireSRWLockShared(&g_pendingDevicesLock);
+  for (const auto &ev : g_pendingDeviceEvents) {
+    if (ev.isConnected) {
+      extraIds.push_back(ev.id);
+    }
+  }
+  for (const auto &id : extraIds) {
+    if (snapshotIds.insert(id).second) {
+      std::wstring cachedName;
+      auto itName = g_deviceNamesById.find(id);
+      if (itName != g_deviceNamesById.end()) {
+        cachedName = itName->second;
+      }
+      cycleSnapshot.emplace_back(id, std::move(cachedName));
+    }
+  }
+  ReleaseSRWLockShared(&g_pendingDevicesLock);
 
   std::vector<std::pair<Radio, std::wstring>> cycledRadios;
   for (const auto &radio : targetRadios) {
@@ -1019,6 +1111,7 @@ static void PerformBluetoothToggle(bool isManualTest = false,
   }
 
   Wh_DeleteValue(L"cycleInProgress");
+  RecordCycleDroppedDevices(cycleSnapshot, GetTickCount64());
 
   if (!isManualTest) {
     SetSessionMarker(L"toggledLogon");
@@ -1090,59 +1183,81 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
 
       if (!watchEnabled) {
         AcquireSRWLockExclusive(&g_pendingDevicesLock);
-        g_pendingConnectedDeviceIds.clear();
-        g_pendingDisconnectedDeviceIds.clear();
+        g_pendingDeviceEvents.clear();
         ReleaseSRWLockExclusive(&g_pendingDevicesLock);
         continue;
       }
 
-      std::vector<std::wstring> connectedPending;
-      std::vector<std::wstring> disconnectedPending;
+      std::vector<PendingDeviceEvent> pendingEvents;
+      std::unordered_map<std::wstring, std::wstring> cachedNamesCopy;
       AcquireSRWLockExclusive(&g_pendingDevicesLock);
-      connectedPending.swap(g_pendingConnectedDeviceIds);
-      disconnectedPending.swap(g_pendingDisconnectedDeviceIds);
+      pendingEvents.swap(g_pendingDeviceEvents);
+      cachedNamesCopy = g_deviceNamesById;
       ReleaseSRWLockExclusive(&g_pendingDevicesLock);
 
-      AcquireSRWLockExclusive(&g_connectedDevicesLock);
-      for (const auto &id : disconnectedPending) {
-        g_knownConnectedDeviceIds.erase(id);
-      }
-      ReleaseSRWLockExclusive(&g_connectedDevicesLock);
-
-      if (connectedPending.empty()) {
+      if (pendingEvents.empty()) {
         continue;
       }
 
-      std::vector<std::wstring> newCandidateIds;
+      std::vector<std::wstring> orderedCandidates;
+      std::unordered_set<std::wstring> candidateSet;
+      std::vector<std::wstring> absorbedLabels;
 
       AcquireSRWLockExclusive(&g_droppedByCycleLock);
       AcquireSRWLockExclusive(&g_connectedDevicesLock);
 
-      DWORD now = GetTickCount();
-      for (const auto &id : connectedPending) {
-        // If this device was dropped by our own cycle recently (within 60s), absorb reconnect
-        auto it = g_droppedByCycle.find(id);
-        if (it != g_droppedByCycle.end()) {
-          DWORD elapsed = now - it->second;
-          g_droppedByCycle.erase(it);
-          if (elapsed <= 60000) {
-            g_knownConnectedDeviceIds.insert(id);
-            continue;
-          }
+      ULONGLONG nowTick = GetTickCount64();
+      PruneExpiredDropsLocked(nowTick);
+
+      for (const auto &ev : pendingEvents) {
+        if (!ev.isConnected) {
+          g_knownConnectedDeviceIds.erase(ev.id);
+          candidateSet.erase(ev.id);
+          continue;
         }
 
-        // If already known as connected, ignore
-        if (g_knownConnectedDeviceIds.find(id) !=
+        // If already known as connected, ignore duplicate event
+        if (g_knownConnectedDeviceIds.find(ev.id) !=
             g_knownConnectedDeviceIds.end()) {
           continue;
         }
 
-        g_knownConnectedDeviceIds.insert(id);
-        newCandidateIds.push_back(id);
+        std::wstring cachedName;
+        auto itName = cachedNamesCopy.find(ev.id);
+        if (itName != cachedNamesCopy.end()) {
+          cachedName = itName->second;
+        }
+        std::wstring nameLower = ToLower(TrimWhitespace(cachedName));
+
+        // Keep post-cycle suppression active for the full cooldown window
+        // without erasing on first reconnect so profile bounces cannot loop.
+        if (IsDroppedEntryMatchedLocked(ev.id, nameLower)) {
+          g_knownConnectedDeviceIds.insert(ev.id);
+          candidateSet.erase(ev.id);
+          absorbedLabels.push_back(cachedName.empty() ? ev.id : cachedName);
+          continue;
+        }
+
+        g_knownConnectedDeviceIds.insert(ev.id);
+        if (candidateSet.insert(ev.id).second) {
+          orderedCandidates.push_back(ev.id);
+        }
       }
 
       ReleaseSRWLockExclusive(&g_connectedDevicesLock);
       ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+
+      for (const auto &label : absorbedLabels) {
+        Wh_Log(L"Absorbing post-cycle reconnect for \"%s\".", label.c_str());
+      }
+
+      std::vector<std::wstring> newCandidateIds;
+      newCandidateIds.reserve(orderedCandidates.size());
+      for (const auto &id : orderedCandidates) {
+        if (candidateSet.erase(id) > 0) {
+          newCandidateIds.push_back(id);
+        }
+      }
 
       if (newCandidateIds.empty()) {
         continue;
@@ -1164,6 +1279,8 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
 
       bool hasNewEligibleDevice = false;
       std::wstring triggerDeviceName;
+      std::vector<std::wstring> eligibleTriggerIds;
+      ULONGLONG checkTick = GetTickCount64();
 
       for (const auto &id : newCandidateIds) {
         std::wstring devName;
@@ -1171,17 +1288,22 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
         if (itLive != liveNamesById.end()) {
           devName = itLive->second;
         } else {
-          AcquireSRWLockShared(&g_pendingDevicesLock);
-          auto itCached = g_deviceNamesById.find(id);
-          if (itCached != g_deviceNamesById.end()) {
+          auto itCached = cachedNamesCopy.find(id);
+          if (itCached != cachedNamesCopy.end()) {
             devName = itCached->second;
           }
-          ReleaseSRWLockShared(&g_pendingDevicesLock);
+        }
+
+        if (IsSuppressedByRecentCycle(id, devName, checkTick)) {
+          Wh_Log(L"Absorbing post-cycle reconnect for \"%s\".",
+                 devName.empty() ? id.c_str() : devName.c_str());
+          continue;
         }
 
         bool matchedRule = false;
         std::wstring ruleName;
         if (ShouldDeviceInitiateToggle(devName, &matchedRule, &ruleName)) {
+          eligibleTriggerIds.push_back(id);
           if (!hasNewEligibleDevice) {
             hasNewEligibleDevice = true;
             triggerDeviceName = devName;
@@ -1211,7 +1333,7 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
                L"watcher (\"%s\"). Triggering cycle...",
                triggerDeviceName.empty() ? L"Unknown"
                                          : triggerDeviceName.c_str());
-        PerformBluetoothToggle(false, true);
+        PerformBluetoothToggle(false, true, eligibleTriggerIds);
       }
     } else {
       break;
