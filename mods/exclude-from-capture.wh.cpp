@@ -171,13 +171,6 @@ LRESULT CALLBACK ExcludedWindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
         return TRUE;
     }
 
-    // rehide taskbar icon whenever the window is shown
-    if ((uMsg == WM_SHOWWINDOW && wParam == TRUE) ||
-        (uMsg == WM_WINDOWPOSCHANGED && (((WINDOWPOS *)lParam)->flags & SWP_SHOWWINDOW)))
-    {
-        UpdateTaskbarIconIfNeeded(hWnd);
-    }
-
     // clear taskbar-hidden state when window is hidden
     if (uMsg == WM_WINDOWPOSCHANGED && (((WINDOWPOS *)lParam)->flags & SWP_HIDEWINDOW))
     {
@@ -227,8 +220,6 @@ VOID ExcludeFromCapture(HWND hWnd, bool aboutToShow = false)
 
     SetWindowDisplayAffinity_orig(hWnd, WDA_EXCLUDEFROMCAPTURE);
 
-    UpdateTaskbarIconIfNeeded(hWnd);
-
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, ExcludedWindowSubclassProc, 0))
     {
         Wh_Log(L"Failed to subclass: %p", hWnd);
@@ -241,6 +232,8 @@ VOID ExcludeFromCapture(HWND hWnd, bool aboutToShow = false)
         SetWindowDisplayAffinity_orig(hWnd, originalAffinity);
         return;
     }
+
+    UpdateTaskbarIconIfNeeded(hWnd);
 }
 
 // -----------------------------------------------------------------------------
@@ -362,9 +355,7 @@ BOOL WINAPI SetWindowDisplayAffinity_hook(HWND hWnd, DWORD dwAffinity)
             Wh_Log(L"App affinity request: HWND=%p requested=%lu previous=%lu", hWnd, dwAffinity,
                    it->second.originalAffinity);
 
-            if (dwAffinity != WDA_EXCLUDEFROMCAPTURE)
-                it->second.originalAffinity = dwAffinity;
-
+            it->second.originalAffinity = dwAffinity;
             dwAffinity = WDA_EXCLUDEFROMCAPTURE;
         }
     }
