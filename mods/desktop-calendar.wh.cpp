@@ -11,7 +11,7 @@
 // @github          https://github.com/SharkIT-sys
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -luser32 -lwinhttp -lshell32
+// @compilerOptions -lgdi32 -luser32 -lwinhttp -lshell32 -ladvapi32 -lcomctl32
 // ==/WindhawkMod==
 
 /*
@@ -104,13 +104,23 @@ Enable Lock to prevent clicks, wheel navigation and dragging; the unlock
 control stays available and the state is remembered after restarting.
 
 The sixth tab, Notes (after Year), opens a standalone, multiline local notebook. It is
-not an event editor. Text is stored in this mod's Windhawk local storage,
+not an event editor. Text is stored in a UTF-8 file named
+`notebook-<Windows-user-SID>.txt` inside this mod's storage directory (returned by
+`Wh_GetModStoragePath`), separately for each Windows account. This file backend
+is used on regular and portable installs, without registry/INI text-size limits.
+The file has a protected access-control list granting access only to the current
+user; saving fails if the file system cannot enforce it (for example FAT/exFAT).
+This is not encryption against administrators or backup software. A complete
+temporary file is flushed before replacing the previous notebook. Text is saved
 automatically after 500 ms without typing, when leaving Notes, on normal tool
 shutdown and on Windows session shutdown. Save and Ctrl+S save immediately.
 It is not sent to calendar or weather services. It survives restarting the
 same mod/Windows; deleting the mod's local data can delete the notes. Text is
-plain text, with a limit of 1,048,576 UTF-16 characters. A failed save keeps the
-unsaved text in memory, displays an error and retries. The notebook uses an
+plain text, with a limit of 1,048,576 UTF-16 units. A failed save keeps the
+unsaved text in memory, displays an error and retries. A read failure leaves the
+file unchanged and the editor read-only; Save retries the read. Notes from local
+test builds using the old shared `notebook.v1` value are not imported automatically
+or deleted. The notebook uses an
 opaque, focusable editor for typing; calendar views restore their saved opacity.
 Lock makes the editor read-only. Dates and event indicators remain visible
 inside thin, unfilled day-selection rings. Hover highlights clickable dates,
@@ -233,14 +243,24 @@ colors and sizes, both drawn by the actual widget renderer.
 ## Español
 
 Notas, la sexta pestaña tras Año, abre un bloc multilínea independiente de los
-eventos. Guarda texto en el almacenamiento local de este mod de Windhawk:
+eventos. Guarda un archivo UTF-8 `notebook-<SID-del-usuario-Windows>.txt` en el
+directorio local del mod que devuelve `Wh_GetModStoragePath`, separado por cuenta.
+Funciona igual en instalaciones normales y portátiles, sin los límites de texto
+del registro o de INI. Una lista de permisos protegida concede acceso solo al
+usuario actual; si el sistema de archivos no puede aplicarla (p. ej. FAT/exFAT),
+el guardado falla. No cifra el archivo frente a administradores o copias de
+seguridad. Primero escribe y vacía un temporal completo y después sustituye el
+archivo anterior. Guarda
 automáticamente tras 500 ms sin escribir, al salir de Notas, al cerrar normalmente
 el mod y al cerrar la sesión de Windows. Guardar y Ctrl+S guardan de inmediato.
 Las notas no se envían a las suscripciones ni al servicio del tiempo y se
 conservan al reiniciar el mismo mod o Windows. Borrar los datos locales del
 mod puede eliminarlas. El texto es plano y admite hasta 1.048.576 unidades
 UTF-16. Si falla el guardado, se conserva en memoria, se muestra el error y
-se reintenta. El editor usa un fondo opaco y recibe el foco para escribir;
+se reintenta. Si falla la lectura, el archivo queda intacto y el editor en modo
+lectura; Guardar reintenta la lectura. No importa ni borra automáticamente el
+antiguo valor compartido `notebook.v1` de versiones locales de prueba.
+El editor usa un fondo opaco y recibe el foco para escribir;
 las vistas del calendario recuperan su opacidad guardada. Bloqueo deja el
 bloc en modo lectura. La selección de día utiliza aros finos sin relleno,
 sin ocultar los indicadores; las filas, fechas y controles pulsables reaccionan
@@ -349,14 +369,25 @@ sus coordenadas para detener todas las consultas posteriores.
 ## Français
 
 Notes, le sixième onglet après Année, ouvre un bloc-notes multiligne indépendant
-des événements. Le texte reste dans le stockage local de ce mod Windhawk :
+des événements. Le texte est conservé dans un fichier UTF-8
+`notebook-<SID-utilisateur-Windows>.txt`, dans le dossier du mod renvoyé par
+`Wh_GetModStoragePath`, séparément pour chaque compte Windows. Les installations
+normales et portables utilisent ce fichier, sans les limites du registre/INI.
+Une liste de contrôle d’accès protégée ne donne accès qu’à l’utilisateur actuel ;
+si le système de fichiers ne peut pas l’appliquer (p. ex. FAT/exFAT), l’enregistrement
+échoue. Ce n’est pas un chiffrement contre les administrateurs ou les sauvegardes.
+Un fichier temporaire complet est écrit et vidé avant de remplacer le précédent.
+Le texte est conservé par
 enregistrement après 500 ms sans saisie, en quittant Notes, à la fermeture
 normale du mod et de la session Windows. Enregistrer et Ctrl+S enregistrent
 immédiatement. Aucun texte n’est envoyé aux services de calendrier ou de météo.
 Les notes survivent au redémarrage du même mod et de Windows ; supprimer les
 données locales du mod peut les effacer. Le texte brut est limité à 1 048 576
 unités UTF-16. En cas d’échec, le texte reste en mémoire, une erreur est affichée
-et une nouvelle tentative est effectuée. L’éditeur utilise un fond opaque et
+et une nouvelle tentative est effectuée. Un échec de lecture laisse le fichier
+intact et l’éditeur non modifiable ; Enregistrer relance la lecture. L’ancienne
+valeur partagée `notebook.v1` des versions locales de test n’est ni importée ni
+supprimée automatiquement. L’éditeur utilise un fond opaque et
 reçoit le focus ; les vues du calendrier retrouvent leur opacité enregistrée.
 Verrou rend le texte non modifiable. Des cercles fins sans remplissage marquent
 les jours ; les dates, lignes d’agenda et commandes réagissent au survol.
@@ -876,6 +907,9 @@ puis désactiver la météo ou effacer une coordonnée.
 #include <windowsx.h>
 #include <winhttp.h>
 #include <shellapi.h>
+#include <sddl.h>
+#include <aclapi.h>
+#include <commctrl.h>
 #include <algorithm>
 #include <atomic>
 #include <array>
@@ -1018,7 +1052,6 @@ constexpr UINT_PTR RefreshAnimationTimerId = 2;
 constexpr UINT_PTR NotesSaveTimerId = 3;
 constexpr int NotesFooterHeight = 40;
 constexpr int NotesCharacterLimit = 1024 * 1024;
-constexpr PCWSTR NotesStorageKey = L"notebook.v1";
 constexpr UINT RefreshAnimationInterval = 80;
 constexpr unsigned RefreshAnimationFrames = 24;
 constexpr size_t MaxEvents = 25000;
@@ -2459,11 +2492,10 @@ struct View {
     bool weatherHovered = false;
     std::optional<RECT> hovered;
     HWND notesEditor = nullptr;
-    WNDPROC notesEditProc = nullptr;
     HFONT notesFont = nullptr;
     HBRUSH notesBrush = nullptr;
     std::wstring notes;
-    bool notesLoaded = false, notesDirty = false, notesSaveFailed = false;
+    bool notesLoaded = false, notesDirty = false, notesSaveFailed = false, notesLoadFailed = false;
     bool settingNotes = false;
     bool notesSurface = false, notesLimitReached = false;
     unsigned refreshFrame = 0;
@@ -2528,50 +2560,180 @@ RECT NotesEditorBounds(const View& view) {
         view.width - Margin - 10, view.height - Margin - NotesFooterHeight - 12};
 }
 
+// Storage values use registry/INI backends with different text/size limits.
+// Keep the notebook in an independent UTF-8 file, never in those values.
+std::wstring NotesUserSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return {};
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    std::vector<BYTE> buffer(size);
+    PWSTR sid = nullptr;
+    if (size && GetTokenInformation(token, TokenUser, buffer.data(), size, &size))
+        ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &sid);
+    CloseHandle(token);
+    if (!sid) return {};
+    std::wstring result(sid);
+    LocalFree(sid);
+    return result;
+}
+
+std::wstring NotesPathForUser(std::wstring folder, const std::wstring& sid) {
+    if (folder.empty() || sid.empty()) return {};
+    if (folder.back() != L'\\') folder += L'\\';
+    return folder + L"notebook-" + sid + L".txt";
+}
+
+std::wstring NotesPath() {
+    std::wstring folder(32768, L'\0');
+    const auto length = Wh_GetModStoragePath(folder.data(), folder.size());
+    if (!length || length >= folder.size()) return {};
+    folder.resize(length);
+    return NotesPathForUser(std::move(folder), NotesUserSid());
+}
+
+bool NotesFileHasPrivateDacl(HANDLE file) {
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    PACL acl = nullptr;
+    if (GetSecurityInfo(file, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &acl, nullptr, &descriptor) != ERROR_SUCCESS) return false;
+    SECURITY_DESCRIPTOR_CONTROL control{};
+    DWORD revision = 0;
+    PSID user = nullptr;
+    void* entry = nullptr;
+    const auto sid = NotesUserSid();
+    const bool ok = !sid.empty() && ConvertStringSidToSidW(sid.c_str(), &user) &&
+        GetSecurityDescriptorControl(descriptor, &control, &revision) && (control & SE_DACL_PROTECTED) &&
+        acl && acl->AceCount == 1 && GetAce(acl, 0, &entry) &&
+        static_cast<ACE_HEADER*>(entry)->AceType == ACCESS_ALLOWED_ACE_TYPE &&
+        EqualSid(user, &static_cast<ACCESS_ALLOWED_ACE*>(entry)->SidStart) &&
+        (static_cast<ACCESS_ALLOWED_ACE*>(entry)->Mask & FILE_ALL_ACCESS) == FILE_ALL_ACCESS;
+    if (user) LocalFree(user);
+    LocalFree(descriptor);
+    return ok;
+}
+
+bool ReadNotesFile(const std::wstring& path, std::wstring& text) {
+    if (path.empty()) return false;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        if (GetLastError() != ERROR_FILE_NOT_FOUND) return false;
+        text.clear();
+        return true;
+    }
+    LARGE_INTEGER size{};
+    BY_HANDLE_FILE_INFORMATION info{};
+    bool ok = GetFileInformationByHandle(file, &info) &&
+        !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
+        GetFileSizeEx(file, &size) && size.QuadPart >= 0 && size.QuadPart <= 4LL * NotesCharacterLimit + 3;
+    std::string bytes(ok ? size_t(size.QuadPart) : 0, '\0');
+    DWORD read = 0;
+    if (ok && !bytes.empty()) ok = ReadFile(file, bytes.data(), DWORD(bytes.size()), &read, nullptr) && read == bytes.size();
+    CloseHandle(file);
+    if (!ok) return false;
+    if (bytes.starts_with("\xEF\xBB\xBF")) bytes.erase(0, 3);
+    if (bytes.find('\0') != std::string::npos) return false;
+    const int count = bytes.empty() ? 0 : MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), int(bytes.size()), nullptr, 0);
+    if ((!bytes.empty() && !count) || count > NotesCharacterLimit) return false;
+    std::wstring decoded(size_t(count), L'\0');
+    if (count && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), int(bytes.size()), decoded.data(), count) != count) return false;
+    text = std::move(decoded);
+    return true;
+}
+
+bool WriteNotesFile(const std::wstring& path, const std::wstring& text) {
+    if (path.empty() || text.size() > NotesCharacterLimit || text.find(L'\0') != std::wstring::npos) return false;
+    const int count = text.empty() ? 0 : WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), int(text.size()), nullptr, 0, nullptr, nullptr);
+    if (!text.empty() && !count) return false;
+    std::string bytes(size_t(count), '\0');
+    if (count && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), int(text.size()), bytes.data(), count, nullptr, nullptr) != count) return false;
+    const auto sid = NotesUserSid();
+    if (sid.empty()) return false;
+    // Protected DACL: no inherited permissions for other ordinary accounts.
+    // This is access control, not encryption against administrators/backups.
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    const auto dacl = L"D:P(A;;FA;;;" + sid + L")";
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(dacl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) return false;
+    SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+    static std::atomic<unsigned long> sequence{0};
+    const auto temporary = path + L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+        std::to_wstring(GetTickCount64()) + L"-" + std::to_wstring(++sequence);
+    HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, &security, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    LocalFree(descriptor);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    // Fail closed on file systems which cannot enforce the requested ACL.
+    bool ok = NotesFileHasPrivateDacl(file);
+    if (ok && !bytes.empty()) ok = WriteFile(file, bytes.data(), DWORD(bytes.size()), &written, nullptr) && written == bytes.size();
+    if (ok) ok = FlushFileBuffers(file) != FALSE;
+    if (!CloseHandle(file)) ok = false;
+    // Never truncate the previous file: replace it only after a complete flush.
+    if (ok) ok = MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+    if (!ok) DeleteFileW(temporary.c_str());
+    return ok;
+}
+
 void LoadNotes(View& view) {
     if (view.notesLoaded) return;
-    // Windhawk's mod-local storage survives closing the tool and restarting
-    // Windows. It is independent of subscriptions, settings and event imports.
-    std::wstring buffer(NotesCharacterLimit + 1, L'\0');
-    const auto length = Wh_GetStringValue(NotesStorageKey, buffer.data(), buffer.size());
-    buffer.resize(std::min(length, size_t(NotesCharacterLimit)));
-    view.notes = std::move(buffer);
+    std::wstring text;
+    view.notesLoadFailed = !ReadNotesFile(NotesPath(), text);
+    if (view.notesLoadFailed) return; // Never replace an unreadable notebook with an empty one.
+    view.notes = std::move(text);
     view.notesLoaded = true;
+    view.notesDirty = view.notesSaveFailed = false;
+    if (view.notesEditor) {
+        view.settingNotes = true;
+        SetWindowTextW(view.notesEditor, view.notes.c_str());
+        view.settingNotes = false;
+        SendMessageW(view.notesEditor, EM_SETREADONLY, view.interactionLocked, 0);
+    }
 }
 
 bool SaveNotes(HWND window, View& view) {
-    KillTimer(window, NotesSaveTimerId);
+    if (window) KillTimer(window, NotesSaveTimerId);
+    if (view.notesLoadFailed) {
+        LoadNotes(view); // Manual Save retries a failed load without overwriting it.
+        if (window) InvalidateRect(window, nullptr, FALSE);
+        return !view.notesLoadFailed;
+    }
     if (!view.notesDirty) return !view.notesSaveFailed;
-    const bool saved = Wh_SetStringValue(NotesStorageKey, view.notes.c_str()) != FALSE;
+    bool captured = true;
+    if (view.notesEditor) {
+        const int length = GetWindowTextLengthW(view.notesEditor);
+        std::wstring text(size_t(length) + 1, L'\0');
+        captured = length <= NotesCharacterLimit && GetWindowTextW(view.notesEditor, text.data(), length + 1) == length;
+        if (captured) { text.resize(size_t(length)); view.notes = std::move(text); }
+    }
+    const bool saved = captured && WriteNotesFile(NotesPath(), view.notes);
     view.notesSaveFailed = !saved;
     if (saved) view.notesDirty = false;
-    else SetTimer(window, NotesSaveTimerId, 5000, nullptr);
+    else if (window) SetTimer(window, NotesSaveTimerId, 5000, nullptr);
     if (window) InvalidateRect(window, nullptr, FALSE);
     return saved;
 }
 
 void ReadNotesEditor(HWND window, View& view) {
-    if (!view.notesEditor || view.settingNotes) return;
-    const int length = GetWindowTextLengthW(view.notesEditor);
-    std::wstring text(size_t(length) + 1, L'\0');
-    text.resize(GetWindowTextW(view.notesEditor, text.data(), length + 1));
-    if (text == view.notes) return;
-    view.notes = std::move(text);
+    if (!view.notesEditor || view.settingNotes || view.notesLoadFailed) return;
+    // EN_CHANGE only schedules a save. Copy the full text once at save time.
     view.notesDirty = true;
     view.notesLimitReached = false;
     if (!SetTimer(window, NotesSaveTimerId, 500, nullptr)) SaveNotes(window, view);
     InvalidateRect(window, nullptr, FALSE);
 }
 
-LRESULT CALLBACK NotesEditProc(HWND editor, UINT message, WPARAM wParam, LPARAM lParam) {
-    auto* view = reinterpret_cast<View*>(GetWindowLongPtrW(editor, GWLP_USERDATA));
+LRESULT CALLBACK NotesEditProc(HWND editor, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    auto* view = reinterpret_cast<View*>(data);
     if (message == WM_CHAR && (wParam == 1 || wParam == 19) && (GetKeyState(VK_CONTROL) & 0x8000)) return 0;
     if (view && message == WM_KEYDOWN && (GetKeyState(VK_CONTROL) & 0x8000)) {
         if (wParam == 'A') { SendMessageW(editor, EM_SETSEL, 0, -1); return 0; }
         if (wParam == 'S') { SaveNotes(GetParent(editor), *view); return 0; }
     }
-    return view && view->notesEditProc ? CallWindowProcW(view->notesEditProc, editor, message, wParam, lParam)
-                                      : DefWindowProcW(editor, message, wParam, lParam);
+    if (message == WM_DESTROY && view) SaveNotes(GetParent(editor), *view);
+    if (message == WM_NCDESTROY) {
+        if (view) view->notesEditor = nullptr;
+        RemoveWindowSubclass(editor, NotesEditProc, id);
+    }
+    return DefSubclassProc(editor, message, wParam, lParam);
 }
 
 void SyncNotesEditor(HWND window, View& view) {
@@ -2611,13 +2773,15 @@ void SyncNotesEditor(HWND window, View& view) {
             0, 0, 1, 1, window, nullptr, reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(window, GWLP_HINSTANCE)), nullptr);
         if (view.notesEditor) {
             SendMessageW(view.notesEditor, EM_SETLIMITTEXT, NotesCharacterLimit, 0);
-            SetWindowLongPtrW(view.notesEditor, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&view));
-            view.notesEditProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(view.notesEditor, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(NotesEditProc)));
+            if (!SetWindowSubclass(view.notesEditor, NotesEditProc, 1, reinterpret_cast<DWORD_PTR>(&view))) {
+                DestroyWindow(view.notesEditor);
+                view.notesEditor = nullptr;
+            }
         }
         view.settingNotes = false;
     }
     if (view.notesEditor) {
-        SendMessageW(view.notesEditor, EM_SETREADONLY, view.interactionLocked, 0);
+        SendMessageW(view.notesEditor, EM_SETREADONLY, view.interactionLocked || view.notesLoadFailed, 0);
         const auto bounds = NotesEditorBounds(view);
         SetWindowPos(view.notesEditor, nullptr, view.Scale(bounds.left), view.Scale(bounds.top),
             view.Scale(std::max(1L, bounds.right - bounds.left)), view.Scale(std::max(1L, bounds.bottom - bounds.top)),
@@ -3402,12 +3566,13 @@ void Paint(HWND window, View& view) {
         hoverFill(save, background);
         toolbarLabel(UiText(L"Save", L"Guardar", L"Enregistrer"), save, accent, small);
         const auto status = view.notesSurface && !view.notesEditor ? UiText(L"Editor unavailable", L"Editor no disponible", L"Éditeur indisponible") :
+            view.notesLoadFailed ? UiText(L"Load failed · retry Save", L"Error al leer · Guardar", L"Lecture échouée · réessayer") :
             view.notesSaveFailed ? UiText(L"Save failed · retry", L"Error al guardar", L"Échec d’enregistrement") :
             view.notesLimitReached ? UiText(L"Text limit reached", L"Límite de texto", L"Limite de texte") :
             view.notesDirty ? UiText(L"Saving…", L"Guardando…", L"Enregistrement…") :
             view.interactionLocked ? UiText(L"Locked", L"Bloqueado", L"Verrouillé") : UiText(L"Saved locally", L"Guardado local", L"Enregistré localement");
         label(status, Margin + 8, save.top, save.left - Margin - 16, 28,
-            view.notesSaveFailed ? holidayColor : muted, tiny);
+            view.notesSaveFailed || view.notesLoadFailed ? holidayColor : muted, tiny);
     } else {
     struct AgendaRow { int minute; std::wstring title, source; COLORREF color; bool holiday; Event event{}; };
     struct CalendarDay {
