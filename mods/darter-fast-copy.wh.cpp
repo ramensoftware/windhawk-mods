@@ -59,7 +59,8 @@ as before:
   cloud placeholder that is not on the disk, an access-denied folder) is
   handed to Windows' own copy at the end, with its usual messages and
   administrator prompt.
-- Turning the mod off while a copy runs lets that copy finish first.
+- Turning the mod off or updating it waits for running file operations to
+  finish.
 
 ## Differences from Windows' copy
 
@@ -68,6 +69,8 @@ as before:
   copy window closes. The "Undo with Ctrl+Z" setting turns this off.
 - A copy of more than 100 separately selected files and folders gets no Undo
   entry (a folder counts as one). Ctrl+Z then undoes the operation before it.
+- If Explorer ends while the entry is being recorded, items can be left with a
+  `.~dfc-undo` name; the mod renames them back the next time it loads.
 - Folder attributes and times are copied too, after the files.
 
 ## Source
@@ -723,7 +726,7 @@ bool DarterCanDo(const Job& job) {
 }
 
 DWORD DarterEngine(Shared* sh, const Job& job, const std::wstring& tmp,
-                   uint64_t* added) {
+                   uint64_t* added, bool* made) {
     int readers = std::clamp(sh->plan.readers, 1, 8);
     DWORD flags = FILE_FLAG_SEQUENTIAL_SCAN |
                   (sh->plan.cachedRead ? 0 : FILE_FLAG_NO_BUFFERING);
@@ -742,11 +745,12 @@ DWORD DarterEngine(Shared* sh, const Job& job, const std::wstring& tmp,
     if (!err) {
         Handle out(CreateFileW(Verbatim(tmp).c_str(), GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               nullptr, CREATE_ALWAYS, FILE_FLAG_NO_BUFFERING,
+                               nullptr, CREATE_NEW, FILE_FLAG_NO_BUFFERING,
                                nullptr));
         if (!out.Ok()) {
             err = GetLastError();
         } else {
+            *made = true;
             // Reserve the whole size up front (best effort).
             FILE_ALLOCATION_INFO alloc = {};
             alloc.AllocationSize.QuadPart = (LONGLONG)job.size;
@@ -804,9 +808,12 @@ DWORD CopyLarge(Shared* sh, const Job& job) {
     Showing showing(sh, job);  // not while it waits for its turn
     std::wstring tmp = Join(ParentOf(job.dst), L"." + FileNameOf(job.dst) + L".darter-tmp");
     uint64_t added = 0;
-    DWORD err = ERROR_NOT_SUPPORTED;
-    if (sh->plan.darter && DarterCanDo(job)) {
-        err = DarterEngine(sh, job, tmp, &added);
+    // A file that already has the temp name is someone's data, or what an
+    // interrupted copy left: never written over. Windows' copy takes this one.
+    DWORD err = Exists(tmp) ? ERROR_FILE_EXISTS : ERROR_NOT_SUPPORTED;
+    if (err == ERROR_NOT_SUPPORTED && sh->plan.darter && DarterCanDo(job)) {
+        bool made = false;
+        err = DarterEngine(sh, job, tmp, &added, &made);
         if (!err) {
             if (MoveFileExW(Verbatim(tmp).c_str(), Verbatim(job.dst).c_str(), 0))
                 sh->largeDarter++;
@@ -816,14 +823,17 @@ DWORD CopyLarge(Shared* sh, const Job& job) {
         if (err) {
             sh->bytesDone -= added;
             added = 0;
-            SetFileAttributesW(Verbatim(tmp).c_str(), FILE_ATTRIBUTE_NORMAL);
-            DeleteFileW(Verbatim(tmp).c_str());
+            if (made) {
+                SetFileAttributesW(Verbatim(tmp).c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(Verbatim(tmp).c_str());
+            }
         }
     }
     if (err && !sh->stop && err != ERROR_ALREADY_EXISTS && err != ERROR_FILE_EXISTS) {
         // Something Darter's engine cannot do here: the system engine.
         SysProgress p{sh, 0};
-        DWORD flags = sh->plan.cachedRead ? 0 : COPY_FILE_NO_BUFFERING;
+        DWORD flags = COPY_FILE_FAIL_IF_EXISTS |
+                      (sh->plan.cachedRead ? 0 : COPY_FILE_NO_BUFFERING);
         if (CopyFileExW(Verbatim(job.src).c_str(), Verbatim(tmp).c_str(), OnSysProgress,
                         &p, (LPBOOL)&sh->cancelFlag, flags) &&
             MoveFileExW(Verbatim(tmp).c_str(), Verbatim(job.dst).c_str(), 0)) {
@@ -833,8 +843,10 @@ DWORD CopyLarge(Shared* sh, const Job& job) {
         } else {
             err = GetLastError();
             sh->bytesDone -= p.added;
-            SetFileAttributesW(Verbatim(tmp).c_str(), FILE_ATTRIBUTE_NORMAL);
-            DeleteFileW(Verbatim(tmp).c_str());
+            if (err != ERROR_FILE_EXISTS) {  // otherwise it is not ours
+                SetFileAttributesW(Verbatim(tmp).c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(Verbatim(tmp).c_str());
+            }
         }
     }
     if (!err && added < job.size) sh->bytesDone += job.size - added;
@@ -1200,6 +1212,126 @@ void FinishDirs(Shared* sh) {
     if (sh) ApplyDirTimes(sh);
 }
 
+// --- Undo journal ------------------------------------------------------------
+//
+// While an Undo entry is recorded (RecordUndo below) copied items carry a
+// temporary name. The pairs are written to a journal first, so that a recording
+// that was cut short (Explorer ended, a rename back failed) is put right the
+// next time the mod loads.
+
+// Renames without replacing. Waits a little for a scanner to let go of a file.
+bool RenameWait(const std::wstring& from, const std::wstring& to, ULONGLONG deadline) {
+    for (;;) {
+        if (MoveFileExW(Verbatim(from).c_str(), Verbatim(to).c_str(), 0)) return true;
+        DWORD err = GetLastError();
+        if ((err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION) ||
+            GetTickCount64() >= deadline)
+            return false;
+        Sleep(50);
+    }
+}
+
+// Deletes a stand-in: an empty folder, or a file of 0 bytes. Anything else stays.
+void RemoveStandIn(const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExW(Verbatim(path).c_str(), GetFileExInfoStandard, &d)) return;
+    if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+        RemoveDirectoryW(Verbatim(path).c_str());
+    else if (!d.nFileSizeHigh && !d.nFileSizeLow)
+        DeleteFileW(Verbatim(path).c_str());
+}
+
+struct Swap {
+    std::wstring real, aside;
+};
+
+// One "aside<TAB>real" line per item. The handle stays open without sharing
+// while the renaming runs, so another Explorer process leaves the journal alone.
+HANDLE WriteUndoJournal(const std::wstring& path, const std::vector<Swap>& swaps) {
+    std::wstring text;
+    for (const Swap& w : swaps) text += w.aside + L'\t' + w.real + L'\n';
+    HANDLE h = CreateFileW(Verbatim(path).c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return h;
+    DWORD size = (DWORD)(text.size() * sizeof(wchar_t)), put = 0;
+    if (!WriteFile(h, text.data(), size, &put, nullptr) || put != size || !FlushFileBuffers(h)) {
+        CloseHandle(h);
+        DeleteFileW(Verbatim(path).c_str());
+        return INVALID_HANDLE_VALUE;
+    }
+    return h;
+}
+
+// Gives one item its name back, if it still has the temporary one. Only a
+// stand-in is removed to make room; anything else under the name stays.
+bool RestoreSwap(const Swap& w) {
+    if (GetFileAttributesW(Verbatim(w.aside).c_str()) == INVALID_FILE_ATTRIBUTES)
+        // Gone: nothing to do. A drive that is not there now: try again later.
+        return GetLastError() == ERROR_FILE_NOT_FOUND;
+    RemoveStandIn(w.real);
+    return RenameWait(w.aside, w.real, GetTickCount64() + 500);
+}
+
+std::vector<std::wstring> Children(const std::wstring& dir) {
+    std::vector<std::wstring> out;
+    WIN32_FIND_DATAW f;
+    HANDLE find = FindFirstFileW(Verbatim(Join(dir, L"*")).c_str(), &f);
+    if (find == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (wcscmp(f.cFileName, L".") && wcscmp(f.cFileName, L".."))
+            out.push_back(Join(dir, f.cFileName));
+    } while (FindNextFileW(find, &f));
+    FindClose(find);
+    return out;
+}
+
+// Finishes one scratch folder left by a recording: <root>\journal and the
+// stand-ins in <root>\<i>\.
+void RecoverScratch(const std::wstring& root) {
+    const std::wstring journal = Join(root, L"journal");
+    bool restored = true;
+    HANDLE h = CreateFileW(Verbatim(journal).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0,
+                           nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        // In use: the recording is running in another Explorer process.
+        if (GetLastError() != ERROR_FILE_NOT_FOUND) return;
+    } else {
+        LARGE_INTEGER size = {};
+        std::wstring text;
+        DWORD got = 0;
+        if (GetFileSizeEx(h, &size) && size.QuadPart < (16 << 20)) {
+            text.resize((size_t)size.QuadPart / sizeof(wchar_t));
+            if (!ReadFile(h, text.data(), (DWORD)(text.size() * sizeof(wchar_t)), &got, nullptr))
+                got = 0;
+            text.resize(got / sizeof(wchar_t));
+        }
+        // A line cut off by a crash has no end: no rename had happened then.
+        for (size_t at = 0, end; (end = text.find(L'\n', at)) != std::wstring::npos;
+             at = end + 1) {
+            size_t tab = text.find(L'\t', at);
+            if (tab == std::wstring::npos || tab >= end) continue;
+            Swap w{text.substr(tab + 1, end - tab - 1), text.substr(at, tab - at)};
+            if (!RestoreSwap(w)) restored = false;
+        }
+        CloseHandle(h);
+    }
+    for (const std::wstring& sub : Children(root)) {
+        if (sub == journal) continue;
+        for (const std::wstring& item : Children(sub)) RemoveStandIn(item);
+        RemoveDirectoryW(Verbatim(sub).c_str());
+    }
+    if (restored) {
+        DeleteFileW(Verbatim(journal).c_str());
+        RemoveDirectoryW(Verbatim(root).c_str());
+    }
+}
+
+// `storage` is the mod's storage folder.
+void RecoverUndo(const std::wstring& storage) {
+    for (const std::wstring& root : Children(storage))
+        if (FileNameOf(root).compare(0, 5, L"undo-") == 0) RecoverScratch(root);
+}
+
 }  // namespace darter
 
 #ifndef DARTER_HARNESS
@@ -1284,7 +1416,13 @@ std::unordered_map<IFileOperation*, OpState> g_ops;
 std::atomic<size_t> g_opCount{0};
 Settings g_settings;
 std::atomic<bool> g_unloading{false};
-std::atomic<int> g_active{0};
+// Calls of Perform_Hook that have not returned, the ones left to Windows too:
+// the mod is not unloaded under them.
+std::atomic<int> g_inHook{0};
+struct InHook {
+    InHook() { g_inHook++; }
+    ~InHook() { g_inHook--; }
+};
 thread_local bool t_bypass = false;
 
 OpState& StateLocked(IFileOperation* op) {
@@ -1552,6 +1690,14 @@ HRESULT STDMETHODCALLTYPE CopyItems_Hook(IFileOperation* op, IUnknown* items, IS
 const wchar_t* Check(std::vector<TopItem>& items, const Settings& s) {
     if (items.empty()) return L"nothing queued";
     bool worthIt = items.size() >= 2;
+    // The volume is asked about once per folder: with thousands of selected
+    // files these queries took seconds before the copy window could show.
+    std::map<std::wstring, VolumeClass> volumes;
+    auto volumeOf = [&](const std::wstring& path, const std::wstring& folder) {
+        auto it = volumes.find(folder);
+        if (it == volumes.end()) it = volumes.emplace(folder, ClassifyVolume(path)).first;
+        return it->second;
+    };
     for (TopItem& t : items) {
         if (t.name.empty() || t.name.find_first_of(L"\\/:") != std::wstring::npos)
             return L"unusual name";
@@ -1569,18 +1715,25 @@ const wchar_t* Check(std::vector<TopItem>& items, const Settings& s) {
             uint64_t size = ((uint64_t)t.data.nFileSizeHigh << 32) | t.data.nFileSizeLow;
             if (size >= kLargeLimit && s.darterLarge) worthIt = true;
         }
-        for (const std::wstring* p : {&t.src, &t.destFolder}) {
-            VolumeClass c = ClassifyVolume(*p);
+        for (VolumeClass c : {volumeOf(t.src, ParentOf(t.src)),
+                              volumeOf(t.destFolder, t.destFolder)}) {
             if (c == VolumeClass::Other) return L"not a plain local volume";
             if (c == VolumeClass::Network && !s.network) return L"network share";
         }
     }
     // Two items with the same target name: Windows decides.
-    for (size_t i = 0; i < items.size(); i++)
-        for (size_t j = i + 1; j < items.size(); j++)
-            if (CompareStringOrdinal(items[i].Dst().c_str(), -1, items[j].Dst().c_str(), -1,
-                                     TRUE) == CSTR_EQUAL)
-                return L"two items with one name";
+    std::vector<std::wstring> targets;
+    targets.reserve(items.size());
+    for (const TopItem& t : items) targets.push_back(t.Dst());
+    auto order = [](const std::wstring& a, const std::wstring& b) {
+        return CompareStringOrdinal(a.c_str(), -1, b.c_str(), -1, TRUE);
+    };
+    std::sort(targets.begin(), targets.end(),
+              [&](const std::wstring& a, const std::wstring& b) {
+                  return order(a, b) == CSTR_LESS_THAN;
+              });
+    for (size_t i = 1; i < targets.size(); i++)
+        if (order(targets[i - 1], targets[i]) == CSTR_EQUAL) return L"two items with one name";
     if (!worthIt) return L"single small file";
     return nullptr;
 }
@@ -1752,27 +1905,7 @@ IShellItem* ItemFor(const std::wstring& path) {
 // Nothing is overwritten: the renames stay in the same folder and never replace,
 // and only an empty stand-in is ever removed.
 
-// Renames without replacing. Waits a little for a scanner to let go of a file.
-bool RenameWait(const std::wstring& from, const std::wstring& to, ULONGLONG deadline) {
-    for (;;) {
-        if (MoveFileExW(Verbatim(from).c_str(), Verbatim(to).c_str(), 0)) return true;
-        DWORD err = GetLastError();
-        if ((err != ERROR_ACCESS_DENIED && err != ERROR_SHARING_VIOLATION) ||
-            GetTickCount64() >= deadline)
-            return false;
-        Sleep(50);
-    }
-}
-
-// Deletes a stand-in: an empty folder, or a file of 0 bytes. Anything else stays.
-void RemoveStandIn(const std::wstring& path) {
-    WIN32_FILE_ATTRIBUTE_DATA d;
-    if (!GetFileAttributesExW(Verbatim(path).c_str(), GetFileExInfoStandard, &d)) return;
-    if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-        RemoveDirectoryW(Verbatim(path).c_str());
-    else if (!d.nFileSizeHigh && !d.nFileSizeLow)
-        DeleteFileW(Verbatim(path).c_str());
-}
+constexpr wchar_t kAsideSuffix[] = L".~dfc-undo";
 
 // Copies of more items than this get no entry: recording one renames every item
 // and takes roughly 15 to 50 ms for each.
@@ -1784,49 +1917,77 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
     const DWORD undo = flags & (FOF_ALLOWUNDO | FOFX_ADDUNDORECORD);
     if (!undo || items.empty()) return;
 
-    wchar_t temp[MAX_PATH + 1] = {};
-    if (!GetTempPathW(MAX_PATH, temp)) return;
-    const std::wstring root = Join(temp, L"dfc-undo-" + std::to_wstring(GetCurrentProcessId()) +
-                                             L"-" + std::to_wstring(GetTickCount64()));
-    if (!CreateDirectoryW(Verbatim(root).c_str(), nullptr)) return;
+    wchar_t storage[MAX_PATH] = {};
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) {
+        Wh_Log(L"No undo entry: no storage folder");
+        return;
+    }
+    SHCreateDirectoryExW(nullptr, storage, nullptr);
+    const std::wstring root = Join(storage, L"undo-" + std::to_wstring(GetCurrentProcessId()) +
+                                                L"-" + std::to_wstring(GetTickCount64()));
+    if (!CreateDirectoryW(Verbatim(root).c_str(), nullptr)) {
+        Wh_Log(L"No undo entry: cannot create %s: %u", root.c_str(), GetLastError());
+        return;
+    }
+
+    // What gets renamed, decided and written down before anything is.
+    std::vector<size_t> which;
+    std::vector<Swap> plan;
+    for (size_t i = 0; i < items.size(); i++) {
+        const TopItem& t = items[i];
+        Swap w{t.Dst(), Join(t.destFolder, t.name.substr(0, 200) + kAsideSuffix)};
+        // A name already in use is somebody else's: that item is left alone.
+        bool taken = Exists(w.aside);
+        for (const Swap& other : plan)
+            if (CompareStringOrdinal(other.aside.c_str(), -1, w.aside.c_str(), -1, TRUE) ==
+                CSTR_EQUAL)
+                taken = true;
+        if (taken) continue;
+        which.push_back(i);
+        plan.push_back(w);
+    }
+    const std::wstring journalPath = Join(root, L"journal");
+    HANDLE journal = WriteUndoJournal(journalPath, plan);
 
     IFileOperation* op = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
-        struct Swapped {
-            std::wstring real, aside, holder;
-        };
-        std::vector<Swapped> swapped;
+    bool allBack = true;
+    if (journal != INVALID_HANDLE_VALUE &&
+        SUCCEEDED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&op)))) {
+        std::vector<Swap> swapped;
         t_bypass = true;
         if (owner) op->SetOwnerWindow(owner);
         op->SetOperationFlags(undo | FOF_SILENT | FOF_NOERRORUI | FOF_NOCONFIRMMKDIR);
         const ULONGLONG deadline = GetTickCount64() + 3000;
-        for (size_t i = 0; i < items.size(); i++) {
-            const TopItem& t = items[i];
-            const std::wstring sub = Join(root, std::to_wstring(i));
-            Swapped s;
-            s.real = t.Dst();
-            s.aside = Join(t.destFolder, t.name.substr(0, 200) + L".~dfc-undo");
-            s.holder = Join(sub, t.name);
+        auto back = [&](const Swap& w) {
+            if (RenameWait(w.aside, w.real, GetTickCount64() + 10000)) return;
+            Wh_Log(L"Could not rename %s back: %u", w.aside.c_str(), GetLastError());
+            notes.push_back(L"Could not rename back: " + w.aside);
+            allBack = false;  // the journal stays, for the next load
+        };
+        for (size_t k = 0; k < plan.size(); k++) {
+            const TopItem& t = items[which[k]];
+            const Swap& w = plan[k];
+            const std::wstring sub = Join(root, std::to_wstring(which[k]));
+            const std::wstring holder = Join(sub, t.name);
             if (!CreateDirectoryW(Verbatim(sub).c_str(), nullptr)) continue;
             bool made = false;
             if (t.IsDir()) {
-                made = CreateDirectoryW(Verbatim(s.holder).c_str(), nullptr) != FALSE;
+                made = CreateDirectoryW(Verbatim(holder).c_str(), nullptr) != FALSE;
             } else {
-                HANDLE h = CreateFileW(Verbatim(s.holder).c_str(), GENERIC_WRITE, 0, nullptr,
+                HANDLE h = CreateFileW(Verbatim(holder).c_str(), GENERIC_WRITE, 0, nullptr,
                                        CREATE_NEW, 0, nullptr);
                 made = h != INVALID_HANDLE_VALUE;
                 if (made) CloseHandle(h);
             }
-            IShellItem* item = made ? ItemFor(s.holder) : nullptr;
+            IShellItem* item = made ? ItemFor(holder) : nullptr;
             IShellItem* dest = made ? ItemFor(t.destFolder) : nullptr;
-            if (item && dest && RenameWait(s.real, s.aside, deadline)) {
-                if (SUCCEEDED(op->CopyItem(item, dest, nullptr, nullptr))) {
-                    swapped.push_back(s);
-                } else if (!RenameWait(s.aside, s.real, GetTickCount64() + 10000)) {
-                    notes.push_back(L"Could not rename back: " + s.aside);
-                }
+            if (item && dest && RenameWait(w.real, w.aside, deadline)) {
+                if (SUCCEEDED(op->CopyItem(item, dest, nullptr, nullptr)))
+                    swapped.push_back(w);
+                else
+                    back(w);
             } else {
-                Wh_Log(L"No undo entry for %s: %u", s.real.c_str(), GetLastError());
+                Wh_Log(L"No undo entry for %s: %u", w.real.c_str(), GetLastError());
             }
             if (item) item->Release();
             if (dest) dest->Release();
@@ -1835,12 +1996,9 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
             HRESULT hr = op->PerformOperations();
             if (FAILED(hr)) Wh_Log(L"Undo entry: 0x%08X", (unsigned)hr);
         }
-        for (const Swapped& s : swapped) {
-            RemoveStandIn(s.real);
-            if (!RenameWait(s.aside, s.real, GetTickCount64() + 10000)) {
-                Wh_Log(L"Could not rename %s back: %u", s.aside.c_str(), GetLastError());
-                notes.push_back(L"Could not rename back: " + s.aside);
-            }
+        for (const Swap& w : swapped) {
+            RemoveStandIn(w.real);
+            back(w);
         }
         op->Release();
         t_bypass = false;
@@ -1851,10 +2009,15 @@ void RecordUndo(const std::vector<TopItem>& items, HWND owner, DWORD flags,
         RemoveStandIn(Join(sub, items[i].name));
         RemoveDirectoryW(Verbatim(sub).c_str());
     }
-    RemoveDirectoryW(Verbatim(root).c_str());
+    if (journal != INVALID_HANDLE_VALUE) CloseHandle(journal);
+    if (allBack) {
+        DeleteFileW(Verbatim(journalPath).c_str());
+        RemoveDirectoryW(Verbatim(root).c_str());
+    }
 }
 
 HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
+    InHook inHook;  // the first local, so destroyed last
     OpState state;
     bool have = false;
     {
@@ -1892,7 +2055,6 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
         return g_Perform(op);
     }
 
-    g_active++;
     Wh_Log(L"Darter copies %d item(s) to %s", (int)state.items.size(),
            state.items.front().destFolder.c_str());
 
@@ -1980,7 +2142,6 @@ HRESULT STDMETHODCALLTYPE Perform_Hook(IFileOperation* op) {
            r.workers, r.largeDarter, r.largeSystem, r.retried, (int)r.fallback.size(),
            (int)r.cancelled);
     if (!(state.flags & FOF_NOERRORUI)) ShowProblems(state.owner, r, lost);
-    g_active--;
     return result;
 }
 
@@ -2025,6 +2186,10 @@ void LoadSettings() {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    // First: what an interrupted undo recording left behind.
+    wchar_t storage[MAX_PATH] = {};
+    if (Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) darter::RecoverUndo(storage);
+
     LoadSettings();
 
     Targets t;
@@ -2091,8 +2256,8 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    // A copy that is running finishes first; its threads live in this module.
-    while (g_active > 0) Sleep(100);
+    // A running file operation finishes first: it returns into this module.
+    while (g_inHook > 0) Sleep(100);
     SrwGuard g(&g_lock);
     for (auto& p : g_ops) ReleaseSinks(p.second);
     g_ops.clear();
