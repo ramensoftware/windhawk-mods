@@ -2,7 +2,7 @@
 // @id              center-all-windows
 // @name            Center Window Menu Item
 // @description     Adds "Center" to title-bar and taskbar menus, a hotkey, and optional auto-centering
-// @version         1.8.3
+// @version         1.8.4
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         GPL-3.0-only
@@ -33,6 +33,10 @@ like Settings.
 Auto-center does what Center New Windows and Window Centralizer do: turn on
 only one of them.
 
+Windows sends AltGr as Ctrl+Alt, so the Ctrl+Alt+C hotkey also catches AltGr+C.
+If AltGr+C types a character on your keyboard layout (ć on Polish, & on Czech
+or Hungarian), choose another hotkey in the settings or leave it empty.
+
 The first taskbar menu after the mod is turned on (or after Windows restarts
 the process that shows the menus) has no Center row; the next ones have it.
 
@@ -47,7 +51,7 @@ Windows 11 taskbar.
 /*
 - hotkey: Ctrl+Alt+C
   $name: Hotkey
-  $description: Centers the window in front. A letter, digit or F1-F24 with any of Ctrl, Alt, Shift, Win (Ctrl+Alt+C), or an F-key alone except F12 (F9). A key used alone does nothing else while the mod is on. Empty for none
+  $description: Centers the window in front. A letter or digit with Ctrl, Alt or Win, plus Shift if you like (Ctrl+Alt+C). F1-F24 alone or with any of them (F9), but not F12 alone. The key does nothing else while the mod is on, and Ctrl+Alt also catches AltGr. Empty for none
 - taskbar: true
   $name: Taskbar menu item
 - autoCenter: false
@@ -540,9 +544,9 @@ HANDLE g_hostThread;
 void RunAutoCenter();
 void UpdateAutoCenter();
 
-// "Ctrl+Alt+C" -> modifiers and key. False if it can't be read. A key
-// without modifiers must be an F-key: a lone letter or digit would be taken
-// from every app, and F12 is kept by Windows for the debugger.
+// "Ctrl+Alt+C" -> modifiers and key. False if it can't be read. A letter or
+// digit needs Ctrl, Alt or Win: alone or with Shift it would be taken from
+// typing in every app. F12 alone is kept by Windows for the debugger.
 bool ParseHotkey(PCWSTR text, UINT* mods, UINT* vk) {
     *mods = 0;
     *vk = 0;
@@ -588,10 +592,11 @@ bool ParseHotkey(PCWSTR text, UINT* mods, UINT* vk) {
     if (*vk == 0) {
         return false;
     }
-    if (*mods == 0) {
-        return *vk >= VK_F1 && *vk <= VK_F24 && *vk != VK_F12;
+    bool fKey = *vk >= VK_F1 && *vk <= VK_F24;
+    if (!fKey) {
+        return (*mods & (MOD_CONTROL | MOD_ALT | MOD_WIN)) != 0;
     }
-    return true;
+    return *mods != 0 || *vk != VK_F12;
 }
 
 // A taken hotkey is tried again, less often each time (it may be held only
