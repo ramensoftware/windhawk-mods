@@ -2,7 +2,7 @@
 // @id              explorer-smart-tabs
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
-// @version         1.1.0
+// @version         1.2.0
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -43,6 +43,9 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
 - captureDesktop: true
   $name: Capture desktop double-clicks
   $description: Intercept double-clicks on folders on the desktop and open them as tabs.
+- doubleClickEmptyToGoUp: false
+  $name: Double-click empty space to go up
+  $description: Navigate up one folder level when double-clicking empty space inside File Explorer.
 - includeVirtualFolders: true
   $name: Include virtual shell folders
   $description: "Handle virtual folders such as This PC (shell: and ::{CLSID} paths) as tabs."
@@ -84,6 +87,7 @@ struct ModSettings {
     std::wstring targetWindow = L"first";
     bool focusWindow = true;
     bool captureDesktop = true;
+    bool doubleClickEmptyToGoUp = false;
     bool includeVirtualFolders = true;
     std::vector<std::wstring> excludedPaths;
     int pollIntervalMs = 10;
@@ -199,6 +203,7 @@ static void LoadSettings() {
 
     s.focusWindow = Wh_GetIntSetting(L"focusWindow") != 0;
     s.captureDesktop = Wh_GetIntSetting(L"captureDesktop") != 0;
+    s.doubleClickEmptyToGoUp = Wh_GetIntSetting(L"doubleClickEmptyToGoUp") != 0;
     s.includeVirtualFolders = Wh_GetIntSetting(L"includeVirtualFolders") != 0;
 
     for (int i = 0; ; i++) {
@@ -655,7 +660,105 @@ static bool SwitchToExistingTab(IShellWindows* pShellWindows, IUIAutomation* pUi
     return switched;
 }
 
-static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
+static IWebBrowser2* FindBrowserForClick(IShellWindows* pShellWindows, HWND clickedRootHwnd, HWND clickedHwnd) {
+    if (!pShellWindows || !clickedRootHwnd || !clickedHwnd) return NULL;
+    long count = 0;
+    if (FAILED(pShellWindows->get_Count(&count))) return NULL;
+
+    for (long i = 0; i < count; i++) {
+        VARIANT idx;
+        VariantInit(&idx);
+        idx.vt = VT_I4;
+        idx.lVal = i;
+        IDispatch* pDisp = NULL;
+        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
+            IWebBrowser2* pBrowser = NULL;
+            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
+                SHANDLE_PTR hwnd = 0;
+                if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == clickedRootHwnd) {
+                    HWND tabKey = GetUniqueTabKey(pBrowser, clickedRootHwnd);
+                    if (tabKey && (tabKey == clickedHwnd || IsChild(tabKey, clickedHwnd))) {
+                        pDisp->Release();
+                        return pBrowser;
+                    }
+                }
+                pBrowser->Release();
+            }
+            pDisp->Release();
+        }
+    }
+    return NULL;
+}
+
+static void NavigateUpOneLevel(IWebBrowser2* pBrowser, bool enableLogging) {
+    if (!pBrowser) return;
+
+    std::wstring currentNorm = NormalizePath(GetSelfPathFromWebBrowser(pBrowser));
+    if (currentNorm.empty()) {
+        if (enableLogging) {
+            Wh_Log(L"Cannot go up: current folder path is empty (e.g. Home).");
+        }
+        return;
+    }
+
+    IDispatch* pDocDisp = NULL;
+    if (FAILED(pBrowser->get_Document(&pDocDisp)) || !pDocDisp) return;
+
+    IShellFolderViewDual* pFolderView = NULL;
+    HRESULT hr = pDocDisp->QueryInterface(IID_IShellFolderViewDual, (void**)&pFolderView);
+    pDocDisp->Release();
+    if (FAILED(hr) || !pFolderView) return;
+
+    Folder* pFolder = NULL;
+    hr = pFolderView->get_Folder(&pFolder);
+    pFolderView->Release();
+    if (FAILED(hr) || !pFolder) return;
+
+    Folder* pParent = NULL;
+    hr = pFolder->get_ParentFolder(&pParent);
+    pFolder->Release();
+    if (FAILED(hr) || !pParent) return;
+
+    Folder2* pParent2 = NULL;
+    hr = pParent->QueryInterface(IID_Folder2, (void**)&pParent2);
+    pParent->Release();
+    if (FAILED(hr) || !pParent2) return;
+
+    FolderItem* pSelf = NULL;
+    std::wstring parentPath;
+    if (SUCCEEDED(pParent2->get_Self(&pSelf)) && pSelf) {
+        BSTR pathBstr = NULL;
+        if (SUCCEEDED(pSelf->get_Path(&pathBstr)) && pathBstr) {
+            parentPath = BstrToWstring(pathBstr);
+            SysFreeString(pathBstr);
+        }
+        pSelf->Release();
+    }
+    pParent2->Release();
+
+    std::wstring parentNorm = NormalizePath(parentPath);
+    if (parentPath.empty() || parentNorm == currentNorm) {
+        if (enableLogging) {
+            Wh_Log(L"Cannot go up further from: %s", currentNorm.c_str());
+        }
+        return;
+    }
+
+    std::wstring navTarget = ConvertToNavigableTarget(parentPath);
+    if (enableLogging) {
+        Wh_Log(L"Navigating up to parent folder: %s", navTarget.c_str());
+    }
+
+    VARIANT vUrl, vEmpty;
+    VariantInit(&vUrl);
+    VariantInit(&vEmpty);
+    vUrl.vt = VT_BSTR;
+    vUrl.bstrVal = SysAllocString(navTarget.c_str());
+    pBrowser->Navigate2(&vUrl, &vEmpty, &vEmpty, &vEmpty, &vEmpty);
+    VariantClear(&vUrl);
+}
+
+static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, bool isDesktopClick) {
     ModSettings settings = GetSettings();
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
@@ -663,9 +766,25 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
     IUIAutomation* pUia = NULL;
 
     if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, NULL, CLSCTX_ALL, IID_IShellWindows, (void**)&pShellWindows)) && pShellWindows) {
-        std::wstring rawTargetPath = GetSelectedPathForSource(pShellWindows, clickedRootHwnd, isDesktopClick);
+        IWebBrowser2* pClickedBrowser = NULL;
+        std::wstring rawTargetPath;
 
-        if (!rawTargetPath.empty()) {
+        if (!isDesktopClick) {
+            pClickedBrowser = FindBrowserForClick(pShellWindows, clickedRootHwnd, clickedHwnd);
+            if (pClickedBrowser) {
+                rawTargetPath = GetSelectedPathFromWebBrowser(pClickedBrowser);
+            } else {
+                rawTargetPath = GetSelectedPathForSource(pShellWindows, clickedRootHwnd, false);
+            }
+        } else {
+            rawTargetPath = GetSelectedPathForSource(pShellWindows, clickedRootHwnd, true);
+        }
+
+        if (rawTargetPath.empty()) {
+            if (!isDesktopClick && settings.doubleClickEmptyToGoUp && pClickedBrowser) {
+                NavigateUpOneLevel(pClickedBrowser, settings.enableLogging);
+            }
+        } else {
             if (settings.enableLogging) {
                 Wh_Log(L"Double-click target: %s (desktop=%d)", rawTargetPath.c_str(), isDesktopClick ? 1 : 0);
             }
@@ -831,6 +950,9 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                 }
             }
         }
+        if (pClickedBrowser) {
+            pClickedBrowser->Release();
+        }
         pShellWindows->Release();
     }
 
@@ -862,7 +984,7 @@ static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
                         return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
                     }
                     g_isHandling.store(true);
-                    std::thread(ProcessDoubleClick, rootHwnd, isDesktopClick).detach();
+                    std::thread(ProcessDoubleClick, rootHwnd, hwnd, isDesktopClick).detach();
                     return 1;
                 }
             }
