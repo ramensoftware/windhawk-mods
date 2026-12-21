@@ -5,9 +5,8 @@
 // @version         1.0.0
 // @author          JunkiCraft
 // @github          https://github.com/JunkiCraft
-// @include         explorer.exe
-// @architecture    amd64
-// @compilerOptions -mcx16 -ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lole32 -loleaut32 -lshell32 -lshcore -luuid -lruntimeobject -lwbemuuid -ldxva2 -ladvapi32 -lgdi32 -luser32 -lpowrprof -lmfplat -lmfreadwrite -lmf -lmfuuid -ld3d11 -ldxgi -liphlpapi -lpdh -lwtsapi32 -lwinmm -lshlwapi -limm32 -lcrypt32 -lmsimg32 -loleacc -lcomctl32 -lwinhttp -lntdll -lpsapi -lxmllite
+// @include         windhawk.exe
+// @compilerOptions -ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lole32 -loleaut32 -lshell32 -lshcore -luuid -lruntimeobject -lwbemuuid -ldxva2 -ladvapi32 -lgdi32 -luser32 -lpowrprof -lmfplat -lmfreadwrite -lmf -lmfuuid -ld3d11 -ldxgi -liphlpapi -lpdh -lwtsapi32 -lwinmm -lshlwapi -limm32 -lcrypt32 -lmsimg32 -loleacc -lcomctl32 -lwinhttp -lntdll -lpsapi -lxmllite
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -17,9 +16,9 @@
 
 Control music, start a focus session, or set a file aside without leaving the window you're working in. JunkiNotch sits at the top of your screen and expands into eight pages when you need them.
 
-**Windows 11 · Intel/AMD x64 · English and Vietnamese**
+**Windows 11 · English and Vietnamese**
 
-Runs in Explorer. This build does not support ARM64 or 32-bit Windows.
+Runs in a dedicated Windhawk tool process. Disable other notch overlays if their controls overlap.
 
 ![Music, Pomodoro, Water and Shelf with sample data](https://raw.githubusercontent.com/JunkiCraft/JunkiNotch/main/docs/junki-preview.png)
 
@@ -27,7 +26,7 @@ Runs in Explorer. This build does not support ARM64 or 32-bit Windows.
 
 1. **Enable JunkiNotch** in Windhawk. If you tested a local build, disable it first. Back up any data you want to keep before switching mod IDs.
 2. **Open the notch** with `Ctrl+Alt+I`. Hover over the dots to reveal the dock. Click an icon or scroll over the panel to switch pages.
-3. **Make it yours** with `Ctrl+Alt+S` or the gear icon. Choose your monitor under **Display**, then try **Classic** or **Floating** under **Appearance**.
+3. **Make it yours** with the gear icon. Choose your monitor under **Display**, then try **Classic** or **Floating** under **Appearance**.
 
 ## Explore the dock
 
@@ -53,19 +52,27 @@ For local lyrics, place a matching `.lrc` or `.elrc` file in `%USERPROFILE%\Musi
 | Default | Action |
 | --- | --- |
 | `Ctrl+Alt+I` | Toggle JunkiNotch |
-| `Ctrl+Alt+S` | Open Settings |
+| Unassigned | Open Settings or Ask (two separate bindings) |
 | `Ctrl+Alt+C` | Open Control Center |
 | `Ctrl+Alt+T` | Select a screen region for Smart OCR |
+
+Assign or clear individual bindings in Windhawk under **Global Shortcuts**. If you type with AltGr, clear conflicting Ctrl+Alt combinations.
 
 Smart OCR recognizes text locally and replaces the clipboard contents with the result. If another app owns the shortcut, check **Settings → Shelf → Smart OCR** for the active binding.
 
 ## Optional connections and privacy
 
-- **Lyrics** start in local mode. Online lookup can send the track title, artist, album, and duration to LRCLIB and, if enabled, Better Lyrics.
-- **Weather** sends your chosen city or coordinates to Open-Meteo. **Google Calendar** reads the private iCal feed you configure. Keep its URL private.
-- **Ask and Translate** use your Gemini API key to send requests to Google when you use these tools.
-- **Clipboard** history capture is off by default. **Webcam Mirror** requires manual activation.
-- **Windows notifications** from other apps require the separate [JunkiNotch Notifications bridge](https://github.com/JunkiCraft/JunkiNotch#readme) and Windows permission. Built-in reminders work without it. Hide notification previews before sharing your screen.
+- **Lyrics** start local. Select local-only in `lyrics.source` and turn off online lookup in the player to stop requests. Online mode sends track, artist, album and duration to LRCLIB and, with `lyrics.betterLyrics`, Better Lyrics. Better Lyrics can proxy QQ Music and Kugou searches.
+- **Weather** sends a city search to Open-Meteo geocoding and coordinates to its forecast service every 10–60 minutes according to `weather.interval`. Clear the city or disable `weather.enabled` to stop updates.
+- **Google Calendar** uses your private Google iCal URL at the configured refresh interval (at least five minutes). Disable `calendar.enabled` to stop synchronization.
+- **Assistant** sends submitted Ask and Translate text and your API key to Google Gemini. Currency conversions send currency codes to Frankfurter. Disable `workspace.assistantEnabled` to turn both off.
+- **Credentials** stay in your Windows Credential Manager under `JunkiNotch/GoogleCalendar` and `JunkiNotch/Gemini`. This keeps secrets out of shared Windhawk settings. They survive disabling or removing the mod. Clear the fields before removal or delete these entries under Windows Credentials.
+- **Local data** including tasks, notes, Shelf paths and optionally saved clipboard history uses a separate folder per Windows user in mod storage. Earlier shared data is not imported. Clipboard capture defaults to off. Webcam Mirror requires manual activation. System audio loopback requires `media.realAudioVisualizer`.
+- **Windows notifications** require the optional [catalog build of the notification bridge](https://github.com/JunkiCraft/JunkiNotch#readme) and Windows permission. Only new notifications are forwarded locally. Disconnect the bridge to stop. Built-in reminders work independently.
+
+## How JunkiNotch differs
+
+Dynamic Island for Windows, Mac Island & Dock and media-only islands also offer top-edge controls. JunkiNotch combines an eight-page dock with linked focus sessions, hydration reminders, daily tasks, prayer times and Today. These share navigation, reminders and widget actions. Keeping this workflow in one tool lets users choose it without adding a second interface or optional online services to an existing island.
 
 ## Troubleshooting
 
@@ -157,8 +164,6 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
     $name: Top offset (DIP, 0-40; Pill min 8)
   $name: Geometry
 - animation:
-  - reducedMotion: false
-    $name: Reduced motion (also respects Windows reduced-motion setting)
   - crossfadeMs: 140
     $name: Activity crossfade duration (ms, 60-300)
   $name: Animation & Motion
@@ -173,9 +178,8 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
     $description: "Tokens: media, timer, shelf, clipboard, launcher, windows, audio, bluetooth, network, history, profiles, sysmon, webcam, calendar, downloads, companion."
   $name: Interaction & Control Center
 - navigation:
-  - enabled: true
-    $name: Enable vertical activity scroll / Bật cuộn dọc giữa các hoạt động
-    $description: Off restores v3.8.3 click navigation. Wheel outside the JunkiNotch is never captured.
+  - enabled: false
+    $name: Enable vertical activity navigation outside the page dock
   - compactScroll: true
     $name: Scroll switches compact activities / Cuộn đổi hoạt động khi thu gọn
   - expandedScroll: true
@@ -262,18 +266,20 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
   - textLabEnabled: false
     $name: Text Lab
   - assistantEnabled: false
-    $name: Local command assistant / Trợ lý lệnh cục bộ
+    $name: Assistant including online Gemini and Frankfurter / Trợ lý gồm Gemini và Frankfurter trực tuyến
   - companionReactions: true
     $name: Companion reactions inside workspace cards
   $name: JunkiNotch Workspace
 - weather:
   - enabled: true
     $name: Weather Hub
-    $description: Requests only after a city is set. Uses the Open-Meteo geocoding and forecast APIs. No API key. Location is only the city string you type.
+    $description: Requests only after a city is set. Uses the Open-Meteo geocoding and forecast APIs. No API key. City searches send the city name. Forecasts send the selected coordinates.
   - city: ""
     $name: City name / Tên thành phố
   - useCelsius: true
     $name: Celsius (off = Fahrenheit)
+  - interval: 10
+    $name: Forecast refresh interval in minutes (10–60)
   $name: Weather
 - widgets:
   - countEvent: 0
@@ -298,7 +304,9 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
   - clockLayout: "48 328 280 100"
     $name: Clock layout
   - weather: false
-    $name: Weather
+    - interval: 10
+    $name: Forecast refresh interval in minutes (10–60)
+  $name: Weather
   - weatherLayout: "48 444 280 100"
     $name: Weather layout
   - focus: false
@@ -531,6 +539,10 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
       - streaming: Presentation / Trình chiếu
   $name: Workspace Profiles
 - shortcuts:
+  - openSettings: ""
+    $name: Hotkey — Open Settings
+  - openAsk: ""
+    $name: Hotkey — Open Ask
   - smartOcr: "Ctrl+Alt+T"
     $name: Smart OCR (select a screen region)
   - enabled: true
@@ -685,6 +697,8 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
 #include <winsock2.h>
 #pragma clang diagnostic pop
 #include <windows.h>
+#include <sddl.h>
+#include <deque>
 #include <imm.h>
 #include <wincrypt.h>
 #include <set>
@@ -869,7 +883,6 @@ namespace winrt::impl {
 constexpr wchar_t kOverlayClassName[] = L"JunkiNotchOverlayClass";
 constexpr wchar_t kInputClassName[] = L"JunkiNotchInputClass";
 constexpr wchar_t kHostUnderlayClassName[] = L"JunkiNotchHostBackdropClass";
-constexpr wchar_t kMutexName[] = L"Local\\JunkiNotch_Windhawk_v1";
 
 // Explicit Direct2D 1.1 Effect CLSIDs (verified against d2d1effects.h)
 constexpr GUID kClsidD2D1Border       = {0x2a2d49c0, 0x4acf, 0x43c7, {0x8c, 0x6a, 0x7c, 0x4a, 0x27, 0x87, 0x4d, 0x27}};
@@ -1371,7 +1384,7 @@ static const UiStrings& GetStrings(UiLang lang) {
 }
 
 // ============================================================================
-// Settings & Shared Data Structures (v3.1.0 + v3.0 Backward-Compatible Migration)
+// Settings and shared data structures
 // ============================================================================
 
 enum class JunkiNotchStyle { Notch = 0, Pill = 1 };
@@ -1602,6 +1615,7 @@ struct ModSettings {
     std::wstring hkOpenMedia;
     std::wstring hkOpenFileShelf;
     std::wstring hkOpenClipboard;
+    std::wstring hkSettings,hkAsk;
     std::wstring hkSmartOcr=L"Ctrl+Alt+T";
     std::wstring hkOpenTimer;
     std::wstring hkOpenLauncher;
@@ -1967,7 +1981,6 @@ struct ModRuntimeState {
 static std::mutex g_rtMutex;
 static std::shared_ptr<ModRuntimeState> g_rtState;
 static std::atomic<uint64_t> g_runtimeGen{0};
-static HANDLE g_instanceMutex = nullptr;
 static HANDLE g_stopEvent = nullptr;
 static HANDLE g_mediaCmdEvent = nullptr;
 static HANDLE g_hwCmdEvent = nullptr;
@@ -1992,13 +2005,26 @@ static void PostToRuntimeOverlay(const std::shared_ptr<ModRuntimeState>& rt, UIN
     }
 }
 
-static void ModModulePinAnchor() {}
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+static HINSTANCE ModInstance(){return reinterpret_cast<HINSTANCE>(&__ImageBase);}
+static bool underlayRegistered,regionRegistered,gearRegistered;
 
 struct SafeWorkerCtx {
+    LPTHREAD_START_ROUTINE entry=nullptr;
     std::shared_ptr<ModRuntimeState> rt;
-    HMODULE hModRef = nullptr;
     void* userData = nullptr;
 };
+
+// Include one-shot OCR, DXGI and city-search jobs even after their
+// initiating UI has released its handle.
+static std::atomic<unsigned> outstandingWorkers{0};
+static DWORD WINAPI RunCountedWorker(void* raw){
+    auto ctx=static_cast<SafeWorkerCtx*>(raw);
+    auto entry=ctx->entry;
+    DWORD result=entry(raw); // the entry point takes ownership of ctx
+    --outstandingWorkers;
+    return result;
+}
 
 static HANDLE SpawnSafeWorkerThread(
     LPTHREAD_START_ROUTINE proc, void* userData = nullptr,
@@ -2008,17 +2034,12 @@ static HANDLE SpawnSafeWorkerThread(
     if (!IsActiveRuntime(rt)) return nullptr;
     auto* ctx = new SafeWorkerCtx();
     ctx->rt = rt;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                            reinterpret_cast<LPCWSTR>(&ModModulePinAnchor), &ctx->hModRef) ||
-        !ctx->hModRef) {
-        Wh_Log(L"SpawnSafeWorkerThread aborted: failed to pin module reference.");
-        delete ctx;
-        return nullptr;
-    }
     ctx->userData = userData;
-    HANDLE h = CreateThread(nullptr, 0, proc, ctx, 0, nullptr);
+    ctx->entry=proc;
+    ++outstandingWorkers;
+    HANDLE h = CreateThread(nullptr, 0, RunCountedWorker, ctx, 0, nullptr);
     if (!h) {
-        FreeLibrary(ctx->hModRef);
+        --outstandingWorkers;
         delete ctx;
     }
     return h;
@@ -2094,21 +2115,60 @@ struct EndpointVolCmd { std::wstring id; int toggleMute = 0; float deltaVol = 0.
 static std::vector<EndpointVolCmd> g_pendingEpCmds;
 struct AppMixerCmd { std::wstring key; float setVol = -1.0f; int toggleMute = 0; };
 static std::vector<AppMixerCmd> g_pendingAppMixerCmds;
+static std::atomic<bool> hardwareVisible{false},networkDirty{true},powerDirty{true};
+static void WINAPI InterfaceChanged(void* ctx,PMIB_IPINTERFACE_ROW,MIB_NOTIFICATION_TYPE){
+    networkDirty.store(true);
+    SetEvent(static_cast<HANDLE>(ctx));
+}
 static std::atomic<bool> g_hwForceProbe{false};
 
 // Mod storage path helper (for opt-in local persistence only; never writes desktop/camera frames!)
 static std::atomic<bool> g_whModContextActive{false};
 
-static std::wstring GetModStorageFilePath(const wchar_t* filename) {
-    if (!g_whModContextActive.load(std::memory_order_acquire)) return L"";
+static std::wstring UserStorageRoot() {
     wchar_t dir[MAX_PATH]{};
     DWORD n = Wh_GetModStoragePath(dir, ARRAYSIZE(dir));
     if (n == 0 || n >= ARRAYSIZE(dir)) return L"";
-    CreateDirectoryW(dir, nullptr);
-    std::wstring p(dir);
-    if (!p.empty() && p.back() != L'\\') p.push_back(L'\\');
-    if (filename) p += filename;
-    return p;
+    HANDLE token=nullptr;
+    if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&token))return {};
+    alignas(TOKEN_USER) BYTE buf[sizeof(TOKEN_USER)+SECURITY_MAX_SID_SIZE]{};
+    DWORD size=0;
+    BOOL ok=GetTokenInformation(token,TokenUser,buf,sizeof(buf),&size);
+    CloseHandle(token);
+    LPWSTR raw=nullptr;
+    if(!ok||!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid,&raw))return {};
+    std::wstring sid(raw);
+    LocalFree(raw);
+    if(!CreateDirectoryW(dir,nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)return {};
+    std::wstring root(dir);
+    if(root.back()!=L'\\')root+=L'\\';
+    std::wstring path=root+sid;
+    // Protect inherited file ACLs too. Never fall back to shared storage.
+    std::wstring acl=L"O:"+sid+L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;"+sid+L")";
+    PSECURITY_DESCRIPTOR desc=nullptr;
+    if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(acl.c_str(),SDDL_REVISION_1,&desc,nullptr))return {};
+    SECURITY_ATTRIBUTES sa{sizeof(sa),desc,FALSE};
+    bool ready=CreateDirectoryW(path.c_str(),&sa)||GetLastError()==ERROR_ALREADY_EXISTS;
+    LocalFree(desc);
+    DWORD attrs=GetFileAttributesW(path.c_str());
+    if(!ready||attrs==INVALID_FILE_ATTRIBUTES||!(attrs&FILE_ATTRIBUTE_DIRECTORY)||(attrs&FILE_ATTRIBUTE_REPARSE_POINT))return {};
+    // Reject a pre-created folder belonging to another account.
+    DWORD needed=0;
+    GetFileSecurityW(path.c_str(),OWNER_SECURITY_INFORMATION,nullptr,0,&needed);
+    if(!needed)return {};
+    std::vector<BYTE> security(needed);
+    PSID owner=nullptr;
+    BOOL defaulted=FALSE;
+    if(!GetFileSecurityW(path.c_str(),OWNER_SECURITY_INFORMATION,security.data(),needed,&needed)||
+       !GetSecurityDescriptorOwner(security.data(),&owner,&defaulted)||!owner||
+       !EqualSid(owner,reinterpret_cast<TOKEN_USER*>(buf)->User.Sid))return {};
+    return path+L"\\";
+}
+static std::wstring GetModStorageFilePath(const wchar_t* filename) {
+    if(!g_whModContextActive.load(std::memory_order_acquire))return {};
+    static const auto root=UserStorageRoot();
+    if(root.empty())return {};
+    return root+(filename?filename:L"");
 }
 
 static uint64_t GetCurrentUtc100Ns() {
@@ -2309,7 +2369,6 @@ static bool WicBitmapToPbgra(IWICImagingFactory* wic, IWICBitmapSource* src, int
 static DWORD WINAPI ShelfWorkerThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : GetCurrentRuntimeState();
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE wakeEvt = rt ? rt->shelfWakeEvent : g_shelfWakeEvent;
     wctx.reset();
@@ -2491,7 +2550,6 @@ static DWORD WINAPI ShelfWorkerThreadProc(LPVOID param) {
         if (SUCCEEDED(comHr)) CoUninitialize();
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -2994,8 +3052,8 @@ static HttpFetchResult HttpGetHttpsUtf8Ex(
     std::string& outBody,DWORD& outStatus,std::atomic<uint64_t>* cancelSeq=nullptr,
     uint64_t mySeq=0,HttpsRequestOptions options={});
 
-static constexpr wchar_t kGoogleCalendarCredential[]=L"MacDynamicIsland/GoogleCalendar";
-static constexpr wchar_t kGeminiCredential[]=L"MacDynamicIsland/Gemini";
+static constexpr wchar_t kGoogleCalendarCredential[]=L"JunkiNotch/GoogleCalendar";
+static constexpr wchar_t kGeminiCredential[]=L"JunkiNotch/Gemini";
 static std::wstring ReadJunkiNotchCredential(const wchar_t* target) {
     PCREDENTIALW credential=nullptr;
     if(!CredReadW(target,CRED_TYPE_GENERIC,0,&credential))return {};
@@ -3287,7 +3345,6 @@ static bool ParseIcsCalendar(
 static DWORD WINAPI CalendarThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE wakeEvt = rt ? rt->calWakeEvent : g_calWakeEvent;
     wctx.reset();
@@ -3403,7 +3460,6 @@ static DWORD WINAPI CalendarThreadProc(LPVOID param) {
         }
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -3479,7 +3535,6 @@ static bool ReadCompanionJsonDownloads(std::vector<DownloadEntryItem>& out) {
 static DWORD WINAPI DownloadsThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE wakeEvt = rt ? rt->dlWakeEvent : g_dlWakeEvent;
     wctx.reset();
@@ -3743,7 +3798,6 @@ static DWORD WINAPI DownloadsThreadProc(LPVOID param) {
         if (SUCCEEDED(comHr)) CoUninitialize();
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -3849,7 +3903,7 @@ static CameraFrameData g_cameraFrame;
 static std::atomic<bool> g_cameraDesired{false};
 
 // ============================================================================
-// SettingsStore & Backward-Compatible v3.0 -> v3.1 Migration
+// Windhawk settings with per-user overrides
 // ============================================================================
 
 #include <map>
@@ -3906,95 +3960,41 @@ static void finish(){loading=false;if(dirty && valid && save(diff))dirty=false;}
 static bool ParseWeatherCoordinates(const std::wstring&,double&,double&);
 class SettingsStore {
 public:
-    static bool TryReadRegDword(HKEY hKey, const wchar_t* name, int& outVal) {
-        if (!hKey || !name) return false;
-        DWORD dw = 0, sz = sizeof(dw), type = 0;
-        if (RegQueryValueExW(hKey, name, nullptr, &type, reinterpret_cast<LPBYTE>(&dw), &sz) == ERROR_SUCCESS &&
-            (type == REG_DWORD || type == REG_QWORD)) {
-            outVal = static_cast<int>(dw);
-            return true;
-        }
-        return false;
+    // Catalog settings come from the public API. The gear menu also has
+    // user-only controls that have no corresponding Windhawk setting.
+    static std::wstring ReadStr(PCWSTR key){
+        PCWSTR raw=Wh_GetStringSetting(key);
+        std::wstring value=raw?raw:L"";
+        if(raw)Wh_FreeStringSetting(raw);
+        return StudioData::read(key,value);
     }
-
-    static bool TryReadRegStr(HKEY hKey, const wchar_t* name, std::wstring& outStr) {
-        if (!hKey || !name) return false;
-        DWORD sz = 0, type = 0;
-        if (RegQueryValueExW(hKey, name, nullptr, &type, nullptr, &sz) == ERROR_SUCCESS &&
-            type == REG_SZ && sz >= sizeof(wchar_t)) {
-            std::wstring buf(sz / sizeof(wchar_t), L'\0');
-            if (RegQueryValueExW(hKey, name, nullptr, &type, reinterpret_cast<LPBYTE>(buf.data()), &sz) == ERROR_SUCCESS) {
-                buf.resize(wcslen(buf.c_str()));
-                outStr = std::move(buf);
-                return true;
-            }
-        }
-        return false;
+    static int LocalInt(PCWSTR key,int initial){
+        auto v=StudioData::read(key,std::to_wstring(initial));
+        wchar_t* end=nullptr;
+        auto x=wcstoll(v.c_str(),&end,10);
+        return !v.empty()&&!*end&&x>=INT_MIN&&x<=INT_MAX?int(x):initial;
     }
-
-    static std::wstring BaseStrMig(HKEY hKey, const wchar_t* v31Key, const wchar_t* v30Key, const wchar_t* v31Def) {
-        PCWSTR v = Wh_GetStringSetting(v31Key);
-        if (v && v[0] != L'\0') {
-            std::wstring out(v);
-            Wh_FreeStringSetting(v);
-            return out;
-        }
-        if (v) Wh_FreeStringSetting(v);
-        std::wstring regVal;
-        if (TryReadRegStr(hKey, v31Key, regVal)) return regVal;
-        if (v30Key) {
-            PCWSTR v30 = Wh_GetStringSetting(v30Key);
-            if (v30 && v30[0] != L'\0') {
-                std::wstring out(v30);
-                Wh_FreeStringSetting(v30);
-                return out;
-            }
-            if (v30) Wh_FreeStringSetting(v30);
-            if (TryReadRegStr(hKey, v30Key, regVal)) return regVal;
-        }
-        return v31Def ? std::wstring(v31Def) : std::wstring();
+    static bool LocalBool(PCWSTR key,bool initial){
+        auto v=StudioData::read(key,initial?L"1":L"0");
+        return v==L"1"||(v!=L"0"&&initial);
     }
-
-    static bool BaseBoolMig(HKEY hKey, const wchar_t* v31Key, const wchar_t* v30Key, bool v31Def) {
-        int val = 0;
-        if (TryReadRegDword(hKey, v31Key, val)) return val != 0;
-        if (v30Key && TryReadRegDword(hKey, v30Key, val)) return val != 0;
-        return v31Def;
-    }
-
-    static int BaseIntMig(HKEY hKey, const wchar_t* v31Key, const wchar_t* v30Key, int v31Def) {
-        int val = 0;
-        if (TryReadRegDword(hKey, v31Key, val)) return val;
-        if (v30Key && TryReadRegDword(hKey, v30Key, val)) return val;
-        return v31Def;
-    }
-
-static std::wstring ReadStrMig(HKEY h,const wchar_t*k,const wchar_t*o,const wchar_t*d){return StudioData::read(k,BaseStrMig(h,k,o,d));}
-static int ReadIntMig(HKEY h,const wchar_t*k,const wchar_t*o,int d){
- int n=BaseIntMig(h,k,o,d);auto v=StudioData::read(k,std::to_wstring(n));wchar_t* e=nullptr;
- auto x=wcstoll(v.c_str(),&e,10);return !v.empty()&&!*e&&x>=INT_MIN&&x<=INT_MAX?int(x):n;
-}
-static bool ReadBoolMig(HKEY h,const wchar_t*k,const wchar_t*o,bool d){
- bool b=BaseBoolMig(h,k,o,d);auto v=StudioData::read(k,b?L"1":L"0");return v==L"1"||(v!=L"0"&&b);
-}
+    static int ReadInt(PCWSTR key){return LocalInt(key,Wh_GetIntSetting(key));}
+    static bool ReadBool(PCWSTR key){return LocalBool(key,Wh_GetIntSetting(key)!=0);}
     static ModSettings Load() {
         ModSettings s;
-        HKEY hKey = nullptr;
-        RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings",
-                      0, KEY_READ, &hKey);
-StudioData::begin();
- s.hoverWeather=ReadBoolMig(hKey,L"weather.hover",nullptr,true);
- s.hoverBattery=ReadBoolMig(hKey,L"island.battery",nullptr,true);
- s.blink=ReadBoolMig(hKey,L"eyes.blink",nullptr,true);
- s.bubble=ReadBoolMig(hKey,L"media.bubble",nullptr,true);
- s.artwork=ReadBoolMig(hKey,L"media.artwork",nullptr,true);
- s.refreshMins=ClampVal(ReadIntMig(hKey,L"weather.interval",nullptr,10),10,60);
- s.islandScale=ClampVal(ReadIntMig(hKey,L"island.scale",nullptr,100),80,140);
- s.motionStyle=ClampVal(ReadIntMig(hKey,L"motion.style",nullptr,0),0,2);
- s.favorites=ReadStrMig(hKey,L"navigation.favorites",nullptr,L"");
+        StudioData::begin();
+ s.hoverWeather=LocalBool(L"weather.hover",true);
+ s.hoverBattery=LocalBool(L"island.battery",true);
+ s.blink=LocalBool(L"eyes.blink",true);
+ s.bubble=LocalBool(L"media.bubble",true);
+ s.artwork=LocalBool(L"media.artwork",true);
+ s.refreshMins=ClampVal(ReadInt(L"weather.interval"),10,60);
+ s.islandScale=ClampVal(LocalInt(L"island.scale",100),80,140);
+ s.motionStyle=ClampVal(LocalInt(L"motion.style",0),0,2);
+ s.favorites=StudioData::read(L"navigation.favorites",L"");
 
         // --- General & Localization ---
-        std::wstring langStr = ReadStrMig(hKey, L"general.language", nullptr, L"auto");
+        std::wstring langStr = ReadStr(L"general.language");
         if (langStr == L"en") s.language = LanguageSetting::En;
         else if (langStr == L"vi") s.language = LanguageSetting::Vi;
         else s.language = LanguageSetting::Auto;
@@ -4003,55 +4003,54 @@ StudioData::begin();
         else if (s.language == LanguageSetting::Vi) s.resolvedLang = UiLang::Vi;
         else s.resolvedLang = (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_VIETNAMESE) ? UiLang::Vi : UiLang::En;
 
-        s.monitorIndex = ClampVal(ReadIntMig(hKey, L"general.monitorIndex", L"monitorIndex", 0), 0, 16);
-        s.confirmLock = ReadBoolMig(hKey, L"general.confirmLock", nullptr, false);
-        s.showToolbars = ReadBoolMig(hKey, L"general.showToolbars", nullptr, true);
+        s.monitorIndex = ClampVal(ReadInt(L"general.monitorIndex"), 0, 16);
+        s.confirmLock = ReadBool(L"general.confirmLock");
+        s.showToolbars = ReadBool(L"general.showToolbars");
 
         // --- Appearance ---
-        std::wstring styleStr = ReadStrMig(hKey, L"appearance.islandStyle", L"islandStyle", L"notch");
+        std::wstring styleStr = ReadStr(L"appearance.islandStyle");
         s.islandStyle = (styleStr == L"pill") ? JunkiNotchStyle::Pill : JunkiNotchStyle::Notch;
 
-        std::wstring appStr = ReadStrMig(hKey, L"appearance.themeAppearance", L"themeAppearance", L"dark");
+        std::wstring appStr = ReadStr(L"appearance.themeAppearance");
         if (appStr == L"light") s.themeAppearance = ThemeAppearance::Light;
         else if (appStr == L"auto") s.themeAppearance = ThemeAppearance::Auto;
         else s.themeAppearance = ThemeAppearance::Dark;
 
-        std::wstring idleStr = ReadStrMig(hKey, L"appearance.idleBehavior", L"idleBehavior", L"notch");
+        std::wstring idleStr = ReadStr(L"appearance.idleBehavior");
         if (idleStr == L"minimal") s.idleBehavior = IdleBehavior::Minimal;
         else if (idleStr == L"autohide") s.idleBehavior = IdleBehavior::Autohide;
         else s.idleBehavior = IdleBehavior::Notch;
 
-        std::wstring accStr = ReadStrMig(hKey, L"appearance.accentColor", L"accentColor", L"#0A84FF");
+        std::wstring accStr = ReadStr(L"appearance.accentColor");
         s.accentColor = ParseHexColor(accStr, s.accentColor);
 
         // --- Materials ---
-        std::wstring themeStr = ReadStrMig(hKey, L"materials.theme", L"theme", L"liquid_glass");
+        std::wstring themeStr = ReadStr(L"materials.theme");
         if (themeStr == L"solid") s.theme = JunkiNotchTheme::Solid;
         else if (themeStr == L"acrylic") s.theme = JunkiNotchTheme::Acrylic;
         else if (themeStr == L"mica") s.theme = JunkiNotchTheme::Mica;
         else s.theme = JunkiNotchTheme::LiquidGlass;
 
-        s.blurStrength = ClampVal(ReadIntMig(hKey, L"materials.blurStrength", L"blurStrength", 100), 40, 200);
-        s.appearanceTint = ClampVal(ReadIntMig(hKey,L"appearance.glassTint",nullptr,-1),-1,100);
-        s.appearanceGlass = ReadBoolMig(hKey,L"appearance.glass",nullptr,true);
-        s.appearancePageIcons = ReadBoolMig(hKey,L"appearance.pageIcons",nullptr,true);
-        s.appearanceMotionBlur = ReadBoolMig(hKey,L"appearance.motionBlur",nullptr,false);
-        s.liveBackdrop = ReadBoolMig(hKey, L"materials.liveBackdrop", L"liveBackdrop", true);
-        s.islandOpacity = ClampVal(ReadIntMig(hKey, L"materials.islandOpacity", L"islandOpacity", 100), 75, 100);
+        s.blurStrength = ClampVal(ReadInt(L"materials.blurStrength"), 40, 200);
+        s.appearanceTint = ClampVal(LocalInt(L"appearance.glassTint",-1),-1,100);
+        s.appearanceGlass = LocalBool(L"appearance.glass",true);
+        s.appearancePageIcons = LocalBool(L"appearance.pageIcons",true);
+        s.appearanceMotionBlur = LocalBool(L"appearance.motionBlur",false);
+        s.liveBackdrop = ReadBool(L"materials.liveBackdrop");
+        s.islandOpacity = ClampVal(ReadInt(L"materials.islandOpacity"), 75, 100);
 
         // --- Geometry ---
-        std::wstring szStr = ReadStrMig(hKey, L"geometry.sizingMode", nullptr, L"auto");
+        std::wstring szStr = ReadStr(L"geometry.sizingMode");
         s.sizingMode = (szStr == L"fixed") ? SizingMode::Fixed : SizingMode::Auto;
-        s.compactWidth = ClampVal(ReadIntMig(hKey, L"geometry.compactWidth", L"compactWidth", 204), 140, 340);
-        s.compactHeight = ClampVal(ReadIntMig(hKey, L"geometry.compactHeight", L"compactHeight", 34), 26, 48);
-        s.expandedWidth = ClampVal(ReadIntMig(hKey, L"geometry.expandedWidth", L"expandedWidth", 496), 420, 640);
-        s.expandedHeight = ClampVal(ReadIntMig(hKey, L"geometry.expandedHeight", L"expandedHeight", 202), 170, 260);
-        s.topOffset = ClampVal(ReadIntMig(hKey, L"geometry.topOffset", L"topOffset", 0), 0, 40);
+        s.compactWidth = ClampVal(ReadInt(L"geometry.compactWidth"), 140, 340);
+        s.compactHeight = ClampVal(ReadInt(L"geometry.compactHeight"), 26, 48);
+        s.expandedWidth = ClampVal(ReadInt(L"geometry.expandedWidth"), 420, 640);
+        s.expandedHeight = ClampVal(ReadInt(L"geometry.expandedHeight"), 170, 260);
+        s.topOffset = ClampVal(ReadInt(L"geometry.topOffset"), 0, 40);
 
         // --- Animation & Interaction ---
         {
-            bool legacyRm = ReadBoolMig(hKey, L"animation.reducedMotion", nullptr, false);
-            std::wstring rmStr = ReadStrMig(hKey, L"appearance.reducedMotion", nullptr, legacyRm ? L"on" : L"auto");
+            std::wstring rmStr = ReadStr(L"appearance.reducedMotion");
             if (rmStr == L"on") {
                 s.reducedMotionMode = ReducedMotionMode::On;
                 s.reducedMotion = true;
@@ -4063,110 +4062,108 @@ StudioData::begin();
                 s.reducedMotion = false;
             }
         }
-        s.crossfadeMs = ClampVal(ReadIntMig(hKey, L"animation.crossfadeMs", nullptr, 140), 60, 300);
+        s.crossfadeMs = ClampVal(ReadInt(L"animation.crossfadeMs"), 60, 300);
 
         // --- Living Eyes Companion (v3.7.0) ---
-        s.eyesEnabled = ReadBoolMig(hKey, L"eyes.enabled", nullptr, true);
-        s.eyesMouseTracking = ReadBoolMig(hKey, L"eyes.mouseTracking", nullptr, true);
-        s.eyesGazeSensitivity = ClampVal(ReadIntMig(hKey, L"eyes.gazeSensitivity", nullptr, 100), 20, 200);
-        s.eyesMusicReactive = ReadBoolMig(hKey, L"eyes.musicReactive", nullptr, true);
-        s.eyesActivityReactive = ReadBoolMig(hKey, L"eyes.activityReactive", nullptr, true);
-        s.eyesAnimIntensity = ClampVal(ReadIntMig(hKey, L"eyes.animationIntensity", nullptr, 100), 25, 150);
-        s.eyesIdleSleepSec = ClampVal(ReadIntMig(hKey, L"eyes.idleSleepSec", nullptr, 12), 0, 900);
+        s.eyesEnabled = ReadBool(L"eyes.enabled");
+        s.eyesMouseTracking = ReadBool(L"eyes.mouseTracking");
+        s.eyesGazeSensitivity = ClampVal(ReadInt(L"eyes.gazeSensitivity"), 20, 200);
+        s.eyesMusicReactive = ReadBool(L"eyes.musicReactive");
+        s.eyesActivityReactive = ReadBool(L"eyes.activityReactive");
+        s.eyesAnimIntensity = ClampVal(ReadInt(L"eyes.animationIntensity"), 25, 150);
+        s.eyesIdleSleepSec = ClampVal(ReadInt(L"eyes.idleSleepSec"), 0, 900);
 
         // --- Live Lyrics V4 ---
-        s.lyricsCompactEnabled = ReadBoolMig(hKey, L"lyrics.compactEnabled", nullptr, true);
-        s.lyricsBetter=ReadBoolMig(hKey,L"lyrics.betterLyrics",nullptr,false);
-        s.lyricsKaraokeHighlight = ReadBoolMig(hKey, L"lyrics.karaokeHighlight", nullptr, true);
-        s.lyricsOffsetMs = ClampVal(ReadIntMig(hKey, L"lyrics.offsetMs", nullptr, 0), -5000, 5000);
+        s.lyricsCompactEnabled = ReadBool(L"lyrics.compactEnabled");
+        s.lyricsBetter=ReadBool(L"lyrics.betterLyrics");
+        s.lyricsKaraokeHighlight = ReadBool(L"lyrics.karaokeHighlight");
+        s.lyricsOffsetMs = ClampVal(ReadInt(L"lyrics.offsetMs"), -5000, 5000);
         {
-            std::wstring ls = ReadStrMig(hKey, L"lyrics.source", nullptr, L"local");
+            std::wstring ls = ReadStr(L"lyrics.source");
             s.lyricsSource = (ls == L"lrclib_local" || ls == L"lrclib_and_local")
                 ? LyricsSourceMode::LrclibAndLocal : LyricsSourceMode::LocalOnly;
         }
-        s.lyricsLocalFolder = ReadStrMig(hKey, L"lyrics.localFolder", nullptr, L"");
-        s.lyricsCompactMaxWidth = ClampVal(ReadIntMig(hKey, L"lyrics.compactMaxWidth", nullptr, 1200), 280, 1600);
+        s.lyricsLocalFolder = ReadStr(L"lyrics.localFolder");
+        s.lyricsCompactMaxWidth = ClampVal(ReadInt(L"lyrics.compactMaxWidth"), 280, 1600);
         {
-            std::wstring lp = ReadStrMig(hKey, L"lyrics.compactPriority", nullptr, L"yield_critical");
+            std::wstring lp = ReadStr(L"lyrics.compactPriority");
             if (lp == L"auto") s.lyricsCompactPriority = CompactLyricsPriority::Auto;
             else if (lp == L"always_with_media") s.lyricsCompactPriority = CompactLyricsPriority::AlwaysWithMedia;
             else s.lyricsCompactPriority = CompactLyricsPriority::YieldCritical;
         }
 
 
-        s.collapseDelayMs = ClampVal(ReadIntMig(hKey, L"interaction.collapseDelayMs", L"collapseDelayMs", 380), 100, 1200);
-        s.hideInFullscreen = ReadBoolMig(hKey, L"interaction.hideInFullscreen", L"hideInFullscreen", true);
-        s.controlCenterFavorites = ReadStrMig(hKey, L"interaction.controlCenterFavorites", nullptr,
-                                              L"media,timer,shelf,launcher,windows,audio,sysmon,webcam");
+        s.collapseDelayMs = ClampVal(ReadInt(L"interaction.collapseDelayMs"), 100, 1200);
+        s.hideInFullscreen = ReadBool(L"interaction.hideInFullscreen");
+        s.controlCenterFavorites = ReadStr(L"interaction.controlCenterFavorites");
 
-        s.navEnabled = false; // Horizontal panel pages own navigation.
-        s.navCompactScroll = ReadBoolMig(hKey, L"navigation.compactScroll", nullptr, true);
-        s.navExpandedScroll = ReadBoolMig(hKey, L"navigation.expandedScroll", nullptr, true);
-        s.navReverseScroll = ReadBoolMig(hKey, L"navigation.reverseScroll", nullptr, false);
-        s.navLoop = ReadBoolMig(hKey, L"navigation.loopActivities", nullptr, true);
-        s.navSkipInactive = ReadBoolMig(hKey, L"navigation.skipInactive", nullptr, false);
-        s.navRememberLast = ReadBoolMig(hKey, L"navigation.rememberLastActivity", nullptr, true);
-        s.navShowIndicators = ReadBoolMig(hKey, L"navigation.showIndicators", nullptr, true);
-        s.navIndicatorsAutoHide = ReadBoolMig(hKey, L"navigation.indicatorsAutoHide", nullptr, true);
+        s.navEnabled = ReadBool(L"navigation.enabled");
+        s.navCompactScroll = ReadBool(L"navigation.compactScroll");
+        s.navExpandedScroll = ReadBool(L"navigation.expandedScroll");
+        s.navReverseScroll = ReadBool(L"navigation.reverseScroll");
+        s.navLoop = ReadBool(L"navigation.loopActivities");
+        s.navSkipInactive = ReadBool(L"navigation.skipInactive");
+        s.navRememberLast = ReadBool(L"navigation.rememberLastActivity");
+        s.navShowIndicators = ReadBool(L"navigation.showIndicators");
+        s.navIndicatorsAutoHide = ReadBool(L"navigation.indicatorsAutoHide");
         {
-            std::wstring ts = ReadStrMig(hKey, L"navigation.transitionStyle", nullptr, L"morph");
+            std::wstring ts = ReadStr(L"navigation.transitionStyle");
             if (ts == L"slide") s.navTransitionStyle = NavTransitionStyle::Slide;
             else if (ts == L"fade") s.navTransitionStyle = NavTransitionStyle::Fade;
             else if (ts == L"instant") s.navTransitionStyle = NavTransitionStyle::Instant;
             else s.navTransitionStyle = NavTransitionStyle::Morph;
         }
-        s.navTransitionMs = ClampVal(ReadIntMig(hKey, L"navigation.transitionDurationMs", nullptr, 220), 120, 350);
+        s.navTransitionMs = ClampVal(ReadInt(L"navigation.transitionDurationMs"), 120, 350);
         {
-            std::wstring ss = ReadStrMig(hKey, L"navigation.scrollSensitivity", nullptr, L"normal");
+            std::wstring ss = ReadStr(L"navigation.scrollSensitivity");
             if (ss == L"low") s.navScrollSensitivity = 0;
             else if (ss == L"high") s.navScrollSensitivity = 2;
             else s.navScrollSensitivity = 1;
         }
         {
-            std::wstring iv = ReadStrMig(hKey, L"navigation.indicatorVisibility", nullptr, L"hover");
+            std::wstring iv = ReadStr(L"navigation.indicatorVisibility");
             if (iv == L"always") s.navIndicatorMode = 1;
             else if (iv == L"navigating") s.navIndicatorMode = 2;
             else if (iv == L"hidden") s.navIndicatorMode = 3;
             else s.navIndicatorMode = 0;
         }
-        s.navQuickSwitcher = ReadBoolMig(hKey, L"navigation.quickSwitcherEnabled", nullptr, true);
+        s.navQuickSwitcher = ReadBool(L"navigation.quickSwitcherEnabled");
         {
-            std::wstring qm = ReadStrMig(hKey, L"navigation.quickSwitcherModifier", nullptr, L"alt");
+            std::wstring qm = ReadStr(L"navigation.quickSwitcherModifier");
             if (qm == L"shift") s.navQuickMod = 1;
             else if (qm == L"ctrl") s.navQuickMod = 2;
             else s.navQuickMod = 0;
         }
-        s.navActivityOrder = ReadStrMig(hKey, L"navigation.activityOrder", nullptr,
-            L"media,control_center,timer,shelf,clipboard,sysmon,calendar,downloads,companion");
-        s.navHiddenActivities = ReadStrMig(hKey, L"navigation.hiddenActivities", nullptr, L"");
+        s.navActivityOrder = ReadStr(L"navigation.activityOrder");
+        s.navHiddenActivities = ReadStr(L"navigation.hiddenActivities");
         {
-            std::wstring sm = ReadStrMig(hKey, L"navigation.selectionMode", nullptr, L"smart_auto");
+            std::wstring sm = ReadStr(L"navigation.selectionMode");
             if (sm == L"manual") s.navSelectionMode = 0;
             else if (sm == L"follow") s.navSelectionMode = 2;
             else s.navSelectionMode = 1;
         }
-        s.navAutoResumeSec = ClampVal(ReadIntMig(hKey, L"navigation.autoResumeSec", nullptr, 12), 3, 120);
-        s.navFollowActivity = ReadStrMig(hKey, L"navigation.followActivity", nullptr, L"media");
-        s.workspaceEnabled = ReadBoolMig(hKey, L"workspace.enabled", nullptr, false);
-        s.homeCards=ReadStrMig(hKey,L"workspace.cards",nullptr,s.homeCards.c_str()).substr(0,256);
-        if(ReadBoolMig(hKey,L"workspace.twoWidgets",nullptr,false)){
-            const auto left=ReadStrMig(hKey,L"workspace.widgetLeft",nullptr,L"weather");
-            const auto right=ReadStrMig(hKey,L"workspace.widgetRight",nullptr,L"calendar");
+        s.navAutoResumeSec = ClampVal(ReadInt(L"navigation.autoResumeSec"), 3, 120);
+        s.navFollowActivity = ReadStr(L"navigation.followActivity");
+        s.workspaceEnabled = ReadBool(L"workspace.enabled");
+        s.homeCards=ReadStr(L"workspace.cards").substr(0,256);
+        if(LocalBool(L"workspace.twoWidgets",false)){
+            const auto left=StudioData::read(L"workspace.widgetLeft",L"weather");
+            const auto right=StudioData::read(L"workspace.widgetRight",L"calendar");
             s.homeWidgetPair=left+L","+right;
         }
-        auto dock=ReadStrMig(hKey,L"workspace.dockStyle",nullptr,L"adaptive");
-        s.dockEnabled = ReadBoolMig(hKey, L"workspace.dockEnabled", nullptr, true) && dock!=L"hidden";
+        auto dock=ReadStr(L"workspace.dockStyle");
+        s.dockEnabled = ReadBool(L"workspace.dockEnabled") && dock!=L"hidden";
         s.dockAdaptive=dock==L"adaptive";
-        s.autosaveNotes=ReadBoolMig(hKey,L"workspace.autosaveNotes",nullptr,true);
-        s.notesEnabled = ReadBoolMig(hKey, L"workspace.notesEnabled", nullptr, false);
-        s.textLabEnabled = ReadBoolMig(hKey, L"workspace.textLabEnabled", nullptr, false);
-        s.assistantEnabled = ReadBoolMig(hKey, L"workspace.assistantEnabled", nullptr, false);
-        s.companionWorkspaceReactions = ReadBoolMig(hKey, L"workspace.companionReactions", nullptr, true);
-        s.weatherEnabled = ReadBoolMig(hKey, L"weather.enabled", nullptr, true);
-        s.weatherCity = ReadStrMig(hKey, L"weather.city", nullptr, L"");
+        s.autosaveNotes=ReadBool(L"workspace.autosaveNotes");
+        s.notesEnabled = ReadBool(L"workspace.notesEnabled");
+        s.textLabEnabled = ReadBool(L"workspace.textLabEnabled");
+        s.assistantEnabled = ReadBool(L"workspace.assistantEnabled");
+        s.companionWorkspaceReactions = ReadBool(L"workspace.companionReactions");
+        s.weatherEnabled = ReadBool(L"weather.enabled");
+        s.weatherCity = ReadStr(L"weather.city");
         if (s.weatherCity.size()>80 || s.weatherCity.find_first_not_of(L" \t\r\n")==std::wstring::npos) s.weatherCity.clear();
         s.weatherDisplay=s.weatherCity;
-        auto pin=ReadStrMig(hKey,L"weather.station",nullptr,L"");
+        auto pin=StudioData::read(L"weather.station",L"");
         if(!s.weatherCity.empty()&&pin.starts_with(s.weatherCity+L"|")){
             auto tail=pin.substr(s.weatherCity.size()+1);auto bar=tail.find(L'|');
             double lat,lon;
@@ -4175,168 +4172,169 @@ StudioData::begin();
                 s.weatherDisplay=tail.substr(bar+1);
             }
         }
-        s.weatherCelsius = ReadBoolMig(hKey, L"weather.useCelsius", nullptr, true);
-        s.widgetsEnabled = ReadBoolMig(hKey, L"widgets.enabled", nullptr, false);
-        s.widgetOn[0]=ReadBoolMig(hKey,L"widgets.media",nullptr,false);
-        s.widgetLayout[0]=ReadStrMig(hKey,L"widgets.mediaLayout",nullptr,L"48 96 280 100");
-        s.widgetOn[1]=ReadBoolMig(hKey,L"widgets.lyrics",nullptr,false);
-        s.widgetLayout[1]=ReadStrMig(hKey,L"widgets.lyricsLayout",nullptr,L"48 212 280 100");
-        s.widgetOn[2]=ReadBoolMig(hKey,L"widgets.clock",nullptr,false);
-        s.widgetLayout[2]=ReadStrMig(hKey,L"widgets.clockLayout",nullptr,L"48 328 280 100");
-        s.widgetOn[3]=ReadBoolMig(hKey,L"widgets.weather",nullptr,false);
-        s.widgetLayout[3]=ReadStrMig(hKey,L"widgets.weatherLayout",nullptr,L"48 444 280 100");
-        s.widgetOn[4]=ReadBoolMig(hKey,L"widgets.focus",nullptr,false);
-        s.widgetLayout[4]=ReadStrMig(hKey,L"widgets.focusLayout",nullptr,L"48 560 280 100");
-        s.widgetOn[5]=ReadBoolMig(hKey,L"widgets.battery",nullptr,false);
-        s.widgetOn[6]=ReadBoolMig(hKey,L"widgets.water",nullptr,false);
-        s.widgetOn[7]=ReadBoolMig(hKey,L"widgets.countdown",nullptr,false);
-        s.widgetOn[8]=ReadBoolMig(hKey,L"widgets.moon",nullptr,false);
-        s.widgetLayout[5]=ReadStrMig(hKey,L"widgets.batteryLayout",nullptr,L"352 80 280 100");
-        s.widgetLayout[6]=ReadStrMig(hKey,L"widgets.waterLayout",nullptr,L"352 200 280 100");
-        s.widgetLayout[7]=ReadStrMig(hKey,L"widgets.countdownLayout",nullptr,L"352 320 280 100");
-        s.widgetLayout[8]=ReadStrMig(hKey,L"widgets.moonLayout",nullptr,L"352 440 280 100");
-        s.widgetOn[9]=ReadBoolMig(hKey,L"widgets.week",nullptr,false);
-        s.widgetOn[10]=ReadBoolMig(hKey,L"widgets.prayer",nullptr,false);
-        s.widgetLayout[9]=ReadStrMig(hKey,L"widgets.weekLayout",nullptr,L"656 80 330 100");
-        s.widgetLayout[10]=ReadStrMig(hKey,L"widgets.prayerLayout",nullptr,L"656 200 315 100");
-        s.widgetSeconds=ReadBoolMig(hKey,L"widgets.seconds",nullptr,false);
-        s.widget12=ReadBoolMig(hKey,L"widgets.clock12",nullptr,false);
-        s.widgetGlass=ReadBoolMig(hKey,L"widgets.translucent",nullptr,false);
-        s.widgetsEditMode = ReadBoolMig(hKey, L"widgets.editMode", nullptr, false);
-        s.widgetsClickThrough = ReadBoolMig(hKey, L"widgets.clickThrough", nullptr, false);
+        s.weatherCelsius = ReadBool(L"weather.useCelsius");
+        s.widgetsEnabled = ReadBool(L"widgets.enabled");
+        s.widgetOn[0]=ReadBool(L"widgets.media");
+        s.widgetLayout[0]=ReadStr(L"widgets.mediaLayout");
+        s.widgetOn[1]=ReadBool(L"widgets.lyrics");
+        s.widgetLayout[1]=ReadStr(L"widgets.lyricsLayout");
+        s.widgetOn[2]=ReadBool(L"widgets.clock");
+        s.widgetLayout[2]=ReadStr(L"widgets.clockLayout");
+        s.widgetOn[3]=ReadBool(L"widgets.weather");
+        s.widgetLayout[3]=ReadStr(L"widgets.weatherLayout");
+        s.widgetOn[4]=ReadBool(L"widgets.focus");
+        s.widgetLayout[4]=ReadStr(L"widgets.focusLayout");
+        s.widgetOn[5]=LocalBool(L"widgets.battery",false);
+        s.widgetOn[6]=LocalBool(L"widgets.water",false);
+        s.widgetOn[7]=LocalBool(L"widgets.countdown",false);
+        s.widgetOn[8]=LocalBool(L"widgets.moon",false);
+        s.widgetLayout[5]=StudioData::read(L"widgets.batteryLayout",L"352 80 280 100");
+        s.widgetLayout[6]=StudioData::read(L"widgets.waterLayout",L"352 200 280 100");
+        s.widgetLayout[7]=StudioData::read(L"widgets.countdownLayout",L"352 320 280 100");
+        s.widgetLayout[8]=StudioData::read(L"widgets.moonLayout",L"352 440 280 100");
+        s.widgetOn[9]=LocalBool(L"widgets.week",false);
+        s.widgetOn[10]=LocalBool(L"widgets.prayer",false);
+        s.widgetLayout[9]=StudioData::read(L"widgets.weekLayout",L"656 80 330 100");
+        s.widgetLayout[10]=StudioData::read(L"widgets.prayerLayout",L"656 200 315 100");
+        s.widgetSeconds=ReadBool(L"widgets.seconds");
+        s.widget12=ReadBool(L"widgets.clock12");
+        s.widgetGlass=ReadBool(L"widgets.translucent");
+        s.widgetsEditMode = ReadBool(L"widgets.editMode");
+        s.widgetsClickThrough = ReadBool(L"widgets.clickThrough");
 
         // --- Modules ---
-        s.enableMedia = ReadBoolMig(hKey, L"media.enabled", L"enableMedia", true);
-        s.mediaHoverOpen=ReadBoolMig(hKey,L"media.hoverOpen",nullptr,true);
-        s.realAudioVisualizer = ReadBoolMig(hKey, L"media.realAudioVisualizer", nullptr, false);
+        s.enableMedia = ReadBool(L"media.enabled");
+        s.mediaHoverOpen=ReadBool(L"media.hoverOpen");
+        s.realAudioVisualizer = ReadBool(L"media.realAudioVisualizer");
         {
-            std::wstring vs = ReadStrMig(hKey, L"media.visualizerStyle", nullptr, L"bars");
+            std::wstring vs = ReadStr(L"media.visualizerStyle");
             if (vs == L"waveform") s.visualizerStyle = VisualizerStyle::Waveform;
             else if (vs == L"spectrum") s.visualizerStyle = VisualizerStyle::Spectrum;
             else if (vs == L"bloom") s.visualizerStyle = VisualizerStyle::Bloom;
             else if (vs == L"off") s.visualizerStyle = VisualizerStyle::Off;
             else s.visualizerStyle = VisualizerStyle::Bars;
         }
-        s.allowOpenSourceApp = ReadBoolMig(hKey, L"media.allowOpenSourceApp", nullptr, true);
+        s.allowOpenSourceApp = ReadBool(L"media.allowOpenSourceApp");
 
-        s.enableFileShelf = ReadBoolMig(hKey, L"fileShelf.enabled", L"enableFileShelf", true);
-        s.fileShelfMaxItems = ClampVal(ReadIntMig(hKey, L"fileShelf.maxItems", nullptr, 24), 8, 64);
-        s.fileShelfPersist = ReadBoolMig(hKey, L"fileShelf.persistRefs", nullptr, true);
+        s.enableFileShelf = ReadBool(L"fileShelf.enabled");
+        s.fileShelfMaxItems = ClampVal(ReadInt(L"fileShelf.maxItems"), 8, 64);
+        s.fileShelfPersist = ReadBool(L"fileShelf.persistRefs");
 
-        s.enableClipboard = ReadBoolMig(hKey, L"clipboard.enabled", nullptr, true);
-        s.clipboardAutoCapture = ReadBoolMig(hKey, L"clipboard.autoCapture", nullptr, false);
-        s.clipboardPersistLocal = ReadBoolMig(hKey, L"clipboard.persistLocal", nullptr, false);
-        s.clipboardMaxItems = ClampVal(ReadIntMig(hKey, L"clipboard.maxItems", nullptr, 20), 5, 50);
+        s.enableClipboard = ReadBool(L"clipboard.enabled");
+        s.clipboardAutoCapture = ReadBool(L"clipboard.autoCapture");
+        s.clipboardPersistLocal = ReadBool(L"clipboard.persistLocal");
+        s.clipboardMaxItems = ClampVal(ReadInt(L"clipboard.maxItems"), 5, 50);
 
-        s.enableTimer = ReadBoolMig(hKey, L"timer.enabled", nullptr, true);
-        s.pomodoroFocusMin = ClampVal(ReadIntMig(hKey, L"timer.focusMinutes", nullptr, 25), 5, 90);
-        s.pomodoroShortBreakMin = ClampVal(ReadIntMig(hKey, L"timer.shortBreakMinutes", nullptr, 5), 1, 30);
-        s.pomodoroLongBreakMin = ClampVal(ReadIntMig(hKey, L"timer.longBreakMinutes", nullptr, 15), 5, 60);
-        s.pomodoroCyclesBeforeLong = ClampVal(ReadIntMig(hKey, L"timer.cyclesBeforeLongBreak", nullptr, 4), 2, 8);
-        s.pomodoroAutoAdvance = ReadBoolMig(hKey, L"timer.autoAdvancePomodoro", nullptr, false);
-        s.timerPlaySound = ReadBoolMig(hKey, L"timer.playSound", nullptr, true);
-        s.clock24Hour = ReadBoolMig(hKey, L"timer.clock24Hour", nullptr, true);
-        s.worldClockZones = ReadStrMig(hKey, L"timer.worldClockZones", nullptr,
-                                       L"UTC|UTC;Eastern Standard Time|New York;GMT Standard Time|London;Tokyo Standard Time|Tokyo");
-        s.focusEnabled = ReadBoolMig(hKey, L"timer.focusEnabled", nullptr, true);
-        s.focusSuppressNonEssentialOsd = ReadBoolMig(hKey, L"timer.focusSuppressNonEssentialOsd", nullptr, true);
-        s.focusReduceHoverExpand = ReadBoolMig(hKey, L"timer.focusReduceHoverExpand", nullptr, true);
-        s.focusCalmCompact = ReadBoolMig(hKey, L"timer.focusCalmCompact", nullptr, true);
-        s.focusLinkWithPomodoro = ReadBoolMig(hKey, L"timer.focusLinkWithPomodoro", nullptr, true);
+        s.enableTimer = ReadBool(L"timer.enabled");
+        s.pomodoroFocusMin = ClampVal(ReadInt(L"timer.focusMinutes"), 5, 90);
+        s.pomodoroShortBreakMin = ClampVal(ReadInt(L"timer.shortBreakMinutes"), 1, 30);
+        s.pomodoroLongBreakMin = ClampVal(ReadInt(L"timer.longBreakMinutes"), 5, 60);
+        s.pomodoroCyclesBeforeLong = ClampVal(ReadInt(L"timer.cyclesBeforeLongBreak"), 2, 8);
+        s.pomodoroAutoAdvance = ReadBool(L"timer.autoAdvancePomodoro");
+        s.timerPlaySound = ReadBool(L"timer.playSound");
+        s.clock24Hour = ReadBool(L"timer.clock24Hour");
+        s.worldClockZones = ReadStr(L"timer.worldClockZones");
+        s.focusEnabled = ReadBool(L"timer.focusEnabled");
+        s.focusSuppressNonEssentialOsd = ReadBool(L"timer.focusSuppressNonEssentialOsd");
+        s.focusReduceHoverExpand = ReadBool(L"timer.focusReduceHoverExpand");
+        s.focusCalmCompact = ReadBool(L"timer.focusCalmCompact");
+        s.focusLinkWithPomodoro = ReadBool(L"timer.focusLinkWithPomodoro");
 
-        s.enableAudio = ReadBoolMig(hKey, L"audio.enabled", nullptr, true);
-        s.audioShowInputs = ReadBoolMig(hKey, L"audio.showInputDevices", nullptr, true);
-        s.enableMicrophone = ReadBoolMig(hKey, L"microphone.enabled", nullptr, true);
-        s.micShowCompactMute = ReadBoolMig(hKey, L"microphone.showCompactMuteIndicator", nullptr, true);
-        s.enableMicMuteOsd = ReadBoolMig(hKey, L"microphone.enableMuteOsd", nullptr, true);
+        s.enableAudio = ReadBool(L"audio.enabled");
+        s.audioShowInputs = ReadBool(L"audio.showInputDevices");
+        s.enableMicrophone = ReadBool(L"microphone.enabled");
+        s.micShowCompactMute = ReadBool(L"microphone.showCompactMuteIndicator");
+        s.enableMicMuteOsd = ReadBool(L"microphone.enableMuteOsd");
 
-        s.enableSystemMonitor = ReadBoolMig(hKey, L"systemMonitor.enabled", nullptr, true);
-        s.sysMonPollIntervalMs = ClampVal(ReadIntMig(hKey, L"systemMonitor.pollIntervalMs", nullptr, 1000), 500, 5000);
-        s.sysMonShowNetwork = ReadBoolMig(hKey, L"systemMonitor.showNetwork", nullptr, true);
-        s.sysMonShowDisk = ReadBoolMig(hKey, L"systemMonitor.showDisk", nullptr, true);
-        s.sysMonShowGpu = ReadBoolMig(hKey, L"systemMonitor.showGpu", nullptr, false);
+        s.enableSystemMonitor = ReadBool(L"systemMonitor.enabled");
+        s.sysMonPollIntervalMs = ClampVal(ReadInt(L"systemMonitor.pollIntervalMs"), 500, 5000);
+        s.sysMonShowNetwork = ReadBool(L"systemMonitor.showNetwork");
+        s.sysMonShowDisk = ReadBool(L"systemMonitor.showDisk");
+        s.sysMonShowGpu = ReadBool(L"systemMonitor.showGpu");
 
-        s.enableCameraMirror = ReadBoolMig(hKey, L"webcam.enabled", L"enableCameraMirror", true);
-        s.cameraMirrorHorizontal = ReadBoolMig(hKey, L"webcam.mirrorHorizontal", nullptr, true);
-        s.cameraMaxFps = ClampVal(ReadIntMig(hKey, L"webcam.maxFps", nullptr, 24), 10, 30);
+        s.enableCameraMirror = ReadBool(L"webcam.enabled");
+        s.cameraMirrorHorizontal = ReadBool(L"webcam.mirrorHorizontal");
+        s.cameraMaxFps = ClampVal(ReadInt(L"webcam.maxFps"), 10, 30);
 
-        s.enableCalendar = ReadBoolMig(hKey, L"calendar.enabled", nullptr, false);
-        s.calendarIcsPath = ReadStrMig(hKey, L"calendar.icsPath", nullptr, L"");
-        s.calendarLookAheadHours = ClampVal(ReadIntMig(hKey, L"calendar.lookAheadHours", nullptr, 24), 1, 168);
-        s.calendarCompactCountdownMin = ClampVal(ReadIntMig(hKey, L"calendar.compactCountdownMinutes", nullptr, 45), 5, 180);
-        s.calendarReminderMin = ClampVal(ReadIntMig(hKey, L"calendar.reminderMinutes", nullptr, 10), 0, 60);
-        s.calendarRefreshMin = ClampVal(ReadIntMig(hKey, L"calendar.refreshMinutes", nullptr, 10), 1, 60);
+        s.enableCalendar = ReadBool(L"calendar.enabled");
+        s.calendarIcsPath = ReadStr(L"calendar.icsPath");
+        s.calendarLookAheadHours = ClampVal(ReadInt(L"calendar.lookAheadHours"), 1, 168);
+        s.calendarCompactCountdownMin = ClampVal(ReadInt(L"calendar.compactCountdownMinutes"), 5, 180);
+        s.calendarReminderMin = ClampVal(ReadInt(L"calendar.reminderMinutes"), 0, 60);
+        s.calendarRefreshMin = ClampVal(ReadInt(L"calendar.refreshMinutes"), 1, 60);
 
-        s.enableDownloads = ReadBoolMig(hKey, L"downloads.enabled", nullptr, false);
-        s.downloadsWatchFolder = ReadStrMig(hKey, L"downloads.watchFolder", nullptr, L"");
-        s.downloadsEnableCompanionFeed = ReadBoolMig(hKey, L"downloads.enableCompanionFeed", nullptr, false);
-        s.downloadsShowCompletionOsd = ReadBoolMig(hKey, L"downloads.showCompletionOsd", nullptr, true);
+        s.enableDownloads = ReadBool(L"downloads.enabled");
+        s.downloadsWatchFolder = ReadStr(L"downloads.watchFolder");
+        s.downloadsEnableCompanionFeed = ReadBool(L"downloads.enableCompanionFeed");
+        s.downloadsShowCompletionOsd = ReadBool(L"downloads.showCompletionOsd");
 
-        s.enableVolumeOsd = ReadBoolMig(hKey, L"notifications.enableVolumeOsd", L"enableVolumeOsd", true);
-        s.enableBrightnessOsd = ReadBoolMig(hKey, L"notifications.enableBrightnessOsd", L"enableBrightnessOsd", true);
-        s.enablePowerOsd = ReadBoolMig(hKey, L"notifications.enablePowerOsd", L"enablePowerOsd", true);
-        s.enableCapsLockOsd = ReadBoolMig(hKey, L"notifications.enableCapsLockOsd", L"enableCapsLockOsd", true);
-        s.capsLockPersistentIndicator = ReadBoolMig(hKey, L"notifications.capsLockPersistentIndicator", nullptr, false);
-        s.capsLockDurationMs = ClampVal(ReadIntMig(hKey, L"notifications.capsLockDurationMs", nullptr, 1200), 600, 3500);
-        s.enableTrackOsd = ReadBoolMig(hKey, L"notifications.enableTrackOsd", nullptr, true);
-        s.hideNativeOsd = ReadBoolMig(hKey, L"notifications.hideNativeOsd", L"hideNativeOsd", true);
-        s.osdDurationMs = ClampVal(ReadIntMig(hKey, L"notifications.osdDurationMs", L"osdDurationMs", 1900), 800, 5000);
-        s.lowBatteryThreshold = ClampVal(ReadIntMig(hKey, L"notifications.lowBatteryThreshold", nullptr, 20), 5, 40);
+        s.enableVolumeOsd = ReadBool(L"notifications.enableVolumeOsd");
+        s.enableBrightnessOsd = ReadBool(L"notifications.enableBrightnessOsd");
+        s.enablePowerOsd = ReadBool(L"notifications.enablePowerOsd");
+        s.enableCapsLockOsd = ReadBool(L"notifications.enableCapsLockOsd");
+        s.capsLockPersistentIndicator = ReadBool(L"notifications.capsLockPersistentIndicator");
+        s.capsLockDurationMs = ClampVal(ReadInt(L"notifications.capsLockDurationMs"), 600, 3500);
+        s.enableTrackOsd = ReadBool(L"notifications.enableTrackOsd");
+        s.hideNativeOsd = ReadBool(L"notifications.hideNativeOsd");
+        s.osdDurationMs = ClampVal(ReadInt(L"notifications.osdDurationMs"), 800, 5000);
+        s.lowBatteryThreshold = ClampVal(ReadInt(L"notifications.lowBatteryThreshold"), 5, 40);
 
-        s.enableLauncher = ReadBoolMig(hKey, L"launcher.enabled", nullptr, true);
+        s.enableLauncher = ReadBool(L"launcher.enabled");
         {
-            std::wstring lv = ReadStrMig(hKey, L"launcher.defaultView", nullptr, L"grid");
+            std::wstring lv = ReadStr(L"launcher.defaultView");
             s.launcherDefaultView = (lv == L"list") ? LauncherViewMode::List : LauncherViewMode::Grid;
         }
-        s.launcherItems = ReadStrMig(hKey, L"launcher.items", nullptr, L"");
+        s.launcherItems = ReadStr(L"launcher.items");
 
-        s.enableWindowSwitcher = ReadBoolMig(hKey, L"windowSwitcher.enabled", nullptr, true);
-        s.winSwitchCurrentDesktopOnly = ReadBoolMig(hKey, L"windowSwitcher.currentDesktopOnly", nullptr, true);
+        s.enableWindowSwitcher = ReadBool(L"windowSwitcher.enabled");
+        s.winSwitchCurrentDesktopOnly = ReadBool(L"windowSwitcher.currentDesktopOnly");
 
-        s.enableBluetooth = ReadBoolMig(hKey, L"bluetooth.enabled", nullptr, true);
-        s.btShowConnectionOsd = ReadBoolMig(hKey, L"bluetooth.showConnectionOsd", nullptr, true);
+        s.enableBluetooth = ReadBool(L"bluetooth.enabled");
+        s.btShowConnectionOsd = ReadBool(L"bluetooth.showConnectionOsd");
 
-        s.enableNetwork = ReadBoolMig(hKey, L"network.enabled", nullptr, true);
-        s.netShowStatusOsd = ReadBoolMig(hKey, L"network.showStatusOsd", nullptr, true);
-        s.netShowSsid = ReadBoolMig(hKey, L"network.showSsid", nullptr, true);
+        s.enableNetwork = ReadBool(L"network.enabled");
+        s.netShowStatusOsd = ReadBool(L"network.showStatusOsd");
+        s.netShowSsid = ReadBool(L"network.showSsid");
 
-        s.islandAlerts = ReadBoolMig(hKey,L"notifications.islandAlerts",nullptr,true);
-        s.showPreview = ReadBoolMig(hKey,L"notifications.showPreview",nullptr,true);
-        s.clockRing = ClampVal(ReadIntMig(hKey,L"notifications.clockRing",nullptr,0),0,3);
-        s.taskStartAlert = ReadBoolMig(hKey,L"calendar.taskStartAlert",nullptr,true);
-        s.taskEndAlert = ReadBoolMig(hKey,L"calendar.taskEndAlert",nullptr,true);
-        s.taskSnooze = ClampVal(ReadIntMig(hKey,L"calendar.taskSnooze",nullptr,10),5,15);
-        s.mondayFirst = ReadBoolMig(hKey,L"calendar.mondayFirst",nullptr,false);
-        s.monthDefault = ReadBoolMig(hKey,L"calendar.monthDefault",nullptr,false);
-        s.firstCity = ClampVal(ReadIntMig(hKey,L"widgets.firstCity",nullptr,0),0,11);
-        s.secondCity = ClampVal(ReadIntMig(hKey,L"widgets.secondCity",nullptr,1),0,11);
-        s.countEvent = ClampVal(ReadIntMig(hKey,L"widgets.countEvent",nullptr,0),0,2);
-        s.enableHistory = ReadBoolMig(hKey, L"history.enabled", nullptr, true);
-        s.historyMaxItems = ClampVal(ReadIntMig(hKey, L"history.maxItems", nullptr, 40), 10, 100);
-        s.historyPersistLocal = ReadBoolMig(hKey, L"history.persistLocal", nullptr, false);
+        s.islandAlerts = ReadBool(L"notifications.islandAlerts");
+        s.showPreview = ReadBool(L"notifications.showPreview");
+        s.clockRing = ClampVal(ReadInt(L"notifications.clockRing"),0,3);
+        s.taskStartAlert = ReadBool(L"calendar.taskStartAlert");
+        s.taskEndAlert = ReadBool(L"calendar.taskEndAlert");
+        s.taskSnooze = ClampVal(ReadInt(L"calendar.taskSnooze"),5,15);
+        s.mondayFirst = ReadBool(L"calendar.mondayFirst");
+        s.monthDefault = ReadBool(L"calendar.monthDefault");
+        s.firstCity = ClampVal(ReadInt(L"widgets.firstCity"),0,11);
+        s.secondCity = ClampVal(ReadInt(L"widgets.secondCity"),0,11);
+        s.countEvent = ClampVal(ReadInt(L"widgets.countEvent"),0,2);
+        s.enableHistory = ReadBool(L"history.enabled");
+        s.historyMaxItems = ClampVal(ReadInt(L"history.maxItems"), 10, 100);
+        s.historyPersistLocal = ReadBool(L"history.persistLocal");
 
-        s.activeProfileId = ReadStrMig(hKey, L"profiles.activeProfile", nullptr, L"standard");
+        s.activeProfileId = ReadStr(L"profiles.activeProfile");
 
-        s.enableShortcuts = ReadBoolMig(hKey, L"shortcuts.enabled", nullptr, true);
-        s.hkToggleJunkiNotch = ReadStrMig(hKey, L"shortcuts.toggleIsland", nullptr, L"Ctrl+Alt+I");
-        s.hkOpenControlCenter = ReadStrMig(hKey, L"shortcuts.openControlCenter", nullptr, L"Ctrl+Alt+C");
-        s.hkOpenMedia = ReadStrMig(hKey, L"shortcuts.openMedia", nullptr, L"");
-        s.hkOpenFileShelf = ReadStrMig(hKey, L"shortcuts.openFileShelf", nullptr, L"");
-        s.hkOpenClipboard = ReadStrMig(hKey, L"shortcuts.openClipboard", nullptr, L"");
-        s.hkSmartOcr=ReadStrMig(hKey,L"shortcuts.smartOcr",nullptr,L"Ctrl+Alt+T");
-        s.hkOpenTimer = ReadStrMig(hKey, L"shortcuts.openTimer", nullptr, L"");
-        s.hkOpenLauncher = ReadStrMig(hKey, L"shortcuts.openLauncher", nullptr, L"");
-        s.hkOpenWindowSwitcher = ReadStrMig(hKey, L"shortcuts.openWindowSwitcher", nullptr, L"");
-        s.hkToggleFocus = ReadStrMig(hKey, L"shortcuts.toggleFocus", nullptr, L"");
-        s.hkCycleProfile = ReadStrMig(hKey, L"shortcuts.cycleProfile", nullptr, L"");
-        s.hkToggleMicMute = ReadStrMig(hKey, L"shortcuts.toggleMicMute", nullptr, L"Ctrl+Alt+M");
-        s.hkTriggerScreenshot = ReadStrMig(hKey, L"shortcuts.triggerScreenshot", nullptr, L"");
-        s.hkTogglePin = ReadStrMig(hKey, L"shortcuts.togglePin", nullptr, L"");
-        s.hkOpenCompanion = ReadStrMig(hKey, L"shortcuts.openCompanion", nullptr, L"Ctrl+Alt+B");
+        s.enableShortcuts = ReadBool(L"shortcuts.enabled");
+        s.hkToggleJunkiNotch = ReadStr(L"shortcuts.toggleIsland");
+        s.hkOpenControlCenter = ReadStr(L"shortcuts.openControlCenter");
+        s.hkOpenMedia = ReadStr(L"shortcuts.openMedia");
+        s.hkOpenFileShelf = ReadStr(L"shortcuts.openFileShelf");
+        s.hkOpenClipboard = ReadStr(L"shortcuts.openClipboard");
+        s.hkSettings=ReadStr(L"shortcuts.openSettings");
+        s.hkAsk=ReadStr(L"shortcuts.openAsk");
+        s.hkSmartOcr=ReadStr(L"shortcuts.smartOcr");
+        s.hkOpenTimer = ReadStr(L"shortcuts.openTimer");
+        s.hkOpenLauncher = ReadStr(L"shortcuts.openLauncher");
+        s.hkOpenWindowSwitcher = ReadStr(L"shortcuts.openWindowSwitcher");
+        s.hkToggleFocus = ReadStr(L"shortcuts.toggleFocus");
+        s.hkCycleProfile = ReadStr(L"shortcuts.cycleProfile");
+        s.hkToggleMicMute = ReadStr(L"shortcuts.toggleMicMute");
+        s.hkTriggerScreenshot = ReadStr(L"shortcuts.triggerScreenshot");
+        s.hkTogglePin = ReadStr(L"shortcuts.togglePin");
+        s.hkOpenCompanion = ReadStr(L"shortcuts.openCompanion");
 
-        s.companionEnabled = ReadBoolMig(hKey, L"companion.enabled", nullptr, true);
+        s.companionEnabled = ReadBool(L"companion.enabled");
         {
-            std::wstring cp = ReadStrMig(hKey, L"companion.preset", nullptr, L"playful");
+            std::wstring cp = ReadStr(L"companion.preset");
             if (cp == L"minimal") s.companionPreset = CompanionPreset::Minimal;
             else if (cp == L"music") s.companionPreset = CompanionPreset::Music;
             else if (cp == L"cinematic") s.companionPreset = CompanionPreset::Cinematic;
@@ -4344,7 +4342,7 @@ StudioData::begin();
             else s.companionPreset = CompanionPreset::Playful;
         }
         {
-            std::wstring ca = ReadStrMig(hKey, L"companion.archetype", nullptr, L"pixel");
+            std::wstring ca = ReadStr(L"companion.archetype");
             if (ca == L"luna") s.companionArchetype = CompanionArchetype::Luna;
             else if (ca == L"spark") s.companionArchetype = CompanionArchetype::Spark;
             else if (ca == L"mochi") s.companionArchetype = CompanionArchetype::Mochi;
@@ -4353,7 +4351,7 @@ StudioData::begin();
             else s.companionArchetype = CompanionArchetype::Pixel;
         }
         {
-            std::wstring pe = ReadStrMig(hKey, L"companion.personality", nullptr, L"curious");
+            std::wstring pe = ReadStr(L"companion.personality");
             if (pe == L"playful") s.companionPersonality = CompanionPersonality::Playful;
             else if (pe == L"calm") s.companionPersonality = CompanionPersonality::Calm;
             else if (pe == L"dramatic") s.companionPersonality = CompanionPersonality::Dramatic;
@@ -4362,29 +4360,28 @@ StudioData::begin();
             else if (pe == L"sleepy") s.companionPersonality = CompanionPersonality::Sleepy;
             else s.companionPersonality = CompanionPersonality::Curious;
         }
-        s.companionAutonomy = ClampVal(ReadIntMig(hKey, L"companion.autonomy", nullptr, 75), 0, 100);
-        s.companionHands = ReadBoolMig(hKey, L"companion.handsEnabled", nullptr, true);
-        s.companionToys = ReadBoolMig(hKey, L"companion.toysEnabled", nullptr, true);
-        s.companionMischief = ReadBoolMig(hKey, L"companion.mischiefEnabled", nullptr, true);
-        s.companionStories = ReadBoolMig(hKey, L"companion.storiesEnabled", nullptr, true);
-        s.companionWorlds = ReadBoolMig(hKey, L"companion.worldsEnabled", nullptr, true);
-        s.companionPocketRift = ReadBoolMig(hKey, L"companion.pocketRiftEnabled", nullptr, true);
-        s.companionLivingMaterial = ReadBoolMig(hKey, L"companion.livingMaterialEnabled", nullptr, false);
-        s.companionMusicBloom = ReadBoolMig(hKey, L"companion.musicBloomEnabled", nullptr, true);
-        s.companionConcert = ReadBoolMig(hKey, L"companion.concertEnabled", nullptr, true);
-        s.companionRareEvents = ReadBoolMig(hKey, L"companion.rareEventsEnabled", nullptr, true);
-        s.companionSocial = ReadBoolMig(hKey, L"companion.socialEnabled", nullptr, true);
-        s.companionReduceInFocus = ReadBoolMig(hKey, L"companion.reduceAnimationsInFocus", nullptr, true);
-        s.companionPersist = ReadBoolMig(hKey, L"companion.persistState", nullptr, true);
+        s.companionAutonomy = ClampVal(ReadInt(L"companion.autonomy"), 0, 100);
+        s.companionHands = ReadBool(L"companion.handsEnabled");
+        s.companionToys = ReadBool(L"companion.toysEnabled");
+        s.companionMischief = ReadBool(L"companion.mischiefEnabled");
+        s.companionStories = ReadBool(L"companion.storiesEnabled");
+        s.companionWorlds = ReadBool(L"companion.worldsEnabled");
+        s.companionPocketRift = ReadBool(L"companion.pocketRiftEnabled");
+        s.companionLivingMaterial = ReadBool(L"companion.livingMaterialEnabled");
+        s.companionMusicBloom = ReadBool(L"companion.musicBloomEnabled");
+        s.companionConcert = ReadBool(L"companion.concertEnabled");
+        s.companionRareEvents = ReadBool(L"companion.rareEventsEnabled");
+        s.companionSocial = ReadBool(L"companion.socialEnabled");
+        s.companionReduceInFocus = ReadBool(L"companion.reduceAnimationsInFocus");
+        s.companionPersist = ReadBool(L"companion.persistState");
 
-        std::wstring perfStr = ReadStrMig(hKey, L"performance.mode", nullptr, L"auto");
+        std::wstring perfStr = ReadStr(L"performance.mode");
         if (perfStr == L"quality") s.perfProfile = PerformanceProfile::Quality;
         else if (perfStr == L"balanced") s.perfProfile = PerformanceProfile::Balanced;
         else if (perfStr == L"performance") s.perfProfile = PerformanceProfile::Performance;
         else s.perfProfile = PerformanceProfile::Auto;
-        s.diagnosticBackdrop = ReadBoolMig(hKey, L"performance.diagnosticBackdrop", nullptr, false);
+        s.diagnosticBackdrop = ReadBool(L"performance.diagnosticBackdrop");
 
-        if (hKey) RegCloseKey(hKey);
 StudioData::finish();
         return s;
     }
@@ -4665,7 +4662,6 @@ static void ActivateMediaSourceApp(const std::wstring& aumid) {
 static DWORD WINAPI WasapiVizThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE vizStopEvt = rt ? rt->wasapiVizStopEvent : g_wasapiVizStopEvent;
     wctx.reset();
@@ -4884,7 +4880,6 @@ static DWORD WINAPI WasapiVizThreadProc(LPVOID param) {
     g_realAudioVizActive.store(false);
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -6604,7 +6599,6 @@ static bool PublishCurrentLyrics(void* user, const LyricsTrackData& incoming) {
 static DWORD WINAPI LyricsWorkerThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE wakeEvt = rt ? rt->lyricsWakeEvent : g_lyricsWakeEvent;
     wctx.reset();
@@ -6741,7 +6735,6 @@ static DWORD WINAPI LyricsWorkerThreadProc(LPVOID param) {
     }
 
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -6787,7 +6780,6 @@ static bool RequestLyricsLookupForTrack(
 static DWORD WINAPI MediaThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE cmdEvt = rt ? rt->mediaCmdEvent : g_mediaCmdEvent;
     wctx.reset();
@@ -7241,7 +7233,6 @@ static DWORD WINAPI MediaThreadProc(LPVOID param) {
     }
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -7510,7 +7501,7 @@ static HMONITOR GetTargetMonitorHandle(int monitorIndex) {
         HMONITOR found;
     } data{monitorIndex, 0, nullptr, nullptr};
 
-    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR hMon, HDC, LPRECT, LPARAM lp) -> BOOL {
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR hMon, HDC, LPRECT, LPARAM lp) CALLBACK -> BOOL {
         auto* d = reinterpret_cast<EnumData*>(lp);
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
@@ -7597,7 +7588,6 @@ static int ReadDeviceFormFactor(IMMDevice* dev) {
 static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE stopEvt = rt ? rt->stopEvent : g_stopEvent;
     HANDLE cmdEvt = rt ? rt->hwCmdEvent : g_hwCmdEvent;
     wctx.reset();
@@ -7903,23 +7893,10 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
 
     int lastBrightness = -1;
     bool useWmi = false;
-    {
-        int b = 0;
-        if (wmiConnected && ReadWmiBrightness(wmiSvc.Get(), b)) {
-            useWmi = true;
-            lastBrightness = b;
-        } else {
-            ModSettings cfg = GetSettingsCopy();
-            if (ReadDdcBrightness(GetTargetMonitorHandle(cfg.monitorIndex), b)) {
-                lastBrightness = b;
-            }
-        }
-        std::lock_guard<std::mutex> lock(g_hwMutex);
-        if (lastBrightness >= 0) {
-            g_hwState.brightness = lastBrightness;
-            g_hwState.brightnessSupported = true;
-        }
-    }
+    ComPtr<IEnumWbemClassObject> changes;
+    bool observing=false;
+    HANDLE netWatch=nullptr;
+    NotifyIpInterfaceChange(AF_UNSPEC,InterfaceChanged,cmdEvt,FALSE,&netWatch);
 
     SYSTEM_POWER_STATUS sps{};
     bool prevAcOnline = true;
@@ -7955,6 +7932,7 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
     while (WaitForSingleObject(stopEvt, 0) != WAIT_OBJECT_0 && IsActiveRuntime(rt)) {
         ModSettings cfg = GetSettingsCopy();
         bool forceProbe = g_hwForceProbe.exchange(false);
+        const bool visible=hardwareVisible.load();
 
         if (bridge && bridge->deviceChanged.exchange(false)) {
             bindAudioEndpoints();
@@ -8042,8 +8020,7 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
             std::lock_guard<std::mutex> lock(g_epCmdMutex);
             hasAppCmd = !g_pendingAppMixerCmds.empty();
         }
-        if (hasAppCmd || forceProbe || (sessBridge && sessBridge->sessionDirty.exchange(false)) ||
-            (now - lastSessionPollMs >= 1600)) {
+        if (hasAppCmd || forceProbe || (visible&&((sessBridge&&sessBridge->sessionDirty.exchange(false)) || now-lastSessionPollMs>=1600))) {
             lastSessionPollMs = now;
             pollAndApplyAppSessions(forceProbe);
         }
@@ -8097,13 +8074,33 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
             }
         }
 
-        // Poll brightness every 450ms for Fn key changes
-        if (now - lastBrightPollMs >= 450) {
-            lastBrightPollMs = now;
-            int b = -1;
-            bool got = false;
-            if (useWmi) got = ReadWmiBrightness(wmiSvc.Get(), b);
-            else if (g_hwState.brightnessSupported) got = ReadDdcBrightness(GetTargetMonitorHandle(cfg.monitorIndex), b);
+        // WMI exposes changes as events. Only use periodic DDC/CI or
+        // query fallback when a slider or brightness notification needs it.
+        const bool needBrightness=visible||cfg.enableBrightnessOsd;
+        const bool first=needBrightness&&!observing;
+        observing=needBrightness;
+        if(!needBrightness){changes.Reset();lastBrightness=-1;}
+        if(first&&wmiConnected){
+            BSTR lang=SysAllocString(L"WQL");
+            BSTR query=SysAllocString(L"SELECT * FROM WmiMonitorBrightnessEvent");
+            if(lang&&query)wmiSvc->ExecNotificationQuery(lang,query,
+                WBEM_FLAG_FORWARD_ONLY|WBEM_FLAG_RETURN_IMMEDIATELY,nullptr,changes.Put());
+            SysFreeString(lang);SysFreeString(query);
+        }
+        bool changed=false;
+        if(changes){
+            ComPtr<IWbemClassObject> event;
+            ULONG received=0;
+            HRESULT hr=changes->Next(0,1,event.Put(),&received);
+            if(FAILED(hr))changes.Reset();
+            changed=received!=0;
+        }
+        if(needBrightness&&(first||changed||forceProbe||
+           now-lastBrightPollMs>=(changes&&useWmi?60000ULL:visible?900ULL:1500ULL))){
+            lastBrightPollMs=now;
+            int b=-1;
+            useWmi=wmiConnected&&ReadWmiBrightness(wmiSvc.Get(),b);
+            bool got=useWmi||ReadDdcBrightness(GetTargetMonitorHandle(cfg.monitorIndex),b);
 
             if (got && b != lastBrightness) {
                 bool hadValid = (lastBrightness >= 0);
@@ -8124,7 +8121,7 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
         }
 
         // Poll power every 2000ms
-        if (now - lastPowerPollMs >= 2000) {
+        if (powerDirty.exchange(false)||now-lastPowerPollMs>=30000) {
             lastPowerPollMs = now;
             if (GetSystemPowerStatus(&sps)) {
                 bool ac = (sps.ACLineStatus == 1);
@@ -8177,7 +8174,7 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
         }
 
         // Poll Bluetooth devices passively every 4000ms (connected/remembered only, never inquiry scan)
-        if (cfg.enableBluetooth && (forceProbe || now - lastBtPollMs >= 4000)) {
+        if (cfg.enableBluetooth && (forceProbe || ((visible||cfg.btShowConnectionOsd)&&now-lastBtPollMs>=4000))) {
             lastBtPollMs = now;
             std::vector<BtDeviceInfo> btList;
             bool btOk = (pBtFindFirst && pBtFindNext && pBtFindClose);
@@ -8287,7 +8284,8 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
         }
 
         // Poll Network state every 2000ms (GetIfTable2 + dynamic wlanapi.dll)
-        if (cfg.enableNetwork && (forceProbe || now - lastNetPollMs >= 2000)) {
+        if (cfg.enableNetwork && (forceProbe || ((visible||cfg.netShowStatusOsd)&&
+            (networkDirty.exchange(false)||now-lastNetPollMs>=(visible?2000ULL:netWatch?30000ULL:5000ULL))))) {
             lastNetPollMs = now;
             bool conn = false;
             bool isWifi = false;
@@ -8398,6 +8396,8 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
         if (res == WAIT_OBJECT_0) break;
     }
 
+    if(netWatch)CancelMibChangeNotify2(netWatch);
+    changes.Reset();
     if (wlanHandle && pWlanClose) pWlanClose(wlanHandle, nullptr);
     if (hWlanMod) FreeLibrary(hWlanMod);
     if (hCfgMgr) FreeLibrary(hCfgMgr);
@@ -8420,7 +8420,6 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
     if (SUCCEEDED(comHr)) CoUninitialize();
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -8542,7 +8541,6 @@ static void WaitAllCameraSessionsOnShutdown(DWORD totalBudgetMs) {
 static DWORD WINAPI CameraThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : g_rtState;
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     HANDLE globalStop = rt ? rt->stopEvent : g_stopEvent;
     auto* holder = static_cast<std::shared_ptr<CameraSession>*>(wctx ? wctx->userData : nullptr);
     wctx.reset();
@@ -8752,7 +8750,6 @@ static DWORD WINAPI CameraThreadProc(LPVOID param) {
     }
     sess.reset();
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -12584,7 +12581,7 @@ static bool JunkiNotchNotice(OsdKind k){
     return k==OsdKind::CalendarReminder||k==OsdKind::DownloadDone||k==OsdKind::UtilityReminder||
            k==OsdKind::TrackChange||k==OsdKind::ShelfAdded||k==OsdKind::NoteSaved;
 }
-static void SplitAppNotice(OsdEvent& e){
+[[maybe_unused]] static void SplitAppNotice(OsdEvent& e){
     auto pos=e.text.find(L" · ");
     if(pos!=std::wstring::npos&&pos>0){
         e.subtext=e.text.substr(pos+3);
@@ -12593,6 +12590,105 @@ static void SplitAppNotice(OsdEvent& e){
         e.subtext=std::move(e.text);e.text=L"Windows";
     }
 }
+// One local message per connection. An HWND supplied by a sender is never
+// proof of identity. Bind the OS-reported pipe client to its package and session.
+namespace NotificationPipe {
+constexpr UINT ready=WM_APP+84;
+static std::mutex lock;
+static std::deque<AppPacket148> pending;
+static bool trusted(HANDLE pipe){
+    ULONG pid=0,session=0;
+    DWORD ours=0;
+    if(!GetNamedPipeClientProcessId(pipe,&pid)||!GetNamedPipeClientSessionId(pipe,&session)||
+       !ProcessIdToSessionId(GetCurrentProcessId(),&ours)||session!=ours)return false;
+    HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,pid);
+    if(!process)return false;
+    wchar_t family[128]{};
+    UINT32 length=ARRAYSIZE(family);
+    using GetFamily=LONG(WINAPI*)(HANDLE,UINT32*,PWSTR);
+    auto familyOf=reinterpret_cast<GetFamily>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"GetPackageFamilyName"));
+    bool valid=familyOf&&familyOf(process,&length,family)==ERROR_SUCCESS&&
+        !wcscmp(family,L"JunkiCraft.IslandNotifications_qz61x9v2hkjj6")&&WaitForSingleObject(process,0)==WAIT_TIMEOUT;
+    CloseHandle(process);
+    return valid;
+}
+static bool complete(HANDLE pipe,OVERLAPPED& ov,HANDLE stop,DWORD timeout,DWORD& bytes){
+    HANDLE waits[]={stop,ov.hEvent};
+    if(WaitForMultipleObjects(2,waits,FALSE,timeout)!=WAIT_OBJECT_0+1){
+        CancelIoEx(pipe,&ov);
+        GetOverlappedResult(pipe,&ov,&bytes,TRUE);
+        return false;
+    }
+    return GetOverlappedResult(pipe,&ov,&bytes,FALSE)!=FALSE;
+}
+static DWORD WINAPI listen(void* data){
+    std::unique_ptr<SafeWorkerCtx> ctx(static_cast<SafeWorkerCtx*>(data));
+    auto stop=ctx->rt->stopEvent;
+    auto name=std::wstring(L"\\\\.\\pipe\\JunkiNotch.Notifications.")+std::to_wstring(GetCurrentProcessId());
+    HANDLE pipe=CreateNamedPipeW(name.c_str(),PIPE_ACCESS_DUPLEX|FILE_FLAG_OVERLAPPED|FILE_FLAG_FIRST_PIPE_INSTANCE,
+        PIPE_TYPE_MESSAGE|PIPE_READMODE_MESSAGE|PIPE_REJECT_REMOTE_CLIENTS,1,1,sizeof(AppPacket148),0,nullptr);
+    if(pipe==INVALID_HANDLE_VALUE)return 1;
+    HANDLE event=CreateEventW(nullptr,TRUE,FALSE,nullptr);
+    while(event&&WaitForSingleObject(stop,0)==WAIT_TIMEOUT){
+        OVERLAPPED ov{};
+        ov.hEvent=event;
+        ResetEvent(event);
+        DWORD bytes=0;
+        if(!ConnectNamedPipe(pipe,&ov)){
+            auto err=GetLastError();
+            if(err==ERROR_IO_PENDING){if(!complete(pipe,ov,stop,INFINITE,bytes))break;}
+            else if(err!=ERROR_PIPE_CONNECTED){DisconnectNamedPipe(pipe);if(WaitForSingleObject(stop,100)!=WAIT_TIMEOUT)break;continue;}
+        }
+        AppPacket148 packet{};
+        if(trusted(pipe)){
+            ov={};
+            ov.hEvent=event;
+            ResetEvent(event);
+            bool ok=ReadFile(pipe,&packet,sizeof(packet),&bytes,&ov)||
+                (GetLastError()==ERROR_IO_PENDING&&complete(pipe,ov,stop,800,bytes));
+            if(ok&&bytes==sizeof(packet)&&!packet.title[170]&&!packet.body[170]){
+                bool queued=false;
+                {
+                    std::lock_guard guard(lock);
+                    if(auto h=g_overlayHwnd.load();h&&pending.size()<16){
+                        pending.push_back(packet);
+                        queued=PostMessageW(h,ready,0,0)!=FALSE;
+                        if(!queued)pending.pop_back();
+                    }
+                }
+                if(queued){
+                    BYTE ack=1;
+                    ov={};
+                    ov.hEvent=event;
+                    ResetEvent(event);
+                    if(WriteFile(pipe,&ack,1,&bytes,&ov)||
+                       (GetLastError()==ERROR_IO_PENDING&&complete(pipe,ov,stop,800,bytes))){
+                        // Wait for the client to consume the acknowledgement and close.
+                        ov={};
+                        ov.hEvent=event;
+                        ResetEvent(event);
+                        if(!ReadFile(pipe,&ack,1,&bytes,&ov)&&GetLastError()==ERROR_IO_PENDING)
+                            complete(pipe,ov,stop,800,bytes);
+                    }
+                }
+            }
+        }
+        DisconnectNamedPipe(pipe);
+    }
+    if(event)CloseHandle(event);
+    CloseHandle(pipe);
+    return 0;
+}
+static bool take(AppPacket148& data){
+    std::lock_guard guard(lock);
+    if(pending.empty())return false;
+    data=pending.front();
+    pending.pop_front();
+    return true;
+}
+}
+static HANDLE notificationThread=nullptr;
+
 static void ProtectPreview(OsdEvent& ev,const ModSettings& cfg){
     if(!cfg.showPreview&&JunkiNotchNotice(ev.kind)){
         if(ev.kind==OsdKind::UtilityReminder&&ev.intVal==146){
@@ -12919,7 +13015,7 @@ static void RefreshOpenWindows(JunkiNotchUiController& ui, const ModSettings& cf
         std::vector<OpenWindowEntry>* list;
     } ctx{&ui, vdm.Get(), fg, cfg.winSwitchCurrentDesktopOnly, &ui.openWindows};
 
-    EnumWindows([](HWND hwnd, LPARAM lParam) -> BOOL {
+    EnumWindows([](HWND hwnd, LPARAM lParam) CALLBACK -> BOOL {
         auto* c = reinterpret_cast<EnumCtx*>(lParam);
         if (!c || c->list->size() >= 36) return FALSE;
         if (hwnd == c->ui->hwnd || hwnd == c->ui->hostComp.underlayHwnd) return TRUE;
@@ -16730,7 +16826,6 @@ static DWORD WINAPI DxgiInitThreadProc(LPVOID param) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : GetCurrentRuntimeState();
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     auto* holder = static_cast<std::shared_ptr<AsyncDxgiTaskCtx>*>(wctx ? wctx->userData : nullptr);
     wctx.reset();
     std::shared_ptr<AsyncDxgiTaskCtx> task;
@@ -16832,7 +16927,6 @@ static DWORD WINAPI DxgiInitThreadProc(LPVOID param) {
     }
     task.reset();
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -18687,16 +18781,15 @@ static bool EnsureHostCompositionUnderlay(
                     }
                 }
             }
-            HINSTANCE hInst = GetModuleHandleW(nullptr);
-            WNDCLASSEXW existing{};
-            existing.cbSize = sizeof(existing);
-            if (!GetClassInfoExW(hInst, kHostUnderlayClassName, &existing)) {
+            HINSTANCE hInst = ModInstance();
+            if (!underlayRegistered) {
                 WNDCLASSEXW wc{};
                 wc.cbSize = sizeof(wc);
                 wc.lpfnWndProc = HostUnderlayWndProc;
                 wc.hInstance = hInst;
                 wc.lpszClassName = kHostUnderlayClassName;
-                RegisterClassExW(&wc);
+                if (!RegisterClassExW(&wc)) return false;
+                underlayRegistered=true;
             }
             hc.underlayHwnd = CreateWindowExW(
                 WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
@@ -19029,11 +19122,9 @@ static DWORD WINAPI WgcWorkerThreadProc(LPVOID param) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : GetCurrentRuntimeState();
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     wctx.reset();
     if (!rt || !rt->wgc || rt->shuttingDown.load(std::memory_order_acquire)) {
         rt.reset();
-        if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
         return 0;
     }
 
@@ -19363,7 +19454,6 @@ static DWORD WINAPI WgcWorkerThreadProc(LPVOID param) {
     }
     st.reset();
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -23983,15 +24073,13 @@ static std::mutex weatherLifecycle;
 // Network providers can outlive a bounded shutdown wait. Pin this DLL until the
 // worker returns and destroy its C++ objects before dropping the final reference.
 template<LPTHREAD_START_ROUTINE Work>
-static DWORD WINAPI PinnedWeatherWorker(void* raw) {
-    HMODULE module=nullptr;
+static DWORD WINAPI RunWorker(void* raw) {
     DWORD result=1;
     {
         std::unique_ptr<SafeWorkerCtx> ctx(static_cast<SafeWorkerCtx*>(raw));
-        module=ctx->hModRef;
         try {result=Work(ctx->userData);} catch (...) {}
     }
-    FreeLibraryAndExitThread(module,result);
+    return result;
 }
 static bool ReadForecast(std::string const& body, WeatherCache& data) {
     using namespace winrt::Windows::Data::Json;
@@ -24187,7 +24275,7 @@ static bool start(const std::wstring& text,bool vi){
  if(worker){if(WaitForSingleObject(worker,0)!=WAIT_OBJECT_0)return false;CloseHandle(worker);worker=nullptr;}
  std::lock_guard<std::mutex> l(mutex);matches.clear();state=1;
  auto q=std::make_unique<Query>(Query{text,vi});
- worker=SpawnSafeWorkerThread(PinnedWeatherWorker<run>,q.get());
+ worker=SpawnSafeWorkerThread(RunWorker<run>,q.get());
  if(!worker){state=4;return false;}q.release();return true;
 }
 }
@@ -24308,7 +24396,7 @@ static void EnsureWeatherThread(const std::wstring& city, bool forceNow = false)
     }
     if(forceNow)lastForce=now;
     g_weatherStop.store(false);
-    g_weatherThread = SpawnSafeWorkerThread(PinnedWeatherWorker<WeatherThreadProc>);
+    g_weatherThread = SpawnSafeWorkerThread(RunWorker<WeatherThreadProc>);
 }
 
 static void StopWeatherThread() {
@@ -24409,7 +24497,7 @@ static void HideDesktopWidgets(){for(auto& t:g_tiles) if(t.hwnd)t.purge();}
 static void DestroyDesktopWidget(){
     if(!g_tileClass)return;
     for(auto& t:g_tiles)if(t.hwnd){t.purge();DestroyWindow(t.hwnd);t.hwnd=nullptr;t.owner=nullptr;}
-    if(UnregisterClassW(kTileClass,GetModuleHandleW(nullptr))) g_tileClass=false;
+    if(UnregisterClassW(kTileClass,ModInstance())) g_tileClass=false;
 }
 static void PlaceTile(DesktopTile& t){
     MONITORINFO mi{};mi.cbSize=sizeof(mi);
@@ -24698,7 +24786,7 @@ static void SyncDesktopWidget(JunkiNotchUiController& ui,const ModSettings& cfg)
     }
     LoadWidgetPositionsOnce();
     if(!g_tileClass){
-        WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=TileProcedure;
+        WNDCLASSW wc{};wc.hInstance=ModInstance();wc.lpfnWndProc=TileProcedure;
         wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=kTileClass;
         if(!RegisterClassW(&wc))return;
         g_tileClass=true;
@@ -24732,7 +24820,7 @@ static void SyncDesktopWidget(JunkiNotchUiController& ui,const ModSettings& cfg)
         if(cfg.widgetsClickThrough && !cfg.widgetsEditMode)ex|=WS_EX_TRANSPARENT;
         if(!t.hwnd){
             t.owner=&ui;t.kind=i;
-            t.hwnd=CreateWindowExW(ex,kTileClass,L"",WS_POPUP,t.x,t.y,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),&t);
+            t.hwnd=CreateWindowExW(ex,kTileClass,L"",WS_POPUP,t.x,t.y,1,1,nullptr,nullptr,ModInstance(),&t);
             if(!t.hwnd)continue;
             const DWORD cornerPref = 2; // DWMWCP_ROUND on Windows 11
             DwmSetWindowAttribute(t.hwnd, 33, &cornerPref, sizeof(cornerPref));
@@ -24791,8 +24879,9 @@ static void SyncDesktopWidget(JunkiNotchUiController& ui,const ModSettings& cfg)
                     auto cvt=[&](double c){return useC?c:c*1.8+32.0;};
                     swprintf_s(buf,L"%.0f°%s  ·  %s",cvt(g_weather.tempC),useC?L"C":L"F",WeatherLabel(g_weather.code));
                     a=buf;
-                    wchar_t hilo[64]{};
-                    swprintf_s(hilo,L"%.0f°/%.0f°  ·  %s",cvt(g_weather.loC),cvt(g_weather.hiC),cfg.weatherDisplay.c_str());
+                    wchar_t range[48]{};
+                    _snwprintf_s(range,_TRUNCATE,L"%.0f°/%.0f°  ·  ",cvt(g_weather.loC),cvt(g_weather.hiC));
+                    auto hilo=std::wstring(range)+cfg.weatherDisplay;
                     b=hilo+std::wstring((g_weather.stale || now-g_weather.fetchedMs>ULONGLONG(cfg.refreshMins)*60000)?L" · stale":L"");
                     wCode = g_weather.code;
                 }
@@ -25392,7 +25481,6 @@ static std::wstring ExecuteAssistantJob(AssistantJob& job,std::atomic<uint64_t>&
 static DWORD WINAPI AssistantWorkerThreadProc(LPVOID param){
     std::unique_ptr<SafeWorkerCtx> context(static_cast<SafeWorkerCtx*>(param));
     auto runtime=context->rt;
-    const HMODULE module=context->hModRef;
     context.reset();
     {
         HANDLE events[]={runtime->stopEvent,runtime->assistantWakeEvent};
@@ -25416,7 +25504,6 @@ static DWORD WINAPI AssistantWorkerThreadProc(LPVOID param){
         }
     }
     runtime.reset();
-    if(module)FreeLibraryAndExitThread(module,0);
     return 0;
 }
 static void InvalidateAssistantJob(JunkiNotchUiController& ui){
@@ -33144,7 +33231,7 @@ static bool capture(RECT r){
     if(dc)DeleteDC(dc);if(bmp)DeleteObject(bmp);ReleaseDC(nullptr,screen);
     if(!ok)return false;
     busy=true;
-    auto thread=SpawnSafeWorkerThread(PinnedWeatherWorker<run>,job.get());
+    auto thread=SpawnSafeWorkerThread(RunWorker<run>,job.get());
     if(!thread){busy=false;return false;}
     job.release();CloseHandle(thread);return true;
 }
@@ -33179,9 +33266,10 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
 }
 static void begin(){
     if(overlay||busy.load()||g_isShuttingDown.load())return;
-    WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=proc;wc.lpszClassName=className;
+    WNDCLASSW wc{};wc.hInstance=ModInstance();wc.lpfnWndProc=proc;wc.lpszClassName=className;
     wc.hCursor=LoadCursorW(nullptr,IDC_CROSS);
-    if(!RegisterClassW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS){feedback(false);return;}
+    if(!regionRegistered && !RegisterClassW(&wc)){feedback(false);return;}
+    regionRegistered=true;
     overlay=CreateWindowExW(WS_EX_TOPMOST|WS_EX_LAYERED|WS_EX_TOOLWINDOW,className,L"",WS_POPUP,
         GetSystemMetrics(SM_XVIRTUALSCREEN),GetSystemMetrics(SM_YVIRTUALSCREEN),GetSystemMetrics(SM_CXVIRTUALSCREEN),
         GetSystemMetrics(SM_CYVIRTUALSCREEN),nullptr,nullptr,wc.hInstance,nullptr);
@@ -33218,14 +33306,13 @@ static void SyncGlobalHotkeys(JunkiNotchUiController& ui, const ModSettings& cfg
         {111, cfg.hkOpenWindowSwitcher, cfg.enableWindowSwitcher},
         {112, cfg.hkToggleFocus, cfg.focusEnabled},
         {113, cfg.hkCycleProfile, cfg.enableProfiles},
-        {115,L"Ctrl+Alt+S",true},
-        {116,L"Ctrl+Alt+A",cfg.assistantEnabled},
+        {115,cfg.hkSettings,true},
+        {116,cfg.hkAsk,cfg.assistantEnabled},
         {114, cfg.hkOpenCompanion, cfg.companionEnabled},
         {117,cfg.hkSmartOcr,cfg.enableFileShelf}
     };
     for (const auto& b : binds) {
         if (!b.modEnabled || b.spec.empty()) continue;
-        if(b.id==102||b.id==105||b.id==110||b.id==111||b.id==114)continue;
         UINT mods = 0, vk = 0;
         if (!ParseHotkeySpec(b.spec, mods, vk)) {
             ui.hotkeyStatuses.push_back({b.id, b.spec, false, true});
@@ -33595,7 +33682,7 @@ struct View : SettingsUI::SettingsBase {
   closeField();editing=key;
   bool masked=key.starts_with(L"#");
   input=CreateWindowExW(0,L"EDIT",masked?L"":vals[key].c_str(),WS_CHILD|WS_VISIBLE|WS_TABSTOP|ES_AUTOHSCROLL|(masked?ES_PASSWORD:0),
-     px(234),px(151),px(378),px(24),win,nullptr,GetModuleHandleW(nullptr),nullptr);
+     px(234),px(151),px(378),px(24),win,nullptr,ModInstance(),nullptr);
   if(!input){notice=tr(L"Cannot open field",L"Không mở được ô nhập");return;}
   inputFont=CreateFontW(-px(15),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
   SendMessageW(input,WM_SETFONT,(WPARAM)inputFont,TRUE);
@@ -34046,7 +34133,7 @@ struct View : SettingsUI::SettingsBase {
    section(tr(L"Notch screen",L"Màn hình hiển thị"));
    struct Screen { RECT rect; HMONITOR handle; bool main; };
    std::vector<Screen> screens;
-   EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR h,HDC,LPRECT,LPARAM data)->BOOL{
+   EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR h,HDC,LPRECT,LPARAM data) CALLBACK -> BOOL{
     MONITORINFO m{};m.cbSize=sizeof(m);
     if(GetMonitorInfoW(h,&m))reinterpret_cast<std::vector<Screen>*>(data)->push_back({m.rcMonitor,h,bool(m.dwFlags&MONITORINFOF_PRIMARY)});
     return TRUE;
@@ -34636,11 +34723,12 @@ static void Open(JunkiNotchUiController& ui){
  p.owner=&ui;p.page=0;p.focusIndex=1;
  p.dpi=ui.hwnd?GetDpiForWindow(ui.hwnd)/96.f:1.f;
  WNDCLASSW c{};
- c.hInstance=GetModuleHandleW(nullptr);
+ c.hInstance=ModInstance();
  c.lpfnWndProc=proc;
  c.lpszClassName=kClass;
  c.hCursor=LoadCursorW(nullptr,IDC_ARROW);
- if(!RegisterClassW(&c)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS){view.reset();return;}
+ if(!gearRegistered && !RegisterClassW(&c)){view.reset();return;}
+ gearRegistered=true;
  MONITORINFO mi{};mi.cbSize=sizeof(mi);
  GetMonitorInfoW(MonitorFromWindow(ui.hwnd,MONITOR_DEFAULTTOPRIMARY),&mi);
  int width=p.px(654),height=p.px(584);
@@ -34723,7 +34811,7 @@ static bool Key(MSG& m){
         }
     }
 
-    AppendMenuW(hRoot,MF_STRING,405,L"Settings...\tCtrl+Alt+S");
+    AppendMenuW(hRoot,MF_STRING,405,L"Settings...");
     if(ui.expandedActivity==ActivityId::Media){
         AppendMenuW(hRoot,MF_STRING,406,cfg.resolvedLang==UiLang::Vi?L"Lời đầy đủ và đồng bộ":L"Full lyrics and sync");
 
@@ -35560,19 +35648,16 @@ static void HandleClickAction(JunkiNotchUiController& ui, const HitRegion& hit, 
         }
         case HitId::AudioRowBase: {
             std::wstring epId;
+            float cur=0;
             {
                 std::lock_guard<std::mutex> lock(g_hwMutex);
                 if (hit.param >= 0 && hit.param < static_cast<int>(g_hwState.audioDevices.size())) {
                     epId = g_hwState.audioDevices[hit.param].id;
+                    cur = g_hwState.audioDevices[hit.param].volume;
                 }
             }
             if (!epId.empty()) {
                 // Click row steps volume +10% (wraps softly from 100% -> 20% if already full)
-                float cur = 0.5f;
-                {
-                    std::lock_guard<std::mutex> lock(g_hwMutex);
-                    cur = g_hwState.audioDevices[hit.param].volume;
-                }
                 float d = (cur >= 0.96f) ? -0.70f : 0.10f;
                 {
                     std::lock_guard<std::mutex> lock(g_epCmdMutex);
@@ -36664,6 +36749,11 @@ static void AdvanceJunkiNotchShape(JunkiNotchUiController& ui,const ModSettings&
 }
 
 static void StepAllAnimations(JunkiNotchUiController& ui, bool forceRender = false) {
+    const bool shown=ui.mode==JunkiNotchVisualMode::Expanded&&
+        (ui.expandedActivity==ActivityId::ControlCenter||ui.expandedActivity==ActivityId::Audio||
+         ui.expandedActivity==ActivityId::Bluetooth||ui.expandedActivity==ActivityId::Network||
+         (ui.expandedActivity==ActivityId::Media&&ui.panelPage==7));
+    if(hardwareVisible.exchange(shown)!=shown&&shown&&g_hwCmdEvent)SetEvent(g_hwCmdEvent);
     if(ui.pageTiming.buffer){
         ui.pageTiming.row={};
         ui.pageTiming.Mark(0);
@@ -37194,7 +37284,7 @@ static void StepAllAnimations(JunkiNotchUiController& ui, bool forceRender = fal
         ui.renderDirty = true;
     }
 
-    bool wantRealViz = (cfg.realAudioVisualizer || (cfg.eyesEnabled && cfg.eyesMusicReactive)) &&
+    bool wantRealViz = cfg.realAudioVisualizer &&
                        cfg.enableMedia && media.active && media.playing &&
                        !ui.hiddenByFullscreen && !ui.workstationLocked;
     EnsureWasapiVizState(wantRealViz);
@@ -38699,33 +38789,15 @@ static LRESULT CALLBACK JunkiNotchWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam
             auto options=GetSettingsCopy();
             return !options.islandAlerts?0:options.showPreview?2:1;
         }
-        case WM_COPYDATA:{
-            if(ui->workstationLocked||ui->screenshotHiding||!wParam||!lParam)return 0;
-            auto packet=reinterpret_cast<const COPYDATASTRUCT*>(lParam);
-            bool rich=packet->dwData==0x494C0148;
-            if(!packet->lpData)return 0;
-            if(rich){if(packet->cbData!=sizeof(AppPacket148))return 0;}
-            else if(packet->dwData!=0x494C0146||packet->cbData<4||packet->cbData>342||packet->cbData%2)return 0;
-            DWORD pid=0;GetWindowThreadProcessId(HWND(wParam),&pid);
-            HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
-            if(!process)return 0;
-            wchar_t family[128]{};UINT32 length=128;
-            using GetFamily=LONG(WINAPI*)(HANDLE,UINT32*,PWSTR);
-            auto familyOf=reinterpret_cast<GetFamily>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"GetPackageFamilyName"));
-            bool valid=familyOf&&familyOf(process,&length,family)==ERROR_SUCCESS&&!wcscmp(family,L"JunkiCraft.IslandNotifications_qz61x9v2hkjj6");
-            CloseHandle(process);
-            if(!valid)return 0;
+        case NotificationPipe::ready:{
+            AppPacket148 data{};
+            if(!NotificationPipe::take(data)||ui->workstationLocked||ui->screenshotHiding)return 0;
             auto cfg=GetSettingsCopy();if(!cfg.islandAlerts)return 0;
             OsdEvent e;e.kind=OsdKind::UtilityReminder;e.priority=2;e.durationMs=4500;e.intVal=146;
-            if(rich&&cfg.showPreview){
-                AppPacket148 data;memcpy(&data,packet->lpData,sizeof(data));
-                if(data.title[170]||data.body[170])return 0;
+            if(cfg.showPreview){
                 e.text=data.title;e.subtext=data.body;
                 if(std::any_of(std::begin(data.logo),std::end(data.logo),[](BYTE b){return b!=0;}))
                     e.appLogo=std::make_shared<std::vector<BYTE>>(std::begin(data.logo),std::end(data.logo));
-            }else if(!rich){
-                e.text.assign(static_cast<const wchar_t*>(packet->lpData),packet->cbData/2-1);
-                SplitAppNotice(e);
             }
             ProtectPreview(e,cfg);PostOsdEvent(e);return 1;
         }
@@ -38851,6 +38923,8 @@ static LRESULT CALLBACK JunkiNotchWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam
         }
 
         case WM_POWERBROADCAST:
+            powerDirty.store(true);
+            if(g_hwCmdEvent)SetEvent(g_hwCmdEvent);
             if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND) {
                 ModSettings cfg = GetSettingsCopy();
                 if (ui->timerRunning) {
@@ -39219,11 +39293,9 @@ static LRESULT CALLBACK JunkiNotchInputWndProc(HWND hwnd, UINT msg, WPARAM wPara
 static DWORD WINAPI UiThreadProc(LPVOID param) {
     std::unique_ptr<SafeWorkerCtx> wctx(static_cast<SafeWorkerCtx*>(param));
     auto rt = wctx ? wctx->rt : GetCurrentRuntimeState();
-    HMODULE hModRef = wctx ? wctx->hModRef : nullptr;
     wctx.reset();
     if (!rt || rt->shuttingDown.load(std::memory_order_acquire)) {
         rt.reset();
-        if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
         return 0;
     }
     {
@@ -39242,7 +39314,6 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
             ui.reset();
             if (SUCCEEDED(oleHr)) OleUninitialize();
             rt.reset();
-            if (hModRef) FreeLibraryAndExitThread(hModRef, 1);
             return 1;
         }
         LARGE_INTEGER d2dDoneQpc{};
@@ -39312,28 +39383,30 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
         }
     }
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
-    WNDCLASSEXW existingWc{};
-    existingWc.cbSize = sizeof(existingWc);
-    if (!GetClassInfoExW(hInst, kOverlayClassName, &existingWc)) {
+    HINSTANCE hInst = ModInstance();
+    {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = JunkiNotchWndProc;
         wc.hInstance = hInst;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.lpszClassName = kOverlayClassName;
-        RegisterClassExW(&wc);
+        if(!RegisterClassExW(&wc)){
+            if(SUCCEEDED(oleHr))OleUninitialize();
+            return 1;
+        }
     }
-    WNDCLASSEXW existingInputWc{};
-    existingInputWc.cbSize = sizeof(existingInputWc);
-    if (!GetClassInfoExW(hInst, kInputClassName, &existingInputWc)) {
+    {
         WNDCLASSEXW wcIn{};
         wcIn.cbSize = sizeof(wcIn);
         wcIn.lpfnWndProc = JunkiNotchInputWndProc;
         wcIn.hInstance = hInst;
         wcIn.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wcIn.lpszClassName = kInputClassName;
-        RegisterClassExW(&wcIn);
+        if(!RegisterClassExW(&wcIn)){
+            if(SUCCEEDED(oleHr))OleUninitialize();
+            return 1;
+        }
     }
 
     EnsureRenderSurface(*ui, cfg);
@@ -39355,13 +39428,8 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
     if (!ui->hwnd) {
         DestroyRenderSurface(*ui);
         ui.reset();
-        if (rt->generation == g_runtimeGen.load(std::memory_order_acquire) && g_overlayHwnd.load() == nullptr) {
-            UnregisterClassW(kInputClassName, hInst);
-            UnregisterClassW(kOverlayClassName, hInst);
-        }
         if (SUCCEEDED(oleHr)) OleUninitialize();
         rt.reset();
-        if (hModRef) FreeLibraryAndExitThread(hModRef, 1);
         return 1;
     }
 
@@ -39408,6 +39476,8 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
         ui->frameTimer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
     }
 
+    auto powerSource=RegisterPowerSettingNotification(ui->hwnd,&GUID_ACDC_POWER_SOURCE,DEVICE_NOTIFY_WINDOW_HANDLE);
+    auto battery=RegisterPowerSettingNotification(ui->hwnd,&GUID_BATTERY_PERCENTAGE_REMAINING,DEVICE_NOTIFY_WINDOW_HANDLE);
     ShowWindow(ui->hwnd, SW_SHOWNOACTIVATE);
     StepAllAnimations(*ui, true);
 
@@ -39438,9 +39508,11 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
         }
     }
 
+    if(powerSource)UnregisterPowerSettingNotification(powerSource);
+    if(battery)UnregisterPowerSettingNotification(battery);
     if(GearSettings::window)DestroyWindow(GearSettings::window);GearSettings::view.reset();
-    UnregisterClassW(RegionText::className,GetModuleHandleW(nullptr));
-    UnregisterClassW(GearSettings::kClass,GetModuleHandleW(nullptr));
+    if(RegionText::overlay)DestroyWindow(RegionText::overlay);
+    DestroyDesktopWidget();
 
     if (ui->frameTimer) {
         CloseHandle(ui->frameTimer);
@@ -39466,16 +39538,10 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
     }
     if (IsWindow(myHwnd)) DestroyWindow(myHwnd);
     ui.reset();
-    if (rt->generation == g_runtimeGen.load(std::memory_order_acquire) && g_overlayHwnd.load() == nullptr) {
-        UnregisterClassW(kHostUnderlayClassName, hInst);
-        UnregisterClassW(kInputClassName, hInst);
-        UnregisterClassW(kOverlayClassName, hInst);
-    }
 
     if (SUCCEEDED(oleHr)) OleUninitialize();
     }
     rt.reset();
-    if (hModRef) FreeLibraryAndExitThread(hModRef, 0);
     return 0;
 }
 
@@ -39483,31 +39549,9 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
 // Windhawk Mod Lifecycle Entry Points
 // ============================================================================
 
-BOOL Wh_ModInit() {
+static BOOL WhTool_ModInit() {
     g_whModContextActive.store(true, std::memory_order_release);
     Wh_Log(L"Initializing JunkiNotch mod...");
-
-    // Skip secondary tool-mod / factory explorer.exe processes so only desktop shell spawns the island
-    if (PCWSTR cmd = GetCommandLineW()) {
-        std::wstring low(cmd);
-        for (auto& ch : low) ch = towlower(ch);
-        if (low.find(L"-tool-mod") != std::wstring::npos ||
-            low.find(L"/factory") != std::wstring::npos) {
-            Wh_Log(L"Secondary explorer.exe (%s) skipped.", cmd);
-            g_whModContextActive.store(false, std::memory_order_release);
-            return TRUE;
-        }
-    }
-
-    // Ensure only the primary explorer.exe instance spawns the overlay
-    g_instanceMutex = CreateMutexW(nullptr, FALSE, kMutexName);
-    if (g_instanceMutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-        Wh_Log(L"Secondary explorer.exe instance detected; skipping overlay creation.");
-        g_whModContextActive.store(false, std::memory_order_release);
-        return TRUE;
-    }
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -39520,7 +39564,6 @@ BOOL Wh_ModInit() {
     rt->generation = nextGen;
     if (!rt->CreateEvents()) {
         Wh_Log(L"Failed to create runtime events.");
-        if (g_instanceMutex) { CloseHandle(g_instanceMutex); g_instanceMutex = nullptr; }
         return FALSE;
     }
 
@@ -39576,14 +39619,15 @@ BOOL Wh_ModInit() {
     g_lyricsThread = SpawnSafeWorkerThread(LyricsWorkerThreadProc, nullptr, rt);
     g_assistantThread=SpawnSafeWorkerThread(AssistantWorkerThreadProc,nullptr,rt);
     g_wgcThread = SpawnSafeWorkerThread(WgcWorkerThreadProc, nullptr, rt);
+    notificationThread=SpawnSafeWorkerThread(NotificationPipe::listen,nullptr,rt);
     g_uiThread = SpawnSafeWorkerThread(UiThreadProc, nullptr, rt);
 
     if (!g_uiThread) {
-        Wh_Log(L"Failed to spawn critical UiThreadProc; aborting Wh_ModInit.");
+        Wh_Log(L"Failed to start the UI thread.");
         rt->shuttingDown.store(true, std::memory_order_release);
         g_isShuttingDown.store(true);
         if (rt->stopEvent) SetEvent(rt->stopEvent);
-        for (HANDLE* hp : {&g_mediaThread, &g_hwThread, &g_shelfThread, &g_calThread, &g_dlThread, &g_lyricsThread, &g_wgcThread, &g_assistantThread}) {
+        for (HANDLE* hp : {&notificationThread, &g_mediaThread, &g_hwThread, &g_shelfThread, &g_calThread, &g_dlThread, &g_lyricsThread, &g_wgcThread, &g_assistantThread}) {
             if (*hp) {
                 WaitForSingleObject(*hp, 1000);
                 CloseHandle(*hp);
@@ -39594,14 +39638,13 @@ BOOL Wh_ModInit() {
             std::lock_guard<std::mutex> lock(g_rtMutex);
             g_rtState.reset();
         }
-        if (g_instanceMutex) { CloseHandle(g_instanceMutex); g_instanceMutex = nullptr; }
         return FALSE;
     }
 
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+static void WhTool_ModSettingsChanged() {
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_settings = SettingsStore::Load();
@@ -39622,10 +39665,9 @@ static void NotifySettingsChanged() {
     }
 }
 
-void Wh_ModUninit() {
+static void WhTool_ModUninit() {
     Wh_Log(L"Uninitializing JunkiNotch mod...");
     g_isShuttingDown.store(true);
-    StopWeatherThread();
     auto rt = GetCurrentRuntimeState();
     if (rt) {
         rt->shuttingDown.store(true, std::memory_order_release);
@@ -39646,7 +39688,12 @@ void Wh_ModUninit() {
         if (hwnd && IsWindow(hwnd)) PostMessageW(hwnd, WM_CLOSE, 0, 0);
     }
 
-    HANDLE baseThreads[] = {g_uiThread, g_mediaThread, g_hwThread, g_shelfThread, g_wasapiVizThread, g_calThread, g_dlThread, g_lyricsThread, g_wgcThread, g_assistantThread};
+    StopWeatherThread();
+    // The UI can close the audio thread handle while shutting down.
+    // Join it before collecting the remaining handles.
+    if(g_uiThread&&WaitForSingleObject(g_uiThread,3000)!=WAIT_OBJECT_0)
+        TerminateProcess(GetCurrentProcess(),1);
+    HANDLE baseThreads[] = {notificationThread, g_mediaThread, g_hwThread, g_shelfThread, g_wasapiVizThread, g_calThread, g_dlThread, g_lyricsThread, g_wgcThread, g_assistantThread};
     HANDLE active[ARRAYSIZE(baseThreads)]{};
     DWORD count = 0;
     for (HANDLE h : baseThreads) {
@@ -39662,14 +39709,20 @@ void Wh_ModUninit() {
                 }
             }
             if (WaitForMultipleObjects(count, active, TRUE, 1500) != WAIT_OBJECT_0) {
-                Wh_Log(L"Info: remaining worker(s) hold ModRuntimeState + HMODULE ref until clean exit.");
+                TerminateProcess(GetCurrentProcess(),1); // Dedicated child only.
             }
         }
     }
 
+    // All overlay windows belong to the UI thread, which has now joined.
+    for(auto name:{RegionText::className,GearSettings::kClass,kTileClass,kHostUnderlayClassName,kInputClassName,kOverlayClassName})
+        UnregisterClassW(name,ModInstance());
     WaitAllCameraSessionsOnShutdown(2000);
-    if (HasLiveCameraThreads()) {
-        Wh_Log(L"Info: active camera worker retains ModRuntimeState + HMODULE ref until clean exit.");
+    const auto deadline=GetTickCount64()+1500;
+    while(outstandingWorkers.load()&&GetTickCount64()<deadline)Sleep(10);
+    if (HasLiveCameraThreads()||outstandingWorkers.load()) {
+        // A stuck driver or external service must not outlive mod unload.
+        TerminateProcess(GetCurrentProcess(),1);
     }
 
     if (rt) {
@@ -39685,14 +39738,13 @@ void Wh_ModUninit() {
         }
     }
 
-    for (HANDLE* hp : {&g_uiThread, &g_mediaThread, &g_hwThread, &g_shelfThread, &g_wasapiVizThread, &g_calThread, &g_dlThread, &g_lyricsThread, &g_wgcThread, &g_assistantThread}) {
+    for (HANDLE* hp : {&g_uiThread, &notificationThread, &g_mediaThread, &g_hwThread, &g_shelfThread, &g_wasapiVizThread, &g_calThread, &g_dlThread, &g_lyricsThread, &g_wgcThread, &g_assistantThread}) {
         if (*hp) {
             CloseHandle(*hp);
             *hp = nullptr;
         }
     }
 
-    // Null global aliases and drop coordinator reference; last surviving worker destroys ModRuntimeState & Frees HMODULE cleanly
     g_stopEvent = nullptr;
     g_mediaCmdEvent = nullptr;
     g_hwCmdEvent = nullptr;
@@ -39713,9 +39765,183 @@ void Wh_ModUninit() {
         if (SUCCEEDED(comHr)) CoUninitialize();
     }
 
-    if (g_instanceMutex) {
-        CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-    }
     g_whModContextActive.store(false, std::memory_order_release);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{};
+    si.cb=sizeof(si);
+    si.dwFlags=STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
