@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              taskbar-icon-pop-up-animation
 // @name            Taskbar Icon Pop-Up Animation
-// @description     Live taskbar button magnification for the primary horizontal taskbar
+// @description     Live taskbar button magnification on multiple monitors
 // @version         1.0.0
 // @author          VibeHurt
 // @github          https://github.com/VibeHurt
@@ -25,8 +25,8 @@ Taskbar Dock Animation and Taskbar Dock Animation Plus scale buttons inside
 the taskbar, where the edge can clip them. This mod uses a separate
 click-through window and live composition surfaces. It manages the window,
 tracks button positions and restores the native visuals when the wave ends.
-That rendering path has its own lifecycle and supports only the primary
-horizontal taskbar. Keeping it separate lets users keep the standard taskbar
+Each horizontal taskbar has its own animation window and display scale.
+Keeping it separate lets users keep the standard taskbar
 height and choose motion without magnification or include the system tray.
 
 ## Settings
@@ -40,7 +40,7 @@ height and choose motion without magnification or include the system tray.
 
 ## Compatibility
 
-Designed for the primary horizontal taskbar at the top or bottom of the
+Designed for horizontal taskbars at the top or bottom of each
 screen on Windows 11 x64. Disable other taskbar dock animations before use.
 Large scale values can soften icons or cause neighboring buttons to overlap.
 
@@ -116,7 +116,6 @@ std::atomic<bool> stopping{false};
 std::atomic<int> maxPercent{130}, radiusPx{140};
 std::atomic<bool> systemButtons{true}, trayButtons{false}, magnify{true};
 std::mutex windowLock;
-HWND published{};
 
 // Only the XAML thread that created the popup accesses the session.
 struct Button {
@@ -136,6 +135,7 @@ struct Button {
   ULONGLONG fadeStart{};
 };
 struct Session {
+  const DWORD thread = GetCurrentThreadId();
   HWND bar{}, window{};
   FrameworkElement frame{nullptr};
   bool watchingTrayEntry{};
@@ -153,7 +153,33 @@ struct Session {
   ULONGLONG idleSince{};
   bool invalidated{};
 };
-thread_local Session* session;
+// Taskbars can share a XAML thread. Only their owner thread may use the
+// returned session. Unload requests destruction through the popup's HWND.
+std::vector<Session*> sessions;
+Session* FindSession(HWND hwnd) {
+  const DWORD thread = GetCurrentThreadId();
+  std::lock_guard guard(windowLock);
+  for (auto s : sessions)
+    if (s->thread == thread && (s->bar == hwnd || s->window == hwnd))
+      return s;
+  return nullptr;
+}
+bool Publish(Session* s) {
+  std::lock_guard guard(windowLock);
+  if (stopping) return false;
+  for (auto other : sessions)
+    if (other->bar == s->bar) return false;
+  sessions.push_back(s);
+  return true;
+}
+bool IsTaskbar(HWND bar) {
+  wchar_t cls[64]{};
+  DWORD pid{};
+  return bar && GetWindowThreadProcessId(bar, &pid) &&
+         pid == GetCurrentProcessId() && GetClassNameW(bar, cls, 64) &&
+         (!wcscmp(cls, L"Shell_TrayWnd") ||
+          !wcscmp(cls, L"Shell_SecondaryTrayWnd"));
+}
 bool Contains(std::wstring_view s, std::wstring_view key) {
   return s.find(key) != s.npos;
 }
@@ -372,8 +398,11 @@ void Tick(Session& s) {
     r.Height *= s.dpi;
     // An input packet queued before a display switch may still refer to
     // the old desktop coordinates. Never hide a button for an off-bar copy.
+    const float centerX = r.X + r.Width * .5f;
     const float centerY = r.Y + r.Height * .5f;
-    if (centerY < bar.top || centerY >= bar.bottom) r = {};
+    if (centerX < bar.left || centerX >= bar.right ||
+        centerY < bar.top || centerY >= bar.bottom)
+      r = {};
     float d = std::abs(p.x - (r.X + r.Width / 2));
     if (r.Width > 0 && r.Height > 0) {
       if (d <= r.Width / 2 + 2)
@@ -542,11 +571,18 @@ void Tick(Session& s) {
       if (b.preparingSince && !b.prepared) b.prepared = commit;
   }
 }
-void PointerInput(IUnknown* self, IUnknown* event);
+constexpr UINT closeOverlay = WM_APP + 91;
+void PointerInput(IUnknown* self, IUnknown* event, bool tray = false,
+                  HWND expectedBar = nullptr);
 LRESULT CALLBACK OverlayWndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
   if (m == WM_NCHITTEST) return HTTRANSPARENT;
   if (m == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
   if (m == WM_ERASEBKGND) return 1;
+  auto session = FindSession(w);
+  if (m == closeOverlay && stopping && session && session->window == w) {
+    DestroyWindow(w);
+    return 0;
+  }
   if ((m == WM_DISPLAYCHANGE || m == WM_DWMCOMPOSITIONCHANGED ||
        m == WM_DPICHANGED) &&
       session && session->window == w)
@@ -565,7 +601,7 @@ LRESULT CALLBACK OverlayWndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         GetTickCount64() - session->idleSince < 500) {
       // Pin the root: resuming after fullscreen may recreate this HWND.
       auto frame = session->frame;
-      PointerInput(get_unknown(frame), nullptr);
+      PointerInput(get_unknown(frame), nullptr, true, session->bar);
     } else {
       KillTimer(w, 2);
     }
@@ -582,12 +618,12 @@ LRESULT CALLBACK OverlayWndProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     return 0;
   }
   if (m == WM_NCDESTROY && session && session->window == w) {
-    auto s = session;
-    session = nullptr;
-    for (auto& b : s->buttons) Restore(b, *s);
-    delete s;
-    std::lock_guard guard(windowLock);
-    if (published == w) published = nullptr;
+    {
+      std::lock_guard guard(windowLock);
+      std::erase(sessions, session);
+    }
+    for (auto& b : session->buttons) Restore(b, *session);
+    delete session;
   }
   return DefWindowProcW(w, m, wp, lp);
 }
@@ -596,15 +632,20 @@ using MovedFn = HRESULT(WINAPI*)(IUnknown*, IUnknown*);
 MovedFn TaskbarFrame_OnPointerMoved_Original, frameEnteredOriginal,
     trayEnteredOriginal, trayMovedOriginal;
 MovedFn iconEnteredOriginal, omniEnteredOriginal;
-void PointerInput(IUnknown* self, IUnknown* event) {
+void PointerInput(IUnknown* self, IUnknown* event, bool tray, HWND expectedBar) {
   if (stopping) return;
+  Session* session = nullptr;
   try {
-    HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr);
     POINT p{};
     RECT rect{};
-    if (!GetCursorPos(&p) || !PanelAvailable(bar, rect) ||
-        !PtInRect(&rect, p) || GetAncestor(WindowFromPoint(p), GA_ROOT) != bar)
+    if (!GetCursorPos(&p)) return;
+    HWND hit = WindowFromPoint(p);
+    HWND bar = GetAncestor(hit, GA_ROOT);
+    if ((expectedBar && expectedBar != bar) || !IsTaskbar(bar) ||
+        !PanelAvailable(bar, rect) || !PtInRect(&rect, p))
       return;
+    session = FindSession(bar);
+    if (tray && session && session->lastTick && !session->settled) return;
     if (session && session->settled &&
         (session->lastCursor.x != p.x || session->lastCursor.y != p.y)) {
       if (SetTimer(session->window, 1, 16, nullptr)) session->settled = false;
@@ -618,23 +659,51 @@ void PointerInput(IUnknown* self, IUnknown* event) {
     // Both the taskbar and its tray extension drive the same session.
     frame = root.Content().try_as<FrameworkElement>();
     if (!frame || !frame.IsLoaded()) return;
+    // A delayed event may arrive after the cursor crossed to another bar.
+    if (!session || session->frame != frame) {
+      std::lock_guard guard(windowLock);
+      for (auto other : sessions)
+        if (other->thread == GetCurrentThreadId() && other->bar != bar &&
+            get_abi(other->frame) == get_abi(frame))
+          return;
+    }
     const float dpi = float(root.RasterizationScale());
     const bool cachedOrigin = session && session->frame == frame &&
                               EqualRect(&rect, &session->barRect) &&
                               session->dpi == dpi;
     POINT origin = cachedOrigin ? session->rootOrigin : POINT{};
     const auto now = GetTickCount64();
-    if (session &&
-        (session->invalidated || session->bar != bar ||
-         session->frame != frame ||
-         (session->lastTick && !EqualRect(&rect, &session->barRect)) ||
-         (!session->lastTick && session->idleSince &&
-          now - session->idleSince > 2000) ||
-         (session->lastTick && now - session->lastTick > 2000)))
-      DestroyWindow(session->window);
+    const bool restart =
+        session && (session->invalidated || session->dpi != dpi ||
+                    session->frame != frame ||
+                    (session->lastTick && !EqualRect(&rect, &session->barRect)) ||
+                    (!session->lastTick && session->idleSince &&
+                     now - session->idleSince > 2000) ||
+                    (session->lastTick && now - session->lastTick > 2000));
+    bool located = cachedOrigin;
+    if (event && (!session || !session->lastTick || restart)) {
+      Input::PointerRoutedEventArgs args{nullptr};
+      check_hresult(event->QueryInterface(
+          guid_of<Input::PointerRoutedEventArgs>(), put_abi(args)));
+      auto point = args.GetCurrentPoint(frame);
+      auto pt = point.Position();
+      POINTER_INFO packet{};
+      const bool matched = GetPointerInfo(point.PointerId(), &packet) &&
+                           packet.frameId == point.FrameId();
+      if (matched && !PtInRect(&rect, packet.ptPixelLocation)) return;
+      if (matched || !located) {
+        const auto screen = matched ? packet.ptPixelLocation : p;
+        origin = {screen.x - LONG(std::lround(pt.X * dpi)),
+                  screen.y - LONG(std::lround(pt.Y * dpi))};
+        located = true;
+      }
+    }
+    if (restart) {
+      if (!DestroyWindow(session->window)) return;
+      session = nullptr;
+    }
     if (!session) {
-      std::unique_lock guard(windowLock);
-      if (stopping || published) return;
+      if (stopping) return;
       auto comp =
           ElementCompositionPreview::GetElementVisual(frame).Compositor();
       auto s = std::make_unique<Session>();
@@ -648,7 +717,8 @@ void PointerInput(IUnknown* self, IUnknown* event) {
       HWND w = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT |
                                    WS_EX_NOREDIRECTIONBITMAP |
                                    WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                               className, L"", WS_POPUP | WS_DISABLED, 0, 0, 0,
+                               className, L"", WS_POPUP | WS_DISABLED,
+                               rect.left, rect.top, 0,
                                0, bar, nullptr, Module(), nullptr);
       if (!w) return;
       try {
@@ -656,36 +726,22 @@ void PointerInput(IUnknown* self, IUnknown* event) {
         check_hresult(
             interop->CreateDesktopWindowTarget(w, TRUE, put_abi(s->target)));
         s->target.Root(s->scene);
+        s->window = w;
+        if (!Publish(s.get())) {
+          DestroyWindow(w);
+          return;
+        }
+        session = s.release();
       } catch (...) {
         DestroyWindow(w);
         throw;
       }
-      s->window = w;
-      session = s.release();
-      published = w;
     }
     if (!session->lastTick || !EqualRect(&rect, &session->barRect)) {
-      bool located = cachedOrigin;
-      if (event) {
-        Input::PointerRoutedEventArgs args{nullptr};
-        check_hresult(event->QueryInterface(
-            guid_of<Input::PointerRoutedEventArgs>(), put_abi(args)));
-        auto point = args.GetCurrentPoint(frame);
-        auto pt = point.Position();
-        POINTER_INFO packet{};
-        const bool matched = GetPointerInfo(point.PointerId(), &packet) &&
-                             packet.frameId == point.FrameId();
-        if (matched || !located) {
-          const auto screen = matched ? packet.ptPixelLocation : p;
-          origin = {screen.x - LONG(std::lround(pt.X * dpi)),
-                    screen.y - LONG(std::lround(pt.Y * dpi))};
-          located = true;
-        }
-      }
       // A fast mouse can be several buttons ahead of the routed packet.
       // Prefer the island's client origin if its size matches XamlRoot.
       const auto size = root.Size();
-      for (HWND child = WindowFromPoint(p); child; child = GetParent(child)) {
+      for (HWND child = hit; child; child = GetParent(child)) {
         RECT client{};
         POINT corner{};
         if (GetClientRect(child, &client) &&
@@ -728,9 +784,8 @@ HRESULT WINAPI TaskbarFrame_OnPointerMoved_Hook(IUnknown* self,
 template <MovedFn* Next>
 HRESULT WINAPI TrayInput(IUnknown* self, IUnknown* event) {
   const HRESULT result = (*Next)(self, event);
-  if (SUCCEEDED(result) && systemButtons && trayButtons &&
-      (!session || !session->lastTick || session->settled))
-    PointerInput(self, event);
+  if (SUCCEEDED(result) && systemButtons && trayButtons)
+    PointerInput(self, event, true);
   return result;
 }
 // Older taskbar builds keep the tray classes in the view module.
@@ -891,11 +946,13 @@ void Wh_ModAfterInit() {
 void Wh_ModSettingsChanged() { Settings(); }
 void Wh_ModBeforeUninit() {
   stopping = true;
-  HWND w{};
+  std::vector<HWND> windows;
   {
     std::lock_guard guard(windowLock);
-    w = published;
+    for (auto s : sessions) windows.push_back(s->window);
   }
-  if (w) SendMessageW(w, WM_CLOSE, 0, 0);
+  for (HWND w : windows)
+    if (GetClassLongPtrW(w, GCLP_WNDPROC) == ULONG_PTR(OverlayWndProc))
+      SendMessageW(w, closeOverlay, 0, 0);
 }
 void Wh_ModUninit() { UnregisterClassW(className, Module()); }
