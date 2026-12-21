@@ -2,7 +2,7 @@
 // @id              tray-ghost-cleaner
 // @name            Tray Ghost Icon Cleaner
 // @description     Removes leftover tray icons of programs that crashed or were killed, the moment they exit. For Windows 10 and older Windows 11 versions; newer Windows 11 already does this itself
-// @version         1.0
+// @version         1.0.1
 // @author          Solo_mag
 // @github          https://github.com/Solomag
 // @include         explorer.exe
@@ -67,6 +67,10 @@ internal Explorer data.
   and Windows 11 with the Windows 10 taskbar restored.
 * Not needed on newer Windows 11 versions with the XAML notification area: Explorer
   there tracks the processes that own tray icons and removes the icons itself.
+
+## See also
+
+[Sharp Taskbar Icons After Remote Desktop or Resolution Change](https://windhawk.net/mods/rdp-icon-refresh): fixes blurry taskbar and tray icons after a Remote Desktop session or a display resolution change.
 */
 // ==/WindhawkModReadme==
 

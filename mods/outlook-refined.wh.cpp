@@ -1,9 +1,10 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: favorites groups, per-account compose buttons, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, and a print layout
-// @version         0.6.5
+// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, and a print layout
+// @version         0.10.0
 // @author          Analytic Endeavors
+// @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
 // @include         olk.exe
 // @architecture    x86-64
@@ -15,17 +16,20 @@
 /*
 # Outlook Refined
 
-By Reid Havens, co-founder of
-[Analytic Endeavors](https://go.analyticendeavors.com/outlook-refined), who builds tools
-like this one for the community.
-
 Restyles the new Outlook for Windows (olk.exe) from inside its own page. The mod
 adds one script to each Outlook window when the window is created, and the
 script stops at once unless the page is one of Outlook's own. It opens no ports
 and brings nothing of its own down from the network: every asset it draws with
 is in this file. It reads your account addresses from Outlook's own storage, to
-label the folder tree, and with the agenda, month grid or Other card on it calls
-Outlook's mail service as described below.
+label the folder tree. It calls Outlook's mail service when the agenda, month
+grid or Other card is on, and after each From switch, as described below.
+
+[![Visit analyticendeavors.com](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/visit-analyticendeavors-v1.png)](https://analyticendeavors.com/?utm_source=outlook-refined&utm_medium=windhawk-readme&utm_campaign=readme-cta)
+
+**Made by Analytic Endeavors.** We're Microsoft MVPs who help teams get more from Power BI and
+Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
+our free community tools. If your team needs a hand with its data and reporting work, we'd like
+to hear from you.
 
 ![Folder pane](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/folder-pane.png)
 
@@ -36,19 +40,26 @@ Outlook window the next time you switch to it.
 your calendar and inbox through Outlook's own mail service, from inside its
 page, signed with the session Outlook already holds: the mod keeps the request
 headers Outlook sets, in memory, and reuses them. Those features refresh every
-few minutes while they are on, and each is off until you turn it on. Nothing is
-stored, logged or sent anywhere else, and no credential is written down.
+few minutes while they are on, and each is off until you turn it on. Switch
+From in place is on by default and uses the same service after a From switch:
+it looks up the new draft, checks that the old draft (and, for a reply,
+Outlook's copy of the original in the new account) sits in that account's
+Drafts folder, and moves those up to two items to Deleted Items, where they can
+be recovered. Turn off Switch From in place to stop it. Nothing is stored,
+logged or sent anywhere else, and no credential is written down.
 
-**Where your edits are kept.** Groups, renames, folds, account order and the
-pane and card sizes are saved in Windhawk's own storage for this mod, so they
+**Where your edits are kept.** Groups, renames, folds, account order, folder
+colors and the pane and card sizes are saved in Windhawk's own storage for this mod, so they
 leave when the mod does. State an earlier version wrote into Outlook's own local
 storage is moved across the first time this one runs. Other Outlook windows
 that are already open pick up a change as soon as you move into them.
 
 **Folder pane:** Favorites in groups that fold (right-click a group header for
 its menu, drag a favorite to move it, Shift+right-click it to rename or move
-it), per-account compose buttons, a resizable pane, account trees under one
-foldable heading, accounts reordered by dragging.
+it), per-account compose buttons, short account labels (shared mailboxes
+included), a color for any folder (Shift+right-click it, then Color..., with
+Outlook's own palette in light and dark), a resizable pane, account trees under
+one foldable heading, accounts reordered by dragging.
 
 **Agenda:** today and the next days from every account's calendar at the bottom
 of the folder pane, with a join button for online meetings, under a month grid
@@ -63,16 +74,41 @@ event tiles, overlapping events cascaded or merged.
 **Reading pane:** To and Cc on one line, a compact blocked-content bar, a
 readable body width. **Ribbon:** the group-name row under the buttons goes.
 
+**Snooze:** Outlook's snooze menus (Snooze in a message's right-click menu, and
+the ribbon's Snooze button) offer Later today, Tomorrow AM (9 AM), Tomorrow PM
+(1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and
+Choose a date. Later today shows while Outlook offers it, times follow Outlook's
+12 or 24-hour clock, and a choice a week out shows its date. Each choice is
+handed to Outlook's own snooze code inside the page,
+so the message is snoozed exactly as Outlook's own presets do it; the mod sends
+nothing itself. A message open in a window of its own may keep Outlook's presets.
+
+**From, another account:** picking an address from another account in a
+draft's From menu moves the draft to that account in the same window instead
+of opening a blank message: recipients, subject and text stay, the new
+account's signature goes in, and a reply keeps its thread. It is Outlook's own
+built-in switch, which ships turned off; the mod turns it on for that one
+choice. The old draft goes to Deleted Items once the new one is saved, and so
+does the copy of the original that Outlook puts in the new account's Drafts
+for a reply; each is moved only after checking it sits in Drafts. Where an
+organization does not allow items to move between accounts, Outlook opens a
+new message as before, with the recipients, subject and written text carried
+in.
+
 **Print:** printing a message prints the message, not the whole window: the
 panes, ribbon and buttons go, panes that scroll are released so nothing is cut
 off, quoted replies can be lightened or dropped, pictures and tables are kept
 whole, and anything too wide for the page is scaled down to fit.
 
-**Known limits.** Most features find Outlook's own elements by English labels
-("Focused", "Other", "Navigation pane", "Reading Pane") and read times written
-as 1:30 PM, so in another display language, or with a 24-hour clock, those
-parts quietly do nothing. The folder pane, the agenda and the print layout are
-the parts that depend on this most.
+**Display languages.** Outlook's parts, folders, messages and events are read
+from Outlook's own data, so the mod works in any display language and with a
+24-hour clock. A few things still read English words: the compact
+blocked-content bar knows only Outlook's English notice; print knows only reply
+headers written in English ("From:", "Sent:"), which follow the sender's
+language, and only the English "+2 others" recipient chip; "Hide 'Add account'"
+on its own finds that row by its English name; and the agenda hides only the
+English "Microsoft Teams meeting" location. The mod's own menus and labels are
+in English.
 */
 // ==/WindhawkModReadme==
 
@@ -99,7 +135,7 @@ the parts that depend on this most.
     - label: ""
       $name: Short label
   $name: Account labels
-  $description: Short names for accounts in the folder pane, pattern groups and the calendar list
+  $description: Short names for accounts and shared mailboxes in the folder pane, pattern groups and the calendar list
 - primaryAccount: ""
   $name: Primary account address
   $description: Leave empty to detect it. Outlook names the primary account's folders without an address suffix
@@ -154,6 +190,12 @@ the parts that depend on this most.
   $description: A CSS width such as 90ch or 800px. Empty for Outlook's own
 - hideRibbonGroupLabels: true
   $name: Ribbon, hide group names
+- snoozeChoices: true
+  $name: Snooze choices
+  $description: Outlook's snooze menus offer Later today, Tomorrow AM (9 AM), Tomorrow PM (1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and Choose a date
+- fromSwitch: true
+  $name: Switch From in place
+  $description: Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message. Where an organization does not allow items to move between accounts, the new message Outlook opens gets the recipients, subject and text written so far. On by default; after a switch it moves the old draft, and a reply's copy of the original in the new account's Drafts, to Deleted Items through Outlook's mail service. Turn it off to stop those calls
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -170,7 +212,7 @@ the parts that depend on this most.
   $name: Print, quoted replies
   $options:
   - show: Print them as they are
-  - lighten: Print them smaller and grey
+  - lighten: Print them smaller and gray
   - hide: Leave them out
 */
 // ==/WindhawkModSettings==
@@ -245,7 +287,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const SESSION_V = 5;
   const session = (window.__olktSession && window.__olktSession.v === SESSION_V) ? window.__olktSession : (window.__olktSession = (() => {
     const byAnchor = new Map(); // x-anchormailbox -> { base, headers, at }
-    const byCategory = new Map(); // x-anchormailbox (or '*') -> Map(category name -> colour index)
+    const byCategory = new Map(); // x-anchormailbox (or '*') -> Map(category name -> color index)
     const asked = new Set(); // mailboxes whose palette has been asked for, so it is asked once
     const KEEP = ['authorization', 'x-owa-sessionid', 'x-client-version', 'x-tenantid', 'prefer', 'x-owa-hosted-ux', 'x-req-source'];
     const listeners = new Set();
@@ -278,7 +320,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       if (fresh) for (const fn of listeners) { try { fn(anchor); } catch {} }
     };
     // Each category in the startup payload is written as {"Name":"...","Color":n,"Id":"..."},
-    // where the colour is an index into Outlook's fixed palette. Pulled out with a search
+    // where the color is an index into Outlook's fixed palette. Pulled out with a search
     // rather than by parsing the whole payload, which is large and none of our business.
     const CATEGORY = /\{"Name":"((?:[^"\\]|\\.)*)","Color":(-?\d+),"Id":"/g;
     const readPalette = (anchor, text) => {
@@ -291,7 +333,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         if (name && color >= 0) map.set(name, color);
       }
       // Only for the mailbox it came from: two accounts can give the same category name
-      // different colours, and a palette with no mailbox on it belongs to none of them.
+      // different colors, and a palette with no mailbox on it belongs to none of them.
       if (map.size && anchor) byCategory.set(anchor, map);
     };
     const isStartup = url => { try { return /\/owa\/startupdata\.ashx/i.test(new URL(url, location.href).pathname); } catch { return false; } };
@@ -377,7 +419,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   if (window.__olkt) window.__olkt.remove();
   const gen = window.__olktGen = (window.__olktGen || 0) + 1;
   const current = () => window.__olktGen === gen;
-  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, #olkt-style';
+  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, #olkt-style';
   document.querySelectorAll(OURS).forEach(n => n.remove());
 
   const FOLD_KEY = 'olkt-folds';
@@ -385,7 +427,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const FAVORITES_KEY = 'olkt-favorites';
   const ACCOUNT_ORDER_KEY = 'olkt-account-order';
   // Static choices come from the mod's settings. Edits made inside Outlook (groups,
-  // renames, folds, account order, pane and card sizes) belong to the mod rather than to
+  // renames, folds, account order, folder colors, pane and card sizes) belong to the mod rather than to
   // Outlook, so they live in Windhawk's own storage: this script asks for them over the
   // WebView's message channel and sends each change back the same way. Nothing of ours
   // is left in Outlook's profile when the mod goes.
@@ -393,7 +435,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // The settings as the mod sends them in each state answer, without the per-load key.
   const configText = ({ key, ...rest }) => JSON.stringify(rest);
   const CONFIG_TEXT = configText(S);
-  const STORE_KEYS = [FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds'];
+  const COLORS_KEY = 'olkt-folder-colors';
+  const STORE_KEYS = [COLORS_KEY, FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds'];
   const store = (() => {
     const mem = new Map();
     // A copy started by a settings change takes over the state the copy before it had
@@ -518,14 +561,18 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     };
   })();
   const stored = (key, fallback) => { try { const v = JSON.parse(store.getItem(key)); return Array.isArray(v) ? v : fallback; } catch { return fallback; } };
-  // Pattern groups fill themselves with each account's folder of that name.
+  // Pattern groups fill themselves with each account's folder of that name. A shipped
+  // pattern, while it is left as shipped, also takes the folder of the type it names
+  // (Outlook's own type for it), which is how it finds that folder in another display language.
+  const SHIPPED_TYPES = new Map();
+  const shipped = (id, label, match, type, more) => { SHIPPED_TYPES.set(match, type); return { id, label, match, autoLabel: true, ...more, items: [] }; };
   const DEFAULT_FAVORITES = [
     { id: 'outgoing', label: 'Outgoing', items: [
-      { id: 'out-drafts', label: 'Drafts', match: '^drafts( \\(.*\\))?$', autoLabel: true, items: [] },
-      { id: 'out-sent', label: 'Sent', match: '^sent items( \\(.*\\))?$', autoLabel: true, items: [] },
-      { id: 'out-outbox', label: 'Outbox', match: '^outbox( \\(.*\\))?$', autoLabel: true, folded: true, items: [] },
+      shipped('out-drafts', 'Drafts', '^drafts( \\(.*\\))?$', 'drafts'),
+      shipped('out-sent', 'Sent', '^sent items( \\(.*\\))?$', 'sentitems'),
+      shipped('out-outbox', 'Outbox', '^outbox( \\(.*\\))?$', 'outbox', { folded: true }),
     ] },
-    { id: 'junk', label: 'Junk', match: '^(junk email|spam)( \\(.*\\))?$', autoLabel: true, items: [] },
+    shipped('junk', 'Junk', '^(junk email|spam)( \\(.*\\))?$', 'junkemail'),
   ];
   const lower = s => String(s || '').trim().toLowerCase();
   // Accounts in the saved drag order first, then the ones that only have a label.
@@ -550,6 +597,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     calendarOverlap: S.overlapLayout !== 'none',
     readingWidth: S.readingWidth || '',
     hideRibbonGroupLabels: !!S.hideRibbonGroupLabels,
+    snooze: S.snoozeChoices !== false,
+    fromSwitch: S.fromSwitch !== false,
     agenda: S.agenda !== false,
     agendaDays: Math.max(1, Math.min(14, Number(S.agendaDays) || 3)),
     monthHeatMap: S.monthHeatMap !== false,
@@ -571,9 +620,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   }
   // With several accounts Outlook usually suffixes every account's folders, the
   // primary's too; the plain name is the fallback for the primary only.
+  // In another display language the inbox has another name, so it is the inbox-type row
+  // carrying the account's address (or, for the primary, the one with none).
   const inboxOf = account => {
     const suffixed = `inbox (${account})`;
-    return !document.querySelector(row(suffixed)) && account === primary() ? 'inbox' : suffixed;
+    if (document.querySelector(row(suffixed))) return suffixed;
+    const inboxes = [...document.querySelectorAll('[role="treeitem"][data-folder-name]')]
+      .filter(r => (folderData(r) || {}).type === 'inbox').map(r => r.getAttribute('data-folder-name'));
+    const own = inboxes.find(n => lower(n).endsWith(`(${account})`));
+    if (own) return own;
+    if (account !== primary()) return suffixed;
+    return inboxes.find(n => !/\([^()]+@[^()]+\)$/.test(n)) || 'inbox';
   };
   let folds = {};
   try { folds = JSON.parse(store.getItem(FOLD_KEY) || '{}'); } catch {}
@@ -583,7 +640,14 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   paneWidth = paneWidth || cfg.paneWidth;
 
   const q = s => '"' + CSS.escape(s) + '"';
-  const PANE = '[role="region"][aria-label="Navigation pane"]';
+  // Outlook's parts are found by hooks that hold in every display language (data-app-section,
+  // data-test-id, ids, or our own marker), each with its English label kept as a fallback
+  // inside :is(), which leaves the specificity of every rule as it was.
+  // The folder pane: the region that holds Outlook's NavigationPane block (marked in ensure()).
+  const PANE = ':is([role="region"][aria-label="Navigation pane"], [data-olkt-pane])';
+  // Outlook's New button: by its English label, else by its ribbon id.
+  const newButton = () => document.querySelector('[data-app-section="Ribbon"] button[aria-label="New"]')
+    || document.querySelector('[data-app-section="Ribbon"] button[data-unique-id="Ribbon-588"]');
   const ACCT_ROOT = '[role="treeitem"][aria-level="1"][id^="primaryMailboxRoot"]';
   const ACCT_LIST = `div:has(> div > ${ACCT_ROOT})`;
   const FAVS = '[data-olkt-favs]';
@@ -633,19 +697,51 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // root, whose mailbox is some other account's. A node kept from an earlier render
   // can still point at the older fiber, so only the one drawn with this name counts.
   function rowAccount(el) {
+    return drawnProp(el, 'mailboxInfo', 2, b => lower(b.mailboxSmtpAddress));
+  }
+  // The fiber React last committed for a DOM node. The node keeps a pointer to the fiber it
+  // was created with, which after an update can be the stale half of the pair; the committed
+  // half is the one whose props are the node's current props.
+  function liveFiber(el) {
+    const keys = Object.keys(el);
+    const fk = keys.find(k => k.startsWith('__reactFiber$')), pk = keys.find(k => k.startsWith('__reactProps$'));
+    const f = fk && el[fk];
+    if (!f) return null;
+    return pk && f.alternate && f.memoizedProps !== el[pk] && f.alternate.memoizedProps === el[pk] ? f.alternate : f;
+  }
+  function drawnFiber(el) {
+    const name = el.getAttribute('data-folder-name');
+    const drawn = f => f && f.memoizedProps && f.memoizedProps['data-folder-name'] === name;
+    let f = liveFiber(el);
+    if (!drawn(f)) f = f && f.alternate;
+    return drawn(f) ? f : null;
+  }
+  // A prop from the row's React fiber or the `depth - 1` components above it, read through
+  // `pick`, which returns '' for a value it cannot use. Only the fiber drawn with the row's
+  // current name counts.
+  function drawnProp(el, prop, depth, pick) {
     try {
-      const key = Object.keys(el).find(k => k.startsWith('__reactFiber$'));
-      const name = el.getAttribute('data-folder-name');
-      const drawn = f => f && f.memoizedProps && f.memoizedProps['data-folder-name'] === name;
-      let f = key && el[key];
-      if (!drawn(f)) f = f && f.alternate;
-      if (!drawn(f)) return '';
-      for (let i = 0; f && i < 2; f = f.return, i++) {
-        const box = f.memoizedProps && f.memoizedProps.mailboxInfo;
-        if (box && typeof box.mailboxSmtpAddress === 'string') return lower(box.mailboxSmtpAddress);
+      for (let f = drawnFiber(el), i = 0; f && i < depth; f = f.return, i++) {
+        const v = f.memoizedProps && f.memoizedProps[prop];
+        const got = v ? pick(v) : '';
+        if (got) return got;
       }
     } catch {}
     return '';
+  }
+  // A folder row as Outlook's data has it, in any display language: its well-known type
+  // ('inbox', 'drafts', 'sentitems', 'outbox', 'junkemail' and so on, '' for the user's own
+  // folders), its item and unread counts, and its name as the row's tooltip gives it. Null
+  // when the row was not drawn from that data (then the English title is read instead).
+  function folderData(el) {
+    try {
+      for (let f = drawnFiber(el), i = 0; f && i < 3; f = f.return, i++) {
+        const p = f.memoizedProps;
+        if (p && typeof p.distinguishedFolderId === 'string')
+          return { type: p.distinguishedFolderId, total: p.totalCount, unread: p.unreadCount, name: typeof p.tooltipNameContent === 'string' ? p.tooltipNameContent : '' };
+      }
+    } catch {}
+    return null;
   }
   function accountOf(name, el) {
     const m = /\(([^()]+@[^()]+)\)$/.exec(name);
@@ -673,21 +769,29 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
     return re;
   }
+  // Whether a group's pattern takes a favorite: by its name, or by its type (see SHIPPED_TYPES).
+  function takes(group, name, el) {
+    if (!group.match || !name) return false;
+    if (pattern(group.match).test(name)) return true;
+    const type = SHIPPED_TYPES.get(group.match);
+    if (!type) return false;
+    el = el || document.querySelector(favRow(name));
+    return !!el && (folderData(el) || {}).type === type;
+  }
   function matchedIn(group) {
     if (!group.match) return [];
-    const re = pattern(group.match);
     const hidden = new Set(cfg.hide);
     const accountKeys = Object.keys(cfg.accounts || {}); // current, so a drag reorders these too
     return favoriteRows()
       .map(el => ({ el, name: el.getAttribute('data-folder-name') }))
-      .filter(({ name }) => name && re.test(name) && !hidden.has(name) && !findFolder(name))
+      .filter(({ el, name }) => name && takes(group, name, el) && !hidden.has(name) && !findFolder(name))
       .map(({ el, name }) => {
         const acct = accountOf(name, el);
         return { name, rank: accountKeys.indexOf(acct), label: group.autoLabel ? (cfg.accounts[acct] || acct || name) : undefined };
       })
       .sort((a, b) => (a.rank < 0 ? 99 : a.rank) - (b.rank < 0 ? 99 : b.rank));
   }
-  const matchesAnyGroup = name => groups().some(({ n: g }) => g.match && pattern(g.match).test(name));
+  const matchesAnyGroup = name => groups().some(({ n: g }) => takes(g, name));
 
   function save() {
     // Saved by the mod, per PC; other open Outlook windows read it when they next start.
@@ -742,16 +846,20 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     out.push(`.olkt-resize:hover,.olkt-resize.dragging{background:var(--colorBrandStroke1,#4aa3f0);opacity:.6}`);
 
     if (cfg.hideAccountTrees) {
-      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"])){display:none!important}`);
+      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"], [id="favoritesRoot"])){display:none!important}`);
       out.push(`${PANE} div:has(> ${row('add account')}){display:none!important}`);
     }
     for (const [acct, name] of Object.entries(cfg.accounts || {})) {
       if (!name) continue;
-      const r = `${PANE} [role="treeitem"][aria-level="1"][data-folder-name=${q(acct)}] > span:first-of-type`;
-      out.push(`${r}{font-size:0!important}`, `${r}::after{content:${JSON.stringify(name)};font-size:${size}}`);
+      for (const r of [`${PANE} [role="treeitem"][aria-level="1"][data-folder-name=${q(acct)}] > span:first-of-type`,
+                       `${PANE} [role="treeitem"][data-olkt-acct=${q(acct)}] > span:first-of-type`,
+                       // A shared mailbox's root draws its name one wrapper deeper.
+                       `${PANE} [role="treeitem"][aria-level="1"]:not([id^="primaryMailboxRoot"])[data-olkt-acct=${q(acct)}] > div > div > span:first-child`]) {
+        out.push(`${r}{font-size:0!important}`, `${r}::after{content:${JSON.stringify(name)};font-size:${size}}`);
+      }
     }
     if (cfg.accountsHeading && folds[ACCOUNTS]) {
-      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"])){display:none!important}`);
+      out.push(`${PANE} div:has(> [role="treeitem"][aria-level="1"]:not([data-folder-name="favorites"], [id="favoritesRoot"])){display:none!important}`);
       out.push(`${PANE} div:has(> ${row('add account')}){display:none!important}`);
     }
     if (cfg.hideAddAccount) out.push(`${PANE} div:has(> ${row('add account')}){display:none!important}`);
@@ -828,7 +936,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     // width would otherwise come back for nobody but the few who turn the agenda on.
     out.push(`${PANE} div:has(> [role="tree"]){scrollbar-gutter:auto!important}`);
     // A scrollbar like Outlook's own: thin, no arrows, a rounded thumb in the theme's stroke
-    // colour, shown while the pointer is over the tree. (scrollbar-width or scrollbar-color
+    // color, shown while the pointer is over the tree. (scrollbar-width or scrollbar-color
     // would switch these ::-webkit-scrollbar rules off, so neither is set.)
     out.push(`.olkt-tree::-webkit-scrollbar{width:8px}`);
     out.push(`.olkt-tree::-webkit-scrollbar-button{display:none;height:0}`);
@@ -848,7 +956,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     // the grip is absolutely positioned and stays full width.
     out.push(`.olkt-agenda{position:absolute;left:0;right:2px;bottom:0;z-index:15;box-sizing:border-box;display:flex;flex-direction:column;padding:0 ${Math.max(0, inset.right - 2)}px 6px ${inset.left}px;font-size:12px;color:var(--colorNeutralForeground1,#e6e6e6)}`);
     // Outlook hides the pane by sliding its own tree out; ours would stay behind.
-    out.push(`body:has(button[aria-label="Show navigation pane"]) ${PANE} :is(.olkt-agenda,.olkt-resize){display:none}`);
+    out.push(`:is(html[data-olkt-nav-hidden], body:has(button[aria-label="Show navigation pane"])) ${PANE} :is(.olkt-agenda,.olkt-resize){display:none}`);
     out.push(`.olkt-agenda::before{content:"";flex:none;height:1px;margin:0;background:var(--colorNeutralStroke2,#3a3a3a)}`);
     out.push(`.olkt-agenda-grip{position:absolute;left:0;right:0;top:-3px;height:7px;cursor:row-resize;z-index:2}`);
     out.push(`.olkt-agenda-grip:hover{background:var(--colorBrandStroke1,#4aa3f0);opacity:.5}`);
@@ -907,6 +1015,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       out.push(`#RibbonRoot :is(#BottomBar,#BottomBar > div,[role="toolbar"][class*="outerContainer-"],[role="toolbar"][class*="outerContainer-"] [role="tabpanel"],[class*="tabContentContainer-"],[class*="tabContentContainer-"] > div,[class*="resizeGroup-"],[class*="resizeGroup-"] > div){height:84px!important;min-height:0!important}`);
       out.push(`#RibbonRoot :is([class*="resizeGroup-"] > div > div,[class*="bottomBarContainer-"],[class*="groupContainer-"],[class*="groupContainer-"] > div,[role="group"]:has([class*="groupLabelContainer-"]),[role="group"] > [class*="container-"]){height:76px!important;min-height:0!important}`);
     }
+    // Snooze presets that make way for the snooze choices.
+    if (cfg.snooze) out.push('[data-olkt-snz-hide]{display:none!important}');
     return out.join('\n');
   }
 
@@ -914,7 +1024,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // Only through Outlook's own Favorites item: guessing from a folder name can
   // land in an account tree, which has folders with the same names.
   function favoritesList() {
-    const fav = document.querySelector('[role="treeitem"][aria-level="1"][data-folder-name="favorites"]');
+    // By its English name or its id: the name is translated in other display languages.
+    const fav = document.querySelector('[role="treeitem"][aria-level="1"]:is([data-folder-name="favorites"], #favoritesRoot)');
     const list = fav && fav.nextElementSibling && fav.nextElementSibling.firstElementChild;
     return list && list.querySelector(':scope > div > [role="treeitem"]') ? list : null;
   }
@@ -961,7 +1072,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       for (let i = 0; i < 40 && target.getAttribute('aria-selected') !== 'true'; i++) await sleep(50);
       await sleep(250);
     }
-    const newBtn = document.querySelector('[data-app-section="Ribbon"] button[aria-label="New"]');
+    const newBtn = newButton();
     if (newBtn) newBtn.click();
   }
 
@@ -975,14 +1086,14 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (existing) {
       if (!existing.querySelector('button:not(:has(> i))')) return; // every button has its icon
       // At startup the ribbon may not have its icon yet; add it once it exists.
-      const late = document.querySelector('[data-app-section="Ribbon"] button[aria-label="New"] i[data-icon-name]');
+      const nb = newButton(), late = nb && nb.querySelector('i[data-icon-name]');
       if (late) existing.querySelectorAll('button').forEach(b => { if (!b.querySelector('i')) b.prepend(late.cloneNode(true)); });
       return;
     }
     const bar = document.createElement('div');
     bar.className = 'olkt-compose';
     // Same compose icon as Outlook's own New button.
-    const icon = document.querySelector('[data-app-section="Ribbon"] button[aria-label="New"] i[data-icon-name]');
+    const nb = newButton(), icon = nb && nb.querySelector('i[data-icon-name]');
     for (const c of cfg.compose) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1000,9 +1111,10 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   }
 
   // The count Outlook shows on each row, summed across a group, its subgroups and its
-  // pattern-matched folders, from Outlook's own row titles ("... - 42 items (3 unread)").
-  // Drafts and Outbox show their item count (Outlook's "[2]") rather than unread.
+  // pattern-matched folders, from the row's data, else its English title ("... - 42 items
+  // (3 unread)"). Drafts and Outbox show their item count (Outlook's "[2]") rather than unread.
   const ITEM_COUNT_FOLDER = /^(drafts|outbox)\b/i;
+  const ITEM_COUNT_TYPES = ['drafts', 'outbox'];
   function unreadIn(group) {
     const names = [];
     const collect = g => {
@@ -1013,6 +1125,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     let total = 0;
     for (const name of names) {
       const el = document.querySelector(favRow(name));
+      const d = el && folderData(el);
+      if (d && typeof d.total === 'number' && typeof d.unread === 'number') { total += ITEM_COUNT_TYPES.includes(d.type) ? d.total : d.unread; continue; }
       const title = (el && el.getAttribute('title')) || '';
       let m = ITEM_COUNT_FOLDER.test(name) ? /([\d,]+) items?\b/.exec(title) : /\(([\d,]+) unread\)/.exec(title);
       // Fallback for item counts: the "[2]" Outlook draws on the row itself.
@@ -1079,6 +1193,26 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const found = key && (key.group ? findGroup(key.group) : findFolder(key.folder));
     // The names before the release: only a favorite that appears after it was dropped.
     lastDrop = found ? { ...key, at: Date.now(), before: new Set(favoriteNames()) } : null;
+  }
+
+  // A shared mailbox's root is not a primaryMailboxRoot and can name itself with its address in
+  // any letter case, so tag any account-tree node whose name, label text or element id (a shared
+  // root's id is its address) is a labelled account; the label rule above then matches
+  // data-olkt-acct. The mailbox in the React tree is not used: the component above the
+  // Favorites root (and above an archive root) carries the primary mailbox.
+  function tagSharedRoots() {
+    const keys = Object.keys(cfg.accounts || {}).filter(a => cfg.accounts[a]);
+    if (!keys.length && !document.querySelector('[data-olkt-acct]')) return;
+    for (const el of document.querySelectorAll(`${PANE} [role="treeitem"]`)) {
+      let acct = '';
+      if (keys.length && !el.closest(FAVS) && el.id !== 'favoritesRoot' && el.getAttribute('data-folder-name') !== 'favorites') {
+        const span = el.querySelector(':scope > span');
+        const root = el.getAttribute('aria-level') === '1';
+        acct = [el.getAttribute('data-folder-name'), span && span.textContent, root ? el.id : ''].map(lower).find(a => a && keys.includes(a)) || '';
+      }
+      if (acct) setAttr(el, 'data-olkt-acct', acct);
+      else if (el.hasAttribute('data-olkt-acct')) el.removeAttribute('data-olkt-acct');
+    }
   }
 
   // Header above the first account tree. Inserted next to Outlook's nodes, never moving them.
@@ -1353,8 +1487,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // multi: a batch whose per-item results the caller checks itself.
   // The handful of actions that answer with a bare object rather than the usual envelope.
   const BARE_REPLY = new Set(['GetCalendarFolders']);
-  async function owa(acct, action, body, multi) {
-    const res = await session.call(acct.anchor, action, JSON.stringify({ __type: action + 'JsonRequest:#Exchange', Header: OWA_HEADER, Body: body }), ++owaCount);
+  // via: the session to send through; a popped-out window uses the main window's.
+  async function owa(acct, action, body, multi, via = session) {
+    const res = await via.call(acct.anchor, action, JSON.stringify({ __type: action + 'JsonRequest:#Exchange', Header: OWA_HEADER, Body: body }), ++owaCount);
     if (!res.ok) throw new Error(action + ' failed (' + res.status + ')');
     const json = await res.json();
     const out = (json && json.Body) || (BARE_REPLY.has(action) ? json : null);
@@ -1408,7 +1543,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     return undefined;
   }
   const joinIn = (...texts) => { for (const t of texts) { const j = meetingLink(t); if (j) return j; } return undefined; };
-  // Outlook's 25 category colours, in the order its colour index uses.
+  // Outlook's 25 category colors, in the order its color index uses.
   const CATEGORY_COLORS = ('#d13438 #ca5010 #8e562e #c19c00 #498205 #038387 #5c7e10 #0078d4 #8764b8 #c30052 ' +
     '#69797e #394146 #7a7574 #525252 #000000 #750b1c #8e3b05 #4d291c #817400 #0b6a0b ' +
     '#005b70 #3a4d00 #004e8c #5c2e91 #77004d').split(' ');
@@ -1455,7 +1590,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const instant = s => new Date(s).toISOString();
   // One account's events between from and to (occurrences expanded), as the agenda draws them.
   async function readAccount(acct, from, to, joinsUntil) {
-    // Outlook colours an event by its calendar; a failure here only costs the colours.
+    // Outlook colors an event by its calendar; a failure here only costs the colors.
     const colors = await calendarColors(acct).catch(() => null);
     const found = await owa(acct, 'FindItem', { ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'Default', AdditionalProperties: CAL_PROPS }, ParentFolderIds: [{ __type: 'DistinguishedFolderId:#Exchange', Id: 'calendar' }], Traversal: 'Shallow', Paging: { __type: 'CalendarPageView:#Exchange', StartDate: from.toISOString(), EndDate: to.toISOString() } });
     const msg = found.ResponseMessages && found.ResponseMessages.Items && found.ResponseMessages.Items[0];
@@ -1486,7 +1621,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       events.push(e);
     }
     if (!session.palette(acct.anchor) && events.some(e => e.categories && e.categories.length)) {
-      // The next read paints them; this one keeps the calendar colours it already has.
+      // The next read paints them; this one keeps the calendar colors it already has.
       session.palettes(acct.anchor).then(n => { if (n && current()) ensureAgendaData(true); }, () => {});
     }
     if (bodies.length) {
@@ -2041,6 +2176,11 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       b.textContent = e.label;
       if (e.indent) b.style.paddingLeft = (12 + e.indent * 12) + 'px';
       if (e.disabled) b.disabled = true;
+      if (e.swatch !== undefined) {
+        const sw = document.createElement('span');
+        sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:-1px;' + (e.swatch ? 'background:' + e.swatch : 'border:1px solid currentColor;opacity:.6');
+        b.prepend(sw);
+      }
       b.addEventListener('click', ev => { ev.stopPropagation(); closeMenus(); e.run(); });
       menu.appendChild(b);
     }
@@ -2148,7 +2288,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
 
   function folderMenu(node, item, x, y) {
     const at = locate(node);
-    const original = (item.getAttribute('title') || node.folder).replace(/ - [\d,]+ items?( \([\d,]+ unread\))?$/, '');
+    const title = item.getAttribute('title') || '';
+    const stripped = title.replace(/ - [\d,]+ items?( \([\d,]+ unread\))?$/, '');
+    const original = stripped !== title ? stripped : (folderData(item) || {}).name || title || node.folder;
     // Each action looks its nodes up again when it runs: fresh state since the menu
     // opened may have replaced the tree these were read from.
     const self = () => findFolder(node.folder) || node;
@@ -2159,6 +2301,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       targets.push({ label: g.label, indent: depth + 1, disabled: at && at.parent === g, run: () => { const cur = findGroup(g.id); if (cur) moveTo(self(), cur); } });
     }
     showMenu(x, y, [
+      { label: 'Color...', run: () => colorMenu(item, x, y) },
+      '-',
       { label: 'Rename (short label)', run: () => rename(item, node.label || original, v => { self().label = v && v !== original ? v : undefined; save(); }) },
       { label: 'Use original name', disabled: !node.label, run: () => { delete self().label; save(); } },
       { label: 'New group below', run: () => addGroupAfter(self()) },
@@ -2177,10 +2321,127 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const folder = item && item.getAttribute('data-folder-name');
     let node = folder && findFolder(folder);
     if (!node && folder && cfg.favorites.length && !matchesAnyGroup(folder) && placeUnplaced()) node = findFolder(folder);
-    if (!node) return;
+    if (!node) { onColorContextMenu(ev); return; }
     ev.preventDefault();
     ev.stopPropagation();
     folderMenu(node, item, ev.clientX, ev.clientY);
+  }
+
+  // ==== folder colors ====
+  // Outlook colors a folder icon through the custom property --customColor on the
+  // element around the icon, and offers no way to set it on a shared mailbox's folders.
+  // Here any folder row, shared or not, takes one of the 15 colors Outlook's own picker
+  // offers, in its order, with its dark and light theme values (read from Outlook's
+  // FolderColorPicker). Shift+right-click, Color... A choice is saved as the color's name
+  // per folder, so it follows the theme. The row's icon box gets data-olkt-color and a
+  // stylesheet rule overrides --customColor with !important, which outranks Outlook's own
+  // inline value without touching it, so "Automatic" (dropping the attribute) shows
+  // whatever Outlook draws now.
+  // name, label, dark theme, light theme
+  const FOLDER_COLORS = [
+    ['cranberry', 'Red', '#DC626D', '#C50F1F'], ['peach', 'Orange', '#FFBA66', '#FF8C00'],
+    ['gold', 'Yellow', '#F2C661', '#EAA300'], ['bronze', 'Copper', '#CA8057', '#A74109'],
+    ['lime', 'Light green', '#A4CC6C', '#73AA24'],
+    ['dark_green', 'Green', '#4DA64D', '#0B6A0B'], ['light_teal', 'Aqua', '#58D3DB', '#00B7C3'],
+    ['dark_teal', 'Teal', '#41A3A3', '#006666'], ['light_blue', 'Light blue', '#83BDEB', '#3A96DD'],
+    ['dark_blue', 'Steel blue', '#4178A3', '#003966'],
+    ['lavender', 'Lavender', '#A79CF1', '#7160E8'], ['dark_purple', 'Purple', '#7E5CA7', '#401B6C'],
+    ['pink', 'Pink', '#EF85C8', '#E43BA6'], ['magenta', 'Magenta', '#D957A8', '#BF0077'],
+    ['silver', 'Silver', '#B3BFC2', '#859599'],
+  ];
+  let folderColors = {};
+  // Read from the theme's background token: Outlook keeps the "dark" class on the html
+  // element after a switch to the light theme, so the class is only a fallback.
+  function isDarkTheme() {
+    const h = document.documentElement;
+    const m = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(h).getPropertyValue('--colorNeutralBackground1').trim());
+    if (m) { const n = parseInt(m[1], 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; }
+    if (h.classList.contains('dark')) return true;
+    if (h.classList.contains('light')) return false;
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function loadColors() {
+    try { const v = JSON.parse(store.getItem(COLORS_KEY) || '{}'); folderColors = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { folderColors = {}; }
+  }
+  loadColors();
+  const colorIcon = row => row.querySelector(':scope > div > div > i');
+  // A folder is known by Outlook's folder id, which its Favorites row and its tree row share
+  // and which survives a rename. A row drawn without one (a mailbox root) falls back to its
+  // account and name.
+  function colorKey(row) {
+    const id = drawnProp(row, 'folderId', 4, v => (typeof v === 'string' ? v : ''));
+    if (id) return 'id:' + id;
+    const name = row.getAttribute('data-folder-name') || '';
+    return accountOf(name, row) + '|' + name.replace(/ \([^()]+@[^()]+\)$/, '');
+  }
+  let colorsDark = null;
+  let colorStyle = null;
+  function ensureFolderColors() {
+    const any = Object.keys(folderColors).length > 0;
+    if (!any && !document.querySelector('[data-olkt-color]')) return;
+    const dark = isDarkTheme();
+    if (!colorStyle || !colorStyle.isConnected || dark !== colorsDark) {
+      colorsDark = dark;
+      if (!colorStyle || !colorStyle.isConnected) {
+        colorStyle = document.createElement('style');
+        colorStyle.id = 'olkt-colors';
+        document.head.appendChild(colorStyle);
+      }
+      colorStyle.textContent = FOLDER_COLORS.map(c => `[data-olkt-color="${c[0]}"]{--customColor:${c[dark ? 2 : 3]}!important}`).join('');
+    }
+    for (const row of document.querySelectorAll(`${PANE} [role="treeitem"][data-folder-name]`)) {
+      const icon = colorIcon(row);
+      const box = icon && icon.parentElement;
+      if (!box) continue;
+      const name = any ? folderColors[colorKey(row)] : '';
+      if (name && FOLDER_COLORS.some(c => c[0] === name)) setAttr(box, 'data-olkt-color', name);
+      else if (box.hasAttribute('data-olkt-color')) box.removeAttribute('data-olkt-color');
+    }
+  }
+  // The mod keeps a value only up to 32,767 characters (what Windhawk's portable storage
+  // reads back whole), so a color that would push the list past that is refused, with a note.
+  const COLORS_MAX = 32767;
+  function setFolderColor(key, name, x, y) {
+    const next = { ...folderColors };
+    if (name) next[key] = name; else delete next[key];
+    const text = JSON.stringify(next);
+    if (text.length > COLORS_MAX) {
+      showMenu(x, y, [{ heading: 'TOO MANY FOLDER COLORS' }, { label: 'Set some folders back to Automatic first', disabled: true, run: () => {} }]);
+      return;
+    }
+    folderColors = next;
+    try { store.setItem(COLORS_KEY, text); } catch {}
+    ensureFolderColors();
+  }
+  // The folder is looked up once, when the menu opens: Outlook may redraw or reuse the row
+  // before an entry is clicked.
+  function colorMenu(row, x, y) {
+    const key = colorKey(row);
+    const cur = folderColors[key];
+    const dark = isDarkTheme();
+    showMenu(x, y, [
+      { heading: 'COLOR' },
+      { label: 'Automatic', swatch: '', disabled: !cur, run: () => setFolderColor(key, null, x, y) },
+      '-',
+      ...FOLDER_COLORS.map(c => ({ label: c[1] + (cur === c[0] ? ' (current)' : ''), swatch: c[dark ? 2 : 3], run: () => setFolderColor(key, c[0], x, y) })),
+    ]);
+  }
+  function onColorContextMenu(ev) {
+    if (!ev.shiftKey) return;
+    const row = ev.target.closest('[role="treeitem"][data-folder-name]');
+    if (!row || !row.closest(PANE) || !colorIcon(row)) return;
+    if (boundList && boundList.contains(row) && ev.currentTarget !== boundList) return;  // the list's own handler takes it
+    ev.preventDefault();
+    ev.stopPropagation();
+    colorMenu(row, ev.clientX, ev.clientY);
+  }
+  // A theme switch changes no element the observer watches, so the colors check the theme
+  // every two seconds, and only while one is set.
+  let themeTimer = 0;
+  const onThemeTick = () => { if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors(); };
+  function restoreFolderColors() {
+    document.querySelectorAll('[data-olkt-color]').forEach(box => box.removeAttribute('data-olkt-color'));
+    if (colorStyle) colorStyle.remove();
   }
 
   // Favorites that are in no group yet (all of them, on a new install) show at the
@@ -2203,27 +2464,84 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // next to the grid) bright, the others dim and darker outside 9 to 5 in their zone.
   // Tiles: title and time; the location and organizer lines go.
   const CAL = cfg.calendar || {};
-  const CALNAV = '[role="navigation"][aria-label^="date selection"]';
+  // Hooks that hold in every display language: the module's data-app-section, Outlook's own
+  // ids for the left pane, and roles. (The region's aria-label, "date selection", is translated.)
+  const CALPANE = '[data-app-section="CalendarModule"] #leftPaneScrollContainer';
+  const CALNAV = `${CALPANE} > [role="navigation"]`;
   const CALTILE = '[data-calitemid] [role="button"]';
+  // Each calendar pass reads Outlook's English labels first (what it was built on) and, where
+  // they are missing or in another language, the data Outlook draws from: the event behind a
+  // tile, the calendar behind a row, the Date behind a gutter label.
+  const fiberOf = el => el ? liveFiber(el) : null;
+  const upProp = (el, prop, depth, ok) => {
+    try { for (let f = fiberOf(el), i = 0; f && i < depth; f = f.return, i++) { const v = f.memoizedProps && f.memoizedProps[prop]; if (v && ok(v)) return v; } } catch {}
+    return null;
+  };
+  const calItem = el => upProp(el && el.closest('[data-calitemid]'), 'item', 3, v => v.Start instanceof Date && v.End instanceof Date);
+  const calEntry = opt => upProp(opt, 'calendarEntry', 9, v => typeof v === 'object' && typeof v.CalendarName === 'string');
+  const gutterHour = t => { const d = upProp(t, 'time', 2, v => v instanceof Date); return d ? d.getHours() : null; };
+  // Outlook's dates keep its own time zone (getHours and the rest answer in it), so a time is
+  // put from those fields on a plain local date: formatting the instant would use Windows' zone.
+  // Outlook's clock (12 or 24-hour) shows in its own day-view gutter: a label drawn for 1 PM to
+  // 9 PM starts with one digit on a 12-hour clock and two on a 24-hour one, in any script's
+  // digits. Until a gutter has been seen (month view), the locale's own clock is used and the
+  // gutter looked for again.
+  let hhmm = null, clockLooked = 0;
+  const outlookClock = () => {
+    for (const t of document.querySelectorAll('time')) {
+      const h = gutterHour(t);
+      if (h === null || h < 13 || h > 21 || t.parentElement.querySelectorAll(':scope > time').length < 12) continue;
+      const run = (/\p{Nd}+/u.exec(t.textContent) || [''])[0].length;
+      if (run === 1) return 'h12';
+      if (run === 2) return 'h23';
+    }
+    return null;
+  };
+  const fmt = () => {
+    if (hhmm && (hhmm.known || Date.now() - clockLooked < 2000)) return hhmm.f;
+    clockLooked = Date.now();
+    const cycle = outlookClock();
+    hhmm = { known: !!cycle, f: new Intl.DateTimeFormat([], cycle ? { hour: 'numeric', minute: '2-digit', hourCycle: cycle } : { hour: 'numeric', minute: '2-digit' }) };
+    return hhmm.f;
+  };
+  const wall = d => new Date(2000, 0, 1, d.getHours(), d.getMinutes());
+  // An event ending at midnight ends before it starts on the plain local date; a range across
+  // two dates would print them, so its two times are put side by side instead.
+  const timeRange = (a, b) => { const s = wall(a), e = wall(b); return e < s ? `${fmt().format(s)} \u2013 ${fmt().format(e)}` : fmt().formatRange(s, e); };
+  const timeOf = d => fmt().format(wall(d));
+  // A timed event within one day: the only kind whose time fits a tile line.
+  // Read through the date's own fields, which answer in Outlook's zone; an end at midnight the
+  // next day still counts as the same day.
+  const sameDay = it => !it.IsAllDayEvent && (ymd(it.Start) === ymd(it.End)
+    || (it.End.getHours() === 0 && it.End.getMinutes() === 0 && ymd(it.End) === ymd(new Date(it.Start.getFullYear(), it.Start.getMonth(), it.Start.getDate() + 1))));
   function calendarCss(out) {
     const w = CAL.paneWidth;
     if (w) {
-      out.push(`body:not(:has(button[aria-label="Show navigation pane"])) div:has(> ${CALNAV}){width:${w}px!important;min-width:${w}px!important;max-width:${w}px!important}`);
+      // Not while the navigation pane is hidden: Outlook then slides the view left by its own
+      // pane width (234px), so a narrowed pane would leave the view's edge under the left rail.
+      out.push(`html:not([data-olkt-nav-hidden]) body:not(:has(button[aria-label="Show navigation pane"])) ${CALPANE}{width:${w}px!important;min-width:${w}px!important;max-width:${w}px!important}`);
       // The month picker is a fixed 7 x 28px table in 12px padding; tighten both to fit.
       out.push(`${CALNAV} div:has(> [role="grid"]){padding-left:4px!important;padding-right:4px!important}`);
       out.push(`${CALNAV} div:has([role="grid"]){width:auto!important;max-width:100%!important;box-sizing:border-box}`);
       out.push(`${CALNAV} [role="grid"]{margin-left:0!important;width:auto!important}`);
-      out.push(`${CALNAV} div:has(> button[aria-label*="select to change the month"]){width:auto!important}`);
-      // The month and year button also carries a 20px left indent, which at a narrowed pane is
-      // the difference between fitting and not: measured at 180px, the header splits as 20px
-      // margin, 91px button and 56px arrows, while the longest labels ("September 2027") need
-      // 104px and the button clips at overflow hidden. Dropping the indent gives it 111px.
-      out.push(`${CALNAV} button[aria-label*="select to change the month"]{flex:1 1 auto!important;min-width:0!important;width:auto!important;margin-left:0!important;padding-left:3px!important}`);
+      out.push(`${CALNAV} .fui-CalendarDay__header{width:auto!important}`);
+      // The month and year label (a button, or a plain div while the month is collapsed) also
+      // carries a 20px left indent, which at a narrowed pane is the difference between fitting
+      // and not: measured at 180px, the header splits as 20px margin, 91px button and 56px
+      // arrows, while the longest labels ("September 2027") need 104px and the button clips at
+      // overflow hidden. Dropping the indent gives it 111px.
+      // Outlook's "Date selector" chevron (collapse or expand the month) is absolutely placed
+      // 9px in and 32px wide, right over that indent, so it covers the month's first letters.
+      // Pull it to the pane edge at 22px and start the label's text 15px in, just past it; the
+      // two arrows go from 28px to 22px each to pay for that, leaving 108px of text.
+      out.push(`${CALNAV} .fui-CalendarDay__monthAndYear{flex:1 1 auto!important;min-width:0!important;width:auto!important;margin-left:0!important;padding-left:15px!important}`);
+      out.push(`${CALNAV} button[aria-expanded]:has(+ div [role="grid"]){margin-left:0!important;width:22px!important;min-width:22px!important;padding:0!important}`);
+      out.push(`${CALNAV} .fui-CalendarDay__headerIconButton{flex-basis:22px!important;width:22px!important;min-width:22px!important}`);
       out.push(`${CALNAV} [role="grid"] :is(td,th){padding-left:0!important;padding-right:0!important}`);
     }
     if (S.calendarRowPerAccount) {
       out.push(`${CALNAV} div:has(> [id^="calendarAccountGroupHeader"][aria-expanded="true"]):has(~ div [data-olkt-label]){display:none}`);
-      out.push(`${CALNAV} button[title="Show all calendars"]{display:none}`);
+      out.push(`${CALNAV} :is(button[title="Show all calendars"], div:has(> [id^="calendarAccountGroupHeader"]) + div > button:last-child){display:none}`);
       out.push(`[data-olkt-label]{visibility:hidden;position:relative}`);
       out.push(`[data-olkt-label]::after{content:attr(data-olkt-label);visibility:visible;position:absolute;left:0;top:0;white-space:nowrap}`);
     }
@@ -2363,12 +2681,27 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       return u ? ((u[1] || primary()).toLowerCase() || null) : null;
     }
     const name = sel.getAttribute('data-folder-name') || '';
-    if (!/^inbox\b/i.test(name)) return null;
+    const type = (folderData(sel) || {}).type;
+    if (type ? type !== 'inbox' : !/^inbox\b/i.test(name)) return null;
     const m = /\(([^)\s]+@[^)\s]+)\)/.exec(name);
     return ((m ? m[1] : primary()) || '').toLowerCase() || null;
   }
+  // Outlook's Focused and Other tabs: by their English names, or else, in another display
+  // language, the message list's two-tab list (Focused first). A tab's name is its text leaf
+  // that is not a number (the unread count).
+  function inboxTabs() {
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    let focused = tabs.find(t => t.textContent.startsWith('Focused'));
+    let other = tabs.find(t => t.textContent.startsWith('Other'));
+    if (!focused) {
+      const list = [...document.querySelectorAll('[data-app-section="MessageList"] [role="tablist"]')].find(l => l.querySelectorAll('[role="tab"]').length === 2);
+      if (list) [focused, other] = list.querySelectorAll('[role="tab"]');
+    }
+    return { focused: focused || null, other: other || null };
+  }
+  const tabName = tab => tab && [...tab.querySelectorAll('span')].find(x => !x.children.length && x.textContent.trim() && !/^[\d,]+$/.test(x.textContent.trim()));
   function focusedTabActive() {
-    const tab = [...document.querySelectorAll('[role="tab"]')].find(t => t.textContent.startsWith('Focused'));
+    const tab = inboxTabs().focused;
     return !!tab && tab.getAttribute('aria-selected') === 'true';
   }
 
@@ -2378,7 +2711,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const account = col && otherSplit && focusedTabActive() ? inboxAccount() : null;
     if (!account) { if (otherEl) { otherEl.remove(); otherEl = null; } return; }
     // Other shows below Focused, so its tab goes (CSS hides it while the section works).
-    const otherTab = [...document.querySelectorAll('[role="tab"]')].find(t => t.textContent.startsWith('Other'));
+    const otherTab = inboxTabs().other;
     if (otherTab && !otherTab.hasAttribute('data-olkt-othertab')) otherTab.setAttribute('data-olkt-othertab', '');
     if (account !== otherAccount) { other = null; otherAccount = account; otherLimit = OTHER_PAGE; askOther(); }
     else if (Date.now() - otherAsked > OTHER_REFRESH) askOther();
@@ -2416,23 +2749,27 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       // Outlook's own Focused tab, relabeled, at the same spot in a header of the same size.
       const tab = tpl.tab.node.cloneNode(true);
       let label = null;
-      for (const s of tab.querySelectorAll('span')) if (s.children.length === 0 && s.textContent.trim() === 'Focused') { s.textContent = 'Other'; label = s; }
+      // Named as Outlook names its own Other tab, in whatever language that is.
+      const otherName = (tabName(inboxTabs().other) || {}).textContent || 'Other';
+      // Every span with the Focused name: Fluent draws it twice, once to reserve the width.
+      const focusedName = (tabName(tab) || {}).textContent;
+      if (focusedName) for (const s of tab.querySelectorAll('span')) if (!s.children.length && s.textContent === focusedName) { s.textContent = otherName.trim(); label = s; }
       for (const b of tab.querySelectorAll('[role="tab"]')) { b.setAttribute('role', 'presentation'); b.tabIndex = -1; }
       // Lined up with the live Focused tab rather than the offset measured when the template
       // was taken: the card sits inside the message column, so that offset counted the
       // column's own padding a second time.
-      const live = [...document.querySelectorAll('[role="tab"]')].find(t => (t.textContent || '').trim().startsWith('Focused') && t.getBoundingClientRect().height > 0);
+      const live = [inboxTabs().focused].find(t => t && t.getBoundingClientRect().height > 0);
       const from = otherEl.getBoundingClientRect().x;
       const offset = live && live.parentElement ? Math.round(live.parentElement.getBoundingClientRect().x - from) : tpl.tab.x;
       tab.style.marginLeft = Math.max(0, offset) + 'px';
       tabEl = tab;
       ourLabel = label;
-      liveLabel = live ? [...live.querySelectorAll('span')].find(x => !x.children.length && x.textContent.trim() === 'Focused') || live : null;
+      liveLabel = live ? tabName(live) || live : null;
       head.classList.add('native');
       head.style.height = tpl.tab.h + 'px';
       if (tpl.tab.bg) head.style.background = tpl.tab.bg;
       head.append(tab);
-    } else head.append(el('span', null, 'Other'));
+    } else head.append(el('span', null, ((tabName(inboxTabs().other) || {}).textContent || 'Other').trim()));
     const list = el('div', 'olkt-other-list');
     if (!other) list.appendChild(el('div', 'olkt-none', 'Loading...'));
     else if (other.error) list.appendChild(el('div', 'olkt-none', 'Other inbox not available for this account'));
@@ -2509,11 +2846,11 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   try { otherSplit = store.getItem(OTHER_SPLIT_KEY) !== '0'; } catch {}
   let otherToggle = null;
   function ensureOtherToggle() {
-    const tab = [...document.querySelectorAll('[role="tab"]')].find(t => t.textContent.startsWith('Focused'));
+    const tab = inboxTabs().focused;
     const tablist = tab && tab.closest('[role="tablist"]');
     if (!tablist || !inboxAccount()) { if (otherToggle) { otherToggle.remove(); otherToggle = null; } return; }
     if (!otherToggle) {
-      const model = [...document.querySelectorAll(`${MSGLIST} button[aria-label]`)].find(b => b.getAttribute('aria-label') === 'Filter');
+      const model = document.querySelector(`${MSGLIST} #mailListFilterMenu`) || [...document.querySelectorAll(`${MSGLIST} button[aria-label]`)].find(b => b.getAttribute('aria-label') === 'Filter');
       otherToggle = model ? model.cloneNode(false) : el('button');
       for (const a of ['id', 'aria-haspopup', 'aria-expanded', 'data-tabid']) otherToggle.removeAttribute(a);
       otherToggle.classList.add('olkt-other-toggle');
@@ -2551,8 +2888,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (!lb) return v;
     const cx = col.getBoundingClientRect().x;
     const px = n => Math.round(n) + 'px';
-    // Real words only: icon fonts draw their glyphs as text too.
-    const leafText = (root, minX) => [...root.querySelectorAll('*')].find(e => e.children.length === 0 && /[A-Za-z0-9]{2}/.test(e.textContent) && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().x >= minX);
+    // Real words only, in any script: icon fonts draw their glyphs as text too, from the
+    // private use area, which is neither letter nor digit.
+    const leafText = (root, minX) => [...root.querySelectorAll('*')].find(e => e.children.length === 0 && /[\p{L}\p{N}]{2}/u.test(e.textContent) && e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().x >= minX);
     const g = lb.querySelector('[role="button"][aria-expanded]');
     if (g) {
       const s = getComputedStyle(g), gt = leafText(g, 0);
@@ -2604,8 +2942,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const wd = d.toLocaleDateString([], { weekday: 'short' });
     if (dayKey(d) === dayKey(now)) return fmtTime(d);
     if (days < 6) return `${wd} ${fmtTime(d)}`;
-    if (d.getFullYear() === now.getFullYear()) return `${wd} ${d.getMonth() + 1}/${d.getDate()}`;
-    return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+    if (d.getFullYear() === now.getFullYear()) return `${wd} ${d.toLocaleDateString([], { month: 'numeric', day: 'numeric' })}`;
+    return d.toLocaleDateString([], { year: 'numeric', month: 'numeric', day: 'numeric' });
   }
   // Avatar coins in the dark persona colors, picked from the sender's name.
   const COINS = [['#750b1c', '#f1bbbc'], ['#8e562e', '#f6d1b8'], ['#5c2e91', '#d8c7ed'], ['#0b556a', '#a6e9ed'], ['#2c3c85', '#c5cbfa'], ['#3b6d2c', '#c9e7b9'],
@@ -2625,6 +2963,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // Focused tab), so the Other section is drawn by Outlook's CSS. Cached, because the list
   // only renders what is on screen; the hand-built rows below are the fallback.
   const tpl = { read: null, unread: null, group: null, tab: null };
+  // A message row's unread state, from the data Outlook draws it with (any display language),
+  // else from its English "Mark as read" button.
+  function rowUnread(row) {
+    try {
+      for (let f = liveFiber(row), i = 0; f && i < 6; f = f.return, i++) {
+        const d = f.memoizedProps && f.memoizedProps.mailListItemDataProps;
+        if (d && typeof d.unreadCount === 'number') return d.unreadCount > 0;
+      }
+    } catch {}
+    return !!row.querySelector('button[title="Mark as read"]');
+  }
   const pathOf = (node, root) => { const p = []; for (let n = node; n !== root; n = n.parentElement) p.unshift([...n.parentElement.children].indexOf(n)); return p; };
   const nodeAt = (root, path) => path.reduce((n, i) => n && n.children[i], root);
   function captureTemplates(col) {
@@ -2633,7 +2982,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const seen = {};
     for (const row of lb.querySelectorAll('[role="option"]')) {
       if (row.getAttribute('aria-selected') === 'true' || row.querySelector('[aria-expanded]') || row.getBoundingClientRect().height === 0) continue;
-      const kind = row.querySelector('button[title="Mark as read"]') ? 'unread' : 'read';
+      const kind = rowUnread(row) ? 'unread' : 'read';
       if (seen[kind]) continue;
       const img = row.querySelector('[role="img"]');
       const initials = img && [...img.querySelectorAll('span')].find(s => s.children.length === 0 && s.textContent.trim());
@@ -2656,7 +3005,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const g = lb.querySelector('[role="button"][aria-expanded="true"]');
     const gt = g && g.querySelector('[title]');
     if (gt) tpl.group = { node: g.cloneNode(true), title: pathOf(gt, g) };
-    const tab = [...document.querySelectorAll('[role="tab"]')].find(t => t.textContent.startsWith('Focused') && t.getAttribute('aria-selected') === 'true');
+    const tab = [inboxTabs().focused].find(t => t && t.getAttribute('aria-selected') === 'true');
     if (tab) {
       const wrap = tab.parentElement;
       let bar = wrap;
@@ -2674,8 +3023,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     for (const e of n.querySelectorAll('[id]')) e.removeAttribute('id');
     for (const e of n.querySelectorAll('[tabindex], input, button')) e.tabIndex = -1;
     for (const b of n.querySelectorAll('button[aria-label]')) b.remove();
-    for (const d of n.querySelectorAll('[title="Delete"]')) d.replaceChildren();
-    for (const e of n.querySelectorAll('[title="Delete"], button[title^="Mark as"]')) e.removeAttribute('title');
+    // A message row's hover actions (Delete, or whichever are set in Outlook) are titled icons
+    // with no text, and what is left of its buttons is the unread bar ("Mark as read"), kept
+    // as decoration. Group headers keep everything but those English titles.
+    const row = n.matches('[role="option"]');
+    for (const d of n.querySelectorAll('[title]')) if (d.title === 'Delete' || (row && !d.textContent.trim() && d.querySelector(':scope > svg'))) { d.replaceChildren(); d.removeAttribute('title'); }
+    for (const e of n.querySelectorAll(row ? 'button[title]' : 'button[title^="Mark as"]')) e.removeAttribute('title');
   }
   function cloneGroup(name, open) {
     if (!tpl.group) return null;
@@ -2739,7 +3092,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   let openRun = 0;
   async function openInOther(m) {
     const run = ++openRun, account = otherAccount;
-    const otherTab = () => [...document.querySelectorAll('[role="tab"]')].find(t => t.textContent.startsWith('Other'));
+    const otherTab = () => inboxTabs().other;
     const tab = otherTab();
     if (!tab) return;
     tab.click();
@@ -2809,8 +3162,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // Outlook prints the page itself (Ctrl+P goes straight to the browser's print view), so
   // print is a stylesheet: everything but the open message is hidden, the panes that scroll
   // are released so the whole message prints, and the message is laid out for paper.
-  const READING = '[role="main"][aria-label="Reading Pane"]';
-  const BODY = '[role="document"][aria-label="Message body"]';
+  const READING = ':is([role="main"][aria-label="Reading Pane"], [role="main"][data-app-section="MailReadCompose"])';
+  const BODY = ':is([role="document"][aria-label="Message body"], [data-test-id="mailMessageBodyContainer"] [role="document"])';
   // A4 and Letter are both at least 8.27in wide; 7.3in of that is printable at the usual
   // half-inch margins, which is 700px at the 96dpi CSS inch.
   const PRINT_WIDTH = 700;
@@ -2836,7 +3189,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     out.push(`.olkt-agenda,.olkt-other,.olkt-other-toggle,.olkt-compose,.olkt-head,.olkt-resize{display:none!important}`);
     // Paper is white. Under a dark theme Outlook rewrites the message with inline
     // `color: ... !important`, which no stylesheet can outrank, so the text is painted black
-    // through its fill colour, which those inline rules do not set.
+    // through its fill color, which those inline rules do not set.
     out.push(`${READING}{background:#fff!important}`);
     out.push(`${READING} *{background-color:transparent!important;box-shadow:none!important}`);
     out.push(`${READING},${READING} *{color:#000!important;-webkit-text-fill-color:#000!important}`);
@@ -2990,7 +3343,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       out.push(`[data-olkt-chip] .fui-MessageBarActions button{min-height:22px!important;height:22px!important;padding:0 8px!important;font-size:12px!important}`);
     }
     // A CSS length only (letters, digits, dot, percent), so a typo cannot break out of the rule.
-    if (/^[\w.%]+$/.test(cfg.readingWidth)) out.push(`[role="document"][aria-label="Message body"]{max-width:${cfg.readingWidth}}`);
+    if (/^[\w.%]+$/.test(cfg.readingWidth)) out.push(`${BODY}{max-width:${cfg.readingWidth}}`);
   }
   function ensureReading() {
     if (!S.blockedContentChip) return;
@@ -3001,7 +3354,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
   }
   // An opened recipient line closes again when another message is picked (the well node is reused).
-  const MSGLIST = '[role="complementary"][aria-label="Message list"]';
+  const MSGLIST = ':is([role="complementary"][aria-label="Message list"], [data-app-section="MessageList"] > [role="complementary"])';
   const closeWells = () => document.querySelectorAll(`${WELL}[data-olkt-open]`).forEach(w => w.removeAttribute('data-olkt-open'));
   const onWellPress = ev => {
     if (!S.oneLineRecipients || !ev.target.closest) return;
@@ -3014,18 +3367,50 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   };
 
   const shortHour = t => { const m = /^(\d{1,2})(?::\d{2})?\s*([AP])M$/i.exec(t.trim()); return m && { label: m[1] + m[2].toLowerCase(), h24: (Number(m[1]) % 12) + (/p/i.test(m[2]) ? 12 : 0) }; };
+  // A hidden navigation pane shows only as a negative inline-start margin on the view beside
+  // it (the toggle's label is the one other sign, and it is translated): Outlook moves that
+  // margin to minus its own pane width, in a 0.2s slide that reduced motion does not stop.
+  // In Calendar nothing the mutation observer sees changes, but the view's width follows the
+  // margin, so a ResizeObserver catches it on the first frame. Mail swaps the element beside
+  // its pane (a 2px splitter at -2px while the pane shows, hence the -20px threshold), which
+  // ensure() sees. A slide still running is judged by where it is headed (its last keyframe).
+  const MARGINS = { 'margin-left': 'marginLeft', 'margin-right': 'marginRight' };
+  const navHidden = view => {
+    const slide = view.getAnimations().find(a => MARGINS[a.transitionProperty]);
+    const to = slide?.effect?.getKeyframes().at(-1)?.[MARGINS[slide.transitionProperty]] ?? null;
+    const cs = getComputedStyle(view);
+    return parseFloat(to ?? Math.min(parseFloat(cs.marginLeft), parseFloat(cs.marginRight))) < -20;
+  };
+  const setNavHidden = h => { if (h !== document.documentElement.hasAttribute('data-olkt-nav-hidden')) document.documentElement.toggleAttribute('data-olkt-nav-hidden', h); };
+  let navWatched = null;
+  const navResize = new ResizeObserver(() => { if (navWatched && navWatched.isConnected) setNavHidden(navHidden(navWatched)); });
+  function ensureNavHidden() {
+    // Calendar (only with a narrowed pane, the one rule there that reads it), else Mail.
+    const calNav = CAL.paneWidth ? [document.querySelector(CALNAV)].find(n => n && n.checkVisibility()) : null;
+    const view = calNav ? calNav.closest('#leftPaneContainer')?.parentElement?.nextElementSibling
+      : document.querySelector('[data-olkt-pane]')?.nextElementSibling;
+    if ((view || null) === navWatched) return;
+    navResize.disconnect();
+    navWatched = view || null;
+    if (view) navResize.observe(view);
+    setNavHidden(!!view && navHidden(view));
+  }
   function ensureCalendar() {
     const nav = document.querySelector(CALNAV);
     if (!nav) return;
-    // Account rows: label the primary "Calendar" row of each account with its short name.
+    // Account rows: label each account's default calendar row with the account's short name.
+    // The heading's title holds the address, in whatever words the display language puts around it.
     for (const head of S.calendarRowPerAccount ? nav.querySelectorAll('[id^="calendarAccountGroupHeader"]') : []) {
-      const email = (/'([^']+)'/.exec(head.title) || [])[1];
+      const email = (/[^\s'"\u2018\u2019\u201c\u201d\u00ab\u00bb\u201e()<>]+@[^\s'"\u2018\u2019\u201c\u201d\u00ab\u00bb\u201e()<>]+/.exec(head.title) || [])[0];
       if (!email) continue;
       const key = email.toLowerCase();
       const label = (CAL.labels && CAL.labels[key]) || (cfg.accounts || {})[key] || key.split('@')[0];
       const group = head.parentElement.parentElement;
-      for (const opt of group.querySelectorAll(`[role="option"][title$=" calendar 'Calendar'"]`)) {
-        const lbl = [...opt.querySelectorAll('div')].find(d => d.textContent.trim() === 'Calendar');
+      for (const opt of group.querySelectorAll('[role="option"]')) {
+        let name = (opt.title || '').endsWith(" calendar 'Calendar'") ? 'Calendar' : '';
+        if (!name) { const entry = calEntry(opt); name = entry && entry.IsDefaultCalendar ? entry.CalendarName : ''; }
+        if (!name) continue;
+        const lbl = [...opt.querySelectorAll('div')].find(d => d.textContent.trim() === name);
         if (lbl && lbl.getAttribute('data-olkt-label') !== label) lbl.setAttribute('data-olkt-label', label);
       }
     }
@@ -3039,10 +3424,15 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
         g.forEach((c, i) => { const v = i === g.length - 1 ? 'pri' : 'sec'; if (c.getAttribute('data-olkt-tz') !== v) c.setAttribute('data-olkt-tz', v); });
       }
     };
-    // Gutter labels are whole hours stacked in one column; event tiles use <time> too.
-    const cols = !S.compactTimeZones ? [] : [...new Set([...document.querySelectorAll('time')].map(t => t.parentElement))]
-      .filter(c => [...c.children].filter(t => t.tagName === 'TIME' && /^\d{1,2} [AP]M$/i.test(t.textContent.trim())).length >= 12);
-    const times = cols.flatMap(c => [...c.children].filter(t => t.tagName === 'TIME' && shortHour(t.textContent)));
+    // Gutter labels are whole hours stacked in one column; event tiles use <time> too. In
+    // another language (or 24-hour time) the hour comes from the label's Date, shown as is.
+    const timeCols = !S.compactTimeZones ? [] : [...new Set([...document.querySelectorAll('time')].map(t => t.parentElement))];
+    const hourCol = test => c => [...c.children].filter(t => t.tagName === 'TIME' && test(t)).length >= 12;
+    let cols = timeCols.filter(hourCol(t => /^\d{1,2} [AP]M$/i.test(t.textContent.trim())));
+    const fromData = !cols.length;
+    if (fromData) cols = timeCols.filter(hourCol(t => gutterHour(t) !== null));
+    const hourOf = fromData ? t => { const h = gutterHour(t); return h === null ? null : { label: String(h), h24: h }; } : t => shortHour(t.textContent);
+    const times = cols.flatMap(c => [...c.children].filter(t => t.tagName === 'TIME' && hourOf(t)));
     // Ordering reads layout, so it runs only when a column is new or no column is primary
     // (zones removed or swapped); this loop runs every frame.
     const stale = list => list.length && (list.some(c => !c.hasAttribute('data-olkt-tz')) || !list.some(c => c.getAttribute('data-olkt-tz') === 'pri'));
@@ -3052,7 +3442,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       if (stale(heads)) mark(heads, () => header);
     }
     for (const t of times) {
-      const s = shortHour(t.textContent);
+      const s = hourOf(t);
       if (t.getAttribute('data-olkt-short') !== s.label) t.setAttribute('data-olkt-short', s.label);
       t.toggleAttribute('data-olkt-off', s.h24 < 9 || s.h24 >= 17);
     }
@@ -3066,8 +3456,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       // Outlook reuses tile nodes, and the Join row comes and goes: no other row keeps a mark.
       for (const r of rows) if (r !== title && r.hasAttribute('data-olkt-time')) r.removeAttribute('data-olkt-time');
       if (!title) continue;
-      if (!m) { title.removeAttribute('data-olkt-time'); continue; } // Outlook reuses tile nodes
-      const when = m[2] === m[4] ? `${m[1]} to ${m[3]} ${m[4]}` : `${m[1]} ${m[2]} to ${m[3]} ${m[4]}`;
+      const it = m ? null : calItem(tile);
+      if (!m && !(it && sameDay(it))) { title.removeAttribute('data-olkt-time'); continue; } // Outlook reuses tile nodes
+      const when = !m ? timeRange(it.Start, it.End) : m[2] === m[4] ? `${m[1]} to ${m[3]} ${m[4]}` : `${m[1]} ${m[2]} to ${m[3]} ${m[4]}`;
       if (title.getAttribute('data-olkt-time') !== when) title.setAttribute('data-olkt-time', when);
     }
     if (cfg.calendarOverlap !== false && document.querySelector('[data-tabid="surfaceHeader_timeStripHeader"]')) ensureOverlap();
@@ -3141,7 +3532,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     let tries = 0;
     const tick = () => {
       const b = [...document.querySelectorAll('button,[role="button"]')]
-        .find(n => n.offsetParent && /view event/i.test(n.getAttribute('aria-label') || ''));
+        .find(n => n.offsetParent && (/view event/i.test(n.getAttribute('aria-label') || '') || (!!n.closest('.ms-Callout') && !!n.querySelector('[data-icon-name="FullScreen"]'))));
       if (b) { b.click(); return; }
       if (++tries < 25) setTimeout(tick, 100);
     };
@@ -3154,8 +3545,13 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       const m = /^(.*?), (\d{1,2}:\d{2} [AP]M) to (\d{1,2}:\d{2} [AP]M), /.exec(label);
       // Events with an icon start their label with it ("Gym icon, Gym Session, ...").
       const title = s => s.replace(/^[A-Za-z ]+ icon, /, '');
-      return m ? { title: title(m[1]), from: m[2], to: m[3] } : { title: title(label).split(',')[0], from: '', to: '' };
+      if (m) return { title: title(m[1]), from: m[2], to: m[3] };
+      const it = calItem(v.it);
+      const subject = it && typeof it.Subject === 'string' ? it.Subject : title(label).split(',')[0];
+      return it && sameDay(it) ? { title: subject, from: timeOf(it.Start), to: timeOf(it.End), start: it.Start, end: it.End } : { title: subject, from: '', to: '' };
     };
+    // English times read "8:30 to 9:30 AM"; times read from the event are put as the locale puts a range.
+    const range = (a, b) => a.start && b.end ? timeRange(a.start, b.end) : `${a.from} to ${b.to}`;
     const s = Math.min(...list.map(v => v.s)), e = Math.max(...list.map(v => v.e));
     const first = parse(list.find(v => v.s === s)), last = parse(list.find(v => v.e === e));
     const t = el('div', 'olkt-merge');
@@ -3177,7 +3573,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (dayH > 0) rail.style.height = ((e - s) / 100) * dayH + 'px';
     const body = el('div', 'body'), pad = el('div', 'pad');
     const cn = el('div', 'cn', String(list.length));
-    cn.title = `${list.length} events, ${first.from} to ${last.to}`;
+    cn.title = `${list.length} events, ${range(first, last)}`;
     // Rows sit at their own start rather than in list order, so each lines up with its rail
     // segment. Starts closer together than a row is tall would collide, so a row is pushed
     // down to clear the one above it; the body scrolls, and hovering expands the card.
@@ -3189,7 +3585,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       const r = el('div', 'crow');
       r.setAttribute('role', 'button');
       r.tabIndex = 0;
-      r.title = `${info.title}, ${info.from} to ${info.to}`;
+      r.title = `${info.title}, ${range(info, info)}`;
       // The tile's own color strip (a narrow colored box at its left) marks the row and segment.
       const strip = [...v.it.querySelectorAll('div')].find(d => d.getBoundingClientRect().width <= 8 && getComputedStyle(d).backgroundColor !== 'rgba(0, 0, 0, 0)');
       const edge = strip ? getComputedStyle(strip).backgroundColor : '';
@@ -3208,7 +3604,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       const name = el('b', null, info.title);
       // Only the title shares a line with the count badge, so the time keeps the full width.
       if (top < 18) name.style.paddingRight = '26px';
-      r.append(name, el('small', null, span(info.from, info.to)));
+      r.append(name, el('small', null, info.start ? timeRange(info.start, info.end) : span(info.from, info.to)));
       const id = v.it.getAttribute('data-calitemid');
       // Looked up at press time: Outlook may have re-created the tile since this was built.
       const live = () => document.querySelector(`[data-calitemid="${CSS.escape(id)}"]`);
@@ -3249,12 +3645,561 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     list.removeEventListener('pointerup', onListRelease, true);
     list.removeEventListener('pointerdown', onFavPress, true);
   }
+  // ==== snooze choices ====
+  // Outlook's snooze menus (the Snooze flyout in a message's right-click menu, and the
+  // ribbon's Snooze button) offer fixed presets. With the setting on, every preset but
+  // "Later today" makes way for these, at 9 AM or 1 PM in Outlook's time zone. "This
+  // weekend", "Next Monday" and "Next Tuesday" mean the next one after today. A choice goes
+  // to Outlook's own snooze action, so the message is snoozed the way Outlook's presets do it.
+  const SNOOZE_CHOICES = [
+    { label: 'Tomorrow AM', hour: 9 },
+    { label: 'Tomorrow PM', hour: 13 },
+    { label: 'This weekend', day: 6, hour: 9 },
+    { label: 'Next Monday', day: 1, hour: 9 },
+    { label: 'Next Tuesday', day: 2, hour: 9 },
+  ];
+  // Days from today: one for tomorrow, else to the next given weekday after today.
+  const snoozeDays = (c, dow) => c.day === undefined ? 1 : (c.day - dow + 7) % 7 || 7;
+  // Outlook's clock (12 or 24-hour) shows in its own presets' times: a 12-hour time carries a
+  // day-period mark (AM, PM, or a locale's own), a 24-hour one none. A Latin or one-letter
+  // mark counts only with no letter beside it, so "sam." (French Saturday) is not "am" and
+  // the "م" inside an Arabic weekday is not PM; longer marks in other scripts count
+  // anywhere. The marks are gathered on first use, once Outlook has set its page language.
+  let dayMarks = null;
+  const snoozeH12 = time => {
+    if (!dayMarks) {
+      const marks = new Set(['AM', 'PM']);
+      for (const loc of [undefined, document.documentElement.lang || undefined, ...(navigator.languages || [])]) {
+        try {
+          const f = new Intl.DateTimeFormat(loc, { hour: 'numeric', hourCycle: 'h12' });
+          for (const h of [1, 13]) for (const p of f.formatToParts(new Date(2000, 0, 1, h))) {
+            const m = p.type === 'dayPeriod' && p.value.replace(/\s+/g, ' ').trim();
+            if (m) marks.add(m);
+          }
+        } catch {}
+      }
+      dayMarks = [...marks].map(m => {
+        if (!/[A-Za-z]/.test(m) && [...m].length > 1) return m;
+        const esc = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?<!\\p{L})${esc}(?!\\p{L})`, 'u');
+      });
+    }
+    const t = time.replace(/\s+/g, ' ');
+    return dayMarks.some(m => typeof m === 'string' ? t.includes(m) : m.test(t));
+  };
+  // A label's time, from a date's own wall clock (Outlook's dates give it in their own zone),
+  // on Outlook's clock. A week out it carries the date too, so "This weekend" on a Saturday
+  // does not read as today.
+  const snoozeFormats = new Map();
+  const snoozeWhen = (d, h12, far) => {
+    const k = `${h12} ${far}`;
+    if (!snoozeFormats.has(k)) snoozeFormats.set(k, new Intl.DateTimeFormat([], { weekday: 'short', ...(far ? { month: 'short', day: 'numeric' } : {}), hour: 'numeric', minute: '2-digit', hourCycle: h12 ? 'h12' : 'h23' }));
+    return snoozeFormats.get(k).format(new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()));
+  };
+  // The calendar day an Outlook date falls on in its own zone: its text starts with it.
+  const owaDay = d => String(d).slice(0, 10);
+  // Outlook's module loader, reached by handing it an empty chunk. The loader keeps every
+  // chunk handed to it in its list; ours carries nothing, so it is taken out again. Without
+  // the loader (an Outlook built some other way) Outlook's own menus are left as they are.
+  // A window Outlook opens on its own (a message or draft popped out) draws with the main
+  // window's code; that window is the one whose modules and dispatcher are used.
+  const owaHost = () => {
+    if (window.rspackChunkOwa) return window;
+    try { const o = window.opener; return o && o.rspackChunkOwa ? o : null; } catch { return null; }
+  };
+  let owaRequire = null;
+  const owaModules = () => {
+    if (!owaRequire) {
+      try {
+        const q = (owaHost() || window).rspackChunkOwa;
+        if (q && typeof q.push === 'function') {
+          const chunk = [[Symbol('olkt')], {}, r => { owaRequire = r; }];
+          q.push(chunk);
+          const i = Array.prototype.lastIndexOf.call(q, chunk);
+          if (i >= 0) Array.prototype.splice.call(q, i, 1);
+        }
+      } catch {}
+    }
+    return owaRequire;
+  };
+  // Outlook's own date builder, owaDate(timeZone, year, month, day, hours, minutes): a date
+  // in that zone carrying the zone's offset on that day, which is what its snooze action
+  // takes. Its module also holds copies of it bound to a zone, which give "now" in UTC or
+  // in the zone set in Outlook; owaZone() reads that zone from them. Both are found by the
+  // module's error text and the builder's own source, since the bundle's names change with
+  // every Outlook build. Looked for at most every 30 s; Outlook's modules are searched three
+  // times in all, so an Outlook they are not in keeps its own menus without being searched
+  // again. Tries that cannot reach the loader yet do not count.
+  let owaDateFn = null, owaNowFn = null, owaDateLooked = 0, owaDateTries = 0;
+  function owaDate() {
+    if (owaDateFn || owaDateTries >= 3 || Date.now() - owaDateLooked < 30000) return owaDateFn;
+    owaDateLooked = Date.now();
+    const req = owaModules();
+    if (!req || !req.m) return null;
+    owaDateTries++;
+    const text = f => { try { return Function.prototype.toString.call(f); } catch { return ''; } };
+    for (const id of Object.keys(req.m)) {
+      if (!text(req.m[id]).includes('Invalid owaDate: ')) continue;
+      let ex;
+      try { ex = req(id); } catch { continue; }
+      const fns = [];
+      for (const k of Object.keys(ex)) { try { if (typeof ex[k] === 'function') fns.push(ex[k]); } catch {} }
+      const make = fns.find(f => f.length === 1 && text(f).includes('assumeOffset') && text(f).includes('"UTC"'));
+      if (!make) continue;
+      let utc = null;
+      for (const f of fns) {
+        if (f.length || f.name !== 'bound ' + make.name) continue;
+        let d;
+        try { d = f(); } catch { continue; }
+        if (!(d instanceof Date) || typeof d.tz !== 'string') continue;
+        if (d.tz !== 'UTC') { owaNowFn = f; break; }
+        utc = utc || f;
+      }
+      owaNowFn = owaNowFn || utc;
+      return (owaDateFn = make);
+    }
+    return null;
+  }
+  const owaZone = () => {
+    if (!owaDate() || !owaNowFn) return null;
+    try { const d = owaNowFn(); return (d && typeof d.tz === 'string' && d.tz) || null; } catch { return null; }
+  };
+  // Now, and a choice's date, in zone `tz`.
+  const snoozeNow = tz => {
+    const make = owaDate();
+    if (!make || !tz) return null;
+    try { return make(tz) || null; } catch { return null; }
+  };
+  const snoozeDate = (c, tz) => {
+    const now = snoozeNow(tz);
+    if (!now) return null;
+    try { return owaDateFn(tz, now.getFullYear(), now.getMonth(), now.getDate() + snoozeDays(c, now.getDay()), c.hour, 0) || null; } catch { return null; }
+  };
+  // The right-click flyout's own component holds Outlook's presets ({ name, secondaryText,
+  // date }, "Later today" first while the day has room for it) and the function its items
+  // call with a date.
+  const snoozeListProps = menu => {
+    for (let f = liveFiber(menu), i = 0; f && i < 12; f = f.return, i++) {
+      const p = f.memoizedProps;
+      if (p && typeof p.onScheduleItemClicked === 'function' && Array.isArray(p.dates)) return p;
+    }
+    return null;
+  };
+  // Closes a flyout and the menu it opened from, the way a clicked item does: through the
+  // menu's own open state. Escape is the fallback.
+  function closeSnoozeMenu(menu, ev) {
+    for (let f = liveFiber(menu), i = 0; f && i < 40; f = f.return, i++) {
+      const v = f.memoizedProps && f.memoizedProps.value;
+      const ctx = v && (typeof v.setOpen === 'function' ? v : v.value && v.value.current);
+      if (ctx && typeof ctx.setOpen === 'function') {
+        try { ctx.setOpen(ev, { open: false, keyboard: false, bubble: true, type: 'menuItemClick', event: ev }); return; } catch {}
+      }
+    }
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  }
+  // The ribbon's preset items run Outlook's snooze action with a time of their own, so a
+  // choice there runs the hidden "Tomorrow" item and swaps our time into that one action on
+  // its way through Outlook's dispatcher: only an action for tomorrow, the day that item
+  // carries. One swap is armed at a time; it lets go after that action or 3 s.
+  let snoozeArm = null;
+  function disarmSnooze() {
+    const s = snoozeArm;
+    if (!s) return;
+    snoozeArm = null;
+    clearTimeout(s.timer);
+    if (s.ctx.dispatchWithMiddleware === s.ours) s.ctx.dispatchWithMiddleware = s.orig;
+  }
+  function armSnooze(when, day) {
+    disarmSnooze();
+    const ctx = globalThis.__satchelGlobalContext;
+    const orig = ctx && ctx.dispatchWithMiddleware;
+    if (typeof orig !== 'function') return false;
+    const ours = function (a) {
+      if (a && a.type === 'SCHEDULE_ROWS' && snoozeArm && snoozeArm.ours === ours && a.scheduleReturnTime && owaDay(a.scheduleReturnTime) === day) {
+        disarmSnooze();
+        a.scheduleReturnTime = when;
+      }
+      return orig.apply(this, arguments);
+    };
+    snoozeArm = { ctx, orig, ours, timer: setTimeout(disarmSnooze, 3000) };
+    ctx.dispatchWithMiddleware = ours;
+    return true;
+  }
+  // The leaf element showing `from`, given `to` instead; false if there is none.
+  const setLeaf = (root, from, to) => {
+    if (!from) return false;
+    for (const el of root.querySelectorAll('*')) if (!el.children.length && el.textContent === from) { el.textContent = to; return true; }
+    return false;
+  };
+  const unplaceSnooze = menu => {
+    menu.querySelectorAll('.olkt-snooze').forEach(n => n.remove());
+    menu.querySelectorAll('[data-olkt-snz-hide]').forEach(n => n.removeAttribute('data-olkt-snz-hide'));
+  };
+  const snoozeKey = new WeakMap();
+  // Hides Outlook's `presets` and puts ours next to `anchor` (after it, or before it when
+  // `before`), copied from one of Outlook's own items so they look and move like them.
+  // `tpl` is that item (or its list entry), showing `name` and `time`; labels give the times
+  // in zone `tz`, on the clock `time` is shown on; `pick` runs a choice. If anything is
+  // missing, the menu is left as Outlook has it.
+  function placeSnooze(menu, anchor, before, presets, tpl, name, time, tz, pick) {
+    const now = snoozeNow(tz);
+    const dates = SNOOZE_CHOICES.map(c => snoozeDate(c, tz));
+    if (!now || !name || !time || dates.some(d => !d)) return unplaceSnooze(menu);
+    const h12 = snoozeH12(time);
+    const whens = SNOOZE_CHOICES.map((c, i) => snoozeWhen(dates[i], h12, snoozeDays(c, now.getDay()) >= 7));
+    // Outlook's items that are no longer presets here (the menu changed while open) show again.
+    const hide = () => {
+      for (const n of menu.querySelectorAll('[data-olkt-snz-hide]')) if (!presets.includes(n)) n.removeAttribute('data-olkt-snz-hide');
+      for (const p of presets) if (!p.hasAttribute('data-olkt-snz-hide')) p.setAttribute('data-olkt-snz-hide', '');
+    };
+    const key = `${dates.join()} ${whens.join()}`;
+    const placed = menu.querySelectorAll('.olkt-snooze');
+    const inPlace = placed.length === SNOOZE_CHOICES.length
+      && (before ? anchor.previousElementSibling === placed[placed.length - 1] : anchor.nextElementSibling === placed[0]);
+    if (inPlace && snoozeKey.get(menu) === key) return hide();
+    const nodes = [];
+    for (const [i, c] of SNOOZE_CHOICES.entries()) {
+      const node = tpl.cloneNode(true);
+      node.removeAttribute('data-olkt-snz-hide');
+      const item = node.matches('[role="menuitem"]') ? node : node.querySelector('[role="menuitem"]');
+      const when = whens[i];
+      if (!item || !setLeaf(node, name, c.label) || !setLeaf(node, time, when)) return unplaceSnooze(menu);
+      node.classList.add('olkt-snooze');
+      for (const a of ['id', 'data-unique-id', 'name', 'aria-describedby', 'data-ktp-target', 'data-ktp-execute-target', 'aria-posinset', 'aria-setsize']) item.removeAttribute(a);
+      item.setAttribute('aria-label', `${c.label}, ${when}`);
+      const run = ev => { ev.preventDefault(); ev.stopPropagation(); pick(c, ev); };
+      item.addEventListener('click', run);
+      item.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') run(ev); });
+      nodes.push(node);
+    }
+    placed.forEach(n => n.remove());
+    hide();
+    if (before) anchor.before(...nodes); else anchor.after(...nodes);
+    snoozeKey.set(menu, key);
+  }
+  function snoozeFlyout(menu) {
+    const p = snoozeListProps(menu);
+    if (!p || p.dates.length < 2 || !owaDate()) return;
+    const items = [...menu.querySelectorAll('[role="menuitem"]:not(.olkt-snooze)')];
+    // Outlook's items follow its presets, in order; anything else is left alone.
+    const shows = (it, d) => !!d && typeof d.name === 'string' && (it.getAttribute('aria-label') || it.textContent || '').startsWith(d.name);
+    if (items.length < p.dates.length || !p.dates.every((d, i) => shows(items[i], d))) return unplaceSnooze(menu);
+    const zone = () => { const q = snoozeListProps(menu) || p; const d = q.dates[0] && q.dates[0].date; return (d && d.tz) || owaZone(); };
+    // "Later today" (a first preset on today's date) stays and ours follow it; late in the
+    // day Outlook leaves it out, and ours take the presets' place.
+    const first = p.dates[0].date, today = snoozeNow(zone());
+    const later = !!(first && today) && owaDay(first) === owaDay(today);
+    const sample = p.dates[1];
+    placeSnooze(menu, items[0], !later, items.slice(later ? 1 : 0, p.dates.length), items[1], sample.name, sample.secondaryText, zone(), (c, ev) => {
+      const when = snoozeDate(c, zone());
+      if (!when) return;
+      disarmSnooze();
+      (snoozeListProps(menu) || p).onScheduleItemClicked(when, false);
+      closeSnoozeMenu(menu, ev);
+    });
+  }
+  // The ribbon's menu, only while it acts on the message list: Outlook keeps it in the page,
+  // hidden, between uses. A message open on its own snoozes another way, so there it is
+  // left as Outlook has it.
+  const RIBBON_PRESETS = ['Ribbon-628', 'Ribbon-629', 'Ribbon-630', 'Ribbon-631'];
+  const listedRow = () => { const row = document.querySelector(`${MSGLIST} [role="option"][aria-selected="true"]`); return !!(row && row.checkVisibility()); };
+  function snoozeRibbon(menu) {
+    const keep = menu.querySelector('[data-unique-id="Ribbon-627"]');
+    const tpl = menu.querySelector('[data-unique-id="Ribbon-629"]');
+    const presets = RIBBON_PRESETS.map(id => menu.querySelector(`[data-unique-id="${id}"]`)).filter(Boolean);
+    const ctx = globalThis.__satchelGlobalContext;
+    if (!tpl || !listedRow() || !ctx || typeof ctx.dispatchWithMiddleware !== 'function') return unplaceSnooze(menu);
+    const tz = owaZone();
+    if (!tz) return unplaceSnooze(menu);
+    const name = tpl.getAttribute('name') || '';
+    const label = tpl.getAttribute('aria-label') || '';
+    const time = label.startsWith(name + ', ') ? label.slice(name.length + 2) : '';
+    const li = b => b.closest('li') || b;
+    // "Later today" stays when Outlook offers it and ours follow it; without it, ours take
+    // the presets' place.
+    placeSnooze(menu, li(keep || presets[0]), !keep, presets.map(li), li(tpl), name, time, tz, c => {
+      const target = menu.querySelector('[data-unique-id="Ribbon-629"]');
+      const zone = owaZone();
+      const when = snoozeDate(c, zone), tomorrow = snoozeDate({ hour: 9 }, zone);
+      if (target && when && tomorrow && listedRow() && armSnooze(when, owaDay(tomorrow))) target.click();
+    });
+  }
+  function ensureSnooze() {
+    if (!cfg.snooze) return;
+    for (const menu of document.querySelectorAll('[role="menu"]')) {
+      if (menu.querySelector('[data-unique-id="Ribbon-629"]')) snoozeRibbon(menu);
+      else if (menu.querySelector('[role="menuitem"]')) snoozeFlyout(menu);
+    }
+  }
+
+  // ==== From: another account, same window ====
+  // Outlook can already move a draft to another account in the same window ("form reuse"):
+  // it keeps the recipients, puts in the new account's signature, saves the draft in the
+  // new mailbox and, for a reply, copies the original across so the reply stays in its
+  // thread. It ships switched off behind its flag cmp-form-reuse, so Outlook opens a blank
+  // message instead. The flag is turned on only while a draft's From menu hands Outlook an
+  // address in another account, and put back straight after, so choices inside one account
+  // (an alias, a shared mailbox) keep Outlook's own behavior. Whether items may move between
+  // the two accounts is the organization's policy (ItemsToOtherAccountsEnabled), which
+  // Outlook checks and the mod leaves alone; where it says no, Outlook still opens a new
+  // message, and the recipients, subject and the text written so far are carried into it.
+  // Outlook's in-place path leaves the old draft in the first account's Drafts and, for a
+  // reply, its copy of the original in the new account's Drafts; once the new draft is found
+  // saved, both go to Deleted Items. A forward keeps its copy, which Outlook may still read
+  // for the forwarded content when it sends.
+  const FORM_REUSE = 'cmp-form-reuse';
+  // Outlook's flag setter and flag store, and its recipient-line builder, found by their own
+  // source like owaDate above; looked for at most three times, 30 s apart.
+  let fromApi = null, fromApiLooked = 0, fromApiTries = 0;
+  function owaFromApi() {
+    if (fromApi || fromApiTries >= 3 || Date.now() - fromApiLooked < 30000) return fromApi;
+    fromApiLooked = Date.now();
+    const req = owaModules();
+    if (!req || !req.m) return null;
+    fromApiTries++;
+    const text = f => { try { return Function.prototype.toString.call(f); } catch { return ''; } };
+    let set = null, read = null, line = null;
+    for (const id of Object.keys(req.m)) {
+      const src = text(req.m[id]);
+      if (!src.includes('featureFlags.set(') && !src.includes('featureFlags:new Map') && !src.includes('recipientWellId:')) continue;
+      let ex;
+      try { ex = req(id); } catch { continue; }
+      for (const k of Object.keys(ex)) {
+        let f;
+        try { f = ex[k]; } catch { continue; }
+        if (typeof f !== 'function') continue;
+        const s = text(f);
+        if (!set && f.length === 3 && s.includes('featureFlags.set(') && s.includes('.toLowerCase()')) set = f;
+        else if (!read && f.length === 1 && s.includes('featureFlags:new Map')) read = f;
+        else if (!line && s.includes('recipientWellId:') && s.includes('findPeopleFeedbackManager')) line = f;
+      }
+      if (set && read && line) break;
+    }
+    return (fromApi = set && read ? { set, read, line } : null);
+  }
+  const sameAccount = (a, b) => !!a && !!b && (a.userIdentity && b.userIdentity ? a.userIdentity === b.userIdentity : lower(a.mailboxSmtpAddress) === lower(b.mailboxSmtpAddress));
+  // The props of the From menu option under `el`: the draft's view state and the account
+  // the option's address belongs to.
+  function fromOption(el) {
+    const item = el && el.closest && el.closest('[role="menuitemradio"]');
+    if (!item) return null;
+    for (let f = liveFiber(item), i = 0; f && i < 12; f = f.return, i++) {
+      const p = f.memoizedProps;
+      if (p && p.composeViewState && p.mailboxInfo && typeof p.fromAddress === 'string') return p;
+    }
+    return null;
+  }
+  // Runs before Outlook's own click handler (capture), keyboard choices included: Outlook's
+  // menu turns Enter into a click.
+  let fromRestore = null;
+  function onFromPick(ev) {
+    if (!cfg.fromSwitch) return;
+    const p = fromOption(ev.target);
+    if (!p || sameAccount(p.mailboxInfo, p.composeViewState.mailboxInfo)) return;
+    const api = owaFromApi();
+    if (!api) return;
+    let on;
+    try { on = api.read().featureFlags.get(FORM_REUSE) === true; } catch { return; }
+    // A popped-out draft runs on the main window's dispatcher, so the main window's copy of
+    // the mod watches it: the watch, its timer and the cleanup then outlive this window.
+    const host = owaHost();
+    const hostWatch = host && host !== window && host.__olkt && host.__olkt.watchFrom;
+    (typeof hostWatch === 'function' ? hostWatch : watchFrom)(p.composeViewState, api.line);
+    if (on) return;
+    clearTimeout(fromRestore);
+    fromRestore = setTimeout(() => { try { api.set(FORM_REUSE, false); } catch {} }, 0);
+    try { api.set(FORM_REUSE, true); } catch {}
+  }
+  // Outlook's actions for that one draft, read on their way through its dispatcher until the
+  // switch finishes or 60 s pass. Only one draft is watched at a time.
+  let fromWatch = null, fromSeq = 0;
+  function unwatchFrom() {
+    const w = fromWatch;
+    if (!w) return;
+    fromWatch = null;
+    clearTimeout(w.timer);
+    if (w.ctx.dispatchWithMiddleware === w.ours) w.ctx.dispatchWithMiddleware = w.orig;
+  }
+  function watchFrom(vs, line) {
+    unwatchFrom();
+    const host = owaHost();
+    const ctx = host && host.__satchelGlobalContext;
+    const orig = ctx && ctx.dispatchWithMiddleware;
+    if (typeof orig !== 'function') return;
+    const w = { ctx, orig, vs, line, seq: ++fromSeq, timer: setTimeout(unwatchFrom, 60000) };
+    w.ours = function (a) {
+      if (fromWatch === w && a) { try { onFromAction(w, a); } catch {} }
+      return orig.apply(this, arguments);
+    };
+    ctx.dispatchWithMiddleware = w.ours;
+    fromWatch = w;
+  }
+  function onFromAction(w, a) {
+    const args = a.args || [];
+    if (a.type === 'updateComposeFromMenuMailbox' && a.viewState === w.vs) {
+      // Sent once Outlook has finished saving the draft where it is, before the move: the
+      // draft's id and mailbox here are the old ones.
+      const it = w.vs.itemId;
+      w.srcBox = w.vs.mailboxInfo;
+      w.src = it && it.Id ? it.Id : null;
+    } else if (a.type === 'setReferenceItemIdForMailboxChange' && args[0] === w.vs && args[1] && args[1].Id) {
+      w.ref = args[1].Id;
+    } else if (a.type === 'finishComposeFromMenuMailboxChange' && args[0] === w.vs && w.srcBox) {
+      unwatchFrom();
+      tidyFrom(w).catch(() => {});
+    } else if (a.type === 'COMPOSE_FROM_MENU_TASK' && a.task && a.task.task === 'CreateAndOpenCompose' && a.task.oldComposeViewState === w.vs) {
+      // Outlook opens a new message instead (the policy said no, or its move failed).
+      unwatchFrom();
+      carryInto(a.task, w.line);
+    }
+  }
+  const hostSession = () => {
+    const h = owaHost();
+    const s = h && h !== window && h.__olktSession;
+    return s && s.v === SESSION_V ? s : session;
+  };
+  const fromAccount = box => {
+    const addr = lower(box && box.mailboxSmtpAddress);
+    return (box && box.type === 'UserMailbox' && addr && accountMap().find(a => a.address === addr)) || null;
+  };
+  const itemIds = id => [{ __type: 'ItemId:#Exchange', Id: id }];
+  const trash = id => ({ __type: 'DeleteItemRequest:#Exchange', ItemIds: itemIds(id), DeleteType: 'MoveToDeletedItems', SendMeetingCancellations: 'SendToNone', AffectedTaskOccurrences: 'AllOccurrences', SuppressReadReceipts: true });
+  // Whether item `id` sits in that account's own Drafts folder.
+  async function inDrafts(acct, id, via) {
+    try {
+      const [item, box] = await Promise.all([
+        owa(acct, 'GetItem', { __type: 'GetItemRequest:#Exchange', ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'IdOnly', AdditionalProperties: [PROP('item:ParentFolderId')] }, ItemIds: itemIds(id) }, false, via),
+        owa(acct, 'GetFolder', { __type: 'GetFolderRequest:#Exchange', FolderShape: { __type: 'FolderResponseShape:#Exchange', BaseShape: 'IdOnly' }, FolderIds: [{ __type: 'DistinguishedFolderId:#Exchange', Id: 'drafts' }] }, false, via),
+      ]);
+      const it = item.ResponseMessages.Items[0].Items[0], f = box.ResponseMessages.Items[0].Folders[0];
+      return !!(it.ParentFolderId && f.FolderId && it.ParentFolderId.Id === f.FolderId.Id);
+    } catch { return false; }
+  }
+  // After an in-place switch: the old draft, and a reply's copy of the original, go to
+  // Deleted Items once the new draft is found in the new mailbox, each only if it sits in
+  // its account's Drafts. Nothing is touched for a mailbox that is not one of the signed-in
+  // accounts' own, and it all stops if the mod is reloaded or another switch starts.
+  async function tidyFrom(w) {
+    const vs = w.vs, via = hostSession(), box = vs.mailboxInfo;
+    if (!w.src && !w.ref) return;
+    if (sameAccount(box, w.srcBox)) return;
+    const from = fromAccount(w.srcBox), to = fromAccount(box);
+    if (!from || !to) return;
+    const live = () => current() && cfg.fromSwitch && w.seq === fromSeq && sameAccount(vs.mailboxInfo, box);
+    let saved = false;
+    for (let i = 0; i < 20 && !saved; i++) {
+      await sleep(1000);
+      if (!live()) return;
+      const id = vs.itemId && vs.itemId.Id;
+      if (!id || id === w.src) continue;
+      try { await owa(to, 'GetItem', { __type: 'GetItemRequest:#Exchange', ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'IdOnly' }, ItemIds: itemIds(id) }, false, via); saved = true; } catch {}
+    }
+    if (!saved) return;
+    if (w.src && live() && await inDrafts(from, w.src, via) && live()) { try { await owa(from, 'DeleteItem', trash(w.src), false, via); } catch {} }
+    if (w.ref && (vs.operation === 1 || vs.operation === 2) && live() && await inDrafts(to, w.ref, via) && live()) { try { await owa(to, 'DeleteItem', trash(w.ref), false, via); } catch {} }
+  }
+  // The new message Outlook opens gets the draft's recipients, subject, importance and the
+  // text written so far; the quoted original and the old signature stay behind, and the new
+  // account's signature is added by Outlook. Recipients are copied, not shared.
+  const carriedTasks = new WeakSet();
+  function carryInto(task, line) {
+    const old = task.oldComposeViewState, init = task.initializeCompose;
+    if (carriedTasks.has(task) || typeof init !== 'function' || !old) return;
+    carriedTasks.add(task);
+    task.initializeCompose = function (n) {
+      const r = init.apply(this, arguments);
+      try { fillCompose(n, old, line); } catch {}
+      return r;
+    };
+  }
+  function fillCompose(n, old, line) {
+    if (!n.subject && old.subject) n.subject = old.subject;
+    if (old.importance) n.importance = old.importance;
+    try { carryRecipients(n, old, line); } catch {}
+    const text = writtenPart(old.content, old.bodyType);
+    if (text) n.content = asBodyType(text, old.bodyType, n.bodyType);
+  }
+  function carryRecipients(n, old, line) {
+    const base = n.toRecipientWell;
+    if (!base || typeof line !== 'function') return;
+    const rows = well => (well && well.recipients ? Array.prototype.map.call(well.recipients, r => JSON.parse(JSON.stringify(r))) : []);
+    const make = list => {
+      const w = line(n.mailboxInfo, base.findPeopleFeedbackManager, base.searchScenario, base.postMessageToHostOnComposeDirty, undefined, list);
+      return w && typeof w === 'object' && w.recipients && w.recipients.length === list.length ? w : null;
+    };
+    const to = rows(old.toRecipientWell), cc = rows(old.ccRecipientWell), bcc = rows(old.bccRecipientWell);
+    let made;
+    if (to.length && (made = make(to))) n.toRecipientWell = made;
+    if (cc.length && (made = make(cc))) { n.ccRecipientWell = made; n.isCcShown = true; }
+    if (bcc.length && (made = make(bcc))) { n.bccRecipientWell = made; n.isBccShown = true; }
+  }
+  // Text written in one body format, for a message in the other: plain text becomes escaped
+  // lines, HTML becomes its text (no DOMParser: Outlook enforces Trusted Types). Unchanged
+  // when the formats match or one is unknown.
+  function asBodyType(text, fromType, toType) {
+    const a = lower(fromType), b = lower(toType);
+    if (!a || !b || a === b) return text;
+    if (a === 'text') return '<div>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>') + '</div>';
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return text
+      .replace(/<(style|script|head)\b[^]*?<\/\1\s*>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|h[1-6])\s*>/gi, '\n')
+      .replace(/<!--[^]*?-->|<[^>]*>/g, '')
+      .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+        if (e[0] !== '#') return named[e.toLowerCase()] ?? m;
+        const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m;
+      })
+      .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  // The body up to Outlook's reply marker, without the signature block.
+  function writtenPart(content, type) {
+    let s = String(content || '');
+    if (lower(type) === 'text') {
+      const i = s.indexOf('\n________________________________');
+      return (i >= 0 ? s.slice(0, i) : s).trim();
+    }
+    for (const mark of ['id="appendonsend"', 'id="divRplyFwdMsg"']) {
+      const i = s.indexOf(mark);
+      if (i >= 0) s = s.slice(0, s.lastIndexOf('<', i));
+    }
+    const sig = s.indexOf('id="Signature"');
+    if (sig >= 0) {
+      // Where its end can't be found the signature stays, so nothing written after it is lost.
+      const start = s.lastIndexOf('<', sig), end = closingEnd(s, start);
+      if (end > 0) s = s.slice(0, start) + s.slice(end);
+    }
+    return s.trim();
+  }
+  // Where the element opened at `start` closes, or -1.
+  function closingEnd(s, start) {
+    const name = (/^<([a-zA-Z0-9]+)/.exec(s.slice(start)) || [])[1];
+    if (!name) return -1;
+    const tag = new RegExp(`<(/?)${name}\\b[^>]*>`, 'gi');
+    tag.lastIndex = start;
+    let depth = 0, m;
+    while ((m = tag.exec(s))) {
+      if (m[1]) { if (--depth === 0) return tag.lastIndex; }
+      else if (!m[0].endsWith('/>')) depth++;
+    }
+    return -1;
+  }
+
   let agendaShown = false;
   function ensure() {
+    const navBlock = document.querySelector('[data-app-section="NavigationPane"]');
+    const paneRegion = navBlock && navBlock.closest('[role="region"]');
+    if (paneRegion && !paneRegion.hasAttribute('data-olkt-pane')) paneRegion.setAttribute('data-olkt-pane', '');
+    for (const old of document.querySelectorAll('[data-olkt-pane]')) if (old !== paneRegion) old.removeAttribute('data-olkt-pane');
+    ensureNavHidden();
+    ensureSnooze();
     ensureCalendar();
     ensureReading();
     ensureAgendaData();
     ensureOther();
+    ensureFolderColors();
+    // Account trees are labelled whether or not there is a Favorites list.
+    tagSharedRoots();
     // The agenda hides with a collapsed navigation pane; the tree is fitted again when
     // it comes back, not a minute later.
     const shown = !!(agendaEl && agendaEl.isConnected && agendaEl.offsetParent);
@@ -3343,12 +4288,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     document.addEventListener('pointerdown', onWellPress, true);
     document.addEventListener('keydown', onDocKey, true);
     document.addEventListener('keydown', onWellKey, true);
+    document.addEventListener('contextmenu', onColorContextMenu, true);
+    document.addEventListener('click', onFromPick, true);
+    themeTimer = setInterval(onThemeTick, 2000);
     window.addEventListener('resize', onResize);
     window.addEventListener('beforeprint', onBeforePrint);
     window.addEventListener('afterprint', onAfterPrint);
   }
 
   window.__olkt = {
+    // A popped-out window's copy hands its From watch to this one (see onFromPick).
+    watchFrom(vs, line) { if (current() && cfg.fromSwitch) watchFrom(vs, line); },
     // `full` is passed by the mod when it is being disabled or unloaded: on top of the
     // handover cleanup it puts fetch and XHR back, so nothing of ours is left running in
     // a window that stays open. A newer install calls it without `full` and re-wraps.
@@ -3359,6 +4309,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       document.removeEventListener('pointerdown', onWellPress, true);
       document.removeEventListener('keydown', onDocKey, true);
       document.removeEventListener('keydown', onWellKey, true);
+      document.removeEventListener('contextmenu', onColorContextMenu, true);
+      document.removeEventListener('click', onFromPick, true);
+      unwatchFrom();
+      navResize.disconnect();
+      clearInterval(themeTimer);
+      restoreFolderColors();
       window.removeEventListener('resize', onResize);
       clearTimeout(resizeTimer);
       window.removeEventListener('beforeprint', onBeforePrint);
@@ -3369,13 +4325,14 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       if (boundList) unbindList(boundList);
       if (acctListBound) acctListBound.removeEventListener('pointerdown', onAcctPress, true);
       clearInterval(agendaTimer);
+      disarmSnooze();
       document.querySelectorAll(`${PANE} [role="tree"]`).forEach(n => {
         n.classList.remove('olkt-tree');
         n.style.paddingBottom = ''; n.style.scrollPaddingBottom = ''; n.style.removeProperty('--olkt-cover');
       });
       document.querySelectorAll(OURS).forEach(n => n.remove());
       document.querySelectorAll('[data-olkt-favs]').forEach(n => n.removeAttribute('data-olkt-favs'));
-      for (const a of ['data-olkt-label', 'data-olkt-tz', 'data-olkt-short', 'data-olkt-off', 'data-olkt-time', 'data-olkt-chip', 'data-olkt-open', 'data-olkt-othertab', 'data-olkt-ov', 'data-olkt-sig', 'data-olkt-merges', 'data-olkt-marked', 'data-olkt-quoted', 'data-olkt-collapsed'])document.querySelectorAll(`[${a}]`).forEach(n => n.removeAttribute(a));
+      for (const a of ['data-olkt-pane', 'data-olkt-nav-hidden', 'data-olkt-label', 'data-olkt-tz', 'data-olkt-short', 'data-olkt-off', 'data-olkt-time', 'data-olkt-chip', 'data-olkt-open', 'data-olkt-othertab', 'data-olkt-ov', 'data-olkt-sig', 'data-olkt-merges', 'data-olkt-marked', 'data-olkt-quoted', 'data-olkt-collapsed', 'data-olkt-acct', 'data-olkt-snz-hide'])document.querySelectorAll(`[${a}]`).forEach(n => n.removeAttribute(a));
       delete window.__olkt;
       store.stop();
       if (full) session.stop();
@@ -3400,6 +4357,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   function applyState() {
     if (S.favoritesGroups) cfg.favorites = stored(FAVORITES_KEY, DEFAULT_FAVORITES);
     cfg.accounts = orderedAccounts(stored(ACCOUNT_ORDER_KEY, []));
+    loadColors();
     // A value an older version left behind is deleted only once the mod has it: a
     // write it refuses, for being too large, must not take the last copy with it.
     for (const key of STORE_KEYS) {
@@ -3504,7 +4462,7 @@ void AddList(std::wstring& json, PCWSTR name, std::initializer_list<PCWSTR> fiel
 
 // ==== the mod's own saved state ====
 
-// Edits made inside Outlook (groups, renames, folds, account order, pane and card
+// Edits made inside Outlook (groups, renames, folds, account order, folder colors, pane and card
 // sizes) are the mod's state, not Outlook's, so they live in Windhawk's storage and
 // leave with the mod. The page asks for them over the WebView's message channel, again
 // whenever its window is shown or focused or the pointer or a drag comes into it, and
@@ -3514,8 +4472,12 @@ void AddList(std::wstring& json, PCWSTR name, std::initializer_list<PCWSTR> fiel
 constexpr PCWSTR kStoreKeys[] = {
     L"olkt-favorites", L"olkt-account-order", L"olkt-folds",        L"olkt-pane-width",
     L"olkt-agenda-height", L"olkt-other-height", L"olkt-other-split", L"olkt-other-folds",
+    L"olkt-folder-colors",
 };
-constexpr size_t kStoreMaxChars = 65536;
+constexpr size_t kStoreMaxChars = 65536;  // read buffer, so a larger value an older version saved still loads
+// The longest value written: Windhawk's portable storage (an INI file) accepts more but reads
+// back only the length modulo 32,768.
+constexpr size_t kStoreMaxWriteChars = 32767;
 
 SRWLOCK g_storeLock = SRWLOCK_INIT;
 std::map<std::wstring, std::wstring> g_store;
@@ -3597,6 +4559,8 @@ void BuildScript() {
     AddBool(json, L"blockedContentChip");
     AddString(json, L"readingWidth");
     AddBool(json, L"hideRibbonGroupLabels");
+    AddBool(json, L"snoozeChoices");
+    AddBool(json, L"fromSwitch");
     AddBool(json, L"printCompactHeader");
     AddString(json, L"printFit");
     AddBool(json, L"printKeepChartsWhole");
@@ -3696,7 +4660,7 @@ void StoreValue(std::wstring_view name, std::wstring_view text) {
     // Only the mod's own keys, and nothing big enough to bloat the registry.
     bool known = false;
     for (PCWSTR k : kStoreKeys) known = known || key == k;
-    if (!known || value.size() >= kStoreMaxChars) return;
+    if (!known || value.size() > kStoreMaxWriteChars) return;
     AcquireSRWLockExclusive(&g_storeLock);
     if (value.empty()) {
         g_store.erase(key);

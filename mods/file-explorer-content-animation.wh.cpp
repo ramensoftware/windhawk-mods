@@ -6,9 +6,9 @@
 // @description     Smooth WinUI-like page transition animations for the File Explorer content area.
 // @description:pt  Animações suaves de transição de página inspiradas no WinUI para a área de conteúdo do Explorador de Arquivos.
 // @description:es  Animaciones suaves de transición de página inspiradas en WinUI para el área de contenido del Explorador de Archivos.
-// @version         1.0.3
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.4
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -lcomctl32 -ld3d11 -ldxgi
@@ -18,20 +18,13 @@
 // ==WindhawkModReadme==
 /*
 
-![Preview](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Anima%C3%A7%C3%A3o%20WinUI%20do%20Explorador%20de%20Arquivos.gif)
+![Preview](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Anima%C3%A7%C3%A3o%20WinUI%20do%20Explorador%20de%20Arquivos.gif)
 
 ---
 
 ## English
 
 A smooth, WinUI-inspired page transition system for the File Explorer content area on Windows 11.
-
-### What's new in 1.0.3
-
-- **Text stays visible during animations** - In light mode, text could vanish or turn into faint white artifacts until the animation ended; a mod that replaces the text renderer could hide this. Text now stays visible in light and dark mode, with neutral smoothing close in weight to ClearType until the animation ends.
-- **The column header stays in place** - Only the scrollable area moves now, so the header no longer turns opaque or changes color during the animation with translucent backgrounds.
-- **Scrolling during an animation** - The content is handed back under a copy that follows the scroll, so it no longer flashes empty, also with smooth scrolling mods.
-- **New Styler text compatibility option** - Optional even with the Windows 11 File Explorer Styler active: only turn it on if you notice a difference in the text after the animation ends.
 
 ### Features
 
@@ -77,13 +70,6 @@ observed on stable Windows 11 builds; it appears to be resolved in recent Inside
 
 Uma animacao suave de transicao de pagina inspirada no WinUI para o Explorador de Arquivos no Windows 11.
 
-### Novidades na 1.0.3
-
-- **O texto continua visivel durante as animacoes** - No modo claro, o texto podia sumir ou virar artefatos brancos fracos ate o fim da animacao; um mod que troca o renderizador de texto podia esconder isso. Agora o texto continua visivel nos modos claro e escuro, com suavizacao neutra de peso proximo ao ClearType ate o fim da animacao.
-- **O cabecalho de colunas fica parado** - Agora so a area rolavel se move, entao o cabecalho nao fica mais opaco nem muda de cor durante a animacao com fundos translucidos.
-- **Rolagem durante a animacao** - O conteudo e devolvido sob uma copia que acompanha a rolagem, e nao pisca mais vazio, inclusive com mods de rolagem suave.
-- **Nova opcao de compatibilidade com o texto do Styler** - Opcional mesmo com o Windows 11 File Explorer Styler ativo: so precisa ser ativada se voce notar diferenca no texto apos o fim da animacao.
-
 ### Recursos
 
 - Animacao suave com easing refinado
@@ -128,13 +114,6 @@ builds recentes do canal Insider/Beta.
 ## Espanol
 
 Una animacion suave de transicion de pagina inspirada en WinUI para el Explorador de Archivos en Windows 11.
-
-### Novedades en 1.0.3
-
-- **El texto sigue visible durante las animaciones** - En modo claro, el texto podia desaparecer o convertirse en artefactos blancos tenues hasta el final de la animacion; un mod que cambia el renderizador de texto podia ocultarlo. Ahora el texto sigue visible en modo claro y oscuro, con suavizado neutro de peso cercano a ClearType hasta el final de la animacion.
-- **El encabezado de columnas se queda quieto** - Ahora solo se mueve el area desplazable, asi que el encabezado ya no se vuelve opaco ni cambia de color durante la animacion con fondos translucidos.
-- **Desplazamiento durante la animacion** - El contenido se devuelve bajo una copia que sigue el desplazamiento, y ya no parpadea vacio, tambien con mods de desplazamiento suave.
-- **Nueva opcion de compatibilidad con el texto del Styler** - Opcional incluso con el Windows 11 File Explorer Styler activo: solo hace falta activarla si notas una diferencia en el texto despues de que termine la animacion.
 
 ### Caracteristicas
 
@@ -290,6 +269,7 @@ resuelto en builds recientes del canal Insider/Beta.
 #include <windows.h>
 #include <dcomp.h>
 #include <dxgi.h>
+#include <dxgi1_5.h>
 #include <d3d11.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -605,13 +585,14 @@ static void TrySubclassExplorerWindow(HWND hwnd) {
 
 static constexpr ULONGLONG BATCH_WINDOW_MS = 500;
 
-struct BatchInfo { ULONGLONG startAt, createdAt; };
+struct BatchInfo { ULONGLONG startAt, createdAt; bool first; };
 
 static std::unordered_set<HWND>            g_rootSeen;
 static std::unordered_map<HWND, BatchInfo> g_rootBatch;
 static std::mutex                          g_rootMtx;
 
-static ULONGLONG GetBatchStartAt(HWND root) {
+// first: a leva e a primeira da janela, aberta agora.
+static ULONGLONG GetBatchStartAt(HWND root, bool* first = nullptr) {
     // Snapshot dos delays sob lock antes de adquirir g_rootMtx para
     // evitar inversao de ordem de lock (g_sLock -> g_rootMtx).
     int navDelay, firstDelay;
@@ -635,13 +616,16 @@ static ULONGLONG GetBatchStartAt(HWND root) {
     }
     ULONGLONG now = GetTickCount64();
     auto it = g_rootBatch.find(root);
-    if (it != g_rootBatch.end() && (now - it->second.createdAt) < BATCH_WINDOW_MS)
+    if (it != g_rootBatch.end() && (now - it->second.createdAt) < BATCH_WINDOW_MS) {
+        if (first) *first = it->second.first;
         return it->second.startAt;
+    }
     bool      seen    = g_rootSeen.count(root) > 0;
     int       delay   = seen ? navDelay : firstDelay;
     g_rootSeen.insert(root);
     ULONGLONG startAt = now + (ULONGLONG)delay;
-    g_rootBatch[root] = {startAt, now};
+    g_rootBatch[root] = {startAt, now, !seen};
+    if (first) *first = !seen;
     return startAt;
 }
 
@@ -1027,9 +1011,114 @@ static bool BuildScrollCurtain(IDCompositionDesktopDevice* dev, DCompFadeAnim& a
     return anim.pMove != nullptr;
 }
 
+// Com HDR ou gerenciamento automatico de cores o DWM compoe em FP16, e a leitura GDI
+// do ecra devolve a versao SDR: semitransparente, a copia muda de matiz. O espaco de
+// cor do DXGI continua SDR com o gerenciamento automatico; quem diz e o DisplayConfig.
+static int AdvancedColorEnabled(const wchar_t* gdiName) {
+    UINT32 pathCount = 0, modeCount = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &pathCount, &modeCount) != ERROR_SUCCESS) return -1;
+    std::vector<DISPLAYCONFIG_PATH_INFO> paths(pathCount);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes(modeCount);
+    if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &pathCount, paths.data(), &modeCount, modes.data(), nullptr) != ERROR_SUCCESS)
+        return -1;
+    for (UINT32 i = 0; i < pathCount; ++i) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+        source.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+        source.header.size = sizeof(source);
+        source.header.adapterId = paths[i].sourceInfo.adapterId;
+        source.header.id = paths[i].sourceInfo.id;
+        if (DisplayConfigGetDeviceInfo(&source.header) != ERROR_SUCCESS || wcscmp(source.viewGdiDeviceName, gdiName)) continue;
+        DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO color{};
+        color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO;
+        color.header.size = sizeof(color);
+        color.header.adapterId = paths[i].targetInfo.adapterId;
+        color.header.id = paths[i].targetInfo.id;
+        if (DisplayConfigGetDeviceInfo(&color.header) != ERROR_SUCCESS) return -1;
+        return color.advancedColorEnabled ? 1 : 0;
+    }
+    return -1;
+}
+enum class ScreenCopy { Gdi, Duplicated, Unavailable };
+// Uma linha por mudanca de caminho, com o motivo da falha quando houver.
+static void LogScreenCopy(ScreenCopy copy, HRESULT hr) {
+    static std::atomic<int> last{-1};
+    int key = int(copy) * 2 + (FAILED(hr) ? 1 : 0);
+    if (last.exchange(key) == key) return;
+    if (copy == ScreenCopy::Gdi) Wh_Log(L"[DComp] monitor SDR: copia pelo GDI");
+    else if (copy == ScreenCopy::Duplicated) Wh_Log(L"[DComp] cor avancada: copia pela duplicacao da saida");
+    else Wh_Log(L"[DComp] cor avancada sem duplicacao (0x%08X)", (unsigned)hr);
+}
+// Monitor SDR: Gdi, o BitBlt e exato. Cor avancada: a duplicacao da saida entrega a
+// composicao no formato dela, copiada na GPU. A janela que atravessa monitores leva so
+// a parte do monitor que contem a maior parte dela (shown, em coordenadas do frame).
+static constexpr UINT kScreenDuplicationWaitMs = 50;
+static ScreenCopy CopyScreenToSurface(IDCompositionDesktopDevice* dev, const CapturedFrame& frame,
+                                      IDCompositionSurface** out, RECT& shown) {
+    using Microsoft::WRL::ComPtr;
+    RECT want{frame.ptScreen.x, frame.ptScreen.y, frame.ptScreen.x + frame.w, frame.ptScreen.y + frame.h};
+    MONITORINFOEXW monitor{};
+    monitor.cbSize = sizeof(monitor);
+    if (!GetMonitorInfoW(MonitorFromRect(&want, MONITOR_DEFAULTTONEAREST), &monitor) ||
+        AdvancedColorEnabled(monitor.szDevice) != 1) {
+        LogScreenCopy(ScreenCopy::Gdi, S_OK);
+        return ScreenCopy::Gdi;
+    }
+    auto unavailable = [](HRESULT hr) { LogScreenCopy(ScreenCopy::Unavailable, hr); return ScreenCopy::Unavailable; };
+    RECT part{};
+    if (!IntersectRect(&part, &want, &monitor.rcMonitor)) return unavailable(E_INVALIDARG);
+    ComPtr<IDXGIAdapter> adapter;
+    if (!g_d3dDevice || !g_dxgiDevice || FAILED(g_dxgiDevice->GetAdapter(&adapter))) return unavailable(E_POINTER);
+    ComPtr<IDXGIOutput5> output;
+    DXGI_OUTPUT_DESC desc{};
+    for (UINT i = 0; !output; ++i) {
+        ComPtr<IDXGIOutput> candidate;
+        // A saida em outro adaptador nao copia para a superficie deste dispositivo.
+        if (FAILED(adapter->EnumOutputs(i, &candidate))) return unavailable(DXGI_ERROR_NOT_FOUND);
+        if (SUCCEEDED(candidate->GetDesc(&desc)) && !wcscmp(desc.DeviceName, monitor.szDevice) &&
+            FAILED(candidate.As(&output))) return unavailable(E_NOINTERFACE);
+    }
+    if (desc.Rotation != DXGI_MODE_ROTATION_IDENTITY && desc.Rotation != DXGI_MODE_ROTATION_UNSPECIFIED)
+        return unavailable(DXGI_ERROR_UNSUPPORTED);
+    const DXGI_FORMAT formats[] = {DXGI_FORMAT_R16G16B16A16_FLOAT, DXGI_FORMAT_B8G8R8A8_UNORM};
+    ComPtr<IDXGIOutputDuplication> duplication;
+    HRESULT hr = output->DuplicateOutput1(g_d3dDevice, 0, ARRAYSIZE(formats), formats, &duplication);
+    DXGI_OUTDUPL_FRAME_INFO info{};
+    ComPtr<IDXGIResource> resource;
+    if (SUCCEEDED(hr)) hr = duplication->AcquireNextFrame(kScreenDuplicationWaitMs, &info, &resource);
+    if (FAILED(hr)) return unavailable(hr);
+    bool copied = false;
+    ComPtr<ID3D11Texture2D> desktop;
+    D3D11_TEXTURE2D_DESC texture{};
+    if (SUCCEEDED(resource.As(&desktop))) desktop->GetDesc(&texture);
+    const RECT& origin = desc.DesktopCoordinates;
+    D3D11_BOX box{UINT(part.left - origin.left), UINT(part.top - origin.top), 0,
+                  UINT(part.right - origin.left), UINT(part.bottom - origin.top), 1};
+    ComPtr<IDCompositionSurface> surface;
+    ComPtr<ID3D11Texture2D> target;
+    POINT offset{};
+    if (desktop && box.right <= texture.Width && box.bottom <= texture.Height &&
+        (texture.Format == DXGI_FORMAT_R16G16B16A16_FLOAT || texture.Format == DXGI_FORMAT_B8G8R8A8_UNORM) &&
+        SUCCEEDED(dev->CreateSurface((UINT)frame.w, (UINT)frame.h, texture.Format, DXGI_ALPHA_MODE_IGNORE, &surface)) &&
+        SUCCEEDED(surface->BeginDraw(nullptr, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(target.GetAddressOf()), &offset))) {
+        ComPtr<ID3D11DeviceContext> context;
+        g_d3dDevice->GetImmediateContext(&context);
+        context->CopySubresourceRegion(target.Get(), 0, offset.x + UINT(part.left - want.left), offset.y + UINT(part.top - want.top), 0,
+                                       desktop.Get(), 0, &box);
+        copied = SUCCEEDED(surface->EndDraw());
+    }
+    duplication->ReleaseFrame();
+    if (!copied) return unavailable(E_FAIL);
+    *out = surface.Detach();
+    shown = {part.left - want.left, part.top - want.top, part.right - want.left, part.bottom - want.top};
+    LogScreenCopy(ScreenCopy::Duplicated, S_OK);
+    return ScreenCopy::Duplicated;
+}
+
+// exactCopy: com cor avancada e sem duplicacao, nao mostra a copia do GDI (o Fade).
 static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
                            int fadeMs, int startDelayMs,
-                           bool aboveChildWindows, const RECT* scrollArea = nullptr) {
+                           bool aboveChildWindows, const RECT* scrollArea = nullptr,
+                           bool exactCopy = false) {
     // Serializar TODAS as chamadas DComp no device e nos seus objectos.
     // DirectComposition nao e internamente thread-safe; sem este lock, o
     // cleanup worker pode chamar SetRoot/Release/Commit concorrentemente
@@ -1070,18 +1159,25 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
         return false;
     }
 
-    hr = dcDev->CreateSurface((UINT)frame.w, (UINT)frame.h,
-                                   DXGI_FORMAT_B8G8R8A8_UNORM,
-                                   DXGI_ALPHA_MODE_IGNORE,
-                                   &anim.pSurface);
-    if (FAILED(hr)) {
+    RECT shown{0, 0, frame.w, frame.h};
+    ScreenCopy copy = CopyScreenToSurface(dcDev, frame, &anim.pSurface, shown);
+    if (copy == ScreenCopy::Unavailable && exactCopy) {
         anim.pTarget->Release(); return false;
+    }
+    bool drawn = copy == ScreenCopy::Duplicated;
+    if (!drawn) {
+        hr = dcDev->CreateSurface((UINT)frame.w, (UINT)frame.h,
+                                       DXGI_FORMAT_B8G8R8A8_UNORM,
+                                       DXGI_ALPHA_MODE_IGNORE,
+                                       &anim.pSurface);
+        if (FAILED(hr)) {
+            anim.pTarget->Release(); return false;
+        }
     }
 
     // BitBlt unico direto do ecra para a superficie DComp -- elimina o
     // HBITMAP intermediario que CaptureContentFrame usava antes.
-    bool drawn = false;
-    {
+    if (!drawn) {
         POINT offset{};
         IDXGISurface1* pGdi = nullptr;
         if (SUCCEEDED(anim.pSurface->BeginDraw(nullptr,
@@ -1117,6 +1213,14 @@ static bool StartDCompFade(HWND hwndRoot, CapturedFrame frame,
     }
     anim.pVisual->SetOffsetX((float)frame.ptInRoot.x);
     anim.pVisual->SetOffsetY((float)frame.ptInRoot.y);
+    // So a parte copiada: fora dela a superficie nao tem conteudo definido.
+    if (shown.left > 0 || shown.top > 0 || shown.right < frame.w || shown.bottom < frame.h) {
+        D2D_RECT_F clip{(float)shown.left, (float)shown.top, (float)shown.right, (float)shown.bottom};
+        if (FAILED(anim.pVisual->SetClip(clip))) {
+            ReleaseFadeObjects(anim);
+            return false;
+        }
+    }
 
     IDCompositionEffectGroup* pEffect = nullptr;
     hr = dcDev->CreateEffectGroup(&pEffect);
@@ -1476,7 +1580,7 @@ static void ContextGone();
 static void Reclaim();
 static bool Active();
 static int Views(HWND* out, int max);
-static bool NeedsAlpha(HANDLE node);
+static bool NeedsAlpha(HANDLE node, HWND* view = nullptr);
 static bool Stage();
 static void Enable(bool ready);
 static void Uninit();
@@ -1582,6 +1686,7 @@ struct Group {
     // Apenas o owner acessa estes campos; o scanner le so state/ownerHandle.
     HANDLE action = nullptr;
     HWND view = nullptr;
+    HWND list = nullptr; // DirectUIHWND da lista, onde a marca de pintura das camadas vai
     ULONGLONG reveal = 0, acceptUntil = 0;
     ULONGLONG firstBatch = 0, waitUntil = 0;
     ULONGLONG sequenceEnd = 0;
@@ -1700,6 +1805,7 @@ static void ReleaseLocked(Group& group) {
     group.handoffAt = 0;
     group.pageFallback = nullptr;
     group.view = nullptr;
+    group.list = nullptr;
     group.action = nullptr;
     group.owner.store(0, std::memory_order_relaxed);
     group.state.store(Free, std::memory_order_seq_cst);
@@ -1990,10 +2096,30 @@ static HRESULT WINAPI DrawTextWithGlowHook(HDC hdc, LPCWSTR text, UINT count, RE
     layerTextPass = previous;
     return result;
 }
+// Marca a janela enquanto uma camada com alfa forcado pinta, na thread dela. O Win32 UI
+// Modernizer nao escreve ali o painel translucido do Mica: a camada fica sobre o painel
+// da janela, e o alfa dobraria. Em pinturas aninhadas, so a de fora marca e desmarca.
+static constexpr wchar_t kLayerPaintProp[] = L"FileExplorerContentAnimation.LayerPaint";
+// Registrado no init: cada pintura de camada evita tres buscas pelo nome na tabela de atoms.
+static ATOM g_layerPaintAtom = 0;
+static LPCWSTR LayerPaintKey() { return g_layerPaintAtom ? MAKEINTATOM(g_layerPaintAtom) : kLayerPaintProp; }
+struct LayerPaintMark {
+    HWND hwnd = nullptr;
+    explicit LayerPaintMark(HWND view) {
+        if (view && !GetPropW(view, LayerPaintKey()) &&
+            SetPropW(view, LayerPaintKey(), reinterpret_cast<HANDLE>(ULONG_PTR(GetCurrentThreadId()))))
+            hwnd = view;
+    }
+    ~LayerPaintMark() { if (hwnd) RemovePropW(hwnd, LayerPaintKey()); }
+    LayerPaintMark(const LayerPaintMark&) = delete;
+    LayerPaintMark& operator=(const LayerPaintMark&) = delete;
+};
 static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
     if (!originalDrawFull) return;
+    HWND removalView = nullptr;
     if (info && !info->drawingLayer && alphaPaintLive.load(std::memory_order_acquire) &&
-        Removal::NeedsAlpha(node)) {
+        Removal::NeedsAlpha(node, &removalView)) {
+        LayerPaintMark mark(removalView);
         NativePaintInfo local = *info;
         local.useAlpha = TRUE;
         bool previous = inPaint;
@@ -2013,6 +2139,7 @@ static void STAGGER_MEMBER DrawFullHook(HANDLE node, NativePaintInfo* info) {
                     !member.composition->contentInBridge) continue;
                 // Contexto local preserva o caller e propaga alfa ao paint dos
                 // filhos. Nao alterar superficie/estilo nem invalidar no paint.
+                LayerPaintMark mark(group.list);
                 NativePaintInfo local = *info;
                 local.useAlpha = TRUE;
                 bool previous = inPaint;
@@ -3065,13 +3192,13 @@ struct Surface {
 namespace Scene {
 static bool Active();
 static int Views(HWND* out,int max);
-static bool NeedsAlpha(HANDLE node);
+static bool NeedsAlpha(HANDLE node, HWND* view);
 static void CancelView(HWND view);
 static void Destroy(void* element);
 static void ContextGone();
 static void Reclaim();
 }
-static bool NeedsAlpha(HANDLE node) {return Scene::NeedsAlpha(node);}
+static bool NeedsAlpha(HANDLE node, HWND* view) {return Scene::NeedsAlpha(node, view);}
 static double DeleteEase(double t) {
     if (t <= 0.) return 0.;
     if (t >= 1.) return 1.;
@@ -3140,14 +3267,15 @@ static bool Active() {
     for(auto& s:slots)if(s.state.load(std::memory_order_seq_cst)!=Free)return true;
     return false;
 }
-static bool NeedsAlpha(HANDLE node) {
+static bool NeedsAlpha(HANDLE node, HWND* view) {
     if(!active.load(std::memory_order_acquire)||!node)return false;
     for(auto& s:slots)if(Owned(s)&&s.data){
         auto& d=*s.data;
-        if(d.root.element&&(d.rootRef||(d.root.composition&&d.root.composition->layerRef))&&d.root.node==node&&!(getGadgetFlags(node)&0x200))return true;
-        if(!d.detached)for(int i=0;i<d.count;++i){auto& m=d.items[i].member;
-            if(m.element&&m.node==node&&m.composition&&m.composition->layerRef)return true;
+        bool layer=d.root.element&&(d.rootRef||(d.root.composition&&d.root.composition->layerRef))&&d.root.node==node&&!(getGadgetFlags(node)&0x200);
+        if(!layer&&!d.detached)for(int i=0;i<d.count&&!layer;++i){auto& m=d.items[i].member;
+            layer=m.element&&m.node==node&&m.composition&&m.composition->layerRef;
         }
+        if(layer){if(view)*view=d.hwnd;return true;}
     }
     return false;
 }
@@ -3422,6 +3550,23 @@ static Slot* Begin(HWND view,void* nativeView,IUnknown* source=nullptr,const Key
     // common child containing all realized items/sections, not the HWND backing.
     void* container=okay?d.items[0].member.element:nullptr;
     for(int depth=0;container&&depth<64;++depth){void* p=getParent(container);if(!p||!getParent(p))break;container=p;}
+    // So a area rolavel, como na entrada da pagina: o cabecalho de colunas fica no
+    // caminho normal, fora da camada, onde o fundo dele nao se soma ao da janela.
+    // Sem LineScroller que contenha todos os itens, vale o filho da raiz.
+    {
+        auto under=[&](void* ancestor,void* element){
+            for(int depth=0;element&&element!=ancestor&&depth<64;++depth)element=getParent(element);
+            return element&&element==ancestor;
+        };
+        void* scroller=nullptr;
+        for(void* a=container?getParent(d.items[0].member.element):nullptr;a&&a!=container&&!scroller;a=getParent(a))
+            if(IsLineScrollerElement(a))scroller=a;
+        HANDLE node=scroller?getNode(scroller):nullptr;
+        bool usable=node&&getParent(scroller)&&getAlpha(scroller)==255&&NativeIdentity(node)&&
+            !(getGadgetStyle(node)&0x80000)&&!(getGadgetFlags(node)&0x200);
+        for(int i=0;usable&&i<d.count;++i)usable=under(scroller,d.items[i].member.element);
+        if(usable)container=scroller;
+    }
     d.root.element=container;d.root.node=container?getNode(container):nullptr;
     d.parent=container?getParent(container):nullptr;d.parentNode=d.parent?getNode(d.parent):nullptr;
     okay=okay&&d.parentNode&&d.root.node&&getAlpha(container)==255&&NativeIdentity(d.root.node)&&
@@ -4360,6 +4505,11 @@ static ULONGLONG Arm(HWND view, ULONGLONG reveal, int totalMs, bool frameDriven 
         group.owner.store(GetCurrentThreadId(), std::memory_order_relaxed);
         group.action = nullptr;
         group.view = view;
+        {
+            wchar_t name[32]{};
+            group.list = GetClassNameW(view, name, ARRAYSIZE(name)) && !wcscmp(name, L"DirectUIHWND")
+                ? view : FindFolderChild(view, L"DirectUIHWND");
+        }
         if (timeline) group.timeline = *timeline;
         else group.timeline.Init();
         ULONGLONG now = (ULONGLONG)group.timeline.Now();
@@ -4555,6 +4705,7 @@ struct SlideAnimation {
     bool started = false;
     bool moveStarted = false;
     bool staggerPending = false;
+    bool windowOpening = false;
     bool positioned = false;
     bool applying = false;
     bool finishing = false;
@@ -4736,14 +4887,16 @@ static void ApplySlideFrame(const std::shared_ptr<SlideAnimation>& s) {
             // O painel tem um target proprio; o target da pasta continua no
             // CabinetWClass. Nenhum deles substitui o overlay do outro.
             HWND root = navEntrance ? s->hwnd : GetAncestor(s->hwnd, GA_ROOT);
-            if (!HasDCompFade(root)) {
+            // Janela recem-aberta nao tem conteudo antigo: a copia pegaria o que esta
+            // atras dela ou a janela ainda sem pintura (preto).
+            if (!s->windowOpening && !HasDCompFade(root)) {
                 CapturedFrame frame;
                 if (CaptureContentFrame(s->hwnd, root, frame)) {
                     int hold = std::min(s->totalMs - 1,
                                         s->holdMs + ENTRANCE_DCOMP_HOLD_MS);
                     int fade = CalcFadeDuration(s->totalMs);
                     if (!StartDCompFade(root, frame, fade,
-                                        hold, true))
+                                        hold, true, nullptr, true))
                         Wh_Log(L"[DComp] fade de entrada falhou root=%p", root);
                 }
             }
@@ -4915,7 +5068,7 @@ static bool PrepareSlide(HWND hwnd, AnimInfo info) {
     s->holdMs = s->totalMs / 3;
     s->moveMs = std::max(1, s->totalMs - s->holdMs);
     s->startAt = info.isPropPage ? (ULONGLONG)s->timeline.Now() : GetBatchStartAt(
-        GetAncestor(hwnd, GA_ROOT));
+        GetAncestor(hwnd, GA_ROOT), &s->windowOpening);
     if (info.axis == AnimAxis::Horizontal &&
         info.transition == TransitionType::Entrance)
         s->startAt += 16;
@@ -5234,7 +5387,7 @@ HRESULT WINAPI HookBrowseObject(void* pThis, LPCITEMIDLIST pidl, UINT wFlags) {
                 start > now ? start - now : 0, 5000) + snap.duration / 3 +
                 DCOMP_FADE_SYNC_MARGIN_MS;
             bool started = StartDCompFade(
-                root, frame, CalcFadeDuration(snap.duration), delay, false);
+                root, frame, CalcFadeDuration(snap.duration), delay, false, nullptr, true);
             if (started) {
                 std::lock_guard<std::mutex> lk(g_pendingMtx);
                 auto it = g_pendingNav.find(root);
@@ -5459,6 +5612,8 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    // Depois da ultima saida com FALSE: sem Wh_ModUninit, o atom ficaria registrado.
+    ItemStagger::g_layerPaintAtom = GlobalAddAtomW(ItemStagger::kLayerPaintProp);
     return TRUE;
 }
 
@@ -5705,6 +5860,11 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     ItemStagger::Uninit();
+    // Os hooks ja sairam: nenhuma pintura de camada usa mais o atom.
+    if (ItemStagger::g_layerPaintAtom) {
+        GlobalDeleteAtom(ItemStagger::g_layerPaintAtom);
+        ItemStagger::g_layerPaintAtom = 0;
+    }
     // Limpar estado global. Neste ponto todas as threads ja terminaram
     // (garantido pelo Wh_ModBeforeUninit acima).
 
