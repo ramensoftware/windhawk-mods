@@ -931,7 +931,7 @@
         "rating": 9,
         "ratingBreakdown": [1, 0, 1, 0, 13],
         "ratingUsers": 15,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 13,
         "updated": 1797710498000,
         "users": 130
@@ -7316,7 +7316,7 @@
         "rating": 10,
         "ratingBreakdown": [1, 1, 0, 2, 34],
         "ratingUsers": 38,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 22.06426912182051,
         "updated": 1797757440000,
         "users": 1025
@@ -26951,7 +26951,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": 0.044582022043636996,
-        "updated": 1797339739000,
+        "updated": 1797858121000,
         "users": 588
       },
       "metadata": {
@@ -26967,7 +26967,7 @@
           "control.exe"
         ],
         "name": "Windows 7/8.1 Action Center Restorer",
-        "version": "3.0.0"
+        "version": "3.1.0"
       }
     },
     "win7-alttab-loader": {
@@ -28019,7 +28019,7 @@
         "ratingUsers": 46,
         "reviews": 0,
         "trendingSorting": 3.2868257983714537,
-        "updated": 1797267748000,
+        "updated": 1797858115000,
         "users": 401
       },
       "metadata": {
@@ -28035,7 +28035,7 @@
         ],
         "license": "GPL-3.0-or-later",
         "name": "Windows 7/8/8.1/10 Taskbar Recreation",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "win95-nt4-menubars": {

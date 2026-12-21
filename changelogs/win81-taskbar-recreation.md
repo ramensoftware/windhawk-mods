@@ -1,3 +1,9 @@
+## 1.5.0 ([Dec 21, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d5a3f55470e9e703c43dc7840bfa7d983e273a3c/mods/win81-taskbar-recreation.wh.cpp))
+
+- Added an optional setting to hide the native taskbar if it shows through
+- Improved multi-window preview closing and rearranging
+- Improved the hover glow and preview close button (credits to AdministratoX for the suggestion)
+
 ## 1.4.0 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6a8bbea6e17eef9f5ef79364931618d776c9c6e5/mods/win81-taskbar-recreation.wh.cpp))
 
 * Attempted to fix taskbar gaps, overlapping taskbars, and fullscreen behavior.

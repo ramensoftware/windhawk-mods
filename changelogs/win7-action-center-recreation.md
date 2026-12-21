@@ -1,3 +1,7 @@
+## 3.1.0 ([Dec 21, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4a3487b91706f0c8523500c3b5d2b09f07a95530/mods/win7-action-center-recreation.wh.cpp))
+
+- Improved the Action Center tray icon recovery after the taskbar restarts
+
 ## 3.0.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ae2207e833d828c98942cd65f422f85a51b989e1/mods/win7-action-center-recreation.wh.cpp))
 
 - Added restoration of the original Windows 7/8.1 Action Center tray icon and flyout alongside the existing custom Windows 7/8.1 recreation

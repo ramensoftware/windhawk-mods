@@ -538,6 +538,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7aa1dc9b79a297545a87a61eeb71297d68d786ca/mods/claude-code-usage.wh.cpp"
       }
     },
+    "claude-rethought": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "stephenrblake",
+        "description": "A warmer redesign of the Claude app, with optional glass throughout",
+        "github": "https://github.com/stephenrblake",
+        "include": [
+          "*\\WindowsApps\\Claude_*\\app\\claude.exe"
+        ],
+        "license": "MIT",
+        "name": "Claude, Rethought",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9010",
+      "source": {
+        "sha256": "26f0b3c612bc64c5b9b305286d057c1aa14356bb4ce502dc43ad45f64ee6848d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2ee03149724b5626a73afe1052423b30601483f6/mods/claude-rethought.wh.cpp"
+      }
+    },
     "claude-usage-monitor": {
       "details": {
         "defaultSorting": 0,
@@ -845,6 +876,34 @@
       "source": {
         "sha256": "ef9390349a2def27b3e9d084eba06e8a63dbb74c3aee9e9ba39c6d57da3e7125",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0bae7616c4bb65dd5cc1bff45e45138caa630649/mods/desktop-media-glass-mod.wh.cpp"
+      }
+    },
+    "desktop-power-menu": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "author": "J.vps",
+        "compilerOptions": "-lgdiplus -lgdi32 -lpowrprof -lshlwapi -lshell32 -ladvapi32 -lole32",
+        "description": "Hold the middle mouse button on the desktop to open an animated power menu",
+        "github": "https://github.com/JotaVPS",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Desktop Power Menu",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9013",
+      "source": {
+        "sha256": "b164492c59e5192d619581a8340589dea86c6f10f77f265f8e5f30f397620ddf",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d753c391d6cb852a1ddb242fc58fd645e2e84291/mods/desktop-power-menu.wh.cpp"
       }
     },
     "desktop-shortcut-cleaner": {
@@ -1460,6 +1519,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
+    "explorer-status-bar-file-info": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "author": "yzqb",
+        "compilerOptions": "-lole32 -lpropsys -luuid -lgdi32",
+        "description": "Displays file type, modified date, dimensions, duration, FPS, and bitrate in the File Explorer status bar with native dividers.",
+        "github": "https://github.com/yzqb",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Status Bar File Info",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8985",
+      "source": {
+        "sha256": "50be195654d6d91ae82c2da00864a3a9b14730e8a4a577ef9061f31659a12347",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f14bde184d485c50ef049d110b456d97b654c4a0/mods/explorer-status-bar-file-info.wh.cpp"
+      }
+    },
     "file-dialog-explorer-folders": {
       "details": {
         "defaultSorting": 90,
@@ -1937,6 +2025,34 @@
       "source": {
         "sha256": "10c0b00f49e731865de1b51288d68898671fb81e6f5102e1312b1f768da7674a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d1b59b70f7b10de90dbb49c750793772d63de31d/mods/macos-tahoe-spotlight.wh.cpp"
+      }
+    },
+    "mic-volume-setter": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Axsayber",
+        "compilerOptions": "-lole32 -luuid -lshlwapi",
+        "description": "Set volume for several microphones at once, plus a global volume for the rest.",
+        "github": "https://github.com/Axsayber",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Mic Volume Setter (multi-device)",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8897",
+      "source": {
+        "sha256": "ce1da5923d922bd4d79d16695a01d789bc5ada253e1a242c77906686790abd31",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c90d91d733e30178c6de163fd2e5587d0d047da5/mods/mic-volume-setter.wh.cpp"
       }
     },
     "minimal-pattern-wallpapers": {
@@ -2492,6 +2608,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ef57ff641b9e9c598e3bc0242dd748d5ddaa5a0/mods/psychons-hyprland-windows.wh.cpp"
       }
     },
+    "qr-code-generator": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "author": "DpakB",
+        "compilerOptions": "-luser32 -lgdi32 -lshell32 -lole32 -ladvapi32 -lcomctl32 -lgdiplus -ld2d1 -ldwrite -lcomdlg32 -ldwmapi -lshcore",
+        "description": "Turn anything you copy, or type, into a crisp QR code with a native flyout, live preview, copying, and saving as PNG, JPG, SVG and more.",
+        "donateUrl": "https://buymeacoffee.com/dpakb",
+        "github": "https://github.com/DeepakBalaraman",
+        "homepage": "https://dpakb.com",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "QR Code Generator",
+        "twitter": "https://twitter.com/dpakb_",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9011",
+      "source": {
+        "sha256": "9e0254236229490537482dc9f43c42efc8fa19ab4a826276462edbbfd338993e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f2f54a035fa6bd206d574739e880de21317368d/mods/qr-code-generator.wh.cpp"
+      }
+    },
     "razer-mouse-control": {
       "details": {
         "defaultSorting": 0,
@@ -2673,6 +2821,34 @@
       "source": {
         "sha256": "5ba3e1fa113cf84ebfee93f9fc039d02875db630e658647c33319f9c194e0827",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
+      }
+    },
+    "sonar-manager": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Axsayber",
+        "compilerOptions": "-liphlpapi -lwininet -lversion -lole32 -luuid",
+        "description": "Switches the SteelSeries Sonar game-channel preset automatically for running games (auto-match or Games list triggers)",
+        "github": "https://github.com/Axsayber",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Sonar Manager",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8896",
+      "source": {
+        "sha256": "ca4cbeaa2e6d084b27e863fef7ae73c05ecc28e7731004d9dcfa94f71fbc91c2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/114cbb2c14de577434faa7bd2e7dfb6de3e25f09/mods/sonar-manager.wh.cpp"
       }
     },
     "spotlight-run": {
@@ -3023,6 +3199,37 @@
       "source": {
         "sha256": "fcb2728c22132c28805b93d65dc4a6ae81288d790db3dd9b111d626fb53322ac",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92a146a1dfa6d6d580839ce32be520fbaf7bceee/mods/taskbar-extra-scroll-actions.wh.cpp"
+      }
+    },
+    "taskbar-icon-pop-up-animation": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "VibeHurt",
+        "compilerOptions": "-ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lversion",
+        "description": "Live taskbar button magnification for the primary horizontal taskbar",
+        "github": "https://github.com/VibeHurt",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Taskbar Icon Pop-Up Animation",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9004",
+      "source": {
+        "sha256": "9d28ed859e6c010fc8308236a7d7d0b8248f416a97a2aabc2c4d068dd2853fe6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ec7747692704ef77a3245b974371fd66470e394f/mods/taskbar-icon-pop-up-animation.wh.cpp"
       }
     },
     "taskbar-iphone-duo-status": {
@@ -3758,6 +3965,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
       }
     },
+    "window-tabs": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "author": "nami",
+        "compilerOptions": "-lgdi32 -ldwmapi -lshell32 -ladvapi32 -lole32 -loleaut32 -luuid -lwindowscodecs -loleacc",
+        "description": "Group desktop windows into tabs, arrange them side by side, and save workspaces.",
+        "github": "https://github.com/nakunakumanami-design",
+        "include": [
+          "windhawk.exe",
+          "windhawk-mod.exe",
+          "windhawk-mod-uiaccess.exe"
+        ],
+        "license": "MIT",
+        "name": "Window Tabs",
+        "version": "1.0.24"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9002",
+      "source": {
+        "sha256": "a32af720a2676c18075bf4538ef0f843d20f921157b3fa9e5215f4fbe9c24a67",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1c63a2e81fd98c61d67313e6493fccb177f3cf06/mods/window-tabs.wh.cpp"
+      }
+    },
     "windows-11-lock-screen-styler": {
       "details": {
         "defaultSorting": 16,
@@ -3923,6 +4161,39 @@
       "source": {
         "sha256": "43ee61ca86a0da9b8f0eb950190c392ab3e6c1761ba0ea9fbd9f9e6ce8b6d20a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2b8c720f86d72c571f9e7785a948154286b73ce7/mods/windowstack.wh.cpp"
+      }
+    },
+    "winklok-multilingual": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797858415158,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797858415158,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "XuZhunzhi",
+        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lruntimeobject -luser32 -lgdi32 -ld2d1 -ldwrite -ldwmapi -lwinmm -lshell32 -ladvapi32 -lwinhttp -lcomdlg32",
+        "description": "Unofficial WinKlok fork with English, Simplified Chinese and Traditional Chinese UI. Based on WinKlok by Shifting Whistler.",
+        "github": "https://github.com/xuzhunzhi",
+        "homepage": "https://github.com/xuzhunzhi/WinKlok",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "WinKlok Multilingual",
+        "version": "1.4.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8284",
+      "source": {
+        "sha256": "65a9e8a7f321a7e8b1d6bdaac5f619b2999892d76a0d248dd411ece8e131dd02",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/23f13940aeae3c9ba2cd7b6a2934cde7636ff384/mods/winklok-multilingual.wh.cpp"
       }
     },
     "winmac-dock-task-view-bridge": {
