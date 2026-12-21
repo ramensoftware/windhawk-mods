@@ -4,69 +4,86 @@
 // @name:zh-CN      悬浮任务栏
 // @description     Turns the Windows 11 taskbar into a floating rounded bar with configurable width, height, spacing, corners, colors and gradients. Blank areas click through; tray menus and Quick Settings follow the bar.
 // @description:zh-CN 将 Windows 11 任务栏变为独立的悬浮圆角条，可调整长度、区域高度、悬浮间距、圆角与背景颜色/渐变；空白区域点击穿透，托盘菜单和快速设置面板对齐悬浮条右端。
-// @version         2.1.15
+// @version         2.1.18
 // @author          chaochenzhudian
 // @github          https://github.com/chaochenzhudian
 // @include         explorer.exe
 // @include         ShellHost.exe
-// @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
+// @compilerOptions -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -luser32 -lwindowsapp
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# Floating Taskbar
+# Floating Taskbar / 悬浮任务栏
 
 ![Floating Taskbar with left-aligned taskbar icons](https://raw.githubusercontent.com/chaochenzhudian/windhawk-mods/assets/floating-taskbar/assets/floating-taskbar-left.png)
 
-Left-aligned taskbar layout with the default gradient background.
+*Left-aligned taskbar layout with the linear gradient background / 左对齐任务栏布局与线性渐变背景效果*
 
-## Features
+---
 
-- Configure the floating bar width, taskbar area height, bottom gap, and
-  corner radii.
-- Configure the corner radius of taskbar hover highlights.
-- Use the system background, a transparent background, translucent color, a
-  solid color, a linear gradient, or a custom XAML brush.
-- Click through blank areas inside the floating taskbar.
-- Keep tray menus and Quick Settings aligned with the right edge of the bar.
+## English
 
-## Settings
+Turns the Windows 11 taskbar (both primary and secondary monitors) into a centered, floating rounded bar with customizable dimensions, corner radii, and backgrounds.
 
-Widths, area height, spacing, and radii are physical pixels. A taskbar area
-height of 0 follows the system. A custom XAML background that is left empty
-also follows the system background.
+### Features
 
-The same physical-pixel values appear differently at different display scales.
-Set the values separately if precise consistency across mixed-DPI monitors is
-required.
+- **Floating Layout & Dimensions**: Customize the floating bar width (fixed pixel width or auto-fit to content), taskbar area height, bottom floating gap, and bar corner radius. Taskbar icons and system tray items are automatically vertically centered inside the bar.
+- **Hover & Visual Polish**: Customize the corner radius of taskbar and tray hover highlights, apply rounded corners to taskbar tooltips, hide the Start button focus rectangle, and clean up stacked multi-window taskbar highlights.
+- **Flexible Background Styles**: Choose from 6 background modes:
+  - **Follow system**: Keeps the default Windows taskbar background.
+  - **Transparent**: Fully transparent background.
+  - **Translucent color**: Custom color (`#RRGGBB` / `#AARRGGBB`) combined with configurable opacity (`0–100`).
+  - **Solid color**: Custom color that preserves the alpha channel when using `#AARRGGBB`.
+  - **Linear gradient**: Two-color gradient with configurable opacity, angle (`0°` left-to-right, `45°` top-left to bottom-right, `90°` top-to-bottom, `180°` right-to-left), and start/end stop positions (`0–100%`).
+  - **Custom XAML**: Supply any valid XAML brush (e.g., `<SolidColorBrush Color="#CC202020" />`). Leaving it empty falls back to the system background.
+- **Click-Through Empty Space**: Empty areas around and beneath the floating bar pass mouse clicks through to windows underneath and automatically update when layout or tray width changes.
+- **Tray & Quick Settings Alignment**: Automatically keeps the system tray positioned inside the right edge of the floating bar, including the Windows 11 25H2 layout where the tray is hosted inside `TaskbarFrame`. Quick Settings is aligned with the right edge of the bar without visible jumping on Windows 11 24H2 and later, where it is hosted as `ControlCenterWindow` in `ShellHost.exe`.
+- **Popups & Window Animations**: Positions tray overflow flyouts and taskbar XAML context menus near the pointer, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
 
-Multi-window taskbar highlights are currently detected from the Chinese and
-English taskbar accessible names. On other Windows display languages, those
-highlights may not be hidden.
+### Notes & Compatibility
 
-## Differences from other mods
+- **Physical Pixels & Mixed DPI**: Width, area height, bottom gap, and corner radii are specified in physical pixels. The same values will appear differently on monitors with different DPI scaling.
+- **Multi-Window Highlight Cleanup**: Multi-window taskbar buttons are detected via Chinese (`个运行窗口`) and English (`running window`) accessibility names. On other Windows display languages, those highlights may not be hidden.
+- **Minimize / Restore Animation Matching**: Matching a window to its floating taskbar button currently relies on English or Chinese button accessibility names. On other Windows display languages, the native taskbar animation target is left unchanged.
+- **Quick Settings Compatibility**: Quick Settings alignment requires Windows 11 24H2 or later. On earlier builds, the mod does not inject into the legacy `ShellExperienceHost.exe` Quick Settings implementation, so that alignment is not applied.
+- **Differences from Other Mods**: Compared to *Windows 11 Taskbar Styler*, *Taskbar height and icon size*, and *MacOS Style Dock*, this mod integrates click-through outer space, system tray & Quick Settings alignment, automatic tray layout reassertion, tooltip rounding, Start button focus-ring cleanup, and multi-window highlight cleanup. Because it modifies properties on `RootGrid` and `BackgroundFill`, combining it with a *Taskbar Styler* theme that targets the same elements is not supported.
+- **Enable / Disable**: Use Windhawk's built-in mod toggle; all taskbar modifications are restored automatically when disabled.
 
-Windows 11 Taskbar Styler, Taskbar height and icon size, and MacOS Style Dock
-can also create a floating or unusually sized taskbar. Floating Taskbar also
-adds click-through blank space, tray and Quick Settings alignment, automatic
-tray layout reassertion, and multi-window highlight cleanup. It writes
-properties on the taskbar's `RootGrid` and `BackgroundFill`, so combining it
-with a Taskbar Styler theme that styles the same properties is not supported.
+Contact email: chaochenzhudian@gmail.com
 
-Use Windhawk's normal mod toggle to disable the mod; there is no separate
-enable setting.
+---
 
 ## 中文说明
 
-将 Windows 11 任务栏变为独立的悬浮圆角条，可调整长度、区域高度、悬浮间距、
-任务栏与待选框圆角，以及背景颜色或渐变。悬浮条内部空白区域可以点击穿透，
-托盘菜单与快速设置面板会对齐悬浮条右端。
+将 Windows 11 任务栏（支持主显示器与副显示器）转换为居中悬浮的独立圆角条，支持自由调整尺寸、圆角与背景样式。
 
-长度、区域高度、间距和圆角使用物理像素。多窗口任务栏高亮目前依靠中文或英文
-辅助功能名称识别，其他显示语言可能不隐藏该高亮。若同时使用 Taskbar Styler
-并修改相同的 `RootGrid` 或 `BackgroundFill` 属性，两个 Mod 可能冲突。
+### 核心功能
+
+- **悬浮布局与尺寸定制**：可自定义悬浮条长度（固定像素宽度或按内容自动适应）、任务栏区域高度、底部悬浮间距以及任务栏圆角半径；任务栏图标与系统托盘内容会在悬浮条内自动垂直居中。
+- **悬停与视觉细节优化**：可自定义任务栏与托盘悬停待选框的圆角半径；自动将任务栏悬停提示（ToolTip）调整为圆角；隐藏开始按钮焦点外框，并清理多窗口任务的叠加高亮效果。
+- **多样化背景画刷**：内置 6 种背景模式：
+  - **跟随系统**：沿用 Windows 原生任务栏背景。
+  - **完全透明**：透明背景。
+  - **色彩通透定制**：自定义颜色（`#RRGGBB` / `#AARRGGBB`）并配合背景透明度（`0–100`）。
+  - **纯色**：纯色背景，使用 `#AARRGGBB` 时保留颜色自带的透明度。
+  - **线性渐变**：双色渐变，支持设置透明度、渐变角度（`0°` 从左到右、`45°` 左上到右下、`90°` 从上到下、`180°` 从右到左）以及起止渐变位置（`0–100%`）。
+  - **自定义 XAML**：支持填入任意合法 XAML 画刷（示例：`<SolidColorBrush Color="#CC202020" />`），留空时跟随系统背景。
+- **空白区域点击穿透**：悬浮条两侧及底部间隙的透明区域支持鼠标点击穿透，并在布局或托盘宽度变化时自动同步可点击区域。
+- **托盘与面板跟随对齐**：自动将系统托盘保持在悬浮条右端，并兼容 Windows 11 25H2 将托盘放入 `TaskbarFrame` 的布局；在 Windows 11 24H2 及更高版本中，让由 `ShellHost.exe` 托管的快速设置面板（`ControlCenterWindow`）对齐悬浮条右端且打开时无明显跳动。
+- **弹出菜单与窗口动画**：让托盘溢出面板及任务栏 XAML 右键菜单位于鼠标附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
+
+### 注意事项与兼容性
+
+- **物理像素与多 DPI**：长度、区域高度、悬浮间距和圆角均以物理像素计算，在不同缩放比例的显示器上视觉尺寸会有所不同。
+- **多窗口高亮清理**：多窗口状态目前通过任务栏按钮的中文（`个运行窗口`）或英文（`running window`）辅助功能名称识别，在其他 Windows 显示语言下可能无法隐藏该高亮。
+- **最小化/恢复动画匹配**：当前依靠英文或中文任务栏按钮辅助功能名称匹配窗口与按钮；在其他 Windows 显示语言下，会保留系统原生的动画目标位置。
+- **快速设置兼容性**：快速设置面板对齐需要 Windows 11 24H2 或更高版本。在更早的版本中，本 Mod 不会注入旧版 `ShellExperienceHost.exe` 快速设置实现，因此不会应用该对齐。
+- **与其他 Mod 的区别与冲突**：相比 *Windows 11 Taskbar Styler*、*Taskbar height and icon size* 和 *MacOS Style Dock*，本 Mod 额外整合了外围空白区点击穿透、托盘与快速设置面板对齐、托盘布局自动保持、提示框圆角、开始按钮焦点框隐藏以及多窗口高亮清理。由于本 Mod 会修改 `RootGrid` 和 `BackgroundFill` 属性，不支持与同时修改这些属性的 *Taskbar Styler* 主题混用。
+- **启用与禁用**：直接使用 Windhawk 自带的 Mod 开关即可，禁用或卸载时会自动还原原始任务栏状态。
+
+联系邮箱：chaochenzhudian@gmail.com
 */
 // ==/WindhawkModReadme==
 
@@ -81,7 +98,7 @@ enable setting.
       physical pixels. 0 uses the content width.
     $description:zh-CN: >-
       悬浮条的总长度（包含右下角系统托盘区），单位为物理像素。0 表示根据内容自动宽度。
-  - taskbarAreaHeight: 60
+  - taskbarAreaHeight: 75
     $name: Taskbar area height
     $name:zh-CN: 任务栏区域高度
     $description: >-
@@ -91,7 +108,7 @@ enable setting.
     $description:zh-CN: >-
       悬浮条顶端到屏幕底端的距离（即整个“任务栏区域”的高度），单位为物理像素。
       0 表示跟随系统任务栏高度。悬浮条高度 = 本项 − 悬浮间距。
-  - floatMargin: 5
+  - floatMargin: 8
     $name: Bottom gap
     $name:zh-CN: 悬浮间距
     $description: >-
@@ -99,12 +116,12 @@ enable setting.
       in physical pixels.
     $description:zh-CN: >-
       悬浮条底端到屏幕底端的距离，单位为物理像素。
-  - cornerRadius: 14
+  - cornerRadius: 20
     $name: Taskbar corner radius
     $name:zh-CN: 任务栏圆角半径
     $description: Corner radius of the floating bar in physical pixels.
     $description:zh-CN: 悬浮条的圆角半径，单位为物理像素。
-  - hoverCornerRadius: 10
+  - hoverCornerRadius: 15
     $name: Hover highlight corner radius
     $name:zh-CN: 任务栏待选框圆角半径
     $description: >-
@@ -138,7 +155,7 @@ enable setting.
     - translucent: 色彩通透定制
     - solid: 纯色
     - gradient: 线性渐变
-  - backgroundColor: "#202020"
+  - backgroundColor: "#e0c3ff"
     $name: Background color
     $name:zh-CN: 背景颜色
     $description: >-
@@ -155,17 +172,17 @@ enable setting.
       gradient styles.
     $description:zh-CN: >-
       0 = 完全透明，100 = 完全不透明。用于色彩通透定制和渐变样式。
-  - gradientColor1: "#1F2937"
+  - gradientColor1: "#FFFFFF"
     $name: Gradient start color
     $name:zh-CN: 渐变起始颜色
     $description: Linear gradient start color in #RRGGBB or #AARRGGBB format.
     $description:zh-CN: 线性渐变的起始颜色，格式为 #RRGGBB 或 #AARRGGBB。
-  - gradientColor2: "#111827"
+  - gradientColor2: "#00C853"
     $name: Gradient end color
     $name:zh-CN: 渐变结束颜色
     $description: Linear gradient end color in #RRGGBB or #AARRGGBB format.
     $description:zh-CN: 线性渐变的结束颜色，格式为 #RRGGBB 或 #AARRGGBB。
-  - gradientAngle: 45
+  - gradientAngle: 0
     $name: Gradient angle
     $name:zh-CN: 渐变角度
     $description: >-
@@ -173,12 +190,12 @@ enable setting.
       and 180 is right to left.
     $description:zh-CN: >-
       0 = 从左到右，45 = 左上到右下，90 = 从上到下，180 = 从右到左。
-  - gradientStartPosition: 0
+  - gradientStartPosition: 40
     $name: Gradient start position (%)
     $name:zh-CN: 渐变起始位置（%）
     $description: First color position along the gradient; 0 is start, 100 is end.
     $description:zh-CN: 第一个颜色在渐变方向上的落点，0 = 起点，100 = 终点。
-  - gradientEndPosition: 100
+  - gradientEndPosition: 80
     $name: Gradient end position (%)
     $name:zh-CN: 渐变结束位置（%）
     $description: Second color position along the gradient; 0 is start, 100 is end.
@@ -200,6 +217,8 @@ enable setting.
 
 #include <windhawk_utils.h>
 
+#include <dwmapi.h>
+
 #undef GetCurrentTime
 
 #include <winrt/base.h>
@@ -220,6 +239,7 @@ enable setting.
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cwctype>
 #include <functional>
 #include <limits>
 #include <mutex>
@@ -248,13 +268,13 @@ enum class BackgroundStyle {
 
 struct BackgroundSettings {
     BackgroundStyle style = BackgroundStyle::system;
-    std::wstring color = L"#202020";
+    std::wstring color = L"#e0c3ff";
     int opacity = 75;
-    std::wstring gradientColor1 = L"#1F2937";
-    std::wstring gradientColor2 = L"#111827";
-    int gradientAngle = 45;
-    int gradientStartPosition = 0;
-    int gradientEndPosition = 100;
+    std::wstring gradientColor1 = L"#FFFFFF";
+    std::wstring gradientColor2 = L"#00C853";
+    int gradientAngle = 0;
+    int gradientStartPosition = 40;
+    int gradientEndPosition = 80;
     std::wstring customXaml;
 };
 
@@ -263,7 +283,7 @@ std::atomic<int> g_settingTaskbarWidth{0};
 std::atomic<int> g_settingTaskbarAreaHeight{0};
 std::atomic<int> g_settingFloatMargin{0};
 std::atomic<int> g_settingCornerRadius{0};
-std::atomic<int> g_settingHoverCornerRadius{10};
+std::atomic<int> g_settingHoverCornerRadius{15};
 std::atomic<double> g_hoverRadiusDip{8.0};
 std::atomic<double> g_systemTaskbarContentHeightDip{0.0};
 std::mutex g_settingsMutex;
@@ -358,11 +378,35 @@ struct SavedTaskButtonNameCallback {
     int64_t token = 0;
 };
 
+struct SavedFocusVisual {
+    winrt::weak_ref<Control> element;
+    bool hadLocalUseSystemFocusVisuals = false;
+    bool originalUseSystemFocusVisuals = true;
+    bool hadLocalPrimaryThickness = false;
+    Thickness originalPrimaryThickness{};
+    bool hadLocalSecondaryThickness = false;
+    Thickness originalSecondaryThickness{};
+    int64_t useSystemFocusVisualsToken = 0;
+    int64_t primaryThicknessToken = 0;
+    int64_t secondaryThicknessToken = 0;
+};
+
 struct SavedTaskbarToolTip {
     winrt::weak_ref<ToolTip> toolTip;
     CornerRadius originalCornerRadius{};
     winrt::event_token openedToken{};
     DWORD threadId = 0;
+};
+
+struct SavedTaskbarAncestorHeight {
+    winrt::weak_ref<FrameworkElement> element;
+    bool heightLocalStateSaved = false;
+    bool heightHadLocalValue = false;
+    double originalHeight = std::numeric_limits<double>::quiet_NaN();
+    bool alignmentLocalStateSaved = false;
+    bool alignmentHadLocalValue = false;
+    VerticalAlignment originalAlignment{VerticalAlignment::Stretch};
+    bool alignToBottom = false;
 };
 
 struct AppliedTaskbarState {
@@ -384,12 +428,19 @@ struct AppliedTaskbarState {
     Thickness savedFrameMargin{};
     bool frameHeightSet = false;
     bool frameMarginSet = false;
-    // The parent of the taskbar frame gets an explicit height while a custom
-    // taskbar area height is in use, so remember the original value for a
-    // later restore.
-    winrt::weak_ref<FrameworkElement> frameParent;
-    double savedParentHeight = std::numeric_limits<double>::quiet_NaN();
-    bool parentHeightSet = false;
+    double savedRootGridMinWidth = 0;
+    double savedRootGridMaxWidth = std::numeric_limits<double>::infinity();
+    double savedRootGridWidth = std::numeric_limits<double>::quiet_NaN();
+    HorizontalAlignment savedRootGridAlignment{HorizontalAlignment::Stretch};
+    bool rootGridMinWidthHadLocalValue = false;
+    bool rootGridMaxWidthHadLocalValue = false;
+    bool rootGridWidthHadLocalValue = false;
+    bool rootGridAlignmentHadLocalValue = false;
+    bool rootGridWidthSaved = false;
+    // Explorer hosts TaskbarFrame inside Border > ScrollContentPresenter >
+    // ScrollViewer. All of them must grow with the configured area height;
+    // changing only the frame leaves the outer ScrollViewer clipping it.
+    std::vector<SavedTaskbarAncestorHeight> savedAncestorHeights;
     Thickness savedTrayMargin{};
     double savedTrayHeight = std::numeric_limits<double>::quiet_NaN();
     VerticalAlignment savedTrayVerticalAlignment{VerticalAlignment::Stretch};
@@ -397,9 +448,12 @@ struct AppliedTaskbarState {
     std::vector<SavedMultiWindowHighlight> savedMultiWindowHighlights;
     std::vector<SavedTaskButtonNameCallback> savedTaskButtonNameCallbacks;
     std::vector<SavedVerticalLayout> savedVerticalLayouts;
+    std::vector<SavedFocusVisual> savedFocusVisuals;
     winrt::weak_ref<muxc::ItemsRepeater> taskButtonRepeater;
     muxc::ItemsRepeater::ElementPrepared_revoker
         taskButtonRepeaterRevoker;
+    FrameworkElement::SizeChanged_revoker rootGridSizeChangedRevoker;
+    FrameworkElement::SizeChanged_revoker traySizeChangedRevoker;
     DWORD lastApplyTick = 0;
     HWND taskbarWnd = nullptr;
     HWND islandHwnd = nullptr;
@@ -416,6 +470,7 @@ std::vector<SavedTaskbarToolTip> g_savedTaskbarToolTips;
 
 std::atomic<HWND> g_controlCenterWnd{nullptr};
 HWINEVENTHOOK g_controlCenterWinEventHook = nullptr;
+HWINEVENTHOOK g_taskbarPopupShowHook = nullptr;
 HANDLE g_controlCenterHookThread = nullptr;
 std::atomic<DWORD> g_controlCenterHookThreadId{0};
 std::atomic<bool> g_controlCenterHookStop{false};
@@ -424,7 +479,11 @@ std::atomic<double> g_lastPillWidthPx{0.0};
 constexpr double kControlCenterRightInsetDip = 12.8;
 std::mutex g_layoutCalibrationMutex;
 HANDLE g_layoutCalibrationTimerQueue = nullptr;
+HANDLE g_layoutCalibrationTimer = nullptr;
 bool g_layoutCalibrationScheduled = false;
+size_t g_layoutCalibrationStep = 0;
+HANDLE g_regionSyncTimer = nullptr;
+bool g_regionSyncScheduled = false;
 
 thread_local HMONITOR g_cachedTaskbarMonitor = nullptr;
 thread_local HWND g_cachedTaskbarMonitorWnd = nullptr;
@@ -448,6 +507,16 @@ bool IsTaskbarClassName(PCWSTR className) {
            EqualsIgnoreCase(className, L"Shell_SecondaryTrayWnd");
 }
 
+bool IsOverflowFlyoutClassName(PCWSTR className) {
+    return EqualsIgnoreCase(className,
+                            L"TopLevelWindowForOverflowXamlIsland");
+}
+
+bool IsTaskbarPopupClassName(PCWSTR className) {
+    return IsOverflowFlyoutClassName(className) ||
+           EqualsIgnoreCase(className, L"Xaml_WindowedPopupClass");
+}
+
 bool IsControlCenterClassName(PCWSTR className) {
     return EqualsIgnoreCase(className, L"ControlCenterWindow");
 }
@@ -462,8 +531,7 @@ HostKind GetHostKind() {
     PCWSTR executableName = wcsrchr(executablePath, L'\\');
     executableName = executableName ? executableName + 1 : executablePath;
 
-    if (EqualsIgnoreCase(executableName, L"ShellHost.exe") ||
-        EqualsIgnoreCase(executableName, L"ShellExperienceHost.exe")) {
+    if (EqualsIgnoreCase(executableName, L"ShellHost.exe")) {
         return HostKind::ControlCenter;
     }
 
@@ -481,12 +549,351 @@ constexpr WCHAR kControlCenterPillWidthProp[] =
     L"FloatingTaskbarControlCenterPillWidth";
 
 HWND FindTaskbarWindowOnMonitor(HMONITOR monitor);
+HWND FindTaskbarWindowAtPoint(POINT point);
 double GetTaskbarWindowScale(HWND taskbarWnd);
+void ScheduleTaskbarLayoutCalibration();
 
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
 using MoveWindow_t = decltype(&MoveWindow);
 MoveWindow_t MoveWindow_Original;
+
+using CTaskBand_WndProc_t = __int64(WINAPI*)(
+    void* pThis,
+    void* hWnd,
+    unsigned int msg,
+    unsigned __int64 wParam,
+    __int64 lParam);
+CTaskBand_WndProc_t CTaskBand_WndProc_Original;
+
+SHORT MinRectSignedLowWord(LONG value) {
+    return static_cast<SHORT>(static_cast<WORD>(value & 0xFFFF));
+}
+
+SHORT MinRectSignedHighWord(LONG value) {
+    return static_cast<SHORT>(
+        static_cast<WORD>((static_cast<DWORD>(value) >> 16) & 0xFFFF));
+}
+
+LONG MinRectPackPoint(LONG x, LONG y) {
+    return static_cast<LONG>(
+        (static_cast<DWORD>(static_cast<WORD>(y)) << 16) |
+        static_cast<DWORD>(static_cast<WORD>(x)));
+}
+
+int GetTaskButtonWindowCount(FrameworkElement const& button);
+HWND FindIslandWindow(HWND taskbarWnd);
+
+std::wstring LowercaseForMatch(std::wstring value) {
+    for (WCHAR& character : value) {
+        character = static_cast<WCHAR>(std::towlower(character));
+    }
+    return value;
+}
+
+std::wstring NormalizeForMatch(std::wstring const& value) {
+    std::wstring normalized;
+    normalized.reserve(value.size());
+    for (WCHAR character : value) {
+        const WORD codeUnit = static_cast<WORD>(character);
+        const bool invisibleOrSeparator =
+            codeUnit == 0x200B || codeUnit == 0x200C ||
+            codeUnit == 0x200D || codeUnit == 0xFEFF ||
+            codeUnit == 0x00AD || std::iswspace(character) ||
+            character == L'-' || character == L'_' ||
+            character == L'|' || character == L':' ||
+            character == L'.' || character == L'/' ||
+            character == L'\\' || character == L'(' ||
+            character == L')' || character == L'[' ||
+            character == L']';
+        if (!invisibleOrSeparator) {
+            normalized.push_back(
+                static_cast<WCHAR>(std::towlower(character)));
+        }
+    }
+    return normalized;
+}
+
+bool IsMatchSeparator(WCHAR character) {
+    const WORD codeUnit = static_cast<WORD>(character);
+    return codeUnit == 0x200B || codeUnit == 0x200C ||
+           codeUnit == 0x200D || codeUnit == 0xFEFF ||
+           codeUnit == 0x00AD || std::iswspace(character) ||
+           character == L'-' || character == L'_' ||
+           character == L'|' || character == L':' ||
+           character == L'.' || character == L'/' ||
+           character == L'\\' || character == L'(' ||
+           character == L')' || character == L'[' ||
+           character == L']';
+}
+
+bool ContainsWholeMatchPhrase(std::wstring const& haystack,
+                              std::wstring const& needle) {
+    if (haystack.empty() || needle.empty() || needle.size() > haystack.size()) {
+        return false;
+    }
+
+    for (size_t position = haystack.find(needle); position != std::wstring::npos;
+         position = haystack.find(needle, position + 1)) {
+        const size_t end = position + needle.size();
+        const bool leftBoundary =
+            position == 0 || IsMatchSeparator(haystack[position - 1]);
+        const bool rightBoundary =
+            end == haystack.size() || IsMatchSeparator(haystack[end]);
+        if (leftBoundary && rightBoundary) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int GetTaskButtonTitleMatchScore(
+    std::wstring const& title,
+    std::wstring const& normalizedTitle,
+    std::wstring const& groupName,
+    std::wstring const& normalizedGroupName) {
+    if (normalizedTitle.empty() || normalizedGroupName.empty()) {
+        return 0;
+    }
+    if (normalizedTitle == normalizedGroupName) {
+        return 10000 + static_cast<int>(
+                           std::min(normalizedTitle.size(),
+                                    static_cast<size_t>(1000)));
+    }
+    if (!ContainsWholeMatchPhrase(title, groupName) &&
+        !ContainsWholeMatchPhrase(groupName, title)) {
+        return 0;
+    }
+
+    return static_cast<int>(
+        std::min(std::min(normalizedTitle.size(), normalizedGroupName.size()),
+                 static_cast<size_t>(1000)));
+}
+
+void CollectRunningTaskButtons(
+    FrameworkElement const& element,
+    std::vector<FrameworkElement>& buttons,
+    int depth = 0) {
+    if (!element || depth > 40) {
+        return;
+    }
+
+    try {
+        if (winrt::get_class_name(element) == L"Taskbar.TaskListButton" &&
+            GetTaskButtonWindowCount(element) > 0) {
+            buttons.push_back(element);
+        }
+
+        const int childCount = VisualTreeHelper::GetChildrenCount(element);
+        for (int index = 0; index < childCount; ++index) {
+            FrameworkElement child = nullptr;
+            try {
+                child = VisualTreeHelper::GetChild(element, index)
+                            .try_as<FrameworkElement>();
+            } catch (...) {
+            }
+            if (child) {
+                CollectRunningTaskButtons(child, buttons, depth + 1);
+            }
+        }
+    } catch (...) {
+    }
+}
+
+bool FindCurrentTaskButtonRect(
+    HWND taskbarWnd,
+    HWND targetWindow,
+    RECT& resultRect) {
+    if (g_unloading) {
+        return false;
+    }
+
+    FrameworkElement taskbarFrame = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_appliedMutex);
+        if (!g_appliedTaskbarStates) {
+            return false;
+        }
+        for (auto const& applied : *g_appliedTaskbarStates) {
+            if (applied.taskbarWnd != taskbarWnd) {
+                continue;
+            }
+            taskbarFrame = applied.frame.get();
+            if (taskbarFrame) {
+                break;
+            }
+        }
+    }
+
+    HWND islandWnd = FindIslandWindow(taskbarWnd);
+    if (!taskbarFrame || !islandWnd) {
+        return false;
+    }
+
+    XamlRoot xamlRoot = taskbarFrame.XamlRoot();
+    if (!xamlRoot) {
+        return false;
+    }
+    UIElement contentElement =
+        xamlRoot.Content().try_as<UIElement>();
+    if (!contentElement) {
+        return false;
+    }
+
+    WCHAR titleBuffer[512]{};
+    const int titleLength = InternalGetWindowText(
+        targetWindow, titleBuffer, ARRAYSIZE(titleBuffer));
+    if (titleLength <= 0) {
+        return false;
+    }
+    const std::wstring title =
+        LowercaseForMatch({titleBuffer, static_cast<size_t>(titleLength)});
+
+    std::vector<FrameworkElement> buttons;
+    CollectRunningTaskButtons(taskbarFrame, buttons);
+
+    const double scale = GetTaskbarWindowScale(taskbarWnd);
+    if (scale <= 0) {
+        return false;
+    }
+    POINT islandOrigin{};
+    if (!ClientToScreen(islandWnd, &islandOrigin)) {
+        return false;
+    }
+
+    const std::wstring normalizedTitle = NormalizeForMatch(title);
+    RECT bestRect{};
+    int bestScore = 0;
+    for (auto const& button : buttons) {
+        winrt::hstring automationName =
+            AutomationProperties::GetName(button);
+        const std::wstring name =
+            LowercaseForMatch({automationName.c_str(), automationName.size()});
+        const size_t separator = name.find(L" - ");
+        const std::wstring groupName =
+            separator == std::wstring::npos ? name : name.substr(0, separator);
+        const std::wstring normalizedGroupName =
+            NormalizeForMatch(groupName);
+        const int matchScore = GetTaskButtonTitleMatchScore(
+            title, normalizedTitle, groupName, normalizedGroupName);
+        if (matchScore <= bestScore) {
+            continue;
+        }
+
+        const double width = button.ActualWidth();
+        const double height = button.ActualHeight();
+        if (width <= 0 || height <= 0) {
+            continue;
+        }
+        auto bounds = button.TransformToVisual(contentElement)
+                          .TransformBounds({0.0f, 0.0f,
+                                            static_cast<float>(width),
+                                            static_cast<float>(height)});
+        RECT candidate{
+            islandOrigin.x +
+                static_cast<int>(std::lround(bounds.X * scale)),
+            islandOrigin.y +
+                static_cast<int>(std::lround(bounds.Y * scale)),
+            islandOrigin.x +
+                static_cast<int>(std::lround(
+                    (bounds.X + bounds.Width) * scale)),
+            islandOrigin.y +
+                static_cast<int>(std::lround(
+                    (bounds.Y + bounds.Height) * scale)),
+        };
+        if (candidate.right > candidate.left &&
+            candidate.bottom > candidate.top) {
+            bestRect = candidate;
+            bestScore = matchScore;
+        }
+    }
+
+    if (bestScore <= 0) {
+        return false;
+    }
+
+    resultRect = bestRect;
+    return true;
+}
+
+void CorrectShellHookMinRect(
+    UINT msg,
+    WPARAM wParam,
+    LPARAM lParam) {
+    if (g_unloading) {
+        return;
+    }
+
+    static const UINT shellHookMessage =
+        RegisterWindowMessageW(L"SHELLHOOK");
+    constexpr WPARAM kShellGetMinRect = 5;
+    if (!shellHookMessage || msg != shellHookMessage ||
+        wParam != kShellGetMinRect || !lParam) {
+        return;
+    }
+
+    struct ShellHookInfo {
+        HWND hwnd;
+        RECT rect;
+    };
+    auto* info = reinterpret_cast<ShellHookInfo*>(lParam);
+    if (!info->hwnd || !IsWindow(info->hwnd)) {
+        return;
+    }
+
+    // Recent Windows 11 shell builds pack the two corners into the first two
+    // LONGs (left/top and right/bottom) and leave the remaining RECT empty.
+    const bool packed =
+        info->rect.right == 0 && info->rect.bottom == 0;
+    RECT rect{};
+    if (packed) {
+        rect.left = MinRectSignedLowWord(info->rect.left);
+        rect.top = MinRectSignedHighWord(info->rect.left);
+        rect.right = MinRectSignedLowWord(info->rect.top);
+        rect.bottom = MinRectSignedHighWord(info->rect.top);
+    } else {
+        rect = info->rect;
+    }
+
+    if (rect.right <= rect.left || rect.bottom <= rect.top) {
+        return;
+    }
+
+    HMONITOR monitor =
+        MonitorFromWindow(info->hwnd, MONITOR_DEFAULTTONEAREST);
+    HWND taskbarWnd = FindTaskbarWindowOnMonitor(monitor);
+    RECT currentButtonRect{};
+    if (!taskbarWnd ||
+        !FindCurrentTaskButtonRect(taskbarWnd, info->hwnd,
+                                   currentButtonRect)) {
+        return;
+    }
+    rect = currentButtonRect;
+    if (packed) {
+        info->rect.left = MinRectPackPoint(rect.left, rect.top);
+        info->rect.top = MinRectPackPoint(rect.right, rect.bottom);
+        info->rect.right = 0;
+        info->rect.bottom = 0;
+    } else {
+        info->rect = rect;
+    }
+}
+
+__int64 WINAPI CTaskBand_WndProc_Hook(
+    void* pThis,
+    void* hWnd,
+    unsigned int msg,
+    unsigned __int64 wParam,
+    __int64 lParam) {
+    HookScope hookScope;
+
+    const __int64 result =
+        CTaskBand_WndProc_Original(pThis, hWnd, msg, wParam, lParam);
+    CorrectShellHookMinRect(msg, static_cast<WPARAM>(wParam),
+                            static_cast<LPARAM>(lParam));
+    return result;
+}
 
 bool IsOwnControlCenterWindow(HWND hWnd) {
     if (!hWnd) {
@@ -505,6 +912,21 @@ bool IsOwnControlCenterWindow(HWND hWnd) {
     }
 
     return IsControlCenterClassName(className);
+}
+
+bool IsControlCenterWindowVisible(HWND hWnd) {
+    if (!hWnd || !IsWindowVisible(hWnd)) {
+        return false;
+    }
+
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked != 0) {
+        return false;
+    }
+
+    return true;
 }
 
 bool IsTaskbarWindowClass(HWND hWnd) {
@@ -561,6 +983,41 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
     HookScope hookScope;
 
     if (g_hostKind == HostKind::Taskbar && !g_unloading) {
+        WCHAR className[96]{};
+        if (GetClassNameW(hWnd, className, ARRAYSIZE(className)) &&
+            EqualsIgnoreCase(className, L"Xaml_WindowedPopupClass")) {
+            POINT cursor{};
+            RECT popupRect{};
+            if (GetCursorPos(&cursor) &&
+                FindTaskbarWindowAtPoint(cursor) &&
+                GetWindowRect(hWnd, &popupRect)) {
+                const int currentWidth = popupRect.right - popupRect.left;
+                const int popupWidth =
+                    (uFlags & SWP_NOSIZE) || cx <= 0 ? currentWidth : cx;
+                if (popupWidth > 0) {
+                    int targetX = cursor.x - popupWidth / 2;
+                    MONITORINFO monitorInfo{};
+                    monitorInfo.cbSize = sizeof(monitorInfo);
+                    HMONITOR monitor = MonitorFromPoint(
+                        POINT{cursor.x, cursor.y}, MONITOR_DEFAULTTONEAREST);
+                    if (monitor && GetMonitorInfoW(monitor, &monitorInfo)) {
+                        const int minLeft = monitorInfo.rcWork.left;
+                        const int maxLeft = std::max(
+                            minLeft, static_cast<int>(monitorInfo.rcWork.right) -
+                                          popupWidth);
+                        targetX = std::clamp(targetX, minLeft, maxLeft);
+                    }
+                    X = targetX;
+                    if (uFlags & SWP_NOMOVE) {
+                        Y = popupRect.top;
+                        uFlags &= ~SWP_NOMOVE;
+                    }
+                }
+            }
+        }
+    }
+
+    if (g_hostKind == HostKind::Taskbar && !g_unloading) {
         const int areaHeightPx = g_settingTaskbarAreaHeight.load();
         if (areaHeightPx > 0 && IsTaskbarWindowClass(hWnd)) {
             RECT rect{};
@@ -571,8 +1028,11 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                 (uFlags & SWP_NOSIZE) ? currentWidth : cx;
             int requestedHeight =
                 (uFlags & SWP_NOSIZE) ? currentHeight : cy;
+            const bool hasExplicitPosAndSize =
+                !(uFlags & SWP_NOSIZE) && !(uFlags & SWP_NOMOVE);
 
-            if (currentWidth > 0 && currentHeight > 0 &&
+            if ((hasExplicitPosAndSize ||
+                 (currentWidth > 0 && currentHeight > 0)) &&
                 requestedWidth > 0 && requestedHeight > 0 &&
                 requestedHeight < areaHeightPx) {
                 int newX = X;
@@ -584,28 +1044,56 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                     newY = rect.top;
                 }
 
+                bool anchoredToBottom = false;
                 MONITORINFO monitorInfo{};
                 monitorInfo.cbSize = sizeof(monitorInfo);
+                RECT requestedRect{newX, newY, newX + requestedWidth,
+                                   newY + requestedHeight};
                 HMONITOR monitor =
-                    MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+                    MonitorFromRect(&requestedRect, MONITOR_DEFAULTTONEAREST);
                 if (monitor && GetMonitorInfoW(monitor, &monitorInfo)) {
                     int monitorBottom = monitorInfo.rcMonitor.bottom;
                     int originalBottom = newY + requestedHeight;
                     if (originalBottom >= monitorBottom - 2 &&
                         originalBottom <= monitorBottom + 2) {
                         newY = monitorBottom - areaHeightPx;
+                        anchoredToBottom = true;
                     }
                 }
 
-                uFlags &= ~(SWP_NOSIZE | SWP_NOMOVE);
-                return SetWindowPos_Original(
-                    hWnd, hWndInsertAfter, newX, newY, requestedWidth,
-                    areaHeightPx, uFlags);
+                if (anchoredToBottom ||
+                    (currentWidth > 0 && currentHeight > 0)) {
+                    uFlags &= ~(SWP_NOSIZE | SWP_NOMOVE);
+                    return SetWindowPos_Original(
+                        hWnd, hWndInsertAfter, newX, newY, requestedWidth,
+                        areaHeightPx, uFlags);
+                }
             }
         }
 
-        return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
-                                     uFlags);
+        const bool isTaskbarWindow =
+            areaHeightPx > 0 && IsTaskbarWindowClass(hWnd);
+        int previousTaskbarHeight = 0;
+        if (isTaskbarWindow) {
+            RECT previousRect{};
+            if (GetWindowRect(hWnd, &previousRect)) {
+                previousTaskbarHeight = previousRect.bottom - previousRect.top;
+            }
+        }
+        const BOOL result = SetWindowPos_Original(
+            hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+        RECT resizedRect{};
+        if (result && isTaskbarWindow && previousTaskbarHeight > 0 &&
+            previousTaskbarHeight < areaHeightPx &&
+            GetWindowRect(hWnd, &resizedRect) &&
+            resizedRect.bottom - resizedRect.top >= areaHeightPx) {
+            // Explorer itself performs the initial expansion from the native
+            // 60-pixel window to the configured 75-pixel area after the mod's
+            // first Loaded pass. Reassert after that native resize completes;
+            // doing it before this point leaves the XAML host at 48 DIP.
+            ScheduleTaskbarLayoutCalibration();
+        }
+        return result;
     }
 
     if (g_hostKind != HostKind::ControlCenter || g_unloading ||
@@ -614,10 +1102,15 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                                      uFlags);
     }
 
+    if ((uFlags & SWP_HIDEWINDOW) ||
+        (!IsWindowVisible(hWnd) && !(uFlags & SWP_SHOWWINDOW))) {
+        return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
+                                     uFlags);
+    }
+
     ULONG_PTR targetRightPx =
         (ULONG_PTR)GetPropW(hWnd, kControlCenterTargetRightProp);
-    if (!targetRightPx ||
-        (uFlags & (SWP_NOSIZE | SWP_NOMOVE)) == (SWP_NOSIZE | SWP_NOMOVE)) {
+    if (!targetRightPx) {
         return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy,
                                      uFlags);
     }
@@ -693,8 +1186,9 @@ BOOL WINAPI MoveWindow_Hook(HWND hWnd,
             int newY = Y;
             MONITORINFO monitorInfo{};
             monitorInfo.cbSize = sizeof(monitorInfo);
+            RECT requestedRect{X, Y, X + nWidth, Y + nHeight};
             HMONITOR monitor =
-                MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+                MonitorFromRect(&requestedRect, MONITOR_DEFAULTTONEAREST);
             if (monitor && GetMonitorInfoW(monitor, &monitorInfo)) {
                 int monitorBottom = monitorInfo.rcMonitor.bottom;
                 if (Y + nHeight >= monitorBottom - 2 &&
@@ -1539,6 +2033,253 @@ void RestoreTaskButtonNameCallbacks(
     }
 }
 
+bool IsZeroThickness(Thickness const& value) {
+    return std::abs(value.Left) <= 0.05 && std::abs(value.Top) <= 0.05 &&
+           std::abs(value.Right) <= 0.05 && std::abs(value.Bottom) <= 0.05;
+}
+
+bool IsStartButtonElement(FrameworkElement const& element) {
+    try {
+        const auto automationId =
+            AutomationProperties::GetAutomationId(element);
+        const std::wstring_view id = AsWStringView(automationId);
+        if (id == L"StartButton") {
+            return true;
+        }
+        if (id.empty() &&
+            ClassNameEquals(winrt::get_class_name(element),
+                            L"Taskbar.ExperienceToggleButton") &&
+            ElementNameEquals(element, L"LaunchListButton")) {
+            return true;
+        }
+    } catch (...) {
+    }
+    return false;
+}
+
+void HideFocusVisual(AppliedTaskbarState& record, Control const& control) {
+    if (!control) {
+        return;
+    }
+
+    bool alreadySaved = false;
+    for (auto const& saved : record.savedFocusVisuals) {
+        if (saved.element.get() == control) {
+            alreadySaved = true;
+            break;
+        }
+    }
+
+    if (!alreadySaved) {
+        SavedFocusVisual saved;
+        saved.element = winrt::make_weak(control);
+        try {
+            auto unsetValue = DependencyProperty::UnsetValue();
+            saved.hadLocalUseSystemFocusVisuals =
+                control.ReadLocalValue(
+                    Control::UseSystemFocusVisualsProperty()) != unsetValue;
+            if (saved.hadLocalUseSystemFocusVisuals) {
+                saved.originalUseSystemFocusVisuals =
+                    control.UseSystemFocusVisuals();
+            }
+            saved.hadLocalPrimaryThickness =
+                control.ReadLocalValue(
+                    FrameworkElement::FocusVisualPrimaryThicknessProperty()) !=
+                unsetValue;
+            if (saved.hadLocalPrimaryThickness) {
+                saved.originalPrimaryThickness =
+                    control.FocusVisualPrimaryThickness();
+            }
+            saved.hadLocalSecondaryThickness =
+                control.ReadLocalValue(
+                    FrameworkElement::
+                        FocusVisualSecondaryThicknessProperty()) != unsetValue;
+            if (saved.hadLocalSecondaryThickness) {
+                saved.originalSecondaryThickness =
+                    control.FocusVisualSecondaryThickness();
+            }
+
+            saved.useSystemFocusVisualsToken =
+                control.RegisterPropertyChangedCallback(
+                    Control::UseSystemFocusVisualsProperty(),
+                    [](DependencyObject const& sender,
+                       DependencyProperty const&) {
+                        if (g_unloading) {
+                            return;
+                        }
+                        auto ctrl = sender.try_as<Control>();
+                        if (ctrl && ctrl.UseSystemFocusVisuals()) {
+                            ctrl.UseSystemFocusVisuals(false);
+                        }
+                    });
+            saved.primaryThicknessToken =
+                control.RegisterPropertyChangedCallback(
+                    FrameworkElement::FocusVisualPrimaryThicknessProperty(),
+                    [](DependencyObject const& sender,
+                       DependencyProperty const&) {
+                        if (g_unloading) {
+                            return;
+                        }
+                        auto el = sender.try_as<FrameworkElement>();
+                        if (el &&
+                            !IsZeroThickness(
+                                el.FocusVisualPrimaryThickness())) {
+                            el.FocusVisualPrimaryThickness(
+                                Thickness{0, 0, 0, 0});
+                        }
+                    });
+            saved.secondaryThicknessToken =
+                control.RegisterPropertyChangedCallback(
+                    FrameworkElement::FocusVisualSecondaryThicknessProperty(),
+                    [](DependencyObject const& sender,
+                       DependencyProperty const&) {
+                        if (g_unloading) {
+                            return;
+                        }
+                        auto el = sender.try_as<FrameworkElement>();
+                        if (el &&
+                            !IsZeroThickness(
+                                el.FocusVisualSecondaryThickness())) {
+                            el.FocusVisualSecondaryThickness(
+                                Thickness{0, 0, 0, 0});
+                        }
+                    });
+        } catch (...) {
+            try {
+                if (saved.useSystemFocusVisualsToken) {
+                    control.UnregisterPropertyChangedCallback(
+                        Control::UseSystemFocusVisualsProperty(),
+                        saved.useSystemFocusVisualsToken);
+                }
+                if (saved.primaryThicknessToken) {
+                    control.UnregisterPropertyChangedCallback(
+                        FrameworkElement::FocusVisualPrimaryThicknessProperty(),
+                        saved.primaryThicknessToken);
+                }
+                if (saved.secondaryThicknessToken) {
+                    control.UnregisterPropertyChangedCallback(
+                        FrameworkElement::
+                            FocusVisualSecondaryThicknessProperty(),
+                        saved.secondaryThicknessToken);
+                }
+            } catch (...) {
+            }
+            return;
+        }
+
+        record.savedFocusVisuals.push_back(std::move(saved));
+    }
+
+    try {
+        if (control.UseSystemFocusVisuals()) {
+            control.UseSystemFocusVisuals(false);
+        }
+        if (!IsZeroThickness(control.FocusVisualPrimaryThickness())) {
+            control.FocusVisualPrimaryThickness(Thickness{0, 0, 0, 0});
+        }
+        if (!IsZeroThickness(control.FocusVisualSecondaryThickness())) {
+            control.FocusVisualSecondaryThickness(Thickness{0, 0, 0, 0});
+        }
+    } catch (...) {
+    }
+}
+
+void HideControlFocusVisualsRecursive(FrameworkElement const& root,
+                                      AppliedTaskbarState& record,
+                                      int depth = 0) {
+    if (!root || depth > 40) {
+        return;
+    }
+
+    if (auto control = root.try_as<Control>()) {
+        HideFocusVisual(record, control);
+    }
+
+    int count = 0;
+    try {
+        count = VisualTreeHelper::GetChildrenCount(root);
+    } catch (...) {
+        return;
+    }
+
+    for (int i = 0; i < count; i++) {
+        FrameworkElement child = nullptr;
+        try {
+            child =
+                VisualTreeHelper::GetChild(root, i).try_as<FrameworkElement>();
+        } catch (...) {
+        }
+        if (child) {
+            HideControlFocusVisualsRecursive(child, record, depth + 1);
+        }
+    }
+}
+
+void HideStartButtonFocusVisual(FrameworkElement const& root,
+                                AppliedTaskbarState& record) {
+    if (!root) {
+        return;
+    }
+
+    FrameworkElement startButton =
+        IsStartButtonElement(root)
+            ? root
+            : FindChildByPredicate(root, IsStartButtonElement);
+    if (startButton) {
+        HideControlFocusVisualsRecursive(startButton, record);
+    }
+}
+
+void RestoreFocusVisuals(
+    std::vector<SavedFocusVisual> const& savedFocusVisuals) {
+    for (auto const& saved : savedFocusVisuals) {
+        if (auto control = saved.element.get()) {
+            try {
+                if (saved.useSystemFocusVisualsToken) {
+                    control.UnregisterPropertyChangedCallback(
+                        Control::UseSystemFocusVisualsProperty(),
+                        saved.useSystemFocusVisualsToken);
+                }
+                if (saved.primaryThicknessToken) {
+                    control.UnregisterPropertyChangedCallback(
+                        FrameworkElement::FocusVisualPrimaryThicknessProperty(),
+                        saved.primaryThicknessToken);
+                }
+                if (saved.secondaryThicknessToken) {
+                    control.UnregisterPropertyChangedCallback(
+                        FrameworkElement::
+                            FocusVisualSecondaryThicknessProperty(),
+                        saved.secondaryThicknessToken);
+                }
+                if (saved.hadLocalUseSystemFocusVisuals) {
+                    control.UseSystemFocusVisuals(
+                        saved.originalUseSystemFocusVisuals);
+                } else {
+                    control.ClearValue(
+                        Control::UseSystemFocusVisualsProperty());
+                }
+                if (saved.hadLocalPrimaryThickness) {
+                    control.FocusVisualPrimaryThickness(
+                        saved.originalPrimaryThickness);
+                } else {
+                    control.ClearValue(
+                        FrameworkElement::
+                            FocusVisualPrimaryThicknessProperty());
+                }
+                if (saved.hadLocalSecondaryThickness) {
+                    control.FocusVisualSecondaryThickness(
+                        saved.originalSecondaryThickness);
+                } else {
+                    control.ClearValue(
+                        FrameworkElement::
+                            FocusVisualSecondaryThicknessProperty());
+                }
+            } catch (...) {
+            }
+        }
+    }
+}
+
 bool NearlyEqual(double a, double b, double tolerance) {
     if (std::isnan(a) || std::isnan(b)) {
         return std::isnan(a) && std::isnan(b);
@@ -1865,15 +2606,6 @@ void ApplyHoverShapesRecursive(FrameworkElement const& root,
         }
 
         if (supported) {
-            if (namedBackground && !trayContext) {
-                // The left taskbar row keeps its existing behavior. Its
-                // auto-sized highlight must not be forced visible.
-                SaveAndApplyVerticalLayout(
-                    record.savedVerticalLayouts, root,
-                    std::numeric_limits<double>::quiet_NaN(),
-                    VerticalAlignment::Center);
-            }
-
             SavedHoverShape* savedShape = nullptr;
             for (auto& saved : record.savedHoverShapes) {
                 if (saved.element.get() == root) {
@@ -2152,7 +2884,7 @@ Brush CreateBackgroundBrush(BackgroundSettings const& settings) {
 
         case BackgroundStyle::solid: {
             ParsedBackgroundColor color =
-                ParseBackgroundColor(settings.color, L"#202020");
+                ParseBackgroundColor(settings.color, L"#e0c3ff");
             SolidColorBrush brush;
             brush.Color(MakeColor(
                 color.rgb, color.hasAlpha ? color.alpha : 0xFF));
@@ -2161,7 +2893,7 @@ Brush CreateBackgroundBrush(BackgroundSettings const& settings) {
 
         case BackgroundStyle::translucent: {
             ParsedBackgroundColor color =
-                ParseBackgroundColor(settings.color, L"#202020");
+                ParseBackgroundColor(settings.color, L"#e0c3ff");
             SolidColorBrush brush;
             brush.Color(MakeColor(color.rgb,
                                   AlphaFromOpacity(settings.opacity)));
@@ -2170,9 +2902,9 @@ Brush CreateBackgroundBrush(BackgroundSettings const& settings) {
 
         case BackgroundStyle::gradient: {
             ParsedBackgroundColor color1 =
-                ParseBackgroundColor(settings.gradientColor1, L"#1F2937");
+                ParseBackgroundColor(settings.gradientColor1, L"#FFFFFF");
             ParsedBackgroundColor color2 =
-                ParseBackgroundColor(settings.gradientColor2, L"#111827");
+                ParseBackgroundColor(settings.gradientColor2, L"#00C853");
             unsigned alpha = AlphaFromOpacity(settings.opacity);
 
             LinearGradientBrush brush;
@@ -2338,19 +3070,17 @@ double GetFrameHeightDip(int areaHeightSetting, double scale) {
     return areaHeightSetting / scale;
 }
 
-double GetBarHeightDip(double areaHeight,
-                       double windowHeight,
-                       double floatMargin) {
+double GetBarHeightDip(double areaHeight, double floatMargin) {
     if (areaHeight <= 0) {
         return 0.0;
     }
 
-    double visibleHeight = areaHeight;
-    if (windowHeight > 0 && windowHeight < visibleHeight) {
-        visibleHeight = windowHeight;
-    }
-
-    double barHeight = visibleHeight - floatMargin;
+    // When Explorer starts, its HWND is still at the system taskbar height
+    // while the XAML is being initialized. Do not derive the floating bar's
+    // height from that transient HWND height. The configured taskbar-area
+    // height is authoritative; using the old 48-DIP window height made the
+    // first frame persist as the short bar seen after an Explorer restart.
+    double barHeight = areaHeight - floatMargin;
     if (barHeight < 1) {
         barHeight = 1;
     }
@@ -2363,6 +3093,14 @@ double GetTrayGapDip(int taskbarWidthSetting,
                      FrameworkElement const& trayElement,
                      HWND taskbarWnd,
                      double scale) {
+    // On newer taskbar implementations the tray is an item inside the
+    // TaskbarFrame rather than a sibling of it. It already follows the frame's
+    // right edge, so applying the old sibling margin would push it outside the
+    // floating bar.
+    if (trayElement && IsVisualDescendantOf(trayElement, frame)) {
+        return 0.0;
+    }
+
     double windowWidth = GetWindowWidthDip(taskbarWnd, scale);
 
     double pillWidth = 0.0;
@@ -2397,7 +3135,7 @@ double GetTrayGapDip(int taskbarWidthSetting,
     return gap > 0 ? gap : 0.0;
 }
 
-FrameworkElement FindSiblingTray(FrameworkElement const& frame) {
+FrameworkElement FindTaskbarTray(FrameworkElement const& frame) {
     FrameworkElement parent = nullptr;
     try {
         parent = VisualTreeHelper::GetParent(frame).try_as<FrameworkElement>();
@@ -2437,34 +3175,94 @@ FrameworkElement FindSiblingTray(FrameworkElement const& frame) {
         }
     }
 
-    return nullptr;
+    // Windows 11 25H2 hosts the tray as a TaskbarExtensionElement item in the
+    // frame's TaskbarFrameRepeater:
+    //   TaskbarFrame > RootGrid > TaskbarFrameRepeater
+    //     > TaskbarExtensionElement > ContentPresenter > SystemTrayFrame
+    //
+    // Search by the stable SystemTrayFrame class instead of relying on the
+    // intermediate wrapper names, which have changed between builds.
+    try {
+        return FindChildByPredicate(
+            frame, [](FrameworkElement const& element) {
+                try {
+                    return ClassNameEquals(winrt::get_class_name(element),
+                                           L"SystemTray.SystemTrayFrame");
+                } catch (...) {
+                    return false;
+                }
+            });
+    } catch (...) {
+        return nullptr;
+    }
 }
 
-// While a custom taskbar area height is in use, the taskbar frame gets an
-// explicit height and its parent has to be stretched to that height as well,
-// otherwise explorer's own layout updates squeeze the frame back. The original
-// parent height is remembered so that it can be restored later on.
-void SetParentHeightForFrame(FrameworkElement const& frame,
-                             double heightDip,
-                             AppliedTaskbarState& record) {
+// A freshly created taskbar keeps the native 48-DIP height on the Border and
+// ScrollViewer around TaskbarFrame. Set the complete hosting chain, otherwise
+// the outer ScrollViewer clips the frame back to the system taskbar height.
+void SetAncestorHeightsForFrame(FrameworkElement const& frame,
+                                double heightDip,
+                                AppliedTaskbarState& record) {
     if (!(heightDip > 0)) {
         return;
     }
 
     try {
-        FrameworkElement parent =
+        FrameworkElement current =
             VisualTreeHelper::GetParent(frame).try_as<FrameworkElement>();
-        if (!parent) {
-            return;
-        }
+        for (int depth = 0; current && depth < 8; depth++) {
+            const bool isScrollViewer = ClassNameEquals(
+                winrt::get_class_name(current),
+                L"Windows.UI.Xaml.Controls.ScrollViewer");
+            bool alreadySaved = false;
+            for (auto const& saved : record.savedAncestorHeights) {
+                if (saved.element.get() == current) {
+                    alreadySaved = true;
+                    break;
+                }
+            }
+            if (!alreadySaved) {
+                SavedTaskbarAncestorHeight saved;
+                saved.element = winrt::make_weak(current);
+                saved.alignToBottom = isScrollViewer;
+                try {
+                    auto unsetValue = DependencyProperty::UnsetValue();
+                    saved.heightHadLocalValue =
+                        current.ReadLocalValue(
+                            FrameworkElement::HeightProperty()) !=
+                        unsetValue;
+                    if (saved.heightHadLocalValue) {
+                        saved.originalHeight = current.Height();
+                    }
+                    saved.heightLocalStateSaved = true;
+                    if (isScrollViewer) {
+                        saved.alignmentHadLocalValue =
+                            current.ReadLocalValue(
+                                FrameworkElement::VerticalAlignmentProperty()) !=
+                            unsetValue;
+                        if (saved.alignmentHadLocalValue) {
+                            saved.originalAlignment =
+                                current.VerticalAlignment();
+                        }
+                        saved.alignmentLocalStateSaved = true;
+                    }
+                } catch (...) {
+                }
+                record.savedAncestorHeights.push_back(std::move(saved));
+            }
 
-        if (!record.parentHeightSet) {
-            record.savedParentHeight = parent.Height();
-            record.frameParent = winrt::make_weak(parent);
-            record.parentHeightSet = true;
+            current.Height(heightDip);
+            if (isScrollViewer) {
+                // Explorer centers the 48-DIP ScrollViewer. With Center
+                // alignment its parent's old 48-DIP slot still constrains a
+                // taller explicit height. Bottom alignment lets it extend
+                // upward inside the already expanded taskbar area.
+                current.VerticalAlignment(VerticalAlignment::Bottom);
+                break;
+            }
+            current = VisualTreeHelper::GetParent(current)
+                          .try_as<FrameworkElement>();
         }
-
-        parent.Height(heightDip);
     } catch (...) {
     }
 }
@@ -2527,6 +3325,23 @@ HWND FindTaskbarWindowOnMonitor(HMONITOR monitor) {
     return context.result;
 }
 
+HWND FindTaskbarWindowAtPoint(POINT point) {
+    HMONITOR monitor =
+        MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
+    if (!monitor) {
+        return nullptr;
+    }
+
+    HWND taskbarWnd = FindTaskbarWindowOnMonitor(monitor);
+    RECT taskbarRect{};
+    if (!taskbarWnd || !GetWindowRect(taskbarWnd, &taskbarRect) ||
+        !PtInRect(&taskbarRect, point)) {
+        return nullptr;
+    }
+
+    return taskbarWnd;
+}
+
 void RepositionControlCenterWindow(HWND controlCenterWnd) {
     if (g_unloading || !controlCenterWnd || !IsWindow(controlCenterWnd)) {
         return;
@@ -2582,7 +3397,8 @@ void RepositionControlCenterWindow(HWND controlCenterWnd) {
     SetPropW(controlCenterWnd, kControlCenterPillWidthProp,
              (HANDLE)(ULONG_PTR)std::lround(pillWidthPx));
 
-    if (controlCenterWidth <= 0) {
+    if (!IsControlCenterWindowVisible(controlCenterWnd) ||
+        controlCenterWidth <= 0) {
         return;
     }
 
@@ -2656,6 +3472,98 @@ void RepositionControlCenterWindows() {
     EnumWindows(RepositionControlCenterEnumProc, 0);
 }
 
+void PositionTaskbarPopupWindow(HWND overflowWnd) {
+    if (g_unloading || !overflowWnd || !IsWindow(overflowWnd)) {
+        return;
+    }
+
+    WCHAR className[96]{};
+    if (!GetClassNameW(overflowWnd, className, ARRAYSIZE(className)) ||
+        !IsTaskbarPopupClassName(className)) {
+        return;
+    }
+
+    DWORD processId = 0;
+    if (!GetWindowThreadProcessId(overflowWnd, &processId) ||
+        processId != GetCurrentProcessId()) {
+        return;
+    }
+
+    RECT overflowRect{};
+    if (!GetWindowRect(overflowWnd, &overflowRect)) {
+        return;
+    }
+
+    const int overflowWidth = overflowRect.right - overflowRect.left;
+    if (overflowWidth <= 0) {
+        return;
+    }
+
+    POINT cursor{};
+    if (!GetCursorPos(&cursor)) {
+        return;
+    }
+
+    if (!FindTaskbarWindowAtPoint(cursor)) {
+        return;
+    }
+
+    // Position both the tray overflow host and taskbar XAML context menus
+    // directly above the clicked taskbar point. Explorer otherwise keeps the
+    // original taskbar layout as their horizontal reference.
+    MONITORINFO monitorInfo{};
+    monitorInfo.cbSize = sizeof(monitorInfo);
+    HMONITOR monitor =
+        MonitorFromPoint(POINT{cursor.x, cursor.y}, MONITOR_DEFAULTTONEAREST);
+    int targetLeft = cursor.x - overflowWidth / 2;
+    if (monitor && GetMonitorInfoW(monitor, &monitorInfo)) {
+        const int minLeft = monitorInfo.rcWork.left;
+        const int maxLeft = std::max(
+            minLeft,
+            static_cast<int>(monitorInfo.rcWork.right) - overflowWidth);
+        targetLeft = std::clamp(targetLeft, minLeft, maxLeft);
+    }
+
+    if (targetLeft == overflowRect.left) {
+        return;
+    }
+
+    // This runs from the show notification, after the host has received its
+    // final size but before Explorer uses it interactively. Keep Y and size
+    // untouched because Explorer already places the flyout above the bar.
+    SetWindowPos_Original(
+        overflowWnd, nullptr, targetLeft, overflowRect.top, 0, 0,
+        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void CALLBACK TaskbarPopupShown(HWINEVENTHOOK hook,
+                                  DWORD event,
+                                  HWND hWnd,
+                                  LONG idObject,
+                                  LONG idChild,
+                                  DWORD threadId,
+                                  DWORD time) {
+    HookScope hookScope;
+    (void)hook;
+    (void)threadId;
+    (void)time;
+
+    if (g_unloading || event != EVENT_OBJECT_SHOW ||
+        idObject != OBJID_WINDOW || idChild != 0 || !hWnd) {
+        return;
+    }
+
+    if (IsControlCenterWindow(hWnd)) {
+        // Fallback for builds which show Quick Settings with a separate
+        // ShowWindow call instead of another hooked SetWindowPos call.
+        g_controlCenterWnd.store(hWnd);
+        RepositionControlCenterWindow(hWnd);
+        return;
+    }
+
+    PositionTaskbarPopupWindow(hWnd);
+}
+
 void CALLBACK ControlCenterLocationChanged(HWINEVENTHOOK hook,
                                            DWORD event,
                                            HWND hWnd,
@@ -2705,7 +3613,18 @@ DWORD WINAPI ControlCenterHookThreadProc(LPVOID) {
                         EVENT_OBJECT_LOCATIONCHANGE, nullptr,
                         ControlCenterLocationChanged, 0, 0,
                         WINEVENT_OUTOFCONTEXT);
-    if (!g_controlCenterWinEventHook) {
+    g_taskbarPopupShowHook =
+        SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr,
+                        TaskbarPopupShown, 0, 0, WINEVENT_OUTOFCONTEXT);
+    if (!g_controlCenterWinEventHook || !g_taskbarPopupShowHook) {
+        if (g_controlCenterWinEventHook) {
+            UnhookWinEvent(g_controlCenterWinEventHook);
+            g_controlCenterWinEventHook = nullptr;
+        }
+        if (g_taskbarPopupShowHook) {
+            UnhookWinEvent(g_taskbarPopupShowHook);
+            g_taskbarPopupShowHook = nullptr;
+        }
         return 0;
     }
 
@@ -2718,6 +3637,10 @@ DWORD WINAPI ControlCenterHookThreadProc(LPVOID) {
     if (g_controlCenterWinEventHook) {
         UnhookWinEvent(g_controlCenterWinEventHook);
         g_controlCenterWinEventHook = nullptr;
+    }
+    if (g_taskbarPopupShowHook) {
+        UnhookWinEvent(g_taskbarPopupShowHook);
+        g_taskbarPopupShowHook = nullptr;
     }
 
     return 0;
@@ -2784,44 +3707,18 @@ bool TryGetElementRectInContent(
     return false;
 }
 
-void UpdateTaskbarClickThroughRegion(
-    FrameworkElement const& rootGrid,
-    FrameworkElement const& trayElement,
-    AppliedTaskbarState& record,
-    HWND taskbarWnd) {
-    if (g_unloading || !taskbarWnd || !IsWindow(taskbarWnd)) {
-        return;
-    }
+void ScheduleRegionSyncAfterLayout();
 
-    if (record.taskbarWnd != taskbarWnd) {
-        record.taskbarWnd = taskbarWnd;
-        record.islandHwnd = nullptr;
-        record.topLevelWnd = nullptr;
-        record.hasAppliedRegion = false;
-    }
-
-    HWND islandHwnd = record.islandHwnd;
-    if (!islandHwnd || !IsWindow(islandHwnd)) {
-        islandHwnd = FindIslandWindow(taskbarWnd);
-        if (!islandHwnd) {
-            if (!g_loggedMissingIsland.exchange(true)) {
-                Wh_Log(L"Taskbar XAML island window not found");
-            }
-            return;
-        }
-        record.islandHwnd = islandHwnd;
-    }
-
-    g_loggedMissingIsland = false;
-
-    HWND topLevelWnd = GetAncestor(islandHwnd, GA_ROOT);
-    if (!topLevelWnd) {
-        return;
-    }
-
-    auto frame = record.frame.get();
-    if (!frame) {
-        return;
+bool TryComputeClickThroughRegionRect(FrameworkElement const& frame,
+                                      FrameworkElement const& rootGrid,
+                                      FrameworkElement const& trayElement,
+                                      HWND taskbarWnd,
+                                      HWND islandHwnd,
+                                      HWND topLevelWnd,
+                                      RECT& regionRect) {
+    if (!frame || !rootGrid || !islandHwnd || !IsWindow(islandHwnd) ||
+        !topLevelWnd || !IsWindow(topLevelWnd)) {
+        return false;
     }
 
     UIElement contentElement = nullptr;
@@ -2832,16 +3729,19 @@ void UpdateTaskbarClickThroughRegion(
     } catch (...) {
     }
     if (!contentElement) {
-        return;
+        return false;
     }
 
     winrt::Windows::Foundation::Rect pillDip{};
     if (!TryGetElementRectInContent(rootGrid, contentElement, pillDip)) {
-        return;
+        return false;
     }
 
     winrt::Windows::Foundation::Rect trayDip{};
+    const bool trayIsInsidePill =
+        trayElement && IsVisualDescendantOf(trayElement, rootGrid);
     const bool hasTrayRect =
+        !trayIsInsidePill &&
         TryGetElementRectInContent(trayElement, contentElement, trayDip);
 
     double scale = 0.0;
@@ -2853,17 +3753,17 @@ void UpdateTaskbarClickThroughRegion(
         scale = GetTaskbarScale(frame);
     }
     if (scale <= 0) {
-        return;
+        return false;
     }
 
     RECT topLevelRect{};
     if (!GetWindowRect(topLevelWnd, &topLevelRect)) {
-        return;
+        return false;
     }
 
     POINT islandOrigin{0, 0};
     if (!ClientToScreen(islandHwnd, &islandOrigin)) {
-        return;
+        return false;
     }
 
     int topLevelWidth = topLevelRect.right - topLevelRect.left;
@@ -2884,26 +3784,106 @@ void UpdateTaskbarClickThroughRegion(
         return rect;
     };
 
-    RECT regionRect = toWindowRect(pillDip);
+    regionRect = toWindowRect(pillDip);
 
     if (hasTrayRect) {
         RECT trayRect = toWindowRect(trayDip);
         UnionRect(&regionRect, &regionRect, &trayRect);
     }
 
-    if (regionRect.right <= regionRect.left ||
-        regionRect.bottom <= regionRect.top) {
+    // A fixed width describes the complete floating bar. Do not derive its
+    // horizontal click-through bounds from RootGrid.ActualWidth: Explorer can
+    // briefly arrange (or permanently constrain) that element to its natural
+    // content width after the mod has applied the configured width. Using that
+    // smaller rectangle here feeds back into SetWindowRgn and clips away the
+    // right half of the bar, including the tray and both right corners.
+    const int configuredWidthPx = g_settingTaskbarWidth.load();
+    if (configuredWidthPx > 0 && taskbarWnd && IsWindow(taskbarWnd)) {
+        RECT taskbarRect{};
+        if (GetWindowRect(taskbarWnd, &taskbarRect)) {
+            const int taskbarWidth = taskbarRect.right - taskbarRect.left;
+            if (taskbarWidth > 0) {
+                const int pillWidth = std::min(configuredWidthPx, taskbarWidth);
+                const int pillLeftScreen =
+                    taskbarRect.left + (taskbarWidth - pillWidth) / 2;
+                const int pillLeftRelative =
+                    static_cast<int>(pillLeftScreen - topLevelRect.left);
+                const int pillLeft = std::clamp(
+                    pillLeftRelative, 0, topLevelWidth);
+                const int pillRight = std::clamp(
+                    pillLeft + pillWidth, 0, topLevelWidth);
+                if (pillRight > pillLeft) {
+                    regionRect.left = pillLeft;
+                    regionRect.right = pillRight;
+                }
+            }
+        }
+    }
+
+    return regionRect.right > regionRect.left &&
+           regionRect.bottom > regionRect.top;
+}
+
+void UpdateTaskbarClickThroughRegion(
+    FrameworkElement const& frame,
+    FrameworkElement const& rootGrid,
+    FrameworkElement const& trayElement,
+    HWND taskbarWnd,
+    HWND& recordedTaskbarWnd,
+    HWND& recordedIslandHwnd,
+    HWND& recordedTopLevelWnd,
+    RECT& recordedAppliedRegion,
+    bool& recordedHasAppliedRegion) {
+    if (g_unloading || !taskbarWnd || !IsWindow(taskbarWnd) || !frame) {
+        return;
+    }
+
+    if (recordedTaskbarWnd != taskbarWnd) {
+        recordedTaskbarWnd = taskbarWnd;
+        recordedIslandHwnd = nullptr;
+        recordedTopLevelWnd = nullptr;
+        recordedHasAppliedRegion = false;
+    }
+
+    HWND islandHwnd = recordedIslandHwnd;
+    if (!islandHwnd || !IsWindow(islandHwnd)) {
+        islandHwnd = FindIslandWindow(taskbarWnd);
+        if (!islandHwnd) {
+            if (!g_loggedMissingIsland.exchange(true)) {
+                Wh_Log(L"Taskbar XAML island window not found");
+            }
+            return;
+        }
+        recordedIslandHwnd = islandHwnd;
+    }
+
+    g_loggedMissingIsland = false;
+
+    HWND topLevelWnd = GetAncestor(islandHwnd, GA_ROOT);
+    if (!topLevelWnd) {
+        return;
+    }
+
+    RECT regionRect{};
+    if (!TryComputeClickThroughRegionRect(frame, rootGrid, trayElement,
+                                          taskbarWnd, islandHwnd, topLevelWnd,
+                                          regionRect)) {
         return;
     }
 
     RECT currentRegionBox{};
     bool hasRegion = GetWindowRgnBox(topLevelWnd, &currentRegionBox) != ERROR;
     bool regionIsOurs =
-        hasRegion && record.hasAppliedRegion &&
-        EqualRect(&currentRegionBox, &record.appliedRegion);
+        hasRegion && recordedHasAppliedRegion &&
+        EqualRect(&currentRegionBox, &recordedAppliedRegion);
 
     if (hasRegion && !regionIsOurs) {
-        RECT fullRegionBox{0, 0, topLevelWidth, topLevelHeight};
+        RECT topLevelRect{};
+        if (!GetWindowRect(topLevelWnd, &topLevelRect)) {
+            return;
+        }
+        RECT fullRegionBox{0, 0, topLevelRect.right - topLevelRect.left,
+                           topLevelRect.bottom - topLevelRect.top};
         if (!EqualRect(&currentRegionBox, &fullRegionBox)) {
             if (!g_loggedRegionBusy.exchange(true)) {
                 Wh_Log(L"Taskbar window region is owned by Explorer");
@@ -2912,7 +3892,7 @@ void UpdateTaskbarClickThroughRegion(
         }
     }
 
-    if (regionIsOurs && EqualRect(&record.appliedRegion, &regionRect)) {
+    if (regionIsOurs && EqualRect(&recordedAppliedRegion, &regionRect)) {
         return;
     }
 
@@ -2931,11 +3911,179 @@ void UpdateTaskbarClickThroughRegion(
     }
 
     if (SetWindowRgn(topLevelWnd, region, TRUE)) {
-        record.topLevelWnd = topLevelWnd;
-        record.appliedRegion = regionRect;
-        record.hasAppliedRegion = true;
+        recordedTopLevelWnd = topLevelWnd;
+        recordedAppliedRegion = regionRect;
+        recordedHasAppliedRegion = true;
     } else {
         DeleteObject(region);
+    }
+}
+
+void UpdateTaskbarClickThroughRegion(
+    FrameworkElement const& rootGrid,
+    FrameworkElement const& trayElement,
+    AppliedTaskbarState& record,
+    HWND taskbarWnd) {
+    UpdateTaskbarClickThroughRegion(
+        record.frame.get(), rootGrid, trayElement, taskbarWnd,
+        record.taskbarWnd, record.islandHwnd, record.topLevelWnd,
+        record.appliedRegion, record.hasAppliedRegion);
+}
+
+thread_local bool g_regionRefreshInProgress = false;
+
+void RefreshClickThroughRegionForFrame(FrameworkElement const& targetFrame) {
+    if (g_unloading || !targetFrame || g_regionRefreshInProgress) {
+        return;
+    }
+
+    struct RegionRefreshScope {
+        bool& flag;
+        ~RegionRefreshScope() {
+            flag = false;
+        }
+    };
+    g_regionRefreshInProgress = true;
+    RegionRefreshScope scope{g_regionRefreshInProgress};
+
+    struct RegionRefreshTarget {
+        winrt::weak_ref<Grid> rootGrid;
+        winrt::weak_ref<FrameworkElement> tray;
+        bool trayArranged = false;
+        HWND taskbarWnd = nullptr;
+        HWND islandHwnd = nullptr;
+        HWND topLevelWnd = nullptr;
+        RECT appliedRegion{};
+        bool hasAppliedRegion = false;
+        bool found = false;
+    };
+
+    const DWORD threadId = GetCurrentThreadId();
+    RegionRefreshTarget target{};
+    {
+        std::lock_guard<std::mutex> lock(g_appliedMutex);
+        if (!g_appliedTaskbarStates) {
+            return;
+        }
+        for (auto const& applied : *g_appliedTaskbarStates) {
+            if (applied.threadId != threadId) {
+                continue;
+            }
+            if (applied.frame.get() == targetFrame) {
+                target.rootGrid = applied.rootGrid;
+                target.tray = applied.tray;
+                target.trayArranged = applied.trayArranged;
+                target.taskbarWnd = applied.taskbarWnd;
+                target.islandHwnd = applied.islandHwnd;
+                target.topLevelWnd = applied.topLevelWnd;
+                target.appliedRegion = applied.appliedRegion;
+                target.hasAppliedRegion = applied.hasAppliedRegion;
+                target.found = true;
+                break;
+            }
+        }
+    }
+
+    if (!target.found) {
+        return;
+    }
+
+    Grid rootGrid = target.rootGrid.get();
+    if (!rootGrid) {
+        return;
+    }
+
+    HWND taskbarWnd = target.taskbarWnd;
+    if (!taskbarWnd || !IsWindow(taskbarWnd)) {
+        taskbarWnd = FindTaskbarWindowForFrame(targetFrame);
+    }
+    if (!taskbarWnd || !IsWindow(taskbarWnd)) {
+        return;
+    }
+
+    FrameworkElement trayElement = target.tray.get();
+    if (!trayElement) {
+        trayElement = FindTaskbarTray(targetFrame);
+    }
+
+    try {
+        const int taskbarWidthSetting = g_settingTaskbarWidth.load();
+        double scale = GetEffectiveScale(targetFrame, taskbarWnd);
+
+        if (trayElement && target.trayArranged && scale > 0 &&
+            !IsVisualDescendantOf(trayElement, targetFrame)) {
+            double gapDip = GetTrayGapDip(taskbarWidthSetting, targetFrame,
+                                          trayElement, taskbarWnd, scale);
+            Thickness trayMargin = trayElement.Margin();
+            if (std::abs(trayMargin.Left) > 0.05 ||
+                std::abs(trayMargin.Right - gapDip) > 0.05) {
+                trayMargin.Left = 0;
+                trayMargin.Right = gapDip;
+                trayElement.Margin(trayMargin);
+            }
+        }
+
+        if (taskbarWidthSetting == 0 && scale > 0) {
+            double pillWidthPx = rootGrid.ActualWidth() * scale;
+            if (pillWidthPx > 0) {
+                g_lastPillWidthPx.store(pillWidthPx);
+            }
+        }
+    } catch (...) {
+    }
+
+    UpdateTaskbarClickThroughRegion(
+        targetFrame, rootGrid, trayElement, taskbarWnd, target.taskbarWnd,
+        target.islandHwnd, target.topLevelWnd, target.appliedRegion,
+        target.hasAppliedRegion);
+
+    {
+        std::lock_guard<std::mutex> lock(g_appliedMutex);
+        if (!g_appliedTaskbarStates) {
+            return;
+        }
+        for (auto& applied : *g_appliedTaskbarStates) {
+            if (applied.threadId != threadId) {
+                continue;
+            }
+            if (applied.frame.get() == targetFrame) {
+                applied.taskbarWnd = target.taskbarWnd;
+                applied.islandHwnd = target.islandHwnd;
+                applied.topLevelWnd = target.topLevelWnd;
+                applied.appliedRegion = target.appliedRegion;
+                applied.hasAppliedRegion = target.hasAppliedRegion;
+                if (target.hasAppliedRegion) {
+                    applied.regionRetries = 0;
+                }
+                break;
+            }
+        }
+    }
+}
+
+void RefreshClickThroughRegionsOnCurrentThread(PVOID) {
+    if (g_unloading) {
+        return;
+    }
+
+    const DWORD threadId = GetCurrentThreadId();
+    std::vector<winrt::weak_ref<FrameworkElement>> frames;
+    {
+        std::lock_guard<std::mutex> lock(g_appliedMutex);
+        if (!g_appliedTaskbarStates) {
+            return;
+        }
+        for (auto const& applied : *g_appliedTaskbarStates) {
+            if (applied.threadId == threadId) {
+                frames.push_back(applied.frame);
+            }
+        }
+    }
+
+    for (auto const& weakFrame : frames) {
+        if (auto frame = weakFrame.get()) {
+            RefreshClickThroughRegionForFrame(frame);
+        }
     }
 }
 
@@ -2976,12 +4124,50 @@ void DetachAppliedTaskbarCallbacks(AppliedTaskbarState& record) {
     RestoreMultiWindowHighlights(record.savedMultiWindowHighlights);
     RestoreVerticalLayouts(record.savedVerticalLayouts);
     RestoreHoverShapes(record.savedHoverShapes);
+    RestoreFocusVisuals(record.savedFocusVisuals);
     record.taskButtonRepeaterRevoker.revoke();
+    record.rootGridSizeChangedRevoker.revoke();
+    record.traySizeChangedRevoker.revoke();
     record.taskButtonRepeater = {};
     record.savedTaskButtonNameCallbacks.clear();
     record.savedMultiWindowHighlights.clear();
     record.savedVerticalLayouts.clear();
     record.savedHoverShapes.clear();
+    record.savedFocusVisuals.clear();
+}
+
+void RestoreRootGridWidthProperties(
+    Grid const& rootGrid,
+    AppliedTaskbarState const& record) {
+    if (record.rootGridWidthSaved) {
+        if (record.rootGridMinWidthHadLocalValue) {
+            rootGrid.MinWidth(record.savedRootGridMinWidth);
+        } else {
+            rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
+        }
+        if (record.rootGridMaxWidthHadLocalValue) {
+            rootGrid.MaxWidth(record.savedRootGridMaxWidth);
+        } else {
+            rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
+        }
+        if (record.rootGridWidthHadLocalValue) {
+            rootGrid.Width(record.savedRootGridWidth);
+        } else {
+            rootGrid.ClearValue(FrameworkElement::WidthProperty());
+        }
+        if (record.rootGridAlignmentHadLocalValue) {
+            rootGrid.HorizontalAlignment(record.savedRootGridAlignment);
+        } else {
+            rootGrid.ClearValue(
+                FrameworkElement::HorizontalAlignmentProperty());
+        }
+        return;
+    }
+
+    rootGrid.ClearValue(FrameworkElement::MinWidthProperty());
+    rootGrid.ClearValue(FrameworkElement::MaxWidthProperty());
+    rootGrid.ClearValue(FrameworkElement::WidthProperty());
+    rootGrid.ClearValue(FrameworkElement::HorizontalAlignmentProperty());
 }
 
 bool RestoreFrame(AppliedTaskbarState& record) {
@@ -3006,13 +4192,27 @@ bool RestoreFrame(AppliedTaskbarState& record) {
             restored = false;
         }
 
-        if (record.parentHeightSet) {
-            if (auto parent = record.frameParent.get()) {
+        for (auto const& saved : record.savedAncestorHeights) {
+            if (auto ancestor = saved.element.get()) {
                 try {
-                    if (std::isnan(record.savedParentHeight)) {
-                        parent.ClearValue(FrameworkElement::HeightProperty());
-                    } else {
-                        parent.Height(record.savedParentHeight);
+                    if (saved.heightLocalStateSaved &&
+                        !saved.heightHadLocalValue) {
+                        ancestor.ClearValue(
+                            FrameworkElement::HeightProperty());
+                    } else if (saved.heightHadLocalValue) {
+                        ancestor.Height(saved.originalHeight);
+                    }
+                    if (saved.alignToBottom) {
+                        if (saved.alignmentLocalStateSaved) {
+                            if (saved.alignmentHadLocalValue) {
+                                ancestor.VerticalAlignment(
+                                    saved.originalAlignment);
+                            } else {
+                                ancestor.ClearValue(
+                                    FrameworkElement::
+                                        VerticalAlignmentProperty());
+                            }
+                        }
                     }
                 } catch (...) {
                 }
@@ -3034,9 +4234,7 @@ bool RestoreFrame(AppliedTaskbarState& record) {
         }
         if (rootGrid) {
             try {
-                rootGrid.ClearValue(FrameworkElement::WidthProperty());
-                rootGrid.ClearValue(
-                    FrameworkElement::HorizontalAlignmentProperty());
+                RestoreRootGridWidthProperties(rootGrid, record);
                 rootGrid.ClearValue(Grid::CornerRadiusProperty());
                 rootGrid.ClearValue(Panel::BackgroundProperty());
                 rootGrid.ClearValue(FrameworkElement::MarginProperty());
@@ -3121,7 +4319,7 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         return static_cast<double>(pixels) / scale;
     };
 
-    FrameworkElement trayElement = FindSiblingTray(frame);
+    FrameworkElement trayElement = FindTaskbarTray(frame);
     if (!trayElement && !g_loggedMissingTray.exchange(true)) {
         Wh_Log(L"System tray frame not found next to the taskbar frame");
     }
@@ -3200,6 +4398,13 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
                            return !saved.button.get();
                        }),
         record.savedTaskButtonNameCallbacks.end());
+    record.savedFocusVisuals.erase(
+        std::remove_if(record.savedFocusVisuals.begin(),
+                       record.savedFocusVisuals.end(),
+                       [](SavedFocusVisual const& saved) {
+                           return !saved.element.get();
+                       }),
+        record.savedFocusVisuals.end());
 
     RestoreMultiWindowHighlights(record.savedMultiWindowHighlights);
     record.savedMultiWindowHighlights.clear();
@@ -3217,6 +4422,38 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
             record.savedFrameMargin = frame.Margin();
         } catch (...) {
         }
+
+        try {
+            auto unsetValue = DependencyProperty::UnsetValue();
+            record.rootGridMinWidthHadLocalValue =
+                rootGrid.ReadLocalValue(FrameworkElement::MinWidthProperty()) !=
+                unsetValue;
+            record.rootGridMaxWidthHadLocalValue =
+                rootGrid.ReadLocalValue(FrameworkElement::MaxWidthProperty()) !=
+                unsetValue;
+            record.rootGridWidthHadLocalValue =
+                rootGrid.ReadLocalValue(FrameworkElement::WidthProperty()) !=
+                unsetValue;
+            record.rootGridAlignmentHadLocalValue =
+                rootGrid.ReadLocalValue(
+                    FrameworkElement::HorizontalAlignmentProperty()) !=
+                unsetValue;
+            if (record.rootGridMinWidthHadLocalValue) {
+                record.savedRootGridMinWidth = rootGrid.MinWidth();
+            }
+            if (record.rootGridMaxWidthHadLocalValue) {
+                record.savedRootGridMaxWidth = rootGrid.MaxWidth();
+            }
+            if (record.rootGridWidthHadLocalValue) {
+                record.savedRootGridWidth = rootGrid.Width();
+            }
+            if (record.rootGridAlignmentHadLocalValue) {
+                record.savedRootGridAlignment =
+                    rootGrid.HorizontalAlignment();
+            }
+            record.rootGridWidthSaved = true;
+        } catch (...) {
+        }
     }
 
     double appliedFrameHeightDip = 0.0;
@@ -3227,14 +4464,15 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
                                                   taskbarWnd, scale);
             frame.MinWidth(pillWidth);
             frame.MaxWidth(pillWidth);
+            frame.HorizontalAlignment(HorizontalAlignment::Center);
+            rootGrid.MinWidth(pillWidth);
+            rootGrid.MaxWidth(pillWidth);
             rootGrid.Width(pillWidth);
             rootGrid.HorizontalAlignment(HorizontalAlignment::Center);
         } else {
             frame.MinWidth(record.savedFrameMinWidth);
             frame.MaxWidth(record.savedFrameMaxWidth);
-            rootGrid.ClearValue(FrameworkElement::WidthProperty());
-            rootGrid.ClearValue(
-                FrameworkElement::HorizontalAlignmentProperty());
+            RestoreRootGridWidthProperties(rootGrid, record);
         }
 
         frame.HorizontalAlignment(HorizontalAlignment::Center);
@@ -3267,14 +4505,13 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
     }
 
     if (record.frameHeightSet && appliedFrameHeightDip > 0) {
-        SetParentHeightForFrame(frame, appliedFrameHeightDip, record);
+        SetAncestorHeightsForFrame(frame, appliedFrameHeightDip, record);
     }
 
     double areaHeight = GetTaskbarAreaHeightDip(taskbarAreaHeightSetting, frame,
                                                 taskbarWnd, scale);
     double floatMargin = GetFloatMarginDip(floatMarginSetting, scale);
-    double windowHeight = GetWindowHeightDip(taskbarWnd, scale);
-    double barHeight = GetBarHeightDip(areaHeight, windowHeight, floatMargin);
+    double barHeight = GetBarHeightDip(areaHeight, floatMargin);
 
     if (areaHeight <= 0 && !g_loggedStripUnknown.exchange(true)) {
         Wh_Log(L"Taskbar strip height not available yet");
@@ -3319,6 +4556,8 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         double gapDip =
             GetTrayGapDip(taskbarWidthSetting, frame, trayElement, taskbarWnd,
                           scale);
+        const bool trayInsideFrame =
+            IsVisualDescendantOf(trayElement, frame);
 
         try {
             if (areaHeight > 0) {
@@ -3328,18 +4567,22 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
                 SaveAndApplyVerticalLayout(record.savedVerticalLayouts,
                                            trayElement, barHeight,
                                            VerticalAlignment::Top);
-                Thickness trayMargin = trayElement.Margin();
-                if (std::abs(trayMargin.Left) > 0.05 ||
-                    std::abs(trayMargin.Right - gapDip) > 0.05) {
-                    trayMargin.Left = 0;
-                    trayMargin.Right = gapDip;
-                    trayElement.Margin(trayMargin);
+                if (!trayInsideFrame) {
+                    Thickness trayMargin = trayElement.Margin();
+                    if (std::abs(trayMargin.Left) > 0.05 ||
+                        std::abs(trayMargin.Right - gapDip) > 0.05) {
+                        trayMargin.Left = 0;
+                        trayMargin.Right = gapDip;
+                        trayElement.Margin(trayMargin);
+                    }
                 }
             } else {
                 trayElement.Height(record.savedTrayHeight);
                 trayElement.VerticalAlignment(
                     record.savedTrayVerticalAlignment);
-                trayElement.Margin(Thickness{0, 0, gapDip, 0});
+                if (!trayInsideFrame) {
+                    trayElement.Margin(Thickness{0, 0, gapDip, 0});
+                }
             }
             record.trayArranged = true;
         } catch (winrt::hresult_error const& ex) {
@@ -3352,9 +4595,27 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         ApplyCenteredTaskbarContent(record, frame, trayElement, barHeight);
     }
 
+    if (record.frameHeightSet) {
+        // The initial Loaded callback runs outside a layout invalidation from
+        // Explorer. Property assignments alone leave the freshly created
+        // XAML island arranged at its old 48-DIP size, so commit the expanded
+        // frame and ancestor chain before this callback returns.
+        try {
+            frame.InvalidateMeasure();
+            frame.UpdateLayout();
+        } catch (winrt::hresult_error const& ex) {
+            Wh_Log(L"Failed to update taskbar layout: %08X %s",
+                   static_cast<unsigned int>(ex.code()),
+                   ex.message().c_str());
+        } catch (...) {
+            Wh_Log(L"Failed to update taskbar layout: unknown exception");
+        }
+    }
+
     double hoverRadius = toDip(hoverCornerRadiusSetting);
     g_hoverRadiusDip = hoverRadius;
     ApplyHoverShapesRecursive(rootGrid, record, hoverRadius, false);
+    HideStartButtonFocusVisual(rootGrid, record);
     if (trayElement) {
         ApplyHoverShapesRecursive(trayElement, record, hoverRadius, true);
     }
@@ -3401,7 +4662,7 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         if (backgroundSettings.style == BackgroundStyle::gradient &&
             customBrush && gradientOverlay) {
             ParsedBackgroundColor baseColor = ParseBackgroundColor(
-                backgroundSettings.gradientColor1, L"#1F2937");
+                backgroundSettings.gradientColor1, L"#FFFFFF");
             SolidColorBrush baseBrush;
             baseBrush.Color(MakeColor(baseColor.rgb, 0xFF));
 
@@ -3450,6 +4711,38 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
     if (!record.hasAppliedRegion) {
         record.regionRetries++;
     }
+
+    record.rootGridSizeChangedRevoker.revoke();
+    record.traySizeChangedRevoker.revoke();
+    try {
+        auto weakFrame = record.frame;
+        record.rootGridSizeChangedRevoker = rootGrid.SizeChanged(
+            winrt::auto_revoke,
+            [weakFrame](auto const&, SizeChangedEventArgs const&) {
+                HookScope hookScope;
+                if (g_unloading) {
+                    return;
+                }
+                if (auto currentFrame = weakFrame.get()) {
+                    RefreshClickThroughRegionForFrame(currentFrame);
+                }
+            });
+        if (trayElement) {
+            record.traySizeChangedRevoker = trayElement.SizeChanged(
+                winrt::auto_revoke,
+                [weakFrame](auto const&, SizeChangedEventArgs const&) {
+                    HookScope hookScope;
+                    if (g_unloading) {
+                        return;
+                    }
+                    if (auto currentFrame = weakFrame.get()) {
+                        RefreshClickThroughRegionForFrame(currentFrame);
+                    }
+                });
+        }
+    } catch (...) {
+    }
+
     {
         std::lock_guard<std::mutex> lock(g_appliedMutex);
         g_appliedTaskbarStates->push_back(std::move(record));
@@ -3464,6 +4757,8 @@ bool ApplyToFrame(FrameworkElement const& frame, HWND knownTaskbarWnd = nullptr)
         }
     } catch (...) {
     }
+
+    ScheduleRegionSyncAfterLayout();
 
     if (GetTickCount() - g_lastControlCenterFixTick.load() > 500) {
         RepositionControlCenterWindows();
@@ -3504,6 +4799,9 @@ void RefreshTaskButtonVisuals(FrameworkElement const& button) {
             RestoreMultiWindowHighlights(buttonHighlights);
 
             HideMultiWindowVisualsRecursive(button, record);
+            if (IsStartButtonElement(button)) {
+                HideControlFocusVisualsRecursive(button, record);
+            }
             return;
         }
     } catch (...) {
@@ -3537,6 +4835,10 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
             std::abs(currentWidth - expectedWidth) > 2.0) {
             needsApply = true;
         }
+        if (std::abs(appliedFrame.MinWidth() - expectedWidth) > 0.5 ||
+            std::abs(appliedFrame.MaxWidth() - expectedWidth) > 0.5) {
+            needsApply = true;
+        }
     }
 
     if (appliedFrame.HorizontalAlignment() != HorizontalAlignment::Center) {
@@ -3560,6 +4862,18 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
                 std::abs(currentGridWidth - expectedWidth) > 2.0) {
                 needsApply = true;
             }
+            if (std::abs(appliedRootGrid.MinWidth() - expectedWidth) > 0.5 ||
+                std::abs(appliedRootGrid.MaxWidth() - expectedWidth) > 0.5 ||
+                appliedRootGrid.HorizontalAlignment() !=
+                    HorizontalAlignment::Center) {
+                needsApply = true;
+            }
+
+            const double actualGridWidth = appliedRootGrid.ActualWidth();
+            if (actualGridWidth <= 0 ||
+                std::abs(actualGridWidth - expectedWidth) > 2.0) {
+                needsApply = true;
+            }
         }
 
         CornerRadius radius = appliedRootGrid.CornerRadius();
@@ -3574,9 +4888,7 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
     double areaHeight = GetTaskbarAreaHeightDip(
         taskbarAreaHeightSetting, appliedFrame, taskbarWnd, scale);
     double floatMargin = GetFloatMarginDip(floatMarginSetting, scale);
-    double barHeight =
-        GetBarHeightDip(areaHeight,
-                        GetWindowHeightDip(taskbarWnd, scale), floatMargin);
+    double barHeight = GetBarHeightDip(areaHeight, floatMargin);
 
     if (!needsApply && areaHeight > 0) {
         if (auto appliedRootGrid = applied.rootGrid.get()) {
@@ -3608,15 +4920,34 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
         }
     }
 
+    if (!needsApply && taskbarAreaHeightSetting > 0 && taskbarWnd &&
+        IsWindow(taskbarWnd)) {
+        RECT taskbarRect{};
+        if (GetWindowRect(taskbarWnd, &taskbarRect)) {
+            int currentTaskbarHeight = taskbarRect.bottom - taskbarRect.top;
+            if (currentTaskbarHeight > 0 &&
+                currentTaskbarHeight < taskbarAreaHeightSetting) {
+                needsApply = true;
+            }
+        }
+    }
+
+    if (!needsApply && !applied.trayArranged && FindTaskbarTray(appliedFrame)) {
+        needsApply = true;
+    }
+
     if (!needsApply && applied.trayArranged) {
-        FrameworkElement currentTray = FindSiblingTray(appliedFrame);
+        FrameworkElement currentTray = FindTaskbarTray(appliedFrame);
         if (currentTray) {
             double gapDip =
                 GetTrayGapDip(taskbarWidthSetting, appliedFrame, currentTray,
                               taskbarWnd, scale);
             Thickness margin = currentTray.Margin();
-            if (std::abs(margin.Right - gapDip) > 0.5 ||
-                std::abs(margin.Left) > 0.5 ||
+            const bool trayInsideFrame =
+                IsVisualDescendantOf(currentTray, appliedFrame);
+            if ((!trayInsideFrame &&
+                 (std::abs(margin.Right - gapDip) > 0.5 ||
+                  std::abs(margin.Left) > 0.5)) ||
                 std::abs(margin.Top) > 0.5 ||
                 std::abs(margin.Bottom) > 0.5) {
                 needsApply = true;
@@ -3671,6 +5002,19 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
                         needsApply = true;
                     }
                 }
+            } else if (auto appliedRootGrid = applied.rootGrid.get()) {
+                FrameworkElement trayElement = applied.tray.get();
+                if (!trayElement) {
+                    trayElement = FindTaskbarTray(appliedFrame);
+                }
+                RECT desiredRegionRect{};
+                if (TryComputeClickThroughRegionRect(
+                        appliedFrame, appliedRootGrid, trayElement, taskbarWnd,
+                        applied.islandHwnd, applied.topLevelWnd,
+                        desiredRegionRect) &&
+                    !EqualRect(&applied.appliedRegion, &desiredRegionRect)) {
+                    needsApply = true;
+                }
             }
         }
     }
@@ -3699,7 +5043,8 @@ void ApplyToFrameWhenNeeded(void* taskbarFrameThis) {
 
         // Skip frames that aren't in the visual tree yet. Right after Explorer
         // starts, MeasureOverride and OnApplyTemplate run before the frame is
-        // loaded. OnLoaded and the 600 ms calibration apply the layout later.
+        // loaded. OnLoaded and the multi-stage calibration apply the layout
+        // later.
         if (!frame.IsLoaded() || !frame.XamlRoot()) {
             return;
         }
@@ -3753,6 +5098,26 @@ void ApplyToFrameWhenNeeded(void* taskbarFrameThis) {
                static_cast<unsigned int>(ex.code()));
     } catch (...) {
     }
+}
+
+HWND FindAppliedTaskbarWindowForFrame(FrameworkElement const& frame) {
+    if (!frame || g_unloading) {
+        return nullptr;
+    }
+
+    std::lock_guard<std::mutex> lock(g_appliedMutex);
+    if (!g_appliedTaskbarStates) {
+        return nullptr;
+    }
+
+    for (auto const& applied : *g_appliedTaskbarStates) {
+        auto appliedFrame = applied.frame.get();
+        if (appliedFrame && appliedFrame == frame) {
+            return applied.taskbarWnd;
+        }
+    }
+
+    return nullptr;
 }
 
 XamlRoot GetXamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
@@ -3962,6 +5327,11 @@ FrameworkElement FindTaskbarFrameInXamlRoot(XamlRoot const& xamlRoot) {
         return nullptr;
     }
 
+    if (ClassNameEquals(winrt::get_class_name(contentElement),
+                        L"Taskbar.TaskbarFrame")) {
+        return contentElement;
+    }
+
     return FindChildByPredicate(contentElement,
                                 [](FrameworkElement const& element) {
                                     return ClassNameEquals(
@@ -4005,7 +5375,98 @@ void ApplyNowOnTaskbarThread(PVOID taskbarWindowParam) {
     }
 }
 
+using RunFromWindowThreadProc_t = void (*)(PVOID);
+bool RunFromWindowThread(HWND hWnd,
+                         RunFromWindowThreadProc_t proc,
+                         PVOID procParam);
+void ForEachTaskbarWindow(void (*proc)(HWND));
+
 void ApplyToAllTaskbarsNow();
+void KickTaskbarHeightUpdate();
+
+bool HasUndersizedTaskbarWindow(int areaHeightPx) {
+    if (areaHeightPx <= 0) {
+        return false;
+    }
+
+    struct SearchContext {
+        int areaHeightPx;
+        DWORD processId;
+        bool undersized;
+    };
+
+    SearchContext context{areaHeightPx, GetCurrentProcessId(), false};
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            auto* ctx = reinterpret_cast<SearchContext*>(lParam);
+            DWORD pid = 0;
+            if (!GetWindowThreadProcessId(hWnd, &pid) ||
+                pid != ctx->processId || !IsTaskbarWindowClass(hWnd)) {
+                return TRUE;
+            }
+
+            RECT rect{};
+            if (GetWindowRect(hWnd, &rect)) {
+                int height = rect.bottom - rect.top;
+                if (height > 0 && height < ctx->areaHeightPx) {
+                    ctx->undersized = true;
+                    return FALSE;
+                }
+            }
+
+            if (HWND islandHwnd = FindIslandWindow(hWnd)) {
+                RECT islandRect{};
+                if (GetWindowRect(islandHwnd, &islandRect)) {
+                    int islandHeight = islandRect.bottom - islandRect.top;
+                    if (islandHeight > 0 && islandHeight < ctx->areaHeightPx) {
+                        ctx->undersized = true;
+                        return FALSE;
+                    }
+                }
+            }
+
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&context));
+
+    return context.undersized;
+}
+
+void RefreshAllClickThroughRegionsNow() {
+    struct SearchContext {
+        DWORD processId;
+        std::vector<DWORD> seenThreads;
+        std::vector<HWND> windows;
+    };
+
+    SearchContext context{GetCurrentProcessId(), {}, {}};
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            auto* ctx = reinterpret_cast<SearchContext*>(lParam);
+            DWORD pid = 0;
+            DWORD threadId = GetWindowThreadProcessId(hWnd, &pid);
+            if (!threadId || pid != ctx->processId ||
+                !IsTaskbarWindowClass(hWnd)) {
+                return TRUE;
+            }
+
+            if (std::find(ctx->seenThreads.begin(), ctx->seenThreads.end(),
+                          threadId) == ctx->seenThreads.end()) {
+                ctx->seenThreads.push_back(threadId);
+                ctx->windows.push_back(hWnd);
+            }
+
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&context));
+
+    for (HWND hWnd : context.windows) {
+        RunFromWindowThread(hWnd, RefreshClickThroughRegionsOnCurrentThread,
+                            nullptr);
+    }
+}
+
+constexpr DWORD kLayoutCalibrationDelaysMs[] = {300, 600, 900};
 
 VOID CALLBACK LayoutCalibrationTimerProc(PVOID, BOOLEAN) {
     HookScope hookScope;
@@ -4013,24 +5474,102 @@ VOID CALLBACK LayoutCalibrationTimerProc(PVOID, BOOLEAN) {
     bool shouldApply = false;
     {
         std::lock_guard<std::mutex> lock(g_layoutCalibrationMutex);
+        HANDLE completedTimer = g_layoutCalibrationTimer;
+        g_layoutCalibrationTimer = nullptr;
+        HANDLE queue = g_layoutCalibrationTimerQueue;
         shouldApply = g_layoutCalibrationScheduled;
         g_layoutCalibrationScheduled = false;
+
+        if (shouldApply && !g_unloading && queue) {
+            ++g_layoutCalibrationStep;
+            if (g_layoutCalibrationStep <
+                ARRAYSIZE(kLayoutCalibrationDelaysMs)) {
+                HANDLE nextTimer = nullptr;
+                if (CreateTimerQueueTimer(
+                        &nextTimer, queue, LayoutCalibrationTimerProc, nullptr,
+                        kLayoutCalibrationDelaysMs[g_layoutCalibrationStep], 0,
+                        WT_EXECUTEONLYONCE)) {
+                    g_layoutCalibrationTimer = nextTimer;
+                    g_layoutCalibrationScheduled = true;
+                }
+            }
+        }
+
+        if (completedTimer && queue) {
+            DeleteTimerQueueTimer(queue, completedTimer, nullptr);
+        }
     }
 
     if (shouldApply && !g_unloading) {
         ApplyToAllTaskbarsNow();
+        const int areaHeightPx = g_settingTaskbarAreaHeight.load();
+        if (areaHeightPx > 0 && HasUndersizedTaskbarWindow(areaHeightPx)) {
+            KickTaskbarHeightUpdate();
+            ApplyToAllTaskbarsNow();
+        }
     }
 }
 
-// A freshly loaded taskbar can finish Explorer's initial layout after
-// OnLoaded has already called ApplyToFrameWhenNeeded. Coalesce those loads
-// into one calibration callback instead of polling in a worker thread.
-void ScheduleTaskbarLayoutCalibrationAfterCreate() {
+VOID CALLBACK RegionSyncTimerProc(PVOID, BOOLEAN) {
+    HookScope hookScope;
+
+    bool shouldSync = false;
+    {
+        std::lock_guard<std::mutex> lock(g_layoutCalibrationMutex);
+        HANDLE completedTimer = g_regionSyncTimer;
+        g_regionSyncTimer = nullptr;
+        HANDLE queue = g_layoutCalibrationTimerQueue;
+        shouldSync = g_regionSyncScheduled;
+        g_regionSyncScheduled = false;
+
+        if (completedTimer && queue) {
+            DeleteTimerQueueTimer(queue, completedTimer, nullptr);
+        }
+    }
+
+    if (shouldSync && !g_unloading) {
+        RefreshAllClickThroughRegionsNow();
+    }
+}
+
+void ScheduleRegionSyncAfterLayout() {
     if (g_unloading) {
         return;
     }
 
-    constexpr DWORD kLayoutCalibrationDelayMs = 600;
+    constexpr DWORD kRegionSyncDelayMs = 50;
+    std::lock_guard<std::mutex> lock(g_layoutCalibrationMutex);
+    if (g_regionSyncScheduled || g_unloading) {
+        return;
+    }
+
+    if (!g_layoutCalibrationTimerQueue) {
+        g_layoutCalibrationTimerQueue = CreateTimerQueue();
+    }
+    if (!g_layoutCalibrationTimerQueue) {
+        return;
+    }
+
+    g_regionSyncScheduled = true;
+    HANDLE timer = nullptr;
+    if (!CreateTimerQueueTimer(&timer, g_layoutCalibrationTimerQueue,
+                               RegionSyncTimerProc, nullptr,
+                               kRegionSyncDelayMs, 0, WT_EXECUTEONLYONCE)) {
+        g_regionSyncScheduled = false;
+    } else {
+        g_regionSyncTimer = timer;
+    }
+}
+
+// A freshly loaded or natively resized taskbar can finish Explorer's layout
+// after the hook which requested the work has returned. Coalesce those
+// requests into bounded timer-queue callbacks instead of re-entering Explorer's
+// layout code synchronously.
+void ScheduleTaskbarLayoutCalibration() {
+    if (g_unloading) {
+        return;
+    }
+
     std::lock_guard<std::mutex> lock(g_layoutCalibrationMutex);
     if (g_layoutCalibrationScheduled || g_unloading) {
         return;
@@ -4043,13 +5582,16 @@ void ScheduleTaskbarLayoutCalibrationAfterCreate() {
         return;
     }
 
+    g_layoutCalibrationStep = 0;
     g_layoutCalibrationScheduled = true;
     HANDLE timer = nullptr;
     if (!CreateTimerQueueTimer(&timer, g_layoutCalibrationTimerQueue,
                                LayoutCalibrationTimerProc, nullptr,
-                               kLayoutCalibrationDelayMs, 0,
+                               kLayoutCalibrationDelaysMs[0], 0,
                                WT_EXECUTEONLYONCE)) {
         g_layoutCalibrationScheduled = false;
+    } else {
+        g_layoutCalibrationTimer = timer;
     }
 }
 
@@ -4058,6 +5600,10 @@ void StopLayoutCalibrationTimer() {
     {
         std::lock_guard<std::mutex> lock(g_layoutCalibrationMutex);
         g_layoutCalibrationScheduled = false;
+        g_layoutCalibrationTimer = nullptr;
+        g_layoutCalibrationStep = 0;
+        g_regionSyncScheduled = false;
+        g_regionSyncTimer = nullptr;
         timerQueue = g_layoutCalibrationTimerQueue;
         g_layoutCalibrationTimerQueue = nullptr;
     }
@@ -4107,6 +5653,12 @@ bool HookTaskbarDllSymbols() {
             true,
         },
         {
+            {LR"(protected: virtual __int64 __cdecl CTaskBand::v_WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64))"},
+            &CTaskBand_WndProc_Original,
+            CTaskBand_WndProc_Hook,
+            true,
+        },
+        {
             {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
             &RefCountDecref_Original,
             nullptr,
@@ -4134,7 +5686,48 @@ int WINAPI TaskbarFrame_MeasureOverride_Hook(
     HookScope hookScope;
 
     int ret = TaskbarFrame_MeasureOverride_Original(pThis, size, resultSize);
-    ApplyToFrameWhenNeeded(pThis);
+    if (!g_unloading) {
+        ApplyToFrameWhenNeeded(pThis);
+    }
+
+    // Taskbar.TaskbarFrame computes its own desired size from the current
+    // content. Explorer uses that result to size the XAML host even when the
+    // frame and RootGrid already have their configured Width/MinWidth/MaxWidth
+    // values. ApplyToFrameWhenNeeded runs after the original measure, so its
+    // property changes cannot affect the result being returned by this pass.
+    // Publish the configured width while the measure result is still ours;
+    // otherwise the host stays at the natural content width and clips the
+    // right side of the floating bar.
+    if (!g_unloading && ret >= 0 && resultSize) {
+        try {
+            FrameworkElement frame = nullptr;
+            static_cast<IUnknown*>(pThis)
+                ->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                 winrt::put_abi(frame));
+
+            const int taskbarWidthSetting = g_settingTaskbarWidth.load();
+            if (frame && taskbarWidthSetting > 0 &&
+                frame.IsLoaded() && frame.XamlRoot() &&
+                ClassNameEquals(winrt::get_class_name(frame),
+                                L"Taskbar.TaskbarFrame")) {
+                HWND taskbarWnd =
+                    FindAppliedTaskbarWindowForFrame(frame);
+                if (taskbarWnd && IsWindow(taskbarWnd) && !g_unloading) {
+                    const double scale =
+                        GetEffectiveScale(frame, taskbarWnd);
+                    const double requestedWidth = GetTaskbarWidthDip(
+                        taskbarWidthSetting, frame, taskbarWnd, scale);
+                    if (requestedWidth > 0 &&
+                        std::isfinite(requestedWidth)) {
+                        resultSize->Width =
+                            static_cast<float>(requestedWidth);
+                    }
+                }
+            }
+        } catch (...) {
+        }
+    }
+
     return ret;
 }
 
@@ -4156,7 +5749,7 @@ void WINAPI TaskbarFrame_OnLoaded_Hook(void* pThis, void* sender, void* args) {
 
     TaskbarFrame_OnLoaded_Original(pThis, sender, args);
     ApplyToFrameWhenNeeded(pThis);
-    ScheduleTaskbarLayoutCalibrationAfterCreate();
+    ScheduleTaskbarLayoutCalibration();
 }
 
 using TaskbarFrame_OnPointerMoved_t =
@@ -4215,30 +5808,30 @@ void ReassertFramePropertiesOnCurrentThread() {
         winrt::weak_ref<FrameworkElement> frame;
         winrt::weak_ref<Grid> rootGrid;
         winrt::weak_ref<FrameworkElement> tray;
-        winrt::weak_ref<FrameworkElement> frameParent;
+        std::vector<SavedTaskbarAncestorHeight> savedAncestorHeights;
         std::vector<SavedVerticalLayout> savedVerticalLayouts;
-        bool parentHeightSet = false;
         HWND taskbarWnd = nullptr;
     };
     std::vector<ReassertTarget> targets;
     {
         std::lock_guard<std::mutex> lock(g_appliedMutex);
-        for (auto const& applied : *g_appliedTaskbarStates) {
+        for (auto& applied : *g_appliedTaskbarStates) {
             if (applied.threadId == threadId) {
                 targets.push_back({
                     applied.frame,
                     applied.rootGrid,
                     applied.tray,
-                    applied.frameParent,
+                    applied.savedAncestorHeights,
                     applied.savedVerticalLayouts,
-                    applied.parentHeightSet,
                     applied.taskbarWnd,
                 });
             }
         }
     }
 
-    for (auto const& target : targets) {
+    bool needsRegionSync = false;
+
+    for (auto& target : targets) {
         auto frame = target.frame.get();
         if (!frame) {
             continue;
@@ -4254,21 +5847,42 @@ void ReassertFramePropertiesOnCurrentThread() {
             if (!taskbarWnd || !IsWindow(taskbarWnd)) {
                 taskbarWnd = FindTaskbarWindowForFrame(frame);
             }
+            if (taskbarAreaHeightSetting > 0) {
+                EnsureTaskbarWindowHeight(taskbarWnd, taskbarAreaHeightSetting);
+            }
+
             double scale = GetEffectiveScale(frame, taskbarWnd);
             double areaHeight = GetTaskbarAreaHeightDip(
                 taskbarAreaHeightSetting, frame, taskbarWnd, scale);
             double floatMargin = GetFloatMarginDip(floatMarginSetting, scale);
-            double barHeight =
-                GetBarHeightDip(areaHeight,
-                                GetWindowHeightDip(taskbarWnd, scale),
-                                floatMargin);
+            double barHeight = GetBarHeightDip(areaHeight, floatMargin);
+
+            auto tray = target.tray.get();
+            bool needFullApply = !tray && FindTaskbarTray(frame) != nullptr;
+            if (!needFullApply && tray && areaHeight > 0 && barHeight > 0) {
+                for (auto const& saved : target.savedVerticalLayouts) {
+                    if (saved.element.get() == tray &&
+                        !std::isnan(saved.targetHeight) &&
+                        !NearlyEqual(saved.targetHeight, barHeight, 0.5)) {
+                        needFullApply = true;
+                        break;
+                    }
+                }
+            }
+            if (needFullApply) {
+                ApplyToFrame(frame, taskbarWnd);
+                continue;
+            }
 
             if (taskbarWidthSetting > 0) {
                 double pillWidth = GetTaskbarWidthDip(
                     taskbarWidthSetting, frame, taskbarWnd, scale);
                 frame.MinWidth(pillWidth);
                 frame.MaxWidth(pillWidth);
+                frame.HorizontalAlignment(HorizontalAlignment::Center);
                 if (auto rootGrid = target.rootGrid.get()) {
+                    rootGrid.MinWidth(pillWidth);
+                    rootGrid.MaxWidth(pillWidth);
                     rootGrid.Width(pillWidth);
                     rootGrid.HorizontalAlignment(HorizontalAlignment::Center);
                 }
@@ -4283,11 +5897,15 @@ void ReassertFramePropertiesOnCurrentThread() {
                     GetFrameHeightDip(taskbarAreaHeightSetting, scale);
                 if (frameHeightDip > 0) {
                     frame.Height(frameHeightDip);
-                    // Explorer's frame height update shrinks the frame's parent
-                    // back, so reassert the parent height as well.
-                    if (target.parentHeightSet) {
-                        if (auto parent = target.frameParent.get()) {
-                            parent.Height(frameHeightDip);
+                    // Explorer's frame height update can also shrink the
+                    // containing Border/ScrollViewer back to 48 DIP.
+                    for (auto const& saved : target.savedAncestorHeights) {
+                        if (auto ancestor = saved.element.get()) {
+                            ancestor.Height(frameHeightDip);
+                            if (saved.alignToBottom) {
+                                ancestor.VerticalAlignment(
+                                    VerticalAlignment::Bottom);
+                            }
                         }
                     }
                 }
@@ -4301,20 +5919,32 @@ void ReassertFramePropertiesOnCurrentThread() {
                     rootGrid.Margin(Thickness{0, 0, 0, floatMargin});
                 }
 
-                if (auto tray = target.tray.get()) {
+                if (tray) {
                     double gapDip = GetTrayGapDip(taskbarWidthSetting, frame,
                                                   tray, taskbarWnd, scale);
                     tray.Height(barHeight);
                     tray.VerticalAlignment(VerticalAlignment::Top);
-                    tray.Margin(Thickness{0, 0, gapDip, 0});
+                    if (!IsVisualDescendantOf(tray, frame)) {
+                        tray.Margin(Thickness{0, 0, gapDip, 0});
+                    }
                 }
 
                 for (auto const& saved : target.savedVerticalLayouts) {
                     ApplyVerticalLayoutTarget(saved);
                 }
             }
+
+            if (taskbarAreaHeightSetting > 0 && scale > 0) {
+                frame.InvalidateMeasure();
+                frame.UpdateLayout();
+            }
+            needsRegionSync = true;
         } catch (...) {
         }
+    }
+
+    if (needsRegionSync) {
+        ScheduleRegionSyncAfterLayout();
     }
 }
 
@@ -4409,6 +6039,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
         if (!g_taskbarViewDllLoaded.exchange(true)) {
             if (HookTaskbarViewDllSymbols(module)) {
                 Wh_ApplyHookOperations();
+                ScheduleTaskbarLayoutCalibration();
             }
         }
     }
@@ -4417,6 +6048,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
         if (!g_systemTrayDllLoaded.exchange(true)) {
             if (HookSystemTrayDllSymbols(module)) {
                 Wh_ApplyHookOperations();
+                ScheduleTaskbarLayoutCalibration();
             }
         }
     }
@@ -4486,8 +6118,6 @@ void KickTaskbarRelayout() {
                             0, SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, nullptr);
     });
 }
-
-using RunFromWindowThreadProc_t = void (*)(PVOID);
 
 bool RunFromWindowThread(HWND hWnd,
                          RunFromWindowThreadProc_t proc,
@@ -4579,7 +6209,6 @@ void WINAPI PositionContextMenuPopup_Hook(void const* popup,
         if (scale <= 0) {
             scale = 1.0;
         }
-
         HWND islandHwnd = FindIslandWindow(taskbarWnd);
         if (menuWidthDip <= 1.0 || menuHeightDip <= 1.0 || !islandHwnd) {
             return;
@@ -4845,6 +6474,11 @@ void Wh_ModSettingsChanged() {
     ForEachTaskbarWindow([](HWND hWnd) {
         RunFromWindowThread(hWnd, ReapplyOnCurrentThread, nullptr);
     });
+
+    const int areaHeightPx = g_settingTaskbarAreaHeight.load();
+    if (areaHeightPx > 0 && HasUndersizedTaskbarWindow(areaHeightPx)) {
+        ScheduleTaskbarLayoutCalibration();
+    }
 
     RepositionControlCenterWindows();
 }

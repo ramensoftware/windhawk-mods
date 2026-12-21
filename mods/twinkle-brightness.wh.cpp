@@ -2,12 +2,13 @@
 // @id              twinkle-brightness
 // @name            Twinkle Brightness
 // @description     Brightness sliders for every display in the system tray, with hotkeys, an on-screen indicator, time-based schedules, and idle dimming
-// @version         1.1.0
+// @description:tr-TR Sistem tepsisinde her ekran için parlaklık sürgüleri; kısayol tuşları, ekran göstergesi, zamanlama ve boşta karartma
+// @version         1.3.1
 // @author          isousluer
 // @github          https://github.com/isousluer
 // @homepage        https://github.com/isousluer/twinkle-brightness
 // @include         windhawk.exe
-// @compilerOptions -ldxva2 -lgdiplus -ldwmapi -lshcore -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -lwbemuuid -ladvapi32
+// @compilerOptions -ldxva2 -lgdiplus -ldwmapi -lshcore -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -lwbemuuid -ladvapi32 -lcomctl32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -29,7 +30,9 @@ re-imagined as a lightweight Windhawk mod with no Electron runtime.
 
 - **Tray panel:** click the sun icon in the notification area to get a
   brightness slider for every display. The panel follows the Windows
-  light/dark theme and accent color.
+  light/dark theme and accent color. Double-click a level (or press F2) to
+  type an exact value. The sun's rays in the tray icon light up with the
+  brightness level, like a gauge.
 - **Link displays:** the chain button in the panel links the displays. While
   linked, one slider controls all displays and the hotkeys change all of them.
   Linked displays are always set to the same level: the first change brings
@@ -38,18 +41,30 @@ re-imagined as a lightweight Windhawk mod with no Electron runtime.
   display has its own slider and the hotkeys change the display with the
   active window.
 - **Hotkeys:** bind any key combination to increase, decrease or set the
-  brightness, turn the displays off, or open the panel. A hotkey can also
-  target a specific display.
+  brightness, cycle through a list of levels, turn the displays off, or open
+  the panel. A hotkey can also target a specific display, for example to turn
+  only that monitor off and on again.
 - **On-screen indicator:** a small overlay shows the new level when you use a
-  hotkey, with one row per display when they are at different levels.
+  hotkey, with one row per display when they are at different levels. It can
+  be placed at the bottom or the top of the screen, in the center or a corner.
 - **Schedule:** change the brightness automatically at given times of the day,
   with a smooth transition.
 - **Idle dimming:** dim the displays after a period of inactivity and restore
   them as soon as you touch the mouse or keyboard.
 - **Per-display options:** custom names, hiding displays, and min/max
   brightness to normalize displays that are brighter or darker than others.
-- **Tray menu:** refresh displays, turn displays off, pause automatic
-  brightness, and copy display names/IDs for use in the settings.
+- **Scroll over the tray icon (optional):** change the brightness with the
+  mouse wheel without opening the panel. Off by default, because it needs a
+  system-wide mouse hook; turn it on by setting a step in the settings.
+- **Tray menu:** refresh displays, turn all displays or a single monitor off,
+  pause automatic brightness, and copy display names/IDs for use in the
+  settings. A monitor turned off on its own is turned on again when the mod
+  exits or Windows turns the displays on.
+- **Changes from elsewhere:** levels changed with the laptop's brightness keys
+  or the Windows slider show up right away. Monitors don't report changes made
+  with their own buttons, so their levels are read again before a hotkey step.
+- **Languages:** English and Turkish, following the Windows display
+  language.
 
 ## How it works
 
@@ -85,7 +100,9 @@ link button).
   direct HDMI/DisplayPort/USB-C cable instead of a dock or adapter, then choose
   **Refresh displays** in the tray menu.
 - **A monitor stops responding after sleep:** choose **Refresh displays**, or
-  turn the monitor off and on with its power button.
+  turn the monitor off and on with its power button. Monitors that don't
+  answer at first are detected again automatically, up to three times in the
+  first minute.
 - **A hotkey does nothing:** another program may already use that combination.
   Check the Windhawk log for "RegisterHotKey failed". The default
   `Ctrl+Alt+Up`/`Ctrl+Alt+Down` are also used by Visual Studio Code (add a
@@ -102,87 +119,171 @@ This mod is not affiliated with Twinkle Tray or its author.
 /*
 - theme: auto
   $name: Panel theme
+  $name:tr-TR: Panel teması
   $options:
   - auto: Follow Windows
   - dark: Dark
   - light: Light
+  $options:tr-TR:
+  - auto: Windows'u izle
+  - dark: Koyu
+  - light: Açık
 - showOsd: true
   $name: Show the on-screen indicator
+  $name:tr-TR: Ekran göstergesini göster
   $description: Shows the new brightness level when you use a hotkey
+  $description:tr-TR: Bir kısayol kullandığınızda yeni parlaklık seviyesini gösterir
+- osdPosition: bottomCenter
+  $name: Position of the on-screen indicator
+  $name:tr-TR: Ekran göstergesinin konumu
+  $options:
+  - bottomCenter: Bottom center
+  - topCenter: Top center
+  - topLeft: Top left
+  - topRight: Top right
+  - bottomLeft: Bottom left
+  - bottomRight: Bottom right
+  $options:tr-TR:
+  - bottomCenter: Alt orta
+  - topCenter: Üst orta
+  - topLeft: Sol üst
+  - topRight: Sağ üst
+  - bottomLeft: Sol alt
+  - bottomRight: Sağ alt
+- trayIconLevel: true
+  $name: Show the brightness level in the tray icon
+  $name:tr-TR: Tepsi simgesinde parlaklık seviyesini göster
+  $description: The sun's rays light up with the brightness level, like a gauge
+  $description:tr-TR: Güneşin ışınları, bir gösterge gibi parlaklık seviyesine göre yanar
+- trayScrollStep: 0
+  $name: Brightness step when scrolling over the tray icon (%)
+  $name:tr-TR: Tepsi simgesinin üzerinde kaydırınca parlaklık adımı (%)
+  $description: Scroll the mouse wheel over the sun icon to change the brightness, for example 2% per notch. 0 (the default) turns this off. When it's on, the mod watches the mouse wheel system-wide with a low-level mouse hook.
+  $description:tr-TR: Parlaklığı değiştirmek için fare tekerleğini güneş simgesinin üzerinde kaydırın, örneğin her tıkta %2. 0 (varsayılan) bunu kapatır. Açıkken mod, fare tekerleğini sistem genelinde düşük seviyeli bir fare kancasıyla izler.
 - hotkeys:
   - - keys: Ctrl+Alt+Up
       $name: Key combination
+      $name:tr-TR: Tuş kombinasyonu
       $description: For example Ctrl+Alt+Up, Win+Shift+PageDown or Ctrl+Alt+F1. Leave empty to disable this entry.
+      $description:tr-TR: Örneğin Ctrl+Alt+Up, Win+Shift+PageDown veya Ctrl+Alt+F1. Bu girdiyi devre dışı bırakmak için boş bırakın.
     - action: increase
       $name: Action
+      $name:tr-TR: Eylem
       $options:
       - increase: Increase brightness
       - decrease: Decrease brightness
       - set: Set brightness
+      - cycle: Cycle through levels
       - turnOff: Turn off displays
       - panel: Open the brightness panel
+      $options:tr-TR:
+      - increase: Parlaklığı artır
+      - decrease: Parlaklığı azalt
+      - set: Parlaklığı ayarla
+      - cycle: Seviyeler arasında geçiş yap
+      - turnOff: Ekranları kapat
+      - panel: Parlaklık panelini aç
     - value: 10
       $name: Amount (%)
+      $name:tr-TR: Miktar (%)
       $description: Step for increase/decrease, or the level for "Set brightness"
+      $description:tr-TR: Artırma/azaltma adımı ya da "Parlaklığı ayarla" için seviye
+    - levels: ""
+      $name: Levels (%)
+      $name:tr-TR: Seviyeler (%)
+      $description: 'For "Cycle through levels": comma-separated levels, for example 20, 50, 100. Each press goes to the next level, and after the last one back to the first.'
+      $description:tr-TR: '"Seviyeler arasında geçiş yap" için virgülle ayrılmış seviyeler, örneğin 20, 50, 100. Her basışta sonraki seviyeye geçer, sonuncudan sonra ilkine döner.'
     - display: ""
       $name: Display
-      $description: Part of the display's name or ID. Leave empty to follow the panel's link button, which changes all displays when it's on and the display with the active window when it's off.
+      $name:tr-TR: Ekran
+      $description: Part of the display's name or ID. Leave empty to follow the panel's link button, which changes all displays when it's on and the display with the active window when it's off. With "Turn off displays", only this monitor is turned off, and the next press turns it on again (DDC/CI monitors only).
+      $description:tr-TR: Ekranın adının veya kimliğinin bir kısmı. Boş bırakırsanız paneldeki bağlantı düğmesine uyar. Düğme açıkken tüm ekranlar, kapalıyken etkin pencerenin bulunduğu ekran değişir. "Ekranları kapat" ile yalnızca bu monitör kapanır, bir sonraki basış onu yeniden açar (yalnızca DDC/CI monitörler).
   - - keys: Ctrl+Alt+Down
     - action: decrease
     - value: 10
+    - levels: ""
     - display: ""
   $name: Hotkeys
+  $name:tr-TR: Kısayol tuşları
 - schedule:
   - - time: ""
       $name: Time
+      $name:tr-TR: Saat
       $description: 24-hour time, for example 07:30 or 21:00. Leave empty to disable this entry.
+      $description:tr-TR: 24 saat biçiminde, örneğin 07:30 veya 21:00. Bu girdiyi devre dışı bırakmak için boş bırakın.
     - brightness: 50
       $name: Brightness (%)
+      $name:tr-TR: Parlaklık (%)
     - display: ""
       $name: Display
+      $name:tr-TR: Ekran
       $description: Part of the display's name or ID. Leave empty for all displays.
+      $description:tr-TR: Ekranın adının veya kimliğinin bir kısmı. Tüm ekranlar için boş bırakın.
   $name: Brightness schedule
+  $name:tr-TR: Parlaklık zamanlaması
   $description: Changes the brightness automatically at the given times of the day
+  $description:tr-TR: Parlaklığı günün belirtilen saatlerinde otomatik olarak değiştirir
 - scheduleOptions:
   - transitionSeconds: 30
     $name: Transition duration (seconds)
+    $name:tr-TR: Geçiş süresi (saniye)
     $description: How long the change to a scheduled level takes. 0 changes it instantly.
+    $description:tr-TR: Zamanlanmış seviyeye geçişin ne kadar süreceği. 0 hemen değiştirir.
   - applyOnStartup: true
     $name: Apply the latest entry on startup and after sleep
+    $name:tr-TR: Başlangıçta ve uykudan sonra en son girdiyi uygula
   $name: Schedule options
+  $name:tr-TR: Zamanlama seçenekleri
 - idle:
   - enabled: false
     $name: Dim the displays when idle
+    $name:tr-TR: Boşta kalınca ekranları karart
   - minutes: 5
     $name: Idle time (minutes)
+    $name:tr-TR: Boşta kalma süresi (dakika)
   - brightness: 10
     $name: Dimmed brightness (%)
+    $name:tr-TR: Karartılmış parlaklık (%)
     $description: Displays that are already darker than this are left alone
+    $description:tr-TR: Zaten bundan daha karanlık olan ekranlara dokunulmaz
   - ignoreFullscreen: true
     $name: Don't dim while a full-screen app is running
+    $name:tr-TR: Tam ekran bir uygulama çalışırken karartma
     $description: For example while watching a video or giving a presentation
+    $description:tr-TR: Örneğin video izlerken veya sunum yaparken
   $name: Idle dimming
+  $name:tr-TR: Boşta karartma
 - displays:
   - - match: ""
       $name: Display name or ID
+      $name:tr-TR: Ekran adı veya kimliği
       $description: Part of the display's name or ID. Use "Copy display info" in the tray menu to find it.
+      $description:tr-TR: Ekranın adının veya kimliğinin bir kısmı. Bulmak için tepsi menüsündeki "Ekran bilgilerini kopyala" seçeneğini kullanın.
     - name: ""
       $name: Custom name
+      $name:tr-TR: Özel ad
     - minBrightness: 0
       $name: Minimum brightness (%)
+      $name:tr-TR: En düşük parlaklık (%)
       $description: Hardware level used when the slider is at 0%. Use with the maximum to normalize displays.
+      $description:tr-TR: Sürgü %0'dayken kullanılan donanım seviyesi. Ekranları birbirine eşitlemek için en yüksek değerle birlikte kullanın.
     - maxBrightness: 100
       $name: Maximum brightness (%)
+      $name:tr-TR: En yüksek parlaklık (%)
       $description: Hardware level used when the slider is at 100%
+      $description:tr-TR: Sürgü %100'deyken kullanılan donanım seviyesi
     - hide: false
       $name: Hide this display
+      $name:tr-TR: Bu ekranı gizle
   $name: Per-display options
+  $name:tr-TR: Ekran başına seçenekler
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <windowsx.h>
 
+#include <commctrl.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
 #include <lowlevelmonitorconfigurationapi.h>
@@ -201,16 +302,22 @@ This mod is not affiliated with Twinkle Tray or its author.
 #include <cwctype>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 ////////////////////////////////////////////////////////////////////////////////
 // Constants
 
 constexpr UINT WM_APP_TRAY = WM_APP + 1;
-constexpr UINT WM_APP_SNAPSHOT = WM_APP + 2;  // wParam: 1 = full enumeration
+// wParam: a SnapshotKind.
+constexpr UINT WM_APP_SNAPSHOT = WM_APP + 2;
 constexpr UINT WM_APP_SETTINGS = WM_APP + 3;
 constexpr UINT WM_APP_SHUTDOWN = WM_APP + 4;
+constexpr UINT WM_APP_END_EDIT = WM_APP + 6;  // Panel; wParam: 1 = apply
+// The mouse wheel turned somewhere. wParam: the delta; lParam: the point.
+constexpr UINT WM_APP_WHEEL = WM_APP + 7;
 
 constexpr UINT_PTR TIMER_REENUM = 1;
 constexpr UINT_PTR TIMER_SCHEDULE = 2;
@@ -218,11 +325,17 @@ constexpr UINT_PTR TIMER_IDLE = 3;
 constexpr UINT_PTR TIMER_FADE = 4;
 constexpr UINT_PTR TIMER_TOOLTIP = 5;
 constexpr UINT_PTR TIMER_MONITOR_OFF = 7;
+constexpr UINT_PTR TIMER_AUTO_REENUM = 8;
+constexpr UINT_PTR TIMER_HOTKEY_WAIT = 9;
+constexpr UINT_PTR TIMER_TRAY_RETRY = 10;
 
 constexpr UINT_PTR TIMER_OSD_HIDE = 1;
 constexpr UINT_PTR TIMER_OSD_FADE = 2;
 
-constexpr UINT TRAY_ICON_ID = 1;
+// The icon is added from windhawk.exe, like Windhawk's own tray icon, which
+// uses ID 1. Windows tells the two apart by the GUID; this ID only matters if
+// the icon has to be added without it.
+constexpr UINT TRAY_ICON_ID = 0x5442;
 // {7A3C9E52-4B1D-4F8A-9C6E-2D5B8F1A0E37}
 constexpr GUID TRAY_ICON_GUID = {
     0x7a3c9e52,
@@ -235,10 +348,111 @@ enum MenuId : UINT {
     MENU_TURN_OFF,
     MENU_PAUSE,
     MENU_COPY_INFO,
+    MENU_DISPLAY_POWER = 100,  // + the index of the display
 };
 
-enum class HotkeyAction { Increase, Decrease, Set, TurnOff, Panel };
+enum class HotkeyAction { Increase, Decrease, Set, Cycle, TurnOff, Panel };
 enum class ThemeMode { Auto, Dark, Light };
+enum class SnapshotKind {
+    WmiLevels,   // Laptop screens read again after a brightness event
+    AllLevels,   // All displays read again
+    Enumerated,  // Displays detected again
+    Probed,      // Monitors that didn't answer were tried again, in vain
+    ProbeFound,  // A monitor that didn't answer answered now (not a full read)
+    Power,       // Monitors were turned off or on
+};
+
+enum class OsdPosition {
+    BottomCenter,
+    TopCenter,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight
+};
+
+////////////////////////////////////////////////////////////////////////////////
+// Localization. English is the default; Turkish is used when it's the Windows
+// display language. Settings are localized in the settings block above.
+
+enum class Str {
+    AllDisplays,
+    NoDisplays,
+    NotAvailable,
+    NotAvailableSuffix,
+    Brightness,
+    Paused,
+    PausedTip,
+    DisplaysCount,  // "%d displays"
+    RefreshDisplays,
+    TurnOffDisplays,
+    PauseAutomatic,
+    CopyDisplayInfo,
+    LinkDisplays,
+    UnlinkDisplays,
+    BuiltInDisplay,
+    Display,
+    NotSupported,
+    TurnOffDisplay,
+    Count
+};
+
+const PCWSTR kStringsEn[] = {
+    L"All displays",
+    L"No displays found",
+    L"Brightness control is not available",
+    L" - not available",
+    L"Brightness",
+    L"Automatic brightness paused",
+    L"(automatic brightness paused)",
+    L"%d displays",
+    L"Refresh displays",
+    L"Turn off displays",
+    L"Pause automatic brightness",
+    L"Copy display info",
+    L"Link displays",
+    L"Unlink displays",
+    L"Built-in display",
+    L"Display",
+    L"not supported",
+    L"Turn off a display",
+};
+
+const PCWSTR kStringsTr[] = {
+    L"Tüm ekranlar",
+    L"Ekran bulunamadı",
+    L"Parlaklık denetimi kullanılamıyor",
+    L" - kullanılamıyor",
+    L"Parlaklık",
+    L"Otomatik parlaklık duraklatıldı",
+    L"(otomatik parlaklık duraklatıldı)",
+    L"%d ekran",
+    L"Ekranları yenile",
+    L"Ekranları kapat",
+    L"Otomatik parlaklığı duraklat",
+    L"Ekran bilgilerini kopyala",
+    L"Ekranları bağla",
+    L"Ekranların bağlantısını kes",
+    L"Dahili ekran",
+    L"Ekran",
+    L"desteklenmiyor",
+    L"Bir ekranı kapat",
+};
+
+static_assert(ARRAYSIZE(kStringsEn) == (size_t)Str::Count);
+static_assert(ARRAYSIZE(kStringsTr) == (size_t)Str::Count);
+
+const PCWSTR* g_strings = kStringsEn;
+
+void InitLanguage() {
+    g_strings = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_TURKISH
+                    ? kStringsTr
+                    : kStringsEn;
+}
+
+PCWSTR Tr(Str id) {
+    return g_strings[(int)id];
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Settings
@@ -248,6 +462,7 @@ struct HotkeyConfig {
     UINT vk = 0;
     HotkeyAction action = HotkeyAction::Increase;
     int value = 10;
+    std::vector<int> levels;  // For Cycle
     std::wstring display;
     std::wstring text;
 };
@@ -269,6 +484,9 @@ struct DisplayConfig {
 struct Settings {
     ThemeMode theme = ThemeMode::Auto;
     bool showOsd = true;
+    OsdPosition osdPosition = OsdPosition::BottomCenter;
+    bool trayIconLevel = true;
+    int trayScrollStep = 0;  // 0 = off (the default)
     std::vector<HotkeyConfig> hotkeys;
     std::vector<ScheduleEntry> schedule;
     int transitionSeconds = 30;
@@ -423,6 +641,63 @@ bool ParseHotkey(const std::wstring& text, UINT* modifiers, UINT* vk) {
     return *vk != 0;
 }
 
+// A list of levels such as "20, 50, 100". Commas, semicolons and spaces
+// separate the entries, and a trailing "%" is allowed. Invalid entries are
+// skipped, levels are clamped to 0-100, and repeats next to each other are
+// merged.
+std::vector<int> ParseLevelList(const std::wstring& text) {
+    std::vector<int> levels;
+    size_t i = 0;
+    while (i < text.size()) {
+        size_t end = text.find_first_of(L",; \t", i);
+        if (end == std::wstring::npos) {
+            end = text.size();
+        }
+        std::wstring token = text.substr(i, end - i);
+        i = end + 1;
+        if (!token.empty() && token.back() == L'%') {
+            token.pop_back();
+        }
+        if (token.empty()) {
+            continue;
+        }
+        WCHAR* rest = nullptr;
+        long value = wcstol(token.c_str(), &rest, 10);
+        if (rest == token.c_str() || *rest != L'\0') {
+            continue;
+        }
+        levels.push_back((int)std::clamp(value, 0L, 100L));
+    }
+    // Repeated neighbors (also after clamping, like "100, 120") would make
+    // the cycle stop at that level.
+    levels.erase(std::unique(levels.begin(), levels.end()), levels.end());
+    if (levels.size() > 1 && levels.back() == levels.front()) {
+        levels.pop_back();
+    }
+    return levels;
+}
+
+// The level that a cycle hotkey goes to from the current level (-1 when it
+// isn't known): the entry after the current level when it's in the list,
+// otherwise the first entry above it, wrapping to the first entry. Returns
+// -1 for an empty list.
+int NextCycleLevel(const std::vector<int>& levels, int current) {
+    if (levels.empty()) {
+        return -1;
+    }
+    for (size_t i = 0; i < levels.size(); i++) {
+        if (levels[i] == current) {
+            return levels[(i + 1) % levels.size()];
+        }
+    }
+    for (int level : levels) {
+        if (level > current) {
+            return level;
+        }
+    }
+    return levels[0];
+}
+
 int ParseTime(const std::wstring& text) {
     int h = -1, m = -1;
     if (swscanf_s(text.c_str(), L"%d:%d", &h, &m) != 2) {
@@ -442,6 +717,15 @@ void LoadSettings() {
               : theme == L"light" ? ThemeMode::Light
                                   : ThemeMode::Auto;
     s.showOsd = GetIntSetting(L"showOsd") != 0;
+    std::wstring osdPosition = GetStringSetting(L"osdPosition");
+    s.osdPosition = osdPosition == L"topCenter"     ? OsdPosition::TopCenter
+                    : osdPosition == L"topLeft"     ? OsdPosition::TopLeft
+                    : osdPosition == L"topRight"    ? OsdPosition::TopRight
+                    : osdPosition == L"bottomLeft"  ? OsdPosition::BottomLeft
+                    : osdPosition == L"bottomRight" ? OsdPosition::BottomRight
+                                                    : OsdPosition::BottomCenter;
+    s.trayIconLevel = GetIntSetting(L"trayIconLevel") != 0;
+    s.trayScrollStep = ClampPercent(GetIntSetting(L"trayScrollStep"));
 
     for (int i = 0; i < 32; i++) {
         std::wstring keys = GetStringSetting(IndexedName(L"hotkeys", i, L"keys"));
@@ -458,10 +742,13 @@ void LoadSettings() {
             GetStringSetting(IndexedName(L"hotkeys", i, L"action"));
         hk.action = action == L"decrease" ? HotkeyAction::Decrease
                     : action == L"set"     ? HotkeyAction::Set
+                    : action == L"cycle"   ? HotkeyAction::Cycle
                     : action == L"turnOff" ? HotkeyAction::TurnOff
                     : action == L"panel"   ? HotkeyAction::Panel
                                            : HotkeyAction::Increase;
         hk.value = GetIntSetting(IndexedName(L"hotkeys", i, L"value"));
+        hk.levels = ParseLevelList(
+            GetStringSetting(IndexedName(L"hotkeys", i, L"levels")));
         hk.display = GetStringSetting(IndexedName(L"hotkeys", i, L"display"));
         s.hotkeys.push_back(std::move(hk));
     }
@@ -533,6 +820,13 @@ struct DisplayInfo {
     bool internal = false;
     Method method = Method::None;
     int raw = -1;  // Hardware brightness 0-100, -1 if unknown
+    // An external display that couldn't be controlled. Some monitors miss
+    // requests after a while without traffic, and right after startup Windows
+    // may not have a DDC/CI handle for them yet, so the UI detects again later.
+    bool ddcFailed = false;
+    // A DDC/CI monitor turned off with the power mode command. Windows still
+    // sees it as on. Its brightness isn't read or written meanwhile.
+    bool off = false;
 };
 
 std::atomic<HWND> g_hwndMain;
@@ -548,6 +842,7 @@ struct HwDisplay {
     DisplayInfo info;
     HANDLE physical = nullptr;
     DWORD vcpMax = 100;
+    bool rawPending = false;  // info.raw is written when it's turned on
     std::wstring wmiNormalized;
     std::wstring wmiPath;
 };
@@ -556,28 +851,48 @@ std::mutex g_mutex;
 std::condition_variable g_cv;
 bool g_requestEnumerate = false;
 bool g_requestRefresh = false;
+bool g_requestRefreshWmi = false;
+bool g_requestProbe = false;
 bool g_requestStop = false;
 bool g_busy = false;
 std::condition_variable g_idleCv;
 std::map<std::wstring, int> g_pendingSet;
+std::map<std::wstring, bool> g_pendingPower;  // DDC/CI monitors: on or off
+bool g_forgetPowerOff = false;  // After sleep: the monitors are on again
+// Power requests, counted so that the UI can tell whether a snapshot
+// already includes the latest one.
+unsigned g_powerRequestSeq = 0;
+unsigned g_snapshotPowerSeq = 0;
 std::vector<DisplayInfo> g_snapshot;
 
 // Worker thread only.
 std::vector<HwDisplay> g_displays;
+unsigned g_powerTakenSeq = 0;
 IWbemServices* g_wmi = nullptr;
 
 constexpr BYTE VCP_BRIGHTNESS = 0x10;
+// Power mode: 1 = on, 4 = off (DPM). 4 rather than 5 ("power off"), because
+// most monitors still answer DDC/CI in that state and can be turned on again.
+constexpr BYTE VCP_POWER_MODE = 0xD6;
 
-bool DdcGet(HANDLE handle, DWORD* current, DWORD* maximum) {
-    for (int attempt = 0; attempt < 3; attempt++) {
+// Some monitors miss or garble the first requests after a while without
+// DDC/CI traffic, so a read is retried with growing delays.
+bool DdcGet(HANDLE handle, DWORD* current, DWORD* maximum, int attempts = 3) {
+    static const DWORD delays[] = {40, 80, 150, 250, 400};
+    DWORD error = 0;
+    for (int attempt = 0; attempt < attempts; attempt++) {
         MC_VCP_CODE_TYPE type;
         if (GetVCPFeatureAndVCPFeatureReply(handle, VCP_BRIGHTNESS, &type,
                                             current, maximum) &&
             *maximum > 0) {
             return true;
         }
-        Sleep(40);
+        error = GetLastError();
+        if (attempt + 1 < attempts) {
+            Sleep(delays[std::min(attempt, (int)ARRAYSIZE(delays) - 1)]);
+        }
     }
+    Wh_Log(L"DDC/CI brightness read failed (error 0x%08X)", error);
     return false;
 }
 
@@ -838,6 +1153,13 @@ void DestroyDisplays() {
 }
 
 void Enumerate() {
+    // Monitors that are off may not answer, so they keep their state.
+    std::map<std::wstring, HwDisplay> offBefore;
+    for (const auto& d : g_displays) {
+        if (d.info.off) {
+            offBefore[d.info.key] = d;
+        }
+    }
     DestroyDisplays();
 
     if (!g_wmi) {
@@ -891,8 +1213,13 @@ void Enumerate() {
             physical.resize(physicalCount);
             if (!GetPhysicalMonitorsFromHMONITOR(monitor, physicalCount,
                                                  physical.data())) {
+                Wh_Log(L"No DDC/CI handles for %s (error 0x%08X)", mi.szDevice,
+                       GetLastError());
                 physical.clear();
             }
+        } else {
+            Wh_Log(L"No physical monitors for %s (error 0x%08X)", mi.szDevice,
+                   GetLastError());
         }
 
         size_t count = std::max<size_t>(
@@ -923,7 +1250,7 @@ void Enumerate() {
             }
             if (d.info.name.empty()) {
                 d.info.name =
-                    d.info.internal ? L"Built-in display" : L"Display";
+                    Tr(d.info.internal ? Str::BuiltInDisplay : Str::Display);
             }
             d.info.key = d.info.id + L"|" + std::to_wstring(i);
 
@@ -955,17 +1282,26 @@ void Enumerate() {
                 d.info.raw = it != wmiBrightness.end() ? it->second : -1;
             };
 
+            auto off = offBefore.find(d.info.key);
             if (wmiIndex >= 0 && d.info.internal) {
                 useWmi();
+            } else if (off != offBefore.end() && d.physical) {
+                d.info.method = Method::Ddc;
+                d.info.off = true;
+                d.info.raw = off->second.info.raw;
+                d.vcpMax = off->second.vcpMax;
+                d.rawPending = off->second.rawPending;
             } else {
                 DWORD current, maximum;
-                if (d.physical && DdcGet(d.physical, &current, &maximum)) {
+                if (d.physical && DdcGet(d.physical, &current, &maximum, 5)) {
                     d.info.method = Method::Ddc;
                     d.vcpMax = maximum;
                     d.info.raw = ClampPercent(
                         (int)std::lround(current * 100.0 / maximum));
                 } else if (wmiIndex >= 0) {
                     useWmi();
+                } else if (!d.info.internal) {
+                    d.info.ddcFailed = true;
                 }
             }
 
@@ -990,11 +1326,11 @@ void Enumerate() {
     }
 }
 
-void Refresh() {
+void Refresh(bool wmiOnly) {
     std::map<std::wstring, int> wmiBrightness;
     bool wmiRead = false;
     for (auto& d : g_displays) {
-        if (d.info.method == Method::Ddc) {
+        if (d.info.method == Method::Ddc && !wmiOnly && !d.info.off) {
             DWORD current, maximum;
             if (DdcGet(d.physical, &current, &maximum)) {
                 d.vcpMax = maximum;
@@ -1014,13 +1350,30 @@ void Refresh() {
     }
 }
 
+// When the mod last set a laptop screen's level; see BrightnessEventThread.
+std::atomic<DWORD> g_lastWmiSetTick;
+// When the worker reads the laptop levels again after its own writes, 0 if
+// not needed. Worker thread only.
+DWORD g_wmiRecheckAt;
+
 bool Apply(HwDisplay& d, int raw) {
     bool ok = false;
     if (d.info.method == Method::Ddc) {
         ok = DdcSet(d.physical,
                     (DWORD)std::lround(raw * (double)d.vcpMax / 100.0));
     } else if (d.info.method == Method::Wmi) {
+        // The event for this write can arrive before WmiSet returns.
+        g_lastWmiSetTick = GetTickCount();
         ok = WmiSet(d.wmiPath, raw);
+        g_lastWmiSetTick = GetTickCount();
+        // Events are skipped right after the mod's own writes, and the UI
+        // ignores hardware levels for 2 seconds after a change, so read
+        // the levels once more after that: a brightness key pressed
+        // meanwhile isn't lost.
+        g_wmiRecheckAt = GetTickCount() + 2500;
+        if (!g_wmiRecheckAt) {
+            g_wmiRecheckAt = 1;
+        }
     }
     if (ok) {
         d.info.raw = raw;
@@ -1038,7 +1391,12 @@ std::map<std::wstring, int> ApplyAll(const std::map<std::wstring, int>& sets) {
     for (const auto& [key, raw] : sets) {
         for (auto& d : g_displays) {
             if (d.info.key == key) {
-                if (!Apply(d, raw)) {
+                if (d.info.off) {
+                    // Some monitors wake up on a write: keep the level for
+                    // when it's turned on.
+                    d.info.raw = raw;
+                    d.rawPending = true;
+                } else if (!Apply(d, raw)) {
                     failed[key] = raw;
                 }
                 break;
@@ -1048,7 +1406,42 @@ std::map<std::wstring, int> ApplyAll(const std::map<std::wstring, int>& sets) {
     return failed;
 }
 
-void Publish(bool enumerated) {
+// A monitor that is off may not answer brightness reads, for example after
+// a restart of the mod, so any monitor with a DDC/CI handle can be turned on.
+void ApplyPower(const std::map<std::wstring, bool>& requests) {
+    for (const auto& [key, on] : requests) {
+        for (auto& d : g_displays) {
+            if (d.info.key != key || !d.physical ||
+                (!on && d.info.method != Method::Ddc)) {
+                continue;
+            }
+            bool ok = false;
+            for (int attempt = 0; attempt < 2 && !ok; attempt++) {
+                ok = SetVCPFeature(d.physical, VCP_POWER_MODE, on ? 1 : 4);
+                if (!ok) {
+                    Sleep(50);
+                }
+            }
+            if (!ok) {
+                // The UI shows the state the monitor is still in.
+                Wh_Log(L"Turning %s %s failed (error 0x%08X)",
+                       d.info.name.c_str(), on ? L"on" : L"off",
+                       GetLastError());
+                break;
+            }
+            d.info.off = !on;
+            if (on && d.rawPending) {
+                d.rawPending = false;
+                if (d.info.method == Method::Ddc) {
+                    Apply(d, d.info.raw);
+                }
+            }
+            break;
+        }
+    }
+}
+
+void Publish(SnapshotKind kind) {
     std::vector<DisplayInfo> infos;
     for (const auto& d : g_displays) {
         infos.push_back(d.info);
@@ -1056,33 +1449,176 @@ void Publish(bool enumerated) {
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_snapshot = std::move(infos);
+        g_snapshotPowerSeq = g_powerTakenSeq;
     }
     if (HWND hwnd = g_hwndMain) {
-        PostMessage(hwnd, WM_APP_SNAPSHOT, enumerated ? 1 : 0, 0);
+        PostMessage(hwnd, WM_APP_SNAPSHOT, (WPARAM)kind, 0);
     }
+}
+
+// Laptop and tablet screens: Windows reports brightness changes made with the
+// brightness keys or its own slider through WmiMonitorBrightnessEvent. This
+// thread waits for those events and asks the worker to read the levels again.
+std::atomic<bool> g_eventStop;
+HANDLE g_eventThread;
+
+DWORD WINAPI BrightnessEventThread(LPVOID) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWbemServices* services = WmiConnect();
+    IEnumWbemClassObject* events = nullptr;
+    if (services) {
+        BSTR language = SysAllocString(L"WQL");
+        BSTR query = SysAllocString(L"SELECT * FROM WmiMonitorBrightnessEvent");
+        if (FAILED(services->ExecNotificationQuery(
+                language, query,
+                WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr,
+                &events))) {
+            Wh_Log(L"Subscribing to brightness events failed");
+            events = nullptr;
+        }
+        SysFreeString(language);
+        SysFreeString(query);
+    }
+    // Next() returns after a timeout too, so that a stop request is noticed.
+    while (events && !g_eventStop) {
+        IWbemClassObject* object = nullptr;
+        ULONG returned = 0;
+        HRESULT hr = events->Next(2500, 1, &object, &returned);
+        if (hr == WBEM_S_TIMEDOUT) {
+            continue;
+        }
+        if (hr != WBEM_S_NO_ERROR || !returned || !object) {
+            break;
+        }
+        object->Release();
+        // The mod's own writes raise events too: skip those.
+        if (GetTickCount() - g_lastWmiSetTick < 1000) {
+            continue;
+        }
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_requestRefreshWmi = true;
+        g_cv.notify_one();
+    }
+    if (events) {
+        events->Release();
+    }
+    if (services) {
+        services->Release();
+    }
+    CoUninitialize();
+    return 0;
+}
+
+void StartBrightnessEvents() {
+    bool anyWmi = std::any_of(g_displays.begin(), g_displays.end(),
+                              [](const HwDisplay& d) {
+                                  return d.info.method == Method::Wmi;
+                              });
+    if (g_eventThread &&
+        WaitForSingleObject(g_eventThread, 0) == WAIT_OBJECT_0) {
+        CloseHandle(g_eventThread);
+        g_eventThread = nullptr;
+    }
+    if (anyWmi && !g_eventThread) {
+        g_eventStop = false;
+        g_eventThread =
+            CreateThread(nullptr, 0, BrightnessEventThread, nullptr, 0, nullptr);
+    }
+}
+
+void StopBrightnessEvents() {
+    if (g_eventThread) {
+        g_eventStop = true;
+        WaitForSingleObject(g_eventThread, 4000);
+        CloseHandle(g_eventThread);
+        g_eventThread = nullptr;
+    }
+}
+
+// Tries the external monitors that couldn't be controlled again, without
+// detecting all displays again. Returns false if a full detection is needed
+// instead, because a monitor had no DDC/CI handle.
+bool Probe(bool* changed) {
+    *changed = false;
+    for (auto& d : g_displays) {
+        if (d.info.ddcFailed && !d.physical) {
+            return false;
+        }
+    }
+    for (auto& d : g_displays) {
+        if (!d.info.ddcFailed) {
+            continue;
+        }
+        DWORD current, maximum;
+        if (DdcGet(d.physical, &current, &maximum, 3)) {
+            d.info.method = Method::Ddc;
+            d.info.ddcFailed = false;
+            d.vcpMax = maximum;
+            d.info.raw =
+                ClampPercent((int)std::lround(current * 100.0 / maximum));
+            Wh_Log(L"Display answered: %s", d.info.name.c_str());
+            *changed = true;
+        }
+    }
+    return true;
 }
 
 DWORD WINAPI WorkerThread(LPVOID) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     while (true) {
-        bool enumerate, refresh, stop;
+        bool enumerate, refresh, refreshWmi, probe, stop;
         std::map<std::wstring, int> sets;
+        std::map<std::wstring, bool> power;
+        bool forgetPowerOff;
         {
             std::unique_lock<std::mutex> lock(g_mutex);
-            g_cv.wait(lock, [] {
+            auto ready = [] {
                 return g_requestEnumerate || g_requestRefresh ||
-                       g_requestStop || !g_pendingSet.empty();
-            });
+                       g_requestRefreshWmi || g_requestProbe ||
+                       g_requestStop || !g_pendingSet.empty() ||
+                       !g_pendingPower.empty() || g_forgetPowerOff;
+            };
+            while (!ready()) {
+                if (!g_wmiRecheckAt) {
+                    g_cv.wait(lock);
+                    continue;
+                }
+                int remaining = (int)(g_wmiRecheckAt - GetTickCount());
+                if (remaining <= 0) {
+                    g_wmiRecheckAt = 0;
+                    g_requestRefreshWmi = true;
+                    break;
+                }
+                g_cv.wait_for(lock, std::chrono::milliseconds(remaining));
+            }
             enumerate = g_requestEnumerate;
             refresh = g_requestRefresh;
+            refreshWmi = g_requestRefreshWmi;
+            probe = g_requestProbe;
             stop = g_requestStop;
             sets.swap(g_pendingSet);
+            power.swap(g_pendingPower);
+            forgetPowerOff = std::exchange(g_forgetPowerOff, false);
+            g_powerTakenSeq = g_powerRequestSeq;
             g_requestEnumerate = false;
             g_requestRefresh = false;
+            g_requestRefreshWmi = false;
+            g_requestProbe = false;
             g_busy = true;
         }
 
+        if (forgetPowerOff) {
+            for (auto& d : g_displays) {
+                d.info.off = false;
+                if (d.rawPending) {
+                    d.rawPending = false;
+                    sets.try_emplace(d.info.key, d.info.raw);
+                }
+            }
+        }
+        // Turned on first, so that a level set meanwhile is written.
+        ApplyPower(power);
         std::map<std::wstring, int> failed = ApplyAll(sets);
         // A failed write usually means stale handles (after sleep or a display
         // change), so enumerate again and retry. Rate-limited, so that a
@@ -1095,21 +1631,41 @@ DWORD WINAPI WorkerThread(LPVOID) {
             enumerate = true;
         }
 
+        bool probeChanged = false;
+        if (probe && !enumerate && !stop && !Probe(&probeChanged)) {
+            enumerate = true;
+        }
+
         if (enumerate) {
             Enumerate();
             ApplyAll(failed);
-            Publish(true);
-        } else if (refresh) {
-            Refresh();
-            Publish(false);
+            Publish(SnapshotKind::Enumerated);
+            if (!stop) {
+                StartBrightnessEvents();
+            }
+        } else if (probe) {
+            // A monitor that answered now has a slider: lay out the panel
+            // again. Otherwise only the next try is scheduled.
+            Publish(probeChanged ? SnapshotKind::ProbeFound
+                                 : SnapshotKind::Probed);
+        }
+        if (!enumerate && (refresh || refreshWmi)) {
+            Refresh(!refresh);
+            Publish(refresh ? SnapshotKind::AllLevels : SnapshotKind::WmiLevels);
+        } else if (!enumerate && !probe && (!power.empty() || forgetPowerOff)) {
+            Publish(SnapshotKind::Power);
         }
 
         if (stop) {
             std::map<std::wstring, int> rest;
+            std::map<std::wstring, bool> restPower;
             {
                 std::lock_guard<std::mutex> lock(g_mutex);
                 rest.swap(g_pendingSet);
+                restPower.swap(g_pendingPower);
             }
+            // Monitors turned on when the mod exits (see Shutdown).
+            ApplyPower(restPower);
             ApplyAll(rest);
             break;
         }
@@ -1121,6 +1677,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
         g_idleCv.notify_all();
     }
 
+    StopBrightnessEvents();
     DestroyDisplays();
     if (g_wmi) {
         g_wmi->Release();
@@ -1136,6 +1693,12 @@ void RequestEnumerate() {
     g_cv.notify_one();
 }
 
+void RequestProbe() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_requestProbe = true;
+    g_cv.notify_one();
+}
+
 void RequestRefresh() {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_requestRefresh = true;
@@ -1148,14 +1711,36 @@ void RequestSet(const std::wstring& key, int raw) {
     g_cv.notify_one();
 }
 
+void RequestPower(const std::wstring& key, bool on) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_pendingPower[key] = on;
+    g_powerRequestSeq++;
+    g_cv.notify_one();
+}
+
+// Forgets which monitors are off, for example after sleep, which turns them
+// on.
+void ForgetPowerOff() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_pendingPower.clear();
+    g_forgetPowerOff = true;
+    g_powerRequestSeq++;
+    g_cv.notify_one();
+}
+
 void RequestStop() {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_requestStop = true;
     g_cv.notify_one();
 }
 
-std::vector<DisplayInfo> TakeSnapshot() {
+// powerCurrent: whether the snapshot includes all power requests, so that
+// its power states can replace the UI's.
+std::vector<DisplayInfo> TakeSnapshot(bool* powerCurrent = nullptr) {
     std::lock_guard<std::mutex> lock(g_mutex);
+    if (powerCurrent) {
+        *powerCurrent = g_snapshotPowerSeq == g_powerRequestSeq;
+    }
     return g_snapshot;
 }
 
@@ -1164,8 +1749,9 @@ std::vector<DisplayInfo> TakeSnapshot() {
 bool WaitUntilIdle(DWORD timeoutMs) {
     std::unique_lock<std::mutex> lock(g_mutex);
     return g_idleCv.wait_for(lock, std::chrono::milliseconds(timeoutMs), [] {
-        return !g_busy && g_pendingSet.empty() && !g_requestEnumerate &&
-               !g_requestRefresh;
+        return !g_busy && g_pendingSet.empty() && g_pendingPower.empty() &&
+               !g_requestEnumerate &&
+               !g_requestRefresh && !g_requestRefreshWmi && !g_requestProbe;
     });
 }
 
@@ -1219,14 +1805,39 @@ std::map<std::wstring, int> g_idleRestore;
 void SaveIdleRestore();
 long long g_lastScheduleCheck;
 bool g_reenumPending;
+int g_autoReenumCount;  // Automatic re-detections since the last trigger
+// External monitors don't report changes made with their own buttons, so a
+// relative hotkey step first reads the levels again if they are older than
+// a few seconds. The hotkeys pressed meanwhile wait for the new levels.
+DWORD g_lastHwReadTick;
+std::vector<int> g_deferredHotkeys;
+int g_deferredWheelSteps;  // Brightness steps from the tray icon's wheel
+HMONITOR g_deferredWheelMonitor;
+// DDC/CI monitors turned off on their own with the power mode command.
+// Windows still sees them as on, so they stay off until turned on again.
+std::set<std::wstring> g_displaysOff;
+void SaveDisplaysOff();
+HANDLE g_mouseHookThread;
+DWORD g_mouseHookThreadId;
+HPOWERNOTIFY g_displayStateNotify;
+// GUID_CONSOLE_DISPLAY_STATE
+constexpr GUID kConsoleDisplayState = {
+    0x6fe69556,
+    0x704a,
+    0x47a0,
+    {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 bool g_resumeCatchUp;
 int g_registeredHotkeys;
 std::wstring g_storagePrefix;
 
 UINT g_taskbarCreatedMsg;
 HICON g_trayIcon;
+// Whether the tray icon may use its GUID at all (the test harness turns it
+// off), and whether the icon that is added now uses it.
 bool g_trayUseGuid = true;
+bool g_trayGuidActive;
 bool g_trayAdded;
+int g_trayRetries;
 
 HWND g_hwndPanel;
 HWND g_hwndOsd;
@@ -1273,12 +1884,38 @@ std::vector<UiDisplay*> ControllableDisplays() {
     return result;
 }
 
+// The default name in English, also when it was numbered ("Ekran (2)"),
+// so that settings written with it keep matching when Windows uses another
+// language. Empty if the display has its own name.
+std::wstring EnglishDefaultName(const DisplayInfo& info) {
+    for (Str id : {Str::BuiltInDisplay, Str::Display}) {
+        std::wstring local = Tr(id);
+        if (info.name.compare(0, local.size(), local) != 0) {
+            continue;
+        }
+        std::wstring rest = info.name.substr(local.size());
+        bool numbered = rest.size() > 3 && rest.compare(0, 2, L" (") == 0 &&
+                        rest.back() == L')' &&
+                        std::all_of(rest.begin() + 2, rest.end() - 1, iswdigit);
+        if (rest.empty() || numbered) {
+            return kStringsEn[(int)id] + rest;
+        }
+    }
+    return L"";
+}
+
+bool NameMatches(const DisplayInfo& info, const std::wstring& match) {
+    std::wstring english = EnglishDefaultName(info);
+    return ContainsI(info.name, match) || ContainsI(info.id, match) ||
+           (!english.empty() && ContainsI(english, match));
+}
+
 std::vector<UiDisplay*> MatchDisplays(const std::wstring& match) {
     std::vector<UiDisplay*> result;
     for (auto& d : g_displays) {
         if (d.Controllable() &&
             (match.empty() || ContainsI(d.label, match) ||
-             ContainsI(d.info.name, match) || ContainsI(d.info.id, match))) {
+             NameMatches(d.info, match))) {
             result.push_back(&d);
         }
     }
@@ -1292,6 +1929,34 @@ bool IsFading(const std::wstring& key) {
 
 void CancelFade(const std::wstring& key) {
     std::erase_if(g_fades, [&](const Fade& f) { return f.key == key; });
+}
+
+// Detects the displays again, e.g. from the Refresh button. Also allows the
+// automatic re-detections for displays that didn't answer.
+void RefreshDisplays() {
+    g_autoReenumCount = 0;
+    hw::RequestEnumerate();
+}
+
+// After an enumeration: if an external monitor couldn't be controlled, try
+// it again 3, 10 and 30 seconds after each try. Only the monitors that
+// failed are read again, unless one had no DDC/CI handle. Monitors without
+// DDC/CI are left alone after that.
+void ScheduleAutoReenumerate() {
+    bool failed = std::any_of(g_lastSnapshot.begin(), g_lastSnapshot.end(),
+                              [](const DisplayInfo& info) {
+                                  return info.method == Method::None &&
+                                         info.ddcFailed;
+                              });
+    static const UINT delays[] = {3000, 10000, 30000};
+    if (!failed || g_autoReenumCount >= (int)ARRAYSIZE(delays)) {
+        return;
+    }
+    UINT delay = delays[g_autoReenumCount];
+    Wh_Log(L"A display couldn't be controlled, detecting again in %u ms",
+           delay);
+    g_autoReenumCount++;
+    SetTimer(g_hwndMain, TIMER_AUTO_REENUM, delay, nullptr);
 }
 
 void OnValuesChanged() {
@@ -1369,8 +2034,7 @@ void RebuildDisplays(const std::vector<DisplayInfo>& snapshot,
         d.info = info;
         d.label = info.name;
         for (const auto& cfg : g_settings.displays) {
-            if (ContainsI(info.name, cfg.match) ||
-                ContainsI(info.id, cfg.match)) {
+            if (NameMatches(info, cfg.match)) {
                 if (!cfg.name.empty()) {
                     d.label = cfg.name;
                 }
@@ -1521,19 +2185,24 @@ void FillRoundRect(Gdiplus::Graphics& g,
     g.FillPath(&brush, &path);
 }
 
+// litRays: how many of the 8 rays are drawn at full strength, clockwise from
+// the top; the others are faint.
 void DrawSun(Gdiplus::Graphics& g,
              float cx,
              float cy,
              float size,
-             const Gdiplus::Color& color) {
+             const Gdiplus::Color& color,
+             int litRays = 8) {
     Gdiplus::SolidBrush brush(color);
     float r = size * 0.2f;
     g.FillEllipse(&brush, cx - r, cy - r, r * 2, r * 2);
-    Gdiplus::Pen pen(color, std::max(1.0f, size / 12.0f));
-    pen.SetStartCap(Gdiplus::LineCapRound);
-    pen.SetEndCap(Gdiplus::LineCapRound);
+    Gdiplus::Color faint(70, color.GetR(), color.GetG(), color.GetB());
     for (int i = 0; i < 8; i++) {
-        double a = i * 3.14159265358979 / 4;
+        Gdiplus::Pen pen(i < litRays ? color : faint,
+                         std::max(1.0f, size / 12.0f));
+        pen.SetStartCap(Gdiplus::LineCapRound);
+        pen.SetEndCap(Gdiplus::LineCapRound);
+        double a = (i - 2) * 3.14159265358979 / 4;
         float r1 = size * 0.32f, r2 = size * 0.46f;
         g.DrawLine(&pen, cx + (float)cos(a) * r1, cy + (float)sin(a) * r1,
                    cx + (float)cos(a) * r2, cy + (float)sin(a) * r2);
@@ -1601,16 +2270,39 @@ NOTIFYICONDATAW BaseNotifyIconData() {
     nid.cbSize = sizeof(nid);
     nid.hWnd = g_hwndMain;
     nid.uID = TRAY_ICON_ID;
-    if (g_trayUseGuid) {
+    if (g_trayGuidActive) {
         nid.uFlags |= NIF_GUID;
         nid.guidItem = TRAY_ICON_GUID;
     }
     return nid;
 }
 
+// The number of the tray icon's 8 rays that are lit: the brightness as a
+// gauge, clockwise from the top. 8 when the setting is off or the level is
+// unknown.
+int g_trayIconLitRays = -1;
+
+int TrayLitRays() {
+    if (!g_settings.trayIconLevel) {
+        return 8;
+    }
+    int sum = 0, count = 0;
+    for (auto* d : ControllableDisplays()) {
+        if (d->value >= 0) {
+            sum += d->value;
+            count++;
+        }
+    }
+    if (!count) {
+        return 8;
+    }
+    return (int)std::ceil(sum / (double)count * 8 / 100.0);
+}
+
 HICON CreateSunIcon() {
     UINT dpi = GetDpiForSystem();
     int size = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
+    g_trayIconLitRays = TrayLitRays();
     Gdiplus::Bitmap bitmap(size, size, PixelFormat32bppARGB);
     {
         Gdiplus::Graphics g(&bitmap);
@@ -1619,7 +2311,8 @@ HICON CreateSunIcon() {
         Gdiplus::Color color = IsSystemDark()
                                    ? Gdiplus::Color(255, 255, 255, 255)
                                    : Gdiplus::Color(255, 0, 0, 0);
-        DrawSun(g, size / 2.0f, size / 2.0f, (float)size, color);
+        DrawSun(g, size / 2.0f, size / 2.0f, (float)size, color,
+                g_trayIconLitRays);
     }
     HICON icon = nullptr;
     bitmap.GetHICON(&icon);
@@ -1633,7 +2326,8 @@ std::wstring BuildTrayTip() {
                (d->value >= 0 ? std::to_wstring(d->value) + L"%" : L"?");
     }
     if (g_paused) {
-        tip += L"\n(automatic brightness paused)";
+        tip += L"\n";
+        tip += Tr(Str::PausedTip);
     }
     if (tip.size() > 127) {
         tip = tip.substr(0, 124) + L"...";
@@ -1647,6 +2341,10 @@ void AddTrayIcon() {
     }
     g_trayIcon = CreateSunIcon();
 
+    // Windows remembers whether the icon is kept visible by its GUID, so try
+    // it on every add: an earlier add may have failed only because the
+    // taskbar wasn't ready yet, for example at sign-in.
+    g_trayGuidActive = g_trayUseGuid;
     NOTIFYICONDATAW nid = BaseNotifyIconData();
     nid.uFlags |= NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
     nid.uCallbackMessage = WM_APP_TRAY;
@@ -1654,21 +2352,33 @@ void AddTrayIcon() {
     wcsncpy_s(nid.szTip, BuildTrayTip().c_str(), _TRUNCATE);
 
     g_trayAdded = Shell_NotifyIconW(NIM_ADD, &nid);
-    if (!g_trayAdded && g_trayUseGuid) {
-        // A stale icon with the same GUID may still be registered, or the
-        // GUID may be bound to another executable path.
+    if (!g_trayAdded && g_trayGuidActive) {
+        // A stale icon with the same GUID may still be registered.
         Shell_NotifyIconW(NIM_DELETE, &nid);
         g_trayAdded = Shell_NotifyIconW(NIM_ADD, &nid);
         if (!g_trayAdded) {
-            g_trayUseGuid = false;
+            // The GUID may be bound to another executable path, for example
+            // after Windhawk was moved. Use the icon without it for now.
             nid.uFlags &= ~NIF_GUID;
             g_trayAdded = Shell_NotifyIconW(NIM_ADD, &nid);
+            if (g_trayAdded) {
+                g_trayGuidActive = false;
+                Wh_Log(L"Added the tray icon without its GUID");
+            }
         }
     }
     if (!g_trayAdded) {
+        // The taskbar isn't ready. Explorer's TaskbarCreated broadcast adds
+        // the icon once it is; retry meanwhile in case it was missed.
         Wh_Log(L"Shell_NotifyIcon(NIM_ADD) failed");
+        if (g_trayRetries < 30) {
+            g_trayRetries++;
+            SetTimer(g_hwndMain, TIMER_TRAY_RETRY, 2000, nullptr);
+        }
         return;
     }
+    g_trayRetries = 0;
+    KillTimer(g_hwndMain, TIMER_TRAY_RETRY);
 
     nid.uVersion = NOTIFYICON_VERSION_4;
     Shell_NotifyIconW(NIM_SETVERSION, &nid);
@@ -1693,6 +2403,9 @@ void UpdateTrayTip() {
     if (!g_trayAdded) {
         return;
     }
+    if (TrayLitRays() != g_trayIconLitRays) {
+        UpdateTrayIconImage();
+    }
     NOTIFYICONDATAW nid = BaseNotifyIconData();
     nid.uFlags |= NIF_TIP | NIF_SHOWTIP;
     wcsncpy_s(nid.szTip, BuildTrayTip().c_str(), _TRUNCATE);
@@ -1716,7 +2429,7 @@ bool GetTrayIconRect(RECT* rect) {
     nii.cbSize = sizeof(nii);
     nii.hWnd = g_hwndMain;
     nii.uID = TRAY_ICON_ID;
-    if (g_trayUseGuid) {
+    if (g_trayGuidActive) {
         nii.guidItem = TRAY_ICON_GUID;
     }
     return SUCCEEDED(Shell_NotifyIconGetRect(&nii, rect));
@@ -1743,6 +2456,48 @@ int g_panelWidth;
 int g_panelHeight;
 int g_footerTop;
 DWORD g_panelHiddenTick;
+// Tooltips for the footer buttons; the text comes from TTN_GETDISPINFO.
+HWND g_panelTooltip;
+
+void UpdateButtonTooltips() {
+    if (!g_panelTooltip) {
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        TOOLINFOW ti{};
+        ti.cbSize = sizeof(ti);
+        ti.hwnd = g_hwndPanel;
+        ti.uId = (UINT_PTR)i;
+        ti.rect = g_buttons[i];
+        SendMessageW(g_panelTooltip, TTM_NEWTOOLRECTW, 0, (LPARAM)&ti);
+    }
+}
+
+void CreateButtonTooltips() {
+    g_panelTooltip = CreateWindowExW(
+        WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX,
+        CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+        g_hwndPanel, nullptr, g_module, nullptr);
+    if (!g_panelTooltip) {
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        TOOLINFOW ti{};
+        ti.cbSize = sizeof(ti);
+        ti.uFlags = TTF_SUBCLASS;
+        ti.hwnd = g_hwndPanel;
+        ti.uId = (UINT_PTR)i;
+        ti.lpszText = LPSTR_TEXTCALLBACKW;
+        SendMessageW(g_panelTooltip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+    }
+}
+
+// Typing an exact level: an edit box over the row's number.
+HWND g_editBox;
+int g_editRow = -1;
+HFONT g_editFont;
+HBRUSH g_editBrush;
+COLORREF g_editTextColor;
 
 int S(int dip) {
     return MulDiv(dip, (int)g_panelDpi, 96);
@@ -1796,6 +2551,7 @@ void LayoutPanel() {
     if (!CanLink()) {
         SetRectEmpty(&g_buttons[2]);
     }
+    UpdateButtonTooltips();
 
     if (g_focusRow >= (int)g_rows.size()) {
         g_focusRow = -1;
@@ -1845,7 +2601,7 @@ void PaintPanel(HDC hdc) {
         g.Clear(t.background);
 
         if (g_rows.empty()) {
-            DrawLabel(g, L"No displays found",
+            DrawLabel(g, Tr(Str::NoDisplays),
                      Gdiplus::RectF(0, (float)S(12), (float)w, (float)S(60)),
                      (float)S(14), t.secondaryText,
                      Gdiplus::StringAlignmentCenter);
@@ -1855,7 +2611,7 @@ void PaintPanel(HDC hdc) {
             const PanelRow& row = g_rows[i];
             std::wstring label = row.display >= 0
                                      ? g_displays[row.display].label
-                                     : L"All displays";
+                                     : Tr(Str::AllDisplays);
             DrawLabel(g, label,
                      Gdiplus::RectF((float)S(20), (float)row.rect.top + S(6),
                                     (float)(w - S(40)), (float)S(22)),
@@ -1864,7 +2620,7 @@ void PaintPanel(HDC hdc) {
 
             float cy = (row.track.top + row.track.bottom) / 2.0f;
             if (!row.supported) {
-                DrawLabel(g, L"Brightness control is not available",
+                DrawLabel(g, Tr(Str::NotAvailable),
                          Gdiplus::RectF((float)S(20), cy - S(11),
                                         (float)(w - S(40)), (float)S(22)),
                          (float)S(13), t.secondaryText,
@@ -1876,6 +2632,9 @@ void PaintPanel(HDC hdc) {
             int value = RowValue(row);
             bool active = g_dragRow == (int)i || g_focusRow == (int)i;
             DrawSlider(g, row.track, value, t, scale, active);
+            if (g_editBox && g_editRow == (int)i) {
+                continue;  // The edit box shows the number.
+            }
             DrawLabel(g, value >= 0 ? std::to_wstring(value) : L"-",
                      Gdiplus::RectF((float)row.track.right + S(12), cy - S(11),
                                     (float)(w - S(20) - row.track.right - S(12)),
@@ -1888,7 +2647,7 @@ void PaintPanel(HDC hdc) {
         g.FillRectangle(&footerBrush, 0, g_footerTop, w, h - g_footerTop);
         Gdiplus::Pen footerLine(t.border, 1);
         g.DrawLine(&footerLine, 0, g_footerTop, w, g_footerTop);
-        DrawLabel(g, g_paused ? L"Automatic brightness paused" : L"Brightness",
+        DrawLabel(g, Tr(g_paused ? Str::Paused : Str::Brightness),
                  Gdiplus::RectF((float)S(20), (float)g_footerTop,
                                 (float)((CanLink() ? g_buttons[2].left
                                                    : g_buttons[0].left) -
@@ -1993,7 +2752,10 @@ void ShowPanel() {
     InvalidateRect(g_hwndPanel, nullptr, FALSE);
 }
 
+void EndEdit(bool apply);
+
 void HidePanel() {
+    EndEdit(false);
     if (!IsWindowVisible(g_hwndPanel)) {
         return;
     }
@@ -2018,6 +2780,9 @@ void UpdatePanel() {
     if (!g_hwndPanel || !IsWindowVisible(g_hwndPanel)) {
         return;
     }
+    // The rows are laid out again, so an open edit box would refer to a
+    // stale row.
+    EndEdit(false);
     if (GetCapture() == g_hwndPanel) {
         ReleaseCapture();
     }
@@ -2035,7 +2800,7 @@ int HitTestRow(POINT pt, bool trackOnly) {
         if (trackOnly) {
             int cy = (row.track.top + row.track.bottom) / 2;
             if (pt.x >= row.track.left - S(12) &&
-                pt.x <= row.track.right + S(12) && pt.y >= cy - S(14) &&
+                pt.x <= row.track.right + S(10) && pt.y >= cy - S(14) &&
                 pt.y <= cy + S(14)) {
                 return (int)i;
             }
@@ -2082,10 +2847,175 @@ void MoveFocus(int direction) {
     InvalidateRect(g_hwndPanel, nullptr, FALSE);
 }
 
+COLORREF ToColorRef(const Gdiplus::Color& c) {
+    return RGB(c.GetR(), c.GetG(), c.GetB());
+}
+
+LRESULT CALLBACK EditBoxProc(HWND hwnd,
+                             UINT msg,
+                             WPARAM wParam,
+                             LPARAM lParam,
+                             UINT_PTR,
+                             DWORD_PTR) {
+    switch (msg) {
+        case WM_KEYDOWN:
+            if (wParam == VK_RETURN || wParam == VK_ESCAPE) {
+                PostMessage(g_hwndPanel, WM_APP_END_EDIT, wParam == VK_RETURN,
+                            0);
+                return 0;
+            }
+            break;
+        case WM_CHAR:
+            if (wParam == L'\r' || wParam == 27) {
+                return 0;  // No beep
+            }
+            break;
+        case WM_KILLFOCUS:
+            PostMessage(g_hwndPanel, WM_APP_END_EDIT, 1, 0);
+            break;
+        case WM_NCDESTROY:
+            RemoveWindowSubclass(hwnd, EditBoxProc, 0);
+            break;
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+
+RECT ValueRect(const PanelRow& row) {
+    int cy = (row.track.top + row.track.bottom) / 2;
+    // Starts past the slider's hit area (the thumb's radius) and where the
+    // number is drawn.
+    return {row.track.right + S(11), cy - S(13), g_panelWidth - S(14),
+            cy + S(13)};
+}
+
+void BeginEdit(int rowIndex) {
+    EndEdit(false);
+    if (rowIndex < 0 || rowIndex >= (int)g_rows.size() ||
+        !g_rows[rowIndex].supported) {
+        return;
+    }
+    Theme t = GetTheme();
+    RECT r = ValueRect(g_rows[rowIndex]);
+    g_editRow = rowIndex;
+    g_editFont = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                             CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                             DEFAULT_PITCH, g_fontFamily.c_str());
+    g_editBrush = CreateSolidBrush(ToColorRef(t.hover));
+    g_editTextColor = ToColorRef(t.text);
+    g_editBox = CreateWindowExW(
+        0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_NUMBER | ES_CENTER,
+        r.left, r.top + S(3), r.right - r.left, r.bottom - r.top - S(6),
+        g_hwndPanel, nullptr, g_module, nullptr);
+    if (!g_editBox) {
+        EndEdit(false);
+        return;
+    }
+    SendMessageW(g_editBox, WM_SETFONT, (WPARAM)g_editFont, FALSE);
+    SendMessageW(g_editBox, EM_SETLIMITTEXT, 3, 0);
+    int value = RowValue(g_rows[rowIndex]);
+    if (value >= 0) {
+        SetWindowTextW(g_editBox, std::to_wstring(value).c_str());
+    }
+    SendMessageW(g_editBox, EM_SETSEL, 0, -1);
+    SetWindowSubclass(g_editBox, EditBoxProc, 0, 0);
+    SetFocus(g_editBox);
+    g_focusRow = rowIndex;
+    InvalidateRect(g_hwndPanel, nullptr, FALSE);
+}
+
+void EndEdit(bool apply) {
+    if (g_editBox) {
+        HWND edit = g_editBox;
+        g_editBox = nullptr;
+        WCHAR text[8] = L"";
+        GetWindowTextW(edit, text, ARRAYSIZE(text));
+        bool hadFocus = GetFocus() == edit;
+        DestroyWindow(edit);
+        if (apply && text[0] && g_editRow >= 0 &&
+            g_editRow < (int)g_rows.size()) {
+            SetRowValue(g_rows[g_editRow], _wtoi(text));
+        }
+        if (hadFocus && IsWindowVisible(g_hwndPanel)) {
+            SetFocus(g_hwndPanel);
+        }
+        InvalidateRect(g_hwndPanel, nullptr, FALSE);
+    }
+    g_editRow = -1;
+    if (g_editFont) {
+        DeleteObject(g_editFont);
+        g_editFont = nullptr;
+    }
+    if (g_editBrush) {
+        DeleteObject(g_editBrush);
+        g_editBrush = nullptr;
+    }
+}
+
 void TurnOffDisplays() {
     // Delay so that releasing the mouse button or hotkey does not wake the
     // displays again.
     SetTimer(g_hwndMain, TIMER_MONITOR_OFF, 500, nullptr);
+}
+
+// The displays that can be turned off on their own: DDC/CI monitors.
+bool CanTurnOffAlone(const UiDisplay& d) {
+    return !d.hidden && d.info.method == Method::Ddc;
+}
+
+// Turns the monitors off, or on again when all of them are off already.
+// Returns false when none of them can be turned off on its own.
+bool ToggleDisplaysPower(const std::vector<UiDisplay*>& displays) {
+    std::vector<UiDisplay*> monitors;
+    for (auto* d : displays) {
+        if (CanTurnOffAlone(*d)) {
+            monitors.push_back(d);
+        }
+    }
+    if (monitors.empty()) {
+        return false;
+    }
+    bool allOff = std::all_of(monitors.begin(), monitors.end(),
+                              [](const UiDisplay* d) {
+                                  return g_displaysOff.contains(d->info.key);
+                              });
+    for (auto* d : monitors) {
+        if (allOff) {
+            g_displaysOff.erase(d->info.key);
+        } else {
+            g_displaysOff.insert(d->info.key);
+        }
+        hw::RequestPower(d->info.key, allOff);
+    }
+    SaveDisplaysOff();
+    return true;
+}
+
+// Turns on the monitors that the mod turned off: when the mod exits, and
+// when Windows turns the displays on again, which doesn't wake them.
+void TurnOnDisplaysOff() {
+    for (const auto& key : g_displaysOff) {
+        hw::RequestPower(key, true);
+    }
+    if (!g_displaysOff.empty()) {
+        g_displaysOff.clear();
+        SaveDisplaysOff();
+    }
+}
+
+// The worker's power states, once it has handled all requests: a failed
+// command leaves the monitor in its state.
+void SyncDisplaysOff(const std::vector<DisplayInfo>& snapshot) {
+    std::set<std::wstring> off;
+    for (const auto& info : snapshot) {
+        if (info.off) {
+            off.insert(info.key);
+        }
+    }
+    if (off != g_displaysOff) {
+        g_displaysOff = std::move(off);
+        SaveDisplaysOff();
+    }
 }
 
 LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -2107,8 +3037,54 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         }
 
+        case WM_LBUTTONDBLCLK: {
+            // Double-click the number to type a level. Elsewhere, the second
+            // click acts as a normal click.
+            POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            for (size_t i = 0; i < g_rows.size(); i++) {
+                RECT r = ValueRect(g_rows[i]);
+                if (g_rows[i].supported && PtInRect(&r, pt)) {
+                    BeginEdit((int)i);
+                    return 0;
+                }
+            }
+            return PanelWndProc(hwnd, WM_LBUTTONDOWN, wParam, lParam);
+        }
+
+        case WM_APP_END_EDIT:
+            EndEdit(wParam != 0);
+            return 0;
+
+        case WM_NOTIFY: {
+            auto* info = (NMTTDISPINFOW*)lParam;
+            if (info->hdr.hwndFrom == g_panelTooltip &&
+                info->hdr.code == TTN_GETDISPINFOW) {
+                Str text = info->hdr.idFrom == 0   ? Str::TurnOffDisplays
+                           : info->hdr.idFrom == 1 ? Str::RefreshDisplays
+                           : g_linked              ? Str::UnlinkDisplays
+                                                   : Str::LinkDisplays;
+                info->lpszText = (PWSTR)Tr(text);
+                return 0;
+            }
+            break;
+        }
+
+        case WM_CTLCOLOREDIT:
+            if ((HWND)lParam == g_editBox && g_editBrush) {
+                HDC dc = (HDC)wParam;
+                SetTextColor(dc, g_editTextColor);
+                LOGBRUSH lb;
+                GetObjectW(g_editBrush, sizeof(lb), &lb);
+                SetBkColor(dc, lb.lbColor);
+                return (LRESULT)g_editBrush;
+            }
+            break;
+
         case WM_LBUTTONDOWN: {
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            if (g_editBox) {
+                EndEdit(true);
+            }
             int row = HitTestRow(pt, true);
             if (row >= 0) {
                 g_dragRow = row;
@@ -2158,7 +3134,7 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 HidePanel();
                 TurnOffDisplays();
             } else if (PtInRect(&g_buttons[1], pt)) {
-                hw::RequestEnumerate();
+                RefreshDisplays();
             } else if (PtInRect(&g_buttons[2], pt)) {
                 SetLinked(!g_linked);
             }
@@ -2171,6 +3147,10 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
 
         case WM_MOUSEWHEEL: {
+            // Touchpads and smooth-scrolling mice send many small deltas:
+            // step once per WHEEL_DELTA (one notch).
+            static int accumulator;
+            static int accumulatorRow = -1;
             POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             ScreenToClient(hwnd, &pt);
             int row = HitTestRow(pt, false);
@@ -2178,7 +3158,16 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 row = g_focusRow;
             }
             int delta = GET_WHEEL_DELTA_WPARAM(wParam);
-            AdjustRow(row, delta > 0 ? 2 : -2);
+            if (row != accumulatorRow || (accumulator > 0) != (delta > 0)) {
+                accumulator = 0;
+                accumulatorRow = row;
+            }
+            accumulator += delta;
+            int steps = accumulator / WHEEL_DELTA;
+            accumulator %= WHEEL_DELTA;
+            if (steps) {
+                AdjustRow(row, steps * 2);
+            }
             return 0;
         }
 
@@ -2186,6 +3175,10 @@ LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             switch (wParam) {
                 case VK_ESCAPE:
                     HidePanel();
+                    break;
+                case VK_F2:
+                case VK_RETURN:
+                    BeginEdit(g_focusRow);
                     break;
                 case VK_UP:
                 case VK_TAB:
@@ -2246,12 +3239,14 @@ std::vector<OsdItem> BuildOsdItems(const std::vector<UiDisplay*>& targets) {
         if (targets.size() == 1) {
             label = targets[0]->label;
             if (!targets[0]->Controllable()) {
-                label += L" - not available";
+                label += Tr(Str::NotAvailableSuffix);
             }
         } else if (targets.size() == ControllableDisplays().size()) {
-            label = L"All displays";
+            label = Tr(Str::AllDisplays);
         } else {
-            label = std::to_wstring(targets.size()) + L" displays";
+            WCHAR buffer[64];
+            swprintf_s(buffer, Tr(Str::DisplaysCount), (int)targets.size());
+            label = buffer;
         }
         return {{label, targets[0]->value}};
     }
@@ -2299,8 +3294,30 @@ void ShowOsd(const std::vector<UiDisplay*>& targets, HMONITOR monitor) {
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     GetMonitorInfoW(monitor, &mi);
-    POINT pos = {(mi.rcWork.left + mi.rcWork.right - w) / 2,
-                 mi.rcWork.bottom - h - px(48)};
+    const RECT& work = mi.rcWork;
+    int centerX = (work.left + work.right - w) / 2;
+    int margin = px(24);
+    POINT pos;
+    switch (g_settings.osdPosition) {
+        case OsdPosition::TopCenter:
+            pos = {centerX, work.top + px(48)};
+            break;
+        case OsdPosition::TopLeft:
+            pos = {work.left + margin, work.top + margin};
+            break;
+        case OsdPosition::TopRight:
+            pos = {work.right - w - margin, work.top + margin};
+            break;
+        case OsdPosition::BottomLeft:
+            pos = {work.left + margin, work.bottom - h - margin};
+            break;
+        case OsdPosition::BottomRight:
+            pos = {work.right - w - margin, work.bottom - h - margin};
+            break;
+        default:
+            pos = {centerX, work.bottom - h - px(48)};
+            break;
+    }
     SIZE size = {w, h};
 
     BITMAPINFO bmi{};
@@ -2530,14 +3547,93 @@ void ChangeDisplays(const std::vector<UiDisplay*>& targets,
     }
 }
 
-void OnHotkey(int id) {
+// The level that a cycle hotkey sets the displays to. It starts from their
+// average level, like a linked step, so they all go to the same entry.
+int CycleTarget(const std::vector<int>& levels,
+                const std::vector<UiDisplay*>& targets) {
+    int sum = 0, count = 0;
+    for (auto* d : targets) {
+        if (d->value >= 0) {
+            sum += d->value;
+            count++;
+        }
+    }
+    int current = count ? (int)std::lround(sum / (double)count) : -1;
+    return NextCycleLevel(levels, current);
+}
+
+bool WaitingForLevels() {
+    return !g_deferredHotkeys.empty() || g_deferredWheelSteps != 0;
+}
+
+// Whether a step from the current level has to read the monitors first: they
+// don't report changes made with their own buttons. Steps taken meanwhile
+// wait too, so that they keep their order.
+bool NeedFreshLevels() {
+    if (WaitingForLevels()) {
+        return true;
+    }
+    bool anyDdc = std::any_of(
+        g_displays.begin(), g_displays.end(), [](const UiDisplay& d) {
+            return d.Controllable() && d.info.method == Method::Ddc;
+        });
+    return anyDdc && GetTickCount() - g_lastHwReadTick > 5000;
+}
+
+// Reads the levels again. RunDeferredHotkeys runs the waiting steps when they
+// arrive, or after a timeout.
+void ReadLevelsFirst() {
+    hw::RequestRefresh();
+    SetTimer(g_hwndMain, TIMER_HOTKEY_WAIT, 1500, nullptr);
+}
+
+// The mouse wheel over the tray icon: all displays, from their average while
+// linked, or each from its own level while unlinked.
+// The indicator appears on the monitor with the icon.
+void StepFromTrayWheel(int steps,
+                       HMONITOR monitor,
+                       bool levelsFresh = false) {
+    if (!levelsFresh && NeedFreshLevels()) {
+        bool waiting = WaitingForLevels();
+        g_deferredWheelSteps += steps;
+        g_deferredWheelMonitor = monitor;
+        if (!waiting) {
+            ReadLevelsFirst();
+        }
+        return;
+    }
+    std::vector<UiDisplay*> targets = ControllableDisplays();
+    ChangeDisplays(targets, steps * g_settings.trayScrollStep, -1, g_linked);
+    ShowOsd(targets, monitor);
+}
+
+void OnHotkey(int id, bool levelsFresh = false) {
     if (id < 1 || id > (int)g_settings.hotkeys.size()) {
         return;
     }
     const HotkeyConfig& hk = g_settings.hotkeys[id - 1];
+
+    // Steps and cycles start from the current level, so they need fresh
+    // monitor levels.
+    bool relative = hk.action == HotkeyAction::Increase ||
+                    hk.action == HotkeyAction::Decrease ||
+                    (hk.action == HotkeyAction::Cycle && !hk.levels.empty());
+    if (relative && !levelsFresh && NeedFreshLevels()) {
+        bool waiting = WaitingForLevels();
+        g_deferredHotkeys.push_back(id);
+        if (!waiting) {
+            ReadLevelsFirst();
+        }
+        return;
+    }
     switch (hk.action) {
         case HotkeyAction::TurnOff:
-            TurnOffDisplays();
+            if (hk.display.empty()) {
+                TurnOffDisplays();
+            } else if (!ToggleDisplaysPower(MatchDisplays(hk.display))) {
+                Wh_Log(L"No DDC/CI monitor matches \"%s\" to turn off",
+                       hk.display.c_str());
+            }
             return;
         case HotkeyAction::Panel:
             if (IsWindowVisible(g_hwndPanel)) {
@@ -2546,6 +3642,11 @@ void OnHotkey(int id) {
                 ShowPanel();
             }
             return;
+        case HotkeyAction::Cycle:
+            if (hk.levels.empty()) {
+                return;
+            }
+            break;
         default:
             break;
     }
@@ -2557,6 +3658,9 @@ void OnHotkey(int id) {
 
     if (!hk.display.empty()) {
         std::vector<UiDisplay*> targets = MatchDisplays(hk.display);
+        if (hk.action == HotkeyAction::Cycle) {
+            setValue = CycleTarget(hk.levels, targets);
+        }
         ChangeDisplays(targets, delta, setValue, false);
         ShowOsd(targets, nullptr);
         return;
@@ -2574,8 +3678,110 @@ void OnHotkey(int id) {
         }
         return;
     }
+    if (hk.action == HotkeyAction::Cycle) {
+        setValue = CycleTarget(hk.levels, targets);
+    }
     ChangeDisplays(targets, delta, setValue, g_linked);
     ShowOsd(targets, g_linked ? nullptr : monitor);
+}
+
+// Runs the hotkeys that waited for fresh levels, when the levels arrive or
+// after a timeout.
+void RunDeferredHotkeys() {
+    KillTimer(g_hwndMain, TIMER_HOTKEY_WAIT);
+    std::vector<int> ids;
+    ids.swap(g_deferredHotkeys);
+    int wheelSteps = std::exchange(g_deferredWheelSteps, 0);
+    for (int id : ids) {
+        OnHotkey(id, true);
+    }
+    if (wheelSteps) {
+        StepFromTrayWheel(wheelSteps, g_deferredWheelMonitor, true);
+    }
+}
+
+// Tray icons don't get mouse wheel messages, so a low-level mouse hook
+// watches the wheel, and the main window checks whether it turned over the
+// icon. Windows waits for the hook's thread on every mouse event, so the hook
+// has a thread that does nothing else, and the hook only posts a message:
+// the mouse never lags, and the hook doesn't time out.
+LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && wParam == WM_MOUSEWHEEL) {
+        auto* info = (const MSLLHOOKSTRUCT*)lParam;
+        if (HWND hwnd = g_hwndMain) {
+            PostMessage(hwnd, WM_APP_WHEEL,
+                        (WPARAM)(INT_PTR)(short)HIWORD(info->mouseData),
+                        MAKELPARAM(info->pt.x, info->pt.y));
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+DWORD WINAPI MouseHookThread(LPVOID readyEvent) {
+    MSG msg;
+    // Create the message queue before WM_QUIT can be posted to it.
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent((HANDLE)readyEvent);
+    HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, g_module, 0);
+    if (!hook) {
+        Wh_Log(L"SetWindowsHookEx failed (error %u)", GetLastError());
+    }
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    }
+    if (hook) {
+        UnhookWindowsHookEx(hook);
+    }
+    return 0;
+}
+
+void StopMouseHookThread() {
+    if (g_mouseHookThread) {
+        PostThreadMessageW(g_mouseHookThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_mouseHookThread, INFINITE);
+        CloseHandle(g_mouseHookThread);
+        g_mouseHookThread = nullptr;
+    }
+}
+
+void UpdateMouseHook() {
+    bool want = g_settings.trayScrollStep > 0;
+    if (want && !g_mouseHookThread) {
+        HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!ready) {
+            return;
+        }
+        g_mouseHookThread = CreateThread(nullptr, 0, MouseHookThread, ready,
+                                         0, &g_mouseHookThreadId);
+        if (g_mouseHookThread) {
+            WaitForSingleObject(ready, INFINITE);
+        }
+        CloseHandle(ready);
+    } else if (!want) {
+        StopMouseHookThread();
+    }
+}
+
+void OnMouseWheel(POINT pt, int delta) {
+    HWND hwnd = WindowFromPoint(pt);
+    RECT icon;
+    if (!hwnd || !IsTaskbarWindow(hwnd) || !GetTrayIconRect(&icon) ||
+        !PtInRect(&icon, pt)) {
+        return;
+    }
+    // Touchpads and smooth-scrolling mice send many small deltas: step once
+    // per WHEEL_DELTA (one notch), like the panel.
+    static int accumulator;
+    static DWORD lastTick;
+    if (GetTickCount() - lastTick > 1000 || (accumulator > 0) != (delta > 0)) {
+        accumulator = 0;
+    }
+    lastTick = GetTickCount();
+    accumulator += delta;
+    int steps = accumulator / WHEEL_DELTA;
+    accumulator %= WHEEL_DELTA;
+    if (steps) {
+        StepFromTrayWheel(steps, MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST));
+    }
 }
 
 // The taskbar, or the notification area's overflow flyout.
@@ -2741,6 +3947,41 @@ void SaveIdleRestore() {
     }
 }
 
+// The monitors that are off, so that the next start turns them on if the mod
+// couldn't (for example when Windhawk was ended).
+void SaveDisplaysOff() {
+    int oldCount = Wh_GetIntValue(StorageName(L"displaysOffCount").c_str(), 0);
+    int n = 0;
+    for (const auto& key : g_displaysOff) {
+        Wh_SetStringValue(StorageName(L"displaysOffKey", n).c_str(),
+                          key.c_str());
+        n++;
+    }
+    if (n) {
+        Wh_SetIntValue(StorageName(L"displaysOffCount").c_str(), n);
+    } else if (oldCount) {
+        Wh_DeleteValue(StorageName(L"displaysOffCount").c_str());
+    }
+    for (int i = n; i < oldCount; i++) {
+        Wh_DeleteValue(StorageName(L"displaysOffKey", i).c_str());
+    }
+}
+
+// Called after the first enumeration.
+void TurnOnSavedDisplays() {
+    int count = Wh_GetIntValue(StorageName(L"displaysOffCount").c_str(), 0);
+    for (int i = 0; i < count && i < 64; i++) {
+        WCHAR key[512];
+        Wh_GetStringValue(StorageName(L"displaysOffKey", i).c_str(), key,
+                          ARRAYSIZE(key));
+        if (*key) {
+            Wh_Log(L"Turning on %s, which was left off", key);
+            hw::RequestPower(key, true);
+        }
+    }
+    SaveDisplaysOff();  // Clears the saved keys: none are off now.
+}
+
 void ClearSavedIdleRestore() {
     int count = Wh_GetIntValue(StorageName(L"idleRestoreCount").c_str(), 0);
     for (int i = 0; i < count; i++) {
@@ -2883,7 +4124,7 @@ void CopyDisplayInfo() {
     for (const auto& d : g_displays) {
         PCWSTR method = d.info.method == Method::Ddc   ? L"DDC/CI"
                         : d.info.method == Method::Wmi ? L"WMI"
-                                                       : L"not supported";
+                                                       : Tr(Str::NotSupported);
         text += d.info.name + L"\t" + d.info.id + L"\t" + method + L"\r\n";
     }
     if (text.empty() || !OpenClipboard(g_hwndMain)) {
@@ -2909,12 +4150,32 @@ void CopyDisplayInfo() {
 
 void ShowTrayMenu(POINT pt) {
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING, MENU_REFRESH, L"Refresh displays");
-    AppendMenuW(menu, MF_STRING, MENU_TURN_OFF, L"Turn off displays");
+    AppendMenuW(menu, MF_STRING, MENU_REFRESH, Tr(Str::RefreshDisplays));
+    AppendMenuW(menu, MF_STRING, MENU_TURN_OFF, Tr(Str::TurnOffDisplays));
+    // A checked monitor is off: choosing it turns it on again.
+    std::vector<std::wstring> powerKeys;
+    HMENU powerMenu = CreatePopupMenu();
+    for (const auto& d : g_displays) {
+        if (CanTurnOffAlone(d)) {
+            AppendMenuW(powerMenu,
+                        MF_STRING | (g_displaysOff.contains(d.info.key)
+                                         ? MF_CHECKED
+                                         : 0),
+                        MENU_DISPLAY_POWER + powerKeys.size(),
+                        d.label.c_str());
+            powerKeys.push_back(d.info.key);
+        }
+    }
+    if (powerKeys.empty()) {
+        DestroyMenu(powerMenu);
+    } else {
+        AppendMenuW(menu, MF_POPUP, (UINT_PTR)powerMenu,
+                    Tr(Str::TurnOffDisplay));
+    }
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (g_paused ? MF_CHECKED : 0), MENU_PAUSE,
-                L"Pause automatic brightness");
-    AppendMenuW(menu, MF_STRING, MENU_COPY_INFO, L"Copy display info");
+                Tr(Str::PauseAutomatic));
+    AppendMenuW(menu, MF_STRING, MENU_COPY_INFO, Tr(Str::CopyDisplayInfo));
 
     SetForegroundWindow(g_hwndMain);
     UINT cmd = TrackPopupMenuEx(menu,
@@ -2928,7 +4189,7 @@ void ShowTrayMenu(POINT pt) {
 
     switch (cmd) {
         case MENU_REFRESH:
-            hw::RequestEnumerate();
+            RefreshDisplays();
             break;
         case MENU_TURN_OFF:
             TurnOffDisplays();
@@ -2948,6 +4209,15 @@ void ShowTrayMenu(POINT pt) {
         case MENU_COPY_INFO:
             CopyDisplayInfo();
             break;
+        default:
+            if (cmd >= MENU_DISPLAY_POWER &&
+                cmd < MENU_DISPLAY_POWER + powerKeys.size()) {
+                if (UiDisplay* d =
+                        FindDisplay(powerKeys[cmd - MENU_DISPLAY_POWER])) {
+                    ToggleDisplaysPower({d});
+                }
+            }
+            break;
     }
 }
 
@@ -2956,6 +4226,7 @@ void ShowTrayMenu(POINT pt) {
 
 void ApplySettings() {
     RegisterHotkeys();
+    UpdateMouseHook();
     if (g_settings.idleEnabled) {
         ArmIdleTimer(1000);
     } else {
@@ -2973,6 +4244,14 @@ void Shutdown() {
     g_fades.clear();
     KillTimer(g_hwndMain, TIMER_FADE);
     UnregisterHotkeys();
+    StopMouseHookThread();
+    if (g_displayStateNotify) {
+        UnregisterPowerSettingNotification(g_displayStateNotify);
+        g_displayStateNotify = nullptr;
+    }
+    // Windows doesn't know that these monitors are off. The worker turns
+    // them on before it exits.
+    TurnOnDisplaysOff();
     RemoveTrayIcon();
     if (g_hwndPanel) {
         DestroyWindow(g_hwndPanel);
@@ -2989,7 +4268,11 @@ void Shutdown() {
 
 LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == g_taskbarCreatedMsg && g_taskbarCreatedMsg) {
-        g_trayAdded = false;
+        // The broadcast can arrive while the icon is already in the new
+        // tray, for example when it was added without its GUID just before.
+        // After an Explorer restart the old icon is gone and this fails.
+        RemoveTrayIcon();
+        g_trayRetries = 0;
         AddTrayIcon();
         return 0;
     }
@@ -3008,18 +4291,49 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             }
             return 0;
 
+        case WM_APP_WHEEL:
+            OnMouseWheel({GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)},
+                         (int)(INT_PTR)wParam);
+            return 0;
+
         case WM_APP_SNAPSHOT: {
-            bool enumerated = wParam != 0;
-            g_lastSnapshot = hw::TakeSnapshot();
+            auto kind = (SnapshotKind)wParam;
+            // A monitor found by a probe also changes the displays, but only
+            // its own level was read.
+            bool enumerated = kind == SnapshotKind::Enumerated ||
+                              kind == SnapshotKind::ProbeFound;
+            bool powerCurrent;
+            g_lastSnapshot = hw::TakeSnapshot(&powerCurrent);
             RebuildDisplays(g_lastSnapshot, true);
-            UpdatePanel();
+            if (powerCurrent) {
+                SyncDisplaysOff(g_lastSnapshot);
+            }
+            if (enumerated) {
+                UpdatePanel();  // The displays may have changed.
+            } else if (IsWindowVisible(g_hwndPanel)) {
+                // Only the levels changed: keep a drag or the edit box going.
+                InvalidateRect(g_hwndPanel, nullptr, FALSE);
+            }
             UpdateTrayTip();
+            // Only a read of all displays is fresh enough for the hotkeys
+            // that wait for monitor levels.
+            if (kind == SnapshotKind::AllLevels ||
+                kind == SnapshotKind::Enumerated) {
+                g_lastHwReadTick = GetTickCount();
+                if (WaitingForLevels()) {
+                    RunDeferredHotkeys();
+                }
+            }
             if (enumerated) {
                 g_reenumPending = false;
+            }
+            if (enumerated || kind == SnapshotKind::Probed) {
+                ScheduleAutoReenumerate();
             }
             if (!g_haveSnapshot) {
                 g_haveSnapshot = true;
                 RestoreSavedIdleLevels();
+                TurnOnSavedDisplays();
                 RunScheduleCheck(true);
             } else if (enumerated) {
                 // Entries skipped while re-enumerating, and the catch-up
@@ -3030,11 +4344,16 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         }
 
         case WM_QUERYENDSESSION:
-            // Don't leave the displays dimmed when the user signs out or
-            // shuts down while idle.
-            if (g_idleDimmed) {
-                RestoreFromIdle(true, true);
-                if (hw::WaitUntilIdle(3000)) {
+            // Don't leave the displays dimmed or off when the user signs out
+            // or shuts down.
+            {
+                bool idle = g_idleDimmed;
+                if (idle) {
+                    RestoreFromIdle(true, true);
+                }
+                bool power = !g_displaysOff.empty();
+                TurnOnDisplaysOff();
+                if ((idle || power) && hw::WaitUntilIdle(3000) && idle) {
                     ClearSavedIdleRestore();
                 }
             }
@@ -3061,7 +4380,20 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             switch (wParam) {
                 case TIMER_REENUM:
                     KillTimer(hwnd, TIMER_REENUM);
-                    hw::RequestEnumerate();
+                    RefreshDisplays();
+                    break;
+                case TIMER_HOTKEY_WAIT:
+                    RunDeferredHotkeys();
+                    break;
+                case TIMER_TRAY_RETRY:
+                    KillTimer(hwnd, TIMER_TRAY_RETRY);
+                    if (!g_trayAdded) {
+                        AddTrayIcon();
+                    }
+                    break;
+                case TIMER_AUTO_REENUM:
+                    KillTimer(hwnd, TIMER_AUTO_REENUM);
+                    hw::RequestProbe();
                     break;
                 case TIMER_SCHEDULE:
                     RunScheduleCheck(false);
@@ -3093,7 +4425,25 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 wParam == PBT_APMRESUMESUSPEND) {
                 g_reenumPending = true;
                 g_resumeCatchUp = true;
+                // Waking up turns the monitors on.
+                g_displaysOff.clear();
+                SaveDisplaysOff();
+                hw::ForgetPowerOff();
                 SetTimer(hwnd, TIMER_REENUM, 3000, nullptr);
+            } else if (wParam == PBT_POWERSETTINGCHANGE && lParam) {
+                // Windows turned the displays on again, for example after
+                // "Turn off displays" or the display timeout: turn on the
+                // monitors that are off too, so that the menu stays right.
+                auto* setting = (const POWERBROADCAST_SETTING*)lParam;
+                if (IsEqualGUID(setting->PowerSetting, kConsoleDisplayState) &&
+                    setting->DataLength >= sizeof(DWORD)) {
+                    static DWORD lastState = 1;
+                    DWORD state = *(const DWORD*)setting->Data;
+                    if (state == 1 && lastState == 0) {
+                        TurnOnDisplaysOff();
+                    }
+                    lastState = state;
+                }
             }
             return TRUE;
 
@@ -3164,7 +4514,7 @@ DWORD WINAPI UiThread(LPVOID) {
     RegisterClassExW(&wc);
 
     wc.lpfnWndProc = PanelWndProc;
-    wc.style = CS_DROPSHADOW;
+    wc.style = CS_DROPSHADOW | CS_DBLCLKS;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = L"TwinkleBrightness_Panel";
     RegisterClassExW(&wc);
@@ -3182,8 +4532,10 @@ DWORD WINAPI UiThread(LPVOID) {
     g_hwndMain = main;
     g_hwndPanel = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"TwinkleBrightness_Panel",
-        L"Brightness", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module,
+        L"Brightness", WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0, nullptr,
+        nullptr, g_module,
         nullptr);
+    CreateButtonTooltips();
     g_hwndOsd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT |
                                     WS_EX_TOOLWINDOW | WS_EX_TOPMOST |
                                     WS_EX_NOACTIVATE,
@@ -3194,6 +4546,10 @@ DWORD WINAPI UiThread(LPVOID) {
     // elevated.
     ChangeWindowMessageFilterEx(main, g_taskbarCreatedMsg, MSGFLT_ALLOW,
                                 nullptr);
+    if (main) {
+        g_displayStateNotify = RegisterPowerSettingNotification(
+            main, &kConsoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
+    }
 
     SetEvent(g_uiReadyEvent);
 
@@ -3225,6 +4581,7 @@ BOOL WhTool_ModInit() {
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        (LPCWSTR)&WhTool_ModInit, &g_module);
     g_isWin11 = IsWindows11();
+    InitLanguage();
     LoadSettings();
 
     g_workerThread = CreateThread(nullptr, 0, hw::WorkerThread, nullptr, 0,

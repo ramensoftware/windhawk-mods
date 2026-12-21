@@ -2,7 +2,7 @@
 // @id           better-volume-mixer
 // @name         Better Volume Mixer
 // @description  A customizable volume mixer for master and per-app volume, right from the system tray
-// @version      1.6.4
+// @version      1.6.8
 // @author       0Allu
 // @github       https://github.com/0Allu
 // @homepage     https://github.com/0Allu/better-volume-mixer
@@ -27,7 +27,8 @@ hidden, open the tray overflow menu and drag the icon onto the taskbar.
 ## Features
 
 * Master and per-app volume controls
-* Quick playback device switching
+* Quick playback device switching, with an option to switch the communication
+  device too
 * Mute buttons and middle-click mute, or click an app's icon to mute it
 * Optional alert sound when you change the volume
 * Muted master-volume indicator in the mixer
@@ -46,6 +47,7 @@ hidden, open the tray overflow menu and drag the icon onto the taskbar.
 * Full-name tooltips for shortened app and device names
 * Compact mode
 * Light, dark, and system themes
+* Optional accent-colored background that matches the taskbar
 * Windows 11 and Windows 10 visual styles
 * Background transparency, blur, and animations
 * Configurable apps per page
@@ -58,6 +60,16 @@ You can change most of the mixer's look and behavior in the mod settings.
 
 Some features might not work while an elevated (administrator) program has the
 focus.
+
+## Dismissal behavior
+
+If the mixer closes prematurely over fullscreen applications, turn off
+**Close when focus is lost** and enable **Close on outside click** and
+**Close on app switch** in the mod settings. These independent options
+allow dismissal without requiring successful initial foreground activation.
+App-switch dismissal waits for the opening transition to settle. Native
+context menus retain their normal dismissal behavior. Existing installations
+may need to update their saved settings.
 
 ## Hide the Windows volume icon
 
@@ -85,6 +97,9 @@ and enable **Hide volume icon** in its settings.
   $options:
   - windows11: Windows 11
   - windows10: Windows 10
+- accentBackground: false
+  $name: Accent color background
+  $description: Match the taskbar's accent color when "Show accent color on Start and taskbar" is on in Windows. Otherwise the theme colors are used.
 - backgroundOpacity: 85
   $name: Background opacity
   $description: 0 to 100 percent. Text and controls stay opaque.
@@ -107,6 +122,12 @@ and enable **Hide volume icon** in its settings.
 - trayNumberSize: 100
   $name: Tray percentage size
   $description: From 50 to 100 percent of the largest size that fits in the tray.
+- outputSwitchMode: playback
+  $name: Output switching mode
+  $description: Also make the chosen output the communication device, used for calls. Switching back doesn't restore the previous one.
+  $options:
+  - playback: Playback only
+  - all: Playback and communication
 - volumeStep: 5
   $name: Mouse-wheel volume step
   $description: Percent per wheel step over a row or the tray icon, from 1 to 20.
@@ -129,9 +150,15 @@ and enable **Hide volume icon** in its settings.
 - animations: true
   $name: Enable animations
   $description: Animate opening, closing, hover effects and volume changes. Follows the Windows animation setting.
-- closeWhenFocusIsLost: true
+- closeWhenFocusIsLost: false
   $name: Close when focus is lost
-  $description: Close the mixer when you click somewhere else.
+  $description: Close when keyboard focus moves elsewhere. Disable this if the mixer closes immediately over fullscreen apps.
+- closeOnOutsideClick: true
+  $name: Close on outside click
+  $description: Close the mixer when you click outside it, even if it never received focus. The tray icon keeps its usual toggle behavior.
+- closeOnAppSwitch: false
+  $name: Close on app switch
+  $description: Close when the foreground window changes after opening (for example Alt+Tab or Start). Does not close just because initial activation fails.
 - closeButton: true
   $name: Close button
   $description: Show the X button in the mixer's top corner.
@@ -268,6 +295,7 @@ constexpr UINT WM_APP_AUDIO_CHANGED = WM_APP + 5;
 constexpr UINT WM_APP_MASTER_STATE_CHANGED = WM_APP + 6;
 constexpr UINT WM_APP_DEFAULT_OUTPUT_CHANGED = WM_APP + 7;
 constexpr UINT WM_APP_TRAY_WHEEL = WM_APP + 8;
+constexpr UINT WM_APP_OUTSIDE_CLICK = WM_APP + 9;
 constexpr UINT_PTR TIMER_METERS = 1;
 constexpr UINT_PTR TIMER_REFRESH = 2;
 constexpr UINT_PTR TIMER_CHECK_FOCUS = 3;
@@ -276,6 +304,10 @@ constexpr UINT_PTR TIMER_TRIM = 5;
 constexpr UINT_PTR TIMER_TRAY_WATCH = 6;
 constexpr UINT_PTR TIMER_VOLUME_INDICATOR = 7;
 constexpr UINT_PTR TIMER_VOLUME_SOUND = 8;
+constexpr UINT_PTR TIMER_FOREGROUND_SWITCH = 9;
+constexpr UINT FOREGROUND_SWITCH_INTERVAL = 100;
+constexpr ULONGLONG FOREGROUND_OPEN_GRACE_MS = 350;
+constexpr ULONGLONG FOREGROUND_TRAY_GRACE_MS = 350;
 constexpr UINT VOLUME_INDICATOR_TIME = 1500;
 constexpr UINT NAME_TOOLTIP_DELAY = 1000;
 constexpr UINT TRAY_ICON_ID = 0x4D58;
@@ -305,10 +337,13 @@ struct CustomApp {
 struct Settings {
     std::wstring theme = L"system";
     bool windows10Style = false;
+    bool accentBackground = false;
     bool showAllSessions = false;
     bool compactMode = false;
     bool windowBorder = true;
-    bool closeWhenFocusIsLost = true;
+    bool closeWhenFocusIsLost = false;
+    bool closeOnOutsideClick = true;
+    bool closeOnAppSwitch = false;
     bool closeButton = true;
     bool trayPercent = false;
     int trayNumberSize = 100;
@@ -323,6 +358,7 @@ struct Settings {
     bool muteWithIcon = false;
     bool volumeSound = false;
     bool volumeSoundOnWheel = false;
+    bool switchCommunicationsOutput = false;
     std::vector<CustomApp> customApps;
     std::vector<std::wstring> hiddenApps;
 };
@@ -577,11 +613,13 @@ bool g_showRequestPending;
 bool g_closeRequestPending;
 bool g_trayPressKnown;
 bool g_trayPressWasVisible;
+ULONGLONG g_trayPressTime; // UI thread; bounded tray-toggle suppression.
 std::atomic<bool> g_trayWheelArmed; // Listening to the wheel over the tray icon.
 int g_trayWheelRemainder;  // Wheel movement short of a whole step.
 bool g_showingMixer;
 bool g_outputMenuOpen;
 bool g_sourceMenuOpen;
+bool g_trayContextMenuOpen;
 bool g_outputHovered;
 bool g_pendingDefaultOutputChange;
 std::unordered_set<std::wstring> g_temporarilyHiddenSources;
@@ -671,11 +709,14 @@ void LoadSettings() {
     WindhawkUtils::StringSetting style =
         WindhawkUtils::StringSetting::make(L"visualStyle");
     g_settings.windows10Style = wcscmp(style.get(), L"windows10") == 0;
+    g_settings.accentBackground = Wh_GetIntSetting(L"accentBackground") != 0;
 
     g_settings.showAllSessions =
         Wh_GetIntSetting(L"showAllSessions") != 0;
     g_settings.closeWhenFocusIsLost =
         Wh_GetIntSetting(L"closeWhenFocusIsLost") != 0;
+    g_settings.closeOnOutsideClick = Wh_GetIntSetting(L"closeOnOutsideClick") != 0;
+    g_settings.closeOnAppSwitch = Wh_GetIntSetting(L"closeOnAppSwitch") != 0;
     g_settings.closeButton = Wh_GetIntSetting(L"closeButton") != 0;
     WindhawkUtils::StringSetting tray = WindhawkUtils::StringSetting::make(L"trayIcon");
     g_settings.trayPercent = wcscmp(tray.get(), L"percent") == 0;
@@ -703,6 +744,9 @@ void LoadSettings() {
     g_settings.volumeSound = wcscmp(sound.get(), L"noWheel") == 0 ||
                              wcscmp(sound.get(), L"always") == 0;
     g_settings.volumeSoundOnWheel = wcscmp(sound.get(), L"always") == 0;
+    WindhawkUtils::StringSetting outputMode =
+        WindhawkUtils::StringSetting::make(L"outputSwitchMode");
+    g_settings.switchCommunicationsOutput = wcscmp(outputMode.get(), L"all") == 0;
     g_settings.volumeStep =
         ClampInt(Wh_GetIntSetting(L"volumeStep"), 1, 20);
 
@@ -955,6 +999,8 @@ void SettleFlyout(HWND hWnd) {
 void CompleteHide(HWND hWnd);
 void HideMixer(HWND hWnd);
 void HideVolumeIndicator(HWND owner);
+void SetOutsideClickWatch(bool enabled);
+void SetForegroundSwitchWatch(HWND window, bool enabled);
 
 // Jumps to the end of whichever of the two animations is running.
 void FinishFlyoutMotion(HWND hWnd) {
@@ -1029,12 +1075,51 @@ bool ReadAccentShade(int index, COLORREF* color) {
     return true;
 }
 
+// The color of Start and the taskbar, while Windows shows the accent color on
+// them. Windows only offers that in dark mode, but the registry value can
+// outlast a switch to light mode, so check both.
+bool ReadTaskbarAccent(COLORREF* color) {
+    PCWSTR personalize =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    DWORD prevalence = 0, lightSystem = 0, size = sizeof(DWORD);
+    if (RegGetValueW(HKEY_CURRENT_USER, personalize, L"ColorPrevalence", RRF_RT_REG_DWORD,
+                     nullptr, &prevalence, &size) != ERROR_SUCCESS || !prevalence) {
+        return false;
+    }
+    size = sizeof(DWORD);
+    RegGetValueW(HKEY_CURRENT_USER, personalize, L"SystemUsesLightTheme", RRF_RT_REG_DWORD,
+                 nullptr, &lightSystem, &size);
+    if (lightSystem) return false;
+    // ABGR, so the low three bytes are a COLORREF. It is the palette's
+    // darker shade at index 4.
+    DWORD value = 0;
+    size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+            L"StartColorMenu", RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS) {
+        *color = value & 0x00FFFFFF;
+        return true;
+    }
+    return ReadAccentShade(4, color);
+}
+
+int ColorLuma(COLORREF color) {
+    return (GetRValue(color) * 299 + GetGValue(color) * 587 + GetBValue(color) * 114) / 1000;
+}
+
 void ClearTextCache();
+COLORREF MixColor(COLORREF from, COLORREF to, float amount);
 
 void UpdateTheme() {
     ClearTextCache();
-    bool light = g_settings.theme == L"light" ||
-                 (g_settings.theme == L"system" && WindowsUsesLightTheme());
+    COLORREF taskbar = 0;
+    bool accentBackground = g_settings.accentBackground && ReadTaskbarAccent(&taskbar);
+    // On the accent color, the theme follows its brightness so the text stays
+    // readable, the way the taskbar's own text does.
+    bool light = accentBackground
+        ? ColorLuma(taskbar) > 140
+        : g_settings.theme == L"light" ||
+          (g_settings.theme == L"system" && WindowsUsesLightTheme());
     g_lightTheme = light;
 
     DWORD colorization = 0;
@@ -1064,11 +1149,8 @@ void UpdateTheme() {
                        accent, RGB(140, 140, 140),
                        RGB(69, 69, 69), sliderFill};
         }
-        return;
-    }
-
-    // The slider thumb uses the native Windows 11 solid control color.
-    if (light) {
+    } else if (light) {
+        // The slider thumb uses the native Windows 11 solid control color.
         g_theme = {RGB(247, 248, 250), RGB(255, 255, 255),
                    RGB(27, 31, 38), RGB(98, 105, 117),
                    accent, RGB(115, 122, 134),
@@ -1078,6 +1160,13 @@ void UpdateTheme() {
                    RGB(242, 244, 248), RGB(159, 168, 183),
                    accent, RGB(138, 146, 159),
                    RGB(69, 69, 69), sliderFill};
+    }
+
+    if (accentBackground) {
+        // The panels stand out from the background by about as much as the
+        // theme's own gray ones do.
+        g_theme.background = taskbar;
+        g_theme.panel = MixColor(taskbar, RGB(255, 255, 255), light ? 0.4f : 0.07f);
     }
 }
 
@@ -4196,6 +4285,104 @@ void ReturnNotifications() {
     g_movedNotifications.clear();
 }
 
+// UI-thread only. Failed initial activation is not focus loss: remember the
+// actual foreground window, even if it is an external fullscreen window. A
+// later change to another foreground window is a separate dismissal reason.
+struct ForegroundSwitchState {
+    HWND baseline = nullptr;
+    ULONGLONG settleUntil = 0;
+
+    void Start(HWND current, ULONGLONG now) {
+        baseline = current;
+        settleUntil = now + FOREGROUND_OPEN_GRACE_MS;
+    }
+
+    bool Observe(HWND current, HWND owner, ULONGLONG now,
+                 bool busy, bool trayInteraction) {
+        if (!current) return false; // Windows can temporarily report no foreground.
+        if (now < settleUntil || current == owner || trayInteraction) {
+            baseline = current;
+            return false;
+        }
+        if (busy) return false; // Defer, rather than forget, an external switch.
+        if (!baseline) {
+            baseline = current;
+            return false;
+        }
+        return current != baseline;
+    }
+};
+
+ForegroundSwitchState g_foregroundSwitch;
+bool g_foregroundSwitchWatching;
+
+HWND MixerForegroundIdentity(HWND owner) {
+    HWND foreground = GetForegroundWindow();
+    if (!foreground) return nullptr;
+    if (foreground == owner || IsChild(owner, foreground) ||
+        GetAncestor(foreground, GA_ROOTOWNER) == owner) {
+        return owner;
+    }
+    // Keep external top-level windows distinct, including owned application
+    // dialogs and shell surfaces such as Start. Never activate them ourselves.
+    HWND root = GetAncestor(foreground, GA_ROOT);
+    return root ? root : foreground;
+}
+
+void SetForegroundSwitchWatch(HWND window, bool enabled) {
+    KillTimer(window, TIMER_FOREGROUND_SWITCH);
+    g_foregroundSwitchWatching = false;
+    g_foregroundSwitch = {};
+    if (!enabled || !MixerOpen(window) || g_closeQueued) return;
+    g_foregroundSwitch.Start(MixerForegroundIdentity(window), GetTickCount64());
+    g_foregroundSwitchWatching = SetTimer(window, TIMER_FOREGROUND_SWITCH,
+                                           FOREGROUND_SWITCH_INTERVAL, nullptr) != 0;
+    if (!g_foregroundSwitchWatching) {
+        Wh_Log(L"Mixer: app-switch timer unavailable, error %lu", GetLastError());
+    }
+}
+
+void RememberTrayPress(HWND hWnd);
+
+bool ForegroundSwitchTrayInteraction(HWND window, ULONGLONG now) {
+    // Preserve the icon's existing down/up toggle even if Explorer gains
+    // foreground first. A bounded grace avoids treating stale presses as active.
+    if (g_trayPressKnown && now - g_trayPressTime < FOREGROUND_TRAY_GRACE_MS) {
+        return true;
+    }
+    bool left = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    bool other = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0 ||
+                 (GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0;
+    if (!left && !other) return false;
+    POINT cursor{};
+    RECT icon{};
+    if (!GetCursorPos(&cursor) || !GetTrayIconRect(&icon) || !PtInRect(&icon, cursor)) {
+        return false;
+    }
+    if (left && (!g_trayPressKnown || now - g_trayPressTime >= FOREGROUND_TRAY_GRACE_MS)) {
+        RememberTrayPress(window);
+    }
+    return true;
+}
+
+void CheckForegroundSwitch(HWND window) {
+    if (!g_foregroundSwitchWatching || !g_settings.closeOnAppSwitch ||
+        !MixerOpen(window) || g_closeQueued) return;
+    if (g_showingMixer || g_showRequestPending) return;
+
+    HWND current = MixerForegroundIdentity(window);
+    ULONGLONG now = GetTickCount64();
+    bool busy = g_sourceMenuOpen || g_outputMenuOpen || g_trayContextMenuOpen ||
+                g_volumeEntry || g_dragRow != DRAG_NONE || GetCapture() == window;
+    bool trayInteraction = current && current != window &&
+        current != g_foregroundSwitch.baseline && !busy &&
+        ForegroundSwitchTrayInteraction(window, now);
+    if (g_foregroundSwitch.Observe(current, window, now, busy, trayInteraction)) {
+        Wh_Log(L"Mixer: closing after foreground window switch");
+        HideMixer(window);
+    }
+}
+
 void ShowMixer(HWND hWnd) {
     if (g_showingMixer) {
         return;
@@ -4243,6 +4430,7 @@ void ShowMixer(HWND hWnd) {
         PlaceFlyoutFrame(hWnd, FlyoutFrameAt(g_openTime));
     }
     ShowWindow(hWnd, SW_SHOWNORMAL);
+    SetOutsideClickWatch(g_settings.closeOnOutsideClick);
     SetTimer(hWnd, TIMER_REFRESH, 1000, nullptr);
     SetPaintTimer(hWnd, g_motionEnabled ? 16 : 80);
     BOOL foreground = SetForegroundWindow(hWnd);
@@ -4254,6 +4442,7 @@ void ShowMixer(HWND hWnd) {
     InvalidateRect(hWnd, nullptr, FALSE);
     UpdateWindow(hWnd);
     g_showingMixer = false;
+    SetForegroundSwitchWatch(hWnd, g_settings.closeOnAppSwitch);
     Wh_Log(L"Mixer: popup shown, foreground request=%d", foreground);
 }
 
@@ -4277,6 +4466,7 @@ void QueueShowMixer(HWND hWnd) {
 void RememberTrayPress(HWND hWnd) {
     g_trayPressKnown = true;
     g_trayPressWasVisible = MixerOpen(hWnd);
+    g_trayPressTime = GetTickCount64();
 }
 
 void QueueTrayToggle(HWND hWnd, bool keyboard) {
@@ -4312,6 +4502,8 @@ void TrimMixerMemory() {
 
 // Takes the flyout off screen, once any closing animation has run.
 void CompleteHide(HWND hWnd) {
+    SetForegroundSwitchWatch(hWnd, false);
+    SetOutsideClickWatch(false);
     KillTimer(hWnd, TIMER_METERS);
     g_paintTimerInterval = 0;
     g_openTime = 0;
@@ -4327,6 +4519,8 @@ void CompleteHide(HWND hWnd) {
 }
 
 void HideMixer(HWND hWnd) {
+    SetForegroundSwitchWatch(hWnd, false);
+    SetOutsideClickWatch(false);
     FinishVolumeEntry(hWnd, false, false);
     CancelNameTooltip(hWnd);
     g_showRequestPending = false;
@@ -4570,6 +4764,11 @@ LRESULT CALLBACK VolumeIndicatorProc(HWND window, UINT message, WPARAM wParam,
 // pointer leaving. Both test against a cached rect of the icon; the taskbar
 // is asked for it again only when it may have changed.
 constexpr UINT WM_TRAY_HOOK_ARM = WM_APP + 1; // Thread message. wParam: 1 arm, 0 disarm.
+constexpr UINT WM_TRAY_HOOK_OUTSIDE = WM_APP + 2; // Reconcile the outside-click hook.
+// Zero means inactive. Each open interval gets a new token so delayed clicks
+// from a previous popup cannot close a newly opened one.
+std::atomic<UINT_PTR> g_outsideClickEpoch{0};
+UINT_PTR g_nextOutsideClickEpoch; // UI thread only.
 constexpr ULONGLONG TRAY_RECT_LIFETIME = 5000;
 
 SRWLOCK g_trayIconRectLock = SRWLOCK_INIT;
@@ -4623,13 +4822,46 @@ LRESULT CALLBACK TrayWheelHook(int code, WPARAM message, LPARAM data) {
     return CallNextHookEx(nullptr, code, message, data);
 }
 
+// This observer runs on the existing dedicated hook thread. It never changes
+// or consumes the input, never waits on the UI, and posts only button-downs.
+LRESULT CALLBACK OutsideClickHook(int code, WPARAM message, LPARAM data) {
+    if (code == HC_ACTION &&
+        (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+         message == WM_MBUTTONDOWN || message == WM_XBUTTONDOWN)) {
+        UINT_PTR epoch = g_outsideClickEpoch.load();
+        if (epoch) {
+            auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(data);
+            if (HWND window = g_hWnd.load()) {
+                PostMessageW(window, WM_APP_OUTSIDE_CLICK,
+                             static_cast<WPARAM>(epoch),
+                             MAKELPARAM(mouse->pt.x, mouse->pt.y));
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, message, data);
+}
+
 DWORD WINAPI TrayHookThreadProc(LPVOID readyEvent) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     MSG message;
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // Create the queue.
     SetEvent(static_cast<HANDLE>(readyEvent));
     HHOOK hook = nullptr;
+    HHOOK outsideHook = nullptr;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if (message.message == WM_TRAY_HOOK_OUTSIDE) {
+            if (g_outsideClickEpoch.load() && !outsideHook) {
+                outsideHook = SetWindowsHookExW(WH_MOUSE_LL, OutsideClickHook,
+                                               GetModuleHandleW(nullptr), 0);
+                if (!outsideHook) {
+                    Wh_Log(L"Mixer: outside-click hook unavailable, error %lu", GetLastError());
+                }
+            } else if (!g_outsideClickEpoch.load() && outsideHook) {
+                UnhookWindowsHookEx(outsideHook);
+                outsideHook = nullptr;
+            }
+            continue;
+        }
         if (message.message != WM_TRAY_HOOK_ARM) continue;
         if (message.wParam && !hook) {
             hook = SetWindowsHookExW(WH_MOUSE_LL, TrayWheelHook, GetModuleHandleW(nullptr), 0);
@@ -4646,6 +4878,7 @@ DWORD WINAPI TrayHookThreadProc(LPVOID readyEvent) {
             Wh_Log(L"Mixer: pointer left the tray icon");
         }
     }
+    if (outsideHook) UnhookWindowsHookEx(outsideHook);
     if (hook) UnhookWindowsHookEx(hook);
     g_trayWheelArmed = false;
     return 0;
@@ -4671,6 +4904,50 @@ void StopTrayHookThread() {
     CloseHandle(g_trayHookThread);
     g_trayHookThread = nullptr;
     g_trayHookThreadId = 0;
+}
+
+// UI thread only. The thread message reconciles against the latest state,
+// including quick hide/reopen and settings changes.
+void SetOutsideClickWatch(bool enabled) {
+    if (!enabled) {
+        if (!g_outsideClickEpoch.exchange(0)) return;
+    } else {
+        if (!g_trayHookThreadId) return;
+        if (!g_outsideClickEpoch.load()) {
+            if (++g_nextOutsideClickEpoch == 0) ++g_nextOutsideClickEpoch;
+            g_outsideClickEpoch.store(g_nextOutsideClickEpoch);
+        }
+    }
+    if (g_trayHookThreadId && !PostThreadMessageW(g_trayHookThreadId,
+            WM_TRAY_HOOK_OUTSIDE, 0, 0)) {
+        Wh_Log(L"Mixer: could not update outside-click hook, error %lu", GetLastError());
+        if (enabled) g_outsideClickEpoch.store(0);
+    }
+}
+
+// Resolve window ownership on the UI thread, not in the low-level hook.
+// In particular, do not dismiss on the tray icon: its down/up callbacks must
+// finish the existing toggle, or a close click could accidentally reopen it.
+void HandleOutsideClick(HWND window, UINT_PTR epoch, POINT point) {
+    if (!epoch || epoch != g_outsideClickEpoch.load() ||
+        !g_settings.closeOnOutsideClick || !MixerOpen(window) ||
+        g_closeQueued || g_showingMixer || g_showRequestPending ||
+        g_sourceMenuOpen || g_dragRow != DRAG_NONE || GetCapture() == window) return;
+
+    HWND hit = WindowFromPoint(point);
+    if (hit && (hit == window || IsChild(window, hit) ||
+                GetAncestor(hit, GA_ROOTOWNER) == window)) return;
+
+    RECT icon{};
+    if (!GetTrayIconRect(&icon)) {
+        AcquireSRWLockShared(&g_trayIconRectLock);
+        icon = g_trayIconRect;
+        ReleaseSRWLockShared(&g_trayIconRectLock);
+    }
+    if (PtInRect(&icon, point)) return;
+
+    Wh_Log(L"Mixer: closing after outside click");
+    HideMixer(window);
 }
 
 void ArmTrayWheel() {
@@ -5197,6 +5474,7 @@ void ShowSourceMenu(HWND window, int row, POINT screenPoint) {
     AppendMenuW(menu, MF_STRING, MENU_SOURCE_HIDE, L"Hide temporarily");
 
     g_sourceMenuOpen = true;
+    SetOutsideClickWatch(false);
     KillTimer(window, TIMER_CHECK_FOCUS);
     SetForegroundWindow(window);
 
@@ -5226,6 +5504,7 @@ void ShowSourceMenu(HWND window, int row, POINT screenPoint) {
         PostMessageW(window, WM_APP_DEFAULT_OUTPUT_CHANGED, 0, 0);
     }
     if (!IsWindow(window)) return;
+    SetOutsideClickWatch(g_settings.closeOnOutsideClick && MixerOpen(window));
 
     if (command == MENU_SOURCE_HIDE) {
         RefreshSourceList(window);
@@ -5322,12 +5601,18 @@ void ShowTrayMenu(HWND hWnd, int x, int y) {
     UINT flags = TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON;
     if (onTaskbar) flags |= horizontal ? TPM_VERTICAL : TPM_HORIZONTAL;
 
+    g_trayContextMenuOpen = true;
+    SetOutsideClickWatch(false);
     SetForegroundWindow(hWnd);
     UINT command = static_cast<UINT>(TrackPopupMenuEx(
         menu, flags, x, y, hWnd, onTaskbar ? &avoid : nullptr));
 
     PostMessageW(hWnd, WM_NULL, 0, 0);
     DestroyMenu(menu);
+    g_trayContextMenuOpen = false;
+    if (IsWindow(hWnd)) {
+        SetOutsideClickWatch(g_settings.closeOnOutsideClick && MixerOpen(hWnd));
+    }
 
     if (g_pendingDefaultOutputChange) {
         g_pendingDefaultOutputChange = false;
@@ -5422,9 +5707,13 @@ HRESULT SetPlaybackOutput(const std::wstring& id) {
     HRESULT result = CoCreateInstance(kCLSID_PolicyConfigClient, nullptr, CLSCTX_INPROC_SERVER,
                                       kIID_IPolicyConfig, reinterpret_cast<void**>(&policy));
     if (SUCCEEDED(result)) {
-        // Change ordinary playback only. Preserve the communications output.
+        // The communications output is preserved unless the settings ask to
+        // switch all audio.
         result = policy->SetDefaultEndpoint(id.c_str(), eMultimedia);
         if (SUCCEEDED(result)) result = policy->SetDefaultEndpoint(id.c_str(), eConsole);
+        if (SUCCEEDED(result) && g_settings.switchCommunicationsOutput) {
+            result = policy->SetDefaultEndpoint(id.c_str(), eCommunications);
+        }
         policy->Release();
     }
     return result;
@@ -5747,6 +6036,7 @@ void ShowOutputPicker(HWND window) {
     KillTimer(window, TIMER_CHECK_FOCUS);
     std::vector<OutputDevice> outputs;
     std::wstring currentId;
+    std::wstring communicationsId;
     IMMDeviceEnumerator* enumerator = nullptr;
     HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
         CLSCTX_INPROC_SERVER, __uuidof(IMMDeviceEnumerator),
@@ -5759,6 +6049,18 @@ void ShowOutputPicker(HWND window) {
                 currentId = id; CoTaskMemFree(id);
             }
             current->Release();
+        }
+        if (g_settings.switchCommunicationsOutput) {
+            IMMDevice* communications = nullptr;
+            if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eCommunications,
+                &communications))) {
+                LPWSTR id = nullptr;
+                if (SUCCEEDED(communications->GetId(&id)) && id) {
+                    communicationsId = id;
+                    CoTaskMemFree(id);
+                }
+                communications->Release();
+            }
         }
         IMMDeviceCollection* collection = nullptr;
         result = enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &collection);
@@ -5794,7 +6096,10 @@ void ShowOutputPicker(HWND window) {
         g_outputMenuOpen = false;
         return;
     }
-    if (selected >= 0 && selected != current) {
+    bool communicationsDiffer = g_settings.switchCommunicationsOutput && selected >= 0 && outputs[selected].id != communicationsId;
+    // The list marks the multimedia output as current. When switching all
+    // audio, choosing it again still moves the communications output to it.
+    if (selected >= 0 && (selected != current || communicationsDiffer)) {
         result = SetPlaybackOutput(outputs[selected].id);
         if (FAILED(result)) {
             Wh_Log(L"Mixer: output switch failed: 0x%08lX", static_cast<unsigned long>(result));
@@ -5999,6 +6304,11 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             }
             return 0;
 
+        case WM_APP_OUTSIDE_CLICK:
+            HandleOutsideClick(hWnd, static_cast<UINT_PTR>(wParam),
+                               {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)});
+            return 0;
+
         case WM_APP_FINISH_VOLUME_ENTRY:
             if (g_volumeEntry && static_cast<ULONG_PTR>(lParam) == g_volumeEntryGeneration) {
                 FinishVolumeEntry(hWnd, wParam != 0, wParam != 0);
@@ -6054,6 +6364,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             SelectRow(DRAG_MASTER);
             StopDefaultVolumeNotifications();
             LoadSettings();
+            SetOutsideClickWatch(g_settings.closeOnOutsideClick && MixerOpen(hWnd) &&
+                                 !g_sourceMenuOpen && !g_trayContextMenuOpen);
             CreateFonts(hWnd);  // The visual style selects the font families.
             if (!g_settings.moveNotifications) {
                 ReturnNotifications();
@@ -6078,6 +6390,7 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             if (IsWindowVisible(hWnd)) {
                 PositionMixer(hWnd);
             }
+            SetForegroundSwitchWatch(hWnd, g_settings.closeOnAppSwitch);
             InvalidateRect(hWnd, nullptr, FALSE);
             return 0;
 
@@ -6102,6 +6415,10 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             if (wParam == TIMER_TRIM) {
                 KillTimer(hWnd, TIMER_TRIM);
                 if (!IsWindowVisible(hWnd)) TrimMixerMemory();
+                return 0;
+            }
+            if (wParam == TIMER_FOREGROUND_SWITCH) {
+                CheckForegroundSwitch(hWnd);
                 return 0;
             }
             if (wParam == TIMER_CHECK_FOCUS) {
@@ -6367,6 +6684,12 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
             // Refresh it immediately when Windows changes the system accent,
             // even when the mixer itself is forced to the light or dark theme.
             UpdateTheme();
+            if (g_settings.accentBackground) {
+                // The background can change too, and with it the frosted
+                // glass tint and the text color of the master icon.
+                ApplyBackdropBlur(hWnd);
+                RefreshMasterIcons(hWnd, true);
+            }
             InvalidateRect(hWnd, nullptr, FALSE);
             break;
 
@@ -6410,6 +6733,8 @@ LRESULT CALLBACK WindowProc(HWND hWnd, UINT message, WPARAM wParam,
         }
 
         case WM_DESTROY:
+            SetForegroundSwitchWatch(hWnd, false);
+            SetOutsideClickWatch(false);
             FinishVolumeEntry(hWnd, false, false);
             CancelNameTooltip(hWnd);
             StopDefaultVolumeNotifications();
