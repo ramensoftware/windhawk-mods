@@ -46,7 +46,7 @@ For something quieter, set **Switching between Chat and Code** to the quick slid
 
 You can also pick him up and drop him somewhere. He'll find his own way home.
 
-Choose the title's size, color, logo, cursor and animation speed, or set the size to 0 to hide it. The animations stay off if Windows animation effects are off.
+Choose the title's color, logo, cursor and animation speed. The animations stay off if Windows animation effects are off.
 
 ### Type and color
 
@@ -1050,8 +1050,6 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
   for (const node of document.querySelectorAll('.dframe-content-inner :is(' + under + ')')) veil(node);
   rebare();
 })`;
-  // Scrollbars. Marks what scrolls, except where the app hides the scrollbar, and
-  // notes when one is in use. 1 hides idle thumbs, 2 makes them larger, 3 is both.
   // Switching from Code to Chat plays a short scene over the title.
   const scene = `(speed => {
   globalThis.whScene?.stop();
@@ -1063,7 +1061,7 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
   if (motion.matches) {
     const wake = () => { if (motion.matches) return; motion.removeEventListener('change', wake); delete globalThis.whScene; begin(); };
     motion.addEventListener('change', wake);
-    globalThis.whScene = { told() {}, ahead() {}, stop() { motion.removeEventListener('change', wake); delete globalThis.whScene; } };
+    globalThis.whScene = { told() {}, stop() { motion.removeEventListener('change', wake); delete globalThis.whScene; } };
     return;
   }
   let end = null;
@@ -1926,9 +1924,9 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
   const cut = () => { leave(); end?.(); quit(); seat(); };
   addEventListener('resize', cut);
   seat();
-  // Playing ahead of the app, from the press, stalled Clawd while the app opened the
-  // other view, so the scene only follows the switch; ahead is kept as a no-op.
-  globalThis.whScene = { told, ahead() {}, stop() {
+  // The scene only follows the switch. Playing it from the press, ahead of the app,
+  // stalled Clawd while the app opened the other view.
+  globalThis.whScene = { told, stop() {
     leave();
     for (const [name, hear] of hears) removeEventListener(name, hear, true);
     removeEventListener('blur', leave);
@@ -1948,6 +1946,8 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
   globalThis.whScene.stop = () => { motion.removeEventListener('change', calm); halt(); };
   })();
 })`;
+  // Scrollbars. Marks what scrolls, except where the app hides the scrollbar, and
+  // notes when one is in use. 1 hides idle thumbs, 2 makes them larger, 3 is both.
   const bars = `(mode => {
   globalThis.whBars?.stop();
   if (!mode || !document.body) return;
@@ -2634,9 +2634,10 @@ html[data-wh-usage-open] .cds-popup-room:has([data-cds="Popover"] [role="meter"]
   box-shadow: inset 0 0 0 0.5px light-dark(#14141333, #00000040);
 }
 /* Sidebar rows: Chat's are as tall as Code's, and shorter with Compact mode. Both grow
-   with the sidebar text size. Claude sizes Code's rows from --df-row-h and Chat's on
-   its own, so both are set. Rows that wrap to two lines only get a minimum. */
-${side}, ${side} .dframe-sidebar-body { --df-row-h: ${s.compact ? Math.max(26, s.text * 2 - 4) : Math.max(30, s.text * 2)}px !important; }
+   with the sidebar text size, which only applies with the refined sidebar; otherwise they
+   follow Claude's own 14px. Claude sizes Code's rows from --df-row-h and Chat's on its
+   own, so both are set. Rows that wrap to two lines only get a minimum. */
+${side}, ${side} .dframe-sidebar-body { --df-row-h: ${(text => s.compact ? Math.max(26, text * 2 - 4) : Math.max(30, text * 2))(s.fine ? s.text : 14)}px !important; }
 ${side} .sb-row[data-row]:not(.sb-head, [data-wraps], [data-described]) { height: var(--df-row-h) !important; min-height: 0 !important; }
 ${side} .sb-row[data-row]:is([data-wraps], [data-described]) { min-height: var(--df-row-h) !important; }
 ${side} li.sb-row:not(.sb-row-own) > a:is(*, #wh) { line-height: calc(var(--df-row-h) - 2px) !important; padding-block: 1px !important; }
@@ -3081,7 +3082,7 @@ ${style(s)}
     // Clawd waits for the app to open the other view before he starts: begun at the
     // press, he would stall while the app is busy opening it. The quick slide starts here.
     globalThis.whSlide?.ahead(asking === 'code');
-    const back = () => { settle(); globalThis.whScene?.ahead(null); globalThis.whSlide?.ahead(null); if (home.isConnected) follow(home); };
+    const back = () => { settle(); globalThis.whSlide?.ahead(null); if (home.isConnected) follow(home); };
     waiting = setTimeout(back, 5000);
     return back;
   };
@@ -3186,12 +3187,6 @@ ${style(s)}
   } };
 })`;
 
-  // Plan usage in the empty title bar: the share the sidebar's plan wheel shows, the limit
-  // it names and when it resets. Read only from what Claude already shows on the page
-  // (its plan wheel, a tooltip or its usage card while open), and only from words that
-  // name a usage limit, so the conversation's context meter can't be mistaken for it. When the wheel's words
-  // carry no figure, as just after a reset, the share is read from how full the wheel's
-  // ring is drawn. No requests, no account data. With nothing read, nothing shows.
   // Instead of Clawd's acts and the typing: "Code" slides out from under "Claude", or
   // back under it. A copy of the title shows while it moves, set in the title's own type.
   const slide = `(speed => {
@@ -3365,6 +3360,12 @@ ${style(s)}
   } };
 })`;
 
+  // Plan usage in the empty title bar: the share the sidebar's plan wheel shows, the limit
+  // it names and when it resets. Read only from what Claude already shows on the page
+  // (its plan wheel, a tooltip or its usage card while open), and only from words that
+  // name a usage limit, so the conversation's context meter can't be mistaken for it. When the wheel's words
+  // carry no figure, as just after a reset, the share is read from how full the wheel's
+  // ring is drawn. No requests, no account data. With nothing read, nothing shows.
   const usage = `(on => {
   globalThis.whUsage?.stop();
   if (!on || !document.body) return;
@@ -3858,7 +3859,8 @@ ${style(s)}
       state.hold = color => { held.color = color; };
       Object.defineProperty(w, 'setBackgroundColor',
         { configurable: true, writable: true, value: state.hold });
-      w.once('closed', () => windows.delete(w));
+      state.gone = () => windows.delete(w);
+      w.once('closed', state.gone);
       state.deaf = listen(w);
     }
     try {
@@ -3947,7 +3949,8 @@ ${style(s)}
     c.on('did-navigate', state.reset);
     c.on('dom-ready', state.ready);
     c.on('did-finish-load', state.ready);
-    c.once('destroyed', () => { clearTimeout(state.timer); pages.delete(c); });
+    state.gone = () => { clearTimeout(state.timer); pages.delete(c); };
+    c.once('destroyed', state.gone);
     apply(c);
   }
 
@@ -3969,6 +3972,7 @@ ${style(s)}
       c.off('dom-ready', state.ready);
       c.off('did-finish-load', state.ready);
       c.off('did-frame-finish-load', state.frame);
+      c.off('destroyed', state.gone);
       if (isPage(c)) frames(c, '');
       if (state.key) c.removeInsertedCSS(state.key).catch(() => {});
       script(c, 0, 0, 0, 0, 0, 0);
@@ -3977,6 +3981,7 @@ ${style(s)}
     for (const [w, state] of windows) {
       if (w.isDestroyed()) continue;
       try {
+        w.off('closed', state.gone);
         state.deaf?.();
         unlevel(w, state);
         if (w.setBackgroundColor === state.hold) delete w.setBackgroundColor;
@@ -4010,6 +4015,9 @@ ${style(s)}
       text: +m[24], popup: m[25] === '1',
       bars: +m[26] + 2 * m[27], empty: m[28] === '1', box: +m[29], bare: m[30] === '1', compact: m[31] === '1', shimmer: m[32] === '1', codeOpacity: m[33] ? +m[33] : 100, page: m[34] ? +m[34] : 80, usage: m[35] !== '0', slide: m[36] === '1' };
     if (!settings.see) settings.sidebar = settings.chat = settings.menuOpacity = settings.dialogOpacity = settings.box = settings.codeOpacity = settings.page = 100;
+    // The empty title bar is drawn as part of the raised panel, and plan usage shows in it,
+    // so both are off without the panel, even if their own settings are on.
+    settings.empty &&= settings.panel;
     thinNow = thin();
     for (const c of [...pages.keys()]) apply(c);
   });
