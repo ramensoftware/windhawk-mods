@@ -11880,7 +11880,7 @@ void HookIfEnabled(bool applyHooks) {
 
     // clang-format off
     // windows.storage.dll
-    WindhawkUtils::SYMBOL_HOOK windowsStorageDllHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK folderSizeHooks[] = {
         {
             {
                 LR"(protected: static long __cdecl CFSFolder::_GetSize(class CFSFolder *,struct _ITEMID_CHILD const __unaligned *,struct IDFOLDER const __unaligned *,struct tagPROPVARIANT *))",
@@ -11922,8 +11922,8 @@ void HookIfEnabled(bool applyHooks) {
         },
     };
     // clang-format on
-    if (!WindhawkUtils::HookSymbols(module, windowsStorageDllHooks,
-                                    ARRAYSIZE(windowsStorageDllHooks))) {
+    if (!WindhawkUtils::HookSymbols(module, folderSizeHooks,
+                                    ARRAYSIZE(folderSizeHooks))) {
         Wh_Log(L"HookSymbols failed for windows.storage.dll");
         return;
     }
