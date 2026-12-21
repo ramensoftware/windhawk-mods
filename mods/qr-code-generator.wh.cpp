@@ -10,7 +10,7 @@
 // @donateUrl       https://buymeacoffee.com/dpakb
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -ladvapi32
+// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -ladvapi32 -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -19,7 +19,7 @@
 
 ![Sample Screenshot](https://raw.githubusercontent.com/DeepakBalaraman/qr-code-generator/master/assets/screenshot.png)
 
-Press **Win+Shift+Q** and a small card rises from the taskbar with whatever you
+Press **Win+Shift+Q** and a small flyout rises with whatever you
 last copied already turned into a QR code. Type or paste to change the content
 and the code redraws as you type. Copy the image or save it in whatever format
 and folder you like without leaving the card.
@@ -420,6 +420,7 @@ build without exceptions. Thanks, Nayuki.
 #include <d2d1helper.h>
 #include <dwrite.h>
 #include <objbase.h>
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <cmath>
@@ -6127,7 +6128,6 @@ bool g_isToolModProcessLauncher = false;
 bool g_registeredHotkey = false;
 bool g_suppressEditChange = false;
 bool g_trackingMouse = false;
-WNDPROC g_editProc = nullptr;
 
 int g_targetX = 0;
 int g_targetY = 0;
@@ -7019,8 +7019,8 @@ void OnClipboardUpdate() {
     SetTimer(g_card, kClipboardTimer, kClipboardRetryMs, nullptr);
 }
 
-LRESULT CALLBACK EditProc(HWND hwnd, UINT message, WPARAM wParam,
-                          LPARAM lParam) {
+LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
+                                  LPARAM lParam, DWORD_PTR) {
     switch (message) {
         case WM_KEYDOWN:
             if (wParam == VK_ESCAPE) {
@@ -7054,7 +7054,7 @@ LRESULT CALLBACK EditProc(HWND hwnd, UINT message, WPARAM wParam,
         default:
             break;
     }
-    return CallWindowProcW(g_editProc, hwnd, message, wParam, lParam);
+    return DefSubclassProc(hwnd, message, wParam, lParam);
 }
 
 void FinishAnimation() {
@@ -7107,8 +7107,11 @@ LRESULT CALLBACK CardProc(HWND hwnd, UINT message, WPARAM wParam,
                 0, 0, 10, 10, hwnd, reinterpret_cast<HMENU>(kEditId),
                 g_instance, nullptr);
             if (g_edit) {
-                g_editProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(
-                    g_edit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(EditProc)));
+                // Subclass through Windhawk's helper so the shortcut keys can
+                // be picked up before the edit control handles them.
+                WindhawkUtils::SetWindowSubclassFromAnyThread(g_edit,
+                                                              EditSubclassProc,
+                                                              0);
                 SendMessageW(g_edit, EM_SETCUEBANNER, TRUE,
                              reinterpret_cast<LPARAM>(
                                  L"Paste a link, a file or text"));
