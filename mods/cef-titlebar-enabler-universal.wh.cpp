@@ -61,13 +61,13 @@
     * 1.2.47: Chrome runtime is always enabled since this version
     * Try the [noControls](https://github.com/ohitstom/spicetify-extensions/tree/main/noControls) Spicetify extension to remove the space left by the custom window controls
     * Or try my [WMPotify](https://github.com/Ingan121/WMPotify) theme for Windows Media Player 11-like look
-    * Enable Chrome runtime to get a proper window icon. Use `--enable-chrome-runtime` flag or put `app.enable-chrome-runtime=true` in `%appdata%\Spotify\prefs`
+    * Enable Chrome runtime to get a proper window icon on Spotify 1.2.26-1.2.46. Use `--enable-chrome-runtime` flag or put `app.enable-chrome-runtime=true` in `%appdata%\Spotify\prefs`
 * Notes for transparent Spotify windows
     * When the `Enable native frames and title bars on the main window` option is disabled, this mod is not compatible with the [Translucent Windows](https://windhawk.net/mods/translucent-windows) Windhawk mod older than version 1.5
-    * Please update the mod to 1.5+, or use [MicaForEveryone](https://github.com/MicaForEveryone/MicaForEveryone) instead, when the native frames are disabled
+    * Please update the Translucent Windows mod to 1.5+, or use [MicaForEveryone](https://github.com/MicaForEveryone/MicaForEveryone) instead, when the native frames are disabled
 * Notes for Spicetify extension/theme developers
-    * This mod exposes a JavaScript API that can be used to interact with the main window and this mod
-    * The API is available with `window._getSpotifyModule('ctewh')` (1.2.4-1.2.55) or `window.cancelEsperantoCall('ctewh')` (1.2.33-latest)
+    * This mod exposes a JavaScript API that can be used to interact with the main window and this mod (supported since mod version 0.6)
+    * The API is available with `window._getSpotifyModule('ctewh')` (1.2.4-1.2.55), `window.cancelEsperantoCall('ctewh')` (1.2.33-latest), or `window.cancelCosmosRequest('ctewh')` (all supported Spotify versions; available on mod version 1.0 and higher)
     * Use `(window.cancelEsperantoCall || window._getSpotifyModule)('ctewh').query()` to get various information about the window and the mod
     * Various functions are available in the object returned by `_getSpotifyModule('ctewh')` or `cancelEsperantoCall('ctewh')`
     * See [here](https://github.com/Ingan121/WMPotify/blob/master/theme/src/js/utils/WindhawkComm.ts) for a simple example of how to use the functions
@@ -93,8 +93,8 @@
     * `playbackSpeed`: The current playback speed as a decimal number (by `setPlaybackSpeed()`)
     * `speedModSupported`: Whether playback speed modification is supported
     * `immediateSpeedChange`: Whether playback speed changes are applied immediately
-    * Various mod settings as boolean properties (described below)
-* `extendFrame(int: left, int: right, int: top, int: bottom)`
+    * `options`: An object containing various mod settings as boolean properties (described below)
+* `extendFrame(left: int, right: int, top: int, bottom: int)`
     * Extends the window frame into the client area by the given number of pixels on each side. Use `-1, -1, -1, -1` to extend to the entire window.
 * `minimize()`
     * Minimizes the main window.
@@ -104,33 +104,33 @@
     * Closes the main window. Respects the 'minimize to tray' setting, unlike `window.close()`.
 * `focus()`
     * Brings the main window to the foreground and gives it focus.
-* `setLayered(bool: layered, int?: opacity, string?: colorKey)`
+* `setLayered(layered: boolean, opacity?: int, colorKey?: string)`
     * Sets whether the main window is layered (WS_EX_LAYERED).
     * `opacity` is an optional integer parameter (0-255) that sets the opacity of the window when `layered` is true.
     * `colorKey` is an optional string parameter that sets the color key for transparency when `layered` is true. Must be a six-digit hexadecimal RGB value (e.g., "FF00FF" for magenta).
-* `setTransparent(bool: transparent)`
+* `setTransparent(transparent: boolean)`
     * Only available in mod version 1.6 and above; missing in older versions
     * Enables or disables transparent mode. Only works when the transparent rendering option is enabled, and native frames are disabled.
-* `setBackdrop(string: type)`
+* `setBackdrop(type: 'none' | 'mica' | 'acrylic' | 'tabbed')`
     * Sets the backdrop type of the main window. Only supported on Windows 11.
     * `type` can be one of the following values:
         * `"none"`: No backdrop (Only supported on mod version 1.6 and above; will throw an exception on older versions)
         * `"mica"`: Mica backdrop
         * `"acrylic"`: Acrylic backdrop
         * `"tabbed"`: Tabbed backdrop
-* `resizeTo(int: width, int: height)`
+* `resizeTo(width: int, height: int)`
     * Resizes the main window to the given width and height in pixels.
-* `setMinSize(int: minWidth, int: minHeight)`
+* `setMinSize(minWidth: int, minHeight: int)`
     * Sets the minimum size of the main window to the given width and height in pixels.
-* `setTopMost(bool: topMost)`
+* `setTopMost(topMost: boolean)`
     * Sets whether the main window is always on top.
-* `setTitle(string: title)`
+* `setTitle(title: string)`
     * Sets the title bar text of the main window. Ignores the title lock state.
-* `lockTitle(bool: lock)`
+* `lockTitle(lock: boolean)`
     * Prevents the Spotify client from changing the title bar text when `lock` is true.
 * `openSpotifyMenu()`
     * Opens the Spotify menu. Equivalent to pressing the Alt key. Does nothing if the menu button is hidden in the mod settings.
-* `setPlaybackSpeed(float: speed)`
+* `setPlaybackSpeed(speed: float)`
     * Sets the playback speed to the given decimal number. 1.0 represents normal speed.
     * Only available on an x64 version of the Spotify client between 1.2.36 and 1.2.66.
 * `initialOptions`: An object containing the initial mod settings when Spotify was started.
@@ -301,7 +301,7 @@ using namespace std::string_view_literals;
 #define cef_window_handle_t HWND
 #define ANY_MINOR -1
 #define QUERY_END_MARKER 1337
-#define PIPE_NAME L"\\\\.\\pipe\\CTEWH-IPC-%d"
+#define PIPE_NAME L"\\\\.\\pipe\\CTEWH-IPC-%lu"
 #define LAST_TESTED_CEF_VERSION 158 // Update this whenever Spotify bumps the CEF version (after verifying everything works)
 #define CR_RT_1ST_VERSION 119 // First Spotify version to support Chrome runtime
 
@@ -1695,6 +1695,7 @@ void HandleWindhawkComm(LPCWSTR command) {
         if (swscanf(command + 16, L"%d:%d:%d:%d", &left, &right, &top, &bottom) == 4) {
             MARGINS margins = {left, right, top, bottom};
             DwmExtendFrameIntoClientArea_original(g_mainHwnd, &margins);
+            RedrawWindow(g_mainHwnd, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
         }
     // /WH:Minimize, /WH:MaximizeRestore, /WH:Close
     // Send respective window messages to the main window
@@ -1855,37 +1856,37 @@ void HandleWindhawkComm(LPCWSTR command) {
         HANDLE waits[] = {overlapped.hEvent, g_stopEvent};
 
         cte_queryResponse_t queryResponse = {
-            .success =               FALSE,
-            .queryId =               queryId,
+            .success =              FALSE,
+            .queryId =              queryId,
 
-            .isMaximized =           IsZoomed(g_mainHwnd),
-            .isTopMost =             GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_TOPMOST,
-            .isLayered =             GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_LAYERED,
-            .isTransparent =         g_transparentMode,
-            .isThemingEnabled =      IsAppThemed() && IsThemeActive(),
-            .isDwmEnabled =          IsDwmEnabled(),
-            .hwAccelerated =         FindWindowExW(g_mainHwnd, NULL, L"Intermediate D3D Window", NULL) != NULL,
-            .minWidth =              g_minWidth,
-            .minHeight =             g_minHeight,
-            .titleLocked =           g_titleLocked,
-            .dpi =                   (int)GetDpiForWindowWithFallback(g_mainHwnd),
-            .speedModSupported =     CreateTrackPlayer_original != NULL,
-            .playbackSpeed =         g_playbackSpeed,
-            .immediateSpeedChange =  SetPlaybackSpeed != NULL,
+            .isMaximized =          IsZoomed(g_mainHwnd),
+            .isTopMost =            GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_TOPMOST,
+            .isLayered =            GetWindowLong(g_mainHwnd, GWL_EXSTYLE) & WS_EX_LAYERED,
+            .isTransparent =        g_transparentMode,
+            .isThemingEnabled =     IsAppThemed() && IsThemeActive(),
+            .isDwmEnabled =         IsDwmEnabled(),
+            .hwAccelerated =        FindWindowExW(g_mainHwnd, NULL, L"Intermediate D3D Window", NULL) != NULL,
+            .minWidth =             g_minWidth,
+            .minHeight =            g_minHeight,
+            .titleLocked =          g_titleLocked,
+            .dpi =                  (int)GetDpiForWindowWithFallback(g_mainHwnd),
+            .speedModSupported =    CreateTrackPlayer_original != NULL,
+            .playbackSpeed =        g_playbackSpeed,
+            .immediateSpeedChange = SetPlaybackSpeed != NULL,
 
-            .showframe =             cte_settings.showframe,
-            .showframeonothers =     cte_settings.showframeonothers,
-            .showmenu =              cte_settings.showmenu,
-            .showcontrols =          cte_settings.showcontrols,
-            .transparentcontrols =   cte_settings.transparentcontrols,
-            .ignoreminsize =         cte_settings.ignoreminsize,
-            .transparentrendering =  cte_settings.transparentrendering,
-            .noforceddarkmode =      cte_settings.noforceddarkmode,
-            .forceextensions =       cte_settings.forceextensions,
-            .blockupdates =          cte_settings.blockupdates,
-            .allowuntested =         cte_settings.allowuntested,
+            .showframe =            cte_settings.showframe,
+            .showframeonothers =    cte_settings.showframeonothers,
+            .showmenu =             cte_settings.showmenu,
+            .showcontrols =         cte_settings.showcontrols,
+            .transparentcontrols =  cte_settings.transparentcontrols,
+            .ignoreminsize =        cte_settings.ignoreminsize,
+            .transparentrendering = cte_settings.transparentrendering,
+            .noforceddarkmode =     cte_settings.noforceddarkmode,
+            .forceextensions =      cte_settings.forceextensions,
+            .blockupdates =         cte_settings.blockupdates,
+            .allowuntested =        cte_settings.allowuntested,
 
-            .endMarker =             QUERY_END_MARKER
+            .endMarker =            QUERY_END_MARKER
         };
         DWORD bytesWritten;
         BOOL result = WriteFile(g_hPipe, &queryResponse, sizeof(queryResponse), &bytesWritten, &overlapped);
@@ -2011,7 +2012,7 @@ void CreateNamedPipeServer() {
         }
         HANDLE waits[] = {overlapped.hEvent, g_stopEvent};
 
-        wchar_t pipeName[28];
+        wchar_t pipeName[30];
         DWORD sessionId = 0;
         ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
         swprintf_s(pipeName, PIPE_NAME, sessionId);
@@ -2137,7 +2138,7 @@ int ConnectToNamedPipe() {
         return gle;
     }
 
-    wchar_t pipeName[28];
+    wchar_t pipeName[30];
     DWORD sessionId = 0;
     ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
     swprintf_s(pipeName, PIPE_NAME, sessionId);
@@ -2156,6 +2157,17 @@ int ConnectToNamedPipe() {
         int gle = GetLastError();
         Wh_Log(L"CreateFile failed, GLE=%d", gle);
         CloseHandle(g_stopEvent);
+        g_stopEvent = NULL;
+        return gle;
+    }
+
+    DWORD mode = PIPE_READMODE_MESSAGE;
+    if (!SetNamedPipeHandleState(hPipe, &mode, nullptr, nullptr)) {
+        int gle = GetLastError();
+        Wh_Log(L"SetNamedPipeHandleState failed, GLE=%d", gle);
+        CloseHandle(g_stopEvent);
+        g_stopEvent = NULL;
+        CloseHandle(hPipe);
         return gle;
     }
 
