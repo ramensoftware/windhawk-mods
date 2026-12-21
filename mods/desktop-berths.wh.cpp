@@ -2,7 +2,7 @@
 // @id              desktop-berths
 // @name            Desktop Berths
 // @description     Keeps pinned apps static (or hidden) and centers running apps grouped by virtual desktop (Windows 11, left or centered taskbar).
-// @version         0.1.7
+// @version 0.1.13
 // @author          wurenrumian
 // @github          https://github.com/wurenrumian
 // @homepage        https://github.com/wurenrumian/Desktop-Berths
@@ -22,15 +22,28 @@ Separates **pinned** and **running** apps on the Windows 11 taskbar:
   running/active indicator (or hides the pinned zone entirely).
 - **Middle (Running zone)**: Places **all** running apps (including running
   pinned apps) centered across the taskbar using native taskbar buttons, grouped
-  by virtual desktop with optional hairline separators.
+  by virtual desktop with optional hairline separators. A grouped button whose
+  windows span several virtual desktops appears in each matching desktop group
+  (native button in the current desktop's group, clickable clone icons in the
+  other groups). The multi-window accent backing (e.g. the colored shadow in
+  per-button themes) follows each desktop slice: hidden when that slice has
+  only one window, and cloned onto clone icons when it has two or more.
 - When a pinned app is running, its native button moves to the middle running
   zone (keeping hover preview, jump list, progress, and active indicator), while
   a static launcher proxy holds its original spot on the left. Clicking the
   proxy brings the app to the foreground (switching virtual desktops via UI
   Automation when needed).
-- Drag a running taskbar button across virtual desktop groups to move its
-  window(s) to that desktop (when enabled). If the moved app had focus, the
-  active desktop follows it.
+- Drag a running taskbar button across virtual desktop groups to move only the
+  windows on its source desktop group to that desktop (when enabled). If the
+  moved app had focus, the active desktop follows it.
+
+## Screenshots
+
+![Windows 11 default theme, left-aligned taskbar](https://raw.githubusercontent.com/wurenrumian/Desktop-Berths/main/assets/screenshots/windows-default-left.png)
+
+![Windows 11 default theme, centered taskbar](https://raw.githubusercontent.com/wurenrumian/Desktop-Berths/main/assets/screenshots/windows-default-centered.png)
+
+![Matter theme, centered taskbar](https://raw.githubusercontent.com/wurenrumian/Desktop-Berths/main/assets/screenshots/matter-centered.png)
 
 ## Requirements
 
@@ -68,12 +81,14 @@ Separates **pinned** and **running** apps on the Windows 11 taskbar:
   separate left and middle pills.
 - Do not combine with other mods that reposition or resize taskbar buttons
   (e.g. `Taskbar Split`, `Taskbar Start Button Centered Origin`).
-- Pinned apps that are running show a static proxy icon in the pinned zone;
-  clicking it activates/switches to the app, but middle-click (new instance)
-  and right-click jump lists are only available on its native button in the
-  running zone.
-- Dragging a button to another desktop group moves **all** windows of that app
-  (including windows on other desktops) to the target desktop.
+- Pinned apps that are running show a static proxy icon in the pinned zone,
+  and apps spanning virtual desktops show clone icons in the non-current desktop
+  groups. Both clones only handle left clicks (middle-click, hover previews and
+  right-click jump lists are only available on the native button in the running
+  zone).
+- Dragging a button to another desktop group moves only the windows on the
+  source desktop group; windows of the same app on other desktops stay in place
+  (moving all windows is the fallback when desktop mapping is unavailable).
 
 ## License & Credits
 
@@ -117,7 +132,7 @@ bridging, and indicator suppression techniques from:
   $description: Show placeholder slots (with spacing and separator lines when enabled) for virtual desktops that have no running apps. Turn off to hide empty desktops completely.
 - dragToMoveDesktop: true
   $name: Drag across groups to move window to another virtual desktop
-  $description: Drag a running taskbar button over another virtual desktop group to move its window(s) there (follows focus if the moved app was active). Uses internal Windows COM interfaces with automatic fallback if unavailable. Same-group drag reordering remains available when this is off and is remembered until Explorer restarts.
+  $description: Drag a running taskbar button over another virtual desktop group to move the windows from its source desktop group there (follows focus if the moved app was active). Uses internal Windows COM interfaces with automatic fallback if unavailable. Same-group drag reordering remains available when this is off and is remembered until Explorer restarts.
 */
 // ==/WindhawkModSettings==
 
@@ -475,16 +490,8 @@ Fn SlotFn(void* obj, int index) {
     return reinterpret_cast<Fn>((*reinterpret_cast<void***>(obj))[index]);
 }
 
-bool MoveWindowsToDesktop(const std::vector<HWND>& windows,
-                          const GUID& targetDesktopId,
-                          bool switchToTarget,
-                          size_t& outMoved,
-                          bool& outSwitched) {
-    outMoved = 0;
-    outSwitched = false;
-    if (windows.empty()) return false;
-    if (!EnsureInit()) return false;
-
+IVirtualDesktopCompat* FindDesktopById(const GUID& targetDesktopId) {
+    if (!EnsureInit()) return nullptr;
     const auto& spec = kVersionSpecs[g_specIndex];
     IObjectArray* desktops = nullptr;
     HRESULT hr = E_FAIL;
@@ -498,7 +505,7 @@ bool MoveWindowsToDesktop(const std::vector<HWND>& windows,
     if (FAILED(hr) || !desktops) {
         Wh_Log(L"Desktop Berths: GetDesktops failed (0x%08X)",
                static_cast<unsigned>(hr));
-        return false;
+        return nullptr;
     }
 
     IVirtualDesktopCompat* targetDesktop = nullptr;
@@ -519,12 +526,54 @@ bool MoveWindowsToDesktop(const std::vector<HWND>& windows,
         }
     }
     desktops->Release();
+    return targetDesktop;
+}
 
+bool SwitchToDesktop(const GUID& targetDesktopId) {
+    IVirtualDesktopCompat* targetDesktop = FindDesktopById(targetDesktopId);
+    if (!targetDesktop) {
+        Wh_Log(L"Desktop Berths: target desktop GUID not found");
+        return false;
+    }
+    const auto& spec = kVersionSpecs[g_specIndex];
+    HRESULT shr = E_FAIL;
+    if (spec.usesHMonitor) {
+        using SwitchFn = HRESULT(STDMETHODCALLTYPE*)(
+            void*, HMONITOR, IVirtualDesktopCompat*);
+        shr = SlotFn<SwitchFn>(g_mgr, spec.switchDesktopSlot)(
+            g_mgr, nullptr, targetDesktop);
+    } else {
+        using SwitchFn = HRESULT(STDMETHODCALLTYPE*)(
+            void*, IVirtualDesktopCompat*);
+        shr = SlotFn<SwitchFn>(g_mgr, spec.switchDesktopSlot)(
+            g_mgr, targetDesktop);
+    }
+    targetDesktop->Release();
+    if (FAILED(shr)) {
+        Wh_Log(L"Desktop Berths: SwitchDesktop failed (0x%08X)",
+               static_cast<unsigned>(shr));
+        return false;
+    }
+    return true;
+}
+
+bool MoveWindowsToDesktop(const std::vector<HWND>& windows,
+                          const GUID& targetDesktopId,
+                          bool switchToTarget,
+                          size_t& outMoved,
+                          bool& outSwitched) {
+    outMoved = 0;
+    outSwitched = false;
+    if (windows.empty()) return false;
+    if (!EnsureInit()) return false;
+
+    IVirtualDesktopCompat* targetDesktop = FindDesktopById(targetDesktopId);
     if (!targetDesktop) {
         Wh_Log(L"Desktop Berths: target desktop GUID not found");
         return false;
     }
 
+    const auto& spec = kVersionSpecs[g_specIndex];
     using MoveFn = HRESULT(STDMETHODCALLTYPE*)(
         void*, IApplicationViewCompat*, IVirtualDesktopCompat*);
     auto moveFn = SlotFn<MoveFn>(g_mgr, spec.moveViewSlot);
@@ -544,28 +593,10 @@ bool MoveWindowsToDesktop(const std::vector<HWND>& windows,
         }
     }
 
-    if (outMoved > 0 && switchToTarget) {
-        HRESULT shr = E_FAIL;
-        if (spec.usesHMonitor) {
-            using SwitchFn = HRESULT(STDMETHODCALLTYPE*)(
-                void*, HMONITOR, IVirtualDesktopCompat*);
-            shr = SlotFn<SwitchFn>(g_mgr, spec.switchDesktopSlot)(
-                g_mgr, nullptr, targetDesktop);
-        } else {
-            using SwitchFn = HRESULT(STDMETHODCALLTYPE*)(
-                void*, IVirtualDesktopCompat*);
-            shr = SlotFn<SwitchFn>(g_mgr, spec.switchDesktopSlot)(
-                g_mgr, targetDesktop);
-        }
-        if (SUCCEEDED(shr)) {
-            outSwitched = true;
-        } else {
-            Wh_Log(L"Desktop Berths: SwitchDesktop failed (0x%08X)",
-                   static_cast<unsigned>(shr));
-        }
-    }
-
     targetDesktop->Release();
+    if (outMoved > 0 && switchToTarget) {
+        outSwitched = SwitchToDesktop(targetDesktopId);
+    }
     return outMoved > 0;
 }
 
@@ -639,32 +670,49 @@ int CurrentGroupKey(const DesktopList& list) {
     return index >= 0 ? index : kCurrentFallbackGroupKey;
 }
 
-// Returns the desktop group key for a button's windows. Never drops a
-// button: unknown windows fall back to the current desktop group and
-// unresolved windows to the tail group.
-int DesktopGroupForWindows(const std::vector<HWND>& windows,
-                           const DesktopList& list) {
+// Returns every desktop group that contains at least one of the button's
+// windows, sorted by desktop index. Never drops a button: unknown windows
+// fall back to the current desktop group and unresolved windows to the tail
+// group.
+std::vector<int> DesktopGroupsForWindows(const std::vector<HWND>& windows,
+                                         const DesktopList& list,
+                                         std::vector<int>* outCounts = nullptr) {
+    std::vector<int> groups;
+    std::vector<int> counts;
     bool haveVDM = EnsureVDM();
     if (haveVDM) {
-        int best = INT_MAX;
+        std::map<int, int> groupCounts;
         for (HWND hwnd : windows) {
             if (!hwnd) continue;
             GUID desktopId{};
             if (SUCCEEDED(g_vdm->GetWindowDesktopId(hwnd, &desktopId))) {
                 int index = DesktopIndexOf(list, desktopId);
-                if (index >= 0) best = std::min(best, index);
+                if (index >= 0) groupCounts[index]++;
             }
         }
-        if (best != INT_MAX) return best;
+        if (!groupCounts.empty()) {
+            for (auto const& [index, count] : groupCounts) {
+                groups.push_back(index);
+                counts.push_back(count);
+            }
+            if (outCounts) *outCounts = std::move(counts);
+            return groups;
+        }
 
+        int onCurrentCount = 0;
         for (HWND hwnd : windows) {
             if (!hwnd) continue;
             BOOL onCurrent = FALSE;
             if (SUCCEEDED(
                     g_vdm->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrent)) &&
                 onCurrent) {
-                return CurrentGroupKey(list);
+                ++onCurrentCount;
             }
+        }
+        if (onCurrentCount > 0) {
+            groups.push_back(CurrentGroupKey(list));
+            if (outCounts) outCounts->assign(1, onCurrentCount);
+            return groups;
         }
     }
 
@@ -672,9 +720,25 @@ int DesktopGroupForWindows(const std::vector<HWND>& windows,
     // button in the current desktop group when we know a current desktop,
     // otherwise in the native-order tail.
     if (!windows.empty() && (list.hasCurrent || !list.ids.empty())) {
-        return CurrentGroupKey(list);
+        groups.push_back(CurrentGroupKey(list));
+        if (outCounts) {
+            outCounts->assign(1, static_cast<int>(windows.size()));
+        }
+        return groups;
     }
-    return kTailGroupKey;
+    groups.push_back(kTailGroupKey);
+    if (outCounts) outCounts->assign(1, static_cast<int>(windows.size()));
+    return groups;
+}
+
+int PrimaryDesktopGroup(const std::vector<int>& groups,
+                        const DesktopList& list) {
+    if (groups.empty()) return kTailGroupKey;
+    int current = CurrentGroupKey(list);
+    if (std::find(groups.begin(), groups.end(), current) != groups.end()) {
+        return current;
+    }
+    return groups.front();
 }
 
 // ---------------------------------------------------------------------------
@@ -1331,6 +1395,45 @@ bool ResolveButtonWindows(winrt::Windows::Foundation::IInspectable const& item,
     return false;
 }
 
+// Cheap total window count for a taskbar button, without resolving HWNDs.
+// Used by UpdateVisualStates to notice a group gaining/losing a window
+// immediately; -1 means the count is unavailable right now.
+int ReadButtonTotalWindowCount(FrameworkElement const& button) {
+    try {
+        auto item = GetButtonItem(button);
+        if (!item) return -1;
+        void* raw = winrt::get_abi(item);
+        ViewModelKind kind = GetViewModelKind(raw);
+        if (kind == ViewModelKind::kWindow) return 1;
+        if (kind != ViewModelKind::kGroup ||
+            !IsViewModelBridgeAvailable()) {
+            return -1;
+        }
+        void* groupViewModel = FindInterfaceByVtable(
+            raw, TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable);
+        if (!groupViewModel) return -1;
+        winrt::com_ptr<::IUnknown> taskGroupUnknown;
+        if (FAILED(TaskListGroupViewModel_get_TaskGroup(
+                groupViewModel, taskGroupUnknown.put_void())) ||
+            !taskGroupUnknown) {
+            return -1;
+        }
+        winrt::com_ptr<ITaskGroupCompat> taskGroup;
+        if (FAILED(taskGroupUnknown->QueryInterface(
+                IID_ITaskGroupCompat, taskGroup.put_void()))) {
+            return -1;
+        }
+        winrt::Windows::Foundation::Collections::IVectorView<
+            winrt::Windows::Foundation::IInspectable>
+            items;
+        if (SUCCEEDED(taskGroup->get_Items(winrt::put_abi(items))) && items) {
+            return static_cast<int>(items.Size());
+        }
+    } catch (...) {
+    }
+    return -1;
+}
+
 // ---------------------------------------------------------------------------
 // Native pinned-button visuals suppression
 // ---------------------------------------------------------------------------
@@ -1601,6 +1704,87 @@ void ApplyPinnedStyle(FrameworkElement const& button, bool suppress) {
     }
 }
 
+// When a grouped button is split across virtual desktops, hide Windows'
+// MultiWindowElement accent backing on the native slot when that slot's
+// desktop slice has only one window. The clone slots never draw it either.
+struct MultiWindowHideState {
+    winrt::weak_ref<FrameworkElement> button;
+    winrt::weak_ref<FrameworkElement> part;
+    bool hidden = false;
+};
+std::unordered_map<void*, MultiWindowHideState> g_multiWindowHidden;
+
+FrameworkElement FindMultiWindowElement(FrameworkElement const& button) {
+    auto iconPanel = FindChildByName(button, L"IconPanel");
+    auto found = iconPanel
+                       ? FindChildByName(iconPanel, L"MultiWindowElement")
+                       : nullptr;
+    if (!found) found = FindChildByName(button, L"MultiWindowElement");
+    return found;
+}
+
+void SetMultiWindowIndicatorHidden(FrameworkElement const& button,
+                                   bool hidden) {
+    if (!button) return;
+    void* key = winrt::get_abi(button);
+    if (!hidden) {
+        auto it = g_multiWindowHidden.find(key);
+        if (it == g_multiWindowHidden.end()) return;
+        if (it->second.hidden) {
+            if (auto part = it->second.part.get()) {
+                SetElementVisualOpacity(part, 1.0f);
+            }
+        }
+        g_multiWindowHidden.erase(it);
+        return;
+    }
+    auto& entry = g_multiWindowHidden[key];
+    if (entry.button.get() != button) {
+        entry = MultiWindowHideState{};
+        entry.button = button;
+    }
+    auto part = entry.part.get();
+    if (!part) {
+        part = FindMultiWindowElement(button);
+        if (!part) return;
+        entry.part = part;
+    }
+    // Re-assert on every layout: ApplyPinnedStyle(false) can restore the
+    // part's composition opacity when a pinned static button starts running.
+    SetElementVisualOpacity(part, 0.0f);
+    entry.hidden = true;
+}
+
+// Re-apply the hidden state after TaskListButton's own visual-state update:
+// the template can animate/show MultiWindowElement again on activation,
+// hover or view-model changes even while the desktop slice still has one
+// window.
+void ReassertMultiWindowIndicatorHidden(FrameworkElement const& button) {
+    if (!button) return;
+    void* key = winrt::get_abi(button);
+    auto it = g_multiWindowHidden.find(key);
+    if (it == g_multiWindowHidden.end() || !it->second.hidden ||
+        it->second.button.get() != button) {
+        return;
+    }
+    auto part = it->second.part.get();
+    if (!part) {
+        part = FindMultiWindowElement(button);
+        if (!part) return;
+        it->second.part = part;
+    }
+    SetElementVisualOpacity(part, 0.0f);
+}
+
+void RestoreAllMultiWindowHidden() {
+    for (auto& [key, entry] : g_multiWindowHidden) {
+        if (auto part = entry.part.get()) {
+            SetElementVisualOpacity(part, 1.0f);
+        }
+    }
+    g_multiWindowHidden.clear();
+}
+
 bool IsVisibleBrush(media::Brush const& brush) {
     if (!brush) return false;
     if (auto solid = brush.try_as<media::SolidColorBrush>()) {
@@ -1610,7 +1794,7 @@ bool IsVisibleBrush(media::Brush const& brush) {
 }
 
 // ---------------------------------------------------------------------------
-// Button tile style cloning (for PinnedProxyOverlay to match native buttons)
+// Button tile style cloning (for ProxyIconOverlay to match native buttons)
 // ---------------------------------------------------------------------------
 
 struct ButtonTileStyle {
@@ -1619,6 +1803,19 @@ struct ButtonTileStyle {
     CornerRadius cornerRadius{};
     media::Brush borderBrush{nullptr};
     Thickness borderThickness{};
+    double offsetX = 0.0;
+    double offsetY = 0.0;
+    double width = 0.0;
+    double height = 0.0;
+};
+
+struct MultiWindowStyle {
+    bool hasElement = false;
+    media::Brush background{nullptr};
+    media::Brush borderBrush{nullptr};
+    Thickness borderThickness{};
+    CornerRadius cornerRadius{};
+    double opacity = 1.0;
     double offsetX = 0.0;
     double offsetY = 0.0;
     double width = 0.0;
@@ -1661,6 +1858,53 @@ ButtonTileStyle ExtractButtonTileStyle(FrameworkElement const& refButton) {
             style.borderBrush = borderBrush;
             style.borderThickness = borderThickness;
         }
+        style.offsetX = std::max(0.0, static_cast<double>(pt.X));
+        style.offsetY = std::max(0.0, static_cast<double>(pt.Y));
+        style.width = w;
+        style.height = h;
+    } catch (...) {
+    }
+    return style;
+}
+
+MultiWindowStyle ExtractMultiWindowStyle(FrameworkElement const& refButton) {
+    MultiWindowStyle style;
+    if (!refButton) return style;
+    try {
+        auto element = FindMultiWindowElement(refButton);
+        if (!element) return style;
+        if (element.Visibility() == Visibility::Collapsed) return style;
+        double opacity = element.Opacity();
+        if (opacity <= 0.01) return style;
+
+        media::Brush bg{nullptr};
+        media::Brush borderBrush{nullptr};
+        CornerRadius radius{};
+        Thickness borderThickness{};
+        if (auto border = element.try_as<Controls::Border>()) {
+            bg = border.Background();
+            radius = border.CornerRadius();
+            borderBrush = border.BorderBrush();
+            borderThickness = border.BorderThickness();
+        } else if (auto panel = element.try_as<Controls::Panel>()) {
+            bg = panel.Background();
+        } else {
+            return style;
+        }
+        if (!IsVisibleBrush(bg) && !IsVisibleBrush(borderBrush)) return style;
+
+        double w = element.ActualWidth();
+        double h = element.ActualHeight();
+        if (w <= 0.5 || h <= 0.5) return style;
+        auto pt =
+            element.TransformToVisual(refButton).TransformPoint({0.0, 0.0});
+        style.hasElement = true;
+        style.background = bg;
+        style.borderBrush = IsVisibleBrush(borderBrush) ? borderBrush : nullptr;
+        style.borderThickness =
+            style.borderBrush ? borderThickness : Thickness{0, 0, 0, 0};
+        style.cornerRadius = radius;
+        style.opacity = opacity;
         style.offsetX = std::max(0.0, static_cast<double>(pt.X));
         style.offsetY = std::max(0.0, static_cast<double>(pt.Y));
         style.width = w;
@@ -2057,9 +2301,89 @@ void ActivateButtonWindowsOrInvoke(FrameworkElement const& realButton) {
     tryUiaInvoke();
 }
 
-struct PinnedProxyItem {
+// Activates a specific virtual desktop's windows of a grouped taskbar button.
+// Used by the per-desktop clone icon for apps whose windows span desktops.
+void ActivateButtonWindowsOnDesktop(FrameworkElement const& realButton,
+                                    const GUID& desktopId) {
+    if (!realButton) return;
+    try {
+        auto item = GetButtonItem(realButton);
+        ViewModelKind kind = item ? GetViewModelKind(winrt::get_abi(item))
+                                  : ViewModelKind::kNone;
+        std::vector<HWND> windows;
+        if (!IsViewModelBridgeAvailable() || kind == ViewModelKind::kNone ||
+            !ResolveButtonWindows(item, kind, windows) || windows.empty()) {
+            ActivateButtonWindowsOrInvoke(realButton);
+            return;
+        }
+
+        std::vector<HWND> desktopWindows;
+        if (EnsureVDM()) {
+            for (HWND hwnd : windows) {
+                if (!hwnd) continue;
+                GUID id{};
+                if (SUCCEEDED(g_vdm->GetWindowDesktopId(hwnd, &id)) &&
+                    IsEqualGUID(id, desktopId)) {
+                    desktopWindows.push_back(hwnd);
+                }
+            }
+        }
+        if (desktopWindows.empty()) {
+            ActivateButtonWindowsOrInvoke(realButton);
+            return;
+        }
+
+        HWND target = nullptr;
+        for (HWND hwnd : desktopWindows) {
+            if (!hwnd || !IsWindow(hwnd)) continue;
+            if (!IsIconic(hwnd)) {
+                target = hwnd;
+                break;
+            }
+            if (!target) target = hwnd;
+        }
+        if (!target) {
+            ActivateButtonWindowsOrInvoke(realButton);
+            return;
+        }
+
+        BOOL onCurrent = TRUE;
+        if (EnsureVDM()) {
+            g_vdm->IsWindowOnCurrentVirtualDesktop(target, &onCurrent);
+        }
+        if (!onCurrent) {
+            bool switched = vd_move::SwitchToDesktop(desktopId);
+            Wh_Log(L"Desktop Berths: alias click target=%p wins=%zu switched=%d",
+                   target, desktopWindows.size(), switched ? 1 : 0);
+            if (!switched) {
+                ActivateButtonWindowsOrInvoke(realButton);
+                return;
+            }
+        }
+        if (IsIconic(target)) {
+            ShowWindowAsync(target, SW_RESTORE);
+        }
+        BOOL fgOk = SetForegroundWindow(target);
+        if (!fgOk || GetForegroundWindow() != target) {
+            SwitchToThisWindow(target, TRUE);
+        }
+        bool nowFg = (GetForegroundWindow() == target);
+        Wh_Log(L"Desktop Berths: alias click target=%p wins=%zu onCur=%d "
+               L"fgOk=%d nowFg=%d",
+               target, desktopWindows.size(), onCurrent ? 1 : 0, fgOk ? 1 : 0,
+               nowFg ? 1 : 0);
+        if (!nowFg) {
+            ActivateButtonWindowsOrInvoke(realButton);
+        }
+    } catch (...) {
+    }
+}
+
+struct ProxyIconItem {
     winrt::weak_ref<FrameworkElement> sourceButton;
-    std::wstring appId;
+    std::wstring poolKey;
+    GUID desktopId{};
+    bool hasDesktopId = false;
     double x = 0;
     double width = 0;
     double height = 0;
@@ -2067,6 +2391,8 @@ struct PinnedProxyItem {
     double iconHeight = 24.0;
     media::ImageSource iconSource{nullptr};
     ButtonTileStyle tile;
+    bool showMultiWindow = false;
+    MultiWindowStyle multiWindow;
     std::wstring tooltip;
 };
 
@@ -2077,6 +2403,7 @@ struct ProxyVisualCacheEntry {
     double iconWidth = 24.0;
     double iconHeight = 24.0;
     ButtonTileStyle tile;
+    MultiWindowStyle multiWindow;
     std::wstring tooltip;
 };
 
@@ -2106,6 +2433,7 @@ ProxyVisualCacheEntry const& GetProxyVisual(FrameworkElement const& button) {
     ExtractButtonIcon(button, entry.iconSource, entry.iconWidth,
                       entry.iconHeight);
     entry.tile = ExtractButtonTileStyle(button);
+    entry.multiWindow = ExtractMultiWindowStyle(button);
     try {
         auto name = Automation::AutomationProperties::GetName(button);
         entry.tooltip.assign(name.c_str(), name.size());
@@ -2115,12 +2443,15 @@ ProxyVisualCacheEntry const& GetProxyVisual(FrameworkElement const& button) {
         .first->second;
 }
 
-struct PinnedProxySlot {
+struct ProxyIconSlot {
     Controls::Border host{nullptr};
+    Controls::Border multiWindow{nullptr};
     Controls::Border tile{nullptr};
     Controls::Image image{nullptr};
     winrt::weak_ref<FrameworkElement> sourceButton;
-    std::wstring appId;
+    std::wstring poolKey;
+    GUID desktopId{};
+    bool hasDesktopId = false;
     media::ImageSource iconRef{nullptr};
     std::wstring tooltip;
     winrt::event_token pressedToken{};
@@ -2223,8 +2554,11 @@ double ApplyDragTranslation(FrameworkElement const& visual,
     return desired;
 }
 
-struct PinnedProxyOverlay : OverlayCanvas {
-    std::vector<PinnedProxySlot> pool;
+struct ProxyIconOverlay : OverlayCanvas {
+    std::vector<ProxyIconSlot> pool;
+    int zIndex = 10;
+    wchar_t const* logLabel = L"proxy";
+    bool loggedNoHost = false;
 
     void Cleanup() {
         for (auto& slot : pool) {
@@ -2251,22 +2585,23 @@ struct PinnedProxyOverlay : OverlayCanvas {
         if (canvas && host == target) return true;
         Cleanup();
         if (!target) {
-            static std::atomic<bool> loggedPanel;
-            if (!loggedPanel.exchange(true)) {
+            if (!loggedNoHost) {
+                loggedNoHost = true;
                 Wh_Log(L"Desktop Berths: no overlay Panel found under %s; "
-                       L"static pinned proxies unavailable",
+                       L"%s overlay unavailable",
                        content ? winrt::get_class_name(content).c_str()
-                               : L"(null)");
+                               : L"(null)",
+                       logLabel);
             }
             return false;
         }
         // Transparent Background=null lets clicks pass through empty area
         // while child proxy Borders stay clickable.
-        return Attach(target, 10, true, L"proxy", true);
+        return Attach(target, zIndex, true, logLabel, true);
     }
 
     void Update(FrameworkElement const& content,
-                std::vector<PinnedProxyItem> const& items) {
+                std::vector<ProxyIconItem> const& items) {
         if (items.empty()) {
             HideAll();
             return;
@@ -2282,6 +2617,13 @@ struct PinnedProxyOverlay : OverlayCanvas {
 
                 Controls::Grid innerGrid;
                 innerGrid.IsHitTestVisible(false);
+
+                Controls::Border multiWindow;
+                multiWindow.IsHitTestVisible(false);
+                multiWindow.HorizontalAlignment(HorizontalAlignment::Left);
+                multiWindow.VerticalAlignment(VerticalAlignment::Top);
+                multiWindow.Visibility(Visibility::Collapsed);
+                innerGrid.Children().Append(multiWindow);
 
                 Controls::Border tile;
                 tile.IsHitTestVisible(false);
@@ -2329,13 +2671,19 @@ struct PinnedProxyOverlay : OverlayCanvas {
                         }
                         if (auto realButton = pool[index].sourceButton.get()) {
                             args.Handled(true);
-                            ActivateButtonWindowsOrInvoke(realButton);
+                            if (pool[index].hasDesktopId) {
+                                ActivateButtonWindowsOnDesktop(
+                                    realButton, pool[index].desktopId);
+                            } else {
+                                ActivateButtonWindowsOrInvoke(realButton);
+                            }
                         }
                     });
 
                 canvas.Children().Append(border);
-                PinnedProxySlot slot{};
+                ProxyIconSlot slot{};
                 slot.host = border;
+                slot.multiWindow = multiWindow;
                 slot.tile = tile;
                 slot.image = image;
                 slot.pressedToken = pressedToken;
@@ -2343,14 +2691,14 @@ struct PinnedProxyOverlay : OverlayCanvas {
                 pool.push_back(std::move(slot));
             }
 
-            // Keep each appId bound to the same pool Border across reorders so
+            // Keep each icon bound to the same pool Border across reorders so
             // an actively dragged proxy never swaps out from under capture.
             std::vector<int> itemToSlot(items.size(), -1);
             std::vector<bool> slotUsed(pool.size(), false);
             for (size_t i = 0; i < items.size(); ++i) {
-                if (items[i].appId.empty()) continue;
+                if (items[i].poolKey.empty()) continue;
                 for (size_t j = 0; j < pool.size(); ++j) {
-                    if (!slotUsed[j] && pool[j].appId == items[i].appId) {
+                    if (!slotUsed[j] && pool[j].poolKey == items[i].poolKey) {
                         itemToSlot[i] = static_cast<int>(j);
                         slotUsed[j] = true;
                         break;
@@ -2377,7 +2725,9 @@ struct PinnedProxyOverlay : OverlayCanvas {
                 auto& slot = pool[slotIdx];
                 const auto& item = items[i];
                 slot.sourceButton = item.sourceButton;
-                slot.appId = item.appId;
+                slot.poolKey = item.poolKey;
+                slot.desktopId = item.desktopId;
+                slot.hasDesktopId = item.hasDesktopId;
                 double h = item.height > 0 ? item.height : hostHeight;
                 double top = std::max(0.0, (hostHeight - h) / 2.0);
                 if (slot.host.Width() != item.width) {
@@ -2390,6 +2740,31 @@ struct PinnedProxyOverlay : OverlayCanvas {
                 slot.host.Translation(
                     winrt::Windows::Foundation::Numerics::float3{0, 0, 0});
                 Controls::Canvas::SetTop(slot.host, top);
+                if (item.showMultiWindow && item.multiWindow.hasElement) {
+                    auto const& mw = item.multiWindow;
+                    slot.multiWindow.Background(mw.background);
+                    slot.multiWindow.CornerRadius(mw.cornerRadius);
+                    if (mw.borderBrush) {
+                        slot.multiWindow.BorderBrush(mw.borderBrush);
+                        slot.multiWindow.BorderThickness(mw.borderThickness);
+                    } else {
+                        slot.multiWindow.BorderBrush(nullptr);
+                        slot.multiWindow.BorderThickness(Thickness{0, 0, 0, 0});
+                    }
+                    double mwW = std::min(mw.width, item.width);
+                    double mwH = std::min(mw.height, h);
+                    double mox = std::clamp(mw.offsetX, 0.0,
+                                            std::max(0.0, item.width - mwW));
+                    double moy = std::clamp(mw.offsetY, 0.0,
+                                            std::max(0.0, h - mwH));
+                    slot.multiWindow.Width(mwW);
+                    slot.multiWindow.Height(mwH);
+                    slot.multiWindow.Margin(Thickness{mox, moy, 0, 0});
+                    slot.multiWindow.Opacity(mw.opacity);
+                    slot.multiWindow.Visibility(Visibility::Visible);
+                } else {
+                    slot.multiWindow.Visibility(Visibility::Collapsed);
+                }
                 if (item.tile.hasTile) {
                     slot.tile.Background(item.tile.background);
                     slot.tile.CornerRadius(item.tile.cornerRadius);
@@ -2444,16 +2819,18 @@ struct PinnedProxyOverlay : OverlayCanvas {
             for (size_t j = 0; j < pool.size(); ++j) {
                 if (slotUsed[j]) continue;
                 pool[j].sourceButton = {};
-                pool[j].appId.clear();
+                pool[j].poolKey.clear();
+                pool[j].hasDesktopId = false;
                 pool[j].host.Translation(
                     winrt::Windows::Foundation::Numerics::float3{0, 0, 0});
                 pool[j].host.Visibility(Visibility::Collapsed);
             }
         } catch (winrt::hresult_error const& e) {
-            Wh_Log(L"Desktop Berths: proxy Update hresult=0x%08X %s",
-                   static_cast<unsigned>(e.code()), e.message().c_str());
+            Wh_Log(L"Desktop Berths: %s Update hresult=0x%08X %s",
+                   logLabel, static_cast<unsigned>(e.code()),
+                   e.message().c_str());
         } catch (...) {
-            Wh_Log(L"Desktop Berths: proxy Update failed");
+            Wh_Log(L"Desktop Berths: %s Update failed", logLabel);
         }
     }
 
@@ -2461,7 +2838,8 @@ struct PinnedProxyOverlay : OverlayCanvas {
         for (auto& slot : pool) {
             try {
                 slot.sourceButton = {};
-                slot.appId.clear();
+                slot.poolKey.clear();
+                slot.hasDesktopId = false;
                 slot.host.Translation(
                     winrt::Windows::Foundation::Numerics::float3{0, 0, 0});
                 slot.host.Visibility(Visibility::Collapsed);
@@ -2471,11 +2849,21 @@ struct PinnedProxyOverlay : OverlayCanvas {
     }
 };
 
-[[clang::no_destroy]] std::optional<PinnedProxyOverlay> g_pinnedProxiesOpt;
+[[clang::no_destroy]] std::optional<ProxyIconOverlay> g_pinnedProxiesOpt;
+[[clang::no_destroy]] std::optional<ProxyIconOverlay> g_desktopAliasesOpt;
 
-PinnedProxyOverlay& PinnedProxies() {
+ProxyIconOverlay& PinnedProxies() {
     if (!g_pinnedProxiesOpt) g_pinnedProxiesOpt.emplace();
     return *g_pinnedProxiesOpt;
+}
+
+ProxyIconOverlay& DesktopAliases() {
+    if (!g_desktopAliasesOpt) {
+        g_desktopAliasesOpt.emplace();
+        g_desktopAliasesOpt->zIndex = 8;
+        g_desktopAliasesOpt->logLabel = L"desktop alias";
+    }
+    return *g_desktopAliasesOpt;
 }
 
 // ---------------------------------------------------------------------------
@@ -2494,6 +2882,7 @@ struct RunningButtonSlot {
     double startX = 0.0;
     double endX = 0.0;
     std::wstring appId;
+    bool isAlias = false;
 };
 
 std::vector<DesktopGroupZone> g_desktopZones;
@@ -2619,6 +3008,13 @@ std::wstring ButtonAppId(FrameworkElement const& element) {
     } catch (...) {
         return {};
     }
+}
+
+std::wstring ProxyKeyFor(FrameworkElement const& button, int desktopGroup) {
+    wchar_t buffer[64];
+    swprintf_s(buffer, L"%p:%d",
+               winrt::get_abi(button), desktopGroup);
+    return buffer;
 }
 
 // Per-desktop in-memory running order learned from drag-reordering in the
@@ -3043,16 +3439,35 @@ bool MoveGestureWindowToDesktop(DragGesture const& gesture, int dst) {
         Wh_Log(L"Desktop Berths: drag move skipped (no windows resolved)");
         return false;
     }
+    // A grouped button may span several desktops. Dragging its primary slot
+    // moves only the windows that belong to that source desktop group; when
+    // desktop mapping is unavailable, keep the old move-all fallback.
+    std::vector<HWND> moveWindows;
+    if (gesture.sourceGroup >= 0 &&
+        static_cast<size_t>(gesture.sourceGroup) < list.ids.size() &&
+        EnsureVDM()) {
+        for (HWND hwnd : windows) {
+            if (!hwnd) continue;
+            GUID desktopId{};
+            if (SUCCEEDED(g_vdm->GetWindowDesktopId(hwnd, &desktopId)) &&
+                IsEqualGUID(desktopId, list.ids[gesture.sourceGroup])) {
+                moveWindows.push_back(hwnd);
+            }
+        }
+    }
+    if (moveWindows.empty()) {
+        moveWindows = windows;
+    }
     HWND focusHwnd = FindFocusedWindowInList(
-        windows, gesture.prevForeground, GetForegroundWindow());
+        moveWindows, gesture.prevForeground, GetForegroundWindow());
     bool followFocus = (focusHwnd != nullptr);
     size_t moved = 0;
     bool switched = false;
     bool ok = vd_move::MoveWindowsToDesktop(
-        windows, list.ids[dst], followFocus, moved, switched);
-    Wh_Log(L"Desktop Berths: drag move D%d -> D%d wins=%zu moved=%zu ok=%d follow=%d switched=%d",
-           gesture.sourceGroup, dst, windows.size(), moved, ok ? 1 : 0,
-           followFocus ? 1 : 0, switched ? 1 : 0);
+        moveWindows, list.ids[dst], followFocus, moved, switched);
+    Wh_Log(L"Desktop Berths: drag move D%d -> D%d wins=%zu/%zu moved=%zu ok=%d follow=%d switched=%d",
+           gesture.sourceGroup, dst, moveWindows.size(), windows.size(), moved,
+           ok ? 1 : 0, followFocus ? 1 : 0, switched ? 1 : 0);
     if (switched && focusHwnd && IsWindow(focusHwnd)) {
         if (IsIconic(focusHwnd)) {
             ShowWindowAsync(focusHwnd, SW_RESTORE);
@@ -3091,6 +3506,7 @@ HRESULT WINAPI PointerPressed_Hook(void* self, void* rawArgs) {
 
         RunningButtonSlot const* foundSlot = nullptr;
         for (auto const& slot : g_runningSlots) {
+            if (slot.isAlias) continue;
             auto slotButton = slot.button.get();
             if (slotButton && slotButton == source) {
                 foundSlot = &slot;
@@ -3135,13 +3551,14 @@ HRESULT WINAPI PointerPressed_Hook(void* self, void* rawArgs) {
         for (auto const& slot : g_runningSlots) {
             if (slot.desktopGroup != foundSlot->desktopGroup) continue;
             auto slotButton = slot.button.get();
-            if (!slotButton) continue;
             DragSlotInfo info;
-            info.appId = slot.appId.empty() ? ButtonAppId(slotButton)
-                                            : slot.appId;
+            info.appId = slot.appId;
+            if (info.appId.empty() && slotButton) {
+                info.appId = ButtonAppId(slotButton);
+            }
             info.startX = slot.startX;
             info.endX = slot.endX;
-            if (slotButton == source) {
+            if (!slot.isAlias && slotButton && slotButton == source) {
                 g.sourceIndex = static_cast<int>(g.groupSlots.size());
             }
             g.groupSlots.push_back(std::move(info));
@@ -3240,7 +3657,11 @@ HRESULT WINAPI PointerReleased_Hook(void* self, void* rawArgs) {
             RestoreOriginalGroupOrders(gesture);
             RestoreDraggedNativeState(gesture);
             bool moved = MoveGestureWindowToDesktop(gesture, dst);
-            StartDragSettle(gesture, dropX, moved ? dst : gesture.sourceGroup,
+            // After moving a subset of a multi-desktop group, the native slot
+            // may land in a different desktop group than dst (or its primary
+            // group may change once the current desktop has no windows left),
+            // so settle into whatever the refreshed layout computes.
+            StartDragSettle(gesture, dropX, moved ? -1 : gesture.sourceGroup,
                             moved ? 1500 : 600);
             if (moved) InvalidateCache();
             RequestRefresh();
@@ -3322,6 +3743,15 @@ struct ButtonInfo {
     int desktopGroup = kTailGroupKey;
     bool overflow = false;
     std::wstring appId;
+    std::vector<int> desktopGroups;
+    std::vector<int> desktopGroupCounts;
+    int primaryWindowCount = -1;
+};
+
+struct RunningEntry {
+    ButtonInfo* button = nullptr;
+    bool alias = false;
+    int desktopGroup = kTailGroupKey;
 };
 
 struct ButtonInfoCacheEntry {
@@ -3333,6 +3763,8 @@ struct ButtonInfoCacheEntry {
     int desktopGroup = kTailGroupKey;
     ULONGLONG resolvedAt = 0;
     std::vector<HWND> windows;
+    std::vector<int> desktopGroups;
+    std::vector<int> desktopGroupCounts;
 };
 
 std::unordered_map<void*, ButtonInfoCacheEntry> g_buttonInfoCache;
@@ -3356,6 +3788,8 @@ void InvalidateCache() {
 struct ResolvedButton {
     int pinned = -1;
     int desktopGroup = kTailGroupKey;
+    std::vector<int> desktopGroups;
+    std::vector<int> desktopGroupCounts;
     void* itemAbi = nullptr;
 };
 
@@ -3378,6 +3812,8 @@ ResolvedButton ResolveButton(FrameworkElement const& button, bool useCache,
             (!needWindows || it->second.hasWindows)) {
             result.pinned = it->second.pinned;
             result.desktopGroup = it->second.desktopGroup;
+            result.desktopGroups = it->second.desktopGroups;
+            result.desktopGroupCounts = it->second.desktopGroupCounts;
             result.itemAbi = itemAbi;
             return result;
         }
@@ -3397,8 +3833,11 @@ ResolvedButton ResolveButton(FrameworkElement const& button, bool useCache,
         // the middle zone.
         if (ResolveButtonWindows(item, kind, resolvedWindowList) &&
             !resolvedWindowList.empty()) {
+            result.desktopGroups = DesktopGroupsForWindows(
+                resolvedWindowList, GetDesktopList(),
+                &result.desktopGroupCounts);
             result.desktopGroup =
-                DesktopGroupForWindows(resolvedWindowList, GetDesktopList());
+                PrimaryDesktopGroup(result.desktopGroups, GetDesktopList());
             resolvedWindows = true;
         }
     }
@@ -3411,6 +3850,8 @@ ResolvedButton ResolveButton(FrameworkElement const& button, bool useCache,
         entry.pinned = result.pinned;
         entry.hasWindows = resolvedWindows;
         entry.desktopGroup = result.desktopGroup;
+        entry.desktopGroups = result.desktopGroups;
+        entry.desktopGroupCounts = result.desktopGroupCounts;
         entry.resolvedAt = GetTickCount64();
         if (resolvedWindows) {
             entry.windows = std::move(resolvedWindowList);
@@ -3462,7 +3903,8 @@ struct PlanResult {
     winrt::weak_ref<FrameworkElement> content;
     winrt::weak_ref<FrameworkElement> overlayHost;
     std::vector<std::tuple<FrameworkElement, bool>> pinnedStyles;
-    std::vector<PinnedProxyItem> pinnedProxies;
+    std::vector<ProxyIconItem> pinnedProxies;
+    std::vector<ProxyIconItem> desktopAliases;
     std::vector<double> separatorPositions;
 };
 
@@ -3473,11 +3915,13 @@ struct Placement {
     float x;
     PlanZone zone = PlanZone::System;
     bool snap = false;
+    int group = -1;
 };
 
 struct PrevPlacement {
     winrt::weak_ref<FrameworkElement> element;
     PlanZone zone = PlanZone::System;
+    int group = -1;
 };
 
 // Only the arrange/inside flags are accessed from non-taskbar XAML threads.
@@ -3498,7 +3942,7 @@ PlanResult& PlanState() {
 }
 
 void PlanElement(FrameworkElement const& element, double x, PlanZone zone,
-                 bool forceSnap = false) {
+                 bool forceSnap = false, int group = -1) {
     void* key = winrt::get_abi(element);
     bool snap = false;
     if (zone != PlanZone::System) {
@@ -3511,16 +3955,20 @@ void PlanElement(FrameworkElement const& element, double x, PlanZone zone,
             auto prev = g_prevPlan.find(key);
             if (prev != g_prevPlan.end() &&
                 prev->second.element.get() == element) {
-                // Cross-zone moves (pinned <-> running, visible <-> hidden)
-                // snap; moves inside one zone keep the native animation.
-                snap = prev->second.zone != zone;
+                // Cross-zone moves (pinned <-> running, visible <-> hidden) and
+                // desktop-group changes snap; moves inside one group keep the
+                // native animation.
+                snap = prev->second.zone != zone ||
+                       (zone == PlanZone::Running && group >= 0 &&
+                        prev->second.group >= 0 &&
+                        prev->second.group != group);
             } else if (zone == PlanZone::Offscreen) {
                 snap = true;
             }
         }
     }
-    g_arrangePlan.emplace(key, Placement{element, static_cast<float>(x),
-                                         zone, snap});
+    g_arrangePlan.emplace(
+        key, Placement{element, static_cast<float>(x), zone, snap, group});
 }
 
 bool BuildLayoutPlan() {
@@ -3632,6 +4080,8 @@ bool BuildLayoutPlan() {
             auto resolved = ResolveButton(button.element, true, button.running);
             button.pinned = resolved.pinned;
             button.desktopGroup = resolved.desktopGroup;
+            button.desktopGroups = std::move(resolved.desktopGroups);
+            button.desktopGroupCounts = std::move(resolved.desktopGroupCounts);
             button.appId = ButtonAppId(button.element);
         }
 
@@ -3675,23 +4125,51 @@ bool BuildLayoutPlan() {
 
         // Running zone grouped by virtual desktop index (computed before final
         // placement so centered mode can center [System][Pinned?][Running]).
-        std::map<int, std::vector<ButtonInfo*>> groupsByKey;
-        for (auto* button : runningButtons) {
-            groupsByKey[button->desktopGroup].push_back(button);
-        }
+        // A grouped taskbar button whose windows span several desktops gets
+        // one native slot in its primary desktop group (current desktop when
+        // possible) and clickable clone slots in the other desktop groups.
         const auto& desktopList = GetDesktopList();
+        std::map<int, std::vector<RunningEntry>> groupsByKey;
+        for (auto* button : runningButtons) {
+            if (button->desktopGroups.empty()) {
+                button->desktopGroups.push_back(button->desktopGroup);
+            }
+            int primary =
+                PrimaryDesktopGroup(button->desktopGroups, desktopList);
+            button->desktopGroup = primary;
+            button->primaryWindowCount = -1;
+            if (button->desktopGroupCounts.size() !=
+                button->desktopGroups.size()) {
+                button->desktopGroupCounts.assign(button->desktopGroups.size(),
+                                                  0);
+            }
+            for (size_t gi = 0; gi < button->desktopGroups.size(); ++gi) {
+                if (button->desktopGroups[gi] == primary) {
+                    button->primaryWindowCount = button->desktopGroupCounts[gi];
+                }
+            }
+            bool placedPrimary = false;
+            for (int group : button->desktopGroups) {
+                bool isPrimary = group == primary;
+                placedPrimary = placedPrimary || isPrimary;
+                groupsByKey[group].push_back({button, !isPrimary, group});
+            }
+            if (!placedPrimary) {
+                groupsByKey[primary].push_back({button, false, primary});
+            }
+        }
         // Apply in-memory drag-reordered app order within each desktop group.
         for (auto& [key, buttons] : groupsByKey) {
             auto orderIt =
                 g_groupOrder.find(GroupOrderKeyFor(desktopList, key));
             if (orderIt == g_groupOrder.end()) continue;
             SortByAppOrder(buttons, orderIt->second,
-                           [](ButtonInfo* button) -> std::wstring const& {
-                               return button->appId;
+                           [](RunningEntry const& entry) -> std::wstring const& {
+                               return entry.button->appId;
                            });
         }
 
-        std::map<int, std::vector<ButtonInfo*>> orderedGroups;
+        std::map<int, std::vector<RunningEntry>> orderedGroups;
         if (g_settings.showEmptyDesktops.load() && !desktopList.ids.empty()) {
             for (size_t i = 0; i < desktopList.ids.size(); ++i) {
                 orderedGroups[static_cast<int>(i)];
@@ -3708,7 +4186,9 @@ bool BuildLayoutPlan() {
             if (buttons.empty()) {
                 groupsWidth += kEmptyDesktopSlotWidth;
             } else {
-                for (auto* button : buttons) groupsWidth += button->width;
+                for (auto const& entry : buttons) {
+                    groupsWidth += entry.button->width;
+                }
             }
         }
         double gapsWidth = orderedGroups.size() > 1
@@ -3853,9 +4333,11 @@ bool BuildLayoutPlan() {
             } else {
                 pinnedProxyCount++;
                 if (pinnedVisible) {
-                    PinnedProxyItem proxy;
+                    ProxyIconItem proxy;
                     proxy.sourceButton = slot.button->element;
-                    proxy.appId = slot.button->appId;
+                    proxy.poolKey = slot.button->appId.empty()
+                                        ? ProxyKeyFor(slot.button->element, -1)
+                                        : slot.button->appId;
                     proxy.x = pinnedCursor + VisualShiftX(slot.button->element);
                     proxy.width = slotWidth;
                     proxy.height = slot.button->element.ActualHeight();
@@ -3893,8 +4375,10 @@ bool BuildLayoutPlan() {
         for (auto const& [key, buttons] : orderedGroups) {
             mixHash(static_cast<uint64_t>(key));
             mixHash(static_cast<uint64_t>(buttons.size()));
-            for (auto* b : buttons) {
+            for (auto const& entry : buttons) {
+                auto* b = entry.button;
                 mixHash(reinterpret_cast<uintptr_t>(winrt::get_abi(b->element)));
+                mixHash(static_cast<uint64_t>(entry.alias ? 1 : 0));
             }
         }
         bool draggingNow = DragGestureState().active && DragGestureState().dragged;
@@ -3937,15 +4421,61 @@ bool BuildLayoutPlan() {
                 }
                 continue;
             }
-            for (auto* button : buttons) {
+            for (auto const& entry : buttons) {
+                auto* button = entry.button;
                 double btnStartX = x + runningShiftX;
-                PlanElement(button->element, x - repeaterX, PlanZone::Running,
-                            snapRunningForCenteredChange);
+                if (entry.alias) {
+                    ProxyIconItem alias;
+                    alias.sourceButton = button->element;
+                    alias.poolKey = ProxyKeyFor(button->element, key);
+                    if (key >= 0 &&
+                        static_cast<size_t>(key) < desktopList.ids.size()) {
+                        alias.desktopId = desktopList.ids[key];
+                        alias.hasDesktopId = true;
+                    }
+                    alias.x = btnStartX;
+                    alias.width = button->width * step;
+                    alias.height = button->element.ActualHeight();
+                    int aliasWindowCount = 0;
+                    for (size_t gi = 0; gi < button->desktopGroups.size();
+                         ++gi) {
+                        if (button->desktopGroups[gi] == key) {
+                            aliasWindowCount =
+                                gi < button->desktopGroupCounts.size()
+                                    ? button->desktopGroupCounts[gi]
+                                    : 0;
+                            break;
+                        }
+                    }
+                    auto const& visual = GetProxyVisual(button->element);
+                    alias.tile = visual.tile;
+                    alias.showMultiWindow =
+                        aliasWindowCount > 1 && visual.multiWindow.hasElement;
+                    alias.multiWindow = visual.multiWindow;
+                    alias.iconSource = visual.iconSource;
+                    alias.iconWidth = visual.iconWidth;
+                    alias.iconHeight = visual.iconHeight;
+                    alias.tooltip = visual.tooltip;
+                    PlanState().desktopAliases.push_back(std::move(alias));
+                } else {
+                    SetMultiWindowIndicatorHidden(
+                        button->element,
+                        button->desktopGroups.size() > 1 &&
+                            button->primaryWindowCount == 1);
+                    PlanElement(button->element, x - repeaterX,
+                                PlanZone::Running,
+                                snapRunningForCenteredChange, key);
+                }
                 x += button->width * step;
                 if (!button->overflow && key >= 0 && key != kTailGroupKey) {
-                    g_runningSlots.push_back({button->element, key, btnStartX,
-                                              x + runningShiftX,
-                                              button->appId});
+                    RunningButtonSlot slot;
+                    if (!entry.alias) slot.button = button->element;
+                    slot.desktopGroup = key;
+                    slot.startX = btnStartX;
+                    slot.endX = x + runningShiftX;
+                    slot.appId = button->appId;
+                    slot.isAlias = entry.alias;
+                    g_runningSlots.push_back(std::move(slot));
                 }
             }
             if (key >= 0 && key != kTailGroupKey) {
@@ -3973,7 +4503,8 @@ bool BuildLayoutPlan() {
         g_prevPlan.clear();
         for (auto const& [key, placement] : g_arrangePlan) {
             g_prevPlan.emplace(
-                key, PrevPlacement{placement.element, placement.zone});
+                key, PrevPlacement{placement.element, placement.zone,
+                                   placement.group});
         }
         g_havePrevPlan = true;
 
@@ -4140,7 +4671,9 @@ struct PendingOverlayState {
     bool showSeparators = false;
     std::vector<double> separatorPositions;
     bool showProxies = false;
-    std::vector<PinnedProxyItem> pinnedProxies;
+    std::vector<ProxyIconItem> pinnedProxies;
+    bool showAliases = false;
+    std::vector<ProxyIconItem> desktopAliases;
 };
 
 [[clang::no_destroy]] std::optional<PendingOverlayState> g_pendingOverlaysOpt;
@@ -4157,6 +4690,7 @@ void ApplyPendingOverlays() {
     auto content = PendingOverlays().content.get();
     if (!content) {
         PinnedProxies().HideAll();
+        DesktopAliases().HideAll();
         Separators().HideAll();
         return;
     }
@@ -4174,6 +4708,12 @@ void ApplyPendingOverlays() {
     } else {
         PinnedProxies().HideAll();
     }
+    if (PendingOverlays().showAliases &&
+        !PendingOverlays().desktopAliases.empty()) {
+        DesktopAliases().Update(content, PendingOverlays().desktopAliases);
+    } else {
+        DesktopAliases().HideAll();
+    }
     g_dragContent = content;
     if (!g_settings.dragToMoveDesktop.load()) {
         DragHighlight().Hide();
@@ -4184,6 +4724,7 @@ void ApplyPostArrangePlan() {
     if (!PlanState().ready) {
         g_layoutActive = false;
         RestoreAllSuppressed();
+        RestoreAllMultiWindowHidden();
         RestoreAllButtonAnims();
         g_prevPlan.clear();
         g_havePrevPlan = false;
@@ -4192,6 +4733,7 @@ void ApplyPostArrangePlan() {
         AbortActiveDrag();
         DragHighlight().Hide();
         PinnedProxies().HideAll();
+        DesktopAliases().HideAll();
         Separators().HideAll();
         return;
     }
@@ -4264,6 +4806,9 @@ void ApplyPostArrangePlan() {
             content != nullptr && !pinnedHidden;
         PendingOverlays().pinnedProxies =
             std::move(PlanState().pinnedProxies);
+        PendingOverlays().showAliases = content != nullptr;
+        PendingOverlays().desktopAliases =
+            std::move(PlanState().desktopAliases);
 
         auto overlayHost = PlanState().overlayHost.get();
         bool canSyncSeparators =
@@ -4278,11 +4823,18 @@ void ApplyPostArrangePlan() {
             (PinnedProxies().canvas && PinnedProxies().host == overlayHost &&
              PinnedProxies().pool.size() >=
                  PendingOverlays().pinnedProxies.size());
+        bool canSyncAliases =
+            !PendingOverlays().showAliases ||
+            PendingOverlays().desktopAliases.empty() ||
+            (DesktopAliases().canvas && DesktopAliases().host == overlayHost &&
+             DesktopAliases().pool.size() >=
+                 PendingOverlays().desktopAliases.size());
 
         // When overlay canvases and pooled slots already exist, update their
         // coordinates/visibility synchronously right after Arrange so closing or
         // launching a pinned app never flashes a blank hole on the left.
-        if (overlayHost && canSyncSeparators && canSyncProxies) {
+        if (overlayHost && canSyncSeparators && canSyncProxies &&
+            canSyncAliases) {
             ApplyPendingOverlays();
         } else {
             HWND window = g_taskbarWindow;
@@ -4407,6 +4959,7 @@ struct RunningStateCache {
     winrt::weak_ref<FrameworkElement> element;
     bool running = false;
     int pinned = -1;
+    int windowCount = -1;
 };
 std::unordered_map<void*, RunningStateCache> g_lastRunningState;
 
@@ -4444,6 +4997,7 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* self) {
             pinned = resolved.pinned;
         }
         if (pinned < 0 && !running) pinned = 1;
+        int windowCount = ReadButtonTotalWindowCount(element);
 
         static uint32_t s_pruneTick = 0;
         if ((++s_pruneTick & 0x7F) == 0) {
@@ -4457,11 +5011,17 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* self) {
             }
         }
         auto [entry, inserted] = g_lastRunningState.emplace(
-            self, RunningStateCache{element, running, pinned});
+            self, RunningStateCache{element, running, pinned, windowCount});
+        bool countChanged = !inserted && windowCount >= 0 &&
+                            entry->second.windowCount >= 0 &&
+                            entry->second.windowCount != windowCount;
         if (inserted || entry->second.element.get() != element ||
             entry->second.running != running ||
-            entry->second.pinned != pinned) {
-            entry->second = RunningStateCache{element, running, pinned};
+            entry->second.pinned != pinned || countChanged) {
+            int nextWindowCount =
+                windowCount >= 0 ? windowCount : entry->second.windowCount;
+            entry->second = RunningStateCache{element, running, pinned,
+                                              nextWindowCount};
             InvalidateCache();
             RequestRefresh();
         }
@@ -4473,6 +5033,7 @@ void WINAPI TaskListButton_UpdateVisualStates_Hook(void* self) {
                               (pinned == 1 || pinned < 0) &&
                               !IsPinnedHiddenForMode(g_layoutCentered.load());
         ApplyPinnedStyle(element, isPinnedStatic);
+        ReassertMultiWindowIndicatorHidden(element);
     } catch (...) {
     }
 }
@@ -4498,44 +5059,30 @@ std::wstring ComputeLayoutSignature() {
         auto repeater = GetTaskbarRepeater();
         if (!repeater) return signature;
         auto children = RepeaterElements(repeater);
-        ULONGLONG now = GetTickCount64();
         for (auto const& child : children) {
             if (!IsTaskButton(child)) continue;
             bool running = ButtonIsRunning(child);
             void* key = winrt::get_abi(child);
-            winrt::Windows::Foundation::IInspectable item =
-                GetButtonItem(child);
-            void* itemAbi =
-                item ? winrt::get_abi(
-                           item.as<winrt::Windows::Foundation::IUnknown>())
-                     : nullptr;
-            int pinned = -1;
-            int group = kTailGroupKey;
-            auto cacheIt = itemAbi ? g_buttonInfoCache.find(key)
-                                   : g_buttonInfoCache.end();
-            bool cacheHit =
-                cacheIt != g_buttonInfoCache.end() &&
-                cacheIt->second.generation == g_cacheGeneration &&
-                cacheIt->second.button.get() == child &&
-                cacheIt->second.itemAbi == itemAbi &&
-                cacheIt->second.hasWindows;
-            if (cacheHit && now - cacheIt->second.resolvedAt < 5000) {
-                // Cheap tick: only re-check the virtual desktop of the cached
-                // top-level windows (VDM queries) instead of re-resolving the
-                // view-model bridge and pinned state every second.
-                pinned = cacheIt->second.pinned;
-                group = DesktopGroupForWindows(cacheIt->second.windows, list);
-            } else {
-                if (cacheIt != g_buttonInfoCache.end()) {
-                    g_buttonInfoCache.erase(cacheIt);
-                }
-                auto resolved = ResolveButton(child, true, running);
-                pinned = resolved.pinned;
-                group = resolved.desktopGroup;
+            // Re-resolve every tick so a window added to or removed from an
+            // existing desktop group is seen within one poll: the cached HWND
+            // list and total-count shortcut could miss a change while the
+            // signature only carries desktop indices and per-group counts.
+            auto cacheIt = g_buttonInfoCache.find(key);
+            if (cacheIt != g_buttonInfoCache.end()) {
+                g_buttonInfoCache.erase(cacheIt);
             }
-            swprintf_s(buffer, L"|%p:%d:%d:%d", key, running ? 1 : 0, pinned,
-                       group);
+            auto resolved = ResolveButton(child, true, running);
+            int pinned = resolved.pinned;
+            auto const& groups = resolved.desktopGroups;
+            auto const& counts = resolved.desktopGroupCounts;
+            swprintf_s(buffer, L"|%p:%d:%d:", key, running ? 1 : 0, pinned);
             signature += buffer;
+            for (size_t gi = 0; gi < groups.size(); ++gi) {
+                if (gi > 0) signature += L",";
+                int count = gi < counts.size() ? counts[gi] : 0;
+                swprintf_s(buffer, L"%d:%d", groups[gi], count);
+                signature += buffer;
+            }
         }
     } catch (...) {
     }
@@ -4599,6 +5146,7 @@ void ResetRuntimeState(HWND window, bool clearingWindow) {
     if (g_planResultOpt) g_planResultOpt.reset();
     g_arrangePlan.clear();
     RestoreAllSuppressed();
+    RestoreAllMultiWindowHidden();
     RestoreAllButtonAnims();
     if (g_savedAnimsOpt) g_savedAnimsOpt.reset();
     g_prevPlan.clear();
@@ -4619,6 +5167,10 @@ void ResetRuntimeState(HWND window, bool clearingWindow) {
     if (g_pinnedProxiesOpt) {
         g_pinnedProxiesOpt->Cleanup();
         g_pinnedProxiesOpt.reset();
+    }
+    if (g_desktopAliasesOpt) {
+        g_desktopAliasesOpt->Cleanup();
+        g_desktopAliasesOpt.reset();
     }
     if (g_separatorsOpt) {
         g_separatorsOpt->Cleanup();
