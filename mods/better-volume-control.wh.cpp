@@ -24,12 +24,12 @@ Enhances the native Windows 11 volume flyout and adds global hotkeys for volume 
 Combine optional modifiers (`Ctrl`, `Alt`, `Shift`, `Win`) with a key name separated by `+` (for example, `Ctrl+Up`, `Ctrl+Alt+F9`, `Ctrl+M`).
 
 Supported keys include:
-- **Letters**: `A`–`Z`
-- **Digits**: `0`–`9`
-- **Function keys**: `F1`–`F24`
+- **Letters**: `A`-`Z`
+- **Digits**: `0`-`9`
+- **Function keys**: `F1`-`F24`
 - **Arrows**: `Up`, `Down` , `Left`, `Right`
 - **Navigation & editing**: `Backspace`, `Tab`, `Enter`, `Return`, `Pause`, `CapsLock`, `Escape`, `Esc`, `Space`, `Spacebar`, `PageUp`, `PageDown`, `End`, `Home`,  `PrintScreen`, `PrtSc`, `Insert`, `Ins`, `Delete`, `Del`, `Help`, `Sleep`, `Apps`, `Menu`
-- **Numpad & locks**: `Numpad0`–`Numpad9`, `Num0`–`Num9`, `Multiply`, `Add`, `Subtract`, `Decimal`, `Divide`, `NumLock`, `ScrollLock`
+- **Numpad & locks**: `Numpad0`-`Numpad9`, `Num0`-`Num9`, `Multiply`, `Add`, `Subtract`, `Decimal`, `Divide`, `NumLock`, `ScrollLock`
 - **Media**: `VolumeMute`, `VolumeDown`, `VolumeUp`, `MediaNext`, `MediaPrev`, `MediaStop`, `MediaPlayPause`
 - **Browser**: `BrowserBack`, `BrowserForward`, `BrowserRefresh`, `BrowserStop`, `BrowserSearch`, `BrowserFavorites`, `BrowserHome`
 - **Modifiers as key names**: `LWin`, `RWin`, `LShift`, `RShift`, `LCtrl`, `RCtrl`, `LAlt`, `RAlt`
@@ -44,7 +44,7 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
 /*
 - volumeUpHotkey: ""
   $name: Volume up
-  $description: Hotkey for volume up. For example "Ctrl+Up". Some hotkeys may be unavailable if reserved by Windows or keyboard software. Binding actions to the left mouse button (`VK_LBUTTON`) whithout a modifire is disabled.
+  $description: Hotkey for volume up. For example "Ctrl+Up". Some hotkeys may be unavailable if reserved by Windows or keyboard software. Binding actions to the left mouse button (`VK_LBUTTON`) without a modifire is disabled.
 - volumeDownHotkey: ""
   $name: Volume down
   $description: Hotkey for volume down. For example "Ctrl+Down". Some key combinations may not trigger if reserved by Windows or keyboard software.
@@ -74,6 +74,7 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
 */
 // ==/WindhawkModSettings==
 
+#define DllGetClassObject DllGetClassObject_UnusedSdkDecl
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
@@ -97,13 +98,15 @@ Some key combinations may not trigger if reserved by Windows or keyboard softwar
 
 #include <atomic>
 #include <cwchar>
-#include <mutex>
-#include <string>
-#include <thread>
-#include <vector>
 #include <cwctype>
+#include <mutex>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
+#include <vector>
+#undef DllGetClassObject
 
 namespace {
     using Microsoft::WRL::ComPtr;
@@ -112,59 +115,63 @@ namespace {
     namespace wuxmedia = winrt::Windows::UI::Xaml::Media;
 
     constexpr wchar_t kInjectedLabelName[] = L"WhActiveDeviceLabel";
+    constexpr double kDeviceLabelFontSize = 15.0;
 
-    std::mutex g_deviceMutex;
-    std::wstring g_deviceName = L"Audio Output";
+    [[clang::no_destroy]] std::mutex g_deviceMutex;
+    [[clang::no_destroy]] std::wstring g_deviceName = L"Audio Output";
 
-    std::mutex g_labelMutex;
-    wuxc::TextBlock g_injectedLabel{nullptr};
-    wuxc::Panel g_injectedHost{nullptr};
+    [[clang::no_destroy]] std::mutex g_labelMutex;
+    [[clang::no_destroy]] wuxc::TextBlock g_injectedLabel{nullptr};
+    [[clang::no_destroy]] wuxc::Panel g_injectedHost{nullptr};
 
     std::atomic<bool> g_showDeviceLabel{true};
     std::atomic<bool> g_stopping{false};
+    std::atomic<bool> g_deviceRefreshNeeded{true};
     std::atomic<int> g_barDrop{6};
 
     std::atomic<int> g_volumeStep{2};
-    std::atomic<bool> g_overrideMediaVolumeKeys{true};
+    std::atomic<bool> g_overrideMediaVolumeKeys{false};
 
-    ComPtr<IVisualTreeService3> g_treeService;
-    ComPtr<IXamlDiagnostics> g_xamlDiag;
-    std::thread g_tapThread;
+    [[clang::no_destroy]] ComPtr<IVisualTreeService3> g_treeService;
+    [[clang::no_destroy]] ComPtr<IXamlDiagnostics> g_xamlDiag;
+    [[clang::no_destroy]] std::optional<std::thread> g_tapThread;
 
-    std::mutex g_filtersMutex;
-    std::vector<std::wstring> g_cachedFilters;
-    std::vector<std::wstring> g_cachedExcludes;
-    
-    std::atomic<DWORD> g_hotkeyThreadId{0};
-    std::thread g_hotkeyThread;
+    [[clang::no_destroy]] std::mutex g_filtersMutex;
+    [[clang::no_destroy]] std::vector<std::wstring> g_cachedFilters;
+    [[clang::no_destroy]] std::vector<std::wstring> g_cachedExcludes;
 
-    constexpr double kDeviceLabelFontSize = 15.0;
+    static constexpr CLSID kClsidXamlTap = {
+        0x6A39B3D1, 0x8F42, 0x4C55,
+        {0x9B, 0x2E, 0x71, 0x4D, 0x8A, 0x5C, 0x33, 0x10}};
 
-    static constexpr CLSID kClsidXamlTap = {0x6A39B3D1, 0x8F42, 0x4C55, {0x9B, 0x2E, 0x71, 0x4D, 0x8A, 0x5C, 0x33, 0x10}};
+    static constexpr CLSID CLSID_ImmersiveShell = {
+        0xC2F03A33, 0x21F5, 0x47FA,
+        {0xB4, 0xBB, 0x15, 0x63, 0x62, 0xA2, 0xF2, 0x39}};
+    static constexpr GUID kAudioFlyout = {
+        0x41F9D2FB, 0x7834, 0x4AB6,
+        {0x8B, 0x1B, 0x73, 0xE7, 0x40, 0x64, 0xB4, 0x65}};
 
-    static constexpr CLSID CLSID_ImmersiveShell = {0xC2F03A33, 0x21F5, 0x47FA, {0xB4, 0xBB, 0x15, 0x63, 0x62, 0xA2, 0xF2, 0x39}};
-    static constexpr GUID kAudioFlyout = {0x41F9D2FB, 0x7834, 0x4AB6, {0x8B, 0x1B, 0x73, 0xE7, 0x40, 0x64, 0xB4, 0x65}};
+    static constexpr CLSID kClsidPolicyConfigClient = {
+        0x870AF99C, 0x171D, 0x4F9E,
+        {0xAF, 0x0D, 0xE6, 0x3D, 0xF4, 0x0C, 0x2B, 0xC9}};
+    static constexpr IID kIidPolicyConfig = {
+        0xF8679F50, 0x850A, 0x41CF,
+        {0x9C, 0x72, 0x43, 0x0F, 0x29, 0x02, 0x90, 0xC8}};
 
+    constexpr int kCycleNextHotkeyId = 0x5748;
+    constexpr int kCyclePrevHotkeyId = 0x5749;
     constexpr int kVolumeUpHotkeyId = 0x574A;
     constexpr int kVolumeDownHotkeyId = 0x574B;
     constexpr int kVolumeMuteHotkeyId = 0x574C;
 
-
-    static constexpr CLSID kClsidPolicyConfigClient = {0x870AF99C, 0x171D, 0x4F9E, {0xAF, 0x0D, 0xE6, 0x3D, 0xF4, 0x0C, 0x2B, 0xC9}};
-    static constexpr IID kIidPolicyConfig = {0xF8679F50, 0x850A, 0x41CF, {0x9C, 0x72, 0x43, 0x0F, 0x29, 0x02, 0x90, 0xC8}};
-
-    constexpr int kCycleNextHotkeyId = 0x5748;
-    constexpr int kCyclePrevHotkeyId = 0x5749;
     constexpr UINT kMsgReloadHotkey = WM_APP + 1;
-
     constexpr UINT kMsgMouseRepeatStart = WM_APP + 2;
     constexpr UINT kMsgMouseRepeatStop = WM_APP + 3;
 
-    void LoadSettings() {
+        void LoadSettings() {
         int step = Wh_GetIntSetting(L"volumeStep");
         g_volumeStep = (step >= 1 && step <= 50) ? step : 2;
         g_overrideMediaVolumeKeys = Wh_GetIntSetting(L"overrideMediaVolumeKeys") != 0;
-
         g_showDeviceLabel = Wh_GetIntSetting(L"showDeviceLabel") != 0;
     }
 
@@ -197,221 +204,102 @@ namespace {
         return s.substr(start, end - start + 1);
     }
 
-    bool ParseHotkey(const std::wstring& spec, UINT& outMods, UINT& outVk, bool allowRepeat = false) {
-        outMods = allowRepeat ? 0 : MOD_NOREPEAT;
-        outVk = 0;
-
+    bool ParseHotkey(const std::wstring& spec, UINT& outMods, UINT& outVk) {
         static const std::unordered_map<std::wstring_view, UINT> vkMap = {
             // Letters A-Z
-            {L"A", 0x41},
-            {L"B", 0x42},
-            {L"C", 0x43},
-            {L"D", 0x44},
-            {L"E", 0x45},
-            {L"F", 0x46},
-            {L"G", 0x47},
-            {L"H", 0x48},
-            {L"I", 0x49},
-            {L"J", 0x4A},
-            {L"K", 0x4B},
-            {L"L", 0x4C},
-            {L"M", 0x4D},
-            {L"N", 0x4E},
-            {L"O", 0x4F},
-            {L"P", 0x50},
-            {L"Q", 0x51},
-            {L"R", 0x52},
-            {L"S", 0x53},
-            {L"T", 0x54},
-            {L"U", 0x55},
-            {L"V", 0x56},
-            {L"W", 0x57},
-            {L"X", 0x58},
-            {L"Y", 0x59},
-            {L"Z", 0x5A},
+            {L"A", 0x41}, {L"B", 0x42}, {L"C", 0x43}, {L"D", 0x44},
+            {L"E", 0x45}, {L"F", 0x46}, {L"G", 0x47}, {L"H", 0x48},
+            {L"I", 0x49}, {L"J", 0x4A}, {L"K", 0x4B}, {L"L", 0x4C},
+            {L"M", 0x4D}, {L"N", 0x4E}, {L"O", 0x4F}, {L"P", 0x50},
+            {L"Q", 0x51}, {L"R", 0x52}, {L"S", 0x53}, {L"T", 0x54},
+            {L"U", 0x55}, {L"V", 0x56}, {L"W", 0x57}, {L"X", 0x58},
+            {L"Y", 0x59}, {L"Z", 0x5A},
             // Numbers 0-9
-            {L"0", 0x30},
-            {L"1", 0x31},
-            {L"2", 0x32},
-            {L"3", 0x33},
-            {L"4", 0x34},
-            {L"5", 0x35},
-            {L"6", 0x36},
-            {L"7", 0x37},
-            {L"8", 0x38},
-            {L"9", 0x39},
+            {L"0", 0x30}, {L"1", 0x31}, {L"2", 0x32}, {L"3", 0x33},
+            {L"4", 0x34}, {L"5", 0x35}, {L"6", 0x36}, {L"7", 0x37},
+            {L"8", 0x38}, {L"9", 0x39},
             // Function keys F1-F24
-            {L"F1", 0x70},
-            {L"F2", 0x71},
-            {L"F3", 0x72},
-            {L"F4", 0x73},
-            {L"F5", 0x74},
-            {L"F6", 0x75},
-            {L"F7", 0x76},
-            {L"F8", 0x77},
-            {L"F9", 0x78},
-            {L"F10", 0x79},
-            {L"F11", 0x7A},
-            {L"F12", 0x7B},
-            {L"F13", 0x7C},
-            {L"F14", 0x7D},
-            {L"F15", 0x7E},
-            {L"F16", 0x7F},
-            {L"F17", 0x80},
-            {L"F18", 0x81},
-            {L"F19", 0x82},
-            {L"F20", 0x83},
-            {L"F21", 0x84},
-            {L"F22", 0x85},
-            {L"F23", 0x86},
-            {L"F24", 0x87},
-            // Common keys (friendly names)
-            {L"BACKSPACE", 0x08},
-            {L"TAB", 0x09},
-            {L"ENTER", 0x0D},
-            {L"RETURN", 0x0D},
-            {L"PAUSE", 0x13},
-            {L"CAPSLOCK", 0x14},
-            {L"ESCAPE", 0x1B},
-            {L"ESC", 0x1B},
-            {L"SPACE", 0x20},
-            {L"SPACEBAR", 0x20},
-            {L"PAGEUP", 0x21},
-            {L"PAGEDOWN", 0x22},
-            {L"END", 0x23},
-            {L"HOME", 0x24},
-            {L"LEFT", 0x25},
-            {L"UP", 0x26},
-            {L"RIGHT", 0x27},
-            {L"DOWN", 0x28},
-            {L"PRINTSCREEN", 0x2C},
-            {L"PRTSC", 0x2C},
-            {L"INSERT", 0x2D},
-            {L"INS", 0x2D},
-            {L"DELETE", 0x2E},
-            {L"DEL", 0x2E},
-            {L"HELP", 0x2F},
-            {L"SLEEP", 0x5F},
-            {L"APPS", 0x5D},
+            {L"F1", 0x70},  {L"F2", 0x71},  {L"F3", 0x72},  {L"F4", 0x73},
+            {L"F5", 0x74},  {L"F6", 0x75},  {L"F7", 0x76},  {L"F8", 0x77},
+            {L"F9", 0x78},  {L"F10", 0x79}, {L"F11", 0x7A}, {L"F12", 0x7B},
+            {L"F13", 0x7C}, {L"F14", 0x7D}, {L"F15", 0x7E}, {L"F16", 0x7F},
+            {L"F17", 0x80}, {L"F18", 0x81}, {L"F19", 0x82}, {L"F20", 0x83},
+            {L"F21", 0x84}, {L"F22", 0x85}, {L"F23", 0x86}, {L"F24", 0x87},
+            // Common keys
+            {L"BACKSPACE", 0x08}, {L"TAB", 0x09}, {L"ENTER", 0x0D},
+            {L"RETURN", 0x0D}, {L"PAUSE", 0x13}, {L"CAPSLOCK", 0x14},
+            {L"ESCAPE", 0x1B}, {L"ESC", 0x1B}, {L"SPACE", 0x20},
+            {L"SPACEBAR", 0x20}, {L"PAGEUP", 0x21}, {L"PAGEDOWN", 0x22},
+            {L"END", 0x23}, {L"HOME", 0x24}, {L"LEFT", 0x25},
+            {L"UP", 0x26}, {L"RIGHT", 0x27}, {L"DOWN", 0x28},
+            {L"PRINTSCREEN", 0x2C}, {L"PRTSC", 0x2C}, {L"INSERT", 0x2D},
+            {L"INS", 0x2D}, {L"DELETE", 0x2E}, {L"DEL", 0x2E},
+            {L"HELP", 0x2F}, {L"SLEEP", 0x5F}, {L"APPS", 0x5D},
             {L"MENU", 0x5D},
             // Numpad keys
-            {L"NUMPAD0", 0x60},
-            {L"NUMPAD1", 0x61},
-            {L"NUMPAD2", 0x62},
-            {L"NUMPAD3", 0x63},
-            {L"NUMPAD4", 0x64},
-            {L"NUMPAD5", 0x65},
-            {L"NUMPAD6", 0x66},
-            {L"NUMPAD7", 0x67},
-            {L"NUMPAD8", 0x68},
-            {L"NUMPAD9", 0x69},
-            {L"NUM0", 0x60},
-            {L"NUM1", 0x61},
-            {L"NUM2", 0x62},
-            {L"NUM3", 0x63},
-            {L"NUM4", 0x64},
-            {L"NUM5", 0x65},
-            {L"NUM6", 0x66},
-            {L"NUM7", 0x67},
-            {L"NUM8", 0x68},
-            {L"NUM9", 0x69},
-            {L"MULTIPLY", 0x6A},
-            {L"ADD", 0x6B},
-            {L"SUBTRACT", 0x6D},
-            {L"DECIMAL", 0x6E},
-            {L"DIVIDE", 0x6F},
-            {L"NUMLOCK", 0x90},
-            {L"SCROLLLOCK", 0x91},
+            {L"NUMPAD0", 0x60}, {L"NUMPAD1", 0x61}, {L"NUMPAD2", 0x62},
+            {L"NUMPAD3", 0x63}, {L"NUMPAD4", 0x64}, {L"NUMPAD5", 0x65},
+            {L"NUMPAD6", 0x66}, {L"NUMPAD7", 0x67}, {L"NUMPAD8", 0x68},
+            {L"NUMPAD9", 0x69}, {L"NUM0", 0x60}, {L"NUM1", 0x61},
+            {L"NUM2", 0x62}, {L"NUM3", 0x63}, {L"NUM4", 0x64},
+            {L"NUM5", 0x65}, {L"NUM6", 0x66}, {L"NUM7", 0x67},
+            {L"NUM8", 0x68}, {L"NUM9", 0x69}, {L"MULTIPLY", 0x6A},
+            {L"ADD", 0x6B}, {L"SUBTRACT", 0x6D}, {L"DECIMAL", 0x6E},
+            {L"DIVIDE", 0x6F}, {L"NUMLOCK", 0x90}, {L"SCROLLLOCK", 0x91},
             // Media keys
-            {L"VOLUMEMUTE", 0xAD},
-            {L"VOLUMEDOWN", 0xAE},
-            {L"VOLUMEUP", 0xAF},
-            {L"MEDIANEXT", 0xB0},
-            {L"MEDIAPREV", 0xB1},
-            {L"MEDIASTOP", 0xB2},
+            {L"VOLUMEMUTE", 0xAD}, {L"VOLUMEDOWN", 0xAE},
+            {L"VOLUMEUP", 0xAF}, {L"MEDIANEXT", 0xB0},
+            {L"MEDIAPREV", 0xB1}, {L"MEDIASTOP", 0xB2},
             {L"MEDIAPLAYPAUSE", 0xB3},
             // Browser keys
-            {L"BROWSERBACK", 0xA6},
-            {L"BROWSERFORWARD", 0xA7},
-            {L"BROWSERREFRESH", 0xA8},
-            {L"BROWSERSTOP", 0xA9},
-            {L"BROWSERSEARCH", 0xAA},
-            {L"BROWSERFAVORITES", 0xAB},
+            {L"BROWSERBACK", 0xA6}, {L"BROWSERFORWARD", 0xA7},
+            {L"BROWSERREFRESH", 0xA8}, {L"BROWSERSTOP", 0xA9},
+            {L"BROWSERSEARCH", 0xAA}, {L"BROWSERFAVORITES", 0xAB},
             {L"BROWSERHOME", 0xAC},
-            // Modifier keys (for use in Virtual key press action)
-            {L"LWIN", 0x5B},
-            {L"RWIN", 0x5C},
-            {L"LSHIFT", 0xA0},
-            {L"RSHIFT", 0xA1},
-            {L"LCTRL", 0xA2},
-            {L"RCTRL", 0xA3},
-            {L"LALT", 0xA4},
-            {L"RALT", 0xA5},
-            // VK_ prefixed versions (only keys without friendly aliases)
-            {L"VK_LBUTTON", 0x01},
-            {L"VK_RBUTTON", 0x02},
-            {L"VK_CANCEL", 0x03},
-            {L"VK_MBUTTON", 0x04},
-            {L"VK_XBUTTON1", 0x05},
-            {L"VK_XBUTTON2", 0x06},
-            {L"VK_CLEAR", 0x0C},
-            {L"VK_SHIFT", 0x10},
-            {L"VK_CONTROL", 0x11},
-            {L"VK_MENU", 0x12},
-            {L"VK_KANA", 0x15},
-            {L"VK_HANGUL", 0x15},
-            {L"VK_IME_ON", 0x16},
-            {L"VK_JUNJA", 0x17},
-            {L"VK_FINAL", 0x18},
-            {L"VK_HANJA", 0x19},
-            {L"VK_KANJI", 0x19},
-            {L"VK_IME_OFF", 0x1A},
-            {L"VK_CONVERT", 0x1C},
-            {L"VK_NONCONVERT", 0x1D},
-            {L"VK_ACCEPT", 0x1E},
-            {L"VK_MODECHANGE", 0x1F},
-            {L"VK_SELECT", 0x29},
-            {L"VK_PRINT", 0x2A},
-            {L"VK_EXECUTE", 0x2B},
-            {L"VK_SEPARATOR", 0x6C},
-            {L"VK_LAUNCH_MAIL", 0xB4},
-            {L"VK_LAUNCH_MEDIA_SELECT", 0xB5},
-            {L"VK_LAUNCH_APP1", 0xB6},
-            {L"VK_LAUNCH_APP2", 0xB7},
-            {L"VK_OEM_1", 0xBA},
-            {L"VK_OEM_PLUS", 0xBB},
-            {L"VK_OEM_COMMA", 0xBC},
-            {L"VK_OEM_MINUS", 0xBD},
-            {L"VK_OEM_PERIOD", 0xBE},
-            {L"VK_OEM_2", 0xBF},
-            {L"VK_OEM_3", 0xC0},
-            {L"VK_OEM_4", 0xDB},
-            {L"VK_OEM_5", 0xDC},
-            {L"VK_OEM_6", 0xDD},
-            {L"VK_OEM_7", 0xDE},
-            {L"VK_OEM_8", 0xDF},
-            {L"VK_OEM_102", 0xE2},
-            {L"VK_PROCESSKEY", 0xE5},
-            {L"VK_PACKET", 0xE7},
-            {L"VK_ATTN", 0xF6},
-            {L"VK_CRSEL", 0xF7},
-            {L"VK_EXSEL", 0xF8},
-            {L"VK_EREOF", 0xF9},
-            {L"VK_PLAY", 0xFA},
-            {L"VK_ZOOM", 0xFB},
-            {L"VK_NONAME", 0xFC},
-            {L"VK_PA1", 0xFD},
-            {L"VK_OEM_CLEAR", 0xFE},
+            // Modifier keys
+            {L"LWIN", 0x5B}, {L"RWIN", 0x5C}, {L"LSHIFT", 0xA0},
+            {L"RSHIFT", 0xA1}, {L"LCTRL", 0xA2}, {L"RCTRL", 0xA3},
+            {L"LALT", 0xA4}, {L"RALT", 0xA5},
+            // VK_ prefixed versions
+            {L"VK_LBUTTON", 0x01}, {L"VK_RBUTTON", 0x02},
+            {L"VK_CANCEL", 0x03}, {L"VK_MBUTTON", 0x04},
+            {L"VK_XBUTTON1", 0x05}, {L"VK_XBUTTON2", 0x06},
+            {L"VK_CLEAR", 0x0C}, {L"VK_SHIFT", 0x10},
+            {L"VK_CONTROL", 0x11}, {L"VK_MENU", 0x12},
+            {L"VK_KANA", 0x15}, {L"VK_HANGUL", 0x15},
+            {L"VK_IME_ON", 0x16}, {L"VK_JUNJA", 0x17},
+            {L"VK_FINAL", 0x18}, {L"VK_HANJA", 0x19},
+            {L"VK_KANJI", 0x19}, {L"VK_IME_OFF", 0x1A},
+            {L"VK_CONVERT", 0x1C}, {L"VK_NONCONVERT", 0x1D},
+            {L"VK_ACCEPT", 0x1E}, {L"VK_MODECHANGE", 0x1F},
+            {L"VK_SELECT", 0x29}, {L"VK_PRINT", 0x2A},
+            {L"VK_EXECUTE", 0x2B}, {L"VK_SEPARATOR", 0x6C},
+            {L"VK_LAUNCH_MAIL", 0xB4}, {L"VK_LAUNCH_MEDIA_SELECT", 0xB5},
+            {L"VK_LAUNCH_APP1", 0xB6}, {L"VK_LAUNCH_APP2", 0xB7},
+            {L"VK_OEM_1", 0xBA}, {L"VK_OEM_PLUS", 0xBB},
+            {L"VK_OEM_COMMA", 0xBC}, {L"VK_OEM_MINUS", 0xBD},
+            {L"VK_OEM_PERIOD", 0xBE}, {L"VK_OEM_2", 0xBF},
+            {L"VK_OEM_3", 0xC0}, {L"VK_OEM_4", 0xDB},
+            {L"VK_OEM_5", 0xDC}, {L"VK_OEM_6", 0xDD},
+            {L"VK_OEM_7", 0xDE}, {L"VK_OEM_8", 0xDF},
+            {L"VK_OEM_102", 0xE2}, {L"VK_PROCESSKEY", 0xE5},
+            {L"VK_PACKET", 0xE7}, {L"VK_ATTN", 0xF6},
+            {L"VK_CRSEL", 0xF7}, {L"VK_EXSEL", 0xF8},
+            {L"VK_EREOF", 0xF9}, {L"VK_PLAY", 0xFA},
+            {L"VK_ZOOM", 0xFB}, {L"VK_NONAME", 0xFC},
+            {L"VK_PA1", 0xFD}, {L"VK_OEM_CLEAR", 0xFE},
         };
 
-        outMods = MOD_NOREPEAT;
+        outMods = 0;
         outVk = 0;
 
         size_t pos = 0;
         while (pos <= spec.size()) {
             size_t next = spec.find(L'+', pos);
             std::wstring tok = TrimWide(
-                next == std::wstring::npos ? spec.substr(pos) : spec.substr(pos, next - pos));
+                next == std::wstring::npos
+                    ? spec.substr(pos)
+                    : spec.substr(pos, next - pos));
             for (auto& ch : tok) {
                 ch = static_cast<wchar_t>(towupper(ch));
             }
@@ -435,10 +323,9 @@ namespace {
         }
         return outVk != 0;
     }
-
     void UpdateInjectedLabelOnUiThread() {
         if (!g_showDeviceLabel.load()) {
-        return;
+            return;
         }
 
         wuxc::TextBlock label{nullptr};
@@ -585,25 +472,25 @@ namespace {
         } catch (...) {
         }
     }
-
-    void RemoveInjectedLabel() {
+    void RemoveInjectedLabel(bool wait) {
         wuxc::TextBlock label{nullptr};
         wuxc::Panel host{nullptr};
         {
             std::lock_guard<std::mutex> lock(g_labelMutex);
             label = g_injectedLabel;
             host = g_injectedHost;
-            g_injectedLabel = nullptr;
-            g_injectedHost = nullptr;
         }
         if (!label || !host) {
+            std::lock_guard<std::mutex> lock(g_labelMutex);
+            g_injectedLabel = nullptr;
+            g_injectedHost = nullptr;
             return;
         }
 
         try {
             if (auto dispatcher = label.Dispatcher()) {
-                dispatcher.RunAsync(
-                    winrt::Windows::UI::Core::CoreDispatcherPriority::Normal,
+                auto op = dispatcher.RunAsync(
+                    winrt::Windows::UI::Core::CoreDispatcherPriority::Low,
                     [label, host]() {
                         try {
                             for (auto const& child : host.Children()) {
@@ -619,10 +506,21 @@ namespace {
                             }
                         } catch (...) {
                         }
+                        std::lock_guard<std::mutex> lock(g_labelMutex);
+                        g_injectedLabel = nullptr;
+                        g_injectedHost = nullptr;
                     });
+                if (wait) {
+                    op.get();
+                }
+                return;
             }
         } catch (...) {
         }
+
+        std::lock_guard<std::mutex> lock(g_labelMutex);
+        g_injectedLabel = nullptr;
+        g_injectedHost = nullptr;
     }
 
     class VisualTreeWatcher final : public IVisualTreeServiceCallback2 {
@@ -657,7 +555,7 @@ namespace {
             }
 
             bool match = ContainsIgnoreCase(element.Name, L"VolumeLevelText") ||
-                        ContainsIgnoreCase(element.Name, L"VolumeSlider");
+                         ContainsIgnoreCase(element.Name, L"VolumeSlider");
             if (!match) {
                 return S_OK;
             }
@@ -723,6 +621,10 @@ namespace {
         HRESULT STDMETHODCALLTYPE SetSite(IUnknown* pUnkSite) override {
             m_site = pUnkSite;
             if (!pUnkSite) {
+                if (g_treeService && m_watcher) {
+                    g_treeService->UnadviseVisualTreeChange(m_watcher.Get());
+                }
+                m_watcher.Reset();
                 g_treeService.Reset();
                 g_xamlDiag.Reset();
                 return S_OK;
@@ -791,12 +693,14 @@ namespace {
     private:
         LONG m_ref = 1;
     };
-
-} // namespace
+}  // namespace
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) {
+extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(
+    REFCLSID rclsid,
+    REFIID riid,
+    LPVOID* ppv) {
     if (!ppv) {
         return E_POINTER;
     }
@@ -809,6 +713,7 @@ extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLS
     return CLASS_E_CLASSNOTAVAILABLE;
 }
 #pragma clang diagnostic pop
+
 
 namespace {
     std::wstring ReadDeviceFriendlyName(IMMDevice* device) {
@@ -903,13 +808,12 @@ namespace {
             EDataFlow flow,
             ERole role,
             LPCWSTR) override {
-            if (flow == eRender &&
-                role == eConsole &&
-                !g_stopping.load()) {
-                RefreshDefaultDevice();
+            if (flow == eRender && role == eConsole && !g_stopping.load()) {
+                g_deviceRefreshNeeded = true;
             }
             return S_OK;
         }
+
         HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override { return S_OK; }
         HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
         HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
@@ -921,7 +825,6 @@ namespace {
         LONG m_ref = 1;
         IMMDeviceEnumerator* m_enum = nullptr;
     };
-
     using InitXamlDiagExFn = HRESULT(WINAPI*)(
         LPCWSTR endPointName,
         DWORD pid,
@@ -929,8 +832,6 @@ namespace {
         LPCWSTR wszTAPDllName,
         CLSID tapClsid,
         LPCWSTR wszInitializationData);
-
-
 
     void TapWorkerMain() {
         HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -949,91 +850,81 @@ namespace {
             GetModuleFileNameW(selfMod, dllPath, MAX_PATH);
         }
 
-        HMODULE xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-        for (int i = 0; i < 40 && !xamlMod && !g_stopping.load(); ++i) {
-            Sleep(250);
-            xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-        }
-
-        while (!g_stopping.load() && !g_xamlDiag) {
+        if (g_showDeviceLabel.load()) {
             HMODULE xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
-            if (xamlMod && dllPath[0] != L'\0') {
-                auto initDiag = reinterpret_cast<InitXamlDiagExFn>(
-                    GetProcAddress(xamlMod, "InitializeXamlDiagnosticsEx"));
-                if (initDiag) {
-                    HRESULT hr = initDiag(
-                        L"VisualDiagConnection1",
-                        GetCurrentProcessId(),
-                        nullptr,
-                        dllPath,
-                        kClsidXamlTap,
-                        nullptr);
-                    if (SUCCEEDED(hr) && g_xamlDiag) {
-                        break;
+            for (int i = 0; i < 40 && !xamlMod && !g_stopping.load(); ++i) {
+                Sleep(250);
+                xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
+            }
+
+            for (int attempt = 0;
+                 attempt < 10 && !g_stopping.load() && !g_xamlDiag;
+                 ++attempt) {
+                xamlMod = GetModuleHandleW(L"Windows.UI.Xaml.dll");
+                if (xamlMod && dllPath[0] != L'\0') {
+                    auto initDiag = reinterpret_cast<InitXamlDiagExFn>(
+                        GetProcAddress(xamlMod, "InitializeXamlDiagnosticsEx"));
+                    if (initDiag) {
+                        HRESULT hr = initDiag(
+                            L"VisualDiagConnection1",
+                            GetCurrentProcessId(),
+                            nullptr,
+                            dllPath,
+                            kClsidXamlTap,
+                            nullptr);
+                        if (SUCCEEDED(hr)) {
+                            break;
+                        }
                     }
                 }
+                Sleep(500);
             }
-            Sleep(500);
         }
-
 
         while (!g_stopping.load()) {
-            Sleep(200);
+            if (g_deviceRefreshNeeded.exchange(false)) {
+                watcher->RefreshDefaultDevice();
+            }
+            Sleep(100);
         }
-
-        RemoveInjectedLabel();
-        g_treeService.Reset();
-        g_xamlDiag.Reset();
 
         watcher->Stop();
         watcher->Release();
+
+        RemoveInjectedLabel(true);
+        g_treeService.Reset();
+        g_xamlDiag.Reset();
 
         if (SUCCEEDED(hrCom)) {
             CoUninitialize();
         }
     }
-    // Show Volume
 
     HRESULT ShowNativeVolumeFlyout() {
         ComPtr<IServiceProvider> shell;
-
         HRESULT hr = CoCreateInstance(
             CLSID_ImmersiveShell,
             nullptr,
             CLSCTX_LOCAL_SERVER | CLSCTX_ENABLE_CLOAKING,
-            IID_PPV_ARGS(&shell)
-        );
-
+            IID_PPV_ARGS(&shell));
         if (FAILED(hr) || !shell) {
             return FAILED(hr) ? hr : E_NOINTERFACE;
         }
 
         ComPtr<IUnknown> controller;
-
         hr = shell->QueryService(
             kAudioFlyout,
             kAudioFlyout,
-            reinterpret_cast<void**>(controller.GetAddressOf())
-        );
-
+            reinterpret_cast<void**>(controller.GetAddressOf()));
         if (FAILED(hr) || !controller) {
             return FAILED(hr) ? hr : E_NOINTERFACE;
         }
 
-        using ShowFn = HRESULT(STDMETHODCALLTYPE*)(
-            IUnknown*,
-            int,
-            unsigned long
-        );
-
+        using ShowFn = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, int, unsigned long);
         void** vtable = *reinterpret_cast<void***>(controller.Get());
-
         auto show = reinterpret_cast<ShowFn>(vtable[3]);
-
         return show(controller.Get(), 0, 10);
     }
-
-    // Hotkey swap volume
 
     void ChangeOutputVolume(int deltaPercent, bool toggleMute) {
         ComPtr<IMMDeviceEnumerator> enumerator;
@@ -1066,7 +957,7 @@ namespace {
             BOOL muted = FALSE;
             hr = endpointVolume->GetMute(&muted);
             if (SUCCEEDED(hr)) {
-                hr = endpointVolume->SetMute(!muted, nullptr);
+                endpointVolume->SetMute(!muted, nullptr);
             }
         } else {
             float current = 0.0f;
@@ -1075,7 +966,7 @@ namespace {
                 float next = current + static_cast<float>(deltaPercent) / 100.0f;
                 if (next < 0.0f) next = 0.0f;
                 if (next > 1.0f) next = 1.0f;
-                hr = endpointVolume->SetMasterVolumeLevelScalar(next, nullptr);
+                endpointVolume->SetMasterVolumeLevelScalar(next, nullptr);
                 if (deltaPercent > 0 && next > 0.0f) {
                     endpointVolume->SetMute(FALSE, nullptr);
                 }
@@ -1085,8 +976,6 @@ namespace {
         ShowNativeVolumeFlyout();
     }
 
-
-    // Hotkey swap device
     struct IPolicyConfigMinimal : public IUnknown {
         virtual HRESULT STDMETHODCALLTYPE GetMixFormat(LPCWSTR, void**) = 0;
         virtual HRESULT STDMETHODCALLTYPE GetDeviceFormat(LPCWSTR, INT, void**) = 0;
@@ -1101,7 +990,6 @@ namespace {
         virtual HRESULT STDMETHODCALLTYPE SetDefaultEndpoint(LPCWSTR wszDeviceId, ERole role) = 0;
         virtual HRESULT STDMETHODCALLTYPE SetEndpointVisibility(LPCWSTR, INT) = 0;
     };
-
     std::vector<std::wstring> SplitFilterList(PCWSTR settingName) {
         std::vector<std::wstring> out;
         PCWSTR raw = Wh_GetStringSetting(settingName);
@@ -1225,7 +1113,6 @@ namespace {
                 continue;
             }
 
-
             bool allowed = filters.empty();
             if (!allowed) {
                 for (const auto& f : filters) {
@@ -1255,14 +1142,11 @@ namespace {
         }
 
         size_t countTargets = targets.size();
-        size_t nextIdx = 0;
-        if (foundCurrent) {
-            nextIdx = (step >= 0)
-                        ? (currentIdx + 1) % countTargets
-                        : (currentIdx + countTargets - 1) % countTargets;
-        } else {
-            nextIdx = (step >= 0) ? 0 : (countTargets - 1);
-        }
+        size_t nextIdx = foundCurrent
+                             ? ((step >= 0)
+                                    ? (currentIdx + 1) % countTargets
+                                    : (currentIdx + countTargets - 1) % countTargets)
+                             : ((step >= 0) ? 0 : (countTargets - 1));
 
         ComPtr<IPolicyConfigMinimal> policy;
         if (FAILED(CoCreateInstance(
@@ -1275,29 +1159,16 @@ namespace {
             return;
         }
 
-
         const wchar_t* targetId = targets[nextIdx].id.c_str();
-
-        HRESULT hrConsole =
-            policy->SetDefaultEndpoint(targetId, eConsole);
-
-        HRESULT hrMultimedia =
-            policy->SetDefaultEndpoint(targetId, eMultimedia);
-
-        HRESULT hrCommunications =
-            policy->SetDefaultEndpoint(targetId, eCommunications);
-
-        if (FAILED(hrConsole) ||
-            FAILED(hrMultimedia) ||
-            FAILED(hrCommunications)) {
+        if (FAILED(policy->SetDefaultEndpoint(targetId, eConsole)) ||
+            FAILED(policy->SetDefaultEndpoint(targetId, eMultimedia)) ||
+            FAILED(policy->SetDefaultEndpoint(targetId, eCommunications))) {
             return;
         }
+
         Sleep(200);
-
         ShowNativeVolumeFlyout();
-
     }
-
     struct Hotkey {
         UINT mods = 0;
         UINT vk = 0;
@@ -1306,6 +1177,13 @@ namespace {
     Hotkey g_nextHk, g_prevHk, g_volUpHk, g_volDownHk, g_volMuteHk;
     HHOOK g_kbHook = nullptr;
     HHOOK g_mouseHook = nullptr;
+    std::atomic<DWORD> g_hotkeyThreadId{0};
+    std::atomic<DWORD> g_actionThreadId{0};
+    std::atomic<UINT> g_heldMouseVolVk{0};
+    HANDLE g_hotkeyThreadReady = nullptr;
+    HANDLE g_actionThreadReady = nullptr;
+    [[clang::no_destroy]] std::optional<std::thread> g_hotkeyThread;
+    [[clang::no_destroy]] std::optional<std::thread> g_actionThread;
 
     Hotkey ReadHotkey(LPCWSTR name) {
         Hotkey hk;
@@ -1313,8 +1191,7 @@ namespace {
             std::wstring spec = TrimWide(raw);
             Wh_FreeStringSetting(raw);
             if (!spec.empty()) {
-                ParseHotkey(spec, hk.mods, hk.vk, false);
-                hk.mods &= ~MOD_NOREPEAT;
+                ParseHotkey(spec, hk.mods, hk.vk);
                 if (hk.vk == VK_LBUTTON && hk.mods == 0) {
                     hk = {};
                 }
@@ -1323,17 +1200,14 @@ namespace {
         return hk;
     }
 
-
     bool IsPressed(const Hotkey& hk, UINT vk, UINT mods) {
         return hk.vk != 0 && hk.vk == vk && hk.mods == mods;
     }
 
     bool IsMouseVk(UINT vk) {
         return vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON ||
-            vk == VK_XBUTTON1 || vk == VK_XBUTTON2;
+               vk == VK_XBUTTON1 || vk == VK_XBUTTON2;
     }
-
-    std::atomic<UINT> g_heldMouseVolVk{0};
 
     bool HandleInputEvent(UINT vk, bool isDown, bool allowMediaOverride) {
         static UINT heldOnceVk = 0;
@@ -1345,9 +1219,9 @@ namespace {
             UINT heldMouse = g_heldMouseVolVk.load();
             if (heldMouse != 0 &&
                 (vk == heldMouse || vk == VK_LCONTROL || vk == VK_RCONTROL ||
-                vk == VK_CONTROL || vk == VK_LMENU || vk == VK_RMENU ||
-                vk == VK_MENU || vk == VK_LSHIFT || vk == VK_RSHIFT ||
-                vk == VK_SHIFT || vk == VK_LWIN || vk == VK_RWIN)) {
+                 vk == VK_CONTROL || vk == VK_LMENU || vk == VK_RMENU ||
+                 vk == VK_MENU || vk == VK_LSHIFT || vk == VK_RSHIFT ||
+                 vk == VK_SHIFT || vk == VK_LWIN || vk == VK_RWIN)) {
                 g_heldMouseVolVk = 0;
                 if (DWORD tid = g_hotkeyThreadId.load()) {
                     PostThreadMessageW(tid, kMsgMouseRepeatStop, 0, 0);
@@ -1429,7 +1303,6 @@ namespace {
         outIntervalMs = static_cast<UINT>(1000.0 / cps);
     }
 
-
     LRESULT CALLBACK InputHook(int nCode, WPARAM wParam, LPARAM lParam) {
         if (nCode == HC_ACTION) {
             if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN ||
@@ -1473,13 +1346,60 @@ namespace {
         }
         return CallNextHookEx(nullptr, nCode, wParam, lParam);
     }
+    bool NeedsKeyboardHook() {
+        return g_overrideMediaVolumeKeys.load() ||
+               (g_nextHk.vk != 0 && !IsMouseVk(g_nextHk.vk)) ||
+               (g_prevHk.vk !=0 && !IsMouseVk(g_prevHk.vk)) ||
+               (g_volUpHk.vk != 0 && !IsMouseVk(g_volUpHk.vk)) ||
+               (g_volDownHk.vk != 0 && !IsMouseVk(g_volDownHk.vk)) ||
+               (g_volMuteHk.vk != 0 && !IsMouseVk(g_volMuteHk.vk));
+    }
+    bool NeedsMouseHook() {
+        return IsMouseVk(g_nextHk.vk) ||
+               IsMouseVk(g_prevHk.vk) ||
+               IsMouseVk(g_volUpHk.vk) ||
+               IsMouseVk(g_volDownHk.vk) ||
+               IsMouseVk(g_volMuteHk.vk);
+    }
 
-
-    void HotkeyWorkerMain() {
+    void ActionWorkerMain() {
         HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        g_hotkeyThreadId = GetCurrentThreadId();
         MSG msg{};
         PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+        g_actionThreadId = GetCurrentThreadId();
+        if (g_actionThreadReady) {
+            SetEvent(g_actionThreadReady);
+        }
+
+        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (msg.message == WM_HOTKEY) {
+                if (msg.wParam == kCycleNextHotkeyId) {
+                    CycleOutputDevice(+1);
+                } else if (msg.wParam == kCyclePrevHotkeyId) {
+                    CycleOutputDevice(-1);
+                } else if (msg.wParam == kVolumeUpHotkeyId) {
+                    ChangeOutputVolume(+g_volumeStep.load(), false);
+                } else if (msg.wParam == kVolumeDownHotkeyId) {
+                    ChangeOutputVolume(-g_volumeStep.load(), false);
+                } else if (msg.wParam == kVolumeMuteHotkeyId) {
+                    ChangeOutputVolume(0, true);
+                }
+            }
+        }
+
+        g_actionThreadId = 0;
+        if (SUCCEEDED(hrCom)) {
+            CoUninitialize();
+        }
+    }
+
+    void HotkeyWorkerMain() {
+        MSG msg{};
+        PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+        g_hotkeyThreadId = GetCurrentThreadId();
+        if (g_hotkeyThreadReady) {
+            SetEvent(g_hotkeyThreadReady);
+        }
 
         UINT_PTR mouseTimerId = 0;
         int mouseRepeatAction = 0;
@@ -1495,6 +1415,26 @@ namespace {
             g_heldMouseVolVk = 0;
         };
 
+        auto syncHooks = [&]() {
+            if (NeedsKeyboardHook()) {
+                if (!g_kbHook) {
+                    g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, InputHook, nullptr, 0);
+                }
+            } else if (g_kbHook) {
+                UnhookWindowsHookEx(g_kbHook);
+                g_kbHook = nullptr;
+            }
+
+            if (NeedsMouseHook()) {
+                if (!g_mouseHook) {
+                    g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, InputHook, nullptr, 0);
+                }
+            } else if (g_mouseHook) {
+                UnhookWindowsHookEx(g_mouseHook);
+                g_mouseHook = nullptr;
+            }
+        };
+
         auto loadAll = [&]() {
             stopMouseRepeat();
             g_nextHk = ReadHotkey(L"cycleNextHotkey");
@@ -1502,24 +1442,14 @@ namespace {
             g_volUpHk = ReadHotkey(L"volumeUpHotkey");
             g_volDownHk = ReadHotkey(L"volumeDownHotkey");
             g_volMuteHk = ReadHotkey(L"volumeMuteHotkey");
+            syncHooks();
         };
         loadAll();
 
-        g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, InputHook, nullptr, 0);
-        g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, InputHook, nullptr, 0);
-
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             if (msg.message == WM_HOTKEY) {
-                if (msg.wParam == kCycleNextHotkeyId) {
-                    CycleOutputDevice(+1);
-                } else if (msg.wParam == kCyclePrevHotkeyId) {
-                    CycleOutputDevice(-1);
-                } else if (msg.wParam == kVolumeUpHotkeyId) {
-                    ChangeOutputVolume(+g_volumeStep.load(), false);
-                } else if (msg.wParam == kVolumeDownHotkeyId) {
-                    ChangeOutputVolume(-g_volumeStep.load(), false);
-                } else if (msg.wParam == kVolumeMuteHotkeyId) {
-                    ChangeOutputVolume(0, true);
+                if (DWORD actionTid = g_actionThreadId.load()) {
+                    PostThreadMessageW(actionTid, WM_HOTKEY, msg.wParam, 0);
                 }
             } else if (msg.message == kMsgMouseRepeatStart) {
                 stopMouseRepeat();
@@ -1530,13 +1460,18 @@ namespace {
             } else if (msg.message == kMsgMouseRepeatStop) {
                 stopMouseRepeat();
             } else if (msg.message == WM_TIMER && mouseTimerId != 0 &&
-                    msg.wParam == mouseTimerId) {
+                       msg.wParam == mouseTimerId) {
                 KillTimer(nullptr, mouseTimerId);
                 mouseTimerId = SetTimer(nullptr, 0, repeatIntervalMs, nullptr);
-                if (mouseRepeatAction == kVolumeUpHotkeyId) {
-                    ChangeOutputVolume(+g_volumeStep.load(), false);
-                } else if (mouseRepeatAction == kVolumeDownHotkeyId) {
-                    ChangeOutputVolume(-g_volumeStep.load(), false);
+                if (DWORD actionTid = g_actionThreadId.load()) {
+                    if (mouseRepeatAction == kVolumeUpHotkeyId ||
+                        mouseRepeatAction == kVolumeDownHotkeyId) {
+                        PostThreadMessageW(
+                            actionTid,
+                            WM_HOTKEY,
+                            static_cast<WPARAM>(mouseRepeatAction),
+                            0);
+                    }
                 }
             } else if (msg.message == kMsgReloadHotkey) {
                 loadAll();
@@ -1553,20 +1488,32 @@ namespace {
             g_kbHook = nullptr;
         }
         g_hotkeyThreadId = 0;
-        if (SUCCEEDED(hrCom)) {
-            CoUninitialize();
-        }
     }
-} // namespace
-
-// Mod Functions
+}  // namespace
 
 BOOL Wh_ModInit() {
     g_stopping = false;
+    g_deviceRefreshNeeded = true;
     LoadSettings();
     ReloadDeviceFiltersCache();
-    g_tapThread = std::thread(TapWorkerMain);
-    g_hotkeyThread = std::thread(HotkeyWorkerMain);
+
+    g_actionThreadReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_hotkeyThreadReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+
+    g_tapThread.emplace(TapWorkerMain);
+    g_actionThread.emplace(ActionWorkerMain);
+    g_hotkeyThread.emplace(HotkeyWorkerMain);
+
+    if (g_actionThreadReady) {
+        WaitForSingleObject(g_actionThreadReady, INFINITE);
+        CloseHandle(g_actionThreadReady);
+        g_actionThreadReady = nullptr;
+    }
+    if (g_hotkeyThreadReady) {
+        WaitForSingleObject(g_hotkeyThreadReady, INFINITE);
+        CloseHandle(g_hotkeyThreadReady);
+        g_hotkeyThreadReady = nullptr;
+    }
     return TRUE;
 }
 
@@ -1575,12 +1522,23 @@ void Wh_ModUninit() {
     if (DWORD tid = g_hotkeyThreadId.load()) {
         PostThreadMessageW(tid, WM_QUIT, 0, 0);
     }
-    if (g_hotkeyThread.joinable()) {
-        g_hotkeyThread.join();
+    if (g_hotkeyThread && g_hotkeyThread->joinable()) {
+        g_hotkeyThread->join();
     }
-    if (g_tapThread.joinable()) {
-        g_tapThread.join();
+    g_hotkeyThread.reset();
+
+    if (DWORD actionTid = g_actionThreadId.load()) {
+        PostThreadMessageW(actionTid, WM_QUIT, 0, 0);
     }
+    if (g_actionThread && g_actionThread->joinable()) {
+        g_actionThread->join();
+    }
+    g_actionThread.reset();
+
+    if (g_tapThread && g_tapThread->joinable()) {
+        g_tapThread->join();
+    }
+    g_tapThread.reset();
 }
 
 void Wh_ModSettingsChanged() {
@@ -1592,6 +1550,6 @@ void Wh_ModSettingsChanged() {
     if (g_showDeviceLabel.load()) {
         UpdateInjectedLabelOnUiThread();
     } else {
-        RemoveInjectedLabel();
+        RemoveInjectedLabel(false);
     }
 }
