@@ -30,7 +30,7 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
 ### Features
 
 - **Floating Layout & Dimensions**: Customize the floating bar width (fixed pixel width or auto-fit to content), taskbar area height, bottom floating gap, and bar corner radius. Taskbar icons and system tray items are automatically vertically centered inside the bar.
-- **Hover & Visual Polish**: Customize the corner radius of taskbar and tray hover highlights, apply rounded corners to taskbar tooltips, hide the Start button focus rectangle, and clean up stacked multi-window taskbar highlights.
+- **Hover & Visual Polish**: Customize the corner radius of tray and (when enabled) taskbar app hover highlights, optionally hide all taskbar app button highlights while preserving system tray highlights, apply rounded corners to taskbar tooltips, hide the Start button focus rectangle, and clean up stacked multi-window taskbar highlights.
 - **Flexible Background Styles**: Choose from 6 background modes:
   - **Follow system**: Keeps the default Windows taskbar background.
   - **Transparent**: Fully transparent background.
@@ -40,13 +40,13 @@ Turns the Windows 11 taskbar (both primary and secondary monitors) into a center
   - **Custom XAML**: Supply any valid XAML brush (e.g., `<SolidColorBrush Color="#CC202020" />`). Leaving it empty falls back to the system background.
 - **Click-Through Empty Space**: Empty areas around and beneath the floating bar pass mouse clicks through to windows underneath and automatically update when layout or tray width changes.
 - **Tray & Quick Settings Alignment**: Automatically keeps the system tray positioned inside the right edge of the floating bar, including the Windows 11 25H2 layout where the tray is hosted inside `TaskbarFrame`. Quick Settings is aligned with the right edge of the bar without visible jumping on Windows 11 24H2 and later, where it is hosted as `ControlCenterWindow` in `ShellHost.exe`.
-- **Popups & Window Animations**: Positions tray overflow flyouts and taskbar XAML context menus near the pointer, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
+- **Popups & Window Animations**: Anchors tray overflow flyouts above the tray chevron, positions taskbar XAML context menus near the pointer, and redirects taskbar minimize/restore animations to the corresponding buttons on the floating bar.
 
 ### Notes & Compatibility
 
 - **Physical Pixels & Mixed DPI**: Width, area height, bottom gap, and corner radii are specified in physical pixels. The same values will appear differently on monitors with different DPI scaling.
-- **Multi-Window Highlight Cleanup**: Multi-window taskbar buttons are detected via Chinese (`个运行窗口`) and English (`running window`) accessibility names. On other Windows display languages, those highlights may not be hidden.
-- **Minimize / Restore Animation Matching**: Matching a window to its floating taskbar button currently relies on English or Chinese button accessibility names. On other Windows display languages, the native taskbar animation target is left unchanged.
+- **Multi-Window Highlight Cleanup**: When **Hide app button highlights** is disabled, multi-window taskbar buttons are detected via Chinese (`个运行窗口`) and English (`running window`) accessibility names (on other Windows display languages, those highlights may not be hidden). When enabled, all taskbar app button highlights are hidden regardless of display language while system tray highlights remain visible.
+- **Minimize / Restore Animation Matching**: Matches a window to its floating taskbar button using its `AppUserModelID` and executable path against button `AutomationId`, with normalized title matching as a fallback, so it works across Windows display languages.
 - **Quick Settings Compatibility**: Quick Settings alignment requires Windows 11 24H2 or later. On earlier builds, the mod does not inject into the legacy `ShellExperienceHost.exe` Quick Settings implementation, so that alignment is not applied.
 - **Differences from Other Mods**: Compared to *Windows 11 Taskbar Styler*, *Taskbar height and icon size*, and *MacOS Style Dock*, this mod integrates click-through outer space, system tray & Quick Settings alignment, automatic tray layout reassertion, tooltip rounding, Start button focus-ring cleanup, and multi-window highlight cleanup. Because it modifies properties on `RootGrid` and `BackgroundFill`, combining it with a *Taskbar Styler* theme that targets the same elements is not supported.
 - **Enable / Disable**: Use Windhawk's built-in mod toggle; all taskbar modifications are restored automatically when disabled.
@@ -62,7 +62,7 @@ Contact email: chaochenzhudian@gmail.com
 ### 核心功能
 
 - **悬浮布局与尺寸定制**：可自定义悬浮条长度（固定像素宽度或按内容自动适应）、任务栏区域高度、底部悬浮间距以及任务栏圆角半径；任务栏图标与系统托盘内容会在悬浮条内自动垂直居中。
-- **悬停与视觉细节优化**：可自定义任务栏与托盘悬停待选框的圆角半径；自动将任务栏悬停提示（ToolTip）调整为圆角；隐藏开始按钮焦点外框，并清理多窗口任务的叠加高亮效果。
+- **悬停与视觉细节优化**：可自定义托盘及（未隐藏时）任务栏应用待选框的圆角半径；可选隐藏任务栏应用按钮待选框并保留系统托盘待选框；自动将任务栏悬停提示（ToolTip）调整为圆角；隐藏开始按钮焦点外框，并清理多窗口任务的叠加高亮效果。
 - **多样化背景画刷**：内置 6 种背景模式：
   - **跟随系统**：沿用 Windows 原生任务栏背景。
   - **完全透明**：透明背景。
@@ -72,13 +72,13 @@ Contact email: chaochenzhudian@gmail.com
   - **自定义 XAML**：支持填入任意合法 XAML 画刷（示例：`<SolidColorBrush Color="#CC202020" />`），留空时跟随系统背景。
 - **空白区域点击穿透**：悬浮条两侧及底部间隙的透明区域支持鼠标点击穿透，并在布局或托盘宽度变化时自动同步可点击区域。
 - **托盘与面板跟随对齐**：自动将系统托盘保持在悬浮条右端，并兼容 Windows 11 25H2 将托盘放入 `TaskbarFrame` 的布局；在 Windows 11 24H2 及更高版本中，让由 `ShellHost.exe` 托管的快速设置面板（`ControlCenterWindow`）对齐悬浮条右端且打开时无明显跳动。
-- **弹出菜单与窗口动画**：让托盘溢出面板及任务栏 XAML 右键菜单位于鼠标附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
+- **弹出菜单与窗口动画**：将托盘溢出面板锚定在托盘折叠箭头上方，让任务栏 XAML 右键菜单位于鼠标附近，并将任务栏最小化/恢复动画重定向到悬浮条上的对应任务栏按钮。
 
 ### 注意事项与兼容性
 
 - **物理像素与多 DPI**：长度、区域高度、悬浮间距和圆角均以物理像素计算，在不同缩放比例的显示器上视觉尺寸会有所不同。
-- **多窗口高亮清理**：多窗口状态目前通过任务栏按钮的中文（`个运行窗口`）或英文（`running window`）辅助功能名称识别，在其他 Windows 显示语言下可能无法隐藏该高亮。
-- **最小化/恢复动画匹配**：当前依靠英文或中文任务栏按钮辅助功能名称匹配窗口与按钮；在其他 Windows 显示语言下，会保留系统原生的动画目标位置。
+- **多窗口高亮清理**：关闭**隐藏应用待选框**时，多窗口状态通过任务栏按钮的中文（`个运行窗口`）或英文（`running window`）辅助功能名称识别（在其他 Windows 显示语言下可能无法隐藏该高亮）。开启后会在所有显示语言下隐藏全部任务栏应用按钮待选框，同时保留系统托盘待选框。
+- **最小化/恢复动画匹配**：通过窗口的 `AppUserModelID` 与可执行文件路径匹配按钮 `AutomationId`，并以规范化标题匹配作为回退，可兼容任意 Windows 显示语言。
 - **快速设置兼容性**：快速设置面板对齐需要 Windows 11 24H2 或更高版本。在更早的版本中，本 Mod 不会注入旧版 `ShellExperienceHost.exe` 快速设置实现，因此不会应用该对齐。
 - **与其他 Mod 的区别与冲突**：相比 *Windows 11 Taskbar Styler*、*Taskbar height and icon size* 和 *MacOS Style Dock*，本 Mod 额外整合了外围空白区点击穿透、托盘与快速设置面板对齐、托盘布局自动保持、提示框圆角、开始按钮焦点框隐藏以及多窗口高亮清理。由于本 Mod 会修改 `RootGrid` 和 `BackgroundFill` 属性，不支持与同时修改这些属性的 *Taskbar Styler* 主题混用。
 - **启用与禁用**：直接使用 Windhawk 自带的 Mod 开关即可，禁用或卸载时会自动还原原始任务栏状态。
@@ -125,10 +125,21 @@ Contact email: chaochenzhudian@gmail.com
     $name: Hover highlight corner radius
     $name:zh-CN: 任务栏待选框圆角半径
     $description: >-
-      Corner radius of taskbar hover highlights in physical pixels. 0 uses
-      square corners.
+      Corner radius of system tray hover highlights and (when not hidden)
+      taskbar app hover highlights in physical pixels. 0 uses square corners.
     $description:zh-CN: >-
-      任务栏图标悬停时待选框的圆角半径，单位为物理像素。0 表示直角。
+      系统托盘及（未隐藏时）任务栏应用悬停待选框的圆角半径，单位为物理像素。
+      0 表示直角。
+  - hideTaskButtonHighlights: true
+    $name: Hide app button highlights
+    $name:zh-CN: 隐藏应用待选框
+    $description: >-
+      Hide hover, press, and active highlight boxes on taskbar app buttons while
+      keeping system tray highlights. When disabled, only stacked multi-window
+      highlights are hidden.
+    $description:zh-CN: >-
+      隐藏任务栏应用按钮的悬停、按下与活动状态待选框，同时保留系统托盘待选框。
+      关闭时仅隐藏多窗口叠加高亮。
   $name: Floating taskbar
   $name:zh-CN: 悬浮任务栏
 - taskbarBackgroundBrush:
@@ -285,6 +296,7 @@ std::atomic<int> g_settingTaskbarAreaHeight{0};
 std::atomic<int> g_settingFloatMargin{0};
 std::atomic<int> g_settingCornerRadius{0};
 std::atomic<int> g_settingHoverCornerRadius{15};
+std::atomic<bool> g_settingHideTaskButtonHighlights{true};
 std::atomic<double> g_hoverRadiusDip{8.0};
 std::atomic<double> g_systemTaskbarContentHeightDip{0.0};
 std::mutex g_settingsMutex;
@@ -471,8 +483,7 @@ struct AppliedTaskbarState {
 std::mutex g_appliedMutex;
 [[clang::no_destroy]] std::optional<std::vector<AppliedTaskbarState>>
     g_appliedTaskbarStates{std::in_place};
-[[clang::no_destroy]] std::optional<std::vector<SavedTaskbarToolTip>>
-    g_savedTaskbarToolTips{std::in_place};
+std::vector<SavedTaskbarToolTip> g_savedTaskbarToolTips;
 
 std::atomic<HWND> g_controlCenterWnd{nullptr};
 std::atomic<HWND> g_overflowFlyoutWnd{nullptr};
@@ -1625,7 +1636,7 @@ void LoadSettings() {
     auto readString = [](PCWSTR name) {
         WindhawkUtils::StringSetting setting =
             WindhawkUtils::StringSetting::make(name);
-        return setting.get() ? std::wstring(setting.get()) : std::wstring();
+        return std::wstring(setting.get());
     };
     auto readNonNegativeInt = [](PCWSTR name) {
         return std::max(Wh_GetIntSetting(name), 0);
@@ -1655,12 +1666,15 @@ void LoadSettings() {
     const int cornerRadius = readNonNegativeInt(L"floatingBar.cornerRadius");
     const int hoverCornerRadius =
         std::clamp(Wh_GetIntSetting(L"floatingBar.hoverCornerRadius"), 0, 1000);
+    const bool hideTaskButtonHighlights =
+        Wh_GetIntSetting(L"floatingBar.hideTaskButtonHighlights") != 0;
 
     g_settingTaskbarWidth = taskbarWidth;
     g_settingTaskbarAreaHeight = taskbarAreaHeight;
     g_settingFloatMargin = floatMargin;
     g_settingCornerRadius = cornerRadius;
     g_settingHoverCornerRadius = hoverCornerRadius;
+    g_settingHideTaskButtonHighlights = hideTaskButtonHighlights;
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -1823,14 +1837,11 @@ void SaveAndApplyTaskbarToolTipCornerRadius(ToolTip const& toolTip) {
     bool alreadySaved = false;
     {
         std::lock_guard<std::mutex> lock(g_appliedMutex);
-        if (!g_savedTaskbarToolTips) {
-            return;
-        }
-        for (auto it = g_savedTaskbarToolTips->begin();
-             it != g_savedTaskbarToolTips->end();) {
+        for (auto it = g_savedTaskbarToolTips.begin();
+             it != g_savedTaskbarToolTips.end();) {
             auto savedToolTip = it->toolTip.get();
             if (!savedToolTip) {
-                it = g_savedTaskbarToolTips->erase(it);
+                it = g_savedTaskbarToolTips.erase(it);
                 continue;
             }
             if (savedToolTip == toolTip) {
@@ -1868,11 +1879,11 @@ void SaveAndApplyTaskbarToolTipCornerRadius(ToolTip const& toolTip) {
         winrt::event_token duplicateToken{};
         {
             std::lock_guard<std::mutex> lock(g_appliedMutex);
-            if (!g_savedTaskbarToolTips || g_unloading) {
+            if (g_unloading) {
                 duplicateToken = saved.openedToken;
             } else {
                 bool exists = false;
-                for (auto const& item : *g_savedTaskbarToolTips) {
+                for (auto const& item : g_savedTaskbarToolTips) {
                     if (item.toolTip.get() == toolTip) {
                         exists = true;
                         break;
@@ -1881,7 +1892,7 @@ void SaveAndApplyTaskbarToolTipCornerRadius(ToolTip const& toolTip) {
                 if (exists) {
                     duplicateToken = saved.openedToken;
                 } else {
-                    g_savedTaskbarToolTips->push_back(std::move(saved));
+                    g_savedTaskbarToolTips.push_back(std::move(saved));
                 }
             }
         }
@@ -1987,14 +1998,11 @@ void RestoreTaskbarToolTipCornerRadiiOnCurrentThread() {
     std::vector<SavedTaskbarToolTip> pending;
     {
         std::lock_guard<std::mutex> lock(g_appliedMutex);
-        if (!g_savedTaskbarToolTips) {
-            return;
-        }
-        for (auto it = g_savedTaskbarToolTips->begin();
-             it != g_savedTaskbarToolTips->end();) {
+        for (auto it = g_savedTaskbarToolTips.begin();
+             it != g_savedTaskbarToolTips.end();) {
             if (it->threadId == threadId) {
                 pending.push_back(std::move(*it));
-                it = g_savedTaskbarToolTips->erase(it);
+                it = g_savedTaskbarToolTips.erase(it);
             } else {
                 ++it;
             }
@@ -2372,7 +2380,7 @@ void EnsureTaskButtonNameCallback(AppliedTaskbarState& record,
             AutomationProperties::NameProperty(),
             [](DependencyObject const& sender, DependencyProperty const&) {
                 HookScope hookScope;
-                if (g_unloading) {
+                if (g_unloading || g_settingHideTaskButtonHighlights.load()) {
                     return;
                 }
                 try {
@@ -2407,7 +2415,10 @@ void HideMultiWindowVisualsRecursive(FrameworkElement const& root,
 
     if (isTaskButton) {
         EnsureTaskButtonNameCallback(record, root);
-        multiWindowDepth = 0;
+        if (g_settingHideTaskButtonHighlights.load() ||
+            GetTaskButtonWindowCount(root) > 1) {
+            multiWindowDepth = 0;
+        }
     }
 
     const bool hideElement =
@@ -3830,12 +3841,17 @@ void SetAncestorHeightsForFrame(FrameworkElement const& frame,
             }
 
             current.Height(heightDip);
+            current.InvalidateMeasure();
             if (isScrollViewer) {
                 // Explorer centers the 48-DIP ScrollViewer. With Center
                 // alignment its parent's old 48-DIP slot still constrains a
                 // taller explicit height. Bottom alignment lets it extend
                 // upward inside the already expanded taskbar area.
                 current.VerticalAlignment(VerticalAlignment::Bottom);
+                if (auto outerParent = VisualTreeHelper::GetParent(current)
+                                           .try_as<FrameworkElement>()) {
+                    outerParent.InvalidateMeasure();
+                }
                 break;
             }
             current = VisualTreeHelper::GetParent(current)
@@ -4277,10 +4293,15 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
     }
 
     DWORD processId = 0;
-    if (!GetWindowThreadProcessId(overflowWnd, &processId) ||
-        processId != GetCurrentProcessId()) {
+    const DWORD windowThreadId =
+        GetWindowThreadProcessId(overflowWnd, &processId);
+    if (!windowThreadId || processId != GetCurrentProcessId()) {
         return;
     }
+
+    const UINT swpFlags =
+        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+        (windowThreadId != GetCurrentThreadId() ? SWP_ASYNCWINDOWPOS : 0);
 
     RECT overflowRect{};
     if (!GetWindowRect(overflowWnd, &overflowRect)) {
@@ -4298,9 +4319,8 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
         if (TryComputeOverflowFlyoutTargetLeft(overflowWnd, overflowWidth,
                                                targetLeft) &&
             targetLeft != overflowRect.left) {
-            SetWindowPos_Original(
-                overflowWnd, nullptr, targetLeft, overflowRect.top, 0, 0,
-                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            SetWindowPos_Original(overflowWnd, nullptr, targetLeft,
+                                  overflowRect.top, 0, 0, swpFlags);
         }
         return;
     }
@@ -4337,9 +4357,8 @@ void PositionTaskbarPopupWindow(HWND overflowWnd) {
     // This runs from the show notification, after the host has received its
     // final size but before Explorer uses it interactively. Keep Y and size
     // untouched because Explorer already places the flyout above the bar.
-    SetWindowPos_Original(
-        overflowWnd, nullptr, targetLeft, overflowRect.top, 0, 0,
-        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos_Original(overflowWnd, nullptr, targetLeft, overflowRect.top,
+                          0, 0, swpFlags);
 }
 
 void CALLBACK TaskbarPopupShown(HWINEVENTHOOK hook,
@@ -5957,8 +5976,11 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
     if (!needsApply && areaHeight > 0) {
         if (auto appliedRootGrid = applied.rootGrid.get()) {
             double currentHeight = appliedRootGrid.Height();
+            double actualHeight = appliedRootGrid.ActualHeight();
             if (std::isnan(currentHeight) ||
-                std::abs(currentHeight - barHeight) > 0.5) {
+                std::abs(currentHeight - barHeight) > 0.5 ||
+                actualHeight <= 0 ||
+                std::abs(actualHeight - barHeight) > 1.5) {
                 needsApply = true;
             } else {
                 Thickness margin = appliedRootGrid.Margin();
@@ -5977,10 +5999,46 @@ bool NeedsTaskbarReapply(FrameworkElement const& appliedFrame,
         double expectedAreaHeight =
             GetFrameHeightDip(taskbarAreaHeightSetting, scale);
         double currentAreaHeight = appliedFrame.Height();
+        double actualAreaHeight = appliedFrame.ActualHeight();
         if (std::isnan(currentAreaHeight) ||
             std::abs(currentAreaHeight - expectedAreaHeight) > 0.5 ||
+            actualAreaHeight <= 0 ||
+            std::abs(actualAreaHeight - expectedAreaHeight) > 1.5 ||
             appliedFrame.VerticalAlignment() != VerticalAlignment::Bottom) {
             needsApply = true;
+        }
+    }
+
+    if (!needsApply && taskbarAreaHeightSetting > 0) {
+        double expectedAreaHeight =
+            GetFrameHeightDip(taskbarAreaHeightSetting, scale);
+        try {
+            FrameworkElement current =
+                VisualTreeHelper::GetParent(appliedFrame)
+                    .try_as<FrameworkElement>();
+            for (int depth = 0; current && depth < 8; depth++) {
+                const bool isScrollViewer = ClassNameEquals(
+                    winrt::get_class_name(current),
+                    L"Windows.UI.Xaml.Controls.ScrollViewer");
+                const double ancestorHeight = current.Height();
+                const double ancestorActualHeight = current.ActualHeight();
+                if (std::isnan(ancestorHeight) ||
+                    std::abs(ancestorHeight - expectedAreaHeight) > 0.5 ||
+                    ancestorActualHeight <= 0 ||
+                    std::abs(ancestorActualHeight - expectedAreaHeight) > 1.5 ||
+                    (isScrollViewer &&
+                     current.VerticalAlignment() !=
+                         VerticalAlignment::Bottom)) {
+                    needsApply = true;
+                    break;
+                }
+                if (isScrollViewer) {
+                    break;
+                }
+                current = VisualTreeHelper::GetParent(current)
+                              .try_as<FrameworkElement>();
+            }
+        } catch (...) {
         }
     }
 
@@ -7529,9 +7587,6 @@ void ReleaseAppliedTaskbarStatesOnCurrentThread(PVOID) {
         if (g_appliedTaskbarStates && g_appliedTaskbarStates->empty()) {
             g_appliedTaskbarStates.reset();
         }
-        if (g_savedTaskbarToolTips && g_savedTaskbarToolTips->empty()) {
-            g_savedTaskbarToolTips.reset();
-        }
     }
 }
 
@@ -7631,7 +7686,7 @@ void Wh_ModSettingsChanged() {
     });
 
     const int areaHeightPx = g_settingTaskbarAreaHeight.load();
-    if (areaHeightPx > 0 && HasUndersizedTaskbarWindow(areaHeightPx)) {
+    if (areaHeightPx > 0) {
         ScheduleTaskbarLayoutCalibration();
     }
 
