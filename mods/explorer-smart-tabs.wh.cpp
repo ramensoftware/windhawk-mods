@@ -2,7 +2,7 @@
 // @id              explorer-smart-tabs
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
-// @version         1.0.2
+// @version         1.1.0
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -21,9 +21,48 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
 * **Safe dialog handling:** Strictly ignores **Open / Save As** dialogs (`#32770`) so file picking workflows are never interrupted.
 * **Empty space protection:** Double-clicking empty space inside File Explorer will not trigger accidental navigation to desktop selections.
 * **First-window fallback:** If no File Explorer window is open yet, a new window is created normally.
+* **Configurable settings:** Control tab deduplication, target window selection, desktop interception, virtual folders, excluded paths, polling timings, and debug logging directly from Windhawk.
 * **No keyboard simulation:** Uses native COM (`IShellWindows`) and UI Automation (`IUIAutomation`) instead of sending `Ctrl+T`.
 */
 // ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- deduplicateTabs: true
+  $name: Focus existing tab instead of duplicating
+  $description: If the folder is already open in a tab, switch to that tab instead of opening a new one.
+- targetWindow: first
+  $name: Target Explorer window
+  $description: Which existing File Explorer window receives the new tab when multiple windows are open.
+  $options:
+  - first: First found window
+  - lastActive: Most recently active window
+- focusWindow: true
+  $name: Bring window to foreground
+  $description: Restore and focus the target File Explorer window when opening or switching to a tab.
+- captureDesktop: true
+  $name: Capture desktop double-clicks
+  $description: Intercept double-clicks on folders on the desktop and open them as tabs.
+- includeVirtualFolders: true
+  $name: Include virtual shell folders
+  $description: "Handle virtual folders such as This PC (shell: and ::{CLSID} paths) as tabs."
+- excludedPaths: [""]
+  $name: Excluded folder paths
+  $description: Folder paths (one per entry) that should always open in a new window instead of a tab.
+- pollIntervalMs: 10
+  $name: New tab poll interval (ms)
+  $description: How often to check for the newly created tab (clamped between 1 and 200 ms).
+- pollTimeoutMs: 1500
+  $name: New tab poll timeout (ms)
+  $description: Maximum time to wait for the newly created tab to register (clamped between 100 and 5000 ms).
+- busyWaitMs: 40
+  $name: Pre-navigation wait (ms)
+  $description: Maximum time to wait for the new tab's initial Home load before navigating (clamped between 0 and 500 ms).
+- enableLogging: false
+  $name: Enable debug logging
+  $description: Write diagnostic messages to the Windhawk log output.
+*/
+// ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <shlobj.h>
@@ -32,16 +71,35 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
 #include <servprov.h>
 #include <uiautomation.h>
 #include <string>
+#include <vector>
 #include <unordered_set>
 #include <thread>
 #include <atomic>
+#include <mutex>
 #include <algorithm>
 #include <cwctype>
+
+struct ModSettings {
+    bool deduplicateTabs = true;
+    std::wstring targetWindow = L"first";
+    bool focusWindow = true;
+    bool captureDesktop = true;
+    bool includeVirtualFolders = true;
+    std::vector<std::wstring> excludedPaths;
+    int pollIntervalMs = 10;
+    int pollTimeoutMs = 1500;
+    int busyWaitMs = 40;
+    bool enableLogging = false;
+};
 
 static HHOOK g_mouseHook = NULL;
 static DWORD g_hookThreadId = 0;
 static HANDLE g_hookThread = NULL;
 static std::atomic<bool> g_isHandling{false};
+static std::atomic<bool> g_captureDesktop{true};
+
+static std::mutex g_settingsMutex;
+static ModSettings g_settings;
 
 static DWORD g_lastClickTime = 0;
 static POINT g_lastClickPos = {0, 0};
@@ -89,14 +147,29 @@ static std::wstring NormalizePath(const std::wstring& path) {
     return ToLower(TrimTrailingSlashes(decoded));
 }
 
-static bool IsFolderOrVirtualShellFolder(const std::wstring& path) {
+static bool IsVirtualShellFolder(const std::wstring& path) {
     if (path.empty()) return false;
     std::wstring lower = ToLower(path);
-    if (lower.rfind(L"::{", 0) == 0 || lower.rfind(L"shell:", 0) == 0) {
+    return (lower.rfind(L"::{", 0) == 0 || lower.rfind(L"shell:", 0) == 0);
+}
+
+static bool IsFolderOrVirtualShellFolder(const std::wstring& path) {
+    if (path.empty()) return false;
+    if (IsVirtualShellFolder(path)) {
         return true;
     }
     DWORD attr = GetFileAttributesW(path.c_str());
     return (attr != INVALID_FILE_ATTRIBUTES) && ((attr & FILE_ATTRIBUTE_DIRECTORY) != 0);
+}
+
+static bool IsPathExcluded(const std::wstring& normalizedPath, const std::vector<std::wstring>& excludedPaths) {
+    if (normalizedPath.empty()) return false;
+    for (const auto& ex : excludedPaths) {
+        if (!ex.empty() && normalizedPath == ex) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static std::wstring ConvertToNavigableTarget(const std::wstring& path) {
@@ -108,6 +181,54 @@ static std::wstring ConvertToNavigableTarget(const std::wstring& path) {
         return L"shell:" + path;
     }
     return path;
+}
+
+static void LoadSettings() {
+    ModSettings s;
+    s.deduplicateTabs = Wh_GetIntSetting(L"deduplicateTabs") != 0;
+
+    PCWSTR targetWindow = Wh_GetStringSetting(L"targetWindow");
+    if (targetWindow && *targetWindow) {
+        s.targetWindow = ToLower(targetWindow);
+    }
+    Wh_FreeStringSetting(targetWindow);
+
+    if (s.targetWindow != L"lastactive") {
+        s.targetWindow = L"first";
+    }
+
+    s.focusWindow = Wh_GetIntSetting(L"focusWindow") != 0;
+    s.captureDesktop = Wh_GetIntSetting(L"captureDesktop") != 0;
+    s.includeVirtualFolders = Wh_GetIntSetting(L"includeVirtualFolders") != 0;
+
+    for (int i = 0; ; i++) {
+        PCWSTR rawPath = Wh_GetStringSetting(L"excludedPaths[%d]", i);
+        if (!rawPath || !*rawPath) {
+            Wh_FreeStringSetting(rawPath);
+            break;
+        }
+        std::wstring normalized = NormalizePath(rawPath);
+        if (!normalized.empty()) {
+            s.excludedPaths.push_back(normalized);
+        }
+        Wh_FreeStringSetting(rawPath);
+    }
+
+    s.pollIntervalMs = std::clamp(Wh_GetIntSetting(L"pollIntervalMs"), 1, 200);
+    s.pollTimeoutMs = std::clamp(Wh_GetIntSetting(L"pollTimeoutMs"), 100, 5000);
+    s.busyWaitMs = std::clamp(Wh_GetIntSetting(L"busyWaitMs"), 0, 500);
+    s.enableLogging = Wh_GetIntSetting(L"enableLogging") != 0;
+
+    g_captureDesktop.store(s.captureDesktop);
+    {
+        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        g_settings = std::move(s);
+    }
+}
+
+static ModSettings GetSettings() {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    return g_settings;
 }
 
 static std::wstring GetWindowClassNameStr(HWND hwnd) {
@@ -267,9 +388,13 @@ static std::wstring GetSelectedPathForSource(IShellWindows* pShellWindows, HWND 
     return L"";
 }
 
-static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows) {
+static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wstring& targetMode,
+                                    HWND clickedRootHwnd, bool isDesktopClick) {
     long count = 0;
     if (FAILED(pShellWindows->get_Count(&count))) return NULL;
+
+    HWND firstHwnd = NULL;
+    std::unordered_set<HWND> explorerHwnds;
 
     for (long i = 0; i < count; i++) {
         VARIANT idx;
@@ -287,9 +412,16 @@ static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows) {
                     if (fn.size() >= 12 && fn.compare(fn.size() - 12, 12, L"explorer.exe") == 0) {
                         SHANDLE_PTR hwnd = 0;
                         if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
-                            pBrowser->Release();
-                            pDisp->Release();
-                            return reinterpret_cast<HWND>(hwnd);
+                            HWND candidate = reinterpret_cast<HWND>(hwnd);
+                            if (!firstHwnd) {
+                                firstHwnd = candidate;
+                                if (targetMode == L"first") {
+                                    pBrowser->Release();
+                                    pDisp->Release();
+                                    return firstHwnd;
+                                }
+                            }
+                            explorerHwnds.insert(candidate);
                         }
                     }
                 }
@@ -298,7 +430,21 @@ static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows) {
             pDisp->Release();
         }
     }
-    return NULL;
+
+    if (explorerHwnds.empty()) return NULL;
+
+    if (targetMode == L"lastactive") {
+        if (!isDesktopClick && clickedRootHwnd && explorerHwnds.find(clickedRootHwnd) != explorerHwnds.end()) {
+            return clickedRootHwnd;
+        }
+        for (HWND w = GetTopWindow(NULL); w != NULL; w = GetWindow(w, GW_HWNDNEXT)) {
+            if (explorerHwnds.find(w) != explorerHwnds.end()) {
+                return w;
+            }
+        }
+    }
+
+    return firstHwnd;
 }
 
 static bool InvokeNewTabButton(IUIAutomation* pUia, HWND mainHwnd) {
@@ -510,6 +656,7 @@ static bool SwitchToExistingTab(IShellWindows* pShellWindows, IUIAutomation* pUi
 }
 
 static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
+    ModSettings settings = GetSettings();
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
 
     IShellWindows* pShellWindows = NULL;
@@ -519,24 +666,57 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
         std::wstring rawTargetPath = GetSelectedPathForSource(pShellWindows, clickedRootHwnd, isDesktopClick);
 
         if (!rawTargetPath.empty()) {
+            if (settings.enableLogging) {
+                Wh_Log(L"Double-click target: %s (desktop=%d)", rawTargetPath.c_str(), isDesktopClick ? 1 : 0);
+            }
+
+            bool isVirtual = IsVirtualShellFolder(rawTargetPath);
+            std::wstring navTarget = ConvertToNavigableTarget(rawTargetPath);
+            std::wstring normalizedTarget = NormalizePath(rawTargetPath);
+
             if (!IsFolderOrVirtualShellFolder(rawTargetPath)) {
                 DWORD attr = GetFileAttributesW(rawTargetPath.c_str());
                 if (attr != INVALID_FILE_ATTRIBUTES && ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0)) {
                     ShellExecuteW(NULL, L"open", rawTargetPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
                 }
+            } else if (isVirtual && !settings.includeVirtualFolders) {
+                if (settings.enableLogging) {
+                    Wh_Log(L"Skipping virtual folder due to settings: %s", rawTargetPath.c_str());
+                }
+                ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
+            } else if (IsPathExcluded(normalizedTarget, settings.excludedPaths)) {
+                if (settings.enableLogging) {
+                    Wh_Log(L"Opening excluded path in new window: %s", rawTargetPath.c_str());
+                }
+                ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
             } else {
-                HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows);
-                std::wstring navTarget = ConvertToNavigableTarget(rawTargetPath);
+                HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, clickedRootHwnd, isDesktopClick);
 
                 if (!mainHwnd) {
+                    if (settings.enableLogging) {
+                        Wh_Log(L"No existing Explorer window found; opening new window.");
+                    }
                     ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
                 } else if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation, (void**)&pUia)) && pUia) {
-                    ShowWindow(mainHwnd, SW_RESTORE);
-                    SetForegroundWindow(mainHwnd);
-                    Sleep(40);
+                    if (settings.enableLogging) {
+                        Wh_Log(L"Target Explorer HWND: %p (mode=%s)", mainHwnd, settings.targetWindow.c_str());
+                    }
 
-                    std::wstring normalizedTarget = NormalizePath(rawTargetPath);
-                    if (!SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath)) {
+                    if (settings.focusWindow) {
+                        ShowWindow(mainHwnd, SW_RESTORE);
+                        SetForegroundWindow(mainHwnd);
+                        Sleep(40);
+                    }
+
+                    bool switched = false;
+                    if (settings.deduplicateTabs) {
+                        switched = SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath);
+                        if (switched && settings.enableLogging) {
+                            Wh_Log(L"Switched to existing tab for: %s", normalizedTarget.c_str());
+                        }
+                    }
+
+                    if (!switched) {
                         std::unordered_set<HWND> existingTabKeys;
                         int beforeCount = 0;
 
@@ -567,11 +747,16 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                         }
 
                         if (!InvokeNewTabButton(pUia, mainHwnd)) {
+                            if (settings.enableLogging) {
+                                Wh_Log(L"Failed to invoke New Tab button; falling back to new window.");
+                            }
                             ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
                         } else {
+                            int maxAttempts = std::max(1, settings.pollTimeoutMs / settings.pollIntervalMs);
                             IWebBrowser2* pNewTab = NULL;
-                            for (int attempt = 0; attempt < 150 && !pNewTab; attempt++) {
-                                Sleep(10);
+
+                            for (int attempt = 0; attempt < maxAttempts && !pNewTab; attempt++) {
+                                Sleep(settings.pollIntervalMs);
                                 int currentCount = 0;
                                 IWebBrowser2* pLastCandidate = NULL;
 
@@ -614,12 +799,19 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                             }
 
                             if (pNewTab) {
-                                for (int w = 0; w < 4; w++) {
-                                    VARIANT_BOOL busy = VARIANT_FALSE;
-                                    if (SUCCEEDED(pNewTab->get_Busy(&busy)) && busy == VARIANT_FALSE) {
-                                        break;
+                                if (settings.busyWaitMs > 0) {
+                                    const int waitStep = 10;
+                                    int maxWaitSteps = (settings.busyWaitMs + waitStep - 1) / waitStep;
+                                    for (int w = 0; w < maxWaitSteps; w++) {
+                                        VARIANT_BOOL busy = VARIANT_FALSE;
+                                        if (SUCCEEDED(pNewTab->get_Busy(&busy)) && busy == VARIANT_FALSE) {
+                                            break;
+                                        }
+                                        Sleep(waitStep);
                                     }
-                                    Sleep(10);
+                                }
+                                if (settings.enableLogging) {
+                                    Wh_Log(L"Navigating new tab to: %s", navTarget.c_str());
                                 }
                                 VARIANT vUrl, vEmpty;
                                 VariantInit(&vUrl);
@@ -629,6 +821,9 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                                 pNewTab->Navigate2(&vUrl, &vEmpty, &vEmpty, &vEmpty, &vEmpty);
                                 VariantClear(&vUrl);
                                 pNewTab->Release();
+                            } else if (settings.enableLogging) {
+                                Wh_Log(L"Timed out waiting for new tab (beforeCount=%d, timeout=%dms).",
+                                       beforeCount, settings.pollTimeoutMs);
                             }
                         }
                     }
@@ -662,8 +857,11 @@ static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
                 std::wstring rootCls = GetWindowClassNameStr(rootHwnd);
 
                 if (rootCls == L"CabinetWClass" || rootCls == L"Progman" || rootCls == L"WorkerW") {
-                    g_isHandling.store(true);
                     bool isDesktopClick = (rootCls == L"Progman" || rootCls == L"WorkerW");
+                    if (isDesktopClick && !g_captureDesktop.load()) {
+                        return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
+                    }
+                    g_isHandling.store(true);
                     std::thread(ProcessDoubleClick, rootHwnd, isDesktopClick).detach();
                     return 1;
                 }
@@ -691,8 +889,13 @@ static DWORD WINAPI HookThreadProc(LPVOID) {
 }
 
 BOOL Wh_ModInit() {
+    LoadSettings();
     g_hookThread = CreateThread(NULL, 0, HookThreadProc, NULL, 0, &g_hookThreadId);
     return g_hookThread != NULL;
+}
+
+void Wh_ModSettingsChanged() {
+    LoadSettings();
 }
 
 void Wh_ModUninit() {
