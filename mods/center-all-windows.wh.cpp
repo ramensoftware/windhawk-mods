@@ -2,7 +2,7 @@
 // @id              center-all-windows
 // @name            Center Window Menu Item
 // @description     Adds "Center" to title-bar and taskbar menus, a hotkey, and optional auto-centering
-// @version         1.8.2
+// @version         1.8.3
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         GPL-3.0-only
@@ -47,7 +47,7 @@ Windows 11 taskbar.
 /*
 - hotkey: Ctrl+Alt+C
   $name: Hotkey
-  $description: Centers the window in front. A letter, digit or F1-F24, alone or with any of Ctrl, Alt, Shift, Win (Ctrl+Alt+C, F9). A key on its own does nothing else while the mod is on. Empty for none
+  $description: Centers the window in front. A letter, digit or F1-F24 with any of Ctrl, Alt, Shift, Win (Ctrl+Alt+C), or an F-key alone except F12 (F9). A key used alone does nothing else while the mod is on. Empty for none
 - taskbar: true
   $name: Taskbar menu item
 - autoCenter: false
@@ -540,7 +540,9 @@ HANDLE g_hostThread;
 void RunAutoCenter();
 void UpdateAutoCenter();
 
-// "Ctrl+Alt+C" -> modifiers and key. False if it can't be read.
+// "Ctrl+Alt+C" -> modifiers and key. False if it can't be read. A key
+// without modifiers must be an F-key: a lone letter or digit would be taken
+// from every app, and F12 is kept by Windows for the debugger.
 bool ParseHotkey(PCWSTR text, UINT* mods, UINT* vk) {
     *mods = 0;
     *vk = 0;
@@ -569,7 +571,9 @@ bool ParseHotkey(PCWSTR text, UINT* mods, UINT* vk) {
             *mods |= MOD_SHIFT;
         } else if (part == L"win") {
             *mods |= MOD_WIN;
-        } else if (part.size() == 1 && iswalnum(part[0])) {
+        } else if (part.size() == 1 &&
+                   ((part[0] >= L'a' && part[0] <= L'z') ||
+                    (part[0] >= L'0' && part[0] <= L'9'))) {
             *vk = towupper(part[0]);
         } else if (part.size() >= 2 && part[0] == L'f') {
             int n = _wtoi(part.c_str() + 1);
@@ -581,7 +585,13 @@ bool ParseHotkey(PCWSTR text, UINT* mods, UINT* vk) {
         }
         start = end + 1;
     }
-    return *vk != 0;
+    if (*vk == 0) {
+        return false;
+    }
+    if (*mods == 0) {
+        return *vk >= VK_F1 && *vk <= VK_F24 && *vk != VK_F12;
+    }
+    return true;
 }
 
 // A taken hotkey is tried again, less often each time (it may be held only
