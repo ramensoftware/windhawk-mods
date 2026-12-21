@@ -6,7 +6,7 @@
 // @author          JunkiCraft
 // @github          https://github.com/JunkiCraft
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lole32 -loleaut32 -lshell32 -lshcore -luuid -lruntimeobject -lwbemuuid -ldxva2 -ladvapi32 -lgdi32 -luser32 -lpowrprof -lmfplat -lmfreadwrite -lmf -lmfuuid -ld3d11 -ldxgi -liphlpapi -lpdh -lwtsapi32 -lwinmm -lshlwapi -limm32 -lcrypt32 -lmsimg32 -loleacc -lcomctl32 -lwinhttp -lntdll -lpsapi -lxmllite
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -ld2d1 -ldwrite -lwindowscodecs -ldwmapi -lole32 -loleaut32 -lshell32 -lshcore -luuid -lruntimeobject -lwbemuuid -ldxva2 -ladvapi32 -lgdi32 -luser32 -lpowrprof -lmfplat -lmfreadwrite -lmf -lmfuuid -ld3d11 -ldxgi -liphlpapi -lpdh -lwtsapi32 -lwinmm -lshlwapi -limm32 -lcrypt32 -lmsimg32 -loleacc -lcomctl32 -lwinhttp -lntdll -lpsapi -lxmllite
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -66,7 +66,9 @@ Smart OCR recognizes text locally and replaces the clipboard contents with the r
 - **Weather** sends a city search to Open-Meteo geocoding and coordinates to its forecast service every 10–60 minutes according to `weather.interval`. Clear the city or disable `weather.enabled` to stop updates.
 - **Google Calendar** uses your private Google iCal URL at the configured refresh interval (at least five minutes). Disable `calendar.enabled` to stop synchronization.
 - **Assistant** sends submitted Ask and Translate text and your API key to Google Gemini. Currency conversions send currency codes to Frankfurter. Disable `workspace.assistantEnabled` to turn both off.
-- **Credentials** stay in your Windows Credential Manager under `JunkiNotch/GoogleCalendar` and `JunkiNotch/Gemini`. This keeps secrets out of shared Windhawk settings. They survive disabling or removing the mod. Clear the fields before removal or delete these entries under Windows Credentials.
+- **Credentials** are encrypted with Windows DPAPI for your Windows account. Your Google Calendar URL and Gemini key are saved only when you enter them, in your user folder within Windhawk mod storage. Clear a field to remove its file. This build does not read or delete credentials from older previews.
+- **Live backdrop** uses desktop composition. If composition fails, Windows Graphics Capture may sample the window underneath without a capture border for local blur. Disable the live backdrop to avoid this fallback.
+- **Gear settings** override individual Windhawk values until the corresponding Windhawk value changes.
 - **Local data** including tasks, notes, Shelf paths and optionally saved clipboard history uses a separate folder per Windows user in mod storage. Earlier shared data is not imported. Clipboard capture defaults to off. Webcam Mirror requires manual activation. System audio loopback requires `media.realAudioVisualizer`.
 - **Windows notifications** require the optional [catalog build of the notification bridge](https://github.com/JunkiCraft/JunkiNotch#readme) and Windows permission. Only new notifications are forwarded locally. Disconnect the bridge to stop. Built-in reminders work independently.
 
@@ -142,7 +144,7 @@ Dynamic Island for Windows, Mac Island & Dock and media-only islands also offer 
     $name: Blur intensity / Cường độ làm mờ (%, 40-200)
   - liveBackdrop: true
     $name: Enable dynamic translucent backdrop / Bật nền xuyên thấu động (Acrylic & Liquid Glass)
-    $description: Keeps real-time desktop content behind Acrylic and Liquid Glass using natural desktop composition.
+    $description: Uses desktop composition. If unavailable, captures the window underneath without a capture border for local blur.
   - islandOpacity: 100
     $name: Surface opacity / Độ đục bề mặt (%, 75-100)
   $name: Materials / Chất liệu
@@ -356,7 +358,7 @@ Dynamic Island for Windows, Mac Island & Dock and media-only islands also offer 
     $name: Opt-in automatic clipboard capture listener
     $description: Off by default. Even when on, password/protected formats are always skipped.
   - persistLocal: false
-    $name: Persist non-sensitive clipboard items locally
+    $name: Save clipboard text and paths locally, including manual entries
   - maxItems: 20
     $name: Maximum clipboard items (5-50)
   $name: Clipboard Shelf
@@ -690,10 +692,7 @@ Dynamic Island for Windows, Mac Island & Dock and media-only islands also offer 
 
 #include <windhawk_utils.h>
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-W#warnings"
 #include <winsock2.h>
-#pragma clang diagnostic pop
 #include <windows.h>
 #include <sddl.h>
 #include <deque>
@@ -734,7 +733,6 @@ Dynamic Island for Windows, Mac Island & Dock and media-only islands also offer 
 #include <cfgmgr32.h>
 #include <wbemidl.h>
 #include <physicalmonitorenumerationapi.h>
-#include <wincred.h>
 #include <charconv>
 #include <highlevelmonitorconfigurationapi.h>
 #include <mfapi.h>
@@ -1457,7 +1455,6 @@ struct ModSettings {
     bool lyricsKaraokeHighlight = true;
     int lyricsOffsetMs = 0;
     LyricsSourceMode lyricsSource = LyricsSourceMode::LocalOnly;
-    bool lyricsImplicitOnline = false;
     std::wstring lyricsLocalFolder;
     int lyricsCompactMaxWidth = 1200;
     CompactLyricsPriority lyricsCompactPriority = CompactLyricsPriority::YieldCritical;
@@ -3050,32 +3047,31 @@ static HttpFetchResult HttpGetHttpsUtf8Ex(
     std::string& outBody,DWORD& outStatus,std::atomic<uint64_t>* cancelSeq=nullptr,
     uint64_t mySeq=0,HttpsRequestOptions options={});
 
-static constexpr wchar_t kGoogleCalendarCredential[]=L"JunkiNotch/GoogleCalendar";
-static constexpr wchar_t kGeminiCredential[]=L"JunkiNotch/Gemini";
+// User-scoped DPAPI. Only encrypted bytes enter the storage writer.
+static constexpr wchar_t kGoogleCalendarCredential[]=L"calendar-url.dpapi";
+static constexpr wchar_t kGeminiCredential[]=L"gemini-key.dpapi";
 static std::wstring ReadJunkiNotchCredential(const wchar_t* target) {
-    PCREDENTIALW credential=nullptr;
-    if(!CredReadW(target,CRED_TYPE_GENERIC,0,&credential))return {};
-    std::wstring result;
-    if(credential->CredentialBlob && credential->CredentialBlobSize%sizeof(wchar_t)==0)
-        result.assign(reinterpret_cast<const wchar_t*>(credential->CredentialBlob),
-                      credential->CredentialBlobSize/sizeof(wchar_t));
-    if(credential->CredentialBlob) SecureZeroMemory(credential->CredentialBlob,credential->CredentialBlobSize);
-    CredFree(credential);
-    return result;
+    std::string bytes;
+    if(!ReadUtf8FileText(GetModStorageFilePath(target),bytes)||bytes.size()>16384)return {};
+    DATA_BLOB encrypted{DWORD(bytes.size()),reinterpret_cast<BYTE*>(bytes.data())},plain{};
+    if(!CryptUnprotectData(&encrypted,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&plain))return {};
+    std::wstring value;
+    if(plain.cbData&&plain.cbData<=8192&&plain.cbData%sizeof(wchar_t)==0)
+        value.assign(reinterpret_cast<const wchar_t*>(plain.pbData),plain.cbData/sizeof(wchar_t));
+    SecureZeroMemory(plain.pbData,plain.cbData);
+    LocalFree(plain.pbData);
+    return value;
 }
-static bool WriteJunkiNotchCredential(const wchar_t* target,std::wstring& value) {
-    if(value.empty()){
-        if(CredDeleteW(target,CRED_TYPE_GENERIC,0))return true;
-        return GetLastError()==ERROR_NOT_FOUND;
-    }
-    if(value.size()>CRED_MAX_CREDENTIAL_BLOB_SIZE/sizeof(wchar_t))return false;
-    CREDENTIALW credential{};
-    credential.Type=CRED_TYPE_GENERIC;
-    credential.TargetName=const_cast<wchar_t*>(target);
-    credential.CredentialBlob=reinterpret_cast<BYTE*>(value.data());
-    credential.CredentialBlobSize=static_cast<DWORD>(value.size()*sizeof(wchar_t));
-    credential.Persist=CRED_PERSIST_LOCAL_MACHINE;
-    return CredWriteW(&credential,0)!=FALSE;
+[[maybe_unused]] static bool WriteJunkiNotchCredential(const wchar_t* target,const std::wstring& value) {
+    auto path=GetModStorageFilePath(target);
+    if(path.empty()||value.size()>4096)return false;
+    if(value.empty())return DeleteFileW(path.c_str())||GetLastError()==ERROR_FILE_NOT_FOUND;
+    DATA_BLOB plain{DWORD(value.size()*sizeof(wchar_t)),
+        reinterpret_cast<BYTE*>(const_cast<wchar_t*>(value.data()))},encrypted{};
+    if(!CryptProtectData(&plain,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&encrypted))return false;
+    std::string bytes(reinterpret_cast<const char*>(encrypted.pbData),encrypted.cbData);
+    LocalFree(encrypted.pbData);
+    return WriteUtf8FileText(path,bytes);
 }
 
 static std::wstring GoogleCalendarPath(std::wstring_view address) {
@@ -3563,7 +3559,11 @@ static DWORD WINAPI DownloadsThreadProc(LPVOID param) {
 
         auto closeDirWatch = [&]() {
             if (dirHandle != INVALID_HANDLE_VALUE) {
-                CancelIo(dirHandle);
+                if(watchIssued){
+                    CancelIoEx(dirHandle,&ov);
+                    DWORD ignored=0;
+                    GetOverlappedResult(dirHandle,&ov,&ignored,TRUE);
+                }
                 CloseHandle(dirHandle);
                 dirHandle = INVALID_HANDLE_VALUE;
             }
@@ -3622,7 +3622,10 @@ static DWORD WINAPI DownloadsThreadProc(LPVOID param) {
             }
 
             if (dirHandle != INVALID_HANDLE_VALUE && ov.hEvent && !watchIssued) {
-                ResetEvent(ov.hEvent);
+                auto event=ov.hEvent;
+                ov={};
+                ov.hEvent=event;
+                ResetEvent(event);
                 DWORD br = 0;
                 if (ReadDirectoryChangesW(dirHandle, changeBuf, sizeof(changeBuf), FALSE,
                                           FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE,
@@ -3962,8 +3965,8 @@ public:
     // user-only controls that have no corresponding Windhawk setting.
     static std::wstring ReadStr(PCWSTR key){
         PCWSTR raw=Wh_GetStringSetting(key);
-        std::wstring value=raw?raw:L"";
-        if(raw)Wh_FreeStringSetting(raw);
+        std::wstring value(raw);
+        Wh_FreeStringSetting(raw);
         return StudioData::read(key,value);
     }
     static int LocalInt(PCWSTR key,int initial){
@@ -4495,6 +4498,24 @@ static BOOL CALLBACK EnumWindowsHideNativeOsdProc(HWND hwnd, LPARAM lParam) {
     bool centeredX = std::abs(cx - monCx) <= monW / 6;
     bool bottomRegion = cy >= (ctx->monRect.top + static_cast<int>(monH * 0.65));
     if (centeredX && bottomRegion) {
+        DWORD owner=0,shell=0;
+        GetWindowThreadProcessId(hwnd,&owner);
+        GetWindowThreadProcessId(GetShellWindow(),&shell);
+        if(!owner)return TRUE;
+        if(owner!=shell){
+            HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,owner);
+            if(!process)return TRUE;
+            wchar_t image[MAX_PATH]{},windows[MAX_PATH]{};
+            DWORD size=ARRAYSIZE(image);
+            DWORD length=GetWindowsDirectoryW(windows,ARRAYSIZE(windows));
+            bool ok=length&&length<ARRAYSIZE(windows)&&QueryFullProcessImageNameW(process,0,image,&size);
+            CloseHandle(process);
+            if(!ok)return TRUE;
+            auto prefix=std::wstring(windows)+L"\\SystemApps\\";
+            auto name=wcsrchr(image,L'\\');
+            if(_wcsnicmp(image,prefix.c_str(),prefix.size())||!name||
+               (_wcsicmp(name+1,L"ShellExperienceHost.exe")&&_wcsicmp(name+1,L"ShellHost.exe")))return TRUE;
+        }
         ShowWindowAsync(hwnd, SW_HIDE);
     }
     return TRUE;
@@ -5921,7 +5942,7 @@ static HttpFetchResult HttpGetHttpsUtf8Ex(
     typedef BOOL(WINAPI* PfnWinHttpCloseHandle)(HINTERNET_WH);
     typedef BOOL(WINAPI* PfnWinHttpSetOption)(HINTERNET_WH,DWORD,LPVOID,DWORD);
 
-    HMODULE hWinHttp = LoadLibraryW(L"winhttp.dll");
+    HMODULE hWinHttp = LoadLibraryExW(L"winhttp.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!hWinHttp) return HttpFetchResult::NetworkUnavailable;
     auto pOpen    = reinterpret_cast<PfnWinHttpOpen>(GetProcAddress(hWinHttp, "WinHttpOpen"));
     auto pTimeouts= reinterpret_cast<PfnWinHttpSetTimeouts>(GetProcAddress(hWinHttp, "WinHttpSetTimeouts"));
@@ -7604,18 +7625,18 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
         ComPtr<AudioCallbackBridge> micBridge(new AudioCallbackBridge(rt, true));
 
         // Optional dynamic OS libraries (safe if absent in stripped Windows installs)
-        HMODULE hBthMod = LoadLibraryW(L"BluetoothAPIs.dll");
+        HMODULE hBthMod = LoadLibraryExW(L"BluetoothAPIs.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         auto pBtFindFirst = hBthMod ? reinterpret_cast<decltype(&::BluetoothFindFirstDevice)>(GetProcAddress(hBthMod, "BluetoothFindFirstDevice")) : nullptr;
         auto pBtFindNext = hBthMod ? reinterpret_cast<decltype(&::BluetoothFindNextDevice)>(GetProcAddress(hBthMod, "BluetoothFindNextDevice")) : nullptr;
         auto pBtFindClose = hBthMod ? reinterpret_cast<decltype(&::BluetoothFindDeviceClose)>(GetProcAddress(hBthMod, "BluetoothFindDeviceClose")) : nullptr;
 
-        HMODULE hCfgMgr = LoadLibraryW(L"cfgmgr32.dll");
+        HMODULE hCfgMgr = LoadLibraryExW(L"cfgmgr32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         auto pCmGetIdSize = hCfgMgr ? reinterpret_cast<decltype(&::CM_Get_Device_ID_List_SizeW)>(GetProcAddress(hCfgMgr, "CM_Get_Device_ID_List_SizeW")) : nullptr;
         auto pCmGetIdList = hCfgMgr ? reinterpret_cast<decltype(&::CM_Get_Device_ID_ListW)>(GetProcAddress(hCfgMgr, "CM_Get_Device_ID_ListW")) : nullptr;
         auto pCmLocate = hCfgMgr ? reinterpret_cast<decltype(&::CM_Locate_DevNodeW)>(GetProcAddress(hCfgMgr, "CM_Locate_DevNodeW")) : nullptr;
         auto pCmGetProp = hCfgMgr ? reinterpret_cast<decltype(&::CM_Get_DevNode_PropertyW)>(GetProcAddress(hCfgMgr, "CM_Get_DevNode_PropertyW")) : nullptr;
 
-        HMODULE hWlanMod = LoadLibraryW(L"wlanapi.dll");
+        HMODULE hWlanMod = LoadLibraryExW(L"wlanapi.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         auto pWlanOpen = hWlanMod ? reinterpret_cast<decltype(&::WlanOpenHandle)>(GetProcAddress(hWlanMod, "WlanOpenHandle")) : nullptr;
         auto pWlanClose = hWlanMod ? reinterpret_cast<decltype(&::WlanCloseHandle)>(GetProcAddress(hWlanMod, "WlanCloseHandle")) : nullptr;
         auto pWlanEnum = hWlanMod ? reinterpret_cast<decltype(&::WlanEnumInterfaces)>(GetProcAddress(hWlanMod, "WlanEnumInterfaces")) : nullptr;
@@ -7893,6 +7914,7 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
     bool useWmi = false;
     ComPtr<IEnumWbemClassObject> changes;
     bool observing=false;
+    int brightnessMisses=0;
     HANDLE netWatch=nullptr;
     NotifyIpInterfaceChange(AF_UNSPEC,InterfaceChanged,cmdEvt,FALSE,&netWatch);
 
@@ -8094,12 +8116,13 @@ static DWORD WINAPI SystemHwThreadProc(LPVOID param) {
             changed=received!=0;
         }
         if(needBrightness&&(first||changed||forceProbe||
-           now-lastBrightPollMs>=(changes&&useWmi?60000ULL:visible?900ULL:1500ULL))){
+           now-lastBrightPollMs>=(brightnessMisses>=3?60000ULL:changes&&useWmi?60000ULL:visible?900ULL:1500ULL))){
             lastBrightPollMs=now;
             int b=-1;
             useWmi=wmiConnected&&ReadWmiBrightness(wmiSvc.Get(),b);
             bool got=useWmi||ReadDdcBrightness(GetTargetMonitorHandle(cfg.monitorIndex),b);
 
+            brightnessMisses=got?0:std::min(3,brightnessMisses+1);
             if (got && b != lastBrightness) {
                 bool hadValid = (lastBrightness >= 0);
                 lastBrightness = b;
@@ -10804,33 +10827,6 @@ static void transport(ID2D1Factory* f,ID2D1RenderTarget* rt,ID2D1Brush* ink,floa
 
 
 
-// Opt-in numeric timing probe. The QA reader owns a short-lived local mapping.
-// No per-frame file I/O, allocation, pixel data or page content.
-struct PageTimingProbe {
-    struct Row { LONGLONG q[13]; };
-    struct Buffer { volatile LONG count; LONG reserved; Row rows[16384]; };
-    Buffer* buffer=nullptr;
-    Row row{};
-    ~PageTimingProbe(){ Close(); }
-    void Close(){ if(buffer){ UnmapViewOfFile(buffer); buffer=nullptr; } }
-    void Begin(){
-        if(buffer)return;
-        HANDLE h=OpenFileMappingW(FILE_MAP_WRITE,FALSE,L"Local\\JunkiNotch_PageTiming_128_v1");
-        if(!h)return;
-        buffer=static_cast<Buffer*>(MapViewOfFile(h,FILE_MAP_WRITE,0,0,sizeof(Buffer)));
-        CloseHandle(h);
-    }
-    void Mark(int slot){
-        if(!buffer)return;
-        LARGE_INTEGER q;QueryPerformanceCounter(&q);row.q[slot]=q.QuadPart;
-    }
-    void Commit(){
-        if(!buffer)return;
-        const ULONG n=static_cast<ULONG>(InterlockedIncrement(&buffer->count))-1u;
-        if(n<16384)buffer->rows[n]=row;
-    }
-};
-
 // Transient layers belong to this render surface. Only the two pages in
 // flight retain pixels. Never store an underlying desktop or a hit map.
 struct PageLayers {
@@ -10889,7 +10885,6 @@ struct JunkiNotchUiController {
     uint64_t pageShadowKey=0;
     float pageShadowIntensity=0, pageShadowScale=0;
     bool pageShadowFailed=false;
-    PageTimingProbe pageTiming;
     int pageInsetPx=0, pageBottomTrimPx=0;
     bool studioSample=false;
     float studioRasterScale=1.f;
@@ -12060,7 +12055,7 @@ static bool EnsureRenderSurface(JunkiNotchUiController& ui, const ModSettings& c
     using GetDpiForMonitorFn = HRESULT(WINAPI*)(HMONITOR, MONITOR_DPI_TYPE, UINT*, UINT*);
     static auto pGetDpiFn = []() -> GetDpiForMonitorFn {
         HMODULE hShcore = GetModuleHandleW(L"shcore.dll");
-        if (!hShcore) hShcore = LoadLibraryW(L"shcore.dll");
+        if (!hShcore) hShcore = LoadLibraryExW(L"shcore.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
         return hShcore ? reinterpret_cast<GetDpiForMonitorFn>(GetProcAddress(hShcore, "GetDpiForMonitor")) : nullptr;
     }();
     if (ui.studioSample) {
@@ -12578,15 +12573,6 @@ static void LoadHistoryPersistence(JunkiNotchUiController& ui, const ModSettings
 static bool JunkiNotchNotice(OsdKind k){
     return k==OsdKind::CalendarReminder||k==OsdKind::DownloadDone||k==OsdKind::UtilityReminder||
            k==OsdKind::TrackChange||k==OsdKind::ShelfAdded||k==OsdKind::NoteSaved;
-}
-[[maybe_unused]] static void SplitAppNotice(OsdEvent& e){
-    auto pos=e.text.find(L" · ");
-    if(pos!=std::wstring::npos&&pos>0){
-        e.subtext=e.text.substr(pos+3);
-        e.text.resize(pos);
-    }else{
-        e.subtext=std::move(e.text);e.text=L"Windows";
-    }
 }
 // One local message per connection. An HWND supplied by a sender is never
 // proof of identity. Bind the OS-reported pipe client to its package and session.
@@ -14612,26 +14598,22 @@ static bool LyricsAreaOpen(const JunkiNotchUiController& ui) {
     return (ui.mediaLaneChosen && ui.mediaInlineLyrics) || ui.mediaShowLyrics;
 }
 
-static int LyricsLookupMode(const JunkiNotchUiController& ui, const ModSettings& cfg) {
+static int LyricsLookupMode(const JunkiNotchUiController& ui, const ModSettings&) {
     if (ui.lyricsOnlineOverride >= 0) return ui.lyricsOnlineOverride;
-    if (cfg.lyricsSource == LyricsSourceMode::LrclibAndLocal) return -1;
-    if (cfg.lyricsImplicitOnline && LyricsAreaOpen(ui)) return 1;
     return -1;
 }
 
-enum class LyricsOnlineUi { Off, On, Auto };
+enum class LyricsOnlineUi { Off, On };
 
 static LyricsOnlineUi LyricsOnlineUiState(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     const int mode = LyricsLookupMode(ui, cfg);
     if (mode == 0) return LyricsOnlineUi::Off;
-    if (mode == 1 && ui.lyricsOnlineOverride < 0 && cfg.lyricsImplicitOnline) return LyricsOnlineUi::Auto;
     if (mode == 1 || cfg.lyricsSource == LyricsSourceMode::LrclibAndLocal) return LyricsOnlineUi::On;
     return LyricsOnlineUi::Off;
 }
 
 static const wchar_t* LyricsOnlineButtonLabel(const JunkiNotchUiController& ui, const ModSettings& cfg, const UiStrings& labels) {
     switch (LyricsOnlineUiState(ui, cfg)) {
-        case LyricsOnlineUi::Auto: return cfg.resolvedLang == UiLang::Vi ? L"Tự động" : L"Auto";
         case LyricsOnlineUi::On: return labels.lyricsOnlineOn;
         default: return labels.lyricsOnlineOff;
     }
@@ -18769,7 +18751,7 @@ static bool EnsureHostCompositionUnderlay(
         try {
             if (!winrt::Windows::System::DispatcherQueue::GetForCurrentThread() && !hc.dqcAttempted) {
                 hc.dqcAttempted = true;
-                hc.coreMsgDll = LoadLibraryW(L"CoreMessaging.dll");
+                hc.coreMsgDll = LoadLibraryExW(L"CoreMessaging.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
                 if (hc.coreMsgDll) {
                     typedef HRESULT(WINAPI* PfnCreateDQC)(DispatcherQueueOptions, PDISPATCHERQUEUECONTROLLER*);
                     auto pfn = reinterpret_cast<PfnCreateDQC>(GetProcAddress(hc.coreMsgDll, "CreateDispatcherQueueController"));
@@ -29379,7 +29361,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
     if (!EnsureMaterialBrushes(ui)) return;
 
     LARGE_INTEGER rStartQpc{};
-    ui.pageTiming.Mark(1);
     QueryPerformanceCounter(&rStartQpc);
 
     // Stage 1: Resolve visual state, media/hw snapshots, and Windows preferences
@@ -29490,7 +29471,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
     MaterialParameters mp = ResolveMaterialParameters(
         activeTheme, cfg, effectiveTrans, ui.systemLightTheme, ui.backdrop.bgLuminance, geom.h, &ui);
 
-    ui.pageTiming.Mark(2);
     // Stage 4: Authoritative Capture Policy & Backdrop Provider Acquisition
     const bool useDiag = cfg.diagnosticBackdrop && mp.transparencyEnabled &&
                          (activeTheme == JunkiNotchTheme::Acrylic || activeTheme == JunkiNotchTheme::LiquidGlass);
@@ -29572,7 +29552,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
     SyncPaletteBrushes(mc, fgPal);
     (void)fgAlpha;
 
-    ui.pageTiming.Mark(3);
     // The DIB can be sized for a long compact lyric even when only the
     // central panel is visible. Keep the window and input coordinates intact.
     // Retain room for ears, shadow and the dock. Keep a fixed minimum size
@@ -29689,7 +29668,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
         mc.brScratch->SetColor(D2D1::ColorF(0.f,0.f,0.f,.985f));
         ui.rt->FillRectangle(fullCanvasRc,mc.brScratch.Get());
     }
-    ui.pageTiming.Mark(4);
     // Stage 6: Render Unified Foreground Content
     const float cx = geom.cx;
     const float topY = geom.topY;
@@ -32607,14 +32585,12 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
     }
 
     LARGE_INTEGER endDrawQpc{};
-    ui.pageTiming.Mark(5);
     QueryPerformanceCounter(&endDrawQpc);
     HRESULT endHr = ui.rt->EndDraw();
     if (FAILED(endHr)) {
         DestroyRenderSurface(ui);
         return;
     }
-    ui.pageTiming.Mark(6);
     const bool vMoving=std::abs(ui.spH.v)>28.f&&(ui.mode==JunkiNotchVisualMode::Expanded||(ui.mode==JunkiNotchVisualMode::Compact&&ui.spH.v<0.f));
     const bool hMoving=std::abs(ui.spW.v)>28.f&&ui.mode==JunkiNotchVisualMode::Expanded;
     const bool closing=ui.spH.v<-28.f;
@@ -32715,7 +32691,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
     };
     if(ui.studioSample){prepareDockPage();return;}
     LARGE_INTEGER presStartQpc{};
-    ui.pageTiming.Mark(7);
     QueryPerformanceCounter(&presStartQpc);
 
     // Stage 8: Present Premultiplied-Alpha Surface (verify UpdateLayeredWindow success)
@@ -32730,7 +32705,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
             ReleaseDC(nullptr, scrDC);
         }
     }
-    ui.pageTiming.Mark(8);
     if(ulwOk)prepareDockPage();
     if (!ulwOk) { ui.renderDirty=true; return; }
     if(ui.shownTrack!=media.trackGeneration && ui.activeDragId==HitId::MediaSeekBar) {
@@ -32755,9 +32729,6 @@ static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = tr
     SyncInteractiveWindowRegion(ui, geom);
 
     LARGE_INTEGER rEndQpc{};
-    if(ui.pageTiming.buffer)ui.pageTiming.row.q[11]|=(ui.pageInsetPx<<1) |
-        (ui.pageLayers.reused<<16) | (ui.pageLayers.built<<20) | (ui.pageLayers.dockStats<<24);
-    ui.pageTiming.Mark(9);
     QueryPerformanceCounter(&rEndQpc);
     if (ui.qpcFreq.QuadPart > 0) {
         ui.statLastRenderMs = static_cast<double>(rEndQpc.QuadPart - rStartQpc.QuadPart) * 1000.0 / ui.qpcFreq.QuadPart;
@@ -33587,7 +33558,7 @@ struct SettingsBase{
     const bool saved=valid&&WriteJunkiNotchCredential(calendar?kGoogleCalendarCredential:kGeminiCredential,v);
     if(!v.empty())SecureZeroMemory(v.data(),v.size()*sizeof(wchar_t));
     SetWindowTextW(input,L"");
-    notice=saved?(disconnect?tr(L"Disconnected",L"Đã ngắt kết nối"):tr(L"Saved in Windows Credential Manager",L"Đã lưu trong Windows Credential Manager")):
+    notice=saved?(disconnect?tr(L"Disconnected",L"Đã ngắt kết nối"):tr(L"Encrypted for this Windows account",L"Đã mã hóa cho người dùng Windows này")):
         tr(L"Invalid credential or unable to save",L"Thông tin không hợp lệ hoặc không lưu được");
     if(saved&&calendar&&g_calWakeEvent)SetEvent(g_calWakeEvent);
     InvalidateRect(win,nullptr,FALSE);
@@ -34063,7 +34034,7 @@ struct View : SettingsUI::SettingsBase {
   }else if(detail){
    fill(214,60,418,140,card,14);
    txt(230,70,388,24,detail==5?tr(L"City or coordinates",L"Thành phố hoặc tọa độ"):detail==4?shortcutTitle(editing):detail==2?tr(L"Gemini API key",L"Khóa API Gemini"):tr(L"Private iCal address",L"Địa chỉ iCal bí mật"),14,white,600);
-   txt(230,98,388,24,detail==5?L"Open-Meteo  ·  GeoNames":detail==4?tr(L"Example  Ctrl+Alt+K  ·  Clear to disable",L"Ví dụ  Ctrl+Alt+K  ·  Để trống để tắt"):detail==2?tr(L"Stored in Windows Credential Manager",L"Lưu trong Windows Credential Manager"):tr(L"Read-only calendar feed",L"Lịch chỉ đọc"),12,gray);
+   txt(230,98,388,24,detail==5?L"Open-Meteo  ·  GeoNames":detail==4?tr(L"Example  Ctrl+Alt+K  ·  Clear to disable",L"Ví dụ  Ctrl+Alt+K  ·  Để trống để tắt"):detail==2?tr(L"Encrypted with Windows DPAPI",L"Mã hóa bằng Windows DPAPI"):tr(L"Read-only calendar feed",L"Lịch chỉ đọc"),12,gray);
    fill(227,141,392,42,RGB(47,47,50),9);
    if(detail==5){
     y=300;
@@ -35110,7 +35081,6 @@ static void HandleClickAction(JunkiNotchUiController& ui, const HitRegion& hit, 
             ui.pageRate=1.f;
             ui.pageTangent=velocity*ui.pageTimeScale;
             ui.pageStart=pageNow;
-            if(!ui.studioSample)ui.pageTiming.Begin();
             QueryPerformanceCounter(&ui.pageStartQpc);
             ui.pageSlide.Snap(side);
             ui.pageSlide.t=0.f;
@@ -36752,13 +36722,6 @@ static void StepAllAnimations(JunkiNotchUiController& ui, bool forceRender = fal
          ui.expandedActivity==ActivityId::Bluetooth||ui.expandedActivity==ActivityId::Network||
          (ui.expandedActivity==ActivityId::Media&&ui.panelPage==7));
     if(hardwareVisible.exchange(shown)!=shown&&shown&&g_hwCmdEvent)SetEvent(g_hwCmdEvent);
-    if(ui.pageTiming.buffer){
-        ui.pageTiming.row={};
-        ui.pageTiming.Mark(0);
-        ui.pageTiming.row.q[10]=ui.pageStartQpc.QuadPart;
-        ui.pageTiming.row.q[11]=forceRender;
-        ui.pageTiming.row.q[12]=ui.qpcFreq.QuadPart;
-    }
     ModSettings cfg = ResolveEffectiveSettings(ui, GetSettingsCopy());
     FlowTick(ui, cfg);
     ActivityId page=ui.mode==JunkiNotchVisualMode::Expanded?ui.expandedActivity:ActivityId::None;
@@ -37427,10 +37390,6 @@ static void StepAllAnimations(JunkiNotchUiController& ui, bool forceRender = fal
     else if(restingMotion&&rest&&!greeting&&cfg.eyesIdleSleepSec>0&&restMs>sleepDelay+2450)cadence=0;
     else if (ui.caption.switched || visUpdating || eyesAnimating || compAnimating || (needsLiveDxgi && nowTick < ui.backdrop.activeUntilMs)) cadence = 1;
     if((shelfMotion||ringMotion||ui.musicVolumeRail.changed||ui.musicSeekRail.changed) && cadence==0)cadence=1;
-    if(ui.pageTiming.buffer){
-        if(ui.pageTiming.row.q[9])ui.pageTiming.Commit();
-        if(!ui.PageNeedsFrame())ui.pageTiming.Close();
-    }
     if (!pageTimerArmed || cadence!=2 || !ui.PageNeedsFrame())
         ArmFrameTimer(ui, cadence);
 }
