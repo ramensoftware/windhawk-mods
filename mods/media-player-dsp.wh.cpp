@@ -2,12 +2,11 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.6
+// @version         0.7
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
 // @include         Microsoft.Media.Player.exe
-// @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lgdi32
 // ==/WindhawkMod==
 
@@ -31,23 +30,32 @@ The DSP keeps its loudness matched to normal playback as you listen
 quieter. A lookahead limiter keeps peaks just below full scale.
 
 A Windhawk button in the new Media Player's control bar, left of the
-captions button, switches Main power: lit when on, faded when off. Switching
-it, or changing any setting during playback, crossfades over 40 ms, so
-there are no clicks or gaps.
+captions button, switches Main power: lit when on, faded when off.
+Right-click it for quick settings: the active FX, amp, loudness, HQ
+processing, the frequency curve, the crossfader, beeps and the output
+limiter. The button and its menu remember what they set; changing the same
+setting in Windhawk replaces it. Switching Main power, or changing any
+setting during playback, crossfades over 40 ms, so there are no clicks or
+gaps.
 
 The output settings work on the processed sound: bit depth (reduced with
 dither, never above the player's own format), mono or stereo fold-down,
 fade-ins where the sound starts fresh (player open, track play, seek or
-skip), short beeps on playback events, and a spectrum analyzer. In the new
-Media Player the analyzer is a strip above the playback controls, drawn in
-the player itself (Windows hides any separate window the player's process
-opens); in classic Windows Media Player it is its own window or docked under
+skip), short beeps on playback events, and a frequency curve. In the new
+Media Player the curve is a strip above the playback controls, drawn in the
+player itself in its own colours (Windows hides any separate window the
+player's process opens), and the pages and the Now playing view end above
+it; in classic Windows Media Player it is its own window or docked under
 the player. Pause, unpause and stop can't fade: by
 the time the player stops, Windows already holds the sound around it.
 
 The original's buffer and resampler settings aren't here: the player and
 Windows' audio engine own buffering and the output sample rate, and a mod
 in between can't change them without breaking playback.
+
+Sound the player was already playing when the mod loaded (turned on or
+updated during playback) isn't processed until the player opens its audio
+again: if nothing changes, restart the player.
 
 The new Media Player also takes a Play queue command from a small helper
 program, for a desktop or taskbar shortcut that opens Media Player straight
@@ -106,7 +114,8 @@ This mod isn't affiliated with or endorsed by QO Labs.
   $description: >-
     A Windhawk button in the new Media Player's control bar, left of the
     captions button: lit when Main power is on, faded when off. Clicking it
-    switches Main power and remembers it
+    switches Main power and remembers it; right-clicking it opens quick
+    settings, remembered the same way
 - audiophileX:
   - ampType: natural
     $name: Amp selection
@@ -249,15 +258,16 @@ This mod isn't affiliated with or endorsed by QO Labs.
   $name: Beep sound
 - spectrum:
   - show: false
-    $name: Show spectrum analyzer
+    $name: Show the frequency curve
     $description: >-
-      The spectrum of the sound the DSP plays. In the new Media Player it is a
-      strip above the playback controls
+      How loud each frequency of the sound the DSP plays is, as a curve. In the
+      new Media Player it is a strip above the playback controls, in the
+      player's own colours
   - attach: false
     $name: Attach to the player window
     $description: >-
-      Classic Windows Media Player: docks the analyzer under the player window
-      and moves with it
+      Classic Windows Media Player: docks the curve under the player window and
+      moves with it
   - averagingFft: true
     $name: Averaging FFT
   - freqStartHz: 10
@@ -268,7 +278,7 @@ This mod isn't affiliated with or endorsed by QO Labs.
     $name: Range maximum (dBFS)
   - rangeMinDb: -120
     $name: Range minimum (dBFS)
-    $description: The analysis always runs in 64-bit float
+    $description: The curve is always worked out in 64-bit float
   - resolutionMs: 125
     $name: Time / frequency resolution (ms)
   - response: 20
@@ -277,7 +287,7 @@ This mod isn't affiliated with or endorsed by QO Labs.
     $name: Logarithmic frequency scale
   - logAmount: 85
     $name: Logarithmic scale amount (%)
-  $name: Spectrum analyzer
+  $name: Frequency curve
 - powerFx:
   - enable: true
     $name: Enable PowerFX
@@ -397,6 +407,7 @@ This mod isn't affiliated with or endorsed by QO Labs.
 #ifndef MPDSP_OFFLINE
 #include <audioclient.h>
 #include <mmdeviceapi.h>
+#include <windhawk_utils.h>
 #endif
 #include <mmreg.h>
 #if defined(__x86_64__) || defined(__i386__)
@@ -699,6 +710,7 @@ struct Config {
     bool hq = false;
     Fx fx = Fx::Apx;
     double loudnessBias = 1.0;  // dB above normal playback
+    int loudnessIndex = 0;      // plus1, plus2, plus3, match
     bool showButton = true;
     // AudiophileX
     int apxAmp = 0;          // natural, reference, euphonic, dynamicXspl
@@ -725,6 +737,7 @@ struct Config {
     int bitDepth = 0;       // 0 = the stream's own; 8, 16, 20, 24, 32; 33 = 32-bit float
     int channelMode = 0;    // source, mono, stereo
     // Crossfader (fade-in lengths, 0 = no fade)
+    bool fades = true;
     int fadeOpenMs = 0, fadePlayMs = 0, fadeSeekMs = 240;
     // Beep sound
     bool beep = false;
@@ -735,11 +748,6 @@ struct Config {
 
 // Playback events, for fades and beeps.
 enum BeepEvent { kEvOpen, kEvPlay, kEvStop, kEvPause, kEvUnpause, kEvSeek };
-
-#ifdef MPDSP_OFFLINE
-inline int Wh_GetIntValue(PCWSTR, int fallback) { return fallback; }
-inline BOOL Wh_SetIntValue(PCWSTR, int) { return TRUE; }
-#endif
 
 SRWLOCK g_cfgLock = SRWLOCK_INIT;
 Config g_cfg;
@@ -763,26 +771,58 @@ int IntSetting(PCWSTR name, int lo, int hi) {
     return std::clamp(Wh_GetIntSetting(name), lo, hi);
 }
 
+// Quick settings: the player button (Main power) and its right-click menu
+// change a few settings without Windhawk. Each saves its choice in the mod's
+// storage as <name>State, next to <name>Setting, the Windhawk setting's value
+// at the time. Changing that setting in Windhawk replaces the saved choice.
+enum class Quick { Power, Fx, Amp, Loudness, Hq, Spectrum, Fades, Beep, Limiter, Count };
+constexpr PCWSTR kQuickNames[] = {L"power",       L"activeFx",          L"audiophileX.ampType",
+                                  L"loudness",    L"mode",              L"spectrum.show",
+                                  L"crossfader.enable", L"beep.enable", L"output.limiter"};
+static_assert(std::size(kQuickNames) == (size_t)Quick::Count);
+
+int QuickValue(Quick q, int setting) {
+    std::wstring name = kQuickNames[(int)q];
+    std::wstring saved = name + L"Setting", state = name + L"State";
+    constexpr int kNone = -0x7FFF0000;
+    if (Wh_GetIntValue(saved.c_str(), kNone) != setting) {
+        Wh_SetIntValue(saved.c_str(), setting);
+        Wh_SetIntValue(state.c_str(), setting);
+        return setting;
+    }
+    return Wh_GetIntValue(state.c_str(), setting);
+}
+
+void SaveQuick(Quick q, int value) {
+    Wh_SetIntValue((std::wstring(kQuickNames[(int)q]) + L"State").c_str(), value);
+}
+
+bool QuickBool(Quick q) {
+    return QuickValue(q, Wh_GetIntSetting(kQuickNames[(int)q]) != 0) != 0;
+}
+
 void LoadSettings() {
     Config c;
-    // Main power: the player button saves its state in the mod's storage.
-    // Changing the setting in Windhawk overrides what the button saved.
-    int setting = Wh_GetIntSetting(L"power") != 0;
-    if (Wh_GetIntValue(L"powerSetting", -1) != setting) {
-        Wh_SetIntValue(L"powerSetting", setting);
-        Wh_SetIntValue(L"powerState", setting);
-        c.power = setting;
-    } else {
-        c.power = Wh_GetIntValue(L"powerState", setting) != 0;
-    }
+    // The quick settings (Main power and the button's menu) can differ from
+    // Windhawk's settings: see QuickValue.
+    c.power = QuickBool(Quick::Power);
     static const double bias[4] = {1.0, 2.0, 3.0, 0.0};
-    c.loudnessBias = bias[StringSettingIndex(L"loudness", {L"plus1", L"plus2", L"plus3", L"match"}, 0)];
+    c.loudnessIndex = std::clamp(
+        QuickValue(Quick::Loudness, StringSettingIndex(L"loudness", {L"plus1", L"plus2", L"plus3", L"match"}, 0)),
+        0, 3);
+    c.loudnessBias = bias[c.loudnessIndex];
     c.showButton = Wh_GetIntSetting(L"showButton") != 0;
-    c.hq = StringSettingIndex(L"mode", {L"exact", L"hq"}, 0) == 1;
-    c.fx = (Fx)StringSettingIndex(L"activeFx", {L"none", L"audiophileX", L"powerFx", L"studioSoundFx"}, 1);
+    c.hq = QuickValue(Quick::Hq, StringSettingIndex(L"mode", {L"exact", L"hq"}, 0)) == 1;
+    c.fx = (Fx)std::clamp(
+        QuickValue(Quick::Fx,
+                   StringSettingIndex(L"activeFx", {L"none", L"audiophileX", L"powerFx", L"studioSoundFx"}, 1)),
+        0, 3);
 
-    c.apxAmp = StringSettingIndex(L"audiophileX.ampType",
-                                  {L"natural", L"reference", L"euphonic", L"dynamicXspl"}, 0);
+    c.apxAmp = std::clamp(QuickValue(Quick::Amp, StringSettingIndex(L"audiophileX.ampType",
+                                                                    {L"natural", L"reference", L"euphonic",
+                                                                     L"dynamicXspl"},
+                                                                    0)),
+                          0, 3);
     c.apxSwitching = StringSettingIndex(L"audiophileX.ampSwitching", {L"auto", L"tube", L"solidState"}, 0);
     c.apxMagnitude = IntSetting(L"audiophileX.magnitude", -23, 23);
     c.apxSpeakerPos = IntSetting(L"audiophileX.speakerPosition", -23, 23);
@@ -806,7 +846,8 @@ void LoadSettings() {
     }
     c.channelMode = StringSettingIndex(L"output.channels", {L"source", L"mono", L"stereo"}, 0);
 
-    bool fades = Wh_GetIntSetting(L"crossfader.enable") != 0;
+    bool fades = QuickBool(Quick::Fades);
+    c.fades = fades;
     auto fade = [fades](PCWSTR on, PCWSTR ms) {
         return fades && Wh_GetIntSetting(on) ? IntSetting(ms, 0, 10000) : 0;
     };
@@ -814,7 +855,7 @@ void LoadSettings() {
     c.fadePlayMs = fade(L"crossfader.playFade", L"crossfader.playMs");
     c.fadeSeekMs = fade(L"crossfader.seekFade", L"crossfader.seekMs");
 
-    c.beep = Wh_GetIntSetting(L"beep.enable") != 0;
+    c.beep = QuickBool(Quick::Beep);
     c.beepDb = IntSetting(L"beep.volumeDb", -96, 0);
     c.beepLengthMs = IntSetting(L"beep.lengthMs", 1, 2000);
     c.beepNote = IntSetting(L"beep.note", 0, 127);
@@ -825,7 +866,7 @@ void LoadSettings() {
         c.beepOn[i] = Wh_GetIntSetting(beepNames[i]) != 0;
     }
     c.noiseShaping = Wh_GetIntSetting(L"output.noiseShaping") != 0;
-    c.outLimiter = Wh_GetIntSetting(L"output.limiter") != 0;
+    c.outLimiter = QuickBool(Quick::Limiter);
 
     c.pfxEnable = Wh_GetIntSetting(L"powerFx.enable") != 0;
     c.pfxPreset = StringSettingIndex(L"powerFx.preset",
@@ -874,6 +915,14 @@ void LoadSettings() {
            c.apxSwitching, c.apxMagnitude, c.apxSpeakerPos, master, db, pan);
 }
 
+// The settings in use, for the player button's menu.
+Config DspConfig() {
+    AcquireSRWLockShared(&g_cfgLock);
+    Config c = g_cfg;
+    ReleaseSRWLockShared(&g_cfgLock);
+    return c;
+}
+
 // Main power, for the player button.
 bool DspMainPower() {
     AcquireSRWLockShared(&g_cfgLock);
@@ -887,7 +936,7 @@ void DspSetMainPower(bool on) {
     g_cfg.power = on;
     g_cfgVersion++;
     ReleaseSRWLockExclusive(&g_cfgLock);
-    Wh_SetIntValue(L"powerState", on ? 1 : 0);
+    SaveQuick(Quick::Power, on ? 1 : 0);
     Wh_Log(L"Main power %s (player button)", on ? L"on" : L"off");
 }
 
@@ -1875,17 +1924,6 @@ int TypeBits(SampleType t) {
 
 constexpr int kMaxChannels = 32;
 
-// One stream's processing: reads the player's samples, runs the engine and
-// the output stage, writes them out (dithered when reduced to integers).
-// The output usually goes back into the player's own buffer. With Bit depth
-// set, the device stream may be 32-bit float while the player still writes
-// its own format: then the input and output are different buffers.
-//
-// Settings changes (the power button included) never switch abruptly: the
-// old sound and the new one both run for 40 ms and are crossfaded. A new
-// engine starts as a copy of the old one, so its filters, dynamics and
-// reverb carry on. The engine keeps running while Main power is off, so
-// switching back on starts warm.
 // Flushes denormals to zero while the DSP runs (the IIR tails would otherwise
 // decay into them), and puts the thread's own setting back after. x86 and x64
 // only (MXCSR); ARM64 takes denormals at full speed.
@@ -1906,6 +1944,16 @@ class DenormalsOff {
 #endif
 };
 
+// One stream's processing: reads the player's samples, runs the engine and
+// the output stage, writes them out (dithered when reduced to integers).
+// The output goes back into the player's own buffer (the test bench also
+// runs it between two buffers in different formats).
+//
+// Settings changes (the power button included) never switch abruptly: the
+// old sound and the new one both run for 40 ms and are crossfaded. A new
+// engine starts as a copy of the old one, so its filters, dynamics and
+// reverb carry on. The engine keeps running while Main power is off, so
+// switching back on starts warm.
 class DspChain {
    public:
     // Called on the stream's thread when the settings change. The first call
@@ -2327,9 +2375,6 @@ struct Settings {
     bool operator==(const Settings&) const = default;
 };
 
-// Test hook: when set, this window is used as the player's main window.
-std::atomic<HWND> g_testPlayerWindow{nullptr};
-
 namespace detail {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -2345,7 +2390,7 @@ constexpr UINT kMsgQuit = WM_APP + 0x5A2;
 constexpr double kSilenceSec = 0.5;
 constexpr int kDefaultDockHeightDip = 120;
 constexpr wchar_t kClassName[] = L"MediaPlayerDsp.SpectrumAnalyzer";
-constexpr wchar_t kTitle[] = L"Spectrum analyzer";
+constexpr wchar_t kTitle[] = L"Frequency curve";
 
 // ------------------------------------------------------------------ ring ---
 struct Ring {
@@ -2480,6 +2525,11 @@ struct EmbedFrame {
 EmbedFrame g_embed;
 std::atomic<int> g_embedW{0}, g_embedH{0};  // pixels the strip shows (0: not on screen)
 std::atomic<int> g_embedDpi{96};
+// The player's theme, set by the UI thread: 0 not known yet, 1 dark, 2 light;
+// and its accent colours (0xRRGGBB): the plain one and the one for text and
+// lines on the theme's background.
+std::atomic<int> g_embedTheme{0};
+std::atomic<uint32_t> g_embedAccent{0x0078D7}, g_embedAccentText{0x99EBFF};
 
 bool Embedded() { return GetHost() == Host::Uwp; }
 
@@ -2681,6 +2731,36 @@ constexpr Rgb kFillBottom{36, 88, 214};
 constexpr Rgb kGlow{72, 172, 255};
 constexpr Rgb kLine{150, 216, 255};
 
+// The view's colours. The window (classic player) uses the defaults; the
+// strip in the new player is see-through: drawn twice, over black and over
+// white, and Publish works out each pixel's alpha from the two, so the
+// player's own background (and its Mica tint) shows through. Its grid and
+// labels follow the player's theme and its curve the Windows accent colour.
+struct Palette {
+    bool see = false;
+    Rgb plotTop = kPlotTop, plotBottom = kPlotBottom;  // the plot area (window)
+    Rgb plotTint{255, 255, 255};                       // the plot area (strip),
+    double plotTintAlpha = 0;                          //   laid over the background
+    Rgb label = kLabel, grid = kGrid;
+    Rgb fillTop = kFillTop, fillBottom = kFillBottom, glow = kGlow, line = kLine;
+};
+
+inline Rgb FromHex(uint32_t c) {
+    return {static_cast<int>(c >> 16 & 255), static_cast<int>(c >> 8 & 255), static_cast<int>(c & 255)};
+}
+
+Palette StripPalette(bool dark, uint32_t accent, uint32_t accentText) {
+    Palette p;
+    p.see = true;
+    p.plotTint = {255, 255, 255};
+    p.plotTintAlpha = dark ? 0.05 : 0.5;  // like a card: a little lighter than the page
+    p.label = dark ? Rgb{150, 150, 150} : Rgb{110, 110, 110};
+    p.grid = dark ? Rgb{255, 255, 255} : Rgb{0, 0, 0};
+    p.fillTop = p.fillBottom = p.glow = FromHex(accent);
+    p.line = FromHex(accentText);
+    return p;
+}
+
 inline uint32_t Pack(Rgb c) {
     return static_cast<uint32_t>(c.r) << 16 | static_cast<uint32_t>(c.g) << 8 | static_cast<uint32_t>(c.b);
 }
@@ -2714,8 +2794,11 @@ struct View {
     HFONT font = nullptr;
     UINT fontDpi = 0;
     int textH = 12;
-    std::vector<uint32_t> base;  // background, grid and labels
+    std::vector<uint32_t> base;  // background, grid and labels (over black when see-through)
+    std::vector<uint32_t> baseWhite, frameBlack;  // see-through: the white pass, the black frame
     bool baseValid = false;
+    Palette pal;
+    uint64_t palKey = 0;  // the theme and accent the strip's palette came from
     int px0 = 0, px1 = 1, py0 = 0, py1 = 1;  // plot area
 
     // analysis
@@ -2817,7 +2900,6 @@ BOOL CALLBACK FindProc(HWND h, LPARAM lp) {
 }
 
 HWND FindPlayer(HWND self) {
-    if (HWND t = spectrum::g_testPlayerWindow.load()) return IsWindow(t) ? t : nullptr;
     FindCtx c{GetCurrentProcessId(), self, nullptr, nullptr, nullptr, 0};
     EnumWindows(FindProc, reinterpret_cast<LPARAM>(&c));
     if (c.uwpFrame) return c.uwpFrame;
@@ -3109,14 +3191,14 @@ void HLine(View* v, int x0, int x1, int y, double alpha) {
     if (y < 0 || y >= v->bh) return;
     const int a = static_cast<int>(alpha * 256);
     uint32_t* row = v->bits + static_cast<size_t>(y) * static_cast<size_t>(v->bw);
-    for (int x = std::max(0, x0); x < std::min(v->bw, x1); ++x) Blend(row[x], kGrid, a);
+    for (int x = std::max(0, x0); x < std::min(v->bw, x1); ++x) Blend(row[x], v->pal.grid, a);
 }
 
 void VLine(View* v, int x, int y0, int y1, double alpha) {
     if (x < 0 || x >= v->bw) return;
     const int a = static_cast<int>(alpha * 256);
     for (int y = std::max(0, y0); y < std::min(v->bh, y1); ++y)
-        Blend(v->bits[static_cast<size_t>(y) * static_cast<size_t>(v->bw) + static_cast<size_t>(x)], kGrid, a);
+        Blend(v->bits[static_cast<size_t>(y) * static_cast<size_t>(v->bw) + static_cast<size_t>(x)], v->pal.grid, a);
 }
 
 double DbToY(const View* v, double db) {
@@ -3134,21 +3216,29 @@ void FormatHz(double f, wchar_t* out, size_t cap) {
     }
 }
 
-void BuildBase(View* v) {
+// Background, grid and labels into `out`, over `bg`.
+void BuildBaseOver(View* v, Rgb bg, std::vector<uint32_t>& out) {
     const int W = v->bw, H = v->bh;
     uint32_t* px = v->bits;
     GdiFlush();
-    std::fill(px, px + static_cast<size_t>(W) * H, Pack(kBg));
+    std::fill(px, px + static_cast<size_t>(W) * H, Pack(bg));
     const int x0 = v->px0, x1 = v->px1, y0 = v->py0, y1 = v->py1;
+    const Palette& pal = v->pal;
     for (int y = y0; y < y1; ++y) {
-        const uint32_t c = Pack(Mix(kPlotTop, kPlotBottom, (y - y0) / std::max(1.0, y1 - y0 - 1.0)));
-        std::fill(px + static_cast<size_t>(y) * W + x0, px + static_cast<size_t>(y) * W + x1, c);
+        uint32_t* row = px + static_cast<size_t>(y) * W;
+        if (pal.see) {
+            const int a = static_cast<int>(pal.plotTintAlpha * 256);
+            for (int x = x0; x < x1; ++x) Blend(row[x], pal.plotTint, a);
+        } else {
+            const uint32_t c = Pack(Mix(pal.plotTop, pal.plotBottom, (y - y0) / std::max(1.0, y1 - y0 - 1.0)));
+            std::fill(row + x0, row + x1, c);
+        }
     }
 
     HDC dc = v->memDC;
     HGDIOBJ oldFont = SelectObject(dc, v->font);
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(kLabel.r, kLabel.g, kLabel.b));
+    SetTextColor(dc, RGB(pal.label.r, pal.label.g, pal.label.b));
     const UINT d = v->dpi;
     const int th = v->textH;
     wchar_t buf[32];
@@ -3256,7 +3346,17 @@ void BuildBase(View* v) {
     }
     SelectObject(dc, oldFont);
     GdiFlush();
-    v->base.assign(px, px + static_cast<size_t>(W) * H);
+    out.assign(px, px + static_cast<size_t>(W) * H);
+}
+
+void BuildBase(View* v) {
+    if (v->pal.see) {
+        BuildBaseOver(v, {0, 0, 0}, v->base);
+        BuildBaseOver(v, {255, 255, 255}, v->baseWhite);
+    } else {
+        BuildBaseOver(v, kBg, v->base);
+        v->baseWhite.clear();
+    }
     v->baseValid = true;
 }
 
@@ -3275,7 +3375,7 @@ void DrawCurve(View* v) {
     // Fill, row by row: gradient by height, anti-aliased top edge.
     for (int y = y0; y < y1; ++y) {
         const double t = (y + 0.5 - y0) / (y1 - y0);
-        const Rgb c = Mix(kFillTop, kFillBottom, t);
+        const Rgb c = Mix(v->pal.fillTop, v->pal.fillBottom, t);
         const int a = static_cast<int>((0.42 + (0.06 - 0.42) * t) * 256);
         uint32_t* row = px + static_cast<size_t>(y) * W + x0;
         for (int i = 0; i < ncols; ++i) {
@@ -3301,13 +3401,13 @@ void DrawCurve(View* v) {
             const double ym = y + 0.5;
             const double dist = ym < lo ? lo - ym : ym > hi ? ym - hi : 0.0;
             const double g = 1.0 - dist / gw;
-            if (g > 0) Blend(col[static_cast<size_t>(y) * W], kGlow, static_cast<int>(256 * 0.14 * g * g * fade));
+            if (g > 0) Blend(col[static_cast<size_t>(y) * W], v->pal.glow, static_cast<int>(256 * 0.14 * g * g * fade));
         }
         const double t0 = lo - hw, t1 = hi + hw;
         for (int y = std::max(y0, static_cast<int>(std::floor(t0)));
              y < std::min(y1, static_cast<int>(std::ceil(t1))); ++y) {
             const double cov = std::min(1.0, std::min(y + 1.0, t1) - std::max(static_cast<double>(y), t0));
-            if (cov > 0) Blend(col[static_cast<size_t>(y) * W], kLine, static_cast<int>(256 * cov * fade));
+            if (cov > 0) Blend(col[static_cast<size_t>(y) * W], v->pal.line, static_cast<int>(256 * cov * fade));
         }
     }
 }
@@ -3321,6 +3421,11 @@ void Render(View* v) {
     GdiFlush();
     std::memcpy(v->bits, v->base.data(), v->base.size() * sizeof(uint32_t));
     DrawCurve(v);
+    if (v->pal.see && v->baseWhite.size() == v->base.size()) {
+        v->frameBlack.assign(v->bits, v->bits + v->base.size());
+        std::memcpy(v->bits, v->baseWhite.data(), v->baseWhite.size() * sizeof(uint32_t));
+        DrawCurve(v);
+    }
 }
 
 void Paint(View* v, HWND h, HDC dc) {
@@ -3360,7 +3465,9 @@ void ApplySettings(View* v) {
 
 void PlaceDetached(View* v, const RECT* pr);
 
-// Copies the frame for the UI thread, opaque (GDI leaves alpha at 0).
+// Copies the frame for the UI thread, as premultiplied BGRA. See-through:
+// a pixel drawn over black is its colour times its alpha, and over white
+// it is that plus 255 times (1 - alpha).
 void Publish(View* v) {
     if (!v->bits || v->bw <= 0 || v->bh <= 0) return;
     GdiFlush();
@@ -3374,7 +3481,20 @@ void Publish(View* v) {
     }
     if (ok) {
         uint32_t* d = g_embed.px.data();
-        for (size_t i = 0; i < n; i++) d[i] = v->bits[i] | 0xFF000000u;
+        if (v->pal.see && v->frameBlack.size() == n) {
+            const uint32_t* k = v->frameBlack.data();
+            for (size_t i = 0; i < n; i++) {
+                const uint32_t b = k[i], w = v->bits[i];
+                const int br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255;
+                const int gap = (static_cast<int>(w >> 16 & 255) - br) + (static_cast<int>(w >> 8 & 255) - bg) +
+                                (static_cast<int>(w & 255) - bb);
+                const int a = std::clamp(255 - gap / 3, 0, 255);
+                d[i] = static_cast<uint32_t>(a) << 24 | static_cast<uint32_t>(std::min(br, a)) << 16 |
+                       static_cast<uint32_t>(std::min(bg, a)) << 8 | static_cast<uint32_t>(std::min(bb, a));
+            }
+        } else {
+            for (size_t i = 0; i < n; i++) d[i] = v->bits[i] | 0xFF000000u;  // GDI leaves alpha at 0
+        }
         g_embed.w = v->bw;
         g_embed.h = v->bh;
         g_embed.seq++;
@@ -3387,6 +3507,15 @@ void TickEmbedded(View* v, double now, double dt) {
     const int w = g_embedW.load(), h = g_embedH.load();
     if (w <= 0 || h <= 0) return;  // the strip isn't showing: no work
     bool force = false;
+    const int theme = g_embedTheme.load();
+    const uint32_t accent = g_embedAccent.load(), accentText = g_embedAccentText.load();
+    const uint64_t key = (static_cast<uint64_t>(theme) + 1) << 48 ^ static_cast<uint64_t>(accent) << 24 ^ accentText;
+    if (key != v->palKey) {
+        v->palKey = key;
+        v->pal = StripPalette(theme != 2, accent, accentText);
+        v->baseValid = false;
+        force = true;
+    }
     const UINT dpi = static_cast<UINT>(g_embedDpi.load());
     if (dpi != v->dpi) {
         v->dpi = dpi;
@@ -3697,12 +3826,15 @@ DWORD WINAPI ThreadProc(void*) {
     wc.hInstance = inst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = kClassName;
-    if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wc)) {
         Wh_Log(L"Spectrum: RegisterClassEx failed (%lu)", GetLastError());
         return 0;
     }
     auto* v = new (std::nothrow) View;
-    if (!v) return 0;
+    if (!v) {
+        UnregisterClassW(kClassName, inst);
+        return 0;
+    }
     g_view = v;
     v->settingsSeq = g_settingsSeq.load();
     v->s = ReadSettings();
@@ -3764,17 +3896,13 @@ void StartThread() {
     if (!g_thread) Wh_Log(L"Spectrum: CreateThread failed (%lu)", GetLastError());
 }
 
-// Returns false only if the thread failed to stop (then nothing is freed).
+// Waits for the window thread to end (it never waits on the caller).
 bool StopThread() {
     if (!g_thread) return true;
     g_quit.store(true);
     if (HWND h = g_hwnd.load()) PostMessageW(h, kMsgQuit, 0, 0);
     PostThreadMessageW(g_threadId, WM_NULL, 0, 0);
-    const DWORD r = WaitForSingleObject(g_thread, 5000);
-    if (r != WAIT_OBJECT_0) {
-        Wh_Log(L"Spectrum: window thread did not stop");
-        return false;
-    }
+    WaitForSingleObject(g_thread, INFINITE);
     CloseHandle(g_thread);
     g_thread = nullptr;
     g_threadId = 0;
@@ -3873,7 +4001,7 @@ std::atomic<bool> g_spectrumOn{false};
 
 void ConfigureSpectrum() {
     spectrum::Settings s;
-    s.show = Wh_GetIntSetting(L"spectrum.show") != 0;
+    s.show = QuickBool(Quick::Spectrum);
     s.attach = Wh_GetIntSetting(L"spectrum.attach") != 0;
     s.averaging = Wh_GetIntSetting(L"spectrum.averagingFft") != 0;
     s.logScale = Wh_GetIntSetting(L"spectrum.logScale") != 0;
@@ -3888,9 +4016,10 @@ void ConfigureSpectrum() {
     g_spectrumOn = s.show;
 }
 
-// Hands one processed block (in the device's format) to the analyzer.
-void FeedSpectrum(const BYTE* data, const Format& f, UINT32 frames) {
-    thread_local std::vector<double> L, R;
+// Hands one processed block (in the device's format) to the analyzer. L and
+// R are the stream's own buffers.
+void FeedSpectrum(const BYTE* data, const Format& f, UINT32 frames, std::vector<double>& L,
+                  std::vector<double>& R) {
     if (L.size() < frames) {
         L.resize(frames);
         R.resize(frames);
@@ -3966,6 +4095,7 @@ struct Stream {
     uint32_t cfgVersion = 0;
     uint32_t fadeSeq = 0;
     std::unique_ptr<DspChain> chain;
+    std::vector<double> specL, specR;  // FeedSpectrum's buffers
 };
 
 SRWLOCK g_lock = SRWLOCK_INIT;
@@ -4138,12 +4268,17 @@ void Start() {
 }
 
 void Stop() {
-    if (!g_thread) return;
-    g_quit = true;
-    SetEvent(g_wake);
-    WaitForSingleObject(g_thread, 5000);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
+    if (g_thread) {
+        g_quit = true;
+        SetEvent(g_wake);
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+    if (g_wake) {
+        CloseHandle(g_wake);
+        g_wake = nullptr;
+    }
 }
 
 }  // namespace events
@@ -4227,7 +4362,7 @@ void Process(void* key, Stream& s, const BYTE* in, BYTE* out, UINT32 frames) {
     }
     s.chain->Run(in, out, frames);
     if (g_spectrumOn.load(std::memory_order_relaxed)) {
-        FeedSpectrum(out, s.fmt, frames);
+        FeedSpectrum(out, s.fmt, frames, s.specL, s.specR);
     }
 }
 
@@ -4434,33 +4569,33 @@ bool HookWasapi() {
         // IUnknown: 2 Release. IAudioClient: 3 Initialize, 10 Start, 11 Stop,
         // 12 Reset, 14 GetService. IAudioRenderClient: 3 GetBuffer,
         // 4 ReleaseBuffer.
-        ok = Wh_SetFunctionHook(clientVtbl[3], (void*)Initialize_Hook,
-                                (void**)&Initialize_Original) &&
-             Wh_SetFunctionHook(clientVtbl[14], (void*)GetService_Hook,
-                                (void**)&GetService_Original) &&
-             Wh_SetFunctionHook(renderVtbl[3], (void*)GetBuffer_Hook,
-                                (void**)&GetBuffer_Original) &&
-             Wh_SetFunctionHook(renderVtbl[4], (void*)ReleaseBuffer_Hook,
-                                (void**)&ReleaseBuffer_Original);
+        ok = WindhawkUtils::SetFunctionHook((Initialize_t)clientVtbl[3], Initialize_Hook,
+                                               &Initialize_Original) &&
+             WindhawkUtils::SetFunctionHook((GetService_t)clientVtbl[14], GetService_Hook,
+                                               &GetService_Original) &&
+             WindhawkUtils::SetFunctionHook((GetBuffer_t)renderVtbl[3], GetBuffer_Hook,
+                                               &GetBuffer_Original) &&
+             WindhawkUtils::SetFunctionHook((ReleaseBuffer_t)renderVtbl[4], ReleaseBuffer_Hook,
+                                               &ReleaseBuffer_Original);
         if (!ok) {
             Wh_Log(L"Hooking failed");
             break;
         }
         // Start, Stop and Reset only feed the fades and beeps.
-        if (!Wh_SetFunctionHook(clientVtbl[10], (void*)Start_Hook, (void**)&Start_Original) ||
-            !Wh_SetFunctionHook(clientVtbl[11], (void*)Stop_Hook, (void**)&Stop_Original) ||
-            !Wh_SetFunctionHook(clientVtbl[12], (void*)Reset_Hook, (void**)&Reset_Original)) {
+        if (!WindhawkUtils::SetFunctionHook((Control_t)clientVtbl[10], Start_Hook, &Start_Original) ||
+            !WindhawkUtils::SetFunctionHook((Control_t)clientVtbl[11], Stop_Hook, &Stop_Original) ||
+            !WindhawkUtils::SetFunctionHook((Control_t)clientVtbl[12], Reset_Hook, &Reset_Original)) {
             Wh_Log(L"No playback event hooks: no fades or beeps");
         }
         // Release hooks are only for cleanup: without them, streams would
         // just not be forgotten.
-        if (!Wh_SetFunctionHook(clientVtbl[2], (void*)ReleaseClient_Hook,
-                                (void**)&ReleaseClient_Original)) {
+        if (!WindhawkUtils::SetFunctionHook((Release_t)clientVtbl[2], ReleaseClient_Hook,
+                                                &ReleaseClient_Original)) {
             Wh_Log(L"No Release hook for audio clients");
         }
         if (renderVtbl[2] != clientVtbl[2] &&
-            !Wh_SetFunctionHook(renderVtbl[2], (void*)ReleaseRender_Hook,
-                                (void**)&ReleaseRender_Original)) {
+            !WindhawkUtils::SetFunctionHook((Release_t)renderVtbl[2], ReleaseRender_Hook,
+                                                &ReleaseRender_Original)) {
             Wh_Log(L"No Release hook for render clients");
         }
     } while (false);
@@ -4480,15 +4615,19 @@ bool HookWasapi() {
 //
 // * The power button: a Windhawk logo in the control bar, left of the
 //   captions button. Lit (accent colour) when Main power is on, faded when
-//   off; a click switches Main power and saves it.
+//   off; a click switches Main power and saves it. Its right-click menu
+//   (ContextFlyout) changes the quick settings; a change is saved at once and
+//   applied on the helper thread (kMsgReload), as a settings change would be.
 // * The Play queue command: Media Player has no link to its Play queue page,
 //   so launcher\PlayQueue.exe starts Media Player and posts kMsgOpenPlayQueue
 //   to this mod's message-only window; the mod then clicks the Play queue
 //   item in the navigation pane, through its automation peer.
 //
-// All XAML work runs on the UI thread through the main view's dispatcher. A
-// helper thread owns the message window and a 1 s timer that keeps the
-// button in place (the control bar's template can be rebuilt).
+// All XAML work runs on the UI thread. A helper thread owns the message
+// window and a 1 s timer that keeps the button in place (the control bar's
+// template can be rebuilt); it runs that work on the UI thread and waits for
+// it (RunOnUi), so at unload the button, its menu and the strip are known to
+// be gone before the mod is.
 // ---------------------------------------------------------------------------
 
 #undef GetCurrentTime  // windows.h's macro breaks the XAML headers
@@ -4520,6 +4659,7 @@ namespace wuxa = winrt::Windows::UI::Xaml::Automation;
 constexpr wchar_t kCommandClass[] = L"MediaPlayerDsp.Commands";
 constexpr UINT kMsgOpenPlayQueue = WM_APP + 1;
 constexpr UINT kMsgShutdown = WM_APP + 2;
+constexpr UINT kMsgReload = WM_APP + 3;  // a quick setting changed: apply it
 constexpr wchar_t kButtonName[] = L"MediaPlayerDspPowerButton";
 // The Windhawk logo in a 16 x 16 box.
 constexpr wchar_t kLogo[] =
@@ -4540,19 +4680,28 @@ constexpr wchar_t kLogo[] =
 
 // Shared between threads.
 std::atomic<bool> g_stopping{false};
-std::atomic<int> g_uiCalls{0};            // dispatcher calls queued or running
-std::atomic<ULONGLONG> g_uiQueuedAt{0};   // when the last one was queued
-std::atomic<bool> g_uiAbandoned{false};   // a call was given up on (it may still run)
 std::atomic<ULONGLONG> g_queueUntil{0};   // a Play queue request is live until then
+std::atomic<bool> g_queueRestart{false};  // a new request: start its steps over
 HANDLE g_thread = nullptr;
 std::atomic<HWND> g_window{nullptr};
-std::atomic<bool> g_cleaned{false};       // the button is gone (set at shutdown)
-std::atomic<bool> g_madeButton{false};     // the button or the spectrum strip was made
 
-// UI thread only.
-winrt::weak_ref<wuxc::AppBarButton> g_button;
+// UI thread only. The XAML objects are released on the UI thread by
+// ReleaseUi(); [[clang::no_destroy]] keeps their destructors from running at
+// process exit, after the XAML core is gone.
+[[clang::no_destroy]] winrt::weak_ref<wuxc::AppBarButton> g_button;
 winrt::event_token g_clickToken{};
-int g_shownPower = -1;
+// The button's right-click menu. Each entry is a quick setting: value -1 is
+// an on/off item, any other value one choice of several.
+struct MenuEntry {
+    wuxc::ToggleMenuFlyoutItem item{nullptr};
+    winrt::event_token token{};
+    Quick quick;
+    int value;
+};
+[[clang::no_destroy]] wuxc::MenuFlyout g_menu{nullptr};
+winrt::event_token g_menuOpening{};
+[[clang::no_destroy]] std::vector<MenuEntry> g_menuEntries;
+int g_shownPower = -1;  // look the button has: bit 0 on, bit 1 dark theme; -1 none yet
 bool g_loggedAnchor = false;
 int g_waitLogged = 0;  // bit flags: what the button is waiting for has been logged once
 ULONGLONG g_queueSelectedAt = 0;
@@ -4560,16 +4709,24 @@ bool g_queueLeftNowPlaying = false;
 bool g_queueClicked = false;
 // The spectrum strip: a popup with the analyzer's frames, just above the
 // playback bar, refreshed by a timer on the UI thread.
-winrt::weak_ref<wux::FrameworkElement> g_specBar;
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_specBar;
 // The player's NavigationView: given a bottom margin as tall as the strip
 // while it shows, so pages end above it instead of under it.
-winrt::weak_ref<wux::FrameworkElement> g_specNav;
-wux::Thickness g_specNavMargin{};
-bool g_specNavHeld = false;
-wuxc::Primitives::Popup g_specPopup{nullptr};
-wuxc::Image g_specImage{nullptr};
-wuxm::Imaging::WriteableBitmap g_specBitmap{nullptr};
-wux::DispatcherTimer g_specTimer{nullptr};
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_specNav;
+double g_specNavAdded = 0;  // bottom margin added (taken back, not reset, so
+bool g_specNavHeld = false;  // another copy's change in between survives)
+// The Now playing view's content (album art and visualization), which the
+// NavigationView doesn't hold: it fills the window behind the transport
+// controls and already keeps clear of the playback bar, so it is given just
+// the strip's height as a bottom margin.
+[[clang::no_destroy]] winrt::weak_ref<wux::FrameworkElement> g_specVis;
+double g_specVisAdded = 0;
+bool g_specVisHeld = false;
+ULONGLONG g_specVisLookedAt = 0;
+[[clang::no_destroy]] wuxc::Primitives::Popup g_specPopup{nullptr};
+[[clang::no_destroy]] wuxc::Image g_specImage{nullptr};
+[[clang::no_destroy]] wuxm::Imaging::WriteableBitmap g_specBitmap{nullptr};
+[[clang::no_destroy]] wux::DispatcherTimer g_specTimer{nullptr};
 winrt::event_token g_specTickToken{};
 uint64_t g_specSeq = 0;
 std::vector<uint32_t> g_specPixels;
@@ -4612,100 +4769,69 @@ HWND PlayerCoreWindow() {
     return c.found;
 }
 
-// The UI thread's dispatcher, fetched on the UI thread itself: a message hook
-// on that thread (this process's own) reads it when our message comes by.
-// CoreApplication::MainView() can't be used: asked from another thread while
-// the player starts (the mod loads with the process), it fails with "not
-// found" and keeps failing after the view is up.
-UINT g_grabMsg = 0;
-HHOOK g_grabHook = nullptr;              // agent thread only
-wuc::CoreDispatcher g_uiDispatcher{nullptr};
-std::atomic<bool> g_haveDispatcher{false};
+// The player's CoreWindow, whose thread is the XAML UI thread. Agent thread
+// only.
+HWND g_core = nullptr;
 
-LRESULT CALLBACK GrabDispatcher(int code, WPARAM wp, LPARAM lp) {
-    if (code == HC_ACTION && !g_haveDispatcher.load()) {
-        auto* m = (const MSG*)lp;
-        if (m->message == g_grabMsg) {
-            try {
-                if (auto w = wuc::CoreWindow::GetForCurrentThread()) {
-                    g_uiDispatcher = w.Dispatcher();
-                    g_haveDispatcher = true;
-                }
-            } catch (...) {
-            }
+HWND CoreWindowNow() {
+    if (!g_core || !IsWindow(g_core)) {
+        g_core = PlayerCoreWindow();
+    }
+    return g_core;
+}
+
+// Runs f on the UI thread and returns once it has run (the
+// RunFromWindowThread pattern): a WH_CALLWNDPROC hook on that thread, set for
+// this call only, runs it when our message arrives. Agent thread only.
+UINT g_runMsg = 0;
+
+struct UiCall {
+    void (*run)(const void*);
+    const void* f;
+};
+
+LRESULT CALLBACK UiCallHook(int code, WPARAM wp, LPARAM lp) {
+    if (code == HC_ACTION) {
+        auto* m = (const CWPSTRUCT*)lp;
+        if (m->message == g_runMsg && m->lParam) {
+            auto* call = (const UiCall*)m->lParam;
+            call->run(call->f);
         }
     }
     return CallNextHookEx(nullptr, code, wp, lp);
 }
 
-void ReleaseGrabHook() {
-    if (g_grabHook) {
-        UnhookWindowsHookEx(g_grabHook);
-        g_grabHook = nullptr;
-    }
-}
-
-// Agent thread only. Null until the UI thread has answered.
-wuc::CoreDispatcher Dispatcher() {
-    if (g_haveDispatcher.load()) {
-        ReleaseGrabHook();
-        return g_uiDispatcher;
-    }
-    HWND core = PlayerCoreWindow();
-    if (!core) {
-        return nullptr;
-    }
-    if (!g_grabMsg) {
-        g_grabMsg = RegisterWindowMessageW(L"MediaPlayerDsp.GrabDispatcher");
-    }
-    if (!g_grabHook) {
-        g_grabHook = SetWindowsHookExW(WH_GETMESSAGE, GrabDispatcher, nullptr,
-                                       GetWindowThreadProcessId(core, nullptr));
-        if (!g_grabHook) {
-            static bool logged = false;
-            if (!logged) {
-                logged = true;
-                Wh_Log(L"UI: can't reach the UI thread (%u)", GetLastError());
-            }
-            return nullptr;
-        }
-    }
-    PostMessageW(core, g_grabMsg, 0, 0);
-    return nullptr;
-}
-
-// Queues f on the UI thread. g_uiCalls counts calls not finished yet, so
-// shutdown can wait for them.
 template <typename F>
-bool RunOnUi(F f, bool evenWhenStopping = false) {
-    auto d = Dispatcher();
-    if (!d) {
+bool RunOnUi(F const& f) {
+    HWND core = CoreWindowNow();
+    DWORD thread = core ? GetWindowThreadProcessId(core, nullptr) : 0;
+    if (!thread) {
         return false;
     }
-    g_uiCalls++;
-    g_uiQueuedAt = GetTickCount64();
-    auto done = [] {
-        int v = g_uiCalls.load();
-        while (v > 0 && !g_uiCalls.compare_exchange_weak(v, v - 1)) {
+    if (!g_runMsg) {
+        g_runMsg = RegisterWindowMessageW(L"MediaPlayerDsp.RunOnUi");
+    }
+    UiCall call{[](const void* p) {
+                    try {
+                        (*(const F*)p)();
+                    } catch (winrt::hresult_error const& e) {
+                        Wh_Log(L"UI error %08X: %s", (unsigned)e.code(), e.message().c_str());
+                    } catch (...) {
+                        Wh_Log(L"UI error");
+                    }
+                },
+                &f};
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, UiCallHook, nullptr, thread);
+    if (!hook) {
+        static bool logged = false;
+        if (!logged) {
+            logged = true;
+            Wh_Log(L"UI: can't reach the UI thread (%u)", GetLastError());
         }
-    };
-    try {
-        d.RunAsync(wuc::CoreDispatcherPriority::Normal, [f, evenWhenStopping, done]() {
-            if (evenWhenStopping || !g_stopping) {
-                try {
-                    f();
-                } catch (winrt::hresult_error const& e) {
-                    Wh_Log(L"UI error %08X: %s", (unsigned)e.code(), e.message().c_str());
-                } catch (...) {
-                    Wh_Log(L"UI error");
-                }
-            }
-            done();
-        });
-    } catch (...) {
-        done();
         return false;
     }
+    SendMessageW(core, g_runMsg, 0, (LPARAM)&call);
+    UnhookWindowsHookEx(hook);
     return true;
 }
 
@@ -4730,6 +4856,7 @@ struct Found {
     wux::FrameworkElement exitNowPlaying{nullptr};
     wux::FrameworkElement seekSlider{nullptr};  // the playback bar's seek slider
     wux::FrameworkElement nav{nullptr};         // the NavigationView (pages and pane)
+    wux::FrameworkElement visual{nullptr};      // the Now playing view's content
     std::vector<wuxc::AppBarButton> mine;       // ours, this load's or an older one's
 };
 
@@ -4753,6 +4880,8 @@ void Walk(wux::DependencyObject const& root, Found& f) {
                     if (!f.seekSlider) f.seekSlider = fe;
                 } else if (name == L"navigationBar") {
                     if (!f.nav) f.nav = fe;
+                } else if (name == L"visualization") {
+                    if (!f.visual) f.visual = fe;
                 }
             }
         }
@@ -4779,10 +4908,14 @@ void Refresh() {
         return;
     }
     bool on = DspMainPower();
-    if (g_shownPower == (int)on) {
+    // The lit colour follows the theme as well (it can change while the
+    // player is open), so redo the look when either one changes.
+    bool dark = b.ActualTheme() != wux::ElementTheme::Light;
+    int shown = (on ? 1 : 0) | (dark ? 2 : 0);
+    if (g_shownPower == shown) {
         return;
     }
-    g_shownPower = on;
+    g_shownPower = shown;
     if (auto icon = b.Icon().try_as<wuxc::PathIcon>()) {
         if (on) {
             icon.Foreground(AccentBrush(b));
@@ -4793,7 +4926,8 @@ void Refresh() {
         }
     }
     wuxc::ToolTipService::SetToolTip(
-        b, winrt::box_value(on ? L"Media Player DSP: on" : L"Media Player DSP: off"));
+        b, winrt::box_value(on ? L"Media Player DSP: on\nRight-click for quick settings"
+                               : L"Media Player DSP: off\nRight-click for quick settings"));
     wuxa::AutomationProperties::SetName(b, on ? L"Media Player DSP, on" : L"Media Player DSP, off");
 }
 
@@ -4806,11 +4940,122 @@ void Detach(wuxc::AppBarButton const& b) {
     }
 }
 
+// What a quick setting is now (Main power and the DSP's from the settings in
+// use, the spectrum from its own switch).
+int QuickNow(Quick q) {
+    Config c = DspConfig();
+    switch (q) {
+        case Quick::Power: return c.power;
+        case Quick::Fx: return (int)c.fx;
+        case Quick::Amp: return c.apxAmp;
+        case Quick::Loudness: return c.loudnessIndex;
+        case Quick::Hq: return c.hq;
+        case Quick::Spectrum: return g_spectrumOn.load();
+        case Quick::Fades: return c.fades;
+        case Quick::Beep: return c.beep;
+        case Quick::Limiter: return c.outLimiter;
+        default: return 0;
+    }
+}
+
+void SyncMenu() {
+    for (auto const& e : g_menuEntries) {
+        int v = QuickNow(e.quick);
+        e.item.IsChecked(e.value < 0 ? v != 0 : v == e.value);
+    }
+}
+
+void OnMenuItem(Quick q, int value) {
+    int now = QuickNow(q);
+    int next = value < 0 ? !now : value;
+    if (q == Quick::Power) {
+        DspSetMainPower(next != 0);
+        Refresh();
+        return;
+    }
+    if (next == now) {
+        return;  // the choice already in use, clicked again
+    }
+    SaveQuick(q, next);
+    Wh_Log(L"Quick setting %s = %d (player menu)", kQuickNames[(int)q], next);
+    if (HWND w = g_window.load()) {
+        PostMessageW(w, kMsgReload, 0, 0);
+    }
+}
+
+using MenuItems = wf::Collections::IVector<wuxc::MenuFlyoutItemBase>;
+
+void AddMenuItem(MenuItems const& items, PCWSTR text, Quick q, int value = -1) {
+    wuxc::ToggleMenuFlyoutItem it;
+    it.Text(text);
+    auto token = it.Click([q, value](wf::IInspectable const&, wux::RoutedEventArgs const&) {
+        OnMenuItem(q, value);
+    });
+    items.Append(it);
+    g_menuEntries.push_back({it, token, q, value});
+}
+
+MenuItems AddSubMenu(MenuItems const& items, PCWSTR text) {
+    wuxc::MenuFlyoutSubItem sub;
+    sub.Text(text);
+    items.Append(sub);
+    return sub.Items();
+}
+
+wuxc::MenuFlyout MakeMenu() {
+    g_menu = wuxc::MenuFlyout();
+    auto items = g_menu.Items();
+    AddMenuItem(items, L"Main power", Quick::Power);
+    items.Append(wuxc::MenuFlyoutSeparator());
+    auto fx = AddSubMenu(items, L"Active FX");
+    AddMenuItem(fx, L"AudiophileX", Quick::Fx, (int)Fx::Apx);
+    AddMenuItem(fx, L"PowerFX", Quick::Fx, (int)Fx::PowerFx);
+    AddMenuItem(fx, L"Studio Sound FX", Quick::Fx, (int)Fx::StudioSound);
+    AddMenuItem(fx, L"(none)", Quick::Fx, (int)Fx::None);
+    auto amp = AddSubMenu(items, L"Amp selection");
+    AddMenuItem(amp, L"Natural", Quick::Amp, 0);
+    AddMenuItem(amp, L"Reference", Quick::Amp, 1);
+    AddMenuItem(amp, L"Euphonic", Quick::Amp, 2);
+    AddMenuItem(amp, L"Dynamic-XSPL", Quick::Amp, 3);
+    auto loud = AddSubMenu(items, L"Loudness");
+    AddMenuItem(loud, L"1 dB louder than normal playback", Quick::Loudness, 0);
+    AddMenuItem(loud, L"2 dB louder", Quick::Loudness, 1);
+    AddMenuItem(loud, L"3 dB louder", Quick::Loudness, 2);
+    AddMenuItem(loud, L"Same loudness as normal playback", Quick::Loudness, 3);
+    AddMenuItem(items, L"HQ processing (4x oversampled)", Quick::Hq);
+    items.Append(wuxc::MenuFlyoutSeparator());
+    AddMenuItem(items, L"Frequency curve", Quick::Spectrum);
+    AddMenuItem(items, L"Crossfader", Quick::Fades);
+    AddMenuItem(items, L"Beep sound", Quick::Beep);
+    AddMenuItem(items, L"Output limiter", Quick::Limiter);
+    g_menuOpening = g_menu.Opening([](wf::IInspectable const&, wf::IInspectable const&) { SyncMenu(); });
+    SyncMenu();
+    return g_menu;
+}
+
+void RemoveMenu() {
+    if (!g_menu) {
+        return;
+    }
+    try {
+        g_menu.Hide();
+    } catch (...) {
+    }
+    g_menu.Opening(g_menuOpening);
+    for (auto const& e : g_menuEntries) {
+        e.item.Click(e.token);
+    }
+    g_menuEntries.clear();
+    g_menu = nullptr;
+}
+
 void RemoveButton() {
     if (auto b = g_button.get()) {
         b.Click(g_clickToken);
+        b.ClearValue(wux::UIElement::ContextFlyoutProperty());
         Detach(b);
     }
+    RemoveMenu();
     g_button = nullptr;
     g_shownPower = -1;
 }
@@ -4862,10 +5107,11 @@ void InsertButton(wux::FrameworkElement const& anchor) {
         DspSetMainPower(!DspMainPower());
         Refresh();
     });
+    RemoveMenu();
+    b.ContextFlyout(MakeMenu());
     panel.Children().InsertAt(index, b);
     g_button = winrt::make_weak(b);
     g_shownPower = -1;
-    g_madeButton = true;
     Refresh();
     Wh_Log(L"Power button added (%s, slot %u)", winrt::get_class_name(panel).c_str(), index);
 }
@@ -4944,27 +5190,47 @@ wux::FrameworkElement FindBar(Found const& f, wux::FrameworkElement const& conte
     return nullptr;
 }
 
-void ReleaseNav() {
+void TakeBack(wux::FrameworkElement const& el, double added) {
+    wux::Thickness m = el.Margin();
+    m.Bottom = std::max(0.0, m.Bottom - added);
+    el.Margin(m);
+}
+
+void ReleaseRoom() {
     if (g_specNavHeld) {
-        if (auto n = g_specNav.get()) n.Margin(g_specNavMargin);
+        if (auto n = g_specNav.get()) TakeBack(n, g_specNavAdded);
         g_specNavHeld = false;
+    }
+    if (g_specVisHeld) {
+        if (auto v = g_specVis.get()) TakeBack(v, g_specVisAdded);
+        g_specVisHeld = false;
     }
 }
 
-// Makes room for the strip: the pages end at its top.
-void HoldNav(double barTop, double h, wux::FrameworkElement const& content) {
+// Makes room for the strip: the pages and the Now playing view end at its
+// top.
+void HoldRoom(double barTop, double h, wux::FrameworkElement const& content) {
     auto n = g_specNav.get();
-    if (!n || g_specNavHeld || !n.IsLoaded()) return;
-    g_specNavMargin = n.Margin();
-    const double bottom = n.TransformToVisual(content).TransformPoint(wf::Point{0, 0}).Y + n.ActualHeight();
-    wux::Thickness m = g_specNavMargin;
-    m.Bottom += std::max(0.0, bottom - barTop) + h;  // also clears any part under the bar
-    n.Margin(m);
-    g_specNavHeld = true;
+    if (n && !g_specNavHeld && n.IsLoaded()) {
+        const double bottom = n.TransformToVisual(content).TransformPoint(wf::Point{0, 0}).Y + n.ActualHeight();
+        g_specNavAdded = std::max(0.0, bottom - barTop) + h;  // also clears any part under the bar
+        wux::Thickness m = n.Margin();
+        m.Bottom += g_specNavAdded;
+        n.Margin(m);
+        g_specNavHeld = true;
+    }
+    auto v = g_specVis.get();
+    if (v && !g_specVisHeld && v.IsLoaded()) {
+        g_specVisAdded = h;
+        wux::Thickness m = v.Margin();
+        m.Bottom += g_specVisAdded;
+        v.Margin(m);
+        g_specVisHeld = true;
+    }
 }
 
 void RemoveStrip() {
-    ReleaseNav();
+    ReleaseRoom();
     if (g_specTimer) {
         g_specTimer.Stop();
         g_specTimer.Tick(g_specTickToken);
@@ -4998,13 +5264,13 @@ void PlaceStrip() {
         show = w >= 200 && at.Y - h >= 48;
     }
     if (!show) {
-        ReleaseNav();
+        ReleaseRoom();
         if (g_specPopup.IsOpen()) g_specPopup.IsOpen(false);
         spectrum::detail::g_embedW = 0;
         spectrum::detail::g_embedH = 0;
         return;
     }
-    HoldNav(at.Y, h, content);
+    HoldRoom(at.Y, h, content);
     const double scale = winrt::Windows::Graphics::Display::DisplayInformation::GetForCurrentView()
                              .RawPixelsPerViewPixel();
     g_specPopup.HorizontalOffset(at.X);
@@ -5066,7 +5332,7 @@ void MakeStrip() {
     wuxc::Image img;
     img.Stretch(wuxm::Stretch::Fill);
     img.IsHitTestVisible(false);
-    wuxa::AutomationProperties::SetName(img, L"Spectrum analyzer");
+    wuxa::AutomationProperties::SetName(img, L"Frequency curve");
     wuxc::Primitives::Popup popup;
     popup.Child(img);
     popup.IsHitTestVisible(false);
@@ -5077,12 +5343,44 @@ void MakeStrip() {
     g_specImage = img;
     g_specPopup = popup;
     g_specTimer = timer;
-    g_madeButton = true;
     timer.Start();
     Wh_Log(L"Spectrum: strip above the playback controls");
 }
 
+// Hands the player's theme and accent colours to the strip's renderer.
+void StripTheme(wux::FrameworkElement const& el) {
+    const bool dark = el.ActualTheme() != wux::ElementTheme::Light;
+    auto res = wux::Application::Current().Resources();
+    auto color = [&res](PCWSTR key, uint32_t fallback) -> uint32_t {
+        if (auto v = res.TryLookup(winrt::box_value(key))) {
+            if (auto c = v.try_as<winrt::Windows::Foundation::IReference<winrt::Windows::UI::Color>>()) {
+                auto k = c.Value();
+                return (uint32_t)k.R << 16 | (uint32_t)k.G << 8 | k.B;
+            }
+        }
+        return fallback;
+    };
+    spectrum::detail::g_embedAccent = color(L"SystemAccentColor", 0x0078D7);
+    spectrum::detail::g_embedAccentText =
+        color(dark ? L"SystemAccentColorLight2" : L"SystemAccentColorDark1", dark ? 0x99EBFF : 0x005A9E);
+    spectrum::detail::g_embedTheme = dark ? 1 : 2;
+}
+
+// Takes the button, its menu and the strip out (at unload).
+void ReleaseUi() {
+    RemoveButton();
+    RemoveStrip();
+    g_specBar = nullptr;
+    g_specNav = nullptr;
+    g_specVis = nullptr;
+}
+
 void UiPass() {
+    if (g_queueRestart.exchange(false)) {
+        g_queueSelectedAt = 0;
+        g_queueLeftNowPlaying = false;
+        g_queueClicked = false;
+    }
     bool want = ShowButtonSetting();
     bool queue = GetTickCount64() < g_queueUntil.load();
     auto b = g_button.get();
@@ -5097,7 +5395,12 @@ void UiPass() {
     }
     auto bar = g_specBar.get();
     bool barOk = bar && bar.IsLoaded();
-    if ((want && !buttonOk) || queue || (spec && !barOk)) {
+    // The Now playing view's content can come later than the bar: look for
+    // it every 5 s while the strip shows without it.
+    ULONGLONG now = GetTickCount64();
+    if (g_specVisHeld && !g_specVis.get()) g_specVisHeld = false;  // replaced: hold the new one
+    bool lookVis = spec && g_specPopup && !g_specVis.get() && now - g_specVisLookedAt >= 5000;
+    if ((want && !buttonOk) || queue || (spec && !barOk) || lookVis) {
         auto window = wux::Window::Current();
         auto content = window ? window.Content() : nullptr;
         if (!content) {
@@ -5130,26 +5433,27 @@ void UiPass() {
             }
             if (f.nav && !g_specNavHeld) g_specNav = winrt::make_weak(f.nav);
         }
+        if (spec) {
+            g_specVisLookedAt = now;
+            if (f.visual && !g_specVisHeld) g_specVis = winrt::make_weak(f.visual);
+        }
     }
-    if (spec && !g_specPopup && g_specBar.get()) {
-        MakeStrip();
+    if (spec && g_specBar.get()) {
+        StripTheme(g_specBar.get());
+        if (!g_specPopup) MakeStrip();
     }
     Refresh();
 }
 
 void Tick() {
-    // A call queued while the player is still starting can be dropped by
-    // its dispatcher and never run: after 3 s, stop waiting for it.
-    if (g_uiCalls.load() > 0 && GetTickCount64() - g_uiQueuedAt.load() > 3000) {
-        Wh_Log(L"UI call never ran, trying again");
-        g_uiAbandoned = true;
-        g_uiCalls = 0;
+    if (g_stopping.load()) {
+        return;
     }
-    if (g_uiCalls.load() == 0 && !RunOnUi([] { UiPass(); })) {
+    if (!RunOnUi([] { UiPass(); })) {
         static bool logged = false;
         if (!logged) {
             logged = true;
-            Wh_Log(L"UI: no dispatcher yet");
+            Wh_Log(L"UI: no player window yet");
         }
     }
 }
@@ -5158,13 +5462,14 @@ LRESULT CALLBACK CommandProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case kMsgOpenPlayQueue:
             Wh_Log(L"Play queue requested");
-            RunOnUi([] {
-                g_queueSelectedAt = 0;
-                g_queueLeftNowPlaying = false;
-                g_queueClicked = false;
-            });
+            g_queueRestart = true;
             g_queueUntil = GetTickCount64() + 20000;
             SetTimer(hwnd, 2, 150, nullptr);
+            return 0;
+        case kMsgReload:
+            LoadSettings();
+            ConfigureSpectrum();
+            Tick();
             return 0;
         case WM_TIMER:
             if (wp == 2 && GetTickCount64() >= g_queueUntil.load()) {
@@ -5172,80 +5477,53 @@ LRESULT CALLBACK CommandProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             Tick();
             return 0;
-        case kMsgShutdown: {
-            // Take the button out on the UI thread and wait for it.
+        case kMsgShutdown:
+            // RunOnUi returns once the button, its menu and the strip are out.
             g_stopping = true;
-            HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-            if (done && RunOnUi([done] {
-                    RemoveButton();
-                    RemoveStrip();
-                    g_cleaned = true;
-                    SetEvent(done);
-                }, true)) {
-                if (WaitForSingleObject(done, 3000) != WAIT_OBJECT_0) {
-                    done = nullptr;  // still queued: leave the event to it
-                }
+            if (!RunOnUi([] { ReleaseUi(); })) {
+                Wh_Log(L"UI: the player's window is gone, nothing to take out");
             }
-            if (done) CloseHandle(done);
             PostQuitMessage(0);
             return 0;
-        }
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-HMODULE SelfModule() {
-    HMODULE m = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCWSTR)&SelfModule, &m);
-    return m;
-}
-
 DWORD WINAPI AgentThread(void*) {
-    try {
-        winrt::init_apartment(winrt::apartment_type::multi_threaded);
-    } catch (...) {
-    }
-    HMODULE self = SelfModule();
+    HINSTANCE self = spectrum::detail::ModuleInstance();
     WNDCLASSW wc{};
     wc.lpfnWndProc = CommandProc;
     wc.hInstance = self;
     wc.lpszClassName = kCommandClass;
-    RegisterClassW(&wc);
+    if (!RegisterClassW(&wc)) {
+        Wh_Log(L"No command window class (%u)", GetLastError());
+        return 0;
+    }
     HWND hwnd = CreateWindowExW(0, kCommandClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, self, nullptr);
     if (!hwnd) {
         Wh_Log(L"No command window (%u)", GetLastError());
+        UnregisterClassW(kCommandClass, self);
         return 0;
     }
     g_window = hwnd;
+    // Stop() may have run before the window existed: then it couldn't post.
+    if (g_stopping.load()) {
+        PostMessageW(hwnd, kMsgShutdown, 0, 0);
+    }
     SetTimer(hwnd, 1, 1000, nullptr);
     Tick();
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) {
         DispatchMessageW(&m);
     }
-    ReleaseGrabHook();
-    g_uiDispatcher = nullptr;
-    g_haveDispatcher = false;
     g_window = nullptr;
     DestroyWindow(hwnd);
     UnregisterClassW(kCommandClass, self);
-    winrt::uninit_apartment();
     return 0;
 }
 
-bool IsNewPlayer() {
-    wchar_t path[MAX_PATH];
-    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (!n || n >= MAX_PATH) {
-        return false;
-    }
-    const wchar_t* name = wcsrchr(path, L'\\');
-    return name && _wcsicmp(name + 1, L"Microsoft.Media.Player.exe") == 0;
-}
-
 void Start() {
-    if (IsNewPlayer()) {
+    if (spectrum::detail::GetHost() == spectrum::detail::Host::Uwp) {
         g_thread = CreateThread(nullptr, 0, AgentThread, nullptr, 0, nullptr);
     }
 }
@@ -5254,30 +5532,14 @@ void Stop() {
     if (!g_thread) {
         return;
     }
+    // The thread posts kMsgShutdown to itself if its window comes after this.
+    g_stopping = true;
     if (HWND w = g_window.load()) {
         PostMessageW(w, kMsgShutdown, 0, 0);
-    } else {
-        g_stopping = true;
     }
-    if (WaitForSingleObject(g_thread, 5000) != WAIT_OBJECT_0) {
-        Wh_Log(L"UI thread didn't stop");
-    }
+    WaitForSingleObject(g_thread, INFINITE);
     CloseHandle(g_thread);
     g_thread = nullptr;
-    for (int i = 0; i < 100 && g_uiCalls.load() > 0; i++) {
-        Sleep(20);
-    }
-    if (g_uiCalls.load() > 0 || g_uiAbandoned || (g_madeButton && !g_cleaned)) {
-        // The UI thread is busy or suspended (a minimized, paused player): the
-        // button, the strip or a queued call still points into this DLL. Keep the DLL
-        // loaded in this process rather than leave them pointing at nothing.
-        HMODULE m = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           (LPCWSTR)&SelfModule, &m);
-        Wh_Log(L"UI not cleaned up; the mod stays loaded in this player until it closes");
-    } else {
-        Sleep(50);  // the dispatcher releases the last call's closure
-    }
 }
 
 }  // namespace ui
