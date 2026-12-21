@@ -23,11 +23,11 @@
 
 原生微软拼音（输入 `zehhsigejuicuo`）：
 
-![原生微软拼音候选效果](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin.png)
+![原生微软拼音候选效果](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/master/docs/ms-pinyin.png)
 
 替换 Rime & 雾凇词库引擎后（同一原生候选窗）：
 
-![替换 Rime 与雾凇词库后的候选效果](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin-rime.png)
+![替换 Rime 与雾凇词库后的候选效果](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/master/docs/ms-pinyin-rime.png)
 
 ## 核心特性
 - **双进程隔离 + 优雅降级（Fail-Open）**：
@@ -61,11 +61,11 @@ Seamlessly replaces the underlying pinyin engine of Windows 11 Microsoft Pinyin 
 
 Native Microsoft Pinyin (typing `zehhsigejuicuo`):
 
-![Native Microsoft Pinyin candidates](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin.png)
+![Native Microsoft Pinyin candidates](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/master/docs/ms-pinyin.png)
 
 With Rime & rime-ice engine in the same native candidate window:
 
-![Rime and rime-ice candidates in native Windows 11 UI](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin-rime.png)
+![Rime and rime-ice candidates in native Windows 11 UI](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/master/docs/ms-pinyin-rime.png)
 
 ## Key Features
 - **Dual-Process Isolation & Fail-Open Safety**:
