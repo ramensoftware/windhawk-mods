@@ -20,6 +20,8 @@ desktop flashes white. Explorer also reloads the icons' images by itself now
 and then (after signing in, or when a program changes file associations) and
 shows them half-loaded on the way.
 
+![F5 on the desktop without the mod, then with it (half speed)](https://raw.githubusercontent.com/akilluminati47/desktop-refresh-no-flash/main/demo.gif)
+
 **Requires Windows 11 version 24H2 or later.** The mod relies on the newer
 desktop layout, where the icons are drawn on a transparent layer of their own.
 On older versions it does nothing.
