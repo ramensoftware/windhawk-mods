@@ -378,6 +378,7 @@ taskbar. Here, they are for looks only.
 #include <cstring>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -412,6 +413,12 @@ constexpr DWORD kRetryDelayMs = 1500;
 static HANDLE g_stopEvent;
 static HANDLE g_reloadEvent;
 static HANDLE g_worker;
+
+// The threads of RunOnNewThread, which Wh_ModUninit closes and waits for: none
+// starts once the mod unloads, and no menu or dialog opens.
+static std::mutex g_threadsMutex;
+static std::vector<HANDLE> g_threads;
+static std::atomic<bool> g_unloading;  // set under g_threadsMutex
 
 static void LogCurrentException() {
     Wh_Log(L"Error 0x%08X", static_cast<unsigned>(winrt::to_hresult().value));
@@ -741,20 +748,64 @@ static void LoadIconPixels(Item& item, int size) {
             pixels[i] = pixels[i] * pixels[i | 3] / 255;
 }
 
-// Opening an item or its menu can block, so it gets its own thread.
-// FREELIBANDEXIT keeps this module loaded until that thread ends, even if the
-// mod is disabled.
+// Opening an item or its menu can block, so it gets its own thread. It holds
+// no reference to this module: Wh_ModUninit waits for it instead.
 static void RunOnNewThread(std::function<void()> proc) {
     auto thread = [](void* parameter) -> DWORD {
         std::unique_ptr<std::function<void()>> proc(
             static_cast<std::function<void()>*>(parameter));
+        HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         (*proc)();
+        if (SUCCEEDED(hr))
+            CoUninitialize();
         return 0;
     };
+    std::lock_guard lock(g_threadsMutex);
+    if (g_unloading)
+        return;
+    // Forget the threads that have ended.
+    std::erase_if(g_threads, [](HANDLE handle) {
+        if (WaitForSingleObject(handle, 0) != WAIT_OBJECT_0)
+            return false;
+        CloseHandle(handle);
+        return true;
+    });
     auto parameter = new std::function<void()>(std::move(proc));
-    if (!SHCreateThread(thread, parameter, CTF_COINIT_STA | CTF_FREELIBANDEXIT,
-                        nullptr))
+    HANDLE handle = CreateThread(nullptr, 0, thread, parameter, 0, nullptr);
+    if (!handle) {
         delete parameter;  // otherwise deleted by the thread
+        return;
+    }
+    g_threads.push_back(handle);
+}
+
+// Closes the menus and dialogs of the threads of RunOnNewThread, such as Rename
+// or an error of Windows on opening an item, then waits for these threads. Lets
+// no other start.
+static void StopThreads() {
+    std::vector<HANDLE> threads;
+    {
+        std::lock_guard lock(g_threadsMutex);
+        g_unloading = true;
+        threads.swap(g_threads);
+    }
+    for (HANDLE handle : threads) {
+        EnumThreadWindows(
+            GetThreadId(handle),
+            [](HWND window, LPARAM) -> BOOL {
+                PostMessageW(window, WM_CANCELMODE, 0, 0);  // ends a menu
+                WCHAR name[8];
+                if (GetClassNameW(window, name, ARRAYSIZE(name)) &&
+                    wcscmp(name, L"#32770") == 0)  // a dialog
+                    PostMessageW(window, WM_COMMAND, IDCANCEL, 0);
+                return TRUE;
+            },
+            0);
+    }
+    for (HANDLE handle : threads) {
+        WaitForSingleObject(handle, INFINITE);
+        CloseHandle(handle);
+    }
 }
 
 static void Launch(std::wstring const& path) {
@@ -916,6 +967,10 @@ static INT_PTR CALLBACK RenameDialogProc(HWND dialog, UINT message,
     if (message == WM_INITDIALOG) {
         data = reinterpret_cast<RenameDialogData*>(lParam);
         SetWindowLongPtrW(dialog, DWLP_USER, lParam);
+        if (g_unloading) {  // too late for StopThreads to close it
+            EndDialog(dialog, IDCANCEL);
+            return TRUE;
+        }
         HWND edit = GetDlgItem(dialog, kRenameEditId);
         SetWindowTextW(edit, data->name.c_str());
 
@@ -1207,7 +1262,9 @@ static void RunMenuThread(POINT point, std::function<void(HWND)> const& track) {
     HWND owner = CreateWindowExW(WS_EX_TOOLWINDOW, L"Static", nullptr, WS_POPUP,
                                  point.x, point.y, 0, 0, nullptr, nullptr,
                                  nullptr, nullptr);
-    if (owner && SetWindowSubclass(owner, MenuOwnerProc, 0, 0)) {
+    // Once the mod unloads, no menu opens: StopThreads may have missed it.
+    if (owner && !g_unloading &&
+        SetWindowSubclass(owner, MenuOwnerProc, 0, 0)) {
         // Commands that continue in the background hold a reference to this
         // thread. The last release wakes up GetMessage.
         LONG references = 0;
@@ -1592,6 +1649,9 @@ struct Bar {
     std::vector<UIElement::PointerCaptureLost_revoker> moves;
     Grid::LayoutUpdated_revoker layoutUpdated;
     FrameworkElement::ActualThemeChanged_revoker themeChanged;
+    // The chevron's PointerPressed handler, which has no revoker.
+    UIElement chevron{nullptr};
+    IInspectable chevronPressed{nullptr};
 };
 
 // Not destroyed at process exit: XAML objects must be released on their own
@@ -2162,6 +2222,10 @@ static void RemoveBar() {
             bar.root.Children().RemoveAt(index);
         SetGap(bar, 0);
         bar.start.ClearValue(UIElement::RenderTransformProperty());
+        if (bar.chevron) {
+            bar.chevron.RemoveHandler(UIElement::PointerPressedEvent(),
+                                      bar.chevronPressed);
+        }
     } catch (...) {
         LogCurrentException();  // Explorer may have discarded this taskbar
     }
@@ -2550,10 +2614,11 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
                 OpenChevronMenu(sender.as<FrameworkElement>());
             }));
         // Also when the button has handled the press, as it does a left one.
+        bar.chevronPressed =
+            winrt::box_value(Input::PointerEventHandler(OnChevronPressed));
         chevron.AddHandler(UIElement::PointerPressedEvent(),
-                           winrt::box_value(Input::PointerEventHandler(
-                               OnChevronPressed)),
-                           true);
+                           bar.chevronPressed, true);
+        bar.chevron = chevron;
         uint32_t buttonsIndex;
         if (bar.panel.Children().IndexOf(bar.buttons, buttonsIndex))
             bar.panel.Children().InsertAt(buttonsIndex + 1, chevron);
@@ -2738,8 +2803,10 @@ void Wh_ModUninit() {
         WaitForSingleObject(g_worker, INFINITE);
         CloseHandle(g_worker);
     }
+    // No click starts a thread once the bar is gone.
     if (HWND taskbar = FindTaskbarWindow())
         RunFromWindowThread(taskbar, RemoveBar);
+    StopThreads();
     CloseHandle(g_reloadEvent);
     CloseHandle(g_stopEvent);
 }
