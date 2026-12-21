@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              modern-pill-run-dialog
 // @name            MPRD - Modern Pill Run Dialog
-// @description     Replaces the classic Windows Run dialog (Win+R and Task Manager Run new task) with a clean, modern floating pill bar featuring 8 themes (including M-11 Legacy & inBar Solid/Blur), realtime App & Steam search, smart web/offline detection, 9-grid positions, DirectWrite typography, and polished animations.
+// @description     Replaces the Windows Run dialog (Win+R & Task Manager) with a modern floating pill bar featuring 8 themes, realtime App/Steam/web search, 9-grid positions, DirectWrite typography, and smooth animations.
 // @version         1.3.0
 // @author          darkostepbro
 // @github          https://github.com/darkostepbro
