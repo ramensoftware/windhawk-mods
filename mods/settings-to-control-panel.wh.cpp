@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id             settings-to-control-panel-fork
+// @id             settings-to-control-panel
 // @name           Redirect Settings to Control Panel
 // @description    This mod forces the classic Control Panel to open instead of Windows 10/11 Settings app using native components
 // @version        10.0.37
