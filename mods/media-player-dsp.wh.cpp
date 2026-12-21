@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.3
+// @version         0.7.5
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -4734,15 +4734,20 @@ winrt::weak_ref<wux::FrameworkElement> g_specBar;
 winrt::weak_ref<wux::FrameworkElement> g_specNav;
 double g_specNavAdded = 0;  // bottom margin added (taken back, not reset, so
 bool g_specNavHeld = false;  // another copy's change in between survives)
-// The presenter of the Now playing view's content (album art and
-// visualization), which the NavigationView doesn't hold: it fills the window
-// behind the transport controls, and its content already keeps clear of the
-// playback bar, so it is given just the strip's height as a bottom margin.
-// It's there with the bar (see NowPlayingHost), the content a moment later,
-// laid out above the strip from the start.
+// The Now playing view, which the NavigationView doesn't hold, fills the
+// window behind the transport controls: a blurred cover at the back, and in
+// front the album art's box (thumbnailContainer), which already keeps clear
+// of the playback bar. Only that box is given the strip's height as a
+// bottom margin, so the art sits above the strip and the cover stays put.
+// The view's presenter is there with the bar (see NowPlayingHost); the box
+// comes a moment later, and is taken the moment it's laid out (the
+// presenter's LayoutUpdated, subscribed only while it's awaited).
+winrt::weak_ref<wux::FrameworkElement> g_specVisHost;
 winrt::weak_ref<wux::FrameworkElement> g_specVis;
 double g_specVisAdded = 0;
 bool g_specVisHeld = false;
+winrt::event_token g_specVisWaitToken{};
+bool g_specVisWaiting = false;
 // The room slides in and out instead of jumping: how far it's in (0 to 1),
 // eased frame by frame by CompositionTarget::Rendering, subscribed only
 // while it moves. The strip fades in with it. Applied: how much of each
@@ -5244,6 +5249,21 @@ wux::FrameworkElement NowPlayingHost(wux::FrameworkElement const& bar) {
     return nullptr;
 }
 
+// The album art's box in the Now playing view: thumbnailContainer, a few
+// levels into the presenter's content (its blurred cover isn't in it).
+wux::FrameworkElement ArtBox(wux::DependencyObject const& host) {
+    std::vector<std::pair<wux::DependencyObject, int>> down{{host, 0}};
+    while (!down.empty()) {
+        auto [o, d] = down.back();
+        down.pop_back();
+        if (auto fe = o.try_as<wux::FrameworkElement>(); fe && fe.Name() == L"thumbnailContainer") return fe;
+        if (d >= 5) continue;
+        int n = wuxm::VisualTreeHelper::GetChildrenCount(o);
+        for (int i = n - 1; i >= 0; i--) down.push_back({wuxm::VisualTreeHelper::GetChild(o, i), d + 1});
+    }
+    return nullptr;
+}
+
 // Moves an element's bottom margin from what was added to the new amount
 // (by the difference, so another copy's change in between survives).
 void SetRoom(wux::FrameworkElement const& el, double& applied, double value) {
@@ -5324,6 +5344,17 @@ void ReleaseRoom(bool slide) {
     DropRoom();
 }
 
+// The art's box given its part of the room, as far as the room is in.
+void HoldArt(double h) {
+    auto v = g_specVis.get();
+    if (v && !g_specVisHeld) {
+        g_specVisAdded = h;
+        g_specVisApplied = 0;
+        g_specVisHeld = true;
+    }
+    ApplyRoom();
+}
+
 // Makes room for the strip: the pages and the Now playing view end at its
 // top, sliding up to it. An element held while the room is already in (the
 // Now playing view replaced) gets it at once.
@@ -5335,17 +5366,42 @@ void HoldRoom(double barTop, double h, wux::FrameworkElement const& content) {
         g_specNavApplied = 0;
         g_specNavHeld = true;
     }
-    auto v = g_specVis.get();
-    if (v && !g_specVisHeld && v.IsLoaded()) {
-        g_specVisAdded = h;
-        g_specVisApplied = 0;
-        g_specVisHeld = true;
-    }
-    ApplyRoom();
+    HoldArt(h);
     SlideRoom(1);
 }
 
+void StopArtWait() {
+    if (!g_specVisWaiting) return;
+    if (auto host = g_specVisHost.get()) host.LayoutUpdated(g_specVisWaitToken);
+    g_specVisWaiting = false;
+}
+
+// The art's box, from the presenter: taken at once if it's there, else the
+// moment a layout pass brings it (and held then, before it's drawn).
+void FindArt() {
+    if (g_specVis.get() || g_specVisWaiting) return;
+    auto host = g_specVisHost.get();
+    if (!host) return;
+    if (auto box = ArtBox(host)) {
+        g_specVis = winrt::make_weak(box);
+        return;
+    }
+    g_specVisWaitToken = host.LayoutUpdated([](wf::IInspectable const&, wf::IInspectable const&) {
+        try {
+            auto host = g_specVisHost.get();
+            auto box = host ? ArtBox(host) : nullptr;
+            if (!box) return;
+            StopArtWait();
+            g_specVis = winrt::make_weak(box);
+            if (g_specPopup) HoldArt(spectrum::detail::g_dockHeightDip);
+        } catch (...) {
+        }
+    });
+    g_specVisWaiting = true;
+}
+
 void RemoveStrip(bool slide) {
+    StopArtWait();
     ReleaseRoom(slide);
     if (g_specTimer) {
         g_specTimer.Stop();
@@ -5387,6 +5443,17 @@ void PlaceStrip() {
         return;
     }
     HoldRoom(at.Y, h, content);
+    if (!g_specPopup.IsOpen()) {
+        // Coming (back) on: its last picture from before isn't shown again
+        // (the analyzer is stopped while it's away, so nothing's writing).
+        auto& e = spectrum::detail::g_embed;
+        AcquireSRWLockExclusive(&e.lock);
+        e.w = 0;
+        e.h = 0;
+        ReleaseSRWLockExclusive(&e.lock);
+        g_specImage.Source(nullptr);
+        g_specBitmap = nullptr;
+    }
     const double scale = winrt::Windows::Graphics::Display::DisplayInformation::GetForCurrentView()
                              .RawPixelsPerViewPixel();
     g_specPopup.HorizontalOffset(at.X);
@@ -5490,6 +5557,7 @@ void ReleaseUi() {
     g_specBar = nullptr;
     g_specNav = nullptr;
     g_specVis = nullptr;
+    g_specVisHost = nullptr;
 }
 
 void UiPass() {
@@ -5550,16 +5618,20 @@ void UiPass() {
             if (f.nav && !g_specNavHeld) g_specNav = winrt::make_weak(f.nav);
         }
     }
-    // From the bar, a few steps up and across (no search).
+    // The presenter from the bar, a few steps up and across; the art's box
+    // in it (see FindArt).
     if (spec && !g_specVis.get()) {
-        if (auto nb = g_specBar.get()) {
-            if (auto host = NowPlayingHost(nb)) {
-                g_specVis = winrt::make_weak(host);
-            } else if (!(g_waitLogged & 4)) {
-                g_waitLogged |= 4;
-                Wh_Log(L"Spectrum: no presenter for the Now playing view; its album art stays put");
+        if (!g_specVisHost.get()) {
+            if (auto nb = g_specBar.get()) {
+                if (auto host = NowPlayingHost(nb)) {
+                    g_specVisHost = winrt::make_weak(host);
+                } else if (!(g_waitLogged & 4)) {
+                    g_waitLogged |= 4;
+                    Wh_Log(L"Spectrum: no presenter for the Now playing view; its album art stays put");
+                }
             }
         }
+        FindArt();
     }
     if (spec && g_specBar.get()) {
         StripTheme(g_specBar.get());
