@@ -7,7 +7,7 @@
 // @github          https://github.com/jonathanp12
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32
+// @compilerOptions -lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -365,6 +365,7 @@ taskbar. Here, they are for looks only.
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 
+#include <commctrl.h>
 #include <robuffer.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -785,7 +786,7 @@ static std::atomic<DWORD> g_chevronMenuClosed;
 // Submenus such as "Send to" are filled and drawn by the menu's own handlers,
 // through the messages of the owner window.
 static LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam,
-                                      LPARAM lParam) {
+                                      LPARAM lParam, UINT_PTR, DWORD_PTR) {
     if (auto handler =
             static_cast<std::function<bool(UINT, WPARAM, LPARAM)>*>(
                 GetPropW(window, kMenuHandlerProperty));
@@ -801,7 +802,7 @@ static LRESULT CALLBACK MenuOwnerProc(HWND window, UINT message, WPARAM wParam,
             SUCCEEDED(menu3->HandleMenuMsg2(message, wParam, lParam, &result)))
             return result;
     }
-    return DefWindowProcW(window, message, wParam, lParam);
+    return DefSubclassProc(window, message, wParam, lParam);
 }
 
 // The texts of the mod, in the language of Windows.
@@ -1206,10 +1207,7 @@ static void RunMenuThread(POINT point, std::function<void(HWND)> const& track) {
     HWND owner = CreateWindowExW(WS_EX_TOOLWINDOW, L"Static", nullptr, WS_POPUP,
                                  point.x, point.y, 0, 0, nullptr, nullptr,
                                  nullptr, nullptr);
-    if (owner) {
-        SetWindowLongPtrW(owner, GWLP_WNDPROC,
-                          reinterpret_cast<LONG_PTR>(MenuOwnerProc));
-
+    if (owner && SetWindowSubclass(owner, MenuOwnerProc, 0, 0)) {
         // Commands that continue in the background hold a reference to this
         // thread. The last release wakes up GetMessage.
         LONG references = 0;
@@ -1225,8 +1223,10 @@ static void RunMenuThread(POINT point, std::function<void(HWND)> const& track) {
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
-        DestroyWindow(owner);
+        RemoveWindowSubclass(owner, MenuOwnerProc, 0);
     }
+    if (owner)
+        DestroyWindow(owner);
     OleFlushClipboard();  // keeps what was copied after this thread ends
     OleUninitialize();
 }
