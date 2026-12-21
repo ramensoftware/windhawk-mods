@@ -84,8 +84,9 @@ or runs **Edit bar › Command**, such as Total Commander; variables such as
 
 ## Position
 
-**Position** places the bar next to Start, as in Windows 98 and XP, or next to
-the notification area; the taskbar buttons make room for it.
+**Position** places the bar next to Start, where Windows 98 and XP showed it
+by default, or next to the notification area, where you could drag it in them
+too. Either way, the taskbar buttons make room for it.
 
 ![Quick Launch next to the notification area](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/12-next-to-tray.png)
 
