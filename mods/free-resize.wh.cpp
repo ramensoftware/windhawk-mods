@@ -2,7 +2,7 @@
 // @id              free-resize
 // @name            Free Window Resize
 // @description     Makes fixed-size windows freely resizable and lifts their minimum and maximum size limits.
-// @version         1.1.0
+// @version         1.1.1
 // @author          aadfPT
 // @github          https://github.com/aadfPT
 // @homepage        https://github.com/aadfPT/windhawk-free-resize
@@ -18,7 +18,7 @@
 // @exclude         StartMenuExperienceHost.exe
 // @exclude         SearchHost.exe
 // @exclude         windhawk.exe
-// @compilerOptions -lcomctl32
+// @compilerOptions -lcomctl32 -lgdi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -68,10 +68,14 @@ On Windows 7, 8 and 32-bit Windows, dialog boxes built from a dialog template on
 sizing border if they were already open when the mod was turned on.
 While a program has a menu or dialog box open, turning the mod off or changing **Include borderless windows**
 may only take effect in that program once it is closed.
+A program that is not responding can also delay turning the mod on or off in it.
+Window tools such as AutoHotkey cannot remove the border from a window the mod manages: leave that
+program out instead.
 Programs that draw their own frame or enforce size inside their own code (not through
 Windows) may still refuse some sizes.
-A program that makes its own window resizable after creation without also adding a maximize button
-cannot be told apart from the mod's border, so turning the mod off makes that window fixed again.
+The mod cannot tell its border from one a program adds later: it assumes the program wants it when
+a maximize button is added at the same time. So turning the mod off can leave the border on a fixed
+window that only gained a maximize button, or remove it from one made resizable without one.
 Programs protected by anti-cheat may object to any injected code. Excluding them from this mod is
 not enough: add them to Windhawk's **Process exclusion list** (Settings > Advanced settings > More
 advanced settings), see
@@ -108,6 +112,7 @@ constexpr int kMinBorderlessHeight = 150;
 constexpr LONG kMaxSizeTolerance = 32;
 constexpr DWORD kOverlayExStyles = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
 constexpr DWORD kUnloadPollMilliseconds = 100;
+constexpr DWORD kPollsBeforeLoggingWait = 50;
 constexpr UINT kFrameChangedFlags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
                                     SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS;
 
@@ -115,7 +120,6 @@ enum class FrameOrigin : UINT_PTR {
     Untracked = 0,
     AddedByMod = 1,
     AlreadyPresent = 2,
-    Unsupported = 3,
 };
 
 struct Settings {
@@ -140,7 +144,10 @@ struct CallInProgress {
 };
 
 void WaitForCallsInProgress() {
-    while (g_callsInProgress > 0) {
+    for (DWORD polls = 0; g_callsInProgress > 0; polls++) {
+        if (polls == kPollsBeforeLoggingWait) {
+            Wh_Log(L"Waiting for a menu, dialog or unresponsive window to finish");
+        }
         Sleep(kUnloadPollMilliseconds);
     }
 }
@@ -230,6 +237,33 @@ FrameOrigin FrameOriginForStyle(DWORD style) {
     return (style & WS_THICKFRAME) ? FrameOrigin::AlreadyPresent : FrameOrigin::AddedByMod;
 }
 
+template <typename Function>
+Function FindUser32Function(const char* name) {
+    return reinterpret_cast<Function>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), name)));
+}
+
+UINT DpiOfWindow(HWND window) {
+    static const auto getDpiForWindow =
+        FindUser32Function<UINT(WINAPI*)(HWND)>("GetDpiForWindow");
+    if (getDpiForWindow) {
+        return getDpiForWindow(window);
+    }
+    HDC screen = GetDC(nullptr);
+    if (!screen) {
+        return USER_DEFAULT_SCREEN_DPI;
+    }
+    int dpi = GetDeviceCaps(screen, LOGPIXELSX);
+    ReleaseDC(nullptr, screen);
+    return dpi;
+}
+
+int SystemMetricForDpi(int index, UINT dpi) {
+    static const auto getSystemMetricsForDpi =
+        FindUser32Function<int(WINAPI*)(int, UINT)>("GetSystemMetricsForDpi");
+    return getSystemMetricsForDpi ? getSystemMetricsForDpi(index, dpi) : GetSystemMetrics(index);
+}
+
 int ScaleToDpi(int value, UINT dpi) {
     return MulDiv(value, static_cast<int>(dpi), USER_DEFAULT_SCREEN_DPI);
 }
@@ -239,16 +273,17 @@ POINT MaximumTrackSize() {
 }
 
 int MinimumTrackLength(int configuredLength, UINT dpi, int systemMinimum, int systemMaximum) {
-    return std::clamp(ScaleToDpi(configuredLength, dpi), systemMinimum,
-                      std::max(systemMinimum, systemMaximum));
+    int ceiling = std::max(systemMinimum, systemMaximum);
+    return std::clamp(ScaleToDpi(std::clamp(configuredLength, 0, ceiling), dpi), systemMinimum,
+                      ceiling);
 }
 
 POINT MinimumTrackSize(UINT dpi) {
     POINT maximum = MaximumTrackSize();
     return {MinimumTrackLength(g_settings.minimumWidth, dpi,
-                               GetSystemMetricsForDpi(SM_CXMINTRACK, dpi), maximum.x),
+                               SystemMetricForDpi(SM_CXMINTRACK, dpi), maximum.x),
             MinimumTrackLength(g_settings.minimumHeight, dpi,
-                               GetSystemMetricsForDpi(SM_CYMINTRACK, dpi), maximum.y)};
+                               SystemMetricForDpi(SM_CYMINTRACK, dpi), maximum.y)};
 }
 
 POINT RaisedMaximumTrackSize(POINT programMaximum, POINT ceiling) {
@@ -274,7 +309,7 @@ LRESULT HandleGetMinMaxInfo(HWND window, WPARAM wParam, LPARAM lParam) {
     }
     LRESULT result = DefSubclassProc(window, WM_GETMINMAXINFO, wParam, lParam);
     if (auto* info = reinterpret_cast<MINMAXINFO*>(lParam)) {
-        UINT dpi = GetDpiForWindow(window);
+        UINT dpi = DpiOfWindow(window);
         info->ptMinTrackSize = LiftedMinimumTrackSize(info->ptMinTrackSize, MinimumTrackSize(dpi));
         info->ptMaxTrackSize = RaisedMaximumTrackSize(info->ptMaxTrackSize, MaximumTrackSize());
         if (HasCaption(static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE)))) {
@@ -316,17 +351,14 @@ void Track(HWND window, FrameOrigin origin) {
         return;
     }
     MarkTracked(window, origin);
-    bool remembered = RememberTrackedWindow(window);
-    if (remembered &&
+    if (RememberTrackedWindow(window) &&
         WindhawkUtils::SetWindowSubclassFromAnyThread(window, FreeResizeSubclassProc, 0)) {
         return;
     }
-    MarkTracked(window, FrameOrigin::Unsupported);
+    ForgetTrackedWindow(window);
+    UnmarkTracked(window);
     if (origin == FrameOrigin::AddedByMod) {
         RemoveThickFrame(window);
-    }
-    if (!remembered) {
-        UnmarkTracked(window);
     }
 }
 
@@ -356,19 +388,22 @@ bool IsExistingResizableCandidate(HWND window, DWORD style) {
 }
 
 void TrackWindowGainingCaption(HWND window, DWORD requestedStyle) {
-    if (HasCaption(requestedStyle) && !g_unloading.load(std::memory_order_relaxed) &&
+    if (HasCaption(requestedStyle) &&
+        !HasCaption(static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE))) &&
+        !g_unloading.load(std::memory_order_relaxed) &&
         BelongsToCurrentThread(window) && !IsTracked(window) &&
         IsExistingResizableCandidate(window, requestedStyle)) {
         Track(window, FrameOriginForStyle(requestedStyle));
     }
 }
 
-bool ShouldKeepThickFrame(DWORD currentStyle, DWORD requestedStyle) {
+bool ShouldKeepThickFrame(DWORD requestedStyle, DWORD exStyle, SIZE size) {
     if (requestedStyle & WS_CHILD) {
         return false;
     }
     return HasCaption(requestedStyle) ||
-           (g_settings.includeBorderless && !HasCaption(currentStyle));
+           (!(exStyle & kOverlayExStyles) &&
+            IsLargeBorderlessPopup(requestedStyle, size.cx, size.cy));
 }
 
 bool LeavesResizableState(DWORD currentStyle, DWORD requestedStyle) {
@@ -396,12 +431,13 @@ StyleValue StyleWithFreeResize(HWND window, int index, StyleValue value) {
     auto requestedStyle = static_cast<DWORD>(value);
     TrackWindowGainingCaption(window, requestedStyle);
     FrameOrigin origin = FrameOriginOf(window);
-    if (origin == FrameOrigin::Untracked || origin == FrameOrigin::Unsupported) {
+    if (origin == FrameOrigin::Untracked) {
         return value;
     }
     auto currentStyle = static_cast<DWORD>(GetWindowLongPtrW(window, GWL_STYLE));
     UpdateFrameOrigin(window, currentStyle, requestedStyle);
-    if (ShouldKeepThickFrame(currentStyle, requestedStyle)) {
+    auto exStyle = static_cast<DWORD>(GetWindowLongPtrW(window, GWL_EXSTYLE));
+    if (ShouldKeepThickFrame(requestedStyle, exStyle, WindowSize(window))) {
         return value | WS_THICKFRAME;
     }
     if (FrameOriginOf(window) == FrameOrigin::AddedByMod &&
@@ -417,7 +453,7 @@ HWND CreateWindowWithFreeResize(DWORD exStyle, DWORD style, int width, int heigh
     CallInProgress call;
     bool candidate = IsResizableCandidate(StyleAfterCreation(style), exStyle, parent, width,
                                           height) &&
-                     !IsHiddenPlaceholder(style, width, height, {0, 0}) &&
+                     !IsHiddenPlaceholder(style, width, height, {1, 1}) &&
                      !g_unloading.load(std::memory_order_relaxed);
     FrameOrigin origin = FrameOriginForStyle(style);
     HWND window = create(candidate ? style | WS_THICKFRAME : style);
@@ -500,7 +536,7 @@ bool IsOwnedByCurrentProcess(HWND window) {
 
 void AddMissingThickFrame(HWND window) {
     LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
-    if ((style & WS_THICKFRAME) || FrameOriginOf(window) == FrameOrigin::Unsupported ||
+    if ((style & WS_THICKFRAME) || !IsTracked(window) ||
         !IsExistingResizableCandidate(window, static_cast<DWORD>(style))) {
         return;
     }
@@ -509,14 +545,14 @@ void AddMissingThickFrame(HWND window) {
 }
 
 BOOL CALLBACK AdoptExistingWindow(HWND window, LPARAM) {
-    if (!IsOwnedByCurrentProcess(window) || IsTracked(window)) {
+    if (!IsOwnedByCurrentProcess(window) || IsTracked(window) || IsHungAppWindow(window)) {
         return TRUE;
     }
     LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
     SIZE size = WindowSize(window);
-    UINT dpi = GetDpiForWindow(window);
-    POINT emptySize = {GetSystemMetricsForDpi(SM_CXMINTRACK, dpi),
-                       GetSystemMetricsForDpi(SM_CYMINTRACK, dpi)};
+    UINT dpi = DpiOfWindow(window);
+    POINT emptySize = {SystemMetricForDpi(SM_CXMINTRACK, dpi),
+                       SystemMetricForDpi(SM_CYMINTRACK, dpi)};
     if (!IsHiddenPlaceholder(static_cast<DWORD>(style), size.cx, size.cy, emptySize) &&
         IsExistingResizableCandidate(window, static_cast<DWORD>(style))) {
         Track(window, FrameOriginForStyle(static_cast<DWORD>(style)));
@@ -581,13 +617,14 @@ bool InstallHooks() {
 
 BOOL Wh_ModInit() {
     LoadSettings();
-    if (!InstallHooks()) {
-        Wh_Log(L"Failed to hook window functions");
-        return FALSE;
-    }
     g_trackedProperty = GlobalAddAtomW(kTrackedPropertyName);
     if (!g_trackedProperty) {
         Wh_Log(L"GlobalAddAtomW failed: %u", GetLastError());
+        return FALSE;
+    }
+    if (!InstallHooks()) {
+        Wh_Log(L"Failed to hook window functions");
+        GlobalDeleteAtom(g_trackedProperty);
         return FALSE;
     }
     return TRUE;
