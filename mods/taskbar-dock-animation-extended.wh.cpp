@@ -789,8 +789,8 @@ bool HookTaskbarModule(HMODULE module, bool includeView, bool includeTray) {
 
   // HookSymbols caches one set of symbols per DLL. Submit both groups
   // together when they are provided by the same image.
-  using HookEntry = WindhawkUtils::SYMBOL_HOOK;
-  HookEntry batch[ARRAYSIZE(viewHooks) + ARRAYSIZE(trayHooks)];
+  using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
+  COMBINED_SH batch[ARRAYSIZE(viewHooks) + ARRAYSIZE(trayHooks)];
   size_t count = 0;
   if (includeView) {
     for (auto& hook : viewHooks) batch[count++] = std::move(hook);
