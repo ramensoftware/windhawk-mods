@@ -399,7 +399,9 @@ This mod isn't affiliated with or endorsed by QO Labs.
 #include <mmdeviceapi.h>
 #endif
 #include <mmreg.h>
-#include <xmmintrin.h>
+#if defined(__x86_64__) || defined(__i386__)
+#include <xmmintrin.h>  // DenormalsOff
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -1884,6 +1886,26 @@ constexpr int kMaxChannels = 32;
 // engine starts as a copy of the old one, so its filters, dynamics and
 // reverb carry on. The engine keeps running while Main power is off, so
 // switching back on starts warm.
+// Flushes denormals to zero while the DSP runs (the IIR tails would otherwise
+// decay into them), and puts the thread's own setting back after. x86 and x64
+// only (MXCSR); ARM64 takes denormals at full speed.
+class DenormalsOff {
+   public:
+#if defined(__x86_64__) || defined(__i386__)
+    DenormalsOff() : old_(_mm_getcsr()) { _mm_setcsr(old_ | 0x8040); }
+    ~DenormalsOff() { _mm_setcsr(old_); }
+#else
+    DenormalsOff() {}
+#endif
+    DenormalsOff(const DenormalsOff&) = delete;
+    DenormalsOff& operator=(const DenormalsOff&) = delete;
+#if defined(__x86_64__) || defined(__i386__)
+
+   private:
+    unsigned old_;
+#endif
+};
+
 class DspChain {
    public:
     // Called on the stream's thread when the settings change. The first call
@@ -1952,9 +1974,7 @@ class DspChain {
             if (in != out) Copy(in, out, frames * ch);  // nothing runs, nothing changes
             return;
         }
-        // Flush denormals to zero while we work (restored afterwards).
-        unsigned csr = _mm_getcsr();
-        _mm_setcsr(csr | 0x8040);
+        DenormalsOff denormalsOff;
         constexpr size_t kBlock = 512;
         if (buf_.size() < kBlock * ch) {
             buf_.assign(kBlock * ch, 0.0);
@@ -1973,7 +1993,6 @@ class DspChain {
             }
             done += n;
         }
-        _mm_setcsr(csr);
     }
 
     void Run(BYTE* data, size_t frames) { Run(data, data, frames); }
