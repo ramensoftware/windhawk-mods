@@ -8,7 +8,7 @@
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -40,9 +40,17 @@ list has the focus. You can change both in the settings, or leave one blank to
 turn it off. Write them like `Ctrl+Alt+K` or `Shift+F2`: any mix of Ctrl,
 Shift and Alt, then a letter, a number or an F key.
 
+## How it differs from Files 2 Folders
+Files 2 Folders moves a selection into a new folder from the classic "Show
+more options" menu. This mod puts the commands in the Windows 11 menu itself,
+names the folder after what the items have in common, works from shortcuts
+while the file list has the focus, and adds **Unpack folder**, the reverse
+action, which no other mod offers.
+
 ## Good to know
 - Both commands use Explorer's own file operation, so you get the usual
-  progress and conflict prompts, and **Ctrl+Z** undoes the move.
+  progress and conflict prompts. **Ctrl+Z** undoes the move, and pressing it
+  again removes the new folder.
 - They show up in the new menu only, not in "Show more options".
 - They appear when everything selected is in one regular folder. Search
   results, Home and Recent don't count.
@@ -67,6 +75,13 @@ Shift and Alt, then a letter, a number or an F key.
 - unpackLabel: Unpack folder
   $name: Unpack folder menu text
   $description: The text of the second command in the right-click menu.
+- menuPosition: aboveProperties
+  $name: Position in the menu
+  $description: Where the two commands sit in the right-click menu.
+  $options:
+  - aboveProperties: Above Properties
+  - belowProperties: Below Properties
+  - top: At the top of the list
 - createShortcut: Ctrl+G
   $name: Create folder shortcut
   $description: 'Example: Ctrl+Shift+K. Leave blank for no shortcut.'
@@ -92,7 +107,6 @@ Shift and Alt, then a letter, a number or an F key.
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
-#include <shlwapi.h>
 #include <exdisp.h>
 #include <servprov.h>
 
@@ -111,6 +125,8 @@ Shift and Alt, then a letter, a number or an F key.
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
+#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -135,6 +151,8 @@ std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_smartName{true};
 std::atomic<bool> g_renameAfterGroup{true};
 std::atomic<bool> g_selectAfterUnpack{true};
+enum class MenuPosition { AboveProperties, BelowProperties, Top };
+std::atomic<MenuPosition> g_menuPosition{MenuPosition::AboveProperties};
 std::mutex g_settingsMutex;
 std::wstring g_folderName = L"New folder";
 std::wstring g_createLabel = L"Create folder with selection";
@@ -198,10 +216,7 @@ std::wstring SanitizeName(std::wstring name) {
 }
 
 std::wstring ReadText(wchar_t const* name) {
-    PCWSTR text = Wh_GetStringSetting(name);
-    std::wstring value = text ? text : L"";
-    Wh_FreeStringSetting(text);
-    return value;
+    return WindhawkUtils::StringSetting::make(name).get();
 }
 
 std::wstring TrimSpaces(std::wstring s) {
@@ -268,9 +283,7 @@ Shortcut ParseShortcut(std::wstring const& text, wchar_t const* what) {
 }
 
 void LoadSettings() {
-    PCWSTR text = Wh_GetStringSetting(L"folderName");
-    std::wstring name = text ? text : L"";
-    Wh_FreeStringSetting(text);
+    std::wstring name = ReadText(L"folderName");
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_folderName = SanitizeName(name);
@@ -287,6 +300,10 @@ void LoadSettings() {
     g_smartName = Wh_GetIntSetting(L"smartName") != 0;
     g_renameAfterGroup = Wh_GetIntSetting(L"renameAfterGroup") != 0;
     g_selectAfterUnpack = Wh_GetIntSetting(L"selectAfterUnpack") != 0;
+    std::wstring position = ReadText(L"menuPosition");
+    g_menuPosition = position == L"top"               ? MenuPosition::Top
+                     : position == L"belowProperties" ? MenuPosition::BelowProperties
+                                                      : MenuPosition::AboveProperties;
 }
 
 std::wstring CreateLabel() {
@@ -599,6 +616,12 @@ std::shared_ptr<Selection> GatherSelection() {
 
 // One command at a time per window: a key held down, or a click while a progress dialog pumps messages,
 // must not start a second one on the same selection.
+std::atomic<int> g_runningCommands{0};
+struct RunningCommand {
+    RunningCommand() { ++g_runningCommands; }
+    ~RunningCommand() { --g_runningCommands; }
+};
+
 thread_local bool t_busy = false;
 struct BusyScope {
     bool owned;
@@ -633,8 +656,9 @@ void PumpMessages(DWORD ms) {
 void SelectPaths(std::vector<std::wstring> const& paths, bool rename) {
     bool first = true;
     size_t done = 0;
+    ULONGLONG giveUp = GetTickCount64() + 5000;  // Items the view won't show (hidden files) must not keep this loop going.
     for (auto const& path : paths) {
-        if (++done > 500 || g_unloading) {
+        if (++done > 500 || g_unloading || GetTickCount64() >= giveUp) {
             break;
         }
         PIDLIST_ABSOLUTE full = nullptr;
@@ -873,11 +897,39 @@ std::wstring SmartFolderName(std::vector<std::wstring> const& paths) {
     return LongEnough(best, 3) ? SanitizeName(best) : L"";
 }
 
+// Creates the folder through the shell's file operation, so Ctrl+Z can remove it again (as a step of its own,
+// after the one that moves the items back). Returns false if the shell could not do it.
+bool CreateFolderWithUndo(std::wstring const& parent, std::wstring const& name, HWND owner) {
+    winrt::com_ptr<IFileOperation> op;
+    if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL, IID_PPV_ARGS(op.put())))) {
+        return false;
+    }
+    op->SetOperationFlags(FOF_NOCONFIRMMKDIR | FOF_SILENT | FOFX_ADDUNDORECORD | FOFX_NOMINIMIZEBOX);
+    if (owner) {
+        op->SetOwnerWindow(owner);
+    }
+    winrt::com_ptr<IShellItem> dest;
+    if (FAILED(SHCreateItemFromParsingName(parent.c_str(), nullptr, IID_PPV_ARGS(dest.put()))) ||
+        FAILED(op->NewItem(dest.get(), FILE_ATTRIBUTE_DIRECTORY, name.c_str(), nullptr, nullptr)) ||
+        FAILED(op->PerformOperations())) {
+        return false;
+    }
+    return IsRealDirectory(Join(parent, name));
+}
+
 // Creates the folder, with a number added to the name until the name is free.
-bool CreateUniqueFolder(std::wstring const& parent, std::wstring const& base, std::wstring& created) {
+bool CreateUniqueFolder(std::wstring const& parent, std::wstring const& base, std::wstring& created, HWND owner) {
     for (int n = 1; n < 1000; n++) {
         std::wstring name = n == 1 ? base : base + L" (" + std::to_wstring(n) + L")";
         std::wstring path = Join(parent, name);
+        if (Exists(path)) {
+            continue;
+        }
+        if (CreateFolderWithUndo(parent, name, owner)) {
+            created = path;
+            return true;
+        }
+        // The shell could not (or the name was taken in the meantime): plain creation, without an undo step.
         if (CreateDirectoryW(path.c_str(), nullptr)) {
             created = path;
             return true;
@@ -904,7 +956,7 @@ void DoGroup(Selection& sel) {
         base = FolderNameSetting();
     }
     std::wstring folder;
-    if (!CreateUniqueFolder(sel.parent, base, folder)) {
+    if (!CreateUniqueFolder(sel.parent, base, folder, sel.owner)) {
         Wh_Log(L"group: could not create a folder in %s (%lu)", sel.parent.c_str(), GetLastError());
         MessageBoxW(sel.owner, L"The folder could not be created here. You may not have permission, or the path is too long.",
                     CreateLabel().c_str(), MB_OK | MB_ICONWARNING);
@@ -993,6 +1045,8 @@ void DoUngroup(Selection& sel) {
             }
             if (temp.empty() || !MoveFileW(dir.c_str(), temp.c_str())) {
                 Wh_Log(L"unpack: could not rename %s (%lu)", dir.c_str(), GetLastError());
+                MessageBoxW(sel.owner, (L"\"" + own + L"\" could not be unpacked: another program may be using it.").c_str(),
+                            UnpackLabel().c_str(), MB_OK | MB_ICONINFORMATION);
                 continue;
             }
             SHChangeNotify(SHCNE_RENAMEFOLDER, SHCNF_PATHW, dir.c_str(), temp.c_str());
@@ -1039,7 +1093,7 @@ struct HookedFlyout {
 [[clang::no_destroy]] thread_local std::vector<HookedFlyout> t_hooked;
 
 struct ThreadEntry {
-    DWORD id = 0;
+    HANDLE thread = nullptr;  // Opened on the thread itself, so the id can't have been reused when we wait on it.
     mud::DispatcherQueue queue{nullptr};
 };
 std::mutex g_threadsMutex;
@@ -1054,9 +1108,21 @@ void RegisterThisThread() {
     try {
         auto queue = mud::DispatcherQueue::GetForCurrentThread();
         if (queue) {
+            HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, GetCurrentThreadId());
             std::lock_guard<std::mutex> lock(g_threadsMutex);
+            // Windows that have been closed are forgotten.
+            for (auto it = g_threads.begin(); it != g_threads.end();) {
+                if (!it->thread || WaitForSingleObject(it->thread, 0) == WAIT_OBJECT_0) {
+                    if (it->thread) {
+                        CloseHandle(it->thread);
+                    }
+                    it = g_threads.erase(it);
+                } else {
+                    ++it;
+                }
+            }
             ThreadEntry entry;
-            entry.id = GetCurrentThreadId();
+            entry.thread = thread;
             entry.queue = queue;
             g_threads.push_back(std::move(entry));
         }
@@ -1101,15 +1167,88 @@ bool MenuIsForNavigationPane() {
     return GetCursorPos(&where) && InNavigationTree(WindowFromPoint(where));
 }
 
-muxc::AppBarButton MakeButton(wchar_t const* label, wchar_t const* glyph, wchar_t const* tag) {
+// Explorer's own two-tone menu icons (outline plus accent) are SVG files in its package, one set per theme.
+// Null in high contrast or when the file is not there; the caller then uses a plain glyph.
+muxc::IconElement ExplorerIcon(wchar_t const* name) {
+    HIGHCONTRASTW contrast = {sizeof(contrast)};
+    if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) && (contrast.dwFlags & HCF_HIGHCONTRASTON)) {
+        return nullptr;
+    }
+    wchar_t windows[MAX_PATH];
+    UINT length = GetSystemWindowsDirectoryW(windows, MAX_PATH);
+    if (!length || length >= MAX_PATH) {
+        return nullptr;
+    }
+    try {
+        // Light text means a dark theme.
+        winrt::Windows::UI::ViewManagement::UISettings settings;
+        bool dark = settings.GetColorValue(winrt::Windows::UI::ViewManagement::UIColorType::Foreground).G > 128;
+        std::wstring path = std::wstring(windows) +
+                            L"\\SystemApps\\MicrosoftWindows.Client.FileExp_cw5n1h2txyewy\\FileExplorerExtensions"
+                            L"\\Assets\\images\\contrast-standard\\" +
+                            (dark ? L"theme-dark\\" : L"theme-light\\") + name + L".svg";
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            return nullptr;
+        }
+        std::replace(path.begin(), path.end(), L'\\', L'/');
+        mux::Media::Imaging::SvgImageSource source{winrt::Windows::Foundation::Uri(winrt::hstring(L"file:///" + path))};
+        source.RasterizePixelWidth(48);  // Three times the icon size, for high DPI.
+        source.RasterizePixelHeight(48);
+        muxc::ImageIcon icon;
+        icon.Source(source);
+        return icon;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+muxc::AppBarButton MakeButton(wchar_t const* label, wchar_t const* image, wchar_t const* glyph, wchar_t const* tag) {
     muxc::AppBarButton button;
     button.Label(label);
     button.Tag(winrt::box_value(winrt::hstring{tag}));
-    muxc::FontIcon icon;
-    icon.FontFamily(mux::Media::FontFamily(L"Segoe Fluent Icons"));
-    icon.Glyph(glyph);
-    button.Icon(icon);
+    if (auto icon = ExplorerIcon(image)) {
+        button.Icon(icon);
+    } else {
+        muxc::FontIcon fallback;
+        fallback.FontFamily(mux::Media::FontFamily(L"Segoe Fluent Icons"));
+        fallback.Glyph(glyph);
+        button.Icon(fallback);
+    }
     return button;
+}
+
+// Where our entries go. The menu's text is localized, so Explorer's own entries are told apart by their
+// shortcuts: Alt+Enter is Properties and Shift+F10 is "Show more options".
+uint32_t MenuInsertIndex(winrt::Windows::Foundation::Collections::IObservableVector<muxc::ICommandBarElement> const& commands) {
+    using winrt::Windows::System::VirtualKey;
+    MenuPosition position = g_menuPosition;
+    if (position == MenuPosition::Top) {
+        return 0;
+    }
+    uint32_t end = commands.Size();
+    for (uint32_t i = 0; i < commands.Size(); i++) {
+        auto button = commands.GetAt(i).try_as<muxc::AppBarButton>();
+        if (!button) {
+            continue;
+        }
+        bool properties = false;
+        for (auto accelerator : button.KeyboardAccelerators()) {
+            if (accelerator.Key() == VirtualKey::F10) {
+                end = i;
+            }
+            properties = properties || accelerator.Key() == VirtualKey::Enter;
+        }
+        std::wstring hint{button.KeyboardAcceleratorTextOverride()};
+        properties = properties || (hint.find(L"Alt") != std::wstring::npos && hint.find(L"Enter") != std::wstring::npos);
+        if (properties && position == MenuPosition::AboveProperties) {
+            return i;
+        }
+    }
+    // Below Properties (also when Properties was not found): before the separator above "Show more options".
+    if (end > 0 && end <= commands.Size() && commands.GetAt(end - 1).try_as<muxc::AppBarSeparator>()) {
+        end--;
+    }
+    return end;
 }
 
 void OnMenuOpening(void* key, Inspectable const& sender) {
@@ -1154,6 +1293,7 @@ void OnMenuOpening(void* key, Inspectable const& sender) {
                 // After the menu has closed.
                 auto queue = mud::DispatcherQueue::GetForCurrentThread();
                 queue.TryEnqueue([sel, group]() {
+                    RunningCommand running;
                     if (g_unloading) {
                         return;
                     }
@@ -1174,35 +1314,20 @@ void OnMenuOpening(void* key, Inspectable const& sender) {
 
     std::vector<muxc::AppBarButton> buttons;
     {
-        auto button = MakeButton(CreateLabel().c_str(), L"\uE8F4", kTagGroup);
+        auto button = MakeButton(CreateLabel().c_str(), L"newfolder", L"\uE8F4", kTagGroup);
         auto revoker = button.Click(winrt::auto_revoke, run(true));
         hooked->clicks.push_back(std::make_shared<decltype(revoker)>(std::move(revoker)));
         buttons.push_back(button);
     }
     if (sel->anyDirectory) {
-        auto button = MakeButton(UnpackLabel().c_str(), L"\uED25", kTagUngroup);
+        auto button = MakeButton(UnpackLabel().c_str(), L"windows.compressedfile.extract", L"\uED25", kTagUngroup);
         auto revoker = button.Click(winrt::auto_revoke, run(false));
         hooked->clicks.push_back(std::make_shared<decltype(revoker)>(std::move(revoker)));
         buttons.push_back(button);
     }
 
-    // Before the separator that sits above "Show more options" (the entry with F10), else at the end.
     auto secondary = bar.SecondaryCommands();
-    uint32_t at = secondary.Size();
-    for (uint32_t i = 0; i < secondary.Size(); i++) {
-        auto other = secondary.GetAt(i).try_as<muxc::AppBarButton>();
-        if (!other) {
-            continue;
-        }
-        for (auto accelerator : other.KeyboardAccelerators()) {
-            if (accelerator.Key() == winrt::Windows::System::VirtualKey::F10) {
-                at = i;
-            }
-        }
-    }
-    if (at > 0 && at <= secondary.Size() && secondary.GetAt(at - 1).try_as<muxc::AppBarSeparator>()) {
-        at--;
-    }
+    uint32_t at = MenuInsertIndex(secondary);
     for (auto const& button : buttons) {
         secondary.InsertAt(at++, button);
     }
@@ -1256,7 +1381,7 @@ void CleanupThisThread() {
         } catch (...) {
         }
     }
-    t_hooked.clear();
+    std::vector<HookedFlyout>().swap(t_hooked);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1279,7 +1404,7 @@ bool ShortcutMatches(Shortcut const& sc, WPARAM key) {
 }
 
 bool HandleShortcut(LPMSG msg) {
-    if (g_unloading || !msg || msg->message != WM_KEYDOWN) {
+    if (g_unloading || !msg || (msg->message != WM_KEYDOWN && msg->message != WM_SYSKEYDOWN)) {
         return false;
     }
     Shortcut create, unpack;
@@ -1306,6 +1431,7 @@ bool HandleShortcut(LPMSG msg) {
         return false;
     }
     auto action = [sel, ungroup]() {
+        RunningCommand running;
         if (g_unloading) {
             return;
         }
@@ -1345,7 +1471,6 @@ int WINAPI TranslateAcceleratorW_Hook(HWND hwnd, HACCEL accel, LPMSG msg) {
 // Installing the hook
 // ---------------------------------------------------------------------------------------------
 
-bool g_hooked = false;
 std::atomic<bool> g_extensionsHooked{false};
 
 void HookExtensions(HMODULE module) {
@@ -1355,8 +1480,8 @@ void HookExtensions(HMODULE module) {
          AppendMenuItem_Hook,
          false},
     };
-    g_hooked = WindhawkUtils::HookSymbols(module, fileExplorerExtensionsDllHooks, ARRAYSIZE(fileExplorerExtensionsDllHooks));
-    Wh_Log(L"HookSymbols returned %d, AppendMenuItem=%p", g_hooked ? 1 : 0, (void*)AppendMenuItem_Original);
+    bool hooked = WindhawkUtils::HookSymbols(module, fileExplorerExtensionsDllHooks, ARRAYSIZE(fileExplorerExtensionsDllHooks));
+    Wh_Log(L"HookSymbols returned %d, AppendMenuItem=%p", hooked ? 1 : 0, (void*)AppendMenuItem_Original);
 }
 
 using LoadLibraryExW_t = HMODULE(WINAPI*)(LPCWSTR, HANDLE, DWORD);
@@ -1405,30 +1530,38 @@ void Wh_ModBeforeUninit() {
     std::vector<ThreadEntry> threads;
     {
         std::lock_guard<std::mutex> lock(g_threadsMutex);
-        threads = g_threads;
+        threads.swap(g_threads);
     }
-    for (auto const& entry : threads) {
-        auto done = std::make_shared<std::atomic<bool>>(false);
+    for (auto& entry : threads) {
+        HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         bool queued = false;
         try {
-            queued = entry.queue.TryEnqueue([done]() {
+            queued = done && entry.queue.TryEnqueue([done]() {
                 CleanupThisThread();
-                *done = true;
+                SetEvent(done);
             });
         } catch (...) {
         }
-        if (!queued) {
-            continue;
+        if (queued) {
+            // No timeout: the cleanup must have run before the code is unloaded. A thread that has exited can't run it.
+            HANDLE handles[] = {done, entry.thread};
+            WaitForMultipleObjects(entry.thread ? 2 : 1, handles, FALSE, INFINITE);
         }
-        ULONGLONG began = GetTickCount64();
-        while (!*done && GetTickCount64() - began < 2000) {
-            Sleep(10);
+        if (done) {
+            CloseHandle(done);
+        }
+        if (entry.thread) {
+            CloseHandle(entry.thread);
         }
     }
     std::lock_guard<std::mutex> lock(g_threadsMutex);
-    g_threads.clear();
+    std::vector<ThreadEntry>().swap(g_threads);
 }
 
 void Wh_ModUninit() {
+    // A command that is still on a window's stack (a prompt or a progress dialog is open) has to finish first.
+    while (g_runningCommands > 0) {
+        Sleep(50);
+    }
     Wh_Log(L"folder-unfolder end");
 }
