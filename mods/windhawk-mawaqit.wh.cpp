@@ -2,7 +2,7 @@
 // @id              windhawk-mawaqit
 // @name            Mawaqit Prayer Clock
 // @description     Mawaqit prayer clock with live countdown, multi-monitor taskbar support, prayer schedule popup, and customizable themes.
-// @version         0.9.1
+// @version         0.9.2
 // @author          HHeitlager
 // @github          https://github.com/hheitlager
 // @include         explorer.exe
@@ -127,12 +127,12 @@ This is an unofficial community project and is not affiliated with or endorsed b
     $description: 'Choose where the clock appears on the taskbar. Dynamic center moves aside for applications and hides when there is no room. (Default:
       Before system tray)'
     $options:
-    - before-tray: Before system tray
-    - after-tray: After tray icons
     - before-start: Before Windows start
     - before-icons: Before taskbar icons
     - after-icons: After taskbar icons
     - center: Dynamic center (experimental)
+    - before-tray: Before system tray
+    - after-tray: After tray icons
   - DisplayLanguage: system
     $name: Display language
     $description: 'Language for the custom settings and prayer interface. (Default: Follow Windows)'
@@ -8334,14 +8334,15 @@ static bool FindApplicationRepeater(FrameworkElement const &root, Panel &parent,
 
 // Newer taskbars wrap the icon grid in a scroll viewer and place the
 // tray inside the repeater. Use that grid for both insertion and geometry.
-static Grid ResolveTaskbarOverlayGrid(FrameworkElement const &root)
+static Grid ResolveTaskbarOverlayGrid(FrameworkElement const &root, bool allowSeparateTray = false)
 {
     Panel iconsParent{nullptr};
     FrameworkElement repeater{nullptr};
     if (FindApplicationRepeater(root, iconsParent, repeater))
     {
         if (auto grid = iconsParent.try_as<Grid>();
-            grid && grid.Name() == L"RootGrid" && FindNamed(grid, L"SystemTrayFrameGrid"))
+            grid && grid.Name() == L"RootGrid" &&
+            (allowSeparateTray || FindNamed(grid, L"SystemTrayFrameGrid")))
             return grid;
     }
     // Preserve the original overlay host on layouts with a separate tray.
@@ -8548,10 +8549,11 @@ static void FindBeforeIconsTargets(FrameworkElement const &node, Grid const &gri
 
 // Used by after-icons and dynamic-center as the empty-app fallback. Before-icons
 // uses the persistent launch-button reservation below instead.
-static void PlacePillAfterLaunchGroup(Grid const &grid, Grid const &pill, double launchRight)
+static void PlacePillAfterLaunchGroup(Grid const &grid, Grid const &pill, double launchRight,
+                                     FrameworkElement const &separateTray = nullptr)
 {
     double width = pill.ActualWidth() > 0 ? pill.ActualWidth() : pill.Width();
-    auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    auto tray = separateTray ? separateTray : FindNamed(grid, L"SystemTrayFrameGrid");
     if (!tray || !std::isfinite(width) || width <= 0)
     {
         pill.Visibility(Visibility::Collapsed);
@@ -8730,9 +8732,9 @@ static double FindFirstFreeOverlayLeft(double start, double width,
 
 static void UpdatePersistentBeforeIconsPlacement(Grid const &grid, Grid const &pill,
                                                   ButtonMarginReservation &reservation, HWND taskbar,
-                                                  wchar_t const *label)
+                                                  wchar_t const *label, FrameworkElement const &separateTray = nullptr)
 {
-    auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    auto tray = separateTray ? separateTray : FindNamed(grid, L"SystemTrayFrameGrid");
     FrameworkElement first{nullptr};
     FrameworkElement lastLaunchButton{nullptr};
     double firstLeft = grid.ActualWidth();
@@ -8800,7 +8802,7 @@ static void UpdatePersistentBeforeIconsPlacement(Grid const &grid, Grid const &p
     launchRight = 0.0;
     launchCount = 0;
     FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
-    tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    tray = separateTray ? separateTray : FindNamed(grid, L"SystemTrayFrameGrid");
     if (!tray || !lastLaunchButton || lastLaunchButton != reservation.target.get() || launchCount == 0)
     {
         pill.Visibility(Visibility::Collapsed);
@@ -9095,6 +9097,7 @@ struct SecondaryClockInstance
     HWND taskbar = nullptr;
     std::wstring monitor;
     winrt::weak_ref<Panel> parent;
+    winrt::weak_ref<FrameworkElement> tray;
     winrt::weak_ref<Grid> pill;
     winrt::weak_ref<TextBlock> prayer;
     winrt::weak_ref<Viewbox> prayerIcon;
@@ -9675,7 +9678,7 @@ static void UpdateSecondaryBeforePosition(SecondaryClockInstance &instance)
         try
         {
             UpdatePersistentBeforeIconsPlacement(grid, pill, instance.beforeReservation, instance.taskbar,
-                                                 instance.monitor.c_str());
+                                                 instance.monitor.c_str(), instance.tray.get());
         }
         catch (...)
         {
@@ -9869,11 +9872,7 @@ static void EnsureSecondaryClocksOnUiThread()
         auto root = xamlRoot ? xamlRoot.Content().try_as<FrameworkElement>() : nullptr;
         auto trayElement = root ? FindNamed(root, L"SystemTrayFrameGrid") : nullptr;
         auto parent = trayElement ? trayElement.try_as<Panel>() : nullptr;
-        auto kind = parent ? slot::Classify(parent) : slot::Kind::Unsupported;
-        if (!parent || kind == slot::Kind::Unsupported)
-        {
-            continue;
-        }
+        // An overlay does not need a tray panel that supports slot leases.
         // Both before positions reserve on their selected native button.
         // Use the full-width root for the overlay; do not lease a Grid column.
         bool overlay = g_position == L"center" || g_position == L"after-icons" || g_position == L"before-start" ||
@@ -9881,19 +9880,19 @@ static void EnsureSecondaryClocksOnUiThread()
         int index = -1;
         if (overlay)
         {
-            auto rootGrid = ResolveTaskbarOverlayGrid(root);
+            auto rootGrid = ResolveTaskbarOverlayGrid(root, true);
             RECT bar{};
             double expectedWidth = 0;
             if (GetWindowRect(record.hwnd, &bar))
                 expectedWidth = (bar.right - bar.left) * 96.0 / std::max(96u, GetDpiForWindow(record.hwnd));
-            if (!rootGrid || expectedWidth <= 0 || rootGrid.ActualWidth() < expectedWidth * 0.75)
+            if (!trayElement || !rootGrid || expectedWidth <= 0 || rootGrid.ActualWidth() < expectedWidth * 0.75)
             {
                 Wh_Log(L"[Mawaqit][Monitor] Overlay awaiting full-width secondary root: %s", record.device.c_str());
                 continue;
             }
             parent = rootGrid;
         }
-        else if (!ResolveTraySlot(parent, index))
+        else if (!parent || slot::Classify(parent) == slot::Kind::Unsupported || !ResolveTraySlot(parent, index))
             continue;
         Wh_Log(L"[Mawaqit][Monitor] Secondary position: monitor=%s requested=%s mode=%s slot=%d", record.device.c_str(),
                g_position.c_str(), overlay ? L"overlay" : L"lease", index);
@@ -10080,6 +10079,7 @@ static void EnsureSecondaryClocksOnUiThread()
         });
         instance.settingsTapRegistered = true;
             instance.parent = parent;
+            instance.tray = trayElement;
             instance.prayer = prayer;
             instance.prayerIcon = prayerIcon;
             instance.renderedPrayerIcon = g_label;
@@ -10246,33 +10246,23 @@ static void UpdateSecondaryClocksOnUiThread()
                 double width = pill.ActualWidth() > 0 ? pill.ActualWidth() : pill.Width();
                 double centered = (grid.ActualWidth() - width) / 2.0;
                 double desired = centered;
-                auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
-                double trayLeft = grid.ActualWidth();
-                if (tray)
-                    trayLeft = tray.TransformToVisual(grid).TransformPoint({0, 0}).X;
+                auto tray = instance.tray.get();
+                if (!tray)
+                {
+                    pill.Visibility(Visibility::Collapsed);
+                    continue;
+                }
+                const double trayLeft = tray.TransformToVisual(grid).TransformPoint({0, 0}).X;
                 Panel iconsParent{nullptr};
                 FrameworkElement repeater{nullptr};
                 double appRight = 0;
-                bool measured = false;
+                unsigned measured = 0;
                 if (FindApplicationRepeater(grid, iconsParent, repeater) && repeater)
                 {
                     appRight = repeater.TransformToVisual(grid).TransformPoint({0, 0}).X;
-                    int count = VisualTreeHelper::GetChildrenCount(repeater);
-                    for (int i = 0; i < count; ++i)
-                    {
-                        auto child = VisualTreeHelper::GetChild(repeater, i).try_as<FrameworkElement>();
-                        if (!child || child.Visibility() != Visibility::Visible || child.ActualWidth() <= 0 ||
-                            child.ActualWidth() > 400)
-                            continue;
-                        auto p = child.TransformToVisual(grid).TransformPoint({0, 0});
-                        if (std::isfinite(p.X) && p.X >= 0 && p.X + child.ActualWidth() <= grid.ActualWidth() + 1)
-                        {
-                            appRight = std::max(appRight, p.X + child.ActualWidth());
-                            measured = true;
-                        }
-                    }
+                    MeasureTaskbarButtonBounds(repeater, grid, appRight, measured);
                 }
-                if (!measured && g_position == L"after-icons")
+                if (!measured)
                 {
                     FrameworkElement first{nullptr};
                     double firstLeft = grid.ActualWidth();
@@ -10280,11 +10270,18 @@ static void UpdateSecondaryClocksOnUiThread()
                     unsigned launches = 0;
                     FrameworkElement lastLaunchButton{nullptr};
                     FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launches);
-                    if (launches > 0)
-                        PlacePillAfterLaunchGroup(grid, pill, launchRight);
-                    else
+                    if (launches == 0)
+                    {
                         pill.Visibility(Visibility::Collapsed);
-                    continue;
+                        continue;
+                    }
+                    if (g_position == L"after-icons")
+                    {
+                        PlacePillAfterLaunchGroup(grid, pill, launchRight, tray);
+                        continue;
+                    }
+                    appRight = launchRight;
+                    measured = 1;
                 }
                 desired = g_position == L"after-icons" ? appRight + 5.0 : std::max(centered, appRight + 5.0);
                 bool room = measured && desired + width + 5.0 <= trayLeft;
@@ -11379,7 +11376,7 @@ static const std::vector<Page> pages = {
     {L"Quick setup", {
         {L"General.Mosque",L"Mawaqit mosque identifier or URL",L"al-haram-makkah-saudi-arabia",0,{}},
         {L"General.Theme",L"Theme",L"system",0,{{L"system",L"Windows / System"},{L"monochrome",L"Monochrome"},{L"traditional",L"Traditional Islamic"},{L"catppuccin",L"Catppuccin Mocha"},{L"catppuccin-latte",L"Catppuccin Latte"},{L"emberveil",L"Emberveil"},{L"emberveil-midnight",L"Emberveil Midnight"},{L"emberveil-daybreak",L"Emberveil Daybreak"},{L"emerald-mosque",L"Emerald Mosque"},{L"dracula",L"Dracula"},{L"dracula-light",L"Dracula Light"},{L"nord",L"Nord"},{L"nord-light",L"Nord Light"},{L"gruvbox",L"Gruvbox Dark"},{L"gruvbox-light",L"Gruvbox Light"},{L"tokyo-night",L"Tokyo Night"},{L"tokyo-night-day",L"Tokyo Night Day"},{L"solarized-dark",L"Solarized Dark"},{L"solarized-light",L"Solarized Light"},{L"rose-pine",L"Rosé Pine"},{L"everforest",L"Everforest"},{L"synthwave-84",L"SynthWave '84"},{L"flexoki",L"Flexoki"},{L"kanagawa",L"Kanagawa"},{L"ayu",L"Ayu"},{L"one-dark",L"One Dark"},{L"custom",L"Custom"}}},
-        {L"General.Position",L"Taskbar position",L"before-tray",0,{{L"before-tray",L"Before system tray"},{L"after-tray",L"After tray icons"},{L"before-start",L"Before Windows start"},{L"before-icons",L"Before taskbar icons"},{L"after-icons",L"After taskbar icons"},{L"center",L"Dynamic center (experimental)"}}},
+        {L"General.Position",L"Taskbar position",L"before-tray",0,{{L"before-start",L"Before Windows start"},{L"before-icons",L"Before taskbar icons"},{L"after-icons",L"After taskbar icons"},{L"center",L"Dynamic center (experimental)"},{L"before-tray",L"Before system tray"},{L"after-tray",L"After tray icons"}}},
         {L"TaskbarPill.Monitors.ShowPrimaryMonitor",L"Show clock on primary monitor",L"1",1,{}},
         {L"TaskbarPill.Monitors.ShowSecondaryMonitors",L"Show clock on secondary monitors",L"0",1,{}},
     }},
@@ -11757,7 +11754,7 @@ static constexpr UINT saveDraftCompleted = WM_APP + 48;
 static bool s_light{};
 static constexpr bool s_micaOn = false;
 
-// EMBERVEIL_SETTINGS_UI_BEGIN brush_card 
+// EMBERVEIL_SETTINGS_UI_BEGIN brush_card
 static wuxm::SolidColorBrush Brush(uint8_t a,uint8_t r,uint8_t g,uint8_t b)
 {
     return wuxm::SolidColorBrush(winrt::Windows::UI::Color{a,r,g,b});
@@ -11782,7 +11779,7 @@ static std::wstring EmberveilTranslateLabel(std::wstring_view value){
     return localization::Text(value);
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN text 
+// EMBERVEIL_SETTINGS_UI_BEGIN text
 static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 {
     wuxc::TextBlock t;
@@ -11797,7 +11794,7 @@ static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
 }
 // EMBERVEIL_SETTINGS_UI_END text
 
-// EMBERVEIL_SETTINGS_UI_BEGIN clipboard 
+// EMBERVEIL_SETTINGS_UI_BEGIN clipboard
 static std::wstring Quote(const std::wstring& s)
 {
     std::wstring out=L"\"";
@@ -12266,7 +12263,7 @@ static void JoinSettingsSave()
 }
 
 namespace wma = wuxm::Animation;
-// EMBERVEIL_SETTINGS_UI_BEGIN motion 
+// EMBERVEIL_SETTINGS_UI_BEGIN motion
 static bool MotionOn()
 {
     BOOL enabled=TRUE;
@@ -12350,7 +12347,7 @@ static wma::TransitionCollection EntranceTransitions(double fromY) {
 }
 // EMBERVEIL_SETTINGS_UI_END motion
 
-// EMBERVEIL_SETTINGS_UI_BEGIN controls 
+// EMBERVEIL_SETTINGS_UI_BEGIN controls
 // Host-independent templates for ordinary controls. These use the same
 // Windows.UI.Xaml controls, but no host-provided default control template.
 static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
@@ -12663,7 +12660,7 @@ static wux::UIElement EmberveilDropdownPreview(const std::vector<std::wstring>& 
     return nullptr;
 }
 
-// EMBERVEIL_SETTINGS_UI_BEGIN dropdown 
+// EMBERVEIL_SETTINGS_UI_BEGIN dropdown
 struct DropdownState {
     std::vector<std::wstring> labels, themes, iconStyles;
     int sel = 0;
@@ -12847,7 +12844,7 @@ static bool CopyDiagnostics()
 #ifdef WH_MOD_VERSION
     std::wstring text = L"Mawaqit: " + std::wstring(WH_MOD_VERSION) + L"\r\n";
 #else
-    std::wstring text = L"Mawaqit: 0.9.1\r\n";
+    std::wstring text = L"Mawaqit: 0.9.2\r\n";
 #endif
     OSVERSIONINFOW version{};
     version.dwOSVersionInfoSize = sizeof(version);
@@ -12953,7 +12950,7 @@ static PCWSTR SettingHelp(std::wstring_view key)
 }
 
 // Product adapter selects content and callbacks, not control appearance.
-// EMBERVEIL_SETTINGS_UI_BEGIN settings_view 
+// EMBERVEIL_SETTINGS_UI_BEGIN settings_view
 struct SettingsView {
 
     // Presentation state only; drafts and saved values are never discarded
@@ -14112,7 +14109,7 @@ static thread_local HWND settingsIsland{};
 static thread_local wuxc::Grid* settingsRoot{};
 static thread_local SettingsView* settingsView{};
 
-// EMBERVEIL_SETTINGS_UI_BEGIN resize 
+// EMBERVEIL_SETTINGS_UI_BEGIN resize
 static void ResizeSettingsIsland(HWND host)
 {
     if(!settingsIsland||IsIconic(host))return;
@@ -14222,7 +14219,7 @@ static DWORD WINAPI SettingsThread(void*)
     bool initialized=false, registered=false;
     const auto instance=GetModuleHandleW(nullptr);
     constexpr PCWSTR name=L"Windhawk.Mawaqit.XamlSettings";
-// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup 
+// EMBERVEIL_SETTINGS_UI_BEGIN host_thread_setup
     MSG msg{};
     PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -14257,7 +14254,7 @@ static DWORD WINAPI SettingsThread(void*)
             SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
                          mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
 
-// EMBERVEIL_SETTINGS_UI_BEGIN host_theme 
+// EMBERVEIL_SETTINGS_UI_BEGIN host_theme
             DWORD light=1,bytes=sizeof(light);
             RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                          L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
@@ -14278,7 +14275,7 @@ static DWORD WINAPI SettingsThread(void*)
             wuxc::Grid root{nullptr};
             wuxh::DesktopWindowXamlSource source;
             try {
-// EMBERVEIL_SETTINGS_UI_BEGIN host_attach 
+// EMBERVEIL_SETTINGS_UI_BEGIN host_attach
                 auto native=source.as<IDesktopWindowXamlSourceNative>();
                 winrt::check_hresult(native->AttachToWindow(host));
                 HWND island{};
@@ -14299,7 +14296,7 @@ static DWORD WINAPI SettingsThread(void*)
                     SetLiveVisible(true);
                     ShowWindow(host,SW_SHOW);
                     SetForegroundWindow(host);
-// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop 
+// EMBERVEIL_SETTINGS_UI_BEGIN host_message_loop
                     auto native2=source.try_as<IDesktopWindowXamlSourceNative2>();
                     while(GetMessageW(&msg,nullptr,0,0)>0){
                         BOOL handled=FALSE;
