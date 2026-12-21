@@ -65,7 +65,7 @@ Minimalist borderless frosted bar matching the Figma Uniform 50 Blur spec (`#000
 ## Key Features
 - **DirectWrite Smooth Typography** - Crisp grayscale anti-aliased rendering (defaults to **Google Sans**, with graceful fallback to Segoe UI Variable / Segoe UI).
 - **Custom with your Favorite Font** - Enter any installed Windows font family name in Mod Settings.
-- **Realtime App, Steam & Web Search** - Instant search across installed Start Menu apps, Steam libraries, Windows commands, web addresses, and default-browser web search.
+- **Realtime App, Steam & Web Search** - Instant background-indexed search across installed Start Menu apps, Desktop shortcuts, Steam libraries, Windows commands, custom domains/subdomains without `https://`, and an explicit `Search web for "..."` row (opens Google Search at `google.com` in your default browser; disabled when running elevated from Task Manager). Includes native Windows offline detection (`Sorry, You're offline now.`).
 - **Rounded Window (`10% - 50%`)** - Custom border radius applied cleanly to the entire Run dialog window (minimum `10%`, never `0`).
 - **Responsive Pill Window (`WIDTHxHEIGHT`)** - Customize width and height cleanly; icons, buttons, and typography auto-scale responsively.
 - **9-Grid Position Presets & Remember Dragged Position** - Place MPRD across a full 9-point screen grid (including Bottom Center right above the Start menu and Bottom Left classic) and optionally remember your last dragged position per Windows user.
@@ -118,7 +118,7 @@ autocomplete instan, mode Admin 1-klik, 9 preset posisi layar, dan animasi polis
 ## Fitur Utama
 - **Teks Mulus DirectWrite** - Bebas piksel/pecah dengan default font **Google Sans** (otomatis fallback ke Segoe UI Variable / Segoe UI jika belum terinstall).
 - **Custom with your Favorite Font** - Ganti ke font favorit yang terinstall di PC kamu.
-- **Pencarian Aplikasi, Steam & Web Realtime** - Cari aplikasi Start Menu, game Steam di semua drive, alamat web/subdomain custom tanpa `https://`, dan pencarian internet langsung ke browser default dengan deteksi offline bawaan Windows (`Sorry, You're offline now.`).
+- **Pencarian Aplikasi, Steam & Web Realtime** - Pencarian indeks background lintas aplikasi Start Menu, game Steam di semua drive, alamat web/subdomain custom tanpa `https://`, dan baris eksplisit `Search web for "..."` (membuka Google Search di browser default; nonaktif saat elevated dari Task Manager) dengan deteksi offline bawaan Windows (`Sorry, You're offline now.`).
 - **9-Grid Posisi Layar & Remember Dragged Position** - Pilih 9 titik posisi (termasuk *Bottom Center* di atas Start Menu) dan opsi simpan posisi hasil drag per akun Windows.
 - **Dukungan Task Manager "Run new task"** - Berjalan mulus di `explorer.exe` maupun `taskmgr.exe`.
 - **Rounded Window (`10% - 50%`) & Pill Window (px) Responsif** - Custom radius sudut dan ukuran lebar x tinggi secara responsif.
@@ -520,6 +520,31 @@ bool IsLikelyWebAddress(const std::wstring& raw) {
     return true;
 }
 
+bool IsLocalOrLanWebAddress(const std::wstring& raw) {
+    std::wstring low = ToLowerW(TrimW(raw));
+    if (low.rfind(L"http://", 0) == 0) low = low.substr(7);
+    else if (low.rfind(L"https://", 0) == 0) low = low.substr(8);
+    size_t slash = low.find_first_of(L"/?#:");
+    std::wstring host = (slash == std::wstring::npos) ? low : low.substr(0, slash);
+    return host == L"localhost" ||
+           host.rfind(L"127.", 0) == 0 ||
+           host.rfind(L"192.168.", 0) == 0 ||
+           host.rfind(L"10.", 0) == 0;
+}
+
+bool IsProcessElevated() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    TOKEN_ELEVATION elev = {};
+    DWORD cb = 0;
+    bool elevated = false;
+    if (GetTokenInformation(token, TokenElevation, &elev, sizeof(elev), &cb)) {
+        elevated = (elev.TokenIsElevated != 0);
+    }
+    CloseHandle(token);
+    return elevated;
+}
+
 bool IsInternetConnected() {
     INetworkListManager* nlm = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_NetworkListManager, nullptr, CLSCTX_ALL,
@@ -794,26 +819,35 @@ void ScanSteamGames(std::vector<InstalledAppEntry>& out,
     }
 }
 
-std::vector<InstalledAppEntry> ScanInstalledApps() {
+std::mutex g_appCacheMutex;
+std::vector<InstalledAppEntry> g_cachedApps;
+ULONGLONG g_cachedAppsTick = 0;
+constexpr ULONGLONG kAppCacheTtlMs = 60000;
+
+std::vector<InstalledAppEntry> ScanInstalledApps(const std::atomic<bool>* cancelFlag = nullptr) {
     std::vector<InstalledAppEntry> apps;
     std::vector<std::wstring> seenNames;
     wchar_t pathBuf[MAX_PATH] = {};
 
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+    auto isCancelled = [&]() {
+        return g_modUnloading.load() || (cancelFlag && cancelFlag->load());
+    };
+
+    if (!isCancelled() && SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
         ScanStartMenuDir(pathBuf, 0, apps, seenNames);
     }
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+    if (!isCancelled() && SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
         ScanStartMenuDir(pathBuf, 0, apps, seenNames);
     }
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+    if (!isCancelled() && SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
         ScanStartMenuDir(pathBuf, 4, apps, seenNames);
     }
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+    if (!isCancelled() && SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
         ScanStartMenuDir(pathBuf, 4, apps, seenNames);
     }
-    ScanSteamGames(apps, seenNames);
-    ScanAppPathsKey(HKEY_CURRENT_USER, apps, seenNames);
-    ScanAppPathsKey(HKEY_LOCAL_MACHINE, apps, seenNames);
+    if (!isCancelled()) ScanSteamGames(apps, seenNames);
+    if (!isCancelled()) ScanAppPathsKey(HKEY_CURRENT_USER, apps, seenNames);
+    if (!isCancelled()) ScanAppPathsKey(HKEY_LOCAL_MACHINE, apps, seenNames);
     return apps;
 }
 
@@ -1128,10 +1162,30 @@ void SaveDraggedPosition(DialogPosition currentPreset, int x, int y) {
     Wh_SetIntValue((L"PosSaved_" + sid).c_str(), 1);
 }
 
+std::wstring ResolveBuiltInExeAlias(const std::wstring& target) {
+    std::wstring low = ToLowerW(target);
+    if (low == L"control") return L"control.exe";
+    if (low == L"calculator" || low == L"calc") return L"calc.exe";
+    if (low == L"taskmgr") return L"taskmgr.exe";
+    if (low == L"explorer") return L"explorer.exe";
+    if (low == L"notepad") return L"notepad.exe";
+    if (low == L"cmd") return L"cmd.exe";
+    if (low == L"powershell") return L"powershell.exe";
+    if (low == L"regedit") return L"regedit.exe";
+    if (low == L"msconfig") return L"msconfig.exe";
+    if (low == L"mstsc") return L"mstsc.exe";
+    if (low == L"winver") return L"winver.exe";
+    if (low == L"mspaint") return L"mspaint.exe";
+    if (low == L"snippingtool") return L"SnippingTool.exe";
+    if (low == L"wt") return L"wt.exe";
+    return target;
+}
+
 // Command Execution
 bool ExecuteRunCommand(const std::wstring& rawInput,
                        const std::wstring& workingDir,
                        bool runAsAdmin,
+                       bool processElevated,
                        std::wstring& outError) {
     std::wstring trimmed = TrimW(rawInput);
     if (trimmed.empty()) {
@@ -1139,8 +1193,12 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
         return false;
     }
 
-    // Explicit web search action
+    // Explicit web search action (never auto-triggered on failed commands; disabled when elevated)
     if (trimmed.rfind(L"websearch:", 0) == 0) {
+        if (processElevated) {
+            outError = L"Web search disabled while elevated";
+            return false;
+        }
         std::wstring q = TrimW(trimmed.substr(10));
         if (q.empty()) {
             outError = L"Enter a search query";
@@ -1169,8 +1227,13 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
     std::wstring expanded = (expLen > 0 && expLen < 2048) ? expandedBuf : trimmed;
 
     // Direct web address (e.g. gmail.com, dc.serojalabs.sbs, https://...)
-    if (GetFileAttributesW(expanded.c_str()) == INVALID_FILE_ATTRIBUTES && IsLikelyWebAddress(expanded)) {
-        if (!IsInternetConnected()) {
+    bool isNetworkPath = PathIsNetworkPathW(expanded.c_str()) != FALSE;
+    if (!isNetworkPath && GetFileAttributesW(expanded.c_str()) == INVALID_FILE_ATTRIBUTES && IsLikelyWebAddress(expanded)) {
+        if (processElevated) {
+            outError = L"Web links disabled while elevated";
+            return false;
+        }
+        if (!IsLocalOrLanWebAddress(expanded) && !IsInternetConnected()) {
             outError = L"Sorry, You're offline now.";
             return false;
         }
@@ -1207,11 +1270,11 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
             file = expanded.substr(1);
         }
     } else {
-        DWORD attrs = GetFileAttributesW(expanded.c_str());
+        DWORD attrs = isNetworkPath ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(expanded.c_str());
         bool isUri = expanded.find(L"://") != std::wstring::npos ||
                      expanded.rfind(L"ms-settings:", 0) == 0 ||
                      expanded.rfind(L"shell:", 0) == 0;
-        if (attrs != INVALID_FILE_ATTRIBUTES || isUri) {
+        if (attrs != INVALID_FILE_ATTRIBUTES || isUri || isNetworkPath) {
             file = expanded;
         } else {
             size_t spacePos = expanded.find(L' ');
@@ -1228,7 +1291,7 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_DOENVSUBST | SEE_MASK_UNICODE | SEE_MASK_NOASYNC;
     sei.hwnd = nullptr;
-    sei.lpVerb = runAsAdmin ? L"runas" : nullptr;
+    sei.lpVerb = (runAsAdmin && !processElevated) ? L"runas" : nullptr;
     sei.lpFile = file.c_str();
     sei.lpParameters = params.empty() ? nullptr : params.c_str();
     sei.lpDirectory = workingDir.empty() ? nullptr : workingDir.c_str();
@@ -1250,27 +1313,6 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
         sei.lpParameters = nullptr;
         if (ShellExecuteExW(&sei)) {
             SaveToModHistory(trimmed);
-            return true;
-        }
-    }
-
-    // Fallback to default browser web search for non-path queries
-    bool looksLikeLocalPath = (expanded.size() >= 2 && expanded[1] == L':') ||
-                              expanded.rfind(L"\\\\", 0) == 0 ||
-                              expanded.rfind(L"%", 0) == 0;
-    if (!looksLikeLocalPath && !runAsAdmin) {
-        if (!IsInternetConnected()) {
-            outError = L"Sorry, You're offline now.";
-            return false;
-        }
-        std::wstring searchUrl = L"https://www.google.com/search?q=" + UrlEncodeW(trimmed);
-        SHELLEXECUTEINFOW webSei = {};
-        webSei.cbSize = sizeof(webSei);
-        webSei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_UNICODE | SEE_MASK_NOASYNC;
-        webSei.lpVerb = L"open";
-        webSei.lpFile = searchUrl.c_str();
-        webSei.nShow = SW_SHOWNORMAL;
-        if (ShellExecuteExW(&webSei)) {
             return true;
         }
     }
@@ -1302,6 +1344,11 @@ bool CanOpenFileLocation(const std::wstring& rawCmd) {
         target = (q != std::wstring::npos) ? target.substr(1, q - 1) : target.substr(1);
     }
 
+    // Never probe UNC/network paths synchronously to avoid SMB timeouts while typing
+    if (PathIsNetworkPathW(target.c_str())) {
+        return false;
+    }
+
     // Direct existing file or directory path (including .lnk shortcuts)
     if (GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
         return true;
@@ -1312,21 +1359,7 @@ bool CanOpenFileLocation(const std::wstring& rawCmd) {
         return false;
     }
 
-    std::wstring low = ToLowerW(target);
-    if (low == L"control") target = L"control.exe";
-    else if (low == L"calculator" || low == L"calc") target = L"calc.exe";
-    else if (low == L"taskmgr") target = L"taskmgr.exe";
-    else if (low == L"explorer") target = L"explorer.exe";
-    else if (low == L"notepad") target = L"notepad.exe";
-    else if (low == L"cmd") target = L"cmd.exe";
-    else if (low == L"powershell") target = L"powershell.exe";
-    else if (low == L"regedit") target = L"regedit.exe";
-    else if (low == L"msconfig") target = L"msconfig.exe";
-    else if (low == L"mstsc") target = L"mstsc.exe";
-    else if (low == L"winver") target = L"winver.exe";
-    else if (low == L"mspaint") target = L"mspaint.exe";
-    else if (low == L"snippingtool") target = L"SnippingTool.exe";
-    else if (low == L"wt") target = L"wt.exe";
+    target = ResolveBuiltInExeAlias(target);
 
     wchar_t resolved[MAX_PATH] = {};
     DWORD found = SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, resolved, nullptr);
@@ -1349,7 +1382,7 @@ bool OpenCommandFileLocation(const std::wstring& rawCmd) {
         size_t q = expanded.find(L'"', 1);
         target = (q != std::wstring::npos) ? expanded.substr(1, q - 1) : expanded.substr(1);
     } else {
-        DWORD directAttrs = GetFileAttributesW(expanded.c_str());
+        DWORD directAttrs = PathIsNetworkPathW(expanded.c_str()) ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(expanded.c_str());
         if (directAttrs != INVALID_FILE_ATTRIBUTES) {
             target = expanded;
         } else {
@@ -1366,20 +1399,7 @@ bool OpenCommandFileLocation(const std::wstring& rawCmd) {
     wchar_t resolved[MAX_PATH] = {};
     DWORD attrs = GetFileAttributesW(target.c_str());
     if (attrs == INVALID_FILE_ATTRIBUTES) {
-        if (target == L"control") target = L"control.exe";
-        else if (target == L"calculator" || target == L"calc") target = L"calc.exe";
-        else if (target == L"taskmgr") target = L"taskmgr.exe";
-        else if (target == L"explorer") target = L"explorer.exe";
-        else if (target == L"notepad") target = L"notepad.exe";
-        else if (target == L"cmd") target = L"cmd.exe";
-        else if (target == L"powershell") target = L"powershell.exe";
-        else if (target == L"regedit") target = L"regedit.exe";
-        else if (target == L"msconfig") target = L"msconfig.exe";
-        else if (target == L"mstsc") target = L"mstsc.exe";
-        else if (target == L"winver") target = L"winver.exe";
-        else if (target == L"mspaint") target = L"mspaint.exe";
-        else if (target == L"snippingtool") target = L"SnippingTool.exe";
-        else if (target == L"wt") target = L"wt.exe";
+        target = ResolveBuiltInExeAlias(target);
 
         DWORD found = SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, resolved, nullptr);
         if (found == 0 || found >= MAX_PATH) {
@@ -2112,14 +2132,25 @@ constexpr UINT_PTR kTimerCaret = 1;
 constexpr UINT_PTR kTimerAnim = 2;
 constexpr UINT_PTR kTimerErrorClear = 3;
 constexpr UINT kMsgExecuteNow = WM_APP + 101;
+constexpr UINT kMsgAppsReady = WM_APP + 102;
 constexpr wchar_t kWindowClassName[] = L"WindhawkMPRDPillRunDialogWnd";
 
 class ModernRunDialog {
 public:
     ModernRunDialog(const std::wstring& workingDir, const ModSettings& settings)
         : m_workingDir(workingDir), m_settings(settings) {
+        m_processElevated = IsProcessElevated();
+        if (m_processElevated) {
+            m_adminMode = true;
+            m_adminMorphAnim = 1.0f;
+        }
         m_history = LoadCombinedHistory();
-        m_installedApps = ScanInstalledApps();
+        {
+            std::lock_guard<std::mutex> lk(g_appCacheMutex);
+            m_installedApps = g_cachedApps;
+            ULONGLONG now = GetTickCount64();
+            m_needsAppScan = g_cachedApps.empty() || (now - g_cachedAppsTick >= kAppCacheTtlMs);
+        }
         RebuildSuggestions();
     }
 
@@ -2228,10 +2259,23 @@ public:
             StartAnimTimer();
         }
 
+        // Refresh installed apps & Steam libraries asynchronously so dialog opens instantaneously
+        if (m_needsAppScan && !g_modUnloading.load()) {
+            m_appScanCancel.store(false);
+            m_appScanThread = CreateThread(nullptr, 0, AppScanThreadProc, this, 0, nullptr);
+        }
+
         MSG msg;
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
+        }
+
+        m_appScanCancel.store(true);
+        if (m_appScanThread) {
+            WaitForSingleObject(m_appScanThread, INFINITE);
+            CloseHandle(m_appScanThread);
+            m_appScanThread = nullptr;
         }
 
         UnregisterTaskbarTab();
@@ -2350,6 +2394,11 @@ private:
     POINT m_dragStartWin = {};
 
     bool m_adminMode = false;
+    bool m_processElevated = false;
+    bool m_needsAppScan = false;
+    HANDLE m_appScanThread = nullptr;
+    std::atomic<bool> m_appScanCancel{false};
+    std::mutex m_appScanMutex;
     std::wstring m_errorMsg;
     bool m_dropdownOpen = false;
     int m_selectedSuggestion = -1;
@@ -3285,6 +3334,27 @@ private:
         }
     }
 
+    static DWORD WINAPI AppScanThreadProc(LPVOID param) {
+        auto* self = reinterpret_cast<ModernRunDialog*>(param);
+        if (!self || self->m_appScanCancel.load() || g_modUnloading.load()) return 0;
+        std::vector<InstalledAppEntry> scanned = ScanInstalledApps(&self->m_appScanCancel);
+        if (self->m_appScanCancel.load() || g_modUnloading.load()) return 0;
+        {
+            std::lock_guard<std::mutex> lk(g_appCacheMutex);
+            g_cachedApps = scanned;
+            g_cachedAppsTick = GetTickCount64();
+        }
+        {
+            std::lock_guard<std::mutex> lk(self->m_appScanMutex);
+            self->m_installedApps = std::move(scanned);
+        }
+        HWND hwnd = g_activeDialogHwnd.load();
+        if (hwnd && IsWindow(hwnd) && !self->m_appScanCancel.load()) {
+            PostMessageW(hwnd, kMsgAppsReady, 0, 0);
+        }
+        return 0;
+    }
+
     // Suggestions
     void RebuildSuggestions() {
         m_suggestions.clear();
@@ -3305,6 +3375,7 @@ private:
 
         // 1. Real-time installed applications (Start Menu, Desktop, Steam libraries, App Paths)
         if (!lowerQuery.empty()) {
+            std::lock_guard<std::mutex> lk(m_appScanMutex);
             for (const auto& app : m_installedApps) {
                 if (app.lowerName.find(lowerQuery) != std::wstring::npos && !alreadySeen(app.name)) {
                     bool isSteam = (ToLowerW(app.launchPath).rfind(L"steam://", 0) == 0);
@@ -3314,7 +3385,7 @@ private:
                         isSteam ? L"Steam game" : L"Installed application",
                         isSteam ? L"Steam" : L"App",
                         SuggestionKind::App,
-                        CanOpenFileLocation(app.launchPath)
+                        false
                     });
                 }
             }
@@ -3328,7 +3399,7 @@ private:
                     SuggestionKind kind = ClassifyCommand(h, true);
                     std::wstring badge = (kind == SuggestionKind::Web) ? L"Web" :
                                          (kind == SuggestionKind::Folder) ? L"Path" : L"History";
-                    m_suggestions.push_back({h, h, LookupKnownDescription(h, kind), badge, kind, CanOpenFileLocation(h)});
+                    m_suggestions.push_back({h, h, LookupKnownDescription(h, kind), badge, kind, false});
                 }
             }
         }
@@ -3342,7 +3413,7 @@ private:
                     !alreadySeen(entry.cmd) && !alreadySeen(entry.title)) {
                     SuggestionKind kind = ClassifyCommand(entry.cmd, false);
                     std::wstring badge = (kind == SuggestionKind::Folder) ? L"Folder" : L"System";
-                    m_suggestions.push_back({entry.cmd, entry.title, entry.desc, badge, kind, CanOpenFileLocation(entry.cmd)});
+                    m_suggestions.push_back({entry.cmd, entry.title, entry.desc, badge, kind, false});
                 }
             }
         }
@@ -3369,27 +3440,37 @@ private:
                                  return scoreItem(a) > scoreItem(b);
                              });
 
-            // 4. Direct web address or internet search option
-            if (IsLikelyWebAddress(query)) {
-                m_suggestions.insert(m_suggestions.begin(), {
-                    query,
-                    L"Open " + query,
-                    L"Open web address in default browser",
-                    L"Web",
-                    SuggestionKind::Web,
-                    false
-                });
-            } else {
-                std::wstring searchLabel = L"Search web for \"" + query + L"\"";
-                if (m_suggestions.size() > 4) m_suggestions.resize(4);
-                m_suggestions.push_back({
-                    L"websearch:" + query,
-                    searchLabel,
-                    L"Search in default browser",
-                    L"Web",
-                    SuggestionKind::Web,
-                    false
-                });
+            // 4. Direct web address or explicit Google web search option (disabled when elevated)
+            if (!m_processElevated) {
+                if (IsLikelyWebAddress(query)) {
+                    m_suggestions.insert(m_suggestions.begin(), {
+                        query,
+                        L"Open " + query,
+                        L"Open web address in default browser",
+                        L"Web",
+                        SuggestionKind::Web,
+                        false
+                    });
+                } else {
+                    std::wstring searchLabel = L"Search web for \"" + query + L"\"";
+                    if (m_suggestions.size() > 4) m_suggestions.resize(4);
+                    m_suggestions.push_back({
+                        L"websearch:" + query,
+                        searchLabel,
+                        L"Search Google in default browser",
+                        L"Web",
+                        SuggestionKind::Web,
+                        false
+                    });
+                }
+            }
+        }
+
+        // Evaluate canOpenLocation lazily ONLY for the visible rows (max 5) in inBar
+        if (IsInBar()) {
+            size_t vis = (min)(m_suggestions.size(), static_cast<size_t>(5));
+            for (size_t i = 0; i < vis; ++i) {
+                m_suggestions[i].canOpenLocation = CanOpenFileLocation(m_suggestions[i].command);
             }
         }
 
@@ -3970,6 +4051,11 @@ private:
                     tabTextColor = m_adminMode
                         ? D2D1::ColorF(0.99f, 0.88f, 0.36f, 1.0f)
                         : D2D1::ColorF(0.56f, 0.87f, 0.99f, 1.0f);
+                } else if (m_processElevated) {
+                    DrawFilledShieldIcon(g, iconCx, iconCy, 11.5f * rScale,
+                                         Gdiplus::Color(255, 245, 158, 11));
+                    tabLabel = L"Elevated (Admin)";
+                    tabTextColor = D2D1::ColorF(0.99f, 0.83f, 0.30f, 1.0f);
                 } else if (m_adminMode) {
                     DrawFilledShieldIcon(g, iconCx, iconCy, 11.5f * rScale,
                                          Gdiplus::Color(255, 245, 158, 11));
@@ -4919,6 +5005,19 @@ private:
 
     LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         switch (msg) {
+            case kMsgAppsReady: {
+                if (!m_text.empty() && !IsBusyState()) {
+                    RebuildSuggestions();
+                    bool wantOpen = m_settings.showHistoryDropdown && !m_suggestions.empty();
+                    m_dropdownOpen = wantOpen;
+                    if (!m_settings.enableAnimation) m_dropProgress = wantOpen ? 1.0f : 0.0f;
+                    else StartAnimTimer();
+                    ComputeLayoutMetrics();
+                    RenderAndPresent();
+                }
+                return 0;
+            }
+
             case kMsgExecuteNow: {
                 if (m_animState != AnimState::LaunchPending) {
                     return 0;
@@ -4926,7 +5025,7 @@ private:
                 m_animState = AnimState::Launching;
                 std::wstring err;
                 bool ok = ExecuteRunCommand(m_pendingCommand, m_workingDir,
-                                            m_adminMode || m_execForceAdmin, err);
+                                            m_adminMode || m_execForceAdmin, m_processElevated, err);
                 if (ok) {
                     RequestSmoothClose();
                 } else {
@@ -5157,6 +5256,9 @@ private:
                     return 0;
                 }
                 if (hit == HoverTarget::StatusTab || hit == HoverTarget::LeftBadge) {
+                    if (m_processElevated) {
+                        return 0;
+                    }
                     m_adminMode = !m_adminMode;
                     ClearError();
                     ComputeLayoutMetrics();
