@@ -85,6 +85,8 @@ address on the sign-in screen" in Settings > Accounts > Sign-in options.
 #include <unordered_map>
 #include <vector>
 
+#include <windhawk_utils.h>
+
 #undef GetCurrentTime
 
 #include <winrt/base.h>
@@ -288,10 +290,7 @@ Rules g_rules;
 std::atomic<DWORD> g_targetThreadId = 0;
 
 std::wstring GetStringSetting(PCWSTR name) {
-    PCWSTR value = Wh_GetStringSetting(name);
-    std::wstring result = value ? value : L"";
-    Wh_FreeStringSetting(value);
-    return result;
+    return WindhawkUtils::StringSetting::make(name).get();
 }
 
 bool IsWordChar(WCHAR c) {
@@ -400,9 +399,8 @@ void LoadRules() {
     }
 
     for (int i = 0; i < 100; i++) {
-        PCWSTR value = Wh_GetStringSetting(L"alsoHide[%d]", i);
-        std::wstring s = Trim(value ? value : L"");
-        Wh_FreeStringSetting(value);
+        std::wstring s =
+            Trim(WindhawkUtils::StringSetting::make(L"alsoHide[%d]", i).get());
         if (s.empty()) {
             break;
         }
@@ -435,20 +433,23 @@ void LoadRules() {
 ////////////////////////////////////////////////////////////////////////////////
 // The picture.
 
-// Heap, and left alone if the UI thread is gone at unload: XAML objects can
-// only be released on their own thread.
+// The state that holds XAML objects is made and released on the UI thread
+// (InitializeOnUiThread, UninitializeOnUiThread), as XAML objects can only be
+// released on their own thread. no_destroy: never released at process exit,
+// on whatever thread that is.
 struct PictureState {
     wux::Media::ImageSource source{nullptr};
     winrt::Windows::Storage::Streams::IRandomAccessStream stream{nullptr};
     bool tried = false;
 };
-PictureState* g_picture = new PictureState;
+[[clang::no_destroy]] std::optional<PictureState> g_picture;
 
 std::wstring DefaultPicturePath() {
     WCHAR path[MAX_PATH];
-    if (!ExpandEnvironmentStringsW(
-            L"%ProgramData%\\Microsoft\\User Account Pictures\\user.png", path,
-            ARRAYSIZE(path))) {
+    DWORD n = ExpandEnvironmentStringsW(
+        L"%ProgramData%\\Microsoft\\User Account Pictures\\user.png", path,
+        ARRAYSIZE(path));
+    if (!n || n > ARRAYSIZE(path)) {
         return L"C:\\ProgramData\\Microsoft\\User Account Pictures\\user.png";
     }
     return path;
@@ -514,8 +515,9 @@ wux::Media::ImageSource GetPicture() {
             if (!g_rules.picturePath.empty()) {
                 WCHAR expanded[MAX_PATH];
                 std::wstring path = g_rules.picturePath;
-                if (ExpandEnvironmentStringsW(path.c_str(), expanded,
-                                              ARRAYSIZE(expanded))) {
+                DWORD n = ExpandEnvironmentStringsW(path.c_str(), expanded,
+                                                    ARRAYSIZE(expanded));
+                if (n && n <= ARRAYSIZE(expanded)) {
                     path = expanded;
                 }
                 loaded = LoadPicture(path);
@@ -548,7 +550,7 @@ struct Tracked {
 };
 
 using TrackedMap = std::unordered_map<void*, Tracked>;
-TrackedMap* g_tracked = new TrackedMap;
+[[clang::no_destroy]] std::optional<TrackedMap> g_tracked;  // see g_picture
 bool g_applying;
 
 void* IdentityOf(const wf::IInspectable& object) {
@@ -759,7 +761,8 @@ struct PersonPictureProperties {
 
 using PersonPictureMap =
     std::unordered_map<std::wstring, PersonPictureProperties>;
-PersonPictureMap* g_personPictureProperties = new PersonPictureMap;
+[[clang::no_destroy]] std::optional<PersonPictureMap>
+    g_personPictureProperties;  // see g_picture
 
 // Settings uses WinUI 2's PersonPicture, which C++/WinRT here has no
 // projection for: its properties are found through a style instead.
@@ -931,12 +934,11 @@ void HandleElement(const DependencyObject& object) {
 // out again before drawing too, so it never shows the account. From then on,
 // the element's own change callbacks follow it.
 
-// Heap, like the picture: XAML objects can only be released on their thread.
 struct WatchState {
     wux::FrameworkElement root{nullptr};  // the window's content
     winrt::event_token layoutToken{};
 };
-WatchState* g_watch = new WatchState;
+[[clang::no_destroy]] std::optional<WatchState> g_watch;  // see g_picture
 bool g_walking;
 int g_walksSincePrune;
 
@@ -1056,6 +1058,10 @@ void InitializeOnUiThread(bool tryNow) {
                                                   GetCurrentThreadId())) {
         return;
     }
+    g_picture.emplace();
+    g_tracked.emplace();
+    g_personPictureProperties.emplace();
+    g_watch.emplace();
     try {
         LoadRules();
     } catch (...) {
@@ -1073,10 +1079,10 @@ void UninitializeOnUiThread() {
         RestoreAll();
     } catch (...) {
     }
-    g_picture->source = nullptr;
-    g_picture->stream = nullptr;
-    g_picture->tried = false;
-    g_personPictureProperties->clear();
+    g_picture.reset();
+    g_tracked.reset();
+    g_personPictureProperties.reset();
+    g_watch.reset();
     g_targetThreadId = 0;
 }
 
@@ -1259,16 +1265,16 @@ BOOL Wh_ModInit() {
         SetEvent(g_identityReady);
     }
 
-    HMODULE user32 =
-        LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (user32) {
-        if (void* p = (void*)GetProcAddress(user32, "CreateWindowInBand")) {
-            Wh_SetFunctionHook(p, (void*)CreateWindowInBand_Hook,
-                               (void**)&CreateWindowInBand_Original);
+    if (HMODULE user32 = GetModuleHandleW(L"user32.dll")) {
+        if (auto p = (CreateWindowInBand_t)GetProcAddress(
+                user32, "CreateWindowInBand")) {
+            WindhawkUtils::SetFunctionHook(p, CreateWindowInBand_Hook,
+                                           &CreateWindowInBand_Original);
         }
-        if (void* p = (void*)GetProcAddress(user32, "CreateWindowInBandEx")) {
-            Wh_SetFunctionHook(p, (void*)CreateWindowInBandEx_Hook,
-                               (void**)&CreateWindowInBandEx_Original);
+        if (auto p = (CreateWindowInBandEx_t)GetProcAddress(
+                user32, "CreateWindowInBandEx")) {
+            WindhawkUtils::SetFunctionHook(p, CreateWindowInBandEx_Hook,
+                                           &CreateWindowInBandEx_Original);
         }
     }
     return TRUE;
@@ -1298,10 +1304,16 @@ void Wh_ModUninit() {
         UnhookWindowsHookEx(g_waitHook);
         g_waitHook = nullptr;
     }
+    // It runs code of this module, so the mod can't unload before it ends.
+    // Its calls all return in time; none can be cancelled.
     if (g_identityThread) {
-        WaitForSingleObject(g_identityThread, 10000);
+        WaitForSingleObject(g_identityThread, INFINITE);
         CloseHandle(g_identityThread);
         g_identityThread = nullptr;
+    }
+    if (g_identityReady) {
+        CloseHandle(g_identityReady);
+        g_identityReady = nullptr;
     }
 }
 
