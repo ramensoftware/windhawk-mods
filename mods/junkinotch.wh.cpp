@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              mac-dynamic-island
+// @id              junkinotch
 // @name            JunkiNotch
 // @description     A customizable notch for Windows 11 with media controls, synced lyrics, a Pomodoro timer, reminders, widgets, and live backdrop effects.
 // @version         1.0.0
@@ -15,28 +15,67 @@
 /*
 # JunkiNotch
 
-A floating status panel for Windows 11 x64 with media controls, synced lyrics, a Pomodoro timer, reminders, and widgets.
+Control music, start a focus session, or set a file aside without leaving the window you're working in. JunkiNotch sits at the top of your screen and expands into eight pages when you need them.
 
-## Quick start
+**Windows 11 · Intel/AMD x64 · English and Vietnamese**
 
-- Enable the mod and press **Ctrl+Alt+S** to open Island Settings. If the shortcut is taken, hover over the dock and click the gear instead.
-- Hover over the row of dots to open the dock. Click an icon or scroll over the dock to switch between Music, Pomodoro, Water, Shelf, To-do, Prayer, Today, and Widgets.
-- Under Appearance, choose Notch or Floating Pill. Use Solid if live backdrop effects are unavailable, or Reduced Motion if you prefer fewer animations.
-- Music requires a player that exposes Windows media controls. Seek support varies by player. For local synced lyrics, use your chosen lyrics folder or the Music\Lyrics folder in your Windows profile.
+Runs in Explorer. This build does not support ARM64 or 32-bit Windows.
 
-## Requirements
+![Music, Pomodoro, Water and Shelf with sample data](https://raw.githubusercontent.com/JunkiCraft/JunkiNotch/main/docs/junki-preview.png)
 
-- Windows 11 x64 (Intel or AMD) and Windhawk. ARM64 and 32-bit Windows are not supported by this build.
-- Only enable one copy in Explorer. Disable any previous local copy before enabling this one. Back up your Island data before switching; settings do not necessarily transfer between mod IDs.
-- Built-in reminders work on their own. **Mirroring notifications from other Windows apps requires the separate Dynamic Island Notifications bridge and Windows permission.** The bridge is not bundled with this mod.
+## First run
 
-## Privacy and online features
+1. **Enable JunkiNotch** in Windhawk. If you tested a local build, disable it first. Back up any data you want to keep before switching mod IDs.
+2. **Open the notch** with `Ctrl+Alt+I`. Hover over the dots to reveal the dock. Click an icon or scroll over the panel to switch pages.
+3. **Make it yours** with `Ctrl+Alt+S` or the gear icon. Choose your monitor under **Display**, then try **Classic** or **Floating** under **Appearance**.
 
-- Lyrics use local files by default. If you enable online lookup, song metadata such as title, artist, album, and duration is sent to LRCLIB and, if enabled, Better Lyrics.
-- Weather sends your chosen location or coordinates to Open-Meteo. A configured remote calendar fetches the read-only iCal feed from its provider. Treat the private feed link like a password. If you set up Gemini, Ask and Translate send your request to Google's Gemini API using your key.
-- Automatic clipboard capture is off by default. Webcam Mirror requires explicit activation. Notification previews and other on-screen information can appear in screenshots and recordings; hide previews before sharing your screen if needed.
+## Explore the dock
 
-Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Place data: [GeoNames](https://www.geonames.org/).
+| Page | What you can do |
+| --- | --- |
+| **Music** | Play, pause, seek, and adjust volume. Click the cover to cycle through available media sessions. |
+| **Pomodoro** | Choose a focus round or a break. Collapse the panel to keep the countdown and progress ring in view. |
+| **Water** | Set a daily goal, choose a serving size, and log a drink. |
+| **Shelf** | Drag a file to the notch and release it over the tray. Use **Select** to remove several references at once. The original files stay where they are. |
+| **To-do** | Add tasks, set reminders, and mark work as complete. |
+| **Prayer** | View estimated prayer times. Check the configured location and compare with your local timetable. |
+| **Today** | Review the day's activity and upcoming events. |
+| **Widgets** | Browse the available widgets and click one to open its page. |
+
+### Music and lyrics
+
+Start playback in an app that supports Windows media controls. The player determines which actions are available.
+
+For local lyrics, place a matching `.lrc` or `.elrc` file in `%USERPROFILE%\Music\Lyrics` or choose a lyrics folder in Settings. **Karaoke highlight** follows word timestamps when available. With line timestamps only, the highlight is an estimate.
+
+### Shortcuts
+
+| Default | Action |
+| --- | --- |
+| `Ctrl+Alt+I` | Toggle JunkiNotch |
+| `Ctrl+Alt+S` | Open Settings |
+| `Ctrl+Alt+C` | Open Control Center |
+| `Ctrl+Alt+T` | Select a screen region for Smart OCR |
+
+Smart OCR recognizes text locally and replaces the clipboard contents with the result. If another app owns the shortcut, check **Settings → Shelf → Smart OCR** for the active binding.
+
+## Optional connections and privacy
+
+- **Lyrics** start in local mode. Online lookup can send the track title, artist, album, and duration to LRCLIB and, if enabled, Better Lyrics.
+- **Weather** sends your chosen city or coordinates to Open-Meteo. **Google Calendar** reads the private iCal feed you configure. Keep its URL private.
+- **Ask and Translate** use your Gemini API key to send requests to Google when you use these tools.
+- **Clipboard** history capture is off by default. **Webcam Mirror** requires manual activation.
+- **Windows notifications** from other apps require the separate [JunkiNotch Notifications bridge](https://github.com/JunkiCraft/JunkiNotch#readme) and Windows permission. Built-in reminders work without it. Hide notification previews before sharing your screen.
+
+## Troubleshooting
+
+- **No media controls?** Start a track and check whether the player appears in the Windows media controls.
+- **Missing lyrics?** Check the selected media session, lyrics folder, and file name. Word-level timing depends on the lyrics source.
+- **No blur?** Check Windows transparency effects and the **Glass** setting. You can turn Glass off for an opaque background.
+
+[Report an issue](https://github.com/JunkiCraft/JunkiNotch/issues) with your Windows build, Windhawk version, mod version, and steps to reproduce. Remove private information from screenshots and logs.
+
+[Source code](https://github.com/JunkiCraft/JunkiNotch) · MIT license · Weather data by [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) · Place data by [GeoNames](https://www.geonames.org/)
 */
 // ==/WindhawkModReadme==
 
@@ -59,9 +98,9 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   $name: General
 - appearance:
   - islandStyle: notch
-    $name: Island geometry style
+    $name: JunkiNotch geometry style
     $options:
-      - notch: Docked notch (flush top edge)
+      - notch: JunkiNotch (flush top edge)
       - pill: Floating Pill
   - themeAppearance: dark
     $name: Appearance tone
@@ -136,7 +175,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
 - navigation:
   - enabled: true
     $name: Enable vertical activity scroll / Bật cuộn dọc giữa các hoạt động
-    $description: Off restores v3.8.3 click navigation. Wheel outside the Island is never captured.
+    $description: Off restores v3.8.3 click navigation. Wheel outside the JunkiNotch is never captured.
   - compactScroll: true
     $name: Scroll switches compact activities / Cuộn đổi hoạt động khi thu gọn
   - expandedScroll: true
@@ -226,7 +265,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
     $name: Local command assistant / Trợ lý lệnh cục bộ
   - companionReactions: true
     $name: Companion reactions inside workspace cards
-  $name: Island Workspace
+  $name: JunkiNotch Workspace
 - weather:
   - enabled: true
     $name: Weather Hub
@@ -335,7 +374,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   - worldClockZones: "UTC|UTC;Eastern Standard Time|New York;GMT Standard Time|London;Tokyo Standard Time|Tokyo"
     $name: World Clock time zones (TZ_KEY|Label;...) / Múi giờ Đồng hồ thế giới
   - focusEnabled: true
-    $name: Enable Island Focus Mode / Bật chế độ Tập trung
+    $name: Enable JunkiNotch Focus Mode / Bật chế độ Tập trung
   - focusSuppressNonEssentialOsd: true
     $name: Suppress low-priority OSDs during Focus / Tắt OSD phụ khi Tập trung
   - focusReduceHoverExpand: true
@@ -417,9 +456,9 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   - clockRing: 0
     $name: Clock ring (0 auto, 1 water, 2 tasks, 3 off)
   - showPreview: true
-    $name: Show message previews for Island events
+    $name: Show message previews for JunkiNotch events
   - islandAlerts: true
-    $name: Show Island reminders and activity notifications
+    $name: Show JunkiNotch reminders and activity notifications
   - enableVolumeOsd: true
     $name: Enable Volume & Mute OSD
   - enableBrightnessOsd: true
@@ -436,7 +475,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
     $name: Show brief Track Change OSD when paused/compact
   - hideNativeOsd: true
     $name: Suppress Windows 11 native Volume/Brightness flyout
-    $description: Only suppresses when Island replacement OSD can be displayed.
+    $description: Only suppresses when JunkiNotch replacement OSD can be displayed.
   - osdDurationMs: 1900
     $name: Default OSD lifetime / Thời lượng OSD mặc định (ms, 800-5000)
   - lowBatteryThreshold: 20
@@ -475,11 +514,11 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   $name: Network Activity
 - history:
   - enabled: true
-    $name: Enable Island Activity History / Bật Lịch sử hoạt động Island
+    $name: Enable JunkiNotch Activity History / Bật Lịch sử hoạt động JunkiNotch
   - maxItems: 40
     $name: Maximum stored events (10-100) / Số sự kiện lưu tối đa
   - persistLocal: false
-    $name: Opt-in local persistence of Island history / Lưu lịch sử cục bộ (tùy chọn)
+    $name: Opt-in local persistence of JunkiNotch history / Lưu lịch sử cục bộ (tùy chọn)
   $name: Activity History
 - profiles:
   - activeProfile: standard
@@ -497,7 +536,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   - enabled: true
     $name: Enable configurable Global Hotkeys / Bật phím tắt toàn cục
   - toggleIsland: "Ctrl+Alt+I"
-    $name: Hotkey — Toggle Island expand/collapse
+    $name: Hotkey — Toggle JunkiNotch expand/collapse
   - openControlCenter: "Ctrl+Alt+C"
     $name: Hotkey — Open Control Center
   - openMedia: ""
@@ -513,7 +552,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   - openWindowSwitcher: ""
     $name: Hotkey — Open Window Switcher
   - toggleFocus: ""
-    $name: Hotkey — Toggle Island Focus Mode
+    $name: Hotkey — Toggle JunkiNotch Focus Mode
   - cycleProfile: ""
     $name: Hotkey — Cycle Workspace Profile
   - toggleMicMute: "Ctrl+Alt+M"
@@ -554,7 +593,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   $name: Living Eyes Companion / Đôi mắt biểu cảm
 - lyrics:
   - compactEnabled: true
-    $name: Show synced lyric in collapsed Compact Island / Hiện lời khi thu gọn
+    $name: Show synced lyric in collapsed Compact JunkiNotch / Hiện lời khi thu gọn
   - betterLyrics: false
     $name: Better Lyrics when online (sends title, artist, album, duration) / Tra mốc từ trực tuyến
   - karaokeHighlight: true
@@ -586,7 +625,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
       - minimal: Minimal (eyes only) / Tối giản (chỉ mắt)
       - playful: Playful Companion / Companion sinh động
       - music: Music Companion / Companion âm nhạc
-      - cinematic: Cinematic Smart Island / Island điện ảnh
+      - cinematic: Cinematic Smart JunkiNotch / JunkiNotch điện ảnh
       - quiet_focus: Quiet Focus / Tập trung yên tĩnh
   - archetype: pixel
     $name: Companion character archetype / Nhân vật đồng hành
@@ -618,7 +657,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   - storiesEnabled: true
     $name: Enable multi-stage procedural stories / Bật truyện tương tác 7 hồi
   - worldsEnabled: true
-    $name: Enable Mini Worlds inside Island / Bật Thế giới thu nhỏ
+    $name: Enable Mini Worlds inside JunkiNotch / Bật Thế giới thu nhỏ
   - pocketRiftEnabled: true
     $name: Enable optical Pocket Rift portal / Bật Khe nứt không gian
   - livingMaterialEnabled: false
@@ -635,7 +674,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
     $name: Calm Companion during Focus Mode / Làm dịu khi bật Focus
   - persistState: true
     $name: Save Companion preferences & memories locally / Lưu trạng thái Companion cục bộ
-  $name: Living Island Companion
+  $name: Living JunkiNotch Companion
 */
 // ==/WindhawkModSettings==
 
@@ -775,12 +814,12 @@ namespace wgd3d = winrt::Windows::Graphics::DirectX::Direct3D11;
 #endif
 
 // Verified Windows SDK 10.0.26100.0 interop interfaces + explicit MinGW winrt::impl::guid_v bindings
-struct IIslandCompositorDesktopInterop : public IUnknown {
+struct IJunkiNotchCompositorDesktopInterop : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(HWND hwndTarget, BOOL isTopmost, void** result) = 0;
     virtual HRESULT STDMETHODCALLTYPE EnsureOnThread(DWORD threadId) = 0;
 };
 
-struct IIslandGeometrySource2DInterop : public IUnknown {
+struct IJunkiNotchGeometrySource2DInterop : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetGeometry(ID2D1Geometry** value) = 0;
     virtual HRESULT STDMETHODCALLTYPE TryGetGeometryUsingFactory(ID2D1Factory* factory, ID2D1Geometry** value) = 0;
 };
@@ -790,7 +829,7 @@ enum ISLAND_GRAPHICS_EFFECT_PROPERTY_MAPPING {
     ISLAND_MAPPING_DIRECT = 1
 };
 
-struct IIslandGraphicsEffectD2D1Interop : public IUnknown {
+struct IJunkiNotchGraphicsEffectD2D1Interop : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) = 0;
     virtual HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(
         LPCWSTR name, UINT* index, ISLAND_GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) = 0;
@@ -800,45 +839,37 @@ struct IIslandGraphicsEffectD2D1Interop : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) = 0;
 };
 
-struct IIslandGraphicsCaptureItemInterop : public IUnknown {
+struct IJunkiNotchGraphicsCaptureItemInterop : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE CreateForWindow(HWND window, REFIID riid, void** result) = 0;
     virtual HRESULT STDMETHODCALLTYPE CreateForMonitor(HMONITOR monitor, REFIID riid, void** result) = 0;
 };
 
-struct IIslandDirect3DDxgiInterfaceAccess : public IUnknown {
+struct IJunkiNotchDirect3DDxgiInterfaceAccess : public IUnknown {
     virtual HRESULT STDMETHODCALLTYPE GetInterface(REFIID iid, void** p) = 0;
 };
 
 namespace winrt::impl {
-    template <> inline constexpr guid guid_v<IIslandCompositorDesktopInterop>{
+    template <> inline constexpr guid guid_v<IJunkiNotchCompositorDesktopInterop>{
         0x29E691FA, 0x4567, 0x4DCA, { 0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07 }
     };
-    template <> inline constexpr guid guid_v<IIslandGeometrySource2DInterop>{
+    template <> inline constexpr guid guid_v<IJunkiNotchGeometrySource2DInterop>{
         0x0657AF73, 0x53FD, 0x47CF, { 0x84, 0xFF, 0xC8, 0x49, 0x2D, 0x2A, 0x80, 0xA3 }
     };
-    template <> inline constexpr guid guid_v<IIslandGraphicsEffectD2D1Interop>{
+    template <> inline constexpr guid guid_v<IJunkiNotchGraphicsEffectD2D1Interop>{
         0x2FC57384, 0xA068, 0x44D7, { 0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77 }
     };
-    template <> inline constexpr guid guid_v<IIslandGraphicsCaptureItemInterop>{
+    template <> inline constexpr guid guid_v<IJunkiNotchGraphicsCaptureItemInterop>{
         0x3628E81B, 0x3CAC, 0x4C60, { 0xB7, 0xF4, 0x23, 0xCE, 0x0E, 0x0C, 0x33, 0x56 }
     };
-    template <> inline constexpr guid guid_v<IIslandDirect3DDxgiInterfaceAccess>{
+    template <> inline constexpr guid guid_v<IJunkiNotchDirect3DDxgiInterfaceAccess>{
         0xA9B3D012, 0x3DF2, 0x4EE3, { 0xB8, 0xD1, 0x86, 0x95, 0xF4, 0x57, 0xD3, 0xC1 }
     };
 }
 
-// The released notification bridge discovers this legacy class by exact name.
-constexpr wchar_t kOverlayClassName[] = L"MacDynamicIslandOverlayClass";
-constexpr bool IsJunkiNotchWindowClass(std::wstring_view name) {
-    return name.starts_with(L"JunkiNotch") || name.starts_with(L"MacDynamicIsland");
-}
-static_assert(IsJunkiNotchWindowClass(kOverlayClassName));
-static_assert(IsJunkiNotchWindowClass(L"JunkiNotchSettingsClass"));
-static_assert(!IsJunkiNotchWindowClass(L"CabinetWClass"));
+constexpr wchar_t kOverlayClassName[] = L"JunkiNotchOverlayClass";
 constexpr wchar_t kInputClassName[] = L"JunkiNotchInputClass";
 constexpr wchar_t kHostUnderlayClassName[] = L"JunkiNotchHostBackdropClass";
-// Keep the legacy lock so the old and new builds cannot run together.
-constexpr wchar_t kMutexName[] = L"Local\\MacDynamicIsland_Windhawk_v1";
+constexpr wchar_t kMutexName[] = L"Local\\JunkiNotch_Windhawk_v1";
 
 // Explicit Direct2D 1.1 Effect CLSIDs (verified against d2d1effects.h)
 constexpr GUID kClsidD2D1Border       = {0x2a2d49c0, 0x4acf, 0x43c7, {0x8c, 0x6a, 0x7c, 0x4a, 0x27, 0x87, 0x4d, 0x27}};
@@ -1251,7 +1282,7 @@ static const UiStrings& GetStrings(UiLang lang) {
         L"CAPS LOCK ON", L"CAPS LOCK OFF", L"Timer Finished",
         L"Start", L"Pause", L"Resume", L"Reset", L"Cancel", L"Clear", L"Undo",
         L"Drop files into Shelf", L"Hold temporarily to drag into another app",
-        L"File Shelf is empty", L"Drag files onto the Island to store references",
+        L"File Shelf is empty", L"Drag files onto the JunkiNotch to store references",
         L"Drag to app • Right-click menu • Del remove",
         L"Open File", L"Open Containing Folder", L"Copy Path", L"Remove from Shelf",
         L"Clipboard Shelf is empty", L"Add Clipboard", L"Protected entry skipped", L"Hidden while locked",
@@ -1265,11 +1296,11 @@ static const UiStrings& GetStrings(UiLang lang) {
         L"No active downloads", L"Download complete",
         L"AC Power", L"N/A", L"Hotkey conflict",
         L"Material", L"Appearance", L"Sizing", L"Auto (Content-Adaptive)", L"Fixed (Manual)",
-        L"Pin Island", L"Unpin Island", L"Media Sessions", L"No active sessions", L"Open Source App",
+        L"Pin JunkiNotch", L"Unpin JunkiNotch", L"Media Sessions", L"No active sessions", L"Open Source App",
         L"Solid", L"Mica", L"Acrylic", L"Liquid Glass",
         L"Dark", L"Light", L"Auto", L"Skip", L"No audio devices found", L"Modules", L"Remove",
         L"Launcher", L"Windows", L"Bluetooth", L"Network", L"History", L"Profiles",
-        L"Island Focus", L"Focus On", L"Focus Off", L"Stopwatch", L"World Clock",
+        L"JunkiNotch Focus", L"Focus On", L"Focus Off", L"Stopwatch", L"World Clock",
         L"Mixer", L"Devices", L"Mic", L"Lap", L"Files", L"Clipboard",
         L"+ Active App", L"Pin to Launcher", L"Open Location",
         L"Launcher is empty", L"No eligible windows",
@@ -1277,7 +1308,7 @@ static const UiStrings& GetStrings(UiLang lang) {
         L"Connected", L"Disconnected",
         L"Offline / Disconnected", L"Network Settings", L"Link Speed", L"Throughput",
         L"Network Connected", L"Network Offline",
-        L"No recent Island events", L"No active app audio sessions", L"Master",
+        L"No recent JunkiNotch events", L"No active app audio sessions", L"Master",
         L"New Profile", L"Duplicate", L"Rename", L"Delete",
         L"Battery Saver", L"Visualizer", L"Type to search...", L"Clear Unpinned", L"Application Window",
         L"Standard", L"BT", L"Wi-Fi", L"Eth", L"Net", L"Offline", L"Built-in", L"Custom",
@@ -1313,7 +1344,7 @@ static const UiStrings& GetStrings(UiLang lang) {
         L"Không có tải xuống", L"Tải xuống hoàn tất",
         L"Nguồn AC", L"N/A", L"Trùng phím tắt",
         L"Chất liệu", L"Giao diện", L"Kích thước", L"Tự động (Theo nội dung)", L"Cố định",
-        L"Ghim Dynamic Island", L"Bỏ ghim", L"Phiên phát nhạc", L"Không có phiên phát", L"Mở ứng dụng nguồn",
+        L"Ghim JunkiNotch", L"Bỏ ghim", L"Phiên phát nhạc", L"Không có phiên phát", L"Mở ứng dụng nguồn",
         L"Solid", L"Mica", L"Acrylic", L"Liquid Glass",
         L"Tối", L"Sáng", L"Tự động", L"Bỏ qua", L"Không tìm thấy thiết bị âm thanh", L"Mô-đun", L"Gỡ bỏ",
         L"Khởi chạy", L"Cửa sổ", L"Bluetooth", L"Mạng", L"Lịch sử", L"Hồ sơ",
@@ -1325,7 +1356,7 @@ static const UiStrings& GetStrings(UiLang lang) {
         L"Đã kết nối", L"Đã ngắt kết nối",
         L"Ngoại tuyến", L"Cài đặt Mạng", L"Tốc độ liên kết", L"Lưu lượng",
         L"Đã nối Mạng", L"Mất kết nối Mạng",
-        L"Chưa có sự kiện Island nào", L"Không có ứng dụng đang phát âm thanh", L"Tổng",
+        L"Chưa có sự kiện JunkiNotch nào", L"Không có ứng dụng đang phát âm thanh", L"Tổng",
         L"Tạo mới", L"Nhân bản", L"Đổi tên", L"Xóa",
         L"Tiết kiệm pin", L"Sóng nhạc", L"Gõ để tìm...", L"Xóa chưa ghim", L"Cửa sổ ứng dụng",
         L"Chuẩn", L"BT", L"Wi-Fi", L"Eth", L"Mạng", L"Ngoại tuyến", L"Tích hợp", L"Tùy chỉnh",
@@ -1343,9 +1374,9 @@ static const UiStrings& GetStrings(UiLang lang) {
 // Settings & Shared Data Structures (v3.1.0 + v3.0 Backward-Compatible Migration)
 // ============================================================================
 
-enum class IslandStyle { Notch = 0, Pill = 1 };
+enum class JunkiNotchStyle { Notch = 0, Pill = 1 };
 enum class IdleBehavior { Notch = 0, Minimal = 1, Autohide = 2 };
-enum class IslandTheme { Solid = 0, Acrylic = 1, LiquidGlass = 2, Mica = 3 };
+enum class JunkiNotchTheme { Solid = 0, Acrylic = 1, LiquidGlass = 2, Mica = 3 };
 enum class BackdropProviderKind { None = 0, Wallpaper = 1, DesktopDuplication = 2, HostComposition = 3, WindowCapture = 4 };
 enum class ThemeAppearance { Dark = 0, Light = 1, Auto = 2 };
 enum class LanguageSetting { Auto = 0, En = 1, Vi = 2 };
@@ -1379,12 +1410,12 @@ struct ModSettings {
     bool confirmLock = false;
     bool showToolbars = true;
     // appearance
-    IslandStyle islandStyle = IslandStyle::Notch;
+    JunkiNotchStyle islandStyle = JunkiNotchStyle::Notch;
     ThemeAppearance themeAppearance = ThemeAppearance::Dark;
     IdleBehavior idleBehavior = IdleBehavior::Notch;
     D2D1_COLOR_F accentColor = D2D1::ColorF(0.04f, 0.52f, 1.0f, 1.0f);
     // materials
-    IslandTheme theme = IslandTheme::LiquidGlass;
+    JunkiNotchTheme theme = JunkiNotchTheme::LiquidGlass;
     int appearanceTint = -1;
     bool appearanceGlass = true, appearancePageIcons = true, appearanceMotionBlur = false;
     int blurStrength = 100;
@@ -1566,7 +1597,7 @@ struct ModSettings {
     bool enableProfiles = true;
     // shortcuts
     bool enableShortcuts = true;
-    std::wstring hkToggleIsland = L"Ctrl+Alt+I";
+    std::wstring hkToggleJunkiNotch = L"Ctrl+Alt+I";
     std::wstring hkOpenControlCenter = L"Ctrl+Alt+C";
     std::wstring hkOpenMedia;
     std::wstring hkOpenFileShelf;
@@ -2154,6 +2185,7 @@ static std::wstring Utf8ToWide(const std::string& s) {
 }
 
 struct ShelfThumbPayload {
+    std::wstring sizeLabel;
     std::wstring path;
     bool missing = false;
     int kind = 0; // 0=Generic, 1=Folder, 2=Image
@@ -2393,7 +2425,19 @@ static DWORD WINAPI ShelfWorkerThreadProc(LPVOID param) {
 
             ShelfThumbPayload res;
             res.path = req.path;
-            DWORD attrs = GetFileAttributesW(req.path.c_str());
+            WIN32_FILE_ATTRIBUTE_DATA info{};
+            const DWORD attrs=GetFileAttributesExW(req.path.c_str(),GetFileExInfoStandard,&info)?
+                info.dwFileAttributes:INVALID_FILE_ATTRIBUTES;
+            if(attrs!=INVALID_FILE_ATTRIBUTES&&!(attrs&FILE_ATTRIBUTE_DIRECTORY)){
+                const auto bytes=(uint64_t(info.nFileSizeHigh)<<32)|info.nFileSizeLow;
+                double size=double(bytes);
+                const wchar_t* units[]={L"B",L"KB",L"MB",L"GB",L"TB"};
+                int unit=0;
+                while(size>=1024.&&unit<4){size/=1024.;++unit;}
+                wchar_t value[48]{};
+                swprintf_s(value,unit&&size<10.?L"%.1f %s":L"%.0f %s",size,units[unit]);
+                res.sizeLabel=value;
+            }
             if (attrs == INVALID_FILE_ATTRIBUTES) {
                 res.missing = true;
             } else {
@@ -2485,6 +2529,7 @@ struct TimerPersistState {
     bool pomodoroMode = false;
     int phase = 0;
     int completedCycles = 0;
+    int selectedRound = 0; // Optional trailing field for older timer files.
     int presetSec = 25 * 60;
     int remainingSec = 25 * 60;
     int64_t remainingMs = 25LL * 60 * 1000;
@@ -2499,12 +2544,12 @@ static void SaveTimerPersistence(const TimerPersistState& ts) {
     if (f.empty()) return;
     char buf[256];
     int64_t remMs = (ts.remainingMs >= 0) ? ts.remainingMs : static_cast<int64_t>(ts.remainingSec) * 1000LL;
-    snprintf(buf, sizeof(buf), "%d|%d|%d|%d|%d|%d|%d|%d|%llu|%lld\n",
+    snprintf(buf, sizeof(buf), "%d|%d|%d|%d|%d|%d|%d|%d|%llu|%lld|%d\n",
              ts.pomodoroMode ? 1 : 0, ts.phase, ts.completedCycles,
              ts.presetSec, ts.remainingSec,
              ts.running ? 1 : 0, ts.completed ? 1 : 0, ts.cancelled ? 1 : 0,
              static_cast<unsigned long long>(ts.deadlineUtc100Ns),
-             static_cast<long long>(remMs));
+             static_cast<long long>(remMs), ts.selectedRound);
     EnqueueAsyncFileWrite(f, std::string(buf));
 }
 
@@ -2518,8 +2563,9 @@ static bool LoadTimerPersistence(TimerPersistState& ts, const ModSettings& cfg) 
     int pm = 0, ph = 0, cy = 0, pre = 1500, rem = 1500, run = 0, comp = 0, canc = 0;
     unsigned long long dl = 0;
     long long remMs = -1;
-    int nFields = sscanf(s.c_str(), "%d|%d|%d|%d|%d|%d|%d|%d|%llu|%lld",
-                         &pm, &ph, &cy, &pre, &rem, &run, &comp, &canc, &dl, &remMs);
+    int nFields = sscanf(s.c_str(), "%d|%d|%d|%d|%d|%d|%d|%d|%llu|%lld|%d",
+                         &pm, &ph, &cy, &pre, &rem, &run, &comp, &canc, &dl, &remMs, &ts.selectedRound);
+    if(nFields<11||ts.selectedRound<1||ts.selectedRound>8)ts.selectedRound=0;
     if (nFields >= 8) {
         ts.pomodoroMode = (pm != 0);
         ts.phase = ClampVal(ph, 0, 2);
@@ -2948,10 +2994,9 @@ static HttpFetchResult HttpGetHttpsUtf8Ex(
     std::string& outBody,DWORD& outStatus,std::atomic<uint64_t>* cancelSeq=nullptr,
     uint64_t mySeq=0,HttpsRequestOptions options={});
 
-// Keep the existing Windows Credential Manager targets for users upgrading from the local build.
 static constexpr wchar_t kGoogleCalendarCredential[]=L"MacDynamicIsland/GoogleCalendar";
 static constexpr wchar_t kGeminiCredential[]=L"MacDynamicIsland/Gemini";
-static std::wstring ReadIslandCredential(const wchar_t* target) {
+static std::wstring ReadJunkiNotchCredential(const wchar_t* target) {
     PCREDENTIALW credential=nullptr;
     if(!CredReadW(target,CRED_TYPE_GENERIC,0,&credential))return {};
     std::wstring result;
@@ -2962,7 +3007,7 @@ static std::wstring ReadIslandCredential(const wchar_t* target) {
     CredFree(credential);
     return result;
 }
-static bool WriteIslandCredential(const wchar_t* target,std::wstring& value) {
+static bool WriteJunkiNotchCredential(const wchar_t* target,std::wstring& value) {
     if(value.empty()){
         if(CredDeleteW(target,CRED_TYPE_GENERIC,0))return true;
         return GetLastError()==ERROR_NOT_FOUND;
@@ -3258,7 +3303,7 @@ static DWORD WINAPI CalendarThreadProc(LPVOID param) {
 
         while (WaitForSingleObject(stopEvt, 0) != WAIT_OBJECT_0 && IsActiveRuntime(rt)) {
             const ModSettings cfg=GetSettingsCopy();
-            const auto path=cfg.enableCalendar?GoogleCalendarPath(ReadIslandCredential(kGoogleCalendarCredential)):L"";
+            const auto path=cfg.enableCalendar?GoogleCalendarPath(ReadJunkiNotchCredential(kGoogleCalendarCredential)):L"";
             if(path!=feedPath){
                 feedPath=path;
                 feedBody.clear();
@@ -3292,7 +3337,7 @@ static DWORD WINAPI CalendarThreadProc(LPVOID param) {
                     {L"Accept: text/calendar\r\n",nullptr,true,4*1024*1024});
                 if(!IsActiveRuntime(rt))break;
                 const auto current=GetSettingsCopy();
-                if(!current.enableCalendar || path!=GoogleCalendarPath(ReadIslandCredential(kGoogleCalendarCredential)))continue;
+                if(!current.enableCalendar || path!=GoogleCalendarPath(ReadJunkiNotchCredential(kGoogleCalendarCredential)))continue;
                 feedStale=result!=HttpFetchResult::Ok || body.find("BEGIN:VCALENDAR")==body.npos ||
                     body.find("END:VCALENDAR")==body.npos;
                 if(!feedStale){
@@ -3935,13 +3980,8 @@ static bool ReadBoolMig(HKEY h,const wchar_t*k,const wchar_t*o,bool d){
     static ModSettings Load() {
         ModSettings s;
         HKEY hKey = nullptr;
-        constexpr auto kCurrentSettings =
-            L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
-        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kCurrentSettings, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
-            RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-                          L"SOFTWARE\\Windhawk\\Engine\\Mods\\local@mac-dynamic-island\\Settings",
-                          0, KEY_READ, &hKey);
-        }
+        RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings",
+                      0, KEY_READ, &hKey);
 StudioData::begin();
  s.hoverWeather=ReadBoolMig(hKey,L"weather.hover",nullptr,true);
  s.hoverBattery=ReadBoolMig(hKey,L"island.battery",nullptr,true);
@@ -3969,7 +4009,7 @@ StudioData::begin();
 
         // --- Appearance ---
         std::wstring styleStr = ReadStrMig(hKey, L"appearance.islandStyle", L"islandStyle", L"notch");
-        s.islandStyle = (styleStr == L"pill") ? IslandStyle::Pill : IslandStyle::Notch;
+        s.islandStyle = (styleStr == L"pill") ? JunkiNotchStyle::Pill : JunkiNotchStyle::Notch;
 
         std::wstring appStr = ReadStrMig(hKey, L"appearance.themeAppearance", L"themeAppearance", L"dark");
         if (appStr == L"light") s.themeAppearance = ThemeAppearance::Light;
@@ -3986,10 +4026,10 @@ StudioData::begin();
 
         // --- Materials ---
         std::wstring themeStr = ReadStrMig(hKey, L"materials.theme", L"theme", L"liquid_glass");
-        if (themeStr == L"solid") s.theme = IslandTheme::Solid;
-        else if (themeStr == L"acrylic") s.theme = IslandTheme::Acrylic;
-        else if (themeStr == L"mica") s.theme = IslandTheme::Mica;
-        else s.theme = IslandTheme::LiquidGlass;
+        if (themeStr == L"solid") s.theme = JunkiNotchTheme::Solid;
+        else if (themeStr == L"acrylic") s.theme = JunkiNotchTheme::Acrylic;
+        else if (themeStr == L"mica") s.theme = JunkiNotchTheme::Mica;
+        else s.theme = JunkiNotchTheme::LiquidGlass;
 
         s.blurStrength = ClampVal(ReadIntMig(hKey, L"materials.blurStrength", L"blurStrength", 100), 40, 200);
         s.appearanceTint = ClampVal(ReadIntMig(hKey,L"appearance.glassTint",nullptr,-1),-1,100);
@@ -4040,17 +4080,9 @@ StudioData::begin();
         s.lyricsKaraokeHighlight = ReadBoolMig(hKey, L"lyrics.karaokeHighlight", nullptr, true);
         s.lyricsOffsetMs = ClampVal(ReadIntMig(hKey, L"lyrics.offsetMs", nullptr, 0), -5000, 5000);
         {
-            std::wstring storedSource;
-            bool sourceChosen = TryReadRegStr(hKey, L"lyrics.source", storedSource) && !storedSource.empty();
-            if (StudioData::diff.count(L"lyrics.source")) sourceChosen = true;
-            PCWSTR hostSource = Wh_GetStringSetting(L"lyrics.source");
-            if (hostSource && hostSource[0] && wcscmp(hostSource, L"local") != 0) sourceChosen = true;
-            if (hostSource) Wh_FreeStringSetting(hostSource);
             std::wstring ls = ReadStrMig(hKey, L"lyrics.source", nullptr, L"local");
             s.lyricsSource = (ls == L"lrclib_local" || ls == L"lrclib_and_local")
                 ? LyricsSourceMode::LrclibAndLocal : LyricsSourceMode::LocalOnly;
-            // An absent local value is the schema default, not an explicit Local Only choice.
-            s.lyricsImplicitOnline = !sourceChosen && s.lyricsSource == LyricsSourceMode::LocalOnly;
         }
         s.lyricsLocalFolder = ReadStrMig(hKey, L"lyrics.localFolder", nullptr, L"");
         s.lyricsCompactMaxWidth = ClampVal(ReadIntMig(hKey, L"lyrics.compactMaxWidth", nullptr, 1200), 280, 1600);
@@ -4286,7 +4318,7 @@ StudioData::begin();
         s.activeProfileId = ReadStrMig(hKey, L"profiles.activeProfile", nullptr, L"standard");
 
         s.enableShortcuts = ReadBoolMig(hKey, L"shortcuts.enabled", nullptr, true);
-        s.hkToggleIsland = ReadStrMig(hKey, L"shortcuts.toggleIsland", nullptr, L"Ctrl+Alt+I");
+        s.hkToggleJunkiNotch = ReadStrMig(hKey, L"shortcuts.toggleIsland", nullptr, L"Ctrl+Alt+I");
         s.hkOpenControlCenter = ReadStrMig(hKey, L"shortcuts.openControlCenter", nullptr, L"Ctrl+Alt+C");
         s.hkOpenMedia = ReadStrMig(hKey, L"shortcuts.openMedia", nullptr, L"");
         s.hkOpenFileShelf = ReadStrMig(hKey, L"shortcuts.openFileShelf", nullptr, L"");
@@ -8611,7 +8643,7 @@ static DWORD WINAPI CameraThreadProc(LPVOID param) {
             break;
         }
 
-        // Negotiate bounded resolution (<= 640px wide) to minimize CPU load while sharp inside Island
+        // Negotiate bounded resolution (<= 640px wide) to minimize CPU load while sharp inside JunkiNotch
         UINT32 bestW = 0, bestH = 0;
         for (DWORD mIdx = 0; ; ++mIdx) {
             ComPtr<IMFMediaType> nativeType;
@@ -8827,16 +8859,19 @@ public:
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Drop(IDataObject* pDataObj, DWORD, POINTL, DWORD* pdwEffect) override {
-        if (m_hwnd) PostMessageW(m_hwnd, WM_APP_DROP_HOVER_STATE, 0, 0);
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* pDataObj, DWORD, POINTL where, DWORD* pdwEffect) override {
+        // Only cancellation should fold the target. A successful drop goes straight to Shelf.
         if (!m_accepts || !pDataObj) {
+            DragLeave();
             *pdwEffect = DROPEFFECT_NONE;
             return S_OK;
         }
         FORMATETC fmt{CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
         STGMEDIUM stg{};
         if (SUCCEEDED(pDataObj->GetData(&fmt, &stg))) {
-            HDROP hDrop = static_cast<HDROP>(GlobalLock(stg.hGlobal));
+            // DragQueryFileW expects the HDROP handle, including for movable HGLOBAL data.
+            HDROP hDrop = stg.tymed==TYMED_HGLOBAL?reinterpret_cast<HDROP>(stg.hGlobal):nullptr;
+            bool queued=false;
             if (hDrop) {
                 UINT count = DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
                 std::vector<std::wstring> paths;
@@ -8849,19 +8884,20 @@ public:
                         paths.push_back(std::move(path));
                     }
                 }
-                GlobalUnlock(stg.hGlobal);
                 if (!paths.empty() && m_hwnd) {
-                    {
-                        std::lock_guard<std::mutex> lock(g_dropQueueMutex);
-                        for (auto& p : paths) g_pendingDropPaths.push_back(std::move(p));
-                    }
-                    PostMessageW(m_hwnd, WM_APP_DROP_SHELF_ITEMS, 0, 0);
+                    std::lock_guard<std::mutex> lock(g_dropQueueMutex);
+                    const auto before=g_pendingDropPaths.size();
+                    for (auto& p : paths) g_pendingDropPaths.push_back(std::move(p));
+                    queued=PostMessageW(m_hwnd, WM_APP_DROP_SHELF_ITEMS, where.x, where.y)!=FALSE;
+                    if(!queued)g_pendingDropPaths.resize(before);
                 }
             }
             ReleaseStgMedium(&stg);
-            *pdwEffect = DROPEFFECT_COPY;
+            *pdwEffect = queued?DROPEFFECT_COPY:DROPEFFECT_NONE;
+            if(!queued)DragLeave();
             return S_OK;
         }
+        DragLeave();
         *pdwEffect = DROPEFFECT_NONE;
         return E_FAIL;
     }
@@ -9178,7 +9214,7 @@ enum class PresentationState {
     PinnedActivity
 };
 
-enum class IslandVisualMode {
+enum class JunkiNotchVisualMode {
     Compact = 0,
     OsdToast,
     DropTarget,
@@ -9254,7 +9290,7 @@ struct FrameScheduler {
 
 enum class HitId {
     None = 0,
-    IslandBody,
+    JunkiNotchBody,
     DismissReminder, ReminderLater, ReminderPrimary,
     CompactPrimary,
     CompactSecondary,
@@ -9402,7 +9438,7 @@ enum class HitId {
     CompResetAll,
     FlowIndicatorBase,    // + ActivityId
     FlowQuickItemBase,    // + order index
-    // v3.8.1 Living Island Visual Rebirth Hit Targets
+    // v3.8.1 Living JunkiNotch Visual Rebirth Hit Targets
     CompExprPreviewBase,    // + 0..15 quick expression preview chips
     CompPlayCatBase,        // + 0..3 (Games, Toys, Stories, Rift)
     CompStoryTriggerIdx,
@@ -9430,7 +9466,8 @@ enum class HitId {
     ClipToNoteBase,
     PanelAction, PanelPage,
     NoteCheckBase,        // + bracket char index in ws.note
-    LyricWheelBody
+    LyricWheelBody,
+    ShelfSelectMode
 };
 
 struct HitRegion {
@@ -9456,6 +9493,8 @@ struct ShelfEntry {
     std::wstring group;
     int thumbRetryCount = 0;
     uint64_t thumbGen = 0;
+    ULONGLONG arrivedAt=0;
+    std::wstring sizeLabel;
     ComPtr<ID2D1Bitmap> iconBitmap;
 };
 
@@ -9553,7 +9592,7 @@ struct MaterialGeometry {
 };
 
 struct MaterialParameters {
-    IslandTheme theme = IslandTheme::LiquidGlass;
+    JunkiNotchTheme theme = JunkiNotchTheme::LiquidGlass;
     bool isLight = false;
     bool transparencyEnabled = true;
     bool useLiveBackdrop = false;
@@ -9563,6 +9602,9 @@ struct MaterialParameters {
     float luminosityOpacity = 0.0f;
     D2D1_COLOR_F luminosityColor{};
     float glassTint = -1.f;
+    bool shelfGlass = false;
+    bool shelfDropGlass = false;
+    float shelfAfterglow = 0.f;
     float tintOpacity = 0.0f;
     D2D1_COLOR_F tintColor{};
     float noiseOpacity = 0.0f;
@@ -9794,7 +9836,7 @@ struct MaterialResourceCache {
     bool mediaGlowLight=false;
     bool hostRimIsLight = false;
     float hostRimHeightDip = -1.0f;
-    ComPtr<ID2D1StrokeStyle> dropDashStyle;
+    ComPtr<ID2D1StrokeStyle> dropDashStyle, shelfDashStyle;
     ComPtr<ID2D1StrokeStyle> iconStrokeStyle;
 
     // Persistent D2D1 Layers & Unit Icon Geometries (zero per-frame COM alloc)
@@ -9899,13 +9941,13 @@ struct MaterialResourceCache {
 // Live backdrop resources (HostCompositionUnderlay + WindowCaptureState)
 // ============================================================================
 
-struct IslandCompGeomWrapper : winrt::implements<
-    IslandCompGeomWrapper,
+struct JunkiNotchCompGeomWrapper : winrt::implements<
+    JunkiNotchCompGeomWrapper,
     winrt::Windows::Graphics::IGeometrySource2D,
-    IIslandGeometrySource2DInterop> {
+    IJunkiNotchGeometrySource2DInterop> {
 
     ComPtr<ID2D1Geometry> geom;
-    explicit IslandCompGeomWrapper(ComPtr<ID2D1Geometry> g) : geom(std::move(g)) {}
+    explicit JunkiNotchCompGeomWrapper(ComPtr<ID2D1Geometry> g) : geom(std::move(g)) {}
 
     HRESULT STDMETHODCALLTYPE GetGeometry(ID2D1Geometry** value) override {
         if (!value) return E_POINTER;
@@ -9918,11 +9960,11 @@ struct IslandCompGeomWrapper : winrt::implements<
     }
 };
 
-struct IslandBlurEffectDef : winrt::implements<
-    IslandBlurEffectDef,
+struct JunkiNotchBlurEffectDef : winrt::implements<
+    JunkiNotchBlurEffectDef,
     wge::IGraphicsEffect,
     wge::IGraphicsEffectSource,
-    IIslandGraphicsEffectD2D1Interop> {
+    IJunkiNotchGraphicsEffectD2D1Interop> {
 
     std::wstring effectName{L"Blur"};
     wge::IGraphicsEffectSource source{nullptr};
@@ -9983,11 +10025,11 @@ struct IslandBlurEffectDef : winrt::implements<
     }
 };
 
-struct IslandSaturationEffectDef : winrt::implements<
-    IslandSaturationEffectDef,
+struct JunkiNotchSaturationEffectDef : winrt::implements<
+    JunkiNotchSaturationEffectDef,
     wge::IGraphicsEffect,
     wge::IGraphicsEffectSource,
-    IIslandGraphicsEffectD2D1Interop> {
+    IJunkiNotchGraphicsEffectD2D1Interop> {
 
     std::wstring effectName{L"Sat"};
     wge::IGraphicsEffectSource source{nullptr};
@@ -10073,7 +10115,7 @@ struct HostCompositionUnderlay {
 
 struct WindowCaptureState {
     bool lastSentEnabled = false;
-    RECT lastSentIslandRc{};
+    RECT lastSentJunkiNotchRc{};
     RECT lastSentCanvasRc{};
     ULONGLONG lastSignalMs = 0;
 };
@@ -10427,7 +10469,7 @@ struct CompanionState {
     ULONGLONG nextAutonomousMs = 0;
     uint32_t rng = 0xC09A7103u;
 
-    // Living Hands V3 (IK targets & velocity/bounce in normalized Island offsets)
+    // Living Hands V3 (IK targets & velocity/bounce in normalized JunkiNotch offsets)
     HandPose leftHandPose = HandPose::Hidden;
     HandPose rightHandPose = HandPose::Hidden;
     float leftHandX = -0.35f, leftHandY = 0.85f;
@@ -10778,7 +10820,7 @@ struct PageTimingProbe {
     void Close(){ if(buffer){ UnmapViewOfFile(buffer); buffer=nullptr; } }
     void Begin(){
         if(buffer)return;
-        HANDLE h=OpenFileMappingW(FILE_MAP_WRITE,FALSE,L"Local\\MDI_PageTiming_128_v1");
+        HANDLE h=OpenFileMappingW(FILE_MAP_WRITE,FALSE,L"Local\\JunkiNotch_PageTiming_128_v1");
         if(!h)return;
         buffer=static_cast<Buffer*>(MapViewOfFile(h,FILE_MAP_WRITE,0,0,sizeof(Buffer)));
         CloseHandle(h);
@@ -10845,7 +10887,7 @@ struct PageLayers {
     }
 };
 
-struct IslandUiController {
+struct JunkiNotchUiController {
     PageLayers pageLayers;
     // A render-target-local transparent mask, independent of the live backdrop.
     ComPtr<ID2D1Bitmap> pageShadow;
@@ -10949,7 +10991,7 @@ struct IslandUiController {
 
     // Material Engine & Backdrop State
     bool hasQuickTheme = false;
-    IslandTheme quickTheme = IslandTheme::LiquidGlass;
+    JunkiNotchTheme quickTheme = JunkiNotchTheme::LiquidGlass;
     bool hasQuickAppearance = false;
     ThemeAppearance quickAppearance = ThemeAppearance::Dark;
     bool hasQuickSizing = false;
@@ -11010,23 +11052,36 @@ struct IslandUiController {
     double statLastRenderMs = 0.0;
 
     // State (Adaptive Presentation + Persistent Activity Separation)
-    IslandVisualMode mode = IslandVisualMode::Compact;
+    JunkiNotchVisualMode mode = JunkiNotchVisualMode::Compact;
     PresentationState presState = PresentationState::Idle;
     ActivityId expandedActivity = ActivityId::ControlCenter;
     ActivityId compactPrimary = ActivityId::None;
     ActivityId compactSecondary = ActivityId::None;
-    IslandVisualMode preOsdMode = IslandVisualMode::Compact;
+    JunkiNotchVisualMode preOsdMode = JunkiNotchVisualMode::Compact;
     ActivityId preOsdActivity = ActivityId::ControlCenter;
     bool ccShowMore = false;
     bool workstationLocked = false;
     bool lockConfirmPending = false;
     ULONGLONG lockConfirmExpireMs = 0;
     bool screenshotHiding = false;
-    IslandVisualMode preScreenshotMode = IslandVisualMode::Compact;
+    JunkiNotchVisualMode preScreenshotMode = JunkiNotchVisualMode::Compact;
 
     bool pinned = false;
     bool mouseInside = false;
     bool dragHovering = false;
+    bool shelfSelecting = false;
+    void EndShelfSelection() {
+        shelfSelecting=false;
+        lastShelfClickIdx=-1;
+        shelfClearUntilMs=0;
+        for(auto& file:shelf)file.selected=false;
+        renderDirty=true;
+    }
+    ULONGLONG shelfEnterMs=0;
+    float shelfReveal=1.f,shelfArrow=0.f;
+    bool shelfWasExpanded=false;
+    float shelfOriginW=0,shelfOriginH=0;
+    ULONGLONG shelfArrivalUntil=0;
     bool hiddenByFullscreen = false;
     bool animTimerHighFps = false;
     ULONGLONG lastFullscreenCheckMs = 0;
@@ -11077,6 +11132,50 @@ struct IslandUiController {
     bool pomodoroMode = false;
     int timerPhase = 0; // 0=Focus, 1=ShortBreak, 2=LongBreak
     int timerCompletedCycles = 0;
+    int timerSelectedRound = 0;
+    static constexpr int pomoFirst = 600; // Alternating focus and rest segments.
+    static bool IsPomoSegment(int id){return id>=pomoFirst && id<pomoFirst+16;}
+    float pomoHot[16]{};
+    // Animate visual coverage separately from the countdown and session history.
+    struct PomoFill {
+        struct Segment { float value=0,velocity=0; };
+        Segment segments[16]{};
+        int count=0,selected=0;
+        ULONGLONG last=0,until=0;
+        void stop(){until=0;}
+        bool advance(ULONGLONG now){
+            if(!until)return false;
+            if(now>=until){stop();return false;}
+            if(now<=last)return true;
+            // Exact critically damped step. A new click retains the current velocity.
+            constexpr float rate=6.9f;
+            const float dt=float(now-last)*.001f, decay=std::exp(-rate*dt);
+            last=now;
+            for(int i=0;i<count;++i){
+                auto& part=segments[i];
+                const float target=i<selected?1.f:0.f;
+                const float delta=part.value-target;
+                const float slope=part.velocity+rate*delta;
+                part.value=ClampVal(target+(delta+slope*dt)*decay,0.f,1.f);
+                part.velocity=(part.velocity-rate*slope*dt)*decay;
+            }
+            return true;
+        }
+        void select(int total,int old,int next,float elapsed,ULONGLONG now,bool reduced){
+            if(reduced){stop();return;}
+            if(!advance(now)||count!=2*total||selected!=old){
+                count=2*total;
+                for(int i=0;i<count;++i)segments[i]={i<old?1.f:i==old?elapsed:0.f,0.f};
+            }
+            selected=next;
+            last=now;
+            until=now+1050;
+        }
+        float coverage(int i,float normal)const{
+            return until?std::max(segments[i].value,i==selected?normal:0.f):normal;
+        }
+    } pomoFill;
+    bool pomoTrackMoving=false;
     int timerPresetSec = 25 * 60;
     int timerRemainingSec = 25 * 60;
     int64_t timerRemainingMs = 25LL * 60 * 1000;
@@ -11149,7 +11248,7 @@ struct IslandUiController {
 
     // Navigation & v3.6.0 module states
     std::vector<ActivityId> navStack;
-    // Island Flow Navigation v3.8.4 (selection is separate from background activity runtime)
+    // JunkiNotch Flow Navigation v3.8.4 (selection is separate from background activity runtime)
     struct FlowNav {
         bool hydrated = false;
         bool manual = false;
@@ -11312,7 +11411,7 @@ struct IslandUiController {
     float panelMenuProgress=0.f;
     float foldingDock=0.f;
     bool CoordinatedLeave(const ModSettings& cfg) const {
-        return mode==IslandVisualMode::Expanded&&expandedActivity==ActivityId::Media&&
+        return mode==JunkiNotchVisualMode::Expanded&&expandedActivity==ActivityId::Media&&
             !mediaShowLyrics&&cfg.dockEnabled&&!pinned&&!keyboardModeActive&&
             !ws.dragging&&activeDragId==HitId::None&&!foldedLyricsUnderPointer;
     }
@@ -11362,6 +11461,44 @@ struct IslandUiController {
     ComPtr<ID2D1LinearGradientBrush> reminderGradient;
     ComPtr<ID2D1LinearGradientBrush> pomoSweep[3];
     ComPtr<ID2D1RadialGradientBrush> pomoHalo[3];
+    ComPtr<ID2D1RadialGradientBrush> shelfLight;
+    ComPtr<ID2D1Layer> shelfFade;
+    ComPtr<ID2D1LinearGradientBrush> shelfWave;
+    ComPtr<ID2D1RadialGradientBrush> shelfBloom;
+    D2D1_POINT_2F shelfRipple{200,162};
+    D2D1_POINT_2F shelfGlow{200,94},shelfGlowLead{200,94};
+    static float ShelfRingAlpha(int band,float age){
+        const float p=ClampVal(age/610.f,0.f,1.f);
+        const float strength=(1.f-.51f*p)*(1.f-DockReveal((age-470.f)/140.f));
+        const float opacity=band==0?.245f:band==1?.136f:band==-1?.118f:band==2?.054f:.043f;
+        return strength*opacity;
+    }
+    static float ShelfWaveRadius(float age){
+        const float ms=ClampVal(age,0.f,610.f);
+        return 13.f+ms*(.596f-.00024f*ms);
+    }
+    static float ShelfWaveEnvelope(float y){
+        return DockReveal((y-42.f)/118.f);
+    }
+    static float ShelfWaveBandOffset(int band){
+        return band==0?0.f:band==1?12.5f:band==-1?-12.5f:band==2?23.5f:-23.5f;
+    }
+    static float ShelfCardPhase(float age){
+        // Let the leading wave appear before the card settles into place.
+        return ClampVal((age-76.f)/299.f,0.f,1.f);
+    }
+    void TrackShelfLight(float x,float y,float seconds,bool snap){
+        // Two cascaded filters follow the pointer independently of frame rate.
+        const float k=ClampVal(seconds,0.f,.25f)*16.6f;
+        const float decay=std::exp(-k);
+        auto step=[&](float& lead,float& value,float target){
+            const float error=lead-target;
+            value=snap?target:target+(value-target+k*error)*decay;
+            lead=snap?target:target+error*decay;
+        };
+        step(shelfGlowLead.x,shelfGlow.x,ClampVal(x,29.f,371.f));
+        step(shelfGlowLead.y,shelfGlow.y,ClampVal(y,56.f,148.f));
+    }
     ULONGLONG pomoLastDraw=0;
     bool taskAgenda=false, taskMonthView=false;
     std::chrono::sys_days agendaDay{}; // zero follows local today
@@ -11392,6 +11529,27 @@ struct IslandUiController {
     DWORD idleInputStamp=0;
     float idleReveal=0.f,idleGaze=0.f,idleLift=0.f,idleWake=0.f;
     bool mediaVolumeOpen = false;
+    struct MusicRail {
+        float value=0,from=0;
+        bool target=false;
+        ULONGLONG changed=0;
+        bool step(bool open,bool snap,ULONGLONG now,bool speaker){
+            if(snap){value=open?1.f:0.f;target=open;changed=0;return false;}
+            if(open!=target){
+                target=open;from=value;changed=now;
+            }
+            const float end=open?1.f:0.f;
+            if(value==end){changed=0;return false;}
+            // Delay the first reveal and bridge the gap between the speaker and the rail.
+            const int delay=speaker?(open?(from==0?85:0):680):0;
+            const float ms=speaker?(open?330.f:260.f):(open?160.f:210.f);
+            const float t=ClampVal((float(now-changed)-delay)/ms,0.f,1.f);
+            const float ease=speaker&&open?1.f-(1.f-t)*(1.f-t):t*t*(3.f-2.f*t);
+            value=t>=1.f?end:from+(end-from)*ease;
+            if(t>=1.f)changed=0;
+            return t>0.f&&t<1.f;
+        }
+    } musicSeekRail,musicVolumeRail;
     Spring pageSlide;
     struct PagePose {float x,alpha;};
     PagePose pageIn{112.f,0.f},pageExit{0.f,1.f};
@@ -11531,10 +11689,10 @@ struct IslandUiController {
     bool dropRegistered = false;
 };
 
-static void TriggerEyeEvent(IslandUiController& ui, EyeExpression expr, int priority, ULONGLONG durationMs);
+static void TriggerEyeEvent(JunkiNotchUiController& ui, EyeExpression expr, int priority, ULONGLONG durationMs);
 
-static void SyncCameraActivation(IslandUiController& ui, const ModSettings& cfg);
-static bool SyncCapturePolicyForUi(IslandUiController& ui, const ModSettings& cfg);
+static void SyncCameraActivation(JunkiNotchUiController& ui, const ModSettings& cfg);
+static bool SyncCapturePolicyForUi(JunkiNotchUiController& ui, const ModSettings& cfg);
 static bool IsReducedMotionActive(const ModSettings& cfg);
 
 static std::vector<ActivityId> ResolveControlCenterFavorites(const ModSettings& cfg) {
@@ -11614,7 +11772,7 @@ static void ReleaseDxgiCapture(BackdropProvider& bp) {
     bp.asyncTask.reset();
 }
 
-static void InvalidateMaterialCaches(IslandUiController& ui, bool resetOptGeom = true) {
+static void InvalidateMaterialCaches(JunkiNotchUiController& ui, bool resetOptGeom = true) {
     MaterialResourceCache& mc = ui.matCache;
     mc.micaBmp.Reset();
     mc.acrylicBackdropBmp.Reset();
@@ -11653,10 +11811,10 @@ static void ResetMaterialEffects(MaterialResourceCache& mc) {
     mc.effectsReady = false;
 }
 
-static void DestroyHostCompositionUnderlay(IslandUiController& ui);
-static void DestroyWindowCaptureProvider(IslandUiController& ui);
+static void DestroyHostCompositionUnderlay(JunkiNotchUiController& ui);
+static void DestroyWindowCaptureProvider(JunkiNotchUiController& ui);
 
-static void DestroyBackdropResources(IslandUiController& ui) {
+static void DestroyBackdropResources(JunkiNotchUiController& ui) {
     MaterialResourceCache& mc = ui.matCache;
     ResetMaterialEffects(mc);
     mc.clipLayer.Reset();
@@ -11752,10 +11910,11 @@ static void ResetMaterialBrushes(MaterialResourceCache& mc) {
     mc.mediaArtworkGlow.Reset();mc.compactArtworkGlow.Reset();mc.lyricFade.Reset();mc.lyricLayer.Reset();mc.musicLaneLayer.Reset();
     mc.hostRimHeightDip = -1.0f;
     mc.dropDashStyle.Reset();
+    mc.shelfDashStyle.Reset();
     mc.iconStrokeStyle.Reset();
 }
 
-static void DestroyRenderSurface(IslandUiController& ui) {
+static void DestroyRenderSurface(JunkiNotchUiController& ui) {
     ui.pageLayers.reset();
     ui.pageShadow.Reset();ui.pageShadowFailed=false;
     ui.pageInsetPx=ui.pageBottomTrimPx=0;
@@ -11765,6 +11924,10 @@ static void DestroyRenderSurface(IslandUiController& ui) {
     ui.flow.fadeLayer.Reset();
     for(auto& brush:ui.pomoSweep)brush.Reset();
     for(auto& brush:ui.pomoHalo)brush.Reset();
+    ui.shelfLight.Reset();
+    ui.shelfWave.Reset();
+    ui.shelfBloom.Reset();
+    ui.shelfFade.Reset();
     ui.reminderGradient.Reset();ui.noticeSwap.clear();ui.noticeBitmap.Reset();ui.noticePixels.reset();
     ui.rt.Reset();
     ui.rgnValid = false;
@@ -11806,7 +11969,7 @@ static void DestroyRenderSurface(IslandUiController& ui) {
     }
 }
 
-static bool EnsureMaterialBrushes(IslandUiController& ui) {
+static bool EnsureMaterialBrushes(JunkiNotchUiController& ui) {
     if (!ui.rt) return false;
     MaterialResourceCache& mc = ui.matCache;
     if (!mc.brScratch) ui.rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), mc.brScratch.Put());
@@ -11827,6 +11990,12 @@ static bool EnsureMaterialBrushes(IslandUiController& ui) {
     if (!mc.brRed) ui.rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), mc.brRed.Put());
     if (!mc.brAmber) ui.rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), mc.brAmber.Put());
     if (!mc.brFocusIndicator) ui.rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), mc.brFocusIndicator.Put());
+    if(!mc.shelfDashStyle&&ui.d2dFactory){
+        const float dashes[]={2.1f,3.1f};
+        ui.d2dFactory->CreateStrokeStyle(D2D1::StrokeStyleProperties(
+            D2D1_CAP_STYLE_ROUND,D2D1_CAP_STYLE_ROUND,D2D1_CAP_STYLE_ROUND,
+            D2D1_LINE_JOIN_ROUND,10.f,D2D1_DASH_STYLE_CUSTOM,0.f),dashes,2,mc.shelfDashStyle.Put());
+    }
     if (!mc.dropDashStyle && ui.d2dFactory) {
         float dashes[] = {5.0f, 4.0f};
         ui.d2dFactory->CreateStrokeStyle(
@@ -11866,7 +12035,7 @@ static bool EnsureMaterialBrushes(IslandUiController& ui) {
     return static_cast<bool>(mc.brScratch);
 }
 
-static bool EnsureRenderSurface(IslandUiController& ui, const ModSettings& cfg) {
+static bool EnsureRenderSurface(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (ui.rt && !ui.surfaceDirty) {
         return true;
     }
@@ -12003,7 +12172,7 @@ static float QueryWindowsTextScaleFactor() {
     return 1.0f;
 }
 
-static bool RebuildTextFormats(IslandUiController& ui, float textScale) {
+static bool RebuildTextFormats(JunkiNotchUiController& ui, float textScale) {
     if (!ui.dwriteFactory) return false;
     float s = ClampVal(textScale, 1.0f, 1.25f);
     ui.textScaleFactor = s;
@@ -12081,7 +12250,7 @@ static bool RebuildTextFormats(IslandUiController& ui, float textScale) {
     return true;
 }
 
-static bool InitD2DResources(IslandUiController& ui) {
+static bool InitD2DResources(JunkiNotchUiController& ui) {
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, ui.d2dFactory.Put()))) return false;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(ui.dwriteFactory.Put())))) return false;
     CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(ui.wicFactory.Put()));
@@ -12327,7 +12496,7 @@ static void LoadProfilesPersistence(std::vector<WorkspaceProfile>& outProfiles, 
     if (!found) outActiveId = L"standard";
 }
 
-static ModSettings ResolveEffectiveSettings(const IslandUiController& ui, const ModSettings& base) {
+static ModSettings ResolveEffectiveSettings(const JunkiNotchUiController& ui, const ModSettings& base) {
     ModSettings eff = base;
     for (const auto& p : ui.profiles) {
         if (_wcsicmp(p.id.c_str(), ui.activeProfileId.c_str()) == 0) {
@@ -12380,7 +12549,7 @@ static void SaveHistoryPersistence(const std::vector<ActivityHistoryEntry>& hist
     EnqueueAsyncFileWrite(f, out);
 }
 
-static void LoadHistoryPersistence(IslandUiController& ui, const ModSettings& cfg) {
+static void LoadHistoryPersistence(JunkiNotchUiController& ui, const ModSettings& cfg) {
     ui.history.clear();
     if (!cfg.historyPersistLocal || !cfg.enableHistory) return;
     std::wstring f = GetModStorageFilePath(L"history_v36.dat");
@@ -12411,7 +12580,7 @@ static void LoadHistoryPersistence(IslandUiController& ui, const ModSettings& cf
     }
 }
 
-static bool IslandNotice(OsdKind k){
+static bool JunkiNotchNotice(OsdKind k){
     return k==OsdKind::CalendarReminder||k==OsdKind::DownloadDone||k==OsdKind::UtilityReminder||
            k==OsdKind::TrackChange||k==OsdKind::ShelfAdded||k==OsdKind::NoteSaved;
 }
@@ -12425,15 +12594,15 @@ static void SplitAppNotice(OsdEvent& e){
     }
 }
 static void ProtectPreview(OsdEvent& ev,const ModSettings& cfg){
-    if(!cfg.showPreview&&IslandNotice(ev.kind)){
+    if(!cfg.showPreview&&JunkiNotchNotice(ev.kind)){
         if(ev.kind==OsdKind::UtilityReminder&&ev.intVal==146){
             ev.appLogo.reset();ev.text=L"Windows";ev.subtext=cfg.resolvedLang==UiLang::Vi?L"Thông báo mới":L"New notification";return;
         }
-        ev.text=cfg.resolvedLang==UiLang::Vi?L"Thông báo Island":L"Island notification";
+        ev.text=cfg.resolvedLang==UiLang::Vi?L"Thông báo JunkiNotch":L"JunkiNotch notification";
         ev.subtext.clear();
     }
 }
-static void RecordActivityHistory(IslandUiController& ui, const OsdEvent& ev, const ModSettings& cfg) {
+static void RecordActivityHistory(JunkiNotchUiController& ui, const OsdEvent& ev, const ModSettings& cfg) {
     if (!cfg.enableHistory || ev.kind == OsdKind::None) return;
     int cat = 2; // 0=Time, 1=Device, 2=System
     switch (ev.kind) {
@@ -12498,7 +12667,7 @@ static void RecordActivityHistory(IslandUiController& ui, const OsdEvent& ev, co
     }
 }
 
-static void ParseAndLoadWorldClocks(IslandUiController& ui, const ModSettings& cfg) {
+static void ParseAndLoadWorldClocks(JunkiNotchUiController& ui, const ModSettings& cfg) {
     std::wstring spec = cfg.worldClockZones;
     if (spec.empty()) spec = L"UTC|UTC;Eastern Standard Time|New York;GMT Standard Time|London;Tokyo Standard Time|Tokyo";
     if (ui.lastClockZonesSpec == spec && !ui.worldClocks.empty()) return;
@@ -12658,7 +12827,7 @@ static int DetectLauncherKind(const std::wstring& target) {
     return 0;
 }
 
-static void InitLauncherEntries(IslandUiController& ui, const ModSettings& cfg) {
+static void InitLauncherEntries(JunkiNotchUiController& ui, const ModSettings& cfg) {
     ui.launcherItems.clear();
     bool loadedFile = LoadLauncherPersistence(ui.launcherItems);
 
@@ -12732,7 +12901,7 @@ static ComPtr<ID2D1Bitmap> ExtractHIconToBitmap(ID2D1RenderTarget* rt, IWICImagi
     return bmp;
 }
 
-static void RefreshOpenWindows(IslandUiController& ui, const ModSettings& cfg) {
+static void RefreshOpenWindows(JunkiNotchUiController& ui, const ModSettings& cfg) {
     ui.openWindows.clear();
     ui.lastWinRefreshMs = GetTickCount64();
 
@@ -12743,7 +12912,7 @@ static void RefreshOpenWindows(IslandUiController& ui, const ModSettings& cfg) {
     }
 
     struct EnumCtx {
-        IslandUiController* ui;
+        JunkiNotchUiController* ui;
         IVirtualDesktopManager* vdm;
         HWND fg;
         bool curDesktopOnly;
@@ -12870,10 +13039,10 @@ static void FinishMaterialGeometry(MaterialGeometry& g,float bottomRadius) {
 
 // Same display inset for the compact pill, expanded surface and Studio preview.
 static constexpr float kFloatingInset=10.f;
-static MaterialGeometry ComputeMaterialGeometry(const IslandUiController& ui, const ModSettings& cfg) {
+static MaterialGeometry ComputeMaterialGeometry(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     MaterialGeometry g;
     g.cx = ui.canvasDipW * 0.5f;
-    g.isNotch = (cfg.islandStyle == IslandStyle::Notch);
+    g.isNotch = (cfg.islandStyle == JunkiNotchStyle::Notch);
     g.topY = g.isNotch ? static_cast<float>(cfg.topOffset) : std::max(float(cfg.topOffset),kFloatingInset);
     // Keep the top anchored as the spring changes height.
     if(!g.isNotch)g.topY=std::round(g.topY*std::max(.5f,ui.dpiScale))/std::max(.5f,ui.dpiScale);
@@ -12881,7 +13050,7 @@ static MaterialGeometry ComputeMaterialGeometry(const IslandUiController& ui, co
     g.w = std::max(60.0f, ui.spW.x);
     g.h = std::max(4.0f, ui.spH.x);
     if (cfg.companionEnabled && cfg.companionLivingMaterial && !IsReducedMotionActive(cfg) &&
-        !ui.focusActive && ui.mode != IslandVisualMode::OsdToast) {
+        !ui.focusActive && ui.mode != JunkiNotchVisualMode::OsdToast) {
         // Opt-in Living Material contour modulation bounded safely <= 2.2 DIP
         float breath = std::sin(ui.eyes.breathPhase) * 0.85f;
         float beatFlex = 0.0f;
@@ -13547,10 +13716,10 @@ enum class IconGlyph {
     return 0.0f;
 }
 
-static void RegisterHit(IslandUiController& ui, HitId id, int param, const D2D1_RECT_F& rect, bool enabled);
+static void RegisterHit(JunkiNotchUiController& ui, HitId id, int param, const D2D1_RECT_F& rect, bool enabled);
 
 struct UiDrawCtx {
-    IslandUiController& ui;
+    JunkiNotchUiController& ui;
     const ModSettings& cfg;
     const MaterialResourceCache& mc;
     const MaterialPalette& pal;
@@ -13978,7 +14147,7 @@ static bool CheckMonitorFullscreen(HMONITOR targetMon, const RECT& monRect, HWND
             wcscmp(cls, L"WorkerW") == 0 ||
             wcscmp(cls, L"Shell_TrayWnd") == 0 ||
             wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-            IsJunkiNotchWindowClass(cls)) {
+            wcsncmp(cls, L"JunkiNotch", 10) == 0) {
             return false;
         }
     }
@@ -13995,7 +14164,7 @@ static bool CheckMonitorFullscreen(HMONITOR targetMon, const RECT& monRect, HWND
     return borderless;
 }
 
-static void PollSystemStats(IslandUiController& ui, const ModSettings& cfg) {
+static void PollSystemStats(JunkiNotchUiController& ui, const ModSettings& cfg) {
     ULONGLONG now = GetTickCount64();
     ULONGLONG minInterval = static_cast<ULONGLONG>(std::max(300, cfg.sysMonPollIntervalMs));
     if (now - ui.lastSysStatPollMs < minInterval && ui.lastSysStatPollMs != 0) return;
@@ -14124,11 +14293,12 @@ static void PollSystemStats(IslandUiController& ui, const ModSettings& cfg) {
     }
 }
 
-static void SaveUiTimerState(const IslandUiController& ui) {
+static void SaveUiTimerState(const JunkiNotchUiController& ui) {
     TimerPersistState ts;
     ts.pomodoroMode = ui.pomodoroMode;
     ts.phase = ui.timerPhase;
     ts.completedCycles = ui.timerCompletedCycles;
+    ts.selectedRound = ui.timerSelectedRound;
     ts.presetSec = ui.timerPresetSec;
     ts.remainingSec = ui.timerRemainingSec;
     ts.remainingMs = ui.timerRemainingMs;
@@ -14139,7 +14309,7 @@ static void SaveUiTimerState(const IslandUiController& ui) {
     SaveTimerPersistence(ts);
 }
 
-static void PersistCurrentShelf(const IslandUiController& ui, const ModSettings& cfg) {
+static void PersistCurrentShelf(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     SaveShelfMetaV36(ui.shelf);
     if (!cfg.fileShelfPersist) return;
     std::vector<std::wstring> paths;
@@ -14160,10 +14330,20 @@ static int DisplayPomodoroRound(int completed,int phase,int total){
     return std::max(0,completed-(phase==1?1:0))%total+1;
 }
 
-static void AdvancePomodoroPhase(IslandUiController& ui, const ModSettings& cfg, bool autoStartNext) {
+static int CurrentPomoRound(const JunkiNotchUiController& ui,int total){
+    if(ui.timerPhase==2)return total;
+    if(ui.timerSelectedRound>0)return std::min(ui.timerSelectedRound,ui.timerPhase==1?total-1:total);
+    return DisplayPomodoroRound(ui.timerCompletedCycles,ui.timerPhase,total);
+}
+
+static void AdvancePomodoroPhase(JunkiNotchUiController& ui, const ModSettings& cfg, bool autoStartNext) {
+    const int total=std::max(2,cfg.pomodoroCyclesBeforeLong);
+    const int round=CurrentPomoRound(ui,total);
+    ui.pomoFill.stop();
+    ui.timerSelectedRound=ui.timerPhase==0?round:round%total+1;
     if (ui.timerPhase == 0) {
         ui.timerCompletedCycles++;
-        if (ui.timerCompletedCycles % std::max(2, cfg.pomodoroCyclesBeforeLong) == 0) {
+        if (round==total) {
             ui.timerPhase = 2; // Long Break
         } else {
             ui.timerPhase = 1; // Short Break
@@ -14184,7 +14364,7 @@ static void AdvancePomodoroPhase(IslandUiController& ui, const ModSettings& cfg,
     SaveUiTimerState(ui);
 }
 
-static void LoadFocusToday(IslandUiController& ui){
+static void LoadFocusToday(JunkiNotchUiController& ui){
     SYSTEMTIME local{};GetLocalTime(&local);
     const int today=local.wYear*10000+local.wMonth*100+local.wDay;
     if(ui.focusDay==today)return;
@@ -14199,7 +14379,7 @@ static void LoadFocusToday(IslandUiController& ui){
         ui.focusSessions=std::clamp(sessions,0,1440);
     }
 }
-static void CompleteTimerSession(IslandUiController& ui, const ModSettings& cfg) {
+static void CompleteTimerSession(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (ui.timerCompleted && !ui.timerRunning) return;
     const UiStrings& L = GetStrings(cfg.resolvedLang);
     ui.timerRemainingMs = 0;
@@ -14227,7 +14407,8 @@ static void CompleteTimerSession(IslandUiController& ui, const ModSettings& cfg)
     const bool vi=cfg.resolvedLang==UiLang::Vi;
     if(ui.pomodoroMode){
         bool focus=ui.timerPhase==0;
-        int next=focus?((ui.timerCompletedCycles+1)%std::max(2,cfg.pomodoroCyclesBeforeLong)?1:2):0;
+        const int count=std::max(2,cfg.pomodoroCyclesBeforeLong);
+        int next=focus?(CurrentPomoRound(ui,count)==count?2:1):0;
         ev.intVal=next+1;ev.durationMs=30000;
         ev.text=focus?(vi?L"Đã xong phiên tập trung":L"Focus complete"):(vi?L"Hết giờ nghỉ":L"Break over");
         ev.subtext=next==0?(vi?L"Trở lại tập trung":L"Back to focus"):
@@ -14243,7 +14424,7 @@ static void CompleteTimerSession(IslandUiController& ui, const ModSettings& cfg)
     ui.renderDirty = true;
 }
 
-static void RegisterHit(IslandUiController& ui, HitId id, int param, const D2D1_RECT_F& rect, bool enabled = true) {
+static void RegisterHit(JunkiNotchUiController& ui, HitId id, int param, const D2D1_RECT_F& rect, bool enabled = true) {
     if (ui.flow.suppressHits) return;
     ui.pendingHits.push_back(HitRegion{id, param, rect, enabled});
 }
@@ -14259,12 +14440,12 @@ static bool IsReducedMotionActive(const ModSettings& cfg) {
     return false;
 }
 
-static bool CanDisplayReplacementOsd(const IslandUiController& ui, const ModSettings& cfg) {
+static bool CanDisplayReplacementOsd(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!cfg.hideNativeOsd) return false;
     if (ui.hiddenByFullscreen || ui.workstationLocked || ui.screenshotHiding) return false;
     if (!ui.rt || !ui.hwnd || !IsWindowVisible(ui.hwnd)) return false;
-    if (ui.mode == IslandVisualMode::DropTarget || ui.activeDragId != HitId::None) return false;
-    if (ui.mode == IslandVisualMode::Expanded &&
+    if (ui.mode == JunkiNotchVisualMode::DropTarget || ui.activeDragId != HitId::None) return false;
+    if (ui.mode == JunkiNotchVisualMode::Expanded &&
         (ui.pinned || (ui.expandedActivity == ActivityId::Webcam && ui.cameraUserStarted))) {
         return false;
     }
@@ -14314,13 +14495,13 @@ static double ComputeEffectiveMediaPosSec(const MediaState& media, ULONGLONG now
     return ClampVal(curPos, 0.0, maxSec);
 }
 
-static double RenderedMediaPosition(const IslandUiController& ui,const MediaState& media,ULONGLONG now){
+static double RenderedMediaPosition(const JunkiNotchUiController& ui,const MediaState& media,ULONGLONG now){
     const bool seeking=ui.activeDragId==HitId::MediaSeekBar&&ui.dragTrack==media.trackGeneration;
     return ui.shownTrack==media.trackGeneration&&(seeking||now<ui.previewUntil)
         ?ui.previewPosition:ComputeEffectiveMediaPosSec(media,now);
 }
 
-static bool CompactLyricsRequested(const IslandUiController& ui, const MediaState& media) {
+static bool CompactLyricsRequested(const JunkiNotchUiController& ui, const MediaState& media) {
     // Local and cached lines are safe to display without opting into a lookup.
     const bool ready=ui.lyricsData.status==LyricsStatus::Synced&&ui.lyricActiveIdx>=0&&
         ui.lyricActiveIdx<int(ui.lyricsData.lines.size())&&ui.lyricTrackGeneration==media.trackGeneration&&
@@ -14328,16 +14509,16 @@ static bool CompactLyricsRequested(const IslandUiController& ui, const MediaStat
     return media.active && (ui.mediaLaneChosen ? ui.mediaInlineLyrics : ready||ui.compactIntro);
 }
 
-static bool UseCompactMusicClock(const IslandUiController& ui,const ModSettings& cfg,const MediaState& media){
+static bool UseCompactMusicClock(const JunkiNotchUiController& ui,const ModSettings& cfg,const MediaState& media){
     return ui.compactPrimary==ActivityId::Media && ui.compactSecondary==ActivityId::None &&
         media.active && (media.playing || media.paused) && (!cfg.lyricsCompactEnabled || !CompactLyricsRequested(ui,media));
 }
 
-static bool LyricsAreaOpen(const IslandUiController& ui) {
+static bool LyricsAreaOpen(const JunkiNotchUiController& ui) {
     return (ui.mediaLaneChosen && ui.mediaInlineLyrics) || ui.mediaShowLyrics;
 }
 
-static int LyricsLookupMode(const IslandUiController& ui, const ModSettings& cfg) {
+static int LyricsLookupMode(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (ui.lyricsOnlineOverride >= 0) return ui.lyricsOnlineOverride;
     if (cfg.lyricsSource == LyricsSourceMode::LrclibAndLocal) return -1;
     if (cfg.lyricsImplicitOnline && LyricsAreaOpen(ui)) return 1;
@@ -14346,7 +14527,7 @@ static int LyricsLookupMode(const IslandUiController& ui, const ModSettings& cfg
 
 enum class LyricsOnlineUi { Off, On, Auto };
 
-static LyricsOnlineUi LyricsOnlineUiState(const IslandUiController& ui, const ModSettings& cfg) {
+static LyricsOnlineUi LyricsOnlineUiState(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     const int mode = LyricsLookupMode(ui, cfg);
     if (mode == 0) return LyricsOnlineUi::Off;
     if (mode == 1 && ui.lyricsOnlineOverride < 0 && cfg.lyricsImplicitOnline) return LyricsOnlineUi::Auto;
@@ -14354,7 +14535,7 @@ static LyricsOnlineUi LyricsOnlineUiState(const IslandUiController& ui, const Mo
     return LyricsOnlineUi::Off;
 }
 
-static const wchar_t* LyricsOnlineButtonLabel(const IslandUiController& ui, const ModSettings& cfg, const UiStrings& labels) {
+static const wchar_t* LyricsOnlineButtonLabel(const JunkiNotchUiController& ui, const ModSettings& cfg, const UiStrings& labels) {
     switch (LyricsOnlineUiState(ui, cfg)) {
         case LyricsOnlineUi::Auto: return cfg.resolvedLang == UiLang::Vi ? L"Tự động" : L"Auto";
         case LyricsOnlineUi::On: return labels.lyricsOnlineOn;
@@ -14362,9 +14543,9 @@ static const wchar_t* LyricsOnlineButtonLabel(const IslandUiController& ui, cons
     }
 }
 
-static bool EvaluateActiveLyric(IslandUiController& ui, const ModSettings& cfg, const MediaState& media, ULONGLONG nowTick);
+static bool EvaluateActiveLyric(JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media, ULONGLONG nowTick);
 
-static void NoteLyricsAreaOpened(IslandUiController& ui, const ModSettings& cfg, const MediaState& media) {
+static void NoteLyricsAreaOpened(JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media) {
     if (!media.active) return;
     const std::wstring keyBefore = ui.lyricsTrackKey;
     const uint64_t generationBefore = ui.lyricTrackGeneration;
@@ -14406,7 +14587,7 @@ static float LyricSweepProgress(const LyricLine& ln,double pos,double duration){
 }
 
 static bool EvaluateActiveLyric(
-    IslandUiController& ui, const ModSettings& cfg, const MediaState& media, ULONGLONG nowTick) {
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media, ULONGLONG nowTick) {
 
     const std::wstring trackKey = (cfg.enableMedia && media.active) ? MakeTrackLyricsKey(media) : L"";
     if(trackKey!=ui.lyricsTrackKey||
@@ -14475,7 +14656,7 @@ static bool EvaluateActiveLyric(
         }
     }
     if(ui.compactDisplayLine!=display){
-        ui.compactTitleExit=ui.compactTitleDrawn&&display==0&&ui.mode==IslandVisualMode::Compact&&
+        ui.compactTitleExit=ui.compactTitleDrawn&&display==0&&ui.mode==JunkiNotchVisualMode::Compact&&
             media.playing&&playPos>.30&&ui.activeDragId!=HitId::MediaSeekBar&&nowTick>=ui.previewUntil&&
             !IsReducedMotionActive(cfg)?nowTick:0;
         ui.compactTitleDrawn=false;
@@ -14496,12 +14677,12 @@ static bool EvaluateActiveLyric(
         ui.renderDirty = true;
     }
     // Keep timing current behind a utility page, but don't repaint hidden karaoke.
-    const bool hiddenLyrics=ui.mode==IslandVisualMode::Expanded &&
+    const bool hiddenLyrics=ui.mode==JunkiNotchVisualMode::Expanded &&
         ui.expandedActivity==ActivityId::Media && ui.panelPage!=0 &&
         !ui.mediaShowLyrics && !ui.pageStart && !ui.flow.transitioning;
     const bool changed=ui.lyricWordProgress!=prog;
     ui.lyricWordProgress=prog;
-    const bool showCompact=ui.mode==IslandVisualMode::Compact && ui.compactPrimary==ActivityId::Media &&
+    const bool showCompact=ui.mode==JunkiNotchVisualMode::Compact && ui.compactPrimary==ActivityId::Media &&
         ui.compactSecondary==ActivityId::None && cfg.lyricsCompactEnabled && CompactLyricsRequested(ui, media) &&
         display>=0 && ui.tfCompactLyric;
     if(showCompact){
@@ -14534,11 +14715,11 @@ static bool EvaluateActiveLyric(
     if (IsReducedMotionActive(cfg)) return false;
     if (hiddenLyrics) return false;
     if(changed&&cfg.lyricsKaraokeHighlight&&!ui.highContrastActive&&
-       (showCompact||(ui.mode==IslandVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
+       (showCompact||(ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
                       (ui.mediaInlineLyrics||ui.mediaShowLyrics))))ui.renderDirty=true;
     if (!media.playing) return ui.lyricScroll && nowTick-ui.lyricLineChangeMs<380;
     if(ui.compactTitleExit&&nowTick-ui.compactTitleExit<310&&showCompact)return true;
-    if(idx<0&&ui.mode==IslandVisualMode::Compact&&cfg.lyricsCompactEnabled&&CompactLyricsRequested(ui,media)&&
+    if(idx<0&&ui.mode==JunkiNotchVisualMode::Compact&&cfg.lyricsCompactEnabled&&CompactLyricsRequested(ui,media)&&
        ((playPos>=1.78&&playPos<2.)||lines.front().timeSec-effPos<.24))return true;
     bool inTransition = (nowTick - ui.lyricLineChangeMs) < (showCompact?395:380);
     const bool karaokeActive = cfg.lyricsKaraokeHighlight && !ui.highContrastActive && idx>=0 &&
@@ -14547,22 +14728,22 @@ static bool EvaluateActiveLyric(
     if(showCompact&&nextIdx>=0&&lines[nextIdx].timeSec-effPos<.37&&
        ui.compactNextWidth+62>ui.compactLyricsWidthCur)return true;
     return (showCompact&&(inTransition||karaokeActive)) ||
-           (ui.mode==IslandVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
+           (ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
             (ui.mediaInlineLyrics||ui.mediaShowLyrics)&&(inTransition||karaokeActive));
 }
 
-static void FlowHydrate(IslandUiController& ui, const ModSettings& cfg);
+static void FlowHydrate(JunkiNotchUiController& ui, const ModSettings& cfg);
 static bool FlowModuleEnabled(const ModSettings& cfg, ActivityId id);
 static ActivityId FlowParseToken(const std::wstring& raw);
-static bool FlowIsInactive(const IslandUiController& ui, ActivityId id);
+static bool FlowIsInactive(const JunkiNotchUiController& ui, ActivityId id);
 
-static bool PomodoroClock(const IslandUiController& ui,const ModSettings& cfg){
+static bool PomodoroClock(const JunkiNotchUiController& ui,const ModSettings& cfg){
     return cfg.enableTimer && ui.pomodoroMode && ui.timerRunning &&
            ui.compactPrimary==ActivityId::Timer;
 }
 
 static void UpdateCompactActivitySlots(
-    IslandUiController& ui, const ModSettings& cfg, const MediaState& media, const HwState& /*status only*/) {
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media, const HwState& /*status only*/) {
 
     ActivityId slots[2]{ActivityId::None, ActivityId::None};
     int n = 0;
@@ -14615,13 +14796,13 @@ static void UpdateCompactActivitySlots(
     FlowHydrate(ui, cfg);
     if (cfg.navEnabled && ui.flow.manual && ui.flow.selected != ActivityId::None &&
         FlowModuleEnabled(cfg, ui.flow.selected) &&
-        ui.mode != IslandVisualMode::Expanded && ui.mode != IslandVisualMode::OsdToast &&
-        ui.mode != IslandVisualMode::DropTarget) {
+        ui.mode != JunkiNotchVisualMode::Expanded && ui.mode != JunkiNotchVisualMode::OsdToast &&
+        ui.mode != JunkiNotchVisualMode::DropTarget) {
         slots[0] = ui.flow.selected;
         slots[1] = ActivityId::None;
     } else if (cfg.navEnabled && cfg.navSelectionMode == 2 && !ui.flow.manual &&
-               ui.mode != IslandVisualMode::Expanded && ui.mode != IslandVisualMode::OsdToast &&
-               ui.mode != IslandVisualMode::DropTarget) {
+               ui.mode != JunkiNotchVisualMode::Expanded && ui.mode != JunkiNotchVisualMode::OsdToast &&
+               ui.mode != JunkiNotchVisualMode::DropTarget) {
         ActivityId follow = FlowParseToken(cfg.navFollowActivity);
         if (FlowModuleEnabled(cfg, follow) && !FlowIsInactive(ui, follow)) {
             slots[0] = follow;
@@ -14639,11 +14820,11 @@ static void UpdateCompactActivitySlots(
 
     if (ui.hiddenByFullscreen || ui.screenshotHiding || ui.workstationLocked) {
         ui.presState = PresentationState::Hidden;
-    } else if (ui.mode == IslandVisualMode::DropTarget) {
+    } else if (ui.mode == JunkiNotchVisualMode::DropTarget) {
         ui.presState = PresentationState::DragTarget;
-    } else if (ui.mode == IslandVisualMode::OsdToast) {
+    } else if (ui.mode == JunkiNotchVisualMode::OsdToast) {
         ui.presState = PresentationState::TemporaryOsd;
-    } else if (ui.mode == IslandVisualMode::Expanded) {
+    } else if (ui.mode == JunkiNotchVisualMode::Expanded) {
         if (ui.pinned) ui.presState = PresentationState::PinnedActivity;
         else if (ui.expandedActivity == ActivityId::ControlCenter) ui.presState = PresentationState::ControlCenter;
         else ui.presState = PresentationState::ExpandedActivity;
@@ -14674,20 +14855,20 @@ struct DockLayout {
 static bool PageAvailable(int id,const ModSettings& cfg){
     return id==0?cfg.enableMedia:id==1?cfg.enableTimer:id==3?cfg.enableFileShelf:true;
 }
-static DockLayout VisiblePages(const IslandUiController& u,const ModSettings& cfg){
+static DockLayout VisiblePages(const JunkiNotchUiController& u,const ModSettings& cfg){
     DockLayout pages;
     for(int id:u.dockOrder)if(!(u.hiddenPages&(1u<<id))&&PageAvailable(id,cfg))pages.ids[pages.count++]=id;
     if(!pages.count)pages.ids[pages.count++]=2;
     return pages;
 }
-static void NormalizePage(IslandUiController& u,const ModSettings& cfg){
+static void NormalizePage(JunkiNotchUiController& u,const ModSettings& cfg){
     const auto pages=VisiblePages(u,cfg);
     if(pages.slot(u.panelPage)>=0)return;
     u.previousPage=u.panelPage=pages.ids[0];u.pageStart=0;u.pageSlide.Snap(0.f);
     u.widgetDetail=-1;u.mediaShowLyrics=u.shelfClips=u.waterSettings=false;
     u.pageLayers.reset();u.renderDirty=true;
 }
-static void ExpandToActivity(IslandUiController& ui, ActivityId id, bool pin = false, bool pushNav = true) {
+static void ExpandToActivity(JunkiNotchUiController& ui, ActivityId id, bool pin = false, bool pushNav = true) {
     // Preserve direct Assistant route (Ask / Translate / Tools); other routes share the horizontal host.
     if(id!=ActivityId::Media && id!=ActivityId::Assistant){
         ui.shelfClips=false;
@@ -14700,7 +14881,7 @@ static void ExpandToActivity(IslandUiController& ui, ActivityId id, bool pin = f
     if(id!=ActivityId::Media){ui.panelHover=false;ui.panelMenuPinned=false;}
     ui.flow.quickOpen=false;ui.flow.transitioning=false;
     if (ui.expandedActivity != id) {
-        if (pushNav && ui.mode == IslandVisualMode::Expanded) {
+        if (pushNav && ui.mode == JunkiNotchVisualMode::Expanded) {
             if (id == ActivityId::ControlCenter) {
                 ui.navStack.clear();
             } else if (ui.navStack.empty() || ui.navStack.back() != ui.expandedActivity) {
@@ -14726,7 +14907,7 @@ static void ExpandToActivity(IslandUiController& ui, ActivityId id, bool pin = f
             }
         }
         ui.expandedActivity = id;
-        if(!ui.flow.transitioning && ui.mode!=IslandVisualMode::Expanded && ui.spAlpha.x<.01f)ui.spContentFade.x=std::min(ui.spContentFade.x,.42f);
+        if(!ui.flow.transitioning && ui.mode!=JunkiNotchVisualMode::Expanded && ui.spAlpha.x<.01f)ui.spContentFade.x=std::min(ui.spContentFade.x,.42f);
         ui.spContentFade.t = 1.0f;
     }
     // Only FlowSelect commits an explicit navigation choice.
@@ -14757,14 +14938,14 @@ static void ExpandToActivity(IslandUiController& ui, ActivityId id, bool pin = f
             }
         }
     }
-    ui.mode = IslandVisualMode::Expanded;
+    ui.mode = JunkiNotchVisualMode::Expanded;
     if (pin) ui.pinned = true;
     KillTimer(ui.hwnd, kTimerHoverExpandId);
     KillTimer(ui.hwnd, kTimerCollapseId);
     ui.renderDirty = true;
 }
 
-static void NavigateBack(IslandUiController& ui) {
+static void NavigateBack(JunkiNotchUiController& ui) {
     ActivityId dest = ActivityId::ControlCenter;
     while (!ui.navStack.empty()) {
         ActivityId top = ui.navStack.back();
@@ -14868,7 +15049,7 @@ static bool FlowModuleEnabled(const ModSettings& cfg, ActivityId id) {
     }
 }
 
-static bool FlowIsInactive(const IslandUiController& ui, ActivityId id) {
+static bool FlowIsInactive(const JunkiNotchUiController& ui, ActivityId id) {
     switch (id) {
         case ActivityId::Media: {
             std::lock_guard<std::mutex> lock(g_mediaMutex);
@@ -14908,7 +15089,7 @@ static void FlowSplitTokens(const std::wstring& csv, std::vector<std::wstring>& 
     if (!cur.empty()) out.push_back(cur);
 }
 
-static std::vector<ActivityId> FlowBuildOrder(const IslandUiController& ui, const ModSettings& cfg) {
+static std::vector<ActivityId> FlowBuildOrder(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     std::vector<std::wstring> hiddenTok;
     FlowSplitTokens(cfg.navHiddenActivities, hiddenTok);
     auto hidden = [&](ActivityId id) {
@@ -14950,7 +15131,7 @@ static int FlowIndexOf(const std::vector<ActivityId>& order, ActivityId id) {
     return -1;
 }
 
-static void FlowBeginVisual(IslandUiController& ui, const ModSettings& cfg, ActivityId from, ActivityId to, int dir) {
+static void FlowBeginVisual(JunkiNotchUiController& ui, const ModSettings& cfg, ActivityId from, ActivityId to, int dir) {
     const bool reversing=ui.flow.transitioning && ui.flow.fromId==to && ui.flow.toId==from;
     const float continuity=reversing?1.f-ui.flow.progress:0.f;
     ui.flow.fromId = from;
@@ -14968,14 +15149,14 @@ static void FlowBeginVisual(IslandUiController& ui, const ModSettings& cfg, Acti
     ui.flow.lastInteractMs = GetTickCount64();
 }
 
-static void FlowSelect(IslandUiController& ui, const ModSettings& cfg, ActivityId dest, int dir, bool keepExpanded) {
+static void FlowSelect(JunkiNotchUiController& ui, const ModSettings& cfg, ActivityId dest, int dir, bool keepExpanded) {
     if(!cfg.navEnabled){ExpandToActivity(ui,dest,ui.pinned,false);return;}
     if (!FlowModuleEnabled(cfg, dest)) {
         std::vector<ActivityId> order = FlowBuildOrder(ui, cfg);
         if (order.empty()) return;
         dest = order[0];
     }
-    ActivityId from = (ui.mode == IslandVisualMode::Expanded) ? ui.expandedActivity : ui.compactPrimary;
+    ActivityId from = (ui.mode == JunkiNotchVisualMode::Expanded) ? ui.expandedActivity : ui.compactPrimary;
     if (from == ActivityId::None) from = ui.flow.selected;
     ui.flow.manual = true;
     ui.flow.selected = dest;
@@ -14986,11 +15167,11 @@ static void FlowSelect(IslandUiController& ui, const ModSettings& cfg, ActivityI
     if (dest == ActivityId::Companion && from != ActivityId::Companion && from != ActivityId::None) {
         TriggerEyeEvent(ui, EyeExpression::Curious, 1, 700);
     }
-    if (ui.mode == IslandVisualMode::Expanded && keepExpanded) {
+    if (ui.mode == JunkiNotchVisualMode::Expanded && keepExpanded) {
         ExpandToActivity(ui, dest, ui.pinned, false);
         ui.flow.selected = dest;
         ui.flow.manual = true;
-    } else if (ui.mode != IslandVisualMode::Expanded && ui.mode != IslandVisualMode::OsdToast) {
+    } else if (ui.mode != JunkiNotchVisualMode::Expanded && ui.mode != JunkiNotchVisualMode::OsdToast) {
         ui.compactPrimary = dest;
         ui.compactSecondary = ActivityId::None;
     }
@@ -15001,15 +15182,15 @@ static void FlowSelect(IslandUiController& ui, const ModSettings& cfg, ActivityI
     ui.renderDirty = true;
 }
 
-static void FlowNavigateDir(IslandUiController& ui, const ModSettings& cfg, int dir) {
+static void FlowNavigateDir(JunkiNotchUiController& ui, const ModSettings& cfg, int dir) {
     if (!cfg.navEnabled || dir == 0) return;
-    if (ui.mode == IslandVisualMode::OsdToast || ui.mode == IslandVisualMode::DropTarget) return;
-    if (ui.mode == IslandVisualMode::Compact && !cfg.navCompactScroll) return;
-    if (ui.mode == IslandVisualMode::Expanded && !cfg.navExpandedScroll) return;
+    if (ui.mode == JunkiNotchVisualMode::OsdToast || ui.mode == JunkiNotchVisualMode::DropTarget) return;
+    if (ui.mode == JunkiNotchVisualMode::Compact && !cfg.navCompactScroll) return;
+    if (ui.mode == JunkiNotchVisualMode::Expanded && !cfg.navExpandedScroll) return;
     std::vector<ActivityId> order = FlowBuildOrder(ui, cfg);
     if (order.empty()) return;
     ActivityId cur = ui.flow.manual ? ui.flow.selected
-        : ((ui.mode == IslandVisualMode::Expanded) ? ui.expandedActivity : ui.compactPrimary);
+        : ((ui.mode == JunkiNotchVisualMode::Expanded) ? ui.expandedActivity : ui.compactPrimary);
     int idx = FlowIndexOf(order, cur);
     if (idx < 0) idx = 0;
     int n = static_cast<int>(order.size());
@@ -15017,15 +15198,15 @@ static void FlowNavigateDir(IslandUiController& ui, const ModSettings& cfg, int 
     if (cfg.navLoop) next = (next % n + n) % n;
     else next = ClampVal(next, 0, n - 1);
     if (next == idx) return;
-    FlowSelect(ui, cfg, order[next], dir > 0 ? 1 : -1, ui.mode == IslandVisualMode::Expanded);
+    FlowSelect(ui, cfg, order[next], dir > 0 ? 1 : -1, ui.mode == JunkiNotchVisualMode::Expanded);
 }
 
-static void FlowQuickMove(IslandUiController& ui, const ModSettings& cfg, int dir) {
+static void FlowQuickMove(JunkiNotchUiController& ui, const ModSettings& cfg, int dir) {
     std::vector<ActivityId> order = FlowBuildOrder(ui, cfg);
     if (order.empty()) return;
     if (!ui.flow.quickOpen) {
         ui.flow.quickOpen = true;
-        ActivityId cur = (ui.mode == IslandVisualMode::Expanded) ? ui.expandedActivity : ui.flow.selected;
+        ActivityId cur = (ui.mode == JunkiNotchVisualMode::Expanded) ? ui.expandedActivity : ui.flow.selected;
         int idx = FlowIndexOf(order, cur);
         ui.flow.quickIndex = (idx >= 0) ? idx : 0;
     }
@@ -15040,7 +15221,7 @@ static void FlowQuickMove(IslandUiController& ui, const ModSettings& cfg, int di
     ui.renderDirty = true;
 }
 
-static void FlowQuickCommit(IslandUiController& ui, const ModSettings& cfg) {
+static void FlowQuickCommit(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!ui.flow.quickOpen) return;
     std::vector<ActivityId> order = FlowBuildOrder(ui, cfg);
     ui.flow.quickOpen = false;
@@ -15049,20 +15230,20 @@ static void FlowQuickCommit(IslandUiController& ui, const ModSettings& cfg) {
     int idx = FlowIndexOf(order, dest);
     if (idx < 0) idx = ClampVal(ui.flow.quickIndex, 0, static_cast<int>(order.size()) - 1);
     dest = order[idx];
-    ActivityId cur = (ui.mode == IslandVisualMode::Expanded) ? ui.expandedActivity : ui.flow.selected;
+    ActivityId cur = (ui.mode == JunkiNotchVisualMode::Expanded) ? ui.expandedActivity : ui.flow.selected;
     int curIdx = FlowIndexOf(order, cur);
     int dir = (curIdx < 0 || idx >= curIdx) ? 1 : -1;
     ui.flow.quickId = ActivityId::None;
-    FlowSelect(ui, cfg, dest, dir, ui.mode == IslandVisualMode::Expanded);
+    FlowSelect(ui, cfg, dest, dir, ui.mode == JunkiNotchVisualMode::Expanded);
 }
 
-static void FlowQuickCancel(IslandUiController& ui) {
+static void FlowQuickCancel(JunkiNotchUiController& ui) {
     if (!ui.flow.quickOpen) return;
     ui.flow.quickOpen = false;
     ui.renderDirty = true;
 }
 
-static void FlowAcceptWheel(IslandUiController& ui, const ModSettings& cfg, int delta) {
+static void FlowAcceptWheel(JunkiNotchUiController& ui, const ModSettings& cfg, int delta) {
     if (delta == 0 || !cfg.navEnabled) return;
     if (cfg.navReverseScroll) delta = -delta;
     ULONGLONG now = GetTickCount64();
@@ -15092,7 +15273,7 @@ static void FlowAcceptWheel(IslandUiController& ui, const ModSettings& cfg, int 
         int dir = (ui.flow.wheelAccum > 0) ? -1 : 1;
         ui.flow.wheelAccum = 0;
         ui.flow.gestureSteps++;
-        if (ui.mode == IslandVisualMode::Compact && ui.hwnd) {
+        if (ui.mode == JunkiNotchVisualMode::Compact && ui.hwnd) {
             KillTimer(ui.hwnd, kTimerHoverExpandId);
             ui.flow.suppressHoverExpandUntilMs = now + 900;
         }
@@ -15100,7 +15281,7 @@ static void FlowAcceptWheel(IslandUiController& ui, const ModSettings& cfg, int 
     }
 }
 
-static bool FlowContentOwnsWheel(const IslandUiController& ui, ActivityId id) {
+static bool FlowContentOwnsWheel(const JunkiNotchUiController& ui, ActivityId id) {
     switch (id) {
         case ActivityId::FileShelf:      return !ui.shelf.empty();
         case ActivityId::Clipboard:      return !ui.clipboard.empty();
@@ -15126,7 +15307,7 @@ struct FlowPassPose {
     bool dual = false;
 };
 
-static FlowPassPose FlowPassPoseFor(const IslandUiController& ui, const ModSettings& cfg, float islandH, bool outgoing) {
+static FlowPassPose FlowPassPoseFor(const JunkiNotchUiController& ui, const ModSettings& cfg, float islandH, bool outgoing) {
     FlowPassPose pose;
     if (!ui.flow.transitioning || ui.flow.fromId == ActivityId::None || ui.flow.fromId == ui.flow.toId) return pose;
     if (cfg.navTransitionStyle == NavTransitionStyle::Instant || ui.flow.durationMs <= 16) return pose;
@@ -15137,7 +15318,7 @@ static FlowPassPose FlowPassPoseFor(const IslandUiController& ui, const ModSetti
     if (!fadeOnly) travel = islandH * ((cfg.navTransitionStyle == NavTransitionStyle::Slide) ? 0.86f : 0.68f);
     float dir = (ui.flow.direction >= 0) ? 1.0f : -1.0f;
     pose.dual = true;
-    if(ui.mode==IslandVisualMode::Expanded) {
+    if(ui.mode==JunkiNotchVisualMode::Expanded) {
         // Symmetric envelopes make a reversal at (1-t) continuous.
         float u=outgoing?t:1.f-t;
         float smooth=u*u*(3-2*u);
@@ -15157,7 +15338,7 @@ static FlowPassPose FlowPassPoseFor(const IslandUiController& ui, const ModSetti
     return pose;
 }
 
-static void FlowHydrate(IslandUiController& ui, const ModSettings& cfg) {
+static void FlowHydrate(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (ui.flow.hydrated) return;
     ui.flow.hydrated = true;
     if (!cfg.navEnabled || !cfg.navRememberLast) return;
@@ -15182,7 +15363,7 @@ static void FlowHydrate(IslandUiController& ui, const ModSettings& cfg) {
     ui.flow.lastInteractMs = GetTickCount64();
 }
 
-static void FlowTick(IslandUiController& ui, const ModSettings& cfg) {
+static void FlowTick(JunkiNotchUiController& ui, const ModSettings& cfg) {
     ULONGLONG now = GetTickCount64();
     if (ui.flow.quickOpen) {
         const int vk = (cfg.navQuickMod == 1) ? VK_SHIFT : (cfg.navQuickMod == 2) ? VK_CONTROL : VK_MENU;
@@ -15224,7 +15405,7 @@ static void FlowTick(IslandUiController& ui, const ModSettings& cfg) {
     }
 }
 
-static void TickTimerAndShortcuts(IslandUiController& ui, const ModSettings& cfg) {
+static void TickTimerAndShortcuts(JunkiNotchUiController& ui, const ModSettings& cfg) {
     ULONGLONG now = GetTickCount64();
     const UiStrings& L = GetStrings(cfg.resolvedLang);
 
@@ -15258,7 +15439,7 @@ static void TickTimerAndShortcuts(IslandUiController& ui, const ModSettings& cfg
                 CompleteTimerSession(ui, cfg);
             } else if (newRem != ui.timerRemainingSec) {
                 ui.timerRemainingSec = newRem;
-                if(ui.pomodoroMode && ui.mode==IslandVisualMode::Compact)ui.renderDirty=true;
+                if(ui.pomodoroMode && ui.mode==JunkiNotchVisualMode::Compact)ui.renderDirty=true;
                 if (newRem % 15 == 0) SaveUiTimerState(ui);
             }
         }
@@ -15268,7 +15449,7 @@ static void TickTimerAndShortcuts(IslandUiController& ui, const ModSettings& cfg
 
     // Stopwatch periodic dirty tick (10Hz when visible in Stopwatch tab, 1Hz when compact only)
     if (ui.swRunning) {
-        bool swVisible = (ui.mode == IslandVisualMode::Expanded &&
+        bool swVisible = (ui.mode == JunkiNotchVisualMode::Expanded &&
                           ui.expandedActivity == ActivityId::Timer &&
                           ui.timeSubTab == 2);
         ULONGLONG quant = swVisible ? 100ULL : 1000ULL;
@@ -15296,13 +15477,13 @@ static void TickTimerAndShortcuts(IslandUiController& ui, const ModSettings& cfg
     }
 
     // Check OSD expiration and restore exact prior state
-    if (ui.mode == IslandVisualMode::OsdToast && now >= ui.osdExpireMs) {
+    if (ui.mode == JunkiNotchVisualMode::OsdToast && now >= ui.osdExpireMs) {
         OsdEvent nextQueued;
         bool haveNext=false;
         while(g_osdManager.PopNext(nextQueued)) {
             if (ui.workstationLocked || ui.hiddenByFullscreen || ui.screenshotHiding ||
                 ui.ws.target || (ui.focusActive && cfg.focusEnabled && nextQueued.priority<3)) continue;
-            if(!cfg.islandAlerts&&IslandNotice(nextQueued.kind))continue;
+            if(!cfg.islandAlerts&&JunkiNotchNotice(nextQueued.kind))continue;
             ProtectPreview(nextQueued,cfg);
             RecordActivityHistory(ui,nextQueued,cfg);
             haveNext=true;break;
@@ -15318,11 +15499,11 @@ static void TickTimerAndShortcuts(IslandUiController& ui, const ModSettings& cfg
             ui.flow.progress = 1.0f;
             ui.mode = ui.preOsdMode;
             if(ui.activeOsd.card()){
-                ui.noticeClosing=ui.mode==IslandVisualMode::Compact&&!IsReducedMotionActive(cfg);
+                ui.noticeClosing=ui.mode==JunkiNotchVisualMode::Compact&&!IsReducedMotionActive(cfg);
                 ui.reminderClosing=ui.noticeClosing&&ui.activeOsd.localAlert();
                 ui.noticeSwap.clear();ui.activeOsd={};ui.noticeBitmap.Reset();ui.noticePixels.reset();
             }
-            if (ui.mode == IslandVisualMode::Expanded) {
+            if (ui.mode == JunkiNotchVisualMode::Expanded) {
                 ui.expandedActivity = ui.preOsdActivity;
                 // The OSD never owns the persistent navigation selection.
             }
@@ -15332,16 +15513,16 @@ static void TickTimerAndShortcuts(IslandUiController& ui, const ModSettings& cfg
 
 static bool ContainsCaseInsensitive(const std::wstring& hay, const std::wstring& needle);
 
-static bool IsTranslation(const IslandUiController& ui){
+static bool IsTranslation(const JunkiNotchUiController& ui){
     return ui.expandedActivity==ActivityId::Assistant && ui.ws.assistantMode==AssistantMode::Translate;
 }
-static bool IsAskPanel(const IslandUiController& ui) {
+static bool IsAskPanel(const JunkiNotchUiController& ui) {
     return ui.expandedActivity == ActivityId::Assistant && ui.ws.assistantMode == AssistantMode::Ask;
 }
 
 // Dock slots and page IDs are distinct from commands (gear, arrows, assistant).
 static void ComputeAdaptiveActivitySize(
-    const IslandUiController& ui, const ModSettings& cfg, const MediaState& media,
+    const JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media,
     float& outW, float& outH) {
 
     ActivityDescriptor desc = GetActivityDescriptor(ui.expandedActivity);
@@ -15714,8 +15895,8 @@ struct SurfacePlan {
     float gap;
     float maxWidth;
 };
-static SurfacePlan ResolveSurface(const IslandUiController& ui,const ModSettings& cfg) {
-    const bool compact=ui.mode==IslandVisualMode::Compact;
+static SurfacePlan ResolveSurface(const JunkiNotchUiController& ui,const ModSettings& cfg) {
+    const bool compact=ui.mode==JunkiNotchVisualMode::Compact;
     bool hover=compact && !ui.bubbleEnteredAtRest && (ui.mouseInside || GetTickCount64()<ui.bubbleGraceUntil);
     auto level=compact?(hover?SurfaceLevel::Hover:SurfaceLevel::Idle):SurfaceLevel::Expanded;
     float size=ClampVal(float(cfg.compactHeight)-4,22.f,38.f);
@@ -15729,23 +15910,23 @@ static SurfacePlan ResolveSurface(const IslandUiController& ui,const ModSettings
 }
 
 static void ComputeTargetGeometry(
-    const IslandUiController& ui, const ModSettings& cfg, const MediaState& media,
+    const JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media,
     float& outW, float& outH, float& outBotR, float& outAlpha) {
 
-    if (ui.mode == IslandVisualMode::Expanded) {
+    if (ui.mode == JunkiNotchVisualMode::Expanded) {
         ComputeAdaptiveActivitySize(ui, cfg, media, outW, outH);
-        outBotR = cfg.islandStyle==IslandStyle::Pill?ClampVal(outH*.155f,19.f,27.f):24.f;
+        outBotR = cfg.islandStyle==JunkiNotchStyle::Pill?ClampVal(outH*.155f,19.f,27.f):24.f;
         outAlpha = 1.0f;
         return;
     }
-    if (ui.mode == IslandVisualMode::DropTarget) {
-        outW = 360.0f;
-        outH = 114.0f;
-        outBotR = 22.0f;
+    if (ui.mode == JunkiNotchVisualMode::DropTarget) {
+        outW=396.f;
+        outH=172.f;
+        outBotR=cfg.islandStyle==JunkiNotchStyle::Pill?26.66f:24.f;
         outAlpha = 1.0f;
         return;
     }
-    if (ui.mode == IslandVisualMode::OsdToast) {
+    if (ui.mode == JunkiNotchVisualMode::OsdToast) {
         if(ui.activeOsd.card()){
             outW=310.f;outH=60.f;outBotR=18.f;outAlpha=1.f;return;
         }
@@ -15805,11 +15986,11 @@ static void ComputeTargetGeometry(
     }
     outW = baseW;
     outH = baseH;
-    outBotR = cfg.islandStyle==IslandStyle::Pill ? baseH*.5f : std::min(baseH*.45f,16.f);
+    outBotR = cfg.islandStyle==JunkiNotchStyle::Pill ? baseH*.5f : std::min(baseH*.45f,16.f);
     outAlpha = 0.0f;
 }
 
-static HWND ActiveInputHwnd(const IslandUiController& ui) {
+static HWND ActiveInputHwnd(const JunkiNotchUiController& ui) {
     return (ui.inputHwnd && IsWindow(ui.inputHwnd)) ? ui.inputHwnd : ui.hwnd;
 }
 
@@ -15821,24 +16002,24 @@ static bool InRoundSurface(D2D1_RECT_F rc, float x,float y,float radius) {
 }
 
 // Use the same pixel centres for the Win32 scan conversion and client tests.
-static bool OnIslandBody(const MaterialGeometry& g,float x,float y) {
+static bool OnJunkiNotchBody(const MaterialGeometry& g,float x,float y) {
     if(g.w<12 || g.h<1)return false;
     if(g.h<12)return InRoundSurface(D2D1::RectF(g.cx-72,g.topY,g.cx+72,g.topY+4),x,y,2);
     if(y<g.topY || y>=g.bottom || x<g.left-g.earR || x>=g.right+g.earR)return false;
     float nx{},ny{};
     return EvalMaterialSdf(x,y,g,false,nx,ny)<=0;
 }
-static bool PtInInteractiveShapeDip(const IslandUiController& ui,float x,float y){
+static bool PtInInteractiveShapeDip(const JunkiNotchUiController& ui,float x,float y){
     if(!ui.inputFrame || ui.hiddenByFullscreen || ui.screenshotHiding || ui.workstationLocked)return false;
     float s=std::max(.5f,ui.frameScale);
     x=(std::floor(x*s+.001f)+.5f)/s;
     y=(std::floor(y*s+.001f)+.5f)/s;
-    return OnIslandBody(ui.lastGeom,x,y) ||
+    return OnJunkiNotchBody(ui.lastGeom,x,y) ||
         (ui.hasShownQuick && InRoundSurface(ui.shownQuick,x,y,10)) ||
         (ui.hasShownBubble && InRoundSurface(ui.shownBubble,x,y,9));
 }
 
-static void MirrorInputRegionToUnderlay(IslandUiController& ui) {
+static void MirrorInputRegionToUnderlay(JunkiNotchUiController& ui) {
     HWND under = ui.hostComp.underlayHwnd;
     if (!under || !IsWindow(under) || !ui.inputHwnd || !IsWindow(ui.inputHwnd)) return;
     if (ui.hostComp.mirroredHwnd == under && ui.hostComp.mirroredRgnSerial == ui.inputRgnSerial) return;
@@ -15857,7 +16038,7 @@ static void MirrorInputRegionToUnderlay(IslandUiController& ui) {
     }
 }
 
-static void HideInteractiveInputWindow(IslandUiController& ui) {
+static void HideInteractiveInputWindow(JunkiNotchUiController& ui) {
     if (!ui.inputHwnd || !IsWindow(ui.inputHwnd)) return;
     if (GetCapture() == ui.inputHwnd) {
         ReleaseCapture();
@@ -15880,10 +16061,10 @@ static void HideInteractiveInputWindow(IslandUiController& ui) {
     }
 }
 
-static void SyncInteractiveWindowRegion(IslandUiController& ui, const MaterialGeometry& geom) {
+static void SyncInteractiveWindowRegion(JunkiNotchUiController& ui, const MaterialGeometry& geom) {
     if (!ui.hwnd || !ui.inputHwnd || !IsWindow(ui.inputHwnd)) return;
     const bool isFullBody = (geom.w >= 12.0f && geom.h >= 12.0f);
-    const bool isAutohideLip = (ui.mode == IslandVisualMode::Compact && geom.w >= 12.0f && geom.h >= 1.0f && geom.h < 12.0f);
+    const bool isAutohideLip = (ui.mode == JunkiNotchVisualMode::Compact && geom.w >= 12.0f && geom.h >= 1.0f && geom.h < 12.0f);
     const bool wantVisible =
         !ui.hiddenByFullscreen && !ui.screenshotHiding && !ui.workstationLocked &&
         (isFullBody || isAutohideLip) && IsWindowVisible(ui.hwnd);
@@ -15917,7 +16098,7 @@ static void SyncInteractiveWindowRegion(IslandUiController& ui, const MaterialGe
        old.botR!=geom.botR || old.earR!=geom.earR || old.dpiScale!=s || old.isFlushNotch!=geom.isFlushNotch ||
        ui.hasShownBubble || ui.hasShownQuick || ui.rgnBubble || ui.rgnHasQuick){
         ui.inputBands.clear();
-        append([&](float x,float y){return OnIslandBody(geom,x,y);},geom.cx,geom.topY,isFullBody?geom.bottom:geom.topY+4);
+        append([&](float x,float y){return OnJunkiNotchBody(geom,x,y);},geom.cx,geom.topY,isFullBody?geom.bottom:geom.topY+4);
         auto rounded=[&](D2D1_RECT_F r,float rad){
             append([&](float x,float y){return InRoundSurface(r,x,y,rad);},(r.left+r.right)*.5f,r.top,r.bottom);
         };
@@ -15958,7 +16139,7 @@ static void SyncInteractiveWindowRegion(IslandUiController& ui, const MaterialGe
     MirrorInputRegionToUnderlay(ui);
 }
 
-static void RepositionOverlayWindow(IslandUiController& ui, const ModSettings& cfg) {
+static void RepositionOverlayWindow(JunkiNotchUiController& ui, const ModSettings& cfg) {
     (void)cfg;
     if (!ui.hwnd) return;
     int monCx = (ui.monRect.left + ui.monRect.right) / 2;
@@ -15997,20 +16178,20 @@ static void RepositionOverlayWindow(IslandUiController& ui, const ModSettings& c
 //   Stage 8: Premultiplied-Alpha Surface Presentation (UpdateLayeredWindow)
 // ============================================================================
 
-static ThemeAppearance ResolveEffectiveAppearance(const IslandUiController& ui, const ModSettings& cfg) {
+static ThemeAppearance ResolveEffectiveAppearance(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     return ui.hasQuickAppearance ? ui.quickAppearance : cfg.themeAppearance;
 }
 
-static SizingMode ResolveEffectiveSizingMode(const IslandUiController& ui, const ModSettings& cfg) {
+static SizingMode ResolveEffectiveSizingMode(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     return ui.hasQuickSizing ? ui.quickSizingMode : cfg.sizingMode;
 }
 
-static IslandTheme ResolveEffectiveTheme(const IslandUiController& ui, const ModSettings& cfg) {
+static JunkiNotchTheme ResolveEffectiveTheme(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     if(ui.hasQuickTheme)return ui.quickTheme;
-    return cfg.appearanceGlass?cfg.theme:IslandTheme::Solid;
+    return cfg.appearanceGlass?cfg.theme:JunkiNotchTheme::Solid;
 }
 
-static void HideHostCompositionUnderlay(IslandUiController& ui);
+static void HideHostCompositionUnderlay(JunkiNotchUiController& ui);
 
 struct CapturePolicyDecision {
     BackdropProviderKind provider = BackdropProviderKind::None;
@@ -16022,15 +16203,15 @@ struct CapturePolicyDecision {
 };
 
 static CapturePolicyDecision ResolveCapturePolicyDecision(
-    const IslandUiController& ui, const ModSettings& cfg, const MaterialParameters& mp, bool useDiag) {
+    const JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialParameters& mp, bool useDiag) {
 
     CapturePolicyDecision dec;
-    // Normal desktop capture behavior: WDA_NONE keeps the Island capturable everywhere;
+    // Normal desktop capture behavior: WDA_NONE keeps the JunkiNotch capturable everywhere;
     // never enable full-monitor DXGI desktop duplication while WDA_NONE is active.
     dec.desiredAffinity = WDA_NONE;
     dec.allowDxgiCapture = false;
 
-    const bool isGlassOrAcrylic = (mp.theme == IslandTheme::Acrylic || mp.theme == IslandTheme::LiquidGlass);
+    const bool isGlassOrAcrylic = (mp.theme == JunkiNotchTheme::Acrylic || mp.theme == JunkiNotchTheme::LiquidGlass);
     if (!isGlassOrAcrylic || !mp.transparencyEnabled || useDiag) {
         return dec;
     }
@@ -16052,7 +16233,7 @@ static CapturePolicyDecision ResolveCapturePolicyDecision(
     return dec;
 }
 
-static bool ApplyCapturePolicy(IslandUiController& ui, const CapturePolicyDecision& dec) {
+static bool ApplyCapturePolicy(JunkiNotchUiController& ui, const CapturePolicyDecision& dec) {
     if(ui.activeBackdropKind!=dec.provider && (dec.allowWindowCapture || ui.activeBackdropKind==BackdropProviderKind::WindowCapture)){
         ui.backdrop.hasFrame=false;
         ui.backdrop.snapBmp.Reset();
@@ -16099,7 +16280,7 @@ static bool ApplyCapturePolicy(IslandUiController& ui, const CapturePolicyDecisi
     return ui.displayAffinityExcluded;
 }
 
-static int ResolveFocusedHitIndex(const IslandUiController& ui, bool drawing=false) {
+static int ResolveFocusedHitIndex(const JunkiNotchUiController& ui, bool drawing=false) {
     const auto& map=drawing ? ui.pendingHits : ui.hits;
     if (ui.focusedHitId == HitId::None) return -1;
     for (int i = 0; i < static_cast<int>(map.size()); ++i) {
@@ -16110,7 +16291,7 @@ static int ResolveFocusedHitIndex(const IslandUiController& ui, bool drawing=fal
     return -1;
 }
 
-static void EnterKeyboardMode(IslandUiController& ui) {
+static void EnterKeyboardMode(JunkiNotchUiController& ui) {
     HWND kbdHwnd = ActiveInputHwnd(ui);
     if (!kbdHwnd) return;
     HWND fg = GetForegroundWindow();
@@ -16129,7 +16310,7 @@ static void EnterKeyboardMode(IslandUiController& ui) {
     SetFocus(kbdHwnd);
 }
 
-static void SyncImeCandidateWindow(HWND hwnd, const IslandUiController& ui) {
+static void SyncImeCandidateWindow(HWND hwnd, const JunkiNotchUiController& ui) {
     if (!hwnd || !ui.ws.target) return;
     if (HIMC im = ImmGetContext(hwnd)) {
         POINT pt{
@@ -16154,7 +16335,7 @@ static void SyncImeCandidateWindow(HWND hwnd, const IslandUiController& ui) {
     }
 }
 
-static void LeaveKeyboardMode(IslandUiController& ui, bool restorePrevFocus) {
+static void LeaveKeyboardMode(JunkiNotchUiController& ui, bool restorePrevFocus) {
     HWND kbdHwnd = ActiveInputHwnd(ui);
     if (ui.ws.dragging && kbdHwnd && GetCapture() == kbdHwnd) ReleaseCapture();
     ui.ws.dragging = ui.ws.composing = false;
@@ -16188,31 +16369,31 @@ static void LeaveKeyboardMode(IslandUiController& ui, bool restorePrevFocus) {
     ui.prevForegroundHwnd = nullptr;
 }
 
-static const wchar_t* ThemeShortLabel(IslandTheme t) {
+static const wchar_t* ThemeShortLabel(JunkiNotchTheme t) {
     switch (t) {
-        case IslandTheme::Solid: return L"Solid";
-        case IslandTheme::Acrylic: return L"Acrylic";
-        case IslandTheme::LiquidGlass: return L"Liquid";
-        case IslandTheme::Mica: return L"Mica";
+        case JunkiNotchTheme::Solid: return L"Solid";
+        case JunkiNotchTheme::Acrylic: return L"Acrylic";
+        case JunkiNotchTheme::LiquidGlass: return L"Liquid";
+        case JunkiNotchTheme::Mica: return L"Mica";
     }
     return L"Liquid";
 }
 
-static const wchar_t* ThemeFullLabel(IslandTheme t, UiLang lang) {
+static const wchar_t* ThemeFullLabel(JunkiNotchTheme t, UiLang lang) {
     if (lang == UiLang::Vi) {
         switch (t) {
-            case IslandTheme::Solid: return L"Giao diện: Solid";
-            case IslandTheme::Acrylic: return L"Giao diện: Acrylic";
-            case IslandTheme::LiquidGlass: return L"Giao diện: Liquid Glass";
-            case IslandTheme::Mica: return L"Giao diện: Mica";
+            case JunkiNotchTheme::Solid: return L"Giao diện: Solid";
+            case JunkiNotchTheme::Acrylic: return L"Giao diện: Acrylic";
+            case JunkiNotchTheme::LiquidGlass: return L"Giao diện: Liquid Glass";
+            case JunkiNotchTheme::Mica: return L"Giao diện: Mica";
         }
         return L"Giao diện: Liquid Glass";
     }
     switch (t) {
-        case IslandTheme::Solid: return L"Theme: Solid";
-        case IslandTheme::Acrylic: return L"Theme: Acrylic";
-        case IslandTheme::LiquidGlass: return L"Theme: Liquid Glass";
-        case IslandTheme::Mica: return L"Theme: Mica";
+        case JunkiNotchTheme::Solid: return L"Theme: Solid";
+        case JunkiNotchTheme::Acrylic: return L"Theme: Acrylic";
+        case JunkiNotchTheme::LiquidGlass: return L"Theme: Liquid Glass";
+        case JunkiNotchTheme::Mica: return L"Theme: Mica";
     }
     return L"Theme: Liquid Glass";
 }
@@ -16226,7 +16407,7 @@ static bool ReadRegistryDword(HKEY root, const wchar_t* subkey, const wchar_t* v
     return defaultVal != 0;
 }
 
-static void RefreshSystemPreferences(IslandUiController& ui) {
+static void RefreshSystemPreferences(JunkiNotchUiController& ui) {
     if (!ui.systemPrefsDirty) return;
     ui.systemPrefsDirty = false;
     static constexpr wchar_t kPersonalizeKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
@@ -16243,7 +16424,7 @@ static void RefreshSystemPreferences(IslandUiController& ui) {
     }
 }
 
-static bool ResolveAutoLightWithHysteresis(IslandUiController& ui, float bgLuminance) {
+static bool ResolveAutoLightWithHysteresis(JunkiNotchUiController& ui, float bgLuminance) {
     ULONGLONG now = GetTickCount64();
     if (!ui.autoResolvedLight && bgLuminance > 0.61f && (now - ui.lastAutoFlipMs >= 250 || ui.lastAutoFlipMs == 0)) {
         ui.autoResolvedLight = true;
@@ -16256,8 +16437,8 @@ static bool ResolveAutoLightWithHysteresis(IslandUiController& ui, float bgLumin
 }
 
 static MaterialParameters ResolveMaterialParameters(
-    IslandTheme theme, const ModSettings& cfg, bool transparencyEnabled,
-    bool sysLight, float bgLuminance, float islandHeightDip, IslandUiController* uiForHyst = nullptr) {
+    JunkiNotchTheme theme, const ModSettings& cfg, bool transparencyEnabled,
+    bool sysLight, float bgLuminance, float islandHeightDip, JunkiNotchUiController* uiForHyst = nullptr) {
 
     MaterialParameters mp;
     mp.theme = theme;
@@ -16270,11 +16451,11 @@ static MaterialParameters ResolveMaterialParameters(
     if (effApp == ThemeAppearance::Light) {
         mp.isLight = true;
     } else if (effApp == ThemeAppearance::Auto) {
-        if (theme == IslandTheme::LiquidGlass && cfg.liveBackdrop && transparencyEnabled && uiForHyst &&
+        if (theme == JunkiNotchTheme::LiquidGlass && cfg.liveBackdrop && transparencyEnabled && uiForHyst &&
             uiForHyst->activeBackdropKind == BackdropProviderKind::WindowCapture && uiForHyst->backdrop.hasFrame) {
             mp.isLight = ResolveAutoLightWithHysteresis(*uiForHyst, mp.bgLuminance);
-        } else if (theme == IslandTheme::Solid && (cfg.islandStyle == IslandStyle::Notch && cfg.topOffset < 2) &&
-                   (!uiForHyst || uiForHyst->mode == IslandVisualMode::Compact)) {
+        } else if (theme == JunkiNotchTheme::Solid && (cfg.islandStyle == JunkiNotchStyle::Notch && cfg.topOffset < 2) &&
+                   (!uiForHyst || uiForHyst->mode == JunkiNotchVisualMode::Compact)) {
             mp.isLight = false; // Flush compact hardware bezel stays deep matte dark under Auto
         } else {
             mp.isLight = sysLight;
@@ -16284,18 +16465,18 @@ static MaterialParameters ResolveMaterialParameters(
     float blurNorm = ClampVal(cfg.blurStrength / 100.0f, 0.4f, 2.0f);
 
     switch (theme) {
-        case IslandTheme::Solid:
+        case JunkiNotchTheme::Solid:
             mp.useLiveBackdrop = false;
             mp.needsDxgi = false;
             mp.tintColor = LiquidDesign::Color(mp.isLight?LiquidDesign::kLight.base:RGB(0,0,0));
             mp.tintOpacity = 1.0f;
             mp.borderAlpha = mp.isLight ? 0.055f : 0.0f;
             mp.borderColor = mp.isLight ? D2D1::ColorF(0, 0, 0, mp.borderAlpha) : D2D1::ColorF(1, 1, 1, 0.0f);
-            mp.showShadow = mp.isLight; // Restrained Pill shadow resolved per geometry in RenderIsland
+            mp.showShadow = mp.isLight; // Restrained Pill shadow resolved per geometry in RenderJunkiNotch
             mp.shadowIntensity = mp.isLight ? 0.11f : 0.16f;
             break;
 
-        case IslandTheme::Mica:
+        case JunkiNotchTheme::Mica:
             mp.useLiveBackdrop = false;
             mp.needsDxgi = false;
             mp.blurRadiusDip = ClampVal(20.0f * blurNorm, 8.0f, 36.0f);
@@ -16309,7 +16490,7 @@ static MaterialParameters ResolveMaterialParameters(
             mp.shadowIntensity = mp.isLight ? 0.11f : 0.17f;
             break;
 
-        case IslandTheme::Acrylic:
+        case JunkiNotchTheme::Acrylic:
             mp.useLiveBackdrop = cfg.liveBackdrop && transparencyEnabled && islandHeightDip >= 12.0f;
             mp.needsDxgi = false;
             mp.blurRadiusDip = ClampVal(24.0f * blurNorm, 14.0f, 42.0f);
@@ -16328,7 +16509,7 @@ static MaterialParameters ResolveMaterialParameters(
             mp.shadowIntensity = mp.isLight ? 0.11f : 0.17f;
             break;
 
-        case IslandTheme::LiquidGlass:
+        case JunkiNotchTheme::LiquidGlass:
             mp.useLiveBackdrop = cfg.liveBackdrop && transparencyEnabled && islandHeightDip >= 12.0f;
             mp.needsDxgi = false;
             // Diffuse the backdrop cleanly without smearing distinct background edges into fog.
@@ -16358,13 +16539,23 @@ static MaterialParameters ResolveMaterialParameters(
             break;
     }
 
-    if(theme==IslandTheme::LiquidGlass&&mp.tintOpacity<1.f){
+    if(theme==JunkiNotchTheme::LiquidGlass&&mp.tintOpacity<1.f){
         const float tint=cfg.appearanceTint<0?.40f:ClampVal(cfg.appearanceTint*.01f,0.f,1.f);
         if(mp.isLight){
             mp.tintColor=D2D1::ColorF(0.96f,0.968f,0.98f,1.f);
             mp.tintOpacity=0.38f+0.34f*tint+0.16f*tint*tint;
         }else{
             mp.glassTint=tint;
+            mp.shelfDropGlass=uiForHyst&&!uiForHyst->highContrastActive&&uiForHyst->mode==JunkiNotchVisualMode::DropTarget;
+            if(uiForHyst&&uiForHyst->shelfArrivalUntil){
+                const auto now=GetTickCount64();
+                if(now<uiForHyst->shelfArrivalUntil)
+                    mp.shelfAfterglow=uiForHyst->DockReveal((float(uiForHyst->shelfArrivalUntil-now)-270.f)/340.f);
+            }
+            mp.shelfGlass=uiForHyst&&!uiForHyst->highContrastActive&&
+                (uiForHyst->mode==JunkiNotchVisualMode::DropTarget||
+                 (uiForHyst->mode==JunkiNotchVisualMode::Expanded&&uiForHyst->expandedActivity==ActivityId::Media&&
+                  uiForHyst->panelPage==3&&!uiForHyst->shelfClips));
             mp.tintColor=D2D1::ColorF(0.015f,0.017f,0.024f,1.f);
             // Match the dark panel at 40 and 60 percent, preserving the endpoints.
             const float openGlass=ClampVal((islandHeightDip-58.f)/114.f,0.f,1.f);
@@ -16375,17 +16566,17 @@ static MaterialParameters ResolveMaterialParameters(
     return mp;
 }
 
-static CapturePolicyDecision ResolveCurrentCapturePolicyDecision(IslandUiController& ui, const ModSettings& cfg) {
-    const IslandTheme activeTheme = ResolveEffectiveTheme(ui, cfg);
+static CapturePolicyDecision ResolveCurrentCapturePolicyDecision(JunkiNotchUiController& ui, const ModSettings& cfg) {
+    const JunkiNotchTheme activeTheme = ResolveEffectiveTheme(ui, cfg);
     const bool effectiveTrans = ui.systemTransparencyEnabled && !ui.highContrastActive;
     const MaterialParameters mp = ResolveMaterialParameters(
         activeTheme, cfg, effectiveTrans, ui.systemLightTheme, ui.backdrop.bgLuminance, ui.lastGeom.h, &ui);
     const bool useDiag = cfg.diagnosticBackdrop && mp.transparencyEnabled &&
-                         (activeTheme == IslandTheme::Acrylic || activeTheme == IslandTheme::LiquidGlass);
+                         (activeTheme == JunkiNotchTheme::Acrylic || activeTheme == JunkiNotchTheme::LiquidGlass);
     return ResolveCapturePolicyDecision(ui, cfg, mp, useDiag);
 }
 
-static bool SyncCapturePolicyForUi(IslandUiController& ui, const ModSettings& cfg) {
+static bool SyncCapturePolicyForUi(JunkiNotchUiController& ui, const ModSettings& cfg) {
     return ApplyCapturePolicy(ui, ResolveCurrentCapturePolicyDecision(ui, cfg));
 }
 
@@ -16462,7 +16653,7 @@ static MaterialPalette BuildMaterialPalette(
         p.amber           = D2D1::ColorF(176 / 255.0f, 102 / 255.0f, 0.0f, a);
         p.focusIndicator  = LiquidDesign::Color(LiquidDesign::kLight.focus,.92f*a);
     } else {
-        bool isSolid = (mp.theme == IslandTheme::Solid);
+        bool isSolid = (mp.theme == JunkiNotchTheme::Solid);
         p.textPrimary     = D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.96f * a);
         p.textSecondary   = D2D1::ColorF(0.94f, 0.95f, 0.98f, (isSolid ? 0.80f : 0.96f) * a);
         p.textDisabled    = D2D1::ColorF(0.86f, 0.88f, 0.91f, 0.78f * a);
@@ -16515,7 +16706,7 @@ static uint64_t ComputeGeometryCacheKey(const MaterialGeometry& g) {
     return key;
 }
 
-static ID2D1PathGeometry* GetCachedBodyGeometry(IslandUiController& ui, const MaterialGeometry& g) {
+static ID2D1PathGeometry* GetCachedBodyGeometry(JunkiNotchUiController& ui, const MaterialGeometry& g) {
     uint64_t key = ComputeGeometryCacheKey(g);
     if (ui.matCache.cachedBodyGeo && ui.matCache.geoCacheKey == key) {
         return ui.matCache.cachedBodyGeo.Get();
@@ -16526,7 +16717,7 @@ static ID2D1PathGeometry* GetCachedBodyGeometry(IslandUiController& ui, const Ma
     return ui.matCache.cachedBodyGeo.Get();
 }
 
-static ID2D1PathGeometry* GetCachedRimGeometry(IslandUiController& ui, const MaterialGeometry& g) {
+static ID2D1PathGeometry* GetCachedRimGeometry(JunkiNotchUiController& ui, const MaterialGeometry& g) {
     GetCachedBodyGeometry(ui, g);
     return ui.matCache.cachedRimGeo.Get();
 }
@@ -16645,7 +16836,7 @@ static DWORD WINAPI DxgiInitThreadProc(LPVOID param) {
     return 0;
 }
 
-static bool TryAdoptAsyncDxgiResult(IslandUiController& ui, bool allowAdoption = true) {
+static bool TryAdoptAsyncDxgiResult(JunkiNotchUiController& ui, bool allowAdoption = true) {
     BackdropProvider& bp = ui.backdrop;
     if (!bp.asyncTask || !bp.asyncTask->finished.load(std::memory_order_acquire)) return false;
 
@@ -16689,7 +16880,7 @@ static bool TryAdoptAsyncDxgiResult(IslandUiController& ui, bool allowAdoption =
     return true;
 }
 
-static bool EnsureDxgiDuplication(IslandUiController& ui, bool& outAsyncPending) {
+static bool EnsureDxgiDuplication(JunkiNotchUiController& ui, bool& outAsyncPending) {
     outAsyncPending = false;
     BackdropProvider& bp = ui.backdrop;
     if (ui.workstationLocked) return false;
@@ -16739,7 +16930,7 @@ static bool DoesRectOverlap(const RECT& a, const RECT& b) {
     return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
-static bool CheckDxgiIslandIntersection(BackdropProvider& bp, const DXGI_OUTDUPL_FRAME_INFO& fi, const RECT& monPatchRc) {
+static bool CheckDxgiJunkiNotchIntersection(BackdropProvider& bp, const DXGI_OUTDUPL_FRAME_INFO& fi, const RECT& monPatchRc) {
     if (!bp.hasFrame) return true;
     if (fi.LastPresentTime.QuadPart == 0 && fi.TotalMetadataBufferSize == 0) return false;
     if (fi.TotalMetadataBufferSize == 0) return true;
@@ -16774,7 +16965,7 @@ static bool CheckDxgiIslandIntersection(BackdropProvider& bp, const DXGI_OUTDUPL
 }
 
 static void ReadStagingSlotToSnap(
-    IslandUiController& ui, BackdropProvider& bp, int slot, const MaterialGeometry& g) {
+    JunkiNotchUiController& ui, BackdropProvider& bp, int slot, const MaterialGeometry& g) {
 
     if (slot < 0 || slot > 1 || !bp.stagingTex[slot] || !bp.d3dCtx || !ui.rt) return;
 
@@ -16811,7 +17002,7 @@ static void ReadStagingSlotToSnap(
     bool rectChanged = !EqualRect(&newRect, &bp.validCanvasPxRc);
     bool pixelsChanged = sizeChanged || rectChanged || !bp.hasFrame || !bp.snapBmp;
 
-    // Sample ambient luminance strictly inside the active Island pixel silhouette bounds
+    // Sample ambient luminance strictly inside the active JunkiNotch pixel silhouette bounds
     int sx0 = ClampVal(static_cast<int>(std::floor((g.left - g.earR) * g.dpiScale)), rx0, rx1 - 1);
     int sx1 = ClampVal(static_cast<int>(std::ceil((g.right + g.earR) * g.dpiScale)), sx0 + 1, rx1);
     int sy0 = ClampVal(static_cast<int>(std::floor(g.topY * g.dpiScale)), ry0, ry1 - 1);
@@ -16898,7 +17089,7 @@ static void ReadStagingSlotToSnap(
 
 // Updates DXGI backdrop asynchronously via bounded-region double-buffered staging textures
 static bool UpdateDxgiBackdrop(
-    IslandUiController& ui, const MaterialGeometry& g, bool pollAllowed, bool& outGotUpdate) {
+    JunkiNotchUiController& ui, const MaterialGeometry& g, bool pollAllowed, bool& outGotUpdate) {
 
     outGotUpdate = false;
     BackdropProvider& bp = ui.backdrop;
@@ -16937,7 +17128,7 @@ static bool UpdateDxgiBackdrop(
         }
     }
 
-    // Compute active bounded region (union of current & target Island + blur margin)
+    // Compute active bounded region (union of current & target JunkiNotch + blur margin)
     float targetLeft = g.cx - std::max(ui.spW.t, g.w) * 0.5f - 16.0f;
     float targetRight = g.cx + std::max(ui.spW.t, g.w) * 0.5f + 16.0f;
     float targetBot = g.topY + std::max(ui.spH.t, g.h);
@@ -17002,14 +17193,14 @@ static bool UpdateDxgiBackdrop(
     int outW = bp.outRect.right - bp.outRect.left;
     int outH = bp.outRect.bottom - bp.outRect.top;
 
-    RECT monIslandRc{
+    RECT monJunkiNotchRc{
         ClampVal(relX + needL, 0, outW),
         ClampVal(relY + needT, 0, outH),
         ClampVal(relX + needR, 0, outW),
         ClampVal(relY + needB, 0, outH)
     };
 
-    if (needRegionExpand || CheckDxgiIslandIntersection(bp, fi, monIslandRc)) {
+    if (needRegionExpand || CheckDxgiJunkiNotchIntersection(bp, fi, monJunkiNotchRc)) {
         ComPtr<ID3D11Texture2D> desktopTex;
         if (SUCCEEDED(res->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(desktopTex.Put()))) && desktopTex) {
             int srcL = ClampVal(relX + needL, 0, std::max(0, outW - 1));
@@ -17054,7 +17245,7 @@ static bool UpdateDxgiBackdrop(
 // 2. Shared Direct2D Effects & Offscreen Render Targets
 // ----------------------------------------------------------------------------
 
-static bool EnsureMaterialEffects(IslandUiController& ui) {
+static bool EnsureMaterialEffects(JunkiNotchUiController& ui) {
     if (!ui.dc) return false;
     MaterialResourceCache& mc = ui.matCache;
     if (mc.effectsReady) return true;
@@ -17093,7 +17284,7 @@ static bool EnsureMaterialEffects(IslandUiController& ui) {
     return true;
 }
 
-static void EnsureAcrylicNoiseBitmap(IslandUiController& ui) {
+static void EnsureAcrylicNoiseBitmap(JunkiNotchUiController& ui) {
     MaterialResourceCache& mc = ui.matCache;
     if (mc.acrylicNoiseBrush || !ui.rt) return;
     if (!mc.acrylicNoiseBmp) {
@@ -17186,7 +17377,7 @@ static void BoxBlurBGRA(std::vector<uint8_t>& buf, std::vector<uint8_t>& tmp, in
     }
 }
 
-static void RefreshWallpaperMetadata(IslandUiController& ui) {
+static void RefreshWallpaperMetadata(JunkiNotchUiController& ui) {
     MaterialResourceCache& mc = ui.matCache;
     if (!mc.wallpaperMetaDirty && mc.metaMon == ui.hMon) return;
 
@@ -17343,7 +17534,7 @@ static bool SampleWallpaperIntoPatch(
     double pxScaleX = drawW / imgW;
     double pxScaleY = drawH / imgH;
 
-    // Decode into a cropped sub-region matching the Island canvas bounds
+    // Decode into a cropped sub-region matching the JunkiNotch canvas bounds
     double visLeft   = std::max(static_cast<double>(winX), imgLeftScreen);
     double visTop    = std::max(static_cast<double>(winY), imgTopScreen);
     double visRight  = std::min(static_cast<double>(winX + canvasPxW), imgLeftScreen + drawW);
@@ -17394,7 +17585,7 @@ static bool SampleWallpaperIntoPatch(
 }
 
 static ID2D1Bitmap* EnsureWallpaperBackdropBitmap(
-    IslandUiController& ui, const ModSettings& cfg, IslandTheme theme, bool isLight, bool forMicaBlend) {
+    JunkiNotchUiController& ui, const ModSettings& cfg, JunkiNotchTheme theme, bool isLight, bool forMicaBlend) {
 
     MaterialResourceCache& mc = ui.matCache;
     RefreshWallpaperMetadata(ui);
@@ -17543,13 +17734,13 @@ static ID2D1Bitmap* EnsureWallpaperBackdropBitmap(
 // ----------------------------------------------------------------------------
 
 static void DrawShadowIfEnabled(
-    IslandUiController& ui, ID2D1Geometry* bodyGeo, const MaterialGeometry& g, const MaterialParameters& mp) {
+    JunkiNotchUiController& ui, ID2D1Geometry* bodyGeo, const MaterialGeometry& g, const MaterialParameters& mp) {
 
     if (!bodyGeo || !ui.matCache.brScratch) return;
     bool drawShadow = false;
     float intensity = 0.0f;
-    if (mp.theme == IslandTheme::Solid) {
-        // Docked notch merges seamlessly into top bezel with zero shadow;
+    if (mp.theme == JunkiNotchTheme::Solid) {
+        // Authentic JunkiNotch merges seamlessly into top bezel with zero shadow;
         // Floating Pill retains a single restrained ambient shadow
         drawShadow = (!g.isFlushNotch && g.h >= 16.0f);
         intensity = mp.shadowIntensity;
@@ -17560,7 +17751,7 @@ static void DrawShadowIfEnabled(
     if (!drawShadow) return;
 
     MaterialResourceCache& mc = ui.matCache;
-    const bool darkGlass=mp.theme==IslandTheme::LiquidGlass&&mp.transparencyEnabled&&!mp.isLight;
+    const bool darkGlass=mp.theme==JunkiNotchTheme::LiquidGlass&&mp.transparencyEnabled&&!mp.isLight;
     const int kLayers=darkGlass&&g.h>58.f?int(ARRAYSIZE(mc.cachedShadowGeos)):4;
     const float expansion=ClampVal((g.h-30.f)/142.f,0.f,1.f);
     float maxSpread=g.isFlushNotch?6.5f:(g.isNotch?8.5f:5.f+4.f*expansion);
@@ -17622,7 +17813,7 @@ static void DrawShadowIfEnabled(
     // Only reuse the expanded shadow during a page slide. Never reuse a
     // snapshot for a spring resize, detached bubble or theme transition.
     if (!ui.PageNeedsFrame() || ui.flow.transitioning || ui.flow.quickOpen ||
-        ui.mode!=IslandVisualMode::Expanded || ui.expandedActivity!=ActivityId::Media ||
+        ui.mode!=JunkiNotchVisualMode::Expanded || ui.expandedActivity!=ActivityId::Media ||
         ui.pageShadowFailed || std::abs(ui.spW.v)>.01f || std::abs(ui.spH.v)>.01f){
         drawRings(ui.rt.Get());return;
     }
@@ -17654,7 +17845,7 @@ static void DrawShadowIfEnabled(
 }
 
 static void RenderSolidSurface(
-    IslandUiController& ui, ID2D1Geometry* bodyGeo, const MaterialParameters& mp) {
+    JunkiNotchUiController& ui, ID2D1Geometry* bodyGeo, const MaterialParameters& mp) {
     if (!bodyGeo || !ui.matCache.brScratch) return;
     ui.matCache.brScratch->SetColor(D2D1::ColorF(
         mp.tintColor.r, mp.tintColor.g, mp.tintColor.b, mp.materialOpacity));
@@ -17662,9 +17853,9 @@ static void RenderSolidSurface(
 }
 
 static void RenderMicaSurface(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialParameters& mp, const D2D1_RECT_F& canvasRc) {
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialParameters& mp, const D2D1_RECT_F& canvasRc) {
 
-    ID2D1Bitmap* mica = EnsureWallpaperBackdropBitmap(ui, cfg, IslandTheme::Mica, mp.isLight, true);
+    ID2D1Bitmap* mica = EnsureWallpaperBackdropBitmap(ui, cfg, JunkiNotchTheme::Mica, mp.isLight, true);
     // Keep Mica genuinely opaque at default opacity so moving windows behind never bleed through
     float micaAlpha = (cfg.islandOpacity >= 88) ? 1.0f : ClampVal(mp.materialOpacity, 0.72f, 1.0f);
     if (mica) {
@@ -17678,7 +17869,7 @@ static void RenderMicaSurface(
 }
 
 static bool EnsureAcrylicBackdropBaked(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialParameters& mp,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialParameters& mp,
     ID2D1Bitmap* sourceBmp, uint64_t srcGen) {
 
     MaterialResourceCache& mc = ui.matCache;
@@ -17792,7 +17983,7 @@ static bool EnsureAcrylicBackdropBaked(
 }
 
 static void RenderAcrylicSurface(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialParameters& mp,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialParameters& mp,
     ID2D1Bitmap* sourceBmp, uint64_t srcGen, const D2D1_RECT_F& canvasRc) {
 
     MaterialResourceCache& mc = ui.matCache;
@@ -17863,7 +18054,7 @@ static void FillVerticalGlassVeil(
     const float botA = ClampVal(mp.tintOpacity * alphaScale, 0.0f, 1.0f);
     // At low tint a neutral veil lets the backdrop supply the colour.
     // Retain the compact and opaque endpoints and the light palette.
-    const float expandedDark = mp.theme==IslandTheme::LiquidGlass&&!mp.isLight?tallT:0.f;
+    const float expandedDark = mp.theme==JunkiNotchTheme::LiquidGlass&&!mp.isLight?tallT:0.f;
     // Use the setting directly for expanded glass. The separate surface tint
     // remains available for blur, fallback colours and edge reflections.
     const float profile = mp.glassTint>=0.f ? expandedDark : 0.f;
@@ -17904,7 +18095,7 @@ static void FillVerticalGlassVeil(
     // Interpolate back to the original profile during compact transitions.
     const float clearFraction = (1.f-ClampVal(mp.glassTint,0.f,1.f))*reveal;
     const auto veilAlpha=[&](float oldAlpha,float pass){
-        return lerp(lerp(topCap,oldAlpha,reveal),1.f-pass*clearFraction,profile);
+        return lerp(lerp(topCap,oldAlpha,reveal),1.f-pass*clearFraction*(mp.shelfGlass?(mp.shelfDropGlass?.98f:.54f+.32f*mp.shelfAfterglow):1.f),profile);
     };
     D2D1_GRADIENT_STOP stops[7]{
         {0.00f,    D2D1::ColorF(topR, topG, topB, topCap)},
@@ -17915,6 +18106,15 @@ static void FillVerticalGlassVeil(
         {lipStart, D2D1::ColorF(tr, tg, tb, veilAlpha(lipShoulder,.507f))},
         {1.00f,    D2D1::ColorF(tr, tg, tb, veilAlpha(lipBotA,.617f))}
     };
+    if(mp.shelfGlass){
+        // Keep the target luminous while dragging, then settle behind the file cards.
+        const float glow=profile*clearFraction;
+        for(int i=2;i<7;++i){
+            const float strength=glow*stops[i].position;
+            stops[i].color.g+=strength*(mp.shelfDropGlass?.064f:.009f+.045f*mp.shelfAfterglow);
+            stops[i].color.b+=strength*(mp.shelfDropGlass?.12f:.053f+.064f*mp.shelfAfterglow);
+        }
+    }
     static_assert(sizeof(stops)==sizeof(mc.glassStops));
     if(primary && mc.glassVeil && std::memcmp(stops,mc.glassStops,sizeof(stops))==0){
         mc.glassVeil->SetStartPoint({0.f,geom.topY*coordScale});
@@ -17942,7 +18142,7 @@ static void FillVerticalGlassVeil(
 }
 
 static bool EnsureLiquidBaseBaked(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialGeometry& g, const MaterialParameters& mp,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialGeometry& g, const MaterialParameters& mp,
     ID2D1Bitmap* sourceBmp, uint64_t srcGen) {
 
     MaterialResourceCache& mc = ui.matCache;
@@ -18029,7 +18229,7 @@ static bool EnsureLiquidBaseBaked(
 
 // Builds decoupled SDF displacement (geometry-only) & Fresnel specular (luminance/appearance-only over rim samples)
 static bool UpdateLiquidOpticalMaps(
-    IslandUiController& ui, const MaterialGeometry& g, const MaterialParameters& mp,
+    JunkiNotchUiController& ui, const MaterialGeometry& g, const MaterialParameters& mp,
     float& outBevelDip, float& outMaxDispDip) {
 
     MaterialResourceCache& mc = ui.matCache;
@@ -18204,7 +18404,7 @@ static bool UpdateLiquidOpticalMaps(
 }
 
 static void RenderLiquidGlassSurface(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialGeometry& g, const MaterialParameters& mp,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialGeometry& g, const MaterialParameters& mp,
     ID2D1Bitmap* sourceBmp, uint64_t srcGen, const D2D1_RECT_F& canvasRc) {
 
     MaterialResourceCache& mc = ui.matCache;
@@ -18334,7 +18534,7 @@ static D2D1_RECT_F MusicCoverPose(D2D1_RECT_F r,ULONGLONG elapsed){
     return {r.left+dx,r.top+dy,r.right-dx,r.bottom-dy};
 }
 static void DrawRoundedAlbumArt(
-    IslandUiController& ui, const D2D1_RECT_F& rc, float radius, ID2D1Brush* fallbackSurface, ID2D1Brush* fallbackGlyph,float opacity=1.f,bool switching=false) {
+    JunkiNotchUiController& ui, const D2D1_RECT_F& rc, float radius, ID2D1Brush* fallbackSurface, ID2D1Brush* fallbackGlyph,float opacity=1.f,bool switching=false) {
 
     const auto shape=D2D1::RoundedRect(rc,radius,radius);
     if(ui.artBitmap&&!ui.artBrush){
@@ -18381,7 +18581,7 @@ static LRESULT CALLBACK HostUnderlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, 
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-static void HideHostCompositionUnderlay(IslandUiController& ui) {
+static void HideHostCompositionUnderlay(JunkiNotchUiController& ui) {
     HostCompositionUnderlay& hc = ui.hostComp;
     if (hc.underlayHwnd && IsWindow(hc.underlayHwnd) && hc.visible) {
         ShowWindow(hc.underlayHwnd, SW_HIDE);
@@ -18389,7 +18589,7 @@ static void HideHostCompositionUnderlay(IslandUiController& ui) {
     }
 }
 
-static void DestroyHostCompositionUnderlay(IslandUiController& ui) {
+static void DestroyHostCompositionUnderlay(JunkiNotchUiController& ui) {
     HostCompositionUnderlay& hc = ui.hostComp;
     HideHostCompositionUnderlay(ui);
     auto safeClose = [](auto& obj) {
@@ -18456,7 +18656,7 @@ static void DestroyHostCompositionUnderlay(IslandUiController& ui) {
 }
 
 static bool EnsureHostCompositionUnderlay(
-    IslandUiController& ui, const MaterialGeometry& geom, ID2D1Geometry* bodyGeo,
+    JunkiNotchUiController& ui, const MaterialGeometry& geom, ID2D1Geometry* bodyGeo,
     const MaterialParameters& mp) {
 
     HostCompositionUnderlay& hc = ui.hostComp;
@@ -18514,7 +18714,7 @@ static bool EnsureHostCompositionUnderlay(
             DwmSetWindowAttribute(hc.underlayHwnd, DWMWA_USE_HOSTBACKDROPBRUSH, &useHost, sizeof(useHost));
 
             hc.compositor = wuc::Compositor();
-            auto deskInterop = hc.compositor.as<IIslandCompositorDesktopInterop>();
+            auto deskInterop = hc.compositor.as<IJunkiNotchCompositorDesktopInterop>();
             winrt::com_ptr<IUnknown> rawTgt;
             HRESULT hrTgt = deskInterop->CreateDesktopWindowTarget(hc.underlayHwnd, TRUE, reinterpret_cast<void**>(rawTgt.put()));
             if (FAILED(hrTgt) || !rawTgt) {
@@ -18534,13 +18734,13 @@ static bool EnsureHostCompositionUnderlay(
             hc.root.Children().InsertAtTop(hc.bgVisual);
 
             hc.hostBrush = hc.compositor.CreateHostBackdropBrush();
-            auto blurEff = winrt::make_self<IslandBlurEffectDef>();
+            auto blurEff = winrt::make_self<JunkiNotchBlurEffectDef>();
             blurEff->stdDev = 3.0f;
             blurEff->source = wuc::CompositionEffectSourceParameter(L"backdrop");
 
             bool chainBuilt = false;
             try {
-                auto satEff = winrt::make_self<IslandSaturationEffectDef>();
+                auto satEff = winrt::make_self<JunkiNotchSaturationEffectDef>();
                 satEff->saturation = 0.84f;
                 satEff->source = blurEff.as<wge::IGraphicsEffectSource>();
                 std::vector<winrt::hstring> animProps{L"Blur.BlurAmount", L"Sat.Saturation"};
@@ -18592,7 +18792,7 @@ static bool EnsureHostCompositionUnderlay(
         const float open=ClampVal((geom.h-58.f)/114.f,0.f,1.f);
         const float spread=open*open*(3.f-2.f*open);
         const float hostGain=1.f+spread*(11.f/14.75f-1.f);
-        float sigmaPx = (mp.theme == IslandTheme::LiquidGlass)
+        float sigmaPx = (mp.theme == JunkiNotchTheme::LiquidGlass)
             ? ClampVal(mp.blurRadiusDip * geom.dpiScale * hostGain, 5.f, 36.f)
             : ClampVal(mp.blurRadiusDip * 1.45f * geom.dpiScale, 30.0f, 54.0f);
         if (std::abs(hc.appliedSigma - sigmaPx) > 0.08f) {
@@ -18600,7 +18800,7 @@ static bool EnsureHostCompositionUnderlay(
             hc.appliedSigma = sigmaPx;
         }
         if (hc.hasSaturationEffect) {
-            float wantSat = (mp.theme == IslandTheme::LiquidGlass) ? 0.86f+.145f*spread : 0.88f;
+            float wantSat = (mp.theme == JunkiNotchTheme::LiquidGlass) ? 0.86f+.145f*spread : 0.88f;
             if (std::abs(hc.appliedSaturation - wantSat) > 0.02f) {
                 hc.blurBrush.Properties().InsertScalar(L"Sat.Saturation", wantSat);
                 hc.appliedSaturation = wantSat;
@@ -18615,7 +18815,7 @@ static bool EnsureHostCompositionUnderlay(
             if (SUCCEEDED(ui.d2dFactory->CreateTransformedGeometry(bodyGeo, &scaleMat, pxGeo.Put())) && pxGeo) {
                 ComPtr<ID2D1Geometry> baseG;
                 pxGeo->QueryInterface(__uuidof(ID2D1Geometry), reinterpret_cast<void**>(baseG.Put()));
-                auto wrap = winrt::make<IslandCompGeomWrapper>(baseG);
+                auto wrap = winrt::make<JunkiNotchCompGeomWrapper>(baseG);
                 wuc::CompositionPath cpath(wrap.as<winrt::Windows::Graphics::IGeometrySource2D>());
                 auto cgeom = hc.compositor.CreatePathGeometry(cpath);
                 if (!hc.clip) {
@@ -18699,7 +18899,7 @@ static BOOL CALLBACK EnumUnderlyingWinProc(HWND w, LPARAM lp) {
     GetClassNameW(w, cls, ARRAYSIZE(cls));
     if (_wcsicmp(cls, L"Progman") == 0 || _wcsicmp(cls, L"WorkerW") == 0 ||
         _wcsicmp(cls, L"Shell_TrayWnd") == 0 || _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-        IsJunkiNotchWindowClass(cls)) {
+        wcsncmp(cls, L"JunkiNotch", 10) == 0) {
         return TRUE;
     }
     RECT wrc{};
@@ -18857,7 +19057,7 @@ static DWORD WINAPI WgcWorkerThreadProc(LPVOID param) {
         if (!tgt || !IsWindow(tgt) || !IsActiveRuntime(rt)) return false;
         try {
             if (!EnsureWgcDevice(loc)) return false;
-            auto interop = winrt::get_activation_factory<wgc::GraphicsCaptureItem, IIslandGraphicsCaptureItemInterop>();
+            auto interop = winrt::get_activation_factory<wgc::GraphicsCaptureItem, IJunkiNotchGraphicsCaptureItemInterop>();
             if (!IsActiveRuntime(rt)) return false;
             if (FAILED(interop->CreateForWindow(tgt, winrt::guid_of<wgc::GraphicsCaptureItem>(),
                                                 winrt::put_abi(loc.item))) || !loc.item) {
@@ -18937,7 +19137,7 @@ static DWORD WINAPI WgcWorkerThreadProc(LPVOID param) {
                         wgd3d::IDirect3DSurface& s;
                         ~SurfCloseGuard() { try { if (s) s.Close(); } catch (...) {} }
                     } surfGuard{surf};
-                    auto acc = surf.try_as<IIslandDirect3DDxgiInterfaceAccess>();
+                    auto acc = surf.try_as<IJunkiNotchDirect3DDxgiInterfaceAccess>();
                     if (!acc) return;
                     ComPtr<ID3D11Texture2D> srcTex;
                     if (FAILED(acc->GetInterface(__uuidof(ID3D11Texture2D),
@@ -18955,7 +19155,7 @@ static DWORD WINAPI WgcWorkerThreadProc(LPVOID param) {
                     int cw = std::max(1, static_cast<int>(canRc.right - canRc.left));
                     int ch = std::max(1, static_cast<int>(canRc.bottom - canRc.top));
 
-                    // Tight crop to Island ROI intersected with target window & canvas (never read unused borders)
+                    // Tight crop to JunkiNotch ROI intersected with target window & canvas (never read unused borders)
                     RECT roiRc{
                         std::max(canRc.left, islRc.left),
                         std::max(canRc.top, islRc.top),
@@ -19167,7 +19367,7 @@ static DWORD WINAPI WgcWorkerThreadProc(LPVOID param) {
     return 0;
 }
 
-static void DestroyWindowCaptureProvider(IslandUiController& ui) {
+static void DestroyWindowCaptureProvider(JunkiNotchUiController& ui) {
     WindowCaptureState& wc = ui.wgcCap;
     if (ui.runtimeState && ui.runtimeState->wgc) {
         std::shared_ptr<WgcSharedState> st = ui.runtimeState->wgc;
@@ -19183,11 +19383,11 @@ static void DestroyWindowCaptureProvider(IslandUiController& ui) {
         }
     }
     wc.lastSentEnabled = false;
-    wc.lastSentIslandRc = RECT{};
+    wc.lastSentJunkiNotchRc = RECT{};
     wc.lastSentCanvasRc = RECT{};
 }
 
-static bool AdoptLatestWgcFrame(IslandUiController& ui) {
+static bool AdoptLatestWgcFrame(JunkiNotchUiController& ui) {
     if (!ui.rt || !ui.runtimeState || !ui.runtimeState->wgc) return false;
     std::shared_ptr<WgcSharedState> st = ui.runtimeState->wgc;
     if (!st->active.load(std::memory_order_acquire)) {
@@ -19255,7 +19455,7 @@ static bool AdoptLatestWgcFrame(IslandUiController& ui) {
     return bp.hasFrame;
 }
 
-static bool SyncWindowCaptureProvider(IslandUiController& ui, const MaterialGeometry& geom) {
+static bool SyncWindowCaptureProvider(JunkiNotchUiController& ui, const MaterialGeometry& geom) {
     WindowCaptureState& wc = ui.wgcCap;
     if (!IsActiveRuntime(ui.runtimeState) || !ui.runtimeState->wgc ||
         !ui.hwnd || geom.h < 12.0f || ui.hiddenByFullscreen || ui.screenshotHiding || ui.workstationLocked) {
@@ -19273,10 +19473,10 @@ static bool SyncWindowCaptureProvider(IslandUiController& ui, const MaterialGeom
 
     std::shared_ptr<WgcSharedState> st = ui.runtimeState->wgc;
     bool movedBig = !wc.lastSentEnabled ||
-                    std::abs(islandScreenRc.left - wc.lastSentIslandRc.left) >= 3 ||
-                    std::abs(islandScreenRc.top - wc.lastSentIslandRc.top) >= 3 ||
-                    std::abs(islandScreenRc.right - wc.lastSentIslandRc.right) >= 3 ||
-                    std::abs(islandScreenRc.bottom - wc.lastSentIslandRc.bottom) >= 3 ||
+                    std::abs(islandScreenRc.left - wc.lastSentJunkiNotchRc.left) >= 3 ||
+                    std::abs(islandScreenRc.top - wc.lastSentJunkiNotchRc.top) >= 3 ||
+                    std::abs(islandScreenRc.right - wc.lastSentJunkiNotchRc.right) >= 3 ||
+                    std::abs(islandScreenRc.bottom - wc.lastSentJunkiNotchRc.bottom) >= 3 ||
                     !EqualRect(&fullCanvasScreenRc, &wc.lastSentCanvasRc);
     {
         std::lock_guard<std::mutex> lk(st->cfgMtx);
@@ -19289,7 +19489,7 @@ static bool SyncWindowCaptureProvider(IslandUiController& ui, const MaterialGeom
     ULONGLONG nowMs = GetTickCount64();
     if (movedBig && (!wc.lastSentEnabled || nowMs - wc.lastSignalMs >= 16)) {
         wc.lastSentEnabled = true;
-        wc.lastSentIslandRc = islandScreenRc;
+        wc.lastSentJunkiNotchRc = islandScreenRc;
         wc.lastSentCanvasRc = fullCanvasScreenRc;
         wc.lastSignalMs = nowMs;
         if (ui.runtimeState->wgcWakeEvent) {
@@ -19306,11 +19506,11 @@ static bool SyncWindowCaptureProvider(IslandUiController& ui, const MaterialGeom
 }
 
 static void RenderHostCompositionGlassSurface(
-    IslandUiController& ui, const MaterialGeometry& geom, const MaterialParameters& mp, IslandTheme activeTheme, const D2D1_RECT_F& canvasRc) {
+    JunkiNotchUiController& ui, const MaterialGeometry& geom, const MaterialParameters& mp, JunkiNotchTheme activeTheme, const D2D1_RECT_F& canvasRc) {
 
     MaterialResourceCache& mc = ui.matCache;
     if (!mc.brScratch) return;
-    if (activeTheme == IslandTheme::Acrylic) {
+    if (activeTheme == JunkiNotchTheme::Acrylic) {
         // Luminous frosted diffusion veil over deep DWM HostBackdrop blur + subtle fine grain
         D2D1_COLOR_F lumCol = mp.luminosityColor;
         lumCol.a = mp.isLight ? 0.69f : 0.67f;
@@ -19360,7 +19560,7 @@ static uint32_t mix(uint32_t a,uint32_t b,float u){
  return 0xff000000|((((a&0xff00ff)*g+(b&0xff00ff)*f)>>8)&0xff00ff)|((((a&0xff00)*g+(b&0xff00)*f)>>8)&0xff00);
 }
 // An abstract desktop wallpaper, sampled in the same normalized space by
-// the viewport, the gallery and the sample Island's backdrop provider.
+// the viewport, the gallery and the sample JunkiNotch's backdrop provider.
 static uint32_t pixel(float x,float y,bool bright=false,float pixelHeight=.003f){
  x=std::clamp(x,0.f,1.f);y=std::clamp(y,0.f,1.f);
  float light=std::clamp(.62f*x+.48f*y,0.f,1.f);
@@ -19377,7 +19577,7 @@ static uint32_t pixel(float x,float y,bool bright=false,float pixelHeight=.003f)
 }
 }
 
-static ID2D1Bitmap* EnsureDiagnosticBackdropBitmap(IslandUiController& ui) {
+static ID2D1Bitmap* EnsureDiagnosticBackdropBitmap(JunkiNotchUiController& ui) {
     MaterialResourceCache& mc = ui.matCache;
     if (!ui.rt || ui.canvasPxW <= 0 || ui.canvasPxH <= 0) return nullptr;
     if (mc.diagBackdropBmp && mc.diagW == ui.canvasPxW && mc.diagH == ui.canvasPxH) {
@@ -19446,7 +19646,7 @@ static std::wstring FormatStopwatchTime(int64_t ms, bool showTenths) {
 }
 
 static void ApplyWorkspaceProfile(
-    IslandUiController& ui, const std::wstring& profileId, const ModSettings& baseCfg, bool showOsd) {
+    JunkiNotchUiController& ui, const std::wstring& profileId, const ModSettings& baseCfg, bool showOsd) {
 
     for (const auto& prof : ui.profiles) {
         if (_wcsicmp(prof.id.c_str(), profileId.c_str()) == 0) {
@@ -19762,7 +19962,7 @@ static uint32_t NextEyeRand(LivingEyesState& es) {
     return es.rngState;
 }
 
-static void TriggerEyeEvent(IslandUiController& ui, EyeExpression expr, int priority, ULONGLONG durationMs) {
+static void TriggerEyeEvent(JunkiNotchUiController& ui, EyeExpression expr, int priority, ULONGLONG durationMs) {
     ULONGLONG now = GetTickCount64();
     if (priority >= ui.eyes.eventPriority || now >= ui.eyes.eventExpireMs) {
         ui.eyes.eventExpr = expr;
@@ -19773,7 +19973,7 @@ static void TriggerEyeEvent(IslandUiController& ui, EyeExpression expr, int prio
 }
 
 static bool StepLivingEyes(
-    IslandUiController& ui, const ModSettings& cfg, const MediaState& media,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media,
     const MaterialGeometry& geom, float dt, ULONGLONG nowTick) {
 
     if (!cfg.eyesEnabled || ui.hiddenByFullscreen || ui.workstationLocked || ui.screenshotHiding) {
@@ -19861,16 +20061,16 @@ static bool StepLivingEyes(
     es.baseExpr = desiredBase;
     es.isSleepingState = (es.eventPriority <= 1 && desiredBase == EyeExpression::Sleeping);
 
-    const bool studioPreviewIsolated = (ui.mode == IslandVisualMode::Expanded &&
+    const bool studioPreviewIsolated = (ui.mode == JunkiNotchVisualMode::Expanded &&
                                         ui.expandedActivity == ActivityId::Companion &&
                                         ui.comp.studioTab == 1);
 
     int basePrio = (desiredBase == EyeExpression::Focused) ? 2 : (musicActive ? 2 : 0);
     EyeExpression activeExpr = (es.eventPriority >= basePrio && es.eventPriority > 0) ? es.eventExpr : desiredBase;
-    if (ui.mode == IslandVisualMode::DropTarget) activeExpr = EyeExpression::Curious;
+    if (ui.mode == JunkiNotchVisualMode::DropTarget) activeExpr = EyeExpression::Curious;
     if (studioPreviewIsolated) {
         activeExpr = ui.comp.previewExprActive ? ui.comp.previewExpr : EyeExpression::Neutral;
-    } else if (ui.comp.previewExprActive && ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion) {
+    } else if (ui.comp.previewExprActive && ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion) {
         activeExpr = ui.comp.previewExpr;
     } else if (!studioPreviewIsolated && ui.comp.previewExprActive && nowTick >= ui.comp.previewExprUntilMs) {
         ui.comp.previewExprActive = false;
@@ -20304,7 +20504,7 @@ struct CharacterSceneContext {
 };
 
 static CharacterSceneContext ComputeCharacterSceneContext(
-    const IslandUiController& ui, CharacterScaleMode mode,
+    const JunkiNotchUiController& ui, CharacterScaleMode mode,
     const D2D1_RECT_F& sceneRc, const D2D1_RECT_F& safeCharRc) {
 
     CharacterSceneContext ctx;
@@ -20348,7 +20548,7 @@ static CharacterSceneContext ComputeCharacterSceneContext(
     ctx.origin.x = midX + cs.animOffsetX * (18.0f * ctx.charScale * offScale) + es.approachLeanX * (5.0f * ctx.charScale * offScale);
     ctx.origin.y = midY + pose.offsetY * (ctx.eh0 * 0.28f) + cs.animOffsetY * (14.0f * ctx.charScale * offScale) + es.approachLeanY * (2.5f * ctx.charScale * offScale);
 
-    const bool studioIsolated = (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && cs.studioTab == 1);
+    const bool studioIsolated = (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && cs.studioTab == 1);
     const float gazeScale = (es.isSleepingState || studioIsolated) ? 0.0f : 1.0f;
     float gxNorm = ClampVal((cs.animGazeOverride ? cs.animGazeX : es.gazeX) * gazeScale, -1.0f, 1.0f);
     float gyNorm = ClampVal((cs.animGazeOverride ? cs.animGazeY : es.gazeY) * gazeScale, -1.0f, 1.0f);
@@ -20417,7 +20617,7 @@ static CharacterSceneContext ComputeCharacterSceneContext(
 }
 
 static void DrawLivingEyesCtx(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_COLOR_F& eyeColor,
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_COLOR_F& eyeColor,
     bool isLightBase, const CharacterSceneContext& cctx) {
 
     if (!ui.rt || !mc.brScratch) return;
@@ -20430,7 +20630,7 @@ static void DrawLivingEyesCtx(
     float gx = cctx.gazePxX;
     float gy = cctx.gazePxY;
     EyeExpression curExpr = es.currentResolvedExpr;
-    if (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion &&
+    if (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion &&
         ui.comp.studioTab == 1) {
         curExpr = ui.comp.previewExprActive ? ui.comp.previewExpr : EyeExpression::Neutral;
     }
@@ -20569,7 +20769,7 @@ static void DrawLivingEyesCtx(
 }
 
 static void DrawLivingEyes(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_COLOR_F& eyeColor,
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_COLOR_F& eyeColor,
     const D2D1_RECT_F& bounds, bool isLightBase, CharacterScaleMode mode = CharacterScaleMode::CompactIdle) {
     if(ui.outgoingPass)return;
     if(ui.deferEyeDraw) {
@@ -20588,7 +20788,7 @@ static void DrawLivingEyes(
 }
 
 static void DrawAudioVisualizer(
-    IslandUiController& ui, MaterialResourceCache& mc, VisualizerStyle style,
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, VisualizerStyle style,
     bool playing, const D2D1_RECT_F& rc, ID2D1Brush* brViz, ID2D1Brush* brSec) {
 
     if (!ui.rt || !brViz || style == VisualizerStyle::Off) return;
@@ -20995,7 +21195,7 @@ static void SpawnCompanionParticle(
 }
 
 static void StartCompanionPerformance(
-    IslandUiController& ui, int perfKind, ToyKind optProp = ToyKind::BouncyBall) {
+    JunkiNotchUiController& ui, int perfKind, ToyKind optProp = ToyKind::BouncyBall) {
 
     auto& cs = ui.comp;
     cs.perfKind = perfKind;
@@ -21042,7 +21242,7 @@ static void StartCompanionPerformance(
 }
 
 static void SpawnCompanionToy(
-    IslandUiController& ui, ToyKind kind, float xNorm = 0.68f, float yNorm = 0.35f, bool attachedToHand = false) {
+    JunkiNotchUiController& ui, ToyKind kind, float xNorm = 0.68f, float yNorm = 0.35f, bool attachedToHand = false) {
 
     auto& cs = ui.comp;
     cs.currentToy = kind;
@@ -21099,7 +21299,7 @@ static void SpawnCompanionToy(
     ui.renderDirty = true;
 }
 
-static void StartMiniGame(IslandUiController& ui, MiniGameKind kind) {
+static void StartMiniGame(JunkiNotchUiController& ui, MiniGameKind kind) {
     auto& cs = ui.comp;
     cs.activeGame = kind;
     cs.gameScore = 0;
@@ -21124,7 +21324,7 @@ static void StartMiniGame(IslandUiController& ui, MiniGameKind kind) {
     ui.renderDirty = true;
 }
 
-static void StartCompanionStory(IslandUiController& ui, int idx) {
+static void StartCompanionStory(JunkiNotchUiController& ui, int idx) {
     auto& cs = ui.comp;
     cs.storyIdx = ClampVal(idx, 0, 18);
     cs.storyChapter = 0;
@@ -21141,7 +21341,7 @@ static void StartCompanionStory(IslandUiController& ui, int idx) {
     ui.renderDirty = true;
 }
 
-static void TriggerRareEvent(IslandUiController& ui, RareEventKind kind, ULONGLONG nowTick) {
+static void TriggerRareEvent(JunkiNotchUiController& ui, RareEventKind kind, ULONGLONG nowTick) {
     auto& cs = ui.comp;
     cs.rareEvent = kind;
     cs.rareEventUntilMs = nowTick + 5500;
@@ -21158,7 +21358,7 @@ static void TriggerRareEvent(IslandUiController& ui, RareEventKind kind, ULONGLO
     ui.renderDirty = true;
 }
 
-static void TriggerCompanionPoke(IslandUiController& ui) {
+static void TriggerCompanionPoke(JunkiNotchUiController& ui) {
     ULONGLONG now = GetTickCount64();
     auto& es = ui.eyes;
     if (now - es.lastPokeMs < 1800) es.pokeCount++;
@@ -21191,7 +21391,7 @@ static void TriggerCompanionPoke(IslandUiController& ui) {
     ui.renderDirty = true;
 }
 
-static bool StepCompanionPhysics(IslandUiController& ui, float dt) {
+static bool StepCompanionPhysics(JunkiNotchUiController& ui, float dt) {
     auto& cs = ui.comp;
     bool moved = false;
     for (int i = 0; i < CompanionState::kMaxActors; ++i) {
@@ -21259,7 +21459,7 @@ static bool StepCompanionPhysics(IslandUiController& ui, float dt) {
 }
 
 static bool StepCompanionPerformance(
-    IslandUiController& ui, float dt, ULONGLONG nowTick, bool minimal, bool quietFocus, bool reduced) {
+    JunkiNotchUiController& ui, float dt, ULONGLONG nowTick, bool minimal, bool quietFocus, bool reduced) {
 
     auto& cs = ui.comp;
     if (cs.perfKind <= 0) return false;
@@ -21807,12 +22007,12 @@ enum class CompanionActionMode {
 };
 
 static CompanionActionMode ResolveCompanionActionMode(
-    const IslandUiController& ui, const ModSettings& cfg, bool mediaPlaying) {
+    const JunkiNotchUiController& ui, const ModSettings& cfg, bool mediaPlaying) {
     const auto& cs = ui.comp;
-    if (ui.workstationLocked || (ui.mode == IslandVisualMode::OsdToast && ui.activeOsd.priority >= 3)) {
+    if (ui.workstationLocked || (ui.mode == JunkiNotchVisualMode::OsdToast && ui.activeOsd.priority >= 3)) {
         return CompanionActionMode::CriticalSystem;
     }
-    const bool inCompanion = (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion);
+    const bool inCompanion = (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion);
     if (cs.previewExprActive && cs.studioTab == 1) return CompanionActionMode::ExpressionPreview;
     if (inCompanion && cs.studioTab == 3 && cs.galleryReplayActive) return CompanionActionMode::GalleryReplay;
     if (cs.storyIdx >= 0) return CompanionActionMode::StoryPerformance;
@@ -21829,12 +22029,12 @@ static CompanionActionMode ResolveCompanionActionMode(
     return CompanionActionMode::Idle;
 }
 
-static bool ConcertOwnsPerformance(const IslandUiController& ui, const ModSettings& cfg, bool mediaPlaying) {
+static bool ConcertOwnsPerformance(const JunkiNotchUiController& ui, const ModSettings& cfg, bool mediaPlaying) {
     return ResolveCompanionActionMode(ui, cfg, mediaPlaying) == CompanionActionMode::MusicConcert;
 }
 
 static bool StepCompanionDirector(
-    IslandUiController& ui, const ModSettings& cfg, const MediaState& media,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MediaState& media,
     const HwState& hw, const MaterialGeometry& geom, float dt, ULONGLONG nowTick) {
 
     (void)hw;
@@ -21849,7 +22049,7 @@ static bool StepCompanionDirector(
     const CompanionPersonality effPers = cs.hasUserOverrides ? cs.personalityOverride : cfg.companionPersonality;
     const bool minimal = (effPreset == CompanionPreset::Minimal);
     const bool quietFocus = (effPreset == CompanionPreset::QuietFocus) || (ui.focusActive && cfg.companionReduceInFocus);
-    const bool inCompStudio = (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion);
+    const bool inCompStudio = (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion);
     const bool studioPreviewIsolated = (inCompStudio && cs.studioTab == 1);
 
     if (ui.mouseInside && !cs.prevHoverFlag && !studioPreviewIsolated) {
@@ -21909,7 +22109,7 @@ static bool StepCompanionDirector(
         animating = true;
     }
 
-    // Step Rhythm Tap game beat cursor inside Island bounds
+    // Step Rhythm Tap game beat cursor inside JunkiNotch bounds
     if (cs.activeGame == MiniGameKind::RhythmTap && !reduced) {
         cs.gameBeatCursor += dt * 0.95f;
         if (cs.gameBeatCursor > 1.0f) cs.gameBeatCursor -= 1.0f;
@@ -21982,7 +22182,7 @@ static bool StepCompanionDirector(
         cs.stageSinceMs = nowTick;
     }
 
-    const bool criticalAlert = (ui.mode == IslandVisualMode::OsdToast && ui.activeOsd.priority >= 4);
+    const bool criticalAlert = (ui.mode == JunkiNotchVisualMode::OsdToast && ui.activeOsd.priority >= 4);
 
     if (cfg.companionHands && !reduced && (cs.leftHandPose != HandPose::Hidden || cs.rightHandPose != HandPose::Hidden)) {
         cs.handBouncePhase += dt * (playing ? 3.8f : 2.1f);
@@ -22067,7 +22267,7 @@ static bool StepCompanionDirector(
         cs.rightHandPose = HandPose::HoldToy;
         cs.leftHandTargetX = -0.65f; cs.leftHandTargetY = 0.42f;
         cs.rightHandTargetX = 0.60f; cs.rightHandTargetY = 0.28f;
-    } else if (ui.mode == IslandVisualMode::DropTarget) {
+    } else if (ui.mode == JunkiNotchVisualMode::DropTarget) {
         cs.leftHandPose = HandPose::Catch;
         cs.rightHandPose = HandPose::Catch;
         cs.leftHandTargetX = -0.55f; cs.leftHandTargetY = 0.20f;
@@ -22110,7 +22310,7 @@ static bool StepCompanionDirector(
     }
 
     // Personality-Weighted & Anti-Repetition Autonomous Planner (paused in Studio & Gallery inspect tabs)
-    const bool galleryCalm = (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && cs.studioTab == 3);
+    const bool galleryCalm = (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && cs.studioTab == 3);
     const int autonomy = (quietFocus || studioPreviewIsolated || galleryCalm) ? 0 : cfg.companionAutonomy;
     if (autonomy > 0 && !minimal && !reduced && !criticalAlert && !ui.eyes.isSleepingState &&
         cs.perfKind == 0 && cs.activeGame == MiniGameKind::None && cs.storyIdx < 0 &&
@@ -22173,12 +22373,12 @@ static void DrawToyGraphic(
     ToyKind kind, D2D1_POINT_2F p, float r, float angleRad, int colorIdx);
 
 static void DrawCompanionHandsPass(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_COLOR_F& col,
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_COLOR_F& col,
     const CharacterSceneContext& ctx, bool foregroundPass) {
 
     const auto& cs = ui.comp;
     if (!ui.rt || !mc.brScratch) return;
-    if (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && cs.studioTab == 1) {
+    if (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && cs.studioTab == 1) {
         return; // Deterministic expression preview is eyes-only (no floating hands/props)
     }
     const float sc = ctx.charScale;
@@ -22249,7 +22449,7 @@ static void DrawCompanionHandsPass(
     drawHand(true, drawR, ctx.rightHandVis, ctx.rightForeOcclusion);
 
     // Performance props strictly attached to resolved rightGrip on foreground pass (suppressed in Studio/Gallery)
-    const bool hidePropsInInspect = (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && (cs.studioTab == 1 || cs.studioTab == 3));
+    const bool hidePropsInInspect = (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Companion && (cs.studioTab == 1 || cs.studioTab == 3));
     if (foregroundPass && !hidePropsInInspect && cs.perfKind > 0 && cs.propOwner != CompanionState::PropOwnership::Stored) {
         const float sw = std::max(24.0f, ctx.sceneRc.right - ctx.sceneRc.left);
         const float sh = std::max(20.0f, ctx.sceneRc.bottom - ctx.sceneRc.top);
@@ -22423,7 +22623,7 @@ static void DrawToyGraphic(
 }
 
 static void DrawMiniWorldInStage(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& stageRc, float dtPhase) {
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& stageRc, float dtPhase) {
 
     const auto& cs = ui.comp;
     if (!ui.rt || !mc.brScratch || cs.miniWorld == MiniWorldKind::None) return;
@@ -22548,7 +22748,7 @@ static void DrawMiniWorldInStage(
 }
 
 static void DrawTransformationInStage(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& stageRc, float dtPhase) {
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& stageRc, float dtPhase) {
 
     const auto& cs = ui.comp;
     if (!ui.rt || !mc.brScratch || cs.transformKind == TransformationKind::None) return;
@@ -22653,7 +22853,7 @@ static void DrawTransformationInStage(
 }
 
 static void DrawConcertPropsInStage(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& eyesRc, float scale, const D2D1_COLOR_F& col) {
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& eyesRc, float scale, const D2D1_COLOR_F& col) {
 
     bool mediaPlaying = false;
     {
@@ -22712,13 +22912,13 @@ static void DrawConcertPropsInStage(
 }
 
 static void DrawMiniWorldBackdrop(
-    IslandUiController& ui, MaterialResourceCache& mc, const MaterialGeometry& geom, float dtPhase) {
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const MaterialGeometry& geom, float dtPhase) {
     D2D1_RECT_F rc{geom.left + 8.0f, geom.topY + 4.0f, geom.right - 8.0f, geom.bottom - 3.0f};
     DrawMiniWorldInStage(ui, mc, rc, dtPhase);
 }
 
 static void DrawPocketRift(
-    IslandUiController& ui, MaterialResourceCache& mc, const MaterialGeometry& geom, float dtPhase,
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const MaterialGeometry& geom, float dtPhase,
     float overrideCx = -1.0f, float overrideCy = -1.0f) {
 
     const auto& cs = ui.comp;
@@ -22755,13 +22955,13 @@ static void DrawPocketRift(
 }
 
 static void DrawCompanionAmbientLayer(
-    IslandUiController& ui, MaterialResourceCache& mc, const ModSettings& cfg,
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const ModSettings& cfg,
     const MediaState& media, const MaterialGeometry& geom, const MaterialPalette& pal) {
 
     // Scene isolation: Never draw ambient Companion layers over Expanded views or OSD toasts.
     // All Expanded Companion scenes render strictly inside Companion Studio's clipped hero stage.
     if (!ui.rt || !mc.brScratch || !cfg.companionEnabled || geom.h < 18.0f) return;
-    if (ui.mode != IslandVisualMode::Compact) return;
+    if (ui.mode != JunkiNotchVisualMode::Compact) return;
 
     const auto& cs = ui.comp;
     const float ph = ui.eyes.breathPhase;
@@ -22819,7 +23019,7 @@ static void DrawCompanionAmbientLayer(
 }
 
 static void DrawSocialVisitorInStage(
-    IslandUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& stageRc, float dtPhase, bool isLightBase) {
+    JunkiNotchUiController& ui, MaterialResourceCache& mc, const D2D1_RECT_F& stageRc, float dtPhase, bool isLightBase) {
 
     const auto& cs = ui.comp;
     if (!ui.rt || !mc.brScratch || cs.socialVisitorIdx < 0) return;
@@ -22835,7 +23035,7 @@ static void DrawSocialVisitorInStage(
 }
 
 static void DrawCompanionMemoryCard(
-    const UiDrawCtx& ctx, IslandUiController& ui, const D2D1_RECT_F& cRc,
+    const UiDrawCtx& ctx, JunkiNotchUiController& ui, const D2D1_RECT_F& cRc,
     const CompanionSnapshot& sn, bool sel, int cardSlot) {
 
     if (!ui.rt || !ctx.mc.brScratch) return;
@@ -22978,7 +23178,7 @@ static void DrawCompanionMemoryCard(
 }
 
 struct GalleryReplayGuard {
-    IslandUiController& ui;
+    JunkiNotchUiController& ui;
     bool active = false;
     bool hasUserOverrides = false;
     CompanionArchetype arch = CompanionArchetype::Pixel;
@@ -22988,7 +23188,7 @@ struct GalleryReplayGuard {
     TransformationKind transform = TransformationKind::None;
     EyePose pose{};
     float gazeX = 0.0f, gazeY = 0.0f;
-    explicit GalleryReplayGuard(IslandUiController& u) : ui(u) {
+    explicit GalleryReplayGuard(JunkiNotchUiController& u) : ui(u) {
         auto& cs = ui.comp;
         if (!(cs.galleryReplayActive && cs.galleryReplayIdx >= 0 &&
               cs.galleryReplayIdx < cs.snapshotCount && cs.snapshotCount > 0)) return;
@@ -23455,10 +23655,10 @@ static void RenderCompanionStudioActivity(
 }
 
 static void FormatCompactWeatherSummary(
-    const IslandUiController& ui, const ModSettings& cfg, ActivityId pri, IconGlyph& ic, std::wstring& detail);
+    const JunkiNotchUiController& ui, const ModSettings& cfg, ActivityId pri, IconGlyph& ic, std::wstring& detail);
 
 static void DrawFlowCompactFallback(
-    IslandUiController& ui, const ModSettings& cfg, const HwState& hw, const MediaState& media,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const HwState& hw, const MediaState& media,
     const UiStrings& L, MaterialResourceCache& mc, const D2D1_COLOR_F& eyeColor,
     ID2D1Brush* brText, ID2D1Brush* brAcc,
     ActivityId pri, float left, float padX, float midY, float topY, float bottom, float priLeftEnd, float h) {
@@ -23602,14 +23802,14 @@ static void DrawFlowCompactFallback(
 }
 
 static void DrawFlowChrome(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialGeometry& geom,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialGeometry& geom,
     MaterialResourceCache& mc, const MaterialPalette& pal) {
 
     if (!cfg.navEnabled || !ui.rt || !mc.brScratch || geom.h < 16.0f) return;
-    if (ui.mode == IslandVisualMode::OsdToast || ui.mode == IslandVisualMode::DropTarget) return;
+    if (ui.mode == JunkiNotchVisualMode::OsdToast || ui.mode == JunkiNotchVisualMode::DropTarget) return;
     std::vector<ActivityId> order = FlowBuildOrder(ui, cfg);
     if (order.size() < 2) return;
-    ActivityId cur = (ui.mode == IslandVisualMode::Expanded) ? ui.expandedActivity
+    ActivityId cur = (ui.mode == JunkiNotchVisualMode::Expanded) ? ui.expandedActivity
         : (ui.flow.manual ? ui.flow.selected : ui.compactPrimary);
     int curIdx = FlowIndexOf(order, cur);
     if (curIdx < 0) curIdx = 0;
@@ -23655,7 +23855,7 @@ static void DrawFlowChrome(
                         D2D1::RectF(x - 6.0f, cy - tickGap * 0.5f, geom.right - 1.0f, cy + tickGap * 0.5f), true);
         }
     }
-    if (ui.mode==IslandVisualMode::Expanded && !ui.flow.manual && ui.mouseInside && now < ui.flow.indicatorUntilMs && ui.tfTiny) {
+    if (ui.mode==JunkiNotchVisualMode::Expanded && !ui.flow.manual && ui.mouseInside && now < ui.flow.indicatorUntilMs && ui.tfTiny) {
         ui.tfTiny->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
         const wchar_t* hint = (cfg.resolvedLang == UiLang::Vi) ? L"Cuộn" : L"Scroll";
         ui.rt->DrawTextW(hint, static_cast<UINT32>(wcslen(hint)), ui.tfTiny.Get(),
@@ -23693,7 +23893,7 @@ static IconGlyph FlowActivityGlyph(ActivityId id) {
 }
 
 static void DrawFlowQuickPanel(
-    IslandUiController& ui, const ModSettings& cfg, const MaterialGeometry& geom,
+    JunkiNotchUiController& ui, const ModSettings& cfg, const MaterialGeometry& geom,
     MaterialResourceCache& mc, const MaterialPalette& pal) {
 
     if (!ui.flow.quickOpen || !cfg.navEnabled || !ui.rt || !mc.brScratch || !ui.tfTiny) return;
@@ -23724,7 +23924,7 @@ static void DrawFlowQuickPanel(
     ui.rt->FillRoundedRectangle(shape,mc.brScratch.Get());
     if(!ui.highContrastActive)
         LiquidDesign::Reflection(ui.rt.Get(),mc.liquidReflection,shape,D2D1::Point2F(geom.cx,listT),.22f);
-    RegisterHit(ui, HitId::IslandBody, 0, panel, true);
+    RegisterHit(ui, HitId::JunkiNotchBody, 0, panel, true);
     ui.rt->PushAxisAlignedClip(D2D1::RectF(panel.left+2,panel.top+2,panel.right-2,panel.bottom-2),
                               D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     for (int i = 0; i < vis; ++i) {
@@ -23906,7 +24106,7 @@ static bool ParseWeatherCoordinates(const std::wstring& raw, double& outLat, dou
     return true;
 }
 
-static bool UseWeatherCelsius(const IslandUiController& ui, const ModSettings& cfg) {
+static bool UseWeatherCelsius(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     return (ui.weatherCelsiusOverride >= 0) ? (ui.weatherCelsiusOverride != 0) : cfg.weatherCelsius;
 }
 
@@ -23924,7 +24124,7 @@ static const wchar_t* WeatherLabel(int code,bool vi=false) {
 }
 
 static void FormatCompactWeatherSummary(
-    const IslandUiController& ui, const ModSettings& cfg, ActivityId, IconGlyph& ic, std::wstring& detail) {
+    const JunkiNotchUiController& ui, const ModSettings& cfg, ActivityId, IconGlyph& ic, std::wstring& detail) {
 
     ic = IconGlyph::WeatherCloud;
     if (cfg.weatherEnabled && !cfg.weatherCity.empty()) {
@@ -24123,11 +24323,11 @@ static void StopWeatherThread() {
 }
 
 
-// All widget HWNDs and drawing resources belong to the Island thread.
-static void HandleClickAction(IslandUiController&,const HitRegion&,float);
+// All widget HWNDs and drawing resources belong to the JunkiNotch thread.
+static void HandleClickAction(JunkiNotchUiController&,const HitRegion&,float);
 struct DesktopTile {
     HWND hwnd{};
-    IslandUiController* owner{};
+    JunkiNotchUiController* owner{};
     int kind=0,x=0,y=0,w=280,h=100,artId=-1,weatherCode=-1;
     int rgnW=0,rgnH=0;
     POINT grab{};
@@ -24195,7 +24395,7 @@ static void SaveWidgetPositions() {
     }
     EnqueueAsyncFileWrite(f, out);
 }
-static bool CheckTileMonitorFullscreen(const DesktopTile& t, const IslandUiController& ui, const ModSettings& cfg) {
+static bool CheckTileMonitorFullscreen(const DesktopTile& t, const JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!cfg.hideInFullscreen) return false;
     POINT pt{t.x + t.w / 2, t.y + t.h / 2};
     HMONITOR tmon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
@@ -24489,7 +24689,7 @@ static void NextPrayerEstimate(const ModSettings& cfg,bool vi,std::wstring& a,st
     }
 }
 
-static void SyncDesktopWidget(IslandUiController& ui,const ModSettings& cfg){
+static void SyncDesktopWidget(JunkiNotchUiController& ui,const ModSettings& cfg){
     if(!cfg.widgetsEnabled || ui.screenshotHiding){
         HideDesktopWidgets();return;
     }
@@ -24666,7 +24866,7 @@ static void SyncDesktopWidget(IslandUiController& ui,const ModSettings& cfg){
                     }
                 }else a+=std::wstring(L" · ")+days[local.wDayOfWeek][vi];
                 const int minute=local.wHour*60+local.wMinute;
-                const IslandUiController::Task* next=nullptr;
+                const JunkiNotchUiController::Task* next=nullptr;
                 int pending=0;
                 for(const auto& task:ui.tasks){
                     if(task.done)continue;
@@ -24694,7 +24894,7 @@ static void SyncDesktopWidget(IslandUiController& ui,const ModSettings& cfg){
     }
 }
 
-using Notebook=IslandUiController::WorkspaceEdit;
+using Notebook=JunkiNotchUiController::WorkspaceEdit;
 static std::string EncodeBook(const Notebook& ws) {
     std::string out="MDI2\n"+std::to_string(ws.active)+"\n";
     for(size_t i=0;i<ws.book.size();++i) {
@@ -24721,7 +24921,7 @@ static bool DecodeBook(const std::string& raw,Notebook& ws) {
     };
     unsigned active;
     if(!number('\n',active)) return false;
-    std::vector<IslandUiController::NoteRecord> book;
+    std::vector<JunkiNotchUiController::NoteRecord> book;
     while(pos<raw.size()) {
         unsigned pin,n,m;
         if(book.size()>=32 || !number(' ',pin) || pin>1 || !number(' ',n) ||
@@ -24736,7 +24936,7 @@ static bool DecodeBook(const std::string& raw,Notebook& ws) {
     ws.active=active; ws.book=std::move(book); ws.note=ws.book[active].body;
     return true;
 }
-static void LoadNotesOnce(IslandUiController& ui) {
+static void LoadNotesOnce(JunkiNotchUiController& ui) {
     auto& ws=ui.ws;
     if(ws.notesLoaded) return;
     ws.notesLoaded=true;
@@ -24749,7 +24949,7 @@ static void LoadNotesOnce(IslandUiController& ui) {
         ws.readError=ws.note.size()>65536 || WideToUtf8(ws.note)!=raw;
     }
 }
-static void SaveNotes(IslandUiController& ui) {
+static void SaveNotes(JunkiNotchUiController& ui) {
     auto& ws=ui.ws;
     if(ws.readError || !ws.notesLoaded) return;
     auto bytes=EncodeBook(ws);
@@ -24844,8 +25044,8 @@ static ActivityId EditorActivity(int target) {
     if(target==3||target==10) return ActivityId::Assistant;
     return target==2 || target==6 || target==7 ? ActivityId::TextLab : ActivityId::Notes;
 }
-static void StartEditor(IslandUiController& ui,int target) {
-    if(ui.expandedActivity!=EditorActivity(target) || ui.mode!=IslandVisualMode::Expanded) return;
+static void StartEditor(JunkiNotchUiController& ui,int target) {
+    if(ui.expandedActivity!=EditorActivity(target) || ui.mode!=JunkiNotchVisualMode::Expanded) return;
     auto& ws=ui.ws;
     ws.target=target; ws.reveal=true;
     ws.caret=EditBuffer(ws).size(); ws.anchor=target>=4?0:ws.caret;
@@ -24859,7 +25059,7 @@ static void PushUndo(std::vector<std::wstring>& stack, const std::wstring& cur) 
 }
 
 
-static void BeginWorkspaceEdit(IslandUiController& ui, int target, int coalesceKind = 0) {
+static void BeginWorkspaceEdit(JunkiNotchUiController& ui, int target, int coalesceKind = 0) {
     auto& ws = ui.ws;
     ULONGLONG now = GetTickCount64();
     bool coalesce = (coalesceKind != 0 && coalesceKind == ws.undoCoalesceKind && (now - ws.lastUndoActionMs) < 700ULL);
@@ -24874,7 +25074,7 @@ static void BeginWorkspaceEdit(IslandUiController& ui, int target, int coalesceK
     ws.lastUndoActionMs = now;
     ws.undoCoalesceKind = coalesceKind;
 }
-static void RestoreWorkspaceEdit(IslandUiController& ui,int target,bool redo) {
+static void RestoreWorkspaceEdit(JunkiNotchUiController& ui,int target,bool redo) {
     if (target!=1 && target!=2) return;
     auto& ws=ui.ws;
     auto& undoStack=target==1?ws.noteUndo:ws.textUndo;
@@ -25017,7 +25217,7 @@ static bool LabTransform(int op,const std::wstring& in,std::wstring& out,
 }
 
 // Bounded arithmetic grammar for the on-device calculator.
-class IslandArithmetic {
+class JunkiNotchArithmetic {
     std::wstring_view text;
     size_t pos=0;
 
@@ -25078,7 +25278,7 @@ class IslandArithmetic {
         return value;
     }
 public:
-    explicit IslandArithmetic(std::wstring_view input):text(input){}
+    explicit JunkiNotchArithmetic(std::wstring_view input):text(input){}
     std::optional<double> evaluate(){
         if(text.empty()||text.size()>256)return std::nullopt;
         const double value=expression(0);
@@ -25101,7 +25301,7 @@ static bool AssistantCurrency(std::wstring_view input,AssistantJob& job){
     const auto valid=[](std::wstring_view code){
         return code.size()==3&&std::all_of(code.begin(),code.end(),[](wchar_t c){return c>=L'a'&&c<=L'z';});
     };
-    const auto amount=IslandArithmetic(input.substr(0,connector-3)).evaluate();
+    const auto amount=JunkiNotchArithmetic(input.substr(0,connector-3)).evaluate();
     if(!valid(base)||!valid(quote)||!amount||std::abs(*amount)>1e12)return false;
     job.amount=*amount;
     job.base=base;
@@ -25133,13 +25333,13 @@ static std::wstring ExecuteAssistantJob(AssistantJob& job,std::atomic<uint64_t>&
                 (vi?L"Tỷ giá tham khảo · ":L"Reference rate · ")+date+L" · Frankfurter";
         }
 
-        auto key=ReadIslandCredential(kGeminiCredential);
+        auto key=ReadJunkiNotchCredential(kGeminiCredential);
         const bool validKey=key.size()>=16&&key.size()<=256&&std::all_of(key.begin(),key.end(),[](wchar_t c){
             return (c>=L'a'&&c<=L'z')||(c>=L'A'&&c<=L'Z')||(c>=L'0'&&c<=L'9')||c==L'-'||c==L'_';
         });
         if(!validKey){
             if(!key.empty())SecureZeroMemory(key.data(),key.size()*sizeof(wchar_t));
-            return vi?L"Thêm khóa Gemini trong Cài đặt → Trợ lý Island.":L"Add a Gemini key in Settings → Island Assistant.";
+            return vi?L"Thêm khóa Gemini trong Cài đặt → Trợ lý JunkiNotch.":L"Add a Gemini key in Settings → JunkiNotch Assistant.";
         }
         std::wstring headers=L"Content-Type: application/json\r\nAccept: application/json\r\nx-goog-api-key: ";
         headers+=key;
@@ -25219,14 +25419,14 @@ static DWORD WINAPI AssistantWorkerThreadProc(LPVOID param){
     if(module)FreeLibraryAndExitThread(module,0);
     return 0;
 }
-static void InvalidateAssistantJob(IslandUiController& ui){
+static void InvalidateAssistantJob(JunkiNotchUiController& ui){
     if(!ui.ws.assistantBusy)return;
     if(auto runtime=GetCurrentRuntimeState())++runtime->assistantSequence;
     ui.ws.assistantBusy=false;
     ui.ws.assistantRequest=0;
     ui.ws.reply.clear();
 }
-static bool QueueAssistantJob(IslandUiController& ui,AssistantJob job){
+static bool QueueAssistantJob(JunkiNotchUiController& ui,AssistantJob job){
     const auto runtime=GetCurrentRuntimeState();
     if(ui.studioSample||!runtime||!IsActiveRuntime(runtime)||!g_assistantThread)return false;
     job.sequence=++runtime->assistantSequence;
@@ -25240,7 +25440,7 @@ static bool QueueAssistantJob(IslandUiController& ui,AssistantJob job){
     }
     return SetEvent(runtime->assistantWakeEvent)!=FALSE;
 }
-static void UpdateAssistantCalculation(IslandUiController& ui,const ModSettings& cfg){
+static void UpdateAssistantCalculation(JunkiNotchUiController& ui,const ModSettings& cfg){
     auto& ws=ui.ws;
     InvalidateAssistantJob(ui);
     ws.assistantScroll=0;
@@ -25250,7 +25450,7 @@ static void UpdateAssistantCalculation(IslandUiController& ui,const ModSettings&
     const auto end=text.find_last_not_of(L" \r\n\t");
     if(end==text.npos||text[end]!=L'=')return;
     text=text.substr(0,end);
-    if(const auto result=IslandArithmetic(text).evaluate())ws.reply=L"= "+AssistantNumber(*result);
+    if(const auto result=JunkiNotchArithmetic(text).evaluate())ws.reply=L"= "+AssistantNumber(*result);
     else if(text.find_first_of(L"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")==text.npos)
         ws.reply=cfg.resolvedLang==UiLang::Vi?L"Biểu thức không hợp lệ.":L"Invalid expression.";
 }
@@ -25269,7 +25469,7 @@ static constexpr TranslateLangEntry kTranslateLangs[] = {
     {L"Indonesian", L"Indonesian", L"Indonesia"},
 };
 
-static void ChangeAssistantMode(IslandUiController& ui,AssistantMode mode,const ModSettings& cfg){
+static void ChangeAssistantMode(JunkiNotchUiController& ui,AssistantMode mode,const ModSettings& cfg){
     ui.ws.assistantMode=mode;
     ui.ws.translateDropOpen=false;
     if(ui.ws.target==10)ui.ws.target=3;
@@ -25277,7 +25477,7 @@ static void ChangeAssistantMode(IslandUiController& ui,AssistantMode mode,const 
     ui.renderDirty=true;
 }
 
-static bool RunLocalAssistant(IslandUiController& ui, const ModSettings& cfg, const std::wstring& raw) {
+static bool RunLocalAssistant(JunkiNotchUiController& ui, const ModSettings& cfg, const std::wstring& raw) {
     if (!cfg.assistantEnabled) return false;
     std::wstring s = raw;
     auto first = s.find_first_not_of(L" \r\n\t");
@@ -25358,7 +25558,7 @@ static bool RunLocalAssistant(IslandUiController& ui, const ModSettings& cfg, co
     return false;
 }
 
-static void SubmitAssistant(IslandUiController& ui,const ModSettings& cfg){
+static void SubmitAssistant(JunkiNotchUiController& ui,const ModSettings& cfg){
     if(!cfg.assistantEnabled)return;
     auto& ws=ui.ws;
     InvalidateAssistantJob(ui);
@@ -25383,7 +25583,7 @@ static void SubmitAssistant(IslandUiController& ui,const ModSettings& cfg){
         if(expression.ends_with(L"="))expression.pop_back();
         while(!expression.empty()&&iswspace(expression.back()))expression.pop_back();
         CharLowerBuffW(expression.data(),static_cast<DWORD>(expression.size()));
-        if(const auto result=IslandArithmetic(expression).evaluate()){
+        if(const auto result=JunkiNotchArithmetic(expression).evaluate()){
             ws.reply=L"= "+AssistantNumber(*result);
             return;
         }
@@ -25454,7 +25654,7 @@ static void DrawActivityDock(UiDrawCtx& ctx, float l, float r, float y, const Mo
 }
 
 // Layouts are scoped to a single paint/input operation. Never retain text across privacy changes.
-static ComPtr<IDWriteTextLayout> WorkspaceLayout(IslandUiController& ui,const std::wstring& text,float width) {
+static ComPtr<IDWriteTextLayout> WorkspaceLayout(JunkiNotchUiController& ui,const std::wstring& text,float width) {
     ComPtr<IDWriteTextLayout> layout;
     if(ui.dwriteFactory && ui.tfSmall && width>0 && SUCCEEDED(ui.dwriteFactory->CreateTextLayout(
        text.c_str(),UINT32(text.size()),ui.tfSmall.Get(),width,300000.f,layout.Put()))) {
@@ -25466,7 +25666,7 @@ static ComPtr<IDWriteTextLayout> WorkspaceLayout(IslandUiController& ui,const st
     }
     return layout;
 }
-static void PositionWorkspaceCaret(IslandUiController& ui,float x,float y,bool extend) {
+static void PositionWorkspaceCaret(JunkiNotchUiController& ui,float x,float y,bool extend) {
     auto& ws=ui.ws;
     if((ws.target!=1 && ws.target!=2)||ws.composing) return;
     const auto& b=EditBuffer(ws);
@@ -25586,7 +25786,7 @@ static void DrawWorkspaceText(UiDrawCtx& ctx,D2D1_RECT_F rc,const std::wstring& 
     ctx.rt->PopAxisAlignedClip();
 }
 static void RenderWorkspaceActivities(UiDrawCtx& ctx, const MaterialGeometry& geom, float bodyL, float bodyTop, float bodyR, float bodyBot, const MediaState& media) {
-    IslandUiController& ui = ctx.ui;
+    JunkiNotchUiController& ui = ctx.ui;
     const ModSettings& cfg = ctx.cfg;
     auto* rt = ui.rt.Get();
     const float y = bodyTop;
@@ -25743,7 +25943,7 @@ static void RenderWorkspaceActivities(UiDrawCtx& ctx, const MaterialGeometry& ge
                     }
                 };
                 column(bodyL+2,bodyL+lead-5,vi?L"Lịch sắp tới":L"Upcoming",agenda);
-                column(bodyL+lead+10,bodyR,vi?L"Hoạt động Island":L"Island activity",notices);
+                column(bodyL+lead+10,bodyR,vi?L"Hoạt động JunkiNotch":L"JunkiNotch activity",notices);
             }
         }
     } else if (ui.expandedActivity == ActivityId::Weather) {
@@ -26246,7 +26446,7 @@ static void WorkspaceReaction(UiDrawCtx& ctx,const D2D1_RECT_F& area,bool playin
     rt->PopAxisAlignedClip();
 }
 
-[[maybe_unused]] static void DrawAmbientClock(IslandUiController& ui,const ModSettings& cfg,const HwState& hw,
+[[maybe_unused]] static void DrawAmbientClock(JunkiNotchUiController& ui,const ModSettings& cfg,const HwState& hw,
     MaterialResourceCache& mc,D2D1_COLOR_F ink,float cx,float cy,float width,float height,ID2D1Brush* text,ID2D1Brush* secondary){
     using namespace NativeMorphEngine;
     auto& clock=ui.living;
@@ -26372,11 +26572,22 @@ static void WorkspaceReaction(UiDrawCtx& ctx,const D2D1_RECT_F& area,bool playin
 }
 
 
-struct IslandPreviewFrame {
+struct JunkiNotchPreviewFrame {
     ModSettings settings;
     MediaState media;
     HwState hardware;
 };
+
+static void DrawMusicVolumeRail(const UiDrawCtx& c,const HwState& hw,float left,float right,float y){
+    auto& ui=c.ui;
+    // Use the final bounds throughout a drag so the pointer-to-volume mapping never moves.
+    const float reveal=ui.activeDragId==HitId::VolumeSlider?1.f:ui.musicVolumeRail.value;
+    if(reveal<=0.f)return;
+    const float x=right-(right-left)*reveal;
+    UiProgressIndicator(c,{x,y-3.f,right,y+3.f},hw.muted?0.f:hw.volume,false,0,c.mc.brTextPrimary.Get());
+    if(ui.musicVolumeRail.target||reveal>.95f)
+        RegisterHit(ui,HitId::VolumeSlider,0,{left,y-11,right,y+11},true);
+}
 
 static void DrawMusicControl(const UiDrawCtx& ctx,D2D1_RECT_F hit,HitId id,IconGlyph glyph,
                              bool enabled,float size,bool selected=false){
@@ -26483,10 +26694,7 @@ static void DrawEmptyMusicPlayer(UiDrawCtx& c,float cx,float top,const HwState& 
         c.IsHovered(HitId::VolumeSlider)||ui.activeDragId==HitId::VolumeSlider);
     DrawMusicControl(c,{cx+146,y-12,cx+170,y+12},HitId::MediaVolumeReveal,
         hw.muted?IconGlyph::Mute:IconGlyph::Volume,hw.audioReady,16,show);
-    if(show){
-        UiProgressIndicator(c,{cx+65,y-1.5f,cx+146,y+1.5f},hw.muted?0.f:hw.volume,false,0,mc.brTextPrimary.Get());
-        RegisterHit(ui,HitId::VolumeSlider,0,{cx+65,y-11,cx+146,y+11},true);
-    }
+    if(hw.audioReady)DrawMusicVolumeRail(c,hw,cx+82,cx+146,y);
 }
 
 // Preserve the hue of the artwork. Keep white artwork and saturated yellow below the text.
@@ -26582,8 +26790,8 @@ static const wchar_t* MediaLyricsStatusLabel(LyricsStatus status,const UiStrings
 
 // The full Lyrics view owns the wheel even while loading, during a transition
 // (when button hit targets are suppressed), and at the ends of the text.
-static bool ConsumeMediaLyricsWheel(IslandUiController& ui, HitId hit, int delta) {
-    if (delta == 0 || ui.mode != IslandVisualMode::Expanded || ui.expandedActivity != ActivityId::Media)
+static bool ConsumeMediaLyricsWheel(JunkiNotchUiController& ui, HitId hit, int delta) {
+    if (delta == 0 || ui.mode != JunkiNotchVisualMode::Expanded || ui.expandedActivity != ActivityId::Media)
         return false;
     if (!ui.mediaShowLyrics)
         return ui.mediaInlineLyrics && hit == HitId::LyricWheelBody;
@@ -26854,7 +27062,7 @@ static bool ParseTaskRange(const std::wstring& digits,int& start,int& finish){
     finish=read(4);
     return start>=0&&finish>start;
 }
-static void SavePanel(IslandUiController& u){
+static void SavePanel(JunkiNotchUiController& u){
     if(u.studioSample||!u.utilityLoaded)return;
     std::wostringstream out;
     out<<u.waterDay<<L' '<<u.water<<L' '<<u.goal<<L' '<<u.bottle<<L' '<<u.startWater<<L' '<<u.endWater<<L' '<<u.reminders<<L'\n';
@@ -26873,7 +27081,7 @@ static void SavePanel(IslandUiController& u){
 }
 // Keep dock preferences independent of the desktop widget and daily task files.
 static constexpr int kWidgetCount=9;
-static bool ParseDockPrefs(IslandUiController& u,const std::string& text){
+static bool ParseDockPrefs(JunkiNotchUiController& u,const std::string& text){
     int left,right,city,alert;
     std::istringstream in(text);
     if(!(in>>left>>right>>city>>alert)||
@@ -26891,7 +27099,7 @@ static bool ParseDockPrefs(IslandUiController& u,const std::string& text){
     u.widgetPair[0]=left;u.widgetPair[1]=right;u.prayerCity=city;u.prayerAlert=alert!=0;
     return true;
 }
-static void SaveDockPrefs(IslandUiController& u){
+static void SaveDockPrefs(JunkiNotchUiController& u){
     if(u.studioSample)return;
     auto text=std::to_string(u.widgetPair[0])+" "+std::to_string(u.widgetPair[1])+" "+
         std::to_string(u.prayerCity)+" "+(u.prayerAlert?"1":"0");
@@ -26905,7 +27113,7 @@ static int TaskAlarm(bool done,int start,int finish,int minute,const ModSettings
     if(finish==minute&&opt.taskEndAlert)return 2;
     return 0;
 }
-static void TaskPill(const ModSettings& opt,bool ending,const IslandUiController::Task& task){
+static void TaskPill(const ModSettings& opt,bool ending,const JunkiNotchUiController::Task& task){
     bool vi=opt.resolvedLang==UiLang::Vi;
     OsdEvent e;e.kind=OsdKind::UtilityReminder;e.priority=2;e.durationMs=6000;e.intVal=145;e.reminder=OsdEvent::Reminder::Task;e.flag=ending;
     e.text=ending?(vi?L"Hết giờ!":L"Time's Up!"):(vi?L"Đến giờ!":L"Task Time!");
@@ -26913,14 +27121,14 @@ static void TaskPill(const ModSettings& opt,bool ending,const IslandUiController
     e.reminderToken=task.token;e.durationMs=30000;
     PostOsdEvent(e);
 }
-static OsdEvent WaterNotice(const IslandUiController& u,bool vi){
+static OsdEvent WaterNotice(const JunkiNotchUiController& u,bool vi){
     OsdEvent e;e.kind=OsdKind::UtilityReminder;e.priority=2;e.durationMs=30000;
     e.reminder=OsdEvent::Reminder::Water;
     e.text=vi?L"Uống nước":L"Time to Drink";
     e.subtext=(vi?L"Đủ nước! · ":L"Stay hydrated! · ")+std::to_wstring(std::max(0,u.goal-u.water))+L" ml";
     return e;
 }
-static void PanelTick(IslandUiController& u){
+static void PanelTick(JunkiNotchUiController& u){
     if(u.studioSample)return;
     SYSTEMTIME now{};GetLocalTime(&now);
     int day=10000*now.wYear+100*now.wMonth+now.wDay,minute=60*now.wHour+now.wMinute;
@@ -26958,7 +27166,7 @@ static void PanelTick(IslandUiController& u){
                         }
                     }
                 }
-                IslandUiController::Task t{};
+                JunkiNotchUiController::Task t{};
                 while(u.tasks.size()<100 && (in>>t.done>>t.daily>>t.minute)){
                     t.endMinute=-1;
                     if(in.peek()==L':'){in.get();if(!(in>>t.endMinute))break;}
@@ -27003,7 +27211,7 @@ static void PanelTick(IslandUiController& u){
         if(existing)SavePanel(u);
     }
     u.lastReminder=minute;
-    if(u.mode==IslandVisualMode::Compact||u.expandedActivity==ActivityId::Media)u.renderDirty=true;
+    if(u.mode==JunkiNotchVisualMode::Compact||u.expandedActivity==ActivityId::Media)u.renderDirty=true;
     if(u.workstationLocked)return;
     const bool vi=GetSettingsCopy().resolvedLang==UiLang::Vi;
     if(u.reminders&&!u.waterRepeatAt&&u.water<u.goal&&minute>=u.startWater&&minute<u.endWater&&(minute-u.startWater)%15==0)
@@ -27024,7 +27232,7 @@ static void PanelTick(IslandUiController& u){
 static int ClockRingMode(int choice,bool battery){
     return choice?choice:(battery?0:1);
 }
-static void EnsureReminderDrop(IslandUiController& u){
+static void EnsureReminderDrop(JunkiNotchUiController& u){
     if(!u.menuDrop && u.d2dFactory){
         ComPtr<ID2D1PathGeometry> path;
         ComPtr<ID2D1GeometrySink> pen;
@@ -27039,7 +27247,7 @@ static void EnsureReminderDrop(IslandUiController& u){
         }
     }
 }
-static void EnsureReminderMoon(IslandUiController& u){
+static void EnsureReminderMoon(JunkiNotchUiController& u){
     if(!u.menuMoon&&u.d2dFactory){
         ComPtr<ID2D1PathGeometry> path;
         ComPtr<ID2D1GeometrySink> pen;
@@ -27054,7 +27262,7 @@ static void EnsureReminderMoon(IslandUiController& u){
         }
     }
 }
-static void DrawReminderBadge(IslandUiController& u,MaterialResourceCache& mc,const OsdEvent& e,float x,float y,float alpha,bool light,bool reduced){
+static void DrawReminderBadge(JunkiNotchUiController& u,MaterialResourceCache& mc,const OsdEvent& e,float x,float y,float alpha,bool light,bool reduced){
     using R=OsdEvent::Reminder;
     auto brush=mc.brScratch.Get();auto rt=u.rt.Get();
     auto color=e.reminder==R::Water?D2D1::ColorF(0x64D9FF):
@@ -27476,7 +27684,7 @@ static void DrawPanelClock(UiDrawCtx& c,float x,float y,const HwState& hw){
         GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT,0,&now,L"h:mm",time,40);
         GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT,0,&now,L"tt",period,16);
     }else GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT,0,&now,L"h:mm tt",time,40);
-    const bool progress=!hw.hasBattery&&(c.ui.panelPage==2||c.ui.panelPage==4);
+    const bool progress=c.ui.mode!=JunkiNotchVisualMode::DropTarget&&!hw.hasBattery&&(c.ui.panelPage==2||c.ui.panelPage==4);
     if(progress)DrawUtilityRing(c,x-75,y,c.ui.panelPage==2);
     else DrawClockBattery(c,x-75,y,hw);
     auto f=c.ui.tfPanelClockDate?c.ui.tfPanelClockDate.Get():c.ui.tfMusicMeta.Get();if(!f)return;
@@ -27497,7 +27705,8 @@ static void DrawPanelClock(UiDrawCtx& c,float x,float y,const HwState& hw){
 static void DrawPanelPages(UiDrawCtx& c,float cx,float top,float bottom,float width){
     auto& u=c.ui;
     if(width<220)return;
-    const float t=u.DockReveal(u.panelMenuProgress);
+    const bool dropping=u.mode==JunkiNotchVisualMode::DropTarget;
+    const float t=dropping?0.f:u.DockReveal(u.panelMenuProgress);
     const float y=bottom-7.f-15.f*t;
     // At 100% scale the reference pill spans 268 x 22, with 28-DIP tab centers.
     static constexpr float centers[]={-116,-88,-60,-32,-4,24,52,80,116};
@@ -27510,7 +27719,7 @@ static void DrawPanelPages(UiDrawCtx& c,float cx,float top,float bottom,float wi
     if(t<.49f){
         if(!c.cfg.appearancePageIcons)
             RegisterHit(u,HitId::PanelPage,12,{cx-42,y-8,cx+42,y+8});
-        const int activePos=pages.slot(u.panelPage);
+        const int activePos=pages.slot(dropping?3:u.panelPage);
         for(int p=0;p<n;++p){
             const bool active=(p==activePos);
             const float start=(p-(n-1)*.5f)*8.f+5.5f*((p>activePos)-(p<activePos));
@@ -27532,7 +27741,7 @@ static void DrawPanelPages(UiDrawCtx& c,float cx,float top,float bottom,float wi
         if((u.panelHover||u.panelMenuPinned)&&icons>.5f)u.pendingWheelDock=pillRc.rect;
         const bool lightDock=c.pal.isLight;
         const bool glassDock=u.systemTransparencyEnabled&&!u.highContrastActive&&
-            ResolveEffectiveTheme(u,c.cfg)==IslandTheme::LiquidGlass;
+            ResolveEffectiveTheme(u,c.cfg)==JunkiNotchTheme::LiquidGlass;
         static constexpr float boundaries[]={-134,-102,-74,-46,-18,10,38,66,98,134};
         auto edge=[&](int slot){return slot>n?134.f-pad:slot==n?98.f-pad:boundaries[slot]+pad;};
         // The hit map must remain live even on a bitmap hit.
@@ -27809,12 +28018,13 @@ static void DrawPanelPages(UiDrawCtx& c,float cx,float top,float bottom,float wi
     if(n>1)for(int i:{-1,1}){
         const float arrowY=top+std::min(94.f,(bottom-top)*.55f);
         const float edge=cx+i*width*.5f;
-        const float phase=u.DockReveal(u.sideArrowProgress[i>0?1:0]);
+        const float phase=dropping?0.f:u.DockReveal(u.sideArrowProgress[i>0?1:0]);
         // Keep the disc clear of the album art and time labels during page changes.
         const float remaining=u.pageStart?u.DockReveal(std::abs(u.pageSlide.x)):0.f;
         const float music=(u.panelPage==0?1.f-remaining:0.f)+(u.previousPage==0?remaining:0.f);
-        const float x=edge-i*(10.f+(18.f-7.f*music)*phase);
-        if(u.mouseInside||phase>0.f){
+        const bool nearTrack=i>0&&u.panelPage==1&&(u.pomodoroMode||!u.timerRunning);
+        const float x=edge-i*(nearTrack?10.f:10.f+(18.f-7.f*music)*phase);
+        if(dropping||u.mouseInside||phase>0.f){
             auto tint=c.pal.textPrimary;
             if(phase>0.f){
                 auto disc=tint;
@@ -27824,7 +28034,7 @@ static void DrawPanelPages(UiDrawCtx& c,float cx,float top,float bottom,float wi
                 c.rt->FillEllipse(D2D1::Ellipse({x,arrowY},radius,radius),brush);
             }
             if(!u.highContrastActive)tint.a*=.38f+.62f*phase;
-            if(!u.mouseInside)tint.a*=phase;
+            if(!dropping&&!u.mouseInside)tint.a*=phase;
             brush->SetColor(tint);
             const float scale=1.f+.34f*phase;
             for(float sign:{-1.f,1.f})
@@ -27834,6 +28044,17 @@ static void DrawPanelPages(UiDrawCtx& c,float cx,float top,float bottom,float wi
         // Fixed in panel coordinates, covering the resting and expanded arrow.
         const float hitX=edge-i*20.5f;
         const auto arrow=D2D1::RectF(hitX-18.5f,arrowY-16,hitX+18.5f,arrowY+16);
+        if(nearTrack){
+            // Keep the upper arrow target, but leave the colored track and caption clickable.
+            auto corner=arrow;
+            corner.right=edge-21.f;
+            corner.bottom=top+94.f;
+            auto edgeHit=arrow;
+            edgeHit.left=corner.right;
+            RegisterHit(u,HitId::PanelPage,11,corner);
+            RegisterHit(u,HitId::PanelPage,11,edgeHit);
+            continue;
+        }
         if(i<0 && !u.flow.suppressHits){
             // Cut out only the arrow corner. Keep the rest of the album
             // clickable, with a single keyboard stop for both rectangles.
@@ -27867,9 +28088,9 @@ static void CompositePageBody(UiDrawCtx& c, bool moving, float left,float top,
     if(page<0 || page>=kDockCount){if(!prepare)paint(c);return;}
     if(!moving || !u.flow.suppressHits ||
        u.highContrastActive || u.activeDragId!=HitId::None || u.keyboardModeActive ||
-       (page==1 && (u.pomoTick || u.pomoScale!=1.f)) ||
+       (page==1 && (u.pomoTick || u.pomoTrackMoving || u.pomoScale!=1.f)) ||
        (page==2 && (u.waterTick || u.drinkTick || u.bellTick)) ||
-       (page==3 && u.shelfClips) || (page==4 && u.taskForm) ||
+       (page==3 && (u.shelfClips||u.shelfArrivalUntil)) || (page==4 && u.taskForm) ||
        scale<=0 || width<1 || height<1){
         u.pageLayers.pages[page].pixels.Reset();
         if(!prepare)paint(c);return;
@@ -27920,7 +28141,7 @@ static void CompositePageBody(UiDrawCtx& c, bool moving, float left,float top,
 
 enum class UtilityPart { Heading, Body };
 struct WidgetValue{std::wstring title,value,detail;IconGlyph icon;UINT32 color;};
-static WidgetValue IslandWidgetValue(IslandUiController& u,const ModSettings& cfg,const HwState& hw,int id){
+static WidgetValue JunkiNotchWidgetValue(JunkiNotchUiController& u,const ModSettings& cfg,const HwState& hw,int id){
     const bool vi=cfg.resolvedLang==UiLang::Vi;
     auto num=[](int n){return std::to_wstring(n);};
     auto pad=[&](int n){return (n<10?L"0":L"")+num(n);};
@@ -27999,10 +28220,12 @@ static WidgetValue IslandWidgetValue(IslandUiController& u,const ModSettings& cf
 }
 static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float slide,UtilityPart part,float labelOpacity=1.f){
     auto& u=c.ui;
+    const bool dropping=u.mode==JunkiNotchVisualMode::DropTarget;
+    const int pageIndex=dropping?3:u.panelPage;
     const bool vi=c.cfg.resolvedLang==UiLang::Vi;
     auto rect=[&](float x,float y,float w,float h){return D2D1::RectF(l+x,t+y,l+x+w,t+y+h);};
     auto label=[&](float x,float y,float w,const std::wstring& text,int style=0){
-        auto f=style==2?(u.panelPage==1&&u.tfFocusNumber?u.tfFocusNumber.Get():u.tfPanelNumber.Get()):style==1?u.tfPanelTitle.Get():u.tfPanelSmall.Get();
+        auto f=style==2?(pageIndex==1&&u.tfFocusNumber?u.tfFocusNumber.Get():u.tfPanelNumber.Get()):style==1?u.tfPanelTitle.Get():u.tfPanelSmall.Get();
         if(!f)return;
         f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         f->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -28030,9 +28253,9 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
     auto num=[](int n){return std::to_wstring(n);};
     auto original=c.mc.brAccent->GetColor();
     if(!u.highContrastActive){
-        if(u.panelPage==1)c.mc.brAccent->SetColor(D2D1::ColorF(c.pal.isLight?0x763ac7u:0xb18affu,1.f));
-        if(u.panelPage==2)c.mc.brAccent->SetColor(D2D1::ColorF(.02f,.61f,1.f,1.f));
-        if(u.panelPage==4)c.mc.brAccent->SetColor(c.pal.isLight?D2D1::ColorF(.04f,.46f,.21f,1.f):D2D1::ColorF(.17f,.84f,.34f,1.f));
+        if(pageIndex==1)c.mc.brAccent->SetColor(D2D1::ColorF(c.pal.isLight?0x763ac7u:0xb18affu,1.f));
+        if(pageIndex==2)c.mc.brAccent->SetColor(D2D1::ColorF(.02f,.61f,1.f,1.f));
+        if(pageIndex==4)c.mc.brAccent->SetColor(c.pal.isLight?D2D1::ColorF(.04f,.46f,.21f,1.f):D2D1::ColorF(.17f,.84f,.34f,1.f));
     }
     if(part==UtilityPart::Heading){
     // Keep the scrolling title inside the left header slot.
@@ -28042,23 +28265,26 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
     const auto originalAccentAlpha=c.mc.brAccent->GetOpacity();
     if(slide!=0.f){
         c.rt->GetTransform(&bodyTransform);
-        const float dx=ClampVal(slide*.10f,-12.f,u.panelPage==2?2.f:10.f);
+        const float dx=ClampVal(slide*.10f,-12.f,pageIndex==2?2.f:10.f);
         c.rt->SetTransform(D2D1::Matrix3x2F::Translation(dx-slide,0)*bodyTransform);
         c.mc.brTextPrimary->SetOpacity(originalTextAlpha*headingFade);
         c.mc.brAccent->SetOpacity(originalAccentAlpha*headingFade);
     }
     const wchar_t* names[]={L"Music",L"Pomodoro",vi?L"Nước":L"Water",vi?L"Kệ tệp":L"Shelf",vi?L"Công việc":L"To-do",vi?L"Cầu nguyện":L"Prayer",vi?L"Hôm nay":L"Today",vi?L"Tiện ích":L"Widgets"};
-    if(u.panelPage==2&&u.waterSettings){
+    if(pageIndex==2&&u.waterSettings){
         if(headingFade>.9f)btn(21,15,17,25,L"‹");
        label(45,18,65,vi?L"Cài đặt":L"Settings",1);
-    }else if(u.panelPage==4){
+    }else if(pageIndex==4){
         const auto title=vi?L"Công":L"Todo";
         const auto suffix=vi?L"việc":L"List";
         label(32,21,78,title,1);
         const float x=32+MeasureTextDip(u.dwriteFactory.Get(),u.tfPanelTitle.Get(),title,78)+(vi?3.f:0.f);
         c.rt->DrawTextW(suffix,UINT32(wcslen(suffix)),u.tfPanelTitle.Get(),rect(x,21,110-x,20),c.mc.brAccent.Get(),D2D1_DRAW_TEXT_OPTIONS_CLIP);
-    }else if(u.panelPage>=1&&u.panelPage<=3)label(32,21,78,names[u.panelPage],1);
-    else label(32,21,vi&&u.panelPage==5?94.f:78.f,names[u.panelPage],1);
+    }else if(pageIndex==3){
+        const bool clipboard=!dropping&&u.shelfClips&&c.cfg.enableClipboard;
+        label(32,21,74,clipboard?L"Clipboard":names[3],1);
+    }else if(pageIndex==1||pageIndex==2)label(32,21,78,names[pageIndex],1);
+    else label(32,21,vi&&pageIndex==5?94.f:78.f,names[pageIndex],1);
     if(slide!=0.f){
         c.mc.brTextPrimary->SetOpacity(originalTextAlpha);
         c.mc.brAccent->SetOpacity(originalAccentAlpha);
@@ -28067,7 +28293,7 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
     c.mc.brAccent->SetColor(original);
     return;
     }
-    if(u.utilityError)label(285,12,98,vi?L"Lỗi lưu":L"Save failed");
+    if(u.utilityError&&!dropping)label(285,12,98,vi?L"Lỗi lưu":L"Save failed");
     auto textAt=[&](float x,float y,float w,const std::wstring& str,int size=0,bool centered=false,COLORREF rgb=RGB(152,152,157)){
         auto f=size==1?u.tfUtilityTiny.Get():size==2?u.tfUtilityStrong.Get():size==3?u.tfShelfTitle.Get():u.tfPanelSmall.Get();
         if(!f)return;
@@ -28119,13 +28345,13 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
         }else if((id==20||id==21)&&!u.highContrastActive){
             c.mc.brScratch->SetColor(id==21?D2D1::ColorF(.10f,.10f,.105f,.82f):D2D1::ColorF(.05f,.294f,.57f,.87f));
             c.rt->FillRoundedRectangle(D2D1::RoundedRect(rc,h*.5f,h*.5f),c.mc.brScratch.Get());
-        }else if(u.panelPage==4&&!c.pal.isLight&&!u.highContrastActive){
+        }else if(pageIndex==4&&!c.pal.isLight&&!u.highContrastActive){
             c.mc.brScratch->SetColor(D2D1::ColorF(.105f,.105f,.11f,enabled?.86f:.46f));
             auto shape=D2D1::RoundedRect(rc,h*.5f,h*.5f);
             c.rt->FillRoundedRectangle(shape,c.mc.brScratch.Get());
 
         }else c.rt->FillRoundedRectangle(D2D1::RoundedRect(rc,h*.5f,h*.5f),c.FillForState(HitId::PanelAction,id,false,enabled));
-        if(enabled&&(id==20||id==21||u.panelPage==4))rim(D2D1::RoundedRect(rc,h*.5f,h*.5f));
+        if(enabled&&(id==20||id==21||pageIndex==4))rim(D2D1::RoundedRect(rc,h*.5f,h*.5f));
         if(enabled&&c.IsHovered(HitId::PanelAction,id))c.rt->FillRoundedRectangle(D2D1::RoundedRect(rc,h*.5f,h*.5f),c.mc.brSurfaceHover.Get());
         auto fg=enabled?(c.pal.isLight&&id!=20&&id!=21?RGB(20,23,29):RGB(245,245,245)):RGB(126,126,132);
         c.mc.brScratch->SetColor(LiquidDesign::Color(fg,1.f));
@@ -28151,7 +28377,7 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
         if(id==21)c.rt->SetTransform(prior);
         RegisterHit(u,HitId::PanelAction,id,rc,enabled);
     };
-    if(u.panelPage>=5&&u.panelPage<=7){
+    if(pageIndex>=5&&pageIndex<=7){
         const auto command=[&](int id,float x,float y,float width,const std::wstring& caption,bool selected=false){
             UiTextButton(c,rect(x,y,width,21),caption.c_str(),HitId::PanelPage,id,IconGlyph::None,selected);
         };
@@ -28163,7 +28389,7 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
             DrawVectorIcon(c.rt,c.mc,glyph,brush,l+x,t+y,15.f);
         };
         if(u.widgetSaveFailed)label(280,16,104,vi?L"Lỗi lưu":L"Save failed");
-        if(u.panelPage==5){
+        if(pageIndex==5){
             PrayerSchedule p;std::wstring name,info;
             NextPrayerEstimate(c.cfg,vi,name,info,u.prayerCity,&p);
             const auto city=u.prayerCity==1?L"Jakarta":u.prayerCity==2?L"Bandung":vi?L"Thời tiết":L"Weather";
@@ -28188,7 +28414,7 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
             command(30,44,137,104,std::wstring(city)+L"  ›");
             command(31,151,137,123,u.prayerAlert?(vi?L"Nhắc • Bật":L"Alerts • On"):(vi?L"Nhắc • Tắt":L"Alerts • Off"),u.prayerAlert);
             command(8,277,137,75,vi?L"Cài đặt":L"Settings");
-        }else if(u.panelPage==6){
+        }else if(pageIndex==6){
             SYSTEMTIME now{};GetLocalTime(&now);
             int count=0;
             const bool enabled=c.cfg.enableHistory;
@@ -28205,11 +28431,11 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
                     e.kind==OsdKind::UtilityReminder?(vi?L"Lời nhắc":L"Reminder"):
                     e.kind==OsdKind::CalendarReminder?(vi?L"Nhắc lịch":L"Calendar reminder"):
                     e.kind==OsdKind::TrackChange?(vi?L"Đổi bài hát":L"Track changed"):
-                    e.category==1?(vi?L"Thiết bị":L"Device activity"):(vi?L"Hoạt động Island":L"Island activity");
+                    e.category==1?(vi?L"Thiết bị":L"Device activity"):(vi?L"Hoạt động JunkiNotch":L"JunkiNotch activity");
                 mark(62,y+18,0xff9066,e.category==0?IconGlyph::Timer:IconGlyph::History);
                 label(83,y+8,188,title,1);label(295,y+8,52,stamp(date));
             }
-            label(43,43,240,(vi?L"Thông báo Island  ·  ":L"Island notifications  ·  ")+num(count),1);
+            label(43,43,240,(vi?L"Thông báo JunkiNotch  ·  ":L"JunkiNotch notifications  ·  ")+num(count),1);
             if(u.todayOffset>0)command(32,288,42,30,L"‹");
             if(u.todayOffset+2<count)command(33,321,42,30,L"›");
 
@@ -28218,7 +28444,7 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
                 center(48,109,300,!enabled?(vi?L"Lịch sử đang tắt":L"History off"):(vi?L"Không có thông báo mới":L"No new notifications"));
             }
         }else{
-            auto get=[&](int id){return IslandWidgetValue(u,c.cfg,hw,id);};
+            auto get=[&](int id){return JunkiNotchWidgetValue(u,c.cfg,hw,id);};
             if(u.widgetDetail>=0){
                 const auto data=get(u.widgetDetail);
                 card(42,44,312,87);mark(66,67,data.color,data.icon);
@@ -28246,10 +28472,10 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
                 }
             }
         }
-    }else if(u.panelPage==1){
+    }else if(pageIndex==1){
         const bool regular=!u.pomodoroMode&&u.timerRunning;
         const int total=std::max(2,c.cfg.pomodoroCyclesBeforeLong);
-        const int round=DisplayPomodoroRound(u.timerCompletedCycles,u.pomodoroMode?u.timerPhase:0,total);
+        const int round=u.pomodoroMode?CurrentPomoRound(u,total):1;
         const int seconds=regular?std::max(1,u.timerPresetSec):GetPomodoroPhaseDurationSec(u.pomodoroMode?u.timerPhase:0,c.cfg);
         const int remain=regular||u.pomodoroMode?u.timerRemainingSec:seconds;
         const int phaseId=u.pomodoroMode?ClampVal(u.timerPhase,0,2):0;
@@ -28383,37 +28609,75 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
         RegisterHit(u,HitId::PanelAction,10,rect(278,50,63,28));
         UiIconButton(c,rect(345,55,18,18),IconGlyph::Refresh,HitId::PanelAction,11,false,true,true,13.5f);
         const int minutes=total*c.cfg.pomodoroFocusMin+(total-1)*c.cfg.pomodoroShortBreakMin+c.cfg.pomodoroLongBreakMin;
-        const float slot=159.f/total;
+        const float align=ClampVal((u.spW.x-384.f)*.5f,0.f,6.f);
+        const float slot=161.f/total;
         const float gap=total>5?4.f:6.f;
-        for(int i=0;i<total;++i){
-            float x=194.f+i*slot;
-            bool current=(i+1==round);
-            float done=i+1<round?1.f:current?(phaseId?1.f:1.f-progress):0.f;
-            bar(x,95,slot-gap-3,6,done);
-            if(phaseId==2 && !u.highContrastActive){
-                const auto segment=rect(x,95,slot-gap-3,6);
-                D2D1_GRADIENT_STOP stops[]={{0,D2D1::ColorF(from[0])},{1,D2D1::ColorF(to[0])}};
-                auto brush=utilityGradient(u.matCache.pomodoroStart[0],stops,2,
-                    {segment.left,segment.top},{segment.right,segment.top});
-                if(brush)c.rt->FillRoundedRectangle(D2D1::RoundedRect(segment,3,3),brush);
-            }
-            if(i+1<total){
-                const float gapX=x+slot-gap-1;
-                bar(gapX,95,gap-2,6,i+1<round?1.f:current&&phaseId==1?1.f-progress:0.f);
-                if(phaseId==2&&!u.highContrastActive){
-                    scratch->SetColor(D2D1::ColorF(0x26D3BD));
-                    c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(gapX,95,gap-2,6),2,2),scratch);
+        const float width=slot-gap-4;
+        const float restX=width+1.5f;
+        const float restW=gap-1.f;
+        const float longX=341.f+align;
+        const float longW=18.f;
+        const float shortHit=total>5?7.f:10.f;
+        const float split=restX+restW*.5f-shortHit*.5f;
+        const int selected=2*(round-1)+(phaseId!=0);
+        const bool animating=u.pomoFill.until&&u.pomoFill.count==2*total&&u.pomoFill.selected==selected;
+        const float elapsed=1.f-progress;
+        const float head=animating?u.pomoFill.coverage(selected,elapsed):elapsed;
+        auto segment=[&](int index,float x,float w,float fill,float left,float right){
+            const bool rest=index%2;
+            if(animating)fill=u.pomoFill.coverage(index,fill);
+            const auto r=rect(x,95,w,6);
+            const auto pill=D2D1::RoundedRect(r,3,3);
+            auto color=c.pal.textPrimary;
+            const float hot=u.DockReveal(u.pomoHot[index]);
+            color.a*=u.highContrastActive?.35f:.115f;
+            scratch->SetColor(color);
+            c.rt->FillRoundedRectangle(pill,scratch);
+            if(fill>0.f){
+                const float fw=std::min(w,std::max(6.f,w*fill));
+                ID2D1Brush* brush=accent;
+                if(!u.highContrastActive){
+                    if(rest&&index<2*total-1){
+                        scratch->SetColor(D2D1::ColorF(0x26D3BD));
+                        brush=scratch;
+                    }else{
+                        const int id=rest?2:0;
+                        D2D1_GRADIENT_STOP stops[]={{0,D2D1::ColorF(from[id])},{1,D2D1::ColorF(to[id])}};
+                        auto gradient=utilityGradient(u.matCache.pomodoroStart[id],stops,2,
+                            {r.left,r.top+3},{r.right,r.top+3});
+                        if(gradient)brush=gradient;
+                    }
                 }
+                c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(x,95,fw,6),std::min(fw,6.f)/2,3),brush);
             }
-            textAt(x,105,slot-gap-3,num(i+1),1,true,done>0||i==0?primary:muted);
+            if(hot>0.f){
+                auto shine=c.pal.textPrimary;
+                shine.a*=hot*(u.pressedId==HitId::PanelAction&&u.pressedParam==u.pomoFirst+index?.18f:.09f);
+                scratch->SetColor(shine);
+                c.rt->FillRoundedRectangle(pill,scratch);
+                if(u.highContrastActive)c.rt->DrawRoundedRectangle(pill,c.mc.brTextPrimary.Get(),1.f);
+            }
+            RegisterHit(u,HitId::PanelAction,u.pomoFirst+index,rect(left,89,right-left,34));
+        };
+        for(int i=0;i<total;++i){
+            const float x=188.f+align+i*slot;
+            const bool current=i+1==round;
+            const float done=i+1<round?1.f:current?(phaseId?1.f:elapsed):0.f;
+            const float left=i?x-slot+split+shortHit:185.f+align;
+            segment(2*i,x,width,done,left,i+1==total?longX-1:x+split);
+            if(i+1<total){
+                const float fill=i+1<round?1.f:current&&phaseId==1?elapsed:0.f;
+                segment(2*i+1,x+restX,restW,fill,x+split,x+split+shortHit);
+            }
+            textAt(x,105,width,num(i+1),1,true,done>0||current?primary:muted);
         }
-        bar(346,95,18,6,phaseId==2?1.f-progress:0.f);
-        textAt(341,105,29,vi?L"Dài":L"Long",1,true,phaseId==2?primary:muted);
-        if(u.timerRunning||paused){
-            const float base=194.f+(round-1)*slot;
-            const float marker=phaseId==2?346.f+18.f*(1.f-progress):
-                phaseId==1?base+slot-gap-1+(gap-2)*(1.f-progress):
-                base+(slot-gap-3)*(1.f-progress);
+        segment(2*total-1,longX,longW,phaseId==2?elapsed:0.f,longX-1,362.f+align);
+        textAt(336+align,105,28,vi?L"Dài":L"Long",1,true,phaseId==2?primary:muted);
+        if(u.timerRunning||paused||(animating&&head>0.f)){
+            const float base=188.f+align+(round-1)*slot;
+            const float marker=phaseId==2?longX+longW*head:
+                phaseId==1?base+restX+restW*head:base+width*head;
+
             const D2D1_POINT_2F pt={l+marker,t+98.f};
             if(!u.highContrastActive){
                 for(int i=0;i<5;i++){
@@ -28428,11 +28692,10 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
         textAt(194,122,175,span+L" · "+num(total)+(vi?L" phiên":L" sessions"),1,false,muted);
         // The phase caption remains a shortcut while paused.
         if(!u.timerRunning){
-            RegisterHit(u,HitId::PanelAction,14,rect(339,106,32,17));
             const int id=phaseId?13:12;
             RegisterHit(u,HitId::PanelAction,id,rect(32,44,142,22));
         }
-    }else if(u.panelPage==2){
+    }else if(pageIndex==2){
         if(!u.waterSettings){
             int pct=std::min(100,u.water*100/u.goal);
             wchar_t liters[48]{};
@@ -28565,29 +28828,56 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
             center(286,89,85,num((u.goal+u.bottle-1)/u.bottle)+(vi?L" bình":L" bottles"));
             if(!u.waterLog.empty())btn(29,286,117,85,vi?L"Hoàn tác":L"Undo");
         }
-    }else if(u.panelPage==3){
-        const bool clips=u.shelfClips&&c.cfg.enableClipboard;
+    }else if(pageIndex==3){
+        const bool clips=!dropping&&u.shelfClips&&c.cfg.enableClipboard;
         auto sb=c.mc.brScratch.Get();
-        if(!u.utilityError){
-            auto group=D2D1::RoundedRect(rect(300,22,64,18),9,9);
-            sb->SetColor(D2D1::ColorF(.115f,.115f,.12f,.88f));
-            c.rt->FillRoundedRectangle(group,u.highContrastActive?c.mc.brSurfaceSubtle.Get():sb);
-            c.rt->DrawRoundedRectangle(group,c.mc.brSurfaceHover.Get(),.8f);
-            for(int j=0;j<2;++j){
-                const bool enabled=!j||c.cfg.enableClipboard;
-                auto tab=rect(302+32*j,24,28,14);
-                sb->SetColor(D2D1::ColorF(.345f,.335f,1.f,1.f));
-                if(j==int(clips)|| (enabled&&c.IsHovered(HitId::ShelfTabBase,j)))
-                    c.rt->FillRoundedRectangle(D2D1::RoundedRect(tab,7,7),j==int(clips)?(u.highContrastActive?c.mc.brAccent.Get():sb):c.mc.brSurfaceHover.Get());
-                sb->SetColor(D2D1::ColorF(1.f,1.f,1.f,enabled?(j==int(clips)?1.f:.72f):.38f));
-                auto glyph=u.highContrastActive?c.mc.brTextPrimary.Get():sb;
-                if(j){
-                    c.rt->DrawRoundedRectangle(D2D1::RoundedRect(rect(342.8f,25.8f,10.4f,10.8f),2.5f,2.5f),glyph,1.15f);
-                    c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(345.4f,24.6f,5.2f,2.8f),1.3f,1.3f),glyph);
-                }else DrawVectorIcon(c.rt,c.mc,IconGlyph::Folder,glyph,l+316,t+31,15.f);
-                if(enabled)RegisterHit(u,HitId::ShelfTabBase,j,rect(300+32*j,22,32,18));
+        // The title switches views without adding controls to the drop surface.
+        if(!dropping&&c.cfg.enableClipboard&&!u.shelfSelecting)
+            RegisterHit(u,HitId::ShelfTabBase,clips?0:1,rect(29,20,clips?73.f:38.f,22));
+        auto drawTray=[&](bool highlighted){
+            auto zone=D2D1::RoundedRect(highlighted?rect(28,56,344,92):rect(32,57,336,90),15,15);
+            auto edge=c.pal.textPrimary;edge.a*=.043f;
+            sb->SetColor(edge);
+            c.rt->FillRoundedRectangle(zone,sb);
+            if(highlighted&&!u.highContrastActive){
+                if(!u.shelfLight){
+                    const D2D1_GRADIENT_STOP stops[]={{0,D2D1::ColorF(1.f,1.f,1.f,.17f)},
+                        {1,D2D1::ColorF(1.f,1.f,1.f,0.f)}};
+                    ComPtr<ID2D1GradientStopCollection> palette;
+                    if(SUCCEEDED(c.rt->CreateGradientStopCollection(stops,2,palette.Put())))
+                        c.rt->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties({l+200,t+94},{0,0},111,82),
+                            palette.Get(),u.shelfLight.Put());
+                }
+                if(u.shelfLight){
+                    u.shelfLight->SetCenter({l+u.shelfGlow.x,t+u.shelfGlow.y});
+                    c.rt->FillRoundedRectangle(zone,u.shelfLight.Get());
+                }
             }
-        }
+            edge.a=highlighted?(u.highContrastActive?1.f:.78f):.35f;sb->SetColor(edge);
+            c.rt->DrawRoundedRectangle(zone,sb,highlighted?1.4f:.95f,highlighted?c.mc.shelfDashStyle.Get():c.mc.dropDashStyle.Get());
+            auto tray=c.mc.brScratch.Get();
+            tray->SetColor(D2D1::ColorF(.28f,.28f,.29f,1.f));
+            c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(189,86,22,9),3,3),tray);
+            tray->SetColor(D2D1::ColorF(.85f,.85f,.85f,1.f));
+            c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(186,95,28,8),3,3),tray);
+            tray->SetColor(D2D1::ColorF(.18f,.18f,.19f,1.f));
+            c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(195,93,10,5),2,2),tray);
+            const float dy=highlighted?5.5f+u.shelfArrow:0.f;
+            tray->SetColor(highlighted?c.pal.textPrimary:D2D1::ColorF(.47f,.47f,.47f,1.f));
+            c.rt->DrawLine({l+200,t+71+dy},{l+200,t+82+dy},tray,3.f);
+            for(int row=0;row<6;++row)c.rt->FillRectangle(rect(195+row*.8f,77+dy+row,10-row*1.6f,1),tray);
+            for(float d:{-1.f,1.f}){
+                tray->SetColor(D2D1::ColorF(.28f,.28f,.29f,1.f));
+                c.rt->DrawLine({l+200+12*d,t+94},{l+200+10*d,t+87},tray,2.4f);
+            }
+            if(highlighted){
+                textAt(32,112,336,vi?L"Thả để thêm":L"Release to add",3,true,
+                    c.pal.isLight?RGB(25,25,30):RGB(250,250,252));
+            }else{
+                textAt(32,111,336,vi?L"Thả tệp vào đây":L"Drop files here",3,true,RGB(245,245,245));
+                textAt(32,125,336,vi?L"Kéo ra · Bấm để mở hoặc sao chép đường dẫn":L"Drag out anytime · click to open or copy",1,true);
+            }
+        };
         if(clips){
             const int n=int(u.clipboard.size());
             const int start=ClampVal(u.clipScroll,0,std::max(0,n-3));
@@ -28603,60 +28893,149 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
                 label(350,65+48*j,18,j?L"↓":L"↑",1);
                 RegisterHit(u,HitId::ShelfTabBase,2+j,rect(342,60+48*j,26,30));
             }
-        }else if(u.shelf.empty()){
-            auto zone=D2D1::RoundedRect(rect(32,57,336,90),15,15);
-            auto edge=c.pal.textPrimary;edge.a*=.043f;
-            sb->SetColor(edge);
-            c.rt->FillRoundedRectangle(zone,sb);
-            edge.a=.35f;sb->SetColor(edge);
-            c.rt->DrawRoundedRectangle(zone,sb,.95f,c.mc.dropDashStyle.Get());
-            auto tray=c.mc.brScratch.Get();
-            tray->SetColor(D2D1::ColorF(.28f,.28f,.29f,1.f));
-            c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(189,86,22,9),3,3),tray);
-            tray->SetColor(D2D1::ColorF(.85f,.85f,.85f,1.f));
-            c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(186,95,28,8),3,3),tray);
-            tray->SetColor(D2D1::ColorF(.18f,.18f,.19f,1.f));
-            c.rt->FillRoundedRectangle(D2D1::RoundedRect(rect(195,93,10,5),2,2),tray);
-            tray->SetColor(D2D1::ColorF(.47f,.47f,.47f,1.f));
-            c.rt->DrawLine({l+200,t+71},{l+200,t+82},tray,3.f);
-            for(int row=0;row<6;++row)c.rt->FillRectangle(rect(195+row*.8f,77+row,10-row*1.6f,1),tray);
-            for(float d:{-1.f,1.f}){
-                tray->SetColor(D2D1::ColorF(.28f,.28f,.29f,1.f));
-                c.rt->DrawLine({l+200+12*d,t+94},{l+200+10*d,t+87},tray,2.4f);
-            }
-            textAt(32,111,336,vi?L"Thả tệp vào đây":L"Drop files here",3,true,RGB(245,245,245));
-            textAt(32,125,336,vi?L"Kéo ra · Bấm để mở hoặc sao chép đường dẫn":L"Drag out anytime · click to open or copy",1,true);
+        }else if(dropping||u.shelf.empty()){
+            // A drag preview replaces cards without touching selection, files or clipboard.
+            drawTray(dropping);
         }else{
             const int count=int(u.shelf.size());
-            const bool scroll=count>3;
-            const float rowW=scroll?307.f:336.f;
-            card(25,46,346,106);
-            u.shelfOffset=ClampVal(u.shelfOffset,0,std::max(0,count-3));
-            for(int i=0;i<3&&i+u.shelfOffset<count;++i){
+            const auto now=GetTickCount64();
+            const float age=u.shelfArrivalUntil?float(std::max(now+610,u.shelfArrivalUntil)-u.shelfArrivalUntil):610.f;
+            if(age<390.f&&u.shelfFade){
+                // Let the empty tray dissolve behind the arriving cards.
+                const float remaining=1.f-age/390.f;
+                const float a=remaining*remaining;
+                c.rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(),nullptr,
+                    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,D2D1::Matrix3x2F::Identity(),a),u.shelfFade.Get());
+                drawTray(age<101.f);
+                c.rt->PopLayer();
+            }
+            if(age<610.f&&!u.highContrastActive){
+                // The island body already clips the lower corners. Fade the crest
+                // towards the header instead of cutting it off at the tray edge.
+                if(!u.shelfWave){
+                    D2D1_GRADIENT_STOP stops[7]{};
+                    for(int k=0;k<7;k++){
+                        const float v=k/6.f;
+                        stops[k]={v,D2D1::ColorF(1.f,1.f,1.f,u.ShelfWaveEnvelope(42.f+118.f*v))};
+                    }
+                    ComPtr<ID2D1GradientStopCollection> palette;
+                    if(SUCCEEDED(c.rt->CreateGradientStopCollection(stops,7,palette.Put())))
+                        c.rt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({l,t+42},{l,t+160}),
+                            palette.Get(),u.shelfWave.Put());
+                }
+                if(!u.shelfBloom&&!c.pal.isLight){
+                    const D2D1_GRADIENT_STOP stops[]={
+                        {0,D2D1::ColorF(.33f,.55f,1.f,.20f)},
+                        {.48f,D2D1::ColorF(.28f,.49f,1.f,.105f)},
+                        {1,D2D1::ColorF(.24f,.43f,1.f,0.f)}};
+                    ComPtr<ID2D1GradientStopCollection> palette;
+                    if(SUCCEEDED(c.rt->CreateGradientStopCollection(stops,3,palette.Put())))
+                        c.rt->CreateRadialGradientBrush(D2D1::RadialGradientBrushProperties({l,t},{0,0},212,131),
+                            palette.Get(),u.shelfBloom.Put());
+                }
+                const D2D1_POINT_2F origin{l+u.shelfRipple.x,t+u.shelfRipple.y};
+                const float radius=u.ShelfWaveRadius(age);
+                if(u.shelfBloom&&!c.pal.isLight){
+                    u.shelfBloom->SetCenter(origin);
+                    u.shelfBloom->SetRadiusX(184.f+radius*.34f);
+                    u.shelfBloom->SetOpacity((1.f-.45f*age/610.f)*(1.f-u.DockReveal((age-320.f)/290.f)));
+                    c.rt->FillRectangle(rect(0,30,396,142),u.shelfBloom.Get());
+                }
+                if(u.shelfWave){
+                    u.shelfWave->SetStartPoint({l,t+42});
+                    u.shelfWave->SetEndPoint({l,t+160});
+                    for(int band=-2;band<=2;band++){
+                        const float r=radius+u.ShelfWaveBandOffset(band);
+                        const float width=band==0?15.f:std::abs(band)==1?10.f:12.f;
+                        if(r<=width*.5f)continue;
+                        u.shelfWave->SetOpacity(u.ShelfRingAlpha(band,age));
+                        c.rt->DrawEllipse(D2D1::Ellipse(origin,r,r),u.shelfWave.Get(),width);
+                    }
+                }
+            }
+            const bool removing=u.shelfSelecting&&std::any_of(u.shelf.begin(),u.shelf.end(),
+                [](const ShelfEntry& item){return item.selected;});
+            const bool armed=!removing&&now<u.shelfClearUntilMs;
+            const auto pick=rect(68,23,36,16);
+            sb->SetColor(D2D1::ColorF(.8f,.82f,.87f,c.IsHovered(HitId::ShelfSelectMode,0)?.24f:.13f));
+            c.rt->FillRoundedRectangle(D2D1::RoundedRect(pick,8,8),u.highContrastActive?c.mc.brSurfaceHover.Get():sb);
+            textAt(68,21,36,u.shelfSelecting?(vi?L"Xong":L"Done"):(vi?L"Chọn":L"Select"),1,true,
+                u.shelfSelecting?(c.pal.isLight?RGB(15,76,189):RGB(93,169,255)):(c.pal.isLight?RGB(22,23,28):RGB(248,248,249)));
+            RegisterHit(u,HitId::ShelfSelectMode,0,pick);
+            if(!u.utilityError){
+                const auto button=rect(318,23,56,16);
+                sb->SetColor(D2D1::ColorF(.94f,.24f,.2f,armed?.38f:.15f));
+                c.rt->FillRoundedRectangle(D2D1::RoundedRect(button,8,8),u.highContrastActive?c.mc.brSurfaceHover.Get():sb);
+                textAt(318,21,56,removing?(vi?L"Gỡ":L"Remove"):armed?(vi?L"Xác nhận":L"Confirm"):(vi?L"Gỡ hết":L"Clear all"),1,true,
+                    c.pal.isLight?RGB(167,36,30):RGB(255,123,108));
+                RegisterHit(u,removing?HitId::ShelfRemoveSelected:HitId::ShelfClear,0,button);
+            }
+            u.shelfOffset=ClampVal(u.shelfOffset,0,std::max(0,count-5));
+            const auto muted=c.pal.isLight?RGB(86,86,91):RGB(158,158,163);
+            for(int i=0;i<5&&i+u.shelfOffset<count;++i){
                 const int k=i+u.shelfOffset;
                 auto& file=u.shelf[k];
-                const float y=51.f+32*i;
-                const auto hit=rect(30,y,rowW-78,28);
-                if(file.selected||c.IsHovered(HitId::ShelfCardBase,k))
-                    c.rt->FillRoundedRectangle(D2D1::RoundedRect(hit,9,9),c.mc.brSurfaceHover.Get());
-                if(file.iconBitmap&&!file.missing)
-                    c.rt->DrawBitmap(file.iconBitmap.Get(),rect(38,y+4,20,20));
-                else{
-                    c.mc.brScratch->SetColor(LiquidDesign::Color(file.missing?RGB(250,110,101):RGB(255,188,83),1.f));
+                const float x=30.f+i*66.f;
+                const bool hot=c.IsHovered(HitId::ShelfCardBase,k)||c.IsHovered(HitId::ShelfCardRemoveBase,k);
+                const float ms=now>file.arrivedAt?float(now-file.arrivedAt):0.f;
+                const bool fresh=u.shelfArrivalUntil&&file.arrivedAt&&ms<500.f;
+                const float phase=u.ShelfCardPhase(ms);
+                const float fade=fresh?1.f-(1.f-phase)*(1.f-phase):1.f;
+                const float y=50.f-(fresh?16.f*(1.f-phase)*(1.f-phase):0.f);
+                const auto hit=rect(x,50,66,90);
+                if(fade<=.001f)continue;
+                const bool layer=fade<1.f&&u.shelfFade;
+                if(layer)c.rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(),nullptr,
+                    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,D2D1::Matrix3x2F::Identity(),fade),u.shelfFade.Get());
+                if(file.selected&&u.shelfSelecting){
+                    auto outline=D2D1::RoundedRect(rect(x+2,55,62,84),12,12);
+                    sb->SetColor(D2D1::ColorF(.16f,.38f,1.f,.19f));
+                    c.rt->FillRoundedRectangle(outline,u.highContrastActive?c.mc.brSurfaceHover.Get():sb);
+                    sb->SetColor(D2D1::ColorF(.23f,.54f,1.f,1.f));
+                    c.rt->DrawRoundedRectangle(outline,u.highContrastActive?c.mc.brTextPrimary.Get():sb,1.35f);
+                }else if(hot||file.selected)c.rt->FillRoundedRectangle(D2D1::RoundedRect(hit,10,10),c.mc.brSurfaceHover.Get());
+                if(file.iconBitmap&&!file.missing){
+                    const auto size=file.iconBitmap->GetSize();
+                    const float scale=44.f/std::max(1.f,std::max(size.width,size.height));
+                    const float w=size.width*scale,h=size.height*scale;
+                    c.rt->DrawBitmap(file.iconBitmap.Get(),rect(x+33-w/2,y+33-h/2,w,h));
+                }else{
+                    sb->SetColor(LiquidDesign::Color(file.missing?RGB(250,110,101):RGB(255,188,83),1.f));
                     DrawVectorIcon(c.rt,c.mc,file.kind==ShelfItemKind::Folder?IconGlyph::Folder:IconGlyph::Clipboard,
-                        c.mc.brScratch.Get(),l+48,t+y+14,19.f);
+                        sb,l+x+33,t+y+33,34.f);
                 }
-                const float nameW=rowW-120.f;
-                const auto nameColor=file.missing?RGB(251,118,112):c.pal.isLight?RGB(20,24,32):RGB(242,243,248);
-                textAt(65,y+4,nameW,file.name,3,false,nameColor);
+                auto title=file.name;
+                if(title.size()>10){
+                    const auto dot=title.find_last_of(L'.');
+                    const auto keep=dot!=std::wstring::npos&&title.size()-dot<=5?title.size()-dot:0;
+                    size_t cut=9-keep;
+                    if(title[cut-1]>=0xd800&&title[cut-1]<=0xdbff)--cut;
+                    title=title.substr(0,cut)+L"…"+title.substr(title.size()-keep);
+                }
+                textAt(x+1,y+56,64,title,0,true,file.missing?RGB(251,118,112):c.pal.isLight?RGB(20,24,32):RGB(242,243,248));
+                textAt(x+1,y+70,64,file.missing?(vi?L"Thiếu":L"Missing"):file.sizeLabel,1,true,muted);
+                if(layer)c.rt->PopLayer();
                 RegisterHit(u,HitId::ShelfCardBase,k,hit);
-                const float x=30+rowW-77;
-                UiIconButton(c,rect(x,y+2,23,24),file.pinned?IconGlyph::PinFilled:IconGlyph::Pin,
-                    HitId::ShelfPinBase,k,file.pinned,true,true,12.f);
-                UiIconButton(c,rect(x+26,y+2,23,24),IconGlyph::Copy,HitId::PanelAction,400+k,false,true,true,13.f);
-                UiIconButton(c,rect(x+52,y+2,23,24),IconGlyph::Close,HitId::ShelfCardRemoveBase,k,false,true,true,11.f);
+                if(u.shelfSelecting){
+                    const float cx=l+x+14,cy=t+64;
+                    auto ring=D2D1::Ellipse({cx,cy},6.5f,6.5f);
+                    sb->SetColor(file.selected?D2D1::ColorF(.17f,.43f,1.f,1.f):D2D1::ColorF(0.f,0.f,0.f,.35f));
+                    c.rt->FillEllipse(ring,u.highContrastActive?c.mc.brSurfaceHover.Get():sb);
+                    sb->SetColor(D2D1::ColorF(1.f,1.f,1.f,.97f));
+                    auto pen=u.highContrastActive?c.mc.brTextPrimary.Get():sb;
+                    c.rt->DrawEllipse(ring,pen,1.f);
+                    if(file.selected){
+                        c.rt->DrawLine({cx-3,cy},{cx-1,cy+2.5f},pen,1.45f);
+                        c.rt->DrawLine({cx-1,cy+2.5f},{cx+3,cy-3},pen,1.45f);
+                    }
+                    continue;
+                }
+                if(hot||u.keyboardModeActive){
+                    UiIconButton(c,rect(x+49,49,16,16),IconGlyph::Close,HitId::ShelfCardRemoveBase,k,false,true,true,10.f);
+                }
             }
-            if(scroll){btn(40,341,52,24,L"↑");btn(41,341,120,24,L"↓");}
+            if(u.shelfOffset>0)btn(40,143,138,25,L"‹");
+            if(u.shelfOffset+5<count)btn(41,228,138,25,L"›");
         }
     }else{
         int n=int(u.tasks.size()),done=0;for(auto& a:u.tasks)done+=a.done;
@@ -28833,7 +29212,7 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
             static constexpr const wchar_t* en[]={L"S",L"M",L"T",L"W",L"T",L"F",L"S"};
             static constexpr const wchar_t* vn[]={L"CN",L"T2",L"T3",L"T4",L"T5",L"T6",L"T7"};
             for(int i=0;i<7;i++)textAt(377+26*i,63,26,vi?vn[(i+7-shift)%7]:en[(i+7-shift)%7],1,true,quiet);
-            const IslandUiController::Task* next=nullptr;
+            const JunkiNotchUiController::Task* next=nullptr;
             bool daily=false,once=false;
             for(const auto& task:u.tasks){
                 if(task.minute<0||(!task.daily&&task.done))continue;
@@ -28908,8 +29287,8 @@ static void DrawUtility(UiDrawCtx& c,float l,float t,const HwState& hw,float sli
     }
     c.mc.brAccent->SetColor(original);
 }
-static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
-                         const IslandPreviewFrame* preview = nullptr) {
+static void RenderJunkiNotch(JunkiNotchUiController& ui, bool allowDxgiPoll = true,
+                         const JunkiNotchPreviewFrame* preview = nullptr) {
     ModSettings cfg = preview ? preview->settings : ResolveEffectiveSettings(ui, GetSettingsCopy());
     if (!EnsureRenderSurface(ui, cfg)) return;
     if (!EnsureMaterialBrushes(ui)) return;
@@ -28951,7 +29330,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
         ui.rt->CreateBitmap(D2D1::SizeU(side, side), pixels.data(), side * 4, props, ui.artBitmap.Put());
     }
-    const bool expandedMusic=ui.expandedActivity==ActivityId::Media&&ui.mode==IslandVisualMode::Expanded&&
+    const bool expandedMusic=ui.expandedActivity==ActivityId::Media&&ui.mode==JunkiNotchVisualMode::Expanded&&
         !ui.panelPage&&!ui.pageStart&&!ui.mediaShowLyrics;
     if(!expandedMusic||!media.active||!cfg.artwork||IsReducedMotionActive(cfg))ui.coverSwitch=0;
     if(!preview&&expandedMusic&&media.active)
@@ -28980,7 +29359,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
         ui.outgoingArtBrush.Reset();
     }
 
-    if (ui.mode == IslandVisualMode::Expanded &&
+    if (ui.mode == JunkiNotchVisualMode::Expanded &&
         ui.expandedActivity == ActivityId::Webcam &&
         ui.cameraUserStarted && !ui.workstationLocked) {
         std::lock_guard<std::mutex> lock(g_cameraMutex);
@@ -29018,7 +29397,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     const UiStrings& L = GetStrings(cfg.resolvedLang);
 
     // Stage 2 & 3: Calculate authoritative animated geometry & material parameters
-    const IslandTheme activeTheme = ResolveEffectiveTheme(ui, cfg);
+    const JunkiNotchTheme activeTheme = ResolveEffectiveTheme(ui, cfg);
     const MaterialGeometry geom = ComputeMaterialGeometry(ui, cfg);
     ui.hasPendingBubble=false;
 
@@ -29029,7 +29408,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     ui.pageTiming.Mark(2);
     // Stage 4: Authoritative Capture Policy & Backdrop Provider Acquisition
     const bool useDiag = cfg.diagnosticBackdrop && mp.transparencyEnabled &&
-                         (activeTheme == IslandTheme::Acrylic || activeTheme == IslandTheme::LiquidGlass);
+                         (activeTheme == JunkiNotchTheme::Acrylic || activeTheme == JunkiNotchTheme::LiquidGlass);
     const CapturePolicyDecision capDec = ResolveCapturePolicyDecision(ui, cfg, mp, useDiag);
     if(!ui.studioSample)ApplyCapturePolicy(ui, capDec);
 
@@ -29086,12 +29465,12 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                 activeTheme, cfg, effectiveTrans, ui.systemLightTheme, ui.backdrop.bgLuminance, geom.h, &ui);
         }
     } else if (!capDec.useWallpaperBackdrop) {
-        ui.perfCounters.backdropSource = (activeTheme == IslandTheme::Mica) ? L"Wallpaper" : L"None";
+        ui.perfCounters.backdropSource = (activeTheme == JunkiNotchTheme::Mica) ? L"Wallpaper" : L"None";
     }
 
     if (!usingHostComposition &&
         !liveSourceBmp && geom.h >= 12.0f &&
-        (activeTheme == IslandTheme::Acrylic || activeTheme == IslandTheme::LiquidGlass) &&
+        (activeTheme == JunkiNotchTheme::Acrylic || activeTheme == JunkiNotchTheme::LiquidGlass) &&
         mp.transparencyEnabled) {
         liveSourceBmp = EnsureWallpaperBackdropBitmap(ui, cfg, activeTheme, mp.isLight, false);
         liveSourceGen = 0x8000000000000000ULL | ui.matCache.wallpaperGen;
@@ -29103,8 +29482,8 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     const MaterialPalette pal = BuildMaterialPalette(mp, cfg, media, contentAlpha * activityFade, ui.highContrastActive);
     MaterialResourceCache& mc = ui.matCache;
 
-    float fgAlpha = (ui.mode == IslandVisualMode::Expanded) ? (contentAlpha * activityFade) : 1.0f;
-    MaterialPalette fgPal = (ui.mode == IslandVisualMode::Expanded) ? pal : BuildMaterialPalette(mp, cfg, media, 1.0f, ui.highContrastActive);
+    float fgAlpha = (ui.mode == JunkiNotchVisualMode::Expanded) ? (contentAlpha * activityFade) : 1.0f;
+    MaterialPalette fgPal = (ui.mode == JunkiNotchVisualMode::Expanded) ? pal : BuildMaterialPalette(mp, cfg, media, 1.0f, ui.highContrastActive);
     SyncPaletteBrushes(mc, fgPal);
     (void)fgAlpha;
 
@@ -29114,7 +29493,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     // Retain room for ears, shadow and the dock. Keep a fixed minimum size
     // across the common utility pages to avoid reallocating during reversals.
     int inset=0, bottomTrim=0;
-    if ((ui.PageNeedsFrame() || ui.pageInsetPx) && ui.mode==IslandVisualMode::Expanded &&
+    if ((ui.PageNeedsFrame() || ui.pageInsetPx) && ui.mode==JunkiNotchVisualMode::Expanded &&
         ui.expandedActivity==ActivityId::Media && !ui.mediaShowLyrics &&
         !ui.flow.transitioning && !ui.flow.quickOpen && !ui.tooltipVisible &&
         (usingHostComposition || (ui.studioSample && cfg.diagnosticBackdrop)) && ui.spBubble.x<=.04f && geom.h>=100.f) {
@@ -29157,15 +29536,15 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     ui.rt->SetTransform(canvasTransform);
     ui.rt->Clear(D2D1::ColorF(0, 0, 0, 0));
 
-    if (cfg.idleBehavior == IdleBehavior::Autohide && ui.mode == IslandVisualMode::Compact && geom.h < 12.0f) {
+    if (cfg.idleBehavior == IdleBehavior::Autohide && ui.mode == JunkiNotchVisualMode::Compact && geom.h < 12.0f) {
         mc.brScratch->SetColor(mp.isLight ? D2D1::ColorF(0.90f, 0.91f, 0.94f, 0.42f) : D2D1::ColorF(0.06f, 0.06f, 0.07f, 0.45f));
         ui.rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(geom.cx - 72.0f, geom.topY, geom.cx + 72.0f, geom.topY + 4.0f), 2.0f, 2.0f), mc.brScratch.Get());
-        ui.pendingHits.push_back({HitId::IslandBody, 0, D2D1::RectF(geom.cx - 72.0f, geom.topY, geom.cx + 72.0f, geom.topY + 4.0f)});
+        ui.pendingHits.push_back({HitId::JunkiNotchBody, 0, D2D1::RectF(geom.cx - 72.0f, geom.topY, geom.cx + 72.0f, geom.topY + 4.0f)});
     }
 
     ID2D1PathGeometry* bodyGeo = GetCachedBodyGeometry(ui, geom);
     if (bodyGeo) {
-        ui.pendingHits.push_back({HitId::IslandBody, 0, D2D1::RectF(geom.left - geom.earR, geom.topY, geom.right + geom.earR, geom.bottom)});
+        ui.pendingHits.push_back({HitId::JunkiNotchBody, 0, D2D1::RectF(geom.left - geom.earR, geom.topY, geom.right + geom.earR, geom.bottom)});
         DrawShadowIfEnabled(ui, bodyGeo, geom, mp);
     }
 
@@ -29181,20 +29560,20 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     // Stage 5: Render Material Surface
     D2D1_RECT_F fullCanvasRc{0.0f, 0.0f, static_cast<float>(ui.canvasDipW), static_cast<float>(ui.canvasDipH)};
     switch (activeTheme) {
-        case IslandTheme::Solid:
+        case JunkiNotchTheme::Solid:
             RenderSolidSurface(ui, bodyGeo, mp);
             break;
-        case IslandTheme::Mica:
+        case JunkiNotchTheme::Mica:
             RenderMicaSurface(ui, cfg, mp, fullCanvasRc);
             break;
-        case IslandTheme::Acrylic:
+        case JunkiNotchTheme::Acrylic:
             if (usingHostComposition) {
                 RenderHostCompositionGlassSurface(ui, geom, mp, activeTheme, fullCanvasRc);
             } else {
                 RenderAcrylicSurface(ui, cfg, mp, liveSourceBmp, liveSourceGen, fullCanvasRc);
             }
             break;
-        case IslandTheme::LiquidGlass: {
+        case JunkiNotchTheme::LiquidGlass: {
             if (usingHostComposition) {
                 RenderHostCompositionGlassSurface(ui, geom, mp, activeTheme, fullCanvasRc);
                 break;
@@ -29215,13 +29594,13 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
         }
     }
 
-    if(clipped&&!mp.isLight&&!ui.highContrastActive&&activeTheme!=IslandTheme::LiquidGlass&&
-       ui.mode==IslandVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&!ui.mediaShowLyrics){
+    if(clipped&&!mp.isLight&&!ui.highContrastActive&&activeTheme!=JunkiNotchTheme::LiquidGlass&&
+       ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&!ui.mediaShowLyrics){
         const float playerShade=.985f;
         mc.brScratch->SetColor(D2D1::ColorF(0.f,0.f,0.f,playerShade*ClampVal(ui.spContentFade.x,0.f,1.f)));
         ui.rt->FillRectangle(fullCanvasRc,mc.brScratch.Get());
     }
-    if(clipped&&ui.mode==IslandVisualMode::OsdToast&&ui.activeOsd.card()&&!ui.highContrastActive&&!mp.isLight){
+    if(clipped&&ui.mode==JunkiNotchVisualMode::OsdToast&&ui.activeOsd.card()&&!ui.highContrastActive&&!mp.isLight){
         mc.brScratch->SetColor(D2D1::ColorF(0.f,0.f,0.f,.985f));
         ui.rt->FillRectangle(fullCanvasRc,mc.brScratch.Get());
     }
@@ -29256,7 +29635,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     ui.eyesDeferred=false;
     const int targetPage=ui.panelPage;
     const bool targetSettings=ui.waterSettings;
-    const bool pageDual=ui.pageStart&&!flowDual&&ui.mode==IslandVisualMode::Expanded&&
+    const bool pageDual=ui.pageStart&&!flowDual&&ui.mode==JunkiNotchVisualMode::Expanded&&
         ui.expandedActivity==ActivityId::Media&&!ui.mediaShowLyrics&&std::abs(ui.pageSlide.x)>.003f;
     if(pageDual)ui.pageLayers.transition(ui.previousPage,targetPage);
     else if(ui.pageLayers.from>=0)ui.pageLayers.reset();
@@ -29266,7 +29645,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     auto drawTitle=[&](IDWriteTextFormat* tf,D2D1_RECT_F box) {
         float width=box.right-box.left;
         if(width<=1 || !tf)return;
-        const int lane=ui.mode==IslandVisualMode::Expanded?2:1;
+        const int lane=ui.mode==JunkiNotchVisualMode::Expanded?2:1;
         if(ui.titleLane!=lane || ui.titleMeasuredAt!=ui.textScaleFactor || ui.titleWidth<=0) {
             ui.trackBegan=GetTickCount64();ui.titleLane=lane;
             ui.titleWidth=MeasureTextDip(ui.dwriteFactory.Get(),tf,media.title.c_str(),16384);
@@ -29302,6 +29681,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     const ActivityId flowSavedPri = ui.compactPrimary;
     const ActivityId flowSavedSec = ui.compactSecondary;
     D2D1_MATRIX_3X2_F flowBaseXf = canvasTransform;
+    if(ui.shelfArrivalUntil&&!ui.shelfFade&&ui.rt)ui.rt->CreateLayer(ui.shelfFade.Put());
     if (!ui.flow.fadeLayer && ui.rt) ui.rt->CreateLayer(ui.flow.fadeLayer.Put());
 
     for (int flowPass = 0; flowPass < flowPasses; ++flowPass) {
@@ -29313,7 +29693,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
         if (flowOut && (fp.alpha < 0.03f || ui.flow.fromId==ActivityId::Companion || !ui.flow.fadeLayer)) continue;
         ui.outgoingPass=flowOut||pageOut;
         if (flowDual) {
-            if (ui.mode == IslandVisualMode::Expanded) ui.expandedActivity = flowOut ? ui.flow.fromId : flowSavedExp;
+            if (ui.mode == JunkiNotchVisualMode::Expanded) ui.expandedActivity = flowOut ? ui.flow.fromId : flowSavedExp;
             else {
                 ui.compactPrimary = flowOut ? ui.flow.fromId : flowSavedPri;
                 ui.compactSecondary = flowOut ? ActivityId::None : flowSavedSec;
@@ -29340,16 +29720,16 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
             if(flowPushedFade) {ui.rt->PopLayer();flowPushedFade=false;}
             if(flowPushedClip){ui.rt->SetTransform(flowBaseXf);ui.rt->PopAxisAlignedClip();flowPushedClip=false;}
         };
-        if(flowDual && ui.mode!=IslandVisualMode::Expanded)
+        if(flowDual && ui.mode!=JunkiNotchVisualMode::Expanded)
             beginBody(topY-2,bottom+2,fp.y,fp.alpha);
 
     // Keep the outgoing player inside the shrinking body. Its controls are display-only.
     const bool musicSurface=!ui.panelPage&&!flowDual && media.active && !ui.mediaShowLyrics &&
         ui.expandedActivity==ActivityId::Media && !IsReducedMotionActive(cfg);
-    const bool closingPlayer=musicSurface && ui.mode==IslandVisualMode::Compact &&
+    const bool closingPlayer=musicSurface && ui.mode==JunkiNotchVisualMode::Compact &&
         ui.compactPrimary==ActivityId::Media && h>ui.spH.t+2.f && ui.spAlpha.t==0;
     if(closingPlayer)ui.flow.suppressHits=true;
-    if (ui.mode == IslandVisualMode::Compact && h >= 20.0f && !closingPlayer) {
+    if (ui.mode == JunkiNotchVisualMode::Compact && h >= 20.0f && !closingPlayer) {
         if(!flowDual && !musicSurface && ui.spAlpha.t==0 && contentAlpha>.01f) {
             // Delay the new compact foreground while the previous panel contracts.
             beginBody(topY,bottom,0,ClampVal(1-.80f*contentAlpha,0.f,1.f));
@@ -29530,7 +29910,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                         lineAt(ui.compactDisplayLine,ui.compactLineWidth,midY+delta*(1.f-mix),incoming*incoming*(3.f-2.f*incoming),true);
                         ui.rt->PopAxisAlignedClip();
                     } else if (cleanChip && w>=150.f && !media.title.empty()) {
-                        ui.compactTitleDrawn=ui.mode==IslandVisualMode::Compact&&media.playing&&ui.compactDisplayLine<0;
+                        ui.compactTitleDrawn=ui.mode==JunkiNotchVisualMode::Compact&&media.playing&&ui.compactDisplayLine<0;
                         auto face=ui.tfSmall.Get();
                         const auto align=face->GetTextAlignment();
                         const auto para=face->GetParagraphAlignment();
@@ -29670,7 +30050,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
             if(ui.focusActive && cfg.focusEnabled)
                 DrawVectorIcon(ui.rt.Get(),mc,IconGlyph::Focus,brAcc,cx-74.f,midY,14.f);
         }
-    } else if (ui.mode == IslandVisualMode::OsdToast) {
+    } else if (ui.mode == JunkiNotchVisualMode::OsdToast) {
         float midY = topY + h * 0.5f;
         float padX = 16.0f;
         const auto& ev = ui.activeOsd;
@@ -29894,19 +30274,22 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
             ui.rt->DrawTextW(combined.c_str(), static_cast<UINT32>(combined.size()), ui.tfTitle.Get(),
                              D2D1::RectF(left + padX + 22.0f, midY - 10.0f, right - (action?64:padX), midY + 10.0f), brText,D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
-    } else if (ui.mode == IslandVisualMode::DropTarget) {
-        D2D1_RECT_F zone{left + 16.0f, topY + 16.0f, right - 16.0f, bottom - 16.0f};
-        mc.brScratch->SetColor(D2D1::ColorF(fgPal.accent.r, fgPal.accent.g, fgPal.accent.b, 0.12f));
-        ui.rt->FillRoundedRectangle(D2D1::RoundedRect(zone, 12.0f, 12.0f), mc.brScratch.Get());
-        ui.rt->DrawRoundedRectangle(D2D1::RoundedRect(zone, 12.0f, 12.0f), brAcc, 1.5f, mc.dropDashStyle.Get());
-
-        ui.tfTitle->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        ui.tfBody->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-        ui.rt->DrawTextW(L.dropTitle, static_cast<UINT32>(wcslen(L.dropTitle)), ui.tfTitle.Get(),
-                         D2D1::RectF(zone.left + 8.0f, topY + 34.0f, zone.right - 8.0f, topY + 58.0f), brText);
-        ui.rt->DrawTextW(L.dropSub, static_cast<UINT32>(wcslen(L.dropSub)), ui.tfBody.Get(),
-                         D2D1::RectF(zone.left + 8.0f, topY + 60.0f, zone.right - 8.0f, topY + 82.0f), brSec);
-    } else if (ui.mode == IslandVisualMode::Expanded || closingPlayer) {
+    } else if (ui.mode == JunkiNotchVisualMode::DropTarget) {
+        const float reveal=ui.shelfReveal;
+        if(reveal>.001f){
+            UiDrawCtx ctx{ui,cfg,mc,fgPal,ui.rt.Get()};
+            const bool previous=ui.flow.suppressHits;
+            ui.flow.suppressHits=true;
+            if(flowPushedClip)endBody();
+            beginBody(topY,bottom,7.f*(1.f-reveal),reveal);
+            DrawUtility(ctx,cx-198.f,topY,hw,0,UtilityPart::Heading);
+            DrawUtility(ctx,cx-198.f,topY,hw,0,UtilityPart::Body);
+            DrawPanelClock(ctx,cx-8.f,topY+27.f,hw);
+            if(cfg.dockEnabled)DrawPanelPages(ctx,cx,topY,topY+172.f,396.f);
+            endBody();
+            ui.flow.suppressHits=previous;
+        }
+    } else if (ui.mode == JunkiNotchVisualMode::Expanded || closingPlayer) {
             const bool eyesBridge=ui.idleReveal>.01f&&!flowOut&&!flowDual&&!closingPlayer;
             if(eyesBridge){
                 const float amount=1.f-ui.DockReveal((h-cfg.compactHeight)/55.f);
@@ -30448,12 +30831,9 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                                 else DrawVectorIcon(ctx.rt,mc,icon,brText,speakerX-12.f,buttonY,14.f);
                                 if(faded)ui.rt->PopLayer();
                             }
-                            const float volumeStart=center+spread+18.f;
-                            if(showVolume&&volume.left-volumeStart>26.f){
-                                UiProgressIndicator(ctx,D2D1::RectF(volumeStart,buttonY-1.5f,volume.left,buttonY+1.5f),
-                                    hw.muted?0.f:hw.volume,false,0,brText);
-                                RegisterHit(ui,HitId::VolumeSlider,0,D2D1::RectF(volumeStart,buttonY-11.f,volume.left,buttonY+11.f),true);
-                            }
+                            const float volumeStart=std::max(center+spread+18.f,volume.left-64.f);
+                            if(requestedPane<.05f&&!ui.mediaInlineLyrics&&hw.audioReady&&volume.left-volumeStart>26.f)
+                                DrawMusicVolumeRail(ctx,hw,volumeStart,volume.left,buttonY);
                         }
                         if(split&&laneAlpha>.001f&&playerTravel>.64f){
                             const bool faded=fadeLane(laneAlpha);
@@ -30548,7 +30928,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                                              D2D1::RectF(progR+4.f,barY-9.f,timeRight,barY+9.f),media.hasTimeline?brSec:brAmb);
                         }
 
-                        const float halfTrack=ui.mediaShowLyrics?LiquidDesign::kTrackHeight*.5f:2.f;
+                        const float halfTrack=ui.mediaShowLyrics?LiquidDesign::kTrackHeight*.5f:2.f+ui.musicSeekRail.value;
                         D2D1_RECT_F barRc{progL,barY-halfTrack,progR,barY+halfTrack};
                         if(ui.mediaShowLyrics||ui.highContrastActive){
                             UiProgressIndicator(ctx,barRc,static_cast<float>(ratio),false,0,brFill);
@@ -30569,7 +30949,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                             float fillX = progL + static_cast<float>((progR - progL) * ratio);
                             const float pull=ui.paintSlider==HitId::MediaSeekBar?ClampVal(ui.sliderDepth.x,0.f,1.f):0.f;
                             const float radius=(ui.mediaShowLyrics?4.2f:2.5f)+(ctx.IsHovered(HitId::MediaSeekBar)?1.5f:0.f);
-                            if(ui.mediaShowLyrics||ctx.IsHovered(HitId::MediaSeekBar)||ui.activeDragId==HitId::MediaSeekBar)
+                            if(ui.mediaShowLyrics||ui.highContrastActive)
                                 ui.rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(fillX,barY),radius*(1.f+.24f*pull),radius*(1.f-.10f*pull)),brText);
                             RegisterHit(ui, HitId::MediaSeekBar, 0, D2D1::RectF(progL, barY - 12.0f, progR, barY + 12.0f), true);
                         }
@@ -30709,9 +31089,6 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                                 }
 
                                 RegisterHit(ui, HitId::ShelfCardBase, idx, cRc);
-                                D2D1_RECT_F pinRc{cRc.left + 2.0f, cRc.top + 2.0f, cRc.left + 18.0f, cRc.top + 18.0f};
-                                UiIconButton(ctx, pinRc, ui.shelf[idx].pinned ? IconGlyph::PinFilled : IconGlyph::Pin,
-                                             HitId::ShelfPinBase, idx, ui.shelf[idx].pinned, true, true, 9.5f, ui.shelf[idx].pinned);
                                 D2D1_RECT_F rmRc{cRc.right - 17.0f, cRc.top + 3.0f, cRc.right - 3.0f, cRc.top + 17.0f};
                                 if (ctx.IsHovered(HitId::ShelfCardBase, idx) || ctx.IsHovered(HitId::ShelfCardRemoveBase, idx)) {
                                     ui.rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F((rmRc.left + rmRc.right) * 0.5f, (rmRc.top + rmRc.bottom) * 0.5f), 6.0f, 6.0f),
@@ -30734,11 +31111,6 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                                 D2D1_RECT_F rmSelRc{rightBtnX - 66.0f, bodyBot - 23.0f, rightBtnX, bodyBot};
                                 UiTextButton(ctx, rmSelRc, L.removeLabel, HitId::ShelfRemoveSelected, 0, IconGlyph::None, false, true, true);
                                 rightBtnX = rmSelRc.left - 5.0f;
-                                if (rightBtnX - bodyL >= 84.0f) {
-                                    D2D1_RECT_F cpSelRc{rightBtnX - 26.0f, bodyBot - 23.0f, rightBtnX, bodyBot};
-                                    UiIconButton(ctx, cpSelRc, IconGlyph::Copy, HitId::ShelfCopyPaths, 0, false, true, false, 13.0f);
-                                    rightBtnX = cpSelRc.left - 5.0f;
-                                }
                             }
                             if (!ui.shelfUndoStack.empty()) {
                                 D2D1_RECT_F undoRc{rightBtnX - 62.0f, bodyBot - 23.0f, rightBtnX, bodyBot};
@@ -31022,7 +31394,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
                         } else {
                             const wchar_t* phaseLbl = (ui.timerPhase == 1) ? L.shortBreakPhase : ((ui.timerPhase == 2) ? L.longBreakPhase : L.focusPhase);
                             int cycTotal = std::max(2, cfg.pomodoroCyclesBeforeLong);
-                            int cycCur = DisplayPomodoroRound(ui.timerCompletedCycles,ui.timerPhase,cycTotal);
+                            int cycCur = CurrentPomoRound(ui,cycTotal);
                             wchar_t pBuf[64];
                             swprintf_s(pBuf, L"%s • %d/%d", phaseLbl, cycCur, cycTotal);
                             if (ui.tfLabel) {
@@ -32004,7 +32376,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
             }
             if(!pageOut&&!flowOut&&compactPlayer&&playerTravel>.91f&&h>100.f&&cfg.dockEnabled){
                 const bool wasSuppressed=ui.flow.suppressHits;
-                ui.flow.suppressHits=ui.mode!=IslandVisualMode::Expanded;
+                ui.flow.suppressHits=ui.mode!=JunkiNotchVisualMode::Expanded;
                 DrawPanelPages(ctx,cx,topY,bottom,w);
                 ui.flow.suppressHits=wasSuppressed;
             }
@@ -32014,7 +32386,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
             int fIdx = !flowOut && ui.keyboardFocusVisible ? ResolveFocusedHitIndex(ui,true) : -1;
             if (fIdx >= 0 && fIdx < static_cast<int>(ui.pendingHits.size()) && mc.brFocusIndicator) {
                 const HitRegion& fhr = ui.pendingHits[fIdx];
-                if (fhr.id != HitId::IslandBody && fhr.enabled) {
+                if (fhr.id != HitId::JunkiNotchBody && fhr.enabled) {
                     D2D1_RECT_F fRc{fhr.rect.left - 1.5f, fhr.rect.top - 1.5f, fhr.rect.right + 1.5f, fhr.rect.bottom + 1.5f};
                     ui.rt->DrawRoundedRectangle(D2D1::RoundedRect(fRc, UiTokens::kRadiusSm, UiTokens::kRadiusSm),
                                                 mc.brFocusIndicator.Get(), 1.5f);
@@ -32041,20 +32413,20 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     if(ui.eyesDeferred)
         DrawLivingEyes(ui,mc,ui.deferredEyeColor,ui.deferredEyeBox,ui.deferredEyeLight,
                        static_cast<CharacterScaleMode>(ui.deferredEyeMode));
-    if(ui.mode!=IslandVisualMode::Compact || ui.compactPrimary!=ActivityId::None) DrawCompanionAmbientLayer(ui, mc, cfg, media, geom, fgPal);
+    if(ui.mode!=JunkiNotchVisualMode::Compact || ui.compactPrimary!=ActivityId::None) DrawCompanionAmbientLayer(ui, mc, cfg, media, geom, fgPal);
     ui.flow.suppressHits = false;
     if (ui.flow.transitioning && ui.flow.progress < 0.82f) {
         HitRegion bodyHit{};
         bool hasBody = false;
         for (const auto& hreg : ui.pendingHits) {
-            if (hreg.id == HitId::IslandBody) { bodyHit = hreg; hasBody = true; break; }
+            if (hreg.id == HitId::JunkiNotchBody) { bodyHit = hreg; hasBody = true; break; }
         }
         ui.pendingHits.clear();
         if (hasBody) ui.pendingHits.push_back(bodyHit);
     }
-    const bool musicSurface=ui.mode==IslandVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
+    const bool musicSurface=ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
         !ui.mediaShowLyrics;
-    if((!musicSurface&&(ui.mode!=IslandVisualMode::Compact||ui.compactPrimary!=ActivityId::None))||ui.flow.quickOpen)
+    if((!musicSurface&&(ui.mode!=JunkiNotchVisualMode::Compact||ui.compactPrimary!=ActivityId::None))||ui.flow.quickOpen)
         DrawFlowChrome(ui,cfg,geom,mc,fgPal);
 
     if (clipped) {
@@ -32070,7 +32442,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
         const float radius=std::min(9.f,side*.5f);
         const auto shape=D2D1::RoundedRect(tile,radius,radius);
         ui.rt->FillRoundedRectangle(shape,mc.brScratch.Get());
-        if(activeTheme==IslandTheme::LiquidGlass&&!ui.highContrastActive)
+        if(activeTheme==JunkiNotchTheme::LiquidGlass&&!ui.highContrastActive)
             LiquidDesign::Reflection(ui.rt.Get(),mc.liquidReflection,shape,D2D1::Point2F(bx,by),.34f*show);
         ui.pendingBubble=tile;
         ui.hasPendingBubble=true;
@@ -32086,8 +32458,8 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     if (geom.h >= 16.0f && mp.borderAlpha > 0.005f) {
         if (ID2D1PathGeometry* rimGeo = GetCachedRimGeometry(ui, geom)) {
             const float edgeOpen=mp.transparencyEnabled&&!mp.isLight?ClampVal((geom.h-58.f)/114.f,0.f,1.f):0.f;
-            float strokeW = (activeTheme == IslandTheme::LiquidGlass) ? .58f-.27f*edgeOpen : .72f;
-            if (activeTheme == IslandTheme::LiquidGlass) {
+            float strokeW = (activeTheme == JunkiNotchTheme::LiquidGlass) ? .58f-.27f*edgeOpen : .72f;
+            if (activeTheme == JunkiNotchTheme::LiquidGlass) {
                 if (!mc.brHostRimGrad || mc.hostRimIsLight != mp.isLight) {
                     mc.brHostRimGrad.Reset();
                     D2D1_GRADIENT_STOP stops[3]{};
@@ -32158,8 +32530,8 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
         return;
     }
     ui.pageTiming.Mark(6);
-    const bool vMoving=std::abs(ui.spH.v)>28.f&&(ui.mode==IslandVisualMode::Expanded||(ui.mode==IslandVisualMode::Compact&&ui.spH.v<0.f));
-    const bool hMoving=std::abs(ui.spW.v)>28.f&&ui.mode==IslandVisualMode::Expanded;
+    const bool vMoving=std::abs(ui.spH.v)>28.f&&(ui.mode==JunkiNotchVisualMode::Expanded||(ui.mode==JunkiNotchVisualMode::Compact&&ui.spH.v<0.f));
+    const bool hMoving=std::abs(ui.spW.v)>28.f&&ui.mode==JunkiNotchVisualMode::Expanded;
     const bool closing=ui.spH.v<-28.f;
     const float pageBlur=pageDual?ui.DockReveal(std::abs(ui.PageVelocity())/177.f):0.f;
     if(cfg.appearanceMotionBlur&&!IsReducedMotionActive(cfg)&&(vMoving||hMoving||pageBlur>.01f)&&h>48.f&&
@@ -32228,7 +32600,7 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
     // selected dock destination, once per hover, with no extra timer.
     if(!pageDual && !ui.pageStart){
         int next=-1;
-        if(!flowDual && !vMoving && !hMoving && ui.mode==IslandVisualMode::Expanded &&
+        if(!flowDual && !vMoving && !hMoving && ui.mode==JunkiNotchVisualMode::Expanded &&
            ui.expandedActivity==ActivityId::Media && !ui.mediaShowLyrics &&
            ui.hoveredId==HitId::PanelPage && ui.panelMenuProgress>.95f &&
            !ui.waterSettings && !ui.taskAgenda && !ui.taskForm && !ui.shelfClips &&
@@ -32330,17 +32702,17 @@ static void RenderIsland(IslandUiController& ui, bool allowDxgiPoll = true,
 // Hit Testing & Mouse / Drag Actions
 // ============================================================================
 
-static HitRegion HitTestDip(const IslandUiController& ui, float dipX, float dipY) {
+static HitRegion HitTestDip(const JunkiNotchUiController& ui, float dipX, float dipY) {
     if(!PtInInteractiveShapeDip(ui,dipX,dipY))return {};
     if(ui.flow.transitioning && ui.flow.progress<.82f)return {};
     if(ui.hasShownBubble && InRoundSurface(ui.shownBubble,dipX,dipY,9))
         return {HitId::CompactSecondary,int(ActivityId::Media),ui.shownBubble,true};
-    // Reverse order so child buttons win; skip disabled controls; use exact SDF for IslandBody
+    // Reverse order so child buttons win; skip disabled controls; use exact SDF for JunkiNotchBody
     for (auto it = ui.hits.rbegin(); it != ui.hits.rend(); ++it) {
         if (!it->enabled) continue;
-        if (it->id == HitId::IslandBody && ui.lastGeom.h >= 12.0f) {
+        if (it->id == HitId::JunkiNotchBody && ui.lastGeom.h >= 12.0f) {
 
-            if (OnIslandBody(ui.lastGeom,dipX+.5f/ui.frameScale,dipY+.5f/ui.frameScale)) {
+            if (OnJunkiNotchBody(ui.lastGeom,dipX+.5f/ui.frameScale,dipY+.5f/ui.frameScale)) {
                 return *it;
             }
             continue;
@@ -32353,7 +32725,7 @@ static HitRegion HitTestDip(const IslandUiController& ui, float dipX, float dipY
     return {};
 }
 
-static bool SeekVisibleMedia(IslandUiController& ui,double seconds,bool fraction){
+static bool SeekVisibleMedia(JunkiNotchUiController& ui,double seconds,bool fraction){
     if(!g_mediaCmdEvent||!std::isfinite(seconds))return false;
     {
         std::lock_guard<std::mutex> mediaLock(g_mediaMutex);
@@ -32377,7 +32749,7 @@ static bool SeekVisibleMedia(IslandUiController& ui,double seconds,bool fraction
     return true;
 }
 
-static void ApplySliderDrag(IslandUiController& ui, HitId id, float dipX, int param = 0) {
+static void ApplySliderDrag(JunkiNotchUiController& ui, HitId id, float dipX, int param = 0) {
     for (const auto& hr : ui.hits) {
         if (hr.id == id && (id != HitId::MixerSliderBase || hr.param == param)) {
             float frac = ClampVal((dipX - hr.rect.left) / std::max(1.0f, hr.rect.right - hr.rect.left), 0.0f, 1.0f);
@@ -32425,7 +32797,7 @@ static void ApplySliderDrag(IslandUiController& ui, HitId id, float dipX, int pa
 // Privacy-First Clipboard Shelf, HotkeyManager & Non-Blocking Screenshot Helpers
 // ============================================================================
 
-static void SaveClipboardPersistence(const IslandUiController& ui, const ModSettings& cfg) {
+static void SaveClipboardPersistence(const JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!cfg.clipboardPersistLocal) return;
     std::wstring f = GetModStorageFilePath(L"clipboard_v31.dat");
     if (f.empty()) return;
@@ -32445,7 +32817,7 @@ static void SaveClipboardPersistence(const IslandUiController& ui, const ModSett
     EnqueueAsyncFileWrite(f, out);
 }
 
-static void LoadClipboardPersistence(IslandUiController& ui, const ModSettings& cfg) {
+static void LoadClipboardPersistence(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!cfg.clipboardPersistLocal) return;
     std::wstring f = GetModStorageFilePath(L"clipboard_v31.dat");
     std::string utf8;
@@ -32504,7 +32876,7 @@ static size_t ValidImageSize(const BITMAPINFOHEADER* b,size_t bytes){
     return pixels<=bytes-b->biSize ? b->biSize+pixels : 0;
 }
 
-static void AddCurrentClipboardEntry(IslandUiController& ui, const ModSettings& cfg, bool isAuto) {
+static void AddCurrentClipboardEntry(JunkiNotchUiController& ui, const ModSettings& cfg, bool isAuto) {
     if (!cfg.enableClipboard || ui.workstationLocked || !ui.hwnd) return;
     if (!OpenClipboard(ui.hwnd)) return;
 
@@ -32642,7 +33014,7 @@ static void AddCurrentClipboardEntry(IslandUiController& ui, const ModSettings& 
     ui.renderDirty = true;
 }
 
-static void CopyClipboardEntryBack(IslandUiController& ui, int idx) {
+static void CopyClipboardEntryBack(JunkiNotchUiController& ui, int idx) {
     if (idx < 0 || idx >= static_cast<int>(ui.clipboard.size()) || !ui.hwnd) return;
     const auto& ce = ui.clipboard[idx];
     UINT fmt=0;
@@ -32715,7 +33087,7 @@ static bool ParseHotkeySpec(const std::wstring& spec, UINT& outMods, UINT& outVk
 
 namespace RegionText {
 constexpr UINT ready=WM_APP+78;
-constexpr wchar_t className[]=L"IslandSelectText145";
+constexpr wchar_t className[]=L"JunkiNotchSelectText145";
 static HWND overlay=nullptr;
 static POINT start{},end{};
 static bool dragging=false;
@@ -32819,7 +33191,7 @@ static void begin(){
     if(GetForegroundWindow()!=overlay){DestroyWindow(overlay);feedback(false);}
 }
 }
-static void UnregisterAllHotkeys(IslandUiController& ui) {
+static void UnregisterAllHotkeys(JunkiNotchUiController& ui) {
     if (!ui.hwnd) return;
     for (int id = 101; id <= 118; ++id) {
         UnregisterHotKey(ui.hwnd, id);
@@ -32828,12 +33200,12 @@ static void UnregisterAllHotkeys(IslandUiController& ui) {
     ui.hasHotkeyConflict = false;
 }
 
-static void SyncGlobalHotkeys(IslandUiController& ui, const ModSettings& cfg) {
+static void SyncGlobalHotkeys(JunkiNotchUiController& ui, const ModSettings& cfg) {
     UnregisterAllHotkeys(ui);
     if (!ui.hwnd || !cfg.enableShortcuts) return;
     struct BindSpec { int id; std::wstring spec; bool modEnabled; };
     BindSpec binds[17] = {
-        {101, cfg.hkToggleIsland, true},
+        {101, cfg.hkToggleJunkiNotch, true},
         {102, cfg.hkOpenControlCenter, true},
         {103, cfg.hkOpenMedia, cfg.enableMedia},
         {104, cfg.hkOpenFileShelf, cfg.enableFileShelf},
@@ -32877,7 +33249,7 @@ static void SyncGlobalHotkeys(IslandUiController& ui, const ModSettings& cfg) {
     }
 }
 
-static void SyncClipboardListener(IslandUiController& ui, const ModSettings& cfg) {
+static void SyncClipboardListener(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!ui.hwnd) return;
     bool want = cfg.enableClipboard && cfg.clipboardAutoCapture;
     if (want && !ui.clipboardListenerActive) {
@@ -32888,7 +33260,7 @@ static void SyncClipboardListener(IslandUiController& ui, const ModSettings& cfg
     }
 }
 
-static void StartScreenshotWorkflow(IslandUiController& ui) {
+static void StartScreenshotWorkflow(JunkiNotchUiController& ui) {
     if (!ui.hwnd || ui.screenshotHiding) return;
     ui.cameraUserStarted = false;
     EnsureCameraThreadState(false);
@@ -32896,7 +33268,7 @@ static void StartScreenshotWorkflow(IslandUiController& ui) {
     ui.screenshotHiding = true;
     HideDesktopWidgets();
     ui.pinned = false;
-    ui.mode = IslandVisualMode::Compact;
+    ui.mode = JunkiNotchVisualMode::Compact;
     HideHostCompositionUnderlay(ui);
     DestroyWindowCaptureProvider(ui);
     HideInteractiveInputWindow(ui);
@@ -32918,15 +33290,15 @@ static void ExecuteScreenshotTool() {
     }
 }
 
-static void CycleIslandTheme(IslandUiController& ui, bool showOsdIfCompact) {
+static void CycleJunkiNotchTheme(JunkiNotchUiController& ui, bool showOsdIfCompact) {
     ModSettings cfg = GetSettingsCopy();
-    IslandTheme cur = ResolveEffectiveTheme(ui, cfg);
-    IslandTheme next = IslandTheme::LiquidGlass;
+    JunkiNotchTheme cur = ResolveEffectiveTheme(ui, cfg);
+    JunkiNotchTheme next = JunkiNotchTheme::LiquidGlass;
     switch (cur) {
-        case IslandTheme::Solid:       next = IslandTheme::Acrylic; break;
-        case IslandTheme::Acrylic:     next = IslandTheme::LiquidGlass; break;
-        case IslandTheme::LiquidGlass: next = IslandTheme::Mica; break;
-        case IslandTheme::Mica:        next = IslandTheme::Solid; break;
+        case JunkiNotchTheme::Solid:       next = JunkiNotchTheme::Acrylic; break;
+        case JunkiNotchTheme::Acrylic:     next = JunkiNotchTheme::LiquidGlass; break;
+        case JunkiNotchTheme::LiquidGlass: next = JunkiNotchTheme::Mica; break;
+        case JunkiNotchTheme::Mica:        next = JunkiNotchTheme::Solid; break;
     }
     ui.hasQuickTheme = true;
     ui.quickTheme = next;
@@ -32950,7 +33322,7 @@ static void CycleIslandTheme(IslandUiController& ui, bool showOsdIfCompact) {
            static_cast<unsigned long long>(ui.perfCounters.liquidCacheHits),
            static_cast<unsigned long long>(ui.perfCounters.liquidCacheHits + ui.perfCounters.liquidCacheMisses));
 
-    if (showOsdIfCompact && ui.mode != IslandVisualMode::Expanded && ui.mode != IslandVisualMode::DropTarget) {
+    if (showOsdIfCompact && ui.mode != JunkiNotchVisualMode::Expanded && ui.mode != JunkiNotchVisualMode::DropTarget) {
         OsdEvent ev;
         ev.kind = OsdKind::ThemeChange;
         ev.flag = true;
@@ -33046,7 +33418,7 @@ struct VectorCanvas {
 
 struct SettingsBase{
  HWND win=nullptr;
- IslandUiController* owner=nullptr;
+ JunkiNotchUiController* owner=nullptr;
  int page=0;float dpi=1;bool vi=false;
  PaintBuffer frame;VectorCanvas frameCanvas;
  std::map<S,S> vals,pending;
@@ -33127,7 +33499,7 @@ struct SettingsBase{
         return (c>=L'a'&&c<=L'z')||(c>=L'A'&&c<=L'Z')||(c>=L'0'&&c<=L'9')||c==L'-'||c==L'_';
        }));
     const bool disconnect=v.empty();
-    const bool saved=valid&&WriteIslandCredential(calendar?kGoogleCalendarCredential:kGeminiCredential,v);
+    const bool saved=valid&&WriteJunkiNotchCredential(calendar?kGoogleCalendarCredential:kGeminiCredential,v);
     if(!v.empty())SecureZeroMemory(v.data(),v.size()*sizeof(wchar_t));
     SetWindowTextW(input,L"");
     notice=saved?(disconnect?tr(L"Disconnected",L"Đã ngắt kết nối"):tr(L"Saved in Windows Credential Manager",L"Đã lưu trong Windows Credential Manager")):
@@ -33137,7 +33509,7 @@ struct SettingsBase{
  }
  void icon(HDC dc,RECT r,wchar_t c,COLORREF ink,int sz=15){text(dc,r,S(1,c),sz,ink,400,DT_CENTER,L"Segoe Fluent Icons");}
  S shortName(const S& k){
-  static const std::map<S,S> names={{L"toggleIsland",L"Mở hoặc thu gọn Island"},{L"openControlCenter",L"Trung tâm điều khiển"},{L"openMedia",L"Mở trình phát"},{L"openFileShelf",L"Mở kệ tệp"},{L"openClipboard",L"Mở bảng tạm"},{L"openTimer",L"Mở bộ đếm giờ"},{L"openLauncher",L"Mở trình khởi chạy"},{L"openWindowSwitcher",L"Chuyển cửa sổ"},{L"toggleFocus",L"Bật hoặc tắt tập trung"},{L"cycleProfile",L"Đổi hồ sơ"},{L"toggleMicMute",L"Bật hoặc tắt micrô"},{L"triggerScreenshot",L"Chụp màn hình"},{L"togglePin",L"Ghim hoặc bỏ ghim"},{L"openCompanion",L"Mở bạn đồng hành"}};
+  static const std::map<S,S> names={{L"toggleIsland",L"Mở hoặc thu gọn JunkiNotch"},{L"openControlCenter",L"Trung tâm điều khiển"},{L"openMedia",L"Mở trình phát"},{L"openFileShelf",L"Mở kệ tệp"},{L"openClipboard",L"Mở bảng tạm"},{L"openTimer",L"Mở bộ đếm giờ"},{L"openLauncher",L"Mở trình khởi chạy"},{L"openWindowSwitcher",L"Chuyển cửa sổ"},{L"toggleFocus",L"Bật hoặc tắt tập trung"},{L"cycleProfile",L"Đổi hồ sơ"},{L"toggleMicMute",L"Bật hoặc tắt micrô"},{L"triggerScreenshot",L"Chụp màn hình"},{L"togglePin",L"Ghim hoặc bỏ ghim"},{L"openCompanion",L"Mở bạn đồng hành"}};
   auto it=names.find(k.substr(10));return it==names.end()?L"Phím tắt":it->second;
  }
  void commit(){
@@ -33435,7 +33807,7 @@ struct View : SettingsUI::SettingsBase {
   box(dc,b,RGB(29,29,31));fill(0,0,192,584,RGB(22,22,24));
   int closeId=hit(rc(7,7,26,26),L"close");fill(14,14,12,12,RGB(255,95,87),6);
   if(hot==closeId)txt(11,10,18,19,L"×",12,RGB(96,12,12),600,DT_CENTER);
-  static const W names[][2]={{L"General",L"Chung"},{L"Display",L"Màn hình"},{L"Pages",L"Các trang"},{L"Appearance",L"Giao diện"},{L"Music and lyrics",L"Nhạc và lời"},{L"Widgets",L"Tiện ích"},{L"Island Assistant",L"Trợ lý Island"},{L"To-do",L"Việc cần làm"},{L"Pomodoro",L"Pomodoro"},{L"Water",L"Nước"},{L"Prayer",L"Cầu nguyện"},{L"Shelf",L"Kệ tệp"},{L"HUD & popups",L"HUD và thông báo"},{L"About",L"Giới thiệu"},{L"Notifications",L"Thông báo"}};
+  static const W names[][2]={{L"General",L"Chung"},{L"Display",L"Màn hình"},{L"Pages",L"Các trang"},{L"Appearance",L"Giao diện"},{L"Music and lyrics",L"Nhạc và lời"},{L"Widgets",L"Tiện ích"},{L"JunkiNotch Assistant",L"Trợ lý JunkiNotch"},{L"To-do",L"Việc cần làm"},{L"Pomodoro",L"Pomodoro"},{L"Water",L"Nước"},{L"Prayer",L"Cầu nguyện"},{L"Shelf",L"Kệ tệp"},{L"HUD & popups",L"HUD và thông báo"},{L"About",L"Giới thiệu"},{L"Notifications",L"Thông báo"}};
   static const wchar_t icons[]={0xe713,0xe7f4,0xe8fd,0xe790,0xe8d6,0xe80a,0xe945,0xe73e,0xe916,0xe9e9,0xe708,0xe8b7,0xea8f,0xe946,0xea8f};
   static const int colors[]={0x8e8e93,0x5956db,0x28afe6,0x48484d,0xff375f,0x0a84ff,0x7052ff,0x30c65e,0x7962ff,0x0789ff,0x27b7a4,0xffb32a,0x29add6,0x636366,0xff4035};
   fill(10,44,172,52,RGB(36,36,39),11);
@@ -33443,7 +33815,7 @@ struct View : SettingsUI::SettingsBase {
   fill(21,63,30,14,RGB(16,21,32),7);
   fill(25,66,8,8,accent,4);fill(27,68,4,4,RGB(16,21,32),2);
   for(int j=0;j<3;++j)fill(36+4*j,67-(j%2)*2,2,6+(j%2)*4,white,1);
-  txt(62,51,114,20,L"Dynamic Island",13,white,500);
+  txt(62,51,114,20,L"JunkiNotch",13,white,500);
   fill(63,78,6,6,accent,3);txt(74,72,102,18,WH_MOD_VERSION,11,accent);
   fill(18,103,156,1,RGB(42,42,44));
   fill(10,nav(page),172,30,RGB(42,42,45),8);
@@ -33458,7 +33830,7 @@ struct View : SettingsUI::SettingsBase {
    int backId=hit(rc(210,12,36,36),L"back");
    if(hot==backId)fill(210,12,36,36,card,10);
    icon(dc,rc(210,12,36,36),0xe76b,white,15);
-   txt(254,14,374,34,detail==5?tr(L"Weather",L"Thời tiết"):detail==9?tr(L"Island history",L"Lịch sử Island"):detail==7?tr(L"Battery and mascot",L"Pin và linh vật"):detail==8?tr(L"Calendar and tasks",L"Lịch và công việc"):detail==6?tr(L"Music options",L"Tùy chọn nhạc"):detail==2?L"Gemini API":detail==3?L"Google Calendar":tr(L"Keyboard shortcuts",L"Phím tắt"),18,white,600);
+   txt(254,14,374,34,detail==5?tr(L"Weather",L"Thời tiết"):detail==9?tr(L"JunkiNotch history",L"Lịch sử JunkiNotch"):detail==7?tr(L"Battery and mascot",L"Pin và linh vật"):detail==8?tr(L"Calendar and tasks",L"Lịch và công việc"):detail==6?tr(L"Music options",L"Tùy chọn nhạc"):detail==2?L"Gemini API":detail==3?L"Google Calendar":tr(L"Keyboard shortcuts",L"Phím tắt"),18,white,600);
   }else txt(214,14,418,34,names[page][vi],18,white,600);
   int y=60;
   int previousBottom=-100;
@@ -33574,8 +33946,8 @@ struct View : SettingsUI::SettingsBase {
     fill(x,y,88,36,card,10);icon(dc,rc(x,y,88,36),dir<0?0xe70e:0xe70d,white,13);
    }
   }else if(detail==9){
-   section(L"Island");
-   toggle(L"history.enabled",tr(L"Island notification history",L"Lịch sử thông báo Island"));
+   section(L"JunkiNotch");
+   toggle(L"history.enabled",tr(L"JunkiNotch notification history",L"Lịch sử thông báo JunkiNotch"));
    toggle(L"notifications.enableTrackOsd",tr(L"Track changes",L"Đổi bài"));
    section(tr(L"History",L"Lịch sử"));
    number(L"history.maxItems",tr(L"Keep up to",L"Giữ tối đa"),10,100,5,tr(L" items",L" mục"));
@@ -33588,7 +33960,7 @@ struct View : SettingsUI::SettingsBase {
    toggle(L"calendar.enabled",tr(L"Calendar",L"Lịch"));
    link(L"Google Calendar  ·  iCal",3);
    section(tr(L"Tasks",L"Công việc"));
-   int total=int(u.tasks.size());if(!total)row(tr(L"No tasks",L"Chưa có công việc"),tr(L"Add tasks from the To-do page in the Island",L"Thêm công việc từ trang Việc cần làm trên Island"),380);
+   int total=int(u.tasks.size());if(!total)row(tr(L"No tasks",L"Chưa có công việc"),tr(L"Add tasks from the To-do page in the JunkiNotch",L"Thêm công việc từ trang Việc cần làm trên JunkiNotch"),380);
    taskStart=std::clamp(taskStart,0,std::max(0,total-7));
    for(int i=taskStart;i<std::min(total,taskStart+7);i++){
     int cy=row(u.tasks[i].name,L"",335);hit(rc(214,cy-20,418,40),L"@task",std::to_wstring(i));
@@ -33628,7 +34000,7 @@ struct View : SettingsUI::SettingsBase {
    int cy=row(tr(L"Start with Windows",L"Khởi động cùng Windows"));
    txt(455,cy-11,161,22,tr(L"Managed by Windhawk",L"Windhawk quản lý"),12,gray,400,DT_RIGHT);
    section(tr(L"Notch",L"Tai thỏ"));
-   options(L"island.scale",tr(L"Size",L"Kích thước"),tr(L"Scale the Island on your display",L"Tỷ lệ Island trên màn hình"),{{L"80",L"80%"},{L"100",L"100%"},{L"115",L"115%"},{L"130",L"130%"},{L"140",L"140%"}});
+   options(L"island.scale",tr(L"Size",L"Kích thước"),tr(L"Scale the JunkiNotch on your display",L"Tỷ lệ JunkiNotch trên màn hình"),{{L"80",L"80%"},{L"100",L"100%"},{L"115",L"115%"},{L"130",L"130%"},{L"140",L"140%"}});
    {
     int cyIdle=row(tr(L"Idle notch",L"Khi nghỉ"),tr(L"Choose the idle display",L"Chọn cách hiển thị"),150);
     const W modes[]={L"notch",L"minimal",L"autohide"};
@@ -33642,7 +34014,7 @@ struct View : SettingsUI::SettingsBase {
      txt(x,cyIdle-11,70,22,captions[i],11,chosen?white:RGB(206,206,210),400,DT_CENTER);
     }
    }
-   toggle(L"eyes.enabled",tr(L"Island mascot",L"Linh vật Island"),tr(L"Show eyes when the Island is idle",L"Hiển thị mắt khi Island nghỉ"));
+   toggle(L"eyes.enabled",tr(L"JunkiNotch mascot",L"Linh vật JunkiNotch"),tr(L"Show eyes when the JunkiNotch is idle",L"Hiển thị mắt khi JunkiNotch nghỉ"));
    toggle(L"timer.clock24Hour",tr(L"Date & time",L"Ngày và giờ"),tr(L"Use a 24-hour clock",L"Dùng định dạng 24 giờ"));
    section(tr(L"Sounds",L"Âm thanh"));toggle(L"timer.playSound",tr(L"Reminder sounds",L"Âm thanh nhắc nhở"),tr(L"Timer and Pomodoro chimes",L"Chuông hẹn giờ và Pomodoro"));
    section(tr(L"Full screen",L"Toàn màn hình"));toggle(L"interaction.hideInFullscreen",tr(L"Hide in full screen",L"Ẩn khi toàn màn hình"),tr(L"Games, videos and slides",L"Trò chơi, video và trình chiếu"));
@@ -33681,7 +34053,7 @@ struct View : SettingsUI::SettingsBase {
    },reinterpret_cast<LPARAM>(&screens));
    groupRow(y,216,card);
    txt(228,y+7,388,19,tr(L"Display",L"Màn hình"));
-   txt(228,y+25,388,18,tr(L"Click a screen to move the notch there",L"Chọn màn hình để chuyển Island tới đó"),11,gray);
+   txt(228,y+25,388,18,tr(L"Click a screen to move the notch there",L"Chọn màn hình để chuyển JunkiNotch tới đó"),11,gray);
    RECT bounds{};for(auto& m:screens)UnionRect(&bounds,&bounds,&m.rect);
    HMONITOR selected=nullptr;
    if(cfg.monitorIndex>0&&cfg.monitorIndex<=int(screens.size()))selected=screens[cfg.monitorIndex-1].handle;
@@ -33770,7 +34142,7 @@ struct View : SettingsUI::SettingsBase {
      txt(x,cy-10,62,20,i?second:first,11,active?white:gray,400,DT_CENTER);
     }
    };
-   section(tr(L"Notch style",L"Kiểu Island"));
+   section(tr(L"Notch style",L"Kiểu JunkiNotch"));
    groupRow(y,150,card);y+=8;
    for(int i=0;i<2;++i){
     int x=228+i*200;
@@ -33790,25 +34162,25 @@ struct View : SettingsUI::SettingsBase {
     txt(x+10,y+86,172,30,i?tr(L"Floats below the top edge",L"Nổi dưới mép màn hình"):tr(L"Attached to the top edge",L"Gắn sát cạnh trên"),11,gray);
    }
    y+=142;
-   toggle(L"appearance.glass",L"Glass",tr(L"Frosted background when Island opens",L"Nền kính mờ khi mở Island"));
+   toggle(L"appearance.glass",L"Glass",tr(L"Frosted background when JunkiNotch opens",L"Nền kính mờ khi mở JunkiNotch"));
    int tint=cfg.appearanceTint;
    step(L"appearance.glassTint",tr(L"Glass tint",L"Sắc độ kính"),tint<0?40:tint,0,100,5,L"%");
    section(tr(L"Notch",L"Tai thỏ"));
-   pair(L"media.hoverOpen",tr(L"Open Island",L"Mở Island"),tr(L"Hover",L"Rê chuột"),tr(L"Click",L"Bấm"),true);
+   pair(L"media.hoverOpen",tr(L"Open JunkiNotch",L"Mở JunkiNotch"),tr(L"Hover",L"Rê chuột"),tr(L"Click",L"Bấm"),true);
    toggle(L"appearance.pageIcons",tr(L"Page icons",L"Biểu tượng trang"),tr(L"Show icons when hovering over page dots",L"Hiện biểu tượng khi rê lên các chấm trang"));
    section(tr(L"Motion",L"Chuyển động"));
    pair(L"motion.style",tr(L"Animation speed",L"Tốc độ hoạt ảnh"),tr(L"Normal",L"Thường"),tr(L"Fast",L"Nhanh"),false);
-   toggle(L"appearance.motionBlur",tr(L"Motion blur",L"Mờ chuyển động"),tr(L"Content sharpens as the Island settles",L"Nội dung rõ dần khi Island dừng"));
+   toggle(L"appearance.motionBlur",tr(L"Motion blur",L"Mờ chuyển động"),tr(L"Content sharpens as the JunkiNotch settles",L"Nội dung rõ dần khi JunkiNotch dừng"));
    break;}
   case 4:
    section(tr(L"Lyrics",L"Lời nhạc"));
-   toggle(L"lyrics.compactEnabled",tr(L"Show lyrics",L"Hiện lời nhạc"),tr(L"Synced lyrics on the compact Island",L"Trên Island thu gọn"));
+   toggle(L"lyrics.compactEnabled",tr(L"Show lyrics",L"Hiện lời nhạc"),tr(L"Synced lyrics on the compact JunkiNotch",L"Trên JunkiNotch thu gọn"));
    options(L"lyrics.offsetMs",tr(L"Show lyrics earlier",L"Hiện lời sớm hơn"),tr(L"Advance synchronized lines",L"Điều chỉnh thời điểm hiện lời"),{{L"0",tr(L"Off",L"Tắt")},{L"300",L"0.3 s"},{L"600",L"0.6 s"},{L"1000",L"1 s"}});
    y+=8;link(tr(L"Music and karaoke options",L"Tùy chọn nhạc và karaoke"),6);break;
   case 5:
    if(!desktopWidgets){
     section(tr(L"Widgets page",L"Trang tiện ích"));
-    pageSwitch(7,tr(L"Show Widgets page",L"Hiện trang Tiện ích"),tr(L"Two widgets of your choice",L"Chọn hai tiện ích trên Island"));
+    pageSwitch(7,tr(L"Show Widgets page",L"Hiện trang Tiện ích"),tr(L"Two widgets of your choice",L"Chọn hai tiện ích trên JunkiNotch"));
     section(tr(L"Choose widgets",L"Chọn tiện ích"));
     groupRow(y,220,card);
     for(int i=0;i<2;i++){
@@ -33827,7 +34199,7 @@ struct View : SettingsUI::SettingsBase {
      fill(x+1,top+1,74,78,sel||idx==hot?RGB(62,62,65):RGB(51,51,54),10);
      fill(x+4,top+4,68,45,v==8?RGB(36,75,133):RGB(9,9,12),9);
      auto muted=RGB(180,182,187);
-     const auto live=IslandWidgetValue(u,cfg,hardware,v);
+     const auto live=JunkiNotchWidgetValue(u,cfg,hardware,v);
      auto compact=[&](int dy,const S& content,int size,COLORREF tint){
       txt(x+5,top+dy,66,15,content,size,tint,500,DT_CENTER);
      };
@@ -33938,7 +34310,7 @@ struct View : SettingsUI::SettingsBase {
     txt(228,y,390,32,tr(L"Desktop widgets  ›",L"Tiện ích desktop  ›"));
     break;
    }
-   hit(rc(214,y,418,32),L"tabs",L"0");txt(228,y,388,32,tr(L"‹  Island widgets",L"‹  Tiện ích Island"));y+=36;
+   hit(rc(214,y,418,32),L"tabs",L"0");txt(228,y,388,32,tr(L"‹  JunkiNotch widgets",L"‹  Tiện ích JunkiNotch"));y+=36;
    section(tr(L"Widgets",L"Tiện ích"));toggle(L"widgets.enabled",tr(L"Enable widgets",L"Bật tiện ích"));
    toggle(L"widgets.media",tr(L"Music",L"Nhạc"));toggle(L"widgets.lyrics",tr(L"Lyrics",L"Lời nhạc"));
    toggle(L"widgets.clock",tr(L"Clock",L"Đồng hồ"));toggle(L"widgets.weather",tr(L"Weather",L"Thời tiết"));
@@ -34023,11 +34395,11 @@ struct View : SettingsUI::SettingsBase {
     else if(shortcut.empty())hint=tr(L"No shortcut active. Click to assign one.",L"Chưa có phím khả dụng. Bấm để gán phím.");
     txt(226,y+4,396,20,hint,11,gray);y+=23;
    }
-   section(L"Island");toggle(L"fileShelf.enabled",tr(L"File shelf",L"Kệ tệp"));break;
+   section(L"JunkiNotch");toggle(L"fileShelf.enabled",tr(L"File shelf",L"Kệ tệp"));break;
   case 14:
-   section(tr(L"In the notch",L"Trên Island"));
-   toggle(L"notifications.islandAlerts",tr(L"Show notifications",L"Hiện thông báo"),tr(L"Island and connected Windows apps",L"Island và ứng dụng Windows đã kết nối"));
-   toggle(L"notifications.showPreview",tr(L"Show message preview",L"Xem trước nội dung"),tr(L"Hide details in new Island alerts when off",L"Tắt để ẩn chi tiết thông báo mới"));
+   section(tr(L"In the notch",L"Trên JunkiNotch"));
+   toggle(L"notifications.islandAlerts",tr(L"Show notifications",L"Hiện thông báo"),tr(L"JunkiNotch and connected Windows apps",L"JunkiNotch và ứng dụng Windows đã kết nối"));
+   toggle(L"notifications.showPreview",tr(L"Show message preview",L"Xem trước nội dung"),tr(L"Hide details in new JunkiNotch alerts when off",L"Tắt để ẩn chi tiết thông báo mới"));
    section(tr(L"Today page",L"Trang Hôm nay"));
    groupRow(y,134,card);
    fill(228,y+8,390,118,RGB(51,55,80),8);
@@ -34046,7 +34418,7 @@ struct View : SettingsUI::SettingsBase {
     hit(rc(214,top,418,48),L"bridge");
     txt(521,cy-12,97,24,tr(L"Manage  ›",L"Quản lý  ›"),12,RGB(93,173,255),500,DT_RIGHT);
    }
-   y+=10;link(tr(L"Island history and track changes",L"Lịch sử Island và đổi bài"),9);
+   y+=10;link(tr(L"JunkiNotch history and track changes",L"Lịch sử JunkiNotch và đổi bài"),9);
    break;
   case 12:
    section(tr(L"Indicators",L"Chỉ báo"));toggle(L"notifications.enableVolumeOsd",tr(L"Volume",L"Âm lượng"));
@@ -34055,7 +34427,7 @@ struct View : SettingsUI::SettingsBase {
   case 13:
    section(L"Windhawk");row(L"JunkiNotch",WH_MOD_VERSION);
    link(tr(L"Keyboard shortcuts",L"Phím tắt"),1);
-   options(L"general.language",tr(L"Language",L"Ngôn ngữ"),tr(L"Island and settings",L"Island và cài đặt"),{{L"auto",tr(L"System",L"Hệ thống")},{L"vi",L"Tiếng Việt"},{L"en",L"English"}});
+   options(L"general.language",tr(L"Language",L"Ngôn ngữ"),tr(L"JunkiNotch and settings",L"JunkiNotch và cài đặt"),{{L"auto",tr(L"System",L"Hệ thống")},{L"vi",L"Tiếng Việt"},{L"en",L"English"}});
    break;
   }
   if(travel<1.f&&drawing){
@@ -34145,7 +34517,7 @@ struct View : SettingsUI::SettingsBase {
  }
 };
 static std::unique_ptr<View> view;
-static constexpr wchar_t kClass[]=L"JunkiNotchSettingsClass";
+static constexpr wchar_t kClass[]=L"JunkiNotchGearSettings67";
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(!view)return DefWindowProcW(h,msg,w,l);
  auto& p=*view;
@@ -34246,7 +34618,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
  }
  return DefWindowProcW(h,msg,w,l);
 }
-static void Open(IslandUiController& ui){
+static void Open(JunkiNotchUiController& ui){
  if(window&&IsWindow(window)){
   if(IsIconic(window))ShowWindow(window,SW_RESTORE);
   ShowWindow(window,SW_SHOW);
@@ -34297,11 +34669,11 @@ static bool Key(MSG& m){
 }
 
 [[maybe_unused]] static void ShowSecondaryContextMenu(
-    IslandUiController& ui, const ModSettings& cfg, const D2D1_RECT_F& anchorRc) {
+    JunkiNotchUiController& ui, const ModSettings& cfg, const D2D1_RECT_F& anchorRc) {
 
     if (!ui.hwnd) return;
     const UiStrings& L = GetStrings(cfg.resolvedLang);
-    IslandTheme curTheme = ResolveEffectiveTheme(ui, cfg);
+    JunkiNotchTheme curTheme = ResolveEffectiveTheme(ui, cfg);
     ThemeAppearance curApp = ResolveEffectiveAppearance(ui, cfg);
     SizingMode curSz = ResolveEffectiveSizingMode(ui, cfg);
 
@@ -34320,10 +34692,10 @@ static bool Key(MSG& m){
     }
 
     auto chk = [](bool c) -> UINT { return MF_STRING | (c ? MF_CHECKED : 0); };
-    AppendMenuW(hTheme, chk(curTheme == IslandTheme::LiquidGlass), 101, L.themeGlass);
-    AppendMenuW(hTheme, chk(curTheme == IslandTheme::Acrylic),     102, L.themeAcrylic);
-    AppendMenuW(hTheme, chk(curTheme == IslandTheme::Mica),        103, L.themeMica);
-    AppendMenuW(hTheme, chk(curTheme == IslandTheme::Solid),       104, L.themeSolid);
+    AppendMenuW(hTheme, chk(curTheme == JunkiNotchTheme::LiquidGlass), 101, L.themeGlass);
+    AppendMenuW(hTheme, chk(curTheme == JunkiNotchTheme::Acrylic),     102, L.themeAcrylic);
+    AppendMenuW(hTheme, chk(curTheme == JunkiNotchTheme::Mica),        103, L.themeMica);
+    AppendMenuW(hTheme, chk(curTheme == JunkiNotchTheme::Solid),       104, L.themeSolid);
 
     AppendMenuW(hApp, chk(curApp == ThemeAppearance::Dark),  201, L.appDark);
     AppendMenuW(hApp, chk(curApp == ThemeAppearance::Light), 202, L.appLight);
@@ -34402,10 +34774,10 @@ static bool Key(MSG& m){
         ui.renderDirty = true;
     } else if (cmd >= 101 && cmd <= 104) {
         ui.hasQuickTheme = true;
-        if (cmd == 101) ui.quickTheme = IslandTheme::LiquidGlass;
-        else if (cmd == 102) ui.quickTheme = IslandTheme::Acrylic;
-        else if (cmd == 103) ui.quickTheme = IslandTheme::Mica;
-        else ui.quickTheme = IslandTheme::Solid;
+        if (cmd == 101) ui.quickTheme = JunkiNotchTheme::LiquidGlass;
+        else if (cmd == 102) ui.quickTheme = JunkiNotchTheme::Acrylic;
+        else if (cmd == 103) ui.quickTheme = JunkiNotchTheme::Mica;
+        else ui.quickTheme = JunkiNotchTheme::Solid;
         InvalidateMaterialCaches(ui, true);
     } else if (cmd >= 201 && cmd <= 203) {
         ui.hasQuickAppearance = true;
@@ -34425,13 +34797,13 @@ static bool Key(MSG& m){
     } else if (cmd == 403) {
         ui.lockConfirmPending = false;
         ui.pinned = false;
-        ui.mode = IslandVisualMode::Compact;
+        ui.mode = JunkiNotchVisualMode::Compact;
         LockWorkStation();
     }
 }
 
 [[maybe_unused]] static void ShowMediaSessionMenu(
-    IslandUiController& ui, const ModSettings& cfg, const D2D1_RECT_F& anchorRc) {
+    JunkiNotchUiController& ui, const ModSettings& cfg, const D2D1_RECT_F& anchorRc) {
 
     if (!ui.hwnd) return;
     const UiStrings& L = GetStrings(cfg.resolvedLang);
@@ -34523,12 +34895,12 @@ static uint64_t NextMusicSource(const MediaState& m){
     }
     return 0;
 }
-static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, float dipX) {
+static void HandleClickAction(JunkiNotchUiController& ui, const HitRegion& hit, float dipX) {
     if (!hit.enabled) return;
     ModSettings cfg = ResolveEffectiveSettings(ui,GetSettingsCopy());
     if(hit.id==HitId::ReminderLater||hit.id==HitId::ReminderPrimary){
         const auto& ev=ui.activeOsd;
-        if(ui.mode!=IslandVisualMode::OsdToast||!ev.actionable()||ui.osdExpireMs==0)return;
+        if(ui.mode!=JunkiNotchVisualMode::OsdToast||!ev.actionable()||ui.osdExpireMs==0)return;
         const bool later=hit.id==HitId::ReminderLater;
         ui.osdExpireMs=0;ui.renderDirty=true;
         if(ev.reminder==OsdEvent::Reminder::Water){
@@ -34551,7 +34923,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
         return;
     }
     if(hit.id==HitId::DismissReminder){
-        if(ui.mode==IslandVisualMode::OsdToast&&ui.activeOsd.localAlert()){
+        if(ui.mode==JunkiNotchVisualMode::OsdToast&&ui.activeOsd.localAlert()){
             ui.osdExpireMs=0;ui.renderDirty=true;
         }
         return;
@@ -34618,8 +34990,8 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             // A second step can arrive before the first page has even appeared.
             // Keep the more visible layer for a third destination. A reversal needs both poses.
             const bool retainExit=moving&&i!=ui.previousPage&&returning.alpha>leaving.alpha;
-            ui.pageExit=retainExit?returning:moving?leaving:IslandUiController::PagePose{0.f,1.f};
-            ui.pageIn=reversing?returning:IslandUiController::PagePose{ui.pageExit.x+side*112.f,0.f};
+            ui.pageExit=retainExit?returning:moving?leaving:JunkiNotchUiController::PagePose{0.f,1.f};
+            ui.pageIn=reversing?returning:JunkiNotchUiController::PagePose{ui.pageExit.x+side*112.f,0.f};
             if(!retainExit){ui.previousPage=ui.panelPage;ui.previousSettings=ui.waterSettings;}
             // A short reversal only travels the residual distance.
             const float distance=std::abs(ui.pageIn.x)/112.f;
@@ -34672,13 +35044,44 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
         ui.pageLayers.reset();
         const int n=hit.param;
         ui.renderDirty=true;ui.flow.lastInteractMs=GetTickCount64();
+        if(ui.panelPage==1 && ui.IsPomoSegment(n)){
+            const int count=ClampVal(cfg.pomodoroCyclesBeforeLong,2,8);
+            const int slot=n-ui.pomoFirst;
+            if(slot>=count*2||(!ui.pomodoroMode&&ui.timerRunning))return;
+            const int round=slot/2+1;
+            const int phase=slot==count*2-1?2:slot%2;
+            const int old=ui.pomodoroMode?2*(CurrentPomoRound(ui,count)-1)+(ui.timerPhase!=0):0;
+            if(ui.pomodoroMode&&old==slot)return;
+            const auto now=GetTickCount64();
+            const int duration=GetPomodoroPhaseDurationSec(ui.timerPhase,cfg);
+            const float elapsed=ui.pomodoroMode?ClampVal(1.f-float(ui.timerRemainingSec)/duration,0.f,1.f):0.f;
+            ui.pomoFill.select(count,old,slot,elapsed,now,IsReducedMotionActive(cfg));
+            ui.pomodoroMode=true;
+            ui.timeSubTab=1;
+            ui.timerSelectedRound=round;
+            ui.timerPhase=phase;
+            ui.timerCompleted=ui.timerCancelled=false;
+            ui.timerBaseRemainingSec=ui.timerRemainingSec=GetPomodoroPhaseDurationSec(phase,cfg);
+            ui.timerBaseRemainingMs=ui.timerRemainingMs=int64_t(ui.timerRemainingSec)*1000;
+            ui.timerLastTickMs=now;
+            ui.timerMonoStartMs=ui.timerRunning?now:0;
+            ui.timerDeadlineUtc100Ns=ui.timerRunning?GetCurrentUtc100Ns()+ui.timerRemainingMs*10000ULL:0;
+            SaveUiTimerState(ui);
+            return;
+        }
         if(n>=10&&n<=14){
             auto act=[&](HitId id){HandleClickAction(ui,{id,0,{},true},0);};
             if(n>=12&&ui.timerRunning)return;
             if(!ui.pomodoroMode&&!ui.timerRunning){act(HitId::TimerModePomodoro);ui.timeSubTab=1;}
             if(n>=12){
                 const int phase=n==14?2:n==12?1:0;
-                if(ui.timerPhase!=phase){ui.timerPhase=phase;act(HitId::TimerReset);}
+                if(ui.timerPhase!=phase){
+                    const int count=std::max(2,cfg.pomodoroCyclesBeforeLong);
+                    const int round=CurrentPomoRound(ui,count);
+                    if(ui.timerSelectedRound||phase==2)
+                        ui.timerSelectedRound=phase==2?count:phase==1?std::min(round,count-1):round;
+                    ui.timerPhase=phase;act(HitId::TimerReset);
+                }
             }else if(n==10)act(HitId::TimerToggle);
             else if(ui.pomodoroMode)act(HitId::TimerReset);
             return;
@@ -34706,11 +35109,6 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
         }
         if(n==60){ui.taskMonthView=false;return;}
         if(n==61){ui.taskMonthView=true;return;}
-        if(n>=400){
-            const int idx=n-400;
-            if(idx<int(ui.shelf.size())&&CopySelection(ui.hwnd,ui.shelf[idx].path))ui.ws.successUntil=GetTickCount64()+1200ULL;
-            return;
-        }
         if(n>=20&&n<=33){
             if(n==20||n==29)PanelTick(ui);
             switch(n){
@@ -34766,7 +35164,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 if(!ParseTaskRange(ui.ws.taskDigits,start,finish)){
                     ui.timeRejected=true;StartEditor(ui,9);return;
                 }
-                IslandUiController::Task a{ui.ws.task,false,ui.dailyTask,start,finish};
+                JunkiNotchUiController::Task a{ui.ws.task,false,ui.dailyTask,start,finish};
                 if(ui.editTask>=0&&ui.editTask<int(ui.tasks.size())){
                     a.done=ui.tasks[ui.editTask].done;ui.tasks[ui.editTask]=a;
                 }else{ui.tasks.insert(ui.tasks.begin(),a);ui.taskOffset=0;}
@@ -34859,7 +35257,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
     if(hit.id==HitId::AssistantClose){
         ui.ws.translateDropOpen=false;
         LeaveKeyboardMode(ui,true);
-        ui.pinned=false;ui.mode=IslandVisualMode::Compact;ui.renderDirty=true;return;
+        ui.pinned=false;ui.mode=JunkiNotchVisualMode::Compact;ui.renderDirty=true;return;
     }
     if(hit.id==HitId::AssistantModeTab){
         ChangeAssistantMode(ui,static_cast<AssistantMode>(ClampVal(hit.param,0,2)),cfg);
@@ -34967,8 +35365,8 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
         return;
     }
     switch (hit.id) {
-        case HitId::IslandBody:
-            if(ui.mode==IslandVisualMode::OsdToast) {
+        case HitId::JunkiNotchBody:
+            if(ui.mode==JunkiNotchVisualMode::OsdToast) {
                 if(ui.activeOsd.reminder==OsdEvent::Reminder::Task){
                     HandleClickAction(ui,{HitId::ReminderLater,0,{},true},dipX);break;
                 }
@@ -34989,7 +35387,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 else ui.osdExpireMs=0;
                 break;
             }
-            if (ui.mode == IslandVisualMode::Compact) {
+            if (ui.mode == JunkiNotchVisualMode::Compact) {
                 ActivityId dest = (ui.framePrimary != ActivityId::None)
                     ? ui.framePrimary
                     : (cfg.enableMedia?ActivityId::Media:ActivityId::ControlCenter);
@@ -35010,9 +35408,9 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             ModSettings fcfg = ResolveEffectiveSettings(ui, GetSettingsCopy());
             ActivityId dest = static_cast<ActivityId>(hit.param);
             std::vector<ActivityId> order = FlowBuildOrder(ui, fcfg);
-            int fromIdx = FlowIndexOf(order, (ui.mode == IslandVisualMode::Expanded) ? ui.expandedActivity : ui.flow.selected);
+            int fromIdx = FlowIndexOf(order, (ui.mode == JunkiNotchVisualMode::Expanded) ? ui.expandedActivity : ui.flow.selected);
             int toIdx = FlowIndexOf(order, dest);
-            FlowSelect(ui, fcfg, dest, (toIdx >= fromIdx) ? 1 : -1, ui.mode == IslandVisualMode::Expanded);
+            FlowSelect(ui, fcfg, dest, (toIdx >= fromIdx) ? 1 : -1, ui.mode == JunkiNotchVisualMode::Expanded);
             break;
         }
         case HitId::FlowQuickItemBase: {
@@ -35027,7 +35425,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             if(ui.ws.target==3||ui.ws.target==10)LeaveKeyboardMode(ui,true);
             if(ui.expandedActivity==ActivityId::Media){
                 if(ui.mediaShowLyrics)ui.mediaShowLyrics=false;
-                else {ui.pinned=false;ui.mode=IslandVisualMode::Compact;LeaveKeyboardMode(ui,true);}
+                else {ui.pinned=false;ui.mode=JunkiNotchVisualMode::Compact;LeaveKeyboardMode(ui,true);}
                 ui.renderDirty=true;
             }else NavigateBack(ui);
             break;
@@ -35096,7 +35494,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             ShowMediaSessionMenu(ui, cfg, hit.rect);
             break;
         case HitId::ThemeCycleBtn:
-            CycleIslandTheme(ui, false);
+            CycleJunkiNotchTheme(ui, false);
             break;
         case HitId::MediaPrev:
             {
@@ -35307,7 +35705,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             } else {
                 ui.lockConfirmPending = false;
                 ui.pinned = false;
-                ui.mode = IslandVisualMode::Compact;
+                ui.mode = JunkiNotchVisualMode::Compact;
                 LockWorkStation();
             }
             break;
@@ -35337,6 +35735,13 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 PersistCurrentShelf(ui, cfg);
             }
             break;
+        case HitId::ShelfSelectMode: {
+            const bool enter=!ui.shelfSelecting&&!ui.shelf.empty();
+            ui.EndShelfSelection();
+            ui.shelfSelecting=enter;
+            ui.pageLayers.reset();
+            break;
+        }
         case HitId::ShelfClear:
             if (!ui.shelf.empty()) {
                 ULONGLONG now = GetTickCount64();
@@ -35351,30 +35756,11 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 if (ui.shelfUndoStack.size() >= 10) ui.shelfUndoStack.erase(ui.shelfUndoStack.begin());
                 ui.shelfUndoStack.push_back(std::move(undoBatch));
                 ui.shelf.clear();
+                ui.EndShelfSelection();ui.shelfOffset=0;ui.shelfArrivalUntil=0;
                 ui.shelfScroll = 0;
                 PersistCurrentShelf(ui, cfg);
             }
             break;
-        case HitId::ShelfCopyPaths: {
-            std::wstring joined;
-            for (const auto& s : ui.shelf) {
-                if (!s.selected || s.path.empty()) continue;
-                if (!joined.empty()) joined += L"\r\n";
-                joined += s.path;
-            }
-            if (joined.empty()) {
-                for (const auto& s : ui.shelf) {
-                    if (s.path.empty()) continue;
-                    if (!joined.empty()) joined += L"\r\n";
-                    joined += s.path;
-                }
-            }
-            if (!joined.empty() && CopySelection(ui.hwnd, joined)) {
-                ui.ws.successUntil = GetTickCount64() + 1200ULL;
-                ui.renderDirty = true;
-            }
-            break;
-        }
         case HitId::ShelfRemoveSelected: {
             std::vector<std::wstring> undoBatch;
             for (const auto& s : ui.shelf) {
@@ -35386,6 +35772,8 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 ui.shelf.erase(
                     std::remove_if(ui.shelf.begin(), ui.shelf.end(), [](const ShelfEntry& s) { return s.selected; }),
                     ui.shelf.end());
+                ui.EndShelfSelection();
+                ui.pageLayers.reset();
                 if (ui.shelfScroll > 0 && ui.shelfScroll >= static_cast<int>(ui.shelf.size())) {
                     ui.shelfScroll = std::max(0, static_cast<int>(ui.shelf.size()) - 1);
                 }
@@ -35402,18 +35790,13 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 PersistCurrentShelf(ui, cfg);
             }
             break;
-        case HitId::ShelfPinBase:
-            if (hit.param >= 0 && hit.param < static_cast<int>(ui.shelf.size())) {
-                ui.shelf[hit.param].pinned = !ui.shelf[hit.param].pinned;
-                SaveShelfMetaV36(ui.shelf);
-                ui.renderDirty = true;
-            }
-            break;
         case HitId::ShelfCardBase:
             if (hit.param >= 0 && hit.param < static_cast<int>(ui.shelf.size())) {
                 bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
                 bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
-                if (ctrl) {
+                if (ctrl || ui.shelfSelecting) {
+                    ui.renderDirty=true;
+                    ui.shelfClearUntilMs=0;
                     ui.shelf[hit.param].selected = !ui.shelf[hit.param].selected;
                     ui.lastShelfClickIdx = hit.param;
                 } else if (shift && ui.lastShelfClickIdx >= 0 && ui.lastShelfClickIdx < static_cast<int>(ui.shelf.size())) {
@@ -35443,6 +35826,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             ui.pomodoroMode = true;
             ui.timerPhase = 0;
             ui.timerCompletedCycles = 0;
+            ui.timerSelectedRound = 0;
             ui.timerRunning = false;
             ui.timerCompleted = false;
             ui.timerCancelled = false;
@@ -35491,6 +35875,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             break;
         }
         case HitId::TimerReset:
+            ui.pomoFill.stop();
             ui.timerRunning = false;
             ui.timerCompleted = false;
             ui.timerCancelled = false;
@@ -35690,6 +36075,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                 bool wantPomo = (ui.timeSubTab == 1);
                 if (wantPomo != ui.pomodoroMode) {
                     ui.pomodoroMode = wantPomo;
+                    ui.timerSelectedRound = 0;
                     ui.timerPhase = 0;
                     ui.timerCompleted = false;
                     ui.timerCancelled = false;
@@ -35745,7 +36131,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             break;
         case HitId::ShelfTabBase:
             if(ui.expandedActivity==ActivityId::Media&&ui.panelPage==3){
-                if(hit.param<2){ui.shelfClips=hit.param==1&&cfg.enableClipboard;ui.clipScroll=0;}
+                if(hit.param<2){if(ui.shelfSelecting)ui.EndShelfSelection();ui.shelfClips=hit.param==1&&cfg.enableClipboard;ui.clipScroll=0;}
                 else ui.clipScroll=ClampVal(ui.clipScroll+(hit.param==2?-3:3),0,std::max(0,int(ui.clipboard.size())-3));
                 ui.renderDirty=true;
                 break;
@@ -35831,7 +36217,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
                     le.missing = false;
                     EnqueueShelfWork(4, le.target);
                     TriggerEyeEvent(ui, EyeExpression::Wink, 4, 950);
-                    if (!ui.pinned) ui.mode = IslandVisualMode::Compact;
+                    if (!ui.pinned) ui.mode = JunkiNotchVisualMode::Compact;
                 } else {
                     le.missing = true;
                 }
@@ -35846,7 +36232,7 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
             if (hit.param >= 0 && hit.param < static_cast<int>(ui.openWindows.size())) {
                 ActivateWindowSafely(ui.openWindows[hit.param].hwnd);
                 TriggerEyeEvent(ui, EyeExpression::Happy, 4, 950);
-                if (!ui.pinned) ui.mode = IslandVisualMode::Compact;
+                if (!ui.pinned) ui.mode = JunkiNotchVisualMode::Compact;
                 ui.renderDirty = true;
             }
             break;
@@ -36158,14 +36544,14 @@ static void HandleClickAction(IslandUiController& ui, const HitRegion& hit, floa
     }
 }
 
-static void SyncCameraActivation(IslandUiController& ui, const ModSettings& cfg) {
+static void SyncCameraActivation(JunkiNotchUiController& ui, const ModSettings& cfg) {
     if (!cfg.enableCameraMirror || ui.hiddenByFullscreen || ui.workstationLocked ||
-        ui.mode != IslandVisualMode::Expanded || ui.expandedActivity != ActivityId::Webcam) {
+        ui.mode != JunkiNotchVisualMode::Expanded || ui.expandedActivity != ActivityId::Webcam) {
         ui.cameraUserStarted = false;
     }
     bool want = cfg.enableCameraMirror && ui.cameraUserStarted &&
                 !ui.hiddenByFullscreen && !ui.workstationLocked &&
-                ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Webcam;
+                ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Webcam;
     EnsureCameraThreadState(want);
 }
 
@@ -36188,7 +36574,7 @@ static LONGLONG PageFrameWait100ns(int ms, LONGLONG frequency, LONGLONG origin,
                     10000LL, period);
 }
 
-static bool ArmFrameTimer(IslandUiController& ui, int cadenceMode) {
+static bool ArmFrameTimer(JunkiNotchUiController& ui, int cadenceMode) {
     // cadenceMode: 0 = idle (200ms), 1 = active backdrop (~33ms), 2 = highFps animation (targetFrameMs)
     if (!ui.frameTimer) return false;
     int ms = (cadenceMode >= 2) ? ui.targetFrameMs : (cadenceMode == 1 ? 33 : 200);
@@ -36205,7 +36591,7 @@ static bool ArmFrameTimer(IslandUiController& ui, int cadenceMode) {
 }
 
 // Three equal real poles. Keep acceleration as well as velocity continuous across frames.
-static void AdvancePhraseWidth(IslandUiController& ui,const ModSettings& cfg,float dt){
+static void AdvancePhraseWidth(JunkiNotchUiController& ui,const ModSettings& cfg,float dt){
     auto& s=ui.spW;
     const double delta=double(s.x)-s.t;
     if(ui.phraseRate==0||ui.phraseTarget!=s.t){
@@ -36231,7 +36617,7 @@ static void AdvancePhraseWidth(IslandUiController& ui,const ModSettings& cfg,flo
     }
 }
 
-static void AdvanceIslandShape(IslandUiController& ui,const ModSettings& cfg,float dt,
+static void AdvanceJunkiNotchShape(JunkiNotchUiController& ui,const ModSettings& cfg,float dt,
                                bool playerActive,bool menuAvailable){
     // Natural angular frequency (rad/s), damping ratio. Retarget in place.
     auto advance=[dt,&cfg](Spring& channel,float frequency,float damping){
@@ -36239,17 +36625,17 @@ static void AdvanceIslandShape(IslandUiController& ui,const ModSettings& cfg,flo
         StepSpring(channel,dt,frequency*frequency,2*damping*frequency);
     };
     const bool musicMotion=playerActive;
-    const bool folding=musicMotion&&ui.mode==IslandVisualMode::Compact;
+    const bool folding=musicMotion&&ui.mode==JunkiNotchVisualMode::Compact;
     const bool resizing=musicMotion&&!folding&&std::abs(ui.spH.x-ui.spH.t)<1.f&&!ui.mediaPaneReveal.IsSettled(.012f);
     // Height leads width on collapse. Keep the upper edge fixed and let the bottom settle.
-    const bool resizeLine=ui.mode==IslandVisualMode::Compact && ui.compactLyricsWidthCur>0.f &&
+    const bool resizeLine=ui.mode==JunkiNotchVisualMode::Compact && ui.compactLyricsWidthCur>0.f &&
         std::abs(ui.spH.x-ui.spH.t)<1.f;
-    const bool floating=cfg.islandStyle==IslandStyle::Pill;
+    const bool floating=cfg.islandStyle==JunkiNotchStyle::Pill;
     const bool opening=menuAvailable&&!resizing&&ui.spH.t>=169.f&&ui.spH.t<=218.f;
-    const bool closing=ui.mode==IslandVisualMode::Compact&&ui.spH.t<=64.f&&ui.spH.x>ui.spH.t+1.f;
+    const bool closing=ui.mode==JunkiNotchVisualMode::Compact&&ui.spH.t<=64.f&&ui.spH.x>ui.spH.t+1.f;
     if(!resizeLine)ui.phraseRate=ui.phraseAccel=0;
-    const bool notice=ui.mode==IslandVisualMode::OsdToast&&ui.activeOsd.card();
-    if(ui.mode!=IslandVisualMode::Compact||ui.spH.IsSettled(.12f))ui.noticeClosing=ui.reminderClosing=false;
+    const bool notice=ui.mode==JunkiNotchVisualMode::OsdToast&&ui.activeOsd.card();
+    if(ui.mode!=JunkiNotchVisualMode::Compact||ui.spH.IsSettled(.12f))ui.noticeClosing=ui.reminderClosing=false;
     if(notice||ui.noticeClosing){
         // Small crest on reveal, near-critical damping during the longer closing tail.
         const bool local=notice?ui.activeOsd.localAlert():ui.reminderClosing;
@@ -36277,7 +36663,7 @@ static void AdvanceIslandShape(IslandUiController& ui,const ModSettings& cfg,flo
     advance(ui.spOsdVal,33.f,.96f);
 }
 
-static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) {
+static void StepAllAnimations(JunkiNotchUiController& ui, bool forceRender = false) {
     if(ui.pageTiming.buffer){
         ui.pageTiming.row={};
         ui.pageTiming.Mark(0);
@@ -36287,7 +36673,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     }
     ModSettings cfg = ResolveEffectiveSettings(ui, GetSettingsCopy());
     FlowTick(ui, cfg);
-    ActivityId page=ui.mode==IslandVisualMode::Expanded?ui.expandedActivity:ActivityId::None;
+    ActivityId page=ui.mode==JunkiNotchVisualMode::Expanded?ui.expandedActivity:ActivityId::None;
     if(cfg.dockEnabled && cfg.dockAdaptive && page!=ActivityId::None &&
        !IsReducedMotionActive(cfg) && GetTickCount64()<ui.dockStart+190) ui.renderDirty=true;
     if(ui.reactionPage!=page) {
@@ -36297,7 +36683,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         if(ui.reactionStart && page!=ActivityId::None)ui.nextReaction=tick+2800;
         ui.ws.scroll=0;
     }
-    if (ui.ws.target && (ui.mode != IslandVisualMode::Expanded ||
+    if (ui.ws.target && (ui.mode != JunkiNotchVisualMode::Expanded ||
         !FlowModuleEnabled(cfg, ui.expandedActivity) || ui.expandedActivity != EditorActivity(ui.ws.target)))
         LeaveKeyboardMode(ui, true);
     if (ui.ws.dirty && cfg.autosaveNotes && GetTickCount64() >= ui.ws.autosaveAt) SaveNotes(ui);
@@ -36306,11 +36692,11 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         cfg.companionEnabled && cfg.eyesEnabled && cfg.companionWorkspaceReactions && !ui.ws.target &&
         !IsReducedMotionActive(cfg) && (GetTickCount64() < ui.reactionStart + 2300 || GetTickCount64() < ui.ws.successUntil))
         ui.renderDirty = true;
-    if (ui.mode == IslandVisualMode::Expanded && (ui.expandedActivity == ActivityId::Notes || ui.expandedActivity == ActivityId::Workspace) &&
+    if (ui.mode == JunkiNotchVisualMode::Expanded && (ui.expandedActivity == ActivityId::Notes || ui.expandedActivity == ActivityId::Workspace) &&
         cfg.notesEnabled) LoadNotesOnce(ui);
     if (cfg.weatherEnabled && !cfg.weatherCity.empty() &&
-        (cfg.hoverWeather || (ui.mode == IslandVisualMode::Expanded && (ui.expandedActivity == ActivityId::Weather || ui.expandedActivity == ActivityId::Workspace)) ||
-         (ui.mode == IslandVisualMode::Compact && (ui.mouseInside || (ui.flow.manual && ui.flow.selected == ActivityId::Weather) || ui.compactPrimary == ActivityId::Weather)))) {
+        (cfg.hoverWeather || (ui.mode == JunkiNotchVisualMode::Expanded && (ui.expandedActivity == ActivityId::Weather || ui.expandedActivity == ActivityId::Workspace)) ||
+         (ui.mode == JunkiNotchVisualMode::Compact && (ui.mouseInside || (ui.flow.manual && ui.flow.selected == ActivityId::Weather) || ui.compactPrimary == ActivityId::Weather)))) {
         EnsureWeatherThread(cfg.weatherCity);
     }
     if (cfg.widgetsEnabled) SyncDesktopWidget(ui,cfg);
@@ -36334,7 +36720,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     ui.backdrop.dxgiIdleMinMs = perf.dxgiIdleMinMs;
 
     int prevTimerSec = ui.timerRemainingSec;
-    IslandVisualMode prevMode = ui.mode;
+    JunkiNotchVisualMode prevMode = ui.mode;
     ActivityId prevOsdRestored = ui.expandedActivity;
     bool prevLockPending = ui.lockConfirmPending;
     TickTimerAndShortcuts(ui, cfg);
@@ -36347,8 +36733,8 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     }
 
     // Check clock minute boundary only when a visible clock is shown
-    if ((ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::ControlCenter) ||
-        (ui.mode == IslandVisualMode::Compact && ui.compactPrimary == ActivityId::None)) {
+    if ((ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::ControlCenter) ||
+        (ui.mode == JunkiNotchVisualMode::Compact && ui.compactPrimary == ActivityId::None)) {
         SYSTEMTIME st{};
         GetLocalTime(&st);
         int curMin = st.wHour * 60 + st.wMinute;
@@ -36359,7 +36745,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     }
 
     // 1Hz dirty refresh for expanded Media timeline when playing
-    if (ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::Media &&
+    if (ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::Media &&
         media.active && media.hasTimeline && media.playing) {
         double curPos = ComputeEffectiveMediaPosSec(media, nowTick);
         int curPosInt = static_cast<int>(std::floor(curPos));
@@ -36370,7 +36756,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     }
 
     // System Monitor throttled polling ONLY when visible (avoid hidden polling)
-    if (cfg.enableSystemMonitor && ui.mode == IslandVisualMode::Expanded && ui.expandedActivity == ActivityId::SystemMonitor) {
+    if (cfg.enableSystemMonitor && ui.mode == JunkiNotchVisualMode::Expanded && ui.expandedActivity == ActivityId::SystemMonitor) {
         if (nowTick - ui.lastSysStatPollMs >= static_cast<ULONGLONG>(cfg.sysMonPollIntervalMs)) {
             PollSystemStats(ui, cfg);
             ui.renderDirty = true;
@@ -36435,7 +36821,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
             ui.hoveredId = HitId::None;
             ui.pressedId = HitId::None;
             KillTimer(ui.hwnd, kTimerHoverExpandId);
-            if (ui.mode == IslandVisualMode::Expanded && !ui.pinned) {
+            if (ui.mode == JunkiNotchVisualMode::Expanded && !ui.pinned) {
                 SetTimer(ui.hwnd, kTimerCollapseId, ui.LeaveDelay(cfg), nullptr);
             }
             ui.renderDirty = true;
@@ -36445,17 +36831,17 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     float targetW = 0, targetH = 0, targetBotR = 0, targetAlpha = 0;
     PanelTick(ui);
     if(ui.expandedActivity==ActivityId::Media)NormalizePage(ui,cfg);
-    if(ui.mode==IslandVisualMode::Compact){
+    if(ui.mode==JunkiNotchVisualMode::Compact){
         SYSTEMTIME t{};GetLocalTime(&t);
         int minute=t.wHour*60+t.wMinute;
         if(ui.compactMinute!=minute){ui.compactMinute=minute;ui.renderDirty=true;}
     }
-    const bool menuAvailable=cfg.dockEnabled&&ui.mode==IslandVisualMode::Expanded&&
+    const bool menuAvailable=cfg.dockEnabled&&ui.mode==JunkiNotchVisualMode::Expanded&&
         ui.expandedActivity==ActivityId::Media&&!ui.mediaShowLyrics;
     if(!menuAvailable){ui.dockWheelDelta=0;ui.panelHover=false;ui.panelMenuPinned=false;}
     const float menuPrev=ui.panelMenuProgress;
     const bool reducedMenu=IsReducedMotionActive(cfg);
-    if(ui.mode!=IslandVisualMode::Compact||ui.spH.x<=145.f||reducedMenu)ui.foldingDock=0.f;
+    if(ui.mode!=JunkiNotchVisualMode::Compact||ui.spH.x<=145.f||reducedMenu)ui.foldingDock=0.f;
     // Hold the current dock pose during the leave guard. A cancelled leave
     // resumes from the same pose. Never extend the panel while it folds.
     const bool waiting=menuAvailable&&!ui.mouseInside&&ui.idleExit&&ui.CoordinatedLeave(cfg)&&
@@ -36470,13 +36856,19 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         (!menuAvailable||reducedMenu)?menuTarget:ClampVal(menuTarget,menuPrev-menuStep,menuPrev+menuStep);
     ui.renderDirty|=menuPrev!=ui.panelMenuProgress;
     ComputeTargetGeometry(ui, cfg, media, targetW, targetH, targetBotR, targetAlpha);
+    if(ui.mode==JunkiNotchVisualMode::DropTarget&&ui.dragHovering&&!reducedMenu){
+        const float age=float(nowTick-ui.shelfEnterMs);
+        const float reveal=ui.DockReveal(age/(ui.shelfWasExpanded?135.f:256.f));
+        targetW=ui.shelfOriginW+(targetW-ui.shelfOriginW)*reveal;
+        targetH=ui.shelfOriginH+(targetH-ui.shelfOriginH)*reveal;
+    }
     if (std::abs(ui.spW.t - targetW) > 0.05f || std::abs(ui.spH.t - targetH) > 0.05f ||
         std::abs(ui.spBotR.t - targetBotR) > 0.05f || std::abs(ui.spAlpha.t - targetAlpha) > 0.005f) {
         ui.renderDirty = true;
     }
     auto surface=ResolveSurface(ui,cfg);
     ui.spBubble.t=surface.detached && ui.spH.x<cfg.compactHeight+16?1.f:0.f;
-    ui.spBodyY.t=ui.mode==IslandVisualMode::Expanded?0.f:9.f;
+    ui.spBodyY.t=(ui.mode==JunkiNotchVisualMode::Expanded||ui.mode==JunkiNotchVisualMode::DropTarget)?0.f:9.f;
     ui.spW.t = targetW;
     // Carry the menu displacement directly. The spring handles only independent
     // height changes, such as folding lyrics or switching pages mid-reveal.
@@ -36488,7 +36880,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     ui.spBotR.t = targetBotR;
     ui.spAlpha.t = targetAlpha;
 
-    if (ui.mode == IslandVisualMode::OsdToast) {
+    if (ui.mode == JunkiNotchVisualMode::OsdToast) {
         auto tick=GetTickCount64();
         if(!IsReducedMotionActive(cfg) && (tick<ui.osdStartMs+(ui.activeOsd.actionable()?700:ui.activeOsd.localAlert()?180:155) || tick+125>ui.osdExpireMs))ui.renderDirty=true;
         if(ui.noticeSwap.start&&ui.noticeSwap.blend(tick)>=1.f){ui.noticeSwap.clear();ui.renderDirty=true;}
@@ -36508,20 +36900,20 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     dt = ClampVal(dt, 0.001f, 0.033f);
     auto& clock=ui.living;
     const bool pausedClock=media.paused&&!media.playing&&UseCompactMusicClock(ui,cfg,media);
-    const bool ambient=ui.mode==IslandVisualMode::Compact && (ui.compactPrimary==ActivityId::None||pausedClock) && !ui.focusActive;
+    const bool ambient=ui.mode==JunkiNotchVisualMode::Compact && (ui.compactPrimary==ActivityId::None||pausedClock) && !ui.focusActive;
     const ULONGLONG revealDelay=pausedClock?1590:2090;
     const ULONGLONG sleepDelay=RestSleepMs(cfg,pausedClock);
     const bool reducedIdle=IsReducedMotionActive(cfg);
     const bool eligible=ambient&&cfg.eyesEnabled&&!ui.hiddenByFullscreen&&!ui.workstationLocked;
     float gaze=0.f,lift=0.f;
-    bool nearIsland=ui.mouseInside;
+    bool nearJunkiNotch=ui.mouseInside;
     if(eligible&&!reducedIdle){
         POINT mouse{};
         if(GetCursorPos(&mouse)&&ScreenToClient(ActiveInputHwnd(ui),&mouse)){
             const float dx=mouse.x/std::max(.1f,ui.frameScale)-ui.lastGeom.cx;
             const float dy=mouse.y/std::max(.1f,ui.frameScale)-ui.lastGeom.topY-15.f;
             const float distance=std::hypot(dx,dy);
-            nearIsland|=distance<108.f;
+            nearJunkiNotch|=distance<108.f;
             if(cfg.eyesMouseTracking){
                 const float nearby=ClampVal((185.f-distance)/105.f,0.f,1.f);
                 gaze=nearby*ClampVal(dx*.058f,-4.f,4.f);
@@ -36535,7 +36927,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         DWORD(input.dwTime-ui.idleInputStamp)>=12000;
     ui.idleInputStamp=inputValid?input.dwTime:0;
     // Keep the outgoing eye pose until the opening shell can display its header.
-    const bool leavingEyes=ui.mode==IslandVisualMode::Expanded&&ui.idleReveal>0.f&&
+    const bool leavingEyes=ui.mode==JunkiNotchVisualMode::Expanded&&ui.idleReveal>0.f&&
         cfg.eyesEnabled&&!reducedIdle&&!ui.hiddenByFullscreen&&!ui.workstationLocked&&
         ui.spH.x<cfg.compactHeight+58.f&&ui.spAlpha.x<.82f;
     if(!eligible){
@@ -36547,11 +36939,11 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
             ui.idleSince=ui.idleExit&&nowTick-ui.idleExit<1900?ui.idleExit:nowTick;
             ui.idleExit=0;
         }
-        if(!nearIsland){
+        if(!nearJunkiNotch){
             if(!ui.idleAwaySince)ui.idleAwaySince=nowTick;
             if(nowTick-ui.idleAwaySince>=2250)ui.idleReturnArmed=true;
         }else ui.idleAwaySince=0;
-        if(!reducedIdle&&ui.idleReveal>.65f&&(returned||(nearIsland&&ui.idleReturnArmed))&&
+        if(!reducedIdle&&ui.idleReveal>.65f&&(returned||(nearJunkiNotch&&ui.idleReturnArmed))&&
            (!ui.idleGreeting||nowTick-ui.idleGreeting>IdleGreeting::clockEnd)){
             ui.idleWokeFromSleep=cfg.eyesIdleSleepSec>0&&nowTick-ui.idleSince>=sleepDelay;
             ui.idleGreeting=nowTick;
@@ -36625,11 +37017,11 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     ui.renderDirty|=LiquidDesign::Approach(ui.pressedDepth,!reduceIcons&&ui.pressedId!=HitId::None?1.f:0.f,dt,29.f,reduceIcons);
     ui.renderDirty|=LiquidDesign::Approach(ui.sliderDepth,!reduceIcons&&ui.activeDragId!=HitId::None?1.f:0.f,dt,27.f,reduceIcons);
     ui.renderDirty|=LiquidDesign::Approach(ui.popupReveal,ui.flow.quickOpen?1.f:0.f,dt,24.f,reduceIcons);
-    const bool inlineLyrics=ui.mode==IslandVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
+    const bool inlineLyrics=ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
         ui.mediaInlineLyrics&&!ui.mediaShowLyrics;
     // Preserve velocity on reversal, including a collapse mid-toggle.
     const bool playerActive=media.active && ui.expandedActivity==ActivityId::Media && !ui.mediaShowLyrics &&
-        (ui.mode==IslandVisualMode::Expanded || (ui.mode==IslandVisualMode::Compact && ui.compactPrimary==ActivityId::Media));
+        (ui.mode==JunkiNotchVisualMode::Expanded || (ui.mode==JunkiNotchVisualMode::Compact && ui.compactPrimary==ActivityId::Media));
     if(playerActive){
         const float paneTarget=ui.mediaInlineLyrics?1.f:0.f;
         const float rate=(ui.mediaInlineLyrics?18.f:20.f)*(cfg.motionStyle==1?1.32f:1.f);
@@ -36641,13 +37033,64 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
             :float(GetTickCount64()-ui.pageStart);
         const float t=reduceIcons?1.f:ui.PagePhase(elapsed/(ui.PageDuration(cfg.motionStyle)*ui.pageTimeScale));
         ui.pageSlide.x=std::copysign(1.f-t,ui.pageSlide.x);
-        if(t>=1.f||ui.mode!=IslandVisualMode::Expanded||ui.expandedActivity!=ActivityId::Media){
+        if(t>=1.f||ui.mode!=JunkiNotchVisualMode::Expanded||ui.expandedActivity!=ActivityId::Media){
             ui.pageSlide.Snap(0);ui.pageStart=0;
         }
         ui.renderDirty=true;
     }
-    const bool pomoMain=ui.panelPage==1 && ui.mode==IslandVisualMode::Expanded &&
+    const bool pomoMain=ui.panelPage==1 && ui.mode==JunkiNotchVisualMode::Expanded &&
         !ui.flow.suppressHits && (ui.pomodoroMode||!ui.timerRunning);
+    const bool inMusic=ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
+        ui.panelPage==0&&!ui.mediaShowLyrics&&!ui.flow.suppressHits;
+    const bool seekHot=ui.activeDragId==HitId::MediaSeekBar||ui.hoveredId==HitId::MediaSeekBar;
+    const bool volumeHot=ui.mediaVolumeOpen||ui.activeDragId==HitId::VolumeSlider||
+        ui.hoveredId==HitId::MediaVolumeReveal||ui.hoveredId==HitId::VolumeSlider;
+    const float oldSeek=ui.musicSeekRail.value,oldVolume=ui.musicVolumeRail.value;
+    const bool seekMoving=ui.musicSeekRail.step(inMusic&&seekHot,reduceIcons||!inMusic,nowTick,false);
+    const bool volumeMoving=ui.musicVolumeRail.step(inMusic&&volumeHot,reduceIcons||!inMusic,nowTick,true);
+    ui.renderDirty|=oldSeek!=ui.musicSeekRail.value||oldVolume!=ui.musicVolumeRail.value;
+    const bool shelfMotion=ui.mode==JunkiNotchVisualMode::DropTarget&&ui.dragHovering&&!reduceIcons;
+    if(ui.mode==JunkiNotchVisualMode::DropTarget){
+        const float age=float(nowTick-ui.shelfEnterMs);
+        const float reveal=shelfMotion?ui.DockReveal((age-(ui.shelfWasExpanded?0.f:143.f))/342.f):1.f;
+        const float offset=shelfMotion?1.5f*std::sin(age*.005236f):0.f;
+        if(shelfMotion){
+            POINT mouse{};
+            if(GetCursorPos(&mouse)&&ScreenToClient(ActiveInputHwnd(ui),&mouse)){
+                const float scale=std::max(.1f,ui.frameScale);
+                const auto previous=ui.shelfGlow;
+                ui.TrackShelfLight(mouse.x/scale-ui.lastGeom.cx+198.f,mouse.y/scale-ui.lastGeom.topY+7.f,dt,age<24.f);
+                ui.renderDirty|=previous.x!=ui.shelfGlow.x||previous.y!=ui.shelfGlow.y;
+            }
+        }else ui.TrackShelfLight(200,94,0,true);
+        ui.renderDirty|=ui.shelfReveal!=reveal||ui.shelfArrow!=offset;
+        ui.shelfReveal=reveal;
+        ui.shelfArrow=offset;
+    }
+    if(ui.shelfClearUntilMs&&nowTick>=ui.shelfClearUntilMs){
+        ui.shelfClearUntilMs=0;ui.renderDirty=true;
+    }
+    const bool shelfLanding=ui.shelfArrivalUntil&&ui.mode==JunkiNotchVisualMode::Expanded&&
+        ui.panelPage==3&&!ui.shelfClips&&!reduceIcons&&nowTick<ui.shelfArrivalUntil;
+    if(ui.shelfArrivalUntil){
+        ui.renderDirty=true;
+        if(!shelfLanding)ui.shelfArrivalUntil=0;
+    }
+    const bool trackWasMoving=ui.pomoTrackMoving;
+    ui.pomoTrackMoving=false;
+    for(int i=0;i<16;i++){
+        float& value=ui.pomoHot[i];
+        const bool hot=pomoMain&&ui.mouseInside&&ui.hoveredId==HitId::PanelAction&&ui.hoveredParam==ui.pomoFirst+i;
+        const float target=hot?1.f:0.f;
+        const float step=dt*1000.f/(hot?110.f:160.f);
+        const float next=reduceIcons||!pomoMain?target:ClampVal(target,value-step,value+step);
+        ui.renderDirty|=value!=next;
+        value=next;
+        ui.pomoTrackMoving|=value!=target;
+    }
+    if(!pomoMain||reduceIcons||ui.pomoFill.count!=2*cfg.pomodoroCyclesBeforeLong)ui.pomoFill.stop();
+    ui.pomoTrackMoving|=ui.pomoFill.advance(nowTick);
+    ui.renderDirty|=trackWasMoving||ui.pomoTrackMoving;
     const float pomoDest=!pomoMain||reduceIcons?1.f:
         ui.pressedId==HitId::PanelAction&&ui.pressedParam==10?.90f:
         ui.hoveredId==HitId::PanelAction&&ui.hoveredParam==10?1.066667f:1.f;
@@ -36661,7 +37104,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         if(q>=1.f){ui.pomoScale=pomoDest;ui.pomoTick=0;}
         ui.renderDirty=true;
     }
-    const bool waterMain=ui.panelPage==2&&!ui.waterSettings&&ui.mode==IslandVisualMode::Expanded;
+    const bool waterMain=ui.panelPage==2&&!ui.waterSettings&&ui.mode==JunkiNotchVisualMode::Expanded;
     const float waterDest=!waterMain||reduceIcons?1.f:
         ui.pressedId==HitId::PanelAction&&ui.pressedParam==21?.92857f:
         ui.hoveredId==HitId::PanelAction&&ui.hoveredParam==21?1.0714f:1.f;
@@ -36712,7 +37155,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         ui.renderDirty=true;
     }
     const bool dockMoving=ui.AdvanceDockHeat(menuAvailable&&menuTarget>0.f,reduceIcons,dt);
-    bool selectionMoving=dockMoving||arrowsMoving||ui.bellTick!=0||ui.drinkTick!=0||ui.waterTick!=0||ui.pomoTick!=0||ui.panelMenuProgress!=menuTarget||ui.PageNeedsFrame();
+    bool selectionMoving=shelfLanding||seekMoving||volumeMoving||ui.pomoTrackMoving||dockMoving||arrowsMoving||ui.bellTick!=0||ui.drinkTick!=0||ui.waterTick!=0||ui.pomoTick!=0||ui.panelMenuProgress!=menuTarget||ui.PageNeedsFrame();
     for(auto& lens:ui.segmentLenses){
         ui.renderDirty|=LiquidDesign::Approach(lens,lens.t,dt,24.f,reduceIcons);
         selectionMoving|=!lens.IsSettled(.012f);
@@ -36735,7 +37178,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
             ui.renderDirty = true;
         }
     } else if (wasMoving || ui.renderDirty) {
-        AdvanceIslandShape(ui,cfg,dt,playerActive,menuAvailable);
+        AdvanceJunkiNotchShape(ui,cfg,dt,playerActive,menuAvailable);
     }
 
     bool stillMoving = extrasMoving() || !ui.spW.IsSettled(0.12f) || !ui.spH.IsSettled(0.12f) || !ui.spBotR.IsSettled(0.12f) ||
@@ -36758,12 +37201,12 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
 
     const auto barsStyle=ui.vizStyleOverride>=0&&ui.vizStyleOverride<=4?
         static_cast<VisualizerStyle>(ui.vizStyleOverride):cfg.visualizerStyle;
-    const bool panelBars=ui.mode==IslandVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
+    const bool panelBars=ui.mode==JunkiNotchVisualMode::Expanded&&ui.expandedActivity==ActivityId::Media&&
         !ui.mediaShowLyrics&&(ui.panelPage||ui.mediaPaneReveal.x<.62f)&&barsStyle!=VisualizerStyle::Off&&
         !(ui.panelPage==4&&ui.taskAgenda);
     const bool animateBars=cfg.enableMedia&&media.active&&media.playing&&!IsReducedMotionActive(cfg)&&
         !ui.hiddenByFullscreen&&!ui.workstationLocked;
-    const bool visUpdating=animateBars&&(ui.mode==IslandVisualMode::Compact||panelBars);
+    const bool visUpdating=animateBars&&(ui.mode==JunkiNotchVisualMode::Compact||panelBars);
     const bool barsFrame=visUpdating&&(!panelBars||nowTick-ui.lastPanelBarsMs>=32);
     if(barsFrame&&panelBars)ui.lastPanelBarsMs=nowTick;
     if (barsFrame) {
@@ -36782,10 +37225,10 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
 
     // Apply centralized Capture Policy & poll DXGI only when policy explicitly allows live desktop capture
     RefreshSystemPreferences(ui);
-    const IslandTheme activeTheme = ResolveEffectiveTheme(ui, cfg);
+    const JunkiNotchTheme activeTheme = ResolveEffectiveTheme(ui, cfg);
     const MaterialGeometry curGeom = ComputeMaterialGeometry(ui, cfg);
 
-    if (ui.mode != IslandVisualMode::Expanded && ui.comp.activeGame != MiniGameKind::None) {
+    if (ui.mode != JunkiNotchVisualMode::Expanded && ui.comp.activeGame != MiniGameKind::None) {
         ui.comp.activeGame = MiniGameKind::None;
         ui.comp.gameWaitingInput = false;
         ui.comp.previewExprActive = false;
@@ -36799,7 +37242,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     const MaterialParameters stepMp = ResolveMaterialParameters(
         activeTheme, cfg, effectiveTrans, ui.systemLightTheme, ui.backdrop.bgLuminance, curGeom.h, &ui);
     const bool useDiag = cfg.diagnosticBackdrop && stepMp.transparencyEnabled &&
-                         (activeTheme == IslandTheme::Acrylic || activeTheme == IslandTheme::LiquidGlass);
+                         (activeTheme == JunkiNotchTheme::Acrylic || activeTheme == JunkiNotchTheme::LiquidGlass);
     const CapturePolicyDecision capDec = ResolveCapturePolicyDecision(ui, cfg, stepMp, useDiag);
     ApplyCapturePolicy(ui, capDec);
 
@@ -36815,7 +37258,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         }
     }
 
-    const bool assistantAnimating = ui.mode == IslandVisualMode::Expanded &&
+    const bool assistantAnimating = ui.mode == JunkiNotchVisualMode::Expanded &&
         ui.expandedActivity == ActivityId::Assistant && ui.ws.assistantBusy && !IsReducedMotionActive(cfg);
     // Keep sampling audio and ticking the clock even when the compact lyrics
     // occupy the whole lane. Only invalidate the surface for visible bars.
@@ -36823,7 +37266,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         ui.compactSecondary==ActivityId::None && !UseCompactMusicClock(ui,cfg,media);
     const bool paintBars=barsFrame && (panelBars || ui.flow.transitioning ||
         (barsStyle!=VisualizerStyle::Off && !textOnly));
-    const bool ringMotion=ui.mode==IslandVisualMode::Compact && PomodoroClock(ui,cfg) &&
+    const bool ringMotion=ui.mode==JunkiNotchVisualMode::Compact && PomodoroClock(ui,cfg) &&
         !ui.highContrastActive && !IsReducedMotionActive(cfg) && !ui.workstationLocked &&
         !ui.hiddenByFullscreen && !ui.screenshotHiding && !ui.studioSample;
     if(ringMotion && nowTick-ui.pomoLastDraw>=30){
@@ -36836,7 +37279,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     const bool pageTimerArmed = needDraw && ui.PageNeedsFrame() &&
         !ui.flow.transitioning && !ui.flow.quickOpen && ArmFrameTimer(ui,2);
     if (needDraw) {
-        RenderIsland(ui, false);
+        RenderJunkiNotch(ui, false);
     }
 
     if (ui.frameSched.sampleCount >= 8 && nowTick - ui.frameSched.lastStatsLogMs >= 25000) {
@@ -36885,7 +37328,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     int cadence = 0;
     bool foregroundTween=!IsReducedMotionActive(cfg) && (
         (page!=ActivityId::None && cfg.dockEnabled && cfg.dockAdaptive && nowTick<ui.dockStart+190) ||
-        (ui.mode==IslandVisualMode::OsdToast && (nowTick<ui.osdStartMs+(ui.activeOsd.actionable()?700:ui.activeOsd.localAlert()?180:155) || nowTick+125>ui.osdExpireMs)));
+        (ui.mode==JunkiNotchVisualMode::OsdToast && (nowTick<ui.osdStartMs+(ui.activeOsd.actionable()?700:ui.activeOsd.localAlert()?180:155) || nowTick+125>ui.osdExpireMs)));
     const bool pendingSelection=std::any_of(ui.segmentLenses.begin(),ui.segmentLenses.end(),
         [](const Spring& lens){return !lens.IsSettled(.012f);});
     // Visible lyric transitions and active sweeps use the animation timer, not the backdrop timer.
@@ -36895,7 +37338,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
     else if(waitingForEyes)cadence=1;
     else if(restingMotion&&rest&&!greeting&&cfg.eyesIdleSleepSec>0&&restMs>sleepDelay+2450)cadence=0;
     else if (ui.caption.switched || visUpdating || eyesAnimating || compAnimating || (needsLiveDxgi && nowTick < ui.backdrop.activeUntilMs)) cadence = 1;
-    if(ringMotion && cadence==0)cadence=1;
+    if((shelfMotion||ringMotion||ui.musicVolumeRail.changed||ui.musicSeekRail.changed) && cadence==0)cadence=1;
     if(ui.pageTiming.buffer){
         if(ui.pageTiming.row.q[9])ui.pageTiming.Commit();
         if(!ui.PageNeedsFrame())ui.pageTiming.Close();
@@ -36904,7 +37347,7 @@ static void StepAllAnimations(IslandUiController& ui, bool forceRender = false) 
         ArmFrameTimer(ui, cadence);
 }
 
-static std::wstring ResolveTooltipText(const IslandUiController& ui, const ModSettings& cfg, const HitRegion& hr) {
+static std::wstring ResolveTooltipText(const JunkiNotchUiController& ui, const ModSettings& cfg, const HitRegion& hr) {
     const UiStrings& L = GetStrings(cfg.resolvedLang);
     switch (hr.id) {
         case HitId::DockBtnBase: return hr.param<0?L.more:ActivityTitle(ActivityId(hr.param),cfg.resolvedLang);
@@ -37000,8 +37443,8 @@ static std::wstring ResolveTooltipText(const IslandUiController& ui, const ModSe
             return cfg.resolvedLang == UiLang::Vi ? L"Lưu vào Ghi chú nhanh" : L"Send to Quick Notes";
         case HitId::ClipClearAll:
             return L.clearAll;
-        case HitId::ShelfCopyPaths:
-            return cfg.resolvedLang == UiLang::Vi ? L"Sao chép các đường dẫn đã chọn" : L"Copy selected paths";
+        case HitId::ShelfSelectMode:
+            return cfg.resolvedLang == UiLang::Vi ? L"Chọn thẻ" : L"Select items";
         case HitId::ShelfClear:
             return L.clearAll;
         case HitId::WeatherRefresh:
@@ -37018,10 +37461,10 @@ static std::wstring ResolveTooltipText(const IslandUiController& ui, const ModSe
     }
 }
 
-static bool EditorOwnsInput(const IslandUiController& ui,const ModSettings& cfg) {
+static bool EditorOwnsInput(const JunkiNotchUiController& ui,const ModSettings& cfg) {
     HWND kbdHwnd = ActiveInputHwnd(ui);
     return ui.ws.target && ui.keyboardModeActive && kbdHwnd && GetFocus()==kbdHwnd &&
-        ui.mode==IslandVisualMode::Expanded && ui.expandedActivity==EditorActivity(ui.ws.target) &&
+        ui.mode==JunkiNotchVisualMode::Expanded && ui.expandedActivity==EditorActivity(ui.ws.target) &&
         FlowModuleEnabled(cfg,ui.expandedActivity) &&
         (!ui.flow.transitioning || ui.flow.progress>=0.82f);
 }
@@ -37041,7 +37484,7 @@ static void RevealCursor(Notebook& ws) {
     ws.caret=std::min(ws.caret,b.size()); ws.anchor=std::min(ws.anchor,b.size());
     ws.reveal=true;
 }
-static bool ReplaceSelection(IslandUiController& ui, std::wstring insert, int coalesceKind = 0) {
+static bool ReplaceSelection(JunkiNotchUiController& ui, std::wstring insert, int coalesceKind = 0) {
     auto& ws=ui.ws;
     auto& b=EditBuffer(ws);
     auto l=std::min(ws.caret,ws.anchor),r=std::max(ws.caret,ws.anchor);
@@ -37084,7 +37527,7 @@ static bool CopySelection(HWND hwnd,const std::wstring& s) {
     if(!ok) GlobalFree(h);
     return ok;
 }
-static void EditorKey(IslandUiController& ui,const ModSettings& cfg,WPARAM key) {
+static void EditorKey(JunkiNotchUiController& ui,const ModSettings& cfg,WPARAM key) {
     auto& ws=ui.ws;
     auto& b=EditBuffer(ws);
     bool ctrl=GetKeyState(VK_CONTROL)&0x8000,shift=GetKeyState(VK_SHIFT)&0x8000;
@@ -37152,17 +37595,17 @@ static void EditorKey(IslandUiController& ui,const ModSettings& cfg,WPARAM key) 
     }
     RevealCursor(ws);
 }
-static bool OverWheelDock(const IslandUiController& ui,float x,float y){
+static bool OverWheelDock(const JunkiNotchUiController& ui,float x,float y){
     const auto& r=ui.wheelDock;
     return InRoundSurface(r,x,y,(r.bottom-r.top)*.5f);
 }
-static bool ConsumeDockWheel(IslandUiController& ui,const ModSettings& cfg,float x,float y,
+static bool ConsumeDockWheel(JunkiNotchUiController& ui,const ModSettings& cfg,float x,float y,
                              HitId hit,int delta,bool blocked){
-    if(blocked||!cfg.dockEnabled||ui.mode!=IslandVisualMode::Expanded||
+    if(blocked||!cfg.dockEnabled||ui.mode!=JunkiNotchVisualMode::Expanded||
        ui.expandedActivity!=ActivityId::Media||ui.mediaShowLyrics||ui.flow.quickOpen||
        ui.activeDragId!=HitId::None||
        ui.ws.dragging||ui.dragHovering||ui.shelfDragInitiated||ui.pressedId!=HitId::None||
-       (hit!=HitId::PanelPage&&hit!=HitId::IslandBody&&hit!=HitId::None)||
+       (hit!=HitId::PanelPage&&hit!=HitId::JunkiNotchBody&&hit!=HitId::None)||
        (OverWheelDock(ui,x,y)?!(ui.panelHover||ui.panelMenuPinned):
         (!PtInInteractiveShapeDip(ui,x,y)||y>=ui.lastGeom.topY+ui.lastGeom.h-12.f||
          (ui.wheelDock.bottom>ui.wheelDock.top&&y>=ui.wheelDock.top-1.f)))){
@@ -37183,7 +37626,7 @@ static bool ConsumeDockWheel(IslandUiController& ui,const ModSettings& cfg,float
     ui.flow.wheelAccum=0;
     return true;
 }
-static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+static LRESULT CALLBACK JunkiNotchWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
         if (cs && cs->lpCreateParams) {
@@ -37191,7 +37634,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
         }
         return TRUE;
     }
-    auto* ui = reinterpret_cast<IslandUiController*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    auto* ui = reinterpret_cast<JunkiNotchUiController*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if (!ui) return DefWindowProcW(hwnd, msg, wParam, lParam);
     HWND tHwnd = (ui->hwnd && IsWindow(ui->hwnd)) ? ui->hwnd : hwnd;
 
@@ -37224,7 +37667,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     LPCWSTR curId = IDC_ARROW;
                     if (hr.id == HitId::NoteEditor || hr.id == HitId::TextEditor) {
                         curId = IDC_IBEAM;
-                    } else if (hr.id != HitId::None && hr.id != HitId::IslandBody) {
+                    } else if (hr.id != HitId::None && hr.id != HitId::JunkiNotchBody) {
                         curId = IDC_HAND;
                     }
                     SetCursor(LoadCursorW(nullptr, curId));
@@ -37253,7 +37696,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 KillTimer(hwnd, kTimerHoverExpandId);
                 const auto cfg=ResolveEffectiveSettings(*ui,GetSettingsCopy());
                 if(!cfg.mediaHoverOpen||!cfg.enableMedia||!ui->mouseInside||ui->overBubble||
-                    ui->mode!=IslandVisualMode::Compact||(ui->framePrimary!=ActivityId::Media&&ui->framePrimary!=ActivityId::None)||
+                    ui->mode!=JunkiNotchVisualMode::Compact||(ui->framePrimary!=ActivityId::Media&&ui->framePrimary!=ActivityId::None)||
                     ui->flow.quickOpen||ui->workstationLocked||GetCapture())return 0;
                 POINT at{};
                 if(!GetCursorPos(&at))return 0;
@@ -37272,7 +37715,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 KillTimer(hwnd, kTimerCollapseId);
                 POINT at{};
                 if(ui->foldedLyricsUnderPointer && !ui->mouseInside && !ui->mediaInlineLyrics &&
-                   ui->mode==IslandVisualMode::Expanded && ui->expandedActivity==ActivityId::Media &&
+                   ui->mode==JunkiNotchVisualMode::Expanded && ui->expandedActivity==ActivityId::Media &&
                    !ui->mediaShowLyrics && GetCursorPos(&at) &&
                    std::abs(at.x-ui->foldedLyricsCursor.x)<=4*ui->frameScale &&
                    std::abs(at.y-ui->foldedLyricsCursor.y)<=4*ui->frameScale){
@@ -37283,10 +37726,10 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 ui->foldedLyricsUnderPointer=false;
                 const bool activePoint=GetCursorPos(&at)&&ScreenToClient(ActiveInputHwnd(*ui),&at)&&
                     PtInInteractiveShapeDip(*ui,at.x/ui->frameScale,at.y/ui->frameScale);
-                if (!activePoint && !ui->mouseInside && !ui->pinned && !ui->keyboardModeActive && !ui->ws.dragging && ui->activeDragId==HitId::None && !GetCapture() && ui->mode == IslandVisualMode::Expanded) {
+                if (!activePoint && !ui->mouseInside && !ui->pinned && !ui->keyboardModeActive && !ui->ws.dragging && ui->activeDragId==HitId::None && !GetCapture() && ui->mode == JunkiNotchVisualMode::Expanded) {
                     ui->mediaVolumeOpen=false;
                     ui->foldingDock=ui->CoordinatedLeave(GetSettingsCopy())?ui->panelMenuProgress:0.f;
-                    ui->mode = IslandVisualMode::Compact;
+                    ui->mode = JunkiNotchVisualMode::Compact;
                     ui->renderDirty = true;
                     StepAllAnimations(*ui, true);
                 }
@@ -37313,7 +37756,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 StepAllAnimations(*ui, true);
             } else if (wParam == kTimerTooltipId) {
                 KillTimer(hwnd, kTimerTooltipId);
-                if (ui->mouseInside && ui->mode == IslandVisualMode::Expanded && ui->hoveredId != HitId::None) {
+                if (ui->mouseInside && ui->mode == JunkiNotchVisualMode::Expanded && ui->hoveredId != HitId::None) {
                     ModSettings cfg = GetSettingsCopy();
                     for (const auto& hr : ui->hits) {
                         if (hr.id == ui->hoveredId && hr.param == ui->hoveredParam) {
@@ -37323,7 +37766,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                                 ui->tooltipAnchorRc = hr.rect;
                                 ui->tooltipVisible = true;
                                 ui->renderDirty = true;
-                                RenderIsland(*ui, false);
+                                RenderJunkiNotch(*ui, false);
                             }
                             break;
                         }
@@ -37340,7 +37783,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             if(ui->ws.dragging && GetCapture()==hwnd) {
                 if(EditorOwnsInput(*ui,ResolveEffectiveSettings(*ui,GetSettingsCopy()))) {
                     PositionWorkspaceCaret(*ui,dipX,dipY,true);
-                    RenderIsland(*ui,false);
+                    RenderJunkiNotch(*ui,false);
                 }
                 return 0;
             }
@@ -37349,7 +37792,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             const ModSettings liveCfg=GetSettingsCopy();
             const float fromBot=ui->lastGeom.h-localY;
             const float dockHalf=ui->panelHover?142.f:44.f;
-            bool nearBottom=liveCfg.appearancePageIcons&&ui->mode==IslandVisualMode::Expanded&&ui->expandedActivity==ActivityId::Media&&
+            bool nearBottom=liveCfg.appearancePageIcons&&ui->mode==JunkiNotchVisualMode::Expanded&&ui->expandedActivity==ActivityId::Media&&
                 !ui->mediaShowLyrics&&ui->lastGeom.h>=160.f&&
                 fromBot<=(ui->panelHover?52.f:24.f)&&fromBot>=0.f&&std::abs(dipX-ui->lastGeom.cx)<dockHalf;
             if(nearBottom!=ui->panelHover){ui->panelHover=nearBottom;ui->renderDirty=true;}
@@ -37369,17 +37812,17 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 KillTimer(tHwnd, kTimerCollapseId);
                 ui->foldedLyricsUnderPointer=false;
                 ModSettings cfg = GetSettingsCopy();
-                if (cfg.eyesEnabled && ui->mode == IslandVisualMode::Compact) {
+                if (cfg.eyesEnabled && ui->mode == JunkiNotchVisualMode::Compact) {
                     TriggerEyeEvent(*ui, EyeExpression::Curious, 1, 900);
                 }
-                if(cfg.mediaHoverOpen&&cfg.enableMedia&&ui->mode==IslandVisualMode::Compact&&
+                if(cfg.mediaHoverOpen&&cfg.enableMedia&&ui->mode==JunkiNotchVisualMode::Compact&&
                     (ui->framePrimary==ActivityId::Media||ui->framePrimary==ActivityId::None)&&!onBubble&&!ui->flow.quickOpen){
                     SetTimer(tHwnd,kTimerHoverExpandId,ui->idleReveal>0.f?1250:130,nullptr);
                 }
             }
 
             // Dragging shelf card(s) out via OLE DoDragDrop (COPY | LINK only — never move/delete source files!)
-            if (ui->activeDragId == HitId::ShelfCardBase && !ui->shelfDragInitiated && (wParam & MK_LBUTTON)) {
+            if (!ui->shelfSelecting && ui->activeDragId == HitId::ShelfCardBase && !ui->shelfDragInitiated && (wParam & MK_LBUTTON)) {
                 POINT cur{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
                 if (std::abs(cur.x - ui->dragStartPt.x) >= 6 || std::abs(cur.y - ui->dragStartPt.y) >= 6) {
                     ui->shelfDragInitiated = true;
@@ -37412,7 +37855,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 ui->activeDragId == HitId::MixerSliderBase) {
                 ApplySliderDrag(*ui, ui->activeDragId, dipX, ui->pressedParam);
                 ui->renderDirty = true;
-                RenderIsland(*ui, false);
+                RenderJunkiNotch(*ui, false);
                 return 0;
             }
 
@@ -37424,13 +37867,13 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 bool hadTip = ui->tooltipVisible;
                 ui->tooltipVisible = false;
                 ui->tooltipText.clear();
-                if (ui->mode == IslandVisualMode::Expanded && hr.id != HitId::None && hr.id != HitId::IslandBody) {
+                if (ui->mode == JunkiNotchVisualMode::Expanded && hr.id != HitId::None && hr.id != HitId::JunkiNotchBody) {
                     SetTimer(tHwnd, kTimerTooltipId, 420, nullptr);
                 }
                 if(ui->panelPage==2&&!ui->waterSettings)StepAllAnimations(*ui,true);
-                if (ui->mode == IslandVisualMode::Expanded || hadTip) {
+                if (ui->mode == JunkiNotchVisualMode::Expanded || hadTip) {
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
             }
             return 0;
@@ -37450,12 +37893,12 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             ui->tooltipText.clear();
             KillTimer(tHwnd, kTimerTooltipId);
             KillTimer(tHwnd, kTimerHoverExpandId);
-            if (ui->mode == IslandVisualMode::Expanded && !ui->pinned && !ui->ws.dragging && ui->activeDragId == HitId::None) {
+            if (ui->mode == JunkiNotchVisualMode::Expanded && !ui->pinned && !ui->ws.dragging && ui->activeDragId == HitId::None) {
                 SetTimer(tHwnd, kTimerCollapseId, ui->LeaveDelay(GetSettingsCopy()), nullptr);
             }
-            if (ui->mode == IslandVisualMode::Expanded) {
+            if (ui->mode == JunkiNotchVisualMode::Expanded) {
                 ui->renderDirty = true;
-                RenderIsland(*ui, false);
+                RenderJunkiNotch(*ui, false);
             }
             return 0;
 
@@ -37518,19 +37961,19 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 }
             }
             ws.reveal=true;
-            ui->renderDirty=true; RenderIsland(*ui,false);
+            ui->renderDirty=true; RenderJunkiNotch(*ui,false);
             if(ws.composing) SyncImeCandidateWindow(hwnd, *ui);
             return 0;
         }
         case WM_CHAR: {
-            if (ui->mode != IslandVisualMode::Expanded) return 0;
+            if (ui->mode != JunkiNotchVisualMode::Expanded) return 0;
             wchar_t ch = static_cast<wchar_t>(wParam);
             if (ch < 32 || ch == 127) return 0;
             if (ui->profileRenaming) {
                 if (ui->profileRenameBuf.size() < 48) {
                     ui->profileRenameBuf.push_back(ch);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 return 0;
             }
@@ -37543,7 +37986,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 high=0; input+=ch;
                 int ck = (!input.empty() && !iswspace(input[0])) ? 1 : 0;
                 ReplaceSelection(*ui, std::move(input), ck);
-                RenderIsland(*ui,false);
+                RenderJunkiNotch(*ui,false);
                 return 0;
             }
             if (ui->inlineSearchActive) {
@@ -37551,7 +37994,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     ui->inlineSearchQuery.push_back(ch);
                     ui->shelfScroll = ui->clipScroll = ui->launcherScroll = ui->winScroll = 0;
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 return 0;
             }
@@ -37564,20 +38007,20 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 if(!EditorOwnsInput(*ui,cfg)) {LeaveKeyboardMode(*ui,false);return 0;}
                 if(ui->ws.composing || wParam==VK_PROCESSKEY) return DefWindowProcW(hwnd,msg,wParam,lParam);
                 EditorKey(*ui,cfg,wParam);
-                ui->renderDirty=true; RenderIsland(*ui,false); return 0;
+                ui->renderDirty=true; RenderJunkiNotch(*ui,false); return 0;
             }
             if (ui->flow.quickOpen && wParam == VK_ESCAPE) {
                 FlowQuickCancel(*ui);
                 return 0;
             }
-            if (ui->mode != IslandVisualMode::Expanded) return 0;
+            if (ui->mode != JunkiNotchVisualMode::Expanded) return 0;
             if (ui->profileRenaming) {
                 if (wParam == VK_ESCAPE) {
                     ui->profileRenaming = false;
                     ui->profileRenameBuf.clear();
                     LeaveKeyboardMode(*ui, true);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 } else if (wParam == VK_RETURN) {
                     for (auto& pr : ui->profiles) {
                         if (_wcsicmp(pr.id.c_str(), ui->activeProfileId.c_str()) == 0 && !pr.builtIn) {
@@ -37590,11 +38033,11 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     SaveProfilesPersistence(ui->profiles, ui->activeProfileId);
                     LeaveKeyboardMode(*ui, true);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 } else if (wParam == VK_BACK) {
                     if (!ui->profileRenameBuf.empty()) ui->profileRenameBuf.pop_back();
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 return 0;
             }
@@ -37605,21 +38048,21 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     LeaveKeyboardMode(*ui, true);
                     ui->shelfScroll = ui->clipScroll = ui->launcherScroll = ui->winScroll = 0;
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 } else if (wParam == VK_RETURN) {
                     ui->inlineSearchActive = false;
                     LeaveKeyboardMode(*ui, true);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 } else if (wParam == VK_BACK) {
                     if (!ui->inlineSearchQuery.empty()) ui->inlineSearchQuery.pop_back();
                     ui->shelfScroll = ui->clipScroll = ui->launcherScroll = ui->winScroll = 0;
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 return 0;
             }
-            if (ui->keyboardModeActive && (ui->focusedHitId == HitId::None || ui->focusedHitId == HitId::IslandBody)) {
+            if (ui->keyboardModeActive && (ui->focusedHitId == HitId::None || ui->focusedHitId == HitId::JunkiNotchBody)) {
                 ModSettings kcfg = ResolveEffectiveSettings(*ui, GetSettingsCopy());
                 if (kcfg.navEnabled && (wParam == VK_UP || wParam == VK_PRIOR)) {
                     FlowNavigateDir(*ui, kcfg, -1);
@@ -37637,7 +38080,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             if (wParam == VK_TAB) {
                 std::vector<int> navIndices;
                 for (int i = 0; i < static_cast<int>(ui->hits.size()); ++i) {
-                    if (ui->hits[i].enabled && ui->hits[i].id != HitId::IslandBody) {
+                    if (ui->hits[i].enabled && ui->hits[i].id != HitId::JunkiNotchBody) {
                         if(i && ui->hits[i].id==HitId::MediaSessionCycle &&
                            ui->hits[i-1].id==HitId::MediaSessionCycle)continue;
                         navIndices.push_back(i);
@@ -37655,7 +38098,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     ui->focusedHitParam = ui->hits[nextIdx].param;
                     ui->keyboardFocusVisible = true;
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 return 0;
             }
@@ -37668,7 +38111,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 } else {
                     ui->pinned = false;
                     ui->cameraUserStarted = false;
-                    ui->mode = IslandVisualMode::Compact;
+                    ui->mode = JunkiNotchVisualMode::Compact;
                     LeaveKeyboardMode(*ui, true);
                 }
                 ui->renderDirty = true;
@@ -37701,7 +38144,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     float stepX = fhr.rect.left + next01 * (fhr.rect.right - fhr.rect.left);
                     ApplySliderDrag(*ui, fhr.id, stepX);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 return 0;
             }
@@ -37724,7 +38167,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 }
                 if(EditorOwnsInput(*ui,cfg) && !ui->ws.composing) {
                     PositionWorkspaceCaret(*ui,dipX,dipY,same && (GetKeyState(VK_SHIFT)&0x8000));
-                    SetCapture(hwnd);ui->ws.dragging=true;RenderIsland(*ui,false);
+                    SetCapture(hwnd);ui->ws.dragging=true;RenderJunkiNotch(*ui,false);
                 }
                 return 0;
             }
@@ -37747,15 +38190,15 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 ui->activeDragId = hr.id;
                 SetCapture(hwnd);
                 ApplySliderDrag(*ui, hr.id, dipX, hr.param);
-                RenderIsland(*ui, false);
+                RenderJunkiNotch(*ui, false);
             } else if (hr.id == HitId::ShelfCardBase) {
                 ui->activeDragId = HitId::ShelfCardBase;
                 ui->dragShelfIdx = hr.param;
                 SetCapture(hwnd);
-                RenderIsland(*ui, false);
+                RenderJunkiNotch(*ui, false);
             } else if (hr.id != HitId::None) {
                 if(hr.id==HitId::PanelAction&&
-                   ((ui->panelPage==1&&hr.param==10&&(ui->pomodoroMode||!ui->timerRunning))||
+                   ((ui->panelPage==1&&(hr.param==10||ui->IsPomoSegment(hr.param))&&(ui->pomodoroMode||!ui->timerRunning))||
                     (ui->panelPage==2&&!ui->waterSettings&&(hr.param==20||hr.param==21||hr.param==24))))
                     SetCapture(hwnd);
                 else HandleClickAction(*ui, hr, dipX);
@@ -37770,10 +38213,12 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             g_dragGeneration=0;
             if (ui->activeDragId == HitId::ShelfCardBase && !ui->shelfDragInitiated) {
                 HitRegion hr{HitId::ShelfCardBase, ui->dragShelfIdx, {}};
-                HandleClickAction(*ui, hr, 0.0f);
+                auto release=HitTestDip(*ui,GET_X_LPARAM(lParam)/ui->frameScale,GET_Y_LPARAM(lParam)/ui->frameScale);
+                if(!ui->shelfSelecting||(release.id==hr.id&&release.param==hr.param))
+                    HandleClickAction(*ui, hr, 0.0f);
             }
             if(GetCapture()==hwnd&&ui->pressedId==HitId::PanelAction&&
-               ((ui->panelPage==1&&ui->pressedParam==10&&ui->mode==IslandVisualMode::Expanded)||
+               ((ui->panelPage==1&&(ui->pressedParam==10||ui->IsPomoSegment(ui->pressedParam))&&ui->mode==JunkiNotchVisualMode::Expanded)||
                 (ui->panelPage==2&&!ui->waterSettings&&(ui->pressedParam==20||ui->pressedParam==21||ui->pressedParam==24)))){
                 auto release=HitTestDip(*ui,GET_X_LPARAM(lParam)/ui->frameScale,GET_Y_LPARAM(lParam)/ui->frameScale);
                 if(release.id==HitId::PanelAction&&release.param==ui->pressedParam)HandleClickAction(*ui,release,0.f);
@@ -37784,12 +38229,12 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             ui->dragShelfIdx = -1;
             ui->shelfDragInitiated = false;
             if (GetCapture() == hwnd) ReleaseCapture();
-            if(!ui->mouseInside && !ui->pinned && ui->mode==IslandVisualMode::Expanded)
+            if(!ui->mouseInside && !ui->pinned && ui->mode==JunkiNotchVisualMode::Expanded)
                 SetTimer(tHwnd,kTimerCollapseId,ui->LeaveDelay(GetSettingsCopy()),nullptr);
             if (hadPressed) {
                 if(ui->panelPage==2)StepAllAnimations(*ui,true);
                 ui->renderDirty = true;
-                RenderIsland(*ui, false);
+                RenderJunkiNotch(*ui, false);
             }
             return 0;
         }
@@ -37804,23 +38249,20 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             return 0;
 
         case WM_RBUTTONUP: {
-            if(ui->mode==IslandVisualMode::OsdToast) {
+            if(ui->mode==JunkiNotchVisualMode::OsdToast) {
                 ui->osdExpireMs=0;StepAllAnimations(*ui,true);return 0;
             }
             float dipX = GET_X_LPARAM(lParam) / ui->frameScale;
             float dipY = GET_Y_LPARAM(lParam) / ui->frameScale;
             HitRegion hr = HitTestDip(*ui, dipX, dipY);
-            if ((hr.id == HitId::ShelfCardBase || hr.id == HitId::ShelfCardRemoveBase || hr.id == HitId::ShelfPinBase) &&
+            if ((hr.id == HitId::ShelfCardBase || hr.id == HitId::ShelfCardRemoveBase) &&
                 hr.param >= 0 && hr.param < static_cast<int>(ui->shelf.size())) {
                 ModSettings cfg = GetSettingsCopy();
                 const UiStrings& L = GetStrings(cfg.resolvedLang);
                 HMENU hMenu = CreatePopupMenu();
                 if (hMenu) {
-                    bool isPinned = ui->shelf[hr.param].pinned;
                     AppendMenuW(hMenu, MF_STRING, 1, L.menuOpen);
                     AppendMenuW(hMenu, MF_STRING, 2, L.menuOpenFolder);
-                    AppendMenuW(hMenu, MF_STRING, 3, L.menuCopyPath);
-                    AppendMenuW(hMenu, MF_STRING, 5, isPinned ? L.unpinLabel : L.pinLabel);
                     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
                     AppendMenuW(hMenu, MF_STRING, 4, L.menuRemove);
                     POINT scrPt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -37832,27 +38274,11 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                             EnqueueShelfWork(1, ui->shelf[hr.param].path);
                         } else if (cmd == 2) {
                             EnqueueShelfWork(2, ui->shelf[hr.param].path);
-                        } else if (cmd == 3) {
-                            std::wstring batch;
-                            if (ui->shelf[hr.param].selected) {
-                                for (const auto& s : ui->shelf) {
-                                    if (!s.selected || s.path.empty()) continue;
-                                    if (!batch.empty()) batch += L"\r\n";
-                                    batch += s.path;
-                                }
-                            }
-                            if (batch.empty()) batch = ui->shelf[hr.param].path;
-                            CopySelection(hwnd, batch);
                         } else if (cmd == 4) {
                             if (ui->shelfUndoStack.size() >= 10) ui->shelfUndoStack.erase(ui->shelfUndoStack.begin());
                             ui->shelfUndoStack.push_back({ui->shelf[hr.param].path});
                             ui->shelf.erase(ui->shelf.begin() + hr.param);
                             PersistCurrentShelf(*ui, cfg);
-                            ui->renderDirty = true;
-                            StepAllAnimations(*ui, true);
-                        } else if (cmd == 5) {
-                            ui->shelf[hr.param].pinned = !ui->shelf[hr.param].pinned;
-                            SaveShelfMetaV36(ui->shelf);
                             ui->renderDirty = true;
                             StepAllAnimations(*ui, true);
                         }
@@ -37894,7 +38320,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 }
                 return 0;
             }
-            CycleIslandTheme(*ui, true);
+            CycleJunkiNotchTheme(*ui, true);
             StepAllAnimations(*ui, true);
             return 0;
         }
@@ -37913,8 +38339,8 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 const float dipY = cpt.y / std::max(0.1f, ui->frameScale);
                 const HitRegion hrWheel = HitTestDip(*ui, dipX, dipY);
                 // A transition suppresses action targets, not wheel navigation on the visible shell.
-                const bool overIsland = PtInInteractiveShapeDip(*ui,dipX,dipY);
-                if(!overIsland){ui->dockWheelDelta=0;return 0;}
+                const bool overJunkiNotch = PtInInteractiveShapeDip(*ui,dipX,dipY);
+                if(!overJunkiNotch){ui->dockWheelDelta=0;return 0;}
                 const bool blocked=modHeld||GetCapture()!=nullptr||GET_KEYSTATE_WPARAM(wParam)!=0||
                     ((GetKeyState(VK_MENU)|GetKeyState(VK_CONTROL)|GetKeyState(VK_SHIFT)|
                       GetKeyState(VK_LWIN)|GetKeyState(VK_RWIN))&0x8000);
@@ -37923,7 +38349,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 if (ConsumeMediaLyricsWheel(*ui, hrWheel.id, delta)) {
                     if (ui->plainLyricScroll != previousLyricScroll) {
                         ui->renderDirty = true;
-                        RenderIsland(*ui, false);
+                        RenderJunkiNotch(*ui, false);
                     }
                     return 0;
                 }
@@ -37931,7 +38357,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 const bool listOverride = (ncfg.navQuickMod == 1)
                     ? ((GetKeyState(VK_CONTROL) & 0x8000) != 0)
                     : shiftHeld;
-                if (ncfg.navEnabled && ncfg.navQuickSwitcher && modHeld && overIsland) {
+                if (ncfg.navEnabled && ncfg.navQuickSwitcher && modHeld && overJunkiNotch) {
                     int qdir = (delta > 0) ? -1 : 1;
                     if (ncfg.navReverseScroll) qdir = -qdir;
                     FlowQuickMove(*ui, ncfg, qdir);
@@ -37959,15 +38385,15 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     SetEvent(g_hwCmdEvent);
                     return 0;
                 }
-                const bool contentOwns = (ui->mode == IslandVisualMode::Expanded && !listOverride && !headerZone &&
+                const bool contentOwns = (ui->mode == JunkiNotchVisualMode::Expanded && !listOverride && !headerZone &&
                                            FlowContentOwnsWheel(*ui, ui->expandedActivity));
                 bool flowNavHandled = false;
                 bool flowListScroll = true;
                 if (contentOwns) {
                     flowNavHandled = true;
-                } else if (ncfg.navEnabled && overIsland &&
-                           ((ui->mode == IslandVisualMode::Compact && ncfg.navCompactScroll) ||
-                            (ui->mode == IslandVisualMode::Expanded && ncfg.navExpandedScroll))) {
+                } else if (ncfg.navEnabled && overJunkiNotch &&
+                           ((ui->mode == JunkiNotchVisualMode::Compact && ncfg.navCompactScroll) ||
+                            (ui->mode == JunkiNotchVisualMode::Expanded && ncfg.navExpandedScroll))) {
                     FlowAcceptWheel(*ui, ncfg, delta);
                     flowNavHandled = true;
                     flowListScroll = false;
@@ -37977,7 +38403,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 if(contentOwns&&ui->expandedActivity==ActivityId::Assistant){
                     ui->ws.assistantScroll=std::clamp(ui->ws.assistantScroll-36.f*delta/WHEEL_DELTA,0.f,ui->ws.assistantScrollLimit);
                     ui->renderDirty=true;
-                    RenderIsland(*ui,false);
+                    RenderJunkiNotch(*ui,false);
                     return 0;
                 }
                 if(contentOwns && (ui->expandedActivity==ActivityId::Notes || ui->expandedActivity==ActivityId::TextLab)) {
@@ -37986,47 +38412,47 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     } else {
                         ui->ws.scroll=ClampVal(ui->ws.scroll+stepDir,0,ui->ws.maxScroll);
                     }
-                    ui->renderDirty=true; RenderIsland(*ui,false); return 0;
+                    ui->renderDirty=true; RenderJunkiNotch(*ui,false); return 0;
                 }
-                if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::FileShelf) {
+                if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::FileShelf) {
                     int maxS = std::max(0, static_cast<int>(ui->shelf.size()) - 5);
                     ui->shelfScroll = ClampVal(ui->shelfScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Clipboard) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Clipboard) {
                     ui->clipScroll = std::max(0, ui->clipScroll + stepDir);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Audio) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Audio) {
                     ui->audioScroll = std::max(0, ui->audioScroll + stepDir);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Calendar) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Calendar) {
                     ui->calScroll = std::max(0, ui->calScroll + stepDir);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Downloads) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Downloads) {
                     ui->dlScroll = std::max(0, ui->dlScroll + stepDir);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Timer && ui->timeSubTab == 3) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Timer && ui->timeSubTab == 3) {
                     int maxS = std::max(0, static_cast<int>(ui->worldClocks.size()) - 4);
                     ui->worldClockScroll = ClampVal(ui->worldClockScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Launcher) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Launcher) {
                     ModSettings wcfg = GetSettingsCopy();
                     LauncherViewMode wvm = ui->hasLauncherViewOverride ? ui->launcherView : wcfg.launcherDefaultView;
                     int maxS = std::max(0, static_cast<int>(ui->launcherItems.size()) - (wvm == LauncherViewMode::Grid ? 8 : 4));
                     ui->launcherScroll = ClampVal(ui->launcherScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::WindowSwitcher) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::WindowSwitcher) {
                     int maxS = std::max(0, static_cast<int>(ui->openWindows.size()) - 4);
                     ui->winScroll = ClampVal(ui->winScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Bluetooth) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Bluetooth) {
                     int maxS = 0;
                     {
                         std::lock_guard<std::mutex> lock(g_hwMutex);
@@ -38034,17 +38460,17 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     }
                     ui->btScroll = ClampVal(ui->btScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::History) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::History) {
                     int maxS = std::max(0, static_cast<int>(ui->history.size()) - 4);
                     ui->histScroll = ClampVal(ui->histScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
-                } else if (flowListScroll && ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Profiles) {
+                    RenderJunkiNotch(*ui, false);
+                } else if (flowListScroll && ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Profiles) {
                     int maxS = std::max(0, static_cast<int>(ui->profiles.size()) - 4);
                     ui->profileScroll = ClampVal(ui->profileScroll + stepDir, 0, maxS);
                     ui->renderDirty = true;
-                    RenderIsland(*ui, false);
+                    RenderJunkiNotch(*ui, false);
                 }
                 (void)flowNavHandled;
             }
@@ -38081,10 +38507,10 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             };
             switch (hkId) {
                 case 101: // Toggle expand/collapse
-                    if (ui->mode == IslandVisualMode::Expanded) {
+                    if (ui->mode == JunkiNotchVisualMode::Expanded) {
                         ui->pinned = false;
                         ui->cameraUserStarted = false;
-                        ui->mode = IslandVisualMode::Compact;
+                        ui->mode = JunkiNotchVisualMode::Compact;
                         LeaveKeyboardMode(*ui, true);
                     } else {
                         ActivityId dest = (ui->compactPrimary != ActivityId::None && ui->compactPrimary != ActivityId::Microphone)
@@ -38105,7 +38531,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     break;
                 case 108: StartScreenshotWorkflow(*ui); break;
                 case 109:
-                    if (ui->mode == IslandVisualMode::Expanded) ui->pinned = !ui->pinned;
+                    if (ui->mode == JunkiNotchVisualMode::Expanded) ui->pinned = !ui->pinned;
                     else enterExpandedKbd(ActivityId::ControlCenter, true);
                     break;
                 case 110: if (cfg.enableLauncher) enterExpandedKbd(ActivityId::Launcher, false); break;
@@ -38142,10 +38568,10 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     break;
                 case 114:
                     if (cfg.companionEnabled) {
-                        if (ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Companion) {
+                        if (ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Companion) {
                             ui->pinned = false;
                             ui->cameraUserStarted = false;
-                            ui->mode = IslandVisualMode::Compact;
+                            ui->mode = JunkiNotchVisualMode::Compact;
                             LeaveKeyboardMode(*ui, true);
                         } else {
                             enterExpandedKbd(ActivityId::Companion, false);
@@ -38177,7 +38603,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 ui->screenshotHiding = false;
                 ui->lockConfirmPending = false;
                 ui->pinned = false;
-                ui->mode = IslandVisualMode::Compact;
+                ui->mode = JunkiNotchVisualMode::Compact;
                 ui->renderDirty = true;
                 StepAllAnimations(*ui, true);
             } else if (wParam == WTS_SESSION_UNLOCK) {
@@ -38214,7 +38640,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             ModSettings cfg = ResolveEffectiveSettings(*ui, baseCfg);
             if(!cfg.showPreview||!cfg.islandAlerts||IsReducedMotionActive(cfg))ui->noticeSwap.clear();
             ProtectPreview(ui->activeOsd,cfg);
-            if(!cfg.islandAlerts&&IslandNotice(ui->activeOsd.kind))ui->osdExpireMs=0;
+            if(!cfg.islandAlerts&&JunkiNotchNotice(ui->activeOsd.kind))ui->osdExpireMs=0;
             if (!cfg.enableHistory) {
                 if (!ui->history.empty()) { ui->history.clear(); ui->renderDirty = true; }
                 if (cfg.historyPersistLocal) SaveHistoryPersistence(ui->history, cfg);
@@ -38250,7 +38676,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
         case WM_THEMECHANGED: {
             ui->systemPrefsDirty = true;
             InvalidateMaterialCaches(*ui, true);
-            RenderIsland(*ui, true);
+            RenderJunkiNotch(*ui, true);
             return 0;
         }
 
@@ -38306,14 +38732,14 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
         case WM_APP_OSD_EVENT: {
             ModSettings cfg = ResolveEffectiveSettings(*ui, GetSettingsCopy());
             OsdEvent ev;
-            auto current=ui->mode==IslandVisualMode::OsdToast?&ui->activeOsd:nullptr;
+            auto current=ui->mode==JunkiNotchVisualMode::OsdToast?&ui->activeOsd:nullptr;
             if (!g_osdManager.PopNext(ev,current)) return 0;
             if(ui->workstationLocked || ui->screenshotHiding) return 0;
             ProtectPreview(ev,cfg);
             if(ev.kind==OsdKind::UtilityReminder&&ev.intVal==146){
                 auto safe=ev;safe.text=L"Windows";safe.subtext.clear();RecordActivityHistory(*ui,safe,cfg);
             }else RecordActivityHistory(*ui, ev, cfg);
-            if(!cfg.islandAlerts&&IslandNotice(ev.kind))return 0;
+            if(!cfg.islandAlerts&&JunkiNotchNotice(ev.kind))return 0;
             if((ev.kind==OsdKind::NoteSaved || ev.kind==OsdKind::ShelfAdded) && !ui->ws.target &&
                ResolveCompanionActionMode(*ui,cfg,false)==CompanionActionMode::Idle) {
                 TriggerEyeEvent(*ui,EyeExpression::Curious,2,850);
@@ -38340,17 +38766,17 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             }
 
             // Never interrupt active drag/drop, active camera preview, pinned views, or expanded user work
-            if (ui->mode == IslandVisualMode::DropTarget || ui->activeDragId != HitId::None ||
-                ui->pinned || (ui->mode == IslandVisualMode::Expanded && ui->expandedActivity == ActivityId::Webcam && ui->cameraUserStarted) ||
+            if (ui->mode == JunkiNotchVisualMode::DropTarget || ui->activeDragId != HitId::None ||
+                ui->pinned || (ui->mode == JunkiNotchVisualMode::Expanded && ui->expandedActivity == ActivityId::Webcam && ui->cameraUserStarted) ||
                 ui->workstationLocked || ui->hiddenByFullscreen || ui->screenshotHiding) {
                 return 0;
             }
-            if (ui->mode == IslandVisualMode::Expanded && ev.priority < 3 && !ev.localAlert()) {
+            if (ui->mode == JunkiNotchVisualMode::Expanded && ev.priority < 3 && !ev.localAlert()) {
                 return 0;
             }
 
             if (ui->ws.target || ui->inlineSearchActive || ui->profileRenaming) return 0;
-            if (ui->mode != IslandVisualMode::OsdToast) {
+            if (ui->mode != JunkiNotchVisualMode::OsdToast) {
                 ui->preOsdMode = ui->mode;
                 ui->preOsdActivity = ui->expandedActivity;
                 ui->flow.transitioning = false;
@@ -38359,7 +38785,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             ULONGLONG dur = static_cast<ULONGLONG>(ev.durationMs > 0 ? ev.durationMs : cfg.osdDurationMs);
             auto& swap=ui->noticeSwap;
             const auto received=GetTickCount64();
-            if(ev.appAlert()&&ui->mode==IslandVisualMode::OsdToast&&ui->activeOsd.appAlert()&&
+            if(ev.appAlert()&&ui->mode==JunkiNotchVisualMode::OsdToast&&ui->activeOsd.appAlert()&&
                cfg.showPreview&&!IsReducedMotionActive(cfg)&&ui->spH.x>=55.f&&
                ui->activeOsd.appLogo&&ui->noticeBitmap&&ui->noticePixels.lock()==ui->activeOsd.appLogo){
                 // A burst can overtake a transition. Keep the dominant outgoing image.
@@ -38371,7 +38797,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             ui->activeOsd = ev;
             ui->osdStartMs=received;ui->osdExpireMs = ui->osdStartMs + dur;
             ui->spOsdVal.t = ClampVal(ev.value, 0.0f, 1.0f);
-            ui->mode = IslandVisualMode::OsdToast;
+            ui->mode = JunkiNotchVisualMode::OsdToast;
             if (cfg.companionEnabled && cfg.eyesEnabled && cfg.companionPreset != CompanionPreset::Minimal) {
                 EyeExpression osdExpr = (ev.kind == OsdKind::BatteryWarning) ? EyeExpression::Concerned
                     : (ev.kind == OsdKind::TimerDone) ? EyeExpression::Celebration
@@ -38402,6 +38828,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     for (auto& s : ui->shelf) {
                         if (_wcsicmp(s.path.c_str(), item.path.c_str()) == 0) {
                             s.missing = item.missing;
+                            s.sizeLabel=item.sizeLabel;
                             s.kind = static_cast<ShelfItemKind>(ClampVal(item.kind, 0, 2));
                             if (!item.missing && item.w > 0 && item.h > 0 &&
                                 item.bgra.size() >= static_cast<size_t>(item.w) * item.h * 4) {
@@ -38589,10 +39016,22 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
         case WM_APP_DROP_HOVER_STATE:
             ui->dragHovering = (wParam != 0);
             if (ui->dragHovering) {
-                ui->mode = IslandVisualMode::DropTarget;
-                TriggerEyeEvent(*ui, EyeExpression::Curious, 4, 1200);
-            } else if (ui->mode == IslandVisualMode::DropTarget) {
-                ui->mode = ui->mouseInside ? IslandVisualMode::Expanded : IslandVisualMode::Compact;
+                if(ui->mode!=JunkiNotchVisualMode::DropTarget){
+                    ui->shelfWasExpanded=ui->mode==JunkiNotchVisualMode::Expanded;
+                    ui->shelfEnterMs=GetTickCount64();
+                    ui->TrackShelfLight(200,94,0,true);
+                    ui->shelfOriginW=ui->spW.x;
+                    ui->shelfOriginH=ui->spH.x;
+                    ui->shelfArrivalUntil=0;
+                    KillTimer(hwnd,kTimerHoverExpandId);
+                    KillTimer(hwnd,kTimerCollapseId);
+                    ui->mode=JunkiNotchVisualMode::DropTarget;
+                    TriggerEyeEvent(*ui, EyeExpression::Curious, 4, 1200);
+                }
+            } else if (ui->mode == JunkiNotchVisualMode::DropTarget) {
+                ui->mode=ui->shelfWasExpanded?JunkiNotchVisualMode::Expanded:JunkiNotchVisualMode::Compact;
+                if(ui->shelfWasExpanded&&!ui->pinned)
+                    SetTimer(hwnd,kTimerCollapseId,ui->LeaveDelay(GetSettingsCopy()),nullptr);
             }
             ui->renderDirty = true;
             StepAllAnimations(*ui, true);
@@ -38605,6 +39044,10 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                 std::lock_guard<std::mutex> lock(g_dropQueueMutex);
                 incoming.swap(g_pendingDropPaths);
             }
+            if(incoming.empty())return 0;
+            ui->dragHovering=false;
+            const auto received=GetTickCount64();
+            const bool animate=!IsReducedMotionActive(cfg);
             auto previousCount=ui->shelf.size();
             for (const auto& p : incoming) {
                 bool dup = false;
@@ -38619,18 +39062,27 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
                     entry.path = p;
                     entry.name = ExtractFileName(p);
                     entry.thumbRetryCount = 1;
+                    if(animate)entry.arrivedAt=received+35*std::min<size_t>(2,ui->shelf.size()-previousCount);
                     ui->shelf.push_back(std::move(entry));
                     EnqueueShelfWork(0, p);
                 }
             }
             if(ui->shelf.size()>previousCount) {
-                OsdEvent added;added.kind=OsdKind::ShelfAdded;PostOsdEvent(added);
-                ui->ws.successUntil=GetTickCount64()+1500;
+                POINT pt{LONG(wParam),LONG(lParam)};
+                const float scale=std::max(.1f,ui->frameScale);
+                ScreenToClient(ActiveInputHwnd(*ui),&pt);
+                ui->shelfRipple={ClampVal(pt.x/scale-ui->lastGeom.cx+207.f,12.f,384.f),
+                    162.f};
+                ui->shelfOffset=std::max(0,int(ui->shelf.size())-5);
+                ui->shelfClearUntilMs=0;
+                ui->EndShelfSelection();
+                ui->shelfArrivalUntil=animate?received+610:0;
+                PersistCurrentShelf(*ui,cfg);
+                TriggerEyeEvent(*ui,EyeExpression::Happy,4,1800);
             }
-            PersistCurrentShelf(*ui, cfg);
-            TriggerEyeEvent(*ui, EyeExpression::Happy, 4, 1800);
-            ExpandToActivity(*ui, ActivityId::FileShelf, false);
-            SetTimer(hwnd, kTimerCollapseId, 2600, nullptr);
+            ui->pageLayers.reset();
+            ExpandToActivity(*ui,ActivityId::FileShelf,false,false);
+            if(!ui->pinned)SetTimer(hwnd,kTimerCollapseId,2600,nullptr);
             StepAllAnimations(*ui, true);
             return 0;
         }
@@ -38651,7 +39103,7 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
             DestroyWindowCaptureProvider(*ui);
             EnsureRenderSurface(*ui, cfg);
             RepositionOverlayWindow(*ui, cfg);
-            RenderIsland(*ui, true);
+            RenderJunkiNotch(*ui, true);
             return 0;
         }
 
@@ -38693,15 +39145,15 @@ static LRESULT CALLBACK IslandWndProcImpl(HWND hwnd, UINT msg, WPARAM wParam, LP
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-static LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+static LRESULT CALLBACK JunkiNotchWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     try {
-        return IslandWndProcImpl(hwnd, msg, wParam, lParam);
+        return JunkiNotchWndProcImpl(hwnd, msg, wParam, lParam);
     } catch (...) {
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 }
 
-static LRESULT CALLBACK IslandInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+static LRESULT CALLBACK JunkiNotchInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     try {
         if (msg == WM_NCCREATE) {
             auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
@@ -38710,7 +39162,7 @@ static LRESULT CALLBACK IslandInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, L
             }
             return TRUE;
         }
-        auto* ui = reinterpret_cast<IslandUiController*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        auto* ui = reinterpret_cast<JunkiNotchUiController*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         if (!ui) return DefWindowProcW(hwnd, msg, wParam, lParam);
         switch (msg) {
             case WM_ERASEBKGND:
@@ -38754,7 +39206,7 @@ static LRESULT CALLBACK IslandInputWndProc(HWND hwnd, UINT msg, WPARAM wParam, L
             case WM_IME_STARTCOMPOSITION:
             case WM_IME_COMPOSITION:
             case WM_IME_ENDCOMPOSITION:
-                return IslandWndProcImpl(hwnd, msg, wParam, lParam);
+                return JunkiNotchWndProcImpl(hwnd, msg, wParam, lParam);
             default:
                 break;
         }
@@ -38780,7 +39232,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
         // OleInitialize required for RegisterDragDrop & DoDragDrop
         HRESULT oleHr = OleInitialize(nullptr);
 
-        auto ui = std::make_unique<IslandUiController>();
+        auto ui = std::make_unique<JunkiNotchUiController>();
         ui->runtimeState = rt;
         QueryPerformanceFrequency(&ui->qpcFreq);
         QueryPerformanceCounter(&ui->perfCounters.uiStartQpc);
@@ -38845,6 +39297,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
             ui->timeSubTab = ts.pomodoroMode ? 1 : 0;
             ui->timerPhase = ts.phase;
             ui->timerCompletedCycles = ts.completedCycles;
+            ui->timerSelectedRound = ts.selectedRound;
             ui->timerPresetSec = ts.presetSec;
             ui->timerRemainingSec = ts.remainingSec;
             ui->timerRemainingMs = ts.remainingMs;
@@ -38865,7 +39318,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
     if (!GetClassInfoExW(hInst, kOverlayClassName, &existingWc)) {
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
-        wc.lpfnWndProc = IslandWndProc;
+        wc.lpfnWndProc = JunkiNotchWndProc;
         wc.hInstance = hInst;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.lpszClassName = kOverlayClassName;
@@ -38876,7 +39329,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
     if (!GetClassInfoExW(hInst, kInputClassName, &existingInputWc)) {
         WNDCLASSEXW wcIn{};
         wcIn.cbSize = sizeof(wcIn);
-        wcIn.lpfnWndProc = IslandInputWndProc;
+        wcIn.lpfnWndProc = JunkiNotchInputWndProc;
         wcIn.hInstance = hInst;
         wcIn.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wcIn.lpszClassName = kInputClassName;
