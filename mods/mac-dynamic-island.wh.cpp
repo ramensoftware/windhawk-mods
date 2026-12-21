@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              mac-dynamic-island
-// @name            MacBook Dynamic Island
+// @name            JunkiNotch
 // @description     MacBook-style Dynamic Island for Windows 11 with spring animations, Now Playing media controls, Live Lyrics, Companion, Workspace, Weather, Notes, Widgets, and Native Live Backdrop.
 // @version         1.0.0
 // @author          JunkiCraft
@@ -13,7 +13,7 @@
 
 // ==WindhawkModReadme==
 /*
-# MacBook Dynamic Island
+# JunkiNotch
 
 A floating status panel for Windows 11 x64 with media controls, synced lyrics, a Pomodoro timer, reminders, and widgets.
 
