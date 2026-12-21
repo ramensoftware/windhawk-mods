@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.5
+// @version         0.7.6
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -5622,6 +5622,9 @@ void UiPass() {
     // in it (see FindArt).
     if (spec && !g_specVis.get()) {
         if (!g_specVisHost.get()) {
+            // A wait for the art's box went away with the presenter it was
+            // on, handler and all: the next presenter gets a wait of its own.
+            g_specVisWaiting = false;
             if (auto nb = g_specBar.get()) {
                 if (auto host = NowPlayingHost(nb)) {
                     g_specVisHost = winrt::make_weak(host);
