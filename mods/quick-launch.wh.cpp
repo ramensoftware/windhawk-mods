@@ -168,8 +168,9 @@ taskbar. Here, they are for looks only.
   it would run past them, such as with large icons, item names or many items
   on a small screen, it is hidden until there is room again. A negative **End
   spacing** shortens it instead: its last items go to the chevron.
-- While the mod runs, the Quick Launch directory itself cannot be renamed,
-  moved or deleted; its content can.
+- Renamed or moved in File Explorer, the Quick Launch directory stays the one
+  Windows uses, and the bar follows it. Without it, such as once deleted, the
+  bar is hidden until it is back.
 */
 // ==/WindhawkModReadme==
 
@@ -382,6 +383,7 @@ taskbar. Here, they are for looks only.
 #include <mutex>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -410,6 +412,9 @@ constexpr double kChevronTextMargin = 2;  // around a custom chevron
 
 constexpr int kRetryCount = 40;
 constexpr DWORD kRetryDelayMs = 1500;
+// Without the parent of the Quick Launch directory to watch, how often to look
+// for the directory.
+constexpr DWORD kDirectoryPollMs = 5000;
 
 static HANDLE g_stopEvent;
 static HANDLE g_reloadEvent;
@@ -2753,37 +2758,139 @@ static bool Reload() {
     return done;
 }
 
+// The volume and file index of a directory, if it is there. The handle shares
+// everything, so that it never keeps the directory from being renamed, moved or
+// deleted.
+using DirectoryId = std::optional<std::tuple<DWORD, DWORD, DWORD>>;
+
+static DirectoryId GetDirectoryId(std::wstring const& path) {
+    HANDLE handle = CreateFileW(
+        path.c_str(), FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (handle == INVALID_HANDLE_VALUE)
+        return std::nullopt;
+    BY_HANDLE_FILE_INFORMATION info;
+    bool found = GetFileInformationByHandle(handle, &info) &&
+                 (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY);
+    CloseHandle(handle);
+    if (!found)
+        return std::nullopt;
+    return std::tuple{info.dwVolumeSerialNumber, info.nFileIndexHigh,
+                      info.nFileIndexLow};
+}
+
+// Watches the content of the Quick Launch directory, and its parent for the
+// directory itself being renamed, moved, deleted or created. A notification
+// follows the directory it was opened on, wherever it goes: the ID tells when
+// the path names another one, or none.
+struct DirectoryWatch {
+    HANDLE content = INVALID_HANDLE_VALUE;
+    HANDLE parent = INVALID_HANDLE_VALUE;
+    DirectoryId id;
+
+    void Open(std::wstring const& path) {
+        Close();
+        content = FindFirstChangeNotificationW(
+            path.c_str(), FALSE,
+            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME |
+                FILE_NOTIFY_CHANGE_LAST_WRITE);
+        id = GetDirectoryId(path);
+        std::wstring parentPath = path;
+        PathRemoveFileSpecW(parentPath.data());
+        parentPath.resize(wcslen(parentPath.c_str()));
+        parent = FindFirstChangeNotificationW(parentPath.c_str(), FALSE,
+                                              FILE_NOTIFY_CHANGE_DIR_NAME);
+    }
+
+    void Close() {
+        for (HANDLE* handle : {&content, &parent}) {
+            if (*handle != INVALID_HANDLE_VALUE)
+                FindCloseChangeNotification(*handle);
+            *handle = INVALID_HANDLE_VALUE;
+        }
+    }
+
+    ~DirectoryWatch() { Close(); }
+};
+
 static DWORD WINAPI WorkerThread(void*) {
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     auto directory = GetQuickLaunchPath();
-    // Keeps the directory from being renamed, moved or deleted while the mod
-    // runs: this handle does not share deletion, which a rename also needs.
-    // Only a handle with access to the data takes part in sharing, hence
-    // FILE_LIST_DIRECTORY. FindFirstChangeNotificationW shares deletion.
-    HANDLE directoryLock = CreateFileW(
-        directory.c_str(), FILE_LIST_DIRECTORY,
-        FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
-        FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-    HANDLE directoryChange = FindFirstChangeNotificationW(
-        directory.c_str(), FALSE,
-        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME |
-            FILE_NOTIFY_CHANGE_LAST_WRITE);
-    bool watching = directoryChange != INVALID_HANDLE_VALUE;
-    HANDLE events[] = {g_stopEvent, g_reloadEvent, directoryChange};
+    DirectoryWatch watch;
+    watch.Open(directory);
+    // Renamed or moved in File Explorer, the Quick Launch directory stays the
+    // known folder: Windows saves its new path here.
+    HKEY shellFolders = nullptr;
+    RegOpenKeyExW(HKEY_CURRENT_USER,
+                  L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\"
+                  L"User Shell Folders",
+                  0, KEY_NOTIFY, &shellFolders);
+    HANDLE shellFoldersChange = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    auto watchShellFolders = [&] {
+        return shellFolders && shellFoldersChange &&
+               RegNotifyChangeKeyValue(shellFolders, FALSE,
+                                       REG_NOTIFY_CHANGE_LAST_SET,
+                                       shellFoldersChange,
+                                       TRUE) == ERROR_SUCCESS;
+    };
+    bool watchingShellFolders = watchShellFolders();
     int attemptsLeft = 0;
     for (;;) {
-        DWORD result = WaitForMultipleObjects(
-            watching ? 3 : 2, events, FALSE,
-            attemptsLeft > 0 ? kRetryDelayMs : INFINITE);
-        if (result == WAIT_OBJECT_0 + 2) {
+        HANDLE events[5] = {g_stopEvent, g_reloadEvent};
+        DWORD count = 2;
+        DWORD shellFoldersIndex = MAXDWORD;
+        if (watchingShellFolders) {
+            shellFoldersIndex = count;
+            events[count++] = shellFoldersChange;
+        }
+        DWORD contentIndex = MAXDWORD;
+        DWORD parentIndex = MAXDWORD;
+        if (watch.content != INVALID_HANDLE_VALUE) {
+            contentIndex = count;
+            events[count++] = watch.content;
+        }
+        if (watch.parent != INVALID_HANDLE_VALUE) {
+            parentIndex = count;
+            events[count++] = watch.parent;
+        }
+        DWORD timeout = INFINITE;
+        if (attemptsLeft > 0)
+            timeout = kRetryDelayMs;
+        else if (parentIndex == MAXDWORD)
+            timeout = kDirectoryPollMs;
+        DWORD result = WaitForMultipleObjects(count, events, FALSE, timeout);
+        DWORD index = result - WAIT_OBJECT_0;
+        bool reload = false;
+        if (result == WAIT_TIMEOUT) {
+            reload = attemptsLeft > 0;
+        } else if (index == 1) {
+            reload = true;
+        } else if (index == shellFoldersIndex) {
+            watchingShellFolders = watchShellFolders();
+        } else if (index == contentIndex || index == parentIndex) {
             // Let a copy or a series of changes finish.
             if (WaitForSingleObject(g_stopEvent, 500) == WAIT_OBJECT_0)
                 break;
-            FindNextChangeNotification(directoryChange);
-        } else if (result != WAIT_OBJECT_0 + 1 && result != WAIT_TIMEOUT) {
+            FindNextChangeNotification(events[index]);
+            reload = index == contentIndex;
+        } else {
             break;
         }
-        if (result != WAIT_TIMEOUT)
+
+        // The directory itself renamed, moved, deleted or created, or the
+        // known folder moved: watch the directory its path names now. Without
+        // one, the bar is hidden.
+        bool fresh = result != WAIT_TIMEOUT;
+        auto path = GetQuickLaunchPath();
+        if (path != directory || GetDirectoryId(path) != watch.id) {
+            directory = path;
+            watch.Open(directory);
+            reload = fresh = true;
+        }
+        if (!reload)
+            continue;
+        if (fresh)
             attemptsLeft = kRetryCount;
 
         bool done = Reload();
@@ -2791,10 +2898,11 @@ static DWORD WINAPI WorkerThread(void*) {
         if (!done && !attemptsLeft)
             Wh_Log(L"Giving up, taskbar not ready");
     }
-    if (watching)
-        FindCloseChangeNotification(directoryChange);
-    if (directoryLock != INVALID_HANDLE_VALUE)
-        CloseHandle(directoryLock);
+    watch.Close();
+    if (shellFolders)
+        RegCloseKey(shellFolders);
+    if (shellFoldersChange)
+        CloseHandle(shellFoldersChange);
     if (SUCCEEDED(hr))
         CoUninitialize();
     return 0;
