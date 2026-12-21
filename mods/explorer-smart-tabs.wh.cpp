@@ -3,8 +3,8 @@
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
 // @version         1.0.0
-// @author          alifuatkekec-crypto
-// @github          https://github.com/alifuatkekec-crypto
+// @author          AFuatK
+// @github          https://github.com/AfuatK
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lshlwapi -luser32
