@@ -125,9 +125,6 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 - MaxLaunchesPerUri: 3
   $name: Anti-Loop Limit (per window, every 5 seconds)
   $description: "This setting is a safety measure: if the same window gets opened too many times within a few seconds, the mod stops reopening it. Do not set this to 0 — without this limit, a redirect loop can open windows endlessly and freeze Explorer."
-- ComActivationRedirect: false
-  $name: COM-activation Redirect (EXPERIMENTAL)
-  $description: "This setting intercepts Settings launches that happen through the COM interface rather than the normal shell. On Windows 11, this affects all app launches process-wide, so only enable it if you have a specific issue it fixes (such as tray icons opening Settings instead of Control Panel on certain builds). On Windows 10 this setting has no effect."
 - LegacyNameMappingFix: true
   $name: Fix Legacy Name Mapping
   $description: "This setting fixes a shell issue where certain classic Control Panel pages show up blank or silently redirect to the modern Settings app. Recommended on both Windows 10 and 11."
@@ -167,6 +164,8 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 // - shell32 symbols are resolved with a single HookSymbols call per process.
 // - rundll32.exe doesn't force-load shell32.
 // - COM vtable hooks are skipped on COM proxy thunks.
+// - The system tray option is off by default for new installs.
+// - Removed the experimental COM-activation option from the settings.
 // - Fixed linker errors (oleaut32, uuid).
 
 // ## Stability hardening (10.0.36)
@@ -660,6 +659,8 @@ static void LoadSettings() {
         const int configuredMaxLaunches = Wh_GetIntSetting(L"MaxLaunchesPerUri");
         const int maxLaunchesPerUri = (configuredMaxLaunches >= 0 && configuredMaxLaunches <= 20)
             ? configuredMaxLaunches : 3;
+        // Not listed in the settings anymore; a value saved by an earlier
+        // version is still honored, and a missing one reads as off.
         const bool comActivationRedirect = Wh_GetIntSetting(L"ComActivationRedirect") != 0;
         const bool legacyNameMappingFix = Wh_GetIntSetting(L"LegacyNameMappingFix") != 0;
         const bool redirectDisplayPages = Wh_GetIntSetting(L"RedirectDisplayPages") != 0;
