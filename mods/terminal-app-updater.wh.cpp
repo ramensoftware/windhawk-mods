@@ -52,6 +52,9 @@ clicked.
 - acceptAgreements: true
   $name: Auto-accept package agreements
   $description: Pass --accept-package-agreements to winget upgrade.
+- notifyNewUpdates: true
+  $name: Notify when new updates are found
+  $description: Show a Windows notification when new app updates are detected.
 - ignoredIds: ""
   $name: Ignored package IDs
   $description: Comma-separated list of winget package IDs to skip (e.g. Microsoft.Edge,Foo.Bar).
@@ -109,6 +112,7 @@ constexpr UINT IDM_TRAY_OPEN         = 1001;
 constexpr UINT IDM_TRAY_CHECK_NOW    = 1002;
 constexpr UINT IDM_TRAY_UPDATE_ALL   = 1003;
 constexpr UINT IDM_TRAY_UPDATE_ADMIN = 1004;
+constexpr UINT IDM_TRAY_CLEAR_IGNORED = 1005;
 
 constexpr UINT IDM_ROW_UPDATE        = 2001;
 constexpr UINT IDM_ROW_UPDATE_ADMIN  = 2002;
@@ -126,11 +130,12 @@ constexpr float kSelectBarHeight     = 36.0f;
 constexpr float kFooterHeight        = 62.0f;
 constexpr float kRowHeight           = 64.0f;
 constexpr float kListMaxHeight       = 384.0f;
-constexpr float kListEmptyHeight     = 160.0f;
+constexpr float kListEmptyHeight     = 196.0f;
 constexpr float kPaddingX            = 16.0f;
 constexpr float kScrollbarWidth      = 5.0f;
 constexpr UINT_PTR kTimerAnimScan    = 1;
 constexpr UINT_PTR kTimerTooltip     = 2;
+constexpr UINT_PTR kTimerTrayRetry   = 3;
 
 // ---------------------------------------------------------------------------
 // Data Types
@@ -152,6 +157,7 @@ struct Settings {
     bool keepTerminalOpen = true;
     bool includeUnknown = false;
     bool acceptAgreements = true;
+    bool notifyNewUpdates = true;
     std::set<std::wstring> ignoredIds;
 };
 
@@ -211,11 +217,13 @@ static HWND g_msgHwnd = nullptr;
 static HWND g_panelHwnd = nullptr;
 static HICON g_currentTrayIcon = nullptr;
 static bool g_trayIconAdded = false;
+static UINT g_wmTaskbarCreated = 0;
 
 static std::mutex g_stateMutex;
 static Settings g_settings;
 static std::vector<UpdateItem> g_updates;
 static std::set<std::wstring> g_sessionIgnored;
+static std::set<std::wstring> g_notifiedKeys;
 static std::wstring g_lastError;
 static bool g_isScanning = false;
 static bool g_hasScannedOnce = false;
@@ -318,6 +326,70 @@ static std::wstring ReadSettingString(PCWSTR name, PCWSTR fallback) {
     return out;
 }
 
+static std::wstring GetIgnoredFilePath() {
+    wchar_t localAppData[MAX_PATH]{};
+    if (GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH) == 0) return {};
+    std::wstring dir = std::wstring(localAppData) + L"\\WindhawkTerminalAppUpdater";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\ignored.txt";
+}
+
+static void LoadPersistentIgnored() {
+    std::wstring path = GetIgnoredFilePath();
+    if (path.empty()) return;
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return;
+
+    DWORD size = GetFileSize(hFile, nullptr);
+    std::string raw;
+    if (size > 0 && size < 1024 * 1024) {
+        raw.resize(size);
+        DWORD read = 0;
+        if (!ReadFile(hFile, raw.data(), size, &read, nullptr)) raw.clear();
+        else raw.resize(read);
+    }
+    CloseHandle(hFile);
+
+    std::wstring wide = Utf8ToWide(raw);
+    std::wstringstream ss(wide);
+    std::wstring line;
+    std::lock_guard<std::mutex> lock(g_stateMutex);
+    while (std::getline(ss, line)) {
+        line = ToLower(Trim(line));
+        if (!line.empty()) g_sessionIgnored.insert(line);
+    }
+}
+
+static void SavePersistentIgnoredLocked() {
+    std::wstring path = GetIgnoredFilePath();
+    if (path.empty()) return;
+
+    std::wstring content;
+    for (const auto& id : g_sessionIgnored) {
+        content += id + L"\r\n";
+    }
+    std::string bytes;
+    if (!content.empty()) {
+        int needed = WideCharToMultiByte(CP_UTF8, 0, content.data(), (int)content.size(),
+                                         nullptr, 0, nullptr, nullptr);
+        if (needed > 0) {
+            bytes.resize(needed);
+            WideCharToMultiByte(CP_UTF8, 0, content.data(), (int)content.size(),
+                                bytes.data(), needed, nullptr, nullptr);
+        }
+    }
+
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return;
+    if (!bytes.empty()) {
+        DWORD written = 0;
+        WriteFile(hFile, bytes.data(), (DWORD)bytes.size(), &written, nullptr);
+    }
+    CloseHandle(hFile);
+}
+
 static void LoadSettings() {
     Settings s;
     s.scanIntervalHours = std::clamp(Wh_GetIntSetting(L"scanIntervalHours"), 1, 168);
@@ -326,6 +398,7 @@ static void LoadSettings() {
     s.keepTerminalOpen = Wh_GetIntSetting(L"keepTerminalOpen") != 0;
     s.includeUnknown = Wh_GetIntSetting(L"includeUnknown") != 0;
     s.acceptAgreements = Wh_GetIntSetting(L"acceptAgreements") != 0;
+    s.notifyNewUpdates = Wh_GetIntSetting(L"notifyNewUpdates") != 0;
 
     PCWSTR ignored = Wh_GetStringSetting(L"ignoredIds");
     if (ignored) {
@@ -672,11 +745,25 @@ static void UpdateTrayIcon() {
     }
     wcsncpy_s(nid.szTip, tip.c_str(), _TRUNCATE);
 
+    bool addedNow = false;
     if (!g_trayIconAdded) {
-        Shell_NotifyIconW(NIM_ADD, &nid);
-        g_trayIconAdded = true;
+        addedNow = (Shell_NotifyIconW(NIM_ADD, &nid) != FALSE);
+        g_trayIconAdded = addedNow;
+        if (!addedNow) {
+            SetTimer(g_msgHwnd, kTimerTrayRetry, 2000, nullptr);
+        } else {
+            KillTimer(g_msgHwnd, kTimerTrayRetry);
+        }
     } else {
-        Shell_NotifyIconW(NIM_MODIFY, &nid);
+        if (!Shell_NotifyIconW(NIM_MODIFY, &nid)) {
+            // Taskbar may have restarted; try re-adding cleanly
+            g_trayIconAdded = false;
+            addedNow = (Shell_NotifyIconW(NIM_ADD, &nid) != FALSE);
+            g_trayIconAdded = addedNow;
+            if (!addedNow) {
+                SetTimer(g_msgHwnd, kTimerTrayRetry, 2000, nullptr);
+            }
+        }
     }
 
     if (newIcon) {
@@ -909,6 +996,9 @@ static bool RunWingetScan() {
 
     auto parsed = ParseWingetUpgradeOutput(output, s.ignoredIds, ignoredSession);
 
+    bool hasNewUpdates = false;
+    std::wstring newTitle;
+    std::wstring newBody;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         // Preserve checkboxes for items that are still listed
@@ -916,8 +1006,28 @@ static bool RunWingetScan() {
         for (const auto& item : g_updates) {
             if (item.selected) prevSelected.insert(ToLower(item.id));
         }
+        std::vector<std::wstring> newlyFound;
+        std::set<std::wstring> currentKeys;
         for (auto& item : parsed) {
+            std::wstring key = ToLower(item.id) + L"@" + item.available;
+            currentKeys.insert(key);
             item.selected = prevSelected.count(ToLower(item.id)) > 0;
+            if (s.notifyNewUpdates && g_notifiedKeys.count(key) == 0) {
+                newlyFound.push_back(item.name);
+            }
+        }
+        g_notifiedKeys = std::move(currentKeys);
+        if (!newlyFound.empty()) {
+            hasNewUpdates = true;
+            newTitle = (newlyFound.size() == 1)
+                           ? L"1 app update available"
+                           : (std::to_wstring(newlyFound.size()) + L" app updates available");
+            for (size_t i = 0; i < std::min<size_t>(newlyFound.size(), 3); i++) {
+                if (!newBody.empty()) newBody += L", ";
+                newBody += newlyFound[i];
+            }
+            if (newlyFound.size() > 3) newBody += L", ...";
+            newBody += L"\nClick the tray icon to review and install.";
         }
         g_updates = std::move(parsed);
         g_isScanning = false;
@@ -927,6 +1037,17 @@ static bool RunWingetScan() {
     }
 
     if (g_msgHwnd) PostMessageW(g_msgHwnd, WM_APP_SCAN_COMPLETE, 0, 0);
+    if (hasNewUpdates && g_msgHwnd && g_trayIconAdded) {
+        NOTIFYICONDATAW b{};
+        b.cbSize = sizeof(b);
+        b.hWnd = g_msgHwnd;
+        b.uID = TRAY_ICON_ID;
+        b.uFlags = NIF_INFO;
+        b.dwInfoFlags = NIIF_INFO;
+        wcsncpy_s(b.szInfoTitle, newTitle.c_str(), _TRUNCATE);
+        wcsncpy_s(b.szInfo, newBody.c_str(), _TRUNCATE);
+        Shell_NotifyIconW(NIM_MODIFY, &b);
+    }
     return true;
 }
 
@@ -1156,7 +1277,7 @@ static void LaunchTerminalUpdate(const std::vector<UpdateItem>& items, bool asAd
 
 static float ComputePanelHeightDip(size_t itemCount) {
     if (itemCount == 0) {
-        return kHeaderHeight + kListEmptyHeight + kFooterHeight;
+        return kHeaderHeight + kListEmptyHeight;
     }
     float listH = std::min((float)itemCount * kRowHeight, kListMaxHeight);
     return kHeaderHeight + kSelectBarHeight + listH + kFooterHeight;
@@ -1164,7 +1285,7 @@ static float ComputePanelHeightDip(size_t itemCount) {
 
 static D2D1_RECT_F GetListRect(float panelH, bool hasItems) {
     float top = hasItems ? (kHeaderHeight + kSelectBarHeight) : kHeaderHeight;
-    float bottom = panelH - kFooterHeight;
+    float bottom = hasItems ? (panelH - kFooterHeight) : panelH;
     return D2D1::RectF(0.0f, top, kPanelWidth, bottom);
 }
 
@@ -1193,8 +1314,8 @@ static D2D1_RECT_F GetUpdateAllBtnRect(float panelH) {
 static D2D1_RECT_F GetEmptyCheckBtnRect(float panelH) {
     auto listRc = GetListRect(panelH, false);
     float cx = kPanelWidth * 0.5f;
-    float cy = (listRc.top + listRc.bottom) * 0.5f + 42.0f;
-    return D2D1::RectF(cx - 60.0f, cy - 17.0f, cx + 60.0f, cy + 17.0f);
+    float btnTop = listRc.top + 132.0f;
+    return D2D1::RectF(cx - 60.0f, btnTop, cx + 60.0f, btnTop + 34.0f);
 }
 
 static D2D1_RECT_F GetRowRect(int index, float listTop) {
@@ -1552,10 +1673,12 @@ static void DrawPanel(HWND hwnd) {
     g_brush->SetColor(headerBand);
     g_rt->FillRectangle(D2D1::RectF(0.0f, 0.0f, kPanelWidth, kHeaderHeight), g_brush.Get());
 
-    // Footer band
+    // Footer band (only when updates are available)
     float footerTop = panelH - kFooterHeight;
-    g_brush->SetColor(headerBand);
-    g_rt->FillRectangle(D2D1::RectF(0.0f, footerTop, kPanelWidth, panelH), g_brush.Get());
+    if (hasItems) {
+        g_brush->SetColor(headerBand);
+        g_rt->FillRectangle(D2D1::RectF(0.0f, footerTop, kPanelWidth, panelH), g_brush.Get());
+    }
 
     // Subtle outer border
     D2D1_ROUNDED_RECT outer{D2D1::RectF(0.5f, 0.5f, kPanelWidth - 0.5f, panelH - 0.5f), 8.0f, 8.0f};
@@ -1654,10 +1777,11 @@ static void DrawPanel(HWND hwnd) {
     auto listRc = GetListRect(panelH, hasItems);
     if (!hasItems) {
         float cx = kPanelWidth * 0.5f;
-        float cy = (listRc.top + listRc.bottom) * 0.5f - (g_uiScanning ? 10.0f : 18.0f);
+        float top = listRc.top + (g_uiScanning ? 38.0f : 26.0f);
 
         // Soft circular status icon
-        D2D1_ELLIPSE circle{D2D1::Point2F(cx, cy - 18.0f), 22.0f, 22.0f};
+        float iconCy = top + 22.0f;
+        D2D1_ELLIPSE circle{D2D1::Point2F(cx, iconCy), 22.0f, 22.0f};
         D2D1_COLOR_F statusColor = g_uiScanning ? g_theme.accent
                                  : (!g_uiError.empty() ? g_theme.errorText
                                                        : D2D1::ColorF(0.18f, 0.72f, 0.42f, 1.0f));
@@ -1666,14 +1790,14 @@ static void DrawPanel(HWND hwnd) {
         g_brush->SetColor(statusColor);
         const wchar_t* glyph = g_uiScanning ? L"\uE895" : (!g_uiError.empty() ? L"\uE783" : L"\uE73E");
         g_rt->DrawTextW(glyph, 1, g_fmtIcon.Get(),
-                        D2D1::RectF(cx - 22.0f, cy - 40.0f, cx + 22.0f, cy + 4.0f), g_brush.Get());
+                        D2D1::RectF(cx - 22.0f, iconCy - 22.0f, cx + 22.0f, iconCy + 22.0f), g_brush.Get());
 
         std::wstring mainMsg = g_uiScanning ? L"Checking for updates\u2026"
                              : (!g_uiError.empty() ? L"Unable to check updates"
                                                    : L"Everything is up to date");
         g_brush->SetColor(g_theme.textPrimary);
         g_rt->DrawTextW(mainMsg.c_str(), (UINT32)mainMsg.size(), g_fmtButtonBold.Get(),
-                        D2D1::RectF(kPaddingX, cy + 12.0f, kPanelWidth - kPaddingX, cy + 36.0f),
+                        D2D1::RectF(kPaddingX, iconCy + 30.0f, kPanelWidth - kPaddingX, iconCy + 54.0f),
                         g_brush.Get());
 
         std::wstring subMsg = g_uiScanning ? L"Reading package list from winget"
@@ -1682,19 +1806,20 @@ static void DrawPanel(HWND hwnd) {
         g_fmtSubtitle->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
         g_brush->SetColor(g_theme.textSecondary);
         g_rt->DrawTextW(subMsg.c_str(), (UINT32)subMsg.size(), g_fmtSubtitle.Get(),
-                        D2D1::RectF(kPaddingX, cy + 34.0f, kPanelWidth - kPaddingX, cy + 54.0f),
+                        D2D1::RectF(kPaddingX, iconCy + 52.0f, kPanelWidth - kPaddingX, iconCy + 72.0f),
                         g_brush.Get());
         g_fmtSubtitle->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
 
         if (!g_uiScanning) {
             auto btnRc = GetEmptyCheckBtnRect(panelH);
             bool hov = (g_hover.type == HitZone::EmptyCheckBtn);
-            g_brush->SetColor(hov ? g_theme.btnHover : g_theme.btnBg);
+            g_brush->SetColor(WithAlpha(g_theme.accent, hov ? (g_theme.isDark ? 0.28f : 0.20f)
+                                                            : (g_theme.isDark ? 0.14f : 0.08f)));
             g_rt->FillRoundedRectangle(D2D1::RoundedRect(btnRc, 7.0f, 7.0f), g_brush.Get());
-            g_brush->SetColor(g_theme.btnBorder);
+            g_brush->SetColor(WithAlpha(g_theme.accent, hov ? 0.85f : 0.45f));
             g_rt->DrawRoundedRectangle(D2D1::RoundedRect(btnRc, 7.0f, 7.0f), g_brush.Get(), 1.0f);
-            g_brush->SetColor(g_theme.textPrimary);
-            g_rt->DrawTextW(L"Check Now", 9, g_fmtButton.Get(), btnRc, g_brush.Get());
+            g_brush->SetColor(g_theme.isDark ? Lighten(g_theme.accent, 0.22f) : g_theme.accent);
+            g_rt->DrawTextW(L"Check Now", 9, g_fmtButtonBold.Get(), btnRc, g_brush.Get());
         }
     } else {
         // Select-all bar
@@ -1809,39 +1934,41 @@ static void DrawPanel(HWND hwnd) {
         }
     }
 
-    // ---------------- Footer ----------------
-    g_brush->SetColor(g_theme.divider);
-    g_rt->DrawLine(D2D1::Point2F(0.0f, footerTop),
-                   D2D1::Point2F(kPanelWidth, footerTop), g_brush.Get(), 1.0f);
+    // ---------------- Footer (hidden when 0 updates) ----------------
+    if (hasItems) {
+        g_brush->SetColor(g_theme.divider);
+        g_rt->DrawLine(D2D1::Point2F(0.0f, footerTop),
+                       D2D1::Point2F(kPanelWidth, footerTop), g_brush.Get(), 1.0f);
 
-    // Update Selected button
-    {
-        auto rc = GetUpdateSelectedBtnRect(panelH);
-        bool enabled = selectedCount > 0;
-        bool hov = enabled && (g_hover.type == HitZone::UpdateSelectedBtn);
-        g_brush->SetColor(hov ? g_theme.btnHover : g_theme.btnBg);
-        g_rt->FillRoundedRectangle(D2D1::RoundedRect(rc, 7.0f, 7.0f), g_brush.Get());
-        g_brush->SetColor(enabled ? g_theme.btnBorder : g_theme.divider);
-        g_rt->DrawRoundedRectangle(D2D1::RoundedRect(rc, 7.0f, 7.0f), g_brush.Get(), 1.0f);
-        g_brush->SetColor(enabled ? g_theme.textPrimary : g_theme.disabledText);
-        std::wstring lbl = L"Update Selected (" + std::to_wstring(selectedCount) + L")";
-        g_rt->DrawTextW(lbl.c_str(), (UINT32)lbl.size(), g_fmtButton.Get(), rc, g_brush.Get());
-    }
-
-    // Update All primary accent button
-    {
-        auto rc = GetUpdateAllBtnRect(panelH);
-        bool enabled = !g_uiItems.empty();
-        bool hov = enabled && (g_hover.type == HitZone::UpdateAllBtn);
-        if (enabled) {
-            g_brush->SetColor(hov ? g_theme.accentHover : g_theme.accent);
-        } else {
-            g_brush->SetColor(g_theme.btnBg);
+        // Update Selected button
+        {
+            auto rc = GetUpdateSelectedBtnRect(panelH);
+            bool enabled = selectedCount > 0;
+            bool hov = enabled && (g_hover.type == HitZone::UpdateSelectedBtn);
+            g_brush->SetColor(hov ? g_theme.btnHover : g_theme.btnBg);
+            g_rt->FillRoundedRectangle(D2D1::RoundedRect(rc, 7.0f, 7.0f), g_brush.Get());
+            g_brush->SetColor(enabled ? g_theme.btnBorder : g_theme.divider);
+            g_rt->DrawRoundedRectangle(D2D1::RoundedRect(rc, 7.0f, 7.0f), g_brush.Get(), 1.0f);
+            g_brush->SetColor(enabled ? g_theme.textPrimary : g_theme.disabledText);
+            std::wstring lbl = L"Update Selected (" + std::to_wstring(selectedCount) + L")";
+            g_rt->DrawTextW(lbl.c_str(), (UINT32)lbl.size(), g_fmtButton.Get(), rc, g_brush.Get());
         }
-        g_rt->FillRoundedRectangle(D2D1::RoundedRect(rc, 7.0f, 7.0f), g_brush.Get());
-        g_brush->SetColor(enabled ? g_theme.accentText : g_theme.disabledText);
-        std::wstring lbl = L"Update All (" + std::to_wstring(g_uiItems.size()) + L")";
-        g_rt->DrawTextW(lbl.c_str(), (UINT32)lbl.size(), g_fmtButtonBold.Get(), rc, g_brush.Get());
+
+        // Update All primary accent button
+        {
+            auto rc = GetUpdateAllBtnRect(panelH);
+            bool enabled = !g_uiItems.empty();
+            bool hov = enabled && (g_hover.type == HitZone::UpdateAllBtn);
+            if (enabled) {
+                g_brush->SetColor(hov ? g_theme.accentHover : g_theme.accent);
+            } else {
+                g_brush->SetColor(g_theme.btnBg);
+            }
+            g_rt->FillRoundedRectangle(D2D1::RoundedRect(rc, 7.0f, 7.0f), g_brush.Get());
+            g_brush->SetColor(enabled ? g_theme.accentText : g_theme.disabledText);
+            std::wstring lbl = L"Update All (" + std::to_wstring(g_uiItems.size()) + L")";
+            g_rt->DrawTextW(lbl.c_str(), (UINT32)lbl.size(), g_fmtButtonBold.Get(), rc, g_brush.Get());
+        }
     }
 
     // Hover tooltip overlay (drawn last so it sits above everything)
@@ -1867,11 +1994,11 @@ static HitZone HitTestPanel(float x, float y) {
         hz.type = HitZone::AdminBtn;
         return hz;
     }
-    if (PtInD2DRect(x, y, GetUpdateSelectedBtnRect(panelH))) {
+    if (hasItems && PtInD2DRect(x, y, GetUpdateSelectedBtnRect(panelH))) {
         hz.type = HitZone::UpdateSelectedBtn;
         return hz;
     }
-    if (PtInD2DRect(x, y, GetUpdateAllBtnRect(panelH))) {
+    if (hasItems && PtInD2DRect(x, y, GetUpdateAllBtnRect(panelH))) {
         hz.type = HitZone::UpdateAllBtn;
         return hz;
     }
@@ -1950,11 +2077,12 @@ static void CopyTextToClipboard(HWND hwnd, const std::wstring& text) {
     CloseClipboard();
 }
 
-static void IgnoreItemForSession(const std::wstring& id) {
+static void IgnoreItemPersistently(const std::wstring& id) {
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         std::wstring low = ToLower(id);
         g_sessionIgnored.insert(low);
+        SavePersistentIgnoredLocked();
         g_updates.erase(std::remove_if(g_updates.begin(), g_updates.end(),
                                        [&](const UpdateItem& it) { return ToLower(it.id) == low; }),
                         g_updates.end());
@@ -1963,6 +2091,15 @@ static void IgnoreItemForSession(const std::wstring& id) {
     UpdateTrayIcon();
     ResizeAndPositionPanel();
     if (g_panelHwnd) InvalidateRect(g_panelHwnd, nullptr, FALSE);
+}
+
+static void ClearPersistentIgnored() {
+    {
+        std::lock_guard<std::mutex> lock(g_stateMutex);
+        g_sessionIgnored.clear();
+        SavePersistentIgnoredLocked();
+    }
+    if (g_scanNowEvent) SetEvent(g_scanNowEvent);
 }
 
 static void ShowPanel() {
@@ -2020,7 +2157,7 @@ static void ShowRowContextMenu(HWND hwnd, int index, POINT screenPt) {
     AppendMenuW(menu, MF_STRING, IDM_ROW_UPDATE_ADMIN, L"Update as Administrator");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, IDM_ROW_COPY_ID, L"Copy package ID");
-    AppendMenuW(menu, MF_STRING, IDM_ROW_IGNORE, L"Ignore for this session");
+    AppendMenuW(menu, MF_STRING, IDM_ROW_IGNORE, L"Ignore this app");
 
     g_contextMenuOpen = true;
     UINT cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screenPt.x, screenPt.y, 0, hwnd, nullptr);
@@ -2040,7 +2177,7 @@ static void ShowRowContextMenu(HWND hwnd, int index, POINT screenPt) {
             CopyTextToClipboard(hwnd, target.id);
             break;
         case IDM_ROW_IGNORE:
-            IgnoreItemForSession(target.id);
+            IgnoreItemPersistently(target.id);
             break;
     }
 }
@@ -2050,9 +2187,11 @@ static void ShowTrayContextMenu(HWND hwnd) {
     GetCursorPos(&pt);
 
     size_t count = 0;
+    size_t ignoredCount = 0;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         count = g_updates.size();
+        ignoredCount = g_sessionIgnored.size();
     }
 
     HMENU menu = CreatePopupMenu();
@@ -2063,6 +2202,11 @@ static void ShowTrayContextMenu(HWND hwnd) {
     std::wstring updAll = L"Update All (" + std::to_wstring(count) + L")";
     AppendMenuW(menu, MF_STRING | (count == 0 ? MF_GRAYED : 0), IDM_TRAY_UPDATE_ALL, updAll.c_str());
     AppendMenuW(menu, MF_STRING | (count == 0 ? MF_GRAYED : 0), IDM_TRAY_UPDATE_ADMIN, L"Update All as Admin");
+    if (ignoredCount > 0) {
+        AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        std::wstring restoreLbl = L"Restore ignored apps (" + std::to_wstring(ignoredCount) + L")";
+        AppendMenuW(menu, MF_STRING, IDM_TRAY_CLEAR_IGNORED, restoreLbl.c_str());
+    }
 
     SetForegroundWindow(hwnd);
     UINT cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
@@ -2074,6 +2218,9 @@ static void ShowTrayContextMenu(HWND hwnd) {
             break;
         case IDM_TRAY_CHECK_NOW:
             if (g_scanNowEvent) SetEvent(g_scanNowEvent);
+            break;
+        case IDM_TRAY_CLEAR_IGNORED:
+            ClearPersistentIgnored();
             break;
         case IDM_TRAY_UPDATE_ALL:
         case IDM_TRAY_UPDATE_ADMIN: {
@@ -2311,7 +2458,24 @@ static LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 }
 
 static LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (g_wmTaskbarCreated != 0 && msg == g_wmTaskbarCreated) {
+        // Explorer taskbar was created or restarted: re-add the tray icon
+        g_trayIconAdded = false;
+        UpdateTrayIcon();
+        return 0;
+    }
+
     switch (msg) {
+        case WM_TIMER:
+            if (wParam == kTimerTrayRetry) {
+                if (g_trayIconAdded) {
+                    KillTimer(hwnd, kTimerTrayRetry);
+                } else {
+                    UpdateTrayIcon();
+                }
+            }
+            return 0;
+
         case WM_APP_TRAY_CALLBACK:
             switch (LOWORD(lParam)) {
                 case WM_LBUTTONUP:
@@ -2319,6 +2483,9 @@ static LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                     break;
                 case WM_RBUTTONUP:
                     ShowTrayContextMenu(hwnd);
+                    break;
+                case NIN_BALLOONUSERCLICK:
+                    ShowPanel();
                     break;
             }
             return 0;
@@ -2339,6 +2506,7 @@ static LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
             return 0;
 
         case WM_APP_UNINIT_CLOSE:
+            KillTimer(hwnd, kTimerTrayRetry);
             RemoveTrayIcon();
             if (g_panelHwnd) {
                 DestroyWindow(g_panelHwnd);
@@ -2353,6 +2521,7 @@ static LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
             UpdateTrayIcon();
             if (g_panelHwnd && IsWindowVisible(g_panelHwnd)) {
                 g_theme = BuildTheme();
+    g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
                 BOOL dark = g_theme.isDark ? TRUE : FALSE;
                 DwmSetWindowAttribute(g_panelHwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
                 InvalidateRect(g_panelHwnd, nullptr, FALSE);
@@ -2371,6 +2540,7 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     g_theme = BuildTheme();
+    g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     WNDCLASSEXW msgCls{};
     msgCls.cbSize = sizeof(msgCls);
@@ -2452,6 +2622,7 @@ BOOL Wh_ModInit() {
     g_isOwner = true;
 
     LoadSettings();
+    LoadPersistentIgnored();
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_scanNowEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -2509,5 +2680,6 @@ void Wh_ModUninit() {
 void Wh_ModSettingsChanged() {
     if (!g_isOwner) return;
     LoadSettings();
+    LoadPersistentIgnored();
     if (g_scanNowEvent) SetEvent(g_scanNowEvent);
 }
