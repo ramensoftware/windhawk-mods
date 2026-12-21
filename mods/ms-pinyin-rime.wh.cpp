@@ -10,7 +10,7 @@
 // @homepage        https://github.com/Need-an-AwP/ms-pinyin-rime
 // @include         ctfmon.exe
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lshell32 -ladvapi32 -lole32 -lruntimeobject -lwindowsapp -luuid
+// @compilerOptions -luser32 -lshell32 -ladvapi32 -lole32 -lbcrypt -lruntimeobject -lwindowsapp -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -19,21 +19,37 @@
 
 在不替换 Windows 11 微软拼音原生外观与候选窗的前提下，将底层拼音引擎无缝替换为 **librime（默认雾凇词库 `rime-ice`）**。
 
+## 效果对比
+
+原生微软拼音（输入 `zehhsigejuicuo`）：
+
+![原生微软拼音候选效果](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin.png)
+
+替换 Rime & 雾凇词库引擎后（同一原生候选窗）：
+
+![替换 Rime 与雾凇词库后的候选效果](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin-rime.png)
+
 ## 核心特性
 - **双进程隔离 + 优雅降级（Fail-Open）**：
   - 仅在 `ctfmon.exe`（`InputService.dll`）中运行极薄前端壳子，负责按键截停、TSF3 预编辑/光标/上屏与原生候选窗渲染；
-  - `librime` 引擎、词库部署、Lua 与 OpenCC 全部运行在独立的 `windhawk.exe -tool-mod` 隔离进程中，通过本机 Named Pipe（`\\.\pipe\ms-pinyin-rime`）通信；
+  - `librime` 引擎、词库部署、Lua 与 OpenCC 全部运行在独立的 Windhawk Tool Mod 隔离进程中，通过仅限当前用户与当前会话访问的本机 Named Pipe（`\\.\pipe\ms-pinyin-rime-s<SessionId>`）通信；
   - 若后端正在部署、崩溃或响应超时（默认 `150ms`），自动静默降级回原生微软拼音，永不锁死键盘。
 - **零重复设置，100% 复用微软拼音原生状态**：
   - 中英文模式、中英标点（`Ctrl+.`）、全角/半角（`Shift+Space`）、简繁体、每页候选词数、翻页键（`-`/`=`、`,`/`.`、`[`/`]`）、以词定字键与密码框/安全模式保护全部实时跟随 Windows 原生微软拼音状态与设置。
 - **开箱即用 & 兼容自有 Rime 配置**：
-  - 首次启用时自动从官方上游源下载并部署运行时与词库到 Windhawk 分配的 Mod 专属目录（卸载 Mod 时自动清理，不污染 `Program Files` 与 `%APPDATA%`）。
-  - 老用户可直接在设置中将 `userDataDir` 指向自己的 Rime 配置目录（如 `%APPDATA%\Rime` 或自建 `rime-ice` 目录）无缝复用原有词库与用户词频。
+  - 首次启用时自动下载并部署锁定版本的运行时与词库到 Windhawk 分配的 Mod 专属目录（按用户 SID 隔离数据与日志，卸载 Mod 时自动清理）。
+  - 老用户可在设置中将 `userDataDir` 指向自有 Rime 目录（如 `%APPDATA%\Rime`）：编译产物（`staging_dir`）保留在 Mod 专属目录中，不会改写原目录的 `build\`；但 `librime` 仍会向 `userDataDir` 写入用户词典、`installation.yaml` 与 `user.yaml`，请勿与小狼毫（Weasel）同时运行。
+
+## 网络访问与安全说明
+- **启用 Mod 后会自动执行首次下载（无关闭开关）**，仅访问以下上游域名，所有首次下载文件均锁定固定版本并校验硬编码 SHA-256（`rime.dll` 在每次 `LoadLibraryW` 加载前也会再次校验 SHA-256）：
+  - `github.com`：下载 `rime/librime`（`1.18.0` 预编译原生可执行 `rime.dll`）与锁定 commit 的 `iDvel/rime-ice`（含 `librime` 运行的词库、配置及 Lua 脚本）。
+  - `raw.githubusercontent.com`：下载锁定 commit 的 `BYVoid/OpenCC` 简繁转换字典（`STPhrases.txt`、`STCharacters.txt`）。
+- **可选词库自动更新（默认关闭）**：仅当手动开启 `autoUpdateRimeIce` 且使用默认内置词库时，后端会在每次启动时请求 `api.github.com` 检查 `iDvel/rime-ice` 新提交，并仅增量更新词库与 YAML 配置，**不会覆盖已锁定的 `lua/` 脚本**。
 
 ## 使用方法
-1. 安装并启用本 Mod 后，等待首次自动下载与部署完成（会弹出系统通知提示，期间键盘正常使用原生微软拼音）。
+1. 安装并启用本 Mod 后，等待首次自动下载与部署完成（通常需数秒至数十秒，若系统通知可用会弹出提示；期间键盘正常使用原生微软拼音）。
 2. 在任务管理器中结束一次 **`CTF 加载程序`（`ctfmon.exe`）**（或注销重新登录）完成前端注入，切换到微软拼音中文模式即可直接体验。
-3. 修改 Rime 配置或词库后，在 Windhawk 中**禁用再启用本 Mod** 即可自动增量部署生效（若配置存在语法或加载错误，会弹出系统错误通知）。
+3. 修改 Rime 配置或词库后，在 Windhawk 中**禁用再启用本 Mod** 即可自动增量部署生效。
 
 ---
 
@@ -41,22 +57,35 @@
 
 Seamlessly replaces the underlying pinyin engine of Windows 11 Microsoft Pinyin with **librime** (using **rime-ice** by default) while keeping the native Windows 11 IME shell, candidate window, and system settings intact.
 
+## Comparison
+
+Native Microsoft Pinyin (typing `zehhsigejuicuo`):
+
+![Native Microsoft Pinyin candidates](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin.png)
+
+With Rime & rime-ice engine in the same native candidate window:
+
+![Rime and rime-ice candidates in native Windows 11 UI](https://raw.githubusercontent.com/Need-an-AwP/ms-pinyin-rime/main/docs/ms-pinyin-rime.png)
+
 ## Key Features
 - **Dual-Process Isolation & Fail-Open Safety**:
   - Injects only a thin frontend shell into `ctfmon.exe` (`InputService.dll`) to intercept keystrokes, drive TSF3 preedit/cursor/commit, and render candidates through the native candidate window.
-  - Runs `librime`, schema deployment, Lua scripts, and OpenCC inside an isolated `windhawk.exe -tool-mod` process communicating over a local Named Pipe (`\\.\pipe\ms-pinyin-rime`).
+  - Runs `librime`, schema deployment, Lua scripts, and OpenCC inside an isolated Windhawk tool-mod process communicating over a per-session, current-user-only local Named Pipe (`\\.\pipe\ms-pinyin-rime-s<SessionId>`).
   - Automatically falls back to native Microsoft Pinyin if the backend is deploying, crashes, or exceeds the timeout (default `150ms`) so the keyboard is never locked.
 - **100% Native Microsoft Pinyin Settings & State Reuse**:
   - Chinese/English mode, punctuation mode (`Ctrl+.`), full/half-width (`Shift+Space`), Simplified/Traditional mode, candidates per page, paging keys (`-`/`=`, `,`/`.`, `[`/`]`), character selection from phrase keys, and password/secure field protection all follow Windows native Microsoft Pinyin state in real time.
 - **Out-of-the-Box & Existing Rime Config Compatible**:
-  - On first enable, automatically downloads and deploys runtime & dictionary files from official upstream repositories into Windhawk's mod data directory (cleaned up on mod uninstall):
-    - `https://github.com/rime/librime` (`1.18.0` prebuilt `rime.dll`)
-    - `https://github.com/iDvel/rime-ice` (rime-ice dictionary & Lua scripts)
-    - `https://github.com/BYVoid/OpenCC` (`s2t` conversion dictionaries)
-  - Existing Rime users can point `userDataDir` to their own Rime directory (e.g. `%APPDATA%\Rime`) to reuse their schemas and user dictionaries directly.
+  - On first enable, automatically downloads and deploys pinned runtime and dictionary files into Windhawk's mod storage directory (with per-user SID isolation for data, build staging, and logs; cleaned up on mod uninstall).
+  - Existing Rime users can point `userDataDir` to their own Rime directory (e.g. `%APPDATA%\Rime`). Compiled artifacts (`staging_dir`) stay inside mod storage so the user's `build\` folder is untouched, though `librime` still writes user dictionaries, `installation.yaml`, and `user.yaml` to `userDataDir`. Do not run Weasel at the same time against the same folder.
+
+## Network Access & Verification Disclosure
+- **Automatic initial download on enable (no opt-out setting)**: downloads pinned, hardcoded SHA-256-verified assets from the following hosts (`rime.dll` is also SHA-256 verified before every `LoadLibraryW` call):
+  - `github.com`: `rime/librime` (`1.18.0`, containing the native executable `rime.dll`) and a pinned commit of `iDvel/rime-ice` (containing dictionaries, YAML configs, and Lua scripts executed by `librime`).
+  - `raw.githubusercontent.com`: a pinned commit of `BYVoid/OpenCC` (`STPhrases.txt` and `STCharacters.txt`).
+- **Optional dictionary auto-update (off by default)**: only when `autoUpdateRimeIce` is explicitly enabled with the default data directory does the backend contact `api.github.com` on startup to check `iDvel/rime-ice` commits and download dictionary/YAML updates. All `lua/` scripts are stripped from updates so only the pinned, SHA-256-verified Lua scripts are executed.
 
 ## Usage
-1. Install and enable this mod, then wait for the initial download and deployment notification (native Microsoft Pinyin continues to work during setup).
+1. Install and enable this mod, then wait for the initial download and deployment to finish (typically a few seconds; native Microsoft Pinyin continues to work during setup).
 2. Restart **`CTF Loader` (`ctfmon.exe`)** once in Task Manager (or sign out and back in) to complete frontend injection, then switch to Microsoft Pinyin Chinese mode.
 3. After editing Rime configs or dictionaries, disable and re-enable this mod in Windhawk to trigger incremental redeployment.
 */
@@ -72,8 +101,8 @@ Seamlessly replaces the underlying pinyin engine of Windows 11 Microsoft Pinyin 
 - userDataDir: ""
   $name:zh-CN: Rime 用户数据目录 (留空使用内置雾凇词库)
   $name: Rime User Data Directory (leave empty for built-in rime-ice)
-  $description:zh-CN: 留空自动使用 Mod 专属目录中的默认雾凇词库；老用户可直接填 %APPDATA%\Rime 或自己的 rime-ice 目录
-  $description: Leave empty to use the built-in rime-ice dictionary in the mod data folder; existing users can point to %APPDATA%\Rime or a custom rime-ice folder
+  $description:zh-CN: 留空使用 Mod 专属目录中的默认雾凇词库；指向自有目录（如 %APPDATA%\Rime）时，build 产物隔离在 Mod 存储内，但仍会写入用户词典、installation.yaml 与 user.yaml，请勿与小狼毫同时运行
+  $description: Leave empty to use the built-in rime-ice dictionary; when pointing to a custom folder (e.g. %APPDATA%\Rime), build staging stays in mod storage, but librime still writes user dictionaries, installation.yaml, and user.yaml—do not run Weasel concurrently
 - sharedDataDir: ""
   $name:zh-CN: Rime 共享数据目录 (可选，留空同用户数据目录)
   $name: Rime Shared Data Directory (optional, defaults to user data dir)
@@ -82,13 +111,13 @@ Seamlessly replaces the underlying pinyin engine of Windows 11 Microsoft Pinyin 
 - schemaId: rime_ice
   $name:zh-CN: 默认输入方案 ID
   $name: Default Schema ID
-  $description:zh-CN: 例如 rime_ice（雾凇全拼）
-  $description: For example, rime_ice
+  $description:zh-CN: 须位于 default.custom.yaml 的 schema_list 中，例如 rime_ice（雾凇全拼）
+  $description: Must be listed in schema_list (default.custom.yaml), for example rime_ice
 - autoUpdateRimeIce: false
   $name:zh-CN: 启动时检查雾凇词库更新
-  $name: Check for rime-ice Updates on Startup
-  $description:zh-CN: 仅使用默认内置词库时生效；后台按 commit 哈希校验并增量更新，保留用户词频与 custom_phrase.txt（仅记录日志，不弹窗）
-  $description: Applies only to the built-in dictionary; checks commit hash in the background and updates incrementally while preserving user dictionaries and custom_phrase.txt
+  $name: Check for rime-ice Dictionary Updates on Startup
+  $description:zh-CN: 默认关闭，仅内置词库生效；开启后启动时请求 api.github.com 增量更新词库与配置（不覆盖已锁定的 lua 脚本），保留用户词频与 custom_phrase.txt
+  $description: Off by default, built-in data only; when enabled, contacts api.github.com on startup to update dictionaries and YAML configs (skipping lua scripts) while preserving user dictionaries and custom_phrase.txt
 - showComments: true
   $name:zh-CN: 显示候选词附注 (Comment)
   $name: Show Candidate Comments
@@ -109,12 +138,14 @@ Seamlessly replaces the underlying pinyin engine of Windows 11 Microsoft Pinyin 
 
 #include <windhawk_utils.h>
 #include <windows.h>
+#include <winstring.h>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
 #include <string>
 #include <vector>
+#include <bcrypt.h>
 #include <objbase.h>
 #include <sddl.h>
 #include <shellapi.h>
@@ -122,11 +153,6 @@ Seamlessly replaces the underlying pinyin engine of Windows 11 Microsoft Pinyin 
 #include <winrt/Windows.Data.Xml.Dom.h>
 #include <winrt/Windows.UI.Notifications.h>
 #include <cstdio>
-
-// =============================================================================
-// AUTO-GENERATED MERGED MOD (scripts/build-merged-mod.ps1)
-// Sources: mods/ms-pinyin-rime.wh.cpp + mods/ms-pinyin-rime-bridge.wh.cpp
-// =============================================================================
 
 // =============================================================================
 // Inlined librime 1.18.0 C API Definitions (exact ABI from rime_api.h)
@@ -375,38 +401,21 @@ typedef struct rime_api_t {
 
 }  // extern "C"
 
-namespace FrontendMod {
+namespace SharedIpc {
 
-namespace {
+inline std::wstring GetBridgePipeName() {
+    DWORD sessionId = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &sessionId);
+    return L"\\\\.\\pipe\\ms-pinyin-rime-s" + std::to_wstring(sessionId);
+}
 
-#ifdef _WIN64
-#define IME_THISCALL __cdecl
-#define THIS_DECL void* pThis
-#define THIS_DECL_COMMA void* pThis,
-#define THIS_PASS pThis
-#define THIS_PASS_COMMA pThis,
-#else
-#define IME_THISCALL __fastcall
-#define THIS_DECL void* pThis, void*
-#define THIS_DECL_COMMA void* pThis, void*,
-#define THIS_PASS pThis, nullptr
-#define THIS_PASS_COMMA pThis, nullptr,
-#endif
-
-// =============================================================================
-// Shared IPC Binary Protocol (exact match with ms-pinyin-rime-bridge.wh.cpp)
-// =============================================================================
-
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\ms-pinyin-rime";
 constexpr uint32_t kProtoMagic = 0x52494D45;  // 'RIME'
 constexpr uint32_t kProtoVersion = 1;
 
 enum class ReqOp : uint32_t {
-    Ping = 1,
     Key = 2,
     Select = 3,
     Clear = 4,
-    Deploy = 5,
     SetPageSize = 6,
     Highlight = 7,
     LoadMore = 8,
@@ -424,7 +433,6 @@ enum OptionBits : uint32_t {
 enum RespFlags : uint32_t {
     kRespHandled = 1u << 0,
     kRespComposing = 1u << 1,
-    kRespAscii = 1u << 2,
     kRespLastPage = 1u << 3,
     kRespReady = 1u << 4,
 };
@@ -458,6 +466,28 @@ struct BridgeCandHeader {
 };
 #pragma pack(pop)
 
+}  // namespace SharedIpc
+
+namespace FrontendMod {
+
+namespace {
+
+using namespace SharedIpc;
+
+#ifdef _WIN64
+#define IME_THISCALL __cdecl
+#define THIS_DECL void* pThis
+#define THIS_DECL_COMMA void* pThis,
+#define THIS_PASS pThis
+#define THIS_PASS_COMMA pThis,
+#else
+#define IME_THISCALL __fastcall
+#define THIS_DECL void* pThis, void*
+#define THIS_DECL_COMMA void* pThis, void*,
+#define THIS_PASS pThis, nullptr
+#define THIS_PASS_COMMA pThis, nullptr,
+#endif
+
 struct ParsedCandidate {
     std::wstring text;
     std::wstring comment;
@@ -467,7 +497,6 @@ struct ParsedResponse {
     bool valid = false;
     bool handled = false;
     bool isComposing = false;
-    bool isAscii = false;
     bool isLastPage = false;
     bool isReady = false;
     int32_t pageNo = 0;
@@ -580,27 +609,6 @@ const wchar_t* GetFileNamePart(const wchar_t* path) {
     return sep ? (sep + 1) : path;
 }
 
-using WindowsGetStringRawBuffer_t = PCWSTR(WINAPI*)(void* hstring, UINT32* length);
-using WindowsDeleteString_t = HRESULT(WINAPI*)(void* hstring);
-WindowsGetStringRawBuffer_t pWindowsGetStringRawBuffer = nullptr;
-WindowsDeleteString_t pWindowsDeleteString = nullptr;
-
-void EnsureWinRtStringApis() {
-    if (pWindowsGetStringRawBuffer && pWindowsDeleteString) {
-        return;
-    }
-    HMODULE hCombase = GetModuleHandleW(L"combase.dll");
-    if (!hCombase) {
-        hCombase = LoadLibraryW(L"combase.dll");
-    }
-    if (hCombase) {
-        pWindowsGetStringRawBuffer = reinterpret_cast<WindowsGetStringRawBuffer_t>(
-            GetProcAddress(hCombase, "WindowsGetStringRawBuffer"));
-        pWindowsDeleteString = reinterpret_cast<WindowsDeleteString_t>(
-            GetProcAddress(hCombase, "WindowsDeleteString"));
-    }
-}
-
 inline ULONG ComRelease(void* pObj) {
     if (!pObj) {
         return 0;
@@ -659,19 +667,14 @@ CoreKeyInfo ReadCoreTextKeyEventArgs(void* pKeyEventArgs) {
             reinterpret_cast<GetU32_t>(keyVtbl[7])(pKey, &info.deviceFlag);
         }
         if (keyVtbl[9]) {
-            EnsureWinRtStringApis();
             void* hstr = nullptr;
             if (SUCCEEDED(reinterpret_cast<GetHstr_t>(keyVtbl[9])(pKey, &hstr)) && hstr) {
-                if (pWindowsGetStringRawBuffer) {
-                    UINT32 len = 0;
-                    PCWSTR raw = pWindowsGetStringRawBuffer(hstr, &len);
-                    if (raw && len > 0) {
-                        info.unicode.assign(raw, len);
-                    }
+                UINT32 len = 0;
+                PCWSTR raw = WindowsGetStringRawBuffer(reinterpret_cast<HSTRING>(hstr), &len);
+                if (raw && len > 0) {
+                    info.unicode.assign(raw, len);
                 }
-                if (pWindowsDeleteString) {
-                    pWindowsDeleteString(hstr);
-                }
+                WindowsDeleteString(reinterpret_cast<HSTRING>(hstr));
             }
         }
     }
@@ -739,6 +742,72 @@ void ClosePipeLocked(bool withBackoff) {
     }
 }
 
+bool GetProcessUserSidBytes(HANDLE hProcess, std::vector<uint8_t>& outBuf) {
+    outBuf.clear();
+    HANDLE hToken = nullptr;
+    if (!OpenProcessToken(hProcess, TOKEN_QUERY, &hToken)) {
+        return false;
+    }
+    DWORD needed = 0;
+    GetTokenInformation(hToken, TokenUser, nullptr, 0, &needed);
+    if (needed == 0) {
+        CloseHandle(hToken);
+        return false;
+    }
+    outBuf.resize(needed);
+    BOOL ok = GetTokenInformation(hToken, TokenUser, outBuf.data(), needed, &needed);
+    CloseHandle(hToken);
+    if (!ok) {
+        outBuf.clear();
+        return false;
+    }
+    return true;
+}
+
+bool VerifyPipeServerIdentity(HANDLE hPipe) {
+    using GetNamedPipeServerProcessId_t = BOOL(WINAPI*)(HANDLE, PULONG);
+    HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
+    auto pGetNamedPipeServerProcessId =
+        hKernel32 ? reinterpret_cast<GetNamedPipeServerProcessId_t>(
+                        GetProcAddress(hKernel32, "GetNamedPipeServerProcessId"))
+                  : nullptr;
+    if (!pGetNamedPipeServerProcessId) {
+        return false;
+    }
+
+    ULONG serverPid = 0;
+    if (!pGetNamedPipeServerProcessId(hPipe, &serverPid) || serverPid == 0) {
+        return false;
+    }
+
+    DWORD mySession = 0;
+    DWORD serverSession = 0;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &mySession) ||
+        !ProcessIdToSessionId(serverPid, &serverSession) ||
+        mySession != serverSession) {
+        return false;
+    }
+
+    HANDLE hServerProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, serverPid);
+    if (!hServerProc) {
+        return false;
+    }
+
+    std::vector<uint8_t> myUserBuf;
+    std::vector<uint8_t> serverUserBuf;
+    bool ok = GetProcessUserSidBytes(GetCurrentProcess(), myUserBuf) &&
+              GetProcessUserSidBytes(hServerProc, serverUserBuf);
+    CloseHandle(hServerProc);
+
+    if (!ok) {
+        return false;
+    }
+
+    const auto* myUser = reinterpret_cast<const TOKEN_USER*>(myUserBuf.data());
+    const auto* serverUser = reinterpret_cast<const TOKEN_USER*>(serverUserBuf.data());
+    return EqualSid(myUser->User.Sid, serverUser->User.Sid) != FALSE;
+}
+
 bool EnsurePipeConnectedLocked() {
     if (g_hPipe != INVALID_HANDLE_VALUE) {
         return true;
@@ -755,13 +824,14 @@ bool EnsurePipeConnectedLocked() {
         }
     }
 
+    std::wstring pipeName = GetBridgePipeName();
     HANDLE h = CreateFileW(
-        kPipeName,
+        pipeName.c_str(),
         GENERIC_READ | GENERIC_WRITE,
         0,
         nullptr,
         OPEN_EXISTING,
-        FILE_FLAG_OVERLAPPED,
+        FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
         nullptr);
 
     if (h == INVALID_HANDLE_VALUE) {
@@ -773,12 +843,19 @@ bool EnsurePipeConnectedLocked() {
         return false;
     }
 
+    if (!VerifyPipeServerIdentity(h)) {
+        Wh_Log(L"[Pipe] Server identity verification failed, rejecting pipe");
+        CloseHandle(h);
+        g_reconnectAfterTick = now + 1000;
+        return false;
+    }
+
     g_hPipe = h;
     g_syncedPageSize.store(0, std::memory_order_release);
     g_syncedTraditional.store(-1, std::memory_order_release);
     g_syncedAsciiPunct.store(-1, std::memory_order_release);
     g_syncedFullShape.store(-1, std::memory_order_release);
-    Wh_Log(L"[Pipe] Connected to %s", kPipeName);
+    Wh_Log(L"[Pipe] Connected to %s", pipeName.c_str());
     return true;
 }
 
@@ -880,7 +957,6 @@ bool ParseResponseBuffer(const std::vector<uint8_t>& buf, ParsedResponse& out) {
     out.valid = true;
     out.handled = (hdr.flags & kRespHandled) != 0;
     out.isComposing = (hdr.flags & kRespComposing) != 0;
-    out.isAscii = (hdr.flags & kRespAscii) != 0;
     out.isLastPage = (hdr.flags & kRespLastPage) != 0;
     out.isReady = (hdr.flags & kRespReady) != 0;
     out.pageNo = hdr.pageNo;
@@ -915,6 +991,11 @@ bool ParseResponseBuffer(const std::vector<uint8_t>& buf, ParsedResponse& out) {
         caretUtf16 = static_cast<int32_t>(out.preedit.size());
     }
     out.caretPos = caretUtf16;
+
+    const size_t maxCands = (buf.size() - pos) / sizeof(BridgeCandHeader);
+    if (hdr.candCount > maxCands) {
+        return false;
+    }
 
     out.candidates.clear();
     out.candidates.reserve(hdr.candCount);
@@ -974,7 +1055,7 @@ bool SendBridgeRequest(ReqOp op, uint32_t arg1, uint32_t arg2, uint32_t arg3, Pa
 }
 
 // =============================================================================
-// InputService.dll Function Pointers (verified in ms-pinyin-rime-probe)
+// InputService.dll Function Pointers
 // =============================================================================
 
 using CandItem_Create_t = HRESULT(__cdecl*)(void** ppItem);
@@ -1423,8 +1504,7 @@ void UpdatePreeditViaEditBuffer(void* pEditBuf, const wchar_t* preedit, int32_t 
                 using Comp_SetCaret_t = HRESULT(WINAPI*)(void*, uint64_t);
                 uint64_t packedCaret = static_cast<uint64_t>(static_cast<uint32_t>(clamped));
                 HRESULT hrCaret = reinterpret_cast<Comp_SetCaret_t>(compVtbl[14])(pCoreComp, packedCaret);
-                if (FAILED(hrCaret) || clamped != preeditLen ||
-                    g_settings.logVerbose.load(std::memory_order_relaxed)) {
+                if (g_settings.logVerbose.load(std::memory_order_relaxed)) {
                     Wh_Log(L"[Caret] preedit='%s' len=%d caret=%d changed=%d hr=0x%08lX",
                            preedit ? preedit : L"", preeditLen, clamped,
                            textChanged ? 1 : 0, static_cast<unsigned long>(hrCaret));
@@ -1455,7 +1535,7 @@ void ShowRimeCandidates(const ParsedResponse& resp);
 void HideRimeCandidates();
 void ApplyRimeResponse(const ParsedResponse& resp);
 
-// Minimal static ICandidateUIHandler2 COM stub (verified in probe)
+// Minimal static ICandidateUIHandler2 COM stub
 struct DummyCandidateUIHandler2 {
     void** vtbl;
 };
@@ -1807,6 +1887,24 @@ uint32_t MapVkToKeysym(const CoreKeyInfo& key, bool shiftDown) {
 // Hooks
 // =============================================================================
 
+bool CanDeliverRimeOutput() {
+#ifdef _WIN64
+    return g_activeEditBufferClient.load(std::memory_order_acquire) != nullptr &&
+           g_activeCandidateClient.load(std::memory_order_acquire) != nullptr &&
+           EditBuf_StartComposition_Original != nullptr &&
+           EditBuf_UpdateText_Original != nullptr &&
+           EditBuf_CompleteComposition_Original != nullptr &&
+           CandClient_SubmitCandidateList_Original != nullptr &&
+           CandClient_Hide_Original != nullptr &&
+           CandList_Create != nullptr &&
+           CandItem_Create != nullptr &&
+           CandItem_SetDisplayString != nullptr &&
+           CandList_AddItem != nullptr;
+#else
+    return false;
+#endif
+}
+
 HRESULT IME_THISCALL Host_OnKeyDown_Hook(THIS_DECL_COMMA void* pContext, void* pKeyEventArgs) {
     if (!g_settings.enabled.load(std::memory_order_relaxed)) {
         return Host_OnKeyDown_Original(THIS_PASS_COMMA pContext, pKeyEventArgs);
@@ -1861,6 +1959,10 @@ HRESULT IME_THISCALL Host_OnKeyDown_Hook(THIS_DECL_COMMA void* pContext, void* p
     if (composing && !ctrlDown && !altDown && !shiftDown &&
         g_lastSubmittedCandCount.load(std::memory_order_acquire) > 0) {
         useDirectAction = TryResolveNativeComposingAction(keysym, directOp, directArg1);
+    }
+
+    if (!composing && !CanDeliverRimeOutput()) {
+        return Host_OnKeyDown_Original(THIS_PASS_COMMA pContext, pKeyEventArgs);
     }
 
     uint32_t mask = 0;
@@ -2083,7 +2185,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &Host_OnKeyDown_Original,
             Host_OnKeyDown_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2091,7 +2193,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &Host_OnKeyUp_Original,
             Host_OnKeyUp_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2099,7 +2201,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &Host_OnFocusRemoved_Original,
             Host_OnFocusRemoved_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2107,7 +2209,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &EditBuf_SetEditBuffer_Original,
             EditBuf_SetEditBuffer_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2115,7 +2217,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &EditBuf_RefreshComposition_Original,
             EditBuf_RefreshComposition_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2123,7 +2225,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &EditBuf_StartComposition_Original,
             static_cast<EditBuf_StartComposition_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2131,7 +2233,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &EditBuf_CompleteComposition_Original,
             static_cast<EditBuf_CompleteComposition_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2139,7 +2241,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &EditBuf_UpdateText_Original,
             static_cast<EditBuf_UpdateText_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2147,7 +2249,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandClient_Initialize_Original,
             CandClient_Initialize_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2155,7 +2257,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandClient_Uninitialize_Original,
             CandClient_Uninitialize_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2163,7 +2265,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandClient_SubmitCandidateList_Original,
             CandClient_SubmitCandidateList_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2171,7 +2273,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandClient_Hide_Original,
             CandClient_Hide_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2179,7 +2281,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandClient_HideAll_Original,
             CandClient_HideAll_Hook,
-            true,
+            false,
         },
         {
             {
@@ -2188,7 +2290,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandList_Create,
             static_cast<CandList_Create_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2205,7 +2307,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandItem_Create,
             static_cast<CandItem_Create_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2213,7 +2315,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandItem_SetDisplayString,
             static_cast<CandItem_SetDisplayString_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2221,7 +2323,7 @@ bool SetupInputServiceHooks(HMODULE hInputService) {
             },
             &CandList_AddItem,
             static_cast<CandList_AddItem_t>(nullptr),
-            true,
+            false,
         },
         {
             {
@@ -2429,9 +2531,11 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 }  // namespace
 
 BOOL Wh_ModInit() {
+#ifndef _WIN64
+    return FALSE;
+#else
     Wh_Log(L"Init ms-pinyin-rime frontend in ctfmon.exe (PID=%lu)", GetCurrentProcessId());
     LoadSettings();
-    EnsureWinRtStringApis();
 
     if (HMODULE hInputService = GetModuleHandleW(L"InputService.dll")) {
         SetupInputServiceHooks(hInputService);
@@ -2442,19 +2546,49 @@ BOOL Wh_ModInit() {
         }
         if (FARPROC pLoadLibraryExW =
                 hKernelBase ? GetProcAddress(hKernelBase, "LoadLibraryExW") : nullptr) {
-            Wh_SetFunctionHook(
-                reinterpret_cast<void*>(pLoadLibraryExW),
-                reinterpret_cast<void*>(LoadLibraryExW_Hook),
-                reinterpret_cast<void**>(&LoadLibraryExW_Original));
+            WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<LoadLibraryExW_t>(pLoadLibraryExW),
+                LoadLibraryExW_Hook,
+                &LoadLibraryExW_Original);
             Wh_Log(L"[Loader] Waiting for InputService.dll via LoadLibraryExW");
         }
     }
 
     return TRUE;
+#endif
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+}
+
+void Wh_ModBeforeUninit() {
+#ifdef _WIN64
+    g_settings.enabled.store(false, std::memory_order_release);
+    bool wasComposing = g_isComposing.exchange(false, std::memory_order_acq_rel);
+
+    void* pEditBuf = g_activeEditBufferClient.exchange(nullptr, std::memory_order_acq_rel);
+    if (wasComposing && pEditBuf) {
+        CancelCompositionViaEditBuffer(pEditBuf);
+    }
+
+    void* pCandClient = g_activeCandidateClient.exchange(nullptr, std::memory_order_acq_rel);
+    if (pCandClient) {
+        g_lastSubmittedCandCount.store(0, std::memory_order_release);
+        g_lastHighlightedIndex.store(-1, std::memory_order_release);
+        g_lastCandListExhausted.store(true, std::memory_order_release);
+        if (CandClient_HideAll_Original) {
+            CandClient_HideAll_Original(pCandClient);
+        } else if (CandClient_Hide_Original) {
+            CandClient_Hide_Original(pCandClient, 0);
+        }
+    }
+
+    if (wasComposing) {
+        ParsedResponse resp;
+        SendBridgeRequest(ReqOp::Clear, 0, 0, 0, resp);
+    }
+#endif
 }
 
 void Wh_ModUninit() {
@@ -2478,72 +2612,9 @@ void Wh_ModUninit() {
 
 namespace BridgeMod {
 
-// =============================================================================
-// Shared IPC Binary Protocol (shared verbatim with ms-pinyin-rime.wh.cpp)
-// =============================================================================
-
 namespace {
 
-constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\ms-pinyin-rime";
-constexpr uint32_t kProtoMagic = 0x52494D45;  // 'RIME'
-constexpr uint32_t kProtoVersion = 1;
-
-enum class ReqOp : uint32_t {
-    Ping = 1,
-    Key = 2,
-    Select = 3,
-    Clear = 4,
-    Deploy = 5,
-    SetPageSize = 6,
-    Highlight = 7,
-    LoadMore = 8,
-    SyncOptions = 9,
-    ChangePage = 10,
-    SelectChar = 11,
-};
-
-enum OptionBits : uint32_t {
-    kOptTraditional = 1u << 0,
-    kOptAsciiPunct = 1u << 1,
-    kOptFullShape = 1u << 2,
-};
-
-enum RespFlags : uint32_t {
-    kRespHandled = 1u << 0,
-    kRespComposing = 1u << 1,
-    kRespAscii = 1u << 2,
-    kRespLastPage = 1u << 3,
-    kRespReady = 1u << 4,
-};
-
-#pragma pack(push, 1)
-struct BridgeRequest {
-    uint32_t magic;
-    uint32_t version;
-    uint32_t op;
-    uint32_t arg1;  // Key: keysym | Select: 0-based index on current page
-    uint32_t arg2;  // Key: rime modifier mask
-    uint32_t arg3;  // Key: Windows VK (debug/info)
-};
-
-struct BridgeResponseHeader {
-    uint32_t magic;
-    uint32_t version;
-    uint32_t flags;
-    int32_t pageNo;
-    int32_t pageSize;
-    int32_t highlighted;
-    int32_t caretPos;
-    uint32_t candCount;
-    uint32_t commitBytes;
-    uint32_t preeditBytes;
-};
-
-struct BridgeCandHeader {
-    uint32_t textBytes;
-    uint32_t commentBytes;
-};
-#pragma pack(pop)
+using namespace SharedIpc;
 
 // =============================================================================
 // Helpers
@@ -2590,6 +2661,10 @@ std::wstring TrimTrailingSlashes(std::wstring path) {
 
 struct BridgeSettings {
     std::wstring storageDir;
+    std::wstring userSid;
+    std::wstring userStorageDir;
+    std::wstring stagingDir;
+    std::wstring logDir;
     std::wstring userDataDir;
     std::wstring sharedDataDir;
     bool useDefaultDataDir = true;
@@ -2603,7 +2678,9 @@ BridgeSettings g_settings;
 std::atomic<bool> g_logVerbose{false};
 std::atomic<bool> g_stopRequested{false};
 std::atomic<bool> g_deployFailed{false};
+std::atomic<bool> g_reinitRequested{false};
 HANDLE g_stopEvent = nullptr;
+HANDLE g_reinitEvent = nullptr;
 HANDLE g_serverThread = nullptr;
 HANDLE g_updateThread = nullptr;
 
@@ -2623,14 +2700,130 @@ std::string g_lastPreeditUtf8;
 
 std::string g_sharedDataDirUtf8;
 std::string g_userDataDirUtf8;
+std::string g_stagingDirUtf8;
 std::string g_logDirUtf8;
 
+bool IsChineseUiLanguage() {
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+}
+
+std::wstring L10n(const wchar_t* en, const wchar_t* zh) {
+    return IsChineseUiLanguage() ? zh : en;
+}
+
+std::wstring GetCurrentUserSidString() {
+    HANDLE hToken = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+        return {};
+    }
+    DWORD needed = 0;
+    GetTokenInformation(hToken, TokenUser, nullptr, 0, &needed);
+    if (needed == 0) {
+        CloseHandle(hToken);
+        return {};
+    }
+    std::vector<uint8_t> buf(needed);
+    BOOL ok = GetTokenInformation(hToken, TokenUser, buf.data(), needed, &needed);
+    CloseHandle(hToken);
+    if (!ok) {
+        return {};
+    }
+    const auto* user = reinterpret_cast<const TOKEN_USER*>(buf.data());
+    LPWSTR sidStr = nullptr;
+    if (!ConvertSidToStringSidW(user->User.Sid, &sidStr) || !sidStr) {
+        return {};
+    }
+    std::wstring result(sidStr);
+    LocalFree(sidStr);
+    return result;
+}
+
+bool ComputeFileSha256Hex(const std::wstring& path, std::string& outHexLower) {
+    outHexLower.clear();
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    BCRYPT_HASH_HANDLE hHash = nullptr;
+    bool ok = false;
+
+    if (BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0) {
+        DWORD objLen = 0;
+        DWORD hashLen = 0;
+        DWORD cbData = 0;
+        if (BCryptGetProperty(hAlg, BCRYPT_OBJECT_LENGTH, reinterpret_cast<PUCHAR>(&objLen),
+                              sizeof(objLen), &cbData, 0) == 0 &&
+            BCryptGetProperty(hAlg, BCRYPT_HASH_LENGTH, reinterpret_cast<PUCHAR>(&hashLen),
+                              sizeof(hashLen), &cbData, 0) == 0 &&
+            hashLen == 32) {
+            std::vector<uint8_t> hashObj(objLen);
+            if (BCryptCreateHash(hAlg, &hHash, hashObj.data(), objLen, nullptr, 0, 0) == 0) {
+                std::vector<uint8_t> chunk(65536);
+                DWORD bytesRead = 0;
+                bool readOk = true;
+                while (true) {
+                    if (!ReadFile(hFile, chunk.data(), static_cast<DWORD>(chunk.size()), &bytesRead, nullptr)) {
+                        readOk = false;
+                        break;
+                    }
+                    if (bytesRead == 0) {
+                        break;
+                    }
+                    if (BCryptHashData(hHash, chunk.data(), bytesRead, 0) != 0) {
+                        readOk = false;
+                        break;
+                    }
+                }
+                if (readOk) {
+                    uint8_t digest[32] = {};
+                    if (BCryptFinishHash(hHash, digest, sizeof(digest), 0) == 0) {
+                        static constexpr char kHex[] = "0123456789abcdef";
+                        outHexLower.resize(64);
+                        for (size_t i = 0; i < 32; ++i) {
+                            outHexLower[i * 2] = kHex[(digest[i] >> 4) & 0xF];
+                            outHexLower[i * 2 + 1] = kHex[digest[i] & 0xF];
+                        }
+                        ok = true;
+                    }
+                }
+                BCryptDestroyHash(hHash);
+            }
+        }
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+    }
+
+    CloseHandle(hFile);
+    return ok;
+}
+
+bool VerifyFileSha256(const std::wstring& path, const char* expectedHexLower) {
+    if (!expectedHexLower || strlen(expectedHexLower) != 64) {
+        return false;
+    }
+    std::string actual;
+    if (!ComputeFileSha256Hex(path, actual)) {
+        Wh_Log(L"[Verify] Failed to compute SHA-256 for '%s'", path.c_str());
+        return false;
+    }
+    if (_stricmp(actual.c_str(), expectedHexLower) != 0) {
+        Wh_Log(L"[Verify] SHA-256 mismatch for '%s': expected=%s actual=%s",
+               path.c_str(),
+               Utf8ToWide(expectedHexLower).c_str(),
+               Utf8ToWide(actual.c_str()).c_str());
+        return false;
+    }
+    return true;
+}
+
 bool PatchBuiltSchemaPageSize(const BridgeSettings& cfg, int pageSize) {
-    if (pageSize < 1 || pageSize > 10 || cfg.schemaId.empty() || cfg.userDataDir.empty()) {
+    if (pageSize < 1 || pageSize > 10 || cfg.schemaId.empty() || cfg.stagingDir.empty()) {
         return false;
     }
     std::wstring schemaPath =
-        cfg.userDataDir + L"\\build\\" + Utf8ToWide(cfg.schemaId.c_str()) + L".schema.yaml";
+        cfg.stagingDir + L"\\" + Utf8ToWide(cfg.schemaId.c_str()) + L".schema.yaml";
 
     HANDLE hRead = CreateFileW(schemaPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -2820,6 +3013,8 @@ std::wstring ReadFirstErrorLineFromOffset(const std::wstring& path, uint64_t off
 constexpr wchar_t kToastAumid[] = L"RamenSoftware.Windhawk";
 
 SRWLOCK g_toastLock = SRWLOCK_INIT;
+SRWLOCK g_toastThreadsLock = SRWLOCK_INIT;
+std::vector<HANDLE> g_toastThreads;
 
 std::wstring XmlEscape(const std::wstring& text) {
     std::wstring out;
@@ -2845,6 +3040,7 @@ DWORD WINAPI ToastThreadProc(LPVOID param) {
 
     AcquireSRWLockExclusive(&g_toastLock);
     bool aptInited = false;
+    bool toastShown = false;
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         aptInited = true;
@@ -2860,6 +3056,7 @@ DWORD WINAPI ToastThreadProc(LPVOID param) {
         winrt::Windows::UI::Notifications::ToastNotificationManager::CreateToastNotifier(
             kToastAumid)
             .Show(toast);
+        toastShown = true;
 
         Wh_Log(L"[Toast] Shown via WinRT AUMID='%s' isError=%d title='%s'",
                kToastAumid, payload->isError ? 1 : 0, payload->title.c_str());
@@ -2879,17 +3076,49 @@ DWORD WINAPI ToastThreadProc(LPVOID param) {
     }
     ReleaseSRWLockExclusive(&g_toastLock);
 
+    if (!toastShown && payload->isError && !g_stopRequested.load(std::memory_order_acquire)) {
+        MessageBoxW(nullptr, payload->body.c_str(), payload->title.c_str(),
+                    MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+    }
+
     delete payload;
     return 0;
+}
+
+void ReapFinishedToastThreadsLocked() {
+    auto it = g_toastThreads.begin();
+    while (it != g_toastThreads.end()) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_toastThreads.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void ShowToast(const std::wstring& title, const std::wstring& body, bool isError) {
     auto* payload = new ToastPayload{title, body, isError};
     HANDLE hThread = CreateThread(nullptr, 0, ToastThreadProc, payload, 0, nullptr);
     if (hThread) {
-        CloseHandle(hThread);
+        AcquireSRWLockExclusive(&g_toastThreadsLock);
+        ReapFinishedToastThreadsLocked();
+        g_toastThreads.push_back(hThread);
+        ReleaseSRWLockExclusive(&g_toastThreadsLock);
     } else {
         delete payload;
+    }
+}
+
+void WaitForToastThreads() {
+    std::vector<HANDLE> handles;
+    AcquireSRWLockExclusive(&g_toastThreadsLock);
+    handles.swap(g_toastThreads);
+    ReleaseSRWLockExclusive(&g_toastThreadsLock);
+
+    for (HANDLE h : handles) {
+        WaitForSingleObject(h, 2000);
+        CloseHandle(h);
     }
 }
 
@@ -2902,6 +3131,25 @@ void ShowErrorToast(const std::wstring& title, const std::wstring& body) {
 // =============================================================================
 
 constexpr wchar_t kLibrimeVersion[] = L"1.18.0";
+#ifdef _WIN64
+constexpr char kLibrimeArchiveSha256[] =
+    "a10f0adabbe4aff889ce9555f9ebea9857d2ce565e25246efe9c9d878d3cbad7";
+constexpr char kLibrimeDllSha256[] =
+    "61f5793a3dffd532b06cd9aef4db0314c4abcbf75d007e4b4da813bd910c7e62";
+#else
+constexpr char kLibrimeArchiveSha256[] =
+    "ca1d010cad49205b31f0c13e0357f458cfd98cca47a65a65345a356c66009e0f";
+constexpr char kLibrimeDllSha256[] =
+    "5ad63729cc608b56db399db3d7fa697c56fb8bd878590bd8ef506193dcfae9f8";
+#endif
+constexpr wchar_t kPinnedRimeIceCommit[] = L"a324536f15d62f0f46315c4ee93f58d01d294342";
+constexpr char kPinnedRimeIceZipSha256[] =
+    "e633e0209b36caf537da75dcb17d77e684af623a4347b0066b65fe2327c74fe5";
+constexpr wchar_t kPinnedOpenCcCommit[] = L"f1b731286914cacc4cd0c3ce636feaa8f186929a";
+constexpr char kOpenCcSTPhrasesSha256[] =
+    "bc9a3b950bb5a272134f35f6989dae9e62c322373cceab36bdf470bed248f050";
+constexpr char kOpenCcSTCharactersSha256[] =
+    "12db6e837e7c68a3055360aa7cb49e80e23e0ea4704fdce78a7ccda3730b4016";
 constexpr wchar_t kRimeIceCommitValueName[] = L"rimeIceCommit";
 
 bool IsHexChar(char ch) {
@@ -3020,7 +3268,8 @@ std::wstring GetModStorageDir() {
     if (Wh_GetModStoragePath(buf, ARRAYSIZE(buf)) > 0 && buf[0] != L'\0') {
         return TrimTrailingSlashes(buf);
     }
-    return ExpandEnvPath(L"%LOCALAPPDATA%\\ms-pinyin-rime");
+    Wh_Log(L"[Bootstrap] Wh_GetModStoragePath failed, refusing to fall back outside Windhawk storage");
+    return {};
 }
 
 bool CreateDirectoryRecursive(const std::wstring& dir) {
@@ -3169,6 +3418,34 @@ bool ExtractArchiveWithTar(const std::wstring& archivePath, const std::wstring& 
     return exitCode == 0;
 }
 
+void StripLuaFilesRecursive(const std::wstring& dir) {
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
+            continue;
+        }
+        std::wstring child = dir + L"\\" + fd.cFileName;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (_wcsicmp(fd.cFileName, L"lua") == 0) {
+                DeleteDirectoryRecursive(child);
+            } else {
+                StripLuaFilesRecursive(child);
+            }
+        } else {
+            size_t len = wcslen(fd.cFileName);
+            if (len >= 4 && _wcsicmp(fd.cFileName + len - 4, L".lua") == 0) {
+                SetFileAttributesW(child.c_str(), FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(child.c_str());
+            }
+        }
+    } while (FindNextFileW(hFind, &fd));
+    FindClose(hFind);
+}
+
 bool EnsureRuntimeBootstrapped(const BridgeSettings& cfg, bool& didBootstrap) {
     didBootstrap = false;
 #ifdef _WIN64
@@ -3178,7 +3455,7 @@ bool EnsureRuntimeBootstrapped(const BridgeSettings& cfg, bool& didBootstrap) {
 #endif
     std::wstring binArchDir = cfg.storageDir + L"\\bin\\" + kArchDir;
     std::wstring dllPath = binArchDir + L"\\rime.dll";
-    bool needDll = !FileExists(dllPath) && !FileExists(cfg.storageDir + L"\\bin\\rime.dll");
+    bool needDll = !FileExists(dllPath) || !VerifyFileSha256(dllPath, kLibrimeDllSha256);
     bool needData = cfg.useDefaultDataDir && !FileExists(cfg.userDataDir + L"\\default.yaml");
 
     if (!needDll && !needData) {
@@ -3186,11 +3463,13 @@ bool EnsureRuntimeBootstrapped(const BridgeSettings& cfg, bool& didBootstrap) {
     }
 
     didBootstrap = true;
-    ShowToast(L"ms-pinyin-rime 首次初始化",
-              L"正在下载 librime 引擎与雾凇词库，完成后自动接管输入...",
-              false);
+    ShowToast(
+        L10n(L"ms-pinyin-rime Initial Setup", L"ms-pinyin-rime 首次初始化"),
+        L10n(L"Downloading librime engine and rime-ice dictionary. Native Microsoft Pinyin remains usable during setup...",
+             L"正在下载 librime 引擎与雾凇词库，完成后自动接管输入..."),
+        false);
 
-    std::wstring tempRoot = cfg.storageDir + L"\\_tmp_" + std::to_wstring(GetTickCount64());
+    std::wstring tempRoot = cfg.userStorageDir + L"\\_tmp_" + std::to_wstring(GetTickCount64());
     CreateDirectoryRecursive(tempRoot);
 
     bool ok = true;
@@ -3201,53 +3480,73 @@ bool EnsureRuntimeBootstrapped(const BridgeSettings& cfg, bool& didBootstrap) {
                            L"-Windows-msvc-" + kArchDir + L".7z";
         std::wstring archive = tempRoot + L"\\librime.7z";
         std::wstring extractDir = tempRoot + L"\\librime";
-        if (!DownloadUrlToFile(url, archive) || !ExtractArchiveWithTar(archive, extractDir)) {
-            ShowErrorToast(L"librime 下载失败",
-                           L"请检查网络连接，或手动将 rime.dll 放入：" + binArchDir);
+        if (!DownloadUrlToFile(url, archive) ||
+            !VerifyFileSha256(archive, kLibrimeArchiveSha256) ||
+            !ExtractArchiveWithTar(archive, extractDir)) {
+            ShowErrorToast(
+                L10n(L"librime Download Failed", L"librime 下载失败"),
+                L10n(L"Failed to download or verify librime. Check your network connection or place verified rime.dll in: ",
+                     L"下载或校验 librime 失败，请检查网络连接，或手动将 rime.dll 放入：") + binArchDir);
             ok = false;
         } else {
             CreateDirectoryRecursive(binArchDir);
             std::wstring srcDll = extractDir + L"\\dist\\lib\\rime.dll";
-            if (!CopyFileW(srcDll.c_str(), dllPath.c_str(), FALSE)) {
-                Wh_Log(L"[Bootstrap] CopyFileW('%s' -> '%s') failed err=%lu",
+            if (!VerifyFileSha256(srcDll, kLibrimeDllSha256) ||
+                !CopyFileW(srcDll.c_str(), dllPath.c_str(), FALSE)) {
+                Wh_Log(L"[Bootstrap] Failed to verify or copy '%s' -> '%s' err=%lu",
                        srcDll.c_str(), dllPath.c_str(), GetLastError());
-                ShowErrorToast(L"librime 安装失败", L"无法写入 " + dllPath);
+                ShowErrorToast(
+                    L10n(L"librime Install Failed", L"librime 安装失败"),
+                    L10n(L"Failed to verify or write ", L"无法校验或写入 ") + dllPath);
                 ok = false;
             }
         }
     }
 
     if (ok && needData && !g_stopRequested.load(std::memory_order_acquire)) {
-        std::wstring latestSha = FetchLatestRimeIceCommitSha();
-        std::wstring url = latestSha.empty()
-                               ? L"https://github.com/iDvel/rime-ice/archive/refs/heads/main.zip"
-                               : (L"https://github.com/iDvel/rime-ice/archive/" + latestSha + L".zip");
+        std::wstring url = std::wstring(L"https://github.com/iDvel/rime-ice/archive/") +
+                           kPinnedRimeIceCommit + L".zip";
         std::wstring archive = tempRoot + L"\\rime-ice.zip";
         std::wstring extractDir = tempRoot + L"\\rime-ice";
-        if (!DownloadUrlToFile(url, archive) || !ExtractArchiveWithTar(archive, extractDir)) {
-            ShowErrorToast(L"雾凇词库下载失败",
-                           L"请检查网络连接，或手动将 rime-ice 放入：" + cfg.userDataDir);
+        if (!DownloadUrlToFile(url, archive) ||
+            !VerifyFileSha256(archive, kPinnedRimeIceZipSha256) ||
+            !ExtractArchiveWithTar(archive, extractDir)) {
+            ShowErrorToast(
+                L10n(L"rime-ice Download Failed", L"雾凇词库下载失败"),
+                L10n(L"Failed to download or verify rime-ice. Check your network connection or place rime-ice in: ",
+                     L"下载或校验雾凇词库失败，请检查网络连接，或手动将 rime-ice 放入：") + cfg.userDataDir);
             ok = false;
         } else {
             std::wstring innerDir = FindSingleExtractedSubdir(extractDir);
             if (innerDir.empty() || !ValidateRimeIceExtractedDir(innerDir) ||
                 !MoveDirectoryContents(innerDir, cfg.userDataDir)) {
-                ShowErrorToast(L"雾凇词库解压失败", L"无法写入目录：" + cfg.userDataDir);
+                ShowErrorToast(
+                    L10n(L"rime-ice Extract Failed", L"雾凇词库解压失败"),
+                    L10n(L"Unable to write to directory: ", L"无法写入目录：") + cfg.userDataDir);
                 ok = false;
             } else {
-                if (!latestSha.empty()) {
-                    Wh_SetStringValue(kRimeIceCommitValueName, latestSha.c_str());
-                }
-                // Download OpenCC s2t dictionaries for Simplified/Traditional sync
+                Wh_SetStringValue(kRimeIceCommitValueName, kPinnedRimeIceCommit);
+                // Download pinned OpenCC s2t dictionaries for Simplified/Traditional sync
                 std::wstring openccDir = cfg.userDataDir + L"\\opencc";
                 CreateDirectoryRecursive(openccDir);
-                const wchar_t* s2tFiles[] = {L"STPhrases.txt", L"STCharacters.txt"};
-                for (const wchar_t* f : s2tFiles) {
-                    std::wstring dst = openccDir + L"\\" + f;
-                    if (!FileExists(dst)) {
+                struct OpenCcFileSpec {
+                    const wchar_t* name;
+                    const char* sha256;
+                };
+                const OpenCcFileSpec s2tFiles[] = {
+                    {L"STPhrases.txt", kOpenCcSTPhrasesSha256},
+                    {L"STCharacters.txt", kOpenCcSTCharactersSha256},
+                };
+                for (const auto& f : s2tFiles) {
+                    std::wstring dst = openccDir + L"\\" + f.name;
+                    if (!FileExists(dst) || !VerifyFileSha256(dst, f.sha256)) {
                         std::wstring s2tUrl =
-                            std::wstring(L"https://raw.githubusercontent.com/BYVoid/OpenCC/master/data/dictionary/") + f;
-                        DownloadUrlToFile(s2tUrl, dst);
+                            std::wstring(L"https://raw.githubusercontent.com/BYVoid/OpenCC/") +
+                            kPinnedOpenCcCommit + L"/data/dictionary/" + f.name;
+                        if (!DownloadUrlToFile(s2tUrl, dst) || !VerifyFileSha256(dst, f.sha256)) {
+                            DeleteFileW(dst.c_str());
+                            Wh_Log(L"[Bootstrap] OpenCC file verification failed: %s", f.name);
+                        }
                     }
                 }
                 std::wstring s2tJsonPath = openccDir + L"\\s2t.json";
@@ -3304,32 +3603,35 @@ void RimeNotificationCallback(void* /*context_object*/,
 BridgeSettings ReadBridgeSettings() {
     BridgeSettings s;
     s.storageDir = GetModStorageDir();
+    s.userSid = GetCurrentUserSidString();
+    if (!s.storageDir.empty() && !s.userSid.empty()) {
+        s.userStorageDir = s.storageDir + L"\\users\\" + s.userSid;
+        s.stagingDir = s.userStorageDir + L"\\build";
+        s.logDir = s.userStorageDir + L"\\logs";
+    }
 
-    PCWSTR rawUserDir = Wh_GetStringSetting(L"userDataDir");
-    if (rawUserDir && *rawUserDir) {
-        s.userDataDir = ExpandEnvPath(rawUserDir);
+    auto rawUserDir = WindhawkUtils::StringSetting::make(L"userDataDir");
+    if (*rawUserDir.get()) {
+        s.userDataDir = ExpandEnvPath(rawUserDir.get());
         s.useDefaultDataDir = false;
-    } else {
-        s.userDataDir = s.storageDir + L"\\data";
+    } else if (!s.userStorageDir.empty()) {
+        s.userDataDir = s.userStorageDir + L"\\data";
         s.useDefaultDataDir = true;
     }
-    Wh_FreeStringSetting(rawUserDir);
 
-    PCWSTR rawSharedDir = Wh_GetStringSetting(L"sharedDataDir");
-    if (rawSharedDir && *rawSharedDir) {
-        s.sharedDataDir = ExpandEnvPath(rawSharedDir);
+    auto rawSharedDir = WindhawkUtils::StringSetting::make(L"sharedDataDir");
+    if (*rawSharedDir.get()) {
+        s.sharedDataDir = ExpandEnvPath(rawSharedDir.get());
     } else {
         s.sharedDataDir = s.userDataDir;
     }
-    Wh_FreeStringSetting(rawSharedDir);
 
-    PCWSTR rawSchema = Wh_GetStringSetting(L"schemaId");
-    if (rawSchema && *rawSchema) {
-        s.schemaId = WideToUtf8(rawSchema);
+    auto rawSchema = WindhawkUtils::StringSetting::make(L"schemaId");
+    if (*rawSchema.get()) {
+        s.schemaId = WideToUtf8(rawSchema.get());
     } else {
         s.schemaId = "rime_ice";
     }
-    Wh_FreeStringSetting(rawSchema);
 
     s.autoUpdateRimeIce = Wh_GetIntSetting(L"autoUpdateRimeIce") != 0;
     s.logVerbose = Wh_GetIntSetting(L"logVerbose") != 0;
@@ -3338,6 +3640,10 @@ BridgeSettings ReadBridgeSettings() {
 
 bool InitRimeEngineLocked(const BridgeSettings& cfg, bool fullDeploy) {
     g_rimeReady.store(false, std::memory_order_release);
+    if (cfg.storageDir.empty() || cfg.userStorageDir.empty() || cfg.userDataDir.empty()) {
+        Wh_Log(L"[Rime] Storage path or user SID unavailable, aborting initialization");
+        return false;
+    }
 
     bool didBootstrap = false;
     if (!EnsureRuntimeBootstrapped(cfg, didBootstrap)) {
@@ -3351,24 +3657,29 @@ bool InitRimeEngineLocked(const BridgeSettings& cfg, bool fullDeploy) {
 #endif
     std::wstring binDir = cfg.storageDir + L"\\bin\\" + kArchDir;
     std::wstring dllPath = binDir + L"\\rime.dll";
-    if (!FileExists(dllPath)) {
-        binDir = cfg.storageDir + L"\\bin";
-        dllPath = binDir + L"\\rime.dll";
-    }
-    std::wstring logDir = cfg.storageDir + L"\\logs";
 
-    CreateDirectoryRecursive(logDir);
+    CreateDirectoryRecursive(cfg.logDir);
+    CreateDirectoryRecursive(cfg.stagingDir);
     CreateDirectoryRecursive(cfg.userDataDir);
 
     if (!g_hRimeDll) {
+        if (!VerifyFileSha256(dllPath, kLibrimeDllSha256)) {
+            Wh_Log(L"[Rime] Refusing to load unverified rime.dll: '%s'", dllPath.c_str());
+            ShowErrorToast(
+                L10n(L"ms-pinyin-rime Startup Failed", L"ms-pinyin-rime 启动失败"),
+                L10n(L"SHA-256 verification failed for rime.dll: ", L"rime.dll 的 SHA-256 校验失败：") + dllPath);
+            return false;
+        }
         SetDllDirectoryW(binDir.c_str());
         g_hRimeDll = LoadLibraryW(dllPath.c_str());
         if (!g_hRimeDll) {
             DWORD err = GetLastError();
             Wh_Log(L"[Rime] LoadLibraryW failed (%s): '%s' err=%lu",
                    kArchDir, dllPath.c_str(), err);
-            ShowErrorToast(L"ms-pinyin-rime 启动失败",
-                           L"无法加载 rime.dll (err=" + std::to_wstring(err) + L")，目录：" + binDir);
+            ShowErrorToast(
+                L10n(L"ms-pinyin-rime Startup Failed", L"ms-pinyin-rime 启动失败"),
+                L10n(L"Failed to load rime.dll (err=", L"无法加载 rime.dll (err=") +
+                    std::to_wstring(err) + L"), dir: " + binDir);
             return false;
         }
         using RimeGetApi_t = RimeApi* (*)();
@@ -3376,15 +3687,17 @@ bool InitRimeEngineLocked(const BridgeSettings& cfg, bool fullDeploy) {
         if (!getApi) {
             DWORD err = GetLastError();
             Wh_Log(L"[Rime] GetProcAddress(rime_get_api) failed err=%lu", err);
-            ShowErrorToast(L"ms-pinyin-rime 启动失败",
-                           L"rime.dll 缺少 rime_get_api 导出，请检查运行时版本。");
+            ShowErrorToast(
+                L10n(L"ms-pinyin-rime Startup Failed", L"ms-pinyin-rime 启动失败"),
+                L10n(L"rime.dll is missing the rime_get_api export.", L"rime.dll 缺少 rime_get_api 导出，请检查运行时版本。"));
             return false;
         }
         g_rimeApi = getApi();
         if (!g_rimeApi) {
             Wh_Log(L"[Rime] rime_get_api() returned null");
-            ShowErrorToast(L"ms-pinyin-rime 启动失败",
-                           L"rime_get_api() 返回空指针，请检查 rime.dll。");
+            ShowErrorToast(
+                L10n(L"ms-pinyin-rime Startup Failed", L"ms-pinyin-rime 启动失败"),
+                L10n(L"rime_get_api() returned null.", L"rime_get_api() 返回空指针，请检查 rime.dll。"));
             return false;
         }
         Wh_Log(L"[Rime] Loaded (%s) '%s' version=%s",
@@ -3403,13 +3716,15 @@ bool InitRimeEngineLocked(const BridgeSettings& cfg, bool fullDeploy) {
 
     g_sharedDataDirUtf8 = WideToUtf8(cfg.sharedDataDir);
     g_userDataDirUtf8 = WideToUtf8(cfg.userDataDir);
-    g_logDirUtf8 = WideToUtf8(logDir);
-    std::wstring errorLogPath = logDir + L"\\rime.ms-pinyin-rime.ERROR";
+    g_stagingDirUtf8 = WideToUtf8(cfg.stagingDir);
+    g_logDirUtf8 = WideToUtf8(cfg.logDir);
+    std::wstring errorLogPath = cfg.logDir + L"\\rime.ms-pinyin-rime.ERROR";
     uint64_t errLogBefore = g_setupCalled ? GetFileSizeU64(errorLogPath) : 0;
 
     RIME_STRUCT(RimeTraits, traits);
     traits.shared_data_dir = g_sharedDataDirUtf8.c_str();
     traits.user_data_dir = g_userDataDirUtf8.c_str();
+    traits.staging_dir = g_stagingDirUtf8.c_str();
     traits.log_dir = g_logDirUtf8.c_str();
     traits.distribution_name = "ms-pinyin-rime";
     traits.distribution_code_name = "ms-pinyin-rime";
@@ -3443,8 +3758,9 @@ bool InitRimeEngineLocked(const BridgeSettings& cfg, bool fullDeploy) {
     }
 
     if (!RecreateSessionLocked(cfg)) {
-        ShowErrorToast(L"ms-pinyin-rime 启动失败",
-                       L"无法创建 Rime 会话，请查看日志：" + logDir);
+        ShowErrorToast(
+            L10n(L"ms-pinyin-rime Startup Failed", L"ms-pinyin-rime 启动失败"),
+            L10n(L"Failed to create Rime session. See logs: ", L"无法创建 Rime 会话，请查看日志：") + cfg.logDir);
         return false;
     }
 
@@ -3453,25 +3769,28 @@ bool InitRimeEngineLocked(const BridgeSettings& cfg, bool fullDeploy) {
     if (g_deployFailed.load(std::memory_order_acquire) || hadErrorLog) {
         std::wstring summary = hadErrorLog ? ReadFirstErrorLineFromOffset(errorLogPath, errLogBefore) : L"";
         if (summary.empty()) {
-            summary = L"请检查 YAML 配置或查看日志：" + errorLogPath;
+            summary = L10n(L"Check your YAML config or see log: ", L"请检查 YAML 配置或查看日志：") + errorLogPath;
         }
         Wh_Log(L"[Rime] Detected init/deploy error (deployFailed=%d errBytes=%llu->%llu): %s",
                g_deployFailed.load(std::memory_order_acquire) ? 1 : 0,
                static_cast<unsigned long long>(errLogBefore),
                static_cast<unsigned long long>(errLogAfter),
                summary.c_str());
-        ShowErrorToast(L"Rime 配置加载出错", summary);
+        ShowErrorToast(L10n(L"Rime Config Load Error", L"Rime 配置加载出错"), summary);
     } else if (didBootstrap) {
-        ShowToast(L"ms-pinyin-rime 已就绪",
-                  L"librime 引擎与雾凇词库部署完成，现在可以直接输入。",
-                  false);
+        ShowToast(
+            L10n(L"ms-pinyin-rime Ready", L"ms-pinyin-rime 已就绪"),
+            L10n(L"librime engine and rime-ice dictionary are ready to use.",
+                 L"librime 引擎与雾凇词库部署完成，现在可以直接输入。"),
+            false);
     }
 
     g_rimeReady.store(true, std::memory_order_release);
-    Wh_Log(L"[Rime] Engine ready (sid=%llu userData='%s' sharedData='%s')",
+    Wh_Log(L"[Rime] Engine ready (sid=%llu userData='%s' sharedData='%s' staging='%s')",
            static_cast<unsigned long long>(g_sessionId),
            cfg.userDataDir.c_str(),
-           cfg.sharedDataDir.c_str());
+           cfg.sharedDataDir.c_str(),
+           cfg.stagingDir.c_str());
     return true;
 }
 
@@ -3622,9 +3941,6 @@ std::vector<uint8_t> BuildStateResponseLocked(
             if (status.is_composing) {
                 hdr.flags |= kRespComposing;
             }
-            if (status.is_ascii_mode) {
-                hdr.flags |= kRespAscii;
-            }
             g_rimeApi->free_status(&status);
         }
     }
@@ -3665,11 +3981,6 @@ std::vector<uint8_t> HandleBridgeRequest(const BridgeRequest& req) {
     std::string overrideCommit;
     if (req.magic == kProtoMagic && req.version == kProtoVersion) {
         switch (static_cast<ReqOp>(req.op)) {
-            case ReqOp::Ping:
-                handled = true;
-                includeCandidates = false;
-                break;
-
             case ReqOp::Key:
                 if (g_rimeApi && g_sessionId && g_rimeReady.load(std::memory_order_relaxed)) {
                     handled = g_rimeApi->process_key(
@@ -3710,11 +4021,6 @@ std::vector<uint8_t> HandleBridgeRequest(const BridgeRequest& req) {
                         Wh_Log(L"[Bridge][Clear]");
                     }
                 }
-                break;
-
-            case ReqOp::Deploy:
-                handled = InitRimeEngineLocked(g_settings, true);
-                includeCandidates = false;
                 break;
 
             case ReqOp::SetPageSize: {
@@ -3946,14 +4252,17 @@ bool WriteExactOverlapped(HANDLE hPipe, const void* src, DWORD len, HANDLE hIoEv
     return true;
 }
 
-HANDLE CreateBridgePipeInstance() {
+HANDLE CreateBridgePipeInstance(const std::wstring& userSid) {
+    if (userSid.empty()) {
+        return INVALID_HANDLE_VALUE;
+    }
+
+    std::wstring sddl = L"D:P(A;;GA;;;" + userSid + L")";
     PSECURITY_DESCRIPTOR pSd = nullptr;
-    // Allow Authenticated Users R/W + Low Mandatory Level so ctfmon.exe (High IL / UIAccess)
-    // and normal user processes can all connect cleanly.
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            L"D:(A;;GRGW;;;AU)S:(ML;;NW;;;LW)", SDDL_REVISION_1, &pSd, nullptr)) {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            L"D:(A;;GRGW;;;AU)", SDDL_REVISION_1, &pSd, nullptr);
+            sddl.c_str(), SDDL_REVISION_1, &pSd, nullptr)) {
+        Wh_Log(L"[Bridge] Failed to build pipe SDDL err=%lu", GetLastError());
+        return INVALID_HANDLE_VALUE;
     }
 
     SECURITY_ATTRIBUTES sa{};
@@ -3961,19 +4270,18 @@ HANDLE CreateBridgePipeInstance() {
     sa.lpSecurityDescriptor = pSd;
     sa.bInheritHandle = FALSE;
 
+    std::wstring pipeName = GetBridgePipeName();
     HANDLE hPipe = CreateNamedPipeW(
-        kPipeName,
-        PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
-        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-        4,
+        pipeName.c_str(),
+        PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+        1,
         65536,
         65536,
         0,
-        pSd ? &sa : nullptr);
+        &sa);
 
-    if (pSd) {
-        LocalFree(pSd);
-    }
+    LocalFree(pSd);
     return hPipe;
 }
 
@@ -3991,7 +4299,7 @@ DWORD WINAPI CheckRimeIceUpdateThreadProc(LPVOID /*param*/) {
         return 0;
     }
 
-    Wh_Log(L"[Update] Background update check started");
+    Wh_Log(L"[Update] Background dictionary/config update check started");
     std::wstring latestSha = FetchLatestRimeIceCommitSha();
     if (latestSha.empty() || g_stopRequested.load(std::memory_order_acquire)) {
         return 0;
@@ -4007,7 +4315,7 @@ DWORD WINAPI CheckRimeIceUpdateThreadProc(LPVOID /*param*/) {
     Wh_Log(L"[Update] New rime-ice commit detected: %.*s (local=%s), downloading...",
            7, latestSha.c_str(), savedBuf[0] ? savedBuf : L"none");
 
-    std::wstring tempRoot = cfg.storageDir + L"\\_upd_" + std::to_wstring(GetTickCount64());
+    std::wstring tempRoot = cfg.userStorageDir + L"\\_upd_" + std::to_wstring(GetTickCount64());
     CreateDirectoryRecursive(tempRoot);
 
     std::wstring url = L"https://github.com/iDvel/rime-ice/archive/" + latestSha + L".zip";
@@ -4028,6 +4336,9 @@ DWORD WINAPI CheckRimeIceUpdateThreadProc(LPVOID /*param*/) {
         return 0;
     }
 
+    // Only update dictionaries and YAML configs; never overwrite pinned Lua scripts.
+    StripLuaFilesRecursive(innerDir);
+
     // Preserve user custom_phrase.txt if already present
     if (FileExists(cfg.userDataDir + L"\\custom_phrase.txt")) {
         DeleteFileW((innerDir + L"\\custom_phrase.txt").c_str());
@@ -4039,7 +4350,7 @@ DWORD WINAPI CheckRimeIceUpdateThreadProc(LPVOID /*param*/) {
         g_settings.userDataDir == cfg.userDataDir &&
         g_rimeApi && g_rimeReady.load(std::memory_order_relaxed)) {
         if (MoveDirectoryContents(innerDir, cfg.userDataDir)) {
-            std::wstring errorLogPath = cfg.storageDir + L"\\logs\\rime.ms-pinyin-rime.ERROR";
+            std::wstring errorLogPath = cfg.logDir + L"\\rime.ms-pinyin-rime.ERROR";
             uint64_t errBefore = GetFileSizeU64(errorLogPath);
             g_deployFailed.store(false, std::memory_order_release);
 
@@ -4058,7 +4369,7 @@ DWORD WINAPI CheckRimeIceUpdateThreadProc(LPVOID /*param*/) {
             uint64_t errAfter = GetFileSizeU64(errorLogPath);
             if (sessOk && !g_deployFailed.load(std::memory_order_acquire) && errAfter <= errBefore) {
                 Wh_SetStringValue(kRimeIceCommitValueName, latestSha.c_str());
-                Wh_Log(L"[Update] rime-ice updated and deployed cleanly to %.*s",
+                Wh_Log(L"[Update] rime-ice dictionaries/configs updated and deployed cleanly to %.*s",
                        7, latestSha.c_str());
             } else {
                 Wh_Log(L"[Update] rime-ice deploy reported errors for %.*s (sessOk=%d deployFailed=%d err=%llu->%llu)",
@@ -4081,6 +4392,18 @@ DWORD WINAPI CheckRimeIceUpdateThreadProc(LPVOID /*param*/) {
 DWORD WINAPI PipeServerThreadProc(LPVOID /*param*/) {
     Wh_Log(L"[Bridge] Server thread started (PID=%lu)", GetCurrentProcessId());
 
+    // Claim the per-session, user-restricted named pipe immediately before downloading/deploying
+    // so no other process can take the pipe name during startup.
+    AcquireSRWLockShared(&g_rimeLock);
+    std::wstring userSid = g_settings.userSid;
+    ReleaseSRWLockShared(&g_rimeLock);
+
+    HANDLE hPipe = CreateBridgePipeInstance(userSid);
+    if (hPipe == INVALID_HANDLE_VALUE) {
+        Wh_Log(L"[Bridge] CreateNamedPipeW failed err=%lu", GetLastError());
+        return 1;
+    }
+
     // Initialize Rime on the worker thread so WhTool_ModInit never blocks Windhawk startup.
     AcquireSRWLockExclusive(&g_rimeLock);
     bool initOk = InitRimeEngineLocked(g_settings, false);
@@ -4099,16 +4422,26 @@ DWORD WINAPI PipeServerThreadProc(LPVOID /*param*/) {
     HANDLE hIoEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!hIoEvent) {
         Wh_Log(L"[Bridge] CreateEventW failed err=%lu", GetLastError());
+        CloseHandle(hPipe);
         return 1;
     }
 
-    while (!g_stopRequested.load(std::memory_order_acquire)) {
-        HANDLE hPipe = CreateBridgePipeInstance();
-        if (hPipe == INVALID_HANDLE_VALUE) {
-            Wh_Log(L"[Bridge] CreateNamedPipeW failed err=%lu", GetLastError());
-            WaitForSingleObject(g_stopEvent, 1000);
-            continue;
+    auto HandlePendingReinit = []() {
+        if (g_reinitRequested.exchange(false, std::memory_order_acq_rel)) {
+            if (g_reinitEvent) {
+                ResetEvent(g_reinitEvent);
+            }
+            AcquireSRWLockExclusive(&g_rimeLock);
+            if (!g_stopRequested.load(std::memory_order_acquire)) {
+                Wh_Log(L"[Bridge] Reinitializing Rime on worker thread after settings change");
+                InitRimeEngineLocked(g_settings, false);
+            }
+            ReleaseSRWLockExclusive(&g_rimeLock);
         }
+    };
+
+    while (!g_stopRequested.load(std::memory_order_acquire)) {
+        HandlePendingReinit();
 
         ResetEvent(hIoEvent);
         OVERLAPPED ov{};
@@ -4119,14 +4452,18 @@ DWORD WINAPI PipeServerThreadProc(LPVOID /*param*/) {
             if (err == ERROR_PIPE_CONNECTED) {
                 connected = TRUE;
             } else if (err == ERROR_IO_PENDING) {
-                HANDLE waits[2] = {hIoEvent, g_stopEvent};
-                DWORD wr = WaitForMultipleObjects(2, waits, FALSE, INFINITE);
+                HANDLE waits[3] = {hIoEvent, g_stopEvent, g_reinitEvent};
+                DWORD waitCount = g_reinitEvent ? 3 : 2;
+                DWORD wr = WaitForMultipleObjects(waitCount, waits, FALSE, INFINITE);
                 if (wr == WAIT_OBJECT_0) {
                     DWORD dummy = 0;
                     connected = GetOverlappedResult(hPipe, &ov, &dummy, FALSE);
+                } else if (wr == WAIT_OBJECT_0 + 2) {
+                    CancelIoEx(hPipe, &ov);
+                    HandlePendingReinit();
+                    continue;
                 } else {
                     CancelIoEx(hPipe, &ov);
-                    CloseHandle(hPipe);
                     break;
                 }
             }
@@ -4135,6 +4472,7 @@ DWORD WINAPI PipeServerThreadProc(LPVOID /*param*/) {
         if (connected) {
             Wh_Log(L"[Bridge] Client connected");
             while (!g_stopRequested.load(std::memory_order_acquire)) {
+                HandlePendingReinit();
                 BridgeRequest req{};
                 if (!ReadExactOverlapped(hPipe, &req, sizeof(req), hIoEvent)) {
                     break;
@@ -4147,10 +4485,9 @@ DWORD WINAPI PipeServerThreadProc(LPVOID /*param*/) {
             Wh_Log(L"[Bridge] Client disconnected");
             DisconnectNamedPipe(hPipe);
         }
-
-        CloseHandle(hPipe);
     }
 
+    CloseHandle(hPipe);
     CloseHandle(hIoEvent);
 
     AcquireSRWLockExclusive(&g_rimeLock);
@@ -4170,12 +4507,27 @@ DWORD WINAPI PipeServerThreadProc(LPVOID /*param*/) {
 BOOL WhTool_ModInit() {
     Wh_Log(L"[Bridge] WhTool_ModInit (PID=%lu)", GetCurrentProcessId());
     g_settings = ReadBridgeSettings();
+    if (g_settings.storageDir.empty() || g_settings.userSid.empty()) {
+        Wh_Log(L"[Bridge] Missing Windhawk storage path or user SID; refusing to start backend");
+        return FALSE;
+    }
+
     g_logVerbose.store(g_settings.logVerbose, std::memory_order_relaxed);
     g_stopRequested.store(false, std::memory_order_release);
+    g_reinitRequested.store(false, std::memory_order_release);
 
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) {
-        Wh_Log(L"[Bridge] CreateEventW(stop) failed err=%lu", GetLastError());
+    g_reinitEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent || !g_reinitEvent) {
+        Wh_Log(L"[Bridge] CreateEventW failed err=%lu", GetLastError());
+        if (g_stopEvent) {
+            CloseHandle(g_stopEvent);
+            g_stopEvent = nullptr;
+        }
+        if (g_reinitEvent) {
+            CloseHandle(g_reinitEvent);
+            g_reinitEvent = nullptr;
+        }
         return FALSE;
     }
 
@@ -4184,6 +4536,8 @@ BOOL WhTool_ModInit() {
         Wh_Log(L"[Bridge] CreateThread failed err=%lu", GetLastError());
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
+        CloseHandle(g_reinitEvent);
+        g_reinitEvent = nullptr;
         return FALSE;
     }
 
@@ -4194,6 +4548,7 @@ void WhTool_ModSettingsChanged() {
     BridgeSettings next = ReadBridgeSettings();
     g_logVerbose.store(next.logVerbose, std::memory_order_relaxed);
 
+    bool needAsyncReinit = false;
     AcquireSRWLockExclusive(&g_rimeLock);
     bool dirChanged = (next.userDataDir != g_settings.userDataDir) ||
                       (next.sharedDataDir != g_settings.sharedDataDir);
@@ -4201,8 +4556,9 @@ void WhTool_ModSettingsChanged() {
     g_settings = next;
 
     if (dirChanged) {
-        Wh_Log(L"[Bridge] Rime data directory changed, reinitializing Rime");
-        InitRimeEngineLocked(g_settings, false);
+        Wh_Log(L"[Bridge] Rime data directory changed, scheduling background reinitialization");
+        g_reinitRequested.store(true, std::memory_order_release);
+        needAsyncReinit = true;
     } else if (schemaChanged && g_rimeApi && g_sessionId && g_rimeReady.load(std::memory_order_relaxed)) {
         g_appliedPageSize = 0;
         if (g_desiredPageSize >= 1 && g_desiredPageSize <= 10 &&
@@ -4214,6 +4570,10 @@ void WhTool_ModSettingsChanged() {
                Utf8ToWide(g_settings.schemaId.c_str()).c_str(), g_appliedPageSize);
     }
     ReleaseSRWLockExclusive(&g_rimeLock);
+
+    if (needAsyncReinit && g_reinitEvent) {
+        SetEvent(g_reinitEvent);
+    }
 }
 
 void WhTool_ModUninit() {
@@ -4231,6 +4591,11 @@ void WhTool_ModUninit() {
         WaitForSingleObject(g_updateThread, 2000);
         CloseHandle(g_updateThread);
         g_updateThread = nullptr;
+    }
+    WaitForToastThreads();
+    if (g_reinitEvent) {
+        CloseHandle(g_reinitEvent);
+        g_reinitEvent = nullptr;
     }
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
@@ -4457,11 +4822,8 @@ BOOL Wh_ModInit() {
         g_hostRole = HostRole::FrontendCtfmon;
         return FrontendMod::Wh_ModInit();
     }
-    if (IsCurrentProcessName(L"windhawk.exe")) {
-        g_hostRole = HostRole::BackendWindhawk;
-        return BridgeMod::Wh_ModInit();
-    }
-    return FALSE;
+    g_hostRole = HostRole::BackendWindhawk;
+    return BridgeMod::Wh_ModInit();
 }
 
 void Wh_ModAfterInit() {
@@ -4475,6 +4837,12 @@ void Wh_ModSettingsChanged() {
         FrontendMod::Wh_ModSettingsChanged();
     } else if (g_hostRole == HostRole::BackendWindhawk) {
         BridgeMod::Wh_ModSettingsChanged();
+    }
+}
+
+void Wh_ModBeforeUninit() {
+    if (g_hostRole == HostRole::FrontendCtfmon) {
+        FrontendMod::Wh_ModBeforeUninit();
     }
 }
 
