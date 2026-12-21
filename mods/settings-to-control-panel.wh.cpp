@@ -2594,14 +2594,14 @@ static void InstallDeskCplRedirectSkipHook() {
         Wh_Log(L"[DESK-CPL] shell32.dll is unavailable");
         return;
     }
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
         {
             {L"int __cdecl CPL_CheckLegacyMappings(struct CPLEXECINFO *,enum _MAPPEDCPLTYPE *)"},
             &g_origCplCheckLegacyMappings,
             CplCheckLegacyMappings_SkipDeskCpl,
         },
     };
-    if (!WindhawkUtils::HookSymbols(shell32, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(shell32, shell32DllHooks, ARRAYSIZE(shell32DllHooks))) {
         Wh_Log(L"[DESK-CPL] CPL_CheckLegacyMappings could not be hooked");
     }
 }
