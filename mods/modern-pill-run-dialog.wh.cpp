@@ -1,12 +1,13 @@
 // ==WindhawkMod==
 // @id              modern-pill-run-dialog
 // @name            MPRD - Modern Pill Run Dialog
-// @description     Replaces the classic Windows Run dialog (Win+R) with a clean, modern floating pill bar featuring MPRD Blur, MPRD Legacy, M-11 Compact, Liquid Glass, Midnight Aurora, DirectWrite typography, and polished animations.
-// @version         1.2.0
+// @description     Replaces the classic Windows Run dialog (Win+R and Task Manager Run new task) with a clean, modern floating pill bar featuring 8 themes (including M-11 Legacy & inBar Solid/Blur), realtime App & Steam search, smart web/offline detection, 9-grid positions, DirectWrite typography, and polished animations.
+// @version         1.3.0
 // @author          darkostepbro
 // @github          https://github.com/darkostepbro
 // @license         GPL-3.0
 // @include         explorer.exe
+// @include         taskmgr.exe
 // @compilerOptions -lgdi32 -luser32 -ladvapi32 -lgdiplus -ld2d1 -ldwrite -lshell32 -lcomdlg32 -lshlwapi -lole32 -luuid
 // ==/WindhawkMod==
 
@@ -32,28 +33,44 @@ Classic obsidian matte floating pill with crisp rim lighting and soft diffused s
 ![MPRD Legacy](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/mprd-legacy.png)
 
 ### 3. M-11 Compact
-Ultra-minimalist single expandable dark command bar with outline icons (`search`, folder, `( > )`) and inline unified suggestions list.
+Ultra-minimalist solid dark single expandable command bar with outline icons (`search`, folder, `( > )`), Fluent Liquid Search-to-Guard Admin toggle, and inline unified suggestions list.
 
-![M-11 Compact](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/m-11.png)
+![M-11 Compact](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/m-11_compact.png)
 
-### 4. Liquid Glass
+### 4. M-11 Legacy
+Tactile Surface UI matte charcoal (`#171717`) unified command palette with specular hairline border, warm amber (`#EAB308`) caret & Admin accents, Fluent Liquid Guard toggle, full-capsule recent-history chips (with per-command permanent `X` delete), and keycap badges.
+
+![M-11 Legacy](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/m-11_legacy.png)
+
+### 5. Liquid Glass
 Translucent convex liquid glass capsule with bright crystalline top/bottom rim reflections, soft bottom internal glow, and a circular right-arrow (`->`) icon-only action button.
 
 ![Liquid Glass](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/liquid-glass.png)
 
-### 5. Midnight Aurora
+### 6. Midnight Aurora
 Deep smoked indigo-obsidian frosted glass with a subtle cyan-to-violet ambient rim gradient.
 
 ![Midnight Aurora](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/aurora-midnight.png)
 
+### 7. inBar Solid
+Ultra-minimal borderless pure black (`#000000`) command bar with `#CCCCCC -> #FFFFFF` outline icons, Fluent Liquid Search-to-Guard Admin toggle, horizontally scrollable recent-history chips (with per-command permanent `X` delete), and search preview rows with smart `Open file location` and `>` actions.
+
+![inBar Solid](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/inbar-solid.png)
+
+### 8. inBar Blur
+Minimalist borderless frosted bar matching the Figma Uniform 50 Blur spec (`#000000` at 15% opacity with smooth uniform backdrop blur and `#FFFFFF` 15% hover tiles), paired with Fluent Liquid Guard toggle, scrollable recent-history chips, and smart search preview rows.
+
+![inBar Blur](https://raw.githubusercontent.com/darkostepbro/Windhawk-mods/main/MPRD/assets/inbar-blur.png)
+
 ## Key Features
 - **DirectWrite Smooth Typography** - Crisp grayscale anti-aliased rendering (defaults to **Google Sans**, with graceful fallback to Segoe UI Variable / Segoe UI).
 - **Custom with your Favorite Font** - Enter any installed Windows font family name in Mod Settings.
-- **Transparent Background (`10% - 100%`)** - Fine-tune background/glass transparency from a dropdown.
+- **Realtime App, Steam & Web Search** - Instant search across installed Start Menu apps, Steam libraries, Windows commands, web addresses, and default-browser web search.
 - **Rounded Window (`10% - 50%`)** - Custom border radius applied cleanly to the entire Run dialog window (minimum `10%`, never `0`).
 - **Responsive Pill Window (`WIDTHxHEIGHT`)** - Customize width and height cleanly; icons, buttons, and typography auto-scale responsively.
+- **9-Grid Position Presets & Remember Dragged Position** - Place MPRD across a full 9-point screen grid (including Bottom Center right above the Start menu and Bottom Left classic) and optionally remember your last dragged position per Windows user.
+- **Task Manager "Run new task" Support** - Works seamlessly for both `Win + R` (`explorer.exe`) and Task Manager's *Run new task* (`taskmgr.exe`).
 - **Show Run Dialog on Taskbar & Move with Cursor** - Toggle Windows Taskbar presence and cursor dragging.
-- **Authentic Bottom-Left (Classic) Position** - Sits snugly above the taskbar and unfolds suggestions upward.
 - **Polished Micro-Animations** - Smooth top-to-bottom open/close glides, smooth hover transitions across all controls, gradient hover sweep on the Run button, typing glow feedback, and a luminous 360-degree in-place icon spin right before launching.
 
 ## Screen Resolution Guide (`1920x1080` and Below)
@@ -76,33 +93,36 @@ If you use a `1920x1080` display or smaller, adjust **Pill Window (px)** in Mod 
 
 ## Comparison With Similar Mods
 - **Modern Run Dialog UI** (`modern-run-dialog-ui`) replaces Win + R and Task Manager's Run task with a Compact Mini-Pill layout, Liquid Glass and Windows 11 blur themes, `RunMRU` history with suggestions and Tab completion, and elevation options.
-- **MPRD** uses an independent `GDI+` + `Direct2D` + `DirectWrite` floating-pill architecture with 5 custom-drawn pill themes (`MPRD Blur`, `MPRD Legacy`, single-pill borderless `M-11 Compact`, crystalline bevel `Liquid Glass`, and `Midnight Aurora`), inline ghost-text autocomplete rendered directly inside the pill input, a 360-degree launch spin animation, and per-user Windhawk mod history storage.
+- **MPRD** uses an independent `GDI+` + `Direct2D` + `DirectWrite` floating-pill architecture with 8 custom-drawn themes (`MPRD Blur`, `MPRD Legacy`, `M-11 Compact`, Surface UI `M-11 Legacy`, `Liquid Glass`, `Midnight Aurora`, `inBar Solid`, `inBar Blur`), realtime Start Menu & Steam game search, universal domain & native NCSI offline detection with 1x white border sweep, Fluent Liquid Search-to-Guard Admin transitions, inline ghost-text autocomplete, 9-grid position presets with optional per-user drag memory, and per-user Windhawk mod history storage with per-command permanent deletion.
 
 ---
 
 # MPRD - Modern Pill Run Dialog (Bahasa Indonesia)
 
-Mengganti dialog Run klasik Windows (`Win + R`) menjadi *floating pill command bar*
+Mengganti dialog Run klasik Windows (`Win + R` dan Task Manager *Run new task*) menjadi *floating pill command bar*
 yang modern, bersih, dan responsif dengan **render teks DirectWrite anti-pecah**,
-**efek blur Acrylic live**, pilihan desain ultra-minimalis & liquid glass,
-sinkronisasi riwayat `RunMRU` Windows, autocomplete instan, mode Admin 1-klik,
-custom rounded window, dan animasi polish yang halus.
+**efek blur Acrylic live**, 8 pilihan tema (termasuk `inBar` & `M-11 Legacy` Surface UI),
+pencarian aplikasi & game Steam realtime, deteksi domain universal & status offline,
+autocomplete instan, mode Admin 1-klik, 9 preset posisi layar, dan animasi polish yang halus.
 
 ## Pilihan Tema
 1. **MPRD Blur** - Efek blur Acrylic gelap seamless dengan luminosity seimbang, tint halus, dan micro-grain tipis.
-2. **MPRD Legacy** - Permukaan gelap obsidian matte klasik dengan rim highlight tipis dan bayangan lembut.
-3. **M-11 Compact** - UI super minimalis dengan satu window menyatu, icon outline bersih (`search`, folder, `( > )`), dan daftar saran terintegrasi di dalam kotak yang sama.
-4. **Liquid Glass** - Kapsul liquid glass transparan dengan pantulan rim kaca putih kristal terang di atas/bawah, pendar cahaya lembut di tepi bawah, dan tombol lingkaran icon panah kanan (`->`) tanpa label teks.
-5. **Midnight Aurora** - Kaca gelap indigo-obsidian dengan aksen gradasi rim tipis cyan ke violet.
+2. **MPRD Legacy** - Permukaan gelap obsidian matte solid dengan rim highlight tipis dan bayangan lembut.
+3. **M-11 Compact** - UI solid super minimalis dengan satu window menyatu, icon outline bersih, transisi Fluent Liquid Guard, dan daftar saran terintegrasi.
+4. **M-11 Legacy** - Tampilan Surface UI matte charcoal (`#171717`) dengan caret kuning amber, kapsul riwayat scroll horizontal (+ hapus permanen per command), dan tombol keycap.
+5. **Liquid Glass** - Kapsul liquid glass transparan dengan pantulan rim kaca putih kristal terang di atas/bawah dan tombol lingkaran panah kanan (`->`).
+6. **Midnight Aurora** - Kaca gelap indigo-obsidian dengan aksen gradasi rim tipis cyan ke violet.
+7. **inBar Solid** - Bar perintah hitam solid (`#000000`) tanpa border dengan icon `#CCCCCC -> #FFFFFF`, Fluent Liquid Search-to-Guard, chip riwayat scroll horizontal (+ hapus permanen `X` per command), serta tombol pintar `Open file location` & `>`.
+8. **inBar Blur** - Bar kaca blur halus (Figma Uniform 50 + `#000000` 15% solid) tanpa border dengan hover `#FFFFFF` 15%, Fluent Liquid Guard, chip riwayat scroll horizontal, dan baris hasil pencarian pintar.
 
 ## Fitur Utama
 - **Teks Mulus DirectWrite** - Bebas piksel/pecah dengan default font **Google Sans** (otomatis fallback ke Segoe UI Variable / Segoe UI jika belum terinstall).
 - **Custom with your Favorite Font** - Ganti ke font favorit yang terinstall di PC kamu.
-- **Transparent Background (`10% - 100%`)** - Atur tingkat transparansi kaca/background langsung dari dropdown.
-- **Rounded Window (`10% - 50%`)** - Custom border radius untuk keseluruhan window Run dialog (minimal `10%`, tidak bisa `0`).
-- **Pill Window (px) Responsif (`LEBARxTINGGI`)** - Custom lebar & tinggi pill secara responsif tanpa tampilan melenceng.
-- **Show Run Dialog on Taskbar & Move with Cursor** - Opsi menampilkan MPRD di Taskbar Windows dan opsi drag/kunci posisi dengan kursor.
-- **Animasi Polish Lengkap** - Animasi buka/tutup dari atas ke bawah, animasi hover halus di seluruh kontrol, gradasi hover di tombol Run, efek ketik, dan putaran 360-degree bercahaya pada icon kiri sebelum membuka aplikasi.
+- **Pencarian Aplikasi, Steam & Web Realtime** - Cari aplikasi Start Menu, game Steam di semua drive, alamat web/subdomain custom tanpa `https://`, dan pencarian internet langsung ke browser default dengan deteksi offline bawaan Windows (`Sorry, You're offline now.`).
+- **9-Grid Posisi Layar & Remember Dragged Position** - Pilih 9 titik posisi (termasuk *Bottom Center* di atas Start Menu) dan opsi simpan posisi hasil drag per akun Windows.
+- **Dukungan Task Manager "Run new task"** - Berjalan mulus di `explorer.exe` maupun `taskmgr.exe`.
+- **Rounded Window (`10% - 50%`) & Pill Window (px) Responsif** - Custom radius sudut dan ukuran lebar x tinggi secara responsif.
+- **Animasi Polish Lengkap** - Animasi buka/tutup halus, Fluent Liquid Search-to-Guard morph, transisi warna kuning Admin, 1x white lighting sweep di border saat membuka web, dan putaran 360-degree pada icon kiri.
 
 ## Panduan Ukuran untuk Layar Resolusi `1920x1080` ke Bawah
 Untuk pengguna layar resolusi **`1920x1080` ke bawah**, silakan ubah pengaturan **Pill Window (px)** di tab **Settings** agar proporsional di layar masing-masing:
@@ -135,32 +155,27 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
     - "mprdBlur": "MPRD Blur"
     - "mprdLegacy": "MPRD Legacy"
     - "m11Compact": "M-11 Compact"
+    - "m11Legacy": "M-11 Legacy"
     - "liquidGlass": "Liquid Glass"
     - "midnightAurora": "Midnight Aurora"
-- transparentBackground: "50"
-  $name: "Transparent Background"
-  $description: "Adjust background transparency intensity (10% = subtle transparency, 100% = maximum transparency)."
-  $options:
-    - "10": "10%"
-    - "20": "20%"
-    - "30": "30%"
-    - "40": "40%"
-    - "50": "50%"
-    - "60": "60%"
-    - "70": "70%"
-    - "80": "80%"
-    - "90": "90%"
-    - "100": "100%"
+    - "inBarSolid": "inBar Solid"
+    - "inBarBlur": "inBar Blur"
 - roundedWindow: 34
   $name: "Rounded Window (%)"
   $description: "Custom border radius for the entire Run dialog window (10 to 50; minimum 10% so corners are never 0). Example: 14 = Compact rounded, 34 = Smooth pill, 50 = Full capsule."
 - position: "centerTop"
   $name: "Dialog Position"
-  $description: "Where the floating pill appears on the active monitor."
+  $description: "Where the floating pill appears on the active monitor (9-point grid). Changing this preset resets any remembered dragged position."
   $options:
-    - "centerTop": "Center Top (Command Bar)"
+    - "topLeft": "Top Left"
+    - "centerTop": "Top Center (Command Bar)"
+    - "topRight": "Top Right"
+    - "centerLeft": "Middle Left"
     - "center": "Screen Center"
+    - "centerRight": "Middle Right"
     - "bottomLeft": "Bottom Left (Classic)"
+    - "bottomCenter": "Bottom Center (Above Start Menu)"
+    - "bottomRight": "Bottom Right"
 - pillWindow: "520x64"
   $name: "Pill Window (px)"
   $description: "Responsive pill size in WIDTHxHEIGHT px (e.g. 520x64, 580x60 for 1080p, 520x56 for 768p). Width: 420-920, Height: 48-88."
@@ -173,9 +188,12 @@ Created & maintained by **[darkostepbro](https://github.com/darkostepbro)** (`gi
 - allowDragMove: true
   $name: "Move Run Dialog with Cursor"
   $description: "Allow dragging the floating pill anywhere on screen with your mouse cursor."
+- rememberPosition: false
+  $name: "Remember Dragged Position"
+  $description: "When enabled, remembers the pill's screen position after dragging it with your mouse (per Windows user). Leave off to always open at the chosen Dialog Position preset."
 - showStatusTab: true
   $name: "Show Top-Left Status Tab"
-  $description: "Shows the attached top-left tab (acts as a one-click Admin toggle; hidden automatically in M-11 Compact)."
+  $description: "Shows the attached top-left Switch to Admin/User tab (hidden automatically in M-11 Compact, M-11 Legacy, inBar Solid, and inBar Blur)."
 - showHistoryDropdown: true
   $name: "Show History & Suggestions"
   $description: "Displays recent RunMRU history and quick command suggestions."
@@ -208,10 +226,12 @@ using std::min;
 #include <d2d1.h>
 #include <dwrite.h>
 #include <gdiplus.h>
+#include <netlistmgr.h>
 #include <propsys.h>
 #include <sddl.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 #include <windhawk_utils.h>
 
@@ -224,17 +244,25 @@ enum class ThemeMode {
     M11Compact = 2,
     LiquidGlass = 3,
     MidnightAurora = 4,
+    InBarSolid = 5,
+    InBarBlur = 6,
+    Surface = 7,
 };
 
 enum class DialogPosition {
     CenterTop = 0,
     Center = 1,
     BottomLeft = 2,
+    TopLeft = 3,
+    TopRight = 4,
+    CenterLeft = 5,
+    CenterRight = 6,
+    BottomCenter = 7,
+    BottomRight = 8,
 };
 
 struct ModSettings {
     ThemeMode theme = ThemeMode::MprdBlur;
-    int transparentBackground = 50;
     int roundedWindow = 34;
     DialogPosition position = DialogPosition::CenterTop;
     int pillWidth = 520;
@@ -242,6 +270,7 @@ struct ModSettings {
     std::wstring customFont = L"Google Sans";
     bool showOnTaskbar = false;
     bool allowDragMove = true;
+    bool rememberPosition = false;
     bool showStatusTab = true;
     bool showHistoryDropdown = true;
     bool closeOnFocusLoss = true;
@@ -313,19 +342,16 @@ void LoadSettings() {
             s.theme = ThemeMode::LiquidGlass;
         } else if (wcscmp(themeStr, L"midnightAurora") == 0) {
             s.theme = ThemeMode::MidnightAurora;
+        } else if (wcscmp(themeStr, L"inBarSolid") == 0) {
+            s.theme = ThemeMode::InBarSolid;
+        } else if (wcscmp(themeStr, L"inBarBlur") == 0) {
+            s.theme = ThemeMode::InBarBlur;
+        } else if (wcscmp(themeStr, L"m11Legacy") == 0 || wcscmp(themeStr, L"surface") == 0) {
+            s.theme = ThemeMode::Surface;
         } else {
             s.theme = ThemeMode::MprdBlur;
         }
         Wh_FreeStringSetting(themeStr);
-    }
-
-    PCWSTR transpStr = Wh_GetStringSetting(L"transparentBackground");
-    if (transpStr) {
-        int val = _wtoi(transpStr);
-        if (val < 10) val = 10;
-        if (val > 100) val = 100;
-        s.transparentBackground = val;
-        Wh_FreeStringSetting(transpStr);
     }
 
     int rw = Wh_GetIntSetting(L"roundedWindow");
@@ -335,10 +361,22 @@ void LoadSettings() {
 
     PCWSTR posStr = Wh_GetStringSetting(L"position");
     if (posStr) {
-        if (wcscmp(posStr, L"center") == 0) {
+        if (wcscmp(posStr, L"topLeft") == 0) {
+            s.position = DialogPosition::TopLeft;
+        } else if (wcscmp(posStr, L"topRight") == 0) {
+            s.position = DialogPosition::TopRight;
+        } else if (wcscmp(posStr, L"centerLeft") == 0) {
+            s.position = DialogPosition::CenterLeft;
+        } else if (wcscmp(posStr, L"center") == 0) {
             s.position = DialogPosition::Center;
+        } else if (wcscmp(posStr, L"centerRight") == 0) {
+            s.position = DialogPosition::CenterRight;
         } else if (wcscmp(posStr, L"bottomLeft") == 0) {
             s.position = DialogPosition::BottomLeft;
+        } else if (wcscmp(posStr, L"bottomCenter") == 0) {
+            s.position = DialogPosition::BottomCenter;
+        } else if (wcscmp(posStr, L"bottomRight") == 0) {
+            s.position = DialogPosition::BottomRight;
         } else {
             s.position = DialogPosition::CenterTop;
         }
@@ -362,6 +400,7 @@ void LoadSettings() {
 
     s.showOnTaskbar = Wh_GetIntSetting(L"showOnTaskbar") != 0;
     s.allowDragMove = Wh_GetIntSetting(L"allowDragMove") != 0;
+    s.rememberPosition = Wh_GetIntSetting(L"rememberPosition") != 0;
     s.showStatusTab = Wh_GetIntSetting(L"showStatusTab") != 0;
     s.showHistoryDropdown = Wh_GetIntSetting(L"showHistoryDropdown") != 0;
     s.closeOnFocusLoss = Wh_GetIntSetting(L"closeOnFocusLoss") != 0;
@@ -390,6 +429,7 @@ enum class SuggestionKind {
     System,
     Folder,
     Web,
+    App,
 };
 
 struct SuggestionItem {
@@ -398,7 +438,384 @@ struct SuggestionItem {
     std::wstring description;
     std::wstring badge;
     SuggestionKind kind;
+    bool canOpenLocation = false;
 };
+
+struct InstalledAppEntry {
+    std::wstring name;
+    std::wstring lowerName;
+    std::wstring launchPath;
+};
+
+bool IsLikelyWebAddress(const std::wstring& raw) {
+    std::wstring s = TrimW(raw);
+    if (s.empty() || s.find(L' ') != std::wstring::npos) return false;
+    if (s.size() >= 2 && s[1] == L':') return false;
+    if (s[0] == L'%' || s[0] == L'\\' || s[0] == L'/') return false;
+
+    std::wstring low = ToLowerW(s);
+    if (low.rfind(L"http://", 0) == 0 || low.rfind(L"https://", 0) == 0 || low.rfind(L"www.", 0) == 0) {
+        return true;
+    }
+    if (low.rfind(L"ms-settings:", 0) == 0 || low.rfind(L"shell:", 0) == 0 ||
+        low.rfind(L"steam://", 0) == 0 || low.rfind(L"websearch:", 0) == 0) {
+        return false;
+    }
+
+    size_t slash = low.find_first_of(L"/?#");
+    std::wstring hostPort = (slash == std::wstring::npos) ? low : low.substr(0, slash);
+    size_t colon = hostPort.find(L':');
+    std::wstring host = (colon == std::wstring::npos) ? hostPort : hostPort.substr(0, colon);
+    if (colon != std::wstring::npos) {
+        std::wstring port = hostPort.substr(colon + 1);
+        if (port.empty()) return false;
+        for (wchar_t c : port) {
+            if (c < L'0' || c > L'9') return false;
+        }
+        if (host == L"localhost") return true;
+    }
+
+    if (host.empty() || host.front() == L'.' || host.back() == L'.' || host.find(L"..") != std::wstring::npos) {
+        return false;
+    }
+
+    // Check IPv4 address (e.g. 192.168.1.1)
+    {
+        int dots = 0;
+        bool allDigitsAndDots = true;
+        for (wchar_t c : host) {
+            if (c == L'.') ++dots;
+            else if (c < L'0' || c > L'9') { allDigitsAndDots = false; break; }
+        }
+        if (allDigitsAndDots && dots == 3) return true;
+    }
+
+    size_t dot = host.rfind(L'.');
+    if (dot == std::wstring::npos || dot == 0 || dot + 2 > host.size()) return false;
+
+    // Validate host label characters (letters, digits, hyphen, dot)
+    for (wchar_t c : host) {
+        bool ok = (c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'.';
+        if (!ok) return false;
+    }
+
+    std::wstring tld = host.substr(dot + 1);
+    if (tld.size() < 2 || tld.size() > 12) return false;
+    for (wchar_t c : tld) {
+        if (c < L'a' || c > L'z') return false;
+    }
+
+    // Exclude local Windows file/executable/script/document extensions so they aren't treated as domains
+    static const wchar_t* kLocalExts[] = {
+        L"exe", L"bat", L"cmd", L"msc", L"cpl", L"dll", L"sys", L"lnk", L"ini", L"cfg",
+        L"txt", L"log", L"pdf", L"doc", L"docx", L"xls", L"xlsx", L"ppt", L"pptx",
+        L"png", L"jpg", L"jpeg", L"gif", L"webp", L"svg", L"bmp", L"ico",
+        L"mp3", L"mp4", L"wav", L"mkv", L"avi", L"zip", L"rar", L"msi", L"ps1",
+        L"vbs", L"reg", L"inf", L"scr", L"pif", L"url", L"json", L"xml", L"yaml",
+        L"yml", L"cpp", L"hpp", L"py", L"js", L"ts", L"html", L"htm", L"css", L"md",
+    };
+    for (const wchar_t* ext : kLocalExts) {
+        if (tld == ext) return false;
+    }
+    return true;
+}
+
+bool IsInternetConnected() {
+    INetworkListManager* nlm = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_NetworkListManager, nullptr, CLSCTX_ALL,
+                                  IID_INetworkListManager, reinterpret_cast<void**>(&nlm));
+    if (SUCCEEDED(hr) && nlm) {
+        VARIANT_BOOL connected = VARIANT_TRUE;
+        HRESULT hrConn = nlm->IsConnectedToInternet(&connected);
+        nlm->Release();
+        if (SUCCEEDED(hrConn)) {
+            return connected != VARIANT_FALSE;
+        }
+    }
+    return true;
+}
+
+std::wstring UrlEncodeW(const std::wstring& text) {
+    if (text.empty()) return L"";
+    int utf8Len = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+    if (utf8Len <= 0) return L"";
+    std::string utf8(static_cast<size_t>(utf8Len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), static_cast<int>(text.size()), &utf8[0], utf8Len, nullptr, nullptr);
+
+    static const wchar_t kHex[] = L"0123456789ABCDEF";
+    std::wstring out;
+    out.reserve(utf8.size() * 2);
+    for (unsigned char c : utf8) {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+            (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~') {
+            out.push_back(static_cast<wchar_t>(c));
+        } else if (c == ' ') {
+            out.push_back(L'+');
+        } else {
+            out.push_back(L'%');
+            out.push_back(kHex[(c >> 4) & 0xF]);
+            out.push_back(kHex[c & 0xF]);
+        }
+    }
+    return out;
+}
+
+void ScanStartMenuDir(const std::wstring& dir,
+                      int depth,
+                      std::vector<InstalledAppEntry>& out,
+                      std::vector<std::wstring>& seenNames) {
+    if (depth > 4 || dir.empty()) return;
+    std::wstring pattern = dir + L"\\*";
+    WIN32_FIND_DATAW fd = {};
+    HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
+    if (hFind == INVALID_HANDLE_VALUE) return;
+
+    do {
+        if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+        std::wstring fullPath = dir + L"\\" + fd.cFileName;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            ScanStartMenuDir(fullPath, depth + 1, out, seenNames);
+        } else {
+            std::wstring fn = fd.cFileName;
+            std::wstring low = ToLowerW(fn);
+            size_t extLen = 0;
+            if (low.size() > 4 && low.compare(low.size() - 4, 4, L".lnk") == 0) {
+                extLen = 4;
+            } else if (low.size() > 4 && low.compare(low.size() - 4, 4, L".url") == 0) {
+                extLen = 4;
+            } else if (low.size() > 10 && low.compare(low.size() - 10, 10, L".appref-ms") == 0) {
+                extLen = 10;
+            }
+            if (extLen > 0) {
+                std::wstring disp = fn.substr(0, fn.size() - extLen);
+                std::wstring lowDisp = ToLowerW(disp);
+                if (lowDisp.find(L"uninstall") != std::wstring::npos ||
+                    lowDisp.find(L"readme") != std::wstring::npos) {
+                    continue;
+                }
+                bool dup = false;
+                for (const auto& s : seenNames) {
+                    if (s == lowDisp) { dup = true; break; }
+                }
+                if (!dup) {
+                    seenNames.push_back(lowDisp);
+                    out.push_back({disp, lowDisp, fullPath});
+                    if (out.size() >= 600) break;
+                }
+            }
+        }
+    } while (FindNextFileW(hFind, &fd) && out.size() < 600);
+
+    FindClose(hFind);
+}
+
+void ScanAppPathsKey(HKEY rootKey,
+                     std::vector<InstalledAppEntry>& out,
+                     std::vector<std::wstring>& seenNames) {
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(rootKey, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths",
+                      0, KEY_READ, &hKey) != ERROR_SUCCESS) {
+        return;
+    }
+    wchar_t subName[256] = {};
+    for (DWORD i = 0; out.size() < 650; ++i) {
+        DWORD subLen = ARRAYSIZE(subName);
+        if (RegEnumKeyExW(hKey, i, subName, &subLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS) {
+            break;
+        }
+        std::wstring keyName(subName, subLen);
+        std::wstring lowKey = ToLowerW(keyName);
+        if (lowKey.size() <= 4 || lowKey.compare(lowKey.size() - 4, 4, L".exe") != 0) continue;
+
+        HKEY hSub = nullptr;
+        if (RegOpenKeyExW(hKey, keyName.c_str(), 0, KEY_READ, &hSub) == ERROR_SUCCESS) {
+            wchar_t valBuf[MAX_PATH * 2] = {};
+            DWORD valSize = sizeof(valBuf);
+            DWORD valType = 0;
+            if (RegQueryValueExW(hSub, nullptr, nullptr, &valType, reinterpret_cast<LPBYTE>(valBuf), &valSize) == ERROR_SUCCESS &&
+                (valType == REG_SZ || valType == REG_EXPAND_SZ)) {
+                wchar_t expBuf[MAX_PATH * 2] = {};
+                ExpandEnvironmentStringsW(valBuf, expBuf, ARRAYSIZE(expBuf));
+                std::wstring path = TrimW(expBuf);
+                if (path.size() >= 2 && path.front() == L'"' && path.back() == L'"') {
+                    path = path.substr(1, path.size() - 2);
+                }
+                if (!path.empty() && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                    std::wstring disp = keyName.substr(0, keyName.size() - 4);
+                    if (!disp.empty()) disp[0] = static_cast<wchar_t>(towupper(disp[0]));
+                    std::wstring lowDisp = ToLowerW(disp);
+                    bool dup = false;
+                    for (const auto& s : seenNames) {
+                        if (s == lowDisp) { dup = true; break; }
+                    }
+                    if (!dup) {
+                        seenNames.push_back(lowDisp);
+                        out.push_back({disp, lowDisp, path});
+                    }
+                }
+            }
+            RegCloseKey(hSub);
+        }
+    }
+    RegCloseKey(hKey);
+}
+
+std::string ReadSmallUtf8File(const std::wstring& path) {
+    HANDLE hFile = CreateFileW(path.c_str(), GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (hFile == INVALID_HANDLE_VALUE) return "";
+    LARGE_INTEGER sz = {};
+    std::string out;
+    if (GetFileSizeEx(hFile, &sz) && sz.QuadPart > 0 && sz.QuadPart < 256 * 1024) {
+        out.resize(static_cast<size_t>(sz.QuadPart));
+        DWORD read = 0;
+        if (!ReadFile(hFile, &out[0], static_cast<DWORD>(out.size()), &read, nullptr)) {
+            out.clear();
+        } else {
+            out.resize(read);
+        }
+    }
+    CloseHandle(hFile);
+    return out;
+}
+
+std::wstring Utf8ToWide(const std::string& utf8) {
+    if (utf8.empty()) return L"";
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (n <= 0) return L"";
+    std::wstring w(static_cast<size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), &w[0], n);
+    return w;
+}
+
+std::string ExtractVdfField(const std::string& content, const char* key) {
+    std::string needle = std::string("\"") + key + "\"";
+    size_t pos = 0;
+    while ((pos = content.find(needle, pos)) != std::string::npos) {
+        size_t q1 = content.find('"', pos + needle.size());
+        if (q1 == std::string::npos) break;
+        size_t q2 = content.find('"', q1 + 1);
+        if (q2 == std::string::npos) break;
+        return content.substr(q1 + 1, q2 - q1 - 1);
+    }
+    return "";
+}
+
+void ScanSteamGames(std::vector<InstalledAppEntry>& out,
+                    std::vector<std::wstring>& seenNames) {
+    std::vector<std::wstring> libs;
+    auto addLib = [&](std::wstring p) {
+        for (wchar_t& c : p) if (c == L'/') c = L'\\';
+        while (!p.empty() && p.back() == L'\\') p.pop_back();
+        if (p.empty()) return;
+        std::wstring low = ToLowerW(p);
+        for (const auto& ex : libs) {
+            if (ToLowerW(ex) == low) return;
+        }
+        libs.push_back(p);
+    };
+
+    HKEY hSteam = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam", 0, KEY_READ, &hSteam) == ERROR_SUCCESS) {
+        wchar_t buf[MAX_PATH * 2] = {};
+        DWORD sz = sizeof(buf);
+        DWORD type = 0;
+        if (RegQueryValueExW(hSteam, L"SteamPath", nullptr, &type, reinterpret_cast<LPBYTE>(buf), &sz) == ERROR_SUCCESS &&
+            (type == REG_SZ || type == REG_EXPAND_SZ)) {
+            addLib(buf);
+        }
+        RegCloseKey(hSteam);
+    }
+    if (libs.empty()) {
+        if (GetFileAttributesW(L"C:\\Program Files (x86)\\Steam\\steamapps") != INVALID_FILE_ATTRIBUTES) {
+            addLib(L"C:\\Program Files (x86)\\Steam");
+        }
+    }
+    if (libs.empty()) return;
+
+    // Parse libraryfolders.vdf to discover extra Steam libraries on all drives (D:\, X:\, etc.)
+    std::string vdf = ReadSmallUtf8File(libs[0] + L"\\steamapps\\libraryfolders.vdf");
+    if (!vdf.empty()) {
+        size_t pos = 0;
+        while ((pos = vdf.find("\"path\"", pos)) != std::string::npos) {
+            size_t q1 = vdf.find('"', pos + 6);
+            if (q1 == std::string::npos) break;
+            size_t q2 = vdf.find('"', q1 + 1);
+            if (q2 == std::string::npos) break;
+            std::string raw = vdf.substr(q1 + 1, q2 - q1 - 1);
+            std::string unescaped;
+            unescaped.reserve(raw.size());
+            for (size_t i = 0; i < raw.size(); ++i) {
+                if (raw[i] == '\\' && i + 1 < raw.size() && raw[i + 1] == '\\') {
+                    unescaped.push_back('\\');
+                    ++i;
+                } else {
+                    unescaped.push_back(raw[i]);
+                }
+            }
+            addLib(Utf8ToWide(unescaped));
+            pos = q2 + 1;
+        }
+    }
+
+    for (const auto& lib : libs) {
+        std::wstring steamapps = lib + L"\\steamapps";
+        std::wstring pattern = steamapps + L"\\appmanifest_*.acf";
+        WIN32_FIND_DATAW fd = {};
+        HANDLE hFind = FindFirstFileW(pattern.c_str(), &fd);
+        if (hFind == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            std::string acf = ReadSmallUtf8File(steamapps + L"\\" + fd.cFileName);
+            if (acf.empty()) continue;
+            std::string appid = ExtractVdfField(acf, "appid");
+            std::string nameUtf8 = ExtractVdfField(acf, "name");
+            if (appid.empty() || nameUtf8.empty()) continue;
+            std::wstring name = TrimW(Utf8ToWide(nameUtf8));
+            std::wstring lowName = ToLowerW(name);
+            if (lowName.empty() ||
+                lowName.find(L"steamworks common redistributables") != std::wstring::npos ||
+                lowName.rfind(L"proton ", 0) == 0 ||
+                lowName.rfind(L"steam linux runtime", 0) == 0) {
+                continue;
+            }
+            bool dup = false;
+            for (const auto& s : seenNames) {
+                if (s == lowName) { dup = true; break; }
+            }
+            if (!dup) {
+                seenNames.push_back(lowName);
+                out.push_back({name, lowName, L"steam://rungameid/" + Utf8ToWide(appid)});
+                if (out.size() >= 800) break;
+            }
+        } while (FindNextFileW(hFind, &fd) && out.size() < 800);
+        FindClose(hFind);
+    }
+}
+
+std::vector<InstalledAppEntry> ScanInstalledApps() {
+    std::vector<InstalledAppEntry> apps;
+    std::vector<std::wstring> seenNames;
+    wchar_t pathBuf[MAX_PATH] = {};
+
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+        ScanStartMenuDir(pathBuf, 0, apps, seenNames);
+    }
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROGRAMS, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+        ScanStartMenuDir(pathBuf, 0, apps, seenNames);
+    }
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+        ScanStartMenuDir(pathBuf, 4, apps, seenNames);
+    }
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_DESKTOPDIRECTORY, nullptr, SHGFP_TYPE_CURRENT, pathBuf))) {
+        ScanStartMenuDir(pathBuf, 4, apps, seenNames);
+    }
+    ScanSteamGames(apps, seenNames);
+    ScanAppPathsKey(HKEY_CURRENT_USER, apps, seenNames);
+    ScanAppPathsKey(HKEY_LOCAL_MACHINE, apps, seenNames);
+    return apps;
+}
 
 struct BuiltInEntry {
     const wchar_t* cmd;
@@ -439,8 +856,7 @@ const std::vector<BuiltInEntry>& GetBuiltInCommands() {
 
 SuggestionKind ClassifyCommand(const std::wstring& cmd, bool isHistory) {
     std::wstring lower = ToLowerW(cmd);
-    if (lower.rfind(L"http://", 0) == 0 || lower.rfind(L"https://", 0) == 0 ||
-        lower.rfind(L"www.", 0) == 0) {
+    if (IsLikelyWebAddress(cmd) || lower.rfind(L"websearch:", 0) == 0) {
         return SuggestionKind::Web;
     }
     if ((cmd.size() >= 2 && cmd[1] == L':') ||
@@ -460,6 +876,7 @@ std::wstring LookupKnownDescription(const std::wstring& cmd, SuggestionKind kind
     switch (kind) {
         case SuggestionKind::Web: return L"Open web address in default browser";
         case SuggestionKind::Folder: return L"Open local directory or system path";
+        case SuggestionKind::App: return L"Installed Windows application";
         case SuggestionKind::System: return L"Windows system utility";
         case SuggestionKind::History:
         default: return L"Recent command from Windows Run history";
@@ -551,10 +968,53 @@ std::vector<std::wstring> LoadModHistory() {
     return history;
 }
 
+std::vector<std::wstring> LoadHiddenHistory() {
+    std::vector<std::wstring> hidden;
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return hidden;
+
+    int count = Wh_GetIntValue((L"HiddenHistCount_" + sid).c_str(), 0);
+    if (count < 0) count = 0;
+    if (count > 64) count = 64;
+    wchar_t buf[kMaxHistoryCommandLen + 1] = {};
+    for (int i = 0; i < count; ++i) {
+        std::wstring key = L"HiddenHist_" + sid + L"_" + std::to_wstring(i);
+        buf[0] = L'\0';
+        size_t len = Wh_GetStringValue(key.c_str(), buf, ARRAYSIZE(buf));
+        if (len > 0 && buf[0] != L'\0') {
+            hidden.emplace_back(ToLowerW(buf));
+        }
+    }
+    return hidden;
+}
+
+void SaveHiddenHistory(const std::vector<std::wstring>& hidden) {
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return;
+    size_t n = (min)(hidden.size(), static_cast<size_t>(64));
+    Wh_SetIntValue((L"HiddenHistCount_" + sid).c_str(), static_cast<int>(n));
+    for (size_t i = 0; i < n; ++i) {
+        Wh_SetStringValue((L"HiddenHist_" + sid + L"_" + std::to_wstring(i)).c_str(), hidden[i].c_str());
+    }
+}
+
 std::vector<std::wstring> LoadCombinedHistory() {
-    std::vector<std::wstring> combined = LoadModHistory();
+    std::vector<std::wstring> hidden = LoadHiddenHistory();
+    auto isHidden = [&](const std::wstring& entry) {
+        std::wstring lw = ToLowerW(TrimW(entry));
+        for (const auto& h : hidden) {
+            if (h == lw) return true;
+        }
+        return false;
+    };
+
+    std::vector<std::wstring> combined;
+    for (const auto& entry : LoadModHistory()) {
+        if (!isHidden(entry)) combined.push_back(entry);
+    }
     std::vector<std::wstring> mru = LoadRunMRU();
     for (const auto& entry : mru) {
+        if (isHidden(entry)) continue;
         std::wstring low = ToLowerW(entry);
         bool exists = false;
         for (const auto& existing : combined) {
@@ -571,6 +1031,37 @@ std::vector<std::wstring> LoadCombinedHistory() {
     return combined;
 }
 
+void RemoveHistoryEntryPermanently(const std::wstring& command) {
+    std::wstring clean = TrimW(command);
+    if (clean.empty()) return;
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return;
+    std::wstring lowerClean = ToLowerW(clean);
+
+    // 1. Remove from mod-local history
+    std::vector<std::wstring> entries = LoadModHistory();
+    entries.erase(
+        std::remove_if(entries.begin(), entries.end(),
+                       [&](const std::wstring& s) { return ToLowerW(TrimW(s)) == lowerClean; }),
+        entries.end());
+    Wh_SetIntValue((L"HistoryCount_" + sid).c_str(), static_cast<int>(entries.size()));
+    for (size_t i = 0; i < entries.size(); ++i) {
+        Wh_SetStringValue((L"History_" + sid + L"_" + std::to_wstring(i)).c_str(), entries[i].c_str());
+    }
+
+    // 2. Record tombstone in Windhawk mod storage so read-only RunMRU entries stay hidden permanently
+    std::vector<std::wstring> hidden = LoadHiddenHistory();
+    bool exists = false;
+    for (const auto& h : hidden) {
+        if (h == lowerClean) { exists = true; break; }
+    }
+    if (!exists) {
+        hidden.insert(hidden.begin(), lowerClean);
+        if (hidden.size() > 64) hidden.resize(64);
+        SaveHiddenHistory(hidden);
+    }
+}
+
 void SaveToModHistory(const std::wstring& command) {
     std::wstring clean = TrimW(command);
     if (clean.empty() || clean.size() > kMaxHistoryCommandLen) return;
@@ -578,8 +1069,20 @@ void SaveToModHistory(const std::wstring& command) {
     std::wstring sid = GetUserSidString();
     if (sid.empty()) return;
 
-    std::vector<std::wstring> entries = LoadModHistory();
     std::wstring lowerClean = ToLowerW(clean);
+
+    // Un-hide if user explicitly runs this command again
+    std::vector<std::wstring> hidden = LoadHiddenHistory();
+    size_t oldHiddenSz = hidden.size();
+    hidden.erase(
+        std::remove_if(hidden.begin(), hidden.end(),
+                       [&](const std::wstring& h) { return h == lowerClean; }),
+        hidden.end());
+    if (hidden.size() != oldHiddenSz) {
+        SaveHiddenHistory(hidden);
+    }
+
+    std::vector<std::wstring> entries = LoadModHistory();
     entries.erase(
         std::remove_if(entries.begin(), entries.end(),
                        [&](const std::wstring& s) {
@@ -600,6 +1103,31 @@ void SaveToModHistory(const std::wstring& command) {
     }
 }
 
+bool LoadSavedDraggedPosition(DialogPosition currentPreset, int& outX, int& outY) {
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return false;
+    std::wstring savedKey = L"PosSaved_" + sid;
+    if (Wh_GetIntValue(savedKey.c_str(), 0) == 0) return false;
+    std::wstring presetKey = L"PosPreset_" + sid;
+    if (Wh_GetIntValue(presetKey.c_str(), -1) != static_cast<int>(currentPreset)) {
+        return false;
+    }
+    std::wstring xKey = L"PosX_" + sid;
+    std::wstring yKey = L"PosY_" + sid;
+    outX = Wh_GetIntValue(xKey.c_str(), 0);
+    outY = Wh_GetIntValue(yKey.c_str(), 0);
+    return true;
+}
+
+void SaveDraggedPosition(DialogPosition currentPreset, int x, int y) {
+    std::wstring sid = GetUserSidString();
+    if (sid.empty()) return;
+    Wh_SetIntValue((L"PosX_" + sid).c_str(), x);
+    Wh_SetIntValue((L"PosY_" + sid).c_str(), y);
+    Wh_SetIntValue((L"PosPreset_" + sid).c_str(), static_cast<int>(currentPreset));
+    Wh_SetIntValue((L"PosSaved_" + sid).c_str(), 1);
+}
+
 // Command Execution
 bool ExecuteRunCommand(const std::wstring& rawInput,
                        const std::wstring& workingDir,
@@ -611,9 +1139,59 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
         return false;
     }
 
+    // Explicit web search action
+    if (trimmed.rfind(L"websearch:", 0) == 0) {
+        std::wstring q = TrimW(trimmed.substr(10));
+        if (q.empty()) {
+            outError = L"Enter a search query";
+            return false;
+        }
+        if (!IsInternetConnected()) {
+            outError = L"Sorry, You're offline now.";
+            return false;
+        }
+        std::wstring searchUrl = L"https://www.google.com/search?q=" + UrlEncodeW(q);
+        SHELLEXECUTEINFOW sei = {};
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_UNICODE | SEE_MASK_NOASYNC;
+        sei.lpVerb = L"open";
+        sei.lpFile = searchUrl.c_str();
+        sei.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&sei)) {
+            return true;
+        }
+        outError = L"Failed to open default browser";
+        return false;
+    }
+
     wchar_t expandedBuf[2048] = {};
     DWORD expLen = ExpandEnvironmentStringsW(trimmed.c_str(), expandedBuf, 2048);
     std::wstring expanded = (expLen > 0 && expLen < 2048) ? expandedBuf : trimmed;
+
+    // Direct web address (e.g. gmail.com, dc.serojalabs.sbs, https://...)
+    if (GetFileAttributesW(expanded.c_str()) == INVALID_FILE_ATTRIBUTES && IsLikelyWebAddress(expanded)) {
+        if (!IsInternetConnected()) {
+            outError = L"Sorry, You're offline now.";
+            return false;
+        }
+        std::wstring url = expanded;
+        std::wstring low = ToLowerW(url);
+        if (low.find(L"://") == std::wstring::npos) {
+            url = L"https://" + url;
+        }
+        SHELLEXECUTEINFOW sei = {};
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_UNICODE | SEE_MASK_NOASYNC;
+        sei.lpVerb = L"open";
+        sei.lpFile = url.c_str();
+        sei.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&sei)) {
+            SaveToModHistory(trimmed);
+            return true;
+        }
+        outError = L"Failed to open URL in browser";
+        return false;
+    }
 
     std::wstring file;
     std::wstring params;
@@ -676,7 +1254,169 @@ bool ExecuteRunCommand(const std::wstring& rawInput,
         }
     }
 
+    // Fallback to default browser web search for non-path queries
+    bool looksLikeLocalPath = (expanded.size() >= 2 && expanded[1] == L':') ||
+                              expanded.rfind(L"\\\\", 0) == 0 ||
+                              expanded.rfind(L"%", 0) == 0;
+    if (!looksLikeLocalPath && !runAsAdmin) {
+        if (!IsInternetConnected()) {
+            outError = L"Sorry, You're offline now.";
+            return false;
+        }
+        std::wstring searchUrl = L"https://www.google.com/search?q=" + UrlEncodeW(trimmed);
+        SHELLEXECUTEINFOW webSei = {};
+        webSei.cbSize = sizeof(webSei);
+        webSei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_UNICODE | SEE_MASK_NOASYNC;
+        webSei.lpVerb = L"open";
+        webSei.lpFile = searchUrl.c_str();
+        webSei.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&webSei)) {
+            return true;
+        }
+    }
+
     outError = L"Cannot find \"" + file + L"\"";
+    return false;
+}
+
+bool CanOpenFileLocation(const std::wstring& rawCmd) {
+    std::wstring trimmed = TrimW(rawCmd);
+    if (trimmed.empty()) return false;
+
+    std::wstring lowTrim = ToLowerW(trimmed);
+    if (lowTrim.rfind(L"websearch:", 0) == 0 ||
+        lowTrim.rfind(L"steam://", 0) == 0 ||
+        lowTrim.rfind(L"ms-settings:", 0) == 0 ||
+        lowTrim.rfind(L"shell:", 0) == 0 ||
+        IsLikelyWebAddress(trimmed)) {
+        return false;
+    }
+
+    wchar_t expandedBuf[2048] = {};
+    DWORD expLen = ExpandEnvironmentStringsW(trimmed.c_str(), expandedBuf, 2048);
+    std::wstring expanded = (expLen > 0 && expLen < 2048) ? expandedBuf : trimmed;
+
+    std::wstring target = expanded;
+    if (!target.empty() && target[0] == L'"') {
+        size_t q = target.find(L'"', 1);
+        target = (q != std::wstring::npos) ? target.substr(1, q - 1) : target.substr(1);
+    }
+
+    // Direct existing file or directory path (including .lnk shortcuts)
+    if (GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        return true;
+    }
+
+    // Commands with arguments (e.g. "ping google.com") are NOT file locations
+    if (target.find(L' ') != std::wstring::npos) {
+        return false;
+    }
+
+    std::wstring low = ToLowerW(target);
+    if (low == L"control") target = L"control.exe";
+    else if (low == L"calculator" || low == L"calc") target = L"calc.exe";
+    else if (low == L"taskmgr") target = L"taskmgr.exe";
+    else if (low == L"explorer") target = L"explorer.exe";
+    else if (low == L"notepad") target = L"notepad.exe";
+    else if (low == L"cmd") target = L"cmd.exe";
+    else if (low == L"powershell") target = L"powershell.exe";
+    else if (low == L"regedit") target = L"regedit.exe";
+    else if (low == L"msconfig") target = L"msconfig.exe";
+    else if (low == L"mstsc") target = L"mstsc.exe";
+    else if (low == L"winver") target = L"winver.exe";
+    else if (low == L"mspaint") target = L"mspaint.exe";
+    else if (low == L"snippingtool") target = L"SnippingTool.exe";
+    else if (low == L"wt") target = L"wt.exe";
+
+    wchar_t resolved[MAX_PATH] = {};
+    DWORD found = SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, resolved, nullptr);
+    if (found == 0 || found >= MAX_PATH) {
+        found = SearchPathW(nullptr, target.c_str(), nullptr, MAX_PATH, resolved, nullptr);
+    }
+    return (found > 0 && found < MAX_PATH && GetFileAttributesW(resolved) != INVALID_FILE_ATTRIBUTES);
+}
+
+bool OpenCommandFileLocation(const std::wstring& rawCmd) {
+    std::wstring trimmed = TrimW(rawCmd);
+    if (trimmed.empty()) return false;
+
+    wchar_t expandedBuf[2048] = {};
+    DWORD expLen = ExpandEnvironmentStringsW(trimmed.c_str(), expandedBuf, 2048);
+    std::wstring expanded = (expLen > 0 && expLen < 2048) ? expandedBuf : trimmed;
+
+    std::wstring target;
+    if (!expanded.empty() && expanded[0] == L'"') {
+        size_t q = expanded.find(L'"', 1);
+        target = (q != std::wstring::npos) ? expanded.substr(1, q - 1) : expanded.substr(1);
+    } else {
+        DWORD directAttrs = GetFileAttributesW(expanded.c_str());
+        if (directAttrs != INVALID_FILE_ATTRIBUTES) {
+            target = expanded;
+        } else {
+            size_t sp = expanded.find(L' ');
+            target = (sp != std::wstring::npos) ? expanded.substr(0, sp) : expanded;
+        }
+    }
+
+    std::wstring low = ToLowerW(target);
+    if (low.rfind(L"http://", 0) == 0 || low.rfind(L"https://", 0) == 0 || low.rfind(L"www.", 0) == 0) {
+        return false;
+    }
+
+    wchar_t resolved[MAX_PATH] = {};
+    DWORD attrs = GetFileAttributesW(target.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        if (target == L"control") target = L"control.exe";
+        else if (target == L"calculator" || target == L"calc") target = L"calc.exe";
+        else if (target == L"taskmgr") target = L"taskmgr.exe";
+        else if (target == L"explorer") target = L"explorer.exe";
+        else if (target == L"notepad") target = L"notepad.exe";
+        else if (target == L"cmd") target = L"cmd.exe";
+        else if (target == L"powershell") target = L"powershell.exe";
+        else if (target == L"regedit") target = L"regedit.exe";
+        else if (target == L"msconfig") target = L"msconfig.exe";
+        else if (target == L"mstsc") target = L"mstsc.exe";
+        else if (target == L"winver") target = L"winver.exe";
+        else if (target == L"mspaint") target = L"mspaint.exe";
+        else if (target == L"snippingtool") target = L"SnippingTool.exe";
+        else if (target == L"wt") target = L"wt.exe";
+
+        DWORD found = SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, resolved, nullptr);
+        if (found == 0 || found >= MAX_PATH) {
+            found = SearchPathW(nullptr, target.c_str(), nullptr, MAX_PATH, resolved, nullptr);
+        }
+        if (found > 0 && found < MAX_PATH) {
+            target = resolved;
+            attrs = GetFileAttributesW(target.c_str());
+        }
+    }
+
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        if (low.rfind(L"shell:", 0) == 0 || low.rfind(L"ms-settings:", 0) == 0) {
+            SHELLEXECUTEINFOW sei = {};
+            sei.cbSize = sizeof(sei);
+            sei.lpFile = expanded.c_str();
+            sei.nShow = SW_SHOWNORMAL;
+            return ShellExecuteExW(&sei) != FALSE;
+        }
+        return false;
+    }
+
+    if (attrs & FILE_ATTRIBUTE_DIRECTORY) {
+        SHELLEXECUTEINFOW sei = {};
+        sei.cbSize = sizeof(sei);
+        sei.lpVerb = L"open";
+        sei.lpFile = target.c_str();
+        sei.nShow = SW_SHOWNORMAL;
+        return ShellExecuteExW(&sei) != FALSE;
+    }
+
+    PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(target.c_str());
+    if (pidl) {
+        HRESULT hr = SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+        ILFree(pidl);
+        if (SUCCEEDED(hr)) return true;
+    }
     return false;
 }
 
@@ -755,7 +1495,7 @@ void BoxBlurVertical(const uint32_t* src, uint32_t* dst, int w, int h, int r) {
 
 void ApplyAcrylicShader(std::vector<uint32_t>& pixels,
                         int w, int h, int radius,
-                        ThemeMode theme, int transparentBgPercent) {
+                        ThemeMode theme) {
     if (w <= 0 || h <= 0 || pixels.size() < static_cast<size_t>(w) * h) return;
 
     std::vector<uint32_t> temp(static_cast<size_t>(w) * h);
@@ -765,9 +1505,6 @@ void ApplyAcrylicShader(std::vector<uint32_t>& pixels,
         BoxBlurVertical(temp.data(), pixels.data(), w, h, r);
     }
 
-    const float transp = static_cast<float>(transparentBgPercent) / 100.0f;
-    const float tintStrength = 1.0f - transp;
-
     float tintR = 22.0f, tintG = 24.0f, tintB = 28.0f;
     float tintOpacity = 0.13f;
     float lumOpacity = 0.13f;
@@ -776,22 +1513,29 @@ void ApplyAcrylicShader(std::vector<uint32_t>& pixels,
 
     if (theme == ThemeMode::MprdBlur) {
         tintR = 22.0f; tintG = 23.0f; tintB = 26.0f;
-        tintOpacity = 0.08f + tintStrength * 0.10f;
-        lumOpacity = 0.05f + tintStrength * 0.15f;
+        tintOpacity = 0.14f;
+        lumOpacity = 0.13f;
         satBoost = 1.18f;
-        noiseAmp = 2.0f;
+        noiseAmp = 1.8f;
     } else if (theme == ThemeMode::LiquidGlass) {
         tintR = 186.0f; tintG = 198.0f; tintB = 206.0f;
-        tintOpacity = 0.04f + tintStrength * 0.22f;
-        lumOpacity = 0.06f + tintStrength * 0.14f;
+        tintOpacity = 0.14f;
+        lumOpacity = 0.12f;
         satBoost = 1.22f;
-        noiseAmp = 1.6f;
+        noiseAmp = 1.4f;
     } else if (theme == ThemeMode::MidnightAurora) {
         tintR = 20.0f; tintG = 22.0f; tintB = 42.0f;
-        tintOpacity = 0.12f + tintStrength * 0.54f;
-        lumOpacity = 0.16f + tintStrength * 0.44f;
+        tintOpacity = 0.36f;
+        lumOpacity = 0.32f;
         satBoost = 1.22f;
-        noiseAmp = 2.0f;
+        noiseAmp = 1.5f;
+    } else if (theme == ThemeMode::InBarBlur) {
+        // Fixed Figma Uniform 50 Blur + #000000 at 15% opacity.
+        tintR = 0.0f; tintG = 0.0f; tintB = 0.0f;
+        tintOpacity = 0.15f;
+        lumOpacity = 0.0f;
+        satBoost = 1.0f;
+        noiseAmp = 0.0f;
     }
 
     for (int y = 0; y < h; ++y) {
@@ -1104,6 +1848,48 @@ void DrawMinimalCloseIcon(Gdiplus::Graphics& g, float cx, float cy, float size, 
     g.DrawLine(&pen, cx + half, cy - half, cx - half, cy + half);
 }
 
+void DrawUpRightArrowIcon(Gdiplus::Graphics& g, float cx, float cy, float size, Gdiplus::Color color) {
+    float h = size * 0.44f;
+    Gdiplus::Pen pen(color, (max)(1.35f, size * 0.095f));
+    pen.SetStartCap(Gdiplus::LineCapRound);
+    pen.SetEndCap(Gdiplus::LineCapRound);
+    pen.SetLineJoin(Gdiplus::LineJoinRound);
+    g.DrawLine(&pen, cx - h, cy + h, cx + h, cy - h);
+    Gdiplus::PointF head[3] = {
+        {cx - h * 0.15f, cy - h},
+        {cx + h, cy - h},
+        {cx + h, cy + h * 0.15f},
+    };
+    g.DrawLines(&pen, head, 3);
+}
+
+void DrawSimpleChevronRightIcon(Gdiplus::Graphics& g, float cx, float cy, float size, Gdiplus::Color color) {
+    float h = size * 0.40f;
+    Gdiplus::Pen pen(color, (max)(1.3f, size * 0.13f));
+    pen.SetStartCap(Gdiplus::LineCapRound);
+    pen.SetEndCap(Gdiplus::LineCapRound);
+    pen.SetLineJoin(Gdiplus::LineJoinRound);
+    Gdiplus::PointF chev[3] = {
+        {cx - h * 0.42f, cy - h},
+        {cx + h * 0.48f, cy},
+        {cx - h * 0.42f, cy + h},
+    };
+    g.DrawLines(&pen, chev, 3);
+}
+
+void DrawAsteriskIcon(Gdiplus::Graphics& g, float cx, float cy, float size, Gdiplus::Color color) {
+    float r = size * 0.44f;
+    Gdiplus::Pen pen(color, (max)(1.15f, size * 0.10f));
+    pen.SetStartCap(Gdiplus::LineCapRound);
+    pen.SetEndCap(Gdiplus::LineCapRound);
+    for (int i = 0; i < 4; ++i) {
+        float ang = static_cast<float>(i) * 0.78539816f;
+        float dx = std::cos(ang) * r;
+        float dy = std::sin(ang) * r;
+        g.DrawLine(&pen, cx - dx, cy - dy, cx + dx, cy + dy);
+    }
+}
+
 void DrawCornerBrackets(Gdiplus::Graphics& g, float x, float y, float size, float radius,
                         float strokeW, Gdiplus::Color color) {
     Gdiplus::Pen pen(color, strokeW);
@@ -1162,9 +1948,18 @@ void DrawLiquidGlassOverlay(Gdiplus::Graphics& g,
         g.DrawPath(&inPen, &innerPath);
     }
 
-    // Outer dark refractive edge
-    Gdiplus::Pen darkEdge(Gdiplus::Color(static_cast<BYTE>(86.0f * opacityMult), 0, 0, 0), 1.65f * scale);
-    g.DrawPath(&darkEdge, &outerPath);
+    // Outer dark refractive edge (inset inside clip for clean anti-aliasing)
+    float rimInset = 0.65f * scale;
+    Gdiplus::GraphicsPath rimPath;
+    AddUniformRoundRect(rimPath,
+                        bounds.X + rimInset, bounds.Y + rimInset,
+                        (max)(2.0f, bounds.Width - rimInset * 2.0f),
+                        (max)(2.0f, bounds.Height - rimInset * 2.0f),
+                        (max)(1.0f, radius - rimInset));
+
+    Gdiplus::Pen darkEdge(Gdiplus::Color(static_cast<BYTE>(78.0f * opacityMult), 0, 0, 0), 1.4f * scale);
+    darkEdge.SetLineJoin(Gdiplus::LineJoinRound);
+    g.DrawPath(&darkEdge, &rimPath);
 
     // Bright specular top & bottom crystal rim
     Gdiplus::Color rimCols[3] = {
@@ -1176,8 +1971,106 @@ void DrawLiquidGlassOverlay(Gdiplus::Graphics& g,
     Gdiplus::LinearGradientBrush rimGrad(ptTop, ptBot, rimCols[0], rimCols[2]);
     rimGrad.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
     rimGrad.SetInterpolationColors(rimCols, rimPos, 3);
-    Gdiplus::Pen rimPen(&rimGrad, 1.3f * scale);
-    g.DrawPath(&rimPen, &outerPath);
+    Gdiplus::Pen rimPen(&rimGrad, 1.2f * scale);
+    rimPen.SetLineJoin(Gdiplus::LineJoinRound);
+    g.DrawPath(&rimPen, &rimPath);
+}
+
+// Smooth 1x white luminous lighting sweep around a rounded-rect border
+Gdiplus::PointF SampleRoundRectPerimeter(const Gdiplus::RectF& rc, float r, float u) {
+    const float kPi = 3.14159265358979323846f;
+    r = (max)(0.5f, (min)(r, (min)(rc.Width, rc.Height) * 0.5f));
+    float topLen = (max)(0.0f, rc.Width - 2.0f * r);
+    float sideLen = (max)(0.0f, rc.Height - 2.0f * r);
+    float arcLen = 0.5f * kPi * r;
+    float total = 2.0f * topLen + 2.0f * sideLen + 4.0f * arcLen;
+    if (total <= 0.001f) return Gdiplus::PointF(rc.X, rc.Y);
+
+    u = u - std::floor(u);
+    float d = u * total;
+
+    if (d < topLen) {
+        return Gdiplus::PointF(rc.X + r + d, rc.Y);
+    }
+    d -= topLen;
+    if (d < arcLen) {
+        float ang = -0.5f * kPi + (d / arcLen) * (0.5f * kPi);
+        return Gdiplus::PointF(rc.GetRight() - r + std::cos(ang) * r, rc.Y + r + std::sin(ang) * r);
+    }
+    d -= arcLen;
+    if (d < sideLen) {
+        return Gdiplus::PointF(rc.GetRight(), rc.Y + r + d);
+    }
+    d -= sideLen;
+    if (d < arcLen) {
+        float ang = (d / arcLen) * (0.5f * kPi);
+        return Gdiplus::PointF(rc.GetRight() - r + std::cos(ang) * r, rc.GetBottom() - r + std::sin(ang) * r);
+    }
+    d -= arcLen;
+    if (d < topLen) {
+        return Gdiplus::PointF(rc.GetRight() - r - d, rc.GetBottom());
+    }
+    d -= topLen;
+    if (d < arcLen) {
+        float ang = 0.5f * kPi + (d / arcLen) * (0.5f * kPi);
+        return Gdiplus::PointF(rc.X + r + std::cos(ang) * r, rc.GetBottom() - r + std::sin(ang) * r);
+    }
+    d -= arcLen;
+    if (d < sideLen) {
+        return Gdiplus::PointF(rc.X, rc.GetBottom() - r - d);
+    }
+    d -= sideLen;
+    float ang = kPi + (d / (max)(0.001f, arcLen)) * (0.5f * kPi);
+    return Gdiplus::PointF(rc.X + r + std::cos(ang) * r, rc.Y + r + std::sin(ang) * r);
+}
+
+void DrawWhiteLightingBorderSweep(Gdiplus::Graphics& g,
+                                  const Gdiplus::RectF& bounds,
+                                  float radius,
+                                  float progress,
+                                  float scale) {
+    if (progress <= 0.0f || progress >= 1.0f) return;
+    float fadeIn = (min)(1.0f, progress / 0.12f);
+    float fadeOut = (min)(1.0f, (1.0f - progress) / 0.16f);
+    float env = fadeIn * fadeOut;
+    if (env <= 0.01f) return;
+
+    float inset = 0.7f * scale;
+    Gdiplus::RectF rc(bounds.X + inset, bounds.Y + inset,
+                      (max)(2.0f, bounds.Width - inset * 2.0f),
+                      (max)(2.0f, bounds.Height - inset * 2.0f));
+    float r = (max)(1.0f, radius - inset);
+
+    const int segs = 36;
+    const float trailLen = 0.30f;
+    for (int i = 0; i < segs; ++i) {
+        float f0 = static_cast<float>(i) / segs;
+        float f1 = static_cast<float>(i + 1) / segs;
+        float u0 = progress - trailLen * (1.0f - f0);
+        float u1 = progress - trailLen * (1.0f - f1);
+        Gdiplus::PointF p0 = SampleRoundRectPerimeter(rc, r, u0);
+        Gdiplus::PointF p1 = SampleRoundRectPerimeter(rc, r, u1);
+
+        float headIntensity = std::pow(f1, 1.6f) * env;
+        BYTE aOuter = static_cast<BYTE>((min)(255.0f, 68.0f * headIntensity));
+        BYTE aMid = static_cast<BYTE>((min)(255.0f, 165.0f * headIntensity));
+        BYTE aCore = static_cast<BYTE>((min)(255.0f, 255.0f * headIntensity));
+
+        Gdiplus::Pen penOuter(Gdiplus::Color(aOuter, 255, 255, 255), 4.8f * scale);
+        penOuter.SetStartCap(Gdiplus::LineCapRound);
+        penOuter.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawLine(&penOuter, p0, p1);
+
+        Gdiplus::Pen penMid(Gdiplus::Color(aMid, 255, 255, 255), 2.3f * scale);
+        penMid.SetStartCap(Gdiplus::LineCapRound);
+        penMid.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawLine(&penMid, p0, p1);
+
+        Gdiplus::Pen penCore(Gdiplus::Color(aCore, 255, 255, 255), 1.25f * scale);
+        penCore.SetStartCap(Gdiplus::LineCapRound);
+        penCore.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawLine(&penCore, p0, p1);
+    }
 }
 
 HICON CreateTaskbarAppIcon() {
@@ -1226,6 +2119,7 @@ public:
     ModernRunDialog(const std::wstring& workingDir, const ModSettings& settings)
         : m_workingDir(workingDir), m_settings(settings) {
         m_history = LoadCombinedHistory();
+        m_installedApps = ScanInstalledApps();
         RebuildSuggestions();
     }
 
@@ -1358,6 +2252,10 @@ private:
         CloseBtn,
         InputArea,
         DropdownItem,
+        HistoryChip,
+        HistoryChipClose,
+        RowOpenLocation,
+        RowRunChevron,
     };
 
     enum class AnimState {
@@ -1383,6 +2281,8 @@ private:
     IDWriteTextFormat* m_fmtButton = nullptr;
     IDWriteTextFormat* m_fmtRow = nullptr;
     IDWriteTextFormat* m_fmtBadge = nullptr;
+    IDWriteTextFormat* m_fmtChip = nullptr;
+    IDWriteTextFormat* m_fmtRowBtn = nullptr;
     std::wstring m_resolvedFontName = L"Segoe UI";
 
     RECT m_monRect = {};
@@ -1423,6 +2323,21 @@ private:
     Gdiplus::RectF m_runBtnRect;
     Gdiplus::RectF m_closeRect;
     Gdiplus::RectF m_dropdownRect;
+    Gdiplus::RectF m_chipsStripRect;
+    struct HistoryChipLayout {
+        std::wstring command;
+        std::wstring label;
+        Gdiplus::RectF rect;
+        Gdiplus::RectF closeRect;
+    };
+    std::vector<HistoryChipLayout> m_historyChips;
+    float m_chipScrollX = 0.0f;
+    float m_chipsTotalW = 0.0f;
+    float m_chipsH = 0.0f;
+    float m_chipsGap = 6.0f;
+    int m_hoverChipIdx = -1;
+    Gdiplus::RectF m_rowOpenLocRects[5];
+    Gdiplus::RectF m_rowRunChevRects[5];
 
     std::wstring m_text;
     size_t m_caret = 0;
@@ -1444,6 +2359,7 @@ private:
     bool m_browseDialogOpen = false;
 
     std::vector<std::wstring> m_history;
+    std::vector<InstalledAppEntry> m_installedApps;
     std::vector<SuggestionItem> m_suggestions;
     std::wstring m_ghostSuffix;
 
@@ -1455,6 +2371,7 @@ private:
 
     float m_hoverTabAnim = 0.0f;
     float m_hoverBadgeAnim = 0.0f;
+    float m_adminMorphAnim = 0.0f;
     float m_hoverBrowseAnim = 0.0f;
     float m_hoverRunAnim = 0.0f;
     float m_hoverCloseAnim = 0.0f;
@@ -1462,6 +2379,7 @@ private:
 
     bool m_hasTriggeredExec = false;
     bool m_execForceAdmin = false;
+    bool m_webBorderSweep = false;
     std::wstring m_pendingCommand;
     ULONGLONG m_animStartTick = 0;
     ULONGLONG m_lastAnimTick = 0;
@@ -1475,14 +2393,18 @@ private:
     int m_dibH = 0;
 
     bool IsCompact() const { return m_settings.theme == ThemeMode::M11Compact; }
+    bool IsSurface() const { return m_settings.theme == ThemeMode::Surface; }
+    bool IsInBar() const { return m_settings.theme == ThemeMode::InBarSolid || m_settings.theme == ThemeMode::InBarBlur; }
+    bool IsInBarBlur() const { return m_settings.theme == ThemeMode::InBarBlur; }
     bool IsLiquidGlass() const { return m_settings.theme == ThemeMode::LiquidGlass; }
     bool UsesBlurBackdrop() const {
         return m_settings.theme == ThemeMode::MprdBlur ||
                m_settings.theme == ThemeMode::LiquidGlass ||
-               m_settings.theme == ThemeMode::MidnightAurora;
+               m_settings.theme == ThemeMode::MidnightAurora ||
+               m_settings.theme == ThemeMode::InBarBlur;
     }
     bool ShowsStatusTab() const {
-        return m_settings.showStatusTab && !IsCompact();
+        return m_settings.showStatusTab && !IsCompact() && !IsInBar() && !IsSurface();
     }
 
     float GetWindowCornerRadius(float refHeight) const {
@@ -1675,6 +2597,10 @@ private:
         m_fmtBadge = makeFormat(IsCompact() ? 12.0f : 11.0f,
                                 IsCompact() ? DWRITE_FONT_WEIGHT_NORMAL : DWRITE_FONT_WEIGHT_MEDIUM,
                                 DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true);
+        m_fmtChip = makeFormat(11.5f, DWRITE_FONT_WEIGHT_NORMAL,
+                               DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false);
+        m_fmtRowBtn = makeFormat(11.0f, DWRITE_FONT_WEIGHT_NORMAL,
+                                 DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false);
     }
 
     void CleanupDirect2D() {
@@ -1683,6 +2609,8 @@ private:
         SafeRelease(m_fmtButton);
         SafeRelease(m_fmtRow);
         SafeRelease(m_fmtBadge);
+        SafeRelease(m_fmtChip);
+        SafeRelease(m_fmtRowBtn);
         SafeRelease(m_d2dTarget);
         SafeRelease(m_dwriteFactory);
         SafeRelease(m_d2dFactory);
@@ -1702,11 +2630,14 @@ private:
         };
         if (needsStep(m_hoverTabAnim, m_hover == HoverTarget::StatusTab)) return true;
         if (needsStep(m_hoverBadgeAnim, m_hover == HoverTarget::LeftBadge)) return true;
+        if (needsStep(m_adminMorphAnim, m_adminMode)) return true;
         if (needsStep(m_hoverBrowseAnim, m_hover == HoverTarget::BrowseBtn)) return true;
         if (needsStep(m_hoverRunAnim, m_hover == HoverTarget::RunBtn)) return true;
         if (needsStep(m_hoverCloseAnim, m_hover == HoverTarget::CloseBtn)) return true;
         for (int i = 0; i < 5; ++i) {
-            bool hov = (m_hover == HoverTarget::DropdownItem && m_hoverSuggestion == i);
+            bool hov = ((m_hover == HoverTarget::DropdownItem ||
+                         m_hover == HoverTarget::RowOpenLocation ||
+                         m_hover == HoverTarget::RowRunChevron) && m_hoverSuggestion == i);
             if (needsStep(m_hoverDropAnim[i], hov)) return true;
         }
         return false;
@@ -1782,39 +2713,93 @@ private:
         m_padTop = 18.0f * m_scale;
         m_padBottom = 26.0f * m_scale;
         m_tabH = ShowsStatusTab() ? (25.0f * rScale) : 0.0f;
-        m_dropGap = IsCompact() ? 0.0f : (8.0f * m_scale);
-        m_dropRowH = 36.0f * rScale;
-        m_dropPadY = IsCompact() ? (10.0f * rScale) : (7.0f * rScale);
+        m_chipsH = ((IsInBar() || IsSurface()) && m_settings.showHistoryDropdown) ? (28.0f * rScale) : 0.0f;
+        m_chipsGap = (IsInBar() && m_settings.showHistoryDropdown) ? (6.0f * m_scale)
+                   : (IsSurface() && m_settings.showHistoryDropdown ? (20.0f * m_scale) : 0.0f);
+        m_dropGap = (IsCompact() || IsSurface()) ? 0.0f : (IsInBar() ? (6.0f * m_scale) : (8.0f * m_scale));
+        m_dropRowH = IsInBar() ? (38.0f * rScale) : (IsSurface() ? (36.0f * rScale) : (36.0f * rScale));
+        m_dropPadY = IsCompact() ? (10.0f * rScale) : ((IsInBar() || IsSurface()) ? (8.0f * rScale) : (7.0f * rScale));
 
         const int maxItems = m_settings.showHistoryDropdown ? 5 : 0;
-        m_maxDropReserve = maxItems > 0 ? (m_dropGap + m_dropPadY * 2.0f + m_dropRowH * maxItems) : 0.0f;
-        m_dropUpward = (m_settings.position == DialogPosition::BottomLeft);
+        float chipsReserve = m_chipsH > 0.0f ? (m_chipsGap + m_chipsH) : 0.0f;
+        m_maxDropReserve = chipsReserve + (maxItems > 0 ? (m_dropGap + m_dropPadY * 2.0f + m_dropRowH * maxItems) : 0.0f);
+        m_dropUpward = (m_settings.position == DialogPosition::BottomLeft ||
+                        m_settings.position == DialogPosition::BottomCenter ||
+                        m_settings.position == DialogPosition::BottomRight);
 
         m_canvasW = static_cast<int>(std::ceil(m_pillW + m_padX * 2.0f));
         m_canvasH = static_cast<int>(std::ceil(m_padTop + m_tabH + m_pillH + m_maxDropReserve + m_padBottom));
 
         int pillVisualH = static_cast<int>(m_tabH + m_pillH);
+        int marginX = static_cast<int>(18.0f * m_scale);
+        int marginY = static_cast<int>(18.0f * m_scale);
+        float pillBottomInsideCanvas = m_padTop + m_maxDropReserve + m_tabH + m_pillH;
+
+        int leftX = wa.left + marginX - static_cast<int>(m_padX);
+        int centerX = wa.left + (waW - m_canvasW) / 2;
+        int rightX = wa.right - marginX - static_cast<int>(std::ceil(m_pillW + m_padX));
+
+        int topY = wa.top + marginY - static_cast<int>(m_padTop);
+        int centerTopY = wa.top + static_cast<int>(waH * 0.22f) - static_cast<int>(m_padTop);
+        int midY = wa.top + (waH - pillVisualH) / 2 - static_cast<int>(m_padTop);
+        int botY = wa.bottom - marginY - static_cast<int>(std::ceil(pillBottomInsideCanvas));
 
         switch (m_settings.position) {
+            case DialogPosition::TopLeft:
+                m_winX = leftX;
+                m_winY = topY;
+                break;
+            case DialogPosition::TopRight:
+                m_winX = rightX;
+                m_winY = topY;
+                break;
+            case DialogPosition::CenterLeft:
+                m_winX = leftX;
+                m_winY = midY;
+                break;
             case DialogPosition::Center:
-                m_winX = wa.left + (waW - m_canvasW) / 2;
-                m_winY = wa.top + (waH - pillVisualH) / 2 - static_cast<int>(m_padTop);
+                m_winX = centerX;
+                m_winY = midY;
                 break;
-
-            case DialogPosition::BottomLeft: {
-                int marginX = static_cast<int>(18.0f * m_scale);
-                int marginBottom = static_cast<int>(18.0f * m_scale);
-                m_winX = wa.left + marginX - static_cast<int>(m_padX);
-                float pillBottomInsideCanvas = m_padTop + m_maxDropReserve + m_tabH + m_pillH;
-                m_winY = wa.bottom - marginBottom - static_cast<int>(std::ceil(pillBottomInsideCanvas));
+            case DialogPosition::CenterRight:
+                m_winX = rightX;
+                m_winY = midY;
                 break;
-            }
-
+            case DialogPosition::BottomLeft:
+                m_winX = leftX;
+                m_winY = botY;
+                break;
+            case DialogPosition::BottomCenter:
+                m_winX = centerX;
+                m_winY = botY;
+                break;
+            case DialogPosition::BottomRight:
+                m_winX = rightX;
+                m_winY = botY;
+                break;
             case DialogPosition::CenterTop:
             default:
-                m_winX = wa.left + (waW - m_canvasW) / 2;
-                m_winY = wa.top + static_cast<int>(waH * 0.22f) - static_cast<int>(m_padTop);
+                m_winX = centerX;
+                m_winY = centerTopY;
                 break;
+        }
+
+        if (m_settings.allowDragMove && m_settings.rememberPosition) {
+            int savedX = 0, savedY = 0;
+            if (LoadSavedDraggedPosition(m_settings.position, savedX, savedY)) {
+                int minX = wa.left - static_cast<int>(m_padX);
+                int maxX = wa.right - static_cast<int>(std::ceil(m_pillW + m_padX));
+                int minY = wa.top - static_cast<int>(m_padTop);
+                int maxY = wa.bottom - static_cast<int>(std::ceil(m_padTop + m_tabH + m_pillH));
+                if (m_dropUpward) {
+                    minY = wa.top - static_cast<int>(std::ceil(m_padTop + m_maxDropReserve));
+                    maxY = wa.bottom - static_cast<int>(std::ceil(pillBottomInsideCanvas));
+                }
+                if (maxX < minX) maxX = minX;
+                if (maxY < minY) maxY = minY;
+                m_winX = (max)(minX, (min)(maxX, savedX));
+                m_winY = (max)(minY, (min)(maxY, savedY));
+            }
         }
     }
 
@@ -1842,7 +2827,137 @@ private:
 
         float sidePad = (max)(12.0f * m_scale, m_pillH * 0.22f);
 
-        if (IsCompact()) {
+        if (IsInBar()) {
+            // 3 symmetric rounded-square slots inset evenly from top, bottom, and right bar edges.
+            float outerPad = (max)(3.5f * m_scale, m_pillH * 0.06f);
+            float btnGap = 2.0f * m_scale;
+            float btnH = (max)(34.0f * m_scale, m_pillH - outerPad * 2.0f);
+            float slotW = btnH;
+            float btnY = pillY + outerPad;
+            m_closeRect = Gdiplus::RectF(pillX + m_pillW - outerPad - slotW, btnY, slotW, btnH);
+            m_runBtnRect = Gdiplus::RectF(m_closeRect.X - btnGap - slotW, btnY, slotW, btnH);
+            m_browseRect = Gdiplus::RectF(m_runBtnRect.X - btnGap - slotW, btnY, slotW, btnH);
+
+            // Symmetric left Search/Guard slot for hover & Fluent Liquid Admin toggle
+            m_badgeRect = Gdiplus::RectF(pillX + outerPad, btnY, slotW, btnH);
+
+            float inputLeft = m_badgeRect.GetRight() + 8.0f * rScale;
+            float inputRight = m_browseRect.X - 8.0f * rScale;
+            m_inputRect = Gdiplus::RectF(
+                inputLeft,
+                pillY + m_pillH * 0.14f,
+                (max)(56.0f * m_scale, inputRight - inputLeft),
+                m_pillH * 0.72f);
+
+            // Build horizontal recent-history chips strip strictly from user history (no hardcoded defaults).
+            // Each chip has its own per-command 'X' button to delete that entry permanently.
+            m_historyChips.clear();
+            m_chipsTotalW = 0.0f;
+            m_chipsStripRect = Gdiplus::RectF(0, 0, 0, 0);
+            if (m_chipsH > 0.0f) {
+                std::vector<std::wstring> chipSrc;
+                for (const auto& h : m_history) {
+                    std::wstring ch = TrimW(h);
+                    if (!ch.empty()) chipSrc.push_back(ch);
+                    if (chipSrc.size() >= 18) break;
+                }
+                if (!chipSrc.empty()) {
+                    float chipGap = 6.0f * m_scale;
+                    float chipsY = m_dropUpward ? (pillY - m_chipsGap - m_chipsH) : (pillY + m_pillH + m_chipsGap);
+                    m_chipsStripRect = Gdiplus::RectF(pillX, chipsY, m_pillW, m_chipsH);
+
+                    float closeW = 18.0f * rScale;
+                    float curX = 0.0f;
+                    for (const auto& c : chipSrc) {
+                        std::wstring disp = c;
+                        if (disp.size() > 24) disp = disp.substr(0, 22) + L"..";
+                        float tw = MeasureDirectWriteWidth(disp, disp.size(), m_fmtChip);
+                        float cw = (max)(60.0f * rScale, tw + 16.0f * rScale + closeW);
+                        HistoryChipLayout item;
+                        item.command = c;
+                        item.label = disp;
+                        item.rect = Gdiplus::RectF(curX, chipsY, cw, m_chipsH);
+                        item.closeRect = Gdiplus::RectF(curX + cw - closeW - 3.0f * rScale, chipsY, closeW + 3.0f * rScale, m_chipsH);
+                        m_historyChips.push_back(std::move(item));
+                        curX += cw + chipGap;
+                    }
+                    if (!m_historyChips.empty()) m_chipsTotalW = curX - chipGap;
+                    float maxScroll = (max)(0.0f, m_chipsTotalW - m_chipsStripRect.Width);
+                    if (m_chipScrollX > maxScroll) m_chipScrollX = maxScroll;
+                    if (m_chipScrollX < 0.0f) m_chipScrollX = 0.0f;
+                }
+            }
+        } else if (IsSurface()) {
+            // Surface (Golo-inspired matte #171717 command palette):
+            // Left search/guard icon, right browse icon + compact 'Run' keycap + close 'X'.
+            float iconHit = m_pillH * 0.56f;
+            float ctrlY = pillY + (m_pillH - iconHit) * 0.5f;
+            m_badgeRect = Gdiplus::RectF(pillX + sidePad, ctrlY, iconHit, iconHit);
+
+            float ctrlGap = 6.0f * rScale;
+            m_closeRect = Gdiplus::RectF(pillX + m_pillW - sidePad - iconHit, ctrlY, iconHit, iconHit);
+
+            float keycapH = m_pillH * 0.48f;
+            float keycapW = (m_adminMode ? 62.0f : 44.0f) * rScale;
+            m_runBtnRect = Gdiplus::RectF(
+                m_closeRect.X - ctrlGap - keycapW,
+                pillY + (m_pillH - keycapH) * 0.5f,
+                keycapW, keycapH);
+
+            m_browseRect = Gdiplus::RectF(m_runBtnRect.X - ctrlGap - iconHit, ctrlY, iconHit, iconHit);
+
+            float inputLeft = m_badgeRect.GetRight() + 10.0f * rScale;
+            float inputRight = m_browseRect.X - 10.0f * rScale;
+            m_inputRect = Gdiplus::RectF(
+                inputLeft,
+                pillY + m_pillH * 0.14f,
+                (max)(56.0f * m_scale, inputRight - inputLeft),
+                m_pillH * 0.72f);
+
+            // Full-capsule recent chips row inside the unified Surface card below the divider
+            m_historyChips.clear();
+            m_chipsTotalW = 0.0f;
+            m_chipsStripRect = Gdiplus::RectF(0, 0, 0, 0);
+            if (m_chipsH > 0.0f) {
+                std::vector<std::wstring> chipSrc;
+                for (const auto& h : m_history) {
+                    std::wstring ch = TrimW(h);
+                    if (!ch.empty()) chipSrc.push_back(ch);
+                    if (chipSrc.size() >= 18) break;
+                }
+                if (!chipSrc.empty()) {
+                    float chipGap = 6.0f * m_scale;
+                    float padIn = 12.0f * rScale;
+                    float padVert = m_chipsGap * 0.5f;
+                    float chipsY = m_dropUpward
+                        ? (pillY - padVert - m_chipsH)
+                        : (pillY + m_pillH + padVert);
+                    m_chipsStripRect = Gdiplus::RectF(pillX + padIn, chipsY, m_pillW - padIn * 2.0f, m_chipsH);
+
+                    float closeW = 18.0f * rScale;
+                    float curX = 0.0f;
+                    for (const auto& c : chipSrc) {
+                        std::wstring disp = c;
+                        if (disp.size() > 24) disp = disp.substr(0, 22) + L"..";
+                        float tw = MeasureDirectWriteWidth(disp, disp.size(), m_fmtChip);
+                        float cw = (max)(62.0f * rScale, tw + 18.0f * rScale + closeW);
+                        HistoryChipLayout item;
+                        item.command = c;
+                        item.label = disp;
+                        item.rect = Gdiplus::RectF(curX, chipsY, cw, m_chipsH);
+                        item.closeRect = Gdiplus::RectF(curX + cw - closeW - 3.0f * rScale, chipsY, closeW + 3.0f * rScale, m_chipsH);
+                        m_historyChips.push_back(std::move(item));
+                        curX += cw + chipGap;
+                    }
+                    if (!m_historyChips.empty()) m_chipsTotalW = curX - chipGap;
+                    float maxScroll = (max)(0.0f, m_chipsTotalW - m_chipsStripRect.Width);
+                    if (m_chipScrollX > maxScroll) m_chipScrollX = maxScroll;
+                    if (m_chipScrollX < 0.0f) m_chipScrollX = 0.0f;
+                }
+            }
+        } else if (IsCompact()) {
+            m_historyChips.clear();
+            m_chipsStripRect = Gdiplus::RectF(0, 0, 0, 0);
             float iconHit = m_pillH * 0.56f;
             m_badgeRect = Gdiplus::RectF(
                 pillX + sidePad,
@@ -1918,6 +3033,10 @@ private:
         }
 
         int visibleCount = GetVisibleSuggestionCount();
+        for (int i = 0; i < 5; ++i) {
+            m_rowOpenLocRects[i] = Gdiplus::RectF(0, 0, 0, 0);
+            m_rowRunChevRects[i] = Gdiplus::RectF(0, 0, 0, 0);
+        }
         bool showDrop = m_settings.showHistoryDropdown && visibleCount > 0 &&
                         (m_dropdownOpen || m_dropProgress > 0.01f);
         if (showDrop) {
@@ -1934,6 +3053,22 @@ private:
                 } else {
                     m_dropdownRect = Gdiplus::RectF(pillX, pillY + m_pillH, m_pillW, curH);
                 }
+            } else if (IsSurface()) {
+                float chipsOff = (m_chipsStripRect.Height > 1.0f) ? (m_chipsGap + m_chipsH) : 0.0f;
+                float curH = dh * dropEase;
+                if (m_dropUpward) {
+                    m_dropdownRect = Gdiplus::RectF(pillX, pillY - chipsOff - curH, m_pillW, curH);
+                } else {
+                    m_dropdownRect = Gdiplus::RectF(pillX, pillY + m_pillH + chipsOff, m_pillW, curH);
+                }
+            } else if (IsInBar()) {
+                float chipsOff = (m_chipsStripRect.Height > 1.0f) ? (m_chipsGap + m_chipsH) : 0.0f;
+                if (m_dropUpward) {
+                    float anchorTop = pillY - chipsOff - m_dropGap;
+                    m_dropdownRect = Gdiplus::RectF(pillX, anchorTop - dh + animShift, m_pillW, dh);
+                } else {
+                    m_dropdownRect = Gdiplus::RectF(pillX, pillY + m_pillH + chipsOff + m_dropGap - animShift, m_pillW, dh);
+                }
             } else if (m_dropUpward) {
                 float anchorTop = (ShowsStatusTab() ? topOffset : pillY) - m_dropGap;
                 m_dropdownRect = Gdiplus::RectF(pillX, anchorTop - dh + animShift, m_pillW, dh);
@@ -1942,6 +3077,22 @@ private:
             }
         } else {
             m_dropdownRect = Gdiplus::RectF(0, 0, 0, 0);
+        }
+        if (showDrop && IsInBar()) {
+            for (int i = 0; i < visibleCount && i < 5; ++i) {
+                float ry = m_dropdownRect.Y + m_dropPadY + i * m_dropRowH;
+                float btnH = (max)(22.0f * rScale, m_dropRowH - 12.0f * rScale);
+                float btnY = ry + (m_dropRowH - btnH) * 0.5f;
+                float chevW = btnH;
+                float locW = 104.0f * rScale;
+                float rightEdge = m_dropdownRect.GetRight() - 12.0f * rScale;
+                m_rowRunChevRects[i] = Gdiplus::RectF(rightEdge - chevW, btnY, chevW, btnH);
+                if (m_suggestions[i].canOpenLocation) {
+                    m_rowOpenLocRects[i] = Gdiplus::RectF(m_rowRunChevRects[i].X - 6.0f * rScale - locW, btnY, locW, btnH);
+                } else {
+                    m_rowOpenLocRects[i] = Gdiplus::RectF(0, 0, 0, 0);
+                }
+            }
         }
     }
 
@@ -2005,7 +3156,9 @@ private:
         m_blurW = m_canvasW;
         m_blurH = m_canvasH;
 
-        const int blurRadius = (max)(4, static_cast<int>(std::round(15.0f * m_scale)));
+        const int blurRadius = IsInBarBlur()
+            ? (max)(8, static_cast<int>(std::round(25.0f * m_scale)))
+            : (max)(4, static_cast<int>(std::round(15.0f * m_scale)));
         const int pad = blurRadius * 2;
         const int pw = m_canvasW + pad * 2;
         const int ph = m_canvasH + pad * 2;
@@ -2024,8 +3177,7 @@ private:
             }
         }
 
-        ApplyAcrylicShader(padded, pw, ph, blurRadius,
-                           m_settings.theme, m_settings.transparentBackground);
+        ApplyAcrylicShader(padded, pw, ph, blurRadius, m_settings.theme);
 
         m_blurredPixels.resize(static_cast<size_t>(m_blurW) * m_blurH);
         for (int y = 0; y < m_blurH; ++y) {
@@ -2151,6 +3303,24 @@ private:
             return false;
         };
 
+        // 1. Real-time installed applications (Start Menu, Desktop, Steam libraries, App Paths)
+        if (!lowerQuery.empty()) {
+            for (const auto& app : m_installedApps) {
+                if (app.lowerName.find(lowerQuery) != std::wstring::npos && !alreadySeen(app.name)) {
+                    bool isSteam = (ToLowerW(app.launchPath).rfind(L"steam://", 0) == 0);
+                    m_suggestions.push_back({
+                        app.launchPath,
+                        app.name,
+                        isSteam ? L"Steam game" : L"Installed application",
+                        isSteam ? L"Steam" : L"App",
+                        SuggestionKind::App,
+                        CanOpenFileLocation(app.launchPath)
+                    });
+                }
+            }
+        }
+
+        // 2. Recent user history
         for (const auto& h : m_history) {
             std::wstring lh = ToLowerW(h);
             if (lowerQuery.empty() || lh.find(lowerQuery) != std::wstring::npos) {
@@ -2158,41 +3328,79 @@ private:
                     SuggestionKind kind = ClassifyCommand(h, true);
                     std::wstring badge = (kind == SuggestionKind::Web) ? L"Web" :
                                          (kind == SuggestionKind::Folder) ? L"Path" : L"History";
-                    m_suggestions.push_back({h, h, LookupKnownDescription(h, kind), badge, kind});
+                    m_suggestions.push_back({h, h, LookupKnownDescription(h, kind), badge, kind, CanOpenFileLocation(h)});
                 }
             }
         }
 
+        // 3. Built-in Windows commands
         if (!lowerQuery.empty()) {
             for (const auto& entry : GetBuiltInCommands()) {
                 std::wstring lc = ToLowerW(entry.cmd);
                 std::wstring lt = ToLowerW(entry.title);
                 if ((lc.find(lowerQuery) != std::wstring::npos || lt.find(lowerQuery) != std::wstring::npos) &&
-                    !alreadySeen(entry.cmd)) {
+                    !alreadySeen(entry.cmd) && !alreadySeen(entry.title)) {
                     SuggestionKind kind = ClassifyCommand(entry.cmd, false);
                     std::wstring badge = (kind == SuggestionKind::Folder) ? L"Folder" : L"System";
-                    m_suggestions.push_back({entry.cmd, entry.title, entry.desc, badge, kind});
+                    m_suggestions.push_back({entry.cmd, entry.title, entry.desc, badge, kind, CanOpenFileLocation(entry.cmd)});
                 }
             }
         }
 
+        // Score & sort: prefix > word-boundary > substring, preferring Apps & History
         if (!lowerQuery.empty()) {
+            auto scoreItem = [&](const SuggestionItem& it) -> int {
+                std::wstring lt = ToLowerW(it.displayTitle);
+                std::wstring lc = ToLowerW(it.command);
+                int score = 0;
+                if (lt == lowerQuery || lc == lowerQuery) score += 100;
+                else if (lt.rfind(lowerQuery, 0) == 0 || lc.rfind(lowerQuery, 0) == 0) score += 60;
+                else {
+                    size_t pos = lt.find(lowerQuery);
+                    if (pos != std::wstring::npos && pos > 0 && lt[pos - 1] == L' ') score += 40;
+                    else score += 15;
+                }
+                if (it.kind == SuggestionKind::App) score += 12;
+                else if (it.kind == SuggestionKind::History) score += 6;
+                return score;
+            };
             std::stable_sort(m_suggestions.begin(), m_suggestions.end(),
                              [&](const SuggestionItem& a, const SuggestionItem& b) {
-                                 bool aPrefix = ToLowerW(a.command).rfind(lowerQuery, 0) == 0 ||
-                                                ToLowerW(a.displayTitle).rfind(lowerQuery, 0) == 0;
-                                 bool bPrefix = ToLowerW(b.command).rfind(lowerQuery, 0) == 0 ||
-                                                ToLowerW(b.displayTitle).rfind(lowerQuery, 0) == 0;
-                                 return aPrefix && !bPrefix;
+                                 return scoreItem(a) > scoreItem(b);
                              });
+
+            // 4. Direct web address or internet search option
+            if (IsLikelyWebAddress(query)) {
+                m_suggestions.insert(m_suggestions.begin(), {
+                    query,
+                    L"Open " + query,
+                    L"Open web address in default browser",
+                    L"Web",
+                    SuggestionKind::Web,
+                    false
+                });
+            } else {
+                std::wstring searchLabel = L"Search web for \"" + query + L"\"";
+                if (m_suggestions.size() > 4) m_suggestions.resize(4);
+                m_suggestions.push_back({
+                    L"websearch:" + query,
+                    searchLabel,
+                    L"Search in default browser",
+                    L"Web",
+                    SuggestionKind::Web,
+                    false
+                });
+            }
         }
 
         if (!m_text.empty() && m_caret == m_text.size() && !HasSelection()) {
             std::wstring lt = ToLowerW(m_text);
             for (const auto& item : m_suggestions) {
-                if (item.command.size() > m_text.size() &&
-                    ToLowerW(item.command).rfind(lt, 0) == 0) {
-                    m_ghostSuffix = item.command.substr(m_text.size());
+                if (item.kind == SuggestionKind::Web && item.command.rfind(L"websearch:", 0) == 0) continue;
+                const std::wstring& candidate = (item.kind == SuggestionKind::App) ? item.displayTitle : item.command;
+                if (candidate.size() > m_text.size() &&
+                    ToLowerW(candidate).rfind(lt, 0) == 0) {
+                    m_ghostSuffix = candidate.substr(m_text.size());
                     break;
                 }
             }
@@ -2346,10 +3554,13 @@ private:
         std::wstring cmdToRun = m_text;
         if (m_dropdownOpen && m_selectedSuggestion >= 0 &&
             m_selectedSuggestion < GetVisibleSuggestionCount()) {
-            cmdToRun = m_suggestions[m_selectedSuggestion].command;
-            m_text = cmdToRun;
-            m_caret = m_text.size();
-            m_selAnchor = m_caret;
+            const auto& chosen = m_suggestions[m_selectedSuggestion];
+            cmdToRun = chosen.command;
+            if (chosen.command.rfind(L"websearch:", 0) != 0) {
+                m_text = (chosen.kind == SuggestionKind::App) ? chosen.displayTitle : chosen.command;
+                m_caret = m_text.size();
+                m_selAnchor = m_caret;
+            }
         }
 
         if (TrimW(cmdToRun).empty()) {
@@ -2360,6 +3571,7 @@ private:
         m_hasTriggeredExec = true;
         m_pendingCommand = cmdToRun;
         m_execForceAdmin = forceAdmin;
+        m_webBorderSweep = (cmdToRun.rfind(L"websearch:", 0) == 0 || IsLikelyWebAddress(cmdToRun));
         m_dropdownOpen = false;
         ClearError();
 
@@ -2403,9 +3615,6 @@ private:
                               bool isElevatedTab,
                               float opacityMult,
                               Gdiplus::Bitmap* blurredBmp) {
-        const float transp = static_cast<float>(m_settings.transparentBackground) / 100.0f;
-        const float tintStrength = 1.0f - transp;
-
         Gdiplus::PointF ptTop(bounds.X, bounds.Y - 1.0f);
         Gdiplus::PointF ptBot(bounds.X, bounds.GetBottom() + 1.0f);
 
@@ -2432,6 +3641,30 @@ private:
             }
         };
 
+        auto drawCleanInsetRim = [&](Gdiplus::Pen& pen) {
+            pen.SetLineJoin(Gdiplus::LineJoinRound);
+            float inset = 0.55f * m_scale;
+            if (bounds.Width > inset * 4.0f && bounds.Height > inset * 4.0f) {
+                Gdiplus::GraphicsPath rimPath;
+                if (isElevatedTab) {
+                    AddRoundedRectPath(rimPath,
+                                       bounds.X + inset, bounds.Y + inset,
+                                       bounds.Width - inset * 2.0f, bounds.Height - inset,
+                                       (max)(1.0f, cornerRadius - inset),
+                                       (max)(1.0f, cornerRadius - inset),
+                                       0.0f, 0.0f);
+                } else {
+                    AddUniformRoundRect(rimPath,
+                                        bounds.X + inset, bounds.Y + inset,
+                                        bounds.Width - inset * 2.0f, bounds.Height - inset * 2.0f,
+                                        (max)(1.0f, cornerRadius - inset));
+                }
+                g.DrawPath(&pen, &rimPath);
+            } else {
+                g.DrawPath(&pen, &path);
+            }
+        };
+
         if (m_settings.theme == ThemeMode::MprdBlur) {
             drawBlurLayer();
 
@@ -2446,18 +3679,44 @@ private:
                 Gdiplus::Color(static_cast<BYTE>(18.0f * opacityMult), 255, 255, 255));
             rimGrad.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
             Gdiplus::Pen rimPen(&rimGrad, 1.0f * m_scale);
-            g.DrawPath(&rimPen, &path);
+            drawCleanInsetRim(rimPen);
         } else if (m_settings.theme == ThemeMode::LiquidGlass) {
             drawBlurLayer();
             DrawLiquidGlassOverlay(g, path, bounds, cornerRadius, opacityMult, 0.0f, m_scale);
         } else if (m_settings.theme == ThemeMode::M11Compact) {
-            float alphaVal = (128.0f + tintStrength * 140.0f) * opacityMult;
-            BYTE a = static_cast<BYTE>((max)(0.0f, (min)(255.0f, alphaVal)));
+            // M-11 Compact: always solid obsidian (#121214), ignores transparentBackground
+            BYTE a = static_cast<BYTE>((max)(0.0f, (min)(255.0f, 255.0f * opacityMult)));
             Gdiplus::SolidBrush fill(Gdiplus::Color(a, 18, 18, 20));
             g.FillPath(&fill, &path);
 
             Gdiplus::Pen border(Gdiplus::Color(static_cast<BYTE>(220.0f * opacityMult), 50, 50, 56), 1.05f * m_scale);
-            g.DrawPath(&border, &path);
+            drawCleanInsetRim(border);
+        } else if (m_settings.theme == ThemeMode::Surface) {
+            // M-11 Legacy (Surface UI): tactile matte elevated charcoal surface with soft top ambient light
+            BYTE a = static_cast<BYTE>((max)(0.0f, (min)(255.0f, 255.0f * opacityMult)));
+            Gdiplus::LinearGradientBrush bgBrush(
+                ptTop, ptBot,
+                Gdiplus::Color(a, 29, 29, 31),
+                Gdiplus::Color(a, 21, 21, 23));
+            bgBrush.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+            g.FillPath(&bgBrush, &path);
+
+            // Subtle top-to-bottom specular rim (tactile raised surface feel)
+            Gdiplus::LinearGradientBrush rimGrad(
+                ptTop, ptBot,
+                Gdiplus::Color(static_cast<BYTE>(255.0f * opacityMult), 62, 62, 66),
+                Gdiplus::Color(static_cast<BYTE>(255.0f * opacityMult), 38, 38, 42));
+            rimGrad.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+            Gdiplus::Pen rimPen(&rimGrad, 1.05f * m_scale);
+            drawCleanInsetRim(rimPen);
+        } else if (m_settings.theme == ThemeMode::InBarSolid) {
+            // inBar Solid: pure black (#000000), fixed opacity, borderless
+            BYTE a = static_cast<BYTE>((max)(0.0f, (min)(255.0f, 255.0f * opacityMult)));
+            Gdiplus::SolidBrush fill(Gdiplus::Color(a, 0, 0, 0));
+            g.FillPath(&fill, &path);
+        } else if (m_settings.theme == ThemeMode::InBarBlur) {
+            // inBar Blur: Figma Uniform 50 blur + fixed #000000 15% tint, borderless
+            drawBlurLayer();
         } else if (m_settings.theme == ThemeMode::MidnightAurora) {
             drawBlurLayer();
 
@@ -2475,20 +3734,19 @@ private:
                 Gdiplus::Color(static_cast<BYTE>(140.0f * opacityMult), 56, 189, 248),
                 Gdiplus::Color(static_cast<BYTE>(130.0f * opacityMult), 167, 139, 250));
             rimGrad.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
-            Gdiplus::Pen rimPen(&rimGrad, 1.2f * m_scale);
-            g.DrawPath(&rimPen, &path);
+            Gdiplus::Pen rimPen(&rimGrad, 1.15f * m_scale);
+            drawCleanInsetRim(rimPen);
         } else {
-            // MPRD Legacy
-            float alphaVal = (118.0f + tintStrength * 152.0f) * opacityMult;
-            BYTE aTop = static_cast<BYTE>((max)(0.0f, (min)(255.0f, alphaVal)));
-            BYTE aBot = static_cast<BYTE>((max)(0.0f, (min)(255.0f, alphaVal + 6.0f)));
+            // MPRD Legacy: rich solid obsidian matte with subtle vertical tone & clean rim
+            BYTE aTop = static_cast<BYTE>((max)(0.0f, (min)(255.0f, 248.0f * opacityMult)));
+            BYTE aBot = static_cast<BYTE>((max)(0.0f, (min)(255.0f, 252.0f * opacityMult)));
 
             Gdiplus::Color topCol = isElevatedTab
-                ? Gdiplus::Color(aTop, 42, 42, 46)
-                : Gdiplus::Color(aTop, 28, 28, 32);
+                ? Gdiplus::Color(aTop, 40, 41, 46)
+                : Gdiplus::Color(aTop, 28, 29, 34);
             Gdiplus::Color botCol = isElevatedTab
-                ? Gdiplus::Color(aBot, 32, 32, 36)
-                : Gdiplus::Color(aBot, 21, 21, 24);
+                ? Gdiplus::Color(aBot, 30, 31, 36)
+                : Gdiplus::Color(aBot, 20, 21, 25);
 
             Gdiplus::LinearGradientBrush bgBrush(ptTop, ptBot, topCol, botCol);
             bgBrush.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
@@ -2496,11 +3754,11 @@ private:
 
             Gdiplus::LinearGradientBrush rimGrad(
                 ptTop, ptBot,
-                Gdiplus::Color(static_cast<BYTE>(48.0f * opacityMult), 255, 255, 255),
-                Gdiplus::Color(static_cast<BYTE>(18.0f * opacityMult), 255, 255, 255));
+                Gdiplus::Color(static_cast<BYTE>(54.0f * opacityMult), 255, 255, 255),
+                Gdiplus::Color(static_cast<BYTE>(20.0f * opacityMult), 255, 255, 255));
             rimGrad.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
             Gdiplus::Pen rimPen(&rimGrad, 1.0f * m_scale);
-            g.DrawPath(&rimPen, &path);
+            drawCleanInsetRim(rimPen);
         }
     }
 
@@ -2532,6 +3790,8 @@ private:
         Gdiplus::Graphics g(&canvas);
         g.SetSmoothingMode(Gdiplus::SmoothingModeHighQuality);
         g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        g.SetCompositingQuality(Gdiplus::CompositingQualityDefault);
 
         std::unique_ptr<Gdiplus::Bitmap> blurredBmp;
         if (UsesBlurBackdrop() &&
@@ -2542,11 +3802,15 @@ private:
         }
 
         const bool isCompact = IsCompact();
+        const bool isSurface = IsSurface();
         const bool isLiquid = IsLiquidGlass();
+        const bool isInBar = IsInBar();
         const bool isExec = (m_animState == AnimState::Executing || m_animState == AnimState::LaunchPending);
         const float rScale = m_scale * (max)(0.80f, (min)(1.22f, m_hRatio));
-        const float pillRadius = GetWindowCornerRadius(m_pillH);
-        const float shadowStrength = isCompact ? 0.65f : (UsesBlurBackdrop() ? 0.78f : 1.0f);
+        const float pillRadius = isInBar
+            ? (min)(15.0f * rScale, m_pillH * 0.27f)
+            : (isSurface ? (min)(14.0f * rScale, m_pillH * 0.26f) : GetWindowCornerRadius(m_pillH));
+        const float shadowStrength = isInBar ? 0.45f : ((isCompact || isSurface) ? 0.68f : (UsesBlurBackdrop() ? 0.78f : 1.0f));
 
         float execEase = m_execProgress < 0.5f
             ? (4.0f * m_execProgress * m_execProgress * m_execProgress)
@@ -2564,8 +3828,11 @@ private:
         bool drawDropdown = (m_dropdownRect.Height > 1.0f && dropAlpha > 0.01f && dropCount > 0);
 
         // Surfaces & Shadows
-        if (isCompact) {
+        if (isCompact || isSurface) {
             Gdiplus::RectF unifiedRect = m_pillRect;
+            bool hasSurfaceChips = isSurface && !m_historyChips.empty() && m_chipsStripRect.Height > 1.0f;
+            float chipsExtraH = hasSurfaceChips ? (m_chipsGap + m_chipsH) : 0.0f;
+
             if (drawDropdown) {
                 if (m_dropUpward) {
                     unifiedRect = Gdiplus::RectF(
@@ -2575,6 +3842,16 @@ private:
                     unifiedRect = Gdiplus::RectF(
                         m_pillRect.X, m_pillRect.Y,
                         m_pillRect.Width, m_dropdownRect.GetBottom() - m_pillRect.Y);
+                }
+            } else if (hasSurfaceChips) {
+                if (m_dropUpward) {
+                    unifiedRect = Gdiplus::RectF(
+                        m_pillRect.X, m_pillRect.Y - chipsExtraH,
+                        m_pillRect.Width, m_pillRect.Height + chipsExtraH);
+                } else {
+                    unifiedRect = Gdiplus::RectF(
+                        m_pillRect.X, m_pillRect.Y,
+                        m_pillRect.Width, m_pillRect.Height + chipsExtraH);
                 }
             }
 
@@ -2586,10 +3863,78 @@ private:
                                 unifiedRect.Width, unifiedRect.Height, minRadius);
             FillSurfaceWithTheme(g, unifiedPath, unifiedRect, minRadius, false, 1.0f, nullptr);
 
-            if (drawDropdown) {
+            if (isExec && m_webBorderSweep) {
+                DrawWhiteLightingBorderSweep(g, unifiedRect, minRadius, m_execProgress, m_scale);
+            }
+
+            if (drawDropdown || hasSurfaceChips) {
                 float divY = m_dropUpward ? m_pillRect.Y : m_pillRect.GetBottom();
-                Gdiplus::Pen divPen(Gdiplus::Color(static_cast<BYTE>(200.0f * dropAlpha), 42, 42, 48), 1.0f * m_scale);
+                BYTE divA = static_cast<BYTE>(isSurface ? 255 : static_cast<int>(200.0f * dropAlpha));
+                Gdiplus::Pen divPen(isSurface ? Gdiplus::Color(divA, 40, 40, 44) : Gdiplus::Color(divA, 42, 42, 48), 1.0f * m_scale);
                 g.DrawLine(&divPen, unifiedRect.X + 1.0f, divY, unifiedRect.GetRight() - 1.0f, divY);
+            }
+
+            if (hasSurfaceChips) {
+                float chipR = m_chipsH * 0.5f;
+                Gdiplus::GraphicsState cClip = g.Save();
+                // Expand clip vertically by 2px so top & bottom 1px capsule borders are never clipped
+                Gdiplus::RectF safeChipClip(
+                    m_chipsStripRect.X,
+                    m_chipsStripRect.Y - 2.0f * m_scale,
+                    m_chipsStripRect.Width,
+                    m_chipsStripRect.Height + 4.0f * m_scale);
+                g.SetClip(safeChipClip);
+                for (size_t i = 0; i < m_historyChips.size(); ++i) {
+                    const auto& chip = m_historyChips[i];
+                    Gdiplus::RectF cr(
+                        m_chipsStripRect.X + chip.rect.X - m_chipScrollX,
+                        chip.rect.Y,
+                        chip.rect.Width,
+                        chip.rect.Height);
+                    if (cr.GetRight() < m_chipsStripRect.X || cr.X > m_chipsStripRect.GetRight()) {
+                        continue;
+                    }
+                    bool chipHov = ((m_hover == HoverTarget::HistoryChip || m_hover == HoverTarget::HistoryChipClose) &&
+                                    m_hoverChipIdx == static_cast<int>(i));
+                    bool closeHov = (m_hover == HoverTarget::HistoryChipClose && m_hoverChipIdx == static_cast<int>(i));
+
+                    Gdiplus::GraphicsPath cp;
+                    AddUniformRoundRect(cp, cr.X, cr.Y, cr.Width, cr.Height, chipR);
+                    Gdiplus::LinearGradientBrush fill(
+                        Gdiplus::PointF(cr.X, cr.Y),
+                        Gdiplus::PointF(cr.X, cr.GetBottom()),
+                        chipHov ? Gdiplus::Color(255, 52, 52, 56) : Gdiplus::Color(255, 40, 40, 44),
+                        chipHov ? Gdiplus::Color(255, 42, 42, 46) : Gdiplus::Color(255, 32, 32, 36));
+                    fill.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+                    g.FillPath(&fill, &cp);
+
+                    Gdiplus::LinearGradientBrush rimGrad(
+                        Gdiplus::PointF(cr.X, cr.Y),
+                        Gdiplus::PointF(cr.X, cr.GetBottom()),
+                        chipHov ? Gdiplus::Color(255, 86, 86, 92) : Gdiplus::Color(255, 66, 66, 72),
+                        chipHov ? Gdiplus::Color(255, 60, 60, 66) : Gdiplus::Color(255, 46, 46, 52));
+                    rimGrad.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+                    Gdiplus::Pen rim(&rimGrad, 1.0f * m_scale);
+                    g.DrawPath(&rim, &cp);
+
+                    Gdiplus::RectF xRc(
+                        m_chipsStripRect.X + chip.closeRect.X - m_chipScrollX,
+                        chip.closeRect.Y,
+                        chip.closeRect.Width,
+                        chip.closeRect.Height);
+                    float xCx = xRc.X + xRc.Width * 0.48f;
+                    float xCy = xRc.Y + xRc.Height * 0.50f;
+                    if (closeHov) {
+                        float dotR = 7.0f * rScale;
+                        Gdiplus::SolidBrush xBg(Gdiplus::Color(255, 72, 72, 78));
+                        g.FillEllipse(&xBg, xCx - dotR, xCy - dotR, dotR * 2.0f, dotR * 2.0f);
+                    }
+                    Gdiplus::Color xCol = closeHov
+                        ? Gdiplus::Color(255, 244, 244, 246)
+                        : (chipHov ? Gdiplus::Color(255, 200, 200, 206) : Gdiplus::Color(255, 132, 132, 140));
+                    DrawMinimalCloseIcon(g, xCx, xCy, 7.0f * rScale, xCol);
+                }
+                g.Restore(cClip);
             }
         } else {
             if (ShowsStatusTab() && m_tabRect.Width > 0) {
@@ -2628,13 +3973,13 @@ private:
                 } else if (m_adminMode) {
                     DrawFilledShieldIcon(g, iconCx, iconCy, 11.5f * rScale,
                                          Gdiplus::Color(255, 245, 158, 11));
-                    tabLabel = L"Admin Mode  \x00B7  Elevated";
+                    tabLabel = L"Switch to User";
                     tabTextColor = D2D1::ColorF(0.99f, 0.83f, 0.30f, 1.0f);
                 } else {
                     DrawFilledBoltIcon(g, iconCx, iconCy, 11.5f * rScale,
                                        isLiquid ? Gdiplus::Color(240, 255, 255, 255)
                                                 : Gdiplus::Color(255, 56, 189, 248));
-                    tabLabel = L"Run  \x00B7  Win + R";
+                    tabLabel = L"Switch to Admin";
                 }
             }
 
@@ -2644,8 +3989,60 @@ private:
                                 m_pillRect.Width, m_pillRect.Height, pillRadius);
             FillSurfaceWithTheme(g, pillPath, m_pillRect, pillRadius, false, 1.0f, blurredBmp.get());
 
+            if (isExec && m_webBorderSweep) {
+                DrawWhiteLightingBorderSweep(g, m_pillRect, pillRadius, m_execProgress, m_scale);
+            }
+
+            if (isInBar && !m_historyChips.empty() && m_chipsStripRect.Height > 1.0f) {
+                float chipR = (min)(8.0f * rScale, m_chipsH * 0.42f);
+                Gdiplus::GraphicsState cClip = g.Save();
+                g.SetClip(m_chipsStripRect);
+                for (size_t i = 0; i < m_historyChips.size(); ++i) {
+                    const auto& chip = m_historyChips[i];
+                    Gdiplus::RectF cr(
+                        m_chipsStripRect.X + chip.rect.X - m_chipScrollX,
+                        chip.rect.Y,
+                        chip.rect.Width,
+                        chip.rect.Height);
+                    if (cr.GetRight() < m_chipsStripRect.X || cr.X > m_chipsStripRect.GetRight()) {
+                        continue;
+                    }
+                    Gdiplus::GraphicsPath cp;
+                    AddUniformRoundRect(cp, cr.X, cr.Y, cr.Width, cr.Height, chipR);
+                    FillSurfaceWithTheme(g, cp, cr, chipR, false, 1.0f, blurredBmp.get());
+                    bool chipHov = ((m_hover == HoverTarget::HistoryChip || m_hover == HoverTarget::HistoryChipClose) &&
+                                    m_hoverChipIdx == static_cast<int>(i));
+                    bool closeHov = (m_hover == HoverTarget::HistoryChipClose && m_hoverChipIdx == static_cast<int>(i));
+                    if (chipHov) {
+                        Gdiplus::SolidBrush hov(Gdiplus::Color(38, 255, 255, 255));
+                        g.FillPath(&hov, &cp);
+                    }
+
+                    Gdiplus::RectF xRc(
+                        m_chipsStripRect.X + chip.closeRect.X - m_chipScrollX,
+                        chip.closeRect.Y,
+                        chip.closeRect.Width,
+                        chip.closeRect.Height);
+                    float xCx = xRc.X + xRc.Width * 0.48f;
+                    float xCy = xRc.Y + xRc.Height * 0.50f;
+                    if (closeHov) {
+                        float dotR = 7.5f * rScale;
+                        Gdiplus::SolidBrush xBg(Gdiplus::Color(52, 255, 255, 255));
+                        g.FillEllipse(&xBg, xCx - dotR, xCy - dotR, dotR * 2.0f, dotR * 2.0f);
+                    }
+                    Gdiplus::Color xCol = closeHov
+                        ? Gdiplus::Color(255, 255, 255, 255)
+                        : (chipHov ? Gdiplus::Color(220, 235, 238, 244)
+                                   : (IsInBarBlur() ? Gdiplus::Color(170, 220, 224, 232) : Gdiplus::Color(135, 155, 160, 170)));
+                    DrawMinimalCloseIcon(g, xCx, xCy, 7.2f * rScale, xCol);
+                }
+                g.Restore(cClip);
+            }
+
             if (drawDropdown) {
-                float dropRadius = (min)(pillRadius, m_dropdownRect.Height * 0.42f);
+                float dropRadius = isInBar
+                    ? (min)(15.0f * rScale, m_dropdownRect.Height * 0.35f)
+                    : (min)(pillRadius, m_dropdownRect.Height * 0.42f);
                 DrawSoftShadow(g, m_dropdownRect, dropRadius, shadowStrength * 0.85f * dropAlpha);
                 Gdiplus::GraphicsPath dropPath;
                 AddUniformRoundRect(dropPath, m_dropdownRect.X, m_dropdownRect.Y,
@@ -2667,14 +4064,81 @@ private:
                 g.TranslateTransform(-cx, -cy);
             }
 
-            if (isCompact) {
-                Gdiplus::Color baseCol = m_adminMode
-                    ? Gdiplus::Color(235, 245, 158, 11)
-                    : Gdiplus::Color(210, 156, 158, 166);
-                Gdiplus::Color litCol = m_adminMode
-                    ? Gdiplus::Color(255, 254, 240, 138)
-                    : Gdiplus::Color(255, 255, 255, 255);
-                DrawOutlineSearchIcon(g, cx, cy, m_badgeRect.Width * 0.62f, LerpColor(baseCol, litCol, glowBoost));
+            if (isInBar || isCompact || isSurface) {
+                // Hover background tile on left Search/Guard slot
+                if (m_hoverBadgeAnim > 0.01f) {
+                    if (isInBar) {
+                        float outerPad = (max)(3.5f * m_scale, m_pillH * 0.06f);
+                        float hr = (max)(8.0f * rScale, pillRadius - outerPad);
+                        Gdiplus::GraphicsPath sp;
+                        AddUniformRoundRect(sp, m_badgeRect.X, m_badgeRect.Y,
+                                            m_badgeRect.Width, m_badgeRect.Height, hr);
+                        Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(38.0f * m_hoverBadgeAnim), 255, 255, 255));
+                        g.FillPath(&hov, &sp);
+                    } else if (isSurface) {
+                        Gdiplus::GraphicsPath hp;
+                        AddUniformRoundRect(hp, m_badgeRect.X, m_badgeRect.Y,
+                                            m_badgeRect.Width, m_badgeRect.Height, 7.0f * rScale);
+                        Gdiplus::SolidBrush hb(Gdiplus::Color(static_cast<BYTE>(255.0f * m_hoverBadgeAnim), 42, 42, 46));
+                        g.FillPath(&hb, &hp);
+                    } else {
+                        Gdiplus::SolidBrush hb(Gdiplus::Color(static_cast<BYTE>(32.0f * m_hoverBadgeAnim), 255, 255, 255));
+                        g.FillEllipse(&hb, m_badgeRect);
+                    }
+                }
+
+                // Fluent Liquid morph between Search icon and Guard (Shield) Admin icon
+                float adminEase = m_adminMorphAnim * m_adminMorphAnim * (3.0f - 2.0f * m_adminMorphAnim);
+                float morphT = (max)(m_adminMorphAnim, m_hoverBadgeAnim);
+                float smoothT = morphT * morphT * (3.0f - 2.0f * morphT);
+                float liquidPulse = std::sin(smoothT * 3.14159265f);
+                float adminPulse = std::sin(adminEase * 3.14159265f);
+
+                if (liquidPulse > 0.02f || adminEase > 0.02f) {
+                    float haloR = (isInBar ? m_pillH * 0.24f : m_badgeRect.Width * 0.42f) *
+                                  (1.0f + 0.30f * (max)(liquidPulse, adminPulse));
+                    BYTE haloA = static_cast<BYTE>((min)(255.0f, 34.0f * liquidPulse + 42.0f * adminPulse + 24.0f * adminEase));
+                    Gdiplus::Color haloCol = LerpColor(
+                        Gdiplus::Color(haloA, 255, 255, 255),
+                        Gdiplus::Color(haloA, 245, 158, 11),
+                        adminEase);
+                    Gdiplus::SolidBrush hb(haloCol);
+                    g.FillEllipse(&hb, cx - haloR, cy - haloR, haloR * 2.0f, haloR * 2.0f);
+                }
+
+                float searchAlpha = 1.0f - smoothT;
+                if (searchAlpha > 0.02f) {
+                    Gdiplus::GraphicsState sSt = g.Save();
+                    float sc = 1.0f - 0.35f * smoothT;
+                    g.TranslateTransform(cx, cy);
+                    g.ScaleTransform(sc * (1.0f + 0.14f * liquidPulse), sc * (1.0f - 0.12f * liquidPulse));
+                    g.RotateTransform(-22.0f * smoothT);
+                    g.TranslateTransform(-cx, -cy);
+                    Gdiplus::Color sBase = isInBar ? Gdiplus::Color(255, 204, 204, 204)
+                                                   : (isSurface ? Gdiplus::Color(255, 138, 138, 138)
+                                                                : Gdiplus::Color(210, 156, 158, 166));
+                    Gdiplus::Color sCol(static_cast<BYTE>(sBase.GetA() * searchAlpha),
+                                        sBase.GetR(), sBase.GetG(), sBase.GetB());
+                    float sSz = isInBar ? (m_pillH * 0.33f) : (m_badgeRect.Width * 0.60f);
+                    DrawOutlineSearchIcon(g, cx, cy, sSz, sCol);
+                    g.Restore(sSt);
+                }
+
+                if (smoothT > 0.02f) {
+                    Gdiplus::GraphicsState gSt = g.Save();
+                    float overshoot = 0.62f + 0.38f * smoothT + 0.12f * (max)(liquidPulse, adminPulse);
+                    g.TranslateTransform(cx, cy);
+                    g.ScaleTransform(overshoot * (1.0f - 0.08f * liquidPulse), overshoot * (1.0f + 0.10f * liquidPulse));
+                    g.TranslateTransform(-cx, -cy);
+                    Gdiplus::Color gDef = isInBar ? Gdiplus::Color(255, 255, 255, 255)
+                                                  : Gdiplus::Color(255, 236, 236, 236);
+                    Gdiplus::Color gAdm = Gdiplus::Color(255, 245, 158, 11);
+                    Gdiplus::Color gCol = LerpColor(gDef, gAdm, adminEase);
+                    gCol = Gdiplus::Color(static_cast<BYTE>(gCol.GetA() * smoothT), gCol.GetR(), gCol.GetG(), gCol.GetB());
+                    float gSz = isInBar ? (m_pillH * 0.30f) : (m_badgeRect.Width * 0.54f);
+                    DrawFilledShieldIcon(g, cx, cy, gSz, gCol);
+                    g.Restore(gSt);
+                }
             } else {
                 if (glowBoost > 0.01f) {
                     for (int r = 3; r >= 1; --r) {
@@ -2785,10 +4249,10 @@ private:
                 g.FillPath(&selBrush, &selPath);
             }
 
-            if (m_caretVisible && !isExec) {
+            if (m_caretVisible && !isExec && !(!m_errorMsg.empty() && (isCompact || isInBar || isSurface))) {
                 float cx = m_inputRect.X + caretTextX - m_scrollX;
-                Gdiplus::Color caretCol = m_adminMode
-                    ? Gdiplus::Color(255, 245, 158, 11)
+                Gdiplus::Color caretCol = (m_adminMode || isSurface)
+                    ? Gdiplus::Color(255, 234, 179, 8)
                     : Gdiplus::Color(255, 244, 244, 247);
                 Gdiplus::SolidBrush caretBrush(caretCol);
                 Gdiplus::GraphicsPath cp;
@@ -2800,18 +4264,42 @@ private:
 
         // Browse Button
         {
-            if (m_hoverBrowseAnim > 0.01f) {
-                Gdiplus::SolidBrush hovBrush(Gdiplus::Color(static_cast<BYTE>(30.0f * m_hoverBrowseAnim), 255, 255, 255));
-                g.FillEllipse(&hovBrush, m_browseRect);
-            }
             float fcx = m_browseRect.X + m_browseRect.Width * 0.5f;
             float fcy = m_browseRect.Y + m_browseRect.Height * 0.5f;
-            if (isCompact) {
-                Gdiplus::Color col = LerpColor(Gdiplus::Color(180, 148, 150, 158), Gdiplus::Color(255, 255, 255, 255), m_hoverBrowseAnim);
+            if (isInBar) {
+                if (m_hoverBrowseAnim > 0.01f) {
+                    float outerPad = (max)(3.5f * m_scale, m_pillH * 0.06f);
+                    float hr = (max)(8.0f * rScale, pillRadius - outerPad);
+                    Gdiplus::GraphicsPath bp;
+                    AddUniformRoundRect(bp, m_browseRect.X, m_browseRect.Y,
+                                        m_browseRect.Width, m_browseRect.Height, hr);
+                    Gdiplus::SolidBrush hovBrush(Gdiplus::Color(static_cast<BYTE>(38.0f * m_hoverBrowseAnim), 255, 255, 255));
+                    g.FillPath(&hovBrush, &bp);
+                }
+                Gdiplus::Color col = LerpColor(Gdiplus::Color(255, 204, 204, 204), Gdiplus::Color(255, 255, 255, 255), m_hoverBrowseAnim);
+                DrawOutlineFolderIcon(g, fcx, fcy, m_pillH * 0.32f, col);
+            } else if (isSurface) {
+                if (m_hoverBrowseAnim > 0.01f) {
+                    Gdiplus::GraphicsPath bp;
+                    AddUniformRoundRect(bp, m_browseRect.X, m_browseRect.Y,
+                                        m_browseRect.Width, m_browseRect.Height, 7.0f * rScale);
+                    Gdiplus::SolidBrush hovBrush(Gdiplus::Color(static_cast<BYTE>(255.0f * m_hoverBrowseAnim), 40, 40, 40));
+                    g.FillPath(&hovBrush, &bp);
+                }
+                Gdiplus::Color col = LerpColor(Gdiplus::Color(255, 138, 138, 138), Gdiplus::Color(255, 236, 236, 236), m_hoverBrowseAnim);
                 DrawOutlineFolderIcon(g, fcx, fcy, m_browseRect.Width * 0.56f, col);
             } else {
-                Gdiplus::Color col = LerpColor(Gdiplus::Color(186, 198, 202, 212), Gdiplus::Color(255, 255, 255, 255), m_hoverBrowseAnim);
-                DrawFilledFolderIcon(g, fcx, fcy, m_browseRect.Width * 0.48f, col);
+                if (m_hoverBrowseAnim > 0.01f) {
+                    Gdiplus::SolidBrush hovBrush(Gdiplus::Color(static_cast<BYTE>(30.0f * m_hoverBrowseAnim), 255, 255, 255));
+                    g.FillEllipse(&hovBrush, m_browseRect);
+                }
+                if (isCompact) {
+                    Gdiplus::Color col = LerpColor(Gdiplus::Color(180, 148, 150, 158), Gdiplus::Color(255, 255, 255, 255), m_hoverBrowseAnim);
+                    DrawOutlineFolderIcon(g, fcx, fcy, m_browseRect.Width * 0.56f, col);
+                } else {
+                    Gdiplus::Color col = LerpColor(Gdiplus::Color(186, 198, 202, 212), Gdiplus::Color(255, 255, 255, 255), m_hoverBrowseAnim);
+                    DrawFilledFolderIcon(g, fcx, fcy, m_browseRect.Width * 0.48f, col);
+                }
             }
         }
 
@@ -2825,16 +4313,45 @@ private:
 
         {
             float h = m_hoverRunAnim;
+            float adminEase = m_adminMorphAnim * m_adminMorphAnim * (3.0f - 2.0f * m_adminMorphAnim);
             float rcx = m_runBtnRect.X + m_runBtnRect.Width * 0.5f;
             float rcy = m_runBtnRect.Y + m_runBtnRect.Height * 0.5f;
 
-            if (isCompact) {
+            if (isInBar) {
+                if (h > 0.01f) {
+                    float outerPad = (max)(3.5f * m_scale, m_pillH * 0.06f);
+                    float hr = (max)(8.0f * rScale, pillRadius - outerPad);
+                    Gdiplus::GraphicsPath rp;
+                    AddUniformRoundRect(rp, m_runBtnRect.X, m_runBtnRect.Y,
+                                        m_runBtnRect.Width, m_runBtnRect.Height, hr);
+                    Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(38.0f * h), 255, 255, 255));
+                    g.FillPath(&hov, &rp);
+                }
+                Gdiplus::Color baseCol = LerpColor(Gdiplus::Color(255, 204, 204, 204), Gdiplus::Color(255, 245, 158, 11), adminEase);
+                Gdiplus::Color litCol = LerpColor(Gdiplus::Color(255, 255, 255, 255), Gdiplus::Color(255, 254, 240, 138), adminEase);
+                DrawUpRightArrowIcon(g, rcx, rcy, m_pillH * 0.28f, LerpColor(baseCol, litCol, h));
+            } else if (isSurface) {
+                // M-11 Legacy (Surface UI) tactile keycap button with smooth color transition to amber on Admin
+                Gdiplus::GraphicsPath kp;
+                AddUniformRoundRect(kp, m_runBtnRect.X, m_runBtnRect.Y,
+                                    m_runBtnRect.Width, m_runBtnRect.Height, 6.0f * rScale);
+                Gdiplus::Color defBg = LerpColor(Gdiplus::Color(255, 36, 36, 40), Gdiplus::Color(255, 50, 50, 54), h);
+                Gdiplus::Color admBg = LerpColor(Gdiplus::Color(255, 54, 42, 16), Gdiplus::Color(255, 76, 58, 20), h);
+                Gdiplus::Color bgCol = LerpColor(defBg, admBg, adminEase);
+                Gdiplus::Color defRim = LerpColor(Gdiplus::Color(255, 58, 58, 64), Gdiplus::Color(255, 82, 82, 88), h);
+                Gdiplus::Color admRim = Gdiplus::Color(255, 214, 158, 22);
+                Gdiplus::Color rimCol = LerpColor(defRim, admRim, adminEase);
+                Gdiplus::SolidBrush kb(bgCol);
+                g.FillPath(&kb, &kp);
+                Gdiplus::Pen kr(rimCol, 1.0f * m_scale);
+                g.DrawPath(&kr, &kp);
+            } else if (isCompact) {
                 if (h > 0.01f) {
                     Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(34.0f * h), 255, 255, 255));
                     g.FillEllipse(&hov, m_runBtnRect);
                 }
-                Gdiplus::Color baseCol = m_adminMode ? Gdiplus::Color(235, 245, 158, 11) : Gdiplus::Color(195, 156, 158, 166);
-                Gdiplus::Color litCol = m_adminMode ? Gdiplus::Color(255, 254, 240, 138) : Gdiplus::Color(255, 255, 255, 255);
+                Gdiplus::Color baseCol = LerpColor(Gdiplus::Color(195, 156, 158, 166), Gdiplus::Color(245, 245, 158, 11), adminEase);
+                Gdiplus::Color litCol = LerpColor(Gdiplus::Color(255, 255, 255, 255), Gdiplus::Color(255, 254, 240, 138), adminEase);
                 DrawCircleChevronRightIcon(g, rcx, rcy, m_runBtnRect.Width * 0.60f, LerpColor(baseCol, litCol, h));
             } else if (isLiquid) {
                 float btnR = m_runBtnRect.Height * 0.5f;
@@ -2909,17 +4426,51 @@ private:
 
         // Close Button
         if (!isCompact && m_closeRect.Width > 0) {
-            if (m_hoverCloseAnim > 0.01f) {
-                Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(40.0f * m_hoverCloseAnim), 255, 255, 255));
-                g.FillEllipse(&hov, m_closeRect);
+            if (isInBar) {
+                if (m_hoverCloseAnim > 0.01f) {
+                    float outerPad = (max)(3.5f * m_scale, m_pillH * 0.06f);
+                    float hr = (max)(8.0f * rScale, pillRadius - outerPad);
+                    Gdiplus::GraphicsPath cp;
+                    AddUniformRoundRect(cp, m_closeRect.X, m_closeRect.Y,
+                                        m_closeRect.Width, m_closeRect.Height, hr);
+                    Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(38.0f * m_hoverCloseAnim), 255, 255, 255));
+                    g.FillPath(&hov, &cp);
+                }
+                Gdiplus::Color xCol = LerpColor(
+                    Gdiplus::Color(255, 204, 204, 204),
+                    Gdiplus::Color(255, 255, 255, 255), m_hoverCloseAnim);
+                DrawMinimalCloseIcon(g,
+                                     m_closeRect.X + m_closeRect.Width * 0.5f,
+                                     m_closeRect.Y + m_closeRect.Height * 0.5f,
+                                     m_pillH * 0.21f, xCol);
+            } else if (isSurface) {
+                if (m_hoverCloseAnim > 0.01f) {
+                    Gdiplus::GraphicsPath cp;
+                    AddUniformRoundRect(cp, m_closeRect.X, m_closeRect.Y,
+                                        m_closeRect.Width, m_closeRect.Height, 7.0f * rScale);
+                    Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(255.0f * m_hoverCloseAnim), 40, 40, 40));
+                    g.FillPath(&hov, &cp);
+                }
+                Gdiplus::Color xCol = LerpColor(
+                    Gdiplus::Color(255, 138, 138, 138),
+                    Gdiplus::Color(255, 236, 236, 236), m_hoverCloseAnim);
+                DrawMinimalCloseIcon(g,
+                                     m_closeRect.X + m_closeRect.Width * 0.5f,
+                                     m_closeRect.Y + m_closeRect.Height * 0.5f,
+                                     m_closeRect.Width * 0.34f, xCol);
+            } else {
+                if (m_hoverCloseAnim > 0.01f) {
+                    Gdiplus::SolidBrush hov(Gdiplus::Color(static_cast<BYTE>(40.0f * m_hoverCloseAnim), 255, 255, 255));
+                    g.FillEllipse(&hov, m_closeRect);
+                }
+                Gdiplus::Color xCol = LerpColor(
+                    Gdiplus::Color(186, 200, 202, 210),
+                    Gdiplus::Color(255, 255, 255, 255), m_hoverCloseAnim);
+                DrawMinimalCloseIcon(g,
+                                     m_closeRect.X + m_closeRect.Width * 0.5f,
+                                     m_closeRect.Y + m_closeRect.Height * 0.5f,
+                                     m_closeRect.Width * 0.35f, xCol);
             }
-            Gdiplus::Color xCol = LerpColor(
-                Gdiplus::Color(186, 200, 202, 210),
-                Gdiplus::Color(255, 255, 255, 255), m_hoverCloseAnim);
-            DrawMinimalCloseIcon(g,
-                                 m_closeRect.X + m_closeRect.Width * 0.5f,
-                                 m_closeRect.Y + m_closeRect.Height * 0.5f,
-                                 m_closeRect.Width * 0.35f, xCol);
         }
 
         // Dropdown Rows & Icons
@@ -2937,13 +4488,16 @@ private:
 
                 bool isSelected = (i == m_selectedSuggestion);
                 float rowHov = m_hoverDropAnim[i];
-                if (isSelected || rowHov > 0.01f) {
+                if (!isInBar && (isSelected || rowHov > 0.01f)) {
                     Gdiplus::GraphicsPath rp;
                     AddUniformRoundRect(rp, rowRect.X, rowRect.Y + 1.0f * m_scale,
                                         rowRect.Width, rowRect.Height - 2.0f * m_scale,
-                                        (min)(10.0f * rScale, pillRadius * 0.65f));
+                                        isSurface ? (8.0f * rScale) : (min)(10.0f * rScale, pillRadius * 0.65f));
                     Gdiplus::Color hlCol;
-                    if (isSelected) {
+                    if (isSurface) {
+                        BYTE hlA = static_cast<BYTE>((isSelected ? 255.0f : 230.0f * rowHov) * dropAlpha);
+                        hlCol = Gdiplus::Color(hlA, 42, 42, 42);
+                    } else if (isSelected) {
                         BYTE hlA = static_cast<BYTE>((isCompact ? 34.0f : 54.0f) * dropAlpha);
                         hlCol = m_adminMode ? Gdiplus::Color(hlA, 245, 158, 11)
                                             : (isCompact ? Gdiplus::Color(hlA, 255, 255, 255)
@@ -2960,7 +4514,62 @@ private:
                 float icy = rowRect.Y + rowRect.Height * 0.5f;
                 BYTE icA = static_cast<BYTE>((isSelected ? 255.0f : (195.0f + 60.0f * rowHov)) * dropAlpha);
 
-                if (isCompact) {
+                if (isInBar) {
+                    bool rowLit = isSelected || rowHov > 0.05f;
+                    Gdiplus::Color astCol = m_adminMode
+                        ? Gdiplus::Color(static_cast<BYTE>((rowLit ? 255.0f : 175.0f) * dropAlpha), 245, 158, 11)
+                        : (rowLit
+                            ? Gdiplus::Color(static_cast<BYTE>(255.0f * dropAlpha), 255, 255, 255)
+                            : Gdiplus::Color(static_cast<BYTE>((IsInBarBlur() ? 165.0f : 130.0f) * dropAlpha), 120, 124, 134));
+                    DrawAsteriskIcon(g, icx, icy, 12.5f * rScale, astCol);
+
+                    if (m_rowOpenLocRects[i].Width > 1.0f) {
+                        bool locHov = (m_hover == HoverTarget::RowOpenLocation && m_hoverSuggestion == i);
+                        if (locHov) {
+                            float br = (min)(7.0f * rScale, m_rowOpenLocRects[i].Height * 0.45f);
+                            Gdiplus::GraphicsPath lp;
+                            AddUniformRoundRect(lp, m_rowOpenLocRects[i].X, m_rowOpenLocRects[i].Y,
+                                                m_rowOpenLocRects[i].Width, m_rowOpenLocRects[i].Height, br);
+                            Gdiplus::SolidBrush lb(Gdiplus::Color(static_cast<BYTE>(38.0f * dropAlpha), 255, 255, 255));
+                            g.FillPath(&lb, &lp);
+                        }
+                    }
+                    if (m_rowRunChevRects[i].Width > 1.0f) {
+                        bool chevHov = (m_hover == HoverTarget::RowRunChevron && m_hoverSuggestion == i);
+                        if (chevHov) {
+                            float br = (min)(7.0f * rScale, m_rowRunChevRects[i].Height * 0.45f);
+                            Gdiplus::GraphicsPath cp;
+                            AddUniformRoundRect(cp, m_rowRunChevRects[i].X, m_rowRunChevRects[i].Y,
+                                                m_rowRunChevRects[i].Width, m_rowRunChevRects[i].Height, br);
+                            Gdiplus::SolidBrush cb(Gdiplus::Color(static_cast<BYTE>(38.0f * dropAlpha), 255, 255, 255));
+                            g.FillPath(&cb, &cp);
+                        }
+
+                        Gdiplus::Color chCol(static_cast<BYTE>((chevHov ? 255.0f : 215.0f) * dropAlpha), 255, 255, 255);
+                        DrawSimpleChevronRightIcon(g,
+                                                   m_rowRunChevRects[i].X + m_rowRunChevRects[i].Width * 0.5f,
+                                                   m_rowRunChevRects[i].Y + m_rowRunChevRects[i].Height * 0.5f,
+                                                   m_rowRunChevRects[i].Height * 0.46f, chCol);
+                    }
+                } else if (isSurface) {
+                    Gdiplus::Color arrCol = (isSelected || rowHov > 0.1f)
+                        ? Gdiplus::Color(icA, 234, 179, 8)
+                        : Gdiplus::Color(icA, 138, 138, 138);
+                    DrawReturnSubArrowIcon(g, icx, icy, 13.0f * rScale, arrCol);
+
+                    // Keycap badge on right of Surface row
+                    float kbH = 20.0f * rScale;
+                    float kbW = 48.0f * rScale;
+                    Gdiplus::RectF kbRc(rowRect.GetRight() - kbW - 8.0f * rScale,
+                                        rowRect.Y + (rowRect.Height - kbH) * 0.5f,
+                                        kbW, kbH);
+                    Gdiplus::GraphicsPath kbp;
+                    AddUniformRoundRect(kbp, kbRc.X, kbRc.Y, kbRc.Width, kbRc.Height, 5.0f * rScale);
+                    Gdiplus::SolidBrush kbb(Gdiplus::Color(static_cast<BYTE>(255.0f * dropAlpha), 36, 36, 36));
+                    g.FillPath(&kbb, &kbp);
+                    Gdiplus::Pen kbr(Gdiplus::Color(static_cast<BYTE>(255.0f * dropAlpha), 54, 54, 54), 1.0f * m_scale);
+                    g.DrawPath(&kbr, &kbp);
+                } else if (isCompact) {
                     Gdiplus::Color arrCol = isSelected
                         ? Gdiplus::Color(icA, 255, 255, 255)
                         : Gdiplus::Color(icA, 138, 140, 148);
@@ -2977,6 +4586,9 @@ private:
                             break;
                         case SuggestionKind::Web:
                             DrawFilledGlobeIcon(g, icx, icy, 13.5f * rScale, iconCol, cutCol);
+                            break;
+                        case SuggestionKind::App:
+                            DrawFilledPlayIcon(g, icx, icy, 12.0f * rScale, iconCol);
                             break;
                         case SuggestionKind::System:
                             DrawFilledTerminalIcon(g, icx, icy, 14.0f * rScale, iconCol, cutCol);
@@ -3015,16 +4627,22 @@ private:
                         m_inputRect.GetRight(), m_inputRect.GetBottom());
                     m_d2dTarget->PushAxisAlignedClip(clipRc, D2D1_ANTIALIAS_MODE_ALIASED);
 
-                    if (m_text.empty()) {
-                        std::wstring placeholder = !m_errorMsg.empty() && isCompact
-                            ? m_errorMsg
-                            : (m_adminMode
-                                ? L"Run a command as Administrator.."
-                                : (isCompact ? L"Type command, app, or path.." : L"Type a command, app, or path.."));
-                        D2D1_COLOR_F phCol = (!m_errorMsg.empty() && isCompact)
-                            ? D2D1::ColorF(0.98f, 0.56f, 0.56f, 0.92f)
-                            : (isCompact ? D2D1::ColorF(0.50f, 0.51f, 0.55f, 0.85f)
-                                         : D2D1::ColorF(0.86f, 0.88f, 0.92f, 0.76f));
+                    bool showInlineErr = !m_errorMsg.empty() && (isCompact || isInBar || isSurface);
+                    if (showInlineErr) {
+                        DrawD2DText(m_errorMsg, m_fmtInput, m_inputRect, D2D1::ColorF(0.98f, 0.56f, 0.56f, 0.96f));
+                    } else if (m_text.empty()) {
+                        std::wstring placeholder = m_adminMode
+                            ? L"Run a command as Administrator.."
+                            : (isSurface ? L"Search for commands, apps, or web..."
+                                         : (isInBar ? L"Type a command or app"
+                                                    : (isCompact ? L"Type command, app, or path.." : L"Type a command, app, or path..")));
+                        D2D1_COLOR_F phCol = isSurface
+                            ? D2D1::ColorF(0.49f, 0.49f, 0.49f, 1.0f)
+                            : (isInBar
+                                ? (IsInBarBlur() ? D2D1::ColorF(0.82f, 0.85f, 0.90f, 0.92f)
+                                                 : D2D1::ColorF(0.62f, 0.65f, 0.70f, 0.85f))
+                                : (isCompact ? D2D1::ColorF(0.50f, 0.51f, 0.55f, 0.85f)
+                                             : D2D1::ColorF(0.86f, 0.88f, 0.92f, 0.76f)));
                         DrawD2DText(placeholder, m_fmtInput, m_inputRect, phCol);
                     } else {
                         Gdiplus::RectF scrolledRect(
@@ -3042,7 +4660,15 @@ private:
                     m_d2dTarget->PopAxisAlignedClip();
                 }
 
-                if (!isCompact && !isLiquid) {
+                if (isSurface && m_fmtRowBtn) {
+                    float aT = m_adminMorphAnim * m_adminMorphAnim * (3.0f - 2.0f * m_adminMorphAnim);
+                    D2D1_COLOR_F kCol = D2D1::ColorF(
+                        0.84f + (0.97f - 0.84f) * aT,
+                        0.84f + (0.76f - 0.84f) * aT,
+                        0.84f + (0.18f - 0.84f) * aT,
+                        1.0f);
+                    DrawD2DText(m_adminMode ? L"Admin" : L"Run", m_fmtRowBtn, m_runBtnRect, kCol);
+                } else if (!isCompact && !isLiquid && !isInBar) {
                     D2D1_COLOR_F btnCol = m_adminMode
                         ? D2D1::ColorF(0.99f, 0.93f, 0.46f, 1.0f)
                         : D2D1::ColorF(0.98f, 0.98f, 1.0f, 1.0f);
@@ -3052,6 +4678,32 @@ private:
                         runTextW + 6.0f * m_scale,
                         m_runBtnRect.Height);
                     DrawD2DText(runBtnText, m_fmtButton, lblRect, btnCol);
+                }
+
+                if ((isInBar || isSurface) && !m_historyChips.empty() && m_chipsStripRect.Height > 1.0f && m_fmtChip) {
+                    D2D1_RECT_F chipClip = D2D1::RectF(
+                        m_chipsStripRect.X, m_chipsStripRect.Y,
+                        m_chipsStripRect.GetRight(), m_chipsStripRect.GetBottom());
+                    m_d2dTarget->PushAxisAlignedClip(chipClip, D2D1_ANTIALIAS_MODE_ALIASED);
+                    for (size_t i = 0; i < m_historyChips.size(); ++i) {
+                        const auto& chip = m_historyChips[i];
+                        Gdiplus::RectF cr(
+                            m_chipsStripRect.X + chip.rect.X - m_chipScrollX + 6.0f * rScale,
+                            chip.rect.Y,
+                            (max)(16.0f * rScale, chip.rect.Width - chip.closeRect.Width - 6.0f * rScale),
+                            chip.rect.Height);
+                        if (cr.GetRight() < m_chipsStripRect.X || cr.X > m_chipsStripRect.GetRight()) {
+                            continue;
+                        }
+                        bool isHov = ((m_hover == HoverTarget::HistoryChip || m_hover == HoverTarget::HistoryChipClose) &&
+                                      m_hoverChipIdx == static_cast<int>(i));
+                        D2D1_COLOR_F chipCol = isHov
+                            ? D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f)
+                            : (IsInBarBlur() ? D2D1::ColorF(0.88f, 0.90f, 0.94f, 0.96f)
+                                             : D2D1::ColorF(0.62f, 0.65f, 0.70f, 0.92f));
+                        DrawD2DText(chip.label, m_fmtChip, cr, chipCol);
+                    }
+                    m_d2dTarget->PopAxisAlignedClip();
                 }
 
                 if (drawDropdown) {
@@ -3070,7 +4722,49 @@ private:
 
                         bool isSelected = (i == m_selectedSuggestion);
 
-                        if (isCompact) {
+                        if (isInBar) {
+                            float titleLeft = rowRect.X + 36.0f * rScale;
+                            float titleRight = (m_rowOpenLocRects[i].Width > 1.0f)
+                                ? (m_rowOpenLocRects[i].X - 8.0f * rScale)
+                                : ((m_rowRunChevRects[i].Width > 1.0f)
+                                    ? (m_rowRunChevRects[i].X - 8.0f * rScale)
+                                    : (rowRect.GetRight() - 12.0f * rScale));
+                            Gdiplus::RectF titleRect(
+                                titleLeft,
+                                rowRect.Y,
+                                (max)(60.0f * rScale, titleRight - titleLeft),
+                                rowRect.Height);
+                            DrawD2DText(item.displayTitle, m_fmtRow, titleRect,
+                                        isSelected ? D2D1::ColorF(1.0f, 1.0f, 1.0f, dropAlpha)
+                                                   : D2D1::ColorF(0.92f, 0.93f, 0.96f, 0.96f * dropAlpha));
+
+                            if (m_rowOpenLocRects[i].Width > 1.0f && m_fmtRowBtn) {
+                                bool locHov = (m_hover == HoverTarget::RowOpenLocation && m_hoverSuggestion == i);
+                                DrawD2DText(L"Open file location", m_fmtRowBtn, m_rowOpenLocRects[i],
+                                            locHov ? D2D1::ColorF(1.0f, 1.0f, 1.0f, dropAlpha)
+                                                   : D2D1::ColorF(0.80f, 0.82f, 0.86f, 0.90f * dropAlpha));
+                            }
+                        } else if (isSurface) {
+                            float kbW = 56.0f * rScale;
+                            float titleLeft = rowRect.X + 36.0f * rScale;
+                            Gdiplus::RectF titleRect(
+                                titleLeft,
+                                rowRect.Y,
+                                (max)(80.0f * rScale, rowRect.Width - kbW - 46.0f * rScale),
+                                rowRect.Height);
+                            DrawD2DText(item.displayTitle, m_fmtRow, titleRect,
+                                        isSelected ? D2D1::ColorF(1.0f, 1.0f, 1.0f, dropAlpha)
+                                                   : D2D1::ColorF(0.92f, 0.92f, 0.92f, 0.96f * dropAlpha));
+
+                            if (m_fmtRowBtn) {
+                                float kbH = 20.0f * rScale;
+                                Gdiplus::RectF kbRc(rowRect.GetRight() - 48.0f * rScale - 8.0f * rScale,
+                                                    rowRect.Y + (rowRect.Height - kbH) * 0.5f,
+                                                    48.0f * rScale, kbH);
+                                DrawD2DText(item.badge, m_fmtRowBtn, kbRc,
+                                            D2D1::ColorF(0.68f, 0.68f, 0.68f, 0.95f * dropAlpha));
+                            }
+                        } else if (isCompact) {
                             float descW = rowRect.Width * 0.56f;
                             Gdiplus::RectF titleRect(
                                 rowRect.X + 36.0f * rScale,
@@ -3094,7 +4788,10 @@ private:
                                 rowRect.Y,
                                 rowRect.Width - 116.0f * rScale,
                                 rowRect.Height);
-                            DrawD2DText(item.command, m_fmtRow, cmdRect,
+                            const std::wstring& rowLabel = (item.kind == SuggestionKind::App || item.kind == SuggestionKind::Web)
+                                ? item.displayTitle
+                                : item.command;
+                            DrawD2DText(rowLabel, m_fmtRow, cmdRect,
                                         isSelected ? D2D1::ColorF(1.0f, 1.0f, 1.0f, dropAlpha)
                                                    : D2D1::ColorF(0.94f, 0.95f, 0.97f, 0.94f * dropAlpha));
 
@@ -3142,12 +4839,39 @@ private:
         }
         if (m_inputRect.Contains(x, y)) return HoverTarget::InputArea;
 
+        if ((IsInBar() || IsSurface()) && !m_historyChips.empty() && m_chipsStripRect.Contains(x, y)) {
+            for (size_t i = 0; i < m_historyChips.size(); ++i) {
+                const auto& chip = m_historyChips[i];
+                Gdiplus::RectF cr(
+                    m_chipsStripRect.X + chip.rect.X - m_chipScrollX,
+                    chip.rect.Y,
+                    chip.rect.Width,
+                    chip.rect.Height);
+                if (cr.Contains(x, y)) {
+                    outDropIndex = static_cast<int>(i);
+                    Gdiplus::RectF xRc(
+                        m_chipsStripRect.X + chip.closeRect.X - m_chipScrollX,
+                        chip.closeRect.Y,
+                        chip.closeRect.Width,
+                        chip.closeRect.Height);
+                    if (xRc.Contains(x, y)) {
+                        return HoverTarget::HistoryChipClose;
+                    }
+                    return HoverTarget::HistoryChip;
+                }
+            }
+        }
+
         if (m_dropdownOpen && m_dropdownRect.Height > 0 && m_dropdownRect.Contains(x, y)) {
             float relY = y - (m_dropdownRect.Y + m_dropPadY);
             if (relY >= 0.0f) {
                 int idx = static_cast<int>(relY / m_dropRowH);
                 if (idx >= 0 && idx < GetVisibleSuggestionCount()) {
                     outDropIndex = idx;
+                    if (IsInBar()) {
+                        if (m_rowOpenLocRects[idx].Contains(x, y)) return HoverTarget::RowOpenLocation;
+                        if (m_rowRunChevRects[idx].Contains(x, y)) return HoverTarget::RowRunChevron;
+                    }
                     return HoverTarget::DropdownItem;
                 }
             }
@@ -3166,6 +4890,10 @@ private:
             case HoverTarget::RunBtn:
             case HoverTarget::CloseBtn:
             case HoverTarget::DropdownItem:
+            case HoverTarget::HistoryChip:
+            case HoverTarget::HistoryChipClose:
+            case HoverTarget::RowOpenLocation:
+            case HoverTarget::RowRunChevron:
                 SetCursor(LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_HAND)));
                 break;
             default:
@@ -3226,11 +4954,14 @@ private:
                     };
                     stepHover(m_hoverTabAnim, m_hover == HoverTarget::StatusTab);
                     stepHover(m_hoverBadgeAnim, m_hover == HoverTarget::LeftBadge);
+                    stepHover(m_adminMorphAnim, m_adminMode);
                     stepHover(m_hoverBrowseAnim, m_hover == HoverTarget::BrowseBtn);
                     stepHover(m_hoverRunAnim, m_hover == HoverTarget::RunBtn);
                     stepHover(m_hoverCloseAnim, m_hover == HoverTarget::CloseBtn);
                     for (int i = 0; i < 5; ++i) {
-                        bool rowHov = (m_hover == HoverTarget::DropdownItem && m_hoverSuggestion == i);
+                        bool rowHov = ((m_hover == HoverTarget::DropdownItem ||
+                                        m_hover == HoverTarget::RowOpenLocation ||
+                                        m_hover == HoverTarget::RowRunChevron) && m_hoverSuggestion == i);
                         stepHover(m_hoverDropAnim[i], rowHov);
                     }
 
@@ -3253,7 +4984,8 @@ private:
                         }
                     } else if (m_animState == AnimState::Executing) {
                         ULONGLONG elapsed = now - m_animStartTick;
-                        m_execProgress = (min)(1.0f, static_cast<float>(elapsed) / 380.0f);
+                        float execDur = m_webBorderSweep ? 420.0f : 380.0f;
+                        m_execProgress = (min)(1.0f, static_cast<float>(elapsed) / execDur);
                         if (m_execProgress >= 1.0f) {
                             m_animState = AnimState::LaunchPending;
                             KillTimer(hwnd, kTimerAnim);
@@ -3332,14 +5064,28 @@ private:
                     return 0;
                 }
 
-                int dropIdx = -1;
-                HoverTarget nextHover = HitTestPoint(mx, my, dropIdx);
-                if (nextHover != m_hover || dropIdx != m_hoverSuggestion) {
+                int hitIdx = -1;
+                HoverTarget nextHover = HitTestPoint(mx, my, hitIdx);
+                int nextDropIdx = (nextHover == HoverTarget::DropdownItem ||
+                                   nextHover == HoverTarget::RowOpenLocation ||
+                                   nextHover == HoverTarget::RowRunChevron) ? hitIdx : -1;
+                int nextChipIdx = (nextHover == HoverTarget::HistoryChip ||
+                                   nextHover == HoverTarget::HistoryChipClose) ? hitIdx : -1;
+                if (nextHover != m_hover || nextDropIdx != m_hoverSuggestion || nextChipIdx != m_hoverChipIdx) {
+                    bool needInstantRedraw =
+                        (m_hover == HoverTarget::HistoryChip || m_hover == HoverTarget::HistoryChipClose ||
+                         m_hover == HoverTarget::RowOpenLocation || m_hover == HoverTarget::RowRunChevron ||
+                         nextHover == HoverTarget::HistoryChip || nextHover == HoverTarget::HistoryChipClose ||
+                         nextHover == HoverTarget::RowOpenLocation || nextHover == HoverTarget::RowRunChevron);
                     m_hover = nextHover;
-                    m_hoverSuggestion = dropIdx;
+                    m_hoverSuggestion = nextDropIdx;
+                    m_hoverChipIdx = nextChipIdx;
                     UpdateHoverCursor(m_hover);
                     if (m_settings.enableAnimation) {
                         StartAnimTimer();
+                        if (needInstantRedraw) {
+                            RenderAndPresent();
+                        }
                     } else {
                         m_hoverTabAnim = (m_hover == HoverTarget::StatusTab) ? 1.0f : 0.0f;
                         m_hoverBadgeAnim = (m_hover == HoverTarget::LeftBadge) ? 1.0f : 0.0f;
@@ -3347,7 +5093,10 @@ private:
                         m_hoverRunAnim = (m_hover == HoverTarget::RunBtn) ? 1.0f : 0.0f;
                         m_hoverCloseAnim = (m_hover == HoverTarget::CloseBtn) ? 1.0f : 0.0f;
                         for (int i = 0; i < 5; ++i) {
-                            m_hoverDropAnim[i] = (m_hover == HoverTarget::DropdownItem && m_hoverSuggestion == i) ? 1.0f : 0.0f;
+                            bool rowHov = ((m_hover == HoverTarget::DropdownItem ||
+                                            m_hover == HoverTarget::RowOpenLocation ||
+                                            m_hover == HoverTarget::RowRunChevron) && m_hoverSuggestion == i);
+                            m_hoverDropAnim[i] = rowHov ? 1.0f : 0.0f;
                         }
                         RenderAndPresent();
                     }
@@ -3355,13 +5104,29 @@ private:
                 return 0;
             }
 
+            case WM_MOUSEWHEEL: {
+                if ((IsInBar() || IsSurface()) && m_chipsStripRect.Width > 1.0f && m_chipsTotalW > m_chipsStripRect.Width) {
+                    short delta = GET_WHEEL_DELTA_WPARAM(wParam);
+                    float step = 56.0f * m_scale;
+                    m_chipScrollX -= (static_cast<float>(delta) / 120.0f) * step;
+                    float maxScroll = (max)(0.0f, m_chipsTotalW - m_chipsStripRect.Width);
+                    if (m_chipScrollX < 0.0f) m_chipScrollX = 0.0f;
+                    if (m_chipScrollX > maxScroll) m_chipScrollX = maxScroll;
+                    RenderAndPresent();
+                    return 0;
+                }
+                break;
+            }
+
             case WM_MOUSELEAVE: {
                 m_mouseTracked = false;
-                if (m_hover != HoverTarget::None) {
+                if (m_hover != HoverTarget::None || m_hoverChipIdx != -1) {
                     m_hover = HoverTarget::None;
                     m_hoverSuggestion = -1;
+                    m_hoverChipIdx = -1;
                     if (m_settings.enableAnimation) {
                         StartAnimTimer();
+                        RenderAndPresent();
                     } else {
                         m_hoverTabAnim = m_hoverBadgeAnim = m_hoverBrowseAnim = m_hoverRunAnim = m_hoverCloseAnim = 0.0f;
                         for (int i = 0; i < 5; ++i) m_hoverDropAnim[i] = 0.0f;
@@ -3395,14 +5160,51 @@ private:
                     m_adminMode = !m_adminMode;
                     ClearError();
                     ComputeLayoutMetrics();
+                    if (m_settings.enableAnimation) {
+                        StartAnimTimer();
+                    } else {
+                        m_adminMorphAnim = m_adminMode ? 1.0f : 0.0f;
+                    }
                     RenderAndPresent();
                     return 0;
                 }
-                if (hit == HoverTarget::DropdownItem && dropIdx >= 0) {
-                    m_text = m_suggestions[dropIdx].command;
+                if (hit == HoverTarget::HistoryChipClose && dropIdx >= 0 &&
+                    static_cast<size_t>(dropIdx) < m_historyChips.size()) {
+                    std::wstring toRemove = m_historyChips[dropIdx].command;
+                    RemoveHistoryEntryPermanently(toRemove);
+                    std::wstring lowRem = ToLowerW(TrimW(toRemove));
+                    m_history.erase(
+                        std::remove_if(m_history.begin(), m_history.end(),
+                                       [&](const std::wstring& s) { return ToLowerW(TrimW(s)) == lowRem; }),
+                        m_history.end());
+                    m_hover = HoverTarget::None;
+                    m_hoverChipIdx = -1;
+                    RebuildSuggestions();
+                    ComputeLayoutMetrics();
+                    RenderAndPresent();
+                    return 0;
+                }
+                if (hit == HoverTarget::HistoryChip && dropIdx >= 0 &&
+                    static_cast<size_t>(dropIdx) < m_historyChips.size()) {
+                    m_text = m_historyChips[dropIdx].command;
                     m_caret = m_text.size();
                     m_selAnchor = m_caret;
                     m_selectedSuggestion = -1;
+                    TriggerExecute(false);
+                    return 0;
+                }
+                if (hit == HoverTarget::RowOpenLocation && dropIdx >= 0 &&
+                    dropIdx < GetVisibleSuggestionCount()) {
+                    if (OpenCommandFileLocation(m_suggestions[dropIdx].command)) {
+                        RequestSmoothClose();
+                    } else {
+                        ShowError(L"File location not found");
+                    }
+                    return 0;
+                }
+                if ((hit == HoverTarget::DropdownItem || hit == HoverTarget::RowRunChevron) && dropIdx >= 0 &&
+                    dropIdx < GetVisibleSuggestionCount()) {
+                    m_selectedSuggestion = dropIdx;
                     TriggerExecute(false);
                     return 0;
                 }
@@ -3449,9 +5251,13 @@ private:
 
             case WM_LBUTTONUP: {
                 if (m_isSelectingText || m_isDraggingWindow) {
+                    bool finishedDrag = m_isDraggingWindow;
                     m_isSelectingText = false;
                     m_isDraggingWindow = false;
                     ReleaseCapture();
+                    if (finishedDrag && m_settings.allowDragMove && m_settings.rememberPosition) {
+                        SaveDraggedPosition(m_settings.position, m_winX, m_winY);
+                    }
                 }
                 return 0;
             }
@@ -3486,13 +5292,17 @@ private:
                             m_caret = m_text.size();
                             m_selAnchor = m_caret;
                             OnTextChanged();
-                        } else if (m_dropdownOpen && m_selectedSuggestion >= 0) {
-                            m_text = m_suggestions[m_selectedSuggestion].command;
-                            m_caret = m_text.size();
-                            m_selAnchor = m_caret;
-                            OnTextChanged();
-                        } else if (!m_suggestions.empty()) {
-                            m_text = m_suggestions[0].command;
+                        } else if (m_dropdownOpen && m_selectedSuggestion >= 0 &&
+                                   m_selectedSuggestion < GetVisibleSuggestionCount()) {
+                            const auto& chosen = m_suggestions[m_selectedSuggestion];
+                            if (chosen.command.rfind(L"websearch:", 0) != 0) {
+                                m_text = (chosen.kind == SuggestionKind::App) ? chosen.displayTitle : chosen.command;
+                                m_caret = m_text.size();
+                                m_selAnchor = m_caret;
+                                OnTextChanged();
+                            }
+                        } else if (!m_suggestions.empty() && m_suggestions[0].command.rfind(L"websearch:", 0) != 0) {
+                            m_text = (m_suggestions[0].kind == SuggestionKind::App) ? m_suggestions[0].displayTitle : m_suggestions[0].command;
                             m_caret = m_text.size();
                             m_selAnchor = m_caret;
                             OnTextChanged();
