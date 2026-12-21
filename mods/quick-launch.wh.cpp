@@ -507,10 +507,28 @@ static void SaveOrder(std::vector<std::wstring> const& names) {
     Wh_SetStringValue(L"Order", value.c_str());
 }
 
+// A rename from the bar under way: the old file name, then the new one. Until
+// RenameItem saves the order, the new name takes the place of the old one, so
+// that a reload meanwhile does not put the item last.
+static std::mutex g_renamingMutex;
+static std::pair<std::wstring, std::wstring> g_renaming;
+
+static std::pair<std::wstring, std::wstring> Renaming() {
+    std::lock_guard lock(g_renamingMutex);
+    return g_renaming;
+}
+
+static void SetRenaming(std::wstring const& oldName,
+                        std::wstring const& newName) {
+    std::lock_guard lock(g_renamingMutex);
+    g_renaming = {oldName, newName};
+}
+
 static std::vector<Item> FindItems() {
     std::vector<Item> items;
     auto directory = GetQuickLaunchPath();
     auto order = LoadOrder();
+    auto renaming = Renaming();
     // An error may be temporary: keep the saved order.
     bool read = ForEachEntry(directory, [&](WIN32_FIND_DATAW const& data) {
         std::wstring path = directory + L"\\" + data.cFileName;
@@ -521,6 +539,8 @@ static std::vector<Item> FindItems() {
             !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
             _wcsicmp(PathFindExtensionW(name.c_str()), L".lnk") == 0;
         auto saved = std::find(order.begin(), order.end(), name);
+        if (saved == order.end() && !name.empty() && name == renaming.second)
+            saved = std::find(order.begin(), order.end(), renaming.first);
         items.push_back(
             {.path = path,
              .name = name,
@@ -1055,24 +1075,28 @@ static void RenameItem(HWND owner, IShellItem* item, std::wstring const& path,
     std::wstring newName = *newEdit + (extensionShown ? L"" : extension);
 
     // Name conflicts and invalid names show File Explorer's messages.
+    SetRenaming(oldName, newName);
     winrt::com_ptr<IFileOperation> operation;
     BOOL aborted = TRUE;
-    if (FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
+    bool failed =
+        FAILED(CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
                                 IID_PPV_ARGS(operation.put()))) ||
         FAILED(operation->SetOwnerWindow(owner)) ||
         FAILED(operation->SetOperationFlags(FOF_ALLOWUNDO |
                                             FOFX_ADDUNDORECORD)) ||
         FAILED(operation->RenameItem(item, newName.c_str(), nullptr)) ||
         FAILED(operation->PerformOperations()) ||
-        FAILED(operation->GetAnyOperationsAborted(&aborted)) || aborted)
-        return;
+        FAILED(operation->GetAnyOperationsAborted(&aborted)) || aborted;
 
-    // The new name takes the place of the old one in the bar. Done before the
-    // bar reloads, which waits for the directory changes to settle.
+    // The new name takes the place of the old one in the bar, unless a reload
+    // has already done it.
     std::wstring newPath =
         path.substr(0, path.size() - oldName.size()) + newName;
-    if (GetFileAttributesW(newPath.c_str()) == INVALID_FILE_ATTRIBUTES)
+    if (failed ||
+        GetFileAttributesW(newPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        SetRenaming({}, {});
         return;
+    }
     auto order = LoadOrder();
     auto saved = std::find(order.begin(), order.end(), oldName);
     if (saved != order.end() &&
@@ -1080,6 +1104,7 @@ static void RenameItem(HWND owner, IShellItem* item, std::wstring const& path,
         *saved = newName;
         SaveOrder(order);
     }
+    SetRenaming({}, {});
 }
 
 // Edit bar, in the menu of an item: its text, and its command, empty for File
