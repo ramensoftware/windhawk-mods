@@ -1,224 +1,137 @@
 // ==WindhawkMod==
 // @id              search-menu-extensions
 // @name            New Windows Search Extensions
-// @description     For the NEW Windows 11 Insider search box (composer search, build 26320+), not classic search. Adds a calculator, unit converter, "kill <process>" and custom keyword commands. Other mods, and scripts through the pipe, can add results too
-// @version         0.1.1
+// @description     Weather, calculator, unit and currency conversion, world clock, dictionary and more in the NEW Windows 11 Insider search box (build 26320+). Pick what you want in the settings
+// @version         0.2.0
 // @author          TurtlesMaster1
 // @github          https://github.com/TurtlesMaster1
 // @include         shellhost.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshell32 -luuid -ladvapi32
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshell32 -luuid -ladvapi32 -lwinhttp -lbcrypt
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-> **Updated for Build 26320.9876 (Windows 11 Insider Beta).** Insider builds
-> change quickly, so newer builds may break or move this.
+> **Needs the NEW Windows search box**, the compact one in recent Windows 11
+> Insider builds (26320 and up). It does nothing for the classic Start menu
+> search or on regular Windows 11 and 10.
 
 # New Windows Search Extensions
 
-**This is only for the NEW Windows search**: the compact "composer" search box
-on recent Windows 11 Insider builds (hosted by
-`shellhost.exe loadComponent SystemComposerControl`, the one with inline
-actions like "Turn on dark mode" and the volume slider). It does **nothing** for
-the classic Start menu search, the old taskbar search flyout (`SearchHost.exe`)
-or Windows 10.
+Type a question into Windows search and get the answer right there, mixed in
+with your apps and files. Press Enter to copy it.
 
-Adds new kinds of results to the new search box, mixed in with the native ones:
+![Weather with a 5-day forecast, and a dictionary definition, in Windows search](https://raw.githubusercontent.com/TurtlesMaster1/windhawk-search-menu-extensions/main/images/weather-dictionary.png)
 
-* **Calculator**: type `12*7.5`, `(3+4)^2`, `sqrt(2)`, `200 * 15%`, `50 + 10%` and press
-  Enter to copy the result. Supports `+ - * / ^ %`, brackets, `pi`, `e` and
-  `sqrt cbrt abs sin cos tan asin acos atan ln log log2 exp round floor ceil`.
-  Trig works in radians (`sin(pi/6)` is 0.5). Dates and phone numbers with two or
-  more `-` or `/`, like `2026-11-11` or `555-123-4567`, aren't calculated; put `=`
-  in front to force a sum.
-* **Unit converter**: `5 km in mi`, `72 f to c`, `1.5 gb in mb`, `3 cups to ml`,
-  `8 fl oz in ml`. Length, weight, volume, time, speed, data size and temperature.
-  Volumes are US (a pint is 473 ml). KB, MB, GB and TB are binary (1 GB = 1024 MB),
-  as in File Explorer. Bits are decimal, so `100 Mb to MB` is 11.92 MB.
-* **Kill process**: `kill note` lists the running processes whose name contains
-  "note" (type at least two letters), with their memory use; Enter ends the
-  selected one. Exact name matches come first. It's ended at once, like "End task"
-  in Task Manager, so unsaved work in it is lost. The search box's own process is
-  never listed, and only processes you're allowed to end are.
-* **Custom commands**: your own keywords, set in the mod settings. A keyword can
-  open a program, file, folder or URL. Put `{query}` in the command to pass on
-  what you type after the keyword: with the default `g` command, `g windhawk`
-  searches Google for "windhawk". Such a command shows up once you've typed
-  something after the keyword. In the arguments, `{query}` is passed as typed, so
-  wrap it in quotes (`"{query}"`) to keep several words together. Inside a URL it
-  is percent-encoded.
+![Calculator, currency conversion, world clock and colors in Windows search](https://raw.githubusercontent.com/TurtlesMaster1/windhawk-search-menu-extensions/main/images/answers.png)
 
-The calculator (with the unit converter) and kill process each have a switch in
-the settings. To drop a custom command, including the defaults `g` and `yt`,
-remove it from the Custom commands list.
+## What you can type
 
-## For developers: add your own results
+| | Type something like | |
+|---|---|---|
+| **Calculator** | `12*7.5`<br>`sqrt(2)`<br>`18% of 250` | Sums, percentages, powers and functions. Enter copies the result |
+| **Colors** | `#3399ff`<br>`rgb 255 136 0` | Shows a color and converts it between HEX, RGB and HSL |
+| **Dates** | `days until christmas`<br>`90 days from now`<br>`week number` | Countdowns, days between dates and dates from now. Knows the common holidays |
+| **Kill process** | `kill notepad` | Lists matching processes. Enter ends the selected one at once, so unsaved work in it is lost |
+| **Passwords, dice and coins** | `new password`<br>`roll 2d6`<br>`flip a coin`<br>`random 1-50` | Strong passwords, random numbers, dice rolls, coin flips and GUIDs |
+| **Unit converter** | `5 km in mi`<br>`72 f to c`<br>`3 cups to ml` | Length, weight, volume, temperature, speed, time and data sizes |
+| **World clock** | `time in tokyo`<br>`london time` | The time in cities, countries and time zones around the world |
+| **Currency converter** | `100 usd in eur`<br>`$50 to pounds` | Converts between 160 currencies at today's rate *(off by default)* |
+| **Dictionary** | `define serendipity`<br>`ephemeral meaning` | English definitions *(off by default)* |
+| **Weather** | `weather paris`<br>`tokyo weather` | Current conditions and a 5-day forecast *(off by default)* |
+| **Custom commands** | `g windhawk`<br>`yt lofi` | Your own keywords for websites, programs and folders. `g` searches Google and `yt` YouTube to start with |
 
-Other mods, and any program or script, can put items into the new search box
-through this mod. Providers see every query and decide for themselves when to
-answer, so no prefix is needed. The **Demo provider** setting adds sample items
-(type `wh hello`: an echo/copy item, a toggle, a "run" item and a card).
+**Pick what you want under Features in the mod's settings.** Everything is a
+separate switch.
 
-![Demo provider items mixed into the new Windows search](https://raw.githubusercontent.com/TurtlesMaster1/windhawk-search-menu-extensions/main/images/demo.png)
+## What goes online
 
-![A pipe client showing live weather with an Adaptive Card](https://raw.githubusercontent.com/TurtlesMaster1/windhawk-search-menu-extensions/main/images/weather.png)
+Features that need the internet are off until you turn them on. They only send
+something when what you typed is clearly meant for them, and nothing else you
+search for:
 
-*Above: `examples/weather_client.py`, an out-of-process provider talking over
-the named pipe.*
+* **Currency converter**: [Exchange Rate API](https://www.exchangerate-api.com) sends a table of rates; it isn't told what you convert.
+* **Dictionary**: [Free Dictionary API](https://dictionaryapi.dev) (definitions from Wiktionary, CC BY-SA) gets the word.
+* **Weather**: [Open-Meteo](https://open-meteo.com) gets the place you typed.
 
-Items are injected as genuine native search providers. Windows' own search is
-built from *Palette extensions* (`Windows.UI.Palettes`): Apps, Files, Settings,
-Windows Actions, Command Line and so on are each one extension. This mod adds
-one more extension per provider (the built-in ones included), so the items are
-real `PaletteItem`s. They mix into the native list with native ranking, keyboard
-navigation, icons, toggles and Adaptive Card content.
+Everything else is worked out on your PC.
 
-## Two ways to provide items
+## Good to know
 
-### 1. From another Windhawk mod (in-process)
+* Turning the mod on, off or updating it can close the search box once. It's
+  back the next time you open it.
+* **Weather:** for some cities Windows shows Bing's own weather card. You'll see
+  that one instead.
+* **Calculator:** Trig is in radians. Dates and phone numbers like `2026-11-11`
+  aren't calculated; put `=` in front to force a sum.
+* **Units:** cups, pints and gallons are US. KB, MB and GB are binary, as in File
+  Explorer; bits are decimal, so `100 Mb to MB` is 11.92 MB.
+* **Custom commands:** put `{query}` where the text after your keyword should go.
+  In a program's arguments, write `"{query}"` to keep several words together.
+* Insider builds change quickly, so a new one may break this until it's updated.
 
-Your mod must also `@include shellhost.exe`. Find this mod's DLL and call its
-exported C API (Windhawk exports every symbol of a mod DLL):
+## Add your own
 
-```cpp
-typedef struct WSE_ProviderCallbacks {
-    UINT32 cbSize;
-    void* ctx;
-    // Called for every query (text may be empty = zero state). Answer with
-    // WSE_SubmitResults(queryHandle, itemsJson, done) from any thread, now or later.
-    void (WINAPI* onQuery)(void* ctx, UINT64 queryHandle, PCWSTR text, PCWSTR queryJson);
-    // An item was invoked: actionId is "invoke", "toggle" or a card action id.
-    void (WINAPI* onInvoke)(void* ctx, PCWSTR itemId, PCWSTR actionId, PCWSTR dataJson, PCWSTR inputsJson);
-    // Optional. Query abandoned (user typed more / closed search).
-    void (WINAPI* onCancel)(void* ctx, UINT64 queryHandle);
-    // Optional. This mod is unloading: drop the provider handle, don't call the API again.
-    void (WINAPI* onDetach)(void* ctx);
-} WSE_ProviderCallbacks;
-
-int    WINAPI WSE_GetApiVersion(void);                                   // 1
-UINT64 WINAPI WSE_RegisterProvider(PCWSTR providerJson, const WSE_ProviderCallbacks* cb);
-BOOL   WINAPI WSE_SubmitResults(UINT64 queryHandle, PCWSTR itemsJson, BOOL done);
-BOOL   WINAPI WSE_SetStaticItems(UINT64 provider, PCWSTR itemsJson);     // items always offered (GetItems)
-BOOL   WINAPI WSE_UpdateCard(UINT64 provider, PCWSTR itemId, PCWSTR dataJson); // live-update a card's data
-BOOL   WINAPI WSE_NotifyChanged(UINT64 provider);                        // ask search to re-query
-BOOL   WINAPI WSE_UnregisterProvider(UINT64 provider);                   // waits for running callbacks
-```
-
-Finding this mod: enumerate the modules of the process and use the first one
-that exports `WSE_GetApiVersion`. Mods load in any order, so retry for a few
-seconds if it isn't there yet (and again later: this mod can be disabled,
-updated or re-enabled while your mod is running; `onDetach` tells you it's going).
-
-Callbacks run on this mod's worker threads, never on Windows' own threads.
-Call `WSE_UnregisterProvider` in your `Wh_ModUninit`: it returns once none of
-your callbacks is running any more, so your DLL can unload safely. (Calling it
-from inside one of your own callbacks is fine too; it then waits for the others.)
-
-### 2. From any process (named pipe)
-
-Connect to `\\.\pipe\WindhawkSearchExtensions-<session id>` (the Windows
-session id of your process, e.g. `ProcessIdToSessionId`) and exchange
-**newline-delimited UTF-8 JSON** messages. Each connection can register any
-number of providers. They're removed automatically when the connection closes.
-
-Only processes running as the same user can open the pipe. Any of them can
-register a provider, and a provider sees the text typed into search. That's
-why the **Named pipe API** setting is off by default: turn it on to use the pipe.
-
-Client to mod:
-
-```json
-{"op":"register","provider":{"id":"weather","name":"Weather","glyph":"\uE706"}}
-{"op":"results","queryId":"17","items":[ ... ],"done":true}
-{"op":"setItems","provider":"weather","items":[ ... ]}
-{"op":"updateCard","provider":"weather","itemId":"now","data":{ ... }}
-{"op":"refresh","provider":"weather"}
-{"op":"unregister","provider":"weather"}
-```
-
-Mod to client:
-
-```json
-{"op":"registered","provider":"weather","extensionId":"Windhawk.weather"}
-{"op":"query","provider":"weather","queryId":"17","text":"weather lond","query":{...}}
-{"op":"cancel","provider":"weather","queryId":"17"}
-{"op":"invoke","provider":"weather","itemId":"now","actionId":"invoke","data":"","inputs":""}
-{"op":"error","message":"..."}
-```
-
-## Provider JSON
-
-```json
-{
-  "id": "weather",                       // unique, [A-Za-z0-9._-]
-  "name": "Weather",                     // shown in search settings/diagnostics
-  "description": "Current conditions",
-  "glyph": "\uE706", "font": "Segoe Fluent Icons",  // or "icon": "C:\\path\\icon.png"
-  "zeroState": false,                    // also asked when the box is empty
-  "kinds": ["QueryResult.SystemComposer"],          // advanced: palette kinds this source serves
-  "itemKinds": ["Command"]               // default kinds for items
-}
-```
-
-## Item JSON
-
-```json
-{
-  "id": "now",                           // stable id within the provider
-  "title": "London: 14°C, light rain",
-  "subtitle": "Feels like 12°C",         // string or array of strings
-  "icon": {"glyph": "\uE9E2", "font": "Segoe Fluent Icons"},  // or {"uri": "https://..."} / {"path": "C:\\x.png"} / "C:\\x.png"
-  "tags": [{"text": "Live", "tooltip": "Updated just now"}],
-  "kinds": ["Command"],
-  "score": 0.9,                          // goes to the native ranking (KnownPaletteProperties.Score)
-  "properties": {"Path": "C:\\Users"},   // any extra KnownPaletteProperties
-  "action": {"type": "callback"},        // default: onInvoke(id, "invoke")
-  //  {"type":"uri","uri":"https://bbc.co.uk/weather"}
-  //  {"type":"run","command":"notepad.exe","args":"x.txt"}
-  //  {"type":"copy","text":"14°C"}
-  //  {"type":"toggle","isToggled":true}   -> onInvoke(id, "toggle", "true"|"false")
-  "card": {                              // optional Adaptive Card content (template + data)
-    "template": { "type": "AdaptiveCard", "version": "1.5", "body": [ ... ], "actions": [ ... ] },
-    "data": { ... }                      // Action.Submit/Execute -> onInvoke(id, actionId, data, inputs)
-  }
-}
-```
-
-## Notes
-
-* This mod only works on builds that have the new composer search
-  (`Windows.UI.Palettes`). Elsewhere it does nothing.
-* Windows reads its provider list once, when the composer starts. If the mod
-  is enabled while the composer is already running, it restarts the composer
-  (setting **Restart search when enabled late**). The composer comes back the
-  next time you open search. Providers registered later (other mods, pipe
-  clients) are picked up live.
-* When the mod is disabled or updated, Windows may still hold some of its
-  objects (items it's showing, finished queries). The mod then restarts the
-  composer instead of unloading under them; search reopens normally next time.
-* **Card buttons:** cards render under the selected row and you can update them
-  live (`WSE_UpdateCard` / `updateCard`). But Windows ignores Action.Submit
-  buttons in that inline preview ("slot previews do not support card actions").
-  Put the action on the item itself.
-* **Pipe clients:** if you open the pipe as an ordinary synchronous handle
-  (Python `open()`, .NET `FileStream` without async), don't write from one
-  thread while another is blocked reading. Windows serializes I/O on
-  synchronous handles and the write waits forever. Either answer from the
-  reading thread or open the pipe overlapped.
-* Enable logging for the mod in Windhawk to see the queries and what Windows
-  asks of the providers.
+Every feature is one small file. To add one, send a pull request:
+[how to write an extension](https://github.com/TurtlesMaster1/windhawk-search-menu-extensions/blob/main/CONTRIBUTING.md).
+Other mods and scripts can add results too:
+[developer guide](https://github.com/TurtlesMaster1/windhawk-search-menu-extensions/blob/main/docs/developers.md).
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- calculator: true
-  $name: Calculator and unit converter
-  $description: Type a sum ("12*7.5", "sqrt(2)") or a conversion ("5 km in mi", "72 f to c"). Enter copies the result
-- killProcess: true
-  $name: Kill process
-  $description: Type "kill" and at least two letters of a process name. Enter ends the selected process at once, without asking it to save
+- features:
+  - calculator: true
+    $name: "Calculator"
+    $description: "Sums, percentages, powers and functions. Enter copies the result. Type \"12*7.5\" or \"sqrt(2)\""
+  - colors: true
+    $name: "Colors"
+    $description: "Shows a color and converts it between HEX, RGB and HSL. Type \"#3399ff\" or \"rgb 255 136 0\""
+  - dates: true
+    $name: "Dates"
+    $description: "Countdowns, days between dates and dates from now. Knows the common holidays. Type \"days until christmas\" or \"90 days from now\""
+  - killProcess: true
+    $name: "Kill process"
+    $description: "Lists matching processes. Enter ends the selected one at once, so unsaved work in it is lost. Type \"kill notepad\""
+  - random: true
+    $name: "Passwords, dice and coins"
+    $description: "Strong passwords, random numbers, dice rolls, coin flips and GUIDs. Type \"new password\" or \"roll 2d6\""
+  - units: true
+    $name: "Unit converter"
+    $description: "Length, weight, volume, temperature, speed, time and data sizes. Type \"5 km in mi\" or \"72 f to c\""
+  - worldClock: true
+    $name: "World clock"
+    $description: "The time in cities, countries and time zones around the world. Type \"time in tokyo\" or \"london time\""
+  - currency: false
+    $name: "Currency converter (goes online)"
+    $description: "Converts between 160 currencies at today's rate. Type \"100 usd in eur\" or \"$50 to pounds\""
+  - dictionary: false
+    $name: "Dictionary (goes online)"
+    $description: "English definitions. Type \"define serendipity\" or \"ephemeral meaning\""
+  - weather: false
+    $name: "Weather (goes online)"
+    $description: "Current conditions and a 5-day forecast. Type \"weather paris\" or \"tokyo weather\""
+  $name: Features
+  $description: Pick what you want in search. The ones that go online are off until you turn them on
+- homeCurrency: ""
+  $name: Your currency
+  $description: Used when you type just an amount, like "$50". A code such as USD or EUR. Leave empty to use the one from Windows
+  #! $showIf:
+  #!   features.currency: true
+- weatherCity: ""
+  $name: Your city for weather
+  $description: Used when you type just "weather". For example "London" or "Portland, Oregon"
+  #! $showIf:
+  #!   features.weather: true
+- weatherUnits: auto
+  $name: Weather units
+  $options:
+  - auto: Same as Windows
+  - metric: Celsius, km/h
+  - imperial: Fahrenheit, mph
+  #! $showIf:
+  #!   features.weather: true
 - commands:
   - - keyword: g
       $name: Keyword
@@ -238,18 +151,25 @@ Mod to client:
     - args: ""
   $name: Custom commands
   $description: Your own keywords. Without {query}, the command also shows up when you type the start of the keyword or part of the title
-- demoProvider: false
-  $name: Demo provider (for developers)
-  $description: Adds sample items when you type "wh" (echo, toggle, card, run). Handy to check the API works.
-- pipeServer: false
-  $name: Named pipe API
-  $description: For developers. Let other processes and scripts (same user only) add items through \\.\pipe\WindhawkSearchExtensions-<session id>
-- queryTimeoutMs: 2500
-  $name: Provider timeout (ms)
-  $description: How long to wait for a provider's results before showing what it has so far
-- restartIfLate: true
-  $name: Restart search when enabled late
-  $description: If the mod is enabled while the search composer is already running, restart it (it reopens on next use) so Windows picks up the providers
+- developerOptions: false
+  $name: Developer options
+  $description: Only for people writing their own extensions. The settings below do nothing while this is off
+- developer:
+  - demoProvider: false
+    $name: Demo provider
+    $description: Adds sample items when you type "wh"
+  - pipeServer: false
+    $name: Named pipe API
+    $description: Lets other programs you run add results, and see what you type into search
+  - queryTimeoutMs: 4000
+    $name: Provider timeout (ms)
+    $description: How long to wait for a provider's results
+  - restartIfLate: true
+    $name: Restart search when enabled late
+    $description: Windows only looks for providers when search starts
+  $name: Developer
+  #! $showIf:
+  #!   developerOptions: true
 */
 // ==/WindhawkModSettings==
 
@@ -262,12 +182,15 @@ Mod to client:
 #include <sddl.h>
 #include <psapi.h>
 #include <tlhelp32.h>
+#include <winhttp.h>
+#include <bcrypt.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -285,19 +208,19 @@ DECLARE_HANDLE(CO_MTA_USAGE_COOKIE);
 extern "C" DECLSPEC_IMPORT HRESULT WINAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE* cookie);
 extern "C" DECLSPEC_IMPORT HRESULT WINAPI CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE cookie);
 #endif
-
-
+// The same goes for this one in timezoneapi.h.
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0602
+extern "C" WINBASEAPI WINBOOL WINAPI SystemTimeToTzSpecificLocalTimeEx(CONST DYNAMIC_TIME_ZONE_INFORMATION* tz, CONST SYSTEMTIME* utc, LPSYSTEMTIME local);
+#endif
 
 namespace wf = winrt::Windows::Foundation;
 namespace wfc = winrt::Windows::Foundation::Collections;
 namespace wdj = winrt::Windows::Data::Json;
 
 struct Settings {
-    bool calculator = true;
-    bool killProcess = true;
     bool demoProvider = false;
     bool pipeServer = false;
-    int queryTimeoutMs = 2500;
+    int queryTimeoutMs = 4000;
     bool restartIfLate = true;
 } g_settings;
 
@@ -1247,7 +1170,8 @@ static winrt::com_ptr<Pal::IPaletteIconData> MakeIconJson(wdj::IJsonValue const&
 }
 
 // Runs on a pool thread. The clipboard needs an owner window for SetClipboardData to stick.
-static void CopyToClipboard(std::wstring const& text) {
+// secret: keep it out of clipboard history and cloud sync (Windows checks for these formats).
+static void CopyToClipboard(std::wstring const& text, bool secret) {
     HWND owner = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
     bool opened = false;
     for (int i = 0; i < 10 && !(opened = OpenClipboard(owner)); i++) Sleep(20);  // another app may hold it
@@ -1260,6 +1184,9 @@ static void CopyToClipboard(std::wstring const& text) {
             GlobalUnlock(g);
             if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g);
         }
+        for (auto format : {L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard"})
+            if (HGLOBAL no = secret ? GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD)) : nullptr)
+                if (!SetClipboardData(RegisterClipboardFormatW(format), no)) GlobalFree(no);
         CloseClipboard();
     }
     if (owner) DestroyWindow(owner);
@@ -1425,7 +1352,8 @@ static winrt::com_ptr<Pal::IPaletteItemView> BuildItem(std::shared_ptr<Provider>
         });
     } else if (type == L"copy") {
         std::wstring text = JStr(action, L"text", title);
-        invoker = makeDelegateInvoker([text](Pal::IPaletteQuery*) { Submit([text] { CopyToClipboard(text); }); });
+        bool secret = JStr(action, L"secret") == L"true";
+        invoker = makeDelegateInvoker([text, secret](Pal::IPaletteQuery*) { Submit([text, secret] { CopyToClipboard(text, secret); }); });
     } else if (type == L"toggle") {
         bool on = action.HasKey(L"isToggled") && action.GetNamedBoolean(L"isToggled");
         auto inner = makeDelegateInvoker([wp, id, on](Pal::IPaletteQuery*) {
@@ -2740,7 +2668,7 @@ static void UnregisterDemo() {
 }
 
 // ---------------------------------------------------------------------------
-// Built-in providers: calculator + unit converter, kill process, custom commands
+// Helpers for the extensions in extensions/ (see CONTRIBUTING.md)
 // ---------------------------------------------------------------------------
 static std::wstring Lower(std::wstring s) {
     if (!s.empty()) CharLowerBuffW(s.data(), (DWORD)s.size());
@@ -2901,6 +2829,736 @@ static bool Evaluate(std::wstring const& text, bool needOps, double* out) {
     return true;
 }
 
+static std::wstring UrlEncode(std::wstring const& s) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0, nullptr, nullptr);
+    std::string u(n, 0);
+    WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), u.data(), n, nullptr, nullptr);
+    std::wstring r;
+    for (unsigned char c : u) {
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') r += (wchar_t)c;
+        else { wchar_t b[4]; swprintf(b, 4, L"%%%02X", c); r += b; }
+    }
+    return r;
+}
+static bool StartsWith(std::wstring const& s, const wchar_t* p) { return s.rfind(p, 0) == 0; }
+static bool EndsWith(std::wstring const& s, const wchar_t* p) {
+    size_t n = wcslen(p);
+    return s.size() >= n && s.compare(s.size() - n, n, p) == 0;
+}
+// If s starts (After) or ends (Before) with one of the phrases, puts the rest in *rest and returns
+// true, unless nothing is left. *rest may be s itself.
+static bool After(std::wstring const& s, std::initializer_list<const wchar_t*> phrases, std::wstring* rest) {
+    for (auto p : phrases)
+        if (StartsWith(s, p)) {
+            *rest = Trim(s.substr(wcslen(p)));
+            return !rest->empty();
+        }
+    return false;
+}
+static bool Before(std::wstring const& s, std::initializer_list<const wchar_t*> phrases, std::wstring* rest) {
+    for (auto p : phrases)
+        if (EndsWith(s, p)) {
+            *rest = Trim(s.substr(0, s.size() - wcslen(p)));
+            return !rest->empty();
+        }
+    return false;
+}
+// Lowercase and trimmed. Curly apostrophes and a trailing question mark don't matter.
+static std::wstring Normalize(std::wstring const& text) {
+    std::wstring t = Lower(Trim(text));
+    for (auto& c : t)
+        if (c == 0x2019) c = L'\'';
+    while (!t.empty() && (t.back() == L'?' || t.back() == L' ')) t.pop_back();
+    return t;
+}
+static std::wstring TitleCase(std::wstring s) {
+    for (size_t i = 0; i < s.size(); i++)
+        if (i == 0 || s[i - 1] == L' ' || s[i - 1] == L'-') s[i] = (wchar_t)towupper(s[i]);
+    return s;
+}
+static std::wstring Plural(long long n, const wchar_t* unit) { return std::to_wstring(n) + L" " + unit + (n == 1 ? L"" : L"s"); }
+
+// A string setting, declared in an extension's settings block.
+static std::wstring Setting(const wchar_t* name) {
+    PCWSTR s = Wh_GetStringSetting(name);
+    std::wstring r = Trim(s);
+    Wh_FreeStringSetting(s);
+    return r;
+}
+
+// --- Building results ---
+static const wchar_t kNothing[] = L"[]";
+// An icon from Segoe Fluent Icons.
+static std::wstring Glyph(wchar_t code) {
+    wchar_t b[32];
+    swprintf(b, 32, L"{\"glyph\":\"\\u%04X\"}", code);
+    return b;
+}
+// secret keeps the text out of clipboard history and cloud sync.
+static std::wstring CopyAction(std::wstring const& text, bool secret = false) {
+    return L"{\"type\":\"copy\",\"text\":" + JsonEscape(text) + (secret ? L",\"secret\":true}" : L"}");
+}
+static std::wstring OpenAction(std::wstring const& url) { return L"{\"type\":\"uri\",\"uri\":" + JsonEscape(url) + L"}"; }
+static const wchar_t kNoAction[] = L"{\"type\":\"none\"}";
+[[maybe_unused]] static const wchar_t kInvokeAction[] = L"{\"type\":\"callback\"}";  // calls the extension's Invoke(id)
+// One row. extra is more item JSON, starting with a comma (tags, card: see docs/developers.md).
+static std::wstring Item(std::wstring const& id, std::wstring const& title, std::wstring const& subtitle, std::wstring const& icon,
+                         std::wstring const& action, double score = 1.0, std::wstring const& extra = L"") {
+    return L"{\"id\":" + JsonEscape(id) + L",\"title\":" + JsonEscape(title) + L",\"subtitle\":" + JsonEscape(subtitle) +
+           L",\"icon\":" + icon + L",\"score\":" + Num(score, 3) + L",\"action\":" + action + extra + L"}";
+}
+// An Adaptive Card shown under the selected row; body is its elements, comma-separated.
+static std::wstring Card(std::wstring const& body) {
+    return L",\"card\":{\"template\":{\"type\":\"AdaptiveCard\",\"version\":\"1.5\",\"body\":[" + body + L"]},\"data\":{}}";
+}
+static std::wstring CardText(std::wstring const& text, const wchar_t* more = L"") {
+    return L"{\"type\":\"TextBlock\",\"text\":" + JsonEscape(text) + more + L"}";
+}
+// A small label at the end of the row, such as where the data came from.
+static std::wstring Tag(std::wstring const& text) { return L",\"tags\":[{\"text\":" + JsonEscape(text) + L"}]"; }
+static std::wstring Offline(const wchar_t* what) {
+    return L"[" + Item(L"offline", std::wstring(what) + L" isn't available right now", L"Couldn't reach the service", Glyph(0xE783), kNoAction, 0.5) + L"]";
+}
+
+// --- Going online (only for extensions marked @online) ---
+struct Http {
+    HINTERNET h;
+    explicit Http(HINTERNET x) : h(x) {}
+    Http(Http const&) = delete;
+    ~Http() { if (h) WinHttpCloseHandle(h); }
+    operator HINTERNET() const { return h; }
+};
+static std::mutex g_cacheLock;
+static HINTERNET g_session;  // shared, so connections are reused. Closed at uninit
+// HTTPS GET, returns the status or 0. The timeouts are short because unloading the mod waits for it.
+static int HttpGet(const wchar_t* host, std::wstring const& path, std::wstring* body) {
+    HINTERNET s;
+    {
+        std::lock_guard l(g_cacheLock);
+        if (!g_session && (g_session = WinHttpOpen(L"WindhawkSearchExtensions", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, nullptr, nullptr, 0)))
+            WinHttpSetTimeouts(g_session, 2000, 2000, 2000, 3000);
+        s = g_session;
+    }
+    if (!s) return 0;
+    Http c(WinHttpConnect(s, host, INTERNET_DEFAULT_HTTPS_PORT, 0));
+    Http r(c ? WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, nullptr, nullptr, WINHTTP_FLAG_SECURE) : nullptr);
+    DWORD status = 0, size = sizeof(status);
+    if (!r || !WinHttpSendRequest(r, nullptr, 0, nullptr, 0, 0, 0) || !WinHttpReceiveResponse(r, nullptr) ||
+        !WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &status, &size, nullptr)) {
+        Wh_Log(L"%s: request failed (%lu)", host, GetLastError());
+        return 0;
+    }
+    std::string data;
+    ULONGLONG start = GetTickCount64();
+    char buf[8192];
+    for (DWORD n = 0;; data.append(buf, n)) {
+        if (!WinHttpReadData(r, buf, sizeof(buf), &n)) return 0;
+        if (!n) break;
+        if (!g_alive || data.size() > 1024 * 1024 || GetTickCount64() - start > 5000) return 0;
+    }
+    *body = FromUtf8(data);
+    return (int)status;
+}
+struct CacheEntry { ULONGLONG at; std::wstring body; };
+[[clang::no_destroy]] static std::map<std::wstring, CacheEntry> g_cache;  // emptied at uninit
+// HttpGet that remembers answers for maxAgeMs. A 404 is remembered too, as an empty body.
+static bool CachedGet(const wchar_t* host, std::wstring const& path, ULONGLONG maxAgeMs, std::wstring* body) {
+    std::wstring key = host + path;
+    {
+        std::lock_guard l(g_cacheLock);
+        auto it = g_cache.find(key);
+        if (it != g_cache.end() && GetTickCount64() - it->second.at <= maxAgeMs) {
+            *body = it->second.body;
+            return true;
+        }
+    }
+    int status = HttpGet(host, path, body);
+    if (status != 200 && status != 404) return false;
+    if (status == 404) body->clear();
+    std::lock_guard l(g_cacheLock);
+    if (g_cache.size() > 200) g_cache.clear();
+    g_cache[key] = {GetTickCount64(), *body};
+    return true;
+}
+static void ClearCache() {
+    std::lock_guard l(g_cacheLock);
+    if (g_session) WinHttpCloseHandle(g_session);
+    g_session = nullptr;
+    std::map<std::wstring, CacheEntry>().swap(g_cache);
+}
+
+// ---------------------------------------------------------------------------
+// Custom commands
+// ---------------------------------------------------------------------------
+// Custom commands from the settings: keyword -> program, file or URL. "{query}" stands for
+// whatever is typed after the keyword.
+struct CustomCommand { std::wstring keyword, title, command, args; };
+static std::mutex g_commandsLock;
+static std::vector<CustomCommand> g_commands;  // plain strings
+
+static std::wstring FillQuery(std::wstring s, std::wstring const& query) {
+    for (size_t i = 0; (i = s.find(L"{query}", i)) != std::wstring::npos; i += query.size()) s.replace(i, 7, query);
+    return s;
+}
+static bool HasQuery(std::wstring const& s) { return s.find(L"{query}") != std::wstring::npos; }
+// {query} in the arguments goes in as typed, so several words are several arguments, as on a command
+// line (wrap it in quotes, "{query}", to keep them together). Inside a URL it is percent-encoded.
+static std::wstring FillArgs(std::wstring s, std::wstring const& query) {
+    for (size_t i = 0; (i = s.find(L"{query}", i)) != std::wstring::npos;) {
+        std::wstring with = s.substr(0, i).find(L"://") != std::wstring::npos ? UrlEncode(query) : query;
+        s.replace(i, 7, with);
+        i += with.size();
+    }
+    return s;
+}
+
+static void CommandsQuery(UINT64 q, std::wstring const& text) {
+    std::wstring t = Trim(text), lt = Lower(t), json = L"[";
+    std::vector<CustomCommand> cmds;
+    {
+        std::lock_guard l(g_commandsLock);
+        cmds = g_commands;
+    }
+    for (size_t i = 0; i < cmds.size() && !lt.empty(); i++) {
+        auto& c = cmds[i];
+        std::wstring kw = Lower(c.keyword), rest;
+        if (HasQuery(c.command) || HasQuery(c.args)) {
+            // "g cats": the keyword, then the text to pass on. The bare keyword shows nothing.
+            if (lt.rfind(kw + L" ", 0) != 0) continue;
+            rest = Trim(t.substr(kw.size()));
+            if (rest.empty()) continue;
+        } else {
+            // No {query}: the keyword, or the start of it, or part of the title (its placeholder doesn't count).
+            std::wstring plainTitle = Lower(FillQuery(c.title, L""));
+            if (lt != kw && (lt.size() < 2 || (kw.rfind(lt, 0) != 0 && plainTitle.find(lt) == std::wstring::npos))) continue;
+        }
+        bool url = c.command.find(L"://") != std::wstring::npos;
+        std::wstring command = FillQuery(c.command, url ? UrlEncode(rest) : rest), args = FillArgs(c.args, rest);
+        std::wstring title = Trim(FillQuery(c.title.empty() ? c.command : c.title, rest));
+        if (json.size() > 1) json += L",";
+        json += L"{\"id\":\"c" + std::to_wstring(i) + L"\",\"title\":" + JsonEscape(title) + L",\"subtitle\":" +
+                JsonEscape(args.empty() ? command : command + L" " + args) + L",\"icon\":{\"glyph\":\"" +
+                (url ? L"\\uE774" : L"\\uE756") + L"\"},\"score\":1.0,\"action\":{\"type\":\"run\",\"command\":" +
+                JsonEscape(command) + L",\"args\":" + JsonEscape(args) + L"}}";
+    }
+    SubmitResults(q, json + L"]", TRUE);
+}
+
+static std::wstring StringSetting(const wchar_t* fmt, int i) {
+    PCWSTR s = Wh_GetStringSetting(fmt, i);
+    std::wstring r = s;
+    Wh_FreeStringSetting(s);
+    return r;
+}
+static void LoadCommands() {
+    std::vector<CustomCommand> cmds;
+    int blanks = 0;  // a cleared entry keeps its place in the settings list: skip it, and a long run ends the list
+    for (int i = 0; i < 200 && blanks < 16; i++) {
+        CustomCommand c{Trim(StringSetting(L"commands[%d].keyword", i)), StringSetting(L"commands[%d].title", i),
+                        Trim(StringSetting(L"commands[%d].command", i)), StringSetting(L"commands[%d].args", i)};
+        if (c.keyword.empty() && c.command.empty()) {
+            blanks++;
+            continue;
+        }
+        blanks = 0;
+        if (!c.keyword.empty() && !c.command.empty()) cmds.push_back(std::move(c));
+    }
+    std::lock_guard l(g_commandsLock);
+    g_commands.swap(cmds);
+}
+
+// ---------------------------------------------------------------------------
+// Extensions: one search provider each, switched on and off by the "features" settings
+// ---------------------------------------------------------------------------
+struct Ext {
+    const wchar_t* id;
+    const wchar_t* name;
+    const wchar_t* about;
+    const wchar_t* glyph;
+    bool online;
+    bool (*wants)(std::wstring const& text);          // is this text for the extension? (optional when offline)
+    std::wstring (*items)(std::wstring const& text);  // the rows, as items JSON
+    void (*invoke)(std::wstring const& item);         // optional
+    std::atomic<UINT64> handle{0}, latest{0};
+};
+
+// ---- extensions/calculator.cpp ----
+namespace ext_calculator {
+// Digit groups joined by - or /, like "2026-11-11", "11/10/2026", "555-123-4567" or "0800-123-456":
+// dates, phone numbers and IDs, not sums. Two or more separators, or a group with a leading zero.
+static bool IsDateLike(std::wstring const& t) {
+    size_t start = !t.empty() && t[0] == L'+' ? 1 : 0, seps = 0;
+    for (size_t k = start; k <= t.size(); k++) {
+        if (k == t.size() || t[k] == L'-' || t[k] == L'/') {
+            size_t len = k - start;
+            if (len == 0) return false;
+            if (len > 1 && t[start] == L'0') return true;
+            if (k < t.size()) seps++;
+            start = k + 1;
+        } else if (t[k] < L'0' || t[k] > L'9') {
+            return false;
+        }
+    }
+    return seps >= 2;
+}
+
+static std::wstring Items(std::wstring const& text) {
+    std::wstring t = Trim(text);
+    bool forced = !t.empty() && t[0] == L'=';  // "=2026-11-11" is always a sum
+    if (forced) t = Trim(t.substr(1));
+    if (!t.empty() && t.back() == L'=') t = Trim(t.substr(0, t.size() - 1));  // "1+1="
+    std::wstring sum = t;
+    if (size_t of = Lower(sum).find(L"% of "); of != std::wstring::npos) sum.replace(of + 1, 4, L" * ");  // "18% of 250"
+    double v;
+    if ((!forced && IsDateLike(t)) || !Evaluate(sum, true, &v)) return kNothing;
+    std::wstring value = Num(v, 12);
+    return L"[" + Item(L"result", L"= " + value, t + L" · Enter to copy", Glyph(0xE8EF), CopyAction(value)) + L"]";
+}
+}  // namespace ext_calculator
+
+// ---- extensions/colors.cpp ----
+namespace ext_colors {
+// A small picture of the color for the row's icon, in the mod's storage folder. Empty if it can't be made.
+static std::wstring SwatchFile(int r, int g, int b) {
+    wchar_t dir[MAX_PATH], name[32];
+    if (!Wh_GetModStoragePath(dir, MAX_PATH)) return L"";
+    CreateDirectoryW(dir, nullptr);
+    static std::atomic<bool> cleaned{false};
+    if (!cleaned.exchange(true)) {  // pictures left from last time
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW((std::wstring(dir) + L"\\color-*.bmp").c_str(), &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do DeleteFileW((std::wstring(dir) + L"\\" + fd.cFileName).c_str());
+            while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+    }
+    constexpr int kSide = 32;  // a multiple of 4, so rows need no padding
+    std::vector<BYTE> px(54 + kSide * kSide * 3);
+    BITMAPFILEHEADER fh{0x4D42, (DWORD)px.size(), 0, 0, 54};
+    BITMAPINFOHEADER ih{sizeof(ih), kSide, kSide, 1, 24, BI_RGB};
+    memcpy(px.data(), &fh, sizeof(fh));
+    memcpy(px.data() + sizeof(fh), &ih, sizeof(ih));
+    for (size_t i = 54; i < px.size(); i += 3) px[i] = (BYTE)b, px[i + 1] = (BYTE)g, px[i + 2] = (BYTE)r;
+    // One file per color, or Windows could show a cached picture of the previous one.
+    swprintf(name, 32, L"\\color-%02X%02X%02X.bmp", r, g, b);
+    std::wstring path = std::wstring(dir) + name;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_EXISTS ? path : L"";
+    DWORD w = 0;
+    bool ok = WriteFile(f, px.data(), (DWORD)px.size(), &w, nullptr) && w == px.size();
+    CloseHandle(f);
+    if (!ok) DeleteFileW(path.c_str());
+    return ok ? path : L"";
+}
+
+static std::wstring Items(std::wstring const& text) {
+    std::wstring t = Normalize(text);
+    int r, g, b;
+    if (t.size() > 1 && t[0] == L'#') {
+        std::wstring h = t.substr(1);
+        for (wchar_t c : h)
+            if (!iswxdigit(c)) return kNothing;
+        if (h.size() == 3) h = {h[0], h[0], h[1], h[1], h[2], h[2]};
+        if (h.size() != 6) return kNothing;
+        unsigned long v = wcstoul(h.c_str(), nullptr, 16);
+        r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255;
+    } else if (StartsWith(t, L"rgb")) {  // "rgb(51, 153, 255)" or "rgb 51 153 255"
+        std::vector<int> v;
+        for (size_t i = 3; i < t.size();) {
+            if (iswdigit(t[i])) {
+                wchar_t* end;
+                unsigned long n = wcstoul(t.c_str() + i, &end, 10);
+                if (n > 255) return kNothing;
+                v.push_back((int)n);
+                i = end - t.c_str();
+            } else if (wcschr(L"(), ", t[i])) {
+                i++;
+            } else {
+                return kNothing;
+            }
+        }
+        if (v.size() != 3) return kNothing;
+        r = v[0], g = v[1], b = v[2];
+    } else {
+        return kNothing;
+    }
+    double R = r / 255.0, G = g / 255.0, B = b / 255.0, hi = std::max({R, G, B}), lo = std::min({R, G, B}), d = hi - lo, l = (hi + lo) / 2;
+    double s = d == 0 ? 0 : d / (1 - std::fabs(2 * l - 1)), h = 0;
+    if (d > 0) h = 60 * (hi == R ? std::fmod((G - B) / d + 6, 6) : hi == G ? (B - R) / d + 2 : (R - G) / d + 4);
+    wchar_t hex[16], rgb[32], hsl[32];
+    swprintf(hex, 16, L"#%02X%02X%02X", r, g, b);
+    swprintf(rgb, 32, L"rgb(%d, %d, %d)", r, g, b);
+    swprintf(hsl, 32, L"hsl(%.0f, %.0f%%, %.0f%%)", h, s * 100, l * 100);
+    std::wstring file = SwatchFile(r, g, b), icon = file.empty() ? Glyph(0xE790) : L"{\"path\":" + JsonEscape(file) + L"}";
+    return L"[" + Item(L"hex", hex, L"HEX · Enter to copy", icon, CopyAction(hex), 1.0) + L"," +
+           Item(L"rgb", rgb, L"RGB · Enter to copy", icon, CopyAction(rgb), 0.99) + L"," +
+           Item(L"hsl", hsl, L"HSL · Enter to copy", icon, CopyAction(hsl), 0.98) + L"]";
+}
+}  // namespace ext_colors
+
+// ---- extensions/dates.cpp ----
+namespace ext_dates {
+// Days since 1970-01-01 in the Gregorian calendar, and back.
+static long long DayNumber(int y, int m, int d) {
+    y -= m <= 2;
+    long long era = (y >= 0 ? y : y - 399) / 400;
+    int yoe = (int)(y - era * 400), doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    return era * 146097 + (yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719468;
+}
+static void FromDayNumber(long long z, int* y, int* m, int* d) {
+    z += 719468;
+    long long era = (z >= 0 ? z : z - 146096) / 146097;
+    int doe = (int)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    *d = doy - (153 * mp + 2) / 5 + 1;
+    *m = mp < 10 ? mp + 3 : mp - 9;
+    *y = (int)(yoe + era * 400) + (*m <= 2);
+}
+static int Weekday(long long n) { return (int)(((n + 4) % 7 + 7) % 7); }  // 0 = Sunday
+static int DaysInMonth(int y, int m) {
+    static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    return days[m - 1] + (m == 2 && y % 4 == 0 && (y % 100 != 0 || y % 400 == 0));
+}
+static bool ValidDate(int y, int m, int d) { return y >= 1601 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= DaysInMonth(y, m); }
+static long long Today() {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return DayNumber(st.wYear, st.wMonth, st.wDay);
+}
+static std::wstring LongDate(long long n) {
+    int y, m, d;
+    FromDayNumber(n, &y, &m, &d);
+    SYSTEMTIME st{(WORD)y, (WORD)m, (WORD)Weekday(n), (WORD)d};
+    wchar_t b[96] = L"";
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &st, nullptr, b, 96, nullptr);
+    return b;
+}
+static long long EasterDay(int y) {
+    int a = y % 19, b = y / 100, c = y % 100, d = b / 4, e = b % 4, f = (b + 8) / 25, g = (b - f + 1) / 3, h = (19 * a + b - d - g + 15) % 30;
+    int i = c / 4, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 22 * l) / 451, x = h + l - 7 * m + 114;
+    return DayNumber(y, x / 31, x % 31 + 1);
+}
+static bool Holiday(std::wstring const& s, int y, long long* n) {
+    struct Fixed { const wchar_t* names; int m, d; };
+    static const Fixed fixed[] = {
+        {L"|christmas|xmas|christmas day|", 12, 25}, {L"|christmas eve|", 12, 24}, {L"|boxing day|", 12, 26},
+        {L"|new year|new years|new year's|new year's day|new years day|", 1, 1}, {L"|new year's eve|new years eve|", 12, 31},
+        {L"|halloween|", 10, 31}, {L"|valentine's day|valentines day|valentines|valentine's|", 2, 14},
+        {L"|st patrick's day|st patricks day|", 3, 17}, {L"|independence day|4th of july|fourth of july|", 7, 4}};
+    for (auto& f : fixed)
+        if (wcsstr(f.names, (L"|" + s + L"|").c_str())) return *n = DayNumber(y, f.m, f.d), true;
+    if (s == L"easter" || s == L"easter sunday") return *n = EasterDay(y), true;
+    if (s == L"thanksgiving" || s == L"thanksgiving day") {  // US: the fourth Thursday of November
+        long long first = DayNumber(y, 11, 1);
+        return *n = first + (4 - Weekday(first) + 7) % 7 + 21, true;
+    }
+    return false;
+}
+// A date without a year is its next occurrence (dir > 0) or its last one (dir < 0).
+static bool ParseDate(std::wstring s, int dir, long long* out) {
+    s = Trim(s);
+    long long today = Today(), probe;
+    int thisYear, tm, td;
+    FromDayNumber(today, &thisYear, &tm, &td);
+    if (s == L"today" || s == L"now") return *out = today, true;
+    if (s == L"tomorrow") return *out = today + 1, true;
+    if (s == L"yesterday") return *out = today - 1, true;
+    auto nearest = [&](auto&& inYear) {  // inYear may fail for a year (Feb 29)
+        for (int k = 0; k <= 8; k++) {
+            long long n;
+            if (inYear(thisYear + (dir > 0 ? k : -k), &n) && (dir > 0 ? n >= today : n <= today)) return *out = n, true;
+        }
+        return false;
+    };
+    if (Holiday(s, thisYear, &probe)) return nearest([&](int y, long long* n) { return Holiday(s, y, n); });
+    static const wchar_t* const days[] = {L"sunday", L"monday", L"tuesday", L"wednesday", L"thursday", L"friday", L"saturday"};
+    static const wchar_t* const months[] = {L"january", L"february", L"march", L"april", L"may", L"june",
+                                            L"july", L"august", L"september", L"october", L"november", L"december"};
+    auto isName = [](std::wstring const& w, const wchar_t* full) { return w == full || (w.size() == 3 && !wcsncmp(full, w.c_str(), 3)); };
+    std::wstring w = StartsWith(s, L"next ") || StartsWith(s, L"last ") ? s.substr(5) : s;
+    for (int i = 0; i < 7; i++)
+        if (isName(w, days[i])) {
+            int away = dir > 0 ? (i - Weekday(today) + 7) % 7 : (Weekday(today) - i + 7) % 7;
+            return *out = today + dir * (away ? away : 7), true;
+        }
+    std::vector<int> nums;
+    std::vector<size_t> digits;
+    int month = 0;
+    for (size_t i = 0; i < s.size();) {
+        size_t b = i;
+        if (iswdigit(s[i])) {
+            while (i < s.size() && iswdigit(s[i])) i++;
+            if (i - b > 4) return false;
+            nums.push_back(_wtoi(s.substr(b, i - b).c_str()));
+            digits.push_back(i - b);
+            std::wstring suffix = s.substr(i, 2);  // "25th"
+            if ((suffix == L"st" || suffix == L"nd" || suffix == L"rd" || suffix == L"th") && (i + 2 == s.size() || !iswalpha(s[i + 2]))) i += 2;
+        } else if (iswalpha(s[i])) {
+            while (i < s.size() && iswalpha(s[i])) i++;
+            std::wstring word = s.substr(b, i - b);
+            if (word == L"of" || word == L"the") continue;
+            if (month) return false;
+            for (int k = 0; k < 12; k++)
+                if (isName(word, months[k]) || (k == 8 && word == L"sept")) month = k + 1;
+            if (!month) return false;
+        } else if (wcschr(L" ,-/.", s[i])) {
+            i++;
+        } else {
+            return false;
+        }
+    }
+    int y = 0, m = 0, d = 0;
+    if (month) {  // "dec 25", "25 december 2026"
+        if (nums.empty() || nums.size() > 2 || digits[0] > 2 || (nums.size() == 2 && digits[1] != 4)) return false;
+        m = month, d = nums[0], y = nums.size() == 2 ? nums[1] : 0;
+    } else if (nums.size() == 3 && digits[0] == 4) {  // 2026-12-25
+        y = nums[0], m = nums[1], d = nums[2];
+    } else if (nums.size() == 2 || (nums.size() == 3 && digits[2] == 4)) {  // 12/25 or 25/12, whichever the user's region uses
+        wchar_t order[4] = L"0";
+        GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IDATE, order, 4);
+        bool monthFirst = order[0] != L'1';
+        m = nums[monthFirst ? 0 : 1], d = nums[monthFirst ? 1 : 0], y = nums.size() == 3 ? nums[2] : 0;
+    } else {
+        return false;
+    }
+    if (y) return ValidDate(y, m, d) && (*out = DayNumber(y, m, d), true);
+    return nearest([&](int yy, long long* n) { return ValidDate(yy, m, d) && (*n = DayNumber(yy, m, d), true); });
+}
+static std::wstring WeeksAndDays(long long n) {
+    if (n < 7) return L"";
+    return L" · " + Plural(n / 7, L"week") + (n % 7 ? L" and " + Plural(n % 7, L"day") : L"");
+}
+
+static std::wstring Items(std::wstring const& text) {
+    std::wstring t = Normalize(text), rest;
+    long long a, b;
+    auto answer = [](std::wstring const& title, std::wstring const& sub, std::wstring const& copy) {
+        return L"[" + Item(L"date", title, sub, Glyph(0xE787), CopyAction(copy)) + L"]";
+    };
+    if (After(t, {L"how many days until ", L"how many days till ", L"how many days to ", L"how long until ", L"days until ", L"days till ", L"days to "}, &rest)) {
+        if (!ParseDate(rest, 1, &a)) return kNothing;
+        long long n = a - Today();
+        if (n < 0) return answer(Plural(-n, L"day") + L" ago", LongDate(a) + WeeksAndDays(-n), std::to_wstring(-n));
+        return answer(n == 0 ? L"That's today" : Plural(n, L"day") + L" to go", LongDate(a) + WeeksAndDays(n), std::to_wstring(n));
+    }
+    if (After(t, {L"how many days since ", L"how long since ", L"days since "}, &rest)) {
+        if (!ParseDate(rest, -1, &a) || a > Today()) return kNothing;
+        long long n = Today() - a;
+        return answer(Plural(n, L"day"), L"Since " + LongDate(a) + WeeksAndDays(n), std::to_wstring(n));
+    }
+    if (After(t, {L"how many days between ", L"days between "}, &rest)) {
+        size_t at = rest.find(L" and ");
+        if (at == std::wstring::npos || !ParseDate(rest.substr(0, at), 1, &a) || !ParseDate(rest.substr(at + 5), 1, &b)) return kNothing;
+        long long n = std::llabs(b - a);
+        return answer(Plural(n, L"day"), LongDate(std::min(a, b)) + L" – " + LongDate(std::max(a, b)) + WeeksAndDays(n), std::to_wstring(n));
+    }
+    if (After(t, {L"what day is ", L"what day was ", L"what day of the week is "}, &rest))
+        return ParseDate(rest, 1, &a) ? answer(LongDate(a), L"Enter to copy", LongDate(a)) : kNothing;
+    if (t == L"week number" || t == L"what week is it") {
+        long long n = Today(), thursday = n - (Weekday(n) + 6) % 7 + 3;  // ISO 8601: a week belongs to the year of its Thursday
+        int y, m, d;
+        FromDayNumber(thursday, &y, &m, &d);
+        long long week = (thursday - DayNumber(y, 1, 1)) / 7 + 1;
+        return answer(L"Week " + std::to_wstring(week), LongDate(n) + L" · ISO week of " + std::to_wstring(y), std::to_wstring(week));
+    }
+    // "90 days from now", "3 weeks ago", "in 6 months"
+    int sign = Before(t, {L" from now", L" from today"}, &rest) || After(t, {L"in "}, &rest) ? 1 : Before(t, {L" ago"}, &rest) ? -1 : 0;
+    if (!sign) return kNothing;
+    wchar_t* end = nullptr;
+    long long n = wcstol(rest.c_str(), &end, 10);
+    if (end == rest.c_str() || n < 0 || n > 100000) return kNothing;
+    std::wstring unit = Trim(end);
+    if (unit.size() > 1 && unit.back() == L's') unit.pop_back();
+    long long r;
+    if (unit == L"day") {
+        r = Today() + sign * n;
+    } else if (unit == L"week") {
+        r = Today() + sign * 7 * n;
+    } else if (unit == L"month" || unit == L"year") {
+        int y, m, d;
+        FromDayNumber(Today(), &y, &m, &d);
+        long long total = y * 12LL + (m - 1) + sign * (unit == L"year" ? 12 * n : n);
+        if (total < 1601 * 12 || total >= 9999 * 12) return kNothing;
+        y = (int)(total / 12), m = (int)(total % 12) + 1;
+        r = DayNumber(y, m, std::min(d, DaysInMonth(y, m)));  // Jan 31 + 1 month = Feb 28
+    } else {
+        return kNothing;
+    }
+    if (r < DayNumber(1601, 1, 1) || r > DayNumber(9999, 12, 31)) return kNothing;
+    return answer(LongDate(r), Plural(n, unit.c_str()) + (sign > 0 ? L" from today" : L" ago"), LongDate(r));
+}
+}  // namespace ext_dates
+
+// ---- extensions/killProcess.cpp ----
+namespace ext_killProcess {
+static ULONGLONG ProcessCreated(HANDLE h) {
+    FILETIME c{}, e, k, u;
+    return GetProcessTimes(h, &c, &e, &k, &u) ? ((ULONGLONG)c.dwHighDateTime << 32) | c.dwLowDateTime : 0;
+}
+
+// "kill <part of a process name>": Enter ends that process. Nothing is listed until two letters are
+// typed, so "kill" + Enter can't end something by accident, and "kill e" doesn't list half the machine.
+static std::wstring Items(std::wstring const& text) {
+    std::wstring t = Lower(Trim(text));
+    std::wstring filter = t.rfind(L"kill ", 0) == 0 ? Trim(t.substr(5)) : L"";
+    if (filter.size() > 4 && filter.compare(filter.size() - 4, 4, L".exe") == 0) filter.resize(filter.size() - 4);
+    if (filter.size() < 2) {
+        return kNothing;
+    }
+    struct Proc { DWORD pid; ULONGLONG created; std::wstring name, path; SIZE_T mem; int tier; };
+    std::vector<Proc> procs;
+    DWORD self = GetCurrentProcessId();
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe{sizeof(pe)};
+        for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
+            if (pe.th32ProcessID <= 4 || pe.th32ProcessID == self) continue;  // never the search host itself
+            // Match the name without ".exe", so "exe" or "." doesn't match every process.
+            std::wstring base = Lower(pe.szExeFile);
+            if (size_t dot = base.rfind(L'.'); dot != std::wstring::npos && dot > 0) base.resize(dot);
+            size_t at = base.find(filter);
+            if (at == std::wstring::npos) continue;
+            // The exact name first, then names that start with it, then matches after a separator.
+            int tier = base.size() == filter.size() ? 0 : at == 0 ? 1 : (wcschr(L"-_. ", base[at - 1]) ? 2 : 3);
+            // Only list what we could actually end.
+            HANDLE h = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+            if (!h) continue;
+            Proc p{pe.th32ProcessID, ProcessCreated(h), pe.szExeFile, L"", 0, tier};
+            PROCESS_MEMORY_COUNTERS pmc{sizeof(pmc)};
+            if (K32GetProcessMemoryInfo(h, &pmc, sizeof(pmc))) p.mem = pmc.WorkingSetSize;
+            wchar_t path[MAX_PATH];
+            DWORD n = MAX_PATH;
+            if (QueryFullProcessImageNameW(h, 0, path, &n)) p.path = path;
+            CloseHandle(h);
+            procs.push_back(std::move(p));
+        }
+        CloseHandle(snap);
+    }
+    std::stable_sort(procs.begin(), procs.end(), [](Proc const& a, Proc const& b) {
+        return a.tier != b.tier ? a.tier < b.tier : a.mem > b.mem;  // the best name match first, then the biggest
+    });
+    if (procs.size() > 8) procs.resize(8);
+    std::wstring json = L"[";
+    double score = 0.9;  // in that order
+    for (auto& p : procs) {
+        wchar_t sub[128];
+        swprintf(sub, 128, L"PID %lu \u00b7 %.0f MB \u00b7 Enter to end it", p.pid, p.mem / 1048576.0);
+        if (json.size() > 1) json += L",";
+        json += L"{\"id\":\"" + std::to_wstring(p.pid) + L":" + std::to_wstring(p.created) + L"\",\"title\":" + JsonEscape(L"End " + p.name) +
+                L",\"subtitle\":" + JsonEscape(sub) + L",\"icon\":" +
+                (p.path.empty() ? std::wstring(L"{\"glyph\":\"\\uE71A\"}") : L"{\"path\":" + JsonEscape(p.path) + L"}") +
+                L",\"score\":" + Num(score, 3) + L"}";
+        score -= 0.01;
+    }
+    return json + L"]";
+}
+// The id is "<pid>:<creation time>": PIDs are reused, so make sure it's still the listed process.
+static void Invoke(std::wstring const& item) {
+    wchar_t* end = nullptr;
+    DWORD pid = wcstoul(item.c_str(), &end, 10);
+    ULONGLONG created = end && *end == L':' ? wcstoull(end + 1, nullptr, 10) : 0;
+    if (pid <= 4 || pid == GetCurrentProcessId() || !created) return;
+    HANDLE h = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return;
+    bool same = ProcessCreated(h) == created;
+    BOOL ok = same && TerminateProcess(h, 1);
+    CloseHandle(h);
+    Wh_Log(L"kill %lu: %s", pid, ok ? L"ok" : same ? L"failed" : L"process changed");
+}
+}  // namespace ext_killProcess
+
+// ---- extensions/random.cpp ----
+namespace ext_random {
+// Uniform in [0, n), from the system's cryptographic generator, without modulo bias.
+static bool RandomBelow(UINT32 n, UINT32* out) {
+    UINT32 limit = 0xFFFFFFFFu - 0xFFFFFFFFu % n, v;
+    do {
+        if (BCryptGenRandom(nullptr, (PUCHAR)&v, sizeof(v), BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) return false;
+    } while (v >= limit);
+    *out = v % n;
+    return true;
+}
+static bool IsNumber(std::wstring const& s, size_t maxDigits) {
+    return !s.empty() && s.size() <= maxDigits && s.find_first_not_of(L"0123456789") == std::wstring::npos;
+}
+static std::wstring Row(const wchar_t* id, std::wstring const& result, std::wstring const& sub) {
+    return L"[" + Item(id, result, sub + L" · Enter to copy", Glyph(0xE8B1), CopyAction(result)) + L"]";
+}
+static std::wstring Password(size_t length) {
+    // No look-alikes (0/O, 1/l/I), and at least one of each kind.
+    static const wchar_t kChars[] = L"abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!#$%&*+-=?@_";
+    for (int tries = 0; tries < 1000; tries++) {
+        std::wstring pw;
+        bool lower = false, upper = false, digit = false, sign = false;
+        while (pw.size() < length) {
+            UINT32 v;
+            if (!RandomBelow(ARRAYSIZE(kChars) - 1, &v)) return L"";
+            wchar_t c = kChars[v];
+            pw += c;
+            (c >= L'a' && c <= L'z' ? lower : c >= L'A' && c <= L'Z' ? upper : c >= L'0' && c <= L'9' ? digit : sign) = true;
+        }
+        if (lower && upper && digit && sign) return pw;
+    }
+    return L"";
+}
+
+static std::wstring Items(std::wstring const& text) {
+    std::wstring t = Normalize(text), rest;
+    UINT32 v;
+    if (t == L"flip a coin" || t == L"flip coin" || t == L"coin flip" || t == L"coin toss" || t == L"heads or tails")
+        return RandomBelow(2, &v) ? Row(L"coin", v ? L"Heads" : L"Tails", L"Coin flip") : kNothing;
+    if (t == L"guid" || t == L"uuid" || t == L"new guid" || t == L"new uuid") {
+        GUID g;
+        wchar_t s[64];
+        if (FAILED(CoCreateGuid(&g)) || !StringFromGUID2(g, s, 64)) return kNothing;
+        return Row(L"guid", Lower(std::wstring(s + 1, wcslen(s) - 2)), L"New GUID");
+    }
+    // A bare "password" is left alone: that's someone looking for a setting or an app.
+    bool named = t == L"new password" || t == L"generate password" || t == L"random password" || t == L"password generator";
+    if (named || After(t, {L"new password ", L"generate password ", L"random password ", L"password "}, &rest)) {
+        if (!named && !IsNumber(rest, 3)) return kNothing;
+        int n = named ? 20 : _wtoi(rest.c_str());
+        if (n < 8 || n > 128) return kNothing;
+        std::wstring pw = Password(n);
+        if (pw.empty()) return kNothing;
+        return L"[" + Item(L"password", pw, L"New password, " + std::to_wstring(n) + L" characters · Enter to copy, kept out of clipboard history",
+                           Glyph(0xE8D7), CopyAction(pw, true)) + L"]";
+    }
+    // "roll a die", "roll 2d6", "d20"
+    std::wstring dice = t;
+    if (After(t, {L"roll a ", L"roll "}, &rest)) dice = rest == L"die" || rest == L"dice" ? L"1d6" : rest;
+    if (size_t d = dice.find(L'd'); d != std::wstring::npos && (d == 0 || IsNumber(dice.substr(0, d), 2)) && IsNumber(dice.substr(d + 1), 4)) {
+        int count = d ? _wtoi(dice.c_str()) : 1, sides = _wtoi(dice.c_str() + d + 1), sum = 0;
+        if (count < 1 || count > 20 || sides < 2) return kNothing;
+        std::wstring each;
+        for (int i = 0; i < count; i++) {
+            if (!RandomBelow(sides, &v)) return kNothing;
+            sum += v + 1;
+            each += (i ? L" + " : L"") + std::to_wstring(v + 1);
+        }
+        std::wstring name = L"Rolled " + std::to_wstring(count) + L"d" + std::to_wstring(sides);
+        return Row(L"dice", std::to_wstring(sum), count > 1 ? name + L": " + each : name);
+    }
+    // "random number", "random 1-50", "random number between 1 and 50"
+    long long lo = 1, hi = 100;
+    if (t != L"random number") {
+        if (!After(t, {L"random number between ", L"random number from ", L"random number ", L"random "}, &rest)) return kNothing;
+        size_t at = rest.find_first_not_of(L"0123456789");
+        std::wstring second;
+        if (at == std::wstring::npos || at == 0 || !After(rest.substr(at), {L" and ", L" to ", L" - ", L"-", L" "}, &second)) return kNothing;
+        std::wstring first = rest.substr(0, at);
+        if (!IsNumber(first, 9) || !IsNumber(second, 9)) return kNothing;
+        lo = _wtoi64(first.c_str()), hi = _wtoi64(second.c_str());
+        if (lo > hi) std::swap(lo, hi);
+    }
+    if (!RandomBelow((UINT32)(hi - lo + 1), &v)) return kNothing;
+    return Row(L"number", std::to_wstring(lo + v), L"Random number from " + std::to_wstring(lo) + L" to " + std::to_wstring(hi));
+}
+}  // namespace ext_random
+
+// ---- extensions/units.cpp ----
+namespace ext_units {
 // names: space-separated aliases (matched ignoring case), the first is shown. cat 'T' (temperature): f is 1=C, 2=F, 3=K.
 struct Unit { const wchar_t* names; char cat; double f; };
 static const Unit kUnits[] = {
@@ -3018,269 +3676,524 @@ static bool ConvertUnits(std::wstring const& input, std::wstring* title, std::ws
         y = x * from->f / to->f;
     }
     if (!std::isfinite(y)) return false;
-    *value = Num(y, 12);
-    *title = Num(x, 12) + L" " + fromShown + L" = " + *value + L" " + toShown;
+    *value = Num(y, 12);  // copied in full, shown shorter
+    *title = Num(x, 12) + L" " + fromShown + L" = " + (std::fabs(y) < 1e5 ? Num(y, 6) : *value) + L" " + toShown;
     return true;
 }
 
-// Digit groups joined by - or /, like "2026-11-11", "11/10/2026", "555-123-4567" or "0800-123-456":
-// dates, phone numbers and IDs, not sums. Two or more separators, or a group with a leading zero.
-static bool IsDateLike(std::wstring const& t) {
-    size_t start = !t.empty() && t[0] == L'+' ? 1 : 0, seps = 0;
-    for (size_t k = start; k <= t.size(); k++) {
-        if (k == t.size() || t[k] == L'-' || t[k] == L'/') {
-            size_t len = k - start;
-            if (len == 0) return false;
-            if (len > 1 && t[start] == L'0') return true;
-            if (k < t.size()) seps++;
-            start = k + 1;
-        } else if (t[k] < L'0' || t[k] > L'9') {
-            return false;
-        }
-    }
-    return seps >= 2;
-}
-
-static void CalcQuery(UINT64 q, std::wstring const& text) {
+static std::wstring Items(std::wstring const& text) {
     std::wstring t = Trim(text), title, value;
-    bool forced = !t.empty() && t[0] == L'=';  // "=2026-11-11" is always a sum
-    if (forced) t = Trim(t.substr(1));
-    if (!t.empty() && t.back() == L'=') t = Trim(t.substr(0, t.size() - 1));  // "1+1="
-    double v;
-    if (ConvertUnits(t, &title, &value)) {
-    } else if ((forced || !IsDateLike(t)) && Evaluate(t, true, &v)) {
-        value = Num(v, 12);
-        title = L"= " + value;
-    } else {
-        SubmitResults(q, L"[]", TRUE);
-        return;
-    }
-    SubmitResults(q,
-                  L"[{\"id\":\"result\",\"title\":" + JsonEscape(title) + L",\"subtitle\":" +
-                      JsonEscape(t + L" \u00b7 Enter to copy") +
-                      L",\"icon\":{\"glyph\":\"\\uE8EF\"},\"score\":1.0,\"action\":{\"type\":\"copy\",\"text\":" +
-                      JsonEscape(value) + L"}}]",
-                  TRUE);
+    if (!ConvertUnits(t, &title, &value)) return kNothing;
+    return L"[" + Item(L"result", title, t + L" · Enter to copy", Glyph(0xECC6), CopyAction(value)) + L"]";
 }
+}  // namespace ext_units
 
-static ULONGLONG ProcessCreated(HANDLE h) {
-    FILETIME c{}, e, k, u;
-    return GetProcessTimes(h, &c, &e, &k, &u) ? ((ULONGLONG)c.dwHighDateTime << 32) | c.dwLowDateTime : 0;
-}
-
-// "kill <part of a process name>": Enter ends that process. Nothing is listed until two letters are
-// typed, so "kill" + Enter can't end something by accident, and "kill e" doesn't list half the machine.
-static void KillQuery(UINT64 q, std::wstring const& text) {
-    std::wstring t = Lower(Trim(text));
-    std::wstring filter = t.rfind(L"kill ", 0) == 0 ? Trim(t.substr(5)) : L"";
-    if (filter.size() > 4 && filter.compare(filter.size() - 4, 4, L".exe") == 0) filter.resize(filter.size() - 4);
-    if (filter.size() < 2) {
-        SubmitResults(q, L"[]", TRUE);
-        return;
-    }
-    struct Proc { DWORD pid; ULONGLONG created; std::wstring name, path; SIZE_T mem; int tier; };
-    std::vector<Proc> procs;
-    DWORD self = GetCurrentProcessId();
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap != INVALID_HANDLE_VALUE) {
-        PROCESSENTRY32W pe{sizeof(pe)};
-        for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
-            if (pe.th32ProcessID <= 4 || pe.th32ProcessID == self) continue;  // never the search host itself
-            // Match the name without ".exe", so "exe" or "." doesn't match every process.
-            std::wstring base = Lower(pe.szExeFile);
-            if (size_t dot = base.rfind(L'.'); dot != std::wstring::npos && dot > 0) base.resize(dot);
-            size_t at = base.find(filter);
-            if (at == std::wstring::npos) continue;
-            // The exact name first, then names that start with it, then matches after a separator.
-            int tier = base.size() == filter.size() ? 0 : at == 0 ? 1 : (wcschr(L"-_. ", base[at - 1]) ? 2 : 3);
-            // Only list what we could actually end.
-            HANDLE h = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
-            if (!h) continue;
-            Proc p{pe.th32ProcessID, ProcessCreated(h), pe.szExeFile, L"", 0, tier};
-            PROCESS_MEMORY_COUNTERS pmc{sizeof(pmc)};
-            if (K32GetProcessMemoryInfo(h, &pmc, sizeof(pmc))) p.mem = pmc.WorkingSetSize;
-            wchar_t path[MAX_PATH];
-            DWORD n = MAX_PATH;
-            if (QueryFullProcessImageNameW(h, 0, path, &n)) p.path = path;
-            CloseHandle(h);
-            procs.push_back(std::move(p));
-        }
-        CloseHandle(snap);
-    }
-    std::stable_sort(procs.begin(), procs.end(), [](Proc const& a, Proc const& b) {
-        return a.tier != b.tier ? a.tier < b.tier : a.mem > b.mem;  // the best name match first, then the biggest
-    });
-    if (procs.size() > 8) procs.resize(8);
-    std::wstring json = L"[";
-    double score = 0.9;  // in that order
-    for (auto& p : procs) {
-        wchar_t sub[128];
-        swprintf(sub, 128, L"PID %lu \u00b7 %.0f MB \u00b7 Enter to end it", p.pid, p.mem / 1048576.0);
-        if (json.size() > 1) json += L",";
-        json += L"{\"id\":\"" + std::to_wstring(p.pid) + L":" + std::to_wstring(p.created) + L"\",\"title\":" + JsonEscape(L"End " + p.name) +
-                L",\"subtitle\":" + JsonEscape(sub) + L",\"icon\":" +
-                (p.path.empty() ? std::wstring(L"{\"glyph\":\"\\uE71A\"}") : L"{\"path\":" + JsonEscape(p.path) + L"}") +
-                L",\"score\":" + Num(score, 3) + L"}";
-        score -= 0.01;
-    }
-    SubmitResults(q, json + L"]", TRUE);
-}
-// The id is "<pid>:<creation time>": PIDs are reused, so make sure it's still the listed process.
-static void KillInvoke(std::wstring const& item) {
-    wchar_t* end = nullptr;
-    DWORD pid = wcstoul(item.c_str(), &end, 10);
-    ULONGLONG created = end && *end == L':' ? wcstoull(end + 1, nullptr, 10) : 0;
-    if (pid <= 4 || pid == GetCurrentProcessId() || !created) return;
-    HANDLE h = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!h) return;
-    bool same = ProcessCreated(h) == created;
-    BOOL ok = same && TerminateProcess(h, 1);
-    CloseHandle(h);
-    Wh_Log(L"kill %lu: %s", pid, ok ? L"ok" : same ? L"failed" : L"process changed");
-}
-
-// Custom commands from the settings: keyword -> program, file or URL. "{query}" stands for
-// whatever is typed after the keyword.
-struct CustomCommand { std::wstring keyword, title, command, args; };
-static std::mutex g_commandsLock;
-static std::vector<CustomCommand> g_commands;  // plain strings
-
-static std::wstring UrlEncode(std::wstring const& s) {
-    int n = WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0, nullptr, nullptr);
-    std::string u(n, 0);
-    WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), u.data(), n, nullptr, nullptr);
-    std::wstring r;
-    for (unsigned char c : u) {
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') r += (wchar_t)c;
-        else { wchar_t b[4]; swprintf(b, 4, L"%%%02X", c); r += b; }
-    }
-    return r;
-}
-static std::wstring FillQuery(std::wstring s, std::wstring const& query) {
-    for (size_t i = 0; (i = s.find(L"{query}", i)) != std::wstring::npos; i += query.size()) s.replace(i, 7, query);
-    return s;
-}
-static bool HasQuery(std::wstring const& s) { return s.find(L"{query}") != std::wstring::npos; }
-// {query} in the arguments goes in as typed, so several words are several arguments, as on a command
-// line (wrap it in quotes, "{query}", to keep them together). Inside a URL it is percent-encoded.
-static std::wstring FillArgs(std::wstring s, std::wstring const& query) {
-    for (size_t i = 0; (i = s.find(L"{query}", i)) != std::wstring::npos;) {
-        std::wstring with = s.substr(0, i).find(L"://") != std::wstring::npos ? UrlEncode(query) : query;
-        s.replace(i, 7, with);
-        i += with.size();
-    }
-    return s;
-}
-
-static void CommandsQuery(UINT64 q, std::wstring const& text) {
-    std::wstring t = Trim(text), lt = Lower(t), json = L"[";
-    std::vector<CustomCommand> cmds;
-    {
-        std::lock_guard l(g_commandsLock);
-        cmds = g_commands;
-    }
-    for (size_t i = 0; i < cmds.size() && !lt.empty(); i++) {
-        auto& c = cmds[i];
-        std::wstring kw = Lower(c.keyword), rest;
-        if (HasQuery(c.command) || HasQuery(c.args)) {
-            // "g cats": the keyword, then the text to pass on. The bare keyword shows nothing.
-            if (lt.rfind(kw + L" ", 0) != 0) continue;
-            rest = Trim(t.substr(kw.size()));
-            if (rest.empty()) continue;
-        } else {
-            // No {query}: the keyword, or the start of it, or part of the title (its placeholder doesn't count).
-            std::wstring plainTitle = Lower(FillQuery(c.title, L""));
-            if (lt != kw && (lt.size() < 2 || (kw.rfind(lt, 0) != 0 && plainTitle.find(lt) == std::wstring::npos))) continue;
-        }
-        bool url = c.command.find(L"://") != std::wstring::npos;
-        std::wstring command = FillQuery(c.command, url ? UrlEncode(rest) : rest), args = FillArgs(c.args, rest);
-        std::wstring title = Trim(FillQuery(c.title.empty() ? c.command : c.title, rest));
-        if (json.size() > 1) json += L",";
-        json += L"{\"id\":\"c" + std::to_wstring(i) + L"\",\"title\":" + JsonEscape(title) + L",\"subtitle\":" +
-                JsonEscape(args.empty() ? command : command + L" " + args) + L",\"icon\":{\"glyph\":\"" +
-                (url ? L"\\uE774" : L"\\uE756") + L"\"},\"score\":1.0,\"action\":{\"type\":\"run\",\"command\":" +
-                JsonEscape(command) + L",\"args\":" + JsonEscape(args) + L"}}";
-    }
-    SubmitResults(q, json + L"]", TRUE);
-}
-
-static std::wstring StringSetting(const wchar_t* fmt, int i) {
-    PCWSTR s = Wh_GetStringSetting(fmt, i);
-    std::wstring r = s;
-    Wh_FreeStringSetting(s);
-    return r;
-}
-static void LoadCommands() {
-    std::vector<CustomCommand> cmds;
-    int blanks = 0;  // a cleared entry keeps its place in the settings list: skip it, and a long run ends the list
-    for (int i = 0; i < 200 && blanks < 16; i++) {
-        CustomCommand c{Trim(StringSetting(L"commands[%d].keyword", i)), StringSetting(L"commands[%d].title", i),
-                        Trim(StringSetting(L"commands[%d].command", i)), StringSetting(L"commands[%d].args", i)};
-        if (c.keyword.empty() && c.command.empty()) {
-            blanks++;
-            continue;
-        }
-        blanks = 0;
-        if (!c.keyword.empty() && !c.command.empty()) cmds.push_back(std::move(c));
-    }
-    std::lock_guard l(g_commandsLock);
-    g_commands.swap(cmds);
-}
-
-struct BuiltIn {
-    const wchar_t* json;
-    void (*query)(UINT64 q, std::wstring const& text);
-    void (*invoke)(std::wstring const& item);
-    std::atomic<UINT64> handle{0};
+// ---- extensions/worldClock.cpp ----
+namespace ext_worldClock {
+// Places by Windows time zone. To add a city, put it in the right row.
+struct ZoneNames { const wchar_t* zone; const wchar_t* names; };
+static const ZoneNames kZones[] = {
+    {L"UTC", L"utc|gmt|zulu"},
+    {L"GMT Standard Time", L"london|uk|england|scotland|wales|edinburgh|manchester|dublin|ireland|lisbon|portugal|united kingdom"},
+    {L"Greenwich Standard Time", L"reykjavik|iceland|accra|ghana|dakar|senegal"},
+    {L"Morocco Standard Time", L"casablanca|morocco|marrakesh|rabat"},
+    {L"Romance Standard Time", L"paris|france|madrid|spain|barcelona|brussels|belgium|copenhagen|denmark|cet|lyon|nice"},
+    {L"W. Europe Standard Time", L"berlin|germany|munich|frankfurt|hamburg|amsterdam|netherlands|rome|italy|milan|venice|florence|vienna|austria|"
+                                 L"zurich|geneva|bern|switzerland|stockholm|sweden|oslo|norway|luxembourg|monaco|malta"},
+    {L"Central Europe Standard Time", L"prague|czech republic|czechia|budapest|hungary|belgrade|serbia|bratislava|slovakia|ljubljana|slovenia"},
+    {L"Central European Standard Time", L"warsaw|poland|krakow|zagreb|croatia|sarajevo|bosnia|skopje"},
+    {L"W. Central Africa Standard Time", L"lagos|nigeria|algiers|algeria|tunis|tunisia"},
+    {L"GTB Standard Time", L"athens|greece|bucharest|romania|eet"},
+    {L"FLE Standard Time", L"helsinki|finland|kyiv|kiev|ukraine|riga|latvia|tallinn|estonia|vilnius|lithuania|sofia|bulgaria"},
+    {L"Egypt Standard Time", L"cairo|egypt"},
+    {L"Israel Standard Time", L"jerusalem|tel aviv|israel"},
+    {L"Middle East Standard Time", L"beirut|lebanon"},
+    {L"South Africa Standard Time", L"johannesburg|cape town|south africa|harare|zimbabwe"},
+    {L"Turkey Standard Time", L"istanbul|turkey|ankara"},
+    {L"Russian Standard Time", L"moscow|russia|saint petersburg|st petersburg"},
+    {L"Arab Standard Time", L"riyadh|saudi arabia|kuwait|doha|qatar|bahrain"},
+    {L"Arabic Standard Time", L"baghdad|iraq"},
+    {L"E. Africa Standard Time", L"nairobi|kenya|addis ababa|ethiopia|tanzania|uganda"},
+    {L"Iran Standard Time", L"tehran|iran"},
+    {L"Arabian Standard Time", L"dubai|abu dhabi|uae|united arab emirates|muscat|oman"},
+    {L"Pakistan Standard Time", L"karachi|lahore|islamabad|pakistan"},
+    {L"India Standard Time", L"mumbai|delhi|new delhi|bangalore|bengaluru|chennai|kolkata|hyderabad|pune|india|ist"},
+    {L"Sri Lanka Standard Time", L"colombo|sri lanka"},
+    {L"Nepal Standard Time", L"kathmandu|nepal"},
+    {L"Bangladesh Standard Time", L"dhaka|bangladesh"},
+    {L"SE Asia Standard Time", L"bangkok|thailand|jakarta|indonesia|hanoi|vietnam|ho chi minh city|saigon|phnom penh|cambodia"},
+    {L"China Standard Time", L"beijing|shanghai|china|shenzhen|guangzhou|hong kong|macau|chongqing|chengdu"},
+    {L"Taipei Standard Time", L"taipei|taiwan"},
+    {L"Singapore Standard Time", L"singapore|kuala lumpur|malaysia|manila|philippines|bali"},
+    {L"W. Australia Standard Time", L"perth"},
+    {L"Tokyo Standard Time", L"tokyo|japan|osaka|kyoto|sapporo|jst"},
+    {L"Korea Standard Time", L"seoul|korea|south korea|busan|kst"},
+    {L"Cen. Australia Standard Time", L"adelaide"},
+    {L"AUS Central Standard Time", L"darwin"},
+    {L"AUS Eastern Standard Time", L"sydney|melbourne|canberra|australia|aest"},
+    {L"E. Australia Standard Time", L"brisbane|gold coast|queensland"},
+    {L"Tasmania Standard Time", L"hobart|tasmania"},
+    {L"New Zealand Standard Time", L"auckland|wellington|christchurch|new zealand"},
+    {L"Fiji Standard Time", L"fiji|suva"},
+    {L"Hawaiian Standard Time", L"honolulu|hawaii|hst"},
+    {L"Alaskan Standard Time", L"anchorage|alaska|juneau"},
+    {L"Pacific Standard Time", L"los angeles|la|san francisco|sf|seattle|san diego|san jose|sacramento|portland|las vegas|vancouver|california|oregon|"
+                               L"nevada|pst|pt|pacific"},
+    {L"US Mountain Standard Time", L"phoenix|arizona|tucson"},
+    {L"Mountain Standard Time", L"denver|colorado|salt lake city|utah|boise|calgary|edmonton|albuquerque|new mexico|montana|mst|mt|mountain"},
+    {L"Central Standard Time", L"chicago|houston|dallas|austin|san antonio|texas|minneapolis|new orleans|nashville|memphis|st louis|kansas city|"
+                               L"milwaukee|winnipeg|cst|ct|central"},
+    {L"Central Standard Time (Mexico)", L"mexico city|mexico|guadalajara|monterrey"},
+    {L"Canada Central Standard Time", L"regina|saskatchewan"},
+    {L"Central America Standard Time", L"guatemala|costa rica|san salvador|honduras|nicaragua"},
+    {L"Eastern Standard Time", L"new york|nyc|ny|boston|washington dc|washington|dc|miami|orlando|florida|atlanta|philadelphia|detroit|pittsburgh|"
+                               L"charlotte|cleveland|toronto|montreal|ottawa|quebec|est|et|eastern"},
+    {L"SA Pacific Standard Time", L"bogota|colombia|lima|peru|quito|ecuador|panama|jamaica|kingston"},
+    {L"Cuba Standard Time", L"havana|cuba"},
+    {L"Venezuela Standard Time", L"caracas|venezuela"},
+    {L"SA Western Standard Time", L"puerto rico|san juan|la paz|bolivia"},
+    {L"Atlantic Standard Time", L"halifax|nova scotia|bermuda"},
+    {L"Newfoundland Standard Time", L"newfoundland|st john's"},
+    {L"Pacific SA Standard Time", L"santiago|chile"},
+    {L"Argentina Standard Time", L"buenos aires|argentina"},
+    {L"E. South America Standard Time", L"sao paulo|rio de janeiro|rio|brazil|brasilia"},
+    {L"Montevideo Standard Time", L"montevideo|uruguay"},
 };
-static BuiltIn g_calc{L"{\"id\":\"calc\",\"name\":\"Calculator\",\"description\":\"Sums and unit conversions\",\"glyph\":\"\\uE8EF\"}",
-                      CalcQuery, nullptr};
-static BuiltIn g_kill{L"{\"id\":\"kill\",\"name\":\"Kill process\",\"description\":\"kill <name> ends a process\",\"glyph\":\"\\uE71A\"}",
-                      KillQuery, KillInvoke};
-static BuiltIn g_custom{L"{\"id\":\"commands\",\"name\":\"Custom commands\",\"description\":\"Keywords from the mod settings\",\"glyph\":\"\\uE756\"}",
-                        CommandsQuery, nullptr};
+static const wchar_t* FindZone(std::wstring const& place) {
+    for (auto& z : kZones)
+        for (const wchar_t* s = z.names; *s;) {
+            const wchar_t* e = wcschr(s, L'|');
+            size_t n = e ? (size_t)(e - s) : wcslen(s);
+            if (n == place.size() && !wcsncmp(s, place.c_str(), n)) return z.zone;
+            s += n + (e ? 1 : 0);
+        }
+    return nullptr;
+}
+static long long Minutes(SYSTEMTIME const& st) {
+    FILETIME ft{};
+    SystemTimeToFileTime(&st, &ft);
+    return (long long)((((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime) / 600000000ULL);
+}
 
-static void SyncBuiltIn(BuiltIn& b, bool want) {
-    if (want && !b.handle) {
+static std::wstring Items(std::wstring const& text) {
+    std::wstring t = Normalize(text), place;
+    if (!After(t, {L"what time is it in ", L"what's the time in ", L"current time in ", L"time in ", L"time at "}, &place) &&
+        !Before(t, {L" time now", L" time"}, &place))
+        return kNothing;
+    const wchar_t* zone = FindZone(place);
+    if (!zone) return kNothing;
+    // Straight from the registry: EnumDynamicTimeZoneInformation loads the display names of every zone.
+    struct { LONG bias, standardBias, daylightBias; SYSTEMTIME standardDate, daylightDate; } tzi;
+    DWORD size = sizeof(tzi);
+    std::wstring key = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Time Zones\\" + std::wstring(zone);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"TZI", RRF_RT_REG_BINARY, nullptr, &tzi, &size) != ERROR_SUCCESS || size != sizeof(tzi)) return kNothing;
+    DYNAMIC_TIME_ZONE_INFORMATION tz{};
+    tz.Bias = tzi.bias, tz.StandardBias = tzi.standardBias, tz.DaylightBias = tzi.daylightBias;
+    tz.StandardDate = tzi.standardDate, tz.DaylightDate = tzi.daylightDate;
+    wcscpy_s(tz.TimeZoneKeyName, zone);
+    SYSTEMTIME utc, there, here;
+    GetSystemTime(&utc);
+    if (!SystemTimeToTzSpecificLocalTimeEx(&tz, &utc, &there) || !SystemTimeToTzSpecificLocalTimeEx(nullptr, &utc, &here)) return kNothing;
+    wchar_t clock[64] = L"", day[96] = L"";
+    GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &there, nullptr, clock, 64);
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_LONGDATE, &there, nullptr, day, 96, nullptr);
+    std::wstring diff = L"same time as you";
+    if (long long mins = Minutes(there) - Minutes(here)) {
+        double h = std::llabs(mins) / 60.0;
+        diff = Num(h, 4) + (h == 1 ? L" hour " : L" hours ") + (mins > 0 ? L"ahead of you" : L"behind you");
+    }
+    std::wstring shown = TitleCase(place);
+    if (place.size() <= 3 && place != L"rio") CharUpperBuffW(shown.data(), (DWORD)shown.size());  // "NYC", "EST"
+    return L"[" + Item(L"time", std::wstring(clock) + L" in " + shown, std::wstring(day) + L" · " + diff, Glyph(0xE823), CopyAction(clock)) + L"]";
+}
+}  // namespace ext_worldClock
+
+// ---- extensions/currency.cpp ----
+namespace ext_currency {
+static const wchar_t kCodes[] =
+    L"USD AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN "
+    L"BZD CAD CDF CHF CLF CLP CNH CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP FOK GBP "
+    L"GEL GGP GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS IMP INR IQD IRR ISK JEP JMD JOD JPY KES "
+    L"KGS KHR KID KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK "
+    L"MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR "
+    L"SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TVD TWD TZS UAH UGX UYU "
+    L"UZS VES VND VUV WST XAF XCD XCG XDR XOF XPF YER ZAR ZMW ZWG ZWL";
+struct CurrencyName { const wchar_t* names; const wchar_t* code; };
+static const CurrencyName kNames[] = {
+    {L"|$|us$|dollar|dollars|buck|bucks|us dollar|us dollars|", L"USD"}, {L"|€|euro|euros|", L"EUR"},
+    {L"|£|pound|pounds|quid|pound sterling|british pounds|", L"GBP"}, {L"|¥|yen|japanese yen|", L"JPY"},
+    {L"|₹|rupee|rupees|indian rupees|", L"INR"}, {L"|₩|won|korean won|", L"KRW"}, {L"|yuan|rmb|renminbi|", L"CNY"},
+    {L"|c$|ca$|canadian dollar|canadian dollars|", L"CAD"}, {L"|a$|au$|australian dollar|australian dollars|", L"AUD"},
+    {L"|nz$|new zealand dollars|", L"NZD"}, {L"|hk$|hong kong dollars|", L"HKD"}, {L"|s$|singapore dollars|", L"SGD"},
+    {L"|swiss franc|swiss francs|franc|francs|", L"CHF"}, {L"|mexican peso|mexican pesos|", L"MXN"}, {L"|r$|real|reais|", L"BRL"},
+    {L"|₽|ruble|rubles|", L"RUB"}, {L"|₺|lira|", L"TRY"}, {L"|₪|shekel|shekels|", L"ILS"}, {L"|₴|hryvnia|", L"UAH"},
+    {L"|₱|philippine pesos|", L"PHP"}, {L"|฿|baht|", L"THB"}, {L"|₫|dong|", L"VND"}, {L"|zł|zloty|", L"PLN"}, {L"|rand|", L"ZAR"}};
+// *common: a name, a symbol or a big currency, so "50 usd" is safe to answer without "to ...".
+static std::wstring Code(std::wstring const& name, bool* common = nullptr) {
+    if (common) *common = true;
+    if (name.empty() || name.find(L'|') != std::wstring::npos) return L"";
+    for (auto& c : kNames)
+        if (wcsstr(c.names, (L"|" + name + L"|").c_str())) return c.code;
+    std::wstring up = name;
+    CharUpperBuffW(up.data(), (DWORD)up.size());
+    if (name.size() != 3 || name.find(L' ') != std::wstring::npos || !wcsstr(kCodes, up.c_str())) return L"";
+    if (common) *common = wcsstr(L"USD EUR GBP JPY CAD AUD CHF CNY INR KRW MXN BRL NZD SEK NOK DKK SGD HKD", up.c_str()) != nullptr;
+    return up;
+}
+// "$1,200", "50 eur", "usd 20", "10k yen", or just "usd" (one of it).
+static bool ParseMoney(std::wstring const& s, double* amount, std::wstring* code, bool* common, bool* hasNumber) {
+    size_t a = s.find_first_of(L"0123456789.");
+    *hasNumber = a != std::wstring::npos;
+    std::wstring name = s, num = L"1";
+    double scale = 1;
+    if (*hasNumber) {
+        size_t b = s.find_last_of(L"0123456789.") + 1;
+        num = s.substr(a, b - a);
+        std::wstring before = Trim(s.substr(0, a)), after = Trim(s.substr(b));
+        if (!after.empty() && (after[0] == L'k' || after[0] == L'm') && (after.size() == 1 || after[1] == L' ')) {  // "10k usd", "$10k"
+            scale = after[0] == L'k' ? 1e3 : 1e6;
+            after = Trim(after.substr(1));
+        }
+        if (!before.empty() && !after.empty()) return false;
+        name = before.empty() ? after : before;
+    }
+    for (size_t i = 0; (i = num.find(L',', i)) != std::wstring::npos;) {  // thousands separators
+        size_t e = i + 1;
+        while (e < num.size() && iswdigit(num[e])) e++;
+        if (e - i != 4) return false;
+        num.erase(i, 1);
+    }
+    *code = Code(name, common);
+    if (code->empty() || !Evaluate(num, false, amount)) return false;
+    *amount *= scale;
+    return *amount >= 0 && std::isfinite(*amount);
+}
+struct Ask { double amount; std::wstring from, to; };
+static bool Parse(std::wstring const& text, Ask* ask) {
+    std::wstring t = Normalize(text), left = t, right;
+    for (auto sep : {L" to ", L" into ", L" in "})
+        if (size_t at = t.rfind(sep); at != std::wstring::npos) {
+            left = Trim(t.substr(0, at)), right = Trim(t.substr(at + wcslen(sep)));
+            break;
+        }
+    bool common, hasNumber;
+    if (left.empty() || !ParseMoney(left, &ask->amount, &ask->from, &common, &hasNumber)) return false;
+    if (!right.empty()) {
+        ask->to = Code(right);
+    } else {  // "$50": into the user's own currency
+        if (!hasNumber || !common) return false;
+        ask->to = Code(Lower(Setting(L"homeCurrency")));
+        if (ask->to.empty()) {
+            wchar_t b[16] = L"";
+            GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SINTLSYMBOL, b, 16);
+            ask->to = Code(Lower(b));
+        }
+    }
+    return !ask->to.empty() && ask->to != ask->from;
+}
+// In the user's number format when shown, plain when copied.
+static std::wstring Money(double v, bool shown) {
+    int digits = v != 0 && v < 0.1 ? 6 : shown && v == std::floor(v) ? 0 : 2;
+    wchar_t b[400], out[512], dec[8] = L".", thou[8] = L",";
+    swprintf(b, 400, L"%.*f", digits, v);
+    if (!shown) return b;
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SDECIMAL, dec, 8);
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_STHOUSAND, thou, 8);
+    NUMBERFMTW f{(UINT)digits, 1, 3, dec, thou, 1};
+    return GetNumberFormatEx(LOCALE_NAME_USER_DEFAULT, 0, b, &f, out, 512) ? out : b;
+}
+
+static bool Wants(std::wstring const& text) {
+    Ask ask;
+    return Parse(text, &ask);
+}
+static std::wstring Items(std::wstring const& text) {
+    Ask ask;
+    std::wstring body;
+    wdj::JsonObject o{nullptr};
+    if (!Parse(text, &ask)) return kNothing;
+    // The whole table for one base, so what's being converted never leaves the PC.
+    if (!CachedGet(L"open.er-api.com", L"/v6/latest/USD", 6 * 3600 * 1000, &body) || !wdj::JsonObject::TryParse(body, o) || !o.HasKey(L"rates"))
+        return Offline(L"Currency conversion");
+    auto rates = o.GetNamedObject(L"rates");
+    if (!rates.HasKey(ask.from) || !rates.HasKey(ask.to)) return kNothing;
+    double from = rates.GetNamedNumber(ask.from), to = rates.GetNamedNumber(ask.to);
+    if (from <= 0) return kNothing;
+    double v = ask.amount * to / from;
+    return L"[" + Item(L"money", Money(ask.amount, true) + L" " + ask.from + L" = " + Money(v, true) + L" " + ask.to,
+                       L"1 " + ask.from + L" = " + Num(to / from, 5) + L" " + ask.to + L" · Daily rate · Enter to copy", Glyph(0xE8C7),
+                       CopyAction(Money(v, false)), 1.0, Tag(L"Exchange Rate API")) + L"]";
+}
+}  // namespace ext_currency
+
+// ---- extensions/dictionary.cpp ----
+namespace ext_dictionary {
+static bool Parse(std::wstring const& text, std::wstring* word) {
+    std::wstring t = Normalize(text);
+    if (!After(t, {L"define ", L"definition of ", L"meaning of "}, word) && !Before(t, {L" definition", L" meaning"}, word)) return false;
+    if (word->size() < 2 || word->size() > 40) return false;
+    for (wchar_t c : *word)
+        if (!iswalpha(c) && c != L'-' && c != L'\'' && c != L' ') return false;
+    return true;
+}
+
+static bool Wants(std::wstring const& text) {
+    std::wstring word;
+    return Parse(text, &word);
+}
+static std::wstring Items(std::wstring const& text) {
+    std::wstring word, body, json = L"[";
+    if (!Parse(text, &word)) return kNothing;
+    if (!CachedGet(L"api.dictionaryapi.dev", L"/api/v2/entries/en/" + UrlEncode(word), 24 * 3600 * 1000ULL, &body)) return Offline(L"The dictionary");
+    wdj::JsonArray entries{nullptr};
+    if (body.empty() || !wdj::JsonArray::TryParse(body, entries)) return kNothing;
+    std::vector<std::wstring> kinds;  // one row per part of speech
+    for (auto e : entries) {
+        auto entry = e.GetObject();
+        std::wstring phonetic = JStr(entry, L"phonetic");
+        if (!entry.HasKey(L"meanings")) continue;
+        for (auto me : entry.GetNamedArray(L"meanings")) {
+            auto m = me.GetObject();
+            std::wstring kind = JStr(m, L"partOfSpeech"), first, list;
+            if (kinds.size() >= 3 || std::find(kinds.begin(), kinds.end(), kind) != kinds.end() || !m.HasKey(L"definitions")) continue;
+            int n = 0;
+            for (auto de : m.GetNamedArray(L"definitions")) {
+                std::wstring def = JStr(de.GetObject(), L"definition");
+                if (def.empty() || n == 4) continue;
+                if (!n++) first = def;
+                list += (n > 1 ? L"," : L"") + CardText(std::to_wstring(n) + L". " + def, L",\"wrap\":true,\"spacing\":\"Small\"");
+            }
+            if (!n) continue;
+            if (!kinds.empty()) json += L",";
+            json += Item(L"def" + std::to_wstring(kinds.size()), JStr(entry, L"word", word) + L" (" + kind + L")" + (phonetic.empty() ? L"" : L"  " + phonetic),
+                         first, Glyph(0xE82D), CopyAction(first), 1.0 - kinds.size() * 0.01, Tag(L"Wiktionary") + Card(list));
+            kinds.push_back(kind);
+        }
+    }
+    return json + L"]";
+}
+}  // namespace ext_dictionary
+
+// ---- extensions/weather.cpp ----
+namespace ext_weather {
+struct Sky { int upTo; const wchar_t* text; const wchar_t* emoji; wchar_t glyph; };
+static const Sky kSkies[] = {  // WMO weather codes, in order
+    {0, L"clear", L"☀️", 0xE706}, {1, L"mostly clear", L"🌤️", 0xE706}, {2, L"partly cloudy", L"⛅", 0xE753}, {3, L"cloudy", L"☁️", 0xE753},
+    {48, L"fog", L"🌫️", 0xE753}, {57, L"drizzle", L"🌦️", 0xE9E2}, {67, L"rain", L"🌧️", 0xE9E2}, {77, L"snow", L"🌨️", 0xE9C8},
+    {82, L"rain showers", L"🌧️", 0xE9E2}, {86, L"snow showers", L"🌨️", 0xE9C8}, {99, L"thunderstorms", L"⛈️", 0xE9C6}};
+static const Sky& SkyFor(int code) {
+    for (auto& s : kSkies)
+        if (code <= s.upTo) return s;
+    return kSkies[3];
+}
+
+// Is this text about the weather? *place stays empty for "weather" on its own.
+static bool Parse(std::wstring const& text, std::wstring* place) {
+    std::wstring t = Normalize(text), rest;
+    for (auto w : {L" right now", L" today", L" now"})
+        if (EndsWith(t, w)) t = Trim(t.substr(0, t.size() - wcslen(w)));
+    if (t == L"weather" || t == L"forecast" || t == L"weather forecast") return true;
+    if (!After(t, {L"weather forecast ", L"weather ", L"forecast ", L"temperature in "}, &rest) && !Before(t, {L" weather forecast", L" weather", L" forecast"}, &rest))
+        return false;
+    After(rest, {L"in ", L"for ", L"at "}, &rest);
+    // Only what can be a place name is sent anywhere.
+    if (rest.size() < 2 || rest.size() > 60 || rest == L"app" || rest == L"in" || rest == L"for" || rest == L"at") return false;
+    for (wchar_t c : rest)
+        if (!iswalpha(c) && !wcschr(L" ,.'-", c)) return false;
+    *place = rest;
+    return true;
+}
+
+struct Place { std::wstring name; double lat, lon; };
+// 1: found, 0: no such place, -1: couldn't ask.
+static int FindPlace(std::wstring const& text, Place* out) {
+    std::wstring name = text, region;
+    if (size_t c = text.find(L','); c != std::wstring::npos) name = Trim(text.substr(0, c)), region = Trim(text.substr(c + 1));
+    for (int pass = 0; pass < 2; pass++) {
+        std::wstring body;
+        if (!CachedGet(L"geocoding-api.open-meteo.com", L"/v1/search?count=10&language=en&format=json&name=" + UrlEncode(name), 24 * 3600 * 1000ULL, &body)) return -1;
+        wdj::JsonObject o{nullptr};
+        if (wdj::JsonObject::TryParse(body, o) && o.HasKey(L"results"))
+            for (auto e : o.GetNamedArray(L"results")) {
+                auto p = e.GetObject();
+                std::wstring state = JStr(p, L"admin1"), country = JStr(p, L"country"), code = JStr(p, L"country_code");
+                if (!region.empty() && !StartsWith(Lower(state), region.c_str()) && !StartsWith(Lower(country), region.c_str()) && Lower(code) != region &&
+                    !(region == L"uk" && code == L"GB") && !(region == L"usa" && code == L"US"))
+                    continue;
+                std::wstring where = code == L"US" && !state.empty() ? state : country;
+                out->name = JStr(p, L"name") + (where.empty() ? L"" : L", " + where);
+                out->lat = p.GetNamedNumber(L"latitude");
+                out->lon = p.GetNamedNumber(L"longitude");
+                return 1;
+            }
+        size_t space = text.rfind(L' ');  // "paris texas": try the last word as the region
+        if (pass || !region.empty() || space == std::wstring::npos) return 0;
+        name = Trim(text.substr(0, space)), region = text.substr(space + 1);
+    }
+    return 0;
+}
+
+static bool Imperial() {
+    std::wstring units = Setting(L"weatherUnits");
+    if (units == L"metric" || units == L"imperial") return units == L"imperial";
+    wchar_t measure[4] = L"0";
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IMEASURE, measure, 4);
+    return measure[0] == L'1';
+}
+static std::wstring Degrees(double v) { return Num(std::round(v), 4) + L"°"; }
+
+static bool Wants(std::wstring const& text) {
+    std::wstring place;
+    return Parse(text, &place);
+}
+static std::wstring Items(std::wstring const& text) {
+    std::wstring want, body;
+    if (!Parse(text, &want)) return kNothing;
+    if (want.empty()) want = Lower(Setting(L"weatherCity"));
+    if (want.empty())
+        return L"[" + Item(L"setup", L"Weather where?", L"Type \"weather paris\", or set your city in the mod settings", Glyph(0xE706), kNoAction) + L"]";
+    Place p;
+    int found = FindPlace(want, &p);
+    if (found < 0) return Offline(L"Weather");
+    if (!found) return kNothing;
+    bool us = Imperial();
+    wchar_t path[512];
+    swprintf(path, 512, L"/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m"
+                        L"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5%s",
+             p.lat, p.lon, us ? L"&temperature_unit=fahrenheit&wind_speed_unit=mph" : L"");
+    wdj::JsonObject o{nullptr};
+    if (!CachedGet(L"api.open-meteo.com", path, 10 * 60 * 1000, &body) || !wdj::JsonObject::TryParse(body, o)) return Offline(L"Weather");
+    auto now = o.GetNamedObject(L"current"), daily = o.GetNamedObject(L"daily");
+    auto dates = daily.GetNamedArray(L"time"), codes = daily.GetNamedArray(L"weather_code"), highs = daily.GetNamedArray(L"temperature_2m_max"),
+         lows = daily.GetNamedArray(L"temperature_2m_min"), rain = daily.GetNamedArray(L"precipitation_probability_max");
+    auto num = [](wdj::JsonArray const& a, UINT32 i) { return a.GetAt(i).ValueType() == wdj::JsonValueType::Number ? a.GetNumberAt(i) : 0; };
+    const Sky& sky = SkyFor((int)now.GetNamedNumber(L"weather_code"));
+    std::wstring title = p.name + L": " + Degrees(now.GetNamedNumber(L"temperature_2m")) + (us ? L"F, " : L"C, ") + sky.text;
+    std::wstring sub = L"Feels like " + Degrees(now.GetNamedNumber(L"apparent_temperature")) + L" · High " + Degrees(num(highs, 0)) + L", low " +
+                       Degrees(num(lows, 0)) + L" · " + Num(num(rain, 0), 3) + L"% chance of rain · Wind " +
+                       Num(std::round(now.GetNamedNumber(L"wind_speed_10m")), 4) + (us ? L" mph" : L" km/h");
+    std::wstring columns;
+    for (UINT32 i = 0; i < std::min({dates.Size(), codes.Size(), highs.Size(), lows.Size()}); i++) {
+        int y, m, d;
+        wchar_t day[32] = L"Today";
+        if (i && swscanf(dates.GetStringAt(i).c_str(), L"%d-%d-%d", &y, &m, &d) == 3) {
+            SYSTEMTIME st{(WORD)y, (WORD)m, 0, (WORD)d};
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &st, L"ddd", day, 32, nullptr);
+        }
+        columns += std::wstring(i ? L"," : L"") + L"{\"type\":\"Column\",\"width\":\"stretch\",\"items\":[" +
+                   CardText(day, L",\"horizontalAlignment\":\"Center\",\"weight\":\"Bolder\"") + L"," +
+                   CardText(SkyFor((int)num(codes, i)).emoji, L",\"horizontalAlignment\":\"Center\",\"size\":\"ExtraLarge\",\"spacing\":\"Small\"") + L"," +
+                   CardText(Degrees(num(highs, i)), L",\"horizontalAlignment\":\"Center\",\"spacing\":\"Small\"") + L"," +
+                   CardText(Degrees(num(lows, i)), L",\"horizontalAlignment\":\"Center\",\"isSubtle\":true,\"spacing\":\"None\"") + L"]}";
+    }
+    return L"[" + Item(L"weather", title, sub, Glyph(sky.glyph), OpenAction(L"https://www.google.com/search?q=" + UrlEncode(L"weather " + p.name)), 1.0,
+                       Tag(L"Open-Meteo") + Card(L"{\"type\":\"ColumnSet\",\"columns\":[" + columns + L"]}")) + L"]";
+}
+}  // namespace ext_weather
+
+static Ext g_exts[] = {
+    {L"calculator", L"Calculator", L"Sums, percentages, powers and functions. Enter copies the result", L"\xE8EF", false,
+     nullptr, ext_calculator::Items, nullptr},
+    {L"colors", L"Colors", L"Shows a color and converts it between HEX, RGB and HSL", L"\xE790", false,
+     nullptr, ext_colors::Items, nullptr},
+    {L"dates", L"Dates", L"Countdowns, days between dates and dates from now. Knows the common holidays", L"\xE787", false,
+     nullptr, ext_dates::Items, nullptr},
+    {L"killProcess", L"Kill process", L"Lists matching processes. Enter ends the selected one at once, so unsaved work in it is lost", L"\xE71A", false,
+     nullptr, ext_killProcess::Items, ext_killProcess::Invoke},
+    {L"random", L"Passwords, dice and coins", L"Strong passwords, random numbers, dice rolls, coin flips and GUIDs", L"\xE8B1", false,
+     nullptr, ext_random::Items, nullptr},
+    {L"units", L"Unit converter", L"Length, weight, volume, temperature, speed, time and data sizes", L"\xECC6", false,
+     nullptr, ext_units::Items, nullptr},
+    {L"worldClock", L"World clock", L"The time in cities, countries and time zones around the world", L"\xE823", false,
+     nullptr, ext_worldClock::Items, nullptr},
+    {L"currency", L"Currency converter", L"Converts between 160 currencies at today's rate", L"\xE8C7", true,
+     ext_currency::Wants, ext_currency::Items, nullptr},
+    {L"dictionary", L"Dictionary", L"English definitions", L"\xE82D", true,
+     ext_dictionary::Wants, ext_dictionary::Items, nullptr},
+    {L"weather", L"Weather", L"Current conditions and a 5-day forecast", L"\xE706", true,
+     ext_weather::Wants, ext_weather::Items, nullptr},
+};
+
+
+static void ExtQuery(Ext& e, UINT64 q, std::wstring const& text) {
+    e.latest = q;
+    std::wstring r = kNothing;
+    bool wanted = !e.wants || e.wants(text);
+    ULONGLONG start = GetTickCount64();
+    // Windows only sends a query once typing has paused. Online, wait a little longer, and don't ask
+    // if a newer query replaced this one.
+    if (e.online && wanted) {
+        Sleep(100);
+        wanted = g_alive && e.latest == q && FindQuery(q);
+    }
+    if (wanted) {
+        try {
+            r = e.items(text);
+        } catch (...) {  // such as an online answer in an unknown shape
+            Wh_Log(L"[%s] failed on this query", e.id);
+        }
+    }
+    SubmitResults(q, r, TRUE);
+    // Now and then Windows leaves out an answer that comes in after its other results. When this one had
+    // to be fetched, have Windows ask this extension again; the answer is remembered by now.
+    if (e.online && r != kNothing && e.latest == q && GetTickCount64() - start > 250) NotifyChanged(e.handle);
+}
+
+static UINT64 RegisterBuiltIn(std::wstring const& id, const wchar_t* name, const wchar_t* about, const wchar_t* glyph, ProviderCallbacks cb) {
+    std::wstring err;
+    UINT64 h = RegisterProvider(L"{\"id\":" + JsonEscape(L"builtin." + id) + L",\"name\":" + JsonEscape(name) + L",\"description\":" + JsonEscape(about) +
+                                    L",\"glyph\":" + JsonEscape(glyph) + L"}",
+                                std::move(cb), &err);
+    if (!h) Wh_Log(L"built-in %s failed: %s", id.c_str(), err.c_str());
+    return h;
+}
+static void SyncExt(Ext& e, bool want) {
+    if (want && !e.handle) {
         ProviderCallbacks cb;
-        cb.onQuery = [&b](UINT64 q, std::wstring const& text, std::wstring const&) { b.query(q, text); };
-        if (b.invoke)
-            cb.onInvoke = [&b](std::wstring const& item, std::wstring const&, std::wstring const&, std::wstring const&) {
-                b.invoke(item);
-            };
-        std::wstring err;
-        UINT64 h = RegisterProvider(b.json, std::move(cb), &err);
-        if (!h) Wh_Log(L"built-in provider failed: %s", err.c_str());
-        b.handle = h;
+        cb.onQuery = [&e](UINT64 q, std::wstring const& text, std::wstring const&) { ExtQuery(e, q, text); };
+        if (e.invoke)
+            cb.onInvoke = [&e](std::wstring const& item, std::wstring const&, std::wstring const&, std::wstring const&) { e.invoke(item); };
+        e.handle = RegisterBuiltIn(e.id, e.name, e.about, e.glyph, std::move(cb));
     } else if (!want) {
-        if (UINT64 h = b.handle.exchange(0)) UnregisterProvider(h);
+        if (UINT64 h = e.handle.exchange(0)) UnregisterProvider(h);
     }
 }
+static std::atomic<UINT64> g_customHandle{0};
+static void SyncCommands(bool want) {
+    if (want && !g_customHandle) {
+        ProviderCallbacks cb;
+        cb.onQuery = [](UINT64 q, std::wstring const& text, std::wstring const&) { CommandsQuery(q, text); };
+        static const wchar_t kIcon[] = {0xE756, 0};
+        g_customHandle = RegisterBuiltIn(L"commands", L"Custom commands", L"Keywords from the mod settings", kIcon, std::move(cb));
+    } else if (!want) {
+        if (UINT64 h = g_customHandle.exchange(0)) UnregisterProvider(h);
+    }
+}
+
 
 // ---------------------------------------------------------------------------
 // Lifetime
 // ---------------------------------------------------------------------------
 static void LoadSettings() {
-    g_settings.calculator = Wh_GetIntSetting(L"calculator") != 0;
-    g_settings.killProcess = Wh_GetIntSetting(L"killProcess") != 0;
     LoadCommands();
-    g_settings.demoProvider = Wh_GetIntSetting(L"demoProvider") != 0;
-    g_settings.pipeServer = Wh_GetIntSetting(L"pipeServer") != 0;
-    g_settings.queryTimeoutMs = Wh_GetIntSetting(L"queryTimeoutMs");
-    if (g_settings.queryTimeoutMs < 100 || g_settings.queryTimeoutMs > 60000) g_settings.queryTimeoutMs = 2500;
-    g_settings.restartIfLate = Wh_GetIntSetting(L"restartIfLate") != 0;
+    // The developer settings only count while "developerOptions" is on (Windhawk 2.0 hides them otherwise).
+    bool dev = Wh_GetIntSetting(L"developerOptions") != 0;
+    g_settings.demoProvider = dev && Wh_GetIntSetting(L"developer.demoProvider");
+    g_settings.pipeServer = dev && Wh_GetIntSetting(L"developer.pipeServer");
+    g_settings.restartIfLate = !dev || Wh_GetIntSetting(L"developer.restartIfLate");
+    int timeout = dev ? Wh_GetIntSetting(L"developer.queryTimeoutMs") : 0;
+    g_settings.queryTimeoutMs = timeout >= 100 && timeout <= 60000 ? timeout : 4000;
 }
 
 // Registers or removes the built-in providers to match the settings.
 static void SyncProviders() {
-    SyncBuiltIn(g_calc, g_settings.calculator);
-    SyncBuiltIn(g_kill, g_settings.killProcess);
+    for (auto& e : g_exts) SyncExt(e, Wh_GetIntSetting(L"features.%s", e.id) != 0);
     bool haveCommands;
     {
         std::lock_guard l(g_commandsLock);
         haveCommands = !g_commands.empty();
     }
-    SyncBuiltIn(g_custom, haveCommands);
+    SyncCommands(haveCommands);
     if (g_settings.demoProvider) RegisterDemo();
     else UnregisterDemo();
 }
@@ -3346,9 +4259,8 @@ void Wh_ModBeforeUninit() {
     for (auto& p : ProvidersSnapshot()) hs.push_back(p->handle);
     for (auto h : hs) UnregisterProvider(h, true);  // in-process clients get onDetach
     g_demo = 0;
-    g_calc.handle = 0;
-    g_kill.handle = 0;
-    g_custom.handle = 0;
+    for (auto& e : g_exts) e.handle = 0;
+    g_customHandle = 0;
     std::vector<std::shared_ptr<Query>> qs;
     {
         std::lock_guard l(g_queriesLock);
@@ -3375,6 +4287,7 @@ void Wh_ModUninit() {
         std::lock_guard l(g_queriesLock);
         g_queries.clear();
     }
+    ClearCache();
     ReleaseFactories();
     // Windows may still hold objects whose code lives in this DLL (definitions, items' delegates,
     // finished async operations). Give it a moment to drop them after the Changed event; if it
