@@ -2094,7 +2094,7 @@ static FrameworkElement CreateGripper(UINT dpi,
 // A pressed button keeps the pointer captured until it is released. Released
 // over another button, it is not a click but a move to its place; before the
 // first button or after the last, to the start or the end. Along the bar:
-// down a vertical one.
+// down a vertical one. Released off the bar, nothing moves.
 static void OnCaptureLost(IInspectable const& sender,
                           Input::PointerRoutedEventArgs const& args) {
     if (!g_bar)
@@ -2105,9 +2105,20 @@ static void OnCaptureLost(IInspectable const& sender,
     if (!buttons.IndexOf(button, from))
         return;
 
+    // Still pressed, the capture was taken away, such as by Alt+Tab: no move.
+    auto current = args.GetCurrentPoint(g_bar->buttons);
+    if (current.IsInContact())
+        return;
+    // Released off the bar: no move either.
+    auto panel = g_bar->panel;
+    auto onPanel = args.GetCurrentPoint(panel).Position();
+    if (onPanel.X < 0 || onPanel.Y < 0 || onPanel.X >= panel.ActualWidth() ||
+        onPanel.Y >= panel.ActualHeight())
+        return;
+
     // The buttons have their own widths when they show text.
     bool vertical = g_bar->vertical;
-    auto point = args.GetCurrentPoint(g_bar->buttons).Position();
+    auto point = current.Position();
     double position = vertical ? point.Y : point.X;
     std::vector<std::wstring> names;
     size_t to = 0;
