@@ -23,6 +23,8 @@ mod makes them look like a plain local account instead:
 - your email shows as **Local Account**
 - your picture is the blank default Windows user picture
 
+![Settings with the mod on](https://raw.githubusercontent.com/akilluminati47/hide-microsoft-account/main/screenshot.png)
+
 All three can be changed in the mod's settings: type any name, any text for
 the email line (or nothing), and pick any picture file.
 
