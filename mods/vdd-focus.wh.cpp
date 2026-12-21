@@ -2,7 +2,7 @@
 // @id              vdd-focus
 // @name            VDD Focus
 // @description     Keep primary monitor focus when clicking selected secondary windows. Triple-click or Caps Lock+click activates. F8 toggles.
-// @version         0.9.3
+// @version         0.9.4
 // @author          kersonik
 // @github          https://github.com/kersonik
 // @include         explorer.exe
@@ -80,13 +80,15 @@ The timing and distance use Windows double-click settings. Disable TripleClick
 in Settings to turn this off.
 Discord requires an explicit bypass for text input while protected.
 Recognized taskbar buttons raise an open secondary application
-window without requesting activation. Hover briefly before clicking.
+window without requesting activation. Taskbar buttons are cached asynchronously.
+A cold cache or an unsupported button may still require a brief hover.
 Unrecognized buttons, Alt+Tab and tray icons still activate normally.
 Other apps retain text cursor and edit control detection.
 If selecting page text steals focus, disable TextCursor in Settings.
 Click the game to restore keyboard focus after typing.
 A thread-local CBT hook vetoes activation of the clicked window for 350 ms.
 Some apps can still take focus. Locked mouse capture is not changed.
+Enable VerboseLogs (and Windhawk logging) for per-click diagnostics.
 */
 // ==/WindhawkModReadme==
 
@@ -96,6 +98,8 @@ Some apps can still take focus. Locked mouse capture is not changed.
   $name: Allow activation with a triple left click
 - TextCursor: true
   $name: Allow activation under an I-beam cursor
+- VerboseLogs: false
+  $name: Detailed per-click and window diagnostics
 - Hotkey: true
   $name: Reserve F8 for switching protection
 */
@@ -108,7 +112,8 @@ Some apps can still take focus. Locked mouse capture is not changed.
 
 static constexpr wchar_t pauseName[] = L"Local\\VddFocusPaused_712DC9_v9";
 static HANDLE paused, stopSignal, worker;
-static bool textCursor, controller;
+static bool textCursor, controller, verboseLogs;
+#define Trace(...) do { if (verboseLogs) Wh_Log(__VA_ARGS__); } while (0)
 
 static constexpr wchar_t tag[] = L"VddFocusTarget_712DC9_v9";
 static HWND held;
@@ -142,14 +147,36 @@ static HWND Cover(HWND h) {
     }
     return nullptr;
 }
+// A short-lived snapshot, not an instruction to activate unknown buttons.
 struct Button {
-    HWND bar;
     RECT rect;
     int app;
-    ULONGLONG time;
+};
+struct ButtonCache {
+    HWND bar{};
+    RECT bounds{};
+    ULONGLONG time{};
+    unsigned count{};
+    Button buttons[128]{};
+    int Lookup(HWND h, RECT boundsNow, POINT pt, ULONGLONG now) const {
+        if (!bar || bar!=h || now<time || now-time>600 ||
+            bounds.left!=boundsNow.left || bounds.top!=boundsNow.top ||
+            bounds.right!=boundsNow.right || bounds.bottom!=boundsNow.bottom) return 0;
+        int found=0;
+        for (unsigned i=0;i<count;++i) {
+            auto& b=buttons[i];
+            if (pt.x<b.rect.left || pt.x>=b.rect.right ||
+                pt.y<b.rect.top || pt.y>=b.rect.bottom) continue;
+            if (!b.app || (found && found!=b.app)) return 0;
+            found=b.app;
+        }
+        return found;
+    }
 };
 static SRWLOCK cacheLock=SRWLOCK_INIT;
-static Button cached{};
+static ButtonCache cached{};
+static HANDLE scanWake;
+static ULONGLONG lastWake;
 static bool barHeld;
 static bool IsBar(HWND h) {
     wchar_t cls[64]{};
@@ -303,56 +330,148 @@ static int AppId(const wchar_t* text, bool label=false) {
             if (!_wcsnicmp(p,row.key,n) && !Letter(p[n])) return row.id;
         }
     }
+    if (label) {
+        for (auto& row : aliases) {
+            size_t len=wcslen(text), n=wcslen(row.key);
+            if (len>n+3 && !_wcsicmp(text+len-n,row.key) &&
+                !wcsncmp(text+len-n-3,L" - ",3)) return row.id;
+        }
+    }
     return 0;
 }
 // UIA calls run outside the low-level mouse callback.
+static bool ReadButton(IUIAutomationElement* e, bool fromCache, Button* b) {
+    BSTR id=nullptr,name=nullptr;
+    if (fromCache) {
+        e->get_CachedAutomationId(&id);
+        e->get_CachedName(&name);
+    } else {
+        e->get_CurrentAutomationId(&id);
+        e->get_CurrentName(&name);
+    }
+    b->app=AppId(id);
+    if (!b->app) b->app=AppId(name,true);
+    SysFreeString(id);
+    SysFreeString(name);
+    HRESULT hr=fromCache ? e->get_CachedBoundingRectangle(&b->rect) :
+                            e->get_CurrentBoundingRectangle(&b->rect);
+    return SUCCEEDED(hr) && b->rect.right>b->rect.left && b->rect.bottom>b->rect.top;
+}
+static void Snapshot(IUIAutomation* ui, IUIAutomationCondition* condition,
+                     IUIAutomationCacheRequest* request, ButtonCache* result) {
+    IUIAutomationElement* root=nullptr;
+    IUIAutomationElementArray* list=nullptr;
+    if (condition && request && SUCCEEDED(ui->ElementFromHandle(result->bar,&root)) && root &&
+        SUCCEEDED(root->FindAllBuildCache(TreeScope_Descendants,condition,request,&list)) && list) {
+        int length=0;
+        if (SUCCEEDED(list->get_Length(&length))) {
+            for (int i=0;i<length && result->count<128;++i) {
+                IUIAutomationElement* e=nullptr;
+                if (SUCCEEDED(list->GetElement(i,&e)) && e) {
+                    Button b{};
+                    if (ReadButton(e,true,&b)) result->buttons[result->count++]=b;
+                    e->Release();
+                }
+            }
+        }
+    }
+    if (list) list->Release();
+    if (root) root->Release();
+}
+static bool HoverButton(IUIAutomation* ui,IUIAutomationTreeWalker* walker,POINT p,Button* b) {
+    IUIAutomationElement* e=nullptr;
+    ui->ElementFromPoint(p,&e);
+    bool found=false;
+    for (int i=0;e && i<10;++i) {
+        BSTR cls=nullptr;
+        e->get_CurrentClassName(&cls);
+        bool button=cls && wcsstr(cls,L"TaskListButton");
+        SysFreeString(cls);
+        if (button) { found=ReadButton(e,false,b) && PtInRect(&b->rect,p); break; }
+        IUIAutomationElement* parent=nullptr;
+        walker->GetParentElement(e,&parent);
+        e->Release();
+        e=parent;
+    }
+    if (e) e->Release();
+    return found;
+}
 static DWORD WINAPI Scan(void*) {
     if (FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED))) return 0;
     auto dpi=SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     IUIAutomation* ui=nullptr;
     IUIAutomationTreeWalker* walker=nullptr;
+    IUIAutomationCondition* condition=nullptr;
+    IUIAutomationCacheRequest* request=nullptr;
     if (SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation),nullptr,CLSCTX_INPROC_SERVER,
-             __uuidof(IUIAutomation),(void**)&ui))) ui->get_RawViewWalker(&walker);
+             __uuidof(IUIAutomation),(void**)&ui)) && ui) {
+        ui->get_RawViewWalker(&walker);
+        VARIANT cls{};
+        cls.vt=VT_BSTR;
+        cls.bstrVal=SysAllocString(L"Taskbar.TaskListButtonAutomationPeer");
+        if (cls.bstrVal) ui->CreatePropertyCondition(UIA_ClassNamePropertyId,cls,&condition);
+        VariantClear(&cls);
+        if (SUCCEEDED(ui->CreateCacheRequest(&request)) && request) {
+            if (FAILED(request->AddProperty(UIA_AutomationIdPropertyId)) ||
+                FAILED(request->AddProperty(UIA_NamePropertyId)) ||
+                FAILED(request->AddProperty(UIA_BoundingRectanglePropertyId))) {
+                request->Release(); request=nullptr;
+            }
+        }
+    }
     if (!walker) Wh_Log(L"Taskbar UIA unavailable");
-    while (walker && WaitForSingleObject(stopSignal,35)==WAIT_TIMEOUT) {
-        POINT p;
+    HANDLE events[]={stopSignal,scanWake};
+    DWORD delay=0;
+    ButtonCache previous{};
+    POINT lastPoint{};
+    while (walker) {
+        DWORD wait=WaitForMultipleObjects(scanWake ? 2 : 1,events,FALSE,delay);
+        if (wait==WAIT_OBJECT_0 || wait==WAIT_FAILED) break;
+        delay=250;
+        POINT p{};
         if (!GetCursorPos(&p)) continue;
         HWND bar=GetAncestor(WindowFromPoint(p),GA_ROOT);
-        if (!IsBar(bar)) continue;
-        if (cached.bar==bar && PtInRect(&cached.rect,p) &&
-            GetTickCount64()-cached.time<200) continue;
-        Button b{};
-        IUIAutomationElement* e=nullptr;
-        ui->ElementFromPoint(p,&e);
-        for (int i=0;e && i<6;++i) {
-            BSTR cls=nullptr;
-            e->get_CurrentClassName(&cls);
-            bool button=cls && wcsstr(cls,L"TaskListButton");
-            SysFreeString(cls);
-            if (button) {
-                BSTR id=nullptr,name=nullptr;
-                e->get_CurrentAutomationId(&id);
-                e->get_CurrentName(&name);
-                b.app=AppId(id);
-                if (!b.app) b.app=AppId(name,true);
-                SysFreeString(id);
-                SysFreeString(name);
-                if (SUCCEEDED(e->get_CurrentBoundingRectangle(&b.rect))) {
-                    b.bar=bar;
-                    b.time=GetTickCount64();
-                }
-                break;
+        if (!IsBar(bar)) {
+            if (previous.bar) {
+                AcquireSRWLockExclusive(&cacheLock);
+                cached={};
+                ReleaseSRWLockExclusive(&cacheLock);
+                previous={};
             }
-            IUIAutomationElement* parent=nullptr;
-            walker->GetParentElement(e,&parent);
-            e->Release();
-            e=parent;
+            continue;
         }
-        if (e) e->Release();
+        RECT bounds{};
+        if (!GetWindowRect(bar,&bounds)) continue;
+        auto now=GetTickCount64();
+        bool sameBar=previous.bar==bar && EqualRect(&previous.bounds,&bounds);
+        if (sameBar && now-previous.time<250 &&
+            (previous.Lookup(bar,bounds,p,now) || (p.x==lastPoint.x && p.y==lastPoint.y))) continue;
+        ButtonCache next{};
+        next.bar=bar;
+        next.bounds=bounds;
+        next.time=now; // age from the start of the query, not its completion
+        // Publish the hovered button first; collecting a full snapshot can take longer.
+        Button hovered{};
+        if (HoverButton(ui,walker,p,&hovered)) next.buttons[next.count++]=hovered;
         AcquireSRWLockExclusive(&cacheLock);
-        cached=b;
+        cached=next;
         ReleaseSRWLockExclusive(&cacheLock);
+        if (WaitForSingleObject(stopSignal,0)==WAIT_OBJECT_0) break;
+        Snapshot(ui,condition,request,&next);
+        // If UIA couldn't identify the actual hit, don't trust a snapshot at that point.
+        if (!next.count || !next.Lookup(bar,bounds,p,GetTickCount64()) || !hovered.app) {
+            for (unsigned i=0;i<next.count;++i)
+                if (PtInRect(&next.buttons[i].rect,p)) next.buttons[i].app=0;
+        }
+        AcquireSRWLockExclusive(&cacheLock);
+        cached=next;
+        ReleaseSRWLockExclusive(&cacheLock);
+        Trace(L"BAR scan count=%u hoverApp=%d elapsed=%llu ms",next.count,hovered.app,GetTickCount64()-now);
+        previous=next;
+        lastPoint=p;
     }
+    if (request) request->Release();
+    if (condition) condition->Release();
     if (walker) walker->Release();
     if (ui) ui->Release();
     if (dpi) SetThreadDpiAwarenessContext(dpi);
@@ -372,26 +491,28 @@ static BOOL CALLBACK FindApp(HWND h, LPARAM data) {
     m->target=h;
     return FALSE;
 }
-static HWND BarTarget(HWND bar, POINT pt) {
+static HWND BarTarget(HWND bar, POINT pt, bool diagnostic=false) {
+    RECT bounds{};
+    if (!GetWindowRect(bar,&bounds)) return nullptr;
     AcquireSRWLockShared(&cacheLock);
-    Button b=cached;
+    int id=cached.Lookup(bar,bounds,pt,GetTickCount64());
     ReleaseSRWLockShared(&cacheLock);
-    if (b.bar!=bar || !b.app || !PtInRect(&b.rect,pt) || GetTickCount64()-b.time>400)
+    if (!id) {
+        if (diagnostic) Trace(L"BAR pass: missing, ambiguous or expired button cache");
         return nullptr;
-    Match m{b.app,nullptr};
+    }
+    Match m{id,nullptr};
     EnumWindows(FindApp,reinterpret_cast<LPARAM>(&m));
+    if (!m.target && diagnostic) Trace(L"BAR pass: app=%d has no eligible secondary window",id);
     return m.target;
 }
 static bool BarClick(HWND bar,POINT pt,HWND fg,HWND* routedWindow) {
-    HWND target=BarTarget(bar,pt);
-    if (!target) {
-        Wh_Log(L"BAR unrecognized");
-        return false;
-    }
+    HWND target=BarTarget(bar,pt,true);
+    if (!target) return false;
     if (fg==target || !RaiseOnly(target)) return false;
     barHeld=true;
     *routedWindow=target;
-    Wh_Log(L"BAR queued window=%p fg=%p",target,fg);
+    Trace(L"BAR queued window=%p fg=%p",target,fg);
     return true;
 }
 static bool PostButton(HWND h, POINT pt, bool down) {
@@ -554,7 +675,7 @@ static bool Route(POINT pt,HWND* routedWindow) {
     held=h;
     heldPid=pid;
     *routedWindow=root;
-    Wh_Log(L"ROUTE down fg=%p root=%p hit=%p",fg,root,h);
+    Trace(L"ROUTE down fg=%p root=%p hit=%p",fg,root,h);
     return true;
 }
 static LRESULT CALLBACK Mouse(int code,WPARAM w,LPARAM l) {
@@ -567,6 +688,8 @@ static LRESULT CALLBACK Mouse(int code,WPARAM w,LPARAM l) {
     if (m->flags & LLMHF_INJECTED)
         return CallNextHookEx(nullptr,code,w,l);
     if (w==WM_MOUSEMOVE) {
+        auto tick=GetTickCount64();
+        if (scanWake && tick-lastWake>=40) { lastWake=tick; SetEvent(scanWake); }
         if (tripleClick.pending || tripleClick.completed)
             tripleClick.Move(m->pt,ClickRadius(SM_CXDOUBLECLK),ClickRadius(SM_CYDOUBLECLK));
         return CallNextHookEx(nullptr,code,w,l);
@@ -613,13 +736,13 @@ static LRESULT CALLBACK Mouse(int code,WPARAM w,LPARAM l) {
         if (barHeld) {
             barHeld=false;
             tripleClick.Released(m->pt,now,gap,rx,ry);
-            Wh_Log(L"BAR up fg=%p",GetForegroundWindow());
+            Trace(L"BAR up fg=%p",GetForegroundWindow());
             return 1;
         }
         if (held) {
             if (ReleaseHeld(m->pt)) tripleClick.Released(m->pt,now,gap,rx,ry);
             else tripleClick.Clear();
-            Wh_Log(L"ROUTE up fg=%p",GetForegroundWindow());
+            Trace(L"ROUTE up fg=%p",GetForegroundWindow());
             return 1;
         }
         tripleClick.Clear();
@@ -641,7 +764,9 @@ static DWORD WINAPI Control(void*) {
     clickEvent=CreateEventW(nullptr,TRUE,FALSE,clickName);
     bool f13=mouse && clickEvent && RegisterHotKey(nullptr,13,MOD_NOREPEAT,VK_F13);
     if (!f13) Wh_Log(L"F13 unavailable");
+    scanWake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     HANDLE scanner=CreateThread(nullptr,0,Scan,nullptr,0,nullptr);
+    if (!scanner) Wh_Log(L"Taskbar scanner failed %lu",GetLastError());
     while (MsgWaitForMultipleObjects(1, &stopSignal, FALSE, INFINITE,
                                      QS_ALLINPUT) == WAIT_OBJECT_0 + 1) {
         MSG m;
@@ -675,6 +800,7 @@ static DWORD WINAPI Control(void*) {
     GetCursorPos(&p);
     ReleaseHeld(p);
     if (scanner) { WaitForSingleObject(scanner,INFINITE); CloseHandle(scanner); }
+    if (scanWake) { CloseHandle(scanWake); scanWake=nullptr; }
     if (hotkey) UnregisterHotKey(nullptr, 1);
     if (dpi) SetThreadDpiAwarenessContext(dpi);
     ReleaseMutex(singleton);
@@ -689,7 +815,7 @@ static const wchar_t* PassReason(HWND root, LPARAM info) {
     if (HIWORD(info) != WM_LBUTTONDOWN && HIWORD(info) != WM_LBUTTONDBLCLK)
         return L"other mouse button";
     if (LOWORD(info) != HTCLIENT) return L"non-client area";
-    if (CapsHeld()) return L"Caps Lock";
+    if (CapsHeld()) return L"explicit one-click / Caps Lock bypass";
     if (WaitForSingleObject(paused,0) != WAIT_TIMEOUT) return L"paused";
     if (!root) return L"missing target root";
     // Decide by destination alone. The foreground can be transiently NULL.
@@ -730,7 +856,7 @@ static LRESULT CALLBACK BeforeActivation(int code, WPARAM w, LPARAM l) {
         GetTickCount64() < untilTick) {
         HWND h = reinterpret_cast<HWND>(w);
         if (Block(h)) {
-            Wh_Log(L"CBT VETO %s hwnd=%p", code == HCBT_ACTIVATE ?
+            Trace(L"CBT VETO %s hwnd=%p", code == HCBT_ACTIVATE ?
                    L"ACTIVATE" : L"SETFOCUS", h);
             return 1;
         }
@@ -752,7 +878,7 @@ static void EnsureGuard() {
         }
     }
     ReleaseSRWLockExclusive(&guardLock);
-    if (guarded) Wh_Log(L"CBT ready thread=%lu", GetCurrentThreadId());
+    if (guarded) Trace(L"CBT ready thread=%lu", GetCurrentThreadId());
     else Wh_Log(L"CBT failed error=%lu",error);
 }
 
@@ -768,17 +894,17 @@ static decltype(&SetActiveWindow) activeFn;
 static decltype(&SetForegroundWindow) frontFn;
 static HWND WINAPI FocusHook(HWND h) {
     if (!Block(h)) return focusFn(h);
-    Wh_Log(L"Blocked SetFocus");
+    Trace(L"Blocked SetFocus");
     return nullptr;
 }
 static HWND WINAPI ActiveHook(HWND h) {
     if (!Block(h)) return activeFn(h);
-    Wh_Log(L"Blocked SetActiveWindow");
+    Trace(L"Blocked SetActiveWindow");
     return nullptr;
 }
 static BOOL WINAPI FrontHook(HWND h) {
     if (!Block(h)) return frontFn(h);
-    Wh_Log(L"Blocked SetForegroundWindow");
+    Trace(L"Blocked SetForegroundWindow");
     return FALSE;
 }
 static void ShowInPlace(HWND h) {
@@ -811,7 +937,7 @@ static void ShowInPlace(HWND h) {
             }
         }
     }
-    Wh_Log(L"RAISE hwnd=%p err=%lu minimized=%d->%d cover=%p->%p fg=%p->%p",
+    Trace(L"RAISE hwnd=%p err=%lu minimized=%d->%d cover=%p->%p fg=%p->%p",
         h,err,(int)wasMin,(int)IsIconic(h),above,Cover(h),fg,GetForegroundWindow());
 }
 static LRESULT CALLBACK Filter(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR) {
@@ -823,19 +949,19 @@ static LRESULT CALLBACK Filter(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR) 
         protectedRoot = nullptr;
         HWND root = GetAncestor(h,GA_ROOT);
         HWND fg = GetForegroundWindow();
-        Wh_Log(L"MOUSE root=%p foreground=%p state=%s", root, fg,
+        Trace(L"MOUSE root=%p foreground=%p state=%s", root, fg,
                !fg ? L"none" : fg == root ? L"target" : L"other");
         auto reason = PassReason(root,l);
         if (!reason) {
             EnsureGuard();
             protectedRoot = root;
             untilTick = GetTickCount64() + 350;
-            Wh_Log(L"KEEP root=%p hit=%p",root,h);
+            Trace(L"KEEP root=%p hit=%p",root,h);
             return MA_NOACTIVATE;
         }
-        Wh_Log(L"PASS %s",reason);
+        Trace(L"PASS %s",reason);
     } else if (msg == WM_ACTIVATE && LOWORD(w) != WA_INACTIVE) {
-        Wh_Log(L"ACTIVATED %p type=%u foreground=%p",h,(unsigned)LOWORD(w),GetForegroundWindow());
+        Trace(L"ACTIVATED %p type=%u foreground=%p",h,(unsigned)LOWORD(w),GetForegroundWindow());
         protectedRoot = nullptr;
     } else if (msg == WM_LBUTTONDOWN) {
         HWND root=GetAncestor(h,GA_ROOT);
@@ -845,7 +971,7 @@ static LRESULT CALLBACK Filter(HWND h, UINT msg, WPARAM w, LPARAM l, DWORD_PTR) 
             protectedRoot=root;
             untilTick=GetTickCount64()+350;
         }
-        Wh_Log(L"CLICK %p foreground=%p",h,GetForegroundWindow());
+        Trace(L"CLICK %p foreground=%p",h,GetForegroundWindow());
     }
     return DefSubclassProc(h,msg,w,l);
 }
@@ -860,8 +986,9 @@ static BOOL CALLBACK Visit(HWND h, LPARAM add) {
     } else {
         bool ok = WindhawkUtils::SetWindowSubclassFromAnyThread(h, Filter, 0);
         if (ok && GetAncestor(h,GA_ROOT)==h) SetPropW(h,tag,(HANDLE)app);
-        if (!ok || !(GetWindowLongPtrW(h,GWL_STYLE) & WS_CHILD))
-            Wh_Log(L"Window %p attached=%d",h,(int)ok);
+        if (!ok) Wh_Log(L"Window %p attach failed",h);
+        else if (!(GetWindowLongPtrW(h,GWL_STYLE) & WS_CHILD))
+            Trace(L"Window %p attached",h);
     }
     return TRUE;
 }
@@ -896,7 +1023,8 @@ BOOL Wh_ModInit() {
     if (!n || n >= MAX_PATH) return FALSE;
     auto name = wcsrchr(path, L'\\');
     if (!name) return FALSE;
-    Wh_Log(L"VDD 0.9.3 loaded %s PID %lu",name+1,GetCurrentProcessId());
+    verboseLogs = Wh_GetIntSetting(L"VerboseLogs") != 0;
+    Trace(L"VDD 0.9.4 loaded %s PID %lu",name+1,GetCurrentProcessId());
     controller = !_wcsicmp(name + 1, L"explorer.exe");
     app=ProcessIdForApp(name+1);
     discord=app==2;
