@@ -2,7 +2,7 @@
 // @id              explorer-smart-tabs
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
-// @version         1.3.1
+// @version         1.3.4
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -1028,6 +1028,116 @@ static void NavigateUpOneLevel(IWebBrowser2* pBrowser, bool enableLogging) {
     NavigateBrowserTo(pBrowser, navTarget);
 }
 
+static void ForceForegroundWindow(HWND targetHwnd) {
+    if (!targetHwnd) return;
+    if (IsIconic(targetHwnd)) {
+        ShowWindow(targetHwnd, SW_RESTORE);
+    }
+
+    HWND fgHwnd = GetForegroundWindow();
+    DWORD fgThread = fgHwnd ? GetWindowThreadProcessId(fgHwnd, NULL) : 0;
+    DWORD curThread = GetCurrentThreadId();
+    DWORD targetThread = GetWindowThreadProcessId(targetHwnd, NULL);
+
+    bool attachedFg = false;
+    bool attachedTarget = false;
+    if (fgThread && fgThread != curThread) {
+        attachedFg = AttachThreadInput(curThread, fgThread, TRUE) != 0;
+    }
+    if (targetThread && targetThread != curThread && targetThread != fgThread) {
+        attachedTarget = AttachThreadInput(curThread, targetThread, TRUE) != 0;
+    }
+
+    BringWindowToTop(targetHwnd);
+    SetForegroundWindow(targetHwnd);
+    SetActiveWindow(targetHwnd);
+
+    if (GetForegroundWindow() != targetHwnd) {
+        SetWindowPos(targetHwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetWindowPos(targetHwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        SetForegroundWindow(targetHwnd);
+    }
+
+    if (attachedTarget) AttachThreadInput(curThread, targetThread, FALSE);
+    if (attachedFg) AttachThreadInput(curThread, fgThread, FALSE);
+}
+
+static void LaunchNewExplorerWindow(IShellWindows* pShellWindows, const std::wstring& navTarget,
+                                    bool focusNewWindow, const ModSettings& settings) {
+    std::unordered_set<HWND> existingWindows;
+    if (focusNewWindow && pShellWindows) {
+        long count = 0;
+        if (SUCCEEDED(pShellWindows->get_Count(&count))) {
+            for (long i = 0; i < count; i++) {
+                VARIANT idx;
+                VariantInit(&idx);
+                idx.vt = VT_I4;
+                idx.lVal = i;
+                IDispatch* pDisp = NULL;
+                if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
+                    IWebBrowser2* pBrowser = NULL;
+                    if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
+                        SHANDLE_PTR hwnd = 0;
+                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
+                            existingWindows.insert(reinterpret_cast<HWND>(hwnd));
+                        }
+                        pBrowser->Release();
+                    }
+                    pDisp->Release();
+                }
+            }
+        }
+    }
+
+    if (focusNewWindow) {
+        AllowSetForegroundWindow(ASFW_ANY);
+    }
+    ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
+
+    if (!focusNewWindow || !pShellWindows) return;
+
+    const int pollStepMs = 5;
+    const int maxAttempts = 240; // max 1200 ms, returns immediately once found
+    for (int attempt = 0; attempt < maxAttempts; attempt++) {
+        Sleep(pollStepMs);
+        HWND newHwnd = NULL;
+        long count = 0;
+        if (SUCCEEDED(pShellWindows->get_Count(&count))) {
+            for (long i = 0; i < count; i++) {
+                VARIANT idx;
+                VariantInit(&idx);
+                idx.vt = VT_I4;
+                idx.lVal = i;
+                IDispatch* pDisp = NULL;
+                if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
+                    IWebBrowser2* pBrowser = NULL;
+                    if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
+                        SHANDLE_PTR hwnd = 0;
+                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
+                            HWND candidate = reinterpret_cast<HWND>(hwnd);
+                            if (existingWindows.find(candidate) == existingWindows.end()) {
+                                newHwnd = candidate;
+                                pBrowser->Release();
+                                pDisp->Release();
+                                break;
+                            }
+                        }
+                        pBrowser->Release();
+                    }
+                    pDisp->Release();
+                }
+            }
+        }
+        if (newHwnd) {
+            ForceForegroundWindow(newHwnd);
+            if (settings.enableLogging) {
+                Wh_Log(L"Focused new Explorer window HWND: %p (fg=%p)", newHwnd, GetForegroundWindow());
+            }
+            return;
+        }
+    }
+}
+
 static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation* pUia,
                                     const ModSettings& settings, HWND clickedRootHwnd,
                                     bool isDesktopClick, const std::wstring& rawTargetPath,
@@ -1036,6 +1146,8 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
     bool isVirtual = IsVirtualShellFolder(rawTargetPath);
     std::wstring navTarget = ConvertToNavigableTarget(rawTargetPath);
     std::wstring normalizedTarget = NormalizePath(rawTargetPath);
+    bool openInBackground = isMiddleClick && settings.middleClickOpenInBackground;
+    bool focusNewWindow = settings.focusWindow && !openInBackground;
 
     if (!IsFolderOrVirtualShellFolder(rawTargetPath)) {
         if (!isMiddleClick) {
@@ -1051,7 +1163,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"Shift held; opening in new window: %s", rawTargetPath.c_str());
         }
-        ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
+        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
         return;
     }
 
@@ -1059,7 +1171,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"Skipping virtual folder due to settings: %s", rawTargetPath.c_str());
         }
-        ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
+        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
         return;
     }
 
@@ -1067,7 +1179,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"Opening excluded path in new window: %s", rawTargetPath.c_str());
         }
-        ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
+        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
         return;
     }
 
@@ -1076,7 +1188,7 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         if (settings.enableLogging) {
             Wh_Log(L"No existing Explorer window found; opening new window.");
         }
-        ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
+        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
         return;
     }
 
@@ -1084,13 +1196,12 @@ static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation*
         Wh_Log(L"Target Explorer HWND: %p (mode=%s, middle=%d)", mainHwnd, settings.targetWindow.c_str(), isMiddleClick ? 1 : 0);
     }
 
-    bool openInBackground = isMiddleClick && settings.middleClickOpenInBackground;
     bool deduplicate = isMiddleClick ? settings.middleClickDeduplicate : settings.deduplicateTabs;
 
     if (settings.focusWindow && !openInBackground) {
         ShowWindow(mainHwnd, SW_RESTORE);
         SetForegroundWindow(mainHwnd);
-        Sleep(40);
+        Sleep(15);
     }
 
     if (deduplicate && SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath)) {
@@ -1284,7 +1395,7 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, bool isDe
     }
 
     CoUninitialize();
-    Sleep(150);
+    Sleep(80);
     g_isHandling.store(false);
 }
 
@@ -1322,7 +1433,7 @@ static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT cli
     }
 
     CoUninitialize();
-    Sleep(150);
+    Sleep(80);
     g_isHandling.store(false);
 }
 
