@@ -142,7 +142,7 @@ taskbar. Here, they are for looks only.
 - Windows 11 only. Windows 10 can still show this directory as a toolbar.
 - Only the primary taskbar is supported.
 - The Rename dialog and Edit bar are in English, or in French on a French
-  Windows (Modifier la barre Quick Launch).
+  Windows (Modifier la barre de lancement rapide).
 - Large icons need buttons 40 pixels high, which a lowered taskbar may not
   give.
 - The bar is shown only whole, between Start and the notification area. When
@@ -549,6 +549,7 @@ struct BarOptions {
     bool titleItalic = false;
     bool textItalic = false;
     std::wstring name;  // of the bar, for its title and Edit bar
+    bool titleText = false;  // name from Title › Text
     bool editMenu = false;
     std::wstring editCommand;  // empty for File Explorer
     GripperStyle gripperStyle = GripperStyle::None;
@@ -661,7 +662,8 @@ static BarOptions LoadBarOptions() {
 
     // Title › Text, or the name File Explorer gives the directory.
     options.name = LoadStringSetting(L"Title.Text");
-    if (options.name.empty()) {
+    options.titleText = !options.name.empty();
+    if (!options.titleText) {
         auto path = GetQuickLaunchPath();
         options.name = DisplayName(path, PathFindFileNameW(path.c_str()));
     } else {
@@ -788,6 +790,8 @@ struct Texts {
     LANGID language;
     PCWSTR editBefore;  // Edit bar: the text before the name of the bar
     PCWSTR editAfter;   // and after it
+    PCWSTR editQuickLaunch;  // Edit bar without Title › Text, or null to use
+                             // the name of the directory
     PCWSTR rename;      // the title of the Rename dialog
     PCWSTR newName;     // its label
     WORD newNameWidth;  // in dialog units
@@ -797,9 +801,10 @@ struct Texts {
 // English for the languages missing here.
 static Texts const& LocalTexts() {
     static constexpr Texts kTexts[] = {
-        {LANG_ENGLISH, L"Edit ", L" bar", L"Rename", L"&New name:", 44,
-         L"Cancel"},
-        {LANG_FRENCH, L"Modifier la barre ", L"", L"Renommer",
+        {LANG_ENGLISH, L"Edit ", L" bar", nullptr, L"Rename", L"&New name:",
+         44, L"Cancel"},
+        {LANG_FRENCH, L"Modifier la barre ", L"",
+         L"Modifier la barre de &lancement rapide", L"Renommer",
          L"&Nouveau nom :", 52, L"Annuler"},
     };
     LANGID language = PRIMARYLANGID(GetUserDefaultUILanguage());
@@ -1016,9 +1021,11 @@ struct EditEntry {
 using EditCommand = std::optional<EditEntry>;
 
 // Edit <name> bar in the language of Windows, its name accessed with its first
-// letter.
-static std::wstring EditText(std::wstring const& name) {
+// letter. Without Title › Text, the language may name the Quick Launch bar.
+static std::wstring EditText(std::wstring const& name, bool titleText) {
     Texts const& texts = LocalTexts();
+    if (!titleText && texts.editQuickLaunch)
+        return texts.editQuickLaunch;
     std::wstring text = texts.editBefore + std::wstring(L"&");
     for (wchar_t c : name)
         text += c == L'&' ? L"&&" : std::wstring(1, c);
@@ -2391,7 +2398,8 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
             args.Handled(true);
         });
     if (options.editMenu)
-        bar.edit = EditEntry{EditText(options.name), options.editCommand};
+        bar.edit = EditEntry{EditText(options.name, options.titleText),
+                             options.editCommand};
 
     for (auto const& item : items) {
         auto button =
