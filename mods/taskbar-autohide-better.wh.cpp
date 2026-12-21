@@ -287,6 +287,7 @@ BOOL Wh_ModInit() {
             return FALSE;
     }
 
+    // explorer.exe, taskbar.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {{
           L"protected: virtual __int64 __cdecl CTaskBand::v_WndProc("
