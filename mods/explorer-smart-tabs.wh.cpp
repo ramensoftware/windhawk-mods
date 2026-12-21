@@ -2,7 +2,7 @@
 // @id              explorer-smart-tabs
 // @name            Explorer Smart Tabs
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
-// @version         1.0.0
+// @version         1.0.2
 // @author          AFuatK
 // @github          https://github.com/AFuatK
 // @include         explorer.exe
@@ -29,6 +29,7 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
 #include <shlobj.h>
 #include <exdisp.h>
 #include <shlwapi.h>
+#include <servprov.h>
 #include <uiautomation.h>
 #include <string>
 #include <unordered_set>
@@ -188,6 +189,35 @@ static std::wstring GetSelfPathFromWebBrowser(IWebBrowser2* pBrowser) {
     }
     pFolder2->Release();
     return result;
+}
+
+static HWND GetUniqueTabKey(IWebBrowser2* pBrowser, HWND mainHwnd) {
+    if (!pBrowser) return NULL;
+    IServiceProvider* pSp = NULL;
+    if (FAILED(pBrowser->QueryInterface(IID_IServiceProvider, (void**)&pSp)) || !pSp) {
+        return NULL;
+    }
+
+    HWND key = NULL;
+    IShellBrowser* pSb = NULL;
+    if (SUCCEEDED(pSp->QueryService(SID_STopLevelBrowser, IID_IShellBrowser, (void**)&pSb)) && pSb) {
+        HWND tabHwnd = NULL;
+        if (SUCCEEDED(pSb->GetWindow(&tabHwnd)) && tabHwnd && tabHwnd != mainHwnd) {
+            key = tabHwnd;
+        } else {
+            IShellView* pView = NULL;
+            if (SUCCEEDED(pSb->QueryActiveShellView(&pView)) && pView) {
+                HWND viewHwnd = NULL;
+                if (SUCCEEDED(pView->GetWindow(&viewHwnd)) && viewHwnd) {
+                    key = viewHwnd;
+                }
+                pView->Release();
+            }
+        }
+        pSb->Release();
+    }
+    pSp->Release();
+    return key;
 }
 
 static std::wstring GetSelectedPathForSource(IShellWindows* pShellWindows, HWND clickedRootHwnd, bool isDesktopClick) {
@@ -507,7 +537,7 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
 
                     std::wstring normalizedTarget = NormalizePath(rawTargetPath);
                     if (!SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath)) {
-                        std::unordered_set<IUnknown*> existingDocs;
+                        std::unordered_set<HWND> existingTabKeys;
                         int beforeCount = 0;
 
                         long count = 0;
@@ -524,14 +554,9 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                                         SHANDLE_PTR hwnd = 0;
                                         if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == mainHwnd) {
                                             beforeCount++;
-                                            IDispatch* pDoc = NULL;
-                                            if (SUCCEEDED(pBrowser->get_Document(&pDoc)) && pDoc) {
-                                                IUnknown* pUnk = NULL;
-                                                if (SUCCEEDED(pDoc->QueryInterface(IID_IUnknown, (void**)&pUnk)) && pUnk) {
-                                                    existingDocs.insert(pUnk);
-                                                    pUnk->Release();
-                                                }
-                                                pDoc->Release();
+                                            HWND tabKey = GetUniqueTabKey(pBrowser, mainHwnd);
+                                            if (tabKey) {
+                                                existingTabKeys.insert(tabKey);
                                             }
                                         }
                                         pBrowser->Release();
@@ -545,10 +570,10 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                             ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
                         } else {
                             IWebBrowser2* pNewTab = NULL;
-                            for (int attempt = 0; attempt < 40 && !pNewTab; attempt++) {
-                                Sleep(25);
+                            for (int attempt = 0; attempt < 150 && !pNewTab; attempt++) {
+                                Sleep(10);
                                 int currentCount = 0;
-                                IWebBrowser2* pFallback = NULL;
+                                IWebBrowser2* pLastCandidate = NULL;
 
                                 if (SUCCEEDED(pShellWindows->get_Count(&count))) {
                                     for (long i = 0; i < count; i++) {
@@ -563,22 +588,15 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                                                 SHANDLE_PTR hwnd = 0;
                                                 if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == mainHwnd) {
                                                     currentCount++;
-                                                    if (pFallback) pFallback->Release();
-                                                    pFallback = pBrowser;
-                                                    pFallback->AddRef();
-
-                                                    IDispatch* pDoc = NULL;
-                                                    if (SUCCEEDED(pBrowser->get_Document(&pDoc)) && pDoc) {
-                                                        IUnknown* pUnk = NULL;
-                                                        if (SUCCEEDED(pDoc->QueryInterface(IID_IUnknown, (void**)&pUnk)) && pUnk) {
-                                                            if (existingDocs.find(pUnk) == existingDocs.end()) {
-                                                                if (pNewTab) pNewTab->Release();
-                                                                pNewTab = pBrowser;
-                                                                pNewTab->AddRef();
-                                                            }
-                                                            pUnk->Release();
-                                                        }
-                                                        pDoc->Release();
+                                                    HWND tabKey = GetUniqueTabKey(pBrowser, mainHwnd);
+                                                    if (tabKey && existingTabKeys.find(tabKey) == existingTabKeys.end()) {
+                                                        if (pNewTab) pNewTab->Release();
+                                                        pNewTab = pBrowser;
+                                                        pNewTab->AddRef();
+                                                    } else if (!tabKey && currentCount > beforeCount) {
+                                                        if (pLastCandidate) pLastCandidate->Release();
+                                                        pLastCandidate = pBrowser;
+                                                        pLastCandidate->AddRef();
                                                     }
                                                 }
                                                 pBrowser->Release();
@@ -588,14 +606,21 @@ static void ProcessDoubleClick(HWND clickedRootHwnd, bool isDesktopClick) {
                                     }
                                 }
 
-                                if (!pNewTab && currentCount > beforeCount && pFallback) {
-                                    pNewTab = pFallback;
-                                    pFallback = NULL;
+                                if (!pNewTab && currentCount > beforeCount && pLastCandidate) {
+                                    pNewTab = pLastCandidate;
+                                    pLastCandidate = NULL;
                                 }
-                                if (pFallback) pFallback->Release();
+                                if (pLastCandidate) pLastCandidate->Release();
                             }
 
                             if (pNewTab) {
+                                for (int w = 0; w < 4; w++) {
+                                    VARIANT_BOOL busy = VARIANT_FALSE;
+                                    if (SUCCEEDED(pNewTab->get_Busy(&busy)) && busy == VARIANT_FALSE) {
+                                        break;
+                                    }
+                                    Sleep(10);
+                                }
                                 VARIANT vUrl, vEmpty;
                                 VariantInit(&vUrl);
                                 VariantInit(&vEmpty);
