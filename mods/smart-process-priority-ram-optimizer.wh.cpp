@@ -2,7 +2,7 @@
 // @id              smart-process-priority-ram-optimizer
 // @name            Smart Process Priority & RAM Optimizer
 // @description     Boosts foreground responsiveness, shields audio, network, and AI workloads, throttles runaway background CPU, and safely reclaims idle memory.
-// @version         1.1.2
+// @version         1.1.3
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @include         windhawk.exe
@@ -46,6 +46,7 @@ Dynamically manages process priorities and memory allocation to keep foreground 
 - Gradually trims unused working set memory from idle applications via Windows memory APIs.
 - Automatically suspends trimming on battery power and during post-sleep transitions.
 - Includes a configurable hotkey (`Ctrl+Alt+F11`) with audio confirmation for manual memory cleanup.
+- **Hotkey conflict**: If another action is already assigned to `Ctrl+Alt+F11`, you must change that assignment or the emergency cleanup hotkey will not work.
 
 ### 6. Dynamic Performance Power Scheme
 - Automatically engages High Performance, Ultimate Performance, or a custom power plan GUID during demanding workloads on AC power.
@@ -246,6 +247,7 @@ If you find this mod useful, you can support its development and maintenance:
 #include <cmath>
 #include <cstdint>
 #include <deque>
+#include <list>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -265,6 +267,31 @@ typedef NTSTATUS(NTAPI* pfnNtQueryInformationProcess)(
 typedef NTSTATUS(NTAPI* pfnNtSetInformationProcess)(
     HANDLE ProcessHandle, INT ProcessInformationClass, PVOID ProcessInformation,
     ULONG ProcessInformationLength);
+
+typedef NTSTATUS(NTAPI* pfnNtQuerySystemInformation)(
+    INT SystemInformationClass, PVOID SystemInformation,
+    ULONG SystemInformationLength, PULONG ReturnLength);
+
+struct SpproUnicodeString {
+    USHORT Length;
+    USHORT MaximumLength;
+    PWSTR Buffer;
+};
+
+struct SpproSystemProcessInfo {
+    ULONG NextEntryOffset;
+    ULONG NumberOfThreads;
+    LARGE_INTEGER Reserved1[3];
+    LARGE_INTEGER CreateTime;
+    LARGE_INTEGER UserTime;
+    LARGE_INTEGER KernelTime;
+    SpproUnicodeString ImageName;
+    LONG BasePriority;
+    HANDLE UniqueProcessId;
+};
+
+static constexpr INT kSystemProcessInformationClass = 5;
+static constexpr NTSTATUS kStatusInfoLengthMismatch = static_cast<NTSTATUS>(0xC0000004L);
 
 typedef HRESULT(WINAPI* pfnSHQueryUserNotificationState)(
     QUERY_USER_NOTIFICATION_STATE* pquns);
@@ -313,8 +340,9 @@ static pfnSetProcessDefaultCpuSets g_pfnSetProcessDefaultCpuSets = nullptr;
 
 static constexpr UINT_PTR kPanicHotkeyId = 0xA1CE;
 
-// Hysteresis cooldown and memory growth thresholds between cleanup passes
-static constexpr int kTriggerCooldownSec = 180;
+// Minimal anti-spin interval between cleanup passes (per-process cooldowns and
+// page-fault backoff provide real anti-thrashing without blocking new idle hogs)
+static constexpr int kTriggerCooldownSec = 10;
 static constexpr DWORDLONG kMinRamGrowthForReevaluationBytes =
     500ULL * 1024ULL * 1024ULL;
 static constexpr int kLogTopAppsCount = 5;
@@ -593,6 +621,7 @@ static std::unordered_map<DWORD, SoftTrimmedMemoryInfo> g_softTrimmedProcesses;
 
 struct BoostedProcessEntry {
     DWORD pid = 0;
+    uint64_t creationTime = 0;
     std::wstring procName;
     HANDLE hProcess = nullptr;
     DWORD originalPriority = NORMAL_PRIORITY_CLASS;
@@ -601,8 +630,257 @@ struct BoostedProcessEntry {
     ULONG originalMemoryPriority = 5; // MEMORY_PRIORITY_NORMAL
     bool cpuSetsApplied = false;
 };
+
+struct FamilyIdentity {
+    DWORD rootPid = 0;
+    uint64_t creationTime = 0;
+    std::wstring rootName;
+    std::wstring fullImagePath;
+
+    bool IsValid() const {
+        return rootPid != 0 && creationTime != 0;
+    }
+
+    bool SameRoot(const FamilyIdentity& other) const {
+        return IsValid() && other.IsValid() && rootPid == other.rootPid &&
+               creationTime == other.creationTime;
+    }
+
+    void Clear() {
+        rootPid = 0;
+        creationTime = 0;
+        rootName.clear();
+        fullImagePath.clear();
+    }
+};
+
 static std::atomic<DWORD> g_currentBoostedPid{0};
+static FamilyIdentity g_currentBoostedFamily;
 static std::vector<BoostedProcessEntry> g_boostedProcesses;
+
+// Event-driven Foreground Boost Anti-Oscillation Guard (Dry-Run mode in 1.1.3).
+// Tracks elevate/restore cycles per (rootPid, creationTime) with bounded LRU (64)
+// and asynchronous RegisterWaitForSingleObject eviction on root process exit.
+class ForegroundOscillationGuard {
+  public:
+    static constexpr size_t kMaxFamilies = 64;
+    static constexpr uint64_t kWindowMs = 30000;
+    static constexpr size_t kCycleThreshold = 3;
+
+    struct Key {
+        DWORD rootPid = 0;
+        uint64_t creationTime = 0;
+        bool operator==(const Key& o) const {
+            return rootPid == o.rootPid && creationTime == o.creationTime;
+        }
+    };
+
+    struct KeyHash {
+        size_t operator()(const Key& k) const {
+            return std::hash<uint64_t>{}(k.creationTime) ^
+                   (std::hash<DWORD>{}(k.rootPid) << 1);
+        }
+    };
+
+    struct Result {
+        bool oscillating = false;
+        bool newlyDetected = false;
+        bool suppressReboost = false;
+        size_t cyclesInWindow = 0;
+        uint64_t spanMs = 0;
+    };
+
+    struct WaitContext {
+        ForegroundOscillationGuard* self = nullptr;
+        Key key{};
+    };
+
+    Result RecordBoostCycle(DWORD rootPid, uint64_t creationTime, uint64_t nowMs) {
+        Result res{};
+        if (rootPid == 0 || creationTime == 0) {
+            return res;
+        }
+
+        Key key{rootPid, creationTime};
+        HANDLE waitToUnregister = nullptr;
+        HANDLE procToClose = nullptr;
+        WaitContext* ctxToDelete = nullptr;
+        bool needWaitRegistration = false;
+
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            auto it = m_map.find(key);
+            if (it == m_map.end()) {
+                if (m_lru.size() >= kMaxFamilies) {
+                    Key oldest = m_lru.back();
+                    m_lru.pop_back();
+                    auto itOld = m_map.find(oldest);
+                    if (itOld != m_map.end()) {
+                        waitToUnregister = itOld->second.hWait;
+                        procToClose = itOld->second.hRootProc;
+                        ctxToDelete = itOld->second.waitCtx;
+                        m_map.erase(itOld);
+                    }
+                }
+                m_lru.push_front(key);
+                Entry e{};
+                e.lruIt = m_lru.begin();
+                it = m_map.emplace(key, std::move(e)).first;
+                needWaitRegistration = true;
+            } else {
+                m_lru.splice(m_lru.begin(), m_lru, it->second.lruIt);
+                it->second.lruIt = m_lru.begin();
+            }
+
+            auto& ts = it->second.timestamps;
+            ts.push_back(nowMs);
+            while (!ts.empty() && nowMs >= ts.front() &&
+                   (nowMs - ts.front()) > kWindowMs) {
+                ts.pop_front();
+            }
+
+            res.cyclesInWindow = ts.size();
+            res.spanMs = (!ts.empty() && nowMs >= ts.front()) ? (nowMs - ts.front()) : 0;
+            if (ts.size() > kCycleThreshold) {
+                res.oscillating = true;
+                if (!it->second.detectedLogged) {
+                    it->second.detectedLogged = true;
+                    res.newlyDetected = true;
+                }
+                if (!m_dryRun) {
+                    it->second.guardActive = true;
+                }
+            }
+            res.suppressReboost = (!m_dryRun && it->second.guardActive);
+        }
+
+        // Release evicted wait handle outside mutex
+        if (waitToUnregister) {
+            UnregisterWaitEx(waitToUnregister, INVALID_HANDLE_VALUE);
+        }
+        if (procToClose) {
+            CloseHandle(procToClose);
+        }
+        delete ctxToDelete;
+
+        // Register event-driven exit notification outside mutex
+        if (needWaitRegistration) {
+            HANDLE hProc = OpenProcess(SYNCHRONIZE, FALSE, rootPid);
+            if (hProc) {
+                auto* ctx = new (std::nothrow) WaitContext{this, key};
+                HANDLE hWait = nullptr;
+                if (ctx && RegisterWaitForSingleObject(
+                               &hWait, hProc, &ForegroundOscillationGuard::OnProcessExitCallback,
+                               ctx, INFINITE, WT_EXECUTEONLYONCE)) {
+                    bool attached = false;
+                    {
+                        std::lock_guard<std::mutex> lock(m_mutex);
+                        auto it = m_map.find(key);
+                        if (it != m_map.end() && !it->second.hWait) {
+                            it->second.hRootProc = hProc;
+                            it->second.hWait = hWait;
+                            it->second.waitCtx = ctx;
+                            attached = true;
+                        }
+                    }
+                    if (!attached) {
+                        UnregisterWaitEx(hWait, INVALID_HANDLE_VALUE);
+                        CloseHandle(hProc);
+                        delete ctx;
+                    }
+                } else {
+                    CloseHandle(hProc);
+                    delete ctx;
+                }
+            }
+        }
+
+        return res;
+    }
+
+    void ResetAll() {
+        std::vector<HANDLE> waits;
+        std::vector<HANDLE> procs;
+        std::vector<WaitContext*> ctxs;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            for (auto& [k, e] : m_map) {
+                if (e.hWait) {
+                    waits.push_back(e.hWait);
+                }
+                if (e.hRootProc) {
+                    procs.push_back(e.hRootProc);
+                }
+                if (e.waitCtx) {
+                    ctxs.push_back(e.waitCtx);
+                }
+            }
+            m_map.clear();
+            m_lru.clear();
+        }
+        for (HANDLE hWait : waits) {
+            UnregisterWaitEx(hWait, INVALID_HANDLE_VALUE);
+        }
+        for (HANDLE hProc : procs) {
+            CloseHandle(hProc);
+        }
+        for (WaitContext* ctx : ctxs) {
+            delete ctx;
+        }
+    }
+
+  private:
+    struct Entry {
+        std::deque<uint64_t> timestamps;
+        bool detectedLogged = false;
+        bool guardActive = false;
+        HANDLE hRootProc = nullptr;
+        HANDLE hWait = nullptr;
+        WaitContext* waitCtx = nullptr;
+        std::list<Key>::iterator lruIt{};
+    };
+
+    static VOID CALLBACK OnProcessExitCallback(PVOID lpParameter, BOOLEAN) {
+        auto* ctx = static_cast<WaitContext*>(lpParameter);
+        if (!ctx || !ctx->self) {
+            return;
+        }
+        ctx->self->EvictExitedRoot(ctx->key);
+    }
+
+    void EvictExitedRoot(const Key& key) {
+        HANDLE hWait = nullptr;
+        HANDLE hProc = nullptr;
+        WaitContext* ctx = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            auto it = m_map.find(key);
+            if (it == m_map.end()) {
+                return;
+            }
+            hWait = it->second.hWait;
+            hProc = it->second.hRootProc;
+            ctx = it->second.waitCtx;
+            m_lru.erase(it->second.lruIt);
+            m_map.erase(it);
+        }
+        // Non-blocking unregister because we are executing inside the wait callback thread
+        if (hWait) {
+            UnregisterWaitEx(hWait, nullptr);
+        }
+        if (hProc) {
+            CloseHandle(hProc);
+        }
+        delete ctx;
+    }
+
+    bool m_dryRun = true;
+    std::mutex m_mutex;
+    std::list<Key> m_lru;
+    std::unordered_map<Key, Entry, KeyHash> m_map;
+};
+
+static ForegroundOscillationGuard g_oscillationGuard;
 
 static std::atomic<ULONGLONG> g_lastFocusChangeTick{0};
 
@@ -749,22 +1027,90 @@ static GUID g_engagedPowerPlanGuid{};
 static GUID g_lastFailedPowerPlanGuid{};
 static bool g_hasFailedPowerPlanGuid = false;
 
+static uint64_t GetProcessCreationTimeU64(HANDLE hProc);
+
+struct PowerEngagedOwner {
+    DWORD pid = 0;
+    uint64_t creationTime = 0;
+};
+
 // Async background dispatcher for non-blocking ACPI power plan switches
 static std::atomic<bool> g_desiredPerformancePlan{false};
 static std::atomic<bool> g_powerWorkerRunning{false};
 static HANDLE g_powerWakeEvent = nullptr;
-static HANDLE g_powerEngagedMutex = nullptr;
-static constexpr const wchar_t* kPowerEngagedMutexName =
-    L"Global\\windhawk-smart-process-priority-ram-optimizer-power-engaged";
 [[clang::no_destroy]] static std::optional<std::thread> g_powerWorkerThread;
+
+static bool IsPowerEngagedOwnerAlive(const PowerEngagedOwner& owner) {
+    if (owner.pid == 0 || owner.creationTime == 0) {
+        return false;
+    }
+
+    // Primary: Query kernel process table via NtQuerySystemInformation(SystemProcessInformation).
+    // Works across all user sessions (Fast User Switching) without OpenProcess or named mutexes,
+    // and matches both PID and 100ns EPROCESS.CreateTime to eliminate PID recycling and squatting.
+    HMODULE hNtdll = GetModuleHandleW(L"ntdll.dll");
+    auto pfnNtQuerySysInfo =
+        hNtdll ? reinterpret_cast<pfnNtQuerySystemInformation>(
+                     GetProcAddress(hNtdll, "NtQuerySystemInformation"))
+               : nullptr;
+    if (pfnNtQuerySysInfo) {
+        ULONG bufSize = 256 * 1024;
+        std::vector<BYTE> buffer;
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            if (bufSize > 16 * 1024 * 1024) {
+                break;
+            }
+            buffer.resize(bufSize);
+            ULONG retLen = 0;
+            NTSTATUS status = pfnNtQuerySysInfo(
+                kSystemProcessInformationClass, buffer.data(), bufSize, &retLen);
+            if (status == kStatusInfoLengthMismatch) {
+                bufSize = (retLen > bufSize) ? (retLen + 65536) : (bufSize * 2);
+                continue;
+            }
+            if (status >= 0) {
+                size_t offset = 0;
+                while (offset + sizeof(SpproSystemProcessInfo) <= buffer.size()) {
+                    const auto* spi =
+                        reinterpret_cast<const SpproSystemProcessInfo*>(buffer.data() + offset);
+                    DWORD entryPid =
+                        static_cast<DWORD>(reinterpret_cast<uintptr_t>(spi->UniqueProcessId));
+                    if (entryPid == owner.pid) {
+                        uint64_t entryCt = static_cast<uint64_t>(spi->CreateTime.QuadPart);
+                        return entryCt == owner.creationTime;
+                    }
+                    if (spi->NextEntryOffset == 0 ||
+                        spi->NextEntryOffset > buffer.size() - offset) {
+                        break;
+                    }
+                    offset += spi->NextEntryOffset;
+                }
+                return false;
+            }
+            break;
+        }
+    }
+
+    // Fallback: same-session OpenProcess + CreationTime verification
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, owner.pid);
+    if (!hProc) {
+        return false;
+    }
+    uint64_t ct = GetProcessCreationTimeU64(hProc);
+    CloseHandle(hProc);
+    return (ct != 0 && ct == owner.creationTime);
+}
 
 static void SavePowerSchemeState(const GUID& originalGuid,
                                  const GUID& engagedGuid,
                                  bool engaged,
                                  bool isOverlay = false) {
-    if (engaged && !g_powerEngagedMutex) {
-        g_powerEngagedMutex =
-            CreateMutexW(nullptr, FALSE, kPowerEngagedMutexName);
+    if (engaged) {
+        PowerEngagedOwner owner{GetCurrentProcessId(),
+                                GetProcessCreationTimeU64(GetCurrentProcess())};
+        Wh_SetBinaryValue(L"PowerEngagedOwner", &owner, sizeof(owner));
+    } else {
+        Wh_DeleteValue(L"PowerEngagedOwner");
     }
     Wh_SetBinaryValue(L"OriginalPowerScheme", &originalGuid, sizeof(GUID));
     Wh_SetBinaryValue(L"EngagedPowerScheme", &engagedGuid, sizeof(GUID));
@@ -773,10 +1119,7 @@ static void SavePowerSchemeState(const GUID& originalGuid,
 }
 
 static void ClearPowerSchemeState() {
-    if (g_powerEngagedMutex) {
-        CloseHandle(g_powerEngagedMutex);
-        g_powerEngagedMutex = nullptr;
-    }
+    Wh_DeleteValue(L"PowerEngagedOwner");
     Wh_DeleteValue(L"HighPerformanceEngaged");
     Wh_DeleteValue(L"HighPerformanceEngagedPid");
     Wh_DeleteValue(L"PowerSchemeIsOverlay");
@@ -807,9 +1150,8 @@ static void RestoreOriginalPowerScheme(bool forUninit = false) {
                 std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
                 g_isPerformancePlanEngaged.store(false);
                 newlyDeferred = !g_pendingOverlayRestoreOnAc.exchange(true);
-                if (forUninit && g_powerEngagedMutex) {
-                    CloseHandle(g_powerEngagedMutex);
-                    g_powerEngagedMutex = nullptr;
+                if (forUninit) {
+                    Wh_DeleteValue(L"PowerEngagedOwner");
                 }
             }
             if (newlyDeferred) {
@@ -1043,14 +1385,11 @@ static void CheckAndRecoverCrashedPowerScheme() {
         return;
     }
 
-    HANDLE hMutex = OpenMutexW(SYNCHRONIZE, FALSE, kPowerEngagedMutexName);
-    if (hMutex) {
-        CloseHandle(hMutex);
+    PowerEngagedOwner owner{};
+    if (Wh_GetBinaryValue(L"PowerEngagedOwner", &owner, sizeof(owner)) ==
+            sizeof(owner) &&
+        IsPowerEngagedOwnerAlive(owner)) {
         // The tool process that engaged the scheme is still actively running
-        return;
-    }
-    if (GetLastError() == ERROR_ACCESS_DENIED) {
-        // Another user session's tool process actively holds the engaged mutex
         return;
     }
 
@@ -1426,19 +1765,28 @@ static std::vector<std::wstring> ParseProcessList(const std::wstring& input) {
     return result;
 }
 
-static bool IsRunningOnBattery() {
-    SYSTEM_POWER_STATUS sps;
+static bool IsOnBatteryPower() {
+    SYSTEM_POWER_STATUS sps{};
     if (GetSystemPowerStatus(&sps)) {
-        // ACLineStatus == 0: Running on battery power
+        // ACLineStatus == 0: Running on true battery power (not plugged into AC)
+        return sps.ACLineStatus == 0;
+    }
+    return false;
+}
+
+static bool IsEnergySaverActive() {
+    SYSTEM_POWER_STATUS sps{};
+    if (GetSystemPowerStatus(&sps)) {
         // SystemStatusFlag == 1: Windows Battery Saver or Windows 11 24H2 Energy Saver active
-        return (sps.ACLineStatus == 0 || sps.SystemStatusFlag == 1);
+        return sps.SystemStatusFlag == 1;
     }
     return false;
 }
 
 static void UpdateDynamicPowerPlanState(const ModSettings& settings,
                                         bool inGamingLockdown) {
-    if (!settings.enableDynamicPowerPlan || IsRunningOnBattery()) {
+    if (!settings.enableDynamicPowerPlan || IsOnBatteryPower() ||
+        IsEnergySaverActive()) {
         if (g_isPerformancePlanEngaged.load(std::memory_order_relaxed) ||
             (g_pendingOverlayRestoreOnAc.load(std::memory_order_relaxed) &&
              IsOnAcPower())) {
@@ -2343,7 +2691,7 @@ static void ScanDeviceAudioSessions(IMMDevice* pDevice,
     }
 }
 
-static std::unordered_set<DWORD> GetActiveAudioProcessIds() {
+static std::unordered_set<DWORD> GetActiveAudioProcessIdsFallback() {
     std::unordered_set<DWORD> audioPids;
 
     bool weInitializedCom = false;
@@ -2397,6 +2745,611 @@ static std::unordered_set<DWORD> GetActiveAudioProcessIds() {
     }
 
     return audioPids;
+}
+
+static std::wstring GetProcessNameByPid(DWORD pid);
+
+// Event-driven WASAPI audio session monitor (IMMNotificationClient +
+// IAudioSessionNotification + IAudioSessionEvents). Eliminates 1500 ms endpoint
+// polling while keeping all COM calls strictly outside m_mutex.
+class WasapiAudioMonitor {
+  public:
+    bool Start() {
+        if (m_started.exchange(true, std::memory_order_acq_rel)) {
+            return true;
+        }
+
+        IMMDeviceEnumerator* pEnum = nullptr;
+        HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
+                                      CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                      reinterpret_cast<void**>(&pEnum));
+        if (FAILED(hr) || !pEnum) {
+            m_started.store(false, std::memory_order_release);
+            return false;
+        }
+
+        auto* devClient = new (std::nothrow) DeviceNotificationClient(this);
+        if (!devClient) {
+            pEnum->Release();
+            m_started.store(false, std::memory_order_release);
+            return false;
+        }
+
+        pEnum->RegisterEndpointNotificationCallback(devClient);
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_pEnumerator = pEnum;
+            m_pDeviceClient = devClient;
+        }
+
+        RescanAllEndpoints();
+        return true;
+    }
+
+    void Stop() {
+        if (!m_started.exchange(false, std::memory_order_acq_rel)) {
+            return;
+        }
+        ClearAllSubscriptions();
+
+        IMMDeviceEnumerator* pEnum = nullptr;
+        DeviceNotificationClient* devClient = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            pEnum = m_pEnumerator;
+            m_pEnumerator = nullptr;
+            devClient = m_pDeviceClient;
+            m_pDeviceClient = nullptr;
+        }
+        if (pEnum && devClient) {
+            pEnum->UnregisterEndpointNotificationCallback(devClient);
+        }
+        if (devClient) {
+            devClient->Release();
+        }
+        if (pEnum) {
+            pEnum->Release();
+        }
+    }
+
+    bool IsRunning() const {
+        return m_started.load(std::memory_order_acquire);
+    }
+
+    std::unordered_set<DWORD> GetActiveAudiblePids() {
+        if (m_needsRescan.exchange(false, std::memory_order_acq_rel)) {
+            RescanAllEndpoints();
+        }
+
+        // Snapshot active, non-muted sessions under lock, then verify peak outside lock
+        struct Candidate {
+            DWORD pid = 0;
+            IAudioMeterInformation* pMeter = nullptr;
+        };
+        std::vector<Candidate> candidates;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            candidates.reserve(m_sessions.size());
+            for (const auto& s : m_sessions) {
+                if (s.active && !s.muted && s.volume > 0.0001f && s.pid != 0) {
+                    if (s.pMeter) {
+                        s.pMeter->AddRef();
+                    }
+                    candidates.push_back({s.pid, s.pMeter});
+                }
+            }
+        }
+
+        std::unordered_set<DWORD> result;
+        for (auto& c : candidates) {
+            bool audible = true;
+            if (c.pMeter) {
+                float peak = 0.0f;
+                HRESULT hrPeak = c.pMeter->GetPeakValue(&peak);
+                if (SUCCEEDED(hrPeak) && peak <= 0.0005f) {
+                    audible = false;
+                }
+                c.pMeter->Release();
+            }
+            if (audible && !IsWallpaperEngineProcess(GetProcessNameByPid(c.pid))) {
+                result.insert(c.pid);
+            }
+        }
+        return result;
+    }
+
+  private:
+    struct TrackedSession {
+        IAudioSessionControl* pControl = nullptr;
+        IAudioMeterInformation* pMeter = nullptr;
+        IAudioSessionEvents* pEvents = nullptr;
+        DWORD pid = 0;
+        bool active = false;
+        bool muted = false;
+        float volume = 1.0f;
+    };
+
+    struct TrackedManager {
+        IAudioSessionManager2* pManager = nullptr;
+        IAudioSessionNotification* pNotification = nullptr;
+    };
+
+    class SessionEventsListener final : public IAudioSessionEvents {
+      public:
+        SessionEventsListener(WasapiAudioMonitor* owner, IAudioSessionControl* key)
+            : m_owner(owner), m_key(key) {}
+
+        ULONG STDMETHODCALLTYPE AddRef() override {
+            return static_cast<ULONG>(InterlockedIncrement(&m_ref));
+        }
+        ULONG STDMETHODCALLTYPE Release() override {
+            ULONG r = static_cast<ULONG>(InterlockedDecrement(&m_ref));
+            if (r == 0) {
+                delete this;
+            }
+            return r;
+        }
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+            if (!ppv) {
+                return E_POINTER;
+            }
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IAudioSessionEvents)) {
+                *ppv = static_cast<IAudioSessionEvents*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+
+        HRESULT STDMETHODCALLTYPE OnDisplayNameChanged(LPCWSTR, LPCGUID) override {
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnIconPathChanged(LPCWSTR, LPCGUID) override {
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnSimpleVolumeChanged(float NewVolume, BOOL NewMute,
+                                                        LPCGUID) override {
+            if (m_owner) {
+                m_owner->OnSessionVolumeChanged(m_key, NewVolume, NewMute != FALSE);
+            }
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnChannelVolumeChanged(DWORD, float[], DWORD,
+                                                         LPCGUID) override {
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnGroupingParamChanged(LPCGUID, LPCGUID) override {
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnStateChanged(AudioSessionState NewState) override {
+            if (m_owner) {
+                m_owner->OnSessionStateChanged(m_key, NewState);
+            }
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnSessionDisconnected(AudioSessionDisconnectReason) override {
+            if (m_owner) {
+                m_owner->OnSessionDisconnected(m_key);
+            }
+            return S_OK;
+        }
+
+      private:
+        LONG m_ref = 1;
+        WasapiAudioMonitor* m_owner = nullptr;
+        IAudioSessionControl* m_key = nullptr;
+    };
+
+    class SessionNotificationListener final : public IAudioSessionNotification {
+      public:
+        explicit SessionNotificationListener(WasapiAudioMonitor* owner) : m_owner(owner) {}
+
+        ULONG STDMETHODCALLTYPE AddRef() override {
+            return static_cast<ULONG>(InterlockedIncrement(&m_ref));
+        }
+        ULONG STDMETHODCALLTYPE Release() override {
+            ULONG r = static_cast<ULONG>(InterlockedDecrement(&m_ref));
+            if (r == 0) {
+                delete this;
+            }
+            return r;
+        }
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+            if (!ppv) {
+                return E_POINTER;
+            }
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IAudioSessionNotification)) {
+                *ppv = static_cast<IAudioSessionNotification*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+
+        HRESULT STDMETHODCALLTYPE OnSessionCreated(IAudioSessionControl* NewSession) override {
+            if (m_owner && NewSession) {
+                m_owner->AttachSession(NewSession);
+            }
+            return S_OK;
+        }
+
+      private:
+        LONG m_ref = 1;
+        WasapiAudioMonitor* m_owner = nullptr;
+    };
+
+    class DeviceNotificationClient final : public IMMNotificationClient {
+      public:
+        explicit DeviceNotificationClient(WasapiAudioMonitor* owner) : m_owner(owner) {}
+
+        ULONG STDMETHODCALLTYPE AddRef() override {
+            return static_cast<ULONG>(InterlockedIncrement(&m_ref));
+        }
+        ULONG STDMETHODCALLTYPE Release() override {
+            ULONG r = static_cast<ULONG>(InterlockedDecrement(&m_ref));
+            if (r == 0) {
+                delete this;
+            }
+            return r;
+        }
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
+            if (!ppv) {
+                return E_POINTER;
+            }
+            if (riid == __uuidof(IUnknown) || riid == __uuidof(IMMNotificationClient)) {
+                *ppv = static_cast<IMMNotificationClient*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            return E_NOINTERFACE;
+        }
+
+        HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override {
+            if (m_owner) {
+                m_owner->MarkNeedsRescan();
+            }
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override {
+            if (m_owner) {
+                m_owner->MarkNeedsRescan();
+            }
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override {
+            if (m_owner) {
+                m_owner->MarkNeedsRescan();
+            }
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow, ERole, LPCWSTR) override {
+            if (m_owner) {
+                m_owner->MarkNeedsRescan();
+            }
+            return S_OK;
+        }
+        HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override {
+            return S_OK;
+        }
+
+      private:
+        LONG m_ref = 1;
+        WasapiAudioMonitor* m_owner = nullptr;
+    };
+
+    void MarkNeedsRescan() {
+        m_needsRescan.store(true, std::memory_order_release);
+        if (g_wakeEvent) {
+            SetEvent(g_wakeEvent);
+        }
+    }
+
+    void AttachSession(IAudioSessionControl* pSessionControl) {
+        if (!pSessionControl || !m_started.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        DWORD pid = 0;
+        IAudioSessionControl2* pControl2 = nullptr;
+        if (SUCCEEDED(pSessionControl->QueryInterface(
+                __uuidof(IAudioSessionControl2),
+                reinterpret_cast<void**>(&pControl2))) &&
+            pControl2) {
+            pControl2->GetProcessId(&pid);
+            pControl2->Release();
+        }
+        if (pid == 0) {
+            return;
+        }
+
+        AudioSessionState state = AudioSessionStateInactive;
+        pSessionControl->GetState(&state);
+        if (state == AudioSessionStateExpired) {
+            return;
+        }
+
+        bool muted = false;
+        float volume = 1.0f;
+        ISimpleAudioVolume* pSimpleVol = nullptr;
+        if (SUCCEEDED(pSessionControl->QueryInterface(
+                __uuidof(ISimpleAudioVolume),
+                reinterpret_cast<void**>(&pSimpleVol))) &&
+            pSimpleVol) {
+            BOOL isMuted = FALSE;
+            if (SUCCEEDED(pSimpleVol->GetMute(&isMuted))) {
+                muted = (isMuted != FALSE);
+            }
+            pSimpleVol->GetMasterVolume(&volume);
+            pSimpleVol->Release();
+        }
+
+        IAudioMeterInformation* pMeter = nullptr;
+        pSessionControl->QueryInterface(IID_IAudioMeterInformation,
+                                        reinterpret_cast<void**>(&pMeter));
+
+        auto* listener = new (std::nothrow) SessionEventsListener(this, pSessionControl);
+        if (!listener) {
+            if (pMeter) {
+                pMeter->Release();
+            }
+            return;
+        }
+
+        if (FAILED(pSessionControl->RegisterAudioSessionNotification(listener))) {
+            listener->Release();
+            if (pMeter) {
+                pMeter->Release();
+            }
+            return;
+        }
+
+        pSessionControl->AddRef();
+        bool inserted = false;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            bool duplicate = false;
+            for (const auto& existing : m_sessions) {
+                if (existing.pControl == pSessionControl) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate && m_started.load(std::memory_order_acquire)) {
+                m_sessions.push_back({pSessionControl, pMeter, listener, pid,
+                                      state == AudioSessionStateActive, muted, volume});
+                inserted = true;
+            }
+        }
+
+        if (!inserted) {
+            pSessionControl->UnregisterAudioSessionNotification(listener);
+            listener->Release();
+            if (pMeter) {
+                pMeter->Release();
+            }
+            pSessionControl->Release();
+            return;
+        }
+
+        if (state == AudioSessionStateActive && !muted && volume > 0.0001f && g_wakeEvent) {
+            SetEvent(g_wakeEvent);
+        }
+    }
+
+    void OnSessionStateChanged(IAudioSessionControl* key, AudioSessionState newState) {
+        if (newState == AudioSessionStateExpired) {
+            DetachSession(key);
+            return;
+        }
+        bool wake = false;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            for (auto& s : m_sessions) {
+                if (s.pControl == key) {
+                    bool wasActive = s.active;
+                    s.active = (newState == AudioSessionStateActive);
+                    if (!wasActive && s.active && !s.muted && s.volume > 0.0001f) {
+                        wake = true;
+                    }
+                    break;
+                }
+            }
+        }
+        if (wake && g_wakeEvent) {
+            SetEvent(g_wakeEvent);
+        }
+    }
+
+    void OnSessionVolumeChanged(IAudioSessionControl* key, float newVol, bool newMute) {
+        bool wake = false;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            for (auto& s : m_sessions) {
+                if (s.pControl == key) {
+                    bool wasAudible = s.active && !s.muted && s.volume > 0.0001f;
+                    s.volume = newVol;
+                    s.muted = newMute;
+                    bool nowAudible = s.active && !s.muted && s.volume > 0.0001f;
+                    if (!wasAudible && nowAudible) {
+                        wake = true;
+                    }
+                    break;
+                }
+            }
+        }
+        if (wake && g_wakeEvent) {
+            SetEvent(g_wakeEvent);
+        }
+    }
+
+    void OnSessionDisconnected(IAudioSessionControl* key) {
+        DetachSession(key);
+    }
+
+    void DetachSession(IAudioSessionControl* key) {
+        TrackedSession removed{};
+        bool found = false;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it) {
+                if (it->pControl == key) {
+                    removed = *it;
+                    m_sessions.erase(it);
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if (found) {
+            if (removed.pControl && removed.pEvents) {
+                removed.pControl->UnregisterAudioSessionNotification(removed.pEvents);
+            }
+            if (removed.pEvents) {
+                removed.pEvents->Release();
+            }
+            if (removed.pMeter) {
+                removed.pMeter->Release();
+            }
+            if (removed.pControl) {
+                removed.pControl->Release();
+            }
+        }
+    }
+
+    void ClearAllSubscriptions() {
+        std::vector<TrackedSession> sessions;
+        std::vector<TrackedManager> managers;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            sessions.swap(m_sessions);
+            managers.swap(m_managers);
+        }
+        for (auto& s : sessions) {
+            if (s.pControl && s.pEvents) {
+                s.pControl->UnregisterAudioSessionNotification(s.pEvents);
+            }
+            if (s.pEvents) {
+                s.pEvents->Release();
+            }
+            if (s.pMeter) {
+                s.pMeter->Release();
+            }
+            if (s.pControl) {
+                s.pControl->Release();
+            }
+        }
+        for (auto& m : managers) {
+            if (m.pManager && m.pNotification) {
+                m.pManager->UnregisterSessionNotification(m.pNotification);
+            }
+            if (m.pNotification) {
+                m.pNotification->Release();
+            }
+            if (m.pManager) {
+                m.pManager->Release();
+            }
+        }
+    }
+
+    void AttachEndpoint(IMMDevice* pDevice) {
+        if (!pDevice) {
+            return;
+        }
+        IAudioSessionManager2* pMgr = nullptr;
+        if (FAILED(pDevice->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr,
+                                     reinterpret_cast<void**>(&pMgr))) ||
+            !pMgr) {
+            return;
+        }
+
+        auto* notif = new (std::nothrow) SessionNotificationListener(this);
+        if (notif && SUCCEEDED(pMgr->RegisterSessionNotification(notif))) {
+            pMgr->AddRef();
+            bool registered = false;
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                if (m_started.load(std::memory_order_acquire)) {
+                    m_managers.push_back({pMgr, notif});
+                    registered = true;
+                }
+            }
+            if (!registered) {
+                pMgr->UnregisterSessionNotification(notif);
+                notif->Release();
+                pMgr->Release();
+                pMgr->Release();
+                return;
+            }
+        } else if (notif) {
+            notif->Release();
+        }
+
+        IAudioSessionEnumerator* pEnum = nullptr;
+        if (SUCCEEDED(pMgr->GetSessionEnumerator(&pEnum)) && pEnum) {
+            int count = 0;
+            pEnum->GetCount(&count);
+            for (int i = 0; i < count; ++i) {
+                IAudioSessionControl* pCtrl = nullptr;
+                if (SUCCEEDED(pEnum->GetSession(i, &pCtrl)) && pCtrl) {
+                    AttachSession(pCtrl);
+                    pCtrl->Release();
+                }
+            }
+            pEnum->Release();
+        }
+        pMgr->Release();
+    }
+
+    void RescanAllEndpoints() {
+        ClearAllSubscriptions();
+        IMMDeviceEnumerator* pEnum = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (!m_pEnumerator || !m_started.load(std::memory_order_acquire)) {
+                return;
+            }
+            pEnum = m_pEnumerator;
+            pEnum->AddRef();
+        }
+
+        EDataFlow flows[2] = {eRender, eCapture};
+        for (EDataFlow flow : flows) {
+            IMMDeviceCollection* pCol = nullptr;
+            if (SUCCEEDED(pEnum->EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE, &pCol)) && pCol) {
+                UINT count = 0;
+                pCol->GetCount(&count);
+                for (UINT i = 0; i < count; ++i) {
+                    IMMDevice* pDev = nullptr;
+                    if (SUCCEEDED(pCol->Item(i, &pDev)) && pDev) {
+                        AttachEndpoint(pDev);
+                        pDev->Release();
+                    }
+                }
+                pCol->Release();
+            }
+        }
+        pEnum->Release();
+    }
+
+    std::atomic<bool> m_started{false};
+    std::atomic<bool> m_needsRescan{false};
+    std::mutex m_mutex;
+    IMMDeviceEnumerator* m_pEnumerator = nullptr;
+    DeviceNotificationClient* m_pDeviceClient = nullptr;
+    std::vector<TrackedManager> m_managers;
+    std::vector<TrackedSession> m_sessions;
+};
+
+static WasapiAudioMonitor g_wasapiAudioMonitor;
+
+static std::unordered_set<DWORD> GetActiveAudioProcessIds() {
+    if (g_wasapiAudioMonitor.IsRunning()) {
+        return g_wasapiAudioMonitor.GetActiveAudiblePids();
+    }
+    return GetActiveAudioProcessIdsFallback();
 }
 
 // Forward declarations for audio sanctuary & process state management
@@ -2878,6 +3831,7 @@ static void RestoreForegroundBoostLocked() {
         }
     }
     g_boostedProcesses.clear();
+    g_currentBoostedFamily.Clear();
     g_currentBoostedPid.store(0, std::memory_order_release);
 }
 
@@ -2898,6 +3852,108 @@ static bool IsShellOrLauncherProcessName(const std::wstring& name) {
             lower == L"textinputhost.exe" ||
             lower == L"windhawk.exe" ||
             lower == L"windhawk-mod.exe");
+}
+
+static bool IsGenericRuntimeHostName(const std::wstring& name) {
+    std::wstring lower = ToLower(name);
+    return (lower == L"java.exe" ||
+            lower == L"javaw.exe" ||
+            lower == L"python.exe" ||
+            lower == L"pythonw.exe" ||
+            lower == L"node.exe" ||
+            lower == L"dotnet.exe" ||
+            lower == L"rundll32.exe" ||
+            lower == L"dllhost.exe" ||
+            lower == L"msedgewebview2.exe" ||
+            lower == L"applicationframehost.exe" ||
+            lower == L"wscript.exe" ||
+            lower == L"cscript.exe" ||
+            lower == L"conhost.exe");
+}
+
+static bool QueryProcessIdentityInfo(DWORD pid, uint64_t* outCreationTime,
+                                     std::wstring* outFullPath = nullptr) {
+    if (outCreationTime) {
+        *outCreationTime = 0;
+    }
+    if (outFullPath) {
+        outFullPath->clear();
+    }
+    if (pid == 0 || pid == 4) {
+        return false;
+    }
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) {
+        return false;
+    }
+    uint64_t ct = GetProcessCreationTimeU64(hProc);
+    if (outCreationTime) {
+        *outCreationTime = ct;
+    }
+    if (outFullPath) {
+        WCHAR pathBuf[MAX_PATH]{};
+        DWORD len = ARRAYSIZE(pathBuf);
+        if (QueryFullProcessImageNameW(hProc, 0, pathBuf, &len) && len > 0) {
+            *outFullPath = ToLower(std::wstring(pathBuf, len));
+        }
+    }
+    CloseHandle(hProc);
+    return ct != 0;
+}
+
+static FamilyIdentity ResolveApplicationRoot(
+    DWORD pid,
+    const std::unordered_map<DWORD, DWORD>& parentOf,
+    const std::unordered_map<DWORD, std::wstring>& nameByPid) {
+    FamilyIdentity id{};
+    auto itStartName = nameByPid.find(pid);
+    if (itStartName == nameByPid.end()) {
+        return id;
+    }
+
+    DWORD cur = pid;
+    uint64_t curCt = 0;
+    QueryProcessIdentityInfo(cur, &curCt);
+    std::unordered_set<DWORD> visited;
+    visited.insert(cur);
+
+    for (int depth = 0; depth < 8; ++depth) {
+        auto itP = parentOf.find(cur);
+        if (itP == parentOf.end() || itP->second == 0 || itP->second == 4) {
+            break;
+        }
+        DWORD parentPid = itP->second;
+        if (!visited.insert(parentPid).second) {
+            break;
+        }
+        auto itPName = nameByPid.find(parentPid);
+        auto itCName = nameByPid.find(cur);
+        if (itPName == nameByPid.end() || itCName == nameByPid.end()) {
+            break;
+        }
+        if (IsShellOrLauncherProcessName(itPName->second)) {
+            break;
+        }
+        // Prevent crossing third-party launcher boundaries (e.g. fpilot.exe -> photos.exe)
+        if (_wcsicmp(itPName->second.c_str(), itCName->second.c_str()) != 0) {
+            break;
+        }
+        uint64_t parentCt = 0;
+        if (!QueryProcessIdentityInfo(parentPid, &parentCt) || curCt == 0 ||
+            parentCt > curCt) {
+            break;
+        }
+        cur = parentPid;
+        curCt = parentCt;
+    }
+
+    id.rootPid = cur;
+    auto itRootName = nameByPid.find(cur);
+    if (itRootName != nameByPid.end()) {
+        id.rootName = itRootName->second;
+    }
+    QueryProcessIdentityInfo(cur, &id.creationTime, &id.fullImagePath);
+    return id;
 }
 
 static double SampleCpuPercent(
@@ -2946,35 +4002,39 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
             (itRootName != nameByPid.end()) ? itRootName->second : L"";
         bool isShellOrLauncher = IsShellOrLauncherProcessName(rootName);
 
-        // Family Continuity: preserve elevated state without teardown/reboost jitter
-        // when switching between windows belonging to the same application tree or executable.
+        FamilyIdentity newFamily =
+            ResolveApplicationRoot(newForegroundPid, parentOf, nameByPid);
+        uint64_t newFgCreationTime = 0;
+        QueryProcessIdentityInfo(newForegroundPid, &newFgCreationTime);
+
+        // 3-Tier Family Continuity:
+        //   Tier 1: Direct membership in currently boosted set (verified by CreationTime)
+        //   Tier 2: Transitive Root Process Tracking (same rootPid + creationTime)
+        //   Tier 3: Detached-window fallback via normalized full executable path
+        //           (excluding shells, launchers, and generic runtime hosts)
         bool isFamilyContinuation = false;
         if (previousBoostedPid != 0 && !isShellOrLauncher) {
             for (const auto& entry : g_boostedProcesses) {
-                if (entry.pid == newForegroundPid) {
+                if (entry.pid == newForegroundPid && entry.creationTime != 0 &&
+                    entry.creationTime == newFgCreationTime) {
                     isFamilyContinuation = true;
                     break;
                 }
             }
 
-            if (!isFamilyContinuation) {
-                auto itPrevName = nameByPid.find(previousBoostedPid);
-                if (itPrevName != nameByPid.end() && !itPrevName->second.empty() &&
-                    _wcsicmp(itPrevName->second.c_str(), rootName.c_str()) == 0) {
-                    isFamilyContinuation = true;
-                }
+            if (!isFamilyContinuation && newFamily.SameRoot(g_currentBoostedFamily)) {
+                isFamilyContinuation = true;
             }
 
-            if (!isFamilyContinuation) {
-                DWORD curr = newForegroundPid;
-                for (int depth = 0; depth < 5 && curr != 0; ++depth) {
-                    auto itP = parentOf.find(curr);
-                    if (itP != parentOf.end() && itP->second == previousBoostedPid) {
-                        isFamilyContinuation = true;
-                        break;
-                    }
-                    curr = (itP != parentOf.end()) ? itP->second : 0;
-                }
+            if (!isFamilyContinuation && g_currentBoostedFamily.IsValid() &&
+                newFamily.IsValid() &&
+                !IsGenericRuntimeHostName(newFamily.rootName) &&
+                !IsGenericRuntimeHostName(g_currentBoostedFamily.rootName) &&
+                !newFamily.fullImagePath.empty() &&
+                !g_currentBoostedFamily.fullImagePath.empty() &&
+                _wcsicmp(newFamily.fullImagePath.c_str(),
+                         g_currentBoostedFamily.fullImagePath.c_str()) == 0) {
+                isFamilyContinuation = true;
             }
         }
 
@@ -2994,13 +4054,45 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
             }
         }
 
-        std::vector<DWORD> pidsToBoost;
-        pidsToBoost.push_back(newForegroundPid);
-        std::unordered_set<DWORD> visited;
-        visited.insert(newForegroundPid);
+        // Event-driven Anti-Oscillation check (Dry-Run mode in 1.1.3)
+        if (!isFamilyContinuation && !isShellOrLauncher && newFamily.IsValid()) {
+            auto oscRes = g_oscillationGuard.RecordBoostCycle(
+                newFamily.rootPid, newFamily.creationTime, GetTickCount64());
+            if (oscRes.newlyDetected) {
+                Wh_Log(L"[ProBalance] Oscillation detected (dry-run): %s (root PID %u, %zu cycles in %llu ms)",
+                       newFamily.rootName.c_str(), newFamily.rootPid,
+                       oscRes.cyclesInWindow,
+                       static_cast<unsigned long long>(oscRes.spanMs));
+            }
+        }
 
-        if (!isShellOrLauncher) {
-            CollectDescendants(newForegroundPid, childrenOf, pidsToBoost, visited);
+        // Decision 3: Verify primary foreground process is openable before collecting
+        // descendants, so an elevated/unopenable parent never silently boosts cmd.exe children.
+        bool primaryOpenable = false;
+        if (newForegroundPid != 0 && newForegroundPid != 4 &&
+            newForegroundPid != currentPid &&
+            !IsAccessDeniedImmune(newForegroundPid)) {
+            HANDLE hProbe = OpenProcess(
+                PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE,
+                FALSE, newForegroundPid);
+            if (hProbe) {
+                primaryOpenable = true;
+                CloseHandle(hProbe);
+            } else if (GetLastError() == ERROR_ACCESS_DENIED) {
+                RecordAccessDeniedImmunity(newForegroundPid);
+                g_accessDeniedCount.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+
+        std::vector<DWORD> pidsToBoost;
+        if (primaryOpenable) {
+            pidsToBoost.push_back(newForegroundPid);
+            std::unordered_set<DWORD> visited;
+            visited.insert(newForegroundPid);
+
+            if (!isShellOrLauncher) {
+                CollectDescendants(newForegroundPid, childrenOf, pidsToBoost, visited);
+            }
         }
 
         DWORD targetPriority =
@@ -3011,7 +4103,7 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
 
         size_t initialBoostedCount = g_boostedProcesses.size();
         bool foregroundBoosted = false;
-        std::wstring fgName = L"process";
+        std::wstring fgName = !rootName.empty() ? rootName : L"process";
 
         for (DWORD pid : pidsToBoost) {
             if (pid == 0 || pid == 4 || pid == currentPid)
@@ -3135,6 +4227,7 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
 
                     BoostedProcessEntry entry;
                     entry.pid = pid;
+                    entry.creationTime = GetProcessCreationTimeU64(hProc);
                     if (itName != nameByPid.end()) {
                         entry.procName = itName->second;
                     }
@@ -3152,8 +4245,8 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
             CloseHandle(hProc);
         }
 
+        size_t addedCount = g_boostedProcesses.size() - initialBoostedCount;
         if (foregroundBoosted) {
-            size_t addedCount = g_boostedProcesses.size() - initialBoostedCount;
             size_t childCount = (addedCount > 1) ? (addedCount - 1) : 0;
             if (childCount > 0) {
                 Wh_Log(
@@ -3166,8 +4259,17 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                     fgName.c_str(), newForegroundPid,
                     (targetPriority == HIGH_PRIORITY_CLASS) ? L"High" : L"AboveNormal");
             }
+        } else if (addedCount > 0) {
+            // Primary foreground process was already elevated; log child boosts under parent identity
+            Wh_Log(
+                L"[ProBalance] Elevating %zu child processes for foreground %s (PID %u) -> Priority: %s",
+                addedCount, fgName.c_str(), newForegroundPid,
+                (targetPriority == HIGH_PRIORITY_CLASS) ? L"High" : L"AboveNormal");
         }
 
+        if (!isFamilyContinuation) {
+            g_currentBoostedFamily = newFamily;
+        }
         g_currentBoostedPid.store(newForegroundPid, std::memory_order_release);
     } catch (const std::exception& ex) {
         Wh_Log(L"[PROBALANCE] Exception in UpdateForegroundBoost: %S", ex.what());
@@ -3643,7 +4745,17 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
             continue;
         }
 
-        // 1. Walk up parentOf to find root ancestor in the user session without crossing shell boundaries
+        // Never expand descendants if the audio PID itself is a shell or launcher (e.g. explorer.exe)
+        auto itSelfName = nameByPid.find(aPid);
+        if (itSelfName == nameByPid.end() ||
+            IsShellOrLauncherProcessName(itSelfName->second)) {
+            activeAudioPids.insert(aPid);
+            continue;
+        }
+        const std::wstring& selfName = itSelfName->second;
+
+        // 1. Walk up parentOf within the same application lineage without crossing
+        //    shell boundaries or third-party launchers (e.g. file managers)
         std::unordered_set<DWORD> ancestors{aPid};
         DWORD cur = aPid;
         DWORD rootPid = aPid;
@@ -3654,7 +4766,9 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
             }
             DWORD parentPid = itP->second;
             auto itName = nameByPid.find(parentPid);
-            if (itName != nameByPid.end() && IsShellOrLauncherProcessName(itName->second)) {
+            if (itName == nameByPid.end() ||
+                IsShellOrLauncherProcessName(itName->second) ||
+                _wcsicmp(itName->second.c_str(), selfName.c_str()) != 0) {
                 break;
             }
             // Verify parent process is alive and created before child (prevents climbing dead/recycled PIDs)
@@ -3697,9 +4811,14 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
         std::unordered_set<DWORD> visited;
         CollectDescendants(rootPid, childrenOf, treeMembers, visited);
 
-        // Inspect descendants to avoid shielding dormant helpers
+        // Inspect descendants to avoid shielding dormant helpers or unrelated child apps
         for (DWORD dPid : treeMembers) {
             if (activeAudioPids.count(dPid)) {
+                continue;
+            }
+            auto itDescName = nameByPid.find(dPid);
+            if (itDescName == nameByPid.end() ||
+                _wcsicmp(itDescName->second.c_str(), selfName.c_str()) != 0) {
                 continue;
             }
 
@@ -5486,23 +6605,27 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
         }
     }
 
-    // Immunize descendants of visible non-minimized windows (e.g. apps on secondary monitors),
-    // while keeping browser renderer tabs eligible for the dedicated inactive tab pass.
-    for (const auto& kv : windowStates) {
-        if (kv.second.hasVisibleWindow && !kv.second.isMinimized) {
-            immuneFamilyPids.insert(kv.first);
-            auto itName = procNames.find(kv.first);
-            if (itName != procNames.end() && IsShellOrLauncherProcessName(itName->second)) {
-                continue;
-            }
-            std::vector<DWORD> desc;
-            std::unordered_set<DWORD> visited;
-            CollectDescendants(kv.first, childrenOf, desc, visited);
-            for (DWORD dPid : desc) {
-                if (isRendererPid(dPid)) {
+    // Immunize descendants of visible non-minimized windows (e.g. apps on secondary monitors)
+    // while RAM is comfortable (> 20% free). Under high pressure (<= 20% free), rely on
+    // foregroundPid, audio/network/game shields, and recent-focus grace instead of blindly
+    // shielding occluded background windows (e.g. VSCodium / msedgewebview2).
+    if (freeRamPercent > 20.0) {
+        for (const auto& kv : windowStates) {
+            if (kv.second.hasVisibleWindow && !kv.second.isMinimized) {
+                immuneFamilyPids.insert(kv.first);
+                auto itName = procNames.find(kv.first);
+                if (itName != procNames.end() && IsShellOrLauncherProcessName(itName->second)) {
                     continue;
                 }
-                immuneFamilyPids.insert(dPid);
+                std::vector<DWORD> desc;
+                std::unordered_set<DWORD> visited;
+                CollectDescendants(kv.first, childrenOf, desc, visited);
+                for (DWORD dPid : desc) {
+                    if (isRendererPid(dPid)) {
+                        continue;
+                    }
+                    immuneFamilyPids.insert(dPid);
+                }
             }
         }
     }
@@ -5677,8 +6800,12 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
 
     // Dedicated Smart Browser Inactive Tab & Renderer Trim Pass
     if (settings.enableBrowserTabTrim) {
-        int64_t tabInactivitySeconds =
+        int64_t configuredTabSec =
             static_cast<int64_t>(settings.browserTabInactivityMinutes) * 60;
+        int64_t tabInactivitySeconds =
+            (freeRamPercent <= 15.0 || emergency)
+                ? (std::min)(configuredTabSec, static_cast<int64_t>(30))
+                : configuredTabSec;
         for (const auto& entry : processList) {
             DWORD pid = entry.pid;
             if (pid == 0 || pid == 4 || pid == foregroundPid ||
@@ -5708,7 +6835,13 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
             }
 
             double cpuPercent = SampleCpuPercent(pid, hProc);
+            double procAgeSec = GetProcessAgeSeconds(hProc);
             CloseHandle(hProc);
+
+            if (cpuPercent < 0.0) {
+                // First sample has no CPU delta yet: avoid trimming active audio/video tabs at t=0s
+                continue;
+            }
 
             bool isDormant = false;
             {
@@ -5727,7 +6860,13 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
                         isDormant = true;
                     }
                 } else {
-                    g_rendererLastActiveTime[pid] = now;
+                    if (procAgeSec >= static_cast<double>(tabInactivitySeconds)) {
+                        g_rendererLastActiveTime[pid] =
+                            now - std::chrono::seconds(tabInactivitySeconds);
+                        isDormant = true;
+                    } else {
+                        g_rendererLastActiveTime[pid] = now;
+                    }
                 }
             }
 
@@ -6102,6 +7241,7 @@ static DWORD WINAPI HookThreadProc(LPVOID) {
 
 static void MemoryOptimizerWorker() {
     HRESULT hrCom = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    g_wasapiAudioMonitor.Start();
 
     Wh_Log(L"Memory & Priority Optimizer engine started.");
 
@@ -6109,7 +7249,8 @@ static void MemoryOptimizerWorker() {
         HANDLE waitHandles[2] = {g_stopEvent, g_wakeEvent};
         g_modStartTime = std::chrono::steady_clock::now();
         g_lastIdleCleanTime = g_modStartTime;
-        g_lastTriggerCleanTime = g_modStartTime;
+        g_lastTriggerCleanTime =
+            g_modStartTime - std::chrono::seconds(kTriggerCooldownSec);
 
         bool isWarmupPass = true;
 
@@ -6127,7 +7268,7 @@ static void MemoryOptimizerWorker() {
 
                 PruneTerminatedSoftTrimmedProcesses();
 
-                bool onBattery = settings.pauseOnBattery && IsRunningOnBattery();
+                bool onBattery = settings.pauseOnBattery && IsOnBatteryPower();
 
                 if (g_forceCleanupRequested.exchange(false)) {
                     PerformMemoryCleanup(L"[Panic Hotkey Trigger]",
@@ -6249,7 +7390,10 @@ static void MemoryOptimizerWorker() {
 
                         // Reset or update baseline to prevent hysteresis deadlock
                         DWORDLONG lastAvail = g_lastCleanAvailPhys.load(std::memory_order_relaxed);
-                        if (freePercent > effectiveFreeRamThreshold) {
+                        double resetThreshold = settings.enableTieredRamThreshold
+                                                    ? effectiveTieredThreshold
+                                                    : effectiveFreeRamThreshold;
+                        if (freePercent > resetThreshold) {
                             if (lastAvail != 0) {
                                 g_lastCleanAvailPhys.store(0, std::memory_order_relaxed);
                                 lastAvail = 0;
@@ -6260,8 +7404,10 @@ static void MemoryOptimizerWorker() {
                         }
 
                         // Hysteresis: ensure consumed RAM has meaningfully increased since last cleanup
+                        // when RAM is above 20% free; under high pressure (<= 20% free), allow
+                        // immediate reevaluation so newly idle hogs can be reclaimed right away.
                         bool ramGrowthConditionMet = true;
-                        if (lastAvail != 0) {
+                        if (freePercent > 20.0 && lastAvail != 0) {
                             if (mem.ullAvailPhys + kMinRamGrowthForReevaluationBytes > lastAvail) {
                                 ramGrowthConditionMet = false;
                             }
@@ -6380,6 +7526,8 @@ static void MemoryOptimizerWorker() {
     }
 
     RestoreAllThrottledProcesses();
+
+    g_wasapiAudioMonitor.Stop();
 
     Wh_Log(L"Memory & Priority Optimizer engine stopped cleanly.");
 
@@ -6684,6 +7832,8 @@ void WhTool_ModSettingsChanged() {
 
     LogSettingsTransitions(oldSettings, newSettings);
 
+    g_oscillationGuard.ResetAll();
+
     // If foreground boost was disabled, restore boosted process immediately.
     // Note: Background throttling restoration is handled safely by the worker
     // thread upon waking to avoid cross-thread data races on throttled processes.
@@ -6754,6 +7904,9 @@ void WhTool_ModUninit() {
         CloseHandle(g_powerWakeEvent);
         g_powerWakeEvent = nullptr;
     }
+
+    g_wasapiAudioMonitor.Stop();
+    g_oscillationGuard.ResetAll();
 
     RestoreAllThrottledProcesses();
     RestoreAllSoftTrimmedProcesses();
