@@ -2,12 +2,12 @@
 // @id              desktop-clock-weather
 // @name            Desktop Clock & Weather
 // @description     Time, weekday, date and weekly weather on the desktop - behind icons, not clickable
-// @version         1.0.9
+// @version         1.1.0
 // @author          DineroOne
 // @license         MIT
 // @github          https://github.com/DineroOne
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -lgdiplus -lwinhttp -luser32 -ladvapi32
+// @compilerOptions -lgdi32 -lgdiplus -lwinhttp -luser32 -ladvapi32 -ld3d11 -ldcomp
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -31,7 +31,7 @@ It first samples the pixels visible behind the widget, when the desktop is unobs
 is unavailable, it estimates brightness from the wallpaper file and Windows wallpaper layout settings.
 This processing is local; no wallpaper data is sent anywhere.
 
-Tested on Windows 10. Other Windows versions are not tested yet; reports are welcome.
+Works on Windows 10 and Windows 11.
 
 ## Why this is a separate mod
 
@@ -216,6 +216,9 @@ using std::min;
 using std::max;
 #include <gdiplus.h>
 #include <winhttp.h>
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <dcomp.h>
 using namespace Gdiplus;
 
 #define WM_APP_RENDER (WM_APP + 1)
@@ -628,6 +631,103 @@ static std::vector<std::wstring> ParseOrder(const std::wstring& in) {
     return r;
 }
 
+// A child of a window without a redirection bitmap (Progman on Windows 11 24H2 and later) isn't shown when drawn
+// with UpdateLayeredWindow, so there the widget's bitmap is presented through DirectComposition instead.
+// All of it is used on the shell thread only.
+struct Composition {
+    ID3D11Device* dev = nullptr;
+    ID3D11DeviceContext* ctx = nullptr;
+    IDXGISwapChain1* chain = nullptr;
+    IDCompositionDevice* dcomp = nullptr;
+    IDCompositionTarget* target = nullptr;
+    IDCompositionVisual* visual = nullptr;
+    int w = 0, h = 0;
+    std::vector<DWORD> frame;  // the last presented bitmap and where it is on screen
+    RECT frameRc = {};
+};
+static bool g_useComposition = false;
+static Composition g_comp;
+
+static void ReleaseComposition() {
+    auto rel = [](auto*& p) { if (p) { p->Release(); p = nullptr; } };
+    rel(g_comp.visual);
+    rel(g_comp.target);
+    rel(g_comp.dcomp);
+    rel(g_comp.chain);
+    rel(g_comp.ctx);
+    rel(g_comp.dev);
+    g_comp.w = g_comp.h = 0;
+    g_comp.frame.clear();
+}
+
+static bool CreateComposition(HWND hw, int W, int H) {
+    const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION,
+                                   &g_comp.dev, nullptr, &g_comp.ctx);
+    if (FAILED(hr))
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, flags, nullptr, 0, D3D11_SDK_VERSION,
+                               &g_comp.dev, nullptr, &g_comp.ctx);
+    IDXGIDevice* dxgiDev = nullptr;
+    IDXGIAdapter* adapter = nullptr;
+    IDXGIFactory2* factory = nullptr;
+    if (SUCCEEDED(hr)) hr = g_comp.dev->QueryInterface(IID_PPV_ARGS(&dxgiDev));
+    if (SUCCEEDED(hr)) hr = dxgiDev->GetAdapter(&adapter);
+    if (SUCCEEDED(hr)) hr = adapter->GetParent(IID_PPV_ARGS(&factory));
+    if (SUCCEEDED(hr)) {
+        DXGI_SWAP_CHAIN_DESC1 d = {};
+        d.Width = W;
+        d.Height = H;
+        d.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        d.BufferCount = 2;
+        d.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+        d.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+        hr = factory->CreateSwapChainForComposition(g_comp.dev, &d, nullptr, &g_comp.chain);
+    }
+    if (SUCCEEDED(hr)) hr = DCompositionCreateDevice(dxgiDev, IID_PPV_ARGS(&g_comp.dcomp));
+    if (SUCCEEDED(hr)) hr = g_comp.dcomp->CreateTargetForHwnd(hw, TRUE, &g_comp.target);
+    if (SUCCEEDED(hr)) hr = g_comp.dcomp->CreateVisual(&g_comp.visual);
+    if (SUCCEEDED(hr)) hr = g_comp.visual->SetContent(g_comp.chain);
+    if (SUCCEEDED(hr)) hr = g_comp.target->SetRoot(g_comp.visual);
+    if (SUCCEEDED(hr)) hr = g_comp.dcomp->Commit();
+    if (factory) factory->Release();
+    if (adapter) adapter->Release();
+    if (dxgiDev) dxgiDev->Release();
+    if (FAILED(hr)) {
+        Wh_Log(L"DirectComposition setup failed: %08X", (unsigned)hr);
+        ReleaseComposition();
+        return false;
+    }
+    g_comp.w = W;
+    g_comp.h = H;
+    return true;
+}
+
+// `bits` is a top-down premultiplied BGRA bitmap of W x H pixels.
+static bool PresentComposition(HWND hw, const void* bits, int W, int H) {
+    if (!g_comp.chain && !CreateComposition(hw, W, H)) return false;
+    HRESULT hr = S_OK;
+    if (W != g_comp.w || H != g_comp.h) {
+        hr = g_comp.chain->ResizeBuffers(0, W, H, DXGI_FORMAT_UNKNOWN, 0);
+        if (SUCCEEDED(hr)) { g_comp.w = W; g_comp.h = H; }
+    }
+    ID3D11Texture2D* buf = nullptr;
+    if (SUCCEEDED(hr)) hr = g_comp.chain->GetBuffer(0, IID_PPV_ARGS(&buf));
+    if (SUCCEEDED(hr)) {
+        g_comp.ctx->UpdateSubresource(buf, 0, nullptr, bits, W * 4, 0);
+        buf->Release();
+        hr = g_comp.chain->Present(0, 0);
+    }
+    if (FAILED(hr)) {
+        // For example a lost device after a driver update; everything is created again on the next render.
+        Wh_Log(L"Presenting the widget failed: %08X", (unsigned)hr);
+        ReleaseComposition();
+        return false;
+    }
+    return true;
+}
+
 // ───────────────────────── wallpaper brightness (for "Adjust font color to wallpaper") ─────────────────────────
 
 static const int kTw = 192, kTh = 108;  // luminance map of the wallpaper, 192x108 samples
@@ -644,8 +744,21 @@ static std::wstring RegStr(const wchar_t* sub, const wchar_t* name) {
 
 static float Luma(float r, float g, float b) { return (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255.f; }
 
-// Fallback: brightness of the pixels actually on screen behind the widget. Without CAPTUREBLT the layered
-// widget itself is left out of the copy, but windows covering the desktop are not.
+// Takes the composition widget's last frame out of the luminance `l` of the screen pixel at x,y, since screen
+// captures include it. Returns false where the frame is too opaque to see the desktop through it.
+static bool RemoveOwnFrame(int x, int y, float& l) {
+    const RECT& r = g_comp.frameRc;
+    if (g_comp.frame.empty() || x < r.left || y < r.top || x >= r.right || y >= r.bottom) return true;
+    const DWORD f = g_comp.frame[(size_t)(y - r.top) * (r.right - r.left) + (x - r.left)];
+    const float a = (f >> 24) / 255.f;
+    if (a > 0.8f) return false;
+    // The frame is premultiplied: screen = desktop * (1 - a) + frame.
+    l = std::clamp((l - Luma((float)((f >> 16) & 255), (float)((f >> 8) & 255), (float)(f & 255))) / (1 - a), 0.f, 1.f);
+    return true;
+}
+
+// Fallback: brightness of the pixels actually on screen behind the widget. Without CAPTUREBLT a widget drawn
+// with UpdateLayeredWindow is left out of the copy, but windows covering the desktop are not.
 // Returns -1 when the capture fails.
 static float ScreenBrightness(const RECT& wr) {
     const int w = wr.right - wr.left, h = wr.bottom - wr.top;
@@ -689,12 +802,17 @@ static float ScreenBrightness(const RECT& wr) {
             if (GetDIBits(mem, bmp, 0, h, px.data(), &bi, DIB_RGB_COLORS) == h) {
                 const int N = 12;
                 float sum = 0;
+                int n = 0;
                 for (int j = 0; j < N; j++)
                     for (int i = 0; i < N; i++) {
-                        DWORD c = px[(size_t)(h * (j + 0.5f) / N) * w + (size_t)(w * (i + 0.5f) / N)];
-                        sum += Luma((float)((c >> 16) & 255), (float)((c >> 8) & 255), (float)(c & 255));
+                        const int x = (int)(w * (i + 0.5f) / N), y = (int)(h * (j + 0.5f) / N);
+                        DWORD c = px[(size_t)y * w + x];
+                        float l = Luma((float)((c >> 16) & 255), (float)((c >> 8) & 255), (float)(c & 255));
+                        if (!RemoveOwnFrame(wr.left + x, wr.top + y, l)) continue;
+                        sum += l;
+                        n++;
                     }
-                res = sum / (N * N);
+                res = n ? sum / n : -2.f;  // nothing seen through the widget: keep the last decision
             }
         }
         SelectObject(mem, old);
@@ -1067,17 +1185,27 @@ static void Render() {
         }
     }
 
-    SIZE sz = {W, H};
-    POINT src = {0, 0};
-    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(hw, scr, nullptr, &sz, mem, &src, 0, &bf, ULW_ALPHA);
+    if (g_useComposition) {
+        if (!PresentComposition(hw, bits, W, H)) InterlockedExchange(&g_dirty, 1);
+    } else {
+        SIZE sz = {W, H};
+        POINT src = {0, 0};
+        BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(hw, scr, nullptr, &sz, mem, &src, 0, &bf, ULW_ALPHA);
+    }
 
     // position
     if (placed) {
         POINT pt = {px, py};
         HWND host = GetParent(hw);
         if (host) ScreenToClient(host, &pt);
-        SetWindowPos(hw, nullptr, pt.x, pt.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SetWindowPos(hw, nullptr, pt.x, pt.y, W, H, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if (g_useComposition && g_comp.chain) {
+        RECT r = {};
+        GetWindowRect(hw, &r);
+        g_comp.frame.assign((const DWORD*)bits, (const DWORD*)bits + (size_t)W * H);
+        g_comp.frameRc = {r.left, r.top, r.left + W, r.top + H};
     }
 
     SelectObject(mem, old);
@@ -1102,6 +1230,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_APP_RENDER: InterlockedExchange(&g_dirty, 1); Render(); return 0;
         case WM_NCHITTEST: return HTTRANSPARENT;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+        case WM_DESTROY: ReleaseComposition(); break;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -1250,10 +1379,11 @@ static void WINAPI CreateUiOnShellThread(void* parameter) {
     }
     g_windowClassRegistered = true;
 
-    HWND window = CreateWindowExW(
-        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY,
-        kClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 1, 1,
-        context->host, nullptr, instance, nullptr);
+    g_useComposition = (GetWindowLongPtrW(context->host, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) != 0;
+    DWORD exStyle = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_NOPARENTNOTIFY;
+    if (g_useComposition) exStyle |= WS_EX_NOREDIRECTIONBITMAP;
+    HWND window = CreateWindowExW(exStyle, kClass, L"", WS_CHILD | WS_VISIBLE, 0, 0, 1, 1,
+                                  context->host, nullptr, instance, nullptr);
     if (!window) {
         Wh_Log(L"CreateWindowEx failed: %lu", GetLastError());
         UnregisterClassW(kClass, instance);
@@ -1262,6 +1392,8 @@ static void WINAPI CreateUiOnShellThread(void* parameter) {
         g_gdiplusToken = 0;
         return;
     }
+    // Makes the layered window visible; its content comes from DirectComposition.
+    if (g_useComposition) SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
 
     g_shellHost = context->host;
     g_hwnd = window;
