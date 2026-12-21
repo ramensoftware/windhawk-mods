@@ -1628,7 +1628,7 @@ struct TitleScroller {
         return stationaryRow;
     }
 };
-[[clang::no_destroy]] TitleScroller g_popupScroll, g_compactScroll;
+[[clang::no_destroy]] std::optional<TitleScroller> g_popupScroll, g_compactScroll;
 [[clang::no_destroy]] FrameworkElement g_popupXamlTitleHost = nullptr;
 [[clang::no_destroy]] FrameworkElement g_popupXamlArtistHost = nullptr;
 [[clang::no_destroy]] FrameworkElement g_popupXamlOutgoingTitleHost = nullptr;
@@ -2642,10 +2642,20 @@ void ApplyCompactSurface(Border const& background, HWND window) {
                 local.Brush(gaussian(compositor.CreateBackdropBrush()));
                 layers.Children().InsertAtBottom(local);
             }
-            BOOL previous = FALSE;
-            bool restore = window == g_taskbarWnd.load() && window != g_enabledTaskbarBackdrop &&
-                SUCCEEDED(DwmGetWindowAttribute(window, kHostBackdropAttribute,
-                                                &previous, sizeof(previous))) && !previous;
+            bool restore = false;
+            if (window == g_taskbarWnd.load() && window != g_enabledTaskbarBackdrop) {
+                BOOL previous = FALSE;
+                HRESULT hr = DwmGetWindowAttribute(window, kHostBackdropAttribute,
+                                                    &previous, sizeof(previous));
+                if (SUCCEEDED(hr)) {
+                    restore = !previous;
+                } else {
+                    // Some builds accept only Set. Don't blindly disable another owner's backdrop.
+                    static bool logged = false;
+                    if (!std::exchange(logged, true))
+                        Wh_Log(L"Taskbar host backdrop state unavailable (0x%08X), skipping restore", unsigned(hr));
+                }
+            }
             BOOL enable = TRUE;
             winrt::check_hresult(DwmSetWindowAttribute(window, kHostBackdropAttribute, &enable, sizeof(enable)));
             if (restore) {
@@ -3350,8 +3360,7 @@ std::vector<uint8_t> ReadThumbnailBytes(streams::IRandomAccessStreamReference co
     return bytes;
 }
 
-// The layout selector is the schema marker. A stored zero in a new
-// numeric field is an explicit choice, never a signal to use an old value.
+// Resolve pre-grouping paths to the keys used since 1.0.15.
 const wchar_t* GroupedSettingsPath(const wchar_t* legacyPath) {
     struct PathPair { const wchar_t* legacy; const wchar_t* grouped; };
     static constexpr PathPair paths[] = {
@@ -8061,7 +8070,7 @@ void ApplyPopupTextForegroundFade(double edgeFadeAmount, bool force = false) {
     auto secondary = PopupTextForegroundBrush(PopupSecondaryTextColor(), edgeFadeAmount);
     auto secondarySolid = Brush(PopupSecondaryTextColor());
 
-    if (g_popupScroll.line) g_popupScroll.line.Foreground(Brush(PopupPrimaryTextColor()));
+    if (g_popupScroll && g_popupScroll->line) g_popupScroll->line.Foreground(Brush(PopupPrimaryTextColor()));
     else if (g_popupXamlTitle) g_popupXamlTitle.Foreground(primary);
     if (g_popupXamlOutgoingTitle) g_popupXamlOutgoingTitle.Foreground(primary);
     if (g_popupXamlArtist) g_popupXamlArtist.Foreground(secondary);
@@ -10840,7 +10849,7 @@ void ResetPopupXamlElementState() {
     g_popupXamlArt = nullptr;
     g_popupXamlPlaybackContent = nullptr;
     g_popupXamlPlaybackContentScale = nullptr;
-    g_popupScroll = {};
+    g_popupScroll.reset();
     g_popupXamlTitleHost = nullptr;
     g_popupXamlArtistHost = nullptr;
     g_popupXamlOutgoingTitleHost = nullptr;
@@ -12334,7 +12343,7 @@ bool InitializePopupXamlHost(HWND hwnd) {
         title.VerticalAlignment(VerticalAlignment::Center);
         TranslateTransform titleTranslate;
         title.RenderTransform(titleTranslate);
-        titleHost.Children().Append(g_popupScroll.Wrap(title, titleHost));
+        titleHost.Children().Append(g_popupScroll.emplace().Wrap(title, titleHost));
         Border titleLeftFade = makePopupTextFade(true);
         Border titleRightFade = makePopupTextFade(false);
         titleHost.Children().Append(titleLeftFade);
@@ -13141,7 +13150,7 @@ void ConfigurePopupMorphText(TextBlock const& text,double targetWidth,double tar
     // Match the current viewport in glyph space. Using the final width at
     // progress zero changed the compact title's ellipsis before it moved.
     double fontScale=1.0;
-    bool scroll = g_popupScroll.line && text == g_popupScroll.line;
+    bool scroll = g_popupScroll && g_popupScroll->line && text == g_popupScroll->line;
     if (scroll) {
         if (text.Height() != targetHeight) text.Height(targetHeight);
     } else {
@@ -13527,7 +13536,7 @@ void UpdatePopupXamlVisuals() {
         double textWidth = std::max<double>(1.0, screen.right - screen.left);
         double textHeight = std::max<double>(1.0, screen.bottom - screen.top);
         SetElementSizeIfChanged(host, textWidth, textHeight, .001);
-        double clipPadding = (g_popupScroll.line && text == g_popupScroll.line) ? std::max(compactSize,expandedSize) : PopupTextClipPadding();
+        double clipPadding = (g_popupScroll && g_popupScroll->line && text == g_popupScroll->line) ? std::max(compactSize,expandedSize) : PopupTextClipPadding();
         ApplyElementClipWithPadding(host, textWidth, textHeight, clipPadding);
         ConfigurePopupTextEdgeFade(leftFade, true, textHeight, false);
         ConfigurePopupTextEdgeFade(rightFade, false, textHeight, false);
@@ -14193,11 +14202,11 @@ bool GetElementScreenRect(FrameworkElement const& element, RECT& result) {
     try {
         RECT taskbar{};
         GetWindowRect(g_taskbarWnd, &taskbar);
-        bool scrollingTitle = g_compactScroll.line && element == g_compactScroll.line;
-        auto transform = (scrollingTitle ? g_compactScroll.stationaryRow : element).TransformToVisual(nullptr);
+        bool scrollingTitle = g_compactScroll && g_compactScroll->line && element == g_compactScroll->line;
+        auto transform = (scrollingTitle ? g_compactScroll->stationaryRow : element).TransformToVisual(nullptr);
         // Transform all four bounds: side taskbars may rotate their tray host.
         double width = element.ActualWidth();
-        if (scrollingTitle) width = g_compactScroll.stationaryRow.ActualWidth();
+        if (scrollingTitle) width = g_compactScroll->stationaryRow.ActualWidth();
         auto bounds = transform.TransformBounds({0, 0,
             static_cast<float>(width),
             static_cast<float>(element.ActualHeight())});
@@ -15402,7 +15411,7 @@ void RefreshCompactTextHostClip(bool forceLayout) {
 
         // Clip sliding glyphs at the viewport. At rest the scroller owns
         // its two alpha-masked text extensions, with no background overlay.
-        double clipPadding = g_compactTextSliding ? 0. : g_compactScroll.line ? g_compactScroll.line.FontSize() : CompactTextClipPadding();
+        double clipPadding = g_compactTextSliding ? 0. : g_compactScroll && g_compactScroll->line ? g_compactScroll->line.FontSize() : CompactTextClipPadding();
         ApplyElementClipWithPadding(g_compactTextHost, clipWidth, clipHeight,
                                     clipPadding);
 
@@ -19481,9 +19490,12 @@ void ShowExpandedPopup() {
     auto media = SnapshotMediaForUi();
     if (g_settings.artworkWindowControl && media.hasSession) {
         PlayerRestorePreview::PrepareWash(media.preparedArtwork);
-        std::lock_guard lock(g_playerLayoutMutex);
-        g_playerLayout = {};
-        ++g_playerLayoutRequest;
+        {
+            // Publish the invalidation and wake predicate together before notifying.
+            std::scoped_lock lock(g_playerLayoutMutex, g_mediaCommandMutex);
+            g_playerLayout = {};
+            ++g_playerLayoutRequest;
+        }
         g_mediaCommandCv.notify_one();
     }
     // Session events already update the track and timeline. Avoid asking the
@@ -19637,7 +19649,7 @@ void DestroyExpandedPopup() {
     g_popupXamlArt = nullptr;
     g_popupXamlPlaybackContent = nullptr;
     g_popupXamlPlaybackContentScale = nullptr;
-    g_popupScroll = {};
+    g_popupScroll.reset();
     g_popupXamlTitleHost = nullptr;
     g_popupXamlArtistHost = nullptr;
     g_popupXamlOutgoingTitleHost = nullptr;
@@ -22070,6 +22082,11 @@ void MediaThreadProc() {
     unsigned layoutSeen = 0;
     std::jthread layoutThread;
     std::jthread previewThread;
+    // App activation can wait on another process. Serialize artwork actions
+    // separately so playback commands and session events can still run.
+    // Join the worker before its preview thread and busy flag go out of scope.
+    bool artworkBusy = false;  // g_mediaCommandMutex
+    std::jthread artworkThread;
     while (g_mediaThreadRunning) {
         try {
         auto now = std::chrono::steady_clock::now();
@@ -22088,12 +22105,35 @@ void MediaThreadProc() {
         {
             std::lock_guard lock(g_mediaCommandMutex);
             commands.swap(g_mediaCommands);
-            artworkAction = std::exchange(g_workerArtworkAction, std::nullopt);
-            landing = std::exchange(g_workerPlayerReturn, std::nullopt);
+            if (!artworkBusy) {
+                artworkAction = std::exchange(g_workerArtworkAction, std::nullopt);
+                landing = std::exchange(g_workerPlayerReturn, std::nullopt);
+                artworkBusy = artworkAction.has_value();
+            }
         }
 
-        if (artworkAction) ExecuteArtworkAction(*artworkAction, previewThread);
-        else if (landing && GetTickCount()-landing->start < 90)
+        if (artworkAction) {
+            try {
+                artworkThread = std::jthread([action = *artworkAction, &previewThread, &artworkBusy] {
+                    if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+                        try { ExecuteArtworkAction(action, previewThread); }
+                        catch (...) { Wh_Log(L"Artwork action failed"); }
+                        CoUninitialize();
+                    } else {
+                        ArtworkPopupRelease release{action.morph.popup, action.morph.epoch};
+                    }
+                    {
+                        std::lock_guard lock(g_mediaCommandMutex);
+                        artworkBusy = false;
+                    }
+                    g_mediaCommandCv.notify_one();
+                });
+            } catch (...) {
+                ArtworkPopupRelease release{artworkAction->morph.popup, artworkAction->morph.epoch};
+                std::lock_guard lock(g_mediaCommandMutex);
+                artworkBusy = false;
+            }
+        } else if (landing && GetTickCount()-landing->start < 90)
             previewThread = std::jthread(ReturnPlayerToIsland,*landing);
         unsigned request = g_playerLayoutRequest.load();
         if (request != layoutSeen && !layoutBusy) {
@@ -22114,7 +22154,10 @@ void MediaThreadProc() {
                         } catch (...) {}
                         CoUninitialize();
                     }
-                    layoutBusy = false;
+                    {
+                        std::lock_guard lock(g_mediaCommandMutex);
+                        layoutBusy = false;
+                    }
                     g_mediaCommandCv.notify_one();
                 });
             } catch (...) { layoutBusy = false; }
@@ -22222,7 +22265,9 @@ void MediaThreadProc() {
         std::unique_lock lock(g_mediaCommandMutex);
         g_mediaCommandCv.wait_for(
             lock, navigationWait, [&] {
-                return (!layoutBusy && layoutSeen != g_playerLayoutRequest) || !g_mediaThreadRunning || !g_mediaCommands.empty() || g_workerArtworkAction.has_value() || g_workerPlayerReturn.has_value() ||
+                return (!layoutBusy && layoutSeen != g_playerLayoutRequest) ||
+                       !g_mediaThreadRunning || !g_mediaCommands.empty() ||
+                       (!artworkBusy && (g_workerArtworkAction || g_workerPlayerReturn)) ||
                        g_mediaRefreshRequested.load();
             });
         } catch (...) {
@@ -23924,18 +23969,17 @@ struct SourceMenu {
         positioned=true;
     }
 };
-[[clang::no_destroy]] SourceMenu g_sourceMenu;
+[[clang::no_destroy]] std::optional<SourceMenu> g_sourceMenu;
 
 void DestroySourceMenu() noexcept {
-    g_sourceMenu.Dispose();
-    g_sourceMenu={};
+    if (g_sourceMenu) g_sourceMenu->Dispose();
+    g_sourceMenu.reset();
 }
 
 void ShowMediaSourceMenu() {
-    if (g_sourceMenuOpen) {g_sourceMenu.closing=true; return;}
+    if (g_sourceMenuOpen && g_sourceMenu) {g_sourceMenu->closing=true; return;}
     if (g_unloading || g_expanded || g_popupClosing || !g_playerGrid) return;
-    auto& menu=g_sourceMenu;
-    menu={};
+    auto& menu=g_sourceMenu.emplace();
     menu.initial = ReadMenuSources();
     {
         std::lock_guard lock(g_settingsMutex);
@@ -23959,11 +24003,13 @@ void ShowMediaSourceMenu() {
     StartHoverRenderLoop(1.);
     if (IsDynamicCompactMode()) StartDynamicCompactRenderLoop(0.);
     menu.tick=mediax::CompositionTarget::Rendering(winrt::auto_revoke,[](auto const&,auto const&) noexcept {
-        try { g_sourceMenu.Frame(); }
+        if (!g_sourceMenu || !g_sourceMenuOpen) return;
+        try { g_sourceMenu->Frame(); }
         catch (winrt::hresult_error const& e) {
             Wh_Log(L"Source menu error: %08X",unsigned(e.code().value));
-            g_sourceMenu.Dispose();
-        } catch (...) { g_sourceMenu.Dispose(); }
+            DestroySourceMenu();
+        } catch (...) { DestroySourceMenu(); }
+        if (!g_sourceMenuOpen) g_sourceMenu.reset();
     });
     g_sourceMenuOpen=true;
 }
@@ -24379,8 +24425,8 @@ Grid BuildIslandGrid() {
     g_compactLastTitle.clear();
     g_compactLastArtist.clear();
     g_compactLastTextMediaHash = UINT64_MAX;
-    g_compactScroll.previewAtRest=true;
-    textStack.Children().Append(g_compactScroll.Wrap(title, textHost));
+    g_compactScroll.emplace().previewAtRest=true;
+    textStack.Children().Append(g_compactScroll->Wrap(title, textHost));
     textStack.Children().Append(artist);
     textHost.Children().Append(textStack);
 
@@ -25326,7 +25372,7 @@ void UpdatePlayerContents() {
 
     if (g_compactTitleText && g_compactTitleText.Text() != winrt::hstring(compactTitle)) {
         g_compactTitleText.Text(winrt::hstring(compactTitle));
-        g_compactScroll.Restart();
+        if (g_compactScroll) g_compactScroll->Restart();
     }
     if (g_compactArtistText) {
         g_compactArtistText.Text(winrt::hstring(compactArtist));
@@ -25558,7 +25604,7 @@ void UpdatePlayerContents() {
             }
             if (g_popupXamlTitle && g_popupXamlTitle.Text()!=nextPopupTitle) {
                 g_popupXamlTitle.Text(nextPopupTitle);
-                g_popupScroll.Restart();
+                if (g_popupScroll) g_popupScroll->Restart();
             }
             if (g_popupXamlArtist && g_popupXamlArtist.Text()!=nextPopupArtist) g_popupXamlArtist.Text(nextPopupArtist);
             if (!canAnimatePopupText && !g_popupTextTransitionActive) {
@@ -25699,8 +25745,8 @@ void RemoveIslandOsResourcesNoexcept() noexcept {
     RestoreTaskbarBackdrop();
     ClearDynamicTransportCompositionClip(g_playbackLamp);
     g_playbackLamp = nullptr;
-    g_compactScroll = {};
-    g_popupScroll = {};
+    g_compactScroll.reset();
+    g_popupScroll.reset();
     g_traySizeChanged.revoke();
     g_popupControls.clear();
     g_popupArtworkTaps = {};
@@ -25772,8 +25818,8 @@ void RemoveIslandGridImpl() {
     RestoreTaskbarBackdrop();
     ClearDynamicTransportCompositionClip(g_playbackLamp);
     g_playbackLamp = nullptr;
-    g_compactScroll = {};
-    g_popupScroll = {};
+    g_compactScroll.reset();
+    g_popupScroll.reset();
     ResetArtworkWindowControl();
     g_islandControls.clear();
     g_islandPointerHandlers = {};
@@ -25856,7 +25902,7 @@ void RemoveIslandGridImpl() {
         g_dynamicTransportLaunchPhase = false;
         g_compactTitleText = nullptr;
         g_compactArtistText = nullptr;
-        g_compactScroll = {};
+        g_compactScroll.reset();
         g_compactTextHost = nullptr;
         g_compactOutgoingTitleText = nullptr;
         g_compactOutgoingArtistText = nullptr;
@@ -25947,7 +25993,7 @@ void RemoveIslandGridImpl() {
     g_dynamicTransportLaunchPhase = false;
     g_compactTitleText = nullptr;
     g_compactArtistText = nullptr;
-    g_compactScroll = {};
+    g_compactScroll.reset();
     g_compactTextHost = nullptr;
     g_compactOutgoingTitleText = nullptr;
     g_compactOutgoingArtistText = nullptr;
