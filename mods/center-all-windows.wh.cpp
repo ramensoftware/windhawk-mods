@@ -2,7 +2,7 @@
 // @id              center-all-windows
 // @name            Center Window Menu Item
 // @description     Adds "Center" to title-bar and taskbar menus, a hotkey, and optional auto-centering
-// @version         1.8.1
+// @version         1.8.2
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         GPL-3.0-only
@@ -47,7 +47,7 @@ Windows 11 taskbar.
 /*
 - hotkey: Ctrl+Alt+C
   $name: Hotkey
-  $description: Centers the window in front. Ctrl, Alt, Shift, Win + a letter, digit or F1-F24. Empty for none
+  $description: Centers the window in front. A letter, digit or F1-F24, alone or with any of Ctrl, Alt, Shift, Win (Ctrl+Alt+C, F9). A key on its own does nothing else while the mod is on. Empty for none
 - taskbar: true
   $name: Taskbar menu item
 - autoCenter: false
