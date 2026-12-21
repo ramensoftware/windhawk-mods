@@ -272,11 +272,12 @@ running, it can restore a default preset (or leave Sonar alone).
 - **Automatic game matching** (on by default) — recognizes running games
   without any configuration: the mod compares each process's executable name
   and its ProductName/FileDescription version info against your Sonar game
-  presets. A preset is chosen when a recognizable game word (4+ characters,
-  e.g. "valorant", "minecraft", "warzone") appears in the exe or product name;
-  ambiguous matches are skipped instead of guessing. Short names like
-  `cs2.exe` can't be matched automatically — add them with a Process trigger
-  in the Games list.
+  presets. A built-in alias table maps popular games to their exe names, so
+  even short names like `cs2.exe` are recognized automatically; longer names
+  match on recognizable game words (e.g. "valorant", "minecraft") and on
+  fuzzy name similarity with a minimum score. When two presets tie for the
+  same running process, the first one in Sonar's list wins — use a Process
+  trigger to pick a specific preset when that matters.
 - **Games list (per-game setup)** — add one row per game with the **+** button:
   - The **Game** field takes the name of a Sonar game preset; matching ignores
     case. On Windhawk 2.0+ your current presets are also offered as a dropdown.
@@ -316,8 +317,10 @@ running, it can restore a default preset (or leave Sonar alone).
   "automatically compute the threshold" toggle and a manual threshold in dB,
   Sonar's own default is -60), ClearCast AI noise cancellation with an
   intensity slider and the Compressor with its level slider. Applied on every
-  pass; nothing is written when values already match. Turn **Apply microphone
-  settings** off to leave your microphone effects untouched.
+  pass; nothing is written when values already match. Values written this way
+  live inside the Sonar preset itself, so they stay in Sonar even after the
+  mod is disabled or uninstalled. Turn **Apply microphone settings** off to
+  leave your microphone effects untouched.
 - **Default preset** — applied to the game channel when no mapped game is
   running. Leave empty to never touch Sonar outside games.
 - **Check interval (seconds)** — the master lever of every periodic activity:
@@ -350,7 +353,7 @@ running, it can restore a default preset (or leave Sonar alone).
 #include <tlhelp32.h>
 #include <iphlpapi.h>
 #include <audiopolicy.h>
-#include <endpointvolume.h>
+
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
@@ -369,9 +372,7 @@ running, it can restore a default preset (or leave Sonar alone).
 
 using Microsoft::WRL::ComPtr;
 
-#pragma comment(lib, "wininet.lib")
-#pragma comment(lib, "iphlpapi.lib")
-#pragma comment(lib, "version.lib")
+// Libraries are linked via @compilerOptions in the metadata above.
 
 namespace {
 
@@ -1275,7 +1276,7 @@ const std::vector<std::wstring>& PresetExeAliases(const std::wstring& normalized
             L"Grounded\tmaine\n"
             L"Guild Wars 2\tgw2\n"
             L"Hell Let Loose\thll\n"
-            L"Hell Let Loose: Vietnam\thll\n"
+            L"Hell Let Loose: Vietnam\thllvietnam\n"
             L"Mortal Kombat 1\tmk1|mortalkombat\n"
             L"NBA 2K24\tnba2k\n"
             L"No Man's Sky\tnms\n"
@@ -1292,8 +1293,8 @@ const std::vector<std::wstring>& PresetExeAliases(const std::wstring& normalized
             L"Team Fortress 2\thl2tf|hl2\n"
             L"The Elder Scrolls Online\teso64|eso\n"
             L"The First Berserker: Khazan\tkhazan|bbq\n"
-            L"The Last of Us Part II Remastered\ttlou2|tlou\n"
-            L"The last of us Part I\ttlou|part1\n"
+            L"The Last of Us Part II Remastered\ttlou2\n"
+            L"The last of us Part I\ttlou1|thelastofuspart1\n"
             L"The Outlast Trials\tolgame\n"
             L"The finals\tdiscovery\n"
             L"Throne and Liberty\ttnlpc\n"
@@ -1317,7 +1318,6 @@ const std::vector<std::wstring>& PresetExeAliases(const std::wstring& normalized
             L"Dragon Age™: The Veilguard\tveilguard|dragonagetheveilguard\n"
             L"Dragon Quest III HD-2D Remake\tdqiii\n"
             L"Dragon Quest VII Reimagined\tdq7r\n"
-            L"EA Sports FC™ 27\teasfc27|fc27\n"
             L"Enotria: The last song\tenotria\n"
             L"FATAL FURY: City of the Wolves\tcotw\n"
             L"Far Far West\tfarfarwest\n"
@@ -1356,7 +1356,7 @@ const std::vector<std::wstring>& PresetExeAliases(const std::wstring& normalized
             L"LEGO® Horizon Adventures™\tglow\n"
             L"AION\taion\n"
             L"Assassin's Creed Origins\taco|acorigins\n"
-            L"Commandos: Origins\taco|acorigins\n";
+            L"Commandos: Origins\tcommandosorigins|commandos\n";
         auto* built = new std::unordered_map<std::wstring, std::vector<std::wstring>>();
         size_t index = 0;
         std::wstring line;
