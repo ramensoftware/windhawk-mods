@@ -304,9 +304,7 @@ Dynamic Island for Windows, Mac Island & Dock and media-only islands also offer 
   - clockLayout: "48 328 280 100"
     $name: Clock layout
   - weather: false
-    - interval: 10
-    $name: Forecast refresh interval in minutes (10–60)
-  $name: Weather
+    $name: Weather
   - weatherLayout: "48 444 280 100"
     $name: Weather layout
   - focus: false
@@ -39549,7 +39547,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
 // Windhawk Mod Lifecycle Entry Points
 // ============================================================================
 
-static BOOL WhTool_ModInit() {
+BOOL WhTool_ModInit() {
     g_whModContextActive.store(true, std::memory_order_release);
     Wh_Log(L"Initializing JunkiNotch mod...");
 
@@ -39644,7 +39642,7 @@ static BOOL WhTool_ModInit() {
     return TRUE;
 }
 
-static void WhTool_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_settings = SettingsStore::Load();
@@ -39665,7 +39663,7 @@ static void NotifySettingsChanged() {
     }
 }
 
-static void WhTool_ModUninit() {
+void WhTool_ModUninit() {
     Wh_Log(L"Uninitializing JunkiNotch mod...");
     g_isShuttingDown.store(true);
     auto rt = GetCurrentRuntimeState();
