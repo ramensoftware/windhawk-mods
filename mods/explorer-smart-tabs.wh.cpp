@@ -4,7 +4,7 @@
 // @description     Opens folders as tabs in an existing Windows 11 File Explorer window and focuses already-open tabs instead of creating duplicates.
 // @version         1.0.0
 // @author          AFuatK
-// @github          https://github.com/AfuatK
+// @github          https://github.com/AFuatK
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lshlwapi -luser32
