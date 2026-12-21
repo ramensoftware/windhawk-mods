@@ -20,6 +20,14 @@ Hides virtual, VPN, and unwanted network adapters from the **Performance** tab i
 Windows Task Manager (`Taskmgr.exe`) **without disabling, uninstalling, or affecting
 any network connections**.
 
+**Before:**
+
+![Before](https://raw.githubusercontent.com/wdnno/images/main/before.png)
+
+**After:**
+
+![After](https://raw.githubusercontent.com/wdnno/images/main/after.png)
+
 ## Supported presets (enabled by default)
 - **LogMeIn Hamachi**
 - **Radmin VPN**
