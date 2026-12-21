@@ -38,9 +38,11 @@ and batch files start in the Quick Launch directory.
 
 ## Order
 
-Drag an icon along the bar to move it. New items come last, in alphabetical
-order. An item renamed from the bar keeps its place; renamed elsewhere, it
-comes last.
+At first, the items are in alphabetical order. Drag an icon along the bar to
+move it. A new item comes last, after the ones added before it. Several added
+at once, such as by pasting or dragging two or more shortcuts into the
+directory, come in alphabetical order. An item renamed from the bar keeps its
+place; renamed elsewhere, it comes last.
 
 ## Rename
 
@@ -118,13 +120,13 @@ taskbar. Here, they are for looks only.
   font** if set; icon fonts such as Segoe Fluent Icons must be named.
 
   ![A custom gripper character](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/17-custom-gripper.png)
-- **End spacing** is the gap after the icons, below them on a vertical
-  taskbar: the one you made by dragging the next gripper. Negative, it narrows
-  the bar: the icons that no longer fit whole are hidden, and a chevron lists
-  them in a menu, folders as submenus, as in Windows 98. The bar keeps at least
-  its title, else its first item, else its first 4 icons; the mod's log tells
-  when a value is raised to that. Once narrowed, the bar keeps its length, as
-  the band did, until you change **End spacing**: new items are hidden.
+- **End spacing** is the gap after the icons, below them on a vertical taskbar:
+  the one you made by dragging the next gripper. Negative, it narrows the bar:
+  the icons that no longer fit whole are hidden, and a chevron lists them in a
+  menu, folders as submenus, as in Windows 98 and XP. The bar keeps at least its
+  title, else its first item, else its first 4 icons; the mod's log tells when a
+  value is raised to that. Once narrowed, the bar keeps its length, as the band
+  did, until you change **End spacing**: new items are hidden.
 
   ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/09-chevron.png)
 
@@ -143,7 +145,10 @@ taskbar. Here, they are for looks only.
   Windows (Modifier la barre Quick Launch).
 - Large icons need buttons 40 pixels high, which a lowered taskbar may not
   give.
-- When the bar does not fit on the taskbar, it is hidden.
+- The bar is shown only whole, between Start and the notification area. When
+  it would run past them, such as with large icons, item names or many items
+  on a small screen, it is hidden until there is room again. A negative **End
+  spacing** shortens it instead: its last items go to the chevron.
 - While the mod runs, the Quick Launch directory itself cannot be renamed,
   moved or deleted; its content can.
 */
