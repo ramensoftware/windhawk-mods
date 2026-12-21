@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              mac-dynamic-island
 // @name            JunkiNotch
-// @description     MacBook-style Dynamic Island for Windows 11 with spring animations, Now Playing media controls, Live Lyrics, Companion, Workspace, Weather, Notes, Widgets, and Native Live Backdrop.
+// @description     A customizable notch for Windows 11 with media controls, synced lyrics, a Pomodoro timer, reminders, widgets, and live backdrop effects.
 // @version         1.0.0
 // @author          JunkiCraft
 // @github          https://github.com/JunkiCraft
@@ -61,7 +61,7 @@ Weather data: [Open-Meteo](https://open-meteo.com/) ([CC BY 4.0](https://creativ
   - islandStyle: notch
     $name: Island geometry style
     $options:
-      - notch: MacBook Notch (flush top edge)
+      - notch: Docked notch (flush top edge)
       - pill: Floating Pill
   - themeAppearance: dark
     $name: Appearance tone
@@ -827,9 +827,17 @@ namespace winrt::impl {
     };
 }
 
+// The released notification bridge discovers this legacy class by exact name.
 constexpr wchar_t kOverlayClassName[] = L"MacDynamicIslandOverlayClass";
-constexpr wchar_t kInputClassName[] = L"MacDynamicIslandInputClass";
-constexpr wchar_t kHostUnderlayClassName[] = L"MacDynamicIslandHostBackdropClass";
+constexpr bool IsJunkiNotchWindowClass(std::wstring_view name) {
+    return name.starts_with(L"JunkiNotch") || name.starts_with(L"MacDynamicIsland");
+}
+static_assert(IsJunkiNotchWindowClass(kOverlayClassName));
+static_assert(IsJunkiNotchWindowClass(L"JunkiNotchSettingsClass"));
+static_assert(!IsJunkiNotchWindowClass(L"CabinetWClass"));
+constexpr wchar_t kInputClassName[] = L"JunkiNotchInputClass";
+constexpr wchar_t kHostUnderlayClassName[] = L"JunkiNotchHostBackdropClass";
+// Keep the legacy lock so the old and new builds cannot run together.
 constexpr wchar_t kMutexName[] = L"Local\\MacDynamicIsland_Windhawk_v1";
 
 // Explicit Direct2D 1.1 Effect CLSIDs (verified against d2d1effects.h)
@@ -2940,6 +2948,7 @@ static HttpFetchResult HttpGetHttpsUtf8Ex(
     std::string& outBody,DWORD& outStatus,std::atomic<uint64_t>* cancelSeq=nullptr,
     uint64_t mySeq=0,HttpsRequestOptions options={});
 
+// Keep the existing Windows Credential Manager targets for users upgrading from the local build.
 static constexpr wchar_t kGoogleCalendarCredential[]=L"MacDynamicIsland/GoogleCalendar";
 static constexpr wchar_t kGeminiCredential[]=L"MacDynamicIsland/Gemini";
 static std::wstring ReadIslandCredential(const wchar_t* target) {
@@ -3926,8 +3935,13 @@ static bool ReadBoolMig(HKEY h,const wchar_t*k,const wchar_t*o,bool d){
     static ModSettings Load() {
         ModSettings s;
         HKEY hKey = nullptr;
-        RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Windhawk\\Engine\\Mods\\local@mac-dynamic-island\\Settings",
-                      0, KEY_READ, &hKey);
+        constexpr auto kCurrentSettings =
+            L"SOFTWARE\\Windhawk\\Engine\\Mods\\" WH_MOD_ID L"\\Settings";
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kCurrentSettings, 0, KEY_READ, &hKey) != ERROR_SUCCESS) {
+            RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+                          L"SOFTWARE\\Windhawk\\Engine\\Mods\\local@mac-dynamic-island\\Settings",
+                          0, KEY_READ, &hKey);
+        }
 StudioData::begin();
  s.hoverWeather=ReadBoolMig(hKey,L"weather.hover",nullptr,true);
  s.hoverBattery=ReadBoolMig(hKey,L"island.battery",nullptr,true);
@@ -5897,8 +5911,8 @@ static HttpFetchResult HttpGetHttpsUtf8Ex(
 
     HttpFetchResult res = HttpFetchResult::NetworkUnavailable;
     if (pOpen && pConn && pReq && pSend && pRecv && pQryHdr && pRead && pClose) {
-        HINTERNET_WH hSess = pOpen(L"MacDynamicIsland/3.9.0-rc.3-pro.158 (Windhawk)", 4, nullptr, nullptr, 0);
-        if (!hSess) hSess = pOpen(L"MacDynamicIsland/3.9.0-rc.3-pro.158 (Windhawk)", 0, nullptr, nullptr, 0);
+        HINTERNET_WH hSess = pOpen(L"JunkiNotch/" WH_MOD_VERSION L" (Windhawk)", 4, nullptr, nullptr, 0);
+        if (!hSess) hSess = pOpen(L"JunkiNotch/" WH_MOD_VERSION L" (Windhawk)", 0, nullptr, nullptr, 0);
         if (hSess) {
             if(pTimeouts){
                 const int t=options.lookupTimeout;
@@ -13964,7 +13978,7 @@ static bool CheckMonitorFullscreen(HMONITOR targetMon, const RECT& monRect, HWND
             wcscmp(cls, L"WorkerW") == 0 ||
             wcscmp(cls, L"Shell_TrayWnd") == 0 ||
             wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-            wcsncmp(cls, L"MacDynamicIsland", 16) == 0) {
+            IsJunkiNotchWindowClass(cls)) {
             return false;
         }
     }
@@ -17535,7 +17549,7 @@ static void DrawShadowIfEnabled(
     bool drawShadow = false;
     float intensity = 0.0f;
     if (mp.theme == IslandTheme::Solid) {
-        // Authentic MacBook Notch merges seamlessly into top bezel with zero shadow;
+        // Docked notch merges seamlessly into top bezel with zero shadow;
         // Floating Pill retains a single restrained ambient shadow
         drawShadow = (!g.isFlushNotch && g.h >= 16.0f);
         intensity = mp.shadowIntensity;
@@ -18685,7 +18699,7 @@ static BOOL CALLBACK EnumUnderlyingWinProc(HWND w, LPARAM lp) {
     GetClassNameW(w, cls, ARRAYSIZE(cls));
     if (_wcsicmp(cls, L"Progman") == 0 || _wcsicmp(cls, L"WorkerW") == 0 ||
         _wcsicmp(cls, L"Shell_TrayWnd") == 0 || _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0 ||
-        wcsncmp(cls, L"MacDynamicIsland", 16) == 0) {
+        IsJunkiNotchWindowClass(cls)) {
         return TRUE;
     }
     RECT wrc{};
@@ -33430,7 +33444,7 @@ struct View : SettingsUI::SettingsBase {
   fill(25,66,8,8,accent,4);fill(27,68,4,4,RGB(16,21,32),2);
   for(int j=0;j<3;++j)fill(36+4*j,67-(j%2)*2,2,6+(j%2)*4,white,1);
   txt(62,51,114,20,L"Dynamic Island",13,white,500);
-  fill(63,78,6,6,accent,3);txt(74,72,102,18,L"Pro.158",11,accent);
+  fill(63,78,6,6,accent,3);txt(74,72,102,18,WH_MOD_VERSION,11,accent);
   fill(18,103,156,1,RGB(42,42,44));
   fill(10,nav(page),172,30,RGB(42,42,45),8);
   for(int i:{0,1,2,3,4,14,5,6,7,8,9,10,11,12,13}){
@@ -34039,7 +34053,7 @@ struct View : SettingsUI::SettingsBase {
    toggle(L"notifications.enableBrightnessOsd",tr(L"Brightness",L"Độ sáng"));toggle(L"notifications.enableCapsLockOsd",L"Caps Lock");toggle(L"microphone.enableMuteOsd",tr(L"Microphone",L"Micrô"));
    section(tr(L"Popups",L"Thông báo"));toggle(L"notifications.enablePowerOsd",tr(L"Battery",L"Pin"));toggle(L"network.showStatusOsd",L"Wi-Fi");toggle(L"bluetooth.showConnectionOsd",L"Bluetooth");break;
   case 13:
-   section(L"Windhawk");row(L"MacBook Dynamic Island",L"Pro.158");
+   section(L"Windhawk");row(L"JunkiNotch",WH_MOD_VERSION);
    link(tr(L"Keyboard shortcuts",L"Phím tắt"),1);
    options(L"general.language",tr(L"Language",L"Ngôn ngữ"),tr(L"Island and settings",L"Island và cài đặt"),{{L"auto",tr(L"System",L"Hệ thống")},{L"vi",L"Tiếng Việt"},{L"en",L"English"}});
    break;
@@ -34131,7 +34145,7 @@ struct View : SettingsUI::SettingsBase {
  }
 };
 static std::unique_ptr<View> view;
-static constexpr wchar_t kClass[]=L"IslandGearSettings67";
+static constexpr wchar_t kClass[]=L"JunkiNotchSettingsClass";
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(!view)return DefWindowProcW(h,msg,w,l);
  auto& p=*view;
@@ -34260,7 +34274,7 @@ static void Open(IslandUiController& ui){
  int width=p.px(654),height=p.px(584);
  int x=mi.rcWork.left+((mi.rcWork.right-mi.rcWork.left)-width)/2;
  int y=mi.rcWork.top+((mi.rcWork.bottom-mi.rcWork.top)-height)/2;
- HWND created=CreateWindowExW(WS_EX_APPWINDOW,kClass,L"MacBook Dynamic Island",WS_POPUP|WS_SYSMENU|WS_CLIPCHILDREN,x,y,width,height,nullptr,nullptr,c.hInstance,nullptr);
+ HWND created=CreateWindowExW(WS_EX_APPWINDOW,kClass,L"JunkiNotch",WS_POPUP|WS_SYSMENU|WS_CLIPCHILDREN,x,y,width,height,nullptr,nullptr,c.hInstance,nullptr);
  if(!created){view.reset();window=nullptr;return;}
  ShowWindow(created,SW_SHOW);
  UpdateWindow(created);
@@ -38877,7 +38891,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
     ui->hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kOverlayClassName,
-        L"MacBook Dynamic Island",
+        L"JunkiNotch",
         WS_POPUP,
         ui->lastWinX,
         ui->lastWinY,
@@ -38901,7 +38915,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
     ui->inputHwnd = CreateWindowExW(
         WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kInputClassName,
-        L"MacBook Dynamic Island Input",
+        L"JunkiNotch Input",
         WS_POPUP,
         ui->lastWinX,
         ui->lastWinY,
@@ -39018,7 +39032,7 @@ static DWORD WINAPI UiThreadProc(LPVOID param) {
 
 BOOL Wh_ModInit() {
     g_whModContextActive.store(true, std::memory_order_release);
-    Wh_Log(L"Initializing MacBook Dynamic Island mod...");
+    Wh_Log(L"Initializing JunkiNotch mod...");
 
     // Skip secondary tool-mod / factory explorer.exe processes so only desktop shell spawns the island
     if (PCWSTR cmd = GetCommandLineW()) {
@@ -39156,7 +39170,7 @@ static void NotifySettingsChanged() {
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Uninitializing MacBook Dynamic Island mod...");
+    Wh_Log(L"Uninitializing JunkiNotch mod...");
     g_isShuttingDown.store(true);
     StopWeatherThread();
     auto rt = GetCurrentRuntimeState();
