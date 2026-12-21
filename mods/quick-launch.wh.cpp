@@ -374,6 +374,7 @@ taskbar. Here, they are for looks only.
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -605,19 +606,15 @@ static std::optional<winrt::Windows::UI::Color> ParseColor(PCWSTR text) {
 
 static std::optional<winrt::Windows::UI::Color> LoadColorSetting(
     PCWSTR name) {
-    PCWSTR text = Wh_GetStringSetting(name);
+    auto text = WindhawkUtils::StringSetting::make(name);
     auto color = ParseColor(text);
-    if (*text && !color)
-        Wh_Log(L"%s %s is not #RRGGBB or #AARRGGBB", name, text);
-    Wh_FreeStringSetting(text);
+    if (*text.get() && !color)
+        Wh_Log(L"%s %s is not #RRGGBB or #AARRGGBB", name, text.get());
     return color;
 }
 
 static std::wstring LoadStringSetting(PCWSTR name) {
-    PCWSTR text = Wh_GetStringSetting(name);
-    std::wstring value = text;
-    Wh_FreeStringSetting(text);
-    return value;
+    return WindhawkUtils::StringSetting::make(name).get();
 }
 
 // None for normal, the default.
