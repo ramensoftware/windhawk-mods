@@ -1643,6 +1643,7 @@ struct Bar {
     FrameworkElement repeater{nullptr};
     FrameworkElement tray{nullptr};
     FrameworkElement start{nullptr};
+    DependencyObject startParent{nullptr};  // when the bar was built
     TranslateTransform startTransform{nullptr};
     StackPanel panel{nullptr};    // grippers, title, buttons and chevron
     Button backdrop{nullptr};     // behind the panel and its margin
@@ -2174,7 +2175,7 @@ static void UpdateBarLayout() {
         // longer the one the icons were made for, or if the taskbar has moved
         // to an edge of the other direction, or changed its vertical width.
         bool vertical = bar.root.ActualHeight() > bar.root.ActualWidth();
-        if (VisualTreeHelper::GetParent(bar.start) != bar.repeater ||
+        if (VisualTreeHelper::GetParent(bar.start) != bar.startParent ||
             GetDpiForWindow(bar.taskbar) != bar.dpi ||
             vertical != bar.vertical ||
             (vertical && bar.root.ActualWidth() != bar.rowWidth)) {
@@ -2390,6 +2391,7 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     bar.repeater = repeater;
     bar.tray = tray;
     bar.start = start;
+    bar.startParent = VisualTreeHelper::GetParent(start);
     // On the left or right edge of the screen, the bar is vertical, its
     // buttons as wide as the taskbar.
     bool vertical = root.ActualHeight() > root.ActualWidth();
