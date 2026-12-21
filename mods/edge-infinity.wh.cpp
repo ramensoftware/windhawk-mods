@@ -37,16 +37,23 @@ resolved dynamically in memory across Edge updates.
   standalone** — no extension is required.
 - **Windhawk + Companion Extension:** If you also want the extra web effects —
   **Full OLED (`#000000`) / Acrylic** inside websites (**YouTube**, **YouTube
-  Music**, **Google**, Google Apps popup, GitHub, and dark sites),
+  Music**, **Google**, **Gmail**, **Spotify**, **WhatsApp Web**, **Mercado
+  Livre**, **Shopee**, **AliExpress**, **Epic Games**, **Steam**, **EA**,
+  **Ubisoft**, **GitHub**, **Reddit**, and dark sites in general),
   **hover-triggered 360° Galaxy Orbit borders**, and the **gradient video
-  progress bar** — install the included **Edge Infinity** companion extension (`edge-web-backdrop-extension`):
+  progress bar** — install the **Edge Infinity** companion extension from the
+  [Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/edge-infinity/hliiafhenfoioaanoaapkijjalakeonn)
+  or the included `edge-web-backdrop-extension`:
 
-1. Download [`edge-infinity-extension.zip`](https://github.com/julianom71/edge-infinity/releases/latest/download/edge-infinity-extension.zip) (or the `edge-web-backdrop-extension` folder from [github.com/julianom71/edge-infinity](https://github.com/julianom71/edge-infinity)) and extract it.
+1. **Download the companion extension:** [Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/edge-infinity/hliiafhenfoioaanoaapkijjalakeonn) (recommended, one click) or the direct ZIP [`edge-infinity-extension.zip`](https://github.com/julianom71/edge-infinity/releases/latest/download/edge-infinity-extension.zip). If you use the ZIP, extract it and follow the next steps; from the store, skip to step 5.
 2. Open `edge://extensions/` in Microsoft Edge.
 3. Enable **Developer mode** (left sidebar).
 4. Click **Load unpacked** and select the extracted folder.
-5. Click the **Edge Infinity** toolbar icon to switch between **Default**,
-   **Full OLED (`#000000`)**, **Acrylic**, and **Animar no Hover** at any time.
+5. Click the **Edge Infinity** toolbar icon. The popup has three tabs:
+   **Themes** (Default, Full OLED `#000000`, Acrylic), **Movement**
+   (hover animation on/off and animation speed from 0.25x to 3x), and
+   **Colors** (gradient profiles: Infinity, Ocean, Sunset, Emerald,
+   Golden Hour, and Arctic).
    - *Tip:* When using **Acrylic** on websites, also set **Web page background =
      Acrylic** in this Windhawk mod's settings.
 
