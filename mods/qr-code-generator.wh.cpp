@@ -10,16 +10,14 @@
 // @donateUrl       https://buymeacoffee.com/dpakb
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -ladvapi32 -lcomctl32
+// @compilerOptions -luser32 -lgdi32 -lshell32 -lole32 -ladvapi32 -lcomctl32 -lgdiplus -ld2d1 -ldwrite -lcomdlg32 -ldwmapi -lshcore
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # QR Code Generator
 
-![Sample Screenshot](https://raw.githubusercontent.com/DeepakBalaraman/qr-code-generator/master/assets/screenshot.png)
-
-Press **Win+Shift+Q** and a small flyout rises with whatever you
+Press **Win+Shift+Q** and a small card rises from the taskbar with whatever you
 last copied already turned into a QR code. Type or paste to change the content
 and the code redraws as you type. Copy the image or save it in whatever format
 and folder you like without leaving the card.
@@ -40,9 +38,10 @@ notification area is the other way in, and its left click opens the card too.
 - Clears or pastes with the two small buttons at the right end of the field, so
   the content can be swapped without reaching for the keyboard.
 - Understands what it is looking at. Bare domains such as `example.com` become
-  a working `https://` link, a copied file becomes a `file:///` link a phone can
-  open, and the card labels the content as a link, Wi-Fi details, a vCard, an
-  email address, a phone number, a location or plain text.
+  a working `https://` link, a copied file becomes a `file:///` link (drive
+  paths open on the same PC, while shared-folder paths can be opened by other
+  devices on the network), and the card labels the content as a link, Wi-Fi
+  details, a vCard, an email address, a phone number, a location or plain text.
 - Shows the QR version, error correction level and character count, and warns
   when the chosen colors are too close together to scan reliably.
 - Keeps the modules on whole pixels and supports square, rounded and dot
@@ -120,8 +119,8 @@ Everything happens locally: the mod never sends the content anywhere, and the
 clipboard is only read to build the code in front of you.
 
 A QR code carries text, so a screenshot or photo on the clipboard cannot become
-one. The field is a single line, which is what links and Wi-Fi details use;
-line breaks in copied text are folded into spaces by the edit field.
+one. The field shows a single line, which is what links and Wi-Fi details use;
+line breaks in copied text are kept in the code.
 
 Very long text is capped by the QR standard. When it no longer fits, the card
 says so, and with **Adaptive error correction** on it first retries at a lower
@@ -188,7 +187,7 @@ build without exceptions. Thanks, Nayuki.
     $description: "Turn example.com into https://example.com so phone cameras open it as a link."
   - FilePathToUrl: true
     $name: Turn copied files into links
-    $description: "Encode a copied file as a file:/// link that another device on your network can open."
+    $description: "Encode a copied file as a file:/// link. Drive paths open on this PC, while shared-folder paths can be opened by other devices on the network."
   - CloseOnFocusLoss: true
     $name: Close when clicking elsewhere
     $description: "Dismiss the card when it loses focus, like the clipboard flyout."
@@ -419,6 +418,8 @@ build without exceptions. Thanks, Nayuki.
 #include <d2d1.h>
 #include <d2d1helper.h>
 #include <dwrite.h>
+#include <dwmapi.h>
+#include <shellscalingapi.h>
 #include <objbase.h>
 #include <windhawk_utils.h>
 
@@ -437,7 +438,6 @@ build without exceptions. Thanks, Nayuki.
 // ---------------------------------------------------------------------------
 
 constexpr PCWSTR kCardClass = L"WindhawkQrCard";
-constexpr PCWSTR kToolMutexName = L"windhawk-tool-mod_" WH_MOD_ID;
 
 constexpr UINT kMsgApplySettings = WM_APP + 0x101;
 
@@ -516,18 +516,6 @@ void SafeRelease(T*& object) {
         object->Release();
         object = nullptr;
     }
-}
-
-template <typename T>
-T GetProc(PCWSTR module, const char* name) {
-    HMODULE handle = GetModuleHandleW(module);
-    if (!handle) {
-        handle = LoadLibraryExW(module, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    }
-    if (!handle) {
-        return nullptr;
-    }
-    return reinterpret_cast<T>(GetProcAddress(handle, name));
 }
 
 std::wstring Trim(const std::wstring& text) {
@@ -670,8 +658,8 @@ Color OnColor(const Color& background) {
 // QR encoder: Project Nayuki's QR Code generator library (MIT).
 // https://github.com/nayuki/QR-Code-generator
 //
-// Trimmed to the header and implementation this mod uses, and its throw
-// statements are replaced with std::abort() so the mod never depends on
+// Trimmed to the header and implementation this mod uses, and its error
+// paths call std::abort() instead of throwing so the mod never depends on
 // exception support. The caller checks the version-40 capacity first, so
 // those abort paths are unreachable.
 // ---------------------------------------------------------------------------
@@ -702,7 +690,6 @@ Color OnColor(const Color& background) {
 
 #include <array>
 #include <cstdint>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -1182,24 +1169,6 @@ class QrCode final {
 
 
 
-/*---- Public exception class ----*/
-
-/* 
- * Thrown when the supplied data does not fit any QR Code version. Ways to handle this exception include:
- * - Decrease the error correction level if it was greater than Ecc::LOW.
- * - If the encodeSegments() function was called with a maxVersion argument, then increase
- *   it if it was less than QrCode::MAX_VERSION. (This advice does not apply to the other
- *   factory functions because they search all versions up to QrCode::MAX_VERSION.)
- * - Split the text data into better or optimal segments in order to reduce the number of bits required.
- * - Change the text or binary data to be shorter.
- * - Change the text to fit the character set of a particular segment mode (e.g. alphanumeric).
- * - Propagate the error upward to the caller/user.
- */
-class data_too_long : public std::length_error {
-	
-	public: explicit data_too_long(const std::string &msg);
-	
-};
 
 
 
@@ -1254,7 +1223,6 @@ class BitBuffer final : public std::vector<bool> {
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
-#include <sstream>
 #include <utility>
 
 using std::int8_t;
@@ -1495,13 +1463,7 @@ QrCode QrCode::encodeSegments(const vector<QrSegment> &segs, Ecc ecl,
 		if (dataUsedBits != -1 && dataUsedBits <= dataCapacityBits)
 			break;  // This version number is found to be suitable
 		if (version >= maxVersion) {  // All versions in the range could not fit the given data
-			std::ostringstream sb;
-			if (dataUsedBits == -1)
-				sb << "Segment too long";
-			else {
-				sb << "Data length = " << dataUsedBits << " bits, ";
-				sb << "Max capacity = " << dataCapacityBits << " bits";
-			}
+			// The caller checks the capacity first, so this path is unreachable.
 			std::abort();
 		}
 	}
@@ -2034,11 +1996,6 @@ const int8_t QrCode::NUM_ERROR_CORRECTION_BLOCKS[4][41] = {
 };
 
 
-data_too_long::data_too_long(const std::string &msg) :
-	std::length_error(msg) {}
-
-
-
 /*---- Class BitBuffer ----*/
 
 BitBuffer::BitBuffer()
@@ -2221,6 +2178,7 @@ void LoadLogoImage();
 struct QrResult {
     bool ok = false;
     bool empty = true;
+    ContentKind kind = kContentEmpty;
     std::wstring error;
     std::vector<uint8_t> modules;
     int size = 0;
@@ -2260,28 +2218,9 @@ void SetStatusToast(const std::wstring& text, DWORD milliseconds = kToastDuratio
 }
 
 std::wstring GetStringSetting(PCWSTR name) {
-    PCWSTR value = Wh_GetStringSetting(name);
-    std::wstring result = value ? value : L"";
-    if (value) {
-        Wh_FreeStringSetting(value);
-    }
-    return Trim(result);
-}
-
-bool GetBoolSetting(PCWSTR name, bool fallback) {
-    const std::wstring value = GetStringSetting(name);
-    if (value.empty()) {
-        return fallback;
-    }
-    return Wh_GetIntSetting(name) != 0;
-}
-
-int GetIntSetting(PCWSTR name, int fallback) {
-    const std::wstring value = GetStringSetting(name);
-    if (value.empty()) {
-        return fallback;
-    }
-    return Wh_GetIntSetting(name);
+    const auto value = WindhawkUtils::StringSetting::make(name);
+    const PCWSTR raw = value.get();
+    return Trim(raw ? raw : L"");
 }
 
 // Turns the key named in the settings into a virtual-key code. Returns false
@@ -2489,16 +2428,16 @@ Settings LoadSettings(bool withDesign = true) {
         }
     }
     UINT mods = MOD_NOREPEAT;
-    if (GetBoolSetting(L"Shortcut.HotkeyWin", true)) {
+    if (Wh_GetIntSetting(L"Shortcut.HotkeyWin") != 0) {
         mods |= MOD_WIN;
     }
-    if (GetBoolSetting(L"Shortcut.HotkeyCtrl", false)) {
+    if (Wh_GetIntSetting(L"Shortcut.HotkeyCtrl") != 0) {
         mods |= MOD_CONTROL;
     }
-    if (GetBoolSetting(L"Shortcut.HotkeyAlt", false)) {
+    if (Wh_GetIntSetting(L"Shortcut.HotkeyAlt") != 0) {
         mods |= MOD_ALT;
     }
-    if (GetBoolSetting(L"Shortcut.HotkeyShift", true)) {
+    if (Wh_GetIntSetting(L"Shortcut.HotkeyShift") != 0) {
         mods |= MOD_SHIFT;
     }
     if (!(mods & (MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_SHIFT))) {
@@ -2526,27 +2465,26 @@ Settings LoadSettings(bool withDesign = true) {
     s.monitor = ParseMonitor(GetStringSetting(L"Placement.Monitor"));
     s.position = ParsePosition(GetStringSetting(L"Placement.Position"));
     s.horizontalOffset =
-        std::clamp(GetIntSetting(L"Placement.HorizontalOffset", 0), -4000, 4000);
+        std::clamp(Wh_GetIntSetting(L"Placement.HorizontalOffset"), -4000, 4000);
     s.verticalOffset =
-        std::clamp(GetIntSetting(L"Placement.VerticalOffset", 0), -4000, 4000);
-    s.followClipboard = GetBoolSetting(L"Behavior.FollowClipboard", true);
-    s.assumeHttps = GetBoolSetting(L"Behavior.AssumeHttps", true);
-    s.filePathToUrl = GetBoolSetting(L"Behavior.FilePathToUrl", true);
-    s.closeOnFocusLoss = GetBoolSetting(L"Behavior.CloseOnFocusLoss", true);
-    s.closeOnCopy = GetBoolSetting(L"Behavior.CloseOnCopy", false);
-    s.copyOnClick = GetBoolSetting(L"Behavior.CopyOnClick", true);
-    s.showTrayIcon = GetBoolSetting(L"Behavior.ShowTrayIcon", true);
+        std::clamp(Wh_GetIntSetting(L"Placement.VerticalOffset"), -4000, 4000);
+    s.followClipboard = Wh_GetIntSetting(L"Behavior.FollowClipboard") != 0;
+    s.assumeHttps = Wh_GetIntSetting(L"Behavior.AssumeHttps") != 0;
+    s.filePathToUrl = Wh_GetIntSetting(L"Behavior.FilePathToUrl") != 0;
+    s.closeOnFocusLoss = Wh_GetIntSetting(L"Behavior.CloseOnFocusLoss") != 0;
+    s.closeOnCopy = Wh_GetIntSetting(L"Behavior.CloseOnCopy") != 0;
+    s.copyOnClick = Wh_GetIntSetting(L"Behavior.CopyOnClick") != 0;
+    s.showTrayIcon = Wh_GetIntSetting(L"Behavior.ShowTrayIcon") != 0;
     s.trayClickMenu =
         EqualsNoCase(GetStringSetting(L"Behavior.TrayClick").c_str(), L"menu");
-    s.autoCloseSeconds = std::clamp(GetIntSetting(L"Behavior.AutoCloseSeconds", 0),
-                                    0, 600);
+    s.autoCloseSeconds =
+        std::clamp(Wh_GetIntSetting(L"Behavior.AutoCloseSeconds"), 0, 600);
 
     s.ecc = ParseEcc(GetStringSetting(L"Code.ErrorCorrection"));
-    s.adaptiveEcc = GetBoolSetting(L"Code.AdaptiveEcc", true);
+    s.adaptiveEcc = Wh_GetIntSetting(L"Code.AdaptiveEcc") != 0;
     s.mask = ParseMask(GetStringSetting(L"Code.Mask"));
-    s.quietZone = std::clamp(GetIntSetting(L"Code.QuietZone", 4), 0, 8);
-    s.codeSize = std::clamp(GetIntSetting(L"Code.Size", kDefaultCodeSize), 160,
-                            360);
+    s.quietZone = std::clamp(Wh_GetIntSetting(L"Code.QuietZone"), 0, 8);
+    s.codeSize = std::clamp(Wh_GetIntSetting(L"Code.Size"), 160, 360);
     const std::wstring shape = GetStringSetting(L"Code.ModuleShape");
     s.moduleShape = shape == L"rounded" ? kShapeRounded
                     : shape == L"dots"  ? kShapeDots
@@ -2584,7 +2522,7 @@ Settings LoadSettings(bool withDesign = true) {
         s.customBackground = color;
     }
     s.logoPath = GetStringSetting(L"Code.Logo");
-    s.logoPercent = std::clamp(GetIntSetting(L"Code.LogoSize", 18), 8, 30);
+    s.logoPercent = std::clamp(Wh_GetIntSetting(L"Code.LogoSize"), 8, 30);
 
     const std::wstring theme = GetStringSetting(L"Appearance.Theme");
     s.theme = theme == L"light" ? kThemeLight
@@ -2597,13 +2535,13 @@ Settings LoadSettings(bool withDesign = true) {
             s.accent = color;
         }
     }
-    s.cardTint = GetBoolSetting(L"Appearance.CardTint", false);
-    s.opacity = std::clamp(GetIntSetting(L"Appearance.Opacity", 100), 40, 100);
-    s.showStatus = GetBoolSetting(L"Appearance.ShowStatus", true);
-    s.showHints = GetBoolSetting(L"Appearance.ShowHints", true);
-    s.animation = GetBoolSetting(L"Appearance.Animation", true);
+    s.cardTint = Wh_GetIntSetting(L"Appearance.CardTint") != 0;
+    s.opacity = std::clamp(Wh_GetIntSetting(L"Appearance.Opacity"), 40, 100);
+    s.showStatus = Wh_GetIntSetting(L"Appearance.ShowStatus") != 0;
+    s.showHints = Wh_GetIntSetting(L"Appearance.ShowHints") != 0;
+    s.animation = Wh_GetIntSetting(L"Appearance.Animation") != 0;
 
-    s.askWhereToSave = GetBoolSetting(L"Saving.AskWhereToSave", true);
+    s.askWhereToSave = Wh_GetIntSetting(L"Saving.AskWhereToSave") != 0;
     const std::wstring format = GetStringSetting(L"Saving.Format");
     s.saveFormat = format == L"jpg"    ? kFormatJpg
                    : format == L"bmp"  ? kFormatBmp
@@ -2612,14 +2550,14 @@ Settings LoadSettings(bool withDesign = true) {
                    : format == L"svg"  ? kFormatSvg
                                        : kFormatPng;
     s.exportSize =
-        std::clamp(GetIntSetting(L"Saving.ExportSize", 1024), 128, 4096);
+        std::clamp(Wh_GetIntSetting(L"Saving.ExportSize"), 128, 4096);
     s.transparentBackground =
-        GetBoolSetting(L"Saving.TransparentBackground", false);
+        Wh_GetIntSetting(L"Saving.TransparentBackground") != 0;
     s.caption = FoldCaption(GetStringSetting(L"Saving.Caption"));
     s.jpegQuality =
-        std::clamp(GetIntSetting(L"Saving.JpegQuality", 92), 40, 100);
+        std::clamp(Wh_GetIntSetting(L"Saving.JpegQuality"), 40, 100);
     s.saveFolder = GetStringSetting(L"Saving.Folder");
-    s.saveTextFile = GetBoolSetting(L"Saving.SaveTextFile", false);
+    s.saveTextFile = Wh_GetIntSetting(L"Saving.SaveTextFile") != 0;
     if (withDesign) {
         RestoreDesign(s);
     }
@@ -2695,18 +2633,18 @@ void RestoreDesign(Settings& s) {
 // always differ - the card's own choices live there - and every settings change
 // would wipe the panel.
 struct DesignBaseline {
-    int shape;
-    int finder;
-    int palette;
-    int gradient;
-    uint32_t ink;
-    uint32_t paper;
-    uint32_t finderInk;
-    int finderOn;
-    uint32_t gradientEnd;
-    int format;
-    int exportSize;
-    int transparent;
+    int shape = 0;
+    int finder = 0;
+    int palette = 0;
+    int gradient = 0;
+    uint32_t ink = 0;
+    uint32_t paper = 0;
+    uint32_t finderInk = 0;
+    int finderOn = 0;
+    uint32_t gradientEnd = 0;
+    int format = 0;
+    int exportSize = 0;
+    int transparent = 0;
 };
 
 DesignBaseline g_designBaseline{};
@@ -2729,9 +2667,76 @@ DesignBaseline BaselineOf(const Settings& s) {
     return baseline;
 }
 
-void RememberDesignBaseline(const Settings& fresh) {
-    g_designBaseline = BaselineOf(fresh);
+bool BaselineDiffers(const DesignBaseline& a, const DesignBaseline& b) {
+    return a.shape != b.shape || a.finder != b.finder ||
+           a.palette != b.palette || a.gradient != b.gradient ||
+           a.ink != b.ink || a.paper != b.paper ||
+           a.finderInk != b.finderInk || a.finderOn != b.finderOn ||
+           a.gradientEnd != b.gradientEnd || a.format != b.format ||
+           a.exportSize != b.exportSize || a.transparent != b.transparent;
+}
+
+// The settings the baseline was taken from are kept in the mod's own storage
+// as well. The tool process is restarted when Windhawk reloads the mod, so a
+// settings edit made while it was not running would otherwise never be compared
+// against the baseline it was replacing.
+constexpr int kBaselineRevision = 1;
+
+void SaveBaseline(const DesignBaseline& baseline) {
+    Wh_SetIntValue(L"base.revision", kBaselineRevision);
+    Wh_SetIntValue(L"base.shape", baseline.shape);
+    Wh_SetIntValue(L"base.finder", baseline.finder);
+    Wh_SetIntValue(L"base.palette", baseline.palette);
+    Wh_SetIntValue(L"base.gradient", baseline.gradient);
+    Wh_SetIntValue(L"base.ink", static_cast<int>(baseline.ink));
+    Wh_SetIntValue(L"base.paper", static_cast<int>(baseline.paper));
+    Wh_SetIntValue(L"base.finderInk", static_cast<int>(baseline.finderInk));
+    Wh_SetIntValue(L"base.finderOn", baseline.finderOn);
+    Wh_SetIntValue(L"base.gradientEnd", static_cast<int>(baseline.gradientEnd));
+    Wh_SetIntValue(L"base.format", baseline.format);
+    Wh_SetIntValue(L"base.exportSize", baseline.exportSize);
+    Wh_SetIntValue(L"base.transparent", baseline.transparent);
+}
+
+bool LoadBaseline(DesignBaseline& out) {
+    if (Wh_GetIntValue(L"base.revision", 0) != kBaselineRevision) {
+        return false;
+    }
+    DesignBaseline baseline;
+    baseline.shape = std::clamp(Wh_GetIntValue(L"base.shape", 0), 0, 2);
+    baseline.finder = std::clamp(Wh_GetIntValue(L"base.finder", 0), 0, 2);
+    baseline.palette = std::clamp(Wh_GetIntValue(L"base.palette", 0), 0, 7);
+    baseline.gradient = std::clamp(Wh_GetIntValue(L"base.gradient", 0), 0, 3);
+    baseline.ink = static_cast<uint32_t>(Wh_GetIntValue(L"base.ink", 0));
+    baseline.paper = static_cast<uint32_t>(Wh_GetIntValue(L"base.paper", 0));
+    baseline.finderInk =
+        static_cast<uint32_t>(Wh_GetIntValue(L"base.finderInk", 0));
+    baseline.finderOn = Wh_GetIntValue(L"base.finderOn", 0) != 0 ? 1 : 0;
+    baseline.gradientEnd =
+        static_cast<uint32_t>(Wh_GetIntValue(L"base.gradientEnd", 0));
+    baseline.format = std::clamp(Wh_GetIntValue(L"base.format", 0), 0, 5);
+    baseline.exportSize =
+        std::clamp(Wh_GetIntValue(L"base.exportSize", 1024), 128, 4096);
+    baseline.transparent =
+        Wh_GetIntValue(L"base.transparent", 0) != 0 ? 1 : 0;
+    out = baseline;
+    return true;
+}
+
+// Called once when the UI starts with the settings as freshly loaded. If the
+// mod's own storage still holds the baseline from the previous run and the
+// settings moved since then, the stored design is stale and gives way just as
+// it does when the change arrives while the tool is running.
+void InitializeDesignBaseline(const Settings& fresh) {
+    const DesignBaseline now = BaselineOf(fresh);
+    DesignBaseline stored{};
+    if (LoadBaseline(stored) && BaselineDiffers(stored, now) &&
+        Wh_GetIntValue(L"design.revision", 0) == kDesignRevision) {
+        ForgetDesign();
+    }
+    g_designBaseline = now;
     g_designBaselineKnown = true;
+    SaveBaseline(now);
 }
 
 // A settings change is the newest word on the options the card can also set,
@@ -2743,18 +2748,12 @@ void ReconcileDesign(const Settings& fresh) {
     const bool known = g_designBaselineKnown;
     g_designBaseline = now;
     g_designBaselineKnown = true;
+    SaveBaseline(now);
     if (!known) {
         return;
     }
-    const bool moved =
-        now.shape != before.shape || now.finder != before.finder ||
-        now.palette != before.palette || now.gradient != before.gradient ||
-        now.ink != before.ink || now.paper != before.paper ||
-        now.finderInk != before.finderInk || now.finderOn != before.finderOn ||
-        now.gradientEnd != before.gradientEnd || now.format != before.format ||
-        now.exportSize != before.exportSize ||
-        now.transparent != before.transparent;
-    if (moved && Wh_GetIntValue(L"design.revision", 0) == kDesignRevision) {
+    if (BaselineDiffers(now, before) &&
+        Wh_GetIntValue(L"design.revision", 0) == kDesignRevision) {
         ForgetDesign();
     }
 }
@@ -3001,24 +3000,40 @@ bool LooksLikeWindowsPath(const std::wstring& text) {
         text.find(L'\r') != std::wstring::npos) {
         return false;
     }
+    // Characters Windows never allows in a path mean this is ordinary text
+    // that happens to start like a path, not a path to turn into a link.
+    for (wchar_t c : text) {
+        if (c < 0x20 || c == 0x7F || c == L'<' || c == L'>' || c == L'"' ||
+            c == L'|' || c == L'?' || c == L'*') {
+            return false;
+        }
+    }
     const bool drive = iswalpha(text[0]) && text[1] == L':' &&
                        (text[2] == L'\\' || text[2] == L'/');
-    const bool unc = text.size() > 2 && text[0] == L'\\' && text[1] == L'\\';
-    if (!drive && !unc) {
+    if (drive) {
+        return true;
+    }
+    if (text[0] != L'\\' || text[1] != L'\\') {
         return false;
     }
-    return GetFileAttributesW(text.c_str()) != INVALID_FILE_ATTRIBUTES;
+    // A device path (\\?\ or \\.\) is not something a browser can open, so it
+    // stays plain text.
+    if (text[2] == L'?' || text[2] == L'.') {
+        return false;
+    }
+    // A shared folder needs both a server and a share name: \\server\share.
+    const size_t serverEnd = text.find_first_of(L"\\/", 2);
+    if (serverEnd == std::wstring::npos || serverEnd == 2) {
+        return false;
+    }
+    return text.find_first_not_of(L"\\/", serverEnd) != std::wstring::npos;
 }
 
-// Encodes a path as a file URL, percent-encoding everything a phone needs.
+// Encodes a path as a file URL, percent-encoding everything a browser or phone
+// needs escaped. The path is already absolute (a drive or UNC path), so this is
+// pure text work and never touches the file or the network.
 std::wstring FilePathToFileUrl(const std::wstring& path) {
-    wchar_t full[1024];
-    const DWORD length = GetFullPathNameW(path.c_str(), ARRAYSIZE(full), full,
-                                          nullptr);
-    if (length == 0 || length >= ARRAYSIZE(full)) {
-        return {};
-    }
-    std::wstring normalized = full;
+    std::wstring normalized = path;
     for (wchar_t& c : normalized) {
         if (c == L'\\') {
             c = L'/';
@@ -3229,6 +3244,7 @@ void BuildQr(const std::wstring& raw, QrResult& out) {
     // waiting for content.
     out.empty = false;
     out.encodedText = normalized;
+    out.kind = DetectContentKind(normalized);
     out.utf8 = Utf8FromWide(normalized);
     out.textLength = static_cast<int>(normalized.size());
 
@@ -3318,21 +3334,6 @@ ClipboardContent ReadClipboardContent(HWND owner) {
                     static_cast<const wchar_t*>(GlobalLock(handle))) {
                 content.text = text;
                 content.hasText = true;
-            }
-            GlobalUnlock(handle);
-        }
-    }
-    if (!content.hasText && IsClipboardFormatAvailable(CF_TEXT)) {
-        if (HANDLE handle = GetClipboardData(CF_TEXT)) {
-            if (const char* text = static_cast<const char*>(GlobalLock(handle))) {
-                const int length = MultiByteToWideChar(CP_ACP, 0, text, -1,
-                                                       nullptr, 0);
-                if (length > 1) {
-                    std::wstring wide(static_cast<size_t>(length - 1), L'\0');
-                    MultiByteToWideChar(CP_ACP, 0, text, -1, wide.data(), length);
-                    content.text = wide;
-                    content.hasText = true;
-                }
             }
             GlobalUnlock(handle);
         }
@@ -3826,112 +3827,59 @@ bool FormatKeepsTransparency(int format) {
            format == kFormatSvg;
 }
 
-const CLSID* EncoderForFormat(int format) {
-    static const CLSID encoders[] = {
-        {0x557CF406, 0x1A04, 0x11D3, {0x9A, 0x73, 0, 0, 0xF8, 0x1E, 0xF3, 0x2E}},
-        {0x557CF401, 0x1A04, 0x11D3, {0x9A, 0x73, 0, 0, 0xF8, 0x1E, 0xF3, 0x2E}},
-        {0x557CF400, 0x1A04, 0x11D3, {0x9A, 0x73, 0, 0, 0xF8, 0x1E, 0xF3, 0x2E}},
-        {0x557CF402, 0x1A04, 0x11D3, {0x9A, 0x73, 0, 0, 0xF8, 0x1E, 0xF3, 0x2E}},
-        {0x557CF405, 0x1A04, 0x11D3, {0x9A, 0x73, 0, 0, 0xF8, 0x1E, 0xF3, 0x2E}},
-    };
-    return &encoders[format == kFormatJpg ? 1 : format == kFormatBmp ? 2 :
-                     format == kFormatGif ? 3 : format == kFormatTiff ? 4 : 0];
+constexpr INT kPixelFormat32bppArgb = 0x0026200A;
+
+PCWSTR EncoderMimeForFormat(int format) {
+    switch (format) {
+        case kFormatJpg:
+            return L"image/jpeg";
+        case kFormatBmp:
+            return L"image/bmp";
+        case kFormatGif:
+            return L"image/gif";
+        case kFormatTiff:
+            return L"image/tiff";
+        default:
+            return L"image/png";
+    }
 }
 
-using GpStatus = int;
-using GpImage = void;
-using GpBitmap = void;
-using GdiplusStartupFn = GpStatus(WINAPI*)(ULONG_PTR*, const void*, void*);
-using GdiplusShutdownFn = void(WINAPI*)(ULONG_PTR);
-using GdipCreateBitmapFromScan0Fn = GpStatus(WINAPI*)(INT, INT, INT, INT,
-                                                     BYTE*, GpBitmap**);
-using GdipSaveImageToFileFn = GpStatus(WINAPI*)(GpImage*, const WCHAR*,
-                                               const CLSID*, const void*);
-using GdipDisposeImageFn = GpStatus(WINAPI*)(GpImage*);
-using GdipCreateBitmapFromFileFn = GpStatus(WINAPI*)(const WCHAR*, GpBitmap**);
-using GdipGetImageWidthFn = GpStatus(WINAPI*)(GpImage*, UINT*);
-using GdipGetImageHeightFn = GpStatus(WINAPI*)(GpImage*, UINT*);
-using GdipBitmapLockBitsFn = GpStatus(WINAPI*)(GpBitmap*, const void*, UINT,
-                                              int, void*);
-using GdipBitmapUnlockBitsFn = GpStatus(WINAPI*)(GpBitmap*, void*);
-
-struct GpRect {
-    INT x;
-    INT y;
-    INT width;
-    INT height;
-};
-
-// The shape GdipBitmapLockBits writes its locked view into.
-struct GpBitmapData {
-    UINT width;
-    UINT height;
-    INT stride;
-    INT pixelFormat;
-    void* scan0;
-    UINT_PTR reserved;
-};
-
-struct GdiplusApi {
-    ULONG_PTR token = 0;
-    GdiplusShutdownFn shutdown = nullptr;
-    GdipCreateBitmapFromScan0Fn createBitmap = nullptr;
-    GdipSaveImageToFileFn saveImageToFile = nullptr;
-    GdipDisposeImageFn disposeImage = nullptr;
-    GdipCreateBitmapFromFileFn createBitmapFromFile = nullptr;
-    GdipGetImageWidthFn getImageWidth = nullptr;
-    GdipGetImageHeightFn getImageHeight = nullptr;
-    GdipBitmapLockBitsFn lockBits = nullptr;
-    GdipBitmapUnlockBitsFn unlockBits = nullptr;
-};
-
-GdiplusApi g_gdiplus;
-
-template <typename T>
-bool ResolveGdiplus(HMODULE module, const char* name, T& out) {
-    out = reinterpret_cast<T>(GetProcAddress(module, name));
-    return out != nullptr;
+bool FindEncoderForFormat(int format, CLSID& clsid) {
+    UINT count = 0;
+    UINT size = 0;
+    if (Gdiplus::GetImageEncodersSize(&count, &size) != Gdiplus::Ok ||
+        count == 0 || size == 0) {
+        return false;
+    }
+    std::vector<Gdiplus::ImageCodecInfo> encoders(count);
+    if (Gdiplus::GetImageEncoders(
+            count, static_cast<UINT>(encoders.size() * sizeof(encoders[0])),
+            encoders.data()) != Gdiplus::Ok) {
+        return false;
+    }
+    const PCWSTR mime = EncoderMimeForFormat(format);
+    for (const Gdiplus::ImageCodecInfo& encoder : encoders) {
+        if (encoder.MimeType && _wcsicmp(encoder.MimeType, mime) == 0) {
+            clsid = encoder.Clsid;
+            return true;
+        }
+    }
+    return false;
 }
+
+ULONG_PTR g_gdiplusToken = 0;
 
 bool EnsureGdiplus() {
-    if (g_gdiplus.token) {
+    if (g_gdiplusToken) {
         return true;
     }
-    HMODULE module = LoadLibraryExW(L"gdiplus.dll", nullptr,
-                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!module) {
-        Wh_Log(L"gdiplus.dll is unavailable");
+    Gdiplus::GdiplusStartupInput input;
+    if (Gdiplus::GdiplusStartup(&g_gdiplusToken, &input, nullptr) !=
+        Gdiplus::Ok) {
+        g_gdiplusToken = 0;
+        Wh_Log(L"GdiplusStartup failed");
         return false;
     }
-    auto startup = reinterpret_cast<GdiplusStartupFn>(
-        GetProcAddress(module, "GdiplusStartup"));
-    if (!startup ||
-        !ResolveGdiplus(module, "GdiplusShutdown", g_gdiplus.shutdown) ||
-        !ResolveGdiplus(module, "GdipCreateBitmapFromScan0",
-                        g_gdiplus.createBitmap) ||
-        !ResolveGdiplus(module, "GdipSaveImageToFile",
-                        g_gdiplus.saveImageToFile) ||
-        !ResolveGdiplus(module, "GdipDisposeImage", g_gdiplus.disposeImage)) {
-        return false;
-    }
-    struct StartupInput {
-        uint32_t version;
-        void* callback;
-        BOOL suppressBackground;
-        BOOL suppressExternal;
-    } input = {1, nullptr, FALSE, FALSE};
-    if (startup(&g_gdiplus.token, &input, nullptr) != 0) {
-        g_gdiplus.token = 0;
-        return false;
-    }
-    // Reading a picture is only needed by the logo, so a missing export turns
-    // the logo off rather than breaking the save path.
-    ResolveGdiplus(module, "GdipCreateBitmapFromFile",
-                   g_gdiplus.createBitmapFromFile);
-    ResolveGdiplus(module, "GdipGetImageWidth", g_gdiplus.getImageWidth);
-    ResolveGdiplus(module, "GdipGetImageHeight", g_gdiplus.getImageHeight);
-    ResolveGdiplus(module, "GdipBitmapLockBits", g_gdiplus.lockBits);
-    ResolveGdiplus(module, "GdipBitmapUnlockBits", g_gdiplus.unlockBits);
     return true;
 }
 
@@ -3948,22 +3896,19 @@ void LoadLogoImage() {
     if (path.empty()) {
         return;
     }
-    if (!EnsureGdiplus() || !g_gdiplus.createBitmapFromFile ||
-        !g_gdiplus.getImageWidth || !g_gdiplus.getImageHeight ||
-        !g_gdiplus.lockBits || !g_gdiplus.unlockBits) {
+    if (!EnsureGdiplus()) {
         g_logo.failed = true;
         return;
     }
-    GpBitmap* bitmap = nullptr;
-    if (g_gdiplus.createBitmapFromFile(path.c_str(), &bitmap) != 0 || !bitmap) {
+    Gdiplus::Bitmap* bitmap = Gdiplus::Bitmap::FromFile(path.c_str());
+    if (!bitmap || bitmap->GetLastStatus() != Gdiplus::Ok) {
         Wh_Log(L"Could not read the logo: %s", path.c_str());
+        delete bitmap;
         g_logo.failed = true;
         return;
     }
-    UINT width = 0;
-    UINT height = 0;
-    g_gdiplus.getImageWidth(bitmap, &width);
-    g_gdiplus.getImageHeight(bitmap, &height);
+    const UINT width = bitmap->GetWidth();
+    const UINT height = bitmap->GetHeight();
     // The logo is a mark, drawn at most a third of a code that tops out at 4096
     // pixels wide. Every pixel of the file is kept in this process for as long
     // as the setting names it, so a full size photograph - which is the easy
@@ -3973,19 +3918,19 @@ void LoadLogoImage() {
     if (width == 0 || height == 0 || width > kMaxLogoPixels ||
         height > kMaxLogoPixels) {
         Wh_Log(L"Logo is not a usable size: %ux%u", width, height);
-        g_gdiplus.disposeImage(bitmap);
+        delete bitmap;
         g_logo.failed = width == 0 || height == 0;
         g_logo.tooLarge = !g_logo.failed;
         return;
     }
-    GpRect rect{0, 0, static_cast<INT>(width), static_cast<INT>(height)};
-    GpBitmapData data{};
-    constexpr int kPixelFormat32bppArgb = 0x0026200A;
-    constexpr UINT kImageLockModeRead = 1;
-    if (g_gdiplus.lockBits(bitmap, &rect, kImageLockModeRead,
-                           kPixelFormat32bppArgb, &data) != 0 ||
-        !data.scan0) {
-        g_gdiplus.disposeImage(bitmap);
+    Gdiplus::Rect rect(0, 0, static_cast<INT>(width), static_cast<INT>(height));
+    Gdiplus::BitmapData data{};
+    if (bitmap->LockBits(&rect, Gdiplus::ImageLockModeRead,
+                         static_cast<Gdiplus::PixelFormat>(
+                             kPixelFormat32bppArgb),
+                         &data) != Gdiplus::Ok ||
+        !data.Scan0) {
+        delete bitmap;
         g_logo.failed = true;
         return;
     }
@@ -3993,15 +3938,15 @@ void LoadLogoImage() {
     // A bottom-up buffer reports a negative stride and starts at its last row,
     // so the sign decides where each row actually begins. A stride narrower
     // than a row would read into the next one, so it is refused here instead.
-    const long long stride = data.stride;
+    const long long stride = data.Stride;
     const long long strideBytes = stride < 0 ? -stride : stride;
     if (strideBytes < static_cast<long long>(rowBytes)) {
-        g_gdiplus.unlockBits(bitmap, &data);
-        g_gdiplus.disposeImage(bitmap);
+        bitmap->UnlockBits(&data);
+        delete bitmap;
         g_logo.failed = true;
         return;
     }
-    const uint8_t* scan0 = static_cast<const uint8_t*>(data.scan0);
+    const uint8_t* scan0 = static_cast<const uint8_t*>(data.Scan0);
     g_logo.pixels.resize(rowBytes * height);
     for (UINT y = 0; y < height; y++) {
         const long long rowOffset =
@@ -4010,53 +3955,54 @@ void LoadLogoImage() {
         memcpy(&g_logo.pixels[static_cast<size_t>(y) * rowBytes],
                scan0 + static_cast<size_t>(rowOffset), rowBytes);
     }
-    g_gdiplus.unlockBits(bitmap, &data);
-    g_gdiplus.disposeImage(bitmap);
+    bitmap->UnlockBits(&data);
+    delete bitmap;
     g_logo.width = static_cast<int>(width);
     g_logo.height = static_cast<int>(height);
     g_logo.loaded = true;
     Wh_Log(L"Logo loaded: %dx%d", g_logo.width, g_logo.height);
 }
 
-struct GdiplusEncoderParameter {
-    GUID guid;
-    ULONG values;
-    ULONG type;
-    ULONG* value;
-};
-struct GdiplusEncoderParameters {
-    UINT count;
-    GdiplusEncoderParameter parameter[1];
-};
-
 bool WriteImage(const std::wstring& path, const RasterImage& image,
                 int format) {
     if (!EnsureGdiplus()) {
         return false;
     }
-    GpBitmap* bitmap = nullptr;
-    if (g_gdiplus.createBitmap(image.width, image.height, image.width * 4,
-                               0x0026200A, const_cast<BYTE*>(image.pixels.data()),
-                               &bitmap) != 0 || !bitmap) {
+    CLSID encoder{};
+    if (!FindEncoderForFormat(format, encoder)) {
+        Wh_Log(L"No image encoder for format %d", format);
         return false;
     }
-    static const GUID qualityGuid = {
-        0x1D5BE4B5, 0xFA4A, 0x452D,
-        {0x9C, 0xDD, 0x5D, 0xB3, 0x51, 0x05, 0xE7, 0xEB}};
-    ULONG quality = static_cast<ULONG>(g_settings.jpegQuality);
-    GdiplusEncoderParameters parameters{};
-    parameters.count = 1;
-    parameters.parameter[0] = {qualityGuid, 1, 4, &quality};
-    GpStatus status = g_gdiplus.saveImageToFile(
-        bitmap, path.c_str(), EncoderForFormat(format),
-        format == kFormatJpg ? &parameters : nullptr);
-    if (status != 0 && format == kFormatJpg) {
-        status = g_gdiplus.saveImageToFile(bitmap, path.c_str(),
-                                           EncoderForFormat(format), nullptr);
+    Gdiplus::Bitmap bitmap(
+        image.width, image.height, image.width * 4,
+        static_cast<Gdiplus::PixelFormat>(kPixelFormat32bppArgb),
+        const_cast<BYTE*>(image.pixels.data()));
+    if (bitmap.GetLastStatus() != Gdiplus::Ok) {
+        return false;
     }
-    g_gdiplus.disposeImage(bitmap);
-    if (status != 0) {
-        Wh_Log(L"GdipSaveImageToFile failed, status %d", status);
+    Gdiplus::Status status = Gdiplus::GenericError;
+    if (format == kFormatJpg) {
+        // The quality parameter is not understood by every encoder, so a failed
+        // save with it is retried with the encoder's own defaults.
+        static const GUID qualityGuid = {
+            0x1D5BE4B5, 0xFA4A, 0x452D,
+            {0x9C, 0xDD, 0x5D, 0xB3, 0x51, 0x05, 0xE7, 0xEB}};
+        ULONG quality = static_cast<ULONG>(g_settings.jpegQuality);
+        Gdiplus::EncoderParameters parameters{};
+        parameters.Count = 1;
+        parameters.Parameter[0].Guid = qualityGuid;
+        parameters.Parameter[0].NumberOfValues = 1;
+        parameters.Parameter[0].Type = Gdiplus::EncoderParameterValueTypeLong;
+        parameters.Parameter[0].Value = &quality;
+        status = bitmap.Save(path.c_str(), &encoder, &parameters);
+        if (status != Gdiplus::Ok) {
+            status = bitmap.Save(path.c_str(), &encoder, nullptr);
+        }
+    } else {
+        status = bitmap.Save(path.c_str(), &encoder, nullptr);
+    }
+    if (status != Gdiplus::Ok) {
+        Wh_Log(L"Saving the image failed, status %d", static_cast<int>(status));
         return false;
     }
     return true;
@@ -4362,7 +4308,7 @@ std::wstring BuildQrSvg(const QrResult& qr, const CodeColors& colors,
         }
         svg += L"</g>\n";
     }
-    if (LogoActive()) {
+    if (LogoActive() && g_logo.loaded && g_logo.path == g_settings.logoPath) {
         // The size is a share of the module area, not of the whole canvas, which
         // is what the card and the raster use. Measured against the canvas the
         // vector file would draw a noticeably larger mark than the preview.
@@ -4407,14 +4353,8 @@ std::wstring BuildQrSvg(const QrResult& qr, const CodeColors& colors,
 }
 
 // The Windows save dialog, where the folder, the name and the format are
-// picked. comdlg32 is loaded on demand so the mod needs no extra linker flags.
+// picked. comdlg32 is linked through the mod's compiler options.
 bool ShowSaveDialog(std::wstring& path, int& format) {
-    using GetSaveFileNameW_t = BOOL(WINAPI*)(LPOPENFILENAMEW);
-    static auto getSaveFileName =
-        GetProc<GetSaveFileNameW_t>(L"comdlg32.dll", "GetSaveFileNameW");
-    if (!getSaveFileName) {
-        return false;
-    }
     // One pattern per format, in the same order as the format enum.
     static const wchar_t kFilter[] =
         L"PNG image (*.png)\0*.png\0"
@@ -4431,10 +4371,33 @@ bool ShowSaveDialog(std::wstring& path, int& format) {
 
     const std::wstring folder =
         g_lastSaveDir.empty() ? ResolveSaveFolder() : g_lastSaveDir;
+    std::wstring existingAncestor;
+    bool createdFolder = false;
     if (g_lastSaveDir.empty()) {
         // A dialog pointed at a folder that does not exist opens somewhere
         // else, so the first save creates the folder it is about to offer.
-        SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr);
+        // Remember where the existing tree ended, so a canceled dialog can
+        // remove the folders it turned out not to need.
+        existingAncestor = folder;
+        while (!existingAncestor.empty() &&
+               GetFileAttributesW(existingAncestor.c_str()) ==
+                   INVALID_FILE_ATTRIBUTES) {
+            const size_t slash = existingAncestor.find_last_of(L"\\/");
+            if (slash == std::wstring::npos || slash == 0) {
+                existingAncestor.clear();
+                break;
+            }
+            // Keep the separator for drive roots like "C:\\".
+            if (slash == 2 && existingAncestor[1] == L':') {
+                existingAncestor.resize(3);
+                break;
+            }
+            existingAncestor.resize(slash);
+        }
+        if (SHCreateDirectoryExW(nullptr, folder.c_str(), nullptr) ==
+            ERROR_SUCCESS) {
+            createdFolder = true;
+        }
     }
 
     OPENFILENAMEW dialog{};
@@ -4452,9 +4415,20 @@ bool ShowSaveDialog(std::wstring& path, int& format) {
     // The dialog is modal, but the card still receives its own messages, so the
     // focus handling is told to stand down while it is up.
     g_dialogOpen = true;
-    const BOOL picked = getSaveFileName(&dialog);
+    const BOOL picked = GetSaveFileNameW(&dialog);
     g_dialogOpen = false;
     if (!picked) {
+        if (createdFolder) {
+            std::wstring probe = folder;
+            while (probe.size() > existingAncestor.size() &&
+                   RemoveDirectoryW(probe.c_str())) {
+                const size_t slash = probe.find_last_of(L"\\/");
+                if (slash == std::wstring::npos) {
+                    break;
+                }
+                probe.resize(slash == 2 && probe[1] == L':' ? 3 : slash);
+            }
+        }
         return false;
     }
     format = std::clamp(static_cast<int>(dialog.nFilterIndex) - 1, 0, 5);
@@ -4468,12 +4442,6 @@ bool ShowSaveDialog(std::wstring& path, int& format) {
 
 // The Windows color picker, used by the color chips in the style panel.
 bool PickColor(uint32_t& rgb) {
-    using ChooseColorW_t = BOOL(WINAPI*)(LPCHOOSECOLORW);
-    static auto chooseColor =
-        GetProc<ChooseColorW_t>(L"comdlg32.dll", "ChooseColorW");
-    if (!chooseColor) {
-        return false;
-    }
     static COLORREF custom[16] = {};
     CHOOSECOLORW dialog{};
     dialog.lStructSize = sizeof(dialog);
@@ -4483,7 +4451,7 @@ bool PickColor(uint32_t& rgb) {
     dialog.Flags = CC_FULLOPEN | CC_RGBINIT | CC_ANYCOLOR;
     // Modal, so the card must not close itself while the dialog has the focus.
     g_dialogOpen = true;
-    const BOOL picked = chooseColor(&dialog);
+    const BOOL picked = ChooseColorW(&dialog);
     g_dialogOpen = false;
     if (!picked) {
         return false;
@@ -4575,14 +4543,6 @@ void OpenContainingFolder() {
 // ---------------------------------------------------------------------------
 // Graphics
 // ---------------------------------------------------------------------------
-
-using D2D1CreateFactory_t = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID,
-                                            const D2D1_FACTORY_OPTIONS*, void**);
-using DWriteCreateFactory_t = HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID,
-                                               IUnknown**);
-
-D2D1CreateFactory_t g_d2d1CreateFactory = nullptr;
-DWriteCreateFactory_t g_dwriteCreateFactory = nullptr;
 
 ID2D1Factory* g_d2dFactory = nullptr;
 IDWriteFactory* g_dwriteFactory = nullptr;
@@ -4762,23 +4722,6 @@ float PixelsToDip(int value) {
     return value * 96.0f / g_dpi;
 }
 
-bool LoadGraphicsFunctions() {
-    static const bool loaded = [] {
-        HMODULE d2d1 = LoadLibraryW(L"d2d1.dll");
-        HMODULE dwrite = LoadLibraryW(L"dwrite.dll");
-        if (!d2d1 || !dwrite) {
-            Wh_Log(L"d2d1.dll or dwrite.dll is missing");
-            return false;
-        }
-        g_d2d1CreateFactory = reinterpret_cast<D2D1CreateFactory_t>(
-            GetProcAddress(d2d1, "D2D1CreateFactory"));
-        g_dwriteCreateFactory = reinterpret_cast<DWriteCreateFactory_t>(
-            GetProcAddress(dwrite, "DWriteCreateFactory"));
-        return g_d2d1CreateFactory && g_dwriteCreateFactory;
-    }();
-    return loaded;
-}
-
 IDWriteTextFormat* CreateFormat(PCWSTR family, float size,
                                 DWRITE_FONT_WEIGHT weight,
                                 DWRITE_TEXT_ALIGNMENT alignment =
@@ -4865,12 +4808,9 @@ void CreateTextFormats() {
 }
 
 bool EnsureFactories() {
-    if (!LoadGraphicsFunctions()) {
-        return false;
-    }
     if (!g_d2dFactory) {
         D2D1_FACTORY_OPTIONS options{};
-        if (FAILED(g_d2d1CreateFactory(
+        if (FAILED(D2D1CreateFactory(
                 D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory),
                 &options, reinterpret_cast<void**>(&g_d2dFactory)))) {
             Wh_Log(L"D2D1CreateFactory failed");
@@ -4878,7 +4818,7 @@ bool EnsureFactories() {
         }
     }
     if (!g_dwriteFactory) {
-        if (FAILED(g_dwriteCreateFactory(
+        if (FAILED(DWriteCreateFactory(
                 DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                 reinterpret_cast<IUnknown**>(&g_dwriteFactory)))) {
             Wh_Log(L"DWriteCreateFactory failed");
@@ -5407,7 +5347,7 @@ std::wstring BuildStatusText(bool& warning) {
     if (g_qr.empty) {
         return L"Waiting for something to encode";
     }
-    const ContentKind kind = DetectContentKind(NormalizeContent(g_content));
+    const ContentKind kind = g_qr.kind;
     std::wstring text = ContentKindLabel(kind);
     text += L"  \x00B7  ";
     text += std::to_wstring(g_qr.textLength);
@@ -5822,14 +5762,7 @@ void DrawQrPanel(const D2D1_RECT_F& panel) {
                     g_renderTarget->FillEllipse(
                         D2D1::Ellipse(D2D1::Point2F(centerX, centerY), dot, dot),
                         g_brush);
-                } else if (g_settings.moduleShape == kShapeRounded &&
-                           !(mx > 0 && g_qr.modules[static_cast<size_t>(my) * g_qr.size + mx - 1] &&
-                             mx + 1 < g_qr.size &&
-                             g_qr.modules[static_cast<size_t>(my) * g_qr.size + mx + 1] &&
-                             my > 0 &&
-                             g_qr.modules[static_cast<size_t>(my - 1) * g_qr.size + mx] &&
-                             my + 1 < g_qr.size &&
-                             g_qr.modules[static_cast<size_t>(my + 1) * g_qr.size + mx])) {
+                } else if (g_settings.moduleShape == kShapeRounded) {
                     g_renderTarget->FillRoundedRectangle(
                         D2D1::RoundedRect(rect, radiusDip, radiusDip), g_brush);
                 } else {
@@ -5962,7 +5895,7 @@ void PaintCard(HWND window) {
                D2D1::RectF(titleLeft, g_layout.header.top, g_layout.header.right,
                            g_layout.header.bottom),
                g_theme.text);
-    const ContentKind kind = DetectContentKind(NormalizeContent(g_content));
+    const ContentKind kind = g_qr.kind;
     if (kind != kContentEmpty) {
         const std::wstring chip = ContentKindLabel(kind);
         const float chipWidth = MeasureText(chip, g_formats.chip) + 16.0f;
@@ -6122,8 +6055,6 @@ constexpr DWORD kDwmWindowCornerPreference = 33;
 HINSTANCE g_instance = nullptr;
 HANDLE g_readyEvent = nullptr;
 HANDLE g_uiThread = nullptr;
-HANDLE g_toolModProcessMutex = nullptr;
-bool g_isToolModProcessLauncher = false;
 
 bool g_registeredHotkey = false;
 bool g_suppressEditChange = false;
@@ -6137,6 +6068,10 @@ int g_animFromAlpha = 255;
 int g_animToAlpha = 255;
 DWORD g_animStart = 0;
 HWND g_previousForeground = nullptr;
+// Whether closing the card should hand the foreground back to the window it was
+// opened from. A close caused by focus loss leaves focus where the user moved
+// it instead of pulling it back.
+bool g_restorePreviousOnClose = true;
 
 // The card slides and fades in, and does the same in reverse when it closes.
 enum AnimPhase {
@@ -6158,7 +6093,7 @@ struct TrayState {
 TrayState g_tray;
 UINT g_taskbarCreatedMessage = 0;
 
-void HideCard();
+void HideCard(bool restorePrevious = true);
 
 COLORREF ToColorRef(const Color& color) {
     return RGB(static_cast<int>(Clamp01(color.r) * 255.0f + 0.5f),
@@ -6503,8 +6438,8 @@ void ClearField() {
     SetFocus(g_edit);
 }
 
-// Paste takes the clipboard's text straight into the field, with the line
-// breaks the edit control cannot hold folded into spaces.
+// Paste takes the clipboard's text straight into the field, keeping the line
+// breaks the same way opening the card from the clipboard does.
 void PasteIntoField() {
     const ClipboardContent clip = ReadClipboardContent(g_card);
     if (!clip.opened) {
@@ -6516,16 +6451,11 @@ void PasteIntoField() {
         SetStatusToast(L"The clipboard holds no text to paste");
         return;
     }
-    std::wstring single;
-    single.reserve(text.size());
-    for (wchar_t c : text) {
-        single += (c == L'\r' || c == L'\n' || c == L'\t') ? L' ' : c;
-    }
-    if (ExceedsQrCapacity(single)) {
+    if (ExceedsQrCapacity(text)) {
         SetStatusToast(L"That copy is too long for a QR code");
         return;
     }
-    SetContentInternal(single);
+    SetContentInternal(text);
     RegenerateQr();
     SetFocus(g_edit);
     if (g_edit) {
@@ -6552,12 +6482,10 @@ void PositionEdit() {
 }
 
 UINT MonitorDpi(HMONITOR monitor) {
-    using GetDpiForMonitor_t = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
-    static auto getDpi =
-        GetProc<GetDpiForMonitor_t>(L"shcore.dll", "GetDpiForMonitor");
     UINT dpiX = 96;
     UINT dpiY = 96;
-    if (getDpi && SUCCEEDED(getDpi(monitor, 0, &dpiX, &dpiY)) && dpiX >= 48) {
+    if (SUCCEEDED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) &&
+        dpiX >= 48) {
         return dpiX;
     }
     HDC dc = GetDC(nullptr);
@@ -6773,19 +6701,16 @@ void ActivateStyleChip(StyleChip& chip) {
 }
 
 void ForceForeground() {
-    HWND foreground = GetForegroundWindow();
-    const DWORD foregroundThread =
-        foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
-    const DWORD currentThread = GetCurrentThreadId();
-    if (foregroundThread && foregroundThread != currentThread) {
-        AttachThreadInput(foregroundThread, currentThread, TRUE);
+    if (GetForegroundWindow() != g_card) {
+        // A spare input event tells the shell this process is the one the
+        // user just interacted with, so SetForegroundWindow is allowed to
+        // move focus here without attaching to another thread's input queue.
+        INPUT input{};
+        SendInput(1, &input, sizeof(INPUT));
+        SetForegroundWindow(g_card);
     }
-    SetForegroundWindow(g_card);
     if (g_edit) {
         SetFocus(g_edit);
-    }
-    if (foregroundThread && foregroundThread != currentThread) {
-        AttachThreadInput(foregroundThread, currentThread, FALSE);
     }
 }
 
@@ -6799,11 +6724,12 @@ void RestorePreviousForeground() {
 
 void FinishAnimation();
 
-void HideCard() {
+void HideCard(bool restorePrevious) {
     if (!g_visible || g_animPhase == kAnimClosing) {
         return;
     }
     g_visible = false;
+    g_restorePreviousOnClose = restorePrevious;
     KillTimer(g_card, kAutoCloseTimer);
     KillTimer(g_card, kFocusTimer);
     KillTimer(g_card, kClipboardTimer);
@@ -6823,7 +6749,11 @@ void HideCard() {
     g_animPhase = kAnimNone;
     ShowWindow(g_card, SW_HIDE);
     SetCardAlpha(TargetWindowAlpha());
-    RestorePreviousForeground();
+    if (g_restorePreviousOnClose) {
+        RestorePreviousForeground();
+    } else {
+        g_previousForeground = nullptr;
+    }
 }
 
 void ShowCard() {
@@ -6917,7 +6847,7 @@ void RegisterHotkey() {
 void ApplySettings(bool initial) {
     const Settings fresh = LoadSettings(false);
     if (initial) {
-        RememberDesignBaseline(fresh);
+        InitializeDesignBaseline(fresh);
     } else {
         // A settings change is the newest word, but only for the options it
         // actually moved, so an unrelated tweak leaves the card's look alone.
@@ -6958,17 +6888,12 @@ void ApplySettings(bool initial) {
 }
 
 void SetDwmWindowEffects() {
-    using DwmSetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID,
-                                                     DWORD);
-    static auto setAttribute = GetProc<DwmSetWindowAttribute_t>(
-        L"dwmapi.dll", "DwmSetWindowAttribute");
-    if (!setAttribute) {
-        return;
-    }
     const BOOL dark = g_theme.dark ? TRUE : FALSE;
-    setAttribute(g_card, kDwmUseImmersiveDarkMode, &dark, sizeof(dark));
+    DwmSetWindowAttribute(g_card, kDwmUseImmersiveDarkMode, &dark,
+                          sizeof(dark));
     const int round = 2;  // DWMWCP_ROUND.
-    setAttribute(g_card, kDwmWindowCornerPreference, &round, sizeof(round));
+    DwmSetWindowAttribute(g_card, kDwmWindowCornerPreference, &round,
+                          sizeof(round));
 }
 
 void ShowTrayMenu() {
@@ -7064,7 +6989,11 @@ void FinishAnimation() {
     if (phase == kAnimClosing) {
         ShowWindow(g_card, SW_HIDE);
         SetCardAlpha(TargetWindowAlpha());
-        RestorePreviousForeground();
+        if (g_restorePreviousOnClose) {
+            RestorePreviousForeground();
+        } else {
+            g_previousForeground = nullptr;
+        }
         return;
     }
     if (phase == kAnimOpening) {
@@ -7339,7 +7268,11 @@ LRESULT CALLBACK CardProc(HWND hwnd, UINT message, WPARAM wParam,
                         return 0;
                     }
                     if (g_visible && !g_trayMenuOpen && !g_dialogOpen &&
-                        GetForegroundWindow() != g_card) HideCard();
+                        GetForegroundWindow() != g_card) {
+                        // The user clicked somewhere else, so the window that
+                        // took the click keeps the focus; do not pull it back.
+                        HideCard(false);
+                    }
                     return 0;
                 }
                 case kRegenTimer:
@@ -7393,12 +7326,14 @@ LRESULT CALLBACK CardProc(HWND hwnd, UINT message, WPARAM wParam,
         return 0;
     }
     if (message == kTrayCallbackMessage) {
+        // With NOTIFYICON_VERSION_4 the shell follows a left click with mouse
+        // messages and a context-menu message, so only those are acted on to
+        // avoid toggling twice.
         const UINT event = LOWORD(lParam);
-        if (event == WM_LBUTTONUP || event == NIN_SELECT ||
-            event == NIN_KEYSELECT) {
+        if (event == NIN_SELECT || event == NIN_KEYSELECT) {
             if (g_settings.trayClickMenu) ShowTrayMenu();
             else ToggleCard();
-        } else if (event == WM_RBUTTONUP || event == WM_CONTEXTMENU) {
+        } else if (event == WM_CONTEXTMENU) {
             ShowTrayMenu();
         }
         return 0;
@@ -7436,9 +7371,9 @@ void ReleaseAllGraphicsResources() {
         DeleteObject(g_editFont);
         g_editFont = nullptr;
     }
-    if (g_gdiplus.token && g_gdiplus.shutdown) {
-        g_gdiplus.shutdown(g_gdiplus.token);
-        g_gdiplus.token = 0;
+    if (g_gdiplusToken) {
+        Gdiplus::GdiplusShutdown(g_gdiplusToken);
+        g_gdiplusToken = 0;
     }
 }
 
@@ -7550,157 +7485,181 @@ void WhTool_ModUninit() {
     }
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
 void WINAPI EntryPoint_Hook() {
-    Wh_Log(L">");
-    ExitThread(0);
+Wh_Log(L">");
+ExitThread(0);
 }
 
 BOOL Wh_ModInit() {
-    DWORD sessionId = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) ||
-        sessionId == 0) {
-        return FALSE;
-    }
+DWORD sessionId;
+if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+sessionId == 0) {
+return FALSE;
+}
 
-    bool isExcluded = false;
-    bool isToolModProcess = false;
-    bool isCurrentToolModProcess = false;
-    int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) {
-        Wh_Log(L"CommandLineToArgvW failed");
-        return FALSE;
-    }
+bool isExcluded = false;
+bool isToolModProcess = false;
+bool isCurrentToolModProcess = false;
+int argc;
+LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+if (!argv) {
+Wh_Log(L"CommandLineToArgvW failed");
+return FALSE;
+}
 
-    for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0 ||
-            wcscmp(argv[i], L"-service-start") == 0 ||
-            wcscmp(argv[i], L"-service-stop") == 0) {
-            isExcluded = true;
-            break;
-        }
-    }
+for (int i = 1; i < argc; i++) {
+if (wcscmp(argv[i], L"-service") == 0 ||
+wcscmp(argv[i], L"-service-start") == 0 ||
+wcscmp(argv[i], L"-service-stop") == 0) {
+isExcluded = true;
+break;
+}
+}
 
-    for (int i = 1; i < argc - 1; i++) {
-        if (wcscmp(argv[i], L"-tool-mod") == 0) {
-            isToolModProcess = true;
-            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
-                isCurrentToolModProcess = true;
-            }
-            break;
-        }
-    }
+for (int i = 1; i < argc - 1; i++) {
+if (wcscmp(argv[i], L"-tool-mod") == 0) {
+isToolModProcess = true;
+if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+isCurrentToolModProcess = true;
+}
+break;
+}
+}
 
-    LocalFree(argv);
+LocalFree(argv);
 
-    if (isExcluded) {
-        return FALSE;
-    }
+if (isExcluded) {
+return FALSE;
+}
 
-    if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutex(nullptr, TRUE, kToolMutexName);
-        if (!g_toolModProcessMutex) {
-            Wh_Log(L"CreateMutex failed");
-            ExitProcess(1);
-        }
-        if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
-            ExitProcess(1);
-        }
-        if (!WhTool_ModInit()) {
-            ExitProcess(1);
-        }
+if (isCurrentToolModProcess) {
+g_toolModProcessMutex =
+CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+if (!g_toolModProcessMutex) {
+Wh_Log(L"CreateMutex failed");
+ExitProcess(1);
+}
 
-        IMAGE_DOS_HEADER* dosHeader =
-            reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandle(nullptr));
-        IMAGE_NT_HEADERS* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(
-            reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
-        DWORD entryPointRva = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) + entryPointRva;
-        Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook),
-                           nullptr);
-        return TRUE;
-    }
+if (GetLastError() == ERROR_ALREADY_EXISTS) {
+Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+ExitProcess(1);
+}
 
-    if (isToolModProcess) {
-        return FALSE;
-    }
+if (!WhTool_ModInit()) {
+ExitProcess(1);
+}
 
-    g_isToolModProcessLauncher = true;
-    return TRUE;
+IMAGE_DOS_HEADER* dosHeader =
+(IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+IMAGE_NT_HEADERS* ntHeaders =
+(IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+return TRUE;
+}
+
+if (isToolModProcess) {
+return FALSE;
+}
+
+g_isToolModProcessLauncher = true;
+return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) {
-        return;
-    }
+if (!g_isToolModProcessLauncher) {
+return;
+}
 
-    WCHAR currentProcessPath[MAX_PATH];
-    switch (GetModuleFileNameW(nullptr, currentProcessPath,
-                               ARRAYSIZE(currentProcessPath))) {
-        case 0:
-        case ARRAYSIZE(currentProcessPath):
-            Wh_Log(L"GetModuleFileName failed");
-            return;
-    }
+WCHAR currentProcessPath[MAX_PATH];
+switch (GetModuleFileName(nullptr, currentProcessPath,
+ARRAYSIZE(currentProcessPath))) {
+case 0:
+case ARRAYSIZE(currentProcessPath):
+Wh_Log(L"GetModuleFileName failed");
+return;
+}
 
-    WCHAR commandLine[MAX_PATH + 2 +
-                     (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) -
-                     1];
-    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
-               WH_MOD_ID);
+WCHAR
+commandLine[MAX_PATH + 2 +
+(sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+WH_MOD_ID);
 
-    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernelModule) {
-        kernelModule = GetModuleHandleW(L"kernel32.dll");
-        if (!kernelModule) {
-            Wh_Log(L"No kernelbase.dll/kernel32.dll");
-            return;
-        }
-    }
+HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+if (!kernelModule) {
+kernelModule = GetModuleHandle(L"kernel32.dll");
+if (!kernelModule) {
+Wh_Log(L"No kernelbase.dll/kernel32.dll");
+return;
+}
+}
 
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
-        LPSECURITY_ATTRIBUTES lpProcessAttributes,
-        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
-        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo,
-        LPPROCESS_INFORMATION lpProcessInformation,
-        PHANDLE hRestrictedUserToken);
-    auto createProcessInternal = reinterpret_cast<CreateProcessInternalW_t>(
-        GetProcAddress(kernelModule, "CreateProcessInternalW"));
-    if (!createProcessInternal) {
-        Wh_Log(L"No CreateProcessInternalW");
-        return;
-    }
+using CreateProcessInternalW_t = BOOL(WINAPI*)(
+HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+LPSECURITY_ATTRIBUTES lpProcessAttributes,
+LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+LPSTARTUPINFOW lpStartupInfo,
+LPPROCESS_INFORMATION lpProcessInformation,
+PHANDLE hRestrictedUserToken);
+CreateProcessInternalW_t pCreateProcessInternalW =
+(CreateProcessInternalW_t)GetProcAddress(kernelModule,
+"CreateProcessInternalW");
+if (!pCreateProcessInternalW) {
+Wh_Log(L"No CreateProcessInternalW");
+return;
+}
 
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    startupInfo.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION processInfo{};
-    if (!createProcessInternal(nullptr, currentProcessPath, commandLine,
-                               nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
-                               nullptr, nullptr, &startupInfo, &processInfo,
-                               nullptr)) {
-        Wh_Log(L"CreateProcess failed");
-        return;
-    }
+STARTUPINFO si{
+.cb = sizeof(STARTUPINFO),
+.dwFlags = STARTF_FORCEOFFFEEDBACK,
+};
+PROCESS_INFORMATION pi;
+if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+nullptr, nullptr, &si, &pi, nullptr)) {
+Wh_Log(L"CreateProcess failed");
+return;
+}
 
-    CloseHandle(processInfo.hProcess);
-    CloseHandle(processInfo.hThread);
+CloseHandle(pi.hProcess);
+CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    if (g_isToolModProcessLauncher) {
-        return;
-    }
-    WhTool_ModSettingsChanged();
+if (g_isToolModProcessLauncher) {
+return;
+}
+
+WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher) {
-        return;
-    }
-    WhTool_ModUninit();
-    ExitProcess(0);
+if (g_isToolModProcessLauncher) {
+return;
+}
+
+WhTool_ModUninit();
+ExitProcess(0);
 }
