@@ -21,6 +21,8 @@
 Windows shows the lock screen on the main monitor only. The others go black.
 This mod fills them.
 
+![The lock screen on two monitors: one video across both, moving with the mouse, with the water effect](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/lock-screen-all-monitors-assets/lock-screen.gif)
+
 - **Windows wallpaper**: your desktop wallpaper, cut like Span when it's set to Span.
 - **One media across all monitors**, or **one media per monitor**.
 - **Mouse motion**: every monitor moves together with the mouse (a preset).
