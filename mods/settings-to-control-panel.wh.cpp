@@ -166,19 +166,13 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 // - COM vtable hooks are skipped on COM proxy thunks.
 // - The system tray option is off by default for new installs.
 // - Removed the experimental COM-activation option from the settings.
+// - Added redirection for ms-settings:devices (Devices and Printers).
 // - Fixed linker errors (oleaut32, uuid).
 
 // ## Stability hardening (10.0.36)
 
 // This maintenance update does not change the redirect map or the settings behavior. It hardens the existing implementation with scoped resource cleanup, exception boundaries around hooks and worker code, synchronized settings/map access, bounded guard caches, safer tray data reads, and unload-aware cleanup. When an optional path cannot be completed, it falls back to the original Windows behavior rather than risking Explorer stability.
 
-// Manually defined GUIDs to avoid requiring -luuid / static ole32 linkage.
-// {45BA127D-10A8-46EA-8AB7-56EA9078943C} = CLSID_ApplicationActivationManager
-static const CLSID CLSID_ApplicationActivationManager_STC =
-    { 0x45ba127d, 0x10a8, 0x46ea, { 0x8a, 0xb7, 0x56, 0xea, 0x90, 0x78, 0x94, 0x3c } };
-// {2E941141-7F97-4756-BA1D-9DECDE894A3D} = IID_IApplicationActivationManager
-static const IID IID_IApplicationActivationManager_STC =
-    { 0x2e941141, 0x7f97, 0x4756, { 0xba, 0x1d, 0x9d, 0xec, 0xde, 0x89, 0x4a, 0x3d } };
 
 // TrackPopupMenuEx hook (DLL-based fallback method)
 using TrackPopupMenuEx_t = BOOL(WINAPI*)(HMENU, UINT, int, int, HWND, const TPMPARAMS*);
@@ -589,7 +583,6 @@ struct ModSettings {
     std::atomic_int fallbackMode{2};
     std::atomic_bool win11CompatibilityMode{false};
     std::atomic_int maxLaunchesPerUri{3};
-    std::atomic_bool comActivationRedirect{false};
     std::atomic_bool legacyNameMappingFix{true};
     std::atomic_bool redirectDisplayPages{true};
     std::atomic_bool contextMenuRedirect{true};
@@ -615,9 +608,6 @@ static bool Win11CompatibilityModeEnabled() noexcept {
 static int MaxLaunchesPerUri() noexcept {
     return g_settings.maxLaunchesPerUri.load(std::memory_order_acquire);
 }
-static bool ComActivationRedirectEnabled() noexcept {
-    return g_settings.comActivationRedirect.load(std::memory_order_acquire);
-}
 static bool LegacyNameMappingFixEnabled() noexcept {
     return g_settings.legacyNameMappingFix.load(std::memory_order_acquire);
 }
@@ -636,7 +626,6 @@ static void DisableRedirectsAfterSettingsFailure() noexcept {
     g_settings.fallbackMode.store(2, std::memory_order_release);
     g_settings.win11CompatibilityMode.store(false, std::memory_order_release);
     g_settings.maxLaunchesPerUri.store(3, std::memory_order_release);
-    g_settings.comActivationRedirect.store(false, std::memory_order_release);
     g_settings.legacyNameMappingFix.store(true, std::memory_order_release);
     g_settings.redirectDisplayPages.store(true, std::memory_order_release);
 }
@@ -659,9 +648,6 @@ static void LoadSettings() {
         const int configuredMaxLaunches = Wh_GetIntSetting(L"MaxLaunchesPerUri");
         const int maxLaunchesPerUri = (configuredMaxLaunches >= 0 && configuredMaxLaunches <= 20)
             ? configuredMaxLaunches : 3;
-        // Not listed in the settings anymore; a value saved by an earlier
-        // version is still honored, and a missing one reads as off.
-        const bool comActivationRedirect = Wh_GetIntSetting(L"ComActivationRedirect") != 0;
         const bool legacyNameMappingFix = Wh_GetIntSetting(L"LegacyNameMappingFix") != 0;
         const bool redirectDisplayPages = Wh_GetIntSetting(L"RedirectDisplayPages") != 0;
 
@@ -673,7 +659,6 @@ static void LoadSettings() {
         g_settings.fallbackMode.store(fallbackMode, std::memory_order_release);
         g_settings.win11CompatibilityMode.store(win11CompatibilityMode, std::memory_order_release);
         g_settings.maxLaunchesPerUri.store(maxLaunchesPerUri, std::memory_order_release);
-        g_settings.comActivationRedirect.store(comActivationRedirect, std::memory_order_release);
         g_settings.legacyNameMappingFix.store(legacyNameMappingFix, std::memory_order_release);
         g_settings.redirectDisplayPages.store(redirectDisplayPages, std::memory_order_release);
     } catch (const std::exception&) {
@@ -1323,6 +1308,9 @@ static bool InitMappings() {
         {L"ms-settings:devices-touch", w11 ? L"control.exe" : L"shell:::{80F3F1D5-FECA-45F3-BC32-752C152E456E}"},
         {L"ms-settings:autoplay", L"shell:::{9C60DE1E-E5FC-40f4-A487-460851A8D915}"},
         {L"ms-settings:printers", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
+        // Windows 11 22H2+ sends the Control Panel "Devices and Printers" link
+        // here (observed by Cips35's Classic Devices and Printers mod).
+        {L"ms-settings:devices", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
         {L"ms-settings:printers-scanners", L"shell:::{2227A280-3AEA-1069-A2DE-08002B30309D}"},
         {L"ms-settings:bluetooth", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
         {L"ms-settings:usb", L"shell:::{A8A91A66-3A7D-4424-8D24-04E180695C7A}"},
@@ -1672,102 +1660,7 @@ if (true) {
     return {L"", false};
 }
 // ===========================================================================
-// EXPERIMENTAL: IApplicationActivationManager COM interception
-//
-// Some Windows 11 shell components (notably the system tray flyouts for
-// "Open Devices and Printers") may bypass ShellExecute/CreateProcess entirely
-// and instead activate the Settings app through the low-level COM interface
-// IApplicationActivationManager::ActivateApplication().
-//
-// We install a tiny vtable-style hook on the COM object returned by
-// CoCreateInstance(CLSID_ApplicationActivationManager) to inspect every
-// ActivateApplication call.  When the appUserModelId matches
-// "windows.immersivecontrolpanel..." (the Settings app), we:
-//   1) map the ms-settings: URI embedded in the arguments to a classic CPL
-//   2) launch that CPL ourselves
-//   3) return S_OK to the caller (making it believe Settings was launched)
-//
-// This is entirely best-effort and based on reverse engineering assumptions.
-// If anything unexpected happens we fall back to the original vtable entry.
-// ===========================================================================
-
-// Minimal vtable layout for IApplicationActivationManager (3 methods)
-struct IApplicationActivationManagerVtbl {
-    // IUnknown
-    HRESULT (STDMETHODCALLTYPE *QueryInterface)(IUnknown*, REFIID, void**);
-    ULONG   (STDMETHODCALLTYPE *AddRef)(IUnknown*);
-    ULONG   (STDMETHODCALLTYPE *Release)(IUnknown*);
-    // IApplicationActivationManager
-    HRESULT (STDMETHODCALLTYPE *ActivateApplication)(
-        IUnknown*,
-        LPCWSTR appUserModelId,
-        LPCWSTR arguments,
-        DWORD options,
-        DWORD* processId);
-    HRESULT (STDMETHODCALLTYPE *ActivateForFile)(IUnknown*, LPCWSTR, LPCWSTR, DWORD, DWORD*);
-    HRESULT (STDMETHODCALLTYPE *ActivateForProtocol)(IUnknown*, LPCWSTR, DWORD*, DWORD);
-};
-
-using ActivateApplication_t = HRESULT (STDMETHODCALLTYPE *)(
-    IUnknown*,
-    LPCWSTR appUserModelId,
-    LPCWSTR arguments,
-    DWORD options,
-    DWORD* processId);
-
-static ActivateApplication_t g_origActivateApplication = nullptr;
-static bool g_aamHookInstalled = false;
-static std::mutex g_aamHookMutex;
-
-static HRESULT CallOriginalActivateApplication(IUnknown* pThis, LPCWSTR appUserModelId,
-                                                LPCWSTR arguments, DWORD options,
-                                                DWORD* processId) noexcept {
-    return g_origActivateApplication
-        ? g_origActivateApplication(pThis, appUserModelId, arguments, options, processId)
-        : E_FAIL;
-}
-
-HRESULT STDMETHODCALLTYPE AAM_ActivateApplication_hook(
-    IUnknown* pThis,
-    LPCWSTR appUserModelId,
-    LPCWSTR arguments,
-    DWORD options,
-    DWORD* processId)
-{
-    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled() ||
-        !ComActivationRedirectEnabled()) {
-        return CallOriginalActivateApplication(pThis, appUserModelId, arguments, options, processId);
-    }
-
-    Wh_Log(L"[AAM-HOOK] ActivateApplication: appId=%s, args=%s",
-           appUserModelId ? appUserModelId : L"(null)",
-           arguments ? arguments : L"(null)");
-
-    // Is this the Settings app being activated?
-    if (appUserModelId && arguments &&
-        _wcsnicmp(appUserModelId, L"windows.immersivecontrolpanel", 29) == 0)
-    {
-        std::wstring uri = NormalizeUri(arguments);
-        Wh_Log(L"[AAM-HOOK] Settings activation intercepted: %s", uri.c_str());
-
-        auto result = ResolveUri(uri, nullptr);
-        if (result.intercept) {
-            if (!result.target.empty()) {
-                LaunchTarget(result.target);
-                Wh_Log(L"[AAM-HOOK] Redirected to: %s", result.target.c_str());
-            } else {
-                Wh_Log(L"[AAM-HOOK] Activation handled by fallback mode");
-            }
-            if (processId) *processId = GetCurrentProcessId();
-            return S_OK;
-        }
-        Wh_Log(L"[AAM-HOOK] No mapping found, falling back to original");
-    }
-
-    return CallOriginalActivateApplication(pThis, appUserModelId, arguments, options, processId);
-}
-
-// COM proxy and stub thunks are shared by unrelated interfaces; never hook them.
+// COM proxy and stub thunks are shared by unrelated interfaces; never hook.
 static bool IsComRuntimeAddress(const void* address) noexcept {
     HMODULE module = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
@@ -1781,69 +1674,6 @@ static bool IsComRuntimeAddress(const void* address) noexcept {
     return false;
 }
 
-static void InstallAAMHook() {
-    if (g_unloading.load(std::memory_order_acquire) || !ComActivationRedirectEnabled()) return;
-    try {
-        std::lock_guard<std::mutex> lk(g_aamHookMutex);
-        if (g_aamHookInstalled || g_unloading.load(std::memory_order_acquire)) return;
-
-        ScopedCoInitialize com(COINIT_APARTMENTTHREADED);
-        // RPC_E_CHANGED_MODE included: see InstallContextMenuHook.
-        if (!com.initialized()) {
-            Wh_Log(L"[AAM-HOOK] CoInitializeEx failed: 0x%08X", com.result());
-            return;
-        }
-
-        ScopedComPtr<IUnknown> aam;
-        HRESULT hr = CoCreateInstance(
-            CLSID_ApplicationActivationManager_STC,
-            nullptr,
-            CLSCTX_INPROC_SERVER,
-            IID_IApplicationActivationManager_STC,
-            reinterpret_cast<void**>(aam.put()));
-
-        if (FAILED(hr) || !aam) {
-            Wh_Log(L"[AAM-HOOK] CoCreateInstance failed: 0x%08X", hr);
-            return;
-        }
-
-        IApplicationActivationManagerVtbl* vtbl = nullptr;
-        ActivateApplication_t target = nullptr;
-        const void* activateApplicationSlot = nullptr;
-        if (TryReadProcessMemory(aam.get(), &vtbl, NATIVE_POINTER_BYTES) && vtbl) {
-            // Calculate the slot address without dereferencing the private
-            // vtable pointer. The following ReadProcessMemory performs the
-            // only read and fails safely if the object changed underneath us.
-            activateApplicationSlot = reinterpret_cast<const BYTE*>(vtbl) +
-                offsetof(IApplicationActivationManagerVtbl, ActivateApplication);
-        }
-        if (!activateApplicationSlot ||
-            !TryReadProcessMemory(activateApplicationSlot, &target, NATIVE_POINTER_BYTES) ||
-            !IsExecutableAddress(reinterpret_cast<const void*>(target)) ||
-            IsComRuntimeAddress(reinterpret_cast<const void*>(target))) {
-            Wh_Log(L"[AAM-HOOK] Invalid IApplicationActivationManager vtable; hook skipped");
-            return;
-        }
-
-        if (WindhawkUtils::SetFunctionHook(target, AAM_ActivateApplication_hook,
-                                            &g_origActivateApplication)) {
-            if (ApplyLateHookIfNeeded()) {
-                g_aamHookInstalled = true;
-                Wh_Log(L"[AAM-HOOK] Successfully installed");
-            } else {
-                Wh_Log(L"[AAM-HOOK] Registered but Wh_ApplyHookOperations failed; will retry later");
-            }
-        } else {
-            Wh_Log(L"[AAM-HOOK] SetFunctionHook failed; COM redirect remains disabled");
-        }
-    } catch (const std::exception&) {
-        Wh_Log(L"[AAM-HOOK] Install caught std::exception; feature skipped");
-    } catch (...) {
-        Wh_Log(L"[AAM-HOOK] Install caught an unknown exception; feature skipped");
-    }
-}
-
-// ===========================================================================
 // Desktop context menu (DesktopBackground\Shell\Personalize, \Display, ...)
 //
 // These verbs use DelegateExecute={556FF0D6-...} plus a "SettingsURI" registry
@@ -2724,9 +2554,6 @@ if (RedirectSystemTrayEnabled()) {
     InstallContextMenuHook();
     InstallSettingsProtocolHook();
 
-if (!g_unloading.load(std::memory_order_acquire) && g_isWin11 && ComActivationRedirectEnabled()) {
-    InstallAAMHook();
-}
 }
 
 // Reads the Control Panel binaries once so that Windows keeps them in its file
