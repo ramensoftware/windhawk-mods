@@ -47,12 +47,13 @@ separate switch.
 ## What goes online
 
 Features that need the internet are off until you turn them on. They only send
-something when what you typed is clearly meant for them, and nothing else you
-search for:
+something when what you typed looks meant for them. That happens while you type,
+so if you pause in the middle of a word, the part so far can be sent ("par" on
+the way to "paris"). Answers are only kept in memory.
 
-* **Currency converter**: [Exchange Rate API](https://www.exchangerate-api.com) sends a table of rates; it isn't told what you convert.
-* **Dictionary**: [Free Dictionary API](https://dictionaryapi.dev) (definitions from Wiktionary, CC BY-SA) gets the word.
-* **Weather**: [Open-Meteo](https://open-meteo.com) gets the place you typed.
+* **Currency converter**: downloads a table of rates from `open.er-api.com` ([Exchange Rate API](https://www.exchangerate-api.com)), kept for 6 hours. It isn't told what you convert.
+* **Dictionary**: sends the word to `api.dictionaryapi.dev` ([Free Dictionary API](https://dictionaryapi.dev), definitions from Wiktionary, CC BY-SA). Answers are kept for 24 hours.
+* **Weather**: sends the words next to "weather" or "forecast", or your city from the settings, to `geocoding-api.open-meteo.com` (answers kept for 24 hours), then the place's coordinates to `api.open-meteo.com` (kept for 10 minutes). Both are [Open-Meteo](https://open-meteo.com). Pressing Enter opens a Google search for that weather.
 
 Everything else is worked out on your PC.
 
@@ -2728,10 +2729,11 @@ struct Calc {
             bool tp = termPct;
             if (tp && !lhsPct) t *= v;
             double nv = minus ? v - t : v + t;
-            // A sum that cancels ("45.30-20.10-25.20") leaves binary noise: snap it to 0. The threshold
-            // is relative to the largest operand so far, so a real small result isn't touched.
+            // A sum that cancels ("45.30-20.10-25.20") leaves binary noise: snap it to 0. Whole numbers
+            // don't have any, so "1e15+1-1e15" stays 1.
             mag = std::max({mag, std::fabs(v), std::fabs(t)});
-            if (std::fabs(nv) < mag * 1e-13 && std::fabs(nv) < std::max(std::fabs(v), std::fabs(t)) * 1e-3) nv = 0;
+            bool whole = v == std::floor(v) && t == std::floor(t);
+            if (!whole && std::fabs(nv) < mag * 1e-14 && std::fabs(nv) < std::max(std::fabs(v), std::fabs(t)) * 1e-3) nv = 0;
             v = nv;
             lhsPct = lhsPct && tp;
         }
@@ -2800,9 +2802,10 @@ struct Calc {
         if (name == L"sqrt") return std::sqrt(a);
         if (name == L"cbrt") return std::cbrt(a);
         if (name == L"abs") return std::fabs(a);
-        if (name == L"sin") return std::sin(a);
-        if (name == L"cos") return std::cos(a);
-        if (name == L"tan") return std::tan(a);
+        auto clean = [](double x) { return std::fabs(x) < 1e-15 ? 0 : x; };  // sin(pi) is 0, not 1.22e-16
+        if (name == L"sin") return clean(std::sin(a));
+        if (name == L"cos") return clean(std::cos(a));
+        if (name == L"tan") return clean(std::tan(a));
         if (name == L"asin") return std::asin(a);
         if (name == L"acos") return std::acos(a);
         if (name == L"atan") return std::atan(a);
@@ -2932,6 +2935,7 @@ static std::mutex g_cacheLock;
 static HINTERNET g_session;  // shared, so connections are reused. Closed at uninit
 // HTTPS GET, returns the status or 0. The timeouts are short because unloading the mod waits for it.
 static int HttpGet(const wchar_t* host, std::wstring const& path, std::wstring* body) {
+    if (!g_alive) return 0;  // unloading: don't start another request
     HINTERNET s;
     {
         std::lock_guard l(g_cacheLock);
@@ -2959,26 +2963,27 @@ static int HttpGet(const wchar_t* host, std::wstring const& path, std::wstring* 
     *body = FromUtf8(data);
     return (int)status;
 }
-struct CacheEntry { ULONGLONG at; std::wstring body; };
-[[clang::no_destroy]] static std::map<std::wstring, CacheEntry> g_cache;  // emptied at uninit
-// HttpGet that remembers answers for maxAgeMs. A 404 is remembered too, as an empty body.
+struct CacheEntry { ULONGLONG at; bool failed; std::wstring body; };
+static std::map<std::wstring, CacheEntry> g_cache;  // plain strings; emptied at uninit
+// HttpGet that remembers answers for maxAgeMs. A 404 is remembered too, as an empty body. After a
+// failure it fails at once for 30 seconds, so a service that hangs isn't asked over and over.
 static bool CachedGet(const wchar_t* host, std::wstring const& path, ULONGLONG maxAgeMs, std::wstring* body) {
     std::wstring key = host + path;
     {
         std::lock_guard l(g_cacheLock);
         auto it = g_cache.find(key);
-        if (it != g_cache.end() && GetTickCount64() - it->second.at <= maxAgeMs) {
+        if (it != g_cache.end() && GetTickCount64() - it->second.at <= (it->second.failed ? 30000 : maxAgeMs)) {
             *body = it->second.body;
-            return true;
+            return !it->second.failed;
         }
     }
     int status = HttpGet(host, path, body);
-    if (status != 200 && status != 404) return false;
-    if (status == 404) body->clear();
+    bool failed = status != 200 && status != 404;
+    if (status != 200) body->clear();
     std::lock_guard l(g_cacheLock);
     if (g_cache.size() > 200) g_cache.clear();
-    g_cache[key] = {GetTickCount64(), *body};
-    return true;
+    g_cache[key] = {GetTickCount64(), failed, *body};
+    return !failed;
 }
 static void ClearCache() {
     std::lock_guard l(g_cacheLock);
@@ -3990,14 +3995,21 @@ static const Sky& SkyFor(int code) {
 // Is this text about the weather? *place stays empty for "weather" on its own.
 static bool Parse(std::wstring const& text, std::wstring* place) {
     std::wstring t = Normalize(text), rest;
-    for (auto w : {L" right now", L" today", L" now"})
+    for (auto w : {L" right now", L" today", L" now", L" tonight", L" tomorrow", L" this week", L" this weekend"})
         if (EndsWith(t, w)) t = Trim(t.substr(0, t.size() - wcslen(w)));
     if (t == L"weather" || t == L"forecast" || t == L"weather forecast") return true;
     if (!After(t, {L"weather forecast ", L"weather ", L"forecast ", L"temperature in "}, &rest) && !Before(t, {L" weather forecast", L" weather", L" forecast"}, &rest))
         return false;
     After(rest, {L"in ", L"for ", L"at "}, &rest);
-    // Only what can be a place name is sent anywhere.
-    if (rest.size() < 2 || rest.size() > 60 || rest == L"app" || rest == L"in" || rest == L"for" || rest == L"at") return false;
+    // Only what can be a place name is sent anywhere, so not "weather widget" or "msn weather".
+    if (rest.size() < 2 || rest.size() > 60) return false;
+    static const wchar_t kNotPlaces[] = L" in for at on app apps widget widgets setting settings radar map maps msn news taskbar desktop windows microsoft google bing edge "
+                                        L"channel station report alert alerts warning warnings icon icons wallpaper api website site live hourly daily weekly my ";
+    for (std::wstring words = rest + L" "; !words.empty();) {
+        size_t end = words.find(L' ');
+        if (end && wcsstr(kNotPlaces, (L" " + words.substr(0, end + 1)).c_str())) return false;
+        words.erase(0, end + 1);
+    }
     for (wchar_t c : rest)
         if (!iswalpha(c) && !wcschr(L" ,.'-", c)) return false;
     *place = rest;
