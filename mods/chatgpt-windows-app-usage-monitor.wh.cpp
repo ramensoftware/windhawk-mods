@@ -1773,7 +1773,10 @@ void Run(HWND h) {
     HideTip();
     tray::Shutdown();
     Detach();
+#if __has_include(<windhawk_tool_mod.h>)
+    // Windhawk 2.0 also tracks subclasses. The calls above remove each one on 1.x and 2.0.
     WindhawkUtils::RemoveAllWindowSubclasses();
+#endif
     DestroyOverlay(g_tip);
     g_appText.Free();
     g_tipText.Free();
