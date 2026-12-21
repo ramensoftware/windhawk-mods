@@ -4,6 +4,7 @@
 // @description     Shows a custom OSD for a selected audio output device and can hide Windows 11's volume popup.
 // @version         1.0.0
 // @author          Razrim
+// @github          https://github.com/Razrim
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -luser32 -limm32 -lshcore
@@ -134,7 +135,7 @@ bool InitWin11VolumeHideHook() {
         return false;
     }
 
-    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK hardwareConfirmatorDllHooks[] = {
         {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Windows::Internal::HardwareConfirmator::implementation::HardwareConfirmatorHost,struct winrt::Windows::Internal::HardwareConfirmator::IHardwareConfirmatorHost>::ShowVolume(int))"},
             &ShowVolumeThunk_Original,
@@ -149,7 +150,7 @@ bool InitWin11VolumeHideHook() {
         },
     };
 
-    if (!HookSymbols(g_hardwareConfirmatorModule, symbolHooks, ARRAYSIZE(symbolHooks))) {
+    if (!HookSymbols(g_hardwareConfirmatorModule, hardwareConfirmatorDllHooks, ARRAYSIZE(hardwareConfirmatorDllHooks))) {
         Wh_Log(L"Failed to hook ShowVolume symbols");
         return false;
     }
