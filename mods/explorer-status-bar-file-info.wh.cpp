@@ -8,7 +8,7 @@
 // @author            yzqb
 // @github            https://github.com/yzqb
 // @include           explorer.exe
-// @compilerOptions   -lole32 -loleaut32 -lpropsys -luuid -lgdi32
+// @compilerOptions   -lole32 -lpropsys -luuid -lgdi32
 // @license           MIT
 // ==/WindhawkMod==
 
@@ -42,10 +42,10 @@ Unavailable fields are automatically omitted.
 
 ## Requirements
 - Windows 10 or Windows 11 (x64 recommended for adaptive narrow-window hiding)
-- Windhawk v1.4 or later
+- Windhawk v1.5 or later
 
 ## Credits
-Based on [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-status-metadata) by VitalS (MIT License).
+Based on [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-status-metadata) by VitalS (MIT License). Compared to the original mod, this version renders Windows' native status bar dividers in both light and dark modes instead of plain-text `│` characters, progressively hides rightmost fields when the Explorer window narrows (x64), formats duration/frame rate/bitrate natively through the Windows Property System, invalidates cached entries when files change, and uses a zero-configuration design.
 
 ---
 
@@ -68,12 +68,14 @@ Based on [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-statu
 
 ## 运行要求
 - Windows 10 或 Windows 11（窄窗口逐段隐藏需 x64 系统）
-- Windhawk v1.4 及以上版本
+- Windhawk v1.5 及以上版本
 
 ## 致谢
-基于 VitalS 的 [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-status-metadata)（MIT License）。
+基于 VitalS 的 [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-status-metadata)（MIT License）。相比原模组，本版本在浅色与深色模式下均采用系统原生状态栏分隔线替代纯文本 `│`，支持窗口变窄时从右向左逐段隐藏字段（x64），全部字段通过 Windows 属性系统原生格式化，文件修改后自动失效刷新缓存，并采用零配置设计。
 */
 // ==/WindhawkModReadme==
+
+#include <windhawk_utils.h>
 
 #include <windows.h>
 #include <winioctl.h>
@@ -85,13 +87,14 @@ Based on [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-statu
 
 #include <algorithm>
 #include <atomic>
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cwchar>
 #include <cwctype>
 #include <list>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -111,81 +114,54 @@ Based on [Explorer Status Bar Metadata](https://windhawk.net/mods/explorer-statu
 #define CWM_GETISHELLBROWSER (WM_USER + 7)
 
 // ─── Hooked & dynamically resolved APIs ──────────────────────────────────────
-typedef HRESULT (WINAPI *PSFormatForDisplayAlloc_t)(
-    REFPROPERTYKEY, REFPROPVARIANT, PROPDESC_FORMAT_FLAGS, PWSTR*);
-static PSFormatForDisplayAlloc_t g_origPSF = nullptr;
-
-typedef int (WINAPI *DrawTextW_t)(HDC, LPCWSTR, int, LPRECT, UINT);
-static DrawTextW_t g_origDrawTextW = nullptr;
-
-typedef BOOL (WINAPI *GetTextExtentPoint32W_t)(HDC, LPCWSTR, int, LPSIZE);
-static GetTextExtentPoint32W_t g_origGetTextExtentPoint32W = nullptr;
-
-typedef HRESULT (WINAPI *DrawThemeTextEx_t)(
-    HTHEME, HDC, int, int, LPCWSTR, int, DWORD, LPRECT, const DTTOPTS*);
-static DrawThemeTextEx_t g_origDrawThemeTextEx = nullptr;
-
-typedef HRESULT (WINAPI *GetThemeTextExtent_t)(
-    HTHEME, HDC, int, int, LPCWSTR, int, DWORD, LPCRECT, LPRECT);
-static GetThemeTextExtent_t g_origGetThemeTextExtent = nullptr;
+static decltype(&PSFormatForDisplayAlloc) g_origPSF = nullptr;
+static decltype(&DrawTextW)               g_origDrawTextW = nullptr;
+static decltype(&GetTextExtentPoint32W)   g_origGetTextExtentPoint32W = nullptr;
+static decltype(&DrawThemeTextEx)         g_origDrawThemeTextEx = nullptr;
+static decltype(&GetThemeTextExtent)      g_origGetThemeTextExtent = nullptr;
 
 #if defined(_M_AMD64) || defined(__x86_64__)
 #define ENABLE_DUI_X64_HOOK 1
 // DirectUI (dui70.dll) layout hooks — x86-64 MSVC ABI only:
 // non-static member returning tagSIZE passes hidden SIZE* out-param in RDX.
-typedef SIZE* (__fastcall *DUI_UpdateDesiredSize_t)(
-    void* pElem, SIZE* outSize, int cxConstraint, int cyConstraint, void* psrf);
+using DUI_UpdateDesiredSize_t =
+    SIZE* (__fastcall*)(void* pElem, SIZE* outSize, int cxConstraint, int cyConstraint, void* psrf);
 static DUI_UpdateDesiredSize_t g_origDuiUpdateDesiredSize = nullptr;
 
-typedef PCWSTR (__fastcall *DUI_GetContentString_t)(void* pElem, void** ppValue);
+using DUI_GetContentString_t = PCWSTR (__fastcall*)(void* pElem, void** ppValue);
 static DUI_GetContentString_t g_pfnDuiGetContentString = nullptr;
 
-typedef void (__fastcall *DUI_ValueRelease_t)(void* pValue);
+using DUI_ValueRelease_t = void (__fastcall*)(void* pValue);
 static DUI_ValueRelease_t g_pfnDuiValueRelease = nullptr;
 
-typedef void (__fastcall *DUI_InvalidateCachedDS_t)(void* pElem);
+using DUI_InvalidateCachedDS_t = void (__fastcall*)(void* pElem);
 static DUI_InvalidateCachedDS_t g_pfnDuiInvalidateCachedDS = nullptr;
 
-typedef void* (__fastcall *DUI_GetParent_t)(void* pElem);
+using DUI_GetParent_t = void* (__fastcall*)(void* pElem);
 static DUI_GetParent_t g_pfnDuiGetParent = nullptr;
 #endif
 
-typedef UINT (WINAPI *GetDpiForWindow_t)(HWND);
+using GetDpiForWindow_t = UINT (WINAPI*)(HWND);
 static GetDpiForWindow_t g_pfnGetDpiForWindow = nullptr;
 
-typedef HTHEME (WINAPI *OpenThemeData_t)(HWND, LPCWSTR);
-static OpenThemeData_t g_pfnOpenThemeData = nullptr;
-
-typedef HRESULT (WINAPI *CloseThemeData_t)(HTHEME);
-static CloseThemeData_t g_pfnCloseThemeData = nullptr;
-
-typedef HRESULT (WINAPI *DrawThemeBackground_t)(
-    HTHEME, HDC, int, int, LPCRECT, LPCRECT);
-static DrawThemeBackground_t g_pfnDrawThemeBackground = nullptr;
-
-typedef HRESULT (WINAPI *GetThemePartSize_t)(
-    HTHEME, HDC, int, int, LPCRECT, THEMESIZE, SIZE*);
-static GetThemePartSize_t g_pfnGetThemePartSize = nullptr;
+static decltype(&OpenThemeData)       g_pfnOpenThemeData = nullptr;
+static decltype(&CloseThemeData)      g_pfnCloseThemeData = nullptr;
+static decltype(&DrawThemeBackground) g_pfnDrawThemeBackground = nullptr;
+static decltype(&GetThemePartSize)    g_pfnGetThemePartSize = nullptr;
 
 // ─── Unload drain & RAII helpers ─────────────────────────────────────────────
-static std::atomic<bool> g_unloading{false};
-static std::atomic<int>  g_activeCalls{0};
-static HMODULE           g_loadedModules[3] = {};
-static size_t            g_loadedModuleCount = 0;
+static std::atomic<bool>    g_unloading{false};
+static std::atomic<int>     g_activeCalls{0};
+static std::atomic<HMODULE> g_hShell32{nullptr};
+static std::atomic<HMODULE> g_hExplorerFrame{nullptr};
+static HMODULE              g_loadedModules[2] = {};
+static size_t               g_loadedModuleCount = 0;
 
 struct ActiveCallGuard {
     ActiveCallGuard()  { g_activeCalls.fetch_add(1, std::memory_order_acquire); }
     ~ActiveCallGuard() { g_activeCalls.fetch_sub(1, std::memory_order_release); }
     ActiveCallGuard(const ActiveCallGuard&) = delete;
     ActiveCallGuard& operator=(const ActiveCallGuard&) = delete;
-};
-
-struct CSLockGuard {
-    CRITICAL_SECTION* cs;
-    explicit CSLockGuard(CRITICAL_SECTION* c) : cs(c) { EnterCriticalSection(cs); }
-    ~CSLockGuard() { LeaveCriticalSection(cs); }
-    CSLockGuard(const CSLockGuard&) = delete;
-    CSLockGuard& operator=(const CSLockGuard&) = delete;
 };
 
 template <typename T>
@@ -202,7 +178,7 @@ static HMODULE LoadModuleTracked(LPCWSTR name)
 {
     if (HMODULE h = GetModuleHandleW(name))
         return h;
-    HMODULE h = LoadLibraryW(name);
+    HMODULE h = LoadLibraryExW(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (h && g_loadedModuleCount < (sizeof(g_loadedModules) / sizeof(g_loadedModules[0])))
         g_loadedModules[g_loadedModuleCount++] = h;
     return h;
@@ -214,11 +190,13 @@ static bool IsSystemSize(REFPROPERTYKEY k)
 }
 
 // ─── Native divider sentinel ─────────────────────────────────────────────────
-// Zero-width marker placed at the center of padded spaces so text hooks only
-// activate on our strings and remain invisible if read by UIA / unhooked paths.
-static constexpr wchar_t kDividerSentinel = L'\u200B';
-static constexpr wchar_t kDividerSep[]    = L"   \u200B   ";
-static constexpr size_t  kDividerPadChars = 3;
+// Multi-character invisible sequence placed at the center of padded spaces so
+// text hooks never misidentify real Explorer strings (e.g. filenames with a
+// stray U+200B), while remaining invisible to UIA / screen readers.
+static constexpr wchar_t kDividerSentinel[]  = L"\u200B\u2060\u200B";
+static constexpr size_t  kDividerSentinelLen = 3;
+static constexpr wchar_t kDividerSep[]       = L"   \u200B\u2060\u200B   ";
+static constexpr size_t  kDividerPadChars    = 3;
 
 // ─── True O(1) validated LRU metadata cache ──────────────────────────────────
 struct FileStamp {
@@ -246,7 +224,7 @@ struct CacheItem {
     uint64_t     seq = 0;
 };
 
-static CRITICAL_SECTION g_cs;
+static std::mutex g_cacheMutex;
 static std::list<CacheItem> g_lruList;
 static std::unordered_map<std::wstring, std::list<CacheItem>::iterator> g_metaCache;
 static uint64_t g_cacheGen = 0;
@@ -447,20 +425,23 @@ static CustomMeta ParseSvgMeta(HANDLE hFile)
         return 0;
     };
 
-    std::string vb = extractAttr("viewBox");
-    if (!vb.empty()) {
-        std::replace(vb.begin(), vb.end(), ',', ' ');
-        float x = 0, y = 0, w = 0, h = 0;
-        if (sscanf_s(vb.c_str(), "%f %f %f %f", &x, &y, &w, &h) == 4 &&
-            w > 0.0f && h > 0.0f && w <= 300000.0f && h <= 300000.0f) {
-            meta.width  = (int)(w + 0.5f);
-            meta.height = (int)(h + 0.5f);
+    // Prefer explicit absolute pixel width/height; fall back to viewBox.
+    int w = parsePx(extractAttr("width"));
+    int h = parsePx(extractAttr("height"));
+    if (w > 0 && h > 0) {
+        meta.width  = w;
+        meta.height = h;
+    } else {
+        std::string vb = extractAttr("viewBox");
+        if (!vb.empty()) {
+            std::replace(vb.begin(), vb.end(), ',', ' ');
+            float vx = 0, vy = 0, vw = 0, vh = 0;
+            if (sscanf_s(vb.c_str(), "%f %f %f %f", &vx, &vy, &vw, &vh) == 4 &&
+                vw > 0.0f && vh > 0.0f && vw <= 300000.0f && vh <= 300000.0f) {
+                meta.width  = (int)(vw + 0.5f);
+                meta.height = (int)(vh + 0.5f);
+            }
         }
-    }
-    if (meta.width == 0) {
-        int w = parsePx(extractAttr("width"));
-        int h = parsePx(extractAttr("height"));
-        if (w > 0 && h > 0) { meta.width = w; meta.height = h; }
     }
     return meta;
 }
@@ -730,13 +711,12 @@ static bool IsSafeExplorerWindowClass(HWND h)
 // hook so ExtractPathFromBrowser executes strictly on the window's own STA
 // thread. WPARAM carries a monotonic sequence ID (never a stack pointer), so
 // late delivery after a 50ms timeout is completely harmless.
-static UINT                  g_msgQuerySelection = 0;
-static HMODULE               g_hSelfMod          = nullptr;
-static CRITICAL_SECTION      g_querySerializeCs;
-static CRITICAL_SECTION      g_queryResultCs;
-static std::atomic<DWORD>    g_pendingQuerySeq{0};
-static DWORD                 g_querySeqCounter = 0;
-static std::wstring          g_pendingQueryResult;
+static UINT               g_msgQuerySelection = 0;
+static std::mutex         g_querySerializeMutex;
+static std::mutex         g_queryResultMutex;
+static std::atomic<DWORD> g_pendingQuerySeq{0};
+static DWORD              g_querySeqCounter = 0;
+static std::wstring       g_pendingQueryResult;
 
 static LRESULT CALLBACK SelectionQueryHookProc(int nCode, WPARAM wParam, LPARAM lParam)
 {
@@ -749,7 +729,7 @@ static LRESULT CALLBACK SelectionQueryHookProc(int nCode, WPARAM wParam, LPARAM 
                 auto* pSB = reinterpret_cast<IShellBrowser*>(
                     SendMessageW(cwp->hwnd, CWM_GETISHELLBROWSER, 0, 0));
                 std::wstring path = ExtractPathFromBrowser(pSB);
-                CSLockGuard lock(&g_queryResultCs);
+                std::lock_guard<std::mutex> lock(g_queryResultMutex);
                 if (g_pendingQuerySeq.load(std::memory_order_acquire) == activeSeq)
                     g_pendingQueryResult = std::move(path);
             }
@@ -780,7 +760,7 @@ static std::wstring QueryPathFromExplorerWindow(HWND h)
     if (g_msgQuerySelection == 0 || g_unloading.load(std::memory_order_acquire))
         return L"";
 
-    CSLockGuard serializeLock(&g_querySerializeCs);
+    std::lock_guard<std::mutex> serializeLock(g_querySerializeMutex);
     if (g_unloading.load(std::memory_order_acquire))
         return L"";
 
@@ -788,14 +768,12 @@ static std::wstring QueryPathFromExplorerWindow(HWND h)
     if (seq == 0) seq = ++g_querySeqCounter;
 
     {
-        CSLockGuard resLock(&g_queryResultCs);
+        std::lock_guard<std::mutex> resLock(g_queryResultMutex);
         g_pendingQueryResult.clear();
     }
     g_pendingQuerySeq.store(seq, std::memory_order_release);
 
-    HHOOK hHook = g_hSelfMod
-        ? SetWindowsHookExW(WH_CALLWNDPROC, SelectionQueryHookProc, g_hSelfMod, tid)
-        : nullptr;
+    HHOOK hHook = SetWindowsHookExW(WH_CALLWNDPROC, SelectionQueryHookProc, nullptr, tid);
     if (hHook) {
         DWORD_PTR dummy = 0;
         SendMessageTimeoutW(h, g_msgQuerySelection, (WPARAM)seq, 0,
@@ -807,7 +785,7 @@ static std::wstring QueryPathFromExplorerWindow(HWND h)
 
     std::wstring result;
     {
-        CSLockGuard resLock(&g_queryResultCs);
+        std::lock_guard<std::mutex> resLock(g_queryResultMutex);
         result.swap(g_pendingQueryResult);
     }
     return result;
@@ -1085,9 +1063,21 @@ HRESULT WINAPI Hook_PSF(REFPROPERTYKEY key, REFPROPVARIANT propvar,
 
     ActiveCallGuard activeGuard;
 
-    // Stack filter: status bar calls originate in SHELL32.dll; Details view
-    // columns go through explorerframe.dll.
+    // Stack filter: status bar calls originate in shell32.dll; Details view
+    // columns go through explorerframe.dll. Compare cached HMODULE handles
+    // directly to avoid per-frame GetModuleFileNameW + string comparisons.
     {
+        HMODULE hShell32 = g_hShell32.load(std::memory_order_relaxed);
+        if (!hShell32) {
+            hShell32 = GetModuleHandleW(L"shell32.dll");
+            if (hShell32) g_hShell32.store(hShell32, std::memory_order_relaxed);
+        }
+        HMODULE hExplorerFrame = g_hExplorerFrame.load(std::memory_order_relaxed);
+        if (!hExplorerFrame) {
+            hExplorerFrame = GetModuleHandleW(L"explorerframe.dll");
+            if (hExplorerFrame) g_hExplorerFrame.store(hExplorerFrame, std::memory_order_relaxed);
+        }
+
         void* frames[8] = {};
         CaptureStackBackTrace(1, 8, frames, nullptr);
         bool isStatusBar = false;
@@ -1098,13 +1088,8 @@ HRESULT WINAPI Hook_PSF(REFPROPERTYKEY key, REFPROPVARIANT propvar,
                     GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                     (LPCWSTR)frames[i], &hMod) || !hMod)
                 continue;
-            wchar_t modPath[MAX_PATH] = {};
-            if (GetModuleFileNameW(hMod, modPath, MAX_PATH) == 0)
-                continue;
-            const wchar_t* name = wcsrchr(modPath, L'\\');
-            name = name ? name + 1 : modPath;
-            if (_wcsicmp(name, L"explorerframe.dll") == 0) return hr;
-            if (_wcsicmp(name, L"SHELL32.dll")       == 0) { isStatusBar = true; break; }
+            if (hExplorerFrame && hMod == hExplorerFrame) return hr;
+            if (hShell32 && hMod == hShell32) { isStatusBar = true; break; }
         }
         if (!isStatusBar) return hr;
     }
@@ -1131,7 +1116,7 @@ HRESULT WINAPI Hook_PSF(REFPROPERTYKEY key, REFPROPVARIANT propvar,
     std::wstring cached;
     bool cacheHit = false;
     {
-        CSLockGuard lock(&g_cs);
+        std::lock_guard<std::mutex> lock(g_cacheMutex);
         auto it = g_metaCache.find(path);
         if (it != g_metaCache.end() && it->second->stamp == stamp) {
             cached = it->second->suffix;
@@ -1153,7 +1138,7 @@ HRESULT WINAPI Hook_PSF(REFPROPERTYKEY key, REFPROPVARIANT propvar,
     if (suffix.empty()) return hr; // Never cache transient empty results
 
     {
-        CSLockGuard lock(&g_cs);
+        std::lock_guard<std::mutex> lock(g_cacheMutex);
         auto it = g_metaCache.find(path);
         if (it == g_metaCache.end()) {
             if (g_metaCache.size() >= kMaxCacheSize && !g_lruList.empty()) {
@@ -1214,7 +1199,8 @@ static bool HasDividerSentinel(LPCWSTR text, int cchText, size_t& outLen)
 {
     if (!text) return false;
     outLen = (cchText < 0) ? wcslen(text) : (size_t)cchText;
-    return outLen > 0 && wmemchr(text, kDividerSentinel, outLen) != nullptr;
+    return outLen >= kDividerSentinelLen &&
+           std::wstring_view(text, outLen).find(kDividerSentinel) != std::wstring_view::npos;
 }
 
 static void ExtractDividerPositions(
@@ -1222,12 +1208,18 @@ static void ExtractDividerPositions(
     std::wstring& outCleanText,
     std::vector<size_t>& outPositions)
 {
+    std::wstring_view sv(text, len);
     outCleanText.reserve(len);
-    for (size_t i = 0; i < len; ++i) {
-        if (text[i] == kDividerSentinel)
-            outPositions.push_back(outCleanText.size());
-        else
-            outCleanText.push_back(text[i]);
+    size_t pos = 0;
+    while (pos < sv.size()) {
+        size_t found = sv.find(kDividerSentinel, pos);
+        if (found == std::wstring_view::npos) {
+            outCleanText.append(sv.data() + pos, sv.size() - pos);
+            break;
+        }
+        outCleanText.append(sv.data() + pos, found - pos);
+        outPositions.push_back(outCleanText.size());
+        pos = found + kDividerSentinelLen;
     }
 }
 
@@ -1612,7 +1604,7 @@ SIZE* __fastcall Hook_DuiUpdateDesiredSize(
         if (g_pfnDuiGetContentString) {
             void* pVal = nullptr;
             PCWSTR content = g_pfnDuiGetContentString(pElem, &pVal);
-            bool isOurs = (content && wcschr(content, kDividerSentinel) != nullptr);
+            bool isOurs = (content && wcsstr(content, kDividerSentinel) != nullptr);
             if (pVal && g_pfnDuiValueRelease)
                 g_pfnDuiValueRelease(pVal);
 
@@ -1650,66 +1642,54 @@ BOOL Wh_ModInit()
 {
     Wh_Log(L"Wh_ModInit: starting");
 
-    HMODULE hPS = LoadModuleTracked(L"propsys.dll");
-    if (!hPS) {
-        Wh_Log(L"Wh_ModInit: FAILED — propsys.dll not found");
-        return FALSE;
-    }
-
-    void* pfnPSF = (void*)GetProcAddress(hPS, "PSFormatForDisplayAlloc");
-    if (!pfnPSF) {
-        Wh_Log(L"Wh_ModInit: FAILED — PSFormatForDisplayAlloc not found");
-        return FALSE;
-    }
-
-    InitializeCriticalSection(&g_cs);
-    InitializeCriticalSection(&g_querySerializeCs);
-    InitializeCriticalSection(&g_queryResultCs);
     g_msgQuerySelection = RegisterWindowMessageW(L"WhExplorerStatusBarFileInfo_QuerySel");
-    GetModuleHandleExW(
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        reinterpret_cast<LPCWSTR>(&SelectionQueryHookProc),
-        &g_hSelfMod);
+    g_hShell32.store(GetModuleHandleW(L"shell32.dll"), std::memory_order_relaxed);
+    g_hExplorerFrame.store(GetModuleHandleW(L"explorerframe.dll"), std::memory_order_relaxed);
 
-    if (!Wh_SetFunctionHook(pfnPSF, (void*)Hook_PSF, (void**)&g_origPSF)) {
+    if (!WindhawkUtils::SetFunctionHook(PSFormatForDisplayAlloc, Hook_PSF, &g_origPSF)) {
         Wh_Log(L"Wh_ModInit: FAILED — could not hook PSFormatForDisplayAlloc");
-        DeleteCriticalSection(&g_queryResultCs);
-        DeleteCriticalSection(&g_querySerializeCs);
-        DeleteCriticalSection(&g_cs);
         return FALSE;
     }
 
     if (HMODULE hUser32 = GetModuleHandleW(L"user32.dll")) {
-        g_pfnGetDpiForWindow = (GetDpiForWindow_t)GetProcAddress(hUser32, "GetDpiForWindow");
-        if (void* pfnDT = (void*)GetProcAddress(hUser32, "DrawTextW"))
-            Wh_SetFunctionHook(pfnDT, (void*)Hook_DrawTextW, (void**)&g_origDrawTextW);
+        g_pfnGetDpiForWindow =
+            reinterpret_cast<GetDpiForWindow_t>(GetProcAddress(hUser32, "GetDpiForWindow"));
     }
-
-    if (HMODULE hGdi32 = GetModuleHandleW(L"gdi32.dll")) {
-        if (void* pfnGTE32 = (void*)GetProcAddress(hGdi32, "GetTextExtentPoint32W"))
-            Wh_SetFunctionHook(pfnGTE32, (void*)Hook_GetTextExtentPoint32W, (void**)&g_origGetTextExtentPoint32W);
-    }
+    WindhawkUtils::SetFunctionHook(DrawTextW, Hook_DrawTextW, &g_origDrawTextW);
+    WindhawkUtils::SetFunctionHook(GetTextExtentPoint32W, Hook_GetTextExtentPoint32W, &g_origGetTextExtentPoint32W);
 
     if (HMODULE hUxTheme = LoadModuleTracked(L"uxtheme.dll")) {
-        g_pfnOpenThemeData       = (OpenThemeData_t)GetProcAddress(hUxTheme, "OpenThemeData");
-        g_pfnCloseThemeData      = (CloseThemeData_t)GetProcAddress(hUxTheme, "CloseThemeData");
-        g_pfnDrawThemeBackground = (DrawThemeBackground_t)GetProcAddress(hUxTheme, "DrawThemeBackground");
-        g_pfnGetThemePartSize    = (GetThemePartSize_t)GetProcAddress(hUxTheme, "GetThemePartSize");
-        if (void* pfnGTE = (void*)GetProcAddress(hUxTheme, "GetThemeTextExtent"))
-            Wh_SetFunctionHook(pfnGTE, (void*)Hook_GetThemeTextExtent, (void**)&g_origGetThemeTextExtent);
-        if (void* pfnDTT = (void*)GetProcAddress(hUxTheme, "DrawThemeTextEx"))
-            Wh_SetFunctionHook(pfnDTT, (void*)Hook_DrawThemeTextEx, (void**)&g_origDrawThemeTextEx);
+        g_pfnOpenThemeData =
+            reinterpret_cast<decltype(g_pfnOpenThemeData)>(GetProcAddress(hUxTheme, "OpenThemeData"));
+        g_pfnCloseThemeData =
+            reinterpret_cast<decltype(g_pfnCloseThemeData)>(GetProcAddress(hUxTheme, "CloseThemeData"));
+        g_pfnDrawThemeBackground =
+            reinterpret_cast<decltype(g_pfnDrawThemeBackground)>(GetProcAddress(hUxTheme, "DrawThemeBackground"));
+        g_pfnGetThemePartSize =
+            reinterpret_cast<decltype(g_pfnGetThemePartSize)>(GetProcAddress(hUxTheme, "GetThemePartSize"));
+        if (auto pfnGTE = reinterpret_cast<decltype(g_origGetThemeTextExtent)>(
+                GetProcAddress(hUxTheme, "GetThemeTextExtent"))) {
+            WindhawkUtils::SetFunctionHook(pfnGTE, Hook_GetThemeTextExtent, &g_origGetThemeTextExtent);
+        }
+        if (auto pfnDTT = reinterpret_cast<decltype(g_origDrawThemeTextEx)>(
+                GetProcAddress(hUxTheme, "DrawThemeTextEx"))) {
+            WindhawkUtils::SetFunctionHook(pfnDTT, Hook_DrawThemeTextEx, &g_origDrawThemeTextEx);
+        }
     }
 
 #ifdef ENABLE_DUI_X64_HOOK
     if (HMODULE hDui = LoadModuleTracked(L"dui70.dll")) {
-        g_pfnDuiGetContentString   = (DUI_GetContentString_t)GetProcAddress(hDui, "?GetContentString@Element@DirectUI@@QEAAPEBGPEAPEAVValue@2@@Z");
-        g_pfnDuiValueRelease       = (DUI_ValueRelease_t)GetProcAddress(hDui, "?Release@Value@DirectUI@@QEAAXXZ");
-        g_pfnDuiInvalidateCachedDS = (DUI_InvalidateCachedDS_t)GetProcAddress(hDui, "?_InvalidateCachedDSConstraints@Element@DirectUI@@KAXPEAV12@@Z");
-        g_pfnDuiGetParent          = (DUI_GetParent_t)GetProcAddress(hDui, "?GetParent@Element@DirectUI@@QEAAPEAV12@XZ");
-        if (void* pfnUDS = (void*)GetProcAddress(hDui, "?_UpdateDesiredSize@Element@DirectUI@@QEAA?AUtagSIZE@@HHPEAVSurface@2@@Z")) {
-            Wh_SetFunctionHook(pfnUDS, (void*)Hook_DuiUpdateDesiredSize, (void**)&g_origDuiUpdateDesiredSize);
+        g_pfnDuiGetContentString = reinterpret_cast<DUI_GetContentString_t>(
+            GetProcAddress(hDui, "?GetContentString@Element@DirectUI@@QEAAPEBGPEAPEAVValue@2@@Z"));
+        g_pfnDuiValueRelease = reinterpret_cast<DUI_ValueRelease_t>(
+            GetProcAddress(hDui, "?Release@Value@DirectUI@@QEAAXXZ"));
+        g_pfnDuiInvalidateCachedDS = reinterpret_cast<DUI_InvalidateCachedDS_t>(
+            GetProcAddress(hDui, "?_InvalidateCachedDSConstraints@Element@DirectUI@@KAXPEAV12@@Z"));
+        g_pfnDuiGetParent = reinterpret_cast<DUI_GetParent_t>(
+            GetProcAddress(hDui, "?GetParent@Element@DirectUI@@QEAAPEAV12@XZ"));
+        if (auto pfnUDS = reinterpret_cast<DUI_UpdateDesiredSize_t>(
+                GetProcAddress(hDui, "?_UpdateDesiredSize@Element@DirectUI@@QEAA?AUtagSIZE@@HHPEAVSurface@2@@Z"))) {
+            WindhawkUtils::SetFunctionHook(pfnUDS, Hook_DuiUpdateDesiredSize, &g_origDuiUpdateDesiredSize);
         }
     }
 #endif
@@ -1733,18 +1713,15 @@ void Wh_ModUninit()
         Sleep(10);
 
     {
-        CSLockGuard lock(&g_cs);
+        std::lock_guard<std::mutex> lock(g_cacheMutex);
         g_metaCache.clear();
         g_lruList.clear();
     }
-    DeleteCriticalSection(&g_cs);
 
     {
-        CSLockGuard lock(&g_queryResultCs);
+        std::lock_guard<std::mutex> lock(g_queryResultMutex);
         g_pendingQueryResult.clear();
     }
-    DeleteCriticalSection(&g_queryResultCs);
-    DeleteCriticalSection(&g_querySerializeCs);
 
     for (size_t i = 0; i < g_loadedModuleCount; ++i) {
         if (g_loadedModules[i]) {
