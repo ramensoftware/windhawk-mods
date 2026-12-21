@@ -1,13 +1,16 @@
 // ==WindhawkMod==
-// @id             settings-to-control-panel
+// @id             settings-to-control-panel-fork
 // @name           Redirect Settings to Control Panel
 // @description    This mod forces the classic Control Panel to open instead of Windows 10/11 Settings app using native components
-// @version        10.0.36
+// @version        10.0.37
 // @author         babamohammed
 // @github         https://github.com/babamohammed2022
 // @include        explorer.exe
+// @include        control.exe
+// @include        rundll32.exe
+// @include        cmd.exe
 // @architecture   x86-64
-// @compilerOptions -lcomctl32 -lpsapi -lole32
+// @compilerOptions -lcomctl32 -lpsapi -lole32 -loleaut32 -luuid -lshlwapi
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
@@ -37,6 +40,7 @@ Panel pages, using only native Windows components.
 ## Features
 
 - The mod redirects many `ms-settings:` links to the classic Control Panel
+- The mod redirects the desktop context menu entries **Personalize** and **Display settings** (Windows 11 and Windows 10)
 - The mod includes an anti-loop protection (stops windows from reopening endlessly)
 - The mod includes a configurable fallback behavior for unmapped links
 - The mod includes an experimental tray menu detection (which works on some builds)
@@ -87,9 +91,12 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 - EnableRedirects: true
   $name: Enable Redirects
   $description: "This setting turns the mod on or off. When disabled, Settings opens normally as usual."
-- RedirectSystemTray: false
+- RedirectSystemTray: true
   $name: Redirect System Tray Audio/Network/Device & Printers (EXPERIMENTAL)
-  $description: "If this setting is enabled, right-clicking the Audio, Network, or Devices & Printers icon near the clock and choosing 'Open Sound settings', 'Open Network settings', or 'Open devices and printers' will open the classic Control Panel instead of the Settings app. It is primarily recommended on Windows 10. Note: the network redirect may stop working after Explorer restarts on certain builds."
+  $description: "This setting, when enabled, makes right-clicking the Audio, Network, or Devices & Printers icon near the clock and choosing 'Open Sound settings', 'Open Network settings', or 'Open devices and printers' open the classic Control Panel instead of the Settings app. It is primarily recommended on Windows 10. Note: the network redirect may stop working after Explorer restarts on certain builds."
+- ContextMenuRedirect: true
+  $name: Redirect Desktop Context Menu
+  $description: "This setting redirects the Personalize and Display settings entries of the desktop right-click menu to the classic Control Panel."
 - UIOnlyRedirects: false
   $name: Non-Invasive Mode
   $description: "This setting changes the behavior of the mod by only redirecting Settings links clicked in the UI. Programs and background processes that open Settings directly are not affected. It is recommended on Windows 11 for safety. On Windows 10, leaving this off gives better coverage as it has more parts of the Control Panel compared to the successor."
@@ -102,19 +109,19 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
   - "2": Pass through to the modern Settings application (ms-settings.exe)
 - Win11CompatibilityMode: false
   $name: Windows 11 Compatibility Mode
-  $description: "This is a safer mode for Windows 11. When enabled, only redirects pages that are known to work correctly, and opens the standard Control Panel as a fallback for everything else. Helps avoid redirect loops and blank pages. Recommended on Windows 11. Not needed on Windows 10."
+  $description: "This setting provides a safer mode for Windows 11. When enabled, it only redirects pages that are known to work correctly, and opens the standard Control Panel as a fallback for everything else. Helps avoid redirect loops and blank pages. Recommended on Windows 11. Not needed on Windows 10."
 - MaxLaunchesPerUri: 3
   $name: Anti-Loop Limit (per window, every 5 seconds)
-  $description: "This is a safety measure: if the same window gets opened too many times within a few seconds, the mod stops reopening it. Do not set this to 0 — without this limit, a redirect loop can open windows endlessly and freeze Explorer."
-- ComActivationRedirect: false
+  $description: "This setting is a safety measure: if the same window gets opened too many times within a few seconds, the mod stops reopening it. Do not set this to 0 — without this limit, a redirect loop can open windows endlessly and freeze Explorer."
+- ComActivationRedirect: true
   $name: COM-activation Redirect (EXPERIMENTAL)
   $description: "This setting intercepts Settings launches that happen through the COM interface rather than the normal shell. On Windows 11, this affects all app launches process-wide, so only enable it if you have a specific issue it fixes (such as tray icons opening Settings instead of Control Panel on certain builds). On Windows 10 this setting has no effect."
 - LegacyNameMappingFix: true
   $name: Fix Legacy Name Mapping
-  $description: "This option fixes a shell issue where certain classic Control Panel pages show up blank or silently redirect to the modern Settings app. Recommended on both Windows 10 and 11."
+  $description: "This setting fixes a shell issue where certain classic Control Panel pages show up blank or silently redirect to the modern Settings app. Recommended on both Windows 10 and 11."
 - RedirectDisplayPages: true
   $name: Redirect Display Pages
-  $description: "Controls the ms-settings:display group (Display, display-advanced, display-advanced-graphics, display-adapter-properties, display-resolution, screenrotation). Turn this off if you also use the Classic Display Control Panel Restorer mod, since both mods target the same classic Display/Screen Resolution pages."
+  $description: "This setting controls the ms-settings:display group (Display, display-advanced, display-advanced-graphics, display-adapter-properties, display-resolution, screenrotation). Turn this off if you also use the Classic Display Control Panel Restorer mod, since both mods target the same classic Display/Screen Resolution pages."
 */
 // ==/WindhawkModSettings==
 
@@ -124,6 +131,7 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 #include <shobjidl.h>
 #include <commctrl.h>
 #include <psapi.h>
+#include <shlwapi.h>
 #include <string>
 #include <algorithm>
 #include <unordered_map>
@@ -134,6 +142,17 @@ All of these mods are **reversible** and help make Windows 10 and 11 look more l
 #include <exception>
 #include <cwctype>
 #include <cstddef>
+// ## 10.0.37
+// - All redirect options are enabled by default.
+// - Control Panel files are preloaded into the Windows file cache.
+// - desk.cpl is no longer remapped to Settings by shell32 (also in
+//   control.exe, rundll32.exe and cmd.exe).
+// - Fixed linker errors (oleaut32, uuid).
+// - Redirects the desktop context menu entries (Personalize, Display settings)
+//   which are run by a shell DelegateExecute COM handler and therefore never
+//   reach ShellExecute/CreateProcess.
+// - Personalization pages are opened with control.exe commands.
+
 // ## Stability hardening (10.0.36)
 
 // This maintenance update does not change the redirect map or the settings behavior. It hardens the existing implementation with scoped resource cleanup, exception boundaries around hooks and worker code, synchronized settings/map access, bounded guard caches, safer tray data reads, and unload-aware cleanup. When an optional path cannot be completed, it falls back to the original Windows behavior rather than risking Explorer stability.
@@ -180,9 +199,9 @@ static bool ICMH_CALL ICMH_hook_Shell32Devices(void* pThis, HMENU m, UINT u);
 static bool ApplyLateHookIfNeeded();
 
 // Constants
-#define PERS_ROOT       L"explorer shell:::{ED834ED6-4B5A-4bfe-8F11-A626DCB6A921}"
-#define PERS_WALLPAPER  L"explorer shell:::{ED834ED6-4B5A-4bfe-8F11-A626DCB6A921} -Microsoft.Personalization\\pageWallpaper"
-#define PERS_COLORS     L"explorer shell:::{ED834ED6-4B5A-4bfe-8F11-A626DCB6A921} -Microsoft.Personalization\\pageColorization"
+#define PERS_ROOT       L"control.exe /name Microsoft.Personalization"
+#define PERS_WALLPAPER  L"control.exe /name Microsoft.Personalization /page pageWallpaper"
+#define PERS_COLORS     L"control.exe /name Microsoft.Personalization /page pageColorization"
 
 #define SYSTEM_PROPS_CLSID  L"shell:::{BB06C0E4-D293-4f75-8A90-CB05B6477EEE}"
 #define NOTIF_AREA_CLSID    L"shell:::{05d7b0f4-2121-4eff-bf6b-ed3f69b894d9}"
@@ -544,14 +563,15 @@ static bool IsChildProcess() {
 
 struct ModSettings {
     std::atomic_bool enableRedirects{true};
-    std::atomic_bool redirectSystemTray{false};
+    std::atomic_bool redirectSystemTray{true};
     std::atomic_bool uiOnlyRedirects{false};
     std::atomic_int fallbackMode{2};
     std::atomic_bool win11CompatibilityMode{false};
     std::atomic_int maxLaunchesPerUri{3};
-    std::atomic_bool comActivationRedirect{false};
+    std::atomic_bool comActivationRedirect{true};
     std::atomic_bool legacyNameMappingFix{true};
     std::atomic_bool redirectDisplayPages{true};
+    std::atomic_bool contextMenuRedirect{true};
 };
 
 static ModSettings g_settings;
@@ -582,6 +602,10 @@ static bool LegacyNameMappingFixEnabled() noexcept {
 }
 static bool RedirectDisplayPagesEnabled() noexcept {
     return g_settings.redirectDisplayPages.load(std::memory_order_acquire);
+}
+
+static bool ContextMenuRedirectEnabled() noexcept {
+    return g_settings.contextMenuRedirect.load(std::memory_order_acquire);
 }
 
 static void DisableRedirectsAfterSettingsFailure() noexcept {
@@ -618,6 +642,8 @@ static void LoadSettings() {
         const bool legacyNameMappingFix = Wh_GetIntSetting(L"LegacyNameMappingFix") != 0;
         const bool redirectDisplayPages = Wh_GetIntSetting(L"RedirectDisplayPages") != 0;
 
+        g_settings.contextMenuRedirect.store(
+            Wh_GetIntSetting(L"ContextMenuRedirect") != 0, std::memory_order_release);
         g_settings.enableRedirects.store(enableRedirects, std::memory_order_release);
         g_settings.redirectSystemTray.store(redirectSystemTray, std::memory_order_release);
         g_settings.uiOnlyRedirects.store(uiOnlyRedirects, std::memory_order_release);
@@ -1763,6 +1789,177 @@ static void InstallAAMHook() {
     }
 }
 
+// ===========================================================================
+// Desktop context menu (DesktopBackground\Shell\Personalize, \Display, ...)
+//
+// These verbs use DelegateExecute={556FF0D6-...} plus a "SettingsURI" registry
+// value. The handler receives the verb's key through the documented
+// IInitializeCommand::Initialize and opens Settings in IExecuteCommand::Execute.
+// We remember the URI in the first call and redirect in the second one. Any
+// verb without a mapping goes to the original code unchanged.
+// ===========================================================================
+static const CLSID CLSID_SettingsUriHandler_STC =
+    { 0x556ff0d6, 0xa1ee, 0x49e5, { 0x9f, 0xa4, 0x90, 0xae, 0x11, 0x6a, 0xd7, 0x44 } };
+static const IID IID_IExecuteCommand_STC =
+    { 0x7f9185b0, 0xcb92, 0x43c5, { 0x80, 0xa9, 0x92, 0x27, 0x7a, 0x4f, 0x7b, 0x54 } };
+static const IID IID_IInitializeCommand_STC =
+    { 0x85075acf, 0x231f, 0x40ea, { 0x96, 0x10, 0xd2, 0x6b, 0x7b, 0x58, 0xf6, 0x38 } };
+
+using CmdInitialize_t = HRESULT(STDMETHODCALLTYPE*)(void*, LPCWSTR, IPropertyBag*);
+using CmdExecute_t = HRESULT(STDMETHODCALLTYPE*)(void*);
+static CmdInitialize_t g_origCmdInitialize = nullptr;
+static CmdExecute_t g_origCmdExecute = nullptr;
+
+// Keyed by the COM identity (IUnknown): the two interfaces of one object have
+// different "this" pointers. Entries are only compared, never dereferenced.
+static std::mutex g_verbUriMutex;
+static std::unordered_map<void*, std::wstring> g_verbUris;
+
+static void* ComIdentity(void* pThis) noexcept {
+    IUnknown* identity = nullptr;
+    if (FAILED(static_cast<IUnknown*>(pThis)->QueryInterface(
+            IID_IUnknown, reinterpret_cast<void**>(&identity))) || !identity) {
+        return nullptr;
+    }
+    identity->Release();
+    return identity;
+}
+
+static HRESULT STDMETHODCALLTYPE CmdInitialize_hook(void* pThis, LPCWSTR name,
+                                                    IPropertyBag* bag) {
+    HRESULT hr = g_origCmdInitialize(pThis, name, bag);
+    if (g_unloading.load(std::memory_order_acquire)) return hr;
+    try {
+        void* key = ComIdentity(pThis);
+        if (!key) return hr;
+
+        std::wstring uri;
+        if (SUCCEEDED(hr) && bag) {
+            VARIANT value;
+            VariantInit(&value);
+            if (SUCCEEDED(bag->Read(L"SettingsURI", &value, nullptr)) &&
+                value.vt == VT_BSTR && value.bstrVal) {
+                uri = value.bstrVal;
+            }
+            VariantClear(&value);
+        }
+
+        std::lock_guard<std::mutex> lk(g_verbUriMutex);
+        if (g_verbUris.size() >= MAX_GUARD_RECORDS) g_verbUris.clear();
+        if (uri.empty()) {
+            g_verbUris.erase(key);  // the address may be a reused one
+        } else {
+            g_verbUris[key] = std::move(uri);
+        }
+    } catch (...) {
+        Wh_Log(L"[CONTEXT-MENU] Could not record the verb URI");
+    }
+    return hr;
+}
+
+static HRESULT STDMETHODCALLTYPE CmdExecute_hook(void* pThis) {
+    if (g_unloading.load(std::memory_order_acquire) || !RedirectsEnabled() ||
+        !ContextMenuRedirectEnabled()) {
+        return g_origCmdExecute(pThis);
+    }
+    try {
+        std::wstring uri;
+        if (void* key = ComIdentity(pThis)) {
+            std::lock_guard<std::mutex> lk(g_verbUriMutex);
+            auto it = g_verbUris.find(key);
+            if (it != g_verbUris.end()) {
+                uri = std::move(it->second);
+                g_verbUris.erase(it);
+            }
+        }
+        if (!uri.empty()) {
+            Wh_Log(L"[CONTEXT-MENU] %s", uri.c_str());
+            auto result = ResolveUri(NormalizeUri(uri), nullptr);
+            if (result.intercept) {
+                if (!result.target.empty()) LaunchTarget(result.target);
+                return S_OK;
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"[CONTEXT-MENU] Redirect failed; using the original handler");
+    }
+    return g_origCmdExecute(pThis);
+}
+
+// Reads one vtable slot without risking an access violation, and pins the
+// owning module so that a hooked function can never be unloaded underneath us.
+static void* GetPinnedMethod(IUnknown* object, size_t slot) noexcept {
+    const BYTE* vtbl = nullptr;
+    void* method = nullptr;
+    if (!TryReadProcessMemory(object, &vtbl, NATIVE_POINTER_BYTES) || !vtbl ||
+        !TryReadProcessMemory(vtbl + slot * sizeof(void*), &method,
+                              NATIVE_POINTER_BYTES) ||
+        !IsExecutableAddress(method)) {
+        return nullptr;
+    }
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_PIN,
+                            static_cast<LPCWSTR>(method), &module)) {
+        return nullptr;
+    }
+    return method;
+}
+
+static void InstallContextMenuHook() {
+    static std::mutex installMutex;
+    static bool attempted = false;
+    if (g_unloading.load(std::memory_order_acquire) ||
+        !g_modInitComplete.load(std::memory_order_acquire) ||
+        !ContextMenuRedirectEnabled()) {
+        return;
+    }
+    try {
+        std::lock_guard<std::mutex> lk(installMutex);
+        if (attempted) return;
+
+        ScopedCoInitialize com(COINIT_APARTMENTTHREADED);
+        if (!com.initialized() && com.result() != RPC_E_CHANGED_MODE) return;
+
+        ScopedComPtr<IUnknown> execute;
+        HRESULT hr = CoCreateInstance(CLSID_SettingsUriHandler_STC, nullptr,
+                                      CLSCTX_INPROC_SERVER, IID_IExecuteCommand_STC,
+                                      reinterpret_cast<void**>(execute.put()));
+        if (FAILED(hr) || !execute) {
+            Wh_Log(L"[CONTEXT-MENU] Handler unavailable: 0x%08X", hr);
+            return;
+        }
+        ScopedComPtr<IUnknown> initialize;
+        hr = execute.get()->QueryInterface(
+            IID_IInitializeCommand_STC, reinterpret_cast<void**>(initialize.put()));
+        if (FAILED(hr) || !initialize) {
+            Wh_Log(L"[CONTEXT-MENU] No IInitializeCommand: 0x%08X", hr);
+            return;
+        }
+
+        // IInitializeCommand::Initialize is slot 3, IExecuteCommand::Execute 9.
+        void* initMethod = GetPinnedMethod(initialize.get(), 3);
+        void* execMethod = GetPinnedMethod(execute.get(), 9);
+        if (!initMethod || !execMethod) return;
+
+        attempted = true;
+        if (!WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<CmdInitialize_t>(initMethod), CmdInitialize_hook,
+                &g_origCmdInitialize) ||
+            !WindhawkUtils::SetFunctionHook(
+                reinterpret_cast<CmdExecute_t>(execMethod), CmdExecute_hook,
+                &g_origCmdExecute)) {
+            Wh_Log(L"[CONTEXT-MENU] Hook registration failed");
+            return;
+        }
+        if (ApplyLateHookIfNeeded()) {
+            Wh_Log(L"[CONTEXT-MENU] Installed");
+        }
+    } catch (...) {
+        Wh_Log(L"[CONTEXT-MENU] Installation skipped after an exception");
+    }
+}
+
 bool (*COpenControlPanel__MapLegacyName_orig)(void*, LPCWSTR, LPWSTR, UINT, bool*);
 
 static bool ShouldSuppressLegacyNameMapping(LPCWSTR pszLegacyName) {
@@ -2235,15 +2432,56 @@ if (RedirectSystemTrayEnabled()) {
     InstallImmersiveMenuHooks();
 }    if (g_unloading.load(std::memory_order_acquire)) return;
     InstallShell32Hooks();
+    InstallContextMenuHook();
 
 if (!g_unloading.load(std::memory_order_acquire) && g_isWin11 && ComActivationRedirectEnabled()) {
     InstallAAMHook();
 }
 }
 
+// Reads the Control Panel binaries once so that Windows keeps them in its file
+// cache and the first applet does not have to wait for the disk. Runs on the
+// watchdog thread at background priority and stops as soon as the mod unloads.
+static void WarmControlPanelFileCache() {
+    static const wchar_t* const kFiles[] = {
+        L"control.exe",    L"themecpl.dll", L"themeui.dll",
+        L"display.dll",    L"sysdm.cpl",    L"mmsys.cpl",
+        L"netcenter.dll",  L"systemcpl.dll",
+    };
+    wchar_t systemDir[MAX_PATH]{};
+    UINT length = GetSystemDirectoryW(systemDir, ARRAYSIZE(systemDir));
+    if (!length || length >= ARRAYSIZE(systemDir)) return;
+
+    const bool background =
+        SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    try {
+        std::vector<BYTE> buffer(64 * 1024);
+        for (const wchar_t* name : kFiles) {
+            if (g_unloading.load(std::memory_order_acquire)) break;
+            std::wstring path = std::wstring(systemDir) + L"\\" + name;
+            ScopedHandle file(CreateFileW(
+                path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+            if (!file) continue;
+            DWORD read = 0;
+            while (!g_unloading.load(std::memory_order_acquire) &&
+                   ReadFile(file.get(), buffer.data(),
+                            static_cast<DWORD>(buffer.size()), &read, nullptr) &&
+                   read) {
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"[CACHE] Preload skipped");
+    }
+    if (background) {
+        SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+    }
+}
+
 static DWORD WINAPI TraySubclassWatchdogThread(LPVOID) {
     try {
         PerformBackgroundInit();
+        WarmControlPanelFileCache();
 
         const int   FAST_PHASE_CHECKS   = 60;
         const DWORD FAST_INTERVAL_MS    = 500;
@@ -2328,6 +2566,55 @@ HWND WINAPI CreateWindowExW_Hook(
     }
     return hwnd;
 }
+// ===========================================================================
+// desk.cpl: stop shell32 from remapping it to the Settings app
+// ===========================================================================
+using CplCheckLegacyMappings_t = int(__cdecl*)(void* cplExecInfo, int* mappedType);
+static CplCheckLegacyMappings_t g_origCplCheckLegacyMappings = nullptr;
+
+static int __cdecl CplCheckLegacyMappings_SkipDeskCpl(void* cplExecInfo,
+                                                      int* mappedType) {
+    if (!g_unloading.load(std::memory_order_acquire) && RedirectsEnabled() &&
+        cplExecInfo && mappedType) {
+        // CPLEXECINFO stores the .cpl path at offset 4.
+        LPCWSTR fullPath = reinterpret_cast<LPCWSTR>(
+            static_cast<const BYTE*>(cplExecInfo) + 4);
+        if (lstrcmpiW(PathFindFileNameW(fullPath), L"desk.cpl") == 0) {
+            *mappedType = 0;
+            return 0;
+        }
+    }
+    return g_origCplCheckLegacyMappings(cplExecInfo, mappedType);
+}
+
+static void InstallDeskCplRedirectSkipHook() {
+    HMODULE shell32 = LoadLibraryExW(L"shell32.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!shell32) {
+        Wh_Log(L"[DESK-CPL] shell32.dll is unavailable");
+        return;
+    }
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {L"int __cdecl CPL_CheckLegacyMappings(struct CPLEXECINFO *,enum _MAPPEDCPLTYPE *)"},
+            &g_origCplCheckLegacyMappings,
+            CplCheckLegacyMappings_SkipDeskCpl,
+        },
+    };
+    if (!WindhawkUtils::HookSymbols(shell32, hooks, ARRAYSIZE(hooks))) {
+        Wh_Log(L"[DESK-CPL] CPL_CheckLegacyMappings could not be hooked");
+    }
+}
+
+// The other redirects only run in Explorer; the helper processes get the
+// desk.cpl hook alone.
+static bool IsExplorerExecutable() noexcept {
+    wchar_t path[MAX_PATH]{};
+    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    return length && length < ARRAYSIZE(path) &&
+           lstrcmpiW(PathFindFileNameW(path), L"explorer.exe") == 0;
+}
+
 BOOL Wh_ModInit() {
     try {
         g_unloading.store(false, std::memory_order_release);
@@ -2336,6 +2623,10 @@ BOOL Wh_ModInit() {
         g_createProcessHookRegistered.store(false, std::memory_order_release);
         DetectWindowsVersion();
         LoadSettings();
+        InstallDeskCplRedirectSkipHook();
+        if (!IsExplorerExecutable()) {
+            return TRUE;
+        }
         BuildChildEnvironment();
         if (!InitMappings()) {
             Wh_Log(L"[STABILITY] Initial URI map construction failed");
