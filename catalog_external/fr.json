@@ -4165,7 +4165,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797858415158,
+        "updated": 1797865669549,
         "users": 0
       },
       "metadata": {
@@ -4186,8 +4186,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8284",
       "source": {
-        "sha256": "65a9e8a7f321a7e8b1d6bdaac5f619b2999892d76a0d248dd411ece8e131dd02",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/23f13940aeae3c9ba2cd7b6a2934cde7636ff384/mods/winklok-multilingual.wh.cpp"
+        "sha256": "87936f9b8c6d0665163aafbcbb251f8595be0c483c1536665d28079d5f55461c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2288358e43244f41ef2f9f32c7675496ca545db5/mods/winklok-multilingual.wh.cpp"
       }
     },
     "winmac-dock-task-view-bridge": {

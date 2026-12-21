@@ -1,3 +1,10 @@
+## 0.9.1 ([Dec 21, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3f715a63d1fd768378cf1d28584edd99388e8cd1/mods/windhawk-mawaqit.wh.cpp))
+
+- Restore pill placement on newer Windows 11 taskbar layouts (after update: KB5135566) and fix clipping of translated prayer statuses at automatic width. (Issue reported #8912)
+- Preview changes live and save them directly to Windhawk.
+- Improve popup Acrylic, soften past prayer rows, and align the pill’s clock icon.
+- Register prayer alerts as Mawaqit Prayer Clock and expand the copyable diagnostics report.
+
 ## 0.9.0 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7ee15c7e1a0582bd507481991f94389174ef3485/mods/windhawk-mawaqit.wh.cpp))
 
 **What’s new**

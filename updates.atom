@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-21T14:03:57.000Z</updated>
+    <updated>2026-12-21T15:00:30.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Mawaqit Prayer Clock 0.9.1]]></title>
+        <id>https://windhawk.net/mods/windhawk-mawaqit#3f715a63d1fd768378cf1d28584edd99388e8cd1</id>
+        <link href="https://windhawk.net/mods/windhawk-mawaqit"/>
+        <updated>2026-12-21T15:00:30.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Restore pill placement on newer Windows 11 taskbar layouts (after update: KB5135566) and fix clipping of translated prayer statuses at automatic width. (Issue reported #8912)</li>
+<li>Preview changes live and save them directly to Windhawk.</li>
+<li>Improve popup Acrylic, soften past prayer rows, and align the pill’s clock icon.</li>
+<li>Register prayer alerts as Mawaqit Prayer Clock and expand the copyable diagnostics report.</li>
+</ul>
+]]></content>
+        <author>
+            <name>HHeitlager</name>
+            <uri>https://github.com/hheitlager</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Restore Tray Icons on Explorer Restart 1.0.1]]></title>
         <id>https://windhawk.net/mods/restore-tray-icons-on-explorer-restart#dec9d436d25e95f6f7af07b08b62f54ee8cf0dfd</id>
@@ -637,21 +654,6 @@ paths. Only open workspaces you trust.</p>
         <author>
             <name>gilnett</name>
             <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 8/8.1 Start Screen Recreation 1.5.0]]></title>
-        <id>https://windhawk.net/mods/win81-start-screen-recreation#dff04d72d81e86c4a14cf16f5e1620c9b1e7e88c</id>
-        <link href="https://windhawk.net/mods/win81-start-screen-recreation"/>
-        <updated>2026-12-20T08:02:21.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a Windows 8.1-style layout with four tiles in a row</li>
-<li>Improved icon sharpness when high-resolution icons are available</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>
