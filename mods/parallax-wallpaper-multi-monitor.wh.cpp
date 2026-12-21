@@ -2,7 +2,7 @@
 // @id              parallax-wallpaper-multi-monitor
 // @name            Parallax Wallpaper Multi-Monitor + Effects
 // @description     Mouse-reactive parallax wallpaper with water, smoke and fire effects under the pointer; knows where each monitor sits, so a spanned wallpaper lines up and every screen moves as one
-// @version         1.5
+// @version         1.5.1
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -70,7 +70,12 @@ same amount, and perspective tilts the whole canvas as one panel, so the edges
 stay lined up. Per-monitor motion can still turn a monitor off or change how
 it moves.
 
-Turn off the original Parallax Wallpaper mod before using this one.
+Turn off the original Parallax Wallpaper mod before using this one. Turn off
+Live Video Wallpaper too: it draws behind this mod's wallpaper, so its video
+would play hidden. Here a video is media for the parallax (it moves, tilts and
+takes the mouse effects); for a video wallpaper that stays still, with Live
+Video Wallpaper's own features such as sound and hotkeys, use that mod
+instead of this one.
 
 Based on [Parallax Wallpaper](https://windhawk.net/mods/parallax-wallpaper) by
 HaVeN80 (MIT). Presets, dead zone, perspective, HDR and per-monitor motion
@@ -2135,15 +2140,17 @@ struct Video {
             manager->Release();
     }
 };
-[[clang::no_destroy]] std::vector<std::unique_ptr<Video>> g_videos;
+// Emplaced when the render thread starts and reset on it before
+// MFShutdown; ~Video joins a thread and releases D3D objects.
+[[clang::no_destroy]] std::optional<std::vector<std::unique_ptr<Video>>> g_videos;
 
 // A pane lets go of its video; the last one closes it.
 void ReleaseVideo(Video* video) {
-    if (!video || --video->users > 0)
+    if (!video || --video->users > 0 || !g_videos)
         return;
-    for (auto it = g_videos.begin(); it != g_videos.end(); ++it)
+    for (auto it = g_videos->begin(); it != g_videos->end(); ++it)
         if (it->get() == video) {
-            g_videos.erase(it);
+            g_videos->erase(it);
             return;
         }
 }
@@ -3267,7 +3274,9 @@ void ReleaseDevice() {
     if (g_panes)
         for (auto& pane : *g_panes)
             pane->FreeRenderer();
-    g_videos.clear();
+    // Device loss: the videos open again on the new device.
+    if (g_videos)
+        g_videos->clear();
     if (g_videoManager)
         g_videoManager->Release();
     g_videoManager = nullptr;
@@ -3846,7 +3855,9 @@ HRESULT CreateVideo(Pane& pane) {
     }
     if (FAILED(hr))
         return hr;
-    for (auto& video : g_videos)
+    if (!g_videos)
+        return E_UNEXPECTED;
+    for (auto& video : *g_videos)
         if (video->path == pane.path && SameStamp(video->stamp, pane.stamp)) {
             ++video->users;
             pane.video = video.get();
@@ -3860,7 +3871,7 @@ HRESULT CreateVideo(Pane& pane) {
         return hr;
     video->users = 1;
     pane.video = video.get();
-    g_videos.push_back(std::move(video));
+    g_videos->push_back(std::move(video));
     return S_OK;
 }
 
@@ -4255,12 +4266,12 @@ void FailVideo(Video* video) {
 // Plays each video while a monitor shows it, and copies each new frame into
 // the caches of the panes that show it. Returns true while one plays.
 bool PumpVideos(bool haveCursor) {
-    if (g_videos.empty() || !g_panes)
+    if (!g_videos || g_videos->empty() || !g_panes)
         return false;
     bool anyPlaying = false;
     const double now = ClockMs();
     std::vector<Video*> videos;
-    for (auto& video : g_videos)
+    for (auto& video : *g_videos)
         videos.push_back(video.get());
     for (Video* video : videos) {
         if (FAILED(video->error)) {
@@ -4962,6 +4973,7 @@ DWORD WINAPI RenderThread(void*) {
     bool registered = false;
     HANDLE frameTimer = nullptr;
     g_panes.emplace();
+    g_videos.emplace();
     g_parent = g_icons = nullptr;
     g_rebuild = true;
     g_nextMaintenance = 0;
@@ -5099,7 +5111,7 @@ DWORD WINAPI RenderThread(void*) {
     }
     g_loadLockReady = false;
     DeleteCriticalSection(&g_loadLock);
-    g_videos.clear();
+    g_videos.reset();
     if (g_mf)
         MFShutdown();
     g_mf = false;
