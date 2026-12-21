@@ -760,8 +760,8 @@ static std::wstring QueryPathFromExplorerWindow(HWND h)
     if (g_msgQuerySelection == 0 || g_unloading.load(std::memory_order_acquire))
         return L"";
 
-    std::lock_guard<std::mutex> serializeLock(g_querySerializeMutex);
-    if (g_unloading.load(std::memory_order_acquire))
+    std::unique_lock<std::mutex> serializeLock(g_querySerializeMutex, std::try_to_lock);
+    if (!serializeLock.owns_lock() || g_unloading.load(std::memory_order_acquire))
         return L"";
 
     DWORD seq = ++g_querySeqCounter;
