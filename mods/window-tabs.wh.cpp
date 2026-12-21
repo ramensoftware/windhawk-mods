@@ -2,7 +2,7 @@
 // @id              window-tabs
 // @name            Window Tabs
 // @description     Group desktop windows into tabs, arrange them side by side, and save workspaces.
-// @version         1.0.22
+// @version         1.0.24
 // @author          nami
 // @github          https://github.com/nakunakumanami-design
 // @include         windhawk.exe
@@ -65,7 +65,7 @@
 - Use **End split view** to return the entire group to a single window at a time.
 - Right-click a tab or the strip for more actions. Change global shortcuts in Settings or set a key to 0 to disable it.
 
-On Windhawk 2.0, the UIAccess host supports grouping elevated Task Manager. Other elevated windows are excluded.
+On Windhawk 2.0, the UIAccess host supports grouping elevated Task Manager. Other elevated windows are excluded. The active strip may overlap other always-on-top windows. Experimental shadow reduction is off by default; external closes and shutdown may save reduced window sizes.
 
 ## Screenshots
 
@@ -126,9 +126,9 @@ On Windhawk 2.0, the UIAccess host supports grouping elevated Task Manager. Othe
     - MicaStrip: true
       $name: Mica tint
       $description: Use wallpaper tint instead of Light and Dark strip colors. A strip color selected from the group menu overrides the tint.
-    - ReduceStackedShadows: true
+    - ReduceStackedShadows: false
       $name: Reduce stacked window shadows (experimental)
-      $description: Inset inactive windows behind the selected tab. Turn off if background content resizes or switching flickers.
+      $description: Inset inactive windows behind the selected tab. External closes and shutdown may save reduced window sizes. Off by default.
     - StripTransparency: 0
       $name: Strip transparency (0–90%)
       $description: Zero is opaque. Text and buttons stay solid.
@@ -276,6 +276,7 @@ On Windhawk 2.0, the UIAccess host supports grouping elevated Task Manager. Othe
 #include <cmath>
 #include <vector>
 #include <windows.h>
+#include <commctrl.h>
 #include <climits>
 #include <tlhelp32.h>
 #include <mmdeviceapi.h>
@@ -593,7 +594,7 @@ struct Options {
     bool autoRules = false, makeGroups = false, sameApp = false;
     int previewDelay = 375;
     bool autoExplorer = true, nativeExplorer = true;
-    bool reduceShadows = true;
+    bool reduceShadows = false;
     bool pills = true;
     int railWidth = 190;
     int width = 220, height = 38, radius = 8, textSize = 12, sideInset = 1;
@@ -898,6 +899,8 @@ struct Tab {
     RECT offset{};
     LONG shadowInset = 0;
     bool shadowRefused = false, expandingShadow = false;
+    ULONGLONG closeHoldUntil = 0;
+    ULONGLONG closeDeadline = 0;
     bool shadowRetried = false;
     RECT shadowRefusedAt{};
     ULONGLONG retryShadowAfter = 0;
@@ -924,6 +927,7 @@ struct Group {
     HWND third = nullptr, fourth = nullptr;
     int rowRatio = halfSplit;
     int splitRatio = halfSplit;
+    int closeAllCount = 0;
     ULONGLONG shadowHoldUntil = 0, resizeSample = 0;
     HoverStyle hoverStyle;
     TabStyle tabDefault = TabStyle::Default;
@@ -1217,6 +1221,7 @@ RECT Borders(HWND h) {
 
 void FitBorders(Tab& t, const Group& g, HWND base = nullptr) {
     t.shadowInset = 0;
+    t.closeDeadline = 0;
     // A newly joined tab is independent until explicitly placed in a split.
     t.pane = 0;
     t.splitRatio = g.splitRatio;
@@ -1846,7 +1851,11 @@ void RecordShadowRefusal(Tab& t, const RECT& bounds) {
     t.retryShadowAfter = GetTickCount64() + 1500;
 }
 
+bool sessionEnding = false;
+
 void UpdateStackShadows(Group& g, HWND fg, const Info* now) {
+    if (sessionEnding)
+        return;
     if (prepared.group == &g || GetTickCount64() < g.shadowHoldUntil)
         return;
     if (g.fixed || g.zoom || g.sleeping || GetForegroundWindow() != fg)
@@ -1857,8 +1866,9 @@ void UpdateStackShadows(Group& g, HWND fg, const Info* now) {
         return;
     for (int i = 0; i < g.count; ++i) {
         auto& t = g.tabs[i];
-        if (i == k || t.closed || t.pane || t.unavailable || t.waiting ||
-            t.blocked || now[i].minimized || now[i].maximized ||
+        if (i == k || t.closed || t.closeDeadline ||
+            GetTickCount64() < t.closeHoldUntil || t.pane || t.unavailable ||
+            t.waiting || t.blocked || now[i].minimized || now[i].maximized ||
             !EqualRect(&now[i].rect, &g.shared))
             continue;
         UINT dpi = now[i].dpi;
@@ -5670,6 +5680,148 @@ bool CanDuplicate(const Group& g, int index) {
         L"ApplicationFrameHost.exe") != 0;
 }
 
+constexpr UINT closeRestoreTimer = 12;
+
+// A close-all request owns the entire original membership. New arrivals
+// have no deadline, and a transfer clears the departing tab's deadline.
+void CancelGroupClose(Group& g) {
+    g.closeAllCount = 0;
+    for (int i = 0; i < g.count; ++i)
+        g.tabs[i].closeDeadline = 0;
+}
+
+enum class CloseState { Invalid, Waiting, Ready };
+
+CloseState CheckClose(Group& g, Tab& t, bool all, bool prepare) {
+    Info current;
+    if (sessionEnding || g.locked || (!all && (t.pinned || t.unavailable)) ||
+        (!prepare && GetTickCount64() >= t.closeDeadline) ||
+        !Live(t, current))
+        return CloseState::Invalid;
+    if (current.minimized || current.maximized)
+        return t.shadowInset || t.expandingShadow
+            ? CloseState::Invalid : CloseState::Ready;
+
+    RECT actual{}, expected = OuterAt(t, g.shared);
+    if (prepare && !t.shadowInset && !t.expandingShadow && !t.waiting)
+        return CloseState::Ready;
+    if (!t.shadowInset && GetWindowRect(t.member.h, &actual) &&
+        EqualRect(&actual, &expected)) {
+        t.expandingShadow = false;
+        return CloseState::Ready;
+    }
+    if (prepare && !(t.shadowInset ? SetShadowInset(t, g.shared, 0)
+                                   : Request(t, g.shared)))
+        return CloseState::Invalid;
+    return CloseState::Waiting;
+}
+
+bool SendTabClose(Tab& t) {
+    t.closeDeadline = 0;
+    if (!PostMessageW(t.member.h, WM_CLOSE, 0, 0)) {
+        Wh_Log(L"close post failed err=%lu", GetLastError());
+        return false;
+    }
+    // WM_CLOSE has no cancellation reply. Give the app time to handle it.
+    // Live excludes disabled owners while a modal save prompt is open.
+    t.closeHoldUntil = GetTickCount64() + 2000;
+    return true;
+}
+
+bool QueueTabClose(Group& g, Tab& t) {
+    if (g.closeAllCount || t.closeDeadline)
+        return false;
+    auto state = CheckClose(g, t, false, true);
+    if (state == CloseState::Ready)
+        return SendTabClose(t);
+    if (state == CloseState::Invalid ||
+        !SetTimer(controller, closeRestoreTimer, 25, nullptr))
+        return false;
+    t.closeDeadline = GetTickCount64() + 1500;
+    return true;
+}
+
+// Dispatch the whole confirmed batch in one controller turn. Otherwise a
+// fast first close could dissolve a two-tab group before the second post.
+bool AdvanceGroupClose(Group& g, bool prepare) {
+    bool waiting = false;
+    if (g.count != g.closeAllCount) {
+        CancelGroupClose(g);
+        return false;
+    }
+    for (int i = 0; i < g.count; ++i) {
+        auto state = CheckClose(g, g.tabs[i], true, prepare);
+        if (state == CloseState::Invalid) {
+            CancelGroupClose(g);
+            Wh_Log(L"close all canceled before dispatch");
+            return false;
+        }
+        if (state == CloseState::Waiting)
+            waiting = true;
+    }
+    if (waiting)
+        return true;
+    g.closeAllCount = 0;
+    for (int i = 0; i < g.count; ++i)
+        SendTabClose(g.tabs[i]);
+    return false;
+}
+
+void PollCloseRestore() {
+    bool pendingClose = false;
+    for (auto& g : groups) {
+        if (g.closeAllCount) {
+            if (AdvanceGroupClose(g, false))
+                pendingClose = true;
+            continue;
+        }
+        for (int i = 0; i < g.count; ++i) {
+            auto& t = g.tabs[i];
+            if (!t.closeDeadline)
+                continue;
+            auto state = CheckClose(g, t, false, false);
+            if (state == CloseState::Ready)
+                SendTabClose(t);
+            else if (state == CloseState::Waiting)
+                pendingClose = true;
+            else
+                t.closeDeadline = 0;
+        }
+    }
+    if (!pendingClose)
+        KillTimer(controller, closeRestoreTimer);
+}
+
+// Session notifications are best effort: never block Windows shutdown or
+// synchronously wait for another application's UI thread.
+void RestoreSessionShadows() {
+    sessionEnding = true;
+    CancelPreparedSwitch();
+    for (auto& g : groups) {
+        CancelGroupClose(g);
+        for (int i = 0; i < g.count; ++i) {
+            auto& t = g.tabs[i];
+            Info current;
+            if (!t.shadowInset || !Live(t, current))
+                continue;
+            if (current.minimized || current.maximized) {
+                WINDOWPLACEMENT placement{};
+                placement.length = sizeof(placement);
+                if (GetWindowPlacement(t.member.h, &placement)) {
+                    placement.rcNormalPosition = ShadowBounds(
+                        placement.rcNormalPosition, -t.shadowInset);
+                    placement.flags |= WPF_ASYNCWINDOWPLACEMENT;
+                    if (SetWindowPlacement(t.member.h, &placement))
+                        t.shadowInset = 0;
+                }
+            } else {
+                SetShadowInset(t, g.shared, 0);
+            }
+        }
+    }
+    KillTimer(controller, closeRestoreTimer);
+}
+
 void HandleCloseConfirmation(HWND h, int action) {
     auto g = PanelGroup();
     if (action != confirmClose || !g || g->locked ||
@@ -5677,15 +5829,13 @@ void HandleCloseConfirmation(HWND h, int action) {
         DestroyWindow(h);
         return;
     }
-    for (int i = 0; i < g->count; ++i) {
-        Info current;
-        const auto& tab = g->tabs[i];
-        if (!Live(tab, current))
-            continue;
-        BOOL ok = PostMessageW(tab.member.h, WM_CLOSE, 0, 0);
-        Wh_Log(L"menu close group=%d tab=%d requested=%d", Id(*g),
-            i + 1, (int) ok);
-    }
+    g->closeAllCount = g->count;
+    const auto deadline = GetTickCount64() + 1500;
+    for (int i = 0; i < g->count; ++i)
+        g->tabs[i].closeDeadline = deadline;
+    if (AdvanceGroupClose(*g, true) &&
+        !SetTimer(controller, closeRestoreTimer, 25, nullptr))
+        CancelGroupClose(*g);
     DestroyWindow(h);
     RefreshStrip();
 }
@@ -5839,7 +5989,7 @@ void OpenCloseConfirmation(Group& g, int index) {
     panel.heading = MenuTypeface(dpi, 15, FW_SEMIBOLD);
     panel.icons = MenuTypeface(dpi, 15, FW_NORMAL, L"Segoe Fluent Icons");
     int corner = 2;
-    DwmSetWindowAttribute(h, 33, &corner, sizeof(corner));
+    DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
     HRGN shape = CreateRoundRectRgn(0, 0, w + 1, height + 1, px(16), px(16));
     if (shape && !SetWindowRgn(h, shape, FALSE))
         DeleteObject(shape);
@@ -5904,7 +6054,7 @@ void CloseTab(Group& g, int i, bool fromBackground = false) {
         g.tabs[i].lastFolder = std::move(folder);
     }
     // A canceled save prompt must leave the window in its group.
-    BOOL sent = PostMessageW(target, WM_CLOSE, 0, 0);
+    BOOL sent = QueueTabClose(g, g.tabs[i]);
     Wh_Log(L"close group=%d tab=%d requested=%d", Id(g), i + 1, (int) sent);
 }
 
@@ -10342,7 +10492,7 @@ void OpenFinder() {
     }
     SendMessageW(f.edit, WM_SETFONT, (WPARAM) f.font, TRUE);
     SendMessageW(f.edit, EM_SETLIMITTEXT, 256, 0);
-    SendMessageW(f.edit, 0x1501, TRUE, (LPARAM) L"Search tabs, apps or groups");
+    SendMessageW(f.edit, EM_SETCUEBANNER, TRUE, (LPARAM) L"Search tabs, apps or groups");
     Refilter();
     ShowWindow(f.h, SW_SHOW);
     SetForegroundWindow(f.h);
@@ -12618,6 +12768,21 @@ LRESULT CALLBACK DividerProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 LRESULT CALLBACK StripProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    if (h == controller && msg == WM_QUERYENDSESSION) {
+        RestoreSessionShadows();
+        return TRUE;
+    }
+    if (h == controller && msg == WM_ENDSESSION) {
+        if (wp)
+            RestoreSessionShadows();
+        else
+            sessionEnding = false;
+        return 0;
+    }
+    if (h == controller && msg == WM_TIMER && wp == closeRestoreTimer) {
+        PollCloseRestore();
+        return 0;
+    }
     if (prepared.group && (msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN ||
         msg == WM_MBUTTONDOWN || msg == environmentNotice ||
         msg == WM_CANCELMODE))
@@ -13970,6 +14135,7 @@ unsigned BindKeys() {
 }
 
 DWORD WINAPI RunObserver(void*) {
+    sessionEnding = false;
     Info self;
     observerLevel = IntegrityOf(GetCurrentProcess(), self);
     HANDLE selfToken = nullptr;
@@ -14076,7 +14242,7 @@ DWORD WINAPI RunObserver(void*) {
         count = BindKeys();
     started = previous && hook && barsReady && moves && panelAtom &&
         popupAtom && lensAtom;
-    Wh_Log(L"version=1.0.20 ready=%d hooks=%d dpi=%d keys=%u", started,
+    Wh_Log(L"version=%ls ready=%d hooks=%d dpi=%d keys=%u", WH_MOD_VERSION, started,
         hook != nullptr, previous != nullptr, count);
     SetEvent(readyEvent);
     HWINEVENTHOOK history = started ? SetWinEventHook(EVENT_SYSTEM_FOREGROUND,
@@ -14391,6 +14557,7 @@ BOOL Wh_ModInit() {
         sessionId == 0) {
         return FALSE;
     }
+
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -14421,6 +14588,7 @@ BOOL Wh_ModInit() {
     }
 
     LocalFree(argv);
+
     if (isExcluded) {
         return FALSE;
     }
@@ -14481,6 +14649,7 @@ void Wh_ModAfterInit() {
                 (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
+
     HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
     if (!kernelModule) {
         kernelModule = GetModuleHandle(L"kernel32.dll");
