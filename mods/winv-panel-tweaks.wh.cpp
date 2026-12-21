@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Resize the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
-// @version         1.5.0
+// @description     Resize or center the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
+// @version         1.6.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
 // @license         MIT
@@ -44,6 +44,16 @@ limits do not change pasted text or image card size.
 rows does not enlarge the content. Panel height (%) is no longer used; set
 "Maximum visible items" to 0 to keep the Windows height.
 
+## Panel position
+
+"Panel position" set to "Center of the screen" asks Windows to open the panel
+in the middle of the screen, like a command palette, instead of next to the
+text cursor. Windows places it and keeps it inside the usable screen area. The
+default keeps the Windows position. Windows usually offers the panel no size
+for the centered position, so the mod gives it the size of the position next to
+the text cursor. If that size is missing too, the panel opens at the Windows
+position, and the mod log says why.
+
 ## Clipboard item size
 
 "Clipboard item size (%)" scales the text, buttons and height of each clipboard
@@ -81,6 +91,11 @@ markers alone.
 The Clipboard tab is always kept. Hiding a tab only removes its button: a
 shortcut that opens a view directly still opens it (e.g. Win+. still opens
 Emoji even when the Emoji tab is hidden).
+
+With all five tabs hidden, the tab row is hidden as well while Clipboard is
+shown, and the list moves up into its space. Win+. still opens Emoji; the row
+then shows the Clipboard tab so you can switch back. Turning a tab back on
+restores the row without reopening the panel.
 
 ## Pinned items
 
@@ -187,6 +202,14 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 
 // ==WindhawkModSettings==
 /*
+- panelPosition: default
+  $name: Panel position
+  $description: >-
+    Where Win+V and Win+. open. Windows default places the panel near the text
+    cursor. Center asks Windows to center it on the screen it opens on.
+  $options:
+  - default: Windows default
+  - center: Center of the screen
 - panelWidth: 100
   $name: Panel width (%)
   $description: >-
@@ -230,6 +253,9 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
   $name: Hide "Kaomoji" tab
 - hideSymbols: false
   $name: Hide "Symbols" tab
+  $description: >-
+    When all five tabs are hidden, the tab row is hidden too while the
+    Clipboard view is shown.
 - pinnedView:
   - button: true
     $name: Pinned button
@@ -269,6 +295,7 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 #include <atomic>
 #include <cfloat>
 #include <climits>
+#include <cmath>
 #include <cwctype>
 #include <mutex>
 #include <random>
@@ -318,6 +345,7 @@ constexpr int kMinClipboardItemScalePercent = 50;
 constexpr int kMaxClipboardItemScalePercent = 200;
 
 std::atomic<int> g_panelWidthPercent = 100;
+std::atomic<bool> g_centerPanel;
 std::atomic<bool> g_includePrivateBrowserClipboard;
 
 // Chromium-based browsers use this registered format to say that clipboard
@@ -416,9 +444,17 @@ void LoadSettings() {
     bool keepScale = (widthPercent != 100 || maxItems > 0) &&
                      !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
+    {
+        auto position = WindhawkUtils::StringSetting::make(L"panelPosition");
+        g_centerPanel = wcscmp(position.get(), L"center") == 0;
+    }
     std::wstring hidden;
+    // With only Clipboard left, the tab row has nothing to switch to.
+    bool onlyClipboard = true;
     for (auto const& tab : kTabSettings) {
-        if (Wh_GetIntSetting(tab.settingName)) {
+        if (!Wh_GetIntSetting(tab.settingName)) {
+            onlyClipboard = false;
+        } else {
             if (!hidden.empty()) {
                 hidden += L",";
             }
@@ -440,6 +476,7 @@ void LoadSettings() {
         L",maxItems:" + std::to_wstring(maxItems) +
         L",minLines:" + std::to_wstring(minLines) +
         L",maxLines:" + std::to_wstring(maxLines) +
+        L",hideTabRow:" + (onlyClipboard ? L"true" : L"false") +
         L",pinnedView:true," +
         L"pinnedButton:" +
         (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") +
@@ -460,8 +497,8 @@ void LoadSettings() {
 
     std::lock_guard lock(g_settingsMutex);
     g_pageConfig = config;
-    Wh_Log(L"Panel width %d%%, page config: %s", widthPercent,
-           config.c_str());
+    Wh_Log(L"Panel width %d%%, centered %d, page config: %s", widthPercent,
+           g_centerPanel.load(), config.c_str());
 }
 
 // Installs the page tweaks, or removes them with kRestorePageConfig.
@@ -528,22 +565,54 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }
     style.textContent = hidden.map(function (h) {
       return '[id^="navigation-menu-item-container-' + h + '"]{display:none!important}';
-    }).join('\n');
+    }).join('\n') + (config.hideTabRow ? '\n.expanded-view-navigation[data-winv-hidden-row]{display:none!important}' : '');
   } else if (style) {
     style.parentNode.removeChild(style);
   }
 
   function hookSizeInfo(provider) {
     if (!provider || typeof provider.onContainerViewSizeInfoUpdated !== 'function') return;
-    if (!config.keepScale && !config.maxItems) {
-      if (S.provider) { delete S.provider.onContainerViewSizeInfoUpdated; S.provider = null; }
-      return;
-    }
-    if (S.provider === provider) return;
     var original = Object.getPrototypeOf(provider).onContainerViewSizeInfoUpdated;
     if (typeof original !== 'function') return;
-    provider.onContainerViewSizeInfoUpdated = function (info) {
-      var c = window.__winvPanelTweaks && window.__winvPanelTweaks.config;
+    if (S.provider && (S.provider !== provider || (!config.keepScale && !config.maxItems))) {
+      var previous = S.provider;
+      delete previous.onContainerViewSizeInfoUpdated;
+      // Give the page Windows' own scale now, not at the next resize.
+      if (S.sizeInfo) Object.getPrototypeOf(previous).onContainerViewSizeInfoUpdated.call(previous, S.sizeInfo);
+      // Unwrapped, the page gets sizes the mod does not see, so the cached
+      // size would go stale. A new wrapper rebuilds it from the provider.
+      S.provider = null;
+      S.sizeInfo = null;
+    }
+    if (!config.keepScale && !config.maxItems) return;
+    if (S.provider !== provider) {
+      // The page may have received its size before this script ran. Rebuild
+      // that size from Windows' scale so the first open is already correct.
+      S.sizeInfo = nativeSizeInfo(provider);
+      provider.onContainerViewSizeInfoUpdated = wrapSizeInfo(original);
+      S.provider = provider;
+    }
+    if (S.sizeInfo) provider.onContainerViewSizeInfoUpdated(S.sizeInfo);
+  }
+
+  function nativeSizeInfo(provider) {
+    var Provider = Object.getPrototypeOf(provider).constructor;
+    var scaling = typeof provider.scalingInfo === 'function' && provider.scalingInfo();
+    var reference = typeof provider.referenceDimensions === 'function' && provider.referenceDimensions();
+    if (!scaling || !reference || (Provider && scaling === Provider.initialScalingInfo)) return null;
+    var collapsed = (reference.collapsedViewHeight || 0) * (scaling.collapsedViewFactor || 1);
+    return {
+      totalViewWidth: reference.totalViewWidth * scaling.viewWidthFactor,
+      collapsedViewHeight: collapsed,
+      totalViewHeight: collapsed + reference.expandedViewHeight * scaling.expandedViewFactor
+    };
+  }
+
+  function wrapSizeInfo(original) {
+    return function (info) {
+      var s = window.__winvPanelTweaks;
+      if (s && info) s.sizeInfo = info;
+      var c = s && s.config;
       if (c && (c.keepScale || c.maxItems) && info) {
         info = Object.assign({}, info);
         if (c.keepScale && typeof info.totalViewWidth === 'number') info.totalViewWidth = c.contentWidth;
@@ -555,7 +624,6 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       }
       return original.call(this, info);
     };
-    S.provider = provider;
   }
 
   function stopSearchDelegation() {
@@ -2173,6 +2241,30 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       clearPinned();
     }
 
+    // Hide the tab row while Clipboard is the only tab left and it is the
+    // current view. Win+. still selects Emoji, so the row (with Clipboard)
+    // comes back there. The hidden attribute also tells the page's keyboard
+    // handler to skip the row.
+    var row = container.parentNode;
+    while (row && row !== document.body && !(row.classList && row.classList.contains('expanded-view-navigation'))) {
+      row = row.parentNode;
+    }
+    if (row === document.body) row = null;
+    function updateTabRow() {
+      if (!row) return;
+      var hide = !!config.hideTabRow && !(ko.unwrap(nav.navigationMenuItems) || []).some(function (item) {
+        return baseId(ko.unwrap(item.id)) !== 'clipboard' && !!ko.unwrap(item.isSelected);
+      });
+      if (hide === row.hasAttribute('data-winv-hidden-row')) return;
+      if (hide) {
+        row.setAttribute('data-winv-hidden-row', '');
+        row.hidden = true;
+      } else {
+        row.removeAttribute('data-winv-hidden-row');
+        row.hidden = false;
+      }
+    }
+
     var itemSubs = [];
     function apply() {
       itemSubs.forEach(function (s) { s.dispose(); });
@@ -2188,10 +2280,21 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           flag(false);
           delete S.changed[id];
         }
+        if (config.hideTabRow && ko.isObservable(item.isSelected)) {
+          itemSubs.push(item.isSelected.subscribe(updateTabRow));
+        }
       });
+      updateTabRow();
     }
     apply();
-    S.subs.push({ dispose: function () { itemSubs.forEach(function (s) { s.dispose(); }); itemSubs = []; } });
+    S.subs.push({ dispose: function () {
+      itemSubs.forEach(function (s) { s.dispose(); });
+      itemSubs = [];
+      if (row && row.hasAttribute('data-winv-hidden-row')) {
+        row.removeAttribute('data-winv-hidden-row');
+        row.hidden = false;
+      }
+    } });
     if (ko.isObservable(nav.navigationMenuItems)) {
       S.subs.push(nav.navigationMenuItems.subscribe(apply));
     }
@@ -2655,7 +2758,36 @@ std::atomic<float> g_requestedHeight = 0;
 // such as the touch keyboard, stay as they are.
 constexpr int kUnknownPositionType = -1;
 std::atomic<int> g_panelPositionType = kUnknownPositionType;
+// The position type ResetControlSize sends to the shell. It differs from the
+// one above when the panel is centered.
+std::atomic<int> g_placedPositionType = kUnknownPositionType;
+// What the available sizes ResetControlSize reads say about CenterScreen. When
+// the shell is sent a position type it has no size for, it drops the whole
+// placement and the panel doesn't open, so CenterScreen is requested only when
+// it has a usable size. Windows' own sizes usually have no CenterScreen entry;
+// then FollowingCaret's size is used for it (Borrowed), and the HasKey and
+// Lookup hooks answer for CenterScreen with that entry.
+enum class CenterScreenCheck {
+    NotRun,
+    NoHasKeySymbol,
+    HasKeyFailed,
+    NoKey,
+    LookupFailed,
+    InvalidSize,
+    Usable,
+    Borrowed,
+};
+struct CenterScreenSize {
+    CenterScreenCheck check = CenterScreenCheck::NotRun;
+    HRESULT hr = S_OK;
+    wf::Size sizes[2] = {};
+};
+thread_local CenterScreenSize t_centerScreen;
 thread_local bool t_inResetControlSize = false;
+thread_local bool t_inTrySetPositionAndSize = false;
+// True while the panel is sent CenterScreen with FollowingCaret's size, so the
+// shell's own HasKey and Lookup of CenterScreen get that entry.
+std::atomic<bool> g_centerSizeBorrowed = false;
 
 // The usable area of the monitor the panel opens on, in DIPs.
 wf::Size GetWorkAreaSize() {
@@ -2700,9 +2832,101 @@ void ResizePanel(void* pThis, wf::Size size) {
 
     g_requestedWidth = resized ? size.Width : 0;
     g_requestedHeight = resized ? size.Height : 0;
+    t_centerScreen = {};
     t_inResetControlSize = true;
     ResetControlSize_Original(pThis, size);
     t_inResetControlSize = false;
+}
+
+// TextInputViewPositionType values, as named by TextInputCommon.dll.
+constexpr int kCenterScreenPositionType = 10;
+constexpr int kFollowingCaretPositionType = 11;
+
+// Logs a placement decision when it differs from the last one, so opening the
+// panel again doesn't repeat it. Windows decides where the panel goes, so the
+// log says what was requested, not where the panel opened.
+void LogPlacement(int requested, int sent, std::wstring const& reason, float width,
+                  float height) {
+    static std::wstring last;
+    WCHAR line[256];
+    _snwprintf_s(line, _TRUNCATE, L"Panel position type %d -> %d (%s), requested size %.0fx%.0f",
+                 requested, sent, reason.c_str(), width, height);
+    if (last == line) return;
+    last = line;
+    Wh_Log(L"%s", line);
+}
+
+// Why CenterScreen is not requested, from the check of the available sizes.
+std::wstring CenterNotRequestedReason(CenterScreenSize const& center) {
+    WCHAR text[192];
+    switch (center.check) {
+        case CenterScreenCheck::NotRun:
+            return L"center not requested: no size lookup ran in ResetControlSize";
+        case CenterScreenCheck::NoHasKeySymbol:
+            return L"center not requested: the HasKey symbol is missing";
+        case CenterScreenCheck::HasKeyFailed:
+            _snwprintf_s(text, _TRUNCATE, L"center not requested: HasKey(CenterScreen) failed with %08X",
+                         static_cast<unsigned>(center.hr));
+            return text;
+        case CenterScreenCheck::NoKey:
+            return L"center not requested: Windows offers neither a CenterScreen nor a "
+                   L"FollowingCaret size";
+        case CenterScreenCheck::LookupFailed:
+            _snwprintf_s(text, _TRUNCATE, L"center not requested: Lookup(CenterScreen) failed with %08X",
+                         static_cast<unsigned>(center.hr));
+            return text;
+        case CenterScreenCheck::InvalidSize:
+            _snwprintf_s(text, _TRUNCATE,
+                         L"center not requested: CenterScreen sizes %gx%g and %gx%g are not usable",
+                         center.sizes[0].Width, center.sizes[0].Height, center.sizes[1].Width,
+                         center.sizes[1].Height);
+            return text;
+        case CenterScreenCheck::Usable:
+        case CenterScreenCheck::Borrowed:
+            break;
+    }
+    return L"";
+}
+
+// ResetControlSize ends by sending a SizePositionInfo (a copy made for this
+// call, starting with the position type, then the requested sizes) to the
+// shell. Windows places the panel; only the requested placement changes, and
+// only when it is the default caret placement, so other requested positions
+// stay as they are. CenterScreen is sent only when it has a usable size, its
+// own or FollowingCaret's; otherwise the caret placement is kept so the panel
+// still opens.
+//
+// The shell keeps the info and caps its size by the available size it looks
+// up for the info's position type, now or when the panel is next shown. The
+// sent type is recorded so that lookup gets the same larger limit.
+using TrySetPositionAndSize_t = void(WINAPI*)(void* pThis, int* info);
+TrySetPositionAndSize_t TrySetPositionAndSize_Original;
+void WINAPI TrySetPositionAndSize_Hook(void* pThis, int* info) {
+    if (t_inResetControlSize && info) {
+        int requested = *info;
+        std::wstring reason;
+        if (!g_centerPanel) {
+            reason = L"Windows default";
+        } else if (requested != kFollowingCaretPositionType) {
+            reason = L"center not requested: Windows asked for another position";
+        } else if (t_centerScreen.check == CenterScreenCheck::Usable) {
+            *info = kCenterScreenPositionType;
+            reason = L"requested center";
+        } else if (t_centerScreen.check == CenterScreenCheck::Borrowed) {
+            *info = kCenterScreenPositionType;
+            reason = L"requested center with the FollowingCaret size";
+        } else {
+            reason = CenterNotRequestedReason(t_centerScreen);
+        }
+        g_centerSizeBorrowed = *info == kCenterScreenPositionType &&
+                               t_centerScreen.check == CenterScreenCheck::Borrowed;
+        g_placedPositionType = *info;
+        auto* sizes = reinterpret_cast<float*>(info + 1);
+        LogPlacement(requested, *info, reason, sizes[0], sizes[1]);
+    }
+    t_inTrySetPositionAndSize = true;
+    TrySetPositionAndSize_Original(pThis, info);
+    t_inTrySetPositionAndSize = false;
 }
 
 void ApplyFittedHeight(int height) {
@@ -2740,24 +2964,109 @@ void WINAPI TryShow_Hook(void* pThis) {
     }
 }
 
-// TextInputViewAvailableSize starts with two Windows::Foundation::Size, both
-// holding the available size.
+// TextInputViewAvailableSize is 0x40 bytes and starts with two
+// Windows::Foundation::Size, both holding the available size.
 struct AvailableSize {
     wf::Size size[2];
+    BYTE rest[0x30];
 };
+static_assert(sizeof(AvailableSize) == 0x40);
+
+using AvailableSizeHasKey_t = HRESULT(WINAPI*)(void* pThis, int key, bool* found);
+AvailableSizeHasKey_t AvailableSizeHasKey_Original;
 
 using AvailableSizeLookup_t = HRESULT(WINAPI*)(void* pThis,
                                                int key,
                                                AvailableSize* result);
 AvailableSizeLookup_t AvailableSizeLookup_Original;
+
+bool IsUsableSize(wf::Size size) {
+    return std::isfinite(size.Width) && std::isfinite(size.Height) && size.Width > 0 &&
+           size.Height > 0;
+}
+
+// GetPlacement and ResetControlSize cap the panel by the second size. Both
+// sizes must be finite and positive, so neither can make the panel empty.
+// Without a CenterScreen entry, FollowingCaret's entry is checked instead.
+CenterScreenSize CheckCenterScreen(void* sizes) {
+    CenterScreenSize center;
+    if (!AvailableSizeHasKey_Original) {
+        center.check = CenterScreenCheck::NoHasKeySymbol;
+        return center;
+    }
+    bool found = false;
+    center.hr = AvailableSizeHasKey_Original(sizes, kCenterScreenPositionType, &found);
+    if (FAILED(center.hr)) {
+        center.check = CenterScreenCheck::HasKeyFailed;
+        return center;
+    }
+    int key = kCenterScreenPositionType;
+    if (!found) {
+        key = kFollowingCaretPositionType;
+        if (FAILED(AvailableSizeHasKey_Original(sizes, key, &found)) || !found) {
+            center.check = CenterScreenCheck::NoKey;
+            return center;
+        }
+    }
+    AvailableSize available{};
+    center.hr = AvailableSizeLookup_Original(sizes, key, &available);
+    if (FAILED(center.hr)) {
+        center.check = CenterScreenCheck::LookupFailed;
+        return center;
+    }
+    center.sizes[0] = available.size[0];
+    center.sizes[1] = available.size[1];
+    if (!IsUsableSize(available.size[0]) || !IsUsableSize(available.size[1])) {
+        center.check = CenterScreenCheck::InvalidSize;
+    } else {
+        center.check = key == kCenterScreenPositionType ? CenterScreenCheck::Usable
+                                                        : CenterScreenCheck::Borrowed;
+    }
+    return center;
+}
+
+// Logs once that the shell asked for the borrowed CenterScreen entry, so the
+// log shows the shell's placement went through these hooks.
+void LogBorrowedAnswer(PCWSTR call) {
+    static std::atomic<bool> hasKeyLogged, lookupLogged;
+    auto& logged = call[0] == L'H' ? hasKeyLogged : lookupLogged;
+    if (!logged.exchange(true)) {
+        Wh_Log(L"%s(CenterScreen) answered with the FollowingCaret size", call);
+    }
+}
+
+// True when a CenterScreen lookup should get FollowingCaret's entry: the panel
+// was sent CenterScreen with that size, and the map has no entry of its own.
+bool BorrowsCenterSize(int key) {
+    return key == kCenterScreenPositionType && g_centerSizeBorrowed &&
+           g_placedPositionType == kCenterScreenPositionType;
+}
+
+HRESULT WINAPI AvailableSizeHasKey_Hook(void* pThis, int key, bool* found) {
+    HRESULT hr = AvailableSizeHasKey_Original(pThis, key, found);
+    if (SUCCEEDED(hr) && found && !*found && BorrowsCenterSize(key)) {
+        hr = AvailableSizeHasKey_Original(pThis, kFollowingCaretPositionType, found);
+        if (SUCCEEDED(hr) && *found) LogBorrowedAnswer(L"HasKey");
+    }
+    return hr;
+}
+
 HRESULT WINAPI AvailableSizeLookup_Hook(void* pThis,
                                         int key,
                                         AvailableSize* result) {
     HRESULT hr = AvailableSizeLookup_Original(pThis, key, result);
-    if (t_inResetControlSize) {
-        g_panelPositionType = key;
+    if (FAILED(hr) && BorrowsCenterSize(key)) {
+        hr = AvailableSizeLookup_Original(pThis, kFollowingCaretPositionType, result);
+        if (SUCCEEDED(hr)) LogBorrowedAnswer(L"Lookup");
     }
-    if (FAILED(hr) || key != g_panelPositionType || g_requestedWidth <= 0) {
+    if (t_inResetControlSize && !t_inTrySetPositionAndSize) {
+        g_panelPositionType = key;
+        // The same sizes are sent to the shell right after, so check here
+        // whether they offer CenterScreen with a size the panel can open at.
+        t_centerScreen = CheckCenterScreen(pThis);
+    }
+    if (FAILED(hr) || g_requestedWidth <= 0 ||
+        (key != g_panelPositionType && key != g_placedPositionType)) {
         return hr;
     }
     // The layout of the struct comes from reverse engineering. Both sizes hold
@@ -2785,6 +3094,13 @@ bool HookTextInput(HMODULE module) {
             &AvailableSizeLookup_Original,
             AvailableSizeLookup_Hook,
         },
+        {
+            {LR"(?__abi_Windows_Foundation_Collections_?$IMapView@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@VTextInputViewAvailableSize@23456@____abi_HasKey@?Q?$IMapView@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@VTextInputViewAvailableSize@23456@@Collections@Foundation@Windows@@?$MapView@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@VTextInputViewAvailableSize@23456@U?$less@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@@std@@$00$00@2Platform@@UE$AAAJW4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@PEA_N@Z)"},
+            &AvailableSizeHasKey_Original,
+            AvailableSizeHasKey_Hook,
+            // Optional: without it the panel is never centered.
+            true,
+        },
     };
     // clang-format on
     if (!WindhawkUtils::HookSymbols(module, textInputDllHooks,
@@ -2793,6 +3109,8 @@ bool HookTextInput(HMODULE module) {
                L"default size");
         return false;
     }
+    Wh_Log(L"TextInput.dll hooked, CenterScreen check %s",
+           AvailableSizeHasKey_Original ? L"found" : L"missing");
     return true;
 }
 
@@ -2814,6 +3132,13 @@ bool HookInputApp(HMODULE module) {
             // and resizing keeps working.
             true,
         },
+        {
+            {LR"(public: virtual void __cdecl WindowsInternal::ComposableShell::Experiences::TextInput::Common::IViewPositionAndSizeManager::TrySetPositionAndSize(class WindowsInternal::ComposableShell::Experiences::TextInput::Common::SizePositionInfo))"},
+            &TrySetPositionAndSize_Original,
+            TrySetPositionAndSize_Hook,
+            // Optional: without it the panel keeps the Windows position.
+            true,
+        },
     };
     // clang-format on
     if (!WindhawkUtils::HookSymbols(module, inputAppDllHooks,
@@ -2821,6 +3146,9 @@ bool HookInputApp(HMODULE module) {
         Wh_Log(L"Couldn't hook InputApp.dll, the panel can't be changed");
         return false;
     }
+    Wh_Log(L"InputApp.dll hooked, TryShow %s, TrySetPositionAndSize %s",
+           TryShow_Original ? L"found" : L"missing",
+           TrySetPositionAndSize_Original ? L"found" : L"missing");
     return true;
 }
 
