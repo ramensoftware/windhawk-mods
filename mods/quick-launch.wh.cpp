@@ -1573,13 +1573,29 @@ static FrameworkElement GetTaskbarContent(HWND taskbar) {
             return nullptr;
 
     // The offset of the XAML element in TaskbarHost changes between Windows
-    // builds, so read it from the code of TaskbarHost::FrameHeight:
-    //   sub rsp, XX; add rcx, <offset>
+    // builds, so read it from the code of TaskbarHost::FrameHeight.
+    size_t offset = 0x10;
+#if defined(_M_X64)
+    // sub rsp, XX; add rcx, <offset>
     auto code = reinterpret_cast<BYTE const*>(TaskbarHost_FrameHeight_Original);
-    bool known = code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xEC &&
-                 code[4] == 0x48 && code[5] == 0x83 && code[6] == 0xC1 &&
-                 code[7] <= 0x7F;
-    size_t offset = known ? code[7] : 0x10;
+    if (code[0] == 0x48 && code[1] == 0x83 && code[2] == 0xEC &&
+        code[4] == 0x48 && code[5] == 0x83 && code[6] == 0xC1 &&
+        code[7] <= 0x7F)
+        offset = code[7];
+    else
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+#elif defined(_M_ARM64)
+    // pacibsp; stp fp, lr, [sp, #-0x10]!; mov fp, sp; ldr x8, [x0, #<offset>]!
+    auto code =
+        reinterpret_cast<DWORD const*>(TaskbarHost_FrameHeight_Original);
+    if (code[0] == 0xD503237F && (code[1] & 0xFFC07FFF) == 0xA9807BFD &&
+        code[2] == 0x910003FD && (code[3] & 0xFFF00FE0) == 0xF8400C00)
+        offset = (code[3] >> 12) & 0xFF;
+    else
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+#else
+#error "Unsupported architecture"
+#endif
 
     void* host[2]{};  // std::shared_ptr<TaskbarHost>
     CTaskBand_GetTaskbarHost_Original(site, host);
