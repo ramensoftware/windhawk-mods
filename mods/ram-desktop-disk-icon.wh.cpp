@@ -1,9 +1,9 @@
 // ==WindhawkMod==
 // @id              ram-desktop-disk-icon
 // @name            Ram Desktop Disk Icon Fix
-// @name:zh-CN      桌面显示U盘图标（修复版）
+// @name:it-IT      Icone disco sul desktop (versione corretta)
 // @description     Displays external storage devices as native desktop icons; fork fixing double-click activation from other Explorer processes
-// @description:zh-CN 将外接存储设备以系统桌面图标的形式呈现；修复版将 CLSID 定义镜像到 HKCU，解决在其他 Explorer 进程中双击打开失败的问题
+// @description:it-IT Mostra i dispositivi di archiviazione esterni come icone native del desktop; la versione corretta copia la definizione CLSID in HKCU e risolve il doppio clic quando il disco si apre in un altro processo Explorer
 // @version         1.0.2
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
@@ -27,10 +27,10 @@
 
 // ==WindhawkModReadme==
 /*
-# Ram Desktop Disk Icon Fix / 桌面显示U盘图标（修复版）
+# Ram Desktop Disk Icon Fix / Icone disco sul desktop (versione corretta)
 
-> 中文描述在下方，请继续向下滚动查看。
-> English first; the Chinese section is at the bottom.
+> La descrizione in italiano è più sotto, continuate a scorrere.
+> English first; the Italian section is at the bottom.
 
 Renders external storage devices as native Windows desktop icons, in a manner comparable to how
 mounted volumes appear on the macOS desktop.
@@ -54,7 +54,7 @@ associated" error or doing nothing.
 - Icons are taken from the volume itself. The shell derives them from the volume label,
   `autorun.inf` or the device description; the mod never substitutes its own icons.
 - Icon names combine the volume label with the drive letter. When the label is empty, the
-  device type name reported by the shell is used, for example `U 盘 (F)` or `CD-ROM (H)`.
+  device type name reported by the shell is used, for example `USB Drive (F)` or `CD-ROM (H)`.
   
 ![Desktop icons](https://i.imgur.com/oTo4VIr.png)
 
@@ -141,86 +141,119 @@ brings the desktop icons in line with the devices that are currently attached.
 
 ---
 
-# 中文部分
+# Sezione in italiano
 
-本模组是 Raku Inkyetta 的 **Desktop Disk Icon**（<https://github.com/AomiRaku/desktop-disk-icon>）
-的修复版 fork：当 Windows 在另一个 Explorer 进程中打开驱动器时（例如文件夹窗口使用单独进程 /
-`SeparateProcess`），双击桌面驱动器图标也能正常打开，不再出现“没有关联的应用”错误或毫无反应。
+Questa è una versione corretta (fork) di **Desktop Disk Icon** di **Raku Inkyetta**
+(<https://github.com/AomiRaku/desktop-disk-icon>): il doppio clic sull'icona di un disco sul
+desktop funziona anche quando Windows apre il disco in un altro processo Explorer (ad esempio
+con le finestre delle cartelle in un processo separato / `SeparateProcess`), invece di dare
+l'errore "nessuna app associata" o di non fare nulla.
 
-> **请勿同时启用本修复版与原版 Desktop Disk Icon。** 两者使用相同的 CLSID 范围、重定向相同的
-> 注册表读取，并清理相同的 `Shell Extensions\Cached` 值，会互相干扰。只能启用其中一个。
+> **Non attivate insieme questa versione corretta e la mod originale Desktop Disk Icon.**
+> Usano lo stesso intervallo di CLSID, reindirizzano le stesse letture del registro e puliscono
+> gli stessi valori `Shell Extensions\Cached`, quindi si disturbano a vicenda. Attivatene una
+> sola.
 
-## 功能
+## Funzioni
 
-- 覆盖 USB 闪存盘、外接硬盘与固态硬盘、光盘（CD/DVD/蓝光及已挂载的 ISO 映像）、软盘、
-  存储卡。
-- 只显示「卷」，与 macOS 一致：手机（MTP/PTP、iPhone）不会被挂载成卷，因此不会出现在桌面。
-- 图标取自磁盘本身，由系统依据卷标、`autorun.inf` 或设备描述提供，模组不做替换。
-- 图标名称由卷标与盘符组合而成；卷标为空时采用系统提供的设备类型名称，
-  例如 `U 盘 (F)`、`CD-ROM (H)`。
+- Copre chiavette USB, dischi rigidi e SSD esterni, supporti ottici (CD/DVD/Blu-ray e immagini
+  ISO montate), floppy e schede di memoria.
+- Mostra solo i volumi, come macOS: i telefoni (MTP/PTP, iPhone) non sono montati come volumi
+  e quindi non compaiono mai sul desktop.
+- Le icone vengono dal volume stesso. La shell le ricava dall'etichetta del volume,
+  da `autorun.inf` o dalla descrizione del dispositivo; la mod non le sostituisce mai.
+- I nomi combinano l'etichetta del volume con la lettera di unità. Se l'etichetta è vuota si
+  usa il nome del tipo di dispositivo riportato dalla shell, ad esempio `Unità USB (F)` o
+  `CD-ROM (H)`.
 
-## 实现方式
+## Come funziona
 
-默认情况下，模组为每个驱动器注册一个 shell 命名空间项，与“此电脑”“回收站”属于同一类桌面
-对象：桌面不产生 `.lnk` 文件，也不显示快捷方式箭头。该项通过 shell 自带的委托文件夹注册
-（`InProcServer32` 为 `shell32.dll`，`Instance\InitPropertyBag\TargetFolderPath` 为该卷根
-目录），因此使用的是系统自己的文件夹对象：shell 与其他进程都不会加载模组代码，行为与系统
-内置文件夹完全一致。
+Per impostazione predefinita la mod registra un elemento dello spazio dei nomi della shell per
+ogni disco. Un elemento del genere appartiene alla stessa categoria di oggetti del desktop di
+"Questo PC" e "Cestino": sul desktop non viene creato nessun file `.lnk` e non viene disegnata
+nessuna freccia di collegamento. L'elemento è registrato tramite la cartella delegata integrata
+della shell (`InProcServer32` è `shell32.dll`,
+`Instance\InitPropertyBag\TargetFolderPath` è il volume), quindi la shell usa il proprio
+oggetto cartella: nessun codice della mod viene caricato dalla shell o da altri processi, e
+l'elemento si comporta esattamente come una cartella integrata.
 
-模组运行于 `explorer.exe`，监听 shell 的驱动器与介质变更通知，并以定时轮询作为补充；
-每次同步均使桌面图标与当前设备状态保持一致。
+La mod gira dentro `explorer.exe`, ascolta le notifiche della shell sui cambiamenti di dischi
+e supporti e in più controlla a un intervallo configurabile. Ogni sincronizzazione allinea le
+icone del desktop ai dispositivi collegati in quel momento.
 
-## 注册表写入与清理行为
+## Scritture nel registro e pulizia
 
-- 项的定义放在模组存储目录下的私有 hive 中（`RegLoadAppKey`），并用 4 个注册表读取 hook 把
-  桌面资源管理器进程对 `Desktop\NameSpace` 与 `Software\Classes\CLSID` 的读取重定向到该 hive。
-- **本修复版还会写入真实的当前用户注册表。** 对每个显示的驱动器，它只把该驱动器的 CLSID 定义
-  镜像到 `HKCU\Software\Classes\CLSID\{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4Axx}`（`xx` 编码盘符）。
-  镜像键包含且仅包含：默认值与 `DisplayName`（图标名称）、`InProcServer32`（默认值为
-  `%SystemRoot%\system32\shell32.dll`，`ThreadingModel` 为 `Apartment`）、`Instance\CLSID`
-  （shell 委托文件夹 CLSID）、`Instance\InitPropertyBag`（`Attributes`、`TargetFolderPath` 为卷
-  根目录）、`DefaultIcon`（当 shell 提供图标位置时）以及 `ShellFolder`（`FolderValueFlags`、
-  `Attributes`）。`Desktop\NameSpace` 节点**不会**被镜像，因此不会产生重复的桌面图标。正是这个
-  镜像使 COM 激活能在另一个 Explorer 进程（本模组与 hook 按设计不在那里运行）中找到委托文件夹。
-  只有当值缺失或发生变化时才会重写。
-- 镜像默认启用，因为它正是本修复版存在的目的；在设置中关闭它会使单独 Explorer 进程中的双击
-  再次失败。关闭后，镜像键会在下一次同步时被删除。
-- 镜像 CLSID 键会在驱动器断开时、模组正常卸载时被删除；下次启动时也会在工作线程重建当前项
-  之前，清除所有盘符的残留键。
-- **可能的残留：** 当 Explorer 终止时（包括注销、关机、Explorer 重启与崩溃），`Wh_ModUninit`
-  不会运行。此时已连接驱动器的镜像 CLSID 键可能在重启后仍留在
-  `HKCU\Software\Classes\CLSID` 中，直到本模组下次在桌面 Explorer 进程中启动并清理为止。如果
-  模组再也不启动（例如在 Explorer 未运行时被禁用或卸载），这些键可能长期残留；可在
-  `HKCU\Software\Classes\CLSID` 下手动删除以 `{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4A` 开头的键。
-  shell 为这些 CLSID 写进
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Cached` 的书签值同理：正常
-  卸载与下次启动时会清除，但如果模组再也不启动则可能残留。
-- 拔出设备时删除对应项；在 Explorer 运行时禁用或卸载模组时删除全部由本模组创建的项目。
-- 模组只在拥有桌面窗口的资源管理器进程中工作；其他 `explorer.exe` 实例（在单独进程中打开
-  文件夹窗口、`explorer.exe /select,` 等短命进程）会被跳过，hook 不会装在那里。HKCU 镜像正是
-  使双击激活在那些进程中也能工作的原因。
-- 更新模组即时生效，无需重启资源管理器（项本身由系统实现）。
+- Le definizioni degli elementi dello spazio dei nomi del desktop vivono in un hive privato
+  (`RegLoadAppKey`) nell'archiviazione della mod, e quattro hook di lettura del registro
+  reindirizzano le letture di `Desktop\NameSpace` e `Software\Classes\CLSID` del processo
+  Explorer del desktop verso quell'hive.
+- **Questa versione corretta scrive anche nel vero registro dell'utente corrente.** Per ogni
+  disco mostrato copia solo la definizione CLSID di quel disco in
+  `HKCU\Software\Classes\CLSID\{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4Axx}` (`xx` codifica la
+  lettera di unità). La chiave copiata contiene esattamente: il valore predefinito e
+  `DisplayName` (il nome dell'icona), `InProcServer32` (predefinito
+  `%SystemRoot%\system32\shell32.dll`, `ThreadingModel` = `Apartment`), `Instance\CLSID`
+  (il CLSID della cartella delegata della shell), `Instance\InitPropertyBag` (`Attributes`,
+  `TargetFolderPath` = la radice del volume), `DefaultIcon` (quando la shell riporta una
+  posizione dell'icona) e `ShellFolder` (`FolderValueFlags`, `Attributes`). Il nodo
+  `Desktop\NameSpace` **non** viene copiato, quindi non si crea nessuna icona duplicata sul
+  desktop. È questa copia che permette all'attivazione COM di trovare la cartella delegata
+  quando Windows apre il disco in un altro processo Explorer, dove questa mod e i suoi hook
+  volutamente non girano. I valori vengono riscritti solo quando mancano o sono cambiati.
+- La copia è attiva per impostazione predefinita perché è la correzione per cui esiste questa
+  versione; disattivarla nelle impostazioni fa tornare il doppio clic non funzionante nei
+  processi Explorer separati. Disattivandola, le chiavi copiate vengono rimosse alla
+  sincronizzazione successiva.
+- Le chiavi CLSID copiate vengono rimosse quando un disco viene scollegato, quando la mod
+  viene scaricata normalmente, e i residui di tutte le lettere di unità vengono rimossi
+  all'avvio successivo, prima che il thread di lavoro ricrei gli elementi correnti.
+- **Possibili residui:** `Wh_ModUninit` non viene eseguita quando Explorer termina, il che
+  include disconnessione, arresto, riavvio di Explorer e crash. In quei casi una chiave CLSID
+  copiata per un disco collegato può restare in `HKCU\Software\Classes\CLSID` dopo il riavvio,
+  finché questa mod non si avvia di nuovo nel processo Explorer del desktop e la pulisce. Se
+  la mod non si avvia mai più (ad esempio viene disattivata o disinstallata mentre Explorer
+  non è in esecuzione), quelle chiavi possono restare indefinitamente; si possono eliminare
+  manualmente in `HKCU\Software\Classes\CLSID` (chiavi che iniziano con
+  `{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4A`). Lo stesso vale per i valori di servizio che la shell
+  scrive in
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Cached` per questi CLSID:
+  vengono rimossi allo scaricamento normale e all'avvio successivo, ma possono restare se la
+  mod non si avvia mai più.
+- Scollegare un dispositivo elimina l'elemento corrispondente; disattivare o disinstallare la
+  mod mentre Explorer è in esecuzione elimina ogni elemento creato da essa.
+- La mod agisce solo nel processo Explorer che possiede la finestra del desktop; le altre
+  istanze di `explorer.exe` (finestre cartella in un processo separato,
+  `explorer.exe /select,` e processi brevi simili) vengono saltate, quindi gli hook non girano
+  mai lì. È la copia in HKCU che fa funzionare comunque l'attivazione con doppio clic in quei
+  processi.
+- L'aggiornamento della mod ha effetto immediato; non serve riavviare Explorer, perché
+  l'elemento è servito dalla shell stessa.
 
-## 问题反馈
+## Segnalazione problemi
 
-- 本修复版的问题（包括 HKCU 镜像）：请反馈到 Ram ByteStoreTech fork，
-  <https://github.com/RamByteStoreTech/windhawk-mods/issues>。
-- 原版模组（不含本修复版）的问题：请反馈给原作者，
-  <https://github.com/AomiRaku/desktop-disk-icon/issues>。请勿把本修复版特有的行为反馈给原作者。
+- Problemi con questa versione corretta (inclusa la copia in HKCU): segnalateli al fork
+  Ram ByteStoreTech, <https://github.com/RamByteStoreTech/windhawk-mods/issues>.
+- Problemi con la mod originale, senza questa versione corretta: segnalateli all'autore
+  originale, <https://github.com/AomiRaku/desktop-disk-icon/issues>. Non segnalate
+  all'autore originale comportamenti specifici di questa versione corretta.
 
-## 已知限制
+## Limitazioni note
 
-- 外接硬盘依据设备总线类型识别（USB、IEEE 1394、SD/MMC、虚拟）；雷雳或 eSATA 接口且被报告为
-  内置总线的硬盘可能无法识别，内置磁盘始终不会显示。
-- 便携设备（MTP/PTP 及手机）不显示，因为它们不是卷。
-- 拔出设备时直接移除图标，不提供弹出操作；请沿用系统托盘中的安全删除功能。
-- 若插拔磁盘后桌面未更新，可在设置中将轮询间隔设为 10 秒左右。
+- I dischi rigidi esterni sono riconosciuti dal tipo di bus (USB, IEEE 1394, SD/MMC, virtuale).
+  I dischi collegati via Thunderbolt o eSATA che riportano un bus interno potrebbero non
+  essere riconosciuti; i dischi interni non vengono mai mostrati.
+- I dispositivi portatili (MTP/PTP e telefoni in generale) non vengono mostrati, perché non
+  sono volumi.
+- Rimuovere un dispositivo elimina subito la sua icona; non c'è un comando di espulsione.
+  Usate la rimozione sicura dalla barra di sistema prima di scollegare.
+- Se collegare o scollegare un disco non aggiorna il desktop, impostate l'intervallo di
+  controllo a circa 10 secondi nelle impostazioni.
 
-## 相关链接
+## Collegamenti
 
-- 原作者：Raku Inkyetta（GPL-3.0）——原版模组的全部功劳归原作者
-- 原版项目：<https://github.com/AomiRaku/desktop-disk-icon>
-- Ram ByteStoreTech 修复版（本模组）：<https://github.com/RamByteStoreTech/windhawk-mods>
+- Autore originale: Raku Inkyetta (GPL-3.0) — tutto il merito della mod originale è suo
+- Progetto originale: <https://github.com/AomiRaku/desktop-disk-icon>
+- Fork Ram ByteStoreTech (questa mod): <https://github.com/RamByteStoreTech/windhawk-mods>
 
 */
 // ==/WindhawkModReadme==
@@ -229,36 +262,36 @@ brings the desktop icons in line with the devices that are currently attached.
 /*
 - includeRemovable: true
   $name: Removable drives
-  $name:zh-CN: 可移动存储设备
+  $name:it-IT: Dischi rimovibili
   $description: Shows drives that Windows reports as removable, including USB flash drives, floppy disks and card readers. Slots without media are shown only if the option below is enabled.
-  $description:zh-CN: 显示由系统识别为可移动存储的驱动器，包括 U 盘、软盘与读卡器。未插入介质的插槽需启用下方“显示无介质驱动器”后才会显示。
+  $description:it-IT: Mostra i dischi che Windows riporta come rimovibili, incluse chiavette USB, floppy e lettori di schede. Gli slot senza supporto vengono mostrati solo se è attiva l'opzione qui sotto.
 - includeExternalFixed: true
   $name: External fixed disks
-  $name:zh-CN: 外接固定磁盘
+  $name:it-IT: Dischi fissi esterni
   $description: Shows fixed-type disks attached through an external bus (USB, IEEE 1394, SD/MMC, virtual). Disks attached through the internal bus are never shown.
-  $description:zh-CN: 显示通过外部总线（USB、IEEE 1394、SD/MMC、虚拟）连接的固定类型磁盘。通过内部总线连接的磁盘始终不显示。
+  $description:it-IT: Mostra i dischi di tipo fisso collegati tramite un bus esterno (USB, IEEE 1394, SD/MMC, virtuale). I dischi collegati tramite il bus interno non vengono mai mostrati.
 - includeOptical: true
   $name: Optical drives
-  $name:zh-CN: 光盘驱动器
+  $name:it-IT: Unità ottiche
   $description: Shows optical drives and mounted ISO images.
-  $description:zh-CN: 显示光盘驱动器及已挂载的 ISO 映像。
+  $description:it-IT: Mostra le unità ottiche e le immagini ISO montate.
 - showEmptyDrives: false
   $name: Show drives without media
-  $name:zh-CN: 显示无介质驱动器
+  $name:it-IT: Mostra dischi senza supporto
   $description: Also shows empty card reader slots and optical drives without a disc.
-  $description:zh-CN: 同时显示未插入存储卡的读卡器插槽，以及未放入光盘的光盘驱动器。
+  $description:it-IT: Mostra anche gli slot vuoti dei lettori di schede e le unità ottiche senza disco.
 
 - mirrorClsidToHkcu: true
   $name: Mirror CLSID to HKCU (double-click fix)
-  $name:zh-CN: 将 CLSID 镜像到 HKCU（双击修复）
+  $name:it-IT: Copia CLSID in HKCU (correzione doppio clic)
   $description: Writes each drive item's CLSID definition to HKCU\Software\Classes\CLSID so double-click works when the drive opens in another Explorer process. Enabled by default because it is this fork's fix; turning it off removes the mirrored keys and brings back the original double-click failure in separate Explorer processes.
-  $description:zh-CN: 将每个驱动器项的 CLSID 定义写入 HKCU\Software\Classes\CLSID，使驱动器在另一个 Explorer 进程中打开时双击也能工作。默认启用，因为它正是本修复版的修复；关闭会删除镜像键，并使单独 Explorer 进程中的双击再次失败。
+  $description:it-IT: Scrive la definizione CLSID di ogni elemento disco in HKCU\Software\Classes\CLSID, così il doppio clic funziona quando il disco si apre in un altro processo Explorer. Attiva per impostazione predefinita perché è la correzione di questa versione; disattivandola le chiavi copiate vengono rimosse e il doppio clic nei processi Explorer separati torna a non funzionare.
 
 - pollSeconds: 0
   $name: Polling interval (seconds)
-  $name:zh-CN: 轮询间隔（秒）
+  $name:it-IT: Intervallo di controllo (secondi)
   $description: Interval of the periodic synchronization, which covers device changes that raise no shell notification. 0 relies on shell events only; set it to around 10 if plugging or unplugging a disk does not update the desktop.
-  $description:zh-CN: 周期同步间隔，用于捕获未触发 shell 通知的设备变更。设为 0 时仅依赖系统事件；若插拔磁盘后桌面没有反应，可将其设为 10 左右再试。
+  $description:it-IT: Intervallo della sincronizzazione periodica, che copre i cambiamenti dei dispositivi che non generano notifiche della shell. 0 si affida solo agli eventi della shell; impostatelo a circa 10 se collegare o scollegare un disco non aggiorna il desktop.
 */
 // ==/WindhawkModSettings==
 
@@ -276,20 +309,20 @@ brings the desktop icons in line with the devices that are currently attached.
 #include <vector>
 
 // ---------------------------------------------------------------------------
-// 常量
+// Costanti
 // ---------------------------------------------------------------------------
 
 
-constexpr UINT kMsgShellChange = WM_APP + 1;      // 收到 shell 变更通知
-constexpr UINT kMsgSettingsChanged = WM_APP + 2;  // 设置已更改
+constexpr UINT kMsgShellChange = WM_APP + 1;      // notifica di cambiamento della shell ricevuta
+constexpr UINT kMsgSettingsChanged = WM_APP + 2;  // impostazioni cambiate
 
-// 只在驱动器和介质变化时同步；其余事件交给轮询，避免拖动文件也触发重建。
+// Sincronizza solo quando cambiano dischi e supporti; gli altri eventi li copre il controllo periodico, così trascinare file non provoca ricostruzioni.
 constexpr LONG kShellEvents =
     SHCNE_DRIVEADD | SHCNE_DRIVEREMOVED | SHCNE_MEDIAINSERTED |
     SHCNE_MEDIAREMOVED | SHCNE_NETSHARE | SHCNE_NETUNSHARE;
 
 // ---------------------------------------------------------------------------
-// 设置
+// Impostazioni
 // ---------------------------------------------------------------------------
 
 struct Settings {
@@ -306,12 +339,12 @@ std::mutex g_settingsMutex;
 
 std::atomic<bool> g_unloading{false};
 HANDLE g_thread = nullptr;
-HANDLE g_stopEvent = nullptr;       // 请求工作线程退出（手动重置）
-HANDLE g_reconcileEvent = nullptr;  // 请求立刻同步一次（自动重置）
+HANDLE g_stopEvent = nullptr;       // chiede al thread di lavoro di uscire (reset manuale)
+HANDLE g_reconcileEvent = nullptr;  // chiede una sincronizzazione immediata (reset automatico)
 DWORD g_threadId = 0;
 PIDLIST_ABSOLUTE g_shellNotifyPidl = nullptr;
 
-// 请求工作线程立刻同步一次。这里只用事件，不依赖窗口消息是否正常。
+// Chiede al thread di lavoro di sincronizzare subito. Qui si usano solo eventi, senza dipendere dai messaggi finestra.
 void RequestReconcile() {
     if (g_reconcileEvent) {
         SetEvent(g_reconcileEvent);
@@ -346,10 +379,10 @@ void LoadSettings() {
 }
 
 // ---------------------------------------------------------------------------
-// 小工具
+// Piccole utilità
 // ---------------------------------------------------------------------------
 
-// 去掉文件名里不允许的字符，并限制长度。
+// Rimuove i caratteri non ammessi nei nomi file e limita la lunghezza.
 void SanitizeFileName(std::wstring& name) {
     constexpr PCWSTR kInvalid = L"<>:\"/\\|?*";
     for (auto& c : name) {
@@ -366,14 +399,14 @@ void SanitizeFileName(std::wstring& name) {
 }
 
 
-// 卷是否已插入介质（空的读卡器插槽、没放盘的光驱都返回 false）。
+// Se nel volume è inserito un supporto (slot lettore vuoto e unità ottica senza disco danno false).
 bool HasMedia(PCWSTR root) {
     WCHAR label[MAX_PATH + 1];
     return GetVolumeInformationW(root, label, ARRAYSIZE(label), nullptr, nullptr,
                                  nullptr, nullptr, 0) != FALSE;
 }
 
-// 磁盘是否接在外部总线上。内置 SATA/NVMe 磁盘返回 false。
+// Se il disco è collegato a un bus esterno. I dischi SATA/NVMe interni danno false.
 bool IsExternalBus(WCHAR driveLetter) {
     WCHAR devicePath[8] = {L'\\', L'\\', L'.', L'\\', driveLetter, L':', 0};
     HANDLE handle =
@@ -413,12 +446,12 @@ bool IsExternalBus(WCHAR driveLetter) {
 
 
 // ---------------------------------------------------------------------------
-// 设备枚举
+// Enumerazione dispositivi
 // ---------------------------------------------------------------------------
 
 struct Device {
-    std::wstring name;        // 桌面显示名
-    std::wstring targetPath;  // 盘符路径，例如 "F:\"
+    std::wstring name;        // nome mostrato sul desktop
+    std::wstring targetPath;  // percorso con lettera di unità, ad esempio "F:\\"
 };
 
 void AddDriveDevices(const Settings& settings, std::vector<Device>& out) {
@@ -445,7 +478,7 @@ void AddDriveDevices(const Settings& settings, std::vector<Device>& out) {
                 include = settings.includeOptical;
                 break;
             default:
-                break;  // 网络驱动器、内存盘等一律忽略
+                break;  // unità di rete, RAM disk ecc.: ignorati tutti
         }
         if (!include) {
             continue;
@@ -455,7 +488,7 @@ void AddDriveDevices(const Settings& settings, std::vector<Device>& out) {
             continue;
         }
 
-        // 名称：卷标优先，没有卷标就用系统给的类型名（“U 盘”、“CD 驱动器”…）
+        // Nome: prima l'etichetta del volume, altrimenti il nome del tipo dato dal sistema ("Unità USB", "Unità CD"...)
         WCHAR label[MAX_PATH + 1] = {};
         GetVolumeInformationW(root, label, ARRAYSIZE(label), nullptr, nullptr,
                               nullptr, nullptr, 0);
@@ -479,15 +512,15 @@ void AddDriveDevices(const Settings& settings, std::vector<Device>& out) {
 }
 
 
-// 前置声明：定义在下方（见「shell 通知：一律异步发送」）。
+// Dichiarazione anticipata: definita più sotto (vedi "notifiche shell: sempre asincrone").
 void NotifyShell(LONG event, PCWSTR path = nullptr);
 
 // ---------------------------------------------------------------------------
-// shell 通知：直接在调用线程上发出
+// Notifiche shell: inviate direttamente sul thread chiamante
 //
-// SHCNF_FLUSHNOWAIT 表示不等待监听者处理完毕，因此不会阻塞调用线程，也就不需要
-// 额外的工作线程。之前的实现为每条通知开一个线程且不等它结束，那些线程会活过
-// Wh_ModUninit，Windhawk 卸载 DLL 后仍在执行 → 崩溃。
+// SHCNF_FLUSHNOWAIT significa non aspettare che gli ascoltatori finiscano, quindi il thread chiamante non si blocca e non serve un
+// thread di lavoro extra. La vecchia implementazione apriva un thread per notifica senza aspettarlo: quei thread sopravvivevano a
+// Wh_ModUninit e continuavano a eseguire dopo lo scaricamento della DLL da parte di Windhawk, causando crash.
 // ---------------------------------------------------------------------------
 void NotifyShell(LONG event, PCWSTR path) {
     if (path) {
@@ -499,30 +532,30 @@ void NotifyShell(LONG event, PCWSTR path) {
 
 
 // ---------------------------------------------------------------------------
-// 命名空间项：像“此电脑 / 回收站”那样的桌面图标（没有快捷方式箭头）
+// Elementi dello spazio dei nomi: icone del desktop come "Questo PC / Cestino" (senza freccia di collegamento)
 //
-// 每个盘符一个 CLSID：定义在私有 hive 中（Classes\CLSID 与 Desktop\NameSpace），
-// 本修复版另外把 CLSID 定义镜像到真实 HKCU\Software\Classes\CLSID（见下方 Ram fork）。
-// 项本身由 shell 自带的委托文件夹实现：InProcServer32 指向 shell32.dll，
-// Instance\InitPropertyBag\TargetFolderPath 指向该卷根目录。
-// 因此枚举、打开、右键菜单、图标都与真实目录一致，桌面上没有 .lnk 文件。
+// Un CLSID per lettera di unità: definizione nell'hive privato (Classes\CLSID e Desktop\NameSpace),
+// questa versione corretta copia inoltre la definizione CLSID nel vero HKCU\Software\Classes\CLSID (vedi Ram fork più sotto).
+// L'elemento stesso è realizzato dalla cartella delegata integrata della shell: InProcServer32 punta a shell32.dll,
+// Instance\InitPropertyBag\TargetFolderPath punta alla radice del volume.
+// Quindi enumerazione, apertura, menu contestuale e icona coincidono con una cartella vera, e sul desktop non c'è nessun file .lnk.
 //
-// 实测要点（Windows 11 26H1）：
-//   * Instance\InitPropertyBag\Attributes 必须为 0x11，否则项不显示。
-//   * ShellFolder\Attributes 用 0xF080004D + FolderValueFlags 0x28。
+// Punti verificati sul campo (Windows 11 26H1):
+//   * Instance\InitPropertyBag\Attributes deve essere 0x11, altrimenti l'elemento non si vede.
+//   * ShellFolder\Attributes usa 0xF080004D + FolderValueFlags 0x28.
 // ---------------------------------------------------------------------------
 
-// CLSID 模板：最后一段前 10 位固定，后 2 位编码盘符序号，便于扫描清理自己的残留。
+// Modello CLSID: i primi 10 caratteri dell'ultimo segmento sono fissi, gli ultimi 2 codificano il numero della lettera di unità, per poter cercare e pulire i propri residui.
 constexpr PCWSTR kNamespaceClsidPrefix = L"{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4A";
 
-// shell 自带的委托文件夹（Delegated Folder）：把命名空间项交给系统实现，
-// 指向一个真实的文件系统目录，无需模组提供 COM 服务器。
+// Cartella delegata integrata della shell (Delegated Folder): affida l'elemento dello spazio dei nomi al sistema,
+// punta a una vera cartella del file system, senza che la mod debba fornire un server COM.
 constexpr PCWSTR kDelegateFolderClsid =
     L"{0E5AAE11-A475-4c5b-AB00-C66DE400274E}";
 constexpr PCWSTR kValueDisplayName = L"DisplayName";
-// shell 会把“某个 CLSID 实现了 IShellFolder({000214E6-…})”记在 Shell Extensions\Cached
-// 下。这是我们的项附带的副作用键（数值 0xFFFF 表示已失效），必须一并清掉，
-// 否则它会一直留在系统里、并可能在复用时被当成“已知无效”。
+// La shell annota in Shell Extensions\Cached che "un CLSID implementa IShellFolder({000214E6-...})"
+// È una chiave collaterale dei nostri elementi (valore 0xFFFF = non più valido) e va pulita insieme,
+// altrimenti resta nel sistema e al riuso potrebbe essere trattata come "già nota come non valida".
 constexpr PCWSTR kShellExtCachedPrefix = L"{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4A";
 constexpr PCWSTR kShellExtCachedKey =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Cached";
@@ -536,7 +569,7 @@ std::wstring NamespaceClsidForDriveIndex(int index) {
     return buffer;
 }
 
-// 从 CLSID 里解出盘符序号，不是我们的 CLSID 就返回 -1。
+// Ricava il numero della lettera di unità dal CLSID; se non è un nostro CLSID restituisce -1.
 int DriveIndexFromNamespaceClsid(const std::wstring& clsid) {
     size_t prefixLength = wcslen(kNamespaceClsidPrefix);
     if (clsid.size() != prefixLength + 3 ||
@@ -553,23 +586,23 @@ int DriveIndexFromNamespaceClsid(const std::wstring& clsid) {
 }
 
 // ---------------------------------------------------------------------------
-// 私有 hive：桌面项定义放在私有 hive，CLSID 定义另外镜像到真实 HKCU
+// Hive privato: le definizioni degli elementi del desktop stanno nell'hive privato, la definizione CLSID viene inoltre copiata nel vero HKCU
 //
-// 定义放在模组存储目录下的 <用户>-shell.hiv（RegLoadAppKeyW 加载）。再用 4 个注册表
-// 读取 hook 把桌面 explorer 对这些路径的读取重定向到 hive。本修复版另外把每个 CLSID
-// 定义镜像到真实 HKCU\Software\Classes\CLSID（见下方 Ram fork），以便其他 Explorer
-// 进程也能激活该项；Desktop\NameSpace 节点不镜像。
+// La definizione sta in <utente>-shell.hiv nella cartella di archiviazione della mod (caricato con RegLoadAppKeyW). Quattro hook di lettura del registro
+// reindirizzano le letture di questi percorsi da parte dell'Explorer del desktop verso l'hive. Questa versione corretta copia inoltre ogni definizione CLSID
+// nel vero HKCU\Software\Classes\CLSID (vedi Ram fork più sotto), così anche gli altri processi Explorer
+// possono attivare l'elemento; il nodo Desktop\NameSpace non viene copiato.
 //   Software\Classes\CLSID\{…}            -> hive Classes\CLSID\{…}
 //   …\Desktop\NameSpace\{…}               -> hive NameSpaceNodes\{…}
-//   …\Desktop\NameSpace（容器本身）        -> 真实键 + 追加 hive 中的项
-// 桌面项只对桌面资源管理器进程可见；镜像键在断开/正常卸载/下次启动时清除，
-// 但 Explorer 异常终止（注销/关机/崩溃）时可能残留到下次启动，详见 README。
+//   ...\Desktop\NameSpace (il contenitore stesso) -> chiave vera + elementi aggiunti dall'hive
+// Gli elementi del desktop sono visibili solo al processo Explorer del desktop; le chiavi copiate si puliscono allo scollegamento, allo scaricamento normale e all'avvio successivo,
+// ma se Explorer termina in modo anomalo (disconnessione/arresto/crash) possono restare fino all'avvio successivo, vedi README.
 // ---------------------------------------------------------------------------
 
 HKEY g_hive = nullptr;
-// 通过 NtQueryKey 取句柄的真实路径，精确判断"是不是桌面的 NameSpace 容器"。
-// 只按子键名匹配会误伤其他文件夹的同名键（此电脑、控制面板…），跟踪句柄集合
-// 又会被复用的句柄值骗到；每次现场取路径最可靠。
+// Tramite NtQueryKey prende il percorso vero dell'handle e giudica con precisione se è "il contenitore NameSpace del desktop".
+// Confrontare solo il nome della sottochiave colpirebbe chiavi omonime di altre cartelle (Questo PC, Pannello di controllo...), e seguire un insieme di handle
+// sarebbe ingannato dai valori di handle riusati; prendere il percorso sul momento è la cosa più affidabile.
 constexpr ULONG kKeyNameInformation = 3;
 constexpr PCWSTR kDesktopNameSpaceSuffix =
     L"\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
@@ -582,8 +615,8 @@ struct KeyNameInfo {
 using NtQueryKey_t = NTSTATUS(WINAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
 
 bool IsDesktopNameSpace(HKEY key) {
-    // 预定义句柄（HKEY_CURRENT_USER / HKEY_CLASSES_ROOT / HKEY_USERS …）都是
-    // 0x80000000 及以上的伪句柄，不能交给 NtQueryKey。
+    // Gli handle predefiniti (HKEY_CURRENT_USER / HKEY_CLASSES_ROOT / HKEY_USERS ...) sono tutti
+    // pseudo-handle da 0x80000000 in su e non si possono passare a NtQueryKey.
     if (((ULONG_PTR)key & 0x80000000) != 0) {
         return false;
     }
@@ -603,9 +636,9 @@ bool IsDesktopNameSpace(HKEY key) {
     }
     std::wstring path(info->name, info->nameLength / sizeof(WCHAR));
     CharLowerBuffW(path.data(), (DWORD)path.size());
-    // 桌面同时枚举 HKLM 与 HKCU 两个容器。HKCU 的那个可能不存在（配置文件里
-    // 没有 OneDrive / Dropbox 等客户端时就不会创建），HKLM 的每个安装都有；
-    // 因此只匹配 HKLM 这一个：既不会丢项，也不会重复。
+    // Il desktop enumera sia il contenitore HKLM sia quello HKCU. Quello HKCU potrebbe non esistere (se nel profilo
+    // non ci sono client come OneDrive / Dropbox non viene creato), quello HKLM c'è in ogni installazione;
+    // quindi si confronta solo quello HKLM: non si perdono elementi e non si duplicano.
     if (path.rfind(L"\\registry\\machine\\", 0) != 0) {
         return false;
     }
@@ -649,8 +682,8 @@ bool OpenHive() {
         return false;
     }
     SHCreateDirectoryExW(nullptr, storage, nullptr);
-    // 用 SID 而不是用户名：模组存储由所有账户共享，同名账户（本地 / 域）
-    // 会得到同一个文件名并互相覆盖。
+    // Usa il SID e non il nome utente: l'archiviazione della mod è condivisa da tutti gli account, e account con lo stesso nome (locale / dominio)
+    // otterrebbero lo stesso nome file e si sovrascriverebbero a vicenda.
     std::wstring sid = CurrentUserSid();
     if (sid.empty()) {
         Wh_Log(L"CurrentUserSid failed");
@@ -724,8 +757,8 @@ bool HiveReadString(const std::wstring& subKey,
     return true;
 }
 
-// shell 会在 Shell Extensions\Cached 下按 CLSID 记录书签（值名形如
-// "{CLSID} {IID} 0xFFFF"）。这些值由 shell 写入真实 HKCU，卸载时需要清掉。
+// La shell registra in Shell Extensions\Cached dei segnalibri per CLSID (nomi valore del tipo
+// "{CLSID} {IID} 0xFFFF"). Questi valori li scrive la shell nel vero HKCU e allo scaricamento vanno puliti.
 void RemoveCachedShellExtensions() {
     HKEY key = nullptr;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kShellExtCachedKey, 0,
@@ -899,7 +932,7 @@ void RamRemoveMirroredClsid(const std::wstring& clsid) {
     RegCloseKey(root);
 }
 
-// ---- 注册表读取 hook -------------------------------------------------------
+// ---- Hook di lettura del registro ------------------------------------------
 
 using RegOpenKeyExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY);
 using RegEnumKeyExW_t = LSTATUS(WINAPI*)(HKEY,
@@ -941,7 +974,7 @@ bool StartsWithNoCase(const std::wstring& value, PCWSTR prefix) {
            _wcsnicmp(value.c_str(), prefix, length) == 0;
 }
 
-// 若字符串以本模组的 CLSID 开头，返回其长度（含右花括号），否则返回 0。
+// Se la stringa inizia con un CLSID di questa mod, ne restituisce la lunghezza (graffa chiusa inclusa), altrimenti 0.
 size_t OurClsidLength(const std::wstring& text) {
     const size_t prefixLength = wcslen(kNamespaceClsidPrefix);
     if (text.size() < prefixLength + 3) {
@@ -957,12 +990,12 @@ size_t OurClsidLength(const std::wstring& text) {
 }
 
 
-// 把对真实注册表的读取路径映射到 hive 里的路径。
+// Mappa un percorso di lettura del vero registro sul percorso nell'hive.
 bool MapToHive(HKEY hKey, const std::wstring& subKey, std::wstring& out) {
     if (!g_hive || subKey.empty()) {
         return false;
     }
-    // 相对 NameSpace 容器句柄打开：" {CLSID}" 或 "{CLSID}\…"
+    // Apertura relativa all'handle del contenitore NameSpace: "{CLSID}" o "{CLSID}\..."
     if (IsDesktopNameSpace(hKey)) {
         if (OurClsidLength(subKey)) {
             out = std::wstring(kHiveNodesPrefix) + subKey;
@@ -989,7 +1022,7 @@ bool MapToHive(HKEY hKey, const std::wstring& subKey, std::wstring& out) {
         }
         return false;
     }
-    // COM 通过 HKCR 激活：HKEY_CLASSES_ROOT\CLSID\{…}
+    // Attivazione COM tramite HKCR: HKEY_CLASSES_ROOT\CLSID\{...}
     if (hKey == HKEY_CLASSES_ROOT && StartsWithNoCase(subKey, L"CLSID\\")) {
         std::wstring rest = subKey.substr(6);
         if (OurClsidLength(rest)) {
@@ -1101,7 +1134,7 @@ using RegGetValueW_t = LSTATUS(WINAPI*)(HKEY,
                                         LPDWORD);
 RegGetValueW_t RegGetValueW_Original;
 
-// COM 可能用一次调用读值：RegGetValueW(HKEY_CLASSES_ROOT, L"CLSID\\{…}\\…", …)
+// COM potrebbe leggere un valore con una sola chiamata: RegGetValueW(HKEY_CLASSES_ROOT, L"CLSID\\{...}\\...", ...)
 LSTATUS WINAPI RegGetValueW_Hook(HKEY hKey,
                                  LPCWSTR subKey,
                                  LPCWSTR value,
@@ -1121,8 +1154,8 @@ LSTATUS WINAPI RegGetValueW_Hook(HKEY hKey,
                                  dataSize);
 }
 
-// advapi32 的这些导出只是转发桩，真正的实现在 kernelbase.dll，
-// 因此必须 hook kernelbase 里的函数，hook advapi32 拦不到调用。
+// Queste esportazioni di advapi32 sono solo trampolini di inoltro, la vera implementazione è in kernelbase.dll,
+// quindi bisogna agganciare le funzioni in kernelbase: agganciare advapi32 non intercetta le chiamate.
 FARPROC KernelBaseFunction(const char* name) {
     HMODULE module = GetModuleHandleW(L"kernelbase.dll");
     FARPROC proc = module ? GetProcAddress(module, name) : nullptr;
@@ -1176,10 +1209,10 @@ std::wstring GetDriveIconLocation(PCWSTR root) {
     return buffer;
 }
 
-// ---- 注册表同步 -----------------------------------------------------------
+// ---- Sincronizzazione del registro -----------------------------------------
 
-// 返回 true 表示注册表有变化（新建或取值不同）——这种变化必须配一次
-// SHChangeNotify(SHCNE_ASSOCCHANGED)，否则桌面不会重新枚举、插拔不生效。
+// Restituisce true se il registro è cambiato (nuovo o valori diversi): un cambiamento del genere deve accompagnarsi a una
+// SHChangeNotify(SHCNE_ASSOCCHANGED), altrimenti il desktop non rielenca e collegare/scollegare non ha effetto.
 bool SyncNamespaceItem(const Device& device, bool mirrorClsidToHkcu) {
     if (!g_hive) {
         return false;
@@ -1206,10 +1239,10 @@ bool SyncNamespaceItem(const Device& device, bool mirrorClsidToHkcu) {
     HiveSetString(clsidKey, nullptr, device.name.c_str());
     HiveSetString(clsidKey, kValueDisplayName, device.name.c_str());
 
-    // 项仍由 shell 自带的委托文件夹实现：
+    // L'elemento resta realizzato dalla cartella delegata integrata della shell:
     //   InProcServer32 = shell32.dll
     //   Instance\CLSID = {0E5AAE11-A475-4c5b-AB00-C66DE400274E}
-    //   Instance\InitPropertyBag\{Attributes=0x11, TargetFolderPath=<卷根>}
+    //   Instance\InitPropertyBag\{Attributes=0x11, TargetFolderPath=<radice del volume>}
     HiveSetString(clsidKey + L"\\InProcServer32", nullptr,
                   L"%SystemRoot%\\system32\\shell32.dll");
     HiveSetString(clsidKey + L"\\InProcServer32", L"ThreadingModel",
@@ -1252,7 +1285,7 @@ void RemoveNamespaceItemByIndex(int index) {
     RegDeleteTreeW(g_hive, (std::wstring(kHiveNodesPrefix) + clsid).c_str());
 }
 
-// 清掉所有不再需要的命名空间项（拔掉的盘、切换样式后的残留、被强杀后的孤儿）。
+// Pulisce tutti gli elementi dello spazio dei nomi non più necessari (dischi scollegati, residui di cambio stile, orfani dopo una chiusura forzata).
 bool SweepNamespaceItems(const std::set<int>& presentIndexes) {
     if (!g_hive) {
         return false;
@@ -1310,15 +1343,15 @@ bool RemoveAllNamespaceItems() {
     return removed;
 }
 
-// 进程内第一次同步时强制刷新一次桌面命名空间（接管已有项、清掉遗留）。
+// Alla prima sincronizzazione nel processo forza un aggiornamento dello spazio dei nomi del desktop (subentra agli elementi esistenti e pulisce i residui).
 bool g_namespaceRefreshDone = false;
-// 通知限流：桌面刷新较重，最多每 1 秒一次（正常情况下只在增删时触发）。
+// Limitazione delle notifiche: aggiornare il desktop è pesante, al massimo una volta al secondo (normalmente solo a inserimento/rimozione).
 constexpr DWORD kNamespaceNotifyIntervalMs = 1000;
 
 DWORD g_lastNamespaceNotifyTick = 0;
-bool g_namespaceNotifyPending = false;  // 有变更待通知（节流窗口结束后补发）
+bool g_namespaceNotifyPending = false;  // c'è un cambiamento in attesa di notifica (da reinviare a fine finestra di limitazione)
 // ---------------------------------------------------------------------------
-// 主同步逻辑：让桌面图标和设备现状一致
+// Logica principale di sincronizzazione: allinea le icone del desktop allo stato dei dispositivi
 // ---------------------------------------------------------------------------
 
 void Reconcile() {
@@ -1333,7 +1366,7 @@ void Reconcile() {
     std::vector<Device> devices;
     AddDriveDevices(settings, devices);
 
-    // 诊断用：开启 Windhawk 的调试日志后，可据此确认轮询/事件是否在工作。
+    // Per diagnosi: attivando il log di debug di Windhawk si può confermare se controllo periodico/eventi stanno funzionando.
     Wh_Log(L"Reconcile: %zu drive(s)", devices.size());
 
     for (auto& device : devices) {
@@ -1343,7 +1376,7 @@ void Reconcile() {
         }
     }
 
-    // 每个盘符一个命名空间项；已拔出设备的项由 sweep 清掉。
+    // Un elemento dello spazio dei nomi per lettera di unità; gli elementi dei dispositivi scollegati li pulisce lo sweep.
     std::set<int> namespaceIndexes;
     bool namespaceChanged = false;
 
@@ -1360,13 +1393,13 @@ void Reconcile() {
     }
     namespaceChanged |= SweepNamespaceItems(namespaceIndexes);
 
-    // 关键：命名空间项是注册表驱动的，增删必须通知 shell 重新枚举，
-    // 否则插拔 U 盘后桌面不会新增/移除图标（只会在资源管理器启动时读一次）。
+    // Essenziale: gli elementi dello spazio dei nomi sono guidati dal registro, aggiunte e rimozioni devono avvisare la shell di rielencare,
+    // altrimenti collegare o scollegare una chiavetta USB non aggiunge/rimuove l'icona sul desktop (viene letto solo all'avvio di Explorer).
     //
-    // 通知要节流（ASSOCCHANGED 会让整个 shell 刷新），但被节流掉的那次不能丢失：
-    // 记一个待发标记，由主循环在节流窗口结束时补发。否则连续插入两个磁盘时，
-    // 第二次变更的通知被丢掉，而后续轮次发现注册表已是最新（changed == false），
-    // 桌面就永远不会刷新。
+    // Le notifiche vanno limitate (ASSOCCHANGED aggiorna tutta la shell), ma quella limitata non deve perdersi:
+    // si segna un flag di invio in attesa e il ciclo principale la reinvia a fine finestra di limitazione. Altrimenti, inserendo due dischi di fila,
+    // la notifica del secondo cambiamento si perde, e i giri successivi trovano il registro già aggiornato (changed == false),
+    // così il desktop non si aggiorna mai più.
     DWORD nowTick = GetTickCount();
     if (namespaceChanged || !g_namespaceRefreshDone) {
         g_namespaceNotifyPending = true;
@@ -1383,7 +1416,7 @@ void Reconcile() {
 }
 
 // ---------------------------------------------------------------------------
-// 消息循环
+// Ciclo dei messaggi
 // ---------------------------------------------------------------------------
 
 
@@ -1397,7 +1430,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT message, WPARAM wParam,
             return 0;
 
         case WM_DEVICECHANGE:
-            // 卷插入/拔出会以广播形式送达顶层窗口，是最直接的设备信号。
+            // Inserimento/rimozione di un volume arriva in broadcast alla finestra di primo livello: è il segnale dispositivo più diretto.
             if (wParam == DBT_DEVICEARRIVAL ||
                 wParam == DBT_DEVICEREMOVECOMPLETE) {
                 Wh_Log(L"WM_DEVICECHANGE: wParam=0x%zX", wParam);
@@ -1424,7 +1457,7 @@ ULONG RegisterShellChangeNotifications(HWND hwnd) {
     entry.pidl = desktopPidl;
     entry.fRecursive = TRUE;
 
-    // 这个 pidl 由我们保存，注销时再释放。
+    // Questo pidl lo conserviamo noi e lo liberiamo alla cancellazione della registrazione.
     ULONG registration = SHChangeNotifyRegister(
         hwnd, SHCNRF_ShellLevel, kShellEvents, kMsgShellChange, 1, &entry);
     if (!registration) {
@@ -1440,10 +1473,10 @@ ULONG RegisterShellChangeNotifications(HWND hwnd) {
 DWORD WINAPI WorkerThread(LPVOID) {
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-    // 注意：窗口类名必须每次加载都不一样。
-    // 若沿用固定类名，模组被 Windhawk 重载时 RegisterClassExW 会因“类已存在”失败，
-    // 窗口就会挂到上一个 DLL 实例的 WndProc 上——那个实例已被卸载（g_unloading=true），
-    // 它的 Reconcile() 直接返回，于是定时器/设备广播/shell 通知全部被吞掉。
+    // Attenzione: il nome della classe finestra deve essere diverso a ogni caricamento.
+    // Se si riusa un nome fisso, quando Windhawk ricarica la mod RegisterClassExW fallisce con "la classe esiste già" e la
+    // finestra finisce agganciata alla WndProc della vecchia istanza DLL, già scaricata (g_unloading=true):
+    // la sua Reconcile() restituisce subito, e timer, broadcast dispositivi e notifiche shell vengono tutti ingoiati.
     WCHAR className[64];
     swprintf(className, ARRAYSIZE(className),
              L"WindhawkDesktopExternalDrives_%llu", GetTickCount64());
@@ -1456,8 +1489,8 @@ DWORD WINAPI WorkerThread(LPVOID) {
         Wh_Log(L"RegisterClassExW failed: %u", GetLastError());
     }
 
-    // 注意：必须是顶层窗口才能收到卷插拔的 WM_DEVICECHANGE 广播
-    // （消息专用窗口收不到广播）。这里创建为隐藏、无激活的弹出窗口，不显示任何内容。
+    // Attenzione: deve essere una finestra di primo livello per ricevere il broadcast WM_DEVICECHANGE di inserimento/rimozione volume
+    // (le finestre solo-messaggi non ricevono broadcast). Qui si crea una finestra popup nascosta e senza attivazione, che non mostra nulla.
     HWND hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, className, L"", WS_POPUP, 0, 0,
         0, 0, nullptr, nullptr, windowClass.hInstance, nullptr);
@@ -1478,15 +1511,15 @@ DWORD WINAPI WorkerThread(LPVOID) {
 
     Reconcile();
 
-    // 主循环：用事件等待代替 WM_TIMER，轮询不依赖窗口消息；
-    // 设备变化 / shell 通知 / 设置变更都只是置位 g_reconcileEvent。
+    // Ciclo principale: attesa su eventi invece di WM_TIMER, il controllo periodico non dipende dai messaggi finestra;
+    // cambiamenti dispositivi / notifiche shell / cambiamenti impostazioni si limitano a impostare g_reconcileEvent.
     HANDLE waitHandles[2] = {g_stopEvent, g_reconcileEvent};
     for (;;) {
         int pollSeconds = GetSettings().pollSeconds;
         DWORD pollMs = pollSeconds > 0 ? (DWORD)pollSeconds * 1000 : INFINITE;
 
-        // 有通知待发时把等待时间限制在节流窗口的剩余时间内，保证补发一定发生
-        // （pollSeconds 为 0 时本来会无限等待）。
+        // Quando c'è una notifica in attesa, limita l'attesa al tempo restante della finestra di limitazione, garantendo il reinvio
+        // (con pollSeconds a 0 altrimenti si aspetterebbe all'infinito).
         if (g_namespaceNotifyPending) {
             DWORD elapsed = GetTickCount() - g_lastNamespaceNotifyTick;
             DWORD remaining = elapsed >= kNamespaceNotifyIntervalMs
@@ -1546,9 +1579,9 @@ DWORD WINAPI WorkerThread(LPVOID) {
     UnregisterClassW(className, windowClass.hInstance);
 
     if (g_unloading) {
-        // 卸载路径：所有清理与最后一条通知都在本线程内完成。Wh_ModUninit 只负责
-        // 等本线程结束——它返回后 Windhawk 会立即 FreeLibrary，之后不能再有模组
-        // 代码运行。
+        // Percorso di scaricamento: tutta la pulizia e l'ultima notifica si completano in questo thread. Wh_ModUninit si limita ad
+        // aspettare che questo thread finisca: appena restituisce, Windhawk chiama subito FreeLibrary e dopo non deve restare codice della mod
+        // in esecuzione.
         if (RemoveAllNamespaceItems()) {
             NotifyShell(SHCNE_ASSOCCHANGED);
         }
@@ -1563,7 +1596,7 @@ DWORD WINAPI WorkerThread(LPVOID) {
 }
 
 // ---------------------------------------------------------------------------
-// Windhawk 入口
+// Punti di ingresso Windhawk
 // ---------------------------------------------------------------------------
 
 void ReleaseModResources() {
@@ -1584,11 +1617,11 @@ void ReleaseModResources() {
 BOOL Wh_ModInit() {
     Wh_Log(L">");
 
-    // 只有拥有桌面窗口的进程才执行同步。explorer.exe 还会以其它形式启动：
-    // /factory、-Embedding、`explorer.exe <folder>`、`explorer.exe /select,<file>`
-    // 等短命进程。它们共享同一份注册表项，若在那里也执行清理+重建，会把桌面进程
-    // 里的项删掉；进程提前退出时这些项就一直缺失。桌面窗口属于哪个进程，就只在
-    // 哪个进程里工作。
+    // Sincronizza solo il processo che possiede la finestra del desktop. explorer.exe può avviarsi anche in altre forme:
+    // /factory, -Embedding, `explorer.exe <folder>`, `explorer.exe /select,<file>`
+    // e altri processi brevi. Condividono gli stessi elementi del registro: se anche lì si facesse pulizia e ricostruzione, si cancellerebbero gli elementi del processo desktop;
+    // e se quel processo esce presto, quegli elementi restano mancanti. Lavora solo il processo a cui appartiene la finestra del desktop,
+    // qualunque esso sia.
     DWORD shellPid = 0;
     if (HWND shellWindow = GetShellWindow()) {
         GetWindowThreadProcessId(shellWindow, &shellPid);
@@ -1598,7 +1631,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    // 模块可能在同一个进程里被重新启用，这里必须复位。
+    // Il modulo potrebbe essere riattivato nello stesso processo: qui bisogna azzerare lo stato.
     g_unloading = false;
     g_namespaceRefreshDone = false;
 
@@ -1617,8 +1650,8 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
-    // 私有 hive：桌面项定义存在于模组存储目录；本修复版另外把 CLSID 定义
-    // 镜像到真实 HKCU（见 Ram fork 与 README），以便其他 Explorer 进程激活。
+    // Hive privato: le definizioni degli elementi del desktop stanno nell'archiviazione della mod; questa versione corretta copia inoltre la definizione CLSID
+    // nel vero HKCU (vedi Ram fork e README), così gli altri processi Explorer possono attivarla.
     if (!OpenHive()) {
         Wh_Log(L"Private hive is not available");
         ReleaseModResources();
@@ -1636,8 +1669,8 @@ BOOL Wh_ModInit() {
 void Wh_ModAfterInit() {
     Wh_Log(L">");
 
-    // hook 只有在 Wh_ModInit 返回后才真正生效，而工作线程的第一次同步会立刻
-    // 发 SHCNE_ASSOCCHANGED。在这里启动线程，保证桌面重新枚举时 hook 已就位。
+    // Gli hook diventano davvero attivi solo dopo che Wh_ModInit restituisce, e la prima sincronizzazione del thread di lavoro invia subito
+    // SHCNE_ASSOCCHANGED. Avviare il thread qui garantisce che, quando il desktop rielenca, gli hook siano già al loro posto.
     // Clean stale leftovers from a previous run that ended without
     // Wh_ModUninit (sign-out, shutdown, Explorer restart, crash): mirrored
     // HKCU CLSID keys for all drive letters, hive items, and the shell's
@@ -1657,7 +1690,7 @@ void Wh_ModSettingsChanged() {
 
     LoadSettings();
 
-    // 同时用线程消息和事件通知，任一通道可用即可。
+    // Avvisa sia con messaggio al thread sia con evento: basta che uno dei due canali funzioni.
     if (g_threadId) {
         PostThreadMessageW(g_threadId, kMsgSettingsChanged, 0, 0);
     }
@@ -1673,14 +1706,14 @@ void Wh_ModUninit() {
         SetEvent(g_stopEvent);
     }
     if (g_thread) {
-        // 不限时等待。Wh_ModUninit 运行在 Windhawk 引擎线程上，不是桌面线程，
-        // 因此这里等待不会死锁；而返回后 DLL 会立即被卸载，不能留下仍在执行的
-        // 模组代码（清理与最后一条通知都由工作线程自己完成）。
+        // Attesa senza limite di tempo. Wh_ModUninit gira sul thread motore di Windhawk, non sul thread del desktop,
+        // quindi aspettare qui non crea deadlock; ma dopo la restituzione la DLL viene scaricata subito, e non deve restare codice della mod in esecuzione
+        // (pulizia e ultima notifica le completa il thread di lavoro stesso).
         WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     } else {
-        // 工作线程从未启动，没有并发，直接在这里清理。
+        // Il thread di lavoro non è mai partito, nessuna concorrenza: pulisci direttamente qui.
         if (RemoveAllNamespaceItems()) {
             NotifyShell(SHCNE_ASSOCCHANGED);
         }
@@ -1695,10 +1728,10 @@ void Wh_ModUninit() {
         g_reconcileEvent = nullptr;
     }
 
-    // shell 会把这些 CLSID 的书签写回真实 HKCU，卸载时要一并清掉。
+    // La shell riscrive nel vero HKCU i segnalibri di questi CLSID: allo scaricamento vanno puliti insieme.
     RemoveCachedShellExtensions();
 
-    // 关闭 hive 句柄（文件留在模组存储目录，下次启用时复用）。
+    // Chiudi l'handle dell'hive (il file resta nell'archiviazione della mod e si riusa alla prossima attivazione).
     if (g_hive) {
         RegCloseKey(g_hive);
         g_hive = nullptr;
