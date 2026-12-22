@@ -2,7 +2,7 @@
 // @id              outlook-refined
 // @name            Outlook Refined
 // @description     Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
-// @version         0.12.0
+// @version         0.12.1
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
@@ -4661,7 +4661,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       `[data-olkt-skins-open]>:not(.olkt-skinbar){visibility:hidden}`,
       `[data-olkt-skins-open]{position:relative}`,
       `.olkt-skinbar{position:absolute;inset:0;z-index:2;display:flex;align-items:stretch;gap:0;padding:4px 8px 2px;background:transparent;overflow-x:auto;overflow-y:hidden}`,
-      `.olkt-skingroup{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0 10px;border-right:1px solid var(--colorNeutralStroke2,#3a3a3a)}`,
+      // When the window is too narrow for every chip the strip scrolls. Its scrollbar is drawn
+      // like the folder tree's (Outlook's own look): thin, no arrows, a rounded thumb in the
+      // theme's stroke color, shown while the pointer is over the strip. Without these rules
+      // WebView2 draws its default light scrollbar, whatever the theme.
+      `.olkt-skinbar::-webkit-scrollbar{height:8px}`,
+      `.olkt-skinbar::-webkit-scrollbar-button{display:none;width:0}`,
+      `.olkt-skinbar::-webkit-scrollbar-track{background:transparent}`,
+      `.olkt-skinbar::-webkit-scrollbar-thumb{background-color:transparent;border:2px solid transparent;border-radius:4px;background-clip:padding-box}`,
+      `.olkt-skinbar:hover::-webkit-scrollbar-thumb{background-color:var(--colorNeutralStroke1,#666)}`,
+      `.olkt-skinbar::-webkit-scrollbar-thumb:hover{background-color:var(--colorNeutralStroke1Hover,#888)}`,
+      `.olkt-skingroup{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0 6px;border-right:1px solid var(--colorNeutralStroke2,#3a3a3a)}`,
       `.olkt-skingroup:last-child{border-right:0}`,
       `.olkt-skinrow{display:flex;gap:5px;align-items:center;flex:1}`,
       `.olkt-skinlabel{font-size:var(--fontSizeBase100,10px);color:var(--colorNeutralForeground3,#adadad);padding-bottom:1px}`,
