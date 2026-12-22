@@ -1458,6 +1458,9 @@ static std::wstring MenuText(LauncherMenu& launcher, std::wstring const& name,
             else
                 high = middle - 1;
         }
+        // Never inside a character.
+        if (low && IS_HIGH_SURROGATE(name[low - 1]))
+            --low;
         text = name.substr(0, low) + L"...";
     }
     std::wstring escaped;
