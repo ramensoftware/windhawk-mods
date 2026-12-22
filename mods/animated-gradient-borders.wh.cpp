@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.0
+// @version         2.1
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -55,6 +55,21 @@
   $description:de-DE: Positive Werte verschieben den Rahmen nach innen, negative Werte nach außen.
   $description:it-IT: I valori positivi spostano il bordo verso l'interno, quelli negativi verso l'esterno.
   $description:es-ES: Los valores positivos desplazan el borde hacia dentro; los negativos, hacia fuera.
+- keepInsideScreen: true
+  $name: Keep Border Inside the Screen
+  $name:pt-PT: Manter o contorno dentro do ecrã
+  $name:pt-BR: Manter a borda dentro da tela
+  $name:fr-FR: Garder la bordure à l'intérieur de l'écran
+  $name:de-DE: Rahmen innerhalb des Bildschirms halten
+  $name:it-IT: Mantieni il bordo dentro lo schermo
+  $name:es-ES: Mantener el borde dentro de la pantalla
+  $description: When a window touches the edge of the screen, the border is drawn inward instead of being cut off by the edge. Edges shared with another monitor are not affected.
+  $description:pt-PT: Quando uma janela toca no limite do ecrã, o contorno é desenhado para dentro em vez de ficar cortado pelo limite. Os limites partilhados com outro monitor não são afetados.
+  $description:pt-BR: Quando uma janela encosta na borda da tela, a borda é desenhada para dentro em vez de ficar cortada pelo limite. Os limites compartilhados com outro monitor não são afetados.
+  $description:fr-FR: Lorsqu'une fenêtre touche le bord de l'écran, la bordure est dessinée vers l'intérieur au lieu d'être coupée par le bord. Les bords partagés avec un autre écran ne sont pas concernés.
+  $description:de-DE: Berührt ein Fenster den Bildschirmrand, wird der Rahmen nach innen gezeichnet, statt abgeschnitten zu werden. Ränder zu einem weiteren Monitor sind nicht betroffen.
+  $description:it-IT: Quando una finestra tocca il bordo dello schermo, il bordo viene disegnato verso l'interno invece di essere tagliato. I lati condivisi con un altro monitor non sono interessati.
+  $description:es-ES: Cuando una ventana toca el borde de la pantalla, el borde se dibuja hacia dentro en lugar de quedar cortado. Los bordes compartidos con otro monitor no se ven afectados.
 - borderRadius: 8
   $name: Corner Radius (px)
   $name:pt-PT: Raio dos cantos (px)
@@ -70,6 +85,56 @@
   $description:de-DE: Legt die Rundung der Rahmenecken fest.
   $description:it-IT: Definisce l'arrotondamento degli angoli del bordo.
   $description:es-ES: Define el redondeo de las esquinas del borde.
+- windowCorners: unchanged
+  $name: Window Corners (Windows 11)
+  $name:pt-PT: Cantos das janelas (Windows 11)
+  $name:pt-BR: Cantos das janelas (Windows 11)
+  $name:fr-FR: Coins des fenêtres (Windows 11)
+  $name:de-DE: Fensterecken (Windows 11)
+  $name:it-IT: Angoli delle finestre (Windows 11)
+  $name:es-ES: Esquinas de las ventanas (Windows 11)
+  $description: Also sets the corner style of the windows themselves, so no other mod is needed to round them. The border then follows the same corners. The windows are restored when the mod is turned off. Needs Windows 11.
+  $description:pt-PT: Define também o estilo dos cantos das próprias janelas, por isso não precisas de outro mod para os arredondar. O contorno acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
+  $description:pt-BR: Define também o estilo dos cantos das próprias janelas, então não precisa de outro mod para arredondá-los. A borda acompanha esses cantos. As janelas são restauradas quando o mod é desligado. Requer o Windows 11.
+  $description:fr-FR: Définit aussi le style des coins des fenêtres elles-mêmes, sans autre mod pour les arrondir. La bordure suit ces coins. Les fenêtres sont rétablies lorsque le mod est désactivé. Nécessite Windows 11.
+  $description:de-DE: Legt auch den Eckenstil der Fenster selbst fest, sodass kein weiterer Mod zum Abrunden nötig ist. Der Rahmen folgt diesen Ecken. Beim Deaktivieren des Mods werden die Fenster zurückgesetzt. Erfordert Windows 11.
+  $description:it-IT: Imposta anche lo stile degli angoli delle finestre stesse, senza bisogno di un altro mod per arrotondarli. Il bordo segue questi angoli. Le finestre vengono ripristinate quando il mod è disattivato. Richiede Windows 11.
+  $description:es-ES: Define también el estilo de las esquinas de las propias ventanas, sin necesidad de otro mod para redondearlas. El borde sigue esas esquinas. Las ventanas se restauran al desactivar el mod. Requiere Windows 11.
+  $options:
+  - unchanged: Leave as is
+  - round: Rounded
+  - small: Slightly rounded
+  - square: Square
+  $options:pt-PT:
+  - unchanged: Deixar como está
+  - round: Arredondados
+  - small: Pouco arredondados
+  - square: Retos
+  $options:pt-BR:
+  - unchanged: Deixar como está
+  - round: Arredondados
+  - small: Pouco arredondados
+  - square: Retos
+  $options:fr-FR:
+  - unchanged: Laisser tel quel
+  - round: Arrondis
+  - small: Légèrement arrondis
+  - square: Carrés
+  $options:de-DE:
+  - unchanged: Unverändert lassen
+  - round: Abgerundet
+  - small: Leicht abgerundet
+  - square: Eckig
+  $options:it-IT:
+  - unchanged: Lascia invariato
+  - round: Arrotondati
+  - small: Leggermente arrotondati
+  - square: Quadrati
+  $options:es-ES:
+  - unchanged: Dejar como está
+  - round: Redondeadas
+  - small: Poco redondeadas
+  - square: Cuadradas
 - strokeAlignment: inside
   $name: Stroke Alignment
   $name:pt-PT: Alinhamento do contorno
@@ -553,6 +618,21 @@
   $description:de-DE: Lässt den Farbverlauf in die entgegengesetzte Richtung rotieren.
   $description:it-IT: Fa ruotare la sfumatura nella direzione opposta.
   $description:es-ES: Hace que el degradado gire en sentido contrario.
+- animateActive: true
+  $name: Animate Active Window
+  $name:pt-PT: Animar a janela ativa
+  $name:pt-BR: Animar a janela ativa
+  $name:fr-FR: Animer la fenêtre active
+  $name:de-DE: Aktives Fenster animieren
+  $name:it-IT: Anima la finestra attiva
+  $name:es-ES: Animar la ventana activa
+  $description: Turn off to keep the gradient of the active window still. A calmer look for working, and it uses less GPU.
+  $description:pt-PT: Desliga para manter o degradé da janela ativa parado. Um aspeto mais calmo para trabalhar, e gasta menos GPU.
+  $description:pt-BR: Desligue para manter o gradiente da janela ativa parado. Um visual mais calmo para trabalhar, e usa menos GPU.
+  $description:fr-FR: Désactivez pour garder le dégradé de la fenêtre active immobile. Un rendu plus calme pour travailler, et moins de GPU.
+  $description:de-DE: Ausschalten, damit der Farbverlauf des aktiven Fensters stillsteht. Ruhiger beim Arbeiten und schont die GPU.
+  $description:it-IT: Disattiva per tenere ferma la sfumatura della finestra attiva. Aspetto più calmo per lavorare e usa meno GPU.
+  $description:es-ES: Desactívalo para mantener quieto el degradado de la ventana activa. Un aspecto más tranquilo para trabajar y usa menos GPU.
 - animateInactive: true
   $name: Animate Inactive Windows
   $name:pt-PT: Animar janelas inativas
@@ -634,6 +714,10 @@ The mod runs in its own dedicated process, so it never loads into Explorer.
 Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
 glow, border opacity, a fade-in effect, reversible animation, and a per-program
 exclusion list.
+New in 2.1: borders stay inside the screen when a window touches its edge, the
+mod can round (or square) the corners of the windows themselves on Windows 11,
+the active border can be kept still for a calmer look, and the auto-hide taskbar
+now also appears under almost-maximized windows.
 
 ## Português
 
@@ -753,6 +837,10 @@ invertible y lista de programas excluidos.
 #include <optional>
 #include <unordered_map>
 
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+
 #ifndef EVENT_OBJECT_CLOAKED
 #define EVENT_OBJECT_CLOAKED 0x8017
 #endif
@@ -786,7 +874,10 @@ struct {
     int activeOpacity;
     int inactiveOpacity;
     bool animationReverse;
+    bool animateActive;
     bool animateInactive;
+    bool keepInsideScreen;
+    int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square
     bool fadeIn;
     bool skipFullscreen;
     std::vector<std::wstring> excludedProcesses;
@@ -823,12 +914,19 @@ struct RenderKey {
     int opacity = 0;
     int pulse = 0;
     int dpi = 0;
+    int insetLeft = 0;
+    int insetTop = 0;
+    int insetRight = 0;
+    int insetBottom = 0;
+    bool square = false;
     uint32_t generation = 0;
 
     bool operator==(const RenderKey& other) const {
         return width == other.width && height == other.height && angle == other.angle &&
                active == other.active && opacity == other.opacity && pulse == other.pulse &&
-               dpi == other.dpi && generation == other.generation;
+               dpi == other.dpi && insetLeft == other.insetLeft && insetTop == other.insetTop &&
+               insetRight == other.insetRight && insetBottom == other.insetBottom &&
+               square == other.square && generation == other.generation;
     }
 };
 
@@ -840,6 +938,17 @@ struct OverlayWindow {
     bool hasBounds = false;
     ULONGLONG fadeStart = 0;
     float dpiScale = 1.0f;
+    // How far the border is moved inward on each side so that it stays on the
+    // screen, and whether the window currently has square corners (maximized).
+    int insetLeft = 0;
+    int insetTop = 0;
+    int insetRight = 0;
+    int insetBottom = 0;
+    bool squareCorners = false;
+    // Window corner style applied through DWM, and the settings generation it
+    // was applied for.
+    bool cornersApplied = false;
+    uint32_t cornersGeneration = 0;
     RenderKey lastKey;
     bool hasLastKey = false;
     ComPtr<IDXGISwapChain1> swapChain;
@@ -1104,6 +1213,21 @@ bool IsOverlayWindow(HWND hwnd) { return hwnd && GetPropW(hwnd, g_overlayPropert
 float GetStrokeExteriorMargin();
 int GetOverlayMargin();
 
+// Corner radius (before DPI scaling) of the border: it follows the window
+// corner style when the mod sets it, and is square on maximized windows.
+float GetEffectiveRadius(bool squareWindow) {
+    if (squareWindow) return 0.0f;
+    switch (g_settings.windowCorners) {
+        case 1:
+            return 8.0f;
+        case 2:
+            return 4.0f;
+        case 3:
+            return 0.0f;
+    }
+    return (float)g_settings.borderRadius;
+}
+
 float GetStrokeExteriorMargin() {
     float width = (float)std::max(0, g_settings.borderWidth) * g_dpiScale;
     if (g_settings.lineStyle == L"offset" || g_settings.strokeAlignment == L"inside") {
@@ -1230,7 +1354,35 @@ HRESULT CreateOverlayWindow(HWND targetWnd, OverlayWindow& overlay) {
     return hr;
 }
 
+// Puts a window's corner style back to the system default.
+void RestoreWindowCorners(OverlayWindow& overlay) {
+    if (overlay.cornersApplied && overlay.targetWnd && IsWindow(overlay.targetWnd)) {
+        int preference = 0;  // DWMWCP_DEFAULT
+        DwmSetWindowAttribute(overlay.targetWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference,
+                              sizeof(preference));
+    }
+    overlay.cornersApplied = false;
+}
+
+// Applies the "Window Corners" setting to the target window (Windows 11 only;
+// on older systems the call simply fails).
+void ApplyWindowCorners(OverlayWindow& overlay) {
+    if (overlay.cornersGeneration == g_settingsGeneration) return;
+    overlay.cornersGeneration = g_settingsGeneration;
+    if (g_settings.windowCorners == 0) {
+        RestoreWindowCorners(overlay);
+        return;
+    }
+    // DWMWCP_ROUND = 2, DWMWCP_DONOTROUND = 1, DWMWCP_ROUNDSMALL = 3
+    int preference = g_settings.windowCorners == 1 ? 2 : g_settings.windowCorners == 2 ? 3 : 1;
+    if (SUCCEEDED(DwmSetWindowAttribute(overlay.targetWnd, DWMWA_WINDOW_CORNER_PREFERENCE,
+                                        &preference, sizeof(preference)))) {
+        overlay.cornersApplied = true;
+    }
+}
+
 void DestroyOverlayWindow(OverlayWindow& overlay) {
+    RestoreWindowCorners(overlay);
     if (overlay.overlayWnd) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
         RemovePropW(overlay.overlayWnd, g_overlayProperty);
@@ -1244,13 +1396,14 @@ void DestroyOverlayWindow(OverlayWindow& overlay) {
     }
 }
 
-// When the taskbar is set to auto-hide and the target is a fullscreen window,
-// the overlay (which extends past the monitor edges) must not cover the
-// taskbar's reveal zone, otherwise Windows never shows the taskbar.
+// When the taskbar is set to auto-hide, an overlay that covers the taskbar's
+// reveal zone (a fullscreen, maximized or almost maximized window, whose overlay
+// extends past the monitor edges) must step aside while the cursor is in that
+// zone, otherwise Windows never shows the taskbar.
 //
 // The state is cached so that it costs nothing per overlay: the auto-hide flag
 // is queried at most once per second, and the taskbar zones and the cursor
-// position at most once per frame, and only while a fullscreen window exists.
+// position at most once per frame.
 struct TaskbarZone {
     HMONITOR monitor;
     RECT rect;
@@ -1288,15 +1441,14 @@ void RefreshTaskbarZones() {
     }
 }
 
-bool ShouldYieldToAutoHideTaskbar(HWND targetWnd) {
+bool ShouldYieldToAutoHideTaskbar(const RECT& overlayRect) {
     RefreshTaskbarAutoHide();
     if (!g_taskbarAutoHide) return false;
-    if (!IsFullscreenWindow(targetWnd)) return false;
 
     RefreshTaskbarZones();
-    HMONITOR targetMonitor = MonitorFromWindow(targetWnd, MONITOR_DEFAULTTONEAREST);
+    if (!PtInRect(&overlayRect, g_taskbarCursor)) return false;
     for (const auto& zone : g_taskbarZones) {
-        if (zone.monitor == targetMonitor && PtInRect(&zone.rect, g_taskbarCursor)) {
+        if (PtInRect(&zone.rect, g_taskbarCursor)) {
             return true;
         }
     }
@@ -1333,14 +1485,6 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
         return;
     }
 
-    if (ShouldYieldToAutoHideTaskbar(targetWnd)) {
-        ShowWindow(overlay.overlayWnd, SW_HIDE);
-        overlay.hasBounds = false;
-        overlay.fadeStart = 0;
-        overlay.hasLastKey = false;
-        return;
-    }
-
     RECT rect;
     if (FAILED(
             DwmGetWindowAttribute(targetWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &rect, sizeof(rect)))) {
@@ -1349,6 +1493,53 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
 
     int glowMargin = GetOverlayMargin();
     int offset = (int)lroundf(g_settings.borderOffset * g_dpiScale);
+
+    // Keep the border on the screen: where the stroke would stick out past the
+    // edge of the monitor, draw it inward instead. Only for windows that really
+    // sit at the edge, and never towards a neighbouring monitor.
+    MONITORINFO monitorInfo{sizeof(monitorInfo)};
+    HMONITOR monitor = MonitorFromWindow(targetWnd, MONITOR_DEFAULTTONEAREST);
+    const bool haveMonitor = monitor && GetMonitorInfoW(monitor, &monitorInfo);
+    int inset[4] = {0, 0, 0, 0};  // left, top, right, bottom
+    if (g_settings.keepInsideScreen && haveMonitor) {
+        const RECT& mon = monitorInfo.rcMonitor;
+        const int reach = offset + (int)ceilf(GetStrokeExteriorMargin());
+        constexpr int tolerance = 2;
+        auto hasNeighbour = [&](LONG px, LONG py) {
+            POINT pt = {px, py};
+            return MonitorFromPoint(pt, MONITOR_DEFAULTTONULL) != nullptr;
+        };
+        const LONG midX = std::max(mon.left, std::min(mon.right - 1, (rect.left + rect.right) / 2));
+        const LONG midY = std::max(mon.top, std::min(mon.bottom - 1, (rect.top + rect.bottom) / 2));
+        if (rect.left >= mon.left - tolerance && rect.left - reach < mon.left &&
+            !hasNeighbour(mon.left - 1, midY)) {
+            inset[0] = mon.left - (rect.left - reach);
+        }
+        if (rect.top >= mon.top - tolerance && rect.top - reach < mon.top &&
+            !hasNeighbour(midX, mon.top - 1)) {
+            inset[1] = mon.top - (rect.top - reach);
+        }
+        if (rect.right <= mon.right + tolerance && rect.right + reach > mon.right &&
+            !hasNeighbour(mon.right, midY)) {
+            inset[2] = (rect.right + reach) - mon.right;
+        }
+        if (rect.bottom <= mon.bottom + tolerance && rect.bottom + reach > mon.bottom &&
+            !hasNeighbour(midX, mon.bottom)) {
+            inset[3] = (rect.bottom + reach) - mon.bottom;
+        }
+    }
+    overlay.insetLeft = inset[0];
+    overlay.insetTop = inset[1];
+    overlay.insetRight = inset[2];
+    overlay.insetBottom = inset[3];
+
+    // Maximized and fullscreen windows have square corners.
+    overlay.squareCorners =
+        IsZoomed(targetWnd) || (haveMonitor && rect.left <= monitorInfo.rcMonitor.left + 2 &&
+                                rect.top <= monitorInfo.rcMonitor.top + 2 &&
+                                rect.right >= monitorInfo.rcMonitor.right - 2 &&
+                                rect.bottom >= monitorInfo.rcMonitor.bottom - 2);
+
     int x = rect.left - offset - glowMargin;
     int y = rect.top - offset - glowMargin;
     int w = (rect.right - rect.left) + (offset * 2) + (glowMargin * 2);
@@ -1360,6 +1551,19 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
         overlay.hasLastKey = false;
         return;
     }
+
+    {
+        RECT overlayRect = {x, y, x + w, y + h};
+        if (ShouldYieldToAutoHideTaskbar(overlayRect)) {
+            ShowWindow(overlay.overlayWnd, SW_HIDE);
+            overlay.hasBounds = false;
+            overlay.fadeStart = 0;
+            overlay.hasLastKey = false;
+            return;
+        }
+    }
+
+    ApplyWindowCorners(overlay);
 
     HWND insertAfter = GetWindow(targetWnd, GW_HWNDPREV);
     while (IsOverlayWindow(insertAfter)) {
@@ -1726,6 +1930,11 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     key.opacity = (int)lroundf(opacity * 255.0f);
     key.pulse = (int)lroundf(pulseFactor * 255.0f);
     key.dpi = (int)lroundf(g_dpiScale * 100.0f);
+    key.insetLeft = overlay.insetLeft;
+    key.insetTop = overlay.insetTop;
+    key.insetRight = overlay.insetRight;
+    key.insetBottom = overlay.insetBottom;
+    key.square = overlay.squareCorners;
     key.generation = g_settingsGeneration;
     if (overlay.hasLastKey && overlay.lastKey == key) return false;
     overlay.hasLastKey = false;
@@ -1766,9 +1975,12 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     brush->SetOpacity(opacity);
 
     float glowMargin = (float)GetOverlayMargin();
-    D2D1_ROUNDED_RECT roundedRect = D2D1::RoundedRect(
-        D2D1::RectF(glowMargin, glowMargin, (float)width - glowMargin, (float)height - glowMargin),
-        g_settings.borderRadius * g_dpiScale, g_settings.borderRadius * g_dpiScale);
+    const float radius = GetEffectiveRadius(overlay.squareCorners) * g_dpiScale;
+    D2D1_ROUNDED_RECT roundedRect =
+        D2D1::RoundedRect(D2D1::RectF(glowMargin + overlay.insetLeft, glowMargin + overlay.insetTop,
+                                      (float)width - glowMargin - overlay.insetRight,
+                                      (float)height - glowMargin - overlay.insetBottom),
+                          radius, radius);
 
     g_d2dContext->BeginDraw();
     g_d2dContext->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -1900,7 +2112,8 @@ void RenderAllOverlays() {
         if (!g_running) return;
         UpdateOverlayPosition(overlay);
         bool isActive = overlay.targetWnd == foregroundWnd;
-        float angle = (isActive || g_settings.animateInactive) ? g_currentAngle : 45.0f;
+        const bool animated = isActive ? g_settings.animateActive : g_settings.animateInactive;
+        float angle = animated ? g_currentAngle : 45.0f;
         if (RenderFrame(overlay, angle, isActive)) presented = true;
     }
     // Nothing changed since the last frame: skip the composition commit too.
@@ -2159,7 +2372,16 @@ void LoadSettings() {
     g_settings.activeOpacity = Wh_GetIntSetting(L"activeOpacity");
     g_settings.inactiveOpacity = Wh_GetIntSetting(L"inactiveOpacity");
     g_settings.animationReverse = Wh_GetIntSetting(L"animationReverse") != 0;
+    g_settings.animateActive = Wh_GetIntSetting(L"animateActive") != 0;
     g_settings.animateInactive = Wh_GetIntSetting(L"animateInactive") != 0;
+    g_settings.keepInsideScreen = Wh_GetIntSetting(L"keepInsideScreen") != 0;
+    {
+        std::wstring corners = GetStringSetting(L"windowCorners");
+        g_settings.windowCorners = corners == L"round"    ? 1
+                                   : corners == L"small"  ? 2
+                                   : corners == L"square" ? 3
+                                                          : 0;
+    }
     g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
     g_settings.skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
     g_settings.excludedProcesses.clear();
