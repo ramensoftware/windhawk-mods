@@ -3023,6 +3023,8 @@ static DWORD WINAPI WorkerThread(void*) {
         else if (parentIndex == MAXDWORD)
             timeout = kDirectoryPollMs;
         DWORD result = WaitForMultipleObjects(count, events, FALSE, timeout);
+        if (result == WAIT_FAILED)
+            break;
         DWORD index = result - WAIT_OBJECT_0;
         bool reload = false;
         if (result == WAIT_TIMEOUT) {
