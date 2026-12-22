@@ -12,7 +12,6 @@
 // @include         *
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
-// @include         windhawk-mod-uiaccess.exe
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -ldwmapi -luser32 -ladvapi32 -lshell32 -lgdi32 -ldwrite -lcomctl32 -loleacc
 // @license         GPL-3.0
 // ==/WindhawkMod==
@@ -85,6 +84,8 @@ Whenever something isn't supported, you simply get the classic dialog.
   Mouse, Keyboard, Date and Time and Internet Options. The pages sit in a
   navigation pane as compact cards, and their pictures (the clock, the mouse
   pointers, the sound level meters) are drawn in WinUI.
+- The pages' own right-click menus, such as the one Sound disables a device
+  with, open as WinUI menus.
 - Change Icon, Advanced Sharing, the Security page's permissions and a
   signature's details open inside the page instead of another window.
 - A shortcut's Advanced properties (Run as administrator), Advanced
@@ -124,22 +125,24 @@ Whenever something isn't supported, you simply get the classic dialog.
 
 ## Windhawk 1.7.3 and 2.0
 The dialogs run in a process of their own, which depends on the version:
-- **Windhawk 2.0** runs it as `windhawk-mod-uiaccess.exe`, with UI Access,
-  so dialogs from apps running as administrator (like Task Manager's "Run
-  new task") stay attached to the app and in front of it. If that one can't
-  start, it uses `windhawk-mod.exe`, which works like 1.7.3.
+- **Windhawk 2.0** runs it as `windhawk-mod.exe`.
 - **Windhawk 1.7.3** has no such process: the mod starts its own copy of
   Windows' `shellhost.exe`, or Windhawk's 32-bit tool process if ShellHost
   can't start (that one needs the x86 Windows App SDK runtime).
 
-An app running as administrator only talks to a dialog process running as
-administrator too. When there's none (on 1.7.3, or when 2.0 falls back to
-`windhawk-mod.exe`), the app starts its own copy of `shellhost.exe`, which
-runs as administrator like the app, without a UAC prompt, and serves the
-administrator apps of your session.
+It runs without administrator rights, like most apps. An app running as
+administrator only talks to a dialog process that does too: the first one
+that needs a dialog starts a separate copy of `shellhost.exe`, which runs as
+administrator like the app, without a UAC prompt, and serves all the
+administrator apps of your session until the mod is turned off. That way
+their dialogs (like Task Manager's "Run new task") stay attached to the app
+and in front of it.
 
-Otherwise the dialogs look and work the same. If neither process can run,
-you get the classic dialogs.
+A minute after the last dialog closes, the process gives back the memory it
+isn't using.
+
+Otherwise the dialogs look and work the same. If the process an app needs
+can't run, that app shows the classic dialogs.
 
 ## When you'll still see the classic dialog
 - The app customizes the color or font dialog with its own template, or asks
@@ -392,8 +395,8 @@ namespace muw = winrt::Microsoft::UI::Windowing;
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
-// This mod's own changes to a window's styles, opacity and cloak, which its
-// guards against other code let through. The return address alone can't tell:
+// This mod's own changes to a window's styles, opacity, cloak and place, which
+// its guards against other code let through. A return address can't tell:
 // another module's hook installed later sits between this mod and its hook.
 thread_local int t_ownWindowChange = 0;
 
@@ -455,7 +458,7 @@ void LoadSettings() {
 #endif
 
 constexpr uint32_t kProtocolMagic = 0x4D44524D;
-constexpr uint32_t kProtocolVersion = 26;
+constexpr uint32_t kProtocolVersion = 27;
 constexpr uint32_t kKindChooseColor = 1;
 constexpr uint32_t kKindChooseFont = 2;
 constexpr uint32_t kResultCancel = 0;
@@ -744,6 +747,7 @@ enum SessionMessageType : uint32_t {
     kSessionFormState = 25,   // payload: a FormState
     kSessionFindState = 26,   // payload: a FindState
     kSessionStatus = 20,      // payload: a progress window's state (see kKindProgress)
+    kSessionMenu = 27,        // a: the menu's serial; payload: its NativeMenuItems
     // From the dialog process.
     kSessionShown = 100,      // a: the dialog's window
     kSessionButtonClicked,    // a: id
@@ -760,6 +764,7 @@ enum SessionMessageType : uint32_t {
     kSessionClassic = 113,    // the user asked for the classic dialog instead
     kSessionFindAction = 114, // a: FindAction; b: an option's control ID; c: revision; payload: int32 value, UTF-16 text
     kSessionStatusAction = 107, // a: the operation's index, -1 for the window; b: StatusAction
+    kSessionMenuChosen = 115,  // a: the menu's serial; b: the command, 0 for none
 };
 
 // A file operation's progress window (copy, move, delete): shell32's own
@@ -1271,6 +1276,87 @@ struct PropertyListItem {
     std::vector<std::wstring> cells;
     bool operator==(PropertyListItem const&) const = default;
 };
+// A native page's popup menu, shown by the dialog in its place. A submenu is
+// followed by its items, one level deeper.
+constexpr uint32_t kMenuEnabled = 0x1, kMenuChecked = 0x2, kMenuRadio = 0x4, kMenuDefault = 0x8;
+constexpr uint32_t kMenuSeparator = 0x10, kMenuSubmenu = 0x20;
+constexpr size_t kMaxMenuItems = 256;
+constexpr uint32_t kMaxMenuDepth = 4, kMaxMenuIconSize = 64;
+// kSessionPropertyAction's text for a right click, whose value is the list's
+// item (0 for none).
+constexpr WCHAR kPropertyMenuAction[] = L"menu";
+struct NativeMenuItem {
+    uint32_t id = 0, depth = 0, flags = 0;
+    std::wstring text, shortcut;
+    uint32_t iconWidth = 0, iconHeight = 0;
+    std::vector<uint32_t> icon;  // premultiplied
+};
+std::vector<BYTE> PackNativeMenu(std::vector<NativeMenuItem> const& items) {
+    std::vector<BYTE> out;
+    auto bytes = [&](void const* data, size_t size) {
+        auto p = static_cast<BYTE const*>(data);
+        out.insert(out.end(), p, p + size);
+    };
+    auto number = [&](uint32_t n) { bytes(&n, sizeof(n)); };
+    auto text = [&](std::wstring const& s) {
+        number(static_cast<uint32_t>(s.size()));
+        bytes(s.data(), s.size() * sizeof(WCHAR));
+    };
+    number(static_cast<uint32_t>(items.size()));
+    for (auto const& item : items) {
+        number(item.id);
+        number(item.depth);
+        number(item.flags);
+        text(item.text);
+        text(item.shortcut);
+        number(item.iconWidth);
+        number(item.iconHeight);
+        bytes(item.icon.data(), item.icon.size() * sizeof(uint32_t));
+    }
+    return out;
+}
+bool UnpackNativeMenu(BYTE const* data, size_t size, std::vector<NativeMenuItem>& items) {
+    size_t pos = 0;
+    auto bytes = [&](void* to, size_t count) {
+        if (size - pos < count) {
+            return false;
+        }
+        if (count) {
+            std::memcpy(to, data + pos, count);
+        }
+        pos += count;
+        return true;
+    };
+    auto number = [&](uint32_t& n) { return bytes(&n, sizeof(n)); };
+    auto text = [&](std::wstring& s) {
+        uint32_t length = 0;
+        if (!number(length) || length > 1023) {
+            return false;
+        }
+        s.resize(length);
+        return bytes(s.data(), length * sizeof(WCHAR));
+    };
+    uint32_t count = 0;
+    if (!number(count) || !count || count > kMaxMenuItems) {
+        return false;
+    }
+    uint32_t deepest = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        NativeMenuItem item;
+        if (!number(item.id) || !number(item.depth) || !number(item.flags) || !text(item.text) ||
+            !text(item.shortcut) || !number(item.iconWidth) || !number(item.iconHeight) ||
+            item.depth > deepest || item.iconWidth > kMaxMenuIconSize || item.iconHeight > kMaxMenuIconSize) {
+            return false;
+        }
+        item.icon.resize(static_cast<size_t>(item.iconWidth) * item.iconHeight);
+        if (!bytes(item.icon.data(), item.icon.size() * sizeof(uint32_t))) {
+            return false;
+        }
+        deepest = item.depth + ((item.flags & kMenuSubmenu) ? 1 : 0);
+        items.push_back(std::move(item));
+    }
+    return pos == size;
+}
 enum class PropertyPage : uint32_t {
     Unknown,
     General,
@@ -2082,6 +2168,9 @@ struct XamlHost {
     GetWindowIdFromWindow_t getWindowId = nullptr;
     ContentPreTranslateMessage_t preTranslate = nullptr;
 
+    // The first thread's: loads the runtime and makes the process's only
+    // Application. XAML can't start again once it stopped on every thread, so
+    // that thread outlives the others.
     bool Start() {
         if (!AddWindowsAppRuntime(runtime)) {
             return false;
@@ -2111,10 +2200,7 @@ struct XamlHost {
                             ResourceManager(pri));
                 });
 
-            manager = muxh::WindowsXamlManager::InitializeForCurrentThread();
-            app.Resources().MergedDictionaries().Append(
-                muxc::XamlControlsResources());
-            InstallTransientBackdropStyles(app.Resources());
+            StartXaml();
         } catch (winrt::hresult_error const& e) {
             Wh_Log(L"XAML init failed: 0x%08X %s", e.code().value,
                    e.message().c_str());
@@ -2131,18 +2217,73 @@ struct XamlHost {
         return true;
     }
 
+    // Another thread's, once the first one started.
+    bool Start(XamlHost const& first) {
+        getWindowId = first.getWindowId;
+        preTranslate = first.preTranslate;
+        try {
+            queue = winrt::Microsoft::UI::Dispatching::DispatcherQueueController::CreateOnCurrentThread();
+            StartXaml();
+        } catch (winrt::hresult_error const& e) {
+            Wh_Log(L"XAML init failed on a dialog thread: 0x%08X %s", e.code().value, e.message().c_str());
+            return false;
+        }
+        return true;
+    }
+
     void Stop() {
         transientFlyouts.clear();
-        if (manager) {
-            manager.Close();
-            manager = nullptr;
-        }
+        manager = nullptr;
         app = nullptr;
-        queue = nullptr;
+        // Stops XAML on this thread.
+        if (queue) {
+            try {
+                queue.ShutdownQueue();
+            } catch (winrt::hresult_error const& e) {
+                Wh_Log(L"XAML shutdown failed: 0x%08X", e.code().value);
+            }
+            queue = nullptr;
+        }
+    }
+
+   private:
+    // The Application is the process's, its resources each thread's own.
+    void StartXaml() {
+        manager = muxh::WindowsXamlManager::InitializeForCurrentThread();
+        auto resources = mux::Application::Current().Resources();
+        resources.MergedDictionaries().Append(muxc::XamlControlsResources());
+        InstallTransientBackdropStyles(resources);
     }
 };
 
 XamlHost* g_host;
+
+struct DialogWindow;
+struct BrokerRequest;
+
+// A window owned by an app's shares its thread's input with the app's thread.
+// So each app thread's dialogs get a thread of their own, and an app that
+// stops responding holds up nobody else's.
+struct DialogThread {
+    HANDLE handle = nullptr;
+    XamlHost host;
+    // Its own thread only.
+    std::vector<DialogWindow*> dialogs;
+    // What it was dispatching, for the log when it hangs.
+    std::atomic<HWND> dispatchWindow{nullptr};
+    std::atomic<UINT> dispatchMessage{0};
+    // Under g_dialogThreadsLock.
+    HWND window = nullptr;
+    DWORD id = 0;
+    DWORD key = 0;    // the app's thread (or process, unowned) it serves
+    size_t open = 0;  // dialogs and requests; 0 when idle
+    bool ended = false;
+    std::deque<BrokerRequest*> requests;
+    // The watchdog's.
+    DWORD hungSince = 0;
+    bool hangReported = false;
+};
+thread_local DialogThread* t_dialogThread = nullptr;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Localized strings from the system's own resources
@@ -2566,6 +2707,7 @@ constexpr WCHAR kHostClassName[] = L"DialogModernizerHost";
 constexpr UINT WM_APP_FINISH = WM_APP + 1;
 constexpr UINT WM_APP_REQUEST = WM_APP + 2;
 constexpr UINT WM_APP_SESSION = WM_APP + 3;  // an app's commands are queued
+constexpr UINT WM_APP_FONTS = WM_APP + 4;    // the font catalog is ready
 constexpr UINT_PTR kShowFallbackTimer = 1;
 constexpr UINT_PTR kCallerCheckTimer = 2;
 constexpr UINT_PTR kOwnerEnabledTimer = 0xD1A15;
@@ -2576,7 +2718,7 @@ constexpr int kFramesBeforeReveal = 2;
 constexpr DWORD kHostStyle = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
 constexpr DWORD kHostExStyle = WS_EX_DLGMODALFRAME | WS_EX_NOREDIRECTIONBITMAP;
 
-// A request read from an app, handed from the pipe thread to the UI thread.
+// A request read from an app, handed from a worker to a dialog thread.
 struct BrokerRequest {
     HANDLE pipe = nullptr;
     DWORD clientPid = 0;
@@ -2631,6 +2773,7 @@ struct DialogWindow {
     HICON icons[2] = {};
     bool hasAppId = false;
     muw::AppWindow appWindow{nullptr};
+    muw::AppWindowTitleBar titleBar{nullptr};  // see ReleaseTitleBar
     muxh::DesktopWindowXamlSource source{nullptr};
     mux::FrameworkElement root{nullptr};
     // An opaque dialog, drawn on ContentDialog's own background, gets no
@@ -2649,14 +2792,19 @@ struct DialogWindow {
     winrt::event_token renderingToken{};
 };
 
-// UI thread only.
-std::vector<DialogWindow*> g_dialogs;
+// The calling dialog thread's dialogs.
+std::vector<DialogWindow*>& Dialogs() {
+    return t_dialogThread->dialogs;
+}
 
 void BeginOwnerSmoke(DialogWindow& dialog);
 void EndOwnerSmoke(DialogWindow& dialog);
 
 DialogWindow* DialogFor(HWND hwnd) {
-    for (auto* dialog : g_dialogs) {
+    if (!t_dialogThread) {
+        return nullptr;
+    }
+    for (auto* dialog : Dialogs()) {
         if (dialog->hwnd == hwnd) {
             return dialog;
         }
@@ -2693,6 +2841,18 @@ void ApplyFrameTheme(HWND hwnd) {
                                        &dark, sizeof(dark));
     if (FAILED(hr)) {
         Wh_Log(L"DWMWA_USE_IMMERSIVE_DARK_MODE 0x%08X", hr);
+    }
+}
+
+// The runtime keeps a customized title bar's bitmaps when its window goes,
+// some 30 GDI objects each time (WindowsAppSDK issue 7018), unless it's reset.
+// The reset fails in a window being destroyed, but lets go of them.
+void ReleaseTitleBar(DialogWindow& dialog) {
+    if (auto titleBar = std::exchange(dialog.titleBar, nullptr)) {
+        try {
+            titleBar.ResetToDefault();
+        } catch (winrt::hresult_error const&) {
+        }
     }
 }
 
@@ -2939,7 +3099,7 @@ bool DeferPropertyModalClose(DialogWindow& dialog);
 // while it holds it), then this window goes.
 void CloseToOwner(DialogWindow& dialog) {
     if(dialog.owner&&IsWindow(dialog.owner)&&IsWindowEnabled(dialog.owner)&&GetForegroundWindow()==dialog.hwnd)
-        SetForegroundWindow(GetAncestor(dialog.owner,GA_ROOTOWNER));
+        SetForegroundWindow(DialogFor(dialog.owner) ? dialog.owner : GetAncestor(dialog.owner, GA_ROOTOWNER));
     DestroyWindow(dialog.hwnd);
 }
 // Sends the answer and waits for the app's ack, leaving the window up.
@@ -2994,7 +3154,8 @@ void CALLBACK OwnerProbeAnswered(HWND, UINT, ULONG_PTR data, LRESULT) {
 }
 
 void FollowOwnerResponse(DialogWindow& dialog) {
-    if (!dialog.owned || !dialog.owner || !dialog.hwnd) {
+    // One of this thread's dialogs follows its own app.
+    if (!dialog.owned || !dialog.owner || !dialog.hwnd || DialogFor(dialog.owner)) {
         return;
     }
     ULONGLONG now = GetTickCount64();
@@ -3097,6 +3258,8 @@ void RequestFinish(DialogWindow& dialog, bool accepted) {
     dialog.Finish(accepted);
 }
 
+void FinishFontLoading(HWND hwnd);
+
 LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     auto* dialog =
         reinterpret_cast<DialogWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -3179,6 +3342,10 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             }
             return 0;
 
+        case WM_APP_FONTS:
+            FinishFontLoading(hwnd);
+            return 0;
+
         case WM_CLOSE:
             if (dialog) {
                 RequestFinish(*dialog, false);
@@ -3210,6 +3377,9 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 if (dialog->source) {
                     dialog->source.Close();
                 }
+                // The frame's changes below come back here as messages.
+                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                ReleaseTitleBar(*dialog);
                 if (dialog->hasAppId) {
                     SetWindowAppId(hwnd, nullptr);
                 }
@@ -3225,8 +3395,7 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 if (dialog->pipe) {
                     CloseHandle(dialog->pipe);
                 }
-                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-                std::erase(g_dialogs, dialog);
+                std::erase(Dialogs(), dialog);
                 delete dialog;
             }
             return 0;
@@ -3236,24 +3405,24 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
 }
 
 bool RegisterHostClass() {
-    static ATOM atom;
-    if (!atom) {
+    static const ATOM atom = [] {
         WNDCLASSEXW wc{sizeof(wc)};
         wc.lpfnWndProc = HostWndProc;
         wc.hInstance = reinterpret_cast<HINSTANCE>(&__ImageBase);
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.lpszClassName = kHostClassName;
-        atom = RegisterClassExW(&wc);
-        if (!atom) {
+        ATOM registered = RegisterClassExW(&wc);
+        if (!registered) {
             Wh_Log(L"RegisterClassExW failed: %u", GetLastError());
         }
-    }
+        return registered;
+    }();
     return atom != 0;
 }
 
 void CloseAllDialogs() {
-    while (!g_dialogs.empty()) {
-        DestroyWindow(g_dialogs.back()->hwnd);
+    while (!Dialogs().empty()) {
+        DestroyWindow(Dialogs().back()->hwnd);
     }
 }
 
@@ -3268,7 +3437,7 @@ T FindElement(mux::FrameworkElement const& root, PCWSTR name) {
 bool ApplyBoundedTransientBackdrop(muxc::Border const& border) {
     if (!border || !border.Child()) return false;
     if (auto child=border.Child().try_as<mux::FrameworkElement>();child && child.Name()==L"DialogModernizerTransientMaterial") return true;
-    static bool available=true;if (!available) return false;
+    static std::atomic<bool> available=true;if (!available) return false;
     muxc::Grid layer{nullptr};
     try {
         layer=mux::Markup::XamlReader::Load(LR"XAML(
@@ -3342,8 +3511,8 @@ void ApplyPlainFlyoutBackdrop(muxc::Flyout const& flyout) {
     } catch (winrt::hresult_error const& e) {Wh_Log(L"Flyout Acrylic failed: 0x%08X",e.code().value);}
 }
 void PreparePlainFlyout(muxc::Primitives::FlyoutBase const& value) {
-    auto flyout=value.try_as<muxc::Flyout>();if (!flyout || !g_host) return;
-    auto& watched=g_host->transientFlyouts;
+    auto flyout=value.try_as<muxc::Flyout>();if (!flyout || !t_dialogThread) return;
+    auto& watched=t_dialogThread->host.transientFlyouts;
     std::erase_if(watched,[](auto const& weak) {return !weak.get();});
     if (std::any_of(watched.begin(),watched.end(),[&](auto const& weak) {return weak.get()==flyout;})) return;
     watched.push_back(winrt::make_weak(flyout));
@@ -3404,11 +3573,14 @@ bool CreateDialogHost(DialogWindow* dialog, BrokerRequest& request, PCWSTR capti
 
     // Owned by the app's window, like the classic modal dialog: no taskbar
     // button of its own, and it comes up with the app.
-    // Only a window of the app that asked.
+    // Only a window of the app that asked, or the dialog that stands in for one.
     HWND owner = static_cast<HWND>(LongToHandle(request.Header().owner));
     DWORD ownerPid = 0;
     if (owner && (!GetWindowThreadProcessId(owner, &ownerPid) || ownerPid != request.clientPid)) {
-        owner = nullptr;
+        auto* parent = DialogFor(owner);
+        if (!parent || parent->clientPid != request.clientPid) {
+            owner = nullptr;
+        }
     }
     HINSTANCE instance = reinterpret_cast<HINSTANCE>(&__ImageBase);
     HWND hwnd = CreateWindowExW(kHostExStyle, kHostClassName, caption, kHostStyle,
@@ -3437,7 +3609,7 @@ bool CreateDialogHost(DialogWindow* dialog, BrokerRequest& request, PCWSTR capti
     dialog->owned = owner && GetWindow(hwnd, GW_OWNER) == owner;
     BeginOwnerSmoke(*dialog);
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(dialog));
-    g_dialogs.push_back(dialog);
+    Dialogs().push_back(dialog);
     ApplyFrameTheme(hwnd);
     if (g_settings.backdrop == BackdropKind::Solid) {
         dialog->solidBackground = true;
@@ -3454,9 +3626,10 @@ bool CreateDialogHost(DialogWindow* dialog, BrokerRequest& request, PCWSTR capti
 
     try {
         winrt::Microsoft::UI::WindowId windowId{};
-        winrt::check_hresult(g_host->getWindowId(hwnd, &windowId));
+        winrt::check_hresult(t_dialogThread->host.getWindowId(hwnd, &windowId));
         dialog->appWindow = muw::AppWindow::GetFromWindowId(windowId);
-        dialog->appWindow.TitleBar().ExtendsContentIntoTitleBar(true);
+        dialog->titleBar = dialog->appWindow.TitleBar();
+        dialog->titleBar.ExtendsContentIntoTitleBar(true);
         ApplyCaptionButtonColors(*dialog);
         // A ContentDialog has no close button and doesn't move: Escape and
         // its own buttons close it. Rounded as the frame was. winver's About
@@ -3878,8 +4051,8 @@ struct FmsFace {
     LOGFONTW logFont{};
 };
 
-// The UI thread's; the warmer fills a copy of its own. WM_FONTCHANGE throws
-// them away.
+// The dialog threads share one, under g_fontCachesLock; the warmer fills a
+// copy of its own. WM_FONTCHANGE throws them away.
 struct FontCaches {
     bool fmsLoaded = false;
     // fms.dll was read when a dialog asked: right after sign-in it doesn't
@@ -3891,6 +4064,14 @@ struct FontCaches {
 };
 
 FontCaches* g_fontCaches;
+SRWLOCK g_fontCachesLock = SRWLOCK_INIT;
+
+struct FontCachesGuard {
+    FontCachesGuard() { AcquireSRWLockExclusive(&g_fontCachesLock); }
+    ~FontCachesGuard() { ReleaseSRWLockExclusive(&g_fontCachesLock); }
+    FontCachesGuard(const FontCachesGuard&) = delete;
+    FontCachesGuard& operator=(const FontCachesGuard&) = delete;
+};
 
 HMODULE FmsModule() {
     static HMODULE module = LoadLibraryExW(L"fms.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -3923,7 +4104,7 @@ std::wstring FmsProperty(FmsGetFontProperty_t get, void* enumerator, ULONG id, U
     return buffer.data();
 }
 
-const std::vector<FmsFace>& FmsFaces(FontCaches& caches = *g_fontCaches) {
+const std::vector<FmsFace>& FmsFaces(FontCaches& caches) {
     if (caches.fmsLoaded) {
         return caches.fmsFaces;
     }
@@ -3988,7 +4169,7 @@ std::wstring PreviewKey(const LOGFONTW& logFont) {
     return key;
 }
 
-const PreviewFont& PreviewFor(const LOGFONTW& logFont, FontCaches& caches = *g_fontCaches) {
+const PreviewFont& PreviewFor(const LOGFONTW& logFont, FontCaches& caches) {
     std::wstring key = PreviewKey(logFont);
     if (auto it = caches.previews.find(key); it != caches.previews.end()) {
         return it->second;
@@ -4033,6 +4214,17 @@ const PreviewFont& PreviewFor(const LOGFONTW& logFont, FontCaches& caches = *g_f
         }
     }
     return caches.previews.emplace(key, std::move(preview)).first->second;
+}
+
+// Copies: another thread can replace the shared ones at any time.
+std::vector<FmsFace> SharedFmsFaces() {
+    FontCachesGuard guard;
+    return FmsFaces(*g_fontCaches);
+}
+
+PreviewFont SharedPreviewFor(const LOGFONTW& logFont) {
+    FontCachesGuard guard;
+    return PreviewFor(logFont, *g_fontCaches);
 }
 
 void ApplyPreview(muxc::TextBlock const& text, const PreviewFont& preview) {
@@ -4357,7 +4549,7 @@ DialogStyle MakeStyle(std::wstring name, const LOGFONTW& base, LONG weight, bool
     style.logFont.lfWeight = weight;
     style.logFont.lfItalic = italic;
     style.simulated = simulated;
-    const PreviewFont& preview = PreviewFor(style.logFont);
+    const PreviewFont preview = SharedPreviewFor(style.logFont);
     style.weight = preview.found ? preview.weight : weight;
     style.stretch = preview.stretch;
     style.variable = preview.variable;
@@ -4464,7 +4656,8 @@ std::vector<DialogFamily> BuildFamilies(const GdiCatalog& catalog, DWORD flags,
     // fms.dll lists a family's faces apart (Arial's regular, Narrow and Black
     // faces come in different places), so group them first.
     std::map<std::wstring, std::vector<const FmsFace*>> groups;
-    for (const auto& face : FmsFaces()) {
+    const std::vector<FmsFace> faces = SharedFmsFaces();
+    for (const auto& face : faces) {
         groups[face.family].push_back(&face);
     }
 
@@ -4662,7 +4855,7 @@ void UpdateSample(FontDialog& dialog) {
     auto sample = dialog.sampleText;
     sample.Text(LoadFontSample(dialog.charset));
     if (const DialogStyle* style = CurrentStyle(dialog); style && style->logFont.lfFaceName[0]) {
-        ApplyPreview(sample, PreviewFor(style->logFont));
+        ApplyPreview(sample, SharedPreviewFor(style->logFont));
     } else {
         sample.ClearValue(muxc::TextBlock::FontFamilyProperty());
         sample.ClearValue(muxc::TextBlock::FontWeightProperty());
@@ -4707,7 +4900,7 @@ void FillStyleList(FontDialog& dialog) {
         muxc::TextBlock text;
         text.Text(style.name);
         if (!symbol && style.logFont.lfFaceName[0]) {
-            ApplyPreview(text, PreviewFor(style.logFont));
+            ApplyPreview(text, SharedPreviewFor(style.logFont));
         }
         items.Append(text);
     }
@@ -4891,7 +5084,7 @@ void OnFamilyContainerContentChanging(muxc::ListViewBase const& sender,
                 regular = &s;
             }
         }
-        ApplyPreview(text, PreviewFor(regular->logFont));
+        ApplyPreview(text, SharedPreviewFor(regular->logFont));
     }
 }
 
@@ -5050,7 +5243,10 @@ void ShowFontDialog(BrokerRequest& request) {
         return;
     }
     dialog->strings = LoadFontDialogStrings();
-    dialog->loading = !g_fontCaches->verified;
+    {
+        FontCachesGuard guard;
+        dialog->loading = !g_fontCaches->verified;
+    }
     if (!CreateDialogHost(dialog, request, dialog->strings.caption.c_str())) {
         return;
     }
@@ -5242,6 +5438,7 @@ void ShowFontDialog(BrokerRequest& request) {
 
 constexpr UINT_PTR kWarmFontsTimer = 1;
 constexpr UINT kFontsWarmedMessage = WM_APP + 1;
+constexpr UINT kFontVerifyMessage = WM_APP + 2;  // wParam: the dialog that waits
 
 // Loads fms.dll's catalog and DirectWrite's view of every face ahead of the
 // first font dialog, off the UI thread: together they take over a second,
@@ -5249,7 +5446,7 @@ constexpr UINT kFontsWarmedMessage = WM_APP + 1;
 struct FontWarmer {
     HANDLE thread = nullptr;
     std::atomic<bool> cancel{false};
-    // UI thread
+    // The first UI thread's, but for `watcher`, set before any dialog opens.
     unsigned generation = 0;
     bool verifyPending = false;  // a dialog waits for fms.dll's catalog
     bool verifying = false;
@@ -5265,7 +5462,7 @@ struct FontWarmRequest {
     HWND watcher;
     unsigned generation;
     bool verify;
-    std::set<std::wstring> known;  // previews the UI thread already has
+    std::set<std::wstring> known;  // previews the shared caches already have
 };
 
 DWORD WINAPI WarmFontsThreadProc(void* param) {
@@ -5303,7 +5500,7 @@ void FinishWaitingFontDialogs() {
     std::vector<HWND> waiting = std::move(g_fontWarmer.waiting);
     g_fontWarmer.waiting.clear();
     for (HWND hwnd : waiting) {
-        FinishFontLoading(hwnd);
+        PostMessageW(hwnd, WM_APP_FONTS, 0, 0);
     }
 }
 
@@ -5318,6 +5515,7 @@ bool StartFontWarmer(HWND watcher) {
     g_fontWarmer.cancel = false;
     auto* request = new FontWarmRequest{watcher, g_fontWarmer.generation, g_fontWarmer.verifyPending, {}};
     if (request->verify && g_fontCaches) {
+        FontCachesGuard guard;
         for (const auto& [key, preview] : g_fontCaches->previews) {
             request->known.insert(key);
         }
@@ -5366,25 +5564,43 @@ void TakeWarmedFonts() {
     if (warmed->verified) {
         g_fontWarmer.verifying = false;
     }
-    if (warmed->verified || !g_fontCaches->fmsLoaded) {
-        g_fontCaches->fmsFaces = std::move(warmed->fmsFaces);
-        g_fontCaches->fmsLoaded = true;
-        g_fontCaches->verified = warmed->verified;
+    bool verified = false;
+    {
+        FontCachesGuard guard;
+        if (warmed->verified || !g_fontCaches->fmsLoaded) {
+            g_fontCaches->fmsFaces = std::move(warmed->fmsFaces);
+            g_fontCaches->fmsLoaded = true;
+            g_fontCaches->verified = warmed->verified;
+        }
+        g_fontCaches->previews.merge(warmed->previews);
+        verified = g_fontCaches->verified;
     }
-    g_fontCaches->previews.merge(warmed->previews);
-    if (g_fontCaches->verified) {
+    if (verified) {
         FinishWaitingFontDialogs();
     }
 }
 
-// A font dialog opened before fms.dll was read for one: reads it now, ahead
-// of a warmer still on its way.
+// A font dialog opened before fms.dll was read for one. The warmer belongs to
+// the first UI thread; without it the dialog reads the fonts itself.
 void RequestFontVerify(HWND dialog) {
+    HWND watcher = g_fontWarmer.watcher;
+    if (!watcher || !PostMessageW(watcher, kFontVerifyMessage, reinterpret_cast<WPARAM>(dialog), 0)) {
+        PostMessageW(dialog, WM_APP_FONTS, 0, 0);
+    }
+}
+
+// Reads fms.dll now, ahead of a warmer still on its way.
+void VerifyFonts(HWND dialog) {
     g_fontWarmer.waiting.push_back(dialog);
     if (g_fontWarmer.verifying || g_fontWarmer.verifyPending) {
         return;
     }
-    if (!g_fontWarmer.watcher) {
+    bool verified = false;
+    {
+        FontCachesGuard guard;
+        verified = g_fontCaches->verified;
+    }
+    if (verified) {
         FinishWaitingFontDialogs();
         return;
     }
@@ -5399,10 +5615,13 @@ void RequestFontVerify(HWND dialog) {
 LRESULT CALLBACK FontWatcherWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_FONTCHANGE && g_fontCaches) {
         Wh_Log(L"Fonts changed; dropping the font caches");
-        g_fontCaches->fmsLoaded = false;
-        g_fontCaches->fmsFaces.clear();
-        g_fontCaches->previews.clear();
-        g_fontCaches->verified = false;
+        {
+            FontCachesGuard guard;
+            g_fontCaches->fmsLoaded = false;
+            g_fontCaches->fmsFaces.clear();
+            g_fontCaches->previews.clear();
+            g_fontCaches->verified = false;
+        }
         g_fontWarmer.generation++;
         g_fontWarmer.cancel = true;
         g_fontWarmer.verifying = false;
@@ -5417,6 +5636,9 @@ LRESULT CALLBACK FontWatcherWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         return 0;
     } else if (msg == kFontsWarmedMessage) {
         TakeWarmedFonts();
+        return 0;
+    } else if (msg == kFontVerifyMessage && g_fontCaches) {
+        VerifyFonts(reinterpret_cast<HWND>(wParam));
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -12880,6 +13102,41 @@ constexpr WCHAR kPropertiesXaml[]=L"<Grid " DM_XAML_NAMESPACES LR"XAML(Width="76
     </Grid>
   </NavigationView>
 </Grid>)XAML";
+// The property dialogs open on any thread: an editor's sheet, owned by the
+// hidden native one, opens on its dialog's thread, and the sheet of a page
+// alone borrows the icon of the file's.
+struct OpenPropertySheet {
+    HWND dialog;
+    HWND sheet;
+    DialogThread* thread;
+    bool single;
+    std::wstring title;
+    int iconWidth;
+    int iconHeight;
+    std::vector<uint32_t> iconPixels;
+};
+SRWLOCK g_propertySheetsLock = SRWLOCK_INIT;
+std::vector<OpenPropertySheet> g_propertySheets;
+
+void ForgetPropertySheet(HWND dialog) {
+    AcquireSRWLockExclusive(&g_propertySheetsLock);
+    std::erase_if(g_propertySheets, [&](auto const& open) { return open.dialog == dialog; });
+    ReleaseSRWLockExclusive(&g_propertySheetsLock);
+}
+
+// The thread of the property dialog standing in for a native sheet.
+DialogThread* PropertySheetThread(HWND sheet) {
+    DialogThread* thread = nullptr;
+    AcquireSRWLockShared(&g_propertySheetsLock);
+    for (auto const& open : g_propertySheets) {
+        if (sheet && open.sheet == sheet) {
+            thread = open.thread;
+        }
+    }
+    ReleaseSRWLockShared(&g_propertySheetsLock);
+    return thread;
+}
+
 struct PropertyDialog:DialogWindow {
     static constexpr DialogKind kKind=DialogKind::Properties;
     PropertyDialog():DialogWindow(kKind){}
@@ -12914,6 +13171,12 @@ struct PropertyDialog:DialogWindow {
     bool closeAfterEditor=false;
     std::optional<uint32_t> pageAfterEditor;
     std::vector<mux::UIElement> hiddenByEditor;
+    // Where the native page's next menu opens: at a right click, or else
+    // under the control the action came from.
+    mux::FrameworkElement menuTarget{nullptr};
+    std::optional<wf::Point> menuPoint;
+    muxc::MenuFlyout menu{nullptr};
+    int32_t menuSerial = 0;  // the open one's, until it's answered
     void Finish(bool accepted) override;
     void OnRevealed() override;
     void OnDestroy() override;
@@ -12935,8 +13198,8 @@ bool DeferPropertyModalClose(DialogWindow& dialog) {
     return true;
 }
 void CompletePropertyModalClose(DialogWindow& parent) {
-    for(size_t i=0;i<g_dialogs.size();) {
-        auto* dialog=g_dialogs[i];
+    for(size_t i=0;i<Dialogs().size();) {
+        auto* dialog=Dialogs()[i];
         if(dialog->owner!=parent.hwnd||!dialog->waitingForOwner){++i;continue;}
         if(!DestroyWindow(dialog->hwnd)) {
             Wh_Log(L"Properties: could not close the completed modal window: %u",GetLastError());
@@ -12964,6 +13227,15 @@ void PropertyEvent(PropertyDialog& d,uint32_t type,int32_t token=0,int32_t value
 }
 void PropertyAction(PropertyDialog& d,int32_t token,int32_t value=0,std::wstring const& text={},bool draft=false) {
     if(d.updating||d.pending||d.closing)return;
+    if (text != kPropertyMenuAction) {
+        d.menuPoint.reset();
+        d.menuTarget = nullptr;
+        for (size_t i = 0; i < d.state.rows.size() && i < d.controls.size(); ++i) {
+            if (token > 0 && d.state.rows[i].token == static_cast<uint32_t>(token)) {
+                d.menuTarget = d.controls[i];
+            }
+        }
+    }
     if(!draft) {
         d.pending=d.sequence+1;d.sections.IsHitTestVisible(false);
         if(token==kPropertySelectPage)d.requestedPage=static_cast<uint32_t>(value);
@@ -12980,6 +13252,126 @@ void PropertyAction(PropertyDialog& d,int32_t token,int32_t value=0,std::wstring
         if(token!=kPropertySelectPage)AllowSetForegroundWindow(d.clientPid);
     } else d.drafts[token]=d.sequence+1;
     PropertyEvent(d,kSessionPropertyAction,token,value,text);
+}
+// The native page's menu for one of its controls, asked for with the mouse,
+// the keyboard or a long press. False while another action runs.
+bool PropertyMenuAction(PropertyDialog& d, uint32_t token, uint32_t item, mux::FrameworkElement const& target,
+                        std::optional<wf::Point> point) {
+    if (d.updating || d.pending || d.closing) {
+        return false;
+    }
+    d.menuTarget = target;
+    d.menuPoint = point;
+    PropertyAction(d, static_cast<int32_t>(token), static_cast<int32_t>(item), kPropertyMenuAction);
+    return true;
+}
+// Answers the native page, which waits on its menu; the dialog waits on the
+// page again.
+void AnswerPropertyMenu(PropertyDialog& d, int32_t serial, uint32_t command) {
+    if (!serial || d.menuSerial != serial) {
+        return;
+    }
+    d.menuSerial = 0;
+    d.menu = nullptr;
+    if (!d.embedParent) {
+        EnableWindow(d.hwnd, FALSE);
+    }
+    AllowSetForegroundWindow(d.clientPid);
+    SessionHeader header{kSessionMagic, kSessionMenuChosen, serial, static_cast<int32_t>(command), 0};
+    if (!PipeTransfer(d.pipe, true, &header, sizeof(header), 1000)) {
+        DestroyWindow(d.hwnd);
+    }
+}
+size_t FillPropertyMenu(HWND hwnd, int32_t serial, std::vector<NativeMenuItem> const& items, size_t at,
+                        winrt::Windows::Foundation::Collections::IVector<muxc::MenuFlyoutItemBase> const& out) {
+    uint32_t depth = items[at].depth;
+    // Neither first, last nor repeated, as entries a page removes leave them.
+    bool separator = false;
+    for (; at < items.size() && items[at].depth >= depth;) {
+        auto const& item = items[at++];
+        if (item.flags & kMenuSeparator) {
+            separator = out.Size() > 0;
+            continue;
+        }
+        if (std::exchange(separator, false)) {
+            out.Append(muxc::MenuFlyoutSeparator());
+        }
+        muxc::IconElement icon{nullptr};
+        if (!item.icon.empty()) {
+            muxc::ImageIcon image;
+            image.Source(BitmapFromPixels(static_cast<int>(item.iconWidth), static_cast<int>(item.iconHeight), item.icon.data()));
+            icon = image;
+        }
+        if (item.flags & kMenuSubmenu) {
+            muxc::MenuFlyoutSubItem submenu;
+            submenu.Text(item.text);
+            submenu.Icon(icon);
+            if (at < items.size() && items[at].depth > depth) {
+                at = FillPropertyMenu(hwnd, serial, items, at, submenu.Items());
+            }
+            submenu.IsEnabled((item.flags & kMenuEnabled) && submenu.Items().Size());
+            out.Append(submenu);
+            continue;
+        }
+        muxc::MenuFlyoutItem entry{nullptr};
+        if (item.flags & kMenuRadio) {
+            muxc::RadioMenuFlyoutItem radio;
+            radio.GroupName(winrt::to_hstring(at));
+            radio.IsChecked(true);
+            entry = radio;
+        } else if (item.flags & kMenuChecked) {
+            muxc::ToggleMenuFlyoutItem toggle;
+            toggle.IsChecked(true);
+            entry = toggle;
+        } else {
+            entry = muxc::MenuFlyoutItem();
+        }
+        entry.Text(item.text);
+        entry.KeyboardAcceleratorTextOverride(item.shortcut);
+        entry.Icon(icon);
+        entry.IsEnabled((item.flags & kMenuEnabled) != 0);
+        if (item.flags & kMenuDefault) {
+            entry.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+        }
+        entry.Click([hwnd, serial, id = item.id](auto&&, auto&&) {
+            if (auto* d = DialogFor<PropertyDialog>(hwnd)) {
+                AnswerPropertyMenu(*d, serial, id);
+            }
+        });
+        out.Append(entry);
+    }
+    return at;
+}
+void ShowPropertyMenu(PropertyDialog& d, int32_t serial, std::vector<NativeMenuItem> const& items) {
+    HWND hwnd = d.hwnd;
+    d.menuSerial = serial;
+    d.menu = muxc::MenuFlyout();
+    FillPropertyMenu(hwnd, serial, items, 0, d.menu.Items());
+    d.menu.Closed([hwnd, serial](auto&&, auto&&) {
+        // After the chosen item's Click, whichever of the two comes first.
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().TryEnqueue([hwnd, serial] {
+            if (auto* d = DialogFor<PropertyDialog>(hwnd)) {
+                AnswerPropertyMenu(*d, serial, 0);
+            }
+        });
+    });
+    // The page's action had disabled the window.
+    if (!d.embedParent) {
+        EnableWindow(hwnd, TRUE);
+    }
+    muxc::Primitives::FlyoutShowOptions options;
+    mux::FrameworkElement target = std::exchange(d.menuTarget, nullptr);
+    if (!target || !target.XamlRoot()) {
+        target = d.root;
+        d.menuPoint.reset();
+    }
+    if (d.menuPoint) {
+        options.Position(winrt::box_value(*d.menuPoint).as<wf::IReference<wf::Point>>());
+        options.Placement(muxc::Primitives::FlyoutPlacementMode::BottomEdgeAlignedLeft);
+    } else {
+        options.Placement(muxc::Primitives::FlyoutPlacementMode::BottomEdgeAlignedRight);
+    }
+    d.menu.ShowAt(target, options);
 }
 wf::DateTime PropertyCalendarDate(uint32_t value) {
     winrt::Windows::Globalization::Calendar calendar;
@@ -13775,7 +14167,18 @@ void BuildPropertyRows(PropertyDialog& d) {
             slider.StepFrequency(1);slider.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
             slider.ValueChanged([hwnd,token](auto&&,winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs const& args) {
                 if(auto* p=DialogFor<PropertyDialog>(hwnd))PropertyAction(*p,token,static_cast<int32_t>(std::lround(args.NewValue())));
-            });control=slider;
+            });
+            // Sound's levels choose between percent and decibels there.
+            slider.ContextRequested([hwnd, token](auto&& sender, mux::Input::ContextRequestedEventArgs const& args) {
+                auto slider = sender.template as<muxc::Slider>();
+                if (auto* p = DialogFor<PropertyDialog>(hwnd)) {
+                    wf::Point at{};
+                    bool pointed = args.TryGetPosition(slider, at);
+                    args.Handled(true);
+                    PropertyMenuAction(*p, token, 0, slider, pointed ? std::optional(at) : std::nullopt);
+                }
+            });
+            control = slider;
         } else if (r.kind == PropertyControl::Swatch) {
             muxc::Button swatch;swatch.Width(32);swatch.Height(32);swatch.MinWidth(0);swatch.Padding({0,0,0,0});swatch.CornerRadius({4,4,4,4});
             COLORREF color=static_cast<COLORREF>(r.value)&0xFFFFFF;
@@ -13961,6 +14364,36 @@ void BuildPropertyRows(PropertyDialog& d) {
                     if (index >= 0 && index < static_cast<int>(itemTokens.size()))
                         PropertyAction(*p, token, itemTokens[index]);
             });
+            list.ContextRequested([hwnd, token, itemTokens, itemOf](auto&& sender, mux::Input::ContextRequestedEventArgs const& args) {
+                auto list = sender.template as<muxc::ListView>();
+                auto* p = DialogFor<PropertyDialog>(hwnd);
+                if (!p) {
+                    return;
+                }
+                wf::Point at{};
+                bool pointed = args.TryGetPosition(list, at);
+                int view = pointed ? -1 : list.SelectedIndex();
+                for (auto node = args.OriginalSource().try_as<mux::DependencyObject>(); node && node != list;
+                     node = muxm::VisualTreeHelper::GetParent(node)) {
+                    if (auto container = node.try_as<muxc::ListViewItem>()) {
+                        view = list.IndexFromContainer(container);
+                        break;
+                    }
+                }
+                args.Handled(true);
+                int index = itemOf(view);
+                uint32_t item = index >= 0 && index < static_cast<int>(itemTokens.size()) ? itemTokens[index] : 0;
+                mux::FrameworkElement target = list;
+                if (!pointed && item) {
+                    if (auto container = list.ContainerFromIndex(view).template try_as<mux::FrameworkElement>()) {
+                        target = container;
+                    }
+                }
+                // The page selects it too; its own selection comes back later.
+                if (PropertyMenuAction(*p, token, item, target, pointed ? std::optional(at) : std::nullopt)) {
+                    list.SelectedIndex(item ? view : -1);
+                }
+            });
             list.DoubleTapped([hwnd, token, itemTokens, itemOf](auto&& sender, auto&& args) {
                 int index = itemOf(sender.template as<muxc::ListView>().SelectedIndex());
                 if(index>=0&&index<static_cast<int>(itemTokens.size())) {
@@ -14144,11 +14577,12 @@ void BuildPropertyRows(PropertyDialog& d) {
             levelLine.Children().Append(value);
             slider.Tag(value);
             // A plain number follows the thumb; other text (decibels) comes back from the page.
-            if (r.text == std::to_wstring(r.value))
-                slider.ValueChanged([weak = winrt::make_weak(value)](auto&&, winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs const& args) {
-                    if (auto text = weak.get())
-                        text.Text(std::to_wstring(std::lround(args.NewValue())));
-                });
+            slider.ValueChanged([weak = winrt::make_weak(value)](auto&&, winrt::Microsoft::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs const& args) {
+                auto text = weak.get();
+                if (text && text.Text() == std::to_wstring(std::lround(args.OldValue()))) {
+                    text.Text(std::to_wstring(std::lround(args.NewValue())));
+                }
+            });
             rows.Children().Append(levelLine);
             continue;
         }
@@ -14485,6 +14919,26 @@ std::vector<PCWSTR> PropertySectionGlyphs(std::vector<std::wstring> const& pages
     return glyphs;
 }
 
+void PublishPropertySheet(PropertyDialog& d) {
+    AcquireSRWLockExclusive(&g_propertySheetsLock);
+    auto it = std::find_if(g_propertySheets.begin(), g_propertySheets.end(),
+                           [&](auto const& open) { return open.dialog == d.hwnd; });
+    if (it == g_propertySheets.end()) {
+        it = g_propertySheets.insert(it, OpenPropertySheet{d.hwnd, nullptr, t_dialogThread, false, {}, 0, 0, {}});
+    }
+    it->sheet = static_cast<HWND>(LongToHandle(d.state.sheet));
+    it->single = d.single;
+    if (it->title != d.state.title) {
+        it->title = d.state.title;
+    }
+    if (it->iconPixels != d.state.iconPixels) {
+        it->iconWidth = d.state.iconWidth;
+        it->iconHeight = d.state.iconHeight;
+        it->iconPixels = d.state.iconPixels;
+    }
+    ReleaseSRWLockExclusive(&g_propertySheetsLock);
+}
+
 void ShowPropertyState(PropertyDialog& d,PropertyState next) {
     if(next.completedAction<d.state.completedAction)return;
     // Periodic snapshots can still describe the old page while selection waits
@@ -14527,6 +14981,7 @@ void ShowPropertyState(PropertyDialog& d,PropertyState next) {
             if(d.icons[i])DestroyIcon(d.icons[i]);d.icons[i]=icon;
         }
     }
+    PublishPropertySheet(d);
     auto items=d.sections.MenuItems();
     bool samePages=items.Size()==d.state.pages.size();
     for(uint32_t i=0;samePages&&i<items.Size();++i)
@@ -14665,7 +15120,11 @@ void PropertyDialog::Finish(bool accepted) {
     ResponseHeader response{kProtocolMagic,kResultOk,0,sizeof(ResponseHeader)};AnswerApp(*this,&response,sizeof(response));
 }
 void PropertyDialog::OnDestroy() {
+    if (menu) {
+        menu.Hide();
+    }
     if(session)session->Stop();
+    ForgetPropertySheet(hwnd);
     auto* parent=embedParent?DialogFor<PropertyDialog>(embedParent):nullptr;
     if(!parent||parent->embedChild!=hwnd)return;
     parent->embedChild=nullptr;
@@ -14688,6 +15147,21 @@ void PropertyDialog::OnSessionMessages() {
             // Its native sheet waits on the editor drawn in this window.
             EnableWindow(hwnd,header.a!=0||embedChild);
             if(header.a)CompletePropertyModalClose(*this);
+            continue;
+        }
+        if (header.type == kSessionMenu) {
+            std::vector<NativeMenuItem> items;
+            if (!UnpackNativeMenu(message.data() + sizeof(header), message.size() - sizeof(header), items)) {
+                Wh_Log(L"Properties: invalid menu packet; restoring the native sheet");
+                DestroyWindow(hwnd);
+                return;
+            }
+            try {
+                ShowPropertyMenu(*this, header.a, items);
+            } catch (winrt::hresult_error const& e) {
+                Wh_Log(L"Properties: menu failed: 0x%08X", e.code().value);
+                AnswerPropertyMenu(*this, header.a, 0);
+            }
             continue;
         }
         PropertyState next;
@@ -14717,30 +15191,46 @@ void MakeSinglePropertyDialog(PropertyDialog& d) {
 // The page alone has no item icon: the file's properties it was opened from,
 // with the same title, have it.
 void BorrowSinglePropertyIcon(PropertyDialog& d) {
-    if(!d.state.iconPixels.empty())return;
-    for(auto* other:g_dialogs) {
-        if(other==&d||other->kind!=DialogKind::Properties)continue;
-        auto& source=static_cast<PropertyDialog&>(*other);
-        if(source.single||source.state.title!=d.state.title||source.state.iconPixels.empty())continue;
-        FindElement<muxc::Image>(d.root,L"SingleIcon").Source(
-            BitmapFromPixels(source.state.iconWidth,source.state.iconHeight,source.state.iconPixels.data()));
-        for(int i=0;i<2;++i) {
-            HICON icon=IconFromPixels(source.state.iconWidth,source.state.iconHeight,source.state.iconPixels);
-            if(!icon)continue;
-            SendMessageW(d.hwnd,WM_SETICON,i?ICON_SMALL:ICON_BIG,reinterpret_cast<LPARAM>(icon));
-            if(d.icons[i])DestroyIcon(d.icons[i]);d.icons[i]=icon;
-        }
+    if (!d.state.iconPixels.empty()) {
         return;
     }
-    // No icon to show: the titles take its place.
-    FindElement<muxc::Image>(d.root,L"SingleIcon").Visibility(mux::Visibility::Collapsed);
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels;
+    AcquireSRWLockShared(&g_propertySheetsLock);
+    for (auto const& open : g_propertySheets) {
+        if (open.dialog != d.hwnd && !open.single && open.title == d.state.title && !open.iconPixels.empty()) {
+            width = open.iconWidth;
+            height = open.iconHeight;
+            pixels = open.iconPixels;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&g_propertySheetsLock);
+    if (pixels.empty()) {
+        // No icon to show: the titles take its place.
+        FindElement<muxc::Image>(d.root, L"SingleIcon").Visibility(mux::Visibility::Collapsed);
+        return;
+    }
+    FindElement<muxc::Image>(d.root, L"SingleIcon").Source(BitmapFromPixels(width, height, pixels.data()));
+    for (int i = 0; i < 2; ++i) {
+        HICON icon = IconFromPixels(width, height, pixels);
+        if (!icon) {
+            continue;
+        }
+        SendMessageW(d.hwnd, WM_SETICON, i ? ICON_SMALL : ICON_BIG, reinterpret_cast<LPARAM>(icon));
+        if (d.icons[i]) {
+            DestroyIcon(d.icons[i]);
+        }
+        d.icons[i] = icon;
+    }
 }
 void ShowPropertyDialog(BrokerRequest& request) {
     PropertyState initial;
     if(!UnpackPropertyState(request.message.data()+sizeof(RequestHeader),request.message.size()-sizeof(RequestHeader),initial)) {CloseHandle(std::exchange(request.pipe,nullptr));return;}
     PropertyDialog* host=nullptr;
     if((initial.pageKind==PropertyPage::Security||initial.pageKind==PropertyPage::SignatureDetails||initial.pageKind==PropertyPage::Quota)&&request.Header().owner)
-        for(auto* other:g_dialogs) {
+        for(auto* other:Dialogs()) {
             if(other->kind!=DialogKind::Properties)continue;
             auto& p=static_cast<PropertyDialog&>(*other);
             if(!p.single&&!p.embedParent&&!p.embedChild&&!p.closing&&p.clientPid==request.clientPid&&p.state.sheet==request.Header().owner&&
@@ -15543,7 +16033,7 @@ void PlaceFind(FindDialog& dialog) {
 void CALLBACK FindOwnerMoved(HWINEVENTHOOK, DWORD, HWND hwnd, LONG object, LONG child, DWORD, DWORD) {
     if (object != OBJID_WINDOW || child != CHILDID_SELF)
         return;
-    for (auto* dialog : g_dialogs) {
+    for (auto* dialog : Dialogs()) {
         if (dialog->kind == DialogKind::Find && dialog->owner == hwnd)
             PlaceFind(*static_cast<FindDialog*>(dialog));
     }
@@ -15908,7 +16398,6 @@ void ShowFindDialog(BrokerRequest& request) {
 ////////////////////////////////////////////////////////////////////////////////
 // Pipe server
 
-HWND g_requestWindow;
 HANDLE g_pipeThread;
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -16521,73 +17010,197 @@ void ShowFilePickerDialog(BrokerRequest& request) {
     catch(...){Wh_Log(L"File picker: could not create the dialog");DestroyWindow(hwnd);}
 }
 
+void ShowRequest(BrokerRequest& request) {
+    switch (request.Header().kind) {
+        case kKindChooseColor:
+            ShowColorDialog(request);
+            break;
+        case kKindChooseFont:
+            ShowFontDialog(request);
+            break;
+        case kKindPickIcon:
+            ShowPickIconDialog(request);
+            break;
+        case kKindShellAbout:
+            ShowAboutDialog(request);
+            break;
+        case kKindMessage:
+            ShowMessageDialog(request);
+            break;
+        case kKindProgress:
+            ShowProgressDialog(request);
+            break;
+        case kKindFolderOptions:
+            ShowFolderDialog(request);
+            break;
+        case kKindFilePicker:
+            ShowFilePickerDialog(request);
+            break;
+        case kKindProperties:
+            ShowPropertyDialog(request);
+            break;
+        case kKindWizard:
+            ShowWizardDialog(request);
+            break;
+        case kKindColumns:
+            ShowColumnsDialog(request);
+            break;
+        case kKindRun:
+            ShowRunDialog(request);
+            break;
+        case kKindForm:
+            ShowFormDialog(request);
+            break;
+        case kKindFind:
+            ShowFindDialog(request);
+            break;
+        default:
+            Wh_Log(L"pid %u: unknown dialog %u", request.clientPid, request.Header().kind);
+            CloseHandle(request.pipe);
+            break;
+    }
+}
+
+// The threads dialogs live on, kept for the next ones: XAML leaves hundreds of
+// handles behind when a thread ends after a large dialog.
+SRWLOCK g_dialogThreadsLock = SRWLOCK_INIT;
+std::vector<std::shared_ptr<DialogThread>> g_dialogThreads;
+bool g_dialogThreadsClosing = false;
+// Set for each request; wakes the watchdog.
+HANDLE g_requestEvent;
+// Past this many, new app threads share one.
+constexpr size_t kMaxDialogThreads = 8;
+
+struct DialogThreadsGuard {
+    DialogThreadsGuard() { AcquireSRWLockExclusive(&g_dialogThreadsLock); }
+    ~DialogThreadsGuard() { ReleaseSRWLockExclusive(&g_dialogThreadsLock); }
+    DialogThreadsGuard(const DialogThreadsGuard&) = delete;
+    DialogThreadsGuard& operator=(const DialogThreadsGuard&) = delete;
+};
+
 LRESULT CALLBACK RequestWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_APP_REQUEST) {
-        std::unique_ptr<BrokerRequest> request(reinterpret_cast<BrokerRequest*>(lParam));
-        switch (request->Header().kind) {
-            case kKindChooseColor:
-                ShowColorDialog(*request);
-                break;
-            case kKindChooseFont:
-                ShowFontDialog(*request);
-                break;
-            case kKindPickIcon:
-                ShowPickIconDialog(*request);
-                break;
-            case kKindShellAbout:
-                ShowAboutDialog(*request);
-                break;
-            case kKindMessage:
-                ShowMessageDialog(*request);
-                break;
-            case kKindProgress:
-                ShowProgressDialog(*request);
-                break;
-            case kKindFolderOptions:
-                ShowFolderDialog(*request);
-                break;
-            case kKindFilePicker:
-                ShowFilePickerDialog(*request);
-                break;
-            case kKindProperties:
-                ShowPropertyDialog(*request);
-                break;
-            case kKindWizard:
-                ShowWizardDialog(*request);
-                break;
-            case kKindColumns:
-                ShowColumnsDialog(*request);
-                break;
-            case kKindRun:
-                ShowRunDialog(*request);
-                break;
-            case kKindForm:
-                ShowFormDialog(*request);
-                break;
-            case kKindFind:
-                ShowFindDialog(*request);
-                break;
-            default:
-                Wh_Log(L"pid %u: unknown dialog %u", request->clientPid, request->Header().kind);
-                CloseHandle(request->pipe);
-                break;
+        for (;;) {
+            std::unique_ptr<BrokerRequest> request;
+            {
+                DialogThreadsGuard guard;
+                auto& requests = t_dialogThread->requests;
+                if (requests.empty()) {
+                    return 0;
+                }
+                request.reset(requests.front());
+                requests.pop_front();
+            }
+            ShowRequest(*request);
         }
-        return 0;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-bool CreateRequestWindow() {
-    WNDCLASSEXW wc{sizeof(wc)};
-    wc.lpfnWndProc = RequestWndProc;
-    wc.hInstance = reinterpret_cast<HINSTANCE>(&__ImageBase);
-    wc.lpszClassName = L"DialogModernizerRequests";
-    if (!RegisterClassExW(&wc)) {
-        return false;
+HWND CreateRequestWindow() {
+    static constexpr WCHAR kClassName[] = L"DialogModernizerRequests";
+    static const ATOM atom = [] {
+        WNDCLASSEXW wc{sizeof(wc)};
+        wc.lpfnWndProc = RequestWndProc;
+        wc.hInstance = reinterpret_cast<HINSTANCE>(&__ImageBase);
+        wc.lpszClassName = kClassName;
+        return RegisterClassExW(&wc);
+    }();
+    return atom ? CreateWindowExW(0, kClassName, nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                  reinterpret_cast<HINSTANCE>(&__ImageBase), nullptr)
+                : nullptr;
+}
+
+DWORD WINAPI DialogThreadProc(void* parameter);
+
+// A new, idle thread; under the lock.
+DialogThread* StartDialogThread() {
+    std::erase_if(g_dialogThreads, [](auto const& thread) {
+        if (!thread->ended || WaitForSingleObject(thread->handle, 0) != WAIT_OBJECT_0) {
+            return false;
+        }
+        CloseHandle(thread->handle);
+        return true;
+    });
+    auto thread = std::make_shared<DialogThread>();
+    g_dialogThreads.push_back(thread);
+    auto* parameter = new std::shared_ptr<DialogThread>(thread);
+    thread->handle = CreateThread(nullptr, 0, DialogThreadProc, parameter, CREATE_SUSPENDED, &thread->id);
+    if (!thread->handle) {
+        Wh_Log(L"Dialog thread failed: %u", GetLastError());
+        delete parameter;
+        g_dialogThreads.pop_back();
+        return nullptr;
     }
-    g_requestWindow = CreateWindowExW(0, wc.lpszClassName, nullptr, 0, 0, 0, 0, 0,
-                                      HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
-    return g_requestWindow != nullptr;
+    ResumeThread(thread->handle);
+    return thread.get();
+}
+
+// The thread a request's dialog opens on; under the lock. Dialogs owned by one
+// of this process's, or by the sheet one stands in for, open on its thread.
+DialogThread* ThreadForRequest(BrokerRequest const& request, DialogThread* sheetThread) {
+    HWND owner = static_cast<HWND>(LongToHandle(request.Header().owner));
+    DWORD pid = 0;
+    DWORD tid = owner ? GetWindowThreadProcessId(owner, &pid) : 0;
+    DWORD key = tid ? tid : request.clientPid;
+    DialogThread* same = nullptr;
+    DialogThread* idle = nullptr;
+    DialogThread* least = nullptr;
+    size_t running = 0;
+    for (auto const& thread : g_dialogThreads) {
+        if (thread->ended) {
+            continue;
+        }
+        running++;
+        if (thread.get() == sheetThread || (pid == GetCurrentProcessId() && thread->id == tid)) {
+            return thread.get();
+        }
+        if (thread->open && thread->key == key) {
+            same = thread.get();
+        }
+        if (!thread->open && !idle) {
+            idle = thread.get();
+        }
+        if (!least || thread->open < least->open) {
+            least = thread.get();
+        }
+    }
+    if (same) {
+        return same;
+    }
+    DialogThread* chosen = idle;
+    if (!chosen && running < kMaxDialogThreads) {
+        chosen = StartDialogThread();
+    }
+    if (!chosen) {
+        return least;
+    }
+    chosen->key = key;
+    return chosen;
+}
+
+// Hands the request, and its pipe, to a dialog thread.
+void PostRequest(std::unique_ptr<BrokerRequest> request) {
+    DialogThread* sheetThread = PropertySheetThread(static_cast<HWND>(LongToHandle(request->Header().owner)));
+    DialogThreadsGuard guard;
+    DialogThread* thread = g_dialogThreadsClosing ? nullptr : ThreadForRequest(*request, sheetThread);
+    if (!thread) {
+        CloseHandle(request->pipe);
+        return;
+    }
+    thread->requests.push_back(request.release());
+    thread->open++;
+    SetEvent(g_requestEvent);
+    // A thread still starting looks for requests once its window is there.
+    if (thread->window) {
+        PostMessageW(thread->window, WM_APP_REQUEST, 0, 0);
+    }
+}
+
+// Counts what the calling thread has open, once it's done with its messages.
+void UpdateDialogThread(DialogThread& thread) {
+    DialogThreadsGuard guard;
+    thread.open = thread.dialogs.size() + thread.requests.size();
 }
 
 static bool g_isLegacyShellHostTool;
@@ -16606,7 +17219,7 @@ static std::wstring ElevatedLoadedEventName(DWORD pid)
     return L"Local\\windhawk-dialog-modernizer-loaded_" WH_MOD_ID L"_" + std::to_wstring(pid);
 }
 
-// Accepts one app at a time, reads its request and hands it to the UI
+// Accepts one app at a time, reads its request and hands it to a dialog
 // thread, which owns the pipe from then on.
 // Only this user (and the system) may open the pipe. The elevated apps' own
 // dialog process takes no apps below high integrity.
@@ -16621,7 +17234,7 @@ PSECURITY_DESCRIPTOR BrokerPipeSecurity() {
     return descriptor;
 }
 
-// Hands a connected app's request to the UI thread, which owns the pipe
+// Hands a connected app's request to a dialog thread, which owns the pipe
 // from then on.
 void ReadBrokerRequest(HANDLE pipe) {
     auto request = std::make_unique<BrokerRequest>();
@@ -16639,12 +17252,7 @@ void ReadBrokerRequest(HANDLE pipe) {
         CloseHandle(pipe);
         return;
     }
-    // The request window frees it once posted.
-    BrokerRequest* posted = request.release();
-    if (!PostMessageW(g_requestWindow, WM_APP_REQUEST, 0, reinterpret_cast<LPARAM>(posted))) {
-        request.reset(posted);
-        CloseHandle(pipe);
-    }
+    PostRequest(std::move(request));
 }
 
 DWORD WINAPI PipeServerThreadProc(void*) {
@@ -16723,65 +17331,203 @@ DWORD WINAPI PipeServerThreadProc(void*) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// UI thread
+// UI threads
 
-// Every dialog lives on the UI thread, so one stuck handler froze them all,
-// and apps waited on their pipes forever. A watchdog thread ends the process
-// once that thread stops answering: the pipes break and apps go back to the
-// classic dialogs if no broker is available.
+// One stuck handler freezes its thread's dialogs, and their apps wait on their
+// pipes forever. A thread can't be ended alone, so a watchdog ends the process
+// once one stops answering: the pipes break and apps go back to the classic
+// dialogs if no broker is available.
 constexpr DWORD kHungExitCode = 0xD1A1DEAD;
 constexpr DWORD kHangLimitMs = 8000;
-// What the UI thread was dispatching, for the log when it hangs.
-std::atomic<HWND> g_dispatchWindow{nullptr};
-std::atomic<UINT> g_dispatchMessage{0};
 HANDLE g_watchdogThread;
 
+// Whether the thread is hung for good.
+bool CheckDialogThread(DialogThread& thread, HWND window) {
+    DWORD_PTR result = 0;
+    if (SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_NORMAL, 1000, &result)) {
+        thread.hungSince = 0;
+        thread.hangReported = false;
+        return false;
+    }
+    if (GetLastError() != ERROR_TIMEOUT) {
+        return false;
+    }
+    DWORD now = GetTickCount();
+    if (!thread.hungSince) {
+        thread.hungSince = now;
+    }
+    if (now - thread.hungSince < kHangLimitMs || thread.hangReported) {
+        return false;
+    }
+    // Read without messages: the window's thread is the one that hangs.
+    HWND dispatched = thread.dispatchWindow.load();
+    HWND root = dispatched ? GetAncestor(dispatched, GA_ROOT) : nullptr;
+    WCHAR className[64]{};
+    WCHAR title[128]{};
+    if (root) {
+        GetClassNameW(root, className, ARRAYSIZE(className));
+        InternalGetWindowText(root, title, ARRAYSIZE(title));
+    }
+    int kind = -1;
+    if (root && !wcscmp(className, kHostClassName)) {
+        if (auto* dialog = reinterpret_cast<DialogWindow*>(GetWindowLongPtrW(root, GWLP_USERDATA))) {
+            kind = static_cast<int>(dialog->kind);
+        }
+    }
+    Wh_Log(L"A dialog thread hasn't answered for %u ms, in message 0x%04X to %s \"%s\" (dialog kind %d)",
+           now - thread.hungSince, thread.dispatchMessage.load(), className, title, kind);
+    // A debugger stopping the thread isn't a hang.
+    if (IsDebuggerPresent()) {
+        thread.hangReported = true;
+        return false;
+    }
+    return true;
+}
+
+// With nothing open, the heaps' spare memory and the pages in RAM go back to
+// the system; the next dialog brings back what it uses.
+constexpr DWORD kIdleTrimMs = 60000;
+void ReleaseIdleMemory() {
+    HEAP_OPTIMIZE_RESOURCES_INFORMATION optimize{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
+    HeapSetInformation(nullptr, HeapOptimizeResources, &optimize, sizeof(optimize));
+    if (!SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1))) {
+        Wh_Log(L"Couldn't release the idle memory: %u", GetLastError());
+    }
+}
+
+// The watchdog's: with none open, no thread counts as slow to answer.
+bool AnyDialogOpen() {
+    DialogThreadsGuard guard;
+    if (std::any_of(g_dialogThreads.begin(), g_dialogThreads.end(),
+                    [](auto const& thread) { return !thread->ended && thread->open; })) {
+        return true;
+    }
+    for (auto const& thread : g_dialogThreads) {
+        thread->hungSince = 0;
+        thread->hangReported = false;
+    }
+    return false;
+}
+
 DWORD WINAPI WatchdogThreadProc(void*) {
-    DWORD hungSince = 0;
-    bool reported = false;
-    while (WaitForSingleObject(g_quitEvent, 1000) == WAIT_TIMEOUT) {
-        DWORD_PTR result = 0;
-        if (SendMessageTimeoutW(g_requestWindow, WM_NULL, 0, 0, SMTO_NORMAL, 1000, &result)) {
-            hungSince = 0;
-            reported = false;
+    HANDLE waits[] = {g_quitEvent, g_requestEvent};
+    bool trimmed = false;
+    for (;;) {
+        if (!AnyDialogOpen()) {
+            // No thread has an app waiting on it: nothing to check until the
+            // next request.
+            DWORD wait = WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, trimmed ? INFINITE : kIdleTrimMs);
+            if (wait == WAIT_TIMEOUT) {
+                ReleaseIdleMemory();
+                trimmed = true;
+            } else if (wait != WAIT_OBJECT_0 + 1) {
+                return 0;
+            }
             continue;
         }
-        if (GetLastError() != ERROR_TIMEOUT) {
-            continue;
+        trimmed = false;
+        if (WaitForSingleObject(g_quitEvent, 1000) != WAIT_TIMEOUT) {
+            return 0;
         }
-        DWORD now = GetTickCount();
-        if (!hungSince) {
-            hungSince = now;
-        }
-        if (now - hungSince < kHangLimitMs || reported) {
-            continue;
-        }
-        // Read without messages: the window's thread is the one that hangs.
-        HWND window = g_dispatchWindow.load();
-        HWND root = window ? GetAncestor(window, GA_ROOT) : nullptr;
-        WCHAR className[64]{};
-        WCHAR title[128]{};
-        if (root) {
-            GetClassNameW(root, className, ARRAYSIZE(className));
-            InternalGetWindowText(root, title, ARRAYSIZE(title));
-        }
-        int kind = -1;
-        if (root && !wcscmp(className, kHostClassName)) {
-            if (auto* dialog = reinterpret_cast<DialogWindow*>(GetWindowLongPtrW(root, GWLP_USERDATA))) {
-                kind = static_cast<int>(dialog->kind);
+        std::vector<std::pair<std::shared_ptr<DialogThread>, HWND>> threads;
+        {
+            DialogThreadsGuard guard;
+            for (auto const& thread : g_dialogThreads) {
+                if (thread->window) {
+                    threads.emplace_back(thread, thread->window);
+                }
             }
         }
-        Wh_Log(L"The UI thread hasn't answered for %u ms, in message 0x%04X to %s \"%s\" (dialog kind %d)",
-               now - hungSince, g_dispatchMessage.load(), className, title, kind);
-        // A debugger stopping the thread isn't a hang.
-        if (IsDebuggerPresent()) {
-            reported = true;
-            continue;
+        for (auto const& [thread, window] : threads) {
+            if (CheckDialogThread(*thread, window)) {
+                Wh_Log(L"Ending the dialog process; apps keep the classic dialogs until it's back");
+                TerminateProcess(GetCurrentProcess(), kHungExitCode);
+            }
         }
-        Wh_Log(L"Ending the dialog process; apps keep the classic dialogs until it's back");
-        TerminateProcess(GetCurrentProcess(), kHungExitCode);
     }
+}
+
+// Runs a dialog thread until the mod unloads.
+void RunDialogThread(DialogThread& thread) {
+    for (;;) {
+        DWORD wait = MsgWaitForMultipleObjectsEx(1, &g_quitEvent, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wait == WAIT_OBJECT_0) {
+            return;
+        }
+
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                return;
+            }
+            if (thread.host.preTranslate && thread.host.preTranslate(&msg)) {
+                continue;
+            }
+            TranslateMessage(&msg);
+            thread.dispatchWindow.store(msg.hwnd);
+            thread.dispatchMessage.store(msg.message);
+            DispatchMessageW(&msg);
+            thread.dispatchWindow.store(nullptr);
+        }
+        UpdateDialogThread(thread);
+    }
+}
+
+DWORD WINAPI DialogThreadProc(void* parameter) {
+    std::unique_ptr<std::shared_ptr<DialogThread>> held(static_cast<std::shared_ptr<DialogThread>*>(parameter));
+    DialogThread& thread = **held;
+    t_dialogThread = &thread;
+    winrt::init_apartment(winrt::apartment_type::single_threaded);
+
+    HWND window = thread.host.Start(*g_host) ? CreateRequestWindow() : nullptr;
+    if (window) {
+        {
+            DialogThreadsGuard guard;
+            thread.window = window;
+        }
+        PostMessageW(window, WM_APP_REQUEST, 0, 0);
+        RunDialogThread(thread);
+        CloseAllDialogs();
+    }
+
+    // Apps whose requests it can't take any more get their classic dialog.
+    std::deque<BrokerRequest*> left;
+    {
+        DialogThreadsGuard guard;
+        thread.ended = true;
+        thread.window = nullptr;
+        left.swap(thread.requests);
+    }
+    for (BrokerRequest* request : left) {
+        CloseHandle(request->pipe);
+        delete request;
+    }
+    if (window) {
+        DestroyWindow(window);
+    }
+    thread.host.Stop();
+    t_dialogThread = nullptr;
+    winrt::uninit_apartment();
     return 0;
+}
+
+// Keeps dispatching calls to this thread's apartment meanwhile: the others may
+// need it to stop XAML.
+void JoinDialogThreads() {
+    std::vector<std::shared_ptr<DialogThread>> threads;
+    {
+        DialogThreadsGuard guard;
+        g_dialogThreadsClosing = true;
+        threads.swap(g_dialogThreads);
+    }
+    for (auto const& thread : threads) {
+        DWORD index = 0;
+        if (FAILED(CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS | COWAIT_DISPATCH_WINDOW_MESSAGES, INFINITE, 1,
+                                            &thread->handle, &index))) {
+            WaitForSingleObject(thread->handle, INFINITE);
+        }
+        CloseHandle(thread->handle);
+    }
 }
 
 void RunMessageLoop() {
@@ -16797,40 +17543,35 @@ void RunMessageLoop() {
             if (msg.message == WM_QUIT) {
                 return;
             }
-            if (g_host->preTranslate && g_host->preTranslate(&msg)) {
-                continue;
-            }
             TranslateMessage(&msg);
-            g_dispatchWindow.store(msg.hwnd);
-            g_dispatchMessage.store(msg.message);
             DispatchMessageW(&msg);
-            g_dispatchWindow.store(nullptr);
         }
     }
 }
 
+// The first thread shows no dialogs: it keeps XAML running in the process and
+// looks after the fonts.
 DWORD WINAPI UiThreadProc(void*) {
     winrt::init_apartment(winrt::apartment_type::single_threaded);
 
     auto host = std::make_unique<XamlHost>();
-    g_host = host.get();
     if (!host->Start()) {
         // Without XAML this process has nothing to do.
         host->Stop();
         ExitProcess(1);
     }
+    g_host = host.get();
 
-    if (!CreateRequestWindow()) {
-        Wh_Log(L"Request window failed: %u", GetLastError());
-        host->Stop();
-        ExitProcess(1);
-    }
     g_fontCaches = new FontCaches();
     HWND fontWatcher = CreateFontWatcher();
+    {
+        // Ready for the first dialog.
+        DialogThreadsGuard guard;
+        StartDialogThread();
+    }
     g_pipeThread = CreateThread(nullptr, 0, PipeServerThreadProc, nullptr, 0, nullptr);
     if (!g_pipeThread) {
         Wh_Log(L"CreateThread failed: %u", GetLastError());
-        host->Stop();
         ExitProcess(1);
     }
     g_watchdogThread = CreateThread(nullptr, 0, WatchdogThreadProc, nullptr, 0, nullptr);
@@ -16842,8 +17583,7 @@ DWORD WINAPI UiThreadProc(void*) {
 
     WaitForSingleObject(g_pipeThread, INFINITE);
     CloseHandle(g_pipeThread);
-    CloseAllDialogs();
-    DestroyWindow(g_requestWindow);
+    JoinDialogThreads();
     StopFontWarmer();
     if (fontWatcher) {
         DestroyWindow(fontWatcher);
@@ -16857,11 +17597,28 @@ DWORD WINAPI UiThreadProc(void*) {
     return 0;
 }
 
+// With no window until a dialog opens, the process would count as background
+// work, which Windows runs slower to save power.
+void KeepFullSpeed() {
+    PROCESS_POWER_THROTTLING_STATE state{};
+    state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    if (!SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state))) {
+        Wh_Log(L"Couldn't turn off power throttling: %u", GetLastError());
+    }
+}
+
 BOOL WhTool_ModInit() {
     LoadSettings();
+    KeepFullSpeed();
 
     g_quitEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_quitEvent) {
+        Wh_Log(L"CreateEventW failed: %u", GetLastError());
+        return FALSE;
+    }
+    g_requestEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_requestEvent) {
         Wh_Log(L"CreateEventW failed: %u", GetLastError());
         return FALSE;
     }
@@ -16889,6 +17646,7 @@ void WhTool_ModUninit() {
         WaitForSingleObject(g_watchdogThread, INFINITE);
         CloseHandle(std::exchange(g_watchdogThread, nullptr));
     }
+    CloseHandle(g_requestEvent);
     CloseHandle(g_quitEvent);
 }
 
@@ -16993,7 +17751,7 @@ static bool IsSystemShellHostImage(PCWSTR path)
     return !expected.empty() && _wcsicmp(path, expected.c_str()) == 0;
 }
 
-// Accept the two Windhawk hosts and only the system copy of ShellHost.
+// Accept Windhawk's own hosts and only the system copy of ShellHost.
 bool IsDialogProcessImage(PCWSTR path) {
     PCWSTR file = wcsrchr(path, L'\\');
     if (!file) {
@@ -17004,7 +17762,6 @@ bool IsDialogProcessImage(PCWSTR path) {
 #else
     return _wcsicmp(file + 1, L"windhawk.exe") == 0 ||
            _wcsicmp(file + 1, L"windhawk-mod.exe") == 0 ||
-           _wcsicmp(file + 1, L"windhawk-mod-uiaccess.exe") == 0 ||
            (_wcsicmp(file + 1, L"shellhost.exe") == 0 && IsSystemShellHostImage(path));
 #endif
 }
@@ -17158,12 +17915,11 @@ bool PumpUntil(HANDLE event, HANDLE process, DWORD timeoutMs) {
     return signaled;
 }
 
-// An elevated app whose dialog process runs without elevation (Windhawk
-// 1.7.3, or 2.0 without UI Access) starts its own: the system ShellHost, as
-// on 1.7.3, which inherits the app's token, so there's no UAC prompt. It
-// serves every elevated app of the session until the mod unloads. A
-// ShellHost the mod doesn't load into, or that doesn't come to serve, is
-// ended: it would otherwise stay, elevated, until sign-out.
+// The main dialog process runs without elevation, so an elevated app starts
+// its own: the system ShellHost, as on 1.7.3, which inherits the app's token,
+// so there's no UAC prompt. It serves every elevated app of the session until
+// the mod unloads. A ShellHost the mod doesn't load into, or that doesn't come
+// to serve, is ended: it would otherwise stay, elevated, until sign-out.
 std::atomic<ULONGLONG> g_elevatedBrokerStart{0};
 constexpr DWORD kElevatedLoadTimeoutMs = 5000;
 constexpr DWORD kElevatedReadyTimeoutMs = 20000;
@@ -17406,9 +18162,8 @@ void PlaceSmoke(SmokeLayer& smoke, HWND above) {
     DwmSetWindowAttribute(smoke.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corners, sizeof(corners));
     DPI_AWARENESS_CONTEXT previous =
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    // Not elevated, the app can't place its window against the dialog
-    // process's, which runs with UIAccess: the layer, made before the dialog
-    // showed, is already under it.
+    // Made before the dialog showed, the layer is already under it when it
+    // can't be placed against it.
     if (!above || !SetWindowPos(smoke.hwnd, above, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
                                 SWP_NOACTIVATE | SWP_SHOWWINDOW)) {
         SetWindowPos(smoke.hwnd, nullptr, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
@@ -21202,15 +21957,16 @@ void UnhideStatusWindow(StatusWindow& window) {
 // Fully transparent and click-through like the progress window.
 void HideConflictsWindow(StatusWindow& window, HWND conflicts) {
     window.conflictsExStyle = GetWindowLongPtrW(conflicts, GWL_EXSTYLE);
-    OwnSetExStyle(conflicts,
-                      window.conflictsExStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT |
-                          WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
-    OwnSetLayeredWindowAttributes(conflicts, 0, 0, LWA_ALPHA);
     // A new window each time: the last one's place doesn't carry over.
     AcquireSRWLockExclusive(&g_statusLock);
     window.conflictsParked = false;
     ReleaseSRWLockExclusive(&g_statusLock);
+    // Known to the guards before the styles change.
     window.conflicts = conflicts;
+    OwnSetExStyle(conflicts,
+                      window.conflictsExStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT |
+                          WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+    OwnSetLayeredWindowAttributes(conflicts, 0, 0, LWA_ALPHA);
 }
 
 void UnhideConflictsWindow(StatusWindow& window) {
@@ -22147,7 +22903,7 @@ UINT FolderMessage() {
     static UINT message = RegisterWindowMessageW(L"DialogModernizer.NativeSheets.12");
     return message;
 }
-enum : WPARAM { kFolderStart = 1, kFolderInput, kFolderRestore, kFolderRefresh, kShortcutActionCompleted, kPropertyActionCompleted, kFolderActivateBroker };
+enum : WPARAM { kFolderStart = 1, kFolderInput, kFolderRestore, kFolderRefresh, kShortcutActionCompleted, kPropertyActionCompleted, kFolderActivateBroker, kFolderMenuAnswered };
 struct FolderNativeRef {
     HWND control = nullptr;
     int page = 0;
@@ -22272,6 +23028,13 @@ struct FolderNative {
     PropertyPage propertyKind = PropertyPage::Unknown;
     uint32_t propertyPendingAction=0,propertyCompletedAction=0;
     bool propertyCompletionDeferred=false;
+    // The menu the dialog shows for the page (UI thread), its answer from the
+    // transport, and the command to send once the page returns.
+    uint32_t menuSerial = 0;
+    bool menuShown = false;
+    std::atomic<uint32_t> menuAnswered{0}, menuChoice{0};
+    HWND menuCommandWindow = nullptr;
+    UINT menuCommand = 0;
     std::vector<BYTE> propertyLast;
     std::map<uint32_t,PropertyNativeRef> propertyRefs;
     bool shortcut = false;
@@ -22304,6 +23067,7 @@ struct FolderNative {
     bool wizardFinishEnabled = false, wizardCancelEnabled = true;
     std::vector<BYTE> wizardLast;
     std::map<HWND,HWND> wizardOwned; // temporary native modal owners, UI thread only
+    bool brokerEnabledForClose = false; // by EnableBrokerForClose, UI thread only
     uint32_t serial = 0, revision = 0, nextToken = 1;
     SRWLOCK lock = SRWLOCK_INIT;
     std::deque<std::vector<BYTE>> outbound;
@@ -22690,8 +23454,35 @@ void DetachFolder(std::shared_ptr<FolderNative> const& state, bool restore) {
     if (it != FolderWindows().end() && it->second == state) FolderWindows().erase(it);
 }
 
+// A native dialog owned by the WinUI window is going. A disabled window can't
+// take activation, which would go to another app's instead.
+void EnableBrokerForClose(HWND hwnd) {
+    HWND broker = GetWindow(hwnd, GW_OWNER);
+    if (!broker || !IsWindowVisible(hwnd) || IsWindowEnabled(broker)) {
+        return;
+    }
+    std::shared_ptr<FolderNative> state;
+    {
+        FolderLockGuard guard(g_folderLock, false);
+        for (auto const& [native, open] : FolderWindows()) {
+            if (open->broker.load() == broker && !open->detached) {
+                state = open;
+                break;
+            }
+        }
+    }
+    if (!state || GetWindowThreadProcessId(state->hwnd, nullptr) != GetCurrentThreadId() || !state->wizardOwned.contains(hwnd)) {
+        return;
+    }
+    state->brokerEnabledForClose = true;
+    EnableWindow(broker, TRUE);
+}
+
 LRESULT CALLBACK FolderCbt(int code, WPARAM wParam, LPARAM lParam) {
     FolderCall call;
+    if (code == HCBT_DESTROYWND) {
+        EnableBrokerForClose(reinterpret_cast<HWND>(wParam));
+    }
     if (code == HCBT_ACTIVATE) {
         HWND hwnd = reinterpret_cast<HWND>(wParam);
         if (auto state = FolderNativeFor(hwnd); state && !state->detached) {
@@ -22708,6 +23499,11 @@ LRESULT CALLBACK FolderCbt(int code, WPARAM wParam, LPARAM lParam) {
                 catch (...) { return CallNextHookEx(nullptr,code,wParam,lParam); }
             }
             SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(state->broker.load()));
+            // The same action opened another one.
+            if (std::exchange(state->brokerEnabledForClose, false) &&
+                (state->wizardDispatchDepth || state->propertyPendingAction > state->propertyCompletedAction)) {
+                EnableWindow(state->broker, FALSE);
+            }
         }
     }
     return CallNextHookEx(nullptr, code, wParam, lParam);
@@ -24400,6 +25196,15 @@ void RunFolderTransport(std::shared_ptr<FolderNative> const& state) {
             if (header.type == kSessionClassic && read == sizeof(SessionHeader)) {
                 if (!state->detached && !closing) PostMessageW(state->hwnd, FolderMessage(), kFolderRestore, state->serial);
                 reading = startRead(); failed = !reading; continue;
+            }
+            if (header.type == kSessionMenuChosen && state->properties && read == sizeof(SessionHeader)) {
+                state->menuChoice = static_cast<uint32_t>(header.b);
+                state->menuAnswered = static_cast<uint32_t>(header.a);
+                // Wakes the menu's wait.
+                PostMessageW(state->hwnd, FolderMessage(), kFolderMenuAnswered, state->serial);
+                reading = startRead();
+                failed = !reading;
+                continue;
             }
             if ((header.type != kSessionShown && header.type != (state->find ? kSessionFindAction : state->picker ? kSessionPickerAction : state->properties ? kSessionPropertyAction : state->wizard ? kSessionWizardAction : kSessionFolderAction)) ||
                 ((header.type==kSessionShown || (!state->wizard&&!state->properties&&!state->picker&&!state->find)) && read!=sizeof(SessionHeader))) { failed = true; break; }
@@ -26235,6 +27040,180 @@ void ShowClassicPage(FolderNative& state, HWND page) {
     DialogBoxIndirectParamW(GetModuleHandleW(nullptr), &source.dialog, state.hwnd, ClassicPageProc, reinterpret_cast<LPARAM>(&host));
     ReturnClassicPage(host);
 }
+// Reads a menu as its owner prepares it; false for one with items only their
+// owner can draw.
+bool ReadNativeMenu(HMENU menu, HWND owner, bool notify, uint32_t depth, std::vector<NativeMenuItem>& items) {
+    for (int i = 0, count = GetMenuItemCount(menu); i < count; ++i) {
+        WCHAR text[1024]{};
+        MENUITEMINFOW info{sizeof(info)};
+        info.fMask = MIIM_FTYPE | MIIM_STRING | MIIM_ID | MIIM_STATE | MIIM_SUBMENU | MIIM_BITMAP;
+        info.dwTypeData = text;
+        info.cch = ARRAYSIZE(text);
+        if (!GetMenuItemInfoW(menu, i, TRUE, &info) || items.size() >= kMaxMenuItems) {
+            return false;
+        }
+        NativeMenuItem item;
+        item.depth = depth;
+        if (info.fType & MFT_SEPARATOR) {
+            item.flags = kMenuSeparator;
+            items.push_back(std::move(item));
+            continue;
+        }
+        std::wstring label = text;
+        if (size_t tab = label.find(L'\t'); tab != std::wstring::npos) {
+            item.shortcut = label.substr(tab + 1);
+            label.resize(tab);
+        }
+        item.text = CleanLabel(label);
+        if (item.text.empty()) {
+            return false;
+        }
+        item.id = info.wID;
+        if (!(info.fState & (MFS_DISABLED | MFS_GRAYED))) {
+            item.flags |= kMenuEnabled;
+        }
+        if (info.fState & MFS_CHECKED) {
+            item.flags |= (info.fType & MFT_RADIOCHECK) ? kMenuRadio : kMenuChecked;
+        }
+        if (info.fState & MFS_DEFAULT) {
+            item.flags |= kMenuDefault;
+        }
+        // HBMMENU_CALLBACK and the system's own are small numbers.
+        IconPixelData icon;
+        if (reinterpret_cast<ULONG_PTR>(info.hbmpItem) > 16 && BitmapPixels(info.hbmpItem, icon) &&
+            icon.width <= static_cast<int>(kMaxMenuIconSize) && icon.height <= static_cast<int>(kMaxMenuIconSize)) {
+            item.iconWidth = static_cast<uint32_t>(icon.width);
+            item.iconHeight = static_cast<uint32_t>(icon.height);
+            item.icon = std::move(icon.pixels);
+        }
+        if (!info.hSubMenu) {
+            items.push_back(std::move(item));
+            continue;
+        }
+        if (depth >= kMaxMenuDepth) {
+            return false;
+        }
+        item.flags |= kMenuSubmenu;
+        items.push_back(std::move(item));
+        if (notify) {
+            SendMessageW(owner, WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(info.hSubMenu), MAKELPARAM(i, FALSE));
+        }
+        if (!ReadNativeMenu(info.hSubMenu, owner, notify, depth + 1, items)) {
+            return false;
+        }
+    }
+    return true;
+}
+// Has the dialog show the menu, and waits for the choice as the menu's own
+// loop would. False to show the native one.
+bool ShowMenuInDialog(FolderNative& state, HMENU menu, UINT flags, HWND owner, UINT& chosen) {
+    if (!state.properties || state.detached || !state.broker || !IsMenu(menu) || GetAncestor(owner, GA_ROOT) != state.hwnd) {
+        return false;
+    }
+    state.menuShown = true;
+    bool notify = !(flags & TPM_NONOTIFY);
+    if (notify) {
+        SendMessageW(owner, WM_ENTERMENULOOP, TRUE, 0);
+        SendMessageW(owner, WM_INITMENU, reinterpret_cast<WPARAM>(menu), 0);
+        SendMessageW(owner, WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(menu), 0);
+    }
+    auto done = [&] {
+        if (notify && IsWindow(owner)) {
+            SendMessageW(owner, WM_EXITMENULOOP, TRUE, 0);
+        }
+    };
+    chosen = 0;
+    std::vector<NativeMenuItem> items;
+    if (!ReadNativeMenu(menu, owner, notify, 0, items)) {
+        Wh_Log(L"Properties: keeping a native menu (its owner draws it)");
+        done();
+        return false;
+    }
+    if (items.empty()) {
+        done();
+        return true;
+    }
+    uint32_t serial = ++state.menuSerial;
+    QueueFolderMessage(state, kSessionMenu, static_cast<int32_t>(serial), PackNativeMenu(items));
+    while (!state.detached && state.menuAnswered != serial && IsWindow(state.hwnd)) {
+        if (MsgWaitForMultipleObjectsEx(1, &g_unloadEvent, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0) {
+            break;
+        }
+        MSG msg;
+        while (!state.detached && state.menuAnswered != serial && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                PostQuitMessage(static_cast<int>(msg.wParam));
+                done();
+                return true;
+            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    if (!state.detached && state.menuAnswered == serial) {
+        UINT choice = state.menuChoice;
+        if (std::any_of(items.begin(), items.end(), [choice](auto const& item) {
+                return item.id == choice && (item.flags & kMenuEnabled) && !(item.flags & (kMenuSubmenu | kMenuSeparator));
+            })) {
+            chosen = choice;
+        }
+    }
+    done();
+    return true;
+}
+BOOL MenuInDialog(FolderNative& state, UINT flags, HWND owner, UINT chosen) {
+    if (flags & TPM_RETURNCMD) {
+        return static_cast<BOOL>(chosen);
+    }
+    // The native one posts it; sent from the action instead, so what it opens
+    // still belongs to the dialog.
+    if (chosen) {
+        state.menuCommandWindow = owner;
+        state.menuCommand = chosen;
+    }
+    return TRUE;
+}
+void SendPropertyMenuCommand(FolderNative& state) {
+    HWND window = std::exchange(state.menuCommandWindow, nullptr);
+    UINT command = std::exchange(state.menuCommand, 0u);
+    if (command && !state.detached && IsWindow(window)) {
+        SendMessageW(window, WM_COMMAND, MAKEWPARAM(command, 0), 0);
+    }
+}
+// Asks a control for its context menu, as the keyboard does: pages then place
+// it by the selection. Pages without one can still handle a list's NM_RCLICK.
+void OpenPropertyMenu(FolderNative& state, HWND control, int index, LPARAM identity) {
+    HWND page = GetParent(control);
+    bool list = FolderClass(control, WC_LISTVIEWW);
+    RECT client{};
+    GetClientRect(control, &client);
+    POINT at{std::max(0L, client.right - 1), std::max(0L, client.bottom - 1)};
+    if (RECT rect{}; list && index >= 0 && ListView_GetItemRect(control, index, &rect, LVIR_LABEL)) {
+        at = {rect.left + 4, rect.top + 4};
+    }
+    // For a page that looks under the pointer, and for a menu it draws.
+    RECT window{};
+    POINT screen = at;
+    POINT cursor{};
+    GetWindowRect(state.hwnd, &window);
+    ClientToScreen(control, &screen);
+    GetCursorPos(&cursor);
+    constexpr UINT kMove = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+    SetWindowPos(state.hwnd, nullptr, window.left + cursor.x - screen.x, window.top + cursor.y - screen.y, 0, 0, kMove);
+    state.menuShown = false;
+    SendMessageW(control, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(control), MAKELPARAM(-1, -1));
+    if (!state.menuShown && !state.detached && list && IsWindow(control)) {
+        NMITEMACTIVATE click{};
+        click.hdr = {control, static_cast<UINT_PTR>(GetDlgCtrlID(control)), static_cast<UINT>(NM_RCLICK)};
+        click.iItem = index;
+        click.lParam = identity;
+        click.ptAction = at;
+        SendMessageW(page, WM_NOTIFY, click.hdr.idFrom, reinterpret_cast<LPARAM>(&click));
+    }
+    if (!state.detached && IsWindow(state.hwnd)) {
+        SetWindowPos(state.hwnd, nullptr, window.left, window.top, 0, 0, kMove);
+    }
+}
 void InvokeProperties(FolderNative& state,FolderNative::Input const& input) {
     auto const& action=input.header;
     if(action.b<=0||static_cast<uint32_t>(action.b)<=state.propertyCompletedAction)return;
@@ -26349,6 +27328,8 @@ void InvokeProperties(FolderNative& state,FolderNative::Input const& input) {
                 SendMessageW(nativeOwner,WM_COMMAND,MAKEWPARAM(id,EN_CHANGE),reinterpret_cast<LPARAM>(c));
             }
             SendMessageW(nativeOwner,WM_VSCROLL,MAKEWPARAM(SB_THUMBPOSITION,static_cast<WORD>(input.level)),reinterpret_cast<LPARAM>(spin));
+        } else if (ref.kind == PropertyControl::Slider && input.text == kPropertyMenuAction) {
+            OpenPropertyMenu(state, c, -1, 0);
         } else if(ref.kind==PropertyControl::Slider) {
             int low=static_cast<int>(SendMessageW(c,TBM_GETRANGEMIN,0,0)),high=static_cast<int>(SendMessageW(c,TBM_GETRANGEMAX,0,0));
             if(input.level<low||input.level>high)winrt::throw_hresult(E_INVALIDARG);
@@ -26391,6 +27372,21 @@ void InvokeProperties(FolderNative& state,FolderNative::Input const& input) {
             changed.st = value;
             SendMessageW(nativeOwner,WM_NOTIFY,id,reinterpret_cast<LPARAM>(&changed));
         } else if(ref.kind==PropertyControl::List) {
+            bool menu = input.text == kPropertyMenuAction;
+            if (menu && FolderClass(c, L"SHELLDLL_DefView")) {
+                PostMessageW(state.hwnd, FolderMessage(), kPropertyActionCompleted, state.serial);
+                return;
+            }
+            if (menu && !input.level) {
+                // Beside the items: a list deselects them, the others don't tell.
+                if (FolderClass(c, WC_LISTVIEWW)) {
+                    ListView_SetItemState(c, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+                    OpenPropertyMenu(state, c, -1, 0);
+                    SendPropertyMenuCommand(state);
+                }
+                PostMessageW(state.hwnd, FolderMessage(), kPropertyActionCompleted, state.serial);
+                return;
+            }
             if(!input.level||input.level==INT_MIN)winrt::throw_hresult(E_INVALIDARG);
             uint32_t itemToken=static_cast<uint32_t>(input.level<0?-input.level:input.level);
             auto selected=std::find_if(ref.items.begin(),ref.items.end(),[&](auto const& item){return item.token==itemToken;});
@@ -26416,10 +27412,21 @@ void InvokeProperties(FolderNative& state,FolderNative::Input const& input) {
             } else if (PropertyListStillMatches(ref, index)) {
                 ListView_SetItemState(c,-1,0,LVIS_SELECTED|LVIS_FOCUSED);
                 ListView_SetItemState(c,index,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);ListView_EnsureVisible(c,index,FALSE);
-                NMITEMACTIVATE item{};item.hdr={c,static_cast<UINT_PTR>(id),input.level<0?NM_DBLCLK:NM_CLICK};
-                item.iItem=index;item.lParam=ref.identities[index];RECT rect{};
-                if(ListView_GetItemRect(c,index,&rect,LVIR_BOUNDS))item.ptAction={rect.left+4,rect.top+4};
-                SendMessageW(nativeOwner,WM_NOTIFY,id,reinterpret_cast<LPARAM>(&item));
+                if (!menu) {
+                    NMITEMACTIVATE item{};
+                    item.hdr = {c, static_cast<UINT_PTR>(id), input.level < 0 ? NM_DBLCLK : NM_CLICK};
+                    item.iItem = index;
+                    item.lParam = ref.identities[index];
+                    if (RECT rect{}; ListView_GetItemRect(c, index, &rect, LVIR_BOUNDS)) {
+                        item.ptAction = {rect.left + 4, rect.top + 4};
+                    }
+                    SendMessageW(nativeOwner, WM_NOTIFY, id, reinterpret_cast<LPARAM>(&item));
+                }
+            } else {
+                menu = false;
+            }
+            if (menu && IsWindow(c)) {
+                OpenPropertyMenu(state, c, index, ref.identities[index]);
             }
         } else if(ref.kind==PropertyControl::Detail) {
             LVITEMW item{};item.mask=LVIF_PARAM;item.iItem=ref.index;
@@ -26468,6 +27475,7 @@ void InvokeProperties(FolderNative& state,FolderNative::Input const& input) {
                 if(RedirectIconPick(c,false,path,index)){state.propertyIconPath=input.text;state.propertyIconIndex=index;}
             } else SendMessageW(nativeOwner,WM_COMMAND,MAKEWPARAM(id,BN_CLICKED),reinterpret_cast<LPARAM>(c));
         } else winrt::throw_hresult(E_INVALIDARG);
+        SendPropertyMenuCommand(state);
     }
     if(!state.detached)PostMessageW(state.hwnd,FolderMessage(),kPropertyActionCompleted,state.serial);
 }
@@ -27260,16 +28268,17 @@ void JoinFolderThreads() {
 // opacity, its cloak and the styles hiding it stay as this mod set them.
 enum class NativeHiding { None, Layered, Cloaked };
 
-bool CalledFromThisModule(void* address) {
-    auto base = reinterpret_cast<BYTE*>(&__ImageBase);
-    auto headers = reinterpret_cast<IMAGE_NT_HEADERS*>(base + __ImageBase.e_lfanew);
-    auto at = static_cast<BYTE*>(address);
-    return at >= base && at < base + headers->OptionalHeader.SizeOfImage;
-}
-
-bool ForeignCall(void* address) {
-    return !t_ownWindowChange && !CalledFromThisModule(address);
-}
+// Whether a guarded call is another module's. The mark of this mod's own
+// change covers that call alone: the messages it sends run the app's and
+// other mods' code, whose calls are guarded like any other.
+struct GuardedCall {
+    const int own = std::exchange(t_ownWindowChange, 0);
+    const bool foreign = !own;
+    GuardedCall() = default;
+    ~GuardedCall() { t_ownWindowChange = own; }
+    GuardedCall(const GuardedCall&) = delete;
+    GuardedCall& operator=(const GuardedCall&) = delete;
+};
 
 // Without waiting: a thread holding a lock while it changes a window passes.
 NativeHiding HiddenNative(HWND hwnd) {
@@ -27302,7 +28311,8 @@ NativeHiding HiddenNative(HWND hwnd) {
 using SetLayeredWindowAttributes_t = decltype(&SetLayeredWindowAttributes);
 SetLayeredWindowAttributes_t SetLayeredWindowAttributes_Original;
 BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF key, BYTE alpha, DWORD flags) {
-    if (ForeignCall(__builtin_return_address(0)) && HiddenNative(hwnd) == NativeHiding::Layered) {
+    GuardedCall call;
+    if (call.foreign && HiddenNative(hwnd) == NativeHiding::Layered) {
         return TRUE;
     }
     return SetLayeredWindowAttributes_Original(hwnd, key, alpha, flags);
@@ -27311,8 +28321,9 @@ BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF key, BYTE alpha,
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size) {
+    GuardedCall call;
     if (attribute == DWMWA_CLOAK && value && size >= sizeof(BOOL) && !*static_cast<const BOOL*>(value) &&
-        ForeignCall(__builtin_return_address(0)) && (HiddenNative(hwnd) == NativeHiding::Cloaked || hwnd == t_findCreated)) {
+        call.foreign && (HiddenNative(hwnd) == NativeHiding::Cloaked || hwnd == t_findCreated)) {
         return S_OK;
     }
     return DwmSetWindowAttribute_Original(hwnd, attribute, value, size);
@@ -27334,7 +28345,8 @@ LONG_PTR KeepHidingStyles(HWND hwnd, LONG_PTR value) {
 using SetWindowLongW_t = decltype(&SetWindowLongW);
 SetWindowLongW_t SetWindowLongW_Original;
 LONG WINAPI SetWindowLongW_Hook(HWND hwnd, int index, LONG value) {
-    if (index == GWL_EXSTYLE && ForeignCall(__builtin_return_address(0))) {
+    GuardedCall call;
+    if (index == GWL_EXSTYLE && call.foreign) {
         value = static_cast<LONG>(KeepHidingStyles(hwnd, value));
     }
     return SetWindowLongW_Original(hwnd, index, value);
@@ -27344,7 +28356,8 @@ LONG WINAPI SetWindowLongW_Hook(HWND hwnd, int index, LONG value) {
 using SetWindowLongPtrW_t = decltype(&SetWindowLongPtrW);
 SetWindowLongPtrW_t SetWindowLongPtrW_Original;
 LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hwnd, int index, LONG_PTR value) {
-    if (index == GWL_EXSTYLE && ForeignCall(__builtin_return_address(0))) {
+    GuardedCall call;
+    if (index == GWL_EXSTYLE && call.foreign) {
         value = KeepHidingStyles(hwnd, value);
     }
     return SetWindowLongPtrW_Original(hwnd, index, value);
@@ -27354,7 +28367,8 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hwnd, int index, LONG_PTR value) {
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
 BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int width, int height, UINT flags) {
-    if (!(flags & SWP_NOMOVE) && ForeignCall(__builtin_return_address(0)) && KeepParked(hwnd, x, y)) {
+    GuardedCall call;
+    if (!(flags & SWP_NOMOVE) && call.foreign && KeepParked(hwnd, x, y)) {
         x = kParkedPosition;
         y = kParkedPosition;
     }
@@ -27364,11 +28378,48 @@ BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int width, in
 using MoveWindow_t = decltype(&MoveWindow);
 MoveWindow_t MoveWindow_Original;
 BOOL WINAPI MoveWindow_Hook(HWND hwnd, int x, int y, int width, int height, BOOL repaint) {
-    if (ForeignCall(__builtin_return_address(0)) && KeepParked(hwnd, x, y)) {
+    GuardedCall call;
+    if (call.foreign && KeepParked(hwnd, x, y)) {
         x = kParkedPosition;
         y = kParkedPosition;
     }
     return MoveWindow_Original(hwnd, x, y, width, height, repaint);
+}
+
+// A native-backed page's popup menu is the dialog's to show.
+bool ShowOwnMenu(HMENU menu, UINT flags, HWND owner, BOOL& result) {
+    if (!t_folderAction) {
+        return false;
+    }
+    FolderCall call;
+    FolderNative& state = *t_folderAction;
+    UINT chosen = 0;
+    try {
+        if (!ShowMenuInDialog(state, menu, flags, owner, chosen)) {
+            return false;
+        }
+    } catch (...) {
+        Wh_Log(L"Properties: could not show a menu; keeping the native one");
+        return false;
+    }
+    result = MenuInDialog(state, flags, owner, chosen);
+    return true;
+}
+
+using TrackPopupMenu_t = decltype(&TrackPopupMenu);
+TrackPopupMenu_t TrackPopupMenu_Original;
+BOOL WINAPI TrackPopupMenu_Hook(HMENU menu, UINT flags, int x, int y, int reserved, HWND owner, const RECT* rect) {
+    BOOL result = FALSE;
+    return ShowOwnMenu(menu, flags, owner, result) ? result
+                                                   : TrackPopupMenu_Original(menu, flags, x, y, reserved, owner, rect);
+}
+
+using TrackPopupMenuEx_t = decltype(&TrackPopupMenuEx);
+TrackPopupMenuEx_t TrackPopupMenuEx_Original;
+BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu, UINT flags, int x, int y, HWND owner, TPMPARAMS* params) {
+    BOOL result = FALSE;
+    return ShowOwnMenu(menu, flags, owner, result) ? result
+                                                   : TrackPopupMenuEx_Original(menu, flags, x, y, owner, params);
 }
 
 template <typename T>
@@ -27433,6 +28484,8 @@ bool HookUser32(HMODULE user32) {
     hooked &= HookExport(user32, "SetWindowLongW", SetWindowLongW_Hook, &SetWindowLongW_Original);
     hooked &= HookExport(user32, "SetWindowPos", SetWindowPos_Hook, &SetWindowPos_Original);
     hooked &= HookExport(user32, "MoveWindow", MoveWindow_Hook, &MoveWindow_Original);
+    hooked &= HookExport(user32, "TrackPopupMenu", TrackPopupMenu_Hook, &TrackPopupMenu_Original);
+    hooked &= HookExport(user32, "TrackPopupMenuEx", TrackPopupMenuEx_Hook, &TrackPopupMenuEx_Original);
 #ifdef _WIN64
     hooked &= HookExport(user32, "SetWindowLongPtrW", SetWindowLongPtrW_Hook, &SetWindowLongPtrW_Original);
 #endif
@@ -27629,15 +28682,13 @@ static DialogProcessRole DialogProcessRoleFor(
 {
     if (_wcsicmp(image, L"windhawk.exe") == 0)
         return DialogProcessRole::Tool;
-    // Windhawk 2.0 starts the UIAccess host when it can, so that the dialogs
-    // can be owned by elevated apps, and the normal one otherwise.
-    if (_wcsicmp(image, L"windhawk-mod.exe") == 0 ||
-        _wcsicmp(image, L"windhawk-mod-uiaccess.exe") == 0)
+    if (_wcsicmp(image, L"windhawk-mod.exe") == 0)
         return toolArgument == ToolModArgument::Own
             ? DialogProcessRole::Tool : DialogProcessRole::Ignore;
     if (systemShellHost && toolArgument == ToolModArgument::Own)
         return DialogProcessRole::ShellHostTool;
     if (toolArgument != ToolModArgument::None ||
+        _wcsicmp(image, L"windhawk-mod-uiaccess.exe") == 0 ||
         _wcsicmp(image, L"windhawk-mod-elevated.exe") == 0)
         return DialogProcessRole::Ignore;
     return DialogProcessRole::Client;
