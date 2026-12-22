@@ -1,21 +1,20 @@
 // ==WindhawkMod==
-// @id             win8-network-flyout-restorer
+// @id             win8-network-flyout-restorer2
 // @name           Windows 8 Network Flyout Recreation
-// @description    This mod recreates the Windows 8/8.1 network flyout: it recreates and restores, when possible, the original one
+// @description    This mod recreates the Windows 8/8.1 network flyout, or restores the original one on older Windows builds
 // @version        2.0.0
 // @author         babamohammed
 // @github         https://github.com/babamohammed2022
 // @include        explorer.exe
 // @include        RetroBar.exe
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lgdi32 -ldwmapi -luxtheme -lole32 -lshell32 -luser32 -lcomctl32 -liphlpapi -lwlanapi -luuid -lshlwapi -ladvapi32 -lmsimg32
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lgdi32 -ldwmapi -lole32 -lshell32 -luser32 -lcomctl32 -liphlpapi -lwlanapi -luuid -lshlwapi -ladvapi32 -lmsimg32
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
 # Windows 8 Network Flyout Recreation
 
 This mod recreates the Windows 8/8.1 network flyout and restores, when possible, the original one on Windows 10 and Windows 11.
-It displays available Wi-Fi networks and supports connecting, disconnecting,
-Ethernet, privacy mode, and several interface languages.
+Version 2.0.0 replaces the previous implementation with a recreation, while retaining best-effort restoration on supported older builds. It displays available Wi-Fi networks and supports connecting, disconnecting, Ethernet, privacy mode, and several interface languages.
 
 ![Screenshot](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/win81network.png)
 
@@ -36,15 +35,12 @@ The recreation supports the languages listed in the Language setting. Automatic 
 
 In recreation mode, Explorer calls that open `ms-availablenetworks:` through ShellExecuteW or ShellExecuteExW can be redirected to the flyout (for example, with StartAllBack). As in the Windows 7 mod, the URI is recognised in the file or parameters and the flyout is toggled. This is best effort, depends on the call path and the interception setting, and does not cover WinRT activation or calls made in other processes. Taskbar mods can instead use the existing Win7 companion IPC protocol.
 
-Network and Sharing Center remains unchanged. Disable other network flyout mods to avoid conflicts. This custom recreation uses the ID `win8-network-flyout-restorer`, the same as the published Windows 8 Network Flyout Restorer, and cannot be installed alongside it under that ID. Its implementation and settings are different; old settings may not migrate.
+The recreated pane uses its own colors and does not fully follow Windows High Contrast themes. The former theme, rounded-corner and network-location options were removed because they had no visible effect in this layout.
 
-SSID display uses strict UTF-8 when valid; otherwise each byte is displayed using its U+00xx value. NUL is shown as U+2400 and other controls as U+FFFD. This is a display convention, not encoding detection or a lossless representation. Raw SSID bytes remain in use for network matching and connection. If WLAN notification registration fails, the error is logged; periodic refresh, if enabled, can update the list, but notification-dependent connection results may be delayed or time out.
-
-At unload the WLAN callback must be stopped before its state or the mod is destroyed. If both documented unregister and close operations fail, unload waits and retries rather than risking execution in an unloaded DLL; restarting Explorer may be needed if this error persists.
+Network and Sharing Center remains unchanged. Disable other network flyout mods to avoid conflicts. Some settings from version 1.0.0 may not carry over.
 
 ## Credits
 - AdmXP8: original Windows 8x Network Flyout Recreation.
-- babamohammed2022: Windows 8 Network Flyout Restorer; native-mode registry-hook inspiration.
 */
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
@@ -62,12 +58,6 @@ At unload the WLAN callback must be stopped before its state or the mod is destr
   $options:
     - win81: Windows 8.1 (default)
     - win8: Windows 8
-- theme: light
-  $name: Theme (classic controls)
-  $description: This setting selects the light or dark palette for classic controls and menus in the recreation. The Charms pane uses its separate background color setting. High Contrast uses system colors.
-  $options:
-    - light: Light (default)
-    - dark: Dark
 - language: auto
   $name: Language
   $description: This setting determines the user interface language. It follows the system language by default.
@@ -118,12 +108,6 @@ At unload the WLAN callback must be stopped before its state or the mod is destr
   $options:
     - right: Right (Windows 8)
     - left: Left
-- useRoundedCorners: false
-  $name: Account for rounded tray corners
-  $description: This setting adjusts positioning for taskbars with rounded corners.
-- useNetworkLocationIcons: false
-  $name: Detect network location (legacy)
-  $description: This setting enables detection of the network category. This recreation does not display the old location icons.
 - charmsWifiIconOffsetY: 0
   $name: Wi-Fi icon vertical offset
   $description: This setting adjusts the Wi-Fi icon vertically by the specified number of pixels.
@@ -138,7 +122,6 @@ At unload the WLAN callback must be stopped before its state or the mod is destr
 #include <ipifcons.h>
 #include <wlanapi.h>
 #include <objbase.h>
-#include <uxtheme.h>
 #include <dwmapi.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -187,8 +170,6 @@ static bool ShouldLogPeriodic(std::atomic<ULONGLONG>& last, ULONGLONG intervalMs
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #define HINST_THISCOMPONENT ((HINSTANCE)&__ImageBase)
 
-// =========================================================
-// Dark context menu support (right-click menu only)
 #define WINDOW_WIDTH_BASE        300
 #define WINDOW_HEIGHT_BASE       405
 #define HEADER_HEIGHT_BASE       105
@@ -332,7 +313,7 @@ static COLORREF CharmsPaneBg(void);
 // Back-arrow circle shown left of the "Networks" title while the
 // password field is open (Windows 8 key-entry page look). Clicking it
 // collapses the expanded row, like the real back button:
-#define CHARMS_BACKARROW_SIZE         31  // drawn diameter at 100% scaling
+#define CHARMS_BACKARROW_SIZE         28  // screenshot reference at 100% DPI
 #define CHARMS_BACKARROW_GAP          10  // gap between arrow and title
 // Windows 8 key-entry page (Connect on an unsaved network): vertical gaps
 // Password page spacing.
@@ -375,17 +356,8 @@ static volatile LONG g_CharmsVsyncGen  = 0;
 static volatile LONG g_CharmsTickPosted = 0;
 static UINT     g_CharmsRefreshPeriodMs = 16;
 static int      g_CharmsContentOffsetX = 0;
-static HDC      g_hdcCharmsContentLayer = NULL;
-static HBITMAP  g_hbmCharmsContentLayer = NULL;
-static HDC      g_hdcCharmsTitleLayer   = NULL;
-static HBITMAP  g_hbmCharmsTitleLayer   = NULL;
-static int      g_charmsLayerW = 0, g_charmsLayerH = 0;
 static int      g_CharmsLayerMode = 0;  // 0 full, 1 content w/o title, 2 title only
 static COLORREF g_CharmsFadeTextColor = RGB(255,255,255);
-static HDC      g_hdcCharmsTitleMask = NULL;
-static HBITMAP  g_hbmCharmsTitleMask = NULL;
-static HDC      g_hdcCharmsScratch   = NULL;
-static HBITMAP  g_hbmCharmsScratch   = NULL;
 static int      g_CharmsPaneOffsetX    = 0;
 static int      g_CharmsContentFrom    = 0;
 static int      g_CharmsContentTo      = 0;
@@ -414,17 +386,6 @@ static int  ROW_HEIGHT_EXPANDED = ROW_HEIGHT_EXPANDED_BASE;
 static inline int ScaleDpi(int valueAt96dpi) {
     return MulDiv(valueAt96dpi, (int)g_dpi, 96);
 }
-typedef struct {
-    WCHAR profileName[33];
-    GUID interfaceGuid;
-} WlanProfileDialogContext;
-static HANDLE g_hProfileDialogThread = NULL;
-// Shared by InitRefreshButtonRect (hit-testing) and the paint handler
-// (drawing), so the two can't drift apart the way two copies of this
-// expression could.
-static inline int GetRefreshButtonLeftOffset() {
-    return (WINDOW_WIDTH * 7) / 1000;
-}
 
 // Define settings early so they are available to RecalcDpiMetrics and UI helpers
 struct ModSettings {
@@ -434,9 +395,6 @@ struct ModSettings {
     int  refreshInterval;
     int  language;
     BOOL enableHotkey;
-    BOOL useRoundedCorners;
-    BOOL useNetworkLocationIcons;  // Enable legacy network-category detection
-    int  theme;          // 0=light, 1=dark
     int  charmsBackgroundMode;  // 0=default purple, 1=Windows accent, 2=custom
     COLORREF charmsCustomColor; // used when charmsBackgroundMode == 2
     int  charmsTextIndent;      // extra left indent for the texts, in px (right-side controls unaffected)
@@ -492,8 +450,6 @@ void LoadSettings() {
     else if (_wcsicmp(lang.get(), L"tr") == 0) raw_language = 11;
 
     int raw_enableHotkey = Wh_GetIntSetting(L"enableHotkey");
-    int raw_roundedCorners = Wh_GetIntSetting(L"useRoundedCorners");
-    int raw_netLocIcons = Wh_GetIntSetting(L"useNetworkLocationIcons");
     WindhawkUtils::StringSetting bgMode =
         WindhawkUtils::StringSetting::make(L"charmsBackgroundColor");
     int raw_bgMode = 0;  // 0=default purple
@@ -513,8 +469,6 @@ void LoadSettings() {
     if (raw_wifiOffY >  60) raw_wifiOffY =  60;
     WindhawkUtils::StringSetting btnAlign = WindhawkUtils::StringSetting::make(L"charmsButtonsAlign");
     int raw_btnLeft = (_wcsicmp(btnAlign.get(), L"left") == 0) ? 1 : 0;
-    WindhawkUtils::StringSetting theme = WindhawkUtils::StringSetting::make(L"theme");
-    int raw_theme = (_wcsicmp(theme.get(), L"dark") == 0) ? 1 : 0;
     
     g_Settings.styleWin8                 = raw_styleWin8;
     g_Settings.interceptNativeFlyout     = raw_intercept   != 0;
@@ -522,9 +476,6 @@ void LoadSettings() {
     g_Settings.refreshInterval           = raw_refresh;
     g_Settings.language                 = raw_language;
     g_Settings.enableHotkey             = raw_enableHotkey != 0;
-    g_Settings.useRoundedCorners        = raw_roundedCorners != 0;
-    g_Settings.useNetworkLocationIcons  = raw_netLocIcons != 0;
-    g_Settings.theme                    = raw_theme;
     g_Settings.charmsBackgroundMode     = raw_bgMode;
     g_Settings.charmsCustomColor        = raw_customColor;
     g_Settings.charmsTextIndent         = raw_indent;
@@ -537,62 +488,18 @@ void LoadSettings() {
     }
 }
 
-// ----------------------------------------------------------------------------
-// High Contrast support
-// When a High Contrast theme is active, the flyout abandons its custom
-// light/dark palettes and follows the system colors, matching the behaviour
-// of the classic old interface and the Action Center Recreation mod.
-// The state is cached with a short TTL so the paint path does not pay a
-// SystemParametersInfo call on every redraw. A dedicated WM_SETTINGCHANGE/
-// SPI_SETHIGHCONTRAST handler force-refreshes the cache and invalidates
-// any open flyout, so switching into/out of High Contrast is immediate.
-// ----------------------------------------------------------------------------
-static bool g_cachedHighContrast = false;
-static DWORD g_lastHCCheckTick = 0;
-
-static bool IsHighContrastActive() {
-    DWORD now = GetTickCount();
-    if (now - g_lastHCCheckTick > 2000) {
-        HIGHCONTRASTW hc = { sizeof(hc) };
-        g_cachedHighContrast =
-            (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
-             (hc.dwFlags & HCF_HIGHCONTRASTON)) != 0;
-        g_lastHCCheckTick = now;
-    }
-    return g_cachedHighContrast;
-}
-
-// Forces an immediate, non-cached re-check of High Contrast state.
-static void RefreshHighContrastNow() {
-    HIGHCONTRASTW hc = { sizeof(hc) };
-    g_cachedHighContrast =
-        (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
-         (hc.dwFlags & HCF_HIGHCONTRASTON)) != 0;
-    g_lastHCCheckTick = GetTickCount();
-}
-
 // Global network count defined early for RecalcDpiMetrics
 int g_NetworkCount = 0;
 
 void InitGlobalFonts();
 void FreeGlobalFonts();
-static void CharmsFreeSlideLayers(void);
-void InitRefreshButtonRect(void);
-void RecalcArrowRect();
-void ApplyNativeControlsTheme();
 
-void FreeSystemIcons();
 static int GetNetworkCountSafe();
 static BOOL GetNetworkIconScreenRect(RECT* outRect);
 static UINT GetDpiForScreenRect(const RECT* rc);
 
-// Forward-declared so RecalcDpiMetrics() can re-bind fonts on the Connect
-// button/checkbox after InitGlobalFonts() recreates them; defined later
-// alongside the rest of the flyout child-window state.
-extern HWND g_hWndButtonConnect;
-extern HWND g_hWndCheckboxConnect;
+// Child controls and fonts used by the inline password page.
 extern HFONT g_hFontButton;
-extern HFONT g_hFontCheckbox;
 extern HWND g_hWndCharmsPwEdit;
 extern HWND g_hWndCharmsConnectBtn;
 extern HWND g_hWndCharmsCancelBtn;
@@ -625,26 +532,7 @@ void RecalcDpiMetrics(UINT dpi) {
     ROW_HEIGHT_NORMAL   = ScaleDpi(ROW_HEIGHT_NORMAL_BASE);
     ROW_HEIGHT_EXPANDED = ScaleDpi(ROW_HEIGHT_EXPANDED_BASE);
 
-    // Cached icons/bitmaps (Home/Public/Work, chevrons, refresh, signal bars,
-    // etc.) were decoded at the DPI in effect on first use and never freed
-    // until unload, so moving the flyout to a monitor with a different DPI
-    // left them stretched/blurry. Free the caches so any remaining icons can
-    // be recreated at the new DPI on their next use.
-    FreeSystemIcons();
-
     InitGlobalFonts();
-    CharmsFreeSlideLayers();  // sizes/fonts changed - layers rebuilt on next slide
-    // InitGlobalFonts() starts with FreeGlobalFonts(), deleting the previous
-    // g_hFontButton/g_hFontCheckbox handles. g_hWndButtonConnect and
-    // g_hWndCheckboxConnect were only ever WM_SETFONT'd once, at WM_CREATE,
-    // so without re-sending it here they keep drawing with now-deleted GDI
-    // font handles after any DPI change - including the very first show,
-    // since ToggleFlyoutWindow() calls RecalcDpiMetrics() again once the
-    // tray icon's monitor DPI is known, after the children already exist.
-    if (g_hWndButtonConnect && IsWindow(g_hWndButtonConnect))
-        SendMessageW(g_hWndButtonConnect, WM_SETFONT, (WPARAM)g_hFontButton, TRUE);
-    if (g_hWndCheckboxConnect && IsWindow(g_hWndCheckboxConnect))
-        SendMessageW(g_hWndCheckboxConnect, WM_SETFONT, (WPARAM)g_hFontCheckbox, TRUE);
     if (g_hWndCharmsPwEdit && IsWindow(g_hWndCharmsPwEdit))
         SendMessageW(g_hWndCharmsPwEdit, WM_SETFONT,
                      (WPARAM)(g_hFontCharmsNormal ? g_hFontCharmsNormal : g_hFontNormal), TRUE);
@@ -654,8 +542,6 @@ void RecalcDpiMetrics(UINT dpi) {
     if (g_hWndCharmsCancelBtn && IsWindow(g_hWndCharmsCancelBtn))
         SendMessageW(g_hWndCharmsCancelBtn, WM_SETFONT,
                      (WPARAM)(g_hFontCharmsExpandedBtn ? g_hFontCharmsExpandedBtn : g_hFontButton), TRUE);
-    InitRefreshButtonRect();
-    RecalcArrowRect();
 }
 
 #define IDC_CONN_BUTTON     1002
@@ -706,10 +592,6 @@ static std::vector<HANDLE> g_connectThreads;
 // in the same load skip re-registering.
 static bool g_flyoutClassRegistered = false;
 
-#define IDM_CONNECT         2001
-#define IDM_DISCONNECT      2002
-#define IDM_STATUS          2003
-#define IDM_PROPERTIES      2004
 #define IDM_TRAY_TROUBLESHOOT      5001
 #define IDM_TRAY_NETWORK_SETTINGS  5002
 
@@ -718,41 +600,11 @@ static bool g_flyoutClassRegistered = false;
 #define DISCONNECTION_TIMEOUT_MS 4000
 #define WLAN_REASON_CODE_INVALID_PROFILE    0x00038001  // 229377
 
-// Network location state.
-// Network location category values (from netlistmgr.h enum NLM_NETWORK_CATEGORY).
-// NLM_NETWORK_CATEGORY_PUBLIC       = 0  -> Public Network  (bench icon, ID_1)
-// NLM_NETWORK_CATEGORY_PRIVATE      = 1  -> Home Network    (house icon, ID_0)
-// NLM_NETWORK_CATEGORY_DOMAIN_AUTHENTICATED = 2  -> Work Network    (buildings icon, ID_2)
-// NOTE: Do NOT use #define here; netlistmgr.h already provides the enum type.
-// Using #define would shadow the enum members with int literals and break compilation.
-
-// Cached HICONs for the three network-location icons
-static HICON g_hIconNetLocHome   = NULL;  // ID_0 - house
-static HICON g_hIconNetLocPublic = NULL;  // ID_1 - bench
-static HICON g_hIconNetLocWork   = NULL;  // ID_2 - buildings
-
-// Current detected network location category for the active connection
-static int g_CurrentNetworkCategory = -1;  // -1 = unknown/not connected
-static int g_LastReliableNetworkCategory = -1;
-static DWORD g_LastReliableNetworkCategoryTick = 0;
-
 // Cached handles.
-static HICON g_hIconChevronUp      = NULL;
-static HICON g_hIconChevronUpHL    = NULL;
-static HICON g_hIconChevronDown    = NULL;
-static HICON g_hIconChevronDownHL  = NULL;
-static BOOL  g_chevronsLoaded      = FALSE;
 
 // Forward declaration (full definition is later in the file)
 
 
-
-
-
-
-
-static HICON g_hIconRefreshNormal = NULL;
-static HICON g_hIconRefreshHover  = NULL;
 static INetworkListManager* g_pNLM = NULL;
 
 // -------------------------------------------------------
@@ -765,152 +617,6 @@ typedef enum {
     CONN_STATE_DISCONNECTING,
     CONN_STATE_ERROR
 } ConnectionState;
-
-// =========================================================
-// Dark context menu support (right-click only; light theme untouched).
-// =========================================================
-namespace DarkContextMenu {
-enum class AppMode {
-    Default,
-    AllowDark,
-    ForceDark,
-    ForceLight,
-    Max
-};
-
-using FlushMenuThemes_T     = void(WINAPI*)();
-using SetPreferredAppMode_T = AppMode(WINAPI*)(AppMode);
-using AllowDarkModeForWindow_T = bool(WINAPI*)(HWND, bool);
-static HMODULE g_hUxtheme = NULL;
-static FlushMenuThemes_T     pFlushMenuThemes    = nullptr;
-static SetPreferredAppMode_T pSetPreferredAppMode = nullptr;
-static AllowDarkModeForWindow_T pAllowDarkModeForWindow = nullptr;
-
-// Opts a specific control (e.g. a tooltip) into dark rendering. Unlike
-// SetWindowTheme(hwnd, L"DarkMode_Explorer", ...) alone, which several common
-// controls (tooltips included) silently ignore, this - followed by
-// WM_THEMECHANGED - is what actually makes such controls pick up the dark
-// variant. Safe to call even if the private API wasn't resolved.
-void AllowDarkModeForWindow(HWND hwnd, bool allow) {
-    if (pAllowDarkModeForWindow)
-        pAllowDarkModeForWindow(hwnd, allow);
-}
-
-static AppMode g_initialAppMode = AppMode::Default;
-
-void Apply(BOOL dark) {
-    if (!g_hUxtheme || !pSetPreferredAppMode || !pFlushMenuThemes) return;
-    pSetPreferredAppMode(dark ? AppMode::ForceDark : AppMode::Default);
-    pFlushMenuThemes();
-}
-
-// Puts the process-wide preferred app mode back to whatever it was before
-// this mod touched it (g_initialAppMode), instead of Apply(FALSE)'s hardcoded
-// Default - which would stomp AllowDark/ForceDark set by other mods for the
-// rest of explorer.exe. Use this (not Apply()) anywhere the menu is only
-// being reverted to its pre-mod state, e.g. after a context menu closes.
-void Restore() {
-    if (!g_hUxtheme || !pSetPreferredAppMode || !pFlushMenuThemes) return;
-    pSetPreferredAppMode(g_initialAppMode);
-    pFlushMenuThemes();
-}
-
-void Init() {
-    g_hUxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (g_hUxtheme) {
-        pSetPreferredAppMode = (SetPreferredAppMode_T)GetProcAddress(g_hUxtheme, MAKEINTRESOURCEA(135));
-        pFlushMenuThemes     = (FlushMenuThemes_T)GetProcAddress(g_hUxtheme, MAKEINTRESOURCEA(136));
-        pAllowDarkModeForWindow = (AllowDarkModeForWindow_T)GetProcAddress(g_hUxtheme, MAKEINTRESOURCEA(133));
-        // Save the current app mode so Uninit can restore it instead of
-        // blindly resetting to Default (which would overwrite other mods'
-        // dark-mode settings like AllowDark/ForceDark).
-        if (pSetPreferredAppMode) {
-            // Call with Default to get the previous mode returned, then restore it
-            g_initialAppMode = pSetPreferredAppMode(AppMode::Default);
-            pSetPreferredAppMode(g_initialAppMode);
-        }
-    }
-}
-
-void Uninit() {
-    // Restore the original app mode instead of forcing Default.
-    // Use pSetPreferredAppMode directly (not Apply()) so we restore
-    // the exact mode that was active before the mod loaded, rather
-    // than the mod's light-theme default.
-    if (pSetPreferredAppMode) {
-        pSetPreferredAppMode(g_initialAppMode);
-        if (pFlushMenuThemes) pFlushMenuThemes();
-    }
-    if (g_hUxtheme) {
-        FreeLibrary(g_hUxtheme);
-        g_hUxtheme = nullptr;
-    }
-    pSetPreferredAppMode = nullptr;
-    pFlushMenuThemes = nullptr;
-    pAllowDarkModeForWindow = nullptr;
-}
-} // namespace DarkContextMenu
-
-// -------------------------------------------------------
-// Theme color helper functions
-// When High Contrast is active, all colors are taken from the system palette
-// so the flyout follows the user's chosen HC scheme (HC#1 white-on-black,
-// HC#2 black-on-white, etc.) without any custom override.
-// -------------------------------------------------------
-COLORREF GetHeaderBgColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOW);
-    return (g_Settings.theme == 1) ? RGB(20, 20, 20) : RGB(255, 255, 255);
-}
-
-COLORREF GetContentBgColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOW);
-    return (g_Settings.theme == 1) ? RGB(20, 20, 20) : RGB(255, 255, 255);
-}
-
-COLORREF GetFooterBgColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_BTNFACE);
-    return (g_Settings.theme == 1) ? RGB(30, 30, 30) : RGB(241, 245, 253);
-}
-
-COLORREF GetTextColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOWTEXT);
-    return (g_Settings.theme == 1) ? RGB(100, 200, 255) : RGB(0, 0, 0);
-}
-
-COLORREF GetSecondaryTextColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOWTEXT);
-    return (g_Settings.theme == 1) ? RGB(255, 255, 255) : RGB(110, 110, 110);
-}
-
-COLORREF GetLinkColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_HOTLIGHT);
-    return (g_Settings.theme == 1) ? RGB(100, 200, 255) : RGB(14, 75, 184);
-}
-
-COLORREF GetRowSelectedColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_HIGHLIGHT);
-    return (g_Settings.theme == 1) ? RGB(40, 40, 50) : RGB(228, 241, 252);
-}
-
-COLORREF GetRowHoverColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_HIGHLIGHT);
-    return (g_Settings.theme == 1) ? RGB(35, 35, 45) : RGB(242, 247, 253);
-}
-
-COLORREF GetRowSelectedBorderColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOWFRAME);
-    return (g_Settings.theme == 1) ? RGB(60, 80, 120) : RGB(174, 212, 243);
-}
-
-COLORREF GetRowHoverBorderColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOWFRAME);
-    return (g_Settings.theme == 1) ? RGB(50, 70, 100) : RGB(216, 231, 248);
-}
-
-COLORREF GetNetworkNameColor() {
-    if (IsHighContrastActive()) return GetSysColor(COLOR_WINDOWTEXT);
-    return (g_Settings.theme == 1) ? RGB(100, 200, 255) : RGB(14, 75, 184);
-}
 
 // -------------------------------------------------------
 // Structures
@@ -958,13 +664,8 @@ typedef struct {
     DOT11_CIPHER_ALGORITHM cipherAlgorithm;
     DOT11_MAC_ADDRESS bssid;
     BOOL hasBssid;
-    // Captured on the flyout (UI) thread in AskForPasswordAndConnect, where
-    // g_hWndCheckboxConnect is guaranteed to still be alive. Reading the
-    // checkbox from the worker thread instead (via a blocking, untimed
-    // cross-thread SendMessageW while holding g_hConnectMutex) would return
-    // 0/FALSE if the flyout had already been closed/destroyed by the time the
-    // worker got here (g_hWndCheckboxConnect is cleared in WM_DESTROY), and
-    // could stall unload if the UI thread is gone or not pumping.
+    // Capture the owner-drawn auto-connect selection on the UI thread;
+    // the worker must not read UI state while holding the connect mutex.
     BOOL autoConnect;
 } AsyncConnectContext;
 
@@ -1052,97 +753,18 @@ static BOOL       g_IsExplorerHost = FALSE;
 // namespace below for the SendNotifyMessageW-based interception.
 static BOOL       g_IsRetroBarHost = FALSE;
 HWND g_hWndFlyout          = NULL;
-HWND g_hWndButtonConnect   = NULL;
-HWND g_hWndCheckboxConnect = NULL;
 BOOL g_bListExpanded       = TRUE;
 HFONT g_hFontButton        = NULL;
-int g_ButtonConnectIsOwnerDraw = -1;
 
-// Theme brushes cached by FlyoutWndProc's WM_CTLCOLOR*
-// handlers. These used to be function-local statics: since they live in the
-// mod image, each CreateSolidBrush() they made was leaked into explorer.exe
-// for the rest of the session on every disable/re-enable or update, because
-// nothing ever freed them. Hoisted to file scope so FreeCachedThemeBrushes()
-// (called from Wh_ModUninit) can delete them all in one place.
-static HBRUSH g_hBrPwdHideStaticDark   = NULL;
-static HBRUSH g_hBrPwdHideStaticLight  = NULL;
-static HBRUSH g_hBrPwdCheckboxStatic   = NULL;
-static HBRUSH g_hBrPwdCheckboxStaticDark = NULL;
-static HBRUSH g_hBrPwdLabelStatic      = NULL;
-static HBRUSH g_hBrPwdEdit             = NULL;
-static HBRUSH g_hBrPwdCheckboxBtn      = NULL;
-static HBRUSH g_hBrPwdHideBtnDark      = NULL;
-static HBRUSH g_hBrPwdHideBtnLight     = NULL;
-static HBRUSH g_hBrPwdOkCancelBtn      = NULL;
-// The password dialog's font: created once per dialog instance in WM_CREATE
-// and shared by every control in it via WM_SETFONT, but never deleted -
-// tracked here so WM_DESTROY can free it per-dialog instead of leaking one
-// font handle per password prompt.
-
-static HBRUSH g_hBrFlyoutCheckboxStatic     = NULL;
-static COLORREF g_lastFlyoutChkBg           = (COLORREF)-1;
-static HBRUSH g_hBrFlyoutCheckboxStaticDark = NULL;
-static COLORREF g_lastFlyoutChkBgDark       = (COLORREF)-1;
-static HBRUSH g_hBrFlyoutLabelStatic        = NULL;
-static COLORREF g_lastFlyoutLabelBg         = (COLORREF)-1;
-static HBRUSH g_hBrFlyoutCheckboxBtn        = NULL;
-static COLORREF g_lastFlyoutChkBtnBg        = (COLORREF)-1;
-static HBRUSH g_hBrFlyoutCheckboxBtnDark    = NULL;
-static COLORREF g_lastFlyoutChkBtnBgDark    = (COLORREF)-1;
-
-// Deletes every theme brush cached above and resets their "last color" state.
-// Called once from Wh_ModUninit(); safe to call on brushes that were never
-// created (DeleteObject(NULL) style guards below skip those).
-static void FreeCachedThemeBrushes() {
-    HBRUSH* brushes[] = {
-        &g_hBrPwdHideStaticDark, &g_hBrPwdHideStaticLight, &g_hBrPwdCheckboxStatic,
-        &g_hBrPwdCheckboxStaticDark, &g_hBrPwdLabelStatic, &g_hBrPwdEdit,
-        &g_hBrPwdCheckboxBtn, &g_hBrPwdHideBtnDark, &g_hBrPwdHideBtnLight,
-        &g_hBrPwdOkCancelBtn, &g_hBrFlyoutCheckboxStatic, &g_hBrFlyoutCheckboxStaticDark,
-        &g_hBrFlyoutLabelStatic, &g_hBrFlyoutCheckboxBtn, &g_hBrFlyoutCheckboxBtnDark,
-    };
-    for (HBRUSH* pb : brushes) {
-        if (*pb) { DeleteObject(*pb); *pb = NULL; }
-    }
-    g_lastFlyoutChkBg = g_lastFlyoutChkBgDark = g_lastFlyoutLabelBg =
-        g_lastFlyoutChkBtnBg = g_lastFlyoutChkBtnBgDark = (COLORREF)-1;
-}
-
-#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
-#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
-#endif
 #ifndef DWMWA_TRANSITIONS_FORCEDISABLED
 #define DWMWA_TRANSITIONS_FORCEDISABLED 3
 #endif
 
 static BOOL g_IsHoveringConnectButton = FALSE;
 
-void ApplyNativeControlsTheme() {
-    // In High Contrast mode, use "" (empty string) as the theme name so
-    // native controls fall back to the system color palette instead of
-    // picking up the visual-styles dark/light theme.
-    BOOL hc = IsHighContrastActive();
-    LPCWSTR themeName = hc ? L"" : ((g_Settings.theme == 1) ? L"DarkMode_Explorer" : L"Explorer");
-    
-    if (g_hWndFlyout && IsWindow(g_hWndFlyout)) {
-        SetWindowTheme(g_hWndFlyout, themeName, NULL);
-        BOOL useDark = hc ? FALSE : (g_Settings.theme == 1);
-        DwmSetWindowAttribute(g_hWndFlyout, DWMWA_USE_IMMERSIVE_DARK_MODE, &useDark, sizeof(useDark));
-        SetWindowPos(g_hWndFlyout, NULL, 0, 0, 0, 0,
-                     SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED|SWP_NOACTIVATE);
-    }
-    
-    if (g_hWndCheckboxConnect && IsWindow(g_hWndCheckboxConnect))
-        SetWindowTheme(g_hWndCheckboxConnect, themeName, NULL);
-    if (g_hWndButtonConnect && IsWindow(g_hWndButtonConnect)) {
-        SetWindowTheme(g_hWndButtonConnect, hc ? L"" : ((g_Settings.theme == 1) ? L"DarkMode_Explorer" : L"Explorer"), NULL);
-    }
-}
-
 HFONT g_hFontNormal    = NULL;
 HFONT g_hFontBold      = NULL;
 HFONT g_hFontUnderline = NULL;
-HFONT g_hFontCheckbox  = NULL;
 HFONT g_hFontArrow     = NULL;
 static HFONT g_hFontCharmsTitle   = NULL;
 static HFONT g_hFontCharmsSection = NULL;
@@ -1181,16 +803,10 @@ int  g_ScrollPos              = 0;
 int  g_SelectedRowIndex       = -1;
 int  g_HoveredRowIndex        = -1;
 int  g_KeyboardSelectedIndex  = -1;
-int  g_ContextMenuTargetIndex = -1;
-RECT g_rcRefreshButton = { 0 };
-RECT g_rcArrowButton   = { 0 };
 RECT g_rcCheckboxLabel = { 0 };
 BOOL g_bShowCheckboxLabel = FALSE;
-HICON g_hIconDisconnected = NULL;
-HICON g_hIconAvailable = NULL;
 
 int   g_PendingConnectIndex = -1;
-HWND  g_hTooltip = NULL;
 UINT_PTR g_RefreshTimer = 0;
 UINT_PTR g_TimeoutTimer = 0;
 // Persistent off-screen buffer for WM_PAINT, recreated only when the size
@@ -1290,16 +906,11 @@ struct DcGuard {
 static WinHandle g_hConnectMutex;
 static HMODULE g_hGdiPlus = NULL;
 static ULONG_PTR g_gdiplusToken = 0;
-static void* g_pBitmapNetLocHome   = NULL;  // GDI+ cache for bicubic draw
-static void* g_pBitmapNetLocPublic = NULL;
-static void* g_pBitmapNetLocWork   = NULL;
 
 // Ethernet status variables
 static BOOL  g_EthernetConnected = FALSE;
 static WCHAR g_EthernetNetworkName[64] = {0};
 static BOOL  g_EthernetHasInternet = FALSE;
-static GUID  g_EthernetAdapterGuid = {0};
-static BOOL  g_HasEthernetAdapterGuid = FALSE;
 
 struct NetworkStateSnapshot {
     int networkCount;
@@ -1308,11 +919,6 @@ struct NetworkStateSnapshot {
     BOOL hasWifiAdapter;
     WCHAR ethernetNetworkName[64];
     BOOL ethernetHasInternet;
-    GUID ethernetAdapterGuid;
-    BOOL hasEthernetAdapterGuid;
-    int currentNetworkCategory;
-    int lastReliableNetworkCategory;
-    DWORD lastReliableNetworkCategoryTick;
 };
 
 static void CaptureNetworkState(NetworkStateSnapshot* snapshot) {
@@ -1320,8 +926,6 @@ static void CaptureNetworkState(NetworkStateSnapshot* snapshot) {
         return;
 
     ZeroMemory(snapshot, sizeof(*snapshot));
-    snapshot->currentNetworkCategory = -1;
-    snapshot->lastReliableNetworkCategory = -1;
 
     EnterCriticalSection(&g_Ctx.csLock);
     int count = g_NetworkCount;
@@ -1340,11 +944,6 @@ static void CaptureNetworkState(NetworkStateSnapshot* snapshot) {
                    ARRAYSIZE(snapshot->ethernetNetworkName),
                    g_EthernetNetworkName);
     snapshot->ethernetHasInternet = g_EthernetHasInternet;
-    snapshot->ethernetAdapterGuid = g_EthernetAdapterGuid;
-    snapshot->hasEthernetAdapterGuid = g_HasEthernetAdapterGuid;
-    snapshot->currentNetworkCategory = g_CurrentNetworkCategory;
-    snapshot->lastReliableNetworkCategory = g_LastReliableNetworkCategory;
-    snapshot->lastReliableNetworkCategoryTick = g_LastReliableNetworkCategoryTick;
     LeaveCriticalSection(&g_Ctx.csLock);
 }
 
@@ -1357,91 +956,29 @@ static int GetNetworkCountSafe() {
 }
 
 
-
-
-typedef int (WINAPI *GdipCreateBitmapFromHICONFunc)(HICON, void**);
-typedef int (WINAPI *GdipSetInterpolationModeFunc)(void*, int);
-typedef int (WINAPI *GdipDrawImageRectIFunc)(void*, void*, int, int, int, int);
-typedef int (WINAPI *GdipDeleteGraphicsFunc)(void*);
-typedef int (WINAPI *GdipCreateBitmapFromScan0Func)(int, int, int, int, const void*, void**);
-typedef int (WINAPI *GdipGetImageGraphicsContextFunc)(void*, void**);
-typedef int (WINAPI *GdipSetPixelOffsetModeFunc)(void*, int);
-typedef int (WINAPI *GdipGraphicsClearFunc)(void*, unsigned int);
-typedef int (WINAPI *GdipCreateHBITMAPFromBitmapFunc)(void*, HBITMAP*, unsigned int);
-typedef int (WINAPI *GdipDisposeImageFunc)(void*);
-typedef int (WINAPI *GdipCreateBitmapFromStreamFunc)(IStream*, void**);
-typedef int (WINAPI *GdipCreateHICONFromBitmapFunc)(void*, HICON*);
-
-static GdipCreateBitmapFromHICONFunc pGdipCreateBitmapFromHICON = NULL;
-static GdipSetInterpolationModeFunc pGdipSetInterpolationMode = NULL;
-static GdipDrawImageRectIFunc pGdipDrawImageRectI = NULL;
-static GdipDeleteGraphicsFunc pGdipDeleteGraphics = NULL;
-static GdipCreateBitmapFromScan0Func pGdipCreateBitmapFromScan0 = NULL;
-static GdipGetImageGraphicsContextFunc pGdipGetImageGraphicsContext = NULL;
-static GdipSetPixelOffsetModeFunc pGdipSetPixelOffsetMode = NULL;
-static GdipGraphicsClearFunc pGdipGraphicsClear = NULL;
-static GdipCreateHBITMAPFromBitmapFunc pGdipCreateHBITMAPFromBitmap = NULL;
-static GdipDisposeImageFunc pGdipDisposeImage = NULL;
-static GdipCreateBitmapFromStreamFunc pGdipCreateBitmapFromStream = NULL;
-static GdipCreateHICONFromBitmapFunc pGdipCreateHICONFromBitmap = NULL;
-
 static BOOL g_inPasswordPrompt = FALSE;
 LRESULT CALLBACK ToolbarWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, DWORD_PTR uIdSubclass);
-static WCHAR g_TooltipBuffer[1024] = {0};
 // -------------------------------------------------------
 // Localization
 // -------------------------------------------------------
 typedef enum {
-    STR_CURRENT_CONNECTED,
-    STR_INTERNET_ACCESS,
-    STR_WIFI_HEADER,
     STR_CONNECTED_TEXT,
-    STR_OPEN_SHARING_CENTER,
     STR_BTN_CONNECT,
     STR_BTN_DISCONNECT,
-    STR_CTX_CONNECT,
-    STR_CTX_DISCONNECT,
-    STR_CTX_STATUS,
-    STR_CTX_PROPERTIES,
-    STR_NO_CONNECTIONS,
-    STR_CONNECTIONS_AVAILABLE,
     STR_CHK_CONNECT_AUTO,
-    STR_PWD_TITLE,
     STR_PWD_INSTRUCTIONS,
-    STR_PWD_LABEL,
-    STR_PWD_HIDE_CHARS,
-    STR_PWD_OK,
     STR_PWD_CANCEL,
     STR_PWD_FAILED_TITLE,
     STR_PWD_FAILED_WRONG,
-    STR_PWD_CONNECTION_FAILED,
     STR_NETWORK_PRIVACY_FMT,
-    STR_SECURITY_TYPE,
-    STR_SIGNAL_STRENGTH,
-    STR_RADIO_TYPE,
-    STR_SIG_EXCELLENT,
-    STR_SIG_GOOD,
-    STR_SIG_FAIR,
-    STR_SIG_POOR,
-    STR_SIG_NONE,
-    STR_CONNECTING,
-    STR_DISCONNECTING,
-    STR_STATUS_CONNECTED,
-    STR_STATUS_CONNECTING,
-    STR_STATUS_NOT_CONNECTED,
     STR_ERROR_TITLE,
-    STR_PROFILE_SAVE_FAILED,
     STR_CONNECTION_ERROR,
     STR_TIMEOUT_ERROR,
     STR_CONNECTION_TIMEOUT_MSG,
     STR_PWD_EMPTY,
-    STR_TRAY_TROUBLESHOOT,
-    STR_TRAY_NETWORK_SETTINGS,
     STR_HIDDEN_NETWORK,
     STR_HIDDEN_PROFILE_REQUIRED,
     STR_ENTERPRISE_PROFILE_REQUIRED,
-    STR_SECURITY_OPEN,
-    STR_SECURITY_SECURED,
     STR_REVEAL_PASSWORD_NAME,
     STR_WIFI_RADIO_ERROR,
     STR_COUNT
@@ -1454,596 +991,233 @@ typedef struct {
 
 static const LocalePack g_Locales[] = {
     { 0x0409, {
-        L"Currently connected to:",
-        L"Internet access",
-        L"Wireless Network Connection",
         L"Connected",
-        L"Open Network and Sharing Center",
         L"Connect",
         L"Disconnect",
-        L"Connect",
-        L"Disconnect",
-        L"Status",
-        L"Properties",
-        L"Not connected",
-        L"Connections are available",
         L"Connect automatically",
-        L"Connect to a Network",
         L"Type the network security key",
-        L"Security key:",
-        L"Hide characters",
-        L"OK",
         L"Cancel",
         L"Connection Failed",
         L"The network security key isn't correct. Please try again.",
-        L"Failed to connect to %s",
         L"Network %d",
-        L"Security type:",
-        L"Signal strength:",
-        L"Radio type:",
-        L"Excellent",
-        L"Good",
-        L"Fair",
-        L"Poor",
-        L"No signal",
-        L"Connecting...",
-        L"Disconnecting...",
-        L"Status: Connected",
-        L"Status: Connecting...",
-        L"Status: Not connected",
         L"Error",
-        L"Unable to save network profile (code: %lu)",
         L"Connection error (code: %lu)",
         L"Connection timed out",
         L"The connection attempt timed out. The network may be out of range.",
         L"Please enter a network security key.",
-        L"Troubleshoot problems",
-        L"Open Network and Sharing Center",
         L"Hidden network",
         L"This hidden network needs a saved Windows profile.",
         L"Configure this enterprise network in Windows Settings first.",
-        L"Open",
-        L"Secured",
         L"Show password (press and hold)",
         L"Could not change all Wi-Fi radios. Check the hardware switch, permissions and Windows settings.",
     }},
     { 0x0410, {
-        L"Attualmente connesso a:",
-        L"Accesso a Internet",
-        L"Connessione rete wireless",
         L"Connesso",
-        L"Apri Centro connessioni di rete e condivisione",
         L"Connetti",
         L"Disconnetti",
-        L"Connetti",
-        L"Disconnetti",
-        L"Stato",
-        L"Propriet\u00E0",
-        L"Non connesso",
-        L"Connessioni disponibili",
         L"Connetti automaticamente",
-        L"Connetti a una rete",
         L"Digitare la chiave di sicurezza di rete",
-        L"Chiave di sicurezza:",
-        L"Nascondi caratteri",
-        L"OK",
         L"Annulla",
         L"Impossibile connettersi",
         L"La chiave di sicurezza di rete non \u00E8 corretta. Riprova.",
-        L"Connessione a %s fallita",
         L"Rete %d",
-        L"Tipo di sicurezza:",
-        L"Potenza segnale:",
-        L"Tipo di radio:",
-        L"Eccellente",
-        L"Buona",
-        L"Sufficiente",
-        L"Scarsa",
-        L"Nessun segnale",
-        L"Connessione in corso...",
-        L"Disconnessione in corso...",
-        L"Stato: Connesso",
-        L"Stato: Connessione in corso...",
-        L"Stato: Non connesso",
         L"Errore",
-        L"Impossibile salvare il profilo di rete (codice: %lu)",
         L"Errore di connessione (codice: %lu)",
         L"Timeout durante la connessione",
         L"Il tentativo di connessione \u00E8 scaduto. La rete potrebbe essere fuori portata.",
         L"Inserire una chiave di sicurezza di rete.",
-        L"Risoluzione problemi",
-        L"Apri Centro connessioni di rete e condivisione",
         L"Rete nascosta",
         L"Questa rete nascosta richiede un profilo Windows salvato.",
         L"Configura prima questa rete aziendale nelle Impostazioni di Windows.",
-        L"Aperta",
-        L"Protetta",
         L"Mostra password (tieni premuto)",
         L"Impossibile modificare tutte le radio Wi-Fi. Verifica il blocco hardware, i permessi e le impostazioni di Windows.",
     }},
     { 0x040A, {
-        L"Conectado actualmente a:",
-        L"Acceso a Internet",
-        L"Conexi\u00F3n de red inal\u00E1mbrica",
         L"Conectado",
-        L"Abrir el Centro de redes y recursos compartidos",
         L"Conectar",
         L"Desconectar",
-        L"Conectar",
-        L"Desconectar",
-        L"Estado",
-        L"Propiedades",
-        L"No conectado",
-        L"Hay conexiones disponibles",
         L"Conectar autom\u00E1ticamente",
-        L"Conectarse a una red",
         L"Escriba la clave de seguridad de red",
-        L"Clave de seguridad:",
-        L"Ocultar caracteres",
-        L"Aceptar",
         L"Cancelar",
         L"Error de conexi\u00F3n",
         L"La clave de seguridad de red no es correcta. Vuelva a intentarlo.",
-        L"No se pudo conectar a %s",
         L"Red %d",
-        L"Tipo de seguridad:",
-        L"Intensidad de la se\u00F1al:",
-        L"Tipo de radio:",
-        L"Excelente",
-        L"Buena",
-        L"Aceptable",
-        L"Baja",
-        L"Sin se\u00F1al",
-        L"Conectando...",
-        L"Desconectando...",
-        L"Estado: Conectado",
-        L"Estado: Conectando...",
-        L"Estado: No conectado",
         L"Error",
-        L"No se pudo guardar el perfil de red (c\u00F3digo: %lu)",
         L"Error de conexi\u00F3n (c\u00F3digo: %lu)",
         L"Tiempo de conexi\u00F3n agotado",
         L"Se agot\u00F3 el tiempo de espera de la conexi\u00F3n. Puede que la red est\u00E9 fuera de alcance.",
         L"Escriba una clave de seguridad de red.",
-        L"Solucionar problemas",
-        L"Abrir el Centro de redes y recursos compartidos",
         L"Red oculta",
         L"Esta red oculta requiere un perfil de Windows guardado.",
         L"Configura primero esta red empresarial en Configuración de Windows.",
-        L"Abierta",
-        L"Protegida",
         L"Mostrar contraseña (mantener pulsado)",
         L"No se pudieron cambiar todas las radios Wi-Fi. Comprueba el interruptor físico, los permisos y la configuración de Windows.",
     }},
     { 0x040C, {
-        L"Connect\u00E9 actuellement \u00E0 :",
-        L"Acc\u00E8s Internet",
-        L"Connexion r\u00E9seau sans fil",
         L"Connect\u00E9",
-        L"Ouvrir le Centre R\u00E9seau et partage",
         L"Connecter",
         L"D\u00E9connecter",
-        L"Connecter",
-        L"D\u00E9connecter",
-        L"\u00C9tat",
-        L"Propri\u00E9t\u00E9s",
-        L"Non connect\u00E9",
-        L"Des connexions sont disponibles",
         L"Connexion automatique",
-        L"Se connecter \u00E0 un r\u00E9seau",
         L"Entrez la cl\u00E9 de s\u00E9curit\u00E9 r\u00E9seau",
-        L"Cl\u00E9 de s\u00E9curit\u00E9 :",
-        L"Masquer les caract\u00E8res",
-        L"OK",
         L"Annuler",
         L"\u00C9chec de la connexion",
         L"La cl\u00E9 de s\u00E9curit\u00E9 r\u00E9seau est incorrecte. Veuillez r\u00E9essayer.",
-        L"Impossible de se connecter \u00E0 %s",
         L"R\u00E9seau %d",
-        L"Type de s\u00E9curit\u00E9 :",
-        L"Intensit\u00E9 du signal :",
-        L"Type de r\u00E9seau radio :",
-        L"Excellent",
-        L"Bon",
-        L"Correct",
-        L"Faible",
-        L"Aucun signal",
-        L"Connexion en cours...",
-        L"D\u00E9connexion en cours...",
-        L"\u00C9tat : Connect\u00E9",
-        L"\u00C9tat : Connexion en cours...",
-        L"\u00C9tat : Non connect\u00E9",
         L"Erreur",
-        L"Impossible d'enregistrer le profil r\u00E9seau (code : %lu)",
         L"Erreur de connexion (code : %lu)",
         L"D\u00E9lai de connexion d\u00E9pass\u00E9",
         L"La tentative de connexion a expir\u00E9. Le r\u00E9seau est peut-\u00EAtre hors de port\u00E9e.",
         L"Veuillez entrer une cl\u00E9 de s\u00E9curit\u00E9 r\u00E9seau.",
-        L"R\u00E9soudre les probl\u00E8mes",
-        L"Ouvrir le Centre R\u00E9seau et partage",
         L"Réseau masqué",
         L"Ce réseau masqué nécessite un profil Windows enregistré.",
         L"Configurez d’abord ce réseau d’entreprise dans les paramètres Windows.",
-        L"Ouvert",
-        L"Sécurisé",
         L"Afficher le mot de passe (maintenir appuyé)",
         L"Impossible de modifier toutes les radios Wi-Fi. Vérifiez l’interrupteur matériel, les autorisations et les paramètres Windows.",
     }},
     { 0x0419, {
-        L"\u0422\u0435\u043A\u0443\u0449\u0435\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435:",
-        L"\u0414\u043E\u0441\u0442\u0443\u043F \u0432 \u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442",
-        L"\u0411\u0435\u0441\u043F\u0440\u043E\u0432\u043E\u0434\u043D\u0430\u044F \u0441\u0435\u0442\u044C",
         L"\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E",
-        L"\u0426\u0435\u043D\u0442\u0440 \u0441\u0435\u0442\u0435\u0439 \u0438 \u043E\u0431\u0449\u0435\u0433\u043E \u0434\u043E\u0441\u0442\u0443\u043F\u0430",
         L"\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C",
         L"\u041E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C",
-        L"\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C",
-        L"\u041E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C",
-        L"\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435",
-        L"\u0421\u0432\u043E\u0439\u0441\u0442\u0432\u0430",
-        L"\u041D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E",
-        L"\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F",
         L"\u0410\u0432\u0442\u043E\u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435",
-        L"\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C\u0441\u044F \u043A \u0441\u0435\u0442\u0438",
         L"\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043B\u044E\u0447 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438",
-        L"\u041A\u043B\u044E\u0447 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438:",
-        L"\u0421\u043A\u0440\u044B\u0442\u044C \u0441\u0438\u043C\u0432\u043E\u043B\u044B",
-        L"\u041E\u041A",
         L"\u041E\u0442\u043C\u0435\u043D\u0430",
         L"\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F",
         L"\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 \u043A\u043B\u044E\u0447. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0435 \u0440\u0430\u0437.",
-        L"\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C\u0441\u044F \u043A %s",
         L"\u0421\u0435\u0442\u044C %d",
-        L"\u0422\u0438\u043F \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438:",
-        L"\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u0441\u0438\u0433\u043D\u0430\u043B\u0430:",
-        L"\u0422\u0438\u043F \u0440\u0430\u0434\u0438\u043E:",
-        L"\u041E\u0442\u043B\u0438\u0447\u043D\u044B\u0439",
-        L"\u0425\u043E\u0440\u043E\u0448\u0438\u0439",
-        L"\u0421\u0440\u0435\u0434\u043D\u0438\u0439",
-        L"\u0421\u043B\u0430\u0431\u044B\u0439",
-        L"\u041D\u0435\u0442 \u0441\u0438\u0433\u043D\u0430\u043B\u0430",
-        L"\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435...",
-        L"\u041E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435...",
-        L"\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435: \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E",
-        L"\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435: \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435...",
-        L"\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435: \u041D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u043E",
         L"\u041E\u0448\u0438\u0431\u043A\u0430",
-        L"\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F (\u043A\u043E\u0434: %lu)",
         L"\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F (\u043A\u043E\u0434: %lu)",
         L"\u0412\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F \u0438\u0441\u0442\u0435\u043A\u043B\u043E",
         L"\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C. \u0421\u0435\u0442\u044C \u0432\u043D\u0435 \u0437\u043E\u043D\u044B \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F.",
         L"\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043B\u044E\u0447 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u0438.",
-        L"\u0423\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043D\u0435\u043F\u043E\u043B\u0430\u0434\u043E\u043A",
-        L"\u0426\u0435\u043D\u0442\u0440 \u0441\u0435\u0442\u0435\u0439 \u0438 \u043E\u0431\u0449\u0435\u0433\u043E \u0434\u043E\u0441\u0442\u0443\u043F\u0430",
         L"Скрытая сеть",
         L"Для этой скрытой сети требуется сохранённый профиль Windows.",
         L"Сначала настройте эту корпоративную сеть в параметрах Windows.",
-        L"Открытая",
-        L"Защищённая",
         L"Показать пароль (нажмите и удерживайте)",
         L"Не удалось изменить состояние всех радиомодулей Wi-Fi. Проверьте аппаратный переключатель, разрешения и параметры Windows.",
     }},
     { 0x0407, {
-        L"Verbunden mit:",
-        L"Internetzugriff",
-        L"WLAN-Verbindung",
         L"Verbunden",
-        L"Netzwerkcenter \u00F6ffnen",
         L"Verbinden",
         L"Trennen",
-        L"Verbinden",
-        L"Trennen",
-        L"Status",
-        L"Eigenschaften",
-        L"Nicht verbunden",
-        L"Verbindungen verf\u00FCgbar",
         L"Automatisch verbinden",
-        L"Netzwerk verbinden",
         L"Sicherheitsschl\u00FCssel eingeben:",
-        L"Schl\u00FCssel:",
-        L"Verstecken",
-        L"OK",
         L"Abbrechen",
         L"Fehler",
         L"Falscher Schl\u00FCssel. Versuche neu.",
-        L"Verbindung zu %s fehlgeschlagen",
         L"Netzwerk %d",
-        L"Sicherheit:",
-        L"Signal:",
-        L"Funktyp:",
-        L"Exzellent",
-        L"Gut",
-        L"Mittel",
-        L"Schwach",
-        L"Kein Signal",
-        L"Verbinde...",
-        L"Trenne...",
-        L"Status: Verbunden",
-        L"Status: Verbinde...",
-        L"Status: Nicht verbunden",
         L"Fehler",
-        L"Profil speichern fehlgeschlagen (Code: %lu)",
         L"Verbindungsfehler (Code: %lu)",
         L"Zeit\u00FCberschreitung",
         L"Verbindungsversuch abgebrochen. Netzwerk au\u00DFer Reichweite.",
         L"Bitte Sicherheitsschl\u00FCssel eingeben.",
-        L"Problembehandlung",
-        L"Netzwerkcenter \u00F6ffnen",
         L"Ausgeblendetes Netzwerk",
         L"Für dieses ausgeblendete Netzwerk ist ein gespeichertes Windows-Profil erforderlich.",
         L"Richten Sie dieses Unternehmensnetzwerk zuerst in den Windows-Einstellungen ein.",
-        L"Offen",
-        L"Gesichert",
         L"Kennwort anzeigen (gedrückt halten)",
         L"Nicht alle WLAN-Funkmodule konnten geändert werden. Überprüfen Sie den Hardware-Schalter, die Berechtigungen und die Windows-Einstellungen.",
     }},
     { 0x0816, {
-        L"Ligado a:",
-        L"Acesso \u00E0 Internet",
-        L"Rede Wi-Fi",
         L"Ligado",
-        L"Abrir Centro de Rede",
         L"Ligar",
         L"Desligar",
-        L"Ligar",
-        L"Desligar",
-        L"Estado",
-        L"Propriedades",
-        L"N\u00E3o ligado",
-        L"Liga\u00E7\u00F5es dispon\u00EDveis",
         L"Ligar automaticamente",
-        L"Ligar \u00E0 Rede",
         L"Digite a chave de seguran\u00E7a:",
-        L"Chave:",
-        L"Ocultar",
-        L"OK",
         L"Cancelar",
         L"Falha",
         L"Chave errada. Tente novamente.",
-        L"Falha ao ligar a %s",
         L"Rede %d",
-        L"Seguran\u00E7a:",
-        L"Sinal:",
-        L"Tipo r\u00E1dio:",
-        L"Excelente",
-        L"Bom",
-        L"Razo\u00E1vel",
-        L"Fraco",
-        L"Sem sinal",
-        L"A ligar...",
-        L"A desligar...",
-        L"Estado: Ligado",
-        L"Estado: A ligar...",
-        L"Estado: N\u00E3o ligado",
         L"Erro",
-        L"Falha ao guardar perfil (C\u00F3digo: %lu)",
         L"Erro de liga\u00E7\u00E3o (C\u00F3digo: %lu)",
         L"Tempo excedido",
         L"Tentativa expirou. Rede fora de alcance.",
         L"Insira a chave de seguran\u00E7a.",
-        L"Resolver problemas",
-        L"Abrir Centro de Rede",
         L"Rede oculta",
         L"Esta rede oculta requer um perfil do Windows guardado.",
         L"Configure primeiro esta rede empresarial nas Definições do Windows.",
-        L"Aberta",
-        L"Protegida",
         L"Mostrar palavra-passe (manter premido)",
         L"Não foi possível alterar todos os rádios Wi-Fi. Verifique o interruptor físico, as permissões e as definições do Windows.",
     }},
     { 0x0415, {
-        L"Obecnie połączono z:",
-        L"Dostęp do Internetu",
-        L"Sieć bezprzewodowa",
         L"Połączono",
-        L"Otwórz Centrum sieci i udostępniania",
         L"Połącz",
         L"Rozłącz",
-        L"Połącz",
-        L"Rozłącz",
-        L"Stan",
-        L"Właściwości",
-        L"Brak połączenia",
-        L"Dostępne połączenia",
         L"Połącz automatycznie",
-        L"Połącz z siecią",
         L"Wprowadź klucz zabezpieczeń sieci",
-        L"Klucz zabezpieczeń:",
-        L"Ukryj znaki",
-        L"OK",
         L"Anuluj",
         L"Błąd połączenia",
         L"Klucz zabezpieczeń jest nieprawidłowy. Spróbuj ponownie.",
-        L"Nie udało się połączyć z %s",
         L"Sieć %d",
-        L"Typ zabezpieczeń:",
-        L"Siła sygnału:",
-        L"Typ radia:",
-        L"Doskonały",
-        L"Dobry",
-        L"Przeciętny",
-        L"Słaby",
-        L"Brak sygnału",
-        L"Łączenie...",
-        L"Rozłączanie...",
-        L"Stan: Połączono",
-        L"Stan: Łączenie...",
-        L"Stan: Brak połączenia",
         L"Błąd",
-        L"Błąd zapisu profilu sieci (kod: %lu)",
         L"Błąd połączenia (kod: %lu)",
         L"Przekroczono limit czasu",
         L"Próba połączenia wygasła. Sieć może być poza zasięgiem.",
         L"Wprowadź klucz zabezpieczeń sieci.",
-        L"Rozwiązywanie problemów",
-        L"Otwórz Centrum sieci i udostępniania",
         L"Sieć ukryta",
         L"Ta ukryta sieć wymaga zapisanego profilu systemu Windows.",
         L"Najpierw skonfiguruj tę sieć firmową w ustawieniach systemu Windows.",
-        L"Otwarta",
-        L"Zabezpieczona",
         L"Pokaż hasło (naciśnij i przytrzymaj)",
         L"Nie można zmienić stanu wszystkich modułów Wi-Fi. Sprawdź przełącznik sprzętowy, uprawnienia i ustawienia systemu Windows.",
     }},
     { 0x0413, {
-        L"Momenteel verbonden met:",
-        L"Internettoegang",
-        L"Draadloze netwerkverbinding",
         L"Verbonden",
-        L"Netwerkcentrum openen",
         L"Verbinden",
         L"Verbreken",
-        L"Verbinden",
-        L"Verbreken",
-        L"Status",
-        L"Eigenschappen",
-        L"Niet verbonden",
-        L"Verbindingen beschikbaar",
         L"Automatisch verbinden",
-        L"Verbinding maken met een netwerk",
         L"Voer de netwerkbeveiligingssleutel in",
-        L"Beveiligingssleutel:",
-        L"Tekens verbergen",
-        L"OK",
         L"Annuleren",
         L"Verbindingsfout",
         L"De beveiligingssleutel is onjuist. Probeer opnieuw.",
-        L"Verbinding met %s mislukt",
         L"Netwerk %d",
-        L"Beveiligingstype:",
-        L"Signaalsterkte:",
-        L"Radiotype:",
-        L"Uitstekend",
-        L"Goed",
-        L"Redelijk",
-        L"Zwak",
-        L"Geen signaal",
-        L"Verbinden...",
-        L"Verbreken...",
-        L"Status: Verbonden",
-        L"Status: Verbinden...",
-        L"Status: Niet verbonden",
         L"Fout",
-        L"Netwerkprofiel opslaan mislukt (code: %lu)",
         L"Verbindingsfout (code: %lu)",
         L"Time-out",
         L"Verbindingspoging verlopen. Netwerk mogelijk buiten bereik.",
         L"Voer een netwerkbeveiligingssleutel in.",
-        L"Problemen oplossen",
-        L"Netwerkcentrum openen",
         L"Verborgen netwerk",
         L"Voor dit verborgen netwerk is een opgeslagen Windows-profiel nodig.",
         L"Configureer dit bedrijfsnetwerk eerst in Windows-instellingen.",
-        L"Open",
-        L"Beveiligd",
         L"Wachtwoord weergeven (ingedrukt houden)",
         L"Niet alle Wi-Fi-radio’s konden worden gewijzigd. Controleer de hardwareschakelaar, machtigingen en Windows-instellingen.",
     }},
     { 0x0418, {
-        L"Conectat în prezent la:",
-        L"Acces la Internet",
-        L"Conexiune rețea fără fir",
         L"Conectat",
-        L"Deschide Centrul de rețea și partajare",
         L"Conectare",
         L"Deconectare",
-        L"Conectare",
-        L"Deconectare",
-        L"Stare",
-        L"Proprietăți",
-        L"Neconectat",
-        L"Conexiuni disponibile",
         L"Conectare automată",
-        L"Conectare la o rețea",
         L"Introduceți cheia de securitate a rețelei",
-        L"Cheie de securitate:",
-        L"Ascundere caractere",
-        L"OK",
         L"Anulare",
         L"Eroare de conectare",
         L"Cheia de securitate este incorectă. Reîncercați.",
-        L"Conectare la %s eșuată",
         L"Rețea %d",
-        L"Tip securitate:",
-        L"Putere semnal:",
-        L"Tip radio:",
-        L"Excelent",
-        L"Bun",
-        L"Mediu",
-        L"Slab",
-        L"Fără semnal",
-        L"Conectare...",
-        L"Deconectare...",
-        L"Stare: Conectat",
-        L"Stare: Conectare...",
-        L"Stare: Neconectat",
         L"Eroare",
-        L"Salvare profil rețea eșuată (cod: %lu)",
         L"Eroare de conectare (cod: %lu)",
         L"Depășire timp",
         L"Încercarea de conectare a expirat. Rețeaua poate fi în afara razei.",
         L"Introduceți o cheie de securitate a rețelei.",
-        L"Remediere probleme",
-        L"Deschide Centrul de rețea și partajare",
         L"Rețea ascunsă",
         L"Această rețea ascunsă necesită un profil Windows salvat.",
         L"Configurați mai întâi această rețea de întreprindere în Setările Windows.",
-        L"Deschisă",
-        L"Securizată",
         L"Afișează parola (țineți apăsat)",
         L"Nu s-a putut modifica starea tuturor modulelor Wi-Fi. Verificați comutatorul hardware, permisiunile și setările Windows.",
     }},
     { 0x041F, {
-        L"Şu anda bağlı:",
-        L"İnternet erişimi",
-        L"Kablosuz Ağ Bağlantısı",
         L"Bağlandı",
-        L"Ağ ve Paylaşım Merkezini Aç",
         L"Bağlan",
         L"Bağlantıyı Kes",
-        L"Bağlan",
-        L"Bağlantıyı Kes",
-        L"Durum",
-        L"\u00D6zellikler",
-        L"Bağlı değil",
-        L"Bağlantılar kullanılabilir",
         L"Otomatik bağlan",
-        L"Bir Ağa Bağlan",
         L"Ağ güvenlik anahtarını girin",
-        L"Güvenlik anahtarı:",
-        L"Karakterleri gizle",
-        L"Tamam",
         L"İptal",
         L"Bağlantı Başarısız",
         L"Ağ güvenlik anahtarı doğru değil. Lütfen tekrar deneyin.",
-        L"%s ağına bağlanılamadı",
         L"Ağ %d",
-        L"Güvenlik türü:",
-        L"Sinyal gücü:",
-        L"Radyo türü:",
-        L"Mükemmel",
-        L"İyi",
-        L"Orta",
-        L"Zayıf",
-        L"Sinyal yok",
-        L"Bağlanıyor...",
-        L"Bağlantı kesiliyor...",
-        L"Durum: Bağlandı",
-        L"Durum: Bağlanıyor...",
-        L"Durum: Bağlı değil",
         L"Hata",
-        L"Ağ profili kaydedilemedi (kod: %lu)",
         L"Bağlantı hatası (kod: %lu)",
         L"Bağlantı zaman aşımına uğradı",
         L"Bağlantı denemesi zaman aşımına uğradı. Ağ, kapsama alanı dışında olabilir.",
         L"Lütfen bir ağ güvenlik anahtarı girin.",
-        L"Sorunları gider",
-        L"Ağ ve Paylaşım Merkezini Aç",
         L"Gizli ağ",
         L"Bu gizli ağ için kayıtlı bir Windows profili gereklidir.",
         L"Önce bu kurumsal ağı Windows Ayarları üzerinden yapılandırın.",
-        L"Açık",
-        L"Güvenli",
         L"Parolayı göster (basılı tutun)",
         L"Tüm Wi-Fi radyoları değiştirilemedi. Donanım anahtarını, izinleri ve Windows ayarlarını kontrol edin.",
     }},
@@ -2113,14 +1287,6 @@ void DetermineLocale() {
     }
 }
 
-static const WCHAR* SignalQualityToString(ULONG quality) {
-    if (quality > 80) return LOC(STR_SIG_EXCELLENT);
-    if (quality > 60) return LOC(STR_SIG_GOOD);
-    if (quality > 40) return LOC(STR_SIG_FAIR);
-    if (quality > 20) return LOC(STR_SIG_POOR);
-    return LOC(STR_SIG_NONE);
-}
-
 // -------------------------------------------------------
 // Prototypes
 // -------------------------------------------------------
@@ -2139,12 +1305,8 @@ void SafeCleanup(void);
 void ToggleFlyoutWindow(void);
 void ShowFlyoutWindow(void);
 void HideFlyoutWindow(void);
-void InitTooltip(HWND hwnd);
-void UpdateTooltipForRow(HWND hwnd, int index);
-BOOL GetRowRect(int index, RECT* rcRow);
 BOOL InstallTrayInterception(void);
 void RemoveTrayInterception(void);
-void InitRefreshButtonRect(void);
 void SetKeyboardFocus(int index);
 void ClearKeyboardFocus(void);
 BOOL IsInternetConnected(void);
@@ -2167,13 +1329,7 @@ static void LogSsidSafe(const WCHAR* prefix, const WCHAR* ssid) {
 }
 
 
-
-
-
 static BOOL InitGdiPlusRendering();
-
-
-
 
 
 // -------------------------------------------------------
@@ -2194,514 +1350,6 @@ BOOL IsInternetConnected() {
 }
 
 
-
-// -------------------------------------------------------
-// Network Location Category Detection
-// Detects whether the active network is Home, Public, or Work.
-// Robustness goals:
-//  1) Never let an unrelated connected/VPN/domain network override the icon.
-//  2) Prefer the exact adapter used by the flyout header (Ethernet first,
-//     otherwise the connected Wi-Fi interface).
-//  3) Fall back to the NetworkList registry profile name, then to a safe
-//     public-first scan of connected NLM networks.
-// -------------------------------------------------------
-static BOOL IsVirtualOrNonEthernetAdapter(const IP_ADAPTER_ADDRESSES* adapter);
-static void SafeSysFreeString(BSTR bstr);
-static BOOL IsZeroGuidValue(const GUID* guid);
-
-// Fetched once per fallback scan (rather than once per connection examined)
-// to avoid a repeated 15 KB alloc + GetAdaptersAddresses enumeration.
-struct AdapterIgnoreTable {
-    PIP_ADAPTER_ADDRESSES pAddresses;
-};
-
-static BOOL AdapterIgnoreTable_Init(AdapterIgnoreTable* table) {
-    table->pAddresses = NULL;
-    ULONG outBufLen = 15000;
-    PIP_ADAPTER_ADDRESSES pAddresses = (PIP_ADAPTER_ADDRESSES)malloc(outBufLen);
-    if (!pAddresses) return FALSE;
-
-    ULONG res = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
-                                     NULL, pAddresses, &outBufLen);
-    if (res == ERROR_BUFFER_OVERFLOW) {
-        free(pAddresses);
-        pAddresses = (PIP_ADAPTER_ADDRESSES)malloc(outBufLen);
-        if (!pAddresses) return FALSE;
-        res = GetAdaptersAddresses(AF_UNSPEC, GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER,
-                                   NULL, pAddresses, &outBufLen);
-    }
-    if (res != NO_ERROR) {
-        free(pAddresses);
-        return FALSE;
-    }
-    table->pAddresses = pAddresses;
-    return TRUE;
-}
-
-static void AdapterIgnoreTable_Free(AdapterIgnoreTable* table) {
-    if (table && table->pAddresses) {
-        free(table->pAddresses);
-        table->pAddresses = NULL;
-    }
-}
-
-static BOOL AdapterIgnoreTable_IsIgnored(const AdapterIgnoreTable* table, const GUID* adapterGuid) {
-    if (!table || !table->pAddresses || IsZeroGuidValue(adapterGuid)) return FALSE;
-    for (PIP_ADAPTER_ADDRESSES pCurr = table->pAddresses; pCurr != NULL; pCurr = pCurr->Next) {
-        GUID parsedAdapterGuid = {0};
-        BOOL haveParsedGuid = FALSE;
-        if (pCurr->AdapterName && pCurr->AdapterName[0] != '\0') {
-            WCHAR wAdapterName[128];
-            int convRes = MultiByteToWideChar(CP_ACP, 0, pCurr->AdapterName, -1,
-                                               wAdapterName, ARRAYSIZE(wAdapterName));
-            if (convRes > 0 && SUCCEEDED(IIDFromString(wAdapterName, &parsedAdapterGuid))) {
-                haveParsedGuid = TRUE;
-            }
-        }
-        if (haveParsedGuid && IsEqualGUID(parsedAdapterGuid, *adapterGuid)) {
-            return IsVirtualOrNonEthernetAdapter(pCurr);
-        }
-    }
-    return FALSE;
-}
-
-static BOOL IsZeroGuidValue(const GUID* guid) {
-    static const GUID zeroGuid = {0};
-    return !guid || IsEqualGUID(*guid, zeroGuid);
-}
-
-static BOOL IsValidNetworkCategoryValue(int category) {
-    return category == (int)NLM_NETWORK_CATEGORY_PUBLIC ||
-           category == (int)NLM_NETWORK_CATEGORY_PRIVATE ||
-           category == (int)NLM_NETWORK_CATEGORY_DOMAIN_AUTHENTICATED;
-}
-
-static BOOL ConnectivityIsActive(NLM_CONNECTIVITY connectivity) {
-    return connectivity != NLM_CONNECTIVITY_DISCONNECTED;
-}
-
-static int StabilizeNetworkCategoryResult(int detectedCategory) {
-    DWORD now = GetTickCount();
-    int result = -1;
-
-    EnterCriticalSection(&g_Ctx.csLock);
-    if (IsValidNetworkCategoryValue(detectedCategory)) {
-        g_LastReliableNetworkCategory = detectedCategory;
-        g_LastReliableNetworkCategoryTick = now;
-        result = detectedCategory;
-    } else if (IsValidNetworkCategoryValue(g_LastReliableNetworkCategory) &&
-               now - g_LastReliableNetworkCategoryTick < 30000) {
-        // Avoid a one-refresh flicker to the generic icon if NLM/registry is
-        // temporarily unavailable while the network stack is settling.
-        result = g_LastReliableNetworkCategory;
-    }
-    LeaveCriticalSection(&g_Ctx.csLock);
-    return result;
-}
-
-static BOOL TryGetCategoryForAdapter(INetworkListManager* pNLM,
-                                     const GUID* adapterGuid,
-                                     int* outCategory,
-                                     LPCWSTR reason) {
-    if (!pNLM || IsZeroGuidValue(adapterGuid) || !outCategory) return FALSE;
-
-    ComPtr<IEnumNetworks> networks;
-    if (FAILED(pNLM->GetNetworks(NLM_ENUM_NETWORK_CONNECTED, networks.put())) || !networks)
-        return FALSE;
-
-    BOOL found = FALSE;
-    ULONG fetched = 0;
-    ComPtr<INetwork> network;
-    while (!found && networks->Next(1, network.put(), &fetched) == S_OK && network) {
-        NLM_NETWORK_CATEGORY category;
-        if (SUCCEEDED(network->GetCategory(&category)) &&
-            IsValidNetworkCategoryValue((int)category)) {
-            ComPtr<IEnumNetworkConnections> connections;
-            if (SUCCEEDED(network->GetNetworkConnections(connections.put())) && connections) {
-                ULONG fetchedConn = 0;
-                ComPtr<INetworkConnection> connection;
-                while (!found && connections->Next(1, connection.put(), &fetchedConn) == S_OK && connection) {
-                    GUID connAdapterId = {0};
-                    if (SUCCEEDED(connection->GetAdapterId(&connAdapterId)) &&
-                        IsEqualGUID(connAdapterId, *adapterGuid)) {
-                        NLM_CONNECTIVITY connConnectivity = NLM_CONNECTIVITY_DISCONNECTED;
-                        HRESULT hrConn = connection->GetConnectivity(&connConnectivity);
-                        if (FAILED(hrConn) || ConnectivityIsActive(connConnectivity)) {
-                            *outCategory = (int)category;
-                            found = TRUE;
-                            MOD_LOG_PERIODIC(60000, L"Network category exact adapter match (%s): %d",
-                                   reason ? reason : L"unknown", *outCategory);
-                        }
-                    }
-                }
-            }
-        }
-    }
-    return found;
-}
-
-// Robust join that removes name matching entirely: given the exact adapter
-// GUID used by the flyout header, find its INetwork via the matching
-// INetworkConnection::GetAdapterId(), then read that network's own GUID via
-// INetwork::GetNetworkId() and look up NetworkList\Profiles\{that GUID}
-// directly (the Profiles subkey names ARE the network GUIDs). This yields
-// the exact Category for the exact network - profile *names* aren't unique
-// (a machine that has seen several networks named "Network"/"Network 2" can
-// have stale profiles whose name collides with the current NLM friendly
-// name, and the first name match would win), so this avoids that ambiguity
-// while keeping the same "registry wins over NLM" property as the name-based
-// path below. Checking Ethernet before Wi-Fi here (see call site) also fixes
-// the case where the Ethernet name-based registry lookup misses and the
-// Wi-Fi lookup would otherwise run first, potentially showing the Wi-Fi
-// network's icon even though the header displays the Ethernet connection.
-static BOOL TryGetCategoryFromRegistryProfileGuid(const GUID* profileGuid, int* outCategory) {
-    if (!profileGuid || IsZeroGuidValue(profileGuid) || !outCategory) return FALSE;
-
-    LPOLESTR guidStr = NULL;
-    if (FAILED(StringFromCLSID(*profileGuid, &guidStr)) || !guidStr) return FALSE;
-
-    WCHAR keyPath[256];
-    StringCchPrintfW(keyPath, ARRAYSIZE(keyPath),
-                     L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles\\%s",
-                     guidStr);
-    CoTaskMemFree(guidStr);
-
-    HKEY hProfile = NULL;
-    LONG openRes = RegOpenKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, KEY_READ | KEY_WOW64_64KEY, &hProfile);
-    if (openRes != ERROR_SUCCESS) {
-        openRes = RegOpenKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, KEY_READ, &hProfile);
-    }
-    if (openRes != ERROR_SUCCESS || !hProfile) return FALSE;
-
-    DWORD category = 0;
-    DWORD categorySize = sizeof(category);
-    DWORD type = 0;
-    BOOL found = FALSE;
-    if (RegQueryValueExW(hProfile, L"Category", NULL, &type,
-                         (LPBYTE)&category, &categorySize) == ERROR_SUCCESS &&
-        type == REG_DWORD && IsValidNetworkCategoryValue((int)category)) {
-        *outCategory = (int)category;
-        found = TRUE;
-        MOD_LOG_PERIODIC(60000, L"Network category registry profile GUID join: %d", *outCategory);
-    }
-    RegCloseKey(hProfile);
-    return found;
-}
-
-static BOOL TryGetCategoryByAdapterProfileGuid(INetworkListManager* pNLM,
-                                               const GUID* adapterGuid,
-                                               int* outCategory,
-                                               LPCWSTR reason) {
-    if (!pNLM || IsZeroGuidValue(adapterGuid) || !outCategory) return FALSE;
-
-    IEnumNetworks* pEnum = NULL;
-    if (FAILED(pNLM->GetNetworks(NLM_ENUM_NETWORK_CONNECTED, &pEnum)) || !pEnum)
-        return FALSE;
-
-    BOOL found = FALSE;
-    INetwork* pNet = NULL;
-    ULONG fetched = 0;
-    while (!found && pEnum->Next(1, &pNet, &fetched) == S_OK && pNet) {
-        BOOL adapterMatched = FALSE;
-        IEnumNetworkConnections* pEnumConn = NULL;
-        if (SUCCEEDED(pNet->GetNetworkConnections(&pEnumConn)) && pEnumConn) {
-            INetworkConnection* pConn = NULL;
-            ULONG fetchedConn = 0;
-            while (!adapterMatched && pEnumConn->Next(1, &pConn, &fetchedConn) == S_OK && pConn) {
-                GUID connAdapterId = {0};
-                if (SUCCEEDED(pConn->GetAdapterId(&connAdapterId)) &&
-                    IsEqualGUID(connAdapterId, *adapterGuid)) {
-                    adapterMatched = TRUE;
-                }
-                pConn->Release();
-            }
-            pEnumConn->Release();
-        }
-
-        if (adapterMatched) {
-            GUID networkId = {0};
-            if (SUCCEEDED(pNet->GetNetworkId(&networkId)) &&
-                TryGetCategoryFromRegistryProfileGuid(&networkId, outCategory)) {
-                found = TRUE;
-                MOD_LOG_PERIODIC(60000, L"Network category exact GUID join (%s): %d",
-                       reason ? reason : L"unknown", *outCategory);
-            } else {
-                // Keep the lookup exact even if the registry profile key is not
-                // readable or has not been created yet. Falling through to the
-                // profile-name registry scan here can pick a stale same-named
-                // Public profile (common names such as "Network"/"Network 2"),
-                // which is what made Home/Private and Domain/Work networks keep
-                // the Public bench icon. The INetwork object is already matched
-                // to the active adapter, so its category is the safer fallback.
-                NLM_NETWORK_CATEGORY category;
-                if (SUCCEEDED(pNet->GetCategory(&category)) &&
-                    IsValidNetworkCategoryValue((int)category)) {
-                    *outCategory = (int)category;
-                    found = TRUE;
-                    MOD_LOG_PERIODIC(60000, L"Network category exact adapter NLM fallback (%s): %d",
-                           reason ? reason : L"unknown", *outCategory);
-                }
-            }
-        }
-        pNet->Release();
-    }
-    pEnum->Release();
-    return found;
-}
-
-static BOOL TryGetCategoryFromRegistryProfileName(LPCWSTR profileName, int* outCategory) {
-    if (!profileName || profileName[0] == L'\0' || !outCategory) return FALSE;
-
-    HKEY hProfiles = NULL;
-    LONG openRes = RegOpenKeyExW(
-        HKEY_LOCAL_MACHINE,
-        L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles",
-        0, KEY_READ | KEY_WOW64_64KEY, &hProfiles);
-    if (openRes != ERROR_SUCCESS) {
-        openRes = RegOpenKeyExW(
-            HKEY_LOCAL_MACHINE,
-            L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\NetworkList\\Profiles",
-            0, KEY_READ, &hProfiles);
-    }
-    if (openRes != ERROR_SUCCESS || !hProfiles) return FALSE;
-
-    BOOL found = FALSE;
-    for (DWORD index = 0; !found; index++) {
-        WCHAR subKeyName[128];
-        DWORD subKeyLen = ARRAYSIZE(subKeyName);
-        if (RegEnumKeyExW(hProfiles, index, subKeyName, &subKeyLen, NULL, NULL, NULL, NULL) != ERROR_SUCCESS)
-            break;
-
-        HKEY hProfile = NULL;
-        if (RegOpenKeyExW(hProfiles, subKeyName, 0, KEY_READ, &hProfile) != ERROR_SUCCESS)
-            continue;
-
-        WCHAR storedName[256];
-        DWORD storedNameSize = sizeof(storedName);
-        DWORD type = 0;
-        // RegGetValueW (unlike RegQueryValueExW) guarantees the returned
-        // REG_SZ buffer is null-terminated, which _wcsicmp below relies on.
-        if (RegGetValueW(hProfile, NULL, L"ProfileName",
-                        RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND, &type,
-                        (LPBYTE)storedName, &storedNameSize) == ERROR_SUCCESS &&
-            _wcsicmp(storedName, profileName) == 0) {
-            DWORD category = 0;
-            DWORD categorySize = sizeof(category);
-            type = 0;
-            if (RegQueryValueExW(hProfile, L"Category", NULL, &type,
-                                 (LPBYTE)&category, &categorySize) == ERROR_SUCCESS &&
-                type == REG_DWORD && IsValidNetworkCategoryValue((int)category)) {
-                *outCategory = (int)category;
-                found = TRUE;
-                MOD_LOG_PERIODIC(60000, L"Network category registry profile match '%s': %d", profileName, *outCategory);
-            }
-        }
-        RegCloseKey(hProfile);
-    }
-
-    RegCloseKey(hProfiles);
-    return found;
-}
-
-static BOOL TryGetCategoryByNlmName(INetworkListManager* pNLM, LPCWSTR networkName, int* outCategory) {
-    if (!pNLM || !networkName || networkName[0] == L'\0' || !outCategory) return FALSE;
-
-    IEnumNetworks* pEnum = NULL;
-    if (FAILED(pNLM->GetNetworks(NLM_ENUM_NETWORK_CONNECTED, &pEnum)) || !pEnum)
-        return FALSE;
-
-    BOOL found = FALSE;
-    INetwork* pNet = NULL;
-    ULONG fetched = 0;
-    while (!found && pEnum->Next(1, &pNet, &fetched) == S_OK && pNet) {
-        BSTR bstrName = NULL;
-        if (SUCCEEDED(pNet->GetName(&bstrName)) && bstrName) {
-            if (_wcsicmp(bstrName, networkName) == 0) {
-                NLM_NETWORK_CATEGORY category;
-                if (SUCCEEDED(pNet->GetCategory(&category)) &&
-                    IsValidNetworkCategoryValue((int)category)) {
-                    *outCategory = (int)category;
-                    found = TRUE;
-                    MOD_LOG_PERIODIC(60000, L"Network category NLM name match '%s': %d", networkName, *outCategory);
-                }
-            }
-            SafeSysFreeString(bstrName);
-        }
-        pNet->Release();
-    }
-    pEnum->Release();
-    return found;
-}
-
-static BOOL NetworkHasUsableNonIgnoredConnection(INetwork* pNet, const AdapterIgnoreTable* ignoreTable) {
-    if (!pNet) return FALSE;
-
-    IEnumNetworkConnections* pEnumConn = NULL;
-    if (FAILED(pNet->GetNetworkConnections(&pEnumConn)) || !pEnumConn) {
-        // If NLM doesn't expose connections, don't discard the network.
-        return TRUE;
-    }
-
-    BOOL hasUsable = FALSE;
-    INetworkConnection* pConn = NULL;
-    ULONG fetchedConn = 0;
-    while (!hasUsable && pEnumConn->Next(1, &pConn, &fetchedConn) == S_OK && pConn) {
-        NLM_CONNECTIVITY connConnectivity = NLM_CONNECTIVITY_DISCONNECTED;
-        HRESULT hrConn = pConn->GetConnectivity(&connConnectivity);
-        if (FAILED(hrConn) || ConnectivityIsActive(connConnectivity)) {
-            GUID connAdapterId = {0};
-            if (FAILED(pConn->GetAdapterId(&connAdapterId)) ||
-                !AdapterIgnoreTable_IsIgnored(ignoreTable, &connAdapterId)) {
-                hasUsable = TRUE;
-            }
-        }
-        pConn->Release();
-    }
-    pEnumConn->Release();
-    return hasUsable;
-}
-
-static BOOL TryGetCategoryBySafeFallbackScan(INetworkListManager* pNLM, int* outCategory) {
-    if (!pNLM || !outCategory) return FALSE;
-
-    BOOL sawPublic = FALSE;
-    BOOL sawPrivate = FALSE;
-    BOOL sawDomain = FALSE;
-    int firstInternetCategory = -1;
-    int firstActiveCategory = -1;
-
-    IEnumNetworks* pEnum = NULL;
-    if (FAILED(pNLM->GetNetworks(NLM_ENUM_NETWORK_CONNECTED, &pEnum)) || !pEnum)
-        return FALSE;
-
-    // Fetch the adapter table once for this whole scan instead of once per
-    // connection examined - GetAdaptersAddresses is a ~15 KB alloc + kernel
-    // enumeration each time.
-    AdapterIgnoreTable ignoreTable;
-    AdapterIgnoreTable_Init(&ignoreTable);
-
-    INetwork* pNet = NULL;
-    ULONG fetched = 0;
-    while (pEnum->Next(1, &pNet, &fetched) == S_OK && pNet) {
-        NLM_NETWORK_CATEGORY category;
-        NLM_CONNECTIVITY connectivity = NLM_CONNECTIVITY_DISCONNECTED;
-        BOOL usable = NetworkHasUsableNonIgnoredConnection(pNet, &ignoreTable);
-        if (usable &&
-            SUCCEEDED(pNet->GetCategory(&category)) &&
-            IsValidNetworkCategoryValue((int)category) &&
-            SUCCEEDED(pNet->GetConnectivity(&connectivity)) &&
-            ConnectivityIsActive(connectivity)) {
-            int cat = (int)category;
-            if (firstActiveCategory == -1) firstActiveCategory = cat;
-            if ((connectivity & (NLM_CONNECTIVITY_IPV4_INTERNET | NLM_CONNECTIVITY_IPV6_INTERNET)) &&
-                firstInternetCategory == -1) {
-                firstInternetCategory = cat;
-            }
-            if (cat == (int)NLM_NETWORK_CATEGORY_PUBLIC) sawPublic = TRUE;
-            else if (cat == (int)NLM_NETWORK_CATEGORY_PRIVATE) sawPrivate = TRUE;
-            else if (cat == (int)NLM_NETWORK_CATEGORY_DOMAIN_AUTHENTICATED) sawDomain = TRUE;
-        }
-        pNet->Release();
-    }
-    pEnum->Release();
-    AdapterIgnoreTable_Free(&ignoreTable);
-
-    // Safe order for fallback: Public must never be overridden by a separate
-    // domain/VPN/work network. Exact adapter matching above still allows a real
-    // domain-authenticated active adapter to show the Work icon.
-    if (sawPublic) *outCategory = (int)NLM_NETWORK_CATEGORY_PUBLIC;
-    else if (sawPrivate) *outCategory = (int)NLM_NETWORK_CATEGORY_PRIVATE;
-    else if (sawDomain) *outCategory = (int)NLM_NETWORK_CATEGORY_DOMAIN_AUTHENTICATED;
-    else if (firstInternetCategory != -1) *outCategory = firstInternetCategory;
-    else if (firstActiveCategory != -1) *outCategory = firstActiveCategory;
-    else return FALSE;
-
-    MOD_LOG_PERIODIC(60000, L"Network category safe fallback scan: %d", *outCategory);
-    return TRUE;
-}
-
-static int DetectNetworkLocationCategory() {
-    INetworkListManager* pNLM = g_pNLM;
-    if (!pNLM) {
-        CoCreateInstance(CLSID_NetworkListManager, NULL, CLSCTX_INPROC_SERVER,
-                         IID_INetworkListManager, (void**)&pNLM);
-        if (pNLM && !g_pNLM) g_pNLM = pNLM;
-    }
-
-    NetworkStateSnapshot state;
-    CaptureNetworkState(&state);
-
-    int detected = -1;
-
-    if (pNLM && state.ethernetConnected && state.hasEthernetAdapterGuid &&
-        TryGetCategoryByAdapterProfileGuid(pNLM, &state.ethernetAdapterGuid, &detected, L"Ethernet")) {
-        return StabilizeNetworkCategoryResult(detected);
-    }
-    if (pNLM && !state.ethernetConnected) {
-        for (int i = 0; i < state.networkCount; i++) {
-            if (state.networks[i].connState == CONN_STATE_CONNECTED &&
-                TryGetCategoryByAdapterProfileGuid(pNLM, &state.networks[i].interfaceGuid, &detected, L"Wi-Fi")) {
-                return StabilizeNetworkCategoryResult(detected);
-            }
-        }
-    }
-
-    if (state.ethernetConnected &&
-        TryGetCategoryFromRegistryProfileName(state.ethernetNetworkName, &detected)) {
-        return StabilizeNetworkCategoryResult(detected);
-    }
-
-    for (int i = 0; i < state.networkCount; i++) {
-        if (state.networks[i].connState == CONN_STATE_CONNECTED &&
-            TryGetCategoryFromRegistryProfileName(state.networks[i].ssid, &detected)) {
-            return StabilizeNetworkCategoryResult(detected);
-        }
-    }
-
-    if (pNLM && state.ethernetConnected && state.hasEthernetAdapterGuid &&
-        TryGetCategoryForAdapter(pNLM, &state.ethernetAdapterGuid, &detected, L"Ethernet")) {
-        return StabilizeNetworkCategoryResult(detected);
-    }
-
-    if (pNLM && !state.ethernetConnected) {
-        for (int i = 0; i < state.networkCount; i++) {
-            if (state.networks[i].connState == CONN_STATE_CONNECTED &&
-                TryGetCategoryForAdapter(pNLM, &state.networks[i].interfaceGuid, &detected, L"Wi-Fi")) {
-                return StabilizeNetworkCategoryResult(detected);
-            }
-        }
-    }
-
-    if (pNLM && state.ethernetConnected &&
-        TryGetCategoryByNlmName(pNLM, state.ethernetNetworkName, &detected)) {
-        return StabilizeNetworkCategoryResult(detected);
-    }
-
-    if (pNLM) {
-        for (int i = 0; i < state.networkCount; i++) {
-            if (state.networks[i].connState == CONN_STATE_CONNECTED &&
-                TryGetCategoryByNlmName(pNLM, state.networks[i].ssid, &detected)) {
-                return StabilizeNetworkCategoryResult(detected);
-            }
-        }
-
-        if (TryGetCategoryBySafeFallbackScan(pNLM, &detected)) {
-            return StabilizeNetworkCategoryResult(detected);
-        }
-    }
-
-    Wh_Log(L"Network category detection failed; using stable fallback if available");
-    return StabilizeNetworkCategoryResult(-1);
-}
-
-// Shared flyout network category state (not a Control Panel hook).
-static void PublishNetworkLocationCategory(int category, BOOL allowClear) {
-    if (!IsValidNetworkCategoryValue(category) && !allowClear) return;
-    EnterCriticalSection(&g_Ctx.csLock);
-    g_CurrentNetworkCategory = IsValidNetworkCategoryValue(category) ? category : -1;
-    LeaveCriticalSection(&g_Ctx.csLock);
-}
-
 void SetKeyboardFocus(int index) {
     NetworkStateSnapshot state;
     CaptureNetworkState(&state);
@@ -2718,44 +1366,6 @@ void SetKeyboardFocus(int index) {
 
 void ClearKeyboardFocus() {
     g_KeyboardSelectedIndex = -1;
-}
-
-void DrawFocusRectangle(HDC hdc, const RECT* rcRow) {
-    RECT rcFocus = *rcRow;
-    rcFocus.left += 8;
-    rcFocus.right -= 8;
-    rcFocus.top += 2;
-    rcFocus.bottom -= 2;
-    HPEN hPen = CreatePen(PS_DOT, 1, RGB(0, 0, 0));
-    HPEN hOldPen = (HPEN)SelectObject(hdc, hPen);
-    HBRUSH hOldBrush = (HBRUSH)SelectObject(hdc, GetStockObject(NULL_BRUSH));
-    Rectangle(hdc, rcFocus.left, rcFocus.top, rcFocus.right, rcFocus.bottom);
-    SelectObject(hdc, hOldPen);
-    SelectObject(hdc, hOldBrush);
-    DeleteObject(hPen);
-}
-
-void InitRefreshButtonRect(void) {
-    // Keep hit-testing in lockstep with the paint-path geometry below.
-    const int buttonWidth = ScaleDpi(21);
-    const int totalListHeight = GetTotalListHeight();
-    const int availableHeight = LIST_Y_END - LIST_Y_START;
-    const BOOL hasScrollbar = (totalListHeight > availableHeight);
-    const int scrollbarOffset = hasScrollbar ? ScaleDpi(13) : 0;
-    const int roundedCornersOffset = g_Settings.useRoundedCorners ? (WINDOW_WIDTH * 2) / 100 : 0;
-    // With a scrollbar, apply the requested compensation, 1% left of the prior 4% position.
-    const int scrollbarShift = hasScrollbar ? ((WINDOW_WIDTH * 3) / 100)
-                                             : (((WINDOW_WIDTH * 4) / 100) - ((WINDOW_WIDTH * 13) / 1000));
-    const int refreshLeftOffset = GetRefreshButtonLeftOffset();
-    int right = WINDOW_WIDTH - ScaleDpi(19) - scrollbarOffset - roundedCornersOffset +
-                scrollbarShift - refreshLeftOffset;
-    if (right > WINDOW_WIDTH)
-        right = WINDOW_WIDTH;
-
-    g_rcRefreshButton.left   = right - buttonWidth;
-    g_rcRefreshButton.top    = ScaleDpi(2);
-    g_rcRefreshButton.right  = right;
-    g_rcRefreshButton.bottom = ScaleDpi(24);
 }
 
 // -------------------------------------------------------
@@ -2788,27 +1398,6 @@ static BOOL InitGdiPlusRendering() {
         Wh_Log(L"GDI+: failed to load gdiplus.dll");
         return FALSE;
     }
-    pGdipCreateBitmapFromHICON = (GdipCreateBitmapFromHICONFunc)GetProcAddress(g_hGdiPlus, "GdipCreateBitmapFromHICON");
-    pGdipSetInterpolationMode = (GdipSetInterpolationModeFunc)GetProcAddress(g_hGdiPlus, "GdipSetInterpolationMode");
-    pGdipDrawImageRectI = (GdipDrawImageRectIFunc)GetProcAddress(g_hGdiPlus, "GdipDrawImageRectI");
-    pGdipDeleteGraphics = (GdipDeleteGraphicsFunc)GetProcAddress(g_hGdiPlus, "GdipDeleteGraphics");
-    pGdipCreateBitmapFromScan0 = (GdipCreateBitmapFromScan0Func)GetProcAddress(g_hGdiPlus, "GdipCreateBitmapFromScan0");
-    pGdipGetImageGraphicsContext = (GdipGetImageGraphicsContextFunc)GetProcAddress(g_hGdiPlus, "GdipGetImageGraphicsContext");
-    pGdipSetPixelOffsetMode = (GdipSetPixelOffsetModeFunc)GetProcAddress(g_hGdiPlus, "GdipSetPixelOffsetMode");
-    pGdipGraphicsClear = (GdipGraphicsClearFunc)GetProcAddress(g_hGdiPlus, "GdipGraphicsClear");
-    pGdipCreateHBITMAPFromBitmap = (GdipCreateHBITMAPFromBitmapFunc)GetProcAddress(g_hGdiPlus, "GdipCreateHBITMAPFromBitmap");
-    pGdipDisposeImage = (GdipDisposeImageFunc)GetProcAddress(g_hGdiPlus, "GdipDisposeImage");
-    pGdipCreateBitmapFromStream = (GdipCreateBitmapFromStreamFunc)GetProcAddress(g_hGdiPlus, "GdipCreateBitmapFromStream");
-    pGdipCreateHICONFromBitmap = (GdipCreateHICONFromBitmapFunc)GetProcAddress(g_hGdiPlus, "GdipCreateHICONFromBitmap");
-    if (!pGdipCreateBitmapFromHICON || !pGdipSetInterpolationMode || !pGdipDrawImageRectI ||
-        !pGdipDeleteGraphics || !pGdipCreateBitmapFromScan0 || !pGdipGetImageGraphicsContext ||
-        !pGdipSetPixelOffsetMode || !pGdipGraphicsClear || !pGdipCreateHBITMAPFromBitmap ||
-        !pGdipDisposeImage || !pGdipCreateBitmapFromStream || !pGdipCreateHICONFromBitmap) {
-        Wh_Log(L"GDI+: missing function pointers");
-        FreeLibrary(g_hGdiPlus);
-        g_hGdiPlus = NULL;
-        return FALSE;
-    }
     typedef int (WINAPI *GdiplusStartupFunc)(ULONG_PTR*, const void*, void*);
     GdiplusStartupFunc pStartup = (GdiplusStartupFunc)GetProcAddress(g_hGdiPlus, "GdiplusStartup");
     if (!pStartup) {
@@ -2827,19 +1416,8 @@ static BOOL InitGdiPlusRendering() {
     return TRUE;
 }
 
-// Shared by ShutdownGdiPlusRendering() and FreeSystemIcons(), which
-// previously duplicated this exact sequence and could drift out of sync.
-static void DisposeGdiPlusBitmapCaches() {
-    if (!g_hGdiPlus || !pGdipDisposeImage)
-        return;
-    // Free network location icon bitmap caches
-    if (g_pBitmapNetLocHome)   { pGdipDisposeImage(g_pBitmapNetLocHome);   g_pBitmapNetLocHome = NULL; }
-    if (g_pBitmapNetLocPublic) { pGdipDisposeImage(g_pBitmapNetLocPublic); g_pBitmapNetLocPublic = NULL; }
-    if (g_pBitmapNetLocWork)   { pGdipDisposeImage(g_pBitmapNetLocWork);   g_pBitmapNetLocWork = NULL; }
-}
 
 static void ShutdownGdiPlusRendering() {
-    DisposeGdiPlusBitmapCaches();
     if (g_hGdiPlus) {
         typedef void (WINAPI *GdiplusShutdownFunc)(ULONG_PTR);
         GdiplusShutdownFunc pShutdown = (GdiplusShutdownFunc)GetProcAddress(g_hGdiPlus, "GdiplusShutdown");
@@ -2850,26 +1428,6 @@ static void ShutdownGdiPlusRendering() {
     }
 }
 
-void FreeSystemIcons() {
-    EnterCriticalSection(&g_Ctx.csLock);
-    // Free network location icons
-    if (g_hIconNetLocHome)   { DestroyIcon(g_hIconNetLocHome);   g_hIconNetLocHome = NULL; }
-    if (g_hIconNetLocPublic) { DestroyIcon(g_hIconNetLocPublic); g_hIconNetLocPublic = NULL; }
-    if (g_hIconNetLocWork)   { DestroyIcon(g_hIconNetLocWork);   g_hIconNetLocWork = NULL; }
-    // Free chevron arrow icons
-    if (g_hIconChevronUp)     { DestroyIcon(g_hIconChevronUp);     g_hIconChevronUp = NULL; }
-    if (g_hIconChevronUpHL)   { DestroyIcon(g_hIconChevronUpHL);   g_hIconChevronUpHL = NULL; }
-    if (g_hIconChevronDown)   { DestroyIcon(g_hIconChevronDown);   g_hIconChevronDown = NULL; }
-    if (g_hIconChevronDownHL) { DestroyIcon(g_hIconChevronDownHL); g_hIconChevronDownHL = NULL; }
-    g_chevronsLoaded = FALSE;
-    DisposeGdiPlusBitmapCaches();
-    if (g_hIconRefreshNormal) { DestroyIcon(g_hIconRefreshNormal); g_hIconRefreshNormal = NULL; }
-    if (g_hIconRefreshHover)  { DestroyIcon(g_hIconRefreshHover);  g_hIconRefreshHover = NULL; }
-    if (g_hIconDisconnected) { DestroyIcon(g_hIconDisconnected); g_hIconDisconnected = NULL; }
-    if (g_hIconAvailable) { DestroyIcon(g_hIconAvailable); g_hIconAvailable = NULL; }
-    LeaveCriticalSection(&g_Ctx.csLock);
-}
-
 void InitGlobalFonts() {
     FreeGlobalFonts(); 
     int sizeNormal = -ScaleDpi(12);
@@ -2878,7 +1436,6 @@ void InitGlobalFonts() {
     g_hFontBold      = CreateFontW(sizeNormal,0,0,0,FW_BOLD,  0,0,0,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
     g_hFontUnderline = CreateFontW(sizeNormal,0,0,0,FW_NORMAL,0,1,0,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
     g_hFontButton    = CreateFontW(sizeNormal,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI Light");
-    g_hFontCheckbox  = CreateFontW(sizeSmall,0,0,0,FW_NORMAL,0,0,0,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI Light");
     g_hFontArrow     = CreateFontW(sizeSmall,0,0,0,FW_NORMAL,0,0,0,SYMBOL_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Marlett");
     // Charms pane fonts - sizes come from the CHARMS_FONT_* defines at the
     // top of the file.
@@ -2923,7 +1480,6 @@ void FreeGlobalFonts() {
     if (g_hFontBold)      { DeleteObject(g_hFontBold);      g_hFontBold      = NULL; }
     if (g_hFontUnderline) { DeleteObject(g_hFontUnderline); g_hFontUnderline = NULL; }
     if (g_hFontButton)    { DeleteObject(g_hFontButton);    g_hFontButton    = NULL; }
-    if (g_hFontCheckbox)  { DeleteObject(g_hFontCheckbox);  g_hFontCheckbox  = NULL; }
     if (g_hFontArrow)     { DeleteObject(g_hFontArrow);     g_hFontArrow     = NULL; }
     if (g_hFontCharmsTitle)   { DeleteObject(g_hFontCharmsTitle);   g_hFontCharmsTitle   = NULL; }
     if (g_hFontCharmsSection) { DeleteObject(g_hFontCharmsSection); g_hFontCharmsSection = NULL; }
@@ -3049,6 +1605,14 @@ static UINT CharmsMonitorRefreshHz(HWND hwnd) {
         && dm.dmDisplayFrequency >= 20 && dm.dmDisplayFrequency <= 360)
         return (UINT)dm.dmDisplayFrequency;
     return 60;
+}
+
+// The owner thread normally releases the paint buffer in WM_DESTROY. The
+// post-join cleanup also calls this as an idempotent defensive fallback.
+static void FreeFlyoutPaintBuffer() {
+    if (g_hdcMemPaint) { DeleteDC(g_hdcMemPaint); g_hdcMemPaint = NULL; }
+    if (g_hbmMemPaint) { DeleteObject(g_hbmMemPaint); g_hbmMemPaint = NULL; }
+    g_memPaintWidth = g_memPaintHeight = 0;
 }
 
 static void CharmsEnsurePaintBuffer(HWND hwnd) {
@@ -3906,8 +2470,7 @@ static BOOL IsVirtualOrNonEthernetAdapter(const IP_ADAPTER_ADDRESSES* adapter) {
 
         // Do not require HardwareInterface here. Some real adapters/drivers do
         // not report it consistently, and rejecting them makes Ethernet appear
-        // disconnected, which in turn leaves the location icon on the Public
-        // fallback. Filter interfaces, however, are not the underlying network
+        // disconnected. Filter interfaces, however, are not the underlying network
         // adapter and should not drive the Ethernet state.
         if (row.InterfaceAndOperStatusFlags.FilterInterface)
             return TRUE;
@@ -3937,13 +2500,10 @@ void UpdateEthernetStatus() {
     BOOL  localConnected = FALSE;
     WCHAR localNetworkName[64] = L"";
     BOOL  localHasInternet = FALSE;
-    GUID  localAdapterGuid = {0};
-    BOOL  localHasAdapterGuid = FALSE;
 
     // 1. Find physical operational Ethernet adapter GUID via GetAdaptersAddresses
     BOOL foundPhysicalEthernet = FALSE;
     GUID physicalEthernetGuid = {0};
-    BOOL physicalEthernetGuidReliable = FALSE;
     WCHAR fallbackName[64] = L"Ethernet";
     
     ULONG outBufLen = 15000;
@@ -3990,7 +2550,6 @@ void UpdateEthernetStatus() {
 
                     foundPhysicalEthernet = TRUE;
                     physicalEthernetGuid = haveParsedGuid ? parsedAdapterGuid : pCurr->NetworkGuid;
-                    physicalEthernetGuidReliable = haveParsedGuid;
                     if (pCurr->FriendlyName && pCurr->FriendlyName[0] != L'\0') {
                         StringCchCopyW(fallbackName, ARRAYSIZE(fallbackName), pCurr->FriendlyName);
                     }
@@ -4009,18 +2568,12 @@ void UpdateEthernetStatus() {
         g_EthernetConnected = FALSE;
         g_EthernetNetworkName[0] = L'\0';
         g_EthernetHasInternet = FALSE;
-        ZeroMemory(&g_EthernetAdapterGuid, sizeof(g_EthernetAdapterGuid));
-        g_HasEthernetAdapterGuid = FALSE;
         LeaveCriticalSection(&g_Ctx.csLock);
         return;
     }
 
     localConnected = TRUE;
     localHasInternet = IsInternetConnected();
-    if (physicalEthernetGuidReliable && !IsZeroGuidValue(&physicalEthernetGuid)) {
-        localAdapterGuid = physicalEthernetGuid;
-        localHasAdapterGuid = TRUE;
-    }
     StringCchCopyW(localNetworkName, ARRAYSIZE(localNetworkName), fallbackName);
 
     // 2. Query COM INetworkListManager to get the exact friendly network name (e.g. "Rete 2")
@@ -4072,35 +2625,10 @@ void UpdateEthernetStatus() {
     g_EthernetConnected = localConnected;
     StringCchCopyW(g_EthernetNetworkName, ARRAYSIZE(g_EthernetNetworkName), localNetworkName);
     g_EthernetHasInternet = localHasInternet;
-    g_EthernetAdapterGuid = localAdapterGuid;
-    g_HasEthernetAdapterGuid = localHasAdapterGuid;
     LeaveCriticalSection(&g_Ctx.csLock);
 }
 
-void UpdateFlyoutWindowSize(HWND hwnd) {
-    if (!hwnd || !IsWindow(hwnd)) return;
-    
-    BOOL showWifiList = (GetNetworkCountSafe() > 0);
-    int targetHeaderHeightBase = showWifiList ? HEADER_HEIGHT_BASE : 76;
-    int targetWindowHeightBase = showWifiList ? WINDOW_HEIGHT_BASE : (targetHeaderHeightBase + FOOTER_HEIGHT_BASE);
-    
-    int newHeight = ScaleDpi(targetWindowHeightBase);
-    int newHeader = ScaleDpi(targetHeaderHeightBase);
-    
-    if (newHeight != WINDOW_HEIGHT || newHeader != HEADER_HEIGHT) {
-        WINDOW_HEIGHT = newHeight;
-        HEADER_HEIGHT = newHeader;
-        LIST_Y_START  = HEADER_HEIGHT + 1;
-        LIST_Y_END    = WINDOW_HEIGHT - FOOTER_HEIGHT;
-        WIFI_LABEL_Y  = HEADER_HEIGHT - ScaleDpi(24);
-        
-        InitRefreshButtonRect();
-        RecalcArrowRect();
-        PositionWindowNearTray(hwnd);
-    }
-}
-
-void RefreshNetworkData(BOOL forceDetection = FALSE) {
+void RefreshNetworkData() {
     if (g_Ctx.hWlanClient) {
         RefreshWifiData(g_Ctx.hWlanClient);
     } else {
@@ -4109,39 +2637,6 @@ void RefreshNetworkData(BOOL forceDetection = FALSE) {
         LeaveCriticalSection(&g_Ctx.csLock);
     }
     UpdateEthernetStatus();
-    
-    // Detect network location category (Home / Public / Work).
-    // Skip the COM query entirely when the feature is disabled, and also
-    // while the flyout isn't visible: the result is only consumed at paint
-    // time, so running the registry enumeration (and, on a name-match miss,
-    // up to four NLM/COM calls plus a GetAdaptersAddresses pass) on every
-    // auto-refresh tick while hidden would be wasted work. ToggleFlyoutWindow()
-    // already calls RefreshNetworkData() when the flyout opens, so gating on
-    // visibility here is safe. forceDetection bypasses this gate for the
-    // one-off priming calls at mod startup and after a settings change, so
-    // the category is already known (instead of falling back to the generic
-    // PC icon) the first time the flyout is actually shown.
-    NetworkStateSnapshot state;
-    CaptureNetworkState(&state);
-    BOOL isAnyConnected = (state.ethernetConnected ||
-                           (state.networkCount > 0 &&
-                            state.networks[0].connState == CONN_STATE_CONNECTED));
-    BOOL flyoutVisible = forceDetection ||
-                         (g_hWndFlyout && IsWindow(g_hWndFlyout) && IsWindowVisible(g_hWndFlyout));
-    if (isAnyConnected && g_Settings.useNetworkLocationIcons && flyoutVisible) {
-        int category = DetectNetworkLocationCategory();
-        PublishNetworkLocationCategory(category, TRUE);
-    } else if (!isAnyConnected || !g_Settings.useNetworkLocationIcons) {
-        // Don't wipe the reliable fallback just because the connection is
-        // momentarily settling (e.g. during a reconnect). While the flyout is
-        // merely hidden, g_CurrentNetworkCategory is left untouched below so
-        // the first paint after reopening doesn't flash the generic icon.
-        PublishNetworkLocationCategory(-1, TRUE);
-    }
-    
-    if (g_hWndFlyout && IsWindow(g_hWndFlyout)) {
-        UpdateFlyoutWindowSize(g_hWndFlyout);
-    }
 }
 
 // -------------------------------------------------------
@@ -4345,7 +2840,7 @@ static unsigned int __stdcall AsyncConnectThreadProc(void* pParam) {
         WCHAR xmlProfile[4096] = {0};
         // Captured on the UI thread in AskForPasswordAndConnect - see the
         // comment on AsyncConnectContext::autoConnect. Do NOT read
-        // g_hWndCheckboxConnect here: this runs on the worker thread while
+        // the inline controls here: this runs on the worker thread while
         // holding g_hConnectMutex, and a blocking, untimed cross-thread
         // SendMessageW into a UI thread that may already be gone (or not
         // pumping) risks an unload stall, and silently yields FALSE if the
@@ -4473,9 +2968,7 @@ static BOOL AskForPasswordAndConnect(int index, const WCHAR* inlinePassword) {
     if (item.hasBssid) {
         CopyMemory(ctx->bssid, item.bssid, sizeof(DOT11_MAC_ADDRESS));
     }
-    // Capture the "Connect automatically" checkbox state here, on the
-    // flyout's UI thread, where g_hWndCheckboxConnect is guaranteed to still
-    // be alive - see the comment on AsyncConnectContext::autoConnect.
+    // Capture the owner-drawn "Connect automatically" selection on the UI thread.
     ctx->autoConnect = g_CharmsAutoConnect;
     BOOL needsPassword = (item.isSecured && !item.hasProfile);
     if (needsPassword) {
@@ -4514,8 +3007,8 @@ static BOOL AskForPasswordAndConnect(int index, const WCHAR* inlinePassword) {
         ctx->password[0] = L'\0';
     }
     
-    // The password dialog is modal; refresh may have rebuilt the list while
-    // it was open. Re-resolve the original row before publishing state.
+    // The list may have changed since the row was selected. Re-resolve it
+    // before publishing state.
     EnterCriticalSection(&g_Ctx.csLock);
     int resolvedIndex = -1;
     for (int i = 0; i < g_NetworkCount; ++i) {
@@ -4870,105 +3363,6 @@ void WINAPI WlanNotificationCallback(PWLAN_NOTIFICATION_DATA data, PVOID context
     if (hFlyout && IsWindow(hFlyout)) PostMessageW(hFlyout, WM_REFRESH_DATA, 0, 0);
 }
 
-#define TOOLTIP_FADE_TIMER_ID  9100
-#define TOOLTIP_FADE_STEP      40    
-#define TOOLTIP_FADE_INTERVAL  20    
-static BYTE  g_ttAlpha     = 255;
-static BOOL  g_ttFading    = FALSE;
-
-static LRESULT CALLBACK TooltipSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR) {
-    if (uMsg == WM_SHOWWINDOW && wParam) {
-        g_ttAlpha  = 0;
-        g_ttFading = TRUE;
-        SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
-        SetTimer(hWnd, TOOLTIP_FADE_TIMER_ID, TOOLTIP_FADE_INTERVAL, NULL);
-    }
-    if (uMsg == WM_TIMER && wParam == TOOLTIP_FADE_TIMER_ID) {
-        if (g_ttAlpha < (BYTE)(255 - TOOLTIP_FADE_STEP)) {
-            g_ttAlpha = (BYTE)(g_ttAlpha + TOOLTIP_FADE_STEP);
-            SetLayeredWindowAttributes(hWnd, 0, g_ttAlpha, LWA_ALPHA);
-        } else {
-            KillTimer(hWnd, TOOLTIP_FADE_TIMER_ID);
-            g_ttAlpha  = 255;
-            g_ttFading = FALSE;
-            SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
-        }
-        return 0;
-    }
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
-}
-
-void InitTooltip(HWND hwnd) {
-    if (g_hTooltip) return;
-    g_hTooltip = CreateWindowEx(WS_EX_TOPMOST | WS_EX_LAYERED, TOOLTIPS_CLASS, NULL,
-        WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
-        CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
-        hwnd, NULL, GetModuleHandle(NULL), NULL);
-    SetLayeredWindowAttributes(g_hTooltip, 0, 255, LWA_ALPHA);
-    WindhawkUtils::SetWindowSubclassFromAnyThread(g_hTooltip, TooltipSubclassProc, 0);
-    SendMessage(g_hTooltip, TTM_SETMAXTIPWIDTH,   0, 300);
-    SendMessage(g_hTooltip, TTM_SETDELAYTIME, TTDT_AUTOPOP, 10000);
-    SendMessage(g_hTooltip, TTM_SETDELAYTIME, TTDT_INITIAL, 400);
-    SendMessage(g_hTooltip, TTM_SETDELAYTIME, TTDT_RESHOW,  200);
-    if (g_Settings.theme == 1) {
-        SendMessage(g_hTooltip, TTM_SETTIPBKCOLOR,   (WPARAM)RGB(30, 30, 30),   0);
-        SendMessage(g_hTooltip, TTM_SETTIPTEXTCOLOR, (WPARAM)RGB(100, 200, 255), 0);
-        DarkContextMenu::AllowDarkModeForWindow(g_hTooltip, true);
-        SetWindowTheme(g_hTooltip, L"DarkMode_Explorer", NULL);
-        SendMessageW(g_hTooltip, WM_THEMECHANGED, 0, 0);
-    }
-}
-
-// Track the last tooltip uId so we can delete just that one instead of all 50
-static UINT_PTR g_lastTooltipId = 0;
-
-void UpdateTooltipForRow(HWND hwnd, int index) {
-    if (!g_hTooltip) InitTooltip(hwnd);
-    // Delete only the previously registered tool instead of all 50
-    if (g_lastTooltipId) {
-        TOOLINFOW ti = {0};
-        ti.cbSize = sizeof(TOOLINFOW);
-        ti.hwnd   = hwnd;
-        ti.uId    = g_lastTooltipId;
-        SendMessage(g_hTooltip, TTM_DELTOOL, 0, (LPARAM)&ti);
-        g_lastTooltipId = 0;
-    }
-    WifiNetworkItem item = {};
-    EnterCriticalSection(&g_Ctx.csLock);
-    BOOL haveItem = (index >= 0 && index < g_NetworkCount);
-    if (haveItem)
-        item = g_NetworkList[index];
-    LeaveCriticalSection(&g_Ctx.csLock);
-    if (!haveItem) return;
-
-    WCHAR ssidBuf[33];
-    FormatDisplaySSID(item, index, ssidBuf, ARRAYSIZE(ssidBuf));
-    const WCHAR* statusText;
-    switch (item.connState) {
-        case CONN_STATE_CONNECTED:     statusText = LOC(STR_STATUS_CONNECTED); break;
-        case CONN_STATE_CONNECTING:    statusText = LOC(STR_STATUS_CONNECTING); break;
-        case CONN_STATE_DISCONNECTING: statusText = LOC(STR_DISCONNECTING); break;
-        default:                       statusText = LOC(STR_STATUS_NOT_CONNECTED); break;
-    }
-    StringCchPrintfW(g_TooltipBuffer, 1024,
-        L"SSID: %s\n%s %s\n%s %s\n%s",
-        ssidBuf,
-        LOC(STR_SIGNAL_STRENGTH), SignalQualityToString(item.signalQuality),
-        LOC(STR_SECURITY_TYPE), item.isSecured ? LOC(STR_SECURITY_SECURED) : LOC(STR_SECURITY_OPEN),
-        statusText);
-    RECT rcRow;
-    if (!GetRowRect(index, &rcRow)) return;
-    TOOLINFOW ti = {0};
-    ti.cbSize   = sizeof(TOOLINFOW);
-    ti.uFlags   = TTF_SUBCLASS;
-    ti.hwnd     = hwnd;
-    ti.uId      = (UINT_PTR)(index + 1);
-    ti.lpszText = g_TooltipBuffer;
-    ti.rect     = rcRow;
-    SendMessage(g_hTooltip, TTM_ADDTOOL, 0, (LPARAM)&ti);
-    g_lastTooltipId = (UINT_PTR)(index + 1);
-}
-
 static int GetTotalListHeightForCount(int networkCount) {
     int h = 0;
     for (int i = 0; i < networkCount; i++)
@@ -4988,43 +3382,6 @@ static void ClampScrollPos() {
     int maxScroll = (totalHeight > visibleHeight) ? (totalHeight - visibleHeight) : 0;
     if (g_ScrollPos > maxScroll) g_ScrollPos = maxScroll;
     if (g_ScrollPos < 0) g_ScrollPos = 0;
-}
-
-static BOOL GetRowRectForCount(int index, int networkCount, RECT* rcRow) {
-    BOOL showWifiList = (networkCount > 0);
-    if (!showWifiList || index < 0 || index >= networkCount || !g_bListExpanded) return FALSE;
-    int y = LIST_Y_START;
-    for (int i = 0; i < index; i++)
-        y += (i == g_SelectedRowIndex) ? ROW_HEIGHT_EXPANDED : ROW_HEIGHT_NORMAL;
-    y -= g_ScrollPos;
-    int rowHeight = (index == g_SelectedRowIndex) ? ROW_HEIGHT_EXPANDED : ROW_HEIGHT_NORMAL;
-    if (y + rowHeight <= LIST_Y_START) return FALSE;
-    if (y >= LIST_Y_END) return FALSE;
-    rcRow->left   = ScaleDpi(10);
-    rcRow->top    = y;
-    rcRow->right  = WINDOW_WIDTH - ScaleDpi(10);
-    int bottom = y + rowHeight;
-    if (bottom > LIST_Y_END) bottom = LIST_Y_END;
-    rcRow->bottom = bottom;
-    return TRUE;
-}
-
-BOOL GetRowRect(int index, RECT* rcRow) {
-    NetworkStateSnapshot state;
-    CaptureNetworkState(&state);
-    return GetRowRectForCount(index, state.networkCount, rcRow);
-}
-
-int HitTestRows(int x, int y) {
-    NetworkStateSnapshot state;
-    CaptureNetworkState(&state);
-    BOOL showWifiList = (state.networkCount > 0);
-    if (!showWifiList) return -1;
-    for (int i = 0; i < state.networkCount; i++) {
-        RECT rc;
-        if (GetRowRectForCount(i, state.networkCount, &rc) && x>=rc.left && x<=rc.right && y>=rc.top && y<=rc.bottom) return i;
-    }
-    return -1;
 }
 
 typedef struct {
@@ -5471,375 +3828,7 @@ static BOOL IsNetworkButton(HWND hToolbar, int buttonIndex) {
     return (addr >= (ULONG_PTR)g_pniduiBase && addr < (ULONG_PTR)g_pniduiEnd);
 }
 
-void RecalcArrowRect() {
-    int labelMidY = WIFI_LABEL_Y + (HEADER_HEIGHT - WIFI_LABEL_Y) / 2;
-    int btnH = ScaleDpi(16), btnW = ScaleDpi(16);
-    int totalHeight = GetTotalListHeight();
-    int visibleHeight = LIST_Y_END - LIST_Y_START;
-    int scrollbarOffset = (totalHeight > visibleHeight) ? ScaleDpi(15) : 0;
-    int margineDestroFreccia = ScaleDpi(20) + scrollbarOffset;
-    g_rcArrowButton.right  = WINDOW_WIDTH - margineDestroFreccia;
-    g_rcArrowButton.left   = g_rcArrowButton.right - btnW;
-    g_rcArrowButton.top    = labelMidY - btnH/2;
-    g_rcArrowButton.bottom = labelMidY + btnH/2;
-}
-
 void UpdateLayoutGeometry(int) { /* Controls are laid out during paint. */ }
-
-static BOOL BringProfileDialogToForeground() {
-    if (!g_hProfileDialogThread)
-        return FALSE;
-
-    DWORD tid = GetThreadId(g_hProfileDialogThread);
-    if (!tid)
-        return FALSE;
-
-    struct EnumData {
-        HWND hwnd;
-    } data = {};
-
-    EnumThreadWindows(tid, [](HWND h, LPARAM lp) WINAPI -> BOOL {
-        EnumData* data = reinterpret_cast<EnumData*>(lp);
-        if (!IsWindowVisible(h))
-            return TRUE;
-
-        data->hwnd = h;
-        return FALSE;
-    }, reinterpret_cast<LPARAM>(&data));
-
-    if (!data.hwnd)
-        return FALSE;
-
-    if (IsIconic(data.hwnd))
-        ShowWindow(data.hwnd, SW_RESTORE);
-    else
-        ShowWindow(data.hwnd, SW_SHOWNORMAL);
-
-    BringWindowToTop(data.hwnd);
-    SetForegroundWindow(data.hwnd);
-
-    FLASHWINFO flashInfo = { sizeof(flashInfo) };
-    flashInfo.hwnd = data.hwnd;
-    flashInfo.dwFlags = FLASHW_CAPTION | FLASHW_TRAY;
-    flashInfo.uCount = 3;
-    FlashWindowEx(&flashInfo);
-
-    return TRUE;
-}
-
-static DWORD WINAPI WlanProfileDialogThreadProc(LPVOID lpParam) {
-    std::unique_ptr<WlanProfileDialogContext> context(
-        static_cast<WlanProfileDialogContext*>(lpParam));
-
-    if (!context)
-        return ERROR_INVALID_PARAMETER;
-
-    typedef DWORD (WINAPI *WlanUIEditProfile_t)(
-        DWORD dwClientVersion,
-        LPCWSTR wstrProfileName,
-        GUID* pInterfaceGuid,
-        HWND hWnd,
-        DWORD wlStartPage,
-        PVOID pReserved,
-        DWORD* pdwReasonCode);
-
-    HMODULE hWlanUi = LoadLibraryExW(
-        L"wlanui.dll",
-        nullptr,
-        LOAD_LIBRARY_SEARCH_SYSTEM32);
-
-    if (!hWlanUi)
-        return GetLastError();
-
-    WlanUIEditProfile_t editProfile =
-        reinterpret_cast<WlanUIEditProfile_t>(
-            GetProcAddress(hWlanUi, "WlanUIEditProfile"));
-
-    DWORD result = ERROR_PROC_NOT_FOUND;
-
-    if (editProfile) {
-        DWORD reasonCode = 0;
-
-        // This opens the native Wireless Network Properties dialog for the
-        // saved Wi-Fi profile itself. Do not replace this with the Network
-        // Connections shell "properties" verb: that opens the adapter/connection
-        // properties on many systems, which is a fidelity regression from the
-        // intended older behavior and from the documented Native Network
-        // Menus feature.
-        result = editProfile(
-            1,
-            context->profileName,
-            &context->interfaceGuid,
-            nullptr,
-            0,
-            nullptr,
-            &reasonCode);
-    }
-
-    FreeLibrary(hWlanUi);
-    return result;
-}
-// Keep WlanUIEditProfile as the primary implementation for the
-// "Properties" command on saved Wi-Fi profiles.
-//
-// This is intentional. There are two different native Windows dialogs that
-// are easy to confuse:
-//
-// 1. The Network Connections shell "properties" verb, invoked through
-//    shell:::{7007ACC7-3202-11D1-AAD2-00805FC1270E}\::{adapter-guid}
-//    with lpVerb = "properties". On many systems this opens the adapter or
-//    connection properties page. That is useful as a fallback, but it is not
-//    the same UI that older systems showed for a saved Wi-Fi network profile.
-//
-// 2. WlanUIEditProfile from wlanui.dll. This opens the native Wireless
-//    Network Properties dialog for the saved Wi-Fi profile itself, including
-//    the profile-specific wireless/security settings. This is the dialog the
-//    old-style flyout is expected to open when the user right-clicks a
-//    saved Wi-Fi network and chooses "Properties".
-//
-// Replacing WlanUIEditProfile with the shell "properties" verb makes the code
-// simpler from a teardown/threading point of view, but it changes the visible
-// behavior: "Properties" starts opening the network adapter properties instead
-// of the saved wireless profile properties. That is a fidelity regression from
-// the intended older behavior and from the documented "Native Network
-// Menus" feature in this mod's README.
-//
-// Therefore the order here is deliberate:
-// - First try WlanUIEditProfile for saved Wi-Fi profiles.
-// - Only if that path is unavailable or cannot be started, fall back to the
-//   Network Connections shell verb.
-// - If even that fails, fall back to opening the Network Connections folder.
-//
-// The WlanUIEditProfile dialog is still native Windows UI. The mod does not
-// implement or fake the property sheet; it only asks wlanui.dll to show the
-// same profile editor that Windows provides. The worker thread is used only so
-// the flyout's UI thread is not blocked by a modal native dialog. Cleanup code
-// must account for that thread, but removing this path entirely would trade a
-// lifecycle concern for a user-visible behavior regression.
-void ShowContextMenu(HWND hwnd, int itemIndex, POINT pt) {
-    WifiNetworkItem menuItem = {};
-    EnterCriticalSection(&g_Ctx.csLock);
-    if (itemIndex < 0 || itemIndex >= g_NetworkCount) {
-        LeaveCriticalSection(&g_Ctx.csLock);
-        return;
-    }
-    menuItem = g_NetworkList[itemIndex];
-    LeaveCriticalSection(&g_Ctx.csLock);
-
-    GUID targetGuid = menuItem.interfaceGuid;
-    WCHAR targetSsid[33] = {0};
-    StringCchCopyW(targetSsid, ARRAYSIZE(targetSsid), menuItem.ssid);
-
-    HMENU hMenu = CreatePopupMenu();
-    if (!hMenu) return;
-    if (menuItem.connState == CONN_STATE_CONNECTED) {
-        AppendMenuW(hMenu, MF_STRING, IDM_DISCONNECT, LOC(STR_CTX_DISCONNECT));
-        AppendMenuW(hMenu, MF_STRING, IDM_STATUS,     LOC(STR_CTX_STATUS));
-    } else if (menuItem.connState == CONN_STATE_CONNECTING) {
-        AppendMenuW(hMenu, MF_STRING | MF_GRAYED, IDM_CONNECT, LOC(STR_CONNECTING));
-    } else {
-        AppendMenuW(hMenu, MF_STRING, IDM_CONNECT, LOC(STR_CTX_CONNECT));
-    }
-    if (menuItem.hasProfile) {
-        AppendMenuW(hMenu, MF_STRING, IDM_PROPERTIES, LOC(STR_CTX_PROPERTIES));
-    }
-    if (g_Settings.theme == 1) {
-        DarkContextMenu::Apply(TRUE);
-    }
-    int cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN|TPM_RIGHTBUTTON|TPM_RETURNCMD, pt.x, pt.y, 0, hwnd, NULL);
-    if (g_Settings.theme == 1) {
-        DarkContextMenu::Restore();
-    }
-    if (cmd > 0) {
-        WifiNetworkItem targetItem = {};
-        int targetIndex = -1;
-        EnterCriticalSection(&g_Ctx.csLock);
-        g_ContextMenuTargetIndex = -1;
-        for (int i = 0; i < g_NetworkCount; ++i) {
-            if (IsEqualGUID(g_NetworkList[i].interfaceGuid, targetGuid) &&
-                wcscmp(g_NetworkList[i].ssid, targetSsid) == 0) {
-                targetIndex = i;
-                targetItem = g_NetworkList[i];
-                g_ContextMenuTargetIndex = i;
-                break;
-            }
-        }
-        LeaveCriticalSection(&g_Ctx.csLock);
-        if (targetIndex < 0) {
-            DestroyMenu(hMenu);
-            return;
-        }
-
-        switch (cmd) {
-        case IDM_CONNECT:
-            ConnectToNetwork(targetIndex);
-            break;
-        case IDM_DISCONNECT:
-            DisconnectFromNetwork(targetIndex);
-            break;
-        case IDM_STATUS:
-case IDM_PROPERTIES:
-{
-    BOOL launched = FALSE;
-
-    // For saved Wi-Fi profiles, "Properties" should open the native
-    // Wireless Network Properties dialog for the profile itself, not the
-    // adapter properties page. Routing IDM_PROPERTIES directly through the
-    // Network Connections shell PIDL opens the adapter/connection properties
-    // on many systems, which is a fidelity regression from the intended
-    // old-style behavior and from the documented "Native Network Menus"
-    // feature. Keep WlanUIEditProfile as the first choice, and use the shell
-    // verb path only as a safe fallback for unsupported cases.
-    if (cmd == IDM_PROPERTIES && targetItem.hasProfile &&
-        !IsEqualGUID(targetItem.interfaceGuid, GUID_NULL)) {
-        if (g_hProfileDialogThread &&
-            WaitForSingleObject(g_hProfileDialogThread, 0) == WAIT_OBJECT_0) {
-            CloseHandle(g_hProfileDialogThread);
-            g_hProfileDialogThread = NULL;
-        }
-
-        if (!g_hProfileDialogThread) {
-            std::unique_ptr<WlanProfileDialogContext> context(
-                new WlanProfileDialogContext{});
-
-            StringCchCopyW(
-                context->profileName,
-                ARRAYSIZE(context->profileName),
-                targetItem.ssid);
-
-            context->interfaceGuid = targetItem.interfaceGuid;
-
-            WlanProfileDialogContext* rawContext = context.release();
-
-            HANDLE thread = CreateThread(
-                NULL,
-                0,
-                WlanProfileDialogThreadProc,
-                rawContext,
-                0,
-                NULL);
-
-            if (thread) {
-                g_hProfileDialogThread = thread;
-                launched = TRUE;
-            } else {
-                delete rawContext;
-            }
-        } else {
-            // A profile-properties dialog is already open. Do not fall through
-            // to adapter properties, because that would show a different UI for
-            // the same "Properties" command. Bring/flash the existing dialog so
-            // the command gives visible feedback instead of appearing to do
-            // nothing.
-            if (!BringProfileDialogToForeground()) {
-                Wh_Log(L"Properties dialog already open, but no visible dialog window was found");
-            }
-            launched = TRUE;
-        }
-    }
-
-    if (!launched && !IsEqualGUID(targetItem.interfaceGuid, GUID_NULL)) {
-        WCHAR szGuid[64] = {0};
-
-        if (StringFromGUID2(
-                targetItem.interfaceGuid,
-                szGuid,
-                ARRAYSIZE(szGuid)) > 0) {
-            std::wstring path =
-                L"shell:::{7007ACC7-3202-11D1-AAD2-00805FC1270E}\\::" +
-                std::wstring(szGuid);
-
-            LPITEMIDLIST pidl = nullptr;
-
-            if (SUCCEEDED(SHParseDisplayName(
-                    path.c_str(),
-                    nullptr,
-                    &pidl,
-                    0,
-                    nullptr)) && pidl) {
-                SHELLEXECUTEINFOW sei = { sizeof(sei) };
-
-                sei.fMask =
-                    SEE_MASK_INVOKEIDLIST |
-                    SEE_MASK_IDLIST |
-                    SEE_MASK_FLAG_NO_UI;
-
-                sei.hwnd = hwnd;
-                sei.lpIDList = pidl;
-                sei.nShow = SW_SHOWNORMAL;
-
-                sei.lpVerb =
-                    (cmd == IDM_STATUS) ? L"status" : L"properties";
-
-                launched = ShellExecuteExW(&sei);
-
-                if (!launched) {
-                    sei.lpVerb = L"properties";
-                    launched = ShellExecuteExW(&sei);
-                }
-
-                CoTaskMemFree(pidl);
-            }
-        }
-    }
-
-    if (!launched) {
-        ShellExecuteW(
-            hwnd,
-            L"open",
-            L"shell:::{7007ACC7-3202-11D1-AAD2-00805FC1270E}",
-            NULL,
-            NULL,
-            SW_SHOWNORMAL);
-    }
-
-    HideFlyoutVisual(hwnd);
-}
-break;
-        }
-    }
-    DestroyMenu(hMenu);
-}
-
-
-
-void EnsureRowVisible(int index) {
-    int networkCount = GetNetworkCountSafe();
-    BOOL showWifiList = (networkCount > 0);
-    if (!showWifiList || index < 0 || index >= networkCount) return;
-    int visibleHeight = LIST_Y_END - LIST_Y_START;
-    int totalHeight = GetTotalListHeight();
-    int maxScroll = (totalHeight > visibleHeight) ? (totalHeight - visibleHeight) : 0;
-    int y = LIST_Y_START;
-    for (int i = 0; i < index; i++)
-        y += (i == g_SelectedRowIndex) ? ROW_HEIGHT_EXPANDED : ROW_HEIGHT_NORMAL;
-    int rowHeight = (index == g_SelectedRowIndex) ? ROW_HEIGHT_EXPANDED : ROW_HEIGHT_NORMAL;
-    int rowTopRel = y - g_ScrollPos;
-    int rowBottomRel = rowTopRel + rowHeight;
-    if (rowBottomRel > visibleHeight) {
-        g_ScrollPos += (rowBottomRel - visibleHeight);
-    } else if (rowTopRel < 0) {
-        g_ScrollPos += rowTopRel;
-    }
-    if (totalHeight > visibleHeight) {
-        if (g_ScrollPos < maxScroll && rowBottomRel <= visibleHeight) {
-            int lastRowBottomAbs = totalHeight;
-            int lastRowBottomRel = lastRowBottomAbs - g_ScrollPos;
-            if (lastRowBottomRel < visibleHeight) {
-                int needed = visibleHeight - lastRowBottomRel;
-                int newScroll = g_ScrollPos + needed;
-                if (newScroll > maxScroll) newScroll = maxScroll;
-                int newRowTopRel = y - newScroll;
-                if (newRowTopRel >= 0) {
-                    g_ScrollPos = newScroll;
-                }
-            }
-        }
-    }
-    if (g_ScrollPos > maxScroll) g_ScrollPos = maxScroll;
-    if (g_ScrollPos < 0) g_ScrollPos = 0;
-    SetScrollPos(g_hWndFlyout, SB_VERT, g_ScrollPos, TRUE);
-}
 
 // -------------------------------------------------------
 // Flyout Window Procedure
@@ -5853,7 +3842,7 @@ void EnsureRowVisible(int index) {
 // Hit-test state for the pane. Populated by
 // DrawCharmsStyleFlyout() every paint, consumed by the WM_LBUTTONDOWN /
 // WM_MOUSEMOVE handlers below, since the Charms layout's geometry has
-// nothing to do with the Legacy layout's LIST_Y_START/HitTestRows() metrics.
+// nothing to do with the legacy list geometry.
 // -------------------------------------------------------
 #define IDC_CHARMS_CONNECT_BUTTON 1101
 #define IDC_CHARMS_PW_EDIT        1102
@@ -6385,19 +4374,11 @@ static bool CharmsIsWine() {
     static const bool wine = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != NULL;
     return wine;
 }
-static double CharmsSegmentDistance(double x, double y, double ax, double ay, double bx, double by) {
-    double dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
-    double t = length ? ((x - ax) * dx + (y - ay) * dy) / length : 0;
-    t = std::max(0.0, std::min(1.0, t));
-    double px = x - ax - t * dx, py = y - ay - t * dy;
-    return sqrt(px * px + py * py);
-}
-static bool CharmsDrawWineGlyph(HDC target, int left, int top, int width, int height, bool back) {
+static bool CharmsDrawWineEyeGlyph(HDC target, int left, int top, int width, int height) {
     if (!target || width < 2 || height < 2 || width > 512 || height > 512) return false;
     struct Mask { int w = 0, h = 0; std::vector<BYTE> pixels; };
     // Painting runs on the flyout UI thread.
-    static Mask masks[2];
-    Mask& mask = masks[back ? 1 : 0];
+    static Mask mask;
     if (mask.w != width || mask.h != height) {
         std::vector<BYTE> pixels((size_t)width * height);
         constexpr int grid = 4;
@@ -6406,22 +4387,12 @@ static bool CharmsDrawWineGlyph(HDC target, int left, int top, int width, int he
             for (int sy = 0; sy < grid; ++sy) for (int sx = 0; sx < grid; ++sx) {
                 double u = (x + (sx + 0.5) / grid) / width;
                 double v = (y + (sy + 0.5) / grid) / height;
-                bool hit;
-                if (back) {
-                    double dx = u - .5, dy = v - .5;
-                    double circle = sqrt(dx * dx + dy * dy);
-                    hit = fabs(circle - .455) < .028 ||
-                          CharmsSegmentDistance(u,v,.30,.50,.70,.50) < .027 ||
-                          CharmsSegmentDistance(u,v,.30,.50,.47,.33) < .027 ||
-                          CharmsSegmentDistance(u,v,.30,.50,.47,.67) < .027;
-                } else {
-                    // Two smooth arcs and a filled pupil, rather than a tiny hexagon.
-                    double ex = (u - .5) / .42, ey = (v - .5) / .31;
-                    double limit = 1.0 - ex * ex;
-                    double arc = fabs(fabs(ey) - limit);
-                    hit = (fabs(ex) <= 1.0 && limit >= 0 && arc < .14) ||
-                          ((u-.5)*(u-.5) + (v-.5)*(v-.5) < .075*.075);
-                }
+                // Two smooth arcs and a filled pupil, rather than a tiny hexagon.
+                double ex = (u - .5) / .42, ey = (v - .5) / .31;
+                double limit = 1.0 - ex * ex;
+                double arc = fabs(fabs(ey) - limit);
+                bool hit = (fabs(ex) <= 1.0 && limit >= 0 && arc < .14) ||
+                           ((u-.5)*(u-.5) + (v-.5)*(v-.5) < .075*.075);
                 if (hit) ++covered;
             }
             pixels[(size_t)y * width + x] = (BYTE)((covered * 255 + 8) / 16);
@@ -6447,36 +4418,130 @@ static bool CharmsDrawWineGlyph(HDC target, int left, int top, int width, int he
     if (!temp.old || temp.old == HGDI_ERROR) return false;
     DWORD* dst = (DWORD*)bits;
     for (size_t i = 0; i < mask.pixels.size(); ++i) {
-        DWORD a = mask.pixels[i], color = back ? a : (a * 32 + 127) / 255;
+        DWORD a = mask.pixels[i], color = (a * 32 + 127) / 255;
         dst[i] = (a << 24) | (color << 16) | (color << 8) | color;
     }
     BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     return AlphaBlend(target, left, top, width, height, temp.dc, 0, 0, width, height, blend) != FALSE;
 }
 
+// Coverage sampled from the supplied 28 x 28 reference arrow (96 DPI).
+// The image's RGB 35 background was removed; alpha is composited over the
+// current pane color. Both Windows and Wine use the same shape.
 static BOOL CharmsDrawBackArrow(HDC hdc, int x, int y, int size) {
-    if (CharmsIsWine() && CharmsDrawWineGlyph(hdc, x, y, size, size, true)) return TRUE;
-    const int mid = y + size / 2, left = x + size * 3 / 10;
-    const int right = x + size * 7 / 10, tip = size * 17 / 100;
-    { CharmsGdiPlus gp(hdc, 0xffffffff, (float)std::max(1, ScaleDpi(2)));
-    if (gp.ready()) {
-        int inset = std::max(1, ScaleDpi(1));
-        gp.ellipse(gp.graphics, gp.pen, x + inset, y + inset, size - 2 * inset, size - 2 * inset);
-        gp.line(gp.graphics, gp.pen, left, mid, right, mid);
-        gp.line(gp.graphics, gp.pen, left, mid, left + tip, mid - tip);
-        gp.line(gp.graphics, gp.pen, left, mid, left + tip, mid + tip);
+    if (!hdc || size < 1 || size > 512) return FALSE;
+    static const BYTE referenceAlpha[28 * 28] = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 87, 189, 219, 246, 255, 255, 246, 219, 189, 87, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 147, 236, 255, 255, 255, 255, 219, 219, 255, 255, 255, 255, 228, 129, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 32, 219, 255, 255, 210, 147, 32, 0, 0, 0, 0, 61, 147, 219, 255, 255, 219, 32, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 87, 246, 255, 219, 87, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 228, 255, 246, 87, 0, 0, 0, 0,
+        0, 0, 0, 87, 246, 255, 176, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 189, 255, 246, 87, 0, 0, 0,
+        0, 0, 32, 236, 255, 147, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 147, 255, 236, 32, 0, 0,
+        0, 0, 210, 255, 176, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 201, 255, 210, 0, 0,
+        0, 110, 255, 228, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 236, 255, 110, 0,
+        0, 219, 255, 110, 0, 0, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 110, 255, 219, 0,
+        61, 255, 228, 0, 0, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 236, 255, 61,
+        162, 255, 162, 0, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 176, 255, 162,
+        210, 255, 110, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 255, 201,
+        219, 255, 0, 0, 0, 0, 0, 201, 255, 255, 255, 246, 176, 176, 176, 176, 176, 176, 176, 176, 176, 110, 0, 0, 0, 0, 255, 219,
+        219, 255, 0, 0, 0, 0, 201, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 176, 0, 0, 0, 0, 255, 219,
+        219, 255, 0, 0, 0, 0, 201, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 176, 0, 0, 0, 0, 255, 219,
+        219, 255, 0, 0, 0, 0, 0, 201, 255, 255, 255, 246, 176, 176, 176, 176, 176, 176, 176, 176, 176, 110, 0, 0, 0, 0, 255, 219,
+        210, 255, 110, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 255, 210,
+        162, 255, 162, 0, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 162, 255, 162,
+        61, 255, 228, 0, 0, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 236, 255, 61,
+        0, 219, 255, 110, 0, 0, 0, 0, 0, 0, 0, 201, 255, 255, 255, 201, 0, 0, 0, 0, 0, 0, 0, 0, 110, 255, 219, 0,
+        0, 110, 255, 228, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 228, 255, 110, 0,
+        0, 0, 210, 255, 176, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 189, 255, 210, 0, 0,
+        0, 0, 32, 236, 255, 147, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 147, 255, 246, 32, 0, 0,
+        0, 0, 0, 87, 246, 255, 176, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 189, 255, 246, 87, 0, 0, 0,
+        0, 0, 0, 0, 87, 246, 255, 219, 87, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 110, 228, 255, 246, 87, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 32, 219, 255, 255, 219, 147, 61, 0, 0, 0, 0, 61, 147, 219, 255, 255, 219, 32, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 129, 236, 255, 255, 255, 255, 219, 228, 255, 255, 255, 255, 236, 129, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 87, 189, 219, 246, 255, 255, 246, 219, 189, 87, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    };
+    struct CachedMask { int size = 0; std::vector<DWORD> pixels; };
+    static CachedMask cache; // DrawCharmsStyleFlyout runs on the owner thread.
+    if (cache.size != size) {
+        std::vector<DWORD> pixels((size_t)size * size);
+        auto sample = [](int sx, int sy) -> double {
+            return sx >= 0 && sx < 28 && sy >= 0 && sy < 28
+                ? referenceAlpha[sy * 28 + sx] : 0;
+        };
+        for (int py = 0; py < size; ++py) {
+            for (int px = 0; px < size; ++px) {
+                // Map pixel centers; at 96 DPI this copies the reference mask
+                // exactly. Bilinear sampling keeps the edges smooth when scaled.
+                double sx = (px + 0.5) * 28.0 / size - 0.5;
+                double sy = (py + 0.5) * 28.0 / size - 0.5;
+                int x0 = (int)floor(sx), y0 = (int)floor(sy);
+                double fx = sx - x0, fy = sy - y0;
+                double a = sample(x0, y0) * (1-fx) * (1-fy) +
+                           sample(x0+1, y0) * fx * (1-fy) +
+                           sample(x0, y0+1) * (1-fx) * fy +
+                           sample(x0+1, y0+1) * fx * fy;
+                DWORD alpha = (DWORD)(a + 0.5);
+                // Premultiplied white is (alpha, alpha, alpha, alpha).
+                pixels[(size_t)py * size + px] = alpha * 0x01010101u;
+            }
+        }
+        cache.pixels.swap(pixels);
+        cache.size = size;
+    }
+    // If the bitmap/alpha path is unavailable, keep an actionable, filled
+    // back arrow using ordinary GDI rather than dropping the control.
+    auto drawFallback = [&]() -> BOOL {
+        HPEN pen = CreatePen(PS_SOLID, std::max(1, MulDiv(2, size, 28)), RGB(255,255,255));
+        HBRUSH fill = CreateSolidBrush(RGB(255,255,255));
+        if (!pen || !fill) {
+            if (pen) DeleteObject(pen);
+            if (fill) DeleteObject(fill);
+            return FALSE;
+        }
+        HGDIOBJ oldPen = SelectObject(hdc, pen);
+        HGDIOBJ oldBrush = SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
+        int inset = std::max(1, MulDiv(1, size, 28));
+        Ellipse(hdc, x + inset, y + inset, x + size - inset, y + size - inset);
+        SelectObject(hdc, fill);
+        POINT points[] = {{6,14},{11,8},{15,8},{11,12},{21,12},
+                          {21,16},{11,16},{15,20},{11,20}};
+        for (auto& point : points) {
+            point.x = x + MulDiv(point.x, size, 28);
+            point.y = y + MulDiv(point.y, size, 28);
+        }
+        SelectObject(hdc, GetStockObject(NULL_PEN));
+        Polygon(hdc, points, ARRAYSIZE(points));
+        SelectObject(hdc, oldBrush);
+        SelectObject(hdc, oldPen);
+        DeleteObject(fill);
+        DeleteObject(pen);
         return TRUE;
-    } }
-    HPEN pen = CreatePen(PS_SOLID, std::max(1, ScaleDpi(2)), RGB(255,255,255));
-    if (!pen) return FALSE;
-    HGDIOBJ oldPen = SelectObject(hdc, pen);
-    HGDIOBJ oldBrush = SelectObject(hdc, GetStockObject(HOLLOW_BRUSH));
-    Ellipse(hdc, x, y, x + size, y + size);
-    POINT arrow[] = {{left + tip, mid - tip}, {left, mid}, {left + tip, mid + tip}};
-    Polyline(hdc, arrow, ARRAYSIZE(arrow));
-    MoveToEx(hdc, left, mid, NULL); LineTo(hdc, right, mid);
-    SelectObject(hdc, oldBrush); SelectObject(hdc, oldPen); DeleteObject(pen);
-    return TRUE;
+    };
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = NULL;
+    struct ArrowBitmap {
+        HDC dc = NULL; HBITMAP bitmap = NULL; HGDIOBJ old = NULL;
+        ~ArrowBitmap() {
+            if (dc && old && old != HGDI_ERROR) SelectObject(dc, old);
+            if (bitmap) DeleteObject(bitmap);
+            if (dc) DeleteDC(dc);
+        }
+    } temp;
+    temp.dc = CreateCompatibleDC(hdc);
+    temp.bitmap = CreateDIBSection(hdc, &info, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!temp.dc || !temp.bitmap || !bits) return drawFallback();
+    temp.old = SelectObject(temp.dc, temp.bitmap);
+    if (!temp.old || temp.old == HGDI_ERROR) return drawFallback();
+    memcpy(bits, cache.pixels.data(), cache.pixels.size() * sizeof(DWORD));
+    BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+    if (AlphaBlend(hdc, x, y, size, size, temp.dc, 0, 0, size, size, blend)) return TRUE;
+    return drawFallback();
 }
 
 // A configured machine or user policy disables reveal. Unexpected registry
@@ -6535,8 +4600,8 @@ static LRESULT CALLBACK CharmsRevealSubclass(HWND hwnd, UINT msg, WPARAM wp, LPA
 static void CharmsDrawEye(HDC hdc, const RECT& r) {
     int glyphW = std::min((int)(r.right-r.left), ScaleDpi(24));
     int glyphH = std::min((int)(r.bottom-r.top), ScaleDpi(18));
-    if (CharmsIsWine() && CharmsDrawWineGlyph(hdc, (r.left+r.right-glyphW)/2,
-            (r.top+r.bottom-glyphH)/2, glyphW, glyphH, false)) return;
+    if (CharmsIsWine() && CharmsDrawWineEyeGlyph(hdc, (r.left+r.right-glyphW)/2,
+            (r.top+r.bottom-glyphH)/2, glyphW, glyphH)) return;
     int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
     int w = ScaleDpi(8), h = ScaleDpi(4), pupil = std::max(1, ScaleDpi(2));
     { CharmsGdiPlus gp(hdc, 0xff202020, (float)std::max(1, ScaleDpi(1)));
@@ -6654,6 +4719,7 @@ static void DrawCharmsStyleFlyout(HWND hwnd, HDC hdc, int panelW, int panelH) {
     SelectObject(hdc, hFontTitle);
     GetTextExtentPoint32W(hdc, charmsText.networks, lstrlenW(charmsText.networks), &titleSz);
     int arrowSz = ScaleDpi(CHARMS_BACKARROW_SIZE);
+    int arrowX  = cxTitle - ScaleDpi(5); // reference: 35 px from pane edge at 96 DPI
     int arrowY  = curY + (titleSz.cy - arrowSz) / 2;
     int titleX  = cxTitle;
     SetRectEmpty(&g_rcCharmsBackArrow);
@@ -6661,18 +4727,18 @@ static void DrawCharmsStyleFlyout(HWND hwnd, HDC hdc, int panelW, int panelH) {
         double backHover = CharmsUiValue(g_uiBackHover, g_CharmsHoverBackArrow ? 1.0 : 0.0, hwnd);
         if (backHover > 0.001) {
             // Round highlight, same shape as the circled arrow itself.
-            HRGN hRgn = CreateEllipticRgn(cxTitle - ScaleDpi(3), arrowY - ScaleDpi(3),
-                                          cxTitle + arrowSz + ScaleDpi(3),
+            HRGN hRgn = CreateEllipticRgn(arrowX - ScaleDpi(3), arrowY - ScaleDpi(3),
+                                          arrowX + arrowSz + ScaleDpi(3),
                                           arrowY + arrowSz + ScaleDpi(3));
             HBRUSH hBrH = CreateSolidBrush(CharmsBlendWhite(CharmsPaneBg(), (int)(14 * backHover + 0.5)));
             FillRgn(hdc, hRgn, hBrH);
             DeleteObject(hBrH);
             DeleteObject(hRgn);
         }
-        if (CharmsDrawBackArrow(hdc, cxTitle, arrowY, arrowSz)) {
-            titleX = cxTitle + arrowSz + ScaleDpi(CHARMS_BACKARROW_GAP);
-            SetRect(&g_rcCharmsBackArrow, cxTitle - ScaleDpi(4), arrowY - ScaleDpi(4),
-                    cxTitle + arrowSz + ScaleDpi(4), arrowY + arrowSz + ScaleDpi(4));
+        if (CharmsDrawBackArrow(hdc, arrowX, arrowY, arrowSz)) {
+            titleX = arrowX + arrowSz + ScaleDpi(CHARMS_BACKARROW_GAP);
+            SetRect(&g_rcCharmsBackArrow, arrowX - ScaleDpi(4), arrowY - ScaleDpi(4),
+                    arrowX + arrowSz + ScaleDpi(4), arrowY + arrowSz + ScaleDpi(4));
         }
     }
     if (g_CharmsLayerMode != 1) {
@@ -7061,24 +5127,6 @@ static void DrawCharmsStyleFlyout(HWND hwnd, HDC hdc, int panelW, int panelH) {
     SelectClipRgn(hdc, NULL);
 }
 
-static void CharmsFreeSlideLayers(void) {
-    if (g_hbmCharmsContentLayer) { DeleteObject(g_hbmCharmsContentLayer); g_hbmCharmsContentLayer = NULL; }
-    if (g_hdcCharmsContentLayer) { DeleteDC(g_hdcCharmsContentLayer);     g_hdcCharmsContentLayer = NULL; }
-    if (g_hbmCharmsTitleLayer)   { DeleteObject(g_hbmCharmsTitleLayer);   g_hbmCharmsTitleLayer   = NULL; }
-    if (g_hdcCharmsTitleLayer)   { DeleteDC(g_hdcCharmsTitleLayer);       g_hdcCharmsTitleLayer   = NULL; }
-    if (g_hbmCharmsTitleMask) { DeleteObject(g_hbmCharmsTitleMask); g_hbmCharmsTitleMask = NULL; }
-    if (g_hdcCharmsTitleMask) { DeleteDC(g_hdcCharmsTitleMask);     g_hdcCharmsTitleMask = NULL; }
-    if (g_hbmCharmsScratch)   { DeleteObject(g_hbmCharmsScratch);   g_hbmCharmsScratch   = NULL; }
-    if (g_hdcCharmsScratch)   { DeleteDC(g_hdcCharmsScratch);       g_hdcCharmsScratch   = NULL; }
-    g_charmsLayerW = g_charmsLayerH = 0;
-}
-
-// Renders the settled pane once into two offscreen bitmaps (content + title).
-// While sliding, WM_PAINT only TRANSLATES these bitmaps, so the ClearType
-// pixels are never re-rendered mid-motion - the text stays exactly as sharp
-// as the settled pane (this is what DWM-style composition does).
-
-
 LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
     case WM_NCHITTEST: {
@@ -7114,7 +5162,6 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             if (g_hWndCharmsPwEdit && IsWindow(g_hWndCharmsPwEdit))
                 SendMessageW(g_hWndCharmsPwEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
                              MAKELPARAM(ScaleDpi(6), ScaleDpi(6)));
-            RecalcArrowRect();
             if (hwnd == g_hWndFlyout) PositionWindowNearTray(hwnd);
             InvalidateRect(hwnd, NULL, FALSE);
         }
@@ -7172,10 +5219,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         SetWindowSubclass(g_hWndCharmsCancelBtn, CharmsButtonSubclassProc, 1,
                           (DWORD_PTR)&g_CharmsCancelHover);
         
-        ApplyNativeControlsTheme();
-        RecalcArrowRect();
         InterlockedIncrement(&g_Ctx.refCount);
-        InitTooltip(hwnd);
         
         if (g_Settings.refreshInterval > 0) {
             g_RefreshTimer = SetTimer(hwnd, 1000, g_Settings.refreshInterval, NULL);
@@ -7272,7 +5316,7 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             g_CharmsRefreshWhenIdle = TRUE;
             break;
         }
-        RefreshNetworkData(/*forceDetection=*/(BOOL)wParam);
+        RefreshNetworkData();
         ClampScrollPos();
         UpdateLayoutGeometry();
         InvalidateRect(hwnd, NULL, FALSE);
@@ -7638,7 +5682,6 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             if (g_hWndCharmsCancelBtn && IsWindow(g_hWndCharmsCancelBtn))
                 InvalidateRect(g_hWndCharmsCancelBtn, NULL, FALSE);
         }
-        UpdateTooltipForRow(hwnd, -1);
         SetCursor(LoadCursor(NULL,IDC_ARROW));
         InvalidateRect(hwnd,NULL,FALSE);
         break;
@@ -7797,14 +5840,6 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         CharmsEnsureLayered(hwnd);
         if (g_Settings.charmsBackgroundMode == 1 && IsWindowVisible(hwnd))
             InvalidateRect(hwnd, NULL, FALSE);
-        // High Contrast toggled while the flyout is open (e.g. Left Alt +
-        // Left Shift + Print Screen). Force-refresh the HC cache and
-        // repaint immediately so the new system palette takes effect
-        // without waiting for the 2 s TTL to expire on the next timer tick.
-        if (wParam == SPI_SETHIGHCONTRAST) {
-            RefreshHighContrastNow();
-            InvalidateRect(hwnd, NULL, TRUE);
-        }
         break;
     case WM_MOUSEACTIVATE:
         return MA_ACTIVATE;
@@ -7832,8 +5867,9 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         // DestroyWindow is about to generate.
         g_CharmsBlockAnim = TRUE;
         CharmsAnimStop(hwnd, FALSE);
-        DestroyWindow(hwnd);
-        break;
+        if (!DestroyWindow(hwnd))
+            Wh_Log(L"WM_SAFE_CLOSE: DestroyWindow failed (%lu)", GetLastError());
+        return 0;
     case WM_CLOSE:
         CharmsSetPasswordReveal(false);
         HideFlyoutVisual(hwnd);
@@ -7850,16 +5886,9 @@ LRESULT CALLBACK FlyoutWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
         g_CharmsBlockAnim = FALSE;
         if (g_RefreshTimer) { KillTimer(hwnd, g_RefreshTimer); g_RefreshTimer = 0; }
         if (g_TimeoutTimer) { KillTimer(hwnd, g_TimeoutTimer); g_TimeoutTimer = 0; }
-        if (g_hdcMemPaint) { DeleteDC(g_hdcMemPaint); g_hdcMemPaint = NULL; }
-        if (g_hbmMemPaint) { DeleteObject(g_hbmMemPaint); g_hbmMemPaint = NULL; }
-        g_memPaintWidth = g_memPaintHeight = 0;
+        FreeFlyoutPaintBuffer();
         InterlockedDecrement(&g_Ctx.refCount);
-        if (g_hTooltip) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(g_hTooltip, TooltipSubclassProc);
-            DestroyWindow(g_hTooltip);
-            g_hTooltip = NULL;
-        }
-        g_hWndFlyout = g_hWndButtonConnect = g_hWndCheckboxConnect = NULL;
+        g_hWndFlyout = NULL;
         g_hWndCharmsPwEdit = g_hWndCharmsConnectBtn = g_hWndCharmsCancelBtn = NULL;
         g_hWndCharmsReveal = NULL; g_passwordRevealed = false;
         g_CharmsExpandedRow = g_CharmsHoveredRow = -1;
@@ -8619,7 +6648,6 @@ void ToggleFlyoutWindow() {
             }
             DetermineLocale();
             LoadSettings();
-            ApplyNativeControlsTheme();
             UINT dpi = haveIconRect ? GetDpiForScreenRect(&rcIconForDpi)
                                     : GetDpiForWindow(g_hWndFlyout);
             if (dpi < 96) dpi = 96;
@@ -8627,14 +6655,9 @@ void ToggleFlyoutWindow() {
             g_SelectedRowIndex = g_HoveredRowIndex = -1;
             ClearKeyboardFocus();
             g_bListExpanded = TRUE;
-            if (g_hWndButtonConnect && IsWindow(g_hWndButtonConnect))
-                ShowWindow(g_hWndButtonConnect, SW_HIDE);
-            if (g_hWndCheckboxConnect && IsWindow(g_hWndCheckboxConnect))
-                ShowWindow(g_hWndCheckboxConnect, SW_HIDE);
             
             csGuard.unlock();
             
-            RecalcArrowRect();
             UpdateLayoutGeometry();
             PositionWindowNearTray(g_hWndFlyout);
             // Start the slide immediately with whatever network data is
@@ -8738,8 +6761,7 @@ DWORD WINAPI HotkeyThreadProc(LPVOID lpParam) {
             Wh_Log(L"WLAN service unavailable - will retry lazily on first flyout open");
         }
     }
-    // Prime Wi-Fi/Ethernet state and the Home/Public/Work category once at
-    // startup (bypassing the visibility gate) so the very first time the
+    // Prime Wi-Fi/Ethernet state at startup so the first time the
     // flyout is shown it already has fresh data instead of momentarily
     // falling back to the generic PC icon while everything is uninitialized.
     // This must happen here (COM-initialized, STA hotkey thread) rather than
@@ -8751,7 +6773,7 @@ DWORD WINAPI HotkeyThreadProc(LPVOID lpParam) {
     // until the first flyout open - the root cause of the gray Network
     // Center icon when the page was opened via Win+R / the native context
     // menu without the flyout.
-    RefreshNetworkData(/*forceDetection=*/TRUE);
+    RefreshNetworkData();
     // Only one host should own the global Ctrl+H hotkey. Explorer is always
     // running in every supported RetroBar configuration, so leave the
     // hotkey to the explorer.exe instance and skip registration here.
@@ -8819,13 +6841,6 @@ DWORD WINAPI HotkeyThreadProc(LPVOID lpParam) {
             } catch (...) {
                 Wh_Log(L"HotkeyThreadProc: exception while toggling flyout, ignored");
             }
-        }
-        // High Contrast toggled while the flyout is not yet open:
-        // refresh the cache so the next paint uses the correct palette.
-        if (msg.message == WM_SETTINGCHANGE && msg.wParam == SPI_SETHIGHCONTRAST) {
-            RefreshHighContrastNow();
-            if (g_hWndFlyout && IsWindow(g_hWndFlyout) && IsWindowVisible(g_hWndFlyout))
-                InvalidateRect(g_hWndFlyout, NULL, TRUE);
         }
         if (msg.message == WM_UPDATE_HOTKEY && !ctx->isUninitializing)
             UpdateHotkeyRegistration(g_Settings.enableHotkey);
@@ -8905,6 +6920,15 @@ DWORD WINAPI HotkeyThreadProc(LPVOID lpParam) {
         TranslateMessage(&msg); DispatchMessageW(&msg);
     }
     InterlockedExchange(&g_uriDispatchThreadId, 0);
+    // The owner must destroy its own window while its procedure and message
+    // queue are still alive. WM_SAFE_CLOSE cancels animation; WM_DESTROY
+    // stops/join the pacing thread and frees the persistent paint buffer.
+    if (g_hWndFlyout && IsWindow(g_hWndFlyout)) {
+        if (GetWindowThreadProcessId(g_hWndFlyout, NULL) == GetCurrentThreadId())
+            SendMessageW(g_hWndFlyout, WM_SAFE_CLOSE, 0, 0);
+        else
+            Wh_Log(L"HotkeyThreadProc: flyout belongs to an unexpected thread");
+    }
     if (trayRetryTimer) KillTimer(NULL, trayRetryTimer);
     UnregisterHotKey(NULL, HOTKEY_ID);
     DestroyTrayInfoWindow();
@@ -8965,26 +6989,16 @@ void SafeCleanup() {
     if (g_Ctx.hHotkeyThread) {
         // Bounded waits here are unsafe: if the thread is still running
         // inside the mod image when Wh_ModUninit returns, Windhawk unmaps
-        // the DLL out from under it and it executes unmapped code. Nothing
-        // in HotkeyThreadProc can continue running while waiting for shutdown (the UI
-        // re-posts WM_QUIT, and the WLAN/NLM calls are bounded), so wait
-        // for real completion instead of falling through on a timeout.
+        // the DLL out from under it and it executes unmapped code. Wait for
+        // real completion. An OS call or modal UI may delay shutdown.
         WaitForSingleObject(g_Ctx.hHotkeyThread, INFINITE);
         CloseHandle(g_Ctx.hHotkeyThread);
         g_Ctx.hHotkeyThread = NULL; g_Ctx.dwHotkeyThreadId = 0;
     }
-    if (g_hWndFlyout && IsWindow(g_hWndFlyout)) {
-        SendMessageW(g_hWndFlyout, WM_SAFE_CLOSE, 0, 0);
-        for (int i = 0; i < 50 && IsWindow(g_hWndFlyout); i++) {
-            MSG msg;
-            while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
-            // Wait briefly instead of a tight spin; still wakes immediately
-            // on any new message so WM_SAFE_CLOSE's DestroyWindow is
-            // processed as soon as it's posted.
-            MsgWaitForMultipleObjects(0, NULL, FALSE, 10, QS_ALLINPUT);
-        }
-        if (IsWindow(g_hWndFlyout)) DestroyWindow(g_hWndFlyout);
-    }
+    // Owner-thread teardown normally did both; after joining it is safe to
+    // repeat them in case no window was created or WM_DESTROY was skipped.
+    CharmsVsyncStop();
+    FreeFlyoutPaintBuffer();
     {
         // AsyncConnectThreadProc can wait up to 10s on g_hConnectMutex before
         // doing anything, so any join timeout shorter than that (previously
@@ -9008,34 +7022,15 @@ void SafeCleanup() {
             Wh_Log(L"SafeCleanup: No pending connect thread");
         }
     }
-    if (g_hProfileDialogThread) {
-        DWORD tid = GetThreadId(g_hProfileDialogThread);
-        // WlanUIEditProfile can spend time loading before it creates the
-        // property-sheet windows, or it can have a nested modal open when the
-        // first close arrives. Keep asking the thread's windows to close while
-        // still preserving the important invariant: never return from uninit
-        // while the thread can still be executing code in this mod image.
-        while (WaitForSingleObject(g_hProfileDialogThread, 250) == WAIT_TIMEOUT) {
-            if (tid) {
-                EnumThreadWindows(tid, [](HWND h, LPARAM) WINAPI -> BOOL {
-                    PostMessageW(h, WM_CLOSE, 0, 0);
-                    return TRUE;
-                }, 0);
-            }
-        }
-        CloseHandle(g_hProfileDialogThread);
-        g_hProfileDialogThread = NULL;
-    }
     RundownWlanNotifications(&g_Ctx);
     ShutdownGdiPlusRendering();
-    FreeSystemIcons();
     FreeGlobalFonts();
-    g_hWndFlyout = g_hWndButtonConnect = g_hWndCheckboxConnect = NULL;
-        g_hWndCharmsPwEdit = g_hWndCharmsConnectBtn = g_hWndCharmsCancelBtn = NULL;
-        g_hWndCharmsReveal = NULL; g_passwordRevealed = false;
-        g_CharmsExpandedRow = g_CharmsHoveredRow = -1;
-        g_CharmsConnectHover = g_CharmsCancelHover = FALSE;
-        if (g_hBrCharmsPwEdit) { DeleteObject(g_hBrCharmsPwEdit); g_hBrCharmsPwEdit = NULL; }
+    g_hWndFlyout = NULL;
+    g_hWndCharmsPwEdit = g_hWndCharmsConnectBtn = g_hWndCharmsCancelBtn = NULL;
+    g_hWndCharmsReveal = NULL; g_passwordRevealed = false;
+    g_CharmsExpandedRow = g_CharmsHoveredRow = -1;
+    g_CharmsConnectHover = g_CharmsCancelHover = FALSE;
+    if (g_hBrCharmsPwEdit) { DeleteObject(g_hBrCharmsPwEdit); g_hBrCharmsPwEdit = NULL; }
     g_dwFlyoutOwnerThreadId = 0;
     g_Initialized = FALSE;
 }
@@ -9237,37 +7232,24 @@ BOOL Wh_ModInit() {
     g_retrobarAnchorLockInit = TRUE;
     InitializeCriticalSection(&g_toolbarCacheLock);
 
-    if (g_IsExplorerHost)
-        DarkContextMenu::Init();
     g_hConnectMutex.reset(CreateMutexW(NULL, FALSE, L"Local\\Win7NetFlyout_ConnectMutex"));
     g_uTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
     InitGdiPlusRendering();
     InitGlobalFonts();
-    InitRefreshButtonRect();
-    RecalcArrowRect();
     InstallTrayInterceptionInternal();
-    // Priming of Ethernet/registry state and the Home/Public/Work category is
-    // done on the hotkey thread (right after CoInitializeEx), not here: this
-    // is the Windhawk init thread, which has no COM apartment, so calling
-    // RefreshNetworkData(TRUE) here would silently no-op the NLM half of the
-    // detection (CO_E_NOTINITIALIZED) while still paying the synchronous
-    // GetAdaptersAddresses + registry enumeration cost during explorer
-    // startup, and risks creating g_pNLM in the wrong apartment.
+    // Prime network state on the hotkey thread, whose COM apartment owns NLM.
     g_Ctx.hHotkeyThread = CreateThread(NULL, 0, HotkeyThreadProc, &g_Ctx, 0, &g_Ctx.dwHotkeyThreadId);
     if (!g_Ctx.hHotkeyThread) {
         // Per the Windhawk mod lifetime contract, returning FALSE here means
         // Wh_ModUninit is never called - so everything installed above
-        // (tray subclass, GDI+, icons, fonts, DarkContextMenu) must be
+        // (tray subclass, GDI+ and fonts) must be
         // undone right here, or it stays live in explorer.exe pointing into
         // a mod image that's about to be unmapped. The tray interception
         // does not depend on the hotkey thread, so this path should be
         // rare, but must still be safe.
         RemoveTrayInterception();
         ShutdownGdiPlusRendering();
-        FreeSystemIcons();
         FreeGlobalFonts();
-        if (g_IsExplorerHost)
-            DarkContextMenu::Uninit();
         if (g_retrobarAnchorLockInit)
             DeleteCriticalSection(&g_retrobarAnchorLock);
         DeleteCriticalSection(&g_toolbarCacheLock);
@@ -9285,9 +7267,6 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
         return TRUE;
     }
     if (g_nativeOnly) return TRUE;
-    BOOL oldRoundedCorners = g_Settings.useRoundedCorners;
-    int  oldTheme          = g_Settings.theme;
-
     LoadSettings();
     DetermineLocale();
 
@@ -9298,41 +7277,21 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     if (g_hWndFlyout && IsWindowVisible(g_hWndFlyout))
         InvalidateRect(g_hWndFlyout, NULL, FALSE);
 
-    BOOL needRecreate = (oldRoundedCorners != g_Settings.useRoundedCorners)
-                     || (oldTheme          != g_Settings.theme);
-
     // Update hotkey registration when the setting changes. This must not
     // depend on the flyout window existing: refCount (and therefore
     // SafeToAccessUI()) is only incremented in the flyout's WM_CREATE, so on
     // a fresh session - where the user is enabling the hotkey specifically
     // in order to open the flyout for the first time - the guard below would
-    // never be true and the hotkey would silently stay unregistered. Posted
-    // unconditionally, before the needRecreate early return below, so
-    // saving the hotkey setting together with an unrelated setting like
-    // theme or rounded corners (or with no flyout open at all) doesn't
-    // silently drop it.
+    // never be true and the hotkey would silently stay unregistered.
     if (g_Ctx.dwHotkeyThreadId)
         PostThreadMessageW(g_Ctx.dwHotkeyThreadId, WM_UPDATE_HOTKEY, 0, 0);
-
-    if (needRecreate) {
-        if (g_hWndFlyout && IsWindow(g_hWndFlyout)) {
-            BOOL wasVisible = IsWindowVisible(g_hWndFlyout);
-            SendMessageW(g_hWndFlyout, WM_SAFE_CLOSE, 0, 0);
-            if (wasVisible) ToggleFlyoutWindow();
-        }
-        return TRUE;
-    }
 
     if (SafeToAccessUI() && g_hWndFlyout) {
         if (g_dwFlyoutOwnerThreadId) {
             PostThreadMessageW(g_dwFlyoutOwnerThreadId, WM_UPDATE_REFRESH_TIMER, 0, 0);
         }
-        // Re-prime the category on any settings change (e.g. enabling
-        // "useNetworkLocationIcons"), marshaled to the flyout thread (which
-        // owns g_pNLM and all the shared network state) via a force flag on
-        // WM_REFRESH_DATA, instead of calling RefreshNetworkData() directly
-        // from this (Windhawk callback) thread.
-        PostMessageW(g_hWndFlyout, WM_REFRESH_DATA, /*forceDetection=*/TRUE, 0);
+        // Refresh network data on the flyout thread, which owns NLM.
+        PostMessageW(g_hWndFlyout, WM_REFRESH_DATA, 0, 0);
         InvalidateRect(g_hWndFlyout, NULL, TRUE);
     }
     return TRUE;
@@ -9354,10 +7313,6 @@ void Wh_ModUninit() {
     InterlockedExchange(&g_Ctx.isUninitializing, 1L);
     SafeCleanup();
     DeleteCriticalSection(&g_Ctx.csLock);
-    // DarkContextMenu only hooks menus that the mod itself uses in the
-    // Explorer host; in RetroBar it was never initialized.
-    if (g_IsExplorerHost)
-        DarkContextMenu::Uninit();
     if (g_retrobarAnchorLockInit) {
         DeleteCriticalSection(&g_retrobarAnchorLock);
         g_retrobarAnchorLockInit = FALSE;
@@ -9379,5 +7334,4 @@ void Wh_ModUninit() {
             Wh_Log(L"UnregisterClassW(Win7NetworkFlyoutSafe) failed (%lu)", GetLastError());
         }
     }
-    FreeCachedThemeBrushes();
 }
