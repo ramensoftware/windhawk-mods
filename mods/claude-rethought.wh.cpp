@@ -91,7 +91,7 @@ With **Transparency effects** off in Windows, dialogs and menus are solid. So is
 | Glass | Claude's own | Keeps the app's Mica, or uses Acrylic, Mica or Mica Alt |
 | Sidebar opacity | 50% | 0 is clear and 100 is solid |
 | Chat opacity | 70% | Goes down to 40% |
-| Page opacity | 80% | Library, Plugins and similar pages |
+| Page opacity | 80% | Library, Plugins and similar pages. In a split view they use Chat opacity |
 | Code opacity | 100% | Files and code in the Code tab's side panels. Added over the chat's color, so never clearer than the chat |
 | Menu opacity | 55% | Blurs what's behind. Needs **Refined menus** |
 | Dialog opacity, with blur | 85% | Only while the blur behind dialogs is on |
@@ -112,7 +112,7 @@ The mod runs inside Claude's main process. Once Claude has started, it:
 
 - sets the window's glass and lets it show through,
 - adds a style sheet to each page, and
-- runs small scripts for the title, Clawd, the project sidebar and the usage indicator, kept apart from Claude's own scripts.
+- runs small scripts for the title, Clawd, the project sidebar and the usage indicator, kept apart from Claude's own scripts, except for one small lookup for the project sidebar that only reads.
 
 Your settings reach these over a local pipe that only Claude, running as you, can open. Nothing is downloaded and nothing is sent anywhere: the usage indicator only reads what Claude already shows on screen. To tell agents from replies, the project sidebar also reads whether each working chat is replying, is idle and has background work, from the data Claude has already loaded in its page. Turning the mod off or removing it undoes everything in the open windows.
 */
@@ -167,7 +167,7 @@ Your settings reach these over a local pipe that only Claude, running as you, ca
   #!   Transparency: [true]
 - PageOpacity: 80
   $name: Page opacity (%)
-  $description: Full pages such as Library, Plugins and Scheduled. Their cards keep their own color, so the page itself can show more glass than a solid page.
+  $description: Full pages such as Library, Plugins and Scheduled. Their cards keep their own color, so the page itself can show more glass than a solid page. In a split view, they use Chat opacity.
   #! $min: 30
   #! $max: 100
   #! $format: slider
@@ -489,9 +489,9 @@ ${pane} [data-chat-input-container][data-wh-dock] > * { --cds-page-bg: transpare
 ${pane} [data-chat-input-container][data-wh-dock] [data-approval-prompt] { --cds-page-bg: var(--wh-ground); --cds-ground: var(--wh-ground); }
 /* Pages such as Plugins. Their color covers the whole panel, scrollbar and all.
    Claude's frame for a page that holds no conversation is cleared at once: what
-   scrolls, the page placed in it, and the bar at its top. The page script then finds
-   any other part painted in the page's color, once the page has settled. */
-${pane} :is(.dframe-pane-scroller:has(> [data-route-outlet]:not([data-holds-transcript])), [data-route-outlet]:not([data-holds-transcript]) > [class*="bg-surface-"], [data-route-outlet]:not([data-holds-transcript]) .dframe-header):not([data-approval-prompt], [data-approval-prompt] *) { background: transparent !important; }
+   scrolls, the page placed in it, and the bar and the empty strip at its top. The page
+   script then finds any other part painted in the page's color, once the page has settled. */
+${pane} :is(.dframe-pane-scroller:has(> [data-route-outlet]:not([data-holds-transcript])), [data-route-outlet]:not([data-holds-transcript]) > [class*="bg-surface-"], [data-route-outlet]:not([data-holds-transcript]) :is(.dframe-header, .dframe-row-over-unpinned-header)):not([data-approval-prompt], [data-approval-prompt] *) { background: transparent !important; }
 ${pane} [data-wh-fill~="self"], ${pane} [data-wh-fill~="before"]::before, ${pane} [data-wh-fill~="after"]::after { background: transparent !important; }
 ${pane} [data-wh-line] { opacity: 0 !important; }
 /* The line under a row of tabs, such as Library's, a little softer. */
@@ -503,8 +503,9 @@ ${calm} :is([role="tablist"], [data-orientation][data-variant="underline"]) {
    are named by Claude, so they don't wait on the scan. */
 ${pane} :is([data-wh-band], th[data-recents-day]) { position: relative !important; top: auto !important; background: transparent !important; }
 /* Pages that aren't a conversation, such as Plugins or Library, take Page opacity. A new
-   chat is laid out like one of them, but it's a chat and keeps Chat opacity. */
-${pane} > main.dframe-content > .dframe-content-inner.dframe-content-inner:is(:has([data-wh-fill]), :has(.dframe-pane-scroller > [data-route-outlet]:not([data-holds-transcript]))):not(:has(.dframe-pane-col ~ .dframe-pane-col, [data-new-page-scroll-column])) {
+   chat is laid out like one of them, but it's a chat and keeps Chat opacity. So does a
+   split view, where a page and a chat share the panel. */
+${pane} > main.dframe-content > .dframe-content-inner.dframe-content-inner:is(:has([data-wh-fill]), :has(.dframe-pane-scroller > [data-route-outlet]:not([data-holds-transcript]))):not(:has(.dframe-pane ~ .dframe-pane, [data-new-page-scroll-column])) {
   background: color-mix(in srgb, var(--cds-page-bg) ${s.page}%, transparent) content-box !important;
 }
 /* Bars at their top, such as the one with Explore, let what scrolls show through
@@ -600,6 +601,10 @@ ${pane} .engine-veil-host > [data-epitaxy-transcript-region] [data-autoscroll-co
   mask-position: right top, 0 0 !important;
   mask-repeat: no-repeat !important;
 }
+/* In some layouts, such as the second chat of a split view, Claude lets what scrolls go
+   behind the title, under a tinted and blurred bar. See-through, neither hides it, so it
+   ends below the title instead. */
+${pane} [data-epitaxy-behind-title-bar="scroller"] { clip-path: inset(var(--epitaxy-behind-title-bar, 0px) 0 0) !important; }
 /* A permission request waits just above the message box, in the place where the
    conversation fades out, so while one shows the fade goes, as with Claude's own glass.
    The conversation still ends at the top of the message box, so nothing shows through
@@ -1171,10 +1176,9 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
     }
     return colors.get(color);
   }
-  let gone = false, themed = '', grounds = [], skipped = 0;
+  let gone = false, themed = '', grounds = [];
   function bare() {
     if (gone) return;
-    skipped = 0;
     const main = document.querySelector('html[data-dframe] .dframe-root > main.dframe-content'), keep = new Set(), kept = new Set();
     if (main) {
       // The page's own colors change only with the theme, so they are read once for each.
@@ -1206,12 +1210,12 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
         if (parts.size) { keep.add(node); fills.set(node, [...parts].join(' ')); }
         return own;
       };
-      // Side-by-side pages each sit in a column. Claude also keeps a column beside a
-      // single page, for its resize handles, with no page in it: that one isn't a page.
-      const columns = [...main.querySelectorAll('.dframe-pane-col')].filter(column => column.querySelector('.dframe-pane'));
-      for (const page of columns.length ? columns : [main]) {
+      // In a split view each page or chat has a pane of its own, side by side or stacked.
+      const panes = [...main.querySelectorAll('.dframe-pane')], split = panes.length > 1;
+      for (const page of split ? panes : [main]) {
         const first = page.querySelector(work);
-        if (!page.offsetWidth || first && (seeable(first) || [...page.querySelectorAll(work)].some(seeable))) { skipped++; continue; }
+        // With one side of a split view expanded, the other is hidden, but a chat there is still a chat.
+        if (!page.offsetWidth || first && (split && !page.checkVisibility({ visibilityProperty: true }) || seeable(first) || [...page.querySelectorAll(work)].some(seeable))) continue;
         // How wide the page is: its own pane where there is one, such as Plugins beside
         // the sidebar, not the area under the sidebar too.
         const primary = page === main ? main.querySelector('.dframe-pane-primary') : null;
@@ -1222,13 +1226,15 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
         let most = 800;
         const walk = node => {
           for (const part of node.children) {
-            if (!(part instanceof HTMLElement) || part.matches('[data-approval-prompt], [data-approval-card-root], [role="dialog"], [role="alert"], [role="status"], .dframe-content-banner, [data-cds="Banner"], textarea, pre') || --most < 0) continue;
-            if (part.offsetWidth < wide * 0.5) { if (getComputedStyle(part).display === 'contents') walk(part); continue; }
+            if (!(part instanceof HTMLElement) || part.matches('[data-approval-prompt], [data-approval-card-root], [role="dialog"], [role="alert"], [role="status"], .dframe-content-banner, .dframe-row-over-unpinned-header, [data-cds="Banner"], textarea, pre') || --most < 0) continue;
+            // In a wide window a page's middle column can be narrower than half of it.
+            if (part.offsetWidth < Math.min(wide * 0.5, 640)) { if (getComputedStyle(part).display === 'contents') walk(part); continue; }
             // A group heading in a list, such as Today or Yesterday, that sticks while its
             // rows scroll under it. Cleared, it would let rows show through its text, and a
             // see-through color wouldn't hide them either. So it stays where it is in the list.
+            // Once marked it no longer looks like one, so the mark itself counts too.
             const look = getComputedStyle(part);
-            if (look.position === 'sticky' && part.offsetHeight && part.offsetHeight <= 48 && solid(look) &&
+            if (part.offsetHeight && part.offsetHeight <= 48 && (bands.has(part) || look.position === 'sticky' && solid(look)) &&
                 !part.querySelector('button, input, a, [role="tab"], [role="tablist"], [role="button"]')) {
               kept.add(part); bands.add(part);
               walk(part);
@@ -1240,7 +1246,6 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
           }
         };
         walk(page);
-        if (columns.length < 2) for (let node = page; node !== main; node = node.parentElement) check(node, true);
         // What scrolls under a bar that stays at the top fades out below it.
         for (const bar of tops) {
           let next = bar.nextElementSibling;
@@ -2398,17 +2403,17 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
     node.style.setProperty('--wh-bar-wide', wide);
   }
   let passed = new WeakMap();
-  function find(nodes) {
+  function find(nodes, early) {
     const found = [];
     for (const node of nodes) {
       if (!(node instanceof HTMLElement) || marked.has(node)) continue;
       const style = getComputedStyle(node);
       if (style.scrollbarWidth === 'none' || !/auto|scroll/.test(style.overflowX + style.overflowY)) continue;
-      found.push([node, (style.scrollbarWidth === 'thin' ? thin : 8) + more, room(node)]);
+      found.push([node, (style.scrollbarWidth === 'thin' ? thin : 8) + more, early ? null : room(node)]);
     }
     for (const [node, width, least] of found) {
-      size(node, least);
-      marked.set(node, { width, until: 0, timer: 0, pills: {} });
+      if (least) size(node, least);
+      marked.set(node, { width, until: 0, timer: 0, pills: {}, unsized: !least });
       node.style.setProperty('--wh-bar', width + 'px');
       node.setAttribute('data-wh-bar', hides ? 'hides' : '');
     }
@@ -2553,11 +2558,21 @@ ${picked}:not(:focus-visible, :has(:focus-visible)) {
     fresh.clear();
     passed = new WeakMap();
     find(nodes);
+    const late = [...marked].filter(([node, state]) => state.unsized && node.isConnected).map(([node, state]) => [node, state, room(node)]);
+    for (const [node, state, least] of late) { state.unsized = false; size(node, least); }
     for (const node of marked.keys()) if (!node.isConnected) forget(node);
   }
+  // Hiding a scrollbar gives its room back, so what a page or menu shows would move if that
+  // came after it was first drawn. Messages can wait: there are many, and few of them scroll.
+  function arrive(root) {
+    const nodes = [...root.querySelectorAll(likely)];
+    if (root.matches(likely)) nodes.push(root);
+    const now = nodes.filter(node => !node.parentElement?.closest('[data-autoscroll-container], [role="article"], [data-cds="UserMessage"]'));
+    if (now.length) find(now, true);
+  }
   const added = new MutationObserver(records => {
-    for (const { addedNodes } of records) for (const node of addedNodes) if (node instanceof HTMLElement) fresh.add(node);
-    // Looking at new parts reads their style, so it waits for idle time, not the next frame.
+    for (const { addedNodes } of records) for (const node of addedNodes) if (node instanceof HTMLElement && !fresh.has(node)) { fresh.add(node); if (node.isConnected) arrive(node); }
+    // Messages, and the size of each thumb, wait for idle time, not the next frame.
     if (fresh.size && !frame) frame = requestIdleCallback(scan, { timeout: 250 });
   });
   added.observe(document.body, { childList: true, subtree: true });
@@ -2881,7 +2896,7 @@ ${calm} .cds-dialog-card:not([data-cds-mobile-sheet], :has(${approval})) {
     'html[data-dframe][data-wh-ahead="code"] .dframe-root .dframe-sidebar) > .dframe-sidebar-body';
   // The layout while it shows a page and not a conversation.
   const page = ':is(:has([data-wh-fill]), :has(.dframe-pane-scroller > [data-route-outlet]:not([data-holds-transcript])))' +
-    ':not(:has(.dframe-pane-col ~ .dframe-pane-col, [data-new-page-scroll-column]))';
+    ':not(:has(.dframe-pane ~ .dframe-pane, [data-new-page-scroll-column]))';
   const floating = 'html[data-dframe]:not([data-sidebar-at-end], [dir="rtl"]) ' +
     '.dframe-root:not([data-engine-glass], [data-experiment], [data-phone-layout])';
   // The window has a title bar strip of its own, and the page has put something in it.
