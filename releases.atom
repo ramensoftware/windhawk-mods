@@ -2,12 +2,61 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-20T19:03:52.000Z</updated>
+    <updated>2026-12-22T14:04:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Notepad3 UI 1.0.0]]></title>
+        <id>https://windhawk.net/mods/notepad3-ui#f2bc874105361eb6b859b13ee9204d37e110c884</id>
+        <link href="https://windhawk.net/mods/notepad3-ui"/>
+        <updated>2026-12-22T14:04:04.000Z</updated>
+        <content type="html"><![CDATA[<h1>Notepad3 UI</h1>
+<p>Gives Notepad3 a Windows 11 look.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/notepad3-ui/screenshots/main.png" alt="Notepad3 UI"></p>
+<ul>
+<li><strong>Window material</strong>: Mica, Mica Alt or Acrylic behind the whole window,
+title bar included. It can be made darker or lighter, and can stay on while
+the window is inactive.</li>
+<li><strong>Code background</strong>: let the material show through the code, or put a tint
+on top of it: the color of your Notepad3 scheme, black, white, blue, purple,
+green, amber, your own color or a gradient, with adjustable opacity. Only the
+background becomes transparent; the text stays fully opaque.</li>
+<li><strong>Edit border</strong>: no frame around the code area, so it blends into the
+window.</li>
+<li><strong>Toolbar, status bar and menu bar</strong>: transparent, on the window material.</li>
+<li><strong>Font size</strong>: one size for all the text in the code, instead of the sizes
+of the scheme. Zooming still works.</li>
+<li><strong>Scrollbars</strong>: thin scrollbars drawn over the code, or none at all.</li>
+<li><strong>More</strong>: subtle current line, extra line spacing, hidden change history
+bar, hidden title bar text and icon, window border color.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Requires Windows 11 22H2 or newer for the window material. &quot;Transparency
+effects&quot; must be on in Windows Settings &gt; Personalization &gt; Colors.</li>
+<li>The colors of the code come from your Notepad3 scheme. With a dark scheme,
+use Notepad3's dark mode (View &gt; Dark Mode), or set the material's theme to
+dark, so that light text isn't shown on a light window.</li>
+<li>Windows draws the title bar, so &quot;Darker / lighter&quot; starts below it. At 0 the
+title bar and the rest of the window are seamless. For the same reason, the
+title keeps its place when the icon is hidden.</li>
+<li>The code area needs Notepad3's DirectWrite rendering. While the mod is on, it
+switches to &quot;DirectWrite&quot; if another mode is selected in View &gt; Rendering.</li>
+<li>Dialogs (Find, Replace, Customize Schemes and so on) aren't changed.</li>
+</ul>
+<h2>See also</h2>
+<p>This mod follows <a href="https://windhawk.net/mods/npp-ui">Notepad++ UI</a>, which gives
+the same Windows 11 look to Notepad++, with redesigned tabs and a modern
+Document List.</p>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Stacks – App Folders 1.0.41]]></title>
         <id>https://windhawk.net/mods/taskbar-folders-xaml#9d88611f7fc1160a54b8a80a5a0e042caa23e1d6</id>
@@ -1592,59 +1641,6 @@ behavior is appropriate for your setup.</p>
         <author>
             <name>Baalgarthem</name>
             <uri>https://github.com/Baalgarthem</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Ping Diagnostics 1.0]]></title>
-        <id>https://windhawk.net/mods/ping-diagnostics#eba457f0ce651e815d5e810e7787a5f81164a7b0</id>
-        <link href="https://windhawk.net/mods/ping-diagnostics"/>
-        <updated>2026-12-17T11:01:47.000Z</updated>
-        <content type="html"><![CDATA[<h1>Ping Diagnostics</h1>
-<p>A taskbar button shows the current ping. Clicking it opens a small window that says
-what is wrong and what to do about it.</p>
-<p><img src="https://raw.githubusercontent.com/Parallax373/windhawk-mods/images/ping-diagnostics.png" alt="Ping Diagnostics"></p>
-<ul>
-<li><strong>Cause</strong>: the router, the ISP, a busy connection, or just one slow server. Hover over
-the icons to see the response time of each part of the route.</li>
-<li><strong>Advice</strong>: whether restarting the router or closing an app is going to help.</li>
-<li><strong>Internet usage</strong>: which apps are using the connection right now.</li>
-<li><strong>Wi-Fi networks</strong>: connect, disconnect, and turn Wi-Fi on or off.</li>
-<li><strong>Ports in use</strong>: which app is using a port, with an option to end it.</li>
-<li><strong>Problem history</strong>: when a problem happened, how long it lasted, the ping and the
-cause. It's a CSV file separated by semicolons, kept
-separately for each user of the PC.</li>
-</ul>
-<p>The interface is available in English and Polish.</p>
-<h2>Good to know</h2>
-<ul>
-<li>Windows 11 is required. Internet usage per app requires a recent version. It
-includes local traffic between programs on the same PC, and traffic of Windows
-services is shown as a single entry.</li>
-<li>While the mod is enabled, it pings four addresses once a second, also when the window is
-closed: the router, the first device of the ISP, the chosen address (1.1.1.1 by default)
-and 8.8.8.8, or 9.9.9.9 if 8.8.8.8 is the chosen address. The second address can't be
-changed. Only disabling the mod stops the pings. It doesn't send any other data.</li>
-<li>Windows shows the list of Wi-Fi networks only when location is turned on in Settings.</li>
-<li>Connecting to a new Wi-Fi network creates a regular Windows network profile with the
-password. Windows makes it available to all users of the PC and connects to the network
-automatically. The profile, and Wi-Fi being turned on or off, remain after the mod is
-disabled. Profiles can be removed in Settings &gt; Network &amp; internet &gt; Wi-Fi.</li>
-<li>Measuring runs in a separate <code>windhawk.exe</code> process. The button, the window and the
-per-app usage are in Explorer.</li>
-</ul>
-<h2>Styling</h2>
-<p>The window uses the Windows theme and can be styled with the Windows 11 Taskbar Styler
-mod: <code>Button#PingDiagButton</code>, <code>FontIcon#PingDiagIcon</code>, <code>TextBlock#PingDiagText</code>,
-<code>Border#PingDiagPanel</code>, <code>TextBlock#PingDiagTitle</code>, <code>TextBlock#PingDiagSubtitle</code>,
-<code>FontIcon#PingDiagCauseIcon</code>, <code>TextBlock#PingDiagPing</code>.</p>
-<p>Example: target <code>Border#PingDiagPanel</code>, style <code>CornerRadius=12</code>.</p>
-<h2>Credits</h2>
-<p>Access to the taskbar's XAML tree is based on the method used in Taskbar Fluent Media
-Player by Salyts (MIT license).</p>
-]]></content>
-        <author>
-            <name>Parallax373</name>
-            <uri>https://github.com/Parallax373</uri>
         </author>
     </entry>
 </feed>

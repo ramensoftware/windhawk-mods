@@ -2,12 +2,61 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-22T13:02:01.000Z</updated>
+    <updated>2026-12-22T14:04:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Notepad3 UI 1.0.0]]></title>
+        <id>https://windhawk.net/mods/notepad3-ui#f2bc874105361eb6b859b13ee9204d37e110c884</id>
+        <link href="https://windhawk.net/mods/notepad3-ui"/>
+        <updated>2026-12-22T14:04:04.000Z</updated>
+        <content type="html"><![CDATA[<h1>Notepad3 UI</h1>
+<p>Gives Notepad3 a Windows 11 look.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/notepad3-ui/screenshots/main.png" alt="Notepad3 UI"></p>
+<ul>
+<li><strong>Window material</strong>: Mica, Mica Alt or Acrylic behind the whole window,
+title bar included. It can be made darker or lighter, and can stay on while
+the window is inactive.</li>
+<li><strong>Code background</strong>: let the material show through the code, or put a tint
+on top of it: the color of your Notepad3 scheme, black, white, blue, purple,
+green, amber, your own color or a gradient, with adjustable opacity. Only the
+background becomes transparent; the text stays fully opaque.</li>
+<li><strong>Edit border</strong>: no frame around the code area, so it blends into the
+window.</li>
+<li><strong>Toolbar, status bar and menu bar</strong>: transparent, on the window material.</li>
+<li><strong>Font size</strong>: one size for all the text in the code, instead of the sizes
+of the scheme. Zooming still works.</li>
+<li><strong>Scrollbars</strong>: thin scrollbars drawn over the code, or none at all.</li>
+<li><strong>More</strong>: subtle current line, extra line spacing, hidden change history
+bar, hidden title bar text and icon, window border color.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Requires Windows 11 22H2 or newer for the window material. &quot;Transparency
+effects&quot; must be on in Windows Settings &gt; Personalization &gt; Colors.</li>
+<li>The colors of the code come from your Notepad3 scheme. With a dark scheme,
+use Notepad3's dark mode (View &gt; Dark Mode), or set the material's theme to
+dark, so that light text isn't shown on a light window.</li>
+<li>Windows draws the title bar, so &quot;Darker / lighter&quot; starts below it. At 0 the
+title bar and the rest of the window are seamless. For the same reason, the
+title keeps its place when the icon is hidden.</li>
+<li>The code area needs Notepad3's DirectWrite rendering. While the mod is on, it
+switches to &quot;DirectWrite&quot; if another mode is selected in View &gt; Rendering.</li>
+<li>Dialogs (Find, Replace, Customize Schemes and so on) aren't changed.</li>
+</ul>
+<h2>See also</h2>
+<p>This mod follows <a href="https://windhawk.net/mods/npp-ui">Notepad++ UI</a>, which gives
+the same Windows 11 look to Notepad++, with redesigned tabs and a modern
+Document List.</p>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Smart Process Priority & RAM Optimizer 1.1.3]]></title>
         <id>https://windhawk.net/mods/smart-process-priority-ram-optimizer#5321542ef5830511a92abdf90c5c68545937a33f</id>
@@ -445,20 +494,6 @@
         <id>https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes#1df148360333bb3d5c574b76bd211275622422d5</id>
         <link href="https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes"/>
         <updated>2026-12-20T18:02:26.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added donation URL</li>
-</ul>
-]]></content>
-        <author>
-            <name>NDruce</name>
-            <uri>https://github.com/NDruce</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[File Explorer List view indent fix and files area spacing 1.2]]></title>
-        <id>https://windhawk.net/mods/explorer-list-status-indent-fix#9807fa57adec6af571841566d5e8ff706843e3e9</id>
-        <link href="https://windhawk.net/mods/explorer-list-status-indent-fix"/>
-        <updated>2026-12-20T18:02:21.000Z</updated>
         <content type="html"><![CDATA[<ul>
 <li>Added donation URL</li>
 </ul>

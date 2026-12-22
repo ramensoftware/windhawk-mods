@@ -2613,39 +2613,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/90efc31d54f7fb8ecdcdea9c30558901df694983/mods/notepad-hide-menu-bar.wh.cpp"
       }
     },
-    "notepad3-ui": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797824839276,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797824839276,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "DanRotaru",
-        "compilerOptions": "-lcomctl32 -ldwmapi -luxtheme -lgdi32 -ld2d1 -ldwrite -luuid",
-        "description": "Gives Notepad3 a Windows 11 look: a Mica or Acrylic window that shows through the code area, code background tints, a transparent toolbar and status bar, thin scrollbars and more",
-        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
-        "github": "https://github.com/DanRotaru",
-        "homepage": "https://dan13.me/",
-        "include": [
-          "notepad3.exe"
-        ],
-        "name": "Notepad3 UI",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8999",
-      "source": {
-        "sha256": "727a94a203d8a0d7856ae198bfc550478fc1f58603b040094bfe41d19b50bcb2",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4d794fc877fd8b720379b7aac5f327e6bbec3aef/mods/notepad3-ui.wh.cpp"
-      }
-    },
     "og-fonts-cpl": {
       "details": {
         "defaultSorting": 40,

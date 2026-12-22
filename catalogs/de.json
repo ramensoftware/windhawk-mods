@@ -15036,6 +15036,35 @@
         "version": "1.0.0"
       }
     },
+    "notepad3-ui": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797948244000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797948244000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DanRotaru",
+        "compilerOptions": "-lcomctl32 -ldwmapi -luxtheme -lgdi32 -ld2d1 -ldwrite -luuid",
+        "description": "Gives Notepad3 a Windows 11 look: a Mica or Acrylic window that shows through the code area, code background tints, a transparent toolbar and status bar, thin scrollbars and more",
+        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
+        "github": "https://github.com/DanRotaru",
+        "homepage": "https://dan13.me/",
+        "include": [
+          "notepad3.exe"
+        ],
+        "name": "Notepad3 UI",
+        "version": "1.0.0"
+      }
+    },
     "notification-bell-highlighter": {
       "details": {
         "defaultSorting": 460,
