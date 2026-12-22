@@ -142,17 +142,21 @@ taskbar. Here, they are for looks only.
 - **End spacing** is the gap after the icons, below them on a vertical taskbar:
   the one you made by dragging the next gripper. Negative, it narrows the bar:
   the icons that no longer fit whole are hidden, and a chevron lists them in a
-  menu, folders as submenus, as in Windows 98 and XP. The bar keeps at least its
-  title, else its first item, else its first 4 icons; the mod's log tells when a
-  value is raised to that. Once narrowed, the bar keeps its length, as the band
-  did, until you change **End spacing**: new items are hidden.
+  menu, folders as submenus, as in Windows 98 and XP. As then, a long name is
+  cut with "..." in that menu. The bar keeps at least its title, else its first
+  item, else its first 4 icons; the mod's log tells when a value is raised to
+  that. Once narrowed, the bar keeps its length, as the band did, until you
+  change **End spacing**: new items are hidden.
 
   ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/09-chevron.png)
 
   ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/10-chevron-menu.png)
 - **Chevron** can draw a **Custom character**, in its **Custom font**, instead
   of its arrows, and fill its button with **Background color** and **Hover
-  color**. Empty by default, as in Windows 98 and XP.
+  color**. Empty by default, as in Windows 98 and XP. **Menu min width** and
+  **Menu max width** bound the width of its menu, 210 and 250 pixels by
+  default; **Submenu min width** and **Submenu max width**, that of the
+  submenus of its folders, none and 250. All as in Windows 98 and XP.
 
   ![A custom chevron character on a background color](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/11-custom-chevron.png)
 
@@ -343,6 +347,23 @@ taskbar. Here, they are for looks only.
     $description: >-
       #RRGGBB or #AARRGGBB, under the pointer. Empty for the taskbar's hover:
       a color breaks the look of Windows 98/XP.
+  - MenuMinWidth: 210
+    $name: Menu min width
+    $description: >-
+      In pixels. Windows 98/XP: 210. 0 for none.
+  - MenuMaxWidth: 250
+    $name: Menu max width
+    $description: >-
+      In pixels. Windows 98/XP: 250. Longer names end with "...". 0 for none.
+  - SubmenuMinWidth: 0
+    $name: Submenu min width
+    $description: >-
+      In pixels, for the submenus of folders. Windows 98/XP: 0, none.
+  - SubmenuMaxWidth: 250
+    $name: Submenu max width
+    $description: >-
+      In pixels, for the submenus of folders. Windows 98/XP: 250. Longer names
+      end with "...". 0 for none.
   $name: Chevron
   $description: >-
     Shown when End spacing hides items.
@@ -412,6 +433,15 @@ constexpr double kChevronTextMargin = 2;  // around a custom chevron
 
 constexpr int kRetryCount = 40;
 constexpr DWORD kRetryDelayMs = 1500;
+// The width of the chevron's menu at 96 DPI, as in Windows 98 and XP, where it
+// measures from 210 to 250 pixels: the longer names are cut. Its submenus have
+// the same maximum, but no minimum. Windows 11 adds about 81 pixels to the
+// names, measured on its menus: borders, icon, margins and the arrow of a
+// submenu. A maximum leaves at least 20 pixels for a name.
+constexpr int kDefaultMenuMinWidth = 210;
+constexpr int kDefaultMenuMaxWidth = 250;
+constexpr int kMenuFrameWidth = 81;
+constexpr int kMenuMinTextWidth = 20;
 // Without the parent of the Quick Launch directory to watch, how often to look
 // for the directory.
 constexpr DWORD kDirectoryPollMs = 5000;
@@ -578,6 +608,15 @@ static std::vector<Item> FindItems() {
 
 enum class GripperStyle { None, Windows98, WindowsXP, Modern, Custom };
 
+// The bounds of the width of the chevron's menu and of its submenus, in pixels
+// at 96 DPI: 0 for none.
+struct MenuWidths {
+    int min = kDefaultMenuMinWidth;
+    int max = kDefaultMenuMaxWidth;
+    int submenuMin = 0;
+    int submenuMax = kDefaultMenuMaxWidth;
+};
+
 // The settings of the content of the bar.
 struct BarOptions {
     int iconSize = kDefaultIconSize;  // in DIP
@@ -596,6 +635,7 @@ struct BarOptions {
     std::optional<winrt::Windows::UI::Color> chevronHover;
     std::wstring chevronText;  // empty for the arrows
     std::wstring chevronFont;  // empty for the default font
+    MenuWidths menuWidths;
     // None for the default: normal.
     std::optional<winrt::Windows::UI::Text::FontWeight> titleWeight;
     std::optional<winrt::Windows::UI::Text::FontWeight> textWeight;
@@ -684,6 +724,22 @@ static BarOptions LoadBarOptions() {
     options.chevronHover = LoadColorSetting(L"Chevron.HoverColor");
     options.chevronText = LoadStringSetting(L"Chevron.Custom");
     options.chevronFont = LoadStringSetting(L"Chevron.CustomFont");
+    auto& widths = options.menuWidths;
+    widths.min = std::max(Wh_GetIntSetting(L"Chevron.MenuMinWidth"), 0);
+    widths.max = std::max(Wh_GetIntSetting(L"Chevron.MenuMaxWidth"), 0);
+    widths.submenuMin =
+        std::max(Wh_GetIntSetting(L"Chevron.SubmenuMinWidth"), 0);
+    widths.submenuMax =
+        std::max(Wh_GetIntSetting(L"Chevron.SubmenuMaxWidth"), 0);
+    for (auto [name, width] : {std::pair{L"Menu", &widths.max},
+                               std::pair{L"Submenu", &widths.submenuMax}}) {
+        int lowest = kMenuFrameWidth + kMenuMinTextWidth;
+        if (*width && *width < lowest) {
+            Wh_Log(L"%s max width %d is below its minimum, %d is used instead",
+                   name, *width, lowest);
+            *width = lowest;
+        }
+    }
     options.titleWeight = LoadWeightSetting(L"Title.Weight");
     options.textWeight = LoadWeightSetting(L"ItemNames.Weight");
     options.titleItalic = Wh_GetIntSetting(L"Title.Italic");
@@ -1334,7 +1390,10 @@ static void ShowMenuAtPointer(std::function<void(POINT)> show) {
 
 // The entries of the chevron's menu and of the submenus of its folders.
 struct LauncherMenu {
+    UINT dpi = USER_DEFAULT_SCREEN_DPI;
+    MenuWidths widths;
     int iconSize = 0;
+    HFONT font = nullptr;  // of menus, to measure their names
     std::vector<std::wstring> paths;  // by item data - 1, also the ID
     std::vector<HMENU> menus;         // the menu and its submenus
     // Submenus of folders, filled when they first open.
@@ -1347,13 +1406,112 @@ struct LauncherMenu {
     ~LauncherMenu() {
         for (HBITMAP bitmap : bitmaps)
             DeleteObject(bitmap);
+        if (font)
+            DeleteObject(font);
     }
 };
 
-// An entry with its small icon and name. A folder opens a submenu; a shortcut
-// to one, as in Windows 98, opens it in File Explorer like any other entry.
-static void AppendLauncherEntry(LauncherMenu& launcher, HMENU menu,
-                                Item& item) {
+// The width of a text in the font of menus, in pixels, or -1.
+static int MenuTextWidth(LauncherMenu& launcher, std::wstring const& text) {
+    if (!launcher.font) {
+        NONCLIENTMETRICSW metrics{};
+        metrics.cbSize = sizeof(metrics);
+        if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS,
+                                       sizeof(metrics), &metrics, 0,
+                                       launcher.dpi))
+            launcher.font = CreateFontIndirectW(&metrics.lfMenuFont);
+    }
+    HDC dc = launcher.font ? GetDC(nullptr) : nullptr;
+    if (!dc)
+        return -1;
+    HGDIOBJ oldFont = SelectObject(dc, launcher.font);
+    SIZE size{};
+    GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()),
+                          &size);
+    SelectObject(dc, oldFont);
+    ReleaseDC(nullptr, dc);
+    return size.cx;
+}
+
+// The name of an entry, cut with "..." as in Windows 98 to fit a menu at most
+// that wide, in pixels at 96 DPI, or 0: else a long one makes the menu as
+// wide, and past 259 characters, a folder loses its arrow. An & is doubled, so
+// that it is shown, not taken for a keyboard shortcut.
+static std::wstring MenuText(LauncherMenu& launcher, std::wstring const& name,
+                             int menuWidth) {
+    std::wstring text = name;
+    int maxWidth = MulDiv(menuWidth - kMenuFrameWidth, launcher.dpi,
+                          USER_DEFAULT_SCREEN_DPI);
+    if (menuWidth && MenuTextWidth(launcher, text) > maxWidth) {
+        // The longest start of the name that fits with "...".
+        size_t low = 0;
+        size_t high = name.size();
+        while (low < high) {
+            size_t middle = (low + high + 1) / 2;
+            if (MenuTextWidth(launcher, name.substr(0, middle) + L"...") <=
+                maxWidth)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+        text = name.substr(0, low) + L"...";
+    }
+    std::wstring escaped;
+    for (WCHAR c : text)
+        escaped += c == L'&' ? L"&&" : std::wstring(1, c);
+    return escaped;
+}
+
+// Makes a menu at least that wide, in pixels at 96 DPI: its widest name is
+// padded with no-break spaces, which the menu measures but does not show. An
+// entry drawn by the mod would do it too, but would lose the theme of the
+// whole menu.
+static void PadMenuToMinWidth(LauncherMenu& launcher, HMENU menu,
+                              int menuWidth) {
+    int minWidth = MulDiv(menuWidth - kMenuFrameWidth, launcher.dpi,
+                          USER_DEFAULT_SCREEN_DPI);
+    if (minWidth <= 0)
+        return;
+    int widest = -1;
+    int widestWidth = 0;
+    std::wstring widestText;
+    for (int i = 0, count = GetMenuItemCount(menu); i < count; i++) {
+        WCHAR buffer[512];
+        int length =
+            GetMenuStringW(menu, i, buffer, ARRAYSIZE(buffer), MF_BYPOSITION);
+        std::wstring text(buffer, std::max(length, 0));
+        std::wstring shown;  // a doubled & shows one
+        for (size_t j = 0; j < text.size(); j++) {
+            shown += text[j];
+            if (text[j] == L'&' && j + 1 < text.size() && text[j + 1] == L'&')
+                j++;
+        }
+        int width = MenuTextWidth(launcher, shown);
+        if (width < 0)
+            return;
+        if (widest < 0 || width > widestWidth) {
+            widest = i;
+            widestWidth = width;
+            widestText = std::move(text);
+        }
+    }
+    int spaceWidth = MenuTextWidth(launcher, L"\u00A0");
+    if (widest < 0 || widestWidth >= minWidth || spaceWidth <= 0)
+        return;
+    widestText.append(
+        (minWidth - widestWidth + spaceWidth - 1) / spaceWidth, L'\u00A0');
+    MENUITEMINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = MIIM_STRING;
+    info.dwTypeData = widestText.data();
+    SetMenuItemInfoW(menu, widest, TRUE, &info);
+}
+
+// An entry with its small icon and name, in a menu at most that wide. A folder
+// opens a submenu; a shortcut to one, as in Windows 98, opens it in File
+// Explorer like any other entry.
+static void AppendLauncherEntry(LauncherMenu& launcher, HMENU menu, Item& item,
+                                int menuWidth) {
     auto data = static_cast<UINT>(launcher.paths.size() + 1);
     launcher.paths.push_back(item.path);
 
@@ -1372,12 +1530,13 @@ static void AppendLauncherEntry(LauncherMenu& launcher, HMENU menu,
         }
     }
 
+    std::wstring text = MenuText(launcher, item.displayName, menuWidth);
     MENUITEMINFOW info{};
     info.cbSize = sizeof(info);
     info.fMask = MIIM_ID | MIIM_STRING | MIIM_BITMAP | MIIM_DATA;
     info.wID = data;
     info.dwItemData = data;
-    info.dwTypeData = item.displayName.data();
+    info.dwTypeData = text.data();
     info.hbmpItem = bitmap;
     if (IsDirectory(item.path)) {
         if (HMENU submenu = CreatePopupMenu()) {
@@ -1414,7 +1573,9 @@ static void FillFolderMenu(LauncherMenu& launcher, HMENU menu,
     if (entries.empty())
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, LocalTexts().empty);
     for (auto& entry : entries)
-        AppendLauncherEntry(launcher, menu, entry.second);
+        AppendLauncherEntry(launcher, menu, entry.second,
+                            launcher.widths.submenuMax);
+    PadMenuToMinWidth(launcher, menu, launcher.widths.submenuMin);
 }
 
 // The buttons hidden by a negative end spacing, as a menu of their small icons
@@ -1426,15 +1587,18 @@ static void FillFolderMenu(LauncherMenu& launcher, HMENU menu,
 // runs once both are closed.
 static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
                                  UINT dpi, RECT chevron, bool vertical,
-                                 EditCommand const& edit) {
+                                 EditCommand const& edit, MenuWidths widths) {
     HMENU menu = CreatePopupMenu();
     if (!menu)
         return;
     LauncherMenu launcher;
+    launcher.dpi = dpi;
+    launcher.widths = widths;
     launcher.iconSize = GetSystemMetricsForDpi(SM_CXSMICON, dpi);
     launcher.menus.push_back(menu);
     for (auto& item : items)
-        AppendLauncherEntry(launcher, menu, item);
+        AppendLauncherEntry(launcher, menu, item, launcher.widths.max);
+    PadMenuToMinWidth(launcher, menu, launcher.widths.min);
 
     // Called by MenuOwnerProc. Messages about other menus, such as the
     // submenus of an item's menu, are left to it.
@@ -1506,10 +1670,11 @@ static void TrackHiddenItemsMenu(HWND owner, std::vector<Item>& items,
 
 static void ShowHiddenItemsMenu(std::vector<Item> items, UINT dpi,
                                 RECT chevron, bool vertical,
-                                EditCommand const& edit) {
+                                EditCommand const& edit, MenuWidths widths) {
     POINT point = {chevron.left, vertical ? chevron.bottom : chevron.top};
     RunMenuThread(point, [&](HWND owner) {
-        TrackHiddenItemsMenu(owner, items, dpi, chevron, vertical, edit);
+        TrackHiddenItemsMenu(owner, items, dpi, chevron, vertical, edit,
+                             widths);
     });
 }
 
@@ -1674,6 +1839,7 @@ struct Bar {
     std::vector<Item> hidden;  // by the end spacing, without their icons
     bool chevronPressCloses = false;  // its menu, rather than opening it
     EditCommand edit;  // for the menus of the items
+    MenuWidths menuWidths;  // of the chevron's menu
     // These remove their event handler when destroyed.
     std::vector<Button::Click_revoker> clicks;
     std::vector<UIElement::ContextRequested_revoker> menuRequests;
@@ -2307,8 +2473,9 @@ static void OpenChevronMenu(FrameworkElement const& chevron) {
     rect.right = rect.left + std::lround(chevron.ActualWidth() * scale);
     rect.bottom = rect.top + std::lround(chevron.ActualHeight() * scale);
     RunOnNewThread([items = g_bar->hidden, dpi = g_bar->dpi, rect,
-                    vertical = g_bar->vertical, edit = g_bar->edit] {
-        ShowHiddenItemsMenu(items, dpi, rect, vertical, edit);
+                    vertical = g_bar->vertical, edit = g_bar->edit,
+                    widths = g_bar->menuWidths] {
+        ShowHiddenItemsMenu(items, dpi, rect, vertical, edit, widths);
     });
 }
 
@@ -2527,6 +2694,7 @@ static bool CreateBar(HWND taskbar, UINT dpi, std::vector<Item> const& items,
     if (options.editMenu)
         bar.edit = EditEntry{EditText(options.name, options.titleText),
                              options.editCommand};
+    bar.menuWidths = options.menuWidths;
 
     for (auto const& item : items) {
         auto button =
