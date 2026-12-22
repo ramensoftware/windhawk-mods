@@ -4,7 +4,7 @@
 // @description     Минималистичный музыкальный островок в стиле Apple для Windows: управление воспроизведением, обложка альбома, аудиоэквалайзер и системные уведомления.
 // @version         3.0.0
 // @author          qhaton
-// @github          qhaton
+// @github https://github.com/qhaton
 // @include         explorer.exe
 // @compilerOptions -lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
