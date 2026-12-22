@@ -7,7 +7,7 @@
 // @github          https://github.com/Razrim
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -luser32 -limm32 -lshcore
+// @compilerOptions -lole32 -luuid -lgdi32 -luser32 -lshcore
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,9 +16,9 @@
 
 Shows a volume OSD for a specific audio output device (useful with Voicemeeter or virtual mixers) and can hide Windows 11's built-in volume indicator.
 
-- **Target Audio Device Name:** Type part of the playback device name from Windows Sound settings.
+- **Target Audio Device Name:** Case-insensitive substring of the playback device name from Windows Sound settings. Leave empty to follow the default playback device.
 - **Custom Display Label:** Optional title shown on the OSD.
-- **Hide Windows 11 Volume OSD:** Hides Windows 11's built-in volume indicator.
+- **Hide Windows 11 Volume OSD:** Hides Windows 11's built-in volume indicator while an audio endpoint is bound.
 
 ### Why a separate mod?
 Existing volume OSD mods focus on repositioning or styling the active Windows default output. This mod targets a specific playback endpoint (such as Voicemeeter or a virtual mixer) independently while optionally suppressing Windows 11's built-in volume popup.
@@ -36,7 +36,7 @@ Existing volume OSD mods focus on repositioning or styling the active Windows de
 /*
 - deviceName: ""
   $name: Target Audio Device Name
-  $description: "Part of the playback device name. To see yours: press Win+R, run mmsys.cpl (Playback tab), or enable mod logging and check Output."
+  $description: "Case-insensitive part of the playback device name (empty follows the default playback device). See Playback tab in mmsys.cpl or mod logs."
 - customLabel: ""
   $name: Custom Display Label (Optional)
   $description: Title shown on the OSD.
@@ -54,7 +54,7 @@ Existing volume OSD mods focus on repositioning or styling the active Windows de
   $name: Display Duration (ms)
 - hideWin11VolumeOsd: true
   $name: Hide Windows 11 Volume OSD
-  $description: Hides Windows 11's built-in volume indicator.
+  $description: Hides Windows 11's built-in volume indicator while an audio endpoint is bound.
 */
 // ==/WindhawkModSettings==
 
@@ -63,10 +63,8 @@ Existing volume OSD mods focus on repositioning or styling the active Windows de
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <shellscalingapi.h>
-#include <imm.h>
 #include <atomic>
 #include <cwchar>
-#include <cwctype>
 #include <mutex>
 #include <string>
 
@@ -106,6 +104,7 @@ HMODULE g_hardwareConfirmatorModule = nullptr;
 float g_lastVol = -1.0f;
 BOOL g_lastMute = FALSE;
 bool g_hasState = false;
+UINT g_lastOsdDpi = 96;
 std::wstring g_boundDeviceName;
 
 IMMDeviceEnumerator* g_enumerator = nullptr;
@@ -166,11 +165,26 @@ bool InitWin11VolumeHideHook() {
     return true;
 }
 
-std::wstring ToLowerW(const std::wstring& s) {
-    std::wstring out = s;
-    for (wchar_t& ch : out) {
-        ch = static_cast<wchar_t>(towlower(ch));
+std::wstring ToLowerInvariantW(const std::wstring& s) {
+    if (s.empty()) return {};
+    int needed = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
+                              s.c_str(), static_cast<int>(s.size()),
+                              nullptr, 0, nullptr, nullptr, 0);
+    if (needed <= 0) {
+        std::wstring fallback = s;
+        for (wchar_t& ch : fallback) {
+            if (ch >= L'A' && ch <= L'Z') {
+                ch = static_cast<wchar_t>(ch - L'A' + L'a');
+            }
+        }
+        return fallback;
     }
+    std::wstring out(static_cast<size_t>(needed), L'\0');
+    int written = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
+                                s.c_str(), static_cast<int>(s.size()),
+                                out.data(), needed, nullptr, nullptr, 0);
+    if (written <= 0) return s;
+    out.resize(static_cast<size_t>(written));
     return out;
 }
 
@@ -398,7 +412,7 @@ bool BindTargetEndpoint() {
 
         UINT count = 0;
         col->GetCount(&count);
-        std::wstring wantedLower = ToLowerW(wanted);
+        std::wstring wantedLower = ToLowerInvariantW(wanted);
 
         for (UINT i = 0; i < count; ++i) {
             IMMDevice* dev = nullptr;
@@ -407,7 +421,7 @@ bool BindTargetEndpoint() {
             std::wstring name = ReadFriendlyName(dev);
             if (!name.empty()) {
                 Wh_Log(L"Audio endpoint [%u]: %s", i, name.c_str());
-                if (!g_endpointVol && ToLowerW(name).find(wantedLower) != std::wstring::npos) {
+                if (!g_endpointVol && ToLowerInvariantW(name).find(wantedLower) != std::wstring::npos) {
                     g_targetDevice = dev;
                     g_targetDevice->AddRef();
                     g_boundDeviceName = name;
@@ -439,7 +453,7 @@ bool BindTargetEndpoint() {
     return false;
 }
 
-void DrawOsd(HWND hwnd, float vol01, bool muted, UINT dpi) {
+void DrawOsdToDc(HWND hwnd, HDC hdc, float vol01, bool muted, UINT dpi) {
     ModConfig cfg;
     {
         std::lock_guard<std::mutex> lock(g_cfgMutex);
@@ -452,7 +466,6 @@ void DrawOsd(HWND hwnd, float vol01, bool muted, UINT dpi) {
     int h = rc.bottom - rc.top;
     if (w <= 0 || h <= 0) return;
 
-    HDC hdc = GetDC(hwnd);
     HDC memDc = CreateCompatibleDC(hdc);
     HBITMAP bmp = CreateCompatibleBitmap(hdc, w, h);
     HGDIOBJ oldBmp = SelectObject(memDc, bmp);
@@ -477,7 +490,7 @@ void DrawOsd(HWND hwnd, float vol01, bool muted, UINT dpi) {
                                     : (!cfg.deviceSubstr.empty() ? cfg.deviceSubstr : L"Audio Device"));
     std::wstring label = muted
                              ? (title + L": MUTED")
-                             : (title + L": %" + std::to_wstring(pct));
+                             : (title + L": " + std::to_wstring(pct) + L"%");
 
     int padX = ScaleForDpi(14, dpi);
     int barMarginX = ScaleForDpi(16, dpi);
@@ -514,6 +527,12 @@ void DrawOsd(HWND hwnd, float vol01, bool muted, UINT dpi) {
     SelectObject(memDc, oldBmp);
     DeleteObject(bmp);
     DeleteDC(memDc);
+}
+
+void DrawOsd(HWND hwnd, float vol01, bool muted, UINT dpi) {
+    HDC hdc = GetDC(hwnd);
+    if (!hdc) return;
+    DrawOsdToDc(hwnd, hdc, vol01, muted, dpi);
     ReleaseDC(hwnd, hdc);
 }
 
@@ -533,6 +552,7 @@ void ShowCustomOsd(float vol01, bool muted) {
     GetMonitorInfoW(hMon, &mi);
 
     UINT dpi = GetMonitorDpiForPoint(cursorPt);
+    g_lastOsdDpi = dpi;
     int w = ScaleForDpi(cfg.width, dpi);
     int h = ScaleForDpi(58, dpi);
     int bottomGap = ScaleForDpi(cfg.bottomOffset, dpi);
@@ -547,6 +567,15 @@ void ShowCustomOsd(float vol01, bool muted) {
 }
 
 LRESULT CALLBACK OsdWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    if (msg == WM_PAINT) {
+        PAINTSTRUCT ps{};
+        HDC hdc = BeginPaint(hwnd, &ps);
+        float vol = g_hasState ? g_lastVol : 0.0f;
+        bool muted = g_hasState ? (g_lastMute != FALSE) : false;
+        DrawOsdToDc(hwnd, hdc, vol, muted, g_lastOsdDpi);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
     if (msg == WM_TIMER && wParam == kHideTimerId) {
         KillTimer(hwnd, kHideTimerId);
         ShowWindow(hwnd, SW_HIDE);
@@ -584,7 +613,6 @@ LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 }
 
 DWORD WINAPI WorkerThread(LPVOID) {
-    ImmDisableIME(GetCurrentThreadId());
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     HINSTANCE hInst = GetModuleHandleW(nullptr);
 
@@ -681,7 +709,7 @@ void Wh_ModUninit() {
         PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
     }
     if (g_thread) {
-        WaitForSingleObject(g_thread, 3000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
         g_threadId = 0;
