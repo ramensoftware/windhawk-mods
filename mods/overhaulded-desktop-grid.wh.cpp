@@ -11,7 +11,7 @@
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Overhaulded Desktop Grid
+# Modern Desktop Environment Manage
 
 A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.
 
@@ -84,7 +84,7 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1
   - EnableDesktopGrid: true
     $name: Enable Desktop Grid
     $description: Show the proximity-based desktop grid while dragging icons.
-  - EnableDesktopBlur: true
+  - EnableDesktopBlur: false
     $name: Enable Desktop Blur
     $description: Apply subtle live Gaussian blur to the desktop background while keeping desktop icons above it.
   - DesktopBlurAmount: 5
@@ -248,6 +248,7 @@ struct Dib {
 std::atomic<HWND> g_defView{nullptr};
 std::atomic<HWND> g_listView{nullptr};
 std::atomic<bool> g_defViewSubclassed{false};
+std::atomic<bool> g_wallpaperCacheInvalidated{false};
 std::atomic<bool> g_dragActive{false};
 std::atomic<bool> g_hideDroppedItems{false};
 std::atomic<ULONGLONG> g_hideStartTick{0};
@@ -269,7 +270,7 @@ std::atomic<bool> g_freePlacementMode{false};
 std::atomic<bool> g_whiteboardDrawn{false};
 std::atomic<bool> g_desktopGridEnabled{true};
 std::atomic<int> g_gridOpacity{100};
-std::atomic<bool> g_desktopBlurEnabled{true};
+std::atomic<bool> g_desktopBlurEnabled{false};
 std::atomic<int> g_desktopBlurAmount{5};
 std::atomic<bool> g_folderHighlightEnabled{true};
 std::atomic<bool> g_occupiedCellHighlightEnabled{true};
@@ -343,6 +344,8 @@ struct GridFrostedHostCommand {
     bool reorderWallpaperWorker = false;
 };
 
+LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam);
+
 bool DispatchGridFrostedHostCommand(HWND desktopView, GridFrostedHostCommand& command) {
     if (!desktopView || !IsWindow(desktopView) || !g_gridFrostedHostCommandMessage)
         return false;
@@ -351,8 +354,17 @@ bool DispatchGridFrostedHostCommand(HWND desktopView, GridFrostedHostCommand& co
     return command.success;
 }
 
+bool DispatchGridFrostedHostWindowCommand(HWND host, GridFrostedHostCommand& command) {
+    if (!host || !IsWindow(host) || !g_gridFrostedHostCommandMessage)
+        return false;
+    SendMessageW(host, g_gridFrostedHostCommandMessage,
+        0, reinterpret_cast<LPARAM>(&command));
+    return command.success;
+}
 
 LRESULT CALLBACK GridFrostedHostWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == g_gridFrostedHostCommandMessage)
+        return HandleGridFrostedHostCommand(hwnd, lParam);
     if (message == WM_NCHITTEST) return HTTRANSPARENT;
     return DefWindowProcW(hwnd, message, wParam, lParam);
 }
@@ -427,11 +439,28 @@ public:
         if (width <= 0 || height <= 0 ||
             static_cast<uint64_t>(width) * height > 16777216ull) return false;
         radius = std::clamp(static_cast<int>(std::lround(blurAmount)), 0, 20);
+        wchar_t wallpaper[MAX_PATH] = {};
+        if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(wallpaper),
+                wallpaper, 0) || !wallpaper[0]) return false;
+        FILETIME writeTime = {};
+        WIN32_FILE_ATTRIBUTE_DATA fileInfo = {};
+        if (GetFileAttributesExW(wallpaper, GetFileExInfoStandard, &fileInfo))
+            writeTime = fileInfo.ftLastWriteTime;
+        const bool wallpaperChanged = wallpaperPath_ != wallpaper ||
+            CompareFileTime(&wallpaperWriteTime_, &writeTime) != 0 ||
+            g_wallpaperCacheInvalidated.exchange(false);
+        if (wallpaperChanged) {
+            pixelsReady_ = false;
+            failedWallpaperPath_.clear();
+            failedWallpaperWriteTime_ = {};
+            wallpaperPath_ = wallpaper;
+            wallpaperWriteTime_ = writeTime;
+        }
         const bool rebuild = monitor_ != monitor ||
             memcmp(&lastRect_, &rect, sizeof(rect)) != 0 ||
             radius != lastRadius_ || !pixelsReady_;
         if (!rebuild) return true;
-        if (!BuildWallpaper(width, height, radius)) return false;
+        if (!BuildWallpaper(width, height, radius, wallpaper, writeTime)) return false;
         if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
         sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
         monitor_ = monitor;
@@ -482,7 +511,7 @@ public:
             positionCommand.y = childPosition.y;
             positionCommand.width = width;
             positionCommand.height = height;
-            if (!DispatchGridFrostedHostCommand(desktopView, positionCommand)) {
+            if (!DispatchGridFrostedHostWindowCommand(host_, positionCommand)) {
                 Hide(); return false;
             }
             hostParent_ = target.parent;
@@ -516,7 +545,7 @@ public:
             GridFrostedHostCommand command = {};
             command.type = GridFrostedHostCommandType::Hide;
             command.host = host_;
-            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            DispatchGridFrostedHostWindowCommand(host_, command);
         }
         shown_ = false;
     }
@@ -538,7 +567,7 @@ public:
             GridFrostedHostCommand command = {};
             command.type = GridFrostedHostCommandType::Destroy;
             command.host = host_;
-            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            DispatchGridFrostedHostWindowCommand(host_, command);
             host_ = nullptr;
         }
         shown_ = false;
@@ -554,7 +583,7 @@ public:
             GridFrostedHostCommand command = {};
             command.type = GridFrostedHostCommandType::Destroy;
             command.host = host_;
-            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            DispatchGridFrostedHostWindowCommand(host_, command);
             host_ = nullptr;
         }
         std::vector<uint32_t>().swap(pixels_);
@@ -580,7 +609,7 @@ private:
             GridFrostedHostCommand destroyCommand = {};
             destroyCommand.type = GridFrostedHostCommandType::Destroy;
             destroyCommand.host = host_;
-            if (!DispatchGridFrostedHostCommand(desktopView, destroyCommand)) return false;
+            if (!DispatchGridFrostedHostWindowCommand(host_, destroyCommand)) return false;
             host_ = nullptr;
             hostParent_ = nullptr;
         } else if (host_) {
@@ -746,15 +775,22 @@ private:
         return SUCCEEDED(hr);
     }
 
-    bool BuildWallpaper(int width, int height, int radius) {
+    bool BuildWallpaper(int width, int height, int radius,
+                        const wchar_t* wallpaper, const FILETIME& writeTime) {
         pixelsReady_ = false;
-        wchar_t wallpaper[MAX_PATH] = {};
-        if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, ARRAYSIZE(wallpaper),
-                wallpaper, 0) || !wallpaper[0]) return false;
+        if (!wallpaper || !wallpaper[0]) return false;
+        if (failedWallpaperPath_ == wallpaper &&
+            CompareFileTime(&failedWallpaperWriteTime_, &writeTime) == 0) {
+            return false;
+        }
 
         const HRESULT initHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         const bool uninitialize = SUCCEEDED(initHr);
-        if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) return false;
+        if (FAILED(initHr) && initHr != RPC_E_CHANGED_MODE) {
+            failedWallpaperPath_ = wallpaper;
+            failedWallpaperWriteTime_ = writeTime;
+            return false;
+        }
 
         IWICImagingFactory* factory = nullptr;
         IWICBitmapDecoder* decoder = nullptr;
@@ -806,6 +842,13 @@ private:
         if (decoder) decoder->Release();
         if (factory) factory->Release();
         if (uninitialize) CoUninitialize();
+        if (!success) {
+            failedWallpaperPath_ = wallpaper;
+            failedWallpaperWriteTime_ = writeTime;
+        } else {
+            failedWallpaperPath_.clear();
+            failedWallpaperWriteTime_ = {};
+        }
         return success;
     }
 
@@ -858,6 +901,10 @@ private:
     int hostWidth_ = 0;
     int hostHeight_ = 0;
     bool pixelsReady_ = false;
+    std::wstring wallpaperPath_;
+    FILETIME wallpaperWriteTime_ = {};
+    std::wstring failedWallpaperPath_;
+    FILETIME failedWallpaperWriteTime_ = {};
     HMONITOR monitor_ = nullptr;
     RECT lastRect_ = {};
     int lastRadius_ = -1;
@@ -875,8 +922,6 @@ private:
     bool compositionAttached_ = false;
 };
 static GridFrostedHost g_gridFrosted;
-
-LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam);
 
 uint64_t MixSceneHash(uint64_t hash, int64_t value) {
     hash ^= static_cast<uint64_t>(value);
@@ -3323,6 +3368,8 @@ LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam) {
 
 LRESULT CALLBACK DefViewSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR refData) {
+    if (message == WM_SETTINGCHANGE && wParam == SPI_SETDESKWALLPAPER)
+        g_wallpaperCacheInvalidated.store(true);
     if (message == g_gridFrostedHostCommandMessage)
         return HandleGridFrostedHostCommand(hwnd, lParam);
     if (message == WM_NOTIFY && lParam) {
@@ -3589,10 +3636,24 @@ HRESULT WINAPI DoDragDrop_Hook(IDataObject* dataObject, IDropSource* dropSource,
 void RediscoverDesktop() {
     HWND defView = nullptr;
     HWND listView = nullptr;
-    if (!FindDesktopViews(&defView, &listView)) return;
-
     HWND oldDefView = g_defView.load();
     HWND oldListView = g_listView.load();
+    if (!FindDesktopViews(&defView, &listView)) {
+        if (oldDefView && IsWindow(oldDefView)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                oldDefView, DefViewSubclassProc);
+        }
+        if (g_dragImageListViewSubclassed.exchange(false) &&
+            oldListView && IsWindow(oldListView)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                oldListView, DragImageSubclassProc);
+        }
+        g_defViewSubclassed.store(false);
+        g_defView.store(nullptr);
+        g_listView.store(nullptr);
+        RemoveIconSettleSubclass();
+        return;
+    }
 
     const bool defViewChanged = oldDefView != defView;
     const bool listViewChanged = oldListView != listView;
@@ -3746,6 +3807,7 @@ DWORD WINAPI RenderThread(LPVOID) {
     ULONGLONG lastDiscovery = 0;
     bool discoverDesktop = true;
     ULONGLONG nextRendererAttempt = 0;
+    ULONGLONG nextPrewarmAttempt = 0;
     bool blurPrewarmed = false;
     ULONGLONG rendererIdleSince = 0;
     constexpr ULONGLONG kRendererIdleReleaseMs = 5000;
@@ -3789,20 +3851,26 @@ DWORD WINAPI RenderThread(LPVOID) {
             }
         }
 
+        if (g_wallpaperCacheInvalidated.load()) {
+            blurPrewarmed = false;
+            nextPrewarmAttempt = 0;
+        }
+
         if (!rendererBusy && g_desktopBlurEnabled.load() &&
             g_desktopGridEnabled.load() && !blurPrewarmed &&
-            now >= nextRendererAttempt && g_desktopBlurAmount.load() >= 1) {
+            now >= nextPrewarmAttempt && g_desktopBlurAmount.load() >= 1) {
             POINT prewarmCursor = {};
             if (GetCursorPos(&prewarmCursor) &&
                 g_gridFrosted.Prewarm(prewarmCursor,
                     static_cast<float>(g_desktopBlurAmount.load()))) {
                 blurPrewarmed = true;
             } else {
-                nextRendererAttempt = now + 1000;
+                nextPrewarmAttempt = now + 1000;
             }
         }
         if (!g_desktopBlurEnabled.load()) {
             blurPrewarmed = false;
+            nextPrewarmAttempt = 0;
             g_gridFrosted.ClearCpuCache();
         }
 
