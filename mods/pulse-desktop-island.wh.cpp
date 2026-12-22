@@ -1178,6 +1178,8 @@ struct MediaSnapshot {
     bool playing = false;
     bool artPending = false;
     bool sourceSessionUnique = false;
+    bool previousEnabled = false;
+    bool nextEnabled = false;
     std::wstring title;
     std::wstring artist;
     std::wstring albumTitle;
@@ -5834,12 +5836,24 @@ struct ServiceLabelLatch {
     }
     std::wstring_view Display(double now)const{return verified||now<deadline?std::wstring_view(name):std::wstring_view{};}
 };
+struct MediaSiteKey {
+    std::wstring title,artist,album;
+    bool operator==(const MediaSiteKey&)const=default;
+    bool Usable()const{return !title.empty();}
+};
+// WinRT can replace the wrapper even when the underlying media has not changed.
+// A short handoff is allowed only for a unique source and the exact confirmed metadata.
+static bool CanReuseMediaSite(const MediaSiteKey& confirmed,const MediaSiteKey& incoming,
+                              bool unique,bool hasLabel,double confirmedAt,double now) {
+    return unique&&hasLabel&&confirmed.Usable()&&confirmed==incoming&&now-confirmedAt<=30.0&&now>=confirmedAt;
+}
 struct ConfirmedDockSite {
     PulseMediaSession session{nullptr};
     uint64_t revision=0;
     ServiceLabelLatch label;
     double retryAt=0.0;
-    std::wstring track;
+    MediaSiteKey key;
+    double confirmedAt=0.0;
 };
 static void ApplyConfirmedDockName(MediaSourceInfo& info,std::wstring_view site) {
     if(site.empty())return;
@@ -5851,7 +5865,7 @@ static bool DockRowsChanged(const std::vector<MediaSourceInfo>& a,const std::vec
     if(a.size()!=b.size())return true;
     for(size_t i=0;i<a.size();++i)
         if(a[i].aumid!=b[i].aumid||a[i].name!=b[i].name||a[i].playing!=b[i].playing||
-           a[i].icon->generation!=b[i].icon->generation)return true;
+           (a[i].icon?a[i].icon->generation:0)!=(b[i].icon?b[i].icon->generation:0))return true;
     return false;
 }
 
@@ -6024,7 +6038,6 @@ DWORD WINAPI MediaThreadProc(void*) {
     ServiceLabelLatch activeSiteLabel;
     uint64_t siteRevision=0;
     std::unordered_map<std::wstring,ConfirmedDockSite> confirmedDockSites;
-    double lastDockProbeAt=-5.0;
     bool lastSitePlaying=false;
     double nextSiteProbe=0.0;
     ULONGLONG pendingSeekBaselineTickCount = 0;
@@ -6054,8 +6067,12 @@ DWORD WINAPI MediaThreadProc(void*) {
             if (manager) {
                 const auto sessions = manager.GetSessions();
                 notifications.Sync(manager, sessions);
+                const double cacheNow=NowSeconds();
                 std::erase_if(confirmedDockSites,[&](const auto& entry){
-                    return std::find(sessions.begin(),sessions.end(),entry.second.session)==sessions.end();
+                    const bool sameApp=std::any_of(sessions.begin(),sessions.end(),[&](const auto& live){
+                        return std::wstring_view(live.SourceAppUserModelId().c_str())==entry.first;
+                    });
+                    return !sameApp&&(entry.second.label.name.empty()||cacheNow-entry.second.confirmedAt>30.0);
                 });
                 gotSources = CollectMediaSources(manager, sessions, sourceTracker, &newSources);
                 const std::wstring chosenAumid = gotSources
@@ -6070,6 +6087,10 @@ DWORD WINAPI MediaThreadProc(void*) {
 
                     const auto status = playback ? playback.PlaybackStatus() : PlaybackStatus::Closed;
                     next.playing = status == PlaybackStatus::Playing;
+                    if(playback){
+                        const auto controls=playback.Controls();
+                        if(controls){next.previousEnabled=controls.IsPreviousEnabled();next.nextEnabled=controls.IsNextEnabled();}
+                    }
                     next.title = properties.Title().c_str();
                     next.artist = properties.Artist().c_str();
                     next.albumTitle = properties.AlbumTitle().c_str();
@@ -6152,6 +6173,7 @@ DWORD WINAPI MediaThreadProc(void*) {
                         }
                     }
 
+                    const MediaSiteKey nextSiteKey{next.title,next.artist,next.albumTitle};
                     bool activeSiteVerified=false;
                     next.sourceName = MediaSourceDisplayName(next.sourceAppUserModelId);
                     if(IsBrowserMediaSource(next.sourceAppUserModelId)){
@@ -6168,11 +6190,17 @@ DWORD WINAPI MediaThreadProc(void*) {
                         if(sessionChanged){
                             activeSiteLabel.Clear();
                             const auto cached=confirmedDockSites.find(next.sourceAppUserModelId);
-                            if(next.sourceSessionUnique&&cached!=confirmedDockSites.end()&&cached->second.session==session){
-                                activeSiteLabel=cached->second.label;
-                                if(cached->second.revision!=currentSiteRevision||cached->second.track!=next.title)
-                                    activeSiteLabel.Invalidate(now);
-                                seeded=activeSiteLabel.verified;
+                            if(next.sourceSessionUnique&&cached!=confirmedDockSites.end()){
+                                const auto& prior=cached->second;
+                                if(prior.session==session){
+                                    activeSiteLabel=prior.label;
+                                    if(prior.revision!=currentSiteRevision||prior.key!=nextSiteKey)
+                                        activeSiteLabel.Invalidate(now);
+                                    seeded=activeSiteLabel.verified;
+                                }else if(CanReuseMediaSite(prior.key,nextSiteKey,true,!prior.label.name.empty(),prior.confirmedAt,now)){
+                                    activeSiteLabel=prior.label;
+                                    activeSiteLabel.Invalidate(now); // Never treat a replacement as already verified.
+                                }
                             }
                         }else if(trackChanged||revisionChanged){
                             activeSiteLabel.Invalidate(now);
@@ -6288,14 +6316,13 @@ DWORD WINAPI MediaThreadProc(void*) {
                        next.sourceSessionUnique&&activeSiteVerified){
                         ServiceLabelLatch label;label.Confirm(verifiedSite);
                         confirmedDockSites[next.sourceAppUserModelId]={session,currentSiteRevision,
-                            std::move(label),NowSeconds()+20.0,next.title};
+                            std::move(label),NowSeconds()+20.0,nextSiteKey,NowSeconds()};
                     }else if(next.sourceSessionUnique&&IsBrowserMediaSource(next.sourceAppUserModelId)){
                         const auto cached=confirmedDockSites.find(next.sourceAppUserModelId);
                         // Synchronize hold/expiry for the previously verified exact session only.
                         if(cached!=confirmedDockSites.end()&&cached->second.session==session){
                             cached->second.label=activeSiteLabel;
                             cached->second.revision=currentSiteRevision;
-                            cached->second.track=next.title;
                             if(!activeSiteLabel.verified)cached->second.retryAt=0.;
                         }
                     }
@@ -6387,11 +6414,10 @@ DWORD WINAPI MediaThreadProc(void*) {
                             if(std::wstring_view(live.SourceAppUserModelId().c_str())!=info.aumid)continue;
                             peer=live;++count;
                         }
-                        if(count!=1||!peer)continue;
+                        if(count!=1||!peer){confirmedDockSites.erase(info.aumid);continue;}
                         const uint64_t rev=notifications.Revision(peer);
                         if(!rev)continue; // do not persist a label we cannot invalidate
                         const auto found=confirmedDockSites.find(info.aumid);
-                        bool urgent=false;
                         if(found!=confirmedDockSites.end()&&found->second.session==peer){
                             auto& cached=found->second;
                             if(cached.revision!=rev){
@@ -6399,11 +6425,12 @@ DWORD WINAPI MediaThreadProc(void*) {
                                 cached.retryAt=0.;
                             }
                             ApplyConfirmedDockName(info,cached.label.Display(dockNow));
-                            urgent=!cached.label.verified&&!cached.label.Display(dockNow).empty();
                             if(dockNow<cached.retryAt)continue;
                         }
-                        if(!dockVisible||deferredArtwork||dockNow-lastDockProbeAt<(urgent?.3:5.))continue;
-                        lastDockProbeAt=dockNow;
+                        // At most one inactive source per worker pass. Newly observed or changed
+                        // sessions must not wait behind an unrelated player's former five-second gate.
+                        const bool cold=found==confirmedDockSites.end()||found->second.session!=peer;
+                        if((!dockVisible&&!cold)||dockProbeSession)continue;
                         dockProbeSession=peer;
                         dockProbeAumid=info.aumid;
                         dockProbeRevision=rev;
@@ -6421,6 +6448,39 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
         }
 
+        // Resolve an eligible dock row before publishing the next snapshot, not after it.
+        if(dockProbeSession&&!dockProbeAumid.empty()&&notifications.Revision(dockProbeSession)==dockProbeRevision&&
+           WaitForSingleObject(g_stopEvent,0)==WAIT_TIMEOUT){
+            std::wstring site;MediaSiteKey probeKey;bool sampled=false;
+            try{
+                const auto props=dockProbeSession.TryGetMediaPropertiesAsync().get();
+                probeKey={props.Title().c_str(),props.Artist().c_str(),props.AlbumTitle().c_str()};
+                sampled=true;
+                const auto sub=ServiceFromAdvertisedMetadata(props.Subtitle().c_str());
+                const auto album=ServiceFromAdvertisedMetadata(probeKey.album);
+                if(!sub.empty())site=sub;
+                else if(!album.empty())site=album;
+                else site=ResolveBrowserMediaService(dockProbeAumid,probeKey.title,true);
+            }catch(...){}
+            if(sampled&&notifications.Revision(dockProbeSession)==dockProbeRevision){
+                auto& cached=confirmedDockSites[dockProbeAumid];
+                const double checkedAt=NowSeconds();
+                if(cached.session!=dockProbeSession){
+                    const bool reuse=CanReuseMediaSite(cached.key,probeKey,true,!cached.label.name.empty(),cached.confirmedAt,checkedAt);
+                    if(!reuse)cached={};
+                    else cached.label.Invalidate(checkedAt);
+                    cached.session=dockProbeSession;
+                }
+                if(cached.revision!=dockProbeRevision||cached.key!=probeKey)cached.label.Invalidate(checkedAt);
+                cached.revision=dockProbeRevision;
+                if(!site.empty()){
+                    cached.label.Confirm(site);cached.key=std::move(probeKey);cached.confirmedAt=checkedAt;
+                }
+                cached.retryAt=checkedAt+(!site.empty()?20.:(!cached.label.verified&&checkedAt<cached.label.deadline?.3:3.));
+                for(auto& row:newSources)if(row.aumid==dockProbeAumid)
+                    ApplyConfirmedDockName(row,cached.label.Display(checkedAt));
+            }
+        }
         bool trackJustChanged = false;
         bool mediaChanged = false;
         {
@@ -6454,6 +6514,7 @@ DWORD WINAPI MediaThreadProc(void*) {
                 next.sourceName != g_state.media.sourceName ||
                 next.title != g_state.media.title || next.artist != g_state.media.artist ||
                 next.playing != g_state.media.playing || next.available != g_state.media.available ||
+                next.previousEnabled!=g_state.media.previousEnabled||next.nextEnabled!=g_state.media.nextEnabled||
                 next.artGeneration != g_state.media.artGeneration;
             if(!next.available)awaitingTrackArtwork=false;
             g_state.media = std::move(next);
@@ -6471,39 +6532,6 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
         }
 
-        if(dockProbeSession&&!dockProbeAumid.empty()&&notifications.Revision(dockProbeSession)==dockProbeRevision&&
-           WaitForSingleObject(g_stopEvent,0)==WAIT_TIMEOUT){
-            std::wstring site,probeTrack;
-            try{
-                const auto props=dockProbeSession.TryGetMediaPropertiesAsync().get();
-                probeTrack=props.Title().c_str();
-                const auto sub=ServiceFromAdvertisedMetadata(props.Subtitle().c_str());
-                const auto album=ServiceFromAdvertisedMetadata(props.AlbumTitle().c_str());
-                if(!sub.empty())site=sub;
-                else if(!album.empty())site=album;
-                else site=ResolveBrowserMediaService(dockProbeAumid,props.Title().c_str(),true);
-            }catch(...){}
-            if(notifications.Revision(dockProbeSession)==dockProbeRevision){
-                auto& cached=confirmedDockSites[dockProbeAumid];
-                const double checkedAt=NowSeconds();
-                if(cached.session!=dockProbeSession){cached={};cached.session=dockProbeSession;}
-                if(cached.revision!=dockProbeRevision||(!cached.track.empty()&&cached.track!=probeTrack))
-                    cached.label.Invalidate(checkedAt);
-                cached.revision=dockProbeRevision;cached.track=probeTrack;
-                if(!site.empty())cached.label.Confirm(site);
-                cached.retryAt=checkedAt+(!site.empty()?20.:(!cached.label.verified&&checkedAt<cached.label.deadline?.3:12.));
-                if(!site.empty()){
-                    MediaSourceInfo resolved;ApplyConfirmedDockName(resolved,site);
-                    std::lock_guard lock(g_stateMutex);
-                    for(auto& row:g_state.mediaSources) {
-                        if(row.aumid!=dockProbeAumid)continue;
-                        row.name=resolved.name;row.badge=resolved.badge;
-                        if(resolved.icon)row.icon=resolved.icon;
-                        g_layoutDirty=true;
-                    }
-                }
-            }
-        }
         if(!CurrentSettings()->media){awaitingTrackArtwork=false;}
         const auto labelNow=NowSeconds();
         const bool dockRecentlyPainted=g_dockLastPaintTicks.load(std::memory_order_relaxed)&&GetTickCount64()-g_dockLastPaintTicks.load(std::memory_order_relaxed)<2500;
@@ -9014,87 +9042,49 @@ void SeekMediaToTicks(int64_t targetTicks) {
     }).detach();
 }
 
-// Resolves the SMTC session matching the island's current media source, falling
-// back to whatever Windows reports as the current session. Must be called on a
-// thread with an initialised apartment.
-winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession ResolveMediaSession() {
-    using Manager = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
-    auto manager = Manager::RequestAsync().get();
-    if (!manager) {
-        return nullptr;
-    }
-
-    std::wstring currentAumid;
+// A command must target the media the user actually clicked. Never send a global
+// media key to some other player when the selected session disappeared or refuses it.
+void SendMediaTransportCommand(int cmd) {
+    std::wstring source;
+    MediaSiteKey key;
     {
         std::lock_guard lock(g_stateMutex);
-        currentAumid = g_state.media.sourceAppUserModelId;
+        if(!g_state.media.available||
+           (cmd==0&&!g_state.media.previousEnabled)||(cmd==2&&!g_state.media.nextEnabled))return;
+        source=g_state.media.sourceAppUserModelId;
+        key={g_state.media.title,g_state.media.artist,g_state.media.albumTitle};
     }
-
-    if (!currentAumid.empty()) {
-        for (auto const& s : manager.GetSessions()) {
-            if (s.SourceAppUserModelId().c_str() == currentAumid) {
-                return s;
-            }
-        }
-    }
-    return manager.GetCurrentSession();
-}
-
-// Sends a transport command: 0 = previous, 1 = play/pause, 2 = next.
-//
-// SMTC is the only mechanism used when a session exists. The global media keys
-// are deliberately NOT used as a fallback for a session that merely *reports*
-// failure: the shell routes those keys to whatever it considers the current
-// session, which is not necessarily the session the island is showing (see
-// SelectActiveMediaSession), and a player that acts on the request while still
-// answering false would then be driven twice -- skipping two tracks, or toggling
-// play/pause straight back. The keys are only synthesized when SMTC could not
-// act at all, where there is nothing to double-drive and no better option.
-void SendMediaTransportCommand(int cmd) {
-    std::thread([cmd]() {
+    if(source.empty()||cmd<0||cmd>2)return;
+    std::thread([cmd,source=std::move(source),key=std::move(key)]() {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
-
-        bool sessionAttempted = false;
-        bool reportedSuccess = false;
         try {
-            auto session = ResolveMediaSession();
-            if (session) {
-                sessionAttempted = true;
-                if (cmd == 0) {
-                    reportedSuccess = session.TrySkipPreviousAsync().get();
-                } else if (cmd == 1) {
-                    reportedSuccess = session.TryTogglePlayPauseAsync().get();
-                } else if (cmd == 2) {
-                    reportedSuccess = session.TrySkipNextAsync().get();
-                }
+            using Manager=winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
+            auto manager=Manager::RequestAsync().get();if(!manager)return;
+            std::vector<PulseMediaSession> candidates;
+            for(const auto& live:manager.GetSessions())if(std::wstring_view(live.SourceAppUserModelId().c_str())==source)
+                candidates.push_back(live);
+            PulseMediaSession session{nullptr};
+            // A browser can expose several sessions under one app identifier.
+            // Match the exact track if source identity alone cannot disambiguate them.
+            if(candidates.size()==1)session=candidates.front();
+            else if(key.Usable())for(const auto& live:candidates){
+                const auto props=live.TryGetMediaPropertiesAsync().get();
+                if(MediaSiteKey{props.Title().c_str(),props.Artist().c_str(),props.AlbumTitle().c_str()}!=key)continue;
+                if(session)return;session=live;
             }
-        } catch (...) {
-            sessionAttempted = false;
-        }
-
-        if (sessionAttempted) {
-            if(reportedSuccess&&g_mediaRefreshEvent)SetEvent(g_mediaRefreshEvent);
-            if (!reportedSuccess) {
-                // Not escalated to a media key on purpose (see above). Logged so
-                // a player that genuinely refuses transport control is
-                // diagnosable from the mod log.
-                Wh_Log(L"Media transport command %d was refused by the session.", cmd);
-            }
-            return;
-        }
-
-        BYTE vk = 0;
-        if (cmd == 0) {
-            vk = VK_MEDIA_PREV_TRACK;
-        } else if (cmd == 1) {
-            vk = VK_MEDIA_PLAY_PAUSE;
-        } else if (cmd == 2) {
-            vk = VK_MEDIA_NEXT_TRACK;
-        }
-        if (vk != 0) {
-            keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY, 0);
-            keybd_event(vk, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
-        }
+            if(!session)return;
+            const auto playback=session.GetPlaybackInfo();
+            if(!playback)return;
+            const auto controls=playback.Controls();if(!controls)return;
+            if((cmd==0&&!controls.IsPreviousEnabled())||(cmd==2&&!controls.IsNextEnabled())||
+               (cmd==1&&!controls.IsPlayPauseToggleEnabled()))return;
+            bool success=false;
+            if(cmd==0)success=session.TrySkipPreviousAsync().get();
+            else if(cmd==1)success=session.TryTogglePlayPauseAsync().get();
+            else success=session.TrySkipNextAsync().get();
+            if(success&&g_mediaRefreshEvent)SetEvent(g_mediaRefreshEvent);
+            if(!success)Wh_Log(L"Media transport command %d was refused by the selected session.",cmd);
+        }catch(...){/* Selected session disappeared. Never command another player. */}
     }).detach();
 }
 
@@ -13068,7 +13058,7 @@ class Renderer {
                 // OverlayWndProc stays in lockstep with what is drawn here.
                 const float cy = rect.top + MediaLayout::kControlsY;
                 const float cx = (rect.left + rect.right) * 0.5f + MediaLayout::kTransportCenterBias;
-                DrawMediaControls(state.media.playing,
+                DrawMediaControls(state.media.playing,state.media.previousEnabled,state.media.nextEnabled,
                                   D2D1::Point2F(cx - MediaLayout::kControlSpacing, cy),
                                   D2D1::Point2F(cx, cy),
                                   D2D1::Point2F(cx + MediaLayout::kControlSpacing, cy),
@@ -13741,17 +13731,17 @@ class Renderer {
         accentBrush_->SetOpacity(1.0f);
     }
 
-    void DrawMediaControls(bool playing, D2D1_POINT_2F prev, D2D1_POINT_2F play, D2D1_POINT_2F next, double now) {
+    void DrawMediaControls(bool playing,bool previousEnabled,bool nextEnabled,D2D1_POINT_2F prev, D2D1_POINT_2F play, D2D1_POINT_2F next, double now) {
         UpdateMediaButtonAnimations(now, playing);
-        DrawMediaButton(prev, MediaLayout::kNavButtonRadius, 0, false);
+        DrawMediaButton(prev, MediaLayout::kNavButtonRadius, 0, false, previousEnabled);
         DrawMediaButton(play, MediaLayout::kPlayButtonRadius, playing ? 1 : 2, true);
-        DrawMediaButton(next, MediaLayout::kNavButtonRadius, 3, false);
+        DrawMediaButton(next, MediaLayout::kNavButtonRadius, 3, false, nextEnabled);
     }
 
-    void DrawMediaButton(D2D1_POINT_2F center, float radius, int kind, bool primary) {
+    void DrawMediaButton(D2D1_POINT_2F center, float radius, int kind, bool primary, bool enabled=true) {
         int buttonCmd = (kind == 0) ? 0 : ((kind == 1 || kind == 2) ? 1 : 2);
-        bool isHovered = (g_hoveredMediaButton.load() == buttonCmd);
-        const float press = (buttonCmd >= 0 && buttonCmd < 3) ? mediaBtnPress_[buttonCmd] : 0.0f;
+        bool isHovered = enabled&&(g_hoveredMediaButton.load() == buttonCmd);
+        const float press = (enabled&&buttonCmd >= 0 && buttonCmd < 3) ? mediaBtnPress_[buttonCmd] : 0.0f;
 
         const float r = radius * (1.0f - 0.13f * press);
 
@@ -13776,7 +13766,7 @@ class Renderer {
         }
 
         const float baseOpacity = primary ? (isHovered ? 1.0f : 0.88f) : (isHovered ? 0.92f : 0.62f);
-        const float iconOpacity = Clamp(baseOpacity + (1.0f - baseOpacity) * press, 0.0f, 1.0f);
+        const float iconOpacity = enabled?Clamp(baseOpacity + (1.0f - baseOpacity) * press, 0.0f, 1.0f):0.26f;
         accentBrush_->SetOpacity(iconOpacity);
 
         if (kind == 0 || kind == 3) {
@@ -16481,6 +16471,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
                     const int cmd = MediaTransportHitTest(cp);
                     if (cmd != -1) {
+                        {std::lock_guard lock(g_stateMutex);
+                         if((cmd==0&&!g_state.media.previousEnabled)||(cmd==2&&!g_state.media.nextEnabled))return 0;}
                         g_pressedMediaButton = cmd;
                         SetCapture(hwnd);
                         g_layoutDirty = true;
@@ -16764,6 +16756,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
                     const int cmd = MediaTransportHitTest(cp);
                     if (cmd != -1) {
+                        {std::lock_guard lock(g_stateMutex);
+                         if((cmd==0&&!g_state.media.previousEnabled)||(cmd==2&&!g_state.media.nextEnabled))return 0;}
                         if (cmd == 0) g_skipTriggerPrev.fetch_add(1);
                         else if (cmd == 2) g_skipTriggerNext.fetch_add(1);
                         g_layoutDirty = true;
