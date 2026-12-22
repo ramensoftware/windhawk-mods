@@ -1,3 +1,8 @@
+## 1.5.0 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d285f8068619605a5701883ee4a034a58c170758/mods/bluetooth-auto-toggle.wh.cpp))
+
+* Fixed repeated Bluetooth off-on cycles when a device briefly disconnects and reconnects shortly after a cycle.
+* Added a note in the README documenting global Windows Bluetooth radio state persistence and interrupted-cycle recovery.
+
 ## 1.4.0 ([Nov 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1d512f6e35e6a0d48b334dd1dfee5856f149d9f3/mods/bluetooth-auto-toggle.wh.cpp))
 
 1, Mod Metadata & Settings

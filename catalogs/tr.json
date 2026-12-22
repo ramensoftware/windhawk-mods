@@ -1782,7 +1782,7 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": -0.36051090343325043,
-        "updated": 1794855915000,
+        "updated": 1797940834000,
         "users": 135
       },
       "metadata": {
@@ -1794,7 +1794,7 @@
           "windhawk.exe"
         ],
         "name": "Bluetooth Auto Toggle",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "bluetooth-device-actions": {
@@ -12965,7 +12965,7 @@
         "ratingUsers": 1832,
         "reviews": 1,
         "trendingSorting": 1.788505565367832,
-        "updated": 1796666708000,
+        "updated": 1797940828000,
         "users": 115607
       },
       "metadata": {
@@ -12979,7 +12979,7 @@
         ],
         "license": "MIT",
         "name": "MacOS Minimize Animation",
-        "version": "3.3.0"
+        "version": "3.3.1"
       }
     },
     "macos-style-dock": {
@@ -13764,22 +13764,22 @@
         "ratingUsers": 169,
         "reviews": 0,
         "trendingSorting": 15.581244680451292,
-        "updated": 1793750584000,
+        "updated": 1797940822000,
         "users": 7948
       },
       "metadata": {
         "author": "DahaSakinOlamazdim",
         "compilerOptions": "-luser32 -lshell32",
-        "description": "Windows fare imleçlerini modun kendi çizdiği hazır temalarla (neon, klasik, gün batımı, okyanus, altın, gökkuşağı ve daha fazlası) değiştirir; animasyonlu meşgul imleçleri ve birkaç farklı işaretçi şekli (ok, üçgen, elmas, nokta ve daha fazlası) de dahildir",
+        "description": "Windows fare imleçlerini modun kendi çizdiği hazır temalarla (neon, klasik, gün batımı, okyanus, altın, gökkuşağı ve daha fazlası) değiştirir; statik meşgul imleçleri ve birkaç farklı işaretçi şekli (ok, üçgen, elmas, nokta ve daha fazlası) de dahildir",
         "github": "https://github.com/DahaSakinOlamazdim",
         "include": [
           "windhawk.exe"
         ],
         "name": "Fare İmleci Temaları",
-        "version": "1.0"
+        "version": "1.1"
       },
       "metadataEnglish": {
-        "description": "Replaces the Windows mouse cursors with built-in themes (neon, classic, sunset, ocean, gold, rainbow and more) that are drawn by the mod itself, including animated busy cursors and several pointer shapes (arrow, triangle, diamond, dot and more)",
+        "description": "Replaces Windows mouse cursors with built-in themes (neon, classic, sunset, ocean, gold, rainbow and more), including static busy cursors and several pointer shapes (arrow, triangle, diamond, dot and more)",
         "name": "Mouse Cursor Themes"
       }
     },
@@ -18905,7 +18905,7 @@
         "ratingUsers": 61,
         "reviews": 0,
         "trendingSorting": 3.022021056258379,
-        "updated": 1797253212000,
+        "updated": 1797940817000,
         "users": 1385
       },
       "metadata": {
@@ -18918,7 +18918,7 @@
           "explorer.exe"
         ],
         "name": "WindowSwitcher++",
-        "version": "3.1"
+        "version": "3.2"
       }
     },
     "siri-plus-launchpad": {

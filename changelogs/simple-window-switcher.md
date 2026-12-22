@@ -1,3 +1,12 @@
+## 3.2 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/66a9ada8c02c9190ef6c6e832b38b91b87d4e4ff/mods/simple-window-switcher.wh.cpp))
+
+- Added optional WASD navigation with support for both sticky and non-sticky modes.
+- Added configurable WASD mapping using physical key positions (default) or active keyboard layout letters.
+- Prevented conflicts between WASD navigation and the Q close shortcut on alternative keyboard layouts.
+- Fixed AltGr+W unintentionally closing the selected window.
+- Fixed quick Alt+Tab releases occasionally being missed while the switcher was still hidden.
+- Fixed Alt+Tab and Alt+Backtick activating the previous application's menu bar when Alt is released.
+
 ## 3.1 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b95efad7aab1484956e6cf4c88b16f1075642c70/mods/simple-window-switcher.wh.cpp))
 
 - Added 64 px and 80 px badge icon sizes. Credits to [agsoto](https://github.com/agsoto).

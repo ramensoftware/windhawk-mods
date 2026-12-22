@@ -1,3 +1,7 @@
+## 3.3.1 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/54d3cc1ca4779d322fc903bfbbcc483a6f01344f/mods/macos-minimize-animation.wh.cpp))
+
+* Added a note for Argus (task manager) to the README: turn off its "Window transitions" setting to avoid a short pause before the genie.
+
 ## 3.3.0 ([Dec 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/867f1c70a7771aa18f745fa0bf29f85b08839469/mods/macos-minimize-animation.wh.cpp))
 
 * Added WinMac Dock support: the genie targets the window's Dock icon and bends sideways for left/right docks in the Modern style (contributed by Asteski).

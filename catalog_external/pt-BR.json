@@ -1735,6 +1735,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5585366c305e579c4c2aa8d2ec700b3893afcae1/mods/fluid-zoom.wh.cpp"
       }
     },
+    "folder-unfolder": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797941512227,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797941512227,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Reda Lazri",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -luuid",
+        "description": "Two commands for the Windows 11 right-click menu in File Explorer: put the selection in a new folder, or unpack a folder into its parent. Names and shortcuts are yours to change.",
+        "github": "https://github.com/0rAX0",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Folder / Unfolder",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8947",
+      "source": {
+        "sha256": "d073a083d531d9b3d284b023ac9fe95f2793efac8f6deb917627082a8a7ebeba",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e0837a7c325786c8c85da6eb1535ddf24ce00ac3/mods/folder-unfolder.wh.cpp"
+      }
+    },
     "free-resize": {
       "details": {
         "defaultSorting": 0,
@@ -2084,6 +2116,38 @@
       "source": {
         "sha256": "5a0dc76183490a12b777870d8066d3fef9a74d65133389f8c5a3b4d0250fcc59",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d01239101bef496561923829960ff23d0064951f/mods/logonui-user-list-tab.wh.cpp"
+      }
+    },
+    "lumen-dock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797941512227,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797941512227,
+        "users": 0
+      },
+      "metadata": {
+        "author": "strikerRx",
+        "compilerOptions": "-ld2d1 -ldwrite -ldwmapi -lshell32 -lole32 -loleaut32 -lgdi32 -luser32 -lwindowscodecs -luuid -lruntimeobject -ladvapi32 -lwbemuuid -lwlanapi -ldxva2 -lpowrprof -lwinhttp",
+        "description": "Troca a barra de tarefas do Windows por uma dock flutuante e leve, com as tuas apps, a música, os controlos rápidos e as mensagens num só sítio.",
+        "github": "https://github.com/JohnnyCSilva",
+        "include": [
+          "explorer.exe",
+          "windhawk.exe"
+        ],
+        "name": "Lumen Dock",
+        "version": "0.0.1"
+      },
+      "metadataEnglish": {
+        "description": "Swap the Windows taskbar for a light, floating dock with your apps, music, quick controls and messages in one place."
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9016",
+      "source": {
+        "sha256": "acc6bd5041ba8c90e93d5cae339f7b3d9ee2c618a81d2d8ddf742c19c2b7ff3e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/92de770594f20be9e88e1d60206952a068054614/mods/lumen-dock.wh.cpp"
       }
     },
     "mac-volume-brightness-pill": {
@@ -3339,6 +3403,38 @@
       "source": {
         "sha256": "3894d6569274948e7a82f4b0b7ccdf70a20cffee59ed40fe84430a798ee8d551",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/10467409bdc9c514819149ce7e797d5db31ce907/mods/taskbar-app-volume-mixer.wh.cpp"
+      }
+    },
+    "taskbar-bring-here": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797941512227,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797941512227,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "limpompo",
+        "description": "Move an open window to the clicked taskbar's monitor with a double-click or a modified click",
+        "github": "https://github.com/limpompo",
+        "homepage": "https://github.com/limpompo/windhawk-mods-limpompo/tree/main/mods/taskbar-bring-here",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Bring Here",
+        "version": "1.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9042",
+      "source": {
+        "sha256": "d84401df0bce0f59a692d9bb969bb343189dd659f84b067d0286737090af0da6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/798ac311ede50e3d029fd264333aad9aa1454ba8/mods/taskbar-bring-here.wh.cpp"
       }
     },
     "taskbar-edge-color-match": {
