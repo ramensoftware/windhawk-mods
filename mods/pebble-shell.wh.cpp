@@ -1263,6 +1263,49 @@ inline size_t Wh_GetStringValue(PCWSTR key,PWSTR buf,size_t n){
     wcscpy_s(buf,n,i->second.c_str());return i->second.size();
 }
 inline BOOL Wh_SetStringValue(PCWSTR key,PCWSTR value){testStore[key]=value;return TRUE;}
+// The name is joined so that the symbol cache tool does not take this stand-in for a table.
+#define TEST_JOIN(a, b) a##b
+namespace WindhawkUtils {
+struct TEST_JOIN(SYMBOL_, HOOK) {
+    template <typename T>
+    TEST_JOIN(SYMBOL_, HOOK)(std::initializer_list<std::wstring_view>, T**, std::type_identity_t<T*>, bool) {}
+};
+inline bool HookSymbols(HMODULE, const TEST_JOIN(SYMBOL_, HOOK)*, size_t) { return false; }
+}
+#else
+#include <windhawk_utils.h>
+#endif
+
+#ifdef _WIN64
+// The symbols Explorer's parts are hooked by. They stand here, outside of the conditions of the test builds, so that
+// Windhawk's symbol cache tool can read them.
+using TreeMenu_t = bool(WINAPI*)(void*, void*);
+bool HookTreeMenuSymbol(HMODULE module, TreeMenu_t* original, TreeMenu_t hook) {
+    // explorerframe.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(private: bool __cdecl CNscTree::ShouldShowMiniMenu(struct _TREEITEM *))"},
+            original,
+            hook,
+            true,
+        },
+    };
+    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+}
+using DesiredSize_t = HRESULT(WINAPI*)(void*, SIZE*);
+bool HookHeaderSizeSymbol(HMODULE module, DesiredSize_t* original, DesiredSize_t hook) {
+    // Windows.UI.FileExplorer.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(public: virtual long __cdecl XamlIslandViewAdapter::get_DesiredSizeInPhysicalPixels(struct tagSIZE *))",
+             LR"(public: virtual long __stdcall XamlIslandViewAdapter::get_DesiredSizeInPhysicalPixels(struct tagSIZE *))"},
+            original,
+            hook,
+            true,
+        },
+    };
+    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
+}
 #endif
 
 #if PEBBLE_SHELL
@@ -20570,7 +20613,6 @@ HRESULT WINAPI ServiceQuery(IUnknown* u,REFGUID service,REFIID id,void** out){
     if(IsEqualGUID(service,presenterService) && WantClassic()){if(out)*out=nullptr;return E_FAIL;}
     return queryService0(u,service,id,out);
 }
-using TreeMenu_t=bool(WINAPI*)(void*,void*);
 TreeMenu_t treeMenu0;
 bool WINAPI TreeMenu(void* self,void* item){return WantClassic()?false:treeMenu0(self,item);}
 void FlushMenus(){
@@ -20584,9 +20626,7 @@ void hookMenus(){
     if(HMODULE m=LoadLibraryExW(L"shcore.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32))
         if(auto fn=(QueryService_t)GetProcAddress(m,"IUnknown_QueryService"))PF_HOOK(fn,ServiceQuery,&queryService0);
     if(HMODULE m=LoadLibraryExW(L"explorerframe.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32)){
-        // explorerframe.dll
-        WindhawkUtils::SYMBOL_HOOK hooks[]={{{LR"(private: bool __cdecl CNscTree::ShouldShowMiniMenu(struct _TREEITEM *))"},&treeMenu0,TreeMenu,true}};
-        WindhawkUtils::HookSymbols(m,hooks,ARRAYSIZE(hooks));
+        HookTreeMenuSymbol(m,&treeMenu0,TreeMenu);
     }
 }
 
@@ -21936,7 +21976,6 @@ HWND WINAPI create(DWORD ex,LPCWSTR cls,LPCWSTR title,DWORD style,int x,int y,in
 
 // The header island is sized for tabs, navigation and command rows (136 at 100%). Without the
 // command row it asks for the two remaining rows only, so no empty band is left above the files.
-using DesiredSize_t=HRESULT(WINAPI*)(void*,SIZE*);
 DesiredSize_t desired0;
 HRESULT WINAPI Desired(void* self,SIZE* size){
     HRESULT hr=desired0(self,size);
@@ -21947,12 +21986,7 @@ HRESULT WINAPI Desired(void* self,SIZE* size){
 void hookHeaderSize(){
     HMODULE m=LoadLibraryExW(L"Windows.UI.FileExplorer.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     if(!m)return;
-    // Windows.UI.FileExplorer.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[]={{
-        {LR"(public: virtual long __cdecl XamlIslandViewAdapter::get_DesiredSizeInPhysicalPixels(struct tagSIZE *))",
-         LR"(public: virtual long __stdcall XamlIslandViewAdapter::get_DesiredSizeInPhysicalPixels(struct tagSIZE *))"},
-        &desired0,Desired,true}};
-    headerSized=WindhawkUtils::HookSymbols(m,hooks,ARRAYSIZE(hooks));
+    headerSized=HookHeaderSizeSymbol(m,&desired0,Desired);
     PF_LOG(L"Explorer header size hook %d",int(headerSized));
 }
 
