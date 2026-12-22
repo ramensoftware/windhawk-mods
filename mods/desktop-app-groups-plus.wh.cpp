@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.9
+// @version         1.0.10
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -45,7 +45,7 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 - **Tile shadow and hover highlight** in the Windows accent colour.
 - **Keyboard navigation:** from the desktop, Tab selects the first tile (Shift+Tab the last), the arrow keys move between tiles, Home/End jump to the first/last tile, letters select a tile by name, Enter opens the group, F2 renames it, Shift+F10 (or the Menu key) opens the tile menu and Esc returns to the desktop icons. In the popup, arrows/Home/End move through the apps, Enter launches the selected app and typing jumps to an app by name.
 - **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Add files to group..., Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Create backup, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
-- **Groups in File Explorer:** while the mod runs, every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there). The entries are served by the mod only inside Explorer — nothing is written to the registry — and disappear when the mod is disabled or removed. With "Show all folders" enabled in Explorer, the redundant second Desktop entry (the plain Desktop folder, which never lists namespace items) is hidden so the Desktop with the groups is the only one.
+- **Groups in File Explorer:** while the mod runs, every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there). While the mod runs, the entries are registered for the current user so File Explorer, other apps and their Open/Save file dialogs all see them; they are added, renamed and removed automatically as groups change and are cleaned up when the mod is disabled or removed. With "Show all folders" enabled in Explorer, the redundant second Desktop entry (the plain Desktop folder, which never lists namespace items) is hidden so the Desktop with the groups is the only one.
 - **Search across all groups:** press Ctrl+F on the desktop, choose "Search all groups..." in the tile menu, or use the optional global hotkey (Ctrl+Alt+Space by default, configurable in Windhawk settings). Search accepts several words in any order, finds groups by name, shows recently launched apps when the box is empty, and Ctrl+Enter or the right-click menu opens the file's location.
 - **Per-monitor layout memory:** tile positions are remembered for up to 8 monitor arrangements (resolution, scaling, connected monitors) and restored when the layout comes back.
 - **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place; hold Ctrl while dropping files onto a group to copy them instead of moving them.
@@ -68,7 +68,7 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 
 ## How groups are stored
 
-Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` and are drawn on the desktop as tiles. While the mod is running, each group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane (hidden from the desktop icon grid so only the tile is shown there); this is served by the mod inside Explorer and nothing is written to the registry, so the entries disappear when the mod is disabled or removed. The folders contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their icon. **If you disable the mod or uninstall it, the tiles disappear and the grouped shortcuts stay in that folder** - copy or move them back to the desktop from `%LOCALAPPDATA%\DesktopAppGroups\Groups` if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
+Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` and are drawn on the desktop as tiles. While the mod is running, each group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane (hidden from the desktop icon grid so only the tile is shown there); the entries are registered for the current user and removed when the mod is disabled or uninstalled, so File Explorer, other apps and their Open/Save file dialogs all see them. The folders contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their icon. **If you disable the mod or uninstall it, the tiles disappear and the grouped shortcuts stay in that folder** - copy or move them back to the desktop from `%LOCALAPPDATA%\DesktopAppGroups\Groups` if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
 
 ## Uninstalling
 
@@ -5965,34 +5965,45 @@ std::vector<std::wstring> FindAllGroups(const std::wstring& desktopPath) {
 // --- File Explorer integration -----------------------------------------------
 //
 // Groups are also listed in File Explorer's Desktop folder and pinned in its
-// navigation pane while the mod runs - without writing anything to the real
-// registry. Inside explorer.exe the mod keeps a private application hive (a
-// file in Windhawk's own storage for this mod) with one shell "instance
-// object" folder per group, and hooks the registry read APIs so that only
-// this explorer.exe process sees those entries: the CLSID keys come from the
-// private hive, and the mod's GUIDs are added to the Desktop\NameSpace and
-// HideDesktopIcons\NewStartPanel keys when Explorer reads them. Each CLSID key
-// also carries System.HideOnDesktop=1, which Windows 11 26H2 checks when it
-// builds the desktop icon list. Nothing is written to HKCU/HKLM; everything
-// disappears when the mod is unloaded.
+// navigation pane while the mod runs. The entries are registered in the
+// current user's registry so every program sees them, including File Explorer
+// and the standard Open/Save file dialogs of other apps. To keep the real
+// registry clean:
+//   - Each group is a per-user shell instance object (CLSID) whose
+//     TargetFolderPath points at the group folder. Its GUID is derived from the
+//     lower-cased group name and carries the fixed {70310000-...} prefix.
+//   - It is added to HKCU\...\Explorer\Desktop\NameSpace and pinned to the
+//     navigation pane (System.IsPinnedToNameSpaceTree = 1).
+//     System.HideOnDesktop = 1 and a value in HKCU\...\HideDesktopIcons\
+//     NewStartPanel keep it off the desktop icon grid (only the mod's tile is
+//     shown there).
+//   - The GUIDs are tracked under HKCU\Software\DesktopAppGroupsPlus\
+//     ExplorerNamespace. When a group is renamed or deleted, its old entry is
+//     removed; when the mod is disabled or unloaded, all its entries are
+//     removed. The next start removes entries left by a previous crash, and the
+//     uninstaller removes them too.
+//
+// In explorer.exe a small registry enumeration hook hides the physical Desktop
+// folder child that Windows 11 26H2 adds to Desktop\NameSpace while "Show all
+// folders" is enabled (it would show as a second Desktop entry without groups).
 
 const WCHAR kFxGuidPrefix[] = L"{70310000-";
+const std::wstring kFxClsidPath = L"Software\\Classes\\CLSID";
 const std::wstring kFxNsPath =
-    L"hkcu\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
-const std::wstring kFxNsHklmPath =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace";
+const std::wstring kFxHidePath =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel";
+const std::wstring kFxTrackingPath =
+    L"Software\\DesktopAppGroupsPlus\\ExplorerNamespace";
+const std::wstring kFxNsHklmKernelPath =
     L"hklm\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
 // Windows 11 26H2 lists the physical Desktop folder as a namespace child of
-// the Desktop root. With "Show all folders" on, Explorer shows that child as a
-// second "Desktop" node, but it is a plain folder view and never lists
-// namespace entries such as the mod's groups. Hide it while "Show all folders"
+// the Desktop root (HKLM\...\Explorer\Desktop\NameSpace\{B4BFCC3A-...}). With
+// "Show all folders" on, Explorer shows that child as a second "Desktop" node,
+// but it is a plain folder view and never lists namespace entries such as the
+// mod's groups. Hide it in Explorer's navigation pane while "Show all folders"
 // is on so the Desktop root (which has the groups) is the only Desktop entry.
 const WCHAR kFxPhysicalDesktopGuid[] = L"{b4bfcc3a-db2c-424c-b029-7fe99a87c641}";
-const std::wstring kFxHidePath =
-    L"hkcu\\software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
-const std::wstring kFxHideHklmPath =
-    L"hklm\\software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
-const std::wstring kFxHideSubKey =
-    L"software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
 const WCHAR kFxShellInstanceClsid[] = L"{0E5AAE11-A475-4C5B-AB00-C66DE400274E}";
 
 std::wstring LowerW(std::wstring value) {
@@ -6012,18 +6023,9 @@ bool EndsWithW(const std::wstring& value, const WCHAR* suffix) {
     return value.size() >= length && value.compare(value.size() - length, length, suffix) == 0;
 }
 
-bool ContainsI(const WCHAR* text, const WCHAR* needle) {
-    if (!text || !needle || !*text || !*needle) {
-        return false;
-    }
-    std::wstring haystack = LowerW(text);
-    std::wstring find = LowerW(needle);
-    return haystack.find(find) != std::wstring::npos;
-}
-
 // A stable GUID for a group name (two FNV-1a passes with a murmur-style
-// finaliser). The fixed {70310000-...} prefix lets the registry hooks
-// recognise the mod's entries without keeping a list of every GUID at hand.
+// finaliser). The fixed {70310000-...} prefix lets the mod recognise its own
+// namespace entries without keeping a list of every GUID at hand.
 std::wstring NamespaceGuidForGroup(const std::wstring& name) {
     std::wstring key = L"DesktopAppGroupsPlus\\";
     key += name;
@@ -6049,6 +6051,30 @@ std::wstring NamespaceGuidForGroup(const std::wstring& name) {
                (unsigned)((a >> 48) & 0xFFFFULL),
                (unsigned long long)(b & 0xFFFFFFFFFFFFULL));
     return buffer;
+}
+
+bool IsModGuid(const WCHAR* name) {
+    if (!name || wcslen(name) != 38) {
+        return false;
+    }
+    if (_wcsnicmp(name, kFxGuidPrefix, 10) != 0) {
+        return false;
+    }
+    if (name[0] != L'{' || name[9] != L'-' || name[14] != L'-' || name[19] != L'-' ||
+        name[24] != L'-' || name[37] != L'}') {
+        return false;
+    }
+    for (int i = 10; i < 37; i++) {
+        if (i == 14 || i == 19 || i == 24) {
+            continue;
+        }
+        WCHAR c = name[i];
+        if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f') ||
+              (c >= L'A' && c <= L'F'))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // The icon File Explorer shows for a group's namespace entry: its generated
@@ -6085,182 +6111,274 @@ std::wstring Shell32Path() {
     return L"C:\\Windows\\System32\\shell32.dll";
 }
 
-// ---- Private hive and registry hooks ----------------------------------------
+// ---- Per-user namespace registration ----------------------------------------
+
+bool OpenRegKeyForWrite(HKEY root, const std::wstring& sub, HKEY* out) {
+    return RegCreateKeyExW(root, sub.c_str(), 0, nullptr, 0,
+                           KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, out,
+                           nullptr) == ERROR_SUCCESS;
+}
+
+// Writes a value only if it differs, so repeated tile syncs don't churn the
+// registry. Sets *changed when a value was actually written.
+bool SetRegValueInKey(HKEY key, const WCHAR* name, DWORD type, const void* data,
+                      DWORD size, bool* changed) {
+    DWORD currentType = 0;
+    DWORD currentSize = 0;
+    if (RegQueryValueExW(key, name, nullptr, &currentType, nullptr, &currentSize) ==
+            ERROR_SUCCESS &&
+        currentType == type && currentSize == size) {
+        std::vector<BYTE> current(size ? size : 1);
+        if (RegQueryValueExW(key, name, nullptr, nullptr, current.data(), &currentSize) ==
+                ERROR_SUCCESS &&
+            memcmp(current.data(), data, size) == 0) {
+            return true;
+        }
+    }
+    LSTATUS status = RegSetValueExW(key, name, 0, type, (const BYTE*)data, size);
+    if (status != ERROR_SUCCESS) {
+        return false;
+    }
+    if (changed) {
+        *changed = true;
+    }
+    return true;
+}
+
+bool SetRegStringInKey(HKEY key, const WCHAR* name, const std::wstring& value,
+                       bool* changed) {
+    return SetRegValueInKey(key, name, REG_SZ, value.c_str(),
+                            (DWORD)((value.size() + 1) * sizeof(WCHAR)), changed);
+}
+
+bool SetRegDwordInKey(HKEY key, const WCHAR* name, DWORD value, bool* changed) {
+    return SetRegValueInKey(key, name, REG_DWORD, &value, sizeof(value), changed);
+}
+
+// Writes one group's shell instance object, namespace entry, hide value and
+// tracking value. All strings are REG_SZ so a group name or path containing
+// %...% is never expanded as an environment variable.
+bool WriteNamespaceRegistration(const std::wstring& guid, const std::wstring& name,
+                                const std::wstring& folderPath, const std::wstring& icon,
+                                DWORD sortIndex, bool* changed) {
+    bool ok = true;
+    auto str = [&](HKEY key, const WCHAR* valueName, const std::wstring& value) {
+        if (!SetRegStringInKey(key, valueName, value, changed)) {
+            ok = false;
+        }
+    };
+    auto dword = [&](HKEY key, const WCHAR* valueName, DWORD value) {
+        if (!SetRegDwordInKey(key, valueName, value, changed)) {
+            ok = false;
+        }
+    };
+    auto open = [&](const std::wstring& sub) -> HKEY {
+        HKEY key = nullptr;
+        if (!OpenRegKeyForWrite(HKEY_CURRENT_USER, sub, &key)) {
+            ok = false;
+            return nullptr;
+        }
+        return key;
+    };
+
+    // The tracking value goes first, so even a partially written entry can be
+    // found and removed later.
+    HKEY key = open(kFxTrackingPath);
+    if (key) {
+        str(key, guid.c_str(), folderPath);
+        RegCloseKey(key);
+    }
+
+    std::wstring clsid = kFxClsidPath + L"\\" + guid;
+    key = open(clsid);
+    if (key) {
+        str(key, nullptr, name);
+        dword(key, L"System.IsPinnedToNameSpaceTree", 1);
+        // Windows 11 26H2 checks this per-item property before the hide list.
+        dword(key, L"System.HideOnDesktop", 1);
+        dword(key, L"SortOrderIndex", sortIndex);
+        RegCloseKey(key);
+    }
+    key = open(clsid + L"\\DefaultIcon");
+    if (key) {
+        str(key, nullptr, icon);
+        RegCloseKey(key);
+    }
+    key = open(clsid + L"\\InProcServer32");
+    if (key) {
+        str(key, nullptr, Shell32Path());
+        RegCloseKey(key);
+    }
+    key = open(clsid + L"\\Instance");
+    if (key) {
+        str(key, L"CLSID", kFxShellInstanceClsid);
+        RegCloseKey(key);
+    }
+    key = open(clsid + L"\\Instance\\InitPropertyBag");
+    if (key) {
+        dword(key, L"Attributes", 0x11);
+        str(key, L"TargetFolderPath", folderPath);
+        RegCloseKey(key);
+    }
+    key = open(clsid + L"\\ShellFolder");
+    if (key) {
+        dword(key, L"FolderValueFlags", 0x28);
+        dword(key, L"Attributes", 0xF080004D);
+        RegCloseKey(key);
+    }
+    key = open(kFxNsPath + L"\\" + guid);
+    if (key) {
+        str(key, nullptr, name);
+        RegCloseKey(key);
+    }
+    key = open(kFxHidePath);
+    if (key) {
+        dword(key, guid.c_str(), 1);
+        RegCloseKey(key);
+    }
+    return ok;
+}
+
+void RemoveNamespaceRegistration(const std::wstring& guid) {
+    RegDeleteTreeW(HKEY_CURRENT_USER, (kFxClsidPath + L"\\" + guid).c_str());
+    RegDeleteTreeW(HKEY_CURRENT_USER, (kFxNsPath + L"\\" + guid).c_str());
+    HKEY hide = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kFxHidePath.c_str(), 0, KEY_SET_VALUE, &hide) ==
+        ERROR_SUCCESS) {
+        RegDeleteValueW(hide, guid.c_str());
+        RegCloseKey(hide);
+    }
+    HKEY tracking = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kFxTrackingPath.c_str(), 0, KEY_SET_VALUE,
+                      &tracking) == ERROR_SUCCESS) {
+        RegDeleteValueW(tracking, guid.c_str());
+        RegCloseKey(tracking);
+    }
+}
+
+std::vector<std::wstring> ListValueNames(HKEY root, const std::wstring& sub) {
+    std::vector<std::wstring> names;
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, sub.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return names;
+    }
+    for (DWORD index = 0;; index++) {
+        WCHAR buffer[512];
+        DWORD length = ARRAYSIZE(buffer);
+        LSTATUS status = RegEnumValueW(key, index, buffer, &length, nullptr, nullptr,
+                                       nullptr, nullptr);
+        if (status == ERROR_NO_MORE_ITEMS) {
+            break;
+        }
+        if (status == ERROR_SUCCESS) {
+            names.emplace_back(buffer, length);
+        } else if (status != ERROR_MORE_DATA) {
+            break;
+        }
+    }
+    RegCloseKey(key);
+    return names;
+}
+
+std::vector<std::wstring> ListModGuidsInSubKeys(HKEY root, const std::wstring& sub) {
+    std::vector<std::wstring> guids;
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(root, sub.c_str(), 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return guids;
+    }
+    for (DWORD index = 0;; index++) {
+        WCHAR buffer[256];
+        DWORD length = ARRAYSIZE(buffer);
+        LSTATUS status =
+            RegEnumKeyExW(key, index, buffer, &length, nullptr, nullptr, nullptr, nullptr);
+        if (status == ERROR_NO_MORE_ITEMS) {
+            break;
+        }
+        if (status == ERROR_SUCCESS) {
+            if (IsModGuid(buffer)) {
+                guids.push_back(LowerW(buffer));
+            }
+        } else if (status != ERROR_MORE_DATA) {
+            break;
+        }
+    }
+    RegCloseKey(key);
+    return guids;
+}
+
+void PruneTrackingKey() {
+    RegDeleteKeyW(HKEY_CURRENT_USER, kFxTrackingPath.c_str());
+    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\DesktopAppGroupsPlus");
+}
+
+// Removes every mod-owned entry whose GUID is not in "keep". When scanAll is
+// true, also finds orphaned entries that aren't in the tracking key (left by an
+// earlier crash or by the development build of 1.0.7). Returns true if anything
+// was removed.
+bool CleanupNamespaceEntries(const std::set<std::wstring>& keep, bool scanAll) {
+    std::set<std::wstring> remove;
+    for (const std::wstring& value : ListValueNames(HKEY_CURRENT_USER, kFxTrackingPath)) {
+        if (!IsModGuid(value.c_str())) {
+            continue;
+        }
+        std::wstring lower = LowerW(value);
+        if (!keep.count(lower)) {
+            remove.insert(lower);
+        }
+    }
+    if (scanAll) {
+        for (const std::wstring& guid :
+             ListModGuidsInSubKeys(HKEY_CURRENT_USER, kFxNsPath)) {
+            if (!keep.count(guid)) {
+                remove.insert(guid);
+            }
+        }
+        for (const std::wstring& value :
+             ListValueNames(HKEY_CURRENT_USER, kFxHidePath)) {
+            if (!IsModGuid(value.c_str())) {
+                continue;
+            }
+            std::wstring lower = LowerW(value);
+            if (!keep.count(lower)) {
+                remove.insert(lower);
+            }
+        }
+        for (const std::wstring& guid :
+             ListModGuidsInSubKeys(HKEY_CURRENT_USER, kFxClsidPath)) {
+            if (!keep.count(guid)) {
+                remove.insert(guid);
+            }
+        }
+    }
+    for (const std::wstring& guid : remove) {
+        RemoveNamespaceRegistration(guid);
+    }
+    if (!remove.empty()) {
+        Wh_Log(L"File Explorer integration: removed %d old namespace entr%s",
+               (int)remove.size(), remove.size() == 1 ? L"y" : L"ies");
+    }
+    PruneTrackingKey();
+    return !remove.empty();
+}
+
+// ---- Registry read hook: hide the duplicate physical Desktop entry --------
 
 using NtQueryKey_t = LONG(NTAPI*)(HANDLE, int, PVOID, ULONG, PULONG);
 NtQueryKey_t g_fxNtQueryKey = nullptr;
 
-HKEY g_fxHive = nullptr;
-std::wstring g_fxHiveFile;
-std::wstring g_fxHiveNsKernel;
-std::wstring g_fxHiveHideKernel;
-bool g_fxRegChanged = false;
-
-SRWLOCK g_fxNodesLock = SRWLOCK_INIT;
-std::vector<std::wstring> g_fxNodes;  // active GUIDs (lowercase)
-
 SRWLOCK g_fxHandlesLock = SRWLOCK_INIT;
-std::set<HKEY> g_fxNsHandles;
-std::set<HKEY> g_fxHideHandles;
+struct FxTrackedKeyState {
+    bool showAllFolders = false;
+    bool hasHidden = false;
+    DWORD hiddenIndex = 0;
+};
+std::map<HKEY, FxTrackedKeyState> g_fxNsHandles;
 volatile LONG g_fxTrackedCount = 0;
+volatile bool g_fxFilterEnabled = false;
 
-// Normalised, lowercase key paths the hooks care about. Explorer reads
-// HideDesktopIcons from HKCU and falls back to HKLM when the HKCU key is
-// missing, so values are served for both.
-bool IsHidePath(const std::wstring& path) {
-    return path == kFxHidePath || path == kFxHideHklmPath;
-}
-
-// True for the HideDesktopIcons\NewStartPanel sub key passed to SHRegGet*.
-bool IsHideSubKey(const WCHAR* subKey) {
-    if (!subKey || !*subKey) {
-        return false;
-    }
-    std::wstring path = LowerW(subKey);
-    while (!path.empty() && path.back() == L'\\') {
-        path.pop_back();
-    }
-    return path == kFxHideSubKey;
-}
-
-// Writes a value in the private hive, only if it differs, so Explorer is only
-// notified when something actually changed.
-bool FxRegWrite(const std::wstring& key, const WCHAR* name, DWORD type, const void* data,
-                DWORD size) {
-    if (!g_fxHive) {
-        return false;
-    }
-    HKEY h = nullptr;
-    DWORD disposition = 0;
-    if (RegCreateKeyExW(g_fxHive, key.c_str(), 0, nullptr, 0, KEY_SET_VALUE | KEY_QUERY_VALUE,
-                        nullptr, &h, &disposition) != ERROR_SUCCESS) {
-        return false;
-    }
-    if (disposition == REG_OPENED_EXISTING_KEY) {
-        DWORD curType = 0;
-        DWORD curSize = 0;
-        if (RegQueryValueExW(h, name, nullptr, &curType, nullptr, &curSize) == ERROR_SUCCESS &&
-            curType == type && curSize == size) {
-            std::vector<BYTE> cur(size ? size : 1);
-            if (RegQueryValueExW(h, name, nullptr, nullptr, cur.data(), &curSize) ==
-                    ERROR_SUCCESS &&
-                memcmp(cur.data(), data, size) == 0) {
-                RegCloseKey(h);
-                return true;
-            }
-        }
-    }
-    LSTATUS result = RegSetValueExW(h, name, 0, type, (const BYTE*)data, size);
-    RegCloseKey(h);
-    if (result == ERROR_SUCCESS) {
-        g_fxRegChanged = true;
-    }
-    return result == ERROR_SUCCESS;
-}
-
-bool FxRegStr(const std::wstring& key, const WCHAR* name, const std::wstring& value) {
-    return FxRegWrite(key, name, REG_SZ, value.c_str(),
-                      (DWORD)((value.size() + 1) * sizeof(WCHAR)));
-}
-
-bool FxRegDword(const std::wstring& key, const WCHAR* name, DWORD value) {
-    return FxRegWrite(key, name, REG_DWORD, &value, sizeof(value));
-}
-
-// Writes one group's shell instance object into the private hive (the same
-// values the Microsoft "Integrate a Cloud Storage Provider" article lists for
-// a navigation-pane folder, except all strings are plain REG_SZ so group names
-// containing %...% are never expanded as environment variables).
-void FxRegisterNode(const std::wstring& guid, const std::wstring& name,
-                    const std::wstring& icon, const std::wstring& target, DWORD sortIndex) {
-    std::wstring base = L"Classes\\CLSID\\" + guid;
-    FxRegStr(base, nullptr, name);
-    FxRegDword(base, L"System.IsPinnedToNameSpaceTree", 1);
-    // Windows 11 26H2 asks the shell item for PKEY_HideOnDesktop (the
-    // "System.HideOnDesktop" value of its CLSID key) before the
-    // HideDesktopIcons check; without it the namespace entry is shown as a
-    // regular desktop icon.
-    FxRegDword(base, L"System.HideOnDesktop", 1);
-    FxRegDword(base, L"SortOrderIndex", sortIndex);
-    FxRegStr(base + L"\\DefaultIcon", nullptr, icon);
-    FxRegStr(base + L"\\InProcServer32", nullptr, Shell32Path());
-    FxRegStr(base + L"\\Instance", L"CLSID", kFxShellInstanceClsid);
-    FxRegDword(base + L"\\Instance\\InitPropertyBag", L"Attributes", 0x11);
-    FxRegStr(base + L"\\Instance\\InitPropertyBag", L"TargetFolderPath", target);
-    FxRegDword(base + L"\\ShellFolder", L"FolderValueFlags", 0x28);
-    FxRegDword(base + L"\\ShellFolder", L"Attributes", 0xF080004D);
-    FxRegStr(L"NameSpaceNodes\\" + guid, nullptr, name);
-}
-
-void FxEnsureStandIns() {
-    if (!g_fxHive) {
-        return;
-    }
-    // Empty keys in the hive used as read-only stand-ins when the real
-    // Desktop\NameSpace or HideDesktopIcons key doesn't exist (see hooks).
-    for (PCWSTR key : {L"NameSpace", L"HideDesktopIcons"}) {
-        HKEY h = nullptr;
-        if (RegCreateKeyExW(g_fxHive, key, 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, &h, nullptr) ==
-                ERROR_SUCCESS &&
-            h) {
-            RegCloseKey(h);
-        }
-    }
-}
-
-void FxReadStandInPaths() {
-    for (int i = 0; i < 2; i++) {
-        HKEY h = nullptr;
-        if (RegOpenKeyExW(g_fxHive, i ? L"HideDesktopIcons" : L"NameSpace", 0, KEY_READ, &h) !=
-            ERROR_SUCCESS) {
-            continue;
-        }
-        alignas(8) BYTE buffer[2048];
-        ULONG length = 0;
-        if (g_fxNtQueryKey && g_fxNtQueryKey(h, 3 /* KeyNameInformation */, buffer,
-                                             sizeof(buffer), &length) >= 0) {
-            ULONG nameLength = *(ULONG*)buffer;
-            if (nameLength <= sizeof(buffer) - sizeof(ULONG)) {
-                std::wstring kernel = LowerW(std::wstring((WCHAR*)(buffer + sizeof(ULONG)),
-                                                          nameLength / sizeof(WCHAR)));
-                (i ? g_fxHiveHideKernel : g_fxHiveNsKernel) = kernel;
-            }
-        }
-        RegCloseKey(h);
-    }
-}
-
-std::vector<std::wstring> CurrentNodes() {
-    AcquireSRWLockShared(&g_fxNodesLock);
-    std::vector<std::wstring> nodes = g_fxNodes;
-    ReleaseSRWLockShared(&g_fxNodesLock);
-    return nodes;
-}
-
-bool IsOurNodeName(const WCHAR* name) {
-    if (!name || wcslen(name) != 38) {
-        return false;
-    }
-    if (_wcsnicmp(name, kFxGuidPrefix, 10) != 0) {
-        return false;
-    }
-    if (name[0] != L'{' || name[9] != L'-' || name[14] != L'-' || name[19] != L'-' ||
-        name[24] != L'-' || name[37] != L'}') {
-        return false;
-    }
-    std::wstring lower = LowerW(name);
-    for (const std::wstring& node : CurrentNodes()) {
-        if (node == lower) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// Cheap test on a sub key or value name before doing any real work.
+// Cheap test on a sub key before doing any real work.
 bool MightBeOurs(const WCHAR* sub) {
-    return ContainsI(sub, L"70310000-") || ContainsI(sub, L"namespace") ||
-           ContainsI(sub, L"newstartpanel");
+    return sub && *sub && StrStrIW(sub, L"namespace") != nullptr;
 }
 
 std::wstring NormalizeKeyPath(std::wstring k) {
@@ -6272,12 +6390,6 @@ std::wstring NormalizeKeyPath(std::wstring k) {
         }
         return false;
     };
-    if (!g_fxHiveNsKernel.empty() && k == g_fxHiveNsKernel) {
-        return kFxNsPath;
-    }
-    if (!g_fxHiveHideKernel.empty() && k == g_fxHiveHideKernel) {
-        return kFxHidePath;
-    }
     if (cut(L"\\registry\\machine\\software\\classes", L"classes")) return k;
     if (cut(L"\\registry\\machine", L"hklm")) return k;
     if (k.compare(0, 15, L"\\registry\\user\\") == 0) {
@@ -6325,72 +6437,6 @@ std::wstring JoinKeyPath(const std::wstring& base, const WCHAR* sub) {
     return NormalizeKeyPath(s.empty() ? base : base + L"\\" + s);
 }
 
-// Path of the key in the hive that replaces "full", if it's one of ours.
-bool MapToHive(const std::wstring& full, std::wstring& out) {
-    if (full.compare(0, 8, L"classes\\") == 0) {
-        std::wstring r = full.substr(8);
-        std::wstring c1 = r.substr(0, r.find(L'\\'));
-        bool ours = false;
-        if (c1 == L"clsid" && r.size() > 6) {
-            std::wstring guid = r.substr(6, 38);
-            ours = IsOurNodeName(guid.c_str());
-        }
-        if (ours) {
-            out = L"Classes\\" + r;
-        }
-        return ours;
-    }
-    std::wstring ns = kFxNsPath + L"\\";
-    if (full.compare(0, ns.size(), ns) == 0) {
-        std::wstring guid = full.substr(ns.size(), 38);
-        if (IsOurNodeName(guid.c_str())) {
-            out = L"NameSpaceNodes\\" + guid;
-            return true;
-        }
-    }
-    return false;
-}
-
-void TrackHandle(HKEY h, bool namespaceKey) {
-    AcquireSRWLockExclusive(&g_fxHandlesLock);
-    (namespaceKey ? g_fxNsHandles : g_fxHideHandles).insert(h);
-    g_fxTrackedCount = (LONG)(g_fxNsHandles.size() + g_fxHideHandles.size());
-    ReleaseSRWLockExclusive(&g_fxHandlesLock);
-}
-
-// True if "h" is a NameSpace or HideDesktopIcons key opened through the hooks.
-bool IsTrackedKey(HKEY h, bool namespaceKey) {
-    if (!g_fxTrackedCount) {
-        return false;
-    }
-    AcquireSRWLockShared(&g_fxHandlesLock);
-    bool found = (namespaceKey ? g_fxNsHandles : g_fxHideHandles).count(h) > 0;
-    ReleaseSRWLockShared(&g_fxHandlesLock);
-    if (!found) {
-        return false;
-    }
-    std::wstring path = FxKeyPath(h);
-    return namespaceKey ? (path == kFxNsPath || path == kFxNsHklmPath) : IsHidePath(path);
-}
-
-LSTATUS ServeDword(LPDWORD type, LPBYTE data, LPDWORD cb) {
-    if (type) {
-        *type = REG_DWORD;
-    }
-    if (!cb) {
-        return data ? ERROR_INVALID_PARAMETER : ERROR_SUCCESS;
-    }
-    if (data) {
-        if (*cb < sizeof(DWORD)) {
-            *cb = sizeof(DWORD);
-            return ERROR_MORE_DATA;
-        }
-        *(DWORD*)data = 1;
-    }
-    *cb = sizeof(DWORD);
-    return ERROR_SUCCESS;
-}
-
 using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
 RegOpenKeyExW_t RegOpenKeyExW_Original;
 using RegCloseKey_t = decltype(&RegCloseKey);
@@ -6399,19 +6445,13 @@ using RegEnumKeyExW_t = decltype(&RegEnumKeyExW);
 RegEnumKeyExW_t RegEnumKeyExW_Original;
 using RegQueryInfoKeyW_t = decltype(&RegQueryInfoKeyW);
 RegQueryInfoKeyW_t RegQueryInfoKeyW_Original;
-using RegQueryValueExW_t = decltype(&RegQueryValueExW);
-RegQueryValueExW_t RegQueryValueExW_Original;
-using RegGetValueW_t = decltype(&RegGetValueW);
-RegGetValueW_t RegGetValueW_Original;
-using RegEnumValueW_t = decltype(&RegEnumValueW);
-RegEnumValueW_t RegEnumValueW_Original;
 using RegCreateKeyExW_t = decltype(&RegCreateKeyExW);
 RegCreateKeyExW_t RegCreateKeyExW_Original;
 
 // True while Explorer's "Show all folders" option is on
 // (HKCU\...\Explorer\Advanced\NavPaneShowAllFolders = 1).
 bool ShowAllFoldersEnabled() {
-    if (!RegOpenKeyExW_Original || !RegQueryValueExW_Original || !RegCloseKey_Original) {
+    if (!RegOpenKeyExW_Original || !RegCloseKey_Original) {
         return false;
     }
     HKEY key = nullptr;
@@ -6424,10 +6464,11 @@ bool ShowAllFoldersEnabled() {
     DWORD value = 0;
     DWORD size = sizeof(value);
     DWORD type = 0;
-    LSTATUS status = RegQueryValueExW_Original(key, L"NavPaneShowAllFolders", nullptr, &type,
-                                               (LPBYTE)&value, &size);
+    LSTATUS status = RegQueryValueExW(key, L"NavPaneShowAllFolders", nullptr, &type,
+                                      (LPBYTE)&value, &size);
     RegCloseKey_Original(key);
-    return status == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value) && value != 0;
+    return status == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value) &&
+           value != 0;
 }
 
 // Position of a sub key in the key's enumeration order, or false if absent.
@@ -6453,270 +6494,107 @@ bool FindSubKeyIndex(HKEY key, const WCHAR* name, DWORD* index) {
     }
 }
 
+// Work out once per opened key whether the physical Desktop entry is present
+// and should be skipped, so enumeration doesn't re-read the setting or
+// re-scan the key for every index.
+void TrackHandle(HKEY h) {
+    FxTrackedKeyState state;
+    state.showAllFolders = ShowAllFoldersEnabled();
+    if (state.showAllFolders) {
+        state.hasHidden = FindSubKeyIndex(h, kFxPhysicalDesktopGuid, &state.hiddenIndex);
+    }
+    AcquireSRWLockExclusive(&g_fxHandlesLock);
+    g_fxNsHandles[h] = state;
+    g_fxTrackedCount = (LONG)g_fxNsHandles.size();
+    ReleaseSRWLockExclusive(&g_fxHandlesLock);
+}
+
+// Info for an HKLM Desktop\NameSpace key opened through the hooks, or false.
+bool GetTrackedState(HKEY h, FxTrackedKeyState* state) {
+    if (!g_fxTrackedCount) {
+        return false;
+    }
+    bool found = false;
+    AcquireSRWLockShared(&g_fxHandlesLock);
+    auto it = g_fxNsHandles.find(h);
+    if (it != g_fxNsHandles.end()) {
+        *state = it->second;
+        found = true;
+    }
+    ReleaseSRWLockShared(&g_fxHandlesLock);
+    return found && FxKeyPath(h) == kFxNsHklmKernelPath;
+}
+
 LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD options, REGSAM sam,
                                   PHKEY result) {
-    HKEY hive = g_fxHive;
-    if (!hive || !sub || !*sub || !result || !MightBeOurs(sub)) {
-        return RegOpenKeyExW_Original(hKey, sub, options, sam, result);
-    }
-    std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
-    std::wstring hivePath;
-    if (!full.empty() && MapToHive(full, hivePath)) {
-        return RegOpenKeyExW_Original(hive, hivePath.c_str(), 0,
-                                      sam & ~(KEY_WOW64_32KEY | KEY_WOW64_64KEY), result);
-    }
     LSTATUS status = RegOpenKeyExW_Original(hKey, sub, options, sam, result);
-    bool servedKey = full == kFxNsPath;
-    bool namespaceKey = servedKey || full == kFxNsHklmPath;
-    bool hideKey = IsHidePath(full);
-    if (!namespaceKey && !hideKey) {
-        return status;
-    }
-    // The real HKCU key may not exist: hand out an empty read-only stand-in so the
-    // mod's entries can still be added to it.
-    const REGSAM kWriteAccess = KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_CREATE_LINK | WRITE_DAC |
-                                WRITE_OWNER | DELETE | GENERIC_WRITE | GENERIC_ALL |
-                                MAXIMUM_ALLOWED;
-    if (status == ERROR_FILE_NOT_FOUND && !(sam & kWriteAccess) && (servedKey || hideKey)) {
-        status = RegOpenKeyExW_Original(hive, servedKey ? L"NameSpace" : L"HideDesktopIcons", 0,
-                                        KEY_READ, result);
-    }
-    if (status == ERROR_SUCCESS) {
-        TrackHandle(*result, namespaceKey);
+    if (g_fxFilterEnabled && status == ERROR_SUCCESS && result && sub &&
+        MightBeOurs(sub)) {
+        std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
+        if (full == kFxNsHklmKernelPath) {
+            TrackHandle(*result);
+        }
     }
     return status;
 }
 
-// Same as RegOpenKeyExW_Hook, for code that opens keys with RegCreateKeyExW.
 LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD reserved, LPWSTR cls,
                                     DWORD options, REGSAM sam,
                                     const LPSECURITY_ATTRIBUTES security, PHKEY result,
                                     LPDWORD disposition) {
-    HKEY hive = g_fxHive;
-    if (!hive || !sub || !*sub || !result || !MightBeOurs(sub)) {
-        return RegCreateKeyExW_Original(hKey, sub, reserved, cls, options, sam, security, result,
-                                        disposition);
-    }
-    std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
-    std::wstring hivePath;
-    if (!full.empty() && MapToHive(full, hivePath)) {
-        return RegCreateKeyExW_Original(hive, hivePath.c_str(), 0, nullptr, 0,
-                                        sam & ~(KEY_WOW64_32KEY | KEY_WOW64_64KEY), nullptr,
-                                        result, disposition);
-    }
-    LSTATUS status = RegCreateKeyExW_Original(hKey, sub, reserved, cls, options, sam, security,
-                                              result, disposition);
-    bool namespaceKey = full == kFxNsPath || full == kFxNsHklmPath;
-    bool hideKey = IsHidePath(full);
-    if (status == ERROR_SUCCESS && (namespaceKey || hideKey)) {
-        TrackHandle(*result, namespaceKey);
+    LSTATUS status = RegCreateKeyExW_Original(hKey, sub, reserved, cls, options, sam,
+                                              security, result, disposition);
+    if (g_fxFilterEnabled && status == ERROR_SUCCESS && result && sub &&
+        MightBeOurs(sub)) {
+        std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
+        if (full == kFxNsHklmKernelPath) {
+            TrackHandle(*result);
+        }
     }
     return status;
 }
 
 LSTATUS WINAPI RegCloseKey_Hook(HKEY hKey) {
-    bool tracked = false;
-    if (g_fxTrackedCount) {
-        AcquireSRWLockShared(&g_fxHandlesLock);
-        tracked = g_fxNsHandles.count(hKey) || g_fxHideHandles.count(hKey);
-        ReleaseSRWLockShared(&g_fxHandlesLock);
-    }
-    if (tracked) {
+    if (g_fxFilterEnabled && g_fxTrackedCount) {
         AcquireSRWLockExclusive(&g_fxHandlesLock);
-        g_fxNsHandles.erase(hKey);
-        g_fxHideHandles.erase(hKey);
-        g_fxTrackedCount = (LONG)(g_fxNsHandles.size() + g_fxHideHandles.size());
+        if (g_fxNsHandles.erase(hKey)) {
+            g_fxTrackedCount = (LONG)g_fxNsHandles.size();
+        }
         ReleaseSRWLockExclusive(&g_fxHandlesLock);
     }
     return RegCloseKey_Original(hKey);
 }
 
-// Adds the mod's groups after the real NameSpace entries. On the real HKLM
-// NameSpace key it skips the physical Desktop folder item while "Show all
-// folders" is on, so Explorer doesn't list a second Desktop without the groups.
+// On the real HKLM NameSpace key, skips the physical Desktop folder item while
+// "Show all folders" is on, so Explorer doesn't list a second Desktop without
+// the groups.
 LSTATUS WINAPI RegEnumKeyExW_Hook(HKEY hKey, DWORD index, LPWSTR name, LPDWORD nameLen,
                                   LPDWORD reserved, LPWSTR cls, LPDWORD clsLen,
                                   PFILETIME lastWrite) {
-    if (g_fxHive && IsTrackedKey(hKey, true) && FxKeyPath(hKey) == kFxNsHklmPath) {
-        if (ShowAllFoldersEnabled()) {
-            DWORD hiddenIndex = 0;
-            if (FindSubKeyIndex(hKey, kFxPhysicalDesktopGuid, &hiddenIndex) &&
-                index >= hiddenIndex) {
-                index++;
-            }
-        }
-        return RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen, lastWrite);
+    FxTrackedKeyState state;
+    if (g_fxFilterEnabled && GetTrackedState(hKey, &state) && state.showAllFolders &&
+        state.hasHidden && index >= state.hiddenIndex) {
+        index++;
     }
-    LSTATUS status = RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen,
-                                             lastWrite);
-    if (status != ERROR_NO_MORE_ITEMS || !g_fxHive || !IsTrackedKey(hKey, true)) {
-        return status;
-    }
-    DWORD real = 0;
-    if (RegQueryInfoKeyW_Original(hKey, nullptr, nullptr, nullptr, &real, nullptr, nullptr,
-                                  nullptr, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS ||
-        index < real) {
-        return status;
-    }
-    std::vector<std::wstring> nodes = CurrentNodes();
-    if (index - real >= nodes.size()) {
-        return status;
-    }
-    const std::wstring& guid = nodes[index - real];
-    if (!nameLen) {
-        return ERROR_INVALID_PARAMETER;
-    }
-    if (!name || *nameLen <= guid.size()) {
-        *nameLen = (DWORD)guid.size() + 1;
-        return ERROR_MORE_DATA;
-    }
-    wcscpy_s(name, *nameLen, guid.c_str());
-    *nameLen = (DWORD)guid.size();
-    if (cls && clsLen && *clsLen) {
-        cls[0] = L'\0';
-    }
-    if (clsLen) {
-        *clsLen = 0;
-    }
-    if (lastWrite) {
-        GetSystemTimeAsFileTime(lastWrite);
-    }
-    return ERROR_SUCCESS;
+    return RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen,
+                                  lastWrite);
 }
 
 LSTATUS WINAPI RegQueryInfoKeyW_Hook(HKEY hKey, LPWSTR cls, LPDWORD clsLen, LPDWORD reserved,
                                      LPDWORD subKeys, LPDWORD maxSubKeyLen, LPDWORD maxClassLen,
                                      LPDWORD values, LPDWORD maxValueNameLen, LPDWORD maxValueLen,
                                      LPDWORD securityLen, PFILETIME lastWrite) {
-    LSTATUS status = RegQueryInfoKeyW_Original(hKey, cls, clsLen, reserved, subKeys, maxSubKeyLen,
-                                               maxClassLen, values, maxValueNameLen, maxValueLen,
-                                               securityLen, lastWrite);
-    if (status != ERROR_SUCCESS || !g_fxHive) {
-        return status;
-    }
-    if (subKeys && IsTrackedKey(hKey, true)) {
-        if (FxKeyPath(hKey) == kFxNsHklmPath) {
-            if (ShowAllFoldersEnabled()) {
-                DWORD hiddenIndex = 0;
-                if (FindSubKeyIndex(hKey, kFxPhysicalDesktopGuid, &hiddenIndex) && *subKeys > 0) {
-                    (*subKeys)--;
-                }
-            }
-            return status;
-        }
-        size_t extra = CurrentNodes().size();
-        *subKeys += (DWORD)extra;
-        if (extra && maxSubKeyLen && *maxSubKeyLen < 38) {
-            *maxSubKeyLen = 38;
-        }
-    } else if (values && IsTrackedKey(hKey, false)) {
-        *values += (DWORD)CurrentNodes().size();
-        if (maxValueNameLen && *maxValueNameLen < 38) {
-            *maxValueNameLen = 38;
-        }
-        if (maxValueLen && *maxValueLen < sizeof(DWORD)) {
-            *maxValueLen = sizeof(DWORD);
-        }
+    LSTATUS status = RegQueryInfoKeyW_Original(hKey, cls, clsLen, reserved, subKeys,
+                                               maxSubKeyLen, maxClassLen, values,
+                                               maxValueNameLen, maxValueLen, securityLen,
+                                               lastWrite);
+    FxTrackedKeyState state;
+    if (status == ERROR_SUCCESS && g_fxFilterEnabled && subKeys &&
+        GetTrackedState(hKey, &state) && state.showAllFolders && state.hasHidden &&
+        *subKeys > 0) {
+        (*subKeys)--;
     }
     return status;
-}
-
-// Hides the mod's groups from the desktop icon grid
-// (HideDesktopIcons\NewStartPanel value {GUID} = 1).
-LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey, LPCWSTR valueName, LPDWORD reserved, LPDWORD type,
-                                     LPBYTE data, LPDWORD cb) {
-    if (g_fxHive && IsOurNodeName(valueName) && IsHidePath(FxKeyPath(hKey))) {
-        return ServeDword(type, data, cb);
-    }
-    return RegQueryValueExW_Original(hKey, valueName, reserved, type, data, cb);
-}
-
-// Adds "{GUID}"=1 values after the real HideDesktopIcons values.
-LSTATUS WINAPI RegEnumValueW_Hook(HKEY hKey, DWORD index, LPWSTR name, LPDWORD nameLen,
-                                  LPDWORD reserved, LPDWORD type, LPBYTE data, LPDWORD cb) {
-    LSTATUS status =
-        RegEnumValueW_Original(hKey, index, name, nameLen, reserved, type, data, cb);
-    if (status != ERROR_NO_MORE_ITEMS || !g_fxHive || !IsTrackedKey(hKey, false)) {
-        return status;
-    }
-    DWORD real = 0;
-    if (RegQueryInfoKeyW_Original(hKey, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                  &real, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS ||
-        index < real) {
-        return status;
-    }
-    std::vector<std::wstring> nodes = CurrentNodes();
-    if (index - real >= nodes.size()) {
-        return status;
-    }
-    const std::wstring& guid = nodes[index - real];
-    if (!nameLen) {
-        return ERROR_INVALID_PARAMETER;
-    }
-    if (!name || *nameLen <= guid.size()) {
-        *nameLen = (DWORD)guid.size() + 1;
-        return ERROR_MORE_DATA;
-    }
-    wcscpy_s(name, *nameLen, guid.c_str());
-    *nameLen = (DWORD)guid.size();
-    return ServeDword(type, data, cb);
-}
-
-LSTATUS WINAPI RegGetValueW_Hook(HKEY hKey, LPCWSTR sub, LPCWSTR value, DWORD flags, LPDWORD type,
-                                 PVOID data, LPDWORD cb) {
-    HKEY hive = g_fxHive;
-    bool ourValue = IsOurNodeName(value);
-    if (hive && ((sub && *sub && MightBeOurs(sub)) || ourValue)) {
-        std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
-        std::wstring hivePath;
-        if (sub && *sub && !full.empty() && MapToHive(full, hivePath)) {
-            HKEY key = nullptr;
-            LSTATUS status = RegOpenKeyExW_Original(hive, hivePath.c_str(), 0, KEY_QUERY_VALUE,
-                                                    &key);
-            if (status != ERROR_SUCCESS) {
-                return status;
-            }
-            status = RegGetValueW_Original(key, nullptr, value, flags, type, data, cb);
-            RegCloseKey_Original(key);
-            return status;
-        }
-        if (ourValue && IsHidePath(full)) {
-            if (!(flags & RRF_RT_REG_DWORD)) {
-                return ERROR_UNSUPPORTED_TYPE;
-            }
-            return ServeDword(type, (LPBYTE)data, cb);
-        }
-    }
-    return RegGetValueW_Original(hKey, sub, value, flags, type, data, cb);
-}
-
-// Windows 11 26H2 checks HideDesktopIcons through the kernelbase
-// SHRegGetBoolUSValueW / SHRegGetUSValueW helpers. They open HKCU and fall
-// back to HKLM with NtOpenKey internally, bypassing the RegOpenKeyExW hook, so
-// our groups would otherwise be read from the real HKLM key (not found) and
-// shown on the desktop. Answer these calls for the mod's GUIDs directly.
-using SHRegGetBoolUSValueW_t = BOOL(WINAPI*)(LPCWSTR, LPCWSTR, BOOL, BOOL);
-SHRegGetBoolUSValueW_t SHRegGetBoolUSValueW_Original;
-using SHRegGetUSValueW_t =
-    LSTATUS(WINAPI*)(LPCWSTR, LPCWSTR, LPDWORD, PVOID, LPDWORD, BOOL, PVOID, DWORD);
-SHRegGetUSValueW_t SHRegGetUSValueW_Original;
-
-BOOL WINAPI SHRegGetBoolUSValueW_Hook(LPCWSTR subKey, LPCWSTR value, BOOL ignoreHkcu,
-                                      BOOL defaultValue) {
-    if (g_fxHive && IsOurNodeName(value) && IsHideSubKey(subKey)) {
-        return TRUE;
-    }
-    return SHRegGetBoolUSValueW_Original(subKey, value, ignoreHkcu, defaultValue);
-}
-
-LSTATUS WINAPI SHRegGetUSValueW_Hook(LPCWSTR subKey, LPCWSTR value, LPDWORD type, PVOID data,
-                                     LPDWORD cb, BOOL ignoreHkcu, PVOID defaultData,
-                                     DWORD defaultSize) {
-    if (g_fxHive && IsOurNodeName(value) && IsHideSubKey(subKey)) {
-        return ServeDword(type, (LPBYTE)data, cb);
-    }
-    return SHRegGetUSValueW_Original(subKey, value, type, data, cb, ignoreHkcu, defaultData,
-                                     defaultSize);
 }
 
 FARPROC KernelBaseFunction(const char* name) {
@@ -6741,140 +6619,8 @@ bool HookKernelBase(const char* name, T hook, T* original) {
     return true;
 }
 
-// ---- Hive lifecycle and group sync ------------------------------------------
+// ---- Sync, notifications and lifecycle ------------------------------------
 
-// Removes entries written by an earlier development build of 1.0.7 that kept
-// its namespace registrations in the real registry (the current code only
-// uses the private hive and never writes HKCU\Software\Classes).
-void CleanupLegacyNamespaceRegistryEntries() {
-    HKEY tracking = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\DesktopAppGroupsPlus\\ExplorerNamespace", 0,
-                      KEY_READ | KEY_WRITE, &tracking) != ERROR_SUCCESS) {
-        return;
-    }
-    std::vector<std::wstring> guids;
-    for (DWORD i = 0;; i++) {
-        WCHAR buffer[128];
-        DWORD length = ARRAYSIZE(buffer);
-        LONG result = RegEnumValueW(tracking, i, buffer, &length, nullptr, nullptr, nullptr, nullptr);
-        if (result == ERROR_NO_MORE_ITEMS) {
-            break;
-        }
-        if (result != ERROR_SUCCESS) {
-            break;
-        }
-        guids.emplace_back(buffer, length);
-    }
-    for (const std::wstring& guid : guids) {
-        RegDeleteTreeW(HKEY_CURRENT_USER,
-                       (L"Software\\Classes\\CLSID\\" + guid).c_str());
-        RegDeleteTreeW(
-            HKEY_CURRENT_USER,
-            (L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\" + guid)
-                .c_str());
-        HKEY hide = nullptr;
-        if (RegOpenKeyExW(
-                HKEY_CURRENT_USER,
-                L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
-                0, KEY_SET_VALUE, &hide) == ERROR_SUCCESS) {
-            RegDeleteValueW(hide, guid.c_str());
-            RegCloseKey(hide);
-        }
-    }
-    RegCloseKey(tracking);
-    RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\DesktopAppGroupsPlus\\ExplorerNamespace");
-    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\DesktopAppGroupsPlus");
-    if (!guids.empty()) {
-        Wh_Log(L"File Explorer integration: removed %d legacy registry entries", (int)guids.size());
-    }
-}
-
-bool FxOpenHive() {
-    WCHAR storage[MAX_PATH] = L"";
-    WCHAR user[256] = L"";
-    DWORD userLength = ARRAYSIZE(user);
-    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage)) || !GetUserNameW(user, &userLength)) {
-        return false;
-    }
-    SHCreateDirectoryExW(nullptr, storage, nullptr);
-    std::wstring file = std::wstring(storage) + L"\\" + user + L"-groups-" +
-                        std::to_wstring(GetCurrentProcessId()) + L".hiv";
-    DeleteFileW(file.c_str());
-    HKEY hive = nullptr;
-    LSTATUS status = RegLoadAppKeyW(file.c_str(), &hive, KEY_ALL_ACCESS, 0, 0);
-    if (status != ERROR_SUCCESS) {
-        Wh_Log(L"File Explorer integration: couldn't load the private hive (error %d)",
-               (int)status);
-        return false;
-    }
-    g_fxHive = hive;
-    g_fxHiveFile = file;
-    // Best-effort cleanup of hive files left by older explorer processes; a
-    // file another explorer process still has open can't be deleted and is
-    // skipped.
-    std::wstring pattern = std::wstring(storage) + L"\\" + user + L"-groups-*.hiv";
-    WIN32_FIND_DATAW found;
-    HANDLE search = FindFirstFileW(pattern.c_str(), &found);
-    if (search != INVALID_HANDLE_VALUE) {
-        std::wstring ownName = file.substr(file.find_last_of(L'\\') + 1);
-        do {
-            if (ownName != found.cFileName) {
-                DeleteFileW((std::wstring(storage) + L"\\" + found.cFileName).c_str());
-            }
-        } while (FindNextFileW(search, &found));
-        FindClose(search);
-    }
-    return true;
-}
-
-struct FxNodeInfo {
-    std::wstring guid;
-    std::wstring name;
-    std::wstring path;
-    std::wstring icon;
-};
-
-// Brings the private hive in line with the current groups: updates the list
-// the NameSpace / HideDesktopIcons hooks serve, and writes (or refreshes) one
-// shell instance object per group. Returns true when anything actually
-// changed so Explorer can be asked to refresh.
-bool FxBuildNodes(const std::wstring& groupsRoot, const std::vector<std::wstring>& groups) {
-    if (!g_fxHive) {
-        return false;
-    }
-    std::vector<FxNodeInfo> nodes;
-    for (const std::wstring& name : groups) {
-        FxNodeInfo node;
-        node.guid = NamespaceGuidForGroup(name);
-        node.name = name;
-        node.path = groupsRoot + L"\\" + name;
-        node.icon = NamespaceIconForGroup(node.path);
-        nodes.push_back(std::move(node));
-    }
-    g_fxRegChanged = false;
-    std::vector<std::wstring> guids;
-    for (const FxNodeInfo& node : nodes) {
-        guids.push_back(node.guid);
-    }
-    // Update the hive values first, then the list the hooks serve, so a newly
-    // added group is never listed before its CLSID values exist.
-    DWORD sortIndex = 0x42;
-    for (const FxNodeInfo& node : nodes) {
-        FxRegisterNode(node.guid, node.name, node.icon, node.path, sortIndex++);
-    }
-    bool changed = false;
-    {
-        AcquireSRWLockExclusive(&g_fxNodesLock);
-        if (guids != g_fxNodes) {
-            g_fxNodes = guids;
-            changed = true;
-        }
-        ReleaseSRWLockExclusive(&g_fxNodesLock);
-    }
-    return changed || g_fxRegChanged;
-}
-
-// Asks Explorer to refresh the desktop's children (navigation pane roots).
 void NotifyDesktopChanged() {
     PIDLIST_ABSOLUTE desktop = nullptr;
     if (SUCCEEDED(SHGetSpecialFolderLocation(nullptr, CSIDL_DESKTOP, &desktop))) {
@@ -6911,6 +6657,32 @@ bool HasShellWindows() {
     return found;
 }
 
+// True if this explorer.exe owns the taskbar/desktop (as opposed to a folder
+// window in a separate process). Unlike HasShellWindows, folder windows don't
+// count.
+BOOL CALLBACK FindDesktopShellProc(HWND window, LPARAM param) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    if (pid != GetCurrentProcessId()) {
+        return TRUE;
+    }
+    WCHAR cls[64];
+    if (!GetClassNameW(window, cls, ARRAYSIZE(cls))) {
+        return TRUE;
+    }
+    if (_wcsicmp(cls, L"Shell_TrayWnd") != 0 && _wcsicmp(cls, L"Progman") != 0) {
+        return TRUE;
+    }
+    *(bool*)param = true;
+    return FALSE;
+}
+
+bool HasDesktopShell() {
+    bool found = false;
+    EnumWindows(FindDesktopShellProc, (LPARAM)&found);
+    return found;
+}
+
 void FxNotifyIfChanged(bool changed) {
     if (changed && HasShellWindows()) {
         SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSHNOWAIT, nullptr, nullptr);
@@ -6918,84 +6690,119 @@ void FxNotifyIfChanged(bool changed) {
     }
 }
 
+std::mutex g_fxSyncLock;
+bool g_fxOwner = false;  // True in the explorer.exe that owns the desktop.
+bool g_fxOrphanScanDone = false;
+
 // Called from SyncGroupTiles (desktop thread) whenever the groups change.
+// Keeps the per-user namespace registrations in line with the groups.
 void SyncExplorerNamespace(const std::wstring& groupsRoot,
                            const std::vector<std::wstring>& groups) {
-    if (!g_fxHive) {
+    std::lock_guard<std::mutex> lock(g_fxSyncLock);
+    g_fxOwner = true;
+    struct Node {
+        std::wstring guid;
+        std::wstring name;
+        std::wstring path;
+        std::wstring icon;
+    };
+    std::vector<Node> nodes;
+    std::set<std::wstring> wanted;
+    for (const std::wstring& name : groups) {
+        Node node;
+        node.guid = NamespaceGuidForGroup(name);
+        node.name = name;
+        node.path = groupsRoot + L"\\" + name;
+        node.icon = NamespaceIconForGroup(node.path);
+        wanted.insert(node.guid);
+        nodes.push_back(std::move(node));
+    }
+    bool changed = CleanupNamespaceEntries(wanted, !g_fxOrphanScanDone);
+    g_fxOrphanScanDone = true;
+    DWORD sortIndex = 0x42;
+    for (const Node& node : nodes) {
+        if (!WriteNamespaceRegistration(node.guid, node.name, node.path, node.icon,
+                                        sortIndex++, &changed)) {
+            Wh_Log(L"File Explorer integration: couldn't register \"%s\"",
+                   node.name.c_str());
+        }
+    }
+    FxNotifyIfChanged(changed);
+}
+
+// Previous versions kept a private registry hive per Explorer process in the
+// mod's storage (<user>-groups-<pid>.hiv plus transaction logs). Namespace
+// entries now live directly in the current user's registry, so remove those
+// leftover hive files.
+void CleanupLegacyHiveFiles() {
+    WCHAR storage[MAX_PATH];
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) {
         return;
     }
-    FxNotifyIfChanged(FxBuildNodes(groupsRoot, groups));
+    std::wstring pattern = std::wstring(storage) + L"\\*-groups-*.hiv*";
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileW(pattern.c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    int removed = 0;
+    do {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            continue;
+        }
+        std::wstring path = std::wstring(storage) + L"\\" + found.cFileName;
+        if (DeleteFileW(path.c_str())) {
+            removed++;
+        }
+    } while (FindNextFileW(search, &found));
+    FindClose(search);
+    if (removed) {
+        Wh_Log(L"File Explorer integration: removed %d old hive file(s)", removed);
+    }
 }
 
 // Called from Wh_ModInit (in every explorer.exe process). Never fails the mod:
-// if anything goes wrong the integration is simply left disabled.
+// if the duplicate-Desktop filter can't be installed, the registry entries
+// still work in every app.
 void InitExplorerIntegration() {
-    CleanupLegacyNamespaceRegistryEntries();
+    CleanupLegacyHiveFiles();
     g_fxNtQueryKey = (NtQueryKey_t)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"),
                                                          "NtQueryKey");
     if (!g_fxNtQueryKey) {
         Wh_Log(L"File Explorer integration: NtQueryKey not found");
         return;
     }
-    if (!FxOpenHive()) {
-        return;
-    }
-    FxEnsureStandIns();
-    FxReadStandInPaths();
-    std::wstring groupsRoot = GetGroupsRootPath();
-    if (!groupsRoot.empty()) {
-        FxBuildNodes(groupsRoot, FindAllGroups(groupsRoot));
-    }
     bool ok = HookKernelBase("RegOpenKeyExW", RegOpenKeyExW_Hook, &RegOpenKeyExW_Original) &&
               HookKernelBase("RegCloseKey", RegCloseKey_Hook, &RegCloseKey_Original) &&
               HookKernelBase("RegEnumKeyExW", RegEnumKeyExW_Hook, &RegEnumKeyExW_Original) &&
               HookKernelBase("RegQueryInfoKeyW", RegQueryInfoKeyW_Hook,
-                             &RegQueryInfoKeyW_Original) &&
-              HookKernelBase("RegQueryValueExW", RegQueryValueExW_Hook,
-                             &RegQueryValueExW_Original) &&
-              HookKernelBase("RegGetValueW", RegGetValueW_Hook, &RegGetValueW_Original) &&
-              HookKernelBase("RegEnumValueW", RegEnumValueW_Hook, &RegEnumValueW_Original) &&
-              HookKernelBase("RegCreateKeyExW", RegCreateKeyExW_Hook, &RegCreateKeyExW_Original);
-    // Optional: present since Windows 10, but the registry hooks above already
-    // cover systems where these helpers don't exist.
-    if (ok && !(HookKernelBase("SHRegGetBoolUSValueW", SHRegGetBoolUSValueW_Hook,
-                               &SHRegGetBoolUSValueW_Original) &&
-                HookKernelBase("SHRegGetUSValueW", SHRegGetUSValueW_Hook,
-                               &SHRegGetUSValueW_Original))) {
-        Wh_Log(L"File Explorer integration: SHReg value hooks unavailable");
+                             &RegQueryInfoKeyW_Original);
+    if (ok) {
+        g_fxFilterEnabled = true;
+        Wh_Log(L"File Explorer integration: ready");
+    } else {
+        Wh_Log(L"File Explorer integration: duplicate Desktop filter unavailable");
     }
-    if (!ok) {
-        // The remaining hooks (if any) pass through because g_fxHive is null.
-        HKEY hive = g_fxHive;
-        g_fxHive = nullptr;
-        if (hive) {
-            RegCloseKey(hive);
-        }
-        if (!g_fxHiveFile.empty()) {
-            DeleteFileW(g_fxHiveFile.c_str());
-            g_fxHiveFile.clear();
-        }
-        return;
-    }
-    Wh_Log(L"File Explorer integration: ready");
 }
 
-// Called from Wh_ModUninit: stop answering from the hive and remove its file.
+// Called from Wh_ModUninit: when the mod is disabled or unloaded, remove the
+// namespace entries owned by the desktop process and let the shell refresh.
 void UninitExplorerIntegration() {
-    HKEY hive = g_fxHive;
-    g_fxHive = nullptr;
-    if (hive) {
-        // Hooks still running on another thread see g_fxHive == null and fall
-        // through to the real registry once they return to the mod's code.
-        RegCloseKey_Original ? RegCloseKey_Original(hive) : RegCloseKey(hive);
+    bool hadEntries = false;
+    {
+        std::lock_guard<std::mutex> lock(g_fxSyncLock);
+        if (!g_fxOwner && !HasDesktopShell()) {
+            return;
+        }
+        g_fxOwner = false;
+        std::set<std::wstring> none;
+        hadEntries = CleanupNamespaceEntries(none, true);
+        RegDeleteTreeW(HKEY_CURRENT_USER, kFxTrackingPath.c_str());
+        PruneTrackingKey();
     }
-    if (!g_fxHiveFile.empty()) {
-        DeleteFileW(g_fxHiveFile.c_str());
-        g_fxHiveFile.clear();
+    if (hadEntries) {
+        FxNotifyIfChanged(true);
     }
-    AcquireSRWLockExclusive(&g_fxNodesLock);
-    g_fxNodes.clear();
-    ReleaseSRWLockExclusive(&g_fxNodesLock);
 }
 
 // --- Creating a group --------------------------------------------------------
