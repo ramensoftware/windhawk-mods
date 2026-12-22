@@ -1,20 +1,20 @@
 // ==WindhawkMod==
 // @id refined-quick-settings-and-sound
-// @name Refined Quick Settings and Sound
-// @description More options for Quick Settings and direct access to sound settings
-// @description:ru-RU Дополнительные параметры панели «Быстрые настройки» и открытие раздела «Звук» одним нажатием
-// @description:es-ES Más opciones para la configuración rápida y acceso directo a los ajustes de sonido
-// @description:de-DE Mehr Optionen für die Schnelleinstellungen und direkter Zugriff auf die Soundeinstellungen
-// @description:pt-BR Mais opções para as configurações rápidas e acesso direto aos ajustes de som
-// @description:zh-CN 快速设置面板的更多选项，快速打开声音设置
-// @version 0.9.13
+// @name Refined Quick Settings, Sound & Separate Tray Icons
+// @description Customize Quick Settings and the volume mixer. Open Sound, Bluetooth and networks from separate, reorderable tray icons.
+// @description:ru-RU Открывайте «Звук», Bluetooth и список сетей отдельными кнопками в трее. Меняйте их порядок, вид быстрых настроек и микшера громкости.
+// @description:es-ES Personaliza la configuración rápida y el mezclador de volumen. Abre Sonido, Bluetooth y las redes desde iconos independientes que puedes reordenar.
+// @description:de-DE Passe Schnelleinstellungen und Lautstärkemixer an. Öffne Sound, Bluetooth und Netzwerke über separate, frei anordenbare Symbole im Infobereich.
+// @description:pt-BR Personalize as configurações rápidas e o mixer de volume. Abra Som, Bluetooth e redes pelos ícones separados que você pode reorganizar na bandeja do sistema.
+// @description:zh-CN 自定义快速设置和音量混合器。通过独立的系统托盘图标打开声音、蓝牙和网络列表，拖动图标即可调整顺序。
+// @version 1.0.0
 // @author HeyOkay
 // @github https://github.com/HeyOkay
 // @homepage https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound
 // @include explorer.exe
 // @include ShellHost.exe
 // @architecture x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lcomctl32 -lole32 -loleaut32 -lruntimeobject -liphlpapi -lshlwapi -lshell32 -lpowrprof -luuid
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -liphlpapi -lshlwapi -lshell32 -lpowrprof -luuid
 // @license GPL-3.0-only
 // ==/WindhawkMod==
 // Build: 196
@@ -24,31 +24,30 @@
 // Upstream: https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound
 // ==WindhawkModReadme==
 /*
-# Refined Quick Settings and Sound
+# Refined Quick Settings, Sound & Separate Tray Icons
 
-![Quick Settings and Sound preview](https://raw.githubusercontent.com/HeyOkay/Refined-Quick-Settings-and-Sound/main/docs/assets/preview-lossless.webp)
+![Quick Settings, the Sound mixer and drag-and-drop tray icons](https://raw.githubusercontent.com/HeyOkay/Refined-Quick-Settings-and-Sound/main/docs/assets/preview-1.0.0-hq.webp)
 
-This "vanilla+" Windhawk mod reworks the Windows 11 "Quick Settings" and
-"Volume mixer" panels and makes them fit for daily use. It follows the
-Windows 11 design language with thin sliders, even row spacing and a smooth
-frame transition to the Sound page.
+Choose how Quick Settings and the volume mixer look in Windows 11.
+Open Sound, Bluetooth devices or available networks with one click,
+then drag the tray icons into the order you want.
 
-Everything runs inside the shell's own panels (ShellHost). The system Acrylic,
-fonts, themes, lists, bindings and animations are kept, and the original layout
-is restored when the mod is unloaded.
+The mod uses the native Windows panels and taskbar,
+keeps your theme and Acrylic effects,
+and restores the original layout when disabled.
 
 ## Features
 
 **Quick Settings**
 
-- Choose up to five **Additional shortcuts** to the right of **Settings**, including Notifications, Graphics, Advanced network settings, Power and Windows Update. Empty slots and duplicate shortcuts are skipped. The Display shortcut is also skipped when the brightness row already has a Display button.
+- Choose up to four **Additional shortcuts** to the right of **Settings**. Empty slots and duplicates are skipped. **Display settings** appears here automatically when the brightness row has no Display button.
 - **Display brightness** uses the Windows slider in the default **Auto** mode and falls back to DDC/CI on compatible monitors with DDC/CI enabled. **Disable** hides the brightness row.
 - The mod places Night light and Display settings beside the brightness slider. If the native slider cannot be moved, Windows keeps its original row. Night light uses the native quick action when available and opens Night light settings otherwise.
 - On devices with a battery, the battery button moves into the **Settings** row.
 - In HDR mode on an external monitor, the added brightness slider adjusts Windows SDR-content brightness (80–480 nits). It does not change HDR peak brightness. The native built-in-display slider remains preferred when available.
-
-- **Rows of tiles** sets 1–4 rows per page with Windows pagination. If the mod cannot recognize the tile grid layout, Windows uses its default row count.
-- **Tile shape** rounds the outer edges of Quick Settings tiles in **Pills** mode.
+- **Hide the media widget** is on by default. Turn it off to show the playback card above Quick Settings. Playback continues either way.
+- **Rows of tiles** lets you choose 1–4 rows per page. The default is three. Windows keeps its own row count on unsupported layouts.
+- **Tile shape** defaults to **Pills**, with rounded outer edges. Choose **Standard** for the Windows shape.
 
 **Sound**
 
@@ -56,23 +55,24 @@ is restored when the mod is unloaded.
 - Change the output and input devices and the spatial sound provider from
   dropdown lists.
 - Below them is a reworked Volume mixer for the apps. It starts collapsed the first time Sound opens in each ShellHost process and remembers its state on subsequent openings.
-- **Microphone volume** defaults to **Off**. **Auto** adds a volume slider above system volume when the selected microphone has an adjustable level. The button on the left mutes and unmutes the microphone without changing its level.
+- **Microphone volume** defaults to **Auto**. A slider appears above system volume when the selected microphone has an adjustable level. The button on the left mutes and unmutes the microphone without changing its level.
 - **Microphone settings shortcut** shows the volume percentage by default. **Device settings** replaces it with a button for the selected microphone's Windows settings.
 - **Sound settings shortcut** puts the Windows Sound settings button beside system volume by default. **None (Percentage)** shows the volume percentage. **Device settings** opens the selected output device's settings. Both modes move the Sound settings button to the header.
 - Turn off **Spatial sound** to hide the mode selector.
-- **Sound field shape** rounds the closed output, input and spatial sound selectors in **Pills** mode.
+- **Sound field shape** defaults to **Pills** for the closed output, input and spatial sound selectors. The menus keep their Windows shape.
 - Volume sliders show the new value when dragged or scrolled. The default wheel step is 2 percentage points.
 - Slider value tooltips use compact native controls with Windows themes and animations.
 - Press a volume number to set that slider to 100. The app icon mutes or restores the app.
-- **Hide from the volume mixer** takes app names or executable names, one per row. Hidden apps keep playing audio.
+- **Hide from the volume mixer** takes app names or executable names, one per row. The list is empty by default. Hidden apps keep playing audio.
 
 **Taskbar**
 
+- **Separate tray buttons** is on by default. Click a button to open Sound, Bluetooth devices, available networks or Quick Settings. Click it again to close the panel. On devices with a battery, its button opens power settings. Drag to reorder the buttons, release to save or press Esc to cancel. Turn this option off to restore the combined Windows button.
 - **Quick access to Sound** opens Sound with a click on the taskbar volume icon.
-- **Middle-click to mute** toggles sound from the volume icon and preserves the volume level. Off by default.
+- **Middle-click to mute** is on by default. Middle-click the volume icon to mute or restore sound at the same level.
 - **More sound settings** in the volume icon menu opens the classic Sound Control Panel.
 - Device Manager is available in the network and battery icon menus.
-- **Alternative icons** includes the animated volume and wired network icons from the original mod. Each location has its own switch. Switching one off uses the Windows icon there.
+- **Alternative icons** lets you choose icons for each location. Ethernet uses its Windows icon by default. The other alternative icons are enabled.
 
 The interface is available in English, Russian, Spanish, German, Brazilian Portuguese and Simplified Chinese.
 
@@ -110,12 +110,25 @@ in this source file.
 
 ## Links
 
-- [Refined Quick Settings and Sound on GitHub](https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound)
+- [Refined Quick Settings, Sound & Separate Tray Icons on GitHub](https://github.com/HeyOkay/Refined-Quick-Settings-and-Sound)
 */
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
 /*
 - taskbar:
+  - separateButtons: true
+    $name: Separate tray buttons
+    $name:ru-RU: Раздельные кнопки в трее
+    $name:es-ES: Botones separados en la bandeja del sistema
+    $name:de-DE: Separate Schaltflächen im Infobereich
+    $name:pt-BR: Botões separados na bandeja do sistema
+    $name:zh-CN: 分离系统托盘按钮
+    $description: "Sound, Bluetooth, network, battery (when available) and Quick Settings"
+    $description:ru-RU: "Звук, Bluetooth, сеть, батарея (при наличии) и быстрые настройки"
+    $description:es-ES: "Sonido, Bluetooth, red, batería (si está disponible) y configuración rápida"
+    $description:de-DE: "Sound, Bluetooth, Netzwerk, Akku (falls vorhanden) und Schnelleinstellungen"
+    $description:pt-BR: "Som, Bluetooth, rede, bateria (quando disponível) e configurações rápidas"
+    $description:zh-CN: "声音、蓝牙、网络、电池（如果有）和快速设置"
   - openSoundFromVolumeIcon: true
     $name: "Quick access to Sound"
     $name:ru-RU: "Быстрый доступ к настройкам звука"
@@ -129,7 +142,7 @@ in this source file.
     $description:de-DE: "Öffnet das Soundfenster über das Lautstärkesymbol in der Taskleiste"
     $description:pt-BR: "Abre o painel Som pelo ícone de volume da barra de tarefas"
     $description:zh-CN: "单击任务栏上的音量图标可直接打开“声音”面板"
-  - middleClickMute: false
+  - middleClickMute: true
     $name: "Middle-click to mute"
     $name:ru-RU: "Выключение звука средним кликом"
     $name:es-ES: "Silenciar con el botón central"
@@ -162,7 +175,7 @@ in this source file.
     $description:de-DE: Lautstärkeänderung pro Mausradraste, von 1 bis 100 Prozentpunkten
     $description:pt-BR: Variação do volume por passo da roda do mouse, de 1 a 100 pontos percentuais
     $description:zh-CN: 鼠标滚轮每滚动一格时的音量变化，范围为 1 到 100 个百分点
-  - microphoneVolumeMode: disabled
+  - microphoneVolumeMode: auto
     $name: Microphone volume
     $name:ru-RU: Громкость микрофона
     $name:es-ES: Volumen del micrófono
@@ -292,7 +305,7 @@ in this source file.
     $options:zh-CN:
     - enabled: 开启
     - disabled: 关闭
-  - selectorShape: default
+  - selectorShape: pills
     $name: Sound field shape
     $name:ru-RU: Форма полей устройств
     $name:es-ES: Forma de los selectores
@@ -306,13 +319,13 @@ in this source file.
     $description:pt-BR: No modo Cápsulas, os seletores fechados de saída, entrada e som espacial ficam arredondados no painel Som
     $description:zh-CN: 选择胶囊形后，声音面板中的输出、输入和空间音效选择框在关闭时呈胶囊形
     $options:
-    - default: Default
+    - default: Standard
     - pills: Pills
     $options:ru-RU:
-    - default: По умолчанию
+    - default: Стандартная
     - pills: Капсулы
     $options:es-ES:
-    - default: Predeterminada
+    - default: Estándar
     - pills: Cápsulas
     $options:de-DE:
     - default: Standard
@@ -321,7 +334,7 @@ in this source file.
     - default: Padrão
     - pills: Cápsulas
     $options:zh-CN:
-    - default: 默认
+    - default: 标准
     - pills: 胶囊形
   - hiddenApplications: [""]
     $name: "Hide from the volume mixer"
@@ -374,7 +387,14 @@ in this source file.
     $options:zh-CN:
     - auto: 自动
     - disabled: 禁用
-  - tileRows: "2"
+  - hideMediaWidget: true
+    $name: Hide the media widget
+    $name:ru-RU: Скрывать медиавиджет
+    $name:es-ES: Ocultar el widget multimedia
+    $name:de-DE: Medienwidget ausblenden
+    $name:pt-BR: Ocultar o widget de mídia
+    $name:zh-CN: 隐藏媒体小组件
+  - tileRows: "3"
     $name: Rows of tiles
     $name:ru-RU: Строки плиток
     $name:es-ES: Filas de mosaicos
@@ -392,7 +412,7 @@ in this source file.
     - "2": "2"
     - "3": "3"
     - "4": "4"
-  - tileShape: default
+  - tileShape: pills
     $name: Tile shape
     $name:ru-RU: Форма плиток
     $name:es-ES: Forma de los mosaicos
@@ -406,13 +426,13 @@ in this source file.
     $description:pt-BR: No modo Cápsulas, as bordas externas dos blocos das Configurações rápidas ficam arredondadas
     $description:zh-CN: 选择胶囊形后，快速设置磁贴的外侧边缘会变圆
     $options:
-    - default: Default
+    - default: Standard
     - pills: Pills
     $options:ru-RU:
-    - default: По умолчанию
+    - default: Стандартная
     - pills: Капсулы
     $options:es-ES:
-    - default: Predeterminada
+    - default: Estándar
     - pills: Cápsulas
     $options:de-DE:
     - default: Standard
@@ -421,10 +441,10 @@ in this source file.
     - default: Padrão
     - pills: Cápsulas
     $options:zh-CN:
-    - default: 默认
+    - default: 标准
     - pills: 胶囊形
   - additionalShortcuts:
-    - shortcut1: display
+    - shortcut2: none
       $name: "Shortcut 1"
       $name:ru-RU: "Переход 1"
       $name:es-ES: "Acceso directo 1"
@@ -433,7 +453,6 @@ in this source file.
       $name:zh-CN: "快捷方式 1"
       $options:
       - none: "None"
-      - display: "Display settings"
       - graphics: "Graphics"
       - notifications: "Notifications"
       - power: "Power"
@@ -444,7 +463,6 @@ in this source file.
       - update: "Windows Update"
       $options:ru-RU:
       - none: "Нет"
-      - display: "Параметры дисплея"
       - graphics: "Графика"
       - notifications: "Уведомления"
       - power: "Питание"
@@ -455,7 +473,6 @@ in this source file.
       - update: "Центр обновления"
       $options:es-ES:
       - none: "Ninguno"
-      - display: "Configuración de pantalla"
       - graphics: "Gráficos"
       - notifications: "Notificaciones"
       - power: "Energía"
@@ -466,7 +483,6 @@ in this source file.
       - update: "Windows Update"
       $options:de-DE:
       - none: "Keine"
-      - display: "Anzeigeeinstellungen"
       - graphics: "Grafik"
       - notifications: "Benachrichtigungen"
       - power: "Strom"
@@ -477,7 +493,6 @@ in this source file.
       - update: "Windows Update"
       $options:pt-BR:
       - none: "Nenhum"
-      - display: "Configurações de exibição"
       - graphics: "Elementos gráficos"
       - notifications: "Notificações"
       - power: "Energia"
@@ -488,80 +503,6 @@ in this source file.
       - update: "Windows Update"
       $options:zh-CN:
       - none: "无"
-      - display: "显示设置"
-      - graphics: "图形"
-      - notifications: "通知"
-      - power: "电源"
-      - bluetooth: "蓝牙和设备"
-      - network: "网络和 Internet"
-      - networkSettings: "高级网络设置"
-      - apps: "已安装的应用"
-      - update: "Windows 更新"
-    - shortcut2: none
-      $name: "Shortcut 2"
-      $name:ru-RU: "Переход 2"
-      $name:es-ES: "Acceso directo 2"
-      $name:de-DE: "Verknüpfung 2"
-      $name:pt-BR: "Atalho 2"
-      $name:zh-CN: "快捷方式 2"
-      $options:
-      - none: "None"
-      - display: "Display settings"
-      - graphics: "Graphics"
-      - notifications: "Notifications"
-      - power: "Power"
-      - bluetooth: "Bluetooth & devices"
-      - network: "Network & internet"
-      - networkSettings: "Advanced network settings"
-      - apps: "Installed apps"
-      - update: "Windows Update"
-      $options:ru-RU:
-      - none: "Нет"
-      - display: "Параметры дисплея"
-      - graphics: "Графика"
-      - notifications: "Уведомления"
-      - power: "Питание"
-      - bluetooth: "Bluetooth и устройства"
-      - network: "Сеть и Интернет"
-      - networkSettings: "Сетевые параметры"
-      - apps: "Установленные приложения"
-      - update: "Центр обновления"
-      $options:es-ES:
-      - none: "Ninguno"
-      - display: "Configuración de pantalla"
-      - graphics: "Gráficos"
-      - notifications: "Notificaciones"
-      - power: "Energía"
-      - bluetooth: "Bluetooth y dispositivos"
-      - network: "Red e Internet"
-      - networkSettings: "Configuración de red avanzada"
-      - apps: "Aplicaciones instaladas"
-      - update: "Windows Update"
-      $options:de-DE:
-      - none: "Keine"
-      - display: "Anzeigeeinstellungen"
-      - graphics: "Grafik"
-      - notifications: "Benachrichtigungen"
-      - power: "Strom"
-      - bluetooth: "Bluetooth und Geräte"
-      - network: "Netzwerk und Internet"
-      - networkSettings: "Erweiterte Netzwerkeinstellungen"
-      - apps: "Installierte Apps"
-      - update: "Windows Update"
-      $options:pt-BR:
-      - none: "Nenhum"
-      - display: "Configurações de exibição"
-      - graphics: "Elementos gráficos"
-      - notifications: "Notificações"
-      - power: "Energia"
-      - bluetooth: "Bluetooth e dispositivos"
-      - network: "Rede e Internet"
-      - networkSettings: "Configurações avançadas de rede"
-      - apps: "Aplicativos instalados"
-      - update: "Windows Update"
-      $options:zh-CN:
-      - none: "无"
-      - display: "显示设置"
       - graphics: "图形"
       - notifications: "通知"
       - power: "电源"
@@ -571,15 +512,14 @@ in this source file.
       - apps: "已安装的应用"
       - update: "Windows 更新"
     - shortcut3: none
-      $name: "Shortcut 3"
-      $name:ru-RU: "Переход 3"
-      $name:es-ES: "Acceso directo 3"
-      $name:de-DE: "Verknüpfung 3"
-      $name:pt-BR: "Atalho 3"
-      $name:zh-CN: "快捷方式 3"
+      $name: "Shortcut 2"
+      $name:ru-RU: "Переход 2"
+      $name:es-ES: "Acceso directo 2"
+      $name:de-DE: "Verknüpfung 2"
+      $name:pt-BR: "Atalho 2"
+      $name:zh-CN: "快捷方式 2"
       $options:
       - none: "None"
-      - display: "Display settings"
       - graphics: "Graphics"
       - notifications: "Notifications"
       - power: "Power"
@@ -590,7 +530,6 @@ in this source file.
       - update: "Windows Update"
       $options:ru-RU:
       - none: "Нет"
-      - display: "Параметры дисплея"
       - graphics: "Графика"
       - notifications: "Уведомления"
       - power: "Питание"
@@ -601,7 +540,6 @@ in this source file.
       - update: "Центр обновления"
       $options:es-ES:
       - none: "Ninguno"
-      - display: "Configuración de pantalla"
       - graphics: "Gráficos"
       - notifications: "Notificaciones"
       - power: "Energía"
@@ -612,7 +550,6 @@ in this source file.
       - update: "Windows Update"
       $options:de-DE:
       - none: "Keine"
-      - display: "Anzeigeeinstellungen"
       - graphics: "Grafik"
       - notifications: "Benachrichtigungen"
       - power: "Strom"
@@ -623,7 +560,6 @@ in this source file.
       - update: "Windows Update"
       $options:pt-BR:
       - none: "Nenhum"
-      - display: "Configurações de exibição"
       - graphics: "Elementos gráficos"
       - notifications: "Notificações"
       - power: "Energia"
@@ -634,7 +570,6 @@ in this source file.
       - update: "Windows Update"
       $options:zh-CN:
       - none: "无"
-      - display: "显示设置"
       - graphics: "图形"
       - notifications: "通知"
       - power: "电源"
@@ -644,15 +579,14 @@ in this source file.
       - apps: "已安装的应用"
       - update: "Windows 更新"
     - shortcut4: none
-      $name: "Shortcut 4"
-      $name:ru-RU: "Переход 4"
-      $name:es-ES: "Acceso directo 4"
-      $name:de-DE: "Verknüpfung 4"
-      $name:pt-BR: "Atalho 4"
-      $name:zh-CN: "快捷方式 4"
+      $name: "Shortcut 3"
+      $name:ru-RU: "Переход 3"
+      $name:es-ES: "Acceso directo 3"
+      $name:de-DE: "Verknüpfung 3"
+      $name:pt-BR: "Atalho 3"
+      $name:zh-CN: "快捷方式 3"
       $options:
       - none: "None"
-      - display: "Display settings"
       - graphics: "Graphics"
       - notifications: "Notifications"
       - power: "Power"
@@ -663,7 +597,6 @@ in this source file.
       - update: "Windows Update"
       $options:ru-RU:
       - none: "Нет"
-      - display: "Параметры дисплея"
       - graphics: "Графика"
       - notifications: "Уведомления"
       - power: "Питание"
@@ -674,7 +607,6 @@ in this source file.
       - update: "Центр обновления"
       $options:es-ES:
       - none: "Ninguno"
-      - display: "Configuración de pantalla"
       - graphics: "Gráficos"
       - notifications: "Notificaciones"
       - power: "Energía"
@@ -685,7 +617,6 @@ in this source file.
       - update: "Windows Update"
       $options:de-DE:
       - none: "Keine"
-      - display: "Anzeigeeinstellungen"
       - graphics: "Grafik"
       - notifications: "Benachrichtigungen"
       - power: "Strom"
@@ -696,7 +627,6 @@ in this source file.
       - update: "Windows Update"
       $options:pt-BR:
       - none: "Nenhum"
-      - display: "Configurações de exibição"
       - graphics: "Elementos gráficos"
       - notifications: "Notificações"
       - power: "Energia"
@@ -707,7 +637,6 @@ in this source file.
       - update: "Windows Update"
       $options:zh-CN:
       - none: "无"
-      - display: "显示设置"
       - graphics: "图形"
       - notifications: "通知"
       - power: "电源"
@@ -717,15 +646,14 @@ in this source file.
       - apps: "已安装的应用"
       - update: "Windows 更新"
     - shortcut5: none
-      $name: "Shortcut 5"
-      $name:ru-RU: "Переход 5"
-      $name:es-ES: "Acceso directo 5"
-      $name:de-DE: "Verknüpfung 5"
-      $name:pt-BR: "Atalho 5"
-      $name:zh-CN: "快捷方式 5"
+      $name: "Shortcut 4"
+      $name:ru-RU: "Переход 4"
+      $name:es-ES: "Acceso directo 4"
+      $name:de-DE: "Verknüpfung 4"
+      $name:pt-BR: "Atalho 4"
+      $name:zh-CN: "快捷方式 4"
       $options:
       - none: "None"
-      - display: "Display settings"
       - graphics: "Graphics"
       - notifications: "Notifications"
       - power: "Power"
@@ -736,7 +664,6 @@ in this source file.
       - update: "Windows Update"
       $options:ru-RU:
       - none: "Нет"
-      - display: "Параметры дисплея"
       - graphics: "Графика"
       - notifications: "Уведомления"
       - power: "Питание"
@@ -747,7 +674,6 @@ in this source file.
       - update: "Центр обновления"
       $options:es-ES:
       - none: "Ninguno"
-      - display: "Configuración de pantalla"
       - graphics: "Gráficos"
       - notifications: "Notificaciones"
       - power: "Energía"
@@ -758,7 +684,6 @@ in this source file.
       - update: "Windows Update"
       $options:de-DE:
       - none: "Keine"
-      - display: "Anzeigeeinstellungen"
       - graphics: "Grafik"
       - notifications: "Benachrichtigungen"
       - power: "Strom"
@@ -769,7 +694,6 @@ in this source file.
       - update: "Windows Update"
       $options:pt-BR:
       - none: "Nenhum"
-      - display: "Configurações de exibição"
       - graphics: "Elementos gráficos"
       - notifications: "Notificações"
       - power: "Energia"
@@ -780,7 +704,6 @@ in this source file.
       - update: "Windows Update"
       $options:zh-CN:
       - none: "无"
-      - display: "显示设置"
       - graphics: "图形"
       - notifications: "通知"
       - power: "电源"
@@ -865,7 +788,7 @@ in this source file.
     $name:pt-BR: "Alto-falante"
     $name:zh-CN: "扬声器"
   - ethernet:
-    - taskbar: true
+    - taskbar: false
       $name: "Taskbar"
       $name:ru-RU: "Панель задач"
       $name:es-ES: "Barra de tareas"
@@ -982,9 +905,8 @@ inline PCWSTR Text(PCWSTR english, PCWSTR russian, PCWSTR spanish, PCWSTR german
 enum class QuickShortcut {
   None, Display, Network, Bluetooth, Apps, Notifications, Graphics, NetworkSettings, Power, Update
 };
-using QuickShortcutSlots = std::array<QuickShortcut, 5>;
+using QuickShortcutSlots = std::array<QuickShortcut, 4>;
 inline QuickShortcut ParseQuickShortcut(std::wstring_view value) {
-  if (value == L"display") return QuickShortcut::Display;
   if (value == L"network") return QuickShortcut::Network;
   if (value == L"bluetooth") return QuickShortcut::Bluetooth;
   if (value == L"apps") return QuickShortcut::Apps;
@@ -998,9 +920,12 @@ inline QuickShortcut ParseQuickShortcut(std::wstring_view value) {
 inline std::vector<QuickShortcut> QuickShortcuts(QuickShortcutSlots const &slots,
                                                 bool displayBelow) {
   std::vector<QuickShortcut> result;
+  // Display is built in. Keep it in the header only if the brightness row
+  // doesn't already provide it.
+  if (!displayBelow)
+    result.push_back(QuickShortcut::Display);
   for (auto action : slots)
-    if (action != QuickShortcut::None &&
-        !(action == QuickShortcut::Display && displayBelow) &&
+    if (action != QuickShortcut::None && action != QuickShortcut::Display &&
         std::find(result.begin(), result.end(), action) == result.end())
       result.push_back(action);
   return result;
@@ -1044,6 +969,16 @@ inline bool Hidden(std::vector<std::wstring> const &patterns, std::wstring const
 inline double FittedGlyphSize(double scale) {
   return std::isfinite(scale) && scale >= 1.25 ? 13.6 : 16.;
 }
+// QA_Volume anchors the speaker on the left of its 16 DIP canvas. Center
+// the visible silhouette as the waves change in Quick Settings, Sound and the tray.
+inline double SpeakerOffset(std::wstring_view marker, double scale) {
+  double offset = marker == L"Volume_00" ? 4.2
+                  : marker == L"Volume_01" ? 2.8
+                  : marker == L"Volume_33" ? 1.2
+                  : marker == L"Mute"      ? .4
+                                          : 0.;
+  return scale > 0 && std::isfinite(scale) ? std::round(offset * scale) / scale : offset;
+}
 // A LeftFooter is shared by quick-action pages; only battery commands may
 // move into our header. Unknown and Wi-Fi commands retain their native owner.
 inline bool BatteryFooterAction(std::wstring_view id, std::wstring_view uri, bool batteryIcon) {
@@ -1064,6 +999,10 @@ inline double EndpointVolumePercent(float value, bool muted) {
 inline int VolumeIcon(float value, bool mute) {
   return mute ? -1 : value <= 0 ? 0 : value <= .33f ? 1 : value <= .66f ? 2 : 3;
 }
+inline PCWSTR VolumeState(float value, bool muted) {
+  constexpr PCWSTR names[] = {L"Mute", L"Volume_00", L"Volume_01", L"Volume_33", L"Volume_66"};
+  return names[VolumeIcon(value, muted) + 1];
+}
 struct SavedVolume {
   float last = .5f;
   void Observe(float value, bool) {
@@ -1080,9 +1019,8 @@ struct Device {
   bool current = false;
 };
 struct Snapshot {
-  uint64_t masterNoticeAt = 0, masterRevision = 0;
   std::vector<Device> output, input;
-  std::wstring outputId, inputId, error;
+  std::wstring outputId, inputId;
   float master = 0;
   bool muted = false, masterAvailable = false;
   float inputVolume = 0;
@@ -1111,7 +1049,7 @@ public:
 };
 enum class SystemVolumeRight { SoundSettings, Percentage, DeviceSettings };
 struct SoundOptions {
-  bool microphoneAuto = false, microphoneDeviceSettings = false, spatialSound = true;
+  bool microphoneAuto = true, microphoneDeviceSettings = false, spatialSound = true;
   SystemVolumeRight systemVolumeRight = SystemVolumeRight::SoundSettings;
   bool SettingsInHeader() const { return systemVolumeRight != SystemVolumeRight::SoundSettings; }
   bool operator==(SoundOptions const &) const = default;
@@ -1119,7 +1057,7 @@ struct SoundOptions {
 inline SoundOptions ParseSoundOptions(std::wstring_view microphone, std::wstring_view microphoneRight,
                                       std::wstring_view systemRight, std::wstring_view spatial) {
   SoundOptions options;
-  options.microphoneAuto = microphone == L"auto";
+  options.microphoneAuto = microphone.empty() || microphone == L"auto";
   options.microphoneDeviceSettings = microphoneRight == L"deviceSettings";
   options.spatialSound = spatial != L"disabled";
   if (systemRight == L"percentage")
@@ -1207,7 +1145,7 @@ class Audio final {
     std::wstring id;
     float value = 0;
     bool muted = false, available = false, active = true;
-    uint64_t revision = 0, noticeAt = 0;
+    uint64_t revision = 0;
     std::function<void()> publish;
   };
   struct VolumeNotify : winrt::implements<VolumeNotify, IAudioEndpointVolumeCallback> {
@@ -1228,7 +1166,6 @@ class Audio final {
           feed->muted = data->bMuted;
           feed->available = true;
           feed->revision++;
-          feed->noticeAt = GetTickCount64();
           publish = feed->publish;
         }
         if (publish)
@@ -1318,7 +1255,7 @@ class Audio final {
   std::shared_ptr<VolumeFeed> volumeFeed_ = std::make_shared<VolumeFeed>();
   winrt::com_ptr<VolumeNotify> volumeObserver_;
   std::map<std::wstring, SavedVolume> masters_;
-  std::wstring masterId_, error_;
+  std::wstring masterId_;
   unsigned long long revision_ = 0, applied_ = 0;
   std::atomic<unsigned long long> next_{0};
   static std::wstring Id(IMMDevice *device) {
@@ -1512,7 +1449,6 @@ class Audio final {
       winrt::check_hresult(inputVolume_->SetMute(FALSE, nullptr));
   }
   void Execute(Command const &cmd) {
-    error_.clear();
     auto value = Clamp(cmd.value);
     if (cmd.action == Action::ToggleEndpointMute) {
       if (!master_)
@@ -1554,7 +1490,6 @@ class Audio final {
     Snapshot state;
     state.revision = ++revision_;
     state.applied = applied_;
-    state.error = error_;
     state.outputId = DefaultDevice(eRender);
     BindMaster(state.outputId);
     if (master_) {
@@ -1623,6 +1558,7 @@ class Audio final {
                                             enumerator_.put_void()));
       auto observer = winrt::make_self<Notify>(wake_);
       winrt::check_hresult(enumerator_->RegisterEndpointNotificationCallback(observer.get()));
+      bool readFailed = false;
       while (!stop_) {
         std::deque<Command> pending;
         {
@@ -1633,20 +1569,20 @@ class Audio final {
           try {
             Execute(cmd);
           } catch (winrt::hresult_error const &ex) {
-            WCHAR code[32];
-            swprintf_s(code, L" (0x%08X)", unsigned(ex.code().value));
-            error_ = std::wstring(ex.message()) + code;
+            Wh_Log(L"Audio command failed (%d): %08X", int(cmd.action), unsigned(ex.code().value));
           }
           applied_ = cmd.serial;
         }
         auto retryAfter = std::chrono::seconds{1};
         try {
           retryAfter = Read();
+          readFailed = false;
         } catch (winrt::hresult_error const &ex) {
+          if (!readFailed)
+            Wh_Log(L"Audio refresh failed: %08X", unsigned(ex.code().value));
+          readFailed = true;
           {
             std::lock_guard lock(mutex_);
-            snapshot_.error =
-                std::wstring(L"Cannot refresh audio devices: ") + ex.message().c_str();
             snapshot_.applied = applied_;
           }
           if (publish_)
@@ -1665,17 +1601,11 @@ class Audio final {
       enumerator_->UnregisterEndpointNotificationCallback(observer.get());
       observer = nullptr;
     } catch (winrt::hresult_error const &ex) {
-      {
-        std::lock_guard lock(mutex_);
-        snapshot_.error = std::wstring(L"Core Audio: ") + ex.message().c_str();
-      }
+      Wh_Log(L"Core Audio worker failed: %08X", unsigned(ex.code().value));
       if (publish_)
         publish_();
     } catch (...) {
-      {
-        std::lock_guard lock(mutex_);
-        snapshot_.error = L"Core Audio worker stopped unexpectedly";
-      }
+      Wh_Log(L"Core Audio worker stopped unexpectedly");
       if (publish_)
         publish_();
     }
@@ -1749,8 +1679,6 @@ public:
         state.master = volumeFeed_->value;
         state.muted = volumeFeed_->muted;
         state.masterAvailable = true;
-        state.masterRevision = volumeFeed_->revision;
-        state.masterNoticeAt = volumeFeed_->noticeAt;
       }
     }
     return state;
@@ -1763,6 +1691,17 @@ public:
 // The two vertical sliders are shared by the Sound device settings buttons.
 namespace sound {
 inline PCWSTR IconMarkup(std::wstring_view name) {
+  // Two switches distinguish Quick Settings from the Sound mixer.
+  if (name == L"quick-settings")
+    return LR"icon(
+<Path Stroke="{ThemeResource SystemControlForegroundBaseHighBrush}" StrokeThickness="2"
+      Data="M6 3.5H18 A3.5 3.5 0 0 1 18 10.5H6 A3.5 3.5 0 0 1 6 3.5Z
+            M6 13.5H18 A3.5 3.5 0 0 1 18 20.5H6 A3.5 3.5 0 0 1 6 13.5Z"/>
+<Ellipse Canvas.Left="16.25" Canvas.Top="5.25" Width="3.5" Height="3.5"
+         Fill="{ThemeResource SystemControlForegroundBaseHighBrush}"/>
+<Ellipse Canvas.Left="4.25" Canvas.Top="15.25" Width="3.5" Height="3.5"
+         Fill="{ThemeResource SystemControlForegroundBaseHighBrush}"/>
+)icon";
   if (name == L"device-settings")
     return LR"icon(
 <Path Stroke="{ThemeResource SystemControlForegroundBaseHighBrush}" StrokeThickness="2"
@@ -1828,13 +1767,15 @@ struct ModSettings {
   std::vector<std::wstring> hidden;
   sound::SoundOptions sound;
   bool brightnessEnabled = true;
-  bool pillQuickTiles = false, pillSoundPickers = false;
-  int quickActionRows = 2;
+  bool hideMediaWidget = true;
+  bool pillQuickTiles = true, pillSoundPickers = true;
+  int quickActionRows = 3;
   sound::QuickShortcutSlots quickShortcuts{};
-  bool quickSoundAccess = true, trayMiddleClickMute = false;
+  bool quickSoundAccess = true, trayMiddleClickMute = true;
+  bool separateTrayButtons = true;
   int volumeWheelStep = 2;
   bool altQuickMixer = true, altSoundMixer = true, altTrayVolume = true,
-       altTrayEthernet = true, altQuickVolume = true, altSoundVolume = true,
+       altTrayEthernet = false, altQuickVolume = true, altSoundVolume = true,
        altAppUnmute = true, altSoundGear = true;
   bool operator==(ModSettings const &) const = default;
 };
@@ -1856,6 +1797,10 @@ inline ModSettings SettingsSnapshot() {
 }
 inline UINT volumePulseMessage = RegisterWindowMessageW(L"Windhawk.NativeSound.VolumePulse.1");
 inline UINT soundShownMessage = RegisterWindowMessageW(L"Windhawk.NativeSound.SoundShown.1");
+inline UINT soundDismissMessage = RegisterWindowMessageW(L"Windhawk.Refined.DismissSound.1");
+inline UINT trayPageMessage = RegisterWindowMessageW(L"Windhawk.Refined.TrayPage.1");
+inline constexpr WCHAR trayPageProperty[] = L"Windhawk.Refined.TrayPage.1";
+inline constexpr WCHAR traySoundBounds[] = L"Windhawk.Refined.SoundHit.1";
 inline constexpr WCHAR soundRequestProperty[] = L"Windhawk.NativeSound.SoundRequest.1";
 inline constexpr WCHAR soundPageProperty[] = L"Windhawk.NativeSound.SoundPage.1";
 inline constexpr UINT_PTR SoundRequestToken(ULONGLONG now, UINT_PTR sequence) {
@@ -2332,13 +2277,42 @@ inline winrt::Windows::Foundation::IActivationFactory NativeAnimatedFactory() {
     return NativeFactory(L"Microsoft.UI.Xaml.Controls.AnimatedIcon", module);
   }
 }
-inline PCWSTR VolumeState(float value, bool muted) {
-  return muted           ? L"Mute"
-         : value <= 0    ? L"Volume_00"
-         : value <= .33f ? L"Volume_01"
-         : value <= .66f ? L"Volume_33"
-                         : L"Volume_66";
+// The same 16 DIP QA_Volume is used in the panels and the separate tray
+// button. Use the owner's DPI even before the icon enters the visual tree.
+// Translate only the drawing, leaving layout and the hit target unchanged.
+inline void CenterSpeaker(X::FrameworkElement const &visual, X::FrameworkElement const &owner,
+                          std::wstring_view marker) {
+  namespace A = X::Media::Animation;
+  auto root = owner.XamlRoot();
+  double offset = sound::SpeakerOffset(marker, root ? root.RasterizationScale() : 1.);
+  auto shift = visual.RenderTransform().try_as<M::TranslateTransform>();
+  if (!shift) {
+    shift = M::TranslateTransform();
+    shift.X(offset);
+    visual.RenderTransform(shift);
+    return;
+  }
+  auto from = shift.X();
+  if (from == offset)
+    return;
+  shift.X(offset);
+  if (!visual.IsLoaded() || !winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled())
+    return;
+  A::DoubleAnimation move;
+  move.From(from);
+  move.To(offset);
+  move.Duration(X::DurationHelper::FromTimeSpan(std::chrono::milliseconds(160)));
+  move.FillBehavior(A::FillBehavior::Stop);
+  A::QuadraticEase ease;
+  ease.EasingMode(A::EasingMode::EaseOut);
+  move.EasingFunction(ease);
+  A::Storyboard::SetTarget(move, visual);
+  A::Storyboard::SetTargetProperty(move, L"(UIElement.RenderTransform).(TranslateTransform.X)");
+  A::Storyboard animation;
+  animation.Children().Append(move);
+  animation.Begin();
 }
+
 // AnimatedIcon queues a state change that arrives during a transition and
 // plays it after the current one, so quick presses of a volume button played
 // the earlier animations in turn. A change during a transition starts fresh: a
@@ -2411,14 +2385,12 @@ class AnimatedVolume {
       }
     }
     Unwatch();
-    auto old = icon_;
     icon_ = next;
     Watch();
     // The previous icon stays until the new one is loaded, so no frame is empty.
-    auto weakOld = winrt::make_weak(old);
     auto weakHost = winrt::make_weak(host_);
     loading_ = next;
-    loadedToken_ = next.Loaded([this, weakOld, weakHost](IInspectable const &sender, auto &&) {
+    loadedToken_ = next.Loaded([this, weakHost](IInspectable const &sender, auto &&) {
       try {
         auto icon = sender.as<U::AnimatedIcon>();
         icon.Loaded(loadedToken_);
@@ -2510,12 +2482,28 @@ public:
   }
   // Always the isolating Grid (the icon inside it is replaced).
   X::FrameworkElement Isolated() { return host_; }
-  void Update(float value, bool muted, bool available = true) {
-    std::wstring state = available ? VolumeState(value, muted) : L"Disabled";
-    if (state_ == state)
+  void Update(float value, bool muted, X::FrameworkElement const &centerIn = nullptr,
+              bool presenting = false) {
+    std::wstring state = sound::VolumeState(value, muted);
+    if (!presenting && state_ == state)
       return;
+    if (centerIn) {
+      try {
+        CenterSpeaker(host_, centerIn, state);
+      } catch (...) {
+        Wh_Log(L"Volume glyph centering: %08X", winrt::to_hresult());
+      }
+    }
     auto previous = state_;
     state_ = state;
+    // The QS toggle can keep its state while the recycled visual returns
+    // to the first (muted) frame. Restore the current pose without replaying
+    // a transition from the previous opening. Keep the button and host intact.
+    if (presenting && !previous.empty() && host_.IsLoaded()) {
+      if (!loading_)
+        Redraw();
+      return;
+    }
     auto now = GetTickCount64();
     bool playing = !previous.empty() && now - changedAt_ < transitionMs;
     changedAt_ = now;
@@ -3094,6 +3082,18 @@ struct SliderLook {
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.System.h>
 namespace native {
+// A retired picker can keep its own parent alive through the list's inherited
+// DataContext binding. Break the button -> flyout edge only. Reparenting the
+// native list or changing its binding can change the selected audio device.
+inline void DetachRetiredPicker(C::Button const &button, C::Flyout const &flyout) noexcept {
+  try {
+    if (button && flyout && button.Flyout() == flyout)
+      button.Flyout(nullptr);
+  } catch (...) {
+    Wh_Log(L"Retired picker detach failed: %08X", winrt::to_hresult());
+  }
+}
+
 // Hiding the page being left (Quick Settings on the way to Sound, Sound on the
 // way back): opacity 1 -> 0 in 200 ms, decelerating; the shell's entrance of
 // the new page stays as it is.
@@ -3134,14 +3134,13 @@ struct Owner {
   bool retired = false;
 };
 struct Thread {
-  bool closed = false;
   std::map<void *, Owner> owners;
   std::vector<std::shared_ptr<Operation>> operations;
 };
 inline std::mutex mutex;
 // As with Runtime, unreachable UI work must not be destroyed on the loader's
 // thread at process shutdown. StopExitWork releases reachable WinRT state on
-// its owning UI thread; the remaining closed records contain no WinRT values.
+// its owning UI thread and removes the corresponding thread record.
 [[clang::no_destroy]] inline std::map<DWORD, Thread> threads;
 // Scalar tombstones can be destroyed on the loader thread; WinRT-owning
 // records are erased on their UI thread instead of retaining empty buffers.
@@ -3156,7 +3155,7 @@ inline bool Allowed(DWORD thread, void *owner, uint64_t generation) {
   if (closedThreads.contains(thread))
     return false;
   auto it = threads.find(thread);
-  if (it == threads.end() || it->second.closed)
+  if (it == threads.end())
     return false;
   if (!owner)
     return true;
@@ -3174,8 +3173,6 @@ inline bool Accepts(X::FrameworkElement const &owner) {
   auto it = threads.find(GetCurrentThreadId());
   if (it == threads.end())
     return true;
-  if (it->second.closed)
-    return false;
   auto found = it->second.owners.find(id);
   return found == it->second.owners.end() || !found->second.retired ||
          !found->second.element.get();
@@ -3355,8 +3352,6 @@ inline void CancelExitWork(X::FrameworkElement const &owner) {
     if (exit_work::closedThreads.contains(GetCurrentThreadId()))
       return;
     auto &thread = exit_work::threads[GetCurrentThreadId()];
-    if (thread.closed)
-      return;
     auto &entry = thread.owners[id];
     entry.element = winrt::make_weak(owner);
     entry.retired = true;
@@ -3375,8 +3370,11 @@ inline void BeginExitWork(X::FrameworkElement const &owner) {
   if (exit_work::closedThreads.contains(GetCurrentThreadId()))
     return;
   auto &thread = exit_work::threads[GetCurrentThreadId()];
-  if (thread.closed)
-    return;
+  // Keep the cancellation marker while the shell still holds the old page.
+  // Once its weak reference expires no work can run against that instance.
+  std::erase_if(thread.owners, [](auto const &item) {
+    return item.second.retired && !item.second.element.get();
+  });
   auto &entry = thread.owners[exit_work::Identity(owner)];
   ++entry.generation;
   entry.retired = false;
@@ -3387,7 +3385,6 @@ inline void StopExitWork() {
     std::lock_guard lock(exit_work::mutex);
     exit_work::closedThreads.insert(GetCurrentThreadId());
     auto &thread = exit_work::threads[GetCurrentThreadId()];
-    thread.closed = true;
     pending.swap(thread.operations);
   }
   for (auto const &work : pending)
@@ -3730,8 +3727,7 @@ struct AppRow {
   bool alternateMute = false;
   std::shared_ptr<AnimatedVolume> levelIcon;
   sound::WheelVolume wheel;
-  double last = 50, before = 0, expected = NAN;
-  ULONGLONG verifyAt = 0;
+  double last = 50, before = 0;
   IInspectable model{nullptr};
   bool beforeValid = false;
   ULONGLONG unnamedSince = 0;
@@ -3740,10 +3736,10 @@ struct AppRow {
   double wheelTarget = NAN;
   ULONGLONG wheelAt = 0;
 };
-// Last complete Core Audio snapshot from any Sound page. A new page's worker
-// has not read anything during the first frames (blank Input, master at 0).
-inline sound::Snapshot lastAudio;
-inline bool soundOpenedOnce = false;
+inline thread_local bool soundOpenedOnce = false;
+inline bool OpenMixerExpanded() {
+  return soundOpenedOnce && Wh_GetIntValue(L"nativeMixerExpanded", 1) != 0;
+}
 class SoundPage {
   X::FrameworkElement page_{nullptr}, frame_{nullptr};
   Journal journal_;
@@ -3754,6 +3750,8 @@ class SoundPage {
   // apart so an abandoned page still gives the frame its native height back.
   Journal frameJournal_;
   HWND host_ = nullptr;
+  // The host owns the snapshot across page replacements on its UI thread.
+  sound::Snapshot &lastAudio;
   std::shared_ptr<double> ownedHeight_ = std::make_shared<double>(NAN);
   double wantedHeight_ = 0;
   std::vector<std::shared_ptr<Menu>> menus_;
@@ -3787,6 +3785,7 @@ class SoundPage {
   sound::WheelVolume masterWheel_, microphoneWheel_;
   std::function<void()> volumeChanged_;
   bool preparing_ = false, prepared_ = false, rowsDirty_ = true;
+  bool sizePending_ = false;
   std::vector<std::pair<winrt::weak_ref<C::TextBlock>, M::TranslateTransform>> textBaselines_;
   sound::Audio audio_;
   bool sync_ = false, expanded_ = true, restoring_ = false;
@@ -3800,8 +3799,7 @@ class SoundPage {
   sound::Snapshot latest_;
   unsigned long long pending_ = 0;
   std::set<void *> appIds_;
-  std::wstring pendingInputId_;
-  unsigned long long pendingInput_ = 0;
+  std::set<void *> styledContainers_;
   X::DispatcherTimer gate_{nullptr};
   winrt::event_token gateTick_{};
   ULONGLONG gateStarted_ = 0;
@@ -4272,17 +4270,35 @@ class SoundPage {
     }
     return false;
   }
+  X::FrameworkElement PagePart(PCWSTR name) const {
+    if (auto part = page_.FindName(name).try_as<X::FrameworkElement>())
+      return part;
+    return Named(page_, name);
+  }
+  // Walk only the two controls' ancestor chains. A subtree search also
+  // visits every device and app row during the first arrange.
+  static bool ContainsControl(X::DependencyObject const &root, X::DependencyObject child) {
+    for (; child; child = M::VisualTreeHelper::GetParent(child))
+      if (root == child)
+        return true;
+    return false;
+  }
   void ResizeNative() {
     if (!frame_ || !footerBorder_)
       return;
-    auto viewport = Named(page_, L"ListContent").try_as<C::ScrollViewer>();
+    // Loading can run before the first arrange. Measuring at 1 DIP publishes
+    // a bogus height which the next layout then has to undo on screen.
+    sizePending_ = true;
+    auto width = float(page_.ActualWidth());
+    if (width <= 1)
+      return;
+    auto viewport = PagePart(L"ListContent").try_as<C::ScrollViewer>();
     if (!viewport)
       return;
     auto body = viewport.Content().try_as<X::FrameworkElement>();
-    auto header = Named(page_, L"PageHeader");
-    if (!body || !header)
+    auto header = PagePart(L"PageHeader");
+    if (!body || !header || header.ActualHeight() <= 0)
       return;
-    auto width = float(std::max(1., page_.ActualWidth()));
     body.Measure({width, INFINITY});
     footerBorder_.Measure({width, INFINITY});
     auto xamlRoot = page_.XamlRoot();
@@ -4294,6 +4310,7 @@ class SoundPage {
     double content =
         header.ActualHeight() + body.DesiredSize().Height + footerBorder_.DesiredSize().Height;
     wantedHeight_ = std::min(std::floor(cap * scale) / scale, std::ceil(content * scale) / scale);
+    sizePending_ = false;
     auto target = TargetHeight();
     if (target > 0 &&
         (!std::isfinite(frame_.Height()) || std::abs(frame_.Height() - target) > .25)) {
@@ -4574,8 +4591,7 @@ class SoundPage {
       }
       if (id.empty())
         throw winrt::hresult_error(E_INVALIDARG, L"Clicked microphone has no endpoint ID");
-      pendingInputId_ = id;
-      pendingInput_ = audio_.Send({sound::Action::Input, id});
+      audio_.Send({sound::Action::Input, id});
       input_->flyout.Hide();
     } catch (...) {
       auto error = winrt::to_hresult();
@@ -4642,12 +4658,8 @@ class SoundPage {
     if (input_->list.SelectedItem() != selected)
       input_->list.SelectedItem(selected);
     input_->button.IsEnabled(!state.input.empty());
-    if (pendingInput_ && state.applied >= pendingInput_) {
-      pendingInput_ = 0;
-    }
   }
-  void Mixer() {
-    auto title = Named(page_, L"MixerGroupTitle").as<C::TextBlock>();
+  void Mixer(C::TextBlock const &title) {
     auto header = Parent(title).as<C::Panel>();
     uint32_t index;
     if (!header.Children().IndexOf(title, index))
@@ -4734,11 +4746,19 @@ class SoundPage {
     // First Sound page in this shell process opens with VM collapsed: the shell
     // loads mixer rows last and asynchronously. The saved state is not changed
     // and applies from the next opening; a click saves the new state as usual.
-    expanded_ = soundOpenedOnce && Wh_GetIntValue(L"nativeMixerExpanded", 1) != 0;
+    expanded_ = OpenMixerExpanded();
     soundOpenedOnce = true;
     ApplyExpanded(false);
+    auto pressed = P::ButtonBase::IsPressedProperty();
+    auto token = mixerButton_.RegisterPropertyChangedCallback(
+        pressed, [this](auto &&, auto &&) { PrepareMixerPress(); });
+    revoke_.push_back([button = mixerButton_, pressed, token] {
+      button.UnregisterPropertyChangedCallback(pressed, token);
+    });
     Keep(mixerButton_.Click(winrt::auto_revoke, [this](auto &&, auto &&) {
       expanded_ = !expanded_;
+      if (expanded_)
+        rowsDirty_ = true;
       Wh_SetIntValue(L"nativeMixerExpanded", expanded_);
       ApplyExpanded(true);
     }));
@@ -4766,9 +4786,43 @@ class SoundPage {
       // SystemSettings_Audio_MixerLink uses the Segoe Fluent Volume3 glyph.
       mixerSettings_.Content(SymbolGlyph(page_, 0xe995));
   }
+  float MixerWidth() const {
+    // A list deferred from the first measure has no ActualWidth yet.
+    const double width = mixerList_.ActualWidth();
+    return float(width > 0 ? width : std::max(1., page_.ActualWidth()));
+  }
+  Journal mixerPress_;
+  void PrepareMixerPress() noexcept {
+    mixerPress_.Restore();
+    try {
+      if (restoring_ || !prepared_ || expanded_ || !mixerButton_.IsPressed() ||
+          mixerList_.Visibility() != X::Visibility::Collapsed ||
+          !mixerList_.Items().Size() || mixerList_.ContainerFromIndex(0))
+        return;
+      // Allow XAML to realize the list during the press, without allocating
+      // space for it. A release or cancellation restores the collapsed state.
+      mixerPress_.Save(mixerList_, X::UIElement::VisibilityProperty());
+      mixerPress_.Save(mixerList_, X::FrameworkElement::HeightProperty());
+      mixerPress_.Save(mixerList_, X::FrameworkElement::MarginProperty());
+      mixerPress_.Save(mixerList_, X::UIElement::OpacityProperty());
+      mixerPress_.Save(mixerList_, X::UIElement::IsHitTestVisibleProperty());
+      mixerList_.IsHitTestVisible(false);
+      mixerList_.Opacity(0);
+      // The virtualizing panel needs a nonempty viewport. Compensate its
+      // height in the zero-margin stack so the visible footer stays put.
+      double height = std::min(PanelCap(), 38. * mixerList_.Items().Size());
+      mixerList_.Margin({0, 0, 0, -height});
+      mixerList_.Height(height);
+      mixerList_.Visibility(X::Visibility::Visible);
+    } catch (...) {
+      mixerPress_.Restore();
+    }
+  }
   void ApplyExpanded(bool animate) {
+    mixerPress_.Restore();
     if (holding_) {
       holding_ = false;
+      openHold_ = openRebuilt_ = false;
       if (holdTimer_)
         holdTimer_.Stop();
     }
@@ -4801,21 +4855,21 @@ class SoundPage {
     from_ = mixerList_.Visibility() == X::Visibility::Visible ? mixerList_.ActualHeight() : 0;
     mixerList_.Visibility(X::Visibility::Visible);
     mixerList_.Height(NAN);
-    mixerList_.Measure({float(std::max(1., mixerList_.ActualWidth())), INFINITY});
+    const float width = MixerWidth();
+    mixerList_.Measure({width, INFINITY});
     // Rows realized by this measure (first expansion after a collapsed opening)
     // get hidden apps and 38 DIP heights before the target height is taken.
     if (expanded_)
       try {
         PrepareMixerRows();
         AlignTextBaselines();
-        mixerList_.Measure({float(std::max(1., mixerList_.ActualWidth())), INFINITY});
+        mixerList_.Measure({width, INFINITY});
       } catch (...) {
         Wh_Log(L"ExpandPrepareError %08X", winrt::to_hresult());
       }
     to_ = expanded_ ? mixerList_.DesiredSize().Height : 0;
     mixerList_.Height(from_);
     start_ = NowMs();
-    animFirst_ = true;
     EnsureAnimation();
     animation_.Start();
     StartAnimationLoop();
@@ -4827,8 +4881,7 @@ class SoundPage {
     return double(c.QuadPart) * 1000. / double(f.QuadPart);
   }
   std::function<void()> animationFrame_;
-  bool animFirst_ = false, renderingOn_ = false;
-  double frameStart_ = NAN;
+  bool renderingOn_ = false;
   winrt::event_token renderingToken_{};
   void StartAnimationLoop() {
     if (renderingOn_)
@@ -4871,10 +4924,6 @@ class SoundPage {
     animationFrame_ = [this] {
       auto t = std::min(1., (NowMs() - start_) / 220.);
       auto eased = PanelEase(t);
-      if (animFirst_) {
-        animFirst_ = false;
-        frameStart_ = frame_ && std::isfinite(frame_.Height()) ? frame_.Height() : wantedHeight_;
-      }
       // The shell may still add/reorder sessions while the list expands:
       // prepare new rows and re-measure the natural target on every tick.
       // A rebuild seen by the timer before LayoutUpdated must still be held.
@@ -4886,7 +4935,11 @@ class SoundPage {
           }
         } catch (...) {
         }
-      if (expanded_ && t < 1)
+      // When an already sized mixer appears, only opacity changes. Repeated
+      // Height(NAN) / Measure / Height(value) invalidates the entire page.
+      bool fadeOnly = holdAnimation_ && !crossfade_ && !rowsDirty_ && !sizePending_ &&
+                      std::abs(to_ - from_) < .25 && std::abs(arrowStart_ - 180.) < .25;
+      if (expanded_ && t < 1 && !fadeOnly)
         try {
           if (rowsDirty_ || RowSignature() != rowSignature_) {
             PrepareMixerRows();
@@ -4897,9 +4950,11 @@ class SoundPage {
           to_ = mixerList_.DesiredSize().Height;
         } catch (...) {
         }
-      mixerList_.Height(from_ + (to_ - from_) * eased);
-      arrow_.RenderTransform().as<M::RotateTransform>().Angle(
-          arrowStart_ + ((expanded_ ? 180. : 0.) - arrowStart_) * eased);
+      if (!fadeOnly) {
+        mixerList_.Height(from_ + (to_ - from_) * eased);
+        arrow_.RenderTransform().as<M::RotateTransform>().Angle(
+            arrowStart_ + ((expanded_ ? 180. : 0.) - arrowStart_) * eased);
+      }
       if (crossfade_) {
         auto f = std::min(1., t * 220 / 160);
         mixerList_.Opacity(1);
@@ -4910,7 +4965,9 @@ class SoundPage {
       } else
         mixerList_.Opacity(expanded_ ? std::min(1., t * 220 / 160)
                                      : std::max(0., 1 - t * 220 / 160));
-      if (t >= 1) {
+      if (fadeOnly && t * 220 < 160)
+        return;
+      if (t >= 1 || fadeOnly) {
         animation_.Stop();
         hideUnnamed_ = false;
         holdAnimation_ = false;
@@ -4950,6 +5007,11 @@ class SoundPage {
   void PrepareMixerRows() {
     SliderGeometry(master_);
     SliderGeometry(microphone_);
+    if (!expanded_ && mixerList_.Visibility() == X::Visibility::Collapsed) {
+      AlignRows();
+      rowsDirty_ = pendingRows_ = false;
+      return;
+    }
     auto style = Resource(page_, L"HeaderIconSliderStyle").try_as<X::Style>();
     std::vector<C::Slider> found;
     Find(mixerList_, [&](auto const &e) {
@@ -4969,7 +5031,6 @@ class SoundPage {
           row->model = RowModel(slider);
           row->last = slider.Value() > 0 ? slider.Value() : 50;
           row->beforeValid = false;
-          row->expected = NAN;
           row->unnamedSince = 0;
         }
         // AppName once per row model (it was read on every pass, dozens of times per
@@ -5003,7 +5064,8 @@ class SoundPage {
             container = p;
             break;
           }
-        if (auto item = container.try_as<C::ListViewItem>()) {
+        if (auto item = container.try_as<C::ListViewItem>();
+            item && styledContainers_.insert(winrt::get_abi(item)).second) {
           Set(item, X::UIElement::TransitionsProperty(),
               X::Media::Animation::TransitionCollection());
           Set(item, C::ContentControl::ContentTransitionsProperty(),
@@ -5014,9 +5076,6 @@ class SoundPage {
                                                               : X::Visibility::Visible);
         journal_.Save(container, X::UIElement::OpacityProperty());
         container.Opacity(unnamed && hideUnnamed_ ? 0 : 1);
-        if (slider && std::isfinite(row->expected) && GetTickCount64() >= row->verifyAt) {
-          row->expected = NAN;
-        }
       }
     AlignRows();
     rowsDirty_ = false;
@@ -5187,8 +5246,14 @@ class SoundPage {
     auto visibility = visible ? X::Visibility::Visible : X::Visibility::Collapsed;
     if (microphoneRow_.Visibility() != visibility) {
       microphoneRow_.Visibility(visibility);
+      sizePending_ = true;
     }
-    auto id = visible ? state.inputId : std::wstring{};
+    // A cached snapshot reserves the row during the first audio query. Never
+    // send a command to a device until the new worker confirms its identity.
+    bool live = visible && state.revision != 0;
+    if (microphone_.IsEnabled() != live)
+      microphone_.IsEnabled(live);
+    auto id = live ? state.inputId : std::wstring{};
     if (id != microphoneId_) {
       microphoneId_ = std::move(id);
       microphonePending_ = 0;
@@ -5203,8 +5268,8 @@ class SoundPage {
       microphoneSync_ = false;
     }
     UpdateEndpointLevelButton(microphoneLevelButton_, microphone_.Value());
-    if (microphoneMute_.IsEnabled() != state.inputMuteAvailable)
-      microphoneMute_.IsEnabled(state.inputMuteAvailable);
+    if (microphoneMute_.IsEnabled() != (live && state.inputMuteAvailable))
+      microphoneMute_.IsEnabled(live && state.inputMuteAvailable);
     if (microphoneMuted_ != state.inputMuted) {
       microphoneMuted_ = state.inputMuted;
       microphoneMute_.Content(MicrophoneGlyph(page_, state.inputMuted));
@@ -5217,13 +5282,9 @@ class SoundPage {
       C::ToolTipService::SetToolTip(microphoneMute_, winrt::box_value(name));
     }
   }
-  void Master(C::ItemsControl const &oldFooter, X::Style const &sliderStyle) {
+  void Master(X::Style const &sliderStyle) {
     // Keep the actual Footer and its native group/border visible. The shell uses
     // that slot when measuring the advanced page; a sibling is not equivalent.
-    footerBorder_ = Find(oldFooter, [](auto const &e) {
-                      auto border = e.template try_as<C::Border>();
-                      return border && border.BorderThickness().Top > 0;
-                    }).as<C::Border>();
     // The SV/VM divider in the colour of the Quick Settings block divider.
     {
       journal_.Save(footerBorder_, C::Border::BorderBrushProperty());
@@ -5329,7 +5390,7 @@ class SoundPage {
     C::Grid grid{nullptr};
     for (auto ancestor = Parent(footerBorder_); ancestor; ancestor = Parent(ancestor)) {
       if (auto candidate = ancestor.try_as<C::Grid>();
-          candidate && Find(candidate, [&](auto const &element) { return element == headerBack_; })) {
+          candidate && ContainsControl(candidate, headerBack_)) {
         grid = candidate;
         break;
       }
@@ -5401,16 +5462,16 @@ class SoundPage {
   }
 
 public:
-  explicit SoundPage(X::FrameworkElement const &page, HWND host,
+  explicit SoundPage(X::FrameworkElement const &page, HWND host, sound::Snapshot &cache,
                      std::function<void()> volumeChanged)
-      : page_(page), host_(host), settings_(SettingsSnapshot()),
+      : page_(page), host_(host), lastAudio(cache), settings_(SettingsSnapshot()),
         volumeChanged_(std::move(volumeChanged)) {
     BeginExitWork(page_);
   }
   void MasterGlyph(float value, bool muted) {
     if (masterAnimation_)
       try {
-        masterAnimation_->Update(value, muted);
+        masterAnimation_->Update(value, muted, page_);
         return;
       } catch (...) {
         Wh_Log(L"MasterAnimationError %08X", winrt::to_hresult());
@@ -5479,9 +5540,7 @@ public:
     if (lastAudio.revision) {
       auto c = lastAudio;
       c.applied = s.applied;
-      c.error = s.error;
-      c.masterNoticeAt = 0;
-      c.inputVolumeAvailable = false;
+      c.revision = 0;
       return c;
     }
     return s;
@@ -5512,11 +5571,18 @@ public:
     return page_ && page_.IsLoaded();
   }
   bool Apply() {
-    auto outputTitle = Named(page_, L"OutputGroupTitle");
-    auto output = Named(page_, L"ListWithOutputGroupTitle").try_as<C::ListView>();
-    auto spatialTitle = Named(page_, L"SpatialGroupTitle");
-    auto mixer = Named(page_, L"MixerGroupTitle");
-    auto oldFooter = Named(page_, L"Footer").try_as<C::ItemsControl>();
+    for (auto e = Parent(page_); e; e = Parent(e))
+      if (e.Name() == L"L2Frame") {
+        frame_ = e;
+        break;
+      }
+    if (!frame_)
+      return false;
+    auto outputTitle = PagePart(L"OutputGroupTitle");
+    auto output = PagePart(L"ListWithOutputGroupTitle").try_as<C::ListView>();
+    auto spatialTitle = PagePart(L"SpatialGroupTitle");
+    auto mixer = PagePart(L"MixerGroupTitle");
+    auto oldFooter = PagePart(L"Footer").try_as<C::ItemsControl>();
     auto style = Resource(page_, L"HeaderIconSliderStyle").try_as<X::Style>();
     if (!outputTitle || !output || !spatialTitle || !mixer || !oldFooter || !style)
       return false;
@@ -5527,19 +5593,21 @@ public:
     mixerList_ = Find(mixerRoot, [](auto const &e) {
                    return bool(e.template try_as<C::ListView>());
                  }).try_as<C::ListView>();
-    if (!spatial || !mixerList_ || !Parent(output).try_as<C::StackPanel>() ||
-        !Find(oldFooter, [](auto const &e) {
-          auto border = e.template try_as<C::Border>();
-          return border && border.BorderThickness().Top > 0;
-        }))
+    footerBorder_ = Find(oldFooter, [](auto const &e) {
+      auto border = e.template try_as<C::Border>();
+      return border && border.BorderThickness().Top > 0;
+    }).try_as<C::Border>();
+    if (!spatial || !mixerList_ || !Parent(output).try_as<C::StackPanel>() || !footerBorder_)
       return false;
+    // Overlap endpoint discovery with construction of the XAML controls.
+    audio_.Start(volumeChanged_, settings_.sound.microphoneAuto);
     if (auto original = output.ItemContainerStyle())
       pickerBase_ = original.BasedOn();
     for (auto heading : {outputTitle, spatialTitle, mixer})
       NormalizeGroup(heading);
-    for (auto name : {L"PageTitleText", L"PageTitle"})
-      if (!pageTitle_)
-        pageTitle_ = Named(page_, name).try_as<C::TextBlock>();
+    auto titleText = PagePart(L"PageTitleText").try_as<C::TextBlock>();
+    auto title = PagePart(L"PageTitle").try_as<C::TextBlock>();
+    pageTitle_ = titleText ? titleText : title;
     for (auto heading : {outputTitle, spatialTitle}) {
       journal_.Save(heading, X::FrameworkElement::MarginProperty());
       heading.Margin({20, 10, 20, HeadingBottom()});
@@ -5552,15 +5620,16 @@ public:
     spatialPicker_ = MenuFor(MenuKind::Spatial)->button;
     // Hide the dedicated group along with its margins and separator.
     for (auto group = Parent(spatialTitle); group && group != page_; group = Parent(group)) {
-      if (Find(group, [&](auto const &e) { return e == outputTitle || e == mixer || e == inputBlock_; }))
+      if (ContainsControl(group, outputTitle) || ContainsControl(group, mixer) ||
+          ContainsControl(group, inputBlock_))
         break;
-      if (Find(group, [&](auto const &e) { return e == spatialPicker_; }))
+      if (ContainsControl(group, spatialPicker_))
         spatialSection_ = group;
     }
     ApplySpatialVisibility();
-    Mixer();
-    Master(oldFooter, style);
-    if (auto back = Named(page_, L"BackButton").try_as<C::Button>()) {
+    Mixer(mixer.as<C::TextBlock>());
+    Master(style);
+    if (auto back = PagePart(L"BackButton").try_as<C::Button>()) {
       headerBack_ = back;
       Set(back, X::FrameworkElement::WidthProperty(), winrt::box_value(32.));
       Set(back, X::FrameworkElement::HeightProperty(), winrt::box_value(32.));
@@ -5666,20 +5735,15 @@ public:
     if (headerBack_)
       PrepareSettingsHeader();
     PositionSoundSettings();
-    for (auto name : {L"PageTitleText", L"PageTitle"})
-      if (auto t = Named(page_, name).try_as<C::TextBlock>()) {
+    for (auto const &t : {titleText, title})
+      if (t) {
         journal_.Save(t, C::TextBlock::TextProperty());
         t.Text(sound::Text(L"Sound", L"Звук", L"Sonido", L"Sound", L"Som", L"声音"));
         TextLine(t, 19.6);
       }
     journal_.Save(page_, X::FrameworkElement::HeightProperty());
     page_.Height(NAN);
-    for (auto e = Parent(page_); e; e = Parent(e))
-      if (e.Name() == L"L2Frame") {
-        frame_ = e;
-        break;
-      }
-    if (frame_) {
+    {
       frameJournal_.Save(frame_, X::FrameworkElement::MinHeightProperty());
       frame_.MinHeight(0);
       auto property = X::FrameworkElement::HeightProperty();
@@ -5700,7 +5764,6 @@ public:
         }
       });
     }
-    audio_.Start(volumeChanged_, settings_.sound.microphoneAuto);
     return true;
   }
   void PrepareInitialLayout() {
@@ -5778,9 +5841,11 @@ public:
   PCWSTR HeightKey() const {
     return expanded_ ? L"nativeLastHeightExpanded" : L"nativeLastHeightCollapsed";
   }
-  double TargetHeight() const { return gating_ && heldHeight_ > 0 ? heldHeight_ : wantedHeight_; }
+  double TargetHeight() const {
+    return (gating_ || openHold_) && heldHeight_ > 0 ? heldHeight_ : wantedHeight_;
+  }
   void RememberHeight() {
-    if (gating_ || wantedHeight_ <= 0 || (animation_ && animation_.IsEnabled()))
+    if (gating_ || openHold_ || wantedHeight_ <= 0 || (animation_ && animation_.IsEnabled()))
       return;
     int value = int(std::lround(wantedHeight_ * 100));
     int &saved = expanded_ ? savedExpanded_ : savedCollapsed_;
@@ -5789,13 +5854,16 @@ public:
       Wh_SetIntValue(HeightKey(), value);
     }
   }
-  void StartGate() {
+  void ReserveOpeningHeight() {
     heldHeight_ = Wh_GetIntValue(HeightKey(), 0) / 100.;
-    if (heldHeight_ > 0)
+    if (heldHeight_ > 0) {
       heldHeight_ = std::min(heldHeight_, PanelCap());
-    gating_ = heldHeight_ > 0;
-    if (gating_)
       SetPanelHeight(heldHeight_);
+    }
+  }
+  void StartGate() {
+    ReserveOpeningHeight();
+    gating_ = heldHeight_ > 0;
     gateJournal_.Save(page_, X::UIElement::OpacityProperty());
     page_.Opacity(0);
     gateStarted_ = GetTickCount64();
@@ -5841,13 +5909,13 @@ public:
       // Three ticks (~48 ms) with the same labels: provisional selections and new
       // VM row bindings settle before the content is shown.
       if (gateStable_ >= 3 || GetTickCount64() - gateStarted_ >= 400)
-        EndGate(ready);
+        EndGate();
     } catch (...) {
       Wh_Log(L"OpenGateError %08X", winrt::to_hresult());
-      EndGate(false);
+      EndGate();
     }
   }
-  void EndGate(bool ready) {
+  void EndGate() {
     if (gate_)
       gate_.Stop();
     gating_ = false;
@@ -6034,9 +6102,12 @@ public:
       holdSignature_ = sig;
       // The shell adds sessions with pauses of more than 48 ms: ~100 ms of quiet.
       auto waited = GetTickCount64() - holdStarted_;
-      // Opening without a refill: the previous list was current; 200 ms of quiet.
-      bool settled =
-          openHold_ ? (openRebuilt_ ? holdStable_ >= 6 : holdStable_ >= 12) : holdStable_ >= 6;
+      // A fully bound, unchanged list need not wait for the slow refill
+      // timeout. Keep the longer path for missing data and changed sessions.
+      bool sameSize = openHold_ && heldHeight_ > 0 && !sizePending_ &&
+                      std::abs(wantedHeight_ - heldHeight_) < .25;
+      bool settled = holdStable_ >= (openHold_ && !openRebuilt_ ? 12 : 6) ||
+                     (sameSize && holdStable_ >= 3 && DataReady(true));
       if (settled || waited >= 600)
         EndHold();
     } catch (...) {
@@ -6050,7 +6121,8 @@ public:
     holding_ = false;
     if (holdTimer_)
       holdTimer_.Stop();
-    if (openHold_) {
+    bool opening = openHold_;
+    if (opening) {
       openHold_ = false;
       openRebuilt_ = false;
     }
@@ -6064,12 +6136,17 @@ public:
     if (auto rotation = arrow_.RenderTransform().try_as<M::RotateTransform>())
       arrowStart_ = rotation.Angle();
     from_ = mixerList_.ActualHeight();
+    // The shell can rebuild the list in several steps after idle. If the
+    // final count changed, animate from the reserved panel height once.
+    if (opening && !gating_ && heldHeight_ > 0 && wantedHeight_ > 0)
+      from_ = std::max(0., from_ + heldHeight_ - wantedHeight_);
     mixerList_.Height(NAN);
     mixerList_.Measure({float(std::max(1., mixerList_.ActualWidth())), INFINITY});
     to_ = mixerList_.DesiredSize().Height;
     mixerList_.Height(from_);
+    if (opening && !gating_ && heldHeight_ > 0 && std::abs(to_ - from_) >= .25)
+      ResizeNative();
     start_ = NowMs();
-    animFirst_ = true;
     EnsureAnimation();
     holdAnimation_ = true;
     animation_.Start();
@@ -6096,7 +6173,6 @@ public:
     if (!rowsTimer_.IsEnabled())
       rowsTimer_.Start();
   }
-  void MarkRowsDirty() { rowsDirty_ = true; }
   // Divider -> SV rail and SV rail -> panel edge: one StepPx each. The divider
   // is a 1 DIP border (one pixel), the SV control 32 DIP (centre at 16).
   void FooterMargins() {
@@ -6124,6 +6200,8 @@ public:
         mixerList_.Visibility() != X::Visibility::Visible ||
         !winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled())
       return;
+    if (!gating_)
+      ReserveOpeningHeight();
     openHold_ = true;
     openRebuilt_ = false;
     holding_ = true;
@@ -6202,8 +6280,10 @@ public:
     if (rowsDirty_) {
       PrepareMixerRows();
       AlignTextBaselines();
-      ResizeNative();
+      sizePending_ = true;
     }
+    if (sizePending_)
+      ResizeNative();
     // A shell write of the stock L2 height must not survive until the 200ms
     // maintenance pass. Correct it in layout, while this sound page owns it.
     if (auto target = TargetHeight();
@@ -6402,9 +6482,7 @@ public:
           if (before > 0)
             row->last = before;
           auto next = before > 0 ? 0 : row->last;
-          bool sent = WriteVolume(slider, row->model, next);
-          row->expected = sent ? next : NAN;
-          row->verifyAt = GetTickCount64() + 600;
+          WriteVolume(slider, row->model, next);
         }
       } catch (...) {
         Wh_Log(L"Native mute model: %08X", winrt::to_hresult());
@@ -6534,6 +6612,7 @@ public:
       } catch (...) {
       }
     revoke_.clear();
+    mixerPress_.Restore();
     journal_.Restore();
     frameJournal_.Restore();
     rows_.clear();
@@ -6548,6 +6627,7 @@ public:
     if (restoring_)
       return;
     restoring_ = true;
+    mixerPress_.Restore();
     commandJournal_.Restore();
     CancelExitWork(page_);
     if (gate_) {
@@ -6595,6 +6675,8 @@ public:
       } catch (...) {
       }
     revoke_.clear();
+    for (auto const &menu : menus_)
+      DetachRetiredPicker(menu->button, menu->flyout);
     journal_.undo.clear();
     journal_.saved.clear();
     frameJournal_.Restore();
@@ -6615,11 +6697,8 @@ public:
 
 
 namespace native {
-// System volume of the Quick Settings row, with the logic of SV on the Sound
-// page: the slider is the mod's own and writes go straight to the default
-// render endpoint (the role the Sound page uses), with the same mute rule
-// (sound::SavedVolume: mute = level 0, unmute = last level). The shell's own
-// slider updates the level through its pipeline and lags behind the pointer.
+// The Quick Settings slider writes directly to the default render endpoint.
+// Windows handles the original mute button. Dragging the slider to zero also mutes.
 // Changes made elsewhere arrive through the endpoint's volume callback (the
 // values come with it, no re-read); a default-device change re-opens the
 // endpoint. Core Audio callbacks store plain values and post an integer window
@@ -6696,14 +6775,11 @@ class QuickVolume {
   winrt::com_ptr<VolumeNotify> volumeNotify_;
   winrt::com_ptr<DeviceNotify> deviceNotify_;
   bool deviceRegistered_ = false;
-  std::map<std::wstring, sound::SavedVolume> saved_;
-  std::wstring id_;
   int mutedSet_ = -1;
   void CloseEndpoint() {
     if (volume_ && volumeNotify_)
       volume_->UnregisterControlChangeNotify(volumeNotify_.get());
     volume_ = nullptr;
-    id_.clear();
     mutedSet_ = -1;
   }
   void OpenEndpoint() {
@@ -6713,11 +6789,6 @@ class QuickVolume {
     winrt::com_ptr<IMMDevice> device;
     if (FAILED(enumerator_->GetDefaultAudioEndpoint(eRender, eMultimedia, device.put())))
       return;
-    LPWSTR id = nullptr;
-    if (SUCCEEDED(device->GetId(&id)) && id) {
-      id_ = id;
-      CoTaskMemFree(id);
-    }
     if (FAILED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
                                 volume_.put_void()))) {
       volume_ = nullptr;
@@ -6733,20 +6804,19 @@ public:
   QuickVolume &operator=(QuickVolume const &) = delete;
   // On the UI thread. `changed(value,muted)` runs there after any change of the
   // endpoint's level or mute; `reopened` after the default device changed.
-  bool Open(std::shared_ptr<VolumePulse> pulse, std::function<void(float, bool)> changed,
+  void Open(std::shared_ptr<VolumePulse> pulse, std::function<void(float, bool)> changed,
             std::function<void()> reopened) {
     SetPulse(std::move(pulse));
     changed_ = std::move(changed);
     reopened_ = std::move(reopened);
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
                                 __uuidof(IMMDeviceEnumerator), enumerator_.put_void())))
-      return false;
+      return;
     volumeNotify_ = winrt::make_self<VolumeNotify>(state_);
     deviceNotify_ = winrt::make_self<DeviceNotify>(state_);
     deviceRegistered_ =
         SUCCEEDED(enumerator_->RegisterEndpointNotificationCallback(deviceNotify_.get()));
     OpenEndpoint();
-    return bool(volume_);
   }
   // Called on the UI thread after Runtime has installed its window subclass.
   void SetPulse(std::shared_ptr<VolumePulse> pulse) {
@@ -6777,7 +6847,6 @@ public:
         reopened_();
     } else if (volume) {
       mutedSet_ = muted ? 1 : 0;
-      saved_[id_].Observe(value, muted);
       if (changed_)
         changed_(value, muted);
     }
@@ -6812,7 +6881,6 @@ public:
       return false;
     muted = m;
     mutedSet_ = m ? 1 : 0;
-    saved_[id_].Observe(value, muted);
     return true;
   }
   // As SV (sound::Audio::Execute): level from the slider, muted exactly at 0. The
@@ -6827,24 +6895,56 @@ public:
       volume_->SetMute(muted, nullptr);
       mutedSet_ = muted;
     }
-    saved_[id_].Observe(value, muted);
-  }
-  void ToggleMute() {
-    if (!volume_)
-      return;
-    float before = 0;
-    BOOL muted = FALSE;
-    if (FAILED(volume_->GetMasterVolumeLevelScalar(&before)) || FAILED(volume_->GetMute(&muted)))
-      return;
-    auto &saved = saved_[id_];
-    saved.Observe(before, muted);
-    auto value = saved.Toggle(before, muted);
-    volume_->SetMasterVolumeLevelScalar(value, nullptr);
-    volume_->SetMute(value <= 0, nullptr);
-    mutedSet_ = value <= 0 ? 1 : 0;
   }
 };
 } // namespace native
+
+
+
+namespace native {
+// The native media widget lives above ControlCenterView. Watch only its
+// visibility, so starting a new session doesn't require a tree-wide listener.
+class MediaWidgetVisibility {
+  X::FrameworkElement widget_{nullptr};
+  Journal journal_;
+
+public:
+  bool Attached() const { return widget_ && widget_.IsLoaded(); }
+
+  void Restore() {
+    journal_.Restore();
+    widget_ = nullptr;
+  }
+
+  void Hide(X::FrameworkElement const &widget) {
+    if (widget == widget_)
+      return;
+    Restore();
+    if (!widget)
+      return;
+    auto property = X::UIElement::VisibilityProperty();
+    journal_.Save(widget, property);
+    auto token = widget.RegisterPropertyChangedCallback(
+        property, [](X::DependencyObject const &sender, auto const &) {
+          try {
+            if (auto item = sender.try_as<X::UIElement>();
+                !stopping && item && item.Visibility() != X::Visibility::Collapsed)
+              item.Visibility(X::Visibility::Collapsed);
+          } catch (...) {
+            Wh_Log(L"Media widget visibility: %08X", winrt::to_hresult());
+          }
+        });
+    // The journal runs backwards. Remove the listener before restoring the
+    // shell's binding or clearing our local value.
+    journal_.undo.push_back([widget, property, token] {
+      widget.UnregisterPropertyChangedCallback(property, token);
+    });
+    widget.Visibility(X::Visibility::Collapsed);
+    widget_ = widget;
+  }
+};
+} // namespace native
+
 
 
 
@@ -7053,6 +7153,7 @@ private:
     bool known = false;
   };
   std::mutex lock_;
+  std::function<void()> notify_;
   std::condition_variable wake_;
   std::thread worker_;
   bool stop_ = false;
@@ -7142,11 +7243,17 @@ private:
     return result;
   }
   void Publish(Result result, LONG writeError = ERROR_SUCCESS) {
-    std::lock_guard guard(lock_);
-    result.revision = result_.revision + 1;
-    if (writeError)
-      result.error = int(writeError);
-    result_ = result;
+    std::function<void()> notify;
+    {
+      std::lock_guard guard(lock_);
+      result.revision = result_.revision + 1;
+      if (writeError)
+        result.error = int(writeError);
+      result_ = result;
+      notify = notify_;
+    }
+    if (notify)
+      notify();
   }
   LONG Apply(HMONITOR monitor, int value, Backend expected) {
     auto state = hdr::Probe(monitor);
@@ -7222,6 +7329,10 @@ public:
     if (worker_.joinable())
       worker_.join();
   }
+  void SetNotify(std::function<void()> notify) {
+    std::lock_guard guard(lock_);
+    notify_ = std::move(notify);
+  }
   void Read(HMONITOR monitor) {
     {
       std::lock_guard guard(lock_);
@@ -7229,7 +7340,7 @@ public:
     }
     wake_.notify_all();
   }
-  void Write(HMONITOR monitor, int value, Backend expected = Backend::Ddc) {
+  void Write(HMONITOR monitor, int value, Backend expected) {
     {
       std::lock_guard guard(lock_);
       writeMonitor_ = monitor;
@@ -7760,6 +7871,8 @@ class QuickPage {
   Journal tileShapeJournal_;
   Journal batteryJournal_;
   Journal footerVisibilityJournal_;
+  MediaWidgetVisibility mediaWidget_;
+  ULONGLONG nextMediaSearch_ = 0;
   std::set<std::pair<void *, int>> batteryDone_;
   winrt::weak_ref<X::FrameworkElement> movedBatteryFooter_;
   bool changingBattery_ = false;
@@ -7768,7 +7881,13 @@ class QuickPage {
   std::set<void *> thinSliders_;
   std::set<std::pair<void *, int>> done_;
   ULONGLONG lastEnsure_ = 0;
-  bool dirty_ = true, restoring_ = false;
+  bool dirty_ = true, restoring_ = false, arranging_ = false;
+  bool pendingVolume_ = false, pendingBrightness_ = false;
+  ULONGLONG openingLayoutUntil_ = 0;
+  Journal openingHeight_;
+  bool checkedOpeningHeight_ = false;
+  int savedQuickHeight_ = 0;
+  unsigned layoutRetries_ = 0;
   int pagerTheme_ = -1;
   double fittedGlyphSize_ = 0;
   X::Style normalPip_{nullptr}, selectedPip_{nullptr};
@@ -7803,7 +7922,6 @@ class QuickPage {
   ULONGLONG missingBrightnessSince_ = 0;
   bool nativeBrightnessAvailable_ = false;
   C::Button night_{nullptr}, display_{nullptr};
-  X::FrameworkElement brightnessGlyph_{nullptr};
   C::Slider bright_{nullptr};
   U::AnimatedIcon nightIcon_{nullptr};
   U::IAnimatedIconStatics statics_{nullptr};
@@ -7819,10 +7937,7 @@ class QuickPage {
   int nightStartPage_ = 0;
   int nightSearchPage_ = 0;
   ULONGLONG nightSearchAfter_ = 0;
-  U::AnimatedVisualPlayer brightPlayer_{nullptr};
-  U::IAnimatedVisualSource2 brightSource_{nullptr};
-  double brightFrom_ = 0, brightTo_ = 1;
-  HMONITOR monitor_ = nullptr;
+  HMONITOR monitor_ = nullptr, requestedMonitor_ = nullptr;
   unsigned seenRevision_ = 0;
   ULONGLONG lastRead_ = 0, lastUser_ = 0;
   bool sync_ = false, visible_ = false;
@@ -7844,7 +7959,7 @@ class QuickPage {
     return done_.insert({winrt::get_abi(object), tag}).second;
   }
   SliderLook Look() { return {journal_, revoke_, thinSliders_}; }
-  // The volume row's own slider and mute button (QuickVolume).
+  // The custom slider shares the Windows mute button.
   std::unique_ptr<QuickVolume> quickVolume_;
   std::shared_ptr<VolumePulse> volumePulse_;
   ModSettings settings_;
@@ -7852,14 +7967,14 @@ class QuickPage {
   P::ButtonBase quickMute_{nullptr};
   C::Button quickMixerButton_{nullptr};
   IInspectable originalMixerIcon_{nullptr};
-  std::shared_ptr<AnimatedVolume> quickIcon_;
+  std::unique_ptr<AnimatedVolume> quickIcon_;
   sound::WheelVolume volumeWheel_;
   int quickGlyph_ = -2;
   bool quickSync_ = false, quickAvailable_ = false;
   ULONGLONG quickUserAt_ = 0;
   // As ApplyMaster on the Sound page: while the slider is being moved (400 ms
   // after the last own step) the echo of our own writes does not move it back.
-  void ApplyVolume(float value, bool muted, bool available) {
+  void ApplyVolume(float value, bool muted, bool available, bool presenting = false) {
     if (!quickSlider_)
       return;
     quickAvailable_ = available;
@@ -7878,23 +7993,36 @@ class QuickPage {
       value = float(quickSlider_.Value() / 100);
       muted = value <= 0;
     }
-    QuickGlyph(value, muted);
+    QuickGlyph(value, muted, presenting);
   }
-  void QuickGlyph(float value, bool muted) {
-    if (quickIcon_)
-      quickIcon_->Update(value, muted, quickAvailable_);
-    else if (int glyph = sound::VolumeIcon(value, muted); quickMute_ && glyph != quickGlyph_) {
+  void QuickGlyph(float value, bool muted, bool presenting = false) {
+    if (quickIcon_) {
+      try {
+        auto visual = quickIcon_->Isolated();
+        if (quickMute_ && quickMute_.Content() != visual) {
+          quickMute_.Content(visual);
+          presenting = true;
+        }
+        quickIcon_->Update(value, muted || !quickAvailable_, view_, presenting);
+        return;
+      } catch (...) {
+        Wh_Log(L"Quick volume animation: %08X", winrt::to_hresult());
+        quickIcon_.reset();
+        quickGlyph_ = -2;
+      }
+    }
+    if (int glyph = sound::VolumeIcon(value, muted); quickMute_ && glyph != quickGlyph_) {
       quickMute_.Content(VolumeGlyph(view_, glyph));
       quickGlyph_ = glyph;
     }
   }
-  void RefreshVolume() {
+  void RefreshVolume(bool presenting = false) {
     if (!quickSlider_)
       return;
     float value = 0;
     bool muted = false;
     bool ok = quickVolume_ && quickVolume_->Read(value, muted);
-    ApplyVolume(value, muted, ok);
+    ApplyVolume(value, muted, ok, presenting);
   }
   // The media widget above Quick Settings: the shell hides it a few frames
   // after the Sound command runs, and the panel window's visible area follows
@@ -7928,6 +8056,15 @@ class QuickPage {
     for (auto e = Parent(from); e; e = Parent(e))
       top = e;
     return Named(top, L"MediaTransportControls");
+  }
+  void HideMediaWidget(bool opening) {
+    if (!settings_.hideMediaWidget || mediaWidget_.Attached())
+      return;
+    auto now = GetTickCount64();
+    if (!opening && now < nextMediaSearch_)
+      return;
+    nextMediaSearch_ = now + 500;
+    mediaWidget_.Hide(FindMedia(view_));
   }
   // Brightness -> volume rail and volume rail -> panel edge are one StepPx each
   // at every scale. The native slider items have their own rounding, so the
@@ -8117,7 +8254,7 @@ class QuickPage {
     C::ToolTipService::SetToolTip(b, winrt::box_value(name));
     return b;
   }
-  C::Button ShortcutButton(sound::QuickShortcut action, double iconSize = 0) {
+  C::Button ShortcutButton(sound::QuickShortcut action) {
     using S = sound::QuickShortcut;
     PCWSTR name = nullptr, uri = nullptr;
     wchar_t glyph = 0;
@@ -8182,7 +8319,7 @@ class QuickPage {
     }
     auto button = IconButton(name);
     button.Margin({4, 0, 4, 0});
-    button.Content(SymbolGlyph(view_, glyph, iconSize > 0 ? iconSize : FittedGlyphSize(view_)));
+    button.Content(SymbolGlyph(view_, glyph, FittedGlyphSize(view_)));
     Keep(button.Click(winrt::auto_revoke, [uri](auto &&, auto &&) {
       ShellExecuteW(nullptr, L"open", uri, nullptr, nullptr, SW_SHOWNORMAL);
     }));
@@ -8248,14 +8385,6 @@ class QuickPage {
     auto row = Grid(L"40,*,40");
     row.Height(39.2);
     row.Visibility(X::Visibility::Collapsed);
-    try {
-      BrightnessIcon();
-      brightnessGlyph_ = brightPlayer_;
-    } catch (...) {
-      Wh_Log(L"QuickBrightnessPlayerError %08X", winrt::to_hresult());
-      brightnessGlyph_ = SymbolGlyph(view_, 0xe706);
-    }
-    row.Children().Append(brightnessGlyph_);
     bright_ = C::Slider();
     if (auto style = Resource(view_, L"HeaderIconSliderStyle").try_as<X::Style>())
       bright_.Style(style);
@@ -8277,7 +8406,6 @@ class QuickPage {
       lastUser_ = GetTickCount64();
       brightCache[monitor_] = {value, brightnessBackend_};
       ddc_->Write(monitor_, value, brightnessBackend_);
-      ShowBrightness(value);
     }));
     Keep(bright_.PointerWheelChanged(
         winrt::auto_revoke, [this](auto &&, X::Input::PointerRoutedEventArgs const &args) {
@@ -8298,54 +8426,6 @@ class QuickPage {
         }));
     brightRow_ = row;
     return row;
-  }
-  // QA_Brightness has two markers, Brightness_at_0 and Brightness_at_100: the
-  // icon is drawn for a level between them (the native slider's player). An
-  // AnimatedVisualPlayer shows it at the slider's level; AnimatedIcon could only
-  // snap to the two ends.
-  void BrightnessIcon() {
-    auto source = NativeSource(L"ControlCenter.QA_Brightness");
-    brightSource_ = source;
-    if (auto markers = source.Markers()) {
-      if (markers.HasKey(L"Brightness_at_0"))
-        brightFrom_ = markers.Lookup(L"Brightness_at_0");
-      if (markers.HasKey(L"Brightness_at_100"))
-        brightTo_ = markers.Lookup(L"Brightness_at_100");
-    }
-    winrt::Windows::Foundation::IActivationFactory factory{nullptr};
-    try {
-      factory = winrt::get_activation_factory<U::AnimatedVisualPlayer>();
-    } catch (...) {
-      auto mux = GetModuleHandleW(L"Microsoft.UI.Xaml.dll");
-      if (!mux)
-        throw;
-      factory = NativeFactory(L"Microsoft.UI.Xaml.Controls.AnimatedVisualPlayer", mux);
-    }
-    // Composable class: IActivationFactory::ActivateInstance returns E_NOTIMPL.
-    IInspectable inner{nullptr};
-    brightPlayer_ = factory.as<U::IAnimatedVisualPlayerFactory>().CreateInstance(nullptr, inner);
-    brightPlayer_.AutoPlay(false);
-    brightPlayer_.Source(source.as<U::IAnimatedVisualSource>());
-    brightPlayer_.Width(16);
-    brightPlayer_.Height(16);
-    brightPlayer_.IsHitTestVisible(false);
-    brightPlayer_.HorizontalAlignment(X::HorizontalAlignment::Center);
-    brightPlayer_.VerticalAlignment(X::VerticalAlignment::Center);
-  }
-  void ShowBrightness(int value) {
-    if (!brightPlayer_)
-      return;
-    try {
-      if (brightSource_) {
-        bool light = view_.ActualTheme() == X::ElementTheme::Light;
-        brightSource_.SetColorProperty(L"Foreground",
-                                       light ? winrt::Windows::UI::Color{0xE4, 0, 0, 0}
-                                             : winrt::Windows::UI::Color{0xFF, 0xFF, 0xFF, 0xFF});
-      }
-      brightPlayer_.SetProgress(brightFrom_ +
-                                (brightTo_ - brightFrom_) * std::clamp(value, 0, 100) / 100.);
-    } catch (...) {
-    }
   }
   // Night light status, read (never written) from the shell's CloudStore state
   // (byte 18: 0x15 on, 0x13 off).
@@ -8497,8 +8577,7 @@ class QuickPage {
     FinishNightSearch();
     OpenNightSettings();
   }
-  X::FrameworkElement NativeBrightnessRow() {
-    auto group = Named(view_, L"SlidersGroup");
+  X::FrameworkElement NativeBrightnessRow(X::FrameworkElement const &group) {
     auto icon = Named(group, L"BrightnessPlayer");
     if (!icon)
       return nullptr;
@@ -8667,19 +8746,22 @@ class QuickPage {
     }
     return now - missingBrightnessSince_ >= 250;
   }
-  void PlaceDisplayActions() {
+  void PlaceDisplayActions(X::FrameworkElement const &group, bool opening) {
     if (!settingsRow_ || !night_ || !display_ || std::exchange(placingBrightness_, true))
       return;
     struct Reset {
       bool &flag;
       ~Reset() { flag = false; }
     } reset{placingBrightness_};
-    auto nativeRow = NativeBrightnessRow();
+    auto nativeRow = NativeBrightnessRow(group);
     if (!settings_.brightnessEnabled && nativeRow && First(nativeRow, 76))
       Set(nativeRow, X::UIElement::VisibilityProperty(), winrt::box_value(X::Visibility::Collapsed));
     auto nativeSlider = NativeBrightnessSlider(nativeRow);
     WatchNativeBrightnessTip(nativeSlider);
     bool nativeVisible = settings_.brightnessEnabled && NativeBrightnessUsable(nativeRow, nativeSlider);
+    // Resolve the cache and any completed monitor read before deciding which
+    // row owns the buttons. Never lay them out in both rows on the first pass.
+    Brightness(opening, nativeVisible);
     if (nativeBright_ && (!nativeVisible || nativeBright_ != nativeSlider ||
                          nativeBrightRow_.get() != nativeRow))
       RestoreNativeBrightness();
@@ -8697,6 +8779,9 @@ class QuickPage {
         alignPasses_ = 0;
       }
       bright_.Visibility(moved ? X::Visibility::Collapsed : X::Visibility::Visible);
+      // DDC can finish between two layout passes. Style the row as soon as
+      // it becomes visible, including the native control on a laptop.
+      pendingBrightness_ = show && !StyleBrightness();
     }
     // A native row kept in place can already provide its own Display button.
     bool nativeDisplay = !moved && nativeVisible && Find(nativeRow, [](auto const &e) {
@@ -8737,8 +8822,6 @@ class QuickPage {
       }
       visibleShortcuts_ = std::move(shortcuts);
     }
-    if (brightnessGlyph_)
-      brightnessGlyph_.Visibility(show ? X::Visibility::Collapsed : X::Visibility::Visible);
   }
   void BrightnessName() {
     if (!bright_)
@@ -8752,7 +8835,7 @@ class QuickPage {
       X::Automation::AutomationProperties::SetName(bright_, name);
   }
   bool PanelVisible() { return WindowShown(host_); }
-  void ApplyBright(int value, bool nativeAvailable) {
+  void ApplyBright(int value) {
     ddcBrightness_ = value;
     if (!bright_)
       return;
@@ -8761,34 +8844,32 @@ class QuickPage {
       bright_.Value(value);
       sync_ = false;
     }
-    PlaceDisplayActions();
-    if (value >= 0 && !nativeAvailable)
-      ShowBrightness(value);
   }
   // Panel monitor: cached value at once, a DDC/CI read on opening and every 3 s
   // while open (not while the user is changing it).
-  void Brightness(bool opening) {
+  void Brightness(bool opening, bool nativeAvailable) {
     if (!brightRow_ || !settings_.brightnessEnabled)
       return;
     auto now = GetTickCount64();
     auto monitor = MonitorFromWindow(host_, MONITOR_DEFAULTTONEAREST);
-    auto nativeRow = NativeBrightnessRow();
-    bool nativeAvailable = NativeBrightnessUsable(nativeRow, NativeBrightnessSlider(nativeRow));
     bool availabilityChanged = nativeBrightnessAvailable_ != nativeAvailable;
     nativeBrightnessAvailable_ = nativeAvailable;
     if (monitor != monitor_ || availabilityChanged) {
       monitor_ = monitor;
-      lastRead_ = 0;
+      if (monitor != requestedMonitor_ || availabilityChanged)
+        lastRead_ = 0;
       auto cached = brightCache.find(monitor);
       brightnessBackend_ = cached != brightCache.end() ? cached->second.backend : Ddc::Backend::None;
       BrightnessName();
-      ApplyBright(cached != brightCache.end() ? cached->second.value : -1, nativeAvailable);
+      ApplyBright(cached != brightCache.end() ? cached->second.value : -1);
     }
     if (!ddc_)
       return;
-    if (!nativeAvailable && (opening || now - lastRead_ > 3000) && now - lastUser_ > 1500 &&
+    if (!nativeAvailable && (!lastRead_ || now - lastRead_ > (opening ? 250 : 3000)) &&
+        now - lastUser_ > 1500 &&
         (opening || visible_)) {
       lastRead_ = now;
+      requestedMonitor_ = monitor_;
       ddc_->Read(monitor_);
     }
     auto r = ddc_->Latest();
@@ -8804,7 +8885,7 @@ class QuickPage {
           Wh_Log(L"Monitor brightness backend %d: error %d", int(r.backend), r.error);
         brightnessError_ = r.error;
         if (now - lastUser_ > 1500 || !r.supported || r.error || modeChanged)
-          ApplyBright(value, nativeAvailable);
+          ApplyBright(value);
       }
     }
   }
@@ -9043,8 +9124,7 @@ class QuickPage {
     });
     PositionBattery(left);
   }
-  void Footer() {
-    auto l1 = Named(view_, L"L1Grid");
+  void Footer(X::FrameworkElement const &l1) {
     if (!l1)
       return;
     if (l1.Visibility() != X::Visibility::Visible) {
@@ -9102,8 +9182,10 @@ class QuickPage {
     // A group ItemsControl can contain another empty ItemsControl. Its item
     // count is not evidence of a visible action, and used to leave a spare
     // gear/footer on battery-less desktops after the stricter battery filter.
-    if (left && !left.IsLoaded())
+    if (left && !left.IsLoaded()) {
+      RetryLayout();
       return;
+    }
     bool used = left && Find(left, [](auto const &element) {
       return element.template try_as<P::ButtonBase>() &&
              element.Visibility() == X::Visibility::Visible;
@@ -9117,8 +9199,7 @@ class QuickPage {
     }
   }
   // The light Border spans the tiles and the sliders rows: end it above the sliders.
-  void DarkBlock(C::Grid const &l1) {
-    auto sliders = Named(l1, L"SlidersGroup");
+  void DarkBlock(C::Grid const &l1, X::FrameworkElement const &sliders) {
     if (!sliders)
       return;
     int row = C::Grid::GetRow(sliders);
@@ -9301,14 +9382,8 @@ class QuickPage {
     Wh_Log(L"Quick Settings pagination set to %d rows, %u tiles", settings_.quickActionRows,
            grid.Items().Size());
   }
-  // Mute button of the volume row: a button of the mod's own in the same Grid
-  // cell, with the system QA_Volume asset driven by Core Audio and the slider.
-  // The mod's icon cannot live inside the native ToggleButton: the shell owns
-  // that button and puts its own icon and Mute state back.
-  // The volume row: the mod's own slider (QuickVolume) and mute button. The
-  // native slider stays in the layout, transparent, without hit testing, tab
-  // stop or UI Automation presence, so the shell's row keeps its size; the
-  // native ToggleButton leaves the row and is put back on unload.
+  // Keep the Windows mute command. The transparent native slider preserves
+  // the row's layout while QuickVolume drives our slider and speaker icon.
   void VolumeIcon(C::Button const &l2) {
     auto row = Parent(l2).try_as<C::Panel>();
     if (!row)
@@ -9325,7 +9400,7 @@ class QuickPage {
       return;
     if (settings_.altQuickVolume)
       try {
-        quickIcon_ = std::make_shared<AnimatedVolume>();
+        quickIcon_ = std::make_unique<AnimatedVolume>();
       } catch (...) {
         Wh_Log(L"QuickVolumeIconError %08X", winrt::to_hresult());
       }
@@ -9355,6 +9430,14 @@ class QuickPage {
     quickGlyph_ = -2;
     if (quickIcon_)
       mute.Content(quickIcon_->Isolated());
+    Keep(mute.Loaded(winrt::auto_revoke, [this](auto &&, auto &&) {
+      try {
+        if (!restoring_ && quickIcon_)
+          RefreshVolume(true);
+      } catch (...) {
+        Wh_Log(L"Quick volume reload: %08X", winrt::to_hresult());
+      }
+    }));
     // Slider: as master_ on the Sound page; geometry and thin look follow in Sliders().
     C::Slider mine;
     if (auto style = Resource(view_, L"HeaderIconSliderStyle").try_as<X::Style>())
@@ -9433,8 +9516,30 @@ class QuickPage {
       quickUserAt_ = 0;
     }));
   }
-  void Sliders(C::Grid const &l1) {
-    auto group = Named(l1, L"SlidersGroup");
+  bool StyleSlider(C::Slider const &slider, SliderLook look) {
+    if (!slider)
+      return false;
+    if (look.seen.count(winrt::get_abi(slider)))
+      return true;
+    // A control may exist before its template. Never invalidate layout in a
+    // retry until the parts are available, or repeatedly resize a half-built rail.
+    slider.ApplyTemplate();
+    auto thumb = Named(slider, L"HorizontalThumb").try_as<P::Thumb>();
+    if (!thumb || (!(thumb.Width() > 0) && !(thumb.ActualWidth() > 0)))
+      return false;
+    if (!look.Thin(slider, [](double half) { return X::Thickness{8 - half, 0, 8 - half, 0}; }))
+      return false;
+    look.Geometry(slider);
+    alignPasses_ = 0;
+    return true;
+  }
+  bool StyleBrightness() {
+    if (nativeBright_)
+      return StyleSlider(nativeBright_,
+                         {nativeBrightnessJournal_, nativeBrightnessRevoke_, nativeBrightnessSeen_});
+    return StyleSlider(bright_, Look());
+  }
+  void Sliders(X::FrameworkElement const &group) {
     if (!group)
       return;
     auto grid = Named(group, L"RootGridView").try_as<C::GridView>();
@@ -9447,15 +9552,6 @@ class QuickPage {
       Set(grid, X::FrameworkElement::MarginProperty(),
           winrt::box_value(X::Thickness{12, 2.4, 16, 11.4}));
       grid_ = grid;
-      X::Style item(winrt::xaml_typename<C::GridViewItem>());
-      if (auto base = grid.ItemContainerStyle())
-        item.BasedOn(base);
-      // Native slider items are ~46 DIP: -4/-4 gives the 38 DIP step from a header
-      // row centre and between native items; the grid's bottom margin takes the 7
-      // DIP back, so the distance from the panel edge stays.
-      item.Setters().Append(X::Setter(X::FrameworkElement::MarginProperty(),
-                                      winrt::box_value(X::Thickness{4, -4, 0, -4})));
-      Set(grid, C::ItemsControl::ItemContainerStyleProperty(), item);
       Set(grid, C::ListViewBase::HeaderTransitionsProperty(), M::Animation::TransitionCollection());
       // The grid starts at 12 DIP so the Settings plate (from 12) is not
       // clipped by it; header and native items move back by 4.
@@ -9475,9 +9571,20 @@ class QuickPage {
                 winrt::box_value(X::HorizontalAlignment::Stretch));
           break;
         }
+    pendingVolume_ = !StyleVolumeRow(grid);
+  }
+  bool StyleVolumeRow(C::GridView const &grid) {
+    // Changing ItemContainerStyle discards the shell's realized volume row
+    // during a hot enable. Inset the actual containers and keep the template.
+    auto count = grid.Items().Size();
+    for (uint32_t i = 0; i < count; ++i) {
+      auto item = grid.ContainerFromIndex(i).try_as<C::GridViewItem>();
+      if (item && item != hiddenBrightnessRow_.get() && First(item, 10))
+        Set(item, X::FrameworkElement::MarginProperty(), winrt::box_value(X::Thickness{4, -4, 0, -4}));
+    }
     auto l2 = Named(grid, L"VolumeL2Button").try_as<C::Button>();
     if (!l2)
-      return;
+      return false;
     if (First(l2, 4)) {
       SmallButton(l2);
       quickMixerButton_ = l2;
@@ -9521,20 +9628,36 @@ class QuickPage {
     }
     VolumeIcon(l2);
     // Track starts 12 DIP after the 32 DIP button, as on Sound: 40 DIP column + 8.
-    if (auto row = Parent(l2).try_as<C::Panel>())
-      for (auto const &child : row.Children())
-        if (auto slider = child.try_as<C::Slider>();
-            slider && !thinSliders_.count(winrt::get_abi(slider))) {
-          auto look = Look();
-          look.Geometry(slider);
-          look.Thin(slider, [](double half) { return X::Thickness{8 - half, 0, 8 - half, 0}; });
-        }
-    if (quickSlider_)
-      volume_ = quickSlider_;
-    else if (auto row = Parent(l2).try_as<C::Panel>())
-      for (auto const &child : row.Children())
-        if (auto slider = child.try_as<C::Slider>())
-          volume_ = slider;
+    auto row = Parent(l2).try_as<C::Panel>();
+    if (!row)
+      return false;
+    bool ready = true;
+    C::Slider visible{nullptr};
+    for (auto const &child : row.Children())
+      if (auto slider = child.try_as<C::Slider>()) {
+        if (!visible || slider == quickSlider_)
+          visible = slider;
+        if (!StyleSlider(slider, Look()))
+          ready = false;
+      }
+    volume_ = visible;
+    return ready && visible;
+  }
+  void FinishSliderLayout() {
+    // Unknown shell templates fall back to normal maintenance after startup.
+    if ((!pendingVolume_ && !pendingBrightness_) || GetTickCount64() > openingLayoutUntil_)
+      return;
+    arranging_ = true;
+    try {
+      if (pendingBrightness_)
+        pendingBrightness_ = !StyleBrightness();
+      if (pendingVolume_ && grid_)
+        pendingVolume_ = !StyleVolumeRow(grid_);
+    } catch (...) {
+      pendingBrightness_ = pendingVolume_ = false;
+      Wh_Log(L"Quick slider layout: %08X", winrt::to_hresult());
+    }
+    arranging_ = false;
   }
   // The frame grows smoothly on the way to Sound without changing the shell's
   // timings, heights or animations: when ControlCenterRegion gets Sound's
@@ -9676,16 +9799,97 @@ class QuickPage {
       }
     edgeOwner_ = nullptr;
   }
-  void Ensure() {
-    if (restoring_ || !view_)
+  // On a fresh ShellHost the L1 placeholder is laid out before either of the
+  // two groups contains a GridView. Readiness is an edge, not a count of how
+  // many layout notifications the empty placeholder happened to receive.
+  bool TemplateArrived() {
+    if (grid_ || GetTickCount64() > openingLayoutUntil_)
+      return false;
+    return !!Named(Named(view_, L"SlidersGroup"), L"RootGridView");
+  }
+  std::wstring QuickHeightKey() const {
+    auto root = view_.XamlRoot();
+    int scale = root ? int(std::lround(100 * root.RasterizationScale())) : 0;
+    return L"nativeQuickHeight_" + std::to_wstring(settings_.quickActionRows) +
+           (settings_.brightnessEnabled ? L"_B_" : L"_V_") + std::to_wstring(scale);
+  }
+  bool RowsReady() const {
+    return header_ && header_.IsLoaded() && volume_ && volume_.IsLoaded() &&
+           !pendingVolume_ && !pendingBrightness_ &&
+           (!ddc_ || nativeBright_ || seenRevision_ || ddcBrightness_ >= 0);
+  }
+  void ReserveQuickHeight(C::Grid const &l1) {
+    if (std::exchange(checkedOpeningHeight_, true) || grid_ ||
+        l1.Visibility() != X::Visibility::Visible)
       return;
-    dirty_ = false;
+    // Let Windows choose the size on a first install, a display change or a
+    // different tile configuration. Never include a media widget or L2 page.
+    auto root = view_.XamlRoot();
+    MONITORINFO info{sizeof(info)};
+    if (!root || !GetMonitorInfoW(MonitorFromWindow(host_, MONITOR_DEFAULTTONEAREST), &info))
+      return;
+    double height = Wh_GetIntValue(QuickHeightKey().c_str(), 0) / 100.;
+    double available = (info.rcWork.bottom - info.rcWork.top) / root.RasterizationScale() - 24;
+    if (height <= l1.MinHeight() || height > std::min(available, l1.MaxHeight()))
+      return;
+    openingHeight_.Save(l1, X::FrameworkElement::MinHeightProperty());
+    l1.MinHeight(height);
+  }
+  void RememberQuickHeight(C::Grid const &l1) {
+    if (!visible_ || !openingHeight_.undo.empty() || alignPasses_ < 4 || !RowsReady())
+      return;
+    if (l1.Visibility() != X::Visibility::Visible ||
+        std::abs(l1.ActualHeight() - view_.ActualHeight()) > 1)
+      return;
+    int height = int(std::lround(l1.ActualHeight() * 100));
+    if (height > 0 && height != savedQuickHeight_) {
+      savedQuickHeight_ = height;
+      Wh_SetIntValue(QuickHeightKey().c_str(), height);
+    }
+  }
+  void RetryLayout() {
+    // Loading can precede realization. Retry on the next pre-render pass,
+    // bounded so an unknown shell template cannot cause a layout loop.
+    if (layoutRetries_ < 3) {
+      ++layoutRetries_;
+      dirty_ = true;
+    }
+  }
+  void Ensure(bool opening) {
+    if (restoring_ || !view_ || std::exchange(arranging_, true))
+      return;
+    // Updating the native page extent can synchronously raise LayoutUpdated.
+    // Let this pass finish attaching both slider rows before measuring them.
+    struct Reset {
+      bool &flag;
+      ~Reset() { flag = false; }
+    } reset{arranging_};
+    bool dirty = std::exchange(dirty_, false);
     lastEnsure_ = GetTickCount64();
+    if (opening || !openingLayoutUntil_)
+      openingLayoutUntil_ = lastEnsure_ + 1000;
     try {
       auto l1 = Named(view_, L"L1Grid").try_as<C::Grid>();
-      if (!l1)
+      if (!l1) {
+        RetryLayout();
         return;
-      RefreshVolume();
+      }
+      HideMediaWidget(opening);
+      if (!dirty && header_ && l1.Visibility() != X::Visibility::Visible) {
+        Footer(l1);
+        return;
+      }
+      RefreshVolume(opening);
+      // Reopening an intact view does not require traversing every tile,
+      // creating geometry or reapplying styles. The normal maintenance pass
+      // still handles recycled controls and changes while the panel is open.
+      if (opening && !dirty && grid_ && grid_.IsLoaded() && header_ && header_.IsLoaded() &&
+          grid_.Header() == header_ && quickMixerButton_ && quickMixerButton_.IsLoaded() &&
+          fittedGlyphSize_ == FittedGlyphSize(view_)) {
+        if (auto group = Named(l1, L"SlidersGroup"))
+          PlaceDisplayActions(group, true);
+        return;
+      }
       // Back from Sound: L1Grid visible again; the transparency set for the
       // hiding picture (ExitWithSnapshot) and the mute glyph state are refreshed.
       if (First(l1, 9)) {
@@ -9698,8 +9902,8 @@ class QuickPage {
                   return;
                 // The native entrance animation measures immediately. Settle
                 // footer visibility before revealing QS, not on the 200-ms tick.
-                Footer();
-                RefreshVolume();
+                Footer(g);
+                RefreshVolume(true);
                 if (g.Opacity() == 0)
                   g.Opacity(1);
                 if (auto media = FindMedia(view_)) {
@@ -9722,24 +9926,24 @@ class QuickPage {
             }
         });
       }
-      DarkBlock(l1);
+      auto group = Named(l1, L"SlidersGroup");
+      DarkBlock(l1, group);
       TileRows(l1);
       TileShape(l1);
       Pager();
-      Sliders(l1);
-      PlaceDisplayActions();
+      Sliders(group);
+      ReserveQuickHeight(l1);
+      if (group)
+        PlaceDisplayActions(group, opening);
       FitShortcutGlyphs();
-      Footer();
+      Footer(l1);
       FrameReveal();
-      auto brightness = nativeBright_ ? nativeBright_ : bright_;
-      auto &seen = nativeBright_ ? nativeBrightnessSeen_ : thinSliders_;
-      if (brightness && brightness.IsLoaded() && !seen.count(winrt::get_abi(brightness))) {
-        auto look = nativeBright_
-                        ? SliderLook{nativeBrightnessJournal_, nativeBrightnessRevoke_, seen}
-                        : Look();
-        look.Geometry(brightness);
-        look.Thin(brightness, [](double half) { return X::Thickness{8 - half, 0, 8 - half, 0}; });
-      }
+      RememberQuickHeight(l1);
+      if (grid_ && (!header_ || !header_.IsLoaded() ||
+                    (originalSetQuickRows && quickRowsLayout && !tiledView_.get())))
+        RetryLayout();
+      else if (!dirty_)
+        layoutRetries_ = 0;
     } catch (...) {
       Wh_Log(L"Quick Settings layout: %08X", winrt::to_hresult());
     }
@@ -9752,6 +9956,15 @@ public:
     if (settings_.brightnessEnabled) {
       try {
         ddc_ = std::make_unique<Ddc>();
+        SetVolumePulse(volumePulse_);
+        // Start monitor I/O alongside construction of the tiles and sliders.
+        // A realized native brightness control takes precedence.
+        auto row = NativeBrightnessRow(Named(view_, L"SlidersGroup"));
+        if (!NativeBrightnessUsable(row, NativeBrightnessSlider(row)) && host_) {
+          requestedMonitor_ = MonitorFromWindow(host_, MONITOR_DEFAULTTONEAREST);
+          lastRead_ = GetTickCount64();
+          ddc_->Read(requestedMonitor_);
+        }
       } catch (...) {
         Wh_Log(L"QuickDdcError %08X", winrt::to_hresult());
       }
@@ -9763,34 +9976,57 @@ public:
     // New templates are not announced without tree reports: Ensure also runs
     // every 250 ms of layout activity (opening, paging, page changes).
     Keep(view_.LayoutUpdated(winrt::auto_revoke, [this](auto &&, auto &&) {
-      if (dirty_ || GetTickCount64() - lastEnsure_ > 250 ||
-          fittedGlyphSize_ != FittedGlyphSize(view_))
-        Ensure();
+      if (restoring_ || arranging_ || placingBrightness_)
+        return;
+      bool shown = PanelVisible();
+      bool opening = shown && !visible_;
+      visible_ = shown;
       try {
-        AlignSteps();
+        if (dirty_ || opening || GetTickCount64() - lastEnsure_ > 250 ||
+            fittedGlyphSize_ != FittedGlyphSize(view_) || TemplateArrived())
+          Ensure(opening);
+        else if (shown)
+          // Finish only the missing row on its first layout, before composition.
+          FinishSliderLayout();
+        if (openingHeight_.undo.empty()) {
+          AlignSteps();
+        } else if (RowsReady() || GetTickCount64() >= openingLayoutUntil_) {
+          openingHeight_.Restore();
+          alignPasses_ = 0;
+        }
       } catch (...) {
       }
-      bool shown = PanelVisible();
-      if (shown && !visible_) {
-        visible_ = true;
+      if (opening) {
         try {
           PollNight();
-          Brightness(true);
         } catch (...) {
         }
-      } else
-        visible_ = shown;
+      }
     }));
   }
   X::FrameworkElement View() const { return view_; }
+  void Hidden() {
+    visible_ = false;
+    openingHeight_.Restore();
+  }
   void SetVolumePulse(std::shared_ptr<VolumePulse> pulse) {
     volumePulse_ = std::move(pulse);
+    if (volumePulse_)
+      host_ = volumePulse_->window;
+    if (ddc_)
+      ddc_->SetNotify([pulse = volumePulse_] {
+        if (pulse)
+          pulse->Post();
+      });
     if (quickVolume_)
       quickVolume_->SetPulse(volumePulse_);
   }
   void ProcessVolumeNotifications() {
     if (quickVolume_)
       quickVolume_->ProcessPending();
+    if (!restoring_ && ddc_ && brightRow_ && ddc_->Latest().revision != seenRevision_)
+      if (auto group = Named(view_, L"SlidersGroup"))
+        PlaceDisplayActions(group, false);
   }
   void Dirty() { dirty_ = true; }
   bool ApplySettings(ModSettings const &next) {
@@ -9799,6 +10035,12 @@ public:
         settings_.quickShortcuts != next.quickShortcuts)
       return false;
     auto previous = std::exchange(settings_, next);
+    if (previous.hideMediaWidget != next.hideMediaWidget) {
+      if (next.hideMediaWidget)
+        HideMediaWidget(true);
+      else
+        mediaWidget_.Restore();
+    }
     if (previous.pillQuickTiles != next.pillQuickTiles) {
       if (!next.pillQuickTiles)
         tileShapeJournal_.Restore();
@@ -9814,7 +10056,7 @@ public:
       quickGlyph_ = -2;
       if (next.altQuickVolume)
         try {
-          quickIcon_ = std::make_shared<AnimatedVolume>();
+          quickIcon_ = std::make_unique<AnimatedVolume>();
           quickMute_.Content(quickIcon_->Isolated());
         } catch (...) {
           quickIcon_.reset();
@@ -9826,13 +10068,15 @@ public:
   }
   void Refresh() {
     ProcessVolumeNotifications();
+    bool opening = !visible_;
     visible_ = PanelVisible();
     if (dirty_ || visible_)
-      Ensure();
+      Ensure(opening && visible_);
     try {
+      if (!openingHeight_.undo.empty() && GetTickCount64() >= openingLayoutUntil_)
+        openingHeight_.Restore();
       ContinueNightSearch();
       PollNight();
-      Brightness(false);
     } catch (...) {
     }
   }
@@ -9846,10 +10090,7 @@ public:
     } catch (...) {
       Wh_Log(L"QuickNightPagerRestoreError %08X", winrt::to_hresult());
     }
-    if (quickVolume_) {
-      quickVolume_->Close();
-      quickVolume_.reset();
-    }
+    quickVolume_.reset();
     quickSlider_ = nullptr;
     quickMute_ = nullptr;
     quickIcon_ = nullptr;
@@ -9863,6 +10104,8 @@ public:
     WatchNativeBrightnessTip(nullptr);
     RestoreNativeBrightness();
     RestoreBatteryFooter();
+    openingHeight_.Restore();
+    mediaWidget_.Restore();
     footerVisibilityJournal_.Restore();
     tileShapeJournal_.Restore();
     unavailableBrightness_.Restore();
@@ -9872,6 +10115,235 @@ public:
   ~QuickPage() { Restore(); }
 };
 } // namespace native
+
+
+
+namespace native::tray {
+// Stable IDs for Windhawk storage, independent of display names and locale.
+// Keep the battery's position even on a taskbar where it is currently absent.
+enum class TrayPart { None, Bluetooth, Network, Sound, Battery, Quick, Combined, Notifications, Overflow, Outside };
+enum class PanelPage { Closed, Quick, Bluetooth, Network, Sound, Other };
+enum class PanelAction { Open, Dismiss, SwitchToQuick, WaitForQuickHide };
+
+// The shell opens Quick Settings asynchronously after dismissing an L2.
+// A newer tray press can land in the gap between the two windows.
+struct QuickReopen {
+  uint64_t deadline = 0;
+  bool superseded = false;
+
+  bool Active(uint64_t now) const { return deadline && now < deadline; }
+  void Start(uint64_t now) { deadline = now + 450; superseded = false; }
+  bool Supersede(uint64_t now) { return superseded = Active(now); }
+  bool Arrived(PanelPage page, uint64_t now) {
+    if (page == PanelPage::Closed)
+      return false;
+    bool dismiss = page == PanelPage::Quick && superseded && Active(now);
+    *this = {};
+    return dismiss;
+  }
+};
+
+// Resolve a pixel against the same rounded edges used by the taskbar island.
+// Adjacent buttons share an edge even at fractional display scales.
+inline bool InTrayButton(double x, double y, double left, double top,
+                         double width, double height, double scale) {
+  return scale > 0 && x >= std::round(left * scale) && x < std::round((left + width) * scale) &&
+         y >= std::round(top * scale) && y < std::round((top + height) * scale);
+}
+
+// Coordinates relative to the owning taskbar. Publish one value, never a
+// pointer or a partially updated rectangle across processes.
+inline uint64_t SoundBounds(long left, long top, long right, long bottom) {
+  if (left < 0 || top < 0 || right <= left || bottom <= top || right > 65535 || bottom > 65535)
+    return 0;
+  return uint64_t(left) | (uint64_t(top) << 16) | (uint64_t(right) << 32) | (uint64_t(bottom) << 48);
+}
+inline bool InSoundBounds(uint64_t bounds, long x, long y) {
+  return x >= long(bounds & 0xffff) && x < long((bounds >> 32) & 0xffff) &&
+         y >= long((bounds >> 16) & 0xffff) && y < long(bounds >> 48);
+}
+
+inline TrayPart ActiveButton(PanelPage page) {
+  switch (page) {
+  case PanelPage::Bluetooth: return TrayPart::Bluetooth;
+  case PanelPage::Network: return TrayPart::Network;
+  case PanelPage::Sound: return TrayPart::Sound;
+  case PanelPage::Other:
+  case PanelPage::Quick: return TrayPart::Quick;
+  default: return TrayPart::None;
+  }
+}
+
+inline PanelAction ActionFor(TrayPart part, PanelPage page, bool reopening = false) {
+  if (reopening && part == TrayPart::Quick && page == PanelPage::Quick)
+    return PanelAction::WaitForQuickHide;
+  if (part == TrayPart::Quick && page != PanelPage::Closed && page != PanelPage::Quick)
+    return PanelAction::SwitchToQuick;
+  if (part != TrayPart::None && part == ActiveButton(page))
+    return PanelAction::Dismiss;
+  return PanelAction::Open;
+}
+
+// ShellHost can report the root or the outgoing page while opening a
+// subpage. Filter only the checked visual, never the page used for taps.
+struct TraySelection {
+  TrayPart requested = TrayPart::None;
+  uint64_t until = 0;
+
+  // Return whether the outgoing checked visual should start fading now.
+  // A repeat press keeps its current hover and dismissal behavior.
+  bool Request(TrayPart part, uint64_t now, TrayPart checked = TrayPart::None) {
+    requested = part == TrayPart::Battery ? TrayPart::None : part;
+    until = now + 1200;
+    return checked != TrayPart::None && part != checked;
+  }
+  bool Defer(PanelPage page, uint64_t now, bool hidden = true) {
+    // A missing page during navigation isn't a dismissal. Keep ignoring
+    // late pages until the Control Center window itself is hidden.
+    if (requested == TrayPart::Outside && page == PanelPage::Closed) {
+      if (!hidden && now < until)
+        return true;
+      requested = TrayPart::None;
+    }
+    if (requested == TrayPart::None || page == PanelPage::Closed)
+      return false;
+    if (now < until && ActiveButton(page) != requested)
+      return true;
+    requested = TrayPart::None;
+    return false;
+  }
+};
+
+// Closing an L2 flyout can briefly expose Quick Settings. Only the page
+// selected when the press began can turn that press into a dismissal.
+struct TrayPress {
+  PanelPage dismiss = PanelPage::Closed;
+  bool dismissed = false;
+  bool directSound = false;
+  bool reopening = false;
+
+  void Begin(TrayPart button, PanelPage page, bool soundShortcut = false,
+             PanelPage closing = PanelPage::Closed) {
+    // The flyout can remain visible throughout the next pointer-down.
+    // A close already in progress cannot consume another activation.
+    bool repeat = ActionFor(button, page) == PanelAction::Dismiss;
+    reopening = repeat && page == closing;
+    dismiss = repeat && !reopening ? page : PanelPage::Closed;
+    dismissed = false;
+    directSound = button == TrayPart::Sound && soundShortcut;
+  }
+  bool ReleaseSound(bool drop, bool dragged, bool sameButton) const {
+    return directSound && drop && !dragged && sameButton;
+  }
+  void Changed(PanelPage page) {
+    if (dismiss != PanelPage::Closed && page != dismiss)
+      dismissed = true;
+  }
+};
+
+// A direct launch publishes the root before the mixer is ready. Track only
+// a shortcut we actually sent. Never infer an opening from a hover or timer.
+struct SoundLaunch {
+  uint64_t openingUntil = 0, reopenUntil = 0;
+  void Sent(uint64_t now) { openingUntil = now + 1200; }
+  PanelPage Press(PanelPage page, uint64_t now) {
+    bool opening = page == PanelPage::Quick && now < openingUntil;
+    *this = {};
+    return opening ? PanelPage::Sound : page;
+  }
+  void AfterHide(uint64_t now) { reopenUntil = now + 450; }
+  bool Changed(PanelPage page, bool hidden, uint64_t now) {
+    if (page == PanelPage::Sound || hidden)
+      openingUntil = 0;
+    bool reopen = hidden && page == PanelPage::Closed && now < reopenUntil;
+    if (hidden || (page != PanelPage::Closed && page != PanelPage::Sound && page != PanelPage::Quick))
+      reopenUntil = 0;
+    return reopen;
+  }
+};
+
+using ButtonOrder = std::array<TrayPart, 5>;
+inline constexpr ButtonOrder defaultOrder{TrayPart::Sound, TrayPart::Bluetooth, TrayPart::Network,
+                                         TrayPart::Battery, TrayPart::Quick};
+
+inline int EncodeOrder(ButtonOrder const &order) {
+  int value = 0;
+  for (auto part : order)
+    value = value * 10 + static_cast<int>(part);
+  return value;
+}
+inline ButtonOrder DecodeOrder(int value) {
+  ButtonOrder order{};
+  for (auto it = order.rbegin(); it != order.rend(); ++it) {
+    auto part = static_cast<TrayPart>(value % 10);
+    if (part < TrayPart::Bluetooth || part > TrayPart::Quick ||
+        std::find(order.begin(), order.end(), part) != order.end())
+      return defaultOrder;
+    *it = part;
+    value /= 10;
+  }
+  return value == 0 ? order : defaultOrder;
+}
+inline ButtonOrder MoveButton(ButtonOrder order, TrayPart source, TrayPart target) {
+  auto a = std::find(order.begin(), order.end(), source);
+  auto b = std::find(order.begin(), order.end(), target);
+  if (a != order.end() && b != order.end()) {
+    if (a < b)
+      std::rotate(a, a + 1, b + 1);
+    else if (a > b)
+      std::rotate(b, a, a + 1);
+  }
+  return order;
+}
+
+// Work in DIPs rather than fixed slots: the battery can include a percentage.
+struct ButtonSlide {
+  double position = 0, from = 0, target = 0, since = 0, duration = 0;
+
+  void Reset(double at) { position = from = target = at; }
+  bool Move(double now, double next, double ms) {
+    if (ms <= 0) {
+      Reset(next);
+      return false;
+    }
+    if (position != target) {
+      double t = std::clamp(1. - (now - since) / duration, 0., 1.);
+      position = target + (from - target) * t * t * t;
+    }
+    if (target != next || duration != ms) {
+      from = position;
+      since = now;
+      duration = ms;
+      target = next;
+    }
+    return position != target;
+  }
+};
+
+struct ButtonDrag {
+  int source = -1, target = -1;
+  double start = 0, offset = 0;
+  bool active = false;
+  void Move(double axis, int slot) {
+    offset = axis - start;
+    if (std::abs(offset) >= 4.)
+      active = true;
+    if (active)
+      target = slot;
+  }
+  double Preview(int index, double origin, double width, double extent) const {
+    if (!active)
+      return origin;
+    if (index == source)
+      return std::clamp(origin + offset, 0., (std::max)(0., extent - width));
+    if (index > source && index <= target)
+      return origin - width;
+    if (index < source && index >= target)
+      return origin + width;
+    return origin;
+  }
+};
+} // namespace native::tray
 
 // Public visual-tree discovery from ControlCenter.dll COM-interface hooks.
 // No XAML Diagnostics connection, TAP, or diagnostic instance handles.
@@ -9959,28 +10431,132 @@ inline bool Dispatch(HWND window, std::function<void()> action) {
 }
 
 struct Runtime;
+using CenterDeactivated = void(WINAPI *)(void *);
+using CenterInstance = void *(WINAPI *)();
+inline CenterDeactivated originalCenterDeactivated = nullptr;
+inline CenterInstance centerInstance = nullptr;
 inline void CALLBACK PanelVisibilityChanged(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD);
 inline std::mutex runtimesMutex;
 inline std::map<DWORD, Runtime *> runtimes;
 struct Runtime {
   HWND window = nullptr, pulseWindow = nullptr;
-  HWND presentedSound = nullptr;
+  UINT_PTR soundDismissTimer = 0;
+  bool soundReleaseSeen = false;
+  bool deactivating = false;
+  winrt::Windows::UI::Composition::Visual soundExit{nullptr};
+  winrt::Windows::Foundation::Numerics::float3 soundExitOffset{};
+  void EndSoundExit() noexcept {
+    if (auto visual = std::exchange(soundExit, nullptr)) {
+      try {
+        visual.StopAnimation(L"Offset");
+        visual.Offset(soundExitOffset);
+      } catch (...) {
+      }
+    }
+  }
+  // Start the outgoing motion on press, without dismissing the shared HWND.
+  // Composition keeps moving while the UI thread prepares the Sound page.
+  void BeginSoundExit() noexcept {
+    try {
+      if (soundExit || quickPages.size() != 1 ||
+          !winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled())
+        return;
+      auto view = quickPages.front()->View();
+      if (!view || !view.IsLoaded())
+        return;
+      auto region = Parent(view);
+      while (region && region.Name() != L"ControlCenterRegion")
+        region = Parent(region);
+      if (!region || region.ActualHeight() < 1)
+        return;
+      using winrt::Windows::Foundation::Numerics::float2;
+      auto visual = X::Hosting::ElementCompositionPreview::GetElementVisual(region);
+      auto compositor = visual.Compositor();
+      auto motion = compositor.CreateVector3KeyFrameAnimation();
+      auto target = soundExitOffset = visual.Offset();
+      target.y += float(region.ActualHeight()) + 20;
+      motion.InsertKeyFrame(1, target, compositor.CreateCubicBezierEasingFunction(
+                                             float2{.55f, 0}, float2{1, 1}));
+      motion.Duration(std::chrono::milliseconds(135));
+      visual.StartAnimation(L"Offset", motion);
+      soundExit = visual;
+    } catch (...) {
+      EndSoundExit();
+    }
+  }
+  void CancelSoundDismiss() {
+    if (soundDismissTimer && pulseWindow)
+      KillTimer(pulseWindow, soundDismissTimer);
+    soundDismissTimer = 0;
+    soundReleaseSeen = false;
+  }
+  static bool PrimaryDown() {
+    return (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0;
+  }
+  bool OverSoundButton() const {
+    POINT p{};
+    if (!GetCursorPos(&p))
+      return false;
+    HWND bar = GetAncestor(WindowFromPoint(p), GA_ROOT);
+    if (!bar)
+      return false;
+    auto bounds = reinterpret_cast<UINT_PTR>(GetPropW(bar, traySoundBounds));
+    return bounds && MonitorFromWindow(bar, MONITOR_DEFAULTTONULL) == presentedMonitor &&
+           ScreenToClient(bar, &p) && tray::InSoundBounds(bounds, p.x, p.y);
+  }
+  bool KeepForSound() {
+    if (!appliedSettings.separateTrayButtons || !appliedSettings.quickSoundAccess ||
+        !window || window != pulseWindow || window != presentedPanel ||
+        presentedPage == tray::PanelPage::Sound || !centerInstance ||
+        !PrimaryDown() || !OverSoundButton())
+      return false;
+    // During a direct Sound launch the L2 content can already be attached
+    // while the last published page is still the root. Do not retain that
+    // window or animate it out a second time on a rapid repeat press.
+    if (presentedPage == tray::PanelPage::Quick) {
+      try {
+        auto frame = l2frame.get().try_as<C::ContentControl>();
+        if (frame && frame.Visibility() == X::Visibility::Visible && !pages.empty() &&
+            frame.Content() == pages.back()->Page())
+          return false;
+      } catch (...) {
+        return false;
+      }
+    }
+    // The tap sends Win+Ctrl+V immediately. The timer only recovers a drag,
+    // cancelled gesture or failed shortcut. Activation cancels it on success.
+    if (!soundDismissTimer) {
+      soundDismissTimer = SetTimer(window, reinterpret_cast<UINT_PTR>(&soundDismissTimer), 80, nullptr);
+      if (soundDismissTimer)
+        BeginSoundExit();
+    }
+    return soundDismissTimer != 0;
+  }
+  HWND presentedSound = nullptr, presentedPanel = nullptr;
+  HMONITOR presentedMonitor = nullptr;
+  tray::PanelPage presentedPage = tray::PanelPage::Closed;
+  winrt::weak_ref<X::FrameworkElement> identifiedPage;
+  tray::PanelPage identifiedKind = tray::PanelPage::Other;
   winrt::Windows::UI::Core::CoreDispatcher dispatcher{nullptr};
   HWINEVENTHOOK showHook = nullptr, uncloakHook = nullptr, hideHook = nullptr, cloakHook = nullptr;
   X::DispatcherTimer timer{nullptr}, discoveryTimer{nullptr};
   winrt::event_token tick{}, discoveryTick{};
   std::vector<winrt::weak_ref<X::FrameworkElement>> discoveryCandidates;
+  std::vector<X::FrameworkElement::Loading_revoker> loadingCandidates;
   unsigned discoveryAttempts = 0;
   bool busy = false, discovering = false;
   winrt::weak_ref<X::FrameworkElement> l2frame;
   int64_t frameToken = 0, frameVisibilityToken = 0;
+  sound::Snapshot lastAudio;
   std::vector<std::unique_ptr<SoundPage>> pages;
   std::vector<std::unique_ptr<QuickPage>> quickPages;
   struct PageWatch {
     winrt::weak_ref<X::FrameworkElement> page;
     winrt::event_token loading{}, loaded{}, layout{};
     std::unique_ptr<Journal> firstFrame;
+    std::unique_ptr<Journal> deferredMixer;
     ULONGLONG hiddenAt = 0;
+    ULONGLONG deferredAt = 0;
   };
   std::vector<PageWatch> pageWatches;
   struct ViewWatch {
@@ -9997,23 +10573,87 @@ struct Runtime {
       RemovePropW(presentedSound, soundPageProperty);
     presentedSound = nullptr;
   }
-  void ReportSoundPresentation(DWORD shownAt = 0) {
+  // Notify only on a real visibility, page or monitor change. Explorer reads
+  // the latest state from the window even if several events arrived together.
+  void PublishPanel(HWND next, HMONITOR monitor, tray::PanelPage page, bool hidden = false) {
+    if (next == presentedPanel && monitor == presentedMonitor && page == presentedPage)
+      return;
+    auto old = presentedPanel;
+    auto oldMonitor = presentedMonitor;
+    if (next && !SetPropW(next, trayPageProperty, reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(page))))
+      return;
+    if (old && old != next)
+      RemovePropW(old, trayPageProperty);
+    presentedPanel = next;
+    presentedMonitor = monitor;
+    presentedPage = page;
+    if (!next)
+      identifiedPage = nullptr;
+    if (!trayPageMessage)
+      return;
+    for (auto type : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"})
+      for (HWND bar = nullptr; (bar = FindWindowExW(nullptr, bar, type, nullptr));) {
+        auto target = MonitorFromWindow(bar, MONITOR_DEFAULTTONULL);
+        if (target && (target == monitor || target == oldMonitor))
+          PostMessageW(bar, trayPageMessage, reinterpret_cast<WPARAM>(next ? next : old), hidden);
+      }
+  }
+  void ClearPresentation(bool hidden = false) {
+    deactivating = false;
+    EndSoundExit();
+    CancelSoundDismiss();
+    ClearSoundPresentation();
+    PublishPanel(nullptr, nullptr, tray::PanelPage::Closed, hidden);
+  }
+  X::FrameworkElement VisibleSubpage() const {
     auto frame = l2frame.get().try_as<C::ContentControl>();
     auto page = frame ? frame.Content().try_as<X::FrameworkElement>() : nullptr;
-    bool sound = page && page.IsLoaded() && page.XamlRoot() &&
-                 Class(page).find(L"ControlCenter.FullScreenPage") != std::wstring::npos &&
-                 (page.FindName(L"OutputGroupTitle") || Named(page, L"OutputGroupTitle"));
+    if (!page || !page.IsLoaded() || !page.XamlRoot())
+      return nullptr;
+    for (auto element = page; element; element = Parent(element))
+      if (element.Visibility() != X::Visibility::Visible ||
+          (element != page && element.Opacity() <= 0))
+        return nullptr;
+    return page;
+  }
+  tray::PanelPage IdentifyPage(X::FrameworkElement const &page, bool sound) {
+    using Page = tray::PanelPage;
+    if (!page)
+      return Page::Quick;
     if (sound)
-      for (auto element = page; element; element = Parent(element))
-        if (element.Visibility() != X::Visibility::Visible ||
-            (element != page && element.Opacity() <= 0)) {
-          sound = false;
-          break;
-        }
-    auto monitor = sound && window ? MonitorFromWindow(window, MONITOR_DEFAULTTONULL) : nullptr;
+      return Page::Sound;
+    if (identifiedPage.get() == page)
+      return identifiedKind;
+    // The title and list live inside the page template, outside its namescope.
+    // Avoid walking the device list on each layout update.
+    auto kind = Page::Other;
+    auto title = Named(page, L"PageTitle").try_as<C::TextBlock>();
+    if (title && (title.Text() == L"Bluetooth" || title.Text() == L"蓝牙"))
+      kind = Page::Bluetooth;
+    else if ((title && (title.Text() == L"Wi-Fi" || title.Text() == L"WLAN")) ||
+             Named(page, L"WiFiNetworkListGrid"))
+      kind = Page::Network;
+    if (kind != Page::Other || (title && !title.Text().empty())) {
+      identifiedPage = winrt::make_weak(page);
+      identifiedKind = kind;
+    }
+    return kind;
+  }
+  void ReportPresentation(DWORD shownAt = 0) {
+    auto page = VisibleSubpage();
+    bool sound = page && Class(page).find(L"ControlCenter.FullScreenPage") != std::wstring::npos &&
+                 (page.FindName(L"OutputGroupTitle") || Named(page, L"OutputGroupTitle"));
+    bool split = appliedSettings.separateTrayButtons;
+    auto monitor = (sound || split) && window ? MonitorFromWindow(window, MONITOR_DEFAULTTONULL) : nullptr;
     bool shown = monitor && !Hidden();
-    if (presentedSound && (!shown || presentedSound != window))
+    if (split && shown)
+      PublishPanel(window, monitor, IdentifyPage(page, sound));
+    else if (presentedPanel)
+      PublishPanel(nullptr, nullptr, tray::PanelPage::Closed, split && Hidden());
+    if (presentedSound && (!sound || !shown || presentedSound != window))
       ClearSoundPresentation();
+    if (!sound)
+      return;
     if (shown && (GetPropW(window, soundPageProperty) == monitor ||
                   SetPropW(window, soundPageProperty, monitor)))
       presentedSound = window;
@@ -10037,6 +10677,45 @@ struct Runtime {
   static LRESULT CALLBACK VolumeProc(HWND handle, UINT message, WPARAM w, LPARAM l,
                                      DWORD_PTR reference) {
     auto self = reinterpret_cast<Runtime *>(reference);
+    if (soundDismissMessage && message == soundDismissMessage) {
+      // A late launch can become visible after the next tray press already
+      // took focus. It won't get a second WM_ACTIVATE on another click.
+      // Never restart a running native exit or dismiss a different page.
+      auto bar = reinterpret_cast<HWND>(w);
+      if (!stopping && !self->deactivating && handle == self->presentedSound &&
+          handle == self->window && WindowShown(handle) && bar && bar == GetForegroundWindow() &&
+          MonitorFromWindow(bar, MONITOR_DEFAULTTONULL) == self->presentedMonitor &&
+          self->appliedSettings.separateTrayButtons && self->appliedSettings.quickSoundAccess &&
+          centerInstance && originalCenterDeactivated) {
+        self->deactivating = true;
+        self->CancelSoundDismiss();
+        self->EndSoundExit();
+        originalCenterDeactivated(centerInstance());
+      }
+      return 0;
+    }
+    if (self->soundDismissTimer && handle == self->pulseWindow) {
+      if (message == WM_ACTIVATE && LOWORD(w) != WA_INACTIVE && !self->soundExit)
+        self->CancelSoundDismiss();
+      if (message == WM_TIMER && w == self->soundDismissTimer) {
+        // A release may be queued in Explorer. Give it one tick to reach
+        // ShellHost, regardless of how long the user held the button down.
+        if (!stopping && !self->soundReleaseSeen) {
+          if (!PrimaryDown()) {
+            self->soundReleaseSeen = true;
+            return 0;
+          }
+          if (self->OverSoundButton() && !(GetAsyncKeyState(VK_ESCAPE) & 0x8000))
+            return 0;
+        }
+        self->CancelSoundDismiss();
+        self->EndSoundExit();
+        if (!stopping && GetForegroundWindow() != handle && WindowShown(handle) &&
+            centerInstance && originalCenterDeactivated)
+          originalCenterDeactivated(centerInstance());
+        return 0;
+      }
+    }
     if (message == volumePulseMessage) {
       if (self->volumePulse)
         self->volumePulse->queued = false;
@@ -10048,7 +10727,8 @@ struct Runtime {
             for (auto const &quick : self->quickPages)
               quick->ProcessVolumeNotifications();
             for (auto const &page : self->pages)
-              page->RefreshMasterNow();
+              if (self->IsCurrentPage(page->Page()))
+                page->RefreshMasterNow();
           }
         } catch (...) {
           Wh_Log(L"MasterPulseError %08X", winrt::to_hresult());
@@ -10056,9 +10736,10 @@ struct Runtime {
       return 0;
     }
     if (message == WM_NCDESTROY) {
-      if (self->presentedSound == handle)
-        self->ClearSoundPresentation();
+      if (self->presentedSound == handle || self->presentedPanel == handle)
+        self->ClearPresentation();
       if (self->pulseWindow == handle) {
+        self->CancelSoundDismiss();
         if (self->volumePulse)
           self->volumePulse->active = false;
         self->pulseWindow = nullptr;
@@ -10076,6 +10757,7 @@ struct Runtime {
     window = next;
     if (pulseWindow == next && IsWindow(pulseWindow))
       return;
+    CancelSoundDismiss();
     if (volumePulse)
       volumePulse->active = false;
     if (pulseWindow && IsWindow(pulseWindow))
@@ -10114,11 +10796,12 @@ struct Runtime {
     runtimes[thread] = this;
   }
   void OnFrameContent(X::DependencyObject const &sender) {
+    identifiedPage = nullptr;
     auto frame = sender.try_as<C::ContentControl>();
     if (!frame)
       return;
     auto page = frame.Content().try_as<X::FrameworkElement>();
-    ReportSoundPresentation();
+    ReportPresentation();
     if (!page || Class(page).find(L"ControlCenter.FullScreenPage") == std::wstring::npos)
       return;
     WatchPage(page);
@@ -10144,7 +10827,7 @@ struct Runtime {
         X::UIElement::VisibilityProperty(),
         [this](X::DependencyObject const &, X::DependencyProperty const &) {
           try {
-            ReportSoundPresentation();
+            ReportPresentation();
           } catch (...) {
             Wh_Log(L"Sound page visibility: %08X", winrt::to_hresult());
           }
@@ -10152,7 +10835,7 @@ struct Runtime {
     OnFrameContent(frame);
   }
   void UnwatchFrame() {
-    ClearSoundPresentation();
+    ClearPresentation();
     if (auto frame = l2frame.get())
       for (auto const &[property, token] :
            {std::pair{C::ContentControl::ContentProperty(), frameToken},
@@ -10169,22 +10852,69 @@ struct Runtime {
     auto frame = l2frame.get().try_as<C::ContentControl>();
     return !frame || frame.Content() == page;
   }
-  void PreparePage(X::FrameworkElement const &page, bool opening) {
-    if (Retired(page) || !IsCurrentPage(page))
+  // VolumeMixerList is a UserControl. Its inner ListView otherwise realizes
+  // all audio session templates before the first LayoutUpdated, even when
+  // our mixer will be collapsed. Leave the header and model intact.
+  void DeferMixer(X::FrameworkElement const &mixer) {
+    if (busy || discovering)
+      return;
+    auto page = Parent(mixer);
+    while (page && Class(page) != L"ControlCenter.FullScreenPage")
+      page = Parent(page);
+    if (!page || !IsCurrentPage(page))
       return;
     for (auto const &item : pages)
+      if (item->Page() == page)
+        return;
+    // Even an expanded list gets a different ItemContainerStyle in Apply.
+    // Let that style land before XAML realizes the native app images.
+    auto control = mixer.try_as<C::UserControl>();
+    auto content = control ? control.Content() : nullptr;
+    if (!content || !Named(content, L"MixerGroupTitle"))
+      return;
+    auto list = Find(content, [](auto const &item) {
+      return bool(item.template try_as<C::ListView>());
+    });
+    if (!list || list.Visibility() != X::Visibility::Visible)
+      return;
+    // On the first opening after enabling the mod, focus discovery comes
+    // later than measurement. Only watch a page already owned by L2Frame.
+    if (!l2frame.get()) {
+      auto frame = Parent(page);
+      while (frame && frame.Name() != L"L2Frame")
+        frame = Parent(frame);
+      auto host = frame.try_as<C::ContentControl>();
+      if (!host || host.Content() != page)
+        return;
+      WatchPage(page);
+      Wake();
+    }
+    for (auto &watch : pageWatches)
+      if (watch.page.get() == page && !watch.deferredAt) {
+        watch.deferredAt = GetTickCount64();
+        watch.deferredMixer = std::make_unique<Journal>();
+        watch.deferredMixer->Save(list, X::UIElement::VisibilityProperty());
+        list.Visibility(X::Visibility::Collapsed);
+        break;
+      }
+  }
+  void PreparePage(X::FrameworkElement const &page) {
+    for (auto const &item : pages)
       if (item->Page() == page) {
-        if (opening)
-          item->PrepareInitialLayout();
-        else
-          item->BeforeRender();
+        item->BeforeRender();
         return;
       }
-    if ((!page.IsLoaded() && !Parent(page)) || !Named(page, L"OutputGroupTitle"))
+    if (Retired(page) || (!page.IsLoaded() && !Parent(page)) ||
+        (!page.FindName(L"OutputGroupTitle") && !Named(page, L"OutputGroupTitle")))
       return;
     RetireOthers(page);
+    // Hand the original visibility/binding to SoundPage's normal journal.
+    // Both changes occur in the same layout callback, before the next measure.
+    for (auto &watch : pageWatches)
+      if (watch.page.get() == page)
+        watch.deferredMixer.reset();
     auto pulse = volumePulse;
-    auto patch = std::make_unique<SoundPage>(page, window, [pulse] {
+    auto patch = std::make_unique<SoundPage>(page, window, lastAudio, [pulse] {
       if (pulse)
         pulse->Post();
     });
@@ -10204,9 +10934,19 @@ struct Runtime {
       return;
     busy = true;
     try {
-      EnsureVolumePulse();
-      ReportSoundPresentation();
-      PreparePage(page, opening);
+      if (IsCurrentPage(page)) {
+        if (opening || pulseWindow != window || !pulseWindow)
+          EnsureVolumePulse();
+        // Content, visibility and show events also report presentation. Don't
+        // enumerate taskbars on every layout pass of an already visible page.
+        if (opening || !presentedSound)
+          ReportPresentation();
+        PreparePage(page);
+        if (soundExit && page.IsLoaded() && GetForegroundWindow() == window) {
+          EndSoundExit();
+          CancelSoundDismiss();
+        }
+      }
     } catch (...) {
       Wh_Log(L"Initial native layout: %08X", winrt::to_hresult());
     }
@@ -10277,7 +11017,7 @@ struct Runtime {
   }
   void WatchPage(X::FrameworkElement const &page) {
     // Discovery also visits pages that the shell is building off-screen.
-    if (Retired(page) || !IsCurrentPage(page))
+    if (!IsCurrentPage(page) || Retired(page))
       return;
     for (auto it = pageWatches.begin(); it != pageWatches.end();)
       if (auto existing = it->page.get()) {
@@ -10359,6 +11099,30 @@ struct Runtime {
         BeforeDisplay(element, false);
     }
   }
+  // Focus bubbles through both the page and the view. If the watched frame
+  // still belongs to this view, its Content callback already tracks navigation.
+  // A new view, a replaced frame or late attachment still needs full discovery.
+  void OnFocus(X::FrameworkElement const &element) {
+    if (stopping || discovering)
+      return;
+    if (auto frame = l2frame.get().try_as<C::ContentControl>();
+        frame && frame.IsLoaded() && quickPages.size() == 1) {
+      auto view = quickPages.front()->View();
+      if (view && view.IsLoaded() && (element == view || element == frame.Content())) {
+        for (auto parent = Parent(frame); parent; parent = Parent(parent))
+          if (parent == view) {
+            Wake();
+            if (auto page = frame.Content().try_as<X::FrameworkElement>();
+                page && Class(page).find(L"ControlCenter.FullScreenPage") != std::wstring::npos) {
+              WatchPage(page);
+              BeforeDisplay(page, false);
+            }
+            return;
+          }
+      }
+    }
+    Discover(element);
+  }
   bool Discover(X::FrameworkElement const &element) {
     if (!element || stopping || discovering)
       return false;
@@ -10399,13 +11163,41 @@ struct Runtime {
     discovering = false;
     return found;
   }
+  // The dispatcher timer can run after Windows has already started showing
+  // the two-row template. Attach to the completed tree on Loading so the
+  // first LayoutUpdated can set the row count before composition.
+  void PrimeQuick(X::FrameworkElement const &child) noexcept {
+    if (stopping || discovering || busy)
+      return;
+    discovering = true;
+    try {
+      for (auto view = child; view; view = Parent(view)) {
+        if (Class(view) != L"ControlCenter.ControlCenterView")
+          continue;
+        loadingCandidates.clear();
+        if (std::none_of(quickPages.begin(), quickPages.end(),
+                         [&](auto const &q) { return q->View() == view; })) {
+          EnsureVolumePulse();
+          Track(view);
+          Wake();
+        }
+        break;
+      }
+    } catch (...) {
+      Wh_Log(L"Quick Settings loading: %08X", winrt::to_hresult());
+    }
+    discovering = false;
+  }
   void QueueDiscovery(X::FrameworkElement const &child) {
     if (stopping)
       return;
     // Connect runs inside InitializeComponent: keep only a weak reference to
     // its completed child, and never query or retain the half-constructed view.
-    if (discoveryCandidates.size() < 64)
+    if (discoveryCandidates.size() < 64) {
       discoveryCandidates.push_back(winrt::make_weak(child));
+      loadingCandidates.push_back(child.Loading(winrt::auto_revoke,
+          [this](X::FrameworkElement const &sender, auto &&) { PrimeQuick(sender); }));
+    }
     if (!discoveryAttempts) {
       discoveryAttempts = 1;
       discoveryTimer.Interval(std::chrono::milliseconds(1));
@@ -10429,6 +11221,7 @@ struct Runtime {
           break;
         }
     if (found || discoveryAttempts++ >= 8) {
+      loadingCandidates.clear();
       discoveryCandidates.clear();
       discoveryAttempts = 0;
     } else {
@@ -10445,17 +11238,20 @@ struct Runtime {
     busy = true;
     try {
       EnsureVolumePulse();
-      ReportSoundPresentation();
+      ReportPresentation();
       RetireQuick();
       ApplySettings();
-      for (auto &watch : pageWatches)
+      for (auto &watch : pageWatches) {
         if (watch.firstFrame && GetTickCount64() - watch.hiddenAt >= 400)
           watch.firstFrame.reset();
+        if (watch.deferredMixer && GetTickCount64() - watch.deferredAt >= 400)
+          watch.deferredMixer.reset();
+      }
       // Loading and layout events can temporarily detach the page or its
       // output heading while the frame still owns it. Preserve its controls
       // and handlers. RetireOthers handles replacement of the frame content.
       for (auto const &page : pages)
-        if (page->Loaded())
+        if (page->Loaded() && IsCurrentPage(page->Page()))
           page->Refresh();
       for (auto const &q : quickPages)
         q->Refresh();
@@ -10495,6 +11291,8 @@ struct Runtime {
            quickPages.size(), pages.size());
   }
   void Stop() {
+    EndSoundExit();
+    CancelSoundDismiss();
     StopExitWork();
     if (timer) {
       timer.Stop();
@@ -10505,6 +11303,7 @@ struct Runtime {
       discoveryTimer.Tick(discoveryTick);
     }
     discoveryCandidates.clear();
+    loadingCandidates.clear();
     for (auto hook : {showHook, uncloakHook, hideHook, cloakHook})
       if (hook)
         UnhookWinEvent(hook);
@@ -10554,14 +11353,19 @@ inline void CALLBACK PanelVisibilityChanged(HWINEVENTHOOK, DWORD event, HWND han
   if (_wcsicmp(name, L"ControlCenterWindow"))
     return;
   if (event == EVENT_OBJECT_HIDE || event == EVENT_OBJECT_CLOAKED) {
-    if (runtime->presentedSound == handle)
-      runtime->ClearSoundPresentation();
+    if (runtime->window == handle)
+      runtime->deactivating = false;
+    if (runtime->window == handle && !runtime->busy && !runtime->discovering)
+      for (auto const &quick : runtime->quickPages)
+        quick->Hidden();
+    if (runtime->presentedSound == handle || runtime->presentedPanel == handle)
+      runtime->ClearPresentation(true);
     return;
   }
   // This is only the visibility handle. EnsureVolumePulse owns pulseWindow.
   runtime->window = handle;
   try {
-    runtime->ReportSoundPresentation(shownAt);
+    runtime->ReportPresentation(shownAt);
   } catch (...) {
     Wh_Log(L"Sound page presentation: %08X", winrt::to_hresult());
   }
@@ -10604,8 +11408,9 @@ inline void StopBridge() {
       Wh_Log(L"Control Center UI thread %u has exited; retaining its XAML state", thread);
       continue;
     }
-    HWND handle = state->pulseWindow && IsWindow(state->pulseWindow) ? state->pulseWindow
-                                                                     : ThreadWindow(thread);
+    // pulseWindow is owned and replaced by the UI thread, including during
+    // WM_NCDESTROY. Resolve a live dispatch window without reading its state.
+    HWND handle = ThreadWindow(thread);
     if (handle && GetWindowThreadProcessId(handle, nullptr) == thread && Dispatch(handle, stop))
       continue;
     // A dispatcher shutting down can complete without invoking the delegate.
@@ -10622,21 +11427,33 @@ namespace native {
 // partially constructed `this`. Pattern validated in ControlCenter.pdb.
 using Focus = int(WINAPI *)(void *, void *);
 using Connect = int(WINAPI *)(void *, int, void *);
+using MeasureMixer = int(WINAPI *)(void *, winrt::Windows::Foundation::Size,
+                                  winrt::Windows::Foundation::Size *);
+inline MeasureMixer originalMeasureMixer = nullptr;
+using PageIntro = void(WINAPI *)(void *, X::UIElement *, X::UIElement *, bool);
+using PendingDeepLink = void(WINAPI *)(void *, bool);
+inline PageIntro originalPageIntro = nullptr;
+inline PendingDeepLink originalPendingDeepLink = nullptr;
+inline thread_local void *launchingView = nullptr;
 inline Focus originalViewFocus = nullptr, originalPageFocus = nullptr;
 inline Connect originalViewConnect = nullptr;
 inline std::atomic<int> discoveryState{0}; // 0 waiting, 1 installing, 2 ready, 3 failed
 inline std::mutex discoveryMutex;
 inline std::mutex discoveryInstallMutex;
 inline thread_local bool insideDiscovery = false;
-inline void Discovered(void *object, bool deferred) noexcept {
+enum class Discovery { Focus, Connect, Mixer };
+inline void Discovered(void *object, Discovery source) noexcept {
   if (!object || stopping || insideDiscovery)
     return;
   insideDiscovery = true;
   try {
     X::FrameworkElement element{nullptr};
+    // The DLL can share a MeasureOverride implementation between controls.
+    // Only the mixer's first layout needs to participate in discovery.
     if (SUCCEEDED(static_cast<::IUnknown *>(object)->QueryInterface(
             winrt::guid_of<X::FrameworkElement>(), winrt::put_abi(element))) &&
-        element) {
+        element && (source != Discovery::Mixer ||
+                    (!element.IsLoaded() && Class(element) == L"ControlCenter.VolumeMixerList"))) {
       {
         // Unload crosses this lock before taking the runtime snapshot. It is
         // never held while the engine waits for work on the UI thread.
@@ -10645,10 +11462,12 @@ inline void Discovered(void *object, bool deferred) noexcept {
           runtime = std::make_unique<Runtime>(element);
       }
       if (!stopping && runtime) {
-        if (deferred)
+        if (source == Discovery::Mixer)
+          runtime->DeferMixer(element);
+        else if (source == Discovery::Connect)
           runtime->QueueDiscovery(element);
         else
-          runtime->Discover(element);
+          runtime->OnFocus(element);
       }
     }
   } catch (...) {
@@ -10658,18 +11477,52 @@ inline void Discovered(void *object, bool deferred) noexcept {
 }
 inline int WINAPI ViewFocus(void *self, void *args) {
   auto result = originalViewFocus(self, args);
-  Discovered(self, false);
+  Discovered(self, Discovery::Focus);
   return result;
 }
 inline int WINAPI PageFocus(void *self, void *args) {
   auto result = originalPageFocus(self, args);
-  Discovered(self, false);
+  Discovered(self, Discovery::Focus);
   return result;
 }
 inline int WINAPI ViewConnect(void *self, int id, void *target) {
   auto result = originalViewConnect(self, id, target);
-  Discovered(target, true);
+  Discovered(target, Discovery::Connect);
   return result;
+}
+inline int WINAPI MixerMeasure(void *self, winrt::Windows::Foundation::Size available,
+                               winrt::Windows::Foundation::Size *desired) {
+  Discovered(self, Discovery::Mixer);
+  return originalMeasureMixer(self, available, desired);
+}
+inline void WINAPI CenterLosingFocus(void *self) {
+  if (!stopping && runtime) {
+    if (runtime->KeepForSound())
+      return;
+    runtime->deactivating = true;
+  }
+  originalCenterDeactivated(self);
+}
+// Control Center marks the view during a direct L2 launch, including keyboard
+// activation. Match only that view on its own UI thread. The pointer is an
+// identity, never dereferenced. In-panel navigation keeps both animations.
+inline void WINAPI TrackDeepLink(void *self, bool pending) {
+  if (pending && !stopping)
+    launchingView = self;
+  else if (launchingView == self)
+    launchingView = nullptr;
+  originalPendingDeepLink(self, pending);
+}
+inline void WINAPI PageIntroOnLaunch(void *self, X::UIElement *from, X::UIElement *to, bool forward) {
+  if (stopping || !forward || launchingView != self || !from || !to) {
+    originalPageIntro(self, from, to, forward);
+    return;
+  }
+  launchingView = nullptr;
+  // MS x64 passes these two non-trivial by-value UIElements indirectly.
+  // The callee releases both temporaries even on the no-animation path.
+  *from = nullptr;
+  *to = nullptr;
 }
 inline bool HookControlCenter(HMODULE controlCenter, bool applyNow) {
   std::lock_guard installLock(discoveryInstallMutex);
@@ -10694,6 +11547,16 @@ inline bool HookControlCenter(HMODULE controlCenter, bool applyNow) {
       {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::FullScreenPage,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnGotFocus(void *))"},
        &originalPageFocus,
        PageFocus},
+      {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::ControlCenter::implementation::VolumeMixerList,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+       &originalMeasureMixer, MixerMeasure, true},
+      {{L"private: void __cdecl winrt::ControlCenter::ControlCenterApplication::OnDeactivated(void)"},
+       &originalCenterDeactivated, CenterLosingFocus, true},
+      {{L"public: void __cdecl winrt::ControlCenter::implementation::ControlCenterView::IsPendingShowDeepLinkOnLaunch(bool)"},
+       &originalPendingDeepLink, TrackDeepLink, true},
+      {{LR"(private: void __cdecl winrt::ControlCenter::implementation::ControlCenterView::PlayIntroAnimation(struct winrt::Windows::UI::Xaml::UIElement,struct winrt::Windows::UI::Xaml::UIElement,bool))"},
+       &originalPageIntro, PageIntroOnLaunch, true},
+      {{L"public: static class winrt::ControlCenter::ControlCenterApplication & __cdecl winrt::ControlCenter::ControlCenterApplication::GetInstance(void)"},
+       &centerInstance, nullptr, true},
   };
   bool ok = WindhawkUtils::HookSymbols(controlCenter, controlCenterDllHooks,
                                        ARRAYSIZE(controlCenterDllHooks)) &&
@@ -10717,15 +11580,90 @@ inline HMODULE WINAPI HostLoaded(LPCWSTR path, HANDLE file, DWORD flags) {
     HookControlCenter(result, true);
   return result;
 }
+// AudioHandlers 10.0.26100.8875 keeps the HICON returned for every mixer
+// row, even across page destruction. After enough opens the process runs
+// out of GDI objects and all app images are empty. Only this verified call
+// site borrows the first icon for a given system image list entry. Other
+// callers (including future builds which may free their icons) own copies.
+namespace mixer_icons {
+inline HMODULE storage = nullptr;
+inline decltype(&SHGetFileInfoW) original = nullptr;
+inline std::mutex mutex;
+inline std::map<std::pair<DWORD_PTR, int>, HICON> icons;
+
+inline bool KnownMixerCaller(void *caller) {
+  auto base = reinterpret_cast<const BYTE *>(GetModuleHandleW(L"AudioHandlers.dll"));
+  if (!base || reinterpret_cast<uintptr_t>(caller) - reinterpret_cast<uintptr_t>(base) != 0x6209d)
+    return false;
+  auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+  auto nt = reinterpret_cast<const IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
+  return nt->FileHeader.TimeDateStamp == 0xf5970813 &&
+         nt->OptionalHeader.SizeOfImage == 0xd7000 && nt->OptionalHeader.CheckSum == 0xd9aae;
+}
+
+inline DWORD_PTR WINAPI FileInfo(LPCWSTR path, DWORD attributes, SHFILEINFOW *info,
+                                 UINT size, UINT flags) {
+  if (stopping || flags != SHGFI_ICON || attributes || size != sizeof(*info) || !info || !path ||
+      !KnownMixerCaller(__builtin_return_address(0)))
+    return original(path, attributes, info, size, flags);
+
+  SHFILEINFOW index{};
+  auto list = original(path, 0, &index, sizeof(index), SHGFI_SYSICONINDEX);
+  if (!list || index.iIcon < 0)
+    return original(path, attributes, info, size, flags);
+  auto key = std::pair{list, index.iIcon};
+  {
+    std::lock_guard lock(mutex);
+    auto it = icons.find(key);
+    if (it != icons.end()) {
+      *info = {};
+      info->iIcon = index.iIcon;
+      info->hIcon = it->second;
+      return 1;
+    }
+  }
+  // Don't hold a lock across shell calls. AudioHandlers keeps ownership of
+  // the original handles, which can still be in use when the mod unloads.
+  auto result = original(path, attributes, info, size, flags);
+  if (result && info->hIcon && info->iIcon == index.iIcon)
+    try {
+      std::lock_guard lock(mutex);
+      if (icons.size() < 128)
+        icons.emplace(key, info->hIcon);
+    } catch (...) {
+      // The original result is usable even if we cannot remember it.
+    }
+  return result;
+}
+// On a fresh ShellHost the mod can start before Windows.Storage is mapped.
+// AudioHandlers imports the shellfolders API set, bypassing the Shell32
+// wrapper. Keep the actual target loaded until Windhawk removes the hook.
+inline void Install() {
+  storage = LoadLibraryExW(L"windows.storage.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  if (!storage) {
+    Wh_Log(L"Mixer icon cache unavailable: Windows.Storage error %u", GetLastError());
+    return;
+  }
+  auto fileInfo = reinterpret_cast<decltype(&SHGetFileInfoW)>(
+      GetProcAddress(storage, "SHGetFileInfoW"));
+  if (!fileInfo || !WindhawkUtils::SetFunctionHook(fileInfo, FileInfo, &original))
+    Wh_Log(L"Mixer icon cache unavailable: SHGetFileInfoW hook failed");
+}
+} // namespace mixer_icons
+
 inline bool InitializeHost() {
   auto kernel = GetModuleHandleW(L"kernelbase.dll");
   auto load =
       kernel ? reinterpret_cast<HostLoad>(GetProcAddress(kernel, "LoadLibraryExW")) : nullptr;
   if (!load || !WindhawkUtils::SetFunctionHook(load, HostLoaded, &originalHostLoad))
     return false;
-  if (auto controlCenter = GetModuleHandleW(L"ControlCenter.dll"))
-    return HookControlCenter(controlCenter, false);
-  Wh_Log(L"Waiting for ControlCenter.dll to be loaded by the shell");
+  if (auto controlCenter = GetModuleHandleW(L"ControlCenter.dll")) {
+    if (!HookControlCenter(controlCenter, false))
+      return false;
+  } else {
+    Wh_Log(L"Waiting for ControlCenter.dll to be loaded by the shell");
+  }
+  mixer_icons::Install();
   return true;
 }
 inline void AfterHostInit() {
@@ -10736,14 +11674,12 @@ inline void AfterHostInit() {
 }
 inline void StopHost() {
   {
-    std::lock_guard installLock(discoveryInstallMutex);
-    // Finish any symbol installation before the module can be unloaded.
-  }
-  {
     std::lock_guard lock(discoveryMutex);
     // stopping is already set by Wh_ModUninit; wait only for runtime creation.
   }
   StopBridge();
+  if (auto storage = std::exchange(mixer_icons::storage, nullptr))
+    FreeLibrary(storage);
 }
 } // namespace native
 
@@ -10754,10 +11690,14 @@ inline ModSettings ReadPanelSettings(auto readInt, auto readString) {
   ModSettings settings;
   settings.quickSoundAccess = readInt(L"taskbar.openSoundFromVolumeIcon") != 0;
   settings.trayMiddleClickMute = readInt(L"taskbar.middleClickMute") != 0;
+  settings.separateTrayButtons = readInt(L"taskbar.separateButtons") != 0;
   settings.volumeWheelStep = sound::VolumeWheelStep(readInt(L"sound.volumeWheelStep"));
   settings.brightnessEnabled = readString(L"quickSettings.brightnessMode") != L"disabled";
-  settings.pillQuickTiles = readString(L"quickSettings.tileShape") == L"pills";
-  settings.pillSoundPickers = readString(L"sound.selectorShape") == L"pills";
+  settings.hideMediaWidget = readInt(L"quickSettings.hideMediaWidget") != 0;
+  if (auto shape = readString(L"quickSettings.tileShape"); !shape.empty())
+    settings.pillQuickTiles = shape == L"pills";
+  if (auto shape = readString(L"sound.selectorShape"); !shape.empty())
+    settings.pillSoundPickers = shape == L"pills";
   settings.sound = sound::ParseSoundOptions(readString(L"sound.microphoneVolumeMode"),
                                            readString(L"sound.microphoneVolumeRight"),
                                            readString(L"sound.systemVolumeRight"),
@@ -10767,8 +11707,9 @@ inline ModSettings ReadPanelSettings(auto readInt, auto readString) {
   if (rows.size() == 1 && rows.front() >= L'1' && rows.front() <= L'4')
     settings.quickActionRows = rows.front() - L'0';
 
+  // Keep the existing keys for slots 2–5. The old first slot is now automatic.
   for (size_t i = 0; i < settings.quickShortcuts.size(); ++i) {
-    auto key = L"quickSettings.additionalShortcuts.shortcut" + std::to_wstring(i + 1);
+    auto key = L"quickSettings.additionalShortcuts.shortcut" + std::to_wstring(i + 2);
     settings.quickShortcuts[i] = sound::ParseQuickShortcut(readString(key.c_str()));
   }
 
@@ -10793,7 +11734,8 @@ inline ModSettings ReadPanelSettings(auto readInt, auto readString) {
 #include <ws2ipdef.h>
 #include <iphlpapi.h>
 namespace native::tray {
-inline std::atomic<bool> stopping{false}, moduleHooked{false};
+inline std::atomic<bool> moduleHooked{false};
+inline std::mutex menuInstallMutex, trayInstallMutex;
 
 // Globals that own threads, COM objects or XAML references are never destroyed
 // by the C++ runtime: Shutdown releases them explicitly, and destructors run at
@@ -10999,15 +11941,16 @@ struct Record {
   bool suppressMiddleTap = false;
   ULONGLONG middleReleasedAt = 0;
   Journal glyphJournal;
+  Journal networkFit;
+  X::FrameworkElement fittedNetwork{nullptr};
   std::shared_ptr<AnimatedVolume> animated;
   unsigned redrawn = 0;
   std::vector<std::function<void()>> glyphRevoke;
-  int displayed = -1, hiddenCount = -1;
+  bool separateSpeaker = false;
   unsigned attempts = 0;
   bool attached = false, refreshing = false, glyphScanPending = true, leafWatchesFailed = false;
   std::map<void *, LeafWatch> watchedLeaves;
-  int kind = 0, netState = 0;
-  bool networkSeen = false; // kind: 1 volume, 2 wired network
+  int kind = 0, netState = 0; // kind: 1 volume, 2 network
 };
 [[clang::no_destroy]] inline std::optional<std::vector<std::shared_ptr<Record>>> recordStorage;
 // Accessed under recordsMutex. Only live records survive shutdown when their
@@ -11249,13 +12192,2004 @@ inline void WatchLeaves(std::shared_ptr<Record> const &record, X::FrameworkEleme
     it = record->watchedLeaves.erase(it);
   }
 }
-inline bool InControlCenter(X::FrameworkElement element) {
-  while (element) {
-    if (element.Name() == L"ControlCenterButton")
-      return true;
-    element = M::VisualTreeHelper::GetParent(element).try_as<X::FrameworkElement>();
+} // namespace native::tray
+
+
+
+
+namespace native::tray {
+inline UINT trayButtonsMessage = RegisterWindowMessageW(L"Windhawk.Refined.TrayButtons.1");
+inline constexpr PCWSTR buttonOrderKey = L"trayButtonOrder";
+struct TrayPanel {
+  HWND window = nullptr;
+  PanelPage page = PanelPage::Closed;
+};
+inline TrayPanel CurrentPanel(HWND taskbar);
+inline bool SoundShortcutAvailable();
+inline void CancelPendingQuick();
+
+// OmniButton resets to Normal when a flyout closes, even if the pointer
+// hasn't moved. Only restore hover when the taskbar actually owns the hit.
+inline bool TrayPointerOver(HWND bar, X::FrameworkElement const &button) {
+  POINT pt{};
+  if (!button.IsLoaded() || !GetCursorPos(&pt) ||
+      GetAncestor(WindowFromPoint(pt), GA_ROOT) != bar || !ScreenToClient(bar, &pt))
+    return false;
+  auto root = button.XamlRoot();
+  if (!root)
+    return false;
+  auto p = button.TransformToVisual(nullptr).TransformPoint({0, 0});
+  return InTrayButton(pt.x, pt.y, p.X, p.Y, button.ActualWidth(), button.ActualHeight(),
+                      root.RasterizationScale());
+}
+
+inline X::VisualStateGroup TrayStates(C::Control const &button) {
+  if (M::VisualTreeHelper::GetChildrenCount(button))
+    if (auto root = M::VisualTreeHelper::GetChild(button, 0).try_as<X::FrameworkElement>())
+      for (auto const &group : X::VisualStateManager::GetVisualStateGroups(root))
+        if (group.Name() == L"CommonStates")
+          return group;
+  return nullptr;
+}
+
+// Keep each live OmniButton in the same XAML tree throughout a drag. During
+// preview only translations change. A successful drop updates the grid once.
+class ButtonStrip : public std::enable_shared_from_this<ButtonStrip> {
+  struct Cell {
+    TrayPart part;
+    C::ItemsControl button;
+    M::TranslateTransform shift;
+    ButtonSlide slide;
+    double origin = 0, size = 0;
+    X::VisualStateGroup states{nullptr};
+  };
+  C::Grid grid_;
+  std::vector<Cell> cells_;
+  ButtonOrder order_ = defaultOrder;
+  ButtonDrag drag_;
+  TrayPart lifted_ = TrayPart::None;
+  HWND taskbar_ = nullptr;
+  bool vertical_ = false, animate_ = true;
+  double extent_ = 0;
+  uint32_t pointer_ = 0;
+  ULONGLONG suppressUntil_ = 0;
+  ULONGLONG releasedAt_ = 0;
+  TrayPress press_;
+  PanelPage closing_ = PanelPage::Closed;
+  SoundLaunch soundLaunch_;
+  void LaunchSound();
+  void ReleaseSoundClick(TrayPress const &press);
+  bool restorePress_ = false;
+  winrt::event_token frame_{};
+  Journal handlers_;
+  PanelPage page_ = PanelPage::Closed;
+  TrayPart selected_ = TrayPart::None;
+  TraySelection selection_;
+  X::DispatcherTimer settle_;
+  TrayPart languageHover_ = TrayPart::None;
+  Journal stateHandlers_;
+
+  // OmniButton already defines checked variants for normal, hover and press.
+  // Keep the shell's pointer feedback while selecting just the active page.
+  void SyncState(TrayPart part, C::ItemsControl const &button, X::VisualStateGroup const &group) {
+    auto state = group.CurrentState();
+    if (!state || stopping)
+      return;
+    auto name = state.Name();
+    bool active = selected_ == part;
+    bool nativeActive = active && (part == TrayPart::Sound || part == TrayPart::Network);
+    PCWSTR target = nullptr;
+    if (name == L"Normal" || name == L"Checked" || name == L"PointerOver" || name == L"CheckedPointerOver") {
+      // InputSwitch may have supplied the hover without a corresponding
+      // XAML PointerExited. Never turn a stale CheckedPointerOver into hover.
+      bool over = !drag_.active && button.IsEnabled() &&
+                  (languageHover_ == part || TrayPointerOver(taskbar_, button));
+      // IconView resets to Normal on repeat presses. A nested state change
+      // can be overwritten by the same transition. Finish it before rendering.
+      if (nativeActive && name == L"Normal" && over && drag_.source >= 0 &&
+          press_.dismiss == page_) {
+        restorePress_ = true;
+        return;
+      }
+      target = active ? (over ? L"CheckedPointerOver" : L"Checked")
+                      : (over ? L"PointerOver" : L"Normal");
+    } else if (name == L"Pressed" || name == L"CheckedPressed")
+      target = active && !nativeActive ? L"CheckedPressed" : L"Pressed";
+    if (target && name != target) {
+      bool restore = nativeActive && name == L"Normal";
+      X::VisualStateManager::GoToState(button, target, !restore);
+    }
   }
+  void Select(TrayPart part) {
+    if (selected_ == part)
+      return;
+    auto old = std::exchange(selected_, part);
+    for (auto const &cell : cells_)
+      if (cell.states && (cell.part == old || cell.part == part))
+        SyncState(cell.part, cell.button, cell.states);
+  }
+  void BindStates() {
+    stateHandlers_.Restore();
+    for (auto &cell : cells_) {
+      auto button = cell.button;
+      cell.states = TrayStates(button);
+      if (auto group = cell.states) {
+        auto token = group.CurrentStateChanged(
+            [weak = weak_from_this(), part = cell.part](auto const &, auto const &) {
+              try {
+                if (auto self = weak.lock())
+                  for (auto const &cell : self->cells_)
+                    if (cell.part == part && cell.states)
+                      self->SyncState(part, cell.button, cell.states);
+              } catch (...) {
+                Wh_Log(L"Tray button state: %08X", winrt::to_hresult());
+              }
+            });
+        stateHandlers_.undo.push_back([group, token] { group.CurrentStateChanged(token); });
+        SyncState(cell.part, button, group);
+      }
+    }
+  }
+
+  void Arrange(ButtonOrder order) {
+    order_ = order;
+    auto rank = [&](TrayPart p) { return std::find(order.begin(), order.end(), p); };
+    std::sort(cells_.begin(), cells_.end(),
+              [&](auto const &a, auto const &b) { return rank(a.part) < rank(b.part); });
+    int index = 0;
+    for (auto const &cell : cells_) {
+      if (vertical_)
+        C::Grid::SetRow(cell.button, index++);
+      else
+        C::Grid::SetColumn(cell.button, index++);
+    }
+  }
+
+  bool Measure(bool reset) {
+    extent_ = 0;
+    for (auto &cell : cells_) {
+      cell.origin = extent_;
+      cell.size = vertical_ ? cell.button.ActualHeight() : cell.button.ActualWidth();
+      if (!(cell.size > 0))
+        return false;
+      if (reset)
+        cell.slide.Reset(extent_);
+      extent_ += cell.size;
+    }
+    return true;
+  }
+
+  int Slot(double axis) const {
+    for (size_t i = 0; i < cells_.size(); ++i)
+      if (axis < cells_[i].origin + cells_[i].size)
+        return static_cast<int>(i);
+    return static_cast<int>(cells_.size()) - 1;
+  }
+
+  void StopFrames() noexcept {
+    auto token = std::exchange(frame_, {});
+    if (token.value)
+      try {
+        M::CompositionTarget::Rendering(token);
+      } catch (...) {
+      }
+  }
+  void Reset() noexcept {
+    if (drag_.active || press_.directSound)
+      suppressUntil_ = GetTickCount64() + 250;
+    drag_ = {};
+    press_ = {};
+    closing_ = PanelPage::Closed;
+    soundLaunch_ = {};
+    restorePress_ = false;
+    selection_ = {};
+    lifted_ = TrayPart::None;
+    StopFrames();
+    for (auto &cell : cells_)
+      try {
+        cell.shift.X(0);
+        cell.shift.Y(0);
+        C::Canvas::SetZIndex(cell.button, 0);
+      } catch (...) {
+      }
+  }
+
+  void Paint() {
+    // Match HaloBattery: short follow, slightly slower neighbors, then settle.
+    const double now = std::chrono::duration<double, std::milli>(
+                           std::chrono::steady_clock::now().time_since_epoch()).count();
+    double width = drag_.active ? cells_[drag_.source].size : 0.;
+    bool moving = false;
+    for (int i = 0; i < static_cast<int>(cells_.size()); ++i) {
+      auto &cell = cells_[i];
+      bool lifted = lifted_ == cell.part;
+      double ms = lifted ? (drag_.active ? 54. : 130.) : 165.;
+      double to = drag_.Preview(i, cell.origin, width, extent_);
+      moving |= cell.slide.Move(now, to, animate_ ? ms : 0.);
+      double delta = cell.slide.position - cell.origin;
+      if (vertical_)
+        cell.shift.Y(delta);
+      else
+        cell.shift.X(delta);
+    }
+    if (!moving && drag_.source < 0) {
+      for (auto &cell : cells_)
+        if (cell.part == lifted_)
+          C::Canvas::SetZIndex(cell.button, 0);
+      lifted_ = TrayPart::None;
+      StopFrames();
+    }
+  }
+
+  void Finish(bool drop) {
+    auto drag = std::exchange(drag_, {});
+    bool pending = std::exchange(restorePress_, false);
+    if (!drop || drag.active)
+      selection_ = {};
+    auto press = std::exchange(press_, {});
+    if (drop && !drag.active && !press.dismissed &&
+        (press.directSound || press.dismiss == PanelPage::Quick))
+      closing_ = press.dismiss;
+    if (press.directSound || (press.dismissed && drop))
+      suppressUntil_ = GetTickCount64() + 250;
+    if (pending && !drag.active && drag.source >= 0) {
+      auto const &cell = cells_[drag.source];
+      if (cell.states)
+        SyncState(cell.part, cell.button, cell.states);
+    }
+    if (drag.active) {
+      suppressUntil_ = GetTickCount64() + 250;
+      if (drop && drag.source != drag.target) {
+        auto order = MoveButton(order_, cells_[drag.source].part, cells_[drag.target].part);
+        if (Wh_SetIntValue(buttonOrderKey, EncodeOrder(order))) {
+          Arrange(order);
+          Measure(false);
+          for (HWND window : Taskbars())
+            if (window != taskbar_)
+              PostMessageW(window, trayButtonsMessage, 0, 0);
+        } else {
+          Wh_Log(L"Unable to save tray button order");
+        }
+      }
+    }
+    Paint();
+  }
+
+  void Render() {
+    if (stopping || !grid_.IsLoaded()) {
+      Reset();
+      return;
+    }
+    if (drag_.source >= 0) {
+      // Input state can change before XAML dispatches PointerReleased. Allow
+      // the routed event to commit, even if a frame runs first. Only use
+      // asynchronous button state to recover from a missing release.
+      int key = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+      auto now = GetTickCount64();
+      if (GetAsyncKeyState(key) < 0)
+        releasedAt_ = 0;
+      else if (!releasedAt_)
+        releasedAt_ = now;
+      if (GetAsyncKeyState(VK_ESCAPE) < 0 || (releasedAt_ && now - releasedAt_ >= 120)) {
+        Finish(false);
+        return;
+      }
+      if (std::exchange(restorePress_, false) && !releasedAt_ && !drag_.active) {
+        auto const &cell = cells_[drag_.source];
+        if (cell.part == selected_ && TrayPointerOver(taskbar_, cell.button))
+          X::VisualStateManager::GoToState(cell.button, L"Pressed", false);
+      }
+    }
+    Paint();
+  }
+
+  void Start(int slot, double axis, uint32_t pointer) {
+    auto part = cells_[slot].part;
+    // A newer press wins even if the old window hides before button-up.
+    CancelPendingQuick();
+    // XAML can turn the second tap into DoubleTapped. Use the paired mouse
+    // events for Sound, and sample the real window before it loses focus.
+    bool sound = part == TrayPart::Sound && SettingsSnapshot().quickSoundAccess &&
+                 SoundShortcutAvailable();
+    auto page = sound || part == TrayPart::Quick ? CurrentPanel(taskbar_).page : page_;
+    if (sound)
+      page = soundLaunch_.Press(page, GetTickCount64());
+    press_.Begin(part, page, sound, std::exchange(closing_, PanelPage::Closed));
+    // The old panel starts closing on down, before Tapped runs on up.
+    Request(cells_[slot].part);
+    drag_ = {slot, slot, axis};
+    pointer_ = pointer;
+    releasedAt_ = 0;
+    animate_ = winrt::Windows::UI::ViewManagement::UISettings().AnimationsEnabled();
+    if (!frame_.value)
+      frame_ = M::CompositionTarget::Rendering([weak = weak_from_this()](auto &&, auto &&) {
+        if (auto self = weak.lock())
+          try {
+            self->Render();
+          } catch (...) {
+            self->Reset();
+          }
+      });
+  }
+
+  void Pointer(X::RoutedEvent const &event, X::Input::PointerRoutedEventArgs const &args) {
+    if (stopping || args.Pointer().PointerDeviceType() != winrt::Windows::Devices::Input::PointerDeviceType::Mouse)
+      return;
+    bool down = event == X::UIElement::PointerPressedEvent();
+    if (!down && (drag_.source < 0 || args.Pointer().PointerId() != pointer_))
+      return;
+    auto point = args.GetCurrentPoint(grid_);
+    auto pos = point.Position();
+    double axis = vertical_ ? pos.Y : pos.X;
+    double cross = vertical_ ? pos.X : pos.Y;
+    if (down) {
+      if (drag_.source >= 0)
+        Finish(false);
+      suppressUntil_ = 0;
+      if (point.Properties().PointerUpdateKind() != winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonPressed)
+        return;
+      if (Measure(!frame_.value) && axis >= 0 && axis < extent_)
+        Start(Slot(axis), axis, args.Pointer().PointerId());
+      return;
+    }
+    if (event == X::UIElement::PointerCanceledEvent() || GetAsyncKeyState(VK_ESCAPE) < 0 ||
+        axis < 0 || axis >= extent_ || cross < 0 ||
+        cross >= (vertical_ ? grid_.ActualWidth() : grid_.ActualHeight())) {
+      Finish(false);
+      return;
+    }
+    bool wasActive = drag_.active;
+    drag_.Move(axis, Slot(axis));
+    if (!wasActive && drag_.active) {
+      lifted_ = cells_[drag_.source].part;
+      for (auto &cell : cells_)
+        C::Canvas::SetZIndex(cell.button, cell.part == lifted_ ? 1 : 0);
+      // A child Button may already own capture. Its routed events bubble up
+      // to us as well, so no takeover is required if this call returns false.
+      if (point.Properties().IsLeftButtonPressed())
+        grid_.CapturePointer(args.Pointer());
+    }
+    if (drag_.active)
+      args.Handled(true);
+    if (event == X::UIElement::PointerReleasedEvent()) {
+      bool drop = !point.Properties().IsLeftButtonPressed();
+      bool sound = press_.ReleaseSound(drop, drag_.active, Slot(axis) == drag_.source);
+      auto press = press_;
+      Finish(drop);
+      if (sound) {
+        args.Handled(true);
+        ReleaseSoundClick(press);
+      }
+    } else if (drag_.active)
+      Paint();
+  }
+
+public:
+  ~ButtonStrip() { StopFrames(); }
+  HWND Taskbar() const { return taskbar_; }
+  TrayPart HitTest(POINT screen) const {
+    auto root = grid_.XamlRoot();
+    if (!root || !grid_.IsLoaded() || !ScreenToClient(taskbar_, &screen))
+      return TrayPart::None;
+    auto scale = root.RasterizationScale();
+    for (auto const &cell : cells_) {
+      auto const &button = cell.button;
+      if (!button.IsEnabled() || button.Visibility() != X::Visibility::Visible)
+        continue;
+      auto pos = button.TransformToVisual(nullptr).TransformPoint({0, 0});
+      if (InTrayButton(screen.x, screen.y, pos.X, pos.Y, button.ActualWidth(),
+                       button.ActualHeight(), scale))
+        return cell.part;
+    }
+    return TrayPart::None;
+  }
+  C::Control ControlFor(TrayPart part) const {
+    for (auto const &cell : cells_)
+      if (cell.part == part)
+        return cell.button;
+    return nullptr;
+  }
+  void Request(TrayPart part) {
+    if (part != TrayPart::Sound)
+      soundLaunch_ = {};
+    // A timer started for an intermediate page belongs to the old request.
+    bool settling = settle_.IsEnabled();
+    bool release = selection_.Request(part, GetTickCount64(), selected_);
+    if (!release && !settling && part != TrayPart::Outside)
+      return;
+    // Start the native fade on pointer-down. Keep page_ intact for tap
+    // routing, and recover the real selection if the switch is cancelled.
+    settle_.Stop();
+    settle_.Interval(std::chrono::milliseconds(900));
+    settle_.Start();
+    if (part == TrayPart::Outside)
+      SetLanguageHover(TrayPart::None);
+    Select(TrayPart::None);
+  }
+  void SetActive(PanelPage page, bool hidden) {
+    if (soundLaunch_.Changed(page, hidden, GetTickCount64()) &&
+        GetForegroundWindow() == taskbar_ && GetAsyncKeyState(VK_ESCAPE) >= 0)
+      LaunchSound();
+    if (hidden || page != closing_)
+      closing_ = PanelPage::Closed;
+    if (page_ == page && selection_.requested != TrayPart::Outside)
+      return;
+    page_ = page;
+    press_.Changed(page);
+    if (selection_.Defer(page, GetTickCount64(), hidden)) {
+      if (selection_.requested == TrayPart::Outside)
+        return;
+      settle_.Stop();
+      settle_.Interval(std::chrono::milliseconds(160));
+      Select(TrayPart::None);
+      settle_.Start();
+    } else {
+      settle_.Stop();
+      Select(ActiveButton(page));
+    }
+  }
+  // The input switcher covers the taskbar, so XAML receives no PointerEntered
+  // or PointerExited. Use the same OmniButton states as a real mouse hover.
+  void SetLanguageHover(TrayPart part) {
+    if (languageHover_ == part)
+      return;
+    auto old = std::exchange(languageHover_, part);
+    for (auto const &cell : cells_) {
+      if ((cell.part != old && cell.part != part) || !cell.states || !cell.button.IsEnabled())
+        continue;
+      bool over = cell.part == part;
+      auto target = cell.part == selected_ ? (over ? L"CheckedPointerOver" : L"Checked")
+                                           : (over ? L"PointerOver" : L"Normal");
+      X::VisualStateManager::GoToState(cell.button, target, true);
+    }
+  }
+  bool SuppressClick() const {
+    return drag_.active || press_.directSound || press_.dismissed || GetTickCount64() < suppressUntil_;
+  }
+  bool ReopeningQuick() const { return press_.reopening && !press_.directSound; }
+  C::Grid Grid() const { return grid_; }
+
+  void Add(TrayPart part, C::ItemsControl const &button) {
+    Cell cell{part, button, M::TranslateTransform{}, {}};
+    cell.button.RenderTransform(cell.shift);
+    cells_.push_back(std::move(cell));
+  }
+
+  void Reload() {
+    auto order = DecodeOrder(Wh_GetIntValue(buttonOrderKey, 0));
+    if (order != order_) {
+      Reset();
+      Arrange(order);
+    }
+  }
+
+  void Attach(HWND taskbar, bool vertical) {
+    taskbar_ = taskbar;
+    vertical_ = vertical;
+    // The requested page wins immediately. Reconcile a different page only
+    // if it persists (e.g. the shell fell back to the main panel).
+    auto settled = settle_.Tick([weak = weak_from_this()](auto const &, auto const &) {
+      if (auto self = weak.lock())
+        try {
+          self->settle_.Stop();
+          self->selection_ = {};
+          if (!stopping)
+            self->Select(ActiveButton(self->page_));
+        } catch (...) {
+          Wh_Log(L"Tray selection: %08X", winrt::to_hresult());
+        }
+    });
+    handlers_.undo.push_back([timer = settle_, settled] {
+      timer.Stop();
+      timer.Tick(settled);
+    });
+    grid_.Name(L"RefinedTrayButtons");
+    for (size_t i = 0; i < cells_.size(); ++i) {
+      if (vertical) {
+        C::RowDefinition row;
+        row.Height(X::GridLengthHelper::Auto());
+        grid_.RowDefinitions().Append(row);
+      } else {
+        C::ColumnDefinition column;
+        column.Width(X::GridLengthHelper::Auto());
+        grid_.ColumnDefinitions().Append(column);
+      }
+    }
+    Arrange(DecodeOrder(Wh_GetIntValue(buttonOrderKey, 0)));
+    for (auto const &cell : cells_)
+      grid_.Children().Append(cell.button);
+
+    auto loaded = grid_.Loaded([weak = weak_from_this()](auto const &, auto const &) {
+      try {
+        if (auto self = weak.lock(); self && !stopping)
+          self->BindStates();
+      } catch (...) {
+        Wh_Log(L"Bind tray states: %08X", winrt::to_hresult());
+      }
+    });
+    handlers_.undo.push_back([grid = grid_, loaded] { grid.Loaded(loaded); });
+
+    // ShellHost loses activation before Explorer receives the press. Publish
+    // the actual hovered button, including its current position after a drag.
+    for (auto const &cell : cells_) {
+      if (cell.part != TrayPart::Sound)
+        continue;
+      auto button = cell.button;
+      auto enter = button.PointerEntered([taskbar](auto const &sender, auto const &args) {
+        RemovePropW(taskbar, traySoundBounds);
+        try {
+          if (stopping || args.Pointer().PointerDeviceType() != winrt::Windows::Devices::Input::PointerDeviceType::Mouse)
+            return;
+          auto element = sender.template as<X::FrameworkElement>();
+          auto pos = element.TransformToVisual(nullptr).TransformPoint({0, 0});
+          auto scale = element.XamlRoot().RasterizationScale();
+          auto bounds = SoundBounds(std::lround(pos.X * scale), std::lround(pos.Y * scale),
+                                    std::lround((pos.X + element.ActualWidth()) * scale),
+                                    std::lround((pos.Y + element.ActualHeight()) * scale));
+          if (bounds)
+            SetPropW(taskbar, traySoundBounds, reinterpret_cast<HANDLE>(bounds));
+        } catch (...) {
+          // A disappearing button uses the shell's regular dismissal.
+        }
+      });
+      handlers_.undo.push_back([button, enter, taskbar] {
+        RemovePropW(taskbar, traySoundBounds);
+        button.PointerEntered(enter);
+      });
+      auto exit = button.PointerExited([taskbar](auto const &, auto const &) {
+        RemovePropW(taskbar, traySoundBounds);
+      });
+      handlers_.undo.push_back([button, exit] { button.PointerExited(exit); });
+    }
+
+    for (auto event : {X::UIElement::PointerPressedEvent(), X::UIElement::PointerMovedEvent(),
+                       X::UIElement::PointerReleasedEvent(), X::UIElement::PointerCanceledEvent()}) {
+      auto handler = winrt::box_value(X::Input::PointerEventHandler(
+          [weak = weak_from_this(), event](auto const &, auto const &args) {
+            if (auto self = weak.lock())
+              try {
+                self->Pointer(event, args);
+              } catch (...) {
+                self->Reset();
+                Wh_Log(L"Tray reorder: %08X", winrt::to_hresult());
+              }
+          }));
+      handlers_.undo.push_back([grid = grid_, event, handler] { grid.RemoveHandler(event, handler); });
+      grid_.AddHandler(event, handler, true);
+    }
+  }
+};
+} // namespace native::tray
+
+
+
+
+namespace native::tray {
+// An active Win32 tracking tip on the child widget is outside the XAML tree.
+// Cold hovers and independent XAML hover sequences stay with the shell.
+class TrayTipHandoff : public std::enable_shared_from_this<TrayTipHandoff> {
+  static constexpr ULONGLONG handoffMs = 400;
+  static constexpr ULONGLONG checkMs = 50;
+  static constexpr ULONGLONG graceMs = 250;
+  HWND bar_;
+  X::DispatcherTimer timer_;
+  winrt::event_token tick_{};
+  winrt::weak_ref<X::FrameworkElement> anchor_;
+  winrt::weak_ref<C::ToolTip> tip_;
+  ULONGLONG due_ = 0, expires_ = 0, lastWarmTip_ = 0;
+  bool opened_ = false, setTarget_ = false;
+
+  HWND Widget() const {
+    return FindWindowExW(bar_, nullptr, L"HaloBattery.OneRing", nullptr);
+  }
+
+  static bool HasWidgetTip(HWND widget) {
+    DWORD thread = widget ? GetWindowThreadProcessId(widget, nullptr) : 0;
+    if (!thread)
+      return false;
+    // HaloBattery can own its tracking tip via a hidden OneRing window
+    // on the widget's UI thread, distinct from the visible child of the bar.
+    bool found = false;
+    EnumThreadWindows(thread, [](HWND tip, LPARAM param) -> BOOL {
+      if (!IsWindowVisible(tip))
+        return TRUE;
+      wchar_t name[64]{};
+      if (!GetClassNameW(tip, name, ARRAYSIZE(name)) || lstrcmpiW(name, L"tooltips_class32"))
+        return TRUE;
+      HWND owner = GetWindow(tip, GW_OWNER);
+      if (!owner || GetWindowThreadProcessId(owner, nullptr) != GetWindowThreadProcessId(tip, nullptr) ||
+          !GetClassNameW(owner, name, ARRAYSIZE(name)) || wcscmp(name, L"HaloBattery.OneRing"))
+        return TRUE;
+      BYTE alpha = 0;
+      if (!GetLayeredWindowAttributes(tip, nullptr, &alpha, nullptr) || !alpha)
+        return TRUE;
+      *reinterpret_cast<bool *>(param) = true;
+      return FALSE;
+    }, reinterpret_cast<LPARAM>(&found));
+    return found;
+  }
+
+  void Clear(bool returning = false) {
+    timer_.Stop();
+    auto tip = tip_.get();
+    auto anchor = anchor_.get();
+    bool close = opened_ || returning;
+    bool reset = setTarget_;
+    due_ = expires_ = 0;
+    opened_ = setTarget_ = false;
+    tip_ = {};
+    anchor_ = {};
+    if (tip && close && tip.IsOpen())
+      tip.IsOpen(false);
+    if (tip && reset && anchor && tip.PlacementTarget() == anchor)
+      tip.ClearValue(C::ToolTip::PlacementTargetProperty());
+  }
+
+  void Schedule(ULONGLONG ms) {
+    timer_.Stop();
+    timer_.Interval(std::chrono::milliseconds(ms));
+    timer_.Start();
+  }
+
+  void Check() {
+    auto tip = tip_.get();
+    auto anchor = anchor_.get();
+    POINT pt{};
+    auto now = GetTickCount64();
+    if (stopping || !tip || !anchor || !anchor.IsLoaded() || !GetCursorPos(&pt) || now >= expires_ ||
+        GetKeyState(VK_LBUTTON) < 0 || GetKeyState(VK_RBUTTON) < 0)
+      return Clear();
+    HWND hit = WindowFromPoint(pt);
+    if (!TrayPointerOver(bar_, anchor))
+      return Clear(hit && hit == Widget());
+    // Do not quantize the first frame to the hover watchdog's polling period.
+    if (due_) {
+      if (now < due_)
+        return Schedule(due_ - now);
+      Schedule(checkMs);
+    }
+    if (tip.IsOpen()) {
+      due_ = 0;
+      // IsOpen(true) doesn't arm ToolTipService's short delay for the next
+      // button. Keep this chain warm only while our tip is actually visible.
+      if (opened_)
+        lastWarmTip_ = now;
+    } else if (opened_) {
+      return Clear();
+    } else if (due_ && now >= due_) {
+      due_ = 0;
+      HWND widget = Widget();
+      if (widget && !HasWidgetTip(widget) && tip.Content()) {
+        if (!tip.PlacementTarget()) {
+          if (tip.ReadLocalValue(C::ToolTip::PlacementTargetProperty()) != X::DependencyProperty::UnsetValue())
+            return Clear();
+          tip.PlacementTarget(anchor);
+          setTarget_ = true;
+        }
+        opened_ = true;
+        tip.IsOpen(true);
+        if (tip.IsOpen())
+          lastWarmTip_ = now;
+      }
+    }
+  }
+
+  void Hover(X::Input::PointerRoutedEventArgs const &args) {
+    if (stopping || args.Pointer().IsInContact() ||
+        args.Pointer().PointerDeviceType() != winrt::Windows::Devices::Input::PointerDeviceType::Mouse)
+      return Clear();
+    auto node = args.OriginalSource().try_as<X::DependencyObject>();
+    while (node) {
+      if (auto anchor = node.try_as<X::FrameworkElement>()) {
+        if (auto tip = C::ToolTipService::GetToolTip(anchor).try_as<C::ToolTip>()) {
+          if (tip == tip_.get())
+            return;
+          Clear();
+          HWND widget = Widget();
+          if (!widget)
+            return;
+          auto now = GetTickCount64();
+          if (HasWidgetTip(widget))
+            lastWarmTip_ = now;
+          if (lastWarmTip_ && now - lastWarmTip_ < graceMs)
+            due_ = now + handoffMs;
+          anchor_ = winrt::make_weak(anchor);
+          tip_ = winrt::make_weak(tip);
+          expires_ = now + 7000;
+          Schedule(due_ ? handoffMs : checkMs);
+          return;
+        }
+      }
+      node = M::VisualTreeHelper::GetParent(node);
+    }
+    Clear();
+  }
+
+public:
+  explicit TrayTipHandoff(HWND bar) : bar_(bar) {}
+  static void Attach(HWND bar, C::StackPanel const &panel, Journal &changes) {
+    auto self = std::make_shared<TrayTipHandoff>(bar);
+    auto weak = self->weak_from_this();
+    self->tick_ = self->timer_.Tick([weak](auto const &, auto const &) {
+      if (auto p = weak.lock())
+        try {
+          p->Check();
+        } catch (...) {
+          Wh_Log(L"Tray tip check: %08X", winrt::to_hresult());
+          try { p->Clear(); } catch (...) {}
+        }
+    });
+    changes.undo.push_back([self] {
+      self->timer_.Tick(self->tick_);
+      self->Clear();
+    });
+    for (auto event : {X::UIElement::PointerMovedEvent(), X::UIElement::PointerPressedEvent(),
+                       X::UIElement::PointerCanceledEvent()}) {
+      auto handler = winrt::box_value(X::Input::PointerEventHandler(
+          [weak, event](auto const &, X::Input::PointerRoutedEventArgs const &args) {
+            if (auto p = weak.lock())
+              try {
+                if (event == X::UIElement::PointerMovedEvent())
+                  p->Hover(args);
+                else {
+                  p->lastWarmTip_ = 0;
+                  p->Clear();
+                }
+              } catch (...) {
+                Wh_Log(L"Tray tip handoff: %08X", winrt::to_hresult());
+              }
+          }));
+      changes.undo.push_back([panel, event, handler] { panel.RemoveHandler(event, handler); });
+      panel.AddHandler(event, handler, true);
+    }
+  }
+};
+} // namespace native::tray
+
+namespace native::tray {
+inline void ReleaseSplitIcons(X::FrameworkElement const &button);
+inline void WatchLanguagePanel(HWND taskbar, C::StackPanel const &panel, Journal &changes);
+inline void DismissLanguageOnPress(HWND overlay);
+
+inline TrayPart TrayPartOf(X::FrameworkElement const &icon) {
+  for (auto node = icon; node; node = Parent(node)) {
+    auto name = node.Name();
+    if (name == L"ControlCenterButton")
+      return TrayPart::Combined;
+    if (name == L"RefinedTrayNetwork")
+      return TrayPart::Network;
+    if (name == L"RefinedTraySound")
+      return TrayPart::Sound;
+    if (name == L"RefinedTrayBattery")
+      return TrayPart::Battery;
+  }
+  return TrayPart::None;
+}
+
+inline bool LaunchTrayUri(PCWSTR uri) {
+  SHELLEXECUTEINFOW info{sizeof(info)};
+  info.fMask = SEE_MASK_FLAG_NO_UI;
+  info.lpVerb = L"open";
+  info.lpFile = uri;
+  info.nShow = SW_SHOWNORMAL;
+  return ShellExecuteExW(&info);
+}
+
+// ShellExecute doesn't expose STARTF_FORCEOFFFEEDBACK. Only use the direct
+// route when Windows registers ShellHost for ms-controlcenter. Never execute
+// a command read from the registry.
+inline bool OpenTrayFlyout(PCWSTR uri) {
+  wchar_t directory[MAX_PATH];
+  auto length = GetSystemDirectoryW(directory, ARRAYSIZE(directory));
+  if (!length || length >= ARRAYSIZE(directory))
+    return false;
+  auto host = std::wstring(directory, length) + L"\\ShellHost.exe";
+  wchar_t handler[MAX_PATH + 32];
+  DWORD bytes = sizeof(handler);
+  if (RegGetValueW(HKEY_CLASSES_ROOT, L"ms-controlcenter\\shell\\open\\command", nullptr,
+                   RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, handler, &bytes) != ERROR_SUCCESS ||
+      _wcsicmp(handler, (host + L" url=%1").c_str()) != 0)
+    return false;
+
+  auto command = L"\"" + host + L"\" url=" + uri;
+  STARTUPINFOW startup{sizeof(startup)};
+  startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
+  PROCESS_INFORMATION process{};
+  if (!CreateProcessW(host.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
+                      &startup, &process))
+    return false;
+  CloseHandle(process.hThread);
+  CloseHandle(process.hProcess);
+  return true;
+}
+
+inline bool ActivateTrayPart(TrayPart part) {
+  if (stopping)
+    return false;
+  switch (part) {
+  case TrayPart::Bluetooth:
+    return OpenTrayFlyout(L"ms-controlcenter:bluetooth") ||
+           LaunchTrayUri(L"ms-controlcenter:bluetooth") ||
+           LaunchTrayUri(L"ms-actioncenter:controlcenter/bluetooth");
+  case TrayPart::Network:
+    return OpenTrayFlyout(L"ms-controlcenter:wifi") || LaunchTrayUri(L"ms-availablenetworks:");
+  case TrayPart::Battery:
+    return LaunchTrayUri(L"ms-settings:powersleep");
+  case TrayPart::Quick:
+    return OpenTrayFlyout(L"ms-controlcenter:") || LaunchTrayUri(L"ms-controlcenter:") ||
+           LaunchTrayUri(L"ms-actioncenter:controlcenter");
+  default:
+    return false;
+  }
+}
+
+inline TrayPanel CurrentPanel(HWND taskbar) {
+  auto monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONULL);
+  if (!monitor)
+    return {};
+  for (HWND window = nullptr;
+       (window = FindWindowExW(nullptr, window, L"ControlCenterWindow", nullptr));) {
+    auto kind = reinterpret_cast<UINT_PTR>(GetPropW(window, trayPageProperty));
+    if (kind && kind <= static_cast<UINT_PTR>(PanelPage::Other) && WindowShown(window) &&
+        MonitorFromWindow(window, MONITOR_DEFAULTTONULL) == monitor)
+      return {window, static_cast<PanelPage>(kind)};
+  }
+  return {};
+}
+
+// The shell treats the root URI as a toggle even when an L2 page is open.
+// In that case wait for the real hide event before requesting the root.
+// A different tray action cancels the request. Never block the taskbar.
+struct PendingQuick {
+  HWND taskbar = nullptr, panel = nullptr;
+  ULONGLONG until = 0;
+  QuickReopen reopen;
+};
+inline thread_local PendingQuick pendingQuick;
+inline void CancelPendingQuick() { pendingQuick = {}; }
+inline void RequestTraySelection(HWND taskbar, TrayPart part);
+
+inline bool ClickTrayPart(HWND taskbar, TrayPart part, bool reopening = false) {
+  CancelPendingQuick();
+  if (stopping)
+    return false;
+  auto current = CurrentPanel(taskbar);
+  auto action = ActionFor(part, current.page, reopening);
+  // Includes keyboard activation and presses forwarded from the input switcher.
+  RequestTraySelection(taskbar, part);
+  if (action == PanelAction::Open)
+    return ActivateTrayPart(part);
+  if (action == PanelAction::WaitForQuickHide) {
+    // During a cold opening the outgoing root can outlive two full clicks.
+    // Toggling it again before the hide event loses the last activation.
+    pendingQuick = {taskbar, current.window, GetTickCount64() + 450, {}};
+    return true;
+  }
+  if (action == PanelAction::SwitchToQuick)
+    pendingQuick = {taskbar, current.window, GetTickCount64() + 1200, {}};
+  if (ActivateTrayPart(TrayPart::Quick))
+    return true;
+  pendingQuick = {};
   return false;
+}
+
+// The shell already owns the live IconViewModels, including their tooltips,
+// commands and layered glyphs. Feed each one through its own instance of the
+// shell's data template. Never mutate the shell's collection or move its views.
+struct TrayModels {
+  IInspectable network{nullptr}, volume{nullptr}, battery{nullptr};
+  C::ToolTip tooltip{nullptr};
+  double glyph = 16;
+
+  bool Read(C::ItemsControl const &group) {
+    auto items = group.Items();
+    if (items.Size() < 2 || items.Size() > 3 || !group.ItemTemplate() || !group.Style())
+      return false;
+    for (auto const &model : items) {
+      auto icon = tray::Find(group, [&](auto const &element) {
+        return element.DataContext() == model && Class(element) == L"SystemTray.IconView";
+      });
+      if (!icon)
+        return false;
+      if (!tooltip)
+        tooltip = C::ToolTipService::GetToolTip(icon).try_as<C::ToolTip>();
+      if (auto leaf = tray::Find(icon, VolumeLeaf)) {
+        if (volume)
+          return false;
+        volume = model;
+        double size = LeafSize(leaf);
+        if (size >= 10 && size <= 32)
+          glyph = size;
+      } else if (tray::Find(icon, [](auto const &node) {
+                   return Class(node) == L"SystemTray.BatteryIconContent";
+                 })) {
+        if (battery)
+          return false;
+        battery = model;
+      } else if (tray::Find(icon, [](auto const &node) {
+                   auto code = LeafCode(node);
+                   return NetworkLeaf(node) || Class(node) == L"SystemTray.NetworkIconContent" ||
+                          code == 0xe701 || (code >= 0xe870 && code <= 0xe874) ||
+                          (code >= 0xec3c && code <= 0xec3f);
+                 })) {
+        if (network)
+          return false;
+        network = model;
+      } else {
+        return false;
+      }
+    }
+    return network && volume;
+  }
+};
+
+// TextIconContent and its ContainerGrid also anchor the native tooltip.
+// Scale only the centered drawing layers so the anchor stays full height.
+inline void FitTrayGlyphLayers(X::FrameworkElement const &glyph, double scale, Journal *undo = nullptr) {
+  tray::Find(glyph, [&](X::FrameworkElement const &layer) {
+    if (Class(layer) != L"SystemTray.AdaptiveTextBlock")
+      return false;
+    if (undo) {
+      undo->Save(layer, X::UIElement::RenderTransformOriginProperty());
+      undo->Save(layer, X::UIElement::RenderTransformProperty());
+    }
+    M::ScaleTransform fit;
+    fit.ScaleX(scale);
+    fit.ScaleY(scale);
+    layer.RenderTransformOrigin({.5f, .5f});
+    layer.RenderTransform(fit);
+    return false;
+  });
+}
+
+class SplitTray {
+  C::ItemsControl original_{nullptr};
+  C::StackPanel panel_{nullptr};
+  C::ItemsPanelTemplate singleItem_{nullptr};
+  std::shared_ptr<ButtonStrip> strip_ = std::make_shared<ButtonStrip>();
+  Journal changes_;
+  double slot_ = 32;
+  bool vertical_ = false;
+  double scale_ = 1.;
+  winrt::weak_ref<C::Control> notificationButton_, overflowButton_, languageButton_;
+  TrayPart nativeHover_ = TrayPart::None;
+  Journal overflowHandlers_;
+  winrt::weak_ref<X::FrameworkElement> overflowRoot_;
+  struct HeldButton {
+    HWND bar;
+    HWND overlay;
+    UINT_PTR timer;
+    TrayPart part;
+    C::Control button;
+    Journal visual;
+    bool firstFrame = true;
+
+    ~HeldButton() {
+      if (timer)
+        KillTimer(bar, timer);
+      visual.Restore();
+      try {
+        if (button && button.IsLoaded() && button.IsEnabled())
+          X::VisualStateManager::GoToState(button, TrayPointerOver(bar, button) ? L"PointerOver" : L"Normal", true);
+      } catch (...) {
+      }
+    }
+  };
+  std::unique_ptr<HeldButton> held_;
+  std::shared_ptr<bool> changed_ = std::make_shared<bool>(false);
+
+  C::ItemsControl Button(TrayPart part, PCWSTR name) {
+    auto item = X::Markup::XamlReader::Load(
+        LR"(<tray:OmniButton xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:tray="using:SystemTray"/>)")
+                    .as<C::ItemsControl>();
+    item.Name(name);
+    item.Style(original_.Style());
+    item.Padding(original_.Padding());
+    item.HorizontalContentAlignment(X::HorizontalAlignment::Stretch);
+    item.VerticalContentAlignment(X::VerticalAlignment::Stretch);
+    item.IsTabStop(false);
+    if (vertical_)
+      item.MinHeight(slot_);
+    else
+      item.MinWidth(slot_);
+    item.ItemsPanel(singleItem_);
+    strip_->Add(part, item);
+    return item;
+  }
+
+  // Keep the native tap, context menu and tooltip on the full-size IconView.
+  void Native(TrayPart part, PCWSTR name, IInspectable const &model) {
+    auto button = Button(part, name);
+    button.ItemTemplate(original_.ItemTemplate());
+    button.Items().Append(model);
+    if (part != TrayPart::Sound || sound::FittedGlyphSize(scale_) == 16.)
+      return;
+    auto token = button.Loaded([](IInspectable const &sender, auto const &) {
+      try {
+        auto host = sender.as<X::FrameworkElement>();
+        auto glyph = tray::Find(host, [](auto const &e) {
+          return Class(e) == L"SystemTray.TextIconContent";
+        });
+        if (glyph && !stopping)
+          FitTrayGlyphLayers(glyph, FittedGlyphSize(host) / 16.);
+      } catch (...) {
+        Wh_Log(L"Tray glyph fit: %08X", winrt::to_hresult());
+      }
+    });
+    changes_.undo.push_back([button, token] { button.Loaded(token); });
+  }
+
+  void ShortcutTip(C::Button const &button, PCWSTR label, C::ToolTip const &sample) {
+    // Copy the taskbar's placement, never its live content or the IconView's
+    // narrower bounds. Let ToolTipService handle hover timing and dismissal.
+    C::ToolTip tip;
+    tip.Content(winrt::box_value(label));
+    if (sample) {
+      tip.Placement(sample.Placement());
+      tip.HorizontalOffset(sample.HorizontalOffset());
+      tip.VerticalOffset(sample.VerticalOffset());
+      if (auto style = sample.Style())
+        tip.Style(style);
+      tip.FontFamily(sample.FontFamily());
+      tip.FontSize(sample.FontSize());
+      tip.FontWeight(sample.FontWeight());
+      tip.Padding(sample.Padding());
+    } else if (vertical_) {
+      tip.Placement(P::PlacementMode::Left);
+      tip.HorizontalOffset(12);
+    } else {
+      tip.Placement(P::PlacementMode::Top);
+      tip.VerticalOffset(12);
+    }
+    // Use the full hit target just like the native taskbar buttons.
+    auto token = button.SizeChanged([tip](auto const &, X::SizeChangedEventArgs const &args) {
+      try {
+        auto size = args.NewSize();
+        tip.PlacementRect(winrt::Windows::Foundation::Rect{0, 0, size.Width, size.Height});
+      } catch (...) {
+        Wh_Log(L"Tray tooltip bounds: %08X", winrt::to_hresult());
+      }
+    });
+    changes_.undo.push_back([button, token] { button.SizeChanged(token); });
+    C::ToolTipService::SetToolTip(button, tip);
+  }
+
+  void Shortcut(TrayPart part, PCWSTR name, PCWSTR label, X::FrameworkElement const &glyph,
+                C::ToolTip const &sample) {
+    auto host = Button(part, name);
+    host.ItemTemplate(nullptr);
+    host.ItemTemplateSelector(nullptr);
+    // Use a real focusable button for keyboard and UI Automation. Only the
+    // outer OmniButton draws the native hover and press visuals.
+    C::Button button;
+    button.Template(X::Markup::XamlReader::Load(
+        LR"(<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button"><Grid Background="Transparent"><ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></ControlTemplate>)")
+                        .as<C::ControlTemplate>());
+    button.MinHeight(0);
+    button.MinWidth(0);
+    button.Padding({});
+    button.HorizontalAlignment(X::HorizontalAlignment::Stretch);
+    button.VerticalAlignment(X::VerticalAlignment::Stretch);
+    X::Automation::AutomationProperties::SetName(button, label);
+    ShortcutTip(button, label, sample);
+    glyph.IsHitTestVisible(false);
+    button.Content(glyph);
+    // The inner Button handles the press before OmniButton sees it.
+    // Forward its state, including capture loss and keyboard activation.
+    auto pressed = P::ButtonBase::IsPressedProperty();
+    auto watch = button.RegisterPropertyChangedCallback(
+        pressed, [weak = winrt::make_weak(host)](auto const &sender, auto const &) {
+          try {
+            if (auto outer = weak.get(); outer && !stopping) {
+              auto inner = sender.template as<C::Button>();
+              bool down = inner.IsPressed();
+              // OmniButton shades the background. Native IconView separately
+              // dims its content, which these two shortcuts supply themselves.
+              inner.Opacity(down ? .81 : 1.);
+              X::VisualStateManager::GoToState(outer, down ? L"Pressed" : L"Normal", true);
+            }
+          } catch (...) {
+            Wh_Log(L"Tray shortcut press: %08X", winrt::to_hresult());
+          }
+        });
+    changes_.undo.push_back([button, pressed, watch] { button.UnregisterPropertyChangedCallback(pressed, watch); });
+    auto token = button.Click([part, weak = std::weak_ptr(strip_)](auto const &, auto const &) {
+      try {
+        auto strip = weak.lock();
+        if (!strip || stopping || strip->SuppressClick())
+          return;
+        ClickTrayPart(strip->Taskbar(), part, strip->ReopeningQuick());
+      } catch (...) {
+        Wh_Log(L"Tray shortcut activation: %08X", winrt::to_hresult());
+      }
+    });
+    changes_.undo.push_back([button, token] { button.Click(token); });
+    host.Items().Append(button);
+  }
+
+public:
+  // Release only the native checked background. Windows still owns the
+  // open state, hover, capture, and the command on button-up.
+  void ReleaseLanguageHighlight(bool confirmedOtherButton) {
+    auto language = languageButton_.get();
+    if (!language || !language.IsLoaded()) {
+      if (auto stack = Named(panel_, L"NonActivatableStack")) {
+        auto glyph = tray::Find(stack, [](auto const &e) {
+          return Class(e) == L"SystemTray.LanguageTextIconContent";
+        });
+        for (auto e = glyph; e; e = Parent(e))
+          if (Class(e) == L"SystemTray.IconView") {
+            language = e.try_as<C::Control>();
+            if (language)
+              languageButton_ = winrt::make_weak(language);
+            break;
+          }
+      }
+    }
+    if (language && language.IsLoaded() && language.IsEnabled() &&
+        (confirmedOtherButton || !TrayPointerOver(strip_->Taskbar(), language)))
+      X::VisualStateManager::GoToState(language, L"Normal", true);
+  }
+  void ReleaseNativeHighlights(TrayPart pressed = TrayPart::None) {
+    auto release = [bar = strip_->Taskbar()](C::Control const &button) {
+      if (button && button.IsLoaded() && button.IsEnabled() && !TrayPointerOver(bar, button))
+        X::VisualStateManager::GoToState(button, L"Normal", true);
+    };
+    if (pressed != TrayPart::Notifications)
+      release(notificationButton_.get());
+    if (pressed != TrayPart::Overflow)
+      release(overflowButton_.get());
+    ReleaseLanguageHighlight(pressed != TrayPart::None);
+  }
+  void RequestSelection(TrayPart part) { strip_->Request(part); }
+  void PageChanged(HWND panel = nullptr, bool hidden = false) {
+    auto bar = strip_->Taskbar();
+    auto current = CurrentPanel(bar);
+    if (pendingQuick.taskbar == bar) {
+      auto now = GetTickCount64();
+      if (pendingQuick.reopen.deadline) {
+        if (pendingQuick.reopen.Arrived(current.page, now)) {
+          if (current.window == GetForegroundWindow())
+            SetForegroundWindow(bar);
+          else
+            ActivateTrayPart(TrayPart::Quick);
+        }
+        if (!pendingQuick.reopen.Active(now))
+          pendingQuick = {};
+      } else if (pendingQuick.panel == panel && hidden) {
+        if (current.page == PanelPage::Closed && now <= pendingQuick.until &&
+            !(GetAsyncKeyState(VK_ESCAPE) & 0x8000) && ActivateTrayPart(TrayPart::Quick))
+          pendingQuick.reopen.Start(now);
+        else
+          pendingQuick = {};
+      }
+    }
+    strip_->SetActive(current.page, hidden && !WindowShown(panel));
+  }
+  void ReloadOrder() { strip_->Reload(); }
+  // Explorer can rebuild the icon stack independently of the split buttons.
+  // Only reserve a chevron for which the shell provides a native action.
+  static auto OverflowAction(C::Control const &button) {
+    auto peer = X::Automation::Peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+    return peer.try_as<X::Automation::Provider::IInvokeProvider>();
+  }
+  static bool OverflowVisible(HWND bar, HWND only = nullptr) {
+    for (HWND window = nullptr;
+         (window = FindWindowExW(nullptr, window, L"TopLevelWindowForOverflowXamlIsland", nullptr));) {
+      if (only && window != only)
+        continue;
+      DWORD pid = 0;
+      GetWindowThreadProcessId(window, &pid);
+      if (pid == GetCurrentProcessId() && WindowShown(window) &&
+          MonitorFromWindow(window, MONITOR_DEFAULTTONULL) == MonitorFromWindow(bar, MONITOR_DEFAULTTONULL))
+        return true;
+    }
+    return false;
+  }
+  // The chevron normally handles Tapped on the control. Observe its template
+  // child before the event bubbles up, without replacing the shell's action.
+  void WatchOverflow(C::Control const &button) {
+    auto root = Named(button, L"ContainerGrid");
+    if (!root || root == overflowRoot_.get())
+      return;
+    overflowHandlers_.Restore();
+    auto bar = strip_->Taskbar();
+    auto wasOpen = std::make_shared<bool>(false);
+    auto down = root.PointerPressed([bar, wasOpen](auto const &, X::Input::PointerRoutedEventArgs const &args) {
+      try {
+        *wasOpen = args.Pointer().PointerDeviceType() == winrt::Windows::Devices::Input::PointerDeviceType::Mouse &&
+                   args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed() && OverflowVisible(bar);
+      } catch (...) {
+        *wasOpen = false;
+      }
+    });
+    overflowHandlers_.undo.push_back([root, down] { root.PointerPressed(down); });
+    auto tap = root.Tapped([bar, wasOpen](auto const &, X::Input::TappedRoutedEventArgs const &args) {
+      try {
+        if (std::exchange(*wasOpen, false) && !stopping &&
+            args.PointerDeviceType() == winrt::Windows::Devices::Input::PointerDeviceType::Mouse &&
+            !OverflowVisible(bar))
+          args.Handled(true);
+      } catch (...) {
+        Wh_Log(L"Tray overflow tap: %08X", winrt::to_hresult());
+      }
+    });
+    overflowHandlers_.undo.push_back([root, tap] { root.Tapped(tap); });
+    overflowRoot_ = winrt::make_weak(root);
+  }
+  void PrepareOverflow() {
+    overflowButton_ = nullptr;
+    try {
+      auto stack = Named(panel_, L"NotifyIconStack");
+      if (!stack || !stack.IsLoaded() || stack.Visibility() != X::Visibility::Visible)
+        return;
+      auto element = tray::Find(stack, [](auto const &e) {
+        return Class(e) == L"SystemTray.ChevronIconView";
+      });
+      if (auto button = element.try_as<C::Control>();
+          button && button.IsLoaded() && button.IsEnabled() && button.IsHitTestVisible() &&
+          OverflowAction(button)) {
+        overflowButton_ = winrt::make_weak(button);
+        WatchOverflow(button);
+      }
+    } catch (...) {
+      // Leave native input untouched on taskbars without this provider.
+    }
+  }
+  void OpenOverflow() const {
+    auto button = overflowButton_.get();
+    if (!button || !button.IsLoaded() || !button.IsEnabled() || OverflowVisible(strip_->Taskbar()))
+      return;
+    if (auto action = OverflowAction(button))
+      action.Invoke();
+  }
+  // The input switcher's dismiss surface consumed the original press.
+  // Keep the button pressed until release even as that surface closes.
+  bool HoldLanguagePress(TrayPart part, HWND overlay) {
+    held_.reset();
+    auto button = part == TrayPart::Overflow ? overflowButton_.get() : strip_->ControlFor(part);
+    if (!button || !button.IsEnabled() || !button.IsLoaded())
+      return false;
+    auto bar = strip_->Taskbar();
+    auto held = std::unique_ptr<HeldButton>(new HeldButton{bar, overlay, 0, part, button, {}});
+    auto id = SoundRequestToken(GetTickCount64(), ++nextSoundTap);
+    if (!(held->timer = SetTimer(bar, id, 15, nullptr)))
+      return false;
+    if (part == TrayPart::Bluetooth || part == TrayPart::Quick)
+      if (auto content = Named(button, L"ContentPresenter")) {
+        held->visual.Save(content, X::UIElement::OpacityProperty());
+        content.Opacity(.81);
+      }
+    X::VisualStateManager::GoToState(button, L"Pressed", true);
+    held_ = std::move(held);
+    return true;
+  }
+  bool Holding(UINT_PTR id) const { return held_ && held_->timer == id; }
+  TrayPart PollLanguagePress() {
+    auto held = std::move(held_);
+    POINT pt{};
+    if (stopping || !held || (GetAsyncKeyState(VK_ESCAPE) & 0x8000) ||
+        !held->button.IsLoaded() || !held->button.IsEnabled() || !GetCursorPos(&pt) ||
+        HitTest(pt) != held->part)
+      return TrayPart::None;
+    if (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0) {
+      // InputSwitch dismissal can stall the taskbar dispatcher until the
+      // overlay hides. Give XAML a frame to commit Normal and Pressed first.
+      if (std::exchange(held->firstFrame, false))
+        DismissLanguageOnPress(held->overlay);
+      held_ = std::move(held);
+      return TrayPart::None;
+    }
+    // The original dismiss surface can stay on top until the release is
+    // processed. Never activate through a different window.
+    auto target = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    return target == held->bar || target == held->overlay ? held->part : TrayPart::None;
+  }
+  TrayPart HitTest(POINT screen) const {
+    auto part = strip_->HitTest(screen);
+    if (part != TrayPart::None)
+      return part;
+    for (auto target : {TrayPart::Notifications, TrayPart::Overflow}) {
+      RECT rect{};
+      if (ScreenBounds(rect, target) && PtInRect(&rect, screen))
+        return target;
+    }
+    return TrayPart::None;
+  }
+  bool ScreenBounds(RECT &rect, TrayPart target) const {
+    X::FrameworkElement grid{nullptr};
+    if (target == TrayPart::Overflow)
+      grid = overflowButton_.get();
+    else if (target == TrayPart::Notifications)
+      grid = notificationButton_.get();
+    else
+      grid = strip_->Grid();
+    if (!grid || !grid.IsLoaded() || grid.Visibility() != X::Visibility::Visible)
+      return false;
+    auto root = grid.XamlRoot();
+    POINT origin{};
+    if (!root || !ClientToScreen(strip_->Taskbar(), &origin))
+      return false;
+    auto p = grid.TransformToVisual(nullptr).TransformPoint({0, 0});
+    auto scale = root.RasterizationScale();
+    rect = {origin.x + std::lround(p.X * scale), origin.y + std::lround(p.Y * scale),
+            origin.x + std::lround((p.X + grid.ActualWidth()) * scale),
+            origin.y + std::lround((p.Y + grid.ActualHeight()) * scale)};
+    return !IsRectEmpty(&rect);
+  }
+  void SetLanguageHover(TrayPart part) {
+    bool native = part == TrayPart::Notifications || part == TrayPart::Overflow;
+    strip_->SetLanguageHover(native ? TrayPart::None : part);
+    auto next = native ? part : TrayPart::None;
+    if (next == nativeHover_)
+      return;
+    auto prev = std::exchange(nativeHover_, next);
+    for (auto target : {prev, next}) {
+      if (target == TrayPart::None)
+        continue;
+      auto button = target == TrayPart::Overflow ? overflowButton_.get() : notificationButton_.get();
+      if (button && button.IsLoaded() && button.IsEnabled())
+        X::VisualStateManager::GoToState(button, target == next ? L"PointerOver" : L"Normal", true);
+    }
+  }
+  bool Contains(X::FrameworkElement const &element) const {
+    for (auto e = element; e; e = Parent(e))
+      if (e == strip_->Grid())
+        return true;
+    return false;
+  }
+  bool SuppressClick(X::FrameworkElement const &icon) const {
+    return strip_->SuppressClick() && Contains(icon);
+  }
+
+  bool Current() const {
+    return original_ && !*changed_ && original_.IsLoaded() && Parent(original_) == panel_ &&
+           original_.XamlRoot() && original_.XamlRoot().RasterizationScale() == scale_;
+  }
+
+  bool Attach(HWND taskbar, C::ItemsControl const &group) {
+    if (!group || !group.IsLoaded() || group.Visibility() != X::Visibility::Visible)
+      return false;
+    auto panel = Parent(group).try_as<C::StackPanel>();
+    if (!panel || panel.Name() != L"SystemTrayFrameGrid")
+      return false;
+    uint32_t index = 0;
+    if (!panel.Children().IndexOf(group, index))
+      return false;
+    TrayModels models;
+    if (!models.Read(group))
+      return false;
+    original_ = group;
+    scale_ = group.XamlRoot().RasterizationScale();
+    panel_ = panel;
+    // Both the clock and the bell are children of the same native OmniButton.
+    for (auto const &child : panel.Children())
+      if (auto control = child.try_as<C::Control>(); control && control.Name() == L"NotificationCenterButton") {
+        notificationButton_ = winrt::make_weak(control);
+        if (auto group = TrayStates(control)) {
+          auto token = group.CurrentStateChanged(
+              [taskbar, weak = notificationButton_](auto const &, X::VisualStateChangedEventArgs const &args) {
+                try {
+                  auto state = args.NewState();
+                  if (stopping || !state || state.Name() != L"Normal")
+                    return;
+                  if (auto button = weak.get(); button && button.IsEnabled() && TrayPointerOver(taskbar, button))
+                    X::VisualStateManager::GoToState(button, L"PointerOver", true);
+                } catch (...) {
+                  Wh_Log(L"Notification hover: %08X", winrt::to_hresult());
+                }
+              });
+          changes_.undo.push_back([group, token] { group.CurrentStateChanged(token); });
+        }
+        break;
+      }
+    vertical_ = panel.Orientation() == C::Orientation::Vertical;
+    if (auto stack = Named(panel, L"NotifyIconStack")) {
+      auto width = vertical_ ? stack.ActualHeight() : stack.ActualWidth();
+      if (width >= 20 && width <= 48)
+        slot_ = width;
+    }
+    // The shared group's StackPanel adds 4 DIP on either side. A one-item
+    // Grid stretches the hit target to the entire native hover background.
+    singleItem_ = X::Markup::XamlReader::Load(
+        LR"(<ItemsPanelTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Grid Background="Transparent"/></ItemsPanelTemplate>)")
+                      .as<C::ItemsPanelTemplate>();
+    auto bluetooth = SymbolGlyph(group, 0xe702, (std::min)(FittedGlyphSize(group), models.glyph));
+    // E702's left branch extends further than the right loops.
+    M::TranslateTransform center;
+    center.X(std::round(bluetooth.FontSize() * scale_ / 20.) / scale_);
+    bluetooth.RenderTransform(center);
+    Shortcut(TrayPart::Bluetooth, L"RefinedTrayBluetooth", L"Bluetooth", bluetooth, models.tooltip);
+    Native(TrayPart::Network, L"RefinedTrayNetwork", models.network);
+    Native(TrayPart::Sound, L"RefinedTraySound", models.volume);
+    if (models.battery)
+      Native(TrayPart::Battery, L"RefinedTrayBattery", models.battery);
+    Shortcut(TrayPart::Quick, L"RefinedTrayQuick",
+             sound::Text(L"Quick settings", L"Быстрые настройки", L"Configuración rápida",
+                         L"Schnelleinstellungen", L"Configurações rápidas", L"快速设置"),
+             Icon(L"quick-settings", models.glyph, 1.5), models.tooltip);
+    strip_->Attach(taskbar, vertical_);
+    panel.Children().InsertAt(index, strip_->Grid());
+    PrepareOverflow();
+    auto items = group.Items();
+    auto token = items.VectorChanged([taskbar, changed = changed_](auto const &, auto const &) {
+      if (!stopping && !*changed)
+        *changed = PostMessageW(taskbar, trayButtonsMessage, 0, 0) != FALSE;
+    });
+    changes_.undo.push_back([items, token] { items.VectorChanged(token); });
+    changes_.Save(group, X::UIElement::VisibilityProperty());
+    group.Visibility(X::Visibility::Collapsed);
+    WatchLanguagePanel(taskbar, panel, changes_);
+    TrayTipHandoff::Attach(taskbar, panel, changes_);
+    PageChanged();
+    return true;
+  }
+
+  ~SplitTray() {
+    held_.reset();
+    overflowHandlers_.Restore();
+    if (nativeHover_ != TrayPart::None)
+      try { SetLanguageHover(TrayPart::None); } catch (...) {}
+    if (pendingQuick.taskbar == strip_->Taskbar())
+      pendingQuick = {};
+    changes_.Restore();
+    try {
+      uint32_t i = 0;
+      if (panel_ && panel_.Children().IndexOf(strip_->Grid(), i)) {
+        ReleaseSplitIcons(strip_->Grid());
+        panel_.Children().RemoveAt(i);
+      }
+    } catch (...) {
+      Wh_Log(L"Remove separate tray buttons: %08X", winrt::to_hresult());
+    }
+  }
+};
+
+// XAML objects must be released by the taskbar thread that created them.
+using SplitBars = std::map<HWND, std::unique_ptr<SplitTray>>;
+[[clang::no_destroy]] inline thread_local std::optional<SplitBars> splitBars;
+inline thread_local bool updatingButtons = false;
+
+inline void RequestTraySelection(HWND taskbar, TrayPart part) {
+  if (!splitBars || updatingButtons)
+    return;
+  if (auto it = splitBars->find(taskbar); it != splitBars->end())
+    it->second->RequestSelection(part);
+}
+
+inline void SyncButtons(HWND taskbar, bool enabled) noexcept {
+  if (stopping || updatingButtons || !taskbar)
+    return;
+  updatingButtons = true;
+  try {
+    if (splitBars) {
+      auto current = splitBars->find(taskbar);
+      if (current != splitBars->end()) {
+        if (!enabled || !current->second->Current())
+          splitBars->erase(current);
+        else
+          current->second->ReloadOrder();
+      }
+    }
+    if (enabled && (!splitBars || !splitBars->contains(taskbar))) {
+      auto root = Root(taskbar);
+      auto group = root ? Named(root.Content(), L"ControlCenterButton").try_as<C::ItemsControl>()
+                        : nullptr;
+      if (group) {
+        auto split = std::make_unique<SplitTray>();
+        if (split->Attach(taskbar, group)) {
+          if (!splitBars)
+            splitBars.emplace();
+          splitBars->emplace(taskbar, std::move(split));
+        }
+      }
+    }
+  } catch (...) {
+    Wh_Log(L"Separate tray buttons unavailable: %08X", winrt::to_hresult());
+  }
+  updatingButtons = false;
+}
+} // namespace native::tray
+
+
+
+#include <type_traits>
+
+namespace native::tray {
+inline bool OpenNativeSound();
+inline bool IsControlCenterWindow(HWND window);
+inline UINT languageClickMessage = RegisterWindowMessageW(L"Windhawk.Refined.LanguageClick.1");
+inline UINT languageHoverMessage = RegisterWindowMessageW(L"Windhawk.Refined.LanguageHover.1");
+inline UINT languageDismissMessage = RegisterWindowMessageW(L"Shell_InputSwitch_Dismiss");
+inline UINT ringPressedMessage = RegisterWindowMessageW(L"HaloBattery.OneRing.Pressed.1");
+
+// One Ring is a separate child window. Check the actual press and hit
+// before treating it as a click outside the shell's tray flyouts.
+inline void HandleRingPress(HWND bar, HWND ring) {
+  POINT pt{};
+  if (stopping || updatingButtons || !splitBars || !ring ||
+      GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) >= 0 ||
+      !GetCursorPos(&pt) || WindowFromPoint(pt) != ring ||
+      FindWindowExW(bar, nullptr, L"HaloBattery.OneRing", nullptr) != ring)
+    return;
+  auto it = splitBars->find(bar);
+  if (it == splitBars->end())
+    return;
+  it->second->ReleaseNativeHighlights(TrayPart::Outside);
+  if (CurrentPanel(bar).window)
+    it->second->RequestSelection(TrayPart::Outside);
+  // The non-activating child can leave the overflow open behind its card.
+  // Give focus back to its own bar like a normal tray press. Never invoke
+  // the toggle here: the widget may already be dismissing it asynchronously.
+  auto foreground = GetForegroundWindow();
+  if (foreground && SplitTray::OverflowVisible(bar, foreground) && foreground == GetForegroundWindow())
+    SetForegroundWindow(bar);
+}
+
+// The input switcher doesn't take focus from Control Center. Its full-screen
+// dismiss surface also consumes the first press outside the language list.
+// Let Windows process that press normally. Resolve only taskbar presses, on
+// the taskbar thread, without replaying mouse input.
+inline constexpr PCWSTR languageOverlayClass = L"Shell_InputSwitchDismissOverlay";
+inline std::atomic<HWND> languageOverlay{nullptr};
+struct LanguageClick {
+  HWND taskbar = nullptr;
+  HWND overlay = nullptr;
+  POINT point{};
+  ULONGLONG time = 0;
+  UINT_PTR id = 0;
+};
+inline std::mutex languageMutex;
+inline LanguageClick languageClick;
+inline UINT_PTR languageSequence = 0;
+
+// The dismiss surface and taskbar live on different Explorer threads. Keep
+// at most one update in each taskbar queue and resolve the current button on
+// its own XAML thread. No polling, and no mouse messages sent to other apps.
+struct LanguageHover {
+  bool inside = false, queued = false;
+};
+inline std::map<HWND, LanguageHover> languageHovers;
+
+inline void QueueLanguageHover(HWND overlay = nullptr) {
+  POINT point{};
+  bool moving = overlay && GetCursorPos(&point);
+  bool entering = false;
+  {
+    std::lock_guard lock(languageMutex);
+    for (auto &[bar, state] : languageHovers) {
+      RECT bounds{};
+      bool inside = moving && GetWindowRect(bar, &bounds) && PtInRect(&bounds, point);
+      if (!inside && !state.inside)
+        continue;
+      entering |= inside && !state.inside;
+      state.inside = inside;
+      if (!state.queued)
+        state.queued = PostMessageW(bar, languageHoverMessage, 0, 0) != FALSE;
+    }
+  }
+  if (entering) {
+    TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, overlay, 0};
+    TrackMouseEvent(&track);
+  }
+}
+
+inline void HandleLanguageHover(HWND bar) {
+  bool inside;
+  {
+    std::lock_guard lock(languageMutex);
+    auto it = languageHovers.find(bar);
+    if (it == languageHovers.end() || !std::exchange(it->second.queued, false))
+      return;
+    inside = it->second.inside;
+  }
+  if (stopping || updatingButtons || !splitBars)
+    return;
+  auto it = splitBars->find(bar);
+  if (it == splitBars->end())
+    return;
+  POINT point{};
+  auto overlay = languageOverlay.load();
+  auto part = TrayPart::None;
+  if (inside && overlay && GetCursorPos(&point) &&
+      GetAncestor(WindowFromPoint(point), GA_ROOT) == overlay)
+    part = it->second->HitTest(point);
+  it->second->SetLanguageHover(part);
+}
+
+inline void ActivateFromLanguage(HWND taskbar, SplitTray &tray, TrayPart part) {
+  if (part == TrayPart::None)
+    return;
+  CancelSoundTap();
+  if (part == TrayPart::Overflow) {
+    pendingQuick = {};
+    tray.OpenOverflow();
+    return;
+  }
+  if (part == TrayPart::Notifications) {
+    pendingQuick = {};
+    LaunchTrayUri(L"ms-actioncenter:");
+    return;
+  }
+  if (part == TrayPart::Sound && !SettingsSnapshot().quickSoundAccess)
+    part = TrayPart::Quick;
+  if (!ClickTrayPart(taskbar, part) && part == TrayPart::Sound && !OpenNativeSound())
+    ActivateTrayPart(TrayPart::Quick);
+}
+
+// InputSwitch normally dismisses on button-up. Ask its own worker to start
+// closing now, without sending a key or a second tap to the taskbar.
+inline void DismissLanguageOnPress(HWND overlay) {
+  if (!languageDismissMessage || !IsWindowVisible(overlay))
+    return;
+  for (HWND worker = nullptr;
+       (worker = FindWindowExW(HWND_MESSAGE, worker, L"Input Switch Message Worker Window", nullptr));) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(worker, &pid);
+    if (pid == GetCurrentProcessId()) {
+      PostMessageW(worker, languageDismissMessage, 0, 0);
+      return;
+    }
+  }
+}
+
+inline void HandleLanguageClick(HWND taskbar, UINT_PTR id) {
+  LanguageClick click;
+  {
+    std::lock_guard lock(languageMutex);
+    if (!id || languageClick.id != id || languageClick.taskbar != taskbar)
+      return;
+    click = std::exchange(languageClick, {});
+  }
+  if (stopping || updatingButtons || !splitBars || GetTickCount64() - click.time > 500)
+    return;
+  auto it = splitBars->find(taskbar);
+  if (it == splitBars->end())
+    return;
+  auto part = it->second->HitTest(click.point);
+  if (part == TrayPart::None)
+    return;
+  it->second->ReleaseNativeHighlights(part);
+  if (part != TrayPart::Notifications &&
+      GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) < 0) {
+    CancelSoundTap();
+    pendingQuick = {};
+    if (!it->second->HoldLanguagePress(part, click.overlay))
+      DismissLanguageOnPress(click.overlay);
+    return;
+  }
+  ActivateFromLanguage(taskbar, *it->second, part);
+}
+
+inline LRESULT CALLBACK LanguageOverlayProc(HWND window, UINT msg, WPARAM w, LPARAM l, DWORD_PTR) {
+  if (!stopping && window == languageOverlay) {
+    if (msg == WM_MOUSEMOVE || msg == WM_POINTERUPDATE)
+      QueueLanguageHover(window);
+    else if (msg == WM_MOUSELEAVE || msg == WM_POINTERLEAVE || msg == WM_NCDESTROY ||
+             (msg == WM_SHOWWINDOW && !w) ||
+             (msg == WM_WINDOWPOSCHANGED && !IsWindowVisible(window)))
+      QueueLanguageHover();
+  }
+  if (msg == WM_NCDESTROY) {
+    auto expected = window;
+    languageOverlay.compare_exchange_strong(expected, nullptr);
+  }
+  bool pointer = msg == WM_POINTERDOWN && IS_POINTER_FIRSTBUTTON_WPARAM(w);
+  if (stopping || (!pointer && msg != WM_LBUTTONDOWN))
+    return DefSubclassProc(window, msg, w, l);
+  POINT point{static_cast<short>(LOWORD(l)), static_cast<short>(HIWORD(l))};
+  if (!pointer && !ClientToScreen(window, &point))
+    return DefSubclassProc(window, msg, w, l);
+  // One dismiss per overlay, even if a pointer message is promoted to mouse.
+  auto expected = window;
+  if (!languageOverlay.compare_exchange_strong(expected, nullptr))
+    return DefSubclassProc(window, msg, w, l);
+  QueueLanguageHover();
+  WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, LanguageOverlayProc);
+  auto result = DefSubclassProc(window, msg, w, l);
+  if (!stopping) {
+    for (auto type : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"})
+      for (HWND bar = nullptr; (bar = FindWindowExW(nullptr, bar, type, nullptr));) {
+        DWORD pid = 0;
+        RECT rect{};
+        GetWindowThreadProcessId(bar, &pid);
+        if (pid != GetCurrentProcessId() || !IsWindowVisible(bar) || !GetWindowRect(bar, &rect) ||
+            !PtInRect(&rect, point))
+          continue;
+        std::lock_guard lock(languageMutex);
+        languageClick = {bar, window, point, GetTickCount64(), ++languageSequence};
+        if (!PostMessageW(bar, languageClickMessage, languageClick.id, 0))
+          languageClick = {};
+        return result;
+      }
+  }
+  return result;
+}
+
+inline bool IsLanguageOverlay(HWND window) {
+  DWORD pid = 0;
+  GetWindowThreadProcessId(window, &pid);
+  WCHAR name[64]{};
+  return pid == GetCurrentProcessId() && GetClassNameW(window, name, ARRAYSIZE(name)) &&
+         !wcscmp(name, languageOverlayClass);
+}
+
+inline void DetachLanguageOverlay() {
+  if (auto window = languageOverlay.exchange(nullptr); window && IsLanguageOverlay(window))
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, LanguageOverlayProc);
+  QueueLanguageHover();
+  std::lock_guard lock(languageMutex);
+  languageClick = {};
+}
+
+inline void CALLBACK LanguageShown(HWINEVENTHOOK, DWORD, HWND window, LONG object, LONG child,
+                                   DWORD, DWORD) {
+  if (stopping || !window || object != OBJID_WINDOW || child != CHILDID_SELF ||
+      window == languageOverlay || !IsLanguageOverlay(window) || !IsWindowVisible(window))
+    return;
+  DetachLanguageOverlay();
+  languageOverlay = window;
+  if (!WindhawkUtils::SetWindowSubclassFromAnyThread(window, LanguageOverlayProc, 0))
+    languageOverlay = nullptr;
+}
+
+using LanguageRegion = std::unique_ptr<std::remove_pointer_t<HRGN>, decltype(&DeleteObject)>;
+
+// All state belongs to the primary taskbar's out-of-context WinEvent callback.
+// The system takes ownership of a region only when SetWindowRgn succeeds.
+inline thread_local HWND clippedOverlay = nullptr;
+inline thread_local HRGN languageOriginal = nullptr;
+inline void RestoreLanguageOverlay() {
+  HWND window = std::exchange(clippedOverlay, nullptr);
+  LanguageRegion original(std::exchange(languageOriginal, nullptr), DeleteObject);
+  if (window && IsLanguageOverlay(window) && SetWindowRgn(window, original.get(), FALSE))
+    original.release();
+}
+
+inline void ExcludeTaskbars(HWND window) {
+  RECT bounds{};
+  if (!GetWindowRect(window, &bounds) || IsRectEmpty(&bounds))
+    return;
+  LanguageRegion original(CreateRectRgn(0, 0, 0, 0), DeleteObject);
+  LanguageRegion clipped(CreateRectRgn(0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top),
+                         DeleteObject);
+  LanguageRegion cut(CreateRectRgn(0, 0, 0, 0), DeleteObject);
+  if (!original || !clipped || !cut)
+    return;
+  if (GetWindowRgn(window, original.get()) == ERROR)
+    original.reset();
+  else if (CombineRgn(clipped.get(), original.get(), nullptr, RGN_COPY) == ERROR)
+    return;
+
+  bool changed = false;
+  for (auto type : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"})
+    for (HWND bar = nullptr; (bar = FindWindowExW(nullptr, bar, type, nullptr));) {
+      RECT rect{}, hit{};
+      DWORD pid = 0;
+      GetWindowThreadProcessId(bar, &pid);
+      if (pid != GetCurrentProcessId() || !IsWindowVisible(bar) || !GetWindowRect(bar, &rect) ||
+          !IntersectRect(&hit, &bounds, &rect))
+        continue;
+      OffsetRect(&hit, -bounds.left, -bounds.top);
+      if (!SetRectRgn(cut.get(), hit.left, hit.top, hit.right, hit.bottom))
+        return;
+      // The shell can cancel the first XAML tap on these controls while
+      // dismissing InputSwitch. All other taskbar elements retain native input.
+      if (splitBars && !updatingButtons) {
+        if (auto it = splitBars->find(bar); it != splitBars->end()) {
+          it->second->PrepareOverflow();
+          for (auto target : {TrayPart::Combined, TrayPart::Notifications, TrayPart::Overflow}) {
+            RECT keep{};
+            if (!it->second->ScreenBounds(keep, target))
+              continue;
+            OffsetRect(&keep, -bounds.left, -bounds.top);
+            LanguageRegion strip(CreateRectRgnIndirect(&keep), DeleteObject);
+            if (!strip || CombineRgn(cut.get(), cut.get(), strip.get(), RGN_DIFF) == ERROR)
+              return;
+          }
+        }
+      }
+      if (CombineRgn(clipped.get(), clipped.get(), cut.get(), RGN_DIFF) <= NULLREGION)
+        return;
+      changed = true;
+    }
+  if (changed && SetWindowRgn(window, clipped.get(), FALSE)) {
+    clipped.release();
+    languageOriginal = original.release();
+    clippedOverlay = window;
+  }
+}
+
+inline void CALLBACK RegionVisibility(HWINEVENTHOOK, DWORD event, HWND window, LONG object,
+                                        LONG child, DWORD, DWORD) {
+  if (stopping || !window || object != OBJID_WINDOW || child != CHILDID_SELF)
+    return;
+  if (event == EVENT_OBJECT_HIDE) {
+    if (window == clippedOverlay)
+      RestoreLanguageOverlay();
+  } else if (window != clippedOverlay && IsLanguageOverlay(window) && IsWindowVisible(window)) {
+    RestoreLanguageOverlay();
+    try {
+      ExcludeTaskbars(window);
+    } catch (...) {
+      Wh_Log(L"Input switcher region: %08X", winrt::to_hresult());
+    }
+    LanguageShown(nullptr, event, window, object, child, 0, 0);
+  }
+}
+
+// Notification Center is hosted outside ShellHost. Ignore the other CoreWindows
+// (including toast banners) and look only on the taskbar's monitor.
+inline HWND CurrentNotificationCenter(HWND bar) {
+  auto monitor = MonitorFromWindow(bar, MONITOR_DEFAULTTONULL);
+  MONITORINFO info{sizeof(info)};
+  if (!monitor || !GetMonitorInfoW(monitor, &info))
+    return nullptr;
+  for (HWND window = nullptr;
+       (window = FindWindowExW(nullptr, window, L"Windows.UI.Core.CoreWindow", nullptr));) {
+    RECT rect{};
+    if (!WindowShown(window) || MonitorFromWindow(window, MONITOR_DEFAULTTONULL) != monitor ||
+        !GetWindowRect(window, &rect) ||
+        rect.bottom - rect.top < (info.rcWork.bottom - info.rcWork.top) * 3 / 4 ||
+        (rect.right < info.rcWork.right && rect.left > info.rcWork.left))
+      continue;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    auto process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process)
+      continue;
+    wchar_t path[MAX_PATH];
+    DWORD size = ARRAYSIZE(path);
+    bool found = QueryFullProcessImageNameW(process, 0, path, &size) != FALSE;
+    CloseHandle(process);
+    auto name = found ? wcsrchr(path, L'\\') : nullptr;
+    if (name && !_wcsicmp(name + 1, L"ShellExperienceHost.exe"))
+      return window;
+  }
+  return nullptr;
+}
+
+struct LanguageTap : SoundTap {
+  ULONGLONG deadline;
+};
+[[clang::no_destroy]] inline thread_local std::optional<LanguageTap> languageTap;
+inline void CancelLanguageTap() {
+  if (!languageTap)
+    return;
+  KillTimer(languageTap->taskbar, languageTap->token);
+  languageTap.reset();
+}
+inline void FinishLanguageTap(HWND bar, HWND panel);
+inline bool BeginLanguageTap(HWND bar, void *self, X::FrameworkElement const &icon,
+                             IInspectable const &sender, X::Input::TappedRoutedEventArgs const &args) {
+  if (!bar || !splitBars || !splitBars->contains(bar))
+    return false;
+  if (!pendingQuick.reopen.superseded)
+    pendingQuick = {};
+  auto panel = CurrentPanel(bar).window;
+  auto foreground = GetForegroundWindow();
+  if (!panel && IsControlCenterWindow(foreground) && WindowShown(foreground) &&
+      MonitorFromWindow(foreground, MONITOR_DEFAULTTONULL) == MonitorFromWindow(bar, MONITOR_DEFAULTTONULL))
+    panel = foreground;
+  bool notifications = !panel;
+  if (notifications)
+    panel = CurrentNotificationCenter(bar);
+  if (!panel)
+    return false;
+  if (!notifications)
+    RequestTraySelection(bar, TrayPart::Outside);
+  // The language switcher uses WS_EX_NOACTIVATE. Settle focus on the taskbar
+  // before the shell opens it, or a later focus change dismisses both panels.
+  if (GetForegroundWindow() == panel)
+    SetForegroundWindow(bar);
+  // InputSwitch can open immediately once the taskbar has taken focus.
+  // Sending the root URI as well would let that later activation steal
+  // focus back during an in-flight transition to Sound.
+  if (!WindowShown(panel) || (!notifications && GetForegroundWindow() == bar))
+    return false;
+  auto now = GetTickCount64();
+  auto token = SoundRequestToken(now, ++nextSoundTap);
+  languageTap.emplace(LanguageTap{{bar, MonitorFromWindow(bar, MONITOR_DEFAULTTONULL), token, self,
+                                   icon, sender, args, args.Handled(), panel},
+                                  now + 900});
+  // A page-change message can arrive before DWM cloaks the window. Keep
+  // the existing bounded visibility check alive until the actual hide.
+  if (SetTimer(bar, token, 16, nullptr) &&
+      (notifications ? LaunchTrayUri(L"ms-actioncenter:") : ActivateTrayPart(TrayPart::Quick)))
+    return true;
+  CancelLanguageTap();
+  return false;
+}
+
+inline bool IsLanguageIcon(X::FrameworkElement const &icon) {
+  return !!Find(icon, [](auto const &child) {
+    return Class(child) == L"SystemTray.LanguageTextIconContent";
+  });
+}
+
+inline void WatchLanguagePanel(HWND taskbar, C::StackPanel const &panel, Journal &changes) {
+  // The language button doesn't take focus on press. Give focus to the
+  // taskbar now, so Control Center hides while the mouse is still down.
+  // The shell retains its own tap and opens InputSwitch on release.
+  auto pressed = winrt::box_value(X::Input::PointerEventHandler(
+      [taskbar](auto const &, X::Input::PointerRoutedEventArgs const &args) {
+        try {
+          if (stopping || updatingButtons ||
+              args.Pointer().PointerDeviceType() != winrt::Windows::Devices::Input::PointerDeviceType::Mouse ||
+              args.GetCurrentPoint(nullptr).Properties().PointerUpdateKind() !=
+                  winrt::Windows::UI::Input::PointerUpdateKind::LeftButtonPressed)
+            return;
+          auto source = args.OriginalSource().try_as<X::FrameworkElement>();
+          if (!source || !splitBars)
+            return;
+          CancelLanguageTap();
+          auto it = splitBars->find(taskbar);
+          if (it == splitBars->end())
+            return;
+          it->second->ReleaseNativeHighlights();
+          if (it->second->Contains(source))
+            return; // the split buttons handle their own press
+          auto foreground = GetForegroundWindow();
+          bool focused = IsControlCenterWindow(foreground) &&
+                         MonitorFromWindow(foreground, MONITOR_DEFAULTTONULL) ==
+                             MonitorFromWindow(taskbar, MONITOR_DEFAULTTONULL);
+          // During a fast switch the taskbar can already own focus while
+          // the outgoing panel is still visible on the same monitor.
+          bool reopening = pendingQuick.taskbar == taskbar && pendingQuick.reopen.Supersede(GetTickCount64());
+          if (!reopening)
+            pendingQuick = {};
+          if (!focused && !reopening && !CurrentPanel(taskbar).window)
+            return;
+          for (auto node = source; node; node = Parent(node)) {
+            auto type = Class(node);
+            if (type != L"SystemTray.IconView" && type != L"SystemTray.ChevronIconView" &&
+                type != L"SystemTray.OmniButton")
+              continue;
+            it->second->RequestSelection(TrayPart::Outside);
+            if (focused && (reopening || (type == L"SystemTray.IconView" && IsLanguageIcon(node))))
+              SetForegroundWindow(taskbar);
+            break;
+          }
+        } catch (...) {
+          Wh_Log(L"Input switcher press: %08X", winrt::to_hresult());
+        }
+      }));
+  auto event = X::UIElement::PointerPressedEvent();
+  changes.undo.push_back([panel, event, pressed] { panel.RemoveHandler(event, pressed); });
+  panel.AddHandler(event, pressed, true);
+  if (languageHoverMessage) {
+    changes.undo.push_back([taskbar] {
+      std::lock_guard lock(languageMutex);
+      languageHovers.erase(taskbar);
+    });
+    std::lock_guard lock(languageMutex);
+    languageHovers.try_emplace(taskbar);
+  }
+  // One process-local observer, owned and removed by the primary taskbar.
+  if (!languageClickMessage || taskbar != FindWindowW(L"Shell_TrayWnd", nullptr))
+    return;
+  auto hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE, nullptr, RegionVisibility,
+                              GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+  if (!hook)
+    return;
+  try {
+    changes.undo.push_back([hook] {
+      UnhookWinEvent(hook);
+      DetachLanguageOverlay();
+      RestoreLanguageOverlay();
+    });
+  } catch (...) {
+    UnhookWinEvent(hook);
+    throw;
+  }
+  if (auto window = FindWindowW(languageOverlayClass, nullptr))
+    RegionVisibility(hook, EVENT_OBJECT_SHOW, window, OBJID_WINDOW, CHILDID_SELF, 0, 0);
+}
+} // namespace native::tray
+
+namespace native::tray {
+inline bool InControlCenter(X::FrameworkElement const &element) {
+  return TrayPartOf(element) != TrayPart::None;
 }
 inline void AttachMiddleMute(std::shared_ptr<Record> const &record, X::FrameworkElement const &icon) {
   std::weak_ptr<Record> weak = record;
@@ -11426,6 +14360,9 @@ inline void HookTrayMenus() {
     // Slots from the stable Windows.UI.Xaml WinRT ABI (including IInspectable).
     auto table = *reinterpret_cast<void ***>(winrt::get_abi(base));
     auto table5 = *reinterpret_cast<void ***>(winrt::get_abi(withOptions));
+    std::lock_guard installLock(menuInstallMutex);
+    if (stopping)
+      return;
     bool basic = WindhawkUtils::SetFunctionHook(reinterpret_cast<ShowFlyout>(table[14]),
                                                ShowTrayFlyout, &originalShowFlyout);
     bool options = WindhawkUtils::SetFunctionHook(
@@ -11439,17 +14376,6 @@ inline void HookTrayMenus() {
     trayMenuHookStarted = false;
     Wh_Log(L"TrayMenuHookError %08X", winrt::to_hresult());
   }
-}
-inline void CopySlot(X::FrameworkElement const &to, X::FrameworkElement const &from) {
-  to.HorizontalAlignment(from.HorizontalAlignment());
-  to.VerticalAlignment(from.VerticalAlignment());
-  to.Margin(from.Margin());
-  C::Grid::SetColumn(to, C::Grid::GetColumn(from));
-  C::Grid::SetRow(to, C::Grid::GetRow(from));
-  C::Grid::SetColumnSpan(to, C::Grid::GetColumnSpan(from));
-  C::Grid::SetRowSpan(to, C::Grid::GetRowSpan(from));
-  C::Canvas::SetZIndex(to, C::Canvas::GetZIndex(from));
-  to.IsHitTestVisible(false);
 }
 inline void RestoreGlyphs(std::shared_ptr<Record> const &record) {
   for (auto &revoke : record->glyphRevoke)
@@ -11469,7 +14395,7 @@ inline void RemoveVisual(std::shared_ptr<Record> const &record) {
   }
   record->visual = nullptr;
 }
-// Opacity only, journaled, kept at 0 against template/transition writes (as volume).
+// Restore native opacity on detach and suppress template writes while our glyph is visible.
 inline void HideLeaves(std::shared_ptr<Record> const &record,
                        std::vector<X::FrameworkElement> const &leaves) {
   for (auto const &node : leaves) {
@@ -11499,7 +14425,7 @@ inline void HideLeaves(std::shared_ptr<Record> const &record,
         record->glyphRevoke.push_back(
             [node, property, token] { node.UnregisterPropertyChangedCallback(property, token); });
       } catch (...) {
-        Wh_Log(L"Network glyph opacity watch unavailable; timer retained: %08X",
+        Wh_Log(L"Native glyph opacity watch unavailable; timer retained: %08X",
                winrt::to_hresult());
       }
   }
@@ -11557,6 +14483,23 @@ inline void RefreshNetwork(std::shared_ptr<Record> const &record, X::FrameworkEl
   }
   HideLeaves(record, leaves);
 }
+// The same IconView can switch between Ethernet and Wi-Fi without reloading.
+// Restore the native transform as soon as the wired glyph goes away.
+inline void FitWiredGlyph(Record &record, X::FrameworkElement const &icon) {
+  X::FrameworkElement glyph{nullptr};
+  if (icon.IsLoaded() && FittedGlyphSize(icon) != 16. &&
+      Find(icon, [](auto const &node) { return NetworkLeaf(node) != 0; }))
+    glyph = Find(icon, [](auto const &node) { return Class(node) == L"SystemTray.TextIconContent"; });
+  if (glyph == record.fittedNetwork)
+    return;
+  record.networkFit.Restore();
+  record.fittedNetwork = nullptr;
+  if (!glyph)
+    return;
+  FitTrayGlyphLayers(glyph, FittedGlyphSize(icon) / 16., &record.networkFit);
+  record.fittedNetwork = glyph;
+}
+
 inline void Refresh(std::shared_ptr<Record> const &record) {
   if (stopping || std::exchange(record->refreshing, true))
     return;
@@ -11572,6 +14515,9 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
     return;
   }
   WatchLeaves(record, icon);
+  auto part = TrayPartOf(icon);
+  if (part == TrayPart::Network)
+    FitWiredGlyph(*record, icon);
   if (record->timer) {
     if (record->watchedLeaves.empty() || record->leafWatchesFailed)
       record->timer.Start();
@@ -11581,7 +14527,7 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
   auto settings = SettingsSnapshot();
   if (!settings.trayMiddleClickMute)
     record->suppressMiddleTap = false;
-  if (settings.trayMiddleClickMute && !record->middleGesture && InControlCenter(icon) &&
+  if (settings.trayMiddleClickMute && !record->middleGesture && part != TrayPart::None &&
       Find(icon, [](auto const &node) { return VolumeLeaf(node); }))
     try {
       AttachMiddleMute(record, icon);
@@ -11604,13 +14550,12 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
       record->native = nullptr;
       record->parent = nullptr;
       record->attached = false;
-      record->displayed = -1;
       record->kind = 0;
       record->netState = 0;
     }
   }
   if (!record->attached) {
-    if (!InControlCenter(icon)) {
+    if (part == TrayPart::None) {
       if (record->timer)
         record->timer.Stop();
       return;
@@ -11657,8 +14602,6 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
     record->parent = winrt::make_weak(parent.as<C::Panel>());
     record->attached = true;
     record->kind = kind;
-    if (kind == 2)
-      record->networkSeen = true;
     // Audio/network pulses and Text/Glyph callbacks drive updates. Poll only
     // while a template has no observable glyph leaves yet.
     if (record->timer)
@@ -11676,13 +14619,8 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
   if (!native || !parent)
     return;
   if (!state.masterAvailable) {
-    if (record->visual) {
-      uint32_t index;
-      if (parent.Children().IndexOf(record->visual, index))
-        parent.Children().RemoveAt(index);
-    }
     RestoreGlyphs(record);
-    record->visual = nullptr;
+    RemoveVisual(record);
     record->animated.reset();
     return;
   }
@@ -11699,62 +14637,24 @@ inline void Refresh(std::shared_ptr<Record> const &record) {
     parent.Children().Append(replacement);
     record->visual = replacement;
     record->animated = std::move(animated);
+    record->separateSpeaker = part == TrayPart::Sound;
   }
-  record->animated->Update(state.master, state.muted);
+  record->animated->Update(state.master, state.muted, record->separateSpeaker ? icon : nullptr);
   // Never hide the old image before its replacement is attached. No clipping
   // or layout changes: only glyph-leaf opacity, including transition copies.
   try {
-    int hidden = 0;
     std::vector<X::FrameworkElement> leaves;
     Find(icon, [&](auto const &node) {
       if (VolumeLeaf(node))
         leaves.push_back(node);
       return false;
     });
-    for (auto const &node : leaves) {
-      auto property = X::UIElement::OpacityProperty();
-      auto key = std::make_pair(winrt::get_abi(node), winrt::get_abi(property));
-      bool fresh = !record->glyphJournal.saved.contains(key);
-      record->glyphJournal.Save(node, property);
-      node.Opacity(0);
-      hidden++;
-      if (fresh)
-        try {
-          auto guard = std::make_shared<bool>(false);
-          auto weak = winrt::make_weak(node);
-          auto token =
-              node.RegisterPropertyChangedCallback(property, [weak, guard](auto &&, auto &&) {
-                if (stopping || *guard)
-                  return;
-                if (auto glyph = weak.get(); glyph && glyph.Opacity() != 0) {
-                  *guard = true;
-                  try {
-                    glyph.Opacity(0);
-                  } catch (...) {
-                  }
-                  *guard = false;
-                }
-              });
-          record->glyphRevoke.push_back(
-              [node, property, token] { node.UnregisterPropertyChangedCallback(property, token); });
-        } catch (...) {
-          Wh_Log(L"Native glyph opacity watch unavailable; timer retained: %08X",
-                 winrt::to_hresult());
-        }
-    }
-    if (hidden != record->hiddenCount) {
-      record->hiddenCount = hidden;
-    }
+    HideLeaves(record, leaves);
   } catch (...) {
     Wh_Log(L"TrayLastError %08X", winrt::to_hresult());
     RestoreGlyphs(record);
-    if (record->visual) {
-      uint32_t index;
-      if (parent.Children().IndexOf(record->visual, index))
-        parent.Children().RemoveAt(index);
-      record->visual = nullptr;
-    }
-    record->displayed = -1;
+    RemoveVisual(record);
+    record->animated.reset();
     throw;
   }
 }
@@ -11762,6 +14662,70 @@ inline std::mutex pulsesMutex;
 inline std::map<HWND, std::shared_ptr<VolumePulse>> pulses;
 inline void RetrySoundTap();
 inline LRESULT CALLBACK VolumeProc(HWND window, UINT message, WPARAM w, LPARAM l, DWORD_PTR) {
+  if (ringPressedMessage && message == ringPressedMessage) {
+    try {
+      HandleRingPress(window, reinterpret_cast<HWND>(w));
+    } catch (...) {
+      Wh_Log(L"Tray widget press: %08X", winrt::to_hresult());
+    }
+    return 0;
+  }
+  if (message == WM_TIMER && !updatingButtons && splitBars) {
+    auto it = splitBars->find(window);
+    if (it != splitBars->end() && it->second->Holding(w)) {
+      try {
+        auto part = it->second->PollLanguagePress();
+        if (!stopping && part != TrayPart::None)
+          ActivateFromLanguage(window, *it->second, part);
+      } catch (...) {
+        Wh_Log(L"Tray button release: %08X", winrt::to_hresult());
+      }
+      return 0;
+    }
+  }
+  if (languageHoverMessage && message == languageHoverMessage) {
+    try {
+      HandleLanguageHover(window);
+    } catch (...) {
+      Wh_Log(L"Input switcher hover: %08X", winrt::to_hresult());
+    }
+    return 0;
+  }
+  if (message == WM_TIMER && languageTap && languageTap->taskbar == window && languageTap->token == w) {
+    if (!stopping && !updatingButtons && GetTickCount64() < languageTap->deadline &&
+        !(GetAsyncKeyState(VK_ESCAPE) & 0x8000)) {
+      auto panel = languageTap->foreground;
+      if (!WindowShown(panel))
+        try {
+          FinishLanguageTap(window, panel);
+        } catch (...) {
+          Wh_Log(L"Input switcher after dismissal: %08X", winrt::to_hresult());
+        }
+    } else {
+      CancelLanguageTap();
+    }
+    return 0;
+  }
+  if (languageClickMessage && message == languageClickMessage) {
+    try {
+      HandleLanguageClick(window, w);
+    } catch (...) {
+      Wh_Log(L"Tray button from input switcher: %08X", winrt::to_hresult());
+    }
+    return 0;
+  }
+  if (trayPageMessage && message == trayPageMessage) {
+    if (!stopping && !updatingButtons && splitBars)
+      try {
+        if (auto it = splitBars->find(window); it != splitBars->end())
+          it->second->PageChanged(reinterpret_cast<HWND>(w), l != 0);
+        if (l && languageTap)
+          FinishLanguageTap(window, reinterpret_cast<HWND>(w));
+      } catch (...) {
+        Wh_Log(L"Tray panel selection: %08X", winrt::to_hresult());
+      }
+    return 0;
+  }
   if (message == soundShownMessage) {
     if (soundTap && soundTap->taskbar == window && soundTap->token == w &&
         reinterpret_cast<LPARAM>(soundTap->monitor) == l)
@@ -11774,6 +14738,12 @@ inline LRESULT CALLBACK VolumeProc(HWND window, UINT message, WPARAM w, LPARAM l
     } catch (...) {
       Wh_Log(L"Native Sound fallback: %08X", winrt::to_hresult());
     }
+    return 0;
+  }
+  if (message == WM_DPICHANGED && splitBars && splitBars->contains(window))
+    PostMessageW(window, trayButtonsMessage, 0, 0);
+  if (trayButtonsMessage && message == trayButtonsMessage) {
+    SyncButtons(window, SettingsSnapshot().separateTrayButtons);
     return 0;
   }
   if (message == volumePulseMessage) {
@@ -11806,8 +14776,12 @@ inline LRESULT CALLBACK VolumeProc(HWND window, UINT message, WPARAM w, LPARAM l
     return 0;
   }
   if (message == WM_NCDESTROY) {
+    if (splitBars && !updatingButtons)
+      splitBars->erase(window);
     if (soundTap && soundTap->taskbar == window)
       CancelSoundTap();
+    if (languageTap && languageTap->taskbar == window)
+      CancelLanguageTap();
     {
       std::lock_guard lock(pulsesMutex);
       if (auto it = pulses.find(window); it != pulses.end()) {
@@ -11847,6 +14821,7 @@ inline void RefreshSettings() {
     return;
   for (auto taskbar : Taskbars())
     Dispatch(taskbar, [taskbar] {
+      SyncButtons(taskbar, SettingsSnapshot().separateTrayButtons);
       std::vector<std::shared_ptr<Record>> local;
       {
         std::lock_guard lock(recordsMutex);
@@ -11883,6 +14858,9 @@ inline void Observe(X::FrameworkElement const &element, HWND taskbar) {
       try {
         r->attempts = 0;
         Refresh(r);
+        if (!updatingButtons && SettingsSnapshot().separateTrayButtons &&
+            TrayPartOf(r->icon.get()) == TrayPart::Combined)
+          PostMessageW(r->taskbar, trayButtonsMessage, 0, 0);
         if ((r->watchedLeaves.empty() || r->leafWatchesFailed) &&
             (r->attached || InControlCenter(r->icon.get())))
           r->timer.Start();
@@ -11968,12 +14946,15 @@ inline void *WINAPI Constructed(void *self) {
   }
   return result;
 }
-inline bool OpenNativeSound() {
-  auto down = [](int code) { return (GetAsyncKeyState(code) & 0x8000) != 0; };
+inline bool SoundShortcutAvailable() {
   // The shell registers Win+Ctrl+V, including the absence of Alt and Shift.
   // Let the original tap run if the user's keys would change that chord.
-  if (down(VK_MENU) || down(VK_SHIFT) || down('V'))
+  return GetAsyncKeyState(VK_MENU) >= 0 && GetAsyncKeyState(VK_SHIFT) >= 0 && GetAsyncKeyState('V') >= 0;
+}
+inline bool OpenNativeSound() {
+  if (!SoundShortcutAvailable())
     return false;
+  auto down = [](int code) { return (GetAsyncKeyState(code) & 0x8000) != 0; };
   INPUT input[6]{};
   UINT count = 0;
   bool winHeld = down(VK_LWIN) || down(VK_RWIN), ctrlHeld = down(VK_CONTROL);
@@ -11996,6 +14977,36 @@ inline bool OpenNativeSound() {
   Wh_Log(L"Native Sound shortcut: %u/%u events", sent, count);
   return sent == count;
 }
+inline void ButtonStrip::LaunchSound() {
+  if (!stopping && OpenNativeSound())
+    soundLaunch_.Sent(GetTickCount64());
+}
+inline void ButtonStrip::ReleaseSoundClick(TrayPress const &press) {
+  if (stopping)
+    return;
+  CancelLanguageTap();
+  CancelSoundTap();
+  pendingQuick = {};
+  auto current = CurrentPanel(taskbar_);
+  if (press.reopening && current.page == PanelPage::Sound) {
+    // A very short click can finish before the outgoing HWND is cloaked.
+    // Deliver it on the hide event, unless another press supersedes it.
+    soundLaunch_.AfterHide(GetTickCount64());
+    return;
+  }
+  if (press.dismiss == PanelPage::Sound || current.page == PanelPage::Sound) {
+    // A repeat press normally deactivates the flyout on pointer-down. Never
+    // toggle the root URI here: it can reopen QS after the flyout hides.
+    if (current.page == PanelPage::Sound)
+      closing_ = PanelPage::Sound;
+    if (current.window && current.window == GetForegroundWindow())
+      SetForegroundWindow(taskbar_);
+    if (soundDismissMessage && current.window && GetForegroundWindow() == taskbar_)
+      PostMessageW(current.window, soundDismissMessage, reinterpret_cast<WPARAM>(taskbar_), 0);
+    return;
+  }
+  LaunchSound();
+}
 // The native handler takes TappedRoutedEventArgs by value. In the MSVC ABI the
 // caller passes the address of a temporary and the callee destroys it; the
 // mod's compiler would treat a by-value parameter differently, so the hook takes
@@ -12010,7 +15021,7 @@ inline bool SoundPageShown(HMONITOR monitor) {
       return true;
   return false;
 }
-inline HWND SoundTaskbar(X::FrameworkElement const &icon, bool mouse) {
+inline HWND IconTaskbar(X::FrameworkElement const &icon, bool mouse) {
   auto root = icon.XamlRoot();
   POINT cursor{};
   bool haveCursor = mouse && GetCursorPos(&cursor);
@@ -12063,9 +15074,11 @@ inline void RetrySoundTap() {
 }
 inline void WINAPI Tapped(void *self, IInspectable const &sender, void *argsSlot) {
   auto &args = *static_cast<X::Input::TappedRoutedEventArgs *>(argsSlot);
+  CancelLanguageTap();
   CancelSoundTap();
   auto settings = SettingsSnapshot();
-  if (!stopping && (settings.quickSoundAccess || settings.trayMiddleClickMute))
+  if (!stopping && (settings.quickSoundAccess || settings.trayMiddleClickMute ||
+                    settings.separateTrayButtons))
     try {
       // Intercept the shell's own handler, before it activates Quick Settings.
       // A later UIElement.Tapped subscription cannot cancel an action already
@@ -12074,6 +15087,31 @@ inline void WINAPI Tapped(void *self, IInspectable const &sender, void *argsSlot
       if (Readable(address, sizeof(void *)) && *address) {
         X::FrameworkElement icon{nullptr};
         (*address)->QueryInterface(winrt::guid_of<X::FrameworkElement>(), winrt::put_abi(icon));
+        if (icon && settings.separateTrayButtons) {
+          if (splitBars && args.PointerDeviceType() == winrt::Windows::Devices::Input::PointerDeviceType::Mouse)
+            for (auto const &[window, bar] : *splitBars)
+              if (bar->SuppressClick(icon)) {
+                args.Handled(true);
+                args = nullptr;
+                return;
+              }
+          auto part = TrayPartOf(icon);
+          if (part == TrayPart::None && IsLanguageIcon(icon) &&
+              BeginLanguageTap(IconTaskbar(icon, args.PointerDeviceType() ==
+                                         winrt::Windows::Devices::Input::PointerDeviceType::Mouse),
+                                      self, icon, sender, args)) {
+            args.Handled(true);
+            args = nullptr;
+            return;
+          }
+          if ((part == TrayPart::Network || part == TrayPart::Battery) &&
+              ClickTrayPart(IconTaskbar(icon, args.PointerDeviceType() ==
+                                         winrt::Windows::Devices::Input::PointerDeviceType::Mouse), part)) {
+            args.Handled(true);
+            args = nullptr;
+            return;
+          }
+        }
         if (icon && InControlCenter(icon) &&
             Find(icon, [](auto const &child) { return VolumeLeaf(child); })) {
           bool mouse =
@@ -12086,7 +15124,12 @@ inline void WINAPI Tapped(void *self, IInspectable const &sender, void *argsSlot
             return;
           }
           if (settings.quickSoundAccess)
-            if (auto taskbar = SoundTaskbar(icon, mouse)) {
+            if (auto taskbar = IconTaskbar(icon, mouse)) {
+              if (settings.separateTrayButtons && ClickTrayPart(taskbar, TrayPart::Sound)) {
+                args.Handled(true);
+                args = nullptr;
+                return;
+              }
               auto monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONULL);
               auto token = SoundRequestToken(GetTickCount64(), ++nextSoundTap);
               if (monitor && (SoundPageShown(monitor) ||
@@ -12111,6 +15154,21 @@ inline void WINAPI Tapped(void *self, IInspectable const &sender, void *argsSlot
   CancelSoundTap();
   originalTapped(self, sender, argsSlot);
 }
+inline void FinishLanguageTap(HWND bar, HWND panel) {
+  if (!languageTap || languageTap->taskbar != bar || languageTap->foreground != panel)
+    return;
+  if (WindowShown(panel))
+    return;
+  auto tap = std::move(*languageTap);
+  languageTap.reset();
+  KillTimer(bar, tap.token);
+  if (stopping || !tap.icon.IsLoaded() || CurrentPanel(bar).window || GetAsyncKeyState(VK_ESCAPE) < 0 ||
+      !SettingsSnapshot().separateTrayButtons)
+    return;
+  tap.args.Handled(tap.handled);
+  auto slot = winrt::detach_abi(tap.args);
+  originalTapped(tap.self, tap.sender, &slot);
+}
 inline bool HookTray(HMODULE module) {
   // Undecorated names verified against the same RVAs in both cached SystemTray PDBs.
   // SystemTray.dll
@@ -12131,14 +15189,15 @@ inline Load originalLoad = nullptr;
 inline HMODULE WINAPI Loaded(LPCWSTR path, HANDLE file, DWORD flags) {
   auto module = originalLoad(path, file, flags);
   if (module && !stopping && module == GetModuleHandleW(L"SystemTray.dll") &&
-      !moduleHooked.exchange(true))
-    if (HookTray(module))
+      !moduleHooked.exchange(true)) {
+    std::lock_guard installLock(trayInstallMutex);
+    if (!stopping && HookTray(module))
       Wh_ApplyHookOperations();
+  }
   return module;
 }
 inline bool Initialize(HINSTANCE instance) {
   moduleInstance = instance;
-  stopping = false;
   audio.emplace();
   powerWake.emplace([] {
     ++redrawGeneration;
@@ -12188,6 +15247,7 @@ inline void AttachExisting() {
       EnsurePulse(taskbar);
       if (auto root = Root(taskbar))
         Walk(root.Content(), taskbar);
+      SyncButtons(taskbar, SettingsSnapshot().separateTrayButtons);
     });
   size_t attached = 0;
   {
@@ -12198,10 +15258,67 @@ inline void AttachExisting() {
   }
   Wh_Log(L"Sound panel: attached %zu volume icons", attached);
 }
+inline void ReleaseRecord(std::shared_ptr<Record> const &record) {
+  try {
+    if (record->timer) {
+      record->timer.Stop();
+      record->timer.Tick(record->tick);
+      record->timer = nullptr;
+    }
+    if (auto icon = record->icon.get()) {
+      if (record->layout.value) {
+        icon.LayoutUpdated(record->layout);
+        record->layout = {};
+      }
+      if (record->loaded.value) {
+        icon.Loaded(record->loaded);
+        record->loaded = {};
+      }
+      if (record->middleGesture) {
+        icon.RemoveHandler(X::UIElement::PointerPressedEvent(), record->middleGesture);
+        icon.RemoveHandler(X::UIElement::PointerReleasedEvent(), record->middleGesture);
+      }
+    }
+    record->middleGesture = nullptr;
+    for (auto &[identity, watch] : record->watchedLeaves)
+      for (auto &revoke : watch.revoke)
+        revoke();
+    record->watchedLeaves.clear();
+    record->networkFit.Restore();
+    record->fittedNetwork = nullptr;
+    RestoreGlyphs(record);
+    RemoveVisual(record);
+    record->animated.reset();
+    std::lock_guard lock(recordsMutex);
+    auto it = std::find(Records().begin(), Records().end(), record);
+    if (it != Records().end())
+      Records().erase(it);
+  } catch (...) {
+    Wh_Log(L"Tray record cleanup on UI thread %u: %08X",
+           GetCurrentThreadId(), winrt::to_hresult());
+  }
+}
+inline void ReleaseSplitIcons(X::FrameworkElement const &button) {
+  std::vector<std::shared_ptr<Record>> local;
+  {
+    std::lock_guard lock(recordsMutex);
+    for (auto const &record : Records())
+      if (record->thread == GetCurrentThreadId())
+        local.push_back(record);
+  }
+  for (auto const &record : local)
+    for (auto e = record->icon.get(); e; e = Parent(e))
+      if (e == button) {
+        ReleaseRecord(record);
+        break;
+      }
+}
 // All XAML cleanup and the final Record destruction stay on the owner thread.
 // Leave a record in the no_destroy vector if cleanup fails partway through.
 inline void CleanupThreadRecords() {
+  CancelLanguageTap();
   CancelSoundTap();
+  splitBars.reset();
   std::vector<std::shared_ptr<Record>> local;
   std::vector<MenuEntry> menus;
   {
@@ -12237,42 +15354,7 @@ inline void CleanupThreadRecords() {
       Wh_Log(L"Tray menu cleanup on UI thread %u: %08X", entry.thread, winrt::to_hresult());
     }
   for (auto const &record : local)
-    try {
-      if (record->timer) {
-        record->timer.Stop();
-        record->timer.Tick(record->tick);
-        record->timer = nullptr;
-      }
-      if (auto icon = record->icon.get()) {
-        if (record->layout.value) {
-          icon.LayoutUpdated(record->layout);
-          record->layout = {};
-        }
-        if (record->loaded.value) {
-          icon.Loaded(record->loaded);
-          record->loaded = {};
-        }
-        if (record->middleGesture) {
-          icon.RemoveHandler(X::UIElement::PointerPressedEvent(), record->middleGesture);
-          icon.RemoveHandler(X::UIElement::PointerReleasedEvent(), record->middleGesture);
-        }
-      }
-      record->middleGesture = nullptr;
-      for (auto &[identity, watch] : record->watchedLeaves)
-        for (auto &revoke : watch.revoke)
-          revoke();
-      record->watchedLeaves.clear();
-      RestoreGlyphs(record);
-      RemoveVisual(record);
-      record->animated.reset();
-      std::lock_guard lock(recordsMutex);
-      auto it = std::find(Records().begin(), Records().end(), record);
-      if (it != Records().end())
-        Records().erase(it);
-    } catch (...) {
-      Wh_Log(L"Tray record cleanup on UI thread %u: %08X",
-             GetCurrentThreadId(), winrt::to_hresult());
-    }
+    ReleaseRecord(record);
 }
 inline void Shutdown() {
   stopping = true;
@@ -12388,8 +15470,13 @@ void Wh_ModAfterInit() {
 }
 void Wh_ModBeforeUninit() {
   native::stopping = true;
-  // Late UI-thread hook installation must finish before Windhawk removes hooks.
-  std::lock_guard lock(native::slider_tooltip::installMutex);
+  // Windhawk removes hooks after this callback. Drain late installers here,
+  // while hook registration and Wh_ApplyHookOperations are still valid.
+  if (native::explorer) {
+    std::scoped_lock lock(native::tray::trayInstallMutex, native::tray::menuInstallMutex);
+  } else {
+    std::scoped_lock lock(native::discoveryInstallMutex, native::slider_tooltip::installMutex);
+  }
 }
 void Wh_ModUninit() {
   native::stopping = true;
