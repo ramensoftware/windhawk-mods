@@ -90,7 +90,8 @@ Join the Discord server **Windhawk Mods by Thiago**: https://discord.gg/RVXwxDtM
   without a picture of their contents. The icons are Windows' own (see Mac
   icons below).
 - **Plain column headers** - the filter arrows of the columns in List view
-  aren't shown, as the Finder has none. Clicking a column sorts by it.
+  aren't shown, as the Finder has none. Clicking a column sorts by it; the
+  filter menu still opens at the right end of its title.
 - **Rounded selections**, Finder row spacing, and two-finger touchpad swipes
   for back and forward.
 
@@ -161,6 +162,11 @@ used under their MIT licenses:
   how Quick Look finds and starts Windows' preview handlers.
 - **Explorer Tags** by **buedgik** ([GitHub](https://github.com/buedgik)): the
   tag shortcut folders and Tags in the right-click menu.
+
+It also includes code from **Explorer Touchpad Swipe Navigation** by **Megz**
+([GitHub](https://github.com/mmmmegzzzzz)), under the same GPL-3.0 license: the
+two-finger swipes, whose touchpad reading comes from **Three Finger Drag** by
+**rodrigothomazi**.
 
 It also follows, under the same GPL-3.0 license, the
 **[Resource Redirect](https://windhawk.net/mods/icon-resource-redirect)** mod
@@ -251,7 +257,8 @@ Entre no servidor do Discord **Windhawk Mods by Thiago**: https://discord.gg/RVX
   abaixo).
 - **Títulos de coluna simples** - as setas de filtro das colunas da
   visualização Lista não aparecem, porque o Finder não as tem. Clicar numa
-  coluna ordena por ela.
+  coluna ordena por ela; o menu de filtro ainda abre na ponta direita do
+  título.
 - **Seleções arredondadas**, espaçamento de linhas do Finder e gestos de dois
   dedos no touchpad para voltar e avançar.
 
@@ -323,6 +330,11 @@ licenças MIT deles:
   como o Quick Look encontra e inicia as pré-visualizações do Windows.
 - **Explorer Tags** de **buedgik** ([GitHub](https://github.com/buedgik)): as
   pastas de atalhos das etiquetas e Etiquetas no menu do botão direito.
+
+Ele também inclui código do **Explorer Touchpad Swipe Navigation** de **Megz**
+([GitHub](https://github.com/mmmmegzzzzz)), sob a mesma licença GPL-3.0: os
+gestos de dois dedos, cuja leitura do touchpad vem do **Three Finger Drag** de
+**rodrigothomazi**.
 
 Ele também segue, sob a mesma licença GPL-3.0, o mod
 **[Resource Redirect](https://windhawk.net/mods/icon-resource-redirect)** de
@@ -434,7 +446,7 @@ miniatura do que têm dentro.
 
 // MacOS Finder Explorer, by Thiago Silva. GPL-3.0.
 //
-// Parts of this file come from MIT-licensed mods, kept under their terms:
+// Parts of this file come from other mods, kept under their terms:
 // - Explorer New Look, by DanRotaru (https://github.com/DanRotaru), MIT
 //   license: the base of this mod (through Explorer Finder Look).
 // - Quick Look, Copyright (c) 2026-present David Ravelo
@@ -444,8 +456,11 @@ miniatura do que têm dentro.
 //   tag shortcut folders and Tags in the right-click menu (namespace Tags).
 // - Resource Redirect, by m417z (https://github.com/m417z), GPL-3.0: folders
 //   without thumbnails of their contents (FolderIcons::RegQueryValueExW_Hook).
-// The MIT license of these parts: Permission is hereby granted, free of
-// charge, to any person obtaining a copy of this software and associated
+// - Explorer Touchpad Swipe Navigation, by Megz
+//   (https://github.com/mmmmegzzzzz), with code of Three Finger Drag, by
+//   rodrigothomazi, GPL-3.0: the two-finger swipes (namespace TouchpadSwipe).
+// The MIT license of the MIT-licensed parts: Permission is hereby granted,
+// free of charge, to any person obtaining a copy of this software and associated
 // documentation files, to deal in the software without restriction, subject
 // to the copyright notice and this permission notice being included in all
 // copies or substantial portions of the software. THE SOFTWARE IS PROVIDED
@@ -596,13 +611,12 @@ std::optional<int> LanguageSetting() {
         {L"zh-CN", kChineseSimplified},
         {L"zh-TW", kChineseTraditional},
     };
-    PCWSTR setting = Wh_GetStringSetting(L"language");
+    auto setting = WindhawkUtils::StringSetting::make(L"language");
     std::optional<int> result;
     for (auto const& entry : kLanguages) {
-        if (wcscmp(setting, entry.id) == 0)
+        if (wcscmp(setting.get(), entry.id) == 0)
             result = entry.language;
     }
-    Wh_FreeStringSetting(setting);
     return result;
 }
 
@@ -759,8 +773,8 @@ constexpr int kBackdropMicaAlt = 4;  // DWMSBT_TABBEDWINDOW
 constexpr DWORD kDwmwaCaptionColor = 35;
 constexpr COLORREF kDwmColorDefault = 0xFFFFFFFF;
 
-// The look is fixed: MacOS Finder Explorer has no settings. These are the
-// values of the old "Explorer Finder Look" settings that make up the Finder
+// The look is fixed, not a setting (the mod's settings are in LoadSettings and
+// LanguageSetting). These are the values of the old "Explorer Finder Look" settings that make up the Finder
 // look, as compile-time constants, so the compiler drops the code of every
 // look the mod no longer offers.
 struct Settings {
@@ -826,8 +840,12 @@ constexpr Settings g_settings{};
 std::atomic<bool> g_tagsEnabled{true};
 std::atomic<bool> g_quickLookEnabled{true};
 
+namespace Tags {
+bool Available();
+}
+
 void LoadSettings() {
-    g_tagsEnabled = Wh_GetIntSetting(L"tags") != 0;
+    g_tagsEnabled = Wh_GetIntSetting(L"tags") != 0 && Tags::Available();
     g_quickLookEnabled = Wh_GetIntSetting(L"quickLook") != 0;
 }
 
@@ -943,21 +961,36 @@ winrt::weak_ref<wf::IInspectable> TryMakeWeak(wf::IInspectable const& object) {
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
 
+// Calls running on a window's thread now (RunFromWindowThread): unloading
+// waits for them.
+std::atomic<int> g_windowThreadCalls;
+
 // With a timeout, for calls that may be skipped (a window's thread that
-// doesn't answer in time isn't waited for). Without one, the call waits for
-// as long as it takes: detaching a window must happen on its thread before
-// the module is freed, so unloading waits for a thread that hangs rather
-// than leave it with the mod's code to return into.
+// doesn't answer in time isn't waited for): one that didn't start by then
+// never will. Without one, the call waits for as long as it takes: detaching a
+// window must happen on its thread before the module is freed, so unloading
+// waits for a thread that hangs rather than leave it with the mod's code to
+// return into.
 bool RunFromWindowThread(HWND hWnd,
                          RunFromWindowThreadProc_t proc,
                          PVOID procParam,
                          UINT timeoutMs = INFINITE) {
     static const UINT runFromWindowThreadRegisteredMsg =
         RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    // Different at each load of the mod (the time since Windows started): a
+    // message that a hanging thread gets late, from an earlier load, points
+    // to code that isn't there anymore, and is ignored.
+    static const WPARAM loadCookie = [] {
+        LARGE_INTEGER counter;
+        QueryPerformanceCounter(&counter);
+        return static_cast<WPARAM>(counter.QuadPart);
+    }();
 
+    enum { kWaiting, kStarted, kGivenUp };
     struct RUN_FROM_WINDOW_THREAD_PARAM {
         RunFromWindowThreadProc_t proc;
         PVOID procParam;
+        std::atomic<int> state{kWaiting};
     };
 
     DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
@@ -974,10 +1007,19 @@ bool RunFromWindowThread(HWND hWnd,
         [](int nCode, WPARAM wParam, LPARAM lParam) -> LRESULT {
             if (nCode == HC_ACTION) {
                 const CWPSTRUCT* cwp = (const CWPSTRUCT*)lParam;
-                if (cwp->message == runFromWindowThreadRegisteredMsg) {
+                if (cwp->message == runFromWindowThreadRegisteredMsg &&
+                    cwp->wParam == loadCookie) {
                     RUN_FROM_WINDOW_THREAD_PARAM* param =
                         (RUN_FROM_WINDOW_THREAD_PARAM*)cwp->lParam;
-                    param->proc(param->procParam);
+                    // Counted first: whoever sees no call running sees that
+                    // this one was given up, or that it ended.
+                    g_windowThreadCalls++;
+                    int waiting = kWaiting;
+                    if (param->state.compare_exchange_strong(waiting,
+                                                             kStarted)) {
+                        param->proc(param->procParam);
+                    }
+                    g_windowThreadCalls--;
                 }
             }
             return CallNextHookEx(nullptr, nCode, wParam, lParam);
@@ -987,10 +1029,8 @@ bool RunFromWindowThread(HWND hWnd,
         return false;
 
     if (timeoutMs == INFINITE) {
-        RUN_FROM_WINDOW_THREAD_PARAM param;
-        param.proc = proc;
-        param.procParam = procParam;
-        SendMessageW(hWnd, runFromWindowThreadRegisteredMsg, 0,
+        RUN_FROM_WINDOW_THREAD_PARAM param{proc, procParam};
+        SendMessageW(hWnd, runFromWindowThreadRegisteredMsg, loadCookie,
                      (LPARAM)&param);
         UnhookWindowsHookEx(hook);
         return true;
@@ -998,15 +1038,26 @@ bool RunFromWindowThread(HWND hWnd,
     // On the heap: after a timeout the thread may still read it (a few bytes
     // are left behind then).
     auto* param = new RUN_FROM_WINDOW_THREAD_PARAM{proc, procParam};
-    bool done = SendMessageTimeoutW(hWnd, runFromWindowThreadRegisteredMsg, 0,
-                                    (LPARAM)param, SMTO_NORMAL, timeoutMs,
-                                    nullptr) != 0;
-    UnhookWindowsHookEx(hook);
-    if (done)
+    bool done = SendMessageTimeoutW(hWnd, runFromWindowThreadRegisteredMsg,
+                                    loadCookie, (LPARAM)param, SMTO_NORMAL,
+                                    timeoutMs, nullptr) != 0;
+    if (done) {
+        UnhookWindowsHookEx(hook);
         delete param;
-    else
-        Wh_Log(L"Window thread of %p didn't answer in time", hWnd);
-    return done;
+        return true;
+    }
+    int waiting = kWaiting;
+    bool started =
+        !param->state.compare_exchange_strong(waiting, kGivenUp);
+    UnhookWindowsHookEx(hook);
+    Wh_Log(L"Window thread of %p didn't answer in time", hWnd);
+    // One that started is running, only slowly.
+    return started;
+}
+
+void WaitForWindowThreadCalls() {
+    while (g_windowThreadCalls > 0)
+        Sleep(20);
 }
 
 // Modal loops that run with the mod's code on the call stack: menus in the
@@ -2435,9 +2486,15 @@ bool StartWorkerThread(LPTHREAD_START_ROUTINE proc, LPVOID param) {
     return true;
 }
 
+// Held while a tag's file is written, so that unloading doesn't cancel it half
+// way.
+std::mutex g_fileWriteMutex;
+
 // Called on unload, with g_unloading set: waits until every worker thread
 // has exited. Threads started meanwhile are waited for too.
 void WaitForWorkerThreads() {
+    // For CoCancelCall.
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     for (;;) {
         std::vector<HANDLE> threads;
         {
@@ -2450,15 +2507,24 @@ void WaitForWorkerThreads() {
             // Still running after a moment: blocked in file I/O, as on a
             // network share that stopped answering. The I/O is cancelled
             // (again each second) and fails like any other; the work stops
-            // early anyway once g_unloading is set.
+            // early anyway once g_unloading is set. Or in a call to a preview
+            // handler that hangs, which is cancelled likewise (PreviewThread
+            // allows it).
             if (WaitForSingleObject(thread, 250) == WAIT_TIMEOUT) {
                 do {
-                    CancelSynchronousIo(thread);
+                    if (std::unique_lock write(g_fileWriteMutex,
+                                               std::try_to_lock);
+                        write) {
+                        CancelSynchronousIo(thread);
+                    }
+                    CoCancelCall(GetThreadId(thread), 0);
                 } while (WaitForSingleObject(thread, 1000) == WAIT_TIMEOUT);
             }
             CloseHandle(thread);
         }
     }
+    if (SUCCEEDED(co))
+        CoUninitialize();
 }
 
 
@@ -7051,7 +7117,7 @@ DWORD WINAPI FolderSizeThread(LPVOID param) {
         FindClose(find);
 
         ULONGLONG now = GetTickCount64();
-        if (now - start >= kFolderSizeMaxMs)
+        if (now - start >= kFolderSizeMaxMs && !stack.empty())
             tooBig = true;
         if (now - lastPost >= 300) {
             lastPost = now;
@@ -7980,9 +8046,9 @@ void Hook() {
 // in the mod's storage folder (Wh_GetModStoragePath, removed by Windhawk with
 // the mod, and shared by every account on the PC): a
 // tag in the sidebar opens its folder, and the shortcuts work in any program. Items are tagged with the
-// toolbar's Tags button, the Tags submenu of the classic right-click menu
+// toolbar's Tags button, the Tags item of the classic right-click menu
 // ("Show more options"), or by dropping them on a tag in the sidebar. The
-// shortcut folders and the right-click submenu follow the "Explorer Tags" mod
+// shortcut folders and the right-click item follow the "Explorer Tags" mod
 // by buedgik (MIT license).
 
 namespace Tags {
@@ -8042,50 +8108,105 @@ std::wstring UserSid() {
     return result;
 }
 
-// In the mod's own storage folder, so Windhawk removes the tags with the mod.
-// The storage folder is shared by every account on the PC, so each account
-// has its own subfolder, named after its security identifier.
-// The account's own tag folder can only be opened by the account (and by
-// SYSTEM and administrators): the storage folder is shared by every account
-// on the PC and writable by all of them, and the tag folders hold the list of
-// the account's tagged files and the shortcuts File Explorer reads. Done
-// when the folder isn't protected yet (made by an earlier version, or new);
-// the change reaches what is already inside.
-void ProtectFolder(std::wstring const& path, std::wstring const& sid) {
-    PSECURITY_DESCRIPTOR current = nullptr;
-    SECURITY_DESCRIPTOR_CONTROL control = 0;
-    DWORD revision = 0;
-    if (GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT,
-                              DACL_SECURITY_INFORMATION, nullptr, nullptr,
-                              nullptr, nullptr, &current) == ERROR_SUCCESS) {
-        bool done =
-            GetSecurityDescriptorControl(current, &control, &revision) &&
-            (control & SE_DACL_PROTECTED);
-        LocalFree(current);
-        if (done)
-            return;
-    }
-    std::wstring sddl = L"D:P(A;OICI;FA;;;" + sid +
+// The account's own tag folder, which only the account (and SYSTEM and
+// administrators) can open: the storage folder is shared by every account on
+// the PC and writable by all of them, and the tag folders hold the list of the
+// account's tagged files and the shortcuts File Explorer reads. Made protected
+// from the start. One that's there already is used only if it's a real folder
+// that belongs to the account or to administrators, not one another account
+// left there; its access list is set again if it isn't the expected one.
+bool SecureFolder(std::wstring const& path, std::wstring const& sid) {
+    std::wstring sddl = L"O:" + sid + L"D:P(A;OICI;FA;;;" + sid +
                         L")(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
-    PSECURITY_DESCRIPTOR sd = nullptr;
+    PSECURITY_DESCRIPTOR wanted = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) {
-        return;
+            sddl.c_str(), SDDL_REVISION_1, &wanted, nullptr)) {
+        return false;
     }
-    BOOL present = FALSE, defaulted = FALSE;
-    PACL dacl = nullptr;
-    if (GetSecurityDescriptorDacl(sd, &present, &dacl, &defaulted) &&
-        present) {
-        DWORD error = SetNamedSecurityInfoW(
-            const_cast<LPWSTR>(path.c_str()), SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-            nullptr, nullptr, dacl, nullptr);
-        if (error != ERROR_SUCCESS)
-            Wh_Log(L"Protecting the tags folder failed: %u", error);
+    SECURITY_ATTRIBUTES attributes{sizeof(attributes), wanted, FALSE};
+    CreateDirectoryW(path.c_str(), &attributes);
+
+    bool ok = false;
+    // The folder itself, not what a link in its place points to.
+    HANDLE folder = CreateFileW(
+        path.c_str(), FILE_READ_ATTRIBUTES | READ_CONTROL | WRITE_DAC,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    if (folder != INVALID_HANDLE_VALUE) {
+        BY_HANDLE_FILE_INFORMATION info{};
+        PSECURITY_DESCRIPTOR current = nullptr;
+        PSID owner = nullptr;
+        PACL dacl = nullptr;
+        BOOL ownerDefaulted = FALSE;
+        PSID account = nullptr;
+        GetSecurityDescriptorOwner(wanted, &account, &ownerDefaulted);
+        if (GetFileInformationByHandle(folder, &info) &&
+            (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+            GetSecurityInfo(folder, SE_FILE_OBJECT,
+                            OWNER_SECURITY_INFORMATION |
+                                DACL_SECURITY_INFORMATION,
+                            &owner, nullptr, &dacl, nullptr,
+                            &current) == ERROR_SUCCESS) {
+            // The account, or who can open the folder anyway.
+            auto trusted = [account](PSID who) {
+                return who && account &&
+                       (EqualSid(who, account) ||
+                        IsWellKnownSid(who, WinBuiltinAdministratorsSid) ||
+                        IsWellKnownSid(who, WinLocalSystemSid));
+            };
+            if (trusted(owner)) {
+                SECURITY_DESCRIPTOR_CONTROL control = 0;
+                DWORD revision = 0;
+                bool expected =
+                    dacl &&
+                    GetSecurityDescriptorControl(current, &control,
+                                                 &revision) &&
+                    (control & SE_DACL_PROTECTED);
+                bool hasAccount = false;
+                for (DWORD i = 0; expected && i < dacl->AceCount; i++) {
+                    ACCESS_ALLOWED_ACE* ace = nullptr;
+                    expected = GetAce(dacl, i, (LPVOID*)&ace) &&
+                               ace->Header.AceType ==
+                                   ACCESS_ALLOWED_ACE_TYPE &&
+                               trusted(&ace->SidStart);
+                    if (expected && EqualSid(&ace->SidStart, account))
+                        hasAccount = true;
+                }
+                ok = expected && hasAccount;
+                PACL wantedDacl = nullptr;
+                BOOL present = FALSE, defaulted = FALSE;
+                if (!ok &&
+                    GetSecurityDescriptorDacl(wanted, &present, &wantedDacl,
+                                              &defaulted) &&
+                    present) {
+                    // Reaches what is already inside.
+                    ok = SetSecurityInfo(
+                             folder, SE_FILE_OBJECT,
+                             DACL_SECURITY_INFORMATION |
+                                 PROTECTED_DACL_SECURITY_INFORMATION,
+                             nullptr, nullptr, wantedDacl,
+                             nullptr) == ERROR_SUCCESS;
+                }
+            }
+        }
+        if (current)
+            LocalFree(current);
+        CloseHandle(folder);
     }
-    LocalFree(sd);
+    if (!ok) {
+        Wh_Log(L"The tags folder isn't the account's own (or can't be "
+               L"protected): no tags");
+    }
+    LocalFree(wanted);
+    return ok;
 }
 
+// In the mod's own storage folder, so Windhawk removes the tags with the mod.
+// That folder is shared by every account on the PC, so each account has its own
+// subfolder, named after its security identifier. Empty when it can't be used
+// (SecureFolder).
 std::wstring const& Root() {
     static const std::wstring root = [] {
         WCHAR storage[MAX_PATH];
@@ -8099,11 +8220,13 @@ std::wstring const& Root() {
         tags += L"\\Tags";
         CreateDirectoryW(tags.c_str(), nullptr);
         std::wstring own = tags + L"\\" + sid;
-        CreateDirectoryW(own.c_str(), nullptr);
-        ProtectFolder(own, sid);
-        return own;
+        return SecureFolder(own, sid) ? own : std::wstring();
     }();
     return root;
+}
+
+bool Available() {
+    return !Root().empty();
 }
 
 // The folders keep the English names whatever the display language, so a
@@ -8128,8 +8251,9 @@ int FolderTag(std::wstring const& path) {
 // The folder's name as File Explorer shows it (its title, the address bar,
 // the path at the bottom) in the display language, as Windows does for
 // Documents: LocalizedResourceName in the folder's desktop.ini, which File
-// Explorer reads in a read-only folder. Written again only when it changed
-// (the display language did).
+// Explorer reads in a system folder (not a read-only one, which can't simply be
+// deleted with the mod). Written again only when it changed (the display
+// language did).
 void LocalizeFolder(int i) {
     std::wstring folder = Folder(i);
     DWORD attributes = folder.empty() ? INVALID_FILE_ATTRIBUTES
@@ -8138,6 +8262,10 @@ void LocalizeFolder(int i) {
         !(attributes & FILE_ATTRIBUTE_DIRECTORY)) {
         return;
     }
+    DWORD wantedAttributes =
+        (attributes & ~FILE_ATTRIBUTE_READONLY) | FILE_ATTRIBUTE_SYSTEM;
+    if (attributes != wantedAttributes)
+        SetFileAttributesW(folder.c_str(), wantedAttributes);
     std::wstring ini = folder + L"\\desktop.ini";
     std::wstring wanted = L"\uFEFF[.ShellClassInfo]\r\nLocalizedResourceName=";
     wanted += Tr(kColors[i].name);
@@ -8158,6 +8286,9 @@ void LocalizeFolder(int i) {
         }
         SetFileAttributesW(ini.c_str(), FILE_ATTRIBUTE_NORMAL);
     }
+    std::unique_lock<std::mutex> write(g_fileWriteMutex);
+    if (g_unloading)
+        return;
     file = CreateFileW(ini.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                        FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -8168,10 +8299,7 @@ void LocalizeFolder(int i) {
     CloseHandle(file);
     SetFileAttributesW(ini.c_str(),
                        FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
-    if (!(attributes & FILE_ATTRIBUTE_READONLY)) {
-        SetFileAttributesW(folder.c_str(),
-                           attributes | FILE_ATTRIBUTE_READONLY);
-    }
+    write.unlock();
     SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
                    folder.c_str(), nullptr);
 }
@@ -8180,7 +8308,9 @@ bool EnsureFolder(int i) {
     std::wstring folder = Folder(i);
     if (folder.empty())
         return false;
-    CreateDirectoryW(Root().c_str(), nullptr);
+    // Made again, protected, if it was deleted meanwhile.
+    if (!SecureFolder(Root(), UserSid()))
+        return false;
     CreateDirectoryW(folder.c_str(), nullptr);
     DWORD attributes = GetFileAttributesW(folder.c_str());
     bool ok = attributes != INVALID_FILE_ATTRIBUTES &&
@@ -8230,7 +8360,8 @@ bool WriteShortcut(std::wstring const& lnk, std::wstring const& target) {
         return false;
     }
     auto file = link.try_as<IPersistFile>();
-    return file && SUCCEEDED(file->Save(lnk.c_str(), TRUE));
+    std::lock_guard<std::mutex> write(g_fileWriteMutex);
+    return !g_unloading && file && SUCCEEDED(file->Save(lnk.c_str(), TRUE));
 }
 
 // The shortcuts of each tag, read again when its folder changes.
@@ -8753,7 +8884,7 @@ void TagDropped(int tag, IDataObject* data) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// The Tags submenu of File Explorer's classic right-click menu
+// The Tags item of File Explorer's classic right-click menu
 
 bool HasClass(HWND hWnd, PCWSTR name) {
     WCHAR className[64];
@@ -8819,9 +8950,13 @@ UINT FreeIdBase(HMENU menu) {
     return 0;
 }
 
+// Marks the mod's own items in File Explorer's menu (their item data).
+constexpr ULONG_PTR kMenuMarker = 0x54414753;  // "TAGS"
+
 void InsertSeparator(HMENU menu, int pos, UINT id) {
     MENUITEMINFOW mii{sizeof(mii)};
-    mii.fMask = MIIM_ID | MIIM_FTYPE;
+    mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_DATA;
+    mii.dwItemData = kMenuMarker;
     mii.fType = MFT_SEPARATOR;
     mii.wID = id;
     InsertMenuItemW(menu, pos, TRUE, &mii);
@@ -8936,8 +9071,9 @@ BOOL TrackWithTags(HMENU menu, UINT flags, HWND owner, Original original) {
         InsertSeparator(menu, pos++, base + kCount + 2);
     std::wstring label = MenuText(Tr(L"Tags")) + L"\u2026";
     MENUITEMINFOW mii{sizeof(mii)};
-    mii.fMask = MIIM_ID | MIIM_STRING;
+    mii.fMask = MIIM_ID | MIIM_STRING | MIIM_DATA;
     mii.wID = base + kOpenTags;
+    mii.dwItemData = kMenuMarker;
     mii.dwTypeData = label.data();
     bool inserted = InsertMenuItemW(menu, pos, TRUE, &mii);
     if (inserted && pos + 1 < GetMenuItemCount(menu))
@@ -8945,12 +9081,26 @@ BOOL TrackWithTags(HMENU menu, UINT flags, HWND owner, Original original) {
 
     BOOL result = original();
 
-    // The mod's items don't stay in File Explorer's menu.
+    // The Tags item was chosen, unless a shell submenu that filled in its
+    // items later (Send to, Open with) has the same command: it's theirs then.
     bool openTags = inserted && (UINT)result == base + kOpenTags;
     if (IsMenu(menu)) {
-        DeleteMenu(menu, base + kOpenTags, MF_BYCOMMAND);
-        DeleteMenu(menu, base + kCount + 2, MF_BYCOMMAND);
-        DeleteMenu(menu, base + kCount + 3, MF_BYCOMMAND);
+        if (openTags) {
+            std::vector<UINT> ids;
+            CollectIds(menu, ids, 0);
+            openTags = std::count(ids.begin(), ids.end(),
+                                  base + kOpenTags) == 1;
+        }
+        // The mod's items don't stay in File Explorer's menu.
+        for (int i = GetMenuItemCount(menu) - 1; i >= 0; i--) {
+            MENUITEMINFOW item{sizeof(item)};
+            item.fMask = MIIM_ID | MIIM_DATA;
+            if (GetMenuItemInfoW(menu, i, TRUE, &item) &&
+                item.dwItemData == kMenuMarker && item.wID >= base &&
+                item.wID < base + kIdRange) {
+                DeleteMenu(menu, i, MF_BYPOSITION);
+            }
+        }
     }
     if (openTags) {
         WindowState* now = IsWindow(defView)
@@ -12420,7 +12570,8 @@ void UpdateTooltipRect(WindowState* s) {
 // goes, its elements are disconnected (Disconnect); unloading waits until
 // none is referenced anymore (WaitForProviders).
 
-// An element was invoked (wParam: its HitKind, lParam: its index).
+// An element was invoked (wParam: its HitKind, lParam: its index, and its
+// Identity in the high half).
 constexpr UINT kMsgAccessibleInvoke = WM_APP + 46;
 
 namespace Accessibility {
@@ -12473,6 +12624,10 @@ std::wstring AccessibleName(WindowState* s, Hit const& hit) {
             return hit.index >= 0 && hit.index < (int)s->drives.size()
                        ? s->drives[hit.index].name
                        : L"";
+        case kHitEject:
+            return hit.index >= 0 && hit.index < (int)s->drives.size()
+                       ? Tr(L"Eject") + (L" " + s->drives[hit.index].name)
+                       : L"";
         case kHitFinderPlace:
             return hit.index >= 0 && hit.index < kFinderPlaceCount
                        ? Tr(kFinderPlaces[hit.index].label)
@@ -12511,6 +12666,8 @@ struct Entry {
 // and index drawn twice is one element.
 std::vector<Entry> Entries(WindowState* s) {
     std::vector<Entry> entries;
+    if (s->accessibleGone)
+        return entries;
     for (auto const& hit : s->hits) {
         if (hit.rect.right <= hit.rect.left || hit.rect.bottom <= hit.rect.top)
             continue;
@@ -12532,6 +12689,24 @@ std::vector<Entry> Entries(WindowState* s) {
                          return a.rect.left < b.rect.left;
                      });
     return entries;
+}
+
+// What a favorite, a drive or a folder of the path bar is, whatever its place
+// in the list (0 for the others, whose place is what they are): an element
+// kept by a client doesn't become another item when the list changes.
+int Identity(WindowState* s, HitKind kind, int index) {
+    std::wstring const* text = nullptr;
+    if (kind == kHitFavorite && index >= 0 &&
+        index < (int)s->favorites.size()) {
+        text = &s->favorites[index].parsing;
+    } else if ((kind == kHitDrive || kind == kHitEject) && index >= 0 &&
+               index < (int)s->drives.size()) {
+        text = &s->drives[index].parsing;
+    } else if (kind == kHitPathSegment && index >= 0 &&
+               index < (int)s->pathSegments.size()) {
+        text = &s->pathSegments[index].name;
+    }
+    return text ? static_cast<int>(std::hash<std::wstring>()(*text)) : 0;
 }
 
 std::optional<Hit> FindHit(WindowState* s, HitKind kind, int index) {
@@ -12572,7 +12747,7 @@ void SetInt(VARIANT* v, int value) {
 
 struct Root;
 Root* RootOf(WindowState* s);
-IRawElementProviderFragment* MakeItem(HWND overlay, Entry const& entry);
+IRawElementProviderFragment* MakeItem(WindowState* s, Entry const& entry);
 
 // One clickable item.
 struct Item final : IRawElementProviderSimple,
@@ -12583,8 +12758,9 @@ struct Item final : IRawElementProviderSimple,
     std::atomic<HWND> overlay;
     HitKind kind;
     int index;
+    int identity;
 
-    Item(HWND overlay, HitKind kind, int index);
+    Item(HWND overlay, HitKind kind, int index, int identity);
     ~Item();
 
     // The window's state and the item's current hit, if both are still there.
@@ -12593,7 +12769,7 @@ struct Item final : IRawElementProviderSimple,
         if (!s)
             return nullptr;
         auto found = FindHit(s, kind, index);
-        if (!found)
+        if (!found || Identity(s, kind, index) != identity)
             return nullptr;
         if (hit)
             *hit = *found;
@@ -12707,11 +12883,11 @@ struct Item final : IRawElementProviderSimple,
         if (!id)
             return E_POINTER;
         *id = nullptr;
-        int parts[3] = {UiaAppendRuntimeId, (int)kind, index};
-        SAFEARRAY* array = SafeArrayCreateVector(VT_I4, 0, 3);
+        int parts[4] = {UiaAppendRuntimeId, (int)kind, index, identity};
+        SAFEARRAY* array = SafeArrayCreateVector(VT_I4, 0, 4);
         if (!array)
             return E_OUTOFMEMORY;
-        for (LONG i = 0; i < 3; i++)
+        for (LONG i = 0; i < 4; i++)
             SafeArrayPutElement(array, &i, &parts[i]);
         *id = array;
         return S_OK;
@@ -12745,7 +12921,11 @@ struct Item final : IRawElementProviderSimple,
         if (!s)
             return UIA_E_ELEMENTNOTAVAILABLE;
         if (!PostMessageW(s->overlay, kMsgAccessibleInvoke, (WPARAM)kind,
-                          (LPARAM)index)) {
+                          static_cast<LPARAM>(
+                              (static_cast<UINT64>(
+                                   static_cast<UINT32>(identity))
+                               << 32) |
+                              static_cast<UINT32>(index)))) {
             return HRESULT_FROM_WIN32(GetLastError());
         }
         return S_OK;
@@ -12756,8 +12936,8 @@ struct Item final : IRawElementProviderSimple,
 std::mutex g_itemsMutex;
 std::vector<Item*> g_items;
 
-Item::Item(HWND overlay, HitKind kind, int index)
-    : overlay(overlay), kind(kind), index(index) {
+Item::Item(HWND overlay, HitKind kind, int index, int identity)
+    : overlay(overlay), kind(kind), index(index), identity(identity) {
     g_objects++;
     std::lock_guard<std::mutex> lock(g_itemsMutex);
     g_items.push_back(this);
@@ -12771,9 +12951,10 @@ Item::~Item() {
     g_objects--;
 }
 
-IRawElementProviderFragment* MakeItem(HWND overlay, Entry const& entry) {
+IRawElementProviderFragment* MakeItem(WindowState* s, Entry const& entry) {
     return static_cast<IRawElementProviderFragment*>(
-        new Item(overlay, entry.kind, entry.index));
+        new Item(s->overlay, entry.kind, entry.index,
+                 Identity(s, entry.kind, entry.index)));
 }
 
 // The window itself: the elements' parent, hosted by the window's own
@@ -12878,7 +13059,7 @@ struct Root final : IRawElementProviderSimple,
         }
         auto entries = Entries(s);
         if (!entries.empty()) {
-            *result = MakeItem(s->overlay,
+            *result = MakeItem(s,
                                direction == NavigateDirection_FirstChild
                                    ? entries.front()
                                    : entries.back());
@@ -12934,7 +13115,7 @@ struct Root final : IRawElementProviderSimple,
         for (auto const& entry : Entries(s)) {
             auto const& r = entry.rect;
             if (dx >= r.left && dx < r.right && dy >= r.top && dy < r.bottom) {
-                *result = MakeItem(s->overlay, entry);
+                *result = MakeItem(s, entry);
                 break;
             }
         }
@@ -12975,9 +13156,9 @@ Item::Navigate(NavigateDirection direction,
             continue;
         if (direction == NavigateDirection_NextSibling &&
             i + 1 < entries.size()) {
-            *result = MakeItem(s->overlay, entries[i + 1]);
+            *result = MakeItem(s, entries[i + 1]);
         } else if (direction == NavigateDirection_PreviousSibling && i > 0) {
-            *result = MakeItem(s->overlay, entries[i - 1]);
+            *result = MakeItem(s, entries[i - 1]);
         }
         break;
     }
@@ -13025,36 +13206,47 @@ bool HandleGetObject(WindowState* s,
 // The sidebar window goes (WM_DESTROY): UI Automation lets go of its
 // elements, which answer that they're gone if still asked.
 void Disconnect(WindowState* s, HWND hWnd) {
+    // No element is handed out from here on (Entries).
     s->accessibleGone = true;
     Root* root = s->accessibleRoot;
-    s->accessibleRoot = nullptr;
     if (!root)
         return;  // Never asked for: nothing was handed out.
-    root->overlay = nullptr;
     std::vector<Item*> items;
     {
         std::lock_guard<std::mutex> lock(g_itemsMutex);
         for (Item* item : g_items) {
             if (item->overlay == hWnd) {
-                item->overlay = nullptr;
                 item->AddRef();
                 items.push_back(item);
             }
         }
     }
+    // The window is cleared after each call: UI Automation asks the elements
+    // who they are while it disconnects them.
+    auto disconnect = [](IRawElementProviderSimple* provider) {
+        HRESULT hr = g_disconnectProvider(provider);
+        if (FAILED(hr))
+            Wh_Log(L"UiaDisconnectProvider: %08X", (UINT)hr);
+    };
     for (Item* item : items) {
-        g_disconnectProvider(static_cast<IRawElementProviderSimple*>(item));
+        disconnect(static_cast<IRawElementProviderSimple*>(item));
+        item->overlay = nullptr;
         item->Release();
     }
+    disconnect(static_cast<IRawElementProviderSimple*>(root));
     g_returnProvider(hWnd, 0, 0, nullptr);
-    g_disconnectProvider(static_cast<IRawElementProviderSimple*>(root));
+    root->overlay = nullptr;
+    s->accessibleRoot = nullptr;
     root->Release();
 }
 
 // An element's Invoke (kMsgAccessibleInvoke): the item is clicked.
 void Invoked(WindowState* s, WPARAM wParam, LPARAM lParam) {
-    auto hit = FindHit(s, static_cast<HitKind>(wParam), (int)lParam);
-    if (!hit)
+    auto kind = static_cast<HitKind>(wParam);
+    int index = static_cast<int>(lParam & 0xFFFFFFFF);
+    int identity = static_cast<int>(lParam >> 32);
+    auto hit = FindHit(s, kind, index);
+    if (!hit || Identity(s, kind, index) != identity)
         return;
     POINT pt{DipToPx(s, (hit->rect.left + hit->rect.right) / 2),
              DipToPx(s, (hit->rect.top + hit->rect.bottom) / 2)};
@@ -13063,12 +13255,14 @@ void Invoked(WindowState* s, WPARAM wParam, LPARAM lParam) {
 }
 
 // Unloading, after every window was detached: the disconnected elements are
-// let go by UI Automation on their windows' threads; waited for a moment.
+// let go by UI Automation on their windows' threads. Waited for without a
+// limit: they can't be released anymore once the mod's code is gone.
 void WaitForProviders() {
-    for (int i = 0; i < 150 && g_objects > 0; i++)
+    for (int i = 0; g_objects > 0; i++) {
+        if (i % 150 == 149)
+            Wh_Log(L"UI Automation still holds %d elements", (int)g_objects);
         Sleep(20);
-    if (g_objects > 0)
-        Wh_Log(L"UI Automation still holds %d elements", (int)g_objects);
+    }
 }
 
 }  // namespace Accessibility
@@ -14164,6 +14358,8 @@ bool ShellNewItem(HWND owner,
     operation->SetOwnerWindow(owner);
     operation->SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR |
                                  FOF_SILENT | FOFX_ADDUNDORECORD);
+    // It can ask for administrator rights, on this thread.
+    ModalCalls::Scope modal(ModalCalls::Kind::Other, nullptr);
     BOOL aborted = FALSE;
     return SUCCEEDED(operation->NewItem(
                parent.get(),
@@ -16156,6 +16352,7 @@ struct View {
     // When the last preview handler was asked for or shown: its program can
     // come to the front for a moment (IsHandlerWindow).
     ULONGLONG handlerTime = 0;
+    CLSID handlerClsid{};
     // A load waiting for its handler: what to show instead if none starts.
     bool fallbackTryText = false;
     // WM_DESTROY came: no new handler thread.
@@ -16729,7 +16926,7 @@ winrt::com_ptr<IPreviewHandler> StartHandlerOnce(CLSID const& clsid,
             hr = handler->DoPreview();
         if (SUCCEEDED(hr))
             return handler;
-        if (handler)
+        if (handler && hr != RPC_E_CALL_CANCELED)
             handler->Unload();
     }
     Wh_Log(L"Preview handler (context %X) couldn't %s: %08X", context, step,
@@ -16760,7 +16957,7 @@ winrt::com_ptr<IPreviewHandler> StartHandler(
     constexpr DWORD k32Bit = 0x40000;  // CLSCTX_ACTIVATE_32_BIT_SERVER
     for (DWORD context : {(DWORD)CLSCTX_LOCAL_SERVER,
                           (DWORD)CLSCTX_LOCAL_SERVER | k32Bit}) {
-        for (int attempt = 0; attempt < 3; attempt++) {
+        for (int attempt = 0;; attempt++) {
             if (g_unloading || current != generation)
                 return nullptr;
             HRESULT error = S_OK;
@@ -16768,8 +16965,13 @@ winrt::com_ptr<IPreviewHandler> StartHandler(
                                             hWnd, body, &error);
             if (handler)
                 return handler;
+            if (error == RPC_E_CALL_CANCELED)
+                return nullptr;
             if (!HandlerProcessGone(error))
                 break;
+            // Once: gone again, it's the file that ends it.
+            if (attempt == 1)
+                return nullptr;
             Sleep(150);
         }
     }
@@ -16785,6 +16987,8 @@ winrt::com_ptr<IPreviewHandler> StartHandler(
 // apartment, so the thread handles its messages while it waits.
 struct PreviewHost {
     std::atomic<int> refs{2};  // The window's and the thread's.
+    // The thread, for cancelling a call to a handler that hangs.
+    std::atomic<DWORD> threadId{0};
     HANDLE wake = nullptr;     // Auto-reset: a request came.
     HWND hWnd = nullptr;
     // The window's current load (View::current): a load for another one is
@@ -16820,9 +17024,25 @@ void Ask(PreviewHost* host, Fill fill) {
     SetEvent(host->wake);
 }
 
+// Handlers given up on (HandlerTimedOut) whose thread is still waiting for
+// them: not started again meanwhile.
+std::mutex g_stuckMutex;
+std::vector<std::pair<PreviewHost*, CLSID>> g_stuckHandlers;
+
+bool HandlerStuck(CLSID const& clsid) {
+    std::lock_guard<std::mutex> lock(g_stuckMutex);
+    return std::any_of(
+        g_stuckHandlers.begin(), g_stuckHandlers.end(),
+        [&](auto const& stuck) { return stuck.second == clsid; });
+}
+
 DWORD WINAPI PreviewThread(LPVOID param) {
     auto* host = static_cast<PreviewHost*>(param);
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    // A call that hangs in the handler's process can be ended from another
+    // thread (CoCancelCall).
+    CoEnableCallCancellation(nullptr);
+    host->threadId = GetCurrentThreadId();
     // In a block of its own: the handler is released before CoUninitialize.
     {
         winrt::com_ptr<IPreviewHandler> handler;
@@ -16883,8 +17103,16 @@ DWORD WINAPI PreviewThread(LPVOID param) {
         if (handler)
             handler->Unload();
     }
+    host->threadId = 0;
+    CoDisableCallCancellation(nullptr);
     if (SUCCEEDED(co))
         CoUninitialize();
+    {
+        std::lock_guard<std::mutex> lock(g_stuckMutex);
+        std::erase_if(g_stuckHandlers, [host](auto const& stuck) {
+            return stuck.first == host;
+        });
+    }
     ReleaseHost(host);
     return 0;
 }
@@ -16924,6 +17152,13 @@ void StopHost(View* v) {
 ////////////////////////////////////////////////////////////////////////////////
 // The window
 
+void HideHandlerWindows(View* v) {
+    for (HWND child = GetWindow(v->hWnd, GW_CHILD); child;
+         child = GetWindow(child, GW_HWNDNEXT)) {
+        ShowWindowAsync(child, SW_HIDE);
+    }
+}
+
 void ClearContent(View* v) {
     if (v->edit) {
         DestroyWindow(v->edit);
@@ -16938,10 +17173,7 @@ void ClearContent(View* v) {
             h.load = false;
             h.resize = false;
         });
-        for (HWND child = GetWindow(v->hWnd, GW_CHILD); child;
-             child = GetWindow(child, GW_HWNDNEXT)) {
-            ShowWindowAsync(child, SW_HIDE);
-        }
+        HideHandlerWindows(v);
     }
     v->bitmap = nullptr;
     v->bgra.clear();
@@ -17205,18 +17437,17 @@ void LoadItemNow(View* v, IShellItem* item) {
                     perceived == PERCEIVED_TYPE_UNKNOWN ||
                     perceived == PERCEIVED_TYPE_DOCUMENT);
     // A file only in the cloud (OneDrive's files on demand) would be
-    // downloaded whole for its handler: it gets its thumbnail or card, which
-    // the cloud provider has. Checked on local paths only (a network share
+    // downloaded whole for its handler: it gets its card (CloudCard).
+    // Checked on local paths only (a network share
     // can take a while to answer).
     bool cloudOnly = IsCloudOnly(v);
     if (cloudOnly) {
-        // Its thumbnail only (SIIGBF_THUMBNAILONLY), not the picture itself.
         tryText = false;
         picture = false;
     }
     CLSID clsid;
     if (!v->folder && !picture && !cloudOnly && !v->path.empty() &&
-        FindHandler(extension, &clsid)) {
+        FindHandler(extension, &clsid) && !HandlerStuck(clsid)) {
         // Its preview handler, started on the window's handler thread;
         // shown when it answers (HandlerDone), as text or a thumbnail if it
         // doesn't start.
@@ -17225,6 +17456,7 @@ void LoadItemNow(View* v, IShellItem* item) {
             v->kind = Kind::Loading;
             v->fallbackTryText = tryText;
             v->handlerTime = GetTickCount64();
+            v->handlerClsid = clsid;
             Ask(host, [&](PreviewHost& h) {
                 h.load = true;
                 h.loadGeneration = v->generation;
@@ -17295,6 +17527,17 @@ void HandlerTimedOut(View* v) {
     if (v->kind != Kind::Loading || !v->host)
         return;
     Wh_Log(L"Preview handler didn't answer in %u ms", kHandlerTimeoutMs);
+    HideHandlerWindows(v);
+    {
+        std::lock_guard<std::mutex> lock(g_stuckMutex);
+        g_stuckHandlers.push_back({v->host, v->handlerClsid});
+    }
+    // Asked to end first, so that it doesn't start another call after the one
+    // cancelled here.
+    v->current->store(0);
+    Ask(v->host, [](PreviewHost& h) { h.quit = true; });
+    if (DWORD threadId = v->host->threadId)
+        CoCancelCall(threadId, 0);
     StopHost(v);
     v->generation++;
     v->current->store(v->generation);
@@ -17355,23 +17598,31 @@ void Close(View* v) {
         PostMessageW(v->hWnd, WM_CLOSE, 0, 0);
 }
 
+// The view can be gone once the item is opened (Windows' dialogs run this
+// thread's messages): nothing of it is used from then on.
 void Open(View* v) {
-    if (!v->pidl)
+    PIDLIST_ABSOLUTE pidl = v->pidl ? ILCloneFull(v->pidl) : nullptr;
+    if (!pidl)
         return;
+    HWND hWnd = v->hWnd;
+    HWND explorer = v->explorer;
+    ModalCalls::Scope modal(ModalCalls::Kind::Other, nullptr);
     if (v->folder) {
-        if (WindowState* s = FindWindowState(v->explorer))
-            Navigate(s, v->pidl, false);
+        if (WindowState* s = FindWindowState(explorer))
+            Navigate(s, pidl, false);
     } else {
         SHELLEXECUTEINFOW info{sizeof(info)};
         // With Windows' own messages (no program to open it: "How do you
         // want to open this file?").
         info.fMask = SEE_MASK_INVOKEIDLIST;
-        info.lpIDList = v->pidl;
-        info.hwnd = v->explorer;
+        info.lpIDList = pidl;
+        info.hwnd = explorer;
         info.nShow = SW_SHOWNORMAL;
         ShellExecuteExW(&info);
     }
-    Close(v);
+    ILFree(pidl);
+    if (IsWindow(hWnd))
+        PostMessageW(hWnd, WM_CLOSE, 0, 0);
 }
 
 void ToggleFullScreen(View* v) {
@@ -21692,6 +21943,25 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+// Windows whose thread didn't answer when the mod loaded: tried again until it
+// does, on a worker thread.
+DWORD WINAPI AttachLaterThread(LPVOID param) {
+    std::unique_ptr<std::vector<HWND>> windows(
+        static_cast<std::vector<HWND>*>(param));
+    while (!windows->empty() && !g_unloading) {
+        for (int i = 0; i < 20 && !g_unloading; i++)
+            Sleep(100);
+        std::erase_if(*windows, [](HWND hWnd) {
+            return g_unloading || !IsWindow(hWnd) ||
+                   RunFromWindowThread(
+                       hWnd,
+                       [](PVOID param) { Attach(static_cast<HWND>(param)); },
+                       hWnd, 1000);
+        });
+    }
+    return 0;
+}
+
 void Wh_ModAfterInit() {
     Wh_Log(L">");
     FolderIcons::RefreshIconCache();
@@ -21701,12 +21971,18 @@ void Wh_ModAfterInit() {
     // already has its check marks (menus never read them themselves).
     if (g_tagsEnabled)
         Tags::RequestRefresh();
-    // A window whose thread doesn't answer is skipped, not waited for.
+    // A window whose thread doesn't answer isn't waited for here.
+    auto later = std::make_unique<std::vector<HWND>>();
     for (HWND hWnd : GetExplorerWindows()) {
-        RunFromWindowThread(
-            hWnd, [](PVOID param) { Attach(static_cast<HWND>(param)); }, hWnd,
-            5000);
+        if (!RunFromWindowThread(
+                hWnd, [](PVOID param) { Attach(static_cast<HWND>(param)); },
+                hWnd, 5000) &&
+            IsWindow(hWnd)) {
+            later->push_back(hWnd);
+        }
     }
+    if (!later->empty() && StartWorkerThread(AttachLaterThread, later.get()))
+        later.release();
 }
 
 void RelayoutRows(WindowState* s);
@@ -21758,7 +22034,7 @@ void Wh_ModBeforeUninit() {
                                      RDW_UPDATENOW | RDW_ALLCHILDREN);
                     }
                 },
-                hWnd, 5000);
+                hWnd);
         }
     }
     g_unloading = true;
@@ -21767,6 +22043,10 @@ void Wh_ModBeforeUninit() {
 void Wh_ModUninit() {
     Wh_Log(L">");
     g_unloading = true;
+
+    // One that started before (attaching a window) ends first: detaching the
+    // same window can't run inside it.
+    WaitForWindowThreadCalls();
 
     TouchpadSwipe::Stop();
     RenameBox::Uninitialize();
@@ -21794,6 +22074,11 @@ void Wh_ModUninit() {
     // Menus, drags, window moves and shell dialogs still running with the
     // mod's code on their stack.
     ModalCalls::WaitForAll();
+    // The code after such a call, up to the thread's own message loop: a
+    // thread only answers once it's there.
+    for (HWND hWnd : windows)
+        RunFromWindowThread(hWnd, [](PVOID) {}, nullptr);
+    WaitForWindowThreadCalls();
     // UI Automation elements of the sidebar windows, disconnected as the
     // windows went.
     Accessibility::WaitForProviders();
