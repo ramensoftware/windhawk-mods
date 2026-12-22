@@ -24,11 +24,11 @@ Both the mini-player and the expanded menu support dark and light themes, with t
 
 Dark theme
 
-![Example](https://github.com/user-attachments/assets/ed81ec4a-68aa-448e-b0fc-99a616d87f5c)
+![Example](https://raw.githubusercontent.com/Xander1969/windhawk-mods/assets/dark.png)
 
 Light theme
 
-![Example](https://github.com/user-attachments/assets/733f7886-0b20-44f5-97b8-41378d9429fb)
+![Example](https://raw.githubusercontent.com/Xander1969/windhawk-mods/assets/light.png)
 
 The settings menu offers granular control, allowing you to adjust the size of individual elements, the overall color scheme, and the position and dimensions of both the mini-player and the expanded menu.
 
