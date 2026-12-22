@@ -1,3 +1,8 @@
+## 2.1 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/bea9a2ea56ab583323efff69d4d9c6fee67d78f7/mods/cef-titlebar-enabler-universal.wh.cpp))
+
+* Add support for Spotify 1.3.10-1.3.14 (CEF 158)
+* Add support for running multiple instances of Spotify in multiple user accounts/sessions
+
 ## 2.0 ([Nov 9, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e6cdfc29ed28f771f7ab0fc11485b963ccfa8c40/mods/cef-titlebar-enabler-universal.wh.cpp))
 
 * Add support for Spotify 1.3.4 to 1.3.9 (CEF 156)

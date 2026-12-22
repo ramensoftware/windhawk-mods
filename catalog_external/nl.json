@@ -543,7 +543,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797858415158,
+        "updated": 1797923544150,
         "users": 1
       },
       "metadata": {
@@ -562,8 +562,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9010",
       "source": {
-        "sha256": "26f0b3c612bc64c5b9b305286d057c1aa14356bb4ce502dc43ad45f64ee6848d",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2ee03149724b5626a73afe1052423b30601483f6/mods/claude-rethought.wh.cpp"
+        "sha256": "7ea23d7180e054c71d1974199ab491abfff777ab0d76b8b916c950382d33c6d4",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/53065015cd0d33ec03d23c275c7e8f28faeda5cc/mods/claude-rethought.wh.cpp"
       }
     },
     "claude-usage-monitor": {

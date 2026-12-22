@@ -1,3 +1,11 @@
+## 1.5.1 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ee06fda5b03314a188706b9c97cd7f338486c151/mods/dynamic-island-for-windows.wh.cpp))
+
+* Fixed memory growth when Weather, Air Quality or Transfers stayed open. Thanks to [youraverageguy-123](https://github.com/devcode90/Dynamic-Island-for-Windows/pull/241) for the fix.
+* Fixed microphone clicks during animated redraws. Click the dot on the collapsed island or the fully expanded clock to toggle the default Windows recording device. Drag away before releasing to cancel. Hovering elsewhere expands the island without an extra delay.
+* Improved wrapping for long Weather and Air Quality descriptions and clarified that the Clock character menu requires the illustrated clock.
+* Added switches under **Modules & Features** for the illustrated clock, calendar tab and weather on the collapsed island. Turn off the illustration for a centered time and date. Existing Weather and Transfers preferences are preserved.
+* Fixed dashboard controls shifting when a blocked media source had a pinned Lyrics tab.
+
 ## 1.5.0 ([Dec 18, 2026](https://github.com/ramensoftware/windhawk-mods/blob/92a042cde7be673da4ca9d6b82f8f750445c0598/mods/dynamic-island-for-windows.wh.cpp))
 
 * Redesigned the idle clock with separate hour and minute indicators. Right-click **Clock character** to choose Sky Cat, Aurora Planet, Astronaut or Black Hole and toggle clock reactions.

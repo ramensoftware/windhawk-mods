@@ -2123,13 +2123,14 @@
         "ratingUsers": 125,
         "reviews": 0,
         "trendingSorting": -2.456119662551435,
-        "updated": 1794186002000,
+        "updated": 1797923060000,
         "users": 12541
       },
       "metadata": {
         "author": "Ingan121",
         "compilerOptions": "-lcomctl32 -luxtheme -ldwmapi -lgdi32 -lversion",
         "description": "Various tweaks for Spotify, including native frames, transparent windows, and more",
+        "donateUrl": "https://github.com/sponsors/Ingan121",
         "github": "https://github.com/Ingan121",
         "homepage": "https://www.ingan121.com/",
         "include": [
@@ -2139,7 +2140,7 @@
         "license": "MIT",
         "name": "CEF/Spotify Tweaks",
         "twitter": "https://twitter.com/Ingan121",
-        "version": "2.0"
+        "version": "2.1"
       }
     },
     "center-new-windows": {
@@ -5613,7 +5614,7 @@
         "ratingUsers": 14,
         "reviews": 0,
         "trendingSorting": 0.9524998046089881,
-        "updated": 1794466976000,
+        "updated": 1797923065000,
         "users": 146
       },
       "metadata": {
@@ -5628,7 +5629,7 @@
           "explorer.exe"
         ],
         "name": "Desktop Icons Proximity Reveal",
-        "version": "1.0.3"
+        "version": "1.0.4"
       }
     },
     "desktop-icons-transparency": {
@@ -6838,7 +6839,7 @@
         "ratingUsers": 3283,
         "reviews": 3,
         "trendingSorting": 7.607713866569178,
-        "updated": 1797617034000,
+        "updated": 1797923071000,
         "users": 113351
       },
       "metadata": {
@@ -6852,7 +6853,7 @@
         ],
         "license": "MIT",
         "name": "Dynamic Island for Windows",
-        "version": "1.5.0"
+        "version": "1.5.1"
       }
     },
     "dynamic-island-media-player": {
