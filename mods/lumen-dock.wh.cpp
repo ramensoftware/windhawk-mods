@@ -31,13 +31,13 @@ A calm, floating dock that takes the place of the Windows taskbar. Your apps, yo
 - **Keep the music close.** Choose a compact player or click the cover for full playback controls.
 - **Make it yours.** Six themes (dark, light, two glass styles and two without a bar), every monitor or just one, pinned apps, auto-hide, and right-click a widget to hide it or drag it into place.
 
-The Windows taskbar stays out of sight, even when the Start menu opens, and comes back as soon as you turn the mod off. Lumen does not change your taskbar settings: while it runs, Explorer is told the taskbar auto-hides so the space is free (if that hook cannot be set up, auto-hide itself is switched on and put back when the dock closes). Disable other taskbar replacements before enabling Lumen.
+The Windows taskbar stays out of sight, even when the Start menu opens, and comes back as soon as you turn the mod off. Lumen does not change your taskbar settings: while it runs, Explorer is told the taskbar auto-hides so the space is free. If that hook cannot be set up, the taskbar is still hidden but maximized windows keep clear of its old strip. Disable other taskbar replacements before enabling Lumen.
 
 The dock runs in its own Windhawk tool process, so a problem there never affects Explorer: the taskbar simply comes back.
 
 ## How Lumen differs from Mac Island & Dock
 
-Lumen was inspired by Mac Island & Dock, but it is a different idea. Mac Island & Dock recreates the macOS island at the top of the screen. Lumen is only a taskbar replacement: one bar at the bottom with your apps and, for now, three widgets (clock, quick controls and music), with more widget types and customisation planned in future updates. There is no island and nothing at the top of the screen.
+Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an island at the top of the screen and a dock, and it can also run as a dock alone, without the island. The two overlap there: both can replace the taskbar with a floating dock and offer a clock, quick controls, notifications, media and tray icons. In Lumen the widgets sit inside the bottom bar itself, next to your apps (for now a clock, quick controls and music, with more planned), you choose which ones show and in what order by dragging them, and the bar has its own set of themes. If you want the macOS look or the island, use Mac Island & Dock.
 
 ## Privacy and what Lumen changes
 
@@ -311,7 +311,6 @@ constexpr wchar_t kMsgBye[] = L"Lumen.DockBye";          // dock -> explorer, wP
 // explorer part keeps Windows' popup away. Gone with the dock's window, whatever ends it.
 constexpr wchar_t kPropIndicator[] = L"Lumen.ShowsIndicator";
 constexpr wchar_t kMsgAppBar[] = L"Lumen.DockAppBar";    // shell -> dock (AppBar callback)
-constexpr wchar_t kSavedTaskbarState[] = L"savedTaskbarState";
 constexpr wchar_t kExplorerStarts[] = L"explorerStarts";
 
 // dock -> explorer (WM_COPYDATA): open a tray icon's own menu, as a right click on it would.
@@ -344,7 +343,7 @@ struct Settings {
     std::vector<int> widgets;
     std::vector<int> controls;
     COLORREF accent;
-    int theme;                // ThemeId
+    int theme;                // theme
     int monitor;            // 0 = primary, n = \\.\DISPLAYn
     WCHAR revealHotkey[64];   // as typed in the settings; parsed by the dock
     bool showStart;
@@ -390,9 +389,7 @@ COLORREF ParseColor(PCWSTR text, COLORREF fallback) {
 enum ControlId { CenterButton, VolumeButton, BatteryButton, NoticesButton, TrayButton };
 
 std::vector<int> ReadOrder(PCWSTR key, std::initializer_list<PCWSTR> names, bool required) {
-    PCWSTR raw = Wh_GetStringSetting(key);
-    std::wstring input = raw ? raw : L"";
-    Wh_FreeStringSetting(raw);
+    const std::wstring input = WindhawkUtils::StringSetting::make(key).get();
     std::vector<int> order;
     auto append = [&](int id) {
         if (std::find(order.begin(), order.end(), id) == order.end()) order.push_back(id);
@@ -437,37 +434,27 @@ void LoadSettings() {
     g_settings.hidden[1] = Wh_GetIntSetting(L"hideControls") != 0;
     g_settings.hidden[2] = Wh_GetIntSetting(L"hideMusic") != 0;
     g_settings.popupAccent = Wh_GetIntSetting(L"music.popupAccent") != 0;
-    PCWSTR format = Wh_GetStringSetting(L"music.format");
-    g_settings.format = format && !_wcsicmp(format, L"compact") ? Settings::Compact :
-                        format && !_wcsicmp(format, L"mini") ? Settings::Mini : Settings::Normal;
-    Wh_FreeStringSetting(format);
+    const auto format = WindhawkUtils::StringSetting::make(L"music.format");
+    g_settings.format = !_wcsicmp(format, L"compact") ? Settings::Compact :
+                        !_wcsicmp(format, L"mini") ? Settings::Mini : Settings::Normal;
     g_settings.albumAccent = Wh_GetIntSetting(L"music.albumAccent") != 0;
-    PCWSTR accent = Wh_GetStringSetting(L"accent");
-    g_settings.accent = ParseColor(accent, RGB(0x0a, 0x84, 0xff));
-    Wh_FreeStringSetting(accent);
-    PCWSTR theme = Wh_GetStringSetting(L"theme");
+    g_settings.accent = ParseColor(WindhawkUtils::StringSetting::make(L"accent"), RGB(0x0a, 0x84, 0xff));
+    const auto theme = WindhawkUtils::StringSetting::make(L"theme");
     g_settings.theme = 0;  // dark, also for anything unknown
-    if (theme) {
-        PCWSTR names[] = {L"dark", L"light", L"glassDark", L"glassClear", L"clearLight", L"clearDark"};
-        for (int i = 0; i < int(ARRAYSIZE(names)); ++i)
-            if (!_wcsicmp(theme, names[i])) g_settings.theme = i;
-        if (!_wcsicmp(theme, L"glass")) g_settings.theme = 2;  // the earlier single Glass
-    }
-    Wh_FreeStringSetting(theme);
+    PCWSTR names[] = {L"dark", L"light", L"glassDark", L"glassClear", L"clearLight", L"clearDark"};
+    for (int i = 0; i < int(ARRAYSIZE(names)); ++i)
+        if (!_wcsicmp(theme, names[i])) g_settings.theme = i;
     g_settings.allMonitors = Wh_GetIntSetting(L"allMonitors") != 0;
     g_settings.monitor = ClampInt(Wh_GetIntSetting(L"monitor"), 0, 32);
-    PCWSTR hotkey = Wh_GetStringSetting(L"revealHotkey");
-    wcsncpy_s(g_settings.revealHotkey, hotkey ? hotkey : L"", _TRUNCATE);
-    Wh_FreeStringSetting(hotkey);
+    wcsncpy_s(g_settings.revealHotkey, WindhawkUtils::StringSetting::make(L"revealHotkey").get(), _TRUNCATE);
     g_settings.showStart = Wh_GetIntSetting(L"showStart") != 0;
     g_settings.showRunning = Wh_GetIntSetting(L"showRunning") != 0;
     g_settings.pinnedApps.clear();
     for (int i = 0; i < 64; ++i) {
-        PCWSTR pin = Wh_GetStringSetting(L"pinnedApps[%d]", i);
-        if (pin && *pin) {
-            g_settings.pinnedApps.push_back(pin);
+        const auto pin = WindhawkUtils::StringSetting::make(L"pinnedApps[%d]", i);
+        if (*pin.get()) {
+            g_settings.pinnedApps.push_back(pin.get());
         }
-        Wh_FreeStringSetting(pin);
     }
 }
 
@@ -682,7 +669,6 @@ bool IsKnownBuild(DWORD build) {
 // the mod's Windhawk storage, one numbered slot per app, across a crash or mod upgrade.
 namespace banners {
 constexpr PCWSTR kSettings=L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings";
-constexpr PCWSTR kOldBackup=L"Software\\Lumen\\BannerBackup.v1";  // earlier versions only
 constexpr PCWSTR kCount=L"BannerBackupCount";
 struct Key {
     HKEY handle=nullptr;
@@ -746,35 +732,9 @@ bool PutBack(HKEY settings,PCWSTR app,const Original& old) {
     Wh_Log(L"Notifications: restore deferred (%ld)",err);
     return false;
 }
-// Earlier versions kept the backup under HKCU\Software\Lumen: put it back, then remove the key.
-void RestoreOldBackup(HKEY settings) {
-    Key backup;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER,kOldBackup,0,KEY_QUERY_VALUE|KEY_SET_VALUE,&backup.handle)!=ERROR_SUCCESS)
-        return;
-    DWORD count=0;
-    if (RegQueryInfoKeyW(backup.handle,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,&count,
-                         nullptr,nullptr,nullptr,nullptr)!=ERROR_SUCCESS) return;
-    bool all=true;
-    while (count) {
-        WCHAR name[256]{};
-        Original old{};
-        DWORD chars=ARRAYSIZE(name),type=0,size=sizeof(old);
-        if (RegEnumValueW(backup.handle,--count,name,&chars,nullptr,&type,reinterpret_cast<BYTE*>(&old),&size)!=ERROR_SUCCESS ||
-            type!=REG_BINARY || size!=sizeof(old) || old.present>1) continue;
-        if (PutBack(settings,name,old)) RegDeleteValueW(backup.handle,name);
-        else all=false;
-    }
-    if (all) {
-        RegCloseKey(backup.handle);
-        backup.handle=nullptr;
-        RegDeleteKeyW(HKEY_CURRENT_USER,kOldBackup);
-        RegDeleteKeyW(HKEY_CURRENT_USER,L"Software\\Lumen");  // only if nothing else is in it
-    }
-}
 void Restore() {
     Key settings;
     if (RegOpenKeyExW(HKEY_CURRENT_USER,kSettings,0,KEY_ENUMERATE_SUB_KEYS,&settings.handle)!=ERROR_SUCCESS) return;
-    RestoreOldBackup(settings.handle);
     auto saved=LoadSaved();
     if (saved.empty()) return;
     std::vector<Saved> left;
@@ -981,8 +941,8 @@ void SetTaskbarState(HWND tray, UINT state) {
 // Explorer leaves the taskbar's strip out of the work area only when the taskbar auto-hides.
 // While Lumen hides the bars, TrayUI::GetAutoHideFlags (Taskbar.dll) reports auto-hide on, and
 // the work area is recomputed by switching auto-hide over and straight back. The stored setting
-// ends exactly as it was. If the symbol cannot be found, the older way below is used: the
-// setting itself is switched on, saved in the mod's storage and put back on Restore.
+// ends exactly as it was. If the symbol cannot be found, the bars are still hidden but the work
+// area stays as it is.
 std::atomic<bool> g_reportAutoHide{false};
 std::atomic<bool> g_autoHideHooked{false};
 std::atomic<bool> g_taskbarDllSeen{false};
@@ -999,8 +959,8 @@ bool HookTaskbarDll(HMODULE module) {
          &GetAutoHideFlags_Original, GetAutoHideFlags_Hook},
     };
     if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
-        Wh_Log(L"Explorer: TrayUI::GetAutoHideFlags not found; the taskbar's auto-hide setting "
-               L"is switched on while the dock is up instead");
+        Wh_Log(L"Explorer: TrayUI::GetAutoHideFlags not found; the taskbar's strip stays "
+               L"reserved while the dock is up");
         return false;
     }
     g_autoHideHooked = true;
@@ -1057,20 +1017,19 @@ void Restore() {
         CloakBar(popup, FALSE);
     }
     bool wasHiding = g_hideBars.exchange(false);
-    int saved = Wh_GetIntValue(kSavedTaskbarState, -1);
-    if (!wasHiding && saved < 0) {
+    if (!wasHiding) {
         return;
     }
     Bars bars = FindBars();
     if (bars.all.empty()) {
-        // Explorer has no taskbar yet (or is closing): keep the saved state for the next try.
-        Wh_Log(L"Explorer: no taskbar to restore yet; keeping the saved state");
+        // Explorer has no taskbar yet (or is closing): a new one is created as usual.
+        Wh_Log(L"Explorer: no taskbar to restore");
+        g_reportAutoHide = false;
+        g_workAreaGiven = false;
         return;
     }
     g_reportAutoHide = false;
-    if (saved >= 0 && bars.primary) {
-        SetTaskbarState(bars.primary, static_cast<UINT>(saved));  // the older way (or an earlier version)
-    } else if (g_workAreaGiven && bars.primary) {
+    if (g_workAreaGiven && bars.primary) {
         RecomputeWorkArea(bars.primary, GetTaskbarState(bars.primary));
     }
     g_workAreaGiven = false;
@@ -1078,9 +1037,8 @@ void Restore() {
         CloakBar(bar, FALSE);
         ShowWindowAsync(bar, SW_SHOWNA);  // g_hideBars is off: the hook lets it through
     }
-    Wh_DeleteValue(kSavedTaskbarState);
     g_loggedHidden = false;
-    Wh_Log(L"Explorer: taskbar restored (%zu bar(s), state %d)", bars.all.size(), saved);
+    Wh_Log(L"Explorer: taskbar restored (%zu bar(s))", bars.all.size());
 }
 
 // Hides every taskbar of this Explorer. Idempotent and quiet when nothing changes, because
@@ -1100,32 +1058,11 @@ void ApplyHide() {
     if (bars.all.empty()) {
         return;  // TaskbarCreated brings us back here
     }
-    if (bars.primary && g_autoHideHooked) {
-        // A setting switched on the older way (an earlier version): put it back first.
-        int old = Wh_GetIntValue(kSavedTaskbarState, -1);
-        if (old >= 0) {
-            SetTaskbarState(bars.primary, static_cast<UINT>(old));
-            Wh_DeleteValue(kSavedTaskbarState);
-            g_workAreaGiven = false;
-        }
-        if (!g_workAreaGiven) {
-            UINT real = GetTaskbarState(bars.primary);  // read before the hook reports auto-hide
-            g_reportAutoHide = true;
-            RecomputeWorkArea(bars.primary, real);
-            g_workAreaGiven = true;
-        }
-    } else if (bars.primary) {
-        int saved = Wh_GetIntValue(kSavedTaskbarState, -1);
-        UINT now = GetTaskbarState(bars.primary);
-        if (saved < 0) {
-            saved = static_cast<int>(now);
-            Wh_SetIntValue(kSavedTaskbarState, saved);
-        }
-        // Auto-hide makes the taskbar give its strip back to the work area.
-        UINT want = ABS_AUTOHIDE | (static_cast<UINT>(saved) & ABS_ALWAYSONTOP);
-        if (now != want) {
-            SetTaskbarState(bars.primary, want);
-        }
+    if (bars.primary && g_autoHideHooked && !g_workAreaGiven) {
+        UINT real = GetTaskbarState(bars.primary);  // read before the hook reports auto-hide
+        g_reportAutoHide = true;
+        RecomputeWorkArea(bars.primary, real);
+        g_workAreaGiven = true;
     }
     int hidden = 0;
     for (HWND bar : bars.all) {
@@ -1476,9 +1413,6 @@ DWORD WINAPI PartThread(void*) {
     if (g_stopping) {  // Uninit came before the window existed: it posted nothing to us
         DestroyWindow(hwnd);
     }
-    ChangeWindowMessageFilterEx(hwnd, g_msgHello, MSGFLT_ALLOW, nullptr);
-    ChangeWindowMessageFilterEx(hwnd, g_msgBye, MSGFLT_ALLOW, nullptr);
-    ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     Wh_Log(L"Explorer: helper window ready");
 
     // Icons added before the mod was on are learnt when their app next updates them (or after
@@ -1659,7 +1593,6 @@ constexpr int kEdgePx = 2;             // physical px at the bottom that reveal 
 
 HANDLE g_stop = nullptr;
 HANDLE g_thread = nullptr;
-DWORD g_threadId = 0;
 std::atomic<HWND> g_wnd{nullptr};
 HWND g_edge = nullptr;
 UINT g_msgTaskbarCreated = 0;
@@ -1695,14 +1628,14 @@ struct Palette {
 };
 
 constexpr Theme kBlack = {
-    Rgba(9, 9, 10, 0.97f),         // --g-bar
-    Rgba(255, 255, 255, 0.08f),    // --g-bar-line
-    Rgba(255, 255, 255, 0.05f),    // --g-bar-highlight
-    Rgba(0x18, 0x18, 0x1a),        // --g-tile
-    Rgba(0x21, 0x21, 0x24),        // --g-tile-hover
-    Rgba(255, 255, 255, 0.05f),    // --g-tile-line
-    Rgba(255, 255, 255, 0.04f),    // --g-tile-highlight
-    Rgba(0, 0, 0, 0.5f),           // --g-bar-shadow colour
+    Rgba(9, 9, 10, 0.97f),         // bar
+    Rgba(255, 255, 255, 0.08f),    // bar line
+    Rgba(255, 255, 255, 0.05f),    // bar highlight
+    Rgba(0x18, 0x18, 0x1a),        // tile
+    Rgba(0x21, 0x21, 0x24),        // tile hover
+    Rgba(255, 255, 255, 0.05f),    // tile line
+    Rgba(255, 255, 255, 0.04f),    // tile highlight
+    Rgba(0, 0, 0, 0.5f),           // shadow colour
     1.0f, false, false,
 };
 constexpr Theme kWhite = {
@@ -1755,8 +1688,6 @@ constexpr Palette kGlassClearInk = {
     Rgba(40, 44, 52, 0.26f), Rgba(255, 255, 255, 0.26f), Rgba(255, 255, 255),
 };
 
-enum ThemeId { ThemeDark, ThemeLight, ThemeGlassDark, ThemeGlassClear, ThemeClearLight,
-               ThemeClearDark };
 Theme g_theme = kBlack;
 
 // ---- Geometry (physical px) ----
@@ -1945,7 +1876,7 @@ void SafeRelease(T*& p) {
     }
 }
 
-// Widths of the three tiles in DIPs for a tile height h (docs/widgets.md).
+// Widths of the three tiles in DIPs for a tile height h.
 std::vector<float> TileWidthsDip(float h) {
     float clock = std::round(1.5f * h);  // 75 px at h = 50
     float inset = std::round(0.12f * h);
@@ -2155,13 +2086,18 @@ Pin ResolvePin(const std::wstring& text) {
 // kept in the mod's storage, with the settings list it started from: once that one is edited
 // in Windhawk, the settings win again.
 constexpr WCHAR kPinsValue[] = L"Pins";
+// Neither can appear in a path or an app ID, and no line breaks: portable Windhawk keeps the
+// storage in an INI file, which cannot hold them. It also drops control characters at the end
+// of a value, so the value ends in a dot.
 constexpr WCHAR kPinsSplit = L'\x1e';
+constexpr WCHAR kPinEnd = L'\x1f';
+constexpr WCHAR kPinsEnd = L'.';
 constexpr size_t kMaxPins = 64;
 
-std::wstring JoinLines(const std::vector<std::wstring>& list) {
+std::wstring JoinPins(const std::vector<std::wstring>& list) {
     std::wstring out;
     for (const std::wstring& text : list) {
-        out += text + L'\n';
+        out += text + kPinEnd;
     }
     return out;
 }
@@ -2171,12 +2107,13 @@ std::vector<std::wstring> EffectivePins() {
     const size_t n = Wh_GetStringValue(kPinsValue, buffer.data(), buffer.size());
     const std::wstring saved(buffer.data(), std::min(n, buffer.size()));
     const size_t split = saved.find(kPinsSplit);
-    if (split == std::wstring::npos || saved.substr(0, split) != JoinLines(g_settings.pinnedApps)) {
+    if (split == std::wstring::npos || saved.back() != kPinsEnd ||
+        saved.substr(0, split) != JoinPins(g_settings.pinnedApps)) {
         return g_settings.pinnedApps;
     }
     std::vector<std::wstring> list;
     for (size_t at = split + 1; at < saved.size() && list.size() < kMaxPins;) {
-        const size_t end = saved.find(L'\n', at);
+        const size_t end = saved.find(kPinEnd, at);
         if (end == std::wstring::npos) {
             break;
         }
@@ -2189,7 +2126,7 @@ std::vector<std::wstring> EffectivePins() {
 }
 
 bool SavePins(const std::vector<std::wstring>& list) {
-    const std::wstring value = JoinLines(g_settings.pinnedApps) + kPinsSplit + JoinLines(list);
+    const std::wstring value = JoinPins(g_settings.pinnedApps) + kPinsSplit + JoinPins(list) + kPinsEnd;
     if (value.size() >= 32768 || !Wh_SetStringValue(kPinsValue, value.c_str())) {
         Wh_Log(L"Apps: could not save the pinned apps");
         return false;
@@ -2982,7 +2919,7 @@ std::vector<BYTE> PackageLogoBytes(const std::wstring& aumid) {
     if (bang == std::wstring::npos || bang == 0) {
         return bytes;
     }
-    std::thread([&] {
+    try { std::thread([&] {
         struct Apartment {
             bool on = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
             ~Apartment() { if (on) CoUninitialize(); }
@@ -3017,7 +2954,9 @@ std::vector<BYTE> PackageLogoBytes(const std::wstring& aumid) {
         } catch (...) {
             bytes.clear();
         }
-    }).join();
+    }).join(); } catch (const std::exception&) {
+        Wh_Log(L"Apps: no thread to read the logo of %s", aumid.c_str());
+    }
     return bytes;
 }
 
@@ -3348,7 +3287,7 @@ bool CursorOverDock();
 void RefreshApps();
 void ScheduleAppsRefresh();
 
-// ---- Colours of the widgets and panels (Black theme, docs/widgets.md) ----
+// ---- Colours of the widgets and panels ----
 
 // (kFg, kFaint, kTrack, kInput, kHoverFill, kCard, kCardLine, kOnAccent: see ApplyTheme)
 
@@ -4491,10 +4430,11 @@ void StartControls() {
     if (FAILED(hr)) Wh_Log(L"Controls: no device events (0x%08lX)",hr);
     BindOutput();
     VolumeFeedback(true);
-    HookVolumeKeys(true);
+    HookVolumeKeys(g_settings.hideWindowsPopup);
 }
 // Volume keys: Lumen changes the volume itself and eats the key, so Windows never hears it
-// and shows no OSD of its own next to Lumen's. Only while the controls run; if the dock
+// and shows no OSD of its own next to Lumen's. Only while the controls run and with
+// hideWindowsPopup on; if the dock
 // dies, the hook goes with it and the keys are Windows' again.
 constexpr UINT kWmVolumeKey = WM_APP + 16;
 // The hook lives on a thread of its own that only pumps messages: Windows waits for a
@@ -4547,8 +4487,13 @@ void HookVolumeKeys(bool on) {
     g_eatVolumeKeys = on && g_audioReady;
     if (!on) {
         if (g_keyThread) {
-            PostThreadMessageW(g_keyThreadId, WM_QUIT, 0, 0);
-            WaitForSingleObject(g_keyThread, INFINITE);  // it only pumps messages: quick
+            // It only pumps messages, so it ends at once. Asked again while it has no queue yet.
+            DWORD wait = WAIT_TIMEOUT;
+            for (int i = 0; i < 20 && wait == WAIT_TIMEOUT; ++i) {
+                PostThreadMessageW(g_keyThreadId, WM_QUIT, 0, 0);
+                wait = WaitForSingleObject(g_keyThread, 50);
+            }
+            if (wait != WAIT_OBJECT_0) Wh_Log(L"Controls: the volume key thread did not stop in time");
             CloseHandle(g_keyThread);
             g_keyThread = nullptr;
             g_keyThreadId = 0;
@@ -5530,16 +5475,16 @@ void StopMusic() {
         // A player that hangs a call must not keep the dock from closing.
         if (WaitForSingleObject(g_musicThread, 3000) != WAIT_OBJECT_0) {
             Wh_Log(L"Music: its thread did not stop in time");
+            return;  // it may still use the handles
         }
         CloseHandle(g_musicThread);
         g_musicThread = nullptr;
     }
-    // The handles stay open if the thread is still running: it may still use them.
-    if (g_musicWake && !g_musicThread) {
+    if (g_musicWake) {
         CloseHandle(g_musicWake);
         g_musicWake = nullptr;
     }
-    if (g_musicStop && !g_musicThread) {
+    if (g_musicStop) {
         CloseHandle(g_musicStop);
         g_musicStop = nullptr;
     }
@@ -6739,7 +6684,7 @@ void Clear(bool shutdown=false) {
     }
     if (shutdown && thread) {
         ready.notify_one();
-        WaitForSingleObject(thread,INFINITE);
+        if (WaitForSingleObject(thread,1000)!=WAIT_OBJECT_0) Wh_Log(L"Photos: the thread did not stop in time");
         CloseHandle(thread);
         thread=nullptr;
     }
@@ -6789,10 +6734,16 @@ String TrayPath(String path) {
     if (path.size()>=38 && path.front()==L'{' && path[37]==L'}') {
         GUID folder{};
         PWSTR base=nullptr;
-        if (SUCCEEDED(CLSIDFromString(path.substr(0,38).c_str(),&folder)) &&
-            SUCCEEDED(SHGetKnownFolderPath(folder,KF_FLAG_DONT_VERIFY,nullptr,&base))) {
-            path=String(base)+path.substr(38);
-            CoTaskMemFree(base);
+        if (SUCCEEDED(CLSIDFromString(path.substr(0,38).c_str(),&folder))) {
+            WCHAR native[MAX_PATH];
+            // A 32-bit process cannot ask for the 64-bit Program Files by its known folder.
+            if (folder==FOLDERID_ProgramFilesX64 &&
+                GetEnvironmentVariableW(L"ProgramW6432",native,ARRAYSIZE(native))) {
+                path=native+path.substr(38);
+            } else if (SUCCEEDED(SHGetKnownFolderPath(folder,KF_FLAG_DONT_VERIFY,nullptr,&base))) {
+                path=base+path.substr(38);
+                CoTaskMemFree(base);
+            }
         }
     }
     return Expand(path);
@@ -7395,13 +7346,12 @@ float PaintControls(bool draw,float left,float top,float width) {
         g_brush->SetColor(colour);
         g_rt->DrawText(&glyph,1,symbols.get(),D2D1::RectF(cx-14*s,cy-14*s,cx+14*s,cy+14*s),g_brush);
     };
-    auto button=[&](int id,PCWSTR name,float l,float t,float bw,bool active=false) {
+    auto button=[&](int id,PCWSTR name,float l,float t,float bw) {
         if (!draw) return;
         auto r=D2D1::RectF(l,t,l+bw,t+36*s);
         AddHit(r,id);
-        FillRounded(r,10*s,active?Alpha(accent,.24f):g_panelHover==id?Alpha(kFg,.13f):kInput);
+        FillRounded(r,10*s,g_panelHover==id?Alpha(kFg,.13f):kInput);
         label(name,l+12*s,t,bw-22*s,36*s,12,kFg);
-        if (active) FillRounded({l+bw/2-9*s,t+32*s,l+bw/2+9*s,t+34*s},s,accent);
     };
     if (g_banner && !g_model.rows.empty()) {
         const auto& row=g_model.rows.front();
@@ -8048,7 +7998,7 @@ void ShowFeedback(Feedback kind,int value,const String& device) {
     SetTimer(wnd,kFeedbackEnd,bt?3500:1500,nullptr);
 }
 // Compare paired devices on the worker, using the same merged classic/LE list as the panel.
-bool g_btBusy=false,g_btReady=false;
+bool g_btBusy=false,g_btReady=false,g_btAgain=false;
 unsigned g_btEpoch=0;
 std::vector<String> g_connected;
 std::deque<String> g_connections;
@@ -8059,7 +8009,9 @@ void NextConnection() {
     ShowFeedback(Feedback::Bluetooth,0,name);
 }
 void CheckConnections() {
-    if (g_btBusy || g_settings.hidden[kTileControls] || !g_settings.showBanners) return;
+    if (g_settings.hidden[kTileControls] || !g_settings.showBanners) return;
+    if (g_btBusy) {g_btAgain=true;return;}  // read once more when this one ends
+    g_btAgain=false;
     g_btBusy=Enqueue([epoch=g_btEpoch]{
         Model devices;
         bool ok=false;
@@ -8067,7 +8019,8 @@ void CheckConnections() {
         ReturnResult([epoch,ok,devices=std::move(devices)]() mutable {
             if (epoch!=g_btEpoch) return;
             g_btBusy=false;
-            if (!ok) return;
+            const bool again=std::exchange(g_btAgain,false);
+            if (!ok) {if (again) CheckConnections();return;}
             std::vector<String> names;
             for (auto& row:devices.rows) if (row.active) names.push_back(row.name);
             if (g_btReady && !g_fullscreen) for (auto& name:names) {
@@ -8084,6 +8037,7 @@ void CheckConnections() {
                 RedrawPanel();
             }
             NextConnection();
+            if (again) CheckConnections();
         });
     });
 }
@@ -8139,7 +8093,7 @@ bool StartBluetoothWatch() {
 }
 void WatchConnections(bool enable) {
     ++g_btEpoch;
-    g_btReady=g_btBusy=false;
+    g_btReady=g_btBusy=g_btAgain=false;
     g_connected.clear();
     g_connections.clear();
     StopBluetoothWatch();
@@ -8402,7 +8356,7 @@ void DragLight(int x) {
     ShowFeedback(Feedback::Light,g_model.brightness);
     RedrawPanel();
 }
-namespace lmenu { bool IsMenu(HWND); }
+namespace lmenu { bool IsMenu(HWND); bool Open(); }
 LRESULT CALLBACK PanelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg==WM_TIMER && wParam==kExpandTimer) { ExpansionTick(GetTickCount64()); return 0; }
     if (msg==WM_TIMER && wParam==kFadeTimer) { FadeTick(); return 0; }
@@ -9115,8 +9069,8 @@ void OnAnimationFrame() {
 void OnHideTimer() {
     HWND wnd = g_wnd.load();
     KillTimer(wnd, kTimerHide);
-    if (!g_settings.autoHide || g_fullscreen || g_panel != PanelKind::None || picker::slot>=0) {
-        return;  // a panel open: closing it sets the timer again
+    if (!g_settings.autoHide || g_fullscreen || g_panel != PanelKind::None || picker::slot>=0 || lmenu::Open()) {
+        return;  // a panel or menu open: closing it sets the timer again
     }
     ULONGLONG now = GetTickCount64();
     if (now < g_heldUntil) {
@@ -9451,17 +9405,15 @@ void UnhookWindowEvents() {
 void PressKeys(std::initializer_list<WORD> keys) {
     INPUT down[4] = {};
     INPUT up[4] = {};
-    UINT n = 0;
-    for (WORD key : keys) {
-        if (n == 4) {
-            break;
-        }
-        down[n].type = INPUT_KEYBOARD;
-        down[n].ki.wVk = key;
-        up[keys.size() - 1 - n].type = INPUT_KEYBOARD;
-        up[keys.size() - 1 - n].ki.wVk = key;
-        up[keys.size() - 1 - n].ki.dwFlags = KEYEVENTF_KEYUP;
-        ++n;
+    const UINT n = static_cast<UINT>(std::min(keys.size(), ARRAYSIZE(down)));
+    for (UINT i = 0; i < n; ++i) {
+        const WORD key = keys.begin()[i];
+        down[i].type = INPUT_KEYBOARD;
+        down[i].ki.wVk = key;
+        INPUT& release = up[n - 1 - i];
+        release.type = INPUT_KEYBOARD;
+        release.ki.wVk = key;
+        release.ki.dwFlags = KEYEVENTF_KEYUP;
     }
     SendInput(n, down, sizeof(INPUT));
     Sleep(30);
@@ -9559,23 +9511,14 @@ void FocusWindow(HWND hwnd) {
     GetWindowThreadProcessId(hwnd, &pid);
     if (pid) AllowSetForegroundWindow(pid);
     bool front = SetForegroundWindow(hwnd) != FALSE;
-    // Refused (the foreground lock: the dock never takes the focus itself). Join the input of
-    // the window in front for a moment, which lifts the lock; then Alt+Tab's own switch.
+    // Refused (the foreground lock): an empty input makes this the process with the last input,
+    // which Windows lets choose the front window.
     const WCHAR* how = L"";
     if (!front) {
-        const HWND fg = GetForegroundWindow();
-        const DWORD fgThread = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-        const DWORD me = GetCurrentThreadId();
-        const bool joined = fgThread && fgThread != me && AttachThreadInput(me, fgThread, TRUE);
-        BringWindowToTop(hwnd);
+        INPUT input{};
+        SendInput(1, &input, sizeof(input));
         front = SetForegroundWindow(hwnd) != FALSE;
-        if (joined) AttachThreadInput(me, fgThread, FALSE);
-        how = L"; came to the front with joined input";
-        if (!front) {
-            SwitchToThisWindow(hwnd, TRUE);
-            front = GetForegroundWindow() == hwnd;
-            how = L"; came to the front with SwitchToThisWindow";
-        }
+        how = L"; came to the front after an empty input";
     }
     if (iconic && !PostMessageW(hwnd, WM_SYSCOMMAND, SC_RESTORE, 0)) {
         ShowWindowAsync(hwnd, SW_RESTORE);
@@ -9612,6 +9555,7 @@ const DockApp* app=nullptr;
 int hover=-1,width=0,height=0,headerH=0;
 UINT result=0;
 bool done=true;
+bool Open() { return !done; }
 void Finish(UINT id) {
     if (done) return;
     result=id;
@@ -9834,6 +9778,7 @@ void ShowAppMenu(const DockApp& app,POINT at,DWORD trayPid) {
         size_t(app.pin)<g_pins.size() ? g_pins[app.pin].text : L"";
     auto items=AppMenu(app,tray);
     UINT command=lmenu::Track(&app,std::move(items),at,!tray);
+    if (g_settings.autoHide) SetTimer(g_wnd.load(),kTimerHide,kHideDelayMs,nullptr);
     if (tray && g_panelWnd && IsWindowVisible(g_panelWnd)) {
         // The menu had the focus instead of the panel: give it back, or close the panel if
         // the user went to another window.
@@ -10125,7 +10070,7 @@ void ApplySettings(bool keepPanel) {
     if (controlsHidden != g_settings.hidden[kTileControls]) {
         if (controlsHidden) StartControls();
         else StopControls();
-    }
+    } else if (!controlsHidden) HookVolumeKeys(g_settings.hideWindowsPopup);
     g_hoverPart = kPartNone;
     g_hoverTile = -1;
     if (g_keepAwake && (g_settings.hidden[kTileControls] ||
@@ -10385,6 +10330,14 @@ LRESULT CALLBACK DockWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             if (wParam == SPI_SETWORKAREA || wParam == 0) {
                 ScheduleRelayout();
             }
+            if (wParam == 0) {  // also the 12/24-hour clock
+                const bool before = g_hour24;
+                ReadTimeFormat();
+                if (g_hour24 != before) {
+                    Redraw();
+                    RedrawPanel();
+                }
+            }
             return 0;
         case WM_MOUSEWHEEL: {
             POINT p{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -10489,23 +10442,8 @@ void Shutdown() {
     picker::Shutdown();
     lmenu::Shutdown();
     if (g_keepAwake) SetThreadExecutionState(ES_CONTINUOUS);
-    SyncBanners(false);
-    SetAlertPolling(false);
-    StopAlerts();
-    WatchConnections(false);
-    photos::Clear(true);
-    StopWorker();
-    StopControls();
-    StopMusic();
     ClosePanel();
-    if (g_panelWnd) {
-        DestroyWindow(g_panelWnd);
-        g_panelWnd = nullptr;
-        DropGlass(g_panelGlass);
-    }
-    if (wnd) {
-        KillTimer(wnd, kTimerTick);
-    }
+    // First what other programs notice; the waits below can use up the time to close.
     SayGoodbyeToExplorer();
     if (g_hotkeyRegistered && wnd) {
         UnregisterHotKey(wnd, kHotkeyId);
@@ -10520,6 +10458,22 @@ void Shutdown() {
     for (auto& s:g_more) DestroyMirror(*s);
     g_more.clear();
     RemoveAppBar(g_primary);
+    SyncBanners(false);
+    SetAlertPolling(false);
+    StopAlerts();
+    WatchConnections(false);
+    photos::Clear(true);
+    StopWorker();
+    StopControls();
+    StopMusic();
+    if (g_panelWnd) {
+        DestroyWindow(g_panelWnd);
+        g_panelWnd = nullptr;
+        DropGlass(g_panelGlass);
+    }
+    if (wnd) {
+        KillTimer(wnd, kTimerTick);
+    }
     DropGlass(g_primary.glass);
     if (g_edge) {
         DestroyWindow(g_edge);
@@ -10713,7 +10667,7 @@ DWORD WINAPI DockThread(void*) {
 
 BOOL Init() {
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = g_stop ? CreateThread(nullptr, 0, DockThread, nullptr, 0, &g_threadId) : nullptr;
+    g_thread = g_stop ? CreateThread(nullptr, 0, DockThread, nullptr, 0, nullptr) : nullptr;
     if (!g_thread) {
         Wh_Log(L"Dock: CreateThread failed (%lu)", GetLastError());
         ExitProcess(1);
