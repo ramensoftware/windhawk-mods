@@ -57,10 +57,10 @@ and batch files start in the Quick Launch directory.
 ## Order
 
 At first, the items are in alphabetical order. Drag an icon along the bar to
-move it. A new item comes last, after the ones added before it. Several added
-at once, such as by pasting or dragging two or more shortcuts into the
-directory, come in alphabetical order. An item renamed from the bar keeps its
-place; renamed elsewhere, it comes last.
+move it; released off the bar, it stays. A new item comes last, after the ones
+added before it. Several added at once, such as by pasting or dragging two or
+more shortcuts into the directory, come in alphabetical order. An item renamed
+from the bar keeps its place; renamed elsewhere, it comes last.
 
 ## Rename
 
@@ -164,8 +164,9 @@ taskbar. Here, they are for looks only.
 
 - Windows 11 only. Windows 10 can still show this directory as a toolbar.
 - Only the primary taskbar is supported.
-- The Rename dialog and Edit bar are in English, or in French on a French
-  Windows (Modifier la barre de lancement rapide).
+- The Rename dialog, Edit bar and the (Empty) of a folder's submenu are in
+  English, or in French on a French Windows (Modifier la barre de lancement
+  rapide, (Vide)).
 - Large icons need buttons 40 pixels high, which a lowered taskbar may not
   give.
 - The bar is shown only whole, between Start and the notification area. When
@@ -175,6 +176,9 @@ taskbar. Here, they are for looks only.
 - Renamed or moved in File Explorer, the Quick Launch directory stays the one
   Windows uses, and the bar follows it. Without it, such as once deleted, the
   bar is hidden until it is back.
+- Next to Start, the bar moves Start with a transform to make room for itself.
+  A mod that moves Start the same way, such as Windows 11 Taskbar Styler,
+  replaces it: the bar may then cover the taskbar buttons.
 */
 // ==/WindhawkModReadme==
 
