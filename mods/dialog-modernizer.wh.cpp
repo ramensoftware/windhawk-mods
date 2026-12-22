@@ -17173,6 +17173,7 @@ DialogThread* ThreadForRequest(BrokerRequest const& request, DialogThread* sheet
         chosen = StartDialogThread();
     }
     if (!chosen) {
+        Wh_Log(L"No free dialog thread (%zu running); sharing one", running);
         return least;
     }
     chosen->key = key;
@@ -27104,6 +27105,24 @@ bool ReadNativeMenu(HMENU menu, HWND owner, bool notify, uint32_t depth, std::ve
     }
     return true;
 }
+// Checked before the owner is told of a menu: the native one tells it again.
+bool HasOwnerDrawnItems(HMENU menu, uint32_t depth) {
+    for (int i = 0, count = GetMenuItemCount(menu); i < count; ++i) {
+        MENUITEMINFOW info{sizeof(info)};
+        info.fMask = MIIM_FTYPE | MIIM_SUBMENU;
+        if (!GetMenuItemInfoW(menu, i, TRUE, &info)) {
+            continue;
+        }
+        if (info.fType & MFT_OWNERDRAW) {
+            return true;
+        }
+        if (info.hSubMenu && depth < kMaxMenuDepth && HasOwnerDrawnItems(info.hSubMenu, depth + 1)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Has the dialog show the menu, and waits for the choice as the menu's own
 // loop would. False to show the native one.
 bool ShowMenuInDialog(FolderNative& state, HMENU menu, UINT flags, HWND owner, UINT& chosen) {
@@ -27111,6 +27130,10 @@ bool ShowMenuInDialog(FolderNative& state, HMENU menu, UINT flags, HWND owner, U
         return false;
     }
     state.menuShown = true;
+    if (HasOwnerDrawnItems(menu, 0)) {
+        Wh_Log(L"Properties: keeping a native menu (its owner draws it)");
+        return false;
+    }
     bool notify = !(flags & TPM_NONOTIFY);
     if (notify) {
         SendMessageW(owner, WM_ENTERMENULOOP, TRUE, 0);
@@ -28387,7 +28410,9 @@ BOOL WINAPI MoveWindow_Hook(HWND hwnd, int x, int y, int width, int height, BOOL
 }
 
 // A native-backed page's popup menu is the dialog's to show.
-bool ShowOwnMenu(HMENU menu, UINT flags, HWND owner, BOOL& result) {
+// In a frame of its own, as AnswerMessageBoxTimeoutW: every native menu of the
+// process comes through these hooks, and the mod can unload while one is open.
+__attribute__((noinline)) bool ShowOwnMenu(HMENU menu, UINT flags, HWND owner, BOOL& result) {
     if (!t_folderAction) {
         return false;
     }
@@ -28410,16 +28435,20 @@ using TrackPopupMenu_t = decltype(&TrackPopupMenu);
 TrackPopupMenu_t TrackPopupMenu_Original;
 BOOL WINAPI TrackPopupMenu_Hook(HMENU menu, UINT flags, int x, int y, int reserved, HWND owner, const RECT* rect) {
     BOOL result = FALSE;
-    return ShowOwnMenu(menu, flags, owner, result) ? result
-                                                   : TrackPopupMenu_Original(menu, flags, x, y, reserved, owner, rect);
+    if (ShowOwnMenu(menu, flags, owner, result)) {
+        return result;
+    }
+    [[clang::musttail]] return TrackPopupMenu_Original(menu, flags, x, y, reserved, owner, rect);
 }
 
 using TrackPopupMenuEx_t = decltype(&TrackPopupMenuEx);
 TrackPopupMenuEx_t TrackPopupMenuEx_Original;
 BOOL WINAPI TrackPopupMenuEx_Hook(HMENU menu, UINT flags, int x, int y, HWND owner, TPMPARAMS* params) {
     BOOL result = FALSE;
-    return ShowOwnMenu(menu, flags, owner, result) ? result
-                                                   : TrackPopupMenuEx_Original(menu, flags, x, y, owner, params);
+    if (ShowOwnMenu(menu, flags, owner, result)) {
+        return result;
+    }
+    [[clang::musttail]] return TrackPopupMenuEx_Original(menu, flags, x, y, owner, params);
 }
 
 template <typename T>
