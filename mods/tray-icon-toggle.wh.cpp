@@ -1,8 +1,22 @@
 // ==WindhawkMod==
 // @id              tray-icon-toggle
 // @name            Tray Icon Toggle
-// @description     Right-click the empty area of the "Show hidden icons" flyout to choose which tray icons it shows
-// @version         1.0
+// @description     Right-click the hidden icons arrow (^) to choose which tray icons its menu shows
+// @description:es   Haz clic derecho en la flecha de iconos ocultos (^) para elegir qué iconos de la bandeja muestra su menú
+// @description:pt-BR Clique com o botão direito na seta dos ícones ocultos (^) para escolher quais ícones da bandeja aparecem no menu
+// @description:fr   Faites un clic droit sur la flèche des icônes cachées (^) pour choisir les icônes de la zone de notification affichées dans son menu
+// @description:de   Rechtsklick auf den Pfeil für ausgeblendete Symbole (^), um auszuwählen, welche Infobereichssymbole das Menü zeigt
+// @description:it   Fai clic destro sulla freccia delle icone nascoste (^) per scegliere quali icone dell’area di notifica mostrare nel menu
+// @description:nl   Klik met de rechtermuisknop op het pijltje voor verborgen pictogrammen (^) om te kiezen welke systeemvakpictogrammen het menu toont
+// @description:pl   Kliknij prawym przyciskiem strzałkę ukrytych ikon (^), aby wybrać, które ikony zasobnika pokazuje jej menu
+// @description:ru   Щёлкните правой кнопкой по стрелке скрытых значков (^), чтобы выбрать, какие значки области уведомлений показывать в меню
+// @description:uk   Клацніть правою кнопкою стрілку прихованих значків (^), щоб вибрати, які значки області сповіщень показувати в меню
+// @description:tr   Gizli simgeler okuna (^) sağ tıklayarak menüde hangi bildirim alanı simgelerinin görüneceğini seçin
+// @description:zh-CN 右键单击隐藏图标箭头 (^)，选择菜单中显示哪些托盘图标
+// @description:zh-TW 以滑鼠右鍵按一下隱藏圖示箭頭 (^)，選擇選單中要顯示哪些系統匣圖示
+// @description:ja   隠れているアイコンの矢印 (^) を右クリックして、メニューに表示するトレイ アイコンを選べます
+// @description:ko   숨겨진 아이콘 화살표(^)를 마우스 오른쪽 버튼으로 클릭해 메뉴에 표시할 트레이 아이콘을 선택하세요
+// @version         1.1
 // @author          Leandro Ribeiro
 // @homepage        https://leandroribeiro.dev/
 // @github          https://github.com/leandroribeir0
@@ -22,14 +36,14 @@ My hidden icons menu (the `^` next to the clock) kept filling up with icons I
 never click. Windows lets you move them between the taskbar and that menu, but
 not get rid of them, and the Windhawk mod I'd been using for this wanted each
 app's executable name typed into its settings. So I made this: right-click the
-menu, flip a switch, and the icon is gone.
+arrow, flip a switch, and the icon is gone.
 
-![Demo](https://raw.githubusercontent.com/LeandroRibeir0/tray-icon-toggle/main/docs/demo.gif)
+![Demo](https://raw.githubusercontent.com/LeandroRibeir0/tray-icon-toggle/main/docs/demo-1.1.gif)
 
 ## How it works
 
-Open the hidden icons menu and right-click any empty spot in it. A list of your
-apps opens above the menu. Turn an app off and its icon leaves the menu right
+Right-click the `^` and the hidden icons menu opens along with a list of your
+apps. If the menu is already open, you can also right-click any empty spot in it. Turn an app off and its icon leaves the menu right
 away; turn it back on and it returns. Click anywhere else to close the list.
 
 The apps you see in the menu at that moment come first, under "Running". Hidden
@@ -41,6 +55,9 @@ starts.
 Each app shows up with its real name and icon instead of the tooltip text,
 since tooltips change all the time ("Connected", "Syncing", and so on). If a
 name is too long to fit, hover it to read the whole thing.
+
+The "Safely Remove Hardware" and Bluetooth icons are in the list too, on Windows
+11 24H2 and newer.
 
 ## A few details
 
@@ -273,6 +290,9 @@ std::wstring UndotName(std::wstring name) {
 
 struct TrayApp {
     std::wstring key;                  // lowercase file name, "discord.exe"
+    std::wstring id;                   // tells apart programs with that name
+    std::vector<std::wstring> paths;   // lowercase, as the history keeps them
+    bool hosted = false;               // an icon of Windows itself
     std::wstring name;
     std::vector<std::wstring> names;     // exact names the app goes by
     std::vector<std::wstring> products;  // its product name, often shared
@@ -408,21 +428,37 @@ std::wstring Utf8ToWide(std::string const& text) {
     return wide;
 }
 
+// Where the package folder ("SpotifyAB.SpotifyMusic_1.2.3.0_x64__zpdnekdrzrea0")
+// starts and ends in a Store app's path. An empty range for other apps.
+std::pair<size_t, size_t> PackageFolder(std::wstring const& exePath) {
+    constexpr std::wstring_view kAppsFolder = L"\\windowsapps\\";
+    for (size_t i = 0; i + kAppsFolder.size() < exePath.size(); i++) {
+        if (_wcsnicmp(exePath.c_str() + i, kAppsFolder.data(),
+                      kAppsFolder.size()) == 0) {
+            size_t start = i + kAppsFolder.size();
+            size_t slash = exePath.find(L'\\', start);
+            return {start, slash == std::wstring::npos ? start : slash};
+        }
+    }
+    return {};
+}
+
+// The package name in a Store app's path, the same in every version, or empty.
+std::wstring PackageName(std::wstring const& exePath) {
+    auto [start, end] = PackageFolder(exePath);
+    std::wstring folder = exePath.substr(start, end - start);
+    return folder.substr(0, folder.find(L'_'));
+}
+
 // The display name of a Store app ("Vincular ao Celular" for
 // PhoneExperienceHost.exe), as the Start menu shows it.
 std::wstring PackagedAppName(std::wstring const& exePath) {
-    constexpr std::wstring_view kAppsFolder = L"\\WindowsApps\\";
-    size_t apps = exePath.find(kAppsFolder);
-    if (apps == std::wstring::npos) {
-        return L"";
-    }
-    size_t start = apps + kAppsFolder.size();
-    size_t slash = exePath.find(L'\\', start);
-    if (slash == std::wstring::npos) {
+    auto [start, slash] = PackageFolder(exePath);
+    if (start == slash) {
         return L"";
     }
     std::wstring fullName = exePath.substr(start, slash - start);
-    std::wstring packageName = fullName.substr(0, fullName.find(L'_'));
+    std::wstring packageName = PackageName(exePath);
     std::string xml =
         ReadTextFile(exePath.substr(0, slash + 1) + L"AppxManifest.xml");
     if (xml.empty()) {
@@ -495,6 +531,11 @@ std::wstring FileName(std::wstring const& path) {
     return path.substr(path.find_last_of(L"\\/") + 1);
 }
 
+// The file name in an app's key.
+std::wstring KeyFile(std::wstring const& key) {
+    return key.substr(0, key.find(L'|'));
+}
+
 // Everything the history knows about one executable, merged across its
 // entries (old versions, moved installs).
 struct HistoryEntry {
@@ -508,7 +549,51 @@ std::wstring Lowercase(std::wstring text) {
     return text;
 }
 
+// Windows' own icons live in processes shared by unrelated icons, so each icon
+// is an app of its own, told apart by its GUID or number (its slot).
+bool IsSharedHost(std::wstring const& file) {
+    return file == L"rundll32.exe" || file == L"explorer.exe";
+}
+
+constexpr WCHAR kEjectKey[] = L"explorer.exe|eject";
+constexpr WCHAR kBluetoothKey[] =
+    L"explorer.exe|{6da68f06-00f1-4e6e-8158-7f1ffd4f9db9}";
+
+// Empty for an icon that can't be told apart from others.
+std::wstring HostedKey(std::wstring const& file, std::wstring const& slot) {
+    // "Safely Remove Hardware": the GUID is recent, the number is older.
+    if (slot == L"{7820ae78-23e3-4229-82c1-e41cb67d5b9c}" || slot == L"#1124") {
+        return kEjectKey;
+    }
+    // Numbers are the app's choice: unrelated DLLs run by rundll32 repeat them.
+    if (file == L"rundll32.exe" && slot[0] == L'#') {
+        return L"";
+    }
+    return file + L"|" + slot;
+}
+
+// Windows saves no tooltip for the best known ones.
+std::wstring HostedName(std::wstring const& key, std::wstring const& tooltipName) {
+    if (key == kBluetoothKey) {
+        return L"Bluetooth";
+    }
+    if (key == kEjectKey) {
+        WCHAR name[128];
+        bool loaded = SUCCEEDED(SHLoadIndirectString(
+            L"@%SystemRoot%\\System32\\stobject.dll,-211", name, ARRAYSIZE(name),
+            nullptr));
+        return loaded && name[0] ? name : L"Safely Remove Hardware";
+    }
+    return tooltipName;
+}
+
+std::wstring IconSlot(std::wstring const& guid, DWORD uid) {
+    return guid.empty() ? L"#" + std::to_wstring(uid) : Lowercase(guid);
+}
+
 struct HistoryItem {
+    std::wstring rawPath;  // as Windows writes it, known folder ID included
+    std::wstring slot;
     std::wstring path;
     bool exists = false;
     std::wstring tooltip;
@@ -530,12 +615,16 @@ std::vector<HistoryItem> ReadHistoryItems(bool withIcons) {
             break;
         }
         HistoryItem item;
-        item.path = ResolveKnownFolderPath(RegString(root, sub, L"ExecutablePath"));
+        item.rawPath = RegString(root, sub, L"ExecutablePath");
+        item.path = ResolveKnownFolderPath(item.rawPath);
         if (FileName(item.path).empty()) {
             continue;
         }
         item.exists = GetFileAttributes(item.path.c_str()) != INVALID_FILE_ATTRIBUTES;
         item.tooltip = RegString(root, sub, L"InitialTooltip");
+        DWORD uid = 0, uidSize = sizeof(uid);
+        RegGetValue(root, sub, L"UID", RRF_RT_REG_DWORD, nullptr, &uid, &uidSize);
+        item.slot = IconSlot(RegString(root, sub, L"IconGuid"), uid);
         if (withIcons) {
             item.png = RegBinary(root, sub, L"IconSnapshot");
         }
@@ -545,57 +634,87 @@ std::vector<HistoryItem> ReadHistoryItems(bool withIcons) {
     return items;
 }
 
-// Lowercase product names: by executable path, and per file name.
-struct HistoryProducts {
+// What tells apart programs that share a file name: the package name of a
+// Store app, else the product name. By executable path, and per file name.
+struct HistoryPrograms {
     std::map<std::wstring, std::wstring> byPath;
     std::map<std::wstring, std::vector<std::wstring>> byFile;
 };
 
-HistoryProducts ReadProducts(std::vector<HistoryItem> const& items) {
-    HistoryProducts result;
-    auto& productOf = result.byPath;
-    auto& productsOf = result.byFile;
+HistoryPrograms ReadPrograms(std::vector<HistoryItem> const& items) {
+    HistoryPrograms result;
     for (auto& item : items) {
         std::wstring lowerPath = Lowercase(item.path);
-        if (!item.exists || productOf.count(lowerPath)) {
+        std::wstring file = FileName(lowerPath);
+        if (!item.exists || IsSharedHost(file) || result.byPath.count(lowerPath)) {
             continue;
         }
-        auto info = ReadVersionInfo(item.path);
-        std::wstring product = Lowercase(VersionString(info, L"ProductName"));
-        productOf[lowerPath] = product;
-        auto& products = productsOf[Lowercase(FileName(item.path))];
-        if (std::find(products.begin(), products.end(), product) == products.end()) {
-            products.push_back(product);
+        std::wstring id = PackageName(lowerPath);
+        if (id.empty()) {
+            auto info = ReadVersionInfo(item.path);
+            id = Lowercase(VersionString(info, L"ProductName"));
+        }
+        result.byPath[lowerPath] = id;
+        auto& ids = result.byFile[file];
+        if (std::find(ids.begin(), ids.end(), id) == ids.end()) {
+            ids.push_back(id);
         }
     }
     return result;
 }
 
+// The installed program an entry belongs to, or nothing when it's gone or
+// there's no telling which one it was.
+std::optional<std::wstring> ProgramOf(HistoryItem const& item,
+                                      HistoryPrograms const& programs) {
+    std::wstring lowerPath = Lowercase(item.path);
+    if (item.exists) {
+        return programs.byPath.at(lowerPath);
+    }
+    auto it = programs.byFile.find(FileName(lowerPath));
+    if (it == programs.byFile.end()) {
+        return std::nullopt;
+    }
+    auto& ids = it->second;
+    std::wstring package = PackageName(lowerPath);
+    if (!package.empty()) {
+        // An old version of an installed Store app.
+        bool installed = std::find(ids.begin(), ids.end(), package) != ids.end();
+        return installed ? std::optional(package) : std::nullopt;
+    }
+    return ids.size() == 1 ? std::optional(ids[0]) : std::nullopt;
+}
+
 // The key is the file name, so old versions and moved installs stay one app.
-// Programs sharing a file name add their product name ("update.exe|acme
-// updater"), which changes with updates and the display language.
+// Programs sharing a file name add what tells them apart ("update.exe|acme
+// updater"), only then because product names change with updates and the
+// display language.
 std::map<std::wstring, HistoryEntry> ReadTrayHistory(bool withIcons) {
     auto items = ReadHistoryItems(withIcons);
-    auto known = ReadProducts(items);
-    auto& productOf = known.byPath;
-    auto& productsOf = known.byFile;
+    auto programs = ReadPrograms(items);
 
     std::map<std::wstring, HistoryEntry> byKey;
     for (auto& item : items) {
         std::wstring file = Lowercase(FileName(item.path));
-        auto const& products = productsOf[file];
-        std::wstring product;
-        if (item.exists) {
-            product = productOf[Lowercase(item.path)];
-        } else if (products.size() == 1) {
-            product = products[0];  // an old entry of the installed program
+        bool hosted = IsSharedHost(file);
+        std::wstring key, id;
+        if (hosted) {
+            key = HostedKey(file, item.slot);
+            if (key.empty()) {
+                continue;
+            }
+        } else if (auto program = ProgramOf(item, programs)) {
+            id = *program;
+            key = programs.byFile[file].size() > 1 ? file + L"|" + id : file;
         } else {
-            continue;  // uninstalled, or can't tell which program it was
+            continue;
         }
-        std::wstring key = products.size() > 1 ? file + L"|" + product : file;
 
         auto& e = byKey[key];
         e.app.key = key;
+        e.app.id = id;
+        e.app.hosted = hosted;
+        e.app.paths.push_back(Lowercase(item.rawPath));
         if (item.exists && e.path.empty()) {
             e.path = item.path;
         }
@@ -706,13 +825,25 @@ void TellApartSameNames(std::vector<TrayApp>& apps,
     }
 }
 
+// Whether an icon's executable was read. Known once the flyout has opened, and
+// the list only opens from it.
+std::atomic<bool> g_iconPathsWork;
+
 std::vector<TrayApp> ScanTrayApps(bool withIcons) {
     std::vector<TrayApp> apps;
     std::vector<std::wstring> stems;
     for (auto& [key, e] : ReadTrayHistory(withIcons)) {
-        // Skip uninstalled apps, and hosts shared by unrelated icons.
-        std::wstring file = key.substr(0, key.find(L'|'));
-        if (e.path.empty() || file == L"rundll32.exe" || file == L"explorer.exe") {
+        if (e.path.empty()) {
+            continue;  // uninstalled
+        }
+        if (e.app.hosted) {
+            // Without its path and slot, such an icon can't be recognized.
+            e.app.name = HostedName(key, e.tooltipName);
+            if (g_iconPathsWork && !e.app.name.empty()) {
+                e.app.tokens.clear();
+                stems.push_back(KeyFile(key));
+                apps.push_back(std::move(e.app));
+            }
             continue;
         }
         std::wstring stem = FileName(e.path);
@@ -779,25 +910,38 @@ class SharedLock {
 };
 
 struct IconIdentity {
+    // The executable, lowercase, written as the history writes it, and the
+    // icon's slot. Empty when this Windows version doesn't let them be read.
+    std::wstring path;
+    std::wstring slot;
     std::wstring appName;  // the name Windows keeps for the icon's app
     std::wstring labels;   // accessible names and tooltips: "|Discord|tip:..."
 
-    bool empty() const { return appName.empty() && labels.empty(); }
+    bool empty() const { return path.empty() && appName.empty() && labels.empty(); }
+};
+
+// An app hidden by the user. The program id says which one it is if another
+// program with its file name shows up; empty in lists saved by version 1.0.
+struct HiddenApp {
+    std::wstring key;
+    std::wstring id;
 };
 
 struct AppMatch {
     std::vector<std::wstring> names;
     std::vector<std::wstring> products;
     std::vector<std::wstring> tokens;
+    std::wstring id;
 };
 
 SRWLOCK g_lock = SRWLOCK_INIT;
-std::vector<std::wstring> g_hidden;
+std::vector<HiddenApp> g_hidden;
 std::map<std::wstring, AppMatch> g_apps;
+std::map<std::wstring, std::wstring> g_keyByPath;
 // The icons in the flyout at the last check, hidden ones included.
 std::vector<IconIdentity> g_currentIcons;
 
-void SaveHidden(std::vector<std::wstring> const& hidden);
+void SaveHidden(std::vector<HiddenApp> const& hidden);
 
 // Held from taking a snapshot of g_hidden until it's written, so two saves
 // (the startup scan and a switch flipped at the same time) can't interleave
@@ -806,10 +950,11 @@ SRWLOCK g_saveLock = SRWLOCK_INIT;
 
 // Caller holds g_lock.
 bool DedupeHiddenLocked() {
-    std::vector<std::wstring> unique;
-    for (auto& key : g_hidden) {
-        if (std::find(unique.begin(), unique.end(), key) == unique.end()) {
-            unique.push_back(key);
+    std::vector<HiddenApp> unique;
+    for (auto& hidden : g_hidden) {
+        auto sameKey = [&](HiddenApp const& other) { return other.key == hidden.key; };
+        if (std::none_of(unique.begin(), unique.end(), sameKey)) {
+            unique.push_back(hidden);
         }
     }
     bool changed = unique.size() != g_hidden.size();
@@ -817,54 +962,64 @@ bool DedupeHiddenLocked() {
     return changed;
 }
 
-std::wstring KeyFile(std::wstring const& key) {
-    return key.substr(0, key.find(L'|'));
-}
-
 // A hidden key that no app has anymore (another program with its file name
-// came or went, or it's from an earlier build) moves to the one app with
-// that file name, if there's exactly one. Returns whether any key moved or a
-// repeat was dropped. Caller holds g_lock.
+// came or went, or it's from an earlier version) moves to the program it stands
+// for, and every app's program id is brought up to date. Returns whether
+// anything changed. Caller holds g_lock.
 bool RetargetHiddenLocked(std::vector<TrayApp> const& apps) {
     bool changed = false;
+    std::vector<HiddenApp> next;
     for (auto& hidden : g_hidden) {
-        auto sameKey = [&](TrayApp const& app) { return app.key == hidden; };
-        if (std::any_of(apps.begin(), apps.end(), sameKey)) {
+        auto same = std::find_if(apps.begin(), apps.end(), [&](TrayApp const& app) {
+            return app.key == hidden.key;
+        });
+        if (same != apps.end()) {
+            changed = changed || hidden.id != same->id;
+            next.push_back({hidden.key, same->id});
             continue;
         }
-        // A key that names a product moves only to that same program, so a
-        // hidden app's file-name twin doesn't inherit it.
-        size_t bar = hidden.find(L'|');
-        std::wstring product =
-            bar == std::wstring::npos ? L"" : hidden.substr(bar + 1);
-        std::wstring match;
-        int matches = 0;
+        size_t bar = hidden.key.find(L'|');
+        std::wstring program =
+            bar == std::wstring::npos ? hidden.id : hidden.key.substr(bar + 1);
+        bool moved = false;
         for (auto& app : apps) {
-            if (KeyFile(app.key) != KeyFile(hidden)) {
+            if (app.hosted || KeyFile(app.key) != KeyFile(hidden.key)) {
                 continue;
             }
-            if (bar != std::wstring::npos &&
-                (app.products.empty() || Lowercase(app.products[0]) != product)) {
-                continue;
+            // Version 1.0 had one row for all the programs with a file name, so
+            // without an id they all stay hidden. It also used the product name
+            // for Store apps.
+            if (program.empty() || app.id == program ||
+                (!app.products.empty() && Lowercase(app.products[0]) == program)) {
+                next.push_back({app.key, app.id});
+                moved = true;
             }
-            match = app.key;
-            matches++;
         }
-        if (matches == 1) {
-            hidden = match;
+        if (moved) {
             changed = true;
+        } else {
+            next.push_back(hidden);
         }
     }
+    g_hidden = std::move(next);
     return DedupeHiddenLocked() || changed;
 }
 
 void UpdateApps(std::vector<TrayApp> const& apps) {
     ExclusiveLock saving(g_saveLock);
-    std::vector<std::wstring> toSave;
+    std::vector<HiddenApp> toSave;
     {
         ExclusiveLock lock(g_lock);
+        // From scratch: a key an app no longer has would still match icons.
+        g_apps.clear();
+        g_keyByPath.clear();
         for (auto& app : apps) {
-            g_apps[app.key] = {app.names, app.products, app.tokens};
+            g_apps[app.key] = {app.names, app.products, app.tokens, app.id};
+            for (auto& path : app.paths) {
+                if (!app.hosted) {
+                    g_keyByPath[path] = app.key;
+                }
+            }
         }
         if (RetargetHiddenLocked(apps)) {
             toSave = g_hidden;
@@ -915,10 +1070,10 @@ std::wstring UniqueAppNamedLocked(std::wstring const& appName,
     return found;
 }
 
-// The app an icon belongs to: the one Windows names for it (by description,
-// file or Store name, then by product name), else a guess from the icon's
-// tooltip. Caller holds g_lock.
-std::wstring AppForIconLocked(IconIdentity const& icon) {
+// The app an icon belongs to going by the name Windows has for it (by
+// description, file or Store name, then by product name), else by a guess from
+// the icon's tooltip. Caller holds g_lock.
+std::wstring AppForNamesLocked(IconIdentity const& icon) {
     if (!icon.appName.empty()) {
         for (auto list : {&AppMatch::names, &AppMatch::products}) {
             if (auto key = UniqueAppNamedLocked(icon.appName, list); !key.empty()) {
@@ -929,8 +1084,45 @@ std::wstring AppForIconLocked(IconIdentity const& icon) {
     return AppForLabelsLocked(icon.labels);
 }
 
+// The app an icon belongs to by its executable, or empty when several share
+// the file name and there's no telling which. Caller holds g_lock.
+std::wstring AppForPathLocked(IconIdentity const& icon) {
+    std::wstring file = FileName(icon.path);
+    if (IsSharedHost(file)) {
+        std::wstring key = HostedKey(file, icon.slot);
+        return key.empty() ? file : key;  // a key no app has
+    }
+    if (auto it = g_keyByPath.find(icon.path); it != g_keyByPath.end()) {
+        return it->second;
+    }
+    // Not in the history when it was last read: an update that changed the
+    // folder, or the first scan isn't done.
+    std::vector<std::wstring> sameFile;
+    for (auto& [key, match] : g_apps) {
+        if (KeyFile(key) == file) {
+            sameFile.push_back(key);
+        }
+    }
+    if (sameFile.size() <= 1) {
+        return sameFile.empty() ? file : sameFile[0];
+    }
+    std::wstring packaged = file + L"|" + PackageName(icon.path);
+    return g_apps.count(packaged) ? packaged : L"";
+}
+
+// Caller holds g_lock.
+std::wstring AppForIconLocked(IconIdentity const& icon) {
+    if (!icon.path.empty()) {
+        if (auto key = AppForPathLocked(icon); !key.empty()) {
+            return key;
+        }
+    }
+    return AppForNamesLocked(icon);
+}
+
 bool IsHiddenLocked(std::wstring const& key) {
-    return std::find(g_hidden.begin(), g_hidden.end(), key) != g_hidden.end();
+    return std::any_of(g_hidden.begin(), g_hidden.end(),
+                       [&](HiddenApp const& hidden) { return hidden.key == key; });
 }
 
 bool IsHidden(std::wstring const& key) {
@@ -944,51 +1136,96 @@ bool ShouldHideIcon(IconIdentity const& icon) {
     return !key.empty() && IsHiddenLocked(key);
 }
 
-// The hidden list is stored one app per value ("Hidden0", "Hidden1"...) with
-// a count, so keys never collide with a separator. Called without g_lock:
-// storage writes shouldn't hold up the flyout.
+// The hidden list is stored one app per value ("Hidden0", "Hidden1"..., with
+// the program ids in "HiddenId0"...) and a count, so keys never collide with a
+// separator. Called without g_lock: storage writes shouldn't hold up the flyout.
 std::wstring HiddenValueName(int index) {
     return L"Hidden" + std::to_wstring(index);
 }
 
-void SaveHidden(std::vector<std::wstring> const& hidden) {
+std::wstring HiddenIdValueName(int index) {
+    return L"HiddenId" + std::to_wstring(index);
+}
+
+void SaveHidden(std::vector<HiddenApp> const& hidden) {
     int oldCount = Wh_GetIntValue(L"HiddenCount", 0);
     int count = (int)hidden.size();
     for (int i = 0; i < count; i++) {
-        Wh_SetStringValue(HiddenValueName(i).c_str(), hidden[i].c_str());
+        Wh_SetStringValue(HiddenValueName(i).c_str(), hidden[i].key.c_str());
+        Wh_SetStringValue(HiddenIdValueName(i).c_str(), hidden[i].id.c_str());
     }
     for (int i = count; i < oldCount; i++) {
         Wh_DeleteValue(HiddenValueName(i).c_str());
+        Wh_DeleteValue(HiddenIdValueName(i).c_str());
     }
     Wh_SetIntValue(L"HiddenCount", count);
 }
 
 void SetHidden(std::wstring const& key, bool hide) {
     ExclusiveLock saving(g_saveLock);
-    std::vector<std::wstring> toSave;
+    std::vector<HiddenApp> toSave;
     {
         ExclusiveLock lock(g_lock);
-        auto it = std::find(g_hidden.begin(), g_hidden.end(), key);
-        if (hide && it == g_hidden.end()) {
-            g_hidden.push_back(key);
-        } else if (!hide && it != g_hidden.end()) {
-            g_hidden.erase(it);
-        } else {
+        if (IsHiddenLocked(key) == hide) {
             return;
+        }
+        if (hide) {
+            auto app = g_apps.find(key);
+            g_hidden.push_back({key, app != g_apps.end() ? app->second.id : L""});
+        } else {
+            std::erase_if(g_hidden, [&](HiddenApp const& hidden) {
+                return hidden.key == key;
+            });
         }
         toSave = g_hidden;
     }
     SaveHidden(toSave);
 }
 
+// Version 1.0 knew icons by name only and could take one for another app
+// ("NVIDIA Container" is two executables). Until the flyout has opened once
+// with the exact match, an icon hidden that way keeps hidden.
+std::atomic<bool> g_adoptGuesses;
+
+void AdoptGuessedIcons() {
+    if (!g_adoptGuesses || !g_iconPathsWork) {
+        return;
+    }
+    std::vector<std::wstring> adopted;
+    {
+        SharedLock lock(g_lock);
+        if (g_apps.empty()) {
+            return;  // the first scan isn't done
+        }
+        for (auto& icon : g_currentIcons) {
+            if (icon.path.empty()) {
+                continue;
+            }
+            std::wstring key = AppForPathLocked(icon);
+            std::wstring guess = AppForNamesLocked(icon);
+            if (g_apps.count(key) && key != guess && IsHiddenLocked(guess)) {
+                adopted.push_back(key);
+            }
+        }
+    }
+    for (auto& key : adopted) {
+        SetHidden(key, true);
+    }
+    g_adoptGuesses = false;
+    Wh_SetIntValue(L"ExactMatch", 1);
+}
+
 void LoadHidden() {
-    std::vector<std::wstring> hidden;
+    g_adoptGuesses = !Wh_GetIntValue(L"ExactMatch", 0);
+    std::vector<HiddenApp> hidden;
     int count = Wh_GetIntValue(L"HiddenCount", 0);
     for (int i = 0; i < count; i++) {
         WCHAR key[1024];
         if (Wh_GetStringValue(HiddenValueName(i).c_str(), key, ARRAYSIZE(key)) &&
             key[0]) {
-            hidden.push_back(key);
+            WCHAR id[1024]{};
+            Wh_GetStringValue(HiddenIdValueName(i).c_str(), id, ARRAYSIZE(id));
+            hidden.push_back({key, id});
         }
     }
 
@@ -1000,12 +1237,17 @@ void LoadHidden() {
         for (size_t start = 0; start < all.size();) {
             size_t end = std::min(all.find(L'|', start), all.size());
             if (end > start) {
-                hidden.push_back(all.substr(start, end - start));
+                hidden.push_back({all.substr(start, end - start), L""});
             }
             start = end + 1;
         }
         Wh_DeleteValue(L"hidden");
         migrated = true;
+    }
+
+    if (hidden.empty() && g_adoptGuesses) {
+        g_adoptGuesses = false;  // nothing hidden by version 1.0
+        Wh_SetIntValue(L"ExactMatch", 1);
     }
 
     ExclusiveLock saving(g_saveLock);
@@ -1129,6 +1371,65 @@ GUID* g_iconsDataModelIid;
 void* g_iconsDataModelVftable;
 void* g_iconsDataModel_get_UDKObject;
 
+// Internal taskbar.dll functions of the object behind an icon. Its identity
+// holds the text Windows writes to the history as ExecutablePath.
+using NotificationAreaIcon2_Identity_t = void*(WINAPI*)(void* pThis, void* result);
+NotificationAreaIcon2_Identity_t NotificationAreaIcon2_Identity;
+using NotificationAreaIconIdentity_Destroy_t = void(WINAPI*)(void* pThis);
+NotificationAreaIconIdentity_Destroy_t NotificationAreaIconIdentity_Destroy;
+
+// The public getter of the app name calls this one with the object itself,
+// which can't be had from the interface without knowing the object's layout.
+std::atomic<DWORD> g_captureThreadId;
+void* g_capturedIcon;  // capture thread only
+
+using NotificationAreaIcon2_AppFriendlyName_t = void*(WINAPI*)(void* pThis,
+                                                               void* result);
+NotificationAreaIcon2_AppFriendlyName_t NotificationAreaIcon2_AppFriendlyName_Original;
+void* WINAPI NotificationAreaIcon2_AppFriendlyName_Hook(void* pThis, void* result) {
+    if (g_captureThreadId == GetCurrentThreadId()) {
+        g_capturedIcon = pThis;
+    }
+    return NotificationAreaIcon2_AppFriendlyName_Original(pThis, result);
+}
+
+// Fills in the executable and the slot of the icon behind nativeIcon.
+void ReadIconPath(void* nativeIcon, IconIdentity& icon) {
+    // NotificationAreaIconIdentity, with the std::wstring of Microsoft's STL.
+    struct Identity {
+        HWND hWnd;
+        UINT uid;
+        GUID guid;
+        union {
+            WCHAR* pointer;
+            WCHAR inPlace[8];
+        } path;
+        size_t pathSize;
+        size_t pathCapacity;
+    };
+    static_assert(offsetof(Identity, guid) == 0xC && offsetof(Identity, path) == 0x20);
+    // Larger than the structure, in case a Windows update adds to it.
+    alignas(16) BYTE buffer[512]{};
+    NotificationAreaIcon2_Identity(nativeIcon, buffer);
+
+    auto const& id = *(Identity const*)buffer;
+    if (id.pathSize <= id.pathCapacity && id.pathCapacity < 0x8000) {
+        PCWSTR text = id.pathCapacity < ARRAYSIZE(id.path.inPlace) ? id.path.inPlace
+                                                                   : id.path.pointer;
+        std::wstring path = Lowercase(std::wstring(text, id.pathSize));
+        if (path.find(L'\\') != std::wstring::npos && !FileName(path).empty()) {
+            WCHAR guid[40]{};
+            if (id.guid != GUID{}) {
+                StringFromGUID2(id.guid, guid, ARRAYSIZE(guid));
+            }
+            icon.path = path;
+            icon.slot = IconSlot(guid, id.uid);
+            g_iconPathsWork = true;
+        }
+    }
+    NotificationAreaIconIdentity_Destroy(buffer);
+}
+
 // XAML thread only.
 [[clang::no_destroy]] Markup::IXamlMember g_configurationMember{nullptr};
 
@@ -1154,10 +1455,12 @@ void* CallAbiGetter(IUnknown* object, void* getter) {
     return SUCCEEDED(hr) ? value : nullptr;
 }
 
-// The AppFriendlyName of a flyout item (an IconViewModel), or empty.
-std::wstring ReadAppName(wf::IInspectable const& viewModel) {
+// The app name, executable and slot of a flyout item (an IconViewModel), or
+// what can be read of them.
+IconIdentity ReadIconIdentity(wf::IInspectable const& viewModel) {
+    IconIdentity icon;
     if (!g_iconConfiguration_get_DataModel || !g_iconsDataModel_get_UDKObject) {
-        return L"";
+        return icon;
     }
     try {
         if (!g_configurationMember) {
@@ -1167,14 +1470,14 @@ std::wstring ReadAppName(wf::IInspectable const& viewModel) {
                                  : nullptr;
             g_configurationMember = type ? type.GetMember(L"Configuration") : nullptr;
             if (!g_configurationMember) {
-                return L"";
+                return icon;
             }
         }
         auto configuration = QueryVerifiedInterface(
             g_configurationMember.GetValue(viewModel), g_iconConfigurationIid,
             g_iconConfigurationVftable);
         if (!configuration) {
-            return L"";
+            return icon;
         }
         wf::IInspectable dataModel{nullptr};
         winrt::attach_abi(dataModel, CallAbiGetter(configuration.get(),
@@ -1182,29 +1485,37 @@ std::wstring ReadAppName(wf::IInspectable const& viewModel) {
         auto dataModelInterface = QueryVerifiedInterface(
             dataModel, g_iconsDataModelIid, g_iconsDataModelVftable);
         if (!dataModelInterface) {
-            return L"";
+            return icon;
         }
         wf::IInspectable udkIcon{nullptr};
         winrt::attach_abi(udkIcon, CallAbiGetter(dataModelInterface.get(),
                                                  g_iconsDataModel_get_UDKObject));
         if (!udkIcon) {
-            return L"";
+            return icon;
         }
         // A public interface: no vtable check needed.
         winrt::com_ptr<IUnknown> icon6;
         ((IUnknown*)winrt::get_abi(udkIcon))
             ->QueryInterface(IID_INotificationAreaIcon6, icon6.put_void());
         if (!icon6) {
-            return L"";
+            return icon;
         }
         void* getter =
             (*(void***)icon6.get())[kNotificationAreaIcon6_get_AppFriendlyName];
         winrt::hstring name;
-        winrt::attach_abi(name, CallAbiGetter(icon6.get(), getter));
-        return NormalizeSpaces(std::wstring(name));
+        g_capturedIcon = nullptr;
+        g_captureThreadId = GetCurrentThreadId();
+        void* nameAbi = CallAbiGetter(icon6.get(), getter);
+        g_captureThreadId = 0;
+        winrt::attach_abi(name, nameAbi);
+        icon.appName = NormalizeSpaces(std::wstring(name));
+        if (g_capturedIcon && NotificationAreaIcon2_Identity) {
+            ReadIconPath(g_capturedIcon, icon);
+        }
     } catch (...) {
-        return L"";
+        Wh_Log(L"Reading an icon's identity failed");
     }
+    return icon;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1221,6 +1532,7 @@ struct Filter {
     winrt::event_token vectorChangedToken{};
     int64_t sourceChangedToken = 0;
     bool settingSource = false;
+    bool minSizeSet = false;
     // Identity per item. Labels come from the item's view, so they're kept
     // for hidden items, which have none.
     std::vector<std::pair<wf::IInspectable, IconIdentity>> icons;
@@ -1247,9 +1559,10 @@ void RefreshIcons() {
     std::vector<std::pair<wf::IInspectable, IconIdentity>> next;
     std::vector<IconIdentity> current;
     for (auto const& item : g_filter->original) {
-        IconIdentity icon;
-        icon.appName = ReadAppName(item);
-        if (auto container = ic.ContainerFromItem(item)) {
+        IconIdentity icon = ReadIconIdentity(item);
+        // The labels only matter for icons matched by name.
+        bool needsLabels = icon.path.empty() || g_adoptGuesses;
+        if (auto container = needsLabels ? ic.ContainerFromItem(item) : nullptr) {
             ForEachIconView(container, [&icon](FrameworkElement const& view) {
                 icon.labels = IconLabels(view);
             });
@@ -1270,6 +1583,48 @@ void RefreshIcons() {
     g_currentIcons = std::move(current);
 }
 
+// Makes the list equal to desired touching only the items that differ, so the
+// icons that stay aren't built again (which makes them all blink).
+void SyncItems(ItemVector const& list, std::vector<wf::IInspectable> const& desired) {
+    if (!list.Size() || desired.empty()) {
+        if (list.Size() != desired.size()) {
+            list.ReplaceAll(desired);
+        }
+        return;
+    }
+    for (uint32_t i = list.Size(); i-- > 0;) {
+        if (std::find(desired.begin(), desired.end(), list.GetAt(i)) ==
+            desired.end()) {
+            list.RemoveAt(i);
+        }
+    }
+    for (uint32_t i = 0; i < desired.size(); i++) {
+        if (i < list.Size() && list.GetAt(i) == desired[i]) {
+            continue;
+        }
+        if (uint32_t from; list.IndexOf(desired[i], from)) {
+            list.RemoveAt(from);
+        }
+        list.InsertAt(i, desired[i]);
+    }
+}
+
+// With every icon hidden, the flyout would shrink to nothing, leaving no spot
+// to right-click to bring them back.
+void KeepClickable(Controls::ItemsControl const& ic, bool isEmpty) {
+    if (g_filter->minSizeSet == isEmpty) {
+        return;
+    }
+    g_filter->minSizeSet = isEmpty;
+    if (isEmpty) {
+        ic.MinWidth(40);
+        ic.MinHeight(40);
+    } else {
+        ic.ClearValue(FrameworkElement::MinWidthProperty());
+        ic.ClearValue(FrameworkElement::MinHeightProperty());
+    }
+}
+
 void RebuildFilter() {
     std::vector<wf::IInspectable> desired;
     for (auto const& item : g_filter->original) {
@@ -1280,15 +1635,12 @@ void RebuildFilter() {
     }
 
     auto filtered = g_filter->filtered;
-    bool same = desired.size() == filtered.Size();
-    for (uint32_t i = 0; same && i < desired.size(); i++) {
-        same = desired[i] == filtered.GetAt(i);
-    }
-    if (!same) {
-        filtered.ReplaceAll(desired);
-    }
+    SyncItems(filtered, desired);
 
     auto ic = g_filter->itemsControl.get();
+    if (ic) {
+        KeepClickable(ic, desired.empty() && g_filter->original.Size() > 0);
+    }
     if (ic && ic.ItemsSource() != filtered) {
         g_filter->settingSource = true;
         ic.ItemsSource(filtered);
@@ -1367,6 +1719,7 @@ void DetachFilter() {
     try {
         UnhookOriginal();
         if (auto ic = g_filter->itemsControl.get()) {
+            KeepClickable(ic, false);
             auto property = Controls::ItemsControl::ItemsSourceProperty();
             ic.UnregisterPropertyChangedCallback(property,
                                                  g_filter->sourceChangedToken);
@@ -1583,6 +1936,9 @@ struct WindowState {
     HWND tooltip = nullptr;
     int tooltipRow = -1;
     HWND flyout = nullptr;  // the flyout the list was opened from
+    RECT flyoutRect{};      // where it was when the list was last placed
+    float maxViewH = kMaxViewH;
+    int rise = 1;  // the way it opens: 1 upwards, -1 downwards
     int finalX = 0;
     int finalY = 0;
     ULONGLONG openStart = 0;
@@ -1597,9 +1953,10 @@ WindowState g_w;
 HANDLE g_windowThread;
 DWORD g_windowThreadId;
 std::atomic<HWND> g_hWnd;
+std::atomic<ULONGLONG> g_dismissedAt;  // when a click elsewhere closed the list
 
 float ViewHeight() {
-    return std::min(g_w.contentH, kMaxViewH);
+    return std::min(g_w.contentH, g_w.maxViewH);
 }
 
 float MaxScroll() {
@@ -1722,7 +2079,9 @@ void ReloadRows() {
         auto& row = g_w.rows[i];
         // The executable's icon is sharper than the small snapshot Windows
         // keeps of the tray icon, which is the fallback.
-        row.icon = ExeIcon(apps[i].path);
+        if (!apps[i].hosted) {
+            row.icon = ExeIcon(apps[i].path);
+        }
         if (IsBlank(row.icon.get())) {
             row.icon = DecodePng(apps[i].png);
         }
@@ -2085,6 +2444,7 @@ void Paint(HWND hWnd, HDC hdc) {
 ////////////////////////////////////////////////////////////////////////////////
 // Window: behavior
 
+// The flyout's window, when it's open.
 HWND FindFlyoutWindow() {
     HWND found = nullptr;
     EnumWindows(
@@ -2102,6 +2462,22 @@ HWND FindFlyoutWindow() {
         },
         (LPARAM)&found);
     return found;
+}
+
+// The flyout under a right-click in it, whatever its window class.
+HWND FlyoutAt(POINT click) {
+    HWND root = GetAncestor(WindowFromPoint(click), GA_ROOT);
+    DWORD pid = 0;
+    if (!root || GetWindowThreadProcessId(root, &pid) != g_xamlThreadId ||
+        pid != GetCurrentProcessId()) {
+        return nullptr;
+    }
+    WCHAR cls[64]{};
+    GetClassName(root, cls, ARRAYSIZE(cls));
+    // The click may be on the arrow, which is in the taskbar.
+    bool isTaskbar = _wcsicmp(cls, L"Shell_TrayWnd") == 0 ||
+                     _wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0;
+    return isTaskbar ? nullptr : root;
 }
 
 bool AnyMouseButtonDown() {
@@ -2164,17 +2540,19 @@ void StepCloseAnimation(HWND hWnd) {
         return;
     }
     float e = t * t;  // ease in
-    SetWindowPos(hWnd, nullptr, g_w.finalX, g_w.finalY + Px(kCloseDrop * e), 0, 0,
+    SetWindowPos(hWnd, nullptr, g_w.finalX,
+                 g_w.finalY + g_w.rise * Px(kCloseDrop * e), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     SetLayeredWindowAttributes(hWnd, 0, (BYTE)(255 * (1 - e)), LWA_ALPHA);
 }
 
-// Rises from below and fades in, like the flyouts of the taskbar.
+// Comes from the flyout's side and fades in, like the flyouts of the taskbar.
 void StepOpenAnimation(HWND hWnd) {
     float t = std::min(1.0f, (GetTickCount64() - g_w.openStart) / (float)kOpenMs);
     float e = 1 - (1 - t) * (1 - t) * (1 - t);  // ease out
-    SetWindowPos(hWnd, nullptr, g_w.finalX, g_w.finalY + Px(kOpenRise * (1 - e)),
-                 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(hWnd, nullptr, g_w.finalX,
+                 g_w.finalY + g_w.rise * Px(kOpenRise * (1 - e)), 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (t < 1) {
         SetLayeredWindowAttributes(hWnd, 0, (BYTE)(255 * e), LWA_ALPHA);
     } else {
@@ -2183,21 +2561,73 @@ void StepOpenAnimation(HWND hWnd) {
     }
 }
 
-// Just above the flyout, aligned to its right edge (above the click if the
-// flyout isn't found), inside the monitor's work area.
-POINT WindowPosition(POINT click, HWND flyout, int w, int h) {
-    MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfo(MonitorFromPoint(click, MONITOR_DEFAULTTONEAREST), &mi);
-    int x = click.x - w / 2;
-    int y = click.y - h - Px(16);
-    if (flyout) {
-        RECT fr;
-        GetWindowRect(flyout, &fr);
-        x = fr.right - w;
-        y = fr.top - h - Px(8);
+int WindowHeight(float viewH) {
+    return Px(kListTop + viewH + kBottomPad);
+}
+
+// Sets where the window goes: above the flyout or, when there's no room there
+// (taskbar at the top), below it, aligned to its right edge. The list gets
+// shorter to fit; when it wouldn't show even a few apps, it goes to the side.
+void PlaceNextTo(RECT const& anchor, RECT const& work) {
+    int gap = Px(8);
+    int w = Px(kWidth);
+    float full = std::min(g_w.contentH, kMaxViewH);
+    int least = WindowHeight(std::min(full, 3 * (kRowH + kRowGap)));
+    int above = anchor.top - gap - work.top;
+    int below = work.bottom - gap - anchor.bottom;
+    auto fit = [full](int room) {
+        return std::min(full, room / g_w.scale - kListTop - kBottomPad - 1);
+    };
+
+    g_w.finalX = std::clamp((int)anchor.right - w, (int)work.left,
+                            std::max((int)work.left, (int)work.right - w));
+    g_w.rise = 1;
+    if (WindowHeight(full) <= above || (above >= below && least <= above)) {
+        g_w.maxViewH = WindowHeight(full) <= above ? full : fit(above);
+        g_w.finalY = anchor.top - gap - WindowHeight(g_w.maxViewH);
+    } else if (least <= below) {
+        g_w.maxViewH = WindowHeight(full) <= below ? full : fit(below);
+        g_w.finalY = anchor.bottom + gap;
+        g_w.rise = -1;
+    } else {
+        g_w.maxViewH = std::max(kRowH, fit(work.bottom - work.top));
+        int left = anchor.left - gap - w;
+        g_w.finalX = left >= work.left ? left
+                                       : std::min((int)anchor.right + gap,
+                                                  (int)work.right - w);
+        g_w.finalY = std::clamp(
+            (int)anchor.top, (int)work.top,
+            std::max((int)work.top,
+                     (int)work.bottom - WindowHeight(g_w.maxViewH)));
     }
-    return {std::clamp(x, (int)mi.rcWork.left, (int)mi.rcWork.right - w),
-            std::clamp(y, (int)mi.rcWork.top, (int)mi.rcWork.bottom - h)};
+    g_w.scroll = std::clamp(g_w.scroll, 0.0f, MaxScroll());
+}
+
+// Next to the flyout, or to the click when the flyout wasn't found.
+void PlaceWindow(POINT click) {
+    RECT anchor{click.x - Px(8), click.y - Px(8), click.x + Px(8), click.y + Px(8)};
+    if (g_w.flyout && GetWindowRect(g_w.flyout, &g_w.flyoutRect)) {
+        anchor = g_w.flyoutRect;
+    }
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfo(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &mi);
+    PlaceNextTo(anchor, mi.rcWork);
+}
+
+// The flyout grows when an icon comes back: moves the list out of its way.
+void AvoidFlyout(HWND hWnd) {
+    RECT flyout, window, common;
+    if (!GetWindowRect(g_w.flyout, &flyout) || EqualRect(&flyout, &g_w.flyoutRect)) {
+        return;
+    }
+    g_w.flyoutRect = flyout;
+    GetWindowRect(hWnd, &window);
+    if (IntersectRect(&common, &flyout, &window)) {
+        PlaceWindow({flyout.left, flyout.top});
+        SetWindowPos(hWnd, nullptr, g_w.finalX, g_w.finalY, Px(kWidth),
+                     WindowHeight(ViewHeight()), SWP_NOZORDER | SWP_NOACTIVATE);
+        InvalidateRect(hWnd, nullptr, FALSE);
+    }
 }
 
 void ShowAt(HWND hWnd, POINT pt) {
@@ -2205,10 +2635,17 @@ void ShowAt(HWND hWnd, POINT pt) {
     g_w.closing = false;
     LoadRows();
     ApplyWindowTheme(hWnd);
-    // The monitor the window goes to, not the one it was last on.
+    // The monitor the window goes to, not the one it was last on. The cursor
+    // may be on another one when the flyout was opened by touch.
+    g_w.flyout = FindFlyoutWindow();
+    if (!g_w.flyout) {
+        g_w.flyout = FlyoutAt(pt);
+    }
+    HMONITOR monitor = g_w.flyout
+                           ? MonitorFromWindow(g_w.flyout, MONITOR_DEFAULTTONEAREST)
+                           : MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     UINT dpiX = 96, dpiY = 96;
-    GetDpiForMonitor(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST),
-                     MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
     g_w.scale = dpiX / 96.0f;
     PrepareStyle();
     g_w.scroll = 0;
@@ -2217,18 +2654,14 @@ void ShowAt(HWND hWnd, POINT pt) {
     g_w.sbHover = g_w.sbDrag = false;
     SendMessage(g_w.tooltip, TTM_ACTIVATE, FALSE, 0);
 
-    int w = Px(kWidth);
-    int h = Px(kListTop + ViewHeight() + kBottomPad);
-    g_w.flyout = FindFlyoutWindow();
-    POINT pos = WindowPosition(pt, g_w.flyout, w, h);
-    int x = g_w.finalX = pos.x;
-    int y = g_w.finalY = pos.y;
+    PlaceWindow(pt);
 
     // Never take focus: the flyout closes when it loses it.
     SetLayered(hWnd, true);
     SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
-    SetWindowPos(hWnd, HWND_TOPMOST, x, y + Px(kOpenRise), w, h,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(hWnd, HWND_TOPMOST, g_w.finalX,
+                 g_w.finalY + g_w.rise * Px(kOpenRise), Px(kWidth),
+                 WindowHeight(ViewHeight()), SWP_NOACTIVATE | SWP_SHOWWINDOW);
     g_w.openStart = GetTickCount64();
     SetTimer(hWnd, IDT_OPEN, 10, nullptr);
     g_w.buttonsDown = AnyMouseButtonDown();
@@ -2243,9 +2676,16 @@ void Watch(HWND hWnd) {
     GetCursorPos(&pt);
     RECT r;
     GetWindowRect(hWnd, &r);
-    bool flyoutOpen = g_w.flyout && IsWindowVisible(g_w.flyout);
-    if ((pressed && !PtInRect(&r, pt)) || !flyoutOpen) {
+    // Without the flyout's window, only a click elsewhere closes the list.
+    bool flyoutClosed = g_w.flyout && !IsWindowVisible(g_w.flyout);
+    bool dismissed = pressed && !PtInRect(&r, pt);
+    if (dismissed && !g_w.closing) {
+        g_dismissedAt = GetTickCount64();
+    }
+    if (dismissed || flyoutClosed) {
         HideWindow(hWnd);
+    } else if (g_w.flyout) {
+        AvoidFlyout(hWnd);
     }
 }
 
@@ -2562,6 +3002,11 @@ void CALLBACK RefilterTimerProc(HWND, UINT, UINT_PTR id, DWORD) {
     KillTimer(nullptr, id);
     std::erase(g_refilterTimers, id);
     Refilter();
+    // At the last check every icon has its labels.
+    if (g_refilterTimers.empty() && g_adoptGuesses && g_filter && !g_unloading) {
+        AdoptGuessedIcons();
+        Refilter();
+    }
 }
 
 // While Show positions the flyout, it measures the overflow control: filter
@@ -2585,6 +3030,9 @@ void WINAPI NotificationAreaOverflow_Measure_Hook(void* pThis,
     NotificationAreaOverflow_Measure_Original(pThis, availableSize);
 }
 
+// Set while a right-click on the arrow opens the flyout. XAML thread only.
+bool g_openListOnShow;
+
 using OverflowXamlIslandManager_Show_t = void(WINAPI*)(void* pThis,
                                                        POINT pt,
                                                        int inputDeviceKind);
@@ -2597,6 +3045,12 @@ void WINAPI OverflowXamlIslandManager_Show_Hook(void* pThis,
     g_inShow = true;
     OverflowXamlIslandManager_Show_Original(pThis, pt, inputDeviceKind);
     g_inShow = false;
+    // The first time, Windows only starts loading the flyout here and calls
+    // this again once it can be shown.
+    if (g_openListOnShow && !g_unloading && FindFlyoutWindow()) {
+        g_openListOnShow = false;
+        OpenWindow();
+    }
     if (!g_unloading) {
         // New icons get their labels only once laid out: check again then.
         for (UINT ms : {60u, 400u}) {
@@ -2605,6 +3059,56 @@ void WINAPI OverflowXamlIslandManager_Show_Hook(void* pThis,
             }
         }
     }
+}
+
+// Whether the list is open, or was until the press of the current click.
+bool WasListOpen() {
+    HWND hWnd = g_hWnd;
+    return (hWnd && IsWindowVisible(hWnd)) || GetTickCount64() - g_dismissedAt < 500;
+}
+
+using IconClickedEventArgs_get_IsSecondaryAction_t = HRESULT(WINAPI*)(void* pThis,
+                                                                     bool* value);
+IconClickedEventArgs_get_IsSecondaryAction_t
+    IconClickedEventArgs_get_IsSecondaryAction;
+using IconClickedEventArgs_put_IsSecondaryAction_t = HRESULT(WINAPI*)(void* pThis,
+                                                                     bool value);
+IconClickedEventArgs_put_IsSecondaryAction_t
+    IconClickedEventArgs_put_IsSecondaryAction;
+
+// Any click on the arrow. Windows ignores the right button: pass it on as the
+// left one, which opens the flyout, and open the list along with it. With both
+// already open, it closes them, as the left button does.
+using ChevronDataModel_OnIconClicked_t = HRESULT(WINAPI*)(void* pThis, void* args);
+ChevronDataModel_OnIconClicked_t ChevronDataModel_OnIconClicked_Original;
+HRESULT WINAPI ChevronDataModel_OnIconClicked_Hook(void* pThis, void* args) {
+    g_openListOnShow = false;
+    bool secondary = false;
+    if (g_unloading || !args || !IconClickedEventArgs_get_IsSecondaryAction ||
+        !IconClickedEventArgs_put_IsSecondaryAction ||
+        FAILED(IconClickedEventArgs_get_IsSecondaryAction(args, &secondary)) ||
+        !secondary) {
+        return ChevronDataModel_OnIconClicked_Original(pThis, args);
+    }
+
+    HWND flyout = FindFlyoutWindow();
+    bool flyoutOpen = flyout != nullptr;
+    bool listOpen = WasListOpen();
+    Wh_Log(L"Right-click on the arrow: flyout=%d list=%d", flyoutOpen, listOpen);
+    if (flyoutOpen && !listOpen) {
+        // This click took the focus from the flyout, which would soon close.
+        SetForegroundWindow(flyout);
+        OpenWindow();
+        return S_OK;
+    }
+    if (!flyoutOpen && listOpen) {
+        return S_OK;  // the press of this click has just closed both
+    }
+    g_openListOnShow = !flyoutOpen;
+    IconClickedEventArgs_put_IsSecondaryAction(args, false);
+    HRESULT hr = ChevronDataModel_OnIconClicked_Original(pThis, args);
+    IconClickedEventArgs_put_IsSecondaryAction(args, true);
+    return hr;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2652,6 +3156,26 @@ bool HookSystemTray(HMODULE module) {
             &NotificationAreaOverflow_Measure_Original,
             NotificationAreaOverflow_Measure_Hook,
         },
+        // Optional: without them, only the flyout's empty area opens the list.
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::ChevronSystemTrayIconDataModel2,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))",
+             LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::ChevronSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"},
+            &ChevronDataModel_OnIconClicked_Original,
+            ChevronDataModel_OnIconClicked_Hook,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::IconClickedEventArgs,struct winrt::SystemTray::IIconClickedEventArgs>::get_IsSecondaryAction(bool *))"},
+            &IconClickedEventArgs_get_IsSecondaryAction,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::IconClickedEventArgs,struct winrt::SystemTray::IIconClickedEventArgs>::put_IsSecondaryAction(bool))"},
+            &IconClickedEventArgs_put_IsSecondaryAction,
+            nullptr,
+            true,
+        },
         // Optional: without them, icons are matched by their tooltip only.
         {
             {LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::SystemTray::IIconConfiguration>)"},
@@ -2695,6 +3219,41 @@ bool HookSystemTray(HMODULE module) {
         return false;
     }
     return true;
+}
+
+// Without these, icons are matched by the name of their app. All optional, so
+// Windhawk remembers which ones a Windows version lacks instead of looking them
+// up again at every start.
+void HookTaskbar() {
+    HMODULE module =
+        LoadLibraryEx(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    // taskbar.dll
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {
+            {LR"(public: struct NotificationAreaIconIdentity __cdecl winrt::WindowsUdk::UI::Shell::implementation::NotificationAreaIcon2::Identity(void)const )"},
+            &NotificationAreaIcon2_Identity,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(public: __cdecl NotificationAreaIconIdentity::~NotificationAreaIconIdentity(void))"},
+            &NotificationAreaIconIdentity_Destroy,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(public: struct winrt::hstring __cdecl winrt::WindowsUdk::UI::Shell::implementation::NotificationAreaIcon2::AppFriendlyName(void))"},
+            &NotificationAreaIcon2_AppFriendlyName_Original,
+            NotificationAreaIcon2_AppFriendlyName_Hook,
+            true,
+        },
+    };
+    if (!module || !WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks)) ||
+        !NotificationAreaIcon2_Identity || !NotificationAreaIconIdentity_Destroy) {
+        Wh_Log(L"Can't read icon paths: matching icons by name");
+        NotificationAreaIcon2_Identity = nullptr;
+        NotificationAreaIconIdentity_Destroy = nullptr;
+    }
 }
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
@@ -2746,10 +3305,24 @@ BOOL Wh_ModInit() {
         }
     }
 
+    HookTaskbar();
+
     // Last: after a failed Wh_ModInit, Wh_ModBeforeUninit isn't called, so
     // the thread wouldn't be joined.
     g_scanThread = CreateThread(nullptr, 0, ScanThread, nullptr, 0, nullptr);
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    // The tray may have loaded during Wh_ModInit, before the hook that waits
+    // for it was in place.
+    if (g_systemTrayHooked) {
+        return;
+    }
+    HMODULE module = GetSystemTrayModule();
+    if (module && !g_systemTrayHooked.exchange(true) && HookSystemTray(module)) {
+        Wh_ApplyHookOperations();
+    }
 }
 
 void Wh_ModBeforeUninit() {
