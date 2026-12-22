@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.6
+// @version         0.7.7
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -29,24 +29,26 @@ The DSP keeps its loudness matched to normal playback as you listen
 (K-weighted, the way LUFS is measured): 1 dB louder by default, never
 quieter. A lookahead limiter keeps peaks just below full scale.
 
-A Windhawk button in the new Media Player's control bar, left of the
-captions button, switches Main power: lit when on, faded when off.
-Right-click it for quick settings: the active FX, amp, loudness, HQ
-processing, the frequency curve, the crossfader, beeps and the output
-limiter. The button and its menu remember what they set; changing the same
-setting in Windhawk replaces it. Switching Main power, or changing any
-setting during playback, crossfades over 40 ms, so there are no clicks or
-gaps.
+A Windhawk button switches Main power: lit when on, faded when off. It sits
+in the new Media Player's control bar, left of the captions button, and in
+classic Windows Media Player right of the volume slider. Right-click it for
+quick settings: the active FX, amp, loudness, HQ processing, the frequency
+curve (new Media Player), the crossfader, beeps and the output limiter. The
+button and its menu remember what they set; changing the same setting in
+Windhawk replaces it. Switching Main power, or changing any setting during
+playback, crossfades over 40 ms, so there are no clicks or gaps.
+
+![The power button in Media Player's control bar, switched off and on, in the dark and then the light theme](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/81ebac996942f2e27c1d522ac1cb6958c2a107f7/power-button.gif)
+
+![The power button's quick settings menu, with the Amp selection and Loudness submenus](https://raw.githubusercontent.com/akilluminati47/windhawk-mods/81ebac996942f2e27c1d522ac1cb6958c2a107f7/quick-settings.gif)
 
 The output settings work on the processed sound: bit depth (reduced with
 dither, never above the player's own format), mono or stereo fold-down,
 fade-ins where the sound starts fresh (player open, track play, seek or
-skip), short beeps on playback events, and a frequency curve. In the new
-Media Player the curve is a strip above the playback controls, drawn in the
-player itself in its own colours (Windows hides any separate window the
-player's process opens), and the pages and the Now playing view end above
-it; in classic Windows Media Player it is its own window or docked under
-the player. Pause, unpause and stop can't fade: by
+skip), short beeps on playback events, and a frequency curve (the new Media
+Player only): a strip above the playback controls, drawn in the player itself
+in its own colours (Windows hides any separate window the player's process
+opens), and the pages and the Now playing view end above it. Pause, unpause and stop can't fade: by
 the time the player stops, Windows already holds the sound around it.
 
 The original's buffer and resampler settings aren't here: the player and
@@ -115,10 +117,11 @@ This mod isn't affiliated with or endorsed by QO Labs.
   - plus3: 3 dB louder
   - match: Same loudness as normal playback
 - showButton: true
-  $name: Power button in Media Player
+  $name: Power button in the player
   $description: >-
-    A Windhawk button in the new Media Player's control bar, left of the
-    captions button: lit when Main power is on, faded when off. Clicking it
+    A Windhawk button in the player's control bar (the new Media Player: left
+    of the captions button; classic Windows Media Player: right of the volume
+    slider): lit when Main power is on, faded when off. Clicking it
     switches Main power and remembers it; right-clicking it opens quick
     settings, remembered the same way (also when the mod is turned off and on)
     until the same setting is changed here
@@ -275,15 +278,10 @@ This mod isn't affiliated with or endorsed by QO Labs.
   - show: false
     $name: Show the frequency curve
     $description: >-
-      How loud each frequency of the sound the DSP plays is, as a curve. In the
-      new Media Player it is a strip above the playback controls, in the
+      How loud each frequency of the sound the DSP plays is, as a curve: in the
+      new Media Player (only), a strip above the playback controls, in the
       player's own colours. The power button's menu in Media Player sets this
       too; its choice wins until this is changed here
-  - attach: false
-    $name: Attach to the player window
-    $description: >-
-      Classic Windows Media Player: docks the curve under the player window and
-      moves with it
   - averagingFft: true
     $name: Averaging FFT
   - freqStartHz: 10
@@ -424,6 +422,7 @@ This mod isn't affiliated with or endorsed by QO Labs.
 #include <audioclient.h>
 #include <mmdeviceapi.h>
 #include <windhawk_utils.h>
+#include <commctrl.h>
 #endif
 #include <mmreg.h>
 #if defined(__x86_64__) || defined(__i386__)
@@ -2378,16 +2377,16 @@ inline std::vector<double> BeepWave(int note, int lengthMs, double gain, uint32_
 #ifndef MPDSP_OFFLINE
 
 // ---------------------------------------------------------------------------
-// Spectrum analyzer: a window (or a panel docked under the player) showing
-// the spectrum of the sound the mod hands to Windows. Its own thread draws;
-// the audio thread only copies samples into a ring. In the new Media Player
-// the frames go to the player's own XAML instead (see g_embed).
+// Spectrum analyzer (the new Media Player only): the spectrum of the sound
+// the mod hands to Windows, as a strip in the player's own XAML (see
+// g_embed). Its own thread draws; the audio thread only copies samples into
+// a ring.
 // ---------------------------------------------------------------------------
 
 namespace spectrum {
 
 struct Settings {
-    bool show = false, attach = false, averaging = true, logScale = true;
+    bool show = false, averaging = true, logScale = true;
     int freqStartHz = 10, freqEndHz = 24000, rangeMaxDb = 0, rangeMinDb = -120;
     int resolutionMs = 125, response = 20, logAmount = 85;
     bool operator==(const Settings&) const = default;
@@ -2406,7 +2405,7 @@ constexpr UINT_PTR kTimerId = 1;
 constexpr UINT kMsgSettings = WM_APP + 0x5A1;
 constexpr UINT kMsgQuit = WM_APP + 0x5A2;
 constexpr double kSilenceSec = 0.5;
-constexpr int kDefaultDockHeightDip = 120;
+constexpr int kStripHeightDip = 120;  // the strip's height in the new Media Player
 constexpr wchar_t kClassName[] = L"MediaPlayerDsp.SpectrumAnalyzer";
 constexpr wchar_t kTitle[] = L"Frequency curve";
 
@@ -2443,47 +2442,6 @@ bool g_haveLast = false;
 Settings g_last;
 std::atomic<HWND> g_hwnd{nullptr};
 std::atomic<bool> g_quit{false};
-std::atomic<bool> g_userClosed{false};
-
-// Session memory only (never saved). Touched by the window thread only.
-RECT g_detachedRect{};
-bool g_haveDetachedRect = false;
-int g_dockHeightDip = kDefaultDockHeightDip;
-
-// ------------------------------------------------------------------- DWM ---
-using DwmGetFn = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
-using DwmSetFn = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
-HMODULE g_dwmModule = nullptr;
-DwmGetFn g_dwmGet = nullptr;
-DwmSetFn g_dwmSet = nullptr;
-constexpr DWORD kDwmExtendedFrameBounds = 9;
-constexpr DWORD kDwmCloaked = 14;
-constexpr DWORD kDwmDarkMode = 20;
-constexpr DWORD kDwmCornerPreference = 33;
-constexpr DWORD kDwmCaptionColor = 35;
-
-void LoadDwm() {
-    if (g_dwmModule) return;
-    g_dwmModule = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!g_dwmModule) return;
-    g_dwmGet = reinterpret_cast<DwmGetFn>(
-        reinterpret_cast<void*>(GetProcAddress(g_dwmModule, "DwmGetWindowAttribute")));
-    g_dwmSet = reinterpret_cast<DwmSetFn>(
-        reinterpret_cast<void*>(GetProcAddress(g_dwmModule, "DwmSetWindowAttribute")));
-}
-
-bool IsCloaked(HWND h) {
-    DWORD cloaked = 0;
-    return g_dwmGet && SUCCEEDED(g_dwmGet(h, kDwmCloaked, &cloaked, sizeof cloaked)) && cloaked;
-}
-
-// Visible frame in physical pixels (the window thread is per-monitor aware).
-bool FrameRect(HWND h, RECT* r) {
-    if (g_dwmGet && SUCCEEDED(g_dwmGet(h, kDwmExtendedFrameBounds, r, sizeof *r)) &&
-        r->right > r->left && r->bottom > r->top)
-        return true;
-    return GetWindowRect(h, r) != FALSE;
-}
 
 // ----------------------------------------------------------------- utils ---
 double NowSec() {
@@ -2495,11 +2453,6 @@ double NowSec() {
     LARGE_INTEGER c;
     QueryPerformanceCounter(&c);
     return static_cast<double>(c.QuadPart) / freq;
-}
-
-UINT DpiOf(HWND h) {
-    UINT d = h ? GetDpiForWindow(h) : 0;
-    return d ? d : 96;
 }
 
 int Scale(int v, UINT dpi) { return MulDiv(v, static_cast<int>(dpi), 96); }
@@ -2530,10 +2483,10 @@ Host GetHost() {
     return host;
 }
 
-// The new Media Player: the shell keeps every top-level window of the
-// player's process hidden (cloaked, DWM_CLOAKED_SHELL), so there the analyzer
-// window is never shown. It still draws; each frame is copied to g_embed and
-// the UI thread (ui::StripTick) shows it in a strip inside the player.
+// The curve is the new Media Player's only. The shell keeps every top-level
+// window of the player's process hidden (cloaked, DWM_CLOAKED_SHELL), so the
+// analyzer's window is never shown: it draws, each frame is copied to g_embed
+// and the UI thread (ui::StripTick) shows it in a strip inside the player.
 struct EmbedFrame {
     SRWLOCK lock = SRWLOCK_INIT;
     std::vector<uint32_t> px;  // BGRA, opaque
@@ -2739,28 +2692,16 @@ struct Column {
 struct Rgb {
     int r, g, b;
 };
-constexpr Rgb kBg{11, 13, 18};
-constexpr Rgb kPlotTop{20, 24, 33};
-constexpr Rgb kPlotBottom{13, 15, 21};
-constexpr Rgb kLabel{122, 130, 148};
-constexpr Rgb kGrid{255, 255, 255};
-constexpr Rgb kFillTop{72, 172, 255};
-constexpr Rgb kFillBottom{36, 88, 214};
-constexpr Rgb kGlow{72, 172, 255};
-constexpr Rgb kLine{150, 216, 255};
 
-// The view's colours. The window (classic player) uses the defaults; the
-// strip in the new player is see-through: drawn twice, over black and over
+// The strip's colours. It is see-through: drawn twice, over black and over
 // white, and Publish works out each pixel's alpha from the two, so the
 // player's own background (and its Mica tint) shows through. Its grid and
 // labels follow the player's theme and its curve the Windows accent colour.
 struct Palette {
-    bool see = false;
-    Rgb plotTop = kPlotTop, plotBottom = kPlotBottom;  // the plot area (window)
-    Rgb plotTint{255, 255, 255};                       // the plot area (strip),
-    double plotTintAlpha = 0;                          //   laid over the background
-    Rgb label = kLabel, grid = kGrid;
-    Rgb fillTop = kFillTop, fillBottom = kFillBottom, glow = kGlow, line = kLine;
+    Rgb plotTint{255, 255, 255};  // the plot area, laid over the background
+    double plotTintAlpha = 0;
+    Rgb label{}, grid{};
+    Rgb fillTop{}, fillBottom{}, glow{}, line{};
 };
 
 inline Rgb FromHex(uint32_t c) {
@@ -2769,7 +2710,6 @@ inline Rgb FromHex(uint32_t c) {
 
 Palette StripPalette(bool dark, uint32_t accent, uint32_t accentText) {
     Palette p;
-    p.see = true;
     p.plotTint = {255, 255, 255};
     p.plotTintAlpha = dark ? 0.05 : 0.5;  // like a card: a little lighter than the page
     p.label = dark ? Rgb{150, 150, 150} : Rgb{110, 110, 110};
@@ -2797,8 +2737,7 @@ inline void Blend(uint32_t& p, Rgb c, int a256) {
 
 struct View {
     HWND hwnd = nullptr;
-    bool attached = false;
-    bool needRecreate = false;
+    bool dirty = false;  // settings changed: draw the next tick
     Settings s;
     uint32_t settingsSeq = 0;
     UINT dpi = 96;
@@ -2812,8 +2751,8 @@ struct View {
     HFONT font = nullptr;
     UINT fontDpi = 0;
     int textH = 12;
-    std::vector<uint32_t> base;  // background, grid and labels (over black when see-through)
-    std::vector<uint32_t> baseWhite, frameBlack;  // see-through: the white pass, the black frame
+    std::vector<uint32_t> base;  // background, grid and labels, over black
+    std::vector<uint32_t> baseWhite, frameBlack;  // the white pass, the black frame
     bool baseValid = false;
     Palette pal;
     uint64_t palKey = 0;  // the theme and accent the strip's palette came from
@@ -2828,17 +2767,7 @@ struct View {
     double lastTick = 0, lastAdvance = -1e9;
     uint64_t lastWrite = 0, lastAnalyzed = ~0ull;
     bool lastFrameVisible = true;
-
-    // player tracking
-    HWND player = nullptr;
-    double nextFind = 0, nextZ = 0;
-    HWINEVENTHOOK hook = nullptr;
-    bool inSizeMove = false;
-    RECT dock{};
-    bool placePending = false;  // detached, opened before the player had a window
 };
-
-View* g_view = nullptr;  // window thread only
 
 void FreeGdi(View* v) {
     if (v->memDC) {
@@ -2853,165 +2782,6 @@ void FreeGdi(View* v) {
     v->bits = nullptr;
     v->font = nullptr;
     v->bw = v->bh = 0;
-}
-
-// --------------------------------------------------------- player window ---
-struct FindCtx {
-    DWORD pid;
-    HWND self;
-    HWND uwpFrame;
-    HWND wmp;
-    HWND largest;
-    long long area;
-};
-
-struct CoreCtx {
-    DWORD pid;
-    bool found;
-};
-
-BOOL CALLBACK FindCoreProc(HWND h, LPARAM lp) {
-    auto* c = reinterpret_cast<CoreCtx*>(lp);
-    wchar_t cls[64];
-    if (GetClassNameW(h, cls, 64) && !wcscmp(cls, L"Windows.UI.Core.CoreWindow")) {
-        DWORD pid = 0;
-        GetWindowThreadProcessId(h, &pid);
-        if (pid == c->pid) {
-            c->found = true;
-            return FALSE;
-        }
-    }
-    return TRUE;
-}
-
-BOOL CALLBACK FindProc(HWND h, LPARAM lp) {
-    auto* c = reinterpret_cast<FindCtx*>(lp);
-    if (h == c->self) return TRUE;
-    wchar_t cls[64];
-    if (!GetClassNameW(h, cls, 64)) cls[0] = 0;
-    if (!wcscmp(cls, L"ApplicationFrameWindow")) {
-        // New Media Player: the frame lives in ApplicationFrameHost.exe and
-        // hosts this process's CoreWindow.
-        CoreCtx cc{c->pid, false};
-        EnumChildWindows(h, FindCoreProc, reinterpret_cast<LPARAM>(&cc));
-        if (cc.found) {
-            c->uwpFrame = h;
-            return FALSE;
-        }
-        return TRUE;
-    }
-    DWORD pid = 0;
-    GetWindowThreadProcessId(h, &pid);
-    if (pid != c->pid) return TRUE;
-    if (!wcscmp(cls, L"WMPlayerApp") && (!c->wmp || IsWindowVisible(h))) c->wmp = h;
-    if (!IsWindowVisible(h) || IsIconic(h) || IsCloaked(h)) return TRUE;
-    if (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
-    if (GetWindow(h, GW_OWNER)) return TRUE;
-    RECT r;
-    if (!GetWindowRect(h, &r)) return TRUE;
-    const long long area = static_cast<long long>(r.right - r.left) * (r.bottom - r.top);
-    if (area > c->area) {
-        c->area = area;
-        c->largest = h;
-    }
-    return TRUE;
-}
-
-HWND FindPlayer(HWND self) {
-    FindCtx c{GetCurrentProcessId(), self, nullptr, nullptr, nullptr, 0};
-    EnumWindows(FindProc, reinterpret_cast<LPARAM>(&c));
-    if (c.uwpFrame) return c.uwpFrame;
-    if (GetHost() == Host::Uwp) return nullptr;  // minimized/suspended: no frame
-    if (c.wmp && IsWindowVisible(c.wmp)) return c.wmp;
-    return c.largest ? c.largest : c.wmp;
-}
-
-void UpdateDock(View* v, double now, bool allowFind);
-
-void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
-    View* v = g_view;
-    if (!v || !v->hwnd || !v->attached || hwnd != v->player || idObject != OBJID_WINDOW ||
-        idChild != CHILDID_SELF)
-        return;
-    UpdateDock(v, NowSec(), false);
-}
-
-void HookPlayer(View* v) {
-    if (v->hook) {
-        UnhookWinEvent(v->hook);
-        v->hook = nullptr;
-    }
-    if (!v->attached || !v->player) return;
-    DWORD pid = 0;
-    DWORD tid = GetWindowThreadProcessId(v->player, &pid);
-    // Follows moves at once; the timer poll still covers everything else.
-    v->hook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
-                              WinEventProc, pid, tid, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
-    if (!v->hook) Wh_Log(L"Spectrum: no move hook (%lu), following by polling", GetLastError());
-}
-
-void UpdateDock(View* v, double now, bool allowFind) {
-    HWND self = v->hwnd;
-    if (!self) return;
-    if (allowFind && (!v->player || !IsWindow(v->player) || now >= v->nextFind)) {
-        HWND p = FindPlayer(self);
-        v->nextFind = now + (p ? 0.5 : 0.25);
-        if (p != v->player) {
-            v->player = p;
-            HookPlayer(v);
-            if (p) {
-                wchar_t cls[64];
-                if (!GetClassNameW(p, cls, 64)) cls[0] = 0;
-                Wh_Log(L"Spectrum: docking to %p (%ls)", static_cast<void*>(p), cls);
-            }
-        }
-    }
-    HWND p = v->player;
-    RECT pr{};
-    bool show = p && IsWindow(p) && IsWindowVisible(p) && !IsIconic(p) && !IsCloaked(p) &&
-                FrameRect(p, &pr);
-    RECT want{};
-    if (show) {
-        const int h = Scale(g_dockHeightDip, DpiOf(self));
-        MONITORINFO mi{};
-        mi.cbSize = sizeof mi;
-        GetMonitorInfoW(MonitorFromRect(&pr, MONITOR_DEFAULTTONEAREST), &mi);
-        int y = 0;
-        if (pr.bottom + h <= mi.rcWork.bottom) y = pr.bottom;     // under the player
-        else if (pr.top - h >= mi.rcWork.top) y = pr.top - h;     // no room: above it
-        else show = false;                                        // maximized: hide
-        want = RECT{pr.left, y, pr.right, y + h};
-    }
-    if (!show) {
-        if (IsWindowVisible(self)) ShowWindow(self, SW_HIDE);
-        return;
-    }
-    v->dock = want;
-    if (v->inSizeMove) return;
-
-    RECT cur{};
-    GetWindowRect(self, &cur);
-    const bool posOk = EqualRect(&cur, &want) && IsWindowVisible(self);
-
-    // Keep it just above the player in z-order (never topmost, never owned).
-    bool zOk = true;
-    HWND after = nullptr;
-    if (!(GetWindowLongPtrW(p, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
-        HWND prev = GetWindow(p, GW_HWNDPREV);
-        HWND a = prev;
-        while (a && a != self && !IsWindowVisible(a)) a = GetWindow(a, GW_HWNDPREV);
-        if (a != self) {
-            if (now >= v->nextZ) {
-                zOk = false;
-                after = (!prev || (GetWindowLongPtrW(prev, GWL_EXSTYLE) & WS_EX_TOPMOST)) ? HWND_TOP : prev;
-                v->nextZ = now + 0.1;
-            }
-        }
-    }
-    if (posOk && zOk) return;
-    UINT flags = SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER;
-    if (zOk) flags |= SWP_NOZORDER;
-    SetWindowPos(self, after, want.left, want.top, want.right - want.left, want.bottom - want.top, flags);
 }
 
 // ---------------------------------------------------------------- layout ---
@@ -3055,7 +2825,7 @@ void Resize(View* v) {
     RECT rc{};
     GetClientRect(v->hwnd, &rc);
     const int w = std::max(1, static_cast<int>(rc.right)), h = std::max(1, static_cast<int>(rc.bottom));
-    v->dpi = Embedded() ? static_cast<UINT>(g_embedDpi.load()) : DpiOf(v->hwnd);
+    v->dpi = static_cast<UINT>(g_embedDpi.load());
     if (!v->memDC) v->memDC = CreateCompatibleDC(nullptr);
     if (!v->memDC) return;
     if (w != v->bw || h != v->bh || !v->dib) {
@@ -3244,13 +3014,8 @@ void BuildBaseOver(View* v, Rgb bg, std::vector<uint32_t>& out) {
     const Palette& pal = v->pal;
     for (int y = y0; y < y1; ++y) {
         uint32_t* row = px + static_cast<size_t>(y) * W;
-        if (pal.see) {
-            const int a = static_cast<int>(pal.plotTintAlpha * 256);
-            for (int x = x0; x < x1; ++x) Blend(row[x], pal.plotTint, a);
-        } else {
-            const uint32_t c = Pack(Mix(pal.plotTop, pal.plotBottom, (y - y0) / std::max(1.0, y1 - y0 - 1.0)));
-            std::fill(row + x0, row + x1, c);
-        }
+        const int a = static_cast<int>(pal.plotTintAlpha * 256);
+        for (int x = x0; x < x1; ++x) Blend(row[x], pal.plotTint, a);
     }
 
     HDC dc = v->memDC;
@@ -3368,13 +3133,8 @@ void BuildBaseOver(View* v, Rgb bg, std::vector<uint32_t>& out) {
 }
 
 void BuildBase(View* v) {
-    if (v->pal.see) {
-        BuildBaseOver(v, {0, 0, 0}, v->base);
-        BuildBaseOver(v, {255, 255, 255}, v->baseWhite);
-    } else {
-        BuildBaseOver(v, kBg, v->base);
-        v->baseWhite.clear();
-    }
+    BuildBaseOver(v, {0, 0, 0}, v->base);
+    BuildBaseOver(v, {255, 255, 255}, v->baseWhite);
     v->baseValid = true;
 }
 
@@ -3439,22 +3199,10 @@ void Render(View* v) {
     GdiFlush();
     std::memcpy(v->bits, v->base.data(), v->base.size() * sizeof(uint32_t));
     DrawCurve(v);
-    if (v->pal.see && v->baseWhite.size() == v->base.size()) {
+    if (v->baseWhite.size() == v->base.size()) {
         v->frameBlack.assign(v->bits, v->bits + v->base.size());
         std::memcpy(v->bits, v->baseWhite.data(), v->baseWhite.size() * sizeof(uint32_t));
         DrawCurve(v);
-    }
-}
-
-void Paint(View* v, HWND h, HDC dc) {
-    if (v && v->memDC && v->bits) {
-        BitBlt(dc, 0, 0, v->bw, v->bh, v->memDC, 0, 0, SRCCOPY);
-    } else {
-        RECT rc;
-        GetClientRect(h, &rc);
-        HBRUSH b = CreateSolidBrush(RGB(kBg.r, kBg.g, kBg.b));
-        FillRect(dc, &rc, b);
-        DeleteObject(b);
     }
 }
 
@@ -3466,22 +3214,14 @@ void ApplySettings(View* v) {
     const bool axis = s.freqStartHz != o.freqStartHz || s.freqEndHz != o.freqEndHz ||
                       s.rangeMaxDb != o.rangeMaxDb || s.rangeMinDb != o.rangeMinDb ||
                       s.logScale != o.logScale || s.logAmount != o.logAmount;
-    const bool attachChanged = s.attach != o.attach;
     v->s = s;
     if (axis) {
         v->mapValid = false;
         v->baseValid = false;
         v->lastFrameVisible = true;
     }
-    if (attachChanged) {
-        v->needRecreate = true;
-    } else if (v->hwnd) {
-        Render(v);
-        InvalidateRect(v->hwnd, nullptr, FALSE);
-    }
+    v->dirty = true;  // also when paused: the strip shows the change at once
 }
-
-void PlaceDetached(View* v, const RECT* pr);
 
 // Copies the frame for the UI thread, as premultiplied BGRA. See-through:
 // a pixel drawn over black is its colour times its alpha, and over white
@@ -3490,6 +3230,7 @@ void Publish(View* v) {
     if (!v->bits || v->bw <= 0 || v->bh <= 0) return;
     GdiFlush();
     const size_t n = static_cast<size_t>(v->bw) * static_cast<size_t>(v->bh);
+    if (v->frameBlack.size() != n) return;
     AcquireSRWLockExclusive(&g_embed.lock);
     bool ok = true;
     try {
@@ -3499,19 +3240,15 @@ void Publish(View* v) {
     }
     if (ok) {
         uint32_t* d = g_embed.px.data();
-        if (v->pal.see && v->frameBlack.size() == n) {
-            const uint32_t* k = v->frameBlack.data();
-            for (size_t i = 0; i < n; i++) {
-                const uint32_t b = k[i], w = v->bits[i];
-                const int br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255;
-                const int gap = (static_cast<int>(w >> 16 & 255) - br) + (static_cast<int>(w >> 8 & 255) - bg) +
-                                (static_cast<int>(w & 255) - bb);
-                const int a = std::clamp(255 - gap / 3, 0, 255);
-                d[i] = static_cast<uint32_t>(a) << 24 | static_cast<uint32_t>(std::min(br, a)) << 16 |
-                       static_cast<uint32_t>(std::min(bg, a)) << 8 | static_cast<uint32_t>(std::min(bb, a));
-            }
-        } else {
-            for (size_t i = 0; i < n; i++) d[i] = v->bits[i] | 0xFF000000u;  // GDI leaves alpha at 0
+        const uint32_t* k = v->frameBlack.data();
+        for (size_t i = 0; i < n; i++) {
+            const uint32_t b = k[i], w = v->bits[i];
+            const int br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255;
+            const int gap = (static_cast<int>(w >> 16 & 255) - br) + (static_cast<int>(w >> 8 & 255) - bg) +
+                            (static_cast<int>(w & 255) - bb);
+            const int a = std::clamp(255 - gap / 3, 0, 255);
+            d[i] = static_cast<uint32_t>(a) << 24 | static_cast<uint32_t>(std::min(br, a)) << 16 |
+                   static_cast<uint32_t>(std::min(bg, a)) << 8 | static_cast<uint32_t>(std::min(bb, a));
         }
         g_embed.w = v->bw;
         g_embed.h = v->bh;
@@ -3524,7 +3261,8 @@ void Publish(View* v) {
 void TickEmbedded(View* v, double now, double dt) {
     const int w = g_embedW.load(), h = g_embedH.load();
     if (w <= 0 || h <= 0) return;  // the strip isn't showing: no work
-    bool force = false;
+    bool force = v->dirty;
+    v->dirty = false;
     const int theme = g_embedTheme.load();
     const uint32_t accent = g_embedAccent.load(), accentText = g_embedAccentText.load();
     const uint64_t key = (static_cast<uint64_t>(theme) + 1) << 48 ^ static_cast<uint64_t>(accent) << 24 ^ accentText;
@@ -3560,38 +3298,10 @@ void OnTick(View* v) {
         return;
     }
     if (g_settingsSeq.load() != v->settingsSeq) ApplySettings(v);
-    if (v->needRecreate) return;  // the message loop recreates the window
     const double now = NowSec();
     const double dt = std::clamp(now - v->lastTick, 0.0, 0.25);
     v->lastTick = now;
-    if (Embedded()) {
-        TickEmbedded(v, now, dt);
-        return;
-    }
-    if (v->attached) {
-        UpdateDock(v, now, true);
-    } else if (v->placePending && !v->inSizeMove && now >= v->nextFind) {
-        v->nextFind = now + 0.5;
-        HWND p = FindPlayer(v->hwnd);
-        RECT pr{};
-        if (p && IsWindowVisible(p) && !IsIconic(p) && FrameRect(p, &pr)) {
-            v->placePending = false;
-            PlaceDetached(v, &pr);
-        }
-    }
-    if (!IsWindowVisible(v->hwnd) || IsIconic(v->hwnd)) return;
-    if (Analyze(v, now, dt)) {
-        Render(v);
-        InvalidateRect(v->hwnd, nullptr, FALSE);
-    }
-}
-
-void RememberDetachedRect(HWND h) {
-    RECT r;
-    if (!IsIconic(h) && GetWindowRect(h, &r)) {
-        g_detachedRect = r;
-        g_haveDetachedRect = true;
-    }
+    TickEmbedded(v, now, dt);
 }
 
 LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -3604,25 +3314,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_CREATE:
             SetTimer(h, kTimerId, kTimerMs, nullptr);
             return 0;
-        case WM_ERASEBKGND:
-            return 1;
-        case WM_PAINT: {
-            PAINTSTRUCT ps;
-            HDC dc = BeginPaint(h, &ps);
-            Paint(v, h, dc);
-            EndPaint(h, &ps);
-            return 0;
-        }
-        case WM_PRINTCLIENT:
-            Paint(v, h, reinterpret_cast<HDC>(wp));
-            return 0;
-        case WM_SIZE:
-            if (v && v->hwnd == h && wp != SIZE_MINIMIZED) {
-                Resize(v);
-                Render(v);
-                InvalidateRect(h, nullptr, FALSE);
-            }
-            return 0;
         case WM_TIMER:
             if (v && v->hwnd == h && wp == kTimerId) OnTick(v);
             return 0;
@@ -3632,167 +3323,21 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case kMsgQuit:
             DestroyWindow(h);
             return 0;
-        case WM_CLOSE:  // closed by the user: stays closed until settings change
-            g_userClosed.store(true);
-            g_accepting.store(false);
-            DestroyWindow(h);
-            return 0;
         case WM_DESTROY: {
             KillTimer(h, kTimerId);
-            if (v && !v->attached && v->hwnd == h) RememberDetachedRect(h);
             if (v && v->hwnd == h) v->hwnd = nullptr;
             HWND expected = h;
             g_hwnd.compare_exchange_strong(expected, nullptr);
             return 0;
         }
-        case WM_MOUSEACTIVATE:
-            if (v && v->attached) return MA_NOACTIVATE;
-            break;
-        case WM_NCHITTEST:
-            if (v && v->attached) {  // borderless: the bottom edge sizes it
-                RECT r;
-                GetWindowRect(h, &r);
-                const int y = static_cast<short>(HIWORD(lp));
-                return y >= r.bottom - Scale(6, DpiOf(h)) ? HTBOTTOM : HTCLIENT;
-            }
-            break;
-        case WM_GETMINMAXINFO:
-            if (v) {
-                auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-                const UINT d = DpiOf(h);
-                if (v->attached) {
-                    mm->ptMinTrackSize.y = Scale(48, d);
-                    mm->ptMaxTrackSize.y = Scale(600, d);
-                } else {
-                    mm->ptMinTrackSize.x = Scale(240, d);
-                    mm->ptMinTrackSize.y = Scale(120, d);
-                }
-                return 0;
-            }
-            break;
-        case WM_ENTERSIZEMOVE:
-            if (v) v->inSizeMove = true;
-            return 0;
-        case WM_EXITSIZEMOVE:
-            if (v) {
-                v->inSizeMove = false;
-                if (v->attached) {
-                    RECT r;
-                    GetWindowRect(h, &r);
-                    g_dockHeightDip = std::max(24, MulDiv(r.bottom - r.top, 96, static_cast<int>(DpiOf(h))));
-                    UpdateDock(v, NowSec(), false);
-                } else {
-                    v->placePending = false;  // the user placed it
-                    RememberDetachedRect(h);
-                }
-            }
-            return 0;
-        case WM_WINDOWPOSCHANGING:
-            if (v && v->attached && v->inSizeMove) {  // only the height may change
-                auto* p = reinterpret_cast<WINDOWPOS*>(lp);
-                if (!(p->flags & SWP_NOMOVE)) {
-                    p->x = v->dock.left;
-                    p->y = v->dock.top;
-                }
-                if (!(p->flags & SWP_NOSIZE)) p->cx = v->dock.right - v->dock.left;
-            }
-            break;
-        case WM_DPICHANGED:
-            if (v) {
-                v->dpi = HIWORD(wp);
-                if (!v->attached) {
-                    const RECT* r = reinterpret_cast<const RECT*>(lp);
-                    SetWindowPos(h, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
-                                 SWP_NOZORDER | SWP_NOACTIVATE);
-                }
-                Resize(v);
-                Render(v);
-                InvalidateRect(h, nullptr, FALSE);
-            }
-            return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
 }
 
-void PlaceDetached(View* v, const RECT* pr) {
-    HWND h = v->hwnd;
-    if (g_haveDetachedRect && MonitorFromRect(&g_detachedRect, MONITOR_DEFAULTTONULL)) {
-        const RECT& r = g_detachedRect;
-        SetWindowPos(h, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
-        return;
-    }
-    const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(h, GWL_STYLE));
-    const DWORD ex = static_cast<DWORD>(GetWindowLongPtrW(h, GWL_EXSTYLE));
-    // Sized for its current monitor; if it lands on one with another DPI,
-    // WM_DPICHANGED rescales it.
-    const UINT dpi = DpiOf(h);
-    RECT wr{0, 0, Scale(560, dpi), Scale(220, dpi)};
-    AdjustWindowRectExForDpi(&wr, style, FALSE, ex, dpi);
-    const int w = wr.right - wr.left, hh = wr.bottom - wr.top;
-    MONITORINFO mi{};
-    mi.cbSize = sizeof mi;
-    GetMonitorInfoW(pr ? MonitorFromRect(pr, MONITOR_DEFAULTTONEAREST) : MonitorFromWindow(h, MONITOR_DEFAULTTOPRIMARY),
-                    &mi);
-    const RECT wa = mi.rcWork;
-    const int gap = Scale(8, dpi);
-    int x = wa.left + (wa.right - wa.left - w) / 2, y = wa.top + (wa.bottom - wa.top - hh) / 2;
-    if (pr) {
-        const POINT cand[] = {{pr->left, pr->bottom + gap},
-                              {pr->right + gap, pr->top},
-                              {pr->left - w - gap, pr->top},
-                              {pr->left, pr->top - hh - gap}};
-        bool placed = false;
-        for (const POINT& c : cand)
-            if (c.x >= wa.left && c.y >= wa.top && c.x + w <= wa.right && c.y + hh <= wa.bottom) {
-                x = c.x;
-                y = c.y;
-                placed = true;
-                break;
-            }
-        if (!placed) {  // no room around it: overlap the player's bottom edge
-            x = std::clamp(static_cast<int>(pr->left), static_cast<int>(wa.left), static_cast<int>(wa.right) - w);
-            y = std::clamp(static_cast<int>(pr->bottom) - hh, static_cast<int>(wa.top), static_cast<int>(wa.bottom) - hh);
-        }
-    }
-    SetWindowPos(h, nullptr, x, y, w, hh, SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
+// Never shown (see g_embed): it only owns the timer and the bitmap.
 bool CreateViewWindow(View* v) {
-    v->attached = v->s.attach && !Embedded();
-    v->player = nullptr;
-    v->nextFind = 0;
-    v->inSizeMove = false;
-    HookPlayer(v);  // drops any hook from a previous window
-    if (Embedded()) {
-        // Never shown (see g_embed): it only owns the timer and the bitmap.
-        HWND h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClassName, kTitle, WS_POPUP, 0, 0,
-                                 std::max(1, g_embedW.load()), std::max(1, g_embedH.load()), nullptr, nullptr,
-                                 ModuleInstance(), v);
-        if (!h) {
-            Wh_Log(L"Spectrum: CreateWindowEx failed (%lu)", GetLastError());
-            return false;
-        }
-        v->hwnd = h;
-        g_hwnd.store(h);
-        Resize(v);
-        return true;
-    }
-    const DWORD ex = WS_EX_TOOLWINDOW | (v->attached ? WS_EX_NOACTIVATE : 0);
-    const DWORD style = v->attached ? WS_POPUP : (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME);
-
-    HWND p = FindPlayer(nullptr);
-    RECT pr{};
-    const bool havePr = p && IsWindowVisible(p) && !IsIconic(p) && FrameRect(p, &pr);
-    POINT org{0, 0};
-    if (havePr) {
-        org = POINT{pr.left, pr.bottom};  // so the window starts on the player's monitor (DPI)
-    } else {
-        MONITORINFO mi{};
-        mi.cbSize = sizeof mi;
-        GetMonitorInfoW(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
-        org = POINT{mi.rcWork.left + 100, mi.rcWork.top + 100};
-    }
-    HWND h = CreateWindowExW(ex, kClassName, kTitle, style, org.x, org.y, 320, 120, nullptr, nullptr,
+    HWND h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClassName, kTitle, WS_POPUP, 0, 0,
+                             std::max(1, g_embedW.load()), std::max(1, g_embedH.load()), nullptr, nullptr,
                              ModuleInstance(), v);
     if (!h) {
         Wh_Log(L"Spectrum: CreateWindowEx failed (%lu)", GetLastError());
@@ -3800,43 +3345,12 @@ bool CreateViewWindow(View* v) {
     }
     v->hwnd = h;
     g_hwnd.store(h);
-    v->dpi = DpiOf(h);
-    if (g_dwmSet) {
-        const BOOL dark = TRUE;
-        g_dwmSet(h, kDwmDarkMode, &dark, sizeof dark);
-        if (v->attached) {
-            const DWORD corner = 3;  // DWMWCP_ROUNDSMALL
-            g_dwmSet(h, kDwmCornerPreference, &corner, sizeof corner);
-        } else {
-            const COLORREF caption = RGB(kBg.r, kBg.g, kBg.b);
-            g_dwmSet(h, kDwmCaptionColor, &caption, sizeof caption);
-        }
-    }
-    if (v->attached) {
-        Resize(v);
-        UpdateDock(v, NowSec(), true);  // shows it once the player is there
-    } else {
-        PlaceDetached(v, havePr ? &pr : nullptr);
-        v->placePending = !havePr && !g_haveDetachedRect;
-        ShowWindow(h, SW_SHOWNOACTIVATE);
-    }
     Resize(v);
-    Render(v);
-    InvalidateRect(h, nullptr, FALSE);
     return true;
-}
-
-void Recreate(View* v) {
-    HWND old = v->hwnd;
-    v->hwnd = nullptr;
-    if (old && !v->attached) RememberDetachedRect(old);
-    CreateViewWindow(v);
-    if (old) DestroyWindow(old);
 }
 
 DWORD WINAPI ThreadProc(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    LoadDwm();
     HINSTANCE inst = ModuleInstance();
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof wc;
@@ -3853,7 +3367,6 @@ DWORD WINAPI ThreadProc(void*) {
         UnregisterClassW(kClassName, inst);
         return 0;
     }
-    g_view = v;
     v->settingsSeq = g_settingsSeq.load();
     v->s = ReadSettings();
     v->lastTick = NowSec();
@@ -3864,18 +3377,11 @@ DWORD WINAPI ThreadProc(void*) {
             if (r <= 0) break;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
-            if (v->needRecreate && !g_quit.load()) {
-                v->needRecreate = false;
-                Recreate(v);
-            }
-            if (!v->hwnd) break;  // closed by the user
+            if (!v->hwnd) break;
         }
     }
     if (v->hwnd) DestroyWindow(v->hwnd);
-    v->attached = false;
-    HookPlayer(v);  // unhook
     FreeGdi(v);
-    g_view = nullptr;
     delete v;
     g_hwnd.store(nullptr);
     UnregisterClassW(kClassName, inst);
@@ -3956,15 +3462,7 @@ void Configure(const Settings& in) {
     }
     ReapThreadIfExited();
     if (!s.show) {
-        g_userClosed.store(false);
         StopAudio(StopThread());
-    } else if (g_userClosed.load()) {
-        if (changed) {  // closed by the user: reopen on the next settings change
-            StopThread();
-            g_userClosed.store(false);
-            StartAudio();
-            StartThread();
-        }
     } else {
         StartAudio();
         if (!g_thread) StartThread();
@@ -4002,14 +3500,7 @@ void Shutdown() {
     using namespace detail;
     AcquireSRWLockExclusive(&g_ctlLock);
     g_shutdown = true;
-    const bool stopped = StopThread();
-    StopAudio(stopped);
-    if (stopped && g_dwmModule) {
-        FreeLibrary(g_dwmModule);
-        g_dwmModule = nullptr;
-        g_dwmGet = nullptr;
-        g_dwmSet = nullptr;
-    }
+    StopAudio(StopThread());
     ReleaseSRWLockExclusive(&g_ctlLock);
 }
 
@@ -4019,8 +3510,10 @@ std::atomic<bool> g_spectrumOn{false};
 
 void ConfigureSpectrum() {
     spectrum::Settings s;
-    s.show = QuickBool(Quick::Spectrum);
-    s.attach = Wh_GetIntSetting(L"spectrum.attach") != 0;
+    // The new Media Player only: a window of its own over classic Windows
+    // Media Player looked out of place (and that player has no room for a
+    // strip of the mod's own).
+    s.show = QuickBool(Quick::Spectrum) && spectrum::detail::Embedded();
     s.averaging = Wh_GetIntSetting(L"spectrum.averagingFft") != 0;
     s.logScale = Wh_GetIntSetting(L"spectrum.logScale") != 0;
     s.freqStartHz = IntSetting(L"spectrum.freqStartHz", 1, 96000);
@@ -5393,7 +4886,7 @@ void FindArt() {
             if (!box) return;
             StopArtWait();
             g_specVis = winrt::make_weak(box);
-            if (g_specPopup) HoldArt(spectrum::detail::g_dockHeightDip);
+            if (g_specPopup) HoldArt(spectrum::detail::kStripHeightDip);
         } catch (...) {
         }
     });
@@ -5426,7 +4919,7 @@ void PlaceStrip() {
     auto bar = g_specBar.get();
     auto window = wux::Window::Current();
     auto content = window ? window.Content().try_as<wux::FrameworkElement>() : nullptr;
-    const double h = spectrum::detail::g_dockHeightDip;
+    const double h = spectrum::detail::kStripHeightDip;
     bool show = bar && content && bar.IsLoaded() && Shown(bar);
     wf::Point at{};
     double w = 0;
@@ -5743,6 +5236,540 @@ void Stop() {
 }  // namespace ui
 
 // ---------------------------------------------------------------------------
+// Classic Windows Media Player's power button (wmplayer.exe only)
+//
+// The new Media Player's Windhawk logo, just right of the volume slider: lit
+// when Main power is on, faded when off. A click switches Main power, a
+// right-click opens the same quick settings as in the new Media Player.
+//
+// WMP draws its control bar itself (no window per control, and accessibility
+// only reports the whole bar), so the button is a small layered window owned
+// by the player's main window: always just above it, hidden with it when it
+// is minimized. It goes by the bar's layout: the transport controls are
+// centered, and their rounded frame ends 200 px (at 100%) right of the
+// center, its middle 34 px above the window's bottom edge. It has its own
+// thread, per-monitor DPI aware, so all sizes are physical pixels.
+// ---------------------------------------------------------------------------
+
+namespace wmpbutton {
+
+constexpr wchar_t kClass[] = L"MediaPlayerDsp.WmpButton";
+constexpr UINT kMsgQuit = WM_APP + 1;
+constexpr int kPillRight = 200;          // the controls' frame: right edge, from the center
+constexpr int kPillMidFromBottom = 34;   // and its middle, from the bottom edge
+constexpr int kGap = 6, kSize = 28, kLogoBox = 18;
+constexpr int kMinWidth = 560;           // narrower: WMP lays its bar out differently
+constexpr COLORREF kBlue = RGB(8, 108, 212);  // WMP's own control glyphs
+
+HANDLE g_thread = nullptr;
+DWORD g_threadId = 0;
+std::atomic<bool> g_quit{false};
+std::atomic<HWND> g_menuOwner{nullptr};  // while the right-click menu is open
+
+// Button thread only.
+HWND g_hwnd = nullptr;
+HWND g_tip = nullptr;
+HWND g_player = nullptr;
+HWINEVENTHOOK g_hook = nullptr;
+HMODULE g_comctl = nullptr;
+HMODULE g_dwm = nullptr;
+using DwmGetFn = HRESULT(WINAPI*)(HWND, DWORD, void*, DWORD);
+DwmGetFn g_dwmGet = nullptr;
+ULONGLONG g_nextFind = 0;
+bool g_hover = false, g_pressed = false;
+int g_look = -1;   // what the window shows: bit 0 on, bit 1 hover, bit 2 pressed, size << 3
+int g_tipOn = -1;  // what the tooltip says
+bool g_loggedPlace = false;
+RECT g_at{};
+
+struct FindCtx {
+    DWORD pid;
+    HWND found;
+};
+
+// A named function: 32-bit callbacks are stdcall, which lambdas aren't.
+BOOL CALLBACK FindWmpProc(HWND h, LPARAM lp) {
+    auto* c = reinterpret_cast<FindCtx*>(lp);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != c->pid) return TRUE;
+    wchar_t cls[32];
+    if (!GetClassNameW(h, cls, 32) || wcscmp(cls, L"WMPlayerApp")) return TRUE;
+    c->found = h;
+    return IsWindowVisible(h) ? FALSE : TRUE;  // a visible one ends the search
+}
+
+HWND FindWmp() {
+    FindCtx c{GetCurrentProcessId(), nullptr};
+    EnumWindows(FindWmpProc, reinterpret_cast<LPARAM>(&c));
+    return c.found;
+}
+
+bool IsCloaked(HWND h) {
+    DWORD cloaked = 0;
+    return g_dwmGet && SUCCEEDED(g_dwmGet(h, 14 /* DWMWA_CLOAKED */, &cloaked, sizeof cloaked)) && cloaked;
+}
+
+// The visible frame (without the invisible resize borders), physical pixels.
+bool FrameRect(HWND h, RECT* r) {
+    if (g_dwmGet && SUCCEEDED(g_dwmGet(h, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, r, sizeof *r)) &&
+        r->right > r->left && r->bottom > r->top)
+        return true;
+    return GetWindowRect(h, r) != FALSE;
+}
+
+// WMP is scaled to its monitor's DPI whatever its own DPI awareness.
+UINT MonitorDpi(const RECT& r) {
+    using Fn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static const Fn fn = [] {
+        HMODULE m = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        return m ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "GetDpiForMonitor"))) : nullptr;
+    }();
+    UINT x = 96, y = 96;
+    if (fn && SUCCEEDED(fn(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), 0 /* effective */, &x, &y)) && x)
+        return x;
+    return 96;
+}
+
+// Where the button goes (see above); false when it shouldn't show.
+bool Place(RECT* at) {
+    HWND p = g_player;
+    if (!p || !IsWindow(p) || !IsWindowVisible(p) || IsIconic(p) || IsCloaked(p)) return false;
+    RECT fr{};
+    if (!FrameRect(p, &fr)) return false;
+    const UINT dpi = MonitorDpi(fr);
+    auto S = [dpi](int v) { return MulDiv(v, static_cast<int>(dpi), 96); };
+    if (fr.right - fr.left < S(kMinWidth)) return false;
+    const int size = S(kSize);
+    const int left = (fr.left + fr.right) / 2 + S(kPillRight) + S(kGap);
+    const int top = fr.bottom - 1 - S(kPillMidFromBottom) - size / 2;
+    *at = RECT{left, top, left + size, top + size};
+    return true;
+}
+
+// ui::kLogo (a XAML path: F, M, L, C and Z) as a GDI path, k pixels a unit.
+void LogoPath(HDC dc, double k, double ox, double oy) {
+    const wchar_t* p = ui::kLogo;
+    auto skip = [&p] {
+        while (*p == L' ' || *p == L',') ++p;
+    };
+    auto num = [&](double& out) {
+        skip();
+        wchar_t* end = nullptr;
+        out = wcstod(p, &end);
+        if (end == p) return false;
+        p = end;
+        return true;
+    };
+    auto pt = [&](double x, double y) {
+        return POINT{static_cast<LONG>(std::lround(x * k + ox)), static_cast<LONG>(std::lround(y * k + oy))};
+    };
+    BeginPath(dc);
+    wchar_t cmd = 0;
+    for (;;) {
+        skip();
+        if (!*p) break;
+        if ((*p >= L'A' && *p <= L'Z') || (*p >= L'a' && *p <= L'z')) {
+            cmd = *p++;
+            if (cmd == L'F') {
+                double rule;
+                num(rule);  // F1: nonzero, the fill mode set below
+                continue;
+            }
+            if (cmd == L'Z') {
+                CloseFigure(dc);
+                continue;
+            }
+        }
+        double v[6];
+        if (cmd == L'M' || cmd == L'L') {
+            if (!num(v[0]) || !num(v[1])) break;
+            POINT q = pt(v[0], v[1]);
+            if (cmd == L'M') {
+                MoveToEx(dc, q.x, q.y, nullptr);
+                cmd = L'L';  // more points after M are lines
+            } else {
+                LineTo(dc, q.x, q.y);
+            }
+        } else if (cmd == L'C') {
+            bool ok = true;
+            for (double& d : v) ok = ok && num(d);
+            if (!ok) break;
+            const POINT q[3] = {pt(v[0], v[1]), pt(v[2], v[3]), pt(v[4], v[5])};
+            PolyBezierTo(dc, q, 3);
+        } else {
+            break;
+        }
+    }
+    EndPath(dc);
+}
+
+// The button's pixels, premultiplied BGRA: the logo (lit or faded) over a
+// see-through square, a soft circle behind it under the pointer. Alpha is at
+// least 1 everywhere, so the whole square takes the mouse.
+std::vector<uint32_t> Draw(int size, bool on, bool hover, bool pressed) {
+    constexpr int ss = 4;  // supersampling: GDI paths have no anti-aliasing
+    const int big = size * ss;
+    std::vector<uint32_t> out(static_cast<size_t>(size) * size, 0x01000000u);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = big;
+    bi.bmiHeader.biHeight = -big;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HBITMAP bmp = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (!bmp || !bits) {
+        if (bmp) DeleteObject(bmp);
+        if (dc) DeleteDC(dc);
+        return out;
+    }
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    memset(bits, 0, static_cast<size_t>(big) * big * 4);
+    const double box = static_cast<double>(kLogoBox) * size / kSize * ss;
+    const double o = (big - box) / 2;
+    LogoPath(dc, box / 16, o, o);
+    SetPolyFillMode(dc, WINDING);
+    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(WHITE_BRUSH));
+    FillPath(dc);
+    SelectObject(dc, oldBrush);
+    GdiFlush();
+    const auto* px = static_cast<const uint32_t*>(bits);
+    const double half = size / 2.0;
+    const double bgLevel = pressed ? 0.16 : hover ? 0.09 : 0.0;
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            int cover = 0, inCircle = 0;
+            for (int sy = 0; sy < ss; ++sy)
+                for (int sx = 0; sx < ss; ++sx) {
+                    if (px[static_cast<size_t>(y * ss + sy) * big + x * ss + sx] & 0xFF) ++cover;
+                    const double dx = x + (sx + 0.5) / ss - half, dy = y + (sy + 0.5) / ss - half;
+                    if (dx * dx + dy * dy <= half * half) ++inCircle;
+                }
+            const double logo = cover / double(ss * ss) * (on ? 1.0 : 0.35);
+            const double bg = inCircle / double(ss * ss) * bgLevel;  // black: adds no colour
+            const double a = std::max(logo + bg * (1 - logo), 1 / 255.0);
+            auto ch = [](double v) { return static_cast<uint32_t>(std::lround(std::clamp(v, 0.0, 1.0) * 255)); };
+            out[static_cast<size_t>(y) * size + x] = ch(a) << 24 | ch(GetRValue(kBlue) / 255.0 * logo) << 16 |
+                                                     ch(GetGValue(kBlue) / 255.0 * logo) << 8 |
+                                                     ch(GetBValue(kBlue) / 255.0 * logo);
+        }
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    return out;
+}
+
+void Paint(const RECT& at, int look) {
+    const int size = at.right - at.left;
+    const std::vector<uint32_t> px = Draw(size, look & 1, look & 2, look & 4);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = size;
+    bi.bmiHeader.biHeight = -size;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    void* bits = nullptr;
+    HBITMAP bmp = mem ? CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (bmp && bits) {
+        memcpy(bits, px.data(), px.size() * 4);
+        HGDIOBJ old = SelectObject(mem, bmp);
+        POINT pos{at.left, at.top}, src{0, 0};
+        SIZE sz{size, size};
+        BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(g_hwnd, screen, &pos, &sz, mem, &src, 0, &bf, ULW_ALPHA);
+        SelectObject(mem, old);
+    }
+    if (bmp) DeleteObject(bmp);
+    if (mem) DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+}
+
+void SetTip(bool on) {
+    if (!g_tip || g_tipOn == static_cast<int>(on)) return;
+    g_tipOn = on;
+    TOOLINFOW ti{};
+    ti.cbSize = TTTOOLINFOW_V2_SIZE;
+    ti.hwnd = g_hwnd;
+    ti.uId = reinterpret_cast<UINT_PTR>(g_hwnd);
+    ti.lpszText = const_cast<LPWSTR>(on ? L"Media Player DSP: on\nRight-click for quick settings"
+                                        : L"Media Player DSP: off\nRight-click for quick settings");
+    SendMessageW(g_tip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&ti));
+}
+
+void Refresh() {
+    if (!g_hwnd) return;
+    RECT at{};
+    if (!ui::ShowButtonSetting() || !Place(&at)) {
+        if (IsWindowVisible(g_hwnd)) ShowWindow(g_hwnd, SW_HIDE);
+        g_hover = g_pressed = false;
+        return;
+    }
+    const bool on = DspMainPower();
+    SetTip(on);
+    const int look = (on ? 1 : 0) | (g_hover ? 2 : 0) | (g_pressed ? 4 : 0) | (at.right - at.left) << 3;
+    if (look != g_look) {
+        Paint(at, look);  // also moves it
+        g_look = look;
+    } else if (!EqualRect(&at, &g_at)) {
+        SetWindowPos(g_hwnd, nullptr, at.left, at.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    g_at = at;
+    if (!IsWindowVisible(g_hwnd)) ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
+    if (!g_loggedPlace) {
+        g_loggedPlace = true;
+        Wh_Log(L"WMP button at %ld,%ld (%ld px)", at.left, at.top, at.right - at.left);
+    }
+}
+
+// A quick setting from the menu, applied here as a settings change would be.
+void Apply(Quick q, int value) {
+    const int now = ui::QuickNow(q);
+    const int next = value < 0 ? !now : value;
+    if (q == Quick::Power) {
+        DspSetMainPower(next != 0);
+        return;
+    }
+    if (next == now) return;  // the choice already in use
+    SaveQuick(q, next);
+    Wh_Log(L"Quick setting %s = %d (WMP menu)", kQuickNames[static_cast<int>(q)], next);
+    LoadSettings();
+    ConfigureSpectrum();
+}
+
+void ShowMenu() {
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    // Command ids: 1 + quick * 16 + (value + 1); value -1 is an on/off item.
+    auto add = [](HMENU m, PCWSTR text, Quick q, int value = -1) {
+        const int now = ui::QuickNow(q);
+        MENUITEMINFOW mi{};
+        mi.cbSize = sizeof mi;
+        mi.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_STRING;
+        mi.fType = value < 0 ? MFT_STRING : MFT_RADIOCHECK;
+        mi.fState = (value < 0 ? now != 0 : now == value) ? MFS_CHECKED : 0;
+        mi.wID = 1 + static_cast<UINT>(q) * 16 + static_cast<UINT>(value + 1);
+        mi.dwTypeData = const_cast<LPWSTR>(text);
+        InsertMenuItemW(m, GetMenuItemCount(m), TRUE, &mi);
+    };
+    auto sub = [menu](PCWSTR text) {
+        HMENU m = CreatePopupMenu();
+        AppendMenuW(menu, MF_POPUP | MF_STRING, reinterpret_cast<UINT_PTR>(m), text);
+        return m;
+    };
+    add(menu, L"Main power", Quick::Power);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    HMENU fx = sub(L"Active FX");
+    add(fx, L"AudiophileX", Quick::Fx, static_cast<int>(Fx::Apx));
+    add(fx, L"PowerFX", Quick::Fx, static_cast<int>(Fx::PowerFx));
+    add(fx, L"Studio Sound FX", Quick::Fx, static_cast<int>(Fx::StudioSound));
+    add(fx, L"(none)", Quick::Fx, static_cast<int>(Fx::None));
+    HMENU amp = sub(L"Amp selection");
+    add(amp, L"Natural", Quick::Amp, 0);
+    add(amp, L"Reference", Quick::Amp, 1);
+    add(amp, L"Euphonic", Quick::Amp, 2);
+    add(amp, L"Dynamic-XSPL", Quick::Amp, 3);
+    HMENU loud = sub(L"Loudness");
+    add(loud, L"1 dB louder than normal playback", Quick::Loudness, 0);
+    add(loud, L"2 dB louder", Quick::Loudness, 1);
+    add(loud, L"3 dB louder", Quick::Loudness, 2);
+    add(loud, L"Same loudness as normal playback", Quick::Loudness, 3);
+    add(menu, L"HQ processing (4x oversampled)", Quick::Hq);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    // No Frequency curve: it is the new Media Player's only.
+    add(menu, L"Crossfader", Quick::Fades);
+    add(menu, L"Beep sound", Quick::Beep);
+    add(menu, L"Output limiter", Quick::Limiter);
+    // A menu closes on an outside click only while its window is in front.
+    SetForegroundWindow(g_hwnd);
+    g_menuOwner = g_hwnd;
+    const UINT cmd = static_cast<UINT>(TrackPopupMenuEx(
+        menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_LEFTALIGN | TPM_NONOTIFY, g_at.left,
+        g_at.top, g_hwnd, nullptr));
+    g_menuOwner = nullptr;
+    PostMessageW(g_hwnd, WM_NULL, 0, 0);
+    DestroyMenu(menu);  // and its submenus
+    if (g_player && IsWindow(g_player)) SetForegroundWindow(g_player);
+    if (cmd) Apply(static_cast<Quick>((cmd - 1) / 16), static_cast<int>((cmd - 1) % 16) - 1);
+    Refresh();
+}
+
+LRESULT CALLBACK Proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_MOUSEMOVE:
+            if (!g_hover) {
+                g_hover = true;
+                TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, h, 0};
+                TrackMouseEvent(&t);
+                Refresh();
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            g_hover = false;
+            Refresh();
+            return 0;
+        case WM_LBUTTONDOWN:
+            g_pressed = true;
+            SetCapture(h);
+            Refresh();
+            return 0;
+        case WM_LBUTTONUP: {
+            const bool was = g_pressed;
+            g_pressed = false;
+            ReleaseCapture();
+            RECT rc{};
+            GetClientRect(h, &rc);
+            const POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+            if (was && PtInRect(&rc, pt)) DspSetMainPower(!DspMainPower());
+            Refresh();
+            return 0;
+        }
+        case WM_CAPTURECHANGED:
+            if (g_pressed) {
+                g_pressed = false;
+                Refresh();
+            }
+            return 0;
+        case WM_RBUTTONUP:
+            ShowMenu();
+            return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+void CALLBACK OnPlayerMoved(HWINEVENTHOOK, DWORD, HWND hwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
+    if (hwnd == g_player && idObject == OBJID_WINDOW && idChild == CHILDID_SELF) Refresh();
+}
+
+void DestroyButton() {
+    if (g_hook) {
+        UnhookWinEvent(g_hook);
+        g_hook = nullptr;
+    }
+    // Gone already if the player's window was (it owns the button).
+    if (g_tip && IsWindow(g_tip)) DestroyWindow(g_tip);
+    if (g_hwnd && IsWindow(g_hwnd)) DestroyWindow(g_hwnd);
+    g_tip = g_hwnd = nullptr;
+    g_look = g_tipOn = -1;
+    g_hover = g_pressed = false;
+}
+
+void CreateButton(HWND player) {
+    HINSTANCE self = spectrum::detail::ModuleInstance();
+    // Owned by the player: always above it, hidden while it's minimized.
+    g_hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClass, L"Media Player DSP",
+                             WS_POPUP, 0, 0, 1, 1, player, nullptr, self, nullptr);
+    if (!g_hwnd) {
+        Wh_Log(L"WMP button: CreateWindowEx failed (%lu)", GetLastError());
+        return;
+    }
+    g_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                            CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, g_hwnd, nullptr, self,
+                            nullptr);
+    if (g_tip) {
+        TOOLINFOW ti{};
+        ti.cbSize = TTTOOLINFOW_V2_SIZE;
+        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        ti.hwnd = g_hwnd;
+        ti.uId = reinterpret_cast<UINT_PTR>(g_hwnd);
+        ti.lpszText = const_cast<LPWSTR>(L"Media Player DSP");
+        SendMessageW(g_tip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
+        SendMessageW(g_tip, TTM_SETMAXTIPWIDTH, 0, 600);  // lets the text break at \n
+    }
+    DWORD pid = 0;
+    const DWORD tid = GetWindowThreadProcessId(player, &pid);
+    g_hook = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, OnPlayerMoved, pid,
+                             tid, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
+    Refresh();
+}
+
+void Tick() {
+    const ULONGLONG now = GetTickCount64();
+    if (!g_player || !IsWindow(g_player) || (g_hwnd && !IsWindow(g_hwnd)) || now >= g_nextFind) {
+        g_nextFind = now + 1000;
+        HWND p = FindWmp();
+        if (p != g_player || (p && (!g_hwnd || !IsWindow(g_hwnd)))) {
+            DestroyButton();
+            g_player = p;
+            if (p) CreateButton(p);
+        }
+    }
+    Refresh();
+}
+
+DWORD WINAPI ThreadProc(void*) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HINSTANCE self = spectrum::detail::ModuleInstance();
+    g_dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (g_dwm)
+        g_dwmGet = reinterpret_cast<DwmGetFn>(reinterpret_cast<void*>(GetProcAddress(g_dwm, "DwmGetWindowAttribute")));
+    // The tooltip class: comctl32 is already in WMP's process.
+    g_comctl = LoadLibraryW(L"comctl32.dll");
+    if (g_comctl) {
+        using InitFn = BOOL(WINAPI*)(const INITCOMMONCONTROLSEX*);
+        auto init = reinterpret_cast<InitFn>(reinterpret_cast<void*>(GetProcAddress(g_comctl, "InitCommonControlsEx")));
+        INITCOMMONCONTROLSEX icc{sizeof icc, ICC_WIN95_CLASSES};
+        if (init) init(&icc);
+    }
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof wc;
+    wc.lpfnWndProc = Proc;
+    wc.hInstance = self;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);  // as WMP's own buttons
+    wc.lpszClassName = kClass;
+    if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"WMP button: RegisterClassEx failed (%lu)", GetLastError());
+        if (g_comctl) FreeLibrary(g_comctl);
+        if (g_dwm) FreeLibrary(g_dwm);
+        return 0;
+    }
+    MSG m;
+    PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);  // the thread's queue, for kMsgQuit
+    const UINT_PTR timer = SetTimer(nullptr, 0, 250, nullptr);
+    Tick();
+    while (!g_quit.load() && GetMessageW(&m, nullptr, 0, 0) > 0) {
+        if (!m.hwnd && m.message == kMsgQuit) break;
+        if (!m.hwnd && m.message == WM_TIMER) {
+            Tick();
+            continue;
+        }
+        TranslateMessage(&m);
+        DispatchMessageW(&m);
+    }
+    KillTimer(nullptr, timer);
+    DestroyButton();
+    UnregisterClassW(kClass, self);
+    if (g_comctl) FreeLibrary(g_comctl);
+    g_dwmGet = nullptr;
+    if (g_dwm) FreeLibrary(g_dwm);
+    return 0;
+}
+
+void Start() {
+    if (spectrum::detail::GetHost() != spectrum::detail::Host::Wmp) return;
+    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadId);
+}
+
+void Stop() {
+    if (!g_thread) return;
+    g_quit = true;
+    if (HWND m = g_menuOwner.load()) PostMessageW(m, WM_CANCELMODE, 0, 0);  // closes the menu
+    PostThreadMessageW(g_threadId, kMsgQuit, 0, 0);  // or the timer sees g_quit
+    WaitForSingleObject(g_thread, INFINITE);
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+}
+
+}  // namespace wmpbutton
+
+// ---------------------------------------------------------------------------
 // Windhawk entry points
 // ---------------------------------------------------------------------------
 
@@ -5755,11 +5782,13 @@ BOOL Wh_ModInit() {
     events::Start();
     ConfigureSpectrum();
     ui::Start();
+    wmpbutton::Start();
     return TRUE;
 }
 
 void Wh_ModUninit() {
     Wh_Log(L"Uninit");
+    wmpbutton::Stop();
     ui::Stop();
     events::Stop();
     spectrum::Shutdown();
