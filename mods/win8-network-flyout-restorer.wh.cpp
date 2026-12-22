@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id             win8-network-flyout-restorer2
+// @id             win8-network-flyout-restorer
 // @name           Windows 8 Network Flyout Recreation
 // @description    This mod recreates the Windows 8/8.1 network flyout, or restores the original one on older Windows builds
 // @version        2.0.0
