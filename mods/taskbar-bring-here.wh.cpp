@@ -4,14 +4,13 @@
 // @name:ru-RU      Перенос окна на монитор по клику на панели задач
 // @description     Move an open window to the clicked taskbar's monitor with a double-click or a modified click
 // @description:ru-RU Переносит открытое окно на монитор, где вы дважды нажали на значок или щёлкнули с клавишей
-// @version         1.0
+// @version         1.1
 // @author          limpompo
 // @github          https://github.com/limpompo
 // @homepage        https://github.com/limpompo/windhawk-mods-limpompo/tree/main/mods/taskbar-bring-here
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -luser32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -23,7 +22,8 @@ Double-click a running app on the destination taskbar. The first click runs
 immediately as usual. The second moves the window instead of toggling it.
 Ctrl+click and Shift+click are alternative triggers. On the same monitor
 and for pinned launchers without a window, Windows handles the click normally.
-Combined buttons are ignored unless you opt into moving the first window.
+Combined buttons are ignored by default. If enabled, the first window in
+taskbar order moves, even if a different window was used more recently.
 */
 // ==/WindhawkModReadme==
 
@@ -50,8 +50,8 @@ Combined buttons are ignored unless you opt into moving the first window.
   $name: Keep maximized windows maximized
   $name:ru-RU: Сохранять развёрнутое состояние окна
 - moveFirst: false
-  $name: Move the first window of a combined taskbar button
-  $name:ru-RU: Переносить первое окно, если под значком несколько окон
+  $name: Move the first window in taskbar order for combined buttons
+  $name:ru-RU: Для группы переносить первое окно по порядку на панели задач
 */
 // ==/WindhawkModSettings==
 
@@ -64,6 +64,8 @@ static UINT interval;
 static bool center, keepMaximized, moveFirst;
 
 static void (WINAPI* originalClick)(void*, void*, int, int, int, int);
+static HRESULT (WINAPI* originalHotKey)(void*, short, unsigned short);
+static DWORD hotKeyThread;
 static int (WINAPI* groupType)(void*);
 static int (WINAPI* itemCount)(void*);
 static void* (WINAPI* getItem)(void*, int);
@@ -111,10 +113,16 @@ static RECT Area(const MONITORINFO& mi, bool tool) {
     return area;
 }
 
-static RECT Place(RECT r, RECT from, RECT to) {
+static RECT Place(RECT r, RECT from, RECT to, UINT srcDpi, UINT dstDpi) {
     LONG w = r.right - r.left, h = r.bottom - r.top;
-    LONG width = std::min(w, to.right - to.left);
-    LONG height = std::min(h, to.bottom - to.top);
+    // Relative offsets use the old size, destination bounds use the new size.
+    LONG width = w, height = h;
+    if (srcDpi && dstDpi && srcDpi != dstDpi) {
+        width = std::max(1, MulDiv(w, dstDpi, srcDpi));
+        height = std::max(1, MulDiv(h, dstDpi, srcDpi));
+    }
+    width = std::min(width, to.right - to.left);
+    height = std::min(height, to.bottom - to.top);
     LONG x = to.left + Offset(r.left - from.left, from.right - from.left - w,
                               to.right - to.left - width);
     LONG y = to.top + Offset(r.top - from.top, from.bottom - from.top - h,
@@ -122,7 +130,7 @@ static RECT Place(RECT r, RECT from, RECT to) {
     return {x, y, x + width, y + height};
 }
 
-static bool MoveHere(HWND hwnd, HMONITOR from, HMONITOR to) {
+static bool MoveHere(HWND hwnd, HMONITOR from, HMONITOR to, HWND tray) {
     MONITORINFO src{sizeof(src)}, dst{sizeof(dst)};
     WINDOWPLACEMENT wp{sizeof(wp)};
     if (!GetMonitorInfo(from, &src) || !GetMonitorInfo(to, &dst) ||
@@ -132,7 +140,10 @@ static bool MoveHere(HWND hwnd, HMONITOR from, HMONITOR to) {
     bool maximize = keepMaximized &&
         (wp.showCmd == SW_SHOWMAXIMIZED || (wp.flags & WPF_RESTORETOMAXIMIZED));
     bool tool = GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW;
-    wp.rcNormalPosition = Place(wp.rcNormalPosition, Area(src, tool), Area(dst, tool));
+    auto awareness = GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(hwnd));
+    UINT srcDpi = awareness == DPI_AWARENESS_PER_MONITOR_AWARE ? GetDpiForWindow(hwnd) : 0;
+    wp.rcNormalPosition = Place(wp.rcNormalPosition, Area(src, tool), Area(dst, tool),
+                                srcDpi, GetDpiForWindow(tray));
     wp.flags = WPF_ASYNCWINDOWPLACEMENT;
     wp.ptMaxPosition = {-1, -1};
     wp.showCmd = SW_SHOWNORMAL;
@@ -154,18 +165,45 @@ static HWND Target(void* group, int index) {
         ? immersiveWindowOf(item) : windowOf(item);
 }
 
+static HRESULT WINAPI OnHotKey(void* self, short key, unsigned short flags) {
+    DWORD previous = hotKeyThread;
+    hotKeyThread = GetCurrentThreadId();
+    HRESULT result = originalHotKey(self, key, flags);
+    hotKeyThread = previous;
+    return result;
+}
+
+static HWND ClickedTaskbar(POINT pt) {
+    INPUT_MESSAGE_SOURCE source{};
+    if (hotKeyThread == GetCurrentThreadId() ||
+        (GetCurrentInputMessageSource(&source) && source.deviceType == IMDT_KEYBOARD) ||
+        GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0 ||
+        GetKeyState(VK_RETURN) < 0 || GetKeyState(VK_SPACE) < 0) {
+        return nullptr;
+    }
+
+    HWND tray = GetAncestor(WindowFromPoint(pt), GA_ROOT);
+    WCHAR name[64];
+    if (!tray || !GetClassNameW(tray, name, ARRAYSIZE(name))) return nullptr;
+    if (wcscmp(name, L"Shell_TrayWnd") && wcscmp(name, L"Shell_SecondaryTrayWnd")) {
+        return nullptr;
+    }
+    return tray;
+}
+
 static void WINAPI OnClick(void* self, void* group, int index, int action,
                            int a, int b) {
     DWORD pos = GetMessagePos();
     POINT pt{GET_X_LPARAM(pos), GET_Y_LPARAM(pos)};
-    HWND hwnd = Target(group, index);
-    HMONITOR to = MonitorFromPoint(pt, MONITOR_DEFAULTTONULL);
+    HWND tray = ClickedTaskbar(pt);
+    HWND hwnd = tray ? Target(group, index) : nullptr;
+    HMONITOR to = tray ? MonitorFromWindow(tray, MONITOR_DEFAULTTONULL) : nullptr;
     HMONITOR from = hwnd ? MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL) : nullptr;
     if (!from || !to || from == to) {
         last = {};
     } else if (Matches({hwnd, to, pt, static_cast<DWORD>(GetMessageTime())}, action,
                        GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0,
-                       GetKeyState(VK_MENU) < 0) && MoveHere(hwnd, from, to)) {
+                       GetKeyState(VK_MENU) < 0) && MoveHere(hwnd, from, to, tray)) {
         return;
     }
     originalClick(self, group, index, action, a, b);
@@ -174,16 +212,15 @@ static void WINAPI OnClick(void* self, void* group, int index, int action,
 static HMODULE taskbar;
 
 BOOL Wh_ModInit() {
-    PCWSTR value = Wh_GetStringSetting(L"gesture");
+    WindhawkUtils::StringSetting value(Wh_GetStringSetting(L"gesture"));
     gesture = !wcscmp(value, L"ctrl") ? Gesture::Ctrl :
               !wcscmp(value, L"shift") ? Gesture::Shift : Gesture::Double;
-    Wh_FreeStringSetting(value);
     interval = std::max(0, Wh_GetIntSetting(L"interval"));
     center = Wh_GetIntSetting(L"center");
     keepMaximized = Wh_GetIntSetting(L"keepMaximized");
     moveFirst = Wh_GetIntSetting(L"moveFirst");
 
-    taskbar = LoadLibraryW(L"taskbar.dll");
+    taskbar = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!taskbar) return FALSE;
     // taskbar.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
@@ -193,6 +230,7 @@ BOOL Wh_ModInit() {
         {{L"public: virtual struct HWND__ * __cdecl CWindowTaskItem::GetWindow(void)"}, &windowOf},
         {{L"public: virtual struct HWND__ * __cdecl CImmersiveTaskItem::GetWindow(void)"}, &immersiveWindowOf},
         {{L"const CImmersiveTaskItem::`vftable'{for `ITaskItem'}"}, &immersiveTable},
+        {{L"public: virtual long __cdecl CTaskListWnd::HandleWinNumHotKey(short,unsigned short)"}, &originalHotKey, OnHotKey},
         {{L"protected: void __cdecl CTaskListWnd::_HandleClick(struct ITaskBtnGroup *,int,enum CTaskListWnd::eCLICKACTION,int,int)"}, &originalClick, OnClick},
     };
     if (!WindhawkUtils::HookSymbols(taskbar, hooks, ARRAYSIZE(hooks))) {
