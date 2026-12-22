@@ -4187,6 +4187,10 @@ void Tick(DockCtx* c) {
                            Automation::AutomationProperties::GetName(item)))
                      : L"";
             if (!name.empty()) {
+                // Our capsule replaces Windows' own name box: never show both.
+                if (Controls::ToolTipService::GetToolTip(item)) {
+                    Controls::ToolTipService::SetToolTip(item, nullptr);
+                }
                 double dpi = DpiOf(c);
                 EnsureLabelWindow(c);
                 if (name != c->labelText || !c->labelBmp) {
@@ -13043,6 +13047,7 @@ enum PopCmd {
     kPcWifiSettings,
     kPcBtSettings,
     kPcBatterySettings,
+    kPcDateSettings,
     kPcCalPrev,
     kPcCalNext,
     kPcCalToday,
@@ -14886,6 +14891,8 @@ float PopLayout(WPaint* w, float W) {
                         ARRAYSIZE(longDate), nullptr);
         text(longDate, X + 14, y, W - 28, 26, 11.5f, FontStyleRegular, kWDim);
         y += 28;
+        sep();
+        link(Tr(L"Date & Time Settings...", L"Pengaturan Tanggal & Waktu..."), kPcDateSettings);
     } else if (g_pop.kind == kPopNotif) {
         // Widgets, each a glass card of its own, like macOS.
         g_pop.cards.clear();
@@ -15336,6 +15343,10 @@ void PopCommand(int cmd, int arg) {
             ClosePopover();
             OpenSettingsPage(L"battery", L"ms-settings:batterysaver");
             return;
+        case kPcDateSettings:
+            ClosePopover();
+            OpenSettingsPage(L"datetime", L"ms-settings:dateandtime");
+            return;
         case kPcCalPrev:
         case kPcCalNext: {
             int m = g_pop.calYear * 12 + (g_pop.calMonth - 1) + (cmd == kPcCalNext ? 1 : -1);
@@ -15403,6 +15414,28 @@ void PopCcAction(int act) {
             ClosePopover();
             OpenMission();
             break;
+    }
+}
+
+// The System Settings page (and Windows' own, without it) for a Control Center module.
+std::optional<std::pair<PCWSTR, PCWSTR>> CcSettingsPage(int act) {
+    switch (act) {
+        case kActWifi: case kActWifiMenu: case kActWifiSettings:
+            return std::pair{L"wifi", L"ms-settings:network-wifi"};
+        case kActBluetooth: case kActBtMenu: case kActBtSettings:
+            return std::pair{L"bluetooth", L"ms-settings:bluetooth"};
+        case kActDarkMode: return std::pair{L"appearance", L"ms-settings:colors"};
+        case kActSaver: case kActBattery: return std::pair{L"battery", L"ms-settings:batterysaver"};
+        case kActVolume: case kActOutput: case kActMediaPrev: case kActMediaToggle: case kActMediaNext:
+            return std::pair{L"sound", L"ms-settings:sound"};
+        case kActMicMute: return std::pair{L"privacy.microphone", L"ms-settings:privacy-microphone"};
+        case kActBrightness: case kActMirror: return std::pair{L"displays", L"ms-settings:display"};
+        case kActFocus: return std::pair{L"focus", L"ms-settings:quiethours"};
+        case kActAirDrop: return std::pair{L"airdrop", L"ms-settings:crossdevice"};
+        case kActStage: return std::pair{L"dock", L"ms-settings:multitasking"};
+        case kActCalendar: return std::pair{L"datetime", L"ms-settings:dateandtime"};
+        case kActEditControls: return std::pair{L"menubar", L"ms-settings:taskbar"};
+        default: return std::nullopt;
     }
 }
 
@@ -15528,6 +15561,16 @@ LRESULT CALLBACK PopWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             } else if (h < (int)g_pop.items.size()) {
                 PopItem it = g_pop.items[h];
                 PopCommand(it.cmd, it.arg);
+            }
+            return 0;
+        }
+        case WM_RBUTTONUP: {
+            const int h = g_pop.kind == kPopCc ? PopHit(lp) : -1;
+            if (h >= 0 && h < (int)g_pop.ccHot.size()) {
+                if (const auto page = CcSettingsPage(g_pop.ccHot[h].action)) {
+                    ClosePopover();
+                    OpenSettingsPage(page->first, page->second);
+                }
             }
             return 0;
         }
@@ -16529,6 +16572,15 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 const int h = WidgetHitTest(ws, wi, lp);
                 if (h >= 0 && ws->hot[wi][h].action == kActMenuApple) {
                     PressKeys({VK_LWIN, 'X'});
+                }
+            }
+            // Right click on a widget or status icon: its page in System Settings.
+            if (ws && wi >= 0) {
+                const int h = WidgetHitTest(ws, wi, lp);
+                if (h >= 0) {
+                    if (const auto page = CcSettingsPage(ws->hot[wi][h].action)) {
+                        OpenSettingsPage(page->first, page->second);
+                    }
                 }
             }
             return 0;
@@ -21313,9 +21365,10 @@ void LightImage(Light const& t, LONG_PTR style, ClockImage* img) {
         at[i] = (t.l[i] + t.r[i]) / 2.0f + W;
     }
     if (t.mac) {
-        at[kLtClose] = 19 * s;
-        at[kLtMin] = 39 * s;
-        at[kLtMax] = 59 * s;
+        // Left like a Mac, in Windows' order: minimize, maximize, close.
+        at[kLtMin] = 19 * s;
+        at[kLtMax] = 39 * s;
+        at[kLtClose] = 59 * s;
         // The name in the middle, or after the circles when there's no room.
         WPaint w = WBegin(&g, s);
         Font f(w.text.get(), 12 * s, FontStyleBold, UnitPixel);
@@ -21550,9 +21603,17 @@ void LightFind(Light& t) {
     const ULONGLONG now = GetTickCount64();
     t.probeAt = 0;
     Light n = t;
-    if (!LightProbe(n)) {
+    // A window still starting up can answer for only some of its buttons:
+    // wait for every one its style promises instead of showing half of them.
+    const LONG style = GetWindowLongW(t.target, GWL_STYLE);
+    const bool found = LightProbe(n);
+    const bool partial = found && !n.mac && !n.told && t.misses < 40 &&
+                         (((style & WS_MINIMIZEBOX) && n.l[0] == n.r[0]) ||
+                          ((style & WS_MAXIMIZEBOX) && n.l[1] == n.r[1]));
+    if (!found || partial) {
         LightHide(t);
-        t.probeAt = now + (++t.misses < 15 ? 60 : t.misses < 20 ? 1000 : 10000);
+        ++t.misses;
+        t.probeAt = now + (t.misses < 30 ? 40 : t.misses < 40 ? 250 : t.misses < 45 ? 1000 : 10000);
         return;
     }
     t.misses = 0;
@@ -21833,9 +21894,9 @@ LRESULT CALLBACK LightWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     auto circle = [&] {
         const float x = GET_X_LPARAM(lp) * 96.0f / t->dpi;
         return x >= kLightsW || x < 0 || GET_Y_LPARAM(lp) < 0 || GET_Y_LPARAM(lp) > t->h ? 3
-               : x < 29                                                                   ? kLtClose
-               : x < 49                                                                   ? kLtMin
-                                                                                          : kLtMax;
+               : x < 29                                                                   ? kLtMin
+               : x < 49                                                                   ? kLtMax
+                                                                                          : kLtClose;
     };
     const LONG_PTR st = GetWindowLongPtrW(t->target, GWL_STYLE);
     auto zoom = [&] {
