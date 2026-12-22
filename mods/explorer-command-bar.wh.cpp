@@ -2,7 +2,7 @@
 // @id              explorer-command-bar
 // @name            Explorer Command Bar
 // @description     Customize the Windows 11 File Explorer command bar with commands, menus, New+, and a shell context-menu button
-// @version         1.3.0
+// @version         1.4.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
 // @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
@@ -55,7 +55,8 @@ Explorer.
   Extract all) and the Details pane toggle. The labels of New, Sort, View and
   the Details pane toggle can be hidden too, leaving only their icons.
 - **Reorder built-in buttons** - put New, Cut, Copy, Paste, Rename, Share,
-  Delete, Sort and View in any order, with separators where you want them.
+  Delete, Sort and View in any order, with separators where you want them,
+  and place your own items between them.
 - **Run as administrator & window style** - start any item elevated, or
   minimized, maximized or hidden.
 - **Replace New with New+** - turn Explorer's New button into a *New+* button
@@ -165,6 +166,10 @@ Instead of an executable, the **Command** field can run built-in File Explorer a
   and ready to be renamed.
 * `internal:NewFile` - creates a new empty file the same way.
 * `internal:Refresh` - refreshes the current folder.
+* `internal:ViewExtraLargeIcons` - show extra large icons in the file view.
+* `internal:ViewLargeIcons` - show large icons in the file view.
+* `internal:ViewMediumIcons` - show medium icons in the file view.
+* `internal:ViewSmallIcons` - show small icons in the file view.
 
 For `NewFolder` and `NewFile`, the **Parameters** field sets the name, e.g.
 `Notes $YYYY-$MM-$DD.md` (the [filename variables](#filename-variables) of
@@ -257,7 +262,11 @@ The **Icon glyph or icon path** field accepts several forms:
 
 In the settings window, drag File Explorer's own buttons, and the separators
 between them, in the command bar preview to reorder them, the same way as your
-own items. Selecting one of them shows a **Reset order** button.
+own items. Your items, and the settings item, can be dragged between the
+built-in buttons too, e.g. to put a *Terminal* button right after New, and
+dragged back after them. **Move left** / **Move right** move an item the same
+way. Selecting a built-in button shows a **Reset order** button, which puts
+the built-in buttons back in File Explorer's order and your items after them.
 
 In Windhawk's settings, the **Built-in button order** setting holds the same
 order as text: the buttons separated by commas, with `|` where a separator
@@ -271,6 +280,26 @@ The names are `new`, `cut`, `copy`, `paste`, `rename`, `share`, `delete`,
 `sort` and `view`. Buttons which aren't listed come last, in their usual order,
 and an empty setting keeps File Explorer's own order. The New+ button moves
 along with New.
+
+Your toolbar items can be listed too, as `item1`, `item2`, … by their number
+in the list of items, and the settings item as `settings`:
+
+```
+new, item1 | cut, copy, paste, rename, share, delete | sort, view, item3
+```
+
+Items which aren't listed stay after the built-in buttons, as usual. A listed
+item's *Vertical separator after* setting still applies. Items are only
+placed among the built-in buttons when they're on the main command bar, not
+with **Place buttons on the right side**. The settings window keeps the
+numbers up to date when items are added, removed or moved; when editing the
+setting in Windhawk, update them yourself.
+
+Once a built-in button is listed, the buttons which aren't listed are added
+at the end without separators, so `new, item1` alone shows no separators. List
+the separators too, e.g. `new, item1 | cut, copy, paste, rename, share, delete
+| sort, view`, or list only the items, e.g. `item1`, to put them before File
+Explorer's own order.
 
 File Explorer has two separators among these buttons, so the first two `|` are
 used. The *Vertical separator after New / Delete* toggles still apply to a
@@ -423,7 +452,8 @@ File Explorer report the island's XAML root to a hooked handler.
   $description: >-
     The position of the settings item among the toolbar items. 0 places it
     before the first item, 1 after the first item, and so on. -1 places it
-    after the last item.
+    after the last item. Items placed among the built-in buttons by the
+    Built-in button order setting aren't counted.
 - items:
   - - type: button
       $name: Main Item Type
@@ -441,7 +471,9 @@ File Explorer report the island's XAML root to a hooked handler.
         prefix (case-insensitive): internal:TogglePreview,
         internal:ToggleDetails, internal:FolderOptions, internal:OpenWith,
         internal:CopyPath, internal:CopyName, internal:CopyDir,
-        internal:NewFolder, internal:NewFile or internal:Refresh. For
+        internal:NewFolder, internal:NewFile, internal:Refresh,
+        internal:ViewExtraLargeIcons, internal:ViewLargeIcons,
+        internal:ViewMediumIcons or internal:ViewSmallIcons. For
         NewFolder and NewFile, the parameters set the name.
     - parameters: -d "%path%"
       $name: Parameters
@@ -777,10 +809,12 @@ File Explorer report the island's XAML root to a hooked handler.
   $name: Built-in button order
   $description: >-
     The order of the built-in buttons, separated by commas, with | for a
-    separator, e.g. "sort, view | new | cut, copy, paste, rename, share,
-    delete". The names are new, cut, copy, paste, rename, share, delete, sort
-    and view. Buttons which aren't listed come last. Leave empty for File
-    Explorer's own order.
+    separator, e.g. "sort, view | new, item1 | cut, copy, paste, rename,
+    share, delete". The names are new, cut, copy, paste, rename, share,
+    delete, sort and view. item1, item2, ... place your toolbar items (by
+    their number in the list) among them, and settings places the settings
+    item, unless Place buttons on the right side is on. Buttons which aren't
+    listed come last. Leave empty for File Explorer's own order.
 - newPlus:
   - enabled: false
     $name: Replace New with New+
@@ -1031,8 +1065,34 @@ constexpr int kLabeledDefaultButtons[] = {kNewButtonIndex, kSortButtonIndex,
 // the selection, so they stay where File Explorer puts them.
 constexpr int kReorderableButtonCount = kViewButtonIndex + 1;
 
-// A token of the built-in button order: a button index, or a separator.
+// A token of the built-in button order: a button index, a separator, the
+// settings item, or a custom toolbar item (kOrderItemBase + its index).
 constexpr int kOrderSeparator = -1;
+constexpr int kOrderSettingsItem = -2;
+// Only in the settings window's preview: the end of the built-in button
+// order, before the custom items which come after the built-in buttons.
+constexpr int kOrderTailMarker = -3;
+constexpr int kOrderItemBase = 1000;
+
+bool IsOrderItemToken(int token) {
+    return token >= kOrderItemBase;
+}
+
+int OrderItemToken(int itemIndex) {
+    return kOrderItemBase + itemIndex;
+}
+
+// Tokens for our own elements, which can be placed among the built-in
+// buttons: the custom items and the settings item.
+bool IsOrderCustomToken(int token) {
+    return token == kOrderSettingsItem || IsOrderItemToken(token);
+}
+
+// A built-in button or separator, which File Explorer creates.
+bool IsOrderBuiltInToken(int token) {
+    return token == kOrderSeparator ||
+           (token >= 0 && token < kReorderableButtonCount);
+}
 
 // File Explorer's own order: New | Cut ... Delete | Sort View.
 std::vector<int> DefaultButtonOrderTokens() {
@@ -1041,19 +1101,37 @@ std::vector<int> DefaultButtonOrderTokens() {
             kViewButtonIndex};
 }
 
-// Parses e.g. "sort, view | new | cut, copy, paste, rename, share, delete".
-// Buttons can be separated by commas or spaces, and | places a separator.
-// Unknown names and repeated buttons are ignored, and buttons which aren't
-// listed are put at the end in their usual order. Returns an empty list,
-// meaning File Explorer's own order, if no button is listed.
+// Parses e.g. "sort, view | new, item1 | cut, copy, paste, rename, share,
+// delete". Buttons can be separated by commas or spaces, and | places a
+// separator. item1, item2, ... are the custom toolbar items, numbered from 1
+// in the order of the items list, and settings is the settings item. Unknown
+// names and repeated buttons are ignored, and buttons which aren't listed
+// are put at the end in their usual order. Returns an empty list, meaning
+// File Explorer's own order, if nothing is listed.
 std::vector<int> ParseDefaultButtonOrder(std::wstring_view text) {
     std::vector<int> tokens;
     bool listed[kReorderableButtonCount] = {};
     bool anyListed = false;
+    bool anyCustom = false;
     std::wstring word;
+    auto addCustom = [&](int token) {
+        if (std::find(tokens.begin(), tokens.end(), token) == tokens.end()) {
+            tokens.push_back(token);
+            anyCustom = true;
+        }
+    };
     auto flushWord = [&]() {
         if (word.empty())
             return;
+        if (_wcsicmp(word.c_str(), L"settings") == 0) {
+            addCustom(kOrderSettingsItem);
+        } else if (word.size() > 4 && _wcsnicmp(word.c_str(), L"item", 4) == 0 &&
+                   std::all_of(word.begin() + 4, word.end(),
+                               [](WCHAR c) { return c >= L'0' && c <= L'9'; })) {
+            int number = _wtoi(word.c_str() + 4);
+            if (number >= 1 && number <= 10000)
+                addCustom(OrderItemToken(number - 1));
+        }
         for (int i = 0; i < kReorderableButtonCount; i++) {
             if (_wcsicmp(word.c_str(), kDefaultButtons[i].settingKey) == 0) {
                 if (!listed[i]) {
@@ -1078,8 +1156,20 @@ std::vector<int> ParseDefaultButtonOrder(std::wstring_view text) {
     }
     flushWord();
 
-    if (!anyListed)
-        return {};
+    if (!anyListed) {
+        if (!anyCustom)
+            return {};
+        // Only custom items listed: they go before File Explorer's own
+        // order.
+        std::vector<int> result;
+        for (int token : tokens) {
+            if (IsOrderCustomToken(token))
+                result.push_back(token);
+        }
+        for (int token : DefaultButtonOrderTokens())
+            result.push_back(token);
+        return result;
+    }
     for (int i = 0; i < kReorderableButtonCount; i++) {
         if (!listed[i])
             tokens.push_back(i);
@@ -1101,14 +1191,43 @@ std::wstring FormatDefaultButtonOrder(std::vector<int> const& tokens) {
             afterButton = false;
             continue;
         }
-        if (token < 0 || token >= kReorderableButtonCount)
+        std::wstring name;
+        if (token == kOrderSettingsItem)
+            name = L"settings";
+        else if (IsOrderItemToken(token))
+            name = L"item" + std::to_wstring(token - kOrderItemBase + 1);
+        else if (token >= 0 && token < kReorderableButtonCount)
+            name = kDefaultButtons[token].settingKey;
+        else
             continue;
         if (!text.empty())
             text += afterButton ? L", " : L" ";
-        text += kDefaultButtons[token].settingKey;
+        text += name;
         afterButton = true;
     }
     return text;
+}
+
+// Updates the custom item numbers of an order after the items list changed.
+// newIndexOf returns the new index of an item, or -1 if it was removed.
+std::wstring RemapOrderItems(std::wstring const& text,
+                             std::function<int(int)> const& newIndexOf) {
+    std::vector<int> tokens = ParseDefaultButtonOrder(text);
+    // Without items, the text stays as it is, rather than being rewritten
+    // with the buttons it doesn't list.
+    if (std::none_of(tokens.begin(), tokens.end(), IsOrderItemToken))
+        return text;
+    std::vector<int> remapped;
+    for (int token : tokens) {
+        if (IsOrderItemToken(token)) {
+            int index = newIndexOf(token - kOrderItemBase);
+            if (index < 0)
+                continue;
+            token = OrderItemToken(index);
+        }
+        remapped.push_back(token);
+    }
+    return FormatDefaultButtonOrder(remapped);
 }
 
 struct NewPlusSettings {
@@ -2664,6 +2783,36 @@ void CreateNewItemForWindow(HWND hExplorerWnd,
                             bool isDirectory,
                             std::wstring name);
 
+// The internal commands for the icon size layouts, with the view mode and
+// icon size of File Explorer's Ctrl+Shift+1 ... 4 shortcuts, File Explorer's
+// own icon for each, and a glyph for when that icon isn't available.
+struct IconSizeCommand {
+    PCWSTR name;
+    FOLDERVIEWMODE mode;
+    int size;
+    PCWSTR svgFileName;
+    PCWSTR glyph;
+};
+
+constexpr IconSizeCommand kIconSizeCommands[] = {
+    {L"ViewExtraLargeIcons", FVM_ICON, 256, L"windows.iconsize.extralarge.svg",
+     L"\uF16B"},
+    {L"ViewLargeIcons", FVM_ICON, 96, L"windows.iconsize.large.svg",
+     L"\uF12A"},
+    {L"ViewMediumIcons", FVM_ICON, 48, L"windows.iconsize.medium.svg",
+     L"\uF129"},
+    {L"ViewSmallIcons", FVM_SMALLICON, 16, L"windows.iconsize.smallicon.svg",
+     L"\uF0E2"},
+};
+
+IconSizeCommand const* FindIconSizeCommand(std::wstring_view command) {
+    for (auto const& iconSize : kIconSizeCommands) {
+        if (IsCommandMatch(command, iconSize.name))
+            return &iconSize;
+    }
+    return nullptr;
+}
+
 // Runs an item for the given File Explorer window. Called from the thread of
 // the window, on a click or a keyboard shortcut. With forceRunAsAdmin, a
 // command runs elevated even if the item isn't set to.
@@ -2706,6 +2855,18 @@ void InvokeActionItem(HWND hWnd,
 
     if (IsCommandMatch(cmd, L"ToggleDetails")) {
         SendKeyCombo({VK_MENU, VK_SHIFT, 'P'});
+        return;
+    }
+
+    // The layouts of File Explorer's Ctrl+Shift+1 ... 4 shortcuts, set on
+    // the active tab's view directly. This runs on the window's thread.
+    if (auto const* iconSize = FindIconSizeCommand(cmd)) {
+        if (auto view = GetActiveShellViewOnWindowThread(hWnd)) {
+            if (auto folderView = view.try_as<IFolderView2>()) {
+                folderView->SetViewModeAndIconSize(iconSize->mode,
+                                                   iconSize->size);
+            }
+        }
         return;
     }
 
@@ -3635,6 +3796,8 @@ PCWSTR InternalCommandGlyph(std::wstring_view cmd) {
         return L"\uE8A1";
     if (IsCommandMatch(cmd, L"ToggleDetails"))
         return L"\uE9F9";
+    if (auto const* iconSize = FindIconSizeCommand(cmd))
+        return iconSize->glyph;
     if (IsCommandMatch(cmd, L"FolderOptions"))
         return L"\uE713";
     if (IsCommandMatch(cmd, L"CopyPath"))
@@ -3652,27 +3815,88 @@ PCWSTR InternalCommandGlyph(std::wstring_view cmd) {
     return nullptr;
 }
 
-muxc::IconElement MakeCommandButtonIcon(ActionItem const& item) {
+std::wstring MakeViewCommandSvgUri(std::wstring_view viewIconUri,
+                                   std::wstring_view command) {
+    auto const* iconSize = FindIconSizeCommand(command);
+    if (!iconSize)
+        return std::wstring();
+    std::wstring_view fileName = iconSize->svgFileName;
+
+    size_t slash = viewIconUri.find_last_of(L'/');
+    if (slash == std::wstring_view::npos)
+        return std::wstring();
+
+    std::wstring sourceFileName =
+        ToLower(std::wstring(viewIconUri.substr(slash + 1)));
+    if (!sourceFileName.starts_with(L"windows.iconsize."))
+        return std::wstring();
+
+    return std::wstring(viewIconUri.substr(0, slash + 1)) +
+           std::wstring(fileName);
+}
+
+bool IsInternalViewCommand(std::wstring_view command) {
+    return FindIconSizeCommand(command) != nullptr;
+}
+
+muxc::IconElement CreateSvgIcon(std::wstring const& iconUri) try {
+    muxm::Imaging::SvgImageSource svgSource(
+        wf::Uri(winrt::hstring{iconUri}));
+    muxc::ImageIcon imageIcon;
+    imageIcon.Source(svgSource);
+    return imageIcon;
+} catch (...) {
+    Wh_Log(L"Error %08X", winrt::to_hresult().value);
+    return nullptr;
+}
+
+std::wstring GetRememberedViewButtonIconUri();
+std::wstring GetRememberedIconSizeIconUri();
+
+// An icon size command without an icon of its own, which gets File
+// Explorer's icon for that layout.
+bool UsesDefaultIconSizeIcon(ActionItem const& item) {
+    return IsInternalViewCommand(item.command) &&
+           (item.icon.empty() ||
+            ToLower(TrimQuotesAndSpaces(item.icon)) == L"e8a7");
+}
+
+muxc::IconElement MakeCommandButtonIcon(
+    ActionItem const& item,
+    std::wstring_view viewIconUri) {
     if (item.hideIcon)
         return nullptr;
 
+    bool useDefaultViewIcon = UsesDefaultIconSizeIcon(item);
+
+    if (useDefaultViewIcon) {
+        // The View button only shows an icon size icon, which the others are
+        // found next to, while the window is in an icon layout. Otherwise,
+        // the last one seen is used, so the icons don't depend on the
+        // layout.
+        std::wstring svgUri = MakeViewCommandSvgUri(viewIconUri, item.command);
+        if (svgUri.empty()) {
+            svgUri = MakeViewCommandSvgUri(GetRememberedIconSizeIconUri(),
+                                           item.command);
+        }
+        if (!svgUri.empty()) {
+            if (auto icon = CreateSvgIcon(svgUri))
+                return icon;
+        }
+    }
+
     PCWSTR defaultGlyph = InternalCommandGlyph(item.command);
-    return CreateIconElement(item.icon, item.command,
+    std::wstring iconSetting =
+        useDefaultViewIcon ? std::wstring() : item.icon;
+    return CreateIconElement(iconSetting, item.command,
                              defaultGlyph ? defaultGlyph : L"\uE783");
 }
 
 muxc::IconElement MakeNewPlusButtonIcon(std::wstring const& iconSetting,
                                         std::wstring const& originalIconUri) {
     if (iconSetting.empty() && !originalIconUri.empty()) {
-        try {
-            muxm::Imaging::SvgImageSource svgSource(
-                wf::Uri(winrt::hstring{originalIconUri}));
-            muxc::ImageIcon imageIcon;
-            imageIcon.Source(svgSource);
-            return imageIcon;
-        } catch (...) {
-            Wh_Log(L"Error %08X", winrt::to_hresult().value);
-        }
+        if (auto icon = CreateSvgIcon(originalIconUri))
+            return icon;
     }
     return CreateIconElement(iconSetting, std::wstring(), L"");
 }
@@ -3697,6 +3921,9 @@ bool IsOurElement(muxc::ICommandBarElement const& command) {
     return name.starts_with(kButtonNamePrefix) || name == kNewPlusButtonName ||
            name == kContextMenuButtonName || name == kSettingsButtonName;
 }
+
+int OurElementOrderToken(muxc::ICommandBarElement const& command,
+                         bool* isSeparator);
 
 bool HasElement(muxc::CommandBar const& commandBar,
                 bool (*predicate)(muxc::ICommandBarElement const&)) {
@@ -3782,16 +4009,61 @@ struct DefaultButtonLook {
 std::mutex g_defaultButtonLooksMutex;
 DefaultButtonLook g_defaultButtonLooks[kDefaultButtonCount];
 DefaultButtonLook g_detailsButtonLook;
+// The last icon size icon of the View button, for the icon size commands.
+std::wstring g_iconSizeIconUri;
+
+bool IsIconSizeIconUri(std::wstring_view iconUri) {
+    size_t slash = iconUri.find_last_of(L'/');
+    return slash != std::wstring_view::npos &&
+           ToLower(std::wstring(iconUri.substr(slash + 1)))
+               .starts_with(L"windows.iconsize.");
+}
+
+void RememberIconSizeIconUri(std::wstring const& iconUri) {
+    if (!IsIconSizeIconUri(iconUri))
+        return;
+    std::lock_guard<std::mutex> lock(g_defaultButtonLooksMutex);
+    g_iconSizeIconUri = iconUri;
+}
+
+std::wstring GetRememberedIconSizeIconUri() {
+    std::lock_guard<std::mutex> lock(g_defaultButtonLooksMutex);
+    return g_iconSizeIconUri;
+}
 
 void RememberDefaultButtonLook(DefaultButtonLook* look,
                                muxc::AppBarButton const& button) {
     std::wstring iconUri = GetButtonIconUri(button);
     std::wstring label{button.Label()};
+    RememberIconSizeIconUri(iconUri);
     std::lock_guard<std::mutex> lock(g_defaultButtonLooksMutex);
     if (!iconUri.empty())
         look->iconUri = std::move(iconUri);
     if (!label.empty())
         look->label = std::move(label);
+}
+
+std::wstring GetRememberedViewButtonIconUri() {
+    std::lock_guard<std::mutex> lock(g_defaultButtonLooksMutex);
+    return g_defaultButtonLooks[kViewButtonIndex].iconUri;
+}
+
+std::wstring GetCommandBarViewButtonIconUri(
+    muxc::CommandBar const& commandBar) {
+    for (auto const& command : commandBar.PrimaryCommands()) {
+        if (IsOurElement(command))
+            continue;
+        if (auto button = command.try_as<muxc::AppBarButton>();
+            button && IdentifyDefaultButton(button) == kViewButtonIndex) {
+            std::wstring iconUri = GetButtonIconUri(button);
+            if (!iconUri.empty()) {
+                RememberIconSizeIconUri(iconUri);
+                return iconUri;
+            }
+        }
+    }
+
+    return GetRememberedViewButtonIconUri();
 }
 
 std::wstring GetAutomationId(mux::FrameworkElement const& element) {
@@ -4314,13 +4586,23 @@ void ApplyDefaultButtonVisibility(muxc::CommandBar const& commandBar,
         entries.push_back(std::move(entry));
     }
 
-    uint32_t firstCustomIndex = count;
+    // The custom items at the end of the command bar, after the built-in
+    // buttons. The built-in button order can place others among the built-in
+    // buttons.
+    uint32_t lastDefaultIndex = 0;
     bool hasNewPlusButton = false;
     for (uint32_t i = 0; i < count; i++) {
         if (entries[i].isNewPlus)
             hasNewPlusButton = true;
-        else if (entries[i].isOurs && firstCustomIndex == count)
+        else if (entries[i].defaultIndex >= 0)
+            lastDefaultIndex = i;
+    }
+    uint32_t firstCustomIndex = count;
+    for (uint32_t i = lastDefaultIndex; i < count; i++) {
+        if (entries[i].isOurs && !entries[i].isNewPlus) {
             firstCustomIndex = i;
+            break;
+        }
     }
 
     uint32_t viewSeparatorIndex = count;
@@ -4336,14 +4618,23 @@ void ApplyDefaultButtonVisibility(muxc::CommandBar const& commandBar,
         }
     }
 
-    auto collectGroup = [&entries, count](uint32_t separatorIndex) {
+    // The buttons up to the next separator, with the custom items placed
+    // among them.
+    auto collectGroup = [&entries, firstCustomIndex](uint32_t separatorIndex) {
         auto group = std::make_shared<std::vector<GroupMember>>();
-        for (uint32_t i = separatorIndex + 1; i < count; i++) {
+        for (uint32_t i = separatorIndex + 1; i < firstCustomIndex; i++) {
             auto const& entry = entries[i];
             if (entry.isNewPlus)
                 continue;
-            if (entry.isSeparator || entry.isOurs)
+            if (entry.isSeparator)
                 break;
+            if (entry.isOurs) {
+                bool isSeparator;
+                if (!OurElementOrderToken(entry.command, &isSeparator))
+                    break;
+                if (isSeparator)
+                    continue;
+            }
             if (auto element = entry.command.try_as<mux::UIElement>()) {
                 group->push_back(
                     {winrt::make_weak(element), entry.defaultIndex});
@@ -4461,9 +4752,13 @@ muxc::AppBarButton CreateBareButton(int index,
 
 muxc::IconElement TryCreateIconElement(std::wstring const& iconSetting,
                                        std::wstring const& command);
-muxc::IconElement MakeCommandButtonIcon(ActionItem const& item);
+muxc::IconElement MakeCommandButtonIcon(
+    ActionItem const& item,
+    std::wstring_view viewIconUri);
 
-muxc::AppBarButton CreateActionButton(ActionItem const& item, int index) {
+muxc::AppBarButton CreateActionButton(ActionItem const& item,
+                                      int index,
+                                      std::wstring_view viewIconUri) {
     std::wstring displayLabel = item.GetDisplayLabel();
     ExplorerContext emptyCtx;
     std::wstring fullResolved = (displayLabel.find(L'%') != std::wstring::npos)
@@ -4474,7 +4769,8 @@ muxc::AppBarButton CreateActionButton(ActionItem const& item, int index) {
 
     muxc::AppBarButton button =
         CreateBareButton(index, fullResolved, displayResolved,
-                         MakeCommandButtonIcon(item), item.showLabel);
+                         MakeCommandButtonIcon(item, viewIconUri),
+                         item.showLabel);
 
     TrackRevoker(
         button,
@@ -4697,7 +4993,8 @@ muxc::AppBarButton CreateMenuButton(ActionItem const& item,
                                     int index,
                                     bool openOnHover,
                                     int hoverDelayMs,
-                                    bool showChevron) {
+                                    bool showChevron,
+                                    std::wstring_view viewIconUri) {
     std::wstring displayLabel = item.GetDisplayLabel();
     ExplorerContext emptyCtx;
     std::wstring fullResolved = (displayLabel.find(L'%') != std::wstring::npos)
@@ -4712,7 +5009,8 @@ muxc::AppBarButton CreateMenuButton(ActionItem const& item,
 
     muxc::AppBarButton button =
         CreateBareButton(index, fullResolved, finalLabel,
-                         MakeCommandButtonIcon(item), hasLabel || showChevron);
+                         MakeCommandButtonIcon(item, viewIconUri),
+                         hasLabel || showChevron);
 
     if (showChevron) {
         TrackRevoker(
@@ -5483,6 +5781,7 @@ void EnsureActionButtons(muxc::CommandBar const& commandBar) {
     if (items.empty())
         return;
 
+    std::wstring viewIconUri = GetCommandBarViewButtonIconUri(commandBar);
     Wh_Log(L"Adding %zu items to command bar", items.size());
     auto commands = commandBar.PrimaryCommands();
 
@@ -5494,10 +5793,12 @@ void EnsureActionButtons(muxc::CommandBar const& commandBar) {
                 commands.InsertAt(
                     insertIndex++,
                     CreateMenuButton(item, (int)i, openMenuOnHover,
-                                     menuHoverDelay, showMenuChevrons));
+                                     menuHoverDelay, showMenuChevrons,
+                                     viewIconUri));
             } else {
                 commands.InsertAt(insertIndex++,
-                                  CreateActionButton(item, (int)i));
+                                  CreateActionButton(item, (int)i,
+                                                     viewIconUri));
             }
 
             if (item.separatorAfter) {
@@ -5516,9 +5817,10 @@ void EnsureActionButtons(muxc::CommandBar const& commandBar) {
         auto const& item = items[i];
         if (item.isMenu && !item.subItems.empty()) {
             commands.Append(CreateMenuButton(item, (int)i, openMenuOnHover,
-                                             menuHoverDelay, showMenuChevrons));
+                                             menuHoverDelay, showMenuChevrons,
+                                             viewIconUri));
         } else {
-            commands.Append(CreateActionButton(item, (int)i));
+            commands.Append(CreateActionButton(item, (int)i, viewIconUri));
         }
 
         if (item.separatorAfter) {
@@ -5586,10 +5888,13 @@ void EnsureSettingsButton(muxc::CommandBar const& commandBar) {
         return;
     bool enabled;
     int order;
+    std::vector<int> buttonOrder;
     {
         std::lock_guard<std::mutex> lock(g_settings.mutex);
         enabled = g_settings.showSettingsItem;
         order = g_settings.settingsItemOrder;
+        if (!g_settings.placeOnSecondaryBar)
+            buttonOrder = g_settings.defaultButtonOrder;
     }
 
     if (!enabled ||
@@ -5600,8 +5905,9 @@ void EnsureSettingsButton(muxc::CommandBar const& commandBar) {
         return;
 
     // The position is counted among the custom toolbar items, separators
-    // excluded. Past the last item, the button goes after the last custom
-    // element (or its separator).
+    // excluded, and the items which the built-in button order places among
+    // the built-in buttons too. Past the last item, the button goes after the
+    // last custom element (or its separator).
     auto commands = commandBar.PrimaryCommands();
     uint32_t count = commands.Size();
     bool isSecondary = commandBar.Name() == L"FileExplorerSecondaryCommandBar";
@@ -5620,7 +5926,11 @@ void EnsureSettingsButton(muxc::CommandBar const& commandBar) {
             continue;
         hasCustomElement = true;
         afterLast = i + 1;
-        if (view.find(L"_Sep_") == std::wstring_view::npos)
+        bool isSeparator;
+        int token = OurElementOrderToken(commands.GetAt(i), &isSeparator);
+        if (!isSeparator &&
+            std::find(buttonOrder.begin(), buttonOrder.end(), token) ==
+                buttonOrder.end())
             itemIndexes.push_back(i);
     }
 
@@ -5682,12 +5992,47 @@ bool IsSameObject(wf::IInspectable const& a, wf::IInspectable const& b) {
            winrt::get_abi(b.as<wf::IUnknown>());
 }
 
+// The order token of one of our elements which can be placed among the
+// built-in buttons: a custom item, or the settings item. The separator after
+// a custom item gets the item's token, with isSeparator set. Returns 0 for
+// anything else (0 is New, never one of our elements).
+int OurElementOrderToken(muxc::ICommandBarElement const& command,
+                         bool* isSeparator) {
+    *isSeparator = false;
+    auto element = command.try_as<mux::FrameworkElement>();
+    if (!element)
+        return 0;
+    winrt::hstring nameString = element.Name();
+    std::wstring_view name{nameString};
+    if (name == kSettingsButtonName)
+        return kOrderSettingsItem;
+    if (!name.starts_with(kButtonNamePrefix))
+        return 0;
+    name.remove_prefix(wcslen(kButtonNamePrefix));
+    if (name.starts_with(L"_Sep_")) {
+        name.remove_prefix(5);
+        *isSeparator = true;
+    } else if (name.starts_with(L"_")) {
+        name.remove_prefix(1);
+    } else {
+        return 0;
+    }
+    if (name.empty() || name.size() > 6 ||
+        !std::all_of(name.begin(), name.end(),
+                     [](WCHAR c) { return c >= L'0' && c <= L'9'; }))
+        return 0;
+    return OrderItemToken(_wtoi(std::wstring(name).c_str()));
+}
+
 // Puts the built-in buttons New to View in the order of the
 // defaultButtonOrder setting, or back in their original order if restore is
 // set or the setting is empty. Only the elements from the first to the last
 // of these buttons are moved: the buttons, File Explorer's separators between
-// them, and the New+ button, which stays in front of New. The order is
-// applied by moving the existing elements, which keep working as before.
+// them, the New+ button, which stays in front of New, and the custom items
+// and the settings item which the order places among them. These are moved
+// in from the end of the command bar, each custom item with its separator.
+// The order is applied by moving the existing elements, which keep working
+// as before.
 void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
     if (commandBar.Name() != L"FileExplorerCommandBar")
         return;
@@ -5696,6 +6041,11 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
     if (!restore) {
         std::lock_guard<std::mutex> lock(g_settings.mutex);
         order = g_settings.defaultButtonOrder;
+        // With the custom items on the secondary command bar, they aren't
+        // here to be placed.
+        if (g_settings.placeOnSecondaryBar) {
+            std::erase_if(order, IsOrderCustomToken);
+        }
     }
 
     std::vector<winrt::weak_ref<mux::UIElement>> originalOrder;
@@ -5710,14 +6060,37 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
     std::vector<muxc::ICommandBarElement> buttons(kReorderableButtonCount,
                                                   nullptr);
     muxc::ICommandBarElement newPlus{nullptr};
+    // Our elements placed by the order, by token: the element and the
+    // separator after it.
+    struct PlacedElement {
+        muxc::ICommandBarElement element{nullptr};
+        muxc::ICommandBarElement separator{nullptr};
+    };
+    std::unordered_map<int, PlacedElement> placed;
+    for (int token : order) {
+        if (IsOrderCustomToken(token))
+            placed[token];
+    }
+
     uint32_t first = count;
     uint32_t last = 0;
     for (uint32_t i = 0; i < count; i++) {
         auto command = commands.GetAt(i);
         if (IsOurElement(command)) {
-            if (!IsOurNewPlusButton(command))
+            if (IsOurNewPlusButton(command)) {
+                newPlus = command;
+            } else {
+                bool isSeparator;
+                int token = OurElementOrderToken(command, &isSeparator);
+                auto it = token ? placed.find(token) : placed.end();
+                if (it != placed.end()) {
+                    auto& slot = isSeparator ? it->second.separator
+                                             : it->second.element;
+                    if (!slot)
+                        slot = command;
+                }
                 continue;
-            newPlus = command;
+            }
         } else if (auto button = command.try_as<muxc::AppBarButton>()) {
             if (GetAutomationId(button) == L"DetailsPaneToggleButton")
                 continue;
@@ -5741,6 +6114,14 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
                                return button && IsSameObject(button, command);
                            });
     };
+    auto isPlaced = [&placed](muxc::ICommandBarElement const& command) {
+        for (auto const& [token, entry] : placed) {
+            if ((entry.element && IsSameObject(entry.element, command)) ||
+                (entry.separator && IsSameObject(entry.separator, command)))
+                return true;
+        }
+        return false;
+    };
     auto contains = [](std::vector<muxc::ICommandBarElement> const& list,
                        muxc::ICommandBarElement const& command) {
         return std::any_of(list.begin(), list.end(),
@@ -5749,12 +6130,20 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
                            });
     };
 
+    // Placed elements right before or after the buttons are already in
+    // place, e.g. an item placed before New.
+    while (first > 0 && isPlaced(commands.GetAt(first - 1)))
+        first--;
+    while (last + 1 < count && isPlaced(commands.GetAt(last + 1)))
+        last++;
+
     // Anything else between the buttons means an unknown layout, which is
     // left alone.
     std::vector<muxc::ICommandBarElement> region;
     for (uint32_t i = first; i <= last; i++) {
         auto command = commands.GetAt(i);
         if (!IsSameObject(command, newPlus) && !isButton(command) &&
+            !isPlaced(command) &&
             (IsOurElement(command) ||
              !command.try_as<muxc::AppBarSeparator>())) {
             Wh_Log(L"Unexpected command %u among the built-in buttons, not "
@@ -5765,8 +6154,14 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
         region.push_back(command);
     }
 
-    // The original order, without the New+ button. Recorded on the first
-    // reorder, and again if File Explorer recreated the buttons since.
+    auto isBuiltInSeparator = [&](muxc::ICommandBarElement const& command) {
+        return !IsSameObject(command, newPlus) && !isButton(command) &&
+               !IsOurElement(command);
+    };
+
+    // The original order, without the New+ button and our elements.
+    // Recorded on the first reorder, and again if File Explorer recreated
+    // the buttons since.
     std::vector<muxc::ICommandBarElement> original;
     for (auto const& weakElement : originalOrder) {
         auto element = weakElement.get();
@@ -5782,7 +6177,7 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
     bool recordOriginal = original.empty();
     if (recordOriginal) {
         for (auto const& command : region) {
-            if (!IsSameObject(command, newPlus))
+            if (!IsSameObject(command, newPlus) && !IsOurElement(command))
                 original.push_back(command);
         }
     }
@@ -5790,12 +6185,11 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
     // The separators, in their original order.
     std::vector<muxc::ICommandBarElement> separators;
     for (auto const& command : original) {
-        if (!isButton(command))
+        if (isBuiltInSeparator(command))
             separators.push_back(command);
     }
     for (auto const& command : region) {
-        if (!IsSameObject(command, newPlus) && !isButton(command) &&
-            !contains(separators, command))
+        if (isBuiltInSeparator(command) && !contains(separators, command))
             separators.push_back(command);
     }
 
@@ -5818,7 +6212,15 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
             if (token == kOrderSeparator) {
                 if (usedSeparators < separators.size())
                     append(separators[usedSeparators++]);
-            } else if (buttons[token]) {
+            } else if (IsOrderCustomToken(token)) {
+                auto const& entry = placed[token];
+                if (entry.element) {
+                    desired.push_back(entry.element);
+                    if (entry.separator)
+                        desired.push_back(entry.separator);
+                }
+            } else if (token >= 0 && token < kReorderableButtonCount &&
+                       buttons[token]) {
                 append(buttons[token]);
             }
         }
@@ -5849,27 +6251,50 @@ void ApplyDefaultButtonOrder(muxc::CommandBar const& commandBar, bool restore) {
     }
 
     // Move the elements into place, one at a time. Each element keeps its
-    // identity, so File Explorer's handlers and bindings stay intact.
+    // identity, so File Explorer's handlers and bindings stay intact. The
+    // placed elements which are elsewhere in the command bar are taken out
+    // first, and inserted at their place.
     int moves = 0;
     try {
+        std::vector<muxc::ICommandBarElement> takenOut;
+        for (uint32_t i = commands.Size(); i > 0; i--) {
+            uint32_t index = i - 1;
+            if (index >= first && index <= last)
+                continue;
+            auto command = commands.GetAt(index);
+            if (!contains(desired, command))
+                continue;
+            commands.RemoveAt(index);
+            takenOut.push_back(command);
+            if (index < first) {
+                first--;
+                last--;
+            }
+        }
+
         for (uint32_t i = 0; i < desired.size(); i++) {
             uint32_t position = first + i;
-            if (IsSameObject(commands.GetAt(position), desired[i]))
+            if (position < commands.Size() &&
+                IsSameObject(commands.GetAt(position), desired[i]))
                 continue;
 
             uint32_t from = 0;
-            for (uint32_t j = position + 1; j <= last; j++) {
+            for (uint32_t j = position + 1; j <= last && j < commands.Size();
+                 j++) {
                 if (IsSameObject(commands.GetAt(j), desired[i])) {
                     from = j;
                     break;
                 }
             }
-            if (!from) {
+            if (from) {
+                commands.RemoveAt(from);
+            } else if (contains(takenOut, desired[i])) {
+                last++;
+            } else {
                 Wh_Log(L"Couldn't find command %u to reorder", i);
                 break;
             }
 
-            commands.RemoveAt(from);
             commands.InsertAt(position, desired[i]);
             moves++;
         }
@@ -5900,11 +6325,13 @@ void UpdateCommandBar(muxc::CommandBar const& commandBar) {
 
     if (commandBar.Name() == L"FileExplorerCommandBar") {
         EnsureNewPlusButton(commandBar);
-        ApplyDefaultButtonOrder(commandBar, false);
+        // The custom items are added first, since the order can place them
+        // among the built-in buttons.
         if (!placeOnSecondary) {
             EnsureActionButtons(commandBar);
             EnsureSettingsButton(commandBar);
         }
+        ApplyDefaultButtonOrder(commandBar, false);
         EnsureContextMenuButton(commandBar);
     } else if (commandBar.Name() == L"FileExplorerSecondaryCommandBar") {
         if (placeOnSecondary) {
@@ -7433,7 +7860,8 @@ std::vector<SettingsPageDef> DescribeSettingsPages(EditableSettings& s) {
                  L"Explorer Command Bar Settings Item Order",
                  L"The position of the cog button among the toolbar items. 0 "
                  L"places it before the first item, 1 after the first item, "
-                 L"and so on. -1 places it after the last item.",
+                 L"and so on. -1 places it after the last item. Items placed "
+                 L"between the built-in buttons aren't counted.",
                  &s.settingsItemOrder, -1, L"\uE8CB"),
         HeaderField(L"Layout"),
         BoolField(L"disabledInsteadOfHidden",
@@ -7554,9 +7982,17 @@ void AppendItemEntries(std::vector<RegEntry>& entries,
 std::vector<RegEntry> BuildRegEntries(EditableSettings& settings) {
     std::vector<RegEntry> entries;
     // Edited by dragging the built-in buttons in the preview, so it isn't
-    // one of the fields of the settings pages.
-    entries.push_back(
-        StringEntry(L"defaultButtonOrder", settings.defaultButtonOrder));
+    // one of the fields of the settings pages. Empty items aren't saved, so
+    // the numbers of the items after them in the order go down with them.
+    std::vector<int> savedIndexOf;
+    int savedCount = 0;
+    for (auto const& item : settings.items)
+        savedIndexOf.push_back(IsEmptyActionItem(item) ? -1 : savedCount++);
+    entries.push_back(StringEntry(
+        L"defaultButtonOrder",
+        RemapOrderItems(settings.defaultButtonOrder, [&savedIndexOf](int i) {
+            return i < (int)savedIndexOf.size() ? savedIndexOf[i] : -1;
+        })));
     int index = 0;
     for (auto const& item : settings.items) {
         if (IsEmptyActionItem(item))
@@ -7927,7 +8363,10 @@ muxc::IconElement MakeItemIcon(ActionItem const& item, int depth, double size) {
     muxc::IconElement icon{nullptr};
     if (!item.hideIcon) {
         try {
-            icon = TryCreateIconElement(item.icon, item.command);
+            if (UsesDefaultIconSizeIcon(item))
+                icon = MakeCommandButtonIcon(item, std::wstring_view());
+            else
+                icon = TryCreateIconElement(item.icon, item.command);
         } catch (...) {
             Wh_Log(L"Error %08X", winrt::to_hresult().value);
         }
@@ -8754,9 +9193,14 @@ class SettingsWindow {
     void ResetDragVisuals(int group);
     bool IsDragClick() const { return m_drag.active || m_suppressDragClick; }
     void ReorderToolbarItems(std::vector<int> order, int from, int to);
-    void ReorderBuiltInButtons(std::vector<size_t> const& slots,
-                               int from,
-                               int to);
+    void ReorderPreview(std::vector<int> sequence,
+                        std::vector<size_t> const& slots,
+                        bool withTail,
+                        int from,
+                        int to);
+    void RemapItemsInOrder(std::function<int(int)> const& newIndexOf);
+    int SelectedPreviewPosition();
+    void PlaceItemAfterInOrder(int index, int afterIndex);
     void ReorderMenuEntries(std::vector<int> const& parentPath,
                             int from,
                             int to);
@@ -8818,6 +9262,9 @@ class SettingsWindow {
     muxc::Border m_previewHost{nullptr};
     std::vector<muxc::AppBarToggleButton> m_previewItems;
     std::vector<std::pair<int, muxc::AppBarToggleButton>> m_previewBuiltIns;
+    // The order tokens of the elements of the kDragGroupPreview group, which
+    // the Move left / Move right buttons move like dragging does.
+    std::vector<int> m_previewTokens;
     int m_selectedBuiltIn = -1;
     muxc::StackPanel m_editorPanel{nullptr};
     muxc::Border m_editorIconPreview{nullptr};
@@ -8833,6 +9280,8 @@ class SettingsWindow {
         mux::UIElement reference{nullptr};
         std::vector<mux::UIElement> elements;
         std::function<void(int, int)> commit;
+        // An element which the others move around, but can't be dragged.
+        int fixedSlot = -1;
     };
     struct DragState {
         bool pressed = false;
@@ -8849,6 +9298,9 @@ class SettingsWindow {
     DragState m_drag;
     bool m_suppressDragClick = false;
 };
+
+// The height of the room for the preview's horizontal scroll bar.
+constexpr double kPreviewScrollBarRoom = 10;
 
 std::wstring SettingsWindowClassName() {
     return std::wstring(L"WindhawkSettingsWindow_") + WH_MOD_ID;
@@ -9846,13 +10298,16 @@ mux::FrameworkElement SettingsWindow::BuildItemsPage() {
         L"Toolbar items",
         L"This is the File Explorer command bar with your settings. Click an "
         L"item to edit it, or open a menu to pick one of its entries. Drag "
-        L"your items to reorder them. Hidden built-in buttons can be shown "
-        L"again on the Built-in buttons page."));
+        L"your items and the built-in buttons to reorder them - your items "
+        L"can go between the built-in buttons too. Hidden built-in buttons "
+        L"can be shown again on the Built-in buttons page."));
 
     m_previewHost = muxc::Border();
     if (m_cardStyle)
         m_previewHost.Style(m_cardStyle);
-    m_previewHost.Padding({4, 4, 4, 4});
+    // Room at the bottom for the preview's scroll bar, and as much at the
+    // top so the buttons stay centered.
+    m_previewHost.Padding({4, kPreviewScrollBarRoom, 4, kPreviewScrollBarRoom});
     m_previewHost.MinHeight(0);
     m_previewHost.Margin({0, 20, 0, 0});
     muxc::Grid::SetRow(m_previewHost, 1);
@@ -10074,7 +10529,8 @@ muxc::AppBarToggleButton SettingsWindow::MakePreviewItem(ActionItem const& item,
     std::wstring label = item.labelText.empty() ? item.name : item.labelText;
     bool hasLabel = item.showLabel && !label.empty();
     button.Label(chevron ? MenuButtonLabel(label, hasLabel, true) : label);
-    if (auto icon = MakeCommandButtonIcon(item))
+    if (auto icon =
+            MakeCommandButtonIcon(item, GetRememberedViewButtonIconUri()))
         button.Icon(icon);
     button.LabelPosition(hasLabel || chevron
                              ? muxc::CommandBarLabelPosition::Default
@@ -10128,15 +10584,8 @@ void SettingsWindow::RebuildPreview() {
     auto svgOrGlyphIcon = [](std::wstring const& uri,
                              PCWSTR glyph) -> muxc::IconElement {
         if (!uri.empty()) {
-            try {
-                muxm::Imaging::SvgImageSource source(
-                    wf::Uri(winrt::hstring{uri}));
-                muxc::ImageIcon icon;
-                icon.Source(source);
+            if (auto icon = CreateSvgIcon(uri))
                 return icon;
-            } catch (...) {
-                Wh_Log(L"Error %08X", winrt::to_hresult().value);
-            }
         }
         return CreateGlyphIcon(glyph);
     };
@@ -10206,18 +10655,90 @@ void SettingsWindow::RebuildPreview() {
     // ApplyDefaultButtonOrder and ApplyDefaultButtonVisibility do: File
     // Explorer has two separators among these buttons, a separator after
     // New or Delete follows its setting, and any other one is shown unless
-    // all buttons up to the next separator are hidden. The shown buttons
-    // and separators can be dragged to reorder them; builtInSlots holds the
-    // position in the order of each of them.
+    // all buttons up to the next separator are hidden. The custom items and
+    // the settings item which the order places among the built-in buttons
+    // are shown there, unless the custom items are on the secondary command
+    // bar. The other custom items follow, with the settings item at its
+    // position among them.
+    //
+    // Without the secondary command bar, all of these form one sequence
+    // which can be dragged to reorder it, so the custom items can be moved
+    // among the built-in buttons and back. sequence holds the order tokens:
+    // the order, kOrderTailMarker for the separator after it, then the
+    // custom items after it. slots holds the position in sequence of each
+    // shown element, the others keep their positions.
     std::vector<int> order = ParseDefaultButtonOrder(s.defaultButtonOrder);
     if (order.empty())
         order = DefaultButtonOrderTokens();
-    std::vector<mux::UIElement> builtInElements;
-    std::vector<size_t> builtInSlots;
+    bool customInOrder = !s.placeOnSecondaryBar;
+    auto isCustomShown = [&](int token) {
+        if (token == kOrderSettingsItem)
+            return s.showSettingsItem;
+        int index = token - kOrderItemBase;
+        return IsOrderItemToken(token) && index < (int)s.items.size() &&
+               !IsEmptyActionItem(s.items[index]);
+    };
+    auto isListed = [&order](int token) {
+        return std::find(order.begin(), order.end(), token) != order.end();
+    };
+
+    std::vector<int> sequence = order;
+    if (customInOrder) {
+        sequence.push_back(kOrderTailMarker);
+        bool settingsItemAdded =
+            !s.showSettingsItem || isListed(kOrderSettingsItem);
+        int itemPosition = 0;
+        for (int i = 0; i < (int)s.items.size(); i++) {
+            if (IsEmptyActionItem(s.items[i]) || isListed(OrderItemToken(i)))
+                continue;
+            if (!settingsItemAdded && s.settingsItemOrder == itemPosition) {
+                sequence.push_back(kOrderSettingsItem);
+                settingsItemAdded = true;
+            }
+            sequence.push_back(OrderItemToken(i));
+            itemPosition++;
+        }
+        if (!settingsItemAdded)
+            sequence.push_back(kOrderSettingsItem);
+    }
+
+    m_previewItems.assign(s.items.size(), muxc::AppBarToggleButton{nullptr});
+    auto appendCustom = [&](int token, auto const& commands) -> mux::UIElement {
+        if (!isCustomShown(token))
+            return nullptr;
+        if (token == kOrderSettingsItem) {
+            auto button = MakePreviewBuiltIn(
+                kPreviewSettingsItemId, CreateGlyphIcon(L""),
+                BuiltInButtonName(kPreviewSettingsItemId), false, false);
+            commands.Append(button);
+            return button;
+        }
+        int i = token - kOrderItemBase;
+        auto const& item = s.items[i];
+        m_previewItems[i] = MakePreviewItem(item, i);
+        commands.Append(m_previewItems[i]);
+        if (item.separatorAfter)
+            commands.Append(muxc::AppBarSeparator());
+        return m_previewItems[i];
+    };
+
+    std::vector<mux::UIElement> elements;
+    std::vector<size_t> slots;
     int separatorsLeft = 2;
     int prevButton = -1;
     for (size_t i = 0; i < order.size(); i++) {
         int token = order[i];
+        if (IsOrderCustomToken(token)) {
+            if (!customInOrder)
+                continue;
+            if (auto element = appendCustom(token, primaryCommands)) {
+                elements.push_back(element);
+                slots.push_back(i);
+            }
+            prevButton = -1;
+            continue;
+        }
+
         if (token != kOrderSeparator) {
             // With New+, its button stands for New when dragged.
             mux::UIElement element{nullptr};
@@ -10227,8 +10748,8 @@ void SettingsWindow::RebuildPreview() {
             if (!element)
                 element = builtIn;
             if (element) {
-                builtInElements.push_back(element);
-                builtInSlots.push_back(i);
+                elements.push_back(element);
+                slots.push_back(i);
             }
             prevButton = token;
             continue;
@@ -10246,6 +10767,13 @@ void SettingsWindow::RebuildPreview() {
             show = false;
             for (size_t j = i + 1;
                  j < order.size() && order[j] != kOrderSeparator; j++) {
+                if (IsOrderCustomToken(order[j])) {
+                    if (customInOrder && isCustomShown(order[j])) {
+                        show = true;
+                        break;
+                    }
+                    continue;
+                }
                 if (isBuiltInShown(order[j]) ||
                     (order[j] == kNewButtonIndex && s.newPlus.enabled)) {
                     show = true;
@@ -10256,58 +10784,82 @@ void SettingsWindow::RebuildPreview() {
         if (show) {
             muxc::AppBarSeparator separator;
             primaryCommands.Append(separator);
-            builtInElements.push_back(separator);
-            builtInSlots.push_back(i);
+            elements.push_back(separator);
+            slots.push_back(i);
         }
         prevButton = -1;
     }
-    SetDragGroup(kDragGroupBuiltIns, primary, std::move(builtInElements),
-                 [this, builtInSlots](int from, int to) {
-                     ReorderBuiltInButtons(builtInSlots, from, to);
-                 });
-    if (!s.hideSeparatorAfterView)
+    // The separator after the built-in buttons. With the custom items in
+    // the same sequence, it's where the order ends: items dragged before it
+    // are placed among the built-in buttons, and items dragged after it come
+    // after them. It's kept, invisible, when hidden, for dropping items on
+    // either side of it.
+    int boundarySlot = -1;
+    if (customInOrder) {
+        muxc::AppBarSeparator separator;
+        if (s.hideSeparatorAfterView)
+            separator.Opacity(0);
+        primaryCommands.Append(separator);
+        boundarySlot = (int)elements.size();
+        elements.push_back(separator);
+        slots.push_back(order.size());
+    } else if (!s.hideSeparatorAfterView) {
         primaryCommands.Append(muxc::AppBarSeparator());
-
-    // The custom items, with the settings item at its position among them.
-    auto customCommands =
-        s.placeOnSecondaryBar ? secondaryCommands : primaryCommands;
-    bool settingsItemAdded = !s.showSettingsItem;
-    std::vector<mux::UIElement> dragElements;
-    std::vector<int> dragOrder;
-    auto appendSettingsItem = [&]() {
-        auto button = MakePreviewBuiltIn(
-            kPreviewSettingsItemId, CreateGlyphIcon(L""),
-            BuiltInButtonName(kPreviewSettingsItemId), false, false);
-        customCommands.Append(button);
-        dragElements.push_back(button);
-        dragOrder.push_back(-1);
-        settingsItemAdded = true;
-    };
-    m_previewItems.assign(s.items.size(), muxc::AppBarToggleButton{nullptr});
-    int itemPosition = 0;
-    for (int i = 0; i < (int)s.items.size(); i++) {
-        auto const& item = s.items[i];
-        if (IsEmptyActionItem(item))
-            continue;
-        if (!settingsItemAdded && s.settingsItemOrder == itemPosition)
-            appendSettingsItem();
-        m_previewItems[i] = MakePreviewItem(item, i);
-        customCommands.Append(m_previewItems[i]);
-        dragElements.push_back(m_previewItems[i]);
-        dragOrder.push_back(i);
-        if (item.separatorAfter)
-            customCommands.Append(muxc::AppBarSeparator());
-        itemPosition++;
     }
-    if (!settingsItemAdded)
-        appendSettingsItem();
-    SetDragGroup(kDragGroupPreview,
-                 s.placeOnSecondaryBar ? mux::UIElement(secondary)
-                                       : mux::UIElement(primary),
-                 std::move(dragElements),
-                 [this, dragOrder](int from, int to) {
-                     ReorderToolbarItems(dragOrder, from, to);
-                 });
+
+    m_previewTokens.clear();
+    if (customInOrder) {
+        for (size_t i = order.size() + 1; i < sequence.size(); i++) {
+            if (auto element = appendCustom(sequence[i], primaryCommands)) {
+                elements.push_back(element);
+                slots.push_back(i);
+            }
+        }
+        for (size_t slot : slots)
+            m_previewTokens.push_back(sequence[slot]);
+        ClearDragGroup(kDragGroupBuiltIns);
+        SetDragGroup(kDragGroupPreview, primary, std::move(elements),
+                     [this, sequence, slots](int from, int to) {
+                         ReorderPreview(sequence, slots, true, from, to);
+                     });
+        m_dragGroups[kDragGroupPreview].fixedSlot = boundarySlot;
+    } else {
+        SetDragGroup(kDragGroupBuiltIns, primary, std::move(elements),
+                     [this, sequence, slots](int from, int to) {
+                         ReorderPreview(sequence, slots, false, from, to);
+                     });
+
+        // The custom items on the secondary command bar, in the order of the
+        // items list, with the settings item at its position among them.
+        bool settingsItemAdded = !s.showSettingsItem;
+        std::vector<mux::UIElement> dragElements;
+        std::vector<int> dragOrder;
+        auto appendSettingsItem = [&]() {
+            dragElements.push_back(
+                appendCustom(kOrderSettingsItem, secondaryCommands));
+            dragOrder.push_back(-1);
+            m_previewTokens.push_back(kOrderSettingsItem);
+            settingsItemAdded = true;
+        };
+        int itemPosition = 0;
+        for (int i = 0; i < (int)s.items.size(); i++) {
+            if (IsEmptyActionItem(s.items[i]))
+                continue;
+            if (!settingsItemAdded && s.settingsItemOrder == itemPosition)
+                appendSettingsItem();
+            dragElements.push_back(
+                appendCustom(OrderItemToken(i), secondaryCommands));
+            dragOrder.push_back(i);
+            m_previewTokens.push_back(OrderItemToken(i));
+            itemPosition++;
+        }
+        if (!settingsItemAdded)
+            appendSettingsItem();
+        SetDragGroup(kDragGroupPreview, secondary, std::move(dragElements),
+                     [this, dragOrder](int from, int to) {
+                         ReorderToolbarItems(dragOrder, from, to);
+                     });
+    }
 
     if (s.contextMenuItem.enabled) {
         primaryCommands.Append(MakePreviewButton(
@@ -10342,25 +10894,13 @@ void SettingsWindow::RebuildPreview() {
     scroller.VerticalScrollBarVisibility(muxc::ScrollBarVisibility::Disabled);
     scroller.VerticalScrollMode(muxc::ScrollMode::Disabled);
     scroller.Content(primary);
+    // While the command bar doesn't fit, the scroll bar is drawn below the
+    // buttons, in the bottom padding of the card: the scroller reaches into
+    // it without taking room in the layout, so the buttons stay centered in
+    // line with the secondary command bar.
+    scroller.Padding({0, 0, 0, kPreviewScrollBarRoom});
+    scroller.Margin({0, 0, 0, -kPreviewScrollBarRoom});
     layout.Children().Append(scroller);
-
-    // The scroll bar is drawn over the content, so while the command bar
-    // doesn't fit, room is made for it below the buttons.
-    auto updateScrollBarRoom = [weakScroller = winrt::make_weak(scroller),
-                                weakPrimary = winrt::make_weak(primary)](
-                                   wf::IInspectable const&,
-                                   mux::SizeChangedEventArgs const&) {
-        auto scroller = weakScroller.get();
-        auto primary = weakPrimary.get();
-        if (!scroller || !primary)
-            return;
-        bool overflows = primary.ActualWidth() > scroller.ActualWidth() + 0.5;
-        double bottom = overflows ? 14 : 0;
-        if (scroller.Padding().Bottom != bottom)
-            scroller.Padding({0, 0, 0, bottom});
-    };
-    scroller.SizeChanged(updateScrollBarRoom);
-    primary.SizeChanged(updateScrollBarRoom);
 
     muxc::Grid::SetColumn(secondary, 1);
     layout.Children().Append(secondary);
@@ -10556,8 +11096,9 @@ void SettingsWindow::BuildBuiltInEditor() {
         children.Append(MakeCard(
             L"", L"Order",
             L"Drag the built-in buttons and their separators in the preview "
-            L"above to reorder them. Reset puts them back in File Explorer's "
-            L"own order.",
+            L"above to reorder them, and your items to place them between "
+            L"them. Reset puts the built-in buttons back in File Explorer's "
+            L"own order, and your items after them.",
             resetButton, false));
     }
 
@@ -10587,20 +11128,6 @@ void SettingsWindow::NavigateTo(std::wstring const& tag) {
     });
 }
 
-int CountToolbarItems(EditableSettings const& settings) {
-    return (int)std::count_if(
-        settings.items.begin(), settings.items.end(),
-        [](ActionItem const& item) { return !IsEmptyActionItem(item); });
-}
-
-// The position of the settings item among the toolbar items, from 0 (before
-// the first one) to the item count (after the last one).
-int SettingsItemPosition(EditableSettings const& settings) {
-    int count = CountToolbarItems(settings);
-    int order = settings.settingsItemOrder;
-    return order < 0 || order >= count ? count : order;
-}
-
 void SettingsWindow::UpdateItemToolbar() {
     if (!m_moveUpButton)
         return;
@@ -10620,11 +11147,14 @@ void SettingsWindow::UpdateItemToolbar() {
     m_addEntryItem.IsEnabled(hasSelection);
     m_addSubmenuItem.IsEnabled(hasSelection);
 
-    if (m_selectedBuiltIn == kPreviewSettingsItemId &&
-        m_model.showSettingsItem) {
-        int position = SettingsItemPosition(m_model);
+    int position = SelectedPreviewPosition();
+    if (position >= 0) {
         m_moveUpButton.IsEnabled(position > 0);
-        m_moveDownButton.IsEnabled(position < CountToolbarItems(m_model));
+        m_moveDownButton.IsEnabled(position + 1 <
+                                   (int)m_previewTokens.size());
+    } else if (m_selectedBuiltIn == kPreviewSettingsItemId) {
+        m_moveUpButton.IsEnabled(false);
+        m_moveDownButton.IsEnabled(false);
     }
 }
 
@@ -10869,6 +11399,10 @@ void SettingsWindow::BuildItemEditor() {
             {
                 {L"internal:TogglePreview", L"Toggle the Preview pane"},
                 {L"internal:ToggleDetails", L"Toggle the Details pane"},
+                {L"internal:ViewExtraLargeIcons", L"View Extra Large Icons"},
+                {L"internal:ViewLargeIcons", L"View Large Icons"},
+                {L"internal:ViewMediumIcons", L"View Medium Icons"},
+                {L"internal:ViewSmallIcons", L"View Small Icons"},
                 {L"internal:OpenWith", L"Open with\u2026"},
                 {L"internal:FolderOptions", L"Folder Options"},
                 {L"internal:CopyPath", L"Copy the selected paths"},
@@ -11255,7 +11789,7 @@ void SettingsWindow::OnDragPointerPressed(
     int slot) {
     auto const& state = m_dragGroups[group];
     if (!state.reference || slot >= (int)state.elements.size() ||
-        state.elements[slot] != element) {
+        state.elements[slot] != element || slot == state.fixedSlot) {
         return;
     }
     auto point = args.GetCurrentPoint(state.reference);
@@ -11355,10 +11889,17 @@ void SettingsWindow::UpdateDrag(double delta) {
         starts[count - 1] + sizes[count - 1] - (starts[from] + sizes[from]);
     delta = std::clamp(delta, std::min(minDelta, 0.0), std::max(maxDelta, 0.0));
 
-    double center = starts[from] + sizes[from] / 2 + delta;
+    // It passes an element once its leading edge passes that element's
+    // center. With its center, a wide element clamped at the ends couldn't
+    // pass a narrow one there, like New the separator before it.
+    double edge = starts[from] + delta;
+    if (delta > 0)
+        edge += sizes[from];
+    else if (delta == 0)
+        edge += sizes[from] / 2;
     int target = 0;
     for (int i = 0; i < count; i++) {
-        if (i != from && starts[i] + sizes[i] / 2 < center)
+        if (i != from && starts[i] + sizes[i] / 2 < edge)
             target++;
     }
 
@@ -11397,10 +11938,14 @@ void SettingsWindow::UpdateDrag(double delta) {
 }
 
 void SettingsWindow::ResetDragVisuals(int group) {
-    for (auto const& element : m_dragGroups[group].elements) {
+    auto const& state = m_dragGroups[group];
+    for (int i = 0; i < (int)state.elements.size(); i++) {
+        auto const& element = state.elements[i];
         try {
             element.RenderTransform(nullptr);
-            element.Opacity(1);
+            // Not dragged, and invisible if it's a hidden separator.
+            if (i != state.fixedSlot)
+                element.Opacity(1);
             muxc::Canvas::SetZIndex(element, 0);
         } catch (...) {
         }
@@ -11476,6 +12021,9 @@ void SettingsWindow::ReorderToolbarItems(std::vector<int> order,
         }
     }
     items = std::move(reordered);
+    RemapItemsInOrder([&newIndexOf](int index) {
+        return index < (int)newIndexOf.size() ? newIndexOf[index] : -1;
+    });
 
     if (settingsPosition >= 0) {
         m_model.settingsItemOrder =
@@ -11493,43 +12041,148 @@ void SettingsWindow::ReorderToolbarItems(std::vector<int> order,
     OnModelChanged();
 }
 
-// The slots list the position in the built-in button order of each dragged
-// element. The buttons and separators which aren't shown, so can't be
-// dragged, keep their positions.
-void SettingsWindow::ReorderBuiltInButtons(std::vector<size_t> const& slots,
-                                           int from,
-                                           int to) {
+// The sequence holds the order tokens of the preview, the slots the position
+// in it of each dragged element. The buttons, separators and items which
+// aren't shown, so can't be dragged, keep their positions. withTail means
+// the sequence continues with the custom items after the built-in button
+// order, after kOrderTailMarker: then everything before the marker is the
+// new order, and the rest the custom items after it.
+void SettingsWindow::ReorderPreview(std::vector<int> sequence,
+                                    std::vector<size_t> const& slots,
+                                    bool withTail,
+                                    int from,
+                                    int to) {
     int count = (int)slots.size();
     if (from < 0 || from >= count || to < 0 || to >= count)
         return;
 
-    std::vector<int> order = ParseDefaultButtonOrder(m_model.defaultButtonOrder);
-    if (order.empty())
-        order = DefaultButtonOrderTokens();
-
     std::vector<int> shown;
     for (size_t slot : slots) {
-        if (slot >= order.size())
+        if (slot >= sequence.size())
             return;
-        shown.push_back(order[slot]);
+        shown.push_back(sequence[slot]);
     }
     int moved = shown[from];
+    if (moved == kOrderTailMarker)
+        return;
     shown.erase(shown.begin() + from);
     shown.insert(shown.begin() + to, moved);
     for (int i = 0; i < count; i++)
-        order[slots[i]] = shown[i];
+        sequence[slots[i]] = shown[i];
+
+    std::vector<int> order = sequence;
+    std::vector<int> tail;
+    if (withTail) {
+        // The order ends at the marker. A built-in button or separator
+        // dragged past it stays in the order, which then ends after it.
+        auto marker =
+            std::find(sequence.begin(), sequence.end(), kOrderTailMarker);
+        if (marker == sequence.end())
+            return;
+        size_t markerIndex = marker - sequence.begin();
+        sequence.erase(marker);
+        size_t orderLength = markerIndex;
+        for (size_t i = markerIndex; i < sequence.size(); i++) {
+            if (IsOrderBuiltInToken(sequence[i]))
+                orderLength = i + 1;
+        }
+        order.assign(sequence.begin(), sequence.begin() + orderLength);
+        tail.assign(sequence.begin() + orderLength, sequence.end());
+    }
+
+    std::vector<int> newIndexOf;
+    if (withTail) {
+        // The items list follows the toolbar: the items placed among the
+        // built-in buttons first, then the others. Empty items aren't
+        // shown, they stay last.
+        auto& items = m_model.items;
+        newIndexOf.assign(items.size(), -1);
+        std::vector<ActionItem> reordered;
+        auto take = [&](int token) {
+            if (!IsOrderItemToken(token))
+                return;
+            int index = token - kOrderItemBase;
+            if (index >= (int)items.size() || newIndexOf[index] >= 0)
+                return;
+            newIndexOf[index] = (int)reordered.size();
+            reordered.push_back(items[index]);
+        };
+        for (int token : order)
+            take(token);
+        for (int token : tail)
+            take(token);
+        for (int i = 0; i < (int)items.size(); i++) {
+            if (newIndexOf[i] < 0) {
+                newIndexOf[i] = (int)reordered.size();
+                reordered.push_back(items[i]);
+            }
+        }
+        items = std::move(reordered);
+
+        std::vector<int> remapped;
+        for (int token : order) {
+            if (IsOrderItemToken(token)) {
+                int index = token - kOrderItemBase;
+                if (index >= (int)newIndexOf.size())
+                    continue;
+                token = OrderItemToken(newIndexOf[index]);
+            }
+            remapped.push_back(token);
+        }
+        order = std::move(remapped);
+
+        // The settings item's position among the items after the order.
+        auto settings =
+            std::find(tail.begin(), tail.end(), kOrderSettingsItem);
+        if (settings != tail.end()) {
+            int position = (int)std::count_if(tail.begin(), settings,
+                                              IsOrderItemToken);
+            int tailItemCount =
+                (int)std::count_if(tail.begin(), tail.end(), IsOrderItemToken);
+            m_model.settingsItemOrder =
+                position >= tailItemCount ? -1 : position;
+        }
+    }
 
     m_model.defaultButtonOrder = FormatDefaultButtonOrder(order);
 
     bool newReplaced =
         m_model.newPlus.enabled && !m_model.newPlus.keepOriginalNewButton;
-    if (moved != kOrderSeparator &&
-        !(moved == kNewButtonIndex && newReplaced)) {
+    if (IsOrderItemToken(moved)) {
+        int index = moved - kOrderItemBase;
+        if (index < (int)newIndexOf.size()) {
+            m_selectedBuiltIn = -1;
+            m_selectedPath = {newIndexOf[index]};
+        }
+    } else if (moved == kOrderSettingsItem) {
+        m_selectedBuiltIn = kPreviewSettingsItemId;
+        m_selectedPath.clear();
+    } else if (moved != kOrderSeparator &&
+               !(moved == kNewButtonIndex && newReplaced)) {
         m_selectedBuiltIn = moved;
         m_selectedPath.clear();
     }
     RefreshItemsPage();
     OnModelChanged();
+}
+
+// Updates the custom item numbers in the built-in button order after the
+// items list changed.
+void SettingsWindow::RemapItemsInOrder(
+    std::function<int(int)> const& newIndexOf) {
+    m_model.defaultButtonOrder =
+        RemapOrderItems(m_model.defaultButtonOrder, newIndexOf);
+}
+
+// Places a new item right after another one, if that one is placed among
+// the built-in buttons.
+void SettingsWindow::PlaceItemAfterInOrder(int index, int afterIndex) {
+    std::vector<int> order = ParseDefaultButtonOrder(m_model.defaultButtonOrder);
+    auto it = std::find(order.begin(), order.end(), OrderItemToken(afterIndex));
+    if (it == order.end())
+        return;
+    order.insert(it + 1, OrderItemToken(index));
+    m_model.defaultButtonOrder = FormatDefaultButtonOrder(order);
 }
 
 void SettingsWindow::ReorderMenuEntries(std::vector<int> const& parentPath,
@@ -11558,6 +12211,10 @@ void SettingsWindow::AddTopLevelItem(bool isMenu) {
                        ? items.size()
                        : std::min<size_t>(m_selectedPath[0] + 1, items.size());
     items.insert(items.begin() + index, MakeNewActionItem(isMenu, 0));
+    RemapItemsInOrder([index](int i) { return i < (int)index ? i : i + 1; });
+    // Next to the selected item, among the built-in buttons if it's there.
+    if (!m_selectedPath.empty() && index > 0)
+        PlaceItemAfterInOrder((int)index, (int)index - 1);
     m_selectedPath = {(int)index};
     RefreshItemsPage();
     OnModelChanged();
@@ -11599,21 +12256,36 @@ void SettingsWindow::AddMenuEntry(bool isMenu) {
     OnModelChanged();
 }
 
+// The toolbar position of the selected toolbar item or settings item among
+// the elements which can be dragged with it, or -1.
+int SettingsWindow::SelectedPreviewPosition() {
+    int token;
+    if (m_selectedBuiltIn == kPreviewSettingsItemId)
+        token = kOrderSettingsItem;
+    else if (m_selectedPath.size() == 1)
+        token = OrderItemToken(m_selectedPath[0]);
+    else
+        return -1;
+    auto it = std::find(m_previewTokens.begin(), m_previewTokens.end(), token);
+    return it == m_previewTokens.end()
+               ? -1
+               : (int)(it - m_previewTokens.begin());
+}
+
 void SettingsWindow::MoveSelectedItem(int delta) {
-    // Moving the settings item only changes its order setting. Past the last
-    // item it's -1, the default, so it stays last when items are added.
-    if (m_selectedBuiltIn == kPreviewSettingsItemId) {
-        int count = CountToolbarItems(m_model);
-        int position = SettingsItemPosition(m_model) + delta;
-        if (!m_model.showSettingsItem || position < 0 || position > count)
-            return;
-        m_model.settingsItemOrder = position >= count ? -1 : position;
-        RebuildPreview();
-        BuildItemEditor();
-        UpdateItemToolbar();
-        OnModelChanged();
+    // Toolbar items and the settings item move in the preview, like dragging
+    // them, past the built-in buttons too.
+    int position = SelectedPreviewPosition();
+    if (position >= 0) {
+        int target = position + delta;
+        // A copy, since the commit rebuilds the preview, which replaces it.
+        auto commit = m_dragGroups[kDragGroupPreview].commit;
+        if (target >= 0 && target < (int)m_previewTokens.size() && commit)
+            commit(position, target);
         return;
     }
+    if (m_selectedBuiltIn == kPreviewSettingsItemId)
+        return;
 
     if (!ItemAt(m_selectedPath))
         return;
@@ -11623,6 +12295,11 @@ void SettingsWindow::MoveSelectedItem(int delta) {
     if (newIndex < 0 || newIndex >= (int)siblings->size())
         return;
     std::swap((*siblings)[index], (*siblings)[newIndex]);
+    if (m_selectedPath.size() == 1) {
+        RemapItemsInOrder([index, newIndex](int i) {
+            return i == index ? newIndex : i == newIndex ? index : i;
+        });
+    }
     m_selectedPath.back() = newIndex;
     RefreshItemsPage();
     OnModelChanged();
@@ -11636,6 +12313,10 @@ void SettingsWindow::DuplicateSelectedItem() {
     auto* siblings = SiblingsOf(m_selectedPath);
     int index = m_selectedPath.back() + 1;
     siblings->insert(siblings->begin() + index, std::move(copy));
+    if (m_selectedPath.size() == 1) {
+        RemapItemsInOrder([index](int i) { return i < index ? i : i + 1; });
+        PlaceItemAfterInOrder(index, index - 1);
+    }
     m_selectedPath.back() = index;
     RefreshItemsPage();
     OnModelChanged();
@@ -11647,6 +12328,11 @@ void SettingsWindow::DeleteSelectedItem() {
     auto* siblings = SiblingsOf(m_selectedPath);
     int index = m_selectedPath.back();
     siblings->erase(siblings->begin() + index);
+    if (m_selectedPath.size() == 1) {
+        RemapItemsInOrder([index](int i) {
+            return i == index ? -1 : i < index ? i : i - 1;
+        });
+    }
     if (!siblings->empty()) {
         m_selectedPath.back() = std::min(index, (int)siblings->size() - 1);
     } else {
