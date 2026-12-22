@@ -457,14 +457,14 @@ Licensed under GPL-3.0.
   $name: Theme Windows' Settings app
   $name:tr: Windows'un Ayarlar uygulaması temayı izlesin
 - oldMenus: true
-  $name: Older programs: right-click menus
-  $name:tr: Eski programlar: sağ tık menüleri
+  $name: "Older programs: right-click menus"
+  $name:tr: "Eski programlar: sağ tık menüleri"
 - oldDialogs: true
-  $name: Older programs: message boxes
-  $name:tr: Eski programlar: mesaj kutuları
+  $name: "Older programs: message boxes"
+  $name:tr: "Eski programlar: mesaj kutuları"
 - oldFiles: true
-  $name: Older programs: Open and Save
-  $name:tr: Eski programlar: Dosya Aç ve Kaydet
+  $name: "Older programs: Open and Save"
+  $name:tr: "Eski programlar: Dosya Aç ve Kaydet"
 - oldTools: true
   $name: Windows' older tools (Control Panel, Registry Editor, Notepad)
   $name:tr: Windows'un eski araçları (Denetim Masası, Kayıt Defteri, Not Defteri)
@@ -595,10 +595,10 @@ Licensed under GPL-3.0.
     $description: Below 100 the desktop shows through the cards. From 30 to 100.
   - cardColor: ""
     $name: Card color
-    $description: Hex color like #202020. Empty uses the theme's color.
+    $description: "Hex color like #202020. Empty uses the theme's color."
   - textColor: ""
     $name: Text color
-    $description: Hex color like #FFFFFF. Empty uses the theme's color.
+    $description: "Hex color like #FFFFFF. Empty uses the theme's color."
   - margin: 6
     $name: Distance from the screen edge
     $description: Extra space between the cards and the screen edge, in pixels. From 0 to 200.
@@ -674,7 +674,7 @@ Licensed under GPL-3.0.
     $description: The moon button's ∞ mutes an app until you change this switch (either way) and save.
   - priorityColor: "#F0A020"
     $name: Priority color
-    $description: Hex color, for example #F0A020 (orange) or #E0102F (red).
+    $description: "Hex color, for example #F0A020 (orange) or #E0102F (red)."
   $name: Behavior
 - sound:
   - mode: card
