@@ -2,7 +2,7 @@
 // @id              change-more-fonts
 // @name            Change More Fonts
 // @description     Use an installed font for Windows 11 text in Explorer, Start, Settings, and other shell surfaces, plus apps and title bars you pick.
-// @version         1.2.0
+// @version         1.3.0
 // @author          xh1le
 // @github          https://github.com/xh1le
 // @license         MIT
@@ -44,6 +44,7 @@ own. Some fonts take up more room, so labels may wrap or cut off sooner.
 | Change Arial, Calibri, and other document fonts | Turn on **Fonts to replace > Replace all eligible fonts**. |
 | Use a different font in one app, or leave one alone | Add a row under **Process overrides**. |
 | Make text bigger or smaller | Set **Text size (%)**, for example 110. For one app, set **Text size (%)** in its **Process overrides** row. |
+| Use a different font in classic dialogs, such as Delete File and Run | Set **Font > Font for classic dialogs**. |
 | Use a different font for one family | Add a row under **Font replacement rules**. |
 
 ## Apps
@@ -98,7 +99,7 @@ list under **Advanced**.
 | Quick Settings and notification center | Labels and buttons |
 | Windows Settings | Page headings, row labels, and descriptions |
 | Touch keyboard and input UI | Labels drawn by the Windows input host |
-| Classic controls in these processes | Menus, tooltips, status bars, and dialogs |
+| Classic controls in these processes | Menus, tooltips, status bars, and dialogs such as Delete File, Run, and Properties |
 | Apps ticked under **Apps**, and apps you add | Text drawn with GDI or system DirectWrite |
 
 Coverage depends on how each control draws text. Web content and text
@@ -187,6 +188,14 @@ process while **Only change the apps I pick** is on. For an app the mod
 doesn't load into, add it to the **Process inclusion list** as described under
 **Other apps**.
 
+## Use a different font in classic dialogs
+
+Some fonts look good in Explorer but cramped in older dialogs such as Delete
+File, Run, and Properties. Set **Font > Font for classic dialogs** to give
+those dialogs their own font. Enter `Segoe UI` to keep their usual font. A
+**Process overrides** row with its own font family uses that font for the
+app's dialogs too. Reopen a dialog to see the change.
+
 ## Compatibility
 
 Run one font replacement mod at a time. If you use Explorer Font Changer,
@@ -221,8 +230,9 @@ restores every app after a restart.
 
 ## Font didn't change?
 
-Copy the family name from **Windows Settings > Personalization > Fonts** and
-save the mod settings again after installing a font. If the name has a typo,
+Copy the family name from **Windows Settings > Personalization > Fonts**. If
+the font isn't available yet, such as right after you sign in or before you
+install it, the mod applies it once Windows reports it. If the name has a typo,
 the mod's log suggests the closest installed family, such as
 `Did you mean 'Zen Maru Gothic'?`. If only some text changes,
 open the mod's logs in Windhawk. Look for the requested family and the GDI and
@@ -242,6 +252,9 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
   - FontWeight: 0
     $name: Font weight
     $description: Use 0 to keep the requested weight, or enter a value from 100 to 900. 400 is Regular and 500 is Medium.
+  - DialogFontFamily: ""
+    $name: Font for classic dialogs
+    $description: Use another font in classic dialogs such as Delete File, Run, and Properties. Leave blank to use the font above.
   - TextSize: 100
     $name: Text size (%)
     $description: Scale text that switches to your font, from 50 to 200. 100 keeps the size each app asks for. Larger text can clip in the taskbar and Start. To size one app differently, use Process overrides.
@@ -364,6 +377,7 @@ Check **Process overrides** and **Keep these fonts** if the original font persis
 #include <cwctype>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -396,6 +410,7 @@ constexpr const wchar_t* kDefaultReplaceFamilies[] = {
     L"Segoe UI Semilight",
     L"Segoe UI Light",
     L"Segoe UI Bold",
+    L"Segoe UI Black",
     // Classic Win32 UI faces.
     L"Tahoma",
     L"Microsoft Sans Serif",
@@ -482,6 +497,8 @@ constexpr const wchar_t* kProtectedScriptFamilies[] = {
 struct Settings {
     std::wstring fontFamily = kDefaultFamily;
     std::wstring processFontFamily;
+    // Used in classic dialogs instead of fontFamily when it isn't empty.
+    std::wstring dialogFontFamily;
     int fontWeight = 0;
     // Percentage applied to text that switches to a replacement family.
     int fontScale = 100;
@@ -512,7 +529,13 @@ struct FontReplacementRule {
 struct Runtime {
     Settings settings;
     ReplacementFont defaultFont;
+    // GDI faces for classic dialogs. Empty when they use the default font.
+    ReplacementFont dialogFont;
     std::vector<FontReplacementRule> fontRules;
+    // Configured families an enabled renderer couldn't find. A font installed
+    // for one user can become available after the shell has started.
+    std::vector<std::wstring> missingGdiFamilies;
+    std::vector<std::wstring> missingDwFamilies;
     bool dwValid = false;
     bool gdiValid = false;
     std::vector<std::wstring> replaceFamilies;
@@ -1083,6 +1106,10 @@ void LogInitInfo(const Runtime& rt, const std::wstring& processName) {
            GdiFaceForWeight(rt.defaultFont, FW_NORMAL).c_str(),
            GdiFaceForWeight(rt.defaultFont, FW_BOLD).c_str(),
            rt.gdiValid && !rt.settings.disableMod && !rt.settings.disableGdi);
+    if (!GdiFaceForWeight(rt.dialogFont, FW_NORMAL).empty()) {
+        Wh_Log(L"Classic dialog face='%s'",
+               GdiFaceForWeight(rt.dialogFont, FW_NORMAL).c_str());
+    }
     for (const auto& rule : rt.fontRules) {
         Wh_Log(L"Rule '%s' -> '%s' (GDI='%s', DirectWrite='%s')",
                rule.source.c_str(), rule.replacement.family.c_str(),
@@ -1145,6 +1172,17 @@ int CALLBACK GdiEnumProc(const LOGFONTW* logFont,
     } catch (...) {
         catalog.failed = true;
         return 0;
+    }
+}
+
+void EnumerateGdiFonts(GdiFontCatalog& catalog) {
+    LOGFONTW filter{};
+    filter.lfCharSet = DEFAULT_CHARSET;
+    int result = EnumFontFamiliesExW(catalog.dc, &filter, GdiEnumProc,
+                                     reinterpret_cast<LPARAM>(&catalog), 0);
+    if (!result || catalog.failed) {
+        catalog.failed = true;
+        Wh_Log(L"GDI font enumeration did not complete");
     }
 }
 
@@ -1312,6 +1350,17 @@ std::wstring StripWeightSuffix(const std::wstring& name) {
     return suffix ? Trim(name.substr(0, name.size() - suffix->text.size())) : name;
 }
 
+// Finds a family by name, or by name without a weight suffix such as Medium.
+bool FindDWriteFamily(IDWriteFontCollection* collection, const std::wstring& name,
+                      std::wstring* result) {
+    if (FindDWriteFamilyExact(collection, name, result)) {
+        return true;
+    }
+    auto stripped = StripWeightSuffix(name);
+    return !EqualsCI(stripped, name) &&
+           FindDWriteFamilyExact(collection, stripped, result);
+}
+
 bool ResolveDWriteFamily(ReplacementFont& target, IDWriteFontCollection* collection,
                          int fontWeight) {
     if (!collection) {
@@ -1319,17 +1368,7 @@ bool ResolveDWriteFamily(ReplacementFont& target, IDWriteFontCollection* collect
     }
 
     std::wstring resolved;
-    bool found =
-        FindDWriteFamilyExact(collection, target.family, &resolved);
-
-    if (!found) {
-        auto stripped = StripWeightSuffix(target.family);
-        if (!EqualsCI(stripped, target.family)) {
-            found = FindDWriteFamilyExact(collection, stripped, &resolved);
-        }
-    }
-
-    if (!found) {
+    if (!FindDWriteFamily(collection, target.family, &resolved)) {
         Wh_Log(L"DirectWrite family '%s' was not found", target.family.c_str());
         return false;
     }
@@ -1483,6 +1522,10 @@ void ApplyProcessOverride(Settings& settings, std::wstring_view processName) {
     } else if (mode == L"custom") {
         settings.processFontFamily = FirstFontFamily(
             ReadIndexedStringSetting(L"ProcessOverrides[%d].FontFamily", i));
+        if (!settings.processFontFamily.empty()) {
+            // The app's own font covers its dialogs too.
+            settings.dialogFontFamily.clear();
+        }
         int weight = Wh_GetIntSetting(L"ProcessOverrides[%d].FontWeight", i);
         if (weight >= 0) {
             settings.fontWeight = NormalizeFontWeight(weight);
@@ -1500,6 +1543,8 @@ Settings LoadSettings(std::wstring_view processName) {
     if (!family.empty()) {
         settings.fontFamily = std::move(family);
     }
+    settings.dialogFontFamily =
+        FirstFontFamily(ReadStringSetting(L"General.DialogFontFamily"));
     settings.fontWeight = NormalizeFontWeight(Wh_GetIntSetting(L"General.FontWeight"));
     settings.fontScale = NormalizeFontScale(Wh_GetIntSetting(L"General.TextSize"));
     settings.forceBaseWeight =
@@ -1562,14 +1607,7 @@ std::shared_ptr<Runtime> BuildRuntime(Settings settings, bool refreshFonts) {
     }
     GdiFontCatalog catalog(!runtime->settings.disableGdi);
     if (catalog.dc) {
-        LOGFONTW filter{};
-        filter.lfCharSet = DEFAULT_CHARSET;
-        int result = EnumFontFamiliesExW(catalog.dc, &filter, GdiEnumProc,
-                                         reinterpret_cast<LPARAM>(&catalog), 0);
-        if (!result || catalog.failed) {
-            catalog.failed = true;
-            Wh_Log(L"GDI font enumeration did not complete");
-        }
+        EnumerateGdiFonts(catalog);
     } else if (!runtime->settings.disableGdi) {
         Wh_Log(L"Could not create a device context for GDI font resolution");
     }
@@ -1584,6 +1622,13 @@ std::shared_ptr<Runtime> BuildRuntime(Settings settings, bool refreshFonts) {
             }
             runtime->dwValid |= ResolveDWriteFamily(font, collection.Get(),
                                                    runtime->settings.fontWeight);
+            if (!runtime->settings.disableGdi && family.size() < LF_FACESIZE &&
+                GdiFaceForWeight(font, FW_NORMAL).empty()) {
+                runtime->missingGdiFamilies.push_back(family);
+            }
+            if (!runtime->settings.disableDirectWrite && font.dwFamily.empty()) {
+                runtime->missingDwFamilies.push_back(family);
+            }
             if (GdiFaceForWeight(font, FW_NORMAL).empty() && font.dwFamily.empty()) {
                 auto suggestion = SuggestFamily(family, catalog, collection.Get());
                 if (!suggestion.empty() && !EqualsCI(suggestion, family)) {
@@ -1612,6 +1657,18 @@ std::shared_ptr<Runtime> BuildRuntime(Settings settings, bool refreshFonts) {
             defaultFont.dwFamily = fallback->dwFamily;
             Wh_Log(L"DirectWrite uses global family '%s' because process family '%s' is unavailable",
                    globalFamily.c_str(), processFamily.c_str());
+        }
+    }
+
+    // Classic dialogs draw with GDI, so the family only needs GDI faces.
+    const auto& dialogFamily = runtime->settings.dialogFontFamily;
+    if (!dialogFamily.empty() && !runtime->settings.disableGdi) {
+        const auto& font = resolveFont(dialogFamily);
+        if (!GdiFaceForWeight(font, FW_NORMAL).empty()) {
+            runtime->dialogFont = font;
+        } else {
+            Wh_Log(L"Classic dialogs use '%s' because '%s' is unavailable",
+                   defaultFont.family.c_str(), dialogFamily.c_str());
         }
     }
 
@@ -1672,6 +1729,39 @@ int ScaleFontDimension(int value, int scale) {
     return scaled ? scaled : (value > 0 ? 1 : -1);
 }
 
+// Some apps copy tmPitchAndFamily into a font request. Its low bits mean other
+// things there, and proportional TrueType fonts set both, so only an exact
+// FIXED_PITCH counts.
+bool IsFixedPitch(DWORD pitchAndFamily) {
+    return (pitchAndFamily & 3) == FIXED_PITCH;
+}
+
+// Where a GDI font request comes from.
+enum class GdiFontUse {
+    create,  // An app creates a font.
+    dialog,  // user32 creates the font of a classic dialog.
+    draw,    // Text is drawn with a font that already exists.
+};
+
+const ReplacementFont* SelectGdiReplacement(std::wstring_view family,
+                                            const Runtime& rt, GdiFontUse use) {
+    const bool listed = IsListedSourceFamily(family, rt);
+    if (!GdiFaceForWeight(rt.dialogFont, FW_NORMAL).empty()) {
+        const bool ruled = FindRuleReplacement(family, rt) != nullptr;
+        if (use == GdiFontUse::dialog &&
+            (listed || ruled ||
+             (rt.settings.replaceAllFonts && !rt.settings.replaceListedOnly))) {
+            return &rt.dialogFont;
+        }
+        // Keep the dialog font when an app derives a bold or underlined font
+        // from it, unless the family is also one the user replaces elsewhere.
+        if (!listed && !ruled && IsTargetFamily(family, rt.dialogFont)) {
+            return nullptr;
+        }
+    }
+    return SelectReplacement(family, rt, use == GdiFontUse::draw);
+}
+
 void ApplyGdiFaceDecision(const Runtime& rt,
                           const std::wstring& face,
                           BYTE charset,
@@ -1681,12 +1771,12 @@ void ApplyGdiFaceDecision(const Runtime& rt,
                           int& width,
                           std::wstring& newFace,
                           bool& changed,
-                          bool latePass = false) {
+                          GdiFontUse use = GdiFontUse::create) {
     changed = false;
     std::wstring lower = ToLower(Trim(face));
-    const auto* font = SelectReplacement(lower, rt, latePass);
+    const auto* font = SelectGdiReplacement(lower, rt, use);
     if (!font || IsProtectedFamily(lower, charset, fixedPitch, rt,
-                                   font != &rt.defaultFont)) {
+                                   font != &rt.defaultFont && font != &rt.dialogFont)) {
         return;
     }
 
@@ -1711,7 +1801,9 @@ void ApplyGdiFaceDecision(const Runtime& rt,
     // Size applies when a font is created from another family. A font
     // derived from an existing replacement already has the scaled size, and
     // fonts selected before the mod loaded keep theirs while drawing.
-    if (!latePass && rt.settings.fontScale != 100 && !IsTargetFamily(lower, *font)) {
+    // A dialog always asks for its own font, so its size isn't scaled yet.
+    if (use != GdiFontUse::draw && rt.settings.fontScale != 100 &&
+        (use == GdiFontUse::dialog || !IsTargetFamily(lower, *font))) {
         int newHeight = ScaleFontDimension(height, rt.settings.fontScale);
         int newWidth = ScaleFontDimension(width, rt.settings.fontScale);
         if (newHeight != height || newWidth != width) {
@@ -1722,7 +1814,8 @@ void ApplyGdiFaceDecision(const Runtime& rt,
     }
 }
 
-bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont, bool latePass = false) {
+bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont,
+                     GdiFontUse use = GdiFontUse::create) {
     if (!logFont) {
         return false;
     }
@@ -1734,8 +1827,8 @@ bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont, bool latePass = false
     std::wstring newFace;
     bool changed = false;
     ApplyGdiFaceDecision(rt, face, logFont->lfCharSet,
-                         (logFont->lfPitchAndFamily & FIXED_PITCH) != 0, weight,
-                         height, width, newFace, changed, latePass);
+                         IsFixedPitch(logFont->lfPitchAndFamily), weight,
+                         height, width, newFace, changed, use);
     if (!changed) {
         return false;
     }
@@ -1746,6 +1839,94 @@ bool ApplyToLogFontW(const Runtime& rt, LOGFONTW* logFont, bool latePass = false
     logFont->lfHeight = height;
     logFont->lfWidth = width;
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// Classic dialog fonts
+// ---------------------------------------------------------------------------
+
+// user32 creates the font of a dialog template with CreateFontIndirectW, then
+// calls GetTextFaceAliasW to check that it got the family it asked for. If the
+// names differ, it drops the font and the dialog uses the bold System bitmap
+// font. The hooks remember the last dialog font on the thread and answer that
+// check with the requested name.
+using GetTextFaceAliasW_t = int(WINAPI*)(HDC, int, LPWSTR);
+GetTextFaceAliasW_t g_origGetTextFaceAliasW = nullptr;
+
+struct DialogFontRequest {
+    HFONT font;
+    wchar_t face[LF_FACESIZE];
+};
+thread_local DialogFontRequest t_dialogFont = {};
+
+uintptr_t g_user32Begin = 0;
+uintptr_t g_user32End = 0;
+
+void SetUser32Range(HMODULE user32) {
+    if (!user32) {
+        return;
+    }
+    auto* base = reinterpret_cast<const BYTE*>(user32);
+    auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    g_user32Begin = reinterpret_cast<uintptr_t>(base);
+    g_user32End = g_user32Begin + nt->OptionalHeader.SizeOfImage;
+}
+
+bool IsUser32Address(void* address) {
+    const auto value = reinterpret_cast<uintptr_t>(address);
+    return value >= g_user32Begin && value < g_user32End;
+}
+
+// Dialogs that use their own font are drawn through the same DrawText calls as
+// other text. Remember their fonts so drawing doesn't replace them again.
+SRWLOCK g_dialogFontsLock = SRWLOCK_INIT;
+std::unordered_set<HFONT> g_dialogFonts;
+std::atomic<bool> g_haveDialogFonts{false};
+
+void TrackDialogFont(HFONT font, bool isDialogFont) {
+    if (!font || (!isDialogFont && !g_haveDialogFonts.load(std::memory_order_acquire))) {
+        return;
+    }
+    AcquireSRWLockExclusive(&g_dialogFontsLock);
+    try {
+        if (isDialogFont) {
+            g_dialogFonts.insert(font);
+            g_haveDialogFonts.store(true, std::memory_order_release);
+        } else {
+            // Windows reused the handle of a deleted dialog font.
+            g_dialogFonts.erase(font);
+        }
+    } catch (...) {
+        // Out of memory. The dialog may be drawn in the default font.
+    }
+    ReleaseSRWLockExclusive(&g_dialogFontsLock);
+}
+
+bool IsTrackedDialogFont(HGDIOBJ font) {
+    if (!g_haveDialogFonts.load(std::memory_order_acquire)) {
+        return false;
+    }
+    AcquireSRWLockShared(&g_dialogFontsLock);
+    const bool found = g_dialogFonts.contains(static_cast<HFONT>(font));
+    ReleaseSRWLockShared(&g_dialogFontsLock);
+    return found;
+}
+
+int WINAPI GetTextFaceAliasW_Hook(HDC dc, int count, LPWSTR face) {
+    const auto& request = t_dialogFont;
+    if (request.font && GetRuntimeSnapshot() &&
+        GetCurrentObject(dc, OBJ_FONT) == request.font) {
+        const int length = static_cast<int>(wcsnlen(request.face, LF_FACESIZE)) + 1;
+        if (!face) {
+            return length;
+        }
+        if (count >= length) {
+            wmemcpy(face, request.face, length);
+            return length;
+        }
+    }
+    return g_origGetTextFaceAliasW(dc, count, face);
 }
 
 // Explorer can paint with an HFONT cached before the mod was loaded or
@@ -1771,11 +1952,14 @@ class ScopedDrawFont {
 
         LOGFONTW logFont = {};
         HGDIOBJ selected = GetCurrentObject(dc, OBJ_FONT);
+        if (IsTrackedDialogFont(selected)) {
+            return;
+        }
         if (GetObjectW(selected, sizeof(logFont), &logFont) != sizeof(logFont)) {
             return;
         }
         try {
-            if (!ApplyToLogFontW(rt, &logFont, true)) {
+            if (!ApplyToLogFontW(rt, &logFont, GdiFontUse::draw)) {
                 return;
             }
         } catch (...) {
@@ -1878,6 +2062,12 @@ HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* logFont) {
     if (t_internal) {
         return g_origCreateFontIndirectW(logFont);
     }
+    const bool fromDialog = IsUser32Address(__builtin_return_address(0));
+    t_dialogFont.font = nullptr;
+    if (fromDialog && !g_origGetTextFaceAliasW) {
+        // user32 would reject a changed font and use the System bitmap font.
+        return g_origCreateFontIndirectW(logFont);
+    }
     try {
         auto rt = GetRuntimeSnapshot();
         if (!rt || rt->settings.disableMod || rt->settings.disableGdi ||
@@ -1886,8 +2076,16 @@ HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* logFont) {
         }
         LOGFONTW copy = *logFont;
         InternalScope scope;
-        ApplyToLogFontW(*rt, &copy);
-        return g_origCreateFontIndirectW(&copy);
+        const bool changed = ApplyToLogFontW(
+            *rt, &copy, fromDialog ? GdiFontUse::dialog : GdiFontUse::create);
+        HFONT font = g_origCreateFontIndirectW(&copy);
+        if (fromDialog && changed && font) {
+            t_dialogFont.font = font;
+            wmemcpy(t_dialogFont.face, logFont->lfFaceName, LF_FACESIZE);
+        }
+        TrackDialogFont(font, fromDialog &&
+                                  !GdiFaceForWeight(rt->dialogFont, FW_NORMAL).empty());
+        return font;
     } catch (...) {
         return g_origCreateFontIndirectW(logFont);
     }
@@ -2006,7 +2204,7 @@ HFONT WINAPI CreateFontW_Hook(int height,
         bool changed = false;
         InternalScope scope;
         ApplyGdiFaceDecision(*rt, face, static_cast<BYTE>(charset),
-                             (pitchAndFamily & FIXED_PITCH) != 0, newWeight,
+                             IsFixedPitch(pitchAndFamily), newWeight,
                              newHeight, newWidth, newFace, changed);
         if (!changed) {
             return g_origCreateFontW(height, width, escapement, orientation,
@@ -2076,7 +2274,7 @@ HFONT WINAPI CreateFontA_Hook(int height,
         bool changed = false;
         InternalScope scope;
         ApplyGdiFaceDecision(*rt, face, static_cast<BYTE>(charset),
-                             (pitchAndFamily & FIXED_PITCH) != 0, newWeight,
+                             IsFixedPitch(pitchAndFamily), newWeight,
                              newHeight, newWidth, newFace, changed);
         char ansiFace[LF_FACESIZE] = {};
         if (!changed || (!newFace.empty() &&
@@ -2650,6 +2848,9 @@ void InstallGdiHooks(const Runtime& rt) {
         user32 = LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     }
 
+    SetUser32Range(user32);
+    InstallFunctionHook(gdi32, "GetTextFaceAliasW", GetTextFaceAliasW_Hook,
+                        &g_origGetTextFaceAliasW);
     InstallFunctionHook(gdi32, "CreateFontIndirectW", CreateFontIndirectW_Hook,
                         &g_origCreateFontIndirectW);
     InstallFunctionHook(gdi32, "CreateFontIndirectA", CreateFontIndirectA_Hook,
@@ -2804,51 +3005,344 @@ BOOL CALLBACK CollectProcessWindow(HWND window, LPARAM param) {
     return TRUE;
 }
 
-// Sends the notifications Windows sends when the user changes text metrics,
-// so open windows create their fonts again through the hooks. Windows drops
-// WM_SETTINGCHANGE unless it is sent synchronously, so it goes out with a short
-// timeout that skips hung windows; WM_FONTCHANGE is sent without waiting.
-// user32 functions are looked up here, keeping user32.dll out of processes the
-// mod skips.
-void RefreshOpenWindows() {
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (!user32) {
-        return;
+// The thread that finishes startup later, and the event that stops it.
+HANDLE g_followUpThread = nullptr;
+HANDLE g_followUpStop = nullptr;
+
+bool IsFollowUpStopping() {
+    return g_followUpStop && WaitForSingleObject(g_followUpStop, 0) == WAIT_OBJECT_0;
+}
+
+struct WindowRefresher {
+    decltype(&EnumWindows) enumWindows = nullptr;
+    GetWindowThreadProcessId_t getWindowProcess = nullptr;
+    decltype(&SendMessageTimeoutW) sendTimeout = nullptr;
+    decltype(&SendNotifyMessageW) sendNotify = nullptr;
+
+    // user32 functions are looked up here, keeping user32.dll out of processes
+    // the mod skips.
+    bool Load() {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (!user32) {
+            return false;
+        }
+        enumWindows = reinterpret_cast<decltype(enumWindows)>(
+            GetProcAddress(user32, "EnumWindows"));
+        getWindowProcess = reinterpret_cast<GetWindowThreadProcessId_t>(
+            GetProcAddress(user32, "GetWindowThreadProcessId"));
+        sendTimeout = reinterpret_cast<decltype(sendTimeout)>(
+            GetProcAddress(user32, "SendMessageTimeoutW"));
+        sendNotify = reinterpret_cast<decltype(sendNotify)>(
+            GetProcAddress(user32, "SendNotifyMessageW"));
+        return enumWindows && getWindowProcess && sendTimeout && sendNotify;
     }
-    auto enumWindows = reinterpret_cast<decltype(&EnumWindows)>(
-        GetProcAddress(user32, "EnumWindows"));
-    auto getWindowProcess = reinterpret_cast<GetWindowThreadProcessId_t>(
-        GetProcAddress(user32, "GetWindowThreadProcessId"));
-    auto sendTimeout = reinterpret_cast<decltype(&SendMessageTimeoutW)>(
-        GetProcAddress(user32, "SendMessageTimeoutW"));
-    auto sendNotify = reinterpret_cast<decltype(&SendNotifyMessageW)>(
-        GetProcAddress(user32, "SendNotifyMessageW"));
-    if (!enumWindows || !getWindowProcess || !sendTimeout || !sendNotify) {
-        return;
+
+    bool OwnsWindow(HWND window) const {
+        DWORD owner = 0;
+        getWindowProcess(window, &owner);
+        return owner == GetCurrentProcessId();
     }
-    constexpr UINT kSendFlags = SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT;
-    // SystemParametersInfo names the changed section in lParam, and some apps
-    // ignore the message without it. The windows belong to this process, so
-    // the pointer stays valid for the synchronous send.
-    const auto section = reinterpret_cast<LPARAM>(L"WindowMetrics");
-    constexpr UINT kSendTimeoutMs = 200;
-    try {
-        WindowCollector collector{GetCurrentProcessId(), getWindowProcess, {}};
-        enumWindows(CollectProcessWindow, reinterpret_cast<LPARAM>(&collector));
-        for (HWND window : collector.windows) {
+
+    // Sends the notifications Windows sends when the user changes text
+    // metrics, so the window creates its fonts again through the hooks.
+    // Windows drops WM_SETTINGCHANGE unless it is sent synchronously, so it
+    // goes out with a short timeout that skips hung windows; WM_FONTCHANGE is
+    // sent without waiting. Returns false if the window was too busy.
+    bool Refresh(HWND window) const {
+        constexpr UINT kSendFlags = SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT;
+        constexpr UINT kSendTimeoutMs = 200;
+        // SystemParametersInfo names the changed section in lParam, and some
+        // apps ignore the message without it. The windows belong to this
+        // process, so the pointer stays valid for the synchronous send.
+        const auto section = reinterpret_cast<LPARAM>(L"WindowMetrics");
+        for (WPARAM change : {SPI_SETNONCLIENTMETRICS, SPI_SETICONTITLELOGFONT}) {
             DWORD_PTR result = 0;
-            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETNONCLIENTMETRICS, section,
-                        kSendFlags, kSendTimeoutMs, &result);
-            sendTimeout(window, WM_SETTINGCHANGE, SPI_SETICONTITLELOGFONT, section,
-                        kSendFlags, kSendTimeoutMs, &result);
-            sendNotify(window, WM_FONTCHANGE, 0, 0);
+            if (!sendTimeout(window, WM_SETTINGCHANGE, change, section, kSendFlags,
+                             kSendTimeoutMs, &result)) {
+                return !OwnsWindow(window);
+            }
+        }
+        sendNotify(window, WM_FONTCHANGE, 0, 0);
+        return true;
+    }
+};
+
+// Asks this process's windows to reload their fonts and returns the ones that
+// were too busy to answer.
+std::vector<HWND> RefreshOpenWindows() {
+    std::vector<HWND> busy;
+    WindowRefresher refresher;
+    if (!refresher.Load()) {
+        return busy;
+    }
+    try {
+        WindowCollector collector{GetCurrentProcessId(), refresher.getWindowProcess, {}};
+        refresher.enumWindows(CollectProcessWindow, reinterpret_cast<LPARAM>(&collector));
+        for (HWND window : collector.windows) {
+            if (IsFollowUpStopping()) {
+                return {};
+            }
+            if (!refresher.Refresh(window)) {
+                busy.push_back(window);
+            }
         }
         if (!collector.windows.empty()) {
-            Wh_Log(L"Asked %zu open windows to reload their fonts",
-                   collector.windows.size());
+            Wh_Log(L"Asked %zu open windows to reload their fonts (%zu busy)",
+                   collector.windows.size(), busy.size());
         }
     } catch (...) {
         // A refresh is a convenience. Skip it if memory runs out.
+    }
+    return busy;
+}
+
+// ---------------------------------------------------------------------------
+// Finishing startup later
+// ---------------------------------------------------------------------------
+
+// Right after sign-in, a font installed for one user may not be available yet,
+// and shell windows can be too busy to answer a refresh. A thread finishes both
+// jobs. It only runs while there is something left to do.
+
+void ApplyRuntime(std::shared_ptr<const Runtime> runtime,
+                  const std::wstring& processName) {
+    PublishRuntime(runtime);
+    LogInitInfo(*runtime, processName);
+    const bool hadGdiHooks = g_gdiHooksInstalled;
+    const bool hadDwHooks = g_dwHooksInstalled;
+    InstallGdiHooks(*runtime);
+    InstallDirectWriteHooks(*runtime);
+    if ((g_gdiHooksInstalled != hadGdiHooks || g_dwHooksInstalled != hadDwHooks) &&
+        !Wh_ApplyHookOperations()) {
+        Wh_Log(L"Failed to apply newly installed font hooks");
+    }
+}
+
+bool HasMissingFonts(const Runtime& rt) {
+    return !rt.missingGdiFamilies.empty() || !rt.missingDwFamilies.empty();
+}
+
+// Checks whether a family that was missing can be found now.
+bool MissingFontAppeared(const Runtime& rt) {
+    InternalScope internalScope;
+    if (!rt.missingGdiFamilies.empty()) {
+        GdiFontCatalog catalog(true);
+        if (catalog.dc) {
+            EnumerateGdiFonts(catalog);
+            for (const auto& family : rt.missingGdiFamilies) {
+                const auto lower = ToLower(family);
+                for (const auto& [name, candidate] : catalog.candidates) {
+                    if (name == lower || candidate.base == lower) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    if (!rt.missingDwFamilies.empty() && (g_dwFactory || CreateDWriteFactory())) {
+        ComPtr<IDWriteFontCollection> collection;
+        if (SUCCEEDED(g_dwFactory->GetSystemFontCollection(collection.GetAddressOf(),
+                                                           TRUE))) {
+            std::wstring resolved;
+            for (const auto& family : rt.missingDwFamilies) {
+                if (FindDWriteFamily(collection.Get(), family, &resolved)) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+// Signals an event when a font is installed. Windows lists installed fonts in
+// the registry, per computer and per user. The mod only reads these keys.
+class FontListWatcher {
+public:
+    explicit FontListWatcher(HKEY root) : m_root(root) {}
+    FontListWatcher(const FontListWatcher&) = delete;
+    FontListWatcher& operator=(const FontListWatcher&) = delete;
+    ~FontListWatcher() {
+        // Closing the key signals the event, so close the event last.
+        CloseKey();
+        if (m_event) {
+            CloseHandle(m_event);
+        }
+    }
+
+    // Starts watching for the next change. Returns null when it can't.
+    HANDLE Watch() {
+        if (!m_event) {
+            m_event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            if (!m_event) {
+                return nullptr;
+            }
+        }
+        if (!m_isFontsKey) {
+            CloseKey();
+            m_isFontsKey = Open(L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts");
+            // Windows creates the user's key with their first font. Until then,
+            // watch for new keys next to it.
+            if (!m_isFontsKey && !Open(L"Software\\Microsoft\\Windows NT\\CurrentVersion")) {
+                return nullptr;
+            }
+        }
+        const DWORD filter =
+            REG_NOTIFY_CHANGE_NAME | (m_isFontsKey ? REG_NOTIFY_CHANGE_LAST_SET : 0);
+        if (RegNotifyChangeKeyValue(m_key, FALSE, filter, m_event, TRUE) != ERROR_SUCCESS) {
+            CloseKey();
+            return nullptr;
+        }
+        // Closing a watched key signals the event too.
+        ResetEvent(m_event);
+        return m_event;
+    }
+
+private:
+    bool Open(PCWSTR path) {
+        if (RegOpenKeyExW(m_root, path, 0, KEY_NOTIFY, &m_key) != ERROR_SUCCESS) {
+            m_key = nullptr;
+        }
+        return m_key != nullptr;
+    }
+
+    void CloseKey() {
+        if (m_key) {
+            RegCloseKey(m_key);
+            m_key = nullptr;
+        }
+        m_isFontsKey = false;
+    }
+
+    HKEY m_root;
+    HKEY m_key = nullptr;
+    bool m_isFontsKey = false;
+    HANDLE m_event = nullptr;
+};
+
+DWORD WINAPI FollowUpThread(void* param) {
+    std::unique_ptr<std::vector<HWND>> windows(static_cast<std::vector<HWND>*>(param));
+    constexpr DWORD kDelaysMs[] = {2000, 3000, 5000, 10000, 20000, 30000, 60000};
+    size_t attempt = 0;
+    FontListWatcher watchers[] = {FontListWatcher(HKEY_CURRENT_USER),
+                                  FontListWatcher(HKEY_LOCAL_MACHINE)};
+    HANDLE fontListChanged[std::size(watchers)] = {};
+    try {
+        while (true) {
+            auto rt = GetRuntimeSnapshot();
+            const bool fontsMissing = rt && HasMissingFonts(*rt);
+            if (!fontsMissing && windows->empty()) {
+                break;
+            }
+
+            HANDLE handles[1 + std::size(watchers)] = {g_followUpStop};
+            DWORD handleCount = 1;
+            if (fontsMissing) {
+                for (size_t i = 0; i < std::size(watchers); ++i) {
+                    if (!fontListChanged[i]) {
+                        fontListChanged[i] = watchers[i].Watch();
+                    }
+                    if (fontListChanged[i]) {
+                        handles[handleCount++] = fontListChanged[i];
+                    }
+                }
+            }
+            const bool attemptsLeft = attempt < std::size(kDelaysMs);
+            if (!attemptsLeft && handleCount == 1) {
+                break;
+            }
+            const DWORD wait = WaitForMultipleObjects(
+                handleCount, handles, FALSE, attemptsLeft ? kDelaysMs[attempt] : INFINITE);
+            if (wait == WAIT_OBJECT_0 || wait == WAIT_FAILED) {
+                break;
+            }
+            if (wait != WAIT_TIMEOUT) {
+                // The font is listed just before it can be used, and several
+                // are often installed together, so start the delays again.
+                for (auto& changed : fontListChanged) {
+                    if (changed == handles[wait - WAIT_OBJECT_0]) {
+                        changed = nullptr;
+                    }
+                }
+                attempt = 0;
+                continue;
+            }
+            ++attempt;
+
+            if (fontsMissing && MissingFontAppeared(*rt)) {
+                auto processName = GetProcessBaseName();
+                Wh_Log(L"A missing font is available now; applying it");
+                std::shared_ptr<const Runtime> updated =
+                    BuildRuntime(LoadSettings(processName), true);
+                ApplyRuntime(updated, processName);
+                if (updated->missingGdiFamilies.size() + updated->missingDwFamilies.size() <
+                    rt->missingGdiFamilies.size() + rt->missingDwFamilies.size()) {
+                    // Keep looking for the rest.
+                    attempt = 0;
+                }
+                if (g_refreshWindows) {
+                    *windows = RefreshOpenWindows();
+                }
+                continue;
+            }
+            WindowRefresher refresher;
+            if (!refresher.Load()) {
+                windows->clear();
+            }
+            std::erase_if(*windows, [&](HWND window) {
+                if (IsFollowUpStopping()) {
+                    return false;
+                }
+                if (!refresher.OwnsWindow(window)) {
+                    return true;
+                }
+                if (!refresher.Refresh(window)) {
+                    return false;
+                }
+                Wh_Log(L"A window that was busy has reloaded its fonts");
+                return true;
+            });
+            if (attempt == std::size(kDelaysMs)) {
+                windows->clear();
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Stopped waiting for fonts after an exception");
+    }
+    return 0;
+}
+
+// Waits for the thread, so call it before changing or removing anything the
+// thread uses.
+void StopFollowUp() {
+    if (g_followUpThread) {
+        SetEvent(g_followUpStop);
+        WaitForSingleObject(g_followUpThread, INFINITE);
+        CloseHandle(g_followUpThread);
+        g_followUpThread = nullptr;
+    }
+    if (g_followUpStop) {
+        CloseHandle(g_followUpStop);
+        g_followUpStop = nullptr;
+    }
+}
+
+void StartFollowUp(std::vector<HWND> busyWindows) {
+    auto rt = GetRuntimeSnapshot();
+    if (!rt || (busyWindows.empty() && !HasMissingFonts(*rt))) {
+        return;
+    }
+    try {
+        auto windows = std::make_unique<std::vector<HWND>>(std::move(busyWindows));
+        g_followUpStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!g_followUpStop) {
+            return;
+        }
+        g_followUpThread = CreateThread(nullptr, 0, FollowUpThread, windows.get(), 0, nullptr);
+        if (g_followUpThread) {
+            windows.release();
+        }
+    } catch (...) {
+        // Without the thread, changing a setting still tries again.
     }
 }
 
@@ -2894,11 +3388,11 @@ BOOL Wh_ModInit() {
         InstallGdiHooks(*runtime);
         InstallDirectWriteHooks(*runtime);
     } else if (!runtime->settings.disableGdi || !runtime->settings.disableDirectWrite) {
-        // Stay loaded so that installing the font and changing a setting can
-        // recover without restarting the target process.
+        // Stay loaded. The follow-up thread applies the font once Windows
+        // reports it.
         Wh_Log(
-            L"Font family '%s' is unavailable. Check the name and installation, "
-            L"then change a setting to try again.", runtime->defaultFont.family.c_str());
+            L"Font family '%s' is unavailable. Check the name and installation. "
+            L"The mod applies it once it's available.", runtime->defaultFont.family.c_str());
     }
 
     Wh_Log(L"Initialization complete (GDI=%d DirectWrite=%d)",
@@ -2910,9 +3404,15 @@ BOOL Wh_ModInit() {
 // the mod was turned on gets its open windows refreshed; a new process has
 // none yet.
 void Wh_ModAfterInit() {
-    if (g_refreshWindows && GetRuntimeSnapshot()) {
-        RefreshOpenWindows();
+    if (!GetRuntimeSnapshot()) {
+        return;
     }
+    StartFollowUp(g_refreshWindows ? RefreshOpenWindows() : std::vector<HWND>());
+}
+
+// The follow-up thread can install hooks, which isn't allowed after this.
+void Wh_ModBeforeUninit() {
+    StopFollowUp();
 }
 
 // Returning FALSE unloads the mod from this process until the settings change
@@ -2921,6 +3421,7 @@ void Wh_ModAfterInit() {
 BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     *bReload = FALSE;
     Wh_Log(L"Settings changed; rebuilding runtime");
+    StopFollowUp();
     auto processName = GetProcessBaseName();
     g_refreshWindows = Wh_GetIntSetting(L"Rendering.RefreshWindows") != 0;
     std::shared_ptr<Runtime> runtime;
@@ -2945,30 +3446,24 @@ BOOL Wh_ModSettingsChanged(BOOL* bReload) {
         Wh_Log(
             L"Exception while rebuilding settings; keeping the previous "
             L"runtime");
+        StartFollowUp({});
         return TRUE;
     }
-    PublishRuntime(runtime);
-    LogInitInfo(*runtime, processName);
-    const bool hadGdiHooks = g_gdiHooksInstalled;
-    const bool hadDwHooks = g_dwHooksInstalled;
-    InstallGdiHooks(*runtime);
-    InstallDirectWriteHooks(*runtime);
-    if ((g_gdiHooksInstalled != hadGdiHooks ||
-         g_dwHooksInstalled != hadDwHooks) &&
-        !Wh_ApplyHookOperations()) {
-        Wh_Log(L"Failed to apply newly installed font hooks");
-    }
+    ApplyRuntime(runtime, processName);
+    std::vector<HWND> busyWindows;
     if (g_refreshWindows) {
-        RefreshOpenWindows();
+        busyWindows = RefreshOpenWindows();
     } else {
         Wh_Log(
             L"Settings applied. Existing text may keep the old font until the "
             L"app creates it again; reopen the app for a full refresh.");
     }
+    StartFollowUp(std::move(busyWindows));
     return TRUE;
 }
 
 void Wh_ModUninit() {
+    StopFollowUp();
     PublishRuntime(nullptr);
     g_gdiHooksInstalled = false;
     g_dwHooksInstalled = false;
