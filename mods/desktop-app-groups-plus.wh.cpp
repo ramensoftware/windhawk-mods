@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.8
+// @version         1.0.9
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -45,7 +45,7 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 - **Tile shadow and hover highlight** in the Windows accent colour.
 - **Keyboard navigation:** from the desktop, Tab selects the first tile (Shift+Tab the last), the arrow keys move between tiles, Home/End jump to the first/last tile, letters select a tile by name, Enter opens the group, F2 renames it, Shift+F10 (or the Menu key) opens the tile menu and Esc returns to the desktop icons. In the popup, arrows/Home/End move through the apps, Enter launches the selected app and typing jumps to an app by name.
 - **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Add files to group..., Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Create backup, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
-- **Groups in File Explorer:** while the mod runs, every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there). The entries are served by the mod only inside Explorer — nothing is written to the registry — and disappear when the mod is disabled or removed.
+- **Groups in File Explorer:** while the mod runs, every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there). The entries are served by the mod only inside Explorer — nothing is written to the registry — and disappear when the mod is disabled or removed. With "Show all folders" enabled in Explorer, the redundant second Desktop entry (the plain Desktop folder, which never lists namespace items) is hidden so the Desktop with the groups is the only one.
 - **Search across all groups:** press Ctrl+F on the desktop, choose "Search all groups..." in the tile menu, or use the optional global hotkey (Ctrl+Alt+Space by default, configurable in Windhawk settings). Search accepts several words in any order, finds groups by name, shows recently launched apps when the box is empty, and Ctrl+Enter or the right-click menu opens the file's location.
 - **Per-monitor layout memory:** tile positions are remembered for up to 8 monitor arrangements (resolution, scaling, connected monitors) and restored when the layout comes back.
 - **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place; hold Ctrl while dropping files onto a group to copy them instead of moving them.
@@ -5979,6 +5979,14 @@ std::vector<std::wstring> FindAllGroups(const std::wstring& desktopPath) {
 const WCHAR kFxGuidPrefix[] = L"{70310000-";
 const std::wstring kFxNsPath =
     L"hkcu\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
+const std::wstring kFxNsHklmPath =
+    L"hklm\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
+// Windows 11 26H2 lists the physical Desktop folder as a namespace child of
+// the Desktop root. With "Show all folders" on, Explorer shows that child as a
+// second "Desktop" node, but it is a plain folder view and never lists
+// namespace entries such as the mod's groups. Hide it while "Show all folders"
+// is on so the Desktop root (which has the groups) is the only Desktop entry.
+const WCHAR kFxPhysicalDesktopGuid[] = L"{b4bfcc3a-db2c-424c-b029-7fe99a87c641}";
 const std::wstring kFxHidePath =
     L"hkcu\\software\\microsoft\\windows\\currentversion\\explorer\\hidedesktopicons\\newstartpanel";
 const std::wstring kFxHideHklmPath =
@@ -6362,7 +6370,7 @@ bool IsTrackedKey(HKEY h, bool namespaceKey) {
         return false;
     }
     std::wstring path = FxKeyPath(h);
-    return namespaceKey ? path == kFxNsPath : IsHidePath(path);
+    return namespaceKey ? (path == kFxNsPath || path == kFxNsHklmPath) : IsHidePath(path);
 }
 
 LSTATUS ServeDword(LPDWORD type, LPBYTE data, LPDWORD cb) {
@@ -6400,6 +6408,51 @@ RegEnumValueW_t RegEnumValueW_Original;
 using RegCreateKeyExW_t = decltype(&RegCreateKeyExW);
 RegCreateKeyExW_t RegCreateKeyExW_Original;
 
+// True while Explorer's "Show all folders" option is on
+// (HKCU\...\Explorer\Advanced\NavPaneShowAllFolders = 1).
+bool ShowAllFoldersEnabled() {
+    if (!RegOpenKeyExW_Original || !RegQueryValueExW_Original || !RegCloseKey_Original) {
+        return false;
+    }
+    HKEY key = nullptr;
+    if (RegOpenKeyExW_Original(
+            HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", 0,
+            KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    DWORD value = 0;
+    DWORD size = sizeof(value);
+    DWORD type = 0;
+    LSTATUS status = RegQueryValueExW_Original(key, L"NavPaneShowAllFolders", nullptr, &type,
+                                               (LPBYTE)&value, &size);
+    RegCloseKey_Original(key);
+    return status == ERROR_SUCCESS && type == REG_DWORD && size == sizeof(value) && value != 0;
+}
+
+// Position of a sub key in the key's enumeration order, or false if absent.
+bool FindSubKeyIndex(HKEY key, const WCHAR* name, DWORD* index) {
+    if (!RegEnumKeyExW_Original) {
+        return false;
+    }
+    WCHAR buffer[256];
+    for (DWORD i = 0;; i++) {
+        DWORD length = ARRAYSIZE(buffer);
+        LSTATUS status =
+            RegEnumKeyExW_Original(key, i, buffer, &length, nullptr, nullptr, nullptr, nullptr);
+        if (status == ERROR_MORE_DATA) {
+            continue;
+        }
+        if (status != ERROR_SUCCESS) {
+            return false;
+        }
+        if (_wcsicmp(buffer, name) == 0) {
+            *index = i;
+            return true;
+        }
+    }
+}
+
 LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD options, REGSAM sam,
                                   PHKEY result) {
     HKEY hive = g_fxHive;
@@ -6413,18 +6466,19 @@ LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD options, REGSAM 
                                       sam & ~(KEY_WOW64_32KEY | KEY_WOW64_64KEY), result);
     }
     LSTATUS status = RegOpenKeyExW_Original(hKey, sub, options, sam, result);
-    bool namespaceKey = full == kFxNsPath;
+    bool servedKey = full == kFxNsPath;
+    bool namespaceKey = servedKey || full == kFxNsHklmPath;
     bool hideKey = IsHidePath(full);
     if (!namespaceKey && !hideKey) {
         return status;
     }
-    // The real key may not exist: hand out an empty read-only stand-in so the
+    // The real HKCU key may not exist: hand out an empty read-only stand-in so the
     // mod's entries can still be added to it.
     const REGSAM kWriteAccess = KEY_SET_VALUE | KEY_CREATE_SUB_KEY | KEY_CREATE_LINK | WRITE_DAC |
                                 WRITE_OWNER | DELETE | GENERIC_WRITE | GENERIC_ALL |
                                 MAXIMUM_ALLOWED;
-    if (status == ERROR_FILE_NOT_FOUND && !(sam & kWriteAccess)) {
-        status = RegOpenKeyExW_Original(hive, namespaceKey ? L"NameSpace" : L"HideDesktopIcons", 0,
+    if (status == ERROR_FILE_NOT_FOUND && !(sam & kWriteAccess) && (servedKey || hideKey)) {
+        status = RegOpenKeyExW_Original(hive, servedKey ? L"NameSpace" : L"HideDesktopIcons", 0,
                                         KEY_READ, result);
     }
     if (status == ERROR_SUCCESS) {
@@ -6452,7 +6506,7 @@ LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD reserved, LPWS
     }
     LSTATUS status = RegCreateKeyExW_Original(hKey, sub, reserved, cls, options, sam, security,
                                               result, disposition);
-    bool namespaceKey = full == kFxNsPath;
+    bool namespaceKey = full == kFxNsPath || full == kFxNsHklmPath;
     bool hideKey = IsHidePath(full);
     if (status == ERROR_SUCCESS && (namespaceKey || hideKey)) {
         TrackHandle(*result, namespaceKey);
@@ -6477,10 +6531,22 @@ LSTATUS WINAPI RegCloseKey_Hook(HKEY hKey) {
     return RegCloseKey_Original(hKey);
 }
 
-// Adds the mod's groups after the real NameSpace entries.
+// Adds the mod's groups after the real NameSpace entries. On the real HKLM
+// NameSpace key it skips the physical Desktop folder item while "Show all
+// folders" is on, so Explorer doesn't list a second Desktop without the groups.
 LSTATUS WINAPI RegEnumKeyExW_Hook(HKEY hKey, DWORD index, LPWSTR name, LPDWORD nameLen,
                                   LPDWORD reserved, LPWSTR cls, LPDWORD clsLen,
                                   PFILETIME lastWrite) {
+    if (g_fxHive && IsTrackedKey(hKey, true) && FxKeyPath(hKey) == kFxNsHklmPath) {
+        if (ShowAllFoldersEnabled()) {
+            DWORD hiddenIndex = 0;
+            if (FindSubKeyIndex(hKey, kFxPhysicalDesktopGuid, &hiddenIndex) &&
+                index >= hiddenIndex) {
+                index++;
+            }
+        }
+        return RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen, lastWrite);
+    }
     LSTATUS status = RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen,
                                              lastWrite);
     if (status != ERROR_NO_MORE_ITEMS || !g_fxHive || !IsTrackedKey(hKey, true)) {
@@ -6529,6 +6595,15 @@ LSTATUS WINAPI RegQueryInfoKeyW_Hook(HKEY hKey, LPWSTR cls, LPDWORD clsLen, LPDW
         return status;
     }
     if (subKeys && IsTrackedKey(hKey, true)) {
+        if (FxKeyPath(hKey) == kFxNsHklmPath) {
+            if (ShowAllFoldersEnabled()) {
+                DWORD hiddenIndex = 0;
+                if (FindSubKeyIndex(hKey, kFxPhysicalDesktopGuid, &hiddenIndex) && *subKeys > 0) {
+                    (*subKeys)--;
+                }
+            }
+            return status;
+        }
         size_t extra = CurrentNodes().size();
         *subKeys += (DWORD)extra;
         if (extra && maxSubKeyLen && *maxSubKeyLen < 38) {
