@@ -28,7 +28,7 @@ A frosted glass media player embedded directly inside the Windows 11 XAML taskba
 - **Idle / paused (`32×32` mini orb):** With **Shrink to mini orb when not playing** enabled (on by default), smoothly tucks into a circular `32×32` glass disc when idle or paused for `4s`.
 - **On hover:** Smoothly brightens and glides open (`364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`. Buttons on the pill stay clickable even while the popup card is open.
 - **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art with a softly blurred Ambient Mode glow behind the artwork (keeping the taskbar pill monochrome), monochrome seek slider with coalesced preview-while-dragging seeking, aligned Shuffle/Repeat controls (including `Repeat One`), automatic `-10s / +10s` skip fallback and dimming with hover tooltips when an app disables a control, and time-synced lyrics from [LRCLIB](https://lrclib.net) (with an optional **Prefer Latin / Romanized lyrics** toggle, variant-mismatch scoring, and duration-overrun filtering).
-- **Event-driven & lightweight:** Subscribes to Windows SMTC change events instead of polling every media app, and runs its UI progress timer only while playing or while the popup card is open (`250ms` interval).
+- **Event-driven & lightweight:** Subscribes to Windows SMTC change events across active media sessions (auto-switching when another app starts playing while a paused app was selected, keeping **Apps** markers live) instead of polling, and runs its UI progress timer only while playing or while the popup card is open (`100ms` interval).
 - **Taskbar & theme friendly:** Strictly targets `Taskbar.TaskbarFrame`'s `RootGrid` (never `SystemTray`) on both primary and secondary monitor taskbars, defaults to the **Right** edge (clear of Windows Widgets on centered taskbars, switchable to **Left**) with a `0–2000 px` auto-clamped margin, auto-hides natively with the taskbar, pairs cleanly with TranslucentTB, and supports Spotify, Apple Music (including `"Artist — Album"` metadata cleanup), browsers, VLC, and Windows Media Player via Windows SMTC.
 - **Tested on:** Windows 11 build `26300` (125% DPI, auto-hide taskbar, TranslucentTB).
 
@@ -366,6 +366,8 @@ static LyricRequest g_pendingLyricReq;
 static bool g_hasPendingLyricReq = false;
 
 static std::mutex g_httpMutex;
+static HINTERNET g_httpSession = nullptr;
+static HINTERNET g_httpConn = nullptr;
 static HINTERNET g_activeHttpReq = nullptr;
 
 // taskbar.dll symbol hooks (Windows 11 24H2-26H2 TaskbarFrame pattern)
@@ -641,65 +643,102 @@ static void AbortActiveHttpRequest() {
     if (toClose) WinHttpCloseHandle(toClose);
 }
 
+static void CloseHttpHandlesOnUnload() {
+    HINTERNET req = nullptr, conn = nullptr, sess = nullptr;
+    {
+        std::lock_guard<std::mutex> lk(g_httpMutex);
+        req = g_activeHttpReq;
+        g_activeHttpReq = nullptr;
+        conn = g_httpConn;
+        g_httpConn = nullptr;
+        sess = g_httpSession;
+        g_httpSession = nullptr;
+    }
+    if (req) WinHttpCloseHandle(req);
+    if (conn) WinHttpCloseHandle(conn);
+    if (sess) WinHttpCloseHandle(sess);
+}
+
 static std::string HttpGetLrclib(std::string const& path) {
     if (g_unloading) return "";
-    HINTERNET hSess = WinHttpOpen(L"VisionGlassTaskbarPlayer/3.3",
-                                  WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-                                  nullptr, nullptr, 0);
-    if (!hSess) return "";
-    WinHttpSetTimeouts(hSess, 4000, 4000, 4000, 4000);
-    HINTERNET hConn = WinHttpConnect(hSess, L"lrclib.net", INTERNET_DEFAULT_HTTPS_PORT, 0);
-    if (!hConn) {
-        WinHttpCloseHandle(hSess);
-        return "";
-    }
     std::wstring wpath = Utf8ToWide(path);
-    HINTERNET hReq = WinHttpOpenRequest(hConn, L"GET", wpath.c_str(), nullptr,
-                                        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
-                                        WINHTTP_FLAG_SECURE);
-    if (hReq) {
-        std::lock_guard<std::mutex> lk(g_httpMutex);
-        if (g_unloading) {
-            WinHttpCloseHandle(hReq);
-            hReq = nullptr;
-        } else {
-            g_activeHttpReq = hReq;
-        }
-    }
-    std::string body;
-    if (hReq &&
-        WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) &&
-        WinHttpReceiveResponse(hReq, nullptr)) {
-        DWORD status = 0;
-        DWORD sz = sizeof(status);
-        WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                            nullptr, &status, &sz, nullptr);
-        if (status == 200) {
-            DWORD avail = 0;
-            while (!g_unloading && WinHttpQueryDataAvailable(hReq, &avail) &&
-                   avail > 0 && body.size() < 512 * 1024) {
-                std::string chunk(avail, '\0');
-                DWORD read = 0;
-                if (!WinHttpReadData(hReq, chunk.data(), avail, &read) || read == 0) break;
-                chunk.resize(read);
-                body += chunk;
-            }
-        }
-    }
-    if (hReq) {
-        HINTERNET toClose = nullptr;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (g_unloading) return "";
+        HINTERNET hConn = nullptr;
         {
             std::lock_guard<std::mutex> lk(g_httpMutex);
-            if (g_activeHttpReq == hReq) {
-                g_activeHttpReq = nullptr;
-                toClose = hReq;
+            if (g_unloading) return "";
+            if (!g_httpSession) {
+                g_httpSession = WinHttpOpen(L"VisionGlassTaskbarPlayer/3.3",
+                                            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                            nullptr, nullptr, 0);
+                if (!g_httpSession) return "";
+                WinHttpSetTimeouts(g_httpSession, 5000, 6000, 6000, 12000);
+            }
+            if (!g_httpConn) {
+                g_httpConn = WinHttpConnect(g_httpSession, L"lrclib.net",
+                                            INTERNET_DEFAULT_HTTPS_PORT, 0);
+                if (!g_httpConn) return "";
+            }
+            hConn = g_httpConn;
+        }
+        HINTERNET hReq = WinHttpOpenRequest(hConn, L"GET", wpath.c_str(), nullptr,
+                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                            WINHTTP_FLAG_SECURE);
+        if (hReq) {
+            std::lock_guard<std::mutex> lk(g_httpMutex);
+            if (g_unloading) {
+                WinHttpCloseHandle(hReq);
+                return "";
+            }
+            g_activeHttpReq = hReq;
+        }
+        std::string body;
+        bool transportOk = false;
+        if (hReq &&
+            WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0) &&
+            WinHttpReceiveResponse(hReq, nullptr)) {
+            transportOk = true;
+            DWORD status = 0;
+            DWORD sz = sizeof(status);
+            WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                nullptr, &status, &sz, nullptr);
+            if (status == 200) {
+                DWORD avail = 0;
+                while (!g_unloading && WinHttpQueryDataAvailable(hReq, &avail) &&
+                       avail > 0 && body.size() < 2 * 1024 * 1024) {
+                    std::string chunk(avail, '\0');
+                    DWORD read = 0;
+                    if (!WinHttpReadData(hReq, chunk.data(), avail, &read) || read == 0) break;
+                    chunk.resize(read);
+                    body += chunk;
+                }
             }
         }
-        if (toClose) WinHttpCloseHandle(toClose);
+        if (hReq) {
+            HINTERNET toClose = nullptr;
+            {
+                std::lock_guard<std::mutex> lk(g_httpMutex);
+                if (g_activeHttpReq == hReq) {
+                    g_activeHttpReq = nullptr;
+                    toClose = hReq;
+                }
+            }
+            if (toClose) WinHttpCloseHandle(toClose);
+        }
+        if (transportOk || g_unloading) return body;
+        // Stale keep-alive socket: drop cached connection and retry once.
+        HINTERNET deadConn = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(g_httpMutex);
+            if (g_httpConn == hConn) {
+                deadConn = g_httpConn;
+                g_httpConn = nullptr;
+            }
+        }
+        if (deadConn) WinHttpCloseHandle(deadConn);
     }
-    WinHttpCloseHandle(hConn);
-    WinHttpCloseHandle(hSess);
-    return body;
+    return "";
 }
 
 static std::vector<LyricLine> ParseLrcText(std::string const& synced, std::string const& plain) {
@@ -1466,6 +1505,16 @@ static Grid FindTaskbarRootGrid(FrameworkElement const& root) {
 // ===========================================================================
 // SMTC Session Picking, Event-Driven Workers & Thumbnail Loader
 // ===========================================================================
+static bool IsSessionPlaying(GlobalSystemMediaTransportControlsSession const& s) {
+    if (!s) return false;
+    try {
+        auto pb = s.GetPlaybackInfo();
+        return pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+    } catch (...) {
+        return false;
+    }
+}
+
 static GlobalSystemMediaTransportControlsSession PickSession(
     GlobalSystemMediaTransportControlsSessionManager const& mgr,
     winrt::Windows::Foundation::Collections::IVectorView<GlobalSystemMediaTransportControlsSession> const& all) {
@@ -1474,24 +1523,19 @@ static GlobalSystemMediaTransportControlsSession PickSession(
         std::lock_guard<std::mutex> lk(g_stateMutex);
         pref = g_preferredSessionId;
     }
+    auto cur = mgr.GetCurrentSession();
     if (!pref.empty() && all) {
         for (auto const& s : all) {
             if (std::wstring(s.SourceAppUserModelId().c_str()) == pref) return s;
         }
+        // Pinned session closed — clear preference so auto-switching resumes.
+        std::lock_guard<std::mutex> lk(g_stateMutex);
+        if (g_preferredSessionId == pref) g_preferredSessionId.clear();
     }
-    auto cur = mgr.GetCurrentSession();
-    if (cur) {
-        if (auto pb = cur.GetPlaybackInfo();
-            pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {
-            return cur;
-        }
-    }
+    if (cur && IsSessionPlaying(cur)) return cur;
     if (all) {
         for (auto const& s : all) {
-            if (auto pb = s.GetPlaybackInfo();
-                pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {
-                return s;
-            }
+            if (IsSessionPlaying(s)) return s;
         }
         if (cur) return cur;
         if (all.Size() > 0) return all.GetAt(0);
@@ -1678,6 +1722,21 @@ static void CommandWorkerLoop() {
     winrt::uninit_apartment();
 }
 
+static void RefreshUiOnThread(HWND hw);
+
+static void NotifyLiveTaskbarsRefresh() {
+    if (g_unloading) return;
+    for (HWND curHw : GetLiveInjectedWnds()) {
+        if (g_unloading) break;
+        if (curHw && IsWindow(curHw)) {
+            RunFromWindowThread(
+                curHw,
+                [](void* p) { RefreshUiOnThread(reinterpret_cast<HWND>(p)); },
+                curHw);
+        }
+    }
+}
+
 static void LyricWorkerLoop() {
     while (!g_unloading) {
         LyricRequest req;
@@ -1691,53 +1750,70 @@ static void LyricWorkerLoop() {
         try {
             auto fetched = FetchSyncedLyrics(req.title, req.artist, req.durSec);
             if (g_unloading) break;
-            std::lock_guard<std::mutex> lk(g_stateMutex);
-            if (g_cfg.enableLyrics && (g_media.title + L"|" + g_media.artist) == req.key) {
-                g_lyrics = std::move(fetched);
-                g_loadedLyricKey = req.key;
-                g_lyricStatus = g_lyrics.empty() ? L"No synced lyrics found" : L"";
+            bool updated = false;
+            {
+                std::lock_guard<std::mutex> lk(g_stateMutex);
+                if (g_cfg.enableLyrics && (g_media.title + L"|" + g_media.artist) == req.key) {
+                    g_lyrics = std::move(fetched);
+                    g_loadedLyricKey = req.key;
+                    g_lyricStatus = g_lyrics.empty() ? L"No synced lyrics found" : L"";
+                    updated = true;
+                }
             }
-        } catch (...) {}
+            if (updated) NotifyLiveTaskbarsRefresh();
+        } catch (...) {
+            bool updated = false;
+            {
+                std::lock_guard<std::mutex> lk(g_stateMutex);
+                if (g_cfg.enableLyrics && (g_media.title + L"|" + g_media.artist) == req.key) {
+                    g_loadedLyricKey = req.key;
+                    g_lyricStatus = L"Lyrics request failed";
+                    updated = true;
+                }
+            }
+            if (updated) NotifyLiveTaskbarsRefresh();
+        }
     }
 }
 
-static void FetchThumbnailOnWorker(GlobalSystemMediaTransportControlsSession const& s,
-                                   std::wstring const& cacheKey) {
+static uint64_t HashThumbBytes(const uint8_t* data, size_t len) {
+    uint64_t h = 14695981039346656037ULL;
+    for (size_t i = 0; i < len; ++i) {
+        h ^= static_cast<uint64_t>(data[i]);
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+enum class ThumbResult { Updated, StillOld, Missing };
+
+static ThumbResult FetchThumbnailOnWorker(
+    winrt::Windows::Storage::Streams::IRandomAccessStreamReference const& thumbRef,
+    std::wstring const& cacheKey,
+    uint64_t avoidHash,
+    bool allowSameHash,
+    uint64_t& outHash) {
+    outHash = 0;
     try {
-        auto props = s ? s.TryGetMediaPropertiesAsync().get() : nullptr;
-        if (!props || !props.Thumbnail()) {
-            std::lock_guard<std::mutex> lk(g_stateMutex);
-            g_thumbStream = nullptr;
-            g_ambientStream = nullptr;
-            g_thumbKey = cacheKey;
-            g_thumbCleared = true;
-            g_thumbVersion.fetch_add(1);
-            return;
-        }
-        auto stream = props.Thumbnail().OpenReadAsync().get();
+        if (!thumbRef) return ThumbResult::Missing;
+        auto stream = thumbRef.OpenReadAsync().get();
         if (!stream || stream.Size() == 0 || stream.Size() > 5 * 1024 * 1024) {
-            std::lock_guard<std::mutex> lk(g_stateMutex);
-            g_thumbStream = nullptr;
-            g_ambientStream = nullptr;
-            g_thumbKey = cacheKey;
-            g_thumbCleared = true;
-            g_thumbVersion.fetch_add(1);
-            return;
+            return ThumbResult::Missing;
         }
         uint32_t sz = static_cast<uint32_t>(stream.Size());
         DataReader reader(stream.GetInputStreamAt(0));
         uint32_t loaded = reader.LoadAsync(sz).get();
-        if (loaded == 0) {
-            std::lock_guard<std::mutex> lk(g_stateMutex);
-            g_thumbStream = nullptr;
-            g_ambientStream = nullptr;
-            g_thumbKey = cacheKey;
-            g_thumbCleared = true;
-            g_thumbVersion.fetch_add(1);
-            return;
-        }
+        if (loaded == 0) return ThumbResult::Missing;
         std::vector<uint8_t> buf(loaded);
         reader.ReadBytes(winrt::array_view<uint8_t>(buf));
+
+        uint64_t h = HashThumbBytes(buf.data(), buf.size());
+        outHash = h;
+        // Apple Music often updates props.Title() before swapping props.Thumbnail();
+        // hold off on displaying the previous track's exact bytes until retry or timeout.
+        if (!allowSameHash && avoidHash != 0 && h == avoidHash) {
+            return ThumbResult::StillOld;
+        }
 
         // Write into an agile InMemoryRandomAccessStream on the worker thread so
         // UI threads only clone the stream and call BitmapImage::SetSource() synchronously.
@@ -1783,7 +1859,10 @@ static void FetchThumbnailOnWorker(GlobalSystemMediaTransportControlsSession con
         g_thumbKey = cacheKey;
         g_thumbCleared = false;
         g_thumbVersion.fetch_add(1);
-    } catch (...) {}
+        return ThumbResult::Updated;
+    } catch (...) {
+        return ThumbResult::Missing;
+    }
 }
 
 // ===========================================================================
@@ -1853,7 +1932,7 @@ static void ApplyThumbnailOnUiThread(UiState& ui) {
                     DoubleAnimation aa;
                     aa.From(0.0);
                     aa.To(0.48);
-                    aa.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(420)));
+                    aa.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(220)));
                     CubicEase ae;
                     ae.EasingMode(EasingMode::EaseOut);
                     aa.EasingFunction(ae);
@@ -2198,54 +2277,55 @@ static void BuildFlyout(UiState& ui) {
         }
         RequestLyricsForCurrentTrackIfNeeded();
         if (u.progressTimer && !u.progressTimer.IsEnabled()) u.progressTimer.Start();
-        RefreshUiOnThread(hw);
         try {
-            if (!u.card || !u.cardTrans) return;
-            u.card.Opacity(0.0);
-            u.cardTrans.TranslateY(18.0);
-            u.cardTrans.ScaleX(0.95);
-            u.cardTrans.ScaleY(0.95);
-            Storyboard sb;
-            ExponentialEase ee;
-            ee.Exponent(4.2);
-            ee.EasingMode(EasingMode::EaseOut);
-            auto dur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(300));
-            DoubleAnimation op;
-            op.From(0.0);
-            op.To(1.0);
-            op.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(220)));
-            op.EasingFunction(ee);
-            DoubleAnimation ty;
-            ty.From(18.0);
-            ty.To(0.0);
-            ty.Duration(dur);
-            ty.EasingFunction(ee);
-            DoubleAnimation sx;
-            sx.From(0.95);
-            sx.To(1.0);
-            sx.Duration(dur);
-            sx.EasingFunction(ee);
-            DoubleAnimation sy;
-            sy.From(0.95);
-            sy.To(1.0);
-            sy.Duration(dur);
-            sy.EasingFunction(ee);
-            Storyboard::SetTarget(op, u.card);
-            Storyboard::SetTargetProperty(op, L"Opacity");
-            Storyboard::SetTarget(ty, u.cardTrans);
-            Storyboard::SetTargetProperty(ty, L"TranslateY");
-            Storyboard::SetTarget(sx, u.cardTrans);
-            Storyboard::SetTargetProperty(sx, L"ScaleX");
-            Storyboard::SetTarget(sy, u.cardTrans);
-            Storyboard::SetTargetProperty(sy, L"ScaleY");
-            sb.Children().Append(op);
-            sb.Children().Append(ty);
-            sb.Children().Append(sx);
-            sb.Children().Append(sy);
-            sb.Begin();
+            if (u.card && u.cardTrans) {
+                u.card.Opacity(0.0);
+                u.cardTrans.TranslateY(18.0);
+                u.cardTrans.ScaleX(0.95);
+                u.cardTrans.ScaleY(0.95);
+                Storyboard sb;
+                ExponentialEase ee;
+                ee.Exponent(4.2);
+                ee.EasingMode(EasingMode::EaseOut);
+                auto dur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(300));
+                DoubleAnimation op;
+                op.From(0.0);
+                op.To(1.0);
+                op.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(220)));
+                op.EasingFunction(ee);
+                DoubleAnimation ty;
+                ty.From(18.0);
+                ty.To(0.0);
+                ty.Duration(dur);
+                ty.EasingFunction(ee);
+                DoubleAnimation sx;
+                sx.From(0.95);
+                sx.To(1.0);
+                sx.Duration(dur);
+                sx.EasingFunction(ee);
+                DoubleAnimation sy;
+                sy.From(0.95);
+                sy.To(1.0);
+                sy.Duration(dur);
+                sy.EasingFunction(ee);
+                Storyboard::SetTarget(op, u.card);
+                Storyboard::SetTargetProperty(op, L"Opacity");
+                Storyboard::SetTarget(ty, u.cardTrans);
+                Storyboard::SetTargetProperty(ty, L"TranslateY");
+                Storyboard::SetTarget(sx, u.cardTrans);
+                Storyboard::SetTargetProperty(sx, L"ScaleX");
+                Storyboard::SetTarget(sy, u.cardTrans);
+                Storyboard::SetTargetProperty(sy, L"ScaleY");
+                sb.Children().Append(op);
+                sb.Children().Append(ty);
+                sb.Children().Append(sx);
+                sb.Children().Append(sy);
+                sb.Begin();
+            }
         } catch (...) {
             if (u.card) u.card.Opacity(1.0);
         }
+        RefreshUiOnThread(hw);
     });
     ui.hasFlyoutOpenedToken = true;
     ui.flyoutClosedToken = ui.flyout.Closed([hw](IInspectable const&, IInspectable const&) {
@@ -2858,7 +2938,7 @@ static void RefreshUiOnThread(HWND hw) {
                 DoubleAnimation ma;
                 ma.From(0.0);
                 ma.To(1.0);
-                ma.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(280)));
+                ma.Duration(DurationHelper::FromTimeSpan(std::chrono::milliseconds(140)));
                 CubicEase me;
                 me.EasingMode(EasingMode::EaseOut);
                 ma.EasingFunction(me);
@@ -2877,7 +2957,7 @@ static void RefreshUiOnThread(HWND hw) {
             if (idx < 0 || idx >= (int)ui.lyrBlocks.size() || idx >= (int)ui.lyrTransforms.size()) return;
             try {
                 Storyboard lsb;
-                auto dur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(active ? 380 : 340));
+                auto dur = DurationHelper::FromTimeSpan(std::chrono::milliseconds(active ? 180 : 160));
                 CubicEase ease;
                 ease.EasingMode(EasingMode::EaseOut);
                 DoubleAnimation op;
@@ -3093,7 +3173,7 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
             }
         });
         ui.progressTimer = DispatcherTimer();
-        ui.progressTimer.Interval(std::chrono::milliseconds(250));
+        ui.progressTimer.Interval(std::chrono::milliseconds(100));
         ui.progressTimer.Tick([hTaskbarWnd](IInspectable const&, IInspectable const&) {
             try {
                 if (!g_unloading && FindUiOnThread(hTaskbarWnd)) RefreshUiOnThread(hTaskbarWnd);
@@ -3370,6 +3450,30 @@ static void WorkerLoop() {
     winrt::event_token tlTok{};
     bool sessionSubscribed = false;
 
+    struct BgSub {
+        GlobalSystemMediaTransportControlsSession session{nullptr};
+        std::wstring id;
+        winrt::event_token pbTok{};
+        winrt::event_token propsTok{};
+    };
+    std::vector<BgSub> bgSubs;
+    std::set<std::wstring> prevPlayingIds;
+    uint64_t prevTrackThumbHash = 0;
+    uint64_t curTrackThumbHash = 0;
+    std::wstring thumbRetrySessionId;
+    std::wstring thumbRetryCacheKey;
+    int thumbRetriesLeft = 0;
+    std::chrono::steady_clock::time_point thumbRetryAt{};
+
+    auto unsubBgSessions = [&]() {
+        for (auto& sub : bgSubs) {
+            if (!sub.session) continue;
+            try { sub.session.PlaybackInfoChanged(sub.pbTok); } catch (...) {}
+            try { sub.session.MediaPropertiesChanged(sub.propsTok); } catch (...) {}
+        }
+        bgSubs.clear();
+    };
+
     auto unsubSession = [&]() {
         if (watchedSession && sessionSubscribed) {
             try {
@@ -3450,8 +3554,46 @@ static void WorkerLoop() {
                             newHw);
                     }
                 }
+                auto now = std::chrono::steady_clock::now();
+                if (thumbRetriesLeft > 0 && now >= thumbRetryAt && watchedSession) {
+                    std::wstring curKey;
+                    {
+                        std::lock_guard<std::mutex> lk(g_stateMutex);
+                        curKey = g_media.cacheKey;
+                    }
+                    std::wstring wId = watchedSession.SourceAppUserModelId().c_str();
+                    if (wId == thumbRetrySessionId && curKey == thumbRetryCacheKey) {
+                        uint64_t outHash = 0;
+                        bool lastTry = (thumbRetriesLeft == 1);
+                        winrt::Windows::Storage::Streams::IRandomAccessStreamReference tRef{nullptr};
+                        try {
+                            if (auto rp = watchedSession.TryGetMediaPropertiesAsync().get()) {
+                                tRef = rp.Thumbnail();
+                            }
+                        } catch (...) {}
+                        ThumbResult tr = FetchThumbnailOnWorker(
+                            tRef, thumbRetryCacheKey, prevTrackThumbHash, lastTry, outHash);
+                        if (tr == ThumbResult::Updated) {
+                            curTrackThumbHash = outHash;
+                            thumbRetriesLeft = 0;
+                            NotifyLiveTaskbarsRefresh();
+                        } else {
+                            --thumbRetriesLeft;
+                            if (thumbRetriesLeft == 2) thumbRetryAt = now + std::chrono::milliseconds(500);
+                            else if (thumbRetriesLeft == 1) thumbRetryAt = now + std::chrono::milliseconds(900);
+                        }
+                    } else {
+                        thumbRetriesLeft = 0;
+                    }
+                }
+                auto waitDur = std::chrono::milliseconds(2000);
+                if (thumbRetriesLeft > 0) {
+                    auto rem = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        thumbRetryAt - std::chrono::steady_clock::now());
+                    waitDur = std::clamp(rem, std::chrono::milliseconds(50), std::chrono::milliseconds(2000));
+                }
                 std::unique_lock<std::mutex> lk(g_smtcMutex);
-                checkSmtc = g_smtcCv.wait_for(lk, std::chrono::seconds(2), []() {
+                checkSmtc = g_smtcCv.wait_for(lk, waitDur, []() {
                     return g_unloading || g_smtcDirty;
                 });
                 g_smtcDirty = false;
@@ -3473,22 +3615,56 @@ static void WorkerLoop() {
 
             MediaState next;
             GlobalSystemMediaTransportControlsSession chosen{nullptr};
+            GlobalSystemMediaTransportControlsSessionMediaProperties chosenProps{nullptr};
             if (mgr) {
                 auto all = mgr.GetSessions();
+                // If another app newly starts playing while the manually pinned app is paused,
+                // release the pin so playback auto-switches without breaking manual clicks onto paused apps.
+                std::set<std::wstring> nowPlayingIds;
+                bool prefIsPlaying = false;
+                std::wstring curPref;
+                {
+                    std::lock_guard<std::mutex> lk(g_stateMutex);
+                    curPref = g_preferredSessionId;
+                }
+                if (all) {
+                    for (auto const& s : all) {
+                        if (!IsSessionPlaying(s)) continue;
+                        std::wstring sid = s.SourceAppUserModelId().c_str();
+                        nowPlayingIds.insert(sid);
+                        if (sid == curPref) prefIsPlaying = true;
+                    }
+                }
+                if (!curPref.empty() && !prefIsPlaying) {
+                    for (auto const& sid : nowPlayingIds) {
+                        if (sid != curPref && !prevPlayingIds.count(sid)) {
+                            std::lock_guard<std::mutex> lk(g_stateMutex);
+                            if (g_preferredSessionId == curPref) g_preferredSessionId.clear();
+                            break;
+                        }
+                    }
+                }
+                prevPlayingIds = std::move(nowPlayingIds);
+
                 chosen = PickSession(mgr, all);
+                std::wstring chosenIdTmp =
+                    chosen ? std::wstring(chosen.SourceAppUserModelId().c_str()) : L"";
                 if (all) {
                     for (auto const& s : all) {
                         try {
                             auto p = s.TryGetMediaPropertiesAsync().get();
                             auto pb = s.GetPlaybackInfo();
+                            std::wstring sid = s.SourceAppUserModelId().c_str();
+                            bool isSel = !chosenIdTmp.empty() && sid == chosenIdTmp;
+                            if (isSel) chosenProps = p;
                             next.sessions.push_back({
-                                s.SourceAppUserModelId().c_str(),
-                                FriendlyAppName(s.SourceAppUserModelId().c_str()),
+                                sid,
+                                FriendlyAppName(sid),
                                 p ? std::wstring(p.Title().c_str()) : L"",
                                 p ? std::wstring(p.Artist().c_str()) : L"",
                                 pb && pb.PlaybackStatus() ==
                                           GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing,
-                                chosen && chosen.SourceAppUserModelId() == s.SourceAppUserModelId()
+                                isSel
                             });
                         } catch (...) {}
                     }
@@ -3515,6 +3691,39 @@ static void WorkerLoop() {
                             watchedSession = chosen;
                             sessionSubscribed = true;
                         } catch (...) {}
+                    }
+                }
+
+                // Watch PlaybackInfo/MediaProperties on background sessions too so starting
+                // another app (e.g. Apple Music) auto-switches immediately and keeps Apps tab live.
+                std::set<std::wstring> wantedBg;
+                std::set<std::wstring> currentBg;
+                if (all) {
+                    for (auto const& s : all) {
+                        std::wstring sid = s.SourceAppUserModelId().c_str();
+                        if (!sid.empty() && sid != chosenId) wantedBg.insert(sid);
+                    }
+                }
+                for (auto const& sub : bgSubs) currentBg.insert(sub.id);
+                if (wantedBg != currentBg) {
+                    unsubBgSessions();
+                    if (all) {
+                        for (auto const& s : all) {
+                            std::wstring sid = s.SourceAppUserModelId().c_str();
+                            if (sid.empty() || sid == chosenId) continue;
+                            try {
+                                BgSub sub;
+                                sub.session = s;
+                                sub.id = std::move(sid);
+                                sub.pbTok = s.PlaybackInfoChanged([](auto const&, auto const&) {
+                                    NotifySmtcWorker();
+                                });
+                                sub.propsTok = s.MediaPropertiesChanged([](auto const&, auto const&) {
+                                    NotifySmtcWorker();
+                                });
+                                bgSubs.push_back(std::move(sub));
+                            } catch (...) {}
+                        }
                     }
                 }
 
@@ -3562,9 +3771,12 @@ static void WorkerLoop() {
                         if (next.durSec > 0 && next.posSec > next.durSec) next.posSec = next.durSec;
                         next.capturedAt = std::chrono::steady_clock::now();
                     }
-                    if (auto props = chosen.TryGetMediaPropertiesAsync().get()) {
-                        next.title = props.Title().c_str();
-                        next.artist = props.Artist().c_str();
+                    if (!chosenProps) {
+                        try { chosenProps = chosen.TryGetMediaPropertiesAsync().get(); } catch (...) {}
+                    }
+                    if (chosenProps) {
+                        next.title = chosenProps.Title().c_str();
+                        next.artist = chosenProps.Artist().c_str();
                         next.cacheKey = next.sessionId + L"|" + next.title + L"|" + next.artist;
                     }
                 }
@@ -3596,6 +3808,13 @@ static void WorkerLoop() {
                 if (next.hasSession && !next.cacheKey.empty() && next.cacheKey != g_lastThumbKey) {
                     g_lastThumbKey = next.cacheKey;
                     needThumb = true;
+                    // Clear stale previous-track art right away so the old cover never lingers
+                    // underneath the new song title while fetching or waiting on Apple Music.
+                    g_thumbStream = nullptr;
+                    g_ambientStream = nullptr;
+                    g_thumbKey = next.cacheKey;
+                    g_thumbCleared = true;
+                    g_thumbVersion.fetch_add(1);
                 }
                 if (trackChanged) {
                     g_optSeekUntil = {};
@@ -3607,39 +3826,52 @@ static void WorkerLoop() {
                 }
             }
 
-            if (needThumb && chosen) {
-                FetchThumbnailOnWorker(chosen, next.cacheKey);
-            }
+            // Dispatch lyrics and instant UI refresh BEFORE reading/decoding album art.
             if (AnyCardOpen()) {
                 RequestLyricsForCurrentTrackIfNeeded();
             }
+            NotifyLiveTaskbarsRefresh();
 
-            if (!g_unloading) {
-                for (HWND curHw : GetLiveInjectedWnds()) {
-                    if (g_unloading) break;
-                    if (curHw && IsWindow(curHw)) {
-                        RunFromWindowThread(
-                            curHw,
-                            [](void* p) { RefreshUiOnThread(reinterpret_cast<HWND>(p)); },
-                            curHw);
-                    }
+            if (needThumb && chosen) {
+                prevTrackThumbHash = curTrackThumbHash;
+                curTrackThumbHash = 0;
+                uint64_t outHash = 0;
+                ThumbResult tr = FetchThumbnailOnWorker(
+                    chosenProps ? chosenProps.Thumbnail() : nullptr,
+                    next.cacheKey, prevTrackThumbHash, false, outHash);
+                if (tr == ThumbResult::Updated) {
+                    curTrackThumbHash = outHash;
+                    thumbRetriesLeft = 0;
+                    NotifyLiveTaskbarsRefresh();
+                } else {
+                    thumbRetrySessionId = next.sessionId;
+                    thumbRetryCacheKey = next.cacheKey;
+                    thumbRetriesLeft = 3;
+                    thumbRetryAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
                 }
             }
         } catch (...) {}
 
         if (g_unloading) break;
 
+        auto waitDur = std::chrono::milliseconds(2000);
+        if (GetLiveInjectedWnds().empty()) {
+            waitDur = std::chrono::milliseconds(1000);
+        } else if (thumbRetriesLeft > 0) {
+            auto rem = std::chrono::duration_cast<std::chrono::milliseconds>(
+                thumbRetryAt - std::chrono::steady_clock::now());
+            waitDur = std::clamp(rem, std::chrono::milliseconds(50), std::chrono::milliseconds(2000));
+        }
         std::unique_lock<std::mutex> lk(g_smtcMutex);
-        auto waitDur = GetLiveInjectedWnds().empty() ? std::chrono::seconds(1)
-                                                     : std::chrono::seconds(2);
-        // Periodic lightweight wake lets WorkerLoop detect added/removed secondary monitors
-        // without polling SMTC when no media event arrived.
+        // Periodic lightweight wake handles added/removed secondary monitors and delayed
+        // Apple Music cover-art swaps without polling SMTC when idle.
         checkSmtc = g_smtcCv.wait_for(lk, waitDur, []() {
             return g_unloading || g_smtcDirty;
         });
         g_smtcDirty = false;
     }
 
+    unsubBgSessions();
     unsubSession();
     unsubManager();
     winrt::uninit_apartment();
@@ -3788,6 +4020,7 @@ void Wh_ModUninit() {
         g_cmdWorker.reset();
         if (g_lyricWorker && g_lyricWorker->joinable()) g_lyricWorker->join();
         g_lyricWorker.reset();
+        CloseHttpHandlesOnUnload();
 
         auto taskbars = FindCurrentProcessTaskbarWnds();
         for (HWND tb : taskbars) {
