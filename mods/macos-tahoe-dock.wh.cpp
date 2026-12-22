@@ -10722,15 +10722,16 @@ LpGeom LpGeo() {
     G.H = g_over.mon.bottom - g_over.mon.top;
     G.Wd = G.W / G.s;
     G.Hd = G.H / G.s;
-    G.pw = std::min(860.0f, G.Wd - 60);
-    G.pd = std::min(620.0f, G.Hd - 150);
+    // Full screen: the icons fill the middle of the screen, the backdrop all of it.
+    G.pw = std::min(1240.0f, G.Wd - 160);
+    G.pd = G.Hd - 110;
     G.px = (G.Wd - G.pw) / 2;
-    G.py = std::max(44.0f, (G.Hd - G.pd) / 2 - 20);
+    G.py = 40;
     G.cw = (G.pw - 40) / kLpCols;
     G.ch = (G.pd - 134) / kLpRows;
     G.x0 = G.px + 20;
     G.y0 = G.py + 104;
-    G.d = std::min(64.0f, G.ch - 40);
+    G.d = std::min(84.0f, G.ch - 44);
     G.ty = (int)((G.y0 - 4) * G.s);
     G.ph = std::max(1, (int)((G.ch * kLpRows + 4) * G.s));
     G.lx = (int)(G.px * G.s) + 1;
@@ -10881,20 +10882,7 @@ void LpBuildBase() {
             DeleteDC(from);
         }
         Graphics g(dc);
-        // The panel: the screen behind it blurred, darker, with a light rim.
-        const RectF pr(G.px * G.s, G.py * G.s, G.pw * G.s, G.pd * G.s);
-        g.SetSmoothingMode(SmoothingModeAntiAlias);
-        for (int k = 14; k > 0; k--) {
-            GraphicsPath sh;
-            WRounded(sh, RectF(pr.X - k * G.s, pr.Y - k * G.s + 6 * G.s, pr.Width + 2 * k * G.s,
-                               pr.Height + 2 * k * G.s),
-                     (26 + k) * G.s);
-            SolidBrush br(Color(7, 0, 0, 0));
-            g.FillPath(&br, &sh);
-        }
-        GraphicsPath panel;
-        WRounded(panel, pr, 26 * G.s);
-        g.SetClip(&panel);
+        // The whole screen behind it, blurred and darker.
         if (g_over.bg) {
             ImageAttributes ia;
             ia.SetWrapMode(WrapModeTileFlipXY);
@@ -10902,11 +10890,8 @@ void LpBuildBase() {
             g.DrawImage(g_over.bg.get(), Rect(0, 0, G.W, G.H), 0, 0,
                         (INT)g_over.bg->GetWidth(), (INT)g_over.bg->GetHeight(), UnitPixel, &ia);
         }
-        SolidBrush dim(Color(165, 24, 24, 34));
+        SolidBrush dim(Color(140, 20, 20, 30));
         g.FillRectangle(&dim, 0, 0, G.W, G.H);
-        g.ResetClip();
-        Pen rim(Color(70, 255, 255, 255), G.s);
-        g.DrawPath(&rim, &panel);
     }
     SelectObject(dc, old);
     DeleteDC(dc);
@@ -12941,10 +12926,12 @@ void CALLBACK HotCornerProc(HWND, UINT, UINT_PTR, DWORD) {
         return;
     }
     const RECT& m = mi.rcMonitor;
+    // A corner zone of about 10 x 10 points, so a quick flick of the pointer finds it.
+    const int z = (int)std::lround(10 * PrimaryDpi() / 96.0);
     int c = 0;
-    if (p.y >= m.bottom - 2 && p.x <= m.left + 1) {
+    if (p.y >= m.bottom - z && p.x <= m.left + z - 1) {
         c = 1;
-    } else if (p.y >= m.bottom - 2 && p.x >= m.right - 2) {
+    } else if (p.y >= m.bottom - z && p.x >= m.right - z) {
         c = 2;
     }
     const ULONGLONG now = GetTickCount64();
@@ -12962,7 +12949,7 @@ void CALLBACK HotCornerProc(HWND, UINT, UINT_PTR, DWORD) {
         fired = false;
         return;
     }
-    if (!fired && now - since >= 250) {
+    if (!fired && now - since >= 100) {
         fired = true;
         OpenOverlay(c == 1 ? kOvLaunchpad : kOvMission);
     }
@@ -20548,7 +20535,7 @@ void ClockThreadProc() {
         UpdateWidgets(g_widgets, true);
         CreateNotch();
     }
-    const UINT_PTR hotTimer = SetTimer(nullptr, 0, 120, HotCornerProc);
+    const UINT_PTR hotTimer = SetTimer(nullptr, 0, 60, HotCornerProc);
     const UINT_PTR panelTimer = g_widgets ? SetTimer(nullptr, 0, 250, PanelTick) : 0;
     // App lock: also checks the app already in front (after a restart or
     // sign-in, apps that start with Windows ask too).
