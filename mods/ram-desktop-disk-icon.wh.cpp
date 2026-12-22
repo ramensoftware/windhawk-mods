@@ -5,7 +5,7 @@
 // @description     Displays external storage devices as native desktop icons; fork fixing double-click activation from other Explorer processes
 // @description:zh-CN 将外接存储设备以系统桌面图标的形式呈现
 // @version         1.0.1
-// @author          Raku Inkyetta, Ram ByteStoreTech fork
+// @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @license         GPL-3.0
 // @include         explorer.exe
@@ -88,6 +88,7 @@ brings the desktop icons in line with the devices that are currently attached.
 
 ## Links
 
+- Original author: Raku Inkyetta (GPL-3.0)
 - Original project: <https://github.com/AomiRaku/desktop-disk-icon>
 - Ram ByteStoreTech fork: <https://github.com/RamByteStoreTech/windhawk-mods>
 
