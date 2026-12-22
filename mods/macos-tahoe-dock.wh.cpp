@@ -642,15 +642,16 @@ int IntSetting(PCWSTR name) {
 // the desktop widgets and of Control Center, and the accent color tints it.
 int g_widgetStyle = 0;          // 0 default, 1 dark, 2 clear, 3 tinted.
 // macOS style from System Settings: 0 Golden Gate, 1 Tahoe, 2 Sequoia, 3 Leopard.
-int g_macStyle = 2;
-// Corners and the glass rim per style. Sequoia (the default) is the original look;
-// Tahoe rounder, Golden Gate flatter and frosted, Leopard square.
+int g_macStyle = 1;
+// Corners and the glass rim per style. Tahoe (the default) is Liquid Glass with a
+// clear menu bar; Golden Gate the same glass, more opaque; Sequoia a frosted Dock
+// with smaller corners under a solid menu bar; Leopard light, with a flat glossy shelf.
 float StyleRound() {
-    static const float k[] = {0.75f, 1.2f, 1.0f, 0.3f};
+    static const float k[] = {1.0f, 1.0f, 0.42f, 0.12f};
     return k[std::clamp(g_macStyle, 0, 3)];
 }
 float StyleRim() {
-    static const float k[] = {0.45f, 1.0f, 1.0f, 0.75f};
+    static const float k[] = {0.6f, 1.0f, 0.3f, 1.0f};
     return k[std::clamp(g_macStyle, 0, 3)];
 }
 uint32_t g_widgetAccent = 0x0A84FF;
@@ -687,7 +688,10 @@ GlassTone GlassPalette(bool light, bool over) {
         return mix(g_wallHue, 0.10, 250, 250, 252, 226);  // White with a breath of the wallpaper.
     }
     if (g_macStyle == 0 && g_widgetStyle != 1) {
-        return GlassTone{205, 30, 30, 34};  // Golden Gate: frosted, less see-through.
+        return GlassTone{232, 22, 22, 26};  // Golden Gate: the glass more opaque.
+    }
+    if (g_macStyle == 2 && g_widgetStyle != 1) {
+        return GlassTone{200, 38, 38, 44};  // Sequoia: frosted grey.
     }
     return g_widgetStyle == 1 ? GlassTone{236, 26, 26, 30} : GlassTone{175, 8, 8, 14};
 }
@@ -914,7 +918,7 @@ void LoadSettings() {
     {
         int v = 0;
         g_widgetStyle = OwnSetting(L"iconStyle", &v) ? std::clamp(v, 0, 3) : 0;
-        g_macStyle = OwnSetting(L"macStyle", &v) ? std::clamp(v, 0, 3) : 2;
+        g_macStyle = OwnSetting(L"macStyle", &v) ? std::clamp(v, 0, 3) : 1;
         DWORD a = 0, n = sizeof(a);
         if (RegGetValueW(HKEY_CURRENT_USER, kOwnKey, L"accentColor", RRF_RT_REG_DWORD, nullptr,
                          &a, &n) == ERROR_SUCCESS) {
@@ -983,6 +987,9 @@ bool GlassIsClear() {
 bool GlassIsLight() {
     // Clear glass follows Appearance, like the widgets.
     if (g_s.glassColor == 3) {
+        if (g_macStyle == 3 && g_widgetStyle != 1) {
+            return true;  // Leopard's shelf is light glass.
+        }
         return g_widgetStyle == 1 || g_widgetStyle == 2 ? GlassLight(false) : IsLightTheme();
     }
     return g_s.glassColor == 1 || (g_s.glassColor == 2 && IsLightTheme()) || (g_macStyle == 3 && g_widgetStyle != 1);
@@ -2094,6 +2101,11 @@ Media::Brush MakeGlassBrush(DockCtx* c) {
             tint = p.a / 255.0 * 0.85;
             lum = 0.45;
         }
+        // Golden Gate's glass is more opaque; Sequoia's Dock is frosted, not clear.
+        if (g_widgetStyle != 2 && (g_macStyle == 0 || g_macStyle == 2)) {
+            tint = std::max(tint, g_macStyle == 0 ? 0.8 : 0.78);
+            lum = std::max(lum, 0.75);
+        }
         b.TintColor(c);
         b.TintOpacity(tint);
         b.TintLuminosityOpacity(winrt::box_value(lum).as<wf::IReference<double>>());
@@ -2203,7 +2215,8 @@ Media::Brush MakeDotBrush(DockCtx* c) {
 }
 
 void ApplyMaterials(DockCtx* c) {
-    bool sheen = g_s.specularRim && g_s.material != DockMaterial::Solid;
+    // Sequoia's Dock is plain frosted glass, without the Liquid Glass shine.
+    bool sheen = g_s.specularRim && g_s.material != DockMaterial::Solid && g_macStyle != 2;
     for (auto [glass, shine] : {std::pair{c->dockGlass, c->dockSheen},
                                 std::pair{c->trayGlass, c->traySheen}}) {
         if (!glass) {
@@ -7710,7 +7723,7 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     using namespace Gdiplus;
     // Over an app like the panels; on the bare desktop as the wallpaper needs.
     const bool app = g_s.menuOnTop && !g_menuOnDesktop;
-    WidgetTheme wt(app, app ? GlassLight(true) : g_wallTopBright.load());
+    WidgetTheme wt(app, app || g_macStyle == 3 ? GlassLight(true) : g_wallTopBright.load());
     const float hDip = 26;
     const int W = monW, H = (int)std::ceil(hDip * s);
     auto bmp = std::make_unique<Bitmap>(W, H, PixelFormat32bppPARGB);
@@ -7721,6 +7734,17 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     const float cy = hDip / 2;
     // With an app in use the bar gets a dark glass backing, so the strip above
     // the app's window never looks like a gap. On the desktop it stays clear.
+    // Sequoia and Leopard keep a solid bar on the desktop too; Tahoe and Golden Gate are clear.
+    if (!app && (g_macStyle == 2 || g_macStyle == 3)) {
+        SolidBrush back(LightNow() ? Color(g_macStyle == 3 ? 240 : 190, 236, 236, 240) : Color(175, 30, 30, 36));
+        g.FillRectangle(&back, 0, 0, W, H);
+        if (g_macStyle == 3) {  // Leopard's glossy top half.
+            SolidBrush gloss(Color(90, 255, 255, 255));
+            g.FillRectangle(&gloss, 0, 0, W, H / 2);
+        }
+        SolidBrush line(LightNow() ? Color(55, 0, 0, 0) : Color(40, 255, 255, 255));
+        g.FillRectangle(&line, 0.0f, (float)H - std::max(1.0f, s * 0.6f), (float)W, std::max(1.0f, s * 0.6f));
+    }
     if (app) {
         const GlassTone c = GlassPalette(LightNow(), true);
         SolidBrush back(LightNow() || g_widgetStyle == 3 || g_widgetStyle == 1
