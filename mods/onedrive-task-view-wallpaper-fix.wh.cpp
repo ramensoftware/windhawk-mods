@@ -30,7 +30,9 @@ are accepted; this does not implement slideshow/Spotlight/per-monitor semantics.
 This changes the stored wallpaper path, not Windows' thumbnail implementation.
 Editing the OneDrive file later does not update the immutable copy: select the
 original image as wallpaper again. On disable, the mod restores the original
-if the desktop still uses its assigned copy and the original is available.
+if the desktop still uses a known copy and the original is available. This
+includes desktops that inherited a copy. Only your account and SYSTEM get
+access to the cache through its folder permissions.
 It retries recovery on startup after an interrupted exit. If recovery fails,
 reselect the original before uninstalling, since Windhawk removes mod storage.
 Unused copies and abandoned temporary files are cleaned up after complete scans.
@@ -57,6 +59,7 @@ via Virtual Desktop Wallpaper Sync. Both mods remain separate.
 #include <wincrypt.h>
 #include <shlobj.h>
 #include <sddl.h>
+#include <aclapi.h>
 #include <map>
 
 #include <algorithm>
@@ -208,10 +211,7 @@ void LoadRoots() {
     }
 }
 
-bool InitializeCache() {
-    WCHAR storage[MAX_PATH];
-    size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
-    if (!length || length >= ARRAYSIZE(storage)) return false;
+bool InitializePrivateDirectory(PCWSTR storage) {
     HANDLE token = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
     DWORD size = 0;
@@ -225,10 +225,47 @@ bool InitializeCache() {
     if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &sid))
         return false;
     g_cacheDirectory = std::wstring(storage) + L"\\" + sid;
+    std::wstring rules = std::wstring(L"D:P(A;OICI;FA;;;") + sid + L")(A;OICI;FA;;;SY)";
     LocalFree(sid);
     if (g_cacheDirectory.size() + 80 >= MAX_PATH) return false;
-    int result = SHCreateDirectoryExW(nullptr, g_cacheDirectory.c_str(), nullptr);
-    return result == ERROR_SUCCESS || result == ERROR_ALREADY_EXISTS;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            rules.c_str(), SDDL_REVISION_1, &sd, nullptr)) return false;
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    bool ok = CreateDirectoryW(g_cacheDirectory.c_str(), &sa) || GetLastError() == ERROR_ALREADY_EXISTS;
+    if (ok) {
+        HANDLE dir = CreateFileW(g_cacheDirectory.c_str(), READ_CONTROL | WRITE_DAC |
+            FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        BY_HANDLE_FILE_INFORMATION info{};
+        PSID owner = nullptr;
+        PSECURITY_DESCRIPTOR existing = nullptr;
+        PACL acl = nullptr;
+        BOOL present, defaulted;
+        // Reject links and foreign-owned folders in the shared storage tree.
+        ok = dir != INVALID_HANDLE_VALUE && GetFileInformationByHandle(dir, &info) &&
+             (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+             !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+             GetSecurityInfo(dir, SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION,
+                             &owner, nullptr, nullptr, nullptr, &existing) == ERROR_SUCCESS &&
+             owner && EqualSid(owner, reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid) &&
+             GetSecurityDescriptorDacl(sd, &present, &acl, &defaulted) && present && acl &&
+             SetSecurityInfo(dir, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION |
+                 PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr, acl, nullptr) == ERROR_SUCCESS;
+        if (existing) LocalFree(existing);
+        if (dir != INVALID_HANDLE_VALUE) CloseHandle(dir);
+    }
+    LocalFree(sd);
+    return ok;
+}
+
+bool InitializeCache() {
+    WCHAR storage[MAX_PATH];
+    size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
+    if (!length || length >= ARRAYSIZE(storage)) return false;
+    int result = SHCreateDirectoryExW(nullptr, storage, nullptr);
+    return (result == ERROR_SUCCESS || result == ERROR_ALREADY_EXISTS) &&
+           InitializePrivateDirectory(storage);
 }
 
 bool IsOneDrivePicture(const std::wstring& path) {
@@ -250,21 +287,28 @@ bool CachePicture(const std::wstring& source, std::wstring& destination) {
     HANDLE file = INVALID_HANDLE_VALUE;
     do {
         // May hydrate an online-only source. All I/O runs outside Explorer.
-        if (!CopyFileW(source.c_str(), temporary, FALSE)) break;
-        if (!SetFileAttributesW(temporary, FILE_ATTRIBUTE_NORMAL)) break;
         if (!CryptAcquireContextW(&provider, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT)) break;
         if (!CryptCreateHash(provider, CALG_SHA_256, 0, 0, &hash)) break;
-        file = CreateFileW(temporary, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+        file = CreateFileW(source.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                            FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
         if (file == INVALID_HANDLE_VALUE) break;
+        // Keep the private temp file's inherited ACL instead of copying source permissions.
+        HANDLE output = CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, TRUNCATE_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (output == INVALID_HANDLE_VALUE) break;
+        DWORD total = 0;
         BYTE buffer[65536]; DWORD read = 0; bool hashed = true;
         for (;;) {
             if (!ReadFile(file, buffer, sizeof(buffer), &read, nullptr)) { hashed = false; break; }
             if (!read) break;
-            if (!CryptHashData(hash, buffer, read, 0)) { hashed = false; break; }
+            DWORD written = 0;
+            total += read;
+            if (total > 128 * 1024 * 1024 || !WriteFile(output, buffer, read, &written, nullptr) ||
+                written != read || !CryptHashData(hash, buffer, read, 0)) { hashed = false; break; }
         }
+        CloseHandle(output);
         CloseHandle(file); file = INVALID_HANDLE_VALUE;
-        if (!hashed) break;
+        if (!hashed || !total) break;
         BYTE digest[32]; DWORD length = sizeof(digest);
         if (!CryptGetHashParam(hash, HP_HASHVAL, digest, &length, 0)) break;
         std::wstring name;
@@ -331,6 +375,15 @@ bool SupportedPicture(const std::wstring& name) {
     return false;
 }
 
+std::wstring CopyKey(const std::wstring& path) {
+    if (!IsInFolder(path, g_cacheDirectory)) return {};
+    auto name = path.substr(g_cacheDirectory.size() + 1);
+    if (name.find(L'.') != 64 || !SupportedPicture(name) ||
+        name.find_first_not_of(L"0123456789abcdef") != 64) return {};
+    CharLowerBuffW(name.data(), static_cast<DWORD>(name.size()));
+    return g_cacheDirectory.substr(g_cacheDirectory.rfind(L'\\') + 1) + L"-" + name;
+}
+
 void CleanCache(const std::vector<std::wstring>& used) {
     WIN32_FIND_DATAW data{};
     HANDLE search = FindFirstFileW((g_cacheDirectory + L"\\*").c_str(), &data);
@@ -350,7 +403,7 @@ void CleanCache(const std::vector<std::wstring>& used) {
             })) {
             if (data.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
                 SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
-            DeleteFileW(path.c_str());
+            if (DeleteFileW(path.c_str()) && picture) Wh_DeleteValue(CopyKey(path).c_str());
         }
     } while (FindNextFileW(search, &data));
     FindClose(search);
@@ -374,24 +427,26 @@ bool Assign(IVirtualDesktopManagerInternal* manager, IVirtualDesktop* desktop,
     return SUCCEEDED(hr);
 }
 
-// A pipe cannot occur in a Windows file name. Keep the exact copy alongside
-// its original so recovery never replaces a different user selection.
-void Restore(IVirtualDesktopManagerInternal* manager, IVirtualDesktop* desktop,
+// Prefer the desktop's exact original when identical images have different
+// source paths. An inherited copy has no such record, so use the copy index.
+bool Restore(IVirtualDesktopManagerInternal* manager, IVirtualDesktop* desktop,
              PCWSTR key, const std::wstring& current) {
     auto record = ReadMapping(key);
     auto split = record.find(L'|');
-    if (split == std::wstring::npos) return;
-    if (record.substr(split + 1) != current) {
-        Wh_DeleteValue(key);
-        return;
-    }
-    auto original = record.substr(0, split);
+    auto copyKey = CopyKey(current);
+    if (copyKey.empty()) return true;
+    bool exact = split != std::wstring::npos && record.substr(split + 1) == current;
+    auto original = exact ? record.substr(0, split) : ReadMapping(copyKey.c_str());
+    if (original.empty()) return false;
+    if (exact && ReadMapping(copyKey.c_str()).empty())
+        Wh_SetStringValue(copyKey.c_str(), original.c_str());
     DWORD attrs = GetFileAttributesW(original.c_str());
     std::wstring confirmed;
     if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY) &&
         Assign(manager, desktop, current, original) &&
         SUCCEEDED(ReadWallpaper(desktop, confirmed)) && confirmed == original)
         Wh_DeleteValue(key);
+    return true;
 }
 
 void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager, bool unload = false) {
@@ -404,6 +459,8 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager, bool unload = f
     CheckResult(hr);
     if (FAILED(hr) || !count) return;
     bool complete = true;
+    struct Unmapped { UINT index; std::wstring key, path; };
+    std::vector<Unmapped> unmapped;
     std::vector<std::wstring> used;
     std::map<std::wstring, ULONGLONG> retries;
     for (UINT i = 0; i < count && !g_reconnect; ++i) {
@@ -420,7 +477,8 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager, bool unload = f
             FAILED(ReadWallpaper(desktop.p, source))) { complete = false; continue; }
         if (IsInFolder(source, g_cacheDirectory)) {
             used.push_back(source);
-            if (unload || g_recoverOnStart) Restore(manager, desktop.p, key, source);
+            if ((unload || g_recoverOnStart) && !Restore(manager, desktop.p, key, source))
+                unmapped.push_back({i, key, source});
             continue;
         }
         if (unload || g_recoverOnStart || !IsOneDrivePicture(source) || !SupportedPicture(source)) continue;
@@ -445,11 +503,27 @@ void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager, bool unload = f
         }
         used.push_back(cached);
         auto record = source + L"|" + cached;
-        if (!Wh_SetStringValue(key, record.c_str()) || ReadMapping(key) != record ||
+        auto copyKey = CopyKey(cached);
+        if (copyKey.empty() || !Wh_SetStringValue(copyKey.c_str(), source.c_str()) ||
+            ReadMapping(copyKey.c_str()) != source ||
+            !Wh_SetStringValue(key, record.c_str()) || ReadMapping(key) != record ||
             !Assign(manager, desktop.p, source, cached)) {
             retries[source] = GetTickCount64() + 30000;
             continue;
         }
+    }
+    // Older versions only recorded desktop GUIDs. A later desktop may have
+    // supplied the missing copy index during this same recovery pass.
+    for (const auto& item : unmapped) {
+        if (g_reconnect) break;
+        ComPtr<IVirtualDesktop> desktop;
+        hr = desktops->GetAt(item.index, IID_IVirtualDesktop, (void**)&desktop.p);
+        CheckResult(hr);
+        GUID id{};
+        WCHAR key[40];
+        if (SUCCEEDED(hr) && desktop.p && SUCCEEDED(desktop->GetId(&id)) &&
+            StringFromGUID2(id, key, ARRAYSIZE(key)) && key == item.key)
+            Restore(manager, desktop.p, key, item.path);
     }
     if (unload || g_reconnect) return;
     if (complete) CleanCache(used);
