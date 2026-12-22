@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.2
+// @version         2.3
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -678,6 +678,21 @@
   $description:de-DE: Zeichnet den Rahmen auch bei maximierten Fenstern. Er liegt direkt innerhalb des Fensters mit eckigen Ecken und wird so nie von Bildschirm oder Taskleiste abgeschnitten.
   $description:it-IT: Disegna il bordo anche attorno alle finestre ingrandite. Viene disegnato appena all'interno della finestra, con angoli squadrati, quindi non viene mai tagliato dallo schermo o dalla barra delle applicazioni.
   $description:es-ES: Dibuja también el borde en las ventanas maximizadas. Se dibuja justo dentro de la ventana, con esquinas rectas, así que nunca queda cortado por la pantalla ni por la barra de tareas.
+- keepFocusOnShell: true
+  $name: Keep Active Look While Using the Taskbar
+  $name:pt-PT: Manter o aspeto ativo ao usar a barra de tarefas
+  $name:pt-BR: Manter o visual ativo ao usar a barra de tarefas
+  $name:fr-FR: Garder l'aspect actif avec la barre des tâches
+  $name:de-DE: Aktiven Look bei Nutzung der Taskleiste beibehalten
+  $name:it-IT: Mantieni l'aspetto attivo usando la barra delle applicazioni
+  $name:es-ES: Mantener el aspecto activo al usar la barra de tareas
+  $description: When you use the taskbar, the Start menu or search, the window you were in keeps its active border instead of turning inactive. It changes only when you focus another window.
+  $description:pt-PT: Quando usas a barra de tarefas, o menu Iniciar ou a pesquisa, a janela em que estavas mantém o contorno ativo em vez de passar a inativo. Só muda quando focas outra janela.
+  $description:pt-BR: Quando você usa a barra de tarefas, o menu Iniciar ou a pesquisa, a janela em que estava mantém a borda ativa em vez de ficar inativa. Só muda quando você foca outra janela.
+  $description:fr-FR: Lorsque vous utilisez la barre des tâches, le menu Démarrer ou la recherche, la fenêtre où vous étiez garde sa bordure active au lieu de devenir inactive. Elle ne change que lorsque vous activez une autre fenêtre.
+  $description:de-DE: Nutzen Sie Taskleiste, Startmenü oder Suche, behält das zuletzt aktive Fenster seinen aktiven Rahmen, statt inaktiv zu werden. Er wechselt erst, wenn Sie ein anderes Fenster fokussieren.
+  $description:it-IT: Quando usi la barra delle applicazioni, il menu Start o la ricerca, la finestra in cui eri mantiene il bordo attivo invece di diventare inattiva. Cambia solo quando attivi un'altra finestra.
+  $description:es-ES: Cuando usas la barra de tareas, el menú Inicio o la búsqueda, la ventana en la que estabas mantiene su borde activo en lugar de pasar a inactivo. Solo cambia cuando enfocas otra ventana.
 - skipFullscreen: false
   $name: Skip Fullscreen Windows
   $name:pt-PT: Ignorar janelas em ecrã inteiro
@@ -729,7 +744,7 @@ The mod runs in its own dedicated process, so it never loads into Explorer.
 Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
 glow, border opacity, a fade-in effect, reversible animation, and a per-program
 exclusion list.
-New since 2.0: borders stay inside the screen and above the taskbar when a window touches
+New since 2.0: the active border stays on the last window while you use the taskbar, borders stay inside the screen and above the taskbar when a window touches
 its edge, an option shows the border on maximized windows, the
 mod can round (or square) the corners of the windows themselves on Windows 11,
 the active border can be kept still for a calmer look, and the auto-hide taskbar
@@ -897,6 +912,7 @@ struct {
     bool fadeIn;
     bool skipFullscreen;
     bool showOnMaximized;
+    bool keepFocusOnShell;
     std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
@@ -905,6 +921,7 @@ std::atomic<bool> g_syncMessageQueued{false};
 std::atomic<ULONGLONG> g_lastLocationSync{0};
 HWINEVENTHOOK g_winEventHooks[5] = {};
 ULONGLONG g_lastForegroundCheck = 0;
+HWND g_lastActiveWnd = nullptr;  // last window that was active, outside the shell
 HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
 std::atomic<bool> g_running{false};
@@ -2124,6 +2141,39 @@ void RequestSync() {
     }
 }
 
+// Windows that belong to the shell itself: the taskbar, its thumbnails and
+// flyouts, and the Start menu and search. Using them takes the focus away from
+// the application window, but the user is still "in" that window.
+bool IsShellFocusWindow(HWND hwnd) {
+    static HWND cachedWnd = nullptr;
+    static bool cachedResult = false;
+    if (hwnd == cachedWnd) return cachedResult;
+
+    wchar_t className[64] = {};
+    GetClassNameW(hwnd, className, 64);
+    static const wchar_t* const classes[] = {
+        L"Shell_TrayWnd",
+        L"Shell_SecondaryTrayWnd",
+        L"TaskListThumbnailWnd",
+        L"TaskListOverlayWnd",
+        L"NotifyIconOverflowWindow",
+        L"TopLevelWindowForOverflowXamlIsland",
+        L"XamlExplorerHostIslandWindow",
+        L"Xaml_WindowedPopupClass",
+        L"Windows.UI.Core.CoreWindow",
+    };
+    bool result = false;
+    for (const wchar_t* cls : classes) {
+        if (wcscmp(className, cls) == 0) {
+            result = true;
+            break;
+        }
+    }
+    cachedWnd = hwnd;
+    cachedResult = result;
+    return result;
+}
+
 void RenderAllOverlays() {
     if (!g_running) return;
 
@@ -2149,6 +2199,16 @@ void RenderAllOverlays() {
     }
 
     HWND foregroundWnd = GetForegroundWindow();
+    if (g_settings.keepFocusOnShell) {
+        // While the taskbar or Start menu has the focus, the window that was
+        // active before keeps its "active" look. It changes only when another
+        // window is focused.
+        if (foregroundWnd && !IsShellFocusWindow(foregroundWnd)) {
+            g_lastActiveWnd = foregroundWnd;
+        } else if (g_lastActiveWnd && IsWindow(g_lastActiveWnd)) {
+            foregroundWnd = g_lastActiveWnd;
+        }
+    }
     bool presented = false;
     for (auto& overlay : *g_overlays) {
         if (!g_running) return;
@@ -2427,6 +2487,7 @@ void LoadSettings() {
     g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
     g_settings.skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
     g_settings.showOnMaximized = Wh_GetIntSetting(L"showOnMaximized") != 0;
+    g_settings.keepFocusOnShell = Wh_GetIntSetting(L"keepFocusOnShell") != 0;
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
         PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
@@ -2449,6 +2510,7 @@ BOOL WhTool_ModInit() {
     g_lastTick = 0;
     g_frameTick = 0;
     g_lastForegroundCheck = 0;
+    g_lastActiveWnd = nullptr;
     g_deviceLost = false;
     g_lastRecoveryAttempt = 0;
     g_taskbarAutoHideCheckedAt = 0;
