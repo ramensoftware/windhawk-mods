@@ -7,8 +7,7 @@
 // @github          https://github.com/C0dmax
 // @donateUrl       https://c0dmax.github.io/lock-screen-video-player/
 // @include         LockApp.exe
-// @include         explorer.exe
-// @architecture    x86-64
+// @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -lwinhttp -liphlpapi
 // ==/WindhawkMod==
 
@@ -30,7 +29,7 @@ All-in-one **Windows 11 Lock Screen Video Player** with an integrated **HTC Sens
   - **Minimal Player Bar:** compact bottom capsule (`Prev / Play / Next`, seek bar, timer, mute & volume) that auto-dims after 3s of mouse inactivity and wakes on movement.
   - **Clean Ambient:** pure full-screen video wallpaper with all UI hidden and audio muted.
 - **HTC Sense Flip Clock & Media Controls:** animated flip-digit tiles, native locale date, keyboard layout & `CAPS` lock indicators, clickable seek bar, volume slider, and media buttons directly on the lock screen.
-- **3D Weather & Live Glass Effects:** when **Full HUD** and **Show HTC Weather & Telemetry HUD** are enabled, auto-downloads 3D HTC Sense weather icons (`raw.githubusercontent.com/iamBiB/lovelace-htc-flipclock-weather`), fetches live weather & 4-hour forecast via Open-Meteo (every 15 minutes and on settings change; if **Weather location** is empty, resolves approximate coordinates via `http://ip-api.com/json/?fields=lat,lon,city` over plain HTTP), adapts day/night glass tint, and animates raindrops, lightning, snow, wind, and stars on the glass. In **Minimal Player Bar** or **Clean Ambient** modes (or when Weather HUD is disabled), zero network or GPU telemetry requests are made.
+- **3D Weather & Live Glass Effects:** when **Full HUD** and **Show HTC Weather & Telemetry HUD** are enabled, auto-downloads 3D HTC Sense weather icons (`raw.githubusercontent.com/iamBiB/lovelace-htc-flipclock-weather`), fetches live weather & 4-hour forecast via Open-Meteo (on startup, on settings change, and every 15 minutes while the lock screen is visible; if **Weather location** is empty, resolves approximate coordinates via `http://ip-api.com/json/?fields=lat,lon,city` over plain HTTP), adapts day/night glass tint, and animates raindrops, lightning, snow, wind, and stars on the glass. In **Minimal Player Bar** or **Clean Ambient** modes (or when Weather HUD is disabled), zero network or GPU telemetry requests are made.
 - **PC Telemetry & Flexible Layout:** live GPU load/temp, RAM usage, battery status, and network pills. Independently toggle Video, Clock, or Weather HUD, swap Left/Right corners, or move widgets to the Top.
 - **Diagnostic Logging:** optional rolling log (disabled by default, max 2 MB) saved inside the mod storage folder (`Logs\lsvp_debug.log`) for easy bug reporting.
 
@@ -1143,7 +1142,7 @@ std::vector<std::wstring> g_hudHourIconNames;
 [[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourTemps;
 [[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourProbs;
 [[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudTelemetryTexts;
-std::vector<wuxc::TextBlock> g_hudLines;
+[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudLines;
 ULONGLONG g_lastHudTick = 0;
 int g_sunriseMin = 6 * 60 + 15;
 int g_sunsetMin = 18 * 60 + 30;
@@ -1166,6 +1165,7 @@ void LoadHtcSettings() {
     auto modeSetting = WindhawkUtils::StringSetting::make(L"hudMode");
     std::wstring modeStr = (*modeSetting.get()) ? modeSetting.get() : L"full";
     if (modeStr != L"full" && modeStr != L"minimal" && modeStr != L"clean") modeStr = L"full";
+    bool clean = (modeStr == L"clean");
 
     {
         std::lock_guard<std::mutex> lock(g_htcSettingsMutex);
@@ -1177,7 +1177,7 @@ void LoadHtcSettings() {
         g_topWidgets = topW;
         g_hudMode = std::move(modeStr);
     }
-    g_cleanNoSound.store(modeStr == L"clean", std::memory_order_relaxed);
+    g_cleanNoSound.store(clean, std::memory_order_relaxed);
     g_lastMinute.store(-1, std::memory_order_relaxed);
     g_htcSettingsDirty.store(true, std::memory_order_release);
 }
@@ -1606,7 +1606,9 @@ std::wstring FormatMediaDuration(int64_t sec) {
     return buf;
 }
 
-void TriggerFlipAnimation(FlipTileParts& parts, const std::wstring& newD) {
+void TriggerFlipAnimation(size_t tileIdx, const std::wstring& newD) {
+    if (tileIdx >= g_clockFlipTiles.size()) return;
+    FlipTileParts& parts = g_clockFlipTiles[tileIdx];
     if (!parts.topTb || !parts.botTb || !parts.flapGrid || !parts.flapProj) return;
     std::wstring oldD = parts.currentText;
     parts.currentText = newD;
@@ -1615,6 +1617,10 @@ void TriggerFlipAnimation(FlipTileParts& parts, const std::wstring& newD) {
         parts.botTb.Text(newD);
         parts.flapGrid.Visibility(wux::Visibility::Collapsed);
         return;
+    }
+    if (parts.flipSb) {
+        try { parts.flipSb.Stop(); } catch (...) {}
+        parts.flipSb = nullptr;
     }
     try {
         parts.topTb.Text(newD);
@@ -1646,7 +1652,7 @@ void TriggerFlipAnimation(FlipTileParts& parts, const std::wstring& newD) {
         sb1.Children().Append(a1);
         sb1.Children().Append(s1);
 
-        sb1.Completed([parts, newD](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&) {
+        sb1.Completed([parts, tileIdx, newD](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&) {
             try {
                 parts.flapTb.Text(newD);
                 wuxm::RectangleGeometry botClip;
@@ -1674,13 +1680,16 @@ void TriggerFlipAnimation(FlipTileParts& parts, const std::wstring& newD) {
                 wuxma::Storyboard::SetTargetProperty(s2, L"Opacity");
                 sb2.Children().Append(a2);
                 sb2.Children().Append(s2);
-                sb2.Completed([parts, newD](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&) {
+                sb2.Completed([parts, tileIdx, newD](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&) {
                     parts.botTb.Text(newD);
                     parts.flapGrid.Visibility(wux::Visibility::Collapsed);
+                    if (tileIdx < g_clockFlipTiles.size()) g_clockFlipTiles[tileIdx].flipSb = nullptr;
                 });
+                if (tileIdx < g_clockFlipTiles.size()) g_clockFlipTiles[tileIdx].flipSb = sb2;
                 sb2.Begin();
             } catch (...) {}
         });
+        if (tileIdx < g_clockFlipTiles.size()) g_clockFlipTiles[tileIdx].flipSb = sb1;
         sb1.Begin();
     } catch (...) {
         parts.topTb.Text(newD);
@@ -2551,7 +2560,7 @@ void UpdateClockValues(const std::wstring& dateLang, const std::wstring& footerT
             for (int i = 0; i < 4; i++) {
                 wchar_t d[2]{vals[i], 0};
                 if (g_clockFlipTiles[i].currentText != d) {
-                    TriggerFlipAnimation(g_clockFlipTiles[i], d);
+                    TriggerFlipAnimation(i, d);
                 }
             }
         }
@@ -3317,6 +3326,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0x2E, 0xE5, 0x9D), // Network: #2EE59D
         };
         g_hudTelemetryTexts.clear();
+        g_hudLines.clear();
         for (int i = 0; i < 4; i++) {
             wuxc::Border pill;
             pill.CornerRadius(wux::CornerRadius{10, 10, 10, 10});
@@ -3339,9 +3349,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             wuxc::TextBlock ttb;
             ttb.FontFamily(wuxm::FontFamily(L"Bahnschrift"));
             ttb.FontSize(11.5);
-            ttb.LineHeight(12.0);
-            ttb.LineStackingStrategy(wux::LineStackingStrategy::BlockLineHeight);
-            ttb.Margin(wux::Thickness{0, 1, 0, 0});
+            ttb.Margin(wux::Thickness{0, 2, 0, 0});
             ttb.Foreground(wuxm::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(0xE8, 0xFF, 0xFF, 0xFF)));
             ttb.VerticalAlignment(wux::VerticalAlignment::Center);
 
@@ -4361,6 +4369,7 @@ static void WINAPI TeardownOnUiThread(PVOID) {
         g_hudHourTemps.clear();
         g_hudHourProbs.clear();
         g_hudTelemetryTexts.clear();
+        g_hudLines.clear();
     } catch (...) {}
 }
 
@@ -4440,7 +4449,13 @@ DWORD WINAPI LockAppWorkerThreadProc(LPVOID) {
     return 0;
 }
 
-std::atomic<bool> g_isExplorerProcess{false};
+bool g_isToolModProcessLauncher = false;
+HANDLE g_toolModProcessMutex = nullptr;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
 
 BOOL WhTool_ModInit() {
     ExplorerHudDaemon::g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -4490,16 +4505,93 @@ BOOL Wh_ModInit() {
         return TRUE;
     }
 
-    // LockApp.exe runs in a restricted AppContainer (cannot spawn nvidia-smi or share desktop proxy),
-    // and windhawk.exe is excluded from mod injection by default. explorer.exe hosts only a hook-free
-    // background daemon with 5s timeouts that idles at 0% CPU/GPU when LockApp is not visible.
-    if (_wcsicmp(base, L"explorer.exe") == 0) {
-        g_isExplorerProcess.store(true, std::memory_order_relaxed);
-        AppLog(L"DAEMON", L"Explorer HUD daemon starting (PID=%lu)", GetCurrentProcessId());
-        return WhTool_ModInit();
+    DWORD sessionId = 0;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
+        return FALSE;
     }
 
-    return FALSE;
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return FALSE;
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+    LocalFree(argv);
+
+    if (isExcluded) return FALSE;
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            ExitProcess(1);
+        }
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            DWORD waitRes = WaitForSingleObject(g_toolModProcessMutex, 10000);
+            if (waitRes != WAIT_OBJECT_0 && waitRes != WAIT_ABANDONED) {
+                CloseHandle(g_toolModProcessMutex);
+                g_toolModProcessMutex = nullptr;
+                ExitProcess(1);
+            }
+        }
+        AppLog(L"DAEMON", L"Tool mod process starting (PID=%lu)", GetCurrentProcessId());
+        if (!WhTool_ModInit()) ExitProcess(1);
+
+        IMAGE_DOS_HEADER* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
+        IMAGE_NT_HEADERS* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
+        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) + ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook), nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) return FALSE;
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) return;
+    WCHAR currentProcessPath[MAX_PATH]{};
+    DWORD len = GetModuleFileNameW(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
+    if (len == 0 || len >= ARRAYSIZE(currentProcessPath)) return;
+
+    WCHAR commandLine[MAX_PATH + 64]{};
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
+    if (!kernelModule) kernelModule = GetModuleHandleW(L"kernel32.dll");
+    if (!kernelModule) return;
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
+        WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
+    auto pCreateProcessInternalW = reinterpret_cast<CreateProcessInternalW_t>(GetProcAddress(kernelModule, "CreateProcessInternalW"));
+    if (!pCreateProcessInternalW) return;
+
+    STARTUPINFOW si{.cb = sizeof(STARTUPINFOW), .dwFlags = STARTF_FORCEOFFFEEDBACK};
+    PROCESS_INFORMATION pi{};
+    if (pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE,
+                                NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+    }
 }
 
 void Wh_ModSettingsChanged() {
@@ -4513,9 +4605,8 @@ void Wh_ModSettingsChanged() {
         }
         return;
     }
-    if (g_isExplorerProcess.load(std::memory_order_relaxed)) {
-        WhTool_ModSettingsChanged();
-    }
+    if (g_isToolModProcessLauncher) return;
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
@@ -4540,7 +4631,11 @@ void Wh_ModUninit() {
         }
         return;
     }
-    if (g_isExplorerProcess.load(std::memory_order_relaxed)) {
-        WhTool_ModUninit();
+    if (g_isToolModProcessLauncher) return;
+    WhTool_ModUninit();
+    if (g_toolModProcessMutex) {
+        CloseHandle(g_toolModProcessMutex);
+        g_toolModProcessMutex = nullptr;
     }
+    ExitProcess(0);
 }
