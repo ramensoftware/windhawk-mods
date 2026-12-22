@@ -2,22 +2,22 @@
 // @id              smart-per-window-keyboard-layout
 // @name            Smart Per-Window Keyboard Layout
 // @description     Remember keyboard layouts per window and set application defaults
-// @version         2.1.1
+// @version         2.2
 // @author          Igor
 // @github          https://github.com/laneravennoir
-// @include         explorer.exe
-// @compilerOptions -luser32 -ladvapi32
+// @include         windhawk.exe
+// @compilerOptions -luser32 -ladvapi32 -lshell32
 // @license         MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Smart Per-Window Keyboard Layout
-The first time a window is seen, the mod looks up its executable name.
+The mod runs in a dedicated Windhawk process. The first time a window is seen, the mod looks up its executable name.
 After that it remembers changes separately for each window until it closes
 or the mod stops. New defaults apply to newly tracked windows.
 
-For a new Notepad window with a default, the first request waits for
+For a new window with a default, the first request waits for
 350 ms of stable focus. If focus does not settle within two seconds,
 the mod skips the default and learns the current layout.
 
@@ -31,9 +31,11 @@ the mod skips the default and learns the current layout.
   if its layout is unavailable.
 * Disable **Remember other windows** to skip new windows without a usable
   default. Disable shortcuts if they interfere with another app.
-* By default the mod enables the Windows per-thread input setting for
-  your account. This persists after unloading. To undo it, disable automatic
-  configuration and change the option in Advanced keyboard settings.
+* For independent window layouts, enable **Let me use a different input method
+  for each app window** in Windows Advanced keyboard settings. Alternatively,
+  opt in to per-thread input for this session in the mod settings. This affects
+  all apps. The mod restores the previous mode on normal unload if it changed it.
+  Global input mode can cause a switch to affect other windows.
 
 Only loaded layouts are requested. The mod never installs, loads, removes
 or edits keyboard layouts. Custom layout names are best effort. Reassign
@@ -45,14 +47,15 @@ apps that reject language requests may not switch.
 // ==WindhawkModSettings==
 /*
 - rules:
-  - process: blender.exe
-    $name: Executable name
-  - initialLayout: ""
-    $name: Initial layout (loaded layouts only)
-    #! $dynamicSelect: true
+  - - process: blender.exe
+      $name: Executable name
+    - initialLayout: ""
+      $name: Initial layout (loaded layouts only)
+      #! $dynamicSelect: true
   $name: Application defaults
-- configureWindows: true
-  $name: Enable Windows per-thread input mode (persists after unload)
+- sessionInputMode: false
+  $name: Enable per-thread input for this session
+  $description: Affects all apps. Restored on normal unload if changed by this mod.
 - rememberOtherWindows: true
   $name: Remember other windows
 - enableHotkeys: true
@@ -68,6 +71,7 @@ apps that reject language requests may not switch.
 #include <unordered_map>
 #include <vector>
 #include <windows.h>
+#include <shellapi.h>
 
 struct Layout
 {
@@ -78,10 +82,10 @@ struct State
 {
     DWORD pid, tid;
     HKL h;
-    bool startingNotepad = false;
+    bool starting = false;
 };
 static HANDLE stopEvent, worker;
-static volatile LONG changed;
+static HANDLE changed;
 static std::vector<Layout> layouts;
 static std::unordered_map<HWND, State> states;
 
@@ -213,10 +217,11 @@ static void RefreshLayouts()
     const std::wstring prefix = L"::wh_select_option::rules.initialLayout::";
     while (pos < s.size())
     {
-        size_t end = s.find(L'\n', pos);
+        size_t end = s.find_first_of(L"; \r\n", pos);
         if (end == std::wstring::npos)
             end = s.size();
-        Wh_DeleteValue((prefix + s.substr(pos, end - pos)).c_str());
+        if (end != pos)
+            Wh_DeleteValue((prefix + s.substr(pos, end - pos)).c_str());
         pos = end + 1;
     }
     auto next = Describe(v);
@@ -237,7 +242,7 @@ static void RefreshLayouts()
         {
             Wh_Log(L"Could not publish layout option");
         }
-        s += l.key + L"\n";
+        s += l.key + L";";
     }
     Wh_SetStringValue(L"publishedLayoutKeys", s.c_str());
 }
@@ -269,7 +274,17 @@ static std::wstring Exe(DWORD pid)
 }
 static std::wstring Binding(const std::wstring &exe)
 {
-    return L"assignment_" + exe;
+    // Preserve ordinary legacy keys and escape names that break INI storage.
+    if (exe.find(L'=') == std::wstring::npos)
+        return L"assignment_" + exe;
+    std::wstring key = L"escapedAssignment_";
+    for (wchar_t c : exe)
+    {
+        if (c == L'=') key += L"%3D";
+        else if (c == L'%') key += L"%25";
+        else key += c;
+    }
+    return key;
 }
 static std::wstring Setting(PCWSTR format, int index)
 {
@@ -335,7 +350,7 @@ static void Apply(HWND w, const State &state, HWND expectedFocus = nullptr)
     if (active == state.h)
     {
         if (expectedFocus)
-            Wh_Log(L"Notepad startup: layout already active, no request");
+            Wh_Log(L"Window startup: layout already active, no request");
         return;
     }
     if (!PostMessageW(target, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)state.h))
@@ -344,7 +359,7 @@ static void Apply(HWND w, const State &state, HWND expectedFocus = nullptr)
     }
     else if (expectedFocus)
     {
-        Wh_Log(L"Notepad startup: posted layout request");
+        Wh_Log(L"Window startup: posted layout request");
     }
 }
 static bool Ignore(HWND w)
@@ -354,18 +369,48 @@ static bool Ignore(HWND w)
     return !wcscmp(c, L"Shell_TrayWnd") || !wcscmp(c, L"Shell_SecondaryTrayWnd") || !wcscmp(c, L"Progman") ||
            !wcscmp(c, L"WorkerW") || !wcscmp(c, L"MultitaskingViewFrame") || !wcscmp(c, L"ForegroundStaging");
 }
-static void Configure()
+struct SessionMode
 {
-    if (!Wh_GetIntSetting(L"configureWindows"))
-        return;
-    BOOL on = FALSE;
-    if (SystemParametersInfoW(SPI_GETTHREADLOCALINPUTSETTINGS, 0, &on, 0) && !on)
+    bool requested = false;
+    bool restore = false;
+
+    void Set(bool enabled)
     {
-        if (!SystemParametersInfoW(SPI_SETTHREADLOCALINPUTSETTINGS, 0, (PVOID)(ULONG_PTR)TRUE,
-                                   SPIF_UPDATEINIFILE | SPIF_SENDCHANGE))
-            Wh_Log(L"Input mode change failed: %lu", GetLastError());
+        if (enabled == requested)
+            return;
+        requested = enabled;
+        BOOL on = FALSE;
+        if (!SystemParametersInfoW(SPI_GETTHREADLOCALINPUTSETTINGS, 0, &on, 0))
+        {
+            Wh_Log(L"Cannot query input mode: %lu", GetLastError());
+            return;
+        }
+        if (enabled && !on)
+        {
+            restore = SystemParametersInfoW(SPI_SETTHREADLOCALINPUTSETTINGS, 0,
+                                            (PVOID)(ULONG_PTR)TRUE, SPIF_SENDCHANGE) != FALSE;
+            if (!restore)
+                Wh_Log(L"Cannot enable input mode: %lu", GetLastError());
+        }
+        else if (!enabled && restore)
+        {
+            if (on && !SystemParametersInfoW(SPI_SETTHREADLOCALINPUTSETTINGS, 0, nullptr, SPIF_SENDCHANGE))
+                Wh_Log(L"Cannot restore input mode: %lu", GetLastError());
+            else
+                restore = false;
+        }
     }
-}
+
+    ~SessionMode()
+    {
+        if (restore)
+        {
+            requested = true;
+            Set(false);
+        }
+    }
+};
+
 static void Capture(bool clear)
 {
     HWND w = GetForegroundWindow();
@@ -471,6 +516,21 @@ struct DestroyHook
     }
 };
 
+// These callbacks run on the worker thread. Reconcile after pumping messages.
+static bool focusChanged;
+static void CALLBACK OnFocus(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD)
+{
+    focusChanged = true;
+}
+
+struct FocusHook
+{
+    HWINEVENTHOOK handle;
+    explicit FocusHook(DWORD event)
+        : handle(SetWinEventHook(event, event, nullptr, OnFocus, 0, 0, WINEVENT_OUTOFCONTEXT)) {}
+    ~FocusHook() { if (handle) UnhookWinEvent(handle); }
+};
+
 struct Tracker
 {
     HWND last = nullptr;
@@ -496,11 +556,40 @@ struct Tracker
         }
     }
 
+    ULONGLONG Deadline(ULONGLONG next) const
+    {
+        auto i = states.find(last);
+        if (i == states.end())
+            return next;
+        if (i->second.starting)
+        {
+            next = std::min(next, startupDeadline);
+            if (startupFocus)
+                next = std::min(next, focusSince + 350);
+        }
+        else if (settle)
+            next = std::min(next, settle);
+        return next;
+    }
+
+    void LearnOnLeave(ULONGLONG now)
+    {
+        auto i = states.find(last);
+        if (i == states.end() || i->second.starting || now < settle || !SameWindow(last, pid, tid))
+            return;
+        HKL h = Read(last, tid);
+        if (h)
+            i->second.h = h;
+    }
+
     void Poll(ULONGLONG now)
     {
         HWND w = GetForegroundWindow();
         if (!w || Ignore(w))
         {
+            if (last)
+                LearnOnLeave(now);
+            last = nullptr;
             startupFocus = nullptr;
             return;
         }
@@ -516,6 +605,8 @@ struct Tracker
         }
         if (last != w || pid != p || tid != t)
         {
+            if (last && last != w)
+                LearnOnLeave(now);
             last = w;
             pid = p;
             tid = t;
@@ -530,30 +621,30 @@ struct Tracker
                     last = nullptr;
                     return;
                 }
-                i = states.emplace(w, State{p, t, h ? h : Read(w, t), h && exe == L"notepad.exe"}).first;
+                i = states.emplace(w, State{p, t, h ? h : Read(w, t), h != nullptr}).first;
             }
-            if (i->second.startingNotepad)
+            if (i->second.starting)
             {
                 startupFocus = Focused(w, t);
                 focusSince = now;
                 startupDeadline = now + 2000;
-                Wh_Log(L"Notepad startup: waiting for focus");
+                Wh_Log(L"Window startup: waiting for focus");
                 return;
             }
             settle = now + 150;
             Apply(w, i->second);
         }
-        else if (i != states.end() && i->second.startingNotepad)
+        else if (i != states.end() && i->second.starting)
         {
-            // Never post to the top-level fallback while the editor is starting.
+            // Never post to the top-level fallback while the application is starting.
             auto &state = i->second;
             HWND focus = Focused(w, t);
             if (now >= startupDeadline)
             {
-                state.startingNotepad = false;
-                state.h = nullptr;
-                settle = now;
-                Wh_Log(L"Notepad startup: focus timeout, skipped default");
+                state.starting = false;
+                state.h = Read(w, t);
+                settle = 0;
+                Wh_Log(L"Window startup: focus timeout, skipped default");
                 return;
             }
             if (focus != startupFocus)
@@ -563,12 +654,13 @@ struct Tracker
             }
             if (!focus || now - focusSince < 350)
                 return;
-            state.startingNotepad = false;
+            state.starting = false;
             settle = now + 150;
             Apply(w, state, focus);
         }
         else if (i != states.end() && now >= settle)
         {
+            settle = 0;
             HKL h = Read(w, t);
             if (h && GetForegroundWindow() == w && SameWindow(w, p, t))
                 i->second.h = h;
@@ -580,21 +672,11 @@ static void Monitor()
 {
     MSG msg{};
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
-    // Additional Explorer processes must not issue competing requests.
-    while (true)
-    {
-        HWND shell = GetShellWindow();
-        DWORD owner = 0;
-        if (shell && GetWindowThreadProcessId(shell, &owner))
-        {
-            if (owner != GetCurrentProcessId())
-                return;
-            break;
-        }
-        if (WaitForSingleObject(stopEvent, 250) != WAIT_TIMEOUT)
-            return;
-    }
-
+    SessionMode mode;
+    FocusHook foreground(EVENT_SYSTEM_FOREGROUND);
+    FocusHook focus(EVENT_OBJECT_FOCUS);
+    if (!foreground.handle || !focus.handle)
+        Wh_Log(L"Focus events unavailable; using periodic fallback");
     DestroyHook events;
     if (!events.hook)
     {
@@ -603,7 +685,7 @@ static void Monitor()
     Shortcut save{VK_F10, L"Windhawk.smart-per-window-keyboard-layout.save"};
     Shortcut remove{VK_F11, L"Windhawk.smart-per-window-keyboard-layout.remove"};
     auto configure = [&] {
-        Configure();
+        mode.Set(Wh_GetIntSetting(L"sessionInputMode") != 0);
         bool enabled = Wh_GetIntSetting(L"enableHotkeys") != 0;
         save.Enable(enabled);
         remove.Enable(enabled);
@@ -612,9 +694,21 @@ static void Monitor()
     configure();
     Tracker tracker;
     ULONGLONG refresh = GetTickCount64();
-    while (WaitForSingleObject(stopEvent, 25) == WAIT_TIMEOUT)
+    HANDLE signals[] = {stopEvent, changed};
+    tracker.Poll(refresh);
+    while (true)
     {
-        if (InterlockedExchange(&changed, 0))
+        ULONGLONG time = GetTickCount64();
+        ULONGLONG due = tracker.Deadline(refresh + 2000);
+        DWORD timeout = due > time ? (DWORD)(due - time) : 0;
+        if (!foreground.handle || !focus.handle)
+            timeout = std::min(timeout, 250UL);
+        DWORD result = MsgWaitForMultipleObjectsEx(ARRAYSIZE(signals), signals, timeout,
+                                                   QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
+            break;
+        bool update = result == WAIT_OBJECT_0 + 1 || result == WAIT_TIMEOUT;
+        if (result == WAIT_OBJECT_0 + 1)
         {
             configure();
             if (!states.count(tracker.last))
@@ -623,6 +717,7 @@ static void Monitor()
         for (int n = 0; n < 64 && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++n)
         {
             tracker.ForgetClosed();
+            if (msg.message == WM_HOTKEY) update = true;
             if (save.Matches(msg))
                 Capture(false);
             if (remove.Matches(msg))
@@ -646,7 +741,11 @@ static void Monitor()
                     ++i;
             }
         }
-        tracker.Poll(now);
+        if (update || focusChanged || now >= due)
+        {
+            focusChanged = false;
+            tracker.Poll(now);
+        }
     }
 }
 
@@ -664,15 +763,19 @@ static DWORD WINAPI Run(LPVOID)
     return 0;
 }
 
-BOOL Wh_ModInit()
+BOOL WhTool_ModInit()
 {
-    InterlockedExchange(&changed, 0);
+    focusChanged = false;
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!stopEvent)
         return FALSE;
-    worker = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
+    changed = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (changed)
+        worker = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
     if (!worker)
     {
+        if (changed) CloseHandle(changed);
+        changed = nullptr;
         CloseHandle(stopEvent);
         stopEvent = nullptr;
         return FALSE;
@@ -680,7 +783,7 @@ BOOL Wh_ModInit()
     return TRUE;
 }
 
-void Wh_ModUninit()
+void WhTool_ModUninit()
 {
     if (!worker)
         return;
@@ -688,14 +791,194 @@ void Wh_ModUninit()
     WaitForSingleObject(worker, INFINITE);
     CloseHandle(worker);
     CloseHandle(stopEvent);
-    worker = stopEvent = nullptr;
+    CloseHandle(changed);
+    worker = stopEvent = changed = nullptr;
     states.clear();
     layouts.clear();
     pending = 0;
     overflow = false;
 }
 
-void Wh_ModSettingsChanged()
+void WhTool_ModSettingsChanged()
 {
-    InterlockedExchange(&changed, 1);
+    if (changed) SetEvent(changed);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
