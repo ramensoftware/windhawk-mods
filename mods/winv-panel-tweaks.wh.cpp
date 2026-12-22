@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Resize the Win+V panel, scale clipboard items, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
-// @version         1.3.0
+// @description     Resize or center the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
+// @version         1.6.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
 // @license         MIT
@@ -19,21 +19,40 @@
 
 The Win+V clipboard panel and the Win+. emoji panel are the same panel, with
 tabs for Most recently used, Emoji, GIF, Kaomoji, Symbols and Clipboard. This
-mod makes the panel bigger or smaller and hides the tabs you turn off in its
-settings.
+mod makes the panel bigger or smaller, hides the tabs you turn off, scales
+clipboard items, labels pinned previews, and adds keyboard-first clipboard
+filtering, Alt+1-9 quick-paste, and a pinned-only view.
 
-![A taller Win+V panel showing more clipboard entries, with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
+![The Win+V clipboard panel with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
 
 ## Panel size
 
-The panel is normally 360 x 400 (in display-scaled pixels). Width and height
-are scaled separately, e.g. width 150% and height 100% gives 540 x 400.
-The panel never grows past the usable area of the screen it opens on. A new
-size applies the next time the panel opens.
+Panel width is a percentage of the normal 360 display-scaled pixels.
+By default the Clipboard tab keeps the Windows panel height. Set "Maximum
+visible items" above 0 to fit the first visible items after search or Pinned
+filtering instead, and scroll for more. "Minimum visible items" reserves space
+when there are fewer entries; missing items use the minimum text height.
+Equal item limits reserve a fixed count, but taller previews still need more
+space. The usable screen area limits the panel size, and other tabs retain
+their Windows height.
 
-By default the items keep their normal size, so a taller panel shows more
-clipboard entries and a wider one fits more emoji per row. Turn on "Scale
-content with the panel" to have the items grow with the panel instead.
+Text previews use Windows' normal three-line card by default. Change the
+minimum to reserve more space or the maximum to show longer previews. These
+limits do not change pasted text or image card size.
+
+"Scale content with the panel" follows panel width so fitting additional
+rows does not enlarge the content. Panel height (%) is no longer used; set
+"Maximum visible items" to 0 to keep the Windows height.
+
+## Panel position
+
+"Panel position" set to "Center of the screen" asks Windows to open the panel
+in the middle of the screen, like a command palette, instead of next to the
+text cursor. Windows places it and keeps it inside the usable screen area. The
+default keeps the Windows position. Windows usually offers the panel no size
+for the centered position, so the mod gives it the size of the position next to
+the text cursor. If that size is missing too, the panel opens at the Windows
+position, and the mod log says why.
 
 ## Clipboard item size
 
@@ -73,6 +92,11 @@ The Clipboard tab is always kept. Hiding a tab only removes its button: a
 shortcut that opens a view directly still opens it (e.g. Win+. still opens
 Emoji even when the Emoji tab is hidden).
 
+With all five tabs hidden, the tab row is hidden as well while Clipboard is
+shown, and the list moves up into its space. Win+. still opens Emoji; the row
+then shows the Clipboard tab so you can switch back. Turning a tab back on
+restores the row without reopening the panel.
+
 ## Pinned items
 
 A "Pinned" button next to "Clear all" shows only your pinned clipboard items,
@@ -100,8 +124,9 @@ label is kept for that specific Windows history item while it remains pinned.
 Labels are saved as plain text in Windhawk's mod storage, which is shared by
 the whole PC: labels are kept apart per Windows account, but other accounts on
 the PC can usually read them. Up to 256 labels of 160 characters each are kept,
-and they remain while the mod is disabled. Labels work only on the panel page
-the mod knows; if Windows changes that page, the other tweaks keep working.
+and they remain while the mod is disabled. Labels and item fitting work only
+on the panel page the mod knows; if Windows changes that page, the other
+tweaks keep working.
 Unpinning or deleting an item clears its label while the mod runs; if you do
 that while it is disabled, stale labels are cleaned up after it is enabled and
 loads the complete history again. Save and Clear close the editor only after
@@ -110,6 +135,33 @@ The label only masks the row's visual
 preview: selecting or pasting the row still uses the original clipboard item
 and its full content. This is visual masking only, not encryption or protection
 from Windows or other applications that can access clipboard history.
+
+## Clipboard search
+
+Search is off by default so Win+V keeps its usual keyboard navigation.
+Turn on **Clipboard search box** to start typing as soon as the panel opens.
+The box clears and takes focus each time you open the Clipboard view.
+Search ignores case and works in the Pinned view.
+
+- Press **Enter** to paste the first matching item.
+- Press **Down** from the search box to focus the first visible item.
+- Press **Esc** to clear the filter (press **Esc** again when empty to close the panel).
+- Press **Ctrl+F** from the list to jump back to search. On US layouts,
+  you can also press `/`. The shortcut key varies by keyboard layout.
+
+Search covers the previews Windows has loaded so far. Text beyond a
+truncated preview isn't searched. For a labeled item, both the visible
+label and the underlying preview can match, even while the label hides
+the original.
+
+## Quick-paste (Alt+1 to Alt+9)
+
+The first nine visible clipboard items show **1–9** badges that update as
+you filter or toggle Pinned. Hold **Alt**, press a single number from **1**
+to **9** on the top row or numeric keypad, then release **Alt** to paste
+the matching item. This keeps Alt out of the Ctrl+V sent to the target app.
+Quick-paste is on by default and works with search turned off. Turn it off
+in the settings to remove the badges and shortcuts.
 
 ## How it works
 
@@ -124,8 +176,9 @@ The tab strip lives in a web page hosted in a WebView inside the panel. The
 same hook finds that WebView each time the panel opens and runs a small script
 in the page, which marks the chosen tabs as hidden in the page's own view
 model, re-applying it whenever the page resets them. The same script adds the
-Pinned button and hides the unpinned rows. Tweaks therefore show up the next
-time the panel opens after the mod is enabled.
+Pinned button, custom preview labels, the clipboard search box, and Alt+1-9
+quick-paste badges. Tweaks therefore show up the next time the panel opens
+after the mod is enabled.
 
 The pinned view shortcut is registered as a global hotkey from a small
 windhawk.exe process the mod starts for it, because TextInputHost.exe isn't
@@ -149,19 +202,35 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 
 // ==WindhawkModSettings==
 /*
+- panelPosition: default
+  $name: Panel position
+  $description: >-
+    Where Win+V and Win+. open. Windows default places the panel near the text
+    cursor. Center asks Windows to center it on the screen it opens on.
+  $options:
+  - default: Windows default
+  - center: Center of the screen
 - panelWidth: 100
   $name: Panel width (%)
   $description: >-
     Percent of the default width (360). Between 50 and 300.
-- panelHeight: 100
-  $name: Panel height (%)
-  $description: >-
-    Percent of the default height (400). Between 50 and 300.
+- minimumVisibleItems: 1
+  $name: Minimum visible items
+  $description: Reserve space for at least this many clipboard items (1 to 100). Missing items use Minimum text lines. Used when Maximum visible items is above 0.
+- maximumVisibleItems: 0
+  $name: Maximum visible items
+  $description: Fit up to this many items before scrolling (1 to 100), subject to screen space. Values below the minimum use the minimum. 0 keeps the Windows panel height.
+- minimumTextLines: 3
+  $name: Minimum text lines
+  $description: Reserve at least this many lines per text preview (1 to 100). The default 3 matches Windows' normal card.
+- maximumTextLines: 3
+  $name: Maximum text lines
+  $description: Limit wrapped text to this many lines (1 to 100). Values below the minimum use the minimum.
 - scaleContent: false
   $name: Scale content with the panel
   $description: >-
-    Off: items keep their normal size and a bigger panel shows more of them.
-    On: items grow and shrink with the panel, as Windows does by default.
+    Off: items keep their normal size.
+    On: items grow and shrink with panel width.
 - clipboardItemScale: 100
   $name: Clipboard item size (%)
   $description: >-
@@ -184,6 +253,9 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
   $name: Hide "Kaomoji" tab
 - hideSymbols: false
   $name: Hide "Symbols" tab
+  $description: >-
+    When all five tabs are hidden, the tab row is hidden too while the
+    Clipboard view is shown.
 - pinnedView:
   - button: true
     $name: Pinned button
@@ -198,6 +270,17 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
       or Ctrl+Alt+V, not already used by Windows or another program. Leave
       empty to turn the shortcut off.
   $name: Pinned items
+- clipboardSearch: false
+  $name: Clipboard search box
+  $description: >-
+    Focuses the search box when Win+V opens. Type to filter items, press
+    Enter to paste the first match, Down to focus the first result, or
+    Esc to clear the filter.
+- quickPaste: true
+  $name: Quick-paste with Alt+1 to Alt+9
+  $description: >-
+    Shows 1-9 badges on the first nine visible clipboard items and lets you
+    paste the matching item when you release Alt.
 */
 // ==/WindhawkModSettings==
 
@@ -212,6 +295,7 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 #include <atomic>
 #include <cfloat>
 #include <climits>
+#include <cmath>
 #include <cwctype>
 #include <mutex>
 #include <random>
@@ -261,7 +345,7 @@ constexpr int kMinClipboardItemScalePercent = 50;
 constexpr int kMaxClipboardItemScalePercent = 200;
 
 std::atomic<int> g_panelWidthPercent = 100;
-std::atomic<int> g_panelHeightPercent = 100;
+std::atomic<bool> g_centerPanel;
 std::atomic<bool> g_includePrivateBrowserClipboard;
 
 // Chromium-based browsers use this registered format to say that clipboard
@@ -295,7 +379,8 @@ int GetClipboardItemScaleSetting() {
 // The configuration that undoes everything the script changed.
 constexpr wchar_t kRestorePageConfig[] =
     L"{hidden:[],keepScale:false,contentWidth:0,contentHeight:0,itemScale:100,"
-    L"pinnedView:false,pinnedButton:false}";
+    L"pinnedView:false,pinnedButton:false,clipboardSearch:false,"
+    L"quickPaste:false}";
 
 // The pinned view shortcut, as MOD_* flags and a virtual-key code. A key of 0
 // means the shortcut is off.
@@ -350,15 +435,26 @@ bool ParseHotkey(std::wstring_view text, UINT* modifiers, UINT* vk) {
 
 void LoadSettings() {
     int widthPercent = GetPanelPercentSetting(L"panelWidth");
-    int heightPercent = GetPanelPercentSetting(L"panelHeight");
     int itemScalePercent = GetClipboardItemScaleSetting();
-    bool resized = widthPercent != 100 || heightPercent != 100;
-    bool keepScale = resized && !Wh_GetIntSetting(L"scaleContent");
+    int minItems = std::clamp(Wh_GetIntSetting(L"minimumVisibleItems"), 1, 100);
+    int maxItems = Wh_GetIntSetting(L"maximumVisibleItems");
+    maxItems = maxItems <= 0 ? 0 : std::clamp(maxItems, minItems, 100);
+    int minLines = std::clamp(Wh_GetIntSetting(L"minimumTextLines"), 1, 100);
+    int maxLines = std::clamp(Wh_GetIntSetting(L"maximumTextLines"), minLines, 100);
+    bool keepScale = (widthPercent != 100 || maxItems > 0) &&
+                     !Wh_GetIntSetting(L"scaleContent");
     g_panelWidthPercent = widthPercent;
-    g_panelHeightPercent = heightPercent;
+    {
+        auto position = WindhawkUtils::StringSetting::make(L"panelPosition");
+        g_centerPanel = wcscmp(position.get(), L"center") == 0;
+    }
     std::wstring hidden;
+    // With only Clipboard left, the tab row has nothing to switch to.
+    bool onlyClipboard = true;
     for (auto const& tab : kTabSettings) {
-        if (Wh_GetIntSetting(tab.settingName)) {
+        if (!Wh_GetIntSetting(tab.settingName)) {
+            onlyClipboard = false;
+        } else {
             if (!hidden.empty()) {
                 hidden += L",";
             }
@@ -376,9 +472,18 @@ void LoadSettings() {
     std::wstring config =
         L"{hidden:[" + hidden + L"]," + sizeConfig +
         L",itemScale:" + std::to_wstring(itemScalePercent) +
+        L",minItems:" + std::to_wstring(minItems) +
+        L",maxItems:" + std::to_wstring(maxItems) +
+        L",minLines:" + std::to_wstring(minLines) +
+        L",maxLines:" + std::to_wstring(maxLines) +
+        L",hideTabRow:" + (onlyClipboard ? L"true" : L"false") +
         L",pinnedView:true," +
         L"pinnedButton:" +
-        (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") + L"}";
+        (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") +
+        L",clipboardSearch:" +
+        (Wh_GetIntSetting(L"clipboardSearch") ? L"true" : L"false") +
+        L",quickPaste:" +
+        (Wh_GetIntSetting(L"quickPaste") ? L"true" : L"false") + L"}";
 
     UINT modifiers = 0, vk = 0;
     auto hotkey = WindhawkUtils::StringSetting::make(L"pinnedView.hotkey");
@@ -392,8 +497,8 @@ void LoadSettings() {
 
     std::lock_guard lock(g_settingsMutex);
     g_pageConfig = config;
-    Wh_Log(L"Panel %d%% x %d%%, page config: %s", widthPercent, heightPercent,
-           config.c_str());
+    Wh_Log(L"Panel width %d%%, centered %d, page config: %s", widthPercent,
+           g_centerPanel.load(), config.c_str());
 }
 
 // Installs the page tweaks, or removes them with kRestorePageConfig.
@@ -425,6 +530,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   S.subs = [];
   if (S.timer) { clearInterval(S.timer); S.timer = 0; }
   S.config = config;
+  S.pasteChord = null;
+  if (typeof S.query !== 'string') S.query = '';
   var hidden = config.hidden;
 
   // Keep Windows' panel scale as the baseline, then vary it only for clipboard
@@ -458,30 +565,280 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }
     style.textContent = hidden.map(function (h) {
       return '[id^="navigation-menu-item-container-' + h + '"]{display:none!important}';
-    }).join('\n');
+    }).join('\n') + (config.hideTabRow ? '\n.expanded-view-navigation[data-winv-hidden-row]{display:none!important}' : '');
   } else if (style) {
     style.parentNode.removeChild(style);
   }
 
   function hookSizeInfo(provider) {
     if (!provider || typeof provider.onContainerViewSizeInfoUpdated !== 'function') return;
-    if (!config.keepScale) {
-      if (S.provider) { delete S.provider.onContainerViewSizeInfoUpdated; S.provider = null; }
-      return;
-    }
-    if (S.provider === provider) return;
     var original = Object.getPrototypeOf(provider).onContainerViewSizeInfoUpdated;
     if (typeof original !== 'function') return;
-    provider.onContainerViewSizeInfoUpdated = function (info) {
-      var c = window.__winvPanelTweaks && window.__winvPanelTweaks.config;
-      if (c && c.keepScale && info) {
+    if (S.provider && (S.provider !== provider || (!config.keepScale && !config.maxItems))) {
+      var previous = S.provider;
+      delete previous.onContainerViewSizeInfoUpdated;
+      // Give the page Windows' own scale now, not at the next resize.
+      if (S.sizeInfo) Object.getPrototypeOf(previous).onContainerViewSizeInfoUpdated.call(previous, S.sizeInfo);
+      // Unwrapped, the page gets sizes the mod does not see, so the cached
+      // size would go stale. A new wrapper rebuilds it from the provider.
+      S.provider = null;
+      S.sizeInfo = null;
+    }
+    if (!config.keepScale && !config.maxItems) return;
+    if (S.provider !== provider) {
+      // The page may have received its size before this script ran. Rebuild
+      // that size from Windows' scale so the first open is already correct.
+      S.sizeInfo = nativeSizeInfo(provider);
+      provider.onContainerViewSizeInfoUpdated = wrapSizeInfo(original);
+      S.provider = provider;
+    }
+    if (S.sizeInfo) provider.onContainerViewSizeInfoUpdated(S.sizeInfo);
+  }
+
+  function nativeSizeInfo(provider) {
+    var Provider = Object.getPrototypeOf(provider).constructor;
+    var scaling = typeof provider.scalingInfo === 'function' && provider.scalingInfo();
+    var reference = typeof provider.referenceDimensions === 'function' && provider.referenceDimensions();
+    if (!scaling || !reference || (Provider && scaling === Provider.initialScalingInfo)) return null;
+    var collapsed = (reference.collapsedViewHeight || 0) * (scaling.collapsedViewFactor || 1);
+    return {
+      totalViewWidth: reference.totalViewWidth * scaling.viewWidthFactor,
+      collapsedViewHeight: collapsed,
+      totalViewHeight: collapsed + reference.expandedViewHeight * scaling.expandedViewFactor
+    };
+  }
+
+  function wrapSizeInfo(original) {
+    return function (info) {
+      var s = window.__winvPanelTweaks;
+      if (s && info) s.sizeInfo = info;
+      var c = s && s.config;
+      if (c && (c.keepScale || c.maxItems) && info) {
         info = Object.assign({}, info);
-        if (typeof info.totalViewWidth === 'number') info.totalViewWidth = c.contentWidth;
-        if (typeof info.totalViewHeight === 'number') info.totalViewHeight = (info.collapsedViewHeight || 0) + c.contentHeight;
+        if (c.keepScale && typeof info.totalViewWidth === 'number') info.totalViewWidth = c.contentWidth;
+        if (typeof info.totalViewHeight === 'number') {
+          // Height follows the rows, so it cannot also drive their scale.
+          var ratio = (info.totalViewWidth || c.contentWidth) / c.contentWidth;
+          info.totalViewHeight = (info.collapsedViewHeight || 0) + c.contentHeight * ratio;
+        }
       }
       return original.call(this, info);
     };
-    S.provider = provider;
+  }
+
+  function stopSearchDelegation() {
+    var dm = S.delegationModel;
+    var wasMine = !!(dm && S.delegationTarget && dm.htmlDelegationTarget === S.delegationTarget);
+    if (wasMine && typeof dm.stopDelegationAsync === 'function') {
+      try {
+        var p = dm.stopDelegationAsync(0);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (err) {}
+    }
+    if (S.forcedSearchBoxVisible && dm && typeof dm.isSearchBoxVisible === 'function') {
+      S.forcedSearchBoxVisible = false;
+      if (wasMine) dm.isSearchBoxVisible(false);
+    }
+    if (S.searchInput && S.searchInput.classList) {
+      S.searchInput.classList.remove('winv-search-input-hide-text');
+    }
+    S.delegationTarget = null;
+  }
+
+  function startSearchDelegation(input) {
+    if (S.previewEditor) return;
+    var dm = S.delegationModel;
+    if (!dm || typeof dm.startDelegationAsync !== 'function' || !input) return;
+    if (!S.clipboardHeader || !isElementVisible(S.clipboardHeader)) return;
+    if (!S.queryObs && typeof ko !== 'undefined' && typeof ko.observable === 'function') {
+      S.queryObs = ko.observable(S.query || '');
+      S.queryObsSub = S.queryObs.subscribe(function (val) {
+        var s = window.__winvPanelTweaks;
+        if (!s) return;
+        var next = String(val == null ? '' : val);
+        if (s.query === next) return;
+        s.query = next;
+        s.focusSearch = false;
+        if (s.searchInput && s.searchInput.value !== next) s.searchInput.value = next;
+        if (s.runPassSync) s.runPassSync();
+        else if (s.pinnedPass) s.pinnedPass();
+      });
+    }
+    if (!S.queryObs) return;
+    if (S.queryObs.peek ? S.queryObs.peek() !== S.query : S.queryObs() !== S.query) {
+      S.queryObs(S.query || '');
+    }
+    if (typeof dm.isSearchBoxVisible === 'function' && !dm.isSearchBoxVisible()) {
+      dm.isSearchBoxVisible(true);
+      S.forcedSearchBoxVisible = true;
+    }
+    var alreadyActive = S.delegationTarget &&
+      dm.htmlDelegationTarget === S.delegationTarget &&
+      S.delegationTarget.htmlTextBox === input &&
+      typeof dm.isDelegationStartedExpectedState === 'function' &&
+      dm.isDelegationStartedExpectedState();
+    if (alreadyActive) return;
+    if (input.classList) input.classList.remove('winv-search-input-hide-text');
+    S.delegationTarget = { htmlTextBinding: S.queryObs, htmlTextBox: input };
+    try {
+      var p = dm.startDelegationAsync(S.delegationTarget, 0);
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (err) {}
+  }
+
+  function unhookDelegationModel() {
+    stopSearchDelegation();
+    if (S.hideTextSub) { S.hideTextSub.dispose(); S.hideTextSub = null; }
+    if (S.queryObsSub) { S.queryObsSub.dispose(); S.queryObsSub = null; }
+    S.queryObs = null;
+    if (S.delegationModel) {
+      var listeners = S.delegationModel.keyEventNotificationListeners;
+      if (S.keyListener && listeners && typeof listeners.remove === 'function') {
+        listeners.remove(S.keyListener);
+      } else if (S.keyListener && Array.isArray(listeners)) {
+        var index = listeners.indexOf(S.keyListener);
+        if (index >= 0) listeners.splice(index, 1);
+      }
+      if (S.wrappedStopRequested) {
+        delete S.delegationModel.keyNotificationStopRequested;
+        S.wrappedStopRequested = false;
+      }
+      S.keyListener = null;
+      S.delegationModel = null;
+      S.skipUnhandledStop = false;
+      S.pasteChord = null;
+    }
+  }
+
+  function clipboardAcceptsShortcuts() {
+    var dm = S.delegationModel;
+    return !S.previewEditor && isElementVisible(S.clipboardHeader) &&
+      (!dm || typeof dm.isViewPresentedToUsers !== 'function' || dm.isViewPresentedToUsers());
+  }
+
+  function queueQuickPaste(code, key) {
+    var digit = code >= 48 && code <= 57 ? code - 48 :
+      code >= 96 && code <= 105 ? code - 96 :
+      key && /^[0-9]$/.test(key) ? Number(key) : -1;
+    if (digit < 0) return false;
+    // Both the host and DOM may report the same press. Another digit
+    // during this Alt hold is an Alt code, including a leading zero.
+    if (S.pasteChord) {
+      if (S.pasteChord.held !== digit) S.pasteChord.row = null;
+      return !!S.pasteChord.row;
+    }
+    if (S.runPassSync) S.runPassSync();
+    S.pasteChord = { held: digit, row: digit && S.visibleItems && S.visibleItems[digit - 1] };
+    return !!S.pasteChord.row;
+  }
+
+  function releaseQuickPaste(code) {
+    if (!S.pasteChord) return;
+    if (code !== 18 && code !== 164 && code !== 165) {
+      S.pasteChord.held = null;
+      return;
+    }
+    var li = S.pasteChord.row;
+    S.pasteChord = null;
+    if (!li || !S.config.quickPaste || !clipboardAcceptsShortcuts()) return;
+    if (S.runPassSync) S.runPassSync();
+    if (S.visibleItems.indexOf(li) >= 0 && isElementVisible(li)) triggerPaste(li);
+  }
+
+  function hookDelegationModel(dm) {
+    if (!dm || !dm.keyEventNotificationListeners || typeof dm.keyEventNotificationListeners.push !== 'function') return;
+    if (!config.quickPaste && !config.clipboardSearch) {
+      unhookDelegationModel();
+      return;
+    }
+    if (S.delegationModel === dm) return;
+    unhookDelegationModel();
+
+    // The host can request an UnhandledKeyboardInput stop synchronously after
+    // notifying listeners. A delegated key may produce no stop request at all.
+    function handledShortcut() {
+      S.skipUnhandledStop = true;
+      Promise.resolve().then(function () { S.skipUnhandledStop = false; });
+    }
+
+    // Native text delegation reports shortcuts here even when the page
+    // doesn't receive a DOM keydown. The page handler covers ordinary focus.
+    var listener = {
+      onKeyEventNotified: function (t) {
+        S.skipUnhandledStop = false;
+        var s = window.__winvPanelTweaks;
+        var c = s && s.config;
+        if (!c || !clipboardAcceptsShortcuts()) {
+          S.pasteChord = null;
+          return;
+        }
+        if (!t || typeof t.virtualKey !== 'number') return;
+        var vk = t.virtualKey;
+        var mods = t.modifierFlags || 0;
+        var isAlt = !!(448 & mods) || !!t.isMenuKeyDown;
+        var isCtrl = !!(56 & mods);
+        var isShift = !!(7 & mods);
+
+        // Defer Alt+1..9 paste until Alt is released so Windows's injected
+        // Ctrl+V isn't received as Ctrl+Alt+V by the target application.
+        if (!t.isKeyDown) {
+          releaseQuickPaste(vk);
+          return;
+        }
+
+        if (c.quickPaste && isAlt && !isCtrl && !isShift && queueQuickPaste(vk)) {
+          handledShortcut();
+          return;
+        }
+        if (s.pasteChord) s.pasteChord.row = null;
+
+        if (c.clipboardSearch && s.searchInput) {
+          var isCtrlF = isCtrl && !isAlt && !isShift && vk === 70;
+          var isSlash = !isCtrl && !isAlt && !isShift && vk === 191 && !isEditable(document.activeElement);
+          if (isCtrlF || isSlash) {
+            handledShortcut();
+            if (typeof s.searchInput.focus === 'function') s.searchInput.focus();
+            if (typeof s.searchInput.select === 'function') s.searchInput.select();
+            startSearchDelegation(s.searchInput);
+          }
+        }
+      }
+    };
+
+    dm.keyEventNotificationListeners.push(listener);
+    S.keyListener = listener;
+    S.delegationModel = dm;
+
+    if (typeof dm.shouldHtmlDelegationTargetHideText === 'function' &&
+        typeof dm.shouldHtmlDelegationTargetHideText.subscribe === 'function') {
+      S.hideTextSub = dm.shouldHtmlDelegationTargetHideText.subscribe(function (hide) {
+        var s = window.__winvPanelTweaks;
+        if (!s || !s.searchInput || !s.searchInput.classList) return;
+        var mine = s.delegationTarget && dm.htmlDelegationTarget === s.delegationTarget;
+        if (mine && hide) {
+          s.searchInput.classList.add('winv-search-input-hide-text');
+          if (typeof s.searchInput.setSelectionRange === 'function') {
+            var len = (s.searchInput.value || '').length;
+            try { s.searchInput.setSelectionRange(len, len); } catch (err) {}
+          }
+        } else {
+          s.searchInput.classList.remove('winv-search-input-hide-text');
+        }
+      });
+    }
+
+    var origStop = Object.getPrototypeOf(dm).keyNotificationStopRequested;
+    if (typeof origStop === 'function') {
+      dm.keyNotificationStopRequested = function (reason) {
+        var s = window.__winvPanelTweaks;
+        if (s && s.skipUnhandledStop && reason === 1 /* UnhandledKeyboardInput */) {
+          s.skipUnhandledStop = false;
+          return;
+        }
+        return origStop.call(this, reason);
+      };
+      S.wrappedStopRequested = true;
+    }
   }
 
   var kClipboardHeader = 'clipboard-history-list-header-template';
@@ -489,8 +846,44 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   var pinnedStyle = document.getElementById('winv-panel-tweaks-pinned-style');
   function each(selector, root, f) { Array.prototype.forEach.call((root || document).querySelectorAll(selector), f); }
 
+  function isElementVisible(el) {
+    if (!el) return false;
+    if (typeof el.getClientRects === 'function') {
+      return el.getClientRects().length > 0;
+    }
+    var cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.style && cur.style.display === 'none') return false;
+      cur = cur.parentNode;
+    }
+    return true;
+  }
+
+  function isEditable(el) {
+    if (!el) return false;
+    var tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+    return tag === 'INPUT' || tag === 'TEXTAREA' || !!el.isContentEditable;
+  }
+
+  function getItemText(li) {
+    var preview = li.querySelector('.clipboard-history-items-list-item-text');
+    var label = li.querySelector('.winv-preview-label');
+    return ((preview ? preview.textContent : '') + ' ' + (label ? label.textContent : '')).replace(/\s+/g, ' ').trim();
+  }
+
+  function triggerPaste(li) {
+    if (!li) return;
+    if (document.body && typeof document.body.contains === 'function' && !document.body.contains(li)) return;
+    var s = window.__winvPanelTweaks;
+    if (s) s.focusSearch = false;
+    if (typeof li.focus === 'function') li.focus();
+    if (typeof li.click === 'function') li.click();
+  }
+
   function hideItem(li) {
-    if (!li.hasAttribute('data-winv-unpinned')) li.setAttribute('data-winv-unpinned', '');
+    if (!li.hasAttribute('data-winv-hidden')) li.setAttribute('data-winv-hidden', '');
+    if (li.hasAttribute('data-winv-unpinned')) li.removeAttribute('data-winv-unpinned');
+    if (li.hasAttribute('data-winv-index')) li.removeAttribute('data-winv-index');
     [li].concat(Array.prototype.slice.call(li.querySelectorAll('[tabindex]'))).forEach(function (e) {
       if (!e.hasAttribute('tabindex')) return;
       e.setAttribute('data-winv-tabindex', e.getAttribute('tabindex'));
@@ -498,6 +891,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     });
   }
   function showItem(li) {
+    if (li.hasAttribute('data-winv-hidden')) li.removeAttribute('data-winv-hidden');
     if (li.hasAttribute('data-winv-unpinned')) li.removeAttribute('data-winv-unpinned');
     [li].concat(Array.prototype.slice.call(li.querySelectorAll('[data-winv-tabindex]'))).forEach(function (e) {
       if (!e.hasAttribute('data-winv-tabindex')) return;
@@ -508,14 +902,27 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   function clearPinned() {
     if (S.previewEditor) S.previewEditor.close();
     each(kItemSelector, null, restorePreviewActionCount);
-    each('.winv-pinned-action,.winv-pinned-empty', null, function (e) { e.parentNode.removeChild(e); });
+    each('.winv-pinned-action,.winv-pinned-empty,.winv-search-wrap', null, function (e) {
+      if (e.parentNode) e.parentNode.removeChild(e);
+    });
     each('.winv-pinned-mode', null, function (e) { e.classList.remove('winv-pinned-mode'); });
     each('.winv-has-preview-label', null, function (e) { e.classList.remove('winv-has-preview-label'); });
     each('.winv-preview-label,.winv-preview-editor,.winv-preview-menu-actions', null,
       function (e) { if (e.parentNode) e.parentNode.removeChild(e); });
+    each('.winv-text-card', null, function (e) { e.classList.remove('winv-text-card'); });
     each('.winv-preview-editing', null, function (e) { e.classList.remove('winv-preview-editing'); });
-    each('li[data-winv-unpinned],li [data-winv-tabindex]', null, function (e) { showItem(e.closest(kItemSelector) || e); });
-    if (pinnedStyle) { pinnedStyle.parentNode.removeChild(pinnedStyle); pinnedStyle = null; }
+    each('li[data-winv-hidden],li[data-winv-unpinned],li[data-winv-index],li [data-winv-tabindex]', null, function (e) {
+      var li = (typeof e.closest === 'function' ? e.closest(kItemSelector) : null) || e;
+      showItem(li);
+      if (li.hasAttribute('data-winv-index')) li.removeAttribute('data-winv-index');
+    });
+    if (pinnedStyle && pinnedStyle.parentNode) { pinnedStyle.parentNode.removeChild(pinnedStyle); pinnedStyle = null; }
+    unhookDelegationModel();
+    S.query = '';
+    S.focusSearch = false;
+    S.visibleItems = [];
+    S.clipboardHeader = null;
+    S.searchInput = null;
   }
 
   // Save the inline value as well as the count: Windows may own it through a
@@ -530,14 +937,37 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     delete li.__winvPreviewActionCount;
   }
 
+  var minLines = config.minLines || 3, maxLines = config.maxLines || 3;
+  var customLines = minLines !== 3 || maxLines !== 3;
   function installPinned(expandedView, delegation) {
+    if (config.quickPaste && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
+      S.subs.push(delegation.isViewPresentedToUsers.subscribe(function (visible) {
+        if (!visible) S.pasteChord = null;
+      }));
+    }
+    if (!config.clipboardSearch) {
+      S.query = '';
+      S.focusSearch = false;
+      S.searchInput = null;
+    }
     if (!pinnedStyle) {
       pinnedStyle = document.createElement('style');
       pinnedStyle.id = 'winv-panel-tweaks-pinned-style';
-      pinnedStyle.textContent = [
-        'li[data-winv-unpinned]{display:none!important}',
-        '.winv-pinned-action{margin-left:auto;margin-right:calc(var(--expanded-view-scale-ratio) * 0.25rem)}',
-        'body[dir=rtl] .winv-pinned-action{margin-right:auto;margin-left:calc(var(--expanded-view-scale-ratio) * 0.25rem)}',
+      (document.head || document.documentElement).appendChild(pinnedStyle);
+    }
+    var textCard = '.suggestion-ui-floating .clipboard-history-items-list .clipboard-history-items-list-item.winv-text-card';
+    function lineHeight(lines) {
+      return 'calc(' + (20 * lines) + 'px * var(--expanded-view-scale-ratio) * var(--debug-text-scale-factor))';
+    }
+    pinnedStyle.textContent = [
+        customLines ? textCard + ':not(.winv-preview-editing){height:auto}' +
+          textCard + ' .clipboard-history-items-list-item-text,' + textCard + ' .winv-preview-label{' +
+          'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + maxLines +
+          ';height:auto;min-height:' + lineHeight(minLines) + ';max-height:' + lineHeight(maxLines) +
+          ';overflow:hidden;align-self:flex-start}' : '',
+        'li[data-winv-hidden],li[data-winv-unpinned]{display:none!important}',
+        '.winv-pinned-action{margin-left:auto;margin-right:calc(var(--expanded-view-scale-ratio, 1) * 0.25rem)}',
+        'body[dir=rtl] .winv-pinned-action{margin-right:auto;margin-left:calc(var(--expanded-view-scale-ratio, 1) * 0.25rem)}',
         '.category-header .category-header-action-content.winv-pinned-on{background:var(--system-accent-color)!important;color:var(--text-on-accent-color)!important}',
         '@media (-ms-high-contrast:active){.category-header .category-header-action-content.winv-pinned-on{background:highlight!important;color:highlighttext!important}}',
         '.clipboard-history-items-list .clipboard-history-items-list-item.winv-has-preview-label .clipboard-history-items-list-item-text{display:none!important}',
@@ -602,17 +1032,56 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         'body[dir=rtl] .winv-preview-editor button:first-child{margin-right:0}',
         '@media (prefers-reduced-motion:reduce){.winv-preview-editor button{transition:none}}',
         '.animations-disabled .winv-preview-editor button{transition:none}',
-        '@media (-ms-high-contrast:active){.clipboard-history-items-list .winv-preview-editing .winv-preview-edit-cell{background:Window}.winv-preview-editor .winv-preview-field{background:Window;border-color:WindowText}.clipboard-history-items-list .winv-preview-editor input.winv-preview-menu-input{background:Window;color:WindowText}.winv-preview-editor button{background:ButtonFace;color:ButtonText;border-color:ButtonText}.winv-preview-editor .winv-preview-save{background:Highlight;color:HighlightText}.winv-preview-editor button:focus{outline-color:Highlight}}',
         // "Clear all" keeps pinned items, so in the pinned view it would seem to
         // do nothing while it erases everything else.
         '.winv-pinned-mode > .category-header-action:not(.winv-pinned-action){display:none!important}',
-        '.winv-pinned-empty{flex-basis:100%;opacity:.7;font-size:calc(12px * var(--expanded-view-scale-ratio));padding:calc(var(--expanded-view-scale-ratio) * 0.5rem) 0}'
+        '.winv-pinned-empty{flex-basis:100%;opacity:.7;font-size:calc(12px * var(--expanded-view-scale-ratio, 1));padding:calc(var(--expanded-view-scale-ratio, 1) * 0.5rem) 0}',
+        '.winv-search-wrap{flex-basis:100%;display:flex;align-items:center;position:relative;box-sizing:border-box;height:calc(30px * var(--expanded-view-scale-ratio, 1));margin-top:calc(8px * var(--expanded-view-scale-ratio, 1));margin-bottom:calc(4px * var(--expanded-view-scale-ratio, 1));padding:0 calc(4px * var(--expanded-view-scale-ratio, 1)) 0 calc(10px * var(--expanded-view-scale-ratio, 1));border-radius:calc(4px * var(--expanded-view-scale-ratio, 1));background-color:var(--search-box-background, rgba(128,128,128,0.12));border-style:solid;border-width:calc(1px * var(--expanded-view-scale-ratio, 1));border-color:var(--search-box-border, rgba(128,128,128,0.22)) var(--search-box-border, rgba(128,128,128,0.22)) var(--search-box-border-underline-rest, rgba(128,128,128,0.48)) var(--search-box-border, rgba(128,128,128,0.22))}',
+        'body[dir=rtl] .winv-search-wrap{padding:0 calc(10px * var(--expanded-view-scale-ratio, 1)) 0 calc(4px * var(--expanded-view-scale-ratio, 1))}',
+        '.winv-search-wrap::before{content:"\\e721";font-family:"Segoe Fluent Icons","Segoe MDL2 Assets",sans-serif;font-size:calc(13px * var(--expanded-view-scale-ratio, 1));line-height:1;color:var(--foreground-secondary-rest-color, currentColor);opacity:.8;margin-right:calc(8px * var(--expanded-view-scale-ratio, 1));flex:0 0 auto;pointer-events:none}',
+        'body[dir=rtl] .winv-search-wrap::before{margin-right:0;margin-left:calc(8px * var(--expanded-view-scale-ratio, 1))}',
+        '.winv-search-wrap.winv-search-focused{border-bottom-color:var(--system-accent-color);box-shadow:inset 0 calc(-1px * var(--expanded-view-scale-ratio, 1)) 0 0 var(--system-accent-color)}',
+        '.winv-search-input{box-sizing:border-box;flex:1 1 auto;min-width:0;width:100%;height:auto;max-height:100%;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:var(--foreground-primary-rest-color, inherit);font-family:"Segoe UI Variable","Segoe UI Variable Text","Segoe UI",sans-serif;font-size:calc(14px * var(--expanded-view-scale-ratio, 1));line-height:normal;outline:none;box-shadow:none}',
+        '.winv-search-input.winv-search-input-hide-text{color:transparent;caret-color:transparent}',
+        '.winv-search-input.winv-search-input-hide-text::selection{color:transparent;background:transparent}',
+        '.winv-search-input::-ms-input-placeholder{color:var(--search-box-placeholder, rgba(128,128,128,0.75))}',
+        '.winv-search-input::placeholder{color:var(--search-box-placeholder, rgba(128,128,128,0.75))}',
+        '.winv-search-input::-ms-clear{display:none}',
+        '.winv-search-clear{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:calc(22px * var(--expanded-view-scale-ratio, 1));height:calc(22px * var(--expanded-view-scale-ratio, 1));border:none;border-radius:calc(4px * var(--expanded-view-scale-ratio, 1));background:transparent;color:var(--foreground-secondary-rest-color, inherit);opacity:.75;cursor:pointer;font-size:calc(13px * var(--expanded-view-scale-ratio, 1));line-height:1;padding:0}',
+        '.winv-search-clear:hover{opacity:1;background:var(--transparent-button-hover, rgba(128,128,128,0.18))}',
+        // Note: .clipboard-history-items-list-item:before is already used by
+        // Windows for the card's border overlay (top/right/bottom/left: 0), so
+        // badges must use ::after to avoid colliding with it.
+        'li[data-winv-index]{position:relative}',
+        'li[data-winv-index]:not(.winv-preview-editing) .clipboard-history-items-list-item-content{padding-left:calc(26px * var(--expanded-view-scale-ratio, 1))}',
+        'body[dir=rtl] li[data-winv-index]:not(.winv-preview-editing) .clipboard-history-items-list-item-content{padding-left:0;padding-right:calc(26px * var(--expanded-view-scale-ratio, 1))}',
+        'li[data-winv-index]:not(.winv-preview-editing)::after{content:attr(data-winv-index);position:absolute;top:calc(10px * var(--expanded-view-scale-ratio, 1));left:calc(8px * var(--expanded-view-scale-ratio, 1));box-sizing:border-box;min-width:calc(18px * var(--expanded-view-scale-ratio, 1));height:calc(18px * var(--expanded-view-scale-ratio, 1));line-height:calc(16px * var(--expanded-view-scale-ratio, 1));padding:0 calc(4px * var(--expanded-view-scale-ratio, 1));border-radius:calc(4px * var(--expanded-view-scale-ratio, 1));font-family:"Segoe UI Variable","Segoe UI",sans-serif;font-size:calc(11px * var(--expanded-view-scale-ratio, 1));font-weight:600;text-align:center;background:var(--search-box-background, rgba(128,128,128,0.16));color:var(--foreground-secondary-rest-color, inherit);border:1px solid var(--history-card-item-border-color, rgba(128,128,128,0.28));pointer-events:none;z-index:21}',
+        'body[dir=rtl] li[data-winv-index]:not(.winv-preview-editing)::after{left:auto;right:calc(8px * var(--expanded-view-scale-ratio, 1))}',
+        'li[data-winv-index]:not(.winv-preview-editing):hover::after,li[data-winv-index]:not(.winv-preview-editing):focus::after{background:var(--system-accent-color);color:var(--text-on-accent-color);border-color:transparent}',
+        '@media (-ms-high-contrast:active){.clipboard-history-items-list .winv-preview-editing .winv-preview-edit-cell{background:Window}.winv-preview-editor .winv-preview-field{background:Window;border-color:WindowText}.clipboard-history-items-list .winv-preview-editor input.winv-preview-menu-input{background:Window;color:WindowText}.winv-preview-editor button{background:ButtonFace;color:ButtonText;border-color:ButtonText}.winv-preview-editor .winv-preview-save{background:Highlight;color:HighlightText}.winv-preview-editor button:focus{outline-color:Highlight}li[data-winv-index]:not(.winv-preview-editing)::after{background:highlight!important;color:highlighttext!important;border-color:highlighttext!important}.winv-search-wrap{border:1px solid windowtext!important;background:window!important;color:windowtext!important}}'
       ].join('\n');
-      (document.head || document.documentElement).appendChild(pinnedStyle);
-    }
 
-    var list = null, pinWatch = null, itemWatch = null, timer = 0;
+    var list = null, pinWatch = null, itemWatch = null, timer = 0, focusTimer = 0;
     function schedule() { if (!timer) timer = setTimeout(function () { timer = 0; pass(); }, 0); }
+    function armFocusRetry() {
+      if (focusTimer) return;
+      focusTimer = setTimeout(function () {
+        focusTimer = 0;
+        var s = window.__winvPanelTweaks;
+        if (!s || !s.focusSearch || s.previewEditor) return;
+        if (s.searchInput && isElementVisible(s.clipboardHeader)) {
+          if (document.activeElement !== s.searchInput && typeof s.searchInput.focus === 'function') {
+            s.searchInput.focus();
+          }
+          startSearchDelegation(s.searchInput);
+        }
+        if (Date.now() < (s.focusSearchUntil || 0)) {
+          armFocusRetry();
+        } else {
+          s.focusSearch = false;
+        }
+      }, 60);
+    }
     function watch(newList) {
       if (newList === list) return;
       if (pinWatch) pinWatch.dispose();
@@ -691,7 +1160,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   var storeEdits = Object.create(null), clearRequested = false;
   var acknowledgedLabels = Object.assign(Object.create(null), S.previewLabels);
   var pendingMutations = Object.create(null);
-  function notifyPreviewStore(op, id, label) {
+  function notifyPreviewStore(op, id, label, height) {
     var operation = storeQueue.then(function () { return new Promise(function (resolve) {
       if (storeDisposed || !labelsEnabled) { resolve({ ok: false }); return; }
       var serial = ++storeSerial;
@@ -702,7 +1171,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         // starts a navigation. The tracked WebView cancels the frame navigation;
         // the fragment carries the payload, and nothing goes over the network.
         storeFrame().src = 'about:blank#winv-panel-tweaks.preview:' + encodeURIComponent(JSON.stringify({
-          token: config.labelToken, session: storeSession, request: serial, op: op, id: id || '', label: label || ''
+          token: config.labelToken, session: storeSession, request: serial, op: op, id: id || '', label: label || '', height: height
         }));
       } catch (e) {
         clearTimeout(timer); delete storeRequests[serial]; resolve({ ok: false });
@@ -1091,7 +1560,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     return release;
   }
 
-  function consumePreviewKeyRelease(key) {
+  function consumeKeyRelease(key) {
     // The host synthesizes keyup on the *new* active element after save/cancel.
     // In particular native Escape keyup would otherwise collapse the panel.
     var timer = setTimeout(remove, 1500);
@@ -1114,6 +1583,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   function openPreviewEditor(li, id, currentLabel, group) {
     if (S.previewEditor && S.previewEditor.row === li) return;
     if (S.previewEditor) S.previewEditor.close();
+    S.pasteChord = null;
+    stopSearchDelegation();
+    S.focusSearch = false;
     var editor = document.createElement('div');
     editor.className = 'winv-preview-editor';
     editor.setAttribute('role', 'group');
@@ -1212,15 +1684,15 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       if (e.isComposing || e.keyCode === 229 ||
           delegation && ko.unwrap(delegation.isCompositionStartedOnDelegationTextBox)) return;
       if (e.key === 'Tab' && !e.altKey && !e.ctrlKey) {
-        e.preventDefault(); consumePreviewKeyRelease(e.key);
+        e.preventDefault(); consumeKeyRelease(e.key);
         var controls = Array.prototype.slice.call(editor.querySelectorAll('input,button:not(:disabled)'));
         var next = (controls.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1) + controls.length) % controls.length;
         controls[next].focus();
       } else if (e.key === 'Enter' && (e.target === input || e.target.tagName === 'BUTTON')) {
-        e.preventDefault(); consumePreviewKeyRelease(e.key);
+        e.preventDefault(); consumeKeyRelease(e.key);
         (e.target === input ? save : e.target).click();
       } else if (e.key === 'Escape') {
-        e.preventDefault(); consumePreviewKeyRelease(e.key); closePreviewEditor(li);
+        e.preventDefault(); consumeKeyRelease(e.key); closePreviewEditor(li);
       }
     });
     editor.addEventListener('keyup', stopPreviewEvent);
@@ -1296,7 +1768,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       c.addEventListener('keydown', function (event) {
         if (S.previewEditor && S.previewEditor.group === c) return;
         if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-          event.preventDefault(); stopPreviewEvent(event); consumePreviewKeyRelease(event.key); c.click();
+          event.preventDefault(); stopPreviewEvent(event); consumeKeyRelease(event.key); c.click();
         }
       });
       return c;
@@ -1364,6 +1836,116 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     });
   }
 
+    function clearSearch(input) {
+      S.query = '';
+      S.focusSearch = false;
+      input.value = '';
+      if (S.queryObs) S.queryObs('');
+      stopSearchDelegation();
+      if (typeof input.focus === 'function') input.focus();
+      startSearchDelegation(input);
+      if (S.runPassSync) S.runPassSync();
+      else if (S.pinnedPass) S.pinnedPass();
+    }
+
+    function ensureSearchBox(header) {
+      var wrap = header.querySelector('.winv-search-wrap');
+      if (!config.clipboardSearch) {
+        if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        stopSearchDelegation();
+        S.query = '';
+        S.focusSearch = false;
+        S.searchInput = null;
+        return null;
+      }
+      var input, clearBtn;
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.className = 'winv-search-wrap';
+        input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'winv-search-input js-exclude-default-focus js-exclude-up-down-focus';
+        input.setAttribute('placeholder', 'Search clipboard...');
+        input.setAttribute('aria-label', 'Search clipboard');
+        input.setAttribute('autocomplete', 'off');
+        input.setAttribute('spellcheck', 'false');
+        input.addEventListener('focus', function () {
+          wrap.classList.add('winv-search-focused');
+          startSearchDelegation(input);
+        });
+        input.addEventListener('mousedown', function () {
+          startSearchDelegation(input);
+        });
+        input.addEventListener('blur', function () {
+          wrap.classList.remove('winv-search-focused');
+        });
+        input.addEventListener('input', function () {
+          var s = window.__winvPanelTweaks;
+          if (!s) return;
+          s.query = input.value;
+          s.focusSearch = false;
+          if (s.runPassSync) s.runPassSync();
+          else if (s.pinnedPass) s.pinnedPass();
+        });
+        input.addEventListener('keydown', function (e) {
+          var s = window.__winvPanelTweaks;
+          if (!s) return;
+          // Let Alt+1..9 bubble/capture to the quick-paste handler.
+          if (e.altKey) return;
+          var kc = e.keyCode || 0;
+          if (kc === 13 || e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (s.runPassSync) s.runPassSync();
+            if (s.visibleItems && s.visibleItems.length > 0) {
+              triggerPaste(s.visibleItems[0]);
+            }
+            return;
+          }
+          if (kc === 40 || e.key === 'ArrowDown' || e.key === 'Down') {
+            e.preventDefault();
+            e.stopPropagation();
+            s.focusSearch = false;
+            if (s.runPassSync) s.runPassSync();
+            if (s.visibleItems && s.visibleItems.length > 0 && typeof s.visibleItems[0].focus === 'function') {
+              s.visibleItems[0].focus();
+            }
+            return;
+          }
+          if (kc === 27 || e.key === 'Escape' || e.key === 'Esc') return;
+          // Keep typing keys inside the input so the page doesn't intercept Space, letters, etc.
+          if (!e.ctrlKey && !e.metaKey) {
+            e.stopPropagation();
+          }
+        });
+        clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'winv-search-clear js-exclude-default-focus js-exclude-up-down-focus';
+        clearBtn.setAttribute('aria-label', 'Clear filter');
+        clearBtn.setAttribute('tabindex', '-1');
+        clearBtn.textContent = '\u00D7';
+        clearBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          clearSearch(input);
+        });
+        wrap.appendChild(input);
+        wrap.appendChild(clearBtn);
+        var empty = header.querySelector('.winv-pinned-empty');
+        header.insertBefore(wrap, empty || null);
+      } else {
+        input = wrap.querySelector('.winv-search-input');
+        clearBtn = wrap.querySelector('.winv-search-clear');
+      }
+      if (input && input.value !== S.query) {
+        input.value = S.query;
+      }
+      if (clearBtn) {
+        clearBtn.style.display = S.query ? '' : 'none';
+      }
+      S.searchInput = input;
+      return input;
+    }
+
     function updateHeader(header, evl) {
       if (header.classList.contains('winv-pinned-mode') !== !!S.pinnedOnly) header.classList.toggle('winv-pinned-mode');
 
@@ -1385,7 +1967,12 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         button.addEventListener('click', function (e) {
           e.stopPropagation();
           var s = window.__winvPanelTweaks;
-          if (s && s.pinnedPass) { s.pinnedOnly = !s.pinnedOnly; s.pinnedPass(); }
+          if (s) {
+            s.focusSearch = false;
+            s.pinnedOnly = !s.pinnedOnly;
+            if (s.runPassSync) s.runPassSync();
+            else if (s.pinnedPass) s.pinnedPass();
+          }
         });
         action.appendChild(button);
         // Right after the header text, outside the page's Knockout blocks.
@@ -1398,65 +1985,230 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         if (b.getAttribute('aria-pressed') !== String(!!S.pinnedOnly)) b.setAttribute('aria-pressed', String(!!S.pinnedOnly));
       }
 
+      return ensureSearchBox(header);
+    }
+
+    function updateEmptyState(header, evl, visibleCount) {
       var empty = header.querySelector('.winv-pinned-empty');
-      var showEmpty = S.pinnedOnly && !(ko.unwrap(evl.items) || []).some(isPinned);
-      if (showEmpty && !empty) {
-        empty = document.createElement('div');
-        empty.className = 'winv-pinned-empty';
-        empty.textContent = 'No pinned items';
-        header.appendChild(empty);
-      } else if (!showEmpty && empty) {
+      var hasAnyPinned = (ko.unwrap(evl.items) || []).some(isPinned);
+      var msg = '';
+      if (S.pinnedOnly && !hasAnyPinned) {
+        msg = 'No pinned items';
+      } else if (config.clipboardSearch && S.query && visibleCount === 0) {
+        msg = 'No matching items';
+      }
+      if (msg) {
+        if (!empty) {
+          empty = document.createElement('div');
+          empty.className = 'winv-pinned-empty';
+          header.appendChild(empty);
+        }
+        if (empty.textContent !== msg) empty.textContent = msg;
+      } else if (empty && empty.parentNode) {
         empty.parentNode.removeChild(empty);
       }
     }
 
+    var lastHeight = -1, ruler;
+    function missingHeight(count, hasRows) {
+      // Measure native spacing and scaled minimum text height outside the bound list.
+      if (!ruler) {
+        ruler = document.createElement('div');
+        ruler.className = 'suggestion-ui-floating';
+        ruler.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:1px;height:0;overflow:hidden';
+        ruler.setAttribute('aria-hidden', 'true');
+        var card = '<div class="clipboard-history-items-list-item winv-text-card">' +
+          '<div class="clipboard-history-items-list-item-content"><span class="clipboard-history-items-list-item-text"></span></div></div>';
+        ruler.innerHTML = '<div class="clipboard-history-items-list" style="display:flex;flex-direction:column">' + card + card + '</div>';
+        document.body.appendChild(ruler);
+      }
+      var first = ruler.firstChild.firstChild.getBoundingClientRect();
+      var step = ruler.firstChild.lastChild.getBoundingClientRect().top - first.top;
+      return hasRows ? count * step : first.height + (count - 1) * step;
+    }
+    function fitPanel(header, rows) {
+      if (!labelsEnabled) return;
+      var height = 0;
+      if (config.maxItems && isElementVisible(header)) {
+        var count = Math.min(rows.length, config.maxItems);
+        var anchor = count ? rows[count - 1] : header;
+        var bottom = anchor.getBoundingClientRect().bottom;
+        if (count < config.minItems) bottom += missingHeight(config.minItems - count, count > 0);
+        // Account for scrolling, space below the viewport and the title row.
+        var viewport = anchor.parentNode;
+        while (viewport && viewport !== document.body && !viewport.classList.contains('expanded-view-content')) {
+          viewport = viewport.parentNode;
+        }
+        if (viewport && viewport !== document.body) {
+          bottom += viewport.scrollTop + Math.max(0, window.innerHeight - viewport.getBoundingClientRect().bottom);
+        }
+        height = Math.min(2147483647, Math.ceil(32 + bottom));
+      }
+      if (height === lastHeight) return;
+      lastHeight = height;
+      notifyPreviewStore('height', '', '', height);
+    }
+    if (config.maxItems) {
+      window.addEventListener('resize', schedule);
+      S.subs.push({ dispose: function () {
+        window.removeEventListener('resize', schedule);
+        if (ruler && ruler.parentNode) ruler.parentNode.removeChild(ruler);
+      } });
+    }
+
+    function isEmptyHistory(view) {
+      var message = view && ko.unwrap(view.messageViewModel);
+      return view && view.config && ko.unwrap(view.config.datasource) === 7 &&
+        message && ko.unwrap(message.resultStatus) === 2;
+    }
+
     function pass() {
-      var found = null;
+      var emptyHeader = null;
+      var found = null, activeHeader = null, activeEvl = null, searchInput = null;
       each('.category-header-container', null, function (header) {
         // The lists are rendered with foreach ... as: 'expandedViewList', so
         // the list is a context variable (and the data itself).
         var context = ko.contextFor(header);
         var evl = context && (context.expandedViewList || context.$data);
+        if (config.maxItems && isEmptyHistory(evl)) emptyHeader = header;
         var headerConfig = evl && evl.config && evl.config.header;
         if (!headerConfig || ko.unwrap(headerConfig.template) !== kClipboardHeader) return;
         found = evl;
-        updateHeader(header, evl);
+        activeHeader = header;
+        activeEvl = evl;
+        searchInput = updateHeader(header, evl);
       });
       watch(found);
+      S.clipboardHeader = activeHeader;
+      if (!activeHeader) S.searchInput = null;
       if (S.previewEditor && (!document.documentElement.contains(S.previewEditor.row) ||
           !document.documentElement.contains(S.previewEditor.element)) && !S.previewEditor.reattach()) S.previewEditor.close();
 
-      var active = document.activeElement, focusLost = false, firstShown = null;
+      if (found) syncPreviewLabels(ko.unwrap(found.items) || []);
+
+      var queryLower = (config.clipboardSearch && S.query) ? S.query.toLowerCase() : '';
+      var active = document.activeElement, focusLost = false, visibleItems = [];
       each(kItemSelector, null, function (li) {
         var item = ko.dataFor(li);
         if (!item || !ko.isObservable(item.isPinned)) return;
-        if (S.pinnedOnly && !item.isPinned.peek()) {
-          if (active && li.contains(active)) focusLost = true;
+        if (customLines || li.classList.contains('winv-text-card')) {
+          li.classList.toggle('winv-text-card', customLines && !!li.querySelector('.clipboard-history-items-list-item-text'));
+        }
+        var hideByPin = S.pinnedOnly && !item.isPinned.peek();
+        var hideBySearch = queryLower.length > 0 && getItemText(li).toLowerCase().indexOf(queryLower) < 0;
+        if (hideByPin || hideBySearch) {
+          if (active && typeof li.contains === 'function' && li.contains(active)) focusLost = true;
           hideItem(li);
         } else {
           showItem(li);
-          if (!firstShown) firstShown = li;
+          visibleItems.push(li);
+          if (config.quickPaste && visibleItems.length <= 9) {
+            var idxStr = String(visibleItems.length);
+            if (li.getAttribute('data-winv-index') !== idxStr) li.setAttribute('data-winv-index', idxStr);
+          } else if (li.hasAttribute('data-winv-index')) {
+            li.removeAttribute('data-winv-index');
+          }
         }
       });
-      if (found) syncPreviewLabels(ko.unwrap(found.items) || []);
-      // Opened in the pinned view, or the focused row was just hidden: keep the
-      // focus on a row Enter can paste, as the panel does when it opens.
-      if (S.pinnedOnly && firstShown && (focusLost || S.focusPinned)) {
+      S.visibleItems = visibleItems;
+
+      if (activeHeader && activeEvl) {
+        updateEmptyState(activeHeader, activeEvl, visibleItems.length);
+      }
+      fitPanel(activeHeader || emptyHeader, activeHeader ? visibleItems : []);
+
+      if (!activeHeader || !isElementVisible(activeHeader)) {
+        S.pasteChord = null;
+        stopSearchDelegation();
+      }
+      if (!S.previewEditor && config.clipboardSearch && S.focusSearch && searchInput && isElementVisible(activeHeader)) {
+        if (document.activeElement !== searchInput && typeof searchInput.focus === 'function') {
+          searchInput.focus();
+        }
+        startSearchDelegation(searchInput);
+        if (Date.now() < (S.focusSearchUntil || 0)) {
+          armFocusRetry();
+        } else {
+          S.focusSearch = false;
+        }
+      } else if (clipboardAcceptsShortcuts() && (focusLost || (S.pinnedOnly && S.focusPinned && !config.clipboardSearch))) {
+        // A focused row can disappear when unpinned or filtered out.
         S.focusPinned = false;
-        firstShown.focus();
+        var nextFocus = visibleItems[0] || searchInput;
+        if (nextFocus && typeof nextFocus.focus === 'function') nextFocus.focus();
       }
       if (S.previewEditor) S.previewEditor.checkPosition();
     }
 
+    function onMouseDown(e) {
+      var s = window.__winvPanelTweaks;
+      if (s && s.focusSearch && e.target !== s.searchInput) {
+        s.focusSearch = false;
+      }
+    }
+
+    function onKeyDown(e) {
+      var s = window.__winvPanelTweaks;
+      if (!s || !clipboardAcceptsShortcuts()) return;
+      var kc = e.keyCode || 0;
+
+      // Cancel pending auto-focus if the user manually navigates with Tab.
+      if (kc === 9 || e.key === 'Tab') {
+        s.focusSearch = false;
+      }
+
+      // Alt+1 through Alt+9 (top row or Numpad) quick-paste the matching visible item.
+      if (config.quickPaste && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && queueQuickPaste(kc, e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (s.pasteChord) s.pasteChord.row = null;
+
+      // Ctrl+F or '/' jumps focus back to the clipboard search input.
+      if (config.clipboardSearch && s.searchInput) {
+        if (s.query && !e.altKey && (kc === 27 || e.key === 'Escape' || e.key === 'Esc') &&
+            (e.target === s.searchInput || s.visibleItems.indexOf(e.target) >= 0)) {
+          e.preventDefault();
+          e.stopPropagation();
+          consumeKeyRelease(e.key);
+          clearSearch(s.searchInput);
+          return;
+        }
+        var isCtrlF = e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (kc === 70 || e.key === 'f' || e.key === 'F');
+        var isSlash = !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === '/' || (!e.shiftKey && kc === 191)) && !isEditable(e.target);
+        if (isCtrlF || isSlash) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof s.searchInput.focus === 'function') s.searchInput.focus();
+          if (typeof s.searchInput.select === 'function') s.searchInput.select();
+          startSearchDelegation(s.searchInput);
+        }
+      }
+    }
+
+    function onKeyUp(e) {
+      releaseQuickPaste(e.key === 'Alt' ? 18 : e.keyCode);
+    }
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('keyup', onKeyUp, true);
+    document.addEventListener('mousedown', onMouseDown, true);
     var observer = new MutationObserver(schedule);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['tabindex'] });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: !!config.clipboardSearch || customLines,
+      attributes: true, attributeFilter: ['tabindex'] });
     S.pinnedPass = schedule;
+    S.runPassSync = pass;
     S.subs.push({ dispose: function () {
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('keyup', onKeyUp, true);
+      document.removeEventListener('mousedown', onMouseDown, true);
       observer.disconnect();
       if (pinWatch) pinWatch.dispose();
       if (itemWatch) itemWatch.dispose();
       if (timer) clearTimeout(timer);
+      if (focusTimer) clearTimeout(focusTimer);
       S.pinnedPass = null;
+      S.runPassSync = null;
     } });
     // Installed Windows replaces viewLists with a message view for the final
     // deletion, leaving the old list.items intact and resetting its header to
@@ -1466,11 +2218,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     if (labelsEnabled && expandedView && ko.isObservable(expandedView.viewLists)) {
       S.subs.push(ko.computed(function () {
         var views = ko.unwrap(expandedView.viewLists) || [];
-        if (views.some(function (view) {
-          var message = view && ko.unwrap(view.messageViewModel);
-          return view && view.config && ko.unwrap(view.config.datasource) === 7 &&
-            message && ko.unwrap(message.resultStatus) === 2;
-        })) clearAllPreviewLabels();
+        if (views.some(isEmptyHistory)) clearAllPreviewLabels();
         else reconcilePreviewLabels(views);
         schedule();
       }));
@@ -1486,10 +2234,35 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     if (!nav || !nav.navigationMenuItems) return false;
 
     hookSizeInfo(root.viewDimensionsProvider);
-    if (config.pinnedView) {
+    hookDelegationModel(root.delegationModel);
+    if (config.maxItems || config.pinnedView || config.clipboardSearch || config.quickPaste || customLines) {
       installPinned(root.expandedViewModel, root.delegationModel);
     } else {
       clearPinned();
+    }
+
+    // Hide the tab row while Clipboard is the only tab left and it is the
+    // current view. Win+. still selects Emoji, so the row (with Clipboard)
+    // comes back there. The hidden attribute also tells the page's keyboard
+    // handler to skip the row.
+    var row = container.parentNode;
+    while (row && row !== document.body && !(row.classList && row.classList.contains('expanded-view-navigation'))) {
+      row = row.parentNode;
+    }
+    if (row === document.body) row = null;
+    function updateTabRow() {
+      if (!row) return;
+      var hide = !!config.hideTabRow && !(ko.unwrap(nav.navigationMenuItems) || []).some(function (item) {
+        return baseId(ko.unwrap(item.id)) !== 'clipboard' && !!ko.unwrap(item.isSelected);
+      });
+      if (hide === row.hasAttribute('data-winv-hidden-row')) return;
+      if (hide) {
+        row.setAttribute('data-winv-hidden-row', '');
+        row.hidden = true;
+      } else {
+        row.removeAttribute('data-winv-hidden-row');
+        row.hidden = false;
+      }
     }
 
     var itemSubs = [];
@@ -1507,10 +2280,21 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           flag(false);
           delete S.changed[id];
         }
+        if (config.hideTabRow && ko.isObservable(item.isSelected)) {
+          itemSubs.push(item.isSelected.subscribe(updateTabRow));
+        }
       });
+      updateTabRow();
     }
     apply();
-    S.subs.push({ dispose: function () { itemSubs.forEach(function (s) { s.dispose(); }); itemSubs = []; } });
+    S.subs.push({ dispose: function () {
+      itemSubs.forEach(function (s) { s.dispose(); });
+      itemSubs = [];
+      if (row && row.hasAttribute('data-winv-hidden-row')) {
+        row.removeAttribute('data-winv-hidden-row');
+        row.hidden = false;
+      }
+    } });
     if (ko.isObservable(nav.navigationMenuItems)) {
       S.subs.push(nav.navigationMenuItems.subscribe(apply));
     }
@@ -1524,8 +2308,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }, 200);
     return 'waiting';
   }
-  if (!hidden.length && !config.keepScale && !config.pinnedView &&
-      (!config.itemScale || config.itemScale === 100)) {
+  if (!hidden.length && !config.maxItems && !config.keepScale && !config.pinnedView && !config.clipboardSearch && !config.quickPaste &&
+      !customLines && (!config.itemScale || config.itemScale === 100)) {
     // Everything was restored: drop the subscriptions and the state.
     S.subs.forEach(function (s) { s.dispose(); });
     delete window.__winvPanelTweaks;
@@ -1672,7 +2456,7 @@ std::wstring PreviewJson(wj::JsonObject const& object) {
     return result;
 }
 
-std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
+std::wstring HandlePreviewStoreMessage(std::wstring_view message, int* panelHeight = nullptr) {
     if (!message.starts_with(kPreviewNotifyPrefix) || message.size() > 4096) return {};
     try {
         auto request = wj::JsonObject::Parse(message.substr(kPreviewNotifyPrefix.size()));
@@ -1686,7 +2470,13 @@ std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
         auto op = request.GetNamedString(L"op");
         bool ok = false;
         wj::JsonObject reply;
-        if (op == L"hello") {
+        if (op == L"height" && panelHeight) {
+            double height = request.GetNamedNumber(L"height");
+            if (height >= 0 && height <= INT_MAX && height == static_cast<int>(height)) {
+                *panelHeight = static_cast<int>(height);
+                ok = true;
+            }
+        } else if (op == L"hello") {
             ok = !g_previewStoragePrefix.empty();
             reply.Insert(L"labels", PreviewLabelsObject());
         } else if (op == L"set") {
@@ -1727,14 +2517,20 @@ std::wstring CurrentScript(bool panelPage) {
     return BuildScript(config);
 }
 
-// Sets the view the panel opens in: only pinned items after the pinned view
-// shortcut, everything otherwise. Run each time the panel opens, possibly
-// before the main script has installed (it reads the same state).
-std::wstring PinnedViewScript(bool pinnedOnly) {
+// Runs each time the panel opens (TryShow): sets whether only pinned items are
+// shown, clears any previous search query, and asks the search box to take
+// focus when the Clipboard view is open. May run before the main script has
+// installed (both share window.__winvPanelTweaks).
+std::wstring PanelOpenScript(bool pinnedOnly) {
     return std::wstring(LR"JS((function (on) {
   var S = window.__winvPanelTweaks || (window.__winvPanelTweaks = { subs: [], changed: {} });
   S.pinnedOnly = on;
   S.focusPinned = on;
+  S.query = '';
+  if (S.queryObs) S.queryObs('');
+  S.pasteChord = null;
+  S.focusSearch = true;
+  S.focusSearchUntil = Date.now() + 250;
   if (S.pinnedPass) S.pinnedPass();
 })()JS") +
            (pinnedOnly ? L"true" : L"false") + L")";
@@ -1796,6 +2592,14 @@ wuxc::WebView FindWebView(wux::DependencyObject const& element) {
 }
 
 // pageAbi is the ExpressiveSuggestionUIPage the hook was called for.
+// Only the panel UI thread accesses the page and its last native request.
+// Keep the original this pointer for ResetControlSize while the page is alive.
+winrt::weak_ref<wux::DependencyObject> g_panelPage;
+void* g_panelThis = nullptr;
+wf::Size g_nativeSize{};
+int g_fittedHeight = 0;
+void ApplyFittedHeight(int height);
+
 void TrackPanelWebView(void* pageAbi) {
     if (g_unloading || g_webView.get()) {
         return;
@@ -1829,7 +2633,10 @@ void TrackPanelWebView(void* pageAbi) {
             if (g_unloading || !IsPreviewPanelUri(sender.Source()) || uri.size() > 24000) return;
             try {
                 auto payload = wf::Uri::UnescapeComponent(uri.substr(kPreviewMessageUri.size()));
-                auto reply = HandlePreviewStoreMessage(std::wstring(kPreviewNotifyPrefix) + std::wstring(payload));
+                int height = -1;
+                auto reply = HandlePreviewStoreMessage(
+                    std::wstring(kPreviewNotifyPrefix) + std::wstring(payload), &height);
+                if (height >= 0) ApplyFittedHeight(height);
                 if (!reply.empty()) RunScript(sender, reply);
             } catch (...) {
                 Wh_Log(L"Preview message rejected");
@@ -1841,6 +2648,8 @@ void TrackPanelWebView(void* pageAbi) {
         [](wuxc::WebView const& sender, auto const& args) {
             if (!g_unloading) ApplyScript(sender);
         });
+    g_panelPage = winrt::make_weak(pageElement);
+    g_panelThis = pageAbi;
     g_webView = winrt::make_weak(webView);
     g_panelThreadId = GetCurrentThreadId();
     Wh_Log(L"Found the panel's WebView on thread %u", GetCurrentThreadId());
@@ -1949,7 +2758,36 @@ std::atomic<float> g_requestedHeight = 0;
 // such as the touch keyboard, stay as they are.
 constexpr int kUnknownPositionType = -1;
 std::atomic<int> g_panelPositionType = kUnknownPositionType;
+// The position type ResetControlSize sends to the shell. It differs from the
+// one above when the panel is centered.
+std::atomic<int> g_placedPositionType = kUnknownPositionType;
+// What the available sizes ResetControlSize reads say about CenterScreen. When
+// the shell is sent a position type it has no size for, it drops the whole
+// placement and the panel doesn't open, so CenterScreen is requested only when
+// it has a usable size. Windows' own sizes usually have no CenterScreen entry;
+// then FollowingCaret's size is used for it (Borrowed), and the HasKey and
+// Lookup hooks answer for CenterScreen with that entry.
+enum class CenterScreenCheck {
+    NotRun,
+    NoHasKeySymbol,
+    HasKeyFailed,
+    NoKey,
+    LookupFailed,
+    InvalidSize,
+    Usable,
+    Borrowed,
+};
+struct CenterScreenSize {
+    CenterScreenCheck check = CenterScreenCheck::NotRun;
+    HRESULT hr = S_OK;
+    wf::Size sizes[2] = {};
+};
+thread_local CenterScreenSize t_centerScreen;
 thread_local bool t_inResetControlSize = false;
+thread_local bool t_inTrySetPositionAndSize = false;
+// True while the panel is sent CenterScreen with FollowingCaret's size, so the
+// shell's own HasKey and Lookup of CenterScreen get that entry.
+std::atomic<bool> g_centerSizeBorrowed = false;
 
 // The usable area of the monitor the panel opens on, in DIPs.
 wf::Size GetWorkAreaSize() {
@@ -1980,25 +2818,127 @@ wf::Size GetWorkAreaSize() {
 
 using ResetControlSize_t = void(WINAPI*)(void* pThis, wf::Size size);
 ResetControlSize_t ResetControlSize_Original;
-void WINAPI ResetControlSize_Hook(void* pThis, wf::Size size) {
+void ResizePanel(void* pThis, wf::Size size) {
     int widthPercent = g_panelWidthPercent;
-    int heightPercent = g_panelHeightPercent;
-    Wh_Log(L"ResetControlSize %.1f x %.1f, scale %d%% x %d%%", size.Width,
-           size.Height, widthPercent, heightPercent);
-    bool resized = widthPercent != 100 || heightPercent != 100;
+    int fitted = g_fittedHeight;
+    bool resized = widthPercent != 100 || fitted;
     if (resized) {
         if (size.Width < 0) {
             size = {kDefaultPanelWidth, kDefaultPanelHeight};
         }
         size.Width *= widthPercent / 100.0f;
-        size.Height *= heightPercent / 100.0f;
+        if (fitted) size.Height = std::min(static_cast<float>(fitted), GetWorkAreaSize().Height);
     }
 
     g_requestedWidth = resized ? size.Width : 0;
     g_requestedHeight = resized ? size.Height : 0;
+    t_centerScreen = {};
     t_inResetControlSize = true;
     ResetControlSize_Original(pThis, size);
     t_inResetControlSize = false;
+}
+
+// TextInputViewPositionType values, as named by TextInputCommon.dll.
+constexpr int kCenterScreenPositionType = 10;
+constexpr int kFollowingCaretPositionType = 11;
+
+// Logs a placement decision when it differs from the last one, so opening the
+// panel again doesn't repeat it. Windows decides where the panel goes, so the
+// log says what was requested, not where the panel opened.
+void LogPlacement(int requested, int sent, std::wstring const& reason, float width,
+                  float height) {
+    static std::wstring last;
+    WCHAR line[256];
+    _snwprintf_s(line, _TRUNCATE, L"Panel position type %d -> %d (%s), requested size %.0fx%.0f",
+                 requested, sent, reason.c_str(), width, height);
+    if (last == line) return;
+    last = line;
+    Wh_Log(L"%s", line);
+}
+
+// Why CenterScreen is not requested, from the check of the available sizes.
+std::wstring CenterNotRequestedReason(CenterScreenSize const& center) {
+    WCHAR text[192];
+    switch (center.check) {
+        case CenterScreenCheck::NotRun:
+            return L"center not requested: no size lookup ran in ResetControlSize";
+        case CenterScreenCheck::NoHasKeySymbol:
+            return L"center not requested: the HasKey symbol is missing";
+        case CenterScreenCheck::HasKeyFailed:
+            _snwprintf_s(text, _TRUNCATE, L"center not requested: HasKey(CenterScreen) failed with %08X",
+                         static_cast<unsigned>(center.hr));
+            return text;
+        case CenterScreenCheck::NoKey:
+            return L"center not requested: Windows offers neither a CenterScreen nor a "
+                   L"FollowingCaret size";
+        case CenterScreenCheck::LookupFailed:
+            _snwprintf_s(text, _TRUNCATE, L"center not requested: Lookup(CenterScreen) failed with %08X",
+                         static_cast<unsigned>(center.hr));
+            return text;
+        case CenterScreenCheck::InvalidSize:
+            _snwprintf_s(text, _TRUNCATE,
+                         L"center not requested: CenterScreen sizes %gx%g and %gx%g are not usable",
+                         center.sizes[0].Width, center.sizes[0].Height, center.sizes[1].Width,
+                         center.sizes[1].Height);
+            return text;
+        case CenterScreenCheck::Usable:
+        case CenterScreenCheck::Borrowed:
+            break;
+    }
+    return L"";
+}
+
+// ResetControlSize ends by sending a SizePositionInfo (a copy made for this
+// call, starting with the position type, then the requested sizes) to the
+// shell. Windows places the panel; only the requested placement changes, and
+// only when it is the default caret placement, so other requested positions
+// stay as they are. CenterScreen is sent only when it has a usable size, its
+// own or FollowingCaret's; otherwise the caret placement is kept so the panel
+// still opens.
+//
+// The shell keeps the info and caps its size by the available size it looks
+// up for the info's position type, now or when the panel is next shown. The
+// sent type is recorded so that lookup gets the same larger limit.
+using TrySetPositionAndSize_t = void(WINAPI*)(void* pThis, int* info);
+TrySetPositionAndSize_t TrySetPositionAndSize_Original;
+void WINAPI TrySetPositionAndSize_Hook(void* pThis, int* info) {
+    if (t_inResetControlSize && info) {
+        int requested = *info;
+        std::wstring reason;
+        if (!g_centerPanel) {
+            reason = L"Windows default";
+        } else if (requested != kFollowingCaretPositionType) {
+            reason = L"center not requested: Windows asked for another position";
+        } else if (t_centerScreen.check == CenterScreenCheck::Usable) {
+            *info = kCenterScreenPositionType;
+            reason = L"requested center";
+        } else if (t_centerScreen.check == CenterScreenCheck::Borrowed) {
+            *info = kCenterScreenPositionType;
+            reason = L"requested center with the FollowingCaret size";
+        } else {
+            reason = CenterNotRequestedReason(t_centerScreen);
+        }
+        g_centerSizeBorrowed = *info == kCenterScreenPositionType &&
+                               t_centerScreen.check == CenterScreenCheck::Borrowed;
+        g_placedPositionType = *info;
+        auto* sizes = reinterpret_cast<float*>(info + 1);
+        LogPlacement(requested, *info, reason, sizes[0], sizes[1]);
+    }
+    t_inTrySetPositionAndSize = true;
+    TrySetPositionAndSize_Original(pThis, info);
+    t_inTrySetPositionAndSize = false;
+}
+
+void ApplyFittedHeight(int height) {
+    if (height == g_fittedHeight) return;
+    g_fittedHeight = height;
+    if (auto page = g_panelPage.get()) ResizePanel(g_panelThis, g_nativeSize);
+}
+
+void WINAPI ResetControlSize_Hook(void* pThis, wf::Size size) {
+    if (g_fittedHeight && (pThis != g_panelThis || !g_panelPage.get())) g_fittedHeight = 0;
+    g_nativeSize = size;
+    ResizePanel(pThis, size);
 
     try {
         TrackPanelWebView(pThis);
@@ -2017,32 +2957,116 @@ void WINAPI TryShow_Hook(void* pThis) {
 
     try {
         if (auto webView = g_webView.get(); webView && !g_unloading) {
-            RunScript(webView, PinnedViewScript(ConsumePinnedViewRequest()));
+            RunScript(webView, PanelOpenScript(ConsumePinnedViewRequest()));
         }
     } catch (...) {
         Wh_Log(L"TryShow error %08X", winrt::to_hresult());
     }
 }
 
-// TextInputViewAvailableSize starts with two Windows::Foundation::Size, both
-// holding the available size.
+// TextInputViewAvailableSize is 0x40 bytes and starts with two
+// Windows::Foundation::Size, both holding the available size.
 struct AvailableSize {
     wf::Size size[2];
+    BYTE rest[0x30];
 };
+static_assert(sizeof(AvailableSize) == 0x40);
+
+using AvailableSizeHasKey_t = HRESULT(WINAPI*)(void* pThis, int key, bool* found);
+AvailableSizeHasKey_t AvailableSizeHasKey_Original;
 
 using AvailableSizeLookup_t = HRESULT(WINAPI*)(void* pThis,
                                                int key,
                                                AvailableSize* result);
 AvailableSizeLookup_t AvailableSizeLookup_Original;
+
+bool IsUsableSize(wf::Size size) {
+    return std::isfinite(size.Width) && std::isfinite(size.Height) && size.Width > 0 &&
+           size.Height > 0;
+}
+
+// GetPlacement and ResetControlSize cap the panel by the second size. Both
+// sizes must be finite and positive, so neither can make the panel empty.
+// Without a CenterScreen entry, FollowingCaret's entry is checked instead.
+CenterScreenSize CheckCenterScreen(void* sizes) {
+    CenterScreenSize center;
+    if (!AvailableSizeHasKey_Original) {
+        center.check = CenterScreenCheck::NoHasKeySymbol;
+        return center;
+    }
+    bool found = false;
+    center.hr = AvailableSizeHasKey_Original(sizes, kCenterScreenPositionType, &found);
+    if (FAILED(center.hr)) {
+        center.check = CenterScreenCheck::HasKeyFailed;
+        return center;
+    }
+    int key = kCenterScreenPositionType;
+    if (!found) {
+        key = kFollowingCaretPositionType;
+        if (FAILED(AvailableSizeHasKey_Original(sizes, key, &found)) || !found) {
+            center.check = CenterScreenCheck::NoKey;
+            return center;
+        }
+    }
+    AvailableSize available{};
+    center.hr = AvailableSizeLookup_Original(sizes, key, &available);
+    if (FAILED(center.hr)) {
+        center.check = CenterScreenCheck::LookupFailed;
+        return center;
+    }
+    center.sizes[0] = available.size[0];
+    center.sizes[1] = available.size[1];
+    if (!IsUsableSize(available.size[0]) || !IsUsableSize(available.size[1])) {
+        center.check = CenterScreenCheck::InvalidSize;
+    } else {
+        center.check = key == kCenterScreenPositionType ? CenterScreenCheck::Usable
+                                                        : CenterScreenCheck::Borrowed;
+    }
+    return center;
+}
+
+// Logs once that the shell asked for the borrowed CenterScreen entry, so the
+// log shows the shell's placement went through these hooks.
+void LogBorrowedAnswer(PCWSTR call) {
+    static std::atomic<bool> hasKeyLogged, lookupLogged;
+    auto& logged = call[0] == L'H' ? hasKeyLogged : lookupLogged;
+    if (!logged.exchange(true)) {
+        Wh_Log(L"%s(CenterScreen) answered with the FollowingCaret size", call);
+    }
+}
+
+// True when a CenterScreen lookup should get FollowingCaret's entry: the panel
+// was sent CenterScreen with that size, and the map has no entry of its own.
+bool BorrowsCenterSize(int key) {
+    return key == kCenterScreenPositionType && g_centerSizeBorrowed &&
+           g_placedPositionType == kCenterScreenPositionType;
+}
+
+HRESULT WINAPI AvailableSizeHasKey_Hook(void* pThis, int key, bool* found) {
+    HRESULT hr = AvailableSizeHasKey_Original(pThis, key, found);
+    if (SUCCEEDED(hr) && found && !*found && BorrowsCenterSize(key)) {
+        hr = AvailableSizeHasKey_Original(pThis, kFollowingCaretPositionType, found);
+        if (SUCCEEDED(hr) && *found) LogBorrowedAnswer(L"HasKey");
+    }
+    return hr;
+}
+
 HRESULT WINAPI AvailableSizeLookup_Hook(void* pThis,
                                         int key,
                                         AvailableSize* result) {
     HRESULT hr = AvailableSizeLookup_Original(pThis, key, result);
-    if (t_inResetControlSize) {
-        g_panelPositionType = key;
+    if (FAILED(hr) && BorrowsCenterSize(key)) {
+        hr = AvailableSizeLookup_Original(pThis, kFollowingCaretPositionType, result);
+        if (SUCCEEDED(hr)) LogBorrowedAnswer(L"Lookup");
     }
-    if (FAILED(hr) || key != g_panelPositionType || g_requestedWidth <= 0 ||
-        (g_panelWidthPercent == 100 && g_panelHeightPercent == 100)) {
+    if (t_inResetControlSize && !t_inTrySetPositionAndSize) {
+        g_panelPositionType = key;
+        // The same sizes are sent to the shell right after, so check here
+        // whether they offer CenterScreen with a size the panel can open at.
+        t_centerScreen = CheckCenterScreen(pThis);
+    }
+    if (FAILED(hr) || g_requestedWidth <= 0 ||
+        (key != g_panelPositionType && key != g_placedPositionType)) {
         return hr;
     }
     // The layout of the struct comes from reverse engineering. Both sizes hold
@@ -2070,6 +3094,13 @@ bool HookTextInput(HMODULE module) {
             &AvailableSizeLookup_Original,
             AvailableSizeLookup_Hook,
         },
+        {
+            {LR"(?__abi_Windows_Foundation_Collections_?$IMapView@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@VTextInputViewAvailableSize@23456@____abi_HasKey@?Q?$IMapView@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@VTextInputViewAvailableSize@23456@@Collections@Foundation@Windows@@?$MapView@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@VTextInputViewAvailableSize@23456@U?$less@W4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@@std@@$00$00@2Platform@@UE$AAAJW4TextInputViewPositionType@Common@TextInput@Experiences@ComposableShell@WindowsInternal@@PEA_N@Z)"},
+            &AvailableSizeHasKey_Original,
+            AvailableSizeHasKey_Hook,
+            // Optional: without it the panel is never centered.
+            true,
+        },
     };
     // clang-format on
     if (!WindhawkUtils::HookSymbols(module, textInputDllHooks,
@@ -2078,6 +3109,8 @@ bool HookTextInput(HMODULE module) {
                L"default size");
         return false;
     }
+    Wh_Log(L"TextInput.dll hooked, CenterScreen check %s",
+           AvailableSizeHasKey_Original ? L"found" : L"missing");
     return true;
 }
 
@@ -2099,6 +3132,13 @@ bool HookInputApp(HMODULE module) {
             // and resizing keeps working.
             true,
         },
+        {
+            {LR"(public: virtual void __cdecl WindowsInternal::ComposableShell::Experiences::TextInput::Common::IViewPositionAndSizeManager::TrySetPositionAndSize(class WindowsInternal::ComposableShell::Experiences::TextInput::Common::SizePositionInfo))"},
+            &TrySetPositionAndSize_Original,
+            TrySetPositionAndSize_Hook,
+            // Optional: without it the panel keeps the Windows position.
+            true,
+        },
     };
     // clang-format on
     if (!WindhawkUtils::HookSymbols(module, inputAppDllHooks,
@@ -2106,6 +3146,9 @@ bool HookInputApp(HMODULE module) {
         Wh_Log(L"Couldn't hook InputApp.dll, the panel can't be changed");
         return false;
     }
+    Wh_Log(L"InputApp.dll hooked, TryShow %s, TrySetPositionAndSize %s",
+           TryShow_Original ? L"found" : L"missing",
+           TrySetPositionAndSize_Original ? L"found" : L"missing");
     return true;
 }
 

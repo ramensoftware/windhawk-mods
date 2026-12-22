@@ -2,7 +2,7 @@
 // @id              bluetooth-auto-toggle
 // @name            Bluetooth Auto Toggle
 // @description     Automatically cycles Bluetooth off and back on in milliseconds when a connected device is detected at startup
-// @version         1.4.0
+// @version         1.5.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @include         windhawk.exe
@@ -51,8 +51,12 @@ Windows boot.
 (leaving radios in Airplane mode or turned off alone).
 - **Safe Power Restoration & Crash Recovery:** Minimizes the off window, ensures
 radios are commanded back on with retries even if the mod is unloaded mid-cycle,
-and persistently tracks in-progress cycles to restore power upon next launch if
-interrupted.
+and persistently tracks in-progress cycles (`cycleInProgress`) so Bluetooth is
+restored upon next launch if the tool process is forcibly killed mid-cycle.
+(Note: an interrupted cycle can leave Bluetooth off until the mod runs again. Also,
+enabling `startupBluetoothState` changes the global Windows Bluetooth radio
+setting, which Windows persists across reboots and remains in effect even after
+the mod is disabled.)
 - **Session-Safe:** Remembers the current Windows logon session across tool
 process restarts using Windows Terminal Services (WTS) logon timestamps.
 - **Graceful Lifecycle & Live Testing:** Responsive to settings updates, mod
@@ -60,6 +64,11 @@ reload, and instant cancellation on shutdown.
 
 ### Changelog
 
+- **v1.5.0**
+  - Fixed repeated Bluetooth off-on cycles in continuous monitoring when a device
+briefly disconnects and reconnects shortly after a cycle.
+  - Added a README note documenting global Windows Bluetooth state persistence and
+interrupted-cycle recovery behavior.
 - **v1.4.0**
   - Added `applyToAllDevices` setting (enabled by default) and `targetDevices`
 filter list to allow restricting auto-toggle initiation to specific Bluetooth
@@ -118,7 +127,7 @@ restarts.
 
 - toggleOnEveryDeviceConnection: false
   $name: Toggle on Every Device Connection
-  $description: Continuously monitors and cycles Bluetooth whenever any eligible Bluetooth device connects throughout the session (briefly power-cycling the radio and disconnecting active devices). Overrides single-cycle limit for new device connections.
+  $description: Continuously monitors and cycles Bluetooth whenever any eligible Bluetooth device connects throughout the session (with a 60-second post-cycle cooldown per dropped device to prevent reconnection loops; briefly disconnects active devices). Overrides single-cycle limit for new device connections.
 
 - applyToAllDevices: true
   $name: Apply to all devices by default
@@ -236,11 +245,17 @@ static std::atomic<bool> g_isInitialRun{true};
 static std::unordered_set<std::wstring> g_knownConnectedDeviceIds;
 static SRWLOCK g_connectedDevicesLock = SRWLOCK_INIT;
 
-static std::unordered_map<std::wstring, DWORD> g_droppedByCycle;
+struct PendingDeviceEvent {
+  std::wstring id;
+  bool isConnected;
+};
+
+static constexpr ULONGLONG kDroppedCycleSuppressionMs = 60000;
+static std::unordered_map<std::wstring, ULONGLONG> g_droppedByCycle;
+static std::unordered_map<std::wstring, ULONGLONG> g_droppedNamesByCycle;
 static SRWLOCK g_droppedByCycleLock = SRWLOCK_INIT;
 
-static std::vector<std::wstring> g_pendingConnectedDeviceIds;
-static std::vector<std::wstring> g_pendingDisconnectedDeviceIds;
+static std::vector<PendingDeviceEvent> g_pendingDeviceEvents;
 static std::unordered_map<std::wstring, std::wstring> g_deviceNamesById;
 static SRWLOCK g_pendingDevicesLock = SRWLOCK_INIT;
 
@@ -373,6 +388,56 @@ static bool ShouldDeviceInitiateToggle(const std::wstring &deviceName,
   return applyToAll;
 }
 
+static void PruneExpiredDropsLocked(ULONGLONG nowTick) {
+  for (auto it = g_droppedByCycle.begin(); it != g_droppedByCycle.end();) {
+    if (nowTick - it->second > kDroppedCycleSuppressionMs) {
+      it = g_droppedByCycle.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto it = g_droppedNamesByCycle.begin();
+       it != g_droppedNamesByCycle.end();) {
+    if (nowTick - it->second > kDroppedCycleSuppressionMs) {
+      it = g_droppedNamesByCycle.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+static void RecordCycleDroppedDevices(
+    const std::vector<std::pair<std::wstring, std::wstring>> &devices,
+    ULONGLONG cycleEndTick) {
+  AcquireSRWLockExclusive(&g_droppedByCycleLock);
+  PruneExpiredDropsLocked(cycleEndTick);
+  for (const auto &[id, name] : devices) {
+    if (!id.empty()) {
+      g_droppedByCycle[id] = cycleEndTick;
+    }
+    std::wstring nameLower = ToLower(TrimWhitespace(name));
+    if (!nameLower.empty()) {
+      g_droppedNamesByCycle[nameLower] = cycleEndTick;
+    }
+  }
+  ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+}
+
+static bool IsSuppressedByRecentCycle(const std::wstring &id,
+                                      const std::wstring &name,
+                                      ULONGLONG nowTick) {
+  std::wstring nameLower = ToLower(TrimWhitespace(name));
+  AcquireSRWLockExclusive(&g_droppedByCycleLock);
+  PruneExpiredDropsLocked(nowTick);
+  bool suppressed = g_droppedByCycle.find(id) != g_droppedByCycle.end();
+  if (!suppressed && !nameLower.empty()) {
+    suppressed =
+        g_droppedNamesByCycle.find(nameLower) != g_droppedNamesByCycle.end();
+  }
+  ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+  return suppressed;
+}
+
 static DeviceWatcher StartConnectionWatcher(winrt::hstring const &selector) {
   try {
     auto watcher = DeviceInformation::CreateWatcher(
@@ -400,7 +465,7 @@ static DeviceWatcher StartConnectionWatcher(winrt::hstring const &selector) {
             std::wstring id = update.Id().c_str();
             AcquireSRWLockExclusive(&g_pendingDevicesLock);
             g_deviceNamesById.erase(id);
-            g_pendingDisconnectedDeviceIds.push_back(id);
+            g_pendingDeviceEvents.push_back({std::move(id), false});
             ReleaseSRWLockExclusive(&g_pendingDevicesLock);
           } catch (...) {
           }
@@ -414,11 +479,7 @@ static DeviceWatcher StartConnectionWatcher(winrt::hstring const &selector) {
         if (value) {
           bool isConnected = winrt::unbox_value<bool>(value);
           AcquireSRWLockExclusive(&g_pendingDevicesLock);
-          if (isConnected) {
-            g_pendingConnectedDeviceIds.push_back(update.Id().c_str());
-          } else {
-            g_pendingDisconnectedDeviceIds.push_back(update.Id().c_str());
-          }
+          g_pendingDeviceEvents.push_back({update.Id().c_str(), isConnected});
           ReleaseSRWLockExclusive(&g_pendingDevicesLock);
 
           if (isConnected && g_hWakeEvent) {
@@ -682,8 +743,9 @@ static bool GetFirstEligibleConnectedBluetoothDevice(
   return false;
 }
 
-static void PerformBluetoothToggle(bool isManualTest = false,
-                                   bool isConnectionTriggered = false) {
+static void PerformBluetoothToggle(
+    bool isManualTest = false, bool isConnectionTriggered = false,
+    const std::vector<std::wstring> &triggerDeviceIds = {}) {
   Settings cfg;
   AcquireSRWLockShared(&g_settingsLock);
   cfg = g_settings;
@@ -947,15 +1009,37 @@ static void PerformBluetoothToggle(bool isManualTest = false,
   g_isCycling.store(true);
   Wh_SetIntValue(L"cycleInProgress", 1);
 
-  std::vector<std::pair<std::wstring, std::wstring>> connectedNow;
-  if (GetConnectedBluetoothDevices(connectedNow)) {
-    DWORD now = GetTickCount();
-    AcquireSRWLockExclusive(&g_droppedByCycleLock);
-    for (const auto &[id, name] : connectedNow) {
-      g_droppedByCycle[id] = now;
-    }
-    ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+  std::vector<std::pair<std::wstring, std::wstring>> cycleSnapshot;
+  GetConnectedBluetoothDevices(cycleSnapshot);
+  std::unordered_set<std::wstring> snapshotIds;
+  for (const auto &[id, name] : cycleSnapshot) {
+    snapshotIds.insert(id);
   }
+
+  std::vector<std::wstring> extraIds = triggerDeviceIds;
+  AcquireSRWLockShared(&g_connectedDevicesLock);
+  for (const auto &id : g_knownConnectedDeviceIds) {
+    extraIds.push_back(id);
+  }
+  ReleaseSRWLockShared(&g_connectedDevicesLock);
+
+  AcquireSRWLockShared(&g_pendingDevicesLock);
+  for (const auto &ev : g_pendingDeviceEvents) {
+    if (ev.isConnected) {
+      extraIds.push_back(ev.id);
+    }
+  }
+  for (const auto &id : extraIds) {
+    if (snapshotIds.insert(id).second) {
+      std::wstring cachedName;
+      auto itName = g_deviceNamesById.find(id);
+      if (itName != g_deviceNamesById.end()) {
+        cachedName = itName->second;
+      }
+      cycleSnapshot.emplace_back(id, std::move(cachedName));
+    }
+  }
+  ReleaseSRWLockShared(&g_pendingDevicesLock);
 
   std::vector<std::pair<Radio, std::wstring>> cycledRadios;
   for (const auto &radio : targetRadios) {
@@ -1019,6 +1103,7 @@ static void PerformBluetoothToggle(bool isManualTest = false,
   }
 
   Wh_DeleteValue(L"cycleInProgress");
+  RecordCycleDroppedDevices(cycleSnapshot, GetTickCount64());
 
   if (!isManualTest) {
     SetSessionMarker(L"toggledLogon");
@@ -1090,59 +1175,53 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
 
       if (!watchEnabled) {
         AcquireSRWLockExclusive(&g_pendingDevicesLock);
-        g_pendingConnectedDeviceIds.clear();
-        g_pendingDisconnectedDeviceIds.clear();
+        g_pendingDeviceEvents.clear();
         ReleaseSRWLockExclusive(&g_pendingDevicesLock);
         continue;
       }
 
-      std::vector<std::wstring> connectedPending;
-      std::vector<std::wstring> disconnectedPending;
+      std::vector<PendingDeviceEvent> pendingEvents;
+      std::unordered_map<std::wstring, std::wstring> cachedNamesCopy;
       AcquireSRWLockExclusive(&g_pendingDevicesLock);
-      connectedPending.swap(g_pendingConnectedDeviceIds);
-      disconnectedPending.swap(g_pendingDisconnectedDeviceIds);
+      pendingEvents.swap(g_pendingDeviceEvents);
+      cachedNamesCopy = g_deviceNamesById;
       ReleaseSRWLockExclusive(&g_pendingDevicesLock);
 
-      AcquireSRWLockExclusive(&g_connectedDevicesLock);
-      for (const auto &id : disconnectedPending) {
-        g_knownConnectedDeviceIds.erase(id);
-      }
-      ReleaseSRWLockExclusive(&g_connectedDevicesLock);
-
-      if (connectedPending.empty()) {
+      if (pendingEvents.empty()) {
         continue;
       }
 
-      std::vector<std::wstring> newCandidateIds;
+      std::vector<std::wstring> orderedCandidates;
+      std::unordered_set<std::wstring> candidateSet;
 
-      AcquireSRWLockExclusive(&g_droppedByCycleLock);
       AcquireSRWLockExclusive(&g_connectedDevicesLock);
-
-      DWORD now = GetTickCount();
-      for (const auto &id : connectedPending) {
-        // If this device was dropped by our own cycle recently (within 60s), absorb reconnect
-        auto it = g_droppedByCycle.find(id);
-        if (it != g_droppedByCycle.end()) {
-          DWORD elapsed = now - it->second;
-          g_droppedByCycle.erase(it);
-          if (elapsed <= 60000) {
-            g_knownConnectedDeviceIds.insert(id);
-            continue;
-          }
+      for (const auto &ev : pendingEvents) {
+        if (!ev.isConnected) {
+          g_knownConnectedDeviceIds.erase(ev.id);
+          candidateSet.erase(ev.id);
+          continue;
         }
 
-        // If already known as connected, ignore
-        if (g_knownConnectedDeviceIds.find(id) !=
+        // If already known as connected, ignore duplicate event
+        if (g_knownConnectedDeviceIds.find(ev.id) !=
             g_knownConnectedDeviceIds.end()) {
           continue;
         }
 
-        g_knownConnectedDeviceIds.insert(id);
-        newCandidateIds.push_back(id);
+        g_knownConnectedDeviceIds.insert(ev.id);
+        if (candidateSet.insert(ev.id).second) {
+          orderedCandidates.push_back(ev.id);
+        }
       }
-
       ReleaseSRWLockExclusive(&g_connectedDevicesLock);
-      ReleaseSRWLockExclusive(&g_droppedByCycleLock);
+
+      std::vector<std::wstring> newCandidateIds;
+      newCandidateIds.reserve(orderedCandidates.size());
+      for (const auto &id : orderedCandidates) {
+        if (candidateSet.erase(id) > 0) {
+          newCandidateIds.push_back(id);
+        }
+      }
 
       if (newCandidateIds.empty()) {
         continue;
@@ -1164,6 +1243,8 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
 
       bool hasNewEligibleDevice = false;
       std::wstring triggerDeviceName;
+      std::vector<std::wstring> eligibleTriggerIds;
+      ULONGLONG checkTick = GetTickCount64();
 
       for (const auto &id : newCandidateIds) {
         std::wstring devName;
@@ -1171,17 +1252,22 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
         if (itLive != liveNamesById.end()) {
           devName = itLive->second;
         } else {
-          AcquireSRWLockShared(&g_pendingDevicesLock);
-          auto itCached = g_deviceNamesById.find(id);
-          if (itCached != g_deviceNamesById.end()) {
+          auto itCached = cachedNamesCopy.find(id);
+          if (itCached != cachedNamesCopy.end()) {
             devName = itCached->second;
           }
-          ReleaseSRWLockShared(&g_pendingDevicesLock);
+        }
+
+        if (IsSuppressedByRecentCycle(id, devName, checkTick)) {
+          Wh_Log(L"Absorbing post-cycle reconnect for \"%s\".",
+                 devName.empty() ? id.c_str() : devName.c_str());
+          continue;
         }
 
         bool matchedRule = false;
         std::wstring ruleName;
         if (ShouldDeviceInitiateToggle(devName, &matchedRule, &ruleName)) {
+          eligibleTriggerIds.push_back(id);
           if (!hasNewEligibleDevice) {
             hasNewEligibleDevice = true;
             triggerDeviceName = devName;
@@ -1211,7 +1297,7 @@ static DWORD WINAPI BluetoothWorkerThread(LPVOID lpParam) {
                L"watcher (\"%s\"). Triggering cycle...",
                triggerDeviceName.empty() ? L"Unknown"
                                          : triggerDeviceName.c_str());
-        PerformBluetoothToggle(false, true);
+        PerformBluetoothToggle(false, true, eligibleTriggerIds);
       }
     } else {
       break;
@@ -1358,7 +1444,7 @@ BOOL Wh_ModInit() {
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
     int argc;
-    LPWSTR *argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
     if (!argv) {
         Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
@@ -1406,14 +1492,15 @@ BOOL Wh_ModInit() {
             ExitProcess(1);
         }
 
-        IMAGE_DOS_HEADER *dosHeader = (IMAGE_DOS_HEADER *)GetModuleHandle(nullptr);
-        IMAGE_NT_HEADERS *ntHeaders =
-            (IMAGE_NT_HEADERS *)((BYTE *)dosHeader + dosHeader->e_lfanew);
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
 
         DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        void *entryPoint = (BYTE *)dosHeader + entryPointRVA;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
 
-        Wh_SetFunctionHook(entryPoint, (void *)EntryPoint_Hook, nullptr);
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
@@ -1433,15 +1520,15 @@ void Wh_ModAfterInit() {
     WCHAR currentProcessPath[MAX_PATH];
     switch (GetModuleFileName(nullptr, currentProcessPath,
                               ARRAYSIZE(currentProcessPath))) {
-    case 0:
-    case ARRAYSIZE(currentProcessPath):
-        Wh_Log(L"GetModuleFileName failed");
-        return;
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
     }
 
-    WCHAR commandLine[MAX_PATH + 2 +
-                      (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) -
-                      1];
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
     swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
                WH_MOD_ID);
 
@@ -1454,12 +1541,13 @@ void Wh_ModAfterInit() {
         }
     }
 
-    using CreateProcessInternalW_t = BOOL(WINAPI *)(
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
         HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
         LPSECURITY_ATTRIBUTES lpProcessAttributes,
         LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
         DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
         PHANDLE hRestrictedUserToken);
     CreateProcessInternalW_t pCreateProcessInternalW =
         (CreateProcessInternalW_t)GetProcAddress(kernelModule,

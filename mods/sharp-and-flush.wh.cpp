@@ -2,7 +2,7 @@
 // @id              sharp-and-flush
 // @name            Sharp & Flush
 // @description     Square corners and no gaps for everything that opens from the taskbar
-// @version         0.6
+// @version         0.7
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         explorer.exe
@@ -26,7 +26,7 @@ open animations as Windows.
 
 - Start and Search
 - Taskbar button menus (right-click) and thumbnails (hover)
-- Quick Settings, notifications, calendar and toasts
+- Quick Settings (its media card too), notifications, calendar and toasts
 - Tray overflow and taskbar context menus
 - Desktop and File Explorer menus (square only)
 
@@ -34,7 +34,13 @@ Turn either part off in the settings for the Windows 11 look.
 
 ## Notes
 
-- "No gaps" needs the taskbar at the bottom, not auto-hiding.
+- "No gaps" needs the taskbar at the bottom, not auto-hiding. It works on
+  every monitor's taskbar. Gaps are measured each time, so thumbnail sizes
+  and button spacing set by other mods are fine.
+- Menus rise from behind the taskbar, never over it. A button menu that grows
+  after it opens (rows another mod adds) is moved up to stay on the taskbar.
+- Quick Settings' media card rests on the panel below it, one line between
+  them, the way notifications meet the calendar.
 - Tested on Windows 11 builds 26100 and 26300. Popups are found by their
   element names, which can change in other builds.
 - Styler mods that set corner radius or margins on the same popups
@@ -398,6 +404,29 @@ void SetMargin(wux::FrameworkElement const& e, wux::Thickness const& m) {
     t_changeCount++;
 }
 
+// An element's padding property (null: it has none).
+wux::DependencyProperty PaddingProperty(wux::FrameworkElement const& e) {
+    if (e.try_as<wuxc::Grid>()) {
+        return wuxc::Grid::PaddingProperty();
+    }
+    if (e.try_as<wuxc::Border>()) {
+        return wuxc::Border::PaddingProperty();
+    }
+    if (e.try_as<wuxc::StackPanel>()) {
+        return wuxc::StackPanel::PaddingProperty();
+    }
+    if (e.try_as<wuxc::Control>()) {
+        return wuxc::Control::PaddingProperty();
+    }
+    return nullptr;
+}
+
+void SetPadding(wux::FrameworkElement const& e, wux::DependencyProperty const& p, wux::Thickness const& t) {
+    Record(e, p, ValueKind::Thickness);
+    e.SetValue(p, winrt::box_value(t));
+    t_changeCount++;
+}
+
 void SetCanvasTop(wux::FrameworkElement const& e, double top) {
     Record(e, wuxc::Canvas::TopProperty(), ValueKind::Number);
     wuxc::Canvas::SetTop(e, top);
@@ -690,29 +719,178 @@ void ApplyRuleOnce(wux::FrameworkElement const& root, Rule const& rule, bool set
     if (!down && !right) {
         return;
     }
-    auto shift = [&](wux::FrameworkElement const& e) {
-        auto em = e.Margin();
-        em.Top += down;
-        em.Bottom -= down;
-        em.Left += right;
-        em.Right -= right;
-        SetMargin(e, em);
+    auto shift = [&](wux::Thickness t) {
+        t.Top += down;
+        t.Bottom -= down;
+        t.Left += right;
+        t.Right -= right;
+        return t;
     };
     if (rule.children) {
-        int count = VisualTreeHelper::GetChildrenCount(container);
-        for (int i = 0; i < count; i++) {
-            if (auto child = VisualTreeHelper::GetChild(container, i).try_as<wux::FrameworkElement>()) {
-                shift(child);
+        // All of them as one, by the container's padding: Windows sets some
+        // of their margins again (the overflow's icon list, as it fills), and
+        // a child moved by its own margin would lose its share while the
+        // panel kept its own.
+        if (auto pad = PaddingProperty(container)) {
+            SetPadding(container, pad, shift(winrt::unbox_value<wux::Thickness>(container.GetValue(pad))));
+        } else {
+            int count = VisualTreeHelper::GetChildrenCount(container);
+            for (int i = 0; i < count; i++) {
+                if (auto child = VisualTreeHelper::GetChild(container, i).try_as<wux::FrameworkElement>()) {
+                    SetMargin(child, shift(child.Margin()));
+                }
             }
         }
     } else {
-        shift(container);
+        SetMargin(container, shift(container.Margin()));
     }
     // Islands that are hidden between showings keep their last layout
     // otherwise.
     if (settle) {
         container.UpdateLayout();
     }
+}
+
+// A panel stacked on another with Windows' gap between them (Quick Settings'
+// media card on its panel): moved down onto it, so they meet in one line, as
+// notifications meet the calendar.
+struct Join {
+    PCWSTR root;   // class of the popup's root element
+    PCWSTR upper;  // the panel moved (by name)
+    PCWSTR lower;  // the panel it rests on (by name)
+};
+
+constexpr Join kJoins[] = {
+    {L"ControlCenter.ControlCenterPage", L"MediaTransportControls", L"ControlCenterRegion"},
+};
+
+// Something drawn: a border, or a background that isn't fully see-through.
+bool HasFill(wux::FrameworkElement const& e) {
+    wux::Thickness t;
+    if (BorderOf(e, &t)) {
+        return true;
+    }
+    wux::Media::Brush brush{nullptr};
+    if (auto b = e.try_as<wuxc::Border>()) {
+        brush = b.Background();
+    } else if (auto p = e.try_as<wuxc::Panel>()) {
+        brush = p.Background();
+    } else if (auto c = e.try_as<wuxc::Control>()) {
+        brush = c.Background();
+    }
+    if (!brush) {
+        return false;
+    }
+    auto solid = brush.try_as<wux::Media::SolidColorBrush>();
+    return !solid || (solid.Color().A > 0 && solid.Opacity() > 0);
+}
+
+// The card an element draws, when it also holds space around it (Quick
+// Settings' media controls hold the gap under their card): the tallest
+// element of its width inside it that draws something. The element itself
+// if none.
+void FindCard(wux::DependencyObject const& e, double width, double height, wux::FrameworkElement& best,
+              int depth = 0) {
+    if (depth > 6) {
+        return;
+    }
+    int count = VisualTreeHelper::GetChildrenCount(e);
+    for (int i = 0; i < count; i++) {
+        auto child = VisualTreeHelper::GetChild(e, i);
+        auto fe = child.try_as<wux::FrameworkElement>();
+        if (!fe || fe.Visibility() != wux::Visibility::Visible) {
+            continue;
+        }
+        if (std::abs(fe.ActualWidth() - width) < 0.5 && fe.ActualHeight() > 0 && fe.ActualHeight() <= height &&
+            HasFill(fe) && (!best || fe.ActualHeight() > best.ActualHeight())) {
+            best = fe;
+        }
+        FindCard(child, width, height, best, depth + 1);
+    }
+}
+
+void ApplyJoin(wux::FrameworkElement const& root, Join const& join) {
+    auto upper = FindByName(root, join.upper);
+    if (!upper) {
+        return;
+    }
+    auto lower = FindByName(root, join.lower);
+    if (!lower || upper.Visibility() != wux::Visibility::Visible || upper.ActualHeight() <= 0 ||
+        lower.ActualHeight() <= 0) {
+        return;
+    }
+    // From layout: both slide in together.
+    auto upperAt = LayoutOffset(upper, root);
+    auto lowerAt = LayoutOffset(lower, root);
+    // Stacked, not side by side.
+    if (upperAt.X + upper.ActualWidth() <= lowerAt.X || lowerAt.X + lower.ActualWidth() <= upperAt.X) {
+        return;
+    }
+    wux::FrameworkElement card{nullptr};
+    FindCard(upper, upper.ActualWidth(), upper.ActualHeight(), card);
+    if (!card) {
+        card = upper;
+    }
+    double cardBottom = (card == upper ? 0 : LayoutOffset(card, upper).Y) + card.ActualHeight();
+    // Over both see-through outlines, each on the other's fill: one line,
+    // not one twice as bright.
+    double outline = Outline(card).Bottom + Outline(lower).Top;
+    double down = lowerAt.Y + outline - (upperAt.Y + cardBottom);
+    if (std::abs(down) < 0.1 || std::abs(down) > 40) {
+        return;
+    }
+    // Its slot stays: nothing else moves.
+    auto m = upper.Margin();
+    m.Top += down;
+    m.Bottom -= down;
+    SetMargin(upper, m);
+    upper.UpdateLayout();
+}
+
+BOOL CALLBACK FirstCoreWindow(HWND h, LPARAM p);
+
+bool IsCloaked(HWND h) {
+    using DwmGetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, PVOID, DWORD);
+    static auto get = (DwmGetWindowAttribute_t)GetProcAddress(
+        LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmGetWindowAttribute");
+    BOOL cloaked = FALSE;
+    return get && SUCCEEDED(get(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked;
+}
+
+// The button menu's window (here, on its own thread) is placed by explorer
+// for the menu's size then, and the menu hangs from the window's top. Rows
+// that come after (another mod's, or the app's own) grow it downward, over
+// the taskbar. Once shown, the window is moved up by as much as the menu's
+// panel reaches past the taskbar's edge (beyond its outline).
+void FitJumpWindow(wux::FrameworkElement const& frame) {
+    auto panel = FindByName(frame, L"JumpListRestyledAcrylic");
+    if (!panel || panel.ActualHeight() <= 0) {
+        return;
+    }
+    HWND h = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), FirstCoreWindow, (LPARAM)&h);
+    RECT r;
+    // Explorer moves it while it's still hidden, before its size is set.
+    if (!h || !IsWindowVisible(h) || !GetWindowRect(h, &r) || IsCloaked(h)) {
+        return;
+    }
+    bool bottom;
+    LONG edge;
+    if (!GetTaskbarEdge(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), &bottom, &edge) || !bottom ||
+        r.top >= edge) {
+        return;
+    }
+    // From layout, from the window's top (the frame fills the window): the
+    // open animation slides the panel without moving its layout.
+    UINT dpi = GetDpiForWindow(h);
+    double scale = (dpi ? dpi : 96) / 96.0;
+    double panelBottom = LayoutOffset(panel, nullptr).Y + panel.ActualHeight() - Outline(panel).Bottom;
+    LONG over = (LONG)std::lround(r.top + panelBottom * scale) - edge;
+    if (over <= 0 || over > MulDiv(160, dpi ? dpi : 96, 96)) {
+        return;
+    }
+    SetWindowPos(h, nullptr, r.left, r.top - over, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE);
 }
 
 // One popup surface, whatever process it's in.
@@ -729,6 +907,20 @@ void ApplySurface(wux::FrameworkElement const& content, HMONITOR monitor) {
             auto root = cls == rule.root ? content : FindByClass(content, rule.root, 4);
             if (root) {
                 ApplyRule(root, rule);
+            }
+        }
+        for (auto& join : kJoins) {
+            auto root = cls == join.root ? content : FindByClass(content, join.root, 4);
+            if (root) {
+                ApplyJoin(root, join);
+            }
+        }
+        if (g_role == Role::Shell) {
+            auto frame = cls == L"JumpViewUI.TaskbarJumpListFrame"
+                             ? content
+                             : FindByClass(content, L"JumpViewUI.TaskbarJumpListFrame", 4);
+            if (frame) {
+                FitJumpWindow(frame);
             }
         }
         // Classic Start: the frame's Canvas.Top leaves the gap.
@@ -748,65 +940,25 @@ void ApplySurface(wux::FrameworkElement const& content, HMONITOR monitor) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Thumbnails (explorer): a full-monitor island; the card is HoverFlyoutGrid,
-// placed with Canvas.Top by explorer on every hover.
+// Thumbnails (explorer): an island per taskbar, each covering its monitor
+// and all on the taskbar's thread. The card is HoverFlyoutGrid, placed with
+// Canvas.Top by explorer on every hover.
 
 // Explorer sets the card's Canvas.Top on every hover, and again when moving to
 // another button's thumbnails. The card is fitted the moment it does (and when
 // its size changes, in the same layout pass), so it appears, slides in and
 // fades out where it rests, with no second movement: explorer animates any
-// later move. Before the island is shown, the correction found last time.
-thread_local bool t_thumbBaseKnown;
-thread_local double t_thumbBase;   // explorer's latest Canvas.Top
-thread_local double t_thumbShift;  // the correction on top of it, DIPs
+// later move. Each island has its own card, place and correction.
 
-struct ThumbsWindowSearch {
-    HWND shown;
-    HWND any;
-};
-
-// Shown windows can be cloaked (hidden by DWM).
-bool IsCloaked(HWND h) {
-    using DwmGetWindowAttribute_t = decltype(&DwmGetWindowAttribute);
-    static auto get = (DwmGetWindowAttribute_t)GetProcAddress(GetModuleHandleW(L"dwmapi.dll"), "DwmGetWindowAttribute");
-    BOOL cloaked = FALSE;
-    return get && SUCCEEDED(get(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked;
-}
-
-BOOL CALLBACK FindThumbsWindow(HWND h, LPARAM p) {
-    auto* s = (ThumbsWindowSearch*)p;
-    WCHAR cls[64];
-    if (GetClassNameW(h, cls, ARRAYSIZE(cls)) && _wcsicmp(cls, L"XamlExplorerHostIslandWindow") == 0) {
-        if (IsWindowVisible(h) && !IsCloaked(h)) {
-            s->shown = h;
-            return FALSE;
-        }
-        if (!s->any) {
-            s->any = h;
-        }
-    }
-    return TRUE;
-}
-
-// The thumbnails' island window (same thread as its XAML): the one shown, or
-// (before it's shown) the one that will be. Explorer keeps one for the
-// taskbar's thumbnails and moves it to the monitor it shows on.
-HWND ThumbsWindow(bool* shown) {
-    ThumbsWindowSearch s{};
-    EnumThreadWindows(GetCurrentThreadId(), FindThumbsWindow, (LPARAM)&s);
-    *shown = s.shown != nullptr;
-    return s.shown ? s.shown : s.any;
-}
-
-// Explorer clips the thumbnails' island window to where it put the card (a
-// window region). The card is moved down onto the taskbar, so the region is
+// Explorer clips each island window to where it put the card (a window
+// region). The card is moved down onto the taskbar, so the region is
 // explorer's moved by as much and cut at the taskbar's top edge: explorer's
 // reaches below its card, which would let the sliding card show over the
 // taskbar. Explorer's own region is kept, to build from and to put back.
 using SetWindowRgn_t = decltype(&SetWindowRgn);
 SetWindowRgn_t SetWindowRgn_Original;
 
-// Per island window (each monitor can have its own).
+// Per island window.
 struct IslandRegion {
     HWND island;
     int shift = 0;                // px the card is moved by
@@ -893,8 +1045,8 @@ HRGN CutOnlyRegion(LONG clipBottom) {
 }
 
 // The island's region follows the card: explorer's, moved by `shift` px and
-// cut at `clipBottom` (0 and LONG_MAX: explorer's as it is). Regions explorer sets
-// later are shaped as they're set (SetWindowRgn_Hook). Sets the window's
+// cut at `clipBottom` (0 and LONG_MAX: explorer's as it is). Regions explorer
+// sets later are shaped as they're set (SetWindowRgn_Hook). Sets the window's
 // region, which sends it messages: never from inside XAML's callbacks (the
 // island's window procedure would run into XAML mid-update). True if the
 // window is now cut at `clipBottom` (nothing under the card shows past it).
@@ -1022,26 +1174,6 @@ void FreeIslandRegions() {
     ReleaseSRWLockExclusive(&g_regionLock);
 }
 
-// The mod's Canvas.Top values are off whole DIPs by this much, so explorer
-// setting a value never equals one of the mod's (which would raise no change).
-constexpr double kOwnTop = 1.0 / 1024;
-
-void MoveThumbs(wux::FrameworkElement const& grid, double top) {
-    FlagScope moving(t_movingThumbs);
-    SetCanvasTop(grid, top);
-}
-
-// Where the card's grid goes (Canvas.Top) so the card's bottom sits on the
-// taskbar, for the card's size now. Each card needs its own: explorer's spot
-// for it varies by a pixel or so with its size.
-struct ThumbsFit {
-    HWND island;
-    double scale;
-    double canvasY;   // the grid's canvas in the island, DIPs
-    double top;
-    LONG clipBottom;  // px from the island's top: the taskbar's edge
-};
-
 // The card's bottom leaves the taskbar while explorer animates it, and the
 // desktop would show under it:
 // - the open animation (a composition spring) overshoots upward a few pixels
@@ -1064,34 +1196,63 @@ struct SkirtState {
     double edgeBottom = 0;                   // that outline
     wf::IInspectable edgeLocal{nullptr};     // its own BorderThickness (null: none)
 };
-thread_local SkirtState* t_skirt;
 
-SkirtState& Skirt() {
-    if (!t_skirt) {
-        t_skirt = new SkirtState();
+// One island's thumbnails.
+struct ThumbsState {
+    winrt::weak_ref<wux::XamlRoot> xamlRoot;  // the island's
+    HWND island = nullptr;                    // its window, once explorer clipped it
+    bool baseKnown = false;
+    double base = 0;     // explorer's latest Canvas.Top
+    double shift = 0;    // the correction on top of it, DIPs
+    double own = -1e9;   // the latest Canvas.Top this mod set
+    // The card's grid, made on the first hover (and could be remade): watched
+    // from when it's first found.
+    winrt::weak_ref<wux::FrameworkElement> grid;
+    bool hasTop = false;
+    int64_t topToken = 0;
+    winrt::event_token sizeToken{};
+    SkirtState skirt;
+};
+thread_local std::vector<ThumbsState*>* t_thumbs;
+// Explorer is placing this island's card (FlyoutFrame::UpdateFlyoutPosition).
+thread_local ThumbsState* t_thumbsUpdating;
+
+void UnwatchThumbs(ThumbsState& s) {
+    auto grid = s.grid.get();
+    s.grid = nullptr;
+    if (grid) {
+        // Each on its own: one failing mustn't leave the other registered
+        // (it would call into the mod after it unloads).
+        if (s.hasTop) {
+            try {
+                grid.UnregisterPropertyChangedCallback(wuxc::Canvas::TopProperty(), s.topToken);
+            } catch (...) {
+            }
+        }
+        if (s.sizeToken) {
+            try {
+                grid.SizeChanged(s.sizeToken);
+            } catch (...) {
+            }
+        }
     }
-    return *t_skirt;
+    s.hasTop = false;
+    s.sizeToken = {};
 }
 
 // The card's bottom outline as explorer has it (it's 0 while left out).
-double CardOutlineBottom(wux::FrameworkElement const& card) {
-    if (auto* s = t_skirt) {
-        if (auto c = s->edgeCard.get(); c && c == card) {
-            return s->edgeBottom;
-        }
+double CardOutlineBottom(ThumbsState const& s, wux::FrameworkElement const& card) {
+    if (auto c = s.skirt.edgeCard.get(); c && c == card) {
+        return s.skirt.edgeBottom;
     }
     return Outline(card).Bottom;
 }
 
-void RestoreCardEdge() {
-    auto* s = t_skirt;
-    if (!s) {
-        return;
-    }
-    auto card = s->edgeCard.get();
-    auto local = s->edgeLocal;
-    s->edgeCard = nullptr;
-    s->edgeLocal = nullptr;
+void RestoreCardEdge(SkirtState& s) {
+    auto card = s.edgeCard.get();
+    auto local = s.edgeLocal;
+    s.edgeCard = nullptr;
+    s.edgeLocal = nullptr;
     if (!card) {
         return;
     }
@@ -1107,12 +1268,9 @@ void RestoreCardEdge() {
     }
 }
 
-void RemoveSkirtElement() {
-    auto* s = t_skirt;
-    auto skirt = s ? s->skirt.get() : nullptr;
-    if (s) {
-        s->skirt = nullptr;
-    }
+void RemoveSkirtElement(SkirtState& s) {
+    auto skirt = s.skirt.get();
+    s.skirt = nullptr;
     if (!skirt) {
         return;
     }
@@ -1127,9 +1285,9 @@ void RemoveSkirtElement() {
     }
 }
 
-void RemoveSkirt() {
-    RestoreCardEdge();
-    RemoveSkirtElement();
+void RemoveSkirt(SkirtState& s) {
+    RestoreCardEdge(s);
+    RemoveSkirtElement(s);
 }
 
 // Behind the card (HoverFlyoutBackground), in its grid. It stretches with the
@@ -1138,10 +1296,7 @@ void RemoveSkirt() {
 // updates (changing it there crashes explorer). Its fill is inset by the
 // card's outline (which stays see-through as it was) and reaches far past the
 // card's bottom. Made and coloured on the mod's timer only.
-void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
-    if (inCallback) {
-        return;
-    }
+void PlaceSkirt(SkirtState& s, wux::FrameworkElement const& grid) {
     auto panel = grid.try_as<wuxc::Panel>();
     auto card = FindByName(grid, L"HoverFlyoutBackground").try_as<wuxc::Border>();
     if (!panel || !card || card.ActualHeight() <= 0) {
@@ -1168,10 +1323,9 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
         return;
     }
     // The bottom outline: left out (a new card's is recorded first).
-    auto& s = Skirt();
     auto thicknessProperty = wuxc::Border::BorderThicknessProperty();
     if (s.edgeCard.get() != card) {
-        RestoreCardEdge();
+        RestoreCardEdge(s);
         s.edgeBottom = card.BorderThickness().Bottom;
         s.edgeLocal = LocalValue(card, thicknessProperty, ValueKind::Thickness);
         s.edgeCard = winrt::make_weak(card);
@@ -1186,7 +1340,7 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
 
     auto skirt = s.skirt.get();
     if (skirt && VisualTreeHelper::GetParent(skirt) != grid) {
-        RemoveSkirtElement();
+        RemoveSkirtElement(s);
         skirt = nullptr;
     }
     if (!skirt) {
@@ -1227,30 +1381,86 @@ void PlaceSkirt(wux::FrameworkElement const& grid, bool inCallback) {
     }
 }
 
+// This thread's thumbnail islands: how many, the one on a monitor, and any.
+struct IslandSearch {
+    HMONITOR monitor;
+    int count;
+    HWND onMonitor;
+    HWND any;
+};
+
+BOOL CALLBACK FindIsland(HWND h, LPARAM p) {
+    auto* s = (IslandSearch*)p;
+    if (IsIslandWindow(h)) {
+        s->count++;
+        if (!s->any) {
+            s->any = h;
+        }
+        if (!s->onMonitor && MonitorFromWindow(h, MONITOR_DEFAULTTONULL) == s->monitor) {
+            s->onMonitor = h;
+        }
+    }
+    return TRUE;
+}
+
+// The mod's Canvas.Top values are off whole DIPs by this much, so explorer
+// setting a value never equals one of the mod's (which would raise no change).
+constexpr double kOwnTop = 1.0 / 1024;
+
+void MoveThumbs(ThumbsState& s, wux::FrameworkElement const& grid, double top) {
+    FlagScope moving(t_movingThumbs);
+    SetCanvasTop(grid, top);
+    s.own = wuxc::Canvas::GetTop(grid);
+}
+
+// Where the card's grid goes (Canvas.Top) so the card's bottom sits on the
+// taskbar, for the card's size now. Each card needs its own: explorer's spot
+// for it varies by a pixel or so with its size.
+struct ThumbsFit {
+    HWND island;
+    double scale;
+    double canvasY;   // the grid's canvas in the island, DIPs
+    double top;
+    LONG clipBottom;  // px from the island's top: the taskbar's edge
+};
+
 // NoFit: the taskbar isn't at the bottom (or hides): explorer's own spot.
 enum class FitResult { Fit, NoFit, Unknown };
 
-FitResult FitThumbs(wux::FrameworkElement const& grid, ThumbsFit& fit) {
+FitResult FitThumbs(ThumbsState& s, wux::FrameworkElement const& grid, ThumbsFit& fit) {
     auto card = FindByName(grid, L"HoverFlyoutBackground");
     auto root = grid.XamlRoot();
     auto frame = root ? root.Content().try_as<wux::FrameworkElement>() : nullptr;
-    bool shown;
-    HWND island = ThumbsWindow(&shown);
+    // The island is known once explorer clipped it (it does as it places the
+    // card). Before: the one on the cursor's monitor, whose taskbar the card
+    // opens from.
+    HMONITOR cursor = CursorMonitor();
+    IslandSearch islands{cursor};
+    EnumThreadWindows(GetCurrentThreadId(), FindIsland, (LPARAM)&islands);
+    HWND island = s.island && IsWindow(s.island) ? s.island : nullptr;
+    if (!island) {
+        island = islands.onMonitor ? islands.onMonitor : islands.any;
+    }
     fit = {island};
     if (!card || !frame || card.ActualHeight() <= 0 || !island) {
         return FitResult::Unknown;
     }
-    // The island covers the monitor the card shows on. Explorer places the
-    // card before showing (and moving) the island: then it's the monitor of
-    // the taskbar button the cursor is on.
-    HMONITOR monitor = shown ? MonitorFromWindow(island, MONITOR_DEFAULTTONEAREST) : CursorMonitor();
+    // Each island stays on its taskbar's monitor. With a single one for all
+    // taskbars, explorer moves it to the cursor's monitor as it shows it.
     RECT rc;
-    MONITORINFO mi{sizeof(mi)};
-    if (shown ? !GetWindowRect(island, &rc) : !GetMonitorInfoW(monitor, &mi)) {
-        return FitResult::Unknown;
-    }
-    if (!shown) {
+    HMONITOR monitor;
+    if (islands.count > 1 || IsWindowVisible(island) || MonitorFromWindow(island, MONITOR_DEFAULTTONULL) == cursor) {
+        if (!GetWindowRect(island, &rc)) {
+            return FitResult::Unknown;
+        }
+        monitor = MonitorFromWindow(island, MONITOR_DEFAULTTONEAREST);
+    } else {
+        MONITORINFO mi{sizeof(mi)};
+        if (!GetMonitorInfoW(cursor, &mi)) {
+            return FitResult::Unknown;
+        }
         rc = mi.rcMonitor;
+        monitor = cursor;
     }
     bool bottom;
     LONG edge;
@@ -1270,69 +1480,73 @@ FitResult FitThumbs(wux::FrameworkElement const& grid, ThumbsFit& fit) {
     double taskbarTop = (edge - rc.top) / scale;
     double cardBottom = LayoutOffset(card, grid).Y + card.ActualHeight();
     // The card's see-through outline goes past the line, under the cut.
-    fit = {island, scale, canvasY, taskbarTop + CardOutlineBottom(card) - cardBottom - canvasY, edge - rc.top};
+    fit = {island, scale, canvasY, taskbarTop + CardOutlineBottom(s, card) - cardBottom - canvasY, edge - rc.top};
     return FitResult::Fit;
+}
+
+void RemoveSkirt(ThumbsState& s) {
+    RemoveSkirt(s.skirt);
 }
 
 // Puts the card on the taskbar and the island's region with it. Called when
 // explorer places the card and when its size changes, both before it's
 // drawn: it appears where it rests, so the open animation is the only
-// movement.
-void PlaceThumbs(wux::FrameworkElement const& grid, bool inCallback) {
-    if (!g_flush || g_unloading || t_movingThumbs || !t_thumbBaseKnown) {
+// movement. inCallback: inside explorer's own update (nothing but the card's
+// place is changed there; the rest waits for the timer).
+void PlaceThumbs(ThumbsState& s, wux::FrameworkElement const& grid, bool inCallback) {
+    if (!g_flush || g_unloading || t_movingThumbs || !s.baseKnown) {
         return;
     }
     double top = wuxc::Canvas::GetTop(grid);
     ThumbsFit fit{};
-    FitResult result = FitThumbs(grid, fit);
+    FitResult result = FitThumbs(s, grid, fit);
     // Only Windows-sized corrections: a fit further off is a wrong guess at
-    // the monitor (thumbnails opened from the keyboard).
-    if (result == FitResult::Fit && std::abs(fit.top - t_thumbBase) > 40) {
+    // the island (thumbnails opened from the keyboard).
+    if (result == FitResult::Fit && std::abs(fit.top - s.base) > 40) {
         result = FitResult::Unknown;
     }
     switch (result) {
         case FitResult::Fit: {
             if (std::abs(fit.top - top) >= 0.5) {
-                MoveThumbs(grid, fit.top + kOwnTop);
+                MoveThumbs(s, grid, fit.top + kOwnTop);
             }
-            t_thumbShift = fit.top - t_thumbBase;
+            s.shift = fit.top - s.base;
             // Explorer's region for this card starts where it put the card:
             // it moves by as many pixels as the card. (Regions are relative
             // to the window.)
-            LONG explorerTop = std::lround((fit.canvasY + t_thumbBase) * fit.scale);
+            LONG explorerTop = std::lround((fit.canvasY + s.base) * fit.scale);
             LONG cardTop = std::lround((fit.canvasY + fit.top) * fit.scale);
             if (inCallback) {
                 SetRegionWanted(fit.island, cardTop - explorerTop, fit.clipBottom);
             } else if (SyncIslandRegion(fit.island, cardTop - explorerTop, fit.clipBottom)) {
-                PlaceSkirt(grid, false);
+                PlaceSkirt(s.skirt, grid);
             } else {
                 // Not cut at the taskbar: the strip would show over it.
-                RemoveSkirt();
+                RemoveSkirt(s);
             }
             break;
         }
         case FitResult::Unknown:
             // No size yet, or not placeable: the correction found last time,
             // fitted once the card is laid out (SizeChanged).
-            if (t_thumbShift != 0 && TaskbarAtBottom(CursorMonitor()) &&
-                std::abs(t_thumbBase + t_thumbShift - top) >= 0.5) {
-                MoveThumbs(grid, t_thumbBase + t_thumbShift + kOwnTop);
+            if (s.shift != 0 && TaskbarAtBottom(CursorMonitor()) && std::abs(s.base + s.shift - top) >= 0.5) {
+                MoveThumbs(s, grid, s.base + s.shift + kOwnTop);
             }
             break;
         case FitResult::NoFit:
             // No taskbar at the bottom: explorer's own spot, and its regions
             // as they are.
-            if (std::abs(top - t_thumbBase) >= 1.0 / 2048) {
-                MoveThumbs(grid, t_thumbBase);
+            if (std::abs(top - s.base) >= 1.0 / 2048) {
+                MoveThumbs(s, grid, s.base);
             }
-            t_thumbShift = 0;
+            s.shift = 0;
             if (inCallback) {
                 if (fit.island) {
                     SetRegionWanted(fit.island, 0, LONG_MAX);
                 }
                 break;  // the rest on the timer
             }
-            RemoveSkirt();
+            RemoveSkirt(s);
             if (fit.island) {
                 SyncIslandRegion(fit.island, 0, LONG_MAX);
             }
@@ -1340,79 +1554,89 @@ void PlaceThumbs(wux::FrameworkElement const& grid, bool inCallback) {
     }
 }
 
-// Explorer placed the card (called from its Canvas.Top change).
-void OnThumbsPlaced(wux::FrameworkElement const& grid, bool inCallback) {
-    t_thumbBase = wuxc::Canvas::GetTop(grid);
-    t_thumbBaseKnown = true;
-    // What's put back on unload is explorer's own latest value.
-    Record(grid, wuxc::Canvas::TopProperty(), ValueKind::Number, true);
-    PlaceThumbs(grid, inCallback);
+// The island's thumbnails (create: a record for a new one).
+ThumbsState* ThumbsFor(wux::XamlRoot const& root, bool create) {
+    if (!root || (!t_thumbs && !create)) {
+        return nullptr;
+    }
+    if (!t_thumbs) {
+        t_thumbs = new std::vector<ThumbsState*>();
+    }
+    for (auto* s : *t_thumbs) {
+        if (s->xamlRoot.get() == root) {
+            return s;
+        }
+    }
+    if (!create) {
+        return nullptr;
+    }
+    // Islands that are gone (a taskbar removed): their records go too.
+    std::erase_if(*t_thumbs, [](ThumbsState* s) {
+        if (s->xamlRoot.get()) {
+            return false;
+        }
+        UnwatchThumbs(*s);
+        RemoveSkirt(*s);
+        delete s;
+        return true;
+    });
+    auto* s = new ThumbsState();
+    s->xamlRoot = winrt::make_weak(root);
+    t_thumbs->push_back(s);
+    return s;
+}
+
+// The record of the island a grid is in, if it's the grid watched there.
+ThumbsState* ThumbsOfGrid(wux::FrameworkElement const& grid) {
+    auto* s = grid ? ThumbsFor(grid.XamlRoot(), false) : nullptr;
+    return s && s->grid.get() == grid ? s : nullptr;
+}
+
+// Explorer placed the card (called from its Canvas.Top change). first: a
+// card just watched, whose place is explorer's unless it's the mod's own.
+void OnThumbsPlaced(ThumbsState& s, wux::FrameworkElement const& grid, bool inCallback, bool first = false) {
+    double top = wuxc::Canvas::GetTop(grid);
+    if (!first || top != s.own) {
+        s.base = top;
+        s.baseKnown = true;
+        // What's put back on unload is explorer's own latest value.
+        Record(grid, wuxc::Canvas::TopProperty(), ValueKind::Number, true);
+    }
+    PlaceThumbs(s, grid, inCallback);
 }
 
 void Schedule(bool now = true);
 
-// The card's grid is made on the first hover (and could be remade): watched
-// from when it's first found.
-struct ThumbsWatch {
-    winrt::weak_ref<wux::FrameworkElement> grid;
-    bool hasTop = false;
-    int64_t topToken = 0;
-    winrt::event_token sizeToken{};
-};
-thread_local ThumbsWatch* t_thumbsWatch;
-
-void UnwatchThumbs() {
-    auto* w = t_thumbsWatch;
-    t_thumbsWatch = nullptr;
-    if (!w) {
-        return;
-    }
-    if (auto grid = w->grid.get()) {
-        // Each on its own: one failing mustn't leave the other registered
-        // (it would call into the mod after it unloads).
-        if (w->hasTop) {
-            try {
-                grid.UnregisterPropertyChangedCallback(wuxc::Canvas::TopProperty(), w->topToken);
-            } catch (...) {
-            }
-        }
-        if (w->sizeToken) {
-            try {
-                grid.SizeChanged(w->sizeToken);
-            } catch (...) {
-            }
-        }
-    }
-    delete w;
-}
-
 // inCallback: inside explorer's own update (only Canvas.Top is set there).
-void WatchThumbs(wux::FrameworkElement const& grid, bool inCallback) {
-    if (t_thumbsWatch && t_thumbsWatch->grid.get() == grid) {
+void WatchThumbs(ThumbsState& s, wux::FrameworkElement const& grid, bool inCallback) {
+    if (s.grid.get() == grid) {
         return;
     }
-    UnwatchThumbs();
+    UnwatchThumbs(s);
     // Recorded before registering, so whatever registers is unregistered.
-    auto* w = new ThumbsWatch{winrt::make_weak(grid)};
-    t_thumbsWatch = w;
-    w->topToken = grid.RegisterPropertyChangedCallback(
+    s.grid = winrt::make_weak(grid);
+    s.topToken = grid.RegisterPropertyChangedCallback(
         wuxc::Canvas::TopProperty(), [](wux::DependencyObject const& sender, wux::DependencyProperty const&) {
             if (t_movingThumbs) {
                 return;
             }
             try {
-                OnThumbsPlaced(sender.as<wux::FrameworkElement>(), true);
+                auto g = sender.as<wux::FrameworkElement>();
+                if (auto* s = ThumbsOfGrid(g)) {
+                    OnThumbsPlaced(*s, g, true);
+                }
             } catch (...) {
             }
             Schedule(false);
         });
-    w->hasTop = true;
+    s.hasTop = true;
     // A card of another size (moving to another button's thumbnails) is
     // fitted in the same layout pass, before it's drawn.
-    w->sizeToken = grid.SizeChanged([](wf::IInspectable const& sender, auto&&) {
+    s.sizeToken = grid.SizeChanged([](wf::IInspectable const& sender, auto&&) {
         try {
-            if (auto g = sender.try_as<wux::FrameworkElement>()) {
-                PlaceThumbs(g, true);
+            auto g = sender.as<wux::FrameworkElement>();
+            if (auto* s = ThumbsOfGrid(g)) {
+                PlaceThumbs(*s, g, true);
             }
         } catch (...) {
         }
@@ -1420,7 +1644,7 @@ void WatchThumbs(wux::FrameworkElement const& grid, bool inCallback) {
     });
     // A new card, not moved by this mod yet: what's there is explorer's, and
     // the correction found before applies to it too.
-    OnThumbsPlaced(grid, inCallback);
+    OnThumbsPlaced(s, grid, inCallback, true);
 }
 
 wux::FrameworkElement ThumbsGrid(wux::FrameworkElement const& frame) {
@@ -1430,17 +1654,39 @@ wux::FrameworkElement ThumbsGrid(wux::FrameworkElement const& frame) {
 
 void ApplyThumbnails(wux::FrameworkElement const& frame) {
     auto grid = ThumbsGrid(frame);
-    if (!grid || g_unloading) {
+    auto* s = grid && !g_unloading ? ThumbsFor(frame.XamlRoot(), true) : nullptr;
+    if (!s) {
         return;
     }
-    WatchThumbs(grid, false);
+    WatchThumbs(*s, grid, false);
     if (g_sharp) {
         PruneChanges();
         SquareAll(grid);
     }
     // The backstop for anything the callbacks missed, and the region and the
     // strip behind the card (never set inside explorer's updates).
-    PlaceThumbs(grid, false);
+    PlaceThumbs(*s, grid, false);
+}
+
+// Unload, or "No gaps" turned off: each island's card back to explorer's
+// place (with the rest of the changes), its watch and strip gone.
+void ForgetThumbs(bool keepWatching) {
+    auto* all = t_thumbs;
+    if (!all) {
+        return;
+    }
+    for (auto* s : *all) {
+        s->shift = 0;
+        RemoveSkirt(*s);
+        if (!keepWatching) {
+            UnwatchThumbs(*s);
+            delete s;
+        }
+    }
+    if (!keepWatching) {
+        t_thumbs = nullptr;
+        delete all;
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1574,18 +1820,61 @@ wux::FrameworkElement RootElement(AttachedRoot const& r) {
 }
 
 // Open popups of a root: context menus, tooltips. Square; and for the
-// taskbar's own (whose top edge is the taskbar's), moved down onto it - their
-// windows have transparent shadow room under the menu, so the window can't be
-// the measure.
-// A taskbar popup's correction is learned once, then added the moment XAML
-// places the popup (sets VerticalOffset) on each opening, so menus open and
-// animate where they rest. Popups are reused, so this is per popup.
+// taskbar's own, moved down onto it - their windows have transparent shadow
+// room under the menu, so the window can't be the measure: the popup's
+// layout is.
+// Each correction is added the moment XAML places the popup (sets its
+// VerticalOffset), so menus and tooltips open and animate where they rest:
+// a popup seen before its first placement (tooltips are new popups each
+// time) is fitted from its size then, and one placed again (menus are
+// reused) gets the correction learned for it.
 thread_local bool t_movingPopup;
 
 void MovePopup(wuxc::Primitives::Popup const& popup, double offset) {
     FlagScope moving(t_movingPopup);
     popup.VerticalOffset(offset);
     t_changeCount++;
+}
+
+// The taskbar's edge in its popups' coordinates (the taskbar island's), DIPs:
+// 0 unless another mod made the island taller than the taskbar. Taskbar
+// popups open on the cursor's taskbar.
+double TaskbarEdgeInRoot(wux::XamlRoot const& root) {
+    HMONITOR monitor = CursorMonitor();
+    bool bottom;
+    LONG edge;
+    if (!root || !GetTaskbarEdge(monitor, &bottom, &edge) || !bottom) {
+        return 0;
+    }
+    for (PCWSTR cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        for (HWND tray = nullptr; (tray = FindWindowExW(nullptr, tray, cls, nullptr));) {
+            DWORD pid = 0;
+            if (!GetWindowThreadProcessId(tray, &pid) || pid != GetCurrentProcessId() ||
+                MonitorFromWindow(tray, MONITOR_DEFAULTTONULL) != monitor) {
+                continue;
+            }
+            HWND island = FindWindowExW(tray, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr);
+            RECT rc;
+            if (!island || !GetWindowRect(island, &rc)) {
+                return 0;
+            }
+            double scale = root.RasterizationScale();
+            double edgeDips = (edge - rc.top) / (scale > 0 ? scale : 1);
+            return std::abs(edgeDips) <= 200 ? edgeDips : 0;
+        }
+    }
+    return 0;
+}
+
+// How far a taskbar popup's panel is above the taskbar's edge, DIPs (negative:
+// over it), with the panel at `top` in the island and `height` tall; its
+// see-through outline goes past the edge.
+double PopupGap(wux::XamlRoot const& root, wux::FrameworkElement const& child, double top, double height) {
+    return TaskbarEdgeInRoot(root) - (top + height) + Outline(child).Bottom;
+}
+
+double PopupGap(wux::XamlRoot const& root, wux::FrameworkElement const& child, double top) {
+    return PopupGap(root, child, top, child.ActualHeight());
 }
 
 std::shared_ptr<double> WatchPlacement(ThreadState& st, wuxc::Primitives::Popup const& popup) {
@@ -1599,12 +1888,34 @@ std::shared_ptr<double> WatchPlacement(ThreadState& st, wuxc::Primitives::Popup 
     int64_t token = popup.RegisterPropertyChangedCallback(
         wuxc::Primitives::Popup::VerticalOffsetProperty(),
         [shift](wux::DependencyObject const& sender, wux::DependencyProperty const&) {
-            if (t_movingPopup || g_unloading || !g_flush || *shift == 0 || !TaskbarAtBottom(CursorMonitor())) {
+            if (t_movingPopup || g_unloading || !g_flush || !TaskbarAtBottom(CursorMonitor())) {
                 return;
             }
             try {
                 auto p = sender.as<wuxc::Primitives::Popup>();
-                MovePopup(p, p.VerticalOffset() + *shift);
+                double offset = p.VerticalOffset();
+                double by = *shift;
+                // Each placement from the panel's size, measured just before
+                // it's placed: XAML can place a popup twice as it opens, at
+                // different offsets. Unparented popups (all of the taskbar's)
+                // put it at their offset. With no size yet, the correction
+                // learned for this popup.
+                auto child = p.Child().try_as<wux::FrameworkElement>();
+                if (child && !VisualTreeHelper::GetParent(p)) {
+                    auto m = child.Margin();
+                    double height = child.DesiredSize().Height - m.Top - m.Bottom;
+                    if (height <= 0) {
+                        height = child.ActualHeight();
+                    }
+                    if (height > 0) {
+                        double gap = PopupGap(p.XamlRoot(), child, offset + m.Top, height);
+                        by = gap >= 0.5 && gap <= 40 ? gap : 0;
+                    }
+                }
+                if (by != 0) {
+                    MovePopup(p, offset + by);
+                    *shift = by;
+                }
             } catch (...) {
             }
         });
@@ -1613,11 +1924,12 @@ std::shared_ptr<double> WatchPlacement(ThreadState& st, wuxc::Primitives::Popup 
 }
 
 void ApplyPopups(ThreadState& st, wux::FrameworkElement const& root, bool taskbar) {
-    if (!root.XamlRoot()) {
+    auto xamlRoot = root.XamlRoot();
+    if (!xamlRoot) {
         return;
     }
     bool flush = g_flush && taskbar && TaskbarAtBottom(CursorMonitor());
-    for (auto const& popup : VisualTreeHelper::GetOpenPopupsForXamlRoot(root.XamlRoot())) {
+    for (auto const& popup : VisualTreeHelper::GetOpenPopupsForXamlRoot(xamlRoot)) {
         auto child = popup.Child().try_as<wux::FrameworkElement>();
         if (!child) {
             continue;
@@ -1625,14 +1937,17 @@ void ApplyPopups(ThreadState& st, wux::FrameworkElement const& root, bool taskba
         if (g_sharp) {
             SquareAll(child);
         }
-        if (flush && child.ActualHeight() > 0) {
-            auto shift = WatchPlacement(st, popup);
-            // The popup's top edge is the taskbar's: its bottom should be 0,
-            // with the menu's outline past it. From layout (where the popup
-            // places it), not rendering: menus slide in.
+        if (!flush) {
+            continue;
+        }
+        // Watched as soon as it's open: its first placement may be still to
+        // come.
+        auto shift = WatchPlacement(st, popup);
+        if (child.ActualHeight() > 0) {
+            // From layout (where the popup places it), not rendering: menus
+            // and tooltips slide in.
             auto slot = wux::Controls::Primitives::LayoutInformation::GetLayoutSlot(child);
-            double bottom = slot.Y + child.Margin().Top + child.ActualHeight();
-            double gap = -bottom + Outline(child).Bottom;
+            double gap = PopupGap(xamlRoot, child, slot.Y + child.Margin().Top);
             // A correction that went too far comes back too.
             if (std::abs(gap) >= 0.5 && std::abs(gap) <= 40) {
                 MovePopup(popup, popup.VerticalOffset() + gap);
@@ -2496,11 +2811,38 @@ void WINAPI TaskbarController_OnTaskbarContextRequested_Hook(void* pThis, void* 
     }
 }
 
-// Thumbnails: explorer places the card (a new frame and card for each
-// showing). This is inside explorer's update: the card is only watched here,
-// so it's fitted as explorer sets its place (Canvas.Top); the rest waits for
-// the timer.
-void OnThumbnailsUpdate(void* pThis) {
+// The pointer comes onto a taskbar (made before the mod loaded): attached
+// before its first tooltip opens.
+using TaskbarFrame_OnPointerEntered_t = int(WINAPI*)(void* pThis, void* args);
+TaskbarFrame_OnPointerEntered_t TaskbarFrame_OnPointerEntered_Original;
+int WINAPI TaskbarFrame_OnPointerEntered_Hook(void* pThis, void* args) {
+    int result = TaskbarFrame_OnPointerEntered_Original(pThis, args);
+    if (g_unloading || !pThis) {
+        return result;
+    }
+    try {
+        // `this` is the frame's IControlOverrides.
+        wux::FrameworkElement frame{nullptr};
+        if (SUCCEEDED(static_cast<::IUnknown*>(pThis)->QueryInterface(winrt::guid_of<wux::FrameworkElement>(),
+                                                                      winrt::put_abi(frame))) &&
+            frame) {
+            if (auto xamlRoot = frame.XamlRoot()) {
+                if (auto content = xamlRoot.Content().try_as<wux::FrameworkElement>()) {
+                    AttachRoot(RootKind::Taskbar, content, false);
+                }
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Taskbar error %08X", (unsigned)winrt::to_hresult());
+    }
+    return result;
+}
+
+// Thumbnails: explorer places the card (one frame per taskbar, a new card for
+// each showing). This is inside explorer's update: the card is only watched
+// here, so it's fitted as explorer sets its place (Canvas.Top); the rest
+// waits for the timer.
+ThumbsState* OnThumbnailsUpdate(void* pThis) {
     wux::FrameworkElement frame{nullptr};
     ((::IUnknown*)pThis)->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(frame));
     if (!frame) {
@@ -2508,27 +2850,37 @@ void OnThumbnailsUpdate(void* pThis) {
         ((::IUnknown**)pThis)[1]->QueryInterface(winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(frame));
     }
     if (!frame) {
-        return;
+        return nullptr;
     }
     AttachRoot(RootKind::Thumbnails, frame, false);
-    if (t_state && !g_unloading) {
+    if (!t_state || g_unloading) {
+        return nullptr;
+    }
+    auto* s = ThumbsFor(frame.XamlRoot(), true);
+    if (s) {
         if (auto grid = ThumbsGrid(frame)) {
-            WatchThumbs(grid, true);
+            WatchThumbs(*s, grid, true);
         }
     }
+    return s;
 }
 
 using FlyoutFrame_UpdateFlyoutPosition_t = void(WINAPI*)(void* pThis);
 FlyoutFrame_UpdateFlyoutPosition_t FlyoutFrame_UpdateFlyoutPosition_Original;
 void WINAPI FlyoutFrame_UpdateFlyoutPosition_Hook(void* pThis) {
+    ThumbsState* s = nullptr;
     if (!g_unloading) {
         try {
-            OnThumbnailsUpdate(pThis);
+            s = OnThumbnailsUpdate(pThis);
         } catch (...) {
             Wh_Log(L"Thumbnails error %08X", (unsigned)winrt::to_hresult());
         }
     }
+    // Explorer clips this island's window as it places the card: that's how
+    // the island is known (SetWindowRgn_Hook).
+    auto* previous = std::exchange(t_thumbsUpdating, s);
     FlyoutFrame_UpdateFlyoutPosition_Original(pThis);
+    t_thumbsUpdating = previous;
     ScheduleSoon();
 }
 
@@ -2693,6 +3045,12 @@ bool HookTaskbarView(HMODULE module, bool withTray) {
             true,
         },
         {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerEntered(void *))"},
+            &TaskbarFrame_OnPointerEntered_Original,
+            TaskbarFrame_OnPointerEntered_Hook,
+            true,
+        },
+        {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::FlyoutFrame::UpdateFlyoutPosition(void))"},
             &FlyoutFrame_UpdateFlyoutPosition_Original,
             FlyoutFrame_UpdateFlyoutPosition_Hook,
@@ -2828,10 +3186,22 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 ////////////////////////////////////////////////////////////////////////////////
 // Function hooks
 
-// The thumbnails' island region, set by explorer: moved like the card.
+// A thumbnails island's region, set by explorer: moved like the card.
 int WINAPI SetWindowRgn_Hook(HWND h, HRGN rgn, BOOL redraw) {
     if (!IsIslandWindow(h)) {
         return SetWindowRgn_Original(h, rgn, redraw);
+    }
+    // Explorer placing an island's card clips that island: now it's known,
+    // and the card is fitted for it (it may have been for a guess) before the
+    // region is shaped.
+    if (auto* s = t_thumbsUpdating; s && !g_unloading && GetWindowThreadProcessId(h, nullptr) == GetCurrentThreadId()) {
+        s->island = h;
+        try {
+            if (auto grid = s->grid.get()) {
+                PlaceThumbs(*s, grid, true);
+            }
+        } catch (...) {
+        }
     }
     // Explorer's region is kept; what's set is it moved and cut like the card
     // (none: the whole window, cut).
@@ -2879,6 +3249,86 @@ int WINAPI SetWindowRgn_Hook(HWND h, HRGN rgn, BOOL redraw) {
     return result;
 }
 
+// The taskbar's popup windows (its menus and tooltips) are a little larger
+// than what they show (room for a shadow), and Windows slides them in by
+// moving the window up. Resting on the taskbar, each is cut at the taskbar's
+// edge, so it rises from behind the taskbar, as the button menus do, rather
+// than over it. Taskbar thread only.
+struct PopupCut {
+    HWND window;
+    LONG bottom;  // px from the window's top
+};
+thread_local std::vector<PopupCut>* t_popupCuts;
+
+bool SetPopupRegion(HWND h, LONG bottom) {
+    HRGN rgn = bottom == LONG_MAX ? nullptr : CreateRectRgn(-0x8000, -0x8000, 0x7FFF, bottom);
+    if (bottom != LONG_MAX && !rgn) {
+        return false;
+    }
+    auto set = SetWindowRgn_Original ? SetWindowRgn_Original : &SetWindowRgn;
+    if (!set(h, rgn, TRUE)) {
+        if (rgn) {
+            DeleteObject(rgn);
+        }
+        return false;
+    }
+    return true;
+}
+
+// `target`: where the window is going.
+void CutPopup(HWND h, RECT const& target) {
+    LONG bottom = LONG_MAX;
+    bool atBottom;
+    LONG edge;
+    if (g_flush && !g_unloading && target.bottom > target.top &&
+        GetTaskbarEdge(MonitorFromRect(&target, MONITOR_DEFAULTTONEAREST), &atBottom, &edge) && atBottom &&
+        target.top < edge && target.bottom > edge) {
+        // Only a popup resting on the taskbar: what's past the edge is its
+        // shadow's room and the rise still to come.
+        UINT dpi = GetDpiForWindow(h);
+        if (target.bottom - edge <= MulDiv(48, dpi ? dpi : 96, 96)) {
+            bottom = edge - target.top;
+        }
+    }
+    if (!t_popupCuts) {
+        if (bottom == LONG_MAX) {
+            return;
+        }
+        t_popupCuts = new std::vector<PopupCut>();
+    }
+    auto& cuts = *t_popupCuts;
+    std::erase_if(cuts, [](PopupCut const& c) { return !IsWindow(c.window); });
+    auto it = std::find_if(cuts.begin(), cuts.end(), [h](PopupCut const& c) { return c.window == h; });
+    // Only regions this mod set are taken off.
+    if (it == cuts.end() ? bottom == LONG_MAX : it->bottom == bottom) {
+        return;
+    }
+    if (!SetPopupRegion(h, bottom)) {
+        return;
+    }
+    if (bottom == LONG_MAX) {
+        cuts.erase(it);
+    } else if (it == cuts.end()) {
+        cuts.push_back({h, bottom});
+    } else {
+        it->bottom = bottom;
+    }
+}
+
+void RestorePopupCuts() {
+    auto* cuts = t_popupCuts;
+    t_popupCuts = nullptr;
+    if (!cuts) {
+        return;
+    }
+    for (auto& c : *cuts) {
+        if (IsWindow(c.window)) {
+            SetPopupRegion(c.window, LONG_MAX);
+        }
+    }
+    delete cuts;
+}
+
 // explorer places the button menu's window (ShellExperienceHost's JumpViewUI
 // thread) and the taskbar's own context menus and tooltips (XAML windowed
 // popups on the taskbar's thread) with SetWindowPos: those go right onto the
@@ -2886,32 +3336,55 @@ int WINAPI SetWindowRgn_Hook(HWND h, HRGN rgn, BOOL redraw) {
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
 BOOL WINAPI SetWindowPos_Hook(HWND h, HWND after, int x, int y, int cx, int cy, UINT flags) {
-    if (!g_flush || g_unloading || (flags & SWP_NOMOVE) || !h || (GetWindowLongW(h, GWL_STYLE) & WS_CHILD)) {
+    if (g_unloading || !h || ((flags & SWP_NOMOVE) && (flags & SWP_NOSIZE) && !(flags & SWP_SHOWWINDOW))) {
+        return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
+    }
+    // The taskbar's popups are placed (and slid in) on its own thread.
+    bool onTaskbar = t_state && t_state->taskbar;
+    if (!onTaskbar && (flags & SWP_NOMOVE)) {
         return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
     }
     WCHAR cls[64];
-    if (!GetClassNameW(h, cls, ARRAYSIZE(cls)) ||
-        !((_wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0 &&
-           GetWindowThreadProcessId(h, nullptr) == TaskbarThread()) ||
-          (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
-           ThreadName(GetWindowThreadProcessId(h, nullptr)) == L"JumpViewUI"))) {
+    if (!GetClassNameW(h, cls, ARRAYSIZE(cls))) {
         return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
     }
-    if (flags & SWP_NOSIZE) {
-        RECT r;
-        GetWindowRect(h, &r);
-        cx = r.right - r.left;
-        cy = r.bottom - r.top;
+    bool popup = onTaskbar && _wcsicmp(cls, L"Xaml_WindowedPopupClass") == 0 &&
+                 GetWindowThreadProcessId(h, nullptr) == GetCurrentThreadId();
+    bool jump = !popup && !(flags & SWP_NOMOVE) && _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0 &&
+                ThreadName(GetWindowThreadProcessId(h, nullptr)) == L"JumpViewUI";
+    if (!popup && !jump) {
+        return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
+    }
+    // A taskbar popup opening (XAML shows its window before placing it): its
+    // popup is watched as soon as the thread can, to be fitted as it's placed.
+    if (popup && (flags & SWP_SHOWWINDOW)) {
+        ScheduleSoon();
+    }
+    RECT now{};
+    if ((flags & (SWP_NOMOVE | SWP_NOSIZE)) && !GetWindowRect(h, &now)) {
+        return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
     }
     RECT target{x, y, x + cx, y + cy};
+    if (flags & SWP_NOMOVE) {
+        OffsetRect(&target, now.left - x, now.top - y);
+    }
+    if (flags & SWP_NOSIZE) {
+        target.right = target.left + (now.right - now.left);
+        target.bottom = target.top + (now.bottom - now.top);
+    }
     bool bottom;
     LONG edge;
-    if (GetTaskbarEdge(MonitorFromRect(&target, MONITOR_DEFAULTTONEAREST), &bottom, &edge) && bottom) {
+    if (g_flush && !(flags & SWP_NOMOVE) && !(GetWindowLongW(h, GWL_STYLE) & WS_CHILD) &&
+        GetTaskbarEdge(MonitorFromRect(&target, MONITOR_DEFAULTTONEAREST), &bottom, &edge) && bottom) {
         UINT dpi = GetDpiForWindow(h);
         LONG gap = edge - target.bottom;
         if (gap > 0 && gap <= MulDiv(32, dpi ? dpi : 96, 96)) {
             y += gap;
+            OffsetRect(&target, 0, gap);
         }
+    }
+    if (popup) {
+        CutPopup(h, target);
     }
     return SetWindowPos_Original(h, after, x, y, cx, cy, flags);
 }
@@ -3017,11 +3490,9 @@ void FreeThreadState(ThreadState* st) {
 
 void UninitThread() {
     UnwatchMargins();
-    UnwatchThumbs();
-    RemoveSkirt();
-    delete t_skirt;
-    t_skirt = nullptr;
+    ForgetThumbs(false);
     RestoreIslandRegions();
+    RestorePopupCuts();
     RestoreChanges();
     RestoreFlyoutCorners();
     RestoreWinUIMenus();
@@ -3034,9 +3505,9 @@ void UninitThread() {
 // Back to Windows' look, then the new settings on top.
 void ResetThread() {
     if (!g_flush) {
-        t_thumbShift = 0;
-        RemoveSkirt();
+        ForgetThumbs(true);
         RestoreIslandRegions();
+        RestorePopupCuts();
     }
     RestoreChanges();
     RestoreFlyoutCorners();

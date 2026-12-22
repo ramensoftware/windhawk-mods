@@ -2,7 +2,7 @@
 // @id              task-view-customizer
 // @name            Task View Customizer
 // @description     Customize Windows 11 Task View with desktop-only layouts, background materials, theme colors, highlights, animations, hover switching and New desktop button controls
-// @version         1.0.0
+// @version         1.0.1
 // @author          Asteski
 // @github          https://github.com/Asteski
 // @include         explorer.exe
@@ -44,6 +44,7 @@ over the taskbar's Task View button.
 | :---: | :---: | :---: |
 | ![Full Task View with Desktops list at the top](https://raw.githubusercontent.com/Asteski/Windhawk-Mods/refs/heads/main/img/task-view-customizer/1.png) | ![No Task View with Desktops list at the center + Fit desktop tiles](https://raw.githubusercontent.com/Asteski/Windhawk-Mods/refs/heads/main/img/task-view-customizer/2.png) | ![Windows default + Fit desktop tiles](https://raw.githubusercontent.com/Asteski/Windhawk-Mods/refs/heads/main/img/task-view-customizer/3.png) |
 
+
 ## Settings
 
 ### Task View behavior
@@ -74,6 +75,8 @@ The button follows the last desktop by default. Enable **Move New desktop
 button to the right** to keep it at the list's right edge while desktops scroll.
 Width, stretch, background and plus-sign alignment controls apply in both
 positions. Adjust the button width, hide its background, or position the plus sign.
+Limit the width adjustment to **Landscape** monitors (default), **Portrait**
+monitors, or **Both**. Other monitors keep the default button width.
 **Stretch New desktop button to highlight height** extends the button to
 match its hover/selection frame and hides the New desktop label. The width
 and plus-sign alignment settings still apply. Turn the toggle off to restore
@@ -135,6 +138,9 @@ Designed for Windows 11. Windows builds can change Task View's internal
 control names and layout; unrecognized controls are left alone. Mica remains
 experimental. Mixed-DPI monitors, desktop drag and drop, and interactions
 with other shell customization mods can depend on the Windows build.
+
+The window overview's clipping area follows its current viewport size, including
+when an auto-hidden taskbar lets the desktop list sit closer to the screen edge.
 
 No PDB debugging symbols or byte-pattern scanning are required. Desktop-slide
 direction uses public animation properties and live layout geometry;
@@ -207,6 +213,13 @@ unrecognized or ambiguous slides are left unchanged.
       - "50": 50%
       - "25": 25%
       $description: "Width relative to a desktop tile. The button height stays unchanged."
+    - widthMonitors: landscape
+      $name: Apply button width to monitors
+      $options:
+      - landscape: Landscape
+      - portrait: Portrait
+      - both: Both
+      $description: "Monitor orientation for the width adjustment. Other monitors keep the default width. Stretch, position and appearance settings apply independently."
     - hideNewDesktop: false
       $name: Hide New desktop button
     - disableBackground: false
@@ -351,6 +364,7 @@ std::atomic<bool> g_preventHoverSwitch{false};
 std::atomic<int> g_hoverSwitchDelayMs{400};
 std::atomic<bool> g_newDesktopMoveToRight{false};
 std::atomic<int> g_newDesktopWidth{100};
+std::atomic<int> g_newDesktopWidthMonitors{0};
 std::atomic<bool> g_newDesktopNoBackground{false};
 std::atomic<bool> g_newDesktopStretch{false};
 std::atomic<int> g_newDesktopAlignment{4};
@@ -393,6 +407,10 @@ void LoadFrameSettings() {
     int percent = buttonWidth ? _wtoi(buttonWidth) : 100;
     Wh_FreeStringSetting(buttonWidth);
     g_newDesktopWidth = percent == 75 || percent == 50 || percent == 25 ? percent : 100;
+    auto widthMonitors = Wh_GetStringSetting(L"NewDesktop.widthMonitors");
+    g_newDesktopWidthMonitors = widthMonitors && wcscmp(widthMonitors, L"portrait") == 0 ? 1 :
+        widthMonitors && wcscmp(widthMonitors, L"both") == 0 ? 2 : 0;
+    Wh_FreeStringSetting(widthMonitors);
     auto readChoice = [](PCWSTR key, std::initializer_list<PCWSTR> choices) {
         auto value = Wh_GetStringSetting(key);
         int result = 0, index = 0;
@@ -648,6 +666,46 @@ T FindNamedChild(xaml::DependencyObject const& parent, wchar_t const* name, int 
             return found;
     }
     return T{nullptr};
+}
+
+template <typename T>
+T FindChildOfType(xaml::DependencyObject const& parent, int depth = 0) {
+    if (!parent || depth > 16) return T{nullptr};
+    if (auto found = parent.try_as<T>()) return found;
+    int count = media::VisualTreeHelper::GetChildrenCount(parent);
+    for (int i = 0; i < count; ++i)
+        if (auto found = FindChildOfType<T>(media::VisualTreeHelper::GetChild(parent, i), depth + 1))
+            return found;
+    return T{nullptr};
+}
+
+// Adapted from seanmamasde's fix for windhawk-mods#8588. The overview's
+// viewport grows when our desktop margin releases auto-hidden taskbar space,
+// but Switcher can keep its old rectangular clip, including during invocation.
+std::optional<wf::Rect> SyncScrollClipRect(wf::Rect const& rect, double width, double height) {
+    if (!std::isfinite(width) || !std::isfinite(height) || width <= 0 || height <= 0 ||
+        !std::isfinite(rect.X) || !std::isfinite(rect.Y) ||
+        !std::isfinite(rect.Width) || !std::isfinite(rect.Height) ||
+        rect.Width < 0 || rect.Height < 0) return std::nullopt;
+    float w = static_cast<float>(width), h = static_cast<float>(height);
+    if (!std::isfinite(w) || !std::isfinite(h)) return std::nullopt;
+    if (rect.X >= 0 && rect.Y >= 0) {
+        // A huge clip deliberately removes clipping during animations.
+        if (rect.Width >= 1e5f || rect.Height >= 1e5f) return std::nullopt;
+        if (rect.X > 0.5f || rect.Y > 0.5f ||
+            std::abs(rect.Width - w) > 0.5f || std::abs(rect.Height - h) > 0.5f)
+            return wf::Rect{0, 0, w, h};
+        return std::nullopt;
+    }
+    // Preserve the negative/unbounded top and horizontal animation allowance;
+    // only move a finite invocation bottom edge with the presenter viewport.
+    double bottom = static_cast<double>(rect.Y) + rect.Height;
+    if (bottom < 1e5 && std::abs(bottom - height) > 0.5) {
+        auto updated = rect;
+        updated.Height = static_cast<float>(height - static_cast<double>(rect.Y));
+        if (std::isfinite(updated.Height) && updated.Height >= 0) return updated;
+    }
+    return std::nullopt;
 }
 
 xaml::FrameworkElement FindDesktopTile(xaml::DependencyObject const& parent, int depth = 0) {
@@ -1197,12 +1255,12 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
         newDesktopTemplateProperties.clear();
     }
 
-    void ResizeNewDesktopTemplate(xaml::FrameworkElement const& button) {
-        if (g_newDesktopWidth == 100) { RestoreNewDesktopTemplate(); return; }
+    void ResizeNewDesktopTemplate(xaml::FrameworkElement const& button, int widthPercent) {
+        if (widthPercent == 100) { RestoreNewDesktopTemplate(); return; }
         if (auto main = FindNamedChild<controls::Grid>(button, L"MainGrid")) {
             for (auto const& child : main.Children()) {
                 if (auto label = child.try_as<controls::TextBlock>()) {
-                    if (g_newDesktopWidth == 25) {
+                    if (widthPercent == 25) {
                         SaveNewDesktopTemplateProperty(label, xaml::UIElement::OpacityProperty());
                         // Preserve its layout space to keep the button and
                         // highlight at their current vertical positions.
@@ -1413,6 +1471,10 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
     winrt::weak_ref<controls::Grid> desktopGrid;
     winrt::weak_ref<controls::StackPanel> desktopStack;
     winrt::weak_ref<controls::ScrollViewer> desktopScroll;
+    winrt::weak_ref<controls::ScrollContentPresenter> windowScrollPresenter;
+    std::optional<int64_t> windowScrollClipToken;
+    SavedProperty originalWindowScrollClip;
+    media::RectangleGeometry appliedWindowScrollClip{nullptr};
     winrt::weak_ref<xaml::FrameworkElement> newDesktopButton;
     winrt::weak_ref<xaml::FrameworkElement> desktopBackground;
     struct ListBackground {
@@ -1533,11 +1595,22 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
         } else if (!std::isnan(button.Height())) {
             button.Height(NAN);
         }
-        double width = tile.ActualWidth() * g_newDesktopWidth.load() / 100.0;
-        double minWidth = g_newDesktopWidth == 100 ? originalButtonMinWidth : 0;
+        int widthPercent = 100;
+        // Task View's per-monitor XamlRoot covers that display. Use its current
+        // dimensions, not the primary monitor or cursor, and recheck on layout
+        // so rotating a display also updates the button.
+        if (auto xamlRoot = button.XamlRoot()) {
+            auto size = xamlRoot.Size();
+            int monitors = g_newDesktopWidthMonitors.load();
+            if (size.Width > 0 && size.Height > 0 &&
+                (monitors == 2 || (monitors == 0 ? size.Width >= size.Height : size.Height > size.Width)))
+                widthPercent = g_newDesktopWidth.load();
+        }
+        double width = tile.ActualWidth() * widthPercent / 100.0;
+        double minWidth = widthPercent == 100 ? originalButtonMinWidth : 0;
         if (button.MinWidth() != minWidth) button.MinWidth(minWidth);
         if (width > 0 && button.Width() != width) button.Width(width);
-        ResizeNewDesktopTemplate(button);
+        ResizeNewDesktopTemplate(button, widthPercent);
         ApplyNewDesktopAppearance(button);
     }
 
@@ -1638,6 +1711,50 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
             originalDesktopColumns.clear(); buttonProperties.clear();
             scrollProperties.clear(); backgroundProperties.clear();
         }
+    }
+
+    void RestoreWindowScrollClip() {
+        if (appliedWindowScrollClip)
+            if (auto presenter = windowScrollPresenter.get(); presenter && presenter.Clip() == appliedWindowScrollClip)
+                originalWindowScrollClip.Restore(presenter);
+        appliedWindowScrollClip = nullptr;
+        originalWindowScrollClip = {};
+    }
+
+    void SyncWindowScrollClip() {
+        auto presenter = windowScrollPresenter.get();
+        if (!presenter) {
+            auto windowElement = windows.get();
+            if (!windowElement) return;
+            presenter = FindChildOfType<controls::ScrollContentPresenter>(windowElement);
+            if (!presenter) return;
+            windowScrollPresenter = winrt::make_weak(presenter);
+            windowScrollClipToken.reset();
+        }
+        if (!windowScrollClipToken) {
+            windowScrollClipToken = presenter.RegisterPropertyChangedCallback(
+                xaml::UIElement::ClipProperty(),
+                [weak = weak_from_this()](xaml::DependencyObject const&, xaml::DependencyProperty const&) {
+                    if (g_stopping || g_insideLayout || IsListOnlyMode()) return;
+                    try {
+                        if (auto current = weak.lock(); current && !current->detached) {
+                            LayoutGuard guard;
+                            current->SyncWindowScrollClip();
+                        }
+                    } catch (...) { Wh_Log(L"Window scroll clip sync failed: %08X", winrt::to_hresult()); }
+                });
+        }
+        auto clip = presenter.Clip();
+        if (!clip) return;
+        auto updated = SyncScrollClipRect(clip.Rect(), presenter.ActualWidth(), presenter.ActualHeight());
+        if (!updated) return;
+        if (clip != appliedWindowScrollClip)
+            originalWindowScrollClip = SavedProperty(presenter, xaml::UIElement::ClipProperty());
+        media::RectangleGeometry geometry;
+        geometry.Rect(*updated);
+        geometry.Transform(clip.Transform());
+        presenter.Clip(geometry);
+        appliedWindowScrollClip = geometry;
     }
 
     void Apply() {
@@ -1808,6 +1925,8 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
             frameMargin + (topAnchored ? 0 : clearance.Bottom)};
         if (!SameMargin(desktopElement.Margin(), desktopMargin)) desktopElement.Margin(desktopMargin);
         if (!SameMargin(windowElement.Margin(), zero)) windowElement.Margin(zero);
+        if (!listOnly) SyncWindowScrollClip();
+        else RestoreWindowScrollClip();
         PinNewDesktopButton(desktopElement);
         if (buttonPinned) {
             auto button = newDesktopButton.get();
@@ -1858,6 +1977,13 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
         attempt([&] { if (auto element = root.get()) element.ActualThemeChanged(themeToken); });
         attempt([&] { if (auto list = desktopList.get()) list.SelectionChanged(selectionToken); });
         attempt([&] { if (auto list = desktopList.get()) list.ContainerContentChanging(containersToken); });
+        attempt([&] {
+            if (windowScrollClipToken) {
+                if (auto presenter = windowScrollPresenter.get())
+                    presenter.UnregisterPropertyChangedCallback(xaml::UIElement::ClipProperty(), *windowScrollClipToken);
+                windowScrollClipToken.reset();
+            }
+        });
         for (auto const& highlight : highlights) highlight->Detach();
         for (auto const& motion : scrollMotions) attempt([&] { motion->Stop(); });
     }
@@ -1869,6 +1995,7 @@ struct LayoutState : std::enable_shared_from_this<LayoutState> {
         for (auto const& saved : hoverTimers)
             attempt([&] { if (auto timer = saved.timer.get()) timer.Interval(saved.interval); });
         hoverTimers.clear();
+        attempt([&] { RestoreWindowScrollClip(); });
         attempt([&] { RestoreNewDesktopTemplate(); });
         for (auto const& saved : newDesktopStretchProperties)
             attempt([&] { if (auto element = saved.element.get()) saved.property.Restore(element); });

@@ -2,15 +2,39 @@
 // @id              skyglass-live-weather
 // @name            Skyglass — Live Weather Taskbar
 // @name:ru-RU      Skyglass — живая погода на панели задач
+// @name:de         Skyglass — Live-Wetter in der Taskleiste
+// @name:fr         Skyglass — la météo en direct dans la barre des tâches
+// @name:es         Skyglass — el tiempo en vivo en la barra de tareas
+// @name:pt         Skyglass — clima ao vivo na barra de tarefas
+// @name:it         Skyglass — meteo dal vivo sulla barra delle applicazioni
+// @name:pl         Skyglass — pogoda na żywo na pasku zadań
+// @name:tr         Skyglass — görev çubuğunda canlı hava durumu
+// @name:uk         Skyglass — жива погода на панелі завдань
+// @name:zh-CN      Skyglass — 任务栏实时天气
+// @name:ja         Skyglass — タスクバーでライブ天気
+// @name:ko         Skyglass — 작업 표시줄 실시간 날씨
+// @name:vi         Skyglass — Thời tiết trực tiếp trên thanh tác vụ
 // @description     Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click
 // @description:ru-RU Панель задач превращается в небо за окном: день и ночь, дождь, снег и гроза, а по клику прогноз
-// @version         1.0.2
+// @description:de  Verwandelt die Taskleiste in den Himmel draußen: Tag und Nacht, Regen, Schnee und Gewitter, per Klick die Vorhersage
+// @description:fr  Transforme la barre des tâches en ciel du dehors : jour et nuit, pluie, neige et orages, et les prévisions en un clic
+// @description:es  Convierte la barra de tareas en el cielo de afuera: día y noche, lluvia, nieve y tormentas, y el pronóstico con un clic
+// @description:pt  Transforma a barra de tarefas no céu lá fora: dia e noite, chuva, neve e tempestades, e a previsão com um clique
+// @description:it  Trasforma la barra delle applicazioni nel cielo là fuori: giorno e notte, pioggia, neve e temporali, e le previsioni con un clic
+// @description:pl  Zamienia pasek zadań w niebo za oknem: dzień i noc, deszcz, śnieg i burze, a po kliknięciu prognoza
+// @description:tr  Görev çubuğunu dışarıdaki gökyüzüne çevirir: gece ve gündüz, yağmur, kar ve fırtına, tıklayınca da tahmin
+// @description:uk  Панель завдань перетворюється на небо за вікном: день і ніч, дощ, сніг і гроза, а по кліку прогноз
+// @description:zh-CN 把任务栏变成窗外的天空：白天黑夜、雨雪雷暴，点击即可查看预报
+// @description:ja  タスクバーが窓の外の空になります。昼と夜、雨、雪、雷雨。クリックで予報も表示
+// @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
+// @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
+// @version         1.1.3
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
 // @architecture    x86-64
 // @license         MIT
-// @compilerOptions -ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof
+// @compilerOptions -ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof -lhid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -30,14 +54,15 @@ Your taskbar becomes the sky outside your window. Dawn, day, sunset and stars, w
 1. Click **Install**.
 2. Let Skyglass know where you are: turn on Settings → Privacy & security → Location → "Let desktop apps access your location". Or type your city in the mod settings.
 
-Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the settings: the weather stays, the sky goes.
+Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the settings: the weather stays, the sky goes. Want the weather somewhere else on the taskbar? Change "Capsule offset from the left edge".
 
 ## Details
 
 * Windows 11, taskbar at the bottom. Tested on build 26300.
 * Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
 * 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
-* English and Russian. Units follow your region.
+* Tap an hour in the forecast to see the weather for that hour: the sky, the temperature and the cards switch to it. Tap it again, or "Now", to go back.
+* 14 languages, picked from Windows: English, Russian, German, French, Spanish, Portuguese, Italian, Polish, Turkish, Ukrainian, Chinese (Simplified), Japanese, Korean and Vietnamese. Units follow your region.
 * Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.
 
 ## Privacy
@@ -45,51 +70,16 @@ Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the setti
 No accounts or keys. Your coordinates are rounded to about 5 km before they leave the computer.
 
 * [Open-Meteo](https://open-meteo.com) forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.
+* [Open-Meteo](https://open-meteo.com) air quality, with "Show air quality" on: the same rounded coordinates, together with every forecast request. It is model data (CAMS), not readings from a station.
 * [NOAA SWPC](https://www.swpc.noaa.gov) aurora index: sends nothing. At most once an hour.
-* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep.
-* [BigDataCloud](https://www.bigdatacloud.com) city name: the rounded coordinates and the UI language, when your location changes. Only in Automatic mode with "Show city name" on.
+* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep. With "Show city name" on and a language other than English, it also asks once per city for the English name of the city it found, to compare.
+* [BigDataCloud](https://www.bigdatacloud.com) city name, only with "Show city name" on: the UI language and, in Automatic mode, the rounded coordinates when your location changes. In City mode it gets the coordinates of the city you typed, once per city, if Open-Meteo's name for it is the same as the English one.
 
-The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.
+The forecast and NOAA requests run whenever the mod is on; the air quality request stops with "Show air quality" off. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.
 
 ## Feedback
 
 Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues)
-
----
-
-# Skyglass: живая погода на панели задач
-
-Панель задач превращается в небо за вашим окном. Рассвет, день, закат и звёзды, а ещё настоящий дождь, снег и гроза. Клик по погоде слева открывает прогноз.
-
-## Как установить
-
-1. Нажмите **Установить**.
-2. Разрешите моду узнать, где вы: Параметры → Конфиденциальность и защита → Расположение → «Разрешить классическим приложениям доступ к расположению». Или впишите город в настройках мода.
-
-Хотите оставить свою тему панели задач? Выключите в настройках «Небо за значками»: погода останется, небо уйдёт.
-
-## Подробности
-
-* Windows 11, панель задач внизу. Проверено на сборке 26300.
-* Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.
-* 60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.
-* Английский и русский. Единицы измерения по региону.
-* Taskbar Weather показывает погоду текстом, Skyglass раскрашивает саму панель задач. Их можно включить вместе.
-
-## Приватность
-
-Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.
-
-* Прогноз [Open-Meteo](https://open-meteo.com): округлённые координаты. При запуске, каждые 10 минут, после сна, при обновлении, смене настроек и открытии панели, если данным больше 5 минут. Пока запрос не проходит, повтор каждые 2 минуты.
-* Индекс северного сияния [NOAA SWPC](https://www.swpc.noaa.gov): ничего не отправляет. Не чаще раза в час.
-* Поиск города [Open-Meteo](https://open-meteo.com), только в режиме «Город»: название города и язык интерфейса. При запуске, каждые 30 минут, при обновлении, смене настроек и после сна.
-* Название города от [BigDataCloud](https://www.bigdatacloud.com): округлённые координаты и язык интерфейса, когда меняется место. Только в автоматическом режиме с включённым «Показывать название города».
-
-Прогноз и запрос к NOAA работают всегда, пока мод включён. В автоматическом режиме мод раз в 30 минут спрашивает у Windows местоположение, поэтому Windows может показывать значок геолокации. В режиме «Город» его не будет.
-
-## Обратная связь
-
-Ошибки и идеи: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues)
 */
 // ==/WindhawkModReadme==
 
@@ -98,36 +88,372 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
 - language: auto
   $name: Language
   $name:ru-RU: Язык
+  $name:de: Sprache
+  $name:fr: Langue
+  $name:es: Idioma
+  $name:pt: Idioma
+  $name:it: Lingua
+  $name:pl: Język
+  $name:tr: Dil
+  $name:uk: Мова
+  $name:zh-CN: 语言
+  $name:ja: 言語
+  $name:ko: 언어
+  $name:vi: Ngôn ngữ
   $options:
   - auto: Same as Windows
   - en: English
   - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
   $options:ru-RU:
   - auto: Как в Windows
   - en: English
   - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:de:
+  - auto: Wie in Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:fr:
+  - auto: Comme Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:es:
+  - auto: Igual que Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:pt:
+  - auto: Igual ao Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:it:
+  - auto: Come Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:pl:
+  - auto: Jak w Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:tr:
+  - auto: Windows ile aynı
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:uk:
+  - auto: Як у Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:zh-CN:
+  - auto: 跟随 Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:ja:
+  - auto: Windows と同じ
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:ko:
+  - auto: Windows와 동일
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:vi:
+  - auto: Giống Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
 - locationMode: auto
   $name: Location
   $name:ru-RU: Местоположение
+  $name:de: Standort
+  $name:fr: Emplacement
+  $name:es: Ubicación
+  $name:pt: Localização
+  $name:it: Posizione
+  $name:pl: Lokalizacja
+  $name:tr: Konum
+  $name:uk: Розташування
+  $name:zh-CN: 位置
+  $name:ja: 場所
+  $name:ko: 위치
+  $name:vi: Vị trí
   $options:
   - auto: Automatic (Windows location)
   - city: City from the setting below
   $options:ru-RU:
   - auto: Автоматически (геолокация Windows)
   - city: Город из настройки ниже
+  $options:de:
+  - auto: Automatisch (Windows-Standort)
+  - city: Stadt aus der Einstellung unten
+  $options:fr:
+  - auto: Automatique (localisation Windows)
+  - city: Ville indiquée ci-dessous
+  $options:es:
+  - auto: Automática (ubicación de Windows)
+  - city: Ciudad de la opción de abajo
+  $options:pt:
+  - auto: Automática (localização do Windows)
+  - city: Cidade da opção abaixo
+  $options:it:
+  - auto: Automatica (posizione di Windows)
+  - city: Città dall’impostazione qui sotto
+  $options:pl:
+  - auto: Automatyczna (lokalizacja Windows)
+  - city: Miasto z ustawienia poniżej
+  $options:tr:
+  - auto: Otomatik (Windows konumu)
+  - city: Aşağıdaki ayardaki şehir
+  $options:uk:
+  - auto: Автоматично (геолокація Windows)
+  - city: Місто з налаштування нижче
+  $options:zh-CN:
+  - auto: 自动（Windows 定位）
+  - city: 使用下方设置的城市
+  $options:ja:
+  - auto: 自動（Windows の位置情報）
+  - city: 下の設定の都市
+  $options:ko:
+  - auto: 자동 (Windows 위치)
+  - city: 아래 설정의 도시
+  $options:vi:
+  - auto: Tự động (vị trí của Windows)
+  - city: Thành phố trong cài đặt bên dưới
 - city: ""
   $name: City
   $name:ru-RU: Город
+  $name:de: Stadt
+  $name:fr: Ville
+  $name:es: Ciudad
+  $name:pt: Cidade
+  $name:it: Città
+  $name:pl: Miasto
+  $name:tr: Şehir
+  $name:uk: Місто
+  $name:zh-CN: 城市
+  $name:ja: 都市
+  $name:ko: 도시
+  $name:vi: Thành phố
   $description: Used when Location is set to City, e.g. "Ho Chi Minh City" or "Москва"
   $description:ru-RU: Используется, если в «Местоположении» выбран город, например «Хошимин» или «Moscow»
+  $description:de: Wird verwendet, wenn „Standort“ auf Stadt steht, z. B. „München“ oder „Tokyo“
+  $description:fr: Utilisée si « Emplacement » est réglé sur Ville, par ex. « Lyon » ou « Tokyo »
+  $description:es: Se usa si «Ubicación» está en Ciudad, p. ej. «Sevilla» o «Tokyo»
+  $description:pt: Usada quando “Localização” está em Cidade, por ex. “Recife” ou “Tokyo”
+  $description:it: Usata se «Posizione» è impostata su Città, ad es. «Bologna» o «Tokyo»
+  $description:pl: Używane, gdy „Lokalizacja” to Miasto, np. „Kraków” lub „Tokyo”
+  $description:tr: Konum Şehir olarak ayarlandığında kullanılır, örneğin “İzmir” veya “Tokyo”
+  $description:uk: Використовується, якщо в «Розташуванні» вибрано місто, наприклад «Львів» або «Tokyo»
+  $description:zh-CN: 位置设为城市时使用，例如“上海”或“Tokyo”
+  $description:ja: 場所が「都市」のときに使います。例「札幌」「Paris」
+  $description:ko: 위치가 도시로 설정된 경우 사용합니다. 예를 들어 “부산” 또는 “Tokyo”
+  $description:vi: Dùng khi Vị trí được đặt là Thành phố, ví dụ “Đà Lạt” hoặc “Tokyo”
 - showCityName: true
   $name: Show city name
   $name:ru-RU: Показывать название города
-  $description: For automatic location the name is looked up via BigDataCloud
-  $description:ru-RU: При автоматическом месте название ищется через BigDataCloud
+  $name:de: Stadtnamen anzeigen
+  $name:fr: Afficher le nom de la ville
+  $name:es: Mostrar el nombre de la ciudad
+  $name:pt: Mostrar o nome da cidade
+  $name:it: Mostra il nome della città
+  $name:pl: Pokazuj nazwę miasta
+  $name:tr: Şehir adını göster
+  $name:uk: Показувати назву міста
+  $name:zh-CN: 显示城市名称
+  $name:ja: 都市名を表示
+  $name:ko: 도시 이름 표시
+  $name:vi: Hiện tên thành phố
+  $description: City names come from Open-Meteo and BigDataCloud
+  $description:ru-RU: Названия городов берутся из Open-Meteo и BigDataCloud
+  $description:de: Stadtnamen kommen von Open-Meteo und BigDataCloud
+  $description:fr: Les noms de ville viennent d’Open-Meteo et de BigDataCloud
+  $description:es: Los nombres de ciudad vienen de Open-Meteo y BigDataCloud
+  $description:pt: Os nomes das cidades vêm do Open-Meteo e do BigDataCloud
+  $description:it: I nomi delle città arrivano da Open-Meteo e BigDataCloud
+  $description:pl: Nazwy miast pochodzą z Open-Meteo i BigDataCloud
+  $description:tr: Şehir adları Open-Meteo ve BigDataCloud’dan gelir
+  $description:uk: Назви міст беруться з Open-Meteo і BigDataCloud
+  $description:zh-CN: 城市名称来自 Open-Meteo 和 BigDataCloud
+  $description:ja: 都市名は Open-Meteo と BigDataCloud から取得します
+  $description:ko: 도시 이름은 Open-Meteo와 BigDataCloud에서 가져옵니다
+  $description:vi: Tên thành phố lấy từ Open-Meteo và BigDataCloud
 - temperatureUnit: auto
   $name: Temperature
   $name:ru-RU: Температура
+  $name:de: Temperatur
+  $name:fr: Température
+  $name:es: Temperatura
+  $name:pt: Temperatura
+  $name:it: Temperatura
+  $name:pl: Temperatura
+  $name:tr: Sıcaklık
+  $name:uk: Температура
+  $name:zh-CN: 温度
+  $name:ja: 気温
+  $name:ko: 온도
+  $name:vi: Nhiệt độ
   $options:
   - auto: By region
   - c: °C
@@ -136,9 +462,69 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - auto: По региону
   - c: °C
   - f: °F
+  $options:de:
+  - auto: Nach Region
+  - c: °C
+  - f: °F
+  $options:fr:
+  - auto: Selon la région
+  - c: °C
+  - f: °F
+  $options:es:
+  - auto: Según la región
+  - c: °C
+  - f: °F
+  $options:pt:
+  - auto: Pela região
+  - c: °C
+  - f: °F
+  $options:it:
+  - auto: In base alla regione
+  - c: °C
+  - f: °F
+  $options:pl:
+  - auto: Według regionu
+  - c: °C
+  - f: °F
+  $options:tr:
+  - auto: Bölgeye göre
+  - c: °C
+  - f: °F
+  $options:uk:
+  - auto: За регіоном
+  - c: °C
+  - f: °F
+  $options:zh-CN:
+  - auto: 按地区
+  - c: °C
+  - f: °F
+  $options:ja:
+  - auto: 地域に合わせる
+  - c: °C
+  - f: °F
+  $options:ko:
+  - auto: 지역에 따라
+  - c: °C
+  - f: °F
+  $options:vi:
+  - auto: Theo khu vực
+  - c: °C
+  - f: °F
 - windUnit: auto
   $name: Wind speed
   $name:ru-RU: Скорость ветра
+  $name:de: Windgeschwindigkeit
+  $name:fr: Vitesse du vent
+  $name:es: Velocidad del viento
+  $name:pt: Velocidade do vento
+  $name:it: Velocità del vento
+  $name:pl: Prędkość wiatru
+  $name:tr: Rüzgar hızı
+  $name:uk: Швидкість вітру
+  $name:zh-CN: 风速
+  $name:ja: 風速
+  $name:ko: 풍속
+  $name:vi: Tốc độ gió
   $options:
   - auto: By region
   - ms: m/s
@@ -149,9 +535,81 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - ms: м/с
   - kmh: км/ч
   - mph: миль/ч
+  $options:de:
+  - auto: Nach Region
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:fr:
+  - auto: Selon la région
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:es:
+  - auto: Según la región
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:pt:
+  - auto: Pela região
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:it:
+  - auto: In base alla regione
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:pl:
+  - auto: Według regionu
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:tr:
+  - auto: Bölgeye göre
+  - ms: m/s
+  - kmh: km/sa
+  - mph: mil/sa
+  $options:uk:
+  - auto: За регіоном
+  - ms: м/с
+  - kmh: км/год
+  - mph: миль/год
+  $options:zh-CN:
+  - auto: 按地区
+  - ms: 米/秒
+  - kmh: 公里/时
+  - mph: 英里/时
+  $options:ja:
+  - auto: 地域に合わせる
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:ko:
+  - auto: 지역에 따라
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:vi:
+  - auto: Theo khu vực
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
 - pressureUnit: auto
   $name: Pressure
   $name:ru-RU: Давление
+  $name:de: Luftdruck
+  $name:fr: Pression
+  $name:es: Presión
+  $name:pt: Pressão
+  $name:it: Pressione
+  $name:pl: Ciśnienie
+  $name:tr: Basınç
+  $name:uk: Тиск
+  $name:zh-CN: 气压
+  $name:ja: 気圧
+  $name:ko: 기압
+  $name:vi: Áp suất
   $options:
   - auto: By region
   - mmhg: mmHg
@@ -162,21 +620,182 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - mmhg: мм рт. ст.
   - hpa: гПа
   - inhg: дюймы рт. ст.
+  $options:de:
+  - auto: Nach Region
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:fr:
+  - auto: Selon la région
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:es:
+  - auto: Según la región
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:pt:
+  - auto: Pela região
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:it:
+  - auto: In base alla regione
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:pl:
+  - auto: Według regionu
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:tr:
+  - auto: Bölgeye göre
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:uk:
+  - auto: За регіоном
+  - mmhg: мм рт. ст.
+  - hpa: гПа
+  - inhg: дюйми рт. ст.
+  $options:zh-CN:
+  - auto: 按地区
+  - mmhg: 毫米汞柱
+  - hpa: 百帕
+  - inhg: 英寸汞柱
+  $options:ja:
+  - auto: 地域に合わせる
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:ko:
+  - auto: 지역에 따라
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:vi:
+  - auto: Theo khu vực
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+- showAirQuality: true
+  $name: Show air quality
+  $name:ru-RU: Показывать качество воздуха
+  $name:de: Luftqualität anzeigen
+  $name:fr: Afficher la qualité de l’air
+  $name:es: Mostrar la calidad del aire
+  $name:pt: Mostrar a qualidade do ar
+  $name:it: Mostra la qualità dell’aria
+  $name:pl: Pokazuj jakość powietrza
+  $name:tr: Hava kalitesini göster
+  $name:uk: Показувати якість повітря
+  $name:zh-CN: 显示空气质量
+  $name:ja: 大気質を表示
+  $name:ko: 대기질 표시
+  $name:vi: Hiện chất lượng không khí
+  $description: Adds an air quality card (US AQI, PM2.5, PM10) from Open-Meteo to the forecast panel
+  $description:ru-RU: Добавляет в панель прогноза карточку качества воздуха (US AQI, PM2.5, PM10) от Open-Meteo
+  $description:de: Fügt dem Vorhersagefenster eine Karte zur Luftqualität (US AQI, PM2.5, PM10) von Open-Meteo hinzu
+  $description:fr: Ajoute au panneau de prévisions une carte de qualité de l’air (US AQI, PM2.5, PM10) d’Open-Meteo
+  $description:es: Añade al panel de pronóstico una tarjeta de calidad del aire (US AQI, PM2.5, PM10) de Open-Meteo
+  $description:pt: Adiciona ao painel de previsão um cartão de qualidade do ar (US AQI, PM2.5, PM10) do Open-Meteo
+  $description:it: Aggiunge al pannello delle previsioni una scheda sulla qualità dell’aria (US AQI, PM2.5, PM10) da Open-Meteo
+  $description:pl: Dodaje do panelu prognozy kartę jakości powietrza (US AQI, PM2.5, PM10) z Open-Meteo
+  $description:tr: Tahmin paneline Open-Meteo’dan hava kalitesi kartı (US AQI, PM2.5, PM10) ekler
+  $description:uk: Додає до панелі прогнозу картку якості повітря (US AQI, PM2.5, PM10) від Open-Meteo
+  $description:zh-CN: 在预报面板中添加来自 Open-Meteo 的空气质量卡片（US AQI、PM2.5、PM10）
+  $description:ja: 予報パネルに Open-Meteo の大気質カード（US AQI、PM2.5、PM10）を追加します
+  $description:ko: 예보 패널에 Open-Meteo의 대기질 카드(US AQI, PM2.5, PM10)를 추가합니다
+  $description:vi: Thêm thẻ chất lượng không khí (US AQI, PM2.5, PM10) từ Open-Meteo vào bảng dự báo
 - skyBehindIcons: true
   $name: Sky behind icons
   $name:ru-RU: Небо за значками
+  $name:de: Himmel hinter den Symbolen
+  $name:fr: Ciel derrière les icônes
+  $name:es: Cielo detrás de los iconos
+  $name:pt: Céu atrás dos ícones
+  $name:it: Cielo dietro le icone
+  $name:pl: Niebo za ikonami
+  $name:tr: Simgelerin arkasında gökyüzü
+  $name:uk: Небо за значками
+  $name:zh-CN: 图标后的天空
+  $name:ja: アイコンの後ろの空
+  $name:ko: 아이콘 뒤 하늘
+  $name:vi: Bầu trời sau biểu tượng
   $description: Turn off if another mod themes the taskbar background
   $description:ru-RU: Выключите, если фон панели задач меняет другой мод
+  $description:de: Ausschalten, wenn ein anderer Mod den Hintergrund der Taskleiste gestaltet
+  $description:fr: À désactiver si un autre mod modifie le fond de la barre des tâches
+  $description:es: Desactívalo si otro mod cambia el fondo de la barra de tareas
+  $description:pt: Desative se outro mod alterar o fundo da barra de tarefas
+  $description:it: Disattivalo se un altro mod cambia lo sfondo della barra delle applicazioni
+  $description:pl: Wyłącz, jeśli inny mod zmienia tło paska zadań
+  $description:tr: Görev çubuğu arka planını başka bir mod değiştiriyorsa kapatın
+  $description:uk: Вимкніть, якщо фон панелі завдань змінює інший мод
+  $description:zh-CN: 如果有其他模组更改任务栏背景，请关闭此项
+  $description:ja: 別の Mod がタスクバーの背景を変更している場合はオフにしてください
+  $description:ko: 다른 모드가 작업 표시줄 배경을 바꾸는 경우 끄세요
+  $description:vi: Tắt nếu một mod khác thay đổi nền thanh tác vụ
 - capsuleOffset: 6
   $name: Capsule offset from the left edge (px)
   $name:ru-RU: Отступ капсулы от левого края (пикс.)
+  $name:de: Abstand der Kapsel vom linken Rand (px)
+  $name:fr: Décalage de la capsule depuis le bord gauche (px)
+  $name:es: Distancia de la cápsula al borde izquierdo (px)
+  $name:pt: Distância da cápsula até a borda esquerda (px)
+  $name:it: Distanza della capsula dal bordo sinistro (px)
+  $name:pl: Odstęp kapsuły od lewej krawędzi (px)
+  $name:tr: Kapsülün sol kenardan uzaklığı (px)
+  $name:uk: Відступ капсули від лівого краю (пікс.)
+  $name:zh-CN: 胶囊距左边缘的距离（像素）
+  $name:ja: 左端からのカプセルの位置（px）
+  $name:ko: 왼쪽 가장자리에서 캡슐까지 거리(px)
+  $name:vi: Khoảng cách viên nang tới mép trái (px)
   $description: Preferred position. If that place is taken, the capsule moves to free space next to the system tray
   $description:ru-RU: Желаемое место. Если оно занято, капсула переезжает на свободное место у области уведомлений
+  $description:de: Bevorzugte Position. Ist der Platz belegt, rückt die Kapsel in freien Raum neben dem Infobereich
+  $description:fr: Position souhaitée. Si la place est prise, la capsule se déplace vers un espace libre près de la zone de notification
+  $description:es: Posición preferida. Si está ocupada, la cápsula se mueve a un espacio libre junto al área de notificación
+  $description:pt: Posição preferida. Se o lugar estiver ocupado, a cápsula vai para um espaço livre perto da área de notificação
+  $description:it: Posizione preferita. Se è occupata, la capsula si sposta nello spazio libero vicino all’area di notifica
+  $description:pl: Preferowane miejsce. Jeśli jest zajęte, kapsuła przesuwa się na wolne miejsce obok zasobnika systemowego
+  $description:tr: Tercih edilen konum. Yer doluysa kapsül, bildirim alanının yanındaki boş alana geçer
+  $description:uk: Бажане місце. Якщо воно зайняте, капсула переїжджає на вільне місце біля області сповіщень
+  $description:zh-CN: 首选位置。如果该位置被占用，胶囊会移到通知区域旁的空位
+  $description:ja: 希望する位置。空いていない場合、カプセルは通知領域の横の空きスペースに移動します
+  $description:ko: 선호하는 위치입니다. 자리가 차 있으면 캡슐이 알림 영역 옆 빈 공간으로 이동합니다
+  $description:vi: Vị trí mong muốn. Nếu chỗ đó bị chiếm, viên nang sẽ chuyển sang chỗ trống cạnh khay hệ thống
 - frameRateMode: auto
   $name: Animation frame rate
   $name:ru-RU: Частота анимации
-  $description: In Windows energy saver mode the sky behind icons is hidden and only the capsule stays animated
-  $description:ru-RU: В режиме энергосбережения Windows небо за значками скрывается, анимируется только капсула
+  $name:de: Bildrate der Animation
+  $name:fr: Fréquence d’animation
+  $name:es: Fotogramas de la animación
+  $name:pt: Taxa de quadros da animação
+  $name:it: Frequenza dell’animazione
+  $name:pl: Płynność animacji
+  $name:tr: Animasyon kare hızı
+  $name:uk: Частота анімації
+  $name:zh-CN: 动画帧率
+  $name:ja: アニメーションのフレームレート
+  $name:ko: 애니메이션 프레임 속도
+  $name:vi: Tốc độ khung hình
+  $description: In Windows energy saver mode the sky behind icons stands still and refreshes every 2 seconds; only the capsule stays animated
+  $description:ru-RU: В режиме энергосбережения Windows небо за значками замирает и обновляется раз в 2 секунды, анимируется только капсула
+  $description:de: Im Energiesparmodus von Windows steht der Himmel hinter den Symbolen still und wird alle 2 Sekunden aktualisiert, nur die Kapsel bleibt animiert
+  $description:fr: En mode économiseur d’énergie de Windows, le ciel derrière les icônes reste immobile et se rafraîchit toutes les 2 secondes, seule la capsule reste animée
+  $description:es: Con el ahorro de energía de Windows, el cielo detrás de los iconos se queda quieto y se actualiza cada 2 segundos, solo la cápsula sigue animada
+  $description:pt: No modo de economia de energia do Windows, o céu atrás dos ícones fica parado e atualiza a cada 2 segundos, só a cápsula continua animada
+  $description:it: Con il risparmio energia di Windows il cielo dietro le icone resta fermo e si aggiorna ogni 2 secondi, resta animata solo la capsula
+  $description:pl: W trybie oszczędzania energii Windows niebo za ikonami stoi w miejscu i odświeża się co 2 sekundy, animuje się tylko kapsuła
+  $description:tr: Windows enerji tasarrufu modunda simgelerin arkasındaki gökyüzü sabit kalır ve 2 saniyede bir yenilenir, yalnızca kapsül hareketli kalır
+  $description:uk: У режимі енергозбереження Windows небо за значками завмирає й оновлюється раз на 2 секунди, анімується лише капсула
+  $description:zh-CN: 在 Windows 节能模式下，图标后的天空静止并每 2 秒刷新一次，只有胶囊保持动画
+  $description:ja: Windows の省電力モードでは、アイコンの後ろの空は静止して 2 秒ごとに更新され、カプセルだけがアニメーションします
+  $description:ko: Windows 에너지 절약 모드에서는 아이콘 뒤 하늘이 멈춰 있고 2초마다 갱신되며 캡슐만 움직입니다
+  $description:vi: Ở chế độ tiết kiệm năng lượng của Windows, bầu trời sau biểu tượng đứng yên và làm mới mỗi 2 giây, chỉ viên nang còn chuyển động
   $options:
   - auto: 60 fps on power, 30 on battery
   - smooth: Always 60 fps
@@ -185,11 +804,83 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - auto: 60 к/с от сети, 30 от батареи
   - smooth: Всегда 60 к/с
   - economy: Всегда 30 к/с
+  $options:de:
+  - auto: 60 fps am Netz, 30 im Akkubetrieb
+  - smooth: Immer 60 fps
+  - economy: Immer 30 fps
+  $options:fr:
+  - auto: 60 i/s sur secteur, 30 sur batterie
+  - smooth: Toujours 60 i/s
+  - economy: Toujours 30 i/s
+  $options:es:
+  - auto: 60 fps con corriente, 30 con batería
+  - smooth: Siempre 60 fps
+  - economy: Siempre 30 fps
+  $options:pt:
+  - auto: 60 fps na tomada, 30 na bateria
+  - smooth: Sempre 60 fps
+  - economy: Sempre 30 fps
+  $options:it:
+  - auto: 60 fps con alimentatore, 30 a batteria
+  - smooth: Sempre 60 fps
+  - economy: Sempre 30 fps
+  $options:pl:
+  - auto: 60 kl./s na zasilaczu, 30 na baterii
+  - smooth: Zawsze 60 kl./s
+  - economy: Zawsze 30 kl./s
+  $options:tr:
+  - auto: Prizde 60 fps, pilde 30
+  - smooth: Her zaman 60 fps
+  - economy: Her zaman 30 fps
+  $options:uk:
+  - auto: 60 к/с від мережі, 30 від батареї
+  - smooth: Завжди 60 к/с
+  - economy: Завжди 30 к/с
+  $options:zh-CN:
+  - auto: 接通电源时 60 fps，使用电池时 30 fps
+  - smooth: 始终 60 fps
+  - economy: 始终 30 fps
+  $options:ja:
+  - auto: 電源接続時 60 fps、バッテリー時 30 fps
+  - smooth: 常に 60 fps
+  - economy: 常に 30 fps
+  $options:ko:
+  - auto: 전원 연결 시 60fps, 배터리 사용 시 30fps
+  - smooth: 항상 60fps
+  - economy: 항상 30fps
+  $options:vi:
+  - auto: 60 fps khi cắm sạc, 30 khi dùng pin
+  - smooth: Luôn 60 fps
+  - economy: Luôn 30 fps
 - debugLog: false
   $name: Debug log
   $name:ru-RU: Журнал отладки
+  $name:de: Debug-Protokoll
+  $name:fr: Journal de débogage
+  $name:es: Registro de depuración
+  $name:pt: Log de depuração
+  $name:it: Log di debug
+  $name:pl: Dziennik debugowania
+  $name:tr: Hata ayıklama günlüğü
+  $name:uk: Журнал налагодження
+  $name:zh-CN: 调试日志
+  $name:ja: デバッグログ
+  $name:ko: 디버그 로그
+  $name:vi: Nhật ký gỡ lỗi
   $description: Also writes skyglass.log to the mod storage folder, for bug reports
-  $description:ru-RU: Дополнительно пишет skyglass.log в папку хранения мода — для сообщений об ошибках
+  $description:ru-RU: Дополнительно пишет skyglass.log в папку хранения мода, для сообщений об ошибках
+  $description:de: Schreibt zusätzlich skyglass.log in den Speicherordner des Mods, für Fehlerberichte
+  $description:fr: Écrit aussi skyglass.log dans le dossier de stockage du mod, pour signaler un bug
+  $description:es: Además escribe skyglass.log en la carpeta de almacenamiento del mod, para informar de errores
+  $description:pt: Também grava skyglass.log na pasta de armazenamento do mod, para relatar bugs
+  $description:it: Scrive anche skyglass.log nella cartella di archiviazione del mod, per segnalare bug
+  $description:pl: Dodatkowo zapisuje skyglass.log w folderze danych moda, do zgłaszania błędów
+  $description:tr: Hata bildirimleri için mod depolama klasörüne ayrıca skyglass.log yazar
+  $description:uk: Додатково пише skyglass.log у папку зберігання мода, для повідомлень про помилки
+  $description:zh-CN: 另外将 skyglass.log 写入模组存储文件夹，便于报告问题
+  $description:ja: 不具合報告用に、Mod の保存フォルダーに skyglass.log も書き出します
+  $description:ko: 버그 신고용으로 모드 저장 폴더에 skyglass.log도 기록합니다
+  $description:vi: Ghi thêm skyglass.log vào thư mục lưu trữ của mod để báo lỗi
 */
 // ==/WindhawkModSettings==
 
@@ -205,6 +896,8 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
 #include <dcomp.h>
 #include <dwmapi.h>
 #include <powrprof.h>
+#include <hidusage.h>
+#include <hidpi.h>
 #include <windows.ui.composition.interop.h>
 
 #undef GetCurrentTime
@@ -309,6 +1002,7 @@ struct Settings {
     std::wstring locationMode = L"auto";
     std::wstring city;
     bool showCityName = true;
+    bool showAirQuality = true;
     std::wstring temperatureUnit = L"auto";
     std::wstring windUnit = L"auto";
     std::wstring pressureUnit = L"auto";
@@ -320,7 +1014,35 @@ struct Settings {
 
 static Settings g_settings;
 static std::mutex g_settingsMutex;
-static std::atomic<bool> g_russian{false};
+// UI languages. The order is the column order of every table below.
+enum Lang { L_EN, L_RU, L_DE, L_FR, L_ES, L_PT, L_IT, L_PL, L_TR, L_UK, L_ZH, L_JA, L_KO, L_VI, L_COUNT };
+// Setting values and the language code sent to the geocoding services.
+static const wchar_t* const kLangCodes[L_COUNT] = {L"en", L"ru", L"de", L"fr", L"es", L"pt", L"it", L"pl", L"tr", L"uk", L"zh", L"ja", L"ko", L"vi"};
+// For DirectWrite: picks the right CJK glyph forms from the system font fallback.
+static const wchar_t* const kLangLocales[L_COUNT] = {L"en-US", L"ru-RU", L"de-DE", L"fr-FR", L"es-ES", L"pt-BR", L"it-IT", L"pl-PL", L"tr-TR", L"uk-UA", L"zh-CN", L"ja-JP", L"ko-KR", L"vi-VN"};
+static std::atomic<int> g_lang{L_EN};
+
+// "Same as Windows": the Windows display language, English if it isn't one of ours.
+static int WindowsLang() {
+    LANGID id = GetUserDefaultUILanguage();
+    switch (PRIMARYLANGID(id)) {
+        case LANG_RUSSIAN: return L_RU;
+        case LANG_GERMAN: return L_DE;
+        case LANG_FRENCH: return L_FR;
+        case LANG_SPANISH: return L_ES;
+        case LANG_PORTUGUESE: return L_PT;
+        case LANG_ITALIAN: return L_IT;
+        case LANG_POLISH: return L_PL;
+        case LANG_TURKISH: return L_TR;
+        case LANG_UKRAINIAN: return L_UK;
+        case LANG_JAPANESE: return L_JA;
+        case LANG_KOREAN: return L_KO;
+        case LANG_VIETNAMESE: return L_VI;
+        case LANG_CHINESE:  // Simplified only; Traditional readers get English
+            return SUBLANGID(id) == SUBLANG_CHINESE_SIMPLIFIED || SUBLANGID(id) == SUBLANG_CHINESE_SINGAPORE ? L_ZH : L_EN;
+    }
+    return L_EN;
+}
 
 static std::wstring ReadStr(const wchar_t* name) {
     return WindhawkUtils::StringSetting::make(name).get();
@@ -332,6 +1054,7 @@ static void LoadSettings() {
     s.locationMode = ReadStr(L"locationMode");
     s.city = ReadStr(L"city");
     s.showCityName = Wh_GetIntSetting(L"showCityName") != 0;
+    s.showAirQuality = Wh_GetIntSetting(L"showAirQuality") != 0;
     s.temperatureUnit = ReadStr(L"temperatureUnit");
     s.windUnit = ReadStr(L"windUnit");
     s.pressureUnit = ReadStr(L"pressureUnit");
@@ -343,7 +1066,10 @@ static void LoadSettings() {
     s.debugLog = Wh_GetIntSetting(L"debugLog") != 0;
     if (s.language.empty()) s.language = L"auto";
     if (s.locationMode.empty()) s.locationMode = L"auto";
-    g_russian = s.language == L"ru" || (s.language != L"en" && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN);
+    int lang = WindowsLang();
+    for (int i = 0; i < L_COUNT; i++)
+        if (s.language == kLangCodes[i]) lang = i;
+    g_lang = lang;
     std::lock_guard lock(g_settingsMutex);
     g_settings = s;
     g_debugLog = s.debugLog || GetFileAttributesW((g_storageDir + L"\\debug.flag").c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -368,10 +1094,10 @@ static Settings CurrentSettings() {
 // Language and units
 // ============================================================================
 
-// Computed in LoadSettings: the panel asks for every string, dozens of times
-// per frame. "Same as Windows" follows the Windows display language only;
-// anything other than Russian gets English.
-static bool IsRussian() { return g_russian; }
+// Computed in LoadSettings: the panel asks for every string, dozens of times per frame.
+static int CurLang() { return g_lang; }
+static bool IsRussian() { return g_lang == L_RU; }
+static const wchar_t* LangCode() { return kLangCodes[CurLang()]; }
 
 static std::wstring RegionCountry() {
     wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
@@ -415,58 +1141,98 @@ static PressUnit CurPressUnit() {
     return IsRussian() ? PressUnit::MmHg : PressUnit::HPa;
 }
 
-// UI strings: [English, Russian]
+// UI strings, one row per language (in Lang order).
 enum StrId {
     S_FEELS, S_WIND, S_HUMIDITY, S_PRESSURE, S_UV, S_VISIBILITY, S_SUN, S_HOURLY, S_WEEK,
     S_NOW, S_TODAY, S_TOMORROW, S_UPDATED, S_NO_CONNECTION, S_LOADING, S_GUSTS, S_SUNSET,
     S_VERY_HUMID, S_DRY, S_COMFORT, S_POOR, S_MEDIUM, S_EXCELLENT, S_KM, S_REFRESH,
     S_PREVIEW, S_RAINBOW, S_AURORA, S_METEORS, S_HAIL, S_BLIZZARD,
-    S_HERE, S_UV_LOW, S_UV_MOD, S_UV_HIGH, S_UV_VHIGH, S_UV_EXT, S_SETTINGS_HINT, S_SET_CITY, S_COUNT
+    S_HERE, S_UV_LOW, S_UV_MOD, S_UV_HIGH, S_UV_VHIGH, S_UV_EXT, S_SETTINGS_HINT, S_SET_CITY, S_PER_HOUR,
+    S_AIR, S_AQI_GOOD, S_AQI_MOD, S_AQI_SENS, S_AQI_BAD, S_AQI_VBAD, S_AQI_HAZ, S_COUNT
 };
 
-static const wchar_t* kStrings[S_COUNT][2] = {
-    {L"Feels like", L"Ощущается как"},
-    {L"Wind", L"Ветер"},
-    {L"Humidity", L"Влажность"},
-    {L"Pressure", L"Давление"},
-    {L"UV index", L"УФ-индекс"},
-    {L"Visibility", L"Видимость"},
-    {L"Sun", L"Солнце"},
-    {L"HOURLY FORECAST", L"ПОЧАСОВОЙ ПРОГНОЗ"},
-    {L"7-DAY FORECAST", L"НА НЕДЕЛЮ"},
-    {L"Now", L"Сейчас"},
-    {L"Today", L"Сегодня"},
-    {L"Tomorrow", L"Завтра"},
-    {L"Updated at", L"Обновлено в"},
-    {L"No connection", L"Нет связи"},
-    {L"Loading…", L"Загрузка…"},
-    {L"gusts", L"порывы"},
-    {L"sunset", L"закат"},
-    {L"Very humid", L"Очень влажно"},
-    {L"Dry", L"Сухо"},
-    {L"Comfortable", L"Комфортно"},
-    {L"Poor", L"Плохая"},
-    {L"Moderate", L"Средняя"},
-    {L"Excellent", L"Отличная"},
-    {L"km", L"км"},
-    {L"Refresh weather", L"Обновить погоду"},
-    {L"Preview", L"Показ эффекта"},
-    {L"Rainbow", L"Радуга"},
-    {L"Northern lights", L"Северное сияние"},
-    {L"Meteors", L"Метеоры"},
-    {L"Hail", L"Град"},
-    {L"Blizzard", L"Метель"},
-    {L"Here", L"Здесь"},
-    {L"low", L"низкий"},
-    {L"moderate", L"умеренный"},
-    {L"high", L"высокий"},
-    {L"very high", L"очень высокий"},
-    {L"extreme", L"экстремальный"},
-    {L"Settings: Windhawk → Skyglass", L"Настройки: Windhawk → Skyglass"},
-    {L"Set your city", L"Укажите город"},
+static const wchar_t* const kStrings[L_COUNT][S_COUNT] = {
+    {L"Feels like", L"Wind", L"Humidity", L"Pressure", L"UV index", L"Visibility", L"Sun", L"HOURLY FORECAST", L"7-DAY FORECAST",
+     L"Now", L"Today", L"Tomorrow", L"Updated at", L"No connection", L"Loading…", L"gusts", L"sunset",
+     L"Very humid", L"Dry", L"Comfortable", L"Poor", L"Moderate", L"Excellent", L"km", L"Refresh weather",
+     L"Preview", L"Rainbow", L"Northern lights", L"Meteors", L"Hail", L"Blizzard",
+     L"Here", L"low", L"moderate", L"high", L"very high", L"extreme", L"Settings: Windhawk → Skyglass", L"Set your city", L"/h", L"Air quality", L"Good", L"Moderate", L"Unhealthy for some", L"Unhealthy", L"Very unhealthy", L"Hazardous"},
+    {L"Ощущается как", L"Ветер", L"Влажность", L"Давление", L"УФ-индекс", L"Видимость", L"Солнце", L"ПОЧАСОВОЙ ПРОГНОЗ", L"НА НЕДЕЛЮ",
+     L"Сейчас", L"Сегодня", L"Завтра", L"Обновлено в", L"Нет связи", L"Загрузка…", L"порывы", L"закат",
+     L"Очень влажно", L"Сухо", L"Комфортно", L"Плохая", L"Средняя", L"Отличная", L"км", L"Обновить погоду",
+     L"Показ эффекта", L"Радуга", L"Северное сияние", L"Метеоры", L"Град", L"Метель",
+     L"Здесь", L"низкий", L"умеренный", L"высокий", L"очень высокий", L"экстремальный", L"Настройки: Windhawk → Skyglass", L"Укажите город", L"/ч", L"Качество воздуха", L"Хорошее", L"Умеренное", L"Вредно для уязвимых", L"Вредное", L"Очень вредное", L"Опасное"},
+    {L"Gefühlt", L"Wind", L"Luftfeuchte", L"Luftdruck", L"UV-Index", L"Sichtweite", L"Sonne", L"STÜNDLICH", L"7 TAGE",
+     L"Jetzt", L"Heute", L"Morgen", L"Stand", L"Offline", L"Lädt…", L"Böen", L"Untergang",
+     L"Sehr feucht", L"Trocken", L"Angenehm", L"Schlecht", L"Mittel", L"Sehr gut", L"km", L"Wetter aktualisieren",
+     L"Vorschau", L"Regenbogen", L"Polarlicht", L"Meteore", L"Hagel", L"Schneesturm",
+     L"Hier", L"niedrig", L"mäßig", L"hoch", L"sehr hoch", L"extrem", L"Einstellungen: Windhawk → Skyglass", L"Stadt festlegen", L"/h", L"Luftqualität", L"Gut", L"Mäßig", L"Für Empfindliche ungesund", L"Ungesund", L"Sehr ungesund", L"Gefährlich"},
+    {L"Ressenti", L"Vent", L"Humidité", L"Pression", L"Indice UV", L"Visibilité", L"Soleil", L"HEURE PAR HEURE", L"7 JOURS",
+     L"Maint.", L"Aujourd’hui", L"Demain", L"Mis à jour à", L"Hors ligne", L"Chargement…", L"rafales", L"coucher",
+     L"Très humide", L"Sec", L"Agréable", L"Mauvaise", L"Moyenne", L"Excellente", L"km", L"Actualiser la météo",
+     L"Aperçu", L"Arc-en-ciel", L"Aurore boréale", L"Météores", L"Grêle", L"Blizzard",
+     L"Ici", L"faible", L"modéré", L"élevé", L"très élevé", L"extrême", L"Réglages : Windhawk → Skyglass", L"Choisir une ville", L"/h", L"Qualité de l’air", L"Bonne", L"Modérée", L"Mauvaise pour sensibles", L"Mauvaise", L"Très mauvaise", L"Dangereuse"},
+    {L"Sensación", L"Viento", L"Humedad", L"Presión", L"Índice UV", L"Visibilidad", L"Sol", L"POR HORAS", L"7 DÍAS",
+     L"Ahora", L"Hoy", L"Mañana", L"Actualizado a las", L"Sin conexión", L"Cargando…", L"ráfagas", L"puesta",
+     L"Muy húmedo", L"Seco", L"Agradable", L"Mala", L"Media", L"Excelente", L"km", L"Actualizar el tiempo",
+     L"Vista previa", L"Arcoíris", L"Aurora boreal", L"Meteoros", L"Granizo", L"Ventisca",
+     L"Aquí", L"bajo", L"moderado", L"alto", L"muy alto", L"extremo", L"Ajustes: Windhawk → Skyglass", L"Indica tu ciudad", L"/h", L"Calidad del aire", L"Buena", L"Moderada", L"Dañina para sensibles", L"Dañina", L"Muy dañina", L"Peligrosa"},
+    {L"Sensação", L"Vento", L"Umidade", L"Pressão", L"Índice UV", L"Visibilidade", L"Sol", L"POR HORA", L"7 DIAS",
+     L"Agora", L"Hoje", L"Amanhã", L"Atualizado às", L"Sem conexão", L"Carregando…", L"rajadas", L"pôr do sol",
+     L"Muito úmido", L"Seco", L"Agradável", L"Ruim", L"Média", L"Excelente", L"km", L"Atualizar o tempo",
+     L"Prévia", L"Arco-íris", L"Aurora boreal", L"Meteoros", L"Granizo", L"Nevasca",
+     L"Aqui", L"baixo", L"moderado", L"alto", L"muito alto", L"extremo", L"Configurações: Windhawk → Skyglass", L"Defina a cidade", L"/h", L"Qualidade do ar", L"Boa", L"Moderada", L"Ruim para sensíveis", L"Ruim", L"Muito ruim", L"Perigosa"},
+    {L"Percepita", L"Vento", L"Umidità", L"Pressione", L"Indice UV", L"Visibilità", L"Sole", L"ORA PER ORA", L"7 GIORNI",
+     L"Ora", L"Oggi", L"Domani", L"Aggiornato alle", L"Non connesso", L"Caricamento…", L"raffiche", L"tramonto",
+     L"Molto umido", L"Secco", L"Gradevole", L"Scarsa", L"Media", L"Ottima", L"km", L"Aggiorna il meteo",
+     L"Anteprima", L"Arcobaleno", L"Aurora boreale", L"Meteore", L"Grandine", L"Bufera di neve",
+     L"Qui", L"basso", L"moderato", L"alto", L"molto alto", L"estremo", L"Impostazioni: Windhawk → Skyglass", L"Imposta la città", L"/h", L"Qualità dell’aria", L"Buona", L"Moderata", L"Nociva per i sensibili", L"Nociva", L"Molto nociva", L"Pericolosa"},
+    {L"Odczuwalna", L"Wiatr", L"Wilgotność", L"Ciśnienie", L"Indeks UV", L"Widoczność", L"Słońce", L"CO GODZINĘ", L"7 DNI",
+     L"Teraz", L"Dziś", L"Jutro", L"Aktualizacja", L"Brak połączenia", L"Ładowanie…", L"porywy", L"zachód",
+     L"Bardzo wilgotno", L"Sucho", L"Komfortowo", L"Słaba", L"Średnia", L"Doskonała", L"km", L"Odśwież pogodę",
+     L"Podgląd", L"Tęcza", L"Zorza polarna", L"Meteory", L"Grad", L"Zamieć",
+     L"Tutaj", L"niski", L"umiarkowany", L"wysoki", L"bardzo wysoki", L"ekstremalny", L"Ustawienia: Windhawk → Skyglass", L"Podaj miasto", L"/h", L"Jakość powietrza", L"Dobra", L"Umiarkowana", L"Szkodliwa dla wrażliwych", L"Szkodliwa", L"Bardzo szkodliwa", L"Niebezpieczna"},
+    {L"Hissedilen", L"Rüzgar", L"Nem", L"Basınç", L"UV indeksi", L"Görüş", L"Güneş", L"SAATLİK", L"7 GÜNLÜK",
+     L"Şimdi", L"Bugün", L"Yarın", L"Güncelleme", L"Bağlantı yok", L"Yükleniyor…", L"hamle", L"gün batımı",
+     L"Çok nemli", L"Kuru", L"Rahat", L"Kötü", L"Orta", L"Mükemmel", L"km", L"Hava durumunu yenile",
+     L"Önizleme", L"Gökkuşağı", L"Kuzey ışıkları", L"Meteorlar", L"Dolu", L"Tipi",
+     L"Burası", L"düşük", L"orta", L"yüksek", L"çok yüksek", L"aşırı", L"Ayarlar: Windhawk → Skyglass", L"Şehrinizi girin", L"/sa", L"Hava kalitesi", L"İyi", L"Orta", L"Hassaslar için sağlıksız", L"Sağlıksız", L"Çok sağlıksız", L"Tehlikeli"},
+    {L"Відчувається як", L"Вітер", L"Вологість", L"Тиск", L"УФ-індекс", L"Видимість", L"Сонце", L"ПОГОДИННИЙ ПРОГНОЗ", L"НА ТИЖДЕНЬ",
+     L"Зараз", L"Сьогодні", L"Завтра", L"Оновлено о", L"Немає зв’язку", L"Завантаження…", L"пориви", L"захід",
+     L"Дуже волого", L"Сухо", L"Комфортно", L"Погана", L"Середня", L"Відмінна", L"км", L"Оновити погоду",
+     L"Показ ефекту", L"Веселка", L"Північне сяйво", L"Метеори", L"Град", L"Хуртовина",
+     L"Тут", L"низький", L"помірний", L"високий", L"дуже високий", L"екстремальний", L"Налаштування: Windhawk → Skyglass", L"Вкажіть місто", L"/год", L"Якість повітря", L"Добра", L"Помірна", L"Шкідлива для вразливих", L"Шкідлива", L"Дуже шкідлива", L"Небезпечна"},
+    {L"体感", L"风", L"湿度", L"气压", L"紫外线指数", L"能见度", L"太阳", L"逐小时预报", L"7 日预报",
+     L"现在", L"今天", L"明天", L"更新于", L"无网络连接", L"加载中…", L"阵风", L"日落",
+     L"非常潮湿", L"干燥", L"舒适", L"差", L"中等", L"极佳", L"公里", L"刷新天气",
+     L"预览", L"彩虹", L"极光", L"流星", L"冰雹", L"暴风雪",
+     L"当前位置", L"低", L"中等", L"高", L"很高", L"极高", L"设置：Windhawk → Skyglass", L"请设置城市", L"/小时", L"空气质量", L"优", L"良", L"对敏感人群不健康", L"不健康", L"非常不健康", L"危险"},
+    {L"体感", L"風", L"湿度", L"気圧", L"UV指数", L"視程", L"太陽", L"1時間ごとの予報", L"7日間の予報",
+     L"現在", L"今日", L"明日", L"更新", L"オフライン", L"読み込み中…", L"突風", L"日の入り",
+     L"多湿", L"乾燥", L"快適", L"悪い", L"普通", L"良好", L"km", L"天気を更新",
+     L"プレビュー", L"虹", L"オーロラ", L"流星", L"ひょう", L"吹雪",
+     L"現在地", L"弱い", L"中程度", L"強い", L"非常に強い", L"極端に強い", L"設定: Windhawk → Skyglass", L"都市を設定", L"/時", L"大気質", L"良好", L"普通", L"敏感な人に不健康", L"不健康", L"非常に不健康", L"危険"},
+    {L"체감", L"바람", L"습도", L"기압", L"자외선 지수", L"가시거리", L"해", L"시간별 예보", L"7일 예보",
+     L"지금", L"오늘", L"내일", L"업데이트", L"연결 없음", L"불러오는 중…", L"돌풍", L"일몰",
+     L"매우 습함", L"건조", L"쾌적", L"나쁨", L"보통", L"좋음", L"km", L"날씨 새로 고침",
+     L"미리 보기", L"무지개", L"오로라", L"유성", L"우박", L"눈보라",
+     L"현재 위치", L"낮음", L"보통", L"높음", L"매우 높음", L"위험", L"설정: Windhawk → Skyglass", L"도시 설정", L"/시", L"대기질", L"좋음", L"보통", L"민감군 나쁨", L"나쁨", L"매우 나쁨", L"위험"},
+    {L"Cảm giác", L"Gió", L"Độ ẩm", L"Áp suất", L"Chỉ số UV", L"Tầm nhìn", L"Mặt trời", L"THEO GIỜ", L"7 NGÀY",
+     L"Bây giờ", L"Hôm nay", L"Ngày mai", L"Cập nhật lúc", L"Mất kết nối", L"Đang tải…", L"giật", L"hoàng hôn",
+     L"Rất ẩm", L"Khô", L"Dễ chịu", L"Kém", L"Trung bình", L"Rất tốt", L"km", L"Cập nhật thời tiết",
+     L"Xem trước", L"Cầu vồng", L"Cực quang", L"Sao băng", L"Mưa đá", L"Bão tuyết",
+     L"Tại đây", L"thấp", L"trung bình", L"cao", L"rất cao", L"cực cao", L"Cài đặt: Windhawk → Skyglass", L"Chọn thành phố", L"/giờ", L"Chất lượng không khí", L"Tốt", L"Trung bình", L"Không tốt cho nhóm nhạy cảm", L"Không tốt", L"Rất không tốt", L"Nguy hại"},
 };
 
-static const wchar_t* T(StrId id) { return kStrings[id][IsRussian() ? 1 : 0]; }
+static const wchar_t* T(StrId id) { return kStrings[CurLang()][id]; }
+
+// Decimal comma where the language writes one ("1,5 km").
+static void LocalDecimal(wchar_t* s) {
+    int l = CurLang();
+    if (l == L_EN || l == L_ZH || l == L_JA || l == L_KO) return;
+    for (; *s; s++)
+        if (*s == L'.') *s = L',';
+}
 
 // ============================================================================
 // Sky: sun, moon, color (port of sky-core.js from SkyWidget)
@@ -680,6 +1446,8 @@ struct HourW {
     double t = 0, temp = 0;
     int code = 0, pop = -1;
     bool isDay = true;
+    CurrentW c;         // everything the forecast says about this hour (what the panel shows when you tap it)
+    bool full = false;  // `c` is filled in (old cached answers only have the fields above)
 };
 
 struct DayW {
@@ -690,6 +1458,9 @@ struct DayW {
 struct Place {
     double lat = NAN, lon = NAN;
     std::wstring name;
+    std::wstring lang;      // the language the name was looked up in
+    int64_t id = 0;         // City mode: the Open-Meteo (GeoNames) id of the city
+    bool resolved = false;  // City mode: the name lookup for `lang` got its answers
     bool valid() const { return !std::isnan(lat) && !std::isnan(lon); }
 };
 
@@ -702,6 +1473,8 @@ struct WeatherData {
     std::vector<DayW> daily;
     SkyWeather sky;
     double kp = 0;
+    double aqi = NAN, pm25 = NAN, pm10 = NAN;  // air quality (US AQI, µg/m³); NAN = not shown
+    double aqiAt = 0;                          // when it was read: an old reading is not shown
     bool error = false;
     double utcOffset = NAN;  // the place's offset from UTC in seconds (from the Open-Meteo response)
     bool noPlace = false;  // place unknown (geolocation off, city not found)
@@ -805,42 +1578,156 @@ static SkyWeather Preset(const std::wstring& name, int* code) {
     return w;
 }
 
-// WMO weather code labels: [short en, full en, short ru, full ru]
+// WMO weather code labels: a short one for the capsule and a full one for the panel.
+static const int kWmoCodes[] = {0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99};
+static constexpr int WMO_N = sizeof(kWmoCodes) / sizeof(kWmoCodes[0]);
+// [language][code index] = {short, full}, codes in kWmoCodes order.
+static const wchar_t* const kWmo[L_COUNT][WMO_N][2] = {
+    {{L"Clear", L"Clear sky"}, {L"Mostly clear", L"Mostly clear"}, {L"Partly cloudy", L"Partly cloudy"}, {L"Overcast", L"Overcast"},
+     {L"Fog", L"Fog"}, {L"Fog", L"Rime fog"},
+     {L"Drizzle", L"Light drizzle"}, {L"Drizzle", L"Drizzle"}, {L"Drizzle", L"Heavy drizzle"},
+     {L"Icy drizzle", L"Freezing drizzle"}, {L"Icy drizzle", L"Heavy freezing drizzle"},
+     {L"Light rain", L"Light rain"}, {L"Rain", L"Rain"}, {L"Heavy rain", L"Heavy rain"},
+     {L"Icy rain", L"Freezing rain"}, {L"Icy rain", L"Heavy freezing rain"},
+     {L"Light snow", L"Light snow"}, {L"Snow", L"Snow"}, {L"Heavy snow", L"Heavy snow"}, {L"Snow grains", L"Snow grains"},
+     {L"Showers", L"Light showers"}, {L"Showers", L"Showers"}, {L"Downpour", L"Violent showers"},
+     {L"Snow", L"Snow showers"}, {L"Snowstorm", L"Heavy snow showers"},
+     {L"Thunderstorm", L"Thunderstorm"}, {L"Storm, hail", L"Thunderstorm with hail"}, {L"Storm, hail", L"Severe storm with hail"}},
+    {{L"Ясно", L"Ясно"}, {L"Малооблачно", L"Преимущественно ясно"}, {L"Облачно", L"Переменная облачность"}, {L"Пасмурно", L"Пасмурно"},
+     {L"Туман", L"Туман"}, {L"Туман", L"Туман с изморозью"},
+     {L"Морось", L"Слабая морось"}, {L"Морось", L"Морось"}, {L"Морось", L"Сильная морось"},
+     {L"Гололёд", L"Ледяная морось"}, {L"Гололёд", L"Сильная ледяная морось"},
+     {L"Дождик", L"Небольшой дождь"}, {L"Дождь", L"Дождь"}, {L"Ливень", L"Сильный дождь"},
+     {L"Гололёд", L"Ледяной дождь"}, {L"Гололёд", L"Сильный ледяной дождь"},
+     {L"Снежок", L"Небольшой снег"}, {L"Снег", L"Снег"}, {L"Снегопад", L"Сильный снег"}, {L"Крупа", L"Снежная крупа"},
+     {L"Ливень", L"Небольшой ливень"}, {L"Ливень", L"Ливень"}, {L"Ливень", L"Сильный ливень"},
+     {L"Снег", L"Снежный заряд"}, {L"Снегопад", L"Сильный снегопад"},
+     {L"Гроза", L"Гроза"}, {L"Гроза, град", L"Гроза с градом"}, {L"Гроза, град", L"Сильная гроза с градом"}},
+    {{L"Klar", L"Klarer Himmel"}, {L"Heiter", L"Überwiegend klar"}, {L"Wolkig", L"Teils bewölkt"}, {L"Bedeckt", L"Bedeckt"},
+     {L"Nebel", L"Nebel"}, {L"Nebel", L"Reifnebel"},
+     {L"Niesel", L"Leichter Nieselregen"}, {L"Niesel", L"Nieselregen"}, {L"Niesel", L"Starker Nieselregen"},
+     {L"Glätte", L"Gefrierender Niesel"}, {L"Glätte", L"Starker gefrierender Niesel"},
+     {L"Etwas Regen", L"Leichter Regen"}, {L"Regen", L"Regen"}, {L"Starkregen", L"Starker Regen"},
+     {L"Glatteis", L"Gefrierender Regen"}, {L"Glatteis", L"Starker gefrierender Regen"},
+     {L"Etwas Schnee", L"Leichter Schneefall"}, {L"Schnee", L"Schneefall"}, {L"Viel Schnee", L"Starker Schneefall"}, {L"Griesel", L"Schneegriesel"},
+     {L"Schauer", L"Leichte Schauer"}, {L"Schauer", L"Regenschauer"}, {L"Wolkenbruch", L"Heftige Schauer"},
+     {L"Schnee", L"Schneeschauer"}, {L"Viel Schnee", L"Starke Schneeschauer"},
+     {L"Gewitter", L"Gewitter"}, {L"Hagelgewitter", L"Gewitter mit Hagel"}, {L"Hagelgewitter", L"Schweres Gewitter mit Hagel"}},
+    {{L"Dégagé", L"Ciel dégagé"}, {L"Peu nuageux", L"Plutôt dégagé"}, {L"Nuageux", L"Partiellement nuageux"}, {L"Couvert", L"Couvert"},
+     {L"Brouillard", L"Brouillard"}, {L"Brouillard", L"Brouillard givrant"},
+     {L"Bruine", L"Bruine légère"}, {L"Bruine", L"Bruine"}, {L"Bruine", L"Bruine forte"},
+     {L"Verglas", L"Bruine verglaçante"}, {L"Verglas", L"Forte bruine verglaçante"},
+     {L"Pluie faible", L"Pluie faible"}, {L"Pluie", L"Pluie"}, {L"Forte pluie", L"Forte pluie"},
+     {L"Verglas", L"Pluie verglaçante"}, {L"Verglas", L"Forte pluie verglaçante"},
+     {L"Peu de neige", L"Neige faible"}, {L"Neige", L"Neige"}, {L"Forte neige", L"Forte neige"}, {L"Grésil", L"Neige en grains"},
+     {L"Averses", L"Averses faibles"}, {L"Averses", L"Averses"}, {L"Déluge", L"Averses violentes"},
+     {L"Neige", L"Averses de neige"}, {L"Forte neige", L"Fortes averses de neige"},
+     {L"Orage", L"Orage"}, {L"Orage, grêle", L"Orage avec grêle"}, {L"Orage, grêle", L"Violent orage avec grêle"}},
+    {{L"Despejado", L"Cielo despejado"}, {L"Poco nuboso", L"Mayormente despejado"}, {L"Nuboso", L"Parcialmente nublado"}, {L"Cubierto", L"Cubierto"},
+     {L"Niebla", L"Niebla"}, {L"Niebla", L"Niebla helada"},
+     {L"Llovizna", L"Llovizna ligera"}, {L"Llovizna", L"Llovizna"}, {L"Llovizna", L"Llovizna intensa"},
+     {L"Hielo", L"Llovizna helada"}, {L"Hielo", L"Llovizna helada intensa"},
+     {L"Lluvia débil", L"Lluvia débil"}, {L"Lluvia", L"Lluvia"}, {L"Lluvia fuerte", L"Lluvia fuerte"},
+     {L"Hielo", L"Lluvia helada"}, {L"Hielo", L"Lluvia helada intensa"},
+     {L"Poca nieve", L"Nieve débil"}, {L"Nieve", L"Nieve"}, {L"Nevada", L"Nevada intensa"}, {L"Nieve", L"Granos de nieve"},
+     {L"Chubascos", L"Chubascos débiles"}, {L"Chubascos", L"Chubascos"}, {L"Aguacero", L"Chubascos violentos"},
+     {L"Nieve", L"Chubascos de nieve"}, {L"Nevada", L"Chubascos de nieve fuertes"},
+     {L"Tormenta", L"Tormenta"}, {L"Granizada", L"Tormenta con granizo"}, {L"Granizada", L"Tormenta fuerte con granizo"}},
+    {{L"Céu limpo", L"Céu limpo"}, {L"Pouco nublado", L"Predominantemente limpo"}, {L"Nublado", L"Parcialmente nublado"}, {L"Encoberto", L"Encoberto"},
+     {L"Neblina", L"Neblina"}, {L"Neblina", L"Neblina com geada"},
+     {L"Garoa", L"Garoa fraca"}, {L"Garoa", L"Garoa"}, {L"Garoa", L"Garoa forte"},
+     {L"Gelo", L"Garoa congelante"}, {L"Gelo", L"Garoa congelante forte"},
+     {L"Chuva fraca", L"Chuva fraca"}, {L"Chuva", L"Chuva"}, {L"Chuva forte", L"Chuva forte"},
+     {L"Gelo", L"Chuva congelante"}, {L"Gelo", L"Chuva congelante forte"},
+     {L"Pouca neve", L"Neve fraca"}, {L"Neve", L"Neve"}, {L"Nevasca", L"Neve forte"}, {L"Neve", L"Grãos de neve"},
+     {L"Pancadas", L"Pancadas fracas"}, {L"Pancadas", L"Pancadas de chuva"}, {L"Temporal", L"Pancadas fortes"},
+     {L"Neve", L"Pancadas de neve"}, {L"Nevasca", L"Pancadas de neve fortes"},
+     {L"Trovoada", L"Trovoada"}, {L"Granizo", L"Trovoada com granizo"}, {L"Granizo", L"Trovoada forte com granizo"}},
+    {{L"Sereno", L"Cielo sereno"}, {L"Poco nuvoloso", L"Prevalentemente sereno"}, {L"Nuvoloso", L"Parzialmente nuvoloso"}, {L"Coperto", L"Coperto"},
+     {L"Nebbia", L"Nebbia"}, {L"Nebbia", L"Nebbia con brina"},
+     {L"Pioviggine", L"Pioviggine debole"}, {L"Pioviggine", L"Pioviggine"}, {L"Pioviggine", L"Pioviggine forte"},
+     {L"Gelicidio", L"Pioviggine gelata"}, {L"Gelicidio", L"Pioviggine gelata forte"},
+     {L"Pioggerella", L"Pioggia debole"}, {L"Pioggia", L"Pioggia"}, {L"Pioggia forte", L"Pioggia forte"},
+     {L"Gelicidio", L"Pioggia gelata"}, {L"Gelicidio", L"Pioggia gelata forte"},
+     {L"Neve debole", L"Neve debole"}, {L"Neve", L"Neve"}, {L"Neve forte", L"Neve forte"}, {L"Neve", L"Neve granulosa"},
+     {L"Rovesci", L"Rovesci deboli"}, {L"Rovesci", L"Rovesci"}, {L"Nubifragio", L"Rovesci violenti"},
+     {L"Neve", L"Rovesci di neve"}, {L"Bufera", L"Forti rovesci di neve"},
+     {L"Temporale", L"Temporale"}, {L"Grandine", L"Temporale con grandine"}, {L"Grandine", L"Forte temporale con grandine"}},
+    {{L"Bezchmurnie", L"Bezchmurnie"}, {L"Pogodnie", L"Przeważnie pogodnie"}, {L"Zachmurzenie", L"Częściowe zachmurzenie"}, {L"Pochmurno", L"Całkowite zachmurzenie"},
+     {L"Mgła", L"Mgła"}, {L"Mgła", L"Mgła osadzająca szadź"},
+     {L"Mżawka", L"Słaba mżawka"}, {L"Mżawka", L"Mżawka"}, {L"Mżawka", L"Silna mżawka"},
+     {L"Gołoledź", L"Marznąca mżawka"}, {L"Gołoledź", L"Silna marznąca mżawka"},
+     {L"Słaby deszcz", L"Słaby deszcz"}, {L"Deszcz", L"Deszcz"}, {L"Ulewa", L"Silny deszcz"},
+     {L"Gołoledź", L"Marznący deszcz"}, {L"Gołoledź", L"Silny marznący deszcz"},
+     {L"Słaby śnieg", L"Słaby śnieg"}, {L"Śnieg", L"Śnieg"}, {L"Śnieżyca", L"Silny śnieg"}, {L"Śnieg", L"Śnieg ziarnisty"},
+     {L"Przelotny", L"Słabe przelotne opady"}, {L"Przelotny", L"Przelotne opady deszczu"}, {L"Ulewa", L"Gwałtowne ulewy"},
+     {L"Śnieg", L"Przelotny śnieg"}, {L"Śnieżyca", L"Silne przelotne opady śniegu"},
+     {L"Burza", L"Burza"}, {L"Burza, grad", L"Burza z gradem"}, {L"Burza, grad", L"Silna burza z gradem"}},
+    {{L"Açık", L"Açık"}, {L"Az bulutlu", L"Çoğunlukla açık"}, {L"Bulutlu", L"Parçalı bulutlu"}, {L"Kapalı", L"Kapalı"},
+     {L"Sis", L"Sis"}, {L"Sis", L"Kırağılı sis"},
+     {L"Çisenti", L"Hafif çisenti"}, {L"Çisenti", L"Çisenti"}, {L"Çisenti", L"Yoğun çisenti"},
+     {L"Buzlanma", L"Donan çisenti"}, {L"Buzlanma", L"Yoğun donan çisenti"},
+     {L"Hafif yağmur", L"Hafif yağmur"}, {L"Yağmur", L"Yağmur"}, {L"Sağanak", L"Kuvvetli yağmur"},
+     {L"Buzlanma", L"Donan yağmur"}, {L"Buzlanma", L"Kuvvetli donan yağmur"},
+     {L"Hafif kar", L"Hafif kar"}, {L"Kar", L"Kar"}, {L"Yoğun kar", L"Yoğun kar"}, {L"Kar", L"Kar taneleri"},
+     {L"Sağanak", L"Hafif sağanak"}, {L"Sağanak", L"Sağanak yağış"}, {L"Sağanak", L"Şiddetli sağanak"},
+     {L"Kar", L"Kar sağanağı"}, {L"Tipi", L"Yoğun kar sağanağı"},
+     {L"Fırtına", L"Gök gürültülü fırtına"}, {L"Dolu", L"Dolulu fırtına"}, {L"Dolu", L"Şiddetli dolulu fırtına"}},
+    {{L"Ясно", L"Ясно"}, {L"Малохмарно", L"Переважно ясно"}, {L"Хмарно", L"Мінлива хмарність"}, {L"Похмуро", L"Похмуро"},
+     {L"Туман", L"Туман"}, {L"Туман", L"Туман з памороззю"},
+     {L"Мряка", L"Слабка мряка"}, {L"Мряка", L"Мряка"}, {L"Мряка", L"Сильна мряка"},
+     {L"Ожеледь", L"Крижана мряка"}, {L"Ожеледь", L"Сильна крижана мряка"},
+     {L"Дощик", L"Невеликий дощ"}, {L"Дощ", L"Дощ"}, {L"Злива", L"Сильний дощ"},
+     {L"Ожеледь", L"Крижаний дощ"}, {L"Ожеледь", L"Сильний крижаний дощ"},
+     {L"Сніжок", L"Невеликий сніг"}, {L"Сніг", L"Сніг"}, {L"Снігопад", L"Сильний сніг"}, {L"Крупа", L"Снігова крупа"},
+     {L"Злива", L"Невелика злива"}, {L"Злива", L"Злива"}, {L"Злива", L"Сильна злива"},
+     {L"Сніг", L"Сніговий заряд"}, {L"Снігопад", L"Сильний снігопад"},
+     {L"Гроза", L"Гроза"}, {L"Гроза, град", L"Гроза з градом"}, {L"Гроза, град", L"Сильна гроза з градом"}},
+    {{L"晴", L"晴朗"}, {L"少云", L"大部晴朗"}, {L"多云", L"局部多云"}, {L"阴", L"阴天"},
+     {L"雾", L"雾"}, {L"雾", L"雾凇"},
+     {L"毛毛雨", L"小毛毛雨"}, {L"毛毛雨", L"毛毛雨"}, {L"毛毛雨", L"大毛毛雨"},
+     {L"冻毛毛雨", L"冻毛毛雨"}, {L"冻毛毛雨", L"强冻毛毛雨"},
+     {L"小雨", L"小雨"}, {L"中雨", L"中雨"}, {L"大雨", L"大雨"},
+     {L"冻雨", L"冻雨"}, {L"冻雨", L"强冻雨"},
+     {L"小雪", L"小雪"}, {L"中雪", L"中雪"}, {L"大雪", L"大雪"}, {L"米雪", L"米雪"},
+     {L"阵雨", L"小阵雨"}, {L"阵雨", L"阵雨"}, {L"暴雨", L"强阵雨"},
+     {L"阵雪", L"阵雪"}, {L"大阵雪", L"强阵雪"},
+     {L"雷阵雨", L"雷暴"}, {L"雷暴冰雹", L"雷暴伴冰雹"}, {L"雷暴冰雹", L"强雷暴伴冰雹"}},
+    {{L"快晴", L"快晴"}, {L"晴れ", L"おおむね晴れ"}, {L"一部曇り", L"晴れ時々曇り"}, {L"曇り", L"曇り"},
+     {L"霧", L"霧"}, {L"霧", L"着氷性の霧"},
+     {L"霧雨", L"弱い霧雨"}, {L"霧雨", L"霧雨"}, {L"霧雨", L"強い霧雨"},
+     {L"着氷性霧雨", L"着氷性の霧雨"}, {L"着氷性霧雨", L"強い着氷性の霧雨"},
+     {L"小雨", L"小雨"}, {L"雨", L"雨"}, {L"大雨", L"大雨"},
+     {L"着氷性の雨", L"着氷性の雨"}, {L"着氷性の雨", L"強い着氷性の雨"},
+     {L"小雪", L"小雪"}, {L"雪", L"雪"}, {L"大雪", L"大雪"}, {L"霧雪", L"霧雪"},
+     {L"にわか雨", L"弱いにわか雨"}, {L"にわか雨", L"にわか雨"}, {L"豪雨", L"激しいにわか雨"},
+     {L"にわか雪", L"にわか雪"}, {L"大雪", L"強いにわか雪"},
+     {L"雷雨", L"雷雨"}, {L"雷雨・ひょう", L"ひょうを伴う雷雨"}, {L"雷雨・ひょう", L"ひょうを伴う激しい雷雨"}},
+    {{L"맑음", L"맑음"}, {L"대체로 맑음", L"대체로 맑음"}, {L"구름 조금", L"구름 조금"}, {L"흐림", L"흐림"},
+     {L"안개", L"안개"}, {L"안개", L"서리 안개"},
+     {L"이슬비", L"약한 이슬비"}, {L"이슬비", L"이슬비"}, {L"이슬비", L"강한 이슬비"},
+     {L"어는 이슬비", L"어는 이슬비"}, {L"어는 이슬비", L"강한 어는 이슬비"},
+     {L"약한 비", L"약한 비"}, {L"비", L"비"}, {L"강한 비", L"강한 비"},
+     {L"어는 비", L"어는 비"}, {L"어는 비", L"강한 어는 비"},
+     {L"약한 눈", L"약한 눈"}, {L"눈", L"눈"}, {L"폭설", L"강한 눈"}, {L"싸락눈", L"싸락눈"},
+     {L"소나기", L"약한 소나기"}, {L"소나기", L"소나기"}, {L"폭우", L"강한 소나기"},
+     {L"눈", L"소낙눈"}, {L"폭설", L"강한 소낙눈"},
+     {L"뇌우", L"뇌우"}, {L"뇌우, 우박", L"우박을 동반한 뇌우"}, {L"뇌우, 우박", L"우박을 동반한 강한 뇌우"}},
+    {{L"Trời quang", L"Trời quang"}, {L"Ít mây", L"Phần lớn quang đãng"}, {L"Có mây", L"Mây rải rác"}, {L"Nhiều mây", L"U ám"},
+     {L"Sương mù", L"Sương mù"}, {L"Sương mù", L"Sương mù đóng băng"},
+     {L"Mưa phùn", L"Mưa phùn nhẹ"}, {L"Mưa phùn", L"Mưa phùn"}, {L"Mưa phùn", L"Mưa phùn dày"},
+     {L"Mưa băng", L"Mưa phùn đóng băng"}, {L"Mưa băng", L"Mưa phùn đóng băng dày"},
+     {L"Mưa nhỏ", L"Mưa nhỏ"}, {L"Mưa", L"Mưa vừa"}, {L"Mưa to", L"Mưa to"},
+     {L"Mưa băng", L"Mưa đóng băng"}, {L"Mưa băng", L"Mưa đóng băng to"},
+     {L"Tuyết nhẹ", L"Tuyết rơi nhẹ"}, {L"Tuyết", L"Tuyết rơi"}, {L"Tuyết dày", L"Tuyết rơi dày"}, {L"Tuyết hạt", L"Tuyết hạt"},
+     {L"Mưa rào", L"Mưa rào nhẹ"}, {L"Mưa rào", L"Mưa rào"}, {L"Mưa lớn", L"Mưa rào rất to"},
+     {L"Tuyết", L"Mưa tuyết rào"}, {L"Bão tuyết", L"Mưa tuyết rào dày"},
+     {L"Dông", L"Dông"}, {L"Dông, mưa đá", L"Dông kèm mưa đá"}, {L"Dông, mưa đá", L"Dông mạnh kèm mưa đá"}},
+};
+
 static const wchar_t* WmoText(int code, bool full) {
-    struct E { int c; const wchar_t* s[4]; };
-    static const E table[] = {
-        {0, {L"Clear", L"Clear sky", L"Ясно", L"Ясно"}},
-        {1, {L"Mostly clear", L"Mostly clear", L"Малооблачно", L"Преимущественно ясно"}},
-        {2, {L"Partly cloudy", L"Partly cloudy", L"Облачно", L"Переменная облачность"}},
-        {3, {L"Overcast", L"Overcast", L"Пасмурно", L"Пасмурно"}},
-        {45, {L"Fog", L"Fog", L"Туман", L"Туман"}},
-        {48, {L"Fog", L"Rime fog", L"Туман", L"Туман с изморозью"}},
-        {51, {L"Drizzle", L"Light drizzle", L"Морось", L"Слабая морось"}},
-        {53, {L"Drizzle", L"Drizzle", L"Морось", L"Морось"}},
-        {55, {L"Drizzle", L"Heavy drizzle", L"Морось", L"Сильная морось"}},
-        {56, {L"Icy drizzle", L"Freezing drizzle", L"Гололёд", L"Ледяная морось"}},
-        {57, {L"Icy drizzle", L"Heavy freezing drizzle", L"Гололёд", L"Сильная ледяная морось"}},
-        {61, {L"Light rain", L"Light rain", L"Дождик", L"Небольшой дождь"}},
-        {63, {L"Rain", L"Rain", L"Дождь", L"Дождь"}},
-        {65, {L"Heavy rain", L"Heavy rain", L"Ливень", L"Сильный дождь"}},
-        {66, {L"Icy rain", L"Freezing rain", L"Гололёд", L"Ледяной дождь"}},
-        {67, {L"Icy rain", L"Heavy freezing rain", L"Гололёд", L"Сильный ледяной дождь"}},
-        {71, {L"Light snow", L"Light snow", L"Снежок", L"Небольшой снег"}},
-        {73, {L"Snow", L"Snow", L"Снег", L"Снег"}},
-        {75, {L"Heavy snow", L"Heavy snow", L"Снегопад", L"Сильный снег"}},
-        {77, {L"Snow grains", L"Snow grains", L"Крупа", L"Снежная крупа"}},
-        {80, {L"Showers", L"Light showers", L"Ливень", L"Небольшой ливень"}},
-        {81, {L"Showers", L"Showers", L"Ливень", L"Ливень"}},
-        {82, {L"Downpour", L"Violent showers", L"Ливень", L"Сильный ливень"}},
-        {85, {L"Snow", L"Snow showers", L"Снег", L"Снежный заряд"}},
-        {86, {L"Snowstorm", L"Heavy snow showers", L"Снегопад", L"Сильный снегопад"}},
-        {95, {L"Thunderstorm", L"Thunderstorm", L"Гроза", L"Гроза"}},
-        {96, {L"Storm, hail", L"Thunderstorm with hail", L"Гроза, град", L"Гроза с градом"}},
-        {99, {L"Storm, hail", L"Severe storm with hail", L"Гроза, град", L"Сильная гроза с градом"}},
-    };
-    int idx = (IsRussian() ? 2 : 0) + (full ? 1 : 0);
-    for (auto& e : table)
-        if (e.c == code) return e.s[idx];
+    for (int i = 0; i < WMO_N; i++)
+        if (kWmoCodes[i] == code) return kWmo[CurLang()][i][full ? 1 : 0];
     return L"—";
 }
 
@@ -862,10 +1749,30 @@ static Icon WmoIcon(int code, bool isDay) {
 }
 
 static std::wstring WindDir(double deg) {
-    static const wchar_t* ru[] = {L"С", L"ССВ", L"СВ", L"ВСВ", L"В", L"ВЮВ", L"ЮВ", L"ЮЮВ", L"Ю", L"ЮЮЗ", L"ЮЗ", L"ЗЮЗ", L"З", L"ЗСЗ", L"СЗ", L"ССЗ"};
-    static const wchar_t* en[] = {L"N", L"NNE", L"NE", L"ENE", L"E", L"ESE", L"SE", L"SSE", L"S", L"SSW", L"SW", L"WSW", L"W", L"WNW", L"NW", L"NNW"};
-    int i = ((int)std::lround(std::fmod(std::fmod(deg, 360) + 360, 360) / 22.5)) % 16;
-    return IsRussian() ? ru[i] : en[i];
+    static const wchar_t* const en[] = {L"N", L"NNE", L"NE", L"ENE", L"E", L"ESE", L"SE", L"SSE", L"S", L"SSW", L"SW", L"WSW", L"W", L"WNW", L"NW", L"NNW"};
+    static const wchar_t* const ru[] = {L"С", L"ССВ", L"СВ", L"ВСВ", L"В", L"ВЮВ", L"ЮВ", L"ЮЮВ", L"Ю", L"ЮЮЗ", L"ЮЗ", L"ЗЮЗ", L"З", L"ЗСЗ", L"СЗ", L"ССЗ"};
+    static const wchar_t* const de[] = {L"N", L"NNO", L"NO", L"ONO", L"O", L"OSO", L"SO", L"SSO", L"S", L"SSW", L"SW", L"WSW", L"W", L"WNW", L"NW", L"NNW"};
+    static const wchar_t* const ro[] = {L"N", L"NNE", L"NE", L"ENE", L"E", L"ESE", L"SE", L"SSE", L"S", L"SSO", L"SO", L"OSO", L"O", L"ONO", L"NO", L"NNO"};
+    static const wchar_t* const tr[] = {L"K", L"KKD", L"KD", L"DKD", L"D", L"DGD", L"GD", L"GGD", L"G", L"GGB", L"GB", L"BGB", L"B", L"BKB", L"KB", L"KKB"};
+    static const wchar_t* const ja[] = {L"北", L"北北東", L"北東", L"東北東", L"東", L"東南東", L"南東", L"南南東", L"南", L"南南西", L"南西", L"西南西", L"西", L"西北西", L"北西", L"北北西"};
+    static const wchar_t* const ko[] = {L"북", L"북북동", L"북동", L"동북동", L"동", L"동남동", L"남동", L"남남동", L"남", L"남남서", L"남서", L"서남서", L"서", L"서북서", L"북서", L"북북서"};
+    static const wchar_t* const vi[] = {L"B", L"BĐB", L"ĐB", L"ĐĐB", L"Đ", L"ĐĐN", L"ĐN", L"NĐN", L"N", L"NTN", L"TN", L"TTN", L"T", L"TTB", L"TB", L"BTB"};
+    static const wchar_t* const uk8[] = {L"Пн", L"ПнСх", L"Сх", L"ПдСх", L"Пд", L"ПдЗх", L"Зх", L"ПнЗх"};
+    static const wchar_t* const zh8[] = {L"北", L"东北", L"东", L"东南", L"南", L"西南", L"西", L"西北"};
+    double d = std::fmod(std::fmod(deg, 360) + 360, 360);
+    int l = CurLang();
+    if (l == L_UK || l == L_ZH) return (l == L_UK ? uk8 : zh8)[(int)std::lround(d / 45) % 8];
+    int i = (int)std::lround(d / 22.5) % 16;
+    switch (l) {
+        case L_RU: return ru[i];
+        case L_DE: return de[i];
+        case L_FR: case L_ES: case L_PT: case L_IT: return ro[i];
+        case L_TR: return tr[i];
+        case L_JA: return ja[i];
+        case L_KO: return ko[i];
+        case L_VI: return vi[i];
+    }
+    return en[i];  // English letters: also the norm in Polish forecasts
 }
 
 static const wchar_t* UvLabel(double uv) {
@@ -887,21 +1794,38 @@ static std::wstring FmtTemp(double c) {
     return buf;
 }
 
+// 0 m/s, 1 km/h, 2 mph, 3 mmHg, 4 hPa, 5 inHg
+static const wchar_t* UnitName(int i) {
+    static const wchar_t* const en[] = {L"m/s", L"km/h", L"mph", L"mmHg", L"hPa", L"inHg"};
+    static const wchar_t* const ru[] = {L"м/с", L"км/ч", L"миль/ч", L"мм рт. ст.", L"гПа", L"дюйм рт. ст."};
+    static const wchar_t* const uk[] = {L"м/с", L"км/год", L"миль/год", L"мм рт. ст.", L"гПа", L"дюйм рт. ст."};
+    static const wchar_t* const zh[] = {L"米/秒", L"公里/时", L"英里/时", L"毫米汞柱", L"百帕", L"英寸汞柱"};
+    static const wchar_t* const tr[] = {L"m/s", L"km/sa", L"mil/sa", L"mmHg", L"hPa", L"inHg"};
+    switch (CurLang()) {
+        case L_RU: return ru[i];
+        case L_UK: return uk[i];
+        case L_ZH: return zh[i];
+        case L_TR: return tr[i];
+    }
+    return en[i];
+}
+
 static std::wstring FmtWind(double ms, const wchar_t** unit) {
     auto u = CurWindUnit();
     double v = u == WindUnit::Ms ? ms : u == WindUnit::Kmh ? ms * 3.6 : ms * 2.23694;
-    if (unit) *unit = u == WindUnit::Ms ? (IsRussian() ? L"м/с" : L"m/s") : u == WindUnit::Kmh ? (IsRussian() ? L"км/ч" : L"km/h") : (IsRussian() ? L"миль/ч" : L"mph");
+    if (unit) *unit = UnitName(u == WindUnit::Ms ? 0 : u == WindUnit::Kmh ? 1 : 2);
     return std::to_wstring(std::lround(v));
 }
 
 static std::wstring FmtPressure(double hpa, const wchar_t** unit) {
     auto u = CurPressUnit();
-    if (unit) *unit = u == PressUnit::MmHg ? (IsRussian() ? L"мм рт. ст." : L"mmHg") : u == PressUnit::HPa ? (IsRussian() ? L"гПа" : L"hPa") : (IsRussian() ? L"дюйм рт. ст." : L"inHg");
+    if (unit) *unit = UnitName(u == PressUnit::MmHg ? 3 : u == PressUnit::HPa ? 4 : 5);
     if (std::isnan(hpa)) return L"—";
     if (u == PressUnit::MmHg) return std::to_wstring(std::lround(hpa * 0.750062));
     if (u == PressUnit::HPa) return std::to_wstring(std::lround(hpa));
     wchar_t b[16];
     swprintf_s(b, L"%.2f", hpa * 0.02953);
+    LocalDecimal(b);
     return b;
 }
 
@@ -928,9 +1852,23 @@ static std::wstring FmtTime(double ms, double offSec = NAN) {
 
 static const wchar_t* Weekday(double ms, double offSec) {
     tm l = LocalTm(ms, offSec);
-    static const wchar_t* ru[] = {L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб"};
-    static const wchar_t* en[] = {L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
-    return IsRussian() ? ru[l.tm_wday] : en[l.tm_wday];
+    static const wchar_t* const days[L_COUNT][7] = {
+        {L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"},
+        {L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб"},
+        {L"So", L"Mo", L"Di", L"Mi", L"Do", L"Fr", L"Sa"},
+        {L"Dim", L"Lun", L"Mar", L"Mer", L"Jeu", L"Ven", L"Sam"},
+        {L"Dom", L"Lun", L"Mar", L"Mié", L"Jue", L"Vie", L"Sáb"},
+        {L"Dom", L"Seg", L"Ter", L"Qua", L"Qui", L"Sex", L"Sáb"},
+        {L"Dom", L"Lun", L"Mar", L"Mer", L"Gio", L"Ven", L"Sab"},
+        {L"Nd", L"Pn", L"Wt", L"Śr", L"Cz", L"Pt", L"Sb"},
+        {L"Paz", L"Pzt", L"Sal", L"Çar", L"Per", L"Cum", L"Cmt"},
+        {L"Нд", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб"},
+        {L"周日", L"周一", L"周二", L"周三", L"周四", L"周五", L"周六"},
+        {L"日", L"月", L"火", L"水", L"木", L"金", L"土"},
+        {L"일", L"월", L"화", L"수", L"목", L"금", L"토"},
+        {L"CN", L"T2", L"T3", L"T4", L"T5", L"T6", L"T7"},
+    };
+    return days[CurLang()][l.tm_wday];
 }
 
 static std::wstring DayName(double ms, int index, double offSec = NAN) {
@@ -958,7 +1896,7 @@ static std::wstring HourLabel(double ms, double offSec, bool* newDay) {
     *newDay = l.tm_hour == 0;
     if (*newDay) return Weekday(ms, offSec);
     wchar_t b[16];
-    if (!IsRussian() && Uses12h()) swprintf_s(b, L"%d %s", (l.tm_hour + 11) % 12 + 1, l.tm_hour < 12 ? L"AM" : L"PM");
+    if (CurLang() == L_EN && Uses12h()) swprintf_s(b, L"%d %s", (l.tm_hour + 11) % 12 + 1, l.tm_hour < 12 ? L"AM" : L"PM");
     else swprintf_s(b, L"%02d:00", l.tm_hour);
     return b;
 }
@@ -1110,15 +2048,37 @@ static std::optional<Place> WindowsLocation() {
     return result;
 }
 
-static std::wstring ReverseName(const Place& p) {
+// geonameId != 0: only the name of that place (City mode: the city found by Open-Meteo,
+// whose ids are GeoNames ids), never a neighbouring town or district.
+// answered: the service replied (as opposed to a network failure).
+static std::wstring ReverseName(double lat, double lon, int64_t geonameId = 0, bool* answered = nullptr) {
     std::wstring name;
+    if (answered) *answered = false;
     Guard(L"ReverseName", [&] {
         wchar_t url[300];
-        swprintf_s(url, L"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.2f&longitude=%.2f&localityLanguage=%s",
-                   p.lat, p.lon, IsRussian() ? L"ru" : L"en");
-        auto body = FetchUrl(url);
-        if (body.empty()) return;
+        swprintf_s(url, L"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.3f&longitude=%.3f&localityLanguage=%s",
+                   lat, lon, LangCode());
+        int status = 0;
+        auto body = FetchUrl(url, &status);
+        if (status != 200 || body.empty()) return;  // an error reply (rate limit, quota) is not an answer
         auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
+        if (answered) *answered = true;
+        if (geonameId) {
+            if (!o.HasKey(L"localityInfo")) return;
+            auto info = o.GetNamedObject(L"localityInfo");
+            for (auto list : {L"administrative", L"informative"}) {
+                if (!info.HasKey(list)) continue;
+                for (auto v : info.GetNamedArray(list)) {
+                    auto e = v.GetObject();
+                    if (e.HasKey(L"geonameId") && e.GetNamedValue(L"geonameId").ValueType() == JsonValueType::Number &&
+                        (int64_t)e.GetNamedNumber(L"geonameId") == geonameId && e.HasKey(L"name")) {
+                        name = e.GetNamedString(L"name").c_str();
+                        return;
+                    }
+                }
+            }
+            return;
+        }
         for (auto key : {L"city", L"locality", L"principalSubdivision"}) {
             if (o.HasKey(key) && o.GetNamedValue(key).ValueType() == JsonValueType::String) {
                 std::wstring v = o.GetNamedString(key).c_str();
@@ -1130,12 +2090,13 @@ static std::wstring ReverseName(const Place& p) {
 }
 
 // notFound: the service answered, but there is no such city (as opposed to a network failure).
-static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound) {
+// exactLat/exactLon/id: the city's own coordinates and GeoNames id, for looking up its name elsewhere.
+static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound, double* exactLat, double* exactLon, int64_t* id) {
     std::optional<Place> result;
     *notFound = false;
     Guard(L"GeocodeCity", [&] {
         std::wstring url = L"https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=" +
-                           std::wstring(IsRussian() ? L"ru" : L"en") + L"&name=" + UrlEncode(city);
+                           std::wstring(LangCode()) + L"&name=" + UrlEncode(city);
         int status = 0;
         auto body = FetchUrl(url, &status);
         if (status != 200 || body.empty()) return;
@@ -1145,12 +2106,52 @@ static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound
         auto arr = o.GetNamedArray(L"results");
         auto r = arr.GetObjectAt(0);
         Place p;
-        p.lat = Round05(r.GetNamedNumber(L"latitude"));
-        p.lon = Round05(r.GetNamedNumber(L"longitude"));
+        *id = (int64_t)r.GetNamedNumber(L"id");
+        *exactLat = r.GetNamedNumber(L"latitude");
+        *exactLon = r.GetNamedNumber(L"longitude");
+        p.lat = Round05(*exactLat);
+        p.lon = Round05(*exactLon);
         p.name = r.GetNamedString(L"name").c_str();
         result = p;
     });
     return result;
+}
+
+// Open-Meteo's English name of a place found by GeocodeCity; empty on failure.
+static std::wstring EnglishCityName(int64_t id) {
+    std::wstring name;
+    Guard(L"EnglishCityName", [&] {
+        wchar_t url[160];
+        swprintf_s(url, L"https://geocoding-api.open-meteo.com/v1/get?id=%lld&language=en", (long long)id);
+        auto body = FetchUrl(url);
+        if (body.empty()) return;
+        auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
+        if (o.HasKey(L"name")) name = o.GetNamedString(L"name").c_str();
+    });
+    return name;
+}
+
+// Open-Meteo air quality (CAMS model data) for the rounded place. false = no data (the old values stay).
+static bool FetchAirQuality(const Place& p, double* aqi, double* pm25, double* pm10) {
+    bool ok = false;
+    Guard(L"AirQuality", [&] {
+        wchar_t url[300];
+        swprintf_s(url, L"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.2f&longitude=%.2f&current=us_aqi,pm10,pm2_5", p.lat, p.lon);
+        int status = 0;
+        auto body = FetchUrl(url, &status);
+        if (status != 200 || body.empty()) return;
+        auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
+        if (!o.HasKey(L"current")) return;
+        auto cur = o.GetNamedObject(L"current");
+        auto num = [&](const wchar_t* k) {
+            return cur.HasKey(k) && cur.GetNamedValue(k).ValueType() == JsonValueType::Number ? cur.GetNamedNumber(k) : (double)NAN;
+        };
+        *aqi = num(L"us_aqi");
+        *pm25 = num(L"pm2_5");
+        *pm10 = num(L"pm10");
+        ok = !std::isnan(*aqi);
+    });
+    return ok;
 }
 
 // NAN = could not be fetched.
@@ -1232,6 +2233,13 @@ static bool ParseWeather(const std::string& body, const Place& place, double kp,
             auto codes = h.GetNamedArray(L"weather_code");
             JsonArray pops = h.HasKey(L"precipitation_probability") ? h.GetNamedArray(L"precipitation_probability") : JsonArray();
             JsonArray days = h.HasKey(L"is_day") ? h.GetNamedArray(L"is_day") : JsonArray();
+            // Optional arrays: a cached answer from an older version doesn't have them.
+            auto arr = [&](const wchar_t* k) { return h.HasKey(k) ? h.GetNamedArray(k) : JsonArray(); };
+            JsonArray aFeels = arr(L"apparent_temperature"), aHum = arr(L"relative_humidity_2m"), aPres = arr(L"pressure_msl"),
+                      aWind = arr(L"wind_speed_10m"), aDir = arr(L"wind_direction_10m"), aGust = arr(L"wind_gusts_10m"),
+                      aUv = arr(L"uv_index"), aVis = arr(L"visibility"), aCloud = arr(L"cloud_cover"), aRain = arr(L"rain"),
+                      aShow = arr(L"showers"), aSnow = arr(L"snowfall"), aPrec = arr(L"precipitation");
+            bool full = h.HasKey(L"apparent_temperature") && h.HasKey(L"wind_speed_10m");
             for (uint32_t i = 0; i < times.Size(); i++) {
                 HourW hw;
                 hw.t = ParseLocalIso(ArrStr(times, i), off);
@@ -1240,6 +2248,26 @@ static bool ParseWeather(const std::string& body, const Place& place, double kp,
                 double p = ArrNum(pops, i, -1);
                 hw.pop = std::isnan(p) ? -1 : (int)p;
                 hw.isDay = ArrNum(days, i, 1) != 0;
+                if (full) {
+                    auto& c = hw.c;
+                    c.temp = hw.temp;
+                    c.code = hw.code;
+                    c.isDay = hw.isDay;
+                    c.feels = ArrNum(aFeels, i);
+                    c.humidity = ArrNum(aHum, i);
+                    c.pressure = ArrNum(aPres, i);
+                    c.wind = ArrNum(aWind, i, 0);
+                    c.gusts = ArrNum(aGust, i, 0);
+                    c.windFrom = ArrNum(aDir, i, 270);
+                    c.uv = ArrNum(aUv, i, 0);
+                    c.visibility = ArrNum(aVis, i, 20000);
+                    c.cloud = ArrNum(aCloud, i, 0);
+                    c.rain = ArrNum(aRain, i, 0);
+                    c.showers = ArrNum(aShow, i, 0);
+                    c.snowfall = ArrNum(aSnow, i, 0);
+                    c.precipitation = ArrNum(aPrec, i, 0);
+                    hw.full = !std::isnan(c.feels);
+                }
                 hours.push_back(hw);
             }
         }
@@ -1319,6 +2347,9 @@ static void SavePlace(const Place& p) {
     o.SetNamedValue(L"lat", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(p.lat));
     o.SetNamedValue(L"lon", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(p.lon));
     o.SetNamedValue(L"name", winrt::Windows::Data::Json::JsonValue::CreateStringValue(p.name));
+    o.SetNamedValue(L"lang", winrt::Windows::Data::Json::JsonValue::CreateStringValue(p.lang));
+    o.SetNamedValue(L"id", winrt::Windows::Data::Json::JsonValue::CreateNumberValue((double)p.id));
+    o.SetNamedValue(L"resolved", winrt::Windows::Data::Json::JsonValue::CreateBooleanValue(p.resolved));
     WriteFileText(StoragePath(L"place.json"), WideToUtf8(o.Stringify().c_str()));
 }
 
@@ -1332,6 +2363,9 @@ static std::optional<Place> LoadPlace() {
         p.lat = Round05(o.GetNamedNumber(L"lat"));  // older versions may have saved more precise values
         p.lon = Round05(o.GetNamedNumber(L"lon"));
         p.name = o.GetNamedString(L"name").c_str();
+        p.lang = o.GetNamedString(L"lang", L"").c_str();  // absent before 1.1.0
+        p.id = (int64_t)o.GetNamedNumber(L"id", 0);
+        p.resolved = o.GetNamedBoolean(L"resolved", false);
         r = p;
     });
     return r;
@@ -1448,9 +2482,10 @@ static void DataThread() {
     }
 
     double lastPlace = 0, lastWeather = 0, lastLoop = NowMs(), kp = 0, lastKp = 0;
+    double aqi = NAN, pm25 = NAN, pm10 = NAN, aqiAt = 0;
     bool noPlace = false;
     std::wstring lastMode, lastCity;
-    int lastRu = -1;
+    int lastLang = -1;
     while (!g_dataStop) {
         // An exception escaping a thread function means std::terminate and an Explorer crash.
         Guard(L"DataThread", [&] {
@@ -1467,12 +2502,10 @@ static void DataThread() {
             bool resumed = now - lastLoop > 120000;
             auto s = CurrentSettings();
             // Language changed: request the place name again in the new language.
-            // At startup, judge by the cached name itself: Cyrillic with English
-            // selected (or vice versa) means it was saved in the other language.
-            int ru = IsRussian() ? 1 : 0;
-            bool cyr = std::any_of(place.name.begin(), place.name.end(), [](wchar_t c) { return c >= 0x400 && c <= 0x4FF; });
-            bool langChanged = lastRu != -1 ? ru != lastRu : (!place.name.empty() && cyr != (ru == 1));
-            lastRu = ru;
+            // At startup, compare with the language the cached name was saved in.
+            int lang = CurLang();
+            bool langChanged = lastLang != -1 ? lang != lastLang : (!place.name.empty() && place.lang != LangCode());
+            lastLang = lang;
             if (langChanged) place.name.clear();
             bool settingsChanged = s.locationMode != lastMode || s.city != lastCity || langChanged;
             lastMode = s.locationMode;
@@ -1485,22 +2518,44 @@ static void DataThread() {
                 std::optional<Place> np;
                 bool notFound = false;
                 if (s.locationMode == L"city" && !s.city.empty()) {
-                    np = GeocodeCity(s.city, &notFound);
+                    double lat = 0, lon = 0;
+                    int64_t id = 0;
+                    np = GeocodeCity(s.city, &notFound, &lat, &lon, &id);
+                    if (np) np->id = id;
+                    // Open-Meteo answers in English when it has no name in the UI language:
+                    // then the same place's name comes from BigDataCloud. Once per city and
+                    // language; a failed request is retried on the next round.
+                    if (np && id && s.showCityName && CurLang() != L_EN) {
+                        if (place.id == id && place.lang == LangCode() && place.resolved && !place.name.empty()) {
+                            np->name = place.name;
+                            np->resolved = true;
+                        } else if (auto en = EnglishCityName(id); !en.empty()) {
+                            if (np->name != en) np->resolved = true;
+                            else {
+                                bool answered = false;
+                                auto n = ReverseName(lat, lon, id, &answered);
+                                if (!n.empty()) np->name = n;
+                                np->resolved = answered;
+                            }
+                        }
+                    }
+                    if (np && !s.showCityName) np->name.clear();
                 } else {
                     np = WindowsLocation();
                     if (np) {
                         bool same = place.valid() && std::abs(place.lat - np->lat) < 1e-6 && std::abs(place.lon - np->lon) < 1e-6;
                         if (same && !place.name.empty()) np->name = place.name;
-                        else if (s.showCityName) np->name = ReverseName(*np);
+                        else if (s.showCityName) np->name = ReverseName(np->lat, np->lon);
                         if (!s.showCityName) np->name.clear();
                     }
                 }
                 if (np && np->valid()) {
                     bool moved = noPlace || !place.valid() || std::abs(place.lat - np->lat) > 1e-6 || std::abs(place.lon - np->lon) > 1e-6;
                     place = *np;
+                    place.lang = LangCode();
                     noPlace = false;
                     SavePlace(place);
-                    if (moved) lastWeather = 0;
+                    if (moved) { lastWeather = 0; aqi = pm25 = pm10 = NAN; aqiAt = 0; }
                     LOG(L"place: %.2f, %.2f %s", place.lat, place.lon, place.name.c_str());
                 } else if (notFound || noPlace || !place.valid()) {
                     // No place: draw the sky for the center of the time zone, but don't show
@@ -1523,10 +2578,11 @@ static void DataThread() {
 
             if (place.valid() && !noPlace && (g_refreshRequested || resumed || NowMs() - lastWeather > 10 * 60000)) {
                 g_refreshRequested = false;
-                wchar_t url[1200];
+                wchar_t url[1600];
                 swprintf_s(url,
                            L"https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=%s"
-                           L"&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+                           L"&hourly=temperature_2m,weather_code,precipitation_probability,is_day,apparent_temperature,relative_humidity_2m,pressure_msl,"
+                           L"wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,cloud_cover,rain,showers,snowfall,precipitation"
                            L"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max"
                            L"&minutely_15=precipitation&past_minutely_15=4&forecast_minutely_15=0"
                            L"&wind_speed_unit=ms&timezone=auto&forecast_days=7&forecast_hours=25",
@@ -1539,8 +2595,22 @@ static void DataThread() {
                     double k = LatestKp();
                     if (!std::isnan(k)) { kp = k; lastKp = NowMs(); }
                 }
+                if (g_dataStop) return;
+                // Air quality rides along with the forecast; a failure leaves the previous values.
+                // Not when the forecast itself just failed: one retry in 2 minutes is enough load on a struggling network.
+                if (CurrentSettings().showAirQuality) {
+                    if (status != 200) {}
+                    else if (FetchAirQuality(place, &aqi, &pm25, &pm10)) aqiAt = NowMs();
+                    else LOG(L"air quality unavailable");
+                } else {
+                    aqi = pm25 = pm10 = NAN;
+                }
                 WeatherData d;
                 if (status == 200 && ParseWeather(body, place, kp, d)) {
+                    d.aqi = aqi;
+                    d.aqiAt = aqiAt;
+                    d.pm25 = pm25;
+                    d.pm10 = pm10;
                     d.fetchedAt = NowMs();
                     WriteFileText(StoragePath(L"weather.json"), body);
                     Publish(d);
@@ -1772,12 +2842,13 @@ struct Gfx {
 
     IDWriteTextFormat* Format(const wchar_t* family, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL) {
         wchar_t key[128];
-        swprintf_s(key, L"%s|%.2f|%d", family, size, (int)w);
+        const wchar_t* locale = kLangLocales[CurLang()];  // picks Japanese vs Chinese glyphs in the font fallback
+        swprintf_s(key, L"%s|%.2f|%d|%s", family, size, (int)w, locale);
         auto it = formats.find(key);
         if (it != formats.end()) return it->second.get();
         com_ptr<IDWriteTextFormat> f;
-        if (FAILED(g_dwFactory->CreateTextFormat(family, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", f.put()))) {
-            g_dwFactory->CreateTextFormat(L"Segoe UI", nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", f.put());
+        if (FAILED(g_dwFactory->CreateTextFormat(family, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, locale, f.put()))) {
+            g_dwFactory->CreateTextFormat(L"Segoe UI", nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, locale, f.put());
         }
         if (!f) return nullptr;  // text is skipped (CreateTextLayout fails on a null format)
         f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -3210,6 +4281,27 @@ using RefCountBase_Decref_t = void(WINAPI*)(void* pThis);
 static RefCountBase_Decref_t RefCountBase_Decref_Original = nullptr;
 static void* CTaskBand_ITaskListWndSite_vftable = nullptr;
 
+// Why the taskbar isn't found, logged when the reason changes (the injector retries every 3 s).
+static std::mutex g_stageMutex;
+static wchar_t g_stage[160] = L"";
+static void Stage(const wchar_t* what, ...) {
+    wchar_t b[160];
+    va_list ap;
+    va_start(ap, what);
+    _vsnwprintf_s(b, _countof(b), _TRUNCATE, what, ap);  // a long message is cut, never a crash in Explorer
+    va_end(ap);
+    {
+        std::lock_guard lk(g_stageMutex);
+        if (wcscmp(b, g_stage) == 0) return;
+        wcscpy_s(g_stage, b);
+    }
+    LOG(L"taskbar: %s", b);
+}
+static void ClearStage() {
+    std::lock_guard lk(g_stageMutex);
+    g_stage[0] = 0;
+}
+
 static bool HookTaskbarSymbols() {
     HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
@@ -3240,16 +4332,19 @@ static HWND FindTaskbarWindow() {
 
 static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
     if (!CTaskBand_GetTaskbarHost_Original || !TaskbarHost_FrameHeight_Original || !RefCountBase_Decref_Original ||
-        !CTaskBand_ITaskListWndSite_vftable)
+        !CTaskBand_ITaskListWndSite_vftable) {
+        Stage(L"symbols missing: host %d frame %d decref %d vftable %d", !!CTaskBand_GetTaskbarHost_Original,
+              !!TaskbarHost_FrameHeight_Original, !!RefCountBase_Decref_Original, !!CTaskBand_ITaskListWndSite_vftable);
         return nullptr;
+    }
     HWND band = (HWND)GetPropW(taskbar, L"TaskbandHWND");
-    if (!band) return nullptr;
+    if (!band) { Stage(L"no TaskbandHWND"); return nullptr; }
     void* taskBand = (void*)GetWindowLongPtrW(band, 0);
-    if (!taskBand) return nullptr;
+    if (!taskBand) { Stage(L"no CTaskBand"); return nullptr; }
     void* site = taskBand;
     for (int i = 0;; i++) {
         if (*(void**)site == CTaskBand_ITaskListWndSite_vftable) break;
-        if (i == 20) return nullptr;
+        if (i == 20) { Stage(L"ITaskListWndSite not found in CTaskBand"); return nullptr; }
         site = (void**)site + 1;
     }
     void* hostPtr[2]{};
@@ -3258,7 +4353,7 @@ static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
         void* r;
         ~Release() { if (r) RefCountBase_Decref_Original(r); }
     } rel{hostPtr[1]};
-    if (!hostPtr[0]) return nullptr;
+    if (!hostPtr[0]) { Stage(L"no TaskbarHost"); return nullptr; }
     // The offset of the taskbar element is read from TaskbarHost::FrameHeight's
     // code (same as XamlRootFromTaskbarHostSharedPtr in taskbar-multirow).
     size_t offset = 0;
@@ -3280,16 +4375,20 @@ static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
 #error "Unsupported architecture"
 #endif
     if (!offset) {
-        static bool logged = false;
-        if (!logged) LOG(L"unsupported TaskbarHost::FrameHeight code");
-        logged = true;
+        const BYTE* c = (const BYTE*)TaskbarHost_FrameHeight_Original;
+        wchar_t hex[16 * 3 + 1]{};
+        for (int i = 0; i < 16; i++) swprintf_s(hex + i * 3, 4, L"%02X ", c[i]);
+        Stage(L"unsupported FrameHeight code %s", hex);
         return nullptr;
     }
     auto unk = *(::IUnknown**)((BYTE*)hostPtr[0] + offset);
-    if (!unk) return nullptr;
+    if (!unk) { Stage(L"no taskbar element at offset %u", (unsigned)offset); return nullptr; }
     FrameworkElement el{nullptr};
     unk->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(el));
-    return el ? el.XamlRoot() : nullptr;
+    if (!el) { Stage(L"taskbar element is not a FrameworkElement (offset %u)", (unsigned)offset); return nullptr; }
+    auto root = el.XamlRoot();
+    if (!root) Stage(L"no XamlRoot");
+    return root;
 }
 
 // Run a function on the window's thread (XAML is accessible only from it).
@@ -3320,14 +4419,14 @@ static LRESULT CALLBACK RunHookProc(int code, WPARAM wParam, LPARAM lParam) {
 static bool RunOnWindowThread(HWND hwnd, std::function<void()> fn) {
     if (!g_runMsg) g_runMsg = RegisterWindowMessageW(L"Skyglass_RunOnWindowThread");
     DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-    if (!tid) return false;
+    if (!tid) { Stage(L"no thread for the taskbar window"); return false; }
     if (tid == GetCurrentThreadId()) {
         fn();
         return true;
     }
     std::lock_guard callers(g_runCallers);
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunHookProc, nullptr, tid);
-    if (!hook) return false;
+    if (!hook) { Stage(L"SetWindowsHookEx failed: %lu", GetLastError()); return false; }
     LPARAM seq;
     {
         std::lock_guard lk(g_runState);
@@ -3336,10 +4435,12 @@ static bool RunOnWindowThread(HWND hwnd, std::function<void()> fn) {
     }
     DWORD_PTR res = 0;
     LRESULT ok = SendMessageTimeoutW(hwnd, g_runMsg, 0, seq, SMTO_NORMAL, 4000, &res);
+    DWORD sendErr = ok ? 0 : GetLastError();
     UnhookWindowsHookEx(hook);
     std::lock_guard lk(g_runState);
     bool ran = !g_runJob;  // job was taken = done (or running right now)
     g_runJob = nullptr;
+    if (!(ok != 0 && ran)) Stage(L"taskbar thread job: sent %d, taken %d, error %lu", ok != 0, (int)ran, sendErr);
     return ok != 0 && ran;
 }
 
@@ -3419,6 +4520,7 @@ struct SurfaceHost {
     double leavingAlpha = 0;
     RollingNumber tempText;
     WaveText descText;
+    float capW = 182;  // capsule width: as wide as its text needs, at most kCapW
     double hover = 0, hoverT = 0, press = 0, pressT = 0;
     bool darkTaskbar = true;
     double lastThemeCheck = 0;
@@ -3432,7 +4534,8 @@ struct SurfaceHost {
     winrt::event_token deviceReplacedToken{};
     double nextFrame = 0;
     bool paused = false;
-    bool saver = false;      // energy saver: no sky behind the icons, only the capsule is animated
+    bool saver = false;      // energy saver: the sky behind the icons stands still (redrawn every 2 s), only the capsule is animated
+    double lastSaverSky = 0; // ms of the last sky redraw in energy saver
     bool lightText = true;   // white capsule text (by theme or by background brightness)
     double lastSample = 0;
 } g_tb;
@@ -3585,6 +4688,28 @@ static void UpdateCapsuleTip(WeatherData const& d) {
     Automation::AutomationProperties::SetName(g, tip);
 }
 
+// "Size to fit": the capsule is no wider than the icon plus the longer of the two text lines.
+static void ApplyCapsuleOffset();
+static void FitCapsuleWidth() {
+    auto& s = g_tb;
+    if (!s.cap.grid) return;
+    auto width = [&](const wchar_t* font, float size, DWRITE_FONT_WEIGHT w, const std::wstring& t) {
+        auto l = CachedLayout(s.gfx.Format(font, size, w), t, false);
+        DWRITE_TEXT_METRICS m{};
+        if (l) l->GetMetrics(&m);
+        return m.widthIncludingTrailingWhitespace;
+    };
+    float tx = 6 + 66 + 9;  // where the text starts (DrawCapsuleFrame)
+    float tw = std::max(width(L"Segoe UI Variable Text", 14.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, s.tempText.cur),
+                        width(L"Segoe UI Variable Text", 11.5f, DWRITE_FONT_WEIGHT_NORMAL, s.descText.cur));
+    float w = std::clamp(std::ceil(tx + tw + 10), 100.f, kCapW);
+    if (std::abs(w - s.capW) < 0.5f) return;
+    s.capW = w;
+    LOG(L"capsule width %.0f (text %.0f)", w, tw);
+    s.cap.grid.Width(w);
+    ApplyCapsuleOffset();
+}
+
 static void UpdateData(double now) {
     auto& s = g_tb;
     uint32_t v = g_dataVersion.load();
@@ -3628,6 +4753,7 @@ static void UpdateData(double now) {
         s.tempText.Set(FmtTemp(s.data.cur.temp), now / 1000.0, s.tempText.cur.empty() ? NAN : 0, NAN);
         s.descText.Set(WmoText(s.data.cur.code, false), now / 1000.0);
     }
+    if (fresh) FitCapsuleWidth();
 }
 
 // --- When not to draw ----------------------------------------------------------
@@ -3685,8 +4811,8 @@ static bool TaskbarSlidAway(HWND taskbar) {
 }
 
 // Timer rate comes from settings; "auto" = 60 fps on AC power, 30 on battery.
-// Windows energy saver: hide the sky behind the icons, only the capsule
-// animates. Taskbar not visible (screen off or covered by a fullscreen window):
+// Windows energy saver: the sky behind the icons stands still (it stays as the
+// backing of the text on the taskbar), only the capsule animates. Taskbar not visible (screen off or covered by a fullscreen window):
 // no drawing, two checks per second.
 static void SyncTimer() {
     auto& s = g_tb;
@@ -3698,7 +4824,8 @@ static void SyncTimer() {
     bool saver = DevFlag(L"saver") || (havePower && (ps.SystemStatusFlag & 1));
     if (saver != s.saver) {
         s.saver = saver;
-        LOG(L"energy saver %s", saver ? L"on: sky behind icons hidden" : L"off");
+        s.lastSaverSky = 0;
+        LOG(L"energy saver %s", saver ? L"on: sky behind icons still, redrawn every 2 s" : L"off");
     }
     // Another mod's theme hid the taskbar background (Taskbar Styler, docks): our
     // sky layer is attached to it and invisible along with it, so don't draw it for nothing,
@@ -3712,7 +4839,7 @@ static void SyncTimer() {
         s.bgHidden = bgHidden;
         LOG(L"taskbar background %s", bgHidden ? L"hidden by another mod: sky off" : L"visible");
     }
-    bool skyOff = saver || bgHidden;
+    bool skyOff = bgHidden;
     if (skyOff != s.skyOff) {
         s.skyOff = skyOff;
         s.lastSample = 0;
@@ -3869,12 +4996,16 @@ static void OnRendering() {
         struct SkyTime { double& acc; double t0; decltype(qms)& q; int& n; double& cap;
             ~SkyTime() { acc += q() - t0; if (++n == 300) { if (g_perfLog) LOG(L"taskbar parts: capsule %.2f ms, sky %.2f ms", cap / 300, acc / 300); acc = cap = 0; n = 0; } } };
         SkyTime skyTime{skyMs, qms(), qms, partFrames, capMs};
-        if (s.sky.anchor && !s.skyOff) {
+        bool skyDue = !s.saver || now - s.lastSaverSky >= 2000;
+        if (s.sky.anchor && !s.skyOff && skyDue) {
+            // In the energy saver this runs every 2 s, so the crossfade is timed by the clock, not by frames.
+            double fadeDt = s.saver && s.lastSaverSky > 0 ? std::min((now - s.lastSaverSky) / 1000, 2.5) : dt;
+            s.lastSaverSky = now;
             s.band.Resize(s.sky.w, s.sky.h, s.sky.scale);
             DrawOn(s.sky, [&](ID2D1DeviceContext* dc) {
                 s.band.Draw(dc, s.gfx, s.brushes, s.sprites, dt);
                 if (s.leavingAlpha > 0) {
-                    s.leavingAlpha = std::max(0.0, s.leavingAlpha - dt / 2);
+                    s.leavingAlpha = std::max(0.0, s.leavingAlpha - fadeDt / 2);
                     D2D1_LAYER_PARAMETERS1 lp = D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                                                        D2D1::IdentityMatrix(), (float)Smooth(s.leavingAlpha), nullptr);
                     dc->PushLayer(&lp, nullptr);
@@ -3984,16 +5115,16 @@ static double FindCapsuleX() {
     const double gap = 6;
     auto hit = [&](double x) -> const std::pair<double, double>* {
         for (auto& b : busy)
-            if (x < b.second + gap && x + kCapW > b.first - gap) return &b;
+            if (x < b.second + gap && x + s.capW > b.first - gap) return &b;
         return nullptr;
     };
     double left = CurrentSettings().capsuleOffset;
-    if (left + kCapW <= W && !hit(left)) return left;
-    double x = W - kCapW;
+    if (left + s.capW <= W && !hit(left)) return left;
+    double x = W - s.capW;
     for (int i = 0; i < 64 && x >= 0; i++) {
         auto b = hit(x);
         if (!b) return x;
-        x = b->first - gap - kCapW;
+        x = b->first - gap - s.capW;
     }
     return NAN;
 }
@@ -4083,10 +5214,13 @@ static void EnsureInjected() {
     auto xamlRoot = GetTaskbarXamlRoot(taskbar);
     if (!xamlRoot) return;
     auto content = xamlRoot.Content().try_as<FrameworkElement>();
-    auto frame = FindChild(content, [](FrameworkElement const& e) { return winrt::get_class_name(e) == L"Taskbar.TaskbarFrame"; });
-    if (!frame) return;
+    if (!content) { Stage(L"XamlRoot has no content"); return; }
+    // On newer builds the frame is the XAML content itself, on others one of its descendants.
+    auto isFrame = [](FrameworkElement const& e) { return winrt::get_class_name(e) == L"Taskbar.TaskbarFrame"; };
+    FrameworkElement frame = isFrame(content) ? content : FindChild(content, isFrame);
+    if (!frame) { Stage(L"Taskbar.TaskbarFrame not found (content is %s)", winrt::get_class_name(content).c_str()); return; }
     auto root = FindDirect(frame, L"RootGrid").try_as<Controls::Grid>();
-    if (!root) return;
+    if (!root) { Stage(L"RootGrid not found"); return; }
     if (DevFlag(L"dumptree")) {
         DeleteFileW((g_storageDir + L"\\dev-dumptree.flag").c_str());
         LOG(L"--- taskbar tree");
@@ -4126,7 +5260,7 @@ static void EnsureInjected() {
     s.rootGrid = root;
     s.compositor = Hosting::ElementCompositionPreview::GetElementVisual(root).Compositor();
     s.graphics = nullptr;
-    if (!EnsureGraphics()) return;
+    if (!EnsureGraphics()) { Stage(L"graphics device not created"); return; }
     s.darkTaskbar = SystemUsesDarkTheme(false);
     s.band.dark = s.darkTaskbar;
     s.band.mode = SkyScene::Band;
@@ -4151,7 +5285,7 @@ static void EnsureInjected() {
     }
     // The capsule goes on the left in RootGrid, on top.
     CreateHost(s.cap, L"SkyglassCapsule");
-    s.cap.grid.Width(kCapW);
+    s.cap.grid.Width(s.capW);
     s.cap.grid.HorizontalAlignment(HorizontalAlignment::Left);
     s.cap.grid.VerticalAlignment(VerticalAlignment::Stretch);
     s.capShown = true;
@@ -4194,6 +5328,7 @@ static void EnsureInjected() {
         SyncTimer();  // the actual rate, from settings and power source
     }
     s.injected = true;
+    ClearStage();
     LOG(L"injected (sky behind icons: %d)", (int)(bool)s.sky.anchor);
 }
 
@@ -4531,7 +5666,7 @@ static void DrawWxIcon(ID2D1DeviceContext* dc, Brushes& b, Icon kind, float x, f
 }
 
 // Small metric icons (24×24, stroke 2).
-enum class StatIcon { Wind, Drop, Gauge, Uv, Eye, Sun };
+enum class StatIcon { Wind, Drop, Gauge, Uv, Eye, Sun, Air };
 
 static void DrawStatIcon(ID2D1DeviceContext* dc, ID2D1SolidColorBrush* br, StatIcon k, float x, float y, float size) {
     LocalXf xf(dc, x, y, size / 24);
@@ -4549,6 +5684,14 @@ static void DrawStatIcon(ID2D1DeviceContext* dc, ID2D1SolidColorBrush* br, StatI
             FillCircle(dc, br, 12, 12, 3);
             break;
         case StatIcon::Sun: st(L"M3 17h18M7 17a5 5 0 0 1 10 0M12 6v2M5.6 9.6 7 11M18.4 9.6 17 11"); break;
+        case StatIcon::Air:  // particles
+            FillCircle(dc, br, 6, 8, 2.4f);
+            FillCircle(dc, br, 14, 5.5f, 1.9f);
+            FillCircle(dc, br, 19, 11, 2.6f);
+            FillCircle(dc, br, 10, 14, 1.9f);
+            FillCircle(dc, br, 16, 18, 2.2f);
+            FillCircle(dc, br, 6, 19, 1.7f);
+            break;
     }
 }
 
@@ -4817,7 +5960,7 @@ class GlassWeather {
 
 namespace {
 constexpr float kPW = 420, kPad = 12, kGap = 8, kHeroH = 212, kInner = kPW - 2 * kPad;
-constexpr float kStatRow1 = 69, kStatRow2 = 99, kHourCardH = 133, kDayRowH = 33, kFooterH = 14;
+constexpr float kStatRow1 = 69, kStatRow2 = 99, kHourCardH = 133, kDayRowH = 33, kFooterH = 14, kAirH = 78;
 constexpr float kHourW = 50, kHourGap = 2;
 constexpr UINT WM_PANEL_TOGGLE = WM_APP + 41;
 }  // namespace
@@ -4899,6 +6042,10 @@ struct Tween {
     WaveText desc, sub, place, badge, updated;
     RollingNumber statV[6];
     WaveText statS[6];
+    RollingNumber airV;
+    WaveText airS;
+    std::wstring airPm;
+    Tween airT;
     std::vector<RollingNumber> hourT;
     std::vector<RollingNumber> dayLo, dayHi;
     std::vector<Tween> barA, barB;
@@ -4907,6 +6054,7 @@ struct Tween {
     // Layout and input
     float contentH = 860, viewH = 860;
     double scrollY = 0, scrollYT = 0, hourScroll = 0, hourScrollT = 0;
+    bool wheelSeen = false;  // Windows already scrolls this panel with wheel messages: the raw touchpad path stays off
     float mx = -1, my = -1;
     bool mouseIn = false, dragging = false;
     float dragX0 = 0;
@@ -4915,6 +6063,15 @@ struct Tween {
     double tiltX = 0, tiltY = 0, tiltA = 0;
     double refreshT0 = -1e9;
     double statHover[6]{}, hourHover[32]{};
+    // Stat cards tilt towards the mouse: while hovered each is drawn into its own image and turned in 3D.
+    com_ptr<ID2D1Bitmap1> statBmp[6];
+    UINT statBmpW[6]{}, statBmpH[6]{};
+    double statTX[6]{}, statTY[6]{};
+    // Tapped hour: the hero and the cards show the forecast for it (0 = now).
+    double selHour = 0;
+    bool reapply = false;  // selection changed: fill the texts in again
+    int dayIdx = 0;        // which day of the week list the shown day is
+    double uvShown = 0;
     D2D1_RECT_F refreshRect{}, heroRect{}, hourlyRect{}, statRects[6]{};
 } g_pn;
 
@@ -4931,6 +6088,7 @@ static void PanelReleaseGraphics() {
     p.dc = nullptr;
     p.target = nullptr;
     p.heroBmp = nullptr;
+    for (auto& b : p.statBmp) b = nullptr;
     p.swap = nullptr;
     p.visual = nullptr;
     p.dtarget = nullptr;
@@ -5027,11 +6185,15 @@ static RECT PanelPlace(float contentH) {
     return RECT{x, y, x + w, y + h};
 }
 
+static void PanelRegisterTouchpad(HWND hwnd);
+static void PanelUnregisterTouchpad();
+
 static void PanelHide(const wchar_t* why) {
     auto& p = g_pn;
     if (!p.visible) return;
     LOG(L"panel hide: %s", why);
     p.visible = false;
+    PanelUnregisterTouchpad();
     p.hiddenAt = NowMs();
     ShowWindow(p.hwnd, SW_HIDE);
     p.dragging = false;
@@ -5051,6 +6213,7 @@ static void PanelShow() {
     DwmSetWindowAttribute(p.hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &darkMode, sizeof(darkMode));
     p.amb.dark = p.dark;
     p.seen = 0;
+    p.selHour = 0;
     PanelApplyData(NowMs() / 1000.0, true);
     RECT r = PanelPlace(p.contentH);
     p.viewH = (r.bottom - r.top) / p.scale;
@@ -5061,6 +6224,8 @@ static void PanelShow() {
     p.openT = NowMs() / 1000.0;
     p.lastFrame = 0;
     p.visible = true;
+    p.wheelSeen = false;
+    PanelRegisterTouchpad(p.hwnd);  // two-finger scrolling reads the touchpad only while the panel is open
     p.activated = false;
     p.shownAt = NowMs();
     p.fgAtShow = GetForegroundWindow();
@@ -5069,6 +6234,197 @@ static void PanelShow() {
     LOG(L"panel show %ldx%ld at %ld,%ld fg=%d", r.right - r.left, r.bottom - r.top, r.left, r.top, (int)(GetForegroundWindow() == p.hwnd));
     // Fresh weather if opened after 5+ minutes.
     if (!p.data.valid || NowMs() - p.data.fetchedAt > 5 * 60000) RequestRefresh(false);
+}
+
+
+// ============================================================================
+// Precision touchpad: two-finger scrolling from raw HID reports
+// ============================================================================
+// On some systems the two-finger pan never reaches the panel window as wheel messages
+// (pinch does, as Ctrl+wheel). The panel registers for raw input from the touchpad
+// and turns the movement of two fingers into scrolling itself.
+
+namespace tp {
+
+struct Finger {
+    USHORT link = 0;
+    LONG minX = 0, maxX = 1, minY = 0, maxY = 1;
+    bool hasX = false, hasY = false;
+};
+
+struct Device {
+    std::vector<BYTE> pre;
+    PHIDP_PREPARSED_DATA pd = nullptr;
+    std::vector<Finger> fingers;  // one link collection per finger
+    USHORT countLink = 0;
+    bool hasCount = false;
+    bool ok = false;
+    bool tracking = false;
+    double lastX = 0, lastY = 0;
+    ULONGLONG lastT = 0;
+};
+
+static std::map<HANDLE, Device> g_devices;
+static bool g_natural = true;  // "down motion scrolls up" (the Windows default): content follows the fingers
+static int g_logged = 0;
+
+static void LoadDirection() {
+    DWORD v = 0xFFFFFFFF, size = sizeof(v);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", L"ScrollDirection", RRF_RT_REG_DWORD, nullptr, &v, &size);
+    g_natural = v != 0;
+}
+
+static Device& GetDevice(HANDLE h) {
+    auto it = g_devices.find(h);
+    if (it != g_devices.end()) return it->second;
+    Device& d = g_devices[h];
+    UINT sz = 0;
+    if (GetRawInputDeviceInfoW(h, RIDI_PREPARSEDDATA, nullptr, &sz) != 0 || !sz) return d;
+    d.pre.resize(sz);
+    if (GetRawInputDeviceInfoW(h, RIDI_PREPARSEDDATA, d.pre.data(), &sz) == (UINT)-1) return d;
+    d.pd = (PHIDP_PREPARSED_DATA)d.pre.data();
+    HIDP_CAPS caps{};
+    if (HidP_GetCaps(d.pd, &caps) != HIDP_STATUS_SUCCESS) return d;
+    USHORT n = caps.NumberInputValueCaps;
+    std::vector<HIDP_VALUE_CAPS> vc(n);
+    if (!n || HidP_GetValueCaps(HidP_Input, vc.data(), &n, d.pd) != HIDP_STATUS_SUCCESS) return d;
+    std::map<USHORT, Finger> byLink;
+    for (USHORT i = 0; i < n; i++) {
+        auto& c = vc[i];
+        if (c.IsRange) continue;
+        if (c.UsagePage == HID_USAGE_PAGE_GENERIC && (c.NotRange.Usage == HID_USAGE_GENERIC_X || c.NotRange.Usage == HID_USAGE_GENERIC_Y)) {
+            auto& f = byLink[c.LinkCollection];
+            f.link = c.LinkCollection;
+            if (c.NotRange.Usage == HID_USAGE_GENERIC_X) { f.minX = c.LogicalMin; f.maxX = c.LogicalMax; f.hasX = true; }
+            else { f.minY = c.LogicalMin; f.maxY = c.LogicalMax; f.hasY = true; }
+        } else if (c.UsagePage == 0x0D && c.NotRange.Usage == 0x54) {  // contact count
+            d.countLink = c.LinkCollection;
+            d.hasCount = true;
+        }
+    }
+    for (auto& [link, f] : byLink)
+        if (f.hasX && f.hasY && f.maxX > f.minX && f.maxY > f.minY) d.fingers.push_back(f);
+    d.ok = d.fingers.size() >= 2;
+    LOG(L"touchpad: device %p, %d finger slots, contact count %d, X %ld..%ld, Y %ld..%ld", h, (int)d.fingers.size(), (int)d.hasCount,
+        d.fingers.empty() ? 0 : d.fingers[0].minX, d.fingers.empty() ? 0 : d.fingers[0].maxX,
+        d.fingers.empty() ? 0 : d.fingers[0].minY, d.fingers.empty() ? 0 : d.fingers[0].maxY);
+    return d;
+}
+
+// One HID report. dx/dy are in fractions of the touchpad size (0..1); false = no two-finger movement.
+static bool TwoFingerDelta(Device& d, BYTE* report, ULONG len, double* dx, double* dy) {
+    ULONG expected = 0;
+    if (d.hasCount) HidP_GetUsageValue(HidP_Input, 0x0D, d.countLink, 0x54, &expected, d.pd, (PCHAR)report, len);
+    int valid = 0;
+    double sx = 0, sy = 0;
+    for (auto& f : d.fingers) {
+        USAGE usages[16];
+        ULONG nu = 16;
+        bool tip = false;
+        if (HidP_GetUsages(HidP_Input, 0x0D, f.link, usages, &nu, d.pd, (PCHAR)report, len) == HIDP_STATUS_SUCCESS)
+            for (ULONG i = 0; i < nu; i++)
+                if (usages[i] == 0x42) tip = true;
+        if (!tip) continue;
+        ULONG x = 0, y = 0;
+        if (HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC, f.link, HID_USAGE_GENERIC_X, &x, d.pd, (PCHAR)report, len) != HIDP_STATUS_SUCCESS) continue;
+        if (HidP_GetUsageValue(HidP_Input, HID_USAGE_PAGE_GENERIC, f.link, HID_USAGE_GENERIC_Y, &y, d.pd, (PCHAR)report, len) != HIDP_STATUS_SUCCESS) continue;
+        sx += (double)((LONG)x - f.minX) / (f.maxX - f.minX);
+        sy += (double)((LONG)y - f.minY) / (f.maxY - f.minY);
+        valid++;
+    }
+    ULONGLONG now = GetTickCount64();
+    if (g_logged < 12 && valid) {
+        g_logged++;
+        LOG(L"touchpad report: %d fingers, count %lu, centre %.3f %.3f", valid, expected, sx / valid, sy / valid);
+    }
+    // Hybrid reports: the contact count is in the first report of a frame only; with 2 contacts it's all here.
+    if (valid != 2 || (d.hasCount && expected != 0 && expected != 2)) {
+        if (!(valid == 0 && d.hasCount && expected == 0)) d.tracking = false;
+        return false;
+    }
+    sx /= 2;
+    sy /= 2;
+    bool ok = false;
+    if (d.tracking && now - d.lastT < 100) {
+        *dx = sx - d.lastX;
+        *dy = sy - d.lastY;
+        ok = true;
+    }
+    d.tracking = true;
+    d.lastX = sx;
+    d.lastY = sy;
+    d.lastT = now;
+    return ok;
+}
+
+}  // namespace tp
+
+static bool g_tpRegistered = false;
+
+// The window this process's touchpad raw input goes to, if any (other mods in explorer.exe may read it too).
+static bool TouchpadTarget(HWND* target) {
+    UINT count = 0;
+    GetRegisteredRawInputDevices(nullptr, &count, sizeof(RAWINPUTDEVICE));
+    if (!count) return false;
+    std::vector<RAWINPUTDEVICE> devs(count);
+    if (GetRegisteredRawInputDevices(devs.data(), &count, sizeof(RAWINPUTDEVICE)) == (UINT)-1) return false;
+    for (auto& d : devs)
+        if (d.usUsagePage == 0x0D && d.usUsage == 0x05) {
+            *target = d.hwndTarget;
+            return true;
+        }
+    return false;
+}
+
+static void PanelRegisterTouchpad(HWND hwnd) {
+    if (g_tpRegistered) return;
+    HWND other = nullptr;
+    if (TouchpadTarget(&other)) {  // already read by someone else: don't take it over (wheel scrolling still works)
+        LOG(L"touchpad: already read by %p, not registering", other);
+        return;
+    }
+    tp::LoadDirection();
+    RAWINPUTDEVICE rid{0x0D, 0x05, RIDEV_INPUTSINK, hwnd};  // digitizer: touch pad
+    BOOL ok = RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    g_tpRegistered = ok != 0;
+    if (!ok) LOG(L"touchpad: raw input NOT registered (%lu)", GetLastError());
+}
+
+static void PanelUnregisterTouchpad() {
+    if (!g_tpRegistered) return;
+    g_tpRegistered = false;
+    HWND target = nullptr;
+    if (TouchpadTarget(&target) && target == g_pn.hwnd) {  // only if it is still ours
+        RAWINPUTDEVICE rid{0x0D, 0x05, RIDEV_REMOVE, nullptr};
+        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    }
+    tp::g_devices.clear();
+}
+
+// WM_INPUT: returns true if the message was a touchpad report that moved the panel.
+static bool PanelTouchpadInput(LPARAM lp) {
+    auto& p = g_pn;
+    if (!p.visible || !p.mouseIn || p.wheelSeen) return false;  // wheel messages mean Windows already scrolls the panel
+    UINT size = 0;
+    if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) != 0 || !size) return false;
+    std::vector<BYTE> buf(size);
+    if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, buf.data(), &size, sizeof(RAWINPUTHEADER)) != size) return false;
+    auto* ri = (RAWINPUT*)buf.data();
+    if (ri->header.dwType != RIM_TYPEHID) return false;
+    auto& d = tp::GetDevice(ri->header.hDevice);
+    if (!d.ok) return false;
+    bool moved = false;
+    for (DWORD i = 0; i < ri->data.hid.dwCount; i++) {
+        BYTE* report = ri->data.hid.bRawData + (size_t)i * ri->data.hid.dwSizeHid;
+        double dx = 0, dy = 0;
+        if (!tp::TwoFingerDelta(d, report, ri->data.hid.dwSizeHid, &dx, &dy)) continue;
+        // The full height or width of the pad is about 900 px of content.
+        double sign = tp::g_natural ? -1 : 1;
+        if (std::abs(dx) > std::abs(dy) * 1.2) p.hourScrollT += sign * dx * 900;
+        else p.scrollYT += sign * dy * 900;
+        moved = true;
+    }
+    return moved;
 }
 
 
@@ -5121,17 +6477,28 @@ static std::wstring VisText(double m) {
     if (m >= 10000) swprintf_s(b, L"%ld %s", std::lround(m / 1000), T(S_KM));
     else {
         swprintf_s(b, L"%.1f %s", m / 1000, T(S_KM));
-        if (IsRussian())
-            for (auto& c : b) if (c == L'.') c = L',';
+        LocalDecimal(b);
     }
     return b;
+}
+
+// The air quality card: with the setting on and a reading to show.
+static bool AirShown(const WeatherData& d) { return CurrentSettings().showAirQuality && d.valid && !std::isnan(d.aqi) && NowMs() - d.aqiAt < kStaleMs; }
+
+static const wchar_t* AqiLabel(double aqi) {
+    return aqi <= 50 ? T(S_AQI_GOOD) : aqi <= 100 ? T(S_AQI_MOD) : aqi <= 150 ? T(S_AQI_SENS) : aqi <= 200 ? T(S_AQI_BAD) : aqi <= 300 ? T(S_AQI_VBAD) : T(S_AQI_HAZ);
+}
+
+static D2D1_COLOR_F AqiColor(double aqi) {
+    return aqi <= 50 ? Col(78, 201, 107) : aqi <= 100 ? Col(242, 211, 60) : aqi <= 150 ? Col(245, 155, 56) : aqi <= 200 ? Col(234, 75, 70)
+         : aqi <= 300 ? Col(164, 87, 214) : Col(160, 40, 80);
 }
 
 static void PanelLayoutHeight() {
     auto& p = g_pn;
     size_t days = std::max<size_t>(1, p.data.daily.size());
     float dailyH = 10 + 21 + days * kDayRowH + 8;
-    float y = kPad + kHeroH + kGap + kStatRow1 + kGap + kStatRow2 + kGap + kHourCardH + kGap + dailyH + kGap + kFooterH + 10;
+    float y = kPad + kHeroH + kGap + kStatRow1 + kGap + kStatRow2 + kGap + (AirShown(p.data) ? kAirH + kGap : 0) + kHourCardH + kGap + dailyH + kGap + kFooterH + 10;
     p.contentH = y;
 }
 
@@ -5152,7 +6519,8 @@ static void PanelApplyData(double now, bool initial) {
     // New hour without new data: hourly temperatures shift by one slot.
     static int64_t seenHour = -1;
     int64_t hour = (int64_t)(NowMs() / HOUR_MS);
-    if (v == p.seen && hour == seenHour && !initial) return;
+    if (v == p.seen && hour == seenHour && !initial && !p.reapply) return;
+    p.reapply = false;
     p.seen = v;
     seenHour = hour;
     p.data = Snapshot();
@@ -5162,10 +6530,17 @@ static void PanelApplyData(double now, bool initial) {
         p.desc.Set(d.error ? T(S_NO_CONNECTION) : T(S_LOADING), now);
         return;
     }
-    p.sky = SkyAt(NowMs() + d.timeShiftMs, d.place.lat, d.place.lon);
+    // A tapped hour replaces "now" everywhere in the panel (not during an effect preview).
+    const HourW* sel = nullptr;
+    if (p.selHour && !d.demo)
+        for (auto& h : d.hourly)
+            if (h.t == p.selHour && h.full && h.t > NowMs() - 3600000) sel = &h;
+    if (!sel) p.selHour = 0;
+    double selShift = sel ? sel->t - NowMs() : 0;
+    p.sky = SkyAt(NowMs() + d.timeShiftMs + selShift, d.place.lat, d.place.lon);
     p.lastSky = NowMs();
     p.hero.mode = SkyScene::Hero;
-    p.hero.timeShiftMs = d.timeShiftMs;
+    p.hero.timeShiftMs = d.timeShiftMs + selShift;
     PanelHeroSky(p.sky, d.place, initial);
     p.amb.sky = p.sky;
     p.place.Set(d.noPlace ? std::wstring(T(S_SET_CITY)) : d.place.name.empty() ? std::wstring(T(S_HERE)) : d.place.name, now);
@@ -5175,17 +6550,24 @@ static void PanelApplyData(double now, bool initial) {
         PanelLayoutHeight();
         return;
     }
+    const CurrentW& c = sel ? sel->c : d.cur;
+    SkyWeather skyW = sel ? WithSkyEvents(WeatherFromCurrent(c), d.place.lat, d.place.lon, sel->t, d.kp, 0) : d.sky;
     SkyScene before = p.hero;
-    if (p.hero.SetWeather(d.sky) && before.hasW && !initial) {
+    if (p.hero.SetWeather(skyW) && before.hasW && !initial) {
         p.heroLeaving = before;
         p.leavingA = 1;
     }
-    p.amb.w = d.sky;
+    p.amb.w = skyW;
     p.amb.hasW = true;
-    p.glass.Set(d.sky, p.sky.night, d.cur.temp);
+    p.glass.Set(skyW, p.sky.night, c.temp);
 
-    auto& c = d.cur;
-    const DayW* today = d.daily.empty() ? nullptr : &d.daily[0];
+    // The day the shown moment belongs to (the week list is noon-based).
+    p.dayIdx = 0;
+    if (sel)
+        for (size_t i = 0; i < d.daily.size(); i++)
+            if (std::abs(d.daily[i].t - sel->t) <= 12 * HOUR_MS) p.dayIdx = (int)i;
+    const DayW* today = d.daily.empty() ? nullptr : &d.daily[std::min<size_t>(p.dayIdx, d.daily.size() - 1)];
+    p.uvShown = c.uv;
     double oldT = p.bigTemp.cur.empty() ? NAN : 0;
     static double lastTemp = NAN;
     if (!std::isnan(lastTemp)) oldT = lastTemp;
@@ -5197,12 +6579,14 @@ static void PanelApplyData(double now, bool initial) {
     p.sub.Set(sub, now);
 
     std::wstring ev;
-    if (d.sky.rainbow && !p.sky.night) ev = T(S_RAINBOW);
-    else if (d.sky.aurora > 0.05 && p.sky.night) ev = T(S_AURORA);
-    else if (d.sky.meteors > 0 && p.sky.night) ev = std::wstring(T(S_METEORS)) + L" · " + std::to_wstring(std::lround(d.sky.meteors)) + (IsRussian() ? L"/ч" : L"/h");
-    else if (d.sky.hail) ev = T(S_HAIL);
-    else if (d.sky.blizzard) ev = T(S_BLIZZARD);
+    if (skyW.rainbow && !p.sky.night) ev = T(S_RAINBOW);
+    else if (skyW.aurora > 0.05 && p.sky.night) ev = T(S_AURORA);
+    else if (skyW.meteors > 0 && p.sky.night) ev = std::wstring(T(S_METEORS)) + L" · " + std::to_wstring(std::lround(skyW.meteors)) + T(S_PER_HOUR);
+    else if (skyW.hail) ev = T(S_HAIL);
+    else if (skyW.blizzard) ev = T(S_BLIZZARD);
     std::wstring badge = d.demo ? std::wstring(T(S_PREVIEW)) + (ev.empty() ? L"" : L" · " + ev) : ev;
+    // A tapped hour is named in the badge: "Tomorrow · 15:00".
+    if (sel) badge = DayName(sel->t, p.dayIdx, d.utcOffset) + L" · " + FmtTime(sel->t, d.utcOffset) + (ev.empty() ? L"" : L" · " + ev);
     p.badge.Set(badge.empty() ? L" " : badge, now);
 
     // Readings
@@ -5229,7 +6613,7 @@ static void PanelApplyData(double now, bool initial) {
     // Hourly and week
     auto hours = PanelHours(d);
     if (p.hourT.size() != hours.size()) p.hourT.assign(hours.size(), RollingNumber{});
-    for (size_t i = 0; i < hours.size(); i++) p.hourT[i].Set(FmtTemp(i == 0 ? c.temp : hours[i].temp), now);
+    for (size_t i = 0; i < hours.size(); i++) p.hourT[i].Set(FmtTemp(i == 0 ? d.cur.temp : hours[i].temp), now);
     size_t n = d.daily.size();
     if (p.dayLo.size() != n) {
         p.dayLo.assign(n, RollingNumber{});
@@ -5246,7 +6630,14 @@ static void PanelApplyData(double now, bool initial) {
         p.barA[i].Set((d.daily[i].min - lo) / span, now);
         p.barB[i].Set((d.daily[i].max - lo) / span, now);
     }
-    p.nowDot.Set(Clamp01((c.temp - lo) / span), now);
+    p.nowDot.Set(Clamp01((d.cur.temp - lo) / span), now);
+    if (AirShown(d)) {
+        auto pm = [](double v) { wchar_t b[16]; swprintf_s(b, L"%ld", std::isnan(v) ? 0L : std::lround(v)); return std::wstring(std::isnan(v) ? L"—" : b); };
+        p.airV.Set(std::to_wstring(std::lround(d.aqi)), now);
+        p.airS.Set(AqiLabel(d.aqi), now);
+        p.airPm = L"PM2.5 " + pm(d.pm25) + L" · PM10 " + pm(d.pm10) + L" µg/m³";
+        p.airT.Set(Clamp01(d.aqi / 300), now);
+    }
     p.updated.Set(std::wstring(T(S_UPDATED)) + L" " + FmtTime(d.fetchedAt) + (d.error ? std::wstring(L" · ") + T(S_NO_CONNECTION) : L""), now);
     PanelLayoutHeight();
 }
@@ -5383,81 +6774,182 @@ static void DrawHeroContent(ID2D1DeviceContext* dc, double now, double dt) {
 
 // --- Readings ------------------------------------------------------------------
 
-static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, double now, double dt) {
+// Stat cards. Hovered ones tilt towards the mouse like the sky: each is drawn into its own
+// image (StatsPrepass), then turned in 3D here.
+static D2D1_MATRIX_4X4_F HeroTilt(float cx, float cy, double rxDeg, double ryDeg, double s);
+static void PanelRecover(HRESULT hr);
+static constexpr float kTiltM = 10;  // margin around the card in that image, for the tilted corners
+
+static D2D1_RECT_F StatRect(int i) {
+    float cw = (kInner - 2 * kGap) / 3, y0 = kPad + kHeroH + kGap;
+    int row = i / 3, col = i % 3;
+    float x = kPad + col * (cw + kGap), y = y0 + (row ? kStatRow1 + kGap : 0), h = row ? kStatRow2 : kStatRow1;
+    return D2D1::RectF(x, y, x + cw, y + h);
+}
+
+static void StatsUpdate(double dt) {
+    auto& p = g_pn;
+    for (int i = 0; i < 6; i++) {
+        D2D1_RECT_F r = StatRect(i);
+        p.statRects[i] = r;
+        float my = p.my + (float)p.scrollY;
+        bool hov = In(r, p.mx, my) && p.mouseIn && !p.dragging;
+        double e = std::min(1.0, dt * (hov ? 12 : 8));
+        p.statHover[i] += ((hov ? 1 : 0) - p.statHover[i]) * e;
+        double tx = 0, ty = 0;
+        if (hov) {
+            double ux = std::clamp((p.mx - r.left) / (r.right - r.left) - 0.5, -0.5, 0.5);
+            double uy = std::clamp((my - r.top) / (r.bottom - r.top) - 0.5, -0.5, 0.5);
+            tx = -uy * 16;
+            ty = ux * 16;
+        }
+        p.statTX[i] += (tx - p.statTX[i]) * e;
+        p.statTY[i] += (ty - p.statTY[i]) * e;
+    }
+}
+
+static void DrawStatBody(ID2D1DeviceContext* dc, const PanelColors& pc, int i, D2D1_RECT_F r, double now) {
     auto& p = g_pn;
     auto& b = p.b;
-    float cw = (kInner - 2 * kGap) / 3;
+    float cw = r.right - r.left;
     static const StatIcon icons[6] = {StatIcon::Wind, StatIcon::Drop, StatIcon::Gauge, StatIcon::Uv, StatIcon::Eye, StatIcon::Sun};
     static const StrId names[6] = {S_WIND, S_HUMIDITY, S_PRESSURE, S_UV, S_VISIBILITY, S_SUN};
     auto fK = PF(11), fV = PF(16, DWRITE_FONT_WEIGHT_SEMI_BOLD), fS = PF(11);
-    for (int i = 0; i < 6; i++) {
-        int row = i / 3, col = i % 3;
-        float x = kPad + col * (cw + kGap), y = y0 + (row ? kStatRow1 + kGap : 0), h = row ? kStatRow2 : kStatRow1;
-        D2D1_RECT_F r = D2D1::RectF(x, y, x + cw, y + h);
-        p.statRects[i] = r;
-        bool hov = In(r, p.mx, p.my + (float)p.scrollY) && p.mouseIn;
-        p.statHover[i] += ((hov ? 1 : 0) - p.statHover[i]) * std::min(1.0, dt * 12);
-        float lift = (float)(-2 * p.statHover[i]);
-        r.top += lift;
-        r.bottom += lift;
-        Card(dc, pc, r, 12);
-        if (p.statHover[i] > 0.01) FillRound(dc, b.Get(dc, WithA(pc.card, p.statHover[i] * 0.8)), r, 12);
-        float tx = r.left + 10, ty = r.top + 7;
-        DrawStatIcon(dc, b.Get(dc, WithA(pc.fg2, 0.8)), icons[i], tx, ty + 1, 13);
-        DrawTextAt(dc, b.Get(dc, pc.fg2), fK, T(names[i]), tx + 18, ty, pc.fg2);
-        p.statV[i].Draw(dc, b.Get(dc, pc.fg), fV, tx, ty + 18, 22, pc.fg, now);
-        if (i == 0) {
-            const wchar_t* u = nullptr;
-            FmtWind(0, &u);
-            auto bx = CharBoxes(fV, p.statV[0].cur, true);
-            float vw = bx.empty() ? 0 : bx.back().first + bx.back().second;
-            DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11, DWRITE_FONT_WEIGHT_SEMI_BOLD), u, tx + vw + 4, ty + 22.5f, pc.fg2);
-        }
-        p.statS[i].Draw(dc, b.Get(dc, pc.fg3), fS, tx, ty + 40, pc.fg3, now, cw - 20);
-        if (i == 3) {
-            // UV scale: green to purple, the dot is the current value.
-            float bx0 = tx, bx1 = r.right - 10, by = ty + 60;
-            auto g = LinearBrush(dc, D2D1::Point2F(bx0, 0), D2D1::Point2F(bx1, 0),
-                                 {{0, Col(78, 201, 107)}, {0.25f, Col(242, 211, 60)}, {0.5f, Col(245, 155, 56)}, {0.75f, Col(234, 75, 70)}, {1, Col(164, 87, 214)}});
-            FillRound(dc, g.get(), D2D1::RectF(bx0, by, bx1, by + 4), 2);
-            double uv = p.data.valid && !std::isnan(p.data.cur.uv) ? p.data.cur.uv : 0;  // stod threw every frame when there was no data
-            static Tween uvT;
-            uvT.Set(Clamp01(uv / 11), now);
-            float dx = bx0 + (float)(uvT.Get(now) * (bx1 - bx0));
-            FillCircle(dc, b.Get(dc, Col(0, 0, 0, 0.25)), dx, by + 2, 6);
-            FillCircle(dc, b.Get(dc, Col(255, 255, 255)), dx, by + 2, 4);
-        }
-        if (i == 5 && !p.data.daily.empty()) {
-            // Sun arc: dashed from sunrise to sunset, the sun where it is now.
-            auto& d0 = p.data.daily[0];
-            float ax0 = tx - 4, aw = cw - 12, ay = ty + 56;
-            auto px = [&](float u) { return ax0 + u / 100 * aw; };
-            auto fgc = pc.fg;
-            {
-                com_ptr<ID2D1PathGeometry> g;
-                com_ptr<ID2D1GeometrySink> s;
-                if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(g.put())) && SUCCEEDED(g->Open(s.put()))) {
-                s->BeginFigure(D2D1::Point2F(px(6), ay + 22), D2D1_FIGURE_BEGIN_HOLLOW);
-                s->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(px(50), ay - 14), D2D1::Point2F(px(94), ay + 22)));
-                s->EndFigure(D2D1_FIGURE_END_OPEN);
-                s->Close();
-                dc->DrawGeometry(g.get(), b.Get(dc, WithA(fgc, 0.25)), 1, RoundStroke(true));
-                }
+    Card(dc, pc, r, 12);
+    float tx = r.left + 10, ty = r.top + 7;
+    DrawStatIcon(dc, b.Get(dc, WithA(pc.fg2, 0.8)), icons[i], tx, ty + 1, 13);
+    DrawTextAt(dc, b.Get(dc, pc.fg2), fK, T(names[i]), tx + 18, ty, pc.fg2);
+    p.statV[i].Draw(dc, b.Get(dc, pc.fg), fV, tx, ty + 18, 22, pc.fg, now);
+    if (i == 0) {
+        const wchar_t* u = nullptr;
+        FmtWind(0, &u);
+        auto bx = CharBoxes(fV, p.statV[0].cur, true);
+        float vw = bx.empty() ? 0 : bx.back().first + bx.back().second;
+        DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11, DWRITE_FONT_WEIGHT_SEMI_BOLD), u, tx + vw + 4, ty + 22.5f, pc.fg2);
+    }
+    p.statS[i].Draw(dc, b.Get(dc, pc.fg3), fS, tx, ty + 40, pc.fg3, now, cw - 20);
+    if (i == 3) {
+        // UV scale: green to purple, the dot is the current value.
+        float bx0 = tx, bx1 = r.right - 10, by = ty + 60;
+        auto g = LinearBrush(dc, D2D1::Point2F(bx0, 0), D2D1::Point2F(bx1, 0),
+                             {{0, Col(78, 201, 107)}, {0.25f, Col(242, 211, 60)}, {0.5f, Col(245, 155, 56)}, {0.75f, Col(234, 75, 70)}, {1, Col(164, 87, 214)}});
+        FillRound(dc, g.get(), D2D1::RectF(bx0, by, bx1, by + 4), 2);
+        double uv = p.data.valid && !std::isnan(p.uvShown) ? p.uvShown : 0;  // stod threw every frame when there was no data
+        static Tween uvT;
+        uvT.Set(Clamp01(uv / 11), now);
+        float dx = bx0 + (float)(uvT.Get(now) * (bx1 - bx0));
+        FillCircle(dc, b.Get(dc, Col(0, 0, 0, 0.25)), dx, by + 2, 6);
+        FillCircle(dc, b.Get(dc, Col(255, 255, 255)), dx, by + 2, 4);
+    }
+    if (i == 5 && !p.data.daily.empty()) {
+        // Sun arc: dashed from sunrise to sunset, the sun where it is now.
+        auto& d0 = p.data.daily[std::min<size_t>(p.dayIdx, p.data.daily.size() - 1)];
+        float ax0 = tx - 4, aw = cw - 12, ay = ty + 56;
+        auto px = [&](float u) { return ax0 + u / 100 * aw; };
+        auto fgc = pc.fg;
+        {
+            com_ptr<ID2D1PathGeometry> g;
+            com_ptr<ID2D1GeometrySink> s;
+            if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(g.put())) && SUCCEEDED(g->Open(s.put()))) {
+            s->BeginFigure(D2D1::Point2F(px(6), ay + 22), D2D1_FIGURE_BEGIN_HOLLOW);
+            s->AddQuadraticBezier(D2D1::QuadraticBezierSegment(D2D1::Point2F(px(50), ay - 14), D2D1::Point2F(px(94), ay + 22)));
+            s->EndFigure(D2D1_FIGURE_END_OPEN);
+            s->Close();
+            dc->DrawGeometry(g.get(), b.Get(dc, WithA(fgc, 0.25)), 1, RoundStroke(true));
             }
-            dc->DrawLine(D2D1::Point2F(px(0), ay + 22), D2D1::Point2F(px(100), ay + 22), b.Get(dc, WithA(fgc, 0.2)), 1);
-            double nowMs = NowMs();
-            if (nowMs >= d0.sunrise && nowMs <= d0.sunset) {
-                double q = Clamp01((nowMs - d0.sunrise) / (d0.sunset - d0.sunrise));
-                // Point on the same Bezier curve as the dashes.
-                double u = 1 - q;
-                float sx = (float)(u * u * px(6) + 2 * u * q * px(50) + q * q * px(94));
-                float sy = (float)(u * u * (ay + 22) + 2 * u * q * (ay - 14) + q * q * (ay + 22));
-                auto glow = p.gfx.Disc(255, 201, 77);
-                Blit(dc, glow, sx - 9, sy - 9, sx + 9, sy + 9, 0.55f);
-                FillCircle(dc, b.Get(dc, Col(255, 201, 77)), sx, sy, 3.6f);
-            }
+        }
+        dc->DrawLine(D2D1::Point2F(px(0), ay + 22), D2D1::Point2F(px(100), ay + 22), b.Get(dc, WithA(fgc, 0.2)), 1);
+        double nowMs = p.selHour ? p.selHour : NowMs();  // a tapped hour moves the sun there
+        if (nowMs >= d0.sunrise && nowMs <= d0.sunset) {
+            double q = Clamp01((nowMs - d0.sunrise) / (d0.sunset - d0.sunrise));
+            // Point on the same Bezier curve as the dashes.
+            double u = 1 - q;
+            float sx = (float)(u * u * px(6) + 2 * u * q * px(50) + q * q * px(94));
+            float sy = (float)(u * u * (ay + 22) + 2 * u * q * (ay - 14) + q * q * (ay + 22));
+            auto glow = p.gfx.Disc(255, 201, 77);
+            Blit(dc, glow, sx - 9, sy - 9, sx + 9, sy + 9, 0.55f);
+            FillCircle(dc, b.Get(dc, Col(255, 201, 77)), sx, sy, 3.6f);
         }
     }
+}
+
+// Draws the hovered cards into their images (own BeginDraw/EndDraw, like the sky). False: the device was lost.
+static bool StatsPrepass(double now) {
+    auto& p = g_pn;
+    auto pc = PanelPalette(p.dark);
+    for (int i = 0; i < 6; i++) {
+        if (p.statHover[i] <= 0.01) continue;
+        D2D1_RECT_F r = StatRect(i);
+        float w = r.right - r.left + 2 * kTiltM, h = r.bottom - r.top + 2 * kTiltM;
+        UINT pw = (UINT)std::ceil(w * p.scale), ph = (UINT)std::ceil(h * p.scale);
+        if (!p.statBmp[i] || p.statBmpW[i] != pw || p.statBmpH[i] != ph) {
+            p.statBmp[i] = SceneSprites::Target(p.dc.get(), pw, ph);
+            p.statBmpW[i] = pw;
+            p.statBmpH[i] = ph;
+        }
+        if (!p.statBmp[i]) continue;
+        p.dc->SetTarget(p.statBmp[i].get());
+        p.dc->BeginDraw();
+        p.dc->Clear(D2D1::ColorF(0, 0, 0, 0));
+        p.dc->SetTransform(D2D1::Matrix3x2F::Scale(p.scale, p.scale));
+        p.dc->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        Guard(L"stat card", [&] { DrawStatBody(p.dc.get(), pc, i, D2D1::RectF(kTiltM, kTiltM, w - kTiltM, h - kTiltM), now); });
+        HRESULT hr = p.dc->EndDraw();
+        if (hr == D2DERR_RECREATE_TARGET) { PanelRecover(hr); return false; }
+    }
+    return true;
+}
+
+static void DrawStats(ID2D1DeviceContext* dc, const PanelColors& pc, double now) {
+    auto& p = g_pn;
+    auto& b = p.b;
+    for (int pass = 0; pass < 2; pass++)  // tilted cards last, so they lie over their neighbours
+        for (int i = 0; i < 6; i++) {
+            D2D1_RECT_F r = StatRect(i);
+            bool tilt = p.statHover[i] > 0.01 && p.statBmp[i];
+            if (tilt != (pass == 1)) continue;
+            if (!tilt) {
+                DrawStatBody(dc, pc, i, r, now);
+                continue;
+            }
+            float hv = (float)p.statHover[i], cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+            D2D1_RECT_F dest = D2D1::RectF(r.left - kTiltM, r.top - kTiltM, r.left - kTiltM + p.statBmpW[i] / p.scale, r.top - kTiltM + p.statBmpH[i] / p.scale);
+            auto m4 = HeroTilt(cx, cy, p.statTX[i], p.statTY[i], 1 + 0.025 * hv);
+            dc->DrawBitmap(p.statBmp[i].get(), &dest, 1, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, &m4);
+        }
+}
+
+// --- Air quality --------------------------------------------------------------------
+
+static void DrawAir(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, double now) {
+    auto& p = g_pn;
+    auto& b = p.b;
+    D2D1_RECT_F r = D2D1::RectF(kPad, y0, kPad + kInner, y0 + kAirH);
+    Card(dc, pc, r, 12);
+    float tx = r.left + 10, ty = r.top + 7;
+    double aqi = p.data.valid && !std::isnan(p.data.aqi) ? p.data.aqi : 0;
+    auto col = AqiColor(aqi);
+    // Yellow and orange text vanishes on the light panel: darken it there.
+    auto txt = p.dark ? col : D2D1::ColorF(col.r * 0.6f, col.g * 0.6f, col.b * 0.6f, 1);
+    DrawStatIcon(dc, b.Get(dc, WithA(pc.fg2, 0.8)), StatIcon::Air, tx, ty + 1, 13);
+    DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11), T(S_AIR), tx + 18, ty, pc.fg2);
+    auto fV = PF(16, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    p.airV.Draw(dc, b.Get(dc, pc.fg), fV, tx, ty + 18, 22, pc.fg, now);
+    auto bx = CharBoxes(fV, p.airV.cur, true);
+    float vw = bx.empty() ? 0 : bx.back().first + bx.back().second;
+    auto fPm = PF(11);
+    float pmW = TW(fPm, p.airPm);
+    p.airS.Draw(dc, b.Get(dc, txt), PF(12, DWRITE_FONT_WEIGHT_SEMI_BOLD), tx + vw + 8, ty + 21.5f, txt, now, std::max(40.f, r.right - 10 - pmW - 12 - (tx + vw + 8)));
+    DrawTextAt(dc, b.Get(dc, pc.fg3), fPm, p.airPm, r.right - 10 - pmW, ty + 23, pc.fg3);
+    // Scale 0..300 (US AQI), the dot is the current value.
+    float bx0 = tx, bx1 = r.right - 10, by = ty + 55;
+    auto g = LinearBrush(dc, D2D1::Point2F(bx0, 0), D2D1::Point2F(bx1, 0),
+                         {{0, Col(78, 201, 107)}, {0.17f, Col(242, 211, 60)}, {0.33f, Col(245, 155, 56)}, {0.5f, Col(234, 75, 70)},
+                          {0.67f, Col(164, 87, 214)}, {1, Col(160, 40, 80)}});
+    FillRound(dc, g.get(), D2D1::RectF(bx0, by, bx1, by + 4), 2);
+    float dx = bx0 + (float)(p.airT.Get(now) * (bx1 - bx0));
+    FillCircle(dc, b.Get(dc, Col(0, 0, 0, 0.25)), dx, by + 2, 6);
+    FillCircle(dc, b.Get(dc, Col(255, 255, 255)), dx, by + 2, 4);
 }
 
 // --- Hourly forecast ---------------------------------------------------------------
@@ -5484,7 +6976,7 @@ static void DrawHourly(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
         D2D1_RECT_F r = D2D1::RectF(x, ay, x + kHourW, ay + ah);
         bool hov = !p.dragMoved && p.mouseIn && In(r, p.mx, p.my + (float)p.scrollY) && In(p.hourlyRect, p.mx, p.my + (float)p.scrollY);
         p.hourHover[i] += ((hov ? 1 : 0) - p.hourHover[i]) * std::min(1.0, dt * 12);
-        if (i == 0) FillRound(dc, b.Get(dc, Col(138, 180, 255, 0.14)), r, 10);
+        if (p.selHour ? hours[i].t == p.selHour : i == 0) FillRound(dc, b.Get(dc, Col(138, 180, 255, 0.14)), r, 10);
         if (p.hourHover[i] > 0.01) FillRound(dc, b.Get(dc, WithA(pc.card, p.hourHover[i] * 1.6)), r, 10);
         bool newDay = false;
         std::wstring label = i == 0 ? std::wstring(T(S_NOW)) : HourLabel(hours[i].t, p.data.utcOffset, &newDay);
@@ -5518,13 +7010,17 @@ static float DrawDaily(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
     DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD), T(S_WEEK), card.left + 12, y0 + 10, pc.fg2);
     auto fN = PF(13, DWRITE_FONT_WEIGHT_SEMI_BOLD), fP = PF(11), fLo = PF(13), fHi = PF(13, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     float x0 = card.left + 12, rangeW = (kInner - 24) - 204 - 30;
+    // A long day name ("Aujourd’hui") moves the icons and rain chances right, within the gap before the temperatures.
+    float nameW = 0;
+    for (size_t i = 0; i < days.size(); i++) nameW = std::max(nameW, TW(fN, DayName(days[i].t, (int)i, p.data.utcOffset)));
+    float iconDx = std::clamp(nameW + 5 - 73, 0.f, 10.f);
     for (size_t i = 0; i < days.size(); i++) {
         auto& d = days[i];
         float ry = y0 + 31 + i * kDayRowH, cy = ry + kDayRowH / 2;
         if (i > 0) dc->DrawLine(D2D1::Point2F(x0, ry + 0.5f), D2D1::Point2F(x0 + kInner - 24, ry + 0.5f), b.Get(dc, pc.cardB), 1);
         DrawTextAt(dc, b.Get(dc, pc.fg), fN, DayName(d.t, (int)i, p.data.utcOffset), x0, cy - 9, pc.fg);
-        DrawWxIcon(dc, b, WmoIcon(d.code, true), x0 + 70 + 3, cy - 14, 28, now + i * 0.53, p.sky.phase);
-        if (d.pop >= 20) DrawTextAt(dc, b.Get(dc, Col(127, 178, 255)), fP, std::to_wstring(d.pop) + L"%", x0 + 110, cy - 8, Col(127, 178, 255));
+        DrawWxIcon(dc, b, WmoIcon(d.code, true), x0 + 73 + iconDx, cy - 14, 28, now + i * 0.53, p.sky.phase);
+        if (d.pop >= 20) DrawTextAt(dc, b.Get(dc, Col(127, 178, 255)), fP, std::to_wstring(d.pop) + L"%", x0 + 110 + iconDx, cy - 8, Col(127, 178, 255));
         if (i < p.dayLo.size()) {
             p.dayLo[i].Draw(dc, b.Get(dc, pc.fg2), fLo, x0 + 154, cy - 9, 18, pc.fg2, now, true, 34);
             p.dayHi[i].Draw(dc, b.Get(dc, pc.fg), fHi, x0 + 338, cy - 9, 18, pc.fg, now, true, 34);
@@ -5632,7 +7128,7 @@ static void PanelFrame() {
     }
     if (nowMs - p.lastSky > 30000 && p.data.place.valid()) {
         p.lastSky = nowMs;
-        p.sky = SkyAt(nowMs + p.data.timeShiftMs, p.data.place.lat, p.data.place.lon);
+        p.sky = SkyAt(nowMs + p.data.timeShiftMs + (p.selHour ? p.selHour - nowMs : 0), p.data.place.lat, p.data.place.lon);
         PanelHeroSky(p.sky, p.data.place, false);
         p.amb.sky = p.sky;
     }
@@ -5695,6 +7191,8 @@ static void PanelFrame() {
     }
     HRESULT hr = p.dc->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET) { PanelRecover(hr); return; }
+    StatsUpdate(dt);
+    if (!StatsPrepass(now)) return;
     double tB = FrameStats::Ms();
 
     // 2. The whole window.
@@ -5724,8 +7222,12 @@ static void PanelFrame() {
             dc->DrawBitmap(p.heroBmp.get(), &heroR, 1, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, &m4);
         }
         float y = kPad + kHeroH + kGap;
-        { Reveal rv(dc, now, 1); DrawStats(dc, pc, y, now, dt); }
+        { Reveal rv(dc, now, 1); DrawStats(dc, pc, now); }
         y += kStatRow1 + kGap + kStatRow2 + kGap;
+        if (AirShown(p.data)) {
+            { Reveal rv(dc, now, 2); DrawAir(dc, pc, y, now); }
+            y += kAirH + kGap;
+        }
         { Reveal rv(dc, now, 2); DrawHourly(dc, pc, y, now, dt); }
         y += kHourCardH + kGap;
         float dh = 0;
@@ -5765,6 +7267,19 @@ static void PanelFrame() {
 }
 
 // --- Window and thread ----------------------------------------------------------
+
+// A tap on an hour in the forecast: the hero and the cards switch to that hour; the same hour or "Now" goes back.
+static void PanelPickHour(float x, float y) {
+    auto& p = g_pn;
+    if (!In(p.hourlyRect, x, y)) return;
+    auto hours = PanelHours(p.data);
+    float u = x - p.hourlyRect.left + (float)p.hourScroll;
+    int i = (int)std::floor(u / (kHourW + kHourGap));
+    if (u < 0 || i < 0 || i >= (int)hours.size() || u - i * (kHourW + kHourGap) > kHourW) return;
+    bool back = i == 0 || hours[i].t == p.selHour || !hours[i].full || p.data.demo;
+    p.selHour = back ? 0 : hours[i].t;
+    p.reapply = true;
+}
 
 static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     auto& p = g_pn;
@@ -5858,10 +7373,12 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (p.dragging) {
                 p.dragging = false;
                 ReleaseCapture();
+                if (!p.dragMoved) PanelPickHour(GET_X_LPARAM(lp) / p.scale, GET_Y_LPARAM(lp) / p.scale + (float)p.scrollY);
             }
             p.dragMoved = false;
             return 0;
         case WM_MOUSEWHEEL: {
+            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) p.wheelSeen = true;
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &pt);
             float x = pt.x / p.scale, y = pt.y / p.scale + (float)p.scrollY;
@@ -5871,15 +7388,40 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_MOUSEHWHEEL: {
+            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) p.wheelSeen = true;
             p.hourScrollT += GET_WHEEL_DELTA_WPARAM(wp) / 120.0 * 104;
             return 0;
         }
+        case WM_INPUT:
+            PanelTouchpadInput(lp);
+            break;  // DefWindowProc must see it (raw input cleanup)
+        // Some touchpad drivers scroll with scroll bar messages rather than wheel messages.
+        case WM_VSCROLL:
+            p.wheelSeen = true;
+            switch (LOWORD(wp)) {
+                case SB_LINEUP: p.scrollYT -= 60; break;
+                case SB_LINEDOWN: p.scrollYT += 60; break;
+                case SB_PAGEUP: p.scrollYT -= p.viewH * 0.85; break;
+                case SB_PAGEDOWN: p.scrollYT += p.viewH * 0.85; break;
+                case SB_TOP: p.scrollYT = 0; break;
+                case SB_BOTTOM: p.scrollYT = 1e6; break;
+            }
+            return 0;
+        case WM_HSCROLL:
+            p.wheelSeen = true;
+            switch (LOWORD(wp)) {
+                case SB_LINELEFT: p.hourScrollT -= 104; break;
+                case SB_LINERIGHT: p.hourScrollT += 104; break;
+                case SB_PAGELEFT: p.hourScrollT -= 312; break;
+                case SB_PAGERIGHT: p.hourScrollT += 312; break;
+            }
+            return 0;
         case WM_SETCURSOR: {
             POINT pt;
             GetCursorPos(&pt);
             ScreenToClient(h, &pt);
             float x = pt.x / p.scale, y = pt.y / p.scale + (float)p.scrollY;
-            SetCursor(LoadCursorW(nullptr, In(p.refreshRect, x, y) ? IDC_HAND : IDC_ARROW));
+            SetCursor(LoadCursorW(nullptr, In(p.refreshRect, x, y) || In(p.hourlyRect, x, y) ? IDC_HAND : IDC_ARROW));
             return TRUE;
         }
         case WM_CLOSE:
@@ -5892,6 +7434,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(h);
             return 0;
         case WM_DESTROY:
+            PanelUnregisterTouchpad();
             PostQuitMessage(0);
             return 0;
     }

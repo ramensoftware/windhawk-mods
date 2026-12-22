@@ -1,15 +1,23 @@
 // ==WindhawkMod==
 // @id              explorer-new-look
 // @name            Explorer New Look
-// @description     A modern Windows 11 File Explorer layout: a Mica sidebar with a Home page, favorites, drives and a shelf, a rounded content panel, themes, a custom context menu and the git branch
-// @version         1.0.0
+// @version         1.2.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
 // @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
 // @homepage        https://dan13.me/
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lcomdlg32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -lshcore -luser32 -luuid -lurlmon -luxtheme -lwindowscodecs
+// @description     A modern Windows 11 File Explorer layout: a Mica sidebar with a Home page, favorites, drives and a shelf, a rounded content panel, themes, a custom context menu and the git branch
+// @description:ru-RU  Современный вид Проводника Windows 11: боковая панель Mica с главной страницей, избранным, дисками и полкой, скруглённая панель содержимого, темы, собственное контекстное меню и ветка git
+// @description:fr-FR  Une disposition moderne de l'Explorateur de fichiers de Windows 11 : une barre latérale Mica avec une page d'accueil, des favoris, les lecteurs et une étagère, un panneau de contenu arrondi, des thèmes, un menu contextuel personnalisé et la branche git
+// @description:es-ES  Un diseño moderno del Explorador de archivos de Windows 11: una barra lateral Mica con página de inicio, favoritos, unidades y un estante, un panel de contenido redondeado, temas, un menú contextual personalizado y la rama de git
+// @description:de-DE  Ein modernes Layout für den Datei-Explorer von Windows 11: eine Mica-Seitenleiste mit Startseite, Favoriten, Laufwerken und Ablage, ein abgerundeter Inhaltsbereich, Designs, ein eigenes Kontextmenü und der Git-Branch
+// @description:ro-RO  Un aspect modern pentru Explorer de fișiere din Windows 11: o bară laterală Mica cu pagina Acasă, favorite, unități și un raft, un panou de conținut rotunjit, teme, un meniu contextual personalizat și ramura git
+// @description:pt-BR  Um visual moderno para o Explorador de Arquivos do Windows 11: uma barra lateral Mica com página inicial, favoritos, unidades e uma prateleira, um painel de conteúdo arredondado, temas, um menu de contexto personalizado e o branch do git
+// @description:it-IT  Un layout moderno per Esplora file di Windows 11: una barra laterale Mica con pagina Home, preferiti, unità e una mensola, un pannello dei contenuti arrotondato, temi, un menu di scelta rapida personalizzato e il branch git
+// @description:pl-PL  Nowoczesny układ Eksploratora plików w Windows 11: pasek boczny Mica ze stroną główną, ulubionymi, dyskami i półką, zaokrąglony panel zawartości, motywy, własne menu kontekstowe i gałąź git
+// @compilerOptions -lcomctl32 -lcomdlg32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lhid -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -lshcore -luser32 -luuid -lurlmon -luxtheme -lwindowscodecs
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -29,19 +37,27 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 
 - **Mica sidebar** - replaces the navigation pane with Home, your Quick access **favorites** as a grid of tiles, your **drives**, a **shelf** and a Settings button. Collapse it to an icon rail with the button left of the tabs or **Ctrl+B**, or hide every section to keep only the panel.
 - **Your own Home page** - pin folders, files, apps, commands and websites, optionally grouped by type, with custom names, icons, arguments and *Run as administrator*.
-- **Rounded content panel** - holds the address bar, the command bar and the file list, with the backdrop showing through it and around it.
-- **Themes** - 20 accent and tint themes (Windows, Arke orange, Blue, Ocean, Midnight, Mocha, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.
+- **Rounded content panel** - holds the address bar, the command bar and the file list, with the backdrop showing through it and around it. The address bar, the search box and the command bar can each be hidden, and the address bar can show the full path as text instead of the breadcrumb.
+- **Themes** - 20 accent and tint themes (Windows, Orange, Blue, Ocean, Midnight, Mocha, AMOLED, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.
+- **Dark or light mode** - File Explorer in dark mode (the default), light mode, or following Windows, whatever the Windows app mode is.
 - **Shelf** - drop files on it from any window and drag them out again into another folder later.
 - **Custom context menu** - **Alt+right-click** in the file list for your own menu of programs, folders, URLs and built-in actions, with placeholders for the selection and the current folder.
-- **Git branch** - the branch of the current folder at the bottom left of the panel. Click it to search, switch, create or fetch branches.
-- **Item count bar** - `14 items   5 selected · 5.6 KB` at the bottom of the panel, with Details and Large icons view buttons.
+- **Git branch** - the branch of the current folder at the bottom left of the panel. Click it to search, switch, create, fetch, pull or push branches; hover the ahead/behind counts to see what they mean.
+- **Item count bar** - `14 items   5 selected · 5.6 KB` at the bottom of the panel, with Details and Large icons view buttons. The size includes the selected folders (counted in the background).
 - **Roomier rows & rounded selections** - extra row padding in the Details, List and Content views, and rounded hover, selection and drag-selection rectangles in the accent color.
 - **Home-style drag image** - dragged files follow the pointer as a rounded tile with their icon and name instead of File Explorer's white box.
-- **Modern drive usage bars** - thin rounded bars in the accent color in This PC, red when a drive is nearly full.
-- **Double-click empty space to go up** - opens the parent folder.
+- **Modern drive usage bars** - thin rounded bars in This PC, in the accent color or a color of your choice, red when a drive is nearly full.
+- **Double-click empty space to go up** - opens the parent folder (on the Home page: back to the folder Home was opened from).
+- **Touchpad swipe navigation** - swipe sideways with two fingers on a precision touchpad: fingers moving right go back, moving left go forward.
+- **No change file extension warning** - optionally renames files to another extension without asking first (off by default).
+- **Which program is using a file** - when File Explorer says a file or folder is in use, a second window lists the programs using it, with their full paths and the item's path, and can end them and try again, or open Task Manager.
+- **Folder sizes in the file list** - optionally, the Size column shows the size of folders too, counted in the background (local drives only, off by default).
+- **Tabs alignment** - the tabs start at the left of the window or line up with the content panel.
 - **Default folder & single window** - open new windows on Home, This PC or a folder of your choice, and optionally open folders as tabs of the existing window.
 - **Split view (beta)** - two panes side by side in one window.
+- **Terminal** - a terminal in the current folder below the file list (Command Prompt, PowerShell, PowerShell 7, WSL or Git Bash).
 - **Settings window** - a Windows 11 (WinUI 3) style settings window, opened from the sidebar, with import / export of your settings.
+- **Languages** - the sidebar, Home page, menus and settings in English, German, Spanish, French, Italian, Polish, Portuguese, Romanian or Russian, or in the Windows display language (**Language** on the General page). Windhawk's settings page for the mod follows Windhawk's language.
 
 ---
 
@@ -51,6 +67,7 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 
 ![Home page](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/home.gif)
 
+- The page has an address row of its own where File Explorer's is: **Up** (or the mouse's back button, a touchpad swipe, or a double-click on empty space) returns to the folder Home was opened from. Click the address bar to type a path and press Enter: a folder opens in the tab, a file with its program, and anything else (a program, a URL) runs like in File Explorer's address bar. Escape cancels.
 - Items are grouped into Folders, Apps, Files, Commands and Websites, or shown all together (choose with the dropdown next to **Add**).
 - Double-click an item to open or start it. Select items with a click, Ctrl+click or by dragging a rectangle over them, and drag items to reorder them.
 - Right-click an item for *Run as administrator*, *Remove* and *Properties*: target, arguments, start folder, a custom label, a custom icon, *Run as administrator* and how the window starts (normal, minimized, maximized or hidden).
@@ -60,10 +77,11 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 
 ## Sidebar
 
-- **Favorites** are the folders pinned to Quick access. Click one to open it in the current tab, middle-click to open it in a new window, and right-click for its shell context menu (including *Unpin from Quick access*). Drop folders on the favorites to pin them, and drag a favorite to move it; the order is kept by the mod (newly pinned folders go last). Show them as a grid or a list, with or without names.
-- **This PC** lists your drives (collapsible), and optionally your user name above them, which opens your profile folder.
+- **Favorites** are the folders pinned to Quick access. Click one to open it in the current tab, middle-click to open it in a new window, and right-click for its shell context menu (including *Unpin from Quick access*). Drop files and folders on a favorite to move them into it (like in File Explorer's navigation pane: moved on the same drive and copied to another one, Shift or Ctrl to choose, right drag for a menu). Drop folders between the favorites (or on the edge of a tile) to pin them, and drag a favorite to move it; the order is kept by the mod (newly pinned folders go last). Show them as a grid or a list, with or without names.
+- **This PC** lists your drives (collapsible), and optionally your user name above them, which opens your profile folder. **Expand folders in This PC** (on by default) adds an arrow next to each drive which shows its folders as a tree, like File Explorer's navigation pane.
 - **Shelf** - see below.
 - **Settings** opens the mod's settings window.
+- Separators can be shown after Home, the favorites, This PC and the shelf (Sidebar page of the settings).
 - Right-click empty space in the sidebar, or Home, to show or hide Home, the favorites, This PC, the shelf and the Settings button. With all sections turned off, the sidebar is only as wide as the rail, and collapsing it hides it completely.
 - The current folder is highlighted, and the mouse wheel scrolls the sidebar when it doesn't fit.
 
@@ -73,7 +91,9 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 
 ## Themes
 
-Pick a theme from the gallery of tiles at the top of the **Appearance** page. A theme sets the accent color (selection, highlights) and the tint of the sidebar, the top bar and the file list: Windows (system accent, neutral backdrop), Arke orange, Blue, Indigo, Purple, Pink, Red, Amber, Green, Teal, Graphite, Ocean, Forest, Sunset, Midnight, Mocha and Darken. The solid File Explorer, Onyx and Slate themes cover the backdrop instead of tinting it.
+Pick a theme from the gallery of tiles at the top of the **Appearance** page. A theme sets the accent color (selection, highlights) and the tint of the sidebar, the top bar and the file list: Windows (system accent, neutral backdrop), Orange, Blue, Indigo, Purple, Pink, Red, Amber, Green, Teal, Graphite, Ocean, Sunset, Midnight, Mocha and Darken. The solid AMOLED (pure black in dark mode), File Explorer, Onyx and Slate themes cover the backdrop instead of tinting it.
+
+**Color mode** sets File Explorer (and the mod) to dark mode (the default) or light mode whatever the Windows *app mode* is, or makes it follow Windows. It applies to the whole explorer.exe process, so the desktop's menus follow it too. Windows already open may need to be reopened to fully switch.
 
 The window backdrop can be Mica, Mica Alt, Acrylic or File Explorer's own, and the backdrop darkness, panel style (dark or light), panel darkness, spacing, corner radius and color are all adjustable.
 
@@ -83,7 +103,7 @@ The window backdrop can be Mica, Mica Alt, Acrylic or File Explorer's own, and t
 
 ## Shelf
 
-The shelf is a temporary holding area: drop files on it from any window, then drag them out again into another folder. Double-click a shelf item to open it, right-click for more options. The shelf is shared by all File Explorer windows and is cleared when File Explorer restarts.
+The shelf is a temporary holding area: drop files on it from any window, then drag them out again into another folder. Select several items with Ctrl+click or Shift+click to drag them out together. Dragging files out moves them by default, or copies them (Sidebar settings, Shelf: "Dragging files out of the shelf"). Files dragged out are removed from the shelf ("Clear moved files from the shelf", on by default); the others stay. Double-click a shelf item to open it, right-click for more options. The shelf is shared by all File Explorer windows and is cleared when File Explorer restarts.
 
 ![Shelf](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/shelf.gif)
 
@@ -122,11 +142,15 @@ The program, path and arguments can use:
 
 ## Git branch
 
-When Git is installed and the current folder is in a Git repository (local drives only), the Git icon and the branch are shown at the bottom left of the panel. Click it for a popover listing the local and remote branches: search, switch to a branch, create a new one or fetch.
+When Git is installed and the current folder is in a Git repository (local drives only), the Git icon and the branch are shown at the bottom left of the panel. Click it for a popover listing the local and remote branches: search, switch to a branch, create a new one, fetch, pull or push (Push is green when there are commits to push). The result of a fetch, pull or push (or the files in conflict) is shown at the top of the popover.
 
 ![Git branches](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/git-branches.gif)
 
 ---
+
+## Terminal
+
+Off by default: turn on **Show the terminal button (beta)**. The terminal button in the bottom right corner of the panel (or **Ctrl+`**) opens a terminal in the current folder, between the file list and the bottom bar. It starts with the shell chosen in **Terminal shell** (Command Prompt by default); with **Use Windows Terminal's settings in the terminal** on, it takes the font, font size and colors of the matching Windows Terminal profile. Click the shell's name in the terminal's header to switch to Windows PowerShell, PowerShell 7, WSL or Git Bash (the ones that aren't installed are grayed out), or to restart it in the current folder. Drag the header to resize the terminal, or double-click it to give it its default height back. The button (or the chevron in the header) hides the terminal and keeps the shell running; the X closes it, and so does typing `exit`.
 
 ## Split view (beta)
 
@@ -136,7 +160,7 @@ Off by default: turn on **Show the split view button (beta)**. The button in the
 
 ## Settings window
 
-**Settings** in the sidebar opens a Windows 11 (WinUI 3) style settings window with the settings grouped into pages: **Layout**, **Appearance**, **Sidebar**, **File list** and **Custom Context Menu**. Its left pane also has **Import** and **Export** (YAML or JSON files) and **Donate**.
+**Settings** in the sidebar opens a Windows 11 (WinUI 3) style settings window with the settings grouped into pages: **General**, **Appearance**, **Sidebar**, **File list** and **Custom Context Menu**. Its left pane also has **Import** and **Export** (YAML or JSON files) and **Donate**.
 
 The window edits the same settings as Windhawk, so both always show the same configuration. Windhawk stores mod settings in a protected registry key, so **Save** shows an administrator (UAC) prompt, and File Explorer applies the new settings right after. The portable version of Windhawk isn't supported by the window.
 
@@ -174,24 +198,354 @@ The window edits the same settings as Windhawk, so both always show the same con
 /*
 - showSettings: true
   $name: Show the Settings button
+  $name:ru-RU: "Показывать кнопку \"Параметры\""
+  $name:fr-FR: "Afficher le bouton Paramètres"
+  $name:es-ES: "Mostrar el botón Configuración"
+  $name:de-DE: "Schaltfläche „Einstellungen“ anzeigen"
+  $name:ro-RO: "Afișare buton Setări"
+  $name:pt-BR: "Mostrar o botão Configurações"
+  $name:it-IT: "Mostra il pulsante Impostazioni"
+  $name:pl-PL: "Pokaż przycisk Ustawienia"
   $description: >-
     The Settings button at the bottom of the sidebar, which opens the mod's
     settings window
+  $description:ru-RU: >-
+    Кнопка "Параметры" внизу боковой панели, открывающая окно параметров мода
+  $description:fr-FR: >-
+    Le bouton Paramètres en bas de la barre latérale, qui ouvre la fenêtre des
+    paramètres du mod
+  $description:es-ES: >-
+    El botón Configuración en la parte inferior de la barra lateral, que abre
+    la ventana de configuración del mod
+  $description:de-DE: >-
+    Die Schaltfläche „Einstellungen“ unten in der Seitenleiste, die das
+    Einstellungsfenster der Mod öffnet
+  $description:ro-RO: >-
+    Butonul Setări din partea de jos a barei laterale, care deschide fereastra
+    de setări a modului
+  $description:pt-BR: >-
+    O botão Configurações na parte inferior da barra lateral, que abre a
+    janela de configurações do mod
+  $description:it-IT: >-
+    Il pulsante Impostazioni in fondo alla barra laterale, che apre la
+    finestra delle impostazioni della mod
+  $description:pl-PL: >-
+    Przycisk Ustawienia u dołu paska bocznego, który otwiera okno ustawień
+    moda
 - sidebarWidth: 200
   $name: Sidebar width
+  $name:ru-RU: "Ширина боковой панели"
+  $name:fr-FR: "Largeur de la barre latérale"
+  $name:es-ES: "Ancho de la barra lateral"
+  $name:de-DE: "Breite der Seitenleiste"
+  $name:ro-RO: "Lățimea barei laterale"
+  $name:pt-BR: "Largura da barra lateral"
+  $name:it-IT: "Larghezza della barra laterale"
+  $name:pl-PL: "Szerokość paska bocznego"
   $description: In pixels at 100% scaling
+  $description:ru-RU: "В пикселях при масштабе 100%"
+  $description:fr-FR: "En pixels à une mise à l'échelle de 100 %"
+  $description:es-ES: "En píxeles con escala al 100 %"
+  $description:de-DE: "In Pixel bei 100 % Skalierung"
+  $description:ro-RO: "În pixeli, la scalare 100%"
+  $description:pt-BR: "Em pixels com dimensionamento de 100%"
+  $description:it-IT: "In pixel con ridimensionamento al 100%"
+  $description:pl-PL: "W pikselach przy skalowaniu 100%"
+- colorMode: dark
+  $name: Color mode
+  $name:ru-RU: "Цветовой режим"
+  $name:fr-FR: "Mode de couleur"
+  $name:es-ES: "Modo de color"
+  $name:de-DE: "Farbmodus"
+  $name:ro-RO: "Mod de culoare"
+  $name:pt-BR: "Modo de cor"
+  $name:it-IT: "Modalità colore"
+  $name:pl-PL: "Tryb kolorów"
+  $description: >-
+    Dark or light File Explorer, whatever the Windows setting is. Reopen open
+    windows to fully switch.
+  $description:ru-RU: >-
+    Темный или светлый Проводник независимо от параметра Windows. Чтобы
+    переключить полностью, откройте окна заново.
+  $description:fr-FR: >-
+    Explorateur de fichiers sombre ou clair, quel que soit le paramètre de
+    Windows. Rouvrez les fenêtres ouvertes pour basculer complètement.
+  $description:es-ES: >-
+    Explorador de archivos oscuro o claro, independientemente de la
+    configuración de Windows. Vuelve a abrir las ventanas abiertas para
+    cambiar por completo.
+  $description:de-DE: >-
+    Dunkler oder heller Datei-Explorer, unabhängig von der Windows-
+    Einstellung. Öffnen Sie geöffnete Fenster erneut, um vollständig zu
+    wechseln.
+  $description:ro-RO: >-
+    Explorer de fișiere întunecat sau luminos, indiferent de setarea Windows.
+    Redeschideți ferestrele deschise pentru a comuta complet.
+  $description:pt-BR: >-
+    Explorador de Arquivos escuro ou claro, independentemente da configuração
+    do Windows. Reabra as janelas abertas para trocar por completo.
+  $description:it-IT: >-
+    Esplora file scuro o chiaro, indipendentemente dall'impostazione di
+    Windows. Riapri le finestre aperte per completare il cambio.
+  $description:pl-PL: >-
+    Ciemny lub jasny Eksplorator plików, niezależnie od ustawienia systemu
+    Windows. Otwórz ponownie otwarte okna, aby w pełni przełączyć tryb.
+  $options:
+  - dark: Dark
+  - light: Light
+  - auto: Follow Windows
+  $options:ru-RU:
+  - dark: "Темный"
+  - light: "Светлый"
+  - auto: "Как в Windows"
+  $options:fr-FR:
+  - dark: "Sombre"
+  - light: "Clair"
+  - auto: "Suivre Windows"
+  $options:es-ES:
+  - dark: "Oscuro"
+  - light: "Claro"
+  - auto: "Seguir a Windows"
+  $options:de-DE:
+  - dark: "Dunkel"
+  - light: "Hell"
+  - auto: "Wie Windows"
+  $options:ro-RO:
+  - dark: "Întunecat"
+  - light: "Luminos"
+  - auto: "Conform Windows"
+  $options:pt-BR:
+  - dark: "Escuro"
+  - light: "Claro"
+  - auto: "Seguir o Windows"
+  $options:it-IT:
+  - dark: "Scuro"
+  - light: "Chiaro"
+  - auto: "Segui Windows"
+  $options:pl-PL:
+  - dark: "Ciemny"
+  - light: "Jasny"
+  - auto: "Zgodnie z systemem Windows"
+- language: en
+  $name: Language
+  $name:ru-RU: "Язык"
+  $name:fr-FR: "Langue"
+  $name:es-ES: "Idioma"
+  $name:de-DE: "Sprache"
+  $name:ro-RO: "Limbă"
+  $name:pt-BR: "Idioma"
+  $name:it-IT: "Lingua"
+  $name:pl-PL: "Język"
+  $description: >-
+    The language of the mod's sidebar, Home page, menus and settings window
+  $description:ru-RU: "Язык боковой панели, Главной, меню и окна параметров мода"
+  $description:fr-FR: >-
+    La langue de la barre latérale, de la page Accueil, des menus et de la
+    fenêtre des paramètres du mod
+  $description:es-ES: >-
+    El idioma de la barra lateral, la página Inicio, los menús y la ventana de
+    configuración del mod
+  $description:de-DE: >-
+    Die Sprache der Seitenleiste, der Startseite, der Menüs und des
+    Einstellungsfensters der Mod
+  $description:ro-RO: >-
+    Limba barei laterale, a paginii Acasă, a meniurilor și a ferestrei de
+    setări a modului
+  $description:pt-BR: >-
+    O idioma da barra lateral, da página Início, dos menus e da janela de
+    configurações do mod
+  $description:it-IT: >-
+    La lingua della barra laterale, della pagina Home, dei menu e della
+    finestra delle impostazioni della mod
+  $description:pl-PL: >-
+    Język paska bocznego moda, strony głównej, menu i okna ustawień
+  $options:
+  - en: English
+  - de: Deutsch
+  - es: Español
+  - fr: Français
+  - it: Italiano
+  - pl: Polski
+  - pt: Português
+  - ro: Română
+  - ru: Русский
+  - auto: Windows display language
+  $options:ru-RU:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Язык интерфейса Windows"
+  $options:fr-FR:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Langue d'affichage de Windows"
+  $options:es-ES:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Idioma para mostrar de Windows"
+  $options:de-DE:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Windows-Anzeigesprache"
+  $options:ro-RO:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Limba de afișare Windows"
+  $options:pt-BR:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Idioma de exibição do Windows"
+  $options:it-IT:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Lingua di visualizzazione di Windows"
+  $options:pl-PL:
+  - en: "English"
+  - de: "Deutsch"
+  - es: "Español"
+  - fr: "Français"
+  - it: "Italiano"
+  - pl: "Polski"
+  - pt: "Português"
+  - ro: "Română"
+  - ru: "Русский"
+  - auto: "Język wyświetlania systemu Windows"
 - theme: windows
   $name: Theme
+  $name:ru-RU: "Тема"
+  $name:fr-FR: "Thème"
+  $name:es-ES: "Tema"
+  $name:de-DE: "Design"
+  $name:ro-RO: "Temă"
+  $name:pt-BR: "Tema"
+  $name:it-IT: "Tema"
+  $name:pl-PL: "Motyw"
   $description: >-
     The accent color (selection, drop zones, highlights) and the tint of the
     sidebar, the top bar and the file list. Windows follows the system accent
-    color and keeps the backdrop neutral. File Explorer, Onyx and Slate are
-    solid: they cover the backdrop (no Mica) with fixed colors; File Explorer
-    uses its own colors and the system accent. The panel color and selection
-    color settings override it.
+    color and keeps the backdrop neutral. AMOLED, File Explorer, Onyx and
+    Slate are solid: they cover the backdrop (no Mica) with fixed colors;
+    AMOLED is pure black in dark mode, File Explorer uses its own colors and
+    the system accent. The panel color and selection color settings override
+    it.
+  $description:ru-RU: >-
+    Цвет акцента (выделение, области перетаскивания, подсветка) и оттенок
+    боковой панели, верхней панели и списка файлов. Windows использует
+    системный цвет акцента и оставляет фон нейтральным. AMOLED, Проводник,
+    Оникс и Сланец — сплошные: они закрывают фон (без Mica) фиксированными
+    цветами; AMOLED в темном режиме чисто черный, Проводник использует свои
+    цвета и системный цвет акцента. Параметры цвета панели и цвета выделения
+    переопределяют тему.
+  $description:fr-FR: >-
+    La couleur d'accentuation (sélection, zones de dépôt, surbrillances) et la
+    teinte de la barre latérale, de la barre supérieure et de la liste des
+    fichiers. Windows suit la couleur d'accentuation du système et garde un
+    fond neutre. AMOLED, Explorateur de fichiers, Onyx et Ardoise sont opaques
+    : ils recouvrent le fond (pas de Mica) avec des couleurs fixes ; AMOLED
+    est noir pur en mode sombre, Explorateur de fichiers utilise ses propres
+    couleurs et la couleur d'accentuation du système. Les paramètres de
+    couleur du panneau et de couleur de sélection le remplacent.
+  $description:es-ES: >-
+    El color de énfasis (selección, zonas para soltar, resaltados) y el tono
+    de la barra lateral, la barra superior y la lista de archivos. Windows
+    sigue el color de énfasis del sistema y mantiene el fondo neutro. AMOLED,
+    Explorador de archivos, Ónice y Pizarra son sólidos: cubren el fondo (sin
+    Mica) con colores fijos; AMOLED es negro puro en modo oscuro y Explorador
+    de archivos usa sus propios colores y el color de énfasis del sistema. La
+    configuración de color del panel y de color de la selección lo reemplaza.
+  $description:de-DE: >-
+    Die Akzentfarbe (Auswahl, Ablagezonen, Hervorhebungen) und die Tönung von
+    Seitenleiste, oberer Leiste und Dateiliste. „Windows“ folgt der
+    Systemakzentfarbe und hält den Hintergrund neutral. AMOLED, Datei-
+    Explorer, Onyx und Schiefer sind deckend: Sie überdecken den Hintergrund
+    (kein Mica) mit festen Farben; AMOLED ist im dunklen Modus reines Schwarz,
+    „Datei-Explorer“ verwendet dessen eigene Farben und die Systemakzentfarbe.
+    Die Einstellungen für Bereichs- und Auswahlfarbe haben Vorrang.
+  $description:ro-RO: >-
+    Culoarea de accent (selecție, zone de plasare, evidențieri) și nuanța
+    barei laterale, a barei de sus și a listei de fișiere. Windows urmează
+    culoarea de accent a sistemului și păstrează fundalul neutru. AMOLED,
+    Explorer de fișiere, Onix și Ardezie sunt opace: acoperă fundalul (fără
+    Mica) cu culori fixe; AMOLED este negru pur în modul întunecat, Explorer
+    de fișiere folosește propriile culori și culoarea de accent a sistemului.
+    Setările pentru culoarea panoului și culoarea selecției au prioritate față
+    de temă.
+  $description:pt-BR: >-
+    A cor de destaque (seleção, áreas de soltar, realces) e o tom da barra
+    lateral, da barra superior e da lista de arquivos. Windows segue a cor de
+    destaque do sistema e mantém o fundo neutro. AMOLED, Explorador de
+    Arquivos, Ônix e Ardósia são sólidos: cobrem o fundo (sem Mica) com cores
+    fixas; AMOLED é preto puro no modo escuro, Explorador de Arquivos usa as
+    próprias cores e o destaque do sistema. As configurações de cor do painel
+    e cor da seleção têm prioridade sobre ele.
+  $description:it-IT: >-
+    Il colore principale (selezione, zone di rilascio, evidenziazioni) e la
+    tinta della barra laterale, della barra superiore e dell'elenco dei file.
+    Windows segue il colore principale di sistema e mantiene lo sfondo neutro.
+    AMOLED, Esplora file, Onice e Ardesia sono a tinta unita: coprono lo
+    sfondo (niente Mica) con colori fissi; AMOLED è nero puro in modalità
+    scura, Esplora file usa i propri colori e il colore principale di sistema.
+    Le impostazioni del colore del pannello e del colore della selezione hanno
+    la precedenza.
+  $description:pl-PL: >-
+    Kolor akcentu (zaznaczenie, strefy upuszczania, wyróżnienia) i odcień
+    paska bocznego, górnego paska i listy plików. Windows używa systemowego
+    koloru akcentu i zachowuje neutralne tło. AMOLED, Eksplorator plików,
+    Onyks i Łupek są jednolite: zakrywają tło (bez Mica) stałymi kolorami;
+    AMOLED jest czysto czarny w trybie ciemnym, Eksplorator plików używa
+    własnych kolorów i systemowego koloru akcentu. Ustawienia koloru panelu i
+    koloru zaznaczenia mają pierwszeństwo.
   $options:
   - windows: Windows
-  - arkeOrange: Arke orange
+  - arkeOrange: Orange
   - blue: Blue
   - indigo: Indigo
   - purple: Purple
@@ -202,207 +556,2532 @@ The window edits the same settings as Windhawk, so both always show the same con
   - teal: Teal
   - graphite: Graphite
   - ocean: Ocean
-  - forest: Forest
   - sunset: Sunset
   - midnight: Midnight
   - mocha: Mocha
+  - amoled: AMOLED
   - darken: Darken
   - explorer: File Explorer
   - onyx: Onyx
   - slate: Slate
+  $options:ru-RU:
+  - windows: "Windows"
+  - arkeOrange: "Оранжевый"
+  - blue: "Синий"
+  - indigo: "Индиго"
+  - purple: "Фиолетовый"
+  - pink: "Розовый"
+  - red: "Красный"
+  - amber: "Янтарный"
+  - green: "Зеленый"
+  - teal: "Бирюзовый"
+  - graphite: "Графит"
+  - ocean: "Океан"
+  - sunset: "Закат"
+  - midnight: "Полночь"
+  - mocha: "Мокко"
+  - amoled: "AMOLED"
+  - darken: "Затемнение"
+  - explorer: "Проводник"
+  - onyx: "Оникс"
+  - slate: "Сланец"
+  $options:fr-FR:
+  - windows: "Windows"
+  - arkeOrange: "Orange"
+  - blue: "Bleu"
+  - indigo: "Indigo"
+  - purple: "Violet"
+  - pink: "Rose"
+  - red: "Rouge"
+  - amber: "Ambre"
+  - green: "Vert"
+  - teal: "Sarcelle"
+  - graphite: "Graphite"
+  - ocean: "Océan"
+  - sunset: "Coucher de soleil"
+  - midnight: "Minuit"
+  - mocha: "Moka"
+  - amoled: "AMOLED"
+  - darken: "Assombrir"
+  - explorer: "Explorateur de fichiers"
+  - onyx: "Onyx"
+  - slate: "Ardoise"
+  $options:es-ES:
+  - windows: "Windows"
+  - arkeOrange: "Naranja"
+  - blue: "Azul"
+  - indigo: "Índigo"
+  - purple: "Morado"
+  - pink: "Rosa"
+  - red: "Rojo"
+  - amber: "Ámbar"
+  - green: "Verde"
+  - teal: "Verde azulado"
+  - graphite: "Grafito"
+  - ocean: "Océano"
+  - sunset: "Atardecer"
+  - midnight: "Medianoche"
+  - mocha: "Moca"
+  - amoled: "AMOLED"
+  - darken: "Oscurecer"
+  - explorer: "Explorador de archivos"
+  - onyx: "Ónice"
+  - slate: "Pizarra"
+  $options:de-DE:
+  - windows: "Windows"
+  - arkeOrange: "Orange"
+  - blue: "Blau"
+  - indigo: "Indigo"
+  - purple: "Lila"
+  - pink: "Rosa"
+  - red: "Rot"
+  - amber: "Bernstein"
+  - green: "Grün"
+  - teal: "Blaugrün"
+  - graphite: "Graphit"
+  - ocean: "Ozean"
+  - sunset: "Sonnenuntergang"
+  - midnight: "Mitternacht"
+  - mocha: "Mokka"
+  - amoled: "AMOLED"
+  - darken: "Abdunkeln"
+  - explorer: "Datei-Explorer"
+  - onyx: "Onyx"
+  - slate: "Schiefer"
+  $options:ro-RO:
+  - windows: "Windows"
+  - arkeOrange: "Portocaliu"
+  - blue: "Albastru"
+  - indigo: "Indigo"
+  - purple: "Violet"
+  - pink: "Roz"
+  - red: "Roșu"
+  - amber: "Chihlimbar"
+  - green: "Verde"
+  - teal: "Turcoaz"
+  - graphite: "Grafit"
+  - ocean: "Ocean"
+  - sunset: "Apus"
+  - midnight: "Miezul nopții"
+  - mocha: "Mocha"
+  - amoled: "AMOLED"
+  - darken: "Întunecare"
+  - explorer: "Explorer de fișiere"
+  - onyx: "Onix"
+  - slate: "Ardezie"
+  $options:pt-BR:
+  - windows: "Windows"
+  - arkeOrange: "Laranja"
+  - blue: "Azul"
+  - indigo: "Índigo"
+  - purple: "Roxo"
+  - pink: "Rosa"
+  - red: "Vermelho"
+  - amber: "Âmbar"
+  - green: "Verde"
+  - teal: "Verde-azulado"
+  - graphite: "Grafite"
+  - ocean: "Oceano"
+  - sunset: "Pôr do sol"
+  - midnight: "Meia-noite"
+  - mocha: "Mocha"
+  - amoled: "AMOLED"
+  - darken: "Escurecer"
+  - explorer: "Explorador de Arquivos"
+  - onyx: "Ônix"
+  - slate: "Ardósia"
+  $options:it-IT:
+  - windows: "Windows"
+  - arkeOrange: "Arancione"
+  - blue: "Blu"
+  - indigo: "Indaco"
+  - purple: "Viola"
+  - pink: "Rosa"
+  - red: "Rosso"
+  - amber: "Ambra"
+  - green: "Verde"
+  - teal: "Verde acqua"
+  - graphite: "Grafite"
+  - ocean: "Oceano"
+  - sunset: "Tramonto"
+  - midnight: "Mezzanotte"
+  - mocha: "Moka"
+  - amoled: "AMOLED"
+  - darken: "Scurisci"
+  - explorer: "Esplora file"
+  - onyx: "Onice"
+  - slate: "Ardesia"
+  $options:pl-PL:
+  - windows: "Windows"
+  - arkeOrange: "Pomarańczowy"
+  - blue: "Niebieski"
+  - indigo: "Indygo"
+  - purple: "Fioletowy"
+  - pink: "Różowy"
+  - red: "Czerwony"
+  - amber: "Bursztynowy"
+  - green: "Zielony"
+  - teal: "Morski"
+  - graphite: "Grafitowy"
+  - ocean: "Ocean"
+  - sunset: "Zachód słońca"
+  - midnight: "Północ"
+  - mocha: "Mokka"
+  - amoled: "AMOLED"
+  - darken: "Przyciemnienie"
+  - explorer: "Eksplorator plików"
+  - onyx: "Onyks"
+  - slate: "Łupek"
 - backdrop: mica
   $name: Window backdrop
+  $name:ru-RU: "Фон окна"
+  $name:fr-FR: "Fond de la fenêtre"
+  $name:es-ES: "Fondo de la ventana"
+  $name:de-DE: "Fensterhintergrund"
+  $name:ro-RO: "Fundalul ferestrei"
+  $name:pt-BR: "Fundo da janela"
+  $name:it-IT: "Sfondo della finestra"
+  $name:pl-PL: "Tło okna"
   $options:
   - mica: Mica
   - micaAlt: Mica Alt
   - acrylic: Acrylic
   - default: Keep File Explorer's backdrop
+  $options:ru-RU:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Акрил"
+  - default: "Сохранить фон Проводника"
+  $options:fr-FR:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Acrylique"
+  - default: "Conserver le fond de l'Explorateur de fichiers"
+  $options:es-ES:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Acrílico"
+  - default: "Mantener el fondo del Explorador de archivos"
+  $options:de-DE:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Acryl"
+  - default: "Hintergrund des Datei-Explorers beibehalten"
+  $options:ro-RO:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Acrilic"
+  - default: "Păstrare fundal Explorer de fișiere"
+  $options:pt-BR:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Acrílico"
+  - default: "Manter o fundo do Explorador de Arquivos"
+  $options:it-IT:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Acrilico"
+  - default: "Mantieni lo sfondo di Esplora file"
+  $options:pl-PL:
+  - mica: "Mica"
+  - micaAlt: "Mica Alt"
+  - acrylic: "Akryl"
+  - default: "Zachowaj tło Eksploratora plików"
 - backdropDarkness: 15
   $name: Backdrop darkness
+  $name:ru-RU: "Затемнение фона"
+  $name:fr-FR: "Assombrissement du fond"
+  $name:es-ES: "Oscuridad del fondo"
+  $name:de-DE: "Abdunklung des Hintergrunds"
+  $name:ro-RO: "Întunecarea fundalului"
+  $name:pt-BR: "Escurecimento do fundo"
+  $name:it-IT: "Oscuramento dello sfondo"
+  $name:pl-PL: "Przyciemnienie tła"
   $description: >-
     Darkens (or in light mode lightens) the backdrop behind the sidebar and the
     tabs, in percent
+  $description:ru-RU: >-
+    Затемняет (в светлом режиме осветляет) фон за боковой панелью и вкладками,
+    в процентах
+  $description:fr-FR: >-
+    Assombrit (ou en mode clair éclaircit) le fond derrière la barre latérale
+    et les onglets, en pourcentage
+  $description:es-ES: >-
+    Oscurece (o en modo claro aclara) el fondo detrás de la barra lateral y
+    las pestañas, en porcentaje
+  $description:de-DE: >-
+    Dunkelt den Hintergrund hinter der Seitenleiste und den Registerkarten ab
+    (im hellen Modus aufhellen), in Prozent
+  $description:ro-RO: >-
+    Întunecă (sau, în modul luminos, luminează) fundalul din spatele barei
+    laterale și al filelor, în procente
+  $description:pt-BR: >-
+    Escurece (ou, no modo claro, clareia) o fundo atrás da barra lateral e das
+    guias, em porcentagem
+  $description:it-IT: >-
+    Scurisce (o in modalità chiara schiarisce) lo sfondo dietro la barra
+    laterale e le schede, in percentuale
+  $description:pl-PL: >-
+    Przyciemnia (lub w trybie jasnym rozjaśnia) tło za paskiem bocznym i
+    kartami, w procentach
 - panelStyle: dark
   $name: Panel style
+  $name:ru-RU: "Стиль панели"
+  $name:fr-FR: "Style du panneau"
+  $name:es-ES: "Estilo del panel"
+  $name:de-DE: "Bereichsstil"
+  $name:ro-RO: "Stilul panoului"
+  $name:pt-BR: "Estilo do painel"
+  $name:it-IT: "Stile del pannello"
+  $name:pl-PL: "Styl panelu"
   $description: >-
     The backdrop shows through the panel, including the file list (dark
     mode). Dark: darker than the backdrop. Light: a bit lighter.
+  $description:ru-RU: >-
+    Фон просвечивает через панель, включая список файлов (в темном режиме).
+    Темный: темнее фона. Светлый: немного светлее.
+  $description:fr-FR: >-
+    Le fond transparaît à travers le panneau, y compris la liste des fichiers
+    (mode sombre). Sombre : plus foncé que le fond. Clair : un peu plus clair.
+  $description:es-ES: >-
+    El fondo se ve a través del panel, incluida la lista de archivos (modo
+    oscuro). Oscuro: más oscuro que el fondo. Claro: un poco más claro.
+  $description:de-DE: >-
+    Der Hintergrund scheint durch den Bereich, einschließlich der Dateiliste
+    (dunkler Modus). Dunkel: dunkler als der Hintergrund. Hell: etwas heller.
+  $description:ro-RO: >-
+    Fundalul se vede prin panou, inclusiv prin lista de fișiere (mod
+    întunecat). Întunecat: mai închis decât fundalul. Luminos: puțin mai
+    deschis.
+  $description:pt-BR: >-
+    O fundo aparece através do painel, incluindo a lista de arquivos (modo
+    escuro). Escuro: mais escuro que o fundo. Claro: um pouco mais claro.
+  $description:it-IT: >-
+    Lo sfondo traspare attraverso il pannello, compreso l'elenco dei file
+    (modalità scura). Scuro: più scuro dello sfondo. Chiaro: un po' più
+    chiaro.
+  $description:pl-PL: >-
+    Tło prześwituje przez panel, w tym przez listę plików (tryb ciemny).
+    Ciemny: ciemniejszy niż tło. Jasny: nieco jaśniejszy.
   $options:
   - dark: Dark
   - light: Light
+  $options:ru-RU:
+  - dark: "Темный"
+  - light: "Светлый"
+  $options:fr-FR:
+  - dark: "Sombre"
+  - light: "Clair"
+  $options:es-ES:
+  - dark: "Oscuro"
+  - light: "Claro"
+  $options:de-DE:
+  - dark: "Dunkel"
+  - light: "Hell"
+  $options:ro-RO:
+  - dark: "Întunecat"
+  - light: "Luminos"
+  $options:pt-BR:
+  - dark: "Escuro"
+  - light: "Claro"
+  $options:it-IT:
+  - dark: "Scuro"
+  - light: "Chiaro"
+  $options:pl-PL:
+  - dark: "Ciemny"
+  - light: "Jasny"
 - panelDarkness: 65
   $name: Panel darkness
+  $name:ru-RU: "Затемнение панели"
+  $name:fr-FR: "Assombrissement du panneau"
+  $name:es-ES: "Oscuridad del panel"
+  $name:de-DE: "Abdunklung des Bereichs"
+  $name:ro-RO: "Întunecarea panoului"
+  $name:pt-BR: "Escurecimento do painel"
+  $name:it-IT: "Oscuramento del pannello"
+  $name:pl-PL: "Przyciemnienie panelu"
   $description: For the Dark panel style, in percent
+  $description:ru-RU: "Для стиля панели \"Темный\", в процентах"
+  $description:fr-FR: "Pour le style de panneau Sombre, en pourcentage"
+  $description:es-ES: "Para el estilo de panel Oscuro, en porcentaje"
+  $description:de-DE: "Für den Bereichsstil „Dunkel“, in Prozent"
+  $description:ro-RO: "Pentru stilul de panou Întunecat, în procente"
+  $description:pt-BR: "Para o estilo de painel Escuro, em porcentagem"
+  $description:it-IT: "Per lo stile di pannello Scuro, in percentuale"
+  $description:pl-PL: "Dla stylu panelu Ciemny, w procentach"
 - panelGap: 4
   $name: Panel spacing
+  $name:ru-RU: "Отступ панели"
+  $name:fr-FR: "Espacement du panneau"
+  $name:es-ES: "Espaciado del panel"
+  $name:de-DE: "Bereichsabstand"
+  $name:ro-RO: "Spațierea panoului"
+  $name:pt-BR: "Espaçamento do painel"
+  $name:it-IT: "Spaziatura del pannello"
+  $name:pl-PL: "Odstępy panelu"
   $description: Space between the content panel and the right and bottom edges of the window, in pixels at 100% scaling
+  $description:ru-RU: >-
+    Расстояние между панелью содержимого и правым и нижним краями окна в
+    пикселях при масштабе 100%
+  $description:fr-FR: >-
+    Espace entre le panneau de contenu et les bords droit et inférieur de la
+    fenêtre, en pixels à une mise à l'échelle de 100 %
+  $description:es-ES: >-
+    Espacio entre el panel de contenido y los bordes derecho e inferior de la
+    ventana, en píxeles con escala al 100 %
+  $description:de-DE: >-
+    Abstand zwischen dem Inhaltsbereich und dem rechten und unteren
+    Fensterrand, in Pixel bei 100 % Skalierung
+  $description:ro-RO: >-
+    Spațiul dintre panoul de conținut și marginile din dreapta și de jos ale
+    ferestrei, în pixeli, la scalare 100%
+  $description:pt-BR: >-
+    Espaço entre o painel de conteúdo e as bordas direita e inferior da
+    janela, em pixels com dimensionamento de 100%
+  $description:it-IT: >-
+    Spazio tra il pannello del contenuto e i bordi destro e inferiore della
+    finestra, in pixel con ridimensionamento al 100%
+  $description:pl-PL: >-
+    Odstęp między panelem zawartości a prawą i dolną krawędzią okna, w
+    pikselach przy skalowaniu 100%
 - panelRadius: 8
   $name: Panel corner radius
+  $name:ru-RU: "Радиус скругления панели"
+  $name:fr-FR: "Rayon des coins du panneau"
+  $name:es-ES: "Radio de las esquinas del panel"
+  $name:de-DE: "Eckenradius des Bereichs"
+  $name:ro-RO: "Raza colțurilor panoului"
+  $name:pt-BR: "Raio dos cantos do painel"
+  $name:it-IT: "Raggio degli angoli del pannello"
+  $name:pl-PL: "Promień narożników panelu"
 - panelColor: ""
   $name: Panel color
+  $name:ru-RU: "Цвет панели"
+  $name:fr-FR: "Couleur du panneau"
+  $name:es-ES: "Color del panel"
+  $name:de-DE: "Bereichsfarbe"
+  $name:ro-RO: "Culoarea panoului"
+  $name:pt-BR: "Cor do painel"
+  $name:it-IT: "Colore del pannello"
+  $name:pl-PL: "Kolor panelu"
   $description: >-
     Background of the panel as RRGGBB. Leave empty to match the file list
     (191919 in dark mode, FFFFFF in light mode).
+  $description:ru-RU: >-
+    Фон панели в формате RRGGBB. Оставьте пустым, чтобы совпадал со списком
+    файлов (191919 в темном режиме, FFFFFF в светлом).
+  $description:fr-FR: >-
+    Arrière-plan du panneau au format RRGGBB. Laissez vide pour correspondre à
+    la liste des fichiers (191919 en mode sombre, FFFFFF en mode clair).
+  $description:es-ES: >-
+    Fondo del panel como RRGGBB. Déjalo vacío para que coincida con la lista
+    de archivos (191919 en modo oscuro, FFFFFF en modo claro).
+  $description:de-DE: >-
+    Hintergrund des Bereichs als RRGGBB. Leer lassen, um der Dateiliste zu
+    entsprechen (191919 im dunklen Modus, FFFFFF im hellen Modus).
+  $description:ro-RO: >-
+    Fundalul panoului, ca RRGGBB. Lăsați gol pentru a se potrivi cu lista de
+    fișiere (191919 în modul întunecat, FFFFFF în modul luminos).
+  $description:pt-BR: >-
+    Fundo do painel como RRGGBB. Deixe vazio para combinar com a lista de
+    arquivos (191919 no modo escuro, FFFFFF no modo claro).
+  $description:it-IT: >-
+    Sfondo del pannello come RRGGBB. Lascia vuoto per corrispondere all'elenco
+    dei file (191919 in modalità scura, FFFFFF in modalità chiara).
+  $description:pl-PL: >-
+    Tło panelu jako RRGGBB. Pozostaw puste, aby dopasować do listy plików
+    (191919 w trybie ciemnym, FFFFFF w trybie jasnym).
 - headerInPanel: true
   $name: Move the address bar and command bar into the panel
+  $name:ru-RU: "Переместить адресную строку и панель команд в панель"
+  $name:fr-FR: "Déplacer la barre d'adresse et la barre de commandes dans le panneau"
+  $name:es-ES: "Mover la barra de direcciones y la barra de comandos al panel"
+  $name:de-DE: "Adressleiste und Befehlsleiste in den Bereich verschieben"
+  $name:ro-RO: "Mutare bară de adrese și bară de comenzi în panou"
+  $name:pt-BR: "Mover a barra de endereços e a barra de comandos para o painel"
+  $name:it-IT: "Sposta la barra degli indirizzi e la barra dei comandi nel pannello"
+  $name:pl-PL: "Przenieś pasek adresu i pasek poleceń do panelu"
   $description: >-
     Uses File Explorer's own address bar and command bar, and draws the tabs
     as rounded pills
+  $description:ru-RU: >-
+    Использует собственные адресную строку и панель команд Проводника, а
+    вкладки рисует как скругленные плашки
+  $description:fr-FR: >-
+    Utilise la barre d'adresse et la barre de commandes de l'Explorateur de
+    fichiers, et dessine les onglets sous forme de pastilles arrondies
+  $description:es-ES: >-
+    Usa la barra de direcciones y la barra de comandos propias del Explorador
+    de archivos y dibuja las pestañas como píldoras redondeadas
+  $description:de-DE: >-
+    Verwendet die eigene Adress- und Befehlsleiste des Datei-Explorers und
+    zeichnet die Registerkarten als abgerundete Pillen
+  $description:ro-RO: >-
+    Folosește bara de adrese și bara de comenzi proprii ale Explorerului de
+    fișiere și desenează filele ca pastile rotunjite
+  $description:pt-BR: >-
+    Usa a própria barra de endereços e a barra de comandos do Explorador de
+    Arquivos e desenha as guias como pílulas arredondadas
+  $description:it-IT: >-
+    Usa la barra degli indirizzi e la barra dei comandi di Esplora file e
+    disegna le schede come pillole arrotondate
+  $description:pl-PL: >-
+    Używa własnego paska adresu i paska poleceń Eksploratora plików i rysuje
+    karty jako zaokrąglone pigułki
+- tabsAlignment: window
+  $name: Tabs alignment
+  $name:ru-RU: "Выравнивание вкладок"
+  $name:fr-FR: "Alignement des onglets"
+  $name:es-ES: "Alineación de las pestañas"
+  $name:de-DE: "Ausrichtung der Registerkarten"
+  $name:ro-RO: "Alinierea filelor"
+  $name:pt-BR: "Alinhamento das guias"
+  $name:it-IT: "Allineamento delle schede"
+  $name:pl-PL: "Wyrównanie kart"
+  $description: >-
+    Where the tabs start: at the left of the window (next to the sidebar
+    button), or lined up with the left edge of the content panel
+  $description:ru-RU: >-
+    Где начинаются вкладки: у левого края окна (рядом с кнопкой боковой
+    панели) или на одной линии с левым краем панели содержимого
+  $description:fr-FR: >-
+    Où commencent les onglets : à gauche de la fenêtre (à côté du bouton de la
+    barre latérale), ou alignés sur le bord gauche du panneau de contenu
+  $description:es-ES: >-
+    Dónde empiezan las pestañas: a la izquierda de la ventana (junto al botón
+    de la barra lateral) o alineadas con el borde izquierdo del panel de
+    contenido
+  $description:de-DE: >-
+    Wo die Registerkarten beginnen: am linken Fensterrand (neben der
+    Seitenleistenschaltfläche) oder bündig mit dem linken Rand des
+    Inhaltsbereichs
+  $description:ro-RO: >-
+    Unde încep filele: în stânga ferestrei (lângă butonul barei laterale) sau
+    aliniate cu marginea stângă a panoului de conținut
+  $description:pt-BR: >-
+    Onde as guias começam: à esquerda da janela (ao lado do botão da barra
+    lateral) ou alinhadas com a borda esquerda do painel de conteúdo
+  $description:it-IT: >-
+    Dove iniziano le schede: a sinistra della finestra (accanto al pulsante
+    della barra laterale) o allineate al bordo sinistro del pannello del
+    contenuto
+  $description:pl-PL: >-
+    Miejsce, w którym zaczynają się karty: przy lewej krawędzi okna (obok
+    przycisku paska bocznego) lub na równi z lewą krawędzią panelu zawartości
+  $options:
+  - window: Window
+  - panel: Content panel
+  $options:ru-RU:
+  - window: "Окно"
+  - panel: "Панель содержимого"
+  $options:fr-FR:
+  - window: "Fenêtre"
+  - panel: "Panneau de contenu"
+  $options:es-ES:
+  - window: "Ventana"
+  - panel: "Panel de contenido"
+  $options:de-DE:
+  - window: "Fenster"
+  - panel: "Inhaltsbereich"
+  $options:ro-RO:
+  - window: "Fereastră"
+  - panel: "Panou de conținut"
+  $options:pt-BR:
+  - window: "Janela"
+  - panel: "Painel de conteúdo"
+  $options:it-IT:
+  - window: "Finestra"
+  - panel: "Pannello del contenuto"
+  $options:pl-PL:
+  - window: "Okno"
+  - panel: "Panel zawartości"
+- showAddressBar: true
+  $name: Show the address bar
+  $name:ru-RU: "Показывать адресную строку"
+  $name:fr-FR: "Afficher la barre d'adresse"
+  $name:es-ES: "Mostrar la barra de direcciones"
+  $name:de-DE: "Adressleiste anzeigen"
+  $name:ro-RO: "Afișare bară de adrese"
+  $name:pt-BR: "Mostrar a barra de endereços"
+  $name:it-IT: "Mostra la barra degli indirizzi"
+  $name:pl-PL: "Pokaż pasek adresu"
+  $description: >-
+    The row with the back, forward, up and refresh buttons, the address bar
+    and the search box. Hidden, the file list (or the command bar) starts
+    right below the tabs; the navigation buttons can be moved to the sidebar or the tab row.
+  $description:ru-RU: >-
+    Строка с кнопками "Назад", "Вперед", "Вверх" и "Обновить", адресной
+    строкой и полем поиска. Если скрыта, список файлов (или панель команд)
+    начинается сразу под вкладками; кнопки навигации можно перенести на
+    боковую панель или в строку вкладок.
+  $description:fr-FR: >-
+    La rangée contenant les boutons Précédent, Suivant, Monter et Actualiser,
+    la barre d'adresse et la zone de recherche. Si elle est masquée, la liste
+    des fichiers (ou la barre de commandes) commence juste sous les onglets ;
+    les boutons de navigation peuvent être déplacés dans la barre latérale ou
+    dans la rangée d'onglets.
+  $description:es-ES: >-
+    La fila con los botones Atrás, Adelante, Subir y Actualizar, la barra de
+    direcciones y el cuadro de búsqueda. Si está oculta, la lista de archivos
+    (o la barra de comandos) empieza justo debajo de las pestañas; los botones
+    de navegación se pueden mover a la barra lateral o a la fila de pestañas.
+  $description:de-DE: >-
+    Die Zeile mit den Schaltflächen „Zurück“, „Vorwärts“, „Nach oben“ und
+    „Aktualisieren“, der Adressleiste und dem Suchfeld. Wenn ausgeblendet,
+    beginnt die Dateiliste (oder die Befehlsleiste) direkt unter den
+    Registerkarten; die Navigationsschaltflächen können in die Seitenleiste
+    oder die Registerkartenzeile verschoben werden.
+  $description:ro-RO: >-
+    Rândul cu butoanele Înapoi, Înainte, În sus și Reîmprospătare, bara de
+    adrese și caseta de căutare. Când e ascuns, lista de fișiere (sau bara de
+    comenzi) începe imediat sub file; butoanele de navigare pot fi mutate în
+    bara laterală sau în rândul filelor.
+  $description:pt-BR: >-
+    A linha com os botões voltar, avançar, acima e atualizar, a barra de
+    endereços e a caixa de pesquisa. Quando oculta, a lista de arquivos (ou a
+    barra de comandos) começa logo abaixo das guias; os botões de navegação
+    podem ser movidos para a barra lateral ou para a linha das guias.
+  $description:it-IT: >-
+    La riga con i pulsanti Indietro, Avanti, Su e Aggiorna, la barra degli
+    indirizzi e la casella di ricerca. Se nascosta, l'elenco dei file (o la
+    barra dei comandi) inizia subito sotto le schede; i pulsanti di
+    navigazione si possono spostare nella barra laterale o nella riga delle
+    schede.
+  $description:pl-PL: >-
+    Wiersz z przyciskami Wstecz, Dalej, W górę i Odśwież, paskiem adresu i
+    polem wyszukiwania. Gdy jest ukryty, lista plików (lub pasek poleceń)
+    zaczyna się tuż pod kartami; przyciski nawigacji można przenieść na pasek
+    boczny lub do wiersza kart.
+- showSearchBox: true
+  $name: Show the search box
+  $name:ru-RU: "Показывать поле поиска"
+  $name:fr-FR: "Afficher la zone de recherche"
+  $name:es-ES: "Mostrar el cuadro de búsqueda"
+  $name:de-DE: "Suchfeld anzeigen"
+  $name:ro-RO: "Afișare casetă de căutare"
+  $name:pt-BR: "Mostrar a caixa de pesquisa"
+  $name:it-IT: "Mostra la casella di ricerca"
+  $name:pl-PL: "Pokaż pole wyszukiwania"
+  $description: >-
+    The search box right of the address bar. Hidden, the address bar takes its
+    room.
+  $description:ru-RU: >-
+    Поле поиска справа от адресной строки. Если скрыто, его место занимает
+    адресная строка.
+  $description:fr-FR: >-
+    La zone de recherche à droite de la barre d'adresse. Si elle est masquée,
+    la barre d'adresse prend sa place.
+  $description:es-ES: >-
+    El cuadro de búsqueda a la derecha de la barra de direcciones. Si está
+    oculto, la barra de direcciones ocupa su espacio.
+  $description:de-DE: >-
+    Das Suchfeld rechts neben der Adressleiste. Wenn ausgeblendet, nimmt die
+    Adressleiste seinen Platz ein.
+  $description:ro-RO: >-
+    Caseta de căutare din dreapta barei de adrese. Când e ascunsă, bara de
+    adrese îi ia locul.
+  $description:pt-BR: >-
+    A caixa de pesquisa à direita da barra de endereços. Quando oculta, a
+    barra de endereços ocupa o espaço dela.
+  $description:it-IT: >-
+    La casella di ricerca a destra della barra degli indirizzi. Se nascosta,
+    la barra degli indirizzi ne occupa lo spazio.
+  $description:pl-PL: >-
+    Pole wyszukiwania na prawo od paska adresu. Gdy jest ukryte, jego miejsce
+    zajmuje pasek adresu.
+- addressFullPath: false
+  $name: Show the full path in the address bar
+  $name:ru-RU: "Показывать полный путь в адресной строке"
+  $name:fr-FR: "Afficher le chemin complet dans la barre d'adresse"
+  $name:es-ES: "Mostrar la ruta completa en la barra de direcciones"
+  $name:de-DE: "Vollständigen Pfad in der Adressleiste anzeigen"
+  $name:ro-RO: "Afișare cale completă în bara de adrese"
+  $name:pt-BR: "Mostrar o caminho completo na barra de endereços"
+  $name:it-IT: "Mostra il percorso completo nella barra degli indirizzi"
+  $name:pl-PL: "Pokaż pełną ścieżkę na pasku adresu"
+  $description: >-
+    The path of the current folder as text (C:\Users\Name\Documents)
+    instead of the breadcrumb buttons. Click it to edit it.
+  $description:ru-RU: >-
+    Путь к текущей папке в виде текста (C:\Users\Name\Documents) вместо кнопок
+    навигационной цепочки. Щелкните его, чтобы изменить.
+  $description:fr-FR: >-
+    Le chemin du dossier actuel sous forme de texte (C:\Users\Name\Documents)
+    au lieu des boutons du fil d'Ariane. Cliquez dessus pour le modifier.
+  $description:es-ES: >-
+    La ruta de la carpeta actual como texto (C:\Users\Name\Documents) en lugar
+    de los botones de ruta de navegación. Haz clic en ella para editarla.
+  $description:de-DE: >-
+    Der Pfad des aktuellen Ordners als Text (C:\Users\Name\Documents) statt
+    der Breadcrumb-Schaltflächen. Klicken Sie darauf, um ihn zu bearbeiten.
+  $description:ro-RO: >-
+    Calea folderului curent ca text (C:\Users\Name\Documents), în locul
+    butoanelor de traseu. Faceți clic pe ea pentru a o edita.
+  $description:pt-BR: >-
+    O caminho da pasta atual como texto (C:\Users\Name\Documents) em vez dos
+    botões de navegação estrutural. Clique nele para editá-lo.
+  $description:it-IT: >-
+    Il percorso della cartella corrente come testo (C:\Users\Name\Documents)
+    invece dei pulsanti di navigazione a briciole. Fai clic per modificarlo.
+  $description:pl-PL: >-
+    Ścieżka bieżącego folderu jako tekst (C:\Users\Name\Documents) zamiast
+    przycisków nawigacji okruszkowej. Kliknij ją, aby ją edytować.
+- showCommandBar: true
+  $name: Show the command bar
+  $name:ru-RU: "Показывать панель команд"
+  $name:fr-FR: "Afficher la barre de commandes"
+  $name:es-ES: "Mostrar la barra de comandos"
+  $name:de-DE: "Befehlsleiste anzeigen"
+  $name:ro-RO: "Afișare bară de comenzi"
+  $name:pt-BR: "Mostrar a barra de comandos"
+  $name:it-IT: "Mostra la barra dei comandi"
+  $name:pl-PL: "Pokaż pasek poleceń"
+  $description: >-
+    File Explorer's command bar (New, Cut, Copy, Sort, View, ...) below the
+    address bar. Hidden, the file list starts right below the address bar.
+  $description:ru-RU: >-
+    Панель команд Проводника (Создать, Вырезать, Копировать, Сортировать,
+    Просмотреть, ...) под адресной строкой. Если скрыта, список файлов
+    начинается сразу под адресной строкой.
+  $description:fr-FR: >-
+    La barre de commandes de l'Explorateur de fichiers (Nouveau, Couper,
+    Copier, Trier, Afficher, ...) sous la barre d'adresse. Si elle est
+    masquée, la liste des fichiers commence juste sous la barre d'adresse.
+  $description:es-ES: >-
+    La barra de comandos del Explorador de archivos (Nuevo, Cortar, Copiar,
+    Ordenar, Ver, ...) debajo de la barra de direcciones. Si está oculta, la
+    lista de archivos empieza justo debajo de la barra de direcciones.
+  $description:de-DE: >-
+    Die Befehlsleiste des Datei-Explorers (Neu, Ausschneiden, Kopieren,
+    Sortieren, Anzeigen, ...) unter der Adressleiste. Wenn ausgeblendet,
+    beginnt die Dateiliste direkt unter der Adressleiste.
+  $description:ro-RO: >-
+    Bara de comenzi a Explorerului de fișiere (Nou, Decupare, Copiere,
+    Sortare, Vizualizare, ...) de sub bara de adrese. Când e ascunsă, lista de
+    fișiere începe imediat sub bara de adrese.
+  $description:pt-BR: >-
+    A barra de comandos do Explorador de Arquivos (Novo, Recortar, Copiar,
+    Classificar, Exibir, ...) abaixo da barra de endereços. Quando oculta, a
+    lista de arquivos começa logo abaixo da barra de endereços.
+  $description:it-IT: >-
+    La barra dei comandi di Esplora file (Nuovo, Taglia, Copia, Ordina,
+    Visualizza, ...) sotto la barra degli indirizzi. Se nascosta, l'elenco dei
+    file inizia subito sotto la barra degli indirizzi.
+  $description:pl-PL: >-
+    Pasek poleceń Eksploratora plików (Nowy, Wytnij, Kopiuj, Sortuj, Widok,
+    ...) pod paskiem adresu. Gdy jest ukryty, lista plików zaczyna się tuż pod
+    paskiem adresu.
 - showStatusBar: true
   $name: Show the item count at the bottom of the panel
+  $name:ru-RU: "Показывать число элементов внизу панели"
+  $name:fr-FR: "Afficher le nombre d'éléments en bas du panneau"
+  $name:es-ES: "Mostrar el número de elementos en la parte inferior del panel"
+  $name:de-DE: "Elementanzahl unten im Bereich anzeigen"
+  $name:ro-RO: "Afișare număr de elemente în partea de jos a panoului"
+  $name:pt-BR: "Mostrar a contagem de itens na parte inferior do painel"
+  $name:it-IT: "Mostra il numero di elementi in fondo al pannello"
+  $name:pl-PL: "Pokaż liczbę elementów u dołu panelu"
+- showFolderSize: true
+  $name: Show the size of selected folders
+  $name:ru-RU: "Показывать размер выбранных папок"
+  $name:fr-FR: "Afficher la taille des dossiers sélectionnés"
+  $name:es-ES: "Mostrar el tamaño de las carpetas seleccionadas"
+  $name:de-DE: "Größe ausgewählter Ordner anzeigen"
+  $name:ro-RO: "Afișare dimensiune foldere selectate"
+  $name:pt-BR: "Mostrar o tamanho das pastas selecionadas"
+  $name:it-IT: "Mostra la dimensione delle cartelle selezionate"
+  $name:pl-PL: "Pokaż rozmiar zaznaczonych folderów"
+  $description: >-
+    Adds the size of the selected folders (all the files in them) to the
+    selection size at the bottom of the panel. Large folders take a moment
+    to count.
+  $description:ru-RU: >-
+    Добавляет размер выбранных папок (всех файлов в них) к размеру выделения
+    внизу панели. Подсчет больших папок занимает время.
+  $description:fr-FR: >-
+    Ajoute la taille des dossiers sélectionnés (tous les fichiers qu'ils
+    contiennent) à la taille de la sélection en bas du panneau. Le calcul des
+    gros dossiers prend un moment.
+  $description:es-ES: >-
+    Suma el tamaño de las carpetas seleccionadas (todos sus archivos) al
+    tamaño de la selección en la parte inferior del panel. Las carpetas
+    grandes tardan un momento en contarse.
+  $description:de-DE: >-
+    Fügt der Auswahlgröße unten im Bereich die Größe der ausgewählten Ordner
+    (aller enthaltenen Dateien) hinzu. Große Ordner brauchen einen Moment zum
+    Zählen.
+  $description:ro-RO: >-
+    Adaugă dimensiunea folderelor selectate (toate fișierele din ele) la
+    dimensiunea selecției din partea de jos a panoului. Folderele mari se
+    calculează în câteva momente.
+  $description:pt-BR: >-
+    Soma o tamanho das pastas selecionadas (todos os arquivos dentro delas) ao
+    tamanho da seleção na parte inferior do painel. Pastas grandes levam um
+    momento para serem contadas.
+  $description:it-IT: >-
+    Aggiunge la dimensione delle cartelle selezionate (tutti i file che
+    contengono) alla dimensione della selezione in fondo al pannello. Il
+    calcolo per le cartelle grandi richiede un attimo.
+  $description:pl-PL: >-
+    Dodaje rozmiar zaznaczonych folderów (wszystkich plików w nich) do
+    rozmiaru zaznaczenia u dołu panelu. Liczenie dużych folderów chwilę trwa.
 - showGitBranch: true
   $name: Show the git branch at the bottom of the panel
+  $name:ru-RU: "Показывать ветку git внизу панели"
+  $name:fr-FR: "Afficher la branche git en bas du panneau"
+  $name:es-ES: "Mostrar la rama de git en la parte inferior del panel"
+  $name:de-DE: "Git-Branch unten im Bereich anzeigen"
+  $name:ro-RO: "Afișare ramură git în partea de jos a panoului"
+  $name:pt-BR: "Mostrar o branch do git na parte inferior do painel"
+  $name:it-IT: "Mostra il ramo git in fondo al pannello"
+  $name:pl-PL: "Pokaż gałąź git u dołu panelu"
   $description: >-
     The Git icon and the branch of the current folder in the bottom left
     corner of the panel, when Git is installed and the folder is in a Git
     repository
+  $description:ru-RU: >-
+    Значок Git и ветка текущей папки в левом нижнем углу панели, если Git
+    установлен и папка находится в репозитории Git
+  $description:fr-FR: >-
+    L'icône Git et la branche du dossier actuel dans le coin inférieur gauche
+    du panneau, lorsque Git est installé et que le dossier se trouve dans un
+    dépôt Git
+  $description:es-ES: >-
+    El icono de Git y la rama de la carpeta actual en la esquina inferior
+    izquierda del panel, cuando Git está instalado y la carpeta está en un
+    repositorio Git
+  $description:de-DE: >-
+    Das Git-Symbol und der Branch des aktuellen Ordners unten links im
+    Bereich, wenn Git installiert ist und sich der Ordner in einem Git-
+    Repository befindet
+  $description:ro-RO: >-
+    Pictograma Git și ramura folderului curent în colțul din stânga jos al
+    panoului, când Git este instalat și folderul se află într-un depozit Git
+  $description:pt-BR: >-
+    O ícone do Git e o branch da pasta atual no canto inferior esquerdo do
+    painel, quando o Git está instalado e a pasta está em um repositório Git
+  $description:it-IT: >-
+    L'icona di Git e il ramo della cartella corrente nell'angolo in basso a
+    sinistra del pannello, quando Git è installato e la cartella è in un
+    repository Git
+  $description:pl-PL: >-
+    Ikona Git i gałąź bieżącego folderu w lewym dolnym rogu panelu, gdy Git
+    jest zainstalowany, a folder znajduje się w repozytorium Git
 - showViewButtons: true
   $name: Show the view buttons at the bottom of the panel
+  $name:ru-RU: "Показывать кнопки вида внизу панели"
+  $name:fr-FR: "Afficher les boutons d'affichage en bas du panneau"
+  $name:es-ES: "Mostrar los botones de vista en la parte inferior del panel"
+  $name:de-DE: "Ansichtsschaltflächen unten im Bereich anzeigen"
+  $name:ro-RO: "Afișare butoane de vizualizare în partea de jos a panoului"
+  $name:pt-BR: "Mostrar os botões de exibição na parte inferior do painel"
+  $name:it-IT: "Mostra i pulsanti di visualizzazione in fondo al pannello"
+  $name:pl-PL: "Pokaż przyciski widoku u dołu panelu"
   $description: >-
     Details and Large icons buttons in the bottom right corner of the panel
     (not shown in This PC)
+  $description:ru-RU: >-
+    Кнопки "Таблица" и "Крупные значки" в правом нижнем углу панели (не
+    показываются в Этом компьютере)
+  $description:fr-FR: >-
+    Boutons Détails et Grandes icônes dans le coin inférieur droit du panneau
+    (non affichés dans Ce PC)
+  $description:es-ES: >-
+    Botones Detalles e Iconos grandes en la esquina inferior derecha del panel
+    (no se muestran en Este equipo)
+  $description:de-DE: >-
+    Schaltflächen „Details“ und „Große Symbole“ unten rechts im Bereich (nicht
+    in „Dieser PC“)
+  $description:ro-RO: >-
+    Butoanele Detalii și Pictograme mari în colțul din dreapta jos al panoului
+    (nu apar în Acest PC)
+  $description:pt-BR: >-
+    Botões Detalhes e Ícones grandes no canto inferior direito do painel (não
+    exibidos em Este Computador)
+  $description:it-IT: >-
+    Pulsanti Dettagli e Icone grandi nell'angolo in basso a destra del
+    pannello (non mostrati in Questo PC)
+  $description:pl-PL: >-
+    Przyciski Szczegóły i Duże ikony w prawym dolnym rogu panelu (niewidoczne
+    w Ten komputer)
 - showSplitButton: false
   $name: Show the split view button (beta)
+  $name:ru-RU: "Показывать кнопку разделенного вида (бета)"
+  $name:fr-FR: "Afficher le bouton de vue fractionnée (bêta)"
+  $name:es-ES: "Mostrar el botón de vista dividida (beta)"
+  $name:de-DE: "Schaltfläche für geteilte Ansicht anzeigen (Beta)"
+  $name:ro-RO: "Afișare buton de vizualizare divizată (beta)"
+  $name:pt-BR: "Mostrar o botão de modo dividido (beta)"
+  $name:it-IT: "Mostra il pulsante della visualizzazione divisa (beta)"
+  $name:pl-PL: "Pokaż przycisk widoku podzielonego (beta)"
   $description: >-
     A button in the bottom right corner of the panel which shows two folders
     side by side. Still in testing.
-- navButtonsInSidebar: false
-  $name: Navigation buttons in the sidebar
+  $description:ru-RU: >-
+    Кнопка в правом нижнем углу панели, которая показывает две папки рядом.
+    Пока в тестировании.
+  $description:fr-FR: >-
+    Un bouton dans le coin inférieur droit du panneau qui affiche deux
+    dossiers côte à côte. Encore en test.
+  $description:es-ES: >-
+    Un botón en la esquina inferior derecha del panel que muestra dos carpetas
+    una al lado de la otra. Todavía en pruebas.
+  $description:de-DE: >-
+    Eine Schaltfläche unten rechts im Bereich, die zwei Ordner nebeneinander
+    anzeigt. Noch in der Testphase.
+  $description:ro-RO: >-
+    Un buton în colțul din dreapta jos al panoului care afișează două foldere
+    unul lângă altul. Încă în testare.
+  $description:pt-BR: >-
+    Um botão no canto inferior direito do painel que mostra duas pastas lado a
+    lado. Ainda em testes.
+  $description:it-IT: >-
+    Un pulsante nell'angolo in basso a destra del pannello che mostra due
+    cartelle affiancate. Ancora in fase di test.
+  $description:pl-PL: >-
+    Przycisk w prawym dolnym rogu panelu, który pokazuje dwa foldery obok
+    siebie. Wciąż w fazie testów.
+- showTerminalButton: false
+  $name: Show the terminal button (beta)
   $description: >-
-    Moves the back, forward, up and refresh buttons next to Home in the
-    sidebar, making the address bar longer
+    A button in the bottom right corner of the panel which opens a terminal in
+    the current folder, below the file list (Ctrl+`). Still in testing.
+- terminalShell: cmd
+  $name: Terminal shell
+  $description: >-
+    The shell the terminal starts with. Another one can be picked from the
+    terminal's header.
+  $options:
+  - cmd: Command Prompt
+  - powershell: Windows PowerShell
+  - pwsh: PowerShell 7
+  - wsl: WSL
+  - gitbash: Git Bash
+- terminalUseWtSettings: true
+  $name: Use Windows Terminal's settings in the terminal
+  $description: >-
+    The font, font size and colors of the matching Windows Terminal profile
+- navButtonsPosition: panel
+  $name: Navigation buttons position
+  $name:ru-RU: "Расположение кнопок навигации"
+  $name:fr-FR: "Position des boutons de navigation"
+  $name:es-ES: "Posición de los botones de navegación"
+  $name:de-DE: "Position der Navigationsschaltflächen"
+  $name:ro-RO: "Poziția butoanelor de navigare"
+  $name:pt-BR: "Posição dos botões de navegação"
+  $name:it-IT: "Posizione dei pulsanti di navigazione"
+  $name:pl-PL: "Położenie przycisków nawigacji"
+  $description: >-
+    Where the back, forward, up and refresh buttons are: in the address bar
+    (main view), next to Home in the sidebar (making the address bar longer),
+    or in the tab row, next to the sidebar button
+  $description:ru-RU: >-
+    Где находятся кнопки "Назад", "Вперед", "Вверх" и "Обновить": в адресной
+    строке (основной вид), рядом с Главной на боковой панели (адресная строка
+    становится длиннее) или в строке вкладок, рядом с кнопкой боковой панели
+  $description:fr-FR: >-
+    Où se trouvent les boutons Précédent, Suivant, Monter et Actualiser : dans
+    la barre d'adresse (vue principale), à côté d'Accueil dans la barre
+    latérale (la barre d'adresse est alors plus longue), ou dans la rangée
+    d'onglets, à côté du bouton de la barre latérale
+  $description:es-ES: >-
+    Dónde están los botones Atrás, Adelante, Subir y Actualizar: en la barra
+    de direcciones (vista principal), junto a Inicio en la barra lateral (lo
+    que alarga la barra de direcciones) o en la fila de pestañas, junto al
+    botón de la barra lateral
+  $description:de-DE: >-
+    Wo sich die Schaltflächen „Zurück“, „Vorwärts“, „Nach oben“ und
+    „Aktualisieren“ befinden: in der Adressleiste (Hauptansicht), neben
+    „Start“ in der Seitenleiste (die Adressleiste wird länger) oder in der
+    Registerkartenzeile neben der Seitenleistenschaltfläche
+  $description:ro-RO: >-
+    Unde se află butoanele Înapoi, Înainte, În sus și Reîmprospătare: în bara
+    de adrese (vizualizarea principală), lângă Acasă în bara laterală (bara de
+    adrese devine mai lungă) sau în rândul filelor, lângă butonul barei
+    laterale
+  $description:pt-BR: >-
+    Onde ficam os botões voltar, avançar, acima e atualizar: na barra de
+    endereços (exibição principal), ao lado de Início na barra lateral
+    (deixando a barra de endereços mais longa) ou na linha das guias, ao lado
+    do botão da barra lateral
+  $description:it-IT: >-
+    Dove si trovano i pulsanti Indietro, Avanti, Su e Aggiorna: nella barra
+    degli indirizzi (vista principale), accanto a Home nella barra laterale
+    (allungando la barra degli indirizzi) o nella riga delle schede, accanto
+    al pulsante della barra laterale
+  $description:pl-PL: >-
+    Gdzie znajdują się przyciski Wstecz, Dalej, W górę i Odśwież: na pasku
+    adresu (widok główny), obok strony głównej na pasku bocznym (pasek adresu
+    jest wtedy dłuższy) lub w wierszu kart, obok przycisku paska bocznego
+  $options:
+  - panel: Main view
+  - sidebar: Sidebar
+  - tabs: Tab row
+  $options:ru-RU:
+  - panel: "Основной вид"
+  - sidebar: "Боковая панель"
+  - tabs: "Строка вкладок"
+  $options:fr-FR:
+  - panel: "Vue principale"
+  - sidebar: "Barre latérale"
+  - tabs: "Rangée d'onglets"
+  $options:es-ES:
+  - panel: "Vista principal"
+  - sidebar: "Barra lateral"
+  - tabs: "Fila de pestañas"
+  $options:de-DE:
+  - panel: "Hauptansicht"
+  - sidebar: "Seitenleiste"
+  - tabs: "Registerkartenzeile"
+  $options:ro-RO:
+  - panel: "Vizualizare principală"
+  - sidebar: "Bară laterală"
+  - tabs: "Rândul filelor"
+  $options:pt-BR:
+  - panel: "Exibição principal"
+  - sidebar: "Barra lateral"
+  - tabs: "Linha das guias"
+  $options:it-IT:
+  - panel: "Vista principale"
+  - sidebar: "Barra laterale"
+  - tabs: "Riga delle schede"
+  $options:pl-PL:
+  - panel: "Widok główny"
+  - sidebar: "Pasek boczny"
+  - tabs: "Wiersz kart"
 - navButtonGap: -10
   $name: Gap between the navigation buttons
+  $name:ru-RU: "Промежуток между кнопками навигации"
+  $name:fr-FR: "Espacement entre les boutons de navigation"
+  $name:es-ES: "Espacio entre los botones de navegación"
+  $name:de-DE: "Abstand zwischen den Navigationsschaltflächen"
+  $name:ro-RO: "Spațiu între butoanele de navigare"
+  $name:pt-BR: "Espaço entre os botões de navegação"
+  $name:it-IT: "Spazio tra i pulsanti di navigazione"
+  $name:pl-PL: "Odstęp między przyciskami nawigacji"
   $description: >-
     Extra space between the back, forward, up and refresh buttons, in pixels.
     Negative values bring them closer together.
+  $description:ru-RU: >-
+    Дополнительное расстояние между кнопками "Назад", "Вперед", "Вверх" и
+    "Обновить" в пикселях. Отрицательные значения сближают их.
+  $description:fr-FR: >-
+    Espace supplémentaire entre les boutons Précédent, Suivant, Monter et
+    Actualiser, en pixels. Les valeurs négatives les rapprochent.
+  $description:es-ES: >-
+    Espacio adicional entre los botones Atrás, Adelante, Subir y Actualizar,
+    en píxeles. Los valores negativos los acercan.
+  $description:de-DE: >-
+    Zusätzlicher Abstand zwischen den Schaltflächen „Zurück“, „Vorwärts“,
+    „Nach oben“ und „Aktualisieren“ in Pixel. Negative Werte rücken sie näher
+    zusammen.
+  $description:ro-RO: >-
+    Spațiu suplimentar între butoanele Înapoi, Înainte, În sus și
+    Reîmprospătare, în pixeli. Valorile negative le apropie.
+  $description:pt-BR: >-
+    Espaço extra entre os botões voltar, avançar, acima e atualizar, em
+    pixels. Valores negativos os aproximam.
+  $description:it-IT: >-
+    Spazio aggiuntivo tra i pulsanti Indietro, Avanti, Su e Aggiorna, in
+    pixel. I valori negativi li avvicinano.
+  $description:pl-PL: >-
+    Dodatkowy odstęp między przyciskami Wstecz, Dalej, W górę i Odśwież w
+    pikselach. Wartości ujemne zbliżają je do siebie.
 - sidebar:
   - showHome: true
     $name: Show Home
+    $name:ru-RU: "Показывать Главную"
+    $name:fr-FR: "Afficher Accueil"
+    $name:es-ES: "Mostrar Inicio"
+    $name:de-DE: "Start anzeigen"
+    $name:ro-RO: "Afișare Acasă"
+    $name:pt-BR: "Mostrar Início"
+    $name:it-IT: "Mostra Home"
+    $name:pl-PL: "Pokaż stronę główną"
     $description: >-
       The Home button at the top of the sidebar (and the separator below it)
+    $description:ru-RU: >-
+      Кнопка "Главная" вверху боковой панели (и разделитель под ней)
+    $description:fr-FR: >-
+      Le bouton Accueil en haut de la barre latérale (et le séparateur en
+      dessous)
+    $description:es-ES: >-
+      El botón Inicio en la parte superior de la barra lateral (y el separador
+      debajo de él)
+    $description:de-DE: >-
+      Die Schaltfläche „Start“ oben in der Seitenleiste (und die Trennlinie
+      darunter)
+    $description:ro-RO: >-
+      Butonul Acasă din partea de sus a barei laterale (și separatorul de sub
+      el)
+    $description:pt-BR: >-
+      O botão Início no topo da barra lateral (e o separador abaixo dele)
+    $description:it-IT: >-
+      Il pulsante Home in cima alla barra laterale (e il separatore sotto di
+      esso)
+    $description:pl-PL: >-
+      Przycisk Strona główna u góry paska bocznego (i separator pod nim)
   - showFavorites: true
     $name: Show favorites
+    $name:ru-RU: "Показывать избранное"
+    $name:fr-FR: "Afficher les favoris"
+    $name:es-ES: "Mostrar favoritos"
+    $name:de-DE: "Favoriten anzeigen"
+    $name:ro-RO: "Afișare favorite"
+    $name:pt-BR: "Mostrar favoritos"
+    $name:it-IT: "Mostra preferiti"
+    $name:pl-PL: "Pokaż ulubione"
   - showFavoritesLabel: false
     $name: Show the Favorites label
+    $name:ru-RU: "Показывать заголовок \"Избранное\""
+    $name:fr-FR: "Afficher l'intitulé Favoris"
+    $name:es-ES: "Mostrar la etiqueta Favoritos"
+    $name:de-DE: "Beschriftung „Favoriten“ anzeigen"
+    $name:ro-RO: "Afișare eticheta Favorite"
+    $name:pt-BR: "Mostrar o rótulo Favoritos"
+    $name:it-IT: "Mostra l'etichetta Preferiti"
+    $name:pl-PL: "Pokaż etykietę Ulubione"
   - favoritesLayout: grid
     $name: Favorites layout
+    $name:ru-RU: "Макет избранного"
+    $name:fr-FR: "Disposition des favoris"
+    $name:es-ES: "Diseño de favoritos"
+    $name:de-DE: "Layout der Favoriten"
+    $name:ro-RO: "Aspectul favoritelor"
+    $name:pt-BR: "Layout dos favoritos"
+    $name:it-IT: "Layout dei preferiti"
+    $name:pl-PL: "Układ ulubionych"
     $options:
     - grid: Grid of tiles
     - list: List
+    $options:ru-RU:
+    - grid: "Сетка плиток"
+    - list: "Список"
+    $options:fr-FR:
+    - grid: "Grille de vignettes"
+    - list: "Liste"
+    $options:es-ES:
+    - grid: "Cuadrícula de mosaicos"
+    - list: "Lista"
+    $options:de-DE:
+    - grid: "Kachelraster"
+    - list: "Liste"
+    $options:ro-RO:
+    - grid: "Grilă de dale"
+    - list: "Listă"
+    $options:pt-BR:
+    - grid: "Grade de blocos"
+    - list: "Lista"
+    $options:it-IT:
+    - grid: "Griglia di riquadri"
+    - list: "Elenco"
+    $options:pl-PL:
+    - grid: "Siatka kafelków"
+    - list: "Lista"
   - favoriteColumns: 3
     $name: Favorite columns
+    $name:ru-RU: "Столбцы избранного"
+    $name:fr-FR: "Colonnes des favoris"
+    $name:es-ES: "Columnas de favoritos"
+    $name:de-DE: "Favoritenspalten"
+    $name:ro-RO: "Coloane pentru favorite"
+    $name:pt-BR: "Colunas dos favoritos"
+    $name:it-IT: "Colonne dei preferiti"
+    $name:pl-PL: "Kolumny ulubionych"
     $description: For the grid layout
+    $description:ru-RU: "Для макета сеткой"
+    $description:fr-FR: "Pour la disposition en grille"
+    $description:es-ES: "Para el diseño de cuadrícula"
+    $description:de-DE: "Für das Rasterlayout"
+    $description:ro-RO: "Pentru aspectul de grilă"
+    $description:pt-BR: "Para o layout em grade"
+    $description:it-IT: "Per il layout a griglia"
+    $description:pl-PL: "Dla układu siatki"
   - favoriteLabels: true
     $name: Show favorite names
+    $name:ru-RU: "Показывать имена избранного"
+    $name:fr-FR: "Afficher le nom des favoris"
+    $name:es-ES: "Mostrar los nombres de los favoritos"
+    $name:de-DE: "Favoritennamen anzeigen"
+    $name:ro-RO: "Afișare nume favorite"
+    $name:pt-BR: "Mostrar os nomes dos favoritos"
+    $name:it-IT: "Mostra i nomi dei preferiti"
+    $name:pl-PL: "Pokaż nazwy ulubionych"
     $description: For the grid layout. Hidden names show as tooltips.
+    $description:ru-RU: >-
+      Для макета сеткой. Скрытые имена показываются во всплывающих подсказках.
+    $description:fr-FR: >-
+      Pour la disposition en grille. Les noms masqués s'affichent en info-
+      bulle.
+    $description:es-ES: >-
+      Para el diseño de cuadrícula. Los nombres ocultos se muestran como
+      información sobre herramientas.
+    $description:de-DE: >-
+      Für das Rasterlayout. Ausgeblendete Namen erscheinen als QuickInfo.
+    $description:ro-RO: >-
+      Pentru aspectul de grilă. Numele ascunse apar ca sfaturi ecran.
+    $description:pt-BR: >-
+      Para o layout em grade. Nomes ocultos aparecem como dicas de ferramenta.
+    $description:it-IT: >-
+      Per il layout a griglia. I nomi nascosti appaiono come descrizioni
+      comandi.
+    $description:pl-PL: >-
+      Dla układu siatki. Ukryte nazwy są wyświetlane jako etykietki narzędzi.
   - favoriteSpecialIcons: true
     $name: Show special icons
+    $name:ru-RU: "Показывать особые значки"
+    $name:fr-FR: "Afficher les icônes spéciales"
+    $name:es-ES: "Mostrar iconos especiales"
+    $name:de-DE: "Spezielle Symbole anzeigen"
+    $name:ro-RO: "Afișare pictograme speciale"
+    $name:pt-BR: "Mostrar ícones especiais"
+    $name:it-IT: "Mostra icone speciali"
+    $name:pl-PL: "Pokaż specjalne ikony"
     $description: >-
       Colored icons for Desktop, Downloads, Documents, Pictures, Videos and
       Music instead of the regular folder icons.
+    $description:ru-RU: >-
+      Цветные значки для папок "Рабочий стол", "Загрузки", "Документы",
+      "Изображения", "Видео" и "Музыка" вместо обычных значков папок.
+    $description:fr-FR: >-
+      Icônes colorées pour Bureau, Téléchargements, Documents, Images, Vidéos
+      et Musique au lieu des icônes de dossier habituelles.
+    $description:es-ES: >-
+      Iconos de colores para Escritorio, Descargas, Documentos, Imágenes,
+      Vídeos y Música en lugar de los iconos de carpeta normales.
+    $description:de-DE: >-
+      Farbige Symbole für Desktop, Downloads, Dokumente, Bilder, Videos und
+      Musik statt der normalen Ordnersymbole.
+    $description:ro-RO: >-
+      Pictograme colorate pentru Desktop, Descărcări, Documente, Imagini,
+      Videoclipuri și Muzică, în locul pictogramelor obișnuite de folder.
+    $description:pt-BR: >-
+      Ícones coloridos para Área de Trabalho, Downloads, Documentos, Imagens,
+      Vídeos e Músicas em vez dos ícones de pasta comuns.
+    $description:it-IT: >-
+      Icone colorate per Desktop, Download, Documenti, Immagini, Video e
+      Musica invece delle normali icone delle cartelle.
+    $description:pl-PL: >-
+      Kolorowe ikony folderów Pulpit, Pobrane, Dokumenty, Obrazy, Wideo i
+      Muzyka zamiast zwykłych ikon folderów.
   - showDrives: true
     $name: Show This PC
+    $name:ru-RU: "Показывать Этот компьютер"
+    $name:fr-FR: "Afficher Ce PC"
+    $name:es-ES: "Mostrar Este equipo"
+    $name:de-DE: "Dieser PC anzeigen"
+    $name:ro-RO: "Afișare Acest PC"
+    $name:pt-BR: "Mostrar Este Computador"
+    $name:it-IT: "Mostra Questo PC"
+    $name:pl-PL: "Pokaż Ten komputer"
+  - hiddenDrives: ""
+    $name: Hidden drives
+    $name:ru-RU: "Скрытые диски"
+    $name:fr-FR: "Lecteurs masqués"
+    $name:es-ES: "Unidades ocultas"
+    $name:de-DE: "Ausgeblendete Laufwerke"
+    $name:ro-RO: "Unități ascunse"
+    $name:pt-BR: "Unidades ocultas"
+    $name:it-IT: "Unità nascoste"
+    $name:pl-PL: "Ukryte dyski"
+    $description: >-
+      The letters of the drives not shown in the sidebar's This PC, e.g. DE
+    $description:ru-RU: >-
+      Буквы дисков, не показываемых в Этом компьютере на боковой панели,
+      например DE
+    $description:fr-FR: >-
+      Les lettres des lecteurs non affichés dans Ce PC de la barre latérale,
+      par exemple DE
+    $description:es-ES: >-
+      Las letras de las unidades que no se muestran en Este equipo de la barra
+      lateral, p. ej. DE
+    $description:de-DE: >-
+      Die Buchstaben der Laufwerke, die unter „Dieser PC“ in der Seitenleiste
+      nicht angezeigt werden, z. B. DE
+    $description:ro-RO: >-
+      Literele unităților care nu apar în Acest PC din bara laterală, de ex.
+      DE
+    $description:pt-BR: >-
+      As letras das unidades não exibidas em Este Computador na barra lateral,
+      por exemplo DE
+    $description:it-IT: >-
+      Le lettere delle unità non mostrate in Questo PC nella barra laterale,
+      ad es. DE
+    $description:pl-PL: >-
+      Litery dysków niewyświetlanych w Ten komputer na pasku bocznym, np. DE
   - showUserFolder: false
     $name: Show the user item in This PC
+    $name:ru-RU: "Показывать пользователя в Этом компьютере"
+    $name:fr-FR: "Afficher l'élément utilisateur dans Ce PC"
+    $name:es-ES: "Mostrar el elemento de usuario en Este equipo"
+    $name:de-DE: "Benutzerelement in „Dieser PC“ anzeigen"
+    $name:ro-RO: "Afișare element utilizator în Acest PC"
+    $name:pt-BR: "Mostrar o item do usuário em Este Computador"
+    $name:it-IT: "Mostra l'elemento utente in Questo PC"
+    $name:pl-PL: "Pokaż element użytkownika w Ten komputer"
     $description: >-
       Your user name above the drives; click it to open your profile folder
+    $description:ru-RU: >-
+      Ваше имя пользователя над дисками; щелкните его, чтобы открыть папку
+      профиля
+    $description:fr-FR: >-
+      Votre nom d'utilisateur au-dessus des lecteurs ; cliquez dessus pour
+      ouvrir votre dossier de profil
+    $description:es-ES: >-
+      Tu nombre de usuario encima de las unidades; haz clic en él para abrir
+      tu carpeta de perfil
+    $description:de-DE: >-
+      Ihr Benutzername über den Laufwerken; klicken Sie darauf, um Ihren
+      Profilordner zu öffnen
+    $description:ro-RO: >-
+      Numele dvs. de utilizator deasupra unităților; faceți clic pe el pentru
+      a deschide folderul profilului
+    $description:pt-BR: >-
+      Seu nome de usuário acima das unidades; clique nele para abrir sua pasta
+      de perfil
+    $description:it-IT: >-
+      Il tuo nome utente sopra le unità; fai clic per aprire la cartella del
+      profilo
+    $description:pl-PL: >-
+      Twoja nazwa użytkownika nad dyskami; kliknij ją, aby otworzyć folder
+      profilu
+  - driveFolderTree: true
+    $name: Expand folders in This PC
+    $name:ru-RU: "Разворачивать папки в Этом компьютере"
+    $name:fr-FR: "Développer les dossiers dans Ce PC"
+    $name:es-ES: "Expandir carpetas en Este equipo"
+    $name:de-DE: "Ordner in „Dieser PC“ aufklappen"
+    $name:ro-RO: "Extindere foldere în Acest PC"
+    $name:pt-BR: "Expandir pastas em Este Computador"
+    $name:it-IT: "Espandi le cartelle in Questo PC"
+    $name:pl-PL: "Rozwijaj foldery w Ten komputer"
+    $description: >-
+      An arrow next to each drive shows its folders as a tree, like File
+      Explorer's navigation pane
+    $description:ru-RU: >-
+      Стрелка рядом с каждым диском показывает его папки в виде дерева, как в
+      области навигации Проводника
+    $description:fr-FR: >-
+      Une flèche à côté de chaque lecteur affiche ses dossiers sous forme
+      d'arborescence, comme le volet de navigation de l'Explorateur
+    $description:es-ES: >-
+      Una flecha junto a cada unidad muestra sus carpetas en forma de árbol,
+      como el panel de navegación del Explorador
+    $description:de-DE: >-
+      Ein Pfeil neben jedem Laufwerk zeigt seine Ordner als Baum an, wie der
+      Navigationsbereich des Explorers
+    $description:ro-RO: >-
+      O săgeată lângă fiecare unitate îi afișează folderele ca arbore, ca
+      panoul de navigare din Explorer
+    $description:pt-BR: >-
+      Uma seta ao lado de cada unidade mostra suas pastas em árvore, como o
+      painel de navegação do Explorador
+    $description:it-IT: >-
+      Una freccia accanto a ogni unità ne mostra le cartelle ad albero, come il
+      riquadro di spostamento di Esplora file
+    $description:pl-PL: >-
+      Strzałka obok każdego dysku pokazuje jego foldery w postaci drzewa, jak
+      okienko nawigacji Eksploratora
+  - showOneDrive: false
+    $name: Show OneDrive
+    $name:ru-RU: "Показывать OneDrive"
+    $name:fr-FR: "Afficher OneDrive"
+    $name:es-ES: "Mostrar OneDrive"
+    $name:de-DE: "OneDrive anzeigen"
+    $name:ro-RO: "Afișare OneDrive"
+    $name:pt-BR: "Mostrar OneDrive"
+    $name:it-IT: "Mostra OneDrive"
+    $name:pl-PL: "Pokaż OneDrive"
+    $description: In the sidebar after This PC, when OneDrive is set up
+    $description:ru-RU: >-
+      На боковой панели после Этого компьютера, если OneDrive настроен
+    $description:fr-FR: >-
+      Dans la barre latérale après Ce PC, lorsque OneDrive est configuré
+    $description:es-ES: >-
+      En la barra lateral después de Este equipo, cuando OneDrive está
+      configurado
+    $description:de-DE: >-
+      In der Seitenleiste nach „Dieser PC“, wenn OneDrive eingerichtet ist
+    $description:ro-RO: >-
+      În bara laterală după Acest PC, când OneDrive este configurat
+    $description:pt-BR: >-
+      Na barra lateral depois de Este Computador, quando o OneDrive estiver
+      configurado
+    $description:it-IT: >-
+      Nella barra laterale dopo Questo PC, quando OneDrive è configurato
+    $description:pl-PL: >-
+      Na pasku bocznym po Ten komputer, gdy usługa OneDrive jest
+      skonfigurowana
+  - showOneDriveOrg: false
+    $name: Show organizational OneDrive
+    $name:ru-RU: "Показывать OneDrive организации"
+    $name:fr-FR: "Afficher OneDrive de l'organisation"
+    $name:es-ES: "Mostrar OneDrive de la organización"
+    $name:de-DE: "OneDrive der Organisation anzeigen"
+    $name:ro-RO: "Afișare OneDrive al organizației"
+    $name:pt-BR: "Mostrar OneDrive da organização"
+    $name:it-IT: "Mostra OneDrive dell'organizzazione"
+    $name:pl-PL: "Pokaż OneDrive organizacji"
+    $description: >-
+      The OneDrive of a work or school account and the organization's synced
+      folders, in the sidebar after This PC
+    $description:ru-RU: >-
+      OneDrive рабочей или учебной учётной записи и синхронизированные папки
+      организации на боковой панели после Этого компьютера
+    $description:fr-FR: >-
+      Le OneDrive d'un compte professionnel ou scolaire et les dossiers
+      synchronisés de l'organisation, dans la barre latérale après Ce PC
+    $description:es-ES: >-
+      El OneDrive de una cuenta profesional o educativa y las carpetas
+      sincronizadas de la organización, en la barra lateral después de Este
+      equipo
+    $description:de-DE: >-
+      Das OneDrive eines Geschäfts-, Schul- oder Unikontos und die
+      synchronisierten Ordner der Organisation, in der Seitenleiste nach
+      „Dieser PC“
+    $description:ro-RO: >-
+      OneDrive-ul unui cont de la serviciu sau de la școală și folderele
+      sincronizate ale organizației, în bara laterală după Acest PC
+    $description:pt-BR: >-
+      O OneDrive de uma conta corporativa ou de estudante e as pastas
+      sincronizadas da organização, na barra lateral depois de Este Computador
+    $description:it-IT: >-
+      Il OneDrive di un account aziendale o dell'istituto di istruzione e le
+      cartelle sincronizzate dell'organizzazione, nella barra laterale dopo
+      Questo PC
+    $description:pl-PL: >-
+      OneDrive konta służbowego lub szkolnego i zsynchronizowane foldery
+      organizacji na pasku bocznym po Ten komputer
+  - showNetwork: false
+    $name: Show Network
+    $name:ru-RU: "Показывать Сеть"
+    $name:fr-FR: "Afficher Réseau"
+    $name:es-ES: "Mostrar Red"
+    $name:de-DE: "Netzwerk anzeigen"
+    $name:ro-RO: "Afișare Rețea"
+    $name:pt-BR: "Mostrar Rede"
+    $name:it-IT: "Mostra Rete"
+    $name:pl-PL: "Pokaż Sieć"
+    $description: In the sidebar after This PC
+    $description:ru-RU: "На боковой панели после Этого компьютера"
+    $description:fr-FR: "Dans la barre latérale après Ce PC"
+    $description:es-ES: "En la barra lateral después de Este equipo"
+    $description:de-DE: "In der Seitenleiste nach „Dieser PC“"
+    $description:ro-RO: "În bara laterală după Acest PC"
+    $description:pt-BR: "Na barra lateral depois de Este Computador"
+    $description:it-IT: "Nella barra laterale dopo Questo PC"
+    $description:pl-PL: "Na pasku bocznym po Ten komputer"
+  - showOtherDevices: false
+    $name: Show other devices
+    $name:ru-RU: "Показывать другие устройства"
+    $name:fr-FR: "Afficher les autres appareils"
+    $name:es-ES: "Mostrar otros dispositivos"
+    $name:de-DE: "Andere Geräte anzeigen"
+    $name:ro-RO: "Afișare alte dispozitive"
+    $name:pt-BR: "Mostrar outros dispositivos"
+    $name:it-IT: "Mostra altri dispositivi"
+    $name:pl-PL: "Pokaż inne urządzenia"
+    $description: >-
+      The other locations of File Explorer's navigation pane, in the sidebar
+      after This PC: Linux (WSL), a phone linked with Phone Link, cloud
+      storage folders and so on
+    $description:ru-RU: >-
+      Другие расположения из области навигации Проводника на боковой панели
+      после Этого компьютера: Linux (WSL), телефон, связанный через Связь с
+      телефоном, папки облачных хранилищ и т. д.
+    $description:fr-FR: >-
+      Les autres emplacements du volet de navigation de l'Explorateur de
+      fichiers, dans la barre latérale après Ce PC : Linux (WSL), un téléphone
+      associé avec Mobile connecté, les dossiers de stockage cloud, etc.
+    $description:es-ES: >-
+      Las demás ubicaciones del panel de navegación del Explorador de
+      archivos, en la barra lateral después de Este equipo: Linux (WSL), un
+      teléfono vinculado con Enlace Móvil, carpetas de almacenamiento en la
+      nube, etc.
+    $description:de-DE: >-
+      Die übrigen Speicherorte des Navigationsbereichs des Datei-Explorers, in
+      der Seitenleiste nach „Dieser PC“: Linux (WSL), ein per Smartphone-Link
+      verbundenes Smartphone, Cloudspeicherordner usw.
+    $description:ro-RO: >-
+      Celelalte locații din panoul de navigare al Explorerului de fișiere, în
+      bara laterală după Acest PC: Linux (WSL), un telefon conectat prin
+      Legătură cu telefonul, foldere de stocare în cloud etc.
+    $description:pt-BR: >-
+      Os outros locais do painel de navegação do Explorador de Arquivos, na
+      barra lateral depois de Este Computador: Linux (WSL), um telefone
+      vinculado pelo Link para o Celular, pastas de armazenamento em nuvem e
+      assim por diante
+    $description:it-IT: >-
+      Gli altri percorsi del riquadro di spostamento di Esplora file, nella
+      barra laterale dopo Questo PC: Linux (WSL), un telefono collegato con
+      Collegamento al telefono, cartelle di archiviazione cloud e così via
+    $description:pl-PL: >-
+      Pozostałe lokalizacje okienka nawigacji Eksploratora plików na pasku
+      bocznym po Ten komputer: Linux (WSL), telefon połączony przez Łącze z
+      telefonem, foldery magazynu w chmurze itd.
   - showShelf: true
     $name: Show the shelf
+    $name:ru-RU: "Показывать полку"
+    $name:fr-FR: "Afficher l'étagère"
+    $name:es-ES: "Mostrar el estante"
+    $name:de-DE: "Ablage anzeigen"
+    $name:ro-RO: "Afișare raft"
+    $name:pt-BR: "Mostrar a prateleira"
+    $name:it-IT: "Mostra la mensola"
+    $name:pl-PL: "Pokaż półkę"
+  - shelfAtBottom: false
+    $name: Show the shelf at the bottom
+    $name:ru-RU: "Показывать полку внизу"
+    $name:fr-FR: "Afficher l'étagère en bas"
+    $name:es-ES: "Mostrar el estante abajo"
+    $name:de-DE: "Ablage unten anzeigen"
+    $name:ro-RO: "Afișare raft în partea de jos"
+    $name:pt-BR: "Mostrar a prateleira embaixo"
+    $name:it-IT: "Mostra la mensola in basso"
+    $name:pl-PL: "Pokaż półkę na dole"
+    $description: >-
+      Pin the shelf to the bottom of the sidebar, above the Settings button.
+    $description:ru-RU: >-
+      Закрепить полку внизу боковой панели, над кнопкой "Параметры".
+    $description:fr-FR: >-
+      Épingler l'étagère en bas de la barre latérale, au-dessus du bouton
+      Paramètres.
+    $description:es-ES: >-
+      Fijar el estante en la parte inferior de la barra lateral, encima del
+      botón Configuración.
+    $description:de-DE: >-
+      Die Ablage unten in der Seitenleiste anheften, über der Schaltfläche
+      „Einstellungen“.
+    $description:ro-RO: >-
+      Fixează raftul în partea de jos a barei laterale, deasupra butonului
+      Setări.
+    $description:pt-BR: >-
+      Fixar a prateleira na parte inferior da barra lateral, acima do botão
+      Configurações.
+    $description:it-IT: >-
+      Fissa la mensola in fondo alla barra laterale, sopra il pulsante
+      Impostazioni.
+    $description:pl-PL: >-
+      Przypnij półkę na dole paska bocznego, nad przyciskiem Ustawienia.
+  - clearShelfAfterMove: true
+    $name: Clear moved files from the shelf
+    $name:ru-RU: "Убирать перемещенные файлы с полки"
+    $name:fr-FR: "Retirer de l'étagère les fichiers déplacés"
+    $name:es-ES: "Quitar del estante los archivos movidos"
+    $name:de-DE: "Verschobene Dateien aus der Ablage entfernen"
+    $name:ro-RO: "Eliminare fișiere mutate de pe raft"
+    $name:pt-BR: "Limpar arquivos movidos da prateleira"
+    $name:it-IT: "Togli dalla mensola i file spostati"
+    $name:pl-PL: "Usuwaj przeniesione pliki z półki"
+    $description: >-
+      Files dragged out of the shelf into a folder are removed from it after
+      the drop; the other files stay. Off, they stay too (unless they were
+      moved away).
+    $description:ru-RU: >-
+      Файлы, перетащенные с полки в папку, убираются с нее после
+      перетаскивания; остальные файлы остаются. Если выключено, они тоже
+      остаются (если только не были перемещены).
+    $description:fr-FR: >-
+      Les fichiers glissés de l'étagère vers un dossier en sont retirés après
+      le dépôt ; les autres fichiers restent. Désactivé, ils restent aussi
+      (sauf s'ils ont été déplacés ailleurs).
+    $description:es-ES: >-
+      Los archivos arrastrados fuera del estante a una carpeta se quitan de él
+      tras soltarlos; los demás archivos se quedan. Si está desactivado,
+      también se quedan (a menos que se hayan movido).
+    $description:de-DE: >-
+      Aus der Ablage in einen Ordner gezogene Dateien werden nach dem Ablegen
+      daraus entfernt; die anderen Dateien bleiben. Wenn deaktiviert, bleiben
+      auch sie (sofern sie nicht verschoben wurden).
+    $description:ro-RO: >-
+      Fișierele glisate de pe raft într-un folder sunt eliminate de pe el după
+      plasare; celelalte fișiere rămân. Când e dezactivat, rămân și acestea
+      (dacă nu au fost mutate în altă parte).
+    $description:pt-BR: >-
+      Arquivos arrastados da prateleira para uma pasta são removidos dela após
+      soltá-los; os outros arquivos permanecem. Desativado, eles também
+      permanecem (a menos que tenham sido movidos).
+    $description:it-IT: >-
+      I file trascinati dalla mensola in una cartella vengono rimossi dalla
+      mensola dopo il rilascio; gli altri file restano. Se disattivato,
+      restano anche loro (a meno che non siano stati spostati altrove).
+    $description:pl-PL: >-
+      Pliki przeciągnięte z półki do folderu są z niej usuwane po upuszczeniu;
+      pozostałe pliki zostają. Po wyłączeniu również zostają (chyba że zostały
+      przeniesione).
+  - shelfDropEffect: move
+    $name: Dragging files out of the shelf
+    $name:ru-RU: "Перетаскивание файлов с полки"
+    $name:fr-FR: "Glisser des fichiers hors de l'étagère"
+    $name:es-ES: "Arrastrar archivos fuera del estante"
+    $name:de-DE: "Dateien aus der Ablage ziehen"
+    $name:ro-RO: "Glisarea fișierelor de pe raft"
+    $name:pt-BR: "Arrastar arquivos para fora da prateleira"
+    $name:it-IT: "Trascinamento dei file fuori dalla mensola"
+    $name:pl-PL: "Przeciąganie plików z półki"
+    $description: >-
+      Move them to the folder they're dropped in, or copy them there (the
+      originals stay where they are)
+    $description:ru-RU: >-
+      Перемещать их в папку, куда они перетащены, или копировать туда
+      (оригиналы остаются на месте)
+    $description:fr-FR: >-
+      Les déplacer vers le dossier où ils sont déposés, ou les y copier (les
+      originaux restent à leur place)
+    $description:es-ES: >-
+      Moverlos a la carpeta donde se sueltan o copiarlos allí (los originales
+      se quedan donde están)
+    $description:de-DE: >-
+      In den Zielordner verschieben oder dorthin kopieren (die Originale
+      bleiben, wo sie sind)
+    $description:ro-RO: >-
+      Mutați-le în folderul în care sunt plasate sau copiați-le acolo
+      (originalele rămân unde sunt)
+    $description:pt-BR: >-
+      Movê-los para a pasta em que forem soltos ou copiá-los para lá (os
+      originais ficam onde estão)
+    $description:it-IT: >-
+      Spostali nella cartella in cui vengono rilasciati o copiali lì (gli
+      originali restano dove sono)
+    $description:pl-PL: >-
+      Przenieś je do folderu, w którym zostaną upuszczone, lub skopiuj je tam
+      (oryginały pozostaną na miejscu)
+    $options:
+    - move: Move
+    - copy: Copy
+    $options:ru-RU:
+    - move: "Переместить"
+    - copy: "Копировать"
+    $options:fr-FR:
+    - move: "Déplacer"
+    - copy: "Copier"
+    $options:es-ES:
+    - move: "Mover"
+    - copy: "Copiar"
+    $options:de-DE:
+    - move: "Verschieben"
+    - copy: "Kopieren"
+    $options:ro-RO:
+    - move: "Mutare"
+    - copy: "Copiere"
+    $options:pt-BR:
+    - move: "Mover"
+    - copy: "Copiar"
+    $options:it-IT:
+    - move: "Sposta"
+    - copy: "Copia"
+    $options:pl-PL:
+    - move: "Przenieś"
+    - copy: "Kopiuj"
   $name: Sidebar
+  $name:ru-RU: "Боковая панель"
+  $name:fr-FR: "Barre latérale"
+  $name:es-ES: "Barra lateral"
+  $name:de-DE: "Seitenleiste"
+  $name:ro-RO: "Bară laterală"
+  $name:pt-BR: "Barra lateral"
+  $name:it-IT: "Barra laterale"
+  $name:pl-PL: "Pasek boczny"
 - separators:
   - afterHome: true
     $name: After Home
+    $name:ru-RU: "После Главной"
+    $name:fr-FR: "Après Accueil"
+    $name:es-ES: "Después de Inicio"
+    $name:de-DE: "Nach „Start“"
+    $name:ro-RO: "După Acasă"
+    $name:pt-BR: "Depois de Início"
+    $name:it-IT: "Dopo Home"
+    $name:pl-PL: "Po stronie głównej"
   - afterFavorites: false
     $name: After the favorites
+    $name:ru-RU: "После избранного"
+    $name:fr-FR: "Après les favoris"
+    $name:es-ES: "Después de los favoritos"
+    $name:de-DE: "Nach den Favoriten"
+    $name:ro-RO: "După favorite"
+    $name:pt-BR: "Depois dos favoritos"
+    $name:it-IT: "Dopo i preferiti"
+    $name:pl-PL: "Po ulubionych"
+  - afterThisPc: false
+    $name: After This PC
+    $name:ru-RU: "После Этого компьютера"
+    $name:fr-FR: "Après Ce PC"
+    $name:es-ES: "Después de Este equipo"
+    $name:de-DE: "Nach „Dieser PC“"
+    $name:ro-RO: "După Acest PC"
+    $name:pt-BR: "Depois de Este Computador"
+    $name:it-IT: "Dopo Questo PC"
+    $name:pl-PL: "Po Ten komputer"
+  - afterShelf: false
+    $name: After the shelf
+    $name:ru-RU: "После полки"
+    $name:fr-FR: "Après l'étagère"
+    $name:es-ES: "Después del estante"
+    $name:de-DE: "Nach der Ablage"
+    $name:ro-RO: "După raft"
+    $name:pt-BR: "Depois da prateleira"
+    $name:it-IT: "Dopo la mensola"
+    $name:pl-PL: "Po półce"
   - afterNavigationBar: false
     $name: Between the address bar and the command bar
+    $name:ru-RU: "Между адресной строкой и панелью команд"
+    $name:fr-FR: "Entre la barre d'adresse et la barre de commandes"
+    $name:es-ES: "Entre la barra de direcciones y la barra de comandos"
+    $name:de-DE: "Zwischen Adressleiste und Befehlsleiste"
+    $name:ro-RO: "Între bara de adrese și bara de comenzi"
+    $name:pt-BR: "Entre a barra de endereços e a barra de comandos"
+    $name:it-IT: "Tra la barra degli indirizzi e la barra dei comandi"
+    $name:pl-PL: "Między paskiem adresu a paskiem poleceń"
   - afterCommandBar: true
     $name: Below the command bar
+    $name:ru-RU: "Под панелью команд"
+    $name:fr-FR: "Sous la barre de commandes"
+    $name:es-ES: "Debajo de la barra de comandos"
+    $name:de-DE: "Unter der Befehlsleiste"
+    $name:ro-RO: "Sub bara de comenzi"
+    $name:pt-BR: "Abaixo da barra de comandos"
+    $name:it-IT: "Sotto la barra dei comandi"
+    $name:pl-PL: "Pod paskiem poleceń"
   $name: Separators
+  $name:ru-RU: "Разделители"
+  $name:fr-FR: "Séparateurs"
+  $name:es-ES: "Separadores"
+  $name:de-DE: "Trennlinien"
+  $name:ro-RO: "Separatoare"
+  $name:pt-BR: "Separadores"
+  $name:it-IT: "Separatori"
+  $name:pl-PL: "Separatory"
 - itemFont: ""
   $name: Item font
+  $name:ru-RU: "Шрифт элементов"
+  $name:fr-FR: "Police des éléments"
+  $name:es-ES: "Fuente de los elementos"
+  $name:de-DE: "Schriftart der Elemente"
+  $name:ro-RO: "Fontul elementelor"
+  $name:pt-BR: "Fonte dos itens"
+  $name:it-IT: "Carattere degli elementi"
+  $name:pl-PL: "Czcionka elementów"
   $description: >-
     Font family of the file list (e.g. Segoe UI Variable Text). Leave empty to
     keep File Explorer's font
+  $description:ru-RU: >-
+    Семейство шрифтов списка файлов (например, Segoe UI Variable Text).
+    Оставьте пустым, чтобы сохранить шрифт Проводника
+  $description:fr-FR: >-
+    Famille de polices de la liste des fichiers (par exemple Segoe UI Variable
+    Text). Laissez vide pour conserver la police de l'Explorateur de fichiers
+  $description:es-ES: >-
+    Familia de fuentes de la lista de archivos (p. ej. Segoe UI Variable
+    Text). Déjalo vacío para mantener la fuente del Explorador de archivos
+  $description:de-DE: >-
+    Schriftfamilie der Dateiliste (z. B. Segoe UI Variable Text). Leer lassen,
+    um die Schriftart des Datei-Explorers beizubehalten
+  $description:ro-RO: >-
+    Familia de fonturi a listei de fișiere (de ex. Segoe UI Variable Text).
+    Lăsați gol pentru a păstra fontul Explorerului de fișiere
+  $description:pt-BR: >-
+    Família da fonte da lista de arquivos (por exemplo Segoe UI Variable
+    Text). Deixe vazio para manter a fonte do Explorador de Arquivos
+  $description:it-IT: >-
+    Tipo di carattere dell'elenco dei file (ad es. Segoe UI Variable Text).
+    Lascia vuoto per mantenere il carattere di Esplora file
+  $description:pl-PL: >-
+    Rodzina czcionek listy plików (np. Segoe UI Variable Text). Pozostaw
+    puste, aby zachować czcionkę Eksploratora plików
 - itemFontSize: 0
   $name: Item font size
+  $name:ru-RU: "Размер шрифта элементов"
+  $name:fr-FR: "Taille de police des éléments"
+  $name:es-ES: "Tamaño de fuente de los elementos"
+  $name:de-DE: "Schriftgrad der Elemente"
+  $name:ro-RO: "Dimensiunea fontului elementelor"
+  $name:pt-BR: "Tamanho da fonte dos itens"
+  $name:it-IT: "Dimensione del carattere degli elementi"
+  $name:pl-PL: "Rozmiar czcionki elementów"
   $description: In points. 0 keeps File Explorer's size
+  $description:ru-RU: "В пунктах. 0 — размер Проводника"
+  $description:fr-FR: >-
+    En points. 0 conserve la taille de l'Explorateur de fichiers
+  $description:es-ES: "En puntos. 0 mantiene el tamaño del Explorador de archivos"
+  $description:de-DE: "In Punkt. 0 behält die Größe des Datei-Explorers bei"
+  $description:ro-RO: >-
+    În puncte. 0 păstrează dimensiunea din Explorerul de fișiere
+  $description:pt-BR: "Em pontos. 0 mantém o tamanho do Explorador de Arquivos"
+  $description:it-IT: "In punti. 0 mantiene la dimensione di Esplora file"
+  $description:pl-PL: "W punktach. 0 zachowuje rozmiar Eksploratora plików"
 - itemPadding:
   - left: 2
     $name: Left
+    $name:ru-RU: "Слева"
+    $name:fr-FR: "Gauche"
+    $name:es-ES: "Izquierda"
+    $name:de-DE: "Links"
+    $name:ro-RO: "Stânga"
+    $name:pt-BR: "Esquerda"
+    $name:it-IT: "Sinistra"
+    $name:pl-PL: "Z lewej"
   - right: 2
     $name: Right
+    $name:ru-RU: "Справа"
+    $name:fr-FR: "Droite"
+    $name:es-ES: "Derecha"
+    $name:de-DE: "Rechts"
+    $name:ro-RO: "Dreapta"
+    $name:pt-BR: "Direita"
+    $name:it-IT: "Destra"
+    $name:pl-PL: "Z prawej"
   - top: 4
     $name: Top
+    $name:ru-RU: "Сверху"
+    $name:fr-FR: "Haut"
+    $name:es-ES: "Arriba"
+    $name:de-DE: "Oben"
+    $name:ro-RO: "Sus"
+    $name:pt-BR: "Superior"
+    $name:it-IT: "Sopra"
+    $name:pl-PL: "U góry"
   - bottom: 4
     $name: Bottom
+    $name:ru-RU: "Снизу"
+    $name:fr-FR: "Bas"
+    $name:es-ES: "Abajo"
+    $name:de-DE: "Unten"
+    $name:ro-RO: "Jos"
+    $name:pt-BR: "Inferior"
+    $name:it-IT: "Sotto"
+    $name:pl-PL: "U dołu"
   $name: Item padding
+  $name:ru-RU: "Отступы элементов"
+  $name:fr-FR: "Marge des éléments"
+  $name:es-ES: "Relleno de los elementos"
+  $name:de-DE: "Innenabstand der Elemente"
+  $name:ro-RO: "Spațierea elementelor"
+  $name:pt-BR: "Espaçamento dos itens"
+  $name:it-IT: "Spaziatura degli elementi"
+  $name:pl-PL: "Odstępy elementów"
   $description: >-
     Added inside each row of the Details and List views, in pixels at 100%
     scaling. 0 keeps File Explorer's spacing.
+  $description:ru-RU: >-
+    Добавляются внутри каждой строки в представлениях "Таблица" и "Список", в
+    пикселях при масштабе 100%. 0 — отступы Проводника.
+  $description:fr-FR: >-
+    Ajoutée à l'intérieur de chaque ligne des vues Détails et Liste, en pixels
+    à une mise à l'échelle de 100 %. 0 conserve l'espacement de l'Explorateur
+    de fichiers.
+  $description:es-ES: >-
+    Se añade dentro de cada fila de las vistas Detalles y Lista, en píxeles
+    con escala al 100 %. 0 mantiene el espaciado del Explorador de archivos.
+  $description:de-DE: >-
+    Wird in jeder Zeile der Ansichten „Details“ und „Liste“ hinzugefügt, in
+    Pixel bei 100 % Skalierung. 0 behält den Abstand des Datei-Explorers bei.
+  $description:ro-RO: >-
+    Adăugată în interiorul fiecărui rând din vizualizările Detalii și Listă,
+    în pixeli, la scalare 100%. 0 păstrează spațierea din Explorerul de
+    fișiere.
+  $description:pt-BR: >-
+    Adicionado dentro de cada linha dos modos Detalhes e Lista, em pixels com
+    dimensionamento de 100%. 0 mantém o espaçamento do Explorador de Arquivos.
+  $description:it-IT: >-
+    Aggiunta all'interno di ogni riga delle visualizzazioni Dettagli ed
+    Elenco, in pixel con ridimensionamento al 100%. 0 mantiene la spaziatura
+    di Esplora file.
+  $description:pl-PL: >-
+    Dodawane wewnątrz każdego wiersza w widokach Szczegóły i Lista, w
+    pikselach przy skalowaniu 100%. 0 zachowuje odstępy Eksploratora plików.
 - selection:
   - rounded: true
     $name: Rounded selection
+    $name:ru-RU: "Скругленное выделение"
+    $name:fr-FR: "Sélection arrondie"
+    $name:es-ES: "Selección redondeada"
+    $name:de-DE: "Abgerundete Auswahl"
+    $name:ro-RO: "Selecție rotunjită"
+    $name:pt-BR: "Seleção arredondada"
+    $name:it-IT: "Selezione arrotondata"
+    $name:pl-PL: "Zaokrąglone zaznaczenie"
   - radius: 6
     $name: Selection corner radius
+    $name:ru-RU: "Радиус скругления выделения"
+    $name:fr-FR: "Rayon des coins de la sélection"
+    $name:es-ES: "Radio de las esquinas de la selección"
+    $name:de-DE: "Eckenradius der Auswahl"
+    $name:ro-RO: "Raza colțurilor selecției"
+    $name:pt-BR: "Raio dos cantos da seleção"
+    $name:it-IT: "Raggio degli angoli della selezione"
+    $name:pl-PL: "Promień narożników zaznaczenia"
   - color: ""
     $name: Selection color
+    $name:ru-RU: "Цвет выделения"
+    $name:fr-FR: "Couleur de la sélection"
+    $name:es-ES: "Color de la selección"
+    $name:de-DE: "Auswahlfarbe"
+    $name:ro-RO: "Culoarea selecției"
+    $name:pt-BR: "Cor da seleção"
+    $name:it-IT: "Colore della selezione"
+    $name:pl-PL: "Kolor zaznaczenia"
     $description: RRGGBB. Leave empty to use the Windows accent color.
+    $description:ru-RU: >-
+      RRGGBB. Оставьте пустым, чтобы использовать цвет акцента Windows.
+    $description:fr-FR: >-
+      RRGGBB. Laissez vide pour utiliser la couleur d'accentuation de Windows.
+    $description:es-ES: >-
+      RRGGBB. Déjalo vacío para usar el color de énfasis de Windows.
+    $description:de-DE: >-
+      RRGGBB. Leer lassen, um die Windows-Akzentfarbe zu verwenden.
+    $description:ro-RO: >-
+      RRGGBB. Lăsați gol pentru a folosi culoarea de accent Windows.
+    $description:pt-BR: "RRGGBB. Deixe vazio para usar a cor de destaque do Windows."
+    $description:it-IT: >-
+      RRGGBB. Lascia vuoto per usare il colore principale di Windows.
+    $description:pl-PL: >-
+      RRGGBB. Pozostaw puste, aby użyć koloru akcentu systemu Windows.
   - roundedMarquee: true
     $name: Rounded drag-selection rectangle
+    $name:ru-RU: "Скругленная рамка выделения мышью"
+    $name:fr-FR: "Rectangle de sélection arrondi"
+    $name:es-ES: "Rectángulo de selección por arrastre redondeado"
+    $name:de-DE: "Abgerundetes Auswahlrechteck beim Ziehen"
+    $name:ro-RO: "Dreptunghi rotunjit de selecție prin glisare"
+    $name:pt-BR: "Retângulo de seleção arredondado ao arrastar"
+    $name:it-IT: "Rettangolo di selezione arrotondato"
+    $name:pl-PL: "Zaokrąglony prostokąt zaznaczania przeciąganiem"
   $name: Selection
+  $name:ru-RU: "Выделение"
+  $name:fr-FR: "Sélection"
+  $name:es-ES: "Selección"
+  $name:de-DE: "Auswahl"
+  $name:ro-RO: "Selecție"
+  $name:pt-BR: "Seleção"
+  $name:it-IT: "Selezione"
+  $name:pl-PL: "Zaznaczenie"
 - homeStyleDragImage: true
   $name: Home-style drag image
+  $name:ru-RU: "Изображение перетаскивания в стиле Главной"
+  $name:fr-FR: "Image de glissement style Accueil"
+  $name:es-ES: "Imagen de arrastre estilo Inicio"
+  $name:de-DE: "Ziehbild wie auf der Startseite"
+  $name:ro-RO: "Imagine de glisare ca în Acasă"
+  $name:pt-BR: "Imagem de arrastar no estilo do Início"
+  $name:it-IT: "Immagine di trascinamento in stile Home"
+  $name:pl-PL: "Obraz przeciągania w stylu strony głównej"
   $description: >-
     Files and folders dragged from the file list follow the pointer as a
     rounded tile with their icon and name, like on the Home page, instead of
     File Explorer's white box
+  $description:ru-RU: >-
+    Файлы и папки, перетаскиваемые из списка файлов, следуют за указателем в
+    виде скругленной плитки со значком и именем, как на Главной, а не белого
+    прямоугольника Проводника
+  $description:fr-FR: >-
+    Les fichiers et dossiers glissés depuis la liste des fichiers suivent le
+    pointeur sous forme de vignette arrondie avec leur icône et leur nom,
+    comme sur la page Accueil, au lieu du cadre blanc de l'Explorateur de
+    fichiers
+  $description:es-ES: >-
+    Los archivos y carpetas arrastrados desde la lista de archivos siguen al
+    puntero como un mosaico redondeado con su icono y nombre, como en la
+    página Inicio, en lugar del cuadro blanco del Explorador de archivos
+  $description:de-DE: >-
+    Aus der Dateiliste gezogene Dateien und Ordner folgen dem Zeiger als
+    abgerundete Kachel mit Symbol und Name, wie auf der Startseite, statt als
+    weißes Feld des Datei-Explorers
+  $description:ro-RO: >-
+    Fișierele și folderele glisate din lista de fișiere urmează cursorul ca o
+    dală rotunjită cu pictograma și numele lor, ca pe pagina Acasă, în locul
+    casetei albe a Explorerului de fișiere
+  $description:pt-BR: >-
+    Arquivos e pastas arrastados da lista de arquivos seguem o ponteiro como
+    um bloco arredondado com ícone e nome, como na página Início, em vez da
+    caixa branca do Explorador de Arquivos
+  $description:it-IT: >-
+    File e cartelle trascinati dall'elenco dei file seguono il puntatore come
+    un riquadro arrotondato con icona e nome, come nella pagina Home, invece
+    del riquadro bianco di Esplora file
+  $description:pl-PL: >-
+    Pliki i foldery przeciągane z listy plików podążają za wskaźnikiem jako
+    zaokrąglony kafelek z ikoną i nazwą, jak na stronie głównej, zamiast
+    białego prostokąta Eksploratora plików
 - modernDriveBars: true
   $name: Modern drive usage bars
+  $name:ru-RU: "Современные полосы заполнения дисков"
+  $name:fr-FR: "Barres d'utilisation des lecteurs modernes"
+  $name:es-ES: "Barras de uso de unidades modernas"
+  $name:de-DE: "Moderne Laufwerksbalken"
+  $name:ro-RO: "Bare moderne de utilizare a unităților"
+  $name:pt-BR: "Barras de uso de unidade modernas"
+  $name:it-IT: "Barre di utilizzo delle unità moderne"
+  $name:pl-PL: "Nowoczesne paski użycia dysków"
   $description: >-
     Draws the drive usage bars in This PC as thin rounded bars in the accent
     color
+  $description:ru-RU: >-
+    Рисует полосы заполнения дисков в Этом компьютере тонкими скругленными
+    полосами цвета акцента
+  $description:fr-FR: >-
+    Dessine les barres d'utilisation des lecteurs de Ce PC sous forme de fines
+    barres arrondies dans la couleur d'accentuation
+  $description:es-ES: >-
+    Dibuja las barras de uso de las unidades en Este equipo como barras finas
+    y redondeadas en el color de énfasis
+  $description:de-DE: >-
+    Zeichnet die Speicherbelegungsbalken in „Dieser PC“ als schmale,
+    abgerundete Balken in der Akzentfarbe
+  $description:ro-RO: >-
+    Desenează barele de utilizare a unităților din Acest PC ca bare subțiri,
+    rotunjite, în culoarea de accent
+  $description:pt-BR: >-
+    Desenha as barras de uso das unidades em Este Computador como barras finas
+    e arredondadas na cor de destaque
+  $description:it-IT: >-
+    Disegna le barre di utilizzo delle unità in Questo PC come barre sottili e
+    arrotondate nel colore principale
+  $description:pl-PL: >-
+    Rysuje paski użycia dysków w Ten komputer jako cienkie zaokrąglone paski w
+    kolorze akcentu
+- modernDriveBarsColor: ""
+  $name: Modern drive usage bars color
+  $name:ru-RU: "Цвет современных полос заполнения дисков"
+  $name:fr-FR: "Couleur des barres d'utilisation des lecteurs modernes"
+  $name:es-ES: "Color de las barras de uso de unidades modernas"
+  $name:de-DE: "Farbe der modernen Laufwerksbalken"
+  $name:ro-RO: "Culoarea barelor moderne de utilizare a unităților"
+  $name:pt-BR: "Cor das barras de uso de unidade modernas"
+  $name:it-IT: "Colore delle barre di utilizzo delle unità moderne"
+  $name:pl-PL: "Kolor nowoczesnych pasków użycia dysków"
+  $description: >-
+    The color of the used part of the bars as RRGGBB. Leave empty to follow
+    the Windows accent color (or the theme's).
+  $description:ru-RU: >-
+    Цвет занятой части полос в формате RRGGBB. Оставьте пустым, чтобы
+    использовать цвет акцента Windows (или темы).
+  $description:fr-FR: >-
+    La couleur de la partie utilisée des barres au format RRGGBB. Laissez vide
+    pour suivre la couleur d'accentuation de Windows (ou celle du thème).
+  $description:es-ES: >-
+    El color de la parte usada de las barras como RRGGBB. Déjalo vacío para
+    seguir el color de énfasis de Windows (o el del tema).
+  $description:de-DE: >-
+    Die Farbe des belegten Teils der Balken als RRGGBB. Leer lassen, um der
+    Windows-Akzentfarbe (oder der des Designs) zu folgen.
+  $description:ro-RO: >-
+    Culoarea părții utilizate a barelor, ca RRGGBB. Lăsați gol pentru a urma
+    culoarea de accent Windows (sau pe cea a temei).
+  $description:pt-BR: >-
+    A cor da parte usada das barras como RRGGBB. Deixe vazio para seguir a cor
+    de destaque do Windows (ou a do tema).
+  $description:it-IT: >-
+    Il colore della parte usata delle barre come RRGGBB. Lascia vuoto per
+    seguire il colore principale di Windows (o quello del tema).
+  $description:pl-PL: >-
+    Kolor zajętej części pasków jako RRGGBB. Pozostaw puste, aby używać koloru
+    akcentu systemu Windows (lub motywu).
 - doubleClickUp: true
   $name: Double-click empty space to go up
+  $name:ru-RU: "Двойной щелчок по пустому месту — вверх"
+  $name:fr-FR: "Double-cliquer dans un espace vide pour monter"
+  $name:es-ES: "Doble clic en un espacio vacío para subir"
+  $name:de-DE: "Doppelklick auf leere Fläche für „Nach oben“"
+  $name:ro-RO: "Dublu clic pe spațiu gol pentru a urca un nivel"
+  $name:pt-BR: "Clique duplo em espaço vazio para subir"
+  $name:it-IT: "Doppio clic su uno spazio vuoto per salire"
+  $name:pl-PL: "Kliknij dwukrotnie puste miejsce, aby przejść w górę"
   $description: >-
-    A double-click on an empty part of the file list opens the parent folder
+    A double-click on an empty part of the file list opens the parent folder.
+    On the Home page, it goes back to the folder Home was opened from.
+  $description:ru-RU: >-
+    Двойной щелчок по пустой части списка файлов открывает родительскую папку.
+    На Главной он возвращает в папку, из которой была открыта Главная.
+  $description:fr-FR: >-
+    Un double-clic sur une partie vide de la liste des fichiers ouvre le
+    dossier parent. Sur la page Accueil, il revient au dossier depuis lequel
+    Accueil a été ouvert.
+  $description:es-ES: >-
+    Un doble clic en una parte vacía de la lista de archivos abre la carpeta
+    principal. En la página Inicio, vuelve a la carpeta desde la que se abrió
+    Inicio.
+  $description:de-DE: >-
+    Ein Doppelklick auf eine leere Stelle der Dateiliste öffnet den
+    übergeordneten Ordner. Auf der Startseite geht es zurück zu dem Ordner,
+    aus dem „Start“ geöffnet wurde.
+  $description:ro-RO: >-
+    Un dublu clic pe o zonă goală a listei de fișiere deschide folderul
+    părinte. Pe pagina Acasă, revine la folderul din care a fost deschisă
+    Acasă.
+  $description:pt-BR: >-
+    Um clique duplo em uma parte vazia da lista de arquivos abre a pasta pai.
+    Na página Início, volta para a pasta a partir da qual o Início foi aberto.
+  $description:it-IT: >-
+    Un doppio clic su una parte vuota dell'elenco dei file apre la cartella
+    padre. Nella pagina Home torna alla cartella da cui è stata aperta Home.
+  $description:pl-PL: >-
+    Dwukrotne kliknięcie pustej części listy plików otwiera folder nadrzędny.
+    Na stronie głównej wraca do folderu, z którego ją otwarto.
+- touchpadSwipe: true
+  $name: Touchpad swipe navigation
+  $name:ru-RU: "Навигация жестами сенсорной панели"
+  $name:fr-FR: "Navigation par balayage sur le pavé tactile"
+  $name:es-ES: "Navegación con deslizamiento en el panel táctil"
+  $name:de-DE: "Navigation per Touchpad-Wischen"
+  $name:ro-RO: "Navigare prin glisare pe touchpad"
+  $name:pt-BR: "Navegação por deslize no touchpad"
+  $name:it-IT: "Navigazione con scorrimento sul touchpad"
+  $name:pl-PL: "Nawigacja gestami na touchpadzie"
+  $description: >-
+    Swipe sideways with two fingers on a precision touchpad over a File
+    Explorer window: fingers moving right go back, moving left go forward
+  $description:ru-RU: >-
+    Проведите двумя пальцами в сторону по высокоточной сенсорной панели над
+    окном Проводника: вправо — назад, влево — вперед
+  $description:fr-FR: >-
+    Balayez latéralement avec deux doigts sur un pavé tactile de précision au-
+    dessus d'une fenêtre de l'Explorateur de fichiers : doigts vers la droite
+    pour revenir en arrière, vers la gauche pour avancer
+  $description:es-ES: >-
+    Desliza lateralmente con dos dedos en un panel táctil de precisión sobre
+    una ventana del Explorador de archivos: los dedos hacia la derecha van
+    atrás y hacia la izquierda van adelante
+  $description:de-DE: >-
+    Mit zwei Fingern auf einem Präzisionstouchpad über einem Datei-Explorer-
+    Fenster seitlich wischen: Finger nach rechts geht zurück, nach links
+    vorwärts
+  $description:ro-RO: >-
+    Glisați lateral cu două degete pe un touchpad de precizie, peste o
+    fereastră Explorer de fișiere: degetele spre dreapta merg înapoi, spre
+    stânga merg înainte
+  $description:pt-BR: >-
+    Deslize para os lados com dois dedos em um touchpad de precisão sobre uma
+    janela do Explorador de Arquivos: dedos indo para a direita voltam, indo
+    para a esquerda avançam
+  $description:it-IT: >-
+    Scorri lateralmente con due dita su un touchpad di precisione sopra una
+    finestra di Esplora file: le dita verso destra tornano indietro, verso
+    sinistra vanno avanti
+  $description:pl-PL: >-
+    Przesuń dwoma palcami w bok na precyzyjnym touchpadzie nad oknem
+    Eksploratora plików: ruch palców w prawo cofa, w lewo przechodzi dalej
+- noExtensionWarning: false
+  $name: Turn off the change file extension warning
+  $name:ru-RU: "Отключить предупреждение о смене расширения"
+  $name:fr-FR: "Désactiver l'avertissement de changement d'extension"
+  $name:es-ES: "Desactivar la advertencia al cambiar la extensión"
+  $name:de-DE: "Warnung beim Ändern der Dateierweiterung deaktivieren"
+  $name:ro-RO: "Dezactivare avertisment la schimbarea extensiei"
+  $name:pt-BR: "Desativar o aviso de alteração da extensão de arquivo"
+  $name:it-IT: "Disattiva l'avviso di modifica dell'estensione del file"
+  $name:pl-PL: "Wyłącz ostrzeżenie o zmianie rozszerzenia pliku"
+  $description: >-
+    Renaming a file to another extension doesn't ask "If you change a file
+    name extension, the file might become unusable" first
+  $description:ru-RU: >-
+    При переименовании файла с другим расширением не появляется вопрос
+    «Изменение расширения может сделать файл недоступным»
+  $description:fr-FR: >-
+    Renommer un fichier avec une autre extension ne demande plus d'abord « Si
+    vous modifiez l'extension du fichier, il risque de devenir inutilisable »
+  $description:es-ES: >-
+    Al cambiar la extensión de un archivo ya no se pregunta antes "Si cambias
+    la extensión de un nombre de archivo, puede que el archivo no se pueda
+    usar"
+  $description:de-DE: >-
+    Beim Umbenennen einer Datei in eine andere Erweiterung erscheint nicht
+    mehr zuerst die Frage „Wenn Sie die Dateinamenerweiterung ändern, wird die
+    Datei möglicherweise unbrauchbar“
+  $description:ro-RO: >-
+    La redenumirea unui fișier cu altă extensie nu se mai cere întâi
+    confirmarea „Dacă modificați extensia unui nume de fișier, fișierul poate
+    deveni inutilizabil”
+  $description:pt-BR: >-
+    Renomear um arquivo para outra extensão não pergunta antes "Se você
+    alterar a extensão do nome de um arquivo, ele poderá ficar inutilizável"
+  $description:it-IT: >-
+    Rinominare un file con un'altra estensione non chiede prima "Se si
+    modifica l'estensione di un nome di file, il file potrebbe diventare
+    inutilizzabile"
+  $description:pl-PL: >-
+    Zmiana rozszerzenia pliku przy zmianie nazwy nie wyświetla najpierw
+    pytania „Jeśli zmienisz rozszerzenie nazwy pliku, plik może stać się
+    bezużyteczny”
+- showFileInUse: true
+  $name: Show the program which is using a file or folder
+  $name:ru-RU: "Показывать программу, которая использует файл или папку"
+  $name:fr-FR: "Afficher le programme qui utilise un fichier ou un dossier"
+  $name:es-ES: "Mostrar el programa que usa un archivo o una carpeta"
+  $name:de-DE: "Programm anzeigen, das eine Datei oder einen Ordner verwendet"
+  $name:ro-RO: "Afișare program care folosește un fișier sau folder"
+  $name:pt-BR: "Mostrar o programa que está usando um arquivo ou pasta"
+  $name:it-IT: "Mostra il programma che sta usando un file o una cartella"
+  $name:pl-PL: "Pokazuj program, który używa pliku lub folderu"
+  $description: >-
+    When File Explorer says a file or folder is in use, a second window shows
+    which programs use it, with their paths, and can end them and try again
+  $description:ru-RU: >-
+    Когда Проводник сообщает, что файл или папка используется, второе окно
+    показывает, какие программы их используют, с их путями, и может завершить
+    их и повторить попытку
+  $description:fr-FR: >-
+    Lorsque l'Explorateur de fichiers indique qu'un fichier ou un dossier est
+    en cours d'utilisation, une seconde fenêtre affiche les programmes qui
+    l'utilisent, avec leurs chemins, et peut les arrêter et réessayer
+  $description:es-ES: >-
+    Cuando el Explorador de archivos indica que un archivo o una carpeta está
+    en uso, una segunda ventana muestra qué programas lo usan, con sus rutas,
+    y puede finalizarlos y volver a intentarlo
+  $description:de-DE: >-
+    Wenn der Datei-Explorer meldet, dass eine Datei oder ein Ordner verwendet
+    wird, zeigt ein zweites Fenster die Programme, die sie verwenden, mit
+    ihren Pfaden, und kann sie beenden und es erneut versuchen
+  $description:ro-RO: >-
+    Când Explorer de fișiere spune că un fișier sau folder este în uz, o a
+    doua fereastră arată ce programe îl folosesc, cu căile lor, și le poate
+    închide și reîncerca
+  $description:pt-BR: >-
+    Quando o Explorador de Arquivos diz que um arquivo ou pasta está em uso,
+    uma segunda janela mostra quais programas o usam, com seus caminhos, e
+    pode encerrá-los e tentar novamente
+  $description:it-IT: >-
+    Quando Esplora file indica che un file o una cartella è in uso, una
+    seconda finestra mostra quali programmi lo usano, con i loro percorsi, e
+    può terminarli e riprovare
+  $description:pl-PL: >-
+    Gdy Eksplorator plików zgłasza, że plik lub folder jest w użyciu, drugie
+    okno pokazuje, które programy go używają, wraz z ich ścieżkami, i może je
+    zakończyć oraz ponowić próbę
+- showFolderSizeColumn: false
+  $name: Show folder sizes in the file list
+  $name:ru-RU: "Показывать размер папок в списке файлов"
+  $name:fr-FR: "Afficher la taille des dossiers dans la liste des fichiers"
+  $name:es-ES: "Mostrar el tamaño de las carpetas en la lista de archivos"
+  $name:de-DE: "Ordnergrößen in der Dateiliste anzeigen"
+  $name:ro-RO: "Afișare dimensiune foldere în lista de fișiere"
+  $name:pt-BR: "Mostrar o tamanho das pastas na lista de arquivos"
+  $name:it-IT: "Mostra le dimensioni delle cartelle nell'elenco dei file"
+  $name:pl-PL: "Pokazuj rozmiar folderów na liście plików"
+  $description: >-
+    The Size column of the file list shows the size of folders too, not only
+    the bottom of the panel. Folders on local drives are counted in the
+    background, so large ones take a moment to show
+  $description:ru-RU: >-
+    Столбец «Размер» в списке файлов показывает и размер папок, а не только
+    нижняя часть панели. Папки на локальных дисках подсчитываются в фоне,
+    поэтому размер больших папок появляется не сразу
+  $description:fr-FR: >-
+    La colonne Taille de la liste des fichiers affiche aussi la taille des
+    dossiers, et plus seulement le bas du panneau. Les dossiers des lecteurs
+    locaux sont comptés en arrière-plan ; les plus gros mettent donc un moment
+    à s'afficher
+  $description:es-ES: >-
+    La columna Tamaño de la lista de archivos muestra también el tamaño de las
+    carpetas, no solo la parte inferior del panel. Las carpetas de las
+    unidades locales se calculan en segundo plano, así que las grandes tardan
+    un momento en mostrarse
+  $description:de-DE: >-
+    Die Spalte „Größe“ der Dateiliste zeigt auch die Größe von Ordnern, nicht
+    nur der untere Rand des Bereichs. Ordner auf lokalen Laufwerken werden im
+    Hintergrund gezählt; bei großen dauert es daher einen Moment
+  $description:ro-RO: >-
+    Coloana Dimensiune din lista de fișiere arată și dimensiunea folderelor,
+    nu doar partea de jos a panoului. Folderele de pe unitățile locale sunt
+    calculate în fundal, așa că cele mari apar după câteva momente
+  $description:pt-BR: >-
+    A coluna Tamanho da lista de arquivos também mostra o tamanho das pastas,
+    não só a parte inferior do painel. As pastas em unidades locais são
+    calculadas em segundo plano, então as grandes demoram um pouco para
+    aparecer
+  $description:it-IT: >-
+    La colonna Dimensione dell'elenco dei file mostra anche le dimensioni
+    delle cartelle, non solo la parte inferiore del pannello. Le cartelle
+    sulle unità locali vengono calcolate in background, quindi quelle grandi
+    richiedono qualche istante
+  $description:pl-PL: >-
+    Kolumna Rozmiar na liście plików pokazuje także rozmiar folderów, a nie
+    tylko dół panelu. Foldery na dyskach lokalnych są zliczane w tle, więc
+    rozmiar dużych pojawia się po chwili
 - defaultFolder: explorer
   $name: Default folder
+  $name:ru-RU: "Папка по умолчанию"
+  $name:fr-FR: "Dossier par défaut"
+  $name:es-ES: "Carpeta predeterminada"
+  $name:de-DE: "Standardordner"
+  $name:ro-RO: "Folder implicit"
+  $name:pt-BR: "Pasta padrão"
+  $name:it-IT: "Cartella predefinita"
+  $name:pl-PL: "Folder domyślny"
   $description: >-
     What new File Explorer windows and tabs open to, instead of the folder set
     in File Explorer's "Open File Explorer to" option
+  $description:ru-RU: >-
+    Что открывается в новых окнах и вкладках Проводника вместо папки, заданной
+    в параметре Проводника "Открыть проводник для"
+  $description:fr-FR: >-
+    Ce qu'ouvrent les nouvelles fenêtres et les nouveaux onglets de
+    l'Explorateur de fichiers, à la place du dossier défini dans l'option
+    "Ouvrir l'Explorateur de fichiers dans" de l'Explorateur de fichiers
+  $description:es-ES: >-
+    Lo que abren las ventanas y pestañas nuevas del Explorador de archivos, en
+    lugar de la carpeta definida en la opción "Abrir el Explorador de archivos
+    en" del Explorador de archivos
+  $description:de-DE: >-
+    Was neue Datei-Explorer-Fenster und -Registerkarten öffnen, anstelle des
+    Ordners aus der Datei-Explorer-Option „Datei-Explorer öffnen für“
+  $description:ro-RO: >-
+    Unde se deschid ferestrele și filele noi ale Explorerului de fișiere, în
+    locul folderului setat în opțiunea "Deschidere Explorer de fișiere la"
+  $description:pt-BR: >-
+    Onde novas janelas e guias do Explorador de Arquivos são abertas, em vez
+    da pasta definida na opção "Abrir Explorador de Arquivos em" do Explorador
+    de Arquivos
+  $description:it-IT: >-
+    Dove si aprono le nuove finestre e schede di Esplora file, al posto della
+    cartella impostata nell'opzione "Apri Esplora file in" di Esplora file
+  $description:pl-PL: >-
+    Folder, w którym otwierają się nowe okna i karty Eksploratora plików,
+    zamiast folderu ustawionego w opcji „Otwórz Eksplorator plików w”
+    Eksploratora plików
   $options:
   - explorer: File Explorer's setting
   - home: Home (the mod's Home page)
   - thisPC: This PC
   - custom: A specific folder
+  $options:ru-RU:
+  - explorer: "Параметр Проводника"
+  - home: "Главная (Главная страница мода)"
+  - thisPC: "Этот компьютер"
+  - custom: "Определенная папка"
+  $options:fr-FR:
+  - explorer: "Paramètre de l'Explorateur de fichiers"
+  - home: "Accueil (la page Accueil du mod)"
+  - thisPC: "Ce PC"
+  - custom: "Un dossier spécifique"
+  $options:es-ES:
+  - explorer: "Configuración del Explorador de archivos"
+  - home: "Inicio (la página Inicio del mod)"
+  - thisPC: "Este equipo"
+  - custom: "Una carpeta específica"
+  $options:de-DE:
+  - explorer: "Einstellung des Datei-Explorers"
+  - home: "Start (die Startseite der Mod)"
+  - thisPC: "Dieser PC"
+  - custom: "Ein bestimmter Ordner"
+  $options:ro-RO:
+  - explorer: "Setarea Explorerului de fișiere"
+  - home: "Acasă (pagina Acasă a modului)"
+  - thisPC: "Acest PC"
+  - custom: "Un folder anume"
+  $options:pt-BR:
+  - explorer: "Configuração do Explorador de Arquivos"
+  - home: "Início (a página Início do mod)"
+  - thisPC: "Este Computador"
+  - custom: "Uma pasta específica"
+  $options:it-IT:
+  - explorer: "Impostazione di Esplora file"
+  - home: "Home (la pagina Home della mod)"
+  - thisPC: "Questo PC"
+  - custom: "Una cartella specifica"
+  $options:pl-PL:
+  - explorer: "Ustawienie Eksploratora plików"
+  - home: "Strona główna (strona główna moda)"
+  - thisPC: "Ten komputer"
+  - custom: "Określony folder"
 - defaultFolderPath: ""
   $name: Specific folder
+  $name:ru-RU: "Определенная папка"
+  $name:fr-FR: "Dossier spécifique"
+  $name:es-ES: "Carpeta específica"
+  $name:de-DE: "Bestimmter Ordner"
+  $name:ro-RO: "Folder anume"
+  $name:pt-BR: "Pasta específica"
+  $name:it-IT: "Cartella specifica"
+  $name:pl-PL: "Określony folder"
   $description: >-
     For "A specific folder". A path or a shell: location; environment
     variables such as %USERPROFILE% can be used.
+  $description:ru-RU: >-
+    Для варианта "Определенная папка". Путь или расположение shell:; можно
+    использовать переменные среды, например %USERPROFILE%.
+  $description:fr-FR: >-
+    Pour "Un dossier spécifique". Un chemin ou un emplacement shell: ; les
+    variables d'environnement comme %USERPROFILE% sont acceptées.
+  $description:es-ES: >-
+    Para "Una carpeta específica". Una ruta o una ubicación shell:; se pueden
+    usar variables de entorno como %USERPROFILE%.
+  $description:de-DE: >-
+    Für „Ein bestimmter Ordner“. Ein Pfad oder ein shell:-Speicherort;
+    Umgebungsvariablen wie %USERPROFILE% können verwendet werden.
+  $description:ro-RO: >-
+    Pentru "Un folder anume". O cale sau o locație shell:; se pot folosi
+    variabile de mediu precum %USERPROFILE%.
+  $description:pt-BR: >-
+    Para "Uma pasta específica". Um caminho ou um local shell:; é possível
+    usar variáveis de ambiente como %USERPROFILE%.
+  $description:it-IT: >-
+    Per "Una cartella specifica". Un percorso o un indirizzo shell:; si
+    possono usare variabili d'ambiente come %USERPROFILE%.
+  $description:pl-PL: >-
+    Dla opcji „Określony folder”. Ścieżka lub lokalizacja shell:; można używać
+    zmiennych środowiskowych, takich jak %USERPROFILE%.
 - singleWindow: false
   $name: Use a single File Explorer window
+  $name:ru-RU: "Использовать одно окно Проводника"
+  $name:fr-FR: "Utiliser une seule fenêtre de l'Explorateur de fichiers"
+  $name:es-ES: "Usar una sola ventana del Explorador de archivos"
+  $name:de-DE: "Ein einziges Datei-Explorer-Fenster verwenden"
+  $name:ro-RO: "O singură fereastră Explorer de fișiere"
+  $name:pt-BR: "Usar uma única janela do Explorador de Arquivos"
+  $name:it-IT: "Usa una sola finestra di Esplora file"
+  $name:pl-PL: "Używaj jednego okna Eksploratora plików"
   $description: >-
     Folders opened from outside File Explorer open as tabs of the open window
+  $description:ru-RU: >-
+    Папки, открытые не из Проводника, открываются как вкладки открытого окна
+  $description:fr-FR: >-
+    Les dossiers ouverts depuis l'extérieur de l'Explorateur de fichiers
+    s'ouvrent dans des onglets de la fenêtre ouverte
+  $description:es-ES: >-
+    Las carpetas abiertas desde fuera del Explorador de archivos se abren como
+    pestañas de la ventana abierta
+  $description:de-DE: >-
+    Von außerhalb des Datei-Explorers geöffnete Ordner werden als
+    Registerkarten des geöffneten Fensters geöffnet
+  $description:ro-RO: >-
+    Folderele deschise din afara Explorerului de fișiere se deschid ca file în
+    fereastra deja deschisă
+  $description:pt-BR: >-
+    Pastas abertas fora do Explorador de Arquivos são abertas como guias da
+    janela aberta
+  $description:it-IT: >-
+    Le cartelle aperte dall'esterno di Esplora file si aprono come schede
+    della finestra aperta
+  $description:pl-PL: >-
+    Foldery otwierane spoza Eksploratora plików otwierają się jako karty
+    otwartego okna
 - customMenu: true
   $name: Custom context menu (Alt+right-click)
+  $name:ru-RU: "Собственное контекстное меню (Alt+щелчок правой кнопкой)"
+  $name:fr-FR: "Menu contextuel personnalisé (Alt+clic droit)"
+  $name:es-ES: "Menú contextual personalizado (Alt+clic derecho)"
+  $name:de-DE: "Benutzerdefiniertes Kontextmenü (Alt+Rechtsklick)"
+  $name:ro-RO: "Meniu contextual personalizat (Alt+clic dreapta)"
+  $name:pt-BR: "Menu de contexto personalizado (Alt+clique com o botão direito)"
+  $name:it-IT: "Menu di scelta rapida personalizzato (Alt+clic destro)"
+  $name:pl-PL: "Niestandardowe menu kontekstowe (Alt+kliknięcie prawym przyciskiem)"
   $description: >-
     Hold Alt and right-click in the file list to show your own menu instead of
     File Explorer's. Its items are set below.
+  $description:ru-RU: >-
+    Удерживайте Alt и щелкните правой кнопкой в списке файлов, чтобы показать
+    свое меню вместо меню Проводника. Его элементы задаются ниже.
+  $description:fr-FR: >-
+    Maintenez Alt et cliquez avec le bouton droit dans la liste des fichiers
+    pour afficher votre propre menu au lieu de celui de l'Explorateur de
+    fichiers. Ses éléments sont définis ci-dessous.
+  $description:es-ES: >-
+    Mantén presionada Alt y haz clic con el botón derecho en la lista de
+    archivos para mostrar tu propio menú en lugar del del Explorador de
+    archivos. Sus elementos se definen abajo.
+  $description:de-DE: >-
+    Halten Sie Alt gedrückt, und klicken Sie mit der rechten Maustaste in die
+    Dateiliste, um Ihr eigenes Menü statt des Menüs des Datei-Explorers
+    anzuzeigen. Die Elemente werden unten festgelegt.
+  $description:ro-RO: >-
+    Țineți apăsat Alt și faceți clic dreapta în lista de fișiere pentru a
+    afișa propriul meniu în locul celui al Explorerului de fișiere. Elementele
+    sale se setează mai jos.
+  $description:pt-BR: >-
+    Mantenha Alt pressionado e clique com o botão direito na lista de arquivos
+    para mostrar seu próprio menu em vez do menu do Explorador de Arquivos. Os
+    itens dele são definidos abaixo.
+  $description:it-IT: >-
+    Tieni premuto Alt e fai clic destro nell'elenco dei file per mostrare il
+    tuo menu invece di quello di Esplora file. I suoi elementi si impostano
+    qui sotto.
+  $description:pl-PL: >-
+    Przytrzymaj Alt i kliknij prawym przyciskiem na liście plików, aby
+    wyświetlić własne menu zamiast menu Eksploratora plików. Jego elementy
+    ustawia się poniżej.
 - customMenuMiddleClick: false
   $name: Open the custom context menu with a middle-click
+  $name:ru-RU: "Открывать собственное контекстное меню щелчком средней кнопки"
+  $name:fr-FR: "Ouvrir le menu contextuel personnalisé avec un clic du milieu"
+  $name:es-ES: "Abrir el menú contextual personalizado con un clic central"
+  $name:de-DE: "Benutzerdefiniertes Kontextmenü mit mittlerer Maustaste öffnen"
+  $name:ro-RO: "Deschidere meniu contextual personalizat cu clic de mijloc"
+  $name:pt-BR: "Abrir o menu de contexto personalizado com o clique do meio"
+  $name:it-IT: "Apri il menu di scelta rapida personalizzato con un clic centrale"
+  $name:pl-PL: "Otwieraj niestandardowe menu kontekstowe kliknięciem środkowym przyciskiem"
   $description: >-
     Shows the custom context menu without holding Alt, replacing File
     Explorer's middle-click (open in a new tab).
+  $description:ru-RU: >-
+    Показывает собственное контекстное меню без удержания Alt, заменяя
+    действие средней кнопки в Проводнике (открытие в новой вкладке).
+  $description:fr-FR: >-
+    Affiche le menu contextuel personnalisé sans maintenir Alt, à la place du
+    clic du milieu de l'Explorateur de fichiers (ouvrir dans un nouvel
+    onglet).
+  $description:es-ES: >-
+    Muestra el menú contextual personalizado sin mantener presionada Alt,
+    reemplazando el clic central del Explorador de archivos (abrir en una
+    pestaña nueva).
+  $description:de-DE: >-
+    Zeigt das benutzerdefinierte Kontextmenü an, ohne Alt gedrückt zu halten,
+    und ersetzt den Mittelklick des Datei-Explorers (in neuer Registerkarte
+    öffnen).
+  $description:ro-RO: >-
+    Afișează meniul contextual personalizat fără a ține apăsat Alt, înlocuind
+    clicul de mijloc al Explorerului de fișiere (deschidere în filă nouă).
+  $description:pt-BR: >-
+    Mostra o menu de contexto personalizado sem segurar Alt, substituindo o
+    clique do meio do Explorador de Arquivos (abrir em nova guia).
+  $description:it-IT: >-
+    Mostra il menu di scelta rapida personalizzato senza tenere premuto Alt,
+    sostituendo il clic centrale di Esplora file (apri in una nuova scheda).
+  $description:pl-PL: >-
+    Pokazuje niestandardowe menu kontekstowe bez przytrzymywania Alt,
+    zastępując działanie środkowego przycisku w Eksploratorze plików (otwarcie
+    w nowej karcie).
 - customMenuItems:
   - - name: Open in Terminal
       $name: Name
+      $name:ru-RU: "Имя"
+      $name:fr-FR: "Nom"
+      $name:es-ES: "Nombre"
+      $name:ro-RO: "Nume"
+      $name:pt-BR: "Nome"
+      $name:it-IT: "Nome"
+      $name:pl-PL: "Nazwa"
       $description: >-
         Text of the item. An & before a letter makes it the access key.
+      $description:ru-RU: >-
+        Текст элемента. Символ & перед буквой делает ее клавишей доступа.
+      $description:fr-FR: >-
+        Texte de l'élément. Un & devant une lettre en fait la touche d'accès
+        rapide.
+      $description:es-ES: >-
+        Texto del elemento. Un & delante de una letra la convierte en la tecla
+        de acceso.
+      $description:de-DE: >-
+        Text des Elements. Ein & vor einem Buchstaben macht ihn zur
+        Zugriffstaste.
+      $description:ro-RO: >-
+        Textul elementului. Un & înaintea unei litere o face tastă de acces.
+      $description:pt-BR: >-
+        Texto do item. Um & antes de uma letra a torna a tecla de acesso.
+      $description:it-IT: >-
+        Testo dell'elemento. Una & prima di una lettera la rende il tasto di
+        scelta.
+      $description:pl-PL: >-
+        Tekst elementu. Znak & przed literą ustawia ją jako klawisz dostępu.
     - action: run
       $name: Action
+      $name:ru-RU: "Действие"
+      $name:es-ES: "Acción"
+      $name:de-DE: "Aktion"
+      $name:ro-RO: "Acțiune"
+      $name:pt-BR: "Ação"
+      $name:it-IT: "Azione"
+      $name:pl-PL: "Akcja"
       $options:
       - run: Run a program
       - open: Open a folder, file or URL
@@ -415,33 +3094,312 @@ The window edits the same settings as Windhawk, so both always show the same con
       - refresh: Refresh
       - properties: Properties
       - separator: Separator
+      $options:ru-RU:
+      - run: "Запустить программу"
+      - open: "Открыть папку, файл или URL-адрес"
+      - copyPath: "Копировать путь"
+      - copyName: "Копировать имя"
+      - newFolder: "Новая папка"
+      - newTextFile: "Новый текстовый документ"
+      - toggleHidden: "Показывать скрытые элементы (вкл./выкл.)"
+      - toggleExtensions: "Показывать расширения имен файлов (вкл./выкл.)"
+      - refresh: "Обновить"
+      - properties: "Свойства"
+      - separator: "Разделитель"
+      $options:fr-FR:
+      - run: "Exécuter un programme"
+      - open: "Ouvrir un dossier, un fichier ou une URL"
+      - copyPath: "Copier le chemin d'accès"
+      - copyName: "Copier le nom"
+      - newFolder: "Nouveau dossier"
+      - newTextFile: "Nouveau document texte"
+      - toggleHidden: "Afficher les éléments masqués (oui/non)"
+      - toggleExtensions: "Afficher les extensions de noms de fichiers (oui/non)"
+      - refresh: "Actualiser"
+      - properties: "Propriétés"
+      - separator: "Séparateur"
+      $options:es-ES:
+      - run: "Ejecutar un programa"
+      - open: "Abrir una carpeta, un archivo o una URL"
+      - copyPath: "Copiar ruta de acceso"
+      - copyName: "Copiar nombre"
+      - newFolder: "Nueva carpeta"
+      - newTextFile: "Nuevo documento de texto"
+      - toggleHidden: "Mostrar elementos ocultos (sí/no)"
+      - toggleExtensions: "Mostrar extensiones de nombre de archivo (sí/no)"
+      - refresh: "Actualizar"
+      - properties: "Propiedades"
+      - separator: "Separador"
+      $options:de-DE:
+      - run: "Programm ausführen"
+      - open: "Ordner, Datei oder URL öffnen"
+      - copyPath: "Pfad kopieren"
+      - copyName: "Namen kopieren"
+      - newFolder: "Neuer Ordner"
+      - newTextFile: "Neues Textdokument"
+      - toggleHidden: "Ausgeblendete Elemente anzeigen (ein/aus)"
+      - toggleExtensions: "Dateinamenerweiterungen anzeigen (ein/aus)"
+      - refresh: "Aktualisieren"
+      - properties: "Eigenschaften"
+      - separator: "Trennlinie"
+      $options:ro-RO:
+      - run: "Executare program"
+      - open: "Deschidere folder, fișier sau URL"
+      - copyPath: "Copiere cale"
+      - copyName: "Copiere nume"
+      - newFolder: "Folder nou"
+      - newTextFile: "Document text nou"
+      - toggleHidden: "Afișare elemente ascunse (activat/dezactivat)"
+      - toggleExtensions: "Afișare extensii nume fișiere (activat/dezactivat)"
+      - refresh: "Reîmprospătare"
+      - properties: "Proprietăți"
+      - separator: "Separator"
+      $options:pt-BR:
+      - run: "Executar um programa"
+      - open: "Abrir uma pasta, arquivo ou URL"
+      - copyPath: "Copiar caminho"
+      - copyName: "Copiar nome"
+      - newFolder: "Nova pasta"
+      - newTextFile: "Novo documento de texto"
+      - toggleHidden: "Mostrar itens ocultos (ativar/desativar)"
+      - toggleExtensions: "Mostrar extensões de nomes de arquivos (ativar/desativar)"
+      - refresh: "Atualizar"
+      - properties: "Propriedades"
+      - separator: "Separador"
+      $options:it-IT:
+      - run: "Esegui un programma"
+      - open: "Apri una cartella, un file o un URL"
+      - copyPath: "Copia percorso"
+      - copyName: "Copia nome"
+      - newFolder: "Nuova cartella"
+      - newTextFile: "Nuovo documento di testo"
+      - toggleHidden: "Mostra elementi nascosti (sì/no)"
+      - toggleExtensions: "Mostra estensioni nomi file (sì/no)"
+      - refresh: "Aggiorna"
+      - properties: "Proprietà"
+      - separator: "Separatore"
+      $options:pl-PL:
+      - run: "Uruchom program"
+      - open: "Otwórz folder, plik lub adres URL"
+      - copyPath: "Kopiuj ścieżkę"
+      - copyName: "Kopiuj nazwę"
+      - newFolder: "Nowy folder"
+      - newTextFile: "Nowy dokument tekstowy"
+      - toggleHidden: "Pokaż ukryte elementy (wł./wył.)"
+      - toggleExtensions: "Pokaż rozszerzenia nazw plików (wł./wył.)"
+      - refresh: "Odśwież"
+      - properties: "Właściwości"
+      - separator: "Separator"
     - command: wt.exe
       $name: Program or path
+      $name:ru-RU: "Программа или путь"
+      $name:fr-FR: "Programme ou chemin"
+      $name:es-ES: "Programa o ruta"
+      $name:de-DE: "Programm oder Pfad"
+      $name:ro-RO: "Program sau cale"
+      $name:pt-BR: "Programa ou caminho"
+      $name:it-IT: "Programma o percorso"
+      $name:pl-PL: "Program lub ścieżka"
       $description: >-
         For "Run a program" and "Open". Placeholders and environment variables
         such as %USERPROFILE% can be used.
+      $description:ru-RU: >-
+        Для действий "Запустить программу" и "Открыть". Можно использовать
+        заполнители и переменные среды, например %USERPROFILE%.
+      $description:fr-FR: >-
+        Pour "Exécuter un programme" et "Ouvrir". Les espaces réservés et les
+        variables d'environnement comme %USERPROFILE% sont acceptés.
+      $description:es-ES: >-
+        Para "Ejecutar un programa" y "Abrir". Se pueden usar marcadores de
+        posición y variables de entorno como %USERPROFILE%.
+      $description:de-DE: >-
+        Für „Programm ausführen“ und „Öffnen“. Platzhalter und
+        Umgebungsvariablen wie %USERPROFILE% können verwendet werden.
+      $description:ro-RO: >-
+        Pentru "Executare program" și "Deschidere". Se pot folosi substituenți
+        și variabile de mediu precum %USERPROFILE%.
+      $description:pt-BR: >-
+        Para "Executar um programa" e "Abrir". É possível usar espaços
+        reservados e variáveis de ambiente como %USERPROFILE%.
+      $description:it-IT: >-
+        Per "Esegui un programma" e "Apri". Si possono usare segnaposto e
+        variabili d'ambiente come %USERPROFILE%.
+      $description:pl-PL: >-
+        Dla akcji „Uruchom program” i „Otwórz”. Można używać symboli
+        zastępczych i zmiennych środowiskowych, takich jak %USERPROFILE%.
     - arguments: '-d "%folder%"'
       $name: Arguments
+      $name:ru-RU: "Аргументы"
+      $name:es-ES: "Argumentos"
+      $name:de-DE: "Argumente"
+      $name:ro-RO: "Argumente"
+      $name:pt-BR: "Argumentos"
+      $name:it-IT: "Argomenti"
+      $name:pl-PL: "Argumenty"
       $description: >-
         For "Run a program". Placeholders: %folder% the current folder,
         %selected% all selected items (each in quotes), %first% the first
         selected item, %name% its name, %path% the first selected item or else
         the current folder, %count% the number of selected items.
+      $description:ru-RU: >-
+        Для действия "Запустить программу". Заполнители: %folder% — текущая
+        папка, %selected% — все выбранные элементы (каждый в кавычках),
+        %first% — первый выбранный элемент, %name% — его имя, %path% — первый
+        выбранный элемент или текущая папка, %count% — число выбранных
+        элементов.
+      $description:fr-FR: >-
+        Pour "Exécuter un programme". Espaces réservés : %folder% le dossier
+        actuel, %selected% tous les éléments sélectionnés (chacun entre
+        guillemets), %first% le premier élément sélectionné, %name% son nom,
+        %path% le premier élément sélectionné ou à défaut le dossier actuel,
+        %count% le nombre d'éléments sélectionnés.
+      $description:es-ES: >-
+        Para "Ejecutar un programa". Marcadores de posición: %folder% la
+        carpeta actual, %selected% todos los elementos seleccionados (cada uno
+        entre comillas), %first% el primer elemento seleccionado, %name% su
+        nombre, %path% el primer elemento seleccionado o, si no, la carpeta
+        actual, %count% el número de elementos seleccionados.
+      $description:de-DE: >-
+        Für „Programm ausführen“. Platzhalter: %folder% der aktuelle Ordner,
+        %selected% alle ausgewählten Elemente (jeweils in Anführungszeichen),
+        %first% das erste ausgewählte Element, %name% dessen Name, %path% das
+        erste ausgewählte Element oder sonst der aktuelle Ordner, %count% die
+        Anzahl der ausgewählten Elemente.
+      $description:ro-RO: >-
+        Pentru "Executare program". Substituenți: %folder% folderul curent,
+        %selected% toate elementele selectate (fiecare între ghilimele),
+        %first% primul element selectat, %name% numele său, %path% primul
+        element selectat sau, altfel, folderul curent, %count% numărul de
+        elemente selectate.
+      $description:pt-BR: >-
+        Para "Executar um programa". Espaços reservados: %folder% a pasta
+        atual, %selected% todos os itens selecionados (cada um entre aspas),
+        %first% o primeiro item selecionado, %name% o nome dele, %path% o
+        primeiro item selecionado ou, se não houver, a pasta atual, %count% o
+        número de itens selecionados.
+      $description:it-IT: >-
+        Per "Esegui un programma". Segnaposto: %folder% la cartella corrente,
+        %selected% tutti gli elementi selezionati (ognuno tra virgolette),
+        %first% il primo elemento selezionato, %name% il suo nome, %path% il
+        primo elemento selezionato o altrimenti la cartella corrente, %count%
+        il numero di elementi selezionati.
+      $description:pl-PL: >-
+        Dla akcji „Uruchom program”. Symbole zastępcze: %folder% bieżący
+        folder, %selected% wszystkie zaznaczone elementy (każdy w
+        cudzysłowie), %first% pierwszy zaznaczony element, %name% jego nazwa,
+        %path% pierwszy zaznaczony element lub bieżący folder, %count% liczba
+        zaznaczonych elementów.
     - showFor: always
       $name: Show
+      $name:ru-RU: "Показывать"
+      $name:fr-FR: "Afficher"
+      $name:es-ES: "Mostrar"
+      $name:de-DE: "Anzeigen"
+      $name:ro-RO: "Afișare"
+      $name:pt-BR: "Mostrar"
+      $name:it-IT: "Mostra"
+      $name:pl-PL: "Pokaż"
       $options:
       - always: Always
       - selection: When items are selected
       - noSelection: When nothing is selected
       - files: When only files are selected
       - folders: When only folders are selected
+      $options:ru-RU:
+      - always: "Всегда"
+      - selection: "Когда выбраны элементы"
+      - noSelection: "Когда ничего не выбрано"
+      - files: "Когда выбраны только файлы"
+      - folders: "Когда выбраны только папки"
+      $options:fr-FR:
+      - always: "Toujours"
+      - selection: "Quand des éléments sont sélectionnés"
+      - noSelection: "Quand rien n'est sélectionné"
+      - files: "Quand seuls des fichiers sont sélectionnés"
+      - folders: "Quand seuls des dossiers sont sélectionnés"
+      $options:es-ES:
+      - always: "Siempre"
+      - selection: "Cuando hay elementos seleccionados"
+      - noSelection: "Cuando no hay nada seleccionado"
+      - files: "Cuando solo hay archivos seleccionados"
+      - folders: "Cuando solo hay carpetas seleccionadas"
+      $options:de-DE:
+      - always: "Immer"
+      - selection: "Wenn Elemente ausgewählt sind"
+      - noSelection: "Wenn nichts ausgewählt ist"
+      - files: "Wenn nur Dateien ausgewählt sind"
+      - folders: "Wenn nur Ordner ausgewählt sind"
+      $options:ro-RO:
+      - always: "Întotdeauna"
+      - selection: "Când sunt selectate elemente"
+      - noSelection: "Când nu este nimic selectat"
+      - files: "Când sunt selectate doar fișiere"
+      - folders: "Când sunt selectate doar foldere"
+      $options:pt-BR:
+      - always: "Sempre"
+      - selection: "Quando há itens selecionados"
+      - noSelection: "Quando nada está selecionado"
+      - files: "Quando só há arquivos selecionados"
+      - folders: "Quando só há pastas selecionadas"
+      $options:it-IT:
+      - always: "Sempre"
+      - selection: "Quando ci sono elementi selezionati"
+      - noSelection: "Quando non è selezionato nulla"
+      - files: "Quando sono selezionati solo file"
+      - folders: "Quando sono selezionate solo cartelle"
+      $options:pl-PL:
+      - always: "Zawsze"
+      - selection: "Gdy zaznaczono elementy"
+      - noSelection: "Gdy nic nie jest zaznaczone"
+      - files: "Gdy zaznaczono tylko pliki"
+      - folders: "Gdy zaznaczono tylko foldery"
     - submenu: ""
       $name: Submenu
+      $name:ru-RU: "Подменю"
+      $name:fr-FR: "Sous-menu"
+      $name:es-ES: "Submenú"
+      $name:de-DE: "Untermenü"
+      $name:ro-RO: "Submeniu"
+      $name:it-IT: "Sottomenu"
+      $name:pl-PL: "Podmenu"
       $description: >-
         Items with the same submenu name are grouped into a submenu. Leave
         empty to show the item in the main menu.
+      $description:ru-RU: >-
+        Элементы с одинаковым именем подменю объединяются в подменю. Оставьте
+        пустым, чтобы показать элемент в главном меню.
+      $description:fr-FR: >-
+        Les éléments portant le même nom de sous-menu sont regroupés dans un
+        sous-menu. Laissez vide pour afficher l'élément dans le menu
+        principal.
+      $description:es-ES: >-
+        Los elementos con el mismo nombre de submenú se agrupan en un submenú.
+        Déjalo vacío para mostrar el elemento en el menú principal.
+      $description:de-DE: >-
+        Elemente mit demselben Untermenünamen werden in einem Untermenü
+        gruppiert. Leer lassen, um das Element im Hauptmenü anzuzeigen.
+      $description:ro-RO: >-
+        Elementele cu același nume de submeniu sunt grupate într-un submeniu.
+        Lăsați gol pentru a afișa elementul în meniul principal.
+      $description:pt-BR: >-
+        Itens com o mesmo nome de submenu são agrupados em um submenu. Deixe
+        vazio para mostrar o item no menu principal.
+      $description:it-IT: >-
+        Gli elementi con lo stesso nome di sottomenu vengono raggruppati in un
+        sottomenu. Lascia vuoto per mostrare l'elemento nel menu principale.
+      $description:pl-PL: >-
+        Elementy o tej samej nazwie podmenu są grupowane w podmenu. Pozostaw
+        puste, aby pokazać element w menu głównym.
     - icon: ""
       $name: Icon
+      $name:ru-RU: "Значок"
+      $name:fr-FR: "Icône"
+      $name:es-ES: "Icono"
+      $name:de-DE: "Symbol"
+      $name:ro-RO: "Pictogramă"
+      $name:pt-BR: "Ícone"
+      $name:it-IT: "Icona"
+      $name:pl-PL: "Ikona"
       $description: >-
         An .ico, .exe or .dll file with an optional ",index", for example
         "shell32.dll,4", or a shell item such as
@@ -449,9 +3407,81 @@ The window edits the same settings as Windhawk, so both always show the same con
         picks one automatically (the program's icon for "Run a program" and
         "Open"); "none" shows no icon. A submenu shows the icon of its first
         item.
+      $description:ru-RU: >-
+        Файл .ico, .exe или .dll с необязательным ",index", например
+        "shell32.dll,4", или элемент оболочки, например
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Если
+        пусто, значок выбирается автоматически (значок программы для
+        "Запустить программу" и "Открыть"); "none" — без значка. Подменю
+        показывает значок своего первого элемента.
+      $description:fr-FR: >-
+        Un fichier .ico, .exe ou .dll avec un ",index" facultatif, par exemple
+        "shell32.dll,4", ou un élément shell comme
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Vide
+        en choisit une automatiquement (l'icône du programme pour "Exécuter un
+        programme" et "Ouvrir") ; "none" n'affiche aucune icône. Un sous-menu
+        affiche l'icône de son premier élément.
+      $description:es-ES: >-
+        Un archivo .ico, .exe o .dll con un ",índice" opcional, por ejemplo
+        "shell32.dll,4", o un elemento de shell como
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Si
+        está vacío, se elige uno automáticamente (el icono del programa para
+        "Ejecutar un programa" y "Abrir"); "none" no muestra ningún icono. Un
+        submenú muestra el icono de su primer elemento.
+      $description:de-DE: >-
+        Eine ICO-, EXE- oder DLL-Datei mit optionalem ",Index", zum Beispiel
+        "shell32.dll,4", oder ein Shellelement wie
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Leer
+        wählt automatisch eines aus (das Programmsymbol für "Programm
+        ausführen" und "Öffnen"); "none" zeigt kein Symbol an. Ein Untermenü
+        zeigt das Symbol seines ersten Elements.
+      $description:ro-RO: >-
+        Un fișier .ico, .exe sau .dll cu un ",index" opțional, de exemplu
+        "shell32.dll,4", sau un element shell precum
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Gol
+        alege unul automat (pictograma programului pentru "Executare program"
+        și "Deschidere"); "none" nu afișează nicio pictogramă. Un submeniu
+        afișează pictograma primului său element.
+      $description:pt-BR: >-
+        Um arquivo .ico, .exe ou .dll com um ",índice" opcional, por exemplo
+        "shell32.dll,4", ou um item do shell como
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Vazio
+        escolhe um automaticamente (o ícone do programa para "Executar um
+        programa" e "Abrir"); "none" não mostra ícone. Um submenu mostra o
+        ícone do primeiro item dele.
+      $description:it-IT: >-
+        Un file .ico, .exe o .dll con un ",indice" facoltativo, ad esempio
+        "shell32.dll,4", oppure un elemento della shell come
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Se
+        vuoto, ne viene scelta una automaticamente (l'icona del programma per
+        "Esegui un programma" e "Apri"); "none" non mostra alcuna icona. Un
+        sottomenu mostra l'icona del suo primo elemento.
+      $description:pl-PL: >-
+        Plik .ico, .exe lub .dll z opcjonalnym ",index", na przykład
+        "shell32.dll,4", albo element powłoki, taki jak
+        "shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Puste
+        wybiera ikonę automatycznie (ikonę programu dla „Uruchom program” i
+        „Otwórz”); "none" nie pokazuje ikony. Podmenu pokazuje ikonę swojego
+        pierwszego elementu.
     - admin: false
       $name: Run as administrator
+      $name:ru-RU: "Запуск от имени администратора"
+      $name:fr-FR: "Exécuter en tant qu'administrateur"
+      $name:es-ES: "Ejecutar como administrador"
+      $name:de-DE: "Als Administrator ausführen"
+      $name:ro-RO: "Executare ca administrator"
+      $name:pt-BR: "Executar como administrador"
+      $name:it-IT: "Esegui come amministratore"
+      $name:pl-PL: "Uruchom jako administrator"
       $description: For "Run a program"
+      $description:ru-RU: "Для действия \"Запустить программу\""
+      $description:fr-FR: "Pour \"Exécuter un programme\""
+      $description:es-ES: "Para \"Ejecutar un programa\""
+      $description:de-DE: "Für „Programm ausführen“"
+      $description:ro-RO: "Pentru \"Executare program\""
+      $description:pt-BR: "Para \"Executar um programa\""
+      $description:it-IT: "Per \"Esegui un programma\""
+      $description:pl-PL: "Dla akcji „Uruchom program”"
   - - name: Command Prompt
     - action: run
     - command: cmd.exe
@@ -549,12 +3579,60 @@ The window edits the same settings as Windhawk, so both always show the same con
     - icon: ""
     - admin: false
   $name: Custom context menu items
+  $name:ru-RU: "Элементы собственного контекстного меню"
+  $name:fr-FR: "Éléments du menu contextuel personnalisé"
+  $name:es-ES: "Elementos del menú contextual personalizado"
+  $name:de-DE: "Benutzerdefinierte Kontextmenüelemente"
+  $name:ro-RO: "Elemente meniu contextual personalizat"
+  $name:pt-BR: "Itens do menu de contexto personalizado"
+  $name:it-IT: "Elementi del menu di scelta rapida personalizzato"
+  $name:pl-PL: "Elementy niestandardowego menu kontekstowego"
 - defaultMenuCtrlAlt: true
   $name: Windows context menu (Ctrl+Alt+right-click)
+  $name:ru-RU: "Контекстное меню Windows (Ctrl+Alt+щелчок правой кнопкой)"
+  $name:fr-FR: "Menu contextuel de Windows (Ctrl+Alt+clic droit)"
+  $name:es-ES: "Menú contextual de Windows (Ctrl+Alt+clic derecho)"
+  $name:de-DE: "Windows-Kontextmenü (Strg+Alt+Rechtsklick)"
+  $name:ro-RO: "Meniu contextual Windows (Ctrl+Alt+clic dreapta)"
+  $name:pt-BR: "Menu de contexto do Windows (Ctrl+Alt+clique com o botão direito)"
+  $name:it-IT: "Menu di scelta rapida di Windows (Ctrl+Alt+clic destro)"
+  $name:pl-PL: "Menu kontekstowe systemu Windows (Ctrl+Alt+kliknięcie prawym przyciskiem)"
   $description: >-
     Hold Ctrl+Alt and right-click in the file list to show File Explorer's own
     context menu instead of the one of a menu-replacing extension such as
     Nilesoft Shell.
+  $description:ru-RU: >-
+    Удерживайте Ctrl+Alt и щелкните правой кнопкой в списке файлов, чтобы
+    показать собственное контекстное меню Проводника вместо меню расширения,
+    заменяющего его, например Nilesoft Shell.
+  $description:fr-FR: >-
+    Maintenez Ctrl+Alt et cliquez avec le bouton droit dans la liste des
+    fichiers pour afficher le menu contextuel de l'Explorateur de fichiers au
+    lieu de celui d'une extension qui le remplace, comme Nilesoft Shell.
+  $description:es-ES: >-
+    Mantén presionadas Ctrl+Alt y haz clic con el botón derecho en la lista de
+    archivos para mostrar el menú contextual propio del Explorador de archivos
+    en lugar del de una extensión que lo reemplace, como Nilesoft Shell.
+  $description:de-DE: >-
+    Halten Sie Strg+Alt gedrückt, und klicken Sie mit der rechten Maustaste in
+    die Dateiliste, um das eigene Kontextmenü des Datei-Explorers statt des
+    Menüs einer menüersetzenden Erweiterung wie Nilesoft Shell anzuzeigen.
+  $description:ro-RO: >-
+    Țineți apăsat Ctrl+Alt și faceți clic dreapta în lista de fișiere pentru a
+    afișa meniul contextual propriu al Explorerului de fișiere în locul celui
+    al unei extensii care înlocuiește meniul, precum Nilesoft Shell.
+  $description:pt-BR: >-
+    Mantenha Ctrl+Alt pressionados e clique com o botão direito na lista de
+    arquivos para mostrar o próprio menu de contexto do Explorador de Arquivos
+    em vez do de uma extensão que substitui o menu, como o Nilesoft Shell.
+  $description:it-IT: >-
+    Tieni premuto Ctrl+Alt e fai clic destro nell'elenco dei file per mostrare
+    il menu di scelta rapida di Esplora file invece di quello di un'estensione
+    che sostituisce il menu, come Nilesoft Shell.
+  $description:pl-PL: >-
+    Przytrzymaj Ctrl+Alt i kliknij prawym przyciskiem na liście plików, aby
+    wyświetlić własne menu kontekstowe Eksploratora plików zamiast menu
+    rozszerzenia, które je zastępuje, takiego jak Nilesoft Shell.
 */
 // ==/WindhawkModSettings==
 
@@ -569,10 +3647,17 @@ The window edits the same settings as Windhawk, so both always show the same con
 #include <commctrl.h>
 #include <d2d1.h>
 #include <dwmapi.h>
-#include <dwrite.h>
+#include <dwrite_2.h>
+#include <dwrite_3.h>
+#include <hidusage.h>
+#include <hidpi.h>
 #include <oleidl.h>
 #include <propsys.h>
 #include <shlobj.h>
+#include <exdisp.h>
+#include <shldisp.h>
+#include <restartmanager.h>
+#include <tlhelp32.h>
 #include <shlwapi.h>
 #include <uxtheme.h>
 #include <vssym32.h>
@@ -586,8 +3671,10 @@ The window edits the same settings as Windhawk, so both always show the same con
 #include <cmath>
 #include <functional>
 #include <ctime>
+#include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -631,6 +3718,275 @@ namespace muxc = winrt::Microsoft::UI::Xaml::Controls;
 namespace muxm = winrt::Microsoft::UI::Xaml::Media;
 #pragma endregion
 // clang-format on
+
+////////////////////////////////////////////////////////////////////////////////
+// Translations
+//
+// The mod's own text is written in English in the code. Tr() looks it up in
+// kTranslations (at the end of the file) for the language of the "language"
+// setting, and falls back to the English text. TrF() also fills in {0}, {1}...
+// TrN() picks a plural form: its text holds the forms separated by "|"
+// (English: one|other; Russian, Polish and Romanian: one|few|many) and {0} is the
+// number.
+
+enum Language {
+    kLangEn,
+    kLangRu,
+    kLangFr,
+    kLangEs,
+    kLangDe,
+    kLangRo,
+    kLangPt,
+    kLangIt,
+    kLangPl,
+    kLangCount,
+};
+
+std::atomic<int> g_language{kLangEn};
+
+struct Translation {
+    PCWSTR en;
+    PCWSTR text[kLangCount - 1];  // ru, fr, es, de, ro, pt, it, pl
+};
+
+extern const Translation kTranslations[];
+extern const size_t kTranslationCount;
+
+int LanguageFromSetting(PCWSTR value) {
+    static const PCWSTR kCodes[kLangCount] = {
+        L"en", L"ru", L"fr", L"es", L"de", L"ro", L"pt", L"it", L"pl"};
+    if (value && wcscmp(value, L"auto") == 0) {
+        switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+            case LANG_RUSSIAN:
+                return kLangRu;
+            case LANG_FRENCH:
+                return kLangFr;
+            case LANG_SPANISH:
+                return kLangEs;
+            case LANG_GERMAN:
+                return kLangDe;
+            case LANG_ROMANIAN:
+                return kLangRo;
+            case LANG_PORTUGUESE:
+                return kLangPt;
+            case LANG_ITALIAN:
+                return kLangIt;
+            case LANG_POLISH:
+                return kLangPl;
+            default:
+                return kLangEn;
+        }
+    }
+    for (int i = 0; value && i < kLangCount; i++) {
+        if (wcscmp(value, kCodes[i]) == 0)
+            return i;
+    }
+    return kLangEn;
+}
+
+const Translation* FindTranslation(std::wstring_view en) {
+    // Built on first use; thread-safe as a function-local static.
+    static const std::unordered_map<std::wstring_view, const Translation*>
+        map = [] {
+            std::unordered_map<std::wstring_view, const Translation*> m;
+            m.reserve(kTranslationCount);
+            for (size_t i = 0; i < kTranslationCount; i++)
+                m.emplace(kTranslations[i].en, &kTranslations[i]);
+            return m;
+        }();
+    auto it = map.find(en);
+    return it == map.end() ? nullptr : it->second;
+}
+
+PCWSTR Tr(PCWSTR en) {
+    int lang = g_language.load(std::memory_order_relaxed);
+    if (!en || !*en || lang <= kLangEn || lang >= kLangCount)
+        return en;
+    const Translation* t = FindTranslation(en);
+    if (!t || !t->text[lang - 1] || !*t->text[lang - 1])
+        return en;
+    return t->text[lang - 1];
+}
+
+std::wstring FillPlaceholders(std::wstring text,
+                              std::initializer_list<std::wstring_view> args) {
+    std::wstring result;
+    result.reserve(text.size());
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == L'{' && i + 2 < text.size() && text[i + 2] == L'}' &&
+            text[i + 1] >= L'0' && text[i + 1] <= L'9') {
+            size_t index = text[i + 1] - L'0';
+            if (index < args.size()) {
+                result += *(args.begin() + index);
+                i += 2;
+                continue;
+            }
+        }
+        result += text[i];
+    }
+    return result;
+}
+
+std::wstring TrF(PCWSTR en, std::initializer_list<std::wstring_view> args) {
+    return FillPlaceholders(Tr(en), args);
+}
+
+std::wstring TrN(PCWSTR forms,
+                 int n,
+                 std::initializer_list<std::wstring_view> args = {}) {
+    std::wstring_view all = Tr(forms);
+    std::vector<std::wstring_view> parts;
+    size_t start = 0;
+    while (true) {
+        size_t bar = all.find(L'|', start);
+        parts.push_back(all.substr(start, bar == std::wstring_view::npos
+                                              ? std::wstring_view::npos
+                                              : bar - start));
+        if (bar == std::wstring_view::npos)
+            break;
+        start = bar + 1;
+    }
+    int lang = g_language.load(std::memory_order_relaxed);
+    if (all == forms)  // No translation: the English forms.
+        lang = kLangEn;
+    int abs = n < 0 ? -n : n;
+    size_t form;
+    switch (lang) {
+        case kLangRu:
+            form = abs % 10 == 1 && abs % 100 != 11 ? 0
+                   : abs % 10 >= 2 && abs % 10 <= 4 &&
+                           (abs % 100 < 12 || abs % 100 > 14)
+                       ? 1
+                       : 2;
+            break;
+        case kLangRo:
+            form = abs == 1                                       ? 0
+                   : abs == 0 || (abs % 100 >= 1 && abs % 100 <= 19) ? 1
+                                                                     : 2;
+            break;
+        case kLangPl:
+            form = abs == 1 ? 0
+                   : abs % 10 >= 2 && abs % 10 <= 4 &&
+                           (abs % 100 < 12 || abs % 100 > 14)
+                       ? 1
+                       : 2;
+            break;
+        case kLangFr:
+        case kLangPt:
+            form = abs <= 1 ? 0 : 1;
+            break;
+        default:
+            form = abs == 1 ? 0 : 1;
+            break;
+    }
+    if (form >= parts.size())
+        form = parts.size() - 1;
+    std::wstring number = std::to_wstring(n);
+    std::vector<std::wstring_view> all_args{number};
+    all_args.insert(all_args.end(), args.begin(), args.end());
+    std::wstring text(parts[form]);
+    std::wstring result;
+    for (size_t i = 0; i < text.size(); i++) {
+        if (text[i] == L'{' && i + 2 < text.size() && text[i + 2] == L'}' &&
+            text[i + 1] >= L'0' && text[i + 1] <= L'9') {
+            size_t index = text[i + 1] - L'0';
+            if (index < all_args.size()) {
+                result += all_args[index];
+                i += 2;
+                continue;
+            }
+        }
+        result += text[i];
+    }
+    return result;
+}
+
+// Translates the Text, Content, PlaceholderText, Header and tooltip attributes
+// of XAML markup.
+void TranslateXaml(std::wstring& xaml) {
+    if (g_language.load(std::memory_order_relaxed) == kLangEn)
+        return;
+    auto unescape = [](std::wstring_view v) {
+        std::wstring out;
+        for (size_t i = 0; i < v.size(); i++) {
+            if (v[i] != L'&') {
+                out += v[i];
+                continue;
+            }
+            size_t semi = v.find(L';', i);
+            if (semi == std::wstring_view::npos) {
+                out += v[i];
+                continue;
+            }
+            std::wstring_view entity = v.substr(i + 1, semi - i - 1);
+            if (entity == L"amp")
+                out += L'&';
+            else if (entity == L"lt")
+                out += L'<';
+            else if (entity == L"gt")
+                out += L'>';
+            else if (entity == L"quot")
+                out += L'"';
+            else if (entity == L"apos")
+                out += L'\'';
+            else if (entity.size() > 2 && entity[0] == L'#' &&
+                     (entity[1] == L'x' || entity[1] == L'X'))
+                out += (WCHAR)wcstoul(std::wstring(entity.substr(2)).c_str(),
+                                      nullptr, 16);
+            else if (entity.size() > 1 && entity[0] == L'#')
+                out += (WCHAR)wcstoul(std::wstring(entity.substr(1)).c_str(),
+                                      nullptr, 10);
+            else {
+                out += v[i];
+                continue;
+            }
+            i = semi;
+        }
+        return out;
+    };
+    auto escape = [](std::wstring_view v) {
+        std::wstring out;
+        for (WCHAR c : v) {
+            switch (c) {
+                case L'&':
+                    out += L"&amp;";
+                    break;
+                case L'<':
+                    out += L"&lt;";
+                    break;
+                case L'>':
+                    out += L"&gt;";
+                    break;
+                case L'"':
+                    out += L"&quot;";
+                    break;
+                default:
+                    out += c;
+            }
+        }
+        return out;
+    };
+    for (PCWSTR attribute : {L" Text=\"", L" Content=\"", L" PlaceholderText=\"",
+                             L" Header=\"", L" ToolTipService.ToolTip=\""}) {
+        size_t attributeLength = wcslen(attribute);
+        size_t pos = 0;
+        while ((pos = xaml.find(attribute, pos)) != std::wstring::npos) {
+            size_t start = pos + attributeLength;
+            size_t end = xaml.find(L'"', start);
+            if (end == std::wstring::npos)
+                break;
+            std::wstring value =
+                unescape(std::wstring_view(xaml).substr(start, end - start));
+            PCWSTR translated = Tr(value.c_str());
+            if (translated != value.c_str()) {
+                std::wstring replacement = escape(translated);
+                xaml.replace(start, end - start, replacement);
+                end = start + replacement.size();
+            }
+            pos = end + 1;
+        }
+    }
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Settings
@@ -679,10 +4035,14 @@ const ColorPreset kThemes[] = {
     {L"teal", 0x1E9494, 0x1E9494},
     {L"graphite", 0x7E868C, 0x7E868C},
     {L"ocean", 0x22B8E0, 0x1C6FA8},
-    {L"forest", 0x6CCB5F, 0x2E7D4A},
     {L"sunset", 0xFF7A59, 0xB0407A},
     {L"midnight", 0x7AA2FF, 0x2C3AA8},
     {L"mocha", 0xD39A62, 0x8A5A3C},
+    // Pure black sidebar, top bar and file list in dark mode (OLED screens),
+    // with the system accent. A black panel is made from File Explorer's
+    // file list (see BlackPanel); light mode uses File Explorer's colors.
+    {L"amoled", 0, 0, true, 0x000000, 0x000000, 0xF3F3F3, 0xFFFFFF, 0,
+     true},
     // Neutral near-black surfaces with a light gray accent (shadcn/ui-like).
     {L"darken", 0xD4D4D4, 0x0A0A0A, false, 0, 0, 0, 0, 0x404040},
     // File Explorer's own colors without Mica, with the system accent.
@@ -700,6 +4060,11 @@ bool IsSolidTheme(int theme) {
     return theme > 0 && theme < (int)ARRAYSIZE(kThemes) && kThemes[theme].solid;
 }
 
+// A solid theme whose dark panel is pure black (AMOLED).
+bool IsBlackPanelTheme(int theme) {
+    return IsSolidTheme(theme) && kThemes[theme].darkPanel == 0;
+}
+
 // The index of a preset by its value, the first one if unknown.
 template <size_t N>
 int FindPreset(const ColorPreset (&presets)[N], PCWSTR value) {
@@ -710,8 +4075,21 @@ int FindPreset(const ColorPreset (&presets)[N], PCWSTR value) {
     return 0;
 }
 
+// The index of a theme by its value. Removed themes map to a close one.
+int FindTheme(PCWSTR value) {
+    if (value && wcscmp(value, L"forest") == 0)
+        value = L"green";
+    return FindPreset(kThemes, value);
+}
+
+// colorMode: File Explorer's (and the mod's) dark or light mode.
+constexpr int kColorModeDark = 0;
+constexpr int kColorModeLight = 1;
+constexpr int kColorModeAuto = 2;
+
 struct Settings {
     int sidebarWidth = 200;
+    int colorMode = kColorModeDark;
     int theme = 0;
     int backdrop = kBackdropMica;
     int backdropDarkness = 15;
@@ -723,12 +4101,21 @@ struct Settings {
     bool panelColorAuto = true;
     COLORREF panelColor = RGB(0x19, 0x19, 0x19);
     bool headerInPanel = true;
+    bool showCommandBar = true;
+    bool showAddressBar = true;
+    bool showSearchBox = true;
+    bool addressFullPath = false;
     bool roundedTabs = true;
     bool showStatusBar = true;
+    bool showFolderSize = true;
     bool showGitBranch = true;
     bool showViewButtons = true;
     bool showSplitButton = false;
+    bool showTerminalButton = false;
+    int terminalShell = 0;  // TerminalShell
+    bool terminalUseWtSettings = true;
     bool navButtonsInSidebar = false;
+    bool navButtonsInTabs = false;
     int navButtonGap = -10;
     bool favoriteLabels = true;
     bool favoriteSpecialIcons = true;
@@ -739,7 +4126,18 @@ struct Settings {
     int favoriteColumns = 3;
     bool showDrives = true;
     bool showUserFolder = false;
+    // The drives in This PC expand to their folders, like the navigation pane.
+    bool driveFolderTree = true;
+    bool showOneDrive = false;
+    bool showOneDriveOrg = false;
+    bool showNetwork = false;
+    bool showOtherDevices = false;
     bool showShelf = true;
+    bool shelfAtBottom = false;
+    bool clearShelfAfterMove = true;
+    // The letters (A-Z) of the drives hidden in the sidebar's This PC.
+    std::wstring hiddenDrives;
+    bool shelfCopy = false;
     bool showSettings = true;
     WCHAR itemFont[LF_FACESIZE] = {};  // Empty: File Explorer's font.
     int itemFontSize = 0;              // In points; 0: File Explorer's size.
@@ -753,15 +4151,24 @@ struct Settings {
     COLORREF selectionColor = RGB(0x00, 0x78, 0xD4);
     bool roundedMarquee = true;
     bool modernDriveBars = true;
+    bool driveBarColorAuto = true;
+    COLORREF driveBarColor = RGB(0x00, 0x78, 0xD4);
     bool homeStyleDragImage = true;
     bool separatorAfterHome = true;
     bool separatorAfterFavorites = false;
+    bool separatorAfterThisPc = false;
+    bool separatorAfterShelf = false;
     bool separatorAfterNavigationBar = false;
     bool separatorAfterCommandBar = true;
     bool customMenu = true;
     bool customMenuMiddleClick = false;
     bool defaultMenuCtrlAlt = true;
     bool doubleClickUp = true;
+    bool touchpadSwipe = true;
+    bool noExtensionWarning = false;
+    bool showFileInUse = true;
+    bool showFolderSizeColumn = false;
+    bool tabsAlignPanel = false;  // The tabs start at the panel's left edge.
     bool singleWindow = false;
     int defaultFolder = 0;  // kDefaultFolder*
 };
@@ -933,6 +4340,10 @@ const SidebarSection kSidebarSections[] = {
     {L"sidebar.showHome", &Settings::showHome},
     {L"sidebar.showFavorites", &Settings::showFavorites},
     {L"sidebar.showDrives", &Settings::showDrives},
+    {L"sidebar.showOneDrive", &Settings::showOneDrive},
+    {L"sidebar.showOneDriveOrg", &Settings::showOneDriveOrg},
+    {L"sidebar.showNetwork", &Settings::showNetwork},
+    {L"sidebar.showOtherDevices", &Settings::showOtherDevices},
     {L"sidebar.showShelf", &Settings::showShelf},
     {L"showSettings", &Settings::showSettings},
 };
@@ -987,8 +4398,19 @@ void LoadSettings() {
 
     s.backdropDarkness =
         std::clamp(Wh_GetIntSetting(L"backdropDarkness"), 0, 90);
+    PCWSTR colorMode = Wh_GetStringSetting(L"colorMode");
+    if (wcscmp(colorMode, L"light") == 0)
+        s.colorMode = kColorModeLight;
+    else if (wcscmp(colorMode, L"auto") == 0)
+        s.colorMode = kColorModeAuto;
+    else
+        s.colorMode = kColorModeDark;
+    Wh_FreeStringSetting(colorMode);
+    PCWSTR language = Wh_GetStringSetting(L"language");
+    g_language = LanguageFromSetting(language);
+    Wh_FreeStringSetting(language);
     PCWSTR theme = Wh_GetStringSetting(L"theme");
-    s.theme = FindPreset(kThemes, theme);
+    s.theme = FindTheme(theme);
     Wh_FreeStringSetting(theme);
     PCWSTR panelStyle = Wh_GetStringSetting(L"panelStyle");
     // "mica" is the old name of the Light style.
@@ -1005,13 +4427,41 @@ void LoadSettings() {
     Wh_FreeStringSetting(panelColor);
 
     s.headerInPanel = Wh_GetIntSetting(L"headerInPanel") != 0;
+    s.showCommandBar = Wh_GetIntSetting(L"showCommandBar") != 0;
+    s.showAddressBar = Wh_GetIntSetting(L"showAddressBar") != 0;
+    s.showSearchBox = Wh_GetIntSetting(L"showSearchBox") != 0;
+    s.addressFullPath = Wh_GetIntSetting(L"addressFullPath") != 0;
     // One toggle for both: the rounded tabs need the header in the panel.
     s.roundedTabs = s.headerInPanel;
     s.showStatusBar = Wh_GetIntSetting(L"showStatusBar") != 0;
+    s.showFolderSize = Wh_GetIntSetting(L"showFolderSize") != 0;
     s.showGitBranch = Wh_GetIntSetting(L"showGitBranch") != 0;
     s.showViewButtons = Wh_GetIntSetting(L"showViewButtons") != 0;
     s.showSplitButton = Wh_GetIntSetting(L"showSplitButton") != 0;
-    s.navButtonsInSidebar = Wh_GetIntSetting(L"navButtonsInSidebar") != 0;
+    s.showTerminalButton = Wh_GetIntSetting(L"showTerminalButton") != 0;
+    s.terminalUseWtSettings =
+        Wh_GetIntSetting(L"terminalUseWtSettings") != 0;
+    {
+        PCWSTR shell = Wh_GetStringSetting(L"terminalShell");
+        static PCWSTR const names[] = {L"cmd", L"powershell", L"pwsh", L"wsl",
+                                       L"gitbash"};
+        s.terminalShell = 0;
+        for (int i = 0; i < (int)ARRAYSIZE(names); i++) {
+            if (wcscmp(shell, names[i]) == 0)
+                s.terminalShell = i;
+        }
+        Wh_FreeStringSetting(shell);
+    }
+    PCWSTR navPosition = Wh_GetStringSetting(L"navButtonsPosition");
+    if (wcscmp(navPosition, L"sidebar") == 0) {
+        s.navButtonsInSidebar = true;
+    } else if (wcscmp(navPosition, L"tabs") == 0) {
+        s.navButtonsInTabs = true;
+    } else if (!*navPosition) {
+        // Before, a checkbox: "Navigation buttons in the sidebar".
+        s.navButtonsInSidebar = Wh_GetIntSetting(L"navButtonsInSidebar") != 0;
+    }
+    Wh_FreeStringSetting(navPosition);
     s.navButtonGap = std::clamp(Wh_GetIntSetting(L"navButtonGap"), -24, 32);
     s.favoriteLabels = Wh_GetIntSetting(L"sidebar.favoriteLabels") != 0;
     s.favoriteSpecialIcons =
@@ -1027,7 +4477,27 @@ void LoadSettings() {
         std::clamp(Wh_GetIntSetting(L"sidebar.favoriteColumns"), 1, 6);
     s.showDrives = Wh_GetIntSetting(L"sidebar.showDrives") != 0;
     s.showUserFolder = Wh_GetIntSetting(L"sidebar.showUserFolder") != 0;
+    s.driveFolderTree = Wh_GetIntSetting(L"sidebar.driveFolderTree") != 0;
+    s.showOneDrive = Wh_GetIntSetting(L"sidebar.showOneDrive") != 0;
+    s.showOneDriveOrg = Wh_GetIntSetting(L"sidebar.showOneDriveOrg") != 0;
+    s.showNetwork = Wh_GetIntSetting(L"sidebar.showNetwork") != 0;
+    s.showOtherDevices = Wh_GetIntSetting(L"sidebar.showOtherDevices") != 0;
     s.showShelf = Wh_GetIntSetting(L"sidebar.showShelf") != 0;
+    s.shelfAtBottom = Wh_GetIntSetting(L"sidebar.shelfAtBottom") != 0;
+    s.clearShelfAfterMove =
+        Wh_GetIntSetting(L"sidebar.clearShelfAfterMove") != 0;
+    PCWSTR hiddenDrives = Wh_GetStringSetting(L"sidebar.hiddenDrives");
+    for (PCWSTR c = hiddenDrives; *c; c++) {
+        WCHAR letter = towupper(*c);
+        if (letter >= L'A' && letter <= L'Z' &&
+            s.hiddenDrives.find(letter) == std::wstring::npos) {
+            s.hiddenDrives += letter;
+        }
+    }
+    Wh_FreeStringSetting(hiddenDrives);
+    PCWSTR shelfDropEffect = Wh_GetStringSetting(L"sidebar.shelfDropEffect");
+    s.shelfCopy = wcscmp(shelfDropEffect, L"copy") == 0;
+    Wh_FreeStringSetting(shelfDropEffect);
     s.showSettings = Wh_GetIntSetting(L"showSettings") != 0;
     for (auto const& section : kSidebarSections) {
         int shown = SidebarSectionOverride(section.key, s.*section.field);
@@ -1058,10 +4528,15 @@ void LoadSettings() {
 
     s.roundedMarquee = Wh_GetIntSetting(L"selection.roundedMarquee") != 0;
     s.modernDriveBars = Wh_GetIntSetting(L"modernDriveBars") != 0;
+    PCWSTR driveBarColor = Wh_GetStringSetting(L"modernDriveBarsColor");
+    s.driveBarColorAuto = !ParseRgb(driveBarColor, &s.driveBarColor);
+    Wh_FreeStringSetting(driveBarColor);
     s.homeStyleDragImage = Wh_GetIntSetting(L"homeStyleDragImage") != 0;
     s.separatorAfterHome = Wh_GetIntSetting(L"separators.afterHome") != 0;
     s.separatorAfterFavorites =
         Wh_GetIntSetting(L"separators.afterFavorites") != 0;
+    s.separatorAfterThisPc = Wh_GetIntSetting(L"separators.afterThisPc") != 0;
+    s.separatorAfterShelf = Wh_GetIntSetting(L"separators.afterShelf") != 0;
     s.separatorAfterNavigationBar =
         Wh_GetIntSetting(L"separators.afterNavigationBar") != 0;
     s.separatorAfterCommandBar =
@@ -1070,6 +4545,13 @@ void LoadSettings() {
     s.customMenuMiddleClick = Wh_GetIntSetting(L"customMenuMiddleClick") != 0;
     s.defaultMenuCtrlAlt = Wh_GetIntSetting(L"defaultMenuCtrlAlt") != 0;
     s.doubleClickUp = Wh_GetIntSetting(L"doubleClickUp") != 0;
+    s.touchpadSwipe = Wh_GetIntSetting(L"touchpadSwipe") != 0;
+    s.noExtensionWarning = Wh_GetIntSetting(L"noExtensionWarning") != 0;
+    s.showFileInUse = Wh_GetIntSetting(L"showFileInUse") != 0;
+    s.showFolderSizeColumn = Wh_GetIntSetting(L"showFolderSizeColumn") != 0;
+    PCWSTR tabsAlignment = Wh_GetStringSetting(L"tabsAlignment");
+    s.tabsAlignPanel = wcscmp(tabsAlignment, L"panel") == 0;
+    Wh_FreeStringSetting(tabsAlignment);
     // Before, a string ("off", "on" or "auto"), which reads as 0 (off).
     s.singleWindow = Wh_GetIntSetting(L"singleWindow") != 0;
 
@@ -1103,11 +4585,187 @@ DWORD ReadUserDword(PCWSTR subKey, PCWSTR value, DWORD fallback) {
     return data;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Color mode: File Explorer in dark or light mode whatever the Windows
+// setting. Windows' "default app mode" is the AppsUseLightTheme registry
+// value, which File Explorer (Win32 and XAML parts) reads through the
+// registry functions or uxtheme's ShouldAppsUseDarkMode. Both are answered
+// with the chosen mode in this process (explorer.exe), like a per-app theme.
+
+constexpr WCHAR kPersonalizeKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+
+using RegGetValueW_t = decltype(&RegGetValueW);
+RegGetValueW_t RegGetValueW_Original;
+using RegQueryValueExW_t = decltype(&RegQueryValueExW);
+RegQueryValueExW_t RegQueryValueExW_Original;
+using ShouldAppsUseDarkMode_t = bool(WINAPI*)();
+ShouldAppsUseDarkMode_t ShouldAppsUseDarkMode_Original;
+
+// -1: not spoofed (Follow Windows), 0: light, 1: dark.
+std::atomic<int> g_spoofDark{-1};
+
+// The Windows setting, not the spoofed one.
+bool WindowsAppsUseDarkMode() {
+    DWORD data = 1;
+    DWORD size = sizeof(data);
+    auto get = RegGetValueW_Original ? RegGetValueW_Original : RegGetValueW;
+    get(HKEY_CURRENT_USER, kPersonalizeKey, L"AppsUseLightTheme",
+        RRF_RT_REG_DWORD, nullptr, &data, &size);
+    return data == 0;
+}
+
+void UpdateColorModeSpoof() {
+    int spoof = -1;
+    if (g_settings.colorMode == kColorModeDark)
+        spoof = 1;
+    else if (g_settings.colorMode == kColorModeLight)
+        spoof = 0;
+    g_spoofDark = spoof;
+}
+
+int SpoofedDark() {
+    return g_unloading ? -1 : g_spoofDark.load();
+}
+
+bool EndsWithI(std::wstring_view text, std::wstring_view suffix) {
+    return text.size() >= suffix.size() &&
+           _wcsnicmp(text.data() + text.size() - suffix.size(), suffix.data(),
+                     suffix.size()) == 0;
+}
+
+using NtQueryKey_t = LONG(NTAPI*)(HANDLE, int, PVOID, ULONG, PULONG);
+
+// Whether the key (plus subKey) is the Personalize key of the current user.
+bool IsPersonalizeKey(HKEY key, PCWSTR subKey) {
+    if (subKey && *subKey) {
+        // Relative to HKCU, or to a key above it, so the path ends the same.
+        return EndsWithI(subKey, L"Themes\\Personalize") &&
+               (key == HKEY_CURRENT_USER || EndsWithI(subKey, kPersonalizeKey));
+    }
+    if (key == HKEY_CURRENT_USER || !key)
+        return false;
+    static auto ntQueryKey = reinterpret_cast<NtQueryKey_t>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryKey"));
+    if (!ntQueryKey)
+        return false;
+    // KEY_NAME_INFORMATION: a ULONG length, then the name (not terminated).
+    alignas(ULONG) BYTE buffer[1024];
+    ULONG length = 0;
+    constexpr int kKeyNameInformation = 3;
+    if (ntQueryKey(key, kKeyNameInformation, buffer, sizeof(buffer),
+                   &length) < 0) {
+        return false;
+    }
+    ULONG nameBytes = *reinterpret_cast<ULONG*>(buffer);
+    if (nameBytes > sizeof(buffer) - sizeof(ULONG))
+        return false;
+    std::wstring_view name(reinterpret_cast<PCWSTR>(buffer + sizeof(ULONG)),
+                           nameBytes / sizeof(WCHAR));
+    return EndsWithI(name,
+                     L"\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\"
+                     L"Personalize");
+}
+
+void SpoofAppsUseLightTheme(LSTATUS status,
+                            HKEY key,
+                            PCWSTR subKey,
+                            PCWSTR valueName,
+                            PVOID data,
+                            LPDWORD dataSize) {
+    int dark = SpoofedDark();
+    if (dark < 0 || status != ERROR_SUCCESS || !valueName || !data ||
+        !dataSize || *dataSize < sizeof(DWORD) ||
+        _wcsicmp(valueName, L"AppsUseLightTheme") != 0 ||
+        !IsPersonalizeKey(key, subKey)) {
+        return;
+    }
+    *static_cast<DWORD*>(data) = dark ? 0 : 1;
+}
+
+LSTATUS WINAPI RegGetValueW_Hook(HKEY key,
+                                 LPCWSTR subKey,
+                                 LPCWSTR value,
+                                 DWORD flags,
+                                 LPDWORD type,
+                                 PVOID data,
+                                 LPDWORD dataSize) {
+    LSTATUS status = RegGetValueW_Original(key, subKey, value, flags, type,
+                                           data, dataSize);
+    SpoofAppsUseLightTheme(status, key, subKey, value, data, dataSize);
+    return status;
+}
+
+LSTATUS WINAPI RegQueryValueExW_Hook(HKEY key,
+                                     LPCWSTR value,
+                                     LPDWORD reserved,
+                                     LPDWORD type,
+                                     LPBYTE data,
+                                     LPDWORD dataSize) {
+    LSTATUS status = RegQueryValueExW_Original(key, value, reserved, type,
+                                               data, dataSize);
+    SpoofAppsUseLightTheme(status, key, nullptr, value, data, dataSize);
+    return status;
+}
+
+bool WINAPI ShouldAppsUseDarkMode_Hook() {
+    int dark = SpoofedDark();
+    return dark >= 0 ? dark != 0 : ShouldAppsUseDarkMode_Original();
+}
+
+void HookColorMode() {
+    HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
+    if (auto regGetValue = reinterpret_cast<RegGetValueW_t>(
+            GetProcAddress(kernelBase, "RegGetValueW"))) {
+        WindhawkUtils::SetFunctionHook(regGetValue, RegGetValueW_Hook,
+                                       &RegGetValueW_Original);
+    }
+    if (auto regQueryValueEx = reinterpret_cast<RegQueryValueExW_t>(
+            GetProcAddress(kernelBase, "RegQueryValueExW"))) {
+        WindhawkUtils::SetFunctionHook(regQueryValueEx, RegQueryValueExW_Hook,
+                                       &RegQueryValueExW_Original);
+    }
+    HMODULE uxtheme = GetModuleHandleW(L"uxtheme.dll");
+    if (!uxtheme) {
+        uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr,
+                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
+    // Private export: ShouldAppsUseDarkMode.
+    if (auto shouldAppsUseDarkMode = reinterpret_cast<ShouldAppsUseDarkMode_t>(
+            uxtheme ? GetProcAddress(uxtheme, MAKEINTRESOURCEA(132))
+                    : nullptr)) {
+        WindhawkUtils::SetFunctionHook(shouldAppsUseDarkMode,
+                                       ShouldAppsUseDarkMode_Hook,
+                                       &ShouldAppsUseDarkMode_Original);
+    }
+}
+
+// Whether File Explorer and the mod are in dark mode.
+bool EffectiveDarkMode() {
+    int dark = SpoofedDark();
+    return dark >= 0 ? dark != 0 : WindowsAppsUseDarkMode();
+}
+
+// Tells the windows of this process that the app mode changed, as Windows
+// does when the setting changes, so that File Explorer reads it again.
+void BroadcastColorModeChange() {
+    EnumWindows(
+        [](HWND hWnd, LPARAM) -> BOOL {
+            DWORD processId = 0;
+            GetWindowThreadProcessId(hWnd, &processId);
+            if (processId == GetCurrentProcessId()) {
+                SendMessageTimeoutW(
+                    hWnd, WM_SETTINGCHANGE, 0,
+                    reinterpret_cast<LPARAM>(L"ImmersiveColorSet"),
+                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 500, nullptr);
+            }
+            return TRUE;
+        },
+        0);
+}
+
 void LoadThemeColors() {
-    g_darkMode = ReadUserDword(
-                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\"
-                     L"Personalize",
-                     L"AppsUseLightTheme", 1) == 0;
+    g_darkMode = EffectiveDarkMode();
 
     // ABGR.
     DWORD accent = ReadUserDword(L"Software\\Microsoft\\Windows\\DWM",
@@ -1406,7 +5064,11 @@ void UpdateColors() {
     // Drive usage bars: a faint track and a solid fill.
     g_fill[kProgressTrack] = FromColor(neutral, dark ? 0.16f : 0.12f);
     g_border[kProgressTrack] = g_fill[kProgressTrack];
-    g_fill[kProgressFill] = FromColor(accent, 1.0f);
+    g_fill[kProgressFill] = FromColor(
+        g_settings.driveBarColorAuto
+            ? ThemeAccent(g_settings.theme, g_accentColor.load())
+            : g_settings.driveBarColor,
+        1.0f);
     g_border[kProgressFill] = g_fill[kProgressFill];
     COLORREF error = dark ? RGB(0xFF, 0x99, 0xA4) : RGB(0xC4, 0x2B, 0x1C);
     g_fill[kProgressError] = FromColor(error, 1.0f);
@@ -1593,6 +5255,8 @@ int SelectionRadiusPx() {
 BYTE PanelDarkAlpha();
 COLORREF GlassTint();
 std::atomic<COLORREF> g_viewKey{RGB(0x19, 0x19, 0x19)};
+bool BlackPanel();
+COLORREF GlassPanelColor(COLORREF key);
 // Fills a rectangle with a color and an alpha (GDI fills leave the alpha at
 // zero), as the file list's background is shown on glass.
 bool FillGlassRect(HDC hdc, RECT rect, COLORREF color, BYTE alpha);
@@ -1746,7 +5410,7 @@ bool TryDrawListItem(HTHEME theme,
         SetWindowOrgEx(hdc, 0, 0, nullptr);
         FillGlassRect(hdc,
                       {corners[0].x, corners[0].y, corners[1].x, corners[1].y},
-                      alpha ? AddColor(g_viewKey, GlassTint()) : 0, alpha);
+                      alpha ? GlassPanelColor(g_viewKey) : 0, alpha);
         RestoreDC(hdc, saved);
         return true;
     }
@@ -1764,7 +5428,7 @@ bool TryDrawListItem(HTHEME theme,
         BYTE alpha = PanelDarkAlpha();
         return DrawGlassThumb(hdc, *rect, clip, partId == SBP_THUMBBTNVERT,
                               stateId,
-                              alpha ? AddColor(g_viewKey, GlassTint()) : 0,
+                              alpha ? GlassPanelColor(g_viewKey) : 0,
                               alpha);
     }
 
@@ -2082,6 +5746,42 @@ void WINAPI ItemRowLayout_SelfLayoutDoLayout_Hook(void* pThis, int cx, int cy) {
 
 winrt::com_ptr<ID2D1Factory> g_d2dFactory;
 winrt::com_ptr<IDWriteFactory> g_dwriteFactory;
+winrt::com_ptr<IDWriteRenderingParams> g_textParams;
+
+// The mod's text is drawn on transparent pixels (over Mica), so without
+// ClearType: grayscale antialiasing. The default natural rendering spreads
+// the stems and the baseline over two gray pixels (blurry next to File
+// Explorer's ClearType text); GDI classic rendering puts them on whole
+// pixels but thin and gray (pixelated). Natural symmetric rendering with the
+// glyphs fitted to the pixel grid vertically keeps the baseline and the
+// horizontal strokes sharp and the curves smooth, and a higher grayscale
+// contrast gives the stems their full color, like WinUI's text.
+void SetCrispText(ID2D1RenderTarget* rt) {
+    rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    if (!g_textParams && g_dwriteFactory) {
+        winrt::com_ptr<IDWriteRenderingParams> defaults;
+        g_dwriteFactory->CreateRenderingParams(defaults.put());
+        float gamma = defaults ? defaults->GetGamma() : 1.8f;
+        float contrast = defaults ? defaults->GetEnhancedContrast() : 0.5f;
+        if (auto factory2 = g_dwriteFactory.try_as<IDWriteFactory2>()) {
+            winrt::com_ptr<IDWriteRenderingParams2> params;
+            if (SUCCEEDED(factory2->CreateCustomRenderingParams(
+                    gamma, std::max(contrast, 1.0f), 1.0f, 0.0f,
+                    DWRITE_PIXEL_GEOMETRY_FLAT,
+                    DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
+                    DWRITE_GRID_FIT_MODE_ENABLED, params.put()))) {
+                g_textParams.copy_from(params.get());
+            }
+        }
+        if (!g_textParams) {
+            g_dwriteFactory->CreateCustomRenderingParams(
+                gamma, contrast, 0.0f, DWRITE_PIXEL_GEOMETRY_FLAT,
+                DWRITE_RENDERING_MODE_GDI_CLASSIC, g_textParams.put());
+        }
+    }
+    if (g_textParams)
+        rt->SetTextRenderingParams(g_textParams.get());
+}
 
 struct TextFormats {
     winrt::com_ptr<IDWriteTextFormat> label;     // 13, left
@@ -2091,11 +5791,13 @@ struct TextFormats {
     winrt::com_ptr<IDWriteTextFormat> center;    // 13, centered
     winrt::com_ptr<IDWriteTextFormat> title;     // 22 semibold, left
     winrt::com_ptr<IDWriteTextFormat> section;   // 14 semibold, left
+    winrt::com_ptr<IDWriteTextFormat> icon12;    // glyphs
     winrt::com_ptr<IDWriteTextFormat> icon14;    // glyphs
     winrt::com_ptr<IDWriteTextFormat> icon16;    // glyphs
     winrt::com_ptr<IDWriteTextFormat> icon18;    // glyphs
     winrt::com_ptr<IDWriteTextFormat> icon32;    // glyphs
     winrt::com_ptr<IDWriteTextFormat> chevron;   // glyphs
+    winrt::com_ptr<IDWriteTextFormat> address;   // 14, left
     winrt::com_ptr<IDWriteInlineObject> ellipsis;
 } g_text;
 
@@ -2156,6 +5858,9 @@ bool InitRendering() {
         return false;
     g_dwriteFactory->CreateEllipsisTrimmingSign(base.get(),
                                                 g_text.ellipsis.put());
+    // Created again, now with the ellipsis.
+    g_text.address = CreateFormat(uiFont, 14, DWRITE_FONT_WEIGHT_NORMAL,
+                                  DWRITE_TEXT_ALIGNMENT_LEADING);
 
     auto icon = [](float size) {
         return CreateFormat(IconFontFamily(), size, DWRITE_FONT_WEIGHT_NORMAL,
@@ -2176,6 +5881,7 @@ bool InitRendering() {
                                 DWRITE_TEXT_ALIGNMENT_LEADING);
     g_text.section = CreateFormat(uiFont, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                                   DWRITE_TEXT_ALIGNMENT_LEADING);
+    g_text.icon12 = icon(12);
     g_text.icon14 = icon(14);
     g_text.icon16 = icon(16);
     g_text.icon18 = icon(18);
@@ -2183,11 +5889,13 @@ bool InitRendering() {
     g_text.chevron = icon(10);
     return g_text.label && g_text.header && g_text.tile && g_text.status &&
            g_text.center && g_text.title && g_text.section && g_text.icon14 &&
-           g_text.icon16 && g_text.icon18 && g_text.icon32 && g_text.chevron;
+           g_text.icon16 && g_text.icon18 && g_text.icon32 && g_text.chevron &&
+           g_text.address && g_text.icon12;
 }
 
 void UninitRendering() {
     g_text = {};
+    g_textParams = nullptr;
     g_dwriteFactory = nullptr;
     g_d2dFactory = nullptr;
 }
@@ -2223,7 +5931,7 @@ Palette GetPalette() {
     bool dark = g_darkMode;
     COLORREF neutral = dark ? RGB(0xFF, 0xFF, 0xFF) : RGB(0, 0, 0);
     Palette p;
-    p.text = ColorF(neutral, dark ? 0.92f : 0.9f);
+    p.text = ColorF(neutral, dark ? 1.0f : 0.9f);
     p.textSecondary = ColorF(neutral, dark ? 0.6f : 0.6f);
     p.hover = ColorF(neutral, dark ? 0.055f : 0.045f);
     p.pressed = ColorF(neutral, dark ? 0.035f : 0.03f);
@@ -2251,6 +5959,9 @@ struct SideItem {
     HICON icon = nullptr;
     PCWSTR glyph = nullptr;
     UINT32 glyphColor = 0;
+    // OneDrive, Network or Linux, listed after the drives in This PC (not on
+    // the Home page, and without a usage bar).
+    bool place = false;
 };
 
 void FreeItems(std::vector<SideItem>& items) {
@@ -2262,6 +5973,31 @@ void FreeItems(std::vector<SideItem>& items) {
     }
     items.clear();
 }
+
+// The folder tree under the drives in This PC (driveFolderTree).
+struct TreeChild {
+    std::wstring name;
+    std::wstring path;
+    bool hasChildren = false;
+};
+
+// The subfolders of a folder, listed by TreeLoadThread.
+struct TreeData {
+    std::wstring path;
+    std::vector<TreeChild> children;
+};
+
+struct TreeEntry {
+    std::vector<TreeChild> children;
+    bool loaded = false;
+    bool loading = false;
+};
+
+struct PathLess {
+    bool operator()(std::wstring const& a, std::wstring const& b) const {
+        return _wcsicmp(a.c_str(), b.c_str()) < 0;
+    }
+};
 
 struct SideData {
     std::vector<SideItem> favorites;
@@ -2398,6 +6134,305 @@ void LoadFavorites(std::vector<SideItem>& favorites) {
     }
 
     ILFree(folderPidl);
+}
+
+// A drive hidden in the sidebar (the "Hidden drives" setting); not the user
+// item.
+bool DriveHidden(SideItem const& drive) {
+    // OneDrive's folder is on a drive too, but isn't one.
+    if (drive.glyph || drive.place || drive.parsing.size() < 2 ||
+        drive.parsing[1] != L':')
+        return false;
+    return g_settings.hiddenDrives.find(towupper(drive.parsing[0])) !=
+           std::wstring::npos;
+}
+
+// The folders of OneDrive's accounts, as OneDrive lists them in the registry.
+struct OneDriveFolders {
+    std::wstring personal;
+    // A work or school account's own OneDrive ("OneDrive - Contoso").
+    std::vector<std::wstring> accounts;
+    // The folders that hold an organization's synced SharePoint and Teams
+    // libraries ("Contoso"), and the organizations' names.
+    std::vector<std::wstring> organizations;
+    std::vector<std::wstring> organizationNames;
+};
+
+bool SamePath(std::wstring const& a, std::wstring const& b) {
+    return !a.empty() && _wcsicmp(a.c_str(), b.c_str()) == 0;
+}
+
+bool ContainsPath(std::vector<std::wstring> const& paths,
+                  std::wstring const& path) {
+    return std::any_of(paths.begin(), paths.end(), [&](auto const& other) {
+        return SamePath(path, other);
+    });
+}
+
+// A string value (environment variables expanded), empty if there's none.
+std::wstring ReadRegPath(HKEY root,
+                         std::wstring const& key,
+                         PCWSTR value) {
+    WCHAR data[1024];
+    DWORD size = sizeof(data);
+    if (RegGetValueW(root, key.c_str(), value, RRF_RT_REG_SZ, nullptr, data,
+                     &size) != ERROR_SUCCESS)
+        return {};
+    std::wstring path = data;
+    while (path.size() > 3 && path.back() == L'\\')
+        path.pop_back();
+    return path;
+}
+
+std::vector<std::wstring> RegSubkeys(std::wstring const& path) {
+    std::vector<std::wstring> names;
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_READ, &key) !=
+        ERROR_SUCCESS)
+        return names;
+    WCHAR name[256];
+    DWORD length = ARRAYSIZE(name);
+    for (DWORD i = 0; RegEnumKeyExW(key, i, name, &length, nullptr, nullptr,
+                                    nullptr, nullptr) == ERROR_SUCCESS;
+         i++) {
+        names.push_back(name);
+        length = ARRAYSIZE(name);
+    }
+    RegCloseKey(key);
+    return names;
+}
+
+OneDriveFolders GetOneDriveFolders() {
+    OneDriveFolders folders;
+    std::wstring const root = L"Software\\Microsoft\\OneDrive\\Accounts";
+    folders.personal =
+        ReadRegPath(HKEY_CURRENT_USER, root + L"\\Personal", L"UserFolder");
+
+    // Business1, Business2, ...
+    std::vector<std::wstring> accounts;
+    for (auto const& account : RegSubkeys(root)) {
+        if (_wcsnicmp(account.c_str(), L"Business", 8) != 0)
+            continue;
+        accounts.push_back(root + L"\\" + account);
+        std::wstring folder =
+            ReadRegPath(HKEY_CURRENT_USER, accounts.back(), L"UserFolder");
+        if (!folder.empty() && !ContainsPath(folders.accounts, folder))
+            folders.accounts.push_back(folder);
+    }
+
+    WCHAR profile[MAX_PATH] = {};
+    GetEnvironmentVariableW(L"USERPROFILE", profile, ARRAYSIZE(profile));
+
+    // Tenants\<organization>: a value per synced library, named by its
+    // folder (<organization folder>\<library>).
+    std::vector<WCHAR> name(16384);
+    for (auto const& account : accounts) {
+        for (auto const& tenant : RegSubkeys(account + L"\\Tenants")) {
+            folders.organizationNames.push_back(tenant);
+            HKEY key;
+            if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                              (account + L"\\Tenants\\" + tenant).c_str(), 0,
+                              KEY_READ, &key) != ERROR_SUCCESS)
+                continue;
+            DWORD length = static_cast<DWORD>(name.size());
+            for (DWORD i = 0;
+                 RegEnumValueW(key, i, name.data(), &length, nullptr, nullptr,
+                               nullptr, nullptr) == ERROR_SUCCESS;
+                 i++, length = static_cast<DWORD>(name.size())) {
+                std::wstring library = name.data();
+                while (!library.empty() && library.back() == L'\\')
+                    library.pop_back();
+                // An account's own folder isn't a library, and the ones
+                // inside it are seen there.
+                bool own = false;
+                for (auto const& folder : folders.accounts) {
+                    if (_wcsnicmp(library.c_str(), folder.c_str(),
+                                  folder.size()) == 0 &&
+                        (library.size() == folder.size() ||
+                         library[folder.size()] == L'\\'))
+                        own = true;
+                }
+                size_t slash = library.rfind(L'\\');
+                // Not a drive's root or the user folder.
+                if (own || slash == std::wstring::npos || slash < 3)
+                    continue;
+                std::wstring folder = library.substr(0, slash);
+                if (!SamePath(folder, profile) &&
+                    !ContainsPath(folders.organizations, folder))
+                    folders.organizations.push_back(folder);
+            }
+            RegCloseKey(key);
+        }
+    }
+    return folders;
+}
+
+// OneDrive, Network and the other devices, shown after This PC when turned
+// on (and there: OneDrive set up).
+void LoadPlaces(std::vector<SideItem>& drives,
+                bool oneDrive,
+                bool oneDriveOrg,
+                bool network,
+                bool otherDevices) {
+    auto add = [&](PIDLIST_ABSOLUTE pidl) -> bool {
+        if (!pidl)
+            return false;
+        SideItem item;
+        item.pidl = pidl;
+        item.parsing = GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEPARSING);
+        item.name = GetPidlName(pidl, SIGDN_NORMALDISPLAY);
+        item.icon = GetPidlIcon(pidl);
+        item.place = true;
+        // A location that doesn't resolve (OneDrive uninstalled, its shell
+        // folder left registered) shows its CLSID as its name: skipped.
+        if (item.name.empty() || item.name.rfind(L"::", 0) == 0 ||
+            item.name.rfind(L"{", 0) == 0) {
+            ILFree(pidl);
+            if (item.icon)
+                DestroyIcon(item.icon);
+            return false;
+        }
+        drives.push_back(std::move(item));
+        return true;
+    };
+    auto known = [](KNOWNFOLDERID const& id) -> PIDLIST_ABSOLUTE {
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        if (FAILED(SHGetKnownFolderIDList(id, 0, nullptr, &pidl)))
+            return nullptr;
+        return pidl;
+    };
+    // The OneDrive folders listed so far, to list each one once.
+    std::vector<std::wstring> oneDrivePaths;
+    if (oneDrive) {
+        // OneDrive's own root (its name and cloud icon), only while OneDrive
+        // is installed and has a folder: after it's uninstalled the root
+        // doesn't resolve (skipped by `add`) even if the folder is left.
+        PWSTR path = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SkyDrive, 0, nullptr,
+                                           &path)) &&
+            path && *path && PathIsDirectoryW(path)) {
+            if (add(known(FOLDERID_SkyDrive)))
+                oneDrivePaths.push_back(path);
+        }
+        CoTaskMemFree(path);
+    }
+
+    // The other roots of File Explorer's navigation pane.
+    std::vector<PIDLIST_ABSOLUTE> others;
+    if (oneDriveOrg || otherDevices) {
+        OneDriveFolders folders = GetOneDriveFolders();
+        // The desktop's items enumerated for the navigation pane, the shell
+        // folders among them (Linux, a phone from Phone Link, cloud storage
+        // providers, ...), without the ones the sidebar shows otherwise or
+        // File Explorer's own.
+        static PCWSTR const kSkipped[] = {
+            L"20D04FE0-3AEA-1069-A2D8-08002B30309D",  // This PC
+            L"F02C1A0D-BE21-4350-88B0-7367FC96EF3C",  // Network
+            L"208D2C60-3AEA-1069-A2D7-08002B30309D",  // Network (old)
+            L"018D5C66-4533-4307-9B53-224DE2ED1FE6",  // OneDrive
+            L"F874310E-B6B7-47DC-BC84-B9E6B38F5903",  // Home
+            L"E88865EA-0E1C-4E20-9AA6-EDCD0212C87C",  // Gallery
+            L"679F85CB-0220-4080-B29B-5540CC05AAB6",  // Quick access
+            L"031E4825-7B94-4DC3-B131-E946B44C8DD5",  // Libraries
+            L"645FF040-5081-101B-9F08-00AA002F954E",  // Recycle Bin
+            L"26EE0668-A00A-44D7-9371-BEB064C98683",  // Control Panel
+            L"21EC2020-3AEA-1069-A2DD-08002B30309D",  // All Control Panel items
+            L"59031A47-3F72-44A7-89C5-5595FE6B30EE",  // User files
+            L"5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0",  // Control Panel (home)
+            L"4336A54D-038B-4685-AB02-99BB52D3FB8B",  // Public
+        };
+        winrt::com_ptr<IShellFolder> desktop;
+        winrt::com_ptr<IEnumIDList> items;
+        if (SUCCEEDED(SHGetDesktopFolder(desktop.put())) &&
+            SUCCEEDED(desktop->EnumObjects(
+                nullptr, SHCONTF_FOLDERS | SHCONTF_NAVIGATION_ENUM,
+                items.put())) &&
+            items) {
+            PITEMID_CHILD child = nullptr;
+            while (!g_unloading && items->Next(1, &child, nullptr) == S_OK) {
+                PIDLIST_ABSOLUTE pidl =
+                    reinterpret_cast<PIDLIST_ABSOLUTE>(ILClone(child));
+                CoTaskMemFree(child);
+                if (!pidl)
+                    continue;
+                std::wstring parsing =
+                    GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEPARSING);
+                bool shellFolder = parsing.rfind(L"::{", 0) == 0;
+                bool skipped = false;
+                for (PCWSTR clsid : kSkipped) {
+                    if (shellFolder && _wcsnicmp(parsing.c_str() + 3, clsid,
+                                                 wcslen(clsid)) == 0) {
+                        skipped = true;
+                    }
+                }
+                if (skipped) {
+                    ILFree(pidl);
+                    continue;
+                }
+
+                // The roots of OneDrive for work or school: one per account
+                // and one per organization with synced libraries. They're
+                // known by their folder, as OneDrive can name them anything.
+                std::wstring path = GetPidlName(pidl, SIGDN_FILESYSPATH);
+                std::wstring icon;
+                if (shellFolder) {
+                    std::wstring key = L"CLSID\\" + parsing.substr(2, 38);
+                    if (path.empty()) {
+                        path = ReadRegPath(HKEY_CLASSES_ROOT,
+                                           key + L"\\Instance\\InitPropertyBag",
+                                           L"TargetFolderPath");
+                    }
+                    icon = ReadRegPath(HKEY_CLASSES_ROOT,
+                                       key + L"\\DefaultIcon", nullptr);
+                }
+                bool org = ContainsPath(folders.accounts, path) ||
+                           ContainsPath(folders.organizations, path);
+                if (shellFolder && !org) {
+                    std::wstring name = GetPidlName(pidl, SIGDN_NORMALDISPLAY);
+                    org = name.rfind(L"OneDrive", 0) == 0 ||
+                          ContainsPath(folders.organizationNames, name) ||
+                          StrStrIW(icon.c_str(), L"\\OneDrive.exe");
+                }
+                if (org) {
+                    // Shown with the OneDrive settings only.
+                    bool show = oneDriveOrg &&
+                                !SamePath(path, folders.personal) &&
+                                !ContainsPath(oneDrivePaths, path) &&
+                                (path.empty() || PathIsDirectoryW(path.c_str()));
+                    if (!show)
+                        ILFree(pidl);
+                    else if (add(pidl) && !path.empty())
+                        oneDrivePaths.push_back(path);
+                } else if (otherDevices && shellFolder) {
+                    others.push_back(pidl);
+                } else {
+                    ILFree(pidl);
+                }
+            }
+        }
+
+        // The ones without a root in the navigation pane: the folder itself.
+        if (oneDriveOrg) {
+            for (auto const* paths :
+                 {&folders.accounts, &folders.organizations}) {
+                for (auto const& path : *paths) {
+                    if (g_unloading || ContainsPath(oneDrivePaths, path) ||
+                        !PathIsDirectoryW(path.c_str()))
+                        continue;
+                    PIDLIST_ABSOLUTE pidl = nullptr;
+                    if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr,
+                                                     &pidl, 0, nullptr)) &&
+                        add(pidl))
+                        oneDrivePaths.push_back(path);
+                }
+            }
+        }
+    }
+
+    if (network)
+        add(known(FOLDERID_NetworkFolder));
+    for (PIDLIST_ABSOLUTE pidl : others)
+        add(pidl);
 }
 
 void LoadDrives(std::vector<SideItem>& drives, bool userFolder) {
@@ -2756,6 +6791,16 @@ constexpr UINT kMsgCloneCommand = WM_APP + 16;
 // The shell's notification of a drive added, removed or changed
 // (SHChangeNotifyRegister): the drives are loaded again.
 constexpr UINT kMsgDrivesChanged = WM_APP + 17;
+// The subfolders of a folder in the This PC tree (lParam: a heap TreeData).
+constexpr UINT kMsgTreeData = WM_APP + 40;
+// The size of the selected folders, counted by FolderSizeThread (wParam: the
+// job's number, kFolderSizeDone set when finished; lParam: bytes so far).
+constexpr UINT kMsgFolderSize = WM_APP + 30;
+constexpr WPARAM kFolderSizeDone = 0x80000000;
+// The folder sizes of the file lists were counted (FolderSizeColumn): lists
+// sorted by size are sorted again, in two steps (SortBySizeAgain).
+constexpr UINT kMsgFolderSizesCounted = WM_APP + 31;
+constexpr UINT_PTR kTimerSizeSort = 11;
 constexpr UINT_PTR kTimerTick = 1;
 constexpr UINT_PTR kTimerUnnudge = 2;
 constexpr UINT_PTR kTimerReloadFavorites = 3;
@@ -2771,12 +6816,18 @@ constexpr UINT_PTR kTimerOpenInTab = 5;
 constexpr UINT_PTR kTimerSettle = 7;
 // Follows the mouse over the caption buttons (UpdateCaptionTint).
 constexpr UINT_PTR kTimerCaption = 8;
+// Asks File Explorer for the header's height again after XAML laid out a
+// change of the header's rows (ScheduleHeaderHeight).
+constexpr UINT_PTR kTimerHeaderHeight = 9;
+// Removes the files dragged out of the shelf which were moved away meanwhile.
+constexpr UINT_PTR kTimerShelfPrune = 10;
 constexpr UINT kMsgGetShellBrowser = WM_USER + 7;
 
 // Width of the collapsed sidebar, and room made left of the tabs for the
 // sidebar button, in DIPs.
 constexpr int kRailWidth = 52;
 constexpr int kToggleSize = 34;
+constexpr int kTabNavButtonW = 32;  // A navigation button in the tab row.
 constexpr double kTabsShift = 48;
 
 enum HitKind {
@@ -2798,6 +6849,15 @@ enum HitKind {
     kHitNav,
     kHitViewMode,
     kHitGit,  // The git branch in the bottom bar: opens the branch popover.
+    kHitHomeAddress,  // The Home page's address bar: type a path.
+    kHitThisPcOpen,   // The button on the This PC header: opens This PC.
+    // A folder in the This PC tree, and the arrow which expands a drive or
+    // folder; index into `treeRows`.
+    kHitTreeFolder,
+    kHitTreeToggle,
+    // The terminal: 0 the bottom bar's button, 1 the shell picker, 2 hide,
+    // 3 close.
+    kHitTerminal,
 };
 
 struct Hit {
@@ -2896,11 +6956,21 @@ struct WindowState {
     std::vector<std::tuple<winrt::weak_ref<wf::IInspectable>,
                            winrt::event_token, winrt::event_token>>
         tabPointerTokens;
+    // Keeps the tabs' TabContainer border at 0 when a visual state (hover,
+    // selected) sets it back; see WatchTabBorder.
+    std::vector<std::tuple<winrt::weak_ref<wf::IInspectable>,
+                           mux::DependencyProperty, int64_t>>
+        tabBorderCallbacks;
     winrt::weak_ref<wf::IInspectable> tabSelector;
     winrt::event_token tabSelectionToken{};
     bool xamlZone = false;       // The top of the sidebar is XAML.
     bool xamlFavHeader = false;  // Including the Favorites header.
     bool xamlToggle = false;     // The sidebar button in the tab row is XAML.
+    // The navigation buttons in the tab row, right of the sidebar button, in
+    // client pixels (empty when not there), and their XAML buttons.
+    RECT tabNavRect{};
+    muxc::Primitives::Popup tabNavPopup{nullptr};
+    winrt::weak_ref<wf::IInspectable> tabNavButtons[4];
 
     MARGINS appliedMargins{-2, -2, -2, -2};
     MARGINS explorerMargins{};
@@ -2932,6 +7002,7 @@ struct WindowState {
     SIZE captionLayoutSize{};
     int captionEdges[4]{};
     bool layoutPosted = false;
+    int headerHeightRefreshes = 0;
     std::vector<SavedValue> saved;
     winrt::weak_ref<wf::IInspectable> navBar;
     winrt::weak_ref<wf::IInspectable> commandBarControl;
@@ -3056,6 +7127,13 @@ struct WindowState {
     ULONGLONG lastLoad = 0;
     ULONG drivesNotify = 0;
     std::wstring currentParsing;
+    // The current folder's path as shown in the address bar instead of the
+    // breadcrumb ("Show the full path").
+    std::wstring addressPath;
+    // File Explorer's icons switched to the other mode's file (ApplyThemeIcons),
+    // with their original file.
+    std::vector<std::pair<winrt::weak_ref<wf::IInspectable>, winrt::hstring>>
+        themeIcons;
     std::wstring statusText;
     // The git branch of the current folder (empty when not in a repository
     // or Git isn't installed), the folder it was read for and when.
@@ -3070,6 +7148,51 @@ struct WindowState {
     RECT viewButtonsRect{};
     // The git branch in the status bar (clickable), in client pixels.
     RECT gitRect{};
+    // The terminal (see "Terminal"): shown below the file list, above the
+    // bottom bar. The session keeps running while the pane is hidden.
+    bool termOpen = false;
+    int termPx = 0;  // The pane's height, header included.
+    HWND termHost = nullptr;
+    HWND termConsole = nullptr;
+    HANDLE termJob = nullptr;
+    HANDLE termProcess = nullptr;
+    DWORD termPid = 0;
+    int termShell = 0;
+    ULONGLONG termStart = 0;
+    // The Windows Terminal look was applied (or given up on), and tries left.
+    bool termStyled = false;
+    int termStyleTries = 0;
+    COLORREF termBack = RGB(0, 0, 0);
+    // In client pixels: the whole pane, its header, and the bottom bar's
+    // button.
+    RECT termRect{};
+    RECT termHeaderRect{};
+    RECT termButtonRect{};
+    bool termDragging = false;
+    // Mouse input of a press over the console is being passed on to it.
+    bool termForwarding = false;
+    // A left press over the console, held back until it's a drag.
+    bool termPressHeld = false;
+    POINT termPressPoint{};
+    LPARAM termPressParam = 0;
+    WPARAM termPressKeys = 0;
+    // The shell attached to the console (for the console API).
+    DWORD termClientPid = 0;
+    // The cursor's DECSCUSR sequence, and the hook on conhost's console
+    // events that applies it again (ReapplyTerminalCursor).
+    PCWSTR termCursor = nullptr;
+    HWINEVENTHOOK termEventHook = nullptr;
+    // Until then, events are the mod's own write's.
+    ULONGLONG termCursorQuietUntil = 0;
+    // conhost's (hidden) vertical scroll bar: its width, its state, and the
+    // pane's thin scroll bar (track in client pixels) being dragged.
+    int termScrollBarPx = 0;
+    SCROLLINFO termScroll{};
+    RECT termTrackRect{};
+    bool termScrollDragging = false;
+    int termScrollGrab = 0;
+    int termDragY = 0;
+    int termDragH = 0;
     struct {
         int count = -1;
         int selected = -1;
@@ -3078,6 +7201,19 @@ struct WindowState {
         std::wstring folder;
         ULONGLONG time = 0;
     } statusKey;
+    // The size of the selected folders (showFolderSize): the folders counted
+    // (their paths, each followed by |), the job counting them, and the bytes
+    // counted so far.
+    struct {
+        std::wstring key;
+        UINT job = 0;
+        std::shared_ptr<std::atomic<bool>> cancel;
+        ULONGLONG size = 0;
+        bool done = true;
+    } folderSize;
+
+    // File lists which are being sorted by size again (SortBySizeAgain).
+    std::vector<winrt::com_ptr<IFolderView2>> sizeSortViews;
     std::map<std::wstring, HICON> shelfIcons;
 
     // Home page.
@@ -3102,7 +7238,26 @@ struct WindowState {
     D2D1_POINT_2F homeGrabOffset{};  // Pointer from the tile's corner.
     float homeScroll = 0;
     float homeMaxScroll = 0;
+    // The scrolled part of the Home page, below its address row.
     D2D1_RECT_F homeZone{};
+    // The Home page's address row is drawn where File Explorer's (hidden)
+    // one is: its navigation buttons, address bar and search box, in client
+    // pixels (empty when not shown), and the row's bottom.
+    RECT homeNavRects[4]{};
+    RECT homeAddressRect{};
+    int homeHeaderBottom = -1;
+    // Typing a path in the Home page's address bar: the text, the caret and
+    // the selection's other end (indexes into the text), how far the text is
+    // scrolled, and the box, in DIPs.
+    bool homeEditing = false;
+    std::wstring homeEditText;
+    int homeEditCaret = 0;
+    int homeEditAnchor = 0;
+    float homeEditScroll = 0;
+    bool homeCaretOn = true;
+    D2D1_RECT_F homeAddressBox{};
+    winrt::weak_ref<wf::IInspectable> addressGrid;
+    winrt::weak_ref<wf::IInspectable> searchBox;
 
     // Reordering favorites by dragging them.
     bool favDragging = false;
@@ -3130,11 +7285,31 @@ struct WindowState {
     bool trackingMouse = false;
     float scrollY = 0;
     float maxScroll = 0;
+    // The shelf pinned to the bottom (shelfAtBottom) scrolls on its own.
+    float shelfScrollY = 0;
+    float shelfMaxScroll = 0;
+    D2D1_RECT_F shelfListZone{};
+    // The folder tree under the drives (driveFolderTree): the subfolders
+    // listed so far, the expanded folders, and the folder of each tree row
+    // as painted last (the index of the kHitTree* hits).
+    std::map<std::wstring, TreeEntry, PathLess> tree;
+    std::set<std::wstring, PathLess> treeExpanded;
+    std::vector<std::wstring> treeRows;
+    HICON treeFolderIcon = nullptr;
     bool favoritesExpanded = true;
     bool drivesExpanded = true;
     bool shelfExpanded = true;
+    // The selected shelf items (paths), and where a Shift+click range starts.
+    std::set<std::wstring> shelfSelected;
+    std::wstring shelfAnchor;
+    // Dragged out of the shelf: checked again a bit later, as File Explorer
+    // may move them after the drop returned (kTimerShelfPrune).
+    std::vector<std::wstring> shelfPrune;
+    int shelfPruneTicks = 0;
     bool dropHover = false;
     bool favoritesDropHover = false;
+    // The favorite whose folder the dragged items would be dropped into.
+    int favoriteFolderDrop = -1;
     bool sideLoaded = false;
     winrt::com_ptr<IContextMenu2> menu2;
     winrt::com_ptr<IContextMenu3> menu3;
@@ -3215,6 +7390,21 @@ int SidebarDip(WindowState* s) {
     return g_settings.sidebarWidth;
 }
 
+// The extra room left of the tabs when they're lined up with the panel
+// ("Tabs alignment": Content panel), in DIPs: from the collapsed sidebar's
+// edge to the panel's. The remembered shift (tabShift10) is without it, so
+// that it stays valid for every sidebar width.
+// With the navigation buttons in the tab row, the tabs start right of them.
+double PanelTabsExtraDip(WindowState* s) {
+    int rail = Scale(s, kRailWidth);
+    int target = rail;
+    if (g_settings.navButtonsInTabs && !IsRectEmpty(&s->tabNavRect))
+        target = std::max<int>(target, s->tabNavRect.right + Scale(s, 6));
+    if (g_settings.tabsAlignPanel && s->asideW > 0)
+        target = std::max(target, s->asideW);
+    return (target - rail) * 96.0 / s->dpi;
+}
+
 WindowState* FindWindowState(HWND hWnd) {
     std::lock_guard<std::mutex> lock(g_windowsMutex);
     auto it = g_windows.find(hWnd);
@@ -3224,6 +7414,8 @@ WindowState* FindWindowState(HWND hWnd) {
 constexpr UINT kMsgTryHeader = WM_APP + 9;
 // The header was laid out again: the panel follows it right away.
 constexpr UINT kMsgHeaderLayout = WM_APP + 10;
+// The command bar was hidden: File Explorer measures its header again.
+constexpr UINT kMsgHeaderHeight = WM_APP + 12;
 
 // Where the tabs and the new tab button were moved to, in DIPs, remembered
 // across windows and sessions so that a new window puts them there from the
@@ -3286,13 +7478,11 @@ void LoadFavoriteOrder() {
     std::vector<std::wstring> order;
     int count = Wh_GetIntValue(L"favoriteOrderCount", 0);
     for (int i = 0; i < count && i < 200; i++) {
-        WCHAR buffer[1024];
-        buffer[0] = 0;
-        Wh_GetStringValue(FavoriteOrderValueName(i).c_str(), buffer,
-                          ARRAYSIZE(buffer));
-        buffer[ARRAYSIZE(buffer) - 1] = 0;
-        if (*buffer)
-            order.push_back(buffer);
+        // Full parsing paths, which can be long.
+        std::wstring parsing =
+            ReadStoredString(FavoriteOrderValueName(i).c_str());
+        if (!parsing.empty())
+            order.push_back(std::move(parsing));
     }
     std::lock_guard<std::mutex> lock(g_favoriteOrderMutex);
     g_favoriteOrder = std::move(order);
@@ -3652,6 +7842,21 @@ mux::FrameworkElement FindByName(mux::DependencyObject const& root,
     return FindElement(root, {}, name);
 }
 
+// All elements with the name, depth first.
+void FindAllByName(mux::DependencyObject const& root,
+                   PCWSTR name,
+                   std::vector<mux::FrameworkElement>* found) {
+    int count = muxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < count; i++) {
+        auto child = muxm::VisualTreeHelper::GetChild(root, i);
+        if (auto element = child.try_as<mux::FrameworkElement>();
+            element && element.Name() == name) {
+            found->push_back(element);
+        }
+        FindAllByName(child, name, found);
+    }
+}
+
 void SaveAndSet(WindowState* s,
                 mux::DependencyObject const& object,
                 mux::DependencyProperty const& property,
@@ -3679,6 +7884,127 @@ void TeardownRoundedTabs(WindowState* s);
 void UpdateRoundedTabs(WindowState* s);
 void UpdateHeaderForHome(WindowState* s);
 
+constexpr WCHAR kPathTextName[] = L"ExplorerNewLookPath";
+
+// The grid of the breadcrumb, where the full path's text goes; it has no
+// text of its own.
+muxc::Grid PathGrid(mux::FrameworkElement const& navBar,
+                    mux::FrameworkElement* breadcrumb = nullptr) {
+    auto bar = FindByName(navBar, L"PART_BreadcrumbBar");
+    if (breadcrumb)
+        *breadcrumb = bar;
+    return bar ? muxm::VisualTreeHelper::GetParent(bar).try_as<muxc::Grid>()
+               : nullptr;
+}
+
+// Removes the text showing the full path ("Show the full path"); with
+// `keep`, all but one, which is returned.
+muxc::TextBlock RemovePathTexts(muxc::Grid const& grid, bool keep) {
+    muxc::TextBlock kept{nullptr};
+    auto children = grid.Children();
+    for (uint32_t i = children.Size(); i-- > 0;) {
+        auto child = children.GetAt(i).try_as<muxc::TextBlock>();
+        if (!child)
+            continue;
+        if (keep && !kept && child.Name() == kPathTextName) {
+            kept = child;
+            continue;
+        }
+        children.RemoveAt(i);
+    }
+    return kept;
+}
+
+// In light mode, the panel's part of the header is opaque. The address bar's
+// grid reaches above its row, into the gap below the tabs, where the sidebar
+// window draws the backdrop's tint over it, cutting off its rounded corners.
+// The grid is left transparent, and this border, from the row's top, draws
+// the panel's top with its corners.
+constexpr WCHAR kPanelTopName[] = L"ExplorerNewLookPanelTop";
+
+winrt::Windows::UI::Color XamlColor(COLORREF color, BYTE alpha);
+
+muxc::Grid PanelTopGrid(mux::FrameworkElement const& navBar) {
+    return FindByName(navBar, L"NavigationBarControlGrid").try_as<muxc::Grid>();
+}
+
+muxc::Border FindPanelTop(muxc::Grid const& grid) {
+    for (auto const& child : grid.Children()) {
+        if (auto border = child.try_as<muxc::Border>();
+            border && border.Name() == kPanelTopName) {
+            return border;
+        }
+    }
+    return nullptr;
+}
+
+void ApplyPanelTop(WindowState* s, mux::FrameworkElement const& navBar) {
+    if (g_darkMode)
+        return;
+    auto grid = PanelTopGrid(navBar);
+    if (!grid)
+        return;
+    // Around the corners, the tab row's tint.
+    if (s->tabRowTinted) {
+        BackdropTintColor tint = BackdropTint();
+        auto color = XamlColor(
+            tint.color, static_cast<BYTE>(std::lround(tint.alpha * 255)));
+        auto brush = grid.Background().try_as<muxm::SolidColorBrush>();
+        if (!brush || brush.Color() != color) {
+            SaveAndSet(s, grid, muxc::Panel::BackgroundProperty(),
+                       muxm::SolidColorBrush(color));
+        }
+    }
+    auto border = FindPanelTop(grid);
+    if (!border) {
+        double radius = g_settings.panelRadius;
+        border = muxc::Border();
+        border.Name(kPanelTopName);
+        border.IsHitTestVisible(false);
+        border.CornerRadius(mux::CornerRadius{radius, radius, 0, 0});
+        border.Background(
+            muxm::SolidColorBrush(XamlColor(PanelColor(), 255)));
+        muxc::Grid::SetRowSpan(border, 16);
+        muxc::Grid::SetColumnSpan(border, 16);
+        grid.Children().InsertAt(0, border);
+    }
+    // Over the grid's padding too.
+    auto padding = grid.Padding();
+    double top = navBar.TransformToVisual(grid).TransformPoint({0, 0}).Y;
+    mux::Thickness margin{-padding.Left, std::max(top, 0.0) - padding.Top,
+                          -padding.Right, -padding.Bottom};
+    auto current = border.Margin();
+    if (current.Left != margin.Left || current.Top != margin.Top ||
+        current.Right != margin.Right || current.Bottom != margin.Bottom) {
+        border.Margin(margin);
+    }
+}
+
+void RemovePanelTop(WindowState* s) {
+    try {
+        auto object = s->navBar.get();
+        auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
+        auto grid = navBar ? PanelTopGrid(navBar) : nullptr;
+        auto border = grid ? FindPanelTop(grid) : nullptr;
+        uint32_t index;
+        if (border && grid.Children().IndexOf(border, index))
+            grid.Children().RemoveAt(index);
+    } catch (...) {
+    }
+}
+
+void RemovePathTexts(WindowState* s) {
+    try {
+        auto object = s->navBar.get();
+        auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
+        if (auto grid = navBar ? PathGrid(navBar) : nullptr)
+            RemovePathTexts(grid, false);
+    } catch (...) {
+    }
+}
+
+void RestoreThemeIcons(WindowState* s);
+
 void RestoreHeader(WindowState* s) {
     if (s->layoutRevoker) {
         try {
@@ -3699,6 +8025,9 @@ void RestoreHeader(WindowState* s) {
     } catch (...) {
     }
     s->captionPatch = nullptr;
+    RemovePathTexts(s);
+    RemovePanelTop(s);
+    RestoreThemeIcons(s);
     s->tintGradient = nullptr;
     s->tintRow = nullptr;
     s->captionHover = -1;
@@ -3720,6 +8049,16 @@ void RestoreHeader(WindowState* s) {
         }
     }
     s->saved.clear();
+    // Laid out now, so that the header's height asked for next (the rows may
+    // have been hidden) is the restored one.
+    try {
+        auto object = s->navBar.get();
+        auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
+        auto xamlRoot = navBar ? navBar.XamlRoot() : nullptr;
+        if (auto content = xamlRoot ? xamlRoot.Content() : nullptr)
+            content.UpdateLayout();
+    } catch (...) {
+    }
     s->navBar = nullptr;
     s->commandBarControl = nullptr;
     s->clearedCommandBar = nullptr;
@@ -3784,6 +8123,9 @@ winrt::Windows::UI::Color XamlColor(COLORREF color, BYTE alpha) {
 bool HeaderGapActive();
 constexpr int kHeaderGapDip = 6;
 
+double CommandBarTrimDip();
+double CommandBarFirstMarginDip();
+
 void UpdateHeaderMargins(WindowState* s) {
     if (!s->headerApplied)
         return;
@@ -3798,8 +8140,10 @@ void UpdateHeaderMargins(WindowState* s) {
             object.as<mux::FrameworkElement>().Margin(margin);
         }
         if (auto object = s->commandBarControl.get()) {
-            object.as<mux::FrameworkElement>().Margin(
-                AddThickness(s->commandBase, left, right));
+            auto margin = AddThickness(s->commandBase, left, right);
+            margin.Top -= CommandBarTrimDip();
+            margin.Top += CommandBarFirstMarginDip();
+            object.as<mux::FrameworkElement>().Margin(margin);
         }
     } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult().value);
@@ -3890,11 +8234,24 @@ void AlignHeaderInsets(WindowState* s) {
         auto navBar = navObject.as<mux::FrameworkElement>();
         auto commandBar = commandObject.as<mux::FrameworkElement>();
         double commandWidth = commandBar.ActualWidth();
-        if (navBar.ActualWidth() <= 0 || commandWidth <= 0)
+        // Only against a shown command bar: just after it's hidden (or the
+        // address bar), its old size is still there until the next layout,
+        // and its items' positions are wrong.
+        if (navBar.ActualWidth() <= 0 || commandWidth <= 0 ||
+            commandBar.Visibility() != mux::Visibility::Visible ||
+            navBar.Visibility() != mux::Visibility::Visible ||
+            commandBar.ActualHeight() <= 0 || !g_settings.showCommandBar ||
+            !g_settings.showAddressBar) {
             return;
+        }
         BarExtents nav, command;
         FindBarExtents(navBar, navBar, nav);
         FindBarExtents(commandBar, commandBar, command);
+        if (!g_settings.showSearchBox) {
+            // The address bar can be wider than the extents' filter allows.
+            if (auto grid = FindByName(navBar, L"FileExplorerAddressBarGrid"))
+                nav.last = grid;
+        }
         if (!nav.first || !nav.last || !command.first || !command.last)
             return;
         // Everything in the command bar's coordinates, whose edges are the
@@ -4288,12 +8645,170 @@ void UpdateCaptionTint(WindowState* s) {
     }
 }
 
+// The "Show the search box" setting: the search box is collapsed, and its
+// column (3* of the address bar row) made Auto, so the address bar takes its
+// room.
+void ApplySearchBox(WindowState* s, mux::FrameworkElement const& navBar) {
+    if (g_settings.showSearchBox)
+        return;
+    auto search = FindByName(navBar, L"FileExplorerSearchBox");
+    if (!search)
+        return;
+    if (search.Visibility() != mux::Visibility::Collapsed) {
+        SaveAndSet(s, search, mux::UIElement::VisibilityProperty(),
+                   winrt::box_value(mux::Visibility::Collapsed));
+    }
+    auto grid =
+        muxm::VisualTreeHelper::GetParent(search).try_as<muxc::Grid>();
+    if (!grid)
+        return;
+    int column = muxc::Grid::GetColumn(search);
+    auto columns = grid.ColumnDefinitions();
+    if (column < 0 || column >= static_cast<int>(columns.Size()))
+        return;
+    auto definition = columns.GetAt(column);
+    if (definition.Width().GridUnitType != mux::GridUnitType::Auto) {
+        SaveAndSet(s, definition, muxc::ColumnDefinition::WidthProperty(),
+                   winrt::box_value(mux::GridLengthHelper::Auto()));
+    }
+}
+
+// The "Show the full path" setting: the breadcrumb is collapsed, and a text
+// with the folder's path shown in its column. Clicks go through the text, so
+// that clicking it still edits the path.
+void ApplyFullPath(WindowState* s, mux::FrameworkElement const& navBar) {
+    if (!g_settings.addressFullPath)
+        return;
+    mux::FrameworkElement breadcrumb{nullptr};
+    auto grid = PathGrid(navBar, &breadcrumb);
+    if (!grid)
+        return;
+    if (breadcrumb.Visibility() != mux::Visibility::Collapsed) {
+        SaveAndSet(s, breadcrumb, mux::UIElement::VisibilityProperty(),
+                   winrt::box_value(mux::Visibility::Collapsed));
+    }
+    // Found in the grid each time (the address bar may be rebuilt).
+    muxc::TextBlock text = RemovePathTexts(grid, true);
+    if (!text) {
+        text = muxc::TextBlock();
+        text.Name(kPathTextName);
+        text.VerticalAlignment(mux::VerticalAlignment::Center);
+        text.TextTrimming(mux::TextTrimming::CharacterEllipsis);
+        text.TextWrapping(mux::TextWrapping::NoWrap);
+        text.IsHitTestVisible(false);
+        text.Margin(mux::Thickness{4, 0, 4, 1});
+        muxc::Grid::SetColumn(text, muxc::Grid::GetColumn(breadcrumb));
+        muxc::Grid::SetRow(text, muxc::Grid::GetRow(breadcrumb));
+        grid.Children().Append(text);
+    }
+    if (text.Text() != s->addressPath)
+        text.Text(s->addressPath);
+}
+
+// Shows the current folder's path in the text, if there is one.
+void UpdatePathText(WindowState* s) {
+    try {
+        auto object = s->navBar.get();
+        auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
+        auto text = navBar ? FindByName(navBar, kPathTextName)
+                                 .try_as<muxc::TextBlock>()
+                           : nullptr;
+        if (text && text.Text() != s->addressPath)
+            text.Text(s->addressPath);
+    } catch (...) {
+    }
+}
+
+// In light mode, the address bar and the search box have a 70% white
+// background, made for File Explorer's gray header: on the panel (white by
+// default) they would not show. They get a faint gray instead.
+void ApplyLightInputs(WindowState* s, mux::FrameworkElement const& navBar) {
+    if (g_darkMode)
+        return;
+    muxm::SolidColorBrush fill(XamlColor(RGB(0, 0, 0), 0x0D));
+    muxm::SolidColorBrush border(XamlColor(RGB(0, 0, 0), 0x0F));
+    if (auto address = FindByName(navBar, L"FileExplorerAddressBarGrid")) {
+        if (auto root = FindByName(address, L"PART_LayoutRoot")
+                            .try_as<muxc::Panel>()) {
+            if (root.Background() != fill)
+                SaveAndSet(s, root, muxc::Panel::BackgroundProperty(), fill);
+        }
+    }
+    if (auto search = FindByName(navBar, L"FileExplorerSearchBox")
+                          .try_as<muxc::Control>()) {
+        if (search.Background() != fill) {
+            SaveAndSet(s, search, muxc::Control::BackgroundProperty(), fill);
+            SaveAndSet(s, search, muxc::Control::BorderBrushProperty(), border);
+        }
+    }
+}
+
+// Some of File Explorer's icons (New, Details, the preview pane, the address
+// bar's root) are SVG files of its dark or light mode, chosen when they're
+// created: after a mode change (the color mode setting, or Windows), they keep
+// the other mode's colors, white on light or dark on dark. Their files are
+// switched to the current mode's.
+void ApplyThemeIcons(WindowState* s, mux::DependencyObject const& root) {
+    PCWSTR want = g_darkMode ? L"/theme-dark/" : L"/theme-light/";
+    PCWSTR other = g_darkMode ? L"/theme-light/" : L"/theme-dark/";
+    int count = muxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < count; i++) {
+        auto child = muxm::VisualTreeHelper::GetChild(root, i);
+        if (auto image = child.try_as<muxc::Image>()) {
+            auto svg = image.Source().try_as<muxm::Imaging::SvgImageSource>();
+            auto uri = svg ? svg.UriSource() : nullptr;
+            if (uri) {
+                std::wstring text(uri.AbsoluteUri());
+                size_t at = text.find(other);
+                if (at != std::wstring::npos) {
+                    auto weak = TryMakeWeak(svg);
+                    if (weak) {
+                        s->themeIcons.push_back({weak, uri.AbsoluteUri()});
+                        text.replace(at, wcslen(other), want);
+                        svg.UriSource(wf::Uri(text));
+                    }
+                }
+            }
+            continue;
+        }
+        ApplyThemeIcons(s, child);
+    }
+}
+
+void RestoreThemeIcons(WindowState* s) {
+    for (auto const& [weak, original] : s->themeIcons) {
+        try {
+            if (auto object = weak.get()) {
+                object.as<muxm::Imaging::SvgImageSource>().UriSource(
+                    wf::Uri(original));
+            }
+        } catch (...) {
+        }
+    }
+    s->themeIcons.clear();
+}
+
+void ApplyAddressBarParts(WindowState* s, mux::FrameworkElement const& navBar) {
+    try {
+        ApplyThemeIcons(s, navBar);
+        if (auto object = s->commandBarControl.get())
+            ApplyThemeIcons(s, object.as<mux::DependencyObject>());
+        ApplySearchBox(s, navBar);
+        ApplyFullPath(s, navBar);
+        ApplyLightInputs(s, navBar);
+        ApplyPanelTop(s, navBar);
+    } catch (...) {
+        Wh_Log(L"Error %08X", winrt::to_hresult().value);
+    }
+}
+
 // Hides the address bar's navigation buttons, or sets the gap between them.
 // Also run each time the header is laid out: when the header is first
 // applied the buttons may not be created yet, and they may be recreated.
 void ApplyNavButtons(WindowState* s, mux::FrameworkElement const& navBar) {
     static PCWSTR const kNavButtonNames[] = {L"backButton", L"forwardButton",
                                              L"upButton", L"refreshButton"};
+    ApplyAddressBarParts(s, navBar);
     for (int i = 0; i < 4; i++) try {
         mux::FrameworkElement button{nullptr};
         if (auto object = s->navButtons[i].get())
@@ -4305,7 +8820,7 @@ void ApplyNavButtons(WindowState* s, mux::FrameworkElement const& navBar) {
         }
         if (!button)
             continue;
-        if (g_settings.navButtonsInSidebar) {
+        if (g_settings.navButtonsInSidebar || g_settings.navButtonsInTabs) {
             if (button.Visibility() != mux::Visibility::Collapsed) {
                 SaveAndSet(s, button, mux::UIElement::VisibilityProperty(),
                            winrt::box_value(mux::Visibility::Collapsed));
@@ -4345,10 +8860,7 @@ bool ApplyHeader(WindowState* s, mux::XamlRoot const& xamlRoot) {
     double radius = g_settings.panelRadius;
     muxm::SolidColorBrush transparent(XamlColor(RGB(0, 0, 0), 0));
     // A translucent panel is drawn as a whole by the sidebar window, behind
-    // the header.
-    muxm::SolidColorBrush panelBrush =
-        g_darkMode ? transparent
-                   : muxm::SolidColorBrush(XamlColor(PanelColor(), 255));
+    // the header; an opaque one by ApplyPanelTop.
 
     s->navBase = navBar.Margin();
     SaveAndSet(s, navBar, mux::FrameworkElement::MarginProperty(),
@@ -4358,7 +8870,8 @@ bool ApplyHeader(WindowState* s, mux::XamlRoot const& xamlRoot) {
     ApplyNavButtons(s, navBar);
     if (auto grid = FindByName(navBar, L"NavigationBarControlGrid")
                         .try_as<muxc::Grid>()) {
-        SaveAndSet(s, grid, muxc::Panel::BackgroundProperty(), panelBrush);
+        // In light mode, the panel's top is drawn by ApplyPanelTop.
+        SaveAndSet(s, grid, muxc::Panel::BackgroundProperty(), transparent);
         SaveAndSet(s, grid, muxc::Grid::CornerRadiusProperty(),
                    winrt::box_value(mux::CornerRadius{radius, radius, 0, 0}));
     }
@@ -4375,7 +8888,8 @@ bool ApplyHeader(WindowState* s, mux::XamlRoot const& xamlRoot) {
     if (auto tabList = FindByName(content, L"TabListView")) {
         s->tabListBase = tabList.Margin();
         double cached = LoadShift(L"tabShift10", &g_tabShiftDip);
-        s->tabListShift = cached != kUnknownShift ? cached : kTabsShift;
+        s->tabListShift = (cached != kUnknownShift ? cached : kTabsShift) +
+                          PanelTabsExtraDip(s);
         // Saved for the restore; ApplyTabShift sets it.
         SaveAndSet(s, tabList, mux::FrameworkElement::MarginProperty(),
                    winrt::box_value(s->tabListBase));
@@ -4447,9 +8961,510 @@ bool ApplyHeader(WindowState* s, mux::XamlRoot const& xamlRoot) {
 
     UpdateHeaderMargins(s);
     UpdateRoundedTabs(s);
+    // The margins (the gap) change the header's height, which File Explorer
+    // only asks for again on a resize: a window that was open while the mod
+    // was reloaded would keep the height it had without the mod, its rows
+    // squeezed.
+    if (s->overlay)
+        PostMessageW(s->overlay, kMsgHeaderHeight, 0, 0);
     Wh_Log(L"Header moved into the panel for window %08X",
            (DWORD)(ULONG_PTR)s->hWnd);
     return true;
+}
+
+// The "Show the command bar" setting: hidden, the command bar is collapsed.
+// File Explorer's header is a grid: the tabs (Auto), then the address bar and
+// the command bar, which share the rest (star rows). So the command bar's row
+// is made Auto (nothing, collapsed), and the header is shortened so that the
+// address bar's row keeps the height it has with the command bar shown
+// (GetDesiredSize hook). The tab row's height and the address bar's share are
+// measured (and remembered, for windows where it's hidden from the start).
+constexpr int kHeaderGap = 6;
+std::atomic<int> g_tabRowDip{-1};
+std::atomic<int> g_navSharePct{-1};
+
+int StoredInt(std::atomic<int>& cache, PCWSTR name, int min, int max) {
+    int value = cache;
+    if (value < 0) {
+        value = Wh_GetIntValue(name, 0);
+        if (value < min || value > max)
+            value = 0;
+        cache = value;
+    }
+    return value;
+}
+
+void StoreInt(std::atomic<int>& cache, PCWSTR name, int value, int min, int max) {
+    if (value < min || value > max ||
+        value == StoredInt(cache, name, min, max)) {
+        return;
+    }
+    Wh_Log(L"%s: %d", name, value);
+    cache = value;
+    Wh_SetIntValue(name, value);
+}
+
+// The height of the tab row, in DIPs; 0 if not known yet.
+int TabRowDip() {
+    return StoredInt(g_tabRowDip, L"tabRow", 16, 120);
+}
+
+// The address bar's share of the room below the tabs with the command bar
+// shown, in percent; 0 if not known yet.
+int NavSharePct() {
+    return StoredInt(g_navSharePct, L"navShare", 10, 90);
+}
+
+// With both rows shown, the gap above the command bar's buttons (to the
+// address bar) is made the same as the one below them (to the command bar's
+// bottom line): File Explorer's gap above is larger. The header is shortened
+// by the difference, the trim. Measured once, in tenths of DIPs, on File
+// Explorer's own layout (star rows) in a new window, and remembered, for the
+// header gap on and off (it changes the address bar's row): the address bar's
+// row height, the command bar's row height, and the trim. Then the address
+// bar's row gets its height (fixed), the command bar's row its height minus
+// the trim, and the command bar a negative top margin of the trim, so that it
+// keeps its height and what's inside it doesn't move.
+struct RowLayout {
+    std::atomic<int> nav{-1};
+    std::atomic<int> commandBar{-1};
+    std::atomic<int> trim{INT_MIN};
+};
+RowLayout g_rowLayout[2];
+
+bool HeaderGapActive();
+extern std::atomic<bool> g_headerGapHooked;
+
+// Whether the header gap is on with the address bar shown: the row heights
+// are measured and used for that state.
+int RowLayoutGap() {
+    return g_headerGapHooked && g_settings.headerInPanel ? 1 : 0;
+}
+
+struct RowLayoutValues {
+    double nav = 0;
+    double commandBar = 0;
+    double trim = 0;
+    bool heightsKnown = false;
+    bool known = false;
+};
+
+RowLayoutValues GetRowLayout() {
+    int gap = HeaderGapActive() ? 1 : 0;
+    auto& layout = g_rowLayout[gap];
+    std::wstring suffix = gap ? L"Gap" : L"";
+    int nav = StoredInt(layout.nav, (L"navRow10" + suffix).c_str(), 200, 1500);
+    int commandBar = StoredInt(layout.commandBar,
+                               (L"commandRow10" + suffix).c_str(), 200, 1500);
+    int trim = layout.trim;
+    if (trim == INT_MIN) {
+        trim = Wh_GetIntValue((L"commandTrim10" + suffix).c_str(), INT_MIN);
+        if (trim != INT_MIN && (trim < 0 || trim > 300))
+            trim = INT_MIN;
+        layout.trim = trim;
+    }
+    RowLayoutValues values;
+    values.heightsKnown = nav && commandBar;
+    values.known =
+        values.heightsKnown && trim != INT_MIN && trim < commandBar;
+    if (values.heightsKnown) {
+        values.nav = nav / 10.0;
+        values.commandBar = commandBar / 10.0;
+    }
+    if (values.known)
+        values.trim = trim / 10.0;
+    return values;
+}
+
+// With a row hidden, the shown one gets the height it has with both shown,
+// so the header's height is exact (no share of the rest, which would depend
+// on how far the rows were laid out when File Explorer asks).
+bool HiddenRowLayoutActive() {
+    return (!g_settings.showAddressBar || !g_settings.showCommandBar) &&
+           GetRowLayout().heightsKnown;
+}
+
+// With the address bar hidden, the command bar is the header's first row and
+// is placed like the address bar: the gap above the panel, then its buttons as
+// far below the panel's top as the address bar is (the inset). The command
+// bar's buttons are further down in it than the address bar is in its row;
+// the difference, in tenths of DIPs, is measured with both rows shown.
+std::atomic<int> g_commandInset10{INT_MIN};
+
+double CommandInsetDip() {
+    int value = g_commandInset10;
+    if (value == INT_MIN) {
+        value = Wh_GetIntValue(L"commandInset10", INT_MIN);
+        if (value != INT_MIN && (value < -200 || value > 200))
+            value = INT_MIN;
+        g_commandInset10 = value;
+    }
+    return value == INT_MIN ? 0 : value / 10.0;
+}
+
+bool CommandInsetKnown() {
+    CommandInsetDip();
+    return g_commandInset10 != INT_MIN;
+}
+
+// Whether the command bar is the header's first row, below the gap.
+bool CommandBarFirstWithGap() {
+    return !g_settings.showAddressBar && g_settings.showCommandBar &&
+           HeaderGapActive();
+}
+
+// The command bar's top margin, added to its own, in that case: the gap,
+// minus the part of the command bar above the inset.
+double CommandBarFirstMarginDip() {
+    return CommandBarFirstWithGap() ? kHeaderGap - CommandInsetDip() : 0;
+}
+
+// Whether the header's rows get the layout above.
+bool RowLayoutActive() {
+    return g_settings.showAddressBar && g_settings.showCommandBar &&
+           GetRowLayout().known;
+}
+
+double CommandBarTrimDip() {
+    return RowLayoutActive() ? GetRowLayout().trim : 0;
+}
+
+void StoreRowLayout(double nav, double commandBar, double trim) {
+    int gap = HeaderGapActive() ? 1 : 0;
+    auto& layout = g_rowLayout[gap];
+    std::wstring suffix = gap ? L"Gap" : L"";
+    int trim10 = static_cast<int>(std::lround(trim * 10));
+    int commandBar10 = static_cast<int>(std::lround(commandBar * 10));
+    if (trim >= 0 && (trim10 > 300 || trim10 >= commandBar10))
+        return;
+    StoreInt(layout.nav, (L"navRow10" + suffix).c_str(),
+             static_cast<int>(std::lround(nav * 10)), 200, 1500);
+    StoreInt(layout.commandBar, (L"commandRow10" + suffix).c_str(),
+             commandBar10, 200, 1500);
+    if (trim < 0)  // Only the heights.
+        return;
+    Wh_Log(L"commandTrim10%s: %d", suffix.c_str(), trim10);
+    layout.trim = trim10;
+    Wh_SetIntValue((L"commandTrim10" + suffix).c_str(), trim10);
+}
+
+// The header grid, and the rows of the tabs, the address bar and the command
+// bar.
+struct HeaderRows {
+    muxc::Grid grid{nullptr};
+    mux::FrameworkElement navBar{nullptr};
+    int tabs = -1;
+    int nav = -1;
+    int commandBar = -1;
+};
+
+HeaderRows GetHeaderRows(mux::FrameworkElement const& commandBarControl) {
+    HeaderRows rows;
+    auto grid =
+        muxm::VisualTreeHelper::GetParent(commandBarControl).try_as<muxc::Grid>();
+    if (!grid)
+        return rows;
+    int count = static_cast<int>(grid.RowDefinitions().Size());
+    int children = muxm::VisualTreeHelper::GetChildrenCount(grid);
+    for (int i = 0; i < children; i++) {
+        auto child = muxm::VisualTreeHelper::GetChild(grid, i)
+                         .try_as<mux::FrameworkElement>();
+        if (!child)
+            continue;
+        auto name = winrt::get_class_name(child);
+        int row = muxc::Grid::GetRow(child);
+        if (name == L"FileExplorerExtensions.FileExplorerTabControl")
+            rows.tabs = row;
+        else if (name == L"FileExplorerExtensions.NavigationBarControl") {
+            rows.nav = row;
+            rows.navBar = child;
+        }
+    }
+    rows.commandBar = muxc::Grid::GetRow(commandBarControl);
+    if (rows.tabs < 0 || rows.nav < 0 || rows.tabs >= count ||
+        rows.nav >= count || rows.commandBar >= count ||
+        rows.nav == rows.commandBar) {
+        return {};
+    }
+    rows.grid = grid;
+    return rows;
+}
+
+// Measures the tab row, and the share of the address bar while the command
+// bar's row is still a star row.
+void MeasureHeaderRows(HeaderRows const& rows) {
+    auto definitions = rows.grid.RowDefinitions();
+    double tabs = definitions.GetAt(rows.tabs).ActualHeight();
+    if (tabs > 0) {
+        StoreInt(g_tabRowDip, L"tabRow", static_cast<int>(std::lround(tabs)),
+                 16, 120);
+    }
+    auto nav = definitions.GetAt(rows.nav).Height();
+    auto commandBar = definitions.GetAt(rows.commandBar).Height();
+    if (nav.GridUnitType == mux::GridUnitType::Star &&
+        commandBar.GridUnitType == mux::GridUnitType::Star &&
+        nav.Value + commandBar.Value > 0) {
+        StoreInt(g_navSharePct, L"navShare",
+                 static_cast<int>(std::lround(
+                     100 * nav.Value / (nav.Value + commandBar.Value))),
+                 10, 90);
+    }
+}
+
+muxc::Grid CommandBarRootGrid(mux::FrameworkElement const& commandBarControl);
+void ApplyCommandBarVisibility(WindowState* s,
+                               mux::FrameworkElement const& commandBarControl);
+
+// Measures the row layout (RowLayout) in a new window, on File Explorer's own
+// layout, and applies it.
+void MeasureCommandInset(WindowState* s) {
+    if (!g_settings.showAddressBar || !g_settings.showCommandBar ||
+        CommandInsetKnown()) {
+        return;
+    }
+    try {
+        auto navObject = s->navBar.get();
+        auto commandObject = s->commandBarControl.get();
+        auto navBar =
+            navObject ? navObject.try_as<mux::FrameworkElement>() : nullptr;
+        auto commandBar = commandObject
+                              ? commandObject.try_as<mux::FrameworkElement>()
+                              : nullptr;
+        if (!navBar || !commandBar ||
+            navBar.Visibility() != mux::Visibility::Visible ||
+            commandBar.Visibility() != mux::Visibility::Visible) {
+            return;
+        }
+        auto address = FindByName(navBar, L"FileExplorerAddressBarGrid");
+        mux::FrameworkElement inner{nullptr};
+        if (auto details = FindByName(commandBar, L"PaneToggle")) {
+            for (PCWSTR name : {L"AppBarToggleButtonInnerBorder",
+                                L"AppBarButtonInnerBorder"}) {
+                if ((inner = FindByName(details, name)))
+                    break;
+            }
+        }
+        if (!address || !inner || address.ActualHeight() <= 0 ||
+            inner.ActualHeight() <= 0) {
+            return;
+        }
+        auto y = [](mux::FrameworkElement const& e,
+                    mux::FrameworkElement const& in) {
+            return e.TransformToVisual(in).TransformPoint({0, 0}).Y;
+        };
+        double inset = y(inner, commandBar) - y(address, navBar);
+        int value = static_cast<int>(std::lround(inset * 10));
+        if (value < -200 || value > 200)
+            return;
+        Wh_Log(L"commandInset10: %d", value);
+        g_commandInset10 = value;
+        Wh_SetIntValue(L"commandInset10", value);
+    } catch (...) {
+    }
+}
+
+void MeasureRowLayout(WindowState* s) {
+    MeasureCommandInset(s);
+    if (!s->fresh || !g_settings.showAddressBar || !g_settings.showCommandBar ||
+        GetRowLayout().known) {
+        return;
+    }
+    try {
+        auto navObject = s->navBar.get();
+        auto commandObject = s->commandBarControl.get();
+        auto navBar =
+            navObject ? navObject.try_as<mux::FrameworkElement>() : nullptr;
+        auto commandBar = commandObject
+                              ? commandObject.try_as<mux::FrameworkElement>()
+                              : nullptr;
+        if (!navBar || !commandBar)
+            return;
+        HeaderRows rows = GetHeaderRows(commandBar);
+        if (!rows.grid)
+            return;
+        auto definitions = rows.grid.RowDefinitions();
+        auto navRow = definitions.GetAt(rows.nav);
+        auto commandRow = definitions.GetAt(rows.commandBar);
+        if (navRow.Height().GridUnitType != mux::GridUnitType::Star ||
+            commandRow.Height().GridUnitType != mux::GridUnitType::Star) {
+            return;
+        }
+        auto address = FindByName(navBar, L"FileExplorerAddressBarGrid");
+        auto rootGrid = CommandBarRootGrid(commandBar);
+        // A plain button of the command bar; its inner border is what
+        // hovering it shows.
+        mux::FrameworkElement inner{nullptr};
+        if (auto details = FindByName(commandBar, L"PaneToggle")) {
+            for (PCWSTR name : {L"AppBarToggleButtonInnerBorder",
+                                L"AppBarButtonInnerBorder"}) {
+                if ((inner = FindByName(details, name)))
+                    break;
+            }
+        }
+        if (!address || !rootGrid || !inner || address.ActualHeight() <= 0 ||
+            inner.ActualHeight() <= 0 || navRow.ActualHeight() <= 0 ||
+            commandRow.ActualHeight() <= 0) {
+            return;
+        }
+        auto y = [&](mux::FrameworkElement const& e) {
+            return e.TransformToVisual(rows.grid).TransformPoint({0, 0}).Y;
+        };
+        double above = y(inner) - (y(address) + address.ActualHeight());
+        double line = y(rootGrid) + rootGrid.ActualHeight() -
+                      rootGrid.BorderThickness().Bottom;
+        double below = line - (y(inner) + inner.ActualHeight());
+        if (above < 0 || below < 0)
+            return;
+        StoreRowLayout(navRow.ActualHeight(), commandRow.ActualHeight(),
+                       std::max(above - below, 0.0));
+        if (GetRowLayout().known) {
+            ApplyCommandBarVisibility(s, commandBar);
+            UpdateHeaderMargins(s);
+        }
+    } catch (...) {
+    }
+}
+
+// With the command bar hidden from the start, the tab row may only be laid
+// out later: measured then, and the header shortened.
+void MeasureHiddenCommandBarHeader(WindowState* s) {
+    if ((g_settings.showCommandBar && g_settings.showAddressBar) || TabRowDip())
+        return;
+    try {
+        auto object = s->commandBarControl.get();
+        auto commandBar =
+            object ? object.try_as<mux::FrameworkElement>() : nullptr;
+        HeaderRows rows =
+            commandBar ? GetHeaderRows(commandBar) : HeaderRows{};
+        if (!rows.grid)
+            return;
+        MeasureHeaderRows(rows);
+        if (TabRowDip() && s->overlay)
+            PostMessageW(s->overlay, kMsgHeaderHeight, 0, 0);
+    } catch (...) {
+    }
+}
+
+// Whether a header row is hidden: its element collapsed, its row Auto.
+bool HeaderRowHidden(HeaderRows const& rows,
+                     mux::FrameworkElement const& element,
+                     int row) {
+    if (element.Visibility() != mux::Visibility::Collapsed)
+        return false;
+    return !rows.grid || rows.grid.RowDefinitions().GetAt(row).Height()
+                                 .GridUnitType == mux::GridUnitType::Auto;
+}
+
+// Whether the "Show the command bar" and "Show the address bar" settings are
+// applied (also checked with the command bar's styling, which is done again
+// when File Explorer resets it).
+bool CommandBarVisibilityApplied(
+    mux::FrameworkElement const& commandBarControl) {
+    HeaderRows rows = GetHeaderRows(commandBarControl);
+    if (g_settings.showCommandBar && g_settings.showAddressBar) {
+        // The row layout (RowLayout).
+        if (!rows.grid || !RowLayoutActive())
+            return true;
+        auto definitions = rows.grid.RowDefinitions();
+        return definitions.GetAt(rows.nav).Height().GridUnitType ==
+                   mux::GridUnitType::Pixel &&
+               definitions.GetAt(rows.commandBar).Height().GridUnitType ==
+                   mux::GridUnitType::Pixel;
+    }
+    if (!g_settings.showCommandBar &&
+        !HeaderRowHidden(rows, commandBarControl, rows.commandBar)) {
+        return false;
+    }
+    if (!g_settings.showAddressBar && rows.grid &&
+        !HeaderRowHidden(rows, rows.navBar, rows.nav)) {
+        return false;
+    }
+    if (HiddenRowLayoutActive() && rows.grid) {
+        auto definitions = rows.grid.RowDefinitions();
+        int shown = g_settings.showAddressBar   ? rows.nav
+                    : g_settings.showCommandBar ? rows.commandBar
+                                                : -1;
+        if (shown >= 0 && definitions.GetAt(shown).Height().GridUnitType !=
+                              mux::GridUnitType::Pixel) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ApplyCommandBarVisibility(WindowState* s,
+                               mux::FrameworkElement const& commandBarControl) {
+    try {
+        HeaderRows rows = GetHeaderRows(commandBarControl);
+        if (rows.grid) {
+            MeasureHeaderRows(rows);
+            // The row heights for hidden rows, while File Explorer's own
+            // layout is still there (in a new window: one open before may
+            // still have the header's height it had without the mod).
+            auto definitions = rows.grid.RowDefinitions();
+            auto navRow = definitions.GetAt(rows.nav);
+            auto commandRow = definitions.GetAt(rows.commandBar);
+            if (s->fresh && !GetRowLayout().heightsKnown &&
+                navRow.Height().GridUnitType == mux::GridUnitType::Star &&
+                commandRow.Height().GridUnitType == mux::GridUnitType::Star &&
+                rows.navBar.Visibility() == mux::Visibility::Visible &&
+                commandBarControl.Visibility() == mux::Visibility::Visible &&
+                navRow.ActualHeight() > 0 && commandRow.ActualHeight() > 0 &&
+                RowLayoutGap() == (HeaderGapActive() ? 1 : 0)) {
+                StoreRowLayout(navRow.ActualHeight(),
+                               commandRow.ActualHeight(), -1);
+            }
+        }
+        if (CommandBarVisibilityApplied(commandBarControl))
+            return;
+        auto hide = [&](mux::FrameworkElement const& element, int row) {
+            SaveAndSet(s, element, mux::UIElement::VisibilityProperty(),
+                       winrt::box_value(mux::Visibility::Collapsed));
+            if (rows.grid) {
+                SaveAndSet(s, rows.grid.RowDefinitions().GetAt(row),
+                           muxc::RowDefinition::HeightProperty(),
+                           winrt::box_value(mux::GridLengthHelper::Auto()));
+            }
+        };
+        if (RowLayoutActive() && rows.grid) {
+            RowLayoutValues layout = GetRowLayout();
+            auto definitions = rows.grid.RowDefinitions();
+            SaveAndSet(s, definitions.GetAt(rows.nav),
+                       muxc::RowDefinition::HeightProperty(),
+                       winrt::box_value(mux::GridLength{
+                           layout.nav, mux::GridUnitType::Pixel}));
+            SaveAndSet(s, definitions.GetAt(rows.commandBar),
+                       muxc::RowDefinition::HeightProperty(),
+                       winrt::box_value(mux::GridLength{
+                           layout.commandBar - layout.trim,
+                           mux::GridUnitType::Pixel}));
+        }
+        if (!g_settings.showCommandBar)
+            hide(commandBarControl, rows.commandBar);
+        if (!g_settings.showAddressBar && rows.grid)
+            hide(rows.navBar, rows.nav);
+        if (HiddenRowLayoutActive() && rows.grid) {
+            RowLayoutValues layout = GetRowLayout();
+            auto definitions = rows.grid.RowDefinitions();
+            if (g_settings.showAddressBar) {
+                SaveAndSet(s, definitions.GetAt(rows.nav),
+                           muxc::RowDefinition::HeightProperty(),
+                           winrt::box_value(mux::GridLength{
+                               layout.nav, mux::GridUnitType::Pixel}));
+            }
+            if (g_settings.showCommandBar) {
+                SaveAndSet(s, definitions.GetAt(rows.commandBar),
+                           muxc::RowDefinition::HeightProperty(),
+                           winrt::box_value(mux::GridLength{
+                               layout.commandBar + CommandBarFirstMarginDip(),
+                               mux::GridUnitType::Pixel}));
+            }
+        }
+        if (s->overlay)
+            PostMessageW(s->overlay, kMsgHeaderHeight, 0, 0);
+    } catch (...) {
+        Wh_Log(L"Error %08X", winrt::to_hresult().value);
+    }
 }
 
 muxc::Grid CommandBarRootGrid(mux::FrameworkElement const& commandBarControl) {
@@ -4483,6 +9498,8 @@ bool IsPanelBackground(muxm::Brush const& brush, bool allowPanel) {
 bool CommandBarStillStyled(mux::FrameworkElement const& commandBarControl) {
     if (!muxm::VisualTreeHelper::GetParent(commandBarControl))
         return false;
+    if (!CommandBarVisibilityApplied(commandBarControl))
+        return false;
     bool light = !g_darkMode;
     if (auto rootGrid = CommandBarRootGrid(commandBarControl)) {
         if (!IsPanelBackground(rootGrid.Background(), light))
@@ -4503,7 +9520,7 @@ bool CommandBarStillStyled(mux::FrameworkElement const& commandBarControl) {
 void StyleCommandBar(WindowState* s,
                      mux::FrameworkElement const& commandBarControl) {
     double radius = g_settings.panelRadius;
-    (void)radius;
+    ApplyCommandBarVisibility(s, commandBarControl);
     muxm::SolidColorBrush transparent(XamlColor(RGB(0, 0, 0), 0));
     muxm::SolidColorBrush panelBrush =
         g_darkMode ? transparent
@@ -4526,8 +9543,10 @@ void StyleCommandBar(WindowState* s,
         if (rootGrid) {
             SaveAndSet(s, rootGrid, muxc::Panel::BackgroundProperty(),
                        panelBrush);
+            // The panel's top corners, when it's the header's first row.
+            double top = g_settings.showAddressBar ? 0 : radius;
             SaveAndSet(s, rootGrid, muxc::Grid::CornerRadiusProperty(),
-                       winrt::box_value(mux::CornerRadius{0, 0, 0, 0}));
+                       winrt::box_value(mux::CornerRadius{top, top, 0, 0}));
             if (!g_settings.separatorAfterNavigationBar ||
                 !g_settings.separatorAfterCommandBar) {
                 // Its top edge is the line between the address bar and the
@@ -4569,6 +9588,8 @@ muxm::Brush AddressBarBackground(mux::DependencyObject const& content) {
 bool CommandBarHasBackground(mux::FrameworkElement const& commandBarControl,
                              muxm::Brush const& brush) {
     if (!muxm::VisualTreeHelper::GetParent(commandBarControl))
+        return false;
+    if (!CommandBarVisibilityApplied(commandBarControl))
         return false;
     if (auto rootGrid = CommandBarRootGrid(commandBarControl)) {
         if (rootGrid.Background() != brush)
@@ -4620,6 +9641,7 @@ void TryClearCommandBar(WindowState* s) {
                 nullptr);
             if (!commandBarControl)
                 continue;
+            ApplyCommandBarVisibility(s, commandBarControl);
             muxm::SolidColorBrush transparent(XamlColor(RGB(0, 0, 0), 0));
             muxm::Brush brush = AddressBarBackground(content);
             if (!brush)
@@ -4782,6 +9804,8 @@ bool MeasureXamlElement(WindowState* s,
                         RECT* rect);
 void UpdateRegion(WindowState* s);
 
+void HideTabBorders(WindowState* s, muxc::TabViewItem const& item);
+
 void UpdateTabBackgrounds(WindowState* s) {
     COLORREF neutral = g_darkMode ? RGB(0xFF, 0xFF, 0xFF) : RGB(0, 0, 0);
     RECT selectedRect{};
@@ -4792,6 +9816,7 @@ void UpdateTabBackgrounds(WindowState* s) {
             auto pill = item ? EnsureTabPill(s, item) : nullptr;
             if (!pill)
                 continue;
+            HideTabBorders(s, item);
             bool selected = item.IsSelected();
             // Over glass, the sidebar window draws the selected tab's
             // background, in the panel's color.
@@ -4822,7 +9847,7 @@ bool MeasureXamlElement(WindowState* s,
 
 // Lines the first tab up with the panel's left edge of the collapsed
 // sidebar, whether the sidebar is collapsed or not, so that the tabs never
-// move.
+// move; or with the panel's left edge ("Tabs alignment": Content panel).
 void AlignTabs(WindowState* s) {
     try {
         auto object = s->tabList.get();
@@ -4845,10 +9870,13 @@ void AlignTabs(WindowState* s) {
         }
         if (!found)
             return;
-        int target = Scale(s, kRailWidth);
+        double extra = PanelTabsExtraDip(s);
+        int target = Scale(s, kRailWidth) +
+                     static_cast<int>(std::lround(extra * s->dpi / 96.0));
         int difference = target - pillRect.left;
         if (std::abs(difference) <= 1) {
-            StoreShift(L"tabShift10", &g_tabShiftDip, s->tabListShift);
+            StoreShift(L"tabShift10", &g_tabShiftDip,
+                       s->tabListShift - extra);
             return;
         }
         double scale = s->dpi / 96.0;
@@ -5031,6 +10059,60 @@ void RefreshTabsOfWindow(HWND hWnd) {
         UpdateTabBackgrounds(s);
 }
 
+// The selected tab's border (its visual state sets it again, so it's set
+// back each time the tabs are updated), and the small arcs at its bottom
+// corners, which join it to the line below the tabs. Faint in dark mode,
+// they show as a frame around the pill in light mode.
+void HideTabBorders(WindowState* s, muxc::TabViewItem const& item) {
+    if (auto container =
+            FindByName(item, L"TabContainer").try_as<muxc::Grid>()) {
+        auto thickness = container.BorderThickness();
+        if (thickness.Left || thickness.Top || thickness.Right ||
+            thickness.Bottom) {
+            SaveAndSet(s, container, muxc::Grid::BorderThicknessProperty(),
+                       winrt::box_value(mux::Thickness{0, 0, 0, 0}));
+        }
+    }
+    for (PCWSTR name : {L"LeftRadiusRenderArc", L"RightRadiusRenderArc",
+                        L"BottomBorderLine"}) {
+        if (auto element = FindByName(item, name)) {
+            if (element.Visibility() != mux::Visibility::Collapsed) {
+                SaveAndSet(s, element, mux::UIElement::VisibilityProperty(),
+                           winrt::box_value(mux::Visibility::Collapsed));
+            }
+        }
+    }
+}
+
+// The tab's visual states (hover, selected) give its TabContainer a border
+// again (1,1,1,0), which moved the tab's content by a pixel until the next
+// UpdateTabBackgrounds set it back to 0: the tabs jumped on hover. It's set
+// back to 0 right when it changes, before the layout.
+void WatchTabBorder(WindowState* s, muxc::TabViewItem const& item) {
+    auto container = FindByName(item, L"TabContainer").try_as<muxc::Grid>();
+    if (!container)
+        return;
+    auto property = muxc::Grid::BorderThicknessProperty();
+    HWND hWnd = s->hWnd;
+    int64_t token = container.RegisterPropertyChangedCallback(
+        property, [hWnd](mux::DependencyObject const& sender,
+                         mux::DependencyProperty const&) {
+            if (g_unloading || !FindWindowState(hWnd))
+                return;
+            auto grid = sender.try_as<muxc::Grid>();
+            if (!grid)
+                return;
+            auto thickness = grid.BorderThickness();
+            if (!thickness.Left && !thickness.Top && !thickness.Right &&
+                !thickness.Bottom) {
+                return;
+            }
+            grid.BorderThickness(mux::Thickness{0, 0, 0, 0});
+        });
+    s->tabBorderCallbacks.push_back(
+        {TryMakeWeak(container), property, token});
+}
+
 void StyleTab(WindowState* s, muxc::TabViewItem const& item) {
     auto root = TabLayoutRoot(item);
     if (!root)
@@ -5055,9 +10137,9 @@ void StyleTab(WindowState* s, muxc::TabViewItem const& item) {
                    transparent);
         SaveAndSet(s, container, muxc::Grid::CornerRadiusProperty(),
                    winrt::box_value(mux::CornerRadius{8, 8, 8, 8}));
-        SaveAndSet(s, container, muxc::Grid::BorderThicknessProperty(),
-                   winrt::box_value(mux::Thickness{0, 0, 0, 0}));
     }
+    HideTabBorders(s, item);
+    WatchTabBorder(s, item);
 
     HWND hWnd = s->hWnd;
     void* key = AbiKey(item);
@@ -5104,9 +10186,13 @@ void UpdateRoundedTabs(WindowState* s) {
                     });
                 s->tabSelector = TryMakeWeak(list);
 
+                // Also the ones at the ends of the tab list, which show as
+                // dots next to the tabs in light mode.
                 for (PCWSTR name :
                      {L"LeftBottomBorderLine", L"RightBottomBorderLine"}) {
-                    if (auto line = FindByName(content, name)) {
+                    std::vector<mux::FrameworkElement> lines;
+                    FindAllByName(content, name, &lines);
+                    for (auto const& line : lines) {
                         SaveAndSet(
                             s, line, mux::UIElement::VisibilityProperty(),
                             winrt::box_value(mux::Visibility::Collapsed));
@@ -5165,6 +10251,16 @@ void TeardownRoundedTabs(WindowState* s) {
         }
     }
     s->tabPointerTokens.clear();
+    for (auto& [weak, property, token] : s->tabBorderCallbacks) {
+        try {
+            if (auto object = weak.get()) {
+                if (auto element = object.try_as<mux::DependencyObject>())
+                    element.UnregisterPropertyChangedCallback(property, token);
+            }
+        } catch (...) {
+        }
+    }
+    s->tabBorderCallbacks.clear();
     try {
         if (auto object = s->tabSelector.get()) {
             if (auto list = object.try_as<muxc::Primitives::Selector>())
@@ -5269,6 +10365,90 @@ bool MeasureXamlElement(WindowState* s,
     }
 }
 
+// The header's first shown row: the address bar, or the command bar.
+double CommandInsetDip();
+bool CommandBarFirstWithGap();
+
+winrt::weak_ref<wf::IInspectable> HeaderTopElement(WindowState* s);
+
+// The panel's top in the window: the top of the header's first row; for the
+// command bar placed like the address bar, below the part above its inset.
+bool MeasureHeaderTop(WindowState* s, RECT* rect) {
+    if (!MeasureXamlElement(s, HeaderTopElement(s), rect))
+        return false;
+    if (CommandBarFirstWithGap())
+        rect->top +=
+            static_cast<LONG>(std::lround(CommandInsetDip() * s->dpi / 96));
+    return true;
+}
+
+winrt::weak_ref<wf::IInspectable> HeaderTopElement(WindowState* s) {
+    if (g_settings.showAddressBar)
+        return s->navBar;
+    if (g_settings.showCommandBar)
+        return s->commandBarControl;
+    return nullptr;
+}
+
+// The Home page's address row, from File Explorer's own: hidden while the
+// Home page is open (UpdateHeaderForHome), but still laid out. Returns
+// whether it moved.
+bool MeasureHomeHeader(WindowState* s) {
+    RECT navRects[4]{};
+    RECT addressRect{};
+    int headerBottom = -1;
+    RECT navRect;
+    auto object = s->navBar.get();
+    auto navBar = object ? object.try_as<mux::FrameworkElement>() : nullptr;
+    if (s->homeOpen && s->headerApplied && g_settings.showAddressBar &&
+        navBar && MeasureXamlElement(s, s->navBar, &navRect)) {
+        try {
+            auto refind = [&](winrt::weak_ref<wf::IInspectable>& weak,
+                              PCWSTR name) {
+                auto found = weak.get();
+                auto element =
+                    found ? found.try_as<mux::FrameworkElement>() : nullptr;
+                if (!element || !muxm::VisualTreeHelper::GetParent(element)) {
+                    element = FindByName(navBar, name);
+                    weak = element ? TryMakeWeak(element) : nullptr;
+                }
+            };
+            refind(s->addressGrid, L"FileExplorerAddressBarGrid");
+            refind(s->searchBox, L"FileExplorerSearchBox");
+        } catch (...) {
+        }
+        for (int i = 0; i < 4; i++) {
+            RECT r;
+            // Collapsed (moved to the sidebar): empty.
+            if (MeasureXamlElement(s, s->navButtons[i], &r) &&
+                !IsRectEmpty(&r)) {
+                navRects[i] = r;
+            }
+        }
+        RECT address;
+        if (MeasureXamlElement(s, s->addressGrid, &address) &&
+            !IsRectEmpty(&address)) {
+            // The Home page has nothing to search: the address bar takes the
+            // search box's room.
+            RECT search;
+            if (g_settings.showSearchBox &&
+                MeasureXamlElement(s, s->searchBox, &search) &&
+                !IsRectEmpty(&search) && search.right > address.right) {
+                address.right = search.right;
+            }
+            addressRect = address;
+        }
+        headerBottom = navRect.bottom;
+    }
+    bool changed = memcmp(navRects, s->homeNavRects, sizeof(navRects)) != 0 ||
+                   !EqualRect(&addressRect, &s->homeAddressRect) ||
+                   headerBottom != s->homeHeaderBottom;
+    memcpy(s->homeNavRects, navRects, sizeof(navRects));
+    s->homeAddressRect = addressRect;
+    s->homeHeaderBottom = headerBottom;
+    return changed;
+}
+
 void MeasureHeader(WindowState* s) {
     // While the header is applied, a failed measurement (the address bar
     // being rebuilt for a moment) keeps the last position: dropping it moves
@@ -5277,15 +10457,20 @@ void MeasureHeader(WindowState* s) {
     int lastBottom = s->headerApplied ? s->navBottomPx : -1;
     s->headerTopPx = -1;
     s->toggleRect = {};
+    s->tabNavRect = {};
     s->splitRect = {};
     if (!s->headerApplied)
         return;
 
     RECT navRect;
     s->navBottomPx = -1;
-    if (MeasureXamlElement(s, s->navBar, &navRect)) {
+    if (!HeaderTopElement(s)) {
+        // Neither row shown: the panel starts below the tabs.
+        lastTop = lastBottom = -1;
+    }
+    if (MeasureHeaderTop(s, &navRect)) {
         s->headerTopPx = navRect.top;
-        s->navBottomPx = navRect.bottom;
+        s->navBottomPx = g_settings.showAddressBar ? navRect.bottom : -1;
     } else {
         s->headerTopPx = lastTop;
         s->navBottomPx = lastBottom;
@@ -5298,6 +10483,12 @@ void MeasureHeader(WindowState* s) {
         int centerY = (tabsRect.top + tabsRect.bottom) / 2;
         s->toggleRect = {left, centerY - size / 2, left + size,
                          centerY - size / 2 + size};
+        if (g_settings.navButtonsInTabs) {
+            int x = s->toggleRect.right + Scale(s, 2);
+            s->tabNavRect = {x, s->toggleRect.top,
+                             x + 4 * Scale(s, kTabNavButtonW),
+                             s->toggleRect.bottom};
+        }
     }
 }
 
@@ -5438,10 +10629,15 @@ HWND FindVisibleDescendant(HWND parent, PCWSTR className) {
 
 int BarHeight(WindowState* s) {
     return g_settings.showStatusBar || g_settings.showGitBranch ||
-                   g_settings.showViewButtons || g_settings.showSplitButton
+                   g_settings.showViewButtons || g_settings.showSplitButton ||
+                   g_settings.showTerminalButton
                ? Scale(s, 30)
                                     : Scale(s, g_settings.panelRadius);
 }
+
+// The terminal (see "Terminal").
+int TerminalPanePx(WindowState* s);
+void LayoutTerminal(WindowState* s);
 
 // Split view: the pane a tab window is shown in, or -1.
 int SplitPaneOf(WindowState* s, HWND tab) {
@@ -5489,7 +10685,8 @@ RECT AdjustTabRect(WindowState* s, HWND tab, RECT r) {
     adjusted.right = std::max<LONG>(r.right - Scale(s, g_settings.panelGap),
                                     adjusted.left + 1);
     adjusted.bottom = std::max<LONG>(
-        r.bottom - Scale(s, g_settings.panelGap) - BarHeight(s) + s->statusH,
+        r.bottom - Scale(s, g_settings.panelGap) - BarHeight(s) - s->termPx +
+            s->statusH,
         adjusted.top + 1);
 
     // A pane's window: the native navigation pane stays left of the visible
@@ -5632,6 +10829,10 @@ bool DetectViewKey(WindowState* s, HWND tab, COLORREF* key) {
     for (auto const& [color, count] : counts) {
         if (count < 5)
             continue;
+        // A black panel (AMOLED) is made from the list's background, which
+        // can't be read back from it then: the last one is kept.
+        if (BlackPanel() && color == RGB(0, 0, 0))
+            return false;
         // The pixels have the panel's tint added (see DarkenedBlit).
         COLORREF candidate = SubtractColor(color, GlassTint());
         // The list's background is a gray; the selection is the accent color.
@@ -5733,6 +10934,19 @@ bool MeasureActiveTab(WindowState* s, HWND tab) {
     return s->navOffset != oldNav || s->statusH != oldStatus;
 }
 
+bool NavButtonsInTabs(WindowState* s);
+
+// The sidebar button in the tab row and the navigation buttons next to it,
+// when the sidebar window draws them (not XAML).
+RECT ToggleZone(WindowState* s) {
+    if (s->xamlToggle)
+        return {};
+    RECT zone = s->toggleRect;
+    if (NavButtonsInTabs(s))
+        UnionRect(&zone, &zone, &s->tabNavRect);
+    return zone;
+}
+
 RECT HomeRect(WindowState* s) {
     // The address bar and the command bar are hidden while the Home page is
     // open (UpdateHeaderForHome); the page takes their place.
@@ -5796,13 +11010,13 @@ RECT PanelShape(WindowState* s, int index) {
 void UpdateRegion(WindowState* s) {
     RECT parts[12] = {
         s->translucent ? RECT{s->asideW, s->zoneTop, s->panelRight, s->tabTop}
-                       : RECT{},
+                       : RECT{s->asideW, s->zoneTop, s->panelRight, s->panelTop},
         s->translucent ? s->selectedTabRect : RECT{},
         {0, AreaTop(s), s->asideW, s->clientH},
         {s->panelRight, AreaTop(s), s->clientW, s->clientH},
         RECT{},
         {s->asideW, s->contentBottom, s->panelRight, s->clientH},
-        s->xamlToggle ? RECT{} : s->toggleRect,
+        ToggleZone(s),
         s->homeOpen ? HomeRect(s) : RECT{},
         s->dividerRect,
         s->borderRects[0],
@@ -6034,7 +11248,9 @@ void RelayoutNow(WindowState* s) {
     s->tabTop = intended.top;
     s->panelRight = std::max<int>(intended.right - gap, s->asideW + 1);
     s->panelBottom = std::max<int>(intended.bottom - gap, s->tabTop + 1);
-    s->contentBottom = std::max(s->panelBottom - BarHeight(s), s->tabTop);
+    s->termPx = TerminalPanePx(s);
+    s->contentBottom =
+        std::max(s->panelBottom - BarHeight(s) - s->termPx, s->tabTop);
     s->splitBase = intended;
     UpdateSplit(s, activeTab);
     if (activeTab != s->lastActiveTab) {
@@ -6059,6 +11275,7 @@ void RelayoutNow(WindowState* s) {
     }
 
     MeasureHeader(s);
+    MeasureHomeHeader(s);
     // The toggle was just measured, which can hide the sidebar.
     if (int asideW = std::min(Scale(s, SidebarDip(s)), s->clientW / 2);
         asideW != s->asideW) {
@@ -6070,11 +11287,13 @@ void RelayoutNow(WindowState* s) {
                       ? s->headerTopPx
                       : s->tabTop;
     s->zoneTop = s->panelTop;
-    if (s->translucent && s->panelTop < s->tabTop) {
+    if (s->panelTop < s->tabTop) {
         if (HeaderGapActive() && s->headerApplied) {
             // The address bar was moved down by the gap; the gap is above it.
+            // Without the translucent panel, the sidebar window only draws
+            // the backdrop's tint in it (UpdateRegion).
             s->zoneTop = std::max(s->panelTop - Scale(s, kHeaderGapDip), 0);
-        } else {
+        } else if (s->translucent) {
             s->panelTop = std::min(s->zoneTop + Scale(s, 6), s->tabTop);
         }
     }
@@ -6095,6 +11314,9 @@ void RelayoutNow(WindowState* s) {
     bool raise = false;
     for (HWND child = GetWindow(s->hWnd, GW_CHILD);
          child && child != s->overlay; child = GetWindow(child, GW_HWNDNEXT)) {
+        // The terminal stays above the overlay.
+        if (child == s->termHost)
+            continue;
         if (IsWindowVisible(child)) {
             raise = true;
             break;
@@ -6109,6 +11331,7 @@ void RelayoutNow(WindowState* s) {
                          (raise ? 0 : SWP_NOZORDER));
     }
     UpdateRegion(s);
+    LayoutTerminal(s);
 
     // Anything drawn depends on these; a partial repaint after they change
     // leaves stale pixels, which show through the file list too.
@@ -6259,25 +11482,479 @@ PROPERTYKEY GetSizeKey() {
     return key;
 }
 
+// Counts the size of folders on a worker thread (showFolderSize).
+struct FolderSizeParams {
+    HWND overlay;
+    UINT job;
+    std::shared_ptr<std::atomic<bool>> cancel;
+    std::vector<std::wstring> paths;
+};
+
+// A path FindFirstFileEx takes even when longer than MAX_PATH.
+std::wstring LongPath(std::wstring const& path) {
+    if (path.starts_with(L"\\\\?\\"))
+        return path;
+    if (path.starts_with(L"\\\\"))
+        return L"\\\\?\\UNC\\" + path.substr(2);
+    return L"\\\\?\\" + path;
+}
+
+// Adds up the size of the files in the given folders, subfolders included.
+// `progress` gets the bytes so far after each folder; nullopt if cancelled or
+// if none of the folders could be read.
+template <typename Cancelled, typename Progress>
+std::optional<ULONGLONG> CountFolderSize(std::vector<std::wstring> const& paths,
+                                         Cancelled const& cancelled,
+                                         Progress const& progress) {
+    ULONGLONG size = 0;
+    bool read = false;
+    std::vector<std::wstring> stack;
+    for (auto const& path : paths)
+        stack.push_back(LongPath(path));
+    while (!stack.empty() && !cancelled()) {
+        std::wstring folder = std::move(stack.back());
+        stack.pop_back();
+        if (!folder.empty() && folder.back() != L'\\')
+            folder += L'\\';
+        WIN32_FIND_DATAW data;
+        HANDLE find = FindFirstFileExW((folder + L'*').c_str(),
+                                       FindExInfoBasic, &data,
+                                       FindExSearchNameMatch, nullptr,
+                                       FIND_FIRST_EX_LARGE_FETCH);
+        if (find == INVALID_HANDLE_VALUE)
+            continue;
+        read = true;
+        do {
+            if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                // Junctions and links aren't followed: what they point to
+                // is counted where it is (and loops are avoided). Other
+                // reparse points are real folders (OneDrive's), except that
+                // listing one which is only online would download it.
+                bool link =
+                    (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                    IsReparseTagNameSurrogate(data.dwReserved0);
+                if (!link &&
+                    !(data.dwFileAttributes & FILE_ATTRIBUTE_RECALL_ON_OPEN) &&
+                    wcscmp(data.cFileName, L".") != 0 &&
+                    wcscmp(data.cFileName, L"..") != 0) {
+                    stack.push_back(folder + data.cFileName);
+                }
+            } else {
+                size += (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) |
+                        data.nFileSizeLow;
+            }
+        } while (!cancelled() && FindNextFileW(find, &data));
+        FindClose(find);
+        progress(size);
+    }
+    if (!read || cancelled())
+        return std::nullopt;
+    return size;
+}
+
+DWORD WINAPI FolderSizeThread(LPVOID param) {
+    auto* p = static_cast<FolderSizeParams*>(param);
+    auto cancelled = [p]() {
+        return g_unloading || p->cancel->load() || !IsWindow(p->overlay);
+    };
+    ULONGLONG lastPost = GetTickCount64();
+    auto progress = [p, &lastPost](ULONGLONG size) {
+        ULONGLONG now = GetTickCount64();
+        if (now - lastPost >= 300) {
+            lastPost = now;
+            PostMessageW(p->overlay, kMsgFolderSize, p->job,
+                         static_cast<LPARAM>(size));
+        }
+    };
+    auto size = CountFolderSize(p->paths, cancelled, progress);
+    if (!cancelled()) {
+        PostMessageW(p->overlay, kMsgFolderSize, p->job | kFolderSizeDone,
+                     static_cast<LPARAM>(size.value_or(0)));
+    }
+    delete p;
+    return 0;
+}
+
+// Starts counting the size of the given folders, unless they are the ones
+// already counted; an empty list stops counting.
+void UpdateFolderSize(WindowState* s,
+                      std::wstring key,
+                      std::vector<std::wstring> paths) {
+    auto& f = s->folderSize;
+    if (key == f.key)
+        return;
+    if (f.cancel)
+        f.cancel->store(true);
+    f.cancel = nullptr;
+    f.key = std::move(key);
+    f.job = static_cast<UINT>((f.job + 1) & ~kFolderSizeDone);
+    f.size = 0;
+    f.done = true;
+    if (paths.empty() || !s->overlay)
+        return;
+    auto* p = new FolderSizeParams{s->overlay, f.job,
+                                   std::make_shared<std::atomic<bool>>(false),
+                                   std::move(paths)};
+    auto cancel = p->cancel;
+    if (!StartWorkerThread(FolderSizeThread, p)) {
+        delete p;
+        f.key.clear();
+        return;
+    }
+    f.cancel = std::move(cancel);
+    f.done = false;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Folder sizes in the file list
+//
+// File Explorer leaves the Size column empty for folders
+// ("showFolderSizeColumn"). CFSFolder::_GetSize, which the column's value
+// comes from, returns the size counted for the folder instead. Counting takes
+// too long for the calling thread (often the window's): it's done by worker
+// threads, and the file list is told that the folder changed once its size is
+// known, which makes it ask again.
+
+namespace FolderSizeColumn {
+
+struct Entry {
+    ULONGLONG size = 0;
+    // When it was counted, and how long that took.
+    ULONGLONG time = 0;
+    ULONGLONG duration = 0;
+    bool counted = false;
+    // Counted, but the folder couldn't be read (access denied).
+    bool unreadable = false;
+    bool queued = false;
+};
+
+constexpr int kMaxWorkers = 2;
+constexpr size_t kMaxEntries = 50000;
+
+std::mutex g_mutex;
+std::unordered_map<std::wstring, Entry> g_entries;
+std::deque<std::wstring> g_queue;
+// The folder whose subfolders were asked for last: they are counted first.
+std::wstring g_currentFolder;
+int g_workers;
+// Folders got their first size since the lists were last sorted.
+bool g_sortNeeded;
+
+// Set while the shell copies, moves or deletes on this thread: it adds up the
+// sizes of the folders and of the files in them, which would count twice.
+thread_local int t_folderOperation;
+// Set while File Explorer's window asks for a size which must not block.
+thread_local bool t_asyncCaller;
+
+bool Enabled() {
+    return g_settings.showFolderSizeColumn && !g_unloading;
+}
+
+std::wstring ParentFolder(std::wstring const& path) {
+    size_t slash = path.rfind(L'\\');
+    return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
+}
+
+void NotifyCounted() {
+    std::lock_guard<std::mutex> lock(g_windowsMutex);
+    for (auto const& [hWnd, s] : g_windows) {
+        if (s->overlay)
+            PostMessageW(s->overlay, kMsgFolderSizesCounted, 0, 0);
+    }
+}
+
+DWORD WINAPI Worker(LPVOID) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    bool sort = false;
+    for (;;) {
+        std::wstring path;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (!Enabled()) {
+                g_queue.clear();
+                g_entries.clear();
+            }
+            if (g_queue.empty()) {
+                if (--g_workers == 0)
+                    sort = std::exchange(g_sortNeeded, false);
+                break;
+            }
+            auto next = std::find_if(
+                g_queue.begin(), g_queue.end(), [](std::wstring const& p) {
+                    return ParentFolder(p) == g_currentFolder;
+                });
+            if (next == g_queue.end())
+                next = std::prev(g_queue.end());
+            path = std::move(*next);
+            g_queue.erase(next);
+        }
+
+        ULONGLONG start = GetTickCount64();
+        auto size = CountFolderSize({path}, []() { return !Enabled(); },
+                                    [](ULONGLONG) {});
+        if (!Enabled())
+            continue;
+
+        bool changed;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            Entry& entry = g_entries[path];
+            changed = size && (!entry.counted || entry.unreadable ||
+                               entry.size != *size);
+            if (size && !entry.counted)
+                g_sortNeeded = true;
+            entry.size = size.value_or(0);
+            entry.time = GetTickCount64();
+            entry.duration = entry.time - start;
+            entry.counted = true;
+            entry.unreadable = !size;
+            entry.queued = false;
+        }
+        if (changed) {
+            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                           path.c_str(), nullptr);
+        }
+    }
+    if (sort && Enabled())
+        NotifyCounted();
+    return 0;
+}
+
+// The size of a folder if it was counted already. It's counted (again) in the
+// background if it wasn't, or if that was a while ago: folders which take long
+// to count are counted less often.
+std::optional<ULONGLONG> Get(std::wstring const& path) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ULONGLONG now = GetTickCount64();
+    if (g_entries.size() >= kMaxEntries) {
+        std::erase_if(g_entries,
+                      [](auto const& item) { return !item.second.queued; });
+    }
+    Entry& entry = g_entries[path];
+    g_currentFolder = ParentFolder(path);
+    bool fresh = entry.counted &&
+                 now - entry.time < std::max<ULONGLONG>(10000,
+                                                        entry.duration * 20);
+    if (!fresh && !entry.queued) {
+        entry.queued = true;
+        g_queue.push_back(path);
+        if (g_workers < kMaxWorkers) {
+            g_workers++;
+            if (!StartWorkerThread(Worker, nullptr))
+                g_workers--;
+        }
+    }
+    if (!entry.counted || entry.unreadable)
+        return std::nullopt;
+    return entry.size;
+}
+
+// Folders on local drives. Network folders would take too long to count.
+bool CanCount(std::wstring const& path) {
+    if (path.size() <= 3 || path[1] != L':' || path[2] != L'\\')
+        return false;
+    UINT type = GetDriveTypeW(path.substr(0, 3).c_str());
+    return type == DRIVE_FIXED || type == DRIVE_REMOVABLE ||
+           type == DRIVE_RAMDISK;
+}
+
+using CFSFolder_GetSize_t = HRESULT(__cdecl*)(void* folder,
+                                              PCUITEMID_CHILD item,
+                                              const void* idFolder,
+                                              PROPVARIANT* value);
+CFSFolder_GetSize_t CFSFolder_GetSize_Original;
+HRESULT __cdecl CFSFolder_GetSize_Hook(void* folder,
+                                       PCUITEMID_CHILD item,
+                                       const void* idFolder,
+                                       PROPVARIANT* value) {
+    HRESULT hr = CFSFolder_GetSize_Original(folder, item, idFolder, value);
+    // Only folders are left without a size.
+    if (hr != S_OK || !folder || !item || !value || value->vt != VT_EMPTY ||
+        t_folderOperation || !Enabled()) {
+        return hr;
+    }
+
+    winrt::com_ptr<IShellFolder> shellFolder;
+    STRRET name{};
+    PWSTR path = nullptr;
+    if (SUCCEEDED(static_cast<IUnknown*>(folder)->QueryInterface(
+            IID_PPV_ARGS(shellFolder.put()))) &&
+        SUCCEEDED(
+            shellFolder->GetDisplayNameOf(item, SHGDN_FORPARSING, &name)) &&
+        SUCCEEDED(StrRetToStrW(&name, item, &path)) && path) {
+        std::wstring folderPath = path;
+        if (CanCount(folderPath)) {
+            if (auto size = Get(folderPath)) {
+                value->vt = VT_UI8;
+                value->uhVal.QuadPart = *size;
+            }
+        }
+    }
+    CoTaskMemFree(path);
+    return hr;
+}
+
+// Newer builds: a size which isn't cached by the file list yet is taken from
+// the item's find data, where folders have none, without asking _GetSize. It
+// is asked here right away (GIPTYPE 0 instead of 1, "only if cached"); that's
+// what older builds do, and it doesn't read from the disk.
+using CDefCollection_GetItemProperty_t = HRESULT(__cdecl*)(void* pThis,
+                                                           void* itemStore,
+                                                           const void* itemKey,
+                                                           int type,
+                                                           PROPERTYKEY const& key,
+                                                           int* dirty,
+                                                           PROPVARIANT* value);
+CDefCollection_GetItemProperty_t CDefCollection_GetItemProperty_Original;
+HRESULT __cdecl CDefCollection_GetItemProperty_Hook(void* pThis,
+                                                    void* itemStore,
+                                                    const void* itemKey,
+                                                    int type,
+                                                    PROPERTYKEY const& key,
+                                                    int* dirty,
+                                                    PROPVARIANT* value) {
+    if (t_asyncCaller && type == 1 && Enabled() &&
+        IsEqualPropertyKey(key, GetSizeKey())) {
+        if (dirty)
+            *dirty = 0;
+        return CDefCollection_GetItemProperty_Original(
+            pThis, itemStore, itemKey, 0, key, nullptr, value);
+    }
+    return CDefCollection_GetItemProperty_Original(pThis, itemStore, itemKey,
+                                                   type, key, dirty, value);
+}
+
+using CDefCollection_GetItemValueForAsyncCaller_t =
+    void(__cdecl*)(void* pThis,
+                   const void* itemKey,
+                   PROPERTYKEY const& key,
+                   PROPVARIANT* value,
+                   int* state);
+CDefCollection_GetItemValueForAsyncCaller_t
+    CDefCollection_GetItemValueForAsyncCaller_Original;
+void __cdecl CDefCollection_GetItemValueForAsyncCaller_Hook(
+    void* pThis,
+    const void* itemKey,
+    PROPERTYKEY const& key,
+    PROPVARIANT* value,
+    int* state) {
+    bool previous = t_asyncCaller;
+    t_asyncCaller = true;
+    CDefCollection_GetItemValueForAsyncCaller_Original(pThis, itemKey, key,
+                                                       value, state);
+    t_asyncCaller = previous;
+}
+
+using CRecursiveFolderOperation_t = HRESULT(__cdecl*)(void* pThis);
+CRecursiveFolderOperation_t CRecursiveFolderOperation_Prepare_Original;
+HRESULT __cdecl CRecursiveFolderOperation_Prepare_Hook(void* pThis) {
+    t_folderOperation++;
+    HRESULT hr = CRecursiveFolderOperation_Prepare_Original(pThis);
+    t_folderOperation--;
+    return hr;
+}
+
+CRecursiveFolderOperation_t CRecursiveFolderOperation_Do_Original;
+HRESULT __cdecl CRecursiveFolderOperation_Do_Hook(void* pThis) {
+    t_folderOperation++;
+    HRESULT hr = CRecursiveFolderOperation_Do_Original(pThis);
+    t_folderOperation--;
+    return hr;
+}
+
+// Hooked once the setting is on, so that the symbols of windows.storage.dll
+// aren't downloaded for nothing. Tried only once: if the symbols can't be
+// hooked, they aren't looked up again on every settings change.
+void HookIfEnabled(bool applyHooks) {
+    static std::mutex hookMutex;
+    static bool attempted;
+    std::lock_guard<std::mutex> lock(hookMutex);
+    if (attempted || !Enabled())
+        return;
+    attempted = true;
+    HMODULE module = LoadLibraryExW(L"windows.storage.dll", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module)
+        return;
+
+    // The copy guards (CRecursiveFolderOperation) are required: without them,
+    // copies, moves and deletes would count the folders' sizes twice.
+    // clang-format off
+    // windows.storage.dll
+    WindhawkUtils::SYMBOL_HOOK folderSizeHooks[] = {
+        {
+            {
+                LR"(protected: static long __cdecl CFSFolder::_GetSize(class CFSFolder *,struct _ITEMID_CHILD const __unaligned *,struct IDFOLDER const __unaligned *,struct tagPROPVARIANT *))",
+            },
+            &CFSFolder_GetSize_Original,
+            CFSFolder_GetSize_Hook,
+        },
+        {
+            {
+                LR"(private: long __cdecl CDefCollection::_GetItemProperty(struct IItemStore *,struct tagITEMKEY const *,enum GIPTYPE,struct _tagpropertykey const &,int *,struct tagPROPVARIANT *))",
+            },
+            &CDefCollection_GetItemProperty_Original,
+            CDefCollection_GetItemProperty_Hook,
+            true,
+        },
+        {
+            {
+                LR"(private: void __cdecl CDefCollection::GetItemValueForAsyncCaller(struct tagITEMKEY const *,struct _tagpropertykey const &,struct tagPROPVARIANT *,enum VALUE_STATE *))",
+            },
+            &CDefCollection_GetItemValueForAsyncCaller_Original,
+            CDefCollection_GetItemValueForAsyncCaller_Hook,
+            true,
+        },
+        {
+            {
+                LR"(public: long __cdecl CRecursiveFolderOperation::Prepare(void))",
+            },
+            &CRecursiveFolderOperation_Prepare_Original,
+            CRecursiveFolderOperation_Prepare_Hook,
+        },
+        {
+            {
+                LR"(public: virtual long __cdecl CRecursiveFolderOperation::Do(void))",
+            },
+            &CRecursiveFolderOperation_Do_Original,
+            CRecursiveFolderOperation_Do_Hook,
+        },
+    };
+    // clang-format on
+    if (!WindhawkUtils::HookSymbols(module, folderSizeHooks,
+                                    ARRAYSIZE(folderSizeHooks))) {
+        Wh_Log(L"HookSymbols failed for windows.storage.dll");
+        return;
+    }
+    Wh_Log(L"Folder size hooks: %d %d",
+           CDefCollection_GetItemProperty_Original != nullptr,
+           CDefCollection_GetItemValueForAsyncCaller_Original != nullptr);
+    if (applyHooks)
+        Wh_ApplyHookOperations();
+}
+
+}  // namespace FolderSizeColumn
+
 std::wstring FormatStatus(int count,
                           int selected,
                           ULONGLONG size,
-                          bool haveSize) {
-    WCHAR buffer[128];
-    swprintf_s(buffer, ARRAYSIZE(buffer), L"%d %s", count,
-               count == 1 ? L"item" : L"items");
-    std::wstring text = buffer;
+                          bool haveSize,
+                          bool sizePending) {
+    std::wstring text = TrN(L"{0} item|{0} items", count);
     if (selected > 0) {
-        swprintf_s(buffer, ARRAYSIZE(buffer), L"%d selected", selected);
         text += L"     ";
-        text += buffer;
-        if (haveSize) {
+        text += TrN(L"{0} selected|{0} selected", selected);
+        if (sizePending && size == 0) {
+            text += L" \u00B7 " + std::wstring(Tr(L"Calculating size\u2026"));
+        } else if (haveSize || sizePending) {
             WCHAR sizeText[64];
             if (StrFormatByteSizeEx(size,
                                     SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT,
                                     sizeText, ARRAYSIZE(sizeText)) == S_OK) {
                 text += L" \u00B7 ";
                 text += sizeText;
+                if (sizePending)
+                    text += L"\u2026";
             }
         }
     }
@@ -6309,9 +11986,12 @@ void UpdateHeaderForHome(WindowState* s) {
     }
 }
 
+void EndHomeEdit(WindowState* s, bool focusView);
+
 void CloseHome(WindowState* s) {
     if (!s->homeOpen)
         return;
+    EndHomeEdit(s, false);
     s->homeOpen = false;
     UpdateHeaderForHome(s);
     s->hover = -1;
@@ -7079,6 +12759,14 @@ void UpdateViewInfo(WindowState* s) {
             PIDLIST_ABSOLUTE pidl = nullptr;
             if (SUCCEEDED(folder->GetCurFolder(&pidl)) && pidl) {
                 parsing = GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEPARSING);
+                if (g_settings.addressFullPath) {
+                    std::wstring path =
+                        GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEEDITING);
+                    if (path != s->addressPath) {
+                        s->addressPath = std::move(path);
+                        UpdatePathText(s);
+                    }
+                }
                 ILFree(pidl);
             }
         }
@@ -7115,6 +12803,8 @@ void UpdateViewInfo(WindowState* s) {
 
             ULONGLONG size = 0;
             bool haveSize = false;
+            std::wstring folderKey;
+            std::vector<std::wstring> folderPaths;
             winrt::com_ptr<IShellItemArray> selection;
             if (selected > 0 && selected <= 2000 &&
                 SUCCEEDED(folderView->GetSelection(FALSE, selection.put())) &&
@@ -7126,9 +12816,29 @@ void UpdateViewInfo(WindowState* s) {
                     if (FAILED(selection->GetItemAt(i, item.put())))
                         continue;
                     SFGAOF attributes = 0;
-                    if (SUCCEEDED(item->GetAttributes(SFGAO_FOLDER,
-                                                      &attributes)) &&
-                        (attributes & SFGAO_FOLDER)) {
+                    if (FAILED(item->GetAttributes(
+                            SFGAO_FOLDER | SFGAO_STREAM | SFGAO_FILESYSTEM,
+                            &attributes))) {
+                        attributes = 0;
+                    }
+                    // Zip and other archives are folders and streams; they
+                    // count as files.
+                    if ((attributes & SFGAO_FOLDER) &&
+                        !(attributes & SFGAO_STREAM)) {
+                        PWSTR path = nullptr;
+                        if (g_settings.showFolderSize &&
+                            (attributes & SFGAO_FILESYSTEM) &&
+                            SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH,
+                                                           &path)) &&
+                            path) {
+                            // Whole drives would take too long.
+                            if (!PathIsRootW(path)) {
+                                folderKey += path;
+                                folderKey += L'|';
+                                folderPaths.push_back(path);
+                            }
+                        }
+                        CoTaskMemFree(path);
                         continue;
                     }
                     auto item2 = item.try_as<IShellItem2>();
@@ -7137,10 +12847,35 @@ void UpdateViewInfo(WindowState* s) {
                         SUCCEEDED(item2->GetUInt64(GetSizeKey(), &itemSize))) {
                         size += itemSize;
                         haveSize = true;
+                        continue;
                     }
+                    // Some files have no System.Size in the view (archives
+                    // among them): their size is read from the file.
+                    PWSTR path = nullptr;
+                    WIN32_FILE_ATTRIBUTE_DATA data;
+                    if ((attributes & SFGAO_FILESYSTEM) &&
+                        SUCCEEDED(
+                            item->GetDisplayName(SIGDN_FILESYSPATH, &path)) &&
+                        path &&
+                        GetFileAttributesExW(path, GetFileExInfoStandard,
+                                             &data) &&
+                        !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                        size +=
+                            (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) |
+                            data.nFileSizeLow;
+                        haveSize = true;
+                    }
+                    CoTaskMemFree(path);
                 }
             }
-            status = FormatStatus(count, selected, size, haveSize);
+            UpdateFolderSize(s, std::move(folderKey), std::move(folderPaths));
+            auto const& folderSize = s->folderSize;
+            if (!folderSize.key.empty()) {
+                size += folderSize.size;
+                haveSize = haveSize || folderSize.done;
+            }
+            status = FormatStatus(count, selected, size, haveSize,
+                                  !folderSize.key.empty() && !folderSize.done);
         }
     } else {
         status.clear();
@@ -7169,6 +12904,10 @@ struct LoadParams {
     bool favorites;
     bool drives;
     bool userFolder;
+    bool oneDrive;
+    bool oneDriveOrg;
+    bool network;
+    bool otherDevices;
 };
 
 DWORD WINAPI LoadThread(LPVOID param) {
@@ -7180,6 +12919,9 @@ DWORD WINAPI LoadThread(LPVOID param) {
         LoadFavorites(data->favorites);
     if (p->drives)
         LoadDrives(data->drives, p->userFolder);
+    // Shown after This PC, whether it's shown or not.
+    LoadPlaces(data->drives, p->oneDrive, p->oneDriveOrg, p->network,
+               p->otherDevices);
 
     if (g_unloading ||
         !PostMessageW(p->overlay, kMsgSideData, 0, (LPARAM)data)) {
@@ -7203,7 +12945,11 @@ void RequestLoad(WindowState* s, bool force) {
 
     auto* params = new LoadParams{s->overlay, g_settings.showFavorites,
                                   g_settings.showDrives || HomeShowDrives(),
-                                  g_settings.showUserFolder};
+                                  g_settings.showUserFolder,
+                                  g_settings.showOneDrive,
+                                  g_settings.showOneDriveOrg,
+                                  g_settings.showNetwork,
+                                  g_settings.showOtherDevices};
     if (!StartWorkerThread(LoadThread, params)) {
         delete params;
         return;
@@ -7280,6 +13026,10 @@ void FreePendingOverlayPayloads(HWND overlay) {
                         PM_REMOVE)) {
         ILFree(reinterpret_cast<PIDLIST_ABSOLUTE>(msg.lParam));
     }
+    while (PeekMessageW(&msg, overlay, kMsgTreeData, kMsgTreeData,
+                        PM_REMOVE)) {
+        delete reinterpret_cast<TreeData*>(msg.lParam);
+    }
 }
 
 void OnSideData(WindowState* s, SideData* data) {
@@ -7299,8 +13049,144 @@ void OnSideData(WindowState* s, SideData* data) {
     InvalidateRect(s->overlay, nullptr, FALSE);
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// This PC folder tree (driveFolderTree)
+
+// Whether a drive or folder of This PC can be expanded: file system paths.
+bool IsTreePath(std::wstring const& path) {
+    return path.size() >= 3 && path[1] == L':' && path[2] == L'\\';
+}
+
+std::wstring TreeJoin(std::wstring const& folder, PCWSTR name) {
+    std::wstring path = folder;
+    if (!path.empty() && path.back() != L'\\')
+        path += L'\\';
+    return path + name;
+}
+
+// Hidden folders are left out like in File Explorer, unless it shows them.
+bool TreeSkip(WIN32_FIND_DATAW const& fd, bool hidden, bool superHidden) {
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return true;
+    PCWSTR name = fd.cFileName;
+    if (name[0] == L'.' && (!name[1] || (name[1] == L'.' && !name[2])))
+        return true;
+    DWORD attributes = fd.dwFileAttributes;
+    if ((attributes & FILE_ATTRIBUTE_HIDDEN) &&
+        (attributes & FILE_ATTRIBUTE_SYSTEM)) {
+        return !(hidden && superHidden);
+    }
+    return (attributes & FILE_ATTRIBUTE_HIDDEN) && !hidden;
+}
+
+// Whether a folder has a subfolder to show. A folder with very many files
+// is taken to have one; expanding it shows the truth.
+bool TreeHasSubfolder(std::wstring const& path, bool hidden,
+                      bool superHidden) {
+    WIN32_FIND_DATAW fd;
+    HANDLE find = FindFirstFileExW(TreeJoin(path, L"*").c_str(),
+                                   FindExInfoBasic, &fd,
+                                   FindExSearchLimitToDirectories, nullptr, 0);
+    if (find == INVALID_HANDLE_VALUE)
+        return false;
+    bool found = false;
+    int checked = 0;
+    do {
+        if (!TreeSkip(fd, hidden, superHidden) || ++checked > 3000) {
+            found = true;
+            break;
+        }
+    } while (!g_unloading && FindNextFileW(find, &fd));
+    FindClose(find);
+    return found;
+}
+
+struct TreeLoadParams {
+    HWND overlay;
+    std::wstring path;
+};
+
+DWORD WINAPI TreeLoadThread(LPVOID param) {
+    std::unique_ptr<TreeLoadParams> p(static_cast<TreeLoadParams*>(param));
+    SHELLSTATEW state{};
+    SHGetSetSettings(&state, SSF_SHOWALLOBJECTS | SSF_SHOWSUPERHIDDEN, FALSE);
+    bool hidden = state.fShowAllObjects;
+    bool superHidden = state.fShowSuperHidden;
+
+    auto* data = new TreeData;
+    data->path = p->path;
+    WIN32_FIND_DATAW fd;
+    HANDLE find = FindFirstFileExW(
+        TreeJoin(p->path, L"*").c_str(), FindExInfoBasic, &fd,
+        FindExSearchLimitToDirectories, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            if (TreeSkip(fd, hidden, superHidden))
+                continue;
+            TreeChild child;
+            child.name = fd.cFileName;
+            child.path = TreeJoin(p->path, fd.cFileName);
+            data->children.push_back(std::move(child));
+        } while (!g_unloading && FindNextFileW(find, &fd));
+        FindClose(find);
+    }
+    std::sort(data->children.begin(), data->children.end(),
+              [](TreeChild const& a, TreeChild const& b) {
+                  return StrCmpLogicalW(a.name.c_str(), b.name.c_str()) < 0;
+              });
+    for (auto& child : data->children) {
+        if (g_unloading)
+            break;
+        child.hasChildren = TreeHasSubfolder(child.path, hidden, superHidden);
+    }
+
+    if (g_unloading ||
+        !PostMessageW(p->overlay, kMsgTreeData, 0, (LPARAM)data)) {
+        delete data;
+    }
+    return 0;
+}
+
+void RequestTreeChildren(WindowState* s, std::wstring const& path) {
+    if (g_unloading || !s->overlay)
+        return;
+    auto& entry = s->tree[path];
+    if (entry.loading)
+        return;
+    auto* params = new TreeLoadParams{s->overlay, path};
+    if (!StartWorkerThread(TreeLoadThread, params)) {
+        delete params;
+        return;
+    }
+    entry.loading = true;
+}
+
+void OnTreeData(WindowState* s, TreeData* data) {
+    auto& entry = s->tree[data->path];
+    entry.loading = false;
+    entry.loaded = true;
+    entry.children = std::move(data->children);
+    delete data;
+    InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+// Listed again each time it's expanded, so that changes show up; the old
+// list stays until then.
+void ToggleTreeFolder(WindowState* s, std::wstring const& path) {
+    if (s->treeExpanded.erase(path))
+        return;
+    s->treeExpanded.insert(path);
+    RequestTreeChildren(s, path);
+}
+
 void SyncShelfIcons(WindowState* s) {
     auto shelf = GetShelf();
+    for (auto it = s->shelfSelected.begin(); it != s->shelfSelected.end();) {
+        if (std::find(shelf.begin(), shelf.end(), *it) == shelf.end())
+            it = s->shelfSelected.erase(it);
+        else
+            ++it;
+    }
     for (auto it = s->shelfIcons.begin(); it != s->shelfIcons.end();) {
         if (std::find(shelf.begin(), shelf.end(), it->first) == shelf.end()) {
             s->bitmaps.erase(it->second);
@@ -7379,7 +13265,7 @@ std::wstring HomeItemName(HomeItem const& item) {
             size_t dot = name.rfind(L'.');
             if (dot != std::wstring::npos && dot > 0)
                 name.resize(dot);
-            return name.empty() ? L"Command" : name;
+            return name.empty() ? Tr(L"Command") : name;
         }
         default:
             return HomeDisplayName(ExpandEnv(item.target));
@@ -7563,6 +13449,34 @@ constexpr CLSID kClsidDragDropHelper = {
     0x11d2,
     {0x83, 0x9a, 0x00, 0xc0, 0x4f, 0xd9, 0x18, 0xd0}};
 
+bool FavoritesVertical(WindowState* s);
+
+// The drop target of a folder, as File Explorer's navigation pane uses it:
+// dropped items are moved or copied into the folder like in File Explorer
+// (moved on the same drive, Shift / Ctrl to choose, right drag for a menu).
+winrt::com_ptr<IDropTarget> GetFolderDropTarget(HWND hWnd,
+                                                SideItem const& item) {
+    PIDLIST_ABSOLUTE owned = nullptr;
+    PCIDLIST_ABSOLUTE pidl = item.pidl;
+    if (!pidl) {
+        if (FAILED(SHParseDisplayName(item.parsing.c_str(), nullptr, &owned, 0,
+                                      nullptr))) {
+            return nullptr;
+        }
+        pidl = owned;
+    }
+    winrt::com_ptr<IDropTarget> target;
+    winrt::com_ptr<IShellFolder> parent;
+    PCUITEMID_CHILD child = nullptr;
+    if (SUCCEEDED(SHBindToParent(pidl, IID_PPV_ARGS(parent.put()), &child))) {
+        parent->GetUIObjectOf(hWnd, 1, &child, IID_IDropTarget, nullptr,
+                              target.put_void());
+    }
+    if (owned)
+        ILFree(owned);
+    return target;
+}
+
 struct ShelfDropTarget final : public IDropTarget {
     LONG refCount = 1;
     WindowState* s;
@@ -7570,8 +13484,14 @@ struct ShelfDropTarget final : public IDropTarget {
     bool hasFiles = false;
     // Folders of the dragged items that can be added to the favorites.
     std::vector<std::wstring> folders;
+    // The dragged data and the effects its source allows.
+    winrt::com_ptr<IDataObject> data;
+    DWORD allowed = DROPEFFECT_NONE;
+    // The favorite the items are over, and its folder's drop target.
+    int folderIndex = -1;
+    winrt::com_ptr<IDropTarget> folderTarget;
 
-    enum Zone { kNone, kFavorites, kShelf, kHome, kHomeButton };
+    enum Zone { kNone, kFavorites, kFavoriteFolder, kShelf, kHome, kHomeButton };
 
     explicit ShelfDropTarget(WindowState* state) : s(state) {
         CoCreateInstance(kClsidDragDropHelper, nullptr, CLSCTX_INPROC_SERVER,
@@ -7602,8 +13522,41 @@ struct ShelfDropTarget final : public IDropTarget {
         return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
     }
 
-    Zone ZoneAt(POINTL pt) {
-        if (!s || (!hasFiles && folders.empty()))
+    // The favorite under the pointer which the items would be dropped into.
+    // When there are folders to pin, the edges of the tiles (the gaps between
+    // them) are left for pinning, like the insertion line of File Explorer's
+    // Quick access.
+    int FavoriteAt(float x, float y) {
+        if (!data || !g_settings.showFavorites || !InRect(s->favoritesZone, x, y))
+            return -1;
+        bool vertical = FavoritesVertical(s);
+        for (auto const& hit : s->hits) {
+            if (hit.kind != kHitFavorite || hit.index < 0 ||
+                hit.index >= (int)s->favorites.size()) {
+                continue;
+            }
+            D2D1_RECT_F r = hit.rect;
+            if (!folders.empty()) {
+                if (vertical) {
+                    float inset = (r.bottom - r.top) / 4;
+                    r.top += inset;
+                    r.bottom -= inset;
+                } else {
+                    float inset = (r.right - r.left) / 4;
+                    r.left += inset;
+                    r.right -= inset;
+                }
+            }
+            if (InRect(r, x, y))
+                return hit.index;
+        }
+        return -1;
+    }
+
+    Zone ZoneAt(POINTL pt, int* favorite = nullptr) {
+        if (favorite)
+            *favorite = -1;
+        if (!s)
             return kNone;
         POINT p{pt.x, pt.y};
         ScreenToClient(s->overlay, &p);
@@ -7613,10 +13566,19 @@ struct ShelfDropTarget final : public IDropTarget {
             return hasFiles ? kHome : kNone;
         if (g_settings.showHome && InRect(s->homeButtonZone, x, y))
             return hasFiles ? kHomeButton : kNone;
-        if (g_settings.showFavorites && InRect(s->favoritesZone, x, y))
-            return folders.empty() ? kNone : kFavorites;
+        if (int index = FavoriteAt(x, y); index >= 0) {
+            if (favorite)
+                *favorite = index;
+            return kFavoriteFolder;
+        }
+        if (!hasFiles && folders.empty())
+            return kNone;
+        // The shelf first: pinned at the bottom, the scrolled favorites can
+        // lie under it.
         if (g_settings.showShelf && InRect(s->shelfZone, x, y))
             return hasFiles ? kShelf : kNone;
+        if (g_settings.showFavorites && InRect(s->favoritesZone, x, y))
+            return folders.empty() ? kNone : kFavorites;
         return kNone;
     }
 
@@ -7660,8 +13622,8 @@ struct ShelfDropTarget final : public IDropTarget {
         }
     }
 
-    DWORD Effect(POINTL pt) {
-        switch (ZoneAt(pt)) {
+    DWORD Effect(Zone zone) {
+        switch (zone) {
             case kHome:
             case kHomeButton:
             case kFavorites:
@@ -7673,46 +13635,104 @@ struct ShelfDropTarget final : public IDropTarget {
         }
     }
 
-    void SetHover(Zone zone) {
+    void LeaveFolder() {
+        if (folderTarget)
+            folderTarget->DragLeave();
+        folderTarget = nullptr;
+        folderIndex = -1;
+    }
+
+    // Follows the pointer into, over and out of a favorite's folder; returns
+    // the effect the folder would have.
+    DWORD TrackFolder(int index, DWORD keyState, POINTL pt) {
+        if (index != folderIndex) {
+            LeaveFolder();
+            if (index < 0 || index >= (int)s->favorites.size())
+                return DROPEFFECT_NONE;
+            folderIndex = index;
+            folderTarget = GetFolderDropTarget(s->overlay, s->favorites[index]);
+            if (!folderTarget)
+                return DROPEFFECT_NONE;
+            DWORD effect = allowed;
+            if (FAILED(folderTarget->DragEnter(data.get(), keyState, pt,
+                                               &effect))) {
+                folderTarget = nullptr;
+                return DROPEFFECT_NONE;
+            }
+            return effect;
+        }
+        if (!folderTarget)
+            return DROPEFFECT_NONE;
+        DWORD effect = allowed;
+        if (FAILED(folderTarget->DragOver(keyState, pt, &effect)))
+            return DROPEFFECT_NONE;
+        return effect;
+    }
+
+    void SetHover(Zone zone, int favorite = -1) {
         if (!s)
             return;
         bool shelf = zone == kShelf;
         bool favorites = zone == kFavorites;
         bool homeButton = zone == kHomeButton;
+        if (zone != kFavoriteFolder)
+            favorite = -1;
         if (s->dropHover != shelf || s->favoritesDropHover != favorites ||
-            s->homeButtonDropHover != homeButton) {
+            s->homeButtonDropHover != homeButton ||
+            s->favoriteFolderDrop != favorite) {
             s->dropHover = shelf;
             s->favoritesDropHover = favorites;
             s->homeButtonDropHover = homeButton;
+            s->favoriteFolderDrop = favorite;
             InvalidateRect(s->overlay, nullptr, FALSE);
         }
     }
 
-    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* data,
-                                        DWORD,
+    // Where the pointer is: the hover and the effect.
+    DWORD Track(DWORD keyState, POINTL pt) {
+        int favorite;
+        Zone zone = ZoneAt(pt, &favorite);
+        DWORD effect;
+        if (zone == kFavoriteFolder) {
+            effect = TrackFolder(favorite, keyState, pt);
+        } else {
+            LeaveFolder();
+            effect = Effect(zone);
+        }
+        // A folder which takes nothing isn't highlighted.
+        SetHover(zone == kFavoriteFolder && effect == DROPEFFECT_NONE ? kNone
+                                                                      : zone,
+                 favorite);
+        return effect;
+    }
+
+    HRESULT STDMETHODCALLTYPE DragEnter(IDataObject* dataObject,
+                                        DWORD keyState,
                                         POINTL pt,
                                         DWORD* effect) override {
         FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1,
                          TYMED_HGLOBAL};
-        hasFiles = data && data->QueryGetData(&format) == S_OK;
+        data.copy_from(dataObject);
+        allowed = *effect;
+        folderIndex = -1;
+        folderTarget = nullptr;
+        hasFiles = dataObject && dataObject->QueryGetData(&format) == S_OK;
         if (g_settings.showFavorites)
-            CollectFolders(data);
+            CollectFolders(dataObject);
         else
             folders.clear();
-        *effect = Effect(pt);
-        SetHover(ZoneAt(pt));
+        *effect = Track(keyState, pt);
         if (helper && s) {
             POINT p{pt.x, pt.y};
-            helper->DragEnter(s->overlay, data, &p, *effect);
+            helper->DragEnter(s->overlay, dataObject, &p, *effect);
         }
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE DragOver(DWORD,
+    HRESULT STDMETHODCALLTYPE DragOver(DWORD keyState,
                                        POINTL pt,
                                        DWORD* effect) override {
-        *effect = Effect(pt);
-        SetHover(ZoneAt(pt));
+        *effect = Track(keyState, pt);
         if (helper) {
             POINT p{pt.x, pt.y};
             helper->DragOver(&p, *effect);
@@ -7722,36 +13742,60 @@ struct ShelfDropTarget final : public IDropTarget {
 
     HRESULT STDMETHODCALLTYPE DragLeave() override {
         SetHover(kNone);
+        LeaveFolder();
         folders.clear();
+        data = nullptr;
         if (helper)
             helper->DragLeave();
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE Drop(IDataObject* data,
-                                   DWORD,
+    HRESULT STDMETHODCALLTYPE Drop(IDataObject* dataObject,
+                                   DWORD keyState,
                                    POINTL pt,
                                    DWORD* effect) override {
-        Zone zone = ZoneAt(pt);
-        *effect = Effect(pt);
+        int favorite;
+        Zone zone = ZoneAt(pt, &favorite);
+        DWORD allowedEffects = *effect;
+        *effect = zone == kFavoriteFolder ? DROPEFFECT_NONE : Effect(zone);
         SetHover(kNone);
+        // Into a favorite's folder: the folder does the move or copy (and
+        // shows its menu for a right drag).
+        winrt::com_ptr<IDropTarget> target;
+        if (zone == kFavoriteFolder && favorite == folderIndex)
+            target = folderTarget;
+        else
+            LeaveFolder();
+        folderTarget = nullptr;
+        folderIndex = -1;
         if (helper) {
             POINT p{pt.x, pt.y};
-            helper->Drop(data, &p, *effect);
+            helper->Drop(dataObject, &p, *effect);
         }
+        if (zone == kFavoriteFolder) {
+            folders.clear();
+            data = nullptr;
+            if (target) {
+                *effect = allowedEffects;
+                if (FAILED(target->Drop(dataObject, keyState, pt, effect)))
+                    *effect = DROPEFFECT_NONE;
+            }
+            return S_OK;
+        }
+        data = nullptr;
         if (zone == kFavorites) {
             PinFolders(std::move(folders));
             folders.clear();
             return S_OK;
         }
         folders.clear();
-        if (zone == kNone || !data)
+        if (zone == kNone || !dataObject)
             return S_OK;
 
         FORMATETC format{CF_HDROP, nullptr, DVASPECT_CONTENT, -1,
                          TYMED_HGLOBAL};
         STGMEDIUM medium{};
-        if (FAILED(data->GetData(&format, &medium)))
+        if (FAILED(dataObject->GetData(&format, &medium)))
             return S_OK;
         std::vector<std::wstring> paths;
         HDROP drop = static_cast<HDROP>(medium.hGlobal);
@@ -7776,27 +13820,170 @@ struct ShelfDropTarget final : public IDropTarget {
     }
 };
 
-void DragShelfItem(WindowState* s, std::wstring const& path) {
-    PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str());
-    if (!pidl)
-        return;
-    PIDLIST_ABSOLUTE parent = ILClone(pidl);
-    if (parent && ILRemoveLastID(parent)) {
-        PCUITEMID_CHILD child = ILFindLastID(pidl);
-        winrt::com_ptr<IDataObject> data;
-        if (SUCCEEDED(SHCreateDataObject(parent, 1, &child, nullptr,
-                                         IID_PPV_ARGS(data.put())))) {
-            DWORD effect = DROPEFFECT_NONE;
-            SHDoDragDrop(s->overlay, data.get(), nullptr,
-                         DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK,
-                         &effect);
-            if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-                RemoveFromShelf(path);
+bool PathExists(std::wstring const& path) {
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+void RemoveFromShelf(std::vector<std::wstring> const& paths) {
+    {
+        std::lock_guard<std::mutex> lock(g_shelfMutex);
+        for (auto const& path : paths) {
+            g_shelf.erase(std::remove(g_shelf.begin(), g_shelf.end(), path),
+                          g_shelf.end());
         }
     }
-    if (parent)
-        ILFree(parent);
-    ILFree(pidl);
+    PostToAllOverlays(kMsgShelfChanged);
+}
+
+void SetDropEffectFormat(IDataObject* data, PCWSTR format, DWORD effect) {
+    FORMATETC fe{static_cast<CLIPFORMAT>(RegisterClipboardFormatW(format)),
+                 nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM medium{TYMED_HGLOBAL};
+    medium.hGlobal = GlobalAlloc(GMEM_MOVEABLE, sizeof(DWORD));
+    if (!medium.hGlobal)
+        return;
+    if (auto* value = static_cast<DWORD*>(GlobalLock(medium.hGlobal))) {
+        *value = effect;
+        GlobalUnlock(medium.hGlobal);
+    }
+    if (FAILED(data->SetData(&fe, &medium, TRUE)))
+        GlobalFree(medium.hGlobal);
+}
+
+DWORD GetDropEffectFormat(IDataObject* data, PCWSTR format) {
+    FORMATETC fe{static_cast<CLIPFORMAT>(RegisterClipboardFormatW(format)),
+                 nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM medium{};
+    if (FAILED(data->GetData(&fe, &medium)))
+        return DROPEFFECT_NONE;
+    DWORD effect = DROPEFFECT_NONE;
+    if (auto* value = static_cast<DWORD*>(GlobalLock(medium.hGlobal))) {
+        effect = *value;
+        GlobalUnlock(medium.hGlobal);
+    }
+    ReleaseStgMedium(&medium);
+    return effect;
+}
+
+// Drags shelf items out, from one or several folders: as absolute item IDs
+// under the desktop (its own, empty ID: with no folder, the data object
+// has no files for the drop targets).
+void DragShelfItems(WindowState* s, std::vector<std::wstring> const& paths) {
+    std::vector<PIDLIST_ABSOLUTE> pidls;
+    std::vector<std::wstring> dragged;
+    for (auto const& path : paths) {
+        if (PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.c_str())) {
+            pidls.push_back(pidl);
+            dragged.push_back(path);
+        }
+    }
+    if (!pidls.empty()) {
+        std::vector<PCUITEMID_CHILD> children;
+        for (auto pidl : pidls)
+            children.push_back(reinterpret_cast<PCUITEMID_CHILD>(pidl));
+        winrt::com_ptr<IDataObject> data;
+        PIDLIST_ABSOLUTE root = nullptr;
+        if (SUCCEEDED(SHGetSpecialFolderLocation(nullptr, CSIDL_DESKTOP,
+                                                 &root)) &&
+            SUCCEEDED(SHCreateDataObject(root,
+                                         static_cast<UINT>(children.size()),
+                                         children.data(), nullptr,
+                                         IID_PPV_ARGS(data.put())))) {
+            // Only the chosen effect, so that a drop on another drive moves
+            // too, and the target's default is it.
+            DWORD allowed =
+                g_settings.shelfCopy ? DROPEFFECT_COPY : DROPEFFECT_MOVE;
+            SetDropEffectFormat(data.get(), CFSTR_PREFERREDDROPEFFECT,
+                                allowed);
+            DWORD effect = DROPEFFECT_NONE;
+            HRESULT hr =
+                SHDoDragDrop(s->overlay, data.get(), nullptr, allowed, &effect);
+            // A move done by the target (and File Explorer's, which finishes
+            // in the background) reports no effect: what it did is in the
+            // data object.
+            bool dropped = hr == DRAGDROP_S_DROP || effect != DROPEFFECT_NONE ||
+                           GetDropEffectFormat(data.get(),
+                                               CFSTR_PERFORMEDDROPEFFECT) ||
+                           GetDropEffectFormat(
+                               data.get(), CFSTR_LOGICALPERFORMEDDROPEFFECT);
+            std::vector<std::wstring> remove;
+            for (auto const& path : dragged) {
+                if (!PathExists(path) ||
+                    (dropped && g_settings.clearShelfAfterMove)) {
+                    remove.push_back(path);
+                }
+            }
+            if (!remove.empty())
+                RemoveFromShelf(remove);
+            // Moved files can still be there for a moment: checked again
+            // every 100 ms for a few seconds.
+            if (s->overlay && remove.size() < dragged.size()) {
+                s->shelfPrune.clear();
+                for (auto const& path : dragged) {
+                    if (std::find(remove.begin(), remove.end(), path) ==
+                        remove.end()) {
+                        s->shelfPrune.push_back(path);
+                    }
+                }
+                s->shelfPruneTicks = 50;
+                SetTimer(s->overlay, kTimerShelfPrune, 100, nullptr);
+            }
+        }
+        if (root)
+            ILFree(root);
+    }
+    for (auto pidl : pidls)
+        ILFree(pidl);
+}
+
+// The items a drag from a shelf item takes: the selection when the item is
+// selected, otherwise the item alone (which becomes the selection).
+std::vector<std::wstring> ShelfDragItems(WindowState* s,
+                                         std::wstring const& path) {
+    auto shelf = GetShelf();
+    if (!s->shelfSelected.count(path)) {
+        s->shelfSelected = {path};
+        s->shelfAnchor = path;
+        return {path};
+    }
+    std::vector<std::wstring> items;
+    for (auto const& item : shelf) {
+        if (s->shelfSelected.count(item))
+            items.push_back(item);
+    }
+    return items;
+}
+
+// A click on a shelf item: selects it, Ctrl adds or removes it, Shift
+// selects the range from the last clicked item.
+void ClickShelfItem(WindowState* s, std::wstring const& path) {
+    auto shelf = GetShelf();
+    bool ctrl = GetKeyState(VK_CONTROL) & 0x8000;
+    bool shift = GetKeyState(VK_SHIFT) & 0x8000;
+    auto position = [&](std::wstring const& item) {
+        auto it = std::find(shelf.begin(), shelf.end(), item);
+        return it == shelf.end() ? -1 : static_cast<int>(it - shelf.begin());
+    };
+    int anchor = position(s->shelfAnchor);
+    if (shift && anchor >= 0) {
+        int index = position(path);
+        if (index < 0)
+            return;
+        if (!ctrl)
+            s->shelfSelected.clear();
+        for (int i = std::min(anchor, index); i <= std::max(anchor, index);
+             i++) {
+            s->shelfSelected.insert(shelf[i]);
+        }
+        return;
+    }
+    if (ctrl) {
+        if (!s->shelfSelected.erase(path))
+            s->shelfSelected.insert(path);
+    } else {
+        s->shelfSelected = {path};
+    }
+    s->shelfAnchor = path;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -7806,9 +13993,17 @@ bool NavButtonsInSidebar(WindowState* s) {
     return g_settings.navButtonsInSidebar && s->headerApplied;
 }
 
+bool NavButtonsInTabs(WindowState* s) {
+    return g_settings.navButtonsInTabs && s->headerApplied &&
+           !IsRectEmpty(&s->tabNavRect);
+}
+
+void UpdateTabNavEnabled(WindowState* s);
+
 // The enabled state of File Explorer's own (hidden) buttons.
 void UpdateNavEnabled(WindowState* s) {
-    if (!NavButtonsInSidebar(s))
+    UpdateTabNavEnabled(s);
+    if (!NavButtonsInSidebar(s) && !NavButtonsInTabs(s))
         return;
     bool changed = false;
     for (int i = 0; i < 4; i++) {
@@ -7826,15 +14021,32 @@ void UpdateNavEnabled(WindowState* s) {
             changed = true;
         }
     }
-    if (changed)
+    if (changed) {
         InvalidateRect(s->overlay, nullptr, FALSE);
+        UpdateTabNavEnabled(s);
+    }
 }
 
 void CloseHome(WindowState* s);
 
+// Whether a navigation button (back, forward, up, refresh) can be clicked.
+// On the Home page, back and up return to the folder Home was opened from;
+// forward and refresh do nothing there.
+bool NavEnabled(WindowState* s, int command) {
+    if (command < 0 || command > 3)
+        return false;
+    if (s->homeOpen)
+        return command == 0 || command == 2;
+    return s->navEnabled[command];
+}
+
 void RunNavCommand(WindowState* s, int command) {
-    if (command < 0 || command > 3 || !s->navEnabled[command])
+    if (!NavEnabled(s, command))
         return;
+    if (s->homeOpen) {
+        CloseHome(s);
+        return;
+    }
     auto browser = GetShellBrowser(s);
     if (!browser)
         return;
@@ -8661,7 +14873,7 @@ float PaintNavButtonsRow(Painter& p,
     for (int i = 0; i < 4; i++) {
         D2D1_RECT_F r{left + i * width, top, left + (i + 1) * width,
                       top + height};
-        bool enabled = p.s->navEnabled[i];
+        bool enabled = NavEnabled(p.s, i);
         int hit = enabled ? p.AddHit(r, kHitNav, i) : -1;
         p.ItemBackground(hit, r, false, 6);
         D2D1_COLOR_F color = p.palette.text;
@@ -8749,6 +14961,22 @@ void PaintFavoriteDropBar(Painter& p, size_t firstHit) {
     }
 }
 
+// The favorite whose folder the dragged files would be dropped into.
+void PaintFavoriteFolderDrop(Painter& p, size_t firstHit) {
+    WindowState* s = p.s;
+    if (s->favoriteFolderDrop < 0)
+        return;
+    float radius = s->collapsed || g_settings.favoritesList ? 6.0f : 8.0f;
+    for (size_t i = firstHit; i < s->hits.size(); i++) {
+        auto const& hit = s->hits[i];
+        if (hit.kind != kHitFavorite || hit.index != s->favoriteFolderDrop)
+            continue;
+        p.Fill(hit.rect, p.palette.dropFill, radius);
+        p.Stroke(hit.rect, p.palette.dropBorder, radius);
+        break;
+    }
+}
+
 // The dragged favorite follows the pointer.
 void PaintFavoriteDragGhost(Painter& p) {
     WindowState* s = p.s;
@@ -8799,9 +15027,30 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
         p.ItemBackground(hit, r, false, radius);
         p.Text(L"\uE9E9", g_text.icon16.get(),
                {r.left + 4, r.top, r.left + 28, r.bottom}, p.palette.text);
-        p.Text(L"Settings", g_text.label.get(),
+        p.Text(Tr(L"Settings"), g_text.label.get(),
                {r.left + 36, r.top, r.right - 8, r.bottom}, p.palette.text);
         scrollBottom = r.top - 4;
+    }
+
+    // The shelf pinned above the Settings button: the header and up to 40%
+    // of the sidebar's height for its items, which scroll on their own.
+    std::vector<std::wstring> shelf;
+    if (g_settings.showShelf)
+        shelf = GetShelf();
+    bool shelfPinned = g_settings.showShelf && g_settings.shelfAtBottom;
+    float shelfTop = 0;
+    float shelfListHeight = 0;
+    float shelfListShown = 0;
+    s->shelfListZone = {};
+    s->shelfMaxScroll = 0;
+    if (shelfPinned) {
+        if (s->shelfExpanded)
+            shelfListHeight = shelf.empty() ? 30.0f : shelf.size() * 29.0f;
+        shelfListShown = std::min(
+            shelfListHeight, std::max(30.0f, (scrollBottom - top) * 0.4f));
+        float separator = g_settings.separatorAfterShelf ? 7.0f : 0.0f;
+        shelfTop = scrollBottom - (33 + shelfListShown + 8 + separator);
+        scrollBottom = shelfTop - 4;
     }
 
     p.rt->PushAxisAlignedClip({0, top, width, scrollBottom},
@@ -8838,7 +15087,7 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
             p.Text(L"\uE80F", g_text.icon16.get(),
                    {r.left + 4, r.top, r.left + 28, r.bottom},
                    ColorF(0xF7894AU));
-            p.Text(L"Home", g_text.label.get(),
+            p.Text(Tr(L"Home"), g_text.label.get(),
                    {r.left + 36, r.top, r.right - 4, r.bottom},
                    p.palette.text);
         }
@@ -8885,7 +15134,7 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
             !s->xamlFavHeader && g_settings.showFavoritesLabel;
         bool favoritesShown = !favoritesHeader || s->favoritesExpanded;
         if (favoritesHeader) {
-            sectionHeader(L"\uE718", L"Favorites", s->favoritesExpanded,
+            sectionHeader(L"\uE718", Tr(L"Favorites"), s->favoritesExpanded,
                           kHitFavoritesHeader);
             y += 2;
         }
@@ -8946,13 +15195,14 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
                 p.PopOpacity();
         }
         PaintFavoriteDropBar(p, firstFavoriteHit);
+        PaintFavoriteFolderDrop(p, firstFavoriteHit);
         if (favoritesShown && !g_settings.favoritesList) {
             int rows = static_cast<int>(
                 (s->favorites.size() + columns - 1) / columns);
             y += rows * cellH + 4;
         }
         if (favoritesShown && s->favorites.empty() && s->sideLoaded) {
-            p.Text(L"Drop folders here", g_text.label.get(),
+            p.Text(Tr(L"Drop folders here"), g_text.label.get(),
                    {x0 + 36, y, x1 - 8, y + 30}, p.palette.textSecondary);
             y += 30;
         }
@@ -8970,20 +15220,129 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
     }
 
     if (g_settings.showDrives) {
-        sectionHeader(L"\uE7F8", L"This PC", s->drivesExpanded,
-                      kHitDrivesHeader);
+        // A button which opens This PC, shown while the header is hovered.
+        // Its hit comes first so that it wins over the header's.
+        D2D1_RECT_F openRect{x1 - 32, y + 3, x1 - 4, y + 29};
+        int openHit = p.AddHit(openRect, kHitThisPcOpen, 0);
+        sectionHeader(L"\uE7F8", Tr(L"This PC"), s->drivesExpanded,
+                      kHitDrivesHeader, openHit);
+        if (s->hover == openHit || s->hover == openHit + 1) {
+            p.ItemBackground(openHit, openRect, false, 4);
+            // An arrow to the right (Forward).
+            p.Text(L"\uE72A", g_text.chevron.get(), openRect,
+                   s->hover == openHit ? p.palette.text
+                                       : p.palette.textSecondary);
+        }
+        // The folder tree (driveFolderTree): an arrow left of the icon of
+        // each drive and folder which has subfolders, indented by depth.
+        s->treeRows.clear();
+        bool tree = g_settings.driveFolderTree;
+        if (tree && !s->treeFolderIcon) {
+            SHFILEINFOW info{};
+            SHGetFileInfoW(L"folder", FILE_ATTRIBUTE_DIRECTORY, &info,
+                           sizeof(info),
+                           SHGFI_USEFILEATTRIBUTES | SHGFI_ICON |
+                               SHGFI_LARGEICON);
+            s->treeFolderIcon = info.hIcon;
+        }
+        constexpr float kTreeIndent = 16;
+        // Adds the arrow's hit, before the row's so that it wins over it;
+        // -1 without an arrow.
+        auto treeToggle = [&](std::wstring const& path, float indent,
+                              bool hasChildren) {
+            auto it = s->tree.find(path);
+            if (it != s->tree.end() && it->second.loaded)
+                hasChildren = !it->second.children.empty();
+            if (!hasChildren)
+                return -1;
+            int row = static_cast<int>(s->treeRows.size());
+            s->treeRows.push_back(path);
+            return p.AddHit({x0 + 3 + indent, y + 4, x0 + 19 + indent, y + 24},
+                            kHitTreeToggle, row);
+        };
+        // The arrows of an expanded drive and of its folders are all shown.
+        // Elsewhere only the hovered row's arrow is. Set for each drive
+        // before its rows are painted.
+        bool driveExpanded = false;
+        auto paintTreeToggle = [&](int toggleHit, std::wstring const& path,
+                                   float indent) {
+            if (toggleHit < 0)
+                return;
+            // The row's hit is added right after the arrow's.
+            if (!driveExpanded && s->hover != toggleHit &&
+                s->hover != toggleHit + 1)
+                return;
+            bool open = s->treeExpanded.count(path) > 0;
+            p.Text(open ? L"\uE70D" : L"\uE76C", g_text.chevron.get(),
+                   s->hits[toggleHit].rect,
+                   s->hover == toggleHit ? p.palette.text
+                                         : p.palette.textSecondary);
+        };
+        std::function<void(std::wstring const&, int)> paintTreeChildren =
+            [&](std::wstring const& parent, int depth) {
+                auto it = s->tree.find(parent);
+                if (it == s->tree.end() || !it->second.loaded)
+                    return;
+                for (auto const& child : it->second.children) {
+                    float indent = depth * kTreeIndent;
+                    int toggleHit =
+                        treeToggle(child.path, indent, child.hasChildren);
+                    int row = static_cast<int>(s->treeRows.size());
+                    s->treeRows.push_back(child.path);
+                    D2D1_RECT_F r{x0, y, x1, y + 28};
+                    int hit = p.AddHit(r, kHitTreeFolder, row);
+                    p.ItemBackground(
+                        toggleHit >= 0 && s->hover == toggleHit ? toggleHit
+                                                                : hit,
+                        r, IsCurrent(s, child.path), radius);
+                    paintTreeToggle(toggleHit, child.path, indent);
+                    p.Icon(s->treeFolderIcon,
+                           {r.left + 21 + indent, r.top + 6,
+                            r.left + 37 + indent, r.top + 22});
+                    p.Text(child.name.c_str(), g_text.label.get(),
+                           {r.left + 44 + indent, r.top, r.right - 8,
+                            r.bottom},
+                           p.palette.text);
+                    y = r.bottom + 1;
+                    if (s->treeExpanded.count(child.path))
+                        paintTreeChildren(child.path, depth + 1);
+                }
+            };
         if (s->drivesExpanded) {
             for (size_t i = 0; i < s->drives.size(); i++) {
                 auto const& drive = s->drives[i];
+                if (DriveHidden(drive) || drive.place)
+                    continue;
+                bool treeItem = tree && IsTreePath(drive.parsing);
+                driveExpanded =
+                    treeItem && s->treeExpanded.count(drive.parsing) > 0;
+                int toggleHit =
+                    treeItem ? treeToggle(drive.parsing, 0, true) : -1;
                 if (!drive.glyph) {
-                    listRow(drive.icon, drive.name.c_str(), kHitDrive,
-                            static_cast<int>(i), IsCurrent(s, drive.parsing));
+                    D2D1_RECT_F r{x0, y, x1, y + 28};
+                    int hit = p.AddHit(r, kHitDrive, static_cast<int>(i));
+                    p.ItemBackground(
+                        toggleHit >= 0 && s->hover == toggleHit ? toggleHit
+                                                                : hit,
+                        r, IsCurrent(s, drive.parsing), radius);
+                    paintTreeToggle(toggleHit, drive.parsing, 0);
+                    p.Icon(drive.icon,
+                           {r.left + 21, r.top + 6, r.left + 37, r.top + 22});
+                    p.Text(drive.name.c_str(), g_text.label.get(),
+                           {r.left + 44, r.top, r.right - 8, r.bottom},
+                           p.palette.text);
+                    y = r.bottom + 1;
+                    if (treeItem && s->treeExpanded.count(drive.parsing))
+                        paintTreeChildren(drive.parsing, 1);
                     continue;
                 }
                 // The user folder, with a glyph like the special favorites.
                 D2D1_RECT_F r{x0, y, x1, y + 28};
                 int hit = p.AddHit(r, kHitDrive, static_cast<int>(i));
-                p.ItemBackground(hit, r, IsCurrent(s, drive.parsing), radius);
+                p.ItemBackground(
+                    toggleHit >= 0 && s->hover == toggleHit ? toggleHit : hit,
+                    r, IsCurrent(s, drive.parsing), radius);
+                paintTreeToggle(toggleHit, drive.parsing, 0);
                 // icon16, like the drives' 16 px icons (PaintItemIcon's
                 // glyphs are 18).
                 if (g_settings.favoriteSpecialIcons || !drive.icon) {
@@ -8999,21 +15358,49 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
                        {r.left + 44, r.top, r.right - 8, r.bottom},
                        p.palette.text);
                 y = r.bottom + 1;
+                if (treeItem && s->treeExpanded.count(drive.parsing))
+                    paintTreeChildren(drive.parsing, 1);
             }
         }
         y += 4;
+        if (g_settings.separatorAfterThisPc) {
+            p.Fill({x0 + 6, y, x1 - 6, y + 1}, p.palette.separator, 0);
+            y += 7;
+        }
     }
 
-    if (g_settings.showShelf) {
+    // OneDrive, Network and Linux: rows of their own after This PC, lined
+    // up with the section headers.
+    {
+        bool any = false;
+        for (size_t i = 0; i < s->drives.size(); i++) {
+            auto const& place = s->drives[i];
+            if (!place.place)
+                continue;
+            any = true;
+            D2D1_RECT_F r{x0, y, x1, y + 32};
+            int hit = p.AddHit(r, kHitDrive, static_cast<int>(i));
+            p.ItemBackground(hit, r, IsCurrent(s, place.parsing), radius);
+            PaintItemIcon(p, place, {r.left + 18, r.top, r.left + 38, r.bottom},
+                          16);
+            p.Text(place.name.c_str(), g_text.label.get(),
+                   {r.left + 44, r.top, r.right - 8, r.bottom}, p.palette.text);
+            y = r.bottom + 1;
+        }
+        if (any)
+            y += 4;
+    }
+
+    // pinned: at the bottom (shelfAtBottom), its items clipped and scrolled.
+    auto paintShelf = [&](bool pinned) {
         float zoneTop = y;
-        auto shelf = GetShelf();
         // A trash button which clears the shelf, shown while the header is
         // hovered. Its hit comes first so that it wins over the header's.
         int clearHit = -1;
         D2D1_RECT_F trash{x1 - 32, y + 3, x1 - 4, y + 29};
         if (!shelf.empty())
             clearHit = p.AddHit(trash, kHitShelfClear, 0);
-        sectionHeader(L"\uE7B8", L"Shelf", s->shelfExpanded, kHitShelfHeader,
+        sectionHeader(L"\uE7B8", Tr(L"Shelf"), s->shelfExpanded, kHitShelfHeader,
                       clearHit);
         if (clearHit >= 0 &&
             (s->hover == clearHit || s->hover == clearHit + 1)) {
@@ -9022,9 +15409,21 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
                    s->hover == clearHit ? p.palette.text
                                         : p.palette.textSecondary);
         }
+        float listTop = y;
+        size_t firstItemHit = s->hits.size();
+        if (pinned) {
+            s->shelfMaxScroll =
+                std::max(0.0f, shelfListHeight - shelfListShown);
+            s->shelfScrollY =
+                std::clamp(s->shelfScrollY, 0.0f, s->shelfMaxScroll);
+            p.rt->PushAxisAlignedClip(
+                {0, listTop, width, listTop + shelfListShown},
+                D2D1_ANTIALIAS_MODE_ALIASED);
+            y -= s->shelfScrollY;
+        }
         if (s->shelfExpanded) {
             if (shelf.empty()) {
-                p.Text(L"Drop files here", g_text.label.get(),
+                p.Text(Tr(L"Drop files here"), g_text.label.get(),
                        {x0 + 44, y, x1 - 8, y + 30}, p.palette.textSecondary);
                 y += 30;
             } else {
@@ -9033,9 +15432,16 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
                                     ? s->shelfIcons[shelf[i]]
                                     : nullptr;
                     listRow(icon, PathFindFileNameW(shelf[i].c_str()),
-                            kHitShelfItem, static_cast<int>(i), false);
+                            kHitShelfItem, static_cast<int>(i),
+                            s->shelfSelected.count(shelf[i]) > 0);
                 }
             }
+        }
+        if (pinned) {
+            p.rt->PopAxisAlignedClip();
+            ClipHits(s, firstItemHit, listTop, listTop + shelfListShown);
+            y = listTop + shelfListShown;
+            s->shelfListZone = {x0, listTop, x1, y};
         }
         // In painted (scrolled) coordinates, like the mouse position.
         D2D1_RECT_F zone{x0, zoneTop, x1, y + 4};
@@ -9045,16 +15451,28 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
             p.Stroke(zone, p.palette.dropBorder, 8);
         }
         y += 8;
-    }
+        if (g_settings.separatorAfterShelf) {
+            p.Fill({x0 + 6, y, x1 - 6, y + 1}, p.palette.separator, 0);
+            y += 7;
+        }
+    };
+    if (g_settings.showShelf && !shelfPinned)
+        paintShelf(false);
 
     p.rt->PopAxisAlignedClip();
-    PaintFavoriteDragGhost(p);
 
     float contentHeight = y + s->scrollY - top;
     s->maxScroll = std::max(0.0f, contentHeight - (scrollBottom - top));
     if (s->scrollY > s->maxScroll)
         s->scrollY = s->maxScroll;
     ClipHits(s, firstHit, top, scrollBottom);
+
+    // After ClipHits, which would clip its hits to the scroll area.
+    if (shelfPinned) {
+        y = shelfTop;
+        paintShelf(true);
+    }
+    PaintFavoriteDragGhost(p);
 }
 
 // The collapsed sidebar: a column of icon buttons.
@@ -9075,6 +15493,25 @@ void PaintSidebarRail(Painter& p, float width, float top, float bottom) {
         scrollBottom = r.top - 4;
     }
 
+    auto paintShelfButton = [&](D2D1_RECT_F r) {
+        int hit = p.AddHit(r, kHitShelfHeader, 0);
+        p.ItemBackground(hit, r, false, radius);
+        p.Text(L"\uE7B8", g_text.icon16.get(), r, p.palette.text);
+        s->shelfZone = r;
+        if (s->dropHover) {
+            p.Fill(r, p.palette.dropFill, radius);
+            p.Stroke(r, p.palette.dropBorder, radius);
+        }
+    };
+    s->shelfListZone = {};
+    s->shelfMaxScroll = 0;
+    // Pinned above the Settings button.
+    bool shelfPinned = g_settings.showShelf && g_settings.shelfAtBottom;
+    if (shelfPinned) {
+        paintShelfButton({x0, scrollBottom - size, x1, scrollBottom});
+        scrollBottom -= size + 4;
+    }
+
     p.rt->PushAxisAlignedClip({0, top, width, scrollBottom},
                               D2D1_ANTIALIAS_MODE_ALIASED);
     size_t firstHit = s->hits.size();
@@ -9088,7 +15525,7 @@ void PaintSidebarRail(Painter& p, float width, float top, float bottom) {
     if (NavButtonsInSidebar(s)) {
         for (int i = 0; i < 4; i++) {
             D2D1_RECT_F r{x0, y, x1, y + 32};
-            bool enabled = s->navEnabled[i];
+            bool enabled = NavEnabled(s, i);
             int hit = enabled ? p.AddHit(r, kHitNav, i) : -1;
             p.ItemBackground(hit, r, false, radius);
             D2D1_COLOR_F color = p.palette.text;
@@ -9140,6 +15577,7 @@ void PaintSidebarRail(Painter& p, float width, float top, float bottom) {
             y += size + 2;
         }
         PaintFavoriteDropBar(p, firstFavoriteHit);
+        PaintFavoriteFolderDrop(p, firstFavoriteHit);
         if (s->favorites.empty())
             y += size;
         D2D1_RECT_F favoritesZone{x0, favoritesTop, x1, y};
@@ -9151,28 +15589,29 @@ void PaintSidebarRail(Painter& p, float width, float top, float bottom) {
         separator();
     }
 
-    if (g_settings.showDrives) {
+    // The drives, then OneDrive, Network and Linux (shown on their own).
+    for (int pass = 0; pass < 2; pass++) {
+        bool places = pass == 1;
+        if (!places && !g_settings.showDrives)
+            continue;
+        bool any = false;
         for (size_t i = 0; i < s->drives.size(); i++) {
             auto const& drive = s->drives[i];
+            if (DriveHidden(drive) || drive.place != places)
+                continue;
+            any = true;
             D2D1_RECT_F r{x0, y, x1, y + size};
             int hit = p.AddHit(r, kHitDrive, static_cast<int>(i));
             p.ItemBackground(hit, r, IsCurrent(s, drive.parsing), radius);
             PaintItemIcon(p, drive, r, 18);
             y += size + 2;
         }
-        separator();
+        if (!places || any)
+            separator();
     }
 
-    if (g_settings.showShelf) {
-        D2D1_RECT_F r{x0, y, x1, y + size};
-        int hit = p.AddHit(r, kHitShelfHeader, 0);
-        p.ItemBackground(hit, r, false, radius);
-        p.Text(L"\uE7B8", g_text.icon16.get(), r, p.palette.text);
-        s->shelfZone = r;
-        if (s->dropHover) {
-            p.Fill(r, p.palette.dropFill, radius);
-            p.Stroke(r, p.palette.dropBorder, radius);
-        }
+    if (g_settings.showShelf && !shelfPinned) {
+        paintShelfButton({x0, y, x1, y + size});
         y += size + 2;
     }
 
@@ -9279,7 +15718,7 @@ void PaintPanelOverGlass(WindowState* s, HPAINTBUFFER buffer,
     IntersectRect(&client, &client, &dirty);
 
     COLORREF color =
-        s->viewKey ? AddColor(s->viewKey, GlassTint()) : PanelColor();
+        s->viewKey ? GlassPanelColor(s->viewKey) : PanelColor();
     int addR = GetRValue(color);
     int addG = GetGValue(color);
     int addB = GetBValue(color);
@@ -9440,8 +15879,10 @@ void PaintStatusBar(Painter& p) {
     RECT span = PanelShape(s, s->splitOn ? s->activePane : 0);
     float left = PxToDip(s, span.left);
     float right = PxToDip(s, span.right);
-    float top = PxToDip(s, s->contentBottom);
+    // Below the terminal, when it's open.
+    float top = PxToDip(s, s->contentBottom + s->termPx);
     float bottom = PxToDip(s, s->panelBottom);
+    s->termButtonRect = {};
     if (bottom <= top || right <= left)
         return;
 
@@ -9525,6 +15966,31 @@ void PaintStatusBar(Painter& p) {
         }
     }
 
+    // The terminal button, left of the view buttons.
+    if (g_settings.showTerminalButton) {
+        bool others = splitButton ||
+                      (g_settings.showViewButtons && !s->homeOpen &&
+                       s->viewMode >= 0);
+        float edge = others ? textRight + 8 - 4 : right - margin;
+        const float width = 26;
+        const float height = 24;
+        float y = std::round((top + bottom - height) / 2);
+        D2D1_RECT_F r{edge - width, y, edge, y + height};
+        int hit = p.AddHit(r, kHitTerminal, 0);
+        D2D1_COLOR_F color = p.palette.text;
+        if (s->termOpen) {
+            color.a = 1.0f;
+        } else if (hit == s->hover) {
+            color.a = hit == s->pressed ? 0.5f : 0.7f;
+        } else {
+            color.a = 0.4f;
+        }
+        p.Text(L"\uE756", g_text.icon14.get(), r, color);
+        s->termButtonRect = {DipToPx(s, r.left), DipToPx(s, r.top),
+                             DipToPx(s, r.right), DipToPx(s, r.bottom)};
+        textRight = r.left - 8;
+    }
+
     float textLeft = left + 14;
     if (g_settings.showGitBranch && !s->homeOpen && !s->gitBranch.empty()) {
         textLeft = PaintGitBranch(p, textLeft, top, bottom, textRight);
@@ -9533,16 +15999,1751 @@ void PaintStatusBar(Painter& p) {
     if (g_settings.showStatusBar) {
         std::wstring text = s->statusText;
         if (s->homeOpen) {
-            WCHAR buffer[64];
-            swprintf_s(buffer, ARRAYSIZE(buffer), L"%u %s",
-                       static_cast<unsigned>(s->home.size()),
-                       s->home.size() == 1 ? L"item" : L"items");
-            text = buffer;
+            text = TrN(L"{0} item|{0} items", static_cast<int>(s->home.size()));
         }
         p.Text(text.c_str(), g_text.status.get(),
                {textLeft, top, std::max(textLeft, textRight), bottom},
                p.palette.textSecondary);
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Terminal
+//
+// The bottom bar's terminal button (or Ctrl+`) opens a pane between the file
+// list and the bottom bar with a shell in the current folder. The shell runs
+// in a classic console window: conhost.exe is started directly, so that the
+// console isn't handed over to Windows Terminal, and its window is made a
+// child of a window of the mod. The header above it (drawn by the sidebar
+// window) picks the shell, hides the pane or closes the session; dragging the
+// header resizes the pane. The session lives in a job object, so closing it
+// (or the window, or unloading the mod) ends the shell and what it started.
+
+constexpr WCHAR kTerminalClassName[] = L"ExplorerNewLookTerminal_" WH_MOD_ID;
+bool g_terminalClassRegistered = false;
+constexpr UINT_PTR kTimerTermFind = 1;
+constexpr UINT_PTR kTimerTermWatch = 2;
+constexpr UINT_PTR kTimerTermRefit = 3;
+// Follows conhost's scroll bar for the pane's own (see TerminalScrollBarPx).
+constexpr UINT_PTR kTimerTermScroll = 4;
+// Applies the cursor's shape again once the console is idle.
+constexpr UINT_PTR kTimerTermCursor = 5;
+constexpr int kTermHeaderDip = 34;
+constexpr int kTermDefaultDip = 150;
+constexpr int kTermMinDip = 80;
+// The pane's height in DIPs, shared by the windows and kept across restarts.
+int g_termHeightDip = -1;
+
+enum TerminalShell {
+    kShellCmd,
+    kShellPowerShell,
+    kShellPwsh,
+    kShellWsl,
+    kShellGitBash,
+    kShellCount,
+};
+
+PCWSTR TerminalShellName(int shell) {
+    switch (shell) {
+        case kShellPowerShell:
+            return L"Windows PowerShell";
+        case kShellPwsh:
+            return L"PowerShell 7";
+        case kShellWsl:
+            return L"WSL";
+        case kShellGitBash:
+            return L"Git Bash";
+        default:
+            return Tr(L"Command Prompt");
+    }
+}
+
+int TerminalHeightDip() {
+    if (g_termHeightDip < 0) {
+        g_termHeightDip = std::clamp(
+            Wh_GetIntValue(L"terminalHeight", kTermDefaultDip), kTermMinDip,
+            4000);
+    }
+    return g_termHeightDip;
+}
+
+bool TermFileExists(std::wstring const& path) {
+    DWORD attributes = GetFileAttributesW(path.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES &&
+           !(attributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+std::wstring TermExpand(PCWSTR path) {
+    WCHAR buffer[MAX_PATH];
+    DWORD length = ExpandEnvironmentStringsW(path, buffer, ARRAYSIZE(buffer));
+    return length && length <= ARRAYSIZE(buffer) ? buffer : L"";
+}
+
+// An executable in the PATH entries (not the current directory).
+std::wstring TermFindOnPath(PCWSTR exe) {
+    DWORD size = GetEnvironmentVariableW(L"PATH", nullptr, 0);
+    if (!size)
+        return L"";
+    std::wstring pathVar(size, L'\0');
+    DWORD length = GetEnvironmentVariableW(L"PATH", pathVar.data(), size);
+    if (!length || length >= size)
+        return L"";
+    WCHAR found[MAX_PATH];
+    if (!SearchPathW(pathVar.c_str(), exe, nullptr, ARRAYSIZE(found), found,
+                     nullptr)) {
+        return L"";
+    }
+    return found;
+}
+
+std::wstring TermSystemDir() {
+    WCHAR buffer[MAX_PATH];
+    UINT length = GetSystemDirectoryW(buffer, ARRAYSIZE(buffer));
+    return length && length < ARRAYSIZE(buffer) ? buffer : L"C:\\Windows\\System32";
+}
+
+// Git for Windows' bash.exe, from the git.exe found for the git branch or
+// the usual install folders.
+std::wstring FindGitBash() {
+    std::vector<std::wstring> candidates;
+    if (IsGitInstalled()) {
+        // <root>\cmd\git.exe, <root>\bin\git.exe or <root>\mingw64\bin\git.exe
+        std::wstring git = GetGitExe();
+        for (int up = 2; up <= 3; up++) {
+            std::wstring root = git;
+            for (int i = 0; i < up; i++) {
+                size_t slash = root.find_last_of(L'\\');
+                if (slash == std::wstring::npos) {
+                    root.clear();
+                    break;
+                }
+                root.resize(slash);
+            }
+            if (!root.empty())
+                candidates.push_back(root + L"\\bin\\bash.exe");
+        }
+    }
+    for (PCWSTR path : {L"%ProgramFiles%\\Git\\bin\\bash.exe",
+                        L"%ProgramFiles(x86)%\\Git\\bin\\bash.exe",
+                        L"%LOCALAPPDATA%\\Programs\\Git\\bin\\bash.exe",
+                        L"%USERPROFILE%\\scoop\\apps\\git\\current\\bin\\bash.exe"}) {
+        candidates.push_back(TermExpand(path));
+    }
+    for (auto const& candidate : candidates) {
+        if (!candidate.empty() && TermFileExists(candidate))
+            return candidate;
+    }
+    return L"";
+}
+
+// The command line of a shell, empty when it isn't installed.
+std::wstring TerminalShellCommand(int shell) {
+    auto quote = [](std::wstring const& path) {
+        return L"\"" + path + L"\"";
+    };
+    std::wstring system = TermSystemDir();
+    switch (shell) {
+        case kShellPowerShell: {
+            std::wstring path =
+                system + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+            return TermFileExists(path) ? quote(path) + L" -NoLogo" : L"";
+        }
+        case kShellPwsh: {
+            std::wstring path = TermFindOnPath(L"pwsh.exe");
+            if (path.empty()) {
+                for (PCWSTR candidate :
+                     {L"%ProgramFiles%\\PowerShell\\7\\pwsh.exe",
+                      L"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\pwsh.exe"}) {
+                    std::wstring expanded = TermExpand(candidate);
+                    if (!expanded.empty() &&
+                        GetFileAttributesW(expanded.c_str()) !=
+                            INVALID_FILE_ATTRIBUTES) {
+                        path = expanded;
+                        break;
+                    }
+                }
+            }
+            return path.empty() ? L"" : quote(path) + L" -NoLogo";
+        }
+        case kShellWsl: {
+            std::wstring path = system + L"\\wsl.exe";
+            return TermFileExists(path) ? quote(path) : L"";
+        }
+        case kShellGitBash: {
+            std::wstring path = FindGitBash();
+            return path.empty() ? L"" : quote(path) + L" --login -i";
+        }
+        default:
+            return quote(system + L"\\cmd.exe");
+    }
+}
+
+// The folder the shell starts in: the current folder, or the user's profile
+// for virtual folders (Home, This PC, ...).
+std::wstring TerminalFolder(WindowState* s) {
+    std::wstring const& path = s->currentParsing;
+    if (!s->homeOpen && path.size() >= 2 && path[0] != L':' &&
+        PathIsDirectoryW(path.c_str())) {
+        return path;
+    }
+    std::wstring profile = TermExpand(L"%USERPROFILE%");
+    return profile.empty() ? L"C:\\" : profile;
+}
+
+// Git Bash's login profile changes to the home folder unless CHERE_INVOKING
+// is set (as git-bash.exe does).
+std::vector<WCHAR> GitBashEnvironment() {
+    std::vector<WCHAR> block;
+    LPWCH strings = GetEnvironmentStringsW();
+    if (strings) {
+        for (LPWCH entry = strings; *entry; entry += wcslen(entry) + 1) {
+            if (_wcsnicmp(entry, L"CHERE_INVOKING=", 15) == 0 ||
+                _wcsnicmp(entry, L"MSYSTEM=", 8) == 0) {
+                continue;
+            }
+            block.insert(block.end(), entry, entry + wcslen(entry) + 1);
+        }
+        FreeEnvironmentStringsW(strings);
+    }
+    for (PCWSTR extra : {L"CHERE_INVOKING=1", L"MSYSTEM=MINGW64"})
+        block.insert(block.end(), extra, extra + wcslen(extra) + 1);
+    block.push_back(L'\0');
+    return block;
+}
+
+namespace wj = winrt::Windows::Data::Json;
+
+void FitTerminalConsole(WindowState* s, bool nudge);
+
+// The look of the matching Windows Terminal profile (settings.json): font,
+// size and color scheme. Missing values are left as conhost has them.
+struct TermLook {
+    std::wstring face;
+    double size = 0;  // Points.
+    bool haveTable = false;
+    COLORREF table[16] = {};  // Console order (0 black, 1 blue, 2 green...).
+    bool haveForeground = false;
+    COLORREF foreground = 0;
+    bool haveBackground = false;
+    COLORREF background = 0;
+    // The cursor as a DECSCUSR sequence (Windows Terminal's default: a bar).
+    PCWSTR cursor = L"\x1b[5 q";
+};
+
+// JSON with comments and trailing commas, as Windows Terminal accepts, made
+// strict for Windows.Data.Json.
+std::wstring StrictJson(std::wstring const& text) {
+    std::wstring out;
+    out.reserve(text.size());
+    size_t n = text.size();
+    for (size_t i = 0; i < n; i++) {
+        wchar_t c = text[i];
+        if (c == L'"') {
+            size_t j = i + 1;
+            while (j < n && text[j] != L'"')
+                j += text[j] == L'\\' ? 2 : 1;
+            out.append(text, i, std::min(j, n - 1) - i + 1);
+            i = j;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && text[i + 1] == L'/') {
+            while (i < n && text[i] != L'\n')
+                i++;
+            continue;
+        }
+        if (c == L'/' && i + 1 < n && text[i + 1] == L'*') {
+            size_t end = text.find(L"*/", i + 2);
+            i = end == std::wstring::npos ? n : end + 1;
+            continue;
+        }
+        if (c == L'}' || c == L']') {
+            // Drop a comma before the closing bracket.
+            size_t k = out.size();
+            while (k > 0 && iswspace(out[k - 1]))
+                k--;
+            if (k > 0 && out[k - 1] == L',')
+                out.erase(k - 1, 1);
+        }
+        out += c;
+    }
+    return out;
+}
+
+wj::JsonObject JsonChildObject(wj::JsonObject const& o, PCWSTR key) {
+    if (o && o.HasKey(key) &&
+        o.GetNamedValue(key).ValueType() == wj::JsonValueType::Object) {
+        return o.GetNamedObject(key);
+    }
+    return nullptr;
+}
+
+std::wstring JsonChildString(wj::JsonObject const& o, PCWSTR key) {
+    if (o && o.HasKey(key) &&
+        o.GetNamedValue(key).ValueType() == wj::JsonValueType::String) {
+        return std::wstring(o.GetNamedString(key));
+    }
+    return L"";
+}
+
+double JsonChildNumber(wj::JsonObject const& o, PCWSTR key) {
+    if (o && o.HasKey(key) &&
+        o.GetNamedValue(key).ValueType() == wj::JsonValueType::Number) {
+        return o.GetNamedNumber(key);
+    }
+    return 0;
+}
+
+bool ParseHexColor(std::wstring const& text, COLORREF* color) {
+    if (text.size() != 7 || text[0] != L'#')
+        return false;
+    wchar_t* end = nullptr;
+    unsigned long value = wcstoul(text.c_str() + 1, &end, 16);
+    if (!end || *end)
+        return false;
+    *color = RGB((value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF);
+    return true;
+}
+
+std::wstring TermLower(std::wstring text) {
+    for (auto& c : text)
+        c = towlower(c);
+    return text;
+}
+
+bool TerminalProfileMatches(wj::JsonObject const& profile, int shell) {
+    std::wstring guid = TermLower(JsonChildString(profile, L"guid"));
+    std::wstring source = JsonChildString(profile, L"source");
+    std::wstring name = TermLower(JsonChildString(profile, L"name"));
+    std::wstring command = TermLower(JsonChildString(profile, L"commandline"));
+    auto has = [&](PCWSTR part) {
+        return command.find(part) != std::wstring::npos;
+    };
+    switch (shell) {
+        case kShellPowerShell:
+            return guid == L"{61c54bbd-c2c6-5271-96e7-009a87ff44bf}" ||
+                   has(L"powershell.exe");
+        case kShellPwsh:
+            return source == L"Windows.Terminal.PowershellCore" ||
+                   has(L"pwsh.exe");
+        case kShellWsl:
+            return source == L"Windows.Terminal.Wsl" ||
+                   source == L"Microsoft.WSL" || has(L"wsl.exe");
+        case kShellGitBash:
+            return source == L"Git" ||
+                   name.find(L"git bash") != std::wstring::npos ||
+                   has(L"bash.exe");
+        default:
+            return guid == L"{0caa0dad-35be-5f56-a8ff-afceeeaa6101}" ||
+                   has(L"cmd.exe");
+    }
+}
+
+bool ReadTerminalLook(int shell, TermLook* look) {
+    std::wstring text;
+    for (PCWSTR candidate :
+         {L"%LOCALAPPDATA%\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe"
+          L"\\LocalState\\settings.json",
+          L"%LOCALAPPDATA%\\Packages\\Microsoft.WindowsTerminalPreview_"
+          L"8wekyb3d8bbwe\\LocalState\\settings.json",
+          L"%LOCALAPPDATA%\\Microsoft\\Windows Terminal\\settings.json"}) {
+        std::wstring path = TermExpand(candidate);
+        HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                                  FILE_SHARE_READ | FILE_SHARE_WRITE |
+                                      FILE_SHARE_DELETE,
+                                  nullptr, OPEN_EXISTING, 0, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+            continue;
+        LARGE_INTEGER size{};
+        std::string bytes;
+        if (GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
+            size.QuadPart < 8 * 1024 * 1024) {
+            bytes.resize(static_cast<size_t>(size.QuadPart));
+            DWORD read = 0;
+            if (!ReadFile(file, bytes.data(), (DWORD)bytes.size(), &read,
+                          nullptr)) {
+                read = 0;
+            }
+            bytes.resize(read);
+        }
+        CloseHandle(file);
+        if (bytes.size() >= 3 && bytes.compare(0, 3, "\xEF\xBB\xBF") == 0)
+            bytes.erase(0, 3);
+        int length = MultiByteToWideChar(CP_UTF8, 0, bytes.data(),
+                                         (int)bytes.size(), nullptr, 0);
+        if (length > 0) {
+            text.resize(length);
+            MultiByteToWideChar(CP_UTF8, 0, bytes.data(), (int)bytes.size(),
+                                text.data(), length);
+            break;
+        }
+    }
+    if (text.empty())
+        return false;
+
+    wj::JsonObject root{nullptr};
+    try {
+        if (!wj::JsonObject::TryParse(winrt::hstring(StrictJson(text)), root))
+            root = nullptr;
+    } catch (...) {
+        root = nullptr;
+    }
+    if (!root) {
+        Wh_Log(L"Terminal: Windows Terminal's settings couldn't be read");
+        return false;
+    }
+
+    wj::JsonObject defaults{nullptr};
+    wj::JsonObject profile{nullptr};
+    try {
+        wj::JsonArray list{nullptr};
+        if (root.HasKey(L"profiles")) {
+            auto value = root.GetNamedValue(L"profiles");
+            if (value.ValueType() == wj::JsonValueType::Object) {
+                auto profiles = value.GetObject();
+                defaults = JsonChildObject(profiles, L"defaults");
+                if (profiles.HasKey(L"list") &&
+                    profiles.GetNamedValue(L"list").ValueType() ==
+                        wj::JsonValueType::Array) {
+                    list = profiles.GetNamedArray(L"list");
+                }
+            } else if (value.ValueType() == wj::JsonValueType::Array) {
+                list = value.GetArray();
+            }
+        }
+        if (list) {
+            for (auto const& item : list) {
+                if (item.ValueType() != wj::JsonValueType::Object)
+                    continue;
+                auto candidate = item.GetObject();
+                if (TerminalProfileMatches(candidate, shell)) {
+                    profile = candidate;
+                    break;
+                }
+            }
+        }
+
+        // The profile's values, else the defaults'.
+        auto lookup = [&](auto get) {
+            auto value = get(profile);
+            return value == decltype(value){} ? get(defaults) : value;
+        };
+        std::wstring cursorShape = lookup([](wj::JsonObject const& o) {
+            return JsonChildString(o, L"cursorShape");
+        });
+        if (cursorShape == L"underscore" || cursorShape == L"doubleUnderscore")
+            look->cursor = L"\x1b[3 q";
+        else if (cursorShape == L"filledBox")
+            look->cursor = L"\x1b[1 q";
+        else if (cursorShape == L"vintage" || cursorShape == L"emptyBox")
+            look->cursor = nullptr;  // No sequence: conhost's own.
+        look->face = lookup([](wj::JsonObject const& o) {
+            std::wstring face = JsonChildString(JsonChildObject(o, L"font"),
+                                                L"face");
+            return face.empty() ? JsonChildString(o, L"fontFace") : face;
+        });
+        look->size = lookup([](wj::JsonObject const& o) {
+            double size =
+                JsonChildNumber(JsonChildObject(o, L"font"), L"size");
+            return size ? size : JsonChildNumber(o, L"fontSize");
+        });
+        // A comma separated fallback list: conhost takes one face.
+        if (size_t comma = look->face.find(L','); comma != std::wstring::npos)
+            look->face.resize(comma);
+
+        std::wstring schemeName = lookup([](wj::JsonObject const& o) {
+            if (!o || !o.HasKey(L"colorScheme"))
+                return std::wstring();
+            auto value = o.GetNamedValue(L"colorScheme");
+            if (value.ValueType() == wj::JsonValueType::String)
+                return std::wstring(value.GetString());
+            if (value.ValueType() == wj::JsonValueType::Object) {
+                return JsonChildString(value.GetObject(),
+                                       g_darkMode ? L"dark" : L"light");
+            }
+            return std::wstring();
+        });
+        if (schemeName.empty())
+            schemeName = L"Campbell";
+        wj::JsonObject scheme{nullptr};
+        if (root.HasKey(L"schemes") &&
+            root.GetNamedValue(L"schemes").ValueType() ==
+                wj::JsonValueType::Array) {
+            for (auto const& item : root.GetNamedArray(L"schemes")) {
+                if (item.ValueType() == wj::JsonValueType::Object &&
+                    JsonChildString(item.GetObject(), L"name") == schemeName) {
+                    scheme = item.GetObject();
+                    break;
+                }
+            }
+        }
+        if (scheme) {
+            static PCWSTR const names[16] = {
+                L"black",       L"blue",         L"green",
+                L"cyan",        L"red",          L"purple",
+                L"yellow",      L"white",        L"brightBlack",
+                L"brightBlue",  L"brightGreen",  L"brightCyan",
+                L"brightRed",   L"brightPurple", L"brightYellow",
+                L"brightWhite"};
+            look->haveTable = true;
+            for (int i = 0; i < 16; i++) {
+                if (!ParseHexColor(JsonChildString(scheme, names[i]),
+                                   &look->table[i])) {
+                    look->haveTable = false;
+                }
+            }
+            look->haveForeground = ParseHexColor(
+                JsonChildString(scheme, L"foreground"), &look->foreground);
+            look->haveBackground = ParseHexColor(
+                JsonChildString(scheme, L"background"), &look->background);
+        }
+        COLORREF color;
+        if (ParseHexColor(lookup([](wj::JsonObject const& o) {
+                              return JsonChildString(o, L"foreground");
+                          }),
+                          &color)) {
+            look->haveForeground = true;
+            look->foreground = color;
+        }
+        if (ParseHexColor(lookup([](wj::JsonObject const& o) {
+                              return JsonChildString(o, L"background");
+                          }),
+                          &color)) {
+            look->haveBackground = true;
+            look->background = color;
+        }
+    } catch (...) {
+        Wh_Log(L"Terminal: Windows Terminal's settings couldn't be read");
+        return false;
+    }
+    Wh_Log(L"Terminal: Windows Terminal look: %s %g, colors %d",
+           look->face.c_str(), look->size, look->haveTable);
+    return true;
+}
+
+// Windows Terminal names fonts by their DirectWrite (typographic) family,
+// e.g. "CaskaydiaCove Nerd Font", which GDI and so conhost know by another
+// name ("CaskaydiaCove NF"). Finds the GDI name, and the cell height in
+// pixels at 96 DPI that gives the font Windows Terminal's size in points
+// (conhost's size is the cell height, Windows Terminal's the em size).
+bool ResolveTerminalFont(std::wstring const& family,
+                         double points,
+                         bool preferMono,
+                         std::wstring* gdiFace,
+                         int* cellPx) {
+    if (!g_dwriteFactory || family.empty())
+        return false;
+    auto find = [](std::wstring const& name) {
+        winrt::com_ptr<IDWriteFontFace> face;
+        // The typographic family through the font set (Windows 10 1703+)...
+        if (auto factory3 = g_dwriteFactory.try_as<IDWriteFactory3>()) {
+            winrt::com_ptr<IDWriteFontSet> all;
+            winrt::com_ptr<IDWriteFontSet> matching;
+            winrt::com_ptr<IDWriteFontFaceReference> reference;
+            winrt::com_ptr<IDWriteFontFace3> face3;
+            if (SUCCEEDED(factory3->GetSystemFontSet(all.put())) &&
+                // GetMatchingFonts_: MinGW's name of the family overload.
+                SUCCEEDED(all->GetMatchingFonts_(
+                    name.c_str(), DWRITE_FONT_WEIGHT_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+                    matching.put())) &&
+                matching->GetFontCount() > 0 &&
+                SUCCEEDED(matching->GetFontFaceReference(0, reference.put())) &&
+                SUCCEEDED(reference->CreateFontFace(face3.put()))) {
+                face = face3.as<IDWriteFontFace>();
+            }
+        }
+        // ...or the family of the system collection.
+        if (!face) {
+            winrt::com_ptr<IDWriteFontCollection> collection;
+            winrt::com_ptr<IDWriteFontFamily> fontFamily;
+            winrt::com_ptr<IDWriteFont> font;
+            UINT32 index = 0;
+            BOOL exists = FALSE;
+            if (SUCCEEDED(g_dwriteFactory->GetSystemFontCollection(
+                    collection.put())) &&
+                SUCCEEDED(collection->FindFamilyName(name.c_str(), &index,
+                                                     &exists)) &&
+                exists &&
+                SUCCEEDED(collection->GetFontFamily(index, fontFamily.put())) &&
+                SUCCEEDED(fontFamily->GetFirstMatchingFont(
+                    DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                    DWRITE_FONT_STYLE_NORMAL, font.put()))) {
+                font->CreateFontFace(face.put());
+            }
+        }
+        return face;
+    };
+    // conhost only takes fonts it sees as monospaced, and lays the text out
+    // in cells of one width. Nerd Fonts' "NF" variant (wider icons) isn't:
+    // conhost fell back to its default font (icons as boxes) and drew the
+    // cursor in the wrong place. Their "Mono" variant fits each icon in a
+    // cell, as do other fonts' "Mono" variants.
+    winrt::com_ptr<IDWriteFontFace> face;
+    if (preferMono && !family.ends_with(L" Mono"))
+        face = find(family + L" Mono");
+    if (!face)
+        face = find(family);
+    if (!face)
+        return false;
+    winrt::com_ptr<IDWriteGdiInterop> interop;
+    LOGFONTW logFont{};
+    if (FAILED(g_dwriteFactory->GetGdiInterop(interop.put())) ||
+        FAILED(interop->ConvertFontFaceToLOGFONT(face.get(), &logFont)) ||
+        !logFont.lfFaceName[0]) {
+        return false;
+    }
+    *gdiFace = logFont.lfFaceName;
+    DWRITE_FONT_METRICS metrics{};
+    face->GetMetrics(&metrics);
+    double em = (points > 0 ? points : 12) * 96 / 72;
+    double lines = metrics.designUnitsPerEm
+                       ? double(metrics.ascent + metrics.descent +
+                                metrics.lineGap) /
+                             metrics.designUnitsPerEm
+                       : 1.2;
+    *cellPx = std::max(6, (int)std::lround(em * lines));
+    return true;
+}
+
+// The shell started by conhost.exe, which is attached to its console.
+DWORD FindConsoleClient(DWORD conhostPid) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return 0;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    DWORD found = 0;
+    if (Process32FirstW(snapshot, &entry)) {
+        do {
+            if (entry.th32ParentProcessID == conhostPid) {
+                found = entry.th32ProcessID;
+                break;
+            }
+        } while (Process32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
+// Over the glass panel (dark mode) the terminal's background is see-through:
+// the pane's window is layered with the console's background color as its
+// color key, so those pixels show the panel drawn below it by the sidebar
+// window (with the panel's darkening and tint, which a console drawn
+// straight onto the glass wouldn't get). The mouse input that falls through
+// them is passed on to the console (HandleTerminalMouse). Otherwise the
+// window is opaque.
+bool TerminalTransparent(WindowState* s) {
+    return s->translucent;
+}
+
+COLORREF TerminalTransparentBack(WindowState* s) {
+    return GlassPanelColor(s->viewKey ? s->viewKey : g_viewKey.load());
+}
+
+void UpdateTerminalSurface(WindowState* s) {
+    if (!s->termHost)
+        return;
+    if (TerminalTransparent(s))
+        SetLayeredWindowAttributes(s->termHost, s->termBack, 0, LWA_COLORKEY);
+    else
+        SetLayeredWindowAttributes(s->termHost, 0, 255, LWA_ALPHA);
+}
+
+// While explorer.exe is attached to a shell's console (ApplyTerminalLook,
+// TerminalHasSelection): one console at a time.
+std::mutex g_consoleAttachMutex;
+
+// Ctrl+C and Ctrl+Break typed while explorer.exe is attached mustn't end it
+// (the default handler would).
+BOOL WINAPI IgnoreConsoleCtrl(DWORD type) {
+    return type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT;
+}
+
+// Attaches explorer.exe to the console of `pid`; false if it couldn't.
+bool AttachShellConsole(DWORD pid,
+                        HANDLE saved[3],
+                        DWORD* error = nullptr) {
+    saved[0] = GetStdHandle(STD_INPUT_HANDLE);
+    saved[1] = GetStdHandle(STD_OUTPUT_HANDLE);
+    saved[2] = GetStdHandle(STD_ERROR_HANDLE);
+    if (!AttachConsole(pid)) {
+        if (error)
+            *error = GetLastError();
+        return false;
+    }
+    SetConsoleCtrlHandler(IgnoreConsoleCtrl, TRUE);
+    return true;
+}
+
+void DetachShellConsole(HANDLE const saved[3]) {
+    FreeConsole();
+    SetConsoleCtrlHandler(IgnoreConsoleCtrl, FALSE);
+    SetStdHandle(STD_INPUT_HANDLE, saved[0]);
+    SetStdHandle(STD_OUTPUT_HANDLE, saved[1]);
+    SetStdHandle(STD_ERROR_HANDLE, saved[2]);
+}
+
+// The cursor's shape has no console API; conhost takes the escape sequence
+// (written with virtual terminal processing on for it).
+void WriteCursorSequence(HANDLE out, PCWSTR cursor) {
+    DWORD mode = 0;
+    if (!GetConsoleMode(out, &mode))
+        return;
+    SetConsoleMode(out, mode | ENABLE_PROCESSED_OUTPUT |
+                            ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    DWORD written = 0;
+    WriteConsoleW(out, cursor, (DWORD)wcslen(cursor), &written, nullptr);
+    SetConsoleMode(out, mode);
+}
+
+// conhost turns the cursor back into its legacy underline whenever a program
+// changes the cursor's size (SetConsoleCursorInfo), e.g. Clink's visible
+// bell when there's nothing left to delete. So the shape is applied again
+// each time the console has been idle for a moment after its events.
+thread_local std::map<HWINEVENTHOOK, WindowState*> t_termEventHooks;
+
+void CALLBACK TerminalConsoleEvent(HWINEVENTHOOK hook,
+                                   DWORD,
+                                   HWND,
+                                   LONG,
+                                   LONG,
+                                   DWORD,
+                                   DWORD) {
+    auto it = t_termEventHooks.find(hook);
+    if (it == t_termEventHooks.end() || g_unloading)
+        return;
+    WindowState* s = it->second;
+    if (s->termHost && s->termCursor &&
+        GetTickCount64() >= s->termCursorQuietUntil) {
+        SetTimer(s->termHost, kTimerTermCursor, 150, nullptr);
+    }
+}
+
+void WatchTerminalCursor(WindowState* s, PCWSTR cursor) {
+    s->termCursor = cursor;
+    if (s->termEventHook || !cursor || !s->termPid)
+        return;
+    // Out of context: delivered through this thread's message loop.
+    s->termEventHook = SetWinEventHook(
+        EVENT_CONSOLE_CARET, EVENT_CONSOLE_LAYOUT, nullptr,
+        TerminalConsoleEvent, s->termPid, 0, WINEVENT_OUTOFCONTEXT);
+    if (s->termEventHook)
+        t_termEventHooks[s->termEventHook] = s;
+}
+
+void UnwatchTerminalCursor(WindowState* s) {
+    if (s->termEventHook) {
+        UnhookWinEvent(s->termEventHook);
+        t_termEventHooks.erase(s->termEventHook);
+        s->termEventHook = nullptr;
+    }
+    if (s->termHost)
+        KillTimer(s->termHost, kTimerTermCursor);
+    s->termCursor = nullptr;
+}
+
+void ReapplyTerminalCursor(WindowState* s) {
+    if (!s->termCursor || !s->termClientPid)
+        return;
+    std::lock_guard<std::mutex> lock(g_consoleAttachMutex);
+    if (GetConsoleWindow())
+        return;
+    HANDLE saved[3];
+    if (!AttachShellConsole(s->termClientPid, saved))
+        return;
+    HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                             OPEN_EXISTING, 0, nullptr);
+    if (out != INVALID_HANDLE_VALUE) {
+        WriteCursorSequence(out, s->termCursor);
+        CloseHandle(out);
+    }
+    DetachShellConsole(saved);
+    // The write's own events (the cursor redrawn) don't start it again.
+    s->termCursorQuietUntil = GetTickCount64() + 250;
+}
+
+// Gives the console the Windows Terminal profile's font and colors, and the
+// panel's background: the console API only works from a process attached to
+// the console, so the mod attaches for a moment. Returns false to be tried
+// again (the shell isn't running yet).
+bool ApplyTerminalLook(WindowState* s) {
+    DWORD client = FindConsoleClient(s->termPid);
+    if (!client)
+        return false;
+    s->termClientPid = client;
+    TermLook look;
+    if (g_settings.terminalUseWtSettings)
+        ReadTerminalLook(s->termShell, &look);
+
+    COLORREF back;
+    if (TerminalTransparent(s)) {
+        back = TerminalTransparentBack(s);
+    } else if (look.haveBackground) {
+        back = look.background;
+    } else {
+        back = look.haveTable ? look.table[0] : RGB(0x0C, 0x0C, 0x0C);
+    }
+    s->termBack = back;
+    UpdateTerminalSurface(s);
+
+    // The fonts are looked up before attaching, to keep the attach short.
+    bool setFont = !look.face.empty() || look.size > 0;
+    // Windows Terminal's default font when the profile has none.
+    std::wstring family = look.face.empty() ? L"Cascadia Mono" : look.face;
+    std::wstring gdiFace;
+    int cellPx = 0;
+    // The other variant (the font itself, or its Mono variant if the font
+    // was asked for by that name), if conhost doesn't take the first.
+    std::wstring otherFace;
+    int otherPx = 0;
+    if (setFont) {
+        if (!ResolveTerminalFont(family, look.size, true, &gdiFace, &cellPx)) {
+            Wh_Log(L"Terminal: font %s not found", family.c_str());
+            gdiFace.clear();
+            cellPx = static_cast<int>(std::lround(
+                (look.size > 0 ? look.size : 12) * 96 / 72 * 1.2));
+        } else if (!ResolveTerminalFont(family, look.size, false, &otherFace,
+                                        &otherPx)) {
+            otherFace.clear();
+        }
+    }
+
+    std::lock_guard<std::mutex> lock(g_consoleAttachMutex);
+    if (GetConsoleWindow())
+        return true;  // Explorer has a console of its own: left alone.
+    HANDLE saved[3];
+    DWORD error = 0;
+    if (!AttachShellConsole(client, saved, &error)) {
+        Wh_Log(L"Terminal: AttachConsole failed: %u", error);
+        return error != ERROR_INVALID_HANDLE && error != ERROR_GEN_FAILURE;
+    }
+    HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                             OPEN_EXISTING, 0, nullptr);
+    if (out != INVALID_HANDLE_VALUE) {
+        if (setFont) {
+            CONSOLE_FONT_INFOEX font{sizeof(font)};
+            if (GetCurrentConsoleFontEx(out, FALSE, &font)) {
+                if (!gdiFace.empty()) {
+                    wcsncpy_s(font.FaceName, gdiFace.c_str(), _TRUNCATE);
+                    font.FontFamily = FF_MODERN | FIXED_PITCH;
+                    font.FontWeight = FW_NORMAL;
+                }
+                font.dwFontSize.X = 0;
+                font.dwFontSize.Y = static_cast<SHORT>(cellPx);
+                if (!SetCurrentConsoleFontEx(out, FALSE, &font)) {
+                    Wh_Log(L"Terminal: SetCurrentConsoleFontEx failed: %u",
+                           GetLastError());
+                }
+                CONSOLE_FONT_INFOEX applied{sizeof(applied)};
+                // Not taken: the other variant.
+                if (!gdiFace.empty() && !otherFace.empty() &&
+                    otherFace != gdiFace &&
+                    GetCurrentConsoleFontEx(out, FALSE, &applied) &&
+                    _wcsicmp(applied.FaceName, gdiFace.c_str()) != 0) {
+                    Wh_Log(L"Terminal: conhost didn't take %s, trying %s",
+                           gdiFace.c_str(), otherFace.c_str());
+                    wcsncpy_s(font.FaceName, otherFace.c_str(), _TRUNCATE);
+                    font.dwFontSize.Y = static_cast<SHORT>(otherPx);
+                    SetCurrentConsoleFontEx(out, FALSE, &font);
+                    gdiFace = otherFace;
+                    cellPx = otherPx;
+                }
+                if (GetCurrentConsoleFontEx(out, FALSE, &applied)) {
+                    Wh_Log(L"Terminal: font %s -> %s %d px, conhost has %s "
+                           L"%d px",
+                           family.c_str(), gdiFace.c_str(), cellPx,
+                           applied.FaceName, applied.dwFontSize.Y);
+                }
+            }
+        }
+        if (look.cursor)
+            WriteCursorSequence(out, look.cursor);
+        CONSOLE_SCREEN_BUFFER_INFOEX info{sizeof(info)};
+        if (GetConsoleScreenBufferInfoEx(out, &info)) {
+            if (look.haveTable)
+                memcpy(info.ColorTable, look.table, sizeof(look.table));
+            // The default colors are white (7) on black (0).
+            info.ColorTable[0] = back;
+            if (look.haveForeground)
+                info.ColorTable[7] = look.foreground;
+            // Set...Ex takes the window's size exclusive, Get... inclusive.
+            info.srWindow.Right++;
+            info.srWindow.Bottom++;
+            if (!SetConsoleScreenBufferInfoEx(out, &info))
+                Wh_Log(L"Terminal: SetConsoleScreenBufferInfoEx failed: %u",
+                       GetLastError());
+        }
+        CloseHandle(out);
+    }
+    DetachShellConsole(saved);
+    s->termCursorQuietUntil = GetTickCount64() + 250;
+    WatchTerminalCursor(s, look.cursor);
+
+    // conhost fits its window to the new font: fitted to the pane again.
+    if (s->termHost) {
+        InvalidateRect(s->termHost, nullptr, TRUE);
+        FitTerminalConsole(s, true);
+        SetTimer(s->termHost, kTimerTermRefit, 250, nullptr);
+    }
+    return true;
+}
+
+bool StartTerminalSession(WindowState* s, int shell) {
+    std::wstring command = TerminalShellCommand(shell);
+    if (command.empty()) {
+        Wh_Log(L"Terminal: shell %d isn't installed, using cmd", shell);
+        shell = kShellCmd;
+        command = TerminalShellCommand(shell);
+    }
+    std::wstring line = L"\"" + TermSystemDir() + L"\\conhost.exe\" " + command;
+    std::wstring folder = TerminalFolder(s);
+
+    // Hidden until it's moved into the pane. Not off screen: conhost took
+    // that for minimized and sometimes didn't paint.
+    STARTUPINFOW si{sizeof(si)};
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    std::vector<WCHAR> environment;
+    if (shell == kShellGitBash)
+        environment = GitBashEnvironment();
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE,
+                        CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT |
+                            CREATE_DEFAULT_ERROR_MODE,
+                        environment.empty() ? nullptr : environment.data(),
+                        folder.c_str(), &si, &pi)) {
+        Wh_Log(L"Terminal: CreateProcess failed: %u", GetLastError());
+        return false;
+    }
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info{};
+        info.BasicLimitInformation.LimitFlags =
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation,
+                                     &info, sizeof(info)) ||
+            !AssignProcessToJobObject(job, pi.hProcess)) {
+            Wh_Log(L"Terminal: job object failed: %u", GetLastError());
+            CloseHandle(job);
+            job = nullptr;
+        }
+    }
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+
+    s->termJob = job;
+    s->termProcess = pi.hProcess;
+    s->termPid = pi.dwProcessId;
+    s->termShell = shell;
+    s->termConsole = nullptr;
+    s->termStart = GetTickCount64();
+    s->termStyled = false;
+    s->termStyleTries = 20;
+    SetTimer(s->termHost, kTimerTermFind, 15, nullptr);
+    Wh_Log(L"Terminal: started %s in %s", command.c_str(), folder.c_str());
+    return true;
+}
+
+// Ends the shell; the pane's window stays.
+void EndTerminalSession(WindowState* s) {
+    if (s->termHost) {
+        KillTimer(s->termHost, kTimerTermFind);
+        KillTimer(s->termHost, kTimerTermWatch);
+        KillTimer(s->termHost, kTimerTermRefit);
+        KillTimer(s->termHost, kTimerTermScroll);
+    }
+    s->termScroll = {};
+    UnwatchTerminalCursor(s);
+    // The shell ends first: conhost's window isn't touched while conhost may
+    // not respond, and then only without waiting for it.
+    if (s->termJob) {
+        TerminateJobObject(s->termJob, 0);
+        CloseHandle(s->termJob);
+    } else if (s->termProcess) {
+        TerminateProcess(s->termProcess, 0);
+    }
+    if (s->termConsole && IsWindow(s->termConsole))
+        ShowWindowAsync(s->termConsole, SW_HIDE);
+    // The console window goes with its process; wait for that, so that the
+    // pane's window isn't destroyed with another thread's window in it.
+    if (s->termProcess) {
+        WaitForSingleObject(s->termProcess, 1000);
+        CloseHandle(s->termProcess);
+    }
+    s->termJob = nullptr;
+    s->termProcess = nullptr;
+    s->termPid = 0;
+    s->termClientPid = 0;
+    s->termConsole = nullptr;
+    s->termPressHeld = false;
+}
+
+void CloseTerminal(WindowState* s, bool relayout = true) {
+    bool had = s->termHost || s->termProcess || s->termOpen;
+    EndTerminalSession(s);
+    if (s->termHost) {
+        if (IsWindow(s->termHost))
+            DestroyWindow(s->termHost);
+        s->termHost = nullptr;
+    }
+    s->termOpen = false;
+    s->termPx = 0;
+    s->termRect = {};
+    s->termHeaderRect = {};
+    if (s->termDragging) {
+        s->termDragging = false;
+        if (s->overlay && GetCapture() == s->overlay)
+            ReleaseCapture();
+    }
+    if (had && relayout && s->overlay) {
+        Relayout(s);
+        InvalidateRect(s->overlay, nullptr, FALSE);
+    }
+}
+
+HWND FindConsoleWindowOf(DWORD pid) {
+    struct Param {
+        DWORD pid;
+        HWND found;
+    } param{pid, nullptr};
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            auto* p = reinterpret_cast<Param*>(lParam);
+            DWORD owner = 0;
+            GetWindowThreadProcessId(hWnd, &owner);
+            if (owner == p->pid && IsWindowClass(hWnd, L"ConsoleWindowClass")) {
+                p->found = hWnd;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        (LPARAM)&param);
+    return param.found;
+}
+
+// conhost makes its window layered (for its opacity setting). As another
+// process's child inside the pane's (layered) window, it sometimes isn't
+// updated at all (an empty terminal).
+void UnlayerTerminalConsole(WindowState* s) {
+    HWND console = s->termConsole;
+    if (!console || !IsWindow(console))
+        return;
+    LONG_PTR exStyle = GetWindowLongPtrW(console, GWL_EXSTYLE);
+    if (exStyle & WS_EX_LAYERED) {
+        SetWindowLongPtrW(console, GWL_EXSTYLE, exStyle & ~WS_EX_LAYERED);
+        RedrawWindow(console, nullptr, nullptr,
+                     RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+    }
+}
+
+// Fits the console to the pane. With `nudge`, it's resized by a pixel first:
+// conhost lays out its viewport again and repaints everything on a resize.
+// conhost's scroll bar is drawn by conhost, opaque: the console is made
+// wider than the pane by the scroll bar's width, so that the pane's window
+// cuts it off, and a thin scroll bar like the file list's is drawn instead
+// (PaintTerminal, HandleTerminalScrollMouse).
+int TerminalScrollBarPx(HWND console) {
+    if (!(GetWindowLongPtrW(console, GWL_STYLE) & WS_VSCROLL))
+        return 0;
+    UINT dpi = GetDpiForWindow(console);
+    return GetSystemMetricsForDpi(SM_CXVSCROLL, dpi ? dpi : 96);
+}
+
+void FitTerminalConsole(WindowState* s, bool nudge) {
+    HWND console = s->termConsole;
+    if (!console || !IsWindow(console) || !s->termHost)
+        return;
+    UnlayerTerminalConsole(s);
+    RECT client;
+    GetClientRect(s->termHost, &client);
+    s->termScrollBarPx = TerminalScrollBarPx(console);
+    int width = client.right + s->termScrollBarPx;
+    // Asynchronous: conhost's window belongs to another process, which
+    // mustn't be able to block File Explorer's thread.
+    if (nudge && width > 1) {
+        SetWindowPos(console, nullptr, 0, 0, width - 1, client.bottom,
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+    SetWindowPos(console, nullptr, 0, 0, width, client.bottom,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    RedrawWindow(console, nullptr, nullptr,
+                 RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
+// Reads conhost's scroll bar; the pane's is repainted when it changed, and
+// the console fitted again when conhost showed or hid its scroll bar.
+void UpdateTerminalScroll(WindowState* s) {
+    HWND console = s->termConsole;
+    if (!console || !IsWindow(console))
+        return;
+    if (TerminalScrollBarPx(console) != s->termScrollBarPx)
+        FitTerminalConsole(s, false);
+    SCROLLINFO info{sizeof(info), SIF_ALL};
+    if (!s->termScrollBarPx || !GetScrollInfo(console, SB_VERT, &info))
+        info = {};
+    info.cbSize = sizeof(info);
+    info.fMask = 0;
+    if (memcmp(&info, &s->termScroll, sizeof(info)) != 0) {
+        s->termScroll = info;
+        if (s->overlay && !IsRectEmpty(&s->termTrackRect)) {
+            RECT dirty = s->termTrackRect;
+            InflateRect(&dirty, Scale(s, 4), Scale(s, 4));
+            InvalidateRect(s->overlay, &dirty, FALSE);
+        }
+    }
+}
+
+// The thumb of the pane's scroll bar in the track, in client pixels; false
+// when everything fits.
+bool TerminalThumb(WindowState* s, LONG* top, LONG* bottom) {
+    SCROLLINFO const& info = s->termScroll;
+    RECT const& track = s->termTrackRect;
+    int range = info.nMax - info.nMin + 1;
+    int height = track.bottom - track.top;
+    if (IsRectEmpty(&track) || range <= 0 || (int)info.nPage >= range ||
+        height <= 0) {
+        return false;
+    }
+    int page = std::max<int>(info.nPage, 1);
+    int thumb = std::max<int>(Scale(s, 24), MulDiv(height, page, range));
+    thumb = std::min(thumb, height);
+    int span = range - page;
+    int offset = span > 0 ? MulDiv(height - thumb, info.nPos - info.nMin, span)
+                          : 0;
+    *top = track.top + std::clamp(offset, 0, height - thumb);
+    *bottom = *top + thumb;
+    return true;
+}
+
+// Makes the console window a borderless child of the pane's window.
+void EmbedTerminalConsole(WindowState* s, HWND console) {
+    s->termConsole = console;
+    ShowWindowAsync(console, SW_HIDE);
+    LONG_PTR style = GetWindowLongPtrW(console, GWL_STYLE);
+    style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU |
+               WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_BORDER | WS_DLGFRAME);
+    style |= WS_CHILD;
+    SetWindowLongPtrW(console, GWL_STYLE, style);
+    LONG_PTR exStyle = GetWindowLongPtrW(console, GWL_EXSTYLE);
+    exStyle &= ~(WS_EX_APPWINDOW | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE |
+                 WS_EX_DLGMODALFRAME | WS_EX_STATICEDGE | WS_EX_LAYERED);
+    SetWindowLongPtrW(console, GWL_EXSTYLE, exStyle);
+    SetParent(console, s->termHost);
+    RECT client;
+    GetClientRect(s->termHost, &client);
+    s->termScrollBarPx = TerminalScrollBarPx(console);
+    SetWindowPos(console, HWND_TOP, 0, 0, client.right + s->termScrollBarPx,
+                 client.bottom,
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE |
+                     SWP_ASYNCWINDOWPOS);
+    SetTimer(s->termHost, kTimerTermScroll, 50, nullptr);
+    if (s->termOpen)
+        SetFocus(console);
+    // Once more after conhost has settled.
+    SetTimer(s->termHost, kTimerTermRefit, 250, nullptr);
+    Wh_Log(L"Terminal: console window %08X embedded",
+           (DWORD)(ULONG_PTR)console);
+}
+
+LRESULT CALLBACK TerminalWndProc(HWND hWnd,
+                                 UINT uMsg,
+                                 WPARAM wParam,
+                                 LPARAM lParam) {
+    if (uMsg == WM_NCCREATE) {
+        auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        SetWindowLongPtrW(hWnd, GWLP_USERDATA,
+                          (LONG_PTR)create->lpCreateParams);
+    }
+    auto* s = reinterpret_cast<WindowState*>(
+        GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+    switch (uMsg) {
+        case WM_ERASEBKGND: {
+            RECT rect;
+            GetClientRect(hWnd, &rect);
+            HBRUSH brush = CreateSolidBrush(s ? s->termBack : RGB(0, 0, 0));
+            FillRect(reinterpret_cast<HDC>(wParam), &rect, brush);
+            DeleteObject(brush);
+            return 1;
+        }
+
+        case WM_SIZE:
+            if (s)
+                FitTerminalConsole(s, false);
+            return 0;
+
+        case WM_SETFOCUS:
+            if (s && s->termConsole && IsWindow(s->termConsole))
+                SetFocus(s->termConsole);
+            return 0;
+
+        case WM_TIMER:
+            if (!s || s->hWnd == nullptr || s->termHost != hWnd) {
+                KillTimer(hWnd, wParam);
+                return 0;
+            }
+            if (wParam == kTimerTermFind) {
+                if (HWND console = FindConsoleWindowOf(s->termPid)) {
+                    KillTimer(hWnd, kTimerTermFind);
+                    EmbedTerminalConsole(s, console);
+                    s->termStyled = ApplyTerminalLook(s);
+                    // Until the look is applied, checked more often.
+                    SetTimer(hWnd, kTimerTermWatch, s->termStyled ? 500 : 50,
+                             nullptr);
+                } else if (GetTickCount64() - s->termStart > 10000 ||
+                           (s->termProcess &&
+                            WaitForSingleObject(s->termProcess, 0) ==
+                                WAIT_OBJECT_0)) {
+                    Wh_Log(L"Terminal: the console window didn't show up");
+                    CloseTerminal(s);
+                }
+                return 0;
+            }
+            if (wParam == kTimerTermScroll) {
+                UpdateTerminalScroll(s);
+                return 0;
+            }
+            if (wParam == kTimerTermCursor) {
+                KillTimer(hWnd, kTimerTermCursor);
+                ReapplyTerminalCursor(s);
+                return 0;
+            }
+            if (wParam == kTimerTermRefit) {
+                KillTimer(hWnd, kTimerTermRefit);
+                FitTerminalConsole(s, true);
+                return 0;
+            }
+            if (wParam == kTimerTermWatch) {
+                // The shell was exited (`exit`): the pane closes.
+                if ((s->termProcess &&
+                     WaitForSingleObject(s->termProcess, 0) == WAIT_OBJECT_0) ||
+                    (s->termConsole && !IsWindow(s->termConsole))) {
+                    Wh_Log(L"Terminal: the shell exited");
+                    CloseTerminal(s);
+                    return 0;
+                }
+                // conhost may make its window layered again.
+                UnlayerTerminalConsole(s);
+                if (!s->termStyled) {
+                    s->termStyled =
+                        ApplyTerminalLook(s) || --s->termStyleTries <= 0;
+                    if (s->termStyled)
+                        SetTimer(hWnd, kTimerTermWatch, 500, nullptr);
+                }
+                return 0;
+            }
+            break;
+    }
+    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+}
+
+void RegisterTerminalClass() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = TerminalWndProc;
+    wc.hInstance = GetCurrentModuleHandle();
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kTerminalClassName;
+    g_terminalClassRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_terminalClassRegistered)
+        Wh_Log(L"Terminal: RegisterClassEx failed: %u", GetLastError());
+}
+
+bool EnsureTerminalHost(WindowState* s) {
+    if (s->termHost && IsWindow(s->termHost))
+        return true;
+    // Layered: see TerminalTransparent.
+    // Transparent to the mouse: see HandleTerminalMouse.
+    s->termHost = CreateWindowExW(
+        WS_EX_NOPARENTNOTIFY | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+        kTerminalClassName, L"",
+        WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, 0, 0, s->hWnd,
+        nullptr, GetCurrentModuleHandle(), s);
+    if (!s->termHost) {
+        Wh_Log(L"Terminal: CreateWindowEx failed: %u", GetLastError());
+        return false;
+    }
+    s->termBack = TerminalTransparent(s) ? TerminalTransparentBack(s)
+                                         : RGB(0x0C, 0x0C, 0x0C);
+    UpdateTerminalSurface(s);
+    return true;
+}
+
+void OpenTerminal(WindowState* s) {
+    if (!g_terminalClassRegistered || !EnsureTerminalHost(s))
+        return;
+    if (!s->termProcess &&
+        !StartTerminalSession(s, g_settings.terminalShell)) {
+        CloseTerminal(s);
+        return;
+    }
+    s->termOpen = true;
+    Relayout(s);
+    InvalidateRect(s->overlay, nullptr, FALSE);
+    if (s->termConsole && IsWindow(s->termConsole)) {
+        FitTerminalConsole(s, true);
+        SetFocus(s->termConsole);
+    }
+}
+
+// Hides the pane; the shell keeps running.
+void HideTerminal(WindowState* s) {
+    if (!s->termOpen)
+        return;
+    s->termOpen = false;
+    if (s->termHost) {
+        HWND focus = GetFocus();
+        bool inside = focus && (focus == s->termHost ||
+                                IsChild(s->termHost, focus));
+        ShowWindow(s->termHost, SW_HIDE);
+        if (inside) {
+            if (HWND tab = GetActiveTab(s->hWnd))
+                SetFocus(tab);
+        }
+    }
+    Relayout(s);
+    InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+void ToggleTerminal(WindowState* s) {
+    if (s->termOpen)
+        HideTerminal(s);
+    else
+        OpenTerminal(s);
+}
+
+// Starts the session again with another (or the same) shell.
+void SwitchTerminalShell(WindowState* s, int shell) {
+    if (!EnsureTerminalHost(s))
+        return;
+    EndTerminalSession(s);
+    if (!StartTerminalSession(s, shell)) {
+        CloseTerminal(s);
+        return;
+    }
+    InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+void ShowTerminalShellMenu(WindowState* s, POINT pt) {
+    constexpr UINT kRestart = 100;
+    HMENU popup = CreatePopupMenu();
+    if (!popup)
+        return;
+    for (int shell = 0; shell < kShellCount; shell++) {
+        bool installed = !TerminalShellCommand(shell).empty();
+        AppendMenuW(popup,
+                    MF_STRING | (installed ? 0 : MF_GRAYED) |
+                        (shell == s->termShell ? MF_CHECKED : 0),
+                    1 + shell, TerminalShellName(shell));
+    }
+    AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(popup, MF_STRING, kRestart,
+                Tr(L"Restart in the current folder"));
+    HWND hWnd = s->hWnd;
+    UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                                    pt.x, pt.y, s->overlay, nullptr);
+    DestroyMenu(popup);
+    // The window may have been closed meanwhile.
+    if (!command || FindWindowState(hWnd) != s || !s->termHost)
+        return;
+    if (command == kRestart)
+        SwitchTerminalShell(s, s->termShell);
+    else if ((int)command - 1 != s->termShell)
+        SwitchTerminalShell(s, (int)command - 1);
+}
+
+// The pane's height in pixels (0 when hidden or there's no room for it).
+int TerminalPanePx(WindowState* s) {
+    if (!s->termOpen)
+        return 0;
+    int minPx = Scale(s, kTermMinDip);
+    int room = s->panelBottom - s->tabTop - BarHeight(s) - Scale(s, 100);
+    if (room < minPx)
+        return 0;
+    return std::clamp(Scale(s, TerminalHeightDip()), minPx, room);
+}
+
+// Places the pane's window under the header, above the bottom bar.
+void LayoutTerminal(WindowState* s) {
+    if (!s->termHost)
+        return;
+    RECT panel = PanelRect(s);
+    int top = s->contentBottom;
+    int header = Scale(s, kTermHeaderDip);
+    int inset = Scale(s, 8);
+    RECT host{panel.left + inset, top + header, panel.right - inset,
+              top + s->termPx};
+    if (!s->termOpen || s->termPx <= 0 || host.right <= host.left ||
+        host.bottom <= host.top) {
+        s->termRect = {};
+        s->termHeaderRect = {};
+        s->termTrackRect = {};
+        if (IsWindowVisible(s->termHost))
+            ShowWindow(s->termHost, SW_HIDE);
+        return;
+    }
+    s->termRect = {panel.left, top, panel.right, top + s->termPx};
+    s->termHeaderRect = {panel.left, top, panel.right, top + header};
+    // The pane's scroll bar, in the margin right of the console.
+    s->termTrackRect = {host.right, host.top + Scale(s, 4), panel.right,
+                        host.bottom - Scale(s, 4)};
+    RECT current = GetChildRectInParent(s->termHost);
+    if (EqualRect(&current, &host) && IsWindowVisible(s->termHost) &&
+        GetWindow(s->hWnd, GW_CHILD) == s->termHost) {
+        return;
+    }
+    SetWindowPos(s->termHost, HWND_TOP, host.left, host.top,
+                 host.right - host.left, host.bottom - host.top,
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+}
+
+// The pane's header: the shell picker at the left, hide and close at the
+// right.
+void PaintTerminal(Painter& p) {
+    WindowState* s = p.s;
+    if (!s->termOpen || IsRectEmpty(&s->termRect))
+        return;
+    float left = PxToDip(s, s->termRect.left);
+    float right = PxToDip(s, s->termRect.right);
+    float top = PxToDip(s, s->termRect.top);
+    float bottom = PxToDip(s, s->termRect.bottom);
+    float headerBottom = top + kTermHeaderDip;
+    if (!s->translucent)
+        p.Fill({left, top, right, bottom}, p.palette.panel, 0);
+    p.Fill({left, top, right, top + 1}, p.palette.separator, 0);
+
+    // The shell picker.
+    PCWSTR name = TerminalShellName(s->termShell);
+    float textWidth = 80;
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    if (g_dwriteFactory &&
+        SUCCEEDED(g_dwriteFactory->CreateTextLayout(
+            name, static_cast<UINT32>(wcslen(name)), g_text.status.get(),
+            10000.0f, kTermHeaderDip, layout.put()))) {
+        DWRITE_TEXT_METRICS metrics{};
+        if (SUCCEEDED(layout->GetMetrics(&metrics)))
+            textWidth = std::ceil(metrics.width);
+    }
+    float x = left + 8;
+    D2D1_RECT_F picker{x, top + 5, x + 8 + 16 + 6 + textWidth + 6 + 12 + 8,
+                       headerBottom - 5};
+    picker.right = std::min(picker.right, right - 80);
+    if (picker.right > picker.left + 40) {
+        int hit = p.AddHit(picker, kHitTerminal, 1);
+        p.ItemBackground(hit, picker, false, 4);
+        p.Text(L"\uE756", g_text.icon14.get(),
+               {x + 6, picker.top, x + 6 + 18, picker.bottom}, p.palette.text);
+        float textLeft = x + 8 + 16 + 6;
+        float chevronLeft = std::max(textLeft, picker.right - 8 - 12);
+        p.Text(name, g_text.status.get(),
+               {textLeft, picker.top, chevronLeft - 6, picker.bottom},
+               p.palette.text);
+        p.Text(L"\uE70D", g_text.icon12.get(),
+               {chevronLeft, picker.top, chevronLeft + 12, picker.bottom},
+               p.palette.textSecondary);
+    }
+
+    // The scroll bar: only the thumb, a rounded line, wider while dragged.
+    LONG thumbTop, thumbBottom;
+    if (TerminalThumb(s, &thumbTop, &thumbBottom)) {
+        float cx = (PxToDip(s, s->termTrackRect.left) +
+                    PxToDip(s, s->termTrackRect.right)) /
+                   2;
+        float w = s->termScrollDragging ? 4.0f : 2.0f;
+        D2D1_COLOR_F color = p.palette.text;
+        color.a = s->termScrollDragging ? 0.55f : 0.35f;
+        p.Fill({cx - w / 2, PxToDip(s, thumbTop), cx + w / 2,
+                PxToDip(s, thumbBottom)},
+               color, w / 2);
+    }
+
+    // Close and hide.
+    static PCWSTR const glyphs[] = {L"\uE711", L"\uE70D"};
+    static int const indexes[] = {3, 2};
+    float bx = right - 8;
+    for (int i = 0; i < 2; i++) {
+        D2D1_RECT_F r{bx - 28, top + 5, bx, headerBottom - 5};
+        int hit = p.AddHit(r, kHitTerminal, indexes[i]);
+        p.ItemBackground(hit, r, false, 4);
+        p.Text(glyphs[i], g_text.icon12.get(), r, p.palette.text);
+        bx -= 30;
+    }
+}
+
+// The pane's scroll bar: drag the thumb, or click the track to scroll a
+// page. The scrolling is done by conhost (WM_VSCROLL).
+bool HandleTerminalScrollMouse(WindowState* s,
+                               UINT message,
+                               LPARAM lParam,
+                               LRESULT* result) {
+    HWND console = s->termConsole;
+    if (!s->termOpen || !console || !IsWindow(console)) {
+        s->termScrollDragging = false;
+        return false;
+    }
+    POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+    LONG thumbTop = 0, thumbBottom = 0;
+    bool thumb = TerminalThumb(s, &thumbTop, &thumbBottom);
+    RECT zone = s->termTrackRect;
+    switch (message) {
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK: {
+            if (!thumb || !PtInRect(&zone, pt))
+                return false;
+            if (pt.y >= thumbTop && pt.y < thumbBottom) {
+                s->termScrollDragging = true;
+                s->termScrollGrab = pt.y - thumbTop;
+                SetCapture(s->overlay);
+                InvalidateRect(s->overlay, &zone, FALSE);
+            } else {
+                PostMessageW(console, WM_VSCROLL,
+                             pt.y < thumbTop ? SB_PAGEUP : SB_PAGEDOWN, 0);
+            }
+            *result = 0;
+            return true;
+        }
+
+        case WM_MOUSEMOVE: {
+            if (!s->termScrollDragging || !thumb)
+                return false;
+            SCROLLINFO const& info = s->termScroll;
+            int range = info.nMax - info.nMin + 1;
+            int span = range - std::max<int>(info.nPage, 1);
+            int travel = (zone.bottom - zone.top) - (thumbBottom - thumbTop);
+            int offset = std::clamp<int>(pt.y - s->termScrollGrab - zone.top,
+                                         0, std::max(travel, 0));
+            int pos = info.nMin +
+                      (travel > 0 ? MulDiv(offset, span, travel) : 0);
+            if (pos != info.nPos) {
+                PostMessageW(console, WM_VSCROLL,
+                             MAKEWPARAM(SB_THUMBTRACK, pos), 0);
+                PostMessageW(console, WM_VSCROLL,
+                             MAKEWPARAM(SB_THUMBPOSITION, pos), 0);
+            }
+            *result = 0;
+            return true;
+        }
+
+        case WM_LBUTTONUP:
+        case WM_CAPTURECHANGED:
+            if (!s->termScrollDragging)
+                return false;
+            s->termScrollDragging = false;
+            if (message == WM_LBUTTONUP && GetCapture() == s->overlay)
+                ReleaseCapture();
+            InvalidateRect(s->overlay, &zone, FALSE);
+            *result = 0;
+            return true;
+    }
+    return false;
+}
+
+// The mouse over the terminal reaches the sidebar window: the pane's window
+// ignores the mouse (WS_EX_TRANSPARENT), and so does its see-through
+// background anyway (see TerminalTransparent). The input is passed on to
+// the console, with the focus, except a plain click: conhost (QuickEdit)
+// takes one for a one-cell selection, shown as a box where it was clicked.
+// A press is held back until the mouse is dragged, so a click only focuses
+// the console (and clears a selection, like a click in conhost), and
+// dragging and double-clicking select as before.
+
+// Whether conhost shows a selection; the console API needs a process
+// attached to the console, as in ApplyTerminalLook.
+bool TerminalHasSelection(WindowState* s) {
+    if (!s->termClientPid)
+        return false;
+    std::lock_guard<std::mutex> lock(g_consoleAttachMutex);
+    if (GetConsoleWindow())
+        return false;
+    HANDLE saved[3];
+    if (!AttachShellConsole(s->termClientPid, saved))
+        return false;
+    CONSOLE_SELECTION_INFO info{};
+    bool selecting = GetConsoleSelectionInfo(&info) &&
+                     (info.dwFlags & CONSOLE_SELECTION_IN_PROGRESS);
+    DetachShellConsole(saved);
+    return selecting;
+}
+
+void PostTerminalKey(HWND console, UINT vk) {
+    LPARAM scan = static_cast<LPARAM>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC))
+                  << 16;
+    PostMessageW(console, WM_KEYDOWN, vk, scan | 1);
+    PostMessageW(console, WM_KEYUP, vk, scan | 1 | 0xC0000000);
+}
+
+bool HandleTerminalMouse(WindowState* s,
+                         UINT message,
+                         WPARAM wParam,
+                         LPARAM lParam,
+                         LRESULT* result) {
+    if (message == WM_CAPTURECHANGED) {
+        s->termForwarding = false;
+        s->termPressHeld = false;
+        return false;
+    }
+    if (message < WM_MOUSEFIRST || message > WM_MOUSELAST)
+        return false;
+    HWND console = s->termConsole;
+    if (!s->termOpen || !s->termHost || !console || !IsWindow(console)) {
+        s->termForwarding = false;
+        s->termPressHeld = false;
+        return false;
+    }
+    RECT host;
+    GetWindowRect(s->termHost, &host);
+    if (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL) {
+        POINT screen{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        if (!PtInRect(&host, screen))
+            return false;
+        PostMessageW(console, message, wParam, lParam);
+        *result = 0;
+        return true;
+    }
+    POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+    if (!s->termForwarding) {
+        POINT screen = pt;
+        ClientToScreen(s->overlay, &screen);
+        if (!PtInRect(&host, screen))
+            return false;
+    }
+    bool down = message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+                message == WM_MBUTTONDOWN || message == WM_LBUTTONDBLCLK ||
+                message == WM_RBUTTONDBLCLK || message == WM_MBUTTONDBLCLK;
+    bool up = message == WM_LBUTTONUP || message == WM_RBUTTONUP ||
+              message == WM_MBUTTONUP;
+    if (down) {
+        SetFocus(console);
+        s->termForwarding = true;
+        SetCapture(s->overlay);
+    }
+    POINT consolePt = pt;
+    MapWindowPoints(s->overlay, console, &consolePt, 1);
+    LPARAM consoleParam = MAKELPARAM(consolePt.x, consolePt.y);
+
+    if (message == WM_LBUTTONDOWN) {
+        // Held back until it's a drag (see above).
+        s->termPressHeld = true;
+        s->termPressPoint = pt;
+        s->termPressParam = consoleParam;
+        s->termPressKeys = wParam;
+        *result = 0;
+        return true;
+    }
+    if (s->termPressHeld && message == WM_MOUSEMOVE) {
+        if (std::abs(pt.x - s->termPressPoint.x) <
+                GetSystemMetrics(SM_CXDRAG) &&
+            std::abs(pt.y - s->termPressPoint.y) <
+                GetSystemMetrics(SM_CYDRAG)) {
+            *result = 0;
+            return true;
+        }
+        s->termPressHeld = false;
+        PostMessageW(console, WM_LBUTTONDOWN, s->termPressKeys,
+                     s->termPressParam);
+    } else if (s->termPressHeld && message == WM_LBUTTONUP) {
+        // A plain click: the focus only, and a selection cleared.
+        s->termPressHeld = false;
+        if (TerminalHasSelection(s))
+            PostTerminalKey(console, VK_ESCAPE);
+        s->termForwarding = false;
+        if (GetCapture() == s->overlay)
+            ReleaseCapture();
+        *result = 0;
+        return true;
+    }
+    PostMessageW(console, message, wParam, consoleParam);
+    if (up && !(wParam & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) {
+        s->termForwarding = false;
+        if (GetCapture() == s->overlay)
+            ReleaseCapture();
+    }
+    *result = 0;
+    return true;
+}
+
+// Dragging the pane's header (outside its buttons) resizes it; a double-click
+// gives it its default height back.
+bool HandleTerminalResizeMouse(WindowState* s,
+                               UINT message,
+                               LPARAM lParam,
+                               LRESULT* result) {
+    auto inGrip = [s](POINT pt) {
+        if (!s->termOpen || !PtInRect(&s->termHeaderRect, pt))
+            return false;
+        float x = PxToDip(s, pt.x);
+        float y = PxToDip(s, pt.y);
+        for (Hit const& hit : s->hits) {
+            if (hit.kind == kHitTerminal && hit.index > 0 &&
+                x >= hit.rect.left && x < hit.rect.right && y >= hit.rect.top &&
+                y < hit.rect.bottom) {
+                return false;
+            }
+        }
+        return true;
+    };
+    POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+    switch (message) {
+        case WM_SETCURSOR: {
+            if (LOWORD(lParam) != HTCLIENT && !s->termDragging)
+                return false;
+            POINT cursor;
+            GetCursorPos(&cursor);
+            ScreenToClient(s->overlay, &cursor);
+            if (!s->termDragging && !inGrip(cursor))
+                return false;
+            SetCursor(LoadCursorW(nullptr, IDC_SIZENS));
+            *result = TRUE;
+            return true;
+        }
+
+        case WM_LBUTTONDOWN:
+            if (!inGrip(pt))
+                return false;
+            s->termDragging = true;
+            s->termDragY = pt.y;
+            s->termDragH = s->termPx;
+            SetCapture(s->overlay);
+            *result = 0;
+            return true;
+
+        case WM_LBUTTONDBLCLK:
+            if (!inGrip(pt))
+                return false;
+            g_termHeightDip = kTermDefaultDip;
+            Wh_SetIntValue(L"terminalHeight", g_termHeightDip);
+            Relayout(s);
+            *result = 0;
+            return true;
+
+        case WM_MOUSEMOVE: {
+            if (!s->termDragging)
+                return false;
+            int room = s->panelBottom - s->tabTop - BarHeight(s) -
+                       Scale(s, 100);
+            int height = s->termDragH + (s->termDragY - pt.y);
+            height = std::clamp(height, Scale(s, kTermMinDip),
+                                std::max(room, Scale(s, kTermMinDip)));
+            int dip = MulDiv(height, 96, s->dpi ? s->dpi : 96);
+            if (dip != g_termHeightDip) {
+                g_termHeightDip = dip;
+                Relayout(s);
+            }
+            *result = 0;
+            return true;
+        }
+
+        case WM_LBUTTONUP:
+        case WM_CAPTURECHANGED:
+            if (!s->termDragging)
+                return false;
+            s->termDragging = false;
+            if (message == WM_LBUTTONUP && GetCapture() == s->overlay)
+                ReleaseCapture();
+            Wh_SetIntValue(L"terminalHeight", TerminalHeightDip());
+            *result = 0;
+            return true;
+    }
+    return false;
 }
 
 D2D1_RECT_F HomeMarqueeRect(WindowState* s);
@@ -9591,6 +17792,477 @@ D2D1_RECT_F HomeDragGhostRect(WindowState* s) {
     return {left, top, left + kHomeTileW, top + kHomeTileH};
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Home page address bar: typing a path
+//
+// Drawn by the mod like the rest of the page (an edit control can't draw
+// over the glass). A click starts typing, with "Home" selected; Enter opens what was typed (a folder in this tab, a file,
+// or a program or URL like File Explorer's address bar), Escape or a click
+// elsewhere cancels. The keys are taken in GetMessageHookProc, before File
+// Explorer's accelerators (Backspace, F5, ...).
+
+constexpr UINT_PTR kTimerHomeCaret = 21;
+
+void CopyTextToClipboard(HWND owner, std::wstring const& text);
+
+winrt::com_ptr<IDWriteTextLayout> HomeEditLayout(WindowState* s,
+                                                 float height) {
+    winrt::com_ptr<IDWriteTextLayout> layout;
+    if (g_dwriteFactory && g_text.address) {
+        g_dwriteFactory->CreateTextLayout(
+            s->homeEditText.c_str(),
+            static_cast<UINT32>(s->homeEditText.size()), g_text.address.get(),
+            100000.0f, height, layout.put());
+    }
+    return layout;
+}
+
+float HomeEditX(IDWriteTextLayout* layout, int position) {
+    FLOAT x = 0;
+    FLOAT y = 0;
+    DWRITE_HIT_TEST_METRICS metrics;
+    if (FAILED(layout->HitTestTextPosition(static_cast<UINT32>(position),
+                                           FALSE, &x, &y, &metrics))) {
+        return 0;
+    }
+    return x;
+}
+
+constexpr float kHomeEditPadding = 12;
+
+void InvalidateHomeAddress(WindowState* s) {
+    D2D1_RECT_F r = s->homeAddressBox;
+    if (r.right <= r.left) {
+        InvalidateRect(s->overlay, nullptr, FALSE);
+        return;
+    }
+    RECT px{DipToPx(s, r.left) - 2, DipToPx(s, r.top) - 2,
+            DipToPx(s, r.right) + 2, DipToPx(s, r.bottom) + 2};
+    InvalidateRect(s->overlay, &px, FALSE);
+}
+
+// The caret shows (again) right away after a key or a click.
+void RestartHomeCaret(WindowState* s) {
+    s->homeCaretOn = true;
+    SetTimer(s->overlay, kTimerHomeCaret, GetCaretBlinkTime(), nullptr);
+    InvalidateHomeAddress(s);
+}
+
+void BeginHomeEdit(WindowState* s) {
+    if (!s->homeEditing) {
+        s->homeEditing = true;
+        // "Home", selected, like File Explorer's address bar shows the
+        // current location: typing replaces it.
+        std::wstring text = Tr(L"Home");
+        s->homeEditText = text;
+        s->homeEditAnchor = 0;
+        s->homeEditCaret = static_cast<int>(text.size());
+        s->homeEditScroll = 0;
+    }
+    if (GetFocus() != s->overlay)
+        SetFocus(s->overlay);
+    RestartHomeCaret(s);
+    InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+void EndHomeEdit(WindowState* s, bool focusView) {
+    if (!s->homeEditing)
+        return;
+    s->homeEditing = false;
+    s->homeEditText.clear();
+    s->homeEditCaret = s->homeEditAnchor = 0;
+    if (s->overlay) {
+        KillTimer(s->overlay, kTimerHomeCaret);
+        InvalidateRect(s->overlay, nullptr, FALSE);
+    }
+    if (focusView && s->overlay && GetFocus() == s->overlay) {
+        winrt::com_ptr<IShellView> view;
+        auto browser = GetShellBrowser(s);
+        if (browser && SUCCEEDED(browser->QueryActiveShellView(view.put())) &&
+            view) {
+            view->UIActivate(SVUIA_ACTIVATE_FOCUS);
+        }
+    }
+}
+
+// The text index at `x` (DIPs, in the window).
+int HomeEditIndexAt(WindowState* s, float x) {
+    D2D1_RECT_F r = s->homeAddressBox;
+    auto layout = HomeEditLayout(s, r.bottom - r.top);
+    if (!layout)
+        return s->homeEditCaret;
+    BOOL trailing = FALSE;
+    BOOL inside = FALSE;
+    DWRITE_HIT_TEST_METRICS metrics;
+    if (FAILED(layout->HitTestPoint(
+            x - (r.left + kHomeEditPadding) + s->homeEditScroll,
+            (r.bottom - r.top) / 2, &trailing, &inside, &metrics))) {
+        return s->homeEditCaret;
+    }
+    int index = static_cast<int>(metrics.textPosition) +
+                (trailing ? static_cast<int>(metrics.length) : 0);
+    return std::clamp(index, 0, static_cast<int>(s->homeEditText.size()));
+}
+
+void PaintHomeEdit(Painter& p, D2D1_RECT_F r) {
+    WindowState* s = p.s;
+    bool focused = GetFocus() == s->overlay;
+    // Like File Explorer's address bar while typing: a bit darker (lighter
+    // in light mode), with an accent line at the bottom.
+    p.Fill(r, g_darkMode ? ColorF(RGB(0, 0, 0), 0.25f)
+                         : ColorF(RGB(0xFF, 0xFF, 0xFF), 1.0f),
+           4);
+    p.Stroke(r, p.palette.separator, 4);
+    if (focused) {
+        p.Fill({r.left + 3, r.bottom - 2, r.right - 3, r.bottom},
+               p.palette.accent, 1);
+    }
+
+    float height = r.bottom - r.top;
+    float textLeft = r.left + kHomeEditPadding;
+    float textRight = r.right - kHomeEditPadding;
+    float width = textRight - textLeft;
+    if (width <= 0)
+        return;
+
+    if (s->homeEditText.empty()) {
+        p.Text(Tr(L"Type a path"), g_text.address.get(),
+               {textLeft, r.top, textRight, r.bottom}, p.palette.textSecondary);
+    }
+    auto layout = HomeEditLayout(s, height);
+    if (!layout)
+        return;
+    DWRITE_TEXT_METRICS metrics{};
+    layout->GetMetrics(&metrics);
+    float caretX = HomeEditX(layout.get(), s->homeEditCaret);
+    // Scrolled so that the caret stays in view.
+    float& scroll = s->homeEditScroll;
+    if (caretX - scroll > width)
+        scroll = caretX - width;
+    if (caretX < scroll)
+        scroll = caretX;
+    scroll = std::clamp(
+        scroll, 0.0f,
+        std::max(0.0f, metrics.widthIncludingTrailingWhitespace + 1 - width));
+    float origin = textLeft - scroll;
+
+    p.rt->PushAxisAlignedClip({textLeft - 1, r.top, textRight + 1, r.bottom},
+                              D2D1_ANTIALIAS_MODE_ALIASED);
+    int selStart = std::min(s->homeEditCaret, s->homeEditAnchor);
+    int selEnd = std::max(s->homeEditCaret, s->homeEditAnchor);
+    if (selStart != selEnd) {
+        float x0 = HomeEditX(layout.get(), selStart);
+        float x1 = HomeEditX(layout.get(), selEnd);
+        p.Fill({origin + x0, r.top + height / 2 - 11, origin + x1,
+                r.top + height / 2 + 11},
+               ColorF(SelectionColor(), focused ? 0.55f : 0.25f), 0);
+    }
+    p.brush->SetColor(p.palette.text);
+    p.rt->DrawTextLayout({origin, r.top}, layout.get(), p.brush,
+                         D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    if (focused && s->homeCaretOn) {
+        float x = std::round((origin + caretX) * s->dpi / 96.0f) * 96.0f /
+                  s->dpi;
+        p.Fill({x, r.top + height / 2 - 10, x + 96.0f / s->dpi,
+                r.top + height / 2 + 10},
+               p.palette.text, 0);
+    }
+    p.rt->PopAxisAlignedClip();
+}
+
+// Opens what was typed: a folder in this tab, a file with its program, or
+// else runs it like File Explorer's address bar does (programs, URLs).
+void RunHomeAddress(WindowState* s) {
+    std::wstring text = s->homeEditText;
+    text.erase(0, text.find_first_not_of(L" \t"));
+    text.erase(text.find_last_not_of(L" \t") + 1);
+    if (text.size() >= 2 && text.front() == L'"' && text.back() == L'"')
+        text = text.substr(1, text.size() - 2);
+    // Nothing typed, or Home itself: stays on the Home page.
+    if (text.empty() || _wcsicmp(text.c_str(), L"Home") == 0 ||
+        _wcsicmp(text.c_str(), Tr(L"Home")) == 0) {
+        EndHomeEdit(s, true);
+        return;
+    }
+    WCHAR expanded[4096];
+    DWORD length =
+        ExpandEnvironmentStringsW(text.c_str(), expanded, ARRAYSIZE(expanded));
+    if (length && length <= ARRAYSIZE(expanded))
+        text = expanded;
+
+    PIDLIST_ABSOLUTE pidl = nullptr;
+    if (SUCCEEDED(SHParseDisplayName(text.c_str(), nullptr, &pidl, 0,
+                                     nullptr)) &&
+        pidl) {
+        SFGAOF attributes = 0;
+        winrt::com_ptr<IShellItem> item;
+        if (SUCCEEDED(SHCreateItemFromIDList(pidl, IID_PPV_ARGS(item.put()))))
+            item->GetAttributes(SFGAO_FOLDER, &attributes);
+        if (attributes & SFGAO_FOLDER) {
+            EndHomeEdit(s, false);
+            Navigate(s, pidl, false);
+            // Also when it's the folder under the Home page.
+            CloseHome(s);
+        } else {
+            SHELLEXECUTEINFOW info{sizeof(info)};
+            info.fMask = SEE_MASK_IDLIST;
+            info.hwnd = s->hWnd;
+            info.lpIDList = pidl;
+            info.nShow = SW_SHOWNORMAL;
+            EndHomeEdit(s, true);
+            ShellExecuteExW(&info);
+        }
+        ILFree(pidl);
+        return;
+    }
+
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_FLAG_NO_UI;
+    info.hwnd = s->hWnd;
+    info.lpFile = text.c_str();
+    std::wstring folder = s->homeOpenedAt;
+    if (!folder.empty() && PathIsDirectoryW(folder.c_str()))
+        info.lpDirectory = folder.c_str();
+    info.nShow = SW_SHOWNORMAL;
+    if (ShellExecuteExW(&info)) {
+        EndHomeEdit(s, true);
+    } else {
+        // Left as typed, to be corrected.
+        MessageBeep(MB_ICONWARNING);
+    }
+}
+
+void ReplaceHomeSelection(WindowState* s, std::wstring const& insert) {
+    int start = std::min(s->homeEditCaret, s->homeEditAnchor);
+    int end = std::max(s->homeEditCaret, s->homeEditAnchor);
+    s->homeEditText.replace(start, end - start, insert);
+    s->homeEditCaret = s->homeEditAnchor =
+        start + static_cast<int>(insert.size());
+}
+
+std::wstring ReadClipboardText(HWND owner) {
+    std::wstring text;
+    if (!OpenClipboard(owner))
+        return text;
+    if (HANDLE data = GetClipboardData(CF_UNICODETEXT)) {
+        if (auto* chars = static_cast<PCWSTR>(GlobalLock(data))) {
+            text = chars;
+            GlobalUnlock(data);
+        }
+    }
+    CloseClipboard();
+    // One line.
+    for (auto& c : text) {
+        if (c == L'\r' || c == L'\n' || c == L'\t')
+            c = L' ';
+    }
+    return text;
+}
+
+// Where Ctrl+Left / Ctrl+Right / Ctrl+Backspace stop: after a path
+// separator or a space.
+int HomeEditWordStop(std::wstring const& text, int from, bool forward) {
+    auto isStop = [](WCHAR c) {
+        return c == L'\\' || c == L'/' || c == L' ';
+    };
+    int n = static_cast<int>(text.size());
+    if (forward) {
+        int i = from;
+        while (i < n && isStop(text[i]))
+            i++;
+        while (i < n && !isStop(text[i]))
+            i++;
+        return i;
+    }
+    int i = from;
+    while (i > 0 && isStop(text[i - 1]))
+        i--;
+    while (i > 0 && !isStop(text[i - 1]))
+        i--;
+    return i;
+}
+
+// Keys and characters typed in the Home page's address bar. Returns whether
+// the message was taken (then made WM_NULL).
+bool HandleHomeEditInput(MSG* msg) {
+    if (msg->message != WM_KEYDOWN && msg->message != WM_CHAR)
+        return false;
+    if (!msg->hwnd)
+        return false;
+    HWND root = GetAncestor(msg->hwnd, GA_ROOT);
+    WindowState* s = root ? FindWindowState(root) : nullptr;
+    if (!s || !s->homeEditing || msg->hwnd != s->overlay)
+        return false;
+
+    auto& text = s->homeEditText;
+    int n = static_cast<int>(text.size());
+    int& caret = s->homeEditCaret;
+    int& anchor = s->homeEditAnchor;
+    bool hasSelection = caret != anchor;
+
+    if (msg->message == WM_CHAR) {
+        WCHAR c = static_cast<WCHAR>(msg->wParam);
+        if (c >= 0x20 && c != 0x7F)
+            ReplaceHomeSelection(s, std::wstring(1, c));
+        msg->message = WM_NULL;
+        RestartHomeCaret(s);
+        return true;
+    }
+
+    bool ctrl = GetKeyState(VK_CONTROL) & 0x8000;
+    bool shift = GetKeyState(VK_SHIFT) & 0x8000;
+    auto moveTo = [&](int position) {
+        caret = std::clamp(position, 0, n);
+        if (!shift)
+            anchor = caret;
+    };
+    MSG copy = *msg;
+    msg->message = WM_NULL;
+    switch (copy.wParam) {
+        case VK_RETURN:
+            RunHomeAddress(s);
+            return true;
+        case VK_ESCAPE:
+            EndHomeEdit(s, true);
+            return true;
+        case VK_LEFT:
+            if (hasSelection && !shift && !ctrl)
+                moveTo(std::min(caret, anchor));
+            else
+                moveTo(ctrl ? HomeEditWordStop(text, caret, false) : caret - 1);
+            break;
+        case VK_RIGHT:
+            if (hasSelection && !shift && !ctrl)
+                moveTo(std::max(caret, anchor));
+            else
+                moveTo(ctrl ? HomeEditWordStop(text, caret, true) : caret + 1);
+            break;
+        case VK_HOME:
+            moveTo(0);
+            break;
+        case VK_END:
+            moveTo(n);
+            break;
+        case VK_BACK:
+            if (!hasSelection && caret > 0)
+                anchor = ctrl ? HomeEditWordStop(text, caret, false)
+                              : caret - 1;
+            ReplaceHomeSelection(s, L"");
+            break;
+        case VK_DELETE:
+            if (!hasSelection && caret < n)
+                anchor = ctrl ? HomeEditWordStop(text, caret, true)
+                              : caret + 1;
+            ReplaceHomeSelection(s, L"");
+            break;
+        case 'A':
+            if (ctrl) {
+                anchor = 0;
+                caret = n;
+                break;
+            }
+            TranslateMessage(&copy);
+            return true;
+        case 'C':
+        case 'X':
+            if (ctrl) {
+                if (hasSelection) {
+                    int start = std::min(caret, anchor);
+                    CopyTextToClipboard(
+                        s->overlay,
+                        text.substr(start, std::abs(caret - anchor)));
+                    if (copy.wParam == 'X')
+                        ReplaceHomeSelection(s, L"");
+                }
+                break;
+            }
+            TranslateMessage(&copy);
+            return true;
+        case 'V':
+            if (ctrl) {
+                ReplaceHomeSelection(s, ReadClipboardText(s->overlay));
+                break;
+            }
+            TranslateMessage(&copy);
+            return true;
+        default:
+            // Typed characters come as WM_CHAR; nothing else reaches File
+            // Explorer's accelerators while typing.
+            if (!ctrl)
+                TranslateMessage(&copy);
+            return true;
+    }
+    RestartHomeCaret(s);
+    return true;
+}
+
+D2D1_RECT_F PxRectToDip(WindowState* s, RECT const& r) {
+    return {PxToDip(s, r.left), PxToDip(s, r.top), PxToDip(s, r.right),
+            PxToDip(s, r.bottom)};
+}
+
+// The Home page's address row, where File Explorer's own is (hidden while
+// the Home page is open): up (to the folder Home was opened from) and an
+// address bar showing Home, where a path can be typed. Returns where the
+// page's content starts.
+float PaintHomeHeader(Painter& p, float left, float top, float right) {
+    WindowState* s = p.s;
+    if (s->homeHeaderBottom <= 0)
+        return top;
+    float bottom = PxToDip(s, s->homeHeaderBottom);
+    if (bottom <= top)
+        return top;
+
+    // Only Up, which returns to the folder Home was opened from, in the place
+    // of File Explorer's first button (back), with its size; the address
+    // bar starts right after it, as far from it as it is from the panel's
+    // left edge.
+    float addressLeft = -1;
+    RECT first = s->homeNavRects[0];
+    if (!IsRectEmpty(&first)) {
+        D2D1_RECT_F r = PxRectToDip(s, first);
+        int hit = p.AddHit(r, kHitNav, 2);
+        p.ItemBackground(hit, r, false, 4);
+        p.Text(kNavGlyphs[2], g_text.icon12.get(), r, p.palette.text);
+        // The same gap right of it as left of it, from the panel's edge.
+        float gap = std::max(0.0f, r.left - left);
+        addressLeft = r.right + gap;
+    }
+
+    s->homeAddressBox = {};
+    if (!IsRectEmpty(&s->homeAddressRect)) {
+        D2D1_RECT_F r = PxRectToDip(s, s->homeAddressRect);
+        if (addressLeft >= 0)
+            r.left = std::min(r.left, addressLeft);
+        r.left = std::max(r.left, left);
+        r.right = std::min(r.right, right);
+        if (s->homeEditing && r.right > r.left) {
+            s->homeAddressBox = r;
+            p.AddHit(r, kHitHomeAddress, 0);
+            PaintHomeEdit(p, r);
+        } else if (r.right > r.left) {
+            s->homeAddressBox = r;
+            int hit = p.AddHit(r, kHitHomeAddress, 0);
+            p.Fill(r, p.palette.card, 4);
+            p.ItemBackground(hit, r, false, 4);
+            if (!g_darkMode)
+                p.Stroke(r, p.palette.separator, 4);
+            // Like the breadcrumb: the location's icon, a chevron and its
+            // name.
+            float x = r.left + 8;
+            p.Text(L"\uE80F", g_text.icon16.get(),
+                   {x, r.top, x + 28, r.bottom}, ColorF(0xF7894AU));
+            x += 28 + 6;
+            p.Text(L"\uE76C", g_text.chevron.get(),
+                   {x, r.top, x + 16, r.bottom}, p.palette.text);
+            x += 16 + 10;
+            p.Text(Tr(L"Home"), g_text.address.get(),
+                   {x, r.top, r.right - 8, r.bottom}, p.palette.text);
+        }
+    }
+    return bottom;
+}
+
 void PaintHome(Painter& p) {
     WindowState* s = p.s;
     RECT area = HomeRect(s);
@@ -9601,10 +18273,12 @@ void PaintHome(Painter& p) {
     if (right <= left || bottom <= top)
         return;
 
-    s->homeZone = {left, top, right, bottom};
     // A translucent panel is drawn already.
     if (!s->translucent)
-        p.Fill(s->homeZone, p.palette.panel, 0);
+        p.Fill({left, top, right, bottom}, p.palette.panel, 0);
+    // The address row stays at the top; the rest scrolls below it.
+    top = std::min(PaintHomeHeader(p, left, top, right), bottom);
+    s->homeZone = {left, top, right, bottom};
     p.rt->PushAxisAlignedClip(s->homeZone, D2D1_ANTIALIAS_MODE_ALIASED);
     size_t firstHit = s->hits.size();
 
@@ -9613,7 +18287,24 @@ void PaintHome(Painter& p) {
     float x1 = right - padding;
     float y = top + 20 - s->homeScroll;
 
-    p.Text(L"Home", g_text.title.get(), {x0, y, x1 - 170, y + 40},
+    // The Add button is as wide as its (translated) text.
+    PCWSTR addText = Tr(L"Add");
+    float addWidth = 94;
+    winrt::com_ptr<IDWriteTextLayout> addLayout;
+    if (g_dwriteFactory &&
+        SUCCEEDED(g_dwriteFactory->CreateTextLayout(
+            addText, static_cast<UINT32>(wcslen(addText)),
+            g_text.label.get(), 10000.0f, 32, addLayout.put()))) {
+        DWRITE_TEXT_METRICS metrics{};
+        if (SUCCEEDED(addLayout->GetMetrics(&metrics))) {
+            // Icon and gap (36), text, chevron (24).
+            addWidth = std::max(addWidth, 36 + std::ceil(metrics.width) + 2 + 24);
+        }
+    }
+    float addRight = x1 - 52 - 8;
+    float addLeft = std::max(x0, addRight - addWidth);
+
+    p.Text(Tr(L"Home"), g_text.title.get(), {x0, y, addLeft - 16, y + 40},
            p.palette.text);
     {
         // Grouping options, right of Add.
@@ -9630,14 +18321,14 @@ void PaintHome(Painter& p) {
     }
     {
         // Opens a menu, so it has a chevron like the grouping button.
-        D2D1_RECT_F r{x1 - 52 - 8 - 94, y + 4, x1 - 52 - 8, y + 36};
+        D2D1_RECT_F r{addLeft, y + 4, addRight, y + 36};
         int hit = p.AddHit(r, kHitHomeAdd, 0);
         p.Fill(r, p.palette.card, 6);
         p.ItemBackground(hit, r, false, 6);
         p.Stroke(r, p.palette.separator, 6);
         p.Text(L"\uE710", g_text.icon14.get(),
                {r.left + 10, r.top, r.left + 30, r.bottom}, p.palette.text);
-        p.Text(L"Add", g_text.label.get(),
+        p.Text(addText, g_text.label.get(),
                {r.left + 36, r.top, r.right - 24, r.bottom}, p.palette.text);
         p.Text(L"\uE70D", g_text.chevron.get(),
                {r.right - 24, r.top, r.right - 8, r.bottom},
@@ -9658,12 +18349,13 @@ void PaintHome(Painter& p) {
     if (HomeShowDrives()) {
         std::vector<int> drives;
         for (size_t i = 0; i < s->drives.size(); i++) {
-            if (!s->drives[i].glyph)  // Not the user folder.
+            // Not the user folder, OneDrive, Network or Linux.
+            if (!s->drives[i].glyph && !s->drives[i].place)
                 drives.push_back(static_cast<int>(i));
         }
         if (!drives.empty()) {
             if (grouped) {
-                p.Text(L"Drives", g_text.section.get(), {x0, y, x1, y + 28},
+                p.Text(Tr(L"Drives"), g_text.section.get(), {x0, y, x1, y + 28},
                        p.palette.text);
                 y += 32;
             } else {
@@ -9714,9 +18406,9 @@ void PaintHome(Painter& p) {
     if (s->home.empty()) {
         p.Text(L"\uE718", g_text.icon32.get(), {x0, y + 40, x1, y + 90},
                p.palette.textSecondary);
-        p.Text(L"Nothing here yet", g_text.center.get(),
+        p.Text(Tr(L"Nothing here yet"), g_text.center.get(),
                {x0, y + 96, x1, y + 120}, p.palette.text);
-        p.Text(L"Use Add, right-click, or drop files and folders here.",
+        p.Text(Tr(L"Use Add, right-click, or drop files and folders here."),
                g_text.center.get(),
                {x0, y + 120, x1, y + 144}, p.palette.textSecondary);
         y += 160;
@@ -9746,7 +18438,7 @@ void PaintHome(Painter& p) {
             continue;
 
         if (section.title) {
-            p.Text(section.title, g_text.section.get(), {x0, y, x1, y + 28},
+            p.Text(Tr(section.title), g_text.section.get(), {x0, y, x1, y + 28},
                    p.palette.text);
             y += 32;
         } else {
@@ -9963,7 +18655,7 @@ void RenderDragImage(DragImage* d) {
         SUCCEEDED(rt->BindDC(dc, &bounds)) &&
         SUCCEEDED(rt->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 0),
                                             brush.put()))) {
-        rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        SetCrispText(rt.get());
 
         // Fetched again only when the caption changes.
         int iconPx = static_cast<int>(std::lround(40 * scale));
@@ -10286,7 +18978,7 @@ void PaintBackdropTint(Painter& p) {
         {s->panelRight, std::max(AreaTop(s), tintTop), s->clientW,
          s->clientH},
         {s->asideW, s->panelBottom, s->panelRight, s->clientH},
-        s->xamlToggle ? RECT{} : s->toggleRect,
+        ToggleZone(s),
     };
     for (auto const& part : parts) {
         RECT r = part;
@@ -10387,7 +19079,7 @@ void Paint(WindowState* s, HDC hdc, RECT const& paintRect) {
 
     if (s->rt && s->brush && SUCCEEDED(s->rt->BindDC(memDc, &dirty))) {
         s->rt->SetDpi(static_cast<float>(s->dpi), static_cast<float>(s->dpi));
-        s->rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        SetCrispText(s->rt.get());
         s->rt->BeginDraw();
         // The target's origin is the dirty rect's corner; keep drawing in
         // client coordinates.
@@ -10401,6 +19093,7 @@ void Paint(WindowState* s, HDC hdc, RECT const& paintRect) {
         if (s->translucent)
             PaintTranslucentPanel(painter);
         PaintStatusBar(painter);
+        PaintTerminal(painter);
         PaintSplit(painter);
         if (s->homeOpen)
             PaintHome(painter);
@@ -10409,6 +19102,13 @@ void Paint(WindowState* s, HDC hdc, RECT const& paintRect) {
                                   PxToDip(s, s->toggleRect.top),
                                   PxToDip(s, s->toggleRect.right),
                                   PxToDip(s, s->toggleRect.bottom)});
+            if (NavButtonsInTabs(s)) {
+                PaintNavButtonsRow(painter, PxToDip(s, s->tabNavRect.right),
+                                   PxToDip(s, s->tabNavRect.top),
+                                   PxToDip(s, s->tabNavRect.bottom) -
+                                       PxToDip(s, s->tabNavRect.top),
+                                   kTabNavButtonW);
+            }
         }
         float width = PxToDip(s, s->asideW);
         float top = PxToDip(s, SidebarTop(s));
@@ -10478,7 +19178,18 @@ constexpr UINT kMsgBrowseFolder = WM_APP + 27;
 // MakeGitIcon).
 constexpr WCHAR kGitGlyph[] = L"git";
 
-enum class Kind { Page, Header, Bool, Int, Choice, Color, Folder, Font, MenuItems };
+enum class Kind {
+    Page,
+    Header,
+    Bool,
+    Int,
+    Choice,
+    Color,
+    Folder,
+    Font,
+    MenuItems,
+    Drives,
+};
 
 struct Choice {
     PCWSTR value;
@@ -10494,19 +19205,25 @@ const Choice kBackdropChoices[] = {
 
 // In the order of kThemes.
 const Choice kThemeChoices[] = {
-    {L"windows", L"Windows"}, {L"arkeOrange", L"Arke orange"},
+    {L"windows", L"Windows"}, {L"arkeOrange", L"Orange"},
     {L"blue", L"Blue"},       {L"indigo", L"Indigo"},
     {L"purple", L"Purple"},   {L"pink", L"Pink"},
     {L"red", L"Red"},         {L"amber", L"Amber"},
     {L"green", L"Green"},     {L"teal", L"Teal"},
     {L"graphite", L"Graphite"}, {L"ocean", L"Ocean"},
-    {L"forest", L"Forest"},   {L"sunset", L"Sunset"},
-    {L"midnight", L"Midnight"}, {L"mocha", L"Mocha"},
+    {L"sunset", L"Sunset"},   {L"midnight", L"Midnight"},
+    {L"mocha", L"Mocha"},     {L"amoled", L"AMOLED"},
     {L"darken", L"Darken"},   {L"explorer", L"File Explorer"},
     {L"onyx", L"Onyx"},       {L"slate", L"Slate"},
 };
 
 static_assert(ARRAYSIZE(kThemeChoices) == ARRAYSIZE(kThemes));
+
+const Choice kColorModeChoices[] = {
+    {L"dark", L"Dark"},
+    {L"light", L"Light"},
+    {L"auto", L"Follow Windows"},
+};
 
 const Choice kPanelStyleChoices[] = {
     {L"dark", L"Dark"},
@@ -10520,9 +19237,47 @@ const Choice kDefaultFolderChoices[] = {
     {L"custom", L"A specific folder"},
 };
 
+const Choice kTabsAlignmentChoices[] = {
+    {L"window", L"Window"},
+    {L"panel", L"Content panel"},
+};
+
+const Choice kNavPositionChoices[] = {
+    {L"panel", L"Main view"},
+    {L"sidebar", L"Sidebar"},
+    {L"tabs", L"Tab row"},
+};
+
+const Choice kTerminalShellChoices[] = {
+    {L"cmd", L"Command Prompt"},
+    {L"powershell", L"Windows PowerShell"},
+    {L"pwsh", L"PowerShell 7"},
+    {L"wsl", L"WSL"},
+    {L"gitbash", L"Git Bash"},
+};
+
+const Choice kShelfDropChoices[] = {
+    {L"move", L"Move"},
+    {L"copy", L"Copy"},
+};
+
 const Choice kLayoutChoices[] = {
     {L"grid", L"Grid of tiles"},
     {L"list", L"List"},
+};
+
+// The languages by their own names (not translated).
+const Choice kLanguageChoices[] = {
+    {L"en", L"English"},
+    {L"de", L"Deutsch"},
+    {L"es", L"Español"},
+    {L"fr", L"Français"},
+    {L"it", L"Italiano"},
+    {L"pl", L"Polski"},
+    {L"pt", L"Português"},
+    {L"ro", L"Română"},
+    {L"ru", L"Русский"},
+    {L"auto", L"Windows display language"},
 };
 
 // A page starts with a Page entry (key = its tag) and runs until the next.
@@ -10598,6 +19353,15 @@ constexpr Field Font(PCWSTR key,
     return {Kind::Font, key, title, description, glyph, 0, 0, nullptr, 0};
 }
 
+// The drives hidden in the sidebar: a button per drive, the value their
+// letters.
+constexpr Field Drives(PCWSTR key,
+                       PCWSTR title,
+                       PCWSTR description,
+                       PCWSTR glyph) {
+    return {Kind::Drives, key, title, description, glyph, 0, 0, nullptr, 0};
+}
+
 // The list of the custom context menu items, edited on its own.
 constexpr Field MenuList() {
     return {Kind::MenuItems, nullptr, nullptr, nullptr, nullptr, 0, 0, nullptr, 0};
@@ -10632,9 +19396,10 @@ std::vector<std::wstring> InstalledFontFamilies() {
 }
 
 const Field kFields[] = {
-    Page(L"layout", L"Layout",
-         L"New windows and tabs, the navigation buttons, what is shown at the "
-         L"bottom of the panel and the mouse.",
+    Page(L"layout", L"General",
+         L"New windows and tabs, the address bar and the command bar, the "
+         L"drive bars of This PC, what is shown at the bottom of the panel "
+         L"and the mouse.",
          L"\xE8A9"),
     Header(L"New windows and tabs"),
     Pick(L"defaultFolder", L"Default folder",
@@ -10649,20 +19414,58 @@ const Field kFields[] = {
          L"Folders opened from outside File Explorer open as tabs of the "
          L"open window.",
          L"\xE8A7"),
-    Header(L"Navigation buttons"),
-    Bool(L"navButtonsInSidebar", L"Navigation buttons in the sidebar",
-         L"Moves the back, forward, up and refresh buttons next to Home in "
-         L"the sidebar, making the address bar longer.",
-         L"\xE72B"),
+    Header(L"Navigation"),
+    Pick(L"tabsAlignment", L"Tabs alignment",
+         L"Where the tabs start: at the left of the window (next to the "
+         L"sidebar button), or lined up with the content panel.",
+         L"\xE8A0", kTabsAlignmentChoices),
+    Pick(L"navButtonsPosition", L"Navigation buttons position",
+         L"Where the back, forward, up and refresh buttons are: in the "
+         L"address bar, next to Home in the sidebar (making the address bar "
+         L"longer), or in the tab row next to the sidebar button.",
+         L"\xE72B", kNavPositionChoices),
     Int(L"navButtonGap", L"Gap between the navigation buttons",
         L"Extra space between the back, forward, up and refresh buttons, in "
         L"pixels. Negative values bring them closer together.",
         L"\xE72A", -24, 32),
+    Bool(L"headerInPanel",
+         L"Move the address bar and command bar into the panel",
+         L"Uses File Explorer's own address bar and command bar, and draws "
+         L"the tabs as rounded pills.",
+         L"\xE71B"),
+    Bool(L"showAddressBar", L"Show the address bar",
+         L"The row with the navigation buttons, the address bar and the "
+         L"search box. The navigation buttons can be moved to the sidebar or the tab row.",
+         L"\xE8A7"),
+    Bool(L"showSearchBox", L"Show the search box",
+         L"Hidden, the address bar takes its room.",
+         L"\xE721"),
+    Bool(L"addressFullPath", L"Show the full path in the address bar",
+         L"The folder's path as text instead of the breadcrumb buttons.",
+         L"\xE8B7"),
+    Bool(L"showCommandBar", L"Show the command bar",
+         L"File Explorer's command bar (New, Cut, Copy, Sort, View, ...) "
+         L"below the address bar. Hidden, the file list starts right below "
+         L"the address bar.",
+         L"\xE8A9"),
+    Header(L"This PC"),
+    Bool(L"modernDriveBars", L"Modern drive usage bars",
+         L"Draws the drive usage bars in This PC as thin rounded bars in the "
+         L"accent color.",
+         L"\xEDA2"),
+    Color(L"modernDriveBarsColor", L"Modern drive usage bars color",
+          L"The color of the used part of the bars. Auto follows the "
+          L"Windows accent color (or the theme's).",
+          L"\xE790"),
     Header(L"Bottom of the panel"),
     Bool(L"showStatusBar", L"Show the item count",
          L"The item count and selection size, replacing File Explorer's "
          L"status bar.",
          L"\xE946"),
+    Bool(L"showFolderSize", L"Show the size of selected folders",
+         L"Adds the size of the selected folders (all the files in them) to "
+         L"the selection size. Large folders take a moment to count.",
+         L"\xE8B7"),
     Bool(L"showGitBranch", L"Show the git branch",
          L"The Git icon and the branch of the current folder in the bottom "
          L"left corner of the panel, when Git is installed and the folder is "
@@ -10676,21 +19479,67 @@ const Field kFields[] = {
          L"A button in the bottom right corner of the panel which shows two "
          L"folders side by side. Still in testing.",
          L"\xE89A"),
+    Bool(L"showTerminalButton", L"Show the terminal button (beta)",
+         L"A button in the bottom right corner of the panel which opens a "
+         L"terminal in the current folder, below the file list (Ctrl+`). "
+         L"Still in testing.",
+         L"\xE756"),
+    Pick(L"terminalShell", L"Terminal shell",
+         L"The shell the terminal starts with. Another one can be picked from "
+         L"the terminal's header.",
+         L"\xE756", kTerminalShellChoices),
+    Bool(L"terminalUseWtSettings",
+         L"Use Windows Terminal's settings in the terminal",
+         L"The font, font size and colors of the matching Windows Terminal "
+         L"profile. Applies to terminals opened afterwards.",
+         L"\xE8D2"),
     Header(L"Mouse"),
     Bool(L"doubleClickUp", L"Double-click empty space to go up",
          L"A double-click on an empty part of the file list opens the parent "
-         L"folder.",
+         L"folder. On the Home page, it goes back to the folder Home was "
+         L"opened from.",
          L"\xE74A"),
+    Bool(L"touchpadSwipe", L"Touchpad swipe navigation",
+         L"Swipe sideways with two fingers on a precision touchpad: fingers "
+         L"moving right go back, moving left go forward.",
+         L"\xEFA5"),
+    Header(L"File operations"),
+    Bool(L"noExtensionWarning", L"Turn off the change file extension warning",
+         L"Renaming a file to another extension doesn't ask \"If you change a "
+         L"file name extension, the file might become unusable\" first.",
+         L"\xE8AC"),
+    Bool(L"showFileInUse", L"Show the program which is using a file or folder",
+         L"When File Explorer says a file or folder is in use, a second window "
+         L"shows which programs use it, with the paths of the programs and of "
+         L"the item. It can end them and try again, only end them, or open "
+         L"Task Manager.",
+         L"\xE7BA"),
+    Bool(L"showFolderSizeColumn", L"Show folder sizes in the file list",
+         L"The Size column of the file list shows the size of folders too, "
+         L"not only the bottom of the panel. Folders on local drives are "
+         L"counted in the background, so large ones take a moment to show.",
+         L"\xE838"),
+    Header(L"Language"),
+    Pick(L"language", L"Language",
+         L"The language of the mod's sidebar, Home page, menus and this "
+         L"window.",
+         L"\xE775", kLanguageChoices),
 
     Page(L"appearance", L"Appearance",
          L"The backdrop of the window, the content panel and its separators, "
-         L"the selection, the row padding and the drive bars of This PC.",
+         L"the selection, the item font and the row padding.",
          L"\xE790"),
     // Shown as a gallery of tiles under a "Themes" header.
+    // The color mode is shown first in the "Themes" section, above the
+    // gallery (BuildPage).
     Pick(L"theme", L"Theme",
          L"The accent color and the tint of the sidebar, the top bar and the "
          L"file list. Choosing one resets the panel and selection colors.",
          L"\xE790", kThemeChoices),
+    Pick(L"colorMode", L"Color mode",
+         L"Dark or light File Explorer, whatever the Windows setting is. "
+         L"Reopen open windows to fully switch.",
+         L"\xE793", kColorModeChoices),
     Header(L"Backdrop"),
     Pick(L"backdrop", L"Window backdrop", L"", L"\xE771", kBackdropChoices),
     Int(L"backdropDarkness", L"Backdrop darkness",
@@ -10714,11 +19563,6 @@ const Field kFields[] = {
         L"Space between the content panel and the right and bottom edges of "
         L"the window, in pixels at 100% scaling.",
         L"\xE740", 0, 48),
-    Bool(L"headerInPanel",
-         L"Move the address bar and command bar into the panel",
-         L"Uses File Explorer's own address bar and command bar, and draws "
-         L"the tabs as rounded pills.",
-         L"\xE71B"),
     Header(L"Panel separators"),
     Bool(L"separators.afterNavigationBar",
          L"Between the address bar and the command bar", L"", L"\xE76F"),
@@ -10748,11 +19592,6 @@ const Field kFields[] = {
     Int(L"itemPadding.right", L"Right", L"", L"\xE76C", 0, 48),
     Int(L"itemPadding.top", L"Top", L"", L"\xE70E", 0, 24),
     Int(L"itemPadding.bottom", L"Bottom", L"", L"\xE70D", 0, 24),
-    Header(L"This PC"),
-    Bool(L"modernDriveBars", L"Modern drive usage bars",
-         L"Draws the drive usage bars in This PC as thin rounded bars in the "
-         L"accent color.",
-         L"\xEDA2"),
     Header(L"Dragging"),
     Bool(L"homeStyleDragImage", L"Home-style drag image",
          L"Files and folders dragged from the file list follow the pointer as "
@@ -10787,20 +19626,60 @@ const Field kFields[] = {
          L"\xE80F"),
     Bool(L"sidebar.showDrives", L"Show This PC", L"This PC and its drives.",
          L"\xEDA2"),
+    Bool(L"sidebar.showOneDrive", L"Show OneDrive",
+         L"OneDrive in the sidebar, after This PC, when OneDrive is set "
+         L"up.",
+         L"\xE753"),
+    Bool(L"sidebar.showOneDriveOrg", L"Show organizational OneDrive",
+         L"The OneDrive of a work or school account and the organization's "
+         L"synced folders, in the sidebar after This PC.",
+         L"\xE753"),
+    Bool(L"sidebar.showNetwork", L"Show Network",
+         L"Network in the sidebar, after This PC.",
+         L"\xE968"),
+    Bool(L"sidebar.showOtherDevices", L"Show other devices",
+         L"The other locations of File Explorer's navigation pane, in the "
+         L"sidebar after This PC: Linux (WSL), a phone linked with Phone "
+         L"Link, cloud storage folders and so on.",
+         L"\xE8EA"),
+    Drives(L"sidebar.hiddenDrives", L"Show or hide specific drives",
+           L"The drives shown in This PC in the sidebar. Click one to show "
+           L"or hide it.",
+           L"\xE8CE"),
     Bool(L"sidebar.showUserFolder", L"Show the user item in This PC",
          L"Your user name in the sidebar's This PC group, above the drives. "
          L"Click it to open your profile folder.",
          L"\xE77B"),
+    Bool(L"sidebar.driveFolderTree", L"Expand folders in This PC",
+         L"An arrow next to each drive in the sidebar's This PC shows its "
+         L"folders as a tree, like File Explorer's navigation pane.",
+         L"\xE8B7"),
     Bool(L"sidebar.showShelf", L"Show the shelf",
          L"A temporary holding area for files.", L"\xE7B8"),
     Bool(L"showSettings", L"Show the Settings button",
          L"Opens this window. When hidden, the settings can still be changed "
          L"in Windhawk.",
          L"\xE713"),
+    Header(L"Shelf"),
+    Bool(L"sidebar.shelfAtBottom", L"Show the shelf at the bottom",
+         L"Pin the shelf to the bottom of the sidebar, above the Settings "
+         L"button.",
+         L"\xE74B"),
+    Bool(L"sidebar.clearShelfAfterMove", L"Clear moved files from the shelf",
+         L"Files dragged out of the shelf into a folder are removed from it "
+         L"after the drop; the other files stay.",
+         L"\xE74D"),
+    // Shown as two buttons (IsSegmentedChoice).
+    Pick(L"sidebar.shelfDropEffect", L"Dragging files out of the shelf",
+         L"Move them to the folder they're dropped in, or copy them there "
+         L"(the originals stay where they are).",
+         L"\xE8DE", kShelfDropChoices),
     Header(L"Separators"),
     Bool(L"separators.afterHome", L"After Home", L"", L"\xE76F"),
     Bool(L"separators.afterFavorites", L"After the favorites", L"",
          L"\xE76F"),
+    Bool(L"separators.afterThisPc", L"After This PC", L"", L"\xE76F"),
+    Bool(L"separators.afterShelf", L"After the shelf", L"", L"\xE76F"),
 
     Page(L"customMenu", L"Custom Context Menu",
          L"Hold Alt and right-click in the file list to show your own menu "
@@ -10835,7 +19714,8 @@ bool IsValueField(Field const& field) {
 
 bool IsStringField(Field const& field) {
     return field.kind == Kind::Choice || field.kind == Kind::Color ||
-           field.kind == Kind::Folder || field.kind == Kind::Font;
+           field.kind == Kind::Folder || field.kind == Kind::Font ||
+           field.kind == Kind::Drives;
 }
 
 struct Value {
@@ -10855,6 +19735,8 @@ struct FieldDefault {
 
 const FieldDefault kFieldDefaults[] = {
     {L"sidebarWidth", 200, L""},
+    {L"colorMode", 0, L"dark"},
+    {L"language", 0, L"en"},
     {L"theme", 0, L"windows"},
     {L"backdrop", 0, L"mica"},
     {L"backdropDarkness", 15, L""},
@@ -10864,11 +19746,19 @@ const FieldDefault kFieldDefaults[] = {
     {L"panelRadius", 8, L""},
     {L"panelColor", 0, L""},
     {L"headerInPanel", 1, L""},
+    {L"showCommandBar", 1, L""},
+    {L"showAddressBar", 1, L""},
+    {L"showSearchBox", 1, L""},
+    {L"addressFullPath", 0, L""},
     {L"showStatusBar", 1, L""},
+    {L"showFolderSize", 1, L""},
     {L"showGitBranch", 1, L""},
     {L"showViewButtons", 1, L""},
     {L"showSplitButton", 0, L""},
-    {L"navButtonsInSidebar", 0, L""},
+    {L"showTerminalButton", 0, L""},
+    {L"terminalShell", 0, L"cmd"},
+    {L"terminalUseWtSettings", 1, L""},
+    {L"navButtonsPosition", 0, L"panel"},
     {L"navButtonGap", -10, L""},
     {L"sidebar.showHome", 1, L""},
     {L"sidebar.showFavorites", 1, L""},
@@ -10878,11 +19768,22 @@ const FieldDefault kFieldDefaults[] = {
     {L"sidebar.favoriteLabels", 1, L""},
     {L"sidebar.favoriteSpecialIcons", 1, L""},
     {L"sidebar.showDrives", 1, L""},
+    {L"sidebar.hiddenDrives", 0, L""},
     {L"sidebar.showUserFolder", 0, L""},
+    {L"sidebar.driveFolderTree", 1, L""},
+    {L"sidebar.showOneDrive", 0, L""},
+    {L"sidebar.showOneDriveOrg", 0, L""},
+    {L"sidebar.showNetwork", 0, L""},
+    {L"sidebar.showOtherDevices", 0, L""},
     {L"sidebar.showShelf", 1, L""},
+    {L"sidebar.shelfAtBottom", 0, L""},
+    {L"sidebar.clearShelfAfterMove", 1, L""},
+    {L"sidebar.shelfDropEffect", 0, L"move"},
     {L"showSettings", 1, L""},
     {L"separators.afterHome", 1, L""},
     {L"separators.afterFavorites", 0, L""},
+    {L"separators.afterThisPc", 0, L""},
+    {L"separators.afterShelf", 0, L""},
     {L"separators.afterNavigationBar", 0, L""},
     {L"separators.afterCommandBar", 1, L""},
     {L"itemFont", 0, L""},
@@ -10896,8 +19797,14 @@ const FieldDefault kFieldDefaults[] = {
     {L"selection.color", 0, L""},
     {L"selection.roundedMarquee", 1, L""},
     {L"modernDriveBars", 1, L""},
+    {L"modernDriveBarsColor", 0, L""},
     {L"homeStyleDragImage", 1, L""},
     {L"doubleClickUp", 1, L""},
+    {L"touchpadSwipe", 1, L""},
+    {L"noExtensionWarning", 0, L""},
+    {L"showFileInUse", 1, L""},
+    {L"showFolderSizeColumn", 0, L""},
+    {L"tabsAlignment", 0, L"window"},
     {L"defaultFolder", 0, L"explorer"},
     {L"defaultFolderPath", 0, L""},
     {L"singleWindow", 0, L""},
@@ -10927,21 +19834,23 @@ bool GetDefaultValue(Field const& field, Value* value) {
 std::wstring DescribeDefaultValue(Field const& field, Value const& value) {
     switch (field.kind) {
         case Kind::Bool:
-            return value.number ? L"On" : L"Off";
+            return value.number ? Tr(L"On") : Tr(L"Off");
         case Kind::Int:
             return std::to_wstring(value.number);
         case Kind::Choice:
             for (int i = 0; i < field.choiceCount; i++) {
                 if (value.text == field.choices[i].value)
-                    return field.choices[i].label;
+                    return Tr(field.choices[i].label);
             }
             return value.text;
         case Kind::Color:
-            return value.text.empty() ? L"Auto" : value.text;
+            return value.text.empty() ? Tr(L"Auto") : value.text;
         case Kind::Folder:
-            return value.text.empty() ? L"Empty" : value.text;
+            return value.text.empty() ? Tr(L"Empty") : value.text;
         case Kind::Font:
-            return value.text.empty() ? L"File Explorer's font" : value.text;
+            return value.text.empty() ? Tr(L"File Explorer's font") : value.text;
+        case Kind::Drives:
+            return value.text.empty() ? Tr(L"All drives shown") : value.text;
         default:
             return L"";
     }
@@ -11453,16 +20362,16 @@ DWORD WriteModSettings(std::vector<RegEntry> entries,
 std::wstring DescribeSaveError(DWORD error) {
     switch (error) {
         case ERROR_CANCELLED:
-            return L"The administrator prompt was canceled. Windhawk keeps "
+            return Tr(L"The administrator prompt was canceled. Windhawk keeps "
                    L"mod settings in a protected registry key, so saving them "
-                   L"needs administrator approval.";
+                   L"needs administrator approval.");
         case ERROR_FILE_NOT_FOUND:
-            return L"The settings of this mod weren't found in the registry. "
+            return Tr(L"The settings of this mod weren't found in the registry. "
                    L"Saving from this window requires the installed (not "
-                   L"portable) version of Windhawk.";
+                   L"portable) version of Windhawk.");
         default:
-            return L"Writing the settings failed (error " +
-                   std::to_wstring(error) + L").";
+            return TrF(L"Writing the settings failed (error {0}).",
+                       {std::to_wstring(error)});
     }
 }
 
@@ -11739,8 +20648,8 @@ bool ReadSettingsYaml(std::wstring const& yaml,
 
         size_t colon = FindYamlUnquoted(text, L':');
         if (colon == std::wstring::npos) {
-            *error = L"Line " + std::to_wstring(number) +
-                     L": expected \"name: value\".";
+            *error = TrF(L"Line {0}: expected \"name: value\".",
+                         {std::to_wstring(number)});
             return false;
         }
         std::wstring key = TrimText(text.substr(0, colon));
@@ -11756,8 +20665,8 @@ bool ReadSettingsYaml(std::wstring const& yaml,
         }
         std::wstring value;
         if (!ParseYamlScalar(rest, &value)) {
-            *error = L"Line " + std::to_wstring(number) +
-                     L": the quoted value isn't closed.";
+            *error = TrF(L"Line {0}: the quoted value isn't closed.",
+                         {std::to_wstring(number)});
             return false;
         }
         if (rest == L"[]" || rest == L"{}")
@@ -11926,14 +20835,15 @@ bool ImportSettingsText(std::wstring const& text,
         wdj::JsonValue value{nullptr};
         if (!wdj::JsonValue::TryParse(text, value) ||
             value.ValueType() != wdj::JsonValueType::Object) {
-            *error = L"The file isn't a valid JSON object.";
+            *error = Tr(L"The file isn't a valid JSON object.");
             return false;
         }
         FlattenJsonSettings(value, std::wstring(), &root);
     } else {
         std::wstring parseError;
         if (!ReadSettingsYaml(text, &root, &parseError)) {
-            *error = L"The file isn't valid YAML. " + parseError;
+            *error = Tr(L"The file isn't valid YAML.") +
+                     std::wstring(L" ") + parseError;
             return false;
         }
     }
@@ -11974,6 +20884,7 @@ bool ImportSettingsText(std::wstring const& text,
             case Kind::Color:
             case Kind::Folder:
             case Kind::Font:
+            case Kind::Drives:
                 value.text = TrimText(it->second);
                 break;
             default:
@@ -11984,8 +20895,7 @@ bool ImportSettingsText(std::wstring const& text,
     if (ImportMenuItems(root, items))
         recognized++;
     if (recognized == 0) {
-        *error = std::wstring(L"The file doesn't contain ") + kModName +
-                 L" settings.";
+        *error = TrF(L"The file doesn't contain {0} settings.", {kModName});
         return false;
     }
     return true;
@@ -12061,12 +20971,6 @@ constexpr COMDLG_FILTERSPEC kExportFileFilters[] = {
     {L"JSON", L"*.json"},
 };
 
-constexpr COMDLG_FILTERSPEC kImportFileFilters[] = {
-    {L"Explorer New Look settings (YAML, JSON)", L"*.yaml;*.yml;*.json"},
-    {L"YAML", L"*.yaml;*.yml"},
-    {L"JSON", L"*.json"},
-    {L"All files", L"*.*"},
-};
 
 std::wstring BrowseForOpenFile(HWND owner) {
     winrt::com_ptr<IFileOpenDialog> dialog;
@@ -12075,8 +20979,14 @@ std::wstring BrowseForOpenFile(HWND owner) {
                                 IID_PPV_ARGS(dialog.put())))) {
         return std::wstring();
     }
-    dialog->SetTitle(L"Import settings");
-    dialog->SetFileTypes(ARRAYSIZE(kImportFileFilters), kImportFileFilters);
+    COMDLG_FILTERSPEC filters[] = {
+        {Tr(L"Explorer New Look settings (YAML, JSON)"), L"*.yaml;*.yml;*.json"},
+        {L"YAML", L"*.yaml;*.yml"},
+        {L"JSON", L"*.json"},
+        {Tr(L"All files"), L"*.*"},
+    };
+    dialog->SetTitle(Tr(L"Import settings"));
+    dialog->SetFileTypes(ARRAYSIZE(filters), filters);
     DWORD options = 0;
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST |
@@ -12097,10 +21007,10 @@ std::wstring BrowseForProgram(HWND owner) {
         return std::wstring();
     }
     COMDLG_FILTERSPEC filters[] = {
-        {L"Programs", L"*.exe;*.bat;*.cmd;*.ps1;*.msc;*.com;*.lnk"},
-        {L"All files", L"*.*"},
+        {Tr(L"Programs"), L"*.exe;*.bat;*.cmd;*.ps1;*.msc;*.com;*.lnk"},
+        {Tr(L"All files"), L"*.*"},
     };
-    dialog->SetTitle(L"Choose a program, file or folder");
+    dialog->SetTitle(Tr(L"Choose a program, file or folder"));
     dialog->SetFileTypes(ARRAYSIZE(filters), filters);
     DWORD options = 0;
     dialog->GetOptions(&options);
@@ -12122,7 +21032,7 @@ std::wstring BrowseForFolder(HWND owner, std::wstring const& current) {
                                 IID_PPV_ARGS(dialog.put())))) {
         return std::wstring();
     }
-    dialog->SetTitle(L"Choose a folder");
+    dialog->SetTitle(Tr(L"Choose a folder"));
     DWORD options = 0;
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM |
@@ -12154,7 +21064,7 @@ std::wstring BrowseForSaveFile(HWND owner) {
                                 IID_PPV_ARGS(dialog.put())))) {
         return std::wstring();
     }
-    dialog->SetTitle(L"Export settings");
+    dialog->SetTitle(Tr(L"Export settings"));
     dialog->SetFileTypes(ARRAYSIZE(kExportFileFilters), kExportFileFilters);
     dialog->SetDefaultExtension(L"yaml");
     dialog->SetFileName(L"explorer-new-look-settings.yaml");
@@ -12239,21 +21149,15 @@ winrt::Windows::UI::Color ToXamlColor(COLORREF color) {
     return {255, GetRValue(color), GetGValue(color), GetBValue(color)};
 }
 
+// File Explorer's mode: the color mode setting, or the Windows one.
 bool IsSystemDarkMode() {
-    DWORD value = 1;
-    DWORD size = sizeof(value);
-    RegGetValueW(HKEY_CURRENT_USER,
-                 L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\"
-                 L"Personalize",
-                 L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value,
-                 &size);
-    return value == 0;
+    return EffectiveDarkMode();
 }
 
 // The color an empty (auto) color setting stands for, with a theme.
-COLORREF AutoColor(Field const& field, int theme) {
+COLORREF AutoColor(Field const& field, int theme, bool dark) {
     if (wcscmp(field.key, L"panelColor") == 0)
-        return ThemePanel(theme, IsSystemDarkMode());
+        return ThemePanel(theme, dark);
     return ThemeAccent(theme, g_accentColor.load());
 }
 
@@ -12305,6 +21209,7 @@ class Window {
     void LoadStyles();
     mux::Style FindStyle(PCWSTR key);
     mux::UIElement BuildRoot();
+    void ApplySavedLanguage();
     void ApplyTheme();
     void ShowPage(std::wstring const& tag);
 
@@ -12326,8 +21231,11 @@ class Window {
     // The theme and background tint galleries.
     int FieldIndex(PCWSTR key) const;
     int SelectedPreset(PCWSTR key) const;
+    bool EditedDarkMode() const;
     mux::FrameworkElement MakePresetTile(int index, int preset);
     mux::FrameworkElement BuildPresetGallery(int index);
+    mux::FrameworkElement MakeSegmentedControl(int index);
+    mux::FrameworkElement MakeDrivesControl(int index);
     mux::FrameworkElement BuildThemesHeader(int index);
     muxc::Border MakeGroup(mux::UIElement const& content);
     void SelectPreset(int index, int preset);
@@ -12407,6 +21315,7 @@ class Window {
     // The controls and reset buttons of the fields on the current page.
     std::map<int, mux::FrameworkElement> m_fieldControls;
     std::map<int, muxc::Button> m_resetButtons;
+    std::map<int, std::vector<muxc::AppBarToggleButton>> m_driveButtons;
     // The cards of the current page, to hide the ones that don't apply.
     std::map<int, mux::FrameworkElement> m_cards;
     // The tiles of the galleries on the current page, by field.
@@ -12529,7 +21438,7 @@ bool Window::Create(HWND hHintWnd) {
     GetMonitorInfoW(monitor, &monitorInfo);
     RECT work = monitorInfo.rcWork;
 
-    std::wstring title = std::wstring(kModName) + L" Settings";
+    std::wstring title = TrF(L"{0} Settings", {kModName});
     m_hwnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, kClassName,
                              title.c_str(), WS_OVERLAPPEDWINDOW, work.left,
                              work.top, 800, 600, nullptr, nullptr,
@@ -12575,7 +21484,8 @@ bool Window::Create(HWND hHintWnd) {
         std::wstring error = DescribeCurrentException();
         Wh_Log(L"The settings window couldn't be opened: %s", error.c_str());
         std::wstring text =
-            L"The settings window couldn't be opened.\n\nError: " + error;
+            TrF(L"The settings window couldn't be opened.\n\nError: {0}",
+                {error});
         MessageBoxW(nullptr, text.c_str(), title.c_str(),
                     MB_ICONERROR | MB_SETFOREGROUND);
         return false;
@@ -12901,6 +21811,7 @@ void Window::ApplyTheme() {
 
 mux::UIElement Window::BuildRoot() {
     LoadStyles();
+    m_navButtons.clear();
 
     m_root = muxc::Grid();
     if (m_resources)
@@ -12939,9 +21850,10 @@ mux::UIElement Window::BuildRoot() {
     auto creditInlines = creditText.Inlines();
     muxd::Run createdWith;
 #ifdef WH_MOD_VERSION
-    createdWith.Text(L"v" WH_MOD_VERSION L" | Created with ");
+    createdWith.Text(L"v" WH_MOD_VERSION L" | " +
+                     std::wstring(Tr(L"Created with")) + L" ");
 #else
-    createdWith.Text(L"Created with ");
+    createdWith.Text(std::wstring(Tr(L"Created with")) + L" ");
 #endif
     creditInlines.Append(createdWith);
     muxd::Run heart;
@@ -12950,7 +21862,7 @@ mux::UIElement Window::BuildRoot() {
         muxm::SolidColorBrush(winrt::Windows::UI::Color{255, 0xF0, 0x4A, 0x5E}));
     creditInlines.Append(heart);
     muxd::Run by;
-    by.Text(L" by\xA0");
+    by.Text(L" " + std::wstring(Tr(L"by")) + L"\xA0");
     creditInlines.Append(by);
     credit.Children().Append(creditText);
 
@@ -12965,17 +21877,17 @@ mux::UIElement Window::BuildRoot() {
     authorLink.MinHeight(0);
     authorLink.VerticalAlignment(mux::VerticalAlignment::Center);
     muxc::ToolTipService::SetToolTip(authorLink,
-                                     BoxString(L"Developer homepage"));
+                                     BoxString(Tr(L"Developer homepage")));
     authorLink.Click([](wf::IInspectable const&, mux::RoutedEventArgs const&) {
         OpenUrl(kHomepageUrl);
     });
     credit.Children().Append(authorLink);
 
-    auto donateButton = MakeTextButton(L"Donate");
+    auto donateButton = MakeTextButton(Tr(L"Donate"));
     donateButton.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
     donateButton.Margin({16, 8, 16, 0});
     muxc::ToolTipService::SetToolTip(
-        donateButton, BoxString(L"Support the development of this mod"));
+        donateButton, BoxString(Tr(L"Support the development of this mod")));
     donateButton.Click(
         [](wf::IInspectable const&, mux::RoutedEventArgs const&) {
             OpenUrl(kDonateUrl);
@@ -12986,19 +21898,19 @@ mux::UIElement Window::BuildRoot() {
     transferButtons.Margin({16, 8, 16, 0});
     AddGridColumn(transferButtons, StarLength());
     AddGridColumn(transferButtons, StarLength());
-    auto importButton = MakeTextButton(L"Import");
+    auto importButton = MakeTextButton(Tr(L"Import"));
     importButton.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
     muxc::ToolTipService::SetToolTip(importButton,
-                                     BoxString(L"Import settings from a file"));
+                                     BoxString(Tr(L"Import settings from a file")));
     importButton.Click(
         [this](wf::IInspectable const&, mux::RoutedEventArgs const&) {
             PostMessageW(m_hwnd, kMsgImport, 0, 0);
         });
     transferButtons.Children().Append(importButton);
-    auto exportButton = MakeTextButton(L"Export");
+    auto exportButton = MakeTextButton(Tr(L"Export"));
     exportButton.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
     muxc::ToolTipService::SetToolTip(
-        exportButton, BoxString(L"Export all settings to a file"));
+        exportButton, BoxString(Tr(L"Export all settings to a file")));
     exportButton.Click(
         [this](wf::IInspectable const&, mux::RoutedEventArgs const&) {
             PostMessageW(m_hwnd, kMsgExport, 0, 0);
@@ -13038,7 +21950,7 @@ mux::UIElement Window::BuildRoot() {
         icon.VerticalAlignment(mux::VerticalAlignment::Center);
         itemContent.Children().Append(icon);
         muxc::TextBlock text;
-        text.Text(page.title);
+        text.Text(Tr(page.title));
         text.FontSize(14);
         text.VerticalAlignment(mux::VerticalAlignment::Center);
         itemContent.Children().Append(text);
@@ -13048,7 +21960,8 @@ mux::UIElement Window::BuildRoot() {
             navItem.Style(navItemStyle);
         navItem.GroupName(L"SettingsNavigation");
         navItem.Content(itemContent);
-        mux::Automation::AutomationProperties::SetName(navItem, page.title);
+        mux::Automation::AutomationProperties::SetName(navItem,
+                                                       Tr(page.title));
         navItem.Checked(
             [this, tag](wf::IInspectable const&, mux::RoutedEventArgs const&) {
                 if (tag != m_currentPage)
@@ -13099,13 +22012,13 @@ mux::UIElement Window::BuildRoot() {
     muxc::Grid::SetColumn(m_savingRing, 1);
     footerGrid.Children().Append(m_savingRing);
 
-    m_discardButton = MakeTextButton(L"Discard changes");
+    m_discardButton = MakeTextButton(Tr(L"Discard changes"));
     m_discardButton.Click([this](wf::IInspectable const&,
                                  mux::RoutedEventArgs const&) { Discard(); });
     muxc::Grid::SetColumn(m_discardButton, 2);
     footerGrid.Children().Append(m_discardButton);
 
-    m_saveButton = MakeTextButton(L"Save");
+    m_saveButton = MakeTextButton(Tr(L"Save"));
     m_saveButton.MinWidth(120);
     if (auto style = FindStyle(L"AccentButtonStyle"))
         m_saveButton.Style(style);
@@ -13164,12 +22077,33 @@ mux::UIElement Window::BuildRoot() {
         true);
 
     ApplyTheme();
-    if (firstItem)
-        firstItem.IsChecked(true);
-    if (m_currentPage.empty() && !m_navButtons.empty())
-        ShowPage(m_navButtons.front().first);
+    // The first page, or the page shown before a rebuild (a new language).
+    std::wstring page = m_currentPage;
+    if (page.empty() && !m_navButtons.empty())
+        page = m_navButtons.front().first;
+    m_currentPage = page;  // So that checking its button doesn't show it again.
+    for (auto const& [tag, item] : m_navButtons) {
+        if (tag == page)
+            item.IsChecked(true);
+    }
+    if (!page.empty())
+        ShowPage(page);
     UpdateFooter();
     return m_root;
+}
+
+// Shows the window in the language of the saved settings, if it changed.
+void Window::ApplySavedLanguage() {
+    int index = FieldIndex(L"language");
+    if (index < 0)
+        return;
+    int language = LanguageFromSetting(m_saved[index].text.c_str());
+    if (language == g_language)
+        return;
+    // The settings change notification sets it too, a moment later.
+    g_language = language;
+    SetWindowTextW(m_hwnd, TrF(L"{0} Settings", {kModName}).c_str());
+    m_source.Content(BuildRoot());
 }
 
 void Window::ShowPage(std::wstring const& tag) {
@@ -13292,8 +22226,8 @@ muxc::Border Window::MakeCard(PCWSTR glyph,
         resetButton.VerticalAlignment(mux::VerticalAlignment::Center);
         resetButton.Content(MakeGlyph(L"\xE777", 12));
         std::wstring tooltip =
-            L"Restore the default (" +
-            DescribeDefaultValue(kFields[fieldIndex], defaultValue) + L")";
+            TrF(L"Restore the default ({0})",
+                {DescribeDefaultValue(kFields[fieldIndex], defaultValue)});
         muxc::ToolTipService::SetToolTip(resetButton, BoxString(tooltip));
         winrt::Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(
             resetButton, tooltip);
@@ -13330,7 +22264,20 @@ muxc::Border Window::MakeCard(PCWSTR glyph,
     muxc::Grid::SetColumn(text, textColumn);
     grid.Children().Append(text);
 
-    if (control) {
+    // The drive buttons are wide: in a row of their own under the text.
+    bool controlBelow = control && fieldIndex >= 0 &&
+                        kFields[fieldIndex].kind == Kind::Drives;
+    if (controlBelow) {
+        AddGridRow(grid, AutoLength());
+        AddGridRow(grid, AutoLength());
+        grid.RowSpacing(10);
+        control.HorizontalAlignment(mux::HorizontalAlignment::Left);
+        control.VerticalAlignment(mux::VerticalAlignment::Top);
+        muxc::Grid::SetRow(control, 1);
+        muxc::Grid::SetColumn(control, textColumn);
+        muxc::Grid::SetColumnSpan(control, 2);
+        grid.Children().Append(control);
+    } else if (control) {
         control.VerticalAlignment(mux::VerticalAlignment::Center);
         muxc::Grid::SetColumn(control, textColumn + 1);
         grid.Children().Append(control);
@@ -13338,6 +22285,107 @@ muxc::Border Window::MakeCard(PCWSTR glyph,
 
     card.Child(grid);
     return card;
+}
+
+// A choice shown as a row of buttons, one checked.
+bool IsSegmentedChoice(Field const& field) {
+    return field.kind == Kind::Choice &&
+           wcscmp(field.key, L"sidebar.shelfDropEffect") == 0;
+}
+
+void CheckSegment(muxc::StackPanel const& group, int checked) {
+    int i = 0;
+    for (auto const& child : group.Children()) {
+        if (auto button = child.try_as<muxc::Primitives::ToggleButton>())
+            button.IsChecked(i == checked);
+        i++;
+    }
+}
+
+mux::FrameworkElement Window::MakeSegmentedControl(int index) {
+    auto const& field = kFields[index];
+    muxc::StackPanel group;
+    group.Orientation(muxc::Orientation::Horizontal);
+    group.Spacing(2);
+    int selected = 0;
+    for (int i = 0; i < field.choiceCount; i++) {
+        if (m_values[index].text == field.choices[i].value)
+            selected = i;
+    }
+    for (int i = 0; i < field.choiceCount; i++) {
+        muxc::Primitives::ToggleButton button;
+        button.Content(BoxString(Tr(field.choices[i].label)));
+        button.MinWidth(88);
+        double left = i == 0 ? 4 : 0;
+        double right = i == field.choiceCount - 1 ? 4 : 0;
+        button.CornerRadius({left, right, right, left});
+        button.Click([this, index, i, group](wf::IInspectable const&,
+                                             mux::RoutedEventArgs const&) {
+            // Clicking the checked one keeps it checked.
+            CheckSegment(group, i);
+            m_values[index].text = kFields[index].choices[i].value;
+            OnModelChanged();
+        });
+        group.Children().Append(button);
+    }
+    CheckSegment(group, selected);
+    return group;
+}
+
+// A toggle button per drive, checked while it's shown. Hidden drives which
+// aren't connected now are kept in the value.
+mux::FrameworkElement Window::MakeDrivesControl(int index) {
+    muxc::StackPanel row;
+    row.Orientation(muxc::Orientation::Horizontal);
+    row.Spacing(2);
+    std::vector<muxc::AppBarToggleButton> buttons;
+    std::wstring letters;
+    DWORD mask = GetLogicalDrives();
+    for (int i = 0; i < 26; i++) {
+        if (!(mask & (1u << i)))
+            continue;
+        WCHAR root[] = {static_cast<WCHAR>(L'A' + i), L':', L'\\', 0};
+        UINT type = GetDriveTypeW(root);
+        if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN)
+            continue;
+        WCHAR letter = static_cast<WCHAR>(L'A' + i);
+        muxc::AppBarToggleButton button;
+        muxc::FontIcon icon;
+        icon.Glyph(type == DRIVE_REMOVABLE ? L"\xE88E"
+                   : type == DRIVE_REMOTE  ? L"\xE8CE"
+                   : type == DRIVE_CDROM   ? L"\xE958"
+                                           : L"\xEDA2");
+        button.Icon(icon);
+        button.Label(std::wstring{letter, L':'});
+        SHFILEINFOW info{};
+        if (SHGetFileInfoW(root, 0, &info, sizeof(info), SHGFI_DISPLAYNAME) &&
+            info.szDisplayName[0]) {
+            muxc::ToolTipService::SetToolTip(button,
+                                             BoxString(info.szDisplayName));
+        }
+        button.IsChecked(m_values[index].text.find(letter) ==
+                         std::wstring::npos);
+        button.Click([this, index, letter](wf::IInspectable const& sender,
+                                           mux::RoutedEventArgs const&) {
+            auto checked = sender.as<muxc::AppBarToggleButton>().IsChecked();
+            bool shown = checked && checked.Value();
+            std::wstring& text = m_values[index].text;
+            std::wstring updated;
+            for (WCHAR c : text) {
+                if (towupper(c) != letter)
+                    updated += towupper(c);
+            }
+            if (!shown)
+                updated += letter;
+            std::sort(updated.begin(), updated.end());
+            text = updated;
+            OnModelChanged();
+        });
+        row.Children().Append(button);
+        buttons.push_back(button);
+    }
+    m_driveButtons[index] = std::move(buttons);
+    return row;
 }
 
 mux::FrameworkElement Window::MakeFieldControl(int index) {
@@ -13385,11 +22433,14 @@ mux::FrameworkElement Window::MakeFieldControl(int index) {
         }
 
         case Kind::Choice: {
+            if (IsSegmentedChoice(field))
+                return MakeSegmentedControl(index);
             muxc::ComboBox comboBox;
             comboBox.MinWidth(200);
             int selected = 0;
             for (int i = 0; i < field.choiceCount; i++) {
-                comboBox.Items().Append(BoxString(field.choices[i].label));
+                comboBox.Items().Append(
+                    BoxString(Tr(field.choices[i].label)));
                 if (m_values[index].text == field.choices[i].value)
                     selected = i;
             }
@@ -13411,6 +22462,9 @@ mux::FrameworkElement Window::MakeFieldControl(int index) {
         case Kind::Color:
             return MakeColorControl(index);
 
+        case Kind::Drives:
+            return MakeDrivesControl(index);
+
         case Kind::Font: {
             // The first entry keeps File Explorer's font.
             muxc::ComboBox comboBox;
@@ -13426,7 +22480,7 @@ mux::FrameworkElement Window::MakeFieldControl(int index) {
                              }) == families.end()) {
                 families.insert(families.begin(), current);
             }
-            comboBox.Items().Append(BoxString(L"File Explorer's font"));
+            comboBox.Items().Append(BoxString(Tr(L"File Explorer's font")));
             int selected = 0;
             for (size_t i = 0; i < families.size(); i++) {
                 comboBox.Items().Append(BoxString(families[i]));
@@ -13467,9 +22521,9 @@ mux::FrameworkElement Window::MakeFieldControl(int index) {
                 OnModelChanged();
             });
             panel.Children().Append(box);
-            auto browseButton = MakeTextButton(L"Browse");
+            auto browseButton = MakeTextButton(Tr(L"Browse"));
             muxc::ToolTipService::SetToolTip(browseButton,
-                                             BoxString(L"Choose a folder"));
+                                             BoxString(Tr(L"Choose a folder")));
             browseButton.Click([this, index](wf::IInspectable const&,
                                              mux::RoutedEventArgs const&) {
                 PostMessageW(m_hwnd, kMsgBrowseFolder, (WPARAM)index, 0);
@@ -13501,7 +22555,7 @@ mux::FrameworkElement Window::MakeColorControl(int index) {
         swatch.Style(style);
     swatchButton.Content(swatch);
     muxc::ToolTipService::SetToolTip(swatchButton,
-                                     BoxString(L"Choose a color"));
+                                     BoxString(Tr(L"Choose a color")));
     swatchButton.Click(
         [this, index](wf::IInspectable const&, mux::RoutedEventArgs const&) {
             PostMessageW(m_hwnd, kMsgPickColor, (WPARAM)index, 0);
@@ -13511,7 +22565,7 @@ mux::FrameworkElement Window::MakeColorControl(int index) {
     muxc::TextBox box;
     box.Width(120);
     box.MaxLength(7);
-    box.PlaceholderText(L"Auto");
+    box.PlaceholderText(Tr(L"Auto"));
     box.Text(m_values[index].text);
     box.TextChanged([this, index](wf::IInspectable const& sender,
                                   muxc::TextChangedEventArgs const&) {
@@ -13522,9 +22576,9 @@ mux::FrameworkElement Window::MakeColorControl(int index) {
     });
     panel.Children().Append(box);
 
-    auto autoButton = MakeTextButton(L"Auto");
+    auto autoButton = MakeTextButton(Tr(L"Auto"));
     muxc::ToolTipService::SetToolTip(autoButton,
-                                     BoxString(L"Use the automatic color"));
+                                     BoxString(Tr(L"Use the automatic color")));
     autoButton.Click(
         [this, index](wf::IInspectable const&, mux::RoutedEventArgs const&) {
             auto it = m_colorControls.find(index);
@@ -13546,13 +22600,27 @@ int Window::FieldIndex(PCWSTR key) const {
     return -1;
 }
 
+// The mode of the color mode being edited (not saved yet): the theme
+// previews and the auto colors follow it.
+bool Window::EditedDarkMode() const {
+    int index = FieldIndex(L"colorMode");
+    if (index < 0)
+        return IsSystemDarkMode();
+    std::wstring const& value = m_values[index].text;
+    if (value == L"dark")
+        return true;
+    if (value == L"light")
+        return false;
+    return WindowsAppsUseDarkMode();
+}
+
 // The index in kThemes of the value being edited.
 int Window::SelectedPreset(PCWSTR key) const {
     int index = FieldIndex(key);
     if (index < 0)
         return 0;
     PCWSTR value = m_values[index].text.c_str();
-    return FindPreset(kThemes, value);
+    return FindTheme(value);
 }
 
 namespace {
@@ -13656,7 +22724,7 @@ mux::FrameworkElement Window::MakePresetTile(int index, int preset) {
     grid.Children().Append(preview);
 
     muxc::TextBlock label;
-    label.Text(field.choices[preset].label);
+    label.Text(Tr(field.choices[preset].label));
     label.HorizontalAlignment(mux::HorizontalAlignment::Center);
     label.VerticalAlignment(mux::VerticalAlignment::Center);
     label.TextTrimming(mux::TextTrimming::CharacterEllipsis);
@@ -13667,7 +22735,7 @@ mux::FrameworkElement Window::MakePresetTile(int index, int preset) {
     border.Child(grid);
 
     winrt::Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(
-        border, field.choices[preset].label);
+        border, Tr(field.choices[preset].label));
     border.Tapped([this, index, preset](wf::IInspectable const&,
                                         mux::Input::TappedRoutedEventArgs const&) {
         SelectPreset(index, preset);
@@ -13697,7 +22765,7 @@ mux::FrameworkElement Window::MakePresetTile(int index, int preset) {
 // The "Themes" section header, with a button which restores the default
 // theme, shown while another one is selected.
 mux::FrameworkElement Window::BuildThemesHeader(int index) {
-    auto header = MakeText(L"Themes", m_sectionHeaderStyle);
+    auto header = MakeText(Tr(L"Themes"), m_sectionHeaderStyle);
     if (!m_sectionHeaderStyle)
         header.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
     muxc::StackPanel row;
@@ -13726,8 +22794,8 @@ mux::FrameworkElement Window::BuildThemesHeader(int index) {
     resetButton.VerticalAlignment(mux::VerticalAlignment::Center);
     resetButton.Content(MakeGlyph(L"\xE777", 12));
     std::wstring tooltip =
-        L"Restore the default (" +
-        DescribeDefaultValue(kFields[index], defaultValue) + L")";
+        TrF(L"Restore the default ({0})",
+            {DescribeDefaultValue(kFields[index], defaultValue)});
     muxc::ToolTipService::SetToolTip(resetButton, BoxString(tooltip));
     winrt::Microsoft::UI::Xaml::Automation::AutomationProperties::SetName(
         resetButton, tooltip);
@@ -13810,14 +22878,16 @@ void Window::UpdateGalleries() {
     if (m_presetTiles.empty())
         return;
     int theme = SelectedPreset(L"theme");
-    bool dark = IsSystemDarkMode();
+    bool dark = EditedDarkMode();
     int darknessIndex = FieldIndex(L"backdropDarkness");
     int darkness = darknessIndex >= 0 ? m_values[darknessIndex].number : 15;
     // The previews are only redrawn when what they show changes.
     std::wstring key = std::to_wstring(darkness) + L"|" + std::to_wstring(dark);
     bool redraw = key != m_galleryKey;
     m_galleryKey = key;
-    COLORREF neutral = dark ? RGB(0xFF, 0xFF, 0xFF) : RGB(0, 0, 0);
+    // The tiles themselves are on this window, in its mode.
+    COLORREF neutral =
+        IsSystemDarkMode() ? RGB(0xFF, 0xFF, 0xFF) : RGB(0, 0, 0);
     COLORREF systemAccent = g_accentColor.load();
 
     for (auto& [index, tiles] : m_presetTiles) {
@@ -13851,7 +22921,8 @@ void Window::UpdateColorSwatch(int index) {
         return;
     COLORREF color;
     if (!ParseRgb(m_values[index].text.c_str(), &color))
-        color = AutoColor(kFields[index], SelectedPreset(L"theme"));
+        color = AutoColor(kFields[index], SelectedPreset(L"theme"),
+                          EditedDarkMode());
     it->second.swatch.Background(muxm::SolidColorBrush(ToXamlColor(color)));
 }
 
@@ -13861,31 +22932,50 @@ mux::FrameworkElement Window::BuildPage(int pageIndex) {
     panel.Margin({36, 24, 36, 36});
     panel.MaxWidth(1000);
     panel.Children().Append(
-        MakePageHeader(page.title, page.description ? page.description : L""));
+        MakePageHeader(Tr(page.title),
+                       page.description ? Tr(page.description) : L""));
 
     bool first = true;
     for (int i = pageIndex + 1; i < kFieldCount; i++) {
         auto const& field = kFields[i];
         if (field.kind == Kind::Page)
             break;
+        if (IsValueField(field) && wcscmp(field.key, L"colorMode") == 0 &&
+            i > 0 && kFields[i - 1].kind == Kind::Choice &&
+            wcscmp(kFields[i - 1].key, L"theme") == 0) {
+            continue;  // Shown with the themes.
+        }
         if (field.kind == Kind::MenuItems) {
             panel.Children().Append(BuildMenuItemsEditor());
         } else if (field.kind == Kind::Choice &&
                    wcscmp(field.key, L"theme") == 0) {
             panel.Children().Append(BuildThemesHeader(i));
+            // The color mode, which the previews follow, first.
+            if (i + 1 < kFieldCount &&
+                wcscmp(kFields[i + 1].key ? kFields[i + 1].key : L"",
+                       L"colorMode") == 0) {
+                auto const& mode = kFields[i + 1];
+                auto card = MakeCard(mode.glyph, Tr(mode.title),
+                                     mode.description ? Tr(mode.description)
+                                                      : L"",
+                                     MakeFieldControl(i + 1), i + 1);
+                panel.Children().Append(card);
+                m_cards.insert_or_assign(i + 1, card);
+            }
             auto gallery = BuildPresetGallery(i);
             gallery.Margin({0, 4, 0, 4});
             panel.Children().Append(MakeGroup(gallery));
         } else if (field.kind == Kind::Header) {
-            auto header = MakeText(field.title, m_sectionHeaderStyle);
+            auto header = MakeText(Tr(field.title), m_sectionHeaderStyle);
             if (!m_sectionHeaderStyle) {
                 header.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
                 header.Margin({1, 28, 0, 8});
             }
             panel.Children().Append(header);
         } else {
-            auto card = MakeCard(field.glyph, field.title,
-                                 field.description ? field.description : L"",
+            auto card = MakeCard(field.glyph, Tr(field.title),
+                                 field.description ? Tr(field.description)
+                                                   : L"",
                                  MakeFieldControl(i), i);
             if (first)
                 card.Margin({0, 24, 0, 4});
@@ -13914,12 +23004,15 @@ void Window::UpdateCardVisibility() {
             break;
         }
     }
+    int showDrives = FieldIndex(L"sidebar.showDrives");
     for (auto const& [index, card] : m_cards) {
         bool visible = true;
         if (wcscmp(kFields[index].key, L"defaultFolderPath") == 0) {
             visible = defaultFolder >= 0 &&
                       m_values[defaultFolder].text == L"custom";
         }
+        if (wcscmp(kFields[index].key, L"sidebar.hiddenDrives") == 0)
+            visible = showDrives < 0 || m_values[showDrives].number != 0;
         auto visibility =
             visible ? mux::Visibility::Visible : mux::Visibility::Collapsed;
         if (card.Visibility() != visibility)
@@ -13931,6 +23024,9 @@ void Window::OnModelChanged() {
     m_dirty = m_values != m_saved || m_items != m_savedItems;
     UpdateCardVisibility();
     UpdateGalleries();
+    // The auto panel color depends on the color mode.
+    for (auto const& [color, controls] : m_colorControls)
+        UpdateColorSwatch(color);
     UpdateResetButtons();
     UpdateFooter();
 }
@@ -14024,6 +23120,12 @@ void Window::ResetField(int index) {
                     numberBox.Value(defaultValue.number);
                 break;
             case Kind::Choice:
+                if (auto group = control.try_as<muxc::StackPanel>()) {
+                    for (int i = 0; i < field.choiceCount; i++) {
+                        if (defaultValue.text == field.choices[i].value)
+                            CheckSegment(group, i);
+                    }
+                }
                 if (auto comboBox = control.try_as<muxc::ComboBox>()) {
                     for (int i = 0; i < field.choiceCount; i++) {
                         if (defaultValue.text == field.choices[i].value) {
@@ -14032,6 +23134,10 @@ void Window::ResetField(int index) {
                         }
                     }
                 }
+                break;
+            case Kind::Drives:
+                for (auto const& button : m_driveButtons[index])
+                    button.IsChecked(true);
                 break;
             case Kind::Font:
                 // The first entry is File Explorer's font.
@@ -14068,9 +23174,9 @@ void Window::ResetField(int index) {
 void Window::UpdateFooter() {
     if (!m_statusText)
         return;
-    m_statusText.Text(m_saving  ? L"Saving\x2026"
-                      : m_dirty ? L"You have unsaved changes."
-                                : L"No unsaved changes.");
+    m_statusText.Text(m_saving  ? Tr(L"Saving\x2026")
+                      : m_dirty ? Tr(L"You have unsaved changes.")
+                                : Tr(L"No unsaved changes."));
     m_savingRing.IsActive(m_saving);
     m_savingRing.Visibility(m_saving ? mux::Visibility::Visible
                                      : mux::Visibility::Collapsed);
@@ -14098,8 +23204,8 @@ void Window::Save(bool closeAfter) {
     if (!StartWorkerThread(SaveThread, job)) {
         delete job;
         ShowMessage(muxc::InfoBarSeverity::Error,
-                    L"Couldn't save the settings",
-                    L"The save thread couldn't be started.");
+                    Tr(L"Couldn't save the settings"),
+                    Tr(L"The save thread couldn't be started."));
         return;
     }
 
@@ -14121,13 +23227,14 @@ void Window::OnSaveCompleted(DWORD result) {
             DestroyWindow(m_hwnd);
             return;
         }
-        ShowMessage(muxc::InfoBarSeverity::Success, L"Settings saved",
-                    L"File Explorer applies them in a moment.");
+        ApplySavedLanguage();
+        ShowMessage(muxc::InfoBarSeverity::Success, Tr(L"Settings saved"),
+                    Tr(L"File Explorer applies them in a moment."));
     } else {
         std::wstring error = DescribeSaveError(result);
         Wh_Log(L"Saving failed: %s", error.c_str());
         ShowMessage(muxc::InfoBarSeverity::Error,
-                    L"Couldn't save the settings", error);
+                    Tr(L"Couldn't save the settings"), error);
     }
     m_closeAfterSave = false;
     UpdateFooter();
@@ -14166,13 +23273,13 @@ void Window::ShowUnsavedChangesDialog() {
             dialog.Style(style);
         dialog.XamlRoot(m_root.XamlRoot());
         dialog.RequestedTheme(m_root.RequestedTheme());
-        dialog.Title(BoxString(L"Save your changes?"));
-        dialog.Content(BoxString(std::wstring(L"Your changes to the ") +
-                                 kModName +
-                                 L" settings haven't been saved yet."));
-        dialog.PrimaryButtonText(L"Save");
-        dialog.SecondaryButtonText(L"Don't save");
-        dialog.CloseButtonText(L"Cancel");
+        dialog.Title(BoxString(Tr(L"Save your changes?")));
+        dialog.Content(BoxString(
+            TrF(L"Your changes to the {0} settings haven't been saved yet.",
+                {kModName})));
+        dialog.PrimaryButtonText(Tr(L"Save"));
+        dialog.SecondaryButtonText(Tr(L"Don't save"));
+        dialog.CloseButtonText(Tr(L"Cancel"));
         dialog.DefaultButton(muxc::ContentDialogButton::Primary);
         m_dialog = dialog;
 
@@ -14228,7 +23335,8 @@ void Window::PickColor(int index) {
     COLORREF current;
     cc.rgbResult = ParseRgb(m_values[index].text.c_str(), &current)
                        ? current
-                       : AutoColor(kFields[index], SelectedPreset(L"theme"));
+                       : AutoColor(kFields[index], SelectedPreset(L"theme"),
+                          EditedDarkMode());
     cc.Flags = CC_FULLOPEN | CC_RGBINIT;
     m_modalDepth++;
     BOOL chosen = ChooseColorW(&cc);
@@ -14260,12 +23368,12 @@ void Window::ExportSettings() {
     bool isJson = LowerText(PathFindExtensionW(path.c_str())) == L".json";
     if (WriteUtf8File(path, isJson ? BuildSettingsJson(entries)
                                    : BuildSettingsYaml(entries))) {
-        ShowMessage(muxc::InfoBarSeverity::Success, L"Settings exported", path);
+        ShowMessage(muxc::InfoBarSeverity::Success, Tr(L"Settings exported"), path);
     } else {
         ShowMessage(muxc::InfoBarSeverity::Error,
-                    L"Couldn't export the settings",
-                    L"Writing " + path + L" failed (error " +
-                        std::to_wstring(GetLastError()) + L").");
+                    Tr(L"Couldn't export the settings"),
+                    TrF(L"Writing {0} failed (error {1}).",
+                        {path, std::to_wstring(GetLastError())}));
     }
 }
 
@@ -14283,7 +23391,7 @@ void Window::ImportSettings() {
     std::wstring error;
     if (text.empty()) {
         error =
-            L"The file couldn't be read, or it's empty or larger than 1 MB.";
+            Tr(L"The file couldn't be read, or it's empty or larger than 1 MB.");
     } else if (ImportSettingsText(text, IsJsonSettingsFile(path, text),
                                   &imported, &importedItems, &error)) {
         m_values = imported;
@@ -14291,11 +23399,11 @@ void Window::ImportSettings() {
         m_selectedItem = -1;
         ShowPage(m_currentPage);
         OnModelChanged();
-        ShowMessage(muxc::InfoBarSeverity::Success, L"Settings imported",
-                    L"Review them, then click Save to apply them.");
+        ShowMessage(muxc::InfoBarSeverity::Success, Tr(L"Settings imported"),
+                    Tr(L"Review them, then click Save to apply them."));
         return;
     }
-    ShowMessage(muxc::InfoBarSeverity::Error, L"Couldn't import the settings",
+    ShowMessage(muxc::InfoBarSeverity::Error, Tr(L"Couldn't import the settings"),
                 error);
 }
 
@@ -14330,7 +23438,7 @@ PCWSTR MenuActionGlyph(MenuAction action) {
 }
 
 std::wstring DescribeMenuItem(CustomMenuItem const& item) {
-    std::wstring text = kMenuActions[(int)item.action].label;
+    std::wstring text = Tr(kMenuActions[(int)item.action].label);
     if ((item.action == MenuAction::Run || item.action == MenuAction::Open) &&
         !item.command.empty()) {
         text += L": " + item.command;
@@ -14338,11 +23446,12 @@ std::wstring DescribeMenuItem(CustomMenuItem const& item) {
             text += L" " + item.arguments;
     }
     if (!item.submenu.empty())
-        text += L" \xB7 in " + item.submenu;
+        text += L" \xB7 " + TrF(L"in {0}", {item.submenu});
     if (item.showFor != MenuShowFor::Always)
-        text += std::wstring(L" \xB7 ") + kMenuShowFor[(int)item.showFor].label;
+        text += std::wstring(L" \xB7 ") +
+                Tr(kMenuShowFor[(int)item.showFor].label);
     if (item.admin && item.action == MenuAction::Run)
-        text += L" \xB7 as administrator";
+        text += L" \xB7 " + std::wstring(Tr(L"as administrator"));
     return text;
 }
 
@@ -14384,30 +23493,30 @@ mux::FrameworkElement Window::BuildMenuItemsEditor() {
     muxc::StackPanel commands;
     commands.Orientation(muxc::Orientation::Horizontal);
     commands.Spacing(8);
-    auto addButton = MakeIconButton(L"\xE710", L"Add item", nullptr);
+    auto addButton = MakeIconButton(L"\xE710", Tr(L"Add item"), nullptr);
     if (auto style = FindStyle(L"AccentButtonStyle"))
         addButton.Style(style);
     addButton.Click([this](auto&&, auto&&) { AddMenuItem(false); });
     commands.Children().Append(addButton);
-    auto separatorButton = MakeIconButton(L"\xE76F", L"Add separator", nullptr);
+    auto separatorButton = MakeIconButton(L"\xE76F", Tr(L"Add separator"), nullptr);
     separatorButton.Click([this](auto&&, auto&&) { AddMenuItem(true); });
     commands.Children().Append(separatorButton);
-    m_itemUpButton = MakeIconButton(L"\xE74A", nullptr, L"Move up");
+    m_itemUpButton = MakeIconButton(L"\xE74A", nullptr, Tr(L"Move up"));
     m_itemUpButton.Click([this](auto&&, auto&&) { MoveMenuItem(-1); });
     commands.Children().Append(m_itemUpButton);
-    m_itemDownButton = MakeIconButton(L"\xE74B", nullptr, L"Move down");
+    m_itemDownButton = MakeIconButton(L"\xE74B", nullptr, Tr(L"Move down"));
     m_itemDownButton.Click([this](auto&&, auto&&) { MoveMenuItem(1); });
     commands.Children().Append(m_itemDownButton);
-    m_itemDuplicateButton = MakeIconButton(L"\xE8C8", nullptr, L"Duplicate");
+    m_itemDuplicateButton = MakeIconButton(L"\xE8C8", nullptr, Tr(L"Duplicate"));
     m_itemDuplicateButton.Click([this](auto&&, auto&&) { DuplicateMenuItem(); });
     commands.Children().Append(m_itemDuplicateButton);
-    m_itemDeleteButton = MakeIconButton(L"\xE74D", nullptr, L"Delete");
+    m_itemDeleteButton = MakeIconButton(L"\xE74D", nullptr, Tr(L"Delete"));
     m_itemDeleteButton.Click([this](auto&&, auto&&) { DeleteMenuItem(); });
     commands.Children().Append(m_itemDeleteButton);
     toolbar.Children().Append(commands);
     auto defaultsButton =
-        MakeIconButton(L"\xE777", L"Restore defaults",
-                       L"Replace the items with the default ones");
+        MakeIconButton(L"\xE777", Tr(L"Restore defaults"),
+                       Tr(L"Replace the items with the default ones"));
     defaultsButton.Click([this](auto&&, auto&&) {
         m_items = DefaultMenuItems();
         m_selectedItem = -1;
@@ -14524,8 +23633,8 @@ void Window::UpdateMenuItemRow(int index) {
     auto& row = m_itemRows[index];
     row.icon.Glyph(MenuActionGlyph(item.action));
     bool separator = item.action == MenuAction::Separator;
-    std::wstring title = separator ? L"Separator"
-                         : item.name.empty() ? L"(unnamed)"
+    std::wstring title = separator ? Tr(L"Separator")
+                         : item.name.empty() ? Tr(L"(unnamed)")
                                              : item.name;
     if (!separator) {
         // Without the access key marker.
@@ -14543,8 +23652,8 @@ void Window::UpdateMenuItemRow(int index) {
     row.title.Text(title);
     row.title.Opacity(separator ? 0.7 : 1.0);
     row.details.Text(separator ? (item.submenu.empty()
-                                      ? std::wstring(L"Between items")
-                                      : L"In " + item.submenu)
+                                      ? std::wstring(Tr(L"Between items"))
+                                      : TrF(L"In {0}", {item.submenu}))
                                : DescribeMenuItem(item));
 }
 
@@ -14605,9 +23714,9 @@ void Window::BuildMenuItemEditor() {
     CustomMenuItem* item = SelectedMenuItem();
     if (!item) {
         auto hint = MakeText(m_items.empty()
-                                 ? L"The menu has no items. Add one with Add "
-                                   L"item, or click Restore defaults."
-                                 : L"Select an item to edit it.",
+                                 ? Tr(L"The menu has no items. Add one with Add "
+                                   L"item, or click Restore defaults.")
+                                 : Tr(L"Select an item to edit it."),
                              m_secondaryTextStyle);
         hint.Margin({2, 4, 0, 0});
         m_itemEditorHost.Children().Append(hint);
@@ -14616,7 +23725,7 @@ void Window::BuildMenuItemEditor() {
     m_loadingItemEditor = true;
     int index = m_selectedItem;
 
-    auto header = MakeText(L"Item", m_sectionHeaderStyle);
+    auto header = MakeText(Tr(L"Item"), m_sectionHeaderStyle);
     if (!m_sectionHeaderStyle) {
         header.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
         header.Margin({1, 20, 0, 8});
@@ -14682,17 +23791,17 @@ void Window::BuildMenuItemEditor() {
 
     m_itemName = muxc::TextBox();
     m_itemName.Text(item->name);
-    m_itemName.PlaceholderText(L"Text of the item");
+    m_itemName.PlaceholderText(Tr(L"Text of the item"));
     m_itemName.TextChanged(onText(
         [](CustomMenuItem& it, std::wstring const& v) { it.name = v; }));
-    addRow(L"Name", L"An & before a letter makes it the access key.",
+    addRow(Tr(L"Name"), Tr(L"An & before a letter makes it the access key."),
            m_itemName);
     m_itemNamedControls.push_back(m_itemName);
 
     m_itemAction = muxc::ComboBox();
     m_itemAction.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
     for (auto const& action : kMenuActions)
-        m_itemAction.Items().Append(BoxString(action.label));
+        m_itemAction.Items().Append(BoxString(Tr(action.label)));
     m_itemAction.SelectedIndex((int)item->action);
     m_itemAction.SelectionChanged([this, index](auto&&, auto&&) {
         if (m_loadingItemEditor || index != m_selectedItem)
@@ -14704,19 +23813,20 @@ void Window::BuildMenuItemEditor() {
         UpdateMenuItemEditorState();
         OnMenuItemEdited();
     });
-    addRow(L"Action", nullptr, m_itemAction);
+    addRow(Tr(L"Action"), nullptr, m_itemAction);
 
     m_itemCommand = muxc::TextBox();
     m_itemCommand.Text(item->command);
-    m_itemCommand.PlaceholderText(L"For example wt.exe, or a folder or URL");
+    m_itemCommand.PlaceholderText(
+        Tr(L"For example wt.exe, or a folder or URL"));
     m_itemCommand.TextChanged(onText(
         [](CustomMenuItem& it, std::wstring const& v) { it.command = v; }));
-    auto commandBrowse = MakeTextButton(L"Browse\x2026");
+    auto commandBrowse = MakeTextButton(Tr(L"Browse\x2026"));
     commandBrowse.Click([this, index](auto&&, auto&&) {
         PostMessageW(m_hwnd, kMsgBrowseCommand, (WPARAM)index, 0);
     });
-    addRow(L"Program or path",
-           L"Placeholders and environment variables can be used.",
+    addRow(Tr(L"Program or path"),
+           Tr(L"Placeholders and environment variables can be used."),
            withButtons(m_itemCommand, {commandBrowse}));
     m_itemCommandControls.push_back(m_itemCommand);
     m_itemCommandControls.push_back(commandBrowse);
@@ -14726,19 +23836,19 @@ void Window::BuildMenuItemEditor() {
     m_itemArguments.TextChanged(onText(
         [](CustomMenuItem& it, std::wstring const& v) { it.arguments = v; }));
     muxc::DropDownButton placeholders;
-    placeholders.Content(BoxString(L"Insert"));
+    placeholders.Content(BoxString(Tr(L"Insert")));
     muxc::ToolTipService::SetToolTip(placeholders,
-                                     BoxString(L"Insert a placeholder"));
+                                     BoxString(Tr(L"Insert a placeholder")));
     muxc::MenuFlyout placeholderMenu;
     placeholderMenu.Placement(
         mux::Controls::Primitives::FlyoutPlacementMode::BottomEdgeAlignedRight);
-    static const std::pair<PCWSTR, PCWSTR> kPlaceholders[] = {
-        {L"\"%folder%\"", L"The current folder"},
-        {L"%selected%", L"All selected items, each in quotes"},
-        {L"\"%first%\"", L"The first selected item"},
-        {L"%name%", L"The name of the first selected item"},
-        {L"\"%path%\"", L"The first selected item, or the current folder"},
-        {L"%count%", L"The number of selected items"},
+    const std::pair<PCWSTR, PCWSTR> kPlaceholders[] = {
+        {L"\"%folder%\"", Tr(L"The current folder")},
+        {L"%selected%", Tr(L"All selected items, each in quotes")},
+        {L"\"%first%\"", Tr(L"The first selected item")},
+        {L"%name%", Tr(L"The name of the first selected item")},
+        {L"\"%path%\"", Tr(L"The first selected item, or the current folder")},
+        {L"%count%", Tr(L"The number of selected items")},
     };
     for (auto const& [placeholder, label] : kPlaceholders) {
         muxc::MenuFlyoutItem entry;
@@ -14763,7 +23873,7 @@ void Window::BuildMenuItemEditor() {
         placeholderMenu.Items().Append(entry);
     }
     placeholders.Flyout(placeholderMenu);
-    addRow(L"Arguments", L"For Run a program.",
+    addRow(Tr(L"Arguments"), Tr(L"For Run a program."),
            withButtons(m_itemArguments, {placeholders}));
     m_itemRunControls.push_back(m_itemArguments);
     m_itemRunControls.push_back(placeholders);
@@ -14771,7 +23881,7 @@ void Window::BuildMenuItemEditor() {
     m_itemShowFor = muxc::ComboBox();
     m_itemShowFor.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
     for (auto const& showFor : kMenuShowFor)
-        m_itemShowFor.Items().Append(BoxString(showFor.label));
+        m_itemShowFor.Items().Append(BoxString(Tr(showFor.label)));
     m_itemShowFor.SelectedIndex((int)item->showFor);
     m_itemShowFor.SelectionChanged([this, index](auto&&, auto&&) {
         if (m_loadingItemEditor || index != m_selectedItem)
@@ -14782,15 +23892,15 @@ void Window::BuildMenuItemEditor() {
         m_items[index].showFor = static_cast<MenuShowFor>(selected);
         OnMenuItemEdited();
     });
-    addRow(L"Show", nullptr, m_itemShowFor);
+    addRow(Tr(L"Show"), nullptr, m_itemShowFor);
 
     m_itemSubmenu = muxc::TextBox();
     m_itemSubmenu.Text(item->submenu);
-    m_itemSubmenu.PlaceholderText(L"The main menu");
+    m_itemSubmenu.PlaceholderText(Tr(L"The main menu"));
     m_itemSubmenu.TextChanged(onText(
         [](CustomMenuItem& it, std::wstring const& v) { it.submenu = v; }));
     muxc::DropDownButton submenuChoose;
-    submenuChoose.Content(BoxString(L"Choose"));
+    submenuChoose.Content(BoxString(Tr(L"Choose")));
     muxc::MenuFlyout submenuMenu;
     submenuMenu.Placement(
         mux::Controls::Primitives::FlyoutPlacementMode::BottomEdgeAlignedRight);
@@ -14816,33 +23926,33 @@ void Window::BuildMenuItemEditor() {
             });
             entries.Append(entry);
         };
-        add(L"The main menu (no submenu)", L"");
+        add(Tr(L"The main menu (no submenu)"), L"");
         if (!names.empty())
             entries.Append(muxc::MenuFlyoutSeparator());
         for (auto const& name : names)
             add(name, name);
     });
     submenuChoose.Flyout(submenuMenu);
-    addRow(L"Submenu",
-           L"Items with the same submenu name are grouped into a submenu.",
+    addRow(Tr(L"Submenu"),
+           Tr(L"Items with the same submenu name are grouped into a submenu."),
            withButtons(m_itemSubmenu, {submenuChoose}));
 
     m_itemIcon = muxc::TextBox();
     m_itemIcon.Text(item->icon);
-    m_itemIcon.PlaceholderText(L"Automatic");
+    m_itemIcon.PlaceholderText(Tr(L"Automatic"));
     m_itemIcon.TextChanged(onText(
         [](CustomMenuItem& it, std::wstring const& v) { it.icon = v; }));
-    auto iconBrowse = MakeTextButton(L"Browse\x2026");
+    auto iconBrowse = MakeTextButton(Tr(L"Browse\x2026"));
     iconBrowse.Click([this, index](auto&&, auto&&) {
         PostMessageW(m_hwnd, kMsgBrowseIcon, (WPARAM)index, 0);
     });
-    auto iconNone = MakeTextButton(L"None");
-    muxc::ToolTipService::SetToolTip(iconNone, BoxString(L"Show no icon"));
+    auto iconNone = MakeTextButton(Tr(L"None"));
+    muxc::ToolTipService::SetToolTip(iconNone, BoxString(Tr(L"Show no icon")));
     iconNone.Click([this](auto&&, auto&&) {
         if (m_itemIcon)
             m_itemIcon.Text(L"none");
     });
-    addRow(L"Icon",
+    addRow(Tr(L"Icon"),
            L"An .ico, .exe or .dll file with an optional \",index\". Empty "
            L"picks one automatically, \"none\" shows no icon.",
            withButtons(m_itemIcon, {iconBrowse, iconNone}));
@@ -14858,7 +23968,7 @@ void Window::BuildMenuItemEditor() {
         m_items[index].admin = m_itemAdmin.IsOn();
         OnMenuItemEdited();
     });
-    addRow(L"Run as administrator", L"For Run a program.", m_itemAdmin);
+    addRow(Tr(L"Run as administrator"), Tr(L"For Run a program."), m_itemAdmin);
     m_itemRunControls.push_back(m_itemAdmin);
 
     UpdateMenuItemEditorState();
@@ -14893,7 +24003,7 @@ void Window::AddMenuItem(bool separator) {
     if (separator) {
         item.action = MenuAction::Separator;
     } else {
-        item.name = L"New item";
+        item.name = Tr(L"New item");
         item.action = MenuAction::Run;
     }
     // After the selected item, in its submenu.
@@ -15113,6 +24223,7 @@ void OpenHome(WindowState* s) {
     s->homeMarquee = false;
     SyncHome(s);
     UpdateHeaderForHome(s);
+    MeasureHomeHeader(s);
     Relayout(s);
     UpdateRegion(s);
     InvalidateRect(s->overlay, nullptr, FALSE);
@@ -15127,6 +24238,9 @@ void ToggleSidebar(WindowState* s) {
     s->hover = -1;
     UpdateHeaderMargins(s);
     Relayout(s);
+    // Tabs lined up with the panel follow its new left edge.
+    if (g_settings.tabsAlignPanel)
+        AlignTabs(s);
     UpdateTooltipRect(s);
     InvalidateRect(s->overlay, nullptr, FALSE);
 }
@@ -15179,9 +24293,9 @@ std::vector<std::wstring> PickPaths(HWND owner,
     dialog->SetTitle(title);
     if (kind == PickKind::App) {
         COMDLG_FILTERSPEC filters[] = {
-            {L"Programs",
+            {Tr(L"Programs"),
              L"*.exe;*.lnk;*.bat;*.cmd;*.ps1;*.msc;*.appref-ms;*.url;*.com"},
-            {L"All files", L"*.*"},
+            {Tr(L"All files"), L"*.*"},
         };
         dialog->SetFileTypes(ARRAYSIZE(filters), filters);
         winrt::com_ptr<IShellItem> folder;
@@ -15192,10 +24306,10 @@ std::vector<std::wstring> PickPaths(HWND owner,
         }
     } else if (kind == PickKind::Image) {
         COMDLG_FILTERSPEC filters[] = {
-            {L"Icons and images",
+            {Tr(L"Icons and images"),
              L"*.ico;*.exe;*.dll;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;"
              L"*.webp"},
-            {L"All files", L"*.*"},
+            {Tr(L"All files"), L"*.*"},
         };
         dialog->SetFileTypes(ARRAYSIZE(filters), filters);
     }
@@ -15355,7 +24469,7 @@ void UpdateFields(HWND dialog) {
     static const PCWSTR kTargetLabels[] = {L"Folder:", L"Program:", L"File:",
                                            L"Command:", L"URL:"};
     SetDlgItemTextW(dialog, kIdTargetLabel,
-                    kTargetLabels[static_cast<int>(kind)]);
+                    Tr(kTargetLabels[static_cast<int>(kind)]));
     bool program = kind == HomeKind::App || kind == HomeKind::File ||
                    kind == HomeKind::Command;
     EnableWindow(GetDlgItem(dialog, kIdTargetBrowse),
@@ -15373,9 +24487,9 @@ void BrowseTarget(HWND dialog) {
                     : kind == HomeKind::File ? PickKind::File
                                              : PickKind::App;
     auto paths = PickPaths(dialog, pick, false,
-                           kind == HomeKind::Folder ? L"Choose a folder"
-                           : kind == HomeKind::File ? L"Choose a file"
-                                                    : L"Choose an app");
+                           kind == HomeKind::Folder ? Tr(L"Choose a folder")
+                           : kind == HomeKind::File ? Tr(L"Choose a file")
+                                                    : Tr(L"Choose an app"));
     if (!paths.empty())
         SetDlgItemTextW(dialog, kIdTarget, paths[0].c_str());
 }
@@ -15385,11 +24499,11 @@ void BrowseIcon(HWND dialog) {
     HMENU popup = CreatePopupMenu();
     if (!popup)
         return;
-    AppendMenuW(popup, MF_STRING, kFile, L"Image, app or icon file\u2026");
-        AppendMenuW(popup, MF_STRING, kFavicon, L"Website favicon");
-    AppendMenuW(popup, MF_STRING, kGlyph, L"Glyph (Segoe Fluent Icons)");
+    AppendMenuW(popup, MF_STRING, kFile, Tr(L"Image, app or icon file\u2026"));
+        AppendMenuW(popup, MF_STRING, kFavicon, Tr(L"Website favicon"));
+    AppendMenuW(popup, MF_STRING, kGlyph, Tr(L"Glyph (Segoe Fluent Icons)"));
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(popup, MF_STRING, kDefault, L"Default icon");
+    AppendMenuW(popup, MF_STRING, kDefault, Tr(L"Default icon"));
     RECT button;
     GetWindowRect(GetDlgItem(dialog, kIdIconBrowse), &button);
     UINT command =
@@ -15401,7 +24515,7 @@ void BrowseIcon(HWND dialog) {
     switch (command) {
         case kFile: {
             auto paths =
-                PickPaths(dialog, PickKind::Image, false, L"Choose an icon");
+                PickPaths(dialog, PickKind::Image, false, Tr(L"Choose an icon"));
             if (!paths.empty())
                 SetWindowTextW(icon, paths[0].c_str());
             break;
@@ -15475,14 +24589,14 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
             SetWindowLongPtrW(dialog, DWLP_USER, lParam);
             HomeItem const& item = *state->item;
             for (PCWSTR type :
-                 {L"Folder", L"App", L"File", L"Command", L"Website"}) {
+                 {Tr(L"Folder"), Tr(L"App"), Tr(L"File"), Tr(L"Command"), Tr(L"Website")}) {
                 SendDlgItemMessageW(dialog, kIdType, CB_ADDSTRING, 0,
                                     reinterpret_cast<LPARAM>(type));
             }
             SendDlgItemMessageW(dialog, kIdType, CB_SETCURSEL,
                                 static_cast<int>(item.kind), 0);
             for (PCWSTR show :
-                 {L"Normal window", L"Minimized", L"Maximized", L"Hidden"}) {
+                 {Tr(L"Normal window"), Tr(L"Minimized"), Tr(L"Maximized"), Tr(L"Hidden")}) {
                 SendDlgItemMessageW(dialog, kIdShow, CB_ADDSTRING, 0,
                                     reinterpret_cast<LPARAM>(show));
             }
@@ -15497,12 +24611,12 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
             CheckDlgButton(dialog, kIdAdmin,
                            item.admin ? BST_CHECKED : BST_UNCHECKED);
             SendDlgItemMessageW(dialog, kIdLabel, EM_SETCUEBANNER, TRUE,
-                                reinterpret_cast<LPARAM>(L"Default name"));
+                                reinterpret_cast<LPARAM>(Tr(L"Default name")));
             SendDlgItemMessageW(dialog, kIdStartIn, EM_SETCUEBANNER, TRUE,
-                                reinterpret_cast<LPARAM>(L"The program's folder"));
+                                reinterpret_cast<LPARAM>(Tr(L"The program's folder")));
             SendDlgItemMessageW(
                 dialog, kIdIcon, EM_SETCUEBANNER, TRUE,
-                reinterpret_cast<LPARAM>(L"Default icon"));
+                reinterpret_cast<LPARAM>(Tr(L"Default icon")));
             if (state->dark) {
                 state->background = CreateSolidBrush(kDarkBackground);
                 state->field = CreateSolidBrush(kDarkField);
@@ -15558,7 +24672,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT msg, WPARAM wParam,
                     return TRUE;
                 case kIdStartInBrowse: {
                     auto paths = PickPaths(dialog, PickKind::Folder, false,
-                                           L"Choose the start folder");
+                                           Tr(L"Choose the start folder"));
                     if (!paths.empty())
                         SetDlgItemTextW(dialog, kIdStartIn, paths[0].c_str());
                     return TRUE;
@@ -15640,39 +24754,39 @@ bool Edit(HWND owner, HomeItem& item, PCWSTR title) {
 
     Template t(title, 320, 190);
     short y = 8;
-    t.Control(kStatic, 0xFFFF, L"Type:", 0, kLabelX, y + 2, kLabelW, 8);
+    t.Control(kStatic, 0xFFFF, Tr(L"Type:"), 0, kLabelX, y + 2, kLabelW, 8);
     t.Control(kCombo, kIdType, L"", kComboStyle, kFieldX, y, 100, 120);
     y += 18;
-    t.Control(kStatic, kIdTargetLabel, L"Target:", 0, kLabelX, y + 3, kLabelW,
+    t.Control(kStatic, kIdTargetLabel, Tr(L"Target:"), 0, kLabelX, y + 3, kLabelW,
               8);
     t.Control(kEdit, kIdTarget, L"", kEditStyle, kFieldX, y, kShortW, 14,
               WS_EX_CLIENTEDGE);
-    t.Control(kButton, kIdTargetBrowse, L"Browse\u2026", WS_TABSTOP,
+    t.Control(kButton, kIdTargetBrowse, Tr(L"Browse\u2026"), WS_TABSTOP,
               kBrowseX, y, kBrowseW, 14);
     y += 18;
-    t.Control(kStatic, kIdArgsLabel, L"Arguments:", 0, kLabelX, y + 3,
+    t.Control(kStatic, kIdArgsLabel, Tr(L"Arguments:"), 0, kLabelX, y + 3,
               kLabelW, 8);
     t.Control(kEdit, kIdArgs, L"", kEditStyle, kFieldX, y, kFieldW, 14,
               WS_EX_CLIENTEDGE);
     y += 18;
-    t.Control(kStatic, kIdStartInLabel, L"Start in:", 0, kLabelX, y + 3,
+    t.Control(kStatic, kIdStartInLabel, Tr(L"Start in:"), 0, kLabelX, y + 3,
               kLabelW, 8);
     t.Control(kEdit, kIdStartIn, L"", kEditStyle, kFieldX, y, kShortW, 14,
               WS_EX_CLIENTEDGE);
-    t.Control(kButton, kIdStartInBrowse, L"Browse\u2026", WS_TABSTOP,
+    t.Control(kButton, kIdStartInBrowse, Tr(L"Browse\u2026"), WS_TABSTOP,
               kBrowseX, y, kBrowseW, 14);
     y += 18;
-    t.Control(kStatic, 0xFFFF, L"Name:", 0, kLabelX, y + 3, kLabelW, 8);
+    t.Control(kStatic, 0xFFFF, Tr(L"Name:"), 0, kLabelX, y + 3, kLabelW, 8);
     t.Control(kEdit, kIdLabel, L"", kEditStyle, kFieldX, y, kFieldW, 14,
               WS_EX_CLIENTEDGE);
     y += 18;
-    t.Control(kStatic, 0xFFFF, L"Icon:", 0, kLabelX, y + 3, kLabelW, 8);
+    t.Control(kStatic, 0xFFFF, Tr(L"Icon:"), 0, kLabelX, y + 3, kLabelW, 8);
     t.Control(kEdit, kIdIcon, L"", kEditStyle, kFieldX, y, kShortW, 14,
               WS_EX_CLIENTEDGE);
-    t.Control(kButton, kIdIconBrowse, L"Choose\u2026", WS_TABSTOP, kBrowseX,
+    t.Control(kButton, kIdIconBrowse, Tr(L"Choose\u2026"), WS_TABSTOP, kBrowseX,
               y, kBrowseW, 14);
     y += 22;
-    t.Control(kStatic, kIdShowLabel, L"Run:", 0, kLabelX, y + 2, kLabelW,
+    t.Control(kStatic, kIdShowLabel, Tr(L"Run:"), 0, kLabelX, y + 2, kLabelW,
               8);
     t.Control(kCombo, kIdShow, L"", kComboStyle, kFieldX, y, 100, 80);
     y += 20;
@@ -15680,12 +24794,12 @@ bool Edit(HWND owner, HomeItem& item, PCWSTR title) {
     // draws its own text black.
     t.Control(kButton, kIdAdmin, L"", WS_TABSTOP | BS_AUTOCHECKBOX, kFieldX,
               y, 10, 10);
-    t.Control(kStatic, kIdAdminLabel, L"Run as administrator", SS_NOTIFY,
+    t.Control(kStatic, kIdAdminLabel, Tr(L"Run as administrator"), SS_NOTIFY,
               kFieldX + 14, y + 1, 150, 8);
     y += 22;
     t.Control(kButton, IDOK, L"OK", WS_TABSTOP | BS_DEFPUSHBUTTON, 204, y, 50,
               14);
-    t.Control(kButton, IDCANCEL, L"Cancel", WS_TABSTOP, 262, y, 50, 14);
+    t.Control(kButton, IDCANCEL, Tr(L"Cancel"), WS_TABSTOP, 262, y, 50, 14);
 
     HomeItem edited = item;
     DialogState state{&edited, g_darkMode};
@@ -15769,7 +24883,7 @@ void UpdateFields(Editor* ed) {
     HomeKind kind = SelectedKind(ed);
     static const PCWSTR kTargetLabels[] = {L"Folder", L"Program", L"File",
                                            L"Command", L"URL"};
-    ed->targetLabel.Text(kTargetLabels[static_cast<int>(kind)]);
+    ed->targetLabel.Text(Tr(kTargetLabels[static_cast<int>(kind)]));
     bool program = kind == HomeKind::App || kind == HomeKind::File ||
                    kind == HomeKind::Command;
     for (auto const& control : ed->programOnly)
@@ -15778,7 +24892,7 @@ void UpdateFields(Editor* ed) {
     ed->target.PlaceholderText(kind == HomeKind::Website
                                    ? L"https://example.com"
                                : kind == HomeKind::Command
-                                   ? L"cmd.exe, or a whole command line"
+                                   ? Tr(L"cmd.exe, or a whole command line")
                                    : L"");
 }
 
@@ -15876,9 +24990,9 @@ void UpdateHeader(Editor* ed, bool withIcon) {
     HomeItem item = FieldsItem(ed);
     static const PCWSTR kKindNames[] = {L"Folder", L"App", L"File",
                                         L"Command", L"Website"};
-    ed->headerName.Text(item.target.empty() ? std::wstring(L"New item")
+    ed->headerName.Text(item.target.empty() ? std::wstring(Tr(L"New item"))
                                             : HomeItemName(item));
-    std::wstring info = kKindNames[static_cast<int>(item.kind)];
+    std::wstring info = Tr(kKindNames[static_cast<int>(item.kind)]);
     if (!item.target.empty())
         info += L" \u00B7 " + item.target;
     ed->headerInfo.Text(info);
@@ -15956,23 +25070,23 @@ void OnBrowse(Editor* ed, WPARAM which) {
                             : kind == HomeKind::File ? PickKind::File
                                                      : PickKind::App;
             auto paths = PickPaths(ed->hWnd, pick, false,
-                                   kind == HomeKind::Folder ? L"Choose a folder"
-                                   : kind == HomeKind::File ? L"Choose a file"
-                                                            : L"Choose an app");
+                                   kind == HomeKind::Folder ? Tr(L"Choose a folder")
+                                   : kind == HomeKind::File ? Tr(L"Choose a file")
+                                                            : Tr(L"Choose an app"));
             if (!paths.empty())
                 ed->target.Text(paths[0]);
             break;
         }
         case kBrowseStartIn: {
             auto paths = PickPaths(ed->hWnd, PickKind::Folder, false,
-                                   L"Choose the start folder");
+                                   Tr(L"Choose the start folder"));
             if (!paths.empty())
                 ed->startIn.Text(paths[0]);
             break;
         }
         case kBrowseIcon: {
             auto paths =
-                PickPaths(ed->hWnd, PickKind::Image, false, L"Choose an icon");
+                PickPaths(ed->hWnd, PickKind::Image, false, Tr(L"Choose an icon"));
             if (!paths.empty())
                 ed->icon.Text(paths[0]);
             break;
@@ -16110,6 +25224,7 @@ std::wstring Markup(bool dark) {
     replace(L"THEME", dark ? L"Dark" : L"Light");
     replace(L"FOOTER", dark ? L"#33000000" : L"#66FFFFFF");
     replace(L"ACCENT", L"Style=\"{StaticResource AccentButtonStyle}\"");
+    TranslateXaml(xaml);
     return xaml;
 }
 
@@ -16443,7 +25558,7 @@ void Uninitialize() {
 
 ////////////////////////////////////////////////////////////////////////////////
 // The git branch popover, opened by clicking the branch in the bottom bar: a
-// search box, a few actions (new branch, fetch), and the local and remote
+// search box, a few actions (new branch, fetch, pull), and the local and remote
 // branches; clicking a branch switches to it. A XAML island in a popup window
 // on the Explorer window's thread, like the properties window above. git.exe
 // runs on worker threads and the results come back as window messages.
@@ -16456,11 +25571,15 @@ using winrt::Windows::UI::Color;
 constexpr WCHAR kClassName[] = L"ExplorerNewLookGitPopover_" WH_MOD_ID;
 constexpr UINT kMsgJobDone = WM_APP + 1;
 
-enum class Job { List, Switch, Create, Fetch };
+enum class Job { List, Switch, Create, Fetch, Pull, Push };
 
 struct Branch {
-    std::wstring name;   // "main", or "origin/main" for a remote branch.
-    std::wstring track;  // Ahead/behind its upstream, e.g. "\u21911 \u21932".
+    std::wstring name;      // "main", or "origin/main" for a remote branch.
+    std::wstring upstream;  // The branch it tracks, e.g. "origin/main".
+    // Commits it has that its upstream doesn't, and the other way round.
+    int ahead = 0;
+    int behind = 0;
+    bool gone = false;  // Its upstream was deleted on the remote.
     bool current = false;
     bool remote = false;
 };
@@ -16493,6 +25612,11 @@ struct Popover {
     std::wstring remoteHost;
     bool loaded = false;
     bool busy = false;
+    // The result of the last fetch or pull: kept while the branch list
+    // reloads after it, until another action starts.
+    std::wstring notice;
+    bool noticeError = false;
+    std::wstring pushTarget;  // The upstream a push goes to, for its notice.
     bool createMode = false;
     bool showLocal = true;
     bool showRemote = false;
@@ -16650,11 +25774,12 @@ void RunGit(JobData* job) {
             job->ran = true;
             break;
         }
-        // A switch or a new branch has no timeout and is never interrupted:
-        // stopping it (a large checkout, Git LFS) could leave index.lock and
-        // a half switched working tree. On unload it's left to finish on its
-        // own.
-        bool changesTree = job->job == Job::Switch || job->job == Job::Create;
+        // A switch, a new branch or a pull has no timeout and is never
+        // interrupted: stopping it (a large checkout, Git LFS, a merge) could
+        // leave index.lock and a half updated working tree. On unload it's
+        // left to finish on its own.
+        bool changesTree = job->job == Job::Switch ||
+                           job->job == Job::Create || job->job == Job::Pull;
         if (g_unloading && changesTree)
             break;
         if (g_unloading ||
@@ -16706,14 +25831,19 @@ Color TextColor(bool dark, BYTE alpha) {
 void Rebuild(Popover* pop);
 void Close(Popover* pop);
 
+// A message under the search box: an error in red, the result of a fetch or
+// pull (the popover's notice, when not an error) in green, else dimmed text.
 void SetMessage(Popover* pop, std::wstring const& text, bool error) {
     pop->message.Text(text);
     pop->message.Visibility(text.empty() ? mux::Visibility::Collapsed
                                          : mux::Visibility::Visible);
     bool dark = g_darkMode;
-    Color color = error ? (dark ? Color{255, 0xFF, 0x99, 0xA4}
-                                : Color{255, 0xC4, 0x2B, 0x1C})
-                        : TextColor(dark, 0xB0);
+    bool success = !error && !text.empty() && text == pop->notice;
+    Color color = error     ? (dark ? Color{255, 0xFF, 0x99, 0xA4}
+                                    : Color{255, 0xC4, 0x2B, 0x1C})
+                  : success ? (dark ? Color{255, 0x6C, 0xCB, 0x5F}
+                                    : Color{255, 0x0F, 0x7B, 0x0F})
+                            : TextColor(dark, 0xB0);
     pop->message.Foreground(muxm::SolidColorBrush(color));
 }
 
@@ -16735,6 +25865,11 @@ bool StartJob(Popover* pop,
               std::wstring const& args2 = L"") {
     if (pop->busy || g_unloading)
         return false;
+    // A new action replaces the result of the last one.
+    if (kind != Job::List) {
+        pop->notice.clear();
+        pop->noticeError = false;
+    }
     auto* job = new JobData;
     job->hWnd = pop->hWnd;
     job->job = kind;
@@ -16755,7 +25890,8 @@ bool StartJob(Popover* pop,
 void LoadBranches(Popover* pop) {
     StartJob(pop, Job::List,
              L"for-each-ref "
-             L"\"--format=%(HEAD)%09%(refname)%09%(upstream:track)\" "
+             L"\"--format=%(HEAD)%09%(refname)%09%(upstream:track)%09"
+             L"%(upstream:short)\" "
              L"refs/heads refs/remotes",
              L"", 15000, L"config --get-regexp \"^remote\\..*\\.url$\"");
 }
@@ -16865,7 +26001,7 @@ void SwitchTo(Popover* pop, Branch const& branch) {
     if (!branch.remote) {
         StartJob(pop, Job::Switch,
                  L"switch --end-of-options \"" + branch.name + L"\"",
-                 L"Switching to " + branch.name + L"\u2026");
+                 TrF(L"Switching to {0}\u2026", {branch.name}));
         return;
     }
     // A remote branch: its local branch if there is one, or a new one that
@@ -16880,31 +26016,32 @@ void SwitchTo(Popover* pop, Branch const& branch) {
     }
     StartJob(pop, Job::Switch,
              L"switch --track --end-of-options \"" + branch.name + L"\"",
-             L"Switching to " + local + L"\u2026");
+             TrF(L"Switching to {0}\u2026", {local}));
 }
 
 void CreateBranch(Popover* pop, std::wstring name) {
     name = Trimmed(name);
     if (!IsSafeRefName(name)) {
         SetMessage(pop,
-                   name.empty() ? L"Type a name for the new branch."
-                                : L"A branch name can't contain spaces or "
-                                  L"any of \" \\ ^ ~ : ? * [",
+                   name.empty() ? Tr(L"Type a name for the new branch.")
+                                : Tr(L"A branch name can't contain spaces or "
+                                  L"any of \" \\ ^ ~ : ? * ["),
                    true);
         return;
     }
     StartJob(pop, Job::Create, L"switch -c \"" + name + L"\"",
-             L"Creating " + name + L"\u2026");
+             TrF(L"Creating {0}\u2026", {name}));
 }
 
 void SetCreateMode(Popover* pop, bool on) {
     pop->createMode = on;
+    pop->notice.clear();
     pop->search.Text(L"");
-    pop->search.PlaceholderText(on ? L"Name of the new branch"
-                                   : L"Search for branches");
+    pop->search.PlaceholderText(on ? Tr(L"Name of the new branch")
+                                   : Tr(L"Search for branches"));
     SetMessage(pop,
-               on ? L"Enter creates the branch from the current one and "
-                    L"switches to it. Esc goes back."
+               on ? Tr(L"Enter creates the branch from the current one and "
+                    L"switches to it. Esc goes back.")
                   : L"",
                false);
     pop->search.Focus(mux::FocusState::Programmatic);
@@ -16913,38 +26050,162 @@ void SetCreateMode(Popover* pop, bool on) {
 
 struct Row {
     PCWSTR glyph = L"";
+    bool pullIcon = false;  // The drawn pull icon instead of the glyph.
+    bool pushIcon = false;  // The drawn up-right arrow instead of the glyph.
+    bool disabled = false;
+    // The text keeps its width and `trailing` takes the rest, cut with an
+    // ellipsis (a remote's address); otherwise the text is cut.
+    bool trailingFills = false;
+    bool highlighted = false;  // Icon and text in green (push available).
     std::wstring text;
     std::wstring trailing;
     bool strong = false;
     bool header = false;
     bool glyphColored = false;
     Color glyphColor{};
-    bool trailingGreen = false;
+    // A branch's ahead/behind counts, shown instead of `trailing` as arrow
+    // icons with the numbers, and the tooltip that explains them.
+    int ahead = 0;
+    int behind = 0;
+    bool gone = false;
+    std::wstring trackTip;
+    std::wstring tooltip;  // For the whole row.
     std::function<void(Popover*)> action;
 };
+
+std::wstring Commits(int n) {
+    return TrN(L"{0} commit|{0} commits", n);
+}
+
+// What the ahead/behind badge of a branch means, for its tooltip.
+std::wstring TrackTooltip(Branch const& b) {
+    std::wstring upstream =
+        b.upstream.empty() ? std::wstring(Tr(L"its upstream")) : b.upstream;
+    if (b.gone) {
+        return TrF(L"The branch this one tracks, {0}, no longer exists on the "
+                   L"remote.",
+                   {upstream});
+    }
+    std::wstring tip;
+    if (b.behind) {
+        tip += L"↓ " +
+               TrN(L"{0} commit on {1} that isn't here yet.|"
+                   L"{0} commits on {1} that aren't here yet.",
+                   b.behind, {upstream}) +
+               L" " +
+               (b.current ? Tr(L"Pull to get them.")
+                          : Tr(L"Switch and pull to get them."));
+    }
+    if (b.ahead) {
+        if (!tip.empty())
+            tip += L"\n";
+        tip += L"↑ " +
+               TrN(L"{0} commit here that isn't on {1} yet.|"
+                   L"{0} commits here that aren't on {1} yet.",
+                   b.ahead, {upstream}) +
+               L" " + Tr(L"Push to publish them.");
+    }
+    if (b.ahead && b.behind) {
+        tip += L"\n" + std::wstring(Tr(L"The branches have diverged: a pull "
+                                       L"merges or rebases them."));
+    }
+    return tip;
+}
+
+// The pull icon, drawn like the git branch icon: a branch on the left, and
+// on the right a line coming up and turning left into an arrow.
+mux::FrameworkElement MakePullIcon(double size) {
+    std::wstring s = std::to_wstring(size);
+    // Thin strokes with round ends and an open arrowhead, to sit with the
+    // popover's Segoe Fluent glyphs and the branch icon in the bottom bar.
+    std::wstring stroke =
+        L"Stroke='{ThemeResource TextFillColorPrimaryBrush}' "
+        L"StrokeStartLineCap='Round' StrokeEndLineCap='Round' "
+        L"StrokeLineJoin='Round' ";
+    std::wstring xaml =
+        L"<Viewbox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/"
+        L"presentation' Width='" + s + L"' Height='" + s +
+        L"'><Canvas Width='24' Height='24'>"
+        L"<Path " + stroke + L"StrokeThickness='2' "
+        L"Data='M6,7 L6,17 M18,17 L18,11 C18,8 16.5,6 13.5,6 L9.5,6 "
+        L"M12.5,2.8 L9.3,6 L12.5,9.2'/>"
+        L"<Path " + stroke + L"StrokeThickness='1.7' "
+        L"Data='M8.4,4.6 A2.4,2.4 0 1 1 3.6,4.6 A2.4,2.4 0 1 1 8.4,4.6 "
+        L"M8.4,19.4 A2.4,2.4 0 1 1 3.6,19.4 A2.4,2.4 0 1 1 8.4,19.4 "
+        L"M20.4,19.4 A2.4,2.4 0 1 1 15.6,19.4 A2.4,2.4 0 1 1 20.4,19.4'/>"
+        L"</Canvas></Viewbox>";
+    return mux::Markup::XamlReader::Load(xaml).as<mux::FrameworkElement>();
+}
+
+// A diagonal arrow: up-right for commits going out (push, ahead), down-left
+// for commits coming in (behind). In `color`, or the text color.
+mux::FrameworkElement MakeArrowIcon(double size,
+                                    bool outgoing,
+                                    Color const* color,
+                                    double thickness = 2.2) {
+    std::wstring brush = L"{ThemeResource TextFillColorPrimaryBrush}";
+    if (color) {
+        WCHAR hex[16];
+        swprintf_s(hex, ARRAYSIZE(hex), L"#%02X%02X%02X%02X", color->A,
+                   color->R, color->G, color->B);
+        brush = hex;
+    }
+    std::wstring s = std::to_wstring(size);
+    std::wstring xaml =
+        L"<Viewbox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/"
+        L"presentation' Width='" + s + L"' Height='" + s +
+        L"'><Canvas Width='24' Height='24'>"
+        L"<Path Stroke='" + brush + L"' StrokeThickness='" +
+        std::to_wstring(thickness) +
+        L"' StrokeStartLineCap='Round' StrokeEndLineCap='Round' "
+        L"StrokeLineJoin='Round' Data='" +
+        (outgoing ? L"M6,18 L18,6 M8.5,6 L18,6 L18,15.5"
+                  : L"M18,6 L6,18 M6,8.5 L6,18 L15.5,18") +
+        L"'/></Canvas></Viewbox>";
+    return mux::Markup::XamlReader::Load(xaml).as<mux::FrameworkElement>();
+}
 
 void AddRow(Popover* pop, Row const& row) {
     bool dark = g_darkMode;
     muxc::Grid grid;
     grid.ColumnSpacing(8);
+    mux::GridLength star{1, mux::GridUnitType::Star};
+    mux::GridLength autoWidth{1, mux::GridUnitType::Auto};
     for (mux::GridLength width :
          {mux::GridLength{16, mux::GridUnitType::Pixel},
-          mux::GridLength{1, mux::GridUnitType::Star},
-          mux::GridLength{1, mux::GridUnitType::Auto}}) {
+          row.trailingFills ? autoWidth : star,
+          row.trailingFills ? star : autoWidth}) {
         muxc::ColumnDefinition column;
         column.Width(width);
         grid.ColumnDefinitions().Append(column);
     }
 
-    muxc::FontIcon icon;
-    icon.Glyph(row.glyph);
-    icon.FontSize(row.header ? 9 : 13);
-    icon.VerticalAlignment(mux::VerticalAlignment::Center);
-    if (row.glyphColored)
-        icon.Foreground(muxm::SolidColorBrush(row.glyphColor));
-    else if (row.header)
-        icon.Opacity(0.7);
-    grid.Children().Append(icon);
+    mux::FrameworkElement pullIcon{nullptr};
+    if (row.pullIcon) {
+        try {
+            pullIcon = MakePullIcon(14);
+        } catch (...) {
+        }
+    }
+    if (pullIcon) {
+        pullIcon.VerticalAlignment(mux::VerticalAlignment::Center);
+        pullIcon.HorizontalAlignment(mux::HorizontalAlignment::Center);
+        grid.Children().Append(pullIcon);
+    } else {
+        muxc::FontIcon icon;
+        icon.Glyph(row.glyph);
+        icon.FontSize(row.header ? 9 : 13);
+        icon.VerticalAlignment(mux::VerticalAlignment::Center);
+        if (row.glyphColored)
+            icon.Foreground(muxm::SolidColorBrush(row.glyphColor));
+        else if (row.highlighted)
+            icon.Foreground(muxm::SolidColorBrush(
+                dark ? Color{255, 0x6C, 0xCB, 0x5F}
+                     : Color{255, 0x0F, 0x7B, 0x0F}));
+        else if (row.header)
+            icon.Opacity(0.7);
+        grid.Children().Append(icon);
+    }
 
     muxc::TextBlock text;
     text.Text(row.text);
@@ -16955,21 +26216,91 @@ void AddRow(Popover* pop, Row const& row) {
     text.FontSize(row.header ? 11 : 13);
     if (row.header)
         text.Opacity(0.7);
+    if (row.highlighted) {
+        text.Foreground(muxm::SolidColorBrush(
+            dark ? Color{255, 0x6C, 0xCB, 0x5F} : Color{255, 0x0F, 0x7B, 0x0F}));
+    }
     muxc::Grid::SetColumn(text, 1);
     grid.Children().Append(text);
 
-    if (!row.trailing.empty()) {
+    Color green = dark ? Color{255, 0x6C, 0xCB, 0x5F}
+                       : Color{255, 0x0F, 0x7B, 0x0F};
+    if (row.ahead || row.behind || row.gone) {
+        // Arrow icons from Segoe Fluent Icons with the counts: behind in
+        // green (there's something to pull), ahead in the text color, a
+        // deleted upstream dimmed.
+        muxc::StackPanel badge;
+        badge.Orientation(muxc::Orientation::Horizontal);
+        badge.Spacing(1);
+        badge.VerticalAlignment(mux::VerticalAlignment::Center);
+        // Transparent, not null: the gaps between the parts get the hover
+        // for the tooltip too.
+        badge.Background(muxm::SolidColorBrush(Color{0, 0, 0, 0}));
+        // The arrow (drawn, or a glyph) and the count; only the arrow is
+        // colored.
+        auto addPart = [&](int arrowKind, PCWSTR glyph,
+                           std::wstring const& text, bool colored,
+                           double leftMargin) {
+            mux::FrameworkElement arrow{nullptr};
+            if (arrowKind) {
+                try {
+                    arrow = MakeArrowIcon(11, arrowKind > 0,
+                                          colored ? &green : nullptr, 2.6);
+                } catch (...) {
+                }
+            }
+            if (!arrow) {
+                muxc::FontIcon icon;
+                icon.Glyph(glyph);
+                icon.FontSize(10);
+                if (colored)
+                    icon.Foreground(muxm::SolidColorBrush(green));
+                arrow = icon;
+            }
+            arrow.VerticalAlignment(mux::VerticalAlignment::Center);
+            arrow.Margin(mux::Thickness{leftMargin, 0, 2, 0});
+            if (!colored)
+                arrow.Opacity(0.8);
+            muxc::TextBlock count;
+            count.Text(text);
+            count.FontSize(11);
+            count.VerticalAlignment(mux::VerticalAlignment::Center);
+            count.Opacity(0.8);
+            badge.Children().Append(arrow);
+            badge.Children().Append(count);
+        };
+        if (row.gone) {
+            addPart(0, L"\xE71B", L"gone", false, 0);  // Link.
+            badge.Opacity(0.7);
+        } else {
+            // Behind: commits to pull, coming in; ahead: to push, going out.
+            if (row.behind) {
+                addPart(-1, L"\xE74B", std::to_wstring(row.behind), true, 0);
+            }
+            if (row.ahead) {
+                addPart(1, L"\xE74A", std::to_wstring(row.ahead), false,
+                        row.behind ? 6 : 0);
+            }
+        }
+        if (!row.trackTip.empty())
+            muxc::ToolTipService::SetToolTip(badge,
+                                             winrt::box_value(row.trackTip));
+        muxc::Grid::SetColumn(badge, 2);
+        grid.Children().Append(badge);
+    } else if (!row.trailing.empty()) {
         muxc::TextBlock trailing;
         trailing.Text(row.trailing);
         trailing.VerticalAlignment(mux::VerticalAlignment::Center);
-        trailing.FontSize(11);
-        if (row.trailingGreen) {
-            trailing.Foreground(muxm::SolidColorBrush(
-                dark ? Color{255, 0x6C, 0xCB, 0x5F}
-                     : Color{255, 0x0F, 0x7B, 0x0F}));
-        } else {
-            trailing.Opacity(0.7);
+        if (row.trailingFills) {
+            trailing.TextTrimming(mux::TextTrimming::CharacterEllipsis);
+            trailing.HorizontalAlignment(mux::HorizontalAlignment::Right);
+            // Only the grid's column spacing before it.
         }
+        trailing.FontSize(11);
+        if (row.highlighted)
+            trailing.Foreground(muxm::SolidColorBrush(green));
+        else
+            trailing.Opacity(0.7);
         muxc::Grid::SetColumn(trailing, 2);
         grid.Children().Append(trailing);
     }
@@ -16983,8 +26314,16 @@ void AddRow(Popover* pop, Row const& row) {
     button.Padding(mux::Thickness{10, 0, 10, 0});
     button.Height(28);
     button.CornerRadius(mux::CornerRadius{4, 4, 4, 4});
+    if (row.disabled) {
+        // Dimmed (the template's disabled colors don't reach the custom
+        // content), and not clickable.
+        button.IsEnabled(false);
+        grid.Opacity(0.45);
+    }
     HWND hWnd = pop->hWnd;
     auto action = row.action;
+    if (!row.tooltip.empty())
+        muxc::ToolTipService::SetToolTip(button, winrt::box_value(row.tooltip));
     button.Click([hWnd, action](auto&&, auto&&) {
         Popover* pop = FromWindow(hWnd);
         if (pop && !pop->busy && action)
@@ -16992,6 +26331,156 @@ void AddRow(Popover* pop, Row const& row) {
     });
     pop->list.Children().Append(button);
     pop->rows++;
+}
+
+// Several actions side by side in one row (Fetch, Pull, Push): each a
+// button with its icon and name, sharing the row's width.
+void AddActionRow(Popover* pop, std::vector<Row> const& rows) {
+    bool dark = g_darkMode;
+    Color green =
+        dark ? Color{255, 0x6C, 0xCB, 0x5F} : Color{255, 0x0F, 0x7B, 0x0F};
+    muxc::Grid row;
+    row.ColumnSpacing(2);
+    HWND hWnd = pop->hWnd;
+    for (size_t i = 0; i < rows.size(); i++) {
+        Row const& item = rows[i];
+        // A small vertical line between the buttons.
+        if (i > 0) {
+            muxc::ColumnDefinition gap;
+            gap.Width(mux::GridLength{1, mux::GridUnitType::Pixel});
+            row.ColumnDefinitions().Append(gap);
+            muxc::Border line;
+            line.Width(1);
+            line.Height(14);
+            line.VerticalAlignment(mux::VerticalAlignment::Center);
+            line.Background(
+                muxm::SolidColorBrush(TextColor(g_darkMode, 0x30)));
+            muxc::Grid::SetColumn(line,
+                                  static_cast<int>(row.ColumnDefinitions().Size()) - 1);
+            row.Children().Append(line);
+        }
+        muxc::ColumnDefinition column;
+        column.Width(mux::GridLength{1, mux::GridUnitType::Star});
+        row.ColumnDefinitions().Append(column);
+        int columnIndex = static_cast<int>(row.ColumnDefinitions().Size()) - 1;
+
+        muxc::StackPanel content;
+        content.Orientation(muxc::Orientation::Horizontal);
+        content.Spacing(8);
+        content.HorizontalAlignment(mux::HorizontalAlignment::Center);
+        mux::FrameworkElement icon{nullptr};
+        try {
+            if (item.pullIcon)
+                icon = MakePullIcon(14);
+            else if (item.pushIcon)
+                icon = MakeArrowIcon(14, true,
+                                     item.highlighted ? &green : nullptr);
+        } catch (...) {
+        }
+        if (!icon) {
+            muxc::FontIcon glyph;
+            glyph.Glyph(item.glyph);
+            glyph.FontSize(13);
+            if (item.highlighted)
+                glyph.Foreground(muxm::SolidColorBrush(green));
+            icon = glyph;
+        }
+        icon.VerticalAlignment(mux::VerticalAlignment::Center);
+        content.Children().Append(icon);
+        muxc::TextBlock text;
+        text.Text(item.text);
+        text.FontSize(13);
+        text.VerticalAlignment(mux::VerticalAlignment::Center);
+        content.Children().Append(text);
+
+        muxc::Button button;
+        button.Content(content);
+        button.HorizontalAlignment(mux::HorizontalAlignment::Stretch);
+        button.HorizontalContentAlignment(mux::HorizontalAlignment::Center);
+        button.Background(muxm::SolidColorBrush(Color{0, 0, 0, 0}));
+        button.BorderThickness(mux::Thickness{0, 0, 0, 0});
+        button.Padding(mux::Thickness{6, 0, 6, 0});
+        button.Height(28);
+        button.CornerRadius(mux::CornerRadius{4, 4, 4, 4});
+        if (item.disabled) {
+            // Only the icon and the name are dimmed, and nothing happens on
+            // hover or click; the button stays enabled so that its tooltip
+            // (why it's off) still shows.
+            auto transparent = muxm::SolidColorBrush(Color{0, 0, 0, 0});
+            auto resources = button.Resources();
+            for (PCWSTR key : {L"ButtonBackgroundPointerOver",
+                               L"ButtonBackgroundPressed",
+                               L"ButtonBorderBrushPointerOver",
+                               L"ButtonBorderBrushPressed"}) {
+                resources.Insert(winrt::box_value(key), transparent);
+            }
+            content.Opacity(0.45);
+        }
+        if (!item.tooltip.empty()) {
+            muxc::ToolTipService::SetToolTip(button,
+                                             winrt::box_value(item.tooltip));
+        }
+        auto action = item.disabled ? nullptr : item.action;
+        button.Click([hWnd, action](auto&&, auto&&) {
+            Popover* pop = FromWindow(hWnd);
+            if (pop && !pop->busy && action)
+                action(pop);
+        });
+        muxc::Grid::SetColumn(button, columnIndex);
+        row.Children().Append(button);
+    }
+    pop->list.Children().Append(row);
+    pop->rows++;
+}
+
+// A button at the end of the last row (New Branch) which opens the remote's
+// web page; its address in the tooltip. Not added without a remote.
+void AddRemoteButton(Popover* pop) {
+    auto children = pop->list.Children();
+    if (pop->remoteUrl.empty() || !children.Size())
+        return;
+    auto rowElement = children.GetAt(children.Size() - 1)
+                          .try_as<mux::FrameworkElement>();
+    if (!rowElement)
+        return;
+    children.RemoveAt(children.Size() - 1);
+
+    muxc::Grid grid;
+    grid.ColumnSpacing(2);
+    for (mux::GridLength width : {mux::GridLength{1, mux::GridUnitType::Star},
+                                  mux::GridLength{1, mux::GridUnitType::Auto}}) {
+        muxc::ColumnDefinition column;
+        column.Width(width);
+        grid.ColumnDefinitions().Append(column);
+    }
+    grid.Children().Append(rowElement);
+
+    muxc::Button button;
+    muxc::FontIcon glyph;
+    glyph.Glyph(L"\xE8A7");  // OpenInNewWindow.
+    glyph.FontSize(13);
+    button.Content(glyph);
+    button.Width(28);
+    button.Height(28);
+    button.Padding(mux::Thickness{0, 0, 0, 0});
+    button.Background(muxm::SolidColorBrush(Color{0, 0, 0, 0}));
+    button.BorderThickness(mux::Thickness{0, 0, 0, 0});
+    button.CornerRadius(mux::CornerRadius{4, 4, 4, 4});
+    button.VerticalAlignment(mux::VerticalAlignment::Center);
+    muxc::ToolTipService::SetToolTip(button, winrt::box_value(pop->remoteUrl));
+    HWND hWnd = pop->hWnd;
+    button.Click([hWnd](auto&&, auto&&) {
+        Popover* pop = FromWindow(hWnd);
+        if (!pop || pop->remoteUrl.empty())
+            return;
+        ShellExecuteW(nullptr, L"open", pop->remoteUrl.c_str(), nullptr,
+                      nullptr, SW_SHOWNORMAL);
+        Close(pop);
+    });
+
+    muxc::Grid::SetColumn(button, 1);
+    grid.Children().Append(button);
+    children.Append(grid);
 }
 
 void AddSeparator(Popover* pop) {
@@ -17017,12 +26506,24 @@ void FitWindow(Popover* pop) {
         dpi = 96;
     double height = 6 + 32 + 4 + 6;  // Padding, search box, spacing.
     if (pop->message.Visibility() == mux::Visibility::Visible) {
-        size_t chars = pop->message.Text().size();
-        height += 4 + 2 + 16.0 * (1 + chars / 40);
+        // About 40 characters a line, plus the line breaks in the text.
+        std::wstring text(pop->message.Text());
+        size_t lines = 0;
+        size_t start = 0;
+        for (;;) {
+            size_t end = text.find(L'\n', start);
+            size_t length =
+                (end == std::wstring::npos ? text.size() : end) - start;
+            lines += 1 + length / 40;
+            if (end == std::wstring::npos)
+                break;
+            start = end + 1;
+        }
+        height += 4 + 2 + 16.0 * lines;
     }
     height += 28.0 * pop->rows + 7.0 * pop->separators;
     // Not taller than this: the list scrolls.
-    height = std::clamp(height, 80.0, 250.0);
+    height = std::clamp(height, 80.0, 280.0);
     int px = MulDiv(static_cast<int>(height), dpi, 96);
     RECT rc;
     GetWindowRect(pop->hWnd, &rc);
@@ -17057,36 +26558,86 @@ void Rebuild(Popover* pop) {
     if (!filtering) {
         Row create;
         create.glyph = L"\xE710";
-        create.text = L"New Branch\u2026";
+        create.text = Tr(L"New Branch\u2026");
         create.action = [](Popover* pop) { SetCreateMode(pop, true); };
         AddRow(pop, create);
+        AddRemoteButton(pop);
         Row fetch;
         fetch.glyph = L"\xE896";
-        fetch.text = L"Fetch";
-        fetch.trailing = L"all remotes";
+        fetch.text = Tr(L"Fetch");
+        fetch.tooltip =
+            Tr(L"Downloads new commits and branches from every remote without "
+            L"changing your files, and removes remote branches that were "
+            L"deleted.");
         fetch.action = [](Popover* pop) {
             StartJob(pop, Job::Fetch, L"fetch --all --prune",
-                     L"Fetching\u2026", 120000);
+                     Tr(L"Fetching\u2026"), 120000);
         };
-        AddRow(pop, fetch);
-        if (!pop->remoteUrl.empty()) {
-            Row open;
-            open.glyph = L"\xE8A7";
-            open.text = L"Open Remote URL";
-            open.trailing = pop->remoteHost;
-            open.action = [](Popover* pop) {
-                ShellExecuteW(nullptr, L"open", pop->remoteUrl.c_str(),
-                              nullptr, nullptr, SW_SHOWNORMAL);
-                Close(pop);
-            };
-            AddRow(pop, open);
+
+        Branch const* current = nullptr;
+        for (Branch const& b : pop->branches) {
+            if (b.current && !b.remote)
+                current = &b;
         }
+        Row pull;
+        pull.glyph = L"\xEBD3";  // CloudDownload, if the icon can't load.
+        pull.pullIcon = true;
+        pull.text = Tr(L"Pull");
+        if (current && !current->upstream.empty()) {
+            pull.tooltip =
+                TrF(L"Fetches {0} and merges its new commits into {1} (or "
+                    L"rebases, if Git is set up to).",
+                    {current->upstream, current->name});
+        } else {
+            pull.tooltip =
+                Tr(L"Fetches the branch the current one tracks and merges its "
+                   L"new commits into it.");
+        }
+        pull.action = [](Popover* pop) {
+            // --no-edit: a merge commit gets git's message instead of an
+            // editor nobody can see.
+            StartJob(pop, Job::Pull, L"pull --no-edit", Tr(L"Pulling\u2026"));
+        };
+
+        // Push: only with commits its upstream doesn't have yet.
+        Row push;
+        push.glyph = L"\xE898";  // Upload, if the arrow can't load.
+        push.pushIcon = true;
+        push.text = Tr(L"Push");
+        bool canPush = current && !current->upstream.empty() &&
+                       !current->gone && current->ahead > 0;
+        if (canPush) {
+            push.highlighted = true;
+            push.tooltip = TrF(L"Uploads {0} of {1} to {2}.",
+                               {Commits(current->ahead), current->name,
+                                current->upstream});
+            std::wstring target = current->upstream;
+            push.action = [target](Popover* pop) {
+                pop->pushTarget = target;
+                StartJob(pop, Job::Push, L"push", Tr(L"Pushing\u2026"), 120000);
+            };
+        } else {
+            push.disabled = true;
+            push.tooltip =
+                !current ? std::wstring(Tr(L"Nothing to push."))
+                : current->upstream.empty()
+                    ? TrF(L"Nothing to push: {0} has no upstream branch.",
+                          {current->name})
+                : current->gone
+                    ? TrF(L"Nothing to push: the upstream branch of {0} was "
+                          L"deleted.",
+                          {current->name})
+                    : TrF(L"Nothing to push: {0} is up to date with {1}.",
+                          {current->name, current->upstream});
+        }
+        // One row: Fetch, Pull, Push.
+        AddActionRow(pop, {fetch, pull, push});
         AddSeparator(pop);
     } else if (!exact && pop->loaded) {
         std::wstring name = Trimmed(std::wstring(pop->search.Text()));
         Row create;
         create.glyph = L"\xE710";
-        create.text = L"New branch \u201C" + name + L"\u201D";
+        create.text = TrF(L"New branch \u201C{0}\u201D", {name});
         create.action = [name](Popover* pop) { CreateBranch(pop, name); };
         AddRow(pop, create);
         AddSeparator(pop);
@@ -17111,8 +26662,10 @@ void Rebuild(Popover* pop) {
         for (Branch const* b : items) {
             Row row;
             row.text = b->name;
-            row.trailing = b->track;
-            row.trailingGreen = !b->track.empty() && b->track != L"gone";
+            row.ahead = b->ahead;
+            row.behind = b->behind;
+            row.gone = b->gone;
+            row.trackTip = TrackTooltip(*b);
             if (b->current) {
                 // The current branch: a star, like in IDEs.
                 row.glyph = L"\xE735";
@@ -17136,35 +26689,143 @@ void Rebuild(Popover* pop) {
     FitWindow(pop);
 }
 
-// "[ahead 1, behind 2]" -> "\u21911 \u21932"; "[gone]" -> "gone".
-std::wstring FormatTrack(std::wstring const& track) {
-    if (track.find(L"gone") != std::wstring::npos)
-        return L"gone";
-    std::wstring result;
-    auto number = [&](PCWSTR word) -> std::wstring {
+// "[ahead 1, behind 2]" or "[gone]" into the branch's counts.
+void ParseTrack(std::wstring const& track, Branch* b) {
+    if (track.find(L"gone") != std::wstring::npos) {
+        b->gone = true;
+        return;
+    }
+    auto number = [&](PCWSTR word) {
         size_t pos = track.find(word);
         if (pos == std::wstring::npos)
-            return L"";
-        pos += wcslen(word);
-        size_t end = pos;
-        while (end < track.size() && iswdigit(track[end]))
-            end++;
-        return track.substr(pos, end - pos);
+            return 0;
+        return _wtoi(track.c_str() + pos + wcslen(word));
     };
-    std::wstring ahead = number(L"ahead ");
-    std::wstring behind = number(L"behind ");
-    if (!ahead.empty())
-        result += L"\u2191" + ahead;
-    if (!behind.empty())
-        result += (result.empty() ? L"\u2193" : L" \u2193") + behind;
-    return result;
+    b->ahead = number(L"ahead ");
+    b->behind = number(L"behind ");
+}
+
+std::vector<std::wstring> OutputLines(std::string const& output) {
+    std::wstring text = Utf8ToWide(output);
+    std::vector<std::wstring> lines;
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find(L'\n', start);
+        std::wstring line = Trimmed(text.substr(
+            start, end == std::wstring::npos ? std::wstring::npos
+                                             : end - start));
+        start = end == std::wstring::npos ? text.size() : end + 1;
+        if (!line.empty())
+            lines.push_back(std::move(line));
+    }
+    return lines;
+}
+
+// What a successful fetch did: git lists every updated ref as
+// " <old>..<new>  branch -> origin/branch", nothing if there was nothing new.
+std::wstring FetchResult(JobData const* job) {
+    int updated = 0;
+    int pruned = 0;
+    for (std::wstring const& line : OutputLines(job->output)) {
+        if (line.find(L"[deleted]") != std::wstring::npos)
+            pruned++;
+        else if (line.find(L" -> ") != std::wstring::npos)
+            updated++;
+    }
+    if (!updated && !pruned)
+        return Tr(L"Fetched: everything is up to date.");
+    std::wstring text = std::wstring(Tr(L"Fetched:")) + L" ";
+    if (updated) {
+        text += TrN(L"{0} branch or tag updated|{0} branches or tags updated",
+                    updated);
+    }
+    if (pruned) {
+        text += (updated ? L", " : L"") +
+                TrN(L"{0} deleted branch removed|{0} deleted branches removed",
+                    pruned);
+    }
+    return text + L".";
+}
+
+// What a successful pull did: "Already up to date.", or the diffstat
+// summary ("3 files changed, 10 insertions(+), 2 deletions(-)").
+std::wstring PullResult(JobData const* job) {
+    std::wstring summary;
+    bool rebased = false;
+    for (std::wstring const& line : OutputLines(job->output)) {
+        if (line.find(L"Already up to date") != std::wstring::npos ||
+            line.find(L"is up to date") != std::wstring::npos) {
+            return L"Pulled: already up to date.";
+        }
+        if (line.find(L" changed") != std::wstring::npos &&
+            line.find(L" file") != std::wstring::npos &&
+            iswdigit(line[0])) {
+            summary = line;
+        }
+        if (line.find(L"Successfully rebased") != std::wstring::npos)
+            rebased = true;
+    }
+    std::wstring text = rebased ? Tr(L"Pulled and rebased.") : Tr(L"Pulled.");
+    if (!summary.empty())
+        text += L" " + summary;
+    return text;
+}
+
+std::wstring ErrorText(JobData const* job);
+
+// A successful push: "Everything up-to-date", or the commits went up.
+std::wstring PushResult(JobData const* job, std::wstring const& target) {
+    for (std::wstring const& line : OutputLines(job->output)) {
+        if (line.find(L"Everything up-to-date") != std::wstring::npos)
+            return Tr(L"Pushed: everything is up to date.");
+    }
+    return target.empty() ? std::wstring(Tr(L"Pushed."))
+                          : TrF(L"Pushed to {0}.", {target});
+}
+
+// A failed pull: conflicts get the files and what to do next, other errors
+// git's message.
+std::wstring PullError(JobData const* job) {
+    std::vector<std::wstring> conflicts;
+    bool rebase = false;
+    for (std::wstring const& line : OutputLines(job->output)) {
+        // "CONFLICT (content): Merge conflict in src/a.cpp"
+        if (line.rfind(L"CONFLICT", 0) == 0) {
+            size_t in = line.rfind(L" in ");
+            conflicts.push_back(in != std::wstring::npos ? line.substr(in + 4)
+                                                         : line);
+        }
+        if (line.find(L"git rebase --continue") != std::wstring::npos ||
+            line.find(L"Could not apply") != std::wstring::npos ||
+            line.find(L"could not apply") != std::wstring::npos) {
+            rebase = true;
+        }
+    }
+    if (conflicts.empty())
+        return TrF(L"Pull failed: {0}", {ErrorText(job)});
+    std::wstring text =
+        TrN(L"Pull stopped with conflicts in {0} file:|"
+            L"Pull stopped with conflicts in {0} files:",
+            (int)conflicts.size());
+    for (size_t i = 0; i < conflicts.size() && i < 4; i++)
+        text += L"\n\u2022 " + conflicts[i];
+    if (conflicts.size() > 4)
+        text += L"\n\u2022 \u2026" +
+                TrF(L"and {0} more",
+                    {std::to_wstring(conflicts.size() - 4)});
+    text += L"\n";
+    text += rebase ? Tr(L"Resolve them and run git rebase --continue, or "
+                        L"git rebase --abort to undo the pull.")
+                   : Tr(L"Resolve them and commit, or run git merge --abort "
+                        L"to undo the pull.");
+    return text;
 }
 
 // The last few lines of git's output, for an error message.
 std::wstring ErrorText(JobData const* job) {
     std::wstring text = Trimmed(Utf8ToWide(job->output));
     if (text.empty())
-        return job->ran ? L"git failed." : L"git couldn't be started.";
+        return job->ran ? Tr(L"git failed.") : Tr(L"git couldn't be started.");
     std::vector<std::wstring> lines;
     size_t start = 0;
     while (start <= text.size()) {
@@ -17185,7 +26846,7 @@ std::wstring ErrorText(JobData const* job) {
             result += L"\n";
         result += lines[i];
     }
-    return result.empty() ? L"git failed." : result;
+    return result.empty() ? Tr(L"git failed.") : result;
 }
 
 void OnJobDone(Popover* pop, JobData* job) {
@@ -17198,7 +26859,8 @@ void OnJobDone(Popover* pop, JobData* job) {
                 SetMessage(pop, ErrorText(job), true);
                 break;
             }
-            SetMessage(pop, L"", false);
+            // The result of a fetch or pull stays after the reload.
+            SetMessage(pop, pop->notice, pop->noticeError);
             std::wstring text = Utf8ToWide(job->output);
             size_t start = 0;
             while (start < text.size()) {
@@ -17216,6 +26878,7 @@ void OnJobDone(Popover* pop, JobData* job) {
                                   : line.find(L'\t', tab1 + 1);
                 if (tab2 == std::wstring::npos)
                     continue;
+                size_t tab3 = line.find(L'\t', tab2 + 1);
                 std::wstring ref = line.substr(tab1 + 1, tab2 - tab1 - 1);
                 Branch b;
                 if (ref.rfind(L"refs/heads/", 0) == 0) {
@@ -17232,7 +26895,12 @@ void OnJobDone(Popover* pop, JobData* job) {
                     continue;
                 }
                 b.current = line[0] == L'*';
-                b.track = FormatTrack(line.substr(tab2 + 1));
+                ParseTrack(line.substr(tab2 + 1, tab3 == std::wstring::npos
+                                                     ? std::wstring::npos
+                                                     : tab3 - tab2 - 1),
+                           &b);
+                if (tab3 != std::wstring::npos)
+                    b.upstream = Trimmed(line.substr(tab3 + 1));
                 pop->branches.push_back(std::move(b));
             }
             // The current branch first, then by name.
@@ -17251,18 +26919,47 @@ void OnJobDone(Popover* pop, JobData* job) {
                 Close(pop);
                 return;
             }
-            SetMessage(pop, ErrorText(job), true);
             if (job->job == Job::Create)
                 pop->createMode = false;
+            pop->notice = ErrorText(job);
+            pop->noticeError = true;
             LoadBranches(pop);
-            // Keep the error visible while the list reloads.
-            if (pop->busy)
-                SetMessage(pop, ErrorText(job), true);
+            // Visible while the list reloads, and kept after it.
+            SetMessage(pop, pop->notice, true);
+            break;
+        case Job::Push:
+            if (ok) {
+                pop->notice = PushResult(job, pop->pushTarget);
+            } else {
+                std::wstring output = Utf8ToWide(job->output);
+                pop->notice =
+                    output.find(L"[rejected]") != std::wstring::npos ||
+                            output.find(L"non-fast-forward") !=
+                                std::wstring::npos
+                        ? std::wstring(
+                              Tr(L"Push rejected: the remote has commits that "
+                                 L"aren't here. Pull first, then push again."))
+                        : TrF(L"Push failed: {0}", {ErrorText(job)});
+            }
+            pop->noticeError = !ok;
+            LoadBranches(pop);
+            SetMessage(pop, pop->notice, pop->noticeError);
             break;
         case Job::Fetch:
+        case Job::Pull:
+            if (job->job == Job::Pull) {
+                // The files changed (or a merge is in progress): the bottom
+                // bar reads the branch again.
+                g_gitGeneration++;
+                pop->notice = ok ? PullResult(job) : PullError(job);
+            } else {
+                pop->notice = ok ? FetchResult(job)
+                                 : TrF(L"Fetch failed: {0}", {ErrorText(job)});
+            }
+            pop->noticeError = !ok;
             LoadBranches(pop);
-            if (!ok)
-                SetMessage(pop, ErrorText(job), true);
+            // Visible while the list reloads, and kept after it.
+            SetMessage(pop, pop->notice, pop->noticeError);
             break;
     }
     Rebuild(pop);
@@ -17325,12 +27022,15 @@ std::wstring Markup(bool dark) {
   </Grid>
   <TextBlock x:Name="Message" Grid.Row="1" Margin="10,1,10,1" FontSize="12"
              TextWrapping="Wrap" Visibility="Collapsed"/>
-  <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-    <StackPanel x:Name="List" XYFocusKeyboardNavigation="Enabled"/>
+  <ScrollViewer x:Name="Scroller" Grid.Row="2" Margin="0,0,-4,0"
+                VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="List" Margin="0,0,4,0"
+                XYFocusKeyboardNavigation="Enabled"/>
   </ScrollViewer>
 </Grid>)XAML";
     size_t pos = xaml.find(L"THEME");
     xaml.replace(pos, 5, dark ? L"Dark" : L"Light");
+    TranslateXaml(xaml);
     return xaml;
 }
 
@@ -17346,10 +27046,33 @@ void Build(Popover* pop) {
     pop->ring = find(L"Ring").as<muxc::ProgressRing>();
     pop->refresh = find(L"Refresh").as<muxc::Button>();
 
+    // The scroll bar gets its own lane right of the rows (into the popover's
+    // padding) while the list scrolls, instead of covering the rows' text.
+    // Weak references: the handlers are stored in these same elements, and
+    // strong ones would keep them alive after the popover closes.
+    auto scroller = find(L"Scroller").as<muxc::ScrollViewer>();
+    auto list = pop->list;
+    auto fitScrollBar = [weakScroller = winrt::make_weak(scroller),
+                         weakList = winrt::make_weak(list)](auto&&, auto&&) {
+        auto scroller = weakScroller.get();
+        auto list = weakList.get();
+        if (!scroller || !list)
+            return;
+        bool scrolls = scroller.ScrollableHeight() > 0.5;
+        double right = scrolls ? 14.0 : 4.0;
+        if (list.Margin().Right != right)
+            list.Margin(mux::Thickness{0, 0, right, 0});
+    };
+    scroller.SizeChanged(fitScrollBar);
+    list.SizeChanged(fitScrollBar);
+
     HWND hWnd = pop->hWnd;
     pop->refresh.Click([hWnd](auto&&, auto&&) {
-        if (Popover* pop = FromWindow(hWnd))
+        Popover* pop = FromWindow(hWnd);
+        if (pop && !pop->busy) {
+            pop->notice.clear();
             LoadBranches(pop);
+        }
     });
     pop->search.TextChanged([hWnd](auto&&, auto&&) {
         Popover* pop = FromWindow(hWnd);
@@ -17627,28 +27350,28 @@ void AddHomeOfKind(WindowState* s, HomeKind kind) {
         if (kind == HomeKind::Website)
             item.icon = L"favicon";
         OpenItemEditor(s->hWnd, item,
-                       kind == HomeKind::Command ? L"Add a command"
-                                                 : L"Add a website",
+                       kind == HomeKind::Command ? Tr(L"Add a command")
+                                                 : Tr(L"Add a website"),
                        [](HomeItem const& added) { AddHomeItemList({added}); });
         return;
     }
     PickKind pick = kind == HomeKind::Folder ? PickKind::Folder
                     : kind == HomeKind::App  ? PickKind::App
                                              : PickKind::File;
-    PCWSTR title = kind == HomeKind::Folder ? L"Add folders to Home"
-                   : kind == HomeKind::App  ? L"Add apps to Home"
-                                            : L"Add files to Home";
+    PCWSTR title = kind == HomeKind::Folder ? Tr(L"Add folders to Home")
+                   : kind == HomeKind::App  ? Tr(L"Add apps to Home")
+                                            : Tr(L"Add files to Home");
     auto paths = PickPaths(s->hWnd, pick, true, title);
     AddHomeItems(paths, &kind);
 }
 
 // The "Add ..." commands of a menu, with ids first .. first + 4.
 void AppendAddItems(HMENU popup, UINT first) {
-    AppendMenuW(popup, MF_STRING, first, L"Add folders\u2026");
-    AppendMenuW(popup, MF_STRING, first + 1, L"Add files\u2026");
-    AppendMenuW(popup, MF_STRING, first + 2, L"Add apps\u2026");
-    AppendMenuW(popup, MF_STRING, first + 3, L"Add a command\u2026");
-    AppendMenuW(popup, MF_STRING, first + 4, L"Add a website\u2026");
+    AppendMenuW(popup, MF_STRING, first, Tr(L"Add folders\u2026"));
+    AppendMenuW(popup, MF_STRING, first + 1, Tr(L"Add files\u2026"));
+    AppendMenuW(popup, MF_STRING, first + 2, Tr(L"Add apps\u2026"));
+    AppendMenuW(popup, MF_STRING, first + 3, Tr(L"Add a command\u2026"));
+    AppendMenuW(popup, MF_STRING, first + 4, Tr(L"Add a website\u2026"));
 }
 
 bool HandleAddCommand(WindowState* s, UINT command, UINT first) {
@@ -17704,8 +27427,8 @@ void SetHomeShowDrives(WindowState* s, bool show) {
 
 void AppendGroupingItems(HMENU popup, UINT groupedId, UINT togetherId) {
     bool grouped = HomeGrouped();
-    AppendMenuW(popup, MF_STRING, groupedId, L"Group by type");
-    AppendMenuW(popup, MF_STRING, togetherId, L"Show all together");
+    AppendMenuW(popup, MF_STRING, groupedId, Tr(L"Group by type"));
+    AppendMenuW(popup, MF_STRING, togetherId, Tr(L"Show all together"));
     CheckMenuRadioItem(popup, groupedId, togetherId,
                        grouped ? groupedId : togetherId, MF_BYCOMMAND);
 }
@@ -17719,7 +27442,7 @@ void ShowHomeGroupMenu(WindowState* s, POINT pt) {
     AppendGroupingItems(popup, kGrouped, kTogether);
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(popup, MF_STRING | (HomeShowDrives() ? MF_CHECKED : 0),
-                kShowDrives, L"Show drives");
+                kShowDrives, Tr(L"Show drives"));
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     pt.x, pt.y, s->overlay, nullptr);
     DestroyMenu(popup);
@@ -17740,7 +27463,7 @@ void ShowHomeBackgroundMenu(WindowState* s, POINT pt) {
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
         // Not "Select all": Explorer's menu drawing gives that caption an
         // icon, the only one in this menu.
-        AppendMenuW(popup, MF_STRING, kSelectAll, L"Select all items");
+        AppendMenuW(popup, MF_STRING, kSelectAll, Tr(L"Select all items"));
     }
     HWND hWnd = s->hWnd;
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
@@ -17852,7 +27575,7 @@ void EditHomeItem(WindowState* s, int index) {
     if (index < 0 || index >= (int)s->home.size())
         return;
     HomeItem item = s->home[index].item;
-    OpenItemEditor(s->hWnd, item, L"Item properties",
+    OpenItemEditor(s->hWnd, item, Tr(L"Item properties"),
                    [](HomeItem const& edited) { UpdateHomeItem(edited); });
 }
 
@@ -17989,10 +27712,16 @@ void MoveFavorite(WindowState* s, int from, int anchor, bool after) {
     SaveFavoriteOrder(std::move(order));
 }
 
+std::wstring ShelfPathAt(int index);
+
 void Activate(WindowState* s, Hit const& hit, bool newWindow, POINT screenPt) {
     switch (hit.kind) {
         case kHitHome:
-            OpenHome(s);
+            // Clicked again while it's open: back to the folder under it.
+            if (s->homeOpen)
+                CloseHome(s);
+            else
+                OpenHome(s);
             break;
         case kHitFavorite:
             if (hit.index < (int)s->favorites.size()) {
@@ -18007,6 +27736,18 @@ void Activate(WindowState* s, Hit const& hit, bool newWindow, POINT screenPt) {
                 if (!newWindow)
                     CloseHome(s);
             }
+            break;
+        case kHitTreeFolder:
+            if (hit.index < (int)s->treeRows.size()) {
+                NavigateParsingName(s, s->treeRows[hit.index].c_str(),
+                                    newWindow);
+                if (!newWindow)
+                    CloseHome(s);
+            }
+            break;
+        case kHitTreeToggle:
+            if (hit.index < (int)s->treeRows.size())
+                ToggleTreeFolder(s, s->treeRows[hit.index]);
             break;
         case kHitFavoritesHeader:
             s->favoritesExpanded = !s->favoritesExpanded;
@@ -18025,6 +27766,18 @@ void Activate(WindowState* s, Hit const& hit, bool newWindow, POINT screenPt) {
         case kHitShelfClear:
             ClearShelf();
             break;
+        case kHitThisPcOpen:
+            NavigateParsingName(s, L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+                                newWindow);
+            if (!newWindow)
+                CloseHome(s);
+            break;
+        case kHitShelfItem: {
+            std::wstring path = ShelfPathAt(hit.index);
+            if (!path.empty())
+                ClickShelfItem(s, path);
+            break;
+        }
         case kHitSettings:
             SettingsUi::Open(s->hWnd);
             break;
@@ -18075,6 +27828,18 @@ void Activate(WindowState* s, Hit const& hit, bool newWindow, POINT screenPt) {
                 PostMessageW(s->overlay, kMsgSplitToggle, 0, 0);
             else
                 SetViewMode(s, hit.index);
+            break;
+        case kHitTerminal:
+            if (hit.index == 1) {
+                POINT anchor{DipToPx(s, hit.rect.left),
+                             DipToPx(s, hit.rect.bottom)};
+                ClientToScreen(s->overlay, &anchor);
+                ShowTerminalShellMenu(s, anchor);
+            } else if (hit.index == 3) {
+                CloseTerminal(s);
+            } else {
+                ToggleTerminal(s);
+            }
             break;
         default:
             break;
@@ -18424,7 +28189,84 @@ bool EnsureMenuOwnerClass() {
     return g_menuOwnerClassRegistered;
 }
 
-void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt) {
+// The context menu of a folder's entry in Quick access, which has "Unpin from
+// Quick access" (the folder's own menu always offers "Pin to Quick access").
+winrt::com_ptr<IContextMenu> GetQuickAccessEntryMenu(HWND hWnd,
+                                                     std::wstring const& parsing) {
+    PIDLIST_ABSOLUTE folderPidl = nullptr;
+    if (parsing.empty() ||
+        FAILED(SHParseDisplayName(
+            L"shell:::{3936E9E4-D92C-4EEE-A85A-BC16D5EA0819}", nullptr,
+            &folderPidl, 0, nullptr))) {
+        return nullptr;
+    }
+    winrt::com_ptr<IShellFolder> folder;
+    winrt::com_ptr<IEnumIDList> enumerator;
+    if (SUCCEEDED(SHBindToObject(nullptr, folderPidl, nullptr,
+                                 IID_PPV_ARGS(folder.put())))) {
+        folder->EnumObjects(nullptr, SHCONTF_FOLDERS | SHCONTF_NONFOLDERS,
+                            enumerator.put());
+    }
+    winrt::com_ptr<IContextMenu> menu;
+    PITEMID_CHILD child = nullptr;
+    while (enumerator && !menu && enumerator->Next(1, &child, nullptr) == S_OK) {
+        if (PIDLIST_ABSOLUTE pidl = ILCombine(folderPidl, child)) {
+            if (_wcsicmp(GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEPARSING).c_str(),
+                         parsing.c_str()) == 0) {
+                PCUITEMID_CHILD constChild = child;
+                folder->GetUIObjectOf(hWnd, 1, &constChild,
+                                      __uuidof(IContextMenu), nullptr,
+                                      menu.put_void());
+            }
+            ILFree(pidl);
+        }
+        CoTaskMemFree(child);
+    }
+    ILFree(folderPidl);
+    return menu;
+}
+
+// The menu item of a verb, by its canonical name, or 0.
+UINT FindVerbCommand(IContextMenu* menu, HMENU popup, UINT first,
+                     PCWSTR verb) {
+    int count = GetMenuItemCount(popup);
+    for (int i = 0; i < count; i++) {
+        UINT id = GetMenuItemID(popup, i);
+        if (id == (UINT)-1 || id < first)
+            continue;
+        WCHAR name[128] = L"";
+        if (SUCCEEDED(menu->GetCommandString(id - first, GCS_VERBW, nullptr,
+                                             reinterpret_cast<LPSTR>(name),
+                                             ARRAYSIZE(name))) &&
+            _wcsicmp(name, verb) == 0) {
+            return id;
+        }
+    }
+    return 0;
+}
+
+bool InvokeVerb(IContextMenu* menu, HWND hWnd, PCSTR verb, PCWSTR verbW) {
+    HMENU popup = CreatePopupMenu();
+    if (popup)
+        menu->QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL);
+    CMINVOKECOMMANDINFOEX info{sizeof(info)};
+    info.fMask = CMIC_MASK_UNICODE;
+    info.hwnd = hWnd;
+    info.lpVerb = verb;
+    info.lpVerbW = verbW;
+    info.nShow = SW_SHOWNORMAL;
+    HRESULT hr =
+        menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
+    if (popup)
+        DestroyMenu(popup);
+    return SUCCEEDED(hr);
+}
+
+// pinnedParsing: the item is a pinned favorite (its parsing name). Its menu is
+// the folder's own, with "Pin to Quick access" turned into "Unpin from Quick
+// access" (run on the folder's Quick access entry).
+void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt,
+                          std::wstring const& pinnedParsing = {}) {
     winrt::com_ptr<IShellFolder> parent;
     PCUITEMID_CHILD child = nullptr;
     if (!pidl ||
@@ -18442,6 +28284,34 @@ void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt) {
     if (!popup)
         return;
     if (SUCCEEDED(menu->QueryContextMenu(popup, 0, 1, 0x7FFF, CMF_NORMAL))) {
+        UINT unpinCommand = 0;
+        winrt::com_ptr<IContextMenu> entryMenu;
+        if (!pinnedParsing.empty()) {
+            unpinCommand = FindVerbCommand(menu.get(), popup, 1, L"pintohome");
+            if (unpinCommand)
+                entryMenu = GetQuickAccessEntryMenu(s->overlay, pinnedParsing);
+            if (!entryMenu)
+                unpinCommand = 0;
+        }
+        if (unpinCommand) {
+            // The entry's own text, so it's in the system's language.
+            std::wstring text = Tr(L"Unpin from &Quick access");
+            if (HMENU entryPopup = CreatePopupMenu()) {
+                if (SUCCEEDED(entryMenu->QueryContextMenu(entryPopup, 0, 1,
+                                                          0x7FFF, CMF_NORMAL))) {
+                    if (UINT id = FindVerbCommand(entryMenu.get(), entryPopup, 1,
+                                                  L"unpinfromhome")) {
+                        WCHAR buffer[256] = L"";
+                        if (GetMenuStringW(entryPopup, id, buffer,
+                                           ARRAYSIZE(buffer), MF_BYCOMMAND) > 0)
+                            text = buffer;
+                    }
+                }
+                DestroyMenu(entryPopup);
+            }
+            ModifyMenuW(popup, unpinCommand, MF_BYCOMMAND | MF_STRING,
+                        unpinCommand, text.c_str());
+        }
         // The clicked item is the view's selection, in its parent folder.
         MenuOwnerView view;
         MenuOwnerBrowser browser;
@@ -18490,7 +28360,13 @@ void ShowShellContextMenu(WindowState* s, PCIDLIST_ABSOLUTE pidl, POINT pt) {
         }
         s->menu2 = nullptr;
         s->menu3 = nullptr;
-        if (command) {
+        if (command && command == unpinCommand) {
+            if (!InvokeVerb(entryMenu.get(), s->hWnd, "unpinfromhome",
+                            L"unpinfromhome")) {
+                Wh_Log(L"Unpinning %s failed", pinnedParsing.c_str());
+            }
+            PostToAllOverlays(kMsgFavoritesChanged);
+        } else if (command) {
             CMINVOKECOMMANDINFOEX info{sizeof(info)};
             info.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
             info.hwnd = s->hWnd;
@@ -18510,11 +28386,20 @@ void ShowShelfMenu(WindowState* s, std::wstring const& path, POINT pt) {
     HMENU popup = CreatePopupMenu();
     if (!popup)
         return;
-    AppendMenuW(popup, MF_STRING, kOpen, L"Open");
-    AppendMenuW(popup, MF_STRING, kShowInFolder, L"Show in folder");
+    // On a selected item, "Remove" takes the whole selection.
+    if (!s->shelfSelected.count(path)) {
+        s->shelfSelected = {path};
+        s->shelfAnchor = path;
+        InvalidateRect(s->overlay, nullptr, FALSE);
+    }
+    std::vector<std::wstring> selected = ShelfDragItems(s, path);
+    AppendMenuW(popup, MF_STRING, kOpen, Tr(L"Open"));
+    AppendMenuW(popup, MF_STRING, kShowInFolder, Tr(L"Show in folder"));
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(popup, MF_STRING, kRemove, L"Remove from shelf");
-    AppendMenuW(popup, MF_STRING, kClear, L"Clear shelf");
+    AppendMenuW(popup, MF_STRING, kRemove,
+                selected.size() > 1 ? Tr(L"Remove the selected items from shelf")
+                                    : Tr(L"Remove from shelf"));
+    AppendMenuW(popup, MF_STRING, kClear, Tr(L"Clear shelf"));
     SetMenuDefaultItem(popup, kOpen, FALSE);
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     pt.x, pt.y, s->overlay, nullptr);
@@ -18527,7 +28412,7 @@ void ShowShelfMenu(WindowState* s, std::wstring const& path, POINT pt) {
             ShowInFolder(path.c_str());
             break;
         case kRemove:
-            RemoveFromShelf(path);
+            RemoveFromShelf(selected);
             break;
         case kClear:
             ClearShelf();
@@ -18540,23 +28425,40 @@ void Wh_ModSettingsChanged();
 // Right-click on the sidebar outside its items: show or hide the sections.
 // On the Shelf header (onShelf) with items on the shelf, also clear it.
 void ShowSidebarMenu(WindowState* s, POINT pt, bool onShelf) {
-    enum { kClear = 1, kHome, kFavorites, kDrives, kShelf, kSettings };
+    enum {
+        kClear = 1,
+        kHome,
+        kFavorites,
+        kDrives,
+        kOneDrive,
+        kOneDriveOrg,
+        kNetwork,
+        kOtherDevices,
+        kShelf,
+        kSettings
+    };
     HMENU popup = CreatePopupMenu();
     if (!popup)
         return;
     if (onShelf && g_settings.showShelf && !GetShelf().empty()) {
-        AppendMenuW(popup, MF_STRING, kClear, L"Clear shelf");
+        AppendMenuW(popup, MF_STRING, kClear, Tr(L"Clear shelf"));
         AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
     }
     auto toggle = [&](UINT id, bool shown, PCWSTR text) {
         AppendMenuW(popup, MF_STRING | (shown ? MF_CHECKED : 0), id, text);
     };
-    toggle(kHome, g_settings.showHome, L"Show Home");
-    toggle(kFavorites, g_settings.showFavorites, L"Show favorites");
-    toggle(kDrives, g_settings.showDrives, L"Show This PC");
-    toggle(kShelf, g_settings.showShelf, L"Show the shelf");
+    toggle(kHome, g_settings.showHome, Tr(L"Show Home"));
+    toggle(kFavorites, g_settings.showFavorites, Tr(L"Show favorites"));
+    toggle(kDrives, g_settings.showDrives, Tr(L"Show This PC"));
+    // After This PC.
+    toggle(kOneDrive, g_settings.showOneDrive, Tr(L"Show OneDrive"));
+    toggle(kOneDriveOrg, g_settings.showOneDriveOrg,
+           Tr(L"Show OneDrive (org)"));
+    toggle(kNetwork, g_settings.showNetwork, Tr(L"Show Network"));
+    toggle(kOtherDevices, g_settings.showOtherDevices, Tr(L"Show other devices"));
+    toggle(kShelf, g_settings.showShelf, Tr(L"Show the shelf"));
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    toggle(kSettings, g_settings.showSettings, L"Show the settings");
+    toggle(kSettings, g_settings.showSettings, Tr(L"Show the settings"));
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     pt.x, pt.y, s->overlay, nullptr);
     DestroyMenu(popup);
@@ -18580,6 +28482,22 @@ void ShowSidebarMenu(WindowState* s, POINT pt, bool onShelf) {
         case kDrives:
             key = L"sidebar.showDrives";
             shown = !g_settings.showDrives;
+            break;
+        case kOneDrive:
+            key = L"sidebar.showOneDrive";
+            shown = !g_settings.showOneDrive;
+            break;
+        case kOneDriveOrg:
+            key = L"sidebar.showOneDriveOrg";
+            shown = !g_settings.showOneDriveOrg;
+            break;
+        case kNetwork:
+            key = L"sidebar.showNetwork";
+            shown = !g_settings.showNetwork;
+            break;
+        case kOtherDevices:
+            key = L"sidebar.showOtherDevices";
+            shown = !g_settings.showOtherDevices;
             break;
         case kShelf:
             key = L"sidebar.showShelf";
@@ -18685,19 +28603,19 @@ void ShowHomeItemMenu(WindowState* s, int index, POINT pt) {
                    item.kind == HomeKind::File ||
                    item.kind == HomeKind::Command;
     std::wstring path = ExpandEnv(item.target);
-    AppendMenuW(popup, MF_STRING, kOpen, L"Open");
+    AppendMenuW(popup, MF_STRING, kOpen, Tr(L"Open"));
     if (item.kind == HomeKind::Folder)
-        AppendMenuW(popup, MF_STRING, kNewWindow, L"Open in new window");
+        AppendMenuW(popup, MF_STRING, kNewWindow, Tr(L"Open in new window"));
     if (program && !item.admin)
-        AppendMenuW(popup, MF_STRING, kRunAsAdmin, L"Run as administrator");
+        AppendMenuW(popup, MF_STRING, kRunAsAdmin, Tr(L"Run as administrator"));
     if (IsPathKind(item.kind) && PathFileExistsW(path.c_str()))
-        AppendMenuW(popup, MF_STRING, kShowInFolder, L"Show in folder");
+        AppendMenuW(popup, MF_STRING, kShowInFolder, Tr(L"Show in folder"));
     AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(popup, MF_STRING, kProperties, L"Properties\u2026");
+    AppendMenuW(popup, MF_STRING, kProperties, Tr(L"Properties\u2026"));
     AppendMenuW(popup, MF_STRING, kRemove,
                 s->homeSelection.count(index) && s->homeSelection.size() > 1
-                    ? L"Remove selected from Home"
-                    : L"Remove from Home");
+                    ? Tr(L"Remove selected from Home")
+                    : Tr(L"Remove from Home"));
     SetMenuDefaultItem(popup, kOpen, FALSE);
     UINT command = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                     pt.x, pt.y, s->overlay, nullptr);
@@ -18745,18 +28663,37 @@ PCWSTR SplitTooltip(WindowState* s);
 std::wstring TooltipText(WindowState* s, Hit const& hit) {
     switch (hit.kind) {
         case kHitToggle:
-            return s->collapsed ? L"Expand sidebar (Ctrl+B)"
-                                : L"Collapse sidebar (Ctrl+B)";
+            return s->collapsed ? Tr(L"Expand sidebar (Ctrl+B)")
+                                : Tr(L"Collapse sidebar (Ctrl+B)");
         case kHitNav:
-            return hit.index >= 0 && hit.index < 4 ? kNavTooltips[hit.index]
+            // On the Home page, back and up return to the folder Home was
+            // opened from.
+            if (s->homeOpen && hit.index == 0)
+                return Tr(L"Back (to previous folder)");
+            if (s->homeOpen && hit.index == 2)
+                return Tr(L"Up (to previous folder)");
+            return hit.index >= 0 && hit.index < 4 ? Tr(kNavTooltips[hit.index])
                                                    : L"";
         case kHitGit:
-            return L"Branch " + s->gitBranch + L" \u00B7 click to switch branches";
+            return TrF(L"Branch {0} \u00B7 click to switch branches",
+                       {s->gitBranch});
+        case kHitTerminal:
+            switch (hit.index) {
+                case 0:
+                    return s->termOpen ? Tr(L"Hide terminal (Ctrl+`)")
+                                       : Tr(L"Open terminal (Ctrl+`)");
+                case 1:
+                    return Tr(L"Switch shell");
+                case 2:
+                    return Tr(L"Hide terminal (Ctrl+`)");
+                default:
+                    return Tr(L"Close terminal");
+            }
         case kHitViewMode:
             if (hit.index == 2)
                 return SplitTooltip(s);
-            return hit.index == 0 ? L"Details (Ctrl+Shift+6)"
-                                  : L"Large icons (Ctrl+Shift+2)";
+            return hit.index == 0 ? Tr(L"Details (Ctrl+Shift+6)")
+                                  : Tr(L"Large icons (Ctrl+Shift+2)");
         case kHitFavorite:
             return hit.index < (int)s->favorites.size()
                        ? s->favorites[hit.index].name
@@ -18773,9 +28710,11 @@ std::wstring TooltipText(WindowState* s, Hit const& hit) {
                        ? s->drives[hit.index].parsing
                        : L"";
         case kHitHomeGroup:
-            return L"Grouping";
+            return Tr(L"Grouping");
         case kHitShelfClear:
-            return L"Clear shelf";
+            return Tr(L"Clear shelf");
+        case kHitThisPcOpen:
+            return Tr(L"Open This PC");
         default:
             break;
     }
@@ -18783,15 +28722,15 @@ std::wstring TooltipText(WindowState* s, Hit const& hit) {
         return L"";
     switch (hit.kind) {
         case kHitHome:
-            return L"Home";
+            return Tr(L"Home");
         case kHitDrive:
             return hit.index < (int)s->drives.size()
                        ? s->drives[hit.index].name
                        : L"";
         case kHitShelfHeader:
-            return L"Shelf";
+            return Tr(L"Shelf");
         case kHitSettings:
-            return L"Settings";
+            return Tr(L"Settings");
         default:
             return L"";
     }
@@ -18840,6 +28779,7 @@ void CreateTooltip(WindowState* s) {
 enum XamlCommand {
     kCmdToggle,
     kCmdSplit,
+    kCmdNav,  // kCmdNav + 0..3: back, forward, up, refresh.
 };
 
 void RunXamlCommand(HWND hWnd, int command) {
@@ -18856,6 +28796,10 @@ void RunXamlCommand(HWND hWnd, int command) {
             // Not from within the click: it adds a tab to the tab row.
             if (s->overlay)
                 PostMessageW(s->overlay, kMsgSplitToggle, 0, 0);
+            break;
+        default:
+            if (command >= kCmdNav && command < kCmdNav + 4)
+                RunNavCommand(s, command - kCmdNav);
             break;
     }
 }
@@ -18905,6 +28849,24 @@ muxc::Button MakeXamlButton(WindowState* s,
     return button;
 }
 
+// Disabled buttons are dimmed (their glyph has a brush of its own).
+void UpdateTabNavEnabled(WindowState* s) {
+    for (int i = 0; i < 4; i++) {
+        try {
+            auto object = s->tabNavButtons[i].get();
+            auto button = object ? object.try_as<muxc::Button>() : nullptr;
+            if (!button)
+                continue;
+            bool enabled = NavEnabled(s, i);
+            if (button.IsEnabled() != enabled) {
+                button.IsEnabled(enabled);
+                button.Opacity(enabled ? 1.0 : 0.35);
+            }
+        } catch (...) {
+        }
+    }
+}
+
 muxc::FontIcon MakeGlyph(PCWSTR glyph, double size, muxm::Brush const& brush) {
     muxc::FontIcon icon;
     icon.Glyph(glyph);
@@ -18941,8 +28903,8 @@ mux::UIElement MakeSplitIcon(muxm::Brush const& brush) {
 }
 
 PCWSTR SplitTooltip(WindowState* s) {
-    return s->split && s->splitOn ? L"Close split view"
-                                  : L"Split into two panes";
+    return s->split && s->splitOn ? Tr(L"Close split view")
+                                  : Tr(L"Split into two panes");
 }
 
 // The split button's background: lighter while split, and while the mouse
@@ -18977,8 +28939,8 @@ void SetSplitButtonHover(WindowState* s, bool hover) {
 }
 
 PCWSTR ToggleTooltip(WindowState* s) {
-    return s->collapsed ? L"Expand sidebar (Ctrl+B)"
-                        : L"Collapse sidebar (Ctrl+B)";
+    return s->collapsed ? Tr(L"Expand sidebar (Ctrl+B)")
+                        : Tr(L"Collapse sidebar (Ctrl+B)");
 }
 
 void RevokeXamlClicks(WindowState* s) {
@@ -19142,6 +29104,9 @@ void TeardownXamlSidebar(WindowState* s) {
     ClosePopup(s->homeHeaderPopup);
     s->homeHeaderSize = {};
     ClosePopup(s->togglePopup);
+    ClosePopup(s->tabNavPopup);
+    for (auto& weak : s->tabNavButtons)
+        weak = nullptr;
     ClosePopup(s->rightPopup);
     ClosePopup(s->splitPopup);
     s->splitButton = nullptr;
@@ -19608,10 +29573,10 @@ mux::UIElement BuildCloneHeader(WindowState* s,
         PCWSTR tooltip;
         CloneCommand command;
     } buttons[] = {
-        {L"\uE72B", L"Back", kCloneBack},
-        {L"\uE72A", L"Forward", kCloneForward},
-        {L"\uE74A", L"Up", kCloneUp},
-        {L"\uE72C", L"Refresh", kCloneRefresh},
+        {L"\uE72B", Tr(L"Back"), kCloneBack},
+        {L"\uE72A", Tr(L"Forward"), kCloneForward},
+        {L"\uE74A", Tr(L"Up"), kCloneUp},
+        {L"\uE72C", Tr(L"Refresh"), kCloneRefresh},
     };
     double x = 4;
     double buttonsRight = 0;
@@ -19789,7 +29754,8 @@ void UpdateCloneHeader(WindowState* s,
 
 void UpdateXamlSidebar(WindowState* s) {
     if (!s->headerApplied || g_unloading) {
-        if (s->zonePopup || s->togglePopup || s->rightPopup ||
+        if (s->zonePopup || s->togglePopup || s->tabNavPopup ||
+            s->rightPopup ||
             s->splitPopup || s->clonePopup)
             TeardownXamlSidebar(s);
         return;
@@ -19821,9 +29787,10 @@ void UpdateXamlSidebar(WindowState* s) {
         BackdropTintColor tintColor = BackdropTint();
 
         WCHAR key[160];
-        swprintf_s(key, ARRAYSIZE(key), L"%d%d%d%d%d%d%d|%d|%d|%d|%d|%06X",
+        swprintf_s(key, ARRAYSIZE(key), L"%d%d%d%d%d%d%d%d|%d|%d|%d|%d|%06X",
                    zone, favHeader, toggle, toggleInZone, s->collapsed,
-                   NavButtonsInSidebar(s), g_darkMode.load(),
+                   NavButtonsInSidebar(s), NavButtonsInTabs(s),
+                   g_darkMode.load(),
                    (int)dip(s->asideW), (int)zoneHeight,
                    (int)dip(s->clientW - s->panelRight),
                    (int)std::lround(tintColor.alpha * 100),
@@ -19896,6 +29863,36 @@ void UpdateXamlSidebar(WindowState* s) {
                 popup.IsOpen(true);
         } else {
             ClosePopup(s->togglePopup);
+        }
+
+        // The navigation buttons in the tab row, right of it.
+        if (toggle && NavButtonsInTabs(s)) {
+            auto popup = EnsurePopup(s->tabNavPopup, xamlRoot);
+            if (rebuild || !popup.Child()) {
+                muxc::StackPanel row;
+                row.Orientation(muxc::Orientation::Horizontal);
+                double width = dip(Scale(s, kTabNavButtonW));
+                double height = dip(s->tabNavRect.bottom - s->tabNavRect.top);
+                for (int i = 0; i < 4; i++) {
+                    auto button = MakeXamlButton(s, kCmdNav + i, width, height,
+                                                 Tr(kNavTooltips[i]));
+                    button.Content(MakeGlyph(
+                        kNavGlyphs[i], 14,
+                        XamlBrush(NeutralColor(), g_darkMode ? 1.0f : 0.9f)));
+                    row.Children().Append(button);
+                    s->tabNavButtons[i] = TryMakeWeak(button);
+                }
+                popup.Child(row);
+            }
+            popup.HorizontalOffset(dip(s->tabNavRect.left - islandRect.left));
+            popup.VerticalOffset(dip(s->tabNavRect.top - islandRect.top));
+            if (!popup.IsOpen())
+                popup.IsOpen(true);
+            UpdateTabNavEnabled(s);
+        } else {
+            ClosePopup(s->tabNavPopup);
+            for (auto& weak : s->tabNavButtons)
+                weak = nullptr;
         }
 
         // The split button left of the caption buttons.
@@ -20253,7 +30250,7 @@ void CreateNewItem(WindowState* s, MenuContext const& c, bool folder) {
     std::wstring base = c.folder;
     if (base.back() != L'\\')
         base += L'\\';
-    base += folder ? L"New folder" : L"New Text Document";
+    base += folder ? Tr(L"New folder") : Tr(L"New Text Document");
     PCWSTR extension = folder ? L"" : L".txt";
     for (int n = 1; n < 1000; n++) {
         std::wstring path = base;
@@ -20781,7 +30778,7 @@ void ShowCustomMenu(WindowState* s, POINT pt) {
 
     if (GetMenuItemCount(root) <= 0) {
         AppendMenuW(root, MF_STRING | MF_GRAYED, 0,
-                    L"No items (add them in the mod's settings)");
+                    Tr(L"No items (add them in the mod's settings)"));
     }
 
     t_customMenuReclick = {};
@@ -20890,6 +30887,13 @@ LRESULT CALLBACK CustomMenuSubclassProc(HWND hWnd,
                                         UINT_PTR uIdSubclass,
                                         DWORD_PTR dwRefData);
 
+// The file list the custom menu was opened for, and until when File
+// Explorer's own WM_CONTEXTMENU for that click is dropped: it's posted a
+// moment after the button went up, so it came while the custom menu was
+// already open and showed File Explorer's menu too.
+thread_local HWND t_customMenuShownFor = nullptr;
+thread_local ULONGLONG t_customMenuShownUntil = 0;
+
 void DisarmCustomMenu() {
     if (t_customMenuArm.view && IsWindow(t_customMenuArm.view)) {
         RemoveWindowSubclass(t_customMenuArm.view, CustomMenuSubclassProc,
@@ -20902,15 +30906,19 @@ void FireCustomMenu() {
     HWND root = t_customMenuArm.root;
     POINT pt = t_customMenuArm.pt;
     bool windowsMenu = t_customMenuArm.windowsMenu;
+    HWND view = t_customMenuArm.view;
     DisarmCustomMenu();
     if (g_unloading)
         return;
+    t_customMenuShownFor = view;
+    t_customMenuShownUntil = ~0ULL;  // While the menu is open.
     if (WindowState* s = FindWindowState(root)) {
         if (windowsMenu)
             ShowWindowsContextMenu(s, pt);
         else
             ShowCustomMenu(s, pt);
     }
+    t_customMenuShownUntil = GetTickCount64() + 500;
 }
 
 LRESULT CALLBACK CustomMenuSubclassProc(HWND hWnd,
@@ -20927,16 +30935,19 @@ LRESULT CALLBACK CustomMenuSubclassProc(HWND hWnd,
             }
             break;
 
-        case WM_RBUTTONUP: {
-            LRESULT result =
-                DefSubclassProc(hWnd, uMsg, wParam, lParam);
-            // No WM_CONTEXTMENU came while the button went up.
+        case WM_RBUTTONUP:
+            // The file list doesn't get the release: File Explorer's own
+            // (WinUI) menu opens from it without a WM_CONTEXTMENU this
+            // subclass could take, and doesn't block, so both menus showed.
+            // The clicked item was already selected when the button went
+            // down.
             if (t_customMenuArm.view == hWnd) {
-                Wh_Log(L"No WM_CONTEXTMENU after the right button went up");
+                if (GetCapture() == hWnd)
+                    ReleaseCapture();
                 FireCustomMenu();
+                return 0;
             }
-            return result;
-        }
+            break;
 
         case WM_NCDESTROY:
             if (t_customMenuArm.view == hWnd)
@@ -20962,6 +30973,14 @@ bool IsInShellView(HWND hWnd) {
 // takes, just like for Alt+right-click. The file list never sees the middle
 // button, which would open a folder in a new tab.
 void HandleCustomMenuInput(MSG* msg) {
+    if (msg->message == WM_CONTEXTMENU && t_customMenuShownFor &&
+        msg->hwnd == t_customMenuShownFor) {
+        if (GetTickCount64() < t_customMenuShownUntil) {
+            msg->message = WM_NULL;
+            return;
+        }
+        t_customMenuShownFor = nullptr;
+    }
     if (msg->message == WM_MBUTTONUP) {
         if (t_customMenuArm.middle && t_customMenuArm.view == msg->hwnd) {
             msg->message = WM_RBUTTONUP;
@@ -21039,6 +31058,19 @@ LRESULT CALLBACK KeyboardHookProc(int code, WPARAM wParam, LPARAM lParam) {
             return 1;
         }
     }
+    // Ctrl+`: shows or hides the terminal.
+    if (code == HC_ACTION && wParam == VK_OEM_3 && !g_unloading &&
+        g_settings.showTerminalButton && !(lParam & 0x80000000) &&
+        (GetKeyState(VK_CONTROL) & 0x8000) &&
+        !(GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) {
+        HWND focus = GetFocus();
+        HWND root = focus ? GetAncestor(focus, GA_ROOT) : GetActiveWindow();
+        if (WindowState* s = root ? FindWindowState(root) : nullptr) {
+            if (!(lParam & 0x40000000))
+                ToggleTerminal(s);
+            return 1;
+        }
+    }
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
@@ -21051,6 +31083,8 @@ LRESULT CALLBACK KeyboardHookProc(int code, WPARAM wParam, LPARAM lParam) {
 // queue before it's dispatched and handed to the sidebar window instead.
 bool InIslandZone(WindowState* s, POINT pt) {
     if (PtInRect(&s->toggleRect, pt))
+        return true;
+    if (!s->xamlToggle && NavButtonsInTabs(s) && PtInRect(&s->tabNavRect, pt))
         return true;
     return pt.y >= s->panelTop && pt.y < s->tabTop && pt.x >= 0 &&
            pt.x < s->asideW;
@@ -21294,15 +31328,27 @@ void HandleDoubleClickUp(const MSG* msg) {
     }
 }
 
+namespace TouchpadSwipe {
+void OnExplorerMouseInput();
+}
+
 LRESULT CALLBACK GetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION && wParam == PM_REMOVE && !g_unloading) {
         auto* msg = reinterpret_cast<MSG*>(lParam);
+        if (HandleHomeEditInput(msg))
+            return CallNextHookEx(nullptr, code, wParam, lParam);
         HandleSplitButtonInput(msg);
         HandleCustomMenuInput(msg);
         HandleDoubleClickUp(msg);
         HandleOtherPaneInput(msg);
         HandlePaneFocusClick(msg);
         HandleCaptionMouse(msg);
+        if ((msg->message >= WM_MOUSEFIRST && msg->message <= WM_MOUSELAST) ||
+            msg->message == WM_NCMOUSEMOVE ||
+            (msg->message >= WM_POINTERUPDATE &&
+             msg->message <= WM_POINTERLEAVE)) {
+            TouchpadSwipe::OnExplorerMouseInput();
+        }
         if (msg->message != WM_MOUSELEAVE)
             RedirectIslandInput(msg);
     }
@@ -21330,6 +31376,17 @@ void RefreshHeaderHeight(HWND hWnd) {
         return;
     SendMessageW(hWnd, WM_SIZE, SIZE_RESTORED,
                  MAKELPARAM(client.right, client.bottom));
+}
+
+// The header's height comes from XAML's desired size, which is only updated
+// when XAML lays the header out again, after a row was hidden or shown (or the
+// mod's changes were restored). So the height is asked again a few times
+// after that; until then, the rows would be squeezed into the old height.
+void ScheduleHeaderHeight(WindowState* s) {
+    if (!s->overlay)
+        return;
+    s->headerHeightRefreshes = 3;
+    SetTimer(s->overlay, kTimerHeaderHeight, 120, nullptr);
 }
 
 void Attach(HWND hWnd, bool fresh = false) {
@@ -21430,6 +31487,8 @@ void Detach(WindowState* s, bool destroying) {
     s->overlay = nullptr;
     s->tooltip = nullptr;
 
+    CloseTerminal(s, false);
+
     // The panes of a split view stay open as ordinary tabs.
     s->split = false;
     s->splitOn = false;
@@ -21476,6 +31535,10 @@ void Detach(WindowState* s, bool destroying) {
     FreeItems(s->favorites);
     FreeItems(s->drives);
     s->bitmaps.clear();
+    if (s->treeFolderIcon) {
+        DestroyIcon(s->treeFolderIcon);
+        s->treeFolderIcon = nullptr;
+    }
     s->homeBitmaps.clear();
     for (auto const& [path, icon] : s->shelfIcons) {
         if (icon)
@@ -21509,6 +31572,9 @@ void Refresh(WindowState* s) {
     // The split view button was turned off: the split ends too.
     if (s->split && !g_settings.showSplitButton)
         EndSplit(s, true);
+    // The terminal button was turned off: its session ends too.
+    if (!g_settings.showTerminalButton && (s->termHost || s->termOpen))
+        CloseTerminal(s);
     RestoreHeader(s);
     memset(s->regionKey, 0, sizeof(s->regionKey));
     {
@@ -21531,6 +31597,7 @@ void Refresh(WindowState* s) {
     RequestLoad(s, true);
     InvalidateRect(s->overlay, nullptr, FALSE);
     RefreshHeaderHeight(s->hWnd);
+    ScheduleHeaderHeight(s);
     // The file list only repaints what changes, so everything it drew with
     // the previous darkness or colors is repainted.
     RedrawWindow(s->hWnd, nullptr, nullptr,
@@ -21688,6 +31755,59 @@ std::set<HWND> GetTabs(HWND hWnd) {
         tabs.insert(child);
     }
     return tabs;
+}
+
+// Sorts the file lists which are sorted by size again, after the sizes of
+// their folders were counted. Setting the same sort again does nothing, so the
+// name is added as a second column for a moment (`start`), and removed again
+// by a timer: the list ignores a change right after another one.
+void SortBySizeAgain(WindowState* s, bool start) {
+    static const PROPERTYKEY nameKey = []() {
+        PROPERTYKEY k{};
+        PSGetPropertyKeyFromName(L"System.ItemNameDisplay", &k);
+        return k;
+    }();
+    auto sortColumns = [](IFolderView2* view, SORTCOLUMN (&columns)[2]) {
+        int count = 0;
+        if (FAILED(view->GetSortColumnCount(&count)) || count < 1 ||
+            count > 2 || FAILED(view->GetSortColumns(columns, count)) ||
+            !IsEqualPropertyKey(columns[0].propkey, GetSizeKey())) {
+            return 0;
+        }
+        return count;
+    };
+
+    if (!start) {
+        for (auto const& view : std::exchange(s->sizeSortViews, {})) {
+            SORTCOLUMN columns[2]{};
+            if (sortColumns(view.get(), columns) == 2 &&
+                IsEqualPropertyKey(columns[1].propkey, nameKey)) {
+                view->SetSortColumns(columns, 1);
+            }
+        }
+        return;
+    }
+
+    if (!s->sizeSortViews.empty())
+        return;
+    for (HWND tab : GetTabs(s->hWnd)) {
+        auto browser = GetTabShellBrowser(tab);
+        winrt::com_ptr<IShellView> shellView;
+        if (!browser ||
+            FAILED(browser->QueryActiveShellView(shellView.put())) ||
+            !shellView) {
+            continue;
+        }
+        auto view = shellView.try_as<IFolderView2>();
+        SORTCOLUMN columns[2]{};
+        if (!view || sortColumns(view.get(), columns) != 1)
+            continue;
+        columns[1] = {nameKey, SORT_ASCENDING};
+        if (SUCCEEDED(view->SetSortColumns(columns, 2)))
+            s->sizeSortViews.push_back(std::move(view));
+    }
+    if (!s->sizeSortViews.empty())
+        SetTimer(s->overlay, kTimerSizeSort, 50, nullptr);
 }
 
 // Opens the queued folders one by one: asks for a new tab, waits until it
@@ -21851,6 +31971,21 @@ LRESULT CALLBACK CabinetSubclassProc(HWND hWnd,
             return result;
         }
 
+        case WM_APPCOMMAND:
+            // The mouse's back button and the touchpad swipe on the Home
+            // page: back returns to the folder Home was opened from, like
+            // its back button; forward does nothing there.
+            if (s->homeOpen && !g_unloading) {
+                switch (GET_APPCOMMAND_LPARAM(lParam)) {
+                    case APPCOMMAND_BROWSER_BACKWARD:
+                        CloseHome(s);
+                        return TRUE;
+                    case APPCOMMAND_BROWSER_FORWARD:
+                        return TRUE;
+                }
+            }
+            break;
+
         case WM_SIZE:
         case WM_WINDOWPOSCHANGED: {
             LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -21931,6 +32066,12 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
     LRESULT dividerResult;
     if (HandleDividerMouse(s, uMsg, wParam, lParam, &dividerResult))
         return dividerResult;
+    if (HandleTerminalResizeMouse(s, uMsg, lParam, &dividerResult))
+        return dividerResult;
+    if (HandleTerminalScrollMouse(s, uMsg, lParam, &dividerResult))
+        return dividerResult;
+    if (HandleTerminalMouse(s, uMsg, wParam, lParam, &dividerResult))
+        return dividerResult;
 
     switch (uMsg) {
         case WM_ERASEBKGND:
@@ -21956,7 +32097,9 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                 RECT panel = PanelRect(s);
                 if (PtInRect(&panel, pt) &&
                     !PtInRect(&s->viewButtonsRect, pt) &&
-                    !PtInRect(&s->gitRect, pt)) {
+                    !PtInRect(&s->gitRect, pt) &&
+                    !PtInRect(&s->termButtonRect, pt) &&
+                    !PtInRect(&s->termRect, pt)) {
                     return HTTRANSPARENT;
                 }
             }
@@ -21975,6 +32118,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             KillTimer(hWnd, kTimerCaption);
             s->captionTimer = false;
             KillTimer(hWnd, kTimerUnnudge);
+            KillTimer(hWnd, kTimerHeaderHeight);
+            KillTimer(hWnd, kTimerShelfPrune);
             KillTimer(hWnd, kTimerSettle);
             KillTimer(hWnd, kTimerReloadFavorites);
             if (s->dropTarget) {
@@ -22019,13 +32164,80 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             break;
         }
 
+        case WM_SETCURSOR:
+            if (LOWORD(lParam) == HTCLIENT && s->homeOpen) {
+                POINT pt;
+                GetCursorPos(&pt);
+                ScreenToClient(hWnd, &pt);
+                float x = PxToDip(s, pt.x);
+                float y = PxToDip(s, pt.y);
+                auto const& box = s->homeAddressBox;
+                if (x >= box.left && x < box.right && y >= box.top &&
+                    y < box.bottom) {
+                    SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
+                    return TRUE;
+                }
+            }
+            break;
+
+        case WM_SETFOCUS:
+            if (s->homeEditing)
+                RestartHomeCaret(s);
+            break;
+
+        case WM_KILLFOCUS:
+            if (s->homeEditing) {
+                KillTimer(hWnd, kTimerHomeCaret);
+                // Focus moved elsewhere in the window: typing is cancelled.
+                // Another window activated: kept, for when it comes back.
+                HWND to = reinterpret_cast<HWND>(wParam);
+                if (to && GetAncestor(to, GA_ROOT) == s->hWnd)
+                    EndHomeEdit(s, false);
+                else
+                    InvalidateHomeAddress(s);
+            }
+            break;
+
         case WM_TIMER:
+            if (wParam == kTimerHomeCaret) {
+                s->homeCaretOn = !s->homeCaretOn;
+                InvalidateHomeAddress(s);
+                return 0;
+            }
             if (wParam == kTimerTick)
                 OnTick(s);
             else if (wParam == kTimerCaption)
                 OnCaptionTimer(s);
             else if (wParam == kTimerUnnudge)
                 Unnudge(s);
+            else if (wParam == kTimerHeaderHeight) {
+                if (--s->headerHeightRefreshes <= 0 || g_unloading)
+                    KillTimer(hWnd, kTimerHeaderHeight);
+                if (!g_unloading)
+                    RefreshHeaderHeight(s->hWnd);
+            }
+            else if (wParam == kTimerShelfPrune) {
+                std::vector<std::wstring> gone;
+                for (auto it = s->shelfPrune.begin();
+                     it != s->shelfPrune.end();) {
+                    if (!PathExists(*it)) {
+                        gone.push_back(*it);
+                        it = s->shelfPrune.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+                if (s->shelfPrune.empty() || --s->shelfPruneTicks <= 0) {
+                    KillTimer(hWnd, kTimerShelfPrune);
+                    s->shelfPrune.clear();
+                }
+                if (!gone.empty())
+                    RemoveFromShelf(gone);
+            }
+            else if (wParam == kTimerSizeSort) {
+                KillTimer(hWnd, kTimerSizeSort);
+                SortBySizeAgain(s, false);
+            }
             else if (wParam == kTimerEditNewItem)
                 OnEditNewItemTimer(s);
             else if (wParam == kTimerOpenInTab)
@@ -22081,24 +32293,56 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             }
             return 0;
 
+        case kMsgHeaderHeight:
+            RefreshHeaderHeight(s->hWnd);
+            ScheduleHeaderHeight(s);
+            return 0;
+
         case kMsgHeaderLayout: {
             s->layoutPosted = false;
             if (!s->headerApplied)
                 return 0;
-            if (auto object = s->navBar.get())
+            if (auto object = s->navBar.get()) {
                 ApplyNavButtons(s, object.as<mux::FrameworkElement>());
+            }
             AlignHeaderInsets(s);
+            MeasureHiddenCommandBarHeader(s);
+            MeasureRowLayout(s);
             RECT navRect;
-            if (MeasureXamlElement(s, s->navBar, &navRect) &&
+            if (MeasureHeaderTop(s, &navRect) &&
                 navRect.top != s->headerTopPx) {
                 Relayout(s);
             }
+            if (s->homeOpen && MeasureHomeHeader(s))
+                InvalidateRect(hWnd, nullptr, FALSE);
             UpdateRoundedTabs(s);
             return 0;
         }
 
         case kMsgSideData:
             OnSideData(s, reinterpret_cast<SideData*>(lParam));
+            return 0;
+
+        case kMsgTreeData:
+            OnTreeData(s, reinterpret_cast<TreeData*>(lParam));
+            return 0;
+
+        case kMsgFolderSize:
+            if ((wParam & ~kFolderSizeDone) == s->folderSize.job &&
+                !s->folderSize.done) {
+                s->folderSize.size = static_cast<ULONGLONG>(lParam);
+                if (wParam & kFolderSizeDone) {
+                    s->folderSize.done = true;
+                    s->folderSize.cancel = nullptr;
+                }
+                // The status text is made again with the new size.
+                s->statusKey.time = 0;
+                UpdateViewInfo(s);
+            }
+            return 0;
+
+        case kMsgFolderSizesCounted:
+            SortBySizeAgain(s, true);
             return 0;
 
         case kMsgFavoritesChanged:
@@ -22210,8 +32454,11 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                     std::wstring path = ShelfPathAt(s->hits[s->pressed].index);
                     s->pressed = -1;
                     ReleaseCapture();
-                    if (!path.empty())
-                        DragShelfItem(s, path);
+                    if (!path.empty()) {
+                        auto items = ShelfDragItems(s, path);
+                        InvalidateRect(hWnd, nullptr, FALSE);
+                        DragShelfItems(s, items);
+                    }
                 }
             }
             if ((wParam & MK_LBUTTON) && s->pressed >= 0 &&
@@ -22294,6 +32541,28 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
         case WM_LBUTTONDOWN:
         case WM_LBUTTONDBLCLK: {
             int hit = HitTest(s, lParam);
+            // The Home page's address bar: start typing, or place the caret.
+            if (s->homeOpen && hit >= 0 &&
+                s->hits[hit].kind == kHitHomeAddress) {
+                if (!s->homeEditing || uMsg == WM_LBUTTONDBLCLK) {
+                    BeginHomeEdit(s);
+                    s->homeEditAnchor = 0;
+                    s->homeEditCaret =
+                        static_cast<int>(s->homeEditText.size());
+                } else {
+                    int index =
+                        HomeEditIndexAt(s, PxToDip(s, GET_X_LPARAM(lParam)));
+                    s->homeEditCaret = index;
+                    if (!(wParam & MK_SHIFT))
+                        s->homeEditAnchor = index;
+                    BeginHomeEdit(s);
+                }
+                InvalidateRect(hWnd, nullptr, FALSE);
+                return 0;
+            }
+            // A click anywhere else cancels typing.
+            if (s->homeEditing)
+                EndHomeEdit(s, false);
             if (uMsg == WM_LBUTTONDBLCLK && hit >= 0 &&
                 s->hits[hit].kind == kHitShelfItem) {
                 std::wstring path = ShelfPathAt(s->hits[hit].index);
@@ -22321,6 +32590,21 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                 if (IsWindow(hWnd))
                     InvalidateRect(hWnd, nullptr, FALSE);
                 return 0;
+            }
+            // Like a double-click on empty space in a folder goes up, on the
+            // Home page it goes back to the folder Home was opened from.
+            if (uMsg == WM_LBUTTONDBLCLK && s->homeOpen && hit < 0 &&
+                g_settings.doubleClickUp &&
+                !(wParam & (MK_CONTROL | MK_SHIFT))) {
+                RECT area = HomeRect(s);
+                POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                if (PtInRect(&area, pt)) {
+                    s->homeMarquee = false;
+                    if (GetCapture() == hWnd)
+                        ReleaseCapture();
+                    CloseHome(s);
+                    return 0;
+                }
             }
             if (s->homeOpen && hit < 0) {
                 float x = PxToDip(s, GET_X_LPARAM(lParam));
@@ -22423,6 +32707,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             if (hit >= 0) {
                 Hit target = s->hits[hit];
                 if (target.kind == kHitFavorite || target.kind == kHitDrive ||
+                    target.kind == kHitTreeFolder ||
                     target.kind == kHitHomeItem ||
                     target.kind == kHitHomeDrive) {
                     POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -22466,7 +32751,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                                     target.kind == kHitShelfClear);
             } else if (target.kind == kHitFavorite &&
                 target.index < (int)s->favorites.size()) {
-                ShowShellContextMenu(s, s->favorites[target.index].pidl, pt);
+                ShowShellContextMenu(s, s->favorites[target.index].pidl, pt,
+                                     s->favorites[target.index].parsing);
             } else if ((target.kind == kHitDrive ||
                         target.kind == kHitHomeDrive) &&
                        target.index < (int)s->drives.size()) {
@@ -22476,6 +32762,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                     InvalidateRect(hWnd, nullptr, FALSE);
                 }
                 ShowShellContextMenu(s, s->drives[target.index].pidl, pt);
+            } else if (target.kind == kHitTreeFolder &&
+                       target.index < (int)s->treeRows.size()) {
+                PIDLIST_ABSOLUTE pidl =
+                    ILCreateFromPathW(s->treeRows[target.index].c_str());
+                if (pidl) {
+                    ShowShellContextMenu(s, pidl, pt);
+                    ILFree(pidl);
+                }
             } else if (target.kind == kHitShelfItem) {
                 std::wstring path = ShelfPathAt(target.index);
                 if (!path.empty())
@@ -22497,6 +32791,13 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             if (s->homeOpen && pt.x >= s->asideW) {
                 s->homeScroll =
                     std::clamp(s->homeScroll - delta, 0.0f, s->homeMaxScroll);
+            } else if (s->shelfMaxScroll > 0 &&
+                       PxToDip(s, pt.x) >= s->shelfListZone.left &&
+                       PxToDip(s, pt.x) < s->shelfListZone.right &&
+                       PxToDip(s, pt.y) >= s->shelfListZone.top &&
+                       PxToDip(s, pt.y) < s->shelfListZone.bottom) {
+                s->shelfScrollY = std::clamp(s->shelfScrollY - delta, 0.0f,
+                                             s->shelfMaxScroll);
             } else if (s->maxScroll > 0) {
                 s->scrollY =
                     std::clamp(s->scrollY - delta, 0.0f, s->maxScroll);
@@ -22538,6 +32839,19 @@ COLORREF GlassTint() {
         return 0;
     }
     return MixColor(RGB(0, 0, 0), hue, 0.2f * alpha / 255);
+}
+
+// The AMOLED theme's pure black panel, darker than File Explorer's file list
+// (191919): the list's colors are stretched so that its background becomes
+// black and white stays white (DarkenedBlit).
+bool BlackPanel() {
+    return g_darkMode && g_settings.panelColorAuto &&
+           IsBlackPanelTheme(g_settings.theme) && PanelDarkAlpha() == 255;
+}
+
+// The color of the file list's background as shown in the panel.
+COLORREF GlassPanelColor(COLORREF key) {
+    return BlackPanel() ? RGB(0, 0, 0) : AddColor(key, GlassTint());
 }
 
 // Whether a window is a file list (or another DirectUI part of a File
@@ -22777,6 +33091,15 @@ bool DarkenedBlit(HDC hdc,
     int tintR = GetRValue(tint);
     int tintG = GetGValue(tint);
     int tintB = GetBValue(tint);
+    // Black panel: each channel c becomes (c - key) * 255 / (255 - key).
+    bool black = BlackPanel();
+    COLORREF key = g_viewKey;
+    int keyR = std::min<int>(GetRValue(key), 0x40);
+    int keyG = std::min<int>(GetGValue(key), 0x40);
+    int keyB = std::min<int>(GetBValue(key), 0x40);
+    auto stretch = [](int c, int k) {
+        return c <= k ? 0 : (c - k) * 255 / (255 - k);
+    };
     for (int row = 0; row < cy; row++) {
         DWORD* line = buffer->bits + static_cast<size_t>(row) * buffer->width;
         for (int column = 0; column < cx; column++) {
@@ -22792,6 +33115,17 @@ bool DarkenedBlit(HDC hdc,
                 // darkened and tinted panel, not over the bare backdrop,
                 // which would show the wallpaper's hue through them.
                 float keep = 1.0f - pixelAlpha / 255.0f;
+                if (black) {
+                    // Over black: without the list's background under it.
+                    int r = std::max(0, (int)((pixel >> 16) & 0xFF) -
+                                            (int)(keyR * keep + 0.5f));
+                    int g = std::max(0, (int)((pixel >> 8) & 0xFF) -
+                                            (int)(keyG * keep + 0.5f));
+                    int b = std::max(0, (int)(pixel & 0xFF) -
+                                            (int)(keyB * keep + 0.5f));
+                    line[column] = (255u << 24) | (r << 16) | (g << 8) | b;
+                    continue;
+                }
                 int r = std::min(255, (int)((pixel >> 16) & 0xFF) +
                                           (int)(tintR * keep + 0.5f));
                 int g = std::min(255, (int)((pixel >> 8) & 0xFF) +
@@ -22802,7 +33136,12 @@ bool DarkenedBlit(HDC hdc,
                 line[column] = (a << 24) | (r << 16) | (g << 8) | b;
                 continue;
             }
-            if (tint) {
+            if (black) {
+                int r = stretch((pixel >> 16) & 0xFF, keyR);
+                int g = stretch((pixel >> 8) & 0xFF, keyG);
+                int b = stretch(pixel & 0xFF, keyB);
+                pixel = (r << 16) | (g << 8) | b;
+            } else if (tint) {
                 int r = std::min(255, (int)((pixel >> 16) & 0xFF) + tintR);
                 int g = std::min(255, (int)((pixel >> 8) & 0xFF) + tintG);
                 int b = std::min(255, (int)(pixel & 0xFF) + tintB);
@@ -22972,7 +33311,7 @@ int WINAPI FillRect_Hook(HDC hdc, const RECT* rect, HBRUSH brush) {
             GetBrushColor(brush, &ok);
             // Erased like the file list's background, which the rest of the
             // panel matches.
-            COLORREF color = AddColor(g_viewKey, GlassTint());
+            COLORREF color = GlassPanelColor(g_viewKey);
             if (s && s->translucent && ok) {
                 RECT r = *rect;
                 POINT corners[2] = {{r.left, r.top}, {r.right, r.bottom}};
@@ -23267,7 +33606,7 @@ double Luminance(COLORREF color) {
 }
 
 // The selected text's background: the accent, darkened as needed for white
-// text to have a contrast of at least 4.5:1 (many theme accents, like Arke
+// text to have a contrast of at least 4.5:1 (many theme accents, like
 // Orange, are too light for it). The selected text is always white: the edit
 // doesn't reliably take its color from GetSysColor.
 COLORREF SelectionBackground() {
@@ -23650,6 +33989,12 @@ DWORD WINAPI GetSysColor_Hook(int index) {
     return GetSysColor_Original(index);
 }
 
+namespace FileInUse {
+void Wake();
+void Uninitialize();
+void Free();
+}  // namespace FileInUse
+
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
 HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
@@ -23675,6 +34020,11 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
         RenameBox::TryAttach(hWnd, hWndParent);
     if (hWnd)
         OnWindowCreatedForDrag(hWnd);
+    // A file operation's window: the monitor looks for its in-use prompt.
+    if (hWnd && !g_unloading && !IS_INTRESOURCE(lpClassName) &&
+        _wcsicmp(lpClassName, L"OperationStatusWindow") == 0) {
+        FileInUse::Wake();
+    }
     return hWnd;
 }
 
@@ -23684,12 +34034,15 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
 // The gap between the tabs and the panel (glass panel), in DIPs. File
 // Explorer's header (the XAML island) is made taller by it, and the address bar
 // moved down by it, so the address bar keeps its padding inside the panel.
-constexpr int kHeaderGap = 6;
 std::atomic<bool> g_headerGapHooked;
 
 bool HeaderGapActive() {
-    return g_headerGapHooked && g_darkMode && g_settings.headerInPanel;
+    return g_headerGapHooked && g_settings.headerInPanel &&
+           (g_settings.showAddressBar || g_settings.showCommandBar);
 }
+
+int TabRowDip();
+int NavSharePct();
 
 using XamlIslandViewAdapter_GetDesiredSize_t = HRESULT(WINAPI*)(void* pThis,
                                                                  SIZE* size);
@@ -23698,7 +34051,34 @@ XamlIslandViewAdapter_GetDesiredSize_t
 HRESULT WINAPI XamlIslandViewAdapter_GetDesiredSize_Hook(void* pThis,
                                                          SIZE* size) {
     HRESULT hr = XamlIslandViewAdapter_GetDesiredSize_Original(pThis, size);
-    if (SUCCEEDED(hr) && size && !g_unloading && HeaderGapActive()) {
+    // With the row layout, the rows have fixed heights. File Explorer's height
+    // (`size`) is its own, for its layout (star rows, no gap): it doesn't
+    // follow XAML, it's what XAML is given. So the header gets the difference
+    // between the rows shown and File Explorer's rows (measured with the gap
+    // when the gap is on).
+    bool exact = RowLayoutActive() || HiddenRowLayoutActive();
+    double exactDelta = 0;
+    if (exact) {
+        RowLayoutValues layout = GetRowLayout();
+        double shown =
+            (g_settings.showAddressBar ? layout.nav : 0) +
+            (g_settings.showCommandBar ? layout.commandBar : 0) -
+            (RowLayoutActive() ? layout.trim : 0) +
+            CommandBarFirstMarginDip();
+        exactDelta = shown - (layout.nav + layout.commandBar) +
+                     (RowLayoutGap() ? kHeaderGap : 0);
+    }
+    bool gap = HeaderGapActive() && !exact;
+    // Otherwise, with a row hidden: the share of the room below the tabs that
+    // the shown rows keep.
+    int share = 0;
+    bool rowsHidden = (!g_settings.showCommandBar || !g_settings.showAddressBar) &&
+                      !exact && TabRowDip() && NavSharePct();
+    if (rowsHidden) {
+        share = (g_settings.showAddressBar ? NavSharePct() : 0) +
+                (g_settings.showCommandBar ? 100 - NavSharePct() : 0);
+    }
+    if (SUCCEEDED(hr) && size && !g_unloading && (gap || rowsHidden || exact)) {
         // Also before the mod handles the window, so that the header doesn't
         // change its height after the window is shown. The DPI is the one of
         // the thread's File Explorer window.
@@ -23717,7 +34097,20 @@ HRESULT WINAPI XamlIslandViewAdapter_GetDesiredSize_Hook(void* pThis,
             (LPARAM)&find);
         if (find.hWnd) {
             UINT dpi = GetDpiForWindow(find.hWnd);
-            size->cy += MulDiv(kHeaderGap, dpi ? dpi : 96, 96);
+            if (!dpi)
+                dpi = 96;
+            int cy = size->cy;
+            if (gap)
+                cy += MulDiv(kHeaderGap, dpi, 96);
+            if (exact)
+                cy += static_cast<int>(std::lround(exactDelta * dpi / 96));
+            if (rowsHidden) {
+                // The tabs, and the shown rows' share of the rest.
+                int tabs = MulDiv(TabRowDip(), dpi, 96);
+                if (cy > tabs)
+                    cy = tabs + MulDiv(cy - tabs, share, 100);
+            }
+            size->cy = cy;
         }
     }
     return hr;
@@ -23991,10 +34384,2807 @@ bool HookDirectUI() {
 
 bool g_overlayClassRegistered;
 
+////////////////////////////////////////////////////////////////////////////////
+// Change file extension warning
+//
+// Like the Turn off change file extension warning mod (by m417z): the
+// confirmation shell32 shows when a rename changes a file's extension is
+// answered Yes right away ("noExtensionWarning"). Shown through
+// ShellMessageBoxW, or ShellMessageBoxInternal in newer builds; both are
+// variadic, so only the first (register) arguments are declared and the call
+// is passed on as a tail call, which keeps the rest on the stack.
+
+bool IsRenameExtensionWarning(HINSTANCE hAppInst,
+                              LPCWSTR lpcText,
+                              LPCWSTR lpcTitle,
+                              UINT fuStyle) {
+    return g_settings.noExtensionWarning && !g_unloading && hAppInst &&
+           lpcText == MAKEINTRESOURCEW(4112) &&
+           lpcTitle == MAKEINTRESOURCEW(4148) &&
+           fuStyle == (MB_ICONEXCLAMATION | MB_YESNO) &&
+           hAppInst == GetModuleHandleW(L"shell32.dll");
+}
+
+using ShellMessageBoxW_t = int(__cdecl*)(HINSTANCE hAppInst,
+                                         HWND hWnd,
+                                         LPCWSTR lpcText,
+                                         LPCWSTR lpcTitle,
+                                         UINT fuStyle);
+ShellMessageBoxW_t ShellMessageBoxW_Original;
+int __cdecl ShellMessageBoxW_Hook(HINSTANCE hAppInst,
+                                  HWND hWnd,
+                                  LPCWSTR lpcText,
+                                  LPCWSTR lpcTitle,
+                                  UINT fuStyle) {
+    if (IsRenameExtensionWarning(hAppInst, lpcText, lpcTitle, fuStyle))
+        return IDYES;
+    [[clang::musttail]] return ShellMessageBoxW_Original(
+        hAppInst, hWnd, lpcText, lpcTitle, fuStyle);
+}
+
+using ShellMessageBoxInternal_t = int(__cdecl*)(HINSTANCE hAppInst,
+                                                HWND hWnd,
+                                                DWORD dwFlags,
+                                                LPCWSTR lpcText,
+                                                LPCWSTR lpcTitle,
+                                                UINT fuStyle);
+ShellMessageBoxInternal_t ShellMessageBoxInternal_Original;
+int __cdecl ShellMessageBoxInternal_Hook(HINSTANCE hAppInst,
+                                         HWND hWnd,
+                                         DWORD dwFlags,
+                                         LPCWSTR lpcText,
+                                         LPCWSTR lpcTitle,
+                                         UINT fuStyle) {
+    if (IsRenameExtensionWarning(hAppInst, lpcText, lpcTitle, fuStyle))
+        return IDYES;
+    [[clang::musttail]] return ShellMessageBoxInternal_Original(
+        hAppInst, hWnd, dwFlags, lpcText, lpcTitle, fuStyle);
+}
+
+void HookExtensionWarning() {
+    Wh_SetFunctionHook(reinterpret_cast<void*>(ShellMessageBoxW),
+                       reinterpret_cast<void*>(ShellMessageBoxW_Hook),
+                       reinterpret_cast<void**>(&ShellMessageBoxW_Original));
+    HMODULE shlwapi = LoadLibraryExW(L"shlwapi.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (auto internal = shlwapi ? GetProcAddress(shlwapi,
+                                                 "ShellMessageBoxInternal")
+                                : nullptr) {
+        Wh_SetFunctionHook(
+            reinterpret_cast<void*>(internal),
+            reinterpret_cast<void*>(ShellMessageBoxInternal_Hook),
+            reinterpret_cast<void**>(&ShellMessageBoxInternal_Original));
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// File in use
+//
+// When a file operation stops at File Explorer's "File In Use" or "Folder In
+// Use" prompt, a second window ("showFileInUse") lists the programs which
+// hold the item, with the full paths of the item and of the programs, and can
+// end them, end them and press Try Again, or open Task Manager. The approach
+// follows Unlock "Folder In Use" (by LyricsPortal, MIT), but runs inside
+// File Explorer:
+// - The prompt is found with UI Automation in the operation window
+//   (OperationStatusWindow): its Try Again button has the AutomationId
+//   eltInterruptRetryBtn in every display language. A monitor thread watches
+//   these windows while any exist (CreateWindowExW_Hook starts it), and polls
+//   only while one is visible.
+// - The item: to name the program in the prompt, File Explorer asks the
+//   Restart Manager about the file, so RmRegisterResources is hooked to note
+//   the paths. Otherwise (folders) the name shown in the prompt is looked up
+//   in the folders open in File Explorer and in their selections.
+// - The programs: the Restart Manager and the current folders of processes.
+//   File Explorer processes are left out.
+// - The window is a XAML island on a File Explorer window's thread, like the
+//   properties window, or on a thread of its own if no window is open.
+
+namespace FileInUse {
+
+namespace muxh = winrt::Microsoft::UI::Xaml::Hosting;
+using winrt::Windows::UI::Color;
+
+constexpr WCHAR kClassName[] = L"ExplorerNewLookFileInUse_" WH_MOD_ID;
+constexpr WCHAR kRetryId[] = L"eltInterruptRetryBtn";
+constexpr WCHAR kOperationClass[] = L"OperationStatusWindow";
+constexpr UINT kMsgEndDone = WM_APP + 1;
+constexpr UINT_PTR kTimerShow = 1;
+
+void Log(PCWSTR format, ...) {
+    WCHAR text[1024];
+    va_list args;
+    va_start(args, format);
+    _vsnwprintf_s(text, ARRAYSIZE(text), _TRUNCATE, format, args);
+    va_end(args);
+    Wh_Log(L"%s", text);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Restart Manager
+
+using RmStartSession_t = DWORD(WINAPI*)(DWORD*, DWORD, WCHAR[]);
+using RmRegisterResources_t = DWORD(WINAPI*)(DWORD,
+                                             UINT,
+                                             LPCWSTR[],
+                                             UINT,
+                                             RM_UNIQUE_PROCESS[],
+                                             UINT,
+                                             LPCWSTR[]);
+using RmGetList_t =
+    DWORD(WINAPI*)(DWORD, UINT*, UINT*, RM_PROCESS_INFO[], LPDWORD);
+using RmEndSession_t = DWORD(WINAPI*)(DWORD);
+
+RmStartSession_t g_rmStartSession;
+RmRegisterResources_t g_rmRegisterResources;
+RmGetList_t g_rmGetList;
+RmEndSession_t g_rmEndSession;
+RmRegisterResources_t RmRegisterResources_Original;
+
+// The paths File Explorer asked the Restart Manager about lately.
+struct RecentPath {
+    std::wstring path;
+    ULONGLONG tick;
+};
+std::mutex g_recentMutex;
+std::vector<RecentPath> g_recent;
+// Changes when File Explorer asks: a prompt is probably being shown.
+std::atomic<int> g_rmGeneration;
+HANDLE g_monitorWake;
+// Set while the mod itself asks, so that its own paths aren't noted.
+thread_local bool t_ownQuery;
+
+DWORD WINAPI RmRegisterResources_Hook(DWORD session,
+                                      UINT nFiles,
+                                      LPCWSTR files[],
+                                      UINT nApplications,
+                                      RM_UNIQUE_PROCESS applications[],
+                                      UINT nServices,
+                                      LPCWSTR services[]) {
+    if (nFiles && files && !t_ownQuery && !g_unloading &&
+        g_settings.showFileInUse) {
+        ULONGLONG now = GetTickCount64();
+        std::lock_guard<std::mutex> lock(g_recentMutex);
+        for (UINT i = 0; i < nFiles && i < 64; i++) {
+            if (files[i] && *files[i]) {
+                g_recent.push_back({files[i], now});
+                Log(L"File in use: Restart Manager asked about %s", files[i]);
+            }
+        }
+        if (g_recent.size() > 64)
+            g_recent.erase(g_recent.begin(), g_recent.end() - 64);
+        g_rmGeneration++;
+        if (g_monitorWake)
+            SetEvent(g_monitorWake);
+    }
+    return RmRegisterResources_Original(session, nFiles, files, nApplications,
+                                        applications, nServices, services);
+}
+
+void HookDirectUiPrompt();
+
+void Hook() {
+    // Before anything can wake the monitor.
+    g_monitorWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HookDirectUiPrompt();
+    HMODULE rm = LoadLibraryExW(L"rstrtmgr.dll", nullptr,
+                                LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!rm)
+        return;
+    g_rmStartSession = reinterpret_cast<RmStartSession_t>(
+        GetProcAddress(rm, "RmStartSession"));
+    g_rmRegisterResources = reinterpret_cast<RmRegisterResources_t>(
+        GetProcAddress(rm, "RmRegisterResources"));
+    g_rmGetList =
+        reinterpret_cast<RmGetList_t>(GetProcAddress(rm, "RmGetList"));
+    g_rmEndSession =
+        reinterpret_cast<RmEndSession_t>(GetProcAddress(rm, "RmEndSession"));
+    if (g_rmRegisterResources) {
+        Wh_SetFunctionHook(
+            reinterpret_cast<void*>(g_rmRegisterResources),
+            reinterpret_cast<void*>(RmRegisterResources_Hook),
+            reinterpret_cast<void**>(&RmRegisterResources_Original));
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// The prompt, through DirectUI
+//
+// The operation window is DirectUI (dui70.dll). The prompt's elements have
+// IDs: eltInterruptRetryBtn (Try Again), eltItemName, eltInterruptDescription
+// (the same in every display language). UI Automation can't be used: inside
+// File Explorer it doesn't reach the DirectUI elements. The elements are only
+// touched on the window's own thread.
+
+using StrToID_t = ATOM(WINAPI*)(LPCWSTR);
+using Element_FindDescendent_t = void*(WINAPI*)(void* element, ATOM id);
+using Element_GetBool_t = bool(WINAPI*)(void* element);
+using Element_GetInt_t = int(WINAPI*)(void* element);
+using Element_GetContentString_t = PCWSTR(WINAPI*)(void* element,
+                                                   void** value);
+using HWNDElement_GetHWND_t = HWND(WINAPI*)(void* element);
+using Element_DefaultAction_t = HRESULT(WINAPI*)(void* element);
+
+StrToID_t g_strToId;
+Element_FindDescendent_t g_findDescendent;
+Element_GetBool_t g_getVisible;
+Element_GetInt_t g_getWidth;
+Element_GetContentString_t g_getContentString;
+HWNDElement_GetHWND_t g_hwndElementGetHwnd;
+using Element_GetID_t = ATOM(WINAPI*)(void* element);
+Element_GetID_t g_getId;
+void (*g_valueRelease)(void*);
+// The slot of DefaultAction in DirectUI elements' vtables.
+int g_defaultActionSlot = -1;
+
+void HookDirectUiPrompt() {
+    HMODULE dui = LoadLibraryExW(L"dui70.dll", nullptr,
+                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!dui)
+        return;
+    g_strToId = reinterpret_cast<StrToID_t>(GetProcAddress(dui, "StrToID"));
+    g_findDescendent = reinterpret_cast<Element_FindDescendent_t>(
+        GetProcAddress(dui, "?FindDescendent@Element@DirectUI@@QEAAPEAV12@G@Z"));
+    g_getVisible = reinterpret_cast<Element_GetBool_t>(
+        GetProcAddress(dui, "?GetVisible@Element@DirectUI@@QEAA_NXZ"));
+    g_getWidth = reinterpret_cast<Element_GetInt_t>(
+        GetProcAddress(dui, "?GetWidth@Element@DirectUI@@QEAAHXZ"));
+    g_getContentString = reinterpret_cast<Element_GetContentString_t>(
+        GetProcAddress(dui, "?GetContentString@Element@DirectUI@@QEAAPEBGPEAPEAVValue@2@@Z"));
+    g_hwndElementGetHwnd = reinterpret_cast<HWNDElement_GetHWND_t>(
+        GetProcAddress(dui, "?GetHWND@HWNDElement@DirectUI@@UEAAPEAUHWND__@@XZ"));
+    g_getId = reinterpret_cast<Element_GetID_t>(
+        GetProcAddress(dui, "?GetID@Element@DirectUI@@QEAAGXZ"));
+    g_valueRelease = reinterpret_cast<void (*)(void*)>(
+        GetProcAddress(dui, "?Release@Value@DirectUI@@QEAAXXZ"));
+    // Button::DefaultAction (which clicks) in Button's vtable.
+    auto* vtable = reinterpret_cast<void**>(
+        GetProcAddress(dui, "??_7Button@DirectUI@@6B@"));
+    void* defaultAction = reinterpret_cast<void*>(
+        GetProcAddress(dui, "?DefaultAction@Button@DirectUI@@UEAAJXZ"));
+    if (vtable && defaultAction) {
+        for (int i = 0; i < 400; i++) {
+            if (vtable[i] == defaultAction) {
+                g_defaultActionSlot = i;
+                break;
+            }
+        }
+    }
+    Log(L"File in use: DirectUI %d%d%d%d%d%d, DefaultAction slot %d",
+        g_strToId != nullptr, g_findDescendent != nullptr,
+        g_getVisible != nullptr, g_getWidth != nullptr,
+        g_getContentString != nullptr, g_hwndElementGetHwnd != nullptr,
+        g_defaultActionSlot);
+}
+
+bool IsReadable(void const* p, size_t size) {
+    MEMORY_BASIC_INFORMATION info;
+    if (!p || !VirtualQuery(p, &info, sizeof(info)) ||
+        info.State != MEM_COMMIT ||
+        (info.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+        !(info.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+                          PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE))) {
+        return false;
+    }
+    auto end = reinterpret_cast<BYTE const*>(info.BaseAddress) +
+               info.RegionSize;
+    return reinterpret_cast<BYTE const*>(p) + size <= end;
+}
+
+// The HWNDElement of a DirectUIHWND window, checked: its vtable is in a
+// module and it says it belongs to the window.
+void* RootElement(HWND dui) {
+    if (!g_hwndElementGetHwnd)
+        return nullptr;
+    for (int which = 0; which < 2; which++) {
+        void* p = reinterpret_cast<void*>(
+            which == 0 ? GetWindowLongPtrW(dui, GWLP_USERDATA)
+                       : (GetClassLongPtrW(dui, GCL_CBWNDEXTRA) >= 8
+                              ? GetWindowLongPtrW(dui, 0)
+                              : 0));
+        if (!IsReadable(p, 0x100))
+            continue;
+        void* vtable = *reinterpret_cast<void**>(p);
+        HMODULE module = nullptr;
+        if (!IsReadable(vtable, sizeof(void*)) ||
+            !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                static_cast<LPCWSTR>(vtable), &module)) {
+            continue;
+        }
+        if (g_hwndElementGetHwnd(p) == dui)
+            return p;
+    }
+    return nullptr;
+}
+
+struct PromptQuery {
+    bool debug = false;
+    bool press = false;
+    bool pressed = false;
+    std::wstring description;  // The prompt's message.
+    bool found = false;
+    std::vector<std::wstring> texts;
+};
+
+thread_local bool t_debugPrompt;
+thread_local int t_walked;
+
+// Depth first through the children (FindDescendent doesn't reach the
+// prompt's elements).
+void* WalkFind(void* element, ATOM atom, int depth) {
+    if (!element || depth > 60 || t_walked > 20000)
+        return nullptr;
+    t_walked++;
+    ATOM elementId = g_getId(element);
+    if (elementId == atom)
+        return element;
+    void* value = nullptr;
+    void* children = Element_GetChildren(element, &value);
+    void* found = nullptr;
+    if (children) {
+        DWORD header = *reinterpret_cast<DWORD*>(children);
+        DWORD count = std::min<DWORD>(header & 0x0FFFFFFF, 10000);
+        void** items =
+            (header & 0x10000000)
+                ? *reinterpret_cast<void***>(static_cast<BYTE*>(children) + 8)
+                : reinterpret_cast<void**>(static_cast<BYTE*>(children) + 8);
+        for (DWORD i = 0; items && i < count && !found; i++)
+            found = WalkFind(items[i], atom, depth + 1);
+    }
+    if (value && Value_Release)
+        Value_Release(value);
+    return found;
+}
+
+void* FindElement(void* root, PCWSTR id) {
+    ATOM atom = g_strToId(id);
+    if (!atom)
+        return nullptr;
+    if (void* element = g_findDescendent(root, atom))
+        return element;
+    if (!g_getId || !Element_GetChildren)
+        return nullptr;
+    t_walked = 0;
+    void* element = WalkFind(root, atom, 0);
+    return element;
+}
+
+std::wstring ContentString(void* element) {
+    if (!element || !g_getContentString)
+        return L"";
+    void* value = nullptr;
+    PCWSTR text = g_getContentString(element, &value);
+    std::wstring result = text ? text : L"";
+    if (value && g_valueRelease)
+        g_valueRelease(value);
+    return result;
+}
+
+// UI Automation on the window's own thread: from other threads of this
+// process it doesn't reach the DirectUI elements.
+winrt::com_ptr<IUIAutomationElement> FindById(IUIAutomation* automation,
+                                              IUIAutomationElement* root,
+                                              PCWSTR id) {
+    VARIANT value;
+    VariantInit(&value);
+    value.vt = VT_BSTR;
+    value.bstrVal = SysAllocString(id);
+    winrt::com_ptr<IUIAutomationCondition> condition;
+    HRESULT hr = automation->CreatePropertyCondition(
+        UIA_AutomationIdPropertyId, value, condition.put());
+    VariantClear(&value);
+    winrt::com_ptr<IUIAutomationElement> element;
+    if (SUCCEEDED(hr))
+        root->FindFirst(TreeScope_Descendants, condition.get(), element.put());
+    return element;
+}
+
+void QueryPromptUiaOnThread(HWND operation, PromptQuery& query) {
+    winrt::com_ptr<IUIAutomation> automation;
+    winrt::com_ptr<IUIAutomationElement> root;
+    if (FAILED(CoCreateInstance(kClsidCUIAutomation, nullptr,
+                                CLSCTX_INPROC_SERVER, __uuidof(IUIAutomation),
+                                automation.put_void())) ||
+        FAILED(automation->ElementFromHandle(operation, root.put())) ||
+        !root) {
+        return;
+    }
+    auto button = FindById(automation.get(), root.get(), kRetryId);
+    BOOL offscreen = TRUE;
+    if (button)
+        button->get_CurrentIsOffscreen(&offscreen);
+    if (!button || offscreen)
+        return;
+    query.found = true;
+    for (PCWSTR id : {L"eltItemName", L"eltInterruptDescription"}) {
+        auto element = FindById(automation.get(), root.get(), id);
+        BSTR name = nullptr;
+        if (element && SUCCEEDED(element->get_CurrentName(&name)) && name) {
+            if (*name) {
+                query.texts.push_back(name);
+                if (wcscmp(id, L"eltInterruptDescription") == 0)
+                    query.description = name;
+            }
+            SysFreeString(name);
+        }
+    }
+    if (query.press) {
+        winrt::com_ptr<IUIAutomationInvokePattern> invoke;
+        HRESULT hr = button->GetCurrentPatternAs(UIA_InvokePatternId,
+                                                 IID_PPV_ARGS(invoke.put()));
+        if (SUCCEEDED(hr) && invoke)
+            hr = invoke->Invoke();
+        Log(L"File in use: Try Again pressed: %08X",
+            static_cast<unsigned>(hr));
+        query.pressed = SUCCEEDED(hr) && invoke;
+    }
+}
+
+// On the window's thread.
+void QueryPromptOnThread(HWND operation, PromptQuery& query) {
+    // UI Automation first; DirectUI's own lookup as a fallback.
+    QueryPromptUiaOnThread(operation, query);
+    if (query.found)
+        return;
+    struct Ctx {
+        PromptQuery* query;
+    } ctx{&query};
+    EnumChildWindows(
+        operation,
+        [](HWND child, LPARAM lParam) -> BOOL {
+            auto& query = *reinterpret_cast<Ctx*>(lParam)->query;
+            if (!IsWindowClass(child, L"DirectUIHWND"))
+                return TRUE;
+            void* root = RootElement(child);
+            if (!root)
+                return TRUE;
+            void* button = FindElement(root, kRetryId);
+            if (!button || !g_getVisible(button) || g_getWidth(button) <= 0)
+                return TRUE;
+            query.found = true;
+            for (PCWSTR id : {L"eltItemName", L"eltInterruptDescription"}) {
+                std::wstring text = ContentString(FindElement(root, id));
+                if (!text.empty()) {
+                    if (wcscmp(id, L"eltInterruptDescription") == 0)
+                        query.description = text;
+                    query.texts.push_back(std::move(text));
+                }
+            }
+            if (query.press && g_defaultActionSlot >= 0) {
+                auto* vtable = *reinterpret_cast<void***>(button);
+                auto action = reinterpret_cast<Element_DefaultAction_t>(
+                    vtable[g_defaultActionSlot]);
+                HRESULT hr = action(button);
+                Log(L"File in use: Try Again pressed: %08X",
+                    static_cast<unsigned>(hr));
+            }
+            return FALSE;
+        },
+        reinterpret_cast<LPARAM>(&ctx));
+}
+
+// A query sent to the operation window's thread. It's on the heap and shared:
+// SendMessageTimeoutW can return while the hook still runs (UIA can take
+// longer), and then only the hook's copy is used.
+struct PromptCall {
+    HWND operation;
+    bool debug;
+    PromptQuery query;
+};
+
+std::mutex g_promptCallsMutex;
+// By cookie (the message's wParam), so that each hook call runs only its
+// own query.
+std::map<WPARAM, std::shared_ptr<PromptCall>> g_promptCalls;
+std::atomic<WPARAM> g_promptCookie;
+// Hook calls running now: unloading waits for them (WaitForPromptHooks).
+std::atomic<int> g_promptHookCalls;
+
+UINT PromptMessage() {
+    static const UINT message =
+        RegisterWindowMessageW(L"ExplorerNewLookFileInUse_" WH_MOD_ID);
+    return message;
+}
+
+LRESULT CALLBACK PromptHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    g_promptHookCalls++;
+    auto* cwp = reinterpret_cast<CWPSTRUCT*>(lParam);
+    if (code == HC_ACTION && cwp->message == PromptMessage()) {
+        std::shared_ptr<PromptCall> call;
+        {
+            std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+            auto it = g_promptCalls.find(cwp->wParam);
+            if (it != g_promptCalls.end()) {
+                call = std::move(it->second);
+                g_promptCalls.erase(it);
+            }
+        }
+        if (call && !g_unloading) {
+            t_debugPrompt = call->debug;
+            QueryPromptOnThread(call->operation, call->query);
+            t_debugPrompt = false;
+        }
+    }
+    LRESULT result = CallNextHookEx(nullptr, code, wParam, lParam);
+    g_promptHookCalls--;
+    return result;
+}
+
+// Like RunFromWindowThread, but gives up if the thread doesn't answer.
+bool QueryPrompt(HWND operation, PromptQuery& query) {
+    if (!g_strToId || !g_findDescendent || !g_getVisible || !g_getWidth ||
+        !IsWindow(operation) || g_unloading) {
+        return false;
+    }
+    DWORD thread = GetWindowThreadProcessId(operation, nullptr);
+    if (!thread)
+        return false;
+    auto call = std::make_shared<PromptCall>();
+    call->operation = operation;
+    call->debug = query.debug;
+    call->query = query;
+    WPARAM cookie = ++g_promptCookie;
+    {
+        std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+        g_promptCalls[cookie] = call;
+    }
+    bool ok = false;
+    HHOOK hook =
+        SetWindowsHookExW(WH_CALLWNDPROC, PromptHookProc, nullptr, thread);
+    if (hook) {
+        DWORD_PTR result = 0;
+        ok = SendMessageTimeoutW(operation, PromptMessage(), cookie, 0,
+                                 SMTO_ABORTIFHUNG, 3000, &result) != 0;
+        UnhookWindowsHookEx(hook);
+    }
+    bool ran;
+    {
+        std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+        ran = g_promptCalls.erase(cookie) == 0;
+    }
+    // On a timeout the hook may still be running: its results aren't used.
+    if (!ok || !ran)
+        return false;
+    query = std::move(call->query);
+    return true;
+}
+
+// Called on unload, after the monitor has stopped: waits for hook calls
+// that outlived their SendMessageTimeoutW.
+void WaitForPromptHooks() {
+    while (g_promptHookCalls > 0)
+        Sleep(10);
+    std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+    g_promptCalls.clear();
+}
+
+bool IsPromptShown(HWND operation,
+                   std::vector<std::wstring>* texts = nullptr,
+                   std::wstring* description = nullptr) {
+    PromptQuery query;
+    query.debug = texts != nullptr;
+    QueryPrompt(operation, query);
+    if (texts)
+        *texts = std::move(query.texts);
+    if (description)
+        *description = std::move(query.description);
+    return query.found;
+}
+
+void PressRetry(HWND operation) {
+    PromptQuery query;
+    query.press = true;
+    QueryPrompt(operation, query);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// The item and the programs using it
+
+struct Blocker {
+    DWORD pid = 0;
+    std::wstring name;  // The app's name, or the program's file name.
+    std::wstring path;  // The program.
+    std::wstring held;  // The file or folder it has open, if known.
+    HANDLE process = nullptr;
+    bool canEnd = false;
+    bool ended = false;
+};
+
+struct Session {
+    HWND operation = nullptr;
+    std::vector<std::wstring> texts;
+    std::wstring description;  // File Explorer's message in the prompt.
+    std::vector<std::wstring> targets;
+    bool folder = false;
+    std::vector<Blocker> blockers;  // Changed on the window's thread only.
+    std::atomic<HWND> ui{nullptr};
+    std::atomic<bool> gone{false};     // The prompt was closed.
+    std::atomic<bool> retried{false};  // Try Again was pressed by the mod.
+    std::atomic<ULONGLONG> retriedAt{0};
+    std::mutex failedMutex;
+    std::vector<std::wstring> failed;  // Couldn't be ended (last attempt).
+
+    ~Session() {
+        for (auto& blocker : blockers) {
+            if (blocker.process)
+                CloseHandle(blocker.process);
+        }
+    }
+};
+
+bool PathStartsWith(std::wstring path, std::wstring root) {
+    while (path.size() > 3 && path.back() == L'\\')
+        path.pop_back();
+    while (root.size() > 3 && root.back() == L'\\')
+        root.pop_back();
+    if (root.empty() || path.size() < root.size() ||
+        _wcsnicmp(path.c_str(), root.c_str(), root.size()) != 0) {
+        return false;
+    }
+    return path.size() == root.size() || path[root.size()] == L'\\' ||
+           root.back() == L'\\';
+}
+
+std::wstring ProcessImagePath(HANDLE process) {
+    WCHAR path[MAX_PATH * 2];
+    DWORD size = ARRAYSIZE(path);
+    if (!process || !QueryFullProcessImageNameW(process, 0, path, &size))
+        return L"";
+    return path;
+}
+
+// The program's description ("Windows PowerShell"), or its file name.
+std::wstring ProgramName(std::wstring const& path, std::wstring fallback) {
+    static const PROPERTYKEY kFileDescription = {
+        {0x0CEF7D53,
+         0xFA64,
+         0x11D1,
+         {0xA2, 0x03, 0x00, 0x00, 0xF8, 0x1F, 0xED, 0xEE}},
+        3};
+    if (!path.empty()) {
+        winrt::com_ptr<IShellItem2> item;
+        PWSTR description = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr,
+                                                  IID_PPV_ARGS(item.put()))) &&
+            SUCCEEDED(item->GetString(kFileDescription, &description)) &&
+            description) {
+            std::wstring result = Trimmed(description);
+            CoTaskMemFree(description);
+            if (!result.empty())
+                return result;
+        }
+        if (fallback.empty())
+            fallback = PathFindFileNameW(path.c_str());
+    }
+    return fallback;
+}
+
+// File Explorer processes (this one included) are never listed: ending them
+// would end the desktop and the taskbar too.
+std::set<DWORD> ExcludedProcesses() {
+    std::set<DWORD> excluded{GetCurrentProcessId()};
+    WCHAR self[MAX_PATH * 2];
+    DWORD selfLength = GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return excluded;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    for (BOOL more = Process32FirstW(snapshot, &entry); more;
+         more = Process32NextW(snapshot, &entry)) {
+        if (_wcsicmp(entry.szExeFile, L"explorer.exe") != 0)
+            continue;
+        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                                     entry.th32ProcessID);
+        std::wstring path = ProcessImagePath(process);
+        if (process)
+            CloseHandle(process);
+        // Unknown: left out too, to be safe.
+        if (path.empty() || !selfLength || _wcsicmp(path.c_str(), self) == 0)
+            excluded.insert(entry.th32ProcessID);
+    }
+    CloseHandle(snapshot);
+    return excluded;
+}
+
+HANDLE OpenBlocker(DWORD pid, DWORD extra, bool& canEnd) {
+    HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE |
+                                     PROCESS_QUERY_LIMITED_INFORMATION | extra,
+                                 FALSE, pid);
+    canEnd = process != nullptr;
+    if (!process) {
+        process = OpenProcess(
+            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | extra, FALSE,
+            pid);
+    }
+    return process;
+}
+
+// Takes `process` (closed if the program is listed already).
+void AddBlocker(std::vector<Blocker>& blockers,
+                DWORD pid,
+                std::wstring const& name,
+                HANDLE process,
+                bool canEnd,
+                std::wstring const& held) {
+    for (auto& blocker : blockers) {
+        if (blocker.pid == pid) {
+            if (blocker.held.empty())
+                blocker.held = held;
+            if (blocker.name.empty())
+                blocker.name = name;
+            if (process)
+                CloseHandle(process);
+            return;
+        }
+    }
+    Blocker blocker;
+    blocker.pid = pid;
+    blocker.name = name;
+    blocker.process = process;
+    blocker.canEnd = canEnd && process;
+    blocker.held = held;
+    blockers.push_back(std::move(blocker));
+}
+
+void CollectFiles(std::wstring const& path,
+                  std::vector<std::wstring>& files,
+                  size_t limit) {
+    DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+        return;
+    files.push_back(path);
+    if (!(attributes & FILE_ATTRIBUTE_DIRECTORY))
+        return;
+    std::vector<std::wstring> stack{path};
+    while (!stack.empty() && files.size() < limit && !g_unloading) {
+        std::wstring folder = stack.back();
+        stack.pop_back();
+        WIN32_FIND_DATAW data;
+        HANDLE find = FindFirstFileExW((folder + L"\\*").c_str(),
+                                       FindExInfoBasic, &data,
+                                       FindExSearchNameMatch, nullptr,
+                                       FIND_FIRST_EX_LARGE_FETCH);
+        if (find == INVALID_HANDLE_VALUE)
+            continue;
+        do {
+            if (!wcscmp(data.cFileName, L".") || !wcscmp(data.cFileName, L".."))
+                continue;
+            std::wstring full = folder + L"\\" + data.cFileName;
+            files.push_back(full);
+            if ((data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                !(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+                stack.push_back(full);
+            }
+        } while (files.size() < limit && FindNextFileW(find, &data));
+        FindClose(find);
+    }
+}
+
+void FindWithRestartManager(std::vector<std::wstring> const& files,
+                            std::wstring const& held,
+                            std::set<DWORD> const& excluded,
+                            std::vector<Blocker>& blockers) {
+    if (!g_rmStartSession || !g_rmRegisterResources || !g_rmGetList ||
+        !g_rmEndSession || files.empty()) {
+        return;
+    }
+    DWORD session = 0;
+    WCHAR key[CCH_RM_SESSION_KEY + 1] = {};
+    if (g_rmStartSession(&session, 0, key) != ERROR_SUCCESS)
+        return;
+    t_ownQuery = true;
+    for (size_t i = 0; i < files.size(); i += 500) {
+        std::vector<LPCWSTR> batch;
+        for (size_t j = i; j < files.size() && j < i + 500; j++)
+            batch.push_back(files[j].c_str());
+        g_rmRegisterResources(session, static_cast<UINT>(batch.size()),
+                              batch.data(), 0, nullptr, 0, nullptr);
+    }
+    t_ownQuery = false;
+    UINT needed = 0;
+    UINT count = 0;
+    DWORD reasons = 0;
+    std::vector<RM_PROCESS_INFO> info;
+    DWORD result = g_rmGetList(session, &needed, &count, nullptr, &reasons);
+    if (result == ERROR_MORE_DATA && needed) {
+        info.resize(needed);
+        count = needed;
+        result = g_rmGetList(session, &needed, &count, info.data(), &reasons);
+        if (result != ERROR_SUCCESS)
+            count = 0;
+    } else {
+        count = 0;
+    }
+    for (UINT i = 0; i < count; i++) {
+        DWORD pid = info[i].Process.dwProcessId;
+        if (pid <= 4 || excluded.count(pid))
+            continue;
+        bool canEnd = false;
+        HANDLE process = OpenBlocker(pid, 0, canEnd);
+        if (process) {
+            // Not a later process with the same id.
+            FILETIME created, exited, kernel, user;
+            if (!GetProcessTimes(process, &created, &exited, &kernel, &user) ||
+                CompareFileTime(&created, &info[i].Process.ProcessStartTime)) {
+                CloseHandle(process);
+                continue;
+            }
+        }
+        AddBlocker(blockers, pid, info[i].strAppName, process, canEnd, held);
+    }
+    g_rmEndSession(session);
+}
+
+using NtQueryInformationProcess_t =
+    LONG(NTAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+
+// The current folder of a process, read from its PEB.
+bool ProcessCurrentFolder(HANDLE process, std::wstring& folder) {
+    auto query = reinterpret_cast<NtQueryInformationProcess_t>(GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess"));
+    if (!query)
+        return false;
+    auto read = [&](ULONG_PTR address, void* data, SIZE_T size) {
+        return ReadProcessMemory(process, reinterpret_cast<LPCVOID>(address),
+                                 data, size, nullptr) != 0;
+    };
+    BOOL wow64 = FALSE;
+    IsWow64Process(process, &wow64);
+    if (!wow64) {
+        struct {
+            PVOID reserved1;
+            PVOID peb;
+            PVOID reserved2[2];
+            ULONG_PTR pid;
+            PVOID reserved3;
+        } basic{};
+        if (query(process, 0 /* ProcessBasicInformation */, &basic,
+                  sizeof(basic), nullptr) < 0 ||
+            !basic.peb) {
+            return false;
+        }
+        ULONG_PTR parameters = 0;
+        if (!read(reinterpret_cast<ULONG_PTR>(basic.peb) + 0x20, &parameters,
+                  sizeof(parameters)) ||
+            !parameters) {
+            return false;
+        }
+        struct {
+            USHORT length;
+            USHORT maximumLength;
+            ULONG pad;
+            ULONG_PTR buffer;
+        } string{};
+        if (!read(parameters + 0x38, &string, sizeof(string)) ||
+            !string.buffer || !string.length) {
+            return false;
+        }
+        folder.assign(string.length / sizeof(WCHAR), L'\0');
+        return read(string.buffer, folder.data(), string.length);
+    }
+    ULONG_PTR peb32 = 0;
+    if (query(process, 26 /* ProcessWow64Information */, &peb32,
+              sizeof(peb32), nullptr) < 0 ||
+        !peb32) {
+        return false;
+    }
+    ULONG parameters = 0;
+    if (!read(peb32 + 0x10, &parameters, sizeof(parameters)) || !parameters)
+        return false;
+    struct {
+        USHORT length;
+        USHORT maximumLength;
+        ULONG buffer;
+    } string{};
+    if (!read(parameters + 0x24, &string, sizeof(string)) || !string.buffer ||
+        !string.length) {
+        return false;
+    }
+    folder.assign(string.length / sizeof(WCHAR), L'\0');
+    return read(string.buffer, folder.data(), string.length);
+}
+
+void FindByCurrentFolder(std::wstring const& root,
+                         std::set<DWORD> const& excluded,
+                         std::vector<Blocker>& blockers) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE)
+        return;
+    PROCESSENTRY32W entry{sizeof(entry)};
+    for (BOOL more = Process32FirstW(snapshot, &entry); more && !g_unloading;
+         more = Process32NextW(snapshot, &entry)) {
+        DWORD pid = entry.th32ProcessID;
+        if (pid <= 4 || excluded.count(pid))
+            continue;
+        bool canEnd = false;
+        HANDLE process = OpenBlocker(
+            pid, PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, canEnd);
+        if (!process)
+            continue;
+        std::wstring folder;
+        if (ProcessCurrentFolder(process, folder) &&
+            PathStartsWith(folder, root)) {
+            while (folder.size() > 3 && folder.back() == L'\\')
+                folder.pop_back();
+            AddBlocker(blockers, pid, L"", process, canEnd, folder);
+        } else {
+            CloseHandle(process);
+        }
+    }
+    CloseHandle(snapshot);
+}
+
+bool IsFileNameText(std::wstring const& text) {
+    return !text.empty() && text.size() < MAX_PATH &&
+           text.find_first_of(L"\\/:*?\"<>|\r\n\t") == std::wstring::npos &&
+           text != L"." && text != L"..";
+}
+
+// The prompt shows the name, without the extension if extensions are hidden.
+bool NameMatches(std::wstring const& path,
+                 std::vector<std::wstring> const& texts) {
+    PCWSTR name = PathFindFileNameW(path.c_str());
+    PCWSTR extension = PathFindExtensionW(name);
+    std::wstring stem(name, extension - name);
+    for (auto const& text : texts) {
+        if (_wcsicmp(text.c_str(), name) == 0 ||
+            (!stem.empty() && _wcsicmp(text.c_str(), stem.c_str()) == 0)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void AddUnique(std::vector<std::wstring>& paths, std::wstring path) {
+    while (path.size() > 3 && path.back() == L'\\')
+        path.pop_back();
+    for (auto const& existing : paths) {
+        if (_wcsicmp(existing.c_str(), path.c_str()) == 0)
+            return;
+    }
+    paths.push_back(std::move(path));
+}
+
+std::wstring FolderItemPath(FolderItem* item) {
+    BSTR path = nullptr;
+    std::wstring result;
+    if (item && SUCCEEDED(item->get_Path(&path)) && path) {
+        result = path;
+        SysFreeString(path);
+    }
+    return result;
+}
+
+// The folders open in File Explorer (and the desktop) and their selections.
+void GetExplorerState(std::vector<std::wstring>& folders,
+                      std::vector<std::wstring>& selected) {
+    winrt::com_ptr<IShellWindows> windows;
+    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+                                IID_PPV_ARGS(windows.put())))) {
+        return;
+    }
+    auto add = [&](IDispatch* dispatch) {
+        winrt::com_ptr<IWebBrowser2> browser;
+        winrt::com_ptr<IDispatch> document;
+        winrt::com_ptr<IShellFolderViewDual> view;
+        if (!dispatch ||
+            FAILED(dispatch->QueryInterface(IID_PPV_ARGS(browser.put()))) ||
+            FAILED(browser->get_Document(document.put())) || !document ||
+            FAILED(document->QueryInterface(IID_PPV_ARGS(view.put())))) {
+            return;
+        }
+        winrt::com_ptr<Folder> folder;
+        winrt::com_ptr<Folder2> folder2;
+        winrt::com_ptr<FolderItem> self;
+        if (SUCCEEDED(view->get_Folder(folder.put())) && folder &&
+            SUCCEEDED(folder->QueryInterface(IID_PPV_ARGS(folder2.put()))) &&
+            SUCCEEDED(folder2->get_Self(self.put()))) {
+            std::wstring path = FolderItemPath(self.get());
+            if (path.size() > 2 && path[1] == L':')
+                AddUnique(folders, path);
+            else if (path.starts_with(L"\\\\") && path.find(L"::") == std::wstring::npos)
+                AddUnique(folders, path);
+        }
+        winrt::com_ptr<FolderItems> items;
+        long count = 0;
+        if (FAILED(view->SelectedItems(items.put())) || !items ||
+            FAILED(items->get_Count(&count))) {
+            return;
+        }
+        for (long i = 0; i < count && i < 1000; i++) {
+            VARIANT index;
+            VariantInit(&index);
+            index.vt = VT_I4;
+            index.lVal = i;
+            winrt::com_ptr<FolderItem> item;
+            if (SUCCEEDED(items->Item(index, item.put())) && item) {
+                std::wstring path = FolderItemPath(item.get());
+                if (!path.empty() && path.find(L"::") == std::wstring::npos)
+                    AddUnique(selected, path);
+            }
+        }
+    };
+    long count = 0;
+    windows->get_Count(&count);
+    for (long i = 0; i < count && i < 100; i++) {
+        VARIANT index;
+        VariantInit(&index);
+        index.vt = VT_I4;
+        index.lVal = i;
+        winrt::com_ptr<IDispatch> dispatch;
+        if (SUCCEEDED(windows->Item(index, dispatch.put())) && dispatch)
+            add(dispatch.get());
+    }
+    VARIANT empty;
+    VariantInit(&empty);
+    long hWnd = 0;
+    winrt::com_ptr<IDispatch> desktop;
+    if (SUCCEEDED(windows->FindWindowSW(&empty, &empty, SWC_DESKTOP, &hWnd,
+                                        SWFO_NEEDDISPATCH, desktop.put())) &&
+        desktop) {
+        add(desktop.get());
+    }
+    WCHAR desktopPath[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY, nullptr, 0,
+                                   desktopPath))) {
+        AddUnique(folders, desktopPath);
+    }
+}
+
+std::vector<std::wstring> ResolveTargets(
+    std::vector<std::wstring> const& texts) {
+    std::vector<std::wstring> targets;
+    std::vector<std::wstring> names;
+    for (auto const& text : texts) {
+        if (IsFileNameText(text))
+            names.push_back(text);
+    }
+    if (names.empty())
+        return targets;
+
+    // What File Explorer asked the Restart Manager about, newest first.
+    {
+        ULONGLONG now = GetTickCount64();
+        std::lock_guard<std::mutex> lock(g_recentMutex);
+        for (auto it = g_recent.rbegin(); it != g_recent.rend(); ++it) {
+            if (now - it->tick < 30000 && NameMatches(it->path, names) &&
+                GetFileAttributesW(it->path.c_str()) !=
+                    INVALID_FILE_ATTRIBUTES) {
+                AddUnique(targets, it->path);
+                break;
+            }
+        }
+    }
+    if (!targets.empty())
+        return targets;
+
+    std::vector<std::wstring> folders;
+    std::vector<std::wstring> selected;
+    GetExplorerState(folders, selected);
+
+    for (auto const& path : selected) {
+        if (NameMatches(path, names))
+            AddUnique(targets, path);
+    }
+    if (!targets.empty())
+        return targets;
+
+    // The name in a folder open in File Explorer (the item may not be
+    // selected any more).
+    for (auto const& folder : folders) {
+        for (auto const& name : names) {
+            std::wstring path = folder + L"\\" + name;
+            if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                AddUnique(targets, path);
+                continue;
+            }
+            // Without its extension.
+            WIN32_FIND_DATAW data;
+            HANDLE find = FindFirstFileW((path + L".*").c_str(), &data);
+            if (find == INVALID_HANDLE_VALUE)
+                continue;
+            do {
+                std::wstring found = folder + L"\\" + data.cFileName;
+                if (NameMatches(found, {name}))
+                    AddUnique(targets, found);
+            } while (FindNextFileW(find, &data));
+            FindClose(find);
+        }
+    }
+    if (!targets.empty())
+        return targets;
+
+    // Inside the selected folders.
+    for (auto const& path : selected) {
+        DWORD attributes = GetFileAttributesW(path.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES ||
+            !(attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            continue;
+        }
+        std::vector<std::wstring> files;
+        CollectFiles(path, files, 20000);
+        for (auto const& file : files) {
+            if (NameMatches(file, names))
+                AddUnique(targets, file);
+        }
+    }
+    return targets;
+}
+
+void FindBlockers(Session& session) {
+    std::set<DWORD> excluded = ExcludedProcesses();
+    std::vector<Blocker> blockers;
+    for (auto const& target : session.targets) {
+        if (g_unloading)
+            return;
+        std::vector<std::wstring> files;
+        CollectFiles(target, files, 5000);
+        DWORD attributes = GetFileAttributesW(target.c_str());
+        bool folder = attributes != INVALID_FILE_ATTRIBUTES &&
+                      (attributes & FILE_ATTRIBUTE_DIRECTORY);
+        FindWithRestartManager(files, folder ? L"" : target, excluded,
+                               blockers);
+        if (folder)
+            FindByCurrentFolder(target, excluded, blockers);
+    }
+    for (auto& blocker : blockers) {
+        blocker.path = ProcessImagePath(blocker.process);
+        // The Restart Manager gives the app's name; the others give the
+        // file name ("powershell.exe"), and then the description is nicer.
+        if (blocker.name.empty() ||
+            (blocker.name.size() > 4 &&
+             _wcsicmp(blocker.name.c_str() + blocker.name.size() - 4,
+                      L".exe") == 0)) {
+            blocker.name = ProgramName(blocker.path, blocker.name);
+        }
+        if (blocker.name.empty())
+            blocker.name = TrF(L"Process {0}", {std::to_wstring(blocker.pid)});
+    }
+    std::sort(blockers.begin(), blockers.end(),
+              [](Blocker const& a, Blocker const& b) {
+                  return _wcsicmp(a.name.c_str(), b.name.c_str()) < 0;
+              });
+    session.blockers = std::move(blockers);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// The window
+
+struct Ui {
+    HWND hWnd = nullptr;
+    std::shared_ptr<Session> session;
+    bool ownThread = false;
+    bool shown = false;
+    bool busy = false;
+    muxh::DesktopWindowXamlSource source{nullptr};
+    mux::FrameworkElement root{nullptr};
+    muxc::StackPanel body{nullptr};
+    mux::FrameworkElement footer{nullptr};
+    muxc::StackPanel list{nullptr};
+    muxc::InfoBar info{nullptr};
+    muxc::Button end{nullptr};
+    muxc::CheckBox continueAfter{nullptr};
+    muxc::Button cancel{nullptr};
+    std::vector<muxc::CheckBox> checks;  // One per blocker.
+    std::vector<mux::FrameworkElement> rows;
+};
+
+std::mutex g_uisMutex;
+std::set<HWND> g_uis;
+bool g_classRegistered = false;
+
+Ui* FromWindow(HWND hWnd) {
+    return IsWindow(hWnd)
+               ? reinterpret_cast<Ui*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA))
+               : nullptr;
+}
+
+mux::FrameworkElement LoadXaml(std::wstring xaml) {
+    TranslateXaml(xaml);
+    try {
+        return mux::Markup::XamlReader::Load(xaml).as<mux::FrameworkElement>();
+    } catch (...) {
+        // Without the accent style, in case the app doesn't have it.
+        PCWSTR accent = L"Style=\"{StaticResource AccentButtonStyle}\"";
+        size_t pos = xaml.find(accent);
+        if (pos == std::wstring::npos)
+            throw;
+        xaml.erase(pos, wcslen(accent));
+        return mux::Markup::XamlReader::Load(xaml).as<mux::FrameworkElement>();
+    }
+}
+
+std::wstring Markup(bool dark) {
+    // Compact: the item, the programs and the buttons; the window's caption
+    // says "File in use".
+    std::wstring xaml = LR"XAML(
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      RequestedTheme="THEME">
+  <Grid.RowDefinitions>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel x:Name="Body" Padding="16,12,16,12" Spacing="8">
+      <Border x:Name="ItemCard" CornerRadius="8" Padding="12,10"
+              BorderThickness="1"
+              Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <Grid ColumnSpacing="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="40"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid Width="40" Height="40" VerticalAlignment="Center">
+            <Image x:Name="ItemImage" Width="40" Height="40"/>
+            <FontIcon x:Name="ItemGlyph" FontSize="32"
+                      Visibility="Collapsed"/>
+            <!-- A lock badge: the item is locked by a program. -->
+            <Border Width="18" Height="18" CornerRadius="9"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Margin="0,0,-4,-4"
+                    Background="{ThemeResource SystemFillColorCautionBrush}">
+              <FontIcon Glyph="&#xE72E;" FontSize="10" Foreground="Black"/>
+            </Border>
+          </Grid>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+            <TextBlock x:Name="ItemName" FontSize="15" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis"
+                       IsTextSelectionEnabled="True"/>
+            <TextBlock x:Name="ItemDetails" FontSize="12" Opacity="0.75"
+                       TextTrimming="CharacterEllipsis"
+                       IsTextSelectionEnabled="True"/>
+            <TextBlock x:Name="ItemPath" FontSize="12" Opacity="0.6"
+                       TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <TextBlock x:Name="Message" FontSize="12" Opacity="0.8"
+                 TextWrapping="Wrap" Visibility="Collapsed"/>
+      <Grid x:Name="ListHeader" Margin="0,4,0,0">
+        <TextBlock x:Name="ListTitle" Text="Programs using it" FontSize="12"
+                   Opacity="0.8" VerticalAlignment="Center"/>
+        <HyperlinkButton x:Name="TaskManager" HorizontalAlignment="Right"
+                         Padding="4,2" FontSize="12">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <FontIcon Glyph="&#xE9D9;" FontSize="12"/>
+            <TextBlock Text="Task Manager"/>
+          </StackPanel>
+        </HyperlinkButton>
+      </Grid>
+      <StackPanel x:Name="List" Spacing="4"/>
+      <InfoBar x:Name="Info" IsClosable="False" IsOpen="False"
+               Severity="Error"/>
+      <TextBlock x:Name="Note" FontSize="12" Opacity="0.65"
+                 TextWrapping="Wrap"
+                 Text="Ending a program closes it right away. Unsaved work in it is lost."/>
+    </StackPanel>
+  </ScrollViewer>
+  <Grid x:Name="Footer" Grid.Row="1" Padding="16,12" ColumnSpacing="8"
+        Background="FOOTER">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <CheckBox x:Name="Continue" IsChecked="True" MinWidth="0"
+              VerticalAlignment="Center"
+              Content="Continue after ending"/>
+    <Button x:Name="End" Grid.Column="2" MinWidth="96"
+            Content="End processes" ACCENT/>
+    <Button x:Name="Cancel" Grid.Column="3" MinWidth="80" Content="Cancel"/>
+  </Grid>
+</Grid>)XAML";
+    auto replace = [&](std::wstring const& from, std::wstring const& to) {
+        size_t pos = xaml.find(from);
+        if (pos != std::wstring::npos)
+            xaml.replace(pos, from.size(), to);
+    };
+    replace(L"THEME", dark ? L"Dark" : L"Light");
+    replace(L"FOOTER", dark ? L"#33000000" : L"#66FFFFFF");
+    replace(L"ACCENT", L"Style=\"{StaticResource AccentButtonStyle}\"");
+    return xaml;
+}
+
+constexpr WCHAR kRowMarkup[] = LR"XAML(
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        CornerRadius="6" Padding="8,6,4,6" BorderThickness="1"
+        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+  <Grid ColumnSpacing="8">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="24"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <CheckBox x:Name="Check" MinWidth="0" Padding="0" IsChecked="True"
+              VerticalAlignment="Center"/>
+    <Image x:Name="Icon" Grid.Column="1" Width="24" Height="24"
+           VerticalAlignment="Center"/>
+    <FontIcon x:Name="Glyph" Grid.Column="1" Glyph="&#xECAA;" FontSize="18"
+              Visibility="Collapsed"/>
+    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock x:Name="Name" FontWeight="SemiBold"
+                   TextTrimming="CharacterEllipsis"
+                   IsTextSelectionEnabled="True"/>
+        <TextBlock x:Name="Pid" FontSize="12" Opacity="0.6"
+                   IsTextSelectionEnabled="True"
+                   VerticalAlignment="Bottom" Margin="0,0,0,1"/>
+      </StackPanel>
+      <TextBlock x:Name="Path" FontSize="12" Opacity="0.65"
+                 TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+      <TextBlock x:Name="Info" FontSize="12" Opacity="0.65"
+                 TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                 Visibility="Collapsed"/>
+    </StackPanel>
+    <Button x:Name="Open" Grid.Column="3" VerticalAlignment="Center"
+            Padding="6" Background="Transparent" BorderThickness="0"
+            ToolTipService.ToolTip="Open file location">
+      <FontIcon Glyph="&#xE838;" FontSize="14"/>
+    </Button>
+  </Grid>
+</Border>)XAML";
+
+// "TXT File · 6 bytes · Modified 13.12.2026 00:46", like File Explorer's
+// prompt (no size for folders).
+std::wstring ItemDetails(std::wstring const& path) {
+    std::wstring details;
+    auto add = [&](std::wstring const& part) {
+        if (!part.empty())
+            details += (details.empty() ? L"" : L" \u00B7 ") + part;
+    };
+    SHFILEINFOW info{};
+    if (SHGetFileInfoW(path.c_str(), 0, &info, sizeof(info),
+                       SHGFI_TYPENAME)) {
+        add(info.szTypeName);
+    }
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
+        if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            WCHAR size[64];
+            ULONGLONG bytes =
+                (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) |
+                data.nFileSizeLow;
+            if (StrFormatByteSizeW(static_cast<LONGLONG>(bytes), size,
+                                   ARRAYSIZE(size))) {
+                add(size);
+            }
+        }
+        FILETIME local;
+        SYSTEMTIME time;
+        WCHAR date[64];
+        WCHAR clock[64];
+        if (FileTimeToLocalFileTime(&data.ftLastWriteTime, &local) &&
+            FileTimeToSystemTime(&local, &time) &&
+            GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, &time,
+                            nullptr, date, ARRAYSIZE(date), nullptr) &&
+            GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &time,
+                            nullptr, clock, ARRAYSIZE(clock))) {
+            add(TrF(L"Modified {0}",
+                    {std::wstring(date) + L" " + clock}));
+        }
+    }
+    return details;
+}
+
+muxm::ImageSource IconImage(HWND hWnd,
+                            std::wstring const& path,
+                            int size = 32) {
+    if (path.empty())
+        return nullptr;
+    HomeItem item;
+    item.kind = HomeKind::File;
+    item.target = path;
+    UINT dpi = GetDpiForWindow(hWnd);
+    try {
+        return XamlEditor::MakeItemImage(item,
+                                         MulDiv(size, dpi ? dpi : 96, 96));
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+void UpdateButtons(Ui* ui) {
+    bool any = false;
+    for (size_t i = 0; i < ui->checks.size(); i++) {
+        auto checked = ui->checks[i].IsChecked();
+        if (!ui->session->blockers[i].ended && checked && checked.Value())
+            any = true;
+    }
+    ui->end.IsEnabled(any && !ui->busy);
+}
+
+struct EndJob {
+    std::shared_ptr<Session> session;
+    std::vector<size_t> indexes;
+    bool retry = false;
+    HWND ui = nullptr;
+};
+
+// Ends the chosen programs, waits for them to exit, and presses Try Again
+// if all of them ended.
+DWORD WINAPI EndThread(LPVOID param) {
+    std::unique_ptr<EndJob> job(static_cast<EndJob*>(param));
+    Session& session = *job->session;
+    std::vector<HANDLE> waits;
+    std::vector<std::wstring> failed;
+    for (size_t index : job->indexes) {
+        Blocker const& blocker = session.blockers[index];
+        if (!blocker.process || !blocker.canEnd ||
+            !TerminateProcess(blocker.process, 1)) {
+            if (blocker.process &&
+                WaitForSingleObject(blocker.process, 0) == WAIT_OBJECT_0) {
+                continue;  // Exited by itself.
+            }
+            failed.push_back(blocker.name + L" (PID " +
+                             std::to_wstring(blocker.pid) + L")");
+            continue;
+        }
+        if (waits.size() < MAXIMUM_WAIT_OBJECTS)
+            waits.push_back(blocker.process);
+    }
+    if (!waits.empty()) {
+        WaitForMultipleObjects(static_cast<DWORD>(waits.size()), waits.data(),
+                               TRUE, 3000);
+    }
+    if (job->retry && failed.empty() && !g_unloading && !session.gone) {
+        // The file system lets go of the handles a moment later.
+        Sleep(300);
+        session.retriedAt = GetTickCount64();
+        session.retried = true;
+        PressRetry(session.operation);
+    }
+    {
+        std::lock_guard<std::mutex> lock(session.failedMutex);
+        session.failed = std::move(failed);
+    }
+    PostMessageW(job->ui, kMsgEndDone, 0, 0);
+    return 0;
+}
+
+void End(Ui* ui, bool retry) {
+    if (ui->busy)
+        return;
+    auto job = std::make_unique<EndJob>();
+    job->session = ui->session;
+    job->retry = retry;
+    job->ui = ui->hWnd;
+    for (size_t i = 0; i < ui->checks.size(); i++) {
+        auto checked = ui->checks[i].IsChecked();
+        if (!ui->session->blockers[i].ended && checked && checked.Value())
+            job->indexes.push_back(i);
+    }
+    if (job->indexes.empty())
+        return;
+    ui->busy = true;
+    ui->info.IsOpen(false);
+    UpdateButtons(ui);
+    if (StartWorkerThread(EndThread, job.get())) {
+        job.release();
+    } else {
+        ui->busy = false;
+        UpdateButtons(ui);
+    }
+}
+
+void OnEndDone(Ui* ui) {
+    ui->busy = false;
+    std::vector<std::wstring> failed;
+    {
+        std::lock_guard<std::mutex> lock(ui->session->failedMutex);
+        failed = ui->session->failed;
+    }
+    // The ended ones leave the list.
+    auto& blockers = ui->session->blockers;
+    for (size_t i = 0; i < blockers.size(); i++) {
+        if (!blockers[i].ended && blockers[i].process &&
+            WaitForSingleObject(blockers[i].process, 0) == WAIT_OBJECT_0) {
+            blockers[i].ended = true;
+            ui->rows[i].Visibility(mux::Visibility::Collapsed);
+        }
+    }
+    if (failed.empty()) {
+        PostMessageW(ui->hWnd, WM_CLOSE, 0, 0);
+        return;
+    }
+    std::wstring names;
+    for (auto const& name : failed)
+        names += (names.empty() ? L"" : L", ") + name;
+    ui->info.Title(Tr(L"Some programs couldn't be ended"));
+    ui->info.Message(TrF(L"{0}. They may be running as administrator.",
+                         {names}));
+    ui->info.IsOpen(true);
+    UpdateButtons(ui);
+}
+
+void OpenTaskManager() {
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.lpFile = L"taskmgr.exe";
+    info.nShow = SW_SHOWNORMAL;
+    ShellExecuteExW(&info);
+}
+
+// The window's height follows its content (up to most of the screen).
+void FitHeight(Ui* ui) {
+    if (!ui->body || !ui->footer)
+        return;
+    double content = ui->body.ActualHeight() + ui->footer.ActualHeight();
+    if (content <= 0)
+        return;
+    UINT dpi = GetDpiForWindow(ui->hWnd);
+    if (!dpi)
+        dpi = 96;
+    RECT window;
+    GetWindowRect(ui->hWnd, &window);
+    RECT client;
+    GetClientRect(ui->hWnd, &client);
+    int frame = (window.bottom - window.top) - client.bottom;
+    int height = static_cast<int>(std::ceil(content * dpi / 96.0)) + frame;
+    MONITORINFO monitor{sizeof(monitor)};
+    GetMonitorInfoW(MonitorFromWindow(ui->hWnd, MONITOR_DEFAULTTONEAREST),
+                    &monitor);
+    int maxHeight = (monitor.rcWork.bottom - monitor.rcWork.top) * 85 / 100;
+    height = std::min(height, maxHeight);
+    if (std::abs(height - (window.bottom - window.top)) > 1) {
+        int top = window.top;
+        if (top + height > monitor.rcWork.bottom)
+            top = std::max<int>(monitor.rcWork.top, monitor.rcWork.bottom - height);
+        SetWindowPos(ui->hWnd, nullptr, window.left, top,
+                     window.right - window.left, height,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if (!ui->shown) {
+        ui->shown = true;
+        KillTimer(ui->hWnd, kTimerShow);
+        ShowWindow(ui->hWnd, SW_SHOWNORMAL);
+        SetForegroundWindow(ui->hWnd);
+    }
+}
+
+void Build(Ui* ui) {
+    Session& session = *ui->session;
+    bool dark = g_darkMode;
+    auto root = LoadXaml(Markup(dark));
+    ui->root = root;
+    auto find = [&](PCWSTR name) { return root.FindName(name); };
+    ui->body = find(L"Body").as<muxc::StackPanel>();
+    ui->footer = find(L"Footer").as<mux::FrameworkElement>();
+    ui->list = find(L"List").as<muxc::StackPanel>();
+    ui->info = find(L"Info").as<muxc::InfoBar>();
+    ui->end = find(L"End").as<muxc::Button>();
+    ui->continueAfter = find(L"Continue").as<muxc::CheckBox>();
+    ui->cancel = find(L"Cancel").as<muxc::Button>();
+    HWND hWnd = ui->hWnd;
+
+    std::wstring target =
+        session.targets.empty() ? std::wstring() : session.targets[0];
+    size_t count = session.blockers.size();
+    // Only shown when there's nothing to end.
+    std::wstring message;
+    if (!count && !target.empty()) {
+        message = Tr(L"No program using it was found. It may be held by File "
+                     L"Explorer itself (the preview pane or thumbnails), by "
+                     L"the system, or by a program running as "
+                     L"administrator.");
+    } else if (!count) {
+        message = Tr(L"The item couldn't be found, so the programs using it "
+                     L"are unknown. Task Manager shows the running "
+                     L"programs.");
+    }
+    if (!message.empty()) {
+        auto messageText = find(L"Message").as<muxc::TextBlock>();
+        messageText.Text(message);
+        messageText.Visibility(mux::Visibility::Visible);
+    }
+
+
+    // The item.
+    if (target.empty()) {
+        find(L"ItemCard").as<mux::UIElement>().Visibility(
+            mux::Visibility::Collapsed);
+    } else {
+        find(L"ItemName").as<muxc::TextBlock>().Text(
+            PathFindFileNameW(target.c_str()));
+        std::wstring paths;
+        for (auto const& path : session.targets)
+            paths += (paths.empty() ? L"" : L"\n") + path;
+        find(L"ItemPath").as<muxc::TextBlock>().Text(paths);
+        find(L"ItemDetails").as<muxc::TextBlock>().Text(ItemDetails(target));
+        auto image = IconImage(hWnd, target, 40);
+        auto itemImage = find(L"ItemImage").as<muxc::Image>();
+        auto itemGlyph = find(L"ItemGlyph").as<muxc::FontIcon>();
+        if (image) {
+            itemImage.Source(image);
+        } else {
+            itemImage.Visibility(mux::Visibility::Collapsed);
+            itemGlyph.Glyph(session.folder ? L"\xE8B7" : L"\xE7C3");
+            itemGlyph.Visibility(mux::Visibility::Visible);
+        }
+    }
+
+    // The programs.
+    if (!count) {
+        find(L"ListTitle").as<mux::UIElement>().Visibility(
+            mux::Visibility::Collapsed);
+        ui->end.Visibility(mux::Visibility::Collapsed);
+        ui->continueAfter.Visibility(mux::Visibility::Collapsed);
+        find(L"Note").as<mux::UIElement>().Visibility(
+            mux::Visibility::Collapsed);
+        ui->cancel.Content(winrt::box_value(winrt::hstring(Tr(L"Close"))));
+    }
+    for (size_t i = 0; i < count; i++) {
+        Blocker const& blocker = session.blockers[i];
+        auto row = LoadXaml(kRowMarkup);
+        auto rowFind = [&](PCWSTR name) { return row.FindName(name); };
+        auto check = rowFind(L"Check").as<muxc::CheckBox>();
+        rowFind(L"Name").as<muxc::TextBlock>().Text(blocker.name);
+        rowFind(L"Path").as<muxc::TextBlock>().Text(
+            blocker.path.empty() ? std::wstring(Tr(L"The program's path is unknown"))
+                                 : blocker.path);
+        rowFind(L"Pid").as<muxc::TextBlock>().Text(
+            TrF(L"PID {0}", {std::to_wstring(blocker.pid)}));
+        // Only what isn't obvious: another file it holds, or no rights.
+        std::wstring info;
+        if (!blocker.held.empty() &&
+            (target.empty() || _wcsicmp(blocker.held.c_str(), target.c_str()))) {
+            info = TrF(L"Uses {0}", {blocker.held});
+        }
+        if (!blocker.canEnd) {
+            info += (info.empty() ? L"" : L" · ") +
+                    std::wstring(Tr(L"Needs administrator rights"));
+        }
+        if (!info.empty()) {
+            auto infoText = rowFind(L"Info").as<muxc::TextBlock>();
+            infoText.Text(info);
+            infoText.Visibility(mux::Visibility::Visible);
+        }
+        auto image = IconImage(hWnd, blocker.path);
+        if (image) {
+            rowFind(L"Icon").as<muxc::Image>().Source(image);
+        } else {
+            rowFind(L"Icon").as<mux::UIElement>().Visibility(
+                mux::Visibility::Collapsed);
+            rowFind(L"Glyph").as<mux::UIElement>().Visibility(
+                mux::Visibility::Visible);
+        }
+        auto open = rowFind(L"Open").as<muxc::Button>();
+        if (blocker.path.empty()) {
+            open.Visibility(mux::Visibility::Collapsed);
+        } else {
+            std::wstring path = blocker.path;
+            open.Click([path](auto&&, auto&&) { ShowInFolder(path.c_str()); });
+        }
+        if (!blocker.canEnd) {
+            check.IsChecked(false);
+            check.IsEnabled(false);
+        }
+        // Nothing to choose with one program.
+        if (count == 1)
+            check.Visibility(mux::Visibility::Collapsed);
+        auto changed = [hWnd](auto&&, auto&&) {
+            if (Ui* ui = FromWindow(hWnd))
+                UpdateButtons(ui);
+        };
+        check.Checked(changed);
+        check.Unchecked(changed);
+        ui->checks.push_back(check);
+        ui->rows.push_back(row);
+        ui->list.Children().Append(row);
+    }
+
+    auto onClick = [&](PCWSTR name, std::function<void(Ui*)> action) {
+        find(name).as<muxc::Primitives::ButtonBase>().Click(
+            [hWnd, action](auto&&, auto&&) {
+                if (Ui* ui = FromWindow(hWnd))
+                    action(ui);
+            });
+    };
+    // Try Again is pressed after ending if "Continue" is checked.
+    onClick(L"End", [](Ui* ui) {
+        auto checked = ui->continueAfter.IsChecked();
+        End(ui, checked && checked.Value());
+    });
+    onClick(L"Cancel",
+            [](Ui* ui) { PostMessageW(ui->hWnd, WM_CLOSE, 0, 0); });
+    onClick(L"TaskManager", [](Ui*) { OpenTaskManager(); });
+    UpdateButtons(ui);
+
+    root.KeyDown([hWnd](auto&&, mux::Input::KeyRoutedEventArgs const& args) {
+        if (args.Key() == winrt::Windows::System::VirtualKey::Escape) {
+            args.Handled(true);
+            PostMessageW(hWnd, WM_CLOSE, 0, 0);
+        }
+    });
+    ui->body.SizeChanged([hWnd](auto&&, auto&&) {
+        if (Ui* ui = FromWindow(hWnd))
+            FitHeight(ui);
+    });
+    root.Loaded([hWnd](auto&&, auto&&) {
+        if (Ui* ui = FromWindow(hWnd)) {
+            auto focus = ui->end.IsEnabled()
+                             ? ui->end
+                             : ui->cancel;
+            focus.Focus(mux::FocusState::Programmatic);
+        }
+    });
+
+    ui->source = muxh::DesktopWindowXamlSource();
+    ui->source.Initialize(
+        winrt::Microsoft::UI::WindowId{reinterpret_cast<uint64_t>(hWnd)});
+    // A solid background: see XamlEditor::Build.
+    root.as<muxc::Panel>().Background(
+        muxm::SolidColorBrush(dark ? Color{255, 32, 32, 32}
+                                   : Color{255, 243, 243, 243}));
+    ui->source.Content(root);
+    RECT client;
+    GetClientRect(hWnd, &client);
+    ui->source.SiteBridge().MoveAndResize({0, 0, client.right, client.bottom});
+    ui->source.SiteBridge().Show();
+}
+
+LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    Ui* ui = FromWindow(hWnd);
+    switch (msg) {
+        case WM_TIMER:
+            if (wParam == kTimerShow && ui && !ui->shown) {
+                // In case the content's size never came.
+                ui->shown = true;
+                KillTimer(hWnd, kTimerShow);
+                ShowWindow(hWnd, SW_SHOWNORMAL);
+                SetForegroundWindow(hWnd);
+            }
+            return 0;
+        case WM_ERASEBKGND: {
+            RECT rc;
+            GetClientRect(hWnd, &rc);
+            FillRect(reinterpret_cast<HDC>(wParam), &rc,
+                     static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+            return 1;
+        }
+        case WM_SIZE:
+            if (ui && ui->source) {
+                try {
+                    ui->source.SiteBridge().MoveAndResize(
+                        {0, 0, LOWORD(lParam), HIWORD(lParam)});
+                } catch (...) {
+                }
+            }
+            return 0;
+        case WM_SETFOCUS:
+            if (HWND child = GetWindow(hWnd, GW_CHILD))
+                SetFocus(child);
+            return 0;
+        case kMsgEndDone:
+            if (ui)
+                OnEndDone(ui);
+            return 0;
+        case WM_CLOSE:
+            DestroyWindow(hWnd);
+            return 0;
+        case WM_DESTROY:
+            if (ui && ui->source) {
+                try {
+                    ui->source.Close();
+                } catch (...) {
+                }
+                ui->source = nullptr;
+            }
+            return 0;
+        case WM_NCDESTROY: {
+            SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
+            {
+                std::lock_guard<std::mutex> lock(g_uisMutex);
+                g_uis.erase(hWnd);
+            }
+            if (ui) {
+                ui->session->ui = nullptr;
+                if (ui->ownThread)
+                    PostQuitMessage(0);
+                delete ui;
+            }
+            break;
+        }
+    }
+    return DefWindowProcW(hWnd, msg, wParam, lParam);
+}
+
+void Register() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = GetCurrentModuleHandle();
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kClassName;
+    g_classRegistered = RegisterClassExW(&wc) != 0;
+    if (!g_classRegistered) {
+        Wh_Log(L"RegisterClassEx failed for %s: %u", kClassName,
+               GetLastError());
+    }
+}
+
+// Opens the window on the current thread (which has XAML).
+bool Open(std::shared_ptr<Session> const& session, bool ownThread) {
+    if (!g_classRegistered || g_unloading || session->gone)
+        return false;
+    HWND operation = session->operation;
+    UINT dpi = GetDpiForWindow(operation);
+    if (!dpi)
+        dpi = 96;
+    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
+    RECT frame{0, 0, MulDiv(480, dpi, 96), MulDiv(220, dpi, 96)};
+    AdjustWindowRectExForDpi(&frame, style, FALSE, WS_EX_DLGMODALFRAME, dpi);
+    int width = frame.right - frame.left;
+    int height = frame.bottom - frame.top;
+
+    // Beside the operation window if there's room, else over it.
+    RECT anchor{};
+    GetWindowRect(operation, &anchor);
+    MONITORINFO monitor{sizeof(monitor)};
+    GetMonitorInfoW(MonitorFromWindow(operation, MONITOR_DEFAULTTONEAREST),
+                    &monitor);
+    RECT work = monitor.rcWork;
+    int gap = MulDiv(8, dpi, 96);
+    int x;
+    if (anchor.right + gap + width <= work.right)
+        x = anchor.right + gap;
+    else if (anchor.left - gap - width >= work.left)
+        x = anchor.left - gap - width;
+    else
+        x = (anchor.left + anchor.right - width) / 2;
+    int y = anchor.top;
+    x = std::clamp<int>(x, work.left, std::max<int>(work.left, work.right - width));
+    y = std::clamp<int>(y, work.top, std::max<int>(work.top, work.bottom - height));
+
+    auto* ui = new Ui;
+    ui->session = session;
+    ui->ownThread = ownThread;
+    // "File locked by Windows PowerShell 5.1".
+    std::wstring title =
+        session->folder ? Tr(L"Folder in use") : Tr(L"File in use");
+    auto const& blockers = session->blockers;
+    int more = static_cast<int>(blockers.size()) - 1;
+    if (more == 0) {
+        title = session->folder
+                    ? TrF(L"Folder locked by {0}", {blockers[0].name})
+                    : TrF(L"File locked by {0}", {blockers[0].name});
+    } else if (more > 0) {
+        title = session->folder
+                    ? TrN(L"Folder locked by {1} and {0} more program|Folder "
+                          L"locked by {1} and {0} more programs",
+                          more, {blockers[0].name})
+                    : TrN(L"File locked by {1} and {0} more program|File "
+                          L"locked by {1} and {0} more programs",
+                          more, {blockers[0].name});
+    }
+    HWND hWnd = CreateWindowExW(WS_EX_DLGMODALFRAME, kClassName, title.c_str(),
+                                style, x, y, width, height, nullptr, nullptr,
+                                GetCurrentModuleHandle(), nullptr);
+    if (!hWnd) {
+        delete ui;
+        return false;
+    }
+    ui->hWnd = hWnd;
+    SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(ui));
+
+    BOOL dark = g_darkMode;
+    DwmSetWindowAttribute_Original(hWnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */,
+                                   &dark, sizeof(dark));
+    int backdrop = 2;  // DWMSBT_MAINWINDOW: Mica.
+    DwmSetWindowAttribute_Original(hWnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */,
+                                   &backdrop, sizeof(backdrop));
+
+    try {
+        Build(ui);
+    } catch (winrt::hresult_error const& e) {
+        Log(L"File in use window failed: %08X %s",
+               static_cast<unsigned>(e.code()), e.message().c_str());
+        ui->ownThread = false;
+        DestroyWindow(hWnd);
+        return false;
+    } catch (...) {
+        Log(L"File in use window failed");
+        ui->ownThread = false;
+        DestroyWindow(hWnd);
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_uisMutex);
+        g_uis.insert(hWnd);
+    }
+    session->ui = hWnd;
+    // Shown once the content has its size (FitHeight), or after a moment.
+    SetTimer(hWnd, kTimerShow, 600, nullptr);
+    if (g_unloading || session->gone)
+        DestroyWindow(hWnd);  // Handled: not opened elsewhere either.
+    return true;
+}
+
+// A thread of the window's own, when no File Explorer window (whose thread
+// has XAML) is open.
+DWORD WINAPI UiThread(LPVOID param) {
+    auto* holder = static_cast<std::shared_ptr<Session>*>(param);
+    std::shared_ptr<Session> session = std::move(*holder);
+    delete holder;
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)))
+        return 0;
+    {
+        winrt::Microsoft::UI::Dispatching::DispatcherQueueController
+            controller{nullptr};
+        muxh::WindowsXamlManager manager{nullptr};
+        try {
+            controller = winrt::Microsoft::UI::Dispatching::
+                DispatcherQueueController::CreateOnCurrentThread();
+            manager = muxh::WindowsXamlManager::InitializeForCurrentThread();
+        } catch (winrt::hresult_error const& e) {
+            Log(L"File in use: no XAML on a new thread: %08X %s",
+                   static_cast<unsigned>(e.code()), e.message().c_str());
+        } catch (...) {
+            Log(L"File in use: no XAML on a new thread");
+        }
+        if (manager && Open(session, true)) {
+            MSG msg;
+            while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        try {
+            if (manager)
+                manager.Close();
+            if (controller)
+                controller.ShutdownQueue();
+        } catch (...) {
+        }
+    }
+    session.reset();
+    CoUninitialize();
+    return 0;
+}
+
+void Show(std::shared_ptr<Session> const& session) {
+    // On the thread of a File Explorer window, preferably the one in front.
+    HWND host = nullptr;
+    for (HWND hWnd : GetExplorerWindows()) {
+        if (IsWindowVisible(hWnd) && !IsHungAppWindow(hWnd)) {
+            host = hWnd;
+            break;
+        }
+    }
+    Log(L"File in use: showing the window on %p's thread", host);
+    if (host) {
+        struct Param {
+            std::shared_ptr<Session> const* session;
+            bool opened;
+        } param{&session, false};
+        RunFromWindowThread(
+            host,
+            [](PVOID p) {
+                auto* param = static_cast<Param*>(p);
+                param->opened = Open(*param->session, false);
+            },
+            &param);
+        Log(L"File in use: opened %d", param.opened ? 1 : 0);
+        if (param.opened)
+            return;
+    }
+    auto* holder = new std::shared_ptr<Session>(session);
+    if (!StartWorkerThread(UiThread, holder))
+        delete holder;
+}
+
+DWORD WINAPI ScanThread(LPVOID param) {
+    auto* holder = static_cast<std::shared_ptr<Session>*>(param);
+    std::shared_ptr<Session> session = std::move(*holder);
+    delete holder;
+    if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+        session->targets = ResolveTargets(session->texts);
+        if (!session->targets.empty()) {
+            DWORD attributes = GetFileAttributesW(session->targets[0].c_str());
+            session->folder = attributes != INVALID_FILE_ATTRIBUTES &&
+                              (attributes & FILE_ATTRIBUTE_DIRECTORY);
+        }
+        FindBlockers(*session);
+        CoUninitialize();
+    }
+    Log(L"File in use: %d item(s) (%s), %d program(s)",
+           static_cast<int>(session->targets.size()),
+           session->targets.empty() ? L"-" : session->targets[0].c_str(),
+           static_cast<int>(session->blockers.size()));
+    if (!g_unloading && !session->gone && g_settings.showFileInUse)
+        Show(session);
+    return 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// The monitor
+
+std::atomic<bool> g_monitorRunning;
+
+struct Watched {
+    std::wstring title;
+    bool visible = false;
+    int generation = -1;
+    ULONGLONG checked = 0;
+    std::shared_ptr<Session> session;  // While the prompt is shown.
+};
+
+void EndSession(Watched& watched) {
+    if (!watched.session)
+        return;
+    watched.session->gone = true;
+    if (HWND ui = watched.session->ui)
+        PostMessageW(ui, WM_CLOSE, 0, 0);
+    watched.session = nullptr;
+}
+
+void Check(HWND hWnd, Watched& watched) {
+    WCHAR title[256] = {};
+    // Doesn't send a message (the window's thread may be busy).
+    InternalGetWindowText(hWnd, title, ARRAYSIZE(title));
+    if (auto& session = watched.session) {
+        if (session->retried) {
+            // Pressed by the mod: the prompt takes a moment to go, then the
+            // next one (if any) is a new prompt.
+            if (GetTickCount64() - session->retriedAt < 1500)
+                return;
+            EndSession(watched);
+            watched.title.clear();
+            return;
+        }
+        if (IsPromptShown(hWnd)) {
+            watched.title = title;
+            return;
+        }
+        Log(L"File in use: prompt in %p closed", hWnd);
+        EndSession(watched);
+        watched.title.clear();
+        return;
+    }
+    // Checked when the title changes with the prompt ("File In Use"), when
+    // the window is shown (it's hidden and reused, keeping its title), when
+    // File Explorer asks the Restart Manager, and every 2 seconds.
+    bool visible = IsWindowVisible(hWnd);
+    int generation = g_rmGeneration;
+    ULONGLONG now = GetTickCount64();
+    bool changed = watched.title != title || watched.visible != visible ||
+                   watched.generation != generation;
+    if (!changed && (!visible || now - watched.checked < 2000))
+        return;
+    watched.title = title;
+    watched.visible = visible;
+    watched.generation = generation;
+    watched.checked = now;
+    std::vector<std::wstring> texts;
+    std::wstring description;
+    bool prompt = IsPromptShown(hWnd, changed ? &texts : nullptr,
+                                changed ? &description : nullptr);
+    if (prompt && !changed)
+        IsPromptShown(hWnd, &texts, &description);
+    if (changed || prompt) {
+        Log(L"File in use: %p title \"%s\", visible %d, prompt %d", hWnd,
+            title, visible ? 1 : 0, prompt ? 1 : 0);
+    }
+    if (!prompt)
+        return;
+    auto session = std::make_shared<Session>();
+    session->operation = hWnd;
+    session->texts = std::move(texts);
+    session->description = std::move(description);
+    watched.session = session;
+    for (auto const& text : session->texts)
+        Log(L"File in use:   text \"%s\"", text.c_str());
+    auto* holder = new std::shared_ptr<Session>(session);
+    if (!StartWorkerThread(ScanThread, holder))
+        delete holder;
+}
+
+std::vector<HWND> OperationWindows() {
+    std::vector<HWND> result;
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hWnd, &pid);
+            if (pid == GetCurrentProcessId() &&
+                IsWindowClass(hWnd, kOperationClass)) {
+                reinterpret_cast<std::vector<HWND>*>(lParam)->push_back(hWnd);
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&result));
+    return result;
+}
+
+// An operation window of this process was shown (they're hidden and reused).
+void CALLBACK OnWindowShown(HWINEVENTHOOK,
+                            DWORD,
+                            HWND hWnd,
+                            LONG idObject,
+                            LONG,
+                            DWORD,
+                            DWORD) {
+    if (idObject == OBJID_WINDOW && hWnd &&
+        IsWindowClass(hWnd, kOperationClass)) {
+        SetEvent(g_monitorWake);
+    }
+}
+
+// Runs while operation windows exist. It polls only while one of them is
+// visible; otherwise it waits until one is created or shown, or File Explorer
+// asks the Restart Manager.
+DWORD WINAPI MonitorThread(LPVOID) {
+    if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+        g_monitorRunning = false;
+        return 0;
+    }
+    {
+        // Out of context: delivered through this thread's message queue.
+        HWINEVENTHOOK showHook = SetWinEventHook(
+            EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, OnWindowShown,
+            GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+        std::map<HWND, Watched> watched;
+        size_t lastCount = static_cast<size_t>(-1);
+        bool cleared = false;
+        Log(L"File in use: monitor started");
+        while (!g_unloading && g_settings.showFileInUse) {
+            auto windows = OperationWindows();
+            if (windows.empty()) {
+                // A window created meanwhile finds g_monitorRunning cleared
+                // and starts a new monitor, or this one goes on.
+                g_monitorRunning = false;
+                if (OperationWindows().empty() ||
+                    g_monitorRunning.exchange(true)) {
+                    cleared = true;
+                    break;
+                }
+                continue;
+            }
+            for (auto it = watched.begin(); it != watched.end();) {
+                if (std::find(windows.begin(), windows.end(), it->first) ==
+                    windows.end()) {
+                    EndSession(it->second);
+                    it = watched.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+            if (windows.size() != lastCount) {
+                Log(L"File in use: %d operation window(s)",
+                    static_cast<int>(windows.size()));
+                lastCount = windows.size();
+            }
+            // Polled while a window is visible or its prompt's window is
+            // open (to notice that the prompt went away).
+            bool visible = false;
+            for (HWND hWnd : windows) {
+                Watched& w = watched[hWnd];
+                Check(hWnd, w);
+                visible = visible || IsWindowVisible(hWnd) || w.session;
+            }
+            MsgWaitForMultipleObjects(1, &g_monitorWake, FALSE,
+                                      visible ? 300 : INFINITE, QS_ALLINPUT);
+            MSG msg;
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+                DispatchMessageW(&msg);
+        }
+        if (showHook)
+            UnhookWinEvent(showHook);
+        for (auto& [hWnd, w] : watched)
+            EndSession(w);
+        Log(L"File in use: monitor stopped");
+        if (!cleared)
+            g_monitorRunning = false;
+    }
+    CoUninitialize();
+    return 0;
+}
+
+}  // namespace FileInUse
+
+// Starts the monitor if an operation window exists, or wakes it.
+void FileInUse::Wake() {
+    if (g_unloading || !g_settings.showFileInUse || !g_monitorWake)
+        return;
+    if (g_monitorRunning) {
+        SetEvent(g_monitorWake);
+        return;
+    }
+    if (OperationWindows().empty())
+        return;
+    if (g_monitorRunning.exchange(true)) {
+        SetEvent(g_monitorWake);
+        return;
+    }
+    if (!StartWorkerThread(MonitorThread, nullptr))
+        g_monitorRunning = false;
+}
+
+// Closes the windows (on their threads) and unregisters the class. The
+// monitor and the other threads stop with g_unloading.
+void FileInUse::Uninitialize() {
+    std::vector<HWND> uis;
+    {
+        std::lock_guard<std::mutex> lock(g_uisMutex);
+        uis.assign(g_uis.begin(), g_uis.end());
+    }
+    for (HWND hWnd : uis) {
+        if (IsWindow(hWnd))
+            SendMessageW(hWnd, WM_CLOSE, 0, 0);
+    }
+    if (g_monitorWake)
+        SetEvent(g_monitorWake);
+    if (g_classRegistered) {
+        UnregisterClassW(kClassName, GetCurrentModuleHandle());
+        g_classRegistered = false;
+    }
+}
+
+// After the worker threads (the monitor among them) have exited.
+void FileInUse::Free() {
+    WaitForPromptHooks();
+    if (g_monitorWake) {
+        CloseHandle(g_monitorWake);
+        g_monitorWake = nullptr;
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Touchpad swipe navigation
+//
+// Adapted from Explorer Touchpad Swipe Navigation (by Megz, which adapted the
+// touchpad reading of "Three Finger Drag" by rodrigothomazi). The precision
+// touchpad is read as raw HID input by a hidden window on a thread of the
+// mod's own. A sideways two-finger swipe over one of this process's File
+// Explorer windows sends it the browser Back / Forward command, the same one
+// the mouse's side buttons send (fingers moving right: back). Raw input is
+// registered per process, so the mod doesn't take the touchpad over when
+// something else in File Explorer already reads it.
+
+namespace TouchpadSwipe {
+
+constexpr int kFingers = 2;
+// How far the fingers travel sideways, as a fraction of the touchpad's width.
+constexpr double kDistance = 0.15;
+constexpr int kMaxFingers = 4;
+
+constexpr USAGE kPageGeneric = 0x01;
+constexpr USAGE kUsageX = 0x30;
+constexpr USAGE kUsageY = 0x31;
+constexpr USAGE kPageDigitizer = 0x0D;
+constexpr USAGE kUsageTouchPad = 0x05;
+constexpr USAGE kUsageTipSwitch = 0x42;
+constexpr USAGE kUsageConfidence = 0x47;
+constexpr USAGE kUsageContactId = 0x51;
+constexpr USAGE kUsageContactCount = 0x54;
+
+constexpr WCHAR kClassName[] = L"ExplorerNewLookSwipe_" WH_MOD_ID;
+
+// Guards starting and stopping (settings reloads can run on several
+// threads).
+std::mutex g_mutex;
+HANDLE g_thread;
+DWORD g_threadId;
+HANDLE g_readyEvent;
+
+// The touchpad is registered for raw input only while the pointer is over a
+// File Explorer window (GetMessageHookProc sees mouse input there), so other
+// mods in explorer.exe that read the touchpad keep it the rest of the time.
+constexpr UINT kMsgHover = WM_APP + 1;
+constexpr UINT_PTR kTimerLeave = 1;
+std::atomic<HWND> g_window;
+std::atomic<bool> g_registered;
+std::atomic<bool> g_hoverPending;
+
+struct Device {
+    bool valid = false;
+    std::vector<BYTE> preparsed;
+    std::vector<USHORT> fingerCollections;
+    bool hasContactCount = false;
+    USHORT contactCountCollection = 0;
+    bool hasConfidence = false;
+    double rangeX = 0;
+    double rangeY = 0;
+    double physX = 0;
+    double physY = 0;
+};
+
+struct Contact {
+    ULONG id;
+    LONG x;
+    LONG y;
+    bool tip;
+};
+
+// Used by the swipe thread only.
+std::map<HANDLE, Device> g_devices;
+std::vector<Contact> g_frame;
+ULONG g_frameExpected;
+
+// The File Explorer window of this process under the pointer, or null.
+HWND ExplorerWindowAtPointer() {
+    POINT pt;
+    if (!GetCursorPos(&pt))
+        return nullptr;
+    HWND hWnd = WindowFromPoint(pt);
+    HWND root = hWnd ? GetAncestor(hWnd, GA_ROOT) : nullptr;
+    DWORD processId = 0;
+    if (!root || !IsWindowClass(root, L"CabinetWClass") ||
+        !GetWindowThreadProcessId(root, &processId) ||
+        processId != GetCurrentProcessId()) {
+        return nullptr;
+    }
+    return root;
+}
+
+void TriggerSwipe(bool fingersMovedRight) {
+    if (g_unloading || !g_settings.touchpadSwipe)
+        return;
+    HWND root = ExplorerWindowAtPointer();
+    if (!root)
+        return;
+    bool back = fingersMovedRight;
+    Wh_Log(L"Swipe: %s", back ? L"back" : L"forward");
+    // Through the window's own handling (and CabinetSubclassProc's, for the
+    // Home page).
+    PostMessageW(root, WM_APPCOMMAND, reinterpret_cast<WPARAM>(root),
+                 MAKELPARAM(0, back ? APPCOMMAND_BROWSER_BACKWARD
+                                    : APPCOMMAND_BROWSER_FORWARD));
+}
+
+// Positions are fractions of the touchpad's width on both axes.
+void OnFrame(int count, DWORD idsKey, double u, double v) {
+    static bool tracking;
+    static bool fired;
+    static DWORD key;
+    static double startU;
+    static double startV;
+
+    if (count != kFingers) {
+        tracking = false;
+        fired = false;
+        return;
+    }
+    if (!tracking || idsKey != key) {
+        tracking = true;
+        fired = false;
+        key = idsKey;
+        startU = u;
+        startV = v;
+        return;
+    }
+    if (fired)
+        return;
+    double dx = u - startU;
+    double dy = v - startV;
+    if (std::fabs(dx) >= kDistance && std::fabs(dx) > 2 * std::fabs(dy)) {
+        fired = true;
+        TriggerSwipe(dx > 0);
+    }
+}
+
+void ProcessFrame(Device const& dev) {
+    int count = 0;
+    ULONG ids[kMaxFingers]{};
+    double x = 0;
+    double y = 0;
+    for (Contact const& contact : g_frame) {
+        if (!contact.tip)
+            continue;
+        if (count < kMaxFingers)
+            ids[count] = contact.id;
+        x += contact.x;
+        y += contact.y;
+        count++;
+    }
+
+    double u = 0;
+    double v = 0;
+    if (count) {
+        bool physical = dev.physX > 0 && dev.physY > 0;
+        double unitX = physical ? dev.physX / dev.rangeX : 1.0;
+        double unitY = physical ? dev.physY / dev.rangeY : 1.0;
+        double width = physical ? dev.physX : dev.rangeX;
+        u = x / count * unitX / width;
+        v = y / count * unitY / width;
+    }
+
+    int keyed = std::min(count, kMaxFingers);
+    std::sort(ids, ids + keyed);
+    DWORD idsKey = 0;
+    for (int i = 0; i < keyed; i++)
+        idsKey = (idsKey << 6) | (ids[i] & 0x3F);
+    OnFrame(count, idsKey, u, v);
+}
+
+double LogicalRange(HIDP_VALUE_CAPS const& caps) {
+    LONGLONG min = caps.LogicalMin;
+    LONGLONG max = caps.LogicalMax;
+    if (max <= min && caps.BitSize > 0 && caps.BitSize <= 32) {
+        min = 0;
+        max = (1LL << caps.BitSize) - 1;
+    }
+    return static_cast<double>(max - min);
+}
+
+double PhysicalRange(HIDP_VALUE_CAPS const& caps) {
+    LONGLONG range = static_cast<LONGLONG>(caps.PhysicalMax) - caps.PhysicalMin;
+    return range > 0 ? static_cast<double>(range) : 0;
+}
+
+Device const* GetDevice(HANDLE hDevice) {
+    auto it = g_devices.find(hDevice);
+    if (it != g_devices.end())
+        return it->second.valid ? &it->second : nullptr;
+
+    Device& dev = g_devices[hDevice];
+    UINT size = 0;
+    if (GetRawInputDeviceInfoW(hDevice, RIDI_PREPARSEDDATA, nullptr, &size) !=
+            0 ||
+        !size) {
+        return nullptr;
+    }
+    dev.preparsed.resize(size);
+    if (GetRawInputDeviceInfoW(hDevice, RIDI_PREPARSEDDATA,
+                               dev.preparsed.data(), &size) == (UINT)-1) {
+        return nullptr;
+    }
+
+    auto preparsed = reinterpret_cast<PHIDP_PREPARSED_DATA>(dev.preparsed.data());
+    HIDP_CAPS caps;
+    if (HidP_GetCaps(preparsed, &caps) != HIDP_STATUS_SUCCESS)
+        return nullptr;
+
+    USHORT valueCapsCount = caps.NumberInputValueCaps;
+    std::vector<HIDP_VALUE_CAPS> valueCaps(valueCapsCount);
+    if (!valueCapsCount ||
+        HidP_GetValueCaps(HidP_Input, valueCaps.data(), &valueCapsCount,
+                          preparsed) != HIDP_STATUS_SUCCESS) {
+        return nullptr;
+    }
+    for (USHORT i = 0; i < valueCapsCount; i++) {
+        HIDP_VALUE_CAPS const& vc = valueCaps[i];
+        USAGE usage = vc.IsRange ? vc.Range.UsageMin : vc.NotRange.Usage;
+        if (vc.UsagePage == kPageDigitizer && usage == kUsageContactCount) {
+            dev.hasContactCount = true;
+            dev.contactCountCollection = vc.LinkCollection;
+        } else if (vc.UsagePage == kPageGeneric && usage == kUsageX) {
+            if (std::find(dev.fingerCollections.begin(),
+                          dev.fingerCollections.end(),
+                          vc.LinkCollection) == dev.fingerCollections.end()) {
+                dev.fingerCollections.push_back(vc.LinkCollection);
+            }
+            if (!dev.rangeX) {
+                dev.rangeX = LogicalRange(vc);
+                dev.physX = PhysicalRange(vc);
+            }
+        } else if (vc.UsagePage == kPageGeneric && usage == kUsageY) {
+            if (!dev.rangeY) {
+                dev.rangeY = LogicalRange(vc);
+                dev.physY = PhysicalRange(vc);
+            }
+        }
+    }
+
+    // Confidence (palm rejection) is a one-bit usage: in the button caps.
+    // Only used when the device reports it.
+    USHORT buttonCapsCount = caps.NumberInputButtonCaps;
+    std::vector<HIDP_BUTTON_CAPS> buttonCaps(buttonCapsCount);
+    if (buttonCapsCount &&
+        HidP_GetButtonCaps(HidP_Input, buttonCaps.data(), &buttonCapsCount,
+                           preparsed) == HIDP_STATUS_SUCCESS) {
+        for (USHORT i = 0; i < buttonCapsCount; i++) {
+            HIDP_BUTTON_CAPS const& bc = buttonCaps[i];
+            USAGE lo = bc.IsRange ? bc.Range.UsageMin : bc.NotRange.Usage;
+            USAGE hi = bc.IsRange ? bc.Range.UsageMax : bc.NotRange.Usage;
+            if (bc.UsagePage == kPageDigitizer && kUsageConfidence >= lo &&
+                kUsageConfidence <= hi) {
+                dev.hasConfidence = true;
+            }
+        }
+    }
+
+    dev.valid =
+        !dev.fingerCollections.empty() && dev.rangeX > 0 && dev.rangeY > 0;
+    Wh_Log(L"Touchpad %p: valid=%d, slots=%u", hDevice, dev.valid,
+           static_cast<UINT>(dev.fingerCollections.size()));
+    return dev.valid ? &dev : nullptr;
+}
+
+void OnReport(Device const& dev, PCHAR report, ULONG length) {
+    auto preparsed =
+        reinterpret_cast<PHIDP_PREPARSED_DATA>(const_cast<BYTE*>(dev.preparsed.data()));
+
+    if (dev.hasContactCount) {
+        ULONG count = 0;
+        if (HidP_GetUsageValue(HidP_Input, kPageDigitizer,
+                               dev.contactCountCollection, kUsageContactCount,
+                               &count, preparsed, report,
+                               length) == HIDP_STATUS_SUCCESS &&
+            count > 0) {
+            g_frame.clear();
+            g_frameExpected = count;
+        }
+        if (!g_frameExpected)
+            return;
+    }
+
+    for (USHORT collection : dev.fingerCollections) {
+        ULONG x;
+        ULONG y;
+        if (HidP_GetUsageValue(HidP_Input, kPageGeneric, collection, kUsageX,
+                               &x, preparsed, report,
+                               length) != HIDP_STATUS_SUCCESS ||
+            HidP_GetUsageValue(HidP_Input, kPageGeneric, collection, kUsageY,
+                               &y, preparsed, report,
+                               length) != HIDP_STATUS_SUCCESS) {
+            continue;
+        }
+        ULONG id = collection;
+        HidP_GetUsageValue(HidP_Input, kPageDigitizer, collection,
+                           kUsageContactId, &id, preparsed, report, length);
+
+        bool tip = false;
+        USAGE usages[16];
+        ULONG usageCount = ARRAYSIZE(usages);
+        if (HidP_GetUsages(HidP_Input, kPageDigitizer, collection, usages,
+                           &usageCount, preparsed, report,
+                           length) == HIDP_STATUS_SUCCESS) {
+            USAGE* end = usages + usageCount;
+            tip = std::find(usages, end, kUsageTipSwitch) != end;
+            // Palms have Tip Switch set but Confidence cleared.
+            if (tip && dev.hasConfidence)
+                tip = std::find(usages, end, kUsageConfidence) != end;
+        }
+        g_frame.push_back({id, static_cast<LONG>(x), static_cast<LONG>(y), tip});
+    }
+
+    if (!dev.hasContactCount || g_frame.size() >= g_frameExpected) {
+        ProcessFrame(dev);
+        g_frame.clear();
+        g_frameExpected = 0;
+    }
+}
+
+void OnRawInput(HRAWINPUT hRawInput) {
+    UINT size = 0;
+    if (GetRawInputData(hRawInput, RID_INPUT, nullptr, &size,
+                        sizeof(RAWINPUTHEADER)) != 0 ||
+        !size) {
+        return;
+    }
+    static std::vector<BYTE> buffer;
+    buffer.resize(size);
+    if (GetRawInputData(hRawInput, RID_INPUT, buffer.data(), &size,
+                        sizeof(RAWINPUTHEADER)) == (UINT)-1) {
+        return;
+    }
+    auto const* raw = reinterpret_cast<RAWINPUT const*>(buffer.data());
+    if (raw->header.dwType != RIM_TYPEHID)
+        return;
+    Device const* dev = GetDevice(raw->header.hDevice);
+    if (!dev)
+        return;
+    RAWHID const& hid = raw->data.hid;
+    for (DWORD i = 0; i < hid.dwCount; i++) {
+        OnReport(*dev,
+                 reinterpret_cast<PCHAR>(const_cast<BYTE*>(hid.bRawData)) +
+                     i * hid.dwSizeHid,
+                 hid.dwSizeHid);
+    }
+}
+
+// The window the process's touchpad raw input goes to: null when nothing
+// reads it, INVALID_HANDLE_VALUE (as an HWND) if it can't be read.
+HWND TouchpadTarget(bool* registered) {
+    *registered = false;
+    UINT count = 0;
+    if (GetRegisteredRawInputDevices(nullptr, &count,
+                                     sizeof(RAWINPUTDEVICE)) == (UINT)-1 &&
+        GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+        return nullptr;
+    }
+    if (!count)
+        return nullptr;
+    std::vector<RAWINPUTDEVICE> devices(count);
+    if (GetRegisteredRawInputDevices(devices.data(), &count,
+                                     sizeof(RAWINPUTDEVICE)) == (UINT)-1) {
+        return nullptr;
+    }
+    for (UINT i = 0; i < count; i++) {
+        if (devices[i].usUsagePage == kPageDigitizer &&
+            devices[i].usUsage == kUsageTouchPad) {
+            *registered = true;
+            return devices[i].hwndTarget;
+        }
+    }
+    return nullptr;
+}
+
+void ResetFrame() {
+    g_frame.clear();
+    g_frameExpected = 0;
+}
+
+// Registers the touchpad for hWnd, unless something else in this process
+// already reads it (registering again would take it away).
+void Register(HWND hWnd) {
+    if (g_registered)
+        return;
+    bool registered;
+    TouchpadTarget(&registered);
+    if (registered) {
+        static bool logged;
+        if (!logged) {
+            logged = true;
+            Wh_Log(L"The touchpad is already read in this process");
+        }
+        return;
+    }
+    RAWINPUTDEVICE rid{kPageDigitizer, kUsageTouchPad,
+                       RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, hWnd};
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+        Wh_Log(L"RegisterRawInputDevices failed: %u", GetLastError());
+        return;
+    }
+    g_registered = true;
+    ResetFrame();
+    SetTimer(hWnd, kTimerLeave, 250, nullptr);
+}
+
+// Removes the registration only while it is still this window's: another
+// mod may have registered the touchpad since.
+void Unregister(HWND hWnd) {
+    KillTimer(hWnd, kTimerLeave);
+    if (!g_registered)
+        return;
+    g_registered = false;
+    ResetFrame();
+    bool registered;
+    if (TouchpadTarget(&registered) != hWnd || !registered)
+        return;
+    RAWINPUTDEVICE rid{kPageDigitizer, kUsageTouchPad, RIDEV_REMOVE, nullptr};
+    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+}
+
+LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    switch (uMsg) {
+        case WM_INPUT:
+            OnRawInput(reinterpret_cast<HRAWINPUT>(lParam));
+            break;
+        case WM_INPUT_DEVICE_CHANGE:
+            g_devices.erase(reinterpret_cast<HANDLE>(lParam));
+            ResetFrame();
+            return 0;
+        case kMsgHover:
+            g_hoverPending = false;
+            if (!g_unloading && g_settings.touchpadSwipe &&
+                ExplorerWindowAtPointer()) {
+                Register(hWnd);
+            }
+            return 0;
+        case WM_TIMER:
+            if (wParam == kTimerLeave) {
+                // A swipe that already started finishes first.
+                if (!ExplorerWindowAtPointer() && g_frame.empty())
+                    Unregister(hWnd);
+                return 0;
+            }
+            break;
+    }
+    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+}
+
+// Called from GetMessageHookProc for mouse input on a File Explorer window's
+// thread.
+void OnExplorerMouseInput() {
+    if (g_registered)
+        return;
+    HWND hWnd = g_window;
+    if (hWnd && !g_hoverPending.exchange(true))
+        PostMessageW(hWnd, kMsgHover, 0, 0);
+}
+
+DWORD WINAPI Thread(LPVOID) {
+    HINSTANCE instance = GetCurrentModuleHandle();
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = instance;
+    wc.lpszClassName = kClassName;
+    if (!RegisterClassW(&wc)) {
+        Wh_Log(L"RegisterClass failed: %u", GetLastError());
+        SetEvent(g_readyEvent);
+        return 1;
+    }
+    // A hidden top-level window: raw input in the background isn't reliably
+    // delivered to a message-only one. Its creation also gives the thread its
+    // message queue, which Stop posts WM_QUIT to.
+    HWND hWnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                kClassName, nullptr, WS_POPUP, 0, 0, 0, 0,
+                                nullptr, nullptr, instance, nullptr);
+    SetEvent(g_readyEvent);
+    if (!hWnd) {
+        Wh_Log(L"CreateWindowEx failed: %u", GetLastError());
+        UnregisterClassW(kClassName, instance);
+        return 1;
+    }
+
+    g_hoverPending = false;
+    g_window = hWnd;
+    // The pointer may already be over a window.
+    PostMessageW(hWnd, kMsgHover, 0, 0);
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    g_window = nullptr;
+    Unregister(hWnd);
+
+    DestroyWindow(hWnd);
+    UnregisterClassW(kClassName, instance);
+    g_devices.clear();
+    ResetFrame();
+    return 0;
+}
+
+void StopLocked() {
+    if (g_thread) {
+        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+        g_threadId = 0;
+    }
+    if (g_readyEvent) {
+        CloseHandle(g_readyEvent);
+        g_readyEvent = nullptr;
+    }
+}
+
+void StartLocked() {
+    if (g_thread)
+        return;
+    g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_readyEvent)
+        return;
+    g_thread = CreateThread(nullptr, 0, Thread, nullptr, 0, &g_threadId);
+    if (!g_thread) {
+        Wh_Log(L"CreateThread failed: %u", GetLastError());
+        CloseHandle(g_readyEvent);
+        g_readyEvent = nullptr;
+        return;
+    }
+    // The thread's message queue exists once its window does (Stop posts
+    // WM_QUIT to it). The thread sets the event on every path.
+    WaitForSingleObject(g_readyEvent, INFINITE);
+}
+
+void Stop() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    StopLocked();
+}
+
+// Started or stopped to follow the setting.
+void Update() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_settings.touchpadSwipe && !g_unloading)
+        StartLocked();
+    else
+        StopLocked();
+}
+
+}  // namespace TouchpadSwipe
+
 BOOL Wh_ModInit() {
     Wh_Log(L">");
 
     LoadSettings();
+    UpdateColorModeSpoof();
+    HookColorMode();
     LoadThemeColors();
     NinePatch::UpdateColors();
     LoadHomeItems();
@@ -24018,8 +37208,10 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
     g_overlayClassRegistered = true;
+    RegisterTerminalClass();
     SettingsUi::Register();
     XamlEditor::Register();
+    FileInUse::Register();
     GitPopover::Register();
     RegisterMenuOwnerClass();
     RegisterDragImageClass();
@@ -24059,9 +37251,12 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(DoDragDrop, DoDragDrop_Hook,
                                    &DoDragDrop_Original);
 
+    HookExtensionWarning();
+    FileInUse::Hook();
     HookDirectUI();
     HookExplorerFrameSymbols();
     HookFileExplorerFrameSymbols();
+    FolderSizeColumn::HookIfEnabled(false);
 
     if (GetModuleHandleW(L"FileExplorerExtensions.dll")) {
         HookFileExplorerExtensionsIfLoaded(false);
@@ -24080,7 +37275,12 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     Wh_Log(L">");
+    // Enabled while File Explorer runs: its windows switch to the mode.
+    if (g_spoofDark >= 0 && (g_spoofDark != 0) != WindowsAppsUseDarkMode())
+        BroadcastColorModeChange();
     HookFileExplorerExtensionsIfLoaded(true);
+    TouchpadSwipe::Update();
+    FileInUse::Wake();
     for (HWND hWnd : GetExplorerWindows()) {
         RunFromWindowThread(
             hWnd, [](PVOID param) { Attach(static_cast<HWND>(param)); }, hWnd);
@@ -24128,8 +37328,10 @@ void Wh_ModUninit() {
     Wh_Log(L">");
     g_unloading = true;
 
+    TouchpadSwipe::Stop();
     SettingsUi::Unregister();
     XamlEditor::Uninitialize();
+    FileInUse::Uninitialize();
     GitPopover::Uninitialize();
     HomeEditor::Uninitialize();
     EndAllMerges();
@@ -24155,6 +37357,7 @@ void Wh_ModUninit() {
     // anything is freed. Their blocking work stops early once g_unloading is
     // set (downloads, git, the settings save).
     WaitForWorkerThreads();
+    FileInUse::Free();
 
     {
         std::lock_guard<std::mutex> lock(g_xamlSourcesMutex);
@@ -24166,12 +37369,19 @@ void Wh_ModUninit() {
     if (g_overlayClassRegistered) {
         UnregisterClassW(kOverlayClassName, GetCurrentModuleHandle());
     }
+    if (g_terminalClassRegistered)
+        UnregisterClassW(kTerminalClassName, GetCurrentModuleHandle());
     if (g_dragImageClassRegistered)
         UnregisterClassW(kDragImageClassName, GetCurrentModuleHandle());
 
     NinePatch::Uninitialize();
     FreeGlassBuffers();
     UninitRendering();
+
+    // g_unloading ends the spoofing: File Explorer goes back to the Windows
+    // mode.
+    if (g_spoofDark >= 0 && (g_spoofDark != 0) != WindowsAppsUseDarkMode())
+        BroadcastColorModeChange();
 }
 
 // Rows only get their padding when they're measured, which a settings change
@@ -24198,6 +37408,7 @@ std::mutex g_settingsReloadMutex;
 // window thread waiting for it can't block the refresh.
 void ApplySettingsChange() {
     bool rowsChanged;
+    bool modeChanged;
     {
         std::lock_guard<std::mutex> lock(g_settingsReloadMutex);
         int oldPadding[4] = {g_settings.itemPaddingLeft,
@@ -24206,6 +37417,7 @@ void ApplySettingsChange() {
                              g_settings.itemPaddingBottom};
         std::wstring oldFont = g_settings.itemFont;
         int oldFontSize = g_settings.itemFontSize;
+        bool oldFolderSizeColumn = g_settings.showFolderSizeColumn;
         LoadSettings();
         bool fontChanged = oldFont != g_settings.itemFont ||
                            oldFontSize != g_settings.itemFontSize;
@@ -24217,9 +37429,22 @@ void ApplySettingsChange() {
                       oldPadding[1] != g_settings.itemPaddingTop ||
                       oldPadding[2] != g_settings.itemPaddingRight ||
                       oldPadding[3] != g_settings.itemPaddingBottom;
+        // The lists ask for the sizes of the folders again.
+        if (oldFolderSizeColumn != g_settings.showFolderSizeColumn)
+            rowsChanged = true;
+        bool wasDark = g_darkMode;
+        UpdateColorModeSpoof();
         LoadThemeColors();
+        modeChanged = wasDark != g_darkMode;
         NinePatch::UpdateColors();
     }
+    TouchpadSwipe::Update();
+    FolderSizeColumn::HookIfEnabled(true);
+
+    // File Explorer reads the mode again, like after a change in Windows;
+    // the windows are refreshed then (WM_SETTINGCHANGE).
+    if (modeChanged)
+        BroadcastColorModeChange();
 
     std::vector<HWND> windows;
     {
@@ -24250,4 +37475,4419 @@ void ApplySettingsChange() {
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
     ApplySettingsChange();
+    FileInUse::Wake();
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Translations of the mod's text (see Tr): the English text, then Russian,
+// French, Spanish, German and Romanian.
+
+// clang-format off
+// ==TranslationsBegin==
+const Translation kTranslations[] = {
+    {L"{0} item|{0} items",
+     {L"{0} элемент|{0} элемента|{0} элементов",
+      L"{0} élément|{0} éléments",
+      L"{0} elemento|{0} elementos",
+      L"{0} Element|{0} Elemente",
+      L"{0} element|{0} elemente|{0} de elemente",
+      L"{0} item|{0} itens",
+      L"{0} elemento|{0} elementi",
+      L"{0} element|{0} elementy|{0} elementów"}},
+    {L"{0} selected|{0} selected",
+     {L"Выбран {0}|Выбрано {0}|Выбрано {0}",
+      L"{0} sélectionné|{0} sélectionnés",
+      L"{0} seleccionado|{0} seleccionados",
+      L"{0} ausgewählt|{0} ausgewählt",
+      L"{0} selectat|{0} selectate|{0} selectate",
+      L"{0} selecionado|{0} selecionados",
+      L"{0} selezionato|{0} selezionati",
+      L"{0} zaznaczony|{0} zaznaczone|{0} zaznaczonych"}},
+    {L"Calculating size…",
+     {L"Вычисление размера…",
+      L"Calcul de la taille…",
+      L"Calculando tamaño…",
+      L"Größe wird berechnet…",
+      L"Se calculează dimensiunea…",
+      L"Calculando tamanho…",
+      L"Calcolo dimensioni…",
+      L"Obliczanie rozmiaru…"}},
+    {L"Command",
+     {L"Команда",
+      L"Commande",
+      L"Comando",
+      L"Befehl",
+      L"Comandă",
+      L"Comando",
+      L"Comando",
+      L"Polecenie"}},
+    {L"Settings",
+     {L"Параметры",
+      L"Paramètres",
+      L"Configuración",
+      L"Einstellungen",
+      L"Setări",
+      L"Configurações",
+      L"Impostazioni",
+      L"Ustawienia"}},
+    {L"Home",
+     {L"Главная",
+      L"Accueil",
+      L"Inicio",
+      L"Start",
+      L"Acasă",
+      L"Início",
+      L"Home",
+      L"Strona główna"}},
+    {L"Favorites",
+     {L"Избранное",
+      L"Favoris",
+      L"Favoritos",
+      L"Favoriten",
+      L"Favorite",
+      L"Favoritos",
+      L"Preferiti",
+      L"Ulubione"}},
+    {L"Drop folders here",
+     {L"Перетащите сюда папки",
+      L"Déposez des dossiers ici",
+      L"Coloca carpetas aquí",
+      L"Ordner hier ablegen",
+      L"Plasați folderele aici",
+      L"Solte pastas aqui",
+      L"Trascina qui le cartelle",
+      L"Upuść foldery tutaj"}},
+    {L"This PC",
+     {L"Этот компьютер",
+      L"Ce PC",
+      L"Este equipo",
+      L"Dieser PC",
+      L"Acest PC",
+      L"Este Computador",
+      L"Questo PC",
+      L"Ten komputer"}},
+    {L"Shelf",
+     {L"Полка",
+      L"Étagère",
+      L"Estante",
+      L"Ablage",
+      L"Raft",
+      L"Prateleira",
+      L"Mensola",
+      L"Półka"}},
+    {L"Drop files here",
+     {L"Перетащите сюда файлы",
+      L"Déposez des fichiers ici",
+      L"Coloca archivos aquí",
+      L"Dateien hier ablegen",
+      L"Plasați fișierele aici",
+      L"Solte arquivos aqui",
+      L"Trascina qui i file",
+      L"Upuść pliki tutaj"}},
+    {L"Type a path",
+     {L"Введите путь",
+      L"Tapez un chemin",
+      L"Escribe una ruta",
+      L"Pfad eingeben",
+      L"Tastați o cale",
+      L"Digite um caminho",
+      L"Digita un percorso",
+      L"Wpisz ścieżkę"}},
+    {L"Add",
+     {L"Добавить",
+      L"Ajouter",
+      L"Agregar",
+      L"Hinzufügen",
+      L"Adăugare",
+      L"Adicionar",
+      L"Aggiungi",
+      L"Dodaj"}},
+    {L"Drives",
+     {L"Диски",
+      L"Lecteurs",
+      L"Unidades",
+      L"Laufwerke",
+      L"Unități",
+      L"Unidades",
+      L"Unità",
+      L"Dyski"}},
+    {L"Nothing here yet",
+     {L"Здесь пока ничего нет",
+      L"Rien pour l'instant",
+      L"Aún no hay nada",
+      L"Noch nichts vorhanden",
+      L"Nimic aici încă",
+      L"Nada aqui ainda",
+      L"Ancora niente qui",
+      L"Nic tu jeszcze nie ma"}},
+    {L"Use Add, right-click, or drop files and folders here.",
+     {L"Нажмите «Добавить», щелкните правой кнопкой или перетащите сюда файлы и папки.",
+      L"Utilisez Ajouter, le clic droit, ou déposez ici des fichiers et des dossiers.",
+      L"Usa Agregar, haz clic con el botón derecho o arrastra archivos y carpetas aquí.",
+      L"Verwenden Sie „Hinzufügen“, klicken Sie mit der rechten Maustaste, oder legen Sie Dateien und Ordner hier ab.",
+      L"Folosiți Adăugare, clic dreapta sau plasați aici fișiere și foldere.",
+      L"Use Adicionar, clique com o botão direito ou solte arquivos e pastas aqui.",
+      L"Usa Aggiungi, il clic destro o trascina qui file e cartelle.",
+      L"Użyj przycisku Dodaj, kliknij prawym przyciskiem lub upuść tutaj pliki i foldery."}},
+    {L"On",
+     {L"Вкл.",
+      L"Activé",
+      L"Activado",
+      L"Ein",
+      L"Activat",
+      L"Ativado",
+      L"Attivato",
+      L"Wł."}},
+    {L"Off",
+     {L"Выкл.",
+      L"Désactivé",
+      L"Desactivado",
+      L"Aus",
+      L"Dezactivat",
+      L"Desativado",
+      L"Disattivato",
+      L"Wył."}},
+    {L"Auto",
+     {L"Авто",
+      L"Auto",
+      L"Automático",
+      L"Automatisch",
+      L"Automat",
+      L"Automático",
+      L"Automatico",
+      L"Automatycznie"}},
+    {L"Empty",
+     {L"Пусто",
+      L"Vide",
+      L"Vacío",
+      L"Leer",
+      L"Gol",
+      L"Vazio",
+      L"Vuoto",
+      L"Puste"}},
+    {L"File Explorer's font",
+     {L"Шрифт Проводника",
+      L"Police de l'Explorateur de fichiers",
+      L"Fuente del Explorador de archivos",
+      L"Schriftart des Datei-Explorers",
+      L"Fontul Explorerului de fișiere",
+      L"Fonte do Explorador de Arquivos",
+      L"Carattere di Esplora file",
+      L"Czcionka Eksploratora plików"}},
+    {L"All drives shown",
+     {L"Показаны все диски",
+      L"Tous les lecteurs sont affichés",
+      L"Se muestran todas las unidades",
+      L"Alle Laufwerke angezeigt",
+      L"Toate unitățile sunt afișate",
+      L"Todas as unidades exibidas",
+      L"Tutte le unità visibili",
+      L"Wyświetlane są wszystkie dyski"}},
+    {L"The administrator prompt was canceled. Windhawk keeps mod settings in a protected registry key, so saving them needs administrator approval.",
+     {L"Запрос администратора отменен. Windhawk хранит параметры модов в защищенном разделе реестра, поэтому для их сохранения нужно разрешение администратора.",
+      L"L'invite administrateur a été annulée. Windhawk conserve les paramètres des mods dans une clé de Registre protégée : leur enregistrement nécessite l'approbation d'un administrateur.",
+      L"Se canceló la solicitud de administrador. Windhawk guarda la configuración de los mods en una clave protegida del registro, por lo que guardarla requiere la aprobación de un administrador.",
+      L"Die Administratorabfrage wurde abgebrochen. Windhawk speichert Mod-Einstellungen in einem geschützten Registrierungsschlüssel, daher erfordert das Speichern eine Administratorgenehmigung.",
+      L"Solicitarea de administrator a fost anulată. Windhawk păstrează setările modurilor într-o cheie de registry protejată, deci salvarea lor necesită aprobarea administratorului.",
+      L"A solicitação de administrador foi cancelada. O Windhawk guarda as configurações dos mods em uma chave protegida do Registro, então salvá-las exige aprovação de administrador.",
+      L"La richiesta di amministratore è stata annullata. Windhawk conserva le impostazioni delle mod in una chiave del Registro di sistema protetta, quindi per salvarle serve l'approvazione dell'amministratore.",
+      L"Monit administratora został anulowany. Windhawk przechowuje ustawienia modów w chronionym kluczu rejestru, więc ich zapisanie wymaga zgody administratora."}},
+    {L"The settings of this mod weren't found in the registry. Saving from this window requires the installed (not portable) version of Windhawk.",
+     {L"Параметры этого мода не найдены в реестре. Для сохранения из этого окна нужна установленная (не портативная) версия Windhawk.",
+      L"Les paramètres de ce mod sont introuvables dans le Registre. L'enregistrement depuis cette fenêtre nécessite la version installée (et non portable) de Windhawk.",
+      L"No se encontró la configuración de este mod en el registro. Para guardar desde esta ventana se necesita la versión instalada (no portátil) de Windhawk.",
+      L"Die Einstellungen dieser Mod wurden nicht in der Registrierung gefunden. Das Speichern aus diesem Fenster erfordert die installierte (nicht portable) Version von Windhawk.",
+      L"Setările acestui mod nu au fost găsite în registry. Salvarea din această fereastră necesită versiunea instalată (nu cea portabilă) a Windhawk.",
+      L"As configurações deste mod não foram encontradas no Registro. Salvar por esta janela exige a versão instalada (não portátil) do Windhawk.",
+      L"Le impostazioni di questa mod non sono state trovate nel Registro di sistema. Per salvare da questa finestra serve la versione installata (non portable) di Windhawk.",
+      L"Nie znaleziono ustawień tego moda w rejestrze. Zapisywanie z tego okna wymaga zainstalowanej (nie przenośnej) wersji Windhawk."}},
+    {L"Writing the settings failed (error {0}).",
+     {L"Не удалось записать параметры (ошибка {0}).",
+      L"L'écriture des paramètres a échoué (erreur {0}).",
+      L"No se pudo escribir la configuración (error {0}).",
+      L"Fehler beim Schreiben der Einstellungen (Fehler {0}).",
+      L"Scrierea setărilor a eșuat (eroare {0}).",
+      L"Falha ao gravar as configurações (erro {0}).",
+      L"Scrittura delle impostazioni non riuscita (errore {0}).",
+      L"Zapisywanie ustawień nie powiodło się (błąd {0})."}},
+    {L"Line {0}: expected \"name: value\".",
+     {L"Строка {0}: ожидается \"name: value\".",
+      L"Ligne {0} : \"nom: valeur\" attendu.",
+      L"Línea {0}: se esperaba \"nombre: valor\".",
+      L"Zeile {0}: „Name: Wert“ erwartet.",
+      L"Linia {0}: se aștepta \"nume: valoare\".",
+      L"Linha {0}: esperado \"nome: valor\".",
+      L"Riga {0}: previsto \"nome: valore\".",
+      L"Wiersz {0}: oczekiwano „nazwa: wartość”."}},
+    {L"Line {0}: the quoted value isn't closed.",
+     {L"Строка {0}: значение в кавычках не закрыто.",
+      L"Ligne {0} : la valeur entre guillemets n'est pas fermée.",
+      L"Línea {0}: el valor entre comillas no está cerrado.",
+      L"Zeile {0}: Der Wert in Anführungszeichen ist nicht geschlossen.",
+      L"Linia {0}: valoarea dintre ghilimele nu este închisă.",
+      L"Linha {0}: o valor entre aspas não foi fechado.",
+      L"Riga {0}: il valore tra virgolette non è chiuso.",
+      L"Wiersz {0}: wartość w cudzysłowie nie jest zamknięta."}},
+    {L"The file isn't a valid JSON object.",
+     {L"Файл не является допустимым объектом JSON.",
+      L"Le fichier n'est pas un objet JSON valide.",
+      L"El archivo no es un objeto JSON válido.",
+      L"Die Datei ist kein gültiges JSON-Objekt.",
+      L"Fișierul nu este un obiect JSON valid.",
+      L"O arquivo não é um objeto JSON válido.",
+      L"Il file non è un oggetto JSON valido.",
+      L"Plik nie jest prawidłowym obiektem JSON."}},
+    {L"The file isn't valid YAML.",
+     {L"Файл не является допустимым YAML.",
+      L"Le fichier n'est pas un YAML valide.",
+      L"El archivo no es un YAML válido.",
+      L"Die Datei ist kein gültiges YAML.",
+      L"Fișierul nu este YAML valid.",
+      L"O arquivo não é um YAML válido.",
+      L"Il file non è un YAML valido.",
+      L"Plik nie jest prawidłowym plikiem YAML."}},
+    {L"The file doesn't contain {0} settings.",
+     {L"Файл не содержит параметров {0}.",
+      L"Le fichier ne contient pas de paramètres {0}.",
+      L"El archivo no contiene configuración de {0}.",
+      L"Die Datei enthält keine {0}-Einstellungen.",
+      L"Fișierul nu conține setări {0}.",
+      L"O arquivo não contém configurações do {0}.",
+      L"Il file non contiene impostazioni di {0}.",
+      L"Plik nie zawiera ustawień {0}."}},
+    {L"Explorer New Look settings (YAML, JSON)",
+     {L"Параметры Explorer New Look (YAML, JSON)",
+      L"Paramètres Explorer New Look (YAML, JSON)",
+      L"Configuración de Explorer New Look (YAML, JSON)",
+      L"Explorer New Look-Einstellungen (YAML, JSON)",
+      L"Setări Explorer New Look (YAML, JSON)",
+      L"Configurações do Explorer New Look (YAML, JSON)",
+      L"Impostazioni di Explorer New Look (YAML, JSON)",
+      L"Ustawienia Explorer New Look (YAML, JSON)"}},
+    {L"All files",
+     {L"Все файлы",
+      L"Tous les fichiers",
+      L"Todos los archivos",
+      L"Alle Dateien",
+      L"Toate fișierele",
+      L"Todos os arquivos",
+      L"Tutti i file",
+      L"Wszystkie pliki"}},
+    {L"Import settings",
+     {L"Импорт параметров",
+      L"Importer les paramètres",
+      L"Importar configuración",
+      L"Einstellungen importieren",
+      L"Importare setări",
+      L"Importar configurações",
+      L"Importa impostazioni",
+      L"Importuj ustawienia"}},
+    {L"Programs",
+     {L"Программы",
+      L"Programmes",
+      L"Programas",
+      L"Programme",
+      L"Programe",
+      L"Programas",
+      L"Programmi",
+      L"Programy"}},
+    {L"Choose a program, file or folder",
+     {L"Выберите программу, файл или папку",
+      L"Choisir un programme, un fichier ou un dossier",
+      L"Elige un programa, archivo o carpeta",
+      L"Programm, Datei oder Ordner auswählen",
+      L"Alegeți un program, un fișier sau un folder",
+      L"Escolha um programa, arquivo ou pasta",
+      L"Scegli un programma, un file o una cartella",
+      L"Wybierz program, plik lub folder"}},
+    {L"Choose a folder",
+     {L"Выберите папку",
+      L"Choisir un dossier",
+      L"Elige una carpeta",
+      L"Ordner auswählen",
+      L"Alegeți un folder",
+      L"Escolha uma pasta",
+      L"Scegli una cartella",
+      L"Wybierz folder"}},
+    {L"Export settings",
+     {L"Экспорт параметров",
+      L"Exporter les paramètres",
+      L"Exportar configuración",
+      L"Einstellungen exportieren",
+      L"Exportare setări",
+      L"Exportar configurações",
+      L"Esporta impostazioni",
+      L"Eksportuj ustawienia"}},
+    {L"{0} Settings",
+     {L"Параметры {0}",
+      L"Paramètres de {0}",
+      L"Configuración de {0}",
+      L"{0} – Einstellungen",
+      L"Setări {0}",
+      L"Configurações do {0}",
+      L"Impostazioni di {0}",
+      L"Ustawienia {0}"}},
+    {L"The settings window couldn't be opened.\n\nError: {0}",
+     {L"Не удалось открыть окно параметров.\n\nОшибка: {0}",
+      L"Impossible d'ouvrir la fenêtre des paramètres.\n\nErreur : {0}",
+      L"No se pudo abrir la ventana de configuración.\n\nError: {0}",
+      L"Das Einstellungsfenster konnte nicht geöffnet werden.\n\nFehler: {0}",
+      L"Fereastra de setări nu a putut fi deschisă.\n\nEroare: {0}",
+      L"Não foi possível abrir a janela de configurações.\n\nErro: {0}",
+      L"Impossibile aprire la finestra delle impostazioni.\n\nErrore: {0}",
+      L"Nie można otworzyć okna ustawień.\n\nBłąd: {0}"}},
+    {L"Created with",
+     {L"Создано с помощью",
+      L"Créé avec",
+      L"Creado con",
+      L"Erstellt mit",
+      L"Creat cu",
+      L"Criado com",
+      L"Creato con",
+      L"Stworzone z"}},
+    {L"by",
+     {L"от",
+      L"par",
+      L"por",
+      L"von",
+      L"de",
+      L"por",
+      L"da",
+      L"przez"}},
+    {L"Developer homepage",
+     {L"Сайт разработчика",
+      L"Site du développeur",
+      L"Página del desarrollador",
+      L"Website des Entwicklers",
+      L"Pagina dezvoltatorului",
+      L"Página do desenvolvedor",
+      L"Sito dello sviluppatore",
+      L"Strona autora"}},
+    {L"Donate",
+     {L"Пожертвовать",
+      L"Faire un don",
+      L"Donar",
+      L"Spenden",
+      L"Donați",
+      L"Doar",
+      L"Dona",
+      L"Wesprzyj"}},
+    {L"Support the development of this mod",
+     {L"Поддержите разработку этого мода",
+      L"Soutenir le développement de ce mod",
+      L"Apoya el desarrollo de este mod",
+      L"Die Entwicklung dieser Mod unterstützen",
+      L"Susțineți dezvoltarea acestui mod",
+      L"Apoie o desenvolvimento deste mod",
+      L"Sostieni lo sviluppo di questa mod",
+      L"Wesprzyj rozwój tego moda"}},
+    {L"Import",
+     {L"Импорт",
+      L"Importer",
+      L"Importar",
+      L"Importieren",
+      L"Importare",
+      L"Importar",
+      L"Importa",
+      L"Importuj"}},
+    {L"Import settings from a file",
+     {L"Импортировать параметры из файла",
+      L"Importer les paramètres depuis un fichier",
+      L"Importar la configuración desde un archivo",
+      L"Einstellungen aus einer Datei importieren",
+      L"Importați setările dintr-un fișier",
+      L"Importar configurações de um arquivo",
+      L"Importa le impostazioni da un file",
+      L"Importuj ustawienia z pliku"}},
+    {L"Export",
+     {L"Экспорт",
+      L"Exporter",
+      L"Exportar",
+      L"Exportieren",
+      L"Exportare",
+      L"Exportar",
+      L"Esporta",
+      L"Eksportuj"}},
+    {L"Export all settings to a file",
+     {L"Экспортировать все параметры в файл",
+      L"Exporter tous les paramètres dans un fichier",
+      L"Exportar toda la configuración a un archivo",
+      L"Alle Einstellungen in eine Datei exportieren",
+      L"Exportați toate setările într-un fișier",
+      L"Exportar todas as configurações para um arquivo",
+      L"Esporta tutte le impostazioni in un file",
+      L"Eksportuj wszystkie ustawienia do pliku"}},
+    {L"Discard changes",
+     {L"Отменить изменения",
+      L"Annuler les modifications",
+      L"Descartar cambios",
+      L"Änderungen verwerfen",
+      L"Renunțare la modificări",
+      L"Descartar alterações",
+      L"Annulla modifiche",
+      L"Odrzuć zmiany"}},
+    {L"Save",
+     {L"Сохранить",
+      L"Enregistrer",
+      L"Guardar",
+      L"Speichern",
+      L"Salvare",
+      L"Salvar",
+      L"Salva",
+      L"Zapisz"}},
+    {L"Restore the default ({0})",
+     {L"Восстановить значение по умолчанию ({0})",
+      L"Rétablir la valeur par défaut ({0})",
+      L"Restaurar el valor predeterminado ({0})",
+      L"Standard wiederherstellen ({0})",
+      L"Restabilire valoare implicită ({0})",
+      L"Restaurar o padrão ({0})",
+      L"Ripristina il predefinito ({0})",
+      L"Przywróć domyślne ({0})"}},
+    {L"Browse",
+     {L"Обзор",
+      L"Parcourir",
+      L"Examinar",
+      L"Durchsuchen",
+      L"Răsfoire",
+      L"Procurar",
+      L"Sfoglia",
+      L"Przeglądaj"}},
+    {L"Choose a color",
+     {L"Выберите цвет",
+      L"Choisir une couleur",
+      L"Elige un color",
+      L"Farbe auswählen",
+      L"Alegeți o culoare",
+      L"Escolha uma cor",
+      L"Scegli un colore",
+      L"Wybierz kolor"}},
+    {L"Use the automatic color",
+     {L"Использовать автоматический цвет",
+      L"Utiliser la couleur automatique",
+      L"Usar el color automático",
+      L"Automatische Farbe verwenden",
+      L"Utilizați culoarea automată",
+      L"Usar a cor automática",
+      L"Usa il colore automatico",
+      L"Użyj koloru automatycznego"}},
+    {L"Themes",
+     {L"Темы",
+      L"Thèmes",
+      L"Temas",
+      L"Designs",
+      L"Teme",
+      L"Temas",
+      L"Temi",
+      L"Motywy"}},
+    {L"Saving…",
+     {L"Сохранение…",
+      L"Enregistrement…",
+      L"Guardando…",
+      L"Wird gespeichert…",
+      L"Se salvează…",
+      L"Salvando…",
+      L"Salvataggio…",
+      L"Zapisywanie…"}},
+    {L"You have unsaved changes.",
+     {L"Есть несохраненные изменения.",
+      L"Vous avez des modifications non enregistrées.",
+      L"Hay cambios sin guardar.",
+      L"Sie haben ungespeicherte Änderungen.",
+      L"Aveți modificări nesalvate.",
+      L"Há alterações não salvas.",
+      L"Ci sono modifiche non salvate.",
+      L"Masz niezapisane zmiany."}},
+    {L"No unsaved changes.",
+     {L"Нет несохраненных изменений.",
+      L"Aucune modification non enregistrée.",
+      L"No hay cambios sin guardar.",
+      L"Keine ungespeicherten Änderungen.",
+      L"Nicio modificare nesalvată.",
+      L"Nenhuma alteração não salva.",
+      L"Nessuna modifica non salvata.",
+      L"Brak niezapisanych zmian."}},
+    {L"Couldn't save the settings",
+     {L"Не удалось сохранить параметры",
+      L"Impossible d'enregistrer les paramètres",
+      L"No se pudo guardar la configuración",
+      L"Die Einstellungen konnten nicht gespeichert werden",
+      L"Setările nu au putut fi salvate",
+      L"Não foi possível salvar as configurações",
+      L"Impossibile salvare le impostazioni",
+      L"Nie udało się zapisać ustawień"}},
+    {L"The save thread couldn't be started.",
+     {L"Не удалось запустить поток сохранения.",
+      L"Le thread d'enregistrement n'a pas pu démarrer.",
+      L"No se pudo iniciar el subproceso de guardado.",
+      L"Der Speichervorgang konnte nicht gestartet werden.",
+      L"Firul de execuție pentru salvare nu a putut fi pornit.",
+      L"Não foi possível iniciar o thread de salvamento.",
+      L"Impossibile avviare il thread di salvataggio.",
+      L"Nie można uruchomić wątku zapisu."}},
+    {L"Settings saved",
+     {L"Параметры сохранены",
+      L"Paramètres enregistrés",
+      L"Configuración guardada",
+      L"Einstellungen gespeichert",
+      L"Setări salvate",
+      L"Configurações salvas",
+      L"Impostazioni salvate",
+      L"Zapisano ustawienia"}},
+    {L"File Explorer applies them in a moment.",
+     {L"Проводник применит их через мгновение.",
+      L"L'Explorateur de fichiers les appliquera dans un instant.",
+      L"El Explorador de archivos la aplicará en un momento.",
+      L"Der Datei-Explorer übernimmt sie in Kürze.",
+      L"Explorerul de fișiere le aplică în câteva momente.",
+      L"O Explorador de Arquivos as aplicará em instantes.",
+      L"Esplora file le applicherà tra un attimo.",
+      L"Eksplorator plików zastosuje je za chwilę."}},
+    {L"Save your changes?",
+     {L"Сохранить изменения?",
+      L"Enregistrer vos modifications ?",
+      L"¿Quieres guardar los cambios?",
+      L"Änderungen speichern?",
+      L"Salvați modificările?",
+      L"Salvar as alterações?",
+      L"Salvare le modifiche?",
+      L"Zapisać zmiany?"}},
+    {L"Your changes to the {0} settings haven't been saved yet.",
+     {L"Изменения параметров {0} еще не сохранены.",
+      L"Vos modifications des paramètres de {0} n'ont pas encore été enregistrées.",
+      L"Los cambios en la configuración de {0} aún no se han guardado.",
+      L"Ihre Änderungen an den {0}-Einstellungen wurden noch nicht gespeichert.",
+      L"Modificările aduse setărilor {0} nu au fost încă salvate.",
+      L"Suas alterações nas configurações do {0} ainda não foram salvas.",
+      L"Le modifiche alle impostazioni di {0} non sono ancora state salvate.",
+      L"Zmiany w ustawieniach {0} nie zostały jeszcze zapisane."}},
+    {L"Don't save",
+     {L"Не сохранять",
+      L"Ne pas enregistrer",
+      L"No guardar",
+      L"Nicht speichern",
+      L"Nu salvați",
+      L"Não salvar",
+      L"Non salvare",
+      L"Nie zapisuj"}},
+    {L"Cancel",
+     {L"Отмена",
+      L"Annuler",
+      L"Cancelar",
+      L"Abbrechen",
+      L"Anulare",
+      L"Cancelar",
+      L"Annulla",
+      L"Anuluj"}},
+    {L"Settings exported",
+     {L"Параметры экспортированы",
+      L"Paramètres exportés",
+      L"Configuración exportada",
+      L"Einstellungen exportiert",
+      L"Setări exportate",
+      L"Configurações exportadas",
+      L"Impostazioni esportate",
+      L"Wyeksportowano ustawienia"}},
+    {L"Couldn't export the settings",
+     {L"Не удалось экспортировать параметры",
+      L"Impossible d'exporter les paramètres",
+      L"No se pudo exportar la configuración",
+      L"Die Einstellungen konnten nicht exportiert werden",
+      L"Setările nu au putut fi exportate",
+      L"Não foi possível exportar as configurações",
+      L"Impossibile esportare le impostazioni",
+      L"Nie udało się wyeksportować ustawień"}},
+    {L"Writing {0} failed (error {1}).",
+     {L"Не удалось записать {0} (ошибка {1}).",
+      L"L'écriture de {0} a échoué (erreur {1}).",
+      L"No se pudo escribir {0} (error {1}).",
+      L"Fehler beim Schreiben von {0} (Fehler {1}).",
+      L"Scrierea fișierului {0} a eșuat (eroare {1}).",
+      L"Falha ao gravar {0} (erro {1}).",
+      L"Scrittura di {0} non riuscita (errore {1}).",
+      L"Zapisywanie {0} nie powiodło się (błąd {1})."}},
+    {L"The file couldn't be read, or it's empty or larger than 1 MB.",
+     {L"Не удалось прочитать файл, либо он пуст или больше 1 МБ.",
+      L"Le fichier est illisible, vide ou dépasse 1 Mo.",
+      L"No se pudo leer el archivo, o está vacío o supera 1 MB.",
+      L"Die Datei konnte nicht gelesen werden, oder sie ist leer oder größer als 1 MB.",
+      L"Fișierul nu a putut fi citit, este gol sau are peste 1 MB.",
+      L"Não foi possível ler o arquivo, ou ele está vazio ou tem mais de 1 MB.",
+      L"Impossibile leggere il file, oppure è vuoto o più grande di 1 MB.",
+      L"Nie można odczytać pliku albo jest on pusty lub większy niż 1 MB."}},
+    {L"Settings imported",
+     {L"Параметры импортированы",
+      L"Paramètres importés",
+      L"Configuración importada",
+      L"Einstellungen importiert",
+      L"Setări importate",
+      L"Configurações importadas",
+      L"Impostazioni importate",
+      L"Zaimportowano ustawienia"}},
+    {L"Review them, then click Save to apply them.",
+     {L"Проверьте их и нажмите «Сохранить», чтобы применить.",
+      L"Vérifiez-les, puis cliquez sur Enregistrer pour les appliquer.",
+      L"Revísala y haz clic en Guardar para aplicarla.",
+      L"Überprüfen Sie sie, und klicken Sie dann auf „Speichern“, um sie zu übernehmen.",
+      L"Verificați-le, apoi faceți clic pe Salvare pentru a le aplica.",
+      L"Revise-as e clique em Salvar para aplicá-las.",
+      L"Controllale, poi fai clic su Salva per applicarle.",
+      L"Przejrzyj je, a następnie kliknij Zapisz, aby je zastosować."}},
+    {L"Couldn't import the settings",
+     {L"Не удалось импортировать параметры",
+      L"Impossible d'importer les paramètres",
+      L"No se pudo importar la configuración",
+      L"Die Einstellungen konnten nicht importiert werden",
+      L"Setările nu au putut fi importate",
+      L"Não foi possível importar as configurações",
+      L"Impossibile importare le impostazioni",
+      L"Nie udało się zaimportować ustawień"}},
+    {L"in {0}",
+     {L"в {0}",
+      L"dans {0}",
+      L"en {0}",
+      L"in {0}",
+      L"în {0}",
+      L"em {0}",
+      L"in {0}",
+      L"w {0}"}},
+    {L"as administrator",
+     {L"от имени администратора",
+      L"en tant qu'administrateur",
+      L"como administrador",
+      L"als Administrator",
+      L"ca administrator",
+      L"como administrador",
+      L"come amministratore",
+      L"jako administrator"}},
+    {L"Add item",
+     {L"Добавить элемент",
+      L"Ajouter un élément",
+      L"Agregar elemento",
+      L"Element hinzufügen",
+      L"Adăugare element",
+      L"Adicionar item",
+      L"Aggiungi elemento",
+      L"Dodaj element"}},
+    {L"Add separator",
+     {L"Добавить разделитель",
+      L"Ajouter un séparateur",
+      L"Agregar separador",
+      L"Trennlinie hinzufügen",
+      L"Adăugare separator",
+      L"Adicionar separador",
+      L"Aggiungi separatore",
+      L"Dodaj separator"}},
+    {L"Move up",
+     {L"Вверх",
+      L"Monter",
+      L"Subir",
+      L"Nach oben",
+      L"Mutare în sus",
+      L"Mover para cima",
+      L"Sposta su",
+      L"Przenieś w górę"}},
+    {L"Move down",
+     {L"Вниз",
+      L"Descendre",
+      L"Bajar",
+      L"Nach unten",
+      L"Mutare în jos",
+      L"Mover para baixo",
+      L"Sposta giù",
+      L"Przenieś w dół"}},
+    {L"Duplicate",
+     {L"Дублировать",
+      L"Dupliquer",
+      L"Duplicar",
+      L"Duplizieren",
+      L"Dublare",
+      L"Duplicar",
+      L"Duplica",
+      L"Duplikuj"}},
+    {L"Delete",
+     {L"Удалить",
+      L"Supprimer",
+      L"Eliminar",
+      L"Löschen",
+      L"Ștergere",
+      L"Excluir",
+      L"Elimina",
+      L"Usuń"}},
+    {L"Restore defaults",
+     {L"Восстановить по умолчанию",
+      L"Rétablir les valeurs par défaut",
+      L"Restaurar valores predeterminados",
+      L"Standard wiederherstellen",
+      L"Restabilire valori implicite",
+      L"Restaurar padrões",
+      L"Ripristina predefiniti",
+      L"Przywróć domyślne"}},
+    {L"Replace the items with the default ones",
+     {L"Заменить элементы стандартными",
+      L"Remplacer les éléments par ceux par défaut",
+      L"Reemplazar los elementos por los predeterminados",
+      L"Elemente durch die Standardelemente ersetzen",
+      L"Înlocuiți elementele cu cele implicite",
+      L"Substituir os itens pelos itens padrão",
+      L"Sostituisci gli elementi con quelli predefiniti",
+      L"Zastąp elementy domyślnymi"}},
+    {L"Separator",
+     {L"Разделитель",
+      L"Séparateur",
+      L"Separador",
+      L"Trennlinie",
+      L"Separator",
+      L"Separador",
+      L"Separatore",
+      L"Separator"}},
+    {L"(unnamed)",
+     {L"(без имени)",
+      L"(sans nom)",
+      L"(sin nombre)",
+      L"(unbenannt)",
+      L"(fără nume)",
+      L"(sem nome)",
+      L"(senza nome)",
+      L"(bez nazwy)"}},
+    {L"Between items",
+     {L"Между элементами",
+      L"Entre les éléments",
+      L"Entre elementos",
+      L"Zwischen Elementen",
+      L"Între elemente",
+      L"Entre os itens",
+      L"Tra gli elementi",
+      L"Między elementami"}},
+    {L"In {0}",
+     {L"В {0}",
+      L"Dans {0}",
+      L"En {0}",
+      L"In {0}",
+      L"În {0}",
+      L"Em {0}",
+      L"In {0}",
+      L"W {0}"}},
+    {L"The menu has no items. Add one with Add item, or click Restore defaults.",
+     {L"В меню нет элементов. Добавьте их кнопкой «Добавить элемент» или нажмите «Восстановить по умолчанию».",
+      L"Le menu ne contient aucun élément. Ajoutez-en un avec Ajouter un élément, ou cliquez sur Rétablir les valeurs par défaut.",
+      L"El menú no tiene elementos. Agrega uno con Agregar elemento o haz clic en Restaurar valores predeterminados.",
+      L"Das Menü enthält keine Elemente. Fügen Sie mit „Element hinzufügen“ eines hinzu, oder klicken Sie auf „Standard wiederherstellen“.",
+      L"Meniul nu are elemente. Adăugați unul cu Adăugare element sau faceți clic pe Restabilire valori implicite.",
+      L"O menu não tem itens. Adicione um com Adicionar item ou clique em Restaurar padrões.",
+      L"Il menu non ha elementi. Aggiungine uno con Aggiungi elemento o fai clic su Ripristina predefiniti.",
+      L"Menu nie ma elementów. Dodaj element przyciskiem Dodaj element lub kliknij Przywróć domyślne."}},
+    {L"Select an item to edit it.",
+     {L"Выберите элемент, чтобы изменить его.",
+      L"Sélectionnez un élément pour le modifier.",
+      L"Selecciona un elemento para editarlo.",
+      L"Wählen Sie ein Element aus, um es zu bearbeiten.",
+      L"Selectați un element pentru a-l edita.",
+      L"Selecione um item para editá-lo.",
+      L"Seleziona un elemento per modificarlo.",
+      L"Wybierz element, aby go edytować."}},
+    {L"Item",
+     {L"Элемент",
+      L"Élément",
+      L"Elemento",
+      L"Element",
+      L"Element",
+      L"Item",
+      L"Elemento",
+      L"Element"}},
+    {L"Text of the item",
+     {L"Текст элемента",
+      L"Texte de l'élément",
+      L"Texto del elemento",
+      L"Text des Elements",
+      L"Textul elementului",
+      L"Texto do item",
+      L"Testo dell'elemento",
+      L"Tekst elementu"}},
+    {L"Name",
+     {L"Имя",
+      L"Nom",
+      L"Nombre",
+      L"Name",
+      L"Nume",
+      L"Nome",
+      L"Nome",
+      L"Nazwa"}},
+    {L"An & before a letter makes it the access key.",
+     {L"Символ & перед буквой делает ее клавишей доступа.",
+      L"Un & devant une lettre en fait la touche d'accès rapide.",
+      L"Un & delante de una letra la convierte en la tecla de acceso.",
+      L"Ein & vor einem Buchstaben macht ihn zur Zugriffstaste.",
+      L"Un & înaintea unei litere o face tastă de acces.",
+      L"Um & antes de uma letra a torna a tecla de acesso.",
+      L"Una & prima di una lettera la rende il tasto di scelta.",
+      L"Znak & przed literą ustawia ją jako klawisz dostępu."}},
+    {L"Action",
+     {L"Действие",
+      L"Action",
+      L"Acción",
+      L"Aktion",
+      L"Acțiune",
+      L"Ação",
+      L"Azione",
+      L"Akcja"}},
+    {L"For example wt.exe, or a folder or URL",
+     {L"Например, wt.exe, папка или URL-адрес",
+      L"Par exemple wt.exe, ou un dossier ou une URL",
+      L"Por ejemplo wt.exe, o una carpeta o URL",
+      L"Zum Beispiel wt.exe, ein Ordner oder eine URL",
+      L"De exemplu wt.exe, un folder sau un URL",
+      L"Por exemplo wt.exe, ou uma pasta ou URL",
+      L"Ad esempio wt.exe, oppure una cartella o un URL",
+      L"Na przykład wt.exe albo folder lub adres URL"}},
+    {L"Browse…",
+     {L"Обзор…",
+      L"Parcourir…",
+      L"Examinar…",
+      L"Durchsuchen…",
+      L"Răsfoire…",
+      L"Procurar…",
+      L"Sfoglia…",
+      L"Przeglądaj…"}},
+    {L"Program or path",
+     {L"Программа или путь",
+      L"Programme ou chemin",
+      L"Programa o ruta",
+      L"Programm oder Pfad",
+      L"Program sau cale",
+      L"Programa ou caminho",
+      L"Programma o percorso",
+      L"Program lub ścieżka"}},
+    {L"Placeholders and environment variables can be used.",
+     {L"Можно использовать заполнители и переменные среды.",
+      L"Les espaces réservés et les variables d'environnement sont acceptés.",
+      L"Se pueden usar marcadores de posición y variables de entorno.",
+      L"Platzhalter und Umgebungsvariablen können verwendet werden.",
+      L"Se pot folosi substituenți și variabile de mediu.",
+      L"É possível usar espaços reservados e variáveis de ambiente.",
+      L"Si possono usare segnaposto e variabili d'ambiente.",
+      L"Można używać symboli zastępczych i zmiennych środowiskowych."}},
+    {L"Insert",
+     {L"Вставить",
+      L"Insérer",
+      L"Insertar",
+      L"Einfügen",
+      L"Inserare",
+      L"Inserir",
+      L"Inserisci",
+      L"Wstaw"}},
+    {L"Insert a placeholder",
+     {L"Вставить заполнитель",
+      L"Insérer un espace réservé",
+      L"Insertar un marcador de posición",
+      L"Platzhalter einfügen",
+      L"Inserați un substituent",
+      L"Inserir um espaço reservado",
+      L"Inserisci un segnaposto",
+      L"Wstaw symbol zastępczy"}},
+    {L"The current folder",
+     {L"Текущая папка",
+      L"Le dossier actuel",
+      L"La carpeta actual",
+      L"Der aktuelle Ordner",
+      L"Folderul curent",
+      L"A pasta atual",
+      L"La cartella corrente",
+      L"Bieżący folder"}},
+    {L"All selected items, each in quotes",
+     {L"Все выбранные элементы, каждый в кавычках",
+      L"Tous les éléments sélectionnés, chacun entre guillemets",
+      L"Todos los elementos seleccionados, cada uno entre comillas",
+      L"Alle ausgewählten Elemente, jeweils in Anführungszeichen",
+      L"Toate elementele selectate, fiecare între ghilimele",
+      L"Todos os itens selecionados, cada um entre aspas",
+      L"Tutti gli elementi selezionati, ognuno tra virgolette",
+      L"Wszystkie zaznaczone elementy, każdy w cudzysłowie"}},
+    {L"The first selected item",
+     {L"Первый выбранный элемент",
+      L"Le premier élément sélectionné",
+      L"El primer elemento seleccionado",
+      L"Das erste ausgewählte Element",
+      L"Primul element selectat",
+      L"O primeiro item selecionado",
+      L"Il primo elemento selezionato",
+      L"Pierwszy zaznaczony element"}},
+    {L"The name of the first selected item",
+     {L"Имя первого выбранного элемента",
+      L"Le nom du premier élément sélectionné",
+      L"El nombre del primer elemento seleccionado",
+      L"Der Name des ersten ausgewählten Elements",
+      L"Numele primului element selectat",
+      L"O nome do primeiro item selecionado",
+      L"Il nome del primo elemento selezionato",
+      L"Nazwa pierwszego zaznaczonego elementu"}},
+    {L"The first selected item, or the current folder",
+     {L"Первый выбранный элемент или текущая папка",
+      L"Le premier élément sélectionné, ou le dossier actuel",
+      L"El primer elemento seleccionado o la carpeta actual",
+      L"Das erste ausgewählte Element oder der aktuelle Ordner",
+      L"Primul element selectat sau folderul curent",
+      L"O primeiro item selecionado ou a pasta atual",
+      L"Il primo elemento selezionato, o la cartella corrente",
+      L"Pierwszy zaznaczony element lub bieżący folder"}},
+    {L"The number of selected items",
+     {L"Число выбранных элементов",
+      L"Le nombre d'éléments sélectionnés",
+      L"El número de elementos seleccionados",
+      L"Die Anzahl der ausgewählten Elemente",
+      L"Numărul de elemente selectate",
+      L"O número de itens selecionados",
+      L"Il numero di elementi selezionati",
+      L"Liczba zaznaczonych elementów"}},
+    {L"Arguments",
+     {L"Аргументы",
+      L"Arguments",
+      L"Argumentos",
+      L"Argumente",
+      L"Argumente",
+      L"Argumentos",
+      L"Argomenti",
+      L"Argumenty"}},
+    {L"For Run a program.",
+     {L"Для действия «Запустить программу».",
+      L"Pour Exécuter un programme.",
+      L"Para Ejecutar un programa.",
+      L"Für „Programm ausführen“.",
+      L"Pentru Executare program.",
+      L"Para Executar um programa.",
+      L"Per Esegui un programma.",
+      L"Dla akcji Uruchom program."}},
+    {L"Show",
+     {L"Показывать",
+      L"Afficher",
+      L"Mostrar",
+      L"Anzeigen",
+      L"Afișare",
+      L"Mostrar",
+      L"Mostra",
+      L"Pokaż"}},
+    {L"The main menu",
+     {L"Главное меню",
+      L"Le menu principal",
+      L"El menú principal",
+      L"Das Hauptmenü",
+      L"Meniul principal",
+      L"O menu principal",
+      L"Il menu principale",
+      L"Menu główne"}},
+    {L"Choose",
+     {L"Выбрать",
+      L"Choisir",
+      L"Elegir",
+      L"Auswählen",
+      L"Alegere",
+      L"Escolher",
+      L"Scegli",
+      L"Wybierz"}},
+    {L"The main menu (no submenu)",
+     {L"Главное меню (без подменю)",
+      L"Le menu principal (pas de sous-menu)",
+      L"El menú principal (sin submenú)",
+      L"Das Hauptmenü (kein Untermenü)",
+      L"Meniul principal (fără submeniu)",
+      L"O menu principal (sem submenu)",
+      L"Il menu principale (nessun sottomenu)",
+      L"Menu główne (bez podmenu)"}},
+    {L"Submenu",
+     {L"Подменю",
+      L"Sous-menu",
+      L"Submenú",
+      L"Untermenü",
+      L"Submeniu",
+      L"Submenu",
+      L"Sottomenu",
+      L"Podmenu"}},
+    {L"Items with the same submenu name are grouped into a submenu.",
+     {L"Элементы с одинаковым именем подменю объединяются в подменю.",
+      L"Les éléments portant le même nom de sous-menu sont regroupés dans un sous-menu.",
+      L"Los elementos con el mismo nombre de submenú se agrupan en un submenú.",
+      L"Elemente mit demselben Untermenünamen werden in einem Untermenü gruppiert.",
+      L"Elementele cu același nume de submeniu sunt grupate într-un submeniu.",
+      L"Itens com o mesmo nome de submenu são agrupados em um submenu.",
+      L"Gli elementi con lo stesso nome di sottomenu vengono raggruppati in un sottomenu.",
+      L"Elementy o tej samej nazwie podmenu są grupowane w podmenu."}},
+    {L"Automatic",
+     {L"Автоматически",
+      L"Automatique",
+      L"Automático",
+      L"Automatisch",
+      L"Automat",
+      L"Automático",
+      L"Automatica",
+      L"Automatycznie"}},
+    {L"None",
+     {L"Нет",
+      L"Aucune",
+      L"Ninguno",
+      L"Keines",
+      L"Fără",
+      L"Nenhum",
+      L"Nessuna",
+      L"Brak"}},
+    {L"Show no icon",
+     {L"Не показывать значок",
+      L"N'afficher aucune icône",
+      L"No mostrar icono",
+      L"Kein Symbol anzeigen",
+      L"Fără pictogramă",
+      L"Não mostrar ícone",
+      L"Non mostrare icone",
+      L"Nie pokazuj ikony"}},
+    {L"Icon",
+     {L"Значок",
+      L"Icône",
+      L"Icono",
+      L"Symbol",
+      L"Pictogramă",
+      L"Ícone",
+      L"Icona",
+      L"Ikona"}},
+    {L"Run as administrator",
+     {L"Запуск от имени администратора",
+      L"Exécuter en tant qu'administrateur",
+      L"Ejecutar como administrador",
+      L"Als Administrator ausführen",
+      L"Executare ca administrator",
+      L"Executar como administrador",
+      L"Esegui come amministratore",
+      L"Uruchom jako administrator"}},
+    {L"New item",
+     {L"Новый элемент",
+      L"Nouvel élément",
+      L"Nuevo elemento",
+      L"Neues Element",
+      L"Element nou",
+      L"Novo item",
+      L"Nuovo elemento",
+      L"Nowy element"}},
+    {L"Icons and images",
+     {L"Значки и изображения",
+      L"Icônes et images",
+      L"Iconos e imágenes",
+      L"Symbole und Bilder",
+      L"Pictograme și imagini",
+      L"Ícones e imagens",
+      L"Icone e immagini",
+      L"Ikony i obrazy"}},
+    {L"Choose a file",
+     {L"Выберите файл",
+      L"Choisir un fichier",
+      L"Elige un archivo",
+      L"Datei auswählen",
+      L"Alegeți un fișier",
+      L"Escolha um arquivo",
+      L"Scegli un file",
+      L"Wybierz plik"}},
+    {L"Choose an app",
+     {L"Выберите приложение",
+      L"Choisir une application",
+      L"Elige una aplicación",
+      L"App auswählen",
+      L"Alegeți o aplicație",
+      L"Escolha um aplicativo",
+      L"Scegli un'app",
+      L"Wybierz aplikację"}},
+    {L"Image, app or icon file…",
+     {L"Изображение, приложение или файл значка…",
+      L"Image, application ou fichier d'icône…",
+      L"Archivo de imagen, aplicación o icono…",
+      L"Bild-, App- oder Symboldatei…",
+      L"Imagine, aplicație sau fișier pictogramă…",
+      L"Imagem, aplicativo ou arquivo de ícone…",
+      L"File di immagine, app o icona…",
+      L"Obraz, aplikacja lub plik ikony…"}},
+    {L"Website favicon",
+     {L"Значок веб-сайта",
+      L"Favicon du site web",
+      L"Favicon del sitio web",
+      L"Favicon der Website",
+      L"Favicon-ul site-ului web",
+      L"Favicon do site",
+      L"Favicon del sito",
+      L"Ikona witryny (favicon)"}},
+    {L"Glyph (Segoe Fluent Icons)",
+     {L"Символ (Segoe Fluent Icons)",
+      L"Glyphe (Segoe Fluent Icons)",
+      L"Glifo (Segoe Fluent Icons)",
+      L"Glyphe (Segoe Fluent Icons)",
+      L"Glifă (Segoe Fluent Icons)",
+      L"Glifo (Segoe Fluent Icons)",
+      L"Glifo (Segoe Fluent Icons)",
+      L"Glif (Segoe Fluent Icons)"}},
+    {L"Default icon",
+     {L"Значок по умолчанию",
+      L"Icône par défaut",
+      L"Icono predeterminado",
+      L"Standardsymbol",
+      L"Pictogramă implicită",
+      L"Ícone padrão",
+      L"Icona predefinita",
+      L"Ikona domyślna"}},
+    {L"Choose an icon",
+     {L"Выберите значок",
+      L"Choisir une icône",
+      L"Elige un icono",
+      L"Symbol auswählen",
+      L"Alegeți o pictogramă",
+      L"Escolha um ícone",
+      L"Scegli un'icona",
+      L"Wybierz ikonę"}},
+    {L"Folder",
+     {L"Папка",
+      L"Dossier",
+      L"Carpeta",
+      L"Ordner",
+      L"Folder",
+      L"Pasta",
+      L"Cartella",
+      L"Folder"}},
+    {L"App",
+     {L"Приложение",
+      L"Application",
+      L"Aplicación",
+      L"App",
+      L"Aplicație",
+      L"Aplicativo",
+      L"App",
+      L"Aplikacja"}},
+    {L"File",
+     {L"Файл",
+      L"Fichier",
+      L"Archivo",
+      L"Datei",
+      L"Fișier",
+      L"Arquivo",
+      L"File",
+      L"Plik"}},
+    {L"Website",
+     {L"Веб-сайт",
+      L"Site web",
+      L"Sitio web",
+      L"Website",
+      L"Site web",
+      L"Site",
+      L"Sito web",
+      L"Witryna"}},
+    {L"Normal window",
+     {L"Обычное окно",
+      L"Fenêtre normale",
+      L"Ventana normal",
+      L"Normales Fenster",
+      L"Fereastră normală",
+      L"Janela normal",
+      L"Finestra normale",
+      L"Normalne okno"}},
+    {L"Minimized",
+     {L"Свернутое",
+      L"Réduite",
+      L"Minimizada",
+      L"Minimiert",
+      L"Minimizată",
+      L"Minimizada",
+      L"Ridotta a icona",
+      L"Zminimalizowane"}},
+    {L"Maximized",
+     {L"Развернутое",
+      L"Agrandie",
+      L"Maximizada",
+      L"Maximiert",
+      L"Maximizată",
+      L"Maximizada",
+      L"Ingrandita",
+      L"Zmaksymalizowane"}},
+    {L"Hidden",
+     {L"Скрытое",
+      L"Masquée",
+      L"Oculta",
+      L"Ausgeblendet",
+      L"Ascunsă",
+      L"Oculta",
+      L"Nascosta",
+      L"Ukryte"}},
+    {L"Default name",
+     {L"Имя по умолчанию",
+      L"Nom par défaut",
+      L"Nombre predeterminado",
+      L"Standardname",
+      L"Nume implicit",
+      L"Nome padrão",
+      L"Nome predefinito",
+      L"Nazwa domyślna"}},
+    {L"The program's folder",
+     {L"Папка программы",
+      L"Le dossier du programme",
+      L"La carpeta del programa",
+      L"Der Ordner des Programms",
+      L"Folderul programului",
+      L"A pasta do programa",
+      L"La cartella del programma",
+      L"Folder programu"}},
+    {L"Choose the start folder",
+     {L"Выберите рабочую папку",
+      L"Choisir le dossier de démarrage",
+      L"Elige la carpeta de inicio",
+      L"Startordner auswählen",
+      L"Alegeți folderul de pornire",
+      L"Escolha a pasta inicial",
+      L"Scegli la cartella di avvio",
+      L"Wybierz folder startowy"}},
+    {L"Type:",
+     {L"Тип:",
+      L"Type :",
+      L"Tipo:",
+      L"Typ:",
+      L"Tip:",
+      L"Tipo:",
+      L"Tipo:",
+      L"Typ:"}},
+    {L"Target:",
+     {L"Объект:",
+      L"Cible :",
+      L"Destino:",
+      L"Ziel:",
+      L"Țintă:",
+      L"Destino:",
+      L"Destinazione:",
+      L"Element docelowy:"}},
+    {L"Arguments:",
+     {L"Аргументы:",
+      L"Arguments :",
+      L"Argumentos:",
+      L"Argumente:",
+      L"Argumente:",
+      L"Argumentos:",
+      L"Argomenti:",
+      L"Argumenty:"}},
+    {L"Start in:",
+     {L"Рабочая папка:",
+      L"Démarrer dans :",
+      L"Iniciar en:",
+      L"Ausführen in:",
+      L"Pornire în:",
+      L"Iniciar em:",
+      L"Da:",
+      L"Rozpocznij w:"}},
+    {L"Name:",
+     {L"Имя:",
+      L"Nom :",
+      L"Nombre:",
+      L"Name:",
+      L"Nume:",
+      L"Nome:",
+      L"Nome:",
+      L"Nazwa:"}},
+    {L"Icon:",
+     {L"Значок:",
+      L"Icône :",
+      L"Icono:",
+      L"Symbol:",
+      L"Pictogramă:",
+      L"Ícone:",
+      L"Icona:",
+      L"Ikona:"}},
+    {L"Choose…",
+     {L"Выбрать…",
+      L"Choisir…",
+      L"Elegir…",
+      L"Auswählen…",
+      L"Alegere…",
+      L"Escolher…",
+      L"Scegli…",
+      L"Wybierz…"}},
+    {L"Run:",
+     {L"Окно:",
+      L"Exécuter :",
+      L"Ejecutar:",
+      L"Ausführen:",
+      L"Executare:",
+      L"Executar:",
+      L"Esegui:",
+      L"Uruchom:"}},
+    {L"cmd.exe, or a whole command line",
+     {L"cmd.exe или вся командная строка",
+      L"cmd.exe, ou une ligne de commande complète",
+      L"cmd.exe o una línea de comandos completa",
+      L"cmd.exe oder eine vollständige Befehlszeile",
+      L"cmd.exe sau o linie de comandă completă",
+      L"cmd.exe ou uma linha de comando completa",
+      L"cmd.exe, o un'intera riga di comando",
+      L"cmd.exe lub cały wiersz polecenia"}},
+    {L"Switching to {0}…",
+     {L"Переключение на {0}…",
+      L"Basculement vers {0}…",
+      L"Cambiando a {0}…",
+      L"Wechsel zu {0}…",
+      L"Se comută la {0}…",
+      L"Alternando para {0}…",
+      L"Passaggio a {0}…",
+      L"Przełączanie na {0}…"}},
+    {L"Type a name for the new branch.",
+     {L"Введите имя новой ветки.",
+      L"Tapez un nom pour la nouvelle branche.",
+      L"Escribe un nombre para la nueva rama.",
+      L"Geben Sie einen Namen für den neuen Branch ein.",
+      L"Tastați un nume pentru ramura nouă.",
+      L"Digite um nome para o novo branch.",
+      L"Digita un nome per il nuovo ramo.",
+      L"Wpisz nazwę nowej gałęzi."}},
+    {L"A branch name can't contain spaces or any of \" \\ ^ ~ : ? * [",
+     {L"Имя ветки не может содержать пробелы и символы \" \\ ^ ~ : ? * [",
+      L"Un nom de branche ne peut pas contenir d'espaces ni aucun de ces caractères : \" \\ ^ ~ : ? * [",
+      L"Un nombre de rama no puede contener espacios ni ninguno de estos caracteres: \" \\ ^ ~ : ? * [",
+      L"Ein Branchname darf keine Leerzeichen und keines dieser Zeichen enthalten: \" \\ ^ ~ : ? * [",
+      L"Numele unei ramuri nu poate conține spații sau vreunul dintre caracterele \" \\ ^ ~ : ? * [",
+      L"Um nome de branch não pode conter espaços nem nenhum destes: \" \\ ^ ~ : ? * [",
+      L"Il nome di un ramo non può contenere spazi né alcuno di \" \\ ^ ~ : ? * [",
+      L"Nazwa gałęzi nie może zawierać spacji ani żadnego ze znaków \" \\ ^ ~ : ? * ["}},
+    {L"Creating {0}…",
+     {L"Создание {0}…",
+      L"Création de {0}…",
+      L"Creando {0}…",
+      L"{0} wird erstellt…",
+      L"Se creează {0}…",
+      L"Criando {0}…",
+      L"Creazione di {0}…",
+      L"Tworzenie {0}…"}},
+    {L"Name of the new branch",
+     {L"Имя новой ветки",
+      L"Nom de la nouvelle branche",
+      L"Nombre de la nueva rama",
+      L"Name des neuen Branchs",
+      L"Numele ramurii noi",
+      L"Nome do novo branch",
+      L"Nome del nuovo ramo",
+      L"Nazwa nowej gałęzi"}},
+    {L"Search for branches",
+     {L"Поиск веток",
+      L"Rechercher des branches",
+      L"Buscar ramas",
+      L"Branches suchen",
+      L"Căutați ramuri",
+      L"Pesquisar branches",
+      L"Cerca rami",
+      L"Wyszukaj gałęzie"}},
+    {L"Enter creates the branch from the current one and switches to it. Esc goes back.",
+     {L"Enter создает ветку от текущей и переключается на нее. Esc — назад.",
+      L"Entrée crée la branche à partir de la branche actuelle et bascule dessus. Échap revient en arrière.",
+      L"Entrar crea la rama a partir de la actual y cambia a ella. Esc vuelve atrás.",
+      L"Eingabetaste erstellt den Branch aus dem aktuellen und wechselt zu ihm. Esc geht zurück.",
+      L"Enter creează ramura din cea curentă și comută la ea. Esc revine.",
+      L"Enter cria o branch a partir do atual e alterna para ele. Esc volta.",
+      L"Invio crea il ramo da quello corrente e passa a esso. Esc torna indietro.",
+      L"Enter tworzy gałąź z bieżącej i przełącza na nią. Esc wraca."}},
+    {L"{0} commit|{0} commits",
+     {L"{0} коммит|{0} коммита|{0} коммитов",
+      L"{0} commit|{0} commits",
+      L"{0} confirmación|{0} confirmaciones",
+      L"{0} Commit|{0} Commits",
+      L"{0} commit|{0} commituri|{0} de commituri",
+      L"{0} commit|{0} commits",
+      L"{0} commit|{0} commit",
+      L"{0} commit|{0} commity|{0} commitów"}},
+    {L"its upstream",
+     {L"ее вышестоящая ветка",
+      L"sa branche amont",
+      L"su rama ascendente",
+      L"seinem Upstream",
+      L"ramura sa upstream",
+      L"seu upstream",
+      L"il suo ramo upstream",
+      L"gałęzi nadrzędnej"}},
+    {L"The branch this one tracks, {0}, no longer exists on the remote.",
+     {L"Отслеживаемая ветка {0} больше не существует в удаленном репозитории.",
+      L"La branche suivie par celle-ci, {0}, n'existe plus sur le dépôt distant.",
+      L"La rama a la que sigue esta, {0}, ya no existe en el remoto.",
+      L"Der Branch, den dieser verfolgt ({0}), existiert auf dem Remote nicht mehr.",
+      L"Ramura urmărită de aceasta, {0}, nu mai există pe remote.",
+      L"O branch que este rastreia, {0}, não existe mais no remoto.",
+      L"Il ramo tracciato da questo, {0}, non esiste più nel remoto.",
+      L"Śledzona gałąź {0} nie istnieje już w repozytorium zdalnym."}},
+    {L"{0} commit on {1} that isn't here yet.|{0} commits on {1} that aren't here yet.",
+     {L"{0} коммит в {1}, которого еще нет здесь.|{0} коммита в {1}, которых еще нет здесь.|{0} коммитов в {1}, которых еще нет здесь.",
+      L"{0} commit sur {1} n'est pas encore ici.|{0} commits sur {1} ne sont pas encore ici.",
+      L"{0} confirmación en {1} que aún no está aquí.|{0} confirmaciones en {1} que aún no están aquí.",
+      L"{0} Commit auf {1}, der hier noch fehlt.|{0} Commits auf {1}, die hier noch fehlen.",
+      L"{0} commit pe {1} care nu este încă aici.|{0} commituri pe {1} care nu sunt încă aici.|{0} de commituri pe {1} care nu sunt încă aici.",
+      L"{0} commit em {1} que ainda não está aqui.|{0} commits em {1} que ainda não estão aqui.",
+      L"{0} commit su {1} non ancora presente qui.|{0} commit su {1} non ancora presenti qui.",
+      L"{0} commit na {1}, którego tu jeszcze nie ma.|{0} commity na {1}, których tu jeszcze nie ma.|{0} commitów na {1}, których tu jeszcze nie ma."}},
+    {L"Pull to get them.",
+     {L"Извлеките их, чтобы получить.",
+      L"Tirez pour les récupérer.",
+      L"Extrae para obtenerlas.",
+      L"Führen Sie einen Pull aus, um sie abzurufen.",
+      L"Faceți pull pentru a le obține.",
+      L"Efetue pull para obtê-los.",
+      L"Esegui il pull per ottenerli.",
+      L"Ściągnij, aby je otrzymać."}},
+    {L"Switch and pull to get them.",
+     {L"Переключитесь и извлеките их.",
+      L"Basculez et tirez pour les récupérer.",
+      L"Cambia y extrae para obtenerlas.",
+      L"Wechseln Sie und führen Sie einen Pull aus, um sie abzurufen.",
+      L"Comutați și faceți pull pentru a le obține.",
+      L"Alterne e efetue pull para obtê-los.",
+      L"Passa al ramo ed esegui il pull per ottenerli.",
+      L"Przełącz i ściągnij, aby je otrzymać."}},
+    {L"{0} commit here that isn't on {1} yet.|{0} commits here that aren't on {1} yet.",
+     {L"{0} коммит здесь, которого еще нет в {1}.|{0} коммита здесь, которых еще нет в {1}.|{0} коммитов здесь, которых еще нет в {1}.",
+      L"{0} commit ici n'est pas encore sur {1}.|{0} commits ici ne sont pas encore sur {1}.",
+      L"{0} confirmación aquí que aún no está en {1}.|{0} confirmaciones aquí que aún no están en {1}.",
+      L"{0} Commit hier, der noch nicht auf {1} ist.|{0} Commits hier, die noch nicht auf {1} sind.",
+      L"{0} commit aici care nu este încă pe {1}.|{0} commituri aici care nu sunt încă pe {1}.|{0} de commituri aici care nu sunt încă pe {1}.",
+      L"{0} commit aqui que ainda não está em {1}.|{0} commits aqui que ainda não estão em {1}.",
+      L"{0} commit qui non ancora presente su {1}.|{0} commit qui non ancora presenti su {1}.",
+      L"{0} commit tutaj, którego nie ma jeszcze na {1}.|{0} commity tutaj, których nie ma jeszcze na {1}.|{0} commitów tutaj, których nie ma jeszcze na {1}."}},
+    {L"Push to publish them.",
+     {L"Отправьте их, чтобы опубликовать.",
+      L"Envoyez pour les publier.",
+      L"Inserta para publicarlas.",
+      L"Führen Sie einen Push aus, um sie zu veröffentlichen.",
+      L"Faceți push pentru a le publica.",
+      L"Efetue push para publicá-los.",
+      L"Esegui il push per pubblicarli.",
+      L"Wypchnij, aby je opublikować."}},
+    {L"The branches have diverged: a pull merges or rebases them.",
+     {L"Ветки разошлись: извлечение выполнит слияние или перемещение.",
+      L"Les branches ont divergé : un tirage les fusionnera ou les rebasera.",
+      L"Las ramas han divergido: al extraer se combinan o se reorganizan (rebase).",
+      L"Die Branches sind auseinandergelaufen: Ein Pull führt sie per Merge oder Rebase zusammen.",
+      L"Ramurile s-au despărțit: un pull le combină prin merge sau rebase.",
+      L"Os branches divergiram: um pull os mescla ou faz rebase.",
+      L"I rami sono divergenti: un pull li unisce o ne esegue il rebase.",
+      L"Gałęzie się rozeszły: ściągnięcie scali je lub zmieni ich bazę."}},
+    {L"New Branch…",
+     {L"Новая ветка…",
+      L"Nouvelle branche…",
+      L"Nueva rama…",
+      L"Neuer Branch…",
+      L"Ramură nouă…",
+      L"Novo Branch…",
+      L"Nuovo ramo…",
+      L"Nowa gałąź…"}},
+    {L"Fetch",
+     {L"Получить",
+      L"Récupérer",
+      L"Recuperar",
+      L"Fetch",
+      L"Fetch",
+      L"Buscar",
+      L"Recupera",
+      L"Pobierz"}},
+    {L"Downloads new commits and branches from every remote without changing your files, and removes remote branches that were deleted.",
+     {L"Загружает новые коммиты и ветки из всех удаленных репозиториев, не меняя ваши файлы, и удаляет ветки, удаленные на сервере.",
+      L"Télécharge les nouveaux commits et branches de tous les dépôts distants sans modifier vos fichiers, et supprime les branches distantes qui ont été supprimées.",
+      L"Descarga las nuevas confirmaciones y ramas de todos los remotos sin cambiar tus archivos, y quita las ramas remotas que se eliminaron.",
+      L"Lädt neue Commits und Branches von allen Remotes herunter, ohne Ihre Dateien zu ändern, und entfernt gelöschte Remotebranches.",
+      L"Descarcă commiturile și ramurile noi de pe toate remote-urile fără a vă modifica fișierele și elimină ramurile remote care au fost șterse.",
+      L"Baixa novos commits e branches de todos os remotos sem alterar seus arquivos e remove os branches remotos que foram excluídos.",
+      L"Scarica i nuovi commit e rami da tutti i remoti senza modificare i file e rimuove i rami remoti eliminati.",
+      L"Pobiera nowe commity i gałęzie ze wszystkich repozytoriów zdalnych bez zmieniania plików i usuwa gałęzie zdalne, które zostały usunięte."}},
+    {L"Fetching…",
+     {L"Получение…",
+      L"Récupération…",
+      L"Recuperando…",
+      L"Fetch wird ausgeführt…",
+      L"Se face fetch…",
+      L"Buscando…",
+      L"Recupero…",
+      L"Pobieranie…"}},
+    {L"Pull",
+     {L"Извлечь",
+      L"Tirer",
+      L"Extraer",
+      L"Pull",
+      L"Pull",
+      L"Efetuar Pull",
+      L"Esegui pull",
+      L"Ściągnij"}},
+    {L"Fetches {0} and merges its new commits into {1} (or rebases, if Git is set up to).",
+     {L"Получает {0} и сливает новые коммиты в {1} (или выполняет перемещение, если Git так настроен).",
+      L"Récupère {0} et fusionne ses nouveaux commits dans {1} (ou rebase, si Git est configuré ainsi).",
+      L"Recupera {0} y combina sus nuevas confirmaciones en {1} (o hace rebase, si Git está configurado así).",
+      L"Ruft {0} ab und führt die neuen Commits per Merge in {1} zusammen (oder per Rebase, wenn Git so eingerichtet ist).",
+      L"Face fetch pentru {0} și îi combină commiturile noi în {1} (sau face rebase, dacă Git este configurat așa).",
+      L"Busca {0} e mescla seus novos commits em {1} (ou faz rebase, se o Git estiver configurado assim).",
+      L"Recupera {0} e unisce i suoi nuovi commit in {1} (o esegue il rebase, se Git è configurato così).",
+      L"Pobiera {0} i scala jej nowe commity do {1} (lub zmienia bazę, jeśli Git jest tak skonfigurowany)."}},
+    {L"Fetches the branch the current one tracks and merges its new commits into it.",
+     {L"Получает отслеживаемую ветку и сливает ее новые коммиты в текущую.",
+      L"Récupère la branche suivie par la branche actuelle et y fusionne ses nouveaux commits.",
+      L"Recupera la rama a la que sigue la actual y combina en ella sus nuevas confirmaciones.",
+      L"Ruft den vom aktuellen Branch verfolgten Branch ab und führt dessen neue Commits per Merge zusammen.",
+      L"Face fetch pentru ramura urmărită de cea curentă și îi combină commiturile noi în aceasta.",
+      L"Busca o branch que o atual rastreia e mescla os novos commits nele.",
+      L"Recupera il ramo tracciato da quello corrente e unisce in esso i suoi nuovi commit.",
+      L"Pobiera gałąź śledzoną przez bieżącą i scala do niej jej nowe commity."}},
+    {L"Pulling…",
+     {L"Извлечение…",
+      L"Tirage…",
+      L"Extrayendo…",
+      L"Pull wird ausgeführt…",
+      L"Se face pull…",
+      L"Efetuando pull…",
+      L"Pull in corso…",
+      L"Ściąganie…"}},
+    {L"Push",
+     {L"Отправить",
+      L"Envoyer",
+      L"Insertar",
+      L"Push",
+      L"Push",
+      L"Efetuar Push",
+      L"Esegui push",
+      L"Wypchnij"}},
+    {L"Uploads {0} of {1} to {2}.",
+     {L"Отправляет {0} из {1} в {2}.",
+      L"Envoie {0} de {1} vers {2}.",
+      L"Sube {0} de {1} a {2}.",
+      L"Lädt {0} von {1} nach {2} hoch.",
+      L"Încarcă {0} din {1} în {2}.",
+      L"Envia {0} de {1} para {2}.",
+      L"Carica {0} di {1} su {2}.",
+      L"Wysyła {0} z {1} do {2}."}},
+    {L"Pushing…",
+     {L"Отправка…",
+      L"Envoi…",
+      L"Insertando…",
+      L"Push wird ausgeführt…",
+      L"Se face push…",
+      L"Efetuando push…",
+      L"Push in corso…",
+      L"Wypychanie…"}},
+    {L"Nothing to push.",
+     {L"Нечего отправлять.",
+      L"Rien à envoyer.",
+      L"No hay nada que insertar.",
+      L"Nichts zu pushen.",
+      L"Nimic pentru push.",
+      L"Nada para enviar.",
+      L"Niente di cui eseguire il push.",
+      L"Nic do wypchnięcia."}},
+    {L"Nothing to push: {0} has no upstream branch.",
+     {L"Нечего отправлять: у {0} нет вышестоящей ветки.",
+      L"Rien à envoyer : {0} n'a pas de branche amont.",
+      L"No hay nada que insertar: {0} no tiene rama ascendente.",
+      L"Nichts zu pushen: {0} hat keinen Upstream-Branch.",
+      L"Nimic pentru push: {0} nu are ramură upstream.",
+      L"Nada para enviar: {0} não tem branch upstream.",
+      L"Niente di cui eseguire il push: {0} non ha un ramo upstream.",
+      L"Nic do wypchnięcia: {0} nie ma gałęzi nadrzędnej."}},
+    {L"Nothing to push: the upstream branch of {0} was deleted.",
+     {L"Нечего отправлять: вышестоящая ветка {0} удалена.",
+      L"Rien à envoyer : la branche amont de {0} a été supprimée.",
+      L"No hay nada que insertar: se eliminó la rama ascendente de {0}.",
+      L"Nichts zu pushen: Der Upstream-Branch von {0} wurde gelöscht.",
+      L"Nimic pentru push: ramura upstream a lui {0} a fost ștearsă.",
+      L"Nada para enviar: o branch upstream de {0} foi excluído.",
+      L"Niente di cui eseguire il push: il ramo upstream di {0} è stato eliminato.",
+      L"Nic do wypchnięcia: gałąź nadrzędna {0} została usunięta."}},
+    {L"Nothing to push: {0} is up to date with {1}.",
+     {L"Нечего отправлять: {0} совпадает с {1}.",
+      L"Rien à envoyer : {0} est à jour avec {1}.",
+      L"No hay nada que insertar: {0} está al día con {1}.",
+      L"Nichts zu pushen: {0} ist auf dem Stand von {1}.",
+      L"Nimic pentru push: {0} este la zi cu {1}.",
+      L"Nada para enviar: {0} está atualizado com {1}.",
+      L"Niente di cui eseguire il push: {0} è aggiornato rispetto a {1}.",
+      L"Nic do wypchnięcia: {0} jest aktualna względem {1}."}},
+    {L"New branch “{0}”",
+     {L"Новая ветка «{0}»",
+      L"Nouvelle branche « {0} »",
+      L"Nueva rama “{0}”",
+      L"Neuer Branch „{0}“",
+      L"Ramură nouă „{0}”",
+      L"Novo branch “{0}”",
+      L"Nuovo ramo “{0}”",
+      L"Nowa gałąź „{0}”"}},
+    {L"Fetched: everything is up to date.",
+     {L"Получено: все актуально.",
+      L"Récupéré : tout est à jour.",
+      L"Recuperado: todo está al día.",
+      L"Fetch abgeschlossen: Alles ist auf dem neuesten Stand.",
+      L"Fetch efectuat: totul este la zi.",
+      L"Busca concluída: tudo está atualizado.",
+      L"Recupero completato: è tutto aggiornato.",
+      L"Pobrano: wszystko jest aktualne."}},
+    {L"Fetched:",
+     {L"Получено:",
+      L"Récupéré :",
+      L"Recuperado:",
+      L"Fetch abgeschlossen:",
+      L"Fetch efectuat:",
+      L"Busca concluída:",
+      L"Recupero completato:",
+      L"Pobrano:"}},
+    {L"{0} branch or tag updated|{0} branches or tags updated",
+     {L"обновлена {0} ветка или тег|обновлено {0} ветки или тега|обновлено {0} веток или тегов",
+      L"{0} branche ou balise mise à jour|{0} branches ou balises mises à jour",
+      L"{0} rama o etiqueta actualizada|{0} ramas o etiquetas actualizadas",
+      L"{0} Branch oder Tag aktualisiert|{0} Branches oder Tags aktualisiert",
+      L"{0} ramură sau etichetă actualizată|{0} ramuri sau etichete actualizate|{0} de ramuri sau etichete actualizate",
+      L"{0} branch ou tag atualizado|{0} branches ou tags atualizados",
+      L"{0} ramo o tag aggiornato|{0} rami o tag aggiornati",
+      L"Zaktualizowano {0} gałąź lub tag|Zaktualizowano {0} gałęzie lub tagi|Zaktualizowano {0} gałęzi lub tagów"}},
+    {L"{0} deleted branch removed|{0} deleted branches removed",
+     {L"убрана {0} ветка, удаленная на сервере|убрано {0} ветки, удаленные на сервере|убрано {0} веток, удаленных на сервере",
+      L"{0} branche supprimée retirée|{0} branches supprimées retirées",
+      L"Se quitó {0} rama eliminada|Se quitaron {0} ramas eliminadas",
+      L"{0} gelöschter Branch entfernt|{0} gelöschte Branches entfernt",
+      L"{0} ramură ștearsă eliminată|{0} ramuri șterse eliminate|{0} de ramuri șterse eliminate",
+      L"{0} branch excluído removido|{0} branches excluídos removidos",
+      L"{0} ramo eliminato rimosso|{0} rami eliminati rimossi",
+      L"Usunięto {0} nieistniejącą gałąź|Usunięto {0} nieistniejące gałęzie|Usunięto {0} nieistniejących gałęzi"}},
+    {L"Pulled and rebased.",
+     {L"Извлечено с перемещением.",
+      L"Tiré et rebasé.",
+      L"Extraído y reorganizado (rebase).",
+      L"Pull und Rebase abgeschlossen.",
+      L"Pull și rebase efectuate.",
+      L"Pull e rebase concluídos.",
+      L"Pull e rebase completati.",
+      L"Ściągnięto i zmieniono bazę."}},
+    {L"Pulled.",
+     {L"Извлечено.",
+      L"Tiré.",
+      L"Extraído.",
+      L"Pull abgeschlossen.",
+      L"Pull efectuat.",
+      L"Pull concluído.",
+      L"Pull completato.",
+      L"Ściągnięto."}},
+    {L"Pushed: everything is up to date.",
+     {L"Отправлено: все актуально.",
+      L"Envoyé : tout est à jour.",
+      L"Insertado: todo está al día.",
+      L"Push abgeschlossen: Alles ist auf dem neuesten Stand.",
+      L"Push efectuat: totul este la zi.",
+      L"Push concluído: tudo está atualizado.",
+      L"Push completato: è tutto aggiornato.",
+      L"Wypchnięto: wszystko jest aktualne."}},
+    {L"Pushed.",
+     {L"Отправлено.",
+      L"Envoyé.",
+      L"Insertado.",
+      L"Push abgeschlossen.",
+      L"Push efectuat.",
+      L"Push concluído.",
+      L"Push completato.",
+      L"Wypchnięto."}},
+    {L"Pushed to {0}.",
+     {L"Отправлено в {0}.",
+      L"Envoyé vers {0}.",
+      L"Insertado en {0}.",
+      L"Push nach {0} abgeschlossen.",
+      L"Push efectuat în {0}.",
+      L"Push concluído para {0}.",
+      L"Push su {0} completato.",
+      L"Wypchnięto do {0}."}},
+    {L"Pull failed: {0}",
+     {L"Ошибка извлечения: {0}",
+      L"Échec du tirage : {0}",
+      L"Error al extraer: {0}",
+      L"Pull fehlgeschlagen: {0}",
+      L"Pull eșuat: {0}",
+      L"Falha no pull: {0}",
+      L"Pull non riuscito: {0}",
+      L"Ściąganie nie powiodło się: {0}"}},
+    {L"Pull stopped with conflicts in {0} file:|Pull stopped with conflicts in {0} files:",
+     {L"Извлечение остановлено из-за конфликтов в {0} файле:|Извлечение остановлено из-за конфликтов в {0} файлах:|Извлечение остановлено из-за конфликтов в {0} файлах:",
+      L"Le tirage s'est arrêté sur des conflits dans {0} fichier :|Le tirage s'est arrêté sur des conflits dans {0} fichiers :",
+      L"La extracción se detuvo con conflictos en {0} archivo:|La extracción se detuvo con conflictos en {0} archivos:",
+      L"Pull wegen Konflikten in {0} Datei angehalten:|Pull wegen Konflikten in {0} Dateien angehalten:",
+      L"Pull oprit din cauza conflictelor în {0} fișier:|Pull oprit din cauza conflictelor în {0} fișiere:|Pull oprit din cauza conflictelor în {0} de fișiere:",
+      L"O pull parou com conflitos em {0} arquivo:|O pull parou com conflitos em {0} arquivos:",
+      L"Pull interrotto per conflitti in {0} file:|Pull interrotto per conflitti in {0} file:",
+      L"Ściąganie zatrzymane przez konflikty w {0} pliku:|Ściąganie zatrzymane przez konflikty w {0} plikach:|Ściąganie zatrzymane przez konflikty w {0} plikach:"}},
+    {L"and {0} more",
+     {L"и еще {0}",
+      L"et {0} de plus",
+      L"y {0} más",
+      L"und {0} weitere",
+      L"și încă {0}",
+      L"e mais {0}",
+      L"e altri {0}",
+      L"i {0} więcej"}},
+    {L"Resolve them and run git rebase --continue, or git rebase --abort to undo the pull.",
+     {L"Устраните их и выполните git rebase --continue или git rebase --abort, чтобы отменить извлечение.",
+      L"Résolvez-les et exécutez git rebase --continue, ou git rebase --abort pour annuler le tirage.",
+      L"Resuélvelos y ejecuta git rebase --continue, o git rebase --abort para deshacer la extracción.",
+      L"Lösen Sie sie, und führen Sie git rebase --continue aus, oder git rebase --abort, um den Pull rückgängig zu machen.",
+      L"Rezolvați-le și rulați git rebase --continue sau git rebase --abort pentru a anula pull-ul.",
+      L"Resolva-os e execute git rebase --continue, ou git rebase --abort para desfazer o pull.",
+      L"Risolvili ed esegui git rebase --continue, oppure git rebase --abort per annullare il pull.",
+      L"Rozwiąż je i uruchom git rebase --continue lub git rebase --abort, aby cofnąć ściągnięcie."}},
+    {L"Resolve them and commit, or run git merge --abort to undo the pull.",
+     {L"Устраните их и сделайте коммит или выполните git merge --abort, чтобы отменить извлечение.",
+      L"Résolvez-les et faites un commit, ou exécutez git merge --abort pour annuler le tirage.",
+      L"Resuélvelos y confirma, o ejecuta git merge --abort para deshacer la extracción.",
+      L"Lösen Sie sie, und committen Sie, oder führen Sie git merge --abort aus, um den Pull rückgängig zu machen.",
+      L"Rezolvați-le și faceți commit sau rulați git merge --abort pentru a anula pull-ul.",
+      L"Resolva-os e faça commit, ou execute git merge --abort para desfazer o pull.",
+      L"Risolvili ed esegui il commit, oppure esegui git merge --abort per annullare il pull.",
+      L"Rozwiąż je i utwórz commit lub uruchom git merge --abort, aby cofnąć ściągnięcie."}},
+    {L"git failed.",
+     {L"Ошибка git.",
+      L"Échec de git.",
+      L"Error de git.",
+      L"git ist fehlgeschlagen.",
+      L"git a eșuat.",
+      L"O git falhou.",
+      L"git non riuscito.",
+      L"Polecenie git nie powiodło się."}},
+    {L"git couldn't be started.",
+     {L"Не удалось запустить git.",
+      L"Impossible de démarrer git.",
+      L"No se pudo iniciar git.",
+      L"git konnte nicht gestartet werden.",
+      L"git nu a putut fi pornit.",
+      L"Não foi possível iniciar o git.",
+      L"Impossibile avviare git.",
+      L"Nie można uruchomić git."}},
+    {L"Push rejected: the remote has commits that aren't here. Pull first, then push again.",
+     {L"Отправка отклонена: в удаленном репозитории есть коммиты, которых нет здесь. Сначала извлеките их, затем отправьте снова.",
+      L"Envoi rejeté : le dépôt distant contient des commits absents ici. Tirez d'abord, puis envoyez à nouveau.",
+      L"Inserción rechazada: el remoto tiene confirmaciones que no están aquí. Extrae primero y vuelve a insertar.",
+      L"Push abgelehnt: Der Remote hat Commits, die hier fehlen. Führen Sie zuerst einen Pull und dann erneut einen Push aus.",
+      L"Push respins: remote-ul are commituri care nu sunt aici. Faceți întâi pull, apoi push din nou.",
+      L"Push rejeitado: o remoto tem commits que não estão aqui. Efetue pull primeiro e depois push novamente.",
+      L"Push rifiutato: il remoto ha commit che non sono qui. Esegui prima il pull, poi di nuovo il push.",
+      L"Wypchnięcie odrzucone: repozytorium zdalne zawiera commity, których tu nie ma. Najpierw ściągnij, a potem wypchnij ponownie."}},
+    {L"Push failed: {0}",
+     {L"Ошибка отправки: {0}",
+      L"Échec de l'envoi : {0}",
+      L"Error al insertar: {0}",
+      L"Push fehlgeschlagen: {0}",
+      L"Push eșuat: {0}",
+      L"Falha no push: {0}",
+      L"Push non riuscito: {0}",
+      L"Wypychanie nie powiodło się: {0}"}},
+    {L"Fetch failed: {0}",
+     {L"Ошибка получения: {0}",
+      L"Échec de la récupération : {0}",
+      L"Error al recuperar: {0}",
+      L"Fetch fehlgeschlagen: {0}",
+      L"Fetch eșuat: {0}",
+      L"Falha na busca: {0}",
+      L"Recupero non riuscito: {0}",
+      L"Pobieranie nie powiodło się: {0}"}},
+    {L"Add a command",
+     {L"Добавить команду",
+      L"Ajouter une commande",
+      L"Agregar un comando",
+      L"Befehl hinzufügen",
+      L"Adăugați o comandă",
+      L"Adicionar um comando",
+      L"Aggiungi un comando",
+      L"Dodaj polecenie"}},
+    {L"Add a website",
+     {L"Добавить веб-сайт",
+      L"Ajouter un site web",
+      L"Agregar un sitio web",
+      L"Website hinzufügen",
+      L"Adăugați un site web",
+      L"Adicionar um site",
+      L"Aggiungi un sito web",
+      L"Dodaj witrynę"}},
+    {L"Add folders to Home",
+     {L"Добавить папки на главную",
+      L"Ajouter des dossiers à l'Accueil",
+      L"Agregar carpetas a Inicio",
+      L"Ordner zu Start hinzufügen",
+      L"Adăugați foldere în Acasă",
+      L"Adicionar pastas ao Início",
+      L"Aggiungi cartelle a Home",
+      L"Dodaj foldery do strony głównej"}},
+    {L"Add apps to Home",
+     {L"Добавить приложения на главную",
+      L"Ajouter des applications à l'Accueil",
+      L"Agregar aplicaciones a Inicio",
+      L"Apps zu Start hinzufügen",
+      L"Adăugați aplicații în Acasă",
+      L"Adicionar aplicativos ao Início",
+      L"Aggiungi app a Home",
+      L"Dodaj aplikacje do strony głównej"}},
+    {L"Add files to Home",
+     {L"Добавить файлы на главную",
+      L"Ajouter des fichiers à l'Accueil",
+      L"Agregar archivos a Inicio",
+      L"Dateien zu Start hinzufügen",
+      L"Adăugați fișiere în Acasă",
+      L"Adicionar arquivos ao Início",
+      L"Aggiungi file a Home",
+      L"Dodaj pliki do strony głównej"}},
+    {L"Add folders…",
+     {L"Добавить папки…",
+      L"Ajouter des dossiers…",
+      L"Agregar carpetas…",
+      L"Ordner hinzufügen…",
+      L"Adăugare foldere…",
+      L"Adicionar pastas…",
+      L"Aggiungi cartelle…",
+      L"Dodaj foldery…"}},
+    {L"Add files…",
+     {L"Добавить файлы…",
+      L"Ajouter des fichiers…",
+      L"Agregar archivos…",
+      L"Dateien hinzufügen…",
+      L"Adăugare fișiere…",
+      L"Adicionar arquivos…",
+      L"Aggiungi file…",
+      L"Dodaj pliki…"}},
+    {L"Add apps…",
+     {L"Добавить приложения…",
+      L"Ajouter des applications…",
+      L"Agregar aplicaciones…",
+      L"Apps hinzufügen…",
+      L"Adăugare aplicații…",
+      L"Adicionar aplicativos…",
+      L"Aggiungi app…",
+      L"Dodaj aplikacje…"}},
+    {L"Add a command…",
+     {L"Добавить команду…",
+      L"Ajouter une commande…",
+      L"Agregar un comando…",
+      L"Befehl hinzufügen…",
+      L"Adăugare comandă…",
+      L"Adicionar um comando…",
+      L"Aggiungi un comando…",
+      L"Dodaj polecenie…"}},
+    {L"Add a website…",
+     {L"Добавить веб-сайт…",
+      L"Ajouter un site web…",
+      L"Agregar un sitio web…",
+      L"Website hinzufügen…",
+      L"Adăugare site web…",
+      L"Adicionar um site…",
+      L"Aggiungi un sito web…",
+      L"Dodaj witrynę…"}},
+    {L"Group by type",
+     {L"Группировать по типу",
+      L"Regrouper par type",
+      L"Agrupar por tipo",
+      L"Nach Typ gruppieren",
+      L"Grupare după tip",
+      L"Agrupar por tipo",
+      L"Raggruppa per tipo",
+      L"Grupuj według typu"}},
+    {L"Show all together",
+     {L"Показывать все вместе",
+      L"Tout afficher ensemble",
+      L"Mostrar todo junto",
+      L"Alle zusammen anzeigen",
+      L"Afișare toate împreună",
+      L"Mostrar todos juntos",
+      L"Mostra tutto insieme",
+      L"Pokaż wszystko razem"}},
+    {L"Show drives",
+     {L"Показывать диски",
+      L"Afficher les lecteurs",
+      L"Mostrar unidades",
+      L"Laufwerke anzeigen",
+      L"Afișare unități",
+      L"Mostrar unidades",
+      L"Mostra unità",
+      L"Pokaż dyski"}},
+    {L"Select all items",
+     {L"Выбрать все элементы",
+      L"Sélectionner tous les éléments",
+      L"Seleccionar todos los elementos",
+      L"Alle Elemente auswählen",
+      L"Selectare toate elementele",
+      L"Selecionar todos os itens",
+      L"Seleziona tutti gli elementi",
+      L"Zaznacz wszystkie elementy"}},
+    {L"Item properties",
+     {L"Свойства элемента",
+      L"Propriétés de l'élément",
+      L"Propiedades del elemento",
+      L"Elementeigenschaften",
+      L"Proprietăți element",
+      L"Propriedades do item",
+      L"Proprietà dell'elemento",
+      L"Właściwości elementu"}},
+    {L"Unpin from &Quick access",
+     {L"&Открепить от панели быстрого доступа",
+      L"Détacher de l'&Accès rapide",
+      L"Desanclar de &Acceso rápido",
+      L"Von &Schnellzugriff lösen",
+      L"Anulare fixare din &Acces rapid",
+      L"Desafixar do &Acesso rápido",
+      L"Rimuovi da &Accesso rapido",
+      L"Odepnij od &Szybkiego dostępu"}},
+    {L"Open",
+     {L"Открыть",
+      L"Ouvrir",
+      L"Abrir",
+      L"Öffnen",
+      L"Deschidere",
+      L"Abrir",
+      L"Apri",
+      L"Otwórz"}},
+    {L"Show in folder",
+     {L"Показать в папке",
+      L"Afficher dans le dossier",
+      L"Mostrar en la carpeta",
+      L"Im Ordner anzeigen",
+      L"Afișare în folder",
+      L"Mostrar na pasta",
+      L"Mostra nella cartella",
+      L"Pokaż w folderze"}},
+    {L"Remove the selected items from shelf",
+     {L"Убрать выбранные элементы с полки",
+      L"Retirer les éléments sélectionnés de l'étagère",
+      L"Quitar los elementos seleccionados del estante",
+      L"Ausgewählte Elemente aus der Ablage entfernen",
+      L"Eliminați elementele selectate de pe raft",
+      L"Remover os itens selecionados da prateleira",
+      L"Rimuovi gli elementi selezionati dalla mensola",
+      L"Usuń zaznaczone elementy z półki"}},
+    {L"Remove from shelf",
+     {L"Убрать с полки",
+      L"Retirer de l'étagère",
+      L"Quitar del estante",
+      L"Aus der Ablage entfernen",
+      L"Eliminare de pe raft",
+      L"Remover da prateleira",
+      L"Rimuovi dalla mensola",
+      L"Usuń z półki"}},
+    {L"Clear shelf",
+     {L"Очистить полку",
+      L"Vider l'étagère",
+      L"Vaciar el estante",
+      L"Ablage leeren",
+      L"Golire raft",
+      L"Limpar prateleira",
+      L"Svuota la mensola",
+      L"Wyczyść półkę"}},
+    {L"Show Home",
+     {L"Показывать Главную",
+      L"Afficher Accueil",
+      L"Mostrar Inicio",
+      L"Start anzeigen",
+      L"Afișare Acasă",
+      L"Mostrar Início",
+      L"Mostra Home",
+      L"Pokaż stronę główną"}},
+    {L"Show favorites",
+     {L"Показывать избранное",
+      L"Afficher les favoris",
+      L"Mostrar favoritos",
+      L"Favoriten anzeigen",
+      L"Afișare favorite",
+      L"Mostrar favoritos",
+      L"Mostra preferiti",
+      L"Pokaż ulubione"}},
+    {L"Show This PC",
+     {L"Показывать Этот компьютер",
+      L"Afficher Ce PC",
+      L"Mostrar Este equipo",
+      L"Dieser PC anzeigen",
+      L"Afișare Acest PC",
+      L"Mostrar Este Computador",
+      L"Mostra Questo PC",
+      L"Pokaż Ten komputer"}},
+    {L"Show OneDrive",
+     {L"Показывать OneDrive",
+      L"Afficher OneDrive",
+      L"Mostrar OneDrive",
+      L"OneDrive anzeigen",
+      L"Afișare OneDrive",
+      L"Mostrar OneDrive",
+      L"Mostra OneDrive",
+      L"Pokaż OneDrive"}},
+    {L"Show OneDrive (org)",
+     {L"Показывать OneDrive (орг.)",
+      L"Afficher OneDrive (org)",
+      L"Mostrar OneDrive (org)",
+      L"OneDrive anzeigen (Org)",
+      L"Afișare OneDrive (org)",
+      L"Mostrar OneDrive (org)",
+      L"Mostra OneDrive (org)",
+      L"Pokaż OneDrive (org)"}},
+    {L"Show organizational OneDrive",
+     {L"Показывать OneDrive организации",
+      L"Afficher OneDrive de l'organisation",
+      L"Mostrar OneDrive de la organización",
+      L"OneDrive der Organisation anzeigen",
+      L"Afișare OneDrive al organizației",
+      L"Mostrar OneDrive da organização",
+      L"Mostra OneDrive dell'organizzazione",
+      L"Pokaż OneDrive organizacji"}},
+    {L"Show Network",
+     {L"Показывать Сеть",
+      L"Afficher Réseau",
+      L"Mostrar Red",
+      L"Netzwerk anzeigen",
+      L"Afișare Rețea",
+      L"Mostrar Rede",
+      L"Mostra Rete",
+      L"Pokaż Sieć"}},
+    {L"Show other devices",
+     {L"Показывать другие устройства",
+      L"Afficher les autres appareils",
+      L"Mostrar otros dispositivos",
+      L"Andere Geräte anzeigen",
+      L"Afișare alte dispozitive",
+      L"Mostrar outros dispositivos",
+      L"Mostra altri dispositivi",
+      L"Pokaż inne urządzenia"}},
+    {L"Show the shelf",
+     {L"Показывать полку",
+      L"Afficher l'étagère",
+      L"Mostrar el estante",
+      L"Ablage anzeigen",
+      L"Afișare raft",
+      L"Mostrar a prateleira",
+      L"Mostra la mensola",
+      L"Pokaż półkę"}},
+    {L"Show the settings",
+     {L"Показывать параметры",
+      L"Afficher les paramètres",
+      L"Mostrar la configuración",
+      L"Einstellungen anzeigen",
+      L"Afișare setări",
+      L"Mostrar as configurações",
+      L"Mostra le impostazioni",
+      L"Pokaż ustawienia"}},
+    {L"Open in new window",
+     {L"Открыть в новом окне",
+      L"Ouvrir dans une nouvelle fenêtre",
+      L"Abrir en una ventana nueva",
+      L"In neuem Fenster öffnen",
+      L"Deschidere în fereastră nouă",
+      L"Abrir em nova janela",
+      L"Apri in una nuova finestra",
+      L"Otwórz w nowym oknie"}},
+    {L"Properties…",
+     {L"Свойства…",
+      L"Propriétés…",
+      L"Propiedades…",
+      L"Eigenschaften…",
+      L"Proprietăți…",
+      L"Propriedades…",
+      L"Proprietà…",
+      L"Właściwości…"}},
+    {L"Remove selected from Home",
+     {L"Убрать выбранные с главной",
+      L"Retirer la sélection de l'Accueil",
+      L"Quitar lo seleccionado de Inicio",
+      L"Auswahl aus Start entfernen",
+      L"Eliminare selecție din Acasă",
+      L"Remover selecionados do Início",
+      L"Rimuovi selezionati da Home",
+      L"Usuń zaznaczone ze strony głównej"}},
+    {L"Remove from Home",
+     {L"Убрать с главной",
+      L"Retirer de l'Accueil",
+      L"Quitar de Inicio",
+      L"Aus Start entfernen",
+      L"Eliminare din Acasă",
+      L"Remover do Início",
+      L"Rimuovi da Home",
+      L"Usuń ze strony głównej"}},
+    {L"Expand sidebar (Ctrl+B)",
+     {L"Развернуть боковую панель (Ctrl+B)",
+      L"Développer la barre latérale (Ctrl+B)",
+      L"Expandir la barra lateral (Ctrl+B)",
+      L"Seitenleiste erweitern (Strg+B)",
+      L"Extindere bară laterală (Ctrl+B)",
+      L"Expandir barra lateral (Ctrl+B)",
+      L"Espandi barra laterale (Ctrl+B)",
+      L"Rozwiń pasek boczny (Ctrl+B)"}},
+    {L"Collapse sidebar (Ctrl+B)",
+     {L"Свернуть боковую панель (Ctrl+B)",
+      L"Réduire la barre latérale (Ctrl+B)",
+      L"Contraer la barra lateral (Ctrl+B)",
+      L"Seitenleiste reduzieren (Strg+B)",
+      L"Restrângere bară laterală (Ctrl+B)",
+      L"Recolher barra lateral (Ctrl+B)",
+      L"Comprimi barra laterale (Ctrl+B)",
+      L"Zwiń pasek boczny (Ctrl+B)"}},
+    {L"Back (to previous folder)",
+     {L"Назад (к предыдущей папке)",
+      L"Précédent (dossier précédent)",
+      L"Atrás (a la carpeta anterior)",
+      L"Zurück (zum vorherigen Ordner)",
+      L"Înapoi (la folderul anterior)",
+      L"Voltar (para a pasta anterior)",
+      L"Indietro (alla cartella precedente)",
+      L"Wstecz (do poprzedniego folderu)"}},
+    {L"Up (to previous folder)",
+     {L"Вверх (к родительской папке)",
+      L"Monter (dossier parent)",
+      L"Subir (a la carpeta anterior)",
+      L"Nach oben (zum vorherigen Ordner)",
+      L"În sus (la folderul anterior)",
+      L"Acima (para a pasta anterior)",
+      L"Su (alla cartella precedente)",
+      L"W górę (do poprzedniego folderu)"}},
+    {L"Branch {0} · click to switch branches",
+     {L"Ветка {0} · щелкните, чтобы переключить ветку",
+      L"Branche {0} · cliquez pour changer de branche",
+      L"Rama {0} · haz clic para cambiar de rama",
+      L"Branch {0} · Klicken, um den Branch zu wechseln",
+      L"Ramura {0} · faceți clic pentru a comuta ramura",
+      L"Branch {0} · clique para alternar branches",
+      L"Ramo {0} · fai clic per cambiare ramo",
+      L"Gałąź {0} · kliknij, aby przełączyć gałąź"}},
+    {L"Details (Ctrl+Shift+6)",
+     {L"Таблица (Ctrl+Shift+6)",
+      L"Détails (Ctrl+Shift+6)",
+      L"Detalles (Ctrl+Shift+6)",
+      L"Details (Strg+Umschalt+6)",
+      L"Detalii (Ctrl+Shift+6)",
+      L"Detalhes (Ctrl+Shift+6)",
+      L"Dettagli (Ctrl+Shift+6)",
+      L"Szczegóły (Ctrl+Shift+6)"}},
+    {L"Large icons (Ctrl+Shift+2)",
+     {L"Крупные значки (Ctrl+Shift+2)",
+      L"Grandes icônes (Ctrl+Shift+2)",
+      L"Iconos grandes (Ctrl+Shift+2)",
+      L"Große Symbole (Strg+Umschalt+2)",
+      L"Pictograme mari (Ctrl+Shift+2)",
+      L"Ícones grandes (Ctrl+Shift+2)",
+      L"Icone grandi (Ctrl+Shift+2)",
+      L"Duże ikony (Ctrl+Shift+2)"}},
+    {L"Grouping",
+     {L"Группировка",
+      L"Regroupement",
+      L"Agrupación",
+      L"Gruppierung",
+      L"Grupare",
+      L"Agrupamento",
+      L"Raggruppamento",
+      L"Grupowanie"}},
+    {L"Open This PC",
+     {L"Открыть Этот компьютер",
+      L"Ouvrir Ce PC",
+      L"Abrir Este equipo",
+      L"Dieser PC öffnen",
+      L"Deschidere Acest PC",
+      L"Abrir Este Computador",
+      L"Apri Questo PC",
+      L"Otwórz Ten komputer"}},
+    {L"Close split view",
+     {L"Закрыть разделенный вид",
+      L"Fermer la vue fractionnée",
+      L"Cerrar la vista dividida",
+      L"Geteilte Ansicht schließen",
+      L"Închidere vizualizare divizată",
+      L"Fechar modo dividido",
+      L"Chiudi visualizzazione divisa",
+      L"Zamknij widok podzielony"}},
+    {L"Split into two panes",
+     {L"Разделить на две панели",
+      L"Fractionner en deux volets",
+      L"Dividir en dos paneles",
+      L"In zwei Bereiche teilen",
+      L"Împărțire în două panouri",
+      L"Dividir em dois painéis",
+      L"Dividi in due riquadri",
+      L"Podziel na dwa okienka"}},
+    {L"Back",
+     {L"Назад",
+      L"Précédent",
+      L"Atrás",
+      L"Zurück",
+      L"Înapoi",
+      L"Voltar",
+      L"Indietro",
+      L"Wstecz"}},
+    {L"Forward",
+     {L"Вперед",
+      L"Suivant",
+      L"Adelante",
+      L"Vorwärts",
+      L"Înainte",
+      L"Avançar",
+      L"Avanti",
+      L"Dalej"}},
+    {L"Up",
+     {L"Вверх",
+      L"Monter",
+      L"Subir",
+      L"Nach oben",
+      L"În sus",
+      L"Acima",
+      L"Su",
+      L"W górę"}},
+    {L"Refresh",
+     {L"Обновить",
+      L"Actualiser",
+      L"Actualizar",
+      L"Aktualisieren",
+      L"Reîmprospătare",
+      L"Atualizar",
+      L"Aggiorna",
+      L"Odśwież"}},
+    {L"New folder",
+     {L"Новая папка",
+      L"Nouveau dossier",
+      L"Nueva carpeta",
+      L"Neuer Ordner",
+      L"Folder nou",
+      L"Nova pasta",
+      L"Nuova cartella",
+      L"Nowy folder"}},
+    {L"New Text Document",
+     {L"Новый текстовый документ",
+      L"Nouveau document texte",
+      L"Nuevo Documento de texto",
+      L"Neues Textdokument",
+      L"Document text nou",
+      L"Novo Documento de Texto",
+      L"Nuovo documento di testo",
+      L"Nowy dokument tekstowy"}},
+    {L"No items (add them in the mod's settings)",
+     {L"Нет элементов (добавьте их в параметрах мода)",
+      L"Aucun élément (ajoutez-en dans les paramètres du mod)",
+      L"No hay elementos (agrégalos en la configuración del mod)",
+      L"Keine Elemente (in den Mod-Einstellungen hinzufügen)",
+      L"Niciun element (adăugați-le în setările modului)",
+      L"Nenhum item (adicione-os nas configurações do mod)",
+      L"Nessun elemento (aggiungili nelle impostazioni della mod)",
+      L"Brak elementów (dodaj je w ustawieniach moda)"}},
+    {L"Process {0}",
+     {L"Процесс {0}",
+      L"Processus {0}",
+      L"Proceso {0}",
+      L"Prozess {0}",
+      L"Procesul {0}",
+      L"Processo {0}",
+      L"Processo {0}",
+      L"Proces {0}"}},
+    {L"Modified {0}",
+     {L"Изменён {0}",
+      L"Modifié le {0}",
+      L"Modificado {0}",
+      L"Geändert {0}",
+      L"Modificat {0}",
+      L"Modificado em {0}",
+      L"Modificato il {0}",
+      L"Zmodyfikowano {0}"}},
+    {L"Some programs couldn't be ended",
+     {L"Не удалось завершить некоторые программы",
+      L"Certains programmes n'ont pas pu être arrêtés",
+      L"No se pudieron finalizar algunos programas",
+      L"Einige Programme konnten nicht beendet werden",
+      L"Unele programe nu au putut fi închise",
+      L"Não foi possível encerrar alguns programas",
+      L"Impossibile terminare alcuni programmi",
+      L"Nie udało się zakończyć niektórych programów"}},
+    {L"{0}. They may be running as administrator.",
+     {L"{0}. Возможно, они запущены от имени администратора.",
+      L"{0}. Ils sont peut-être exécutés en tant qu'administrateur.",
+      L"{0}. Puede que se estén ejecutando como administrador.",
+      L"{0}. Sie laufen möglicherweise als Administrator.",
+      L"{0}. Este posibil să ruleze ca administrator.",
+      L"{0}. Eles podem estar sendo executados como administrador.",
+      L"{0}. Potrebbero essere in esecuzione come amministratore.",
+      L"{0}. Mogą być uruchomione jako administrator."}},
+    {L"No program using it was found. It may be held by File Explorer itself (the preview pane or thumbnails), by the system, or by a program running as administrator.",
+     {L"Программа, которая его использует, не найдена. Возможно, его удерживает сам Проводник (область просмотра или эскизы), система или программа, запущенная от имени администратора.",
+      L"Aucun programme qui l'utilise n'a été trouvé. Il est peut-être retenu par l'Explorateur de fichiers lui-même (le volet de visualisation ou les miniatures), par le système ou par un programme exécuté en tant qu'administrateur.",
+      L"No se encontró ningún programa que lo use. Puede que lo retenga el propio Explorador de archivos (el panel de vista previa o las miniaturas), el sistema o un programa que se ejecuta como administrador.",
+      L"Es wurde kein Programm gefunden, das es verwendet. Möglicherweise wird es vom Datei-Explorer selbst (Vorschaufenster oder Miniaturansichten), vom System oder von einem als Administrator ausgeführten Programm gehalten.",
+      L"Nu a fost găsit niciun program care îl folosește. Poate fi ținut de Explorer de fișiere însuși (panoul de examinare sau miniaturile), de sistem sau de un program care rulează ca administrator.",
+      L"Nenhum programa que o use foi encontrado. Ele pode estar sendo retido pelo próprio Explorador de Arquivos (o painel de visualização ou as miniaturas), pelo sistema ou por um programa executado como administrador.",
+      L"Non è stato trovato nessun programma che lo usa. Potrebbe essere bloccato da Esplora file stesso (il riquadro di anteprima o le miniature), dal sistema o da un programma in esecuzione come amministratore.",
+      L"Nie znaleziono programu, który go używa. Może go blokować sam Eksplorator plików (okienko podglądu lub miniatury), system albo program uruchomiony jako administrator."}},
+    {L"The item couldn't be found, so the programs using it are unknown. Task Manager shows the running programs.",
+     {L"Элемент не найден, поэтому неизвестно, какие программы его используют. Диспетчер задач показывает запущенные программы.",
+      L"L'élément est introuvable, les programmes qui l'utilisent sont donc inconnus. Le Gestionnaire des tâches affiche les programmes en cours d'exécution.",
+      L"No se encontró el elemento, así que no se sabe qué programas lo usan. El Administrador de tareas muestra los programas en ejecución.",
+      L"Das Element wurde nicht gefunden, daher sind die Programme, die es verwenden, unbekannt. Der Task-Manager zeigt die laufenden Programme.",
+      L"Elementul nu a putut fi găsit, deci programele care îl folosesc nu sunt cunoscute. Managerul de activități arată programele care rulează.",
+      L"O item não foi encontrado, então os programas que o usam são desconhecidos. O Gerenciador de Tarefas mostra os programas em execução.",
+      L"Impossibile trovare l'elemento, quindi i programmi che lo usano sono sconosciuti. Gestione attività mostra i programmi in esecuzione.",
+      L"Nie znaleziono elementu, więc programy, które go używają, są nieznane. Menedżer zadań pokazuje uruchomione programy."}},
+    {L"Close",
+     {L"Закрыть",
+      L"Fermer",
+      L"Cerrar",
+      L"Schließen",
+      L"Închidere",
+      L"Fechar",
+      L"Chiudi",
+      L"Zamknij"}},
+    {L"The program's path is unknown",
+     {L"Путь к программе неизвестен",
+      L"Le chemin du programme est inconnu",
+      L"Se desconoce la ruta del programa",
+      L"Der Pfad des Programms ist unbekannt",
+      L"Calea programului nu este cunoscută",
+      L"O caminho do programa é desconhecido",
+      L"Il percorso del programma è sconosciuto",
+      L"Ścieżka programu jest nieznana"}},
+    {L"Uses {0}",
+     {L"Использует {0}",
+      L"Utilise {0}",
+      L"Usa {0}",
+      L"Verwendet {0}",
+      L"Folosește {0}",
+      L"Usa {0}",
+      L"Usa {0}",
+      L"Używa {0}"}},
+    {L"Needs administrator rights",
+     {L"Нужны права администратора",
+      L"Nécessite les droits d'administrateur",
+      L"Requiere permisos de administrador",
+      L"Erfordert Administratorrechte",
+      L"Necesită drepturi de administrator",
+      L"Requer direitos de administrador",
+      L"Richiede i diritti di amministratore",
+      L"Wymaga uprawnień administratora"}},
+    {L"Folder in use",
+     {L"Папка используется",
+      L"Dossier en cours d'utilisation",
+      L"Carpeta en uso",
+      L"Ordner wird verwendet",
+      L"Folder în uz",
+      L"Pasta em uso",
+      L"Cartella in uso",
+      L"Folder w użyciu"}},
+    {L"File in use",
+     {L"Файл используется",
+      L"Fichier en cours d'utilisation",
+      L"Archivo en uso",
+      L"Datei wird verwendet",
+      L"Fișier în uz",
+      L"Arquivo em uso",
+      L"File in uso",
+      L"Plik w użyciu"}},
+    {L"Folder locked by {0}",
+     {L"Папка заблокирована программой {0}",
+      L"Dossier verrouillé par {0}",
+      L"Carpeta bloqueada por {0}",
+      L"Ordner gesperrt von {0}",
+      L"Folder blocat de {0}",
+      L"Pasta bloqueada por {0}",
+      L"Cartella bloccata da {0}",
+      L"Folder zablokowany przez {0}"}},
+    {L"File locked by {0}",
+     {L"Файл заблокирован программой {0}",
+      L"Fichier verrouillé par {0}",
+      L"Archivo bloqueado por {0}",
+      L"Datei gesperrt von {0}",
+      L"Fișier blocat de {0}",
+      L"Arquivo bloqueado por {0}",
+      L"File bloccato da {0}",
+      L"Plik zablokowany przez {0}"}},
+    {L"Folder locked by {1} and {0} more program|Folder locked by {1} and {0} more programs",
+     {L"Папка заблокирована программой {1} и ещё {0} программой|Папка заблокирована программой {1} и ещё {0} программами|Папка заблокирована программой {1} и ещё {0} программами",
+      L"Dossier verrouillé par {1} et {0} autre programme|Dossier verrouillé par {1} et {0} autres programmes",
+      L"Carpeta bloqueada por {1} y {0} programa más|Carpeta bloqueada por {1} y {0} programas más",
+      L"Ordner gesperrt von {1} und {0} weiteren Programm|Ordner gesperrt von {1} und {0} weiteren Programmen",
+      L"Folder blocat de {1} și încă {0} program|Folder blocat de {1} și încă {0} programe|Folder blocat de {1} și încă {0} de programe",
+      L"Pasta bloqueada por {1} e mais {0} programa|Pasta bloqueada por {1} e mais {0} programas",
+      L"Cartella bloccata da {1} e da {0} altro programma|Cartella bloccata da {1} e da altri {0} programmi",
+      L"Folder zablokowany przez {1} i {0} inny program|Folder zablokowany przez {1} i {0} inne programy|Folder zablokowany przez {1} i {0} innych programów"}},
+    {L"File locked by {1} and {0} more program|File locked by {1} and {0} more programs",
+     {L"Файл заблокирован программой {1} и ещё {0} программой|Файл заблокирован программой {1} и ещё {0} программами|Файл заблокирован программой {1} и ещё {0} программами",
+      L"Fichier verrouillé par {1} et {0} autre programme|Fichier verrouillé par {1} et {0} autres programmes",
+      L"Archivo bloqueado por {1} y {0} programa más|Archivo bloqueado por {1} y {0} programas más",
+      L"Datei gesperrt von {1} und {0} weiteren Programm|Datei gesperrt von {1} und {0} weiteren Programmen",
+      L"Fișier blocat de {1} și încă {0} program|Fișier blocat de {1} și încă {0} programe|Fișier blocat de {1} și încă {0} de programe",
+      L"Arquivo bloqueado por {1} e mais {0} programa|Arquivo bloqueado por {1} e mais {0} programas",
+      L"File bloccato da {1} e da {0} altro programma|File bloccato da {1} e da altri {0} programmi",
+      L"Plik zablokowany przez {1} i {0} inny program|Plik zablokowany przez {1} i {0} inne programy|Plik zablokowany przez {1} i {0} innych programów"}},
+    {L"General",
+     {L"Общие",
+      L"Général",
+      L"General",
+      L"Allgemein",
+      L"General",
+      L"Geral",
+      L"Generale",
+      L"Ogólne"}},
+    {L"New windows and tabs, the address bar and the command bar, the drive bars of This PC, what is shown at the bottom of the panel and the mouse.",
+     {L"Новые окна и вкладки, адресная строка и панель команд, полосы дисков в Этом компьютере, нижняя часть панели и мышь.",
+      L"Nouvelles fenêtres et nouveaux onglets, barre d'adresse et barre de commandes, barres des lecteurs de Ce PC, ce qui s'affiche en bas du panneau, et souris.",
+      L"Ventanas y pestañas nuevas, la barra de direcciones y la barra de comandos, las barras de las unidades de Este equipo, lo que se muestra en la parte inferior del panel y el ratón.",
+      L"Neue Fenster und Registerkarten, Adressleiste und Befehlsleiste, die Laufwerksbalken von „Dieser PC“, die Anzeige unten im Bereich und die Maus.",
+      L"Ferestrele și filele noi, bara de adrese și bara de comenzi, barele unităților din Acest PC, ce se afișează în partea de jos a panoului și mouse-ul.",
+      L"Novas janelas e guias, a barra de endereços e a barra de comandos, as barras das unidades em Este Computador, o que aparece na parte inferior do painel e o mouse.",
+      L"Nuove finestre e schede, barra degli indirizzi e barra dei comandi, barre delle unità di Questo PC, cosa appare in fondo al pannello e il mouse.",
+      L"Nowe okna i karty, pasek adresu i pasek poleceń, paski dysków w Ten komputer, zawartość dołu panelu oraz mysz."}},
+    {L"New windows and tabs",
+     {L"Новые окна и вкладки",
+      L"Nouvelles fenêtres et nouveaux onglets",
+      L"Ventanas y pestañas nuevas",
+      L"Neue Fenster und Registerkarten",
+      L"Ferestre și file noi",
+      L"Novas janelas e guias",
+      L"Nuove finestre e schede",
+      L"Nowe okna i karty"}},
+    {L"Default folder",
+     {L"Папка по умолчанию",
+      L"Dossier par défaut",
+      L"Carpeta predeterminada",
+      L"Standardordner",
+      L"Folder implicit",
+      L"Pasta padrão",
+      L"Cartella predefinita",
+      L"Folder domyślny"}},
+    {L"What new File Explorer windows and tabs open to, instead of the folder set in File Explorer's \"Open File Explorer to\" option.",
+     {L"Что открывается в новых окнах и вкладках Проводника вместо папки, заданной в параметре Проводника \"Открыть проводник для\".",
+      L"Ce qu'ouvrent les nouvelles fenêtres et les nouveaux onglets de l'Explorateur de fichiers, à la place du dossier défini dans l'option \"Ouvrir l'Explorateur de fichiers dans\" de l'Explorateur de fichiers.",
+      L"Lo que abren las ventanas y pestañas nuevas del Explorador de archivos, en lugar de la carpeta definida en la opción \"Abrir el Explorador de archivos en\" del Explorador de archivos.",
+      L"Was neue Datei-Explorer-Fenster und -Registerkarten öffnen, anstelle des Ordners aus der Datei-Explorer-Option „Datei-Explorer öffnen für“.",
+      L"Unde se deschid ferestrele și filele noi ale Explorerului de fișiere, în locul folderului setat în opțiunea \"Deschidere Explorer de fișiere la\".",
+      L"Onde novas janelas e guias do Explorador de Arquivos são abertas, em vez da pasta definida na opção \"Abrir Explorador de Arquivos em\" do Explorador de Arquivos.",
+      L"Dove si aprono le nuove finestre e schede di Esplora file, al posto della cartella impostata nell'opzione \"Apri Esplora file in\" di Esplora file.",
+      L"Folder, w którym otwierają się nowe okna i karty Eksploratora plików, zamiast folderu ustawionego w opcji „Otwórz Eksplorator plików w” Eksploratora plików."}},
+    {L"Specific folder",
+     {L"Определенная папка",
+      L"Dossier spécifique",
+      L"Carpeta específica",
+      L"Bestimmter Ordner",
+      L"Folder anume",
+      L"Pasta específica",
+      L"Cartella specifica",
+      L"Określony folder"}},
+    {L"A path or a shell: location; environment variables such as %USERPROFILE% can be used.",
+     {L"Путь или расположение shell:; можно использовать переменные среды, например %USERPROFILE%.",
+      L"Un chemin ou un emplacement shell: ; les variables d'environnement comme %USERPROFILE% sont acceptées.",
+      L"Una ruta o una ubicación shell:; se pueden usar variables de entorno como %USERPROFILE%.",
+      L"Ein Pfad oder ein shell:-Speicherort; Umgebungsvariablen wie %USERPROFILE% können verwendet werden.",
+      L"O cale sau o locație shell:; se pot folosi variabile de mediu precum %USERPROFILE%.",
+      L"Um caminho ou um local shell:; é possível usar variáveis de ambiente como %USERPROFILE%.",
+      L"Un percorso o un indirizzo shell:; si possono usare variabili d'ambiente come %USERPROFILE%.",
+      L"Ścieżka lub lokalizacja shell:; można używać zmiennych środowiskowych, takich jak %USERPROFILE%."}},
+    {L"Use a single File Explorer window",
+     {L"Использовать одно окно Проводника",
+      L"Utiliser une seule fenêtre de l'Explorateur de fichiers",
+      L"Usar una sola ventana del Explorador de archivos",
+      L"Ein einziges Datei-Explorer-Fenster verwenden",
+      L"O singură fereastră Explorer de fișiere",
+      L"Usar uma única janela do Explorador de Arquivos",
+      L"Usa una sola finestra di Esplora file",
+      L"Używaj jednego okna Eksploratora plików"}},
+    {L"Folders opened from outside File Explorer open as tabs of the open window.",
+     {L"Папки, открытые не из Проводника, открываются как вкладки открытого окна.",
+      L"Les dossiers ouverts depuis l'extérieur de l'Explorateur de fichiers s'ouvrent dans des onglets de la fenêtre ouverte.",
+      L"Las carpetas abiertas desde fuera del Explorador de archivos se abren como pestañas de la ventana abierta.",
+      L"Von außerhalb des Datei-Explorers geöffnete Ordner werden als Registerkarten des geöffneten Fensters geöffnet.",
+      L"Folderele deschise din afara Explorerului de fișiere se deschid ca file în fereastra deja deschisă.",
+      L"Pastas abertas fora do Explorador de Arquivos são abertas como guias da janela aberta.",
+      L"Le cartelle aperte dall'esterno di Esplora file si aprono come schede della finestra aperta.",
+      L"Foldery otwierane spoza Eksploratora plików otwierają się jako karty otwartego okna."}},
+    {L"Navigation",
+     {L"Навигация",
+      L"Navigation",
+      L"Navegación",
+      L"Navigation",
+      L"Navigare",
+      L"Navegação",
+      L"Navigazione",
+      L"Nawigacja"}},
+    {L"Tabs alignment",
+     {L"Выравнивание вкладок",
+      L"Alignement des onglets",
+      L"Alineación de las pestañas",
+      L"Ausrichtung der Registerkarten",
+      L"Alinierea filelor",
+      L"Alinhamento das guias",
+      L"Allineamento delle schede",
+      L"Wyrównanie kart"}},
+    {L"Where the tabs start: at the left of the window (next to the sidebar button), or lined up with the content panel.",
+     {L"Где начинаются вкладки: у левого края окна (рядом с кнопкой боковой панели) или на одной линии с панелью содержимого.",
+      L"Où commencent les onglets : à gauche de la fenêtre (à côté du bouton de la barre latérale), ou alignés sur le panneau de contenu.",
+      L"Dónde empiezan las pestañas: a la izquierda de la ventana (junto al botón de la barra lateral) o alineadas con el panel de contenido.",
+      L"Wo die Registerkarten beginnen: am linken Fensterrand (neben der Seitenleistenschaltfläche) oder bündig mit dem Inhaltsbereich.",
+      L"Unde încep filele: în stânga ferestrei (lângă butonul barei laterale) sau aliniate cu panoul de conținut.",
+      L"Onde as guias começam: à esquerda da janela (ao lado do botão da barra lateral) ou alinhadas com o painel de conteúdo.",
+      L"Dove iniziano le schede: a sinistra della finestra (accanto al pulsante della barra laterale) o allineate al pannello del contenuto.",
+      L"Miejsce, w którym zaczynają się karty: przy lewej krawędzi okna (obok przycisku paska bocznego) lub na równi z panelem zawartości."}},
+    {L"Navigation buttons position",
+     {L"Расположение кнопок навигации",
+      L"Position des boutons de navigation",
+      L"Posición de los botones de navegación",
+      L"Position der Navigationsschaltflächen",
+      L"Poziția butoanelor de navigare",
+      L"Posição dos botões de navegação",
+      L"Posizione dei pulsanti di navigazione",
+      L"Położenie przycisków nawigacji"}},
+    {L"Where the back, forward, up and refresh buttons are: in the address bar, next to Home in the sidebar (making the address bar longer), or in the tab row next to the sidebar button.",
+     {L"Где находятся кнопки \"Назад\", \"Вперед\", \"Вверх\" и \"Обновить\": в адресной строке, рядом с Главной на боковой панели (адресная строка становится длиннее) или в строке вкладок рядом с кнопкой боковой панели.",
+      L"Où se trouvent les boutons Précédent, Suivant, Monter et Actualiser : dans la barre d'adresse, à côté d'Accueil dans la barre latérale (la barre d'adresse est alors plus longue), ou dans la rangée d'onglets à côté du bouton de la barre latérale.",
+      L"Dónde están los botones Atrás, Adelante, Subir y Actualizar: en la barra de direcciones, junto a Inicio en la barra lateral (lo que alarga la barra de direcciones) o en la fila de pestañas junto al botón de la barra lateral.",
+      L"Wo sich die Schaltflächen „Zurück“, „Vorwärts“, „Nach oben“ und „Aktualisieren“ befinden: in der Adressleiste, neben „Start“ in der Seitenleiste (die Adressleiste wird länger) oder in der Registerkartenzeile neben der Seitenleistenschaltfläche.",
+      L"Unde se află butoanele Înapoi, Înainte, În sus și Reîmprospătare: în bara de adrese, lângă Acasă în bara laterală (bara de adrese devine mai lungă) sau în rândul filelor, lângă butonul barei laterale.",
+      L"Onde ficam os botões voltar, avançar, acima e atualizar: na barra de endereços, ao lado de Início na barra lateral (deixando a barra de endereços mais longa) ou na linha das guias, ao lado do botão da barra lateral.",
+      L"Dove si trovano i pulsanti Indietro, Avanti, Su e Aggiorna: nella barra degli indirizzi, accanto a Home nella barra laterale (allungando la barra degli indirizzi) o nella riga delle schede accanto al pulsante della barra laterale.",
+      L"Gdzie znajdują się przyciski Wstecz, Dalej, W górę i Odśwież: na pasku adresu, obok strony głównej na pasku bocznym (pasek adresu jest wtedy dłuższy) lub w wierszu kart obok przycisku paska bocznego."}},
+    {L"Gap between the navigation buttons",
+     {L"Промежуток между кнопками навигации",
+      L"Espacement entre les boutons de navigation",
+      L"Espacio entre los botones de navegación",
+      L"Abstand zwischen den Navigationsschaltflächen",
+      L"Spațiu între butoanele de navigare",
+      L"Espaço entre os botões de navegação",
+      L"Spazio tra i pulsanti di navigazione",
+      L"Odstęp między przyciskami nawigacji"}},
+    {L"Extra space between the back, forward, up and refresh buttons, in pixels. Negative values bring them closer together.",
+     {L"Дополнительное расстояние между кнопками \"Назад\", \"Вперед\", \"Вверх\" и \"Обновить\" в пикселях. Отрицательные значения сближают их.",
+      L"Espace supplémentaire entre les boutons Précédent, Suivant, Monter et Actualiser, en pixels. Les valeurs négatives les rapprochent.",
+      L"Espacio adicional entre los botones Atrás, Adelante, Subir y Actualizar, en píxeles. Los valores negativos los acercan.",
+      L"Zusätzlicher Abstand zwischen den Schaltflächen „Zurück“, „Vorwärts“, „Nach oben“ und „Aktualisieren“ in Pixel. Negative Werte rücken sie näher zusammen.",
+      L"Spațiu suplimentar între butoanele Înapoi, Înainte, În sus și Reîmprospătare, în pixeli. Valorile negative le apropie.",
+      L"Espaço extra entre os botões voltar, avançar, acima e atualizar, em pixels. Valores negativos os aproximam.",
+      L"Spazio aggiuntivo tra i pulsanti Indietro, Avanti, Su e Aggiorna, in pixel. I valori negativi li avvicinano.",
+      L"Dodatkowy odstęp między przyciskami Wstecz, Dalej, W górę i Odśwież w pikselach. Wartości ujemne zbliżają je do siebie."}},
+    {L"Move the address bar and command bar into the panel",
+     {L"Переместить адресную строку и панель команд в панель",
+      L"Déplacer la barre d'adresse et la barre de commandes dans le panneau",
+      L"Mover la barra de direcciones y la barra de comandos al panel",
+      L"Adressleiste und Befehlsleiste in den Bereich verschieben",
+      L"Mutare bară de adrese și bară de comenzi în panou",
+      L"Mover a barra de endereços e a barra de comandos para o painel",
+      L"Sposta la barra degli indirizzi e la barra dei comandi nel pannello",
+      L"Przenieś pasek adresu i pasek poleceń do panelu"}},
+    {L"Uses File Explorer's own address bar and command bar, and draws the tabs as rounded pills.",
+     {L"Использует собственные адресную строку и панель команд Проводника, а вкладки рисует как скругленные плашки.",
+      L"Utilise la barre d'adresse et la barre de commandes de l'Explorateur de fichiers, et dessine les onglets sous forme de pastilles arrondies.",
+      L"Usa la barra de direcciones y la barra de comandos propias del Explorador de archivos y dibuja las pestañas como píldoras redondeadas.",
+      L"Verwendet die eigene Adress- und Befehlsleiste des Datei-Explorers und zeichnet die Registerkarten als abgerundete Pillen.",
+      L"Folosește bara de adrese și bara de comenzi proprii ale Explorerului de fișiere și desenează filele ca pastile rotunjite.",
+      L"Usa a própria barra de endereços e a barra de comandos do Explorador de Arquivos e desenha as guias como pílulas arredondadas.",
+      L"Usa la barra degli indirizzi e la barra dei comandi di Esplora file e disegna le schede come pillole arrotondate.",
+      L"Używa własnego paska adresu i paska poleceń Eksploratora plików i rysuje karty jako zaokrąglone pigułki."}},
+    {L"Show the address bar",
+     {L"Показывать адресную строку",
+      L"Afficher la barre d'adresse",
+      L"Mostrar la barra de direcciones",
+      L"Adressleiste anzeigen",
+      L"Afișare bară de adrese",
+      L"Mostrar a barra de endereços",
+      L"Mostra la barra degli indirizzi",
+      L"Pokaż pasek adresu"}},
+    {L"The row with the navigation buttons, the address bar and the search box. The navigation buttons can be moved to the sidebar or the tab row.",
+     {L"Строка с кнопками навигации, адресной строкой и полем поиска. Кнопки навигации можно перенести на боковую панель или в строку вкладок.",
+      L"La rangée contenant les boutons de navigation, la barre d'adresse et la zone de recherche. Les boutons de navigation peuvent être déplacés dans la barre latérale ou dans la rangée d'onglets.",
+      L"La fila con los botones de navegación, la barra de direcciones y el cuadro de búsqueda. Los botones de navegación se pueden mover a la barra lateral o a la fila de pestañas.",
+      L"Die Zeile mit den Navigationsschaltflächen, der Adressleiste und dem Suchfeld. Die Navigationsschaltflächen können in die Seitenleiste oder die Registerkartenzeile verschoben werden.",
+      L"Rândul cu butoanele de navigare, bara de adrese și caseta de căutare. Butoanele de navigare pot fi mutate în bara laterală sau în rândul filelor.",
+      L"A linha com os botões de navegação, a barra de endereços e a caixa de pesquisa. Os botões de navegação podem ser movidos para a barra lateral ou para a linha das guias.",
+      L"La riga con i pulsanti di navigazione, la barra degli indirizzi e la casella di ricerca. I pulsanti di navigazione si possono spostare nella barra laterale o nella riga delle schede.",
+      L"Wiersz z przyciskami nawigacji, paskiem adresu i polem wyszukiwania. Przyciski nawigacji można przenieść na pasek boczny lub do wiersza kart."}},
+    {L"Show the search box",
+     {L"Показывать поле поиска",
+      L"Afficher la zone de recherche",
+      L"Mostrar el cuadro de búsqueda",
+      L"Suchfeld anzeigen",
+      L"Afișare casetă de căutare",
+      L"Mostrar a caixa de pesquisa",
+      L"Mostra la casella di ricerca",
+      L"Pokaż pole wyszukiwania"}},
+    {L"Hidden, the address bar takes its room.",
+     {L"Если скрыто, его место занимает адресная строка.",
+      L"Si elle est masquée, la barre d'adresse prend sa place.",
+      L"Si está oculto, la barra de direcciones ocupa su espacio.",
+      L"Wenn ausgeblendet, nimmt die Adressleiste seinen Platz ein.",
+      L"Când e ascunsă, bara de adrese îi ia locul.",
+      L"Quando oculta, a barra de endereços ocupa o espaço dela.",
+      L"Se nascosta, la barra degli indirizzi ne occupa lo spazio.",
+      L"Gdy jest ukryte, jego miejsce zajmuje pasek adresu."}},
+    {L"Show the full path in the address bar",
+     {L"Показывать полный путь в адресной строке",
+      L"Afficher le chemin complet dans la barre d'adresse",
+      L"Mostrar la ruta completa en la barra de direcciones",
+      L"Vollständigen Pfad in der Adressleiste anzeigen",
+      L"Afișare cale completă în bara de adrese",
+      L"Mostrar o caminho completo na barra de endereços",
+      L"Mostra il percorso completo nella barra degli indirizzi",
+      L"Pokaż pełną ścieżkę na pasku adresu"}},
+    {L"The folder's path as text instead of the breadcrumb buttons.",
+     {L"Путь к папке в виде текста вместо кнопок навигационной цепочки.",
+      L"Le chemin du dossier sous forme de texte au lieu des boutons du fil d'Ariane.",
+      L"La ruta de la carpeta como texto en lugar de los botones de ruta de navegación.",
+      L"Der Pfad des Ordners als Text statt der Breadcrumb-Schaltflächen.",
+      L"Calea folderului ca text, în locul butoanelor de traseu.",
+      L"O caminho da pasta como texto em vez dos botões de navegação estrutural.",
+      L"Il percorso della cartella come testo invece dei pulsanti di navigazione a briciole.",
+      L"Ścieżka folderu jako tekst zamiast przycisków nawigacji okruszkowej."}},
+    {L"Show the command bar",
+     {L"Показывать панель команд",
+      L"Afficher la barre de commandes",
+      L"Mostrar la barra de comandos",
+      L"Befehlsleiste anzeigen",
+      L"Afișare bară de comenzi",
+      L"Mostrar a barra de comandos",
+      L"Mostra la barra dei comandi",
+      L"Pokaż pasek poleceń"}},
+    {L"File Explorer's command bar (New, Cut, Copy, Sort, View, ...) below the address bar. Hidden, the file list starts right below the address bar.",
+     {L"Панель команд Проводника (Создать, Вырезать, Копировать, Сортировать, Просмотреть, ...) под адресной строкой. Если скрыта, список файлов начинается сразу под адресной строкой.",
+      L"La barre de commandes de l'Explorateur de fichiers (Nouveau, Couper, Copier, Trier, Afficher, ...) sous la barre d'adresse. Si elle est masquée, la liste des fichiers commence juste sous la barre d'adresse.",
+      L"La barra de comandos del Explorador de archivos (Nuevo, Cortar, Copiar, Ordenar, Ver, ...) debajo de la barra de direcciones. Si está oculta, la lista de archivos empieza justo debajo de la barra de direcciones.",
+      L"Die Befehlsleiste des Datei-Explorers (Neu, Ausschneiden, Kopieren, Sortieren, Anzeigen, ...) unter der Adressleiste. Wenn ausgeblendet, beginnt die Dateiliste direkt unter der Adressleiste.",
+      L"Bara de comenzi a Explorerului de fișiere (Nou, Decupare, Copiere, Sortare, Vizualizare, ...) de sub bara de adrese. Când e ascunsă, lista de fișiere începe imediat sub bara de adrese.",
+      L"A barra de comandos do Explorador de Arquivos (Novo, Recortar, Copiar, Classificar, Exibir, ...) abaixo da barra de endereços. Quando oculta, a lista de arquivos começa logo abaixo da barra de endereços.",
+      L"La barra dei comandi di Esplora file (Nuovo, Taglia, Copia, Ordina, Visualizza, ...) sotto la barra degli indirizzi. Se nascosta, l'elenco dei file inizia subito sotto la barra degli indirizzi.",
+      L"Pasek poleceń Eksploratora plików (Nowy, Wytnij, Kopiuj, Sortuj, Widok, ...) pod paskiem adresu. Gdy jest ukryty, lista plików zaczyna się tuż pod paskiem adresu."}},
+    {L"Modern drive usage bars",
+     {L"Современные полосы заполнения дисков",
+      L"Barres d'utilisation des lecteurs modernes",
+      L"Barras de uso de unidades modernas",
+      L"Moderne Laufwerksbalken",
+      L"Bare moderne de utilizare a unităților",
+      L"Barras de uso de unidade modernas",
+      L"Barre di utilizzo delle unità moderne",
+      L"Nowoczesne paski użycia dysków"}},
+    {L"Draws the drive usage bars in This PC as thin rounded bars in the accent color.",
+     {L"Рисует полосы заполнения дисков в Этом компьютере тонкими скругленными полосами цвета акцента.",
+      L"Dessine les barres d'utilisation des lecteurs de Ce PC sous forme de fines barres arrondies dans la couleur d'accentuation.",
+      L"Dibuja las barras de uso de las unidades en Este equipo como barras finas y redondeadas en el color de énfasis.",
+      L"Zeichnet die Speicherbelegungsbalken in „Dieser PC“ als schmale, abgerundete Balken in der Akzentfarbe.",
+      L"Desenează barele de utilizare a unităților din Acest PC ca bare subțiri, rotunjite, în culoarea de accent.",
+      L"Desenha as barras de uso das unidades em Este Computador como barras finas e arredondadas na cor de destaque.",
+      L"Disegna le barre di utilizzo delle unità in Questo PC come barre sottili e arrotondate nel colore principale.",
+      L"Rysuje paski użycia dysków w Ten komputer jako cienkie zaokrąglone paski w kolorze akcentu."}},
+    {L"Modern drive usage bars color",
+     {L"Цвет современных полос заполнения дисков",
+      L"Couleur des barres d'utilisation des lecteurs modernes",
+      L"Color de las barras de uso de unidades modernas",
+      L"Farbe der modernen Laufwerksbalken",
+      L"Culoarea barelor moderne de utilizare a unităților",
+      L"Cor das barras de uso de unidade modernas",
+      L"Colore delle barre di utilizzo delle unità moderne",
+      L"Kolor nowoczesnych pasków użycia dysków"}},
+    {L"The color of the used part of the bars. Auto follows the Windows accent color (or the theme's).",
+     {L"Цвет занятой части полос. \"Авто\" использует цвет акцента Windows (или темы).",
+      L"La couleur de la partie utilisée des barres. Auto suit la couleur d'accentuation de Windows (ou celle du thème).",
+      L"El color de la parte usada de las barras. Automático sigue el color de énfasis de Windows (o el del tema).",
+      L"Die Farbe des belegten Teils der Balken. „Automatisch“ folgt der Windows-Akzentfarbe (oder der des Designs).",
+      L"Culoarea părții utilizate a barelor. Automat urmează culoarea de accent Windows (sau pe cea a temei).",
+      L"A cor da parte usada das barras. Automático segue a cor de destaque do Windows (ou a do tema).",
+      L"Il colore della parte usata delle barre. Automatico segue il colore principale di Windows (o quello del tema).",
+      L"Kolor zajętej części pasków. Automatycznie: kolor akcentu systemu Windows (lub motywu)."}},
+    {L"Bottom of the panel",
+     {L"Нижняя часть панели",
+      L"Bas du panneau",
+      L"Parte inferior del panel",
+      L"Unten im Bereich",
+      L"Partea de jos a panoului",
+      L"Parte inferior do painel",
+      L"Parte inferiore del pannello",
+      L"Dół panelu"}},
+    {L"Show the item count",
+     {L"Показывать число элементов",
+      L"Afficher le nombre d'éléments",
+      L"Mostrar el número de elementos",
+      L"Elementanzahl anzeigen",
+      L"Afișare număr de elemente",
+      L"Mostrar a contagem de itens",
+      L"Mostra il numero di elementi",
+      L"Pokaż liczbę elementów"}},
+    {L"The item count and selection size, replacing File Explorer's status bar.",
+     {L"Число элементов и размер выделения вместо строки состояния Проводника.",
+      L"Le nombre d'éléments et la taille de la sélection, à la place de la barre d'état de l'Explorateur de fichiers.",
+      L"El número de elementos y el tamaño de la selección, en lugar de la barra de estado del Explorador de archivos.",
+      L"Die Elementanzahl und die Größe der Auswahl, anstelle der Statusleiste des Datei-Explorers.",
+      L"Numărul de elemente și dimensiunea selecției, în locul barei de stare a Explorerului de fișiere.",
+      L"A contagem de itens e o tamanho da seleção, substituindo a barra de status do Explorador de Arquivos.",
+      L"Il numero di elementi e la dimensione della selezione, al posto della barra di stato di Esplora file.",
+      L"Liczba elementów i rozmiar zaznaczenia, zastępujące pasek stanu Eksploratora plików."}},
+    {L"Show the size of selected folders",
+     {L"Показывать размер выбранных папок",
+      L"Afficher la taille des dossiers sélectionnés",
+      L"Mostrar el tamaño de las carpetas seleccionadas",
+      L"Größe ausgewählter Ordner anzeigen",
+      L"Afișare dimensiune foldere selectate",
+      L"Mostrar o tamanho das pastas selecionadas",
+      L"Mostra la dimensione delle cartelle selezionate",
+      L"Pokaż rozmiar zaznaczonych folderów"}},
+    {L"Adds the size of the selected folders (all the files in them) to the selection size. Large folders take a moment to count.",
+     {L"Добавляет к размеру выделения размер выбранных папок (всех файлов в них). Подсчет больших папок занимает время.",
+      L"Ajoute la taille des dossiers sélectionnés (tous les fichiers qu'ils contiennent) à la taille de la sélection. Le calcul des gros dossiers prend un moment.",
+      L"Suma el tamaño de las carpetas seleccionadas (todos sus archivos) al tamaño de la selección. Las carpetas grandes tardan un momento en contarse.",
+      L"Fügt der Auswahlgröße die Größe der ausgewählten Ordner (aller enthaltenen Dateien) hinzu. Große Ordner brauchen einen Moment zum Zählen.",
+      L"Adaugă dimensiunea folderelor selectate (toate fișierele din ele) la dimensiunea selecției. Folderele mari se calculează în câteva momente.",
+      L"Soma o tamanho das pastas selecionadas (todos os arquivos dentro delas) ao tamanho da seleção. Pastas grandes levam um momento para serem contadas.",
+      L"Aggiunge la dimensione delle cartelle selezionate (tutti i file che contengono) alla dimensione della selezione. Il calcolo per le cartelle grandi richiede un attimo.",
+      L"Dodaje rozmiar zaznaczonych folderów (wszystkich plików w nich) do rozmiaru zaznaczenia. Liczenie dużych folderów chwilę trwa."}},
+    {L"Show the git branch",
+     {L"Показывать ветку git",
+      L"Afficher la branche git",
+      L"Mostrar la rama de git",
+      L"Git-Branch anzeigen",
+      L"Afișare ramură git",
+      L"Mostrar o branch do git",
+      L"Mostra il ramo git",
+      L"Pokaż gałąź git"}},
+    {L"The Git icon and the branch of the current folder in the bottom left corner of the panel, when Git is installed and the folder is in a Git repository.",
+     {L"Значок Git и ветка текущей папки в левом нижнем углу панели, если Git установлен и папка находится в репозитории Git.",
+      L"L'icône Git et la branche du dossier actuel dans le coin inférieur gauche du panneau, lorsque Git est installé et que le dossier se trouve dans un dépôt Git.",
+      L"El icono de Git y la rama de la carpeta actual en la esquina inferior izquierda del panel, cuando Git está instalado y la carpeta está en un repositorio Git.",
+      L"Das Git-Symbol und der Branch des aktuellen Ordners unten links im Bereich, wenn Git installiert ist und sich der Ordner in einem Git-Repository befindet.",
+      L"Pictograma Git și ramura folderului curent în colțul din stânga jos al panoului, când Git este instalat și folderul se află într-un depozit Git.",
+      L"O ícone do Git e o branch da pasta atual no canto inferior esquerdo do painel, quando o Git está instalado e a pasta está em um repositório Git.",
+      L"L'icona di Git e il ramo della cartella corrente nell'angolo in basso a sinistra del pannello, quando Git è installato e la cartella è in un repository Git.",
+      L"Ikona Git i gałąź bieżącego folderu w lewym dolnym rogu panelu, gdy Git jest zainstalowany, a folder znajduje się w repozytorium Git."}},
+    {L"Show the view buttons",
+     {L"Показывать кнопки вида",
+      L"Afficher les boutons d'affichage",
+      L"Mostrar los botones de vista",
+      L"Ansichtsschaltflächen anzeigen",
+      L"Afișare butoane de vizualizare",
+      L"Mostrar os botões de exibição",
+      L"Mostra i pulsanti di visualizzazione",
+      L"Pokaż przyciski widoku"}},
+    {L"Details and Large icons buttons in the bottom right corner of the panel (not shown in This PC).",
+     {L"Кнопки \"Таблица\" и \"Крупные значки\" в правом нижнем углу панели (не показываются в Этом компьютере).",
+      L"Boutons Détails et Grandes icônes dans le coin inférieur droit du panneau (non affichés dans Ce PC).",
+      L"Botones Detalles e Iconos grandes en la esquina inferior derecha del panel (no se muestran en Este equipo).",
+      L"Schaltflächen „Details“ und „Große Symbole“ unten rechts im Bereich (nicht in „Dieser PC“).",
+      L"Butoanele Detalii și Pictograme mari în colțul din dreapta jos al panoului (nu apar în Acest PC).",
+      L"Botões Detalhes e Ícones grandes no canto inferior direito do painel (não exibidos em Este Computador).",
+      L"Pulsanti Dettagli e Icone grandi nell'angolo in basso a destra del pannello (non mostrati in Questo PC).",
+      L"Przyciski Szczegóły i Duże ikony w prawym dolnym rogu panelu (niewidoczne w Ten komputer)."}},
+    {L"Show the split view button (beta)",
+     {L"Показывать кнопку разделенного вида (бета)",
+      L"Afficher le bouton de vue fractionnée (bêta)",
+      L"Mostrar el botón de vista dividida (beta)",
+      L"Schaltfläche für geteilte Ansicht anzeigen (Beta)",
+      L"Afișare buton de vizualizare divizată (beta)",
+      L"Mostrar o botão de modo dividido (beta)",
+      L"Mostra il pulsante della visualizzazione divisa (beta)",
+      L"Pokaż przycisk widoku podzielonego (beta)"}},
+    {L"A button in the bottom right corner of the panel which shows two folders side by side. Still in testing.",
+     {L"Кнопка в правом нижнем углу панели, которая показывает две папки рядом. Пока в тестировании.",
+      L"Un bouton dans le coin inférieur droit du panneau qui affiche deux dossiers côte à côte. Encore en test.",
+      L"Un botón en la esquina inferior derecha del panel que muestra dos carpetas una al lado de la otra. Todavía en pruebas.",
+      L"Eine Schaltfläche unten rechts im Bereich, die zwei Ordner nebeneinander anzeigt. Noch in der Testphase.",
+      L"Un buton în colțul din dreapta jos al panoului care afișează două foldere unul lângă altul. Încă în testare.",
+      L"Um botão no canto inferior direito do painel que mostra duas pastas lado a lado. Ainda em testes.",
+      L"Un pulsante nell'angolo in basso a destra del pannello che mostra due cartelle affiancate. Ancora in fase di test.",
+      L"Przycisk w prawym dolnym rogu panelu, który pokazuje dwa foldery obok siebie. Wciąż w fazie testów."}},
+    {L"Mouse",
+     {L"Мышь",
+      L"Souris",
+      L"Ratón",
+      L"Maus",
+      L"Mouse",
+      L"Mouse",
+      L"Mouse",
+      L"Mysz"}},
+    {L"Double-click empty space to go up",
+     {L"Двойной щелчок по пустому месту — вверх",
+      L"Double-cliquer dans un espace vide pour monter",
+      L"Doble clic en un espacio vacío para subir",
+      L"Doppelklick auf leere Fläche für „Nach oben“",
+      L"Dublu clic pe spațiu gol pentru a urca un nivel",
+      L"Clique duplo em espaço vazio para subir",
+      L"Doppio clic su uno spazio vuoto per salire",
+      L"Kliknij dwukrotnie puste miejsce, aby przejść w górę"}},
+    {L"A double-click on an empty part of the file list opens the parent folder. On the Home page, it goes back to the folder Home was opened from.",
+     {L"Двойной щелчок по пустой части списка файлов открывает родительскую папку. На Главной он возвращает в папку, из которой была открыта Главная.",
+      L"Un double-clic sur une partie vide de la liste des fichiers ouvre le dossier parent. Sur la page Accueil, il revient au dossier depuis lequel Accueil a été ouvert.",
+      L"Un doble clic en una parte vacía de la lista de archivos abre la carpeta principal. En la página Inicio, vuelve a la carpeta desde la que se abrió Inicio.",
+      L"Ein Doppelklick auf eine leere Stelle der Dateiliste öffnet den übergeordneten Ordner. Auf der Startseite geht es zurück zu dem Ordner, aus dem „Start“ geöffnet wurde.",
+      L"Un dublu clic pe o zonă goală a listei de fișiere deschide folderul părinte. Pe pagina Acasă, revine la folderul din care a fost deschisă Acasă.",
+      L"Um clique duplo em uma parte vazia da lista de arquivos abre a pasta pai. Na página Início, volta para a pasta a partir da qual o Início foi aberto.",
+      L"Un doppio clic su una parte vuota dell'elenco dei file apre la cartella padre. Nella pagina Home torna alla cartella da cui è stata aperta Home.",
+      L"Dwukrotne kliknięcie pustej części listy plików otwiera folder nadrzędny. Na stronie głównej wraca do folderu, z którego ją otwarto."}},
+    {L"Touchpad swipe navigation",
+     {L"Навигация жестами сенсорной панели",
+      L"Navigation par balayage sur le pavé tactile",
+      L"Navegación con deslizamiento en el panel táctil",
+      L"Navigation per Touchpad-Wischen",
+      L"Navigare prin glisare pe touchpad",
+      L"Navegação por deslize no touchpad",
+      L"Navigazione con scorrimento sul touchpad",
+      L"Nawigacja gestami na touchpadzie"}},
+    {L"Swipe sideways with two fingers on a precision touchpad: fingers moving right go back, moving left go forward.",
+     {L"Проведите двумя пальцами в сторону по высокоточной сенсорной панели: вправо — назад, влево — вперед.",
+      L"Balayez latéralement avec deux doigts sur un pavé tactile de précision : doigts vers la droite pour revenir en arrière, vers la gauche pour avancer.",
+      L"Desliza lateralmente con dos dedos en un panel táctil de precisión: los dedos hacia la derecha van atrás y hacia la izquierda van adelante.",
+      L"Mit zwei Fingern auf einem Präzisionstouchpad seitlich wischen: Finger nach rechts geht zurück, nach links vorwärts.",
+      L"Glisați lateral cu două degete pe un touchpad de precizie: degetele spre dreapta merg înapoi, spre stânga merg înainte.",
+      L"Deslize para os lados com dois dedos em um touchpad de precisão: dedos indo para a direita voltam, indo para a esquerda avançam.",
+      L"Scorri lateralmente con due dita su un touchpad di precisione: le dita verso destra tornano indietro, verso sinistra vanno avanti.",
+      L"Przesuń dwoma palcami w bok na precyzyjnym touchpadzie: ruch palców w prawo cofa, w lewo przechodzi dalej."}},
+    {L"File operations",
+     {L"Операции с файлами",
+      L"Opérations sur les fichiers",
+      L"Operaciones con archivos",
+      L"Dateivorgänge",
+      L"Operații cu fișiere",
+      L"Operações com arquivos",
+      L"Operazioni sui file",
+      L"Operacje na plikach"}},
+    {L"Turn off the change file extension warning",
+     {L"Отключить предупреждение о смене расширения",
+      L"Désactiver l'avertissement de changement d'extension",
+      L"Desactivar la advertencia al cambiar la extensión",
+      L"Warnung beim Ändern der Dateierweiterung deaktivieren",
+      L"Dezactivare avertisment la schimbarea extensiei",
+      L"Desativar o aviso de alteração da extensão de arquivo",
+      L"Disattiva l'avviso di modifica dell'estensione del file",
+      L"Wyłącz ostrzeżenie o zmianie rozszerzenia pliku"}},
+    {L"Renaming a file to another extension doesn't ask \"If you change a file name extension, the file might become unusable\" first.",
+     {L"При переименовании файла с другим расширением не появляется вопрос «Изменение расширения может сделать файл недоступным».",
+      L"Renommer un fichier avec une autre extension ne demande plus d'abord « Si vous modifiez l'extension du fichier, il risque de devenir inutilisable ».",
+      L"Al cambiar la extensión de un archivo ya no se pregunta antes \"Si cambias la extensión de un nombre de archivo, puede que el archivo no se pueda usar\".",
+      L"Beim Umbenennen einer Datei in eine andere Erweiterung erscheint nicht mehr zuerst die Frage „Wenn Sie die Dateinamenerweiterung ändern, wird die Datei möglicherweise unbrauchbar“.",
+      L"La redenumirea unui fișier cu altă extensie nu se mai cere întâi confirmarea „Dacă modificați extensia unui nume de fișier, fișierul poate deveni inutilizabil”.",
+      L"Renomear um arquivo para outra extensão não pergunta antes \"Se você alterar a extensão do nome de um arquivo, ele poderá ficar inutilizável\".",
+      L"Rinominare un file con un'altra estensione non chiede prima \"Se si modifica l'estensione di un nome di file, il file potrebbe diventare inutilizzabile\".",
+      L"Zmiana rozszerzenia pliku przy zmianie nazwy nie wyświetla najpierw pytania „Jeśli zmienisz rozszerzenie nazwy pliku, plik może stać się bezużyteczny”."}},
+    {L"Show folder sizes in the file list",
+     {L"Показывать размер папок в списке файлов",
+      L"Afficher la taille des dossiers dans la liste des fichiers",
+      L"Mostrar el tamaño de las carpetas en la lista de archivos",
+      L"Ordnergrößen in der Dateiliste anzeigen",
+      L"Afișare dimensiune foldere în lista de fișiere",
+      L"Mostrar o tamanho das pastas na lista de arquivos",
+      L"Mostra le dimensioni delle cartelle nell'elenco dei file",
+      L"Pokazuj rozmiar folderów na liście plików"}},
+    {L"The Size column of the file list shows the size of folders too, not only the bottom of the panel. Folders on local drives are counted in the background, so large ones take a moment to show.",
+     {L"Столбец «Размер» в списке файлов показывает и размер папок, а не только нижняя часть панели. Папки на локальных дисках подсчитываются в фоне, поэтому размер больших папок появляется не сразу.",
+      L"La colonne Taille de la liste des fichiers affiche aussi la taille des dossiers, et plus seulement le bas du panneau. Les dossiers des lecteurs locaux sont comptés en arrière-plan ; les plus gros mettent donc un moment à s'afficher.",
+      L"La columna Tamaño de la lista de archivos muestra también el tamaño de las carpetas, no solo la parte inferior del panel. Las carpetas de las unidades locales se calculan en segundo plano, así que las grandes tardan un momento en mostrarse.",
+      L"Die Spalte „Größe“ der Dateiliste zeigt auch die Größe von Ordnern, nicht nur der untere Rand des Bereichs. Ordner auf lokalen Laufwerken werden im Hintergrund gezählt; bei großen dauert es daher einen Moment.",
+      L"Coloana Dimensiune din lista de fișiere arată și dimensiunea folderelor, nu doar partea de jos a panoului. Folderele de pe unitățile locale sunt calculate în fundal, așa că cele mari apar după câteva momente.",
+      L"A coluna Tamanho da lista de arquivos também mostra o tamanho das pastas, não só a parte inferior do painel. As pastas em unidades locais são calculadas em segundo plano, então as grandes demoram um pouco para aparecer.",
+      L"La colonna Dimensione dell'elenco dei file mostra anche le dimensioni delle cartelle, non solo la parte inferiore del pannello. Le cartelle sulle unità locali vengono calcolate in background, quindi quelle grandi richiedono qualche istante.",
+      L"Kolumna Rozmiar na liście plików pokazuje także rozmiar folderów, a nie tylko dół panelu. Foldery na dyskach lokalnych są zliczane w tle, więc rozmiar dużych pojawia się po chwili."}},
+    {L"Show the program which is using a file or folder",
+     {L"Показывать программу, которая использует файл или папку",
+      L"Afficher le programme qui utilise un fichier ou un dossier",
+      L"Mostrar el programa que usa un archivo o una carpeta",
+      L"Programm anzeigen, das eine Datei oder einen Ordner verwendet",
+      L"Afișare program care folosește un fișier sau folder",
+      L"Mostrar o programa que está usando um arquivo ou pasta",
+      L"Mostra il programma che sta usando un file o una cartella",
+      L"Pokazuj program, który używa pliku lub folderu"}},
+    {L"When File Explorer says a file or folder is in use, a second window shows which programs use it, with the paths of the programs and of the item. It can end them and try again, only end them, or open Task Manager.",
+     {L"Когда Проводник сообщает, что файл или папка используется, второе окно показывает, какие программы их используют, с путями к программам и к элементу. Оно может завершить их и повторить попытку, только завершить их или открыть диспетчер задач.",
+      L"Lorsque l'Explorateur de fichiers indique qu'un fichier ou un dossier est en cours d'utilisation, une seconde fenêtre affiche les programmes qui l'utilisent, avec les chemins des programmes et de l'élément. Elle peut les arrêter et réessayer, seulement les arrêter, ou ouvrir le Gestionnaire des tâches.",
+      L"Cuando el Explorador de archivos indica que un archivo o una carpeta está en uso, una segunda ventana muestra qué programas lo usan, con las rutas de los programas y del elemento. Puede finalizarlos y volver a intentarlo, solo finalizarlos o abrir el Administrador de tareas.",
+      L"Wenn der Datei-Explorer meldet, dass eine Datei oder ein Ordner verwendet wird, zeigt ein zweites Fenster die Programme, die sie verwenden, mit den Pfaden der Programme und des Elements. Es kann sie beenden und es erneut versuchen, sie nur beenden oder den Task-Manager öffnen.",
+      L"Când Explorer de fișiere spune că un fișier sau folder este în uz, o a doua fereastră arată ce programe îl folosesc, cu căile programelor și ale elementului. Le poate închide și reîncerca, doar le poate închide sau poate deschide Managerul de activități.",
+      L"Quando o Explorador de Arquivos diz que um arquivo ou pasta está em uso, uma segunda janela mostra quais programas o usam, com os caminhos dos programas e do item. Ela pode encerrá-los e tentar novamente, apenas encerrá-los ou abrir o Gerenciador de Tarefas.",
+      L"Quando Esplora file indica che un file o una cartella è in uso, una seconda finestra mostra quali programmi lo usano, con i percorsi dei programmi e dell'elemento. Può terminarli e riprovare, solo terminarli o aprire Gestione attività.",
+      L"Gdy Eksplorator plików zgłasza, że plik lub folder jest w użyciu, drugie okno pokazuje, które programy go używają, wraz ze ścieżkami programów i elementu. Może je zakończyć i ponowić próbę, tylko je zakończyć albo otworzyć Menedżera zadań."}},
+    {L"Language",
+     {L"Язык",
+      L"Langue",
+      L"Idioma",
+      L"Sprache",
+      L"Limbă",
+      L"Idioma",
+      L"Lingua",
+      L"Język"}},
+    {L"The language of the mod's sidebar, Home page, menus and this window.",
+     {L"Язык боковой панели, главной страницы, меню мода и этого окна.",
+      L"La langue de la barre latérale, de la page d'accueil, des menus du mod et de cette fenêtre.",
+      L"El idioma de la barra lateral, la página de inicio, los menús del mod y esta ventana.",
+      L"Die Sprache der Seitenleiste, der Startseite, der Menüs der Mod und dieses Fensters.",
+      L"Limba barei laterale, a paginii Acasă, a meniurilor modului și a acestei ferestre.",
+      L"O idioma da barra lateral, da página Início, dos menus do mod e desta janela.",
+      L"La lingua della barra laterale, della pagina Home, dei menu e di questa finestra della mod.",
+      L"Język paska bocznego moda, strony głównej, menu i tego okna."}},
+    {L"Appearance",
+     {L"Оформление",
+      L"Apparence",
+      L"Apariencia",
+      L"Darstellung",
+      L"Aspect",
+      L"Aparência",
+      L"Aspetto",
+      L"Wygląd"}},
+    {L"The backdrop of the window, the content panel and its separators, the selection, the item font and the row padding.",
+     {L"Фон окна, панель содержимого и ее разделители, выделение, шрифт элементов и отступы строк.",
+      L"Le fond de la fenêtre, le panneau de contenu et ses séparateurs, la sélection, la police des éléments et la marge des lignes.",
+      L"El fondo de la ventana, el panel de contenido y sus separadores, la selección, la fuente de los elementos y el relleno de las filas.",
+      L"Der Fensterhintergrund, der Inhaltsbereich und seine Trennlinien, die Auswahl, die Schriftart der Elemente und der Zeilenabstand.",
+      L"Fundalul ferestrei, panoul de conținut și separatoarele sale, selecția, fontul elementelor și spațierea rândurilor.",
+      L"O fundo da janela, o painel de conteúdo e seus separadores, a seleção, a fonte dos itens e o espaçamento das linhas.",
+      L"Lo sfondo della finestra, il pannello del contenuto e i suoi separatori, la selezione, il carattere degli elementi e la spaziatura delle righe.",
+      L"Tło okna, panel zawartości i jego separatory, zaznaczenie, czcionka elementów i odstępy wierszy."}},
+    {L"Theme",
+     {L"Тема",
+      L"Thème",
+      L"Tema",
+      L"Design",
+      L"Temă",
+      L"Tema",
+      L"Tema",
+      L"Motyw"}},
+    {L"The accent color and the tint of the sidebar, the top bar and the file list. Choosing one resets the panel and selection colors.",
+     {L"Цвет акцента и оттенок боковой панели, верхней панели и списка файлов. Выбор темы сбрасывает цвета панели и выделения.",
+      L"La couleur d'accentuation et la teinte de la barre latérale, de la barre supérieure et de la liste des fichiers. En choisir un réinitialise les couleurs du panneau et de la sélection.",
+      L"El color de énfasis y el tono de la barra lateral, la barra superior y la lista de archivos. Al elegir uno se restablecen los colores del panel y de la selección.",
+      L"Die Akzentfarbe und die Tönung von Seitenleiste, oberer Leiste und Dateiliste. Die Auswahl eines Designs setzt die Bereichs- und Auswahlfarben zurück.",
+      L"Culoarea de accent și nuanța barei laterale, a barei de sus și a listei de fișiere. Alegerea unei teme resetează culorile panoului și ale selecției.",
+      L"A cor de destaque e o tom da barra lateral, da barra superior e da lista de arquivos. Escolher um redefine as cores do painel e da seleção.",
+      L"Il colore principale e la tinta della barra laterale, della barra superiore e dell'elenco dei file. Sceglierne uno reimposta i colori del pannello e della selezione.",
+      L"Kolor akcentu i odcień paska bocznego, górnego paska i listy plików. Wybranie motywu resetuje kolory panelu i zaznaczenia."}},
+    {L"Color mode",
+     {L"Цветовой режим",
+      L"Mode de couleur",
+      L"Modo de color",
+      L"Farbmodus",
+      L"Mod de culoare",
+      L"Modo de cor",
+      L"Modalità colore",
+      L"Tryb kolorów"}},
+    {L"Dark or light File Explorer, whatever the Windows setting is. Reopen open windows to fully switch.",
+     {L"Темный или светлый Проводник независимо от параметра Windows. Чтобы переключить полностью, откройте окна заново.",
+      L"Explorateur de fichiers sombre ou clair, quel que soit le paramètre de Windows. Rouvrez les fenêtres ouvertes pour basculer complètement.",
+      L"Explorador de archivos oscuro o claro, independientemente de la configuración de Windows. Vuelve a abrir las ventanas abiertas para cambiar por completo.",
+      L"Dunkler oder heller Datei-Explorer, unabhängig von der Windows-Einstellung. Öffnen Sie geöffnete Fenster erneut, um vollständig zu wechseln.",
+      L"Explorer de fișiere întunecat sau luminos, indiferent de setarea Windows. Redeschideți ferestrele deschise pentru a comuta complet.",
+      L"Explorador de Arquivos escuro ou claro, independentemente da configuração do Windows. Reabra as janelas abertas para trocar por completo.",
+      L"Esplora file scuro o chiaro, indipendentemente dall'impostazione di Windows. Riapri le finestre aperte per completare il cambio.",
+      L"Ciemny lub jasny Eksplorator plików, niezależnie od ustawienia systemu Windows. Otwórz ponownie otwarte okna, aby w pełni przełączyć tryb."}},
+    {L"Backdrop",
+     {L"Фон",
+      L"Fond",
+      L"Fondo",
+      L"Hintergrund",
+      L"Fundal",
+      L"Fundo",
+      L"Sfondo",
+      L"Tło"}},
+    {L"Window backdrop",
+     {L"Фон окна",
+      L"Fond de la fenêtre",
+      L"Fondo de la ventana",
+      L"Fensterhintergrund",
+      L"Fundalul ferestrei",
+      L"Fundo da janela",
+      L"Sfondo della finestra",
+      L"Tło okna"}},
+    {L"Backdrop darkness",
+     {L"Затемнение фона",
+      L"Assombrissement du fond",
+      L"Oscuridad del fondo",
+      L"Abdunklung des Hintergrunds",
+      L"Întunecarea fundalului",
+      L"Escurecimento do fundo",
+      L"Oscuramento dello sfondo",
+      L"Przyciemnienie tła"}},
+    {L"Darkens (or in light mode lightens) the backdrop behind the sidebar and the tabs, in percent.",
+     {L"Затемняет (в светлом режиме осветляет) фон за боковой панелью и вкладками, в процентах.",
+      L"Assombrit (ou en mode clair éclaircit) le fond derrière la barre latérale et les onglets, en pourcentage.",
+      L"Oscurece (o en modo claro aclara) el fondo detrás de la barra lateral y las pestañas, en porcentaje.",
+      L"Dunkelt den Hintergrund hinter der Seitenleiste und den Registerkarten ab (im hellen Modus aufhellen), in Prozent.",
+      L"Întunecă (sau, în modul luminos, luminează) fundalul din spatele barei laterale și al filelor, în procente.",
+      L"Escurece (ou, no modo claro, clareia) o fundo atrás da barra lateral e das guias, em porcentagem.",
+      L"Scurisce (o in modalità chiara schiarisce) lo sfondo dietro la barra laterale e le schede, in percentuale.",
+      L"Przyciemnia (lub w trybie jasnym rozjaśnia) tło za paskiem bocznym i kartami, w procentach."}},
+    {L"Panel",
+     {L"Панель",
+      L"Panneau",
+      L"Panel",
+      L"Bereich",
+      L"Panou",
+      L"Painel",
+      L"Pannello",
+      L"Panel"}},
+    {L"Panel style",
+     {L"Стиль панели",
+      L"Style du panneau",
+      L"Estilo del panel",
+      L"Bereichsstil",
+      L"Stilul panoului",
+      L"Estilo do painel",
+      L"Stile del pannello",
+      L"Styl panelu"}},
+    {L"The backdrop shows through the panel, including the file list (dark mode). Dark: darker than the backdrop. Light: a bit lighter.",
+     {L"Фон просвечивает через панель, включая список файлов (в темном режиме). Темный: темнее фона. Светлый: немного светлее.",
+      L"Le fond transparaît à travers le panneau, y compris la liste des fichiers (mode sombre). Sombre : plus foncé que le fond. Clair : un peu plus clair.",
+      L"El fondo se ve a través del panel, incluida la lista de archivos (modo oscuro). Oscuro: más oscuro que el fondo. Claro: un poco más claro.",
+      L"Der Hintergrund scheint durch den Bereich, einschließlich der Dateiliste (dunkler Modus). Dunkel: dunkler als der Hintergrund. Hell: etwas heller.",
+      L"Fundalul se vede prin panou, inclusiv prin lista de fișiere (mod întunecat). Întunecat: mai închis decât fundalul. Luminos: puțin mai deschis.",
+      L"O fundo aparece através do painel, incluindo a lista de arquivos (modo escuro). Escuro: mais escuro que o fundo. Claro: um pouco mais claro.",
+      L"Lo sfondo traspare attraverso il pannello, compreso l'elenco dei file (modalità scura). Scuro: più scuro dello sfondo. Chiaro: un po' più chiaro.",
+      L"Tło prześwituje przez panel, w tym przez listę plików (tryb ciemny). Ciemny: ciemniejszy niż tło. Jasny: nieco jaśniejszy."}},
+    {L"Panel darkness",
+     {L"Затемнение панели",
+      L"Assombrissement du panneau",
+      L"Oscuridad del panel",
+      L"Abdunklung des Bereichs",
+      L"Întunecarea panoului",
+      L"Escurecimento do painel",
+      L"Oscuramento del pannello",
+      L"Przyciemnienie panelu"}},
+    {L"For the Dark panel style, in percent.",
+     {L"Для стиля панели \"Темный\", в процентах.",
+      L"Pour le style de panneau Sombre, en pourcentage.",
+      L"Para el estilo de panel Oscuro, en porcentaje.",
+      L"Für den Bereichsstil „Dunkel“, in Prozent.",
+      L"Pentru stilul de panou Întunecat, în procente.",
+      L"Para o estilo de painel Escuro, em porcentagem.",
+      L"Per lo stile di pannello Scuro, in percentuale.",
+      L"Dla stylu panelu Ciemny, w procentach."}},
+    {L"Panel color",
+     {L"Цвет панели",
+      L"Couleur du panneau",
+      L"Color del panel",
+      L"Bereichsfarbe",
+      L"Culoarea panoului",
+      L"Cor do painel",
+      L"Colore del pannello",
+      L"Kolor panelu"}},
+    {L"Background of the panel. Auto matches the file list (191919 in dark mode, FFFFFF in light mode).",
+     {L"Фон панели. \"Авто\" совпадает со списком файлов (191919 в темном режиме, FFFFFF в светлом).",
+      L"Arrière-plan du panneau. Auto correspond à la liste des fichiers (191919 en mode sombre, FFFFFF en mode clair).",
+      L"Fondo del panel. Automático coincide con la lista de archivos (191919 en modo oscuro, FFFFFF en modo claro).",
+      L"Hintergrund des Bereichs. „Automatisch“ entspricht der Dateiliste (191919 im dunklen Modus, FFFFFF im hellen Modus).",
+      L"Fundalul panoului. Automat se potrivește cu lista de fișiere (191919 în modul întunecat, FFFFFF în modul luminos).",
+      L"Fundo do painel. Automático combina com a lista de arquivos (191919 no modo escuro, FFFFFF no modo claro).",
+      L"Sfondo del pannello. Automatico corrisponde all'elenco dei file (191919 in modalità scura, FFFFFF in modalità chiara).",
+      L"Tło panelu. Automatycznie: jak lista plików (191919 w trybie ciemnym, FFFFFF w trybie jasnym)."}},
+    {L"Panel corner radius",
+     {L"Радиус скругления панели",
+      L"Rayon des coins du panneau",
+      L"Radio de las esquinas del panel",
+      L"Eckenradius des Bereichs",
+      L"Raza colțurilor panoului",
+      L"Raio dos cantos do painel",
+      L"Raggio degli angoli del pannello",
+      L"Promień narożników panelu"}},
+    {L"In pixels at 100% scaling.",
+     {L"В пикселях при масштабе 100%.",
+      L"En pixels à une mise à l'échelle de 100 %.",
+      L"En píxeles con escala al 100 %.",
+      L"In Pixel bei 100 % Skalierung.",
+      L"În pixeli, la scalare 100%.",
+      L"Em pixels com dimensionamento de 100%.",
+      L"In pixel con ridimensionamento al 100%.",
+      L"W pikselach przy skalowaniu 100%."}},
+    {L"Panel spacing",
+     {L"Отступ панели",
+      L"Espacement du panneau",
+      L"Espaciado del panel",
+      L"Bereichsabstand",
+      L"Spațierea panoului",
+      L"Espaçamento do painel",
+      L"Spaziatura del pannello",
+      L"Odstępy panelu"}},
+    {L"Space between the content panel and the right and bottom edges of the window, in pixels at 100% scaling.",
+     {L"Расстояние между панелью содержимого и правым и нижним краями окна в пикселях при масштабе 100%.",
+      L"Espace entre le panneau de contenu et les bords droit et inférieur de la fenêtre, en pixels à une mise à l'échelle de 100 %.",
+      L"Espacio entre el panel de contenido y los bordes derecho e inferior de la ventana, en píxeles con escala al 100 %.",
+      L"Abstand zwischen dem Inhaltsbereich und dem rechten und unteren Fensterrand, in Pixel bei 100 % Skalierung.",
+      L"Spațiul dintre panoul de conținut și marginile din dreapta și de jos ale ferestrei, în pixeli, la scalare 100%.",
+      L"Espaço entre o painel de conteúdo e as bordas direita e inferior da janela, em pixels com dimensionamento de 100%.",
+      L"Spazio tra il pannello del contenuto e i bordi destro e inferiore della finestra, in pixel con ridimensionamento al 100%.",
+      L"Odstęp między panelem zawartości a prawą i dolną krawędzią okna, w pikselach przy skalowaniu 100%."}},
+    {L"Panel separators",
+     {L"Разделители панели",
+      L"Séparateurs du panneau",
+      L"Separadores del panel",
+      L"Trennlinien im Bereich",
+      L"Separatoarele panoului",
+      L"Separadores do painel",
+      L"Separatori del pannello",
+      L"Separatory panelu"}},
+    {L"Between the address bar and the command bar",
+     {L"Между адресной строкой и панелью команд",
+      L"Entre la barre d'adresse et la barre de commandes",
+      L"Entre la barra de direcciones y la barra de comandos",
+      L"Zwischen Adressleiste und Befehlsleiste",
+      L"Între bara de adrese și bara de comenzi",
+      L"Entre a barra de endereços e a barra de comandos",
+      L"Tra la barra degli indirizzi e la barra dei comandi",
+      L"Między paskiem adresu a paskiem poleceń"}},
+    {L"Below the command bar",
+     {L"Под панелью команд",
+      L"Sous la barre de commandes",
+      L"Debajo de la barra de comandos",
+      L"Unter der Befehlsleiste",
+      L"Sub bara de comenzi",
+      L"Abaixo da barra de comandos",
+      L"Sotto la barra dei comandi",
+      L"Pod paskiem poleceń"}},
+    {L"Selection",
+     {L"Выделение",
+      L"Sélection",
+      L"Selección",
+      L"Auswahl",
+      L"Selecție",
+      L"Seleção",
+      L"Selezione",
+      L"Zaznaczenie"}},
+    {L"Rounded selection",
+     {L"Скругленное выделение",
+      L"Sélection arrondie",
+      L"Selección redondeada",
+      L"Abgerundete Auswahl",
+      L"Selecție rotunjită",
+      L"Seleção arredondada",
+      L"Selezione arrotondata",
+      L"Zaokrąglone zaznaczenie"}},
+    {L"Hover, selection and focus are drawn as rounded rectangles.",
+     {L"Наведение, выделение и фокус рисуются скругленными прямоугольниками.",
+      L"Le survol, la sélection et le focus sont dessinés sous forme de rectangles arrondis.",
+      L"El resaltado al pasar el ratón, la selección y el foco se dibujan como rectángulos redondeados.",
+      L"Zeigen, Auswahl und Fokus werden als abgerundete Rechtecke gezeichnet.",
+      L"Trecerea cursorului, selecția și focalizarea sunt desenate ca dreptunghiuri rotunjite.",
+      L"Foco, seleção e passagem do mouse são desenhados como retângulos arredondados.",
+      L"Passaggio del mouse, selezione e stato attivo vengono disegnati come rettangoli arrotondati.",
+      L"Wskazanie, zaznaczenie i fokus są rysowane jako zaokrąglone prostokąty."}},
+    {L"Selection corner radius",
+     {L"Радиус скругления выделения",
+      L"Rayon des coins de la sélection",
+      L"Radio de las esquinas de la selección",
+      L"Eckenradius der Auswahl",
+      L"Raza colțurilor selecției",
+      L"Raio dos cantos da seleção",
+      L"Raggio degli angoli della selezione",
+      L"Promień narożników zaznaczenia"}},
+    {L"Selection color",
+     {L"Цвет выделения",
+      L"Couleur de la sélection",
+      L"Color de la selección",
+      L"Auswahlfarbe",
+      L"Culoarea selecției",
+      L"Cor da seleção",
+      L"Colore della selezione",
+      L"Kolor zaznaczenia"}},
+    {L"Auto uses the Windows accent color.",
+     {L"\"Авто\" использует цвет акцента Windows.",
+      L"Auto utilise la couleur d'accentuation de Windows.",
+      L"Automático usa el color de énfasis de Windows.",
+      L"„Automatisch“ verwendet die Windows-Akzentfarbe.",
+      L"Automat folosește culoarea de accent Windows.",
+      L"Automático usa a cor de destaque do Windows.",
+      L"Automatico usa il colore principale di Windows.",
+      L"Automatycznie: kolor akcentu systemu Windows."}},
+    {L"Rounded drag-selection rectangle",
+     {L"Скругленная рамка выделения мышью",
+      L"Rectangle de sélection arrondi",
+      L"Rectángulo de selección por arrastre redondeado",
+      L"Abgerundetes Auswahlrechteck beim Ziehen",
+      L"Dreptunghi rotunjit de selecție prin glisare",
+      L"Retângulo de seleção arredondado ao arrastar",
+      L"Rettangolo di selezione arrotondato",
+      L"Zaokrąglony prostokąt zaznaczania przeciąganiem"}},
+    {L"Item font",
+     {L"Шрифт элементов",
+      L"Police des éléments",
+      L"Fuente de los elementos",
+      L"Schriftart der Elemente",
+      L"Fontul elementelor",
+      L"Fonte dos itens",
+      L"Carattere degli elementi",
+      L"Czcionka elementów"}},
+    {L"Font family",
+     {L"Семейство шрифтов",
+      L"Famille de polices",
+      L"Familia de fuentes",
+      L"Schriftfamilie",
+      L"Familie de fonturi",
+      L"Família da fonte",
+      L"Tipo di carattere",
+      L"Rodzina czcionek"}},
+    {L"The font of the file list.",
+     {L"Шрифт списка файлов.",
+      L"La police de la liste des fichiers.",
+      L"La fuente de la lista de archivos.",
+      L"Die Schriftart der Dateiliste.",
+      L"Fontul listei de fișiere.",
+      L"A fonte da lista de arquivos.",
+      L"Il carattere dell'elenco dei file.",
+      L"Czcionka listy plików."}},
+    {L"Font size",
+     {L"Размер шрифта",
+      L"Taille de police",
+      L"Tamaño de fuente",
+      L"Schriftgrad",
+      L"Dimensiune font",
+      L"Tamanho da fonte",
+      L"Dimensione carattere",
+      L"Rozmiar czcionki"}},
+    {L"In points. 0 keeps File Explorer's size.",
+     {L"В пунктах. 0 — размер Проводника.",
+      L"En points. 0 conserve la taille de l'Explorateur de fichiers.",
+      L"En puntos. 0 mantiene el tamaño del Explorador de archivos.",
+      L"In Punkt. 0 behält die Größe des Datei-Explorers bei.",
+      L"În puncte. 0 păstrează dimensiunea din Explorerul de fișiere.",
+      L"Em pontos. 0 mantém o tamanho do Explorador de Arquivos.",
+      L"In punti. 0 mantiene la dimensione di Esplora file.",
+      L"W punktach. 0 zachowuje rozmiar Eksploratora plików."}},
+    {L"Item padding",
+     {L"Отступы элементов",
+      L"Marge des éléments",
+      L"Relleno de los elementos",
+      L"Innenabstand der Elemente",
+      L"Spațierea elementelor",
+      L"Espaçamento dos itens",
+      L"Spaziatura degli elementi",
+      L"Odstępy elementów"}},
+    {L"Left",
+     {L"Слева",
+      L"Gauche",
+      L"Izquierda",
+      L"Links",
+      L"Stânga",
+      L"Esquerda",
+      L"Sinistra",
+      L"Z lewej"}},
+    {L"Added inside each row of the Details and List views, in pixels at 100% scaling. 0 keeps File Explorer's spacing.",
+     {L"Добавляются внутри каждой строки в представлениях \"Таблица\" и \"Список\", в пикселях при масштабе 100%. 0 — отступы Проводника.",
+      L"Ajoutée à l'intérieur de chaque ligne des vues Détails et Liste, en pixels à une mise à l'échelle de 100 %. 0 conserve l'espacement de l'Explorateur de fichiers.",
+      L"Se añade dentro de cada fila de las vistas Detalles y Lista, en píxeles con escala al 100 %. 0 mantiene el espaciado del Explorador de archivos.",
+      L"Wird in jeder Zeile der Ansichten „Details“ und „Liste“ hinzugefügt, in Pixel bei 100 % Skalierung. 0 behält den Abstand des Datei-Explorers bei.",
+      L"Adăugată în interiorul fiecărui rând din vizualizările Detalii și Listă, în pixeli, la scalare 100%. 0 păstrează spațierea din Explorerul de fișiere.",
+      L"Adicionado dentro de cada linha dos modos Detalhes e Lista, em pixels com dimensionamento de 100%. 0 mantém o espaçamento do Explorador de Arquivos.",
+      L"Aggiunta all'interno di ogni riga delle visualizzazioni Dettagli ed Elenco, in pixel con ridimensionamento al 100%. 0 mantiene la spaziatura di Esplora file.",
+      L"Dodawane wewnątrz każdego wiersza w widokach Szczegóły i Lista, w pikselach przy skalowaniu 100%. 0 zachowuje odstępy Eksploratora plików."}},
+    {L"Right",
+     {L"Справа",
+      L"Droite",
+      L"Derecha",
+      L"Rechts",
+      L"Dreapta",
+      L"Direita",
+      L"Destra",
+      L"Z prawej"}},
+    {L"Top",
+     {L"Сверху",
+      L"Haut",
+      L"Arriba",
+      L"Oben",
+      L"Sus",
+      L"Superior",
+      L"Sopra",
+      L"U góry"}},
+    {L"Bottom",
+     {L"Снизу",
+      L"Bas",
+      L"Abajo",
+      L"Unten",
+      L"Jos",
+      L"Inferior",
+      L"Sotto",
+      L"U dołu"}},
+    {L"Dragging",
+     {L"Перетаскивание",
+      L"Glisser-déposer",
+      L"Arrastre",
+      L"Ziehen",
+      L"Glisare",
+      L"Arrastar",
+      L"Trascinamento",
+      L"Przeciąganie"}},
+    {L"Home-style drag image",
+     {L"Изображение перетаскивания в стиле Главной",
+      L"Image de glissement style Accueil",
+      L"Imagen de arrastre estilo Inicio",
+      L"Ziehbild wie auf der Startseite",
+      L"Imagine de glisare ca în Acasă",
+      L"Imagem de arrastar no estilo do Início",
+      L"Immagine di trascinamento in stile Home",
+      L"Obraz przeciągania w stylu strony głównej"}},
+    {L"Files and folders dragged from the file list follow the pointer as a rounded tile with their icon and name, like on the Home page, instead of File Explorer's white box.",
+     {L"Файлы и папки, перетаскиваемые из списка файлов, следуют за указателем в виде скругленной плитки со значком и именем, как на Главной, а не белого прямоугольника Проводника.",
+      L"Les fichiers et dossiers glissés depuis la liste des fichiers suivent le pointeur sous forme de vignette arrondie avec leur icône et leur nom, comme sur la page Accueil, au lieu du cadre blanc de l'Explorateur de fichiers.",
+      L"Los archivos y carpetas arrastrados desde la lista de archivos siguen al puntero como un mosaico redondeado con su icono y nombre, como en la página Inicio, en lugar del cuadro blanco del Explorador de archivos.",
+      L"Aus der Dateiliste gezogene Dateien und Ordner folgen dem Zeiger als abgerundete Kachel mit Symbol und Name, wie auf der Startseite, statt als weißes Feld des Datei-Explorers.",
+      L"Fișierele și folderele glisate din lista de fișiere urmează cursorul ca o dală rotunjită cu pictograma și numele lor, ca pe pagina Acasă, în locul casetei albe a Explorerului de fișiere.",
+      L"Arquivos e pastas arrastados da lista de arquivos seguem o ponteiro como um bloco arredondado com ícone e nome, como na página Início, em vez da caixa branca do Explorador de Arquivos.",
+      L"File e cartelle trascinati dall'elenco dei file seguono il puntatore come un riquadro arrotondato con icona e nome, come nella pagina Home, invece del riquadro bianco di Esplora file.",
+      L"Pliki i foldery przeciągane z listy plików podążają za wskaźnikiem jako zaokrąglony kafelek z ikoną i nazwą, jak na stronie głównej, zamiast białego prostokąta Eksploratora plików."}},
+    {L"Sidebar",
+     {L"Боковая панель",
+      L"Barre latérale",
+      L"Barra lateral",
+      L"Seitenleiste",
+      L"Bară laterală",
+      L"Barra lateral",
+      L"Barra laterale",
+      L"Pasek boczny"}},
+    {L"The size of the Mica sidebar, what it shows and its separators.",
+     {L"Размер боковой панели Mica, ее содержимое и разделители.",
+      L"La taille de la barre latérale Mica, ce qu'elle affiche et ses séparateurs.",
+      L"El tamaño de la barra lateral de Mica, lo que muestra y sus separadores.",
+      L"Die Größe der Mica-Seitenleiste, ihr Inhalt und ihre Trennlinien.",
+      L"Dimensiunea barei laterale Mica, ce afișează aceasta și separatoarele sale.",
+      L"O tamanho da barra lateral Mica, o que ela mostra e seus separadores.",
+      L"Le dimensioni della barra laterale Mica, cosa mostra e i suoi separatori.",
+      L"Rozmiar paska bocznego Mica, jego zawartość i separatory."}},
+    {L"Width",
+     {L"Ширина",
+      L"Largeur",
+      L"Ancho",
+      L"Breite",
+      L"Lățime",
+      L"Largura",
+      L"Larghezza",
+      L"Szerokość"}},
+    {L"The folders pinned to Quick access.",
+     {L"Папки, закрепленные на панели быстрого доступа.",
+      L"Les dossiers épinglés dans Accès rapide.",
+      L"Las carpetas ancladas a Acceso rápido.",
+      L"Die an den Schnellzugriff angehefteten Ordner.",
+      L"Folderele fixate în Acces rapid.",
+      L"As pastas fixadas no Acesso rápido.",
+      L"Le cartelle aggiunte ad Accesso rapido.",
+      L"Foldery przypięte do Szybkiego dostępu."}},
+    {L"Show the Favorites label",
+     {L"Показывать заголовок \"Избранное\"",
+      L"Afficher l'intitulé Favoris",
+      L"Mostrar la etiqueta Favoritos",
+      L"Beschriftung „Favoriten“ anzeigen",
+      L"Afișare eticheta Favorite",
+      L"Mostrar o rótulo Favoritos",
+      L"Mostra l'etichetta Preferiti",
+      L"Pokaż etykietę Ulubione"}},
+    {L"Favorites layout",
+     {L"Макет избранного",
+      L"Disposition des favoris",
+      L"Diseño de favoritos",
+      L"Layout der Favoriten",
+      L"Aspectul favoritelor",
+      L"Layout dos favoritos",
+      L"Layout dei preferiti",
+      L"Układ ulubionych"}},
+    {L"Favorite columns",
+     {L"Столбцы избранного",
+      L"Colonnes des favoris",
+      L"Columnas de favoritos",
+      L"Favoritenspalten",
+      L"Coloane pentru favorite",
+      L"Colunas dos favoritos",
+      L"Colonne dei preferiti",
+      L"Kolumny ulubionych"}},
+    {L"For the grid layout.",
+     {L"Для макета сеткой.",
+      L"Pour la disposition en grille.",
+      L"Para el diseño de cuadrícula.",
+      L"Für das Rasterlayout.",
+      L"Pentru aspectul de grilă.",
+      L"Para o layout em grade.",
+      L"Per il layout a griglia.",
+      L"Dla układu siatki."}},
+    {L"Show favorite names",
+     {L"Показывать имена избранного",
+      L"Afficher le nom des favoris",
+      L"Mostrar los nombres de los favoritos",
+      L"Favoritennamen anzeigen",
+      L"Afișare nume favorite",
+      L"Mostrar os nomes dos favoritos",
+      L"Mostra i nomi dei preferiti",
+      L"Pokaż nazwy ulubionych"}},
+    {L"For the grid layout. Hidden names show as tooltips.",
+     {L"Для макета сеткой. Скрытые имена показываются во всплывающих подсказках.",
+      L"Pour la disposition en grille. Les noms masqués s'affichent en info-bulle.",
+      L"Para el diseño de cuadrícula. Los nombres ocultos se muestran como información sobre herramientas.",
+      L"Für das Rasterlayout. Ausgeblendete Namen erscheinen als QuickInfo.",
+      L"Pentru aspectul de grilă. Numele ascunse apar ca sfaturi ecran.",
+      L"Para o layout em grade. Nomes ocultos aparecem como dicas de ferramenta.",
+      L"Per il layout a griglia. I nomi nascosti appaiono come descrizioni comandi.",
+      L"Dla układu siatki. Ukryte nazwy są wyświetlane jako etykietki narzędzi."}},
+    {L"Show special icons",
+     {L"Показывать особые значки",
+      L"Afficher les icônes spéciales",
+      L"Mostrar iconos especiales",
+      L"Spezielle Symbole anzeigen",
+      L"Afișare pictograme speciale",
+      L"Mostrar ícones especiais",
+      L"Mostra icone speciali",
+      L"Pokaż specjalne ikony"}},
+    {L"Colored icons for Desktop, Downloads, Documents, Pictures, Videos and Music instead of the regular folder icons.",
+     {L"Цветные значки для папок \"Рабочий стол\", \"Загрузки\", \"Документы\", \"Изображения\", \"Видео\" и \"Музыка\" вместо обычных значков папок.",
+      L"Icônes colorées pour Bureau, Téléchargements, Documents, Images, Vidéos et Musique au lieu des icônes de dossier habituelles.",
+      L"Iconos de colores para Escritorio, Descargas, Documentos, Imágenes, Vídeos y Música en lugar de los iconos de carpeta normales.",
+      L"Farbige Symbole für Desktop, Downloads, Dokumente, Bilder, Videos und Musik statt der normalen Ordnersymbole.",
+      L"Pictograme colorate pentru Desktop, Descărcări, Documente, Imagini, Videoclipuri și Muzică, în locul pictogramelor obișnuite de folder.",
+      L"Ícones coloridos para Área de Trabalho, Downloads, Documentos, Imagens, Vídeos e Músicas em vez dos ícones de pasta comuns.",
+      L"Icone colorate per Desktop, Download, Documenti, Immagini, Video e Musica invece delle normali icone delle cartelle.",
+      L"Kolorowe ikony folderów Pulpit, Pobrane, Dokumenty, Obrazy, Wideo i Muzyka zamiast zwykłych ikon folderów."}},
+    {L"Sections",
+     {L"Разделы",
+      L"Sections",
+      L"Secciones",
+      L"Abschnitte",
+      L"Secțiuni",
+      L"Seções",
+      L"Sezioni",
+      L"Sekcje"}},
+    {L"The Home button at the top of the sidebar, and the separator below it.",
+     {L"Кнопка \"Главная\" вверху боковой панели и разделитель под ней.",
+      L"Le bouton Accueil en haut de la barre latérale, et le séparateur en dessous.",
+      L"El botón Inicio en la parte superior de la barra lateral y el separador debajo de él.",
+      L"Die Schaltfläche „Start“ oben in der Seitenleiste und die Trennlinie darunter.",
+      L"Butonul Acasă din partea de sus a barei laterale și separatorul de sub el.",
+      L"O botão Início no topo da barra lateral e o separador abaixo dele.",
+      L"Il pulsante Home in cima alla barra laterale e il separatore sotto di esso.",
+      L"Przycisk Strona główna u góry paska bocznego i separator pod nim."}},
+    {L"This PC and its drives.",
+     {L"Этот компьютер и его диски.",
+      L"Ce PC et ses lecteurs.",
+      L"Este equipo y sus unidades.",
+      L"Dieser PC und seine Laufwerke.",
+      L"Acest PC și unitățile sale.",
+      L"Este Computador e suas unidades.",
+      L"Questo PC e le sue unità.",
+      L"Ten komputer i jego dyski."}},
+    {L"OneDrive in the sidebar, after This PC, when OneDrive is set up.",
+     {L"OneDrive на боковой панели после Этого компьютера, если OneDrive настроен.",
+      L"OneDrive dans la barre latérale, après Ce PC, lorsque OneDrive est configuré.",
+      L"OneDrive en la barra lateral, después de Este equipo, cuando OneDrive está configurado.",
+      L"OneDrive in der Seitenleiste nach „Dieser PC“, wenn OneDrive eingerichtet ist.",
+      L"OneDrive în bara laterală, după Acest PC, când OneDrive este configurat.",
+      L"OneDrive na barra lateral, depois de Este Computador, quando o OneDrive estiver configurado.",
+      L"OneDrive nella barra laterale, dopo Questo PC, quando OneDrive è configurato.",
+      L"OneDrive na pasku bocznym, po Ten komputer, gdy usługa OneDrive jest skonfigurowana."}},
+    {L"The OneDrive of a work or school account and the organization's synced folders, in the sidebar after This PC.",
+     {L"OneDrive рабочей или учебной учётной записи и синхронизированные папки организации на боковой панели после Этого компьютера.",
+      L"Le OneDrive d'un compte professionnel ou scolaire et les dossiers synchronisés de l'organisation, dans la barre latérale après Ce PC.",
+      L"El OneDrive de una cuenta profesional o educativa y las carpetas sincronizadas de la organización, en la barra lateral después de Este equipo.",
+      L"Das OneDrive eines Geschäfts-, Schul- oder Unikontos und die synchronisierten Ordner der Organisation, in der Seitenleiste nach „Dieser PC“.",
+      L"OneDrive-ul unui cont de la serviciu sau de la școală și folderele sincronizate ale organizației, în bara laterală după Acest PC.",
+      L"O OneDrive de uma conta corporativa ou de estudante e as pastas sincronizadas da organização, na barra lateral depois de Este Computador.",
+      L"Il OneDrive di un account aziendale o dell'istituto di istruzione e le cartelle sincronizzate dell'organizzazione, nella barra laterale dopo Questo PC.",
+      L"OneDrive konta służbowego lub szkolnego i zsynchronizowane foldery organizacji na pasku bocznym po Ten komputer."}},
+    {L"Network in the sidebar, after This PC.",
+     {L"Сеть на боковой панели после Этого компьютера.",
+      L"Réseau dans la barre latérale, après Ce PC.",
+      L"Red en la barra lateral, después de Este equipo.",
+      L"Netzwerk in der Seitenleiste nach „Dieser PC“.",
+      L"Rețea în bara laterală, după Acest PC.",
+      L"Rede na barra lateral, depois de Este Computador.",
+      L"Rete nella barra laterale, dopo Questo PC.",
+      L"Sieć na pasku bocznym, po Ten komputer."}},
+    {L"The other locations of File Explorer's navigation pane, in the sidebar after This PC: Linux (WSL), a phone linked with Phone Link, cloud storage folders and so on.",
+     {L"Другие расположения из области навигации Проводника на боковой панели после Этого компьютера: Linux (WSL), телефон, связанный через Связь с телефоном, папки облачных хранилищ и т. д.",
+      L"Les autres emplacements du volet de navigation de l'Explorateur de fichiers, dans la barre latérale après Ce PC : Linux (WSL), un téléphone associé avec Mobile connecté, les dossiers de stockage cloud, etc.",
+      L"Las demás ubicaciones del panel de navegación del Explorador de archivos, en la barra lateral después de Este equipo: Linux (WSL), un teléfono vinculado con Enlace Móvil, carpetas de almacenamiento en la nube, etc.",
+      L"Die übrigen Speicherorte des Navigationsbereichs des Datei-Explorers, in der Seitenleiste nach „Dieser PC“: Linux (WSL), ein per Smartphone-Link verbundenes Smartphone, Cloudspeicherordner usw.",
+      L"Celelalte locații din panoul de navigare al Explorerului de fișiere, în bara laterală după Acest PC: Linux (WSL), un telefon conectat prin Legătură cu telefonul, foldere de stocare în cloud etc.",
+      L"Os outros locais do painel de navegação do Explorador de Arquivos, na barra lateral depois de Este Computador: Linux (WSL), um telefone vinculado pelo Link para o Celular, pastas de armazenamento em nuvem e assim por diante.",
+      L"Gli altri percorsi del riquadro di spostamento di Esplora file, nella barra laterale dopo Questo PC: Linux (WSL), un telefono collegato con Collegamento al telefono, cartelle di archiviazione cloud e così via.",
+      L"Pozostałe lokalizacje okienka nawigacji Eksploratora plików na pasku bocznym po Ten komputer: Linux (WSL), telefon połączony przez Łącze z telefonem, foldery magazynu w chmurze itd."}},
+    {L"Show or hide specific drives",
+     {L"Показать или скрыть отдельные диски",
+      L"Afficher ou masquer certains lecteurs",
+      L"Mostrar u ocultar unidades específicas",
+      L"Bestimmte Laufwerke ein- oder ausblenden",
+      L"Afișare sau ascundere anumite unități",
+      L"Mostrar ou ocultar unidades específicas",
+      L"Mostra o nascondi unità specifiche",
+      L"Pokaż lub ukryj wybrane dyski"}},
+    {L"The drives shown in This PC in the sidebar. Click one to show or hide it.",
+     {L"Диски, показываемые в Этом компьютере на боковой панели. Щелкните диск, чтобы показать или скрыть его.",
+      L"Les lecteurs affichés dans Ce PC dans la barre latérale. Cliquez sur l'un d'eux pour l'afficher ou le masquer.",
+      L"Las unidades que se muestran en Este equipo en la barra lateral. Haz clic en una para mostrarla u ocultarla.",
+      L"Die unter „Dieser PC“ in der Seitenleiste angezeigten Laufwerke. Klicken Sie auf eines, um es ein- oder auszublenden.",
+      L"Unitățile afișate în Acest PC din bara laterală. Faceți clic pe una pentru a o afișa sau a o ascunde.",
+      L"As unidades exibidas em Este Computador na barra lateral. Clique em uma para mostrá-la ou ocultá-la.",
+      L"Le unità mostrate in Questo PC nella barra laterale. Fai clic su una per mostrarla o nasconderla.",
+      L"Dyski wyświetlane w Ten komputer na pasku bocznym. Kliknij dysk, aby go pokazać lub ukryć."}},
+    {L"Show the user item in This PC",
+     {L"Показывать пользователя в Этом компьютере",
+      L"Afficher l'élément utilisateur dans Ce PC",
+      L"Mostrar el elemento de usuario en Este equipo",
+      L"Benutzerelement in „Dieser PC“ anzeigen",
+      L"Afișare element utilizator în Acest PC",
+      L"Mostrar o item do usuário em Este Computador",
+      L"Mostra l'elemento utente in Questo PC",
+      L"Pokaż element użytkownika w Ten komputer"}},
+    {L"Your user name in the sidebar's This PC group, above the drives. Click it to open your profile folder.",
+     {L"Ваше имя пользователя в группе \"Этот компьютер\" на боковой панели, над дисками. Щелкните его, чтобы открыть папку профиля.",
+      L"Votre nom d'utilisateur dans le groupe Ce PC de la barre latérale, au-dessus des lecteurs. Cliquez dessus pour ouvrir votre dossier de profil.",
+      L"Tu nombre de usuario en el grupo Este equipo de la barra lateral, encima de las unidades. Haz clic en él para abrir tu carpeta de perfil.",
+      L"Ihr Benutzername in der Gruppe „Dieser PC“ der Seitenleiste, über den Laufwerken. Klicken Sie darauf, um Ihren Profilordner zu öffnen.",
+      L"Numele dvs. de utilizator în grupul Acest PC din bara laterală, deasupra unităților. Faceți clic pe el pentru a deschide folderul profilului.",
+      L"Seu nome de usuário no grupo Este Computador da barra lateral, acima das unidades. Clique nele para abrir sua pasta de perfil.",
+      L"Il tuo nome utente nel gruppo Questo PC della barra laterale, sopra le unità. Fai clic per aprire la cartella del profilo.",
+      L"Twoja nazwa użytkownika w grupie Ten komputer na pasku bocznym, nad dyskami. Kliknij ją, aby otworzyć folder profilu."}},
+    {L"Expand folders in This PC",
+     {L"Разворачивать папки в Этом компьютере",
+      L"Développer les dossiers dans Ce PC",
+      L"Expandir carpetas en Este equipo",
+      L"Ordner in „Dieser PC“ aufklappen",
+      L"Extindere foldere în Acest PC",
+      L"Expandir pastas em Este Computador",
+      L"Espandi le cartelle in Questo PC",
+      L"Rozwijaj foldery w Ten komputer"}},
+    {L"An arrow next to each drive in the sidebar's This PC shows its folders as a tree, like File Explorer's navigation pane.",
+     {L"Стрелка рядом с каждым диском в Этом компьютере на боковой панели показывает его папки в виде дерева, как в области навигации Проводника.",
+      L"Une flèche à côté de chaque lecteur dans Ce PC de la barre latérale affiche ses dossiers sous forme d'arborescence, comme le volet de navigation de l'Explorateur de fichiers.",
+      L"Una flecha junto a cada unidad en Este equipo de la barra lateral muestra sus carpetas en forma de árbol, como el panel de navegación del Explorador de archivos.",
+      L"Ein Pfeil neben jedem Laufwerk unter „Dieser PC“ in der Seitenleiste zeigt seine Ordner als Baum an, wie der Navigationsbereich des Datei-Explorers.",
+      L"O săgeată lângă fiecare unitate din Acest PC din bara laterală îi afișează folderele ca arbore, ca panoul de navigare din Explorer.",
+      L"Uma seta ao lado de cada unidade em Este Computador na barra lateral mostra suas pastas em árvore, como o painel de navegação do Explorador de Arquivos.",
+      L"Una freccia accanto a ogni unità in Questo PC nella barra laterale ne mostra le cartelle ad albero, come il riquadro di spostamento di Esplora file.",
+      L"Strzałka obok każdego dysku w Ten komputer na pasku bocznym pokazuje jego foldery w postaci drzewa, jak okienko nawigacji Eksploratora plików."}},
+    {L"A temporary holding area for files.",
+     {L"Временное место для хранения файлов.",
+      L"Une zone de stockage temporaire pour les fichiers.",
+      L"Un área de almacenamiento temporal para archivos.",
+      L"Ein temporärer Ablagebereich für Dateien.",
+      L"O zonă temporară pentru fișiere.",
+      L"Uma área temporária para guardar arquivos.",
+      L"Un'area di appoggio temporanea per i file.",
+      L"Tymczasowe miejsce przechowywania plików."}},
+    {L"Show the Settings button",
+     {L"Показывать кнопку \"Параметры\"",
+      L"Afficher le bouton Paramètres",
+      L"Mostrar el botón Configuración",
+      L"Schaltfläche „Einstellungen“ anzeigen",
+      L"Afișare buton Setări",
+      L"Mostrar o botão Configurações",
+      L"Mostra il pulsante Impostazioni",
+      L"Pokaż przycisk Ustawienia"}},
+    {L"Opens this window. When hidden, the settings can still be changed in Windhawk.",
+     {L"Открывает это окно. Если она скрыта, параметры можно изменить в Windhawk.",
+      L"Ouvre cette fenêtre. S'il est masqué, les paramètres restent modifiables dans Windhawk.",
+      L"Abre esta ventana. Si está oculto, la configuración se puede cambiar igualmente en Windhawk.",
+      L"Öffnet dieses Fenster. Wenn sie ausgeblendet ist, können die Einstellungen weiterhin in Windhawk geändert werden.",
+      L"Deschide această fereastră. Când e ascuns, setările pot fi modificate în continuare din Windhawk.",
+      L"Abre esta janela. Quando oculto, as configurações ainda podem ser alteradas no Windhawk.",
+      L"Apre questa finestra. Se nascosto, le impostazioni si possono comunque modificare in Windhawk.",
+      L"Otwiera to okno. Gdy przycisk jest ukryty, ustawienia można nadal zmieniać w Windhawk."}},
+    {L"Show the shelf at the bottom",
+     {L"Показывать полку внизу",
+      L"Afficher l'étagère en bas",
+      L"Mostrar el estante abajo",
+      L"Ablage unten anzeigen",
+      L"Afișare raft în partea de jos",
+      L"Mostrar a prateleira embaixo",
+      L"Mostra la mensola in basso",
+      L"Pokaż półkę na dole"}},
+    {L"Pin the shelf to the bottom of the sidebar, above the Settings button.",
+     {L"Закрепить полку внизу боковой панели, над кнопкой \"Параметры\".",
+      L"Épingler l'étagère en bas de la barre latérale, au-dessus du bouton Paramètres.",
+      L"Fijar el estante en la parte inferior de la barra lateral, encima del botón Configuración.",
+      L"Die Ablage unten in der Seitenleiste anheften, über der Schaltfläche „Einstellungen“.",
+      L"Fixează raftul în partea de jos a barei laterale, deasupra butonului Setări.",
+      L"Fixar a prateleira na parte inferior da barra lateral, acima do botão Configurações.",
+      L"Fissa la mensola in fondo alla barra laterale, sopra il pulsante Impostazioni.",
+      L"Przypnij półkę na dole paska bocznego, nad przyciskiem Ustawienia."}},
+    {L"Clear moved files from the shelf",
+     {L"Убирать перемещенные файлы с полки",
+      L"Retirer de l'étagère les fichiers déplacés",
+      L"Quitar del estante los archivos movidos",
+      L"Verschobene Dateien aus der Ablage entfernen",
+      L"Eliminare fișiere mutate de pe raft",
+      L"Limpar arquivos movidos da prateleira",
+      L"Togli dalla mensola i file spostati",
+      L"Usuwaj przeniesione pliki z półki"}},
+    {L"Files dragged out of the shelf into a folder are removed from it after the drop; the other files stay.",
+     {L"Файлы, перетащенные с полки в папку, убираются с нее после перетаскивания; остальные файлы остаются.",
+      L"Les fichiers glissés de l'étagère vers un dossier en sont retirés après le dépôt ; les autres fichiers restent.",
+      L"Los archivos arrastrados fuera del estante a una carpeta se quitan de él tras soltarlos; los demás archivos se quedan.",
+      L"Aus der Ablage in einen Ordner gezogene Dateien werden nach dem Ablegen daraus entfernt; die anderen Dateien bleiben.",
+      L"Fișierele glisate de pe raft într-un folder sunt eliminate de pe el după plasare; celelalte fișiere rămân.",
+      L"Arquivos arrastados da prateleira para uma pasta são removidos dela após soltá-los; os outros arquivos permanecem.",
+      L"I file trascinati dalla mensola in una cartella vengono rimossi dalla mensola dopo il rilascio; gli altri file restano.",
+      L"Pliki przeciągnięte z półki do folderu są z niej usuwane po upuszczeniu; pozostałe pliki zostają."}},
+    {L"Dragging files out of the shelf",
+     {L"Перетаскивание файлов с полки",
+      L"Glisser des fichiers hors de l'étagère",
+      L"Arrastrar archivos fuera del estante",
+      L"Dateien aus der Ablage ziehen",
+      L"Glisarea fișierelor de pe raft",
+      L"Arrastar arquivos para fora da prateleira",
+      L"Trascinamento dei file fuori dalla mensola",
+      L"Przeciąganie plików z półki"}},
+    {L"Move them to the folder they're dropped in, or copy them there (the originals stay where they are).",
+     {L"Перемещать их в папку, куда они перетащены, или копировать туда (оригиналы остаются на месте).",
+      L"Les déplacer vers le dossier où ils sont déposés, ou les y copier (les originaux restent à leur place).",
+      L"Moverlos a la carpeta donde se sueltan o copiarlos allí (los originales se quedan donde están).",
+      L"In den Zielordner verschieben oder dorthin kopieren (die Originale bleiben, wo sie sind).",
+      L"Mutați-le în folderul în care sunt plasate sau copiați-le acolo (originalele rămân unde sunt).",
+      L"Movê-los para a pasta em que forem soltos ou copiá-los para lá (os originais ficam onde estão).",
+      L"Spostali nella cartella in cui vengono rilasciati o copiali lì (gli originali restano dove sono).",
+      L"Przenieś je do folderu, w którym zostaną upuszczone, lub skopiuj je tam (oryginały pozostaną na miejscu)."}},
+    {L"Separators",
+     {L"Разделители",
+      L"Séparateurs",
+      L"Separadores",
+      L"Trennlinien",
+      L"Separatoare",
+      L"Separadores",
+      L"Separatori",
+      L"Separatory"}},
+    {L"After Home",
+     {L"После Главной",
+      L"Après Accueil",
+      L"Después de Inicio",
+      L"Nach „Start“",
+      L"După Acasă",
+      L"Depois de Início",
+      L"Dopo Home",
+      L"Po stronie głównej"}},
+    {L"After the favorites",
+     {L"После избранного",
+      L"Après les favoris",
+      L"Después de los favoritos",
+      L"Nach den Favoriten",
+      L"După favorite",
+      L"Depois dos favoritos",
+      L"Dopo i preferiti",
+      L"Po ulubionych"}},
+    {L"After This PC",
+     {L"После Этого компьютера",
+      L"Après Ce PC",
+      L"Después de Este equipo",
+      L"Nach „Dieser PC“",
+      L"După Acest PC",
+      L"Depois de Este Computador",
+      L"Dopo Questo PC",
+      L"Po Ten komputer"}},
+    {L"After the shelf",
+     {L"После полки",
+      L"Après l'étagère",
+      L"Después del estante",
+      L"Nach der Ablage",
+      L"După raft",
+      L"Depois da prateleira",
+      L"Dopo la mensola",
+      L"Po półce"}},
+    {L"Custom Context Menu",
+     {L"Собственное контекстное меню",
+      L"Menu contextuel personnalisé",
+      L"Menú contextual personalizado",
+      L"Benutzerdefiniertes Kontextmenü",
+      L"Meniu contextual personalizat",
+      L"Menu de Contexto Personalizado",
+      L"Menu di scelta rapida personalizzato",
+      L"Niestandardowe menu kontekstowe"}},
+    {L"Hold Alt and right-click in the file list to show your own menu instead of File Explorer's. It works on the selected items, or on the current folder when nothing is selected.",
+     {L"Удерживайте Alt и щелкните правой кнопкой в списке файлов, чтобы показать свое меню вместо меню Проводника. Оно действует на выбранные элементы или на текущую папку, если ничего не выбрано.",
+      L"Maintenez Alt et cliquez avec le bouton droit dans la liste des fichiers pour afficher votre propre menu au lieu de celui de l'Explorateur de fichiers. Il s'applique aux éléments sélectionnés, ou au dossier actuel si rien n'est sélectionné.",
+      L"Mantén presionada Alt y haz clic con el botón derecho en la lista de archivos para mostrar tu propio menú en lugar del del Explorador de archivos. Actúa sobre los elementos seleccionados o sobre la carpeta actual si no hay nada seleccionado.",
+      L"Halten Sie Alt gedrückt, und klicken Sie mit der rechten Maustaste in die Dateiliste, um Ihr eigenes Menü statt des Menüs des Datei-Explorers anzuzeigen. Es wirkt auf die ausgewählten Elemente oder, wenn nichts ausgewählt ist, auf den aktuellen Ordner.",
+      L"Țineți apăsat Alt și faceți clic dreapta în lista de fișiere pentru a afișa propriul meniu în locul celui al Explorerului de fișiere. Funcționează pe elementele selectate sau pe folderul curent când nu este nimic selectat.",
+      L"Mantenha Alt pressionado e clique com o botão direito na lista de arquivos para mostrar seu próprio menu em vez do menu do Explorador de Arquivos. Ele atua nos itens selecionados ou na pasta atual quando nada está selecionado.",
+      L"Tieni premuto Alt e fai clic destro nell'elenco dei file per mostrare il tuo menu invece di quello di Esplora file. Agisce sugli elementi selezionati o sulla cartella corrente se non è selezionato nulla.",
+      L"Przytrzymaj Alt i kliknij prawym przyciskiem na liście plików, aby wyświetlić własne menu zamiast menu Eksploratora plików. Działa na zaznaczonych elementach lub na bieżącym folderze, gdy nic nie jest zaznaczone."}},
+    {L"Custom context menu (Alt+right-click)",
+     {L"Собственное контекстное меню (Alt+щелчок правой кнопкой)",
+      L"Menu contextuel personnalisé (Alt+clic droit)",
+      L"Menú contextual personalizado (Alt+clic derecho)",
+      L"Benutzerdefiniertes Kontextmenü (Alt+Rechtsklick)",
+      L"Meniu contextual personalizat (Alt+clic dreapta)",
+      L"Menu de contexto personalizado (Alt+clique com o botão direito)",
+      L"Menu di scelta rapida personalizzato (Alt+clic destro)",
+      L"Niestandardowe menu kontekstowe (Alt+kliknięcie prawym przyciskiem)"}},
+    {L"Show the menu below on Alt+right-click. A normal right-click still shows File Explorer's menu.",
+     {L"Показывать меню ниже по Alt+щелчку правой кнопкой. Обычный щелчок правой кнопкой по-прежнему показывает меню Проводника.",
+      L"Affiche le menu ci-dessous avec Alt+clic droit. Un clic droit normal affiche toujours le menu de l'Explorateur de fichiers.",
+      L"Mostrar el menú de abajo con Alt+clic derecho. Un clic derecho normal sigue mostrando el menú del Explorador de archivos.",
+      L"Zeigt das unten festgelegte Menü bei Alt+Rechtsklick an. Ein normaler Rechtsklick zeigt weiterhin das Menü des Datei-Explorers.",
+      L"Afișează meniul de mai jos la Alt+clic dreapta. Un clic dreapta normal afișează în continuare meniul Explorerului de fișiere.",
+      L"Mostrar o menu abaixo com Alt+clique com o botão direito. Um clique com o botão direito normal ainda mostra o menu do Explorador de Arquivos.",
+      L"Mostra il menu qui sotto con Alt+clic destro. Un normale clic destro mostra comunque il menu di Esplora file.",
+      L"Pokazuj poniższe menu po Alt+kliknięciu prawym przyciskiem. Zwykłe kliknięcie prawym przyciskiem nadal pokazuje menu Eksploratora plików."}},
+    {L"Open it with a middle-click",
+     {L"Открывать его щелчком средней кнопки",
+      L"L'ouvrir avec un clic du milieu",
+      L"Abrirlo con un clic central",
+      L"Mit mittlerer Maustaste öffnen",
+      L"Deschidere cu clic de mijloc",
+      L"Abrir com o clique do meio",
+      L"Aprilo con un clic centrale",
+      L"Otwieraj je kliknięciem środkowym przyciskiem"}},
+    {L"Shows the menu without holding Alt, replacing File Explorer's middle-click (open in a new tab). Needs the menu to be on.",
+     {L"Показывает меню без удержания Alt, заменяя действие средней кнопки в Проводнике (открытие в новой вкладке). Меню должно быть включено.",
+      L"Affiche le menu sans maintenir Alt, à la place du clic du milieu de l'Explorateur de fichiers (ouvrir dans un nouvel onglet). Le menu doit être activé.",
+      L"Muestra el menú sin mantener presionada Alt, reemplazando el clic central del Explorador de archivos (abrir en una pestaña nueva). Requiere que el menú esté activado.",
+      L"Zeigt das Menü an, ohne Alt gedrückt zu halten, und ersetzt den Mittelklick des Datei-Explorers (in neuer Registerkarte öffnen). Das Menü muss aktiviert sein.",
+      L"Afișează meniul fără a ține apăsat Alt, înlocuind clicul de mijloc al Explorerului de fișiere (deschidere în filă nouă). Necesită ca meniul să fie activat.",
+      L"Mostra o menu sem segurar Alt, substituindo o clique do meio do Explorador de Arquivos (abrir em nova guia). Requer que o menu esteja ativado.",
+      L"Mostra il menu senza tenere premuto Alt, sostituendo il clic centrale di Esplora file (apri in una nuova scheda). Richiede che il menu sia attivo.",
+      L"Pokazuje menu bez przytrzymywania Alt, zastępując działanie środkowego przycisku w Eksploratorze plików (otwarcie w nowej karcie). Wymaga włączonego menu."}},
+    {L"Items",
+     {L"Элементы",
+      L"Éléments",
+      L"Elementos",
+      L"Elemente",
+      L"Elemente",
+      L"Itens",
+      L"Elementi",
+      L"Elementy"}},
+    {L"Windows context menu",
+     {L"Контекстное меню Windows",
+      L"Menu contextuel de Windows",
+      L"Menú contextual de Windows",
+      L"Windows-Kontextmenü",
+      L"Meniu contextual Windows",
+      L"Menu de contexto do Windows",
+      L"Menu di scelta rapida di Windows",
+      L"Menu kontekstowe systemu Windows"}},
+    {L"Windows context menu (Ctrl+Alt+right-click)",
+     {L"Контекстное меню Windows (Ctrl+Alt+щелчок правой кнопкой)",
+      L"Menu contextuel de Windows (Ctrl+Alt+clic droit)",
+      L"Menú contextual de Windows (Ctrl+Alt+clic derecho)",
+      L"Windows-Kontextmenü (Strg+Alt+Rechtsklick)",
+      L"Meniu contextual Windows (Ctrl+Alt+clic dreapta)",
+      L"Menu de contexto do Windows (Ctrl+Alt+clique com o botão direito)",
+      L"Menu di scelta rapida di Windows (Ctrl+Alt+clic destro)",
+      L"Menu kontekstowe systemu Windows (Ctrl+Alt+kliknięcie prawym przyciskiem)"}},
+    {L"Hold Ctrl+Alt and right-click in the file list to show File Explorer's own context menu instead of the one of a menu-replacing extension such as Nilesoft Shell.",
+     {L"Удерживайте Ctrl+Alt и щелкните правой кнопкой в списке файлов, чтобы показать собственное контекстное меню Проводника вместо меню расширения, заменяющего его, например Nilesoft Shell.",
+      L"Maintenez Ctrl+Alt et cliquez avec le bouton droit dans la liste des fichiers pour afficher le menu contextuel de l'Explorateur de fichiers au lieu de celui d'une extension qui le remplace, comme Nilesoft Shell.",
+      L"Mantén presionadas Ctrl+Alt y haz clic con el botón derecho en la lista de archivos para mostrar el menú contextual propio del Explorador de archivos en lugar del de una extensión que lo reemplace, como Nilesoft Shell.",
+      L"Halten Sie Strg+Alt gedrückt, und klicken Sie mit der rechten Maustaste in die Dateiliste, um das eigene Kontextmenü des Datei-Explorers statt des Menüs einer menüersetzenden Erweiterung wie Nilesoft Shell anzuzeigen.",
+      L"Țineți apăsat Ctrl+Alt și faceți clic dreapta în lista de fișiere pentru a afișa meniul contextual propriu al Explorerului de fișiere în locul celui al unei extensii care înlocuiește meniul, precum Nilesoft Shell.",
+      L"Mantenha Ctrl+Alt pressionados e clique com o botão direito na lista de arquivos para mostrar o próprio menu de contexto do Explorador de Arquivos em vez do de uma extensão que substitui o menu, como o Nilesoft Shell.",
+      L"Tieni premuto Ctrl+Alt e fai clic destro nell'elenco dei file per mostrare il menu di scelta rapida di Esplora file invece di quello di un'estensione che sostituisce il menu, come Nilesoft Shell.",
+      L"Przytrzymaj Ctrl+Alt i kliknij prawym przyciskiem na liście plików, aby wyświetlić własne menu kontekstowe Eksploratora plików zamiast menu rozszerzenia, które je zastępuje, takiego jak Nilesoft Shell."}},
+    {L"Acrylic",
+     {L"Акрил",
+      L"Acrylique",
+      L"Acrílico",
+      L"Acryl",
+      L"Acrilic",
+      L"Acrílico",
+      L"Acrilico",
+      L"Akryl"}},
+    {L"Keep File Explorer's backdrop",
+     {L"Сохранить фон Проводника",
+      L"Conserver le fond de l'Explorateur de fichiers",
+      L"Mantener el fondo del Explorador de archivos",
+      L"Hintergrund des Datei-Explorers beibehalten",
+      L"Păstrare fundal Explorer de fișiere",
+      L"Manter o fundo do Explorador de Arquivos",
+      L"Mantieni lo sfondo di Esplora file",
+      L"Zachowaj tło Eksploratora plików"}},
+    {L"Orange",
+     {L"Оранжевый",
+      L"Orange",
+      L"Naranja",
+      L"Orange",
+      L"Portocaliu",
+      L"Laranja",
+      L"Arancione",
+      L"Pomarańczowy"}},
+    {L"Blue",
+     {L"Синий",
+      L"Bleu",
+      L"Azul",
+      L"Blau",
+      L"Albastru",
+      L"Azul",
+      L"Blu",
+      L"Niebieski"}},
+    {L"Indigo",
+     {L"Индиго",
+      L"Indigo",
+      L"Índigo",
+      L"Indigo",
+      L"Indigo",
+      L"Índigo",
+      L"Indaco",
+      L"Indygo"}},
+    {L"Purple",
+     {L"Фиолетовый",
+      L"Violet",
+      L"Morado",
+      L"Lila",
+      L"Violet",
+      L"Roxo",
+      L"Viola",
+      L"Fioletowy"}},
+    {L"Pink",
+     {L"Розовый",
+      L"Rose",
+      L"Rosa",
+      L"Rosa",
+      L"Roz",
+      L"Rosa",
+      L"Rosa",
+      L"Różowy"}},
+    {L"Red",
+     {L"Красный",
+      L"Rouge",
+      L"Rojo",
+      L"Rot",
+      L"Roșu",
+      L"Vermelho",
+      L"Rosso",
+      L"Czerwony"}},
+    {L"Amber",
+     {L"Янтарный",
+      L"Ambre",
+      L"Ámbar",
+      L"Bernstein",
+      L"Chihlimbar",
+      L"Âmbar",
+      L"Ambra",
+      L"Bursztynowy"}},
+    {L"Green",
+     {L"Зеленый",
+      L"Vert",
+      L"Verde",
+      L"Grün",
+      L"Verde",
+      L"Verde",
+      L"Verde",
+      L"Zielony"}},
+    {L"Teal",
+     {L"Бирюзовый",
+      L"Sarcelle",
+      L"Verde azulado",
+      L"Blaugrün",
+      L"Turcoaz",
+      L"Verde-azulado",
+      L"Verde acqua",
+      L"Morski"}},
+    {L"Graphite",
+     {L"Графит",
+      L"Graphite",
+      L"Grafito",
+      L"Graphit",
+      L"Grafit",
+      L"Grafite",
+      L"Grafite",
+      L"Grafitowy"}},
+    {L"Ocean",
+     {L"Океан",
+      L"Océan",
+      L"Océano",
+      L"Ozean",
+      L"Ocean",
+      L"Oceano",
+      L"Oceano",
+      L"Ocean"}},
+    {L"Sunset",
+     {L"Закат",
+      L"Coucher de soleil",
+      L"Atardecer",
+      L"Sonnenuntergang",
+      L"Apus",
+      L"Pôr do sol",
+      L"Tramonto",
+      L"Zachód słońca"}},
+    {L"Midnight",
+     {L"Полночь",
+      L"Minuit",
+      L"Medianoche",
+      L"Mitternacht",
+      L"Miezul nopții",
+      L"Meia-noite",
+      L"Mezzanotte",
+      L"Północ"}},
+    {L"Mocha",
+     {L"Мокко",
+      L"Moka",
+      L"Moca",
+      L"Mokka",
+      L"Mocha",
+      L"Mocha",
+      L"Moka",
+      L"Mokka"}},
+    {L"Darken",
+     {L"Затемнение",
+      L"Assombrir",
+      L"Oscurecer",
+      L"Abdunkeln",
+      L"Întunecare",
+      L"Escurecer",
+      L"Scurisci",
+      L"Przyciemnienie"}},
+    {L"File Explorer",
+     {L"Проводник",
+      L"Explorateur de fichiers",
+      L"Explorador de archivos",
+      L"Datei-Explorer",
+      L"Explorer de fișiere",
+      L"Explorador de Arquivos",
+      L"Esplora file",
+      L"Eksplorator plików"}},
+    {L"Onyx",
+     {L"Оникс",
+      L"Onyx",
+      L"Ónice",
+      L"Onyx",
+      L"Onix",
+      L"Ônix",
+      L"Onice",
+      L"Onyks"}},
+    {L"Slate",
+     {L"Сланец",
+      L"Ardoise",
+      L"Pizarra",
+      L"Schiefer",
+      L"Ardezie",
+      L"Ardósia",
+      L"Ardesia",
+      L"Łupek"}},
+    {L"Dark",
+     {L"Темный",
+      L"Sombre",
+      L"Oscuro",
+      L"Dunkel",
+      L"Întunecat",
+      L"Escuro",
+      L"Scuro",
+      L"Ciemny"}},
+    {L"Light",
+     {L"Светлый",
+      L"Clair",
+      L"Claro",
+      L"Hell",
+      L"Luminos",
+      L"Claro",
+      L"Chiaro",
+      L"Jasny"}},
+    {L"Follow Windows",
+     {L"Как в Windows",
+      L"Suivre Windows",
+      L"Seguir a Windows",
+      L"Wie Windows",
+      L"Conform Windows",
+      L"Seguir o Windows",
+      L"Segui Windows",
+      L"Zgodnie z systemem Windows"}},
+    {L"File Explorer's setting",
+     {L"Параметр Проводника",
+      L"Paramètre de l'Explorateur de fichiers",
+      L"Configuración del Explorador de archivos",
+      L"Einstellung des Datei-Explorers",
+      L"Setarea Explorerului de fișiere",
+      L"Configuração do Explorador de Arquivos",
+      L"Impostazione di Esplora file",
+      L"Ustawienie Eksploratora plików"}},
+    {L"A specific folder",
+     {L"Определенная папка",
+      L"Un dossier spécifique",
+      L"Una carpeta específica",
+      L"Ein bestimmter Ordner",
+      L"Un folder anume",
+      L"Uma pasta específica",
+      L"Una cartella specifica",
+      L"Określony folder"}},
+    {L"Window",
+     {L"Окно",
+      L"Fenêtre",
+      L"Ventana",
+      L"Fenster",
+      L"Fereastră",
+      L"Janela",
+      L"Finestra",
+      L"Okno"}},
+    {L"Content panel",
+     {L"Панель содержимого",
+      L"Panneau de contenu",
+      L"Panel de contenido",
+      L"Inhaltsbereich",
+      L"Panou de conținut",
+      L"Painel de conteúdo",
+      L"Pannello del contenuto",
+      L"Panel zawartości"}},
+    {L"Main view",
+     {L"Основной вид",
+      L"Vue principale",
+      L"Vista principal",
+      L"Hauptansicht",
+      L"Vizualizare principală",
+      L"Exibição principal",
+      L"Vista principale",
+      L"Widok główny"}},
+    {L"Tab row",
+     {L"Строка вкладок",
+      L"Rangée d'onglets",
+      L"Fila de pestañas",
+      L"Registerkartenzeile",
+      L"Rândul filelor",
+      L"Linha das guias",
+      L"Riga delle schede",
+      L"Wiersz kart"}},
+    {L"Move",
+     {L"Переместить",
+      L"Déplacer",
+      L"Mover",
+      L"Verschieben",
+      L"Mutare",
+      L"Mover",
+      L"Sposta",
+      L"Przenieś"}},
+    {L"Copy",
+     {L"Копировать",
+      L"Copier",
+      L"Copiar",
+      L"Kopieren",
+      L"Copiere",
+      L"Copiar",
+      L"Copia",
+      L"Kopiuj"}},
+    {L"Grid of tiles",
+     {L"Сетка плиток",
+      L"Grille de vignettes",
+      L"Cuadrícula de mosaicos",
+      L"Kachelraster",
+      L"Grilă de dale",
+      L"Grade de blocos",
+      L"Griglia di riquadri",
+      L"Siatka kafelków"}},
+    {L"List",
+     {L"Список",
+      L"Liste",
+      L"Lista",
+      L"Liste",
+      L"Listă",
+      L"Lista",
+      L"Elenco",
+      L"Lista"}},
+    {L"Run a program",
+     {L"Запустить программу",
+      L"Exécuter un programme",
+      L"Ejecutar un programa",
+      L"Programm ausführen",
+      L"Executare program",
+      L"Executar um programa",
+      L"Esegui un programma",
+      L"Uruchom program"}},
+    {L"Open a folder, file or URL",
+     {L"Открыть папку, файл или URL-адрес",
+      L"Ouvrir un dossier, un fichier ou une URL",
+      L"Abrir una carpeta, un archivo o una URL",
+      L"Ordner, Datei oder URL öffnen",
+      L"Deschidere folder, fișier sau URL",
+      L"Abrir uma pasta, arquivo ou URL",
+      L"Apri una cartella, un file o un URL",
+      L"Otwórz folder, plik lub adres URL"}},
+    {L"Copy path",
+     {L"Копировать путь",
+      L"Copier le chemin d'accès",
+      L"Copiar ruta de acceso",
+      L"Pfad kopieren",
+      L"Copiere cale",
+      L"Copiar caminho",
+      L"Copia percorso",
+      L"Kopiuj ścieżkę"}},
+    {L"Copy name",
+     {L"Копировать имя",
+      L"Copier le nom",
+      L"Copiar nombre",
+      L"Namen kopieren",
+      L"Copiere nume",
+      L"Copiar nome",
+      L"Copia nome",
+      L"Kopiuj nazwę"}},
+    {L"New text document",
+     {L"Новый текстовый документ",
+      L"Nouveau document texte",
+      L"Nuevo documento de texto",
+      L"Neues Textdokument",
+      L"Document text nou",
+      L"Novo documento de texto",
+      L"Nuovo documento di testo",
+      L"Nowy dokument tekstowy"}},
+    {L"Show hidden items (on/off)",
+     {L"Показывать скрытые элементы (вкл./выкл.)",
+      L"Afficher les éléments masqués (oui/non)",
+      L"Mostrar elementos ocultos (sí/no)",
+      L"Ausgeblendete Elemente anzeigen (ein/aus)",
+      L"Afișare elemente ascunse (activat/dezactivat)",
+      L"Mostrar itens ocultos (ativar/desativar)",
+      L"Mostra elementi nascosti (sì/no)",
+      L"Pokaż ukryte elementy (wł./wył.)"}},
+    {L"Show file name extensions (on/off)",
+     {L"Показывать расширения имен файлов (вкл./выкл.)",
+      L"Afficher les extensions de noms de fichiers (oui/non)",
+      L"Mostrar extensiones de nombre de archivo (sí/no)",
+      L"Dateinamenerweiterungen anzeigen (ein/aus)",
+      L"Afișare extensii nume fișiere (activat/dezactivat)",
+      L"Mostrar extensões de nomes de arquivos (ativar/desativar)",
+      L"Mostra estensioni nomi file (sì/no)",
+      L"Pokaż rozszerzenia nazw plików (wł./wył.)"}},
+    {L"Properties",
+     {L"Свойства",
+      L"Propriétés",
+      L"Propiedades",
+      L"Eigenschaften",
+      L"Proprietăți",
+      L"Propriedades",
+      L"Proprietà",
+      L"Właściwości"}},
+    {L"Always",
+     {L"Всегда",
+      L"Toujours",
+      L"Siempre",
+      L"Immer",
+      L"Întotdeauna",
+      L"Sempre",
+      L"Sempre",
+      L"Zawsze"}},
+    {L"When items are selected",
+     {L"Когда выбраны элементы",
+      L"Quand des éléments sont sélectionnés",
+      L"Cuando hay elementos seleccionados",
+      L"Wenn Elemente ausgewählt sind",
+      L"Când sunt selectate elemente",
+      L"Quando há itens selecionados",
+      L"Quando ci sono elementi selezionati",
+      L"Gdy zaznaczono elementy"}},
+    {L"When nothing is selected",
+     {L"Когда ничего не выбрано",
+      L"Quand rien n'est sélectionné",
+      L"Cuando no hay nada seleccionado",
+      L"Wenn nichts ausgewählt ist",
+      L"Când nu este nimic selectat",
+      L"Quando nada está selecionado",
+      L"Quando non è selezionato nulla",
+      L"Gdy nic nie jest zaznaczone"}},
+    {L"When only files are selected",
+     {L"Когда выбраны только файлы",
+      L"Quand seuls des fichiers sont sélectionnés",
+      L"Cuando solo hay archivos seleccionados",
+      L"Wenn nur Dateien ausgewählt sind",
+      L"Când sunt selectate doar fișiere",
+      L"Quando só há arquivos selecionados",
+      L"Quando sono selezionati solo file",
+      L"Gdy zaznaczono tylko pliki"}},
+    {L"When only folders are selected",
+     {L"Когда выбраны только папки",
+      L"Quand seuls des dossiers sont sélectionnés",
+      L"Cuando solo hay carpetas seleccionadas",
+      L"Wenn nur Ordner ausgewählt sind",
+      L"Când sunt selectate doar foldere",
+      L"Quando só há pastas selecionadas",
+      L"Quando sono selezionate solo cartelle",
+      L"Gdy zaznaczono tylko foldery"}},
+    {L"Back (Alt+Left)",
+     {L"Назад (Alt+Left)",
+      L"Précédent (Alt+Left)",
+      L"Atrás (Alt+Left)",
+      L"Zurück (Alt+Links)",
+      L"Înapoi (Alt+Left)",
+      L"Voltar (Alt+Left)",
+      L"Indietro (Alt+Left)",
+      L"Wstecz (Alt+Left)"}},
+    {L"Forward (Alt+Right)",
+     {L"Вперед (Alt+Right)",
+      L"Suivant (Alt+Right)",
+      L"Adelante (Alt+Right)",
+      L"Vorwärts (Alt+Rechts)",
+      L"Înainte (Alt+Right)",
+      L"Avançar (Alt+Right)",
+      L"Avanti (Alt+Right)",
+      L"Dalej (Alt+Right)"}},
+    {L"Up (Alt+Up)",
+     {L"Вверх (Alt+Up)",
+      L"Monter (Alt+Up)",
+      L"Subir (Alt+Up)",
+      L"Nach oben (Alt+Nach-oben)",
+      L"În sus (Alt+Up)",
+      L"Acima (Alt+Up)",
+      L"Su (Alt+Up)",
+      L"W górę (Alt+Up)"}},
+    {L"Refresh (F5)",
+     {L"Обновить (F5)",
+      L"Actualiser (F5)",
+      L"Actualizar (F5)",
+      L"Aktualisieren (F5)",
+      L"Reîmprospătare (F5)",
+      L"Atualizar (F5)",
+      L"Aggiorna (F5)",
+      L"Odśwież (F5)"}},
+    {L"Folders",
+     {L"Папки",
+      L"Dossiers",
+      L"Carpetas",
+      L"Ordner",
+      L"Foldere",
+      L"Pastas",
+      L"Cartelle",
+      L"Foldery"}},
+    {L"Apps",
+     {L"Приложения",
+      L"Applications",
+      L"Aplicaciones",
+      L"Apps",
+      L"Aplicații",
+      L"Aplicativos",
+      L"App",
+      L"Aplikacje"}},
+    {L"Files",
+     {L"Файлы",
+      L"Fichiers",
+      L"Archivos",
+      L"Dateien",
+      L"Fișiere",
+      L"Arquivos",
+      L"File",
+      L"Pliki"}},
+    {L"Commands",
+     {L"Команды",
+      L"Commandes",
+      L"Comandos",
+      L"Befehle",
+      L"Comenzi",
+      L"Comandos",
+      L"Comandi",
+      L"Polecenia"}},
+    {L"Websites",
+     {L"Веб-сайты",
+      L"Sites web",
+      L"Sitios web",
+      L"Websites",
+      L"Site-uri web",
+      L"Sites",
+      L"Siti web",
+      L"Witryny"}},
+    {L"Folder:",
+     {L"Папка:",
+      L"Dossier :",
+      L"Carpeta:",
+      L"Ordner:",
+      L"Folder:",
+      L"Pasta:",
+      L"Cartella:",
+      L"Folder:"}},
+    {L"Program:",
+     {L"Программа:",
+      L"Programme :",
+      L"Programa:",
+      L"Programm:",
+      L"Program:",
+      L"Programa:",
+      L"Programma:",
+      L"Program:"}},
+    {L"File:",
+     {L"Файл:",
+      L"Fichier :",
+      L"Archivo:",
+      L"Datei:",
+      L"Fișier:",
+      L"Arquivo:",
+      L"File:",
+      L"Plik:"}},
+    {L"Command:",
+     {L"Команда:",
+      L"Commande :",
+      L"Comando:",
+      L"Befehl:",
+      L"Comandă:",
+      L"Comando:",
+      L"Comando:",
+      L"Polecenie:"}},
+    {L"URL:",
+     {L"URL-адрес:",
+      L"URL :",
+      L"URL:",
+      L"URL:",
+      L"URL:",
+      L"URL:",
+      L"URL:",
+      L"Adres URL:"}},
+    {L"Program",
+     {L"Программа",
+      L"Programme",
+      L"Programa",
+      L"Programm",
+      L"Program",
+      L"Programa",
+      L"Programma",
+      L"Program"}},
+    {L"Type",
+     {L"Тип",
+      L"Type",
+      L"Tipo",
+      L"Typ",
+      L"Tip",
+      L"Tipo",
+      L"Tipo",
+      L"Typ"}},
+    {L"Target",
+     {L"Объект",
+      L"Cible",
+      L"Destino",
+      L"Ziel",
+      L"Țintă",
+      L"Destino",
+      L"Destinazione",
+      L"Element docelowy"}},
+    {L"Start in",
+     {L"Рабочая папка",
+      L"Démarrer dans",
+      L"Iniciar en",
+      L"Ausführen in",
+      L"Pornire în",
+      L"Iniciar em",
+      L"Da",
+      L"Rozpocznij w"}},
+    {L"Run",
+     {L"Окно",
+      L"Exécuter",
+      L"Ejecutar",
+      L"Ausführen",
+      L"Executare",
+      L"Executar",
+      L"Esegui",
+      L"Uruchom"}},
+    {L"Programs using it",
+     {L"Программы, которые его используют",
+      L"Programmes qui l'utilisent",
+      L"Programas que lo usan",
+      L"Programme, die es verwenden",
+      L"Programe care îl folosesc",
+      L"Programas que o usam",
+      L"Programmi che lo usano",
+      L"Programy, które go używają"}},
+    {L"Task Manager",
+     {L"Диспетчер задач",
+      L"Gestionnaire des tâches",
+      L"Administrador de tareas",
+      L"Task-Manager",
+      L"Manager de activități",
+      L"Gerenciador de Tarefas",
+      L"Gestione attività",
+      L"Menedżer zadań"}},
+    {L"Ending a program closes it right away. Unsaved work in it is lost.",
+     {L"Завершение программы сразу закрывает её. Несохранённые данные в ней будут потеряны.",
+      L"Arrêter un programme le ferme immédiatement. Le travail non enregistré est perdu.",
+      L"Finalizar un programa lo cierra de inmediato. Se pierde el trabajo no guardado.",
+      L"Das Beenden eines Programms schließt es sofort. Nicht gespeicherte Arbeit darin geht verloren.",
+      L"Închiderea unui program îl oprește imediat. Lucrul nesalvat din el se pierde.",
+      L"Encerrar um programa o fecha imediatamente. O trabalho não salvo nele é perdido.",
+      L"Terminare un programma lo chiude subito. Il lavoro non salvato va perso.",
+      L"Zakończenie programu natychmiast go zamyka. Niezapisana praca zostanie utracona."}},
+    {L"Continue after ending",
+     {L"Затем продолжить",
+      L"Puis continuer",
+      L"Después continuar",
+      L"Danach fortfahren",
+      L"Apoi continuă",
+      L"Depois continuar",
+      L"Poi continua",
+      L"Następnie kontynuuj"}},
+    {L"End processes",
+     {L"Завершить процессы",
+      L"Arrêter les processus",
+      L"Finalizar procesos",
+      L"Prozesse beenden",
+      L"Închide procesele",
+      L"Encerrar processos",
+      L"Termina i processi",
+      L"Zakończ procesy"}},
+    {L"Open file location",
+     {L"Открыть расположение файла",
+      L"Ouvrir l'emplacement du fichier",
+      L"Abrir la ubicación del archivo",
+      L"Dateispeicherort öffnen",
+      L"Deschidere locație fișier",
+      L"Abrir local do arquivo",
+      L"Apri percorso file",
+      L"Otwórz lokalizację pliku"}},
+    {L"Windows display language",
+     {L"Язык интерфейса Windows",
+      L"Langue d'affichage de Windows",
+      L"Idioma para mostrar de Windows",
+      L"Windows-Anzeigesprache",
+      L"Limba de afișare Windows",
+      L"Idioma de exibição do Windows",
+      L"Lingua di visualizzazione di Windows",
+      L"Język wyświetlania systemu Windows"}},
+};
+// ==TranslationsEnd==
+// clang-format on
+
+const size_t kTranslationCount = ARRAYSIZE(kTranslations);

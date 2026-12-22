@@ -499,8 +499,7 @@ class ModMetadataValidator:
         return (
             '\nNote: The GitHub user id of the pull request author matches the one'
             f' on record for {self.renamed_from_github}, which suggests that the'
-            ' account was renamed. Renamed accounts require a manual update of the'
-            ' records, please mention the rename in the pull request.'
+            ' account was renamed. Please mention the rename in the pull request.'
         )
 
     def property(
