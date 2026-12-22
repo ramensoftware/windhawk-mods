@@ -2,8 +2,8 @@
 // @id              dynamic-island-shelf
 // @name            Dynamic Island Shelf
 // @name:tr-TR      Dosya Rafı
-// @description     A notch-style island at the top of the screen with a file shelf, PDF tools, reminders, clipboard and quick controls, plus an optional rounded bottom bar
-// @description:tr-TR Ekranın üstünde dosya rafı, PDF araçları, hatırlatıcı, pano ve denetimler olan bir ada; istersen yuvarlak bir alt çubuk da ekler
+// @description     Drop files on an island at the top of the screen to turn them into PDFs, merge or zip them. With reminders, clipboard, quick controls and an optional rounded taskbar
+// @description:tr-TR Dosyaları ekranın üstündeki adaya bırak; PDF yap, birleştir, sıkıştır. Hatırlatıcı, pano, denetimler ve isteğe bağlı yuvarlak alt çubuk da var
 // @version         4.0
 // @author          Nmuysa171
 // @github          https://github.com/Nmuysa171
@@ -15,6 +15,8 @@
 // ==WindhawkModReadme==
 /*
 # Dynamic Island Shelf
+
+**Drop files on the top of your screen. Get a PDF back.**
 
 I wanted one quiet place at the top of my screen for the small things I do all
 day: park a few files, turn them into a PDF, check the time, note a reminder.
@@ -262,6 +264,12 @@ Open the mod in Windhawk and go to **Settings**. Changes apply when you save.
 
 - **Quiet:** keep only Clock in the closed island items, and turn on *Hide
   completely in fullscreen*.
+![Two other looks of the bottom bar](https://raw.githubusercontent.com/Nmuysa171/windhawk-mods/1275e1b6cfaca7cfba64badbd703275e0415a297/images/bar-looks.png)
+
+- **Navy and square** (top): color `#103A5C`, color strength 85, corner radius 5,
+  space at both ends 8.
+- **Plum and round** (bottom): color `#4A2545`, color strength 80, corner radius
+  22, app icon size 32, space at both ends 14.
 - **Glass:** set the color strength of the bottom bar to 30 and the opacity of
   the island to 85.
 - **One color:** use the same color, such as `#101418`, for the island and the
@@ -8480,8 +8488,11 @@ struct Bar {
     bool touched = false;
     bool light = false;
     bool busy = false;
+    winrt::weak_ref<FrameworkElement> controls;
     bool mainBar = false;
     HWND window = nullptr;
+    bool windowMain = false;
+    int windowWidth = 0;
     RECT region{};
 };
 
@@ -8489,6 +8500,8 @@ struct Bar {
 [[clang::no_destroy]] std::vector<std::unique_ptr<Bar>> g_bars;
 std::atomic<bool> g_hooked;
 std::atomic<bool> g_stopping;
+
+constexpr UINT_PTR kRetryTimer = 0x5DA7;
 
 UINT BarMessage() {
     static UINT message =
@@ -8515,13 +8528,36 @@ void Set(Bar& bar, DependencyObject const& object,
     bar.touched = true;
 }
 
+// Whether an auto-hidden taskbar is off the screen now, except for the thin
+// strip that brings it back.
+bool IsHiddenAway(HWND window) {
+    RECT r{}, seen{};
+    MONITORINFO info{sizeof(info)};
+    if (!GetWindowRect(window, &r) ||
+        !GetMonitorInfoW(MonitorFromPoint({(r.left + r.right) / 2, r.top},
+                                          MONITOR_DEFAULTTONEAREST),
+                         &info)) {
+        return false;
+    }
+    IntersectRect(&seen, &r, &info.rcMonitor);
+    return seen.bottom - seen.top <= (r.bottom - r.top) / 8;
+}
+
 void ApplyRegion(Bar& bar) {
     if (!bar.window || IsRectEmpty(&bar.region)) {
         return;
     }
     RECT box{};
-    if (GetWindowRgnBox(bar.window, &box) == SIMPLEREGION &&
-        EqualRect(&box, &bar.region)) {
+    int kind = GetWindowRgnBox(bar.window, &box);
+    if (IsHiddenAway(bar.window)) {
+        // The whole edge of the screen brings the bar back, not only the part
+        // where the bar is.
+        if (kind != ERROR) {
+            SetWindowRgn(bar.window, nullptr, TRUE);
+        }
+        return;
+    }
+    if (kind == SIMPLEREGION && EqualRect(&box, &bar.region)) {
         return;
     }
     SetWindowRgn(bar.window, CreateRectRgnIndirect(&bar.region), TRUE);
@@ -8560,6 +8596,7 @@ void Restore(Bar& bar) {
     }
     bar.region = {};
     bar.window = nullptr;
+    bar.windowWidth = 0;
 }
 
 // Calls the function for every element under the node, until it returns true.
@@ -8837,10 +8874,10 @@ void StyleTray(Bar& bar, const Settings& s, FrameworkElement const& tray) {
     if (desktop && s.desktopButton) {
         StyleDesktopButton(bar, desktop);
     }
-    // Only the main taskbar shows the network and volume button.
-    auto controls = FindNamed(tray, L"ControlCenterButton");
-    bar.mainBar =
-        controls && controls.Visibility() == wux::Visibility::Visible;
+    // Only the main taskbar shows the network and volume button. Whether it
+    // is visible is checked on every update, because at startup it may not be
+    // yet.
+    bar.controls = winrt::make_weak(FindNamed(tray, L"ControlCenterButton"));
     if (panel && s.divider) {
         bool grid = panel.try_as<Grid>() != nullptr;
         if (grid || panel.try_as<StackPanel>()) {
@@ -8912,6 +8949,12 @@ std::vector<HWND> TaskbarWindows() {
 HWND WindowOf(const Bar& bar, int width) {
     HWND found = nullptr;
     for (HWND window : TaskbarWindows()) {
+        bool taken = std::any_of(g_bars.begin(), g_bars.end(), [&](auto& other) {
+            return other.get() != &bar && other->window == window;
+        });
+        if (taken) {
+            continue;
+        }
         WCHAR name[40] = L"";
         RECT r;
         GetClassNameW(window, name, ARRAYSIZE(name));
@@ -9079,8 +9122,25 @@ void Update(Bar& bar, const Settings& s) {
 
     if (s.clickThrough) {
         double scale = xamlRoot.RasterizationScale();
-        if (!bar.window || !IsWindow(bar.window)) {
-            bar.window = WindowOf(bar, (int)lround(width * scale));
+        auto controls = bar.controls.get();
+        if (!controls) {
+            return;  // Not known yet which taskbar this is.
+        }
+        bar.mainBar = controls.Visibility() == wux::Visibility::Visible &&
+                      controls.ActualWidth() > 0;
+        int pixels = (int)lround(width * scale);
+        if (!bar.window || !IsWindow(bar.window) ||
+            bar.windowMain != bar.mainBar || bar.windowWidth != pixels) {
+            // The bar was given the wrong window, for example while the
+            // taskbars were still starting: the old one gets its whole area
+            // back.
+            if (bar.window && !IsRectEmpty(&bar.region)) {
+                SetWindowRgn(bar.window, nullptr, TRUE);
+            }
+            bar.region = {};
+            bar.windowMain = bar.mainBar;
+            bar.windowWidth = pixels;
+            bar.window = WindowOf(bar, pixels);
         }
         RECT client{};
         if (bar.window && GetClientRect(bar.window, &client)) {
@@ -9105,6 +9165,13 @@ void SafeUpdate(Bar& bar) {
         bar.burst = 0;
     }
     if (bar.burst > 40) {
+        // Tried again once things have calmed down.
+        for (HWND window : TaskbarWindows()) {
+            if (GetWindowThreadProcessId(window, nullptr) == bar.thread) {
+                SetTimer(window, kRetryTimer, 2500, nullptr);
+                break;
+            }
+        }
         return;
     }
     bar.busy = true;
@@ -9142,8 +9209,20 @@ LRESULT CALLBACK TaskbarProc(HWND window, UINT message, WPARAM wParam,
             }
         }
         if (!wParam) {
+            KillTimer(window, kRetryTimer);
             std::erase_if(g_bars,
                           [&](auto& bar) { return bar->thread == thread; });
+        }
+        return 0;
+    }
+    if (message == WM_TIMER && wParam == kRetryTimer) {
+        KillTimer(window, kRetryTimer);
+        DWORD thread = GetCurrentThreadId();
+        for (auto& bar : g_bars) {
+            if (bar->thread == thread) {
+                bar->burst = 0;
+                SafeUpdate(*bar);
+            }
         }
         return 0;
     }
