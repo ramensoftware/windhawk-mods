@@ -681,8 +681,9 @@ GlassTone GlassPalette(bool light, bool over) {
         return GlassTone{a, one(r, 16), one(g, 8), one(b, 0)};
     };
     if (g_widgetStyle == 3) {
-        return light ? mix(g_widgetAccent, 0.20, 255, 255, 255, 228)
-                     : mix(g_widgetAccent, 0.28, 18, 18, 24, 215);
+        // Tinted: glass with a blue cast (the accent), the desktop still showing through.
+        return light ? mix(g_widgetAccent, 0.26, 255, 255, 255, 196)
+                     : mix(g_widgetAccent, 0.34, 14, 16, 26, 178);
     }
     if (g_widgetStyle == 2 && !over) {
         return light ? GlassTone{125, 255, 255, 255} : GlassTone{34, 255, 255, 255};
@@ -696,7 +697,8 @@ GlassTone GlassPalette(bool light, bool over) {
     if (g_macStyle == 2 && g_widgetStyle != 1) {
         return GlassTone{200, 38, 38, 44};  // Sequoia: frosted grey.
     }
-    return g_widgetStyle == 1 ? GlassTone{236, 26, 26, 30} : GlassTone{175, 8, 8, 14};
+    // Dark: deep but still glass, so the rim and sheen keep it glossy rather than matte.
+    return g_widgetStyle == 1 ? GlassTone{200, 20, 20, 24} : GlassTone{175, 8, 8, 14};
 }
 
 void LoadSettings() {
@@ -2107,7 +2109,10 @@ Media::Brush MakeGlassBrush(DockCtx* c) {
         if (g_widgetStyle == 2) {
             tint = light ? 0.30 : 0.08;
             lum = light ? 0.30 : 0.04;
-        } else if (g_widgetStyle || light) {
+        } else if (g_widgetStyle == 1 || g_widgetStyle == 3) {
+            tint = p.a / 255.0 * 0.8;  // Dark and Tinted: see-through glass, not a flat panel.
+            lum = 0.32;
+        } else if (light) {
             tint = p.a / 255.0 * 0.85;
             lum = 0.45;
         }
@@ -11845,6 +11850,11 @@ std::wstring LockKeyOf(HWND hwnd, std::wstring* exeOut = nullptr, DWORD* pidOut 
     // Click-through overlays (game and GPU overlays) aren't apps the user opened.
     if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT) {
         LockLog(L"  keyof: transparent");
+        return L"";
+    }
+    // Finder opened by another app to pick files to upload: the user asked for no password.
+    if (GetPropW(hwnd, L"MacamPicker")) {
+        LockLog(L"  keyof: file picker");
         return L"";
     }
     DWORD pid = 0;
