@@ -30,15 +30,16 @@ example `SID` or `SID.100`, optionally with the window count.
 ## How it works
 
 - The badge is read from the SAP GUI window title, for example
-  `SID(1)/100 SAP Easy Access` or `CE1 (1) 100 ABAP Editor`. Windows without a
-  recognized system ID and client get no badge, including SAP Logon without a
-  connection.
-- A group with windows from several systems shows `SAP Logon`. In client mode,
+  `SID(1)/100 SAP Easy Access` or `CE1 (1) 100 ABAP Editor`.
+- A button gets a badge only if all of its windows are recognized. A single
+  other window in the group, for example SAP Logon with its connection list,
+  hides the badge for the whole button.
+- A group with windows from several systems shows `SAP`. In client mode,
   several clients of one system show `SID.*`.
 - The icon stays in its native position and the button and taskbar are never
   widened. Titles, thumbnails, grouping, mouse actions and accessibility names
   are left to Windows.
-- Badges refresh once per second.
+- Window titles are checked once per second.
 
 ## Settings
 
@@ -54,7 +55,8 @@ example `SID` or `SID.100`, optionally with the window count.
 - Windows 11 x64, version 23H2 or newer.
 - Icon-only taskbar buttons (always combine).
 - Other mods that widen taskbar buttons may conflict.
-- Windows 10, ARM64 and replacement taskbars are not supported.
+- Not tested on ARM64.
+- Windows 10 and replacement taskbars are not supported.
 
 ## Credits
 
@@ -65,8 +67,6 @@ by m417z. Licensed under GPL-3.0.
 
 // ==WindhawkModSettings==
 /*
-- sapEnabled: true
-  $name: SAP Logon — enable badge below icon
 - sapShowCount: false
   $name: SAP Logon — append window count
 - sapLabelFormat: sid
@@ -125,7 +125,6 @@ by m417z. Licensed under GPL-3.0.
 #include <limits>
 #include <memory>
 #include <unordered_map>
-#include <mutex>
 
 using namespace winrt::Windows::UI::Xaml;
 std::atomic<bool> g_unloading;
@@ -190,43 +189,27 @@ std::optional<Identity> Parse(const std::wstring& title,
     return result;
 }
 
-std::wstring Format(const std::vector<std::optional<Identity>>& windows,
-                    bool showClient, bool showCount) {
-    if (windows.empty()) return L"";
-    std::set<std::wstring> labels;
+// Never label an entire group after just one recognized window.
+bool AllRecognized(const std::vector<std::optional<Identity>>& windows,
+                   bool requireClient) {
+    if (windows.empty()) return false;
     for (const auto& window : windows) {
-        // Never label an entire group after just one recognized window.
-        if (!window || !IsSid(window->sid) ||
-            (!window->client.empty() && !IsClient(window->client))) return L"";
-        if (showClient && window->client.empty()) return L"";
-        labels.insert(window->sid +
-                      (showClient ? L"." + window->client : L""));
+        if (!window || !IsSid(window->sid)) return false;
+        if (window->client.empty() ? requireClient : !IsClient(window->client))
+            return false;
     }
-    std::wstring result;
-    unsigned displayed = 0;
-    for (const auto& label : labels) {
-        if (displayed++ == 3) {
-            result += L" + …";
-            break;
-        }
-        if (!result.empty()) result += L" + ";
-        result += label;
-    }
-    if (showCount && windows.size() > 1)
-        result += L" (" + std::to_wstring(windows.size()) + L")";
-    return result;
+    return true;
 }
-
 // Compact badges must never suggest that a mixed group belongs to one system.
 std::wstring FormatBadge(const std::vector<std::optional<Identity>>& windows,
                          bool showClient, bool showCount) {
-    if (Format(windows, showClient, false).empty()) return L"";
+    if (!AllRecognized(windows, showClient)) return L"";
     std::set<std::wstring> sids, clients;
     for (const auto& window : windows) {
         sids.insert(window->sid);
         clients.insert(window->client);
     }
-    std::wstring text = sids.size() == 1 ? *sids.begin() : L"SAP Logon";
+    std::wstring text = sids.size() == 1 ? *sids.begin() : L"SAP";
     if (showClient && sids.size() == 1)
         text += L"." + (clients.size() == 1 ? *clients.begin() : L"*");
     if (showCount && windows.size() > 1)
@@ -453,7 +436,7 @@ TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup_t
 // XAML state belongs to the actual thread on which buttons were observed.
 // A message-only owner window marshals timer, settings and cleanup to that thread.
 struct SapSettings {
-    bool enabled = true;
+    uint64_t revision = 0;
     bool showClient = false;
     bool showCount = false;
     double fontSize = 10;
@@ -478,7 +461,19 @@ struct SapLabelEntry {
     winrt::weak_ref<Controls::Canvas> canvas;
     winrt::weak_ref<Controls::Border> badge;
     winrt::weak_ref<Controls::TextBlock> customLabel;
-    bool active = false;
+    // Everything the drawn badge depends on. Unchanged input means no XAML
+    // writes, so an idle badge never invalidates the taskbar layout.
+    struct RenderKey {
+        std::wstring text;
+        float button[4]{};
+        float icon[4]{};
+        double scale = 0;
+        uint64_t settings = 0;
+        bool operator==(RenderKey const&) const = default;
+    } renderKey;
+    bool rendered = false;
+    // All windows belong to other applications; skipped by most timer ticks.
+    bool otherApp = false;
     bool recycling = false;
     bool resetPending = false;
     uint64_t revision = 0;
@@ -489,8 +484,20 @@ std::vector<SapLabelEntry> g_sapEntries;
 std::atomic<HWND> g_sapTaskbarWindow;
 std::atomic<DWORD> g_sapOwnerThread;
 UINT_PTR g_sapTimerId;
+unsigned g_sapTimerTicks = 0;
+// Check all buttons on every Nth tick; between those only the ones which can
+// have a badge. Hooks and repeater events request a full pass immediately.
+constexpr unsigned kSapFullPassTicks = 10;
+// Redraw unconditionally once a minute, e.g. after a text scaling change.
+constexpr unsigned kSapRedrawTicks = 60;
+
+// Keyed by window and process ID, so that a reused ID can't keep a stale result.
+struct SapWindowProcess {
+    DWORD pid;
+    bool isSap;
+};
+std::unordered_map<HWND, SapWindowProcess> g_sapWindowProcesses;
 std::atomic<bool> g_sapUpdating;
-std::recursive_mutex g_sapSettingsMutex;
 constexpr UINT kSapRefreshMessage = WM_APP + 0x4A1;
 constexpr UINT kSapStopMessage = WM_APP + 0x4A2;
 bool g_sapRefreshQueued = false;
@@ -517,7 +524,12 @@ struct SapRepeaterSubscription {
     SapItemsRepeater::ElementPrepared_revoker prepared;
     SapItemsRepeater::ElementIndexChanged_revoker indexChanged;
 };
-std::vector<std::unique_ptr<SapRepeaterSubscription>> g_sapRepeaters;
+// The revokers call into the ItemsRepeater when destroyed, so they must not be
+// destroyed automatically at process shutdown. Released with
+// `g_sapRepeaters.reset();` on the UI thread in StopSapLabels.
+[[clang::no_destroy]] std::optional<
+    std::vector<std::unique_ptr<SapRepeaterSubscription>>>
+    g_sapRepeaters{std::in_place};
 
 FrameworkElement SapFindDescendant(FrameworkElement const&, PCWSTR, int&, int depth = 0);
 Controls::Grid SapFindOverlayHost(FrameworkElement const&);
@@ -613,9 +625,7 @@ winrt::com_ptr<IUnknown> SapFindInterface(
 }
 
 std::vector<HWND> SapResolveContext(
-    winrt::Windows::Foundation::IInspectable const& context, bool& resolved,
-    std::wstring& reason) {
-    resolved = false;
+    winrt::Windows::Foundation::IInspectable const& context, std::wstring& reason) {
     if (!context) { reason = L"no-view-model"; return {}; }
     if (!ITaskListWindowViewModel_get_TaskItem ||
         !TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup) {
@@ -624,7 +634,6 @@ std::vector<HWND> SapResolveContext(
     reason = L"model-interface-unavailable";
     auto windowModel = SapFindInterface(context, ITaskListWindowViewModel_vftable);
     if (windowModel) {
-        resolved = true;
         reason = L"single-window-read-failed";
         winrt::com_ptr<IUnknown> item;
         if (SUCCEEDED(ITaskListWindowViewModel_get_TaskItem(
@@ -637,7 +646,6 @@ std::vector<HWND> SapResolveContext(
     auto groupModel = SapFindInterface(
         context, TaskListGroupViewModel_ITaskbarAppItemViewModel_vftable);
     if (!groupModel) return {};
-    resolved = true;
     reason = L"group-read-failed";
     winrt::com_ptr<IUnknown> groupUnknown;
     if (FAILED(TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup(
@@ -680,8 +688,7 @@ std::vector<HWND> SapGetButtonWindows(FrameworkElement const& button,
         reason = L"recycled-or-unrealized-button";
         return {};
     }
-    bool resolved;
-    return SapResolveContext(repeater.ItemsSourceView().GetAt(index), resolved, reason);
+    return SapResolveContext(repeater.ItemsSourceView().GetAt(index), reason);
 }
 
 void SapSetStatus(SapLabelEntry& entry, std::wstring status) {
@@ -690,29 +697,33 @@ void SapSetStatus(SapLabelEntry& entry, std::wstring status) {
     Wh_Log(L"button=%p state=%s", winrt::get_abi(entry.button.get()), entry.lastStatus.c_str());
 }
 
-std::optional<SapLabels::Identity> SapGetWindowIdentity(
-    HWND hwnd, std::unordered_map<DWORD, bool>& processCache) {
+bool SapIsSapWindow(HWND hwnd) {
     DWORD pid = 0;
-    if (!GetWindowThreadProcessId(hwnd, &pid) || !pid) return std::nullopt;
-    auto found = processCache.find(pid);
-    bool isSap = false;
-    if (found != processCache.end()) {
-        isSap = found->second;
-    } else {
-        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (process) {
-            wchar_t path[32768];
-            DWORD length = ARRAYSIZE(path);
-            if (QueryFullProcessImageNameW(process, 0, path, &length)) {
-                PCWSTR name = wcsrchr(path, L'\\');
-                isSap = g_sapSettings.processes.contains(
-                    SapLabels::UpperAscii(name ? name + 1 : path));
-            }
-            CloseHandle(process);
-        }
-        processCache.emplace(pid, isSap);
+    if (!GetWindowThreadProcessId(hwnd, &pid) || !pid) return false;
+    auto found = g_sapWindowProcesses.find(hwnd);
+    if (found != g_sapWindowProcesses.end() && found->second.pid == pid)
+        return found->second.isSap;
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;  // Not cached; retried on the next check.
+    std::wstring path(MAX_PATH, L'\0');
+    DWORD length = static_cast<DWORD>(path.size());
+    BOOL succeeded = QueryFullProcessImageNameW(process, 0, path.data(), &length);
+    if (!succeeded && GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
+        path.resize(32768);
+        length = static_cast<DWORD>(path.size());
+        succeeded = QueryFullProcessImageNameW(process, 0, path.data(), &length);
     }
-    if (!isSap) return std::nullopt;
+    CloseHandle(process);
+    if (!succeeded) return false;
+    path.resize(length);
+    // Without a separator, npos + 1 is 0 and the whole string is used.
+    bool isSap = g_sapSettings.processes.contains(
+        SapLabels::UpperAscii(path.substr(path.rfind(L'\\') + 1)));
+    g_sapWindowProcesses.insert_or_assign(hwnd, SapWindowProcess{pid, isSap});
+    return isSap;
+}
+
+std::optional<SapLabels::Identity> SapGetWindowIdentity(HWND hwnd) {
     // GetWindowText reads another process's cached caption; no SAP Logon scripting,
     // injection into SAP Logon, server connection, or synchronous WM_GETTEXT needed.
     wchar_t title[4098];
@@ -737,7 +748,7 @@ void SapRestoreLabel(SapLabelEntry& entry) {
     entry.canvas = {};
     entry.badge = {};
     entry.customLabel = {};
-    entry.active = false;
+    entry.rendered = false;
 }
 
 void SapInvalidateRepeaterElement(SapItemsRepeater const& repeater,
@@ -774,9 +785,10 @@ void SapApplyPendingReset(SapLabelEntry& entry) {
 }
 
 void SapWatchRepeater(SapItemsRepeater const& repeater) {
-    for (auto it = g_sapRepeaters.begin(); it != g_sapRepeaters.end();) {
+    if (!g_sapRepeaters) return;
+    for (auto it = g_sapRepeaters->begin(); it != g_sapRepeaters->end();) {
         auto current = (*it)->repeater.get();
-        if (!current) it = g_sapRepeaters.erase(it);
+        if (!current) it = g_sapRepeaters->erase(it);
         else {
             if (SapSameObject(current, repeater)) return;
             ++it;
@@ -796,11 +808,10 @@ void SapWatchRepeater(SapItemsRepeater const& repeater) {
         [](auto const& sender, auto const& args) {
             try { SapInvalidateRepeaterElement(sender, args.Element(), false); } catch (...) {}
         });
-    g_sapRepeaters.push_back(std::move(subscription));
+    g_sapRepeaters->push_back(std::move(subscription));
 }
 
-void SapUpdateLabel(SapLabelEntry& entry,
-                    std::unordered_map<DWORD, bool>& processCache) {
+void SapUpdateLabel(SapLabelEntry& entry) {
     // Called only from the owner window's deferred refresh/timer. Clear a prior
     // binding even if clearing and preparation both happened before this tick.
     SapApplyPendingReset(entry);
@@ -823,14 +834,21 @@ void SapUpdateLabel(SapLabelEntry& entry,
         entry.container = winrt::make_weak(container);
     }
     auto revision = entry.revision;
+    entry.otherApp = false;
     std::wstring text;
     std::wstring reason = L"disabled-or-unavailable";
-    if (attached && !entry.recycling && SapVisibleWithin(button, panel) && icon && g_sapSettings.enabled &&
+    if (attached && !entry.recycling && SapVisibleWithin(button, panel) && icon &&
         g_sapSettings.pattern && !g_unloading) {
         auto windows = SapGetButtonWindows(button, reason);
         std::vector<std::optional<SapLabels::Identity>> identities;
-        for (HWND hwnd : windows)
-            identities.push_back(SapGetWindowIdentity(hwnd, processCache));
+        bool anySap = false;
+        for (HWND hwnd : windows) {
+            bool isSap = SapIsSapWindow(hwnd);
+            anySap |= isSap;
+            identities.push_back(isSap ? SapGetWindowIdentity(hwnd) : std::nullopt);
+        }
+        // A pinned button without windows stays checked: SAP Logon may start there.
+        entry.otherApp = !windows.empty() && !anySap;
         text = SapLabels::FormatBadge(identities, g_sapSettings.showClient,
                                       g_sapSettings.showCount);
         if (!windows.empty() && text.empty()) reason = L"unrecognized-title-or-process";
@@ -877,11 +895,8 @@ void SapUpdateLabel(SapLabelEntry& entry,
         entry.canvas = winrt::make_weak(canvas);
         entry.badge = winrt::make_weak(badge);
         entry.customLabel = winrt::make_weak(label);
-        entry.active = true;
         panel.Children().Append(canvas);
     }
-    Controls::Grid::SetColumnSpan(canvas, std::max(1u, panel.ColumnDefinitions().Size()));
-    Controls::Grid::SetRowSpan(canvas, std::max(1u, panel.RowDefinitions().Size()));
     // The layer is deliberately 0 x 0; only the button/icon need valid bounds.
     // TransformToVisual still accounts for its origin and the host Grid padding.
     auto buttonBounds = button.TransformToVisual(canvas).TransformBounds(
@@ -892,11 +907,23 @@ void SapUpdateLabel(SapLabelEntry& entry,
     if (icon.Visibility() != Visibility::Visible || icon.ActualWidth() <= 0 ||
         icon.ActualHeight() <= 0 || hostWidth <= 0 || hostHeight <= 0) {
         badge.Visibility(Visibility::Collapsed);
+        entry.rendered = false;
         SapSetStatus(entry, L"waiting-for-layout");
         return;
     }
     auto bounds = icon.TransformToVisual(canvas).TransformBounds(
         {0, 0, static_cast<float>(icon.ActualWidth()), static_cast<float>(icon.ActualHeight())});
+    auto xamlRoot = button.XamlRoot();
+    SapLabelEntry::RenderKey key{
+        text,
+        {buttonBounds.X, buttonBounds.Y, buttonBounds.Width, buttonBounds.Height},
+        {bounds.X, bounds.Y, bounds.Width, bounds.Height},
+        xamlRoot ? xamlRoot.RasterizationScale() : 1.0,
+        g_sapSettings.revision};
+    if (entry.rendered && entry.renderKey == key) return;
+    entry.rendered = false;
+    Controls::Grid::SetColumnSpan(canvas, std::max(1u, panel.ColumnDefinitions().Size()));
+    Controls::Grid::SetRowSpan(canvas, std::max(1u, panel.RowDefinitions().Size()));
     double widthLimit = std::max(1.0, std::min(g_sapSettings.maxWidth, hostWidth - 4));
     label.Foreground(Media::SolidColorBrush(g_sapSettings.textColor));
     badge.Background(Media::SolidColorBrush(g_sapSettings.backgroundColor));
@@ -947,19 +974,23 @@ void SapUpdateLabel(SapLabelEntry& entry,
             canvas.ActualWidth(), canvas.ActualHeight());
     }
     SapSetStatus(entry, state);
+    entry.renderKey = std::move(key);
+    // A new badge has no size until its first layout pass; draw it once more then.
+    entry.rendered = badge.ActualWidth() > 0;
 }
 
-void SapRefreshLabels() {
+void SapRefreshLabels(bool fullPass) {
     // A skipped nested message is retried by the periodic timer.
     if (!SapCanRefreshOnCurrentThread()) return;
-    std::lock_guard settingsLock(g_sapSettingsMutex);
     g_sapUpdating = true;
     // Exceptions must never escape an Explorer callback or leave recursion locked.
     try {
-        std::unordered_map<DWORD, bool> processCache;
+        if (fullPass)
+            std::erase_if(g_sapWindowProcesses,
+                          [](auto const& item) { return !IsWindow(item.first); });
         for (auto it = g_sapEntries.begin(); it != g_sapEntries.end();) {
             try {
-                SapUpdateLabel(*it, processCache);
+                if (fullPass || !it->otherApp || it->resetPending) SapUpdateLabel(*it);
             } catch (const winrt::hresult_error& error) {
                 SapSetStatus(*it, L"HRESULT-" + std::to_wstring(static_cast<uint32_t>(error.code())));
                 try { SapRestoreLabel(*it); } catch (...) {}
@@ -986,11 +1017,14 @@ LRESULT CALLBACK SapTaskbarSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
     }
     if (msg == kSapRefreshMessage) {
         g_sapRefreshQueued = false;
-        if (!g_unloading) SapRefreshLabels();
+        if (!g_unloading) SapRefreshLabels(true);
         return 0;
     }
     if (msg == WM_TIMER && wp == g_sapTimerId) {
-        if (!g_unloading) SapRefreshLabels();
+        ++g_sapTimerTicks;
+        if (g_sapTimerTicks % kSapRedrawTicks == 0)
+            for (auto& entry : g_sapEntries) entry.rendered = false;
+        if (!g_unloading) SapRefreshLabels(g_sapTimerTicks % kSapFullPassTicks == 0);
         return 0;
     }
     if (msg == WM_NCDESTROY) {
@@ -998,7 +1032,7 @@ LRESULT CALLBACK SapTaskbarSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         g_sapTimerId = 0;
         g_sapTaskbarWindow = nullptr;
         g_sapRefreshQueued = false;
-        g_sapRepeaters.clear();
+        if (g_sapRepeaters) g_sapRepeaters->clear();
         for (auto& entry : g_sapEntries) {
             try { SapRestoreLabel(entry); } catch (...) {}
         }
@@ -1065,7 +1099,7 @@ void TrackSapLabel(FrameworkElement button, Controls::Grid panel,
 void StopSapLabels() {
     // Called on the observed XAML thread, after setting g_unloading.
     g_sapUpdating = true;
-    g_sapRepeaters.clear();  // Revoke all callbacks before the mod DLL unloads.
+    g_sapRepeaters.reset();  // Revoke all callbacks before the mod DLL unloads.
     g_sapRefreshQueued = false;
     HWND owner = g_sapTaskbarWindow.exchange(nullptr);
     if (owner) {
@@ -1084,8 +1118,9 @@ void StopSapLabels() {
 }
 
 void LoadSapSettings() {
-    std::lock_guard settingsLock(g_sapSettingsMutex);
-    g_sapSettings.enabled = Wh_GetIntSetting(L"sapEnabled") != 0;
+    // Runs in Wh_ModInit before any refresh, later only on the taskbar UI thread.
+    ++g_sapSettings.revision;
+    g_sapWindowProcesses.clear();
     auto format = WindhawkUtils::StringSetting::make(L"sapLabelFormat");
     g_sapSettings.showClient = wcscmp(format.get(), L"sidClient") == 0;
     g_sapSettings.showCount = Wh_GetIntSetting(L"sapShowCount") != 0;
@@ -1120,11 +1155,9 @@ void LoadSapSettings() {
     auto loadList = [](PCWSTR setting, std::set<std::wstring>& target) {
         target.clear();
         for (int i = 0; i < 256; i++) {
-            PCWSTR value = Wh_GetStringSetting(setting, i);
-            bool present = value && *value;
-            if (present) target.insert(SapLabels::UpperAscii(value));
-            Wh_FreeStringSetting(value);
-            if (!present) break;
+            auto value = WindhawkUtils::StringSetting::make(setting, i);
+            if (!*value.get()) break;
+            target.insert(SapLabels::UpperAscii(value.get()));
         }
     };
     loadList(L"sapProcesses[%d]", g_sapSettings.processes);
@@ -1226,7 +1259,7 @@ void WINAPI TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Hook(void* self) {
 }
 
 bool InitSapTaskbarHooks(HMODULE module) {
-    // Taskbar.View.dll
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
@@ -1263,7 +1296,7 @@ bool InitSapTaskbarHooks(HMODULE module) {
         },
     };
     if (!WindhawkUtils::HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks))) {
-        Wh_Log(L"SAP Logon badges: required UI hook symbols could not be resolved");
+        Wh_Log(L"Required UI hook symbols could not be resolved");
         return false;
     }
     Wh_Log(L"UI hooks ready; windowModel=%d windowGetter=%d groupModel=%d groupGetter=%d",
@@ -1291,12 +1324,6 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
 
 BOOL Wh_ModInit() {
     LoadSapSettings();
-    Wh_Log(L"SAP Logon Taskbar Badges 0.4.1 initializing");
-    using RtlGetVersion_t = LONG(WINAPI*)(OSVERSIONINFOW*);
-    auto getVersion = reinterpret_cast<RtlGetVersion_t>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
-    OSVERSIONINFOW version{sizeof(version)};
-    if (getVersion && getVersion(&version) == 0)
-        Wh_Log(L"Windows version %lu.%lu build %lu", version.dwMajorVersion, version.dwMinorVersion, version.dwBuildNumber);
     if (HMODULE module = GetTaskbarViewModuleHandle()) {
         g_taskbarViewDllLoaded = true;
         return InitSapTaskbarHooks(module);
@@ -1331,7 +1358,7 @@ void Wh_ModBeforeUninit() {
         KillTimer(g_sapTaskbarWindow, g_sapTimerId);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(
             g_sapTaskbarWindow, SapTaskbarSubclassProc);
-        Wh_Log(L"SAP Logon badges: restart Explorer if badge cleanup could not run");
+        Wh_Log(L"Restart Explorer if badge cleanup could not run");
     }
 }
 
@@ -1344,6 +1371,6 @@ void Wh_ModSettingsChanged() {
             LoadSapSettings();
             SapQueueRefresh();
         }, nullptr)) {
-        Wh_Log(L"SAP Logon badges: settings could not be applied; reload the mod");
+        Wh_Log(L"Settings could not be applied; reload the mod");
     }
 }
