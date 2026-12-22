@@ -1784,14 +1784,21 @@ void Tick() {
 }
 
 // The window a dock hotkey acts on: the one in front, or the nearest framed
-// owner of a frameless one. An app can lay a frameless window of its own over
-// its framed one and give it the keyboard (measured: Ardia, for each page).
-// A disabled owner is behind a modal dialog, which would not follow it.
+// owner of a frameless one that lies within it. An app can lay a frameless
+// window of its own over its framed one and give it the keyboard (measured:
+// Ardia, for each page), and that window moves with its owner. One that
+// reaches past its owner, such as a floating panel, would stay behind, and so
+// would a modal dialog, whose owner is disabled.
 HWND DockTarget(HWND foreground) {
   HWND hwnd = GetAncestor(foreground, GA_ROOT);
   while (hwnd && IsWindowVisible(hwnd) && !Framed(hwnd)) {
-    hwnd = GetWindow(hwnd, GW_OWNER);
-    if (hwnd && !IsWindowEnabled(hwnd)) return nullptr;
+    HWND owner = GetWindow(hwnd, GW_OWNER);
+    RECT inner, outer, both;
+    if (!owner || !IsWindowEnabled(owner) || !GetWindowRect(hwnd, &inner) || !GetWindowRect(owner, &outer) ||
+        !IntersectRect(&both, &inner, &outer) || !EqualRect(&both, &inner)) {
+      return nullptr;
+    }
+    hwnd = owner;
   }
   if (!hwnd || hwnd == GetShellWindow() || !IsWindowVisible(hwnd) || DesktopOrTaskbar(hwnd)) return nullptr;
   return hwnd;
