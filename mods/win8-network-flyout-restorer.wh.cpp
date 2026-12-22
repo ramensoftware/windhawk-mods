@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id             win8-network-flyout-restorer
-// @name           Windows 8 Network Flyout Recreation
+// @name           Windows 8/8.1 Network Flyout Recreation
 // @description    This mod recreates the Windows 8/8.1 network flyout, or restores the original one on older Windows builds
 // @version        2.0.0
 // @author         babamohammed
@@ -11,7 +11,7 @@
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Windows 8 Network Flyout Recreation
+# Windows 8/8.1 Network Flyout Recreation
 
 This mod recreates the Windows 8/8.1 network flyout and restores, when possible, the original one on Windows 10 and Windows 11.
 Version 2.0.0 replaces the previous implementation with a recreation, while retaining best-effort restoration on supported older builds. It displays available Wi-Fi networks and supports connecting, disconnecting, Ethernet, privacy mode, and several interface languages.
@@ -25,6 +25,9 @@ Version 2.0.0 replaces the previous implementation with a recreation, while reta
 
 ## Recreated layouts
 The recreation defaults to **Windows 8.1**; choose **Windows 8** in Flyout style to use the compact layout. Native restoration uses the system flyout and does not follow this setting. The Windows 8.1 Wi-Fi switch controls the software radio state of all enumerated WLAN adapters/PHYs. Hardware radio switches, airplane mode, administrator policy, drivers and permissions can prevent a change. Mixed or unavailable state is shown as unknown rather than guessed. The airplane-mode switch uses an undocumented Windows service and is experimental.
+
+## Related mod
+[Windows 7 Network Flyout Recreation](https://windhawk.net/mods/win7-network-flyout-recreation) recreates the Windows 7 taskbar popup. This mod recreates the different Windows 8/8.1 Charms-style pane and also offers best-effort native restoration on supported older builds. Both intercept the network tray icon, so use only one at a time.
 
 ## Requirements
 - Windows 10 or Windows 11; on Windows 11, a Windows 10-style taskbar such as ExplorerPatcher may be required for tray interception.
@@ -5952,9 +5955,9 @@ static void HandleNetworkIconClick() {
         return;
     lastClickTime = currentTime;
     if (s_flyoutWasVisibleOnDown) {
-        if (g_hWndFlyout && IsWindow(g_hWndFlyout))
-            HideFlyoutVisual(g_hWndFlyout);
-        ClearKeyboardFocus();
+        // Marshal the hide to the flyout owner; animation and timers must
+        // never be driven from Explorer's taskbar thread.
+        HideFlyoutWindow();
         return;
     }
     // Never run ToggleFlyoutWindow on the tray/UI thread: WLAN/COM work
