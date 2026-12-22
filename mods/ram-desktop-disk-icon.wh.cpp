@@ -1,10 +1,10 @@
 // ==WindhawkMod==
 // @id              ram-desktop-disk-icon
 // @name            Ram Desktop Disk Icon Fix
-// @name:zh-CN      桌面显示U盘图标
+// @name:zh-CN      桌面显示U盘图标（修复版）
 // @description     Displays external storage devices as native desktop icons; fork fixing double-click activation from other Explorer processes
-// @description:zh-CN 将外接存储设备以系统桌面图标的形式呈现
-// @version         1.0.1
+// @description:zh-CN 将外接存储设备以系统桌面图标的形式呈现；修复版将 CLSID 定义镜像到 HKCU，解决在其他 Explorer 进程中双击打开失败的问题
+// @version         1.0.2
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @license         GPL-3.0
@@ -14,21 +14,36 @@
 
 // Source code is published under The GNU General Public License v3.0.
 //
-// For bug reports and feature requests, please open an issue here:
-// https://github.com/AomiRaku/desktop-disk-icon/issues
+// This is a Ram ByteStoreTech fork of Desktop Disk Icon by Raku Inkyetta
+// (original project: https://github.com/AomiRaku/desktop-disk-icon).
+// The original author retains credit for the original mod; this fork only
+// adds the HKCU CLSID mirror described in the README.
 //
-// For pull requests, development takes place here:
-// https://github.com/AomiRaku/desktop-disk-icon
+// Bug reports and pull requests for THIS fork:
+// https://github.com/RamByteStoreTech/windhawk-mods/issues
+//
+// Bug reports for the original mod (without this fork's HKCU mirror):
+// https://github.com/AomiRaku/desktop-disk-icon/issues
 
 // ==WindhawkModReadme==
 /*
-# Desktop Disk Icon / 桌面显示U盘图标
+# Ram Desktop Disk Icon Fix / 桌面显示U盘图标（修复版）
 
 > 中文描述在下方，请继续向下滚动查看。
 > English first; the Chinese section is at the bottom.
 
 Renders external storage devices as native Windows desktop icons, in a manner comparable to how
 mounted volumes appear on the macOS desktop.
+
+This is a fork of **Desktop Disk Icon** by **Raku Inkyetta**
+(<https://github.com/AomiRaku/desktop-disk-icon>), with one fix: double-clicking a desktop drive
+icon also works when Windows opens the drive in a different Explorer process (for example with
+folder windows in a separate process / `SeparateProcess`), instead of failing with a "no app
+associated" error or doing nothing.
+
+> **Do not enable this fork and the original Desktop Disk Icon mod at the same time.** They use
+> the same CLSID range, redirect the same registry reads and clean up the same
+> `Shell Extensions\Cached` values, so they interfere with each other. Enable only one of them.
 
 ## Features
 
@@ -56,24 +71,56 @@ The mod runs inside `explorer.exe`, listens for the shell's drive and media chan
 notifications, and additionally polls at a configurable interval. Every synchronization pass
 brings the desktop icons in line with the devices that are currently attached.
 
-## Cleanup behaviour
+## Registry writes and cleanup behaviour
 
 - The desktop namespace item definitions live in a private hive (`RegLoadAppKey`) inside the
-  mod's storage, and four registry read hooks redirect Explorer's reads of `Desktop\NameSpace`
-  and `Software\Classes\CLSID` to that hive. This Ram ByteStoreTech fork additionally mirrors
-  only each CLSID definition into the real per-user `HKCU\Software\Classes\CLSID` key, without
-  mirroring the Desktop namespace node. That lets COM activation find the delegated folder when
-  Windows opens the drive in another Explorer process, fixing "no app associated" errors and
-  inert double-clicks. Mirrored CLSID keys are removed when a drive is disconnected or the mod
-  is unloaded.
-- The bookkeeping values the shell writes under `Shell Extensions\Cached` are removed on unload.
-- Unplugging a device deletes the corresponding item; disabling or uninstalling the mod deletes
-  every item created by it.
+  mod's storage, and four registry read hooks redirect the desktop Explorer process's reads of
+  `Desktop\NameSpace` and `Software\Classes\CLSID` to that hive.
+- **This fork also writes to the real per-user registry.** For each shown drive it mirrors only
+  that drive's CLSID definition into
+  `HKCU\Software\Classes\CLSID\{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4Axx}` (`xx` encodes the drive
+  letter). The mirrored key contains exactly: the default value and `DisplayName` (the icon
+  name), `InProcServer32` (default `%SystemRoot%\system32\shell32.dll`, `ThreadingModel` =
+  `Apartment`), `Instance\CLSID` (the shell delegated-folder CLSID),
+  `Instance\InitPropertyBag` (`Attributes`, `TargetFolderPath` = the volume root),
+  `DefaultIcon` (when the shell reports an icon location) and `ShellFolder`
+  (`FolderValueFlags`, `Attributes`). The `Desktop\NameSpace` node is **not** mirrored, so no
+  duplicate desktop icon is created. This mirror is what lets COM activation find the delegated
+  folder when Windows opens the drive in another Explorer process, where this mod and its hooks
+  intentionally do not run. Values are only rewritten when they are missing or have changed.
+- The mirror is enabled by default because it is the fix this fork exists for; turning it off in
+  the settings brings back the original double-click failure in separate Explorer processes.
+  Turning it off removes the mirrored keys on the next synchronization.
+- Mirrored CLSID keys are removed when a drive is disconnected, when the mod unloads normally,
+  and stale leftovers for all drive letters are removed at the next start, before the worker
+  recreates the current items.
+- **Possible leftovers:** `Wh_ModUninit` does not run when Explorer terminates, which includes
+  sign-out, shutdown, Explorer restart and crashes. In those cases a mirrored CLSID key for an
+  attached drive can remain in `HKCU\Software\Classes\CLSID` after the reboot, until this mod
+  next starts in the desktop Explorer process and cleans it up. If the mod is never started
+  again (for example it is disabled or uninstalled while Explorer is not running), those keys
+  can remain indefinitely; they can be deleted manually under
+  `HKCU\Software\Classes\CLSID` (keys starting with `{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4A`).
+  The same applies to the bookkeeping values the shell writes under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Cached` for these CLSIDs:
+  they are removed on normal unload and at the next start, but can remain if the mod never
+  starts again.
+- Unplugging a device deletes the corresponding item; disabling or uninstalling the mod while
+  Explorer is running deletes every item created by it.
 - The mod only acts in the Explorer process that owns the desktop window; other `explorer.exe`
-  instances (folder windows in a separate process, `explorer.exe /select,` and similar short-lived
-  processes) are skipped, so the hooks never run there and those windows do not show the items.
+  instances (folder windows in a separate process, `explorer.exe /select,` and similar
+  short-lived processes) are skipped, so the hooks never run there. The HKCU mirror is what
+  makes double-click activation work in those processes anyway.
 - Updating the mod takes effect immediately; no Explorer restart is required, because the item is
   served by the shell itself.
+
+## Bug reports
+
+- Problems with this fork (including the HKCU mirror): report them to the Ram ByteStoreTech
+  fork, <https://github.com/RamByteStoreTech/windhawk-mods/issues>.
+- Problems with the original mod, without this fork: report them to the original author,
+  <https://github.com/AomiRaku/desktop-disk-icon/issues>. Please do not report fork-specific
+  behaviour to the original author.
 
 ## Known limitations
 
@@ -88,13 +135,20 @@ brings the desktop icons in line with the devices that are currently attached.
 
 ## Links
 
-- Original author: Raku Inkyetta (GPL-3.0)
+- Original author: Raku Inkyetta (GPL-3.0) — all credit for the original mod
 - Original project: <https://github.com/AomiRaku/desktop-disk-icon>
-- Ram ByteStoreTech fork: <https://github.com/RamByteStoreTech/windhawk-mods>
+- Ram ByteStoreTech fork (this mod): <https://github.com/RamByteStoreTech/windhawk-mods>
 
 ---
 
 # 中文部分
+
+本模组是 Raku Inkyetta 的 **Desktop Disk Icon**（<https://github.com/AomiRaku/desktop-disk-icon>）
+的修复版 fork：当 Windows 在另一个 Explorer 进程中打开驱动器时（例如文件夹窗口使用单独进程 /
+`SeparateProcess`），双击桌面驱动器图标也能正常打开，不再出现“没有关联的应用”错误或毫无反应。
+
+> **请勿同时启用本修复版与原版 Desktop Disk Icon。** 两者使用相同的 CLSID 范围、重定向相同的
+> 注册表读取，并清理相同的 `Shell Extensions\Cached` 值，会互相干扰。只能启用其中一个。
 
 ## 功能
 
@@ -116,17 +170,43 @@ brings the desktop icons in line with the devices that are currently attached.
 模组运行于 `explorer.exe`，监听 shell 的驱动器与介质变更通知，并以定时轮询作为补充；
 每次同步均使桌面图标与当前设备状态保持一致。
 
-## 清理行为
+## 注册表写入与清理行为
 
-- **不写系统注册表。** 项的定义放在模组存储目录下的私有 hive 中（`RegLoadAppKey`），并用 4 个
-  注册表读取 hook 把资源管理器对 `Desktop\NameSpace` 与 `Software\Classes\CLSID` 的读取重定向
-  到该 hive。因此这些项只存在于资源管理器内部，模组卸载后立即消失。
-- 资源管理器写进 `Shell Extensions\Cached` 的书签值会在卸载时清除。
-- 拔出设备时删除对应项；禁用或卸载模组时删除全部由本模组创建的项目。
+- 项的定义放在模组存储目录下的私有 hive 中（`RegLoadAppKey`），并用 4 个注册表读取 hook 把
+  桌面资源管理器进程对 `Desktop\NameSpace` 与 `Software\Classes\CLSID` 的读取重定向到该 hive。
+- **本修复版还会写入真实的当前用户注册表。** 对每个显示的驱动器，它只把该驱动器的 CLSID 定义
+  镜像到 `HKCU\Software\Classes\CLSID\{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4Axx}`（`xx` 编码盘符）。
+  镜像键包含且仅包含：默认值与 `DisplayName`（图标名称）、`InProcServer32`（默认值为
+  `%SystemRoot%\system32\shell32.dll`，`ThreadingModel` 为 `Apartment`）、`Instance\CLSID`
+  （shell 委托文件夹 CLSID）、`Instance\InitPropertyBag`（`Attributes`、`TargetFolderPath` 为卷
+  根目录）、`DefaultIcon`（当 shell 提供图标位置时）以及 `ShellFolder`（`FolderValueFlags`、
+  `Attributes`）。`Desktop\NameSpace` 节点**不会**被镜像，因此不会产生重复的桌面图标。正是这个
+  镜像使 COM 激活能在另一个 Explorer 进程（本模组与 hook 按设计不在那里运行）中找到委托文件夹。
+  只有当值缺失或发生变化时才会重写。
+- 镜像默认启用，因为它正是本修复版存在的目的；在设置中关闭它会使单独 Explorer 进程中的双击
+  再次失败。关闭后，镜像键会在下一次同步时被删除。
+- 镜像 CLSID 键会在驱动器断开时、模组正常卸载时被删除；下次启动时也会在工作线程重建当前项
+  之前，清除所有盘符的残留键。
+- **可能的残留：** 当 Explorer 终止时（包括注销、关机、Explorer 重启与崩溃），`Wh_ModUninit`
+  不会运行。此时已连接驱动器的镜像 CLSID 键可能在重启后仍留在
+  `HKCU\Software\Classes\CLSID` 中，直到本模组下次在桌面 Explorer 进程中启动并清理为止。如果
+  模组再也不启动（例如在 Explorer 未运行时被禁用或卸载），这些键可能长期残留；可在
+  `HKCU\Software\Classes\CLSID` 下手动删除以 `{D3F0A1B2-C3D4-4E5F-8A9B-0C1D2E3F4A` 开头的键。
+  shell 为这些 CLSID 写进
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Cached` 的书签值同理：正常
+  卸载与下次启动时会清除，但如果模组再也不启动则可能残留。
+- 拔出设备时删除对应项；在 Explorer 运行时禁用或卸载模组时删除全部由本模组创建的项目。
 - 模组只在拥有桌面窗口的资源管理器进程中工作；其他 `explorer.exe` 实例（在单独进程中打开
-  文件夹窗口、`explorer.exe /select,` 等短命进程）会被跳过：hook 不会装在那里，那些窗口也
-  不会显示这些项。
+  文件夹窗口、`explorer.exe /select,` 等短命进程）会被跳过，hook 不会装在那里。HKCU 镜像正是
+  使双击激活在那些进程中也能工作的原因。
 - 更新模组即时生效，无需重启资源管理器（项本身由系统实现）。
+
+## 问题反馈
+
+- 本修复版的问题（包括 HKCU 镜像）：请反馈到 Ram ByteStoreTech fork，
+  <https://github.com/RamByteStoreTech/windhawk-mods/issues>。
+- 原版模组（不含本修复版）的问题：请反馈给原作者，
+  <https://github.com/AomiRaku/desktop-disk-icon/issues>。请勿把本修复版特有的行为反馈给原作者。
 
 ## 已知限制
 
@@ -138,7 +218,9 @@ brings the desktop icons in line with the devices that are currently attached.
 
 ## 相关链接
 
-- GitHub：<https://github.com/AomiRaku/desktop-disk-icon>
+- 原作者：Raku Inkyetta（GPL-3.0）——原版模组的全部功劳归原作者
+- 原版项目：<https://github.com/AomiRaku/desktop-disk-icon>
+- Ram ByteStoreTech 修复版（本模组）：<https://github.com/RamByteStoreTech/windhawk-mods>
 
 */
 // ==/WindhawkModReadme==
@@ -166,6 +248,12 @@ brings the desktop icons in line with the devices that are currently attached.
   $description: Also shows empty card reader slots and optical drives without a disc.
   $description:zh-CN: 同时显示未插入存储卡的读卡器插槽，以及未放入光盘的光盘驱动器。
 
+- mirrorClsidToHkcu: true
+  $name: Mirror CLSID to HKCU (double-click fix)
+  $name:zh-CN: 将 CLSID 镜像到 HKCU（双击修复）
+  $description: Writes each drive item's CLSID definition to HKCU\Software\Classes\CLSID so double-click works when the drive opens in another Explorer process. Enabled by default because it is this fork's fix; turning it off removes the mirrored keys and brings back the original double-click failure in separate Explorer processes.
+  $description:zh-CN: 将每个驱动器项的 CLSID 定义写入 HKCU\Software\Classes\CLSID，使驱动器在另一个 Explorer 进程中打开时双击也能工作。默认启用，因为它正是本修复版的修复；关闭会删除镜像键，并使单独 Explorer 进程中的双击再次失败。
+
 - pollSeconds: 0
   $name: Polling interval (seconds)
   $name:zh-CN: 轮询间隔（秒）
@@ -176,17 +264,12 @@ brings the desktop icons in line with the devices that are currently attached.
 
 #include <windows.h>
 #include <dbt.h>
-#include <shlguid.h>
 #include <shlobj.h>
 #include <sddl.h>
-#include <shobjidl.h>
 #include <winioctl.h>
 
 #include <atomic>
-#include <iterator>
-#include <map>
 #include <mutex>
-#include <new>
 #include <set>
 #include <string>
 #include <utility>
@@ -214,6 +297,7 @@ struct Settings {
     bool includeExternalFixed = true;
     bool includeOptical = true;
     bool showEmptyDrives = false;
+    bool mirrorClsidToHkcu = true;
     int pollSeconds = 0;
 };
 
@@ -246,6 +330,7 @@ void LoadSettings() {
     s.includeExternalFixed = Wh_GetIntSetting(L"includeExternalFixed") != 0;
     s.includeOptical = Wh_GetIntSetting(L"includeOptical") != 0;
     s.showEmptyDrives = Wh_GetIntSetting(L"showEmptyDrives") != 0;
+    s.mirrorClsidToHkcu = Wh_GetIntSetting(L"mirrorClsidToHkcu") != 0;
 
 
     int pollSeconds = Wh_GetIntSetting(L"pollSeconds");
@@ -397,8 +482,6 @@ void AddDriveDevices(const Settings& settings, std::vector<Device>& out) {
 // 前置声明：定义在下方（见「shell 通知：一律异步发送」）。
 void NotifyShell(LONG event, PCWSTR path = nullptr);
 
-// 扫描桌面目录，找出本模组创建的快捷方式：标记 -> 路径。
-// 选一个不会和用户自己的文件冲突的名字。
 // ---------------------------------------------------------------------------
 // shell 通知：直接在调用线程上发出
 //
@@ -418,7 +501,8 @@ void NotifyShell(LONG event, PCWSTR path) {
 // ---------------------------------------------------------------------------
 // 命名空间项：像“此电脑 / 回收站”那样的桌面图标（没有快捷方式箭头）
 //
-// 每个盘符一个 CLSID，注册到 HKCU 的 Classes\CLSID 与 Desktop\NameSpace。
+// 每个盘符一个 CLSID：定义在私有 hive 中（Classes\CLSID 与 Desktop\NameSpace），
+// 本修复版另外把 CLSID 定义镜像到真实 HKCU\Software\Classes\CLSID（见下方 Ram fork）。
 // 项本身由 shell 自带的委托文件夹实现：InProcServer32 指向 shell32.dll，
 // Instance\InitPropertyBag\TargetFolderPath 指向该卷根目录。
 // 因此枚举、打开、右键菜单、图标都与真实目录一致，桌面上没有 .lnk 文件。
@@ -469,14 +553,17 @@ int DriveIndexFromNamespaceClsid(const std::wstring& clsid) {
 }
 
 // ---------------------------------------------------------------------------
-// 私有 hive：项的定义不再写进系统注册表
+// 私有 hive：桌面项定义放在私有 hive，CLSID 定义另外镜像到真实 HKCU
 //
-// 定义放在模组存储目录下的 <用户>-shell.hiv（RegLoadAppKeyW 加载），只在内存里映射，
-// 不写 HKCU。再用 4 个注册表读取 hook 把 explorer 对这些路径的读取重定向到 hive：
+// 定义放在模组存储目录下的 <用户>-shell.hiv（RegLoadAppKeyW 加载）。再用 4 个注册表
+// 读取 hook 把桌面 explorer 对这些路径的读取重定向到 hive。本修复版另外把每个 CLSID
+// 定义镜像到真实 HKCU\Software\Classes\CLSID（见下方 Ram fork），以便其他 Explorer
+// 进程也能激活该项；Desktop\NameSpace 节点不镜像。
 //   Software\Classes\CLSID\{…}            -> hive Classes\CLSID\{…}
 //   …\Desktop\NameSpace\{…}               -> hive NameSpaceNodes\{…}
 //   …\Desktop\NameSpace（容器本身）        -> 真实键 + 追加 hive 中的项
-// 因此这些项只对资源管理器可见，且模组卸载后立即消失。
+// 桌面项只对桌面资源管理器进程可见；镜像键在断开/正常卸载/下次启动时清除，
+// 但 Explorer 异常终止（注销/关机/崩溃）时可能残留到下次启动，详见 README。
 // ---------------------------------------------------------------------------
 
 HKEY g_hive = nullptr;
@@ -668,54 +755,149 @@ void RemoveCachedShellExtensions() {
 // Ram fork: mirror only the CLSID definition into real HKCU Classes.
 // The desktop item still comes from the private hive, but COM activation can
 // now succeed in a separate Explorer process where this mod/hooks are absent
-// (SeparateProcess / folder windows). NameSpace node is NOT mirrored, so no
-// duplicate desktop icon is created. Mirrored CLSIDs are removed on sweep and
-// unload, using the same drive-index CLSID template as the original mod.
-bool RamSetRegString(PCWSTR subKey, PCWSTR valueName, PCWSTR value) {
-    HKEY key = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, subKey, 0, nullptr,
-                        REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &key,
-                        nullptr) != ERROR_SUCCESS) return false;
-    LSTATUS st = RegSetValueExW(key, valueName, 0, REG_SZ,
-        (const BYTE*)value, (DWORD)((wcslen(value)+1)*sizeof(WCHAR)));
-    RegCloseKey(key);
-    return st == ERROR_SUCCESS;
-}
-bool RamSetRegDword(PCWSTR subKey, PCWSTR valueName, DWORD value) {
-    HKEY key = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, subKey, 0, nullptr,
-                        REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &key,
-                        nullptr) != ERROR_SUCCESS) return false;
-    LSTATUS st = RegSetValueExW(key, valueName, 0, REG_DWORD,
-        (const BYTE*)&value, sizeof(value));
-    RegCloseKey(key);
-    return st == ERROR_SUCCESS;
-}
-void RamMirrorClsidToHkcu(const Device& device, const std::wstring& clsid,
-                          const std::wstring& iconLocation) {
-    std::wstring base = std::wstring(L"Software\\Classes\\CLSID\\") + clsid;
-    bool ok = true;
-    ok &= RamSetRegString(base.c_str(), nullptr, device.name.c_str());
-    ok &= RamSetRegString(base.c_str(), kValueDisplayName, device.name.c_str());
-    ok &= RamSetRegString((base+L"\\InProcServer32").c_str(), nullptr,
-                          L"%SystemRoot%\\system32\\shell32.dll");
-    ok &= RamSetRegString((base+L"\\InProcServer32").c_str(), L"ThreadingModel", L"Apartment");
-    ok &= RamSetRegString((base+L"\\Instance").c_str(), L"CLSID", kDelegateFolderClsid);
-    ok &= RamSetRegDword((base+L"\\Instance\\InitPropertyBag").c_str(), L"Attributes", 0x11);
-    ok &= RamSetRegString((base+L"\\Instance\\InitPropertyBag").c_str(),
-                          L"TargetFolderPath", device.targetPath.c_str());
-    if (!iconLocation.empty())
-        ok &= RamSetRegString((base+L"\\DefaultIcon").c_str(), nullptr, iconLocation.c_str());
-    ok &= RamSetRegDword((base+L"\\ShellFolder").c_str(), L"FolderValueFlags", 0x28);
-    ok &= RamSetRegDword((base+L"\\ShellFolder").c_str(), L"Attributes", 0xF080004D);
-    if (!ok) Wh_Log(L"Ram fork: HKCU CLSID mirror failed for %s", clsid.c_str());
-}
-void RamRemoveMirroredClsid(const std::wstring& clsid) {
-    std::wstring base = std::wstring(L"Software\\Classes\\CLSID\\") + clsid;
-    RegDeleteTreeW(HKEY_CURRENT_USER, base.c_str());
+// (SeparateProcess / folder windows). The NameSpace node is NOT mirrored, so
+// no duplicate desktop icon is created. Mirrored CLSIDs are removed on sweep,
+// on normal unload, and stale leftovers are removed at the next start
+// (Wh_ModAfterInit -> RemoveAllNamespaceItems). If Explorer terminates without
+// Wh_ModUninit (sign-out, shutdown, restart, crash), a mirrored key can remain
+// until that next start; see the README.
+//
+// All mirror access goes through a handle to Software\Classes\CLSID with
+// paths relative to that handle ("{CLSID}", "{CLSID}\InProcServer32", ...).
+// A full "Software\Classes\CLSID\{CLSID}" path relative to
+// HKEY_CURRENT_USER is exactly what MapToHive redirects to the private hive,
+// so reading/comparing/deleting through the full path while the hooks are
+// installed could touch the hive copy instead of the real HKCU key. The
+// parent path itself does not match the redirect, and a bare "{CLSID}"
+// relative to the parent handle does not match it either.
+bool RamOpenClsidRoot(bool create, HKEY* root) {
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\CLSID", 0,
+                      KEY_READ | KEY_WRITE, root) == ERROR_SUCCESS) {
+        return true;
+    }
+    if (!create) {
+        return false;
+    }
+    return RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\CLSID", 0,
+                           nullptr, REG_OPTION_NON_VOLATILE,
+                           KEY_READ | KEY_WRITE, nullptr, root,
+                           nullptr) == ERROR_SUCCESS;
 }
 
-// 清掉旧版本可能留在真实 HKCU 里的持久/易失项，避免与 hook 提供的项重复。
+bool RamOpenOrCreateRelative(HKEY root, const std::wstring& subKey, HKEY* key) {
+    if (RegOpenKeyExW(root, subKey.c_str(), 0, KEY_READ | KEY_WRITE, key) ==
+        ERROR_SUCCESS) {
+        return true;
+    }
+    return RegCreateKeyExW(root, subKey.c_str(), 0, nullptr,
+                           REG_OPTION_NON_VOLATILE, KEY_READ | KEY_WRITE,
+                           nullptr, key, nullptr) == ERROR_SUCCESS;
+}
+
+// Write only when the existing value is missing, has the wrong type, or
+// differs, so repeated sync/poll passes do not rewrite the real HKCU hive.
+bool RamEnsureRegString(HKEY root, const std::wstring& subKey,
+                        PCWSTR valueName, PCWSTR value) {
+    HKEY key = nullptr;
+    if (!RamOpenOrCreateRelative(root, subKey, &key)) {
+        return false;
+    }
+    const DWORD expectedSize = (DWORD)((wcslen(value) + 1) * sizeof(WCHAR));
+    DWORD type = 0;
+    DWORD size = 0;
+    bool unchanged =
+        RegQueryValueExW(key, valueName, nullptr, &type, nullptr, &size) ==
+            ERROR_SUCCESS &&
+        type == REG_SZ && size == expectedSize;
+    if (unchanged) {
+        std::vector<WCHAR> existing(expectedSize / sizeof(WCHAR));
+        DWORD readSize = expectedSize;
+        unchanged =
+            RegQueryValueExW(key, valueName, nullptr, &type,
+                             (BYTE*)existing.data(), &readSize) ==
+                ERROR_SUCCESS &&
+            wcscmp(existing.data(), value) == 0;
+    }
+    LSTATUS status = ERROR_SUCCESS;
+    if (!unchanged) {
+        status = RegSetValueExW(key, valueName, 0, REG_SZ,
+                                (const BYTE*)value, expectedSize);
+    }
+    RegCloseKey(key);
+    return status == ERROR_SUCCESS;
+}
+
+bool RamEnsureRegDword(HKEY root, const std::wstring& subKey,
+                       PCWSTR valueName, DWORD value) {
+    HKEY key = nullptr;
+    if (!RamOpenOrCreateRelative(root, subKey, &key)) {
+        return false;
+    }
+    DWORD type = 0;
+    DWORD existing = 0;
+    DWORD size = sizeof(existing);
+    bool unchanged =
+        RegQueryValueExW(key, valueName, nullptr, &type, (BYTE*)&existing,
+                         &size) == ERROR_SUCCESS &&
+        type == REG_DWORD && size == sizeof(existing) && existing == value;
+    LSTATUS status = ERROR_SUCCESS;
+    if (!unchanged) {
+        status = RegSetValueExW(key, valueName, 0, REG_DWORD,
+                                (const BYTE*)&value, sizeof(value));
+    }
+    RegCloseKey(key);
+    return status == ERROR_SUCCESS;
+}
+
+void RamMirrorClsidToHkcu(const Device& device, const std::wstring& clsid,
+                          const std::wstring& iconLocation) {
+    HKEY root = nullptr;
+    if (!RamOpenClsidRoot(true, &root)) {
+        Wh_Log(L"Ram fork: cannot open HKCU CLSID root for %s", clsid.c_str());
+        return;
+    }
+    bool ok = true;
+    ok &= RamEnsureRegString(root, clsid, nullptr, device.name.c_str());
+    ok &= RamEnsureRegString(root, clsid, kValueDisplayName,
+                             device.name.c_str());
+    ok &= RamEnsureRegString(root, clsid + L"\\InProcServer32", nullptr,
+                             L"%SystemRoot%\\system32\\shell32.dll");
+    ok &= RamEnsureRegString(root, clsid + L"\\InProcServer32",
+                             L"ThreadingModel", L"Apartment");
+    ok &= RamEnsureRegString(root, clsid + L"\\Instance", L"CLSID",
+                             kDelegateFolderClsid);
+    ok &= RamEnsureRegDword(root, clsid + L"\\Instance\\InitPropertyBag",
+                            L"Attributes", 0x11);
+    ok &= RamEnsureRegString(root, clsid + L"\\Instance\\InitPropertyBag",
+                             L"TargetFolderPath", device.targetPath.c_str());
+    if (!iconLocation.empty()) {
+        ok &= RamEnsureRegString(root, clsid + L"\\DefaultIcon", nullptr,
+                                 iconLocation.c_str());
+    } else {
+        // No icon location reported now: drop any stale mirrored DefaultIcon
+        // instead of leaving an outdated one behind. Missing key is fine.
+        RegDeleteTreeW(root, (clsid + L"\\DefaultIcon").c_str());
+    }
+    ok &= RamEnsureRegDword(root, clsid + L"\\ShellFolder",
+                            L"FolderValueFlags", 0x28);
+    ok &= RamEnsureRegDword(root, clsid + L"\\ShellFolder", L"Attributes",
+                            0xF080004D);
+    RegCloseKey(root);
+    if (!ok) {
+        Wh_Log(L"Ram fork: HKCU CLSID mirror failed for %s", clsid.c_str());
+    }
+}
+
+void RamRemoveMirroredClsid(const std::wstring& clsid) {
+    HKEY root = nullptr;
+    if (!RamOpenClsidRoot(false, &root)) {
+        return;
+    }
+    // Relative to the CLSID root handle, so the read hooks cannot redirect
+    // the deletion into the private hive (see the Ram fork note above).
+    RegDeleteTreeW(root, clsid.c_str());
+    RegCloseKey(root);
+}
 
 // ---- 注册表读取 hook -------------------------------------------------------
 
@@ -998,7 +1180,7 @@ std::wstring GetDriveIconLocation(PCWSTR root) {
 
 // 返回 true 表示注册表有变化（新建或取值不同）——这种变化必须配一次
 // SHChangeNotify(SHCNE_ASSOCCHANGED)，否则桌面不会重新枚举、插拔不生效。
-bool SyncNamespaceItem(const Device& device) {
+bool SyncNamespaceItem(const Device& device, bool mirrorClsidToHkcu) {
     if (!g_hive) {
         return false;
     }
@@ -1041,7 +1223,13 @@ bool SyncNamespaceItem(const Device& device) {
         HiveSetString(clsidKey + L"\\DefaultIcon", nullptr,
                       iconLocation.c_str());
     }
-    RamMirrorClsidToHkcu(device, clsid, iconLocation);
+    if (mirrorClsidToHkcu) {
+        RamMirrorClsidToHkcu(device, clsid, iconLocation);
+    } else {
+        // Mirror disabled in settings: make sure no mirrored key is left
+        // behind from when it was enabled.
+        RamRemoveMirroredClsid(clsid);
+    }
     HiveSetDword(clsidKey + L"\\ShellFolder", L"FolderValueFlags", 0x28);
     HiveSetDword(clsidKey + L"\\ShellFolder", L"Attributes", 0xF080004D);
     HiveSetString(nodeKey, nullptr, device.name.c_str());
@@ -1124,7 +1312,7 @@ bool RemoveAllNamespaceItems() {
 
 // 进程内第一次同步时强制刷新一次桌面命名空间（接管已有项、清掉遗留）。
 bool g_namespaceRefreshDone = false;
-// 通知限流：桌面刷新较重，最多每 2 秒一次（正常情况下只在增删时触发）。
+// 通知限流：桌面刷新较重，最多每 1 秒一次（正常情况下只在增删时触发）。
 constexpr DWORD kNamespaceNotifyIntervalMs = 1000;
 
 DWORD g_lastNamespaceNotifyTick = 0;
@@ -1168,7 +1356,7 @@ void Reconcile() {
             continue;
         }
         namespaceIndexes.insert(index);
-        namespaceChanged |= SyncNamespaceItem(device);
+        namespaceChanged |= SyncNamespaceItem(device, settings.mirrorClsidToHkcu);
     }
     namespaceChanged |= SweepNamespaceItems(namespaceIndexes);
 
@@ -1429,7 +1617,8 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
 
-    // 私有 hive：项的定义只存在于模组存储目录，不写系统注册表。
+    // 私有 hive：桌面项定义存在于模组存储目录；本修复版另外把 CLSID 定义
+    // 镜像到真实 HKCU（见 Ram fork 与 README），以便其他 Explorer 进程激活。
     if (!OpenHive()) {
         Wh_Log(L"Private hive is not available");
         ReleaseModResources();
@@ -1449,7 +1638,13 @@ void Wh_ModAfterInit() {
 
     // hook 只有在 Wh_ModInit 返回后才真正生效，而工作线程的第一次同步会立刻
     // 发 SHCNE_ASSOCCHANGED。在这里启动线程，保证桌面重新枚举时 hook 已就位。
+    // Clean stale leftovers from a previous run that ended without
+    // Wh_ModUninit (sign-out, shutdown, Explorer restart, crash): mirrored
+    // HKCU CLSID keys for all drive letters, hive items, and the shell's
+    // Shell Extensions\Cached bookkeeping values. The worker then recreates
+    // the items for currently attached drives.
     RemoveAllNamespaceItems();
+    RemoveCachedShellExtensions();
 
     g_thread = CreateThread(nullptr, 0, WorkerThread, nullptr, 0, &g_threadId);
     if (!g_thread) {
