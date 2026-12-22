@@ -2,7 +2,7 @@
 // @id              media-player-dsp
 // @name            Media Player DSP
 // @description     The sound of AudioBurst FX / AudiophileX in Windows Media Player (classic and new), rebuilt from the original's amp presets
-// @version         0.7.7
+// @version         0.7.8
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @include         wmplayer.exe
@@ -5275,6 +5275,9 @@ HMODULE g_comctl = nullptr;
 HMODULE g_dwm = nullptr;
 using DwmGetFn = HRESULT(WINAPI*)(HWND, DWORD, void*, DWORD);
 DwmGetFn g_dwmGet = nullptr;
+HMODULE g_shcore = nullptr;
+using DpiFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+DpiFn g_getDpi = nullptr;  // GetDpiForMonitor
 ULONGLONG g_nextFind = 0;
 bool g_hover = false, g_pressed = false;
 int g_look = -1;   // what the window shows: bit 0 on, bit 1 hover, bit 2 pressed, size << 3
@@ -5320,13 +5323,9 @@ bool FrameRect(HWND h, RECT* r) {
 
 // WMP is scaled to its monitor's DPI whatever its own DPI awareness.
 UINT MonitorDpi(const RECT& r) {
-    using Fn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
-    static const Fn fn = [] {
-        HMODULE m = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        return m ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "GetDpiForMonitor"))) : nullptr;
-    }();
     UINT x = 96, y = 96;
-    if (fn && SUCCEEDED(fn(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), 0 /* effective */, &x, &y)) && x)
+    if (g_getDpi && SUCCEEDED(g_getDpi(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), 0 /* effective */, &x, &y)) &&
+        x)
         return x;
     return 96;
 }
@@ -5543,6 +5542,7 @@ void Apply(Quick q, int value) {
 }
 
 void ShowMenu() {
+    if (g_quit.load()) return;  // the mod is unloading
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
     // Command ids: 1 + quick * 16 + (value + 1); value -1 is an on/off item.
@@ -5653,7 +5653,7 @@ void DestroyButton() {
         UnhookWinEvent(g_hook);
         g_hook = nullptr;
     }
-    // Gone already if the player's window was (it owns the button).
+    // May be gone already: the player's window owns the button.
     if (g_tip && IsWindow(g_tip)) DestroyWindow(g_tip);
     if (g_hwnd && IsWindow(g_hwnd)) DestroyWindow(g_hwnd);
     g_tip = g_hwnd = nullptr;
@@ -5704,14 +5704,26 @@ void Tick() {
     Refresh();
 }
 
+void FreeLibraries() {
+    if (g_comctl) FreeLibrary(g_comctl);
+    g_dwmGet = nullptr;
+    if (g_dwm) FreeLibrary(g_dwm);
+    g_getDpi = nullptr;
+    if (g_shcore) FreeLibrary(g_shcore);
+    g_comctl = g_dwm = g_shcore = nullptr;
+}
+
 DWORD WINAPI ThreadProc(void*) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HINSTANCE self = spectrum::detail::ModuleInstance();
     g_dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (g_dwm)
         g_dwmGet = reinterpret_cast<DwmGetFn>(reinterpret_cast<void*>(GetProcAddress(g_dwm, "DwmGetWindowAttribute")));
-    // The tooltip class: comctl32 is already in WMP's process.
-    g_comctl = LoadLibraryW(L"comctl32.dll");
+    g_shcore = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (g_shcore)
+        g_getDpi = reinterpret_cast<DpiFn>(reinterpret_cast<void*>(GetProcAddress(g_shcore, "GetDpiForMonitor")));
+    // The tooltip class (comctl32 is already in WMP's process).
+    g_comctl = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (g_comctl) {
         using InitFn = BOOL(WINAPI*)(const INITCOMMONCONTROLSEX*);
         auto init = reinterpret_cast<InitFn>(reinterpret_cast<void*>(GetProcAddress(g_comctl, "InitCommonControlsEx")));
@@ -5726,8 +5738,7 @@ DWORD WINAPI ThreadProc(void*) {
     wc.lpszClassName = kClass;
     if (!RegisterClassExW(&wc)) {
         Wh_Log(L"WMP button: RegisterClassEx failed (%lu)", GetLastError());
-        if (g_comctl) FreeLibrary(g_comctl);
-        if (g_dwm) FreeLibrary(g_dwm);
+        FreeLibraries();
         return 0;
     }
     MSG m;
@@ -5746,9 +5757,7 @@ DWORD WINAPI ThreadProc(void*) {
     KillTimer(nullptr, timer);
     DestroyButton();
     UnregisterClassW(kClass, self);
-    if (g_comctl) FreeLibrary(g_comctl);
-    g_dwmGet = nullptr;
-    if (g_dwm) FreeLibrary(g_dwm);
+    FreeLibraries();
     return 0;
 }
 
@@ -5760,9 +5769,13 @@ void Start() {
 void Stop() {
     if (!g_thread) return;
     g_quit = true;
-    if (HWND m = g_menuOwner.load()) PostMessageW(m, WM_CANCELMODE, 0, 0);  // closes the menu
     PostThreadMessageW(g_threadId, kMsgQuit, 0, 0);  // or the timer sees g_quit
-    WaitForSingleObject(g_thread, INFINITE);
+    // An open right-click menu runs a message loop of its own, which
+    // WM_CANCELMODE ends. Sent again until the thread is gone, in case the
+    // menu was opening just now.
+    do {
+        if (HWND m = g_menuOwner.load()) PostMessageW(m, WM_CANCELMODE, 0, 0);
+    } while (WaitForSingleObject(g_thread, 100) == WAIT_TIMEOUT);
     CloseHandle(g_thread);
     g_thread = nullptr;
 }
