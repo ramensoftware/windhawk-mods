@@ -5821,11 +5821,25 @@ static DWORD WaitForMediaRefresh(HANDLE stop, HANDLE wake, ULONGLONG started, DW
 }
 
 using PulseMediaSession=winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession;
+// An unresolved sample is not a new identity. Grace is bounded from the FIRST
+// invalidation, not restarted on every short clip; a positive different site wins immediately.
+struct ServiceLabelLatch {
+    std::wstring name;
+    bool verified=false;
+    double deadline=0.0;
+    void Clear(){name.clear();verified=false;deadline=0.;}
+    void Confirm(std::wstring_view value){if(!value.empty()){name=value;verified=true;deadline=0.;}}
+    void Invalidate(double now){
+        if(verified&&!name.empty()){verified=false;deadline=now+1.5;}
+    }
+    std::wstring_view Display(double now)const{return verified||now<deadline?std::wstring_view(name):std::wstring_view{};}
+};
 struct ConfirmedDockSite {
     PulseMediaSession session{nullptr};
     uint64_t revision=0;
-    std::wstring name;
+    ServiceLabelLatch label;
     double retryAt=0.0;
+    std::wstring track;
 };
 static void ApplyConfirmedDockName(MediaSourceInfo& info,std::wstring_view site) {
     if(site.empty())return;
@@ -6007,8 +6021,10 @@ DWORD WINAPI MediaThreadProc(void*) {
     MediaSourceTracker sourceTracker;
     winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession siteSession{nullptr};
     std::wstring siteTrack,siteName;
+    ServiceLabelLatch activeSiteLabel;
+    uint64_t siteRevision=0;
     std::unordered_map<std::wstring,ConfirmedDockSite> confirmedDockSites;
-    double nextDockProbeAt=0.0;
+    double lastDockProbeAt=-5.0;
     bool lastSitePlaying=false;
     double nextSiteProbe=0.0;
     ULONGLONG pendingSeekBaselineTickCount = 0;
@@ -6136,30 +6152,49 @@ DWORD WINAPI MediaThreadProc(void*) {
                         }
                     }
 
+                    bool activeSiteVerified=false;
                     next.sourceName = MediaSourceDisplayName(next.sourceAppUserModelId);
                     if(IsBrowserMediaSource(next.sourceAppUserModelId)){
                         const auto hintSubtitle=ServiceFromAdvertisedMetadata(properties.Subtitle().c_str());
                         const auto hintAlbum=ServiceFromAdvertisedMetadata(next.albumTitle);
                         const auto hintApp=ServiceFromAdvertisedMetadata(next.sourceName);
                         const double now=NowSeconds();
-                        const bool switched=siteSession!=session||siteTrack!=next.title;
+                        const bool sessionChanged=siteSession!=session;
+                        const bool trackChanged=siteTrack!=next.title;
+                        const bool revisionChanged=siteRevision!=currentSiteRevision;
                         const bool resumed=next.playing&&!lastSitePlaying;
-                        const bool sameVerifiedWebApp=siteSession==session&&!siteName.empty()&&
-                            BrowserFold(next.sourceAppUserModelId).find(L"_crx_")!=std::wstring::npos;
-                        if(switched){siteSession=session;siteTrack=next.title;if(!sameVerifiedWebApp)siteName.clear();nextSiteProbe=0.;}
-                        const auto hint=!hintSubtitle.empty()?hintSubtitle:!hintAlbum.empty()?hintAlbum:hintApp;
-                        if (!hint.empty()) {
-                            siteName=hint;
-                            nextSiteProbe=0.;  // if the direct hint disappears, resolve the caption again
-                        } else if (switched || resumed || (next.playing && now>=nextSiteProbe)) {
-                            const auto resolved=ResolveBrowserMediaService(next.sourceAppUserModelId,next.title,next.playing,next.playing&&next.sourceSessionUnique);
-                            if(!resolved.empty()||!sameVerifiedWebApp)siteName=resolved;
-                            nextSiteProbe=now+(resolved.empty()?((switched||resumed)?.45:3.):10.);
+                        const bool changed=sessionChanged||trackChanged||revisionChanged;
+                        bool seeded=false;
+                        if(sessionChanged){
+                            activeSiteLabel.Clear();
+                            const auto cached=confirmedDockSites.find(next.sourceAppUserModelId);
+                            if(next.sourceSessionUnique&&cached!=confirmedDockSites.end()&&cached->second.session==session){
+                                activeSiteLabel=cached->second.label;
+                                if(cached->second.revision!=currentSiteRevision||cached->second.track!=next.title)
+                                    activeSiteLabel.Invalidate(now);
+                                seeded=activeSiteLabel.verified;
+                            }
+                        }else if(trackChanged||revisionChanged){
+                            activeSiteLabel.Invalidate(now);
                         }
+                        siteSession=session;siteTrack=next.title;siteRevision=currentSiteRevision;
+                        if(changed||resumed)nextSiteProbe=seeded?now+1.0:0.;
+                        const auto hint=!hintSubtitle.empty()?hintSubtitle:!hintAlbum.empty()?hintAlbum:hintApp;
+                        if(!hint.empty()){
+                            activeSiteLabel.Confirm(hint);nextSiteProbe=0.;
+                        }else if((changed&&!seeded)||(resumed&&!seeded)||
+                                  ((next.playing||!activeSiteLabel.Display(now).empty())&&now>=nextSiteProbe)){
+                            const auto resolved=ResolveBrowserMediaService(next.sourceAppUserModelId,next.title,true,next.playing&&next.sourceSessionUnique);
+                            if(!resolved.empty())activeSiteLabel.Confirm(resolved);
+                            nextSiteProbe=now+(resolved.empty()?(!activeSiteLabel.verified&&now<activeSiteLabel.deadline?.3:3.):10.);
+                        }
+                        siteName=activeSiteLabel.Display(now);
+                        activeSiteVerified=activeSiteLabel.verified&&!siteName.empty();
                         lastSitePlaying=next.playing;
                         if(!siteName.empty())next.sourceName=siteName;
                     }else{
                         siteSession=nullptr;
+                        activeSiteLabel.Clear();siteRevision=0;
                         lastSitePlaying=false;
                     }
 
@@ -6248,11 +6283,21 @@ DWORD WINAPI MediaThreadProc(void*) {
                     }
 
                     const auto verifiedSite=ServiceFromAdvertisedMetadata(next.sourceName);
-                    if (currentSiteRevision && notifications.Revision(session)==currentSiteRevision &&
-                        IsBrowserMediaSource(next.sourceAppUserModelId) && !verifiedSite.empty() &&
-                        next.sourceSessionUnique) {
+                    if(currentSiteRevision&&notifications.Revision(session)==currentSiteRevision&&
+                       IsBrowserMediaSource(next.sourceAppUserModelId)&&!verifiedSite.empty()&&
+                       next.sourceSessionUnique&&activeSiteVerified){
+                        ServiceLabelLatch label;label.Confirm(verifiedSite);
                         confirmedDockSites[next.sourceAppUserModelId]={session,currentSiteRevision,
-                            std::wstring(verifiedSite),NowSeconds()+20.0};
+                            std::move(label),NowSeconds()+20.0,next.title};
+                    }else if(next.sourceSessionUnique&&IsBrowserMediaSource(next.sourceAppUserModelId)){
+                        const auto cached=confirmedDockSites.find(next.sourceAppUserModelId);
+                        // Synchronize hold/expiry for the previously verified exact session only.
+                        if(cached!=confirmedDockSites.end()&&cached->second.session==session){
+                            cached->second.label=activeSiteLabel;
+                            cached->second.revision=currentSiteRevision;
+                            cached->second.track=next.title;
+                            if(!activeSiteLabel.verified)cached->second.retryAt=0.;
+                        }
                     }
 
                     next.sourceBadge = MediaSourceBadge(next.sourceName);
@@ -6346,13 +6391,19 @@ DWORD WINAPI MediaThreadProc(void*) {
                         const uint64_t rev=notifications.Revision(peer);
                         if(!rev)continue; // do not persist a label we cannot invalidate
                         const auto found=confirmedDockSites.find(info.aumid);
-                        if(found!=confirmedDockSites.end()&&found->second.session==peer&&
-                           found->second.revision==rev){
-                            ApplyConfirmedDockName(info,found->second.name);
-                            if(dockNow<found->second.retryAt)continue;
+                        bool urgent=false;
+                        if(found!=confirmedDockSites.end()&&found->second.session==peer){
+                            auto& cached=found->second;
+                            if(cached.revision!=rev){
+                                cached.label.Invalidate(dockNow);cached.revision=rev;
+                                cached.retryAt=0.;
+                            }
+                            ApplyConfirmedDockName(info,cached.label.Display(dockNow));
+                            urgent=!cached.label.verified&&!cached.label.Display(dockNow).empty();
+                            if(dockNow<cached.retryAt)continue;
                         }
-                        if(!dockVisible||deferredArtwork||dockNow<nextDockProbeAt)continue;
-                        nextDockProbeAt=dockNow+5.0;
+                        if(!dockVisible||deferredArtwork||dockNow-lastDockProbeAt<(urgent?.3:5.))continue;
+                        lastDockProbeAt=dockNow;
                         dockProbeSession=peer;
                         dockProbeAumid=info.aumid;
                         dockProbeRevision=rev;
@@ -6362,7 +6413,7 @@ DWORD WINAPI MediaThreadProc(void*) {
         } catch (...) {
             confirmedDockSites.clear();
             notifications.Reset();
-            siteSession = nullptr;
+            siteSession = nullptr;activeSiteLabel.Clear();siteRevision=0;
             manager = nullptr;
             if (!loggedUnavailable) {
                 Wh_Log(L"WinRT media session unavailable; media module will fall back to idle.");
@@ -6422,9 +6473,10 @@ DWORD WINAPI MediaThreadProc(void*) {
 
         if(dockProbeSession&&!dockProbeAumid.empty()&&notifications.Revision(dockProbeSession)==dockProbeRevision&&
            WaitForSingleObject(g_stopEvent,0)==WAIT_TIMEOUT){
-            std::wstring site;
+            std::wstring site,probeTrack;
             try{
                 const auto props=dockProbeSession.TryGetMediaPropertiesAsync().get();
+                probeTrack=props.Title().c_str();
                 const auto sub=ServiceFromAdvertisedMetadata(props.Subtitle().c_str());
                 const auto album=ServiceFromAdvertisedMetadata(props.AlbumTitle().c_str());
                 if(!sub.empty())site=sub;
@@ -6432,7 +6484,14 @@ DWORD WINAPI MediaThreadProc(void*) {
                 else site=ResolveBrowserMediaService(dockProbeAumid,props.Title().c_str(),true);
             }catch(...){}
             if(notifications.Revision(dockProbeSession)==dockProbeRevision){
-                confirmedDockSites[dockProbeAumid]={dockProbeSession,dockProbeRevision,site,NowSeconds()+(site.empty()?12.:20.)};
+                auto& cached=confirmedDockSites[dockProbeAumid];
+                const double checkedAt=NowSeconds();
+                if(cached.session!=dockProbeSession){cached={};cached.session=dockProbeSession;}
+                if(cached.revision!=dockProbeRevision||(!cached.track.empty()&&cached.track!=probeTrack))
+                    cached.label.Invalidate(checkedAt);
+                cached.revision=dockProbeRevision;cached.track=probeTrack;
+                if(!site.empty())cached.label.Confirm(site);
+                cached.retryAt=checkedAt+(!site.empty()?20.:(!cached.label.verified&&checkedAt<cached.label.deadline?.3:12.));
                 if(!site.empty()){
                     MediaSourceInfo resolved;ApplyConfirmedDockName(resolved,site);
                     std::lock_guard lock(g_stateMutex);
@@ -6446,8 +6505,12 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
         }
         if(!CurrentSettings()->media){awaitingTrackArtwork=false;}
+        const auto labelNow=NowSeconds();
+        const bool dockRecentlyPainted=g_dockLastPaintTicks.load(std::memory_order_relaxed)&&GetTickCount64()-g_dockLastPaintTicks.load(std::memory_order_relaxed)<2500;
+        const bool pendingLabel=(!activeSiteLabel.verified&&labelNow<activeSiteLabel.deadline)||
+            (dockRecentlyPainted&&std::any_of(confirmedDockSites.begin(),confirmedDockSites.end(),[&](const auto& entry){return !entry.second.label.verified&&labelNow<entry.second.label.deadline;}));
         const DWORD timeout = deferredArtwork || awaitingTrackArtwork ?
-            static_cast<DWORD>(kMediaMinRefreshMs) : kMediaFallbackMs;
+            static_cast<DWORD>(kMediaMinRefreshMs) : pendingLabel?250:kMediaFallbackMs;
         WaitForMediaRefresh(g_stopEvent, g_mediaRefreshEvent, started, timeout);
     }
 
