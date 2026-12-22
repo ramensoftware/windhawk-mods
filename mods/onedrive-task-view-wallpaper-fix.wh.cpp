@@ -4,7 +4,7 @@
 // @description     Cache OneDrive wallpaper pictures locally to repair virtual desktop previews.
 // @version         1.0.0
 // @author          Asteski
-// @github          https://github.com/asteski
+// @github          https://github.com/Asteski
 // @include         windhawk.exe
 // @compilerOptions -lole32 -lruntimeobject -lshell32 -ladvapi32 -luuid
 // @license         MIT
