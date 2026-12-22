@@ -647,7 +647,7 @@ int g_macStyle = 1;
 // clear menu bar; Golden Gate the same glass, more opaque; Sequoia a frosted Dock
 // with smaller corners under a solid menu bar; Leopard light, with a flat glossy shelf.
 float StyleRound() {
-    static const float k[] = {1.0f, 1.0f, 0.42f, 0.12f};
+    static const float k[] = {1.0f, 1.0f, 0.72f, 0.12f};
     return k[std::clamp(g_macStyle, 0, 3)];
 }
 float StyleRim() {
@@ -919,6 +919,14 @@ void LoadSettings() {
         int v = 0;
         g_widgetStyle = OwnSetting(L"iconStyle", &v) ? std::clamp(v, 0, 3) : 0;
         g_macStyle = OwnSetting(L"macStyle", &v) ? std::clamp(v, 0, 3) : 1;
+        if (g_macStyle == 3) {
+            // Leopard (2007) had no desktop widgets, notch or search field on the desktop;
+            // Spotlight lived in the menu bar only. Your own switches come back with the other styles.
+            s.desktopWidgets = false;
+            s.spotlight = false;
+            s.notch = false;
+            s.notchNotifs = false;
+        }
         DWORD a = 0, n = sizeof(a);
         if (RegGetValueW(HKEY_CURRENT_USER, kOwnKey, L"accentColor", RRF_RT_REG_DWORD, nullptr,
                          &a, &n) == ERROR_SUCCESS) {
@@ -2210,6 +2218,9 @@ Media::Brush MakeSheenBrush(DockCtx* c) {
 }
 
 Media::Brush MakeDotBrush(DockCtx* c) {
+    if (g_macStyle == 3) {
+        return Media::SolidColorBrush(wu::Color{0xFF, 0x6C, 0xC8, 0xFF});  // Leopard's blue lights.
+    }
     return Media::SolidColorBrush(c->light ? wu::Color{0xFF, 0x3A, 0x3A, 0x3C}
                                            : wu::Color{0xFF, 0xE5, 0xE5, 0xEA});
 }
@@ -7736,11 +7747,13 @@ bool RenderTopBar(SysStats const& st, LiveStatus const& lv, SYSTEMTIME const& no
     // the app's window never looks like a gap. On the desktop it stays clear.
     // Sequoia and Leopard keep a solid bar on the desktop too; Tahoe and Golden Gate are clear.
     if (!app && (g_macStyle == 2 || g_macStyle == 3)) {
-        SolidBrush back(LightNow() ? Color(g_macStyle == 3 ? 240 : 190, 236, 236, 240) : Color(175, 30, 30, 36));
-        g.FillRectangle(&back, 0, 0, W, H);
-        if (g_macStyle == 3) {  // Leopard's glossy top half.
-            SolidBrush gloss(Color(90, 255, 255, 255));
-            g.FillRectangle(&gloss, 0, 0, W, H / 2);
+        if (g_macStyle == 3) {  // Leopard: a light grey gradient bar.
+            LinearGradientBrush back(PointF(0, 0), PointF(0, (REAL)H), Color(245, 246, 246, 246),
+                                     Color(245, 214, 214, 214));
+            g.FillRectangle(&back, 0, 0, W, H);
+        } else {
+            SolidBrush back(LightNow() ? Color(190, 236, 236, 240) : Color(175, 30, 30, 36));
+            g.FillRectangle(&back, 0, 0, W, H);
         }
         SolidBrush line(LightNow() ? Color(55, 0, 0, 0) : Color(40, 255, 255, 255));
         g.FillRectangle(&line, 0.0f, (float)H - std::max(1.0f, s * 0.6f), (float)W, std::max(1.0f, s * 0.6f));
