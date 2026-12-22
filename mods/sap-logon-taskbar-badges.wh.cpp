@@ -2,7 +2,7 @@
 // @id              sap-logon-taskbar-badges
 // @name            SAP Logon Taskbar Badges
 // @description     Show SAP Logon system ID, client and window count on taskbar icons
-// @version         0.4.1
+// @version         0.4.2
 // @author          Tomson
 // @github          https://github.com/tborovsky
 // @license         GPL-3.0-only
