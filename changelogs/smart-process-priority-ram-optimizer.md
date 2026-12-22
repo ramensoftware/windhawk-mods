@@ -1,3 +1,11 @@
+## 1.1.3 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5321542ef5830511a92abdf90c5c68545937a33f/mods/smart-process-priority-ram-optimizer.wh.cpp))
+
+- React much faster when available RAM gets low instead of waiting too long at startup or between cleanup passes, and reclaim memory from idle browser tabs and inactive background apps sooner while keeping active apps and audio protected
+- Keep background CPU throttling and memory cleanup active on plugged-in laptops even when Windows Energy Saver is turned on
+- Switch active audio detection to instant Windows audio notifications instead of periodic polling and prevent unrelated apps from being shielded together
+- Fix foreground priority tracking when switching between apps launched from third-party file managers or elevated windows
+- General bug fixes and stability improvements
+
 ## 1.1.2 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ef9b60c1d6fce206c14905657af10ad521763b5a/mods/smart-process-priority-ram-optimizer.wh.cpp))
 
 - Stop treating Windows shell overlays, fullscreen browser videos, media players, and code editors as 3D games

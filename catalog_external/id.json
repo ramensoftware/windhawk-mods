@@ -3879,7 +3879,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797617475439,
+        "updated": 1797944850719,
         "users": 0
       },
       "metadata": {
@@ -3892,12 +3892,12 @@
         ],
         "license": "MIT",
         "name": "Dynamic Island for Windows 10 & 11 (TGIsland)",
-        "version": "1.5.5"
+        "version": "1.6.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8448",
       "source": {
-        "sha256": "27b660a37862c695554f3e522429449f3dee0e30863ac35d510888f1c65f832f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/836493440892e4310ccc776ae6a072f6447694fc/mods/tgisland-dynamic-island.wh.cpp"
+        "sha256": "07e09f807582e12f6d04d0e5f90c3d9b72ffc190e78ab5f57ed4d20020bf41c0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/27f52dfae7ee490901d97652ecbf328bae1c895a/mods/tgisland-dynamic-island.wh.cpp"
       }
     },
     "three-zones-taskbar": {
