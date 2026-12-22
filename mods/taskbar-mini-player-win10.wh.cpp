@@ -360,8 +360,8 @@ static std::atomic<bool> g_stop{false};
 static double g_scale = 1.0;
 
 // media state (UI thread only)
-static WMC::GlobalSystemMediaTransportControlsSessionManager g_mgr{nullptr};
-static WMC::GlobalSystemMediaTransportControlsSession g_session{nullptr};
+[[clang::no_destroy]] static WMC::GlobalSystemMediaTransportControlsSessionManager g_mgr{nullptr};
+[[clang::no_destroy]] static WMC::GlobalSystemMediaTransportControlsSession g_session{nullptr};
 static winrt::event_token g_tokMgr{}, g_tokSessions{}, g_tokProps{}, g_tokPlay{};
 static std::wstring g_title, g_artist, g_trackKey;
 static std::wstring g_pinnedAppId;  // empty = auto
@@ -423,12 +423,19 @@ static const ColorPreset kPresets[] = {
     {L"amber", 255, 191, 0},    {L"indigo", 115, 105, 255},
 };
 
+static bool IsRuUI() {
+    LANGID lang = GetUserDefaultUILanguage();
+    return PRIMARYLANGID(lang) == LANG_RUSSIAN;
+
+}
+
 static std::wstring GetStr(PCWSTR name) {
     PCWSTR s = Wh_GetStringSetting(name);
     std::wstring r = s ? s : L"";
     if (s) Wh_FreeStringSetting(s);
     return r;
 }
+
 
 static wchar_t LowerSimple(wchar_t c) {
     if (c >= L'A' && c <= L'Z') return c + 32;
@@ -982,12 +989,22 @@ static std::unique_ptr<G::Bitmap> DecodeThumb(WSS::IRandomAccessStreamReference 
     if (!ref) return nullptr;
     std::unique_ptr<G::Bitmap> out;
     try {
-        auto stream = ref.OpenReadAsync().get();
+        auto openOp = ref.OpenReadAsync();
+        if (openOp.wait_for(std::chrono::milliseconds(800)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
+            openOp.Cancel();
+            return nullptr;
+        }
+        auto stream = openOp.GetResults();
         uint64_t size = stream.Size();
         if (size == 0 || size > (32u << 20)) return nullptr;
 
         WSS::DataReader reader(stream);
-        reader.LoadAsync((uint32_t)size).get();
+        auto loadOp = reader.LoadAsync((uint32_t)size);
+        if (loadOp.wait_for(std::chrono::milliseconds(800)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
+            loadOp.Cancel();
+            return nullptr;
+        }
+        loadOp.GetResults();
         std::vector<uint8_t> buf((size_t)size);
         reader.ReadBytes(buf);
 
@@ -1999,7 +2016,7 @@ static void DrawPlayer(G::Graphics& g, int w, int h) {
 
     // --- text
     {
-        const std::wstring title = g_has ? (g_title.empty() ? L"Без названия" : g_title) : L"Ничего не играет";
+        const std::wstring title = g_has ? (g_title.empty() ? (IsRuUI() ? L"Без названия" : L"Untitled") : g_title) : (IsRuUI() ? L"Ничего не играет" : L"Nothing playing");
         const float fs = g_set.fontSize * s;
         const float fa = (g_set.artistSize > 0 ? (float)g_set.artistSize : g_set.fontSize * 0.88f) * s;
         const float ls = g_set.lineSpacing / 100.0f;
@@ -2103,6 +2120,7 @@ static void Fft(float* re, float* im, int n) {
     }
 }
 
+static bool g_trayCollapsed = false;  // auto-hide taskbar is currently slid away
 static DWORD WINAPI AudioThreadProc(LPVOID) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
@@ -2166,6 +2184,10 @@ static DWORD WINAPI AudioThreadProc(LPVOID) {
             DWORD lastCheck = GetTickCount();
             bool bad = false;
             while (!g_audioStop && !bad) {
+                if (!g_playing || g_trayCollapsed) {
+                    Sleep(100);
+                    continue;
+                }
                 Sleep(16);
                 if (nb != g_nb.load()) rebuildBands();
 
@@ -2283,7 +2305,7 @@ static void StartAudio() {
 static void StopAudio() {
     if (!g_audioThread) return;
     g_audioStop = true;
-    WaitForSingleObject(g_audioThread, 3000);
+    WaitForSingleObject(g_audioThread, INFINITE);
     CloseHandle(g_audioThread);
     g_audioThread = nullptr;
     g_audioOk = false;
@@ -2347,7 +2369,7 @@ static std::wstring FriendlyAppName(const std::wstring& id) {
     if (has(L"firefox")) return L"Firefox";
     if (has(L"opera")) return L"Opera";
     if (has(L"brave")) return L"Brave";
-    if (has(L"yandex")) return L"Яндекс";
+    if (has(L"yandex")) return IsRuUI() ? L"Яндекс" : L"Yandex";
     if (has(L"vlc")) return L"VLC";
     if (has(L"foobar")) return L"foobar2000";
     if (has(L"itunes") || has(L"applemusic")) return L"Apple Music";
@@ -2418,12 +2440,10 @@ static bool AcquireManager() {
     }
 }
 
-static bool g_trayCollapsed = false;  // auto-hide taskbar is currently slid away
-
 static void ApplyVisibility() {
     HWND hwnd = g_hwnd;
     if (!hwnd) return;
-    bool show = (g_has || !g_set.hideWhenIdle) && !g_trayCollapsed;
+    bool show = (g_has || !g_set.hideWhenIdle);
     ShowWindow(hwnd, show ? SW_SHOWNA : SW_HIDE);
 }
 
@@ -2434,19 +2454,24 @@ static void RefreshMedia() {
     try {
         if (g_session) {
             has = true;
-            auto props = g_session.TryGetMediaPropertiesAsync().get();
-            title = props.Title().c_str();
-            artist = props.Artist().c_str();
-            if (artist.empty()) artist = props.AlbumArtist().c_str();
+        auto propOp = g_session.TryGetMediaPropertiesAsync();
+        if (propOp.wait_for(std::chrono::milliseconds(800)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
+            propOp.Cancel();
+            return;
+        }
+        auto props = propOp.GetResults();
+        title = props.Title().c_str();
+        artist = props.Artist().c_str();
+        if (artist.empty()) artist = props.AlbumArtist().c_str();
 
-            auto pb = g_session.GetPlaybackInfo();
-            playing = pb.PlaybackStatus() ==
-                      WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+        auto pb = g_session.GetPlaybackInfo();
+        playing = pb.PlaybackStatus() ==
+                  WMC::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
 
-            std::wstring key = title + L"\x1f" + artist;
-            if (key != g_trackKey) {
-                ClearCover();
-                g_trackKey = key;
+        std::wstring key = title + L"\x1f" + artist;
+        if (key != g_trackKey) {
+            ClearCover();
+            g_trackKey = key;
             }
             if (!g_cover) LoadCover(props.Thumbnail());
         }
@@ -2462,6 +2487,8 @@ static void RefreshMedia() {
     g_playing = playing;
     g_title = std::move(title);
     g_artist = std::move(artist);
+
+    ApplyEqState();
 
     ApplyVisibility();
 
@@ -2576,12 +2603,12 @@ static bool IsSystemTransparencyEnabled() {
         return v != 0;
     return true;
 }
-
+static HMODULE GetSelfModule();
 static HWND CreateAcrylicWindow(const wchar_t* cls, int x, int y, int w, int h, bool& acrylic, bool light,
                                 bool strong = false) {
     auto make = [&](bool layered) {
         return CreateWindowExW((layered ? WS_EX_LAYERED : 0) | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-                               cls, L"", WS_POPUP, x, y, w, h, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                               cls, L"", WS_POPUP, x, y, w, h, nullptr, nullptr, GetSelfModule(), nullptr);
     };
     acrylic = false;
     HWND wnd = nullptr;
@@ -2860,7 +2887,7 @@ static void BuildItems() {
     g_items.clear();
     {
         PopupItem a;
-        a.appName = L"Авто";
+        a.appName = IsRuUI() ? L"Авто" : L"Auto";
         g_items.push_back(std::move(a));
     }
     try {
@@ -2871,9 +2898,15 @@ static void BuildItems() {
                 PopupItem it;
                 it.appId = sess.SourceAppUserModelId().c_str();
                 it.appName = FriendlyAppName(it.appId);
-                try {
-                    auto props = sess.TryGetMediaPropertiesAsync().get();
-                    it.title = props.Title().c_str();
+            try {
+                auto propOp = sess.TryGetMediaPropertiesAsync();
+                if (propOp.wait_for(std::chrono::milliseconds(500)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
+                    propOp.Cancel();
+                    g_items.push_back(std::move(it));
+                    continue;
+                }
+                auto props = propOp.GetResults();
+                it.title = props.Title().c_str();
                     it.artist = props.Artist().c_str();
                     bool reused = false;
                     for (auto& o : old) {
@@ -3155,7 +3188,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
             g.DrawString(L"\u266A", -1, &nf, P.cover, &sfCenter, &bDim);
         }
 
-        const std::wstring title = g_has ? (g_title.empty() ? L"Без названия" : g_title) : L"Ничего не играет";
+        const std::wstring title = g_has ? (g_title.empty() ? (IsRuUI() ? L"Без названия" : L"Untitled") : g_title) : (IsRuUI() ? L"Ничего не играет" : L"Nothing playing");
         // hovering the text shows that a click jumps to the source app
         if (g_popupHover == A_TEXT) {
             G::RectF textHov = P.textArea;
@@ -3267,7 +3300,7 @@ static void DrawPopup(G::Graphics& g, int w, int h) {
         float tx = r.X + 58 * s;
         float tw = max(0.f, r.X + r.Width - 30 * s - tx);
         if (i == 0) {
-            g.DrawString(L"Авто", -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bList);
+            g.DrawString(IsRuUI() ? L"Авто" : L"Auto", -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bList);
         } else {
             g.DrawString(it.appName.c_str(), -1, &fList, G::RectF(tx, r.Y, tw, r.Height), &sfTrim, &bList);
             std::wstring rest;
@@ -3800,24 +3833,34 @@ static void OpenPopup() {
 // screen at that moment anyway, so it is simply hidden while the taskbar is collapsed and shown again once the
 // taskbar is out.
 static void CheckTrayCollapsed() {
-    HWND hw = g_hwnd;
-    if (!g_tray || !hw) return;
-    RECT tr;
-    if (!GetWindowRect(g_tray, &tr)) return;
-
-    bool collapsed = false;
-    if (tr.right - tr.left > tr.bottom - tr.top) {  // horizontal taskbar only
-        MONITORINFO mi{sizeof(mi)};
-        if (GetMonitorInfoW(MonitorFromWindow(g_tray, MONITOR_DEFAULTTONEAREST), &mi)) {
-            bool atBottom = (tr.top + tr.bottom) / 2 > (mi.rcMonitor.top + mi.rcMonitor.bottom) / 2;
-            int visible = atBottom ? mi.rcMonitor.bottom - tr.top : tr.bottom - mi.rcMonitor.top;
-            collapsed = visible <= (int)(6 * g_scale);
+    HWND tray = g_tray;
+    if (!tray || !g_hwnd) return;
+    RECT rc{};
+    GetWindowRect(tray, &rc);
+    HMONITOR mon = MonitorFromWindow(tray, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(mon, &mi);
+    bool collapsed = (rc.top >= mi.rcMonitor.bottom - 4) || (rc.bottom <= mi.rcMonitor.top + 4) ||
+                     (rc.left >= mi.rcMonitor.right - 4) || (rc.right <= mi.rcMonitor.left + 4);
+    if (collapsed != g_trayCollapsed) {
+        g_trayCollapsed = collapsed;
+        LONG_PTR ex = GetWindowLongPtrW(g_hwnd, GWL_EXSTYLE);
+        if (collapsed) {
+            SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
+            if (g_popup) ClosePopup();
+            RECT pr{};
+            GetWindowRect(g_hwnd, &pr);
+            MapWindowPoints(nullptr, tray, (POINT*)&pr, 2);
+            int dy = (rc.top >= mi.rcMonitor.bottom - 4) ? 2 : ((rc.bottom <= mi.rcMonitor.top + 4) ? -2 : 0);
+            int dx = (rc.left >= mi.rcMonitor.right - 4) ? 2 : ((rc.right <= mi.rcMonitor.left + 4) ? -2 : 0);
+            SetWindowPos(g_hwnd, nullptr, pr.left + dx, pr.top + dy, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        } else {
+            SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex & ~WS_EX_TRANSPARENT);
+            Reposition(true);
+            Render();
         }
     }
-    if (collapsed == g_trayCollapsed) return;
-    g_trayCollapsed = collapsed;
-    ApplyVisibility();
-    if (!collapsed) Render();
 }
 
 static int g_mediaIdleTicks = 0;
@@ -3897,18 +3940,27 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
 
         case WM_TIMER:
-            if (wp == TIMER_LAYOUT)
-                Reposition(false);
-            else if (wp == TIMER_ANIM) {
+        if (wp == TIMER_LAYOUT)
+            Reposition(false);
+        else if (wp == TIMER_ANIM) {
+        if (!g_trayCollapsed && (g_playing || g_eqWasVisible)) {
                 if (StepEq()) Render();
-            } else if (wp == TIMER_MEDIA)
-                MediaWatchdog();
-            else if (wp == TIMER_AUTOHIDE)
-                CheckTrayCollapsed();
-            return 0;
+            }
+        } else if (wp == TIMER_MEDIA) {
+            if (!g_trayCollapsed) MediaWatchdog();
+        } else if (wp == TIMER_AUTOHIDE) {
+            CheckTrayCollapsed();
+        }
+        return 0;
+
+
+        case WM_NCHITTEST:
+            if (g_trayCollapsed) return HTTRANSPARENT;
+            break;
 
         case WM_MOUSEMOVE: {
             int idx = HitTestArea((short)LOWORD(lp), (short)HIWORD(lp));
+
             if (idx != g_hover) {
                 g_hover = idx;
                 Render();
@@ -3965,6 +4017,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 // ================================================================ thread
 
+static HMODULE GetSelfModule() {
+    HMODULE hMod = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)&WndProc, &hMod);
+    return hMod;
+}
+
 static DWORD WINAPI ThreadProc(LPVOID) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
 
@@ -3992,32 +4051,34 @@ static DWORD WINAPI ThreadProc(LPVOID) {
 
     if (tray && !g_stop && !wrongProcess) {
         g_tray = tray;
-        HINSTANCE inst = GetModuleHandleW(nullptr);
+        HINSTANCE inst = GetSelfModule();
 
         WNDCLASSW wc{};
         wc.lpfnWndProc = WndProc;
         wc.hInstance = inst;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         wc.lpszClassName = L"WhTaskbarMiniPlayerWnd";
-        RegisterClassW(&wc);
+        bool okW = RegisterClassW(&wc) != 0;
 
         WNDCLASSW pc{};
         pc.lpfnWndProc = PopupProc;
         pc.hInstance = inst;
         pc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         pc.lpszClassName = L"WhTaskbarMiniPlayerPopup";
-        RegisterClassW(&pc);
+        bool okP = RegisterClassW(&pc) != 0;
 
         WNDCLASSW vc{};
         vc.lpfnWndProc = VolProc;
         vc.hInstance = inst;
         vc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         vc.lpszClassName = L"WhTaskbarMiniPlayerVol";
-        RegisterClassW(&vc);
+        bool okV = RegisterClassW(&vc) != 0;
 
+        HWND hwnd = (okW && okP && okV)
+                        ? CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, wc.lpszClassName, L"",
+                                          WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, tray, nullptr, inst, nullptr)
+                        : nullptr;
 
-        HWND hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, wc.lpszClassName, L"",
-                                    WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, tray, nullptr, inst, nullptr);
         if (hwnd) {
             g_hwnd = hwnd;
             LoadSettings();  // picks up changes made while the window was being created
@@ -4028,7 +4089,7 @@ static DWORD WINAPI ThreadProc(LPVOID) {
             // media session manager (may be not ready right after boot: the watchdog timer keeps retrying)
             if (!AcquireManager()) Wh_Log(L"Media session manager is not ready yet, will retry");
             SetTimer(hwnd, TIMER_MEDIA, 2000, nullptr);
-            SetTimer(hwnd, TIMER_AUTOHIDE, 50, nullptr);
+            SetTimer(hwnd, TIMER_AUTOHIDE, 250, nullptr);
             AttachSession();
             RefreshMedia();
             Render();
@@ -4093,10 +4154,8 @@ void Wh_ModUninit() {
     if (HWND h = g_hwnd) PostMessageW(h, WM_CLOSE, 0, 0);
     if (g_threadId) PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
     if (g_thread) {
-        WaitForSingleObject(g_thread, 5000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
 }
-
-
