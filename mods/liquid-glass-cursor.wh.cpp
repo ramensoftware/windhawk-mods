@@ -4,6 +4,7 @@
 // @description     Native Liquid Glass with an iPhone-inspired outline, ring-only loading and smooth link sizing.
 // @version         1.0.0
 // @author          DongYoung
+// @github https://github.com/dongyoung-1124
 // @include         *
 // @exclude         lsass.exe
 // @exclude         csrss.exe
