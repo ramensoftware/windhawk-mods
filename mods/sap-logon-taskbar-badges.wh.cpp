@@ -1226,7 +1226,8 @@ void WINAPI TaskbarFrame_OnTaskbarLayoutChildBoundsChanged_Hook(void* self) {
 }
 
 bool InitSapTaskbarHooks(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK taskbarViewDllHooks[] = {
+    // Taskbar.View.dll
+    WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {
             {LR"(private: void __cdecl winrt::Taskbar::implementation::TaskListButton::UpdateVisualStates(void))"},
             &TaskListButton_UpdateVisualStates_Original, TaskListButton_UpdateVisualStates_Hook,
@@ -1261,7 +1262,7 @@ bool InitSapTaskbarHooks(HMODULE module) {
             &TaskListGroupViewModel_ITaskbarAppItemViewModel_get_TaskGroup, nullptr, true,
         },
     };
-    if (!WindhawkUtils::HookSymbols(module, taskbarViewDllHooks, ARRAYSIZE(taskbarViewDllHooks))) {
+    if (!WindhawkUtils::HookSymbols(module, taskbarViewHooks, ARRAYSIZE(taskbarViewHooks))) {
         Wh_Log(L"SAP Logon badges: required UI hook symbols could not be resolved");
         return false;
     }
