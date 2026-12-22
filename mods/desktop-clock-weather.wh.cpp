@@ -2,7 +2,7 @@
 // @id              desktop-clock-weather
 // @name            Desktop Clock & Weather
 // @description     Time, weekday, date and weekly weather on the desktop - behind icons, not clickable
-// @version         1.1.0
+// @version         1.1.1
 // @author          DineroOne
 // @license         MIT
 // @github          https://github.com/DineroOne
@@ -29,6 +29,7 @@ Everything (position, size, font, colors, shadow, background, date format, etc.)
 The optional **Adjust font color to wallpaper** switch picks a light or a dark text color automatically.
 It first samples the pixels visible behind the widget, when the desktop is unobstructed. If screen capture
 is unavailable, it estimates brightness from the wallpaper file and Windows wallpaper layout settings.
+The background panel counts too: the color is chosen for the panel as it looks over the wallpaper.
 This processing is local; no wallpaper data is sent anywhere.
 
 Works on Windows 10 and Windows 11.
@@ -146,7 +147,7 @@ The forecast API request is sent at startup, whenever a weather-related setting 
   $name: Weather color
 - adaptColor: false
   $name: Adjust font color to wallpaper
-  $description: Chooses one of the two text colors below automatically, depending on how bright the wallpaper is behind the widget. While it is on, it replaces the individual text colors above.
+  $description: Chooses one of the two text colors below automatically, depending on how bright the wallpaper is behind the widget, with the background panel over it. While it is on, it replaces the individual text colors above.
 - adaptLightText: "#FFFFFF"
   $name: Text color on dark wallpaper
 - adaptDarkText: "#1E1E1E"
@@ -734,6 +735,7 @@ static const int kTw = 192, kTh = 108;  // luminance map of the wallpaper, 192x1
 struct WpMap { std::wstring key; int iw = 0, ih = 0; std::vector<float> luma; };
 static WpMap g_wp;
 static bool g_wpLight = false;  // last decision, kept for hysteresis
+static float g_wpBrightness = -1.f;  // last measured wallpaper brightness, -1 until one is measured
 
 static std::wstring RegStr(const wchar_t* sub, const wchar_t* name) {
     wchar_t b[MAX_PATH * 2] = {};
@@ -751,7 +753,7 @@ static bool RemoveOwnFrame(int x, int y, float& l) {
     if (g_comp.frame.empty() || x < r.left || y < r.top || x >= r.right || y >= r.bottom) return true;
     const DWORD f = g_comp.frame[(size_t)(y - r.top) * (r.right - r.left) + (x - r.left)];
     const float a = (f >> 24) / 255.f;
-    if (a > 0.8f) return false;
+    if (a > 0.98f) return false;  // the rounding of the 8-bit screen pixel is scaled up by 1 / (1 - a)
     // The frame is premultiplied: screen = desktop * (1 - a) + frame.
     l = std::clamp((l - Luma((float)((f >> 16) & 255), (float)((f >> 8) & 255), (float)(f & 255))) / (1 - a), 0.f, 1.f);
     return true;
@@ -812,7 +814,7 @@ static float ScreenBrightness(const RECT& wr) {
                         sum += l;
                         n++;
                     }
-                res = n ? sum / n : -2.f;  // nothing seen through the widget: keep the last decision
+                res = n ? sum / n : -2.f;  // the widget hides the desktop at every sample, as a window would
             }
         }
         SelectObject(mem, old);
@@ -891,7 +893,7 @@ static float WallpaperBrightness(const RECT& wr, const RECT& mon, const RECT& vi
     // slideshow paths, per-monitor layouts, and other shell wallpaper effects.
     const float screen = ScreenBrightness(wr);
     if (screen >= 0.f) return screen;
-    if (screen == -2.f) return -1.f;  // covered by a window: keep prior decision
+    if (screen == -2.f) return -1.f;  // covered: the caller keeps the last measurement
 
     // If screen capture is unavailable, estimate brightness from the wallpaper
     // file using the configured layout as a fallback.
@@ -1116,7 +1118,7 @@ static void Render() {
         placed = true;
     }
 
-    // "Adjust font color to wallpaper": light text on a dark wallpaper, dark text on a light one
+    // "Adjust font color to wallpaper": light text on a dark background, dark text on a light one
     std::wstring shadowCol = s.shadowColor;
     if (s.adaptColor && placed) {
         RECT wr = {px, py, px + W, py + H};
@@ -1125,13 +1127,20 @@ static void Render() {
         virt.top = GetSystemMetrics(SM_YVIRTUALSCREEN);
         virt.right = virt.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
         virt.bottom = virt.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
-        float b = WallpaperBrightness(wr, monRc, virt);
+        const float wp = WallpaperBrightness(wr, monRc, virt);
+        if (wp >= 0) g_wpBrightness = wp;
+        // The text is drawn on the background panel blended over the wallpaper. While no wallpaper brightness is
+        // known, mid-gray stands in for it, which leaves the choice to the panel.
+        const Color panel = MakeColor(s.bgColor, s.bgOpacity);
+        const float pa = panel.GetA() / 255.f;
+        const float b = (g_wpBrightness >= 0 ? g_wpBrightness : 0.5f) * (1 - pa) +
+                        Luma(panel.GetR(), panel.GetG(), panel.GetB()) * pa;
         if (b > 0.55f) g_wpLight = true;        // hysteresis: no flicker around the threshold
-        else if (b >= 0 && b < 0.45f) g_wpLight = false;
+        else if (b < 0.45f) g_wpLight = false;
         static int lastLogged = -1;
         if ((int)g_wpLight != lastLogged) {
             lastLogged = (int)g_wpLight;
-            Wh_Log(L"Adjust font color: wallpaper brightness %d%%, using %s text", (int)(b * 100), g_wpLight ? L"dark" : L"light");
+            Wh_Log(L"Adjust font color: background brightness %d%%, using %s text", (int)(b * 100), g_wpLight ? L"dark" : L"light");
         }
         const Color tc = MakeColor(g_wpLight ? s.adaptDarkText : s.adaptLightText, s.textOpacity);
         for (auto& op : ops) op.c = tc;
