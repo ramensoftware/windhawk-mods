@@ -397,28 +397,37 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 // This mod's own changes to a window's styles, opacity, cloak and place, which
 // its guards against other code let through. A return address can't tell:
-// another module's hook installed later sits between this mod and its hook.
-thread_local int t_ownWindowChange = 0;
+// another module's hook installed later sits between this mod and its hook. The
+// mark names its window and change, for a call such a hook adds not to take it.
+enum class OwnChange { None, Styles, Opacity, Cloak, Place };
+
+struct OwnChangeMark {
+    HWND hwnd;
+    OwnChange change;
+};
+
+thread_local OwnChangeMark t_ownWindowChange{};
 
 struct OwnWindowChange {
-    OwnWindowChange() { ++t_ownWindowChange; }
-    ~OwnWindowChange() { --t_ownWindowChange; }
+    const OwnChangeMark previous = t_ownWindowChange;
+    OwnWindowChange(HWND hwnd, OwnChange change) { t_ownWindowChange = {hwnd, change}; }
+    ~OwnWindowChange() { t_ownWindowChange = previous; }
     OwnWindowChange(const OwnWindowChange&) = delete;
     OwnWindowChange& operator=(const OwnWindowChange&) = delete;
 };
 
 LONG_PTR OwnSetExStyle(HWND hwnd, LONG_PTR value) {
-    OwnWindowChange own;
+    OwnWindowChange own(hwnd, OwnChange::Styles);
     return SetWindowLongPtrW(hwnd, GWL_EXSTYLE, value);
 }
 
 BOOL OwnSetLayeredWindowAttributes(HWND hwnd, COLORREF key, BYTE alpha, DWORD flags) {
-    OwnWindowChange own;
+    OwnWindowChange own(hwnd, OwnChange::Opacity);
     return SetLayeredWindowAttributes(hwnd, key, alpha, flags);
 }
 
 HRESULT OwnSetCloak(HWND hwnd, BOOL cloak) {
-    OwnWindowChange own;
+    OwnWindowChange own(hwnd, OwnChange::Cloak);
     return DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, &cloak, sizeof(cloak));
 }
 
@@ -21849,7 +21858,7 @@ void ParkWindow(HWND hwnd, bool& parked, POINT& home) {
         parked = true;
     }
     ReleaseSRWLockExclusive(&g_statusLock);
-    OwnWindowChange own;
+    OwnWindowChange own(hwnd, OwnChange::Place);
     SetWindowPos(hwnd, nullptr, kParkedPosition, kParkedPosition, 0, 0, kParkFlags);
 }
 
@@ -21893,7 +21902,7 @@ void UnparkWindow(HWND hwnd, bool& parked, POINT& home, std::optional<POINT> own
     ReleaseSRWLockExclusive(&g_statusLock);
     if (was) {
         at = OnMonitor(hwnd, at, ownerHome);
-        OwnWindowChange own;
+        OwnWindowChange own(hwnd, OwnChange::Place);
         SetWindowPos(hwnd, nullptr, at.x, at.y, 0, 0, kParkFlags);
     }
 }
@@ -22861,10 +22870,14 @@ void AttachExistingStatusWindows() {
 HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR className, LPCWSTR windowName, DWORD style,
                                  int x, int y, int width, int height, HWND parent, HMENU menu,
                                  HINSTANCE instance, LPVOID param) {
+    if (!className || IS_INTRESOURCE(className) || !g_replaceFileProgress ||
+        wcscmp(className, kStatusWindowClass) != 0) {
+        [[clang::musttail]] return CreateWindowExW_Original(exStyle, className, windowName, style, x, y, width,
+                                                            height, parent, menu, instance, param);
+    }
     HWND hwnd = CreateWindowExW_Original(exStyle, className, windowName, style, x, y, width,
                                          height, parent, menu, instance, param);
-    if (hwnd && className && !IS_INTRESOURCE(className) && g_replaceFileProgress &&
-        wcscmp(className, kStatusWindowClass) == 0) {
+    if (hwnd) {
         AttachStatusWindow(hwnd);
     }
     return hwnd;
@@ -28291,16 +28304,20 @@ void JoinFolderThreads() {
 // opacity, its cloak and the styles hiding it stay as this mod set them.
 enum class NativeHiding { None, Layered, Cloaked };
 
-// Whether a guarded call is another module's. The mark of this mod's own
-// change covers that call alone: the messages it sends run the app's and
-// other mods' code, whose calls are guarded like any other.
-struct GuardedCall {
-    const int own = std::exchange(t_ownWindowChange, 0);
-    const bool foreign = !own;
-    GuardedCall() = default;
-    ~GuardedCall() { t_ownWindowChange = own; }
-    GuardedCall(const GuardedCall&) = delete;
-    GuardedCall& operator=(const GuardedCall&) = delete;
+bool IsOwnChange(HWND hwnd, OwnChange change) {
+    return t_ownWindowChange.change == change && t_ownWindowChange.hwnd == hwnd;
+}
+
+// The mark of this mod's own change covers that call alone: the messages it
+// sends run the app's and other mods' code, whose calls are guarded like any
+// other. Every other call leaves its hook through a tail call: it can wait on
+// another thread for long, and the mod can unload meanwhile.
+struct OwnCall {
+    const OwnChangeMark mark = std::exchange(t_ownWindowChange, {});
+    OwnCall() = default;
+    ~OwnCall() { t_ownWindowChange = mark; }
+    OwnCall(const OwnCall&) = delete;
+    OwnCall& operator=(const OwnCall&) = delete;
 };
 
 // Without waiting: a thread holding a lock while it changes a window passes.
@@ -28334,22 +28351,28 @@ NativeHiding HiddenNative(HWND hwnd) {
 using SetLayeredWindowAttributes_t = decltype(&SetLayeredWindowAttributes);
 SetLayeredWindowAttributes_t SetLayeredWindowAttributes_Original;
 BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF key, BYTE alpha, DWORD flags) {
-    GuardedCall call;
-    if (call.foreign && HiddenNative(hwnd) == NativeHiding::Layered) {
+    if (IsOwnChange(hwnd, OwnChange::Opacity)) {
+        OwnCall call;
+        return SetLayeredWindowAttributes_Original(hwnd, key, alpha, flags);
+    }
+    if (HiddenNative(hwnd) == NativeHiding::Layered) {
         return TRUE;
     }
-    return SetLayeredWindowAttributes_Original(hwnd, key, alpha, flags);
+    [[clang::musttail]] return SetLayeredWindowAttributes_Original(hwnd, key, alpha, flags);
 }
 
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Original;
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size) {
-    GuardedCall call;
+    if (attribute == DWMWA_CLOAK && IsOwnChange(hwnd, OwnChange::Cloak)) {
+        OwnCall call;
+        return DwmSetWindowAttribute_Original(hwnd, attribute, value, size);
+    }
     if (attribute == DWMWA_CLOAK && value && size >= sizeof(BOOL) && !*static_cast<const BOOL*>(value) &&
-        call.foreign && (HiddenNative(hwnd) == NativeHiding::Cloaked || hwnd == t_findCreated)) {
+        (HiddenNative(hwnd) == NativeHiding::Cloaked || hwnd == t_findCreated)) {
         return S_OK;
     }
-    return DwmSetWindowAttribute_Original(hwnd, attribute, value, size);
+    [[clang::musttail]] return DwmSetWindowAttribute_Original(hwnd, attribute, value, size);
 }
 
 // The extended styles that hide it keep their values; the rest changes.
@@ -28368,45 +28391,55 @@ LONG_PTR KeepHidingStyles(HWND hwnd, LONG_PTR value) {
 using SetWindowLongW_t = decltype(&SetWindowLongW);
 SetWindowLongW_t SetWindowLongW_Original;
 LONG WINAPI SetWindowLongW_Hook(HWND hwnd, int index, LONG value) {
-    GuardedCall call;
-    if (index == GWL_EXSTYLE && call.foreign) {
+    if (index == GWL_EXSTYLE) {
+        if (IsOwnChange(hwnd, OwnChange::Styles)) {
+            OwnCall call;
+            return SetWindowLongW_Original(hwnd, index, value);
+        }
         value = static_cast<LONG>(KeepHidingStyles(hwnd, value));
     }
-    return SetWindowLongW_Original(hwnd, index, value);
+    [[clang::musttail]] return SetWindowLongW_Original(hwnd, index, value);
 }
 
 #ifdef _WIN64
 using SetWindowLongPtrW_t = decltype(&SetWindowLongPtrW);
 SetWindowLongPtrW_t SetWindowLongPtrW_Original;
 LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hwnd, int index, LONG_PTR value) {
-    GuardedCall call;
-    if (index == GWL_EXSTYLE && call.foreign) {
+    if (index == GWL_EXSTYLE) {
+        if (IsOwnChange(hwnd, OwnChange::Styles)) {
+            OwnCall call;
+            return SetWindowLongPtrW_Original(hwnd, index, value);
+        }
         value = KeepHidingStyles(hwnd, value);
     }
-    return SetWindowLongPtrW_Original(hwnd, index, value);
+    [[clang::musttail]] return SetWindowLongPtrW_Original(hwnd, index, value);
 }
 #endif
 
 using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
 BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int width, int height, UINT flags) {
-    GuardedCall call;
-    if (!(flags & SWP_NOMOVE) && call.foreign && KeepParked(hwnd, x, y)) {
-        x = kParkedPosition;
-        y = kParkedPosition;
+    if (!(flags & SWP_NOMOVE)) {
+        if (IsOwnChange(hwnd, OwnChange::Place)) {
+            OwnCall call;
+            return SetWindowPos_Original(hwnd, after, x, y, width, height, flags);
+        }
+        if (KeepParked(hwnd, x, y)) {
+            x = kParkedPosition;
+            y = kParkedPosition;
+        }
     }
-    return SetWindowPos_Original(hwnd, after, x, y, width, height, flags);
+    [[clang::musttail]] return SetWindowPos_Original(hwnd, after, x, y, width, height, flags);
 }
 
 using MoveWindow_t = decltype(&MoveWindow);
 MoveWindow_t MoveWindow_Original;
 BOOL WINAPI MoveWindow_Hook(HWND hwnd, int x, int y, int width, int height, BOOL repaint) {
-    GuardedCall call;
-    if (call.foreign && KeepParked(hwnd, x, y)) {
+    if (KeepParked(hwnd, x, y)) {
         x = kParkedPosition;
         y = kParkedPosition;
     }
-    return MoveWindow_Original(hwnd, x, y, width, height, repaint);
+    [[clang::musttail]] return MoveWindow_Original(hwnd, x, y, width, height, repaint);
 }
 
 // A native-backed page's popup menu is the dialog's to show.
