@@ -1,3 +1,10 @@
+## 2.2.1 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/07b9458e6f64782f7150d9d00c9b244da45ace56/mods/floating-taskbar.wh.cpp))
+
+* Improve minimize and restore animation target matching using AppUserModelID, process executable identity, and sanitized title matching, and fix monitor lookup when restoring minimized windows.
+* Keep the system tray overflow flyout anchored above the tray chevron when tray apps exit or the flyout resizes.
+* Hide taskbar app button highlight boxes while preserving system tray hover highlights.
+* Fix re-entrancy, mutex deadlock risks, unload race conditions, mixed-DPI hover radius calculation, and hot-path hook overhead.
+
 ## 2.1.18 ([Dec 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/18dad5c1e830f95c4ab022c2701f7c1cf8e3c090/mods/floating-taskbar.wh.cpp))
 
 * Improve tray discovery and floating-bar sizing on Windows 11 25H2, including the tray hosted inside `TaskbarFrame`.

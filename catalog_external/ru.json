@@ -1383,6 +1383,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e80ab4d693e25c19cfafc311f2356cb182e1ccc8/mods/dynamic-notch.wh.cpp"
       }
     },
+    "dynamic-pill-overlay": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797959371871,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797959371871,
+        "users": 0
+      },
+      "metadata": {
+        "author": "qhaton",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -lruntimeobject",
+        "description": "Минималистичный музыкальный островок в стиле Apple для Windows: управление воспроизведением, обложка альбома, аудиоэквалайзер и системные уведомления.",
+        "github": "https://github.com/qhaton",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "DynamicPill",
+        "version": "3.0.0"
+      },
+      "metadataEnglish": {
+        "description": "Minimalist Apple-style music island overlay for Windows: playback controls, album art, audio visualizer, and system notifications"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9056",
+      "source": {
+        "sha256": "41f83f6bdd5823b3643a98a412100520d664630ed0d9b551182945ca7b03dcbb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/64bc24eff7c4bc3cad0e80dd2bc8c04764531fac/mods/dynamic-pill-overlay.wh.cpp"
+      }
+    },
     "dynamic-taskbar": {
       "details": {
         "defaultSorting": 0,
@@ -2863,6 +2894,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f2f54a035fa6bd206d574739e880de21317368d/mods/qr-code-generator.wh.cpp"
       }
     },
+    "quick-launch": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797959371871,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797959371871,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jonathan Poulin",
+        "compilerOptions": "-lcomctl32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32",
+        "description": "Brings the classic Quick Launch bar of Windows 98 and XP back to the Windows 11 taskbar, with optional extras and customizations.",
+        "github": "https://github.com/jonathanp12",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Quick Launch for Windows 11",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9012",
+      "source": {
+        "sha256": "0f3dc1a6ccd1fcc41a18fcaea90c043d6fc7bcca5448e62645e753e986415d96",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9a2387696593d1897208350fac072022943a6b9/mods/quick-launch.wh.cpp"
+      }
+    },
     "razer-mouse-control": {
       "details": {
         "defaultSorting": 0,
@@ -2956,6 +3018,38 @@
       "source": {
         "sha256": "a25c3486fc76a17fb8766b9dd1bc37e5c2dc157800e9d82108217ef8380b6f24",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
+      }
+    },
+    "sap-logon-taskbar-badges": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797959371871,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797959371871,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Tomson",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lcomctl32",
+        "description": "Show SAP Logon system ID, client and window count on taskbar icons",
+        "github": "https://github.com/tborovsky",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "SAP Logon Taskbar Badges",
+        "version": "0.4.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9060",
+      "source": {
+        "sha256": "aa38619dbde2c36969860bc4568d5524a3f8a262020cbb0be6efa42295ce0184",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/51df3987004cc1d81fef027e160e91ed7326ffde/mods/sap-logon-taskbar-badges.wh.cpp"
       }
     },
     "scenedeck": {

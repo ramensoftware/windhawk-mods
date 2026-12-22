@@ -1,3 +1,15 @@
+## 10.0.37 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/86c695a5848c050d5b52cab8ddf97f1021014738/mods/settings-to-control-panel.wh.cpp))
+
+- Fixed `ms-settings:` links typed in Win+R not being redirected on Windows 11
+- Added redirection for "Personalize" in the desktop right-click menu
+- Added redirection for "Display settings" in the desktop right-click menu
+- Added background preloading of Control Panel files
+- Added redirection for `ms-settings:devices` (Devices and Printers)
+- Improved how Personalization and Display pages are opened
+- Improved setting descriptions
+- Improved stability of the shell32 and COM hooks
+- Retired the experimental COM-activation option from the settings
+
 ## 10.0.36 ([Aug 26, 2026](https://github.com/ramensoftware/windhawk-mods/blob/65a796cb19f248d5d5cd06c3ad76619efed32102/mods/settings-to-control-panel.wh.cpp))
 
 - Fixed a bug where some hooks were registered but never actually turned on, so a few features could silently stop working after Explorer restarted or after changing a setting
