@@ -2,12 +2,41 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-22T18:00:57.000Z</updated>
+    <updated>2026-12-22T19:02:28.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Command Bar 1.4.0]]></title>
+        <id>https://windhawk.net/mods/explorer-command-bar#5333b4646a24c7ddc30130e513700a8f338b820d</id>
+        <link href="https://windhawk.net/mods/explorer-command-bar"/>
+        <updated>2026-12-22T19:02:28.000Z</updated>
+        <content type="html"><![CDATA[<h3>New</h3>
+<ul>
+<li>Place your own buttons and menus, and the settings item, between File Explorer's built-in buttons, by dragging them in the settings window preview or in the Built-in button order setting, e.g. <code>new, item1 | cut, copy, paste, rename, share, delete | sort, view</code></li>
+<li>Internal commands: <code>internal:ViewExtraLargeIcons</code>, <code>internal:ViewLargeIcons</code>, <code>internal:ViewMediumIcons</code> and <code>internal:ViewSmallIcons</code>, with File Explorer's own icons</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Move left / Move right in the settings window move items among the built-in buttons too</li>
+<li>Reset order puts your items back after the built-in buttons</li>
+<li>The settings window preview no longer resizes when the command bar doesn't fit</li>
+<li>Readme and setting descriptions updated with the new features</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Dragging a built-in button such as New back before the separator next to it in the settings window</li>
+<li>An item placed after View no longer moves after the built-in buttons when other items are reordered in the settings window</li>
+<li>An empty item no longer shifts which items are placed among the built-in buttons</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Win+V Panel Tweaks 1.6.0]]></title>
         <id>https://windhawk.net/mods/winv-panel-tweaks#7501fad701f00a4375c5f3387e65e603329f20da</id>
@@ -364,22 +393,6 @@ Document List.</p>
         <updated>2026-12-21T13:02:01.000Z</updated>
         <content type="html"><![CDATA[<ul>
 <li>Improved the Action Center tray icon recovery after the taskbar restarts</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8/8.1/10 Taskbar Recreation 1.5.0]]></title>
-        <id>https://windhawk.net/mods/win81-taskbar-recreation#d5a3f55470e9e703c43dc7840bfa7d983e273a3c</id>
-        <link href="https://windhawk.net/mods/win81-taskbar-recreation"/>
-        <updated>2026-12-21T13:01:55.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an optional setting to hide the native taskbar if it shows through</li>
-<li>Improved multi-window preview closing and rearranging</li>
-<li>Improved the hover glow and preview close button (credits to AdministratoX for the suggestion)</li>
 </ul>
 ]]></content>
         <author>

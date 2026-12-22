@@ -1131,7 +1131,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797754040966,
+        "updated": 1797966481764,
         "users": 6
       },
       "metadata": {
@@ -1148,8 +1148,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8970",
       "source": {
-        "sha256": "5df797d9d7adb93f9483547faea3bd87e8c62b0aba832c296c61eb7215f7874e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/77b05dd9ebe3351bff9422606af256dc5d58c2c6/mods/double-tap-caps-lock.wh.cpp"
+        "sha256": "15a89325d301cf0d4afe36b0db9de06c0c6c4487f0f7b43f55eccf0f1d167753",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dbcd063d58b060326388e67199b781896b1e0062/mods/double-tap-caps-lock.wh.cpp"
       }
     },
     "double-tap-drag": {
@@ -1307,28 +1307,29 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797696501655,
+        "updated": 1797966481764,
         "users": 1
       },
       "metadata": {
         "author": "Nmuysa171",
-        "compilerOptions": "-lole32 -loleaut32 -lshell32 -lshlwapi -lgdi32 -lgdiplus -ldwmapi -lwindowscodecs -luuid -lpdh -lshcore -lruntimeobject -lwinhttp -lwlanapi -lwinmm -lversion",
-        "description": "Ekranın üstünde, üzerine gelince açılan ada: dosya rafı, PDF araçları, takvim, hatırlatıcı, pano, denetimler, müzik ve sistem bilgisi",
+        "compilerOptions": "-lole32 -loleaut32 -lshell32 -lshlwapi -lgdi32 -lgdiplus -ldwmapi -lwindowscodecs -luuid -lpdh -lshcore -lruntimeobject -lwinhttp -lwlanapi -lwinmm -lversion -lcomctl32",
+        "description": "Dosyaları ekranın üstündeki adaya bırak; PDF yap, birleştir, sıkıştır. Hatırlatıcı, pano, denetimler ve isteğe bağlı yuvarlak alt çubuk da var",
         "github": "https://github.com/Nmuysa171",
         "include": [
-          "windhawk.exe"
+          "windhawk.exe",
+          "explorer.exe"
         ],
         "name": "Dosya Rafı",
-        "version": "3.6"
+        "version": "4.0"
       },
       "metadataEnglish": {
-        "description": "A notch-style island at the top of the screen with a file shelf, PDF tools, calendar, reminders, clipboard, quick controls, media and system stats",
+        "description": "Drop files on an island at the top of the screen to turn them into PDFs, merge or zip them. With reminders, clipboard, quick controls and an optional rounded taskbar",
         "name": "Dynamic Island Shelf"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8838",
       "source": {
-        "sha256": "79fd3ac5e3896608fc75d25c8ae15cb22561440fb8526da7d2010ace5180353e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6bb5ede1c084d141681e4e8e415d9f02947d684/mods/dynamic-island-shelf.wh.cpp"
+        "sha256": "c53a302aaf86d4615cad2e3a00220952c28cfd7cbbd18d1ffc0b7d84451c4d63",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b3442f0456a37cf37e0a7c337f991c5a17810cad/mods/dynamic-island-shelf.wh.cpp"
       }
     },
     "dynamic-island-xshelt": {
@@ -2905,7 +2906,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797959371871,
+        "updated": 1797966481764,
         "users": 0
       },
       "metadata": {
@@ -2924,8 +2925,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9012",
       "source": {
-        "sha256": "0f3dc1a6ccd1fcc41a18fcaea90c043d6fc7bcca5448e62645e753e986415d96",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c9a2387696593d1897208350fac072022943a6b9/mods/quick-launch.wh.cpp"
+        "sha256": "8806ae2d03bb462ac257420fee3a6acf583589a058575d4977d1c684f963fbb6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c1a74d8484c2819a3aefbc78fa21d2292db34d28/mods/quick-launch.wh.cpp"
       }
     },
     "razer-mouse-control": {

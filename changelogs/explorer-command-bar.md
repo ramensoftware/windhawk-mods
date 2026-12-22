@@ -1,3 +1,20 @@
+## 1.4.0 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5333b4646a24c7ddc30130e513700a8f338b820d/mods/explorer-command-bar.wh.cpp))
+
+### New
+- Place your own buttons and menus, and the settings item, between File Explorer's built-in buttons, by dragging them in the settings window preview or in the Built-in button order setting, e.g. `new, item1 | cut, copy, paste, rename, share, delete | sort, view`
+- Internal commands: `internal:ViewExtraLargeIcons`, `internal:ViewLargeIcons`, `internal:ViewMediumIcons` and `internal:ViewSmallIcons`, with File Explorer's own icons
+
+### Changed
+- Move left / Move right in the settings window move items among the built-in buttons too
+- Reset order puts your items back after the built-in buttons
+- The settings window preview no longer resizes when the command bar doesn't fit
+- Readme and setting descriptions updated with the new features
+
+### Fixed
+- Dragging a built-in button such as New back before the separator next to it in the settings window
+- An item placed after View no longer moves after the built-in buttons when other items are reordered in the settings window
+- An empty item no longer shifts which items are placed among the built-in buttons
+
 ## 1.3.0 ([Nov 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/96f8ea0ad98a9612d5e0e5aa24f7ed7e8ca757df/mods/explorer-command-bar.wh.cpp))
 
 ### New

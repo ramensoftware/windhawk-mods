@@ -7475,7 +7475,7 @@
         "ratingUsers": 61,
         "reviews": 0,
         "trendingSorting": 0.029871573161480192,
-        "updated": 1794956700000,
+        "updated": 1797966148000,
         "users": 1479
       },
       "metadata": {
@@ -7493,7 +7493,7 @@
         ],
         "license": "MIT",
         "name": "Explorer Command Bar",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "explorer-context-menu-classic": {
