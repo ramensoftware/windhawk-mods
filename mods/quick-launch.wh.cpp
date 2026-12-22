@@ -88,11 +88,16 @@ or runs **Edit bar › Command**, such as Total Commander; variables such as
 by default, or next to the notification area, where you could drag it in them
 too. Either way, the taskbar buttons make room for it.
 
+![Quick Launch next to Start, on a taskbar aligned left](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/18-left-aligned.png)
+
 ![Quick Launch next to the notification area](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/12-next-to-tray.png)
 
 On a vertical taskbar, the bar is vertical too, as in Windows 98 and XP: the
 title on top, grippers across, and icons in rows, or one per line with item
 names. Next to Start is then below it, next to the notification area above it.
+
+![Quick Launch on a vertical taskbar, its icons in rows](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/19-vertical.png)
+![The look of Windows 98 on a vertical taskbar](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/20-vertical-windows98.png)
 
 ## Display
 
@@ -151,6 +156,8 @@ taskbar. Here, they are for looks only.
   ![A narrowed bar and its chevron](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/09-chevron.png)
 
   ![The menu of the chevron, with the hidden items](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/10-chevron-menu.png)
+
+  ![On a vertical taskbar, the menu of the chevron opens below it](https://raw.githubusercontent.com/jonathanp12/my-windhawk-mods/main/screenshots/quick-launch/21-vertical-chevron-menu.png)
 - **Chevron** can draw a **Custom character**, in its **Custom font**, instead
   of its arrows, and fill its button with **Background color** and **Hover
   color**. Empty by default, as in Windows 98 and XP. **Menu min width** and
