@@ -1,11 +1,12 @@
 // ==WindhawkMod==
 // @id              dynamic-pill-overlay
 // @name            DynamicPill
-// @description     Минималистичный музыкальный островок в стиле Apple для Windows: управление воспроизведением, обложка альбома, аудиоэквалайзер и системные уведомления.
+// @description     Minimalist Apple-style music island overlay for Windows: playback controls, album art, audio visualizer, and system notifications
+// @description:ru-RU Минималистичный музыкальный островок в стиле Apple для Windows: управление воспроизведением, обложка альбома, аудиоэквалайзер и системные уведомления.
 // @version         3.0.0
 // @author          qhaton
-// @github https://github.com/qhaton
-// @include         explorer.exe
+// @github          https://github.com/qhaton
+// @include         windhawk.exe
 // @compilerOptions -lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -lruntimeobject
 // ==/WindhawkMod==
 
@@ -34,23 +35,33 @@ about the current track, and unobtrusive system notifications.
 - Hover the progress bar — a seek scrubber appears.
 - Click or drag the progress bar in the expanded player to seek.
 - Clicking outside the player collapses it.
-- Middle-click the island or press Ctrl+Alt+F8 (fallback Ctrl+Shift+F8) to show a test notification.
+- Middle-click the island to show a test notification.
 
 ## Difference from similar mods
 
 - **Media-first, minimal scope:** only music playback, track info, and system
-  notifications — no weather, clipboard, lyrics, or other panels.
+  notifications — no weather, clipboard, lyrics, or other panels. Unlike
+  *Dynamic Island for Windows*, which is a modular system (clipboard, timer,
+  volume, brightness, …) whose modules can be disabled to approach this scope,
+  DynamicPill ships exactly this scope and nothing else.
 - **Player-only audio analysis:** by default the visualizer reacts to the
   current music player's audio via a process loopback instead of the whole
-  system mix.
+  system mix used by *Dynamic Island for Windows* and *Dynamic Island Media
+  Player*.
+- **More than a media island:** compared to *Dynamic Island Media Player* (a
+  media-only fork with art, controls, and scrubbing), DynamicPill adds the
+  audio-reactive visualizer and the power/Bluetooth notification cards.
 - **Motion follows the Apple Human Interface Guidelines:** spring-based
   expansion with reduced-motion support (honors the Windows "Animation
   effects" setting).
 
+*Now Playing…* is a different concept: a now-playing bar pinned to the top edge
+of the screen, without an island, notifications, or a visualizer.
+
 ## Notes
 
 - For album art and track info, the player app must support Windows media sessions.
-- On multiple monitors, the island appears on top of the monitor where the cursor is.
+- On multiple monitors, the island appears on the monitor under the cursor when it shows up, and moves only after display configuration changes.
 - While the island is hidden because of a fullscreen app, player polling, audio capture, and rendering are paused.
 - The font is configurable in settings; the default is **Inter** (the font must be installed).
 - The equalizer only analyzes the sound and does not modify it; without the "player only" setting it reacts to the whole system mix.
@@ -78,53 +89,74 @@ about the current track, and unobtrusive system notifications.
 - Наведите курсор на шкалу прогресса — появится ползунок перемотки.
 - Нажмите или перетащите шкалу прогресса в раскрытом плеере, чтобы перемотать трек.
 - Нажатие вне плеера сворачивает его.
-- Средняя кнопка мыши по островку или Ctrl+Alt+F8 (запасной вариант Ctrl+Shift+F8) показывают тестовое уведомление.
+- Средняя кнопка мыши по островку показывает тестовое уведомление.
 
 ## Примечания
 
 - Для обложек и информации о треке приложение-плеер должно поддерживать медиасессию Windows.
-- На нескольких мониторах островок показывается сверху того монитора, где находится курсор.
+- На нескольких мониторах островок появляется на мониторе под курсором и переезжает только при изменении конфигурации дисплеев.
 - Пока островок скрыт из-за полноэкранного приложения, опрос плеера, захват звука и отрисовка остановлены.
 - Шрифт настраивается в настройках; по умолчанию **Inter** (нужен установленный шрифт).
 - Эквалайзер только анализирует звук и не меняет его; без настройки «только для плеера» — весь системный микс.
 
 ## Отличия от похожих модов
 
-- **Только музыка и уведомления:** нет погоды, буфера обмена, текста песен и других панелей — только воспроизведение, трек и системные события.
-- **Звук только плеера:** по умолчанию визуал реагирует на аудио текущего плеера через process loopback, а не на весь системный микс.
+- **Только музыка и уведомления:** нет погоды, буфера обмена, текста песен и других панелей — только воспроизведение, трек и системные события. В отличие от *Dynamic Island for Windows* (модульная система: буфер, таймер, громкость, яркость…), DynamicPill сразу содержит ровно этот набор.
+- **Звук только плеера:** по умолчанию визуал реагирует на аудио текущего плеера через process loopback, а не на весь системный микс, как в *Dynamic Island for Windows* и *Dynamic Island Media Player*.
+- **Больше, чем плеер:** в отличие от *Dynamic Island Media Player* (медиа-форк с обложкой, кнопками и перемоткой), DynamicPill добавляет аудиореактивный визуал и карточки питания/Bluetooth.
 - **Анимации по Apple HIG:** пружинное раскрытие с поддержкой Reduce Motion (учитывает настройку Windows «Эффекты анимации»).
+
+*Now Playing…* — другой формат: полоса «сейчас играет» у верхнего края экрана без островка, уведомлений и визуализатора.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
 - pillWidth: 126
-  $name: Ширина компактного островка
-  $description: Ширина мини-плеера в свернутом состоянии, в пикселях.
+  $name: Compact island width
+  $name:ru-RU: Ширина компактного островка
+  $description: Width of the mini player in the collapsed state, in pixels.
+  $description:ru-RU: Ширина мини-плеера в свернутом состоянии, в пикселях.
 - pillHeight: 32
-  $name: Высота компактного островка
-  $description: Высота мини-плеера в свернутом состоянии, в пикселях.
+  $name: Compact island height
+  $name:ru-RU: Высота компактного островка
+  $description: Height of the mini player in the collapsed state, in pixels.
+  $description:ru-RU: Высота мини-плеера в свернутом состоянии, в пикселях.
 - topOffset: 8
-  $name: Отступ от верхнего края
-  $description: Расстояние между верхним краем экрана и островком, в пикселях.
+  $name: Top offset
+  $name:ru-RU: Отступ от верхнего края
+  $description: Distance between the top edge of the screen and the island, in pixels.
+  $description:ru-RU: Расстояние между верхним краем экрана и островком, в пикселях.
 - expandedWidth: 366
-  $name: Ширина раскрытого плеера
-  $description: Ширина большой панели плеера, в пикселях.
+  $name: Expanded player width
+  $name:ru-RU: Ширина раскрытого плеера
+  $description: Width of the large player panel, in pixels.
+  $description:ru-RU: Ширина большой панели плеера, в пикселях.
 - expandedHeight: 180
-  $name: Высота раскрытого плеера
-  $description: Высота большой панели плеера, в пикселях.
+  $name: Expanded player height
+  $name:ru-RU: Высота раскрытого плеера
+  $description: Height of the large player panel, in pixels.
+  $description:ru-RU: Высота большой панели плеера, в пикселях.
 - showBorder: true
-  $name: Показывать тонкую обводку
-  $description: Добавляет лёгкую светлую обводку по краю островка.
+  $name: Show subtle border
+  $name:ru-RU: Показывать тонкую обводку
+  $description: Adds a light border around the island.
+  $description:ru-RU: Добавляет лёгкую светлую обводку по краю островка.
 - hideInFullscreen: true
-  $name: Скрывать в полноэкранном режиме
-  $description: Автоматически скрывает островок, когда активно полноэкранное приложение.
+  $name: Hide in fullscreen mode
+  $name:ru-RU: Скрывать в полноэкранном режиме
+  $description: Automatically hides the island when a fullscreen app is active.
+  $description:ru-RU: Автоматически скрывает островок, когда активно полноэкранное приложение.
 - fontFamily: Inter
-  $name: Шрифт
-  $description: Семейство шрифта (например Inter, SF Pro Text, Segoe UI). Шрифт должен быть установлен.
+  $name: Font
+  $name:ru-RU: Шрифт
+  $description: Font family (e.g. Inter, SF Pro Text, Segoe UI). The font must be installed.
+  $description:ru-RU: Семейство шрифта (например Inter, SF Pro Text, Segoe UI). Шрифт должен быть установлен.
 - equalizerOnlyPlayer: true
-  $name: Эквалайзер только для текущего плеера
-  $description: Полосы реагируют лишь на звук приложения, играющего трек. Если процесс определить не удалось — используется весь системный звук.
+  $name: Equalizer (current player only)
+  $name:ru-RU: Эквалайзер только для текущего плеера
+  $description: Bars react only to the sound of the app playing the track. If the process can't be identified, the whole system mix is used.
+  $description:ru-RU: Полосы реагируют лишь на звук приложения, играющего трек. Если процесс определить не удалось — используется весь системный звук.
 */
 // ==/WindhawkModSettings==
 
@@ -204,8 +236,6 @@ constexpr int kBars = 5;
 constexpr UINT kMsgRefresh = WM_APP + 1;
 constexpr UINT kMsgSettings = WM_APP + 2;
 constexpr UINT kMsgBluetooth = WM_APP + 3;
-constexpr int kHotkeyTest = 0xD171;
-constexpr int kHotkeyTestFallback = 0xD172;
 
 constexpr ULONGLONG kIdleAfterMs = 10000;  // пауза/нет сессии → idle
 constexpr ULONGLONG kNotificationMs = 2800;
@@ -265,7 +295,7 @@ std::mutex g_mediaMutex;
 Media g_media;
 std::mutex g_commandMutex;
 std::deque<CommandRequest> g_commands;
-HANDLE g_instanceMutex, g_stopEvent, g_commandEvent, g_audioEvent;
+HANDLE g_stopEvent, g_commandEvent, g_audioEvent;
 HANDLE g_threads[4];
 std::atomic<HWND> g_hwnd{nullptr};
 std::atomic<bool> g_suspended{false};  // островок скрыт: фоновая работа на паузе
@@ -315,15 +345,18 @@ void LoadSettings() {
     g_cfg.border = Wh_GetIntSetting(L"showBorder") != 0;
     g_cfg.hideFullscreen = Wh_GetIntSetting(L"hideInFullscreen") != 0;
     g_cfg.playerOnly = Wh_GetIntSetting(L"equalizerOnlyPlayer") != 0;
-    g_cfg.fontFamily = Wh_GetStringSetting(L"fontFamily");
+    PCWSTR fontFamily = Wh_GetStringSetting(L"fontFamily");
+    g_cfg.fontFamily = fontFamily;
+    Wh_FreeStringSetting(fontFamily);
     g_playerOnly.store(g_cfg.playerOnly);
 }
 
-// Окна папок в отдельном процессе запускаются с /factory или -Embedding.
-// Островок должен жить в основном процессе оболочки.
-bool IsMainExplorerProcess() {
-    PCWSTR cmd = GetCommandLineW();
-    return !cmd || (!wcsstr(cmd, L"/factory") && !wcsstr(cmd, L"-Embedding"));
+// Язык интерфейса: английский по умолчанию, русский — если системный язык
+// пользователя русский.
+bool IsRussianUi() {
+    static const bool ru =
+        PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN;
+    return ru;
 }
 
 // ─── Звук: WASAPI loopback + 5 полосовых фильтров ───────────────────────────
@@ -452,7 +485,7 @@ winrt::com_ptr<IAudioClient> ActivateProcessClient(DWORD pid) {
         LPCWSTR, REFIID, PROPVARIANT*, IActivateAudioInterfaceCompletionHandler*,
         IActivateAudioInterfaceAsyncOperation**);
     HMODULE mmdevapi = GetModuleHandleW(L"mmdevapi.dll");
-    if (!mmdevapi) mmdevapi = LoadLibraryW(L"mmdevapi.dll");
+    if (!mmdevapi) mmdevapi = LoadLibraryExW(L"mmdevapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     const auto activateAsync = reinterpret_cast<ActivateAudioInterfaceAsyncFn>(
         mmdevapi ? GetProcAddress(mmdevapi, "ActivateAudioInterfaceAsync") : nullptr);
     if (!activateAsync) {
@@ -1044,7 +1077,7 @@ public:
         } catch (...) {
         }
         // Отписка тоже может бросить (например, при Aborted): исключение из
-        // деструктора уронило бы explorer.exe.
+        // деструктора уронило бы процесс мода.
         try {
             watcher_.Added(added_);
             watcher_.Updated(updated_);
@@ -1415,7 +1448,7 @@ public:
         bool registered = false;
         try {
             fonts_.Load();
-            registered = RegisterClassW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+            registered = RegisterClassW(&wc) != 0;
             if (registered) {
                 CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
                                 wc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1,
@@ -1587,11 +1620,6 @@ private:
         sourceNotify_ = RegisterPowerSettingNotification(hwnd_, &kGuidPowerSource,
                                                          DEVICE_NOTIFY_WINDOW_HANDLE);
         RefreshPowerSource();
-        if (!RegisterHotKey(hwnd_, kHotkeyTest, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_F8) &&
-            !RegisterHotKey(hwnd_, kHotkeyTestFallback, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
-                            VK_F8)) {
-            Wh_Log(L"Dynamic Pill: test hotkey unavailable, middle-click the island instead");
-        }
         ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
         try {
             Loop();
@@ -1600,8 +1628,6 @@ private:
         }
         g_hwnd = nullptr;
         ResetEvent(g_audioEvent);
-        UnregisterHotKey(hwnd_, kHotkeyTest);
-        UnregisterHotKey(hwnd_, kHotkeyTestFallback);
         if (saverNotify_) UnregisterPowerSettingNotification(saverNotify_);
         if (sourceNotify_) UnregisterPowerSettingNotification(sourceNotify_);
     }
@@ -2024,27 +2050,29 @@ private:
                                 batteryPercent_ < 0 ? 1.0f : batteryPercent_ / 100.0f,
                                 Smooth01(static_cast<float>(now - notificationStart_) /
                                          kNotificationIntroMs));
-                title = L"Зарядка";
+                title = IsRussianUi() ? L"Зарядка" : L"Charging";
                 subtitle = batteryPercent_ < 0
-                               ? L"Подключено к питанию"
-                               : L"Заряд " + std::to_wstring(batteryPercent_) + L"%";
+                               ? (IsRussianUi() ? L"Подключено к питанию" : L"Plugged in")
+                               : (IsRussianUi() ? L"Заряд " : L"Battery ") +
+                                     std::to_wstring(batteryPercent_) + L"%";
                 break;
             case NotificationKind::PowerSaverOn:
             case NotificationKind::PowerSaverOff:
                 DrawLeafIcon(g, iconX, iconY, alpha);
-                title = L"Энергосбережение";
-                subtitle = notification_ == NotificationKind::PowerSaverOn ? L"Включено"
-                                                                           : L"Выключено";
+                title = IsRussianUi() ? L"Энергосбережение" : L"Battery saver";
+                subtitle = notification_ == NotificationKind::PowerSaverOn
+                               ? (IsRussianUi() ? L"Включено" : L"On")
+                               : (IsRussianUi() ? L"Выключено" : L"Off");
                 break;
             case NotificationKind::Bluetooth:
                 DrawBluetoothIcon(g, iconX, iconY, alpha);
                 title = deviceName_;
-                subtitle = L"Подключено";
+                subtitle = IsRussianUi() ? L"Подключено" : L"Connected";
                 break;
             case NotificationKind::Test:
                 DrawBellIcon(g, iconX, iconY, alpha);
-                title = L"Проверка уведомлений";
-                subtitle = L"Тестовая карточка острова";
+                title = IsRussianUi() ? L"Проверка уведомлений" : L"Test notification";
+                subtitle = IsRussianUi() ? L"Тестовая карточка острова" : L"Island test card";
                 break;
             case NotificationKind::None:
                 return;
@@ -2078,10 +2106,15 @@ private:
 
         if (drawStatic) {
             DrawArtwork(g, l.art, alpha);
-            PCWSTR title = !media.active         ? L"Не воспроизводится"
-                            : media.title.empty() ? L"Без названия"
-                                                  : media.title.c_str();
-            PCWSTR artist = media.active ? media.artist.c_str() : L"Включите музыку или видео";
+            PCWSTR title = !media.active
+                            ? (IsRussianUi() ? L"Не воспроизводится" : L"Nothing playing")
+                            : media.title.empty()
+                                  ? (IsRussianUi() ? L"Без названия" : L"No title")
+                                  : media.title.c_str();
+            PCWSTR artist = media.active
+                                ? media.artist.c_str()
+                                : (IsRussianUi() ? L"Включите музыку или видео"
+                                                 : L"Play some music or video");
             g.DrawString(title, -1, fonts_.title.get(), l.title, &format, &primary);
             g.DrawString(artist, -1, fonts_.artist.get(), l.artist, &format, &secondary);
         }
@@ -2433,12 +2466,6 @@ private:
                 hoverZone_ = Zone::None;
                 UpdateTargets();
                 return 0;
-            case WM_HOTKEY:
-                if (wParam == kHotkeyTest || wParam == kHotkeyTestFallback) {
-                    ShowNotification(NotificationKind::Test);
-                    return 0;
-                }
-                break;
             case WM_POWERBROADCAST:
                 if (wParam == PBT_APMPOWERSTATUSCHANGE) {
                     RefreshPowerSource();
@@ -2739,7 +2766,7 @@ void Shutdown() {
         CloseHandle(thread);
         thread = nullptr;
     }
-    for (HANDLE* handle : {&g_stopEvent, &g_commandEvent, &g_audioEvent, &g_instanceMutex}) {
+    for (HANDLE* handle : {&g_stopEvent, &g_commandEvent, &g_audioEvent}) {
         if (*handle) CloseHandle(*handle);
         *handle = nullptr;
     }
@@ -2747,18 +2774,7 @@ void Shutdown() {
 
 }  // namespace
 
-BOOL Wh_ModInit() {
-    // Островок живёт только в основном процессе оболочки, а не в окнах папок.
-    if (!IsMainExplorerProcess()) return FALSE;
-
-    // Процессов explorer.exe может быть несколько, а островок нужен один.
-    g_instanceMutex = CreateMutexW(nullptr, FALSE, L"Local\\WindhawkDynamicPill");
-    if (!g_instanceMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (g_instanceMutex) CloseHandle(g_instanceMutex);
-        g_instanceMutex = nullptr;
-        return FALSE;
-    }
-
+BOOL WhTool_ModInit() {
     LoadSettings();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_commandEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -2777,11 +2793,190 @@ BOOL Wh_ModInit() {
     return ok;
 }
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     Shutdown();
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     g_settingsDirty = true;  // окна ещё может не быть — применим в RunWindow
     Notify(kMsgSettings);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
