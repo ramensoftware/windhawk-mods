@@ -29215,13 +29215,13 @@
         "ratingUsers": 40,
         "reviews": 1,
         "trendingSorting": 2.4641482940880506,
-        "updated": 1797703335000,
+        "updated": 1797962457000,
         "users": 881
       },
       "metadata": {
         "author": "jayll1303",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32",
-        "description": "Resize the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history",
+        "description": "Resize or center the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history",
         "github": "https://github.com/jayll1303",
         "include": [
           "TextInputHost.exe",
@@ -29231,7 +29231,7 @@
         ],
         "license": "MIT",
         "name": "Win+V Panel Tweaks",
-        "version": "1.5.0"
+        "version": "1.6.0"
       }
     },
     "winver-custom-text": {

@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-22T17:04:16.000Z</updated>
+    <updated>2026-12-22T18:00:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Win+V Panel Tweaks 1.6.0]]></title>
+        <id>https://windhawk.net/mods/winv-panel-tweaks#7501fad701f00a4375c5f3387e65e603329f20da</id>
+        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
+        <updated>2026-12-22T18:00:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New &quot;Panel position&quot; setting: &quot;Center of the screen&quot; opens the panel in the middle of the screen, like a command palette, instead of next to the text cursor.</li>
+<li>With &quot;Scale content with the panel&quot; off, the content keeps its normal scale from the first time the panel opens, not only after the next resize.</li>
+<li>When all five other tabs are hidden, the tab row is hidden too while Clipboard is shown, so the list moves up. Win+. still opens Emoji and shows the row.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jayll1303</name>
+            <uri>https://github.com/jayll1303</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Redirect Settings to Control Panel 10.0.37]]></title>
         <id>https://windhawk.net/mods/settings-to-control-panel#86c695a5848c050d5b52cab8ddf97f1021014738</id>
@@ -369,21 +385,6 @@ Document List.</p>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skins & Tools for Power BI 1.9.2]]></title>
-        <id>https://windhawk.net/mods/pbid-tweaks#0576c18899e5af721cdd44c06a24bd94d3d65955</id>
-        <link href="https://windhawk.net/mods/pbid-tweaks"/>
-        <updated>2026-12-20T21:02:37.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The readme shows the skins and the tools as they look in the current build: the Analytic Endeavors group on the View ribbon, Bookmarks' page cards and Stencil's scrim bar.</li>
-<li>In Model view's Annotate mode, a relationship line takes clicks only where it is drawn, so the inside of a bend stays clickable even if Power BI stops limiting a line's clicks to its stroke.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
         </author>
     </entry>
 </feed>

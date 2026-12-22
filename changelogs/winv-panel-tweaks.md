@@ -1,3 +1,9 @@
+## 1.6.0 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/7501fad701f00a4375c5f3387e65e603329f20da/mods/winv-panel-tweaks.wh.cpp))
+
+* New "Panel position" setting: "Center of the screen" opens the panel in the middle of the screen, like a command palette, instead of next to the text cursor.
+* With "Scale content with the panel" off, the content keeps its normal scale from the first time the panel opens, not only after the next resize.
+* When all five other tabs are hidden, the tab row is hidden too while Clipboard is shown, so the list moves up. Win+. still opens Emoji and shows the row.
+
 ## 1.5.0 ([Dec 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a34224b319a15dc88894aa57bc349c33036dc0d0/mods/winv-panel-tweaks.wh.cpp))
 
 * Optionally fit the Clipboard tab to a minimum and maximum number of visible items, with scrolling for longer lists. This replaces "Panel height (%)". By default the panel keeps its Windows height, and other tabs always do.
