@@ -7,9 +7,8 @@
 // @version         1.0.0
 // @author          yzqb
 // @github          https://github.com/yzqb
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lhid -lgdiplus -ldwmapi -lole32 -loleaut32 -luuid -luser32 -lgdi32 -ladvapi32
+// @include         windhawk.exe
+// @compilerOptions -lhid -lgdiplus -ldwmapi -lole32 -loleaut32 -luuid -luser32 -lgdi32 -ladvapi32 -lshell32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -34,12 +33,18 @@ Hover over (or focus) a File Explorer window and swipe horizontally with two fin
 - **Horizontal scroll protection**: If the folder has a horizontal scrollbar that isn't at the edge yet, swiping scrolls normally; release and swipe again at the edge to navigate.
 - **History-aware**: Works with Windows 11 tabs; when there is no Back or Forward history for the active tab, no indicator is shown.
 - **Native Windows 11 look**: Smooth floating circular arrow indicator that automatically matches Light/Dark mode and your Windows accent color.
-- **Non-blocking**: Runs gesture handling and animations on a background thread without blocking File Explorer.
+- **Non-blocking**: Runs in its own dedicated process instead of injecting into File Explorer, so it doesn't affect Explorer responsiveness or stability.
 
 ## Requirements
 
 - Windows 10 or Windows 11
 - A **Windows Precision Touchpad**
+- A recent version of Windhawk (with tool mod support)
+
+## Notes
+
+- Compared to **Explorer Touchpad Swipe Navigation** (`explorer-touchpad-swipe-nav`) and **GPU-accelerated Explorer view** (`gpu-accelerated-explorer-view`), this mod focuses on a zero-configuration browser-like experience with a native Windows 11 animated indicator, horizontal scroll edge protection, and active-tab history checking.
+- Do not enable this mod at the same time as `explorer-touchpad-swipe-nav` or `gpu-accelerated-explorer-view`'s touchpad swipe option, otherwise a single swipe may navigate twice.
 
 ---
 
@@ -60,12 +65,18 @@ Hover over (or focus) a File Explorer window and swipe horizontally with two fin
 - **横向滚动防误触**：当文件夹存在横向滚动条且滑块未在尽头时，滑动会先正常滚动列表；松手后在边缘再次滑动才会触发前进/后退。
 - **自动判断历史记录**：兼容 Windows 11 多标签页；当当前标签页无法前进或后退时，不会弹出无效动画。
 - **原生视觉风格**：顺滑的圆形箭头动画，自动跟随系统浅色/深色模式与 Windows 主题色。
-- **不阻塞界面**：手势处理与动画均在后台独立线程运行，不影响文件资源管理器响应。
+- **独立进程运行**：在专用进程中运行，不注入文件资源管理器，不影响其响应速度与稳定性。
 
 ## 系统要求
 
 - Windows 10 或 Windows 11
 - **Windows 精确式触摸板**
+- 较新版本的 Windhawk（需支持 Tool Mod）
+
+## 注意事项
+
+- 与 **Explorer Touchpad Swipe Navigation**（`explorer-touchpad-swipe-nav`）及 **GPU-accelerated Explorer view**（`gpu-accelerated-explorer-view`）相比，本模组主打免配置、接近浏览器的交互体验，并提供原生风格圆形箭头动画、横向滚动边缘防误触与多标签页历史记录判断。
+- 请勿同时启用 `explorer-touchpad-swipe-nav` 或 `gpu-accelerated-explorer-view` 中的触摸板滑动导航选项，否则单次滑动可能会触发两次跳转。
 */
 // ==/WindhawkModReadme==
 
@@ -75,14 +86,16 @@ Hover over (or focus) a File Explorer window and swipe horizontally with two fin
 
 #include <windows.h>
 #include <dwmapi.h>
-#include <hidsdi.h>
+#include <hidusage.h>
 #include <hidpi.h>
 #include <objbase.h>
 #include <oleauto.h>
 #include <exdisp.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shlguid.h>
 #include <tlogstg.h>
+#include <wrl/client.h>
 
 #ifdef min
 #undef min
@@ -97,8 +110,6 @@ Hover over (or focus) a File Explorer window and swipe horizontally with two fin
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
-#include <string>
-#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -109,31 +120,7 @@ using std::min;
 }  // namespace Gdiplus
 #include <gdiplus.h>
 
-// Defensive Win32 constant definitions for MinGW-w64 compatibility across _WIN32_WINNT levels.
-#ifndef WM_INPUT_DEVICE_CHANGE
-#define WM_INPUT_DEVICE_CHANGE 0x00FE
-#endif
-#ifndef RIDEV_DEVNOTIFY
-#define RIDEV_DEVNOTIFY 0x00002000
-#endif
-#ifndef GIDC_REMOVAL
-#define GIDC_REMOVAL 2
-#endif
-#ifndef WM_APPCOMMAND
-#define WM_APPCOMMAND 0x0319
-#endif
-#ifndef APPCOMMAND_BROWSER_BACKWARD
-#define APPCOMMAND_BROWSER_BACKWARD 1
-#endif
-#ifndef APPCOMMAND_BROWSER_FORWARD
-#define APPCOMMAND_BROWSER_FORWARD 2
-#endif
-#ifndef FAPPCOMMAND_MOUSE
-#define FAPPCOMMAND_MOUSE 0x8000
-#endif
-#ifndef DWMWA_EXTENDED_FRAME_BOUNDS
-#define DWMWA_EXTENDED_FRAME_BOUNDS 9
-#endif
+// Fallback definitions missing from MinGW-w64 headers at default _WIN32_WINNT levels.
 #ifndef SPI_GETMOUSEWHEELROUTING
 #define SPI_GETMOUSEWHEELROUTING 0x201C
 #endif
@@ -154,6 +141,7 @@ constexpr USAGE kUsageGenericY = 0x31;
 constexpr USAGE kUsagePageDigitizer = 0x0D;
 constexpr USAGE kUsageDigitizerTouchPad = 0x05;
 constexpr USAGE kUsageDigitizerTipSwitch = 0x42;
+constexpr USAGE kUsageDigitizerConfidence = 0x47;
 constexpr USAGE kUsageDigitizerContactId = 0x51;
 constexpr USAGE kUsageDigitizerContactCount = 0x54;
 constexpr USAGE kUsageDigitizerScanTime = 0x56;
@@ -173,43 +161,7 @@ constexpr UINT kWmAppShutdown = WM_APP + 101;
 constexpr PCWSTR kMsgWndClassName = L"WhExplorerTouchpadBackForwardMsgClass";
 constexpr PCWSTR kOverlayWndClassName = L"WhExplorerTouchpadBackForwardOverlayClass";
 
-template <typename T>
-class ComPtr {
-public:
-    ComPtr() = default;
-    ~ComPtr() { Reset(); }
-    ComPtr(const ComPtr&) = delete;
-    ComPtr& operator=(const ComPtr&) = delete;
-    ComPtr(ComPtr&& other) noexcept : m_ptr(other.m_ptr) { other.m_ptr = nullptr; }
-    ComPtr& operator=(ComPtr&& other) noexcept {
-        if (this != &other) {
-            Reset();
-            m_ptr = other.m_ptr;
-            other.m_ptr = nullptr;
-        }
-        return *this;
-    }
-    T* Get() const { return m_ptr; }
-    T* operator->() const { return m_ptr; }
-    explicit operator bool() const { return m_ptr != nullptr; }
-    T** Put() {
-        Reset();
-        return &m_ptr;
-    }
-    void** PutVoid() {
-        Reset();
-        return reinterpret_cast<void**>(&m_ptr);
-    }
-    void Reset() {
-        if (m_ptr) {
-            m_ptr->Release();
-            m_ptr = nullptr;
-        }
-    }
-
-private:
-    T* m_ptr = nullptr;
-};
+using Microsoft::WRL::ComPtr;
 
 HMODULE GetSelfModuleHandle() {
     HMODULE hMod = nullptr;
@@ -247,6 +199,7 @@ bool GetWindowClassNameEquals(HWND hwnd, PCWSTR expected) {
 struct ContactSlotCaps {
     USHORT linkCollection = 0;
     bool hasTipSwitch = false;
+    bool hasConfidence = false;
     bool hasContactId = false;
     bool hasX = false;
     bool hasY = false;
@@ -305,20 +258,20 @@ bool InitializeTouchpadDevice(HANDLE hDevice, TouchpadDeviceInfo& outInfo) {
 
     UINT ppdSize = 0;
     if (GetRawInputDeviceInfoW(hDevice, RIDI_PREPARSEDDATA, nullptr, &ppdSize) != 0 || ppdSize == 0) {
-        Wh_Log(L"[SwipeNav] Failed to query preparsed data size for hDevice=0x%p", hDevice);
+        Wh_Log(L"Failed to query preparsed data size for hDevice=0x%p", hDevice);
         return false;
     }
 
     outInfo.preparsedData.resize(ppdSize);
     if (GetRawInputDeviceInfoW(hDevice, RIDI_PREPARSEDDATA, outInfo.preparsedData.data(), &ppdSize) ==
         static_cast<UINT>(-1)) {
-        Wh_Log(L"[SwipeNav] Failed to read preparsed data for hDevice=0x%p", hDevice);
+        Wh_Log(L"Failed to read preparsed data for hDevice=0x%p", hDevice);
         return false;
     }
 
     PHIDP_PREPARSED_DATA ppd = outInfo.PreparsedPtr();
     if (HidP_GetCaps(ppd, &outInfo.caps) != HIDP_STATUS_SUCCESS) {
-        Wh_Log(L"[SwipeNav] HidP_GetCaps failed for hDevice=0x%p", hDevice);
+        Wh_Log(L"HidP_GetCaps failed for hDevice=0x%p", hDevice);
         return false;
     }
 
@@ -329,18 +282,24 @@ bool InitializeTouchpadDevice(HANDLE hDevice, TouchpadDeviceInfo& outInfo) {
 
     std::unordered_map<USHORT, ContactSlotCaps> slotMap;
 
-    // 1. Parse button caps (Tip Switch 0x42)
+    // 1. Parse button caps (Tip Switch 0x42, Confidence 0x47)
     if (outInfo.caps.NumberInputButtonCaps > 0) {
         USHORT btnCapsLen = outInfo.caps.NumberInputButtonCaps;
         std::vector<HIDP_BUTTON_CAPS> btnCaps(btnCapsLen);
         if (HidP_GetButtonCaps(HidP_Input, btnCaps.data(), &btnCapsLen, ppd) == HIDP_STATUS_SUCCESS) {
             for (USHORT i = 0; i < btnCapsLen; ++i) {
                 const auto& bc = btnCaps[i];
-                if (bc.UsagePage == kUsagePageDigitizer &&
-                    CapsMatchesUsage(bc, kUsageDigitizerTipSwitch)) {
-                    auto& slot = slotMap[bc.LinkCollection];
-                    slot.linkCollection = bc.LinkCollection;
-                    slot.hasTipSwitch = true;
+                if (bc.UsagePage == kUsagePageDigitizer) {
+                    if (CapsMatchesUsage(bc, kUsageDigitizerTipSwitch)) {
+                        auto& slot = slotMap[bc.LinkCollection];
+                        slot.linkCollection = bc.LinkCollection;
+                        slot.hasTipSwitch = true;
+                    }
+                    if (CapsMatchesUsage(bc, kUsageDigitizerConfidence)) {
+                        auto& slot = slotMap[bc.LinkCollection];
+                        slot.linkCollection = bc.LinkCollection;
+                        slot.hasConfidence = true;
+                    }
                 }
             }
         }
@@ -402,11 +361,12 @@ bool InitializeTouchpadDevice(HANDLE hDevice, TouchpadDeviceInfo& outInfo) {
     outInfo.valid = !outInfo.slots.empty();
     if (outInfo.valid) {
         const auto& s0 = outInfo.slots[0];
-        Wh_Log(L"[SwipeNav] Touchpad discovered hDevice=0x%p: slotsPerPacket=%zu, X=[%ld..%ld], Y=[%ld..%ld], hasContactCount=%d, hasScanTime=%d",
+        Wh_Log(L"Touchpad discovered hDevice=0x%p: slotsPerPacket=%zu, X=[%ld..%ld], Y=[%ld..%ld], hasContactCount=%d, hasScanTime=%d, hasConfidence=%d",
                hDevice, outInfo.slots.size(), s0.xMin, s0.xMax, s0.yMin, s0.yMax,
-               outInfo.hasContactCount ? 1 : 0, outInfo.hasScanTime ? 1 : 0);
+               outInfo.hasContactCount ? 1 : 0, outInfo.hasScanTime ? 1 : 0,
+               s0.hasConfidence ? 1 : 0);
     } else {
-        Wh_Log(L"[SwipeNav] Touchpad hDevice=0x%p ignored (no valid contact slots)", hDevice);
+        Wh_Log(L"Touchpad hDevice=0x%p ignored (no valid contact slots)", hDevice);
     }
     return outInfo.valid;
 }
@@ -468,11 +428,23 @@ bool IsExcludedShellWindow(HWND hwnd) {
            wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0;
 }
 
-bool IsOwnedByCurrentProcess(HWND hwnd) {
+bool IsExplorerProcessWindow(HWND hwnd) {
     if (!hwnd) return false;
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    return pid == GetCurrentProcessId();
+    if (pid == 0) return false;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hProc) return false;
+    wchar_t path[MAX_PATH] = {};
+    DWORD len = static_cast<DWORD>(std::size(path));
+    bool isExplorer = false;
+    if (QueryFullProcessImageNameW(hProc, 0, path, &len) && len > 0) {
+        const wchar_t* fileName = wcsrchr(path, L'\\');
+        fileName = fileName ? (fileName + 1) : path;
+        isExplorer = (_wcsicmp(fileName, L"explorer.exe") == 0);
+    }
+    CloseHandle(hProc);
+    return isExplorer;
 }
 
 HWND FindTargetExplorerWindow() {
@@ -488,7 +460,7 @@ HWND FindTargetExplorerWindow() {
             }
             if (GetWindowClassNameEquals(hRoot, L"CabinetWClass") &&
                 IsWindowVisible(hRoot) && !IsIconic(hRoot) &&
-                IsOwnedByCurrentProcess(hRoot)) {
+                IsExplorerProcessWindow(hRoot)) {
                 return hRoot;
             }
             // Also check root owner (e.g., cursor over a tooltip owned by CabinetWClass)
@@ -496,7 +468,7 @@ HWND FindTargetExplorerWindow() {
             if (hOwner && hOwner != hRoot &&
                 GetWindowClassNameEquals(hOwner, L"CabinetWClass") &&
                 IsWindowVisible(hOwner) && !IsIconic(hOwner) &&
-                IsOwnedByCurrentProcess(hOwner)) {
+                IsExplorerProcessWindow(hOwner)) {
                 return hOwner;
             }
         }
@@ -510,7 +482,7 @@ HWND FindTargetExplorerWindow() {
         if (hFgRoot && !IsExcludedShellWindow(hFgRoot) &&
             GetWindowClassNameEquals(hFgRoot, L"CabinetWClass") &&
             IsWindowVisible(hFgRoot) && !IsIconic(hFgRoot) &&
-            IsOwnedByCurrentProcess(hFgRoot)) {
+            IsExplorerProcessWindow(hFgRoot)) {
             DWORD routing = 1;  // Default: hover routing enabled
             SystemParametersInfoW(SPI_GETMOUSEWHEELROUTING, 0, &routing, 0);
             if (routing == MOUSEWHEEL_ROUTING_FOCUS) {
@@ -598,9 +570,9 @@ bool QueryNavigationAvailability(HWND explorerHwnd, bool& outCanGoBack, bool& ou
 
     ComPtr<IShellWindows> shellWindows;
     HRESULT hr = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                  IID_PPV_ARGS(shellWindows.Put()));
+                                  IID_PPV_ARGS(&shellWindows));
     if (FAILED(hr) || !shellWindows) {
-        Wh_Log(L"[SwipeNav] CoCreateInstance(CLSID_ShellWindows) failed: 0x%08lX", hr);
+        Wh_Log(L"CoCreateInstance(CLSID_ShellWindows) failed: 0x%08lX", hr);
         return false;
     }
 
@@ -618,29 +590,29 @@ bool QueryNavigationAvailability(HWND explorerHwnd, bool& outCanGoBack, bool& ou
         V_I4(&vIdx) = i;
 
         ComPtr<IDispatch> disp;
-        if (FAILED(shellWindows->Item(vIdx, disp.Put())) || !disp) {
+        if (FAILED(shellWindows->Item(vIdx, disp.GetAddressOf())) || !disp) {
             continue;
         }
 
         ComPtr<IWebBrowser2> webBrowser;
-        if (FAILED(disp->QueryInterface(IID_PPV_ARGS(webBrowser.Put()))) || !webBrowser) {
+        if (FAILED(disp.As(&webBrowser)) || !webBrowser) {
             continue;
         }
 
         SHANDLE_PTR shwnd = 0;
         if (FAILED(webBrowser->get_HWND(&shwnd)) ||
-            reinterpret_cast<HWND>(shwnd) != explorerHwnd) {
+            reinterpret_cast<HWND>(static_cast<LONG_PTR>(shwnd)) != explorerHwnd) {
             continue;
         }
 
         ComPtr<IServiceProvider> sp;
-        if (FAILED(disp->QueryInterface(IID_PPV_ARGS(sp.Put()))) || !sp) {
+        if (FAILED(disp.As(&sp)) || !sp) {
             continue;
         }
 
         ComPtr<IShellBrowser> shellBrowser;
         if (FAILED(sp->QueryService(SID_STopLevelBrowser, IID_IShellBrowser,
-                                    shellBrowser.PutVoid())) ||
+                                    reinterpret_cast<void**>(shellBrowser.ReleaseAndGetAddressOf()))) ||
             !shellBrowser) {
             continue;
         }
@@ -655,13 +627,13 @@ bool QueryNavigationAvailability(HWND explorerHwnd, bool& outCanGoBack, bool& ou
         }
 
         ComPtr<IServiceProvider> spBrowser;
-        if (FAILED(shellBrowser->QueryInterface(IID_PPV_ARGS(spBrowser.Put()))) || !spBrowser) {
+        if (FAILED(shellBrowser.As(&spBrowser)) || !spBrowser) {
             continue;
         }
 
         ComPtr<ITravelLogStg> travelLog;
         if (FAILED(spBrowser->QueryService(__uuidof(ITravelLogStg), __uuidof(ITravelLogStg),
-                                           travelLog.PutVoid())) ||
+                                           reinterpret_cast<void**>(travelLog.ReleaseAndGetAddressOf()))) ||
             !travelLog) {
             continue;
         }
@@ -673,13 +645,13 @@ bool QueryNavigationAvailability(HWND explorerHwnd, bool& outCanGoBack, bool& ou
         if (SUCCEEDED(hrBack) && SUCCEEDED(hrFwd)) {
             outCanGoBack = (backCount > 0);
             outCanGoForward = (fwdCount > 0);
-            Wh_Log(L"[SwipeNav] History[hwnd=0x%p tab=0x%p]: back=%lu fwd=%lu", explorerHwnd,
+            Wh_Log(L"History[hwnd=0x%p tab=0x%p]: back=%lu fwd=%lu", explorerHwnd,
                    tabHwnd, backCount, fwdCount);
             return true;
         }
     }
 
-    Wh_Log(L"[SwipeNav] History query unmatched for hwnd=0x%p activeTab=0x%p", explorerHwnd,
+    Wh_Log(L"History query unmatched for hwnd=0x%p activeTab=0x%p", explorerHwnd,
            activeTabHwnd);
     return false;
 }
@@ -941,14 +913,14 @@ public:
     bool Init() {
         HINSTANCE hInst = GetSelfModuleHandle();
 
-        // Register message-only window class for Raw Input.
+        // Register hidden top-level tool window class for Raw Input.
         WNDCLASSEXW msgWc{};
         msgWc.cbSize = sizeof(msgWc);
         msgWc.lpfnWndProc = &SwipeNavEngine::MsgWndProc;
         msgWc.hInstance = hInst;
         msgWc.lpszClassName = kMsgWndClassName;
-        if (!RegisterClassExW(&msgWc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            Wh_Log(L"[SwipeNav] RegisterClassExW(msg) failed: %lu", GetLastError());
+        if (!RegisterClassExW(&msgWc)) {
+            Wh_Log(L"RegisterClassExW(msg) failed: %lu", GetLastError());
             return false;
         }
 
@@ -958,15 +930,20 @@ public:
         ovWc.lpfnWndProc = &SwipeNavEngine::OverlayWndProc;
         ovWc.hInstance = hInst;
         ovWc.lpszClassName = kOverlayWndClassName;
-        if (!RegisterClassExW(&ovWc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-            Wh_Log(L"[SwipeNav] RegisterClassExW(overlay) failed: %lu", GetLastError());
+        if (!RegisterClassExW(&ovWc)) {
+            Wh_Log(L"RegisterClassExW(overlay) failed: %lu", GetLastError());
+            UnregisterClassW(kMsgWndClassName, hInst);
             return false;
         }
 
-        m_msgHwnd = CreateWindowExW(0, kMsgWndClassName, L"", 0, 0, 0, 0, 0,
-                                    HWND_MESSAGE, nullptr, hInst, this);
+        // Use a hidden top-level WS_EX_TOOLWINDOW instead of HWND_MESSAGE so background
+        // raw input is reliably delivered regardless of which application has focus.
+        m_msgHwnd = CreateWindowExW(WS_EX_TOOLWINDOW, kMsgWndClassName, L"", WS_POPUP,
+                                    0, 0, 0, 0, nullptr, nullptr, hInst, this);
         if (!m_msgHwnd) {
-            Wh_Log(L"[SwipeNav] CreateWindowExW(msg) failed: %lu", GetLastError());
+            Wh_Log(L"CreateWindowExW(msg) failed: %lu", GetLastError());
+            UnregisterClassW(kOverlayWndClassName, hInst);
+            UnregisterClassW(kMsgWndClassName, hInst);
             return false;
         }
 
@@ -975,9 +952,11 @@ public:
             kOverlayWndClassName, L"", WS_POPUP, 0, 0, 1, 1,
             nullptr, nullptr, hInst, this);
         if (!m_overlayHwnd) {
-            Wh_Log(L"[SwipeNav] CreateWindowExW(overlay) failed: %lu", GetLastError());
+            Wh_Log(L"CreateWindowExW(overlay) failed: %lu", GetLastError());
             DestroyWindow(m_msgHwnd);
             m_msgHwnd = nullptr;
+            UnregisterClassW(kOverlayWndClassName, hInst);
+            UnregisterClassW(kMsgWndClassName, hInst);
             return false;
         }
 
@@ -988,18 +967,20 @@ public:
         rid.dwFlags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY;
         rid.hwndTarget = m_msgHwnd;
         if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
-            Wh_Log(L"[SwipeNav] RegisterRawInputDevices failed: %lu", GetLastError());
+            Wh_Log(L"RegisterRawInputDevices failed: %lu", GetLastError());
             DestroyWindow(m_overlayHwnd);
             DestroyWindow(m_msgHwnd);
             m_overlayHwnd = nullptr;
             m_msgHwnd = nullptr;
+            UnregisterClassW(kOverlayWndClassName, hInst);
+            UnregisterClassW(kMsgWndClassName, hInst);
             return false;
         }
         m_rawInputRegistered = true;
 
         m_rawInputBuf.reserve(256);
         m_frameContacts.reserve(8);
-        Wh_Log(L"[SwipeNav] Engine initialized (msgHwnd=0x%p, overlayHwnd=0x%p)",
+        Wh_Log(L"Engine initialized (msgHwnd=0x%p, overlayHwnd=0x%p)",
                m_msgHwnd, m_overlayHwnd);
         return true;
     }
@@ -1031,7 +1012,7 @@ public:
         UnregisterClassW(kOverlayWndClassName, hInst);
         UnregisterClassW(kMsgWndClassName, hInst);
         m_devices.clear();
-        Wh_Log(L"[SwipeNav] Engine shutdown complete");
+        Wh_Log(L"Engine shutdown complete");
     }
 
     HWND GetMessageHwnd() const { return m_msgHwnd; }
@@ -1056,12 +1037,11 @@ private:
                     if (wParam == GIDC_REMOVAL) {
                         HANDLE hDev = reinterpret_cast<HANDLE>(lParam);
                         if (self->m_devices.erase(hDev) > 0) {
-                            Wh_Log(L"[SwipeNav] Touchpad device removed: hDevice=0x%p", hDev);
+                            Wh_Log(L"Touchpad device removed: hDevice=0x%p", hDev);
                         }
                     }
                     return 0;
                 case kWmAppShutdown:
-                    self->Shutdown();
                     PostQuitMessage(0);
                     return 0;
             }
@@ -1197,17 +1177,19 @@ private:
             USAGE usages[16]{};
             ULONG usageLen = static_cast<ULONG>(std::size(usages));
             bool tipDown = false;
+            bool confident = false;
             if (HidP_GetUsages(HidP_Input, kUsagePageDigitizer, slot.linkCollection,
                                usages, &usageLen, ppd, report, reportLen) == HIDP_STATUS_SUCCESS) {
                 for (ULONG u = 0; u < usageLen; ++u) {
                     if (usages[u] == kUsageDigitizerTipSwitch) {
                         tipDown = true;
-                        break;
+                    } else if (usages[u] == kUsageDigitizerConfidence) {
+                        confident = true;
                     }
                 }
             }
 
-            if (tipDown) {
+            if (tipDown && (!slot.hasConfidence || confident)) {
                 double normX = 0.0;
                 double normY = 0.0;
                 if (ReadNormalizedAxis(ppd, report, reportLen, slot.linkCollection,
@@ -1256,17 +1238,17 @@ private:
     void SetState(GestureState next, PCWSTR reason = nullptr) {
         if (m_state != next) {
             if (reason) {
-                Wh_Log(L"[SwipeNav] State: %s -> %s (%s)", StateName(m_state), StateName(next),
+                Wh_Log(L"State: %s -> %s (%s)", StateName(m_state), StateName(next),
                        reason);
             } else {
-                Wh_Log(L"[SwipeNav] State: %s -> %s", StateName(m_state), StateName(next));
+                Wh_Log(L"State: %s -> %s", StateName(m_state), StateName(next));
             }
             m_state = next;
         }
     }
 
     void LogEdgeState(const EdgeState& edge, PCWSTR tag) {
-        Wh_Log(L"[SwipeNav] Edge[%s]: src=%s hwnd=0x%p range=[%d..%d] page=%u pos=%d -> left=%d right=%d",
+        Wh_Log(L"Edge[%s]: src=%s hwnd=0x%p range=[%d..%d] page=%u pos=%d -> left=%d right=%d",
                tag, edge.source, edge.scrollHwnd, edge.nMin, edge.nMax, edge.nPage, edge.nPos,
                edge.atLeftEdge ? 1 : 0, edge.atRightEdge ? 1 : 0);
     }
@@ -1276,7 +1258,7 @@ private:
         const ULONGLONG now = GetTickCount64();
 
         if (count != m_lastLoggedContactCount) {
-            Wh_Log(L"[SwipeNav] ActiveContacts=%d (state=%s)", count, StateName(m_state));
+            Wh_Log(L"ActiveContacts=%d (state=%s)", count, StateName(m_state));
             m_lastLoggedContactCount = count;
         }
 
@@ -1327,7 +1309,7 @@ private:
                                               active[0].y - m_singleFingerStartY);
                     if ((now - m_singleFingerStartTick) > kSingleFingerGraceMs ||
                         moved > kSingleFingerCancelMove) {
-                        Wh_Log(L"[SwipeNav] Sustained single-finger input during Tracking -> cancelling");
+                        Wh_Log(L"Sustained single-finger input during Tracking -> cancelling");
                         m_singleFingerActive = false;
                         BeginCancelAnimation();
                         m_pendingAbandonAfterCancel = true;
@@ -1391,7 +1373,7 @@ private:
         const double absDx = std::abs(dx);
         const double absDy = std::abs(dy);
         if (absDx <= absDy * kDirectionLockRatio) {
-            Wh_Log(L"[SwipeNav] Direction rejected: dx=%.4f dy=%.4f ratio=%.1f", dx, dy,
+            Wh_Log(L"Direction rejected: dx=%.4f dy=%.4f ratio=%.1f", dx, dy,
                    kDirectionLockRatio);
             SetState(GestureState::Abandoned, L"vertical/diagonal scroll");
             return;
@@ -1407,7 +1389,7 @@ private:
         QueryNavigationAvailability(m_targetExplorer, canGoBack, canGoForward);
         if ((m_navDir == NavDirection::Back && !canGoBack) ||
             (m_navDir == NavDirection::Forward && !canGoForward)) {
-            Wh_Log(L"[SwipeNav] Gesture suppressed: no %s history available",
+            Wh_Log(L"Gesture suppressed: no %s history available",
                    m_navDir == NavDirection::Back ? L"Back" : L"Forward");
             SetState(GestureState::Abandoned, L"no navigation history");
             return;
@@ -1472,7 +1454,7 @@ private:
             const LPARAM lParam = MAKELPARAM(0, cmd | FAPPCOMMAND_MOUSE);
             PostMessageW(m_targetExplorer, WM_APPCOMMAND,
                          reinterpret_cast<WPARAM>(m_targetExplorer), lParam);
-            Wh_Log(L"[SwipeNav] TRIGGERED %s (progress=%.3f, hwnd=0x%p)",
+            Wh_Log(L"TRIGGERED %s (progress=%.3f, hwnd=0x%p)",
                    m_navDir == NavDirection::Back ? L"BACK" : L"FORWARD", m_progress,
                    m_targetExplorer);
 
@@ -1490,7 +1472,7 @@ private:
                 RenderOverlayFrame(m_animStartAlpha, 1.0f, false);
             }
         } else {
-            Wh_Log(L"[SwipeNav] Released below threshold (progress=%.3f < 1.0)", m_progress);
+            Wh_Log(L"Released below threshold (progress=%.3f < 1.0)", m_progress);
             m_pendingAbandonAfterCancel = false;
             BeginCancelAnimation();
         }
@@ -1637,6 +1619,7 @@ private:
         }
         m_dibBits = nullptr;
         m_dibSize = 0;
+        m_cacheValid = false;
     }
 
     void RenderOverlayFrame(float animAlphaMultiplier = 1.0f,
@@ -1662,8 +1645,6 @@ private:
             return;
         }
 
-        std::memset(m_dibBits, 0, static_cast<size_t>(bmpSize) * static_cast<size_t>(bmpSize) * 4);
-
         // Compute damped travel progress for smooth elastic feel beyond 1.0
         const double p = std::max(0.0, m_displayProgress);
         const double visualTravel = (p <= 1.0) ? p : (1.0 + 0.18 * ((p - 1.0) / 0.2));
@@ -1676,151 +1657,174 @@ private:
         const float cx = bmpSize * 0.5f;
         const float cy = bmpSize * 0.5f;
 
-        // 1-3. Unified analytical SDF pass using official WinUI 3 & Fluent 2 tokens:
-        //      - Surface: SolidBackgroundFillColorQuarternary (#FFFFFF Light / #2C2C2C Dark)
-        //        -> AccentFillColorDefaultBrush (SystemAccentColorDark1 / Light2)
-        //      - Border:  CircleElevationBorderBrush (stops 0.50 -> 0.70) for unarmed circle
-        //        -> uniform ControlStrokeColorOnAccentDefault (#14FFFFFF) for armed circle
-        //        (AccentControlElevationBorderBrush uses MappingMode="Absolute" EndPoint="0,3" for
-        //        flat rectangular buttons and must NOT be stretched over a circular lower hemisphere.)
-        //      - Shadow:  Fluent 2 shadow8 exact Gaussian convolution (erfc):
-        //        Light: 0 0 2px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.14)
-        //        Dark:  0 0 2px rgba(0,0,0,0.24), 0 4px 8px rgba(0,0,0,0.28)
-        {
-            const Gdiplus::Color unarmedFill = m_theme.isLight
-                                                   ? Gdiplus::Color(255, 255, 255, 255)  // #FFFFFF
-                                                   : Gdiplus::Color(255, 44, 44, 44);    // #2C2C2C
-            const Gdiplus::Color fillColor = LerpColor(unarmedFill, m_theme.accentColor, m_armedBlend);
+        const Gdiplus::ARGB accentArgb = m_theme.accentColor.GetValue();
+        const bool needsRedraw =
+            !m_cacheValid || m_cacheIsLight != m_theme.isLight ||
+            m_cacheAccentArgb != accentArgb ||
+            std::fabs(m_cacheArmedBlend - m_armedBlend) > 1e-4f ||
+            std::fabs(m_cacheScale - scale) > 1e-4f ||
+            m_cacheNavDir != m_navDir || m_cacheDpi != dpi ||
+            m_cacheBmpSize != bmpSize;
 
-            const Gdiplus::Color unarmedTop = m_theme.isLight
-                                                  ? Gdiplus::Color(15, 0, 0, 0)       // #0F000000 ControlStrokeColorDefault
-                                                  : Gdiplus::Color(18, 255, 255, 255); // #12FFFFFF ControlStrokeColorDefault
-            const Gdiplus::Color unarmedBottom = m_theme.isLight
-                                                     ? Gdiplus::Color(41, 0, 0, 0)       // #29000000 ControlStrokeColorSecondary
-                                                     : Gdiplus::Color(24, 255, 255, 255); // #18FFFFFF ControlStrokeColorSecondary
+        if (needsRedraw) {
+            std::memset(m_dibBits, 0,
+                        static_cast<size_t>(bmpSize) * static_cast<size_t>(bmpSize) * 4);
 
-            const Gdiplus::Color armedStroke(20, 255, 255, 255);  // #14FFFFFF ControlStrokeColorOnAccentDefault
+            // 1-3. Unified analytical SDF pass using official WinUI 3 & Fluent 2 tokens:
+            //      - Surface: SolidBackgroundFillColorQuarternary (#FFFFFF Light / #2C2C2C Dark)
+            //        -> AccentFillColorDefaultBrush (SystemAccentColorDark1 / Light2)
+            //      - Border:  CircleElevationBorderBrush (stops 0.50 -> 0.70) for unarmed circle
+            //        -> uniform ControlStrokeColorOnAccentDefault (#14FFFFFF) for armed circle
+            //        (AccentControlElevationBorderBrush uses MappingMode="Absolute" EndPoint="0,3" for
+            //        flat rectangular buttons and must NOT be stretched over a circular lower hemisphere.)
+            //      - Shadow:  Fluent 2 shadow8 exact Gaussian convolution (erfc):
+            //        Light: 0 0 2px rgba(0,0,0,0.12), 0 4px 8px rgba(0,0,0,0.14)
+            //        Dark:  0 0 2px rgba(0,0,0,0.24), 0 4px 8px rgba(0,0,0,0.28)
+            {
+                const Gdiplus::Color unarmedFill = m_theme.isLight
+                                                       ? Gdiplus::Color(255, 255, 255, 255)  // #FFFFFF
+                                                       : Gdiplus::Color(255, 44, 44, 44);    // #2C2C2C
+                const Gdiplus::Color fillColor = LerpColor(unarmedFill, m_theme.accentColor, m_armedBlend);
 
-            const float fR = static_cast<float>(fillColor.GetR()) / 255.0f;
-            const float fG = static_cast<float>(fillColor.GetG()) / 255.0f;
-            const float fB = static_cast<float>(fillColor.GetB()) / 255.0f;
+                const Gdiplus::Color unarmedTop = m_theme.isLight
+                                                      ? Gdiplus::Color(15, 0, 0, 0)       // #0F000000 ControlStrokeColorDefault
+                                                      : Gdiplus::Color(18, 255, 255, 255); // #12FFFFFF ControlStrokeColorDefault
+                const Gdiplus::Color unarmedBottom = m_theme.isLight
+                                                         ? Gdiplus::Color(41, 0, 0, 0)       // #29000000 ControlStrokeColorSecondary
+                                                         : Gdiplus::Color(24, 255, 255, 255); // #18FFFFFF ControlStrokeColorSecondary
 
-            const float strokePx = std::max(1.0f, std::floor(dpiScale + 0.25f));
-            const float innerBorderR = radius - strokePx;
-            const float topY = cy - radius;
+                const Gdiplus::Color armedStroke(20, 255, 255, 255);  // #14FFFFFF ControlStrokeColorOnAccentDefault
 
-            // Fluent 2 shadow8 parameters (sigma = blur / 2)
-            constexpr float kSqrt2 = 1.41421356f;
-            const float sigmaAmb = 1.0f * dpiScale;   // 2px blur
-            const float alphaAmb = m_theme.isLight ? 0.12f : 0.24f;
-            const float invSqrt2SigAmb = 1.0f / (kSqrt2 * sigmaAmb);
-            const float maxDAmb = 3.5f * sigmaAmb;
+                const float fR = static_cast<float>(fillColor.GetR()) / 255.0f;
+                const float fG = static_cast<float>(fillColor.GetG()) / 255.0f;
+                const float fB = static_cast<float>(fillColor.GetB()) / 255.0f;
 
-            const float keyY = cy + 4.0f * dpiScale;  // 4px vertical offset
-            const float sigmaKey = 4.0f * dpiScale;   // 8px blur
-            const float alphaKey = m_theme.isLight ? 0.14f : 0.28f;
-            const float invSqrt2SigKey = 1.0f / (kSqrt2 * sigmaKey);
-            const float maxDKey = 3.5f * sigmaKey;
+                const float strokePx = std::max(1.0f, std::floor(dpiScale + 0.25f));
+                const float innerBorderR = radius - strokePx;
+                const float topY = cy - radius;
 
-            uint32_t* pixels = static_cast<uint32_t*>(m_dibBits);
-            for (int py = 0; py < bmpSize; ++py) {
-                const float y = static_cast<float>(py) + 0.5f;
-                const float dy = y - cy;
-                const float dyK = y - keyY;
+                // Fluent 2 shadow8 parameters (sigma = blur / 2)
+                constexpr float kSqrt2 = 1.41421356f;
+                const float sigmaAmb = 1.0f * dpiScale;   // 2px blur
+                const float alphaAmb = m_theme.isLight ? 0.12f : 0.24f;
+                const float invSqrt2SigAmb = 1.0f / (kSqrt2 * sigmaAmb);
+                const float maxDAmb = 3.5f * sigmaAmb;
 
-                const float yNorm = std::clamp((y - topY) / diameter, 0.0f, 1.0f);
-                const float gradT = std::clamp((yNorm - 0.50f) / 0.20f, 0.0f, 1.0f);
-                const Gdiplus::Color unarmedStroke = LerpColor(unarmedTop, unarmedBottom, gradT);
-                const Gdiplus::Color borderColor = LerpColor(unarmedStroke, armedStroke, m_armedBlend);
+                const float keyY = cy + 4.0f * dpiScale;  // 4px vertical offset
+                const float sigmaKey = 4.0f * dpiScale;   // 8px blur
+                const float alphaKey = m_theme.isLight ? 0.14f : 0.28f;
+                const float invSqrt2SigKey = 1.0f / (kSqrt2 * sigmaKey);
+                const float maxDKey = 3.5f * sigmaKey;
 
-                const float bA = static_cast<float>(borderColor.GetA()) / 255.0f;
-                const float bR = static_cast<float>(borderColor.GetR()) / 255.0f;
-                const float bG = static_cast<float>(borderColor.GetG()) / 255.0f;
-                const float bB = static_cast<float>(borderColor.GetB()) / 255.0f;
+                uint32_t* pixels = static_cast<uint32_t*>(m_dibBits);
+                for (int py = 0; py < bmpSize; ++py) {
+                    const float y = static_cast<float>(py) + 0.5f;
+                    const float dy = y - cy;
+                    const float dyK = y - keyY;
 
-                uint32_t* row = pixels + static_cast<size_t>(py) * static_cast<size_t>(bmpSize);
+                    const float yNorm = std::clamp((y - topY) / diameter, 0.0f, 1.0f);
+                    const float gradT = std::clamp((yNorm - 0.50f) / 0.20f, 0.0f, 1.0f);
+                    const Gdiplus::Color unarmedStroke = LerpColor(unarmedTop, unarmedBottom, gradT);
+                    const Gdiplus::Color borderColor = LerpColor(unarmedStroke, armedStroke, m_armedBlend);
 
-                for (int px = 0; px < bmpSize; ++px) {
-                    const float x = static_cast<float>(px) + 0.5f;
-                    const float dx = x - cx;
-                    const float dist = std::hypot(dx, dy);
-                    const float outerCov = std::clamp(radius + 0.5f - dist, 0.0f, 1.0f);
+                    const float bA = static_cast<float>(borderColor.GetA()) / 255.0f;
+                    const float bR = static_cast<float>(borderColor.GetR()) / 255.0f;
+                    const float bG = static_cast<float>(borderColor.GetG()) / 255.0f;
+                    const float bB = static_cast<float>(borderColor.GetB()) / 255.0f;
 
-                    float shadowA = 0.0f;
-                    if (outerCov < 1.0f) {
-                        const float dAmb = dist - radius;
-                        const float aAmb =
-                            (dAmb <= maxDAmb) ? (0.5f * alphaAmb * std::erfc(dAmb * invSqrt2SigAmb)) : 0.0f;
-                        const float dKey = std::hypot(dx, dyK) - radius;
-                        const float aKey =
-                            (dKey <= maxDKey) ? (0.5f * alphaKey * std::erfc(dKey * invSqrt2SigKey)) : 0.0f;
-                        shadowA = 1.0f - (1.0f - aAmb) * (1.0f - aKey);
-                    }
+                    uint32_t* row = pixels + static_cast<size_t>(py) * static_cast<size_t>(bmpSize);
 
-                    if (outerCov > 0.0f) {
-                        const float borderCov = std::clamp(dist - innerBorderR + 0.5f, 0.0f, 1.0f);
-                        const float ba = bA * borderCov;
-                        const float sR = bR * ba + fR * (1.0f - ba);
-                        const float sG = bG * ba + fG * (1.0f - ba);
-                        const float sB = bB * ba + fB * (1.0f - ba);
+                    for (int px = 0; px < bmpSize; ++px) {
+                        const float x = static_cast<float>(px) + 0.5f;
+                        const float dx = x - cx;
+                        const float dist = std::hypot(dx, dy);
+                        const float outerCov = std::clamp(radius + 0.5f - dist, 0.0f, 1.0f);
 
-                        const float outA = outerCov + shadowA * (1.0f - outerCov);
-                        const BYTE aByte =
-                            static_cast<BYTE>(std::round(std::clamp(outA, 0.0f, 1.0f) * 255.0f));
-                        const BYTE rByte = std::min<BYTE>(
-                            aByte, static_cast<BYTE>(std::round(std::clamp(sR * outerCov, 0.0f, 1.0f) * 255.0f)));
-                        const BYTE gByte = std::min<BYTE>(
-                            aByte, static_cast<BYTE>(std::round(std::clamp(sG * outerCov, 0.0f, 1.0f) * 255.0f)));
-                        const BYTE bByte = std::min<BYTE>(
-                            aByte, static_cast<BYTE>(std::round(std::clamp(sB * outerCov, 0.0f, 1.0f) * 255.0f)));
-                        row[px] = (static_cast<uint32_t>(aByte) << 24) |
-                                  (static_cast<uint32_t>(rByte) << 16) |
-                                  (static_cast<uint32_t>(gByte) << 8) |
-                                  static_cast<uint32_t>(bByte);
-                    } else if (shadowA > 0.0f) {
-                        const BYTE aByte =
-                            static_cast<BYTE>(std::round(std::clamp(shadowA, 0.0f, 1.0f) * 255.0f));
-                        row[px] = static_cast<uint32_t>(aByte) << 24;
+                        float shadowA = 0.0f;
+                        if (outerCov < 1.0f) {
+                            const float dAmb = dist - radius;
+                            const float aAmb =
+                                (dAmb <= maxDAmb) ? (0.5f * alphaAmb * std::erfc(dAmb * invSqrt2SigAmb)) : 0.0f;
+                            const float dKey = std::hypot(dx, dyK) - radius;
+                            const float aKey =
+                                (dKey <= maxDKey) ? (0.5f * alphaKey * std::erfc(dKey * invSqrt2SigKey)) : 0.0f;
+                            shadowA = 1.0f - (1.0f - aAmb) * (1.0f - aKey);
+                        }
+
+                        if (outerCov > 0.0f) {
+                            const float borderCov = std::clamp(dist - innerBorderR + 0.5f, 0.0f, 1.0f);
+                            const float ba = bA * borderCov;
+                            const float sR = bR * ba + fR * (1.0f - ba);
+                            const float sG = bG * ba + fG * (1.0f - ba);
+                            const float sB = bB * ba + fB * (1.0f - ba);
+
+                            const float outA = outerCov + shadowA * (1.0f - outerCov);
+                            const BYTE aByte =
+                                static_cast<BYTE>(std::round(std::clamp(outA, 0.0f, 1.0f) * 255.0f));
+                            const BYTE rByte = std::min<BYTE>(
+                                aByte, static_cast<BYTE>(std::round(std::clamp(sR * outerCov, 0.0f, 1.0f) * 255.0f)));
+                            const BYTE gByte = std::min<BYTE>(
+                                aByte, static_cast<BYTE>(std::round(std::clamp(sG * outerCov, 0.0f, 1.0f) * 255.0f)));
+                            const BYTE bByte = std::min<BYTE>(
+                                aByte, static_cast<BYTE>(std::round(std::clamp(sB * outerCov, 0.0f, 1.0f) * 255.0f)));
+                            row[px] = (static_cast<uint32_t>(aByte) << 24) |
+                                      (static_cast<uint32_t>(rByte) << 16) |
+                                      (static_cast<uint32_t>(gByte) << 8) |
+                                      static_cast<uint32_t>(bByte);
+                        } else if (shadowA > 0.0f) {
+                            const BYTE aByte =
+                                static_cast<BYTE>(std::round(std::clamp(shadowA, 0.0f, 1.0f) * 255.0f));
+                            row[px] = static_cast<uint32_t>(aByte) << 24;
+                        }
                     }
                 }
             }
-        }
 
-        {
-            Gdiplus::Bitmap bmp(bmpSize, bmpSize, bmpSize * 4, PixelFormat32bppPARGB,
-                                static_cast<BYTE*>(m_dibBits));
-            Gdiplus::Graphics g(&bmp);
-            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-            g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+            {
+                Gdiplus::Bitmap bmp(bmpSize, bmpSize, bmpSize * 4, PixelFormat32bppPARGB,
+                                    static_cast<BYTE*>(m_dibBits));
+                Gdiplus::Graphics g(&bmp);
+                g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+                g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
 
-            // 4. Centered vector arrow (TextFillColorPrimary -> TextOnAccentFillColorPrimary)
-            const Gdiplus::Color unarmedArrow = m_theme.isLight
-                                                    ? Gdiplus::Color(228, 0, 0, 0)       // #E4000000
-                                                    : Gdiplus::Color(255, 255, 255, 255); // #FFFFFFFF
-            const Gdiplus::Color arrowColor =
-                LerpColor(unarmedArrow, m_theme.armedArrowColor, m_armedBlend);
+                // 4. Centered vector arrow (TextFillColorPrimary -> TextOnAccentFillColorPrimary)
+                const Gdiplus::Color unarmedArrow = m_theme.isLight
+                                                        ? Gdiplus::Color(228, 0, 0, 0)       // #E4000000
+                                                        : Gdiplus::Color(255, 255, 255, 255); // #FFFFFFFF
+                const Gdiplus::Color arrowColor =
+                    LerpColor(unarmedArrow, m_theme.armedArrowColor, m_armedBlend);
 
-            Gdiplus::Pen arrowPen(arrowColor, 2.35f * dpiScale * scale);
-            arrowPen.SetStartCap(Gdiplus::LineCapRound);
-            arrowPen.SetEndCap(Gdiplus::LineCapRound);
-            arrowPen.SetLineJoin(Gdiplus::LineJoinRound);
+                Gdiplus::Pen arrowPen(arrowColor, 2.35f * dpiScale * scale);
+                arrowPen.SetStartCap(Gdiplus::LineCapRound);
+                arrowPen.SetEndCap(Gdiplus::LineCapRound);
+                arrowPen.SetLineJoin(Gdiplus::LineJoinRound);
 
-            const float dir = (m_navDir == NavDirection::Back) ? -1.0f : 1.0f;
-            const float halfShaft = 6.8f * dpiScale * scale;
-            const float headLen = 5.4f * dpiScale * scale;
+                const float dir = (m_navDir == NavDirection::Back) ? -1.0f : 1.0f;
+                const float halfShaft = 6.8f * dpiScale * scale;
+                const float headLen = 5.4f * dpiScale * scale;
 
-            // Horizontal shaft
-            g.DrawLine(&arrowPen, cx - halfShaft * dir, cy, cx + halfShaft * dir, cy);
+                // Horizontal shaft
+                g.DrawLine(&arrowPen, cx - halfShaft * dir, cy, cx + halfShaft * dir, cy);
 
-            // Chevron arrow head
-            Gdiplus::GraphicsPath headPath;
-            Gdiplus::PointF pts[3] = {
-                {cx + (halfShaft - headLen) * dir, cy - headLen},
-                {cx + halfShaft * dir, cy},
-                {cx + (halfShaft - headLen) * dir, cy + headLen},
-            };
-            headPath.AddLines(pts, 3);
-            g.DrawPath(&arrowPen, &headPath);
+                // Chevron arrow head
+                Gdiplus::GraphicsPath headPath;
+                Gdiplus::PointF pts[3] = {
+                    {cx + (halfShaft - headLen) * dir, cy - headLen},
+                    {cx + halfShaft * dir, cy},
+                    {cx + (halfShaft - headLen) * dir, cy + headLen},
+                };
+                headPath.AddLines(pts, 3);
+                g.DrawPath(&arrowPen, &headPath);
+            }
+
+            m_cacheValid = true;
+            m_cacheIsLight = m_theme.isLight;
+            m_cacheAccentArgb = accentArgb;
+            m_cacheArmedBlend = m_armedBlend;
+            m_cacheScale = scale;
+            m_cacheNavDir = m_navDir;
+            m_cacheDpi = dpi;
+            m_cacheBmpSize = bmpSize;
         }
 
         // Compute overlay screen coordinates anchored to Explorer's left or right vertical center.
@@ -1901,20 +1905,41 @@ private:
     HGDIOBJ m_oldBitmap = nullptr;
     void* m_dibBits = nullptr;
     int m_dibSize = 0;
+
+    // Overlay bitmap cache
+    bool m_cacheValid = false;
+    bool m_cacheIsLight = true;
+    Gdiplus::ARGB m_cacheAccentArgb = 0;
+    float m_cacheArmedBlend = -1.0f;
+    float m_cacheScale = -1.0f;
+    NavDirection m_cacheNavDir = NavDirection::Back;
+    UINT m_cacheDpi = 0;
+    int m_cacheBmpSize = 0;
 };
 
 // ============================================================================
 // Worker Thread Lifecycle
 // ============================================================================
 
-std::thread g_workerThread;
+HANDLE g_workerThread = nullptr;
 HANDLE g_initReadyEvent = nullptr;
 std::atomic<bool> g_workerInitOk{false};
 std::atomic<HWND> g_workerMsgHwnd{nullptr};
-std::atomic<DWORD> g_workerThreadId{0};
 
-void WorkerThreadMain() {
-    g_workerThreadId.store(GetCurrentThreadId(), std::memory_order_release);
+void EnablePerMonitorDpiAwareness() {
+    using SetProcessDpiAwarenessContextFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
+    HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+    if (!hUser32) return;
+    auto pFn = reinterpret_cast<SetProcessDpiAwarenessContextFn>(
+        GetProcAddress(hUser32, "SetProcessDpiAwarenessContext"));
+    if (pFn) {
+        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+        pFn(reinterpret_cast<DPI_AWARENESS_CONTEXT>(-4));
+    }
+}
+
+DWORD WINAPI WorkerThreadMain(LPVOID) {
+    EnablePerMonitorDpiAwareness();
 
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
@@ -1930,9 +1955,7 @@ void WorkerThreadMain() {
     }
     g_workerInitOk.store(initOk, std::memory_order_release);
 
-    if (g_initReadyEvent) {
-        SetEvent(g_initReadyEvent);
-    }
+    SetEvent(g_initReadyEvent);
 
     if (initOk) {
         MSG msg{};
@@ -1940,7 +1963,6 @@ void WorkerThreadMain() {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        // Ensure cleanup even if loop exited via external WM_QUIT.
         engine.Shutdown();
     }
 
@@ -1951,68 +1973,244 @@ void WorkerThreadMain() {
     if (SUCCEEDED(hrCo)) {
         CoUninitialize();
     }
+    return 0;
 }
 
 }  // namespace
 
 // ============================================================================
-// Windhawk Mod Entry Points
+// Windhawk Tool Mod Callbacks
 // ============================================================================
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"[SwipeNav] Wh_ModInit (pid=%lu, threshold=%.0f%%, lockRatio=%.1f, startAtEdgeOnly=true)",
-           GetCurrentProcessId(), kTriggerThreshold * 100.0, kDirectionLockRatio);
+BOOL WhTool_ModInit() {
+    Wh_Log(L"WhTool_ModInit (threshold=%.0f%%, lockRatio=%.1f, startAtEdgeOnly=true)",
+           kTriggerThreshold * 100.0, kDirectionLockRatio);
 
     g_workerInitOk.store(false, std::memory_order_relaxed);
     g_workerMsgHwnd.store(nullptr, std::memory_order_relaxed);
-    g_workerThreadId.store(0, std::memory_order_relaxed);
 
     g_initReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_initReadyEvent) {
-        Wh_Log(L"[SwipeNav] CreateEventW failed: %lu", GetLastError());
+        Wh_Log(L"CreateEventW failed: %lu", GetLastError());
         return FALSE;
     }
 
-    try {
-        g_workerThread = std::thread(&WorkerThreadMain);
-    } catch (...) {
+    g_workerThread = CreateThread(nullptr, 0, WorkerThreadMain, nullptr, 0, nullptr);
+    if (!g_workerThread) {
+        Wh_Log(L"CreateThread failed: %lu", GetLastError());
         CloseHandle(g_initReadyEvent);
         g_initReadyEvent = nullptr;
-        Wh_Log(L"[SwipeNav] Failed to spawn worker thread");
         return FALSE;
     }
 
-    WaitForSingleObject(g_initReadyEvent, 5000);
+    WaitForSingleObject(g_initReadyEvent, INFINITE);
     CloseHandle(g_initReadyEvent);
     g_initReadyEvent = nullptr;
 
     if (!g_workerInitOk.load(std::memory_order_acquire)) {
-        if (g_workerThread.joinable()) {
-            g_workerThread.join();
-        }
-        Wh_Log(L"[SwipeNav] Worker initialization failed");
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
+        Wh_Log(L"Worker initialization failed");
         return FALSE;
     }
 
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"[SwipeNav] Wh_ModUninit starting");
+void WhTool_ModSettingsChanged() {}
 
-    HWND msgHwnd = g_workerMsgHwnd.load(std::memory_order_acquire);
-    if (msgHwnd && IsWindow(msgHwnd)) {
-        PostMessageW(msgHwnd, kWmAppShutdown, 0, 0);
-    } else {
-        DWORD tid = g_workerThreadId.load(std::memory_order_acquire);
-        if (tid != 0) {
-            PostThreadMessageW(tid, WM_QUIT, 0, 0);
+void WhTool_ModUninit() {
+    Wh_Log(L"WhTool_ModUninit starting");
+
+    if (g_workerThread) {
+        HWND msgHwnd = g_workerMsgHwnd.load(std::memory_order_acquire);
+        if (msgHwnd) {
+            PostMessageW(msgHwnd, kWmAppShutdown, 0, 0);
+        }
+        WaitForSingleObject(g_workerThread, INFINITE);
+        CloseHandle(g_workerThread);
+        g_workerThread = nullptr;
+    }
+
+    Wh_Log(L"WhTool_ModUninit complete");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
         }
     }
 
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
     }
 
-    Wh_Log(L"[SwipeNav] Wh_ModUninit complete");
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
