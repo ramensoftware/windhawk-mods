@@ -529,6 +529,9 @@ ModSettings g_s;
 // they are shown. Kept in the mod's own storage, so a restart, a sign-out or a crash keeps them.
 float g_widgetOffX[5] = {}, g_widgetOffY[5] = {};
 bool g_widgetsShown = true;
+extern int g_macStyle;
+// Leopard had no desktop widgets: hide them without touching your own switch.
+bool WidgetsOn() { return g_widgetsShown && g_macStyle != 3; }
 
 // Writes the mod's storage to the disk now. Windows does it lazily (up to a
 // minute later), so a change would be lost if the power went out right after.
@@ -922,7 +925,6 @@ void LoadSettings() {
         if (g_macStyle == 3) {
             // Leopard (2007) had no desktop widgets, notch or search field on the desktop;
             // Spotlight lived in the menu bar only. Your own switches come back with the other styles.
-            s.desktopWidgets = false;
             s.spotlight = false;
             s.notch = false;
             s.notchNotifs = false;
@@ -8179,7 +8181,7 @@ void JellyStep(WidgetsState* ws, int wi) {
             moving = true;
         }
     }
-    if ((IsDesktopWidget(wi) && !g_widgetsShown) || (wi == 1 && g_ccOpen) || (wi == 3 && g_notchCovers)) {
+    if ((IsDesktopWidget(wi) && !WidgetsOn()) || (wi == 1 && g_ccOpen) || (wi == 3 && g_notchCovers)) {
         KillTimer(hwnd, kJellyTimerId);  // Hidden meanwhile: don't bring it back.
         ws->jellyTimer[wi] = false;
         return;
@@ -8361,7 +8363,7 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
                (int)g_wallBright, (int)g_wallTopBright, g_wallHue.load(), g_macStyle);
 
     // Left grid: bottom-left, its bottom close to the dock's.
-    if (!g_widgetsShown) {
+    if (!WidgetsOn()) {
         ShowWindow(ws->left, SW_HIDE);
     } else {
         WCHAR k[300];
@@ -8380,7 +8382,7 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         }
     }
     // Control Center: top-right, under the top bar.
-    if (!g_widgetsShown || g_ccOpen) {
+    if (!WidgetsOn() || g_ccOpen) {
         ShowWindow(ws->right, SW_HIDE);
     } else {
         const CcMedia media = CurrentCcMedia();
@@ -8402,7 +8404,7 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         }
     }
     // Clock with hands: a new picture every second.
-    if (!g_widgetsShown) {
+    if (!WidgetsOn()) {
         ShowWindow(ws->face, SW_HIDE);
         ws->faceKey.clear();
     } else if (ws->face && !(ws->movingWidget && GetCapture() == ws->face)) {
