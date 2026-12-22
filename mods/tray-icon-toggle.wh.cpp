@@ -1416,7 +1416,14 @@ void ReadIconPath(void* nativeIcon, IconIdentity& icon) {
     if (id.pathSize <= id.pathCapacity && id.pathCapacity < 0x8000) {
         PCWSTR text = id.pathCapacity < ARRAYSIZE(id.path.inPlace) ? id.path.inPlace
                                                                    : id.path.pointer;
-        std::wstring path = Lowercase(std::wstring(text, id.pathSize));
+        // Reading it this way fails, instead of crashing Explorer, if a Windows
+        // update changes the layout and the pointer isn't one.
+        std::wstring path(id.pathSize, L'\0');
+        if (!ReadProcessMemory(GetCurrentProcess(), text, path.data(),
+                               path.size() * sizeof(WCHAR), nullptr)) {
+            path.clear();
+        }
+        path = Lowercase(path);
         if (path.find(L'\\') != std::wstring::npos && !FileName(path).empty()) {
             WCHAR guid[40]{};
             if (id.guid != GUID{}) {
@@ -3067,6 +3074,7 @@ bool WasListOpen() {
     return (hWnd && IsWindowVisible(hWnd)) || GetTickCount64() - g_dismissedAt < 500;
 }
 
+void* g_iconClickedEventArgsVftable;
 using IconClickedEventArgs_get_IsSecondaryAction_t = HRESULT(WINAPI*)(void* pThis,
                                                                      bool* value);
 IconClickedEventArgs_get_IsSecondaryAction_t
@@ -3084,7 +3092,10 @@ ChevronDataModel_OnIconClicked_t ChevronDataModel_OnIconClicked_Original;
 HRESULT WINAPI ChevronDataModel_OnIconClicked_Hook(void* pThis, void* args) {
     g_openListOnShow = false;
     bool secondary = false;
-    if (g_unloading || !args || !IconClickedEventArgs_get_IsSecondaryAction ||
+    // The getter and setter are only safe on the implementation they're from.
+    if (g_unloading || !args || !g_iconClickedEventArgsVftable ||
+        *(void**)args != g_iconClickedEventArgsVftable ||
+        !IconClickedEventArgs_get_IsSecondaryAction ||
         !IconClickedEventArgs_put_IsSecondaryAction ||
         FAILED(IconClickedEventArgs_get_IsSecondaryAction(args, &secondary)) ||
         !secondary) {
@@ -3162,6 +3173,12 @@ bool HookSystemTray(HMODULE module) {
              LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::ChevronSystemTrayIconDataModel,struct winrt::SystemTray::IIconDataModel>::OnIconClicked(void *))"},
             &ChevronDataModel_OnIconClicked_Original,
             ChevronDataModel_OnIconClicked_Hook,
+            true,
+        },
+        {
+            {LR"(const winrt::impl::produce<struct winrt::SystemTray::implementation::IconClickedEventArgs,struct winrt::SystemTray::IIconClickedEventArgs>::`vftable')"},
+            &g_iconClickedEventArgsVftable,
+            nullptr,
             true,
         },
         {
