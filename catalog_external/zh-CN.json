@@ -729,7 +729,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797824839276,
+        "updated": 1797977488569,
         "users": 0
       },
       "metadata": {
@@ -737,19 +737,19 @@
           "x86-64"
         ],
         "author": "Razrim",
-        "compilerOptions": "-lole32 -luuid -lgdi32 -luser32 -lshcore -lshlwapi",
+        "compilerOptions": "-lole32 -luuid -lgdi32 -luser32 -lshcore",
         "description": "Shows a custom OSD for a selected audio output device and can hide Windows 11's volume popup.",
         "github": "https://github.com/Razrim",
         "include": [
           "explorer.exe"
         ],
         "name": "Custom Audio Device Volume OSD",
-        "version": "1.2"
+        "version": "1.0.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9001",
       "source": {
-        "sha256": "a8ccd535d7b2bf37aae44d584e50b7e6a8605260df8e4aa58d3499e134e7d461",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0190349eb0f6da7f07b6ff0f2dcafbb1935a9f3d/mods/custom-device-volume-osd.wh.cpp"
+        "sha256": "f39e18a59e2cae4765c31f950a699318737013d05d27925a5b6ba60127a42ac0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/08a7c6b9a612290254af7423384c9a34441b8271/mods/custom-device-volume-osd.wh.cpp"
       }
     },
     "darter-fast-copy": {
@@ -1122,35 +1122,6 @@
       "source": {
         "sha256": "b235ea6857d078c7f120b8cf868ef8494e1a02e16a4ff0111a8d5d06f7a48c19",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b23515094a8a13273ebccf7a9399aec126cbb9c/mods/desktop-weather-overlay.wh.cpp"
-      }
-    },
-    "double-tap-caps-lock": {
-      "details": {
-        "defaultSorting": 54,
-        "published": 1797754040966,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797966481764,
-        "users": 6
-      },
-      "metadata": {
-        "author": "Ved Patel",
-        "compilerOptions": "-luser32 -lshell32",
-        "description": "Stops accidental Caps Lock. A single press does nothing; double-tap Caps Lock to turn it on or off.",
-        "github": "https://github.com/knightrider-GH",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Double-Tap Caps Lock",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8970",
-      "source": {
-        "sha256": "15a89325d301cf0d4afe36b0db9de06c0c6c4487f0f7b43f55eccf0f1d167753",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/dbcd063d58b060326388e67199b781896b1e0062/mods/double-tap-caps-lock.wh.cpp"
       }
     },
     "double-tap-drag": {
@@ -3278,36 +3249,6 @@
       "source": {
         "sha256": "43b31afb2d15a0ae565bb9aae21862df112c06c0e3f1f1f70c26b58d46913457",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3dd790e84eb39633f15b112b8c733bd255354b93/mods/start-button-hover-reveal.wh.cpp"
-      }
-    },
-    "start-menu-widgets": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797624961820,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797736987500,
-        "users": 3
-      },
-      "metadata": {
-        "author": "mayanksh3khar",
-        "compilerOptions": "-lbcrypt -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN",
-        "description": "Add custom and native Windows widgets to the Start menu, including music controls, weather, system stats, photos, and timers.",
-        "github": "https://github.com/mayanksh3khar",
-        "include": [
-          "StartMenuExperienceHost.exe",
-          "windhawk.exe"
-        ],
-        "license": "GPL-3.0-or-later",
-        "name": "Start Menu Widgets",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8884",
-      "source": {
-        "sha256": "5dd3c9f933615362633fc3c4d9e96d8537064fd08e185e8b0782971de51fb9fd",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/12f5e9135d5bd8e5a7ca3692165fad9d018515d1/mods/start-menu-widgets.wh.cpp"
       }
     },
     "start-orb": {

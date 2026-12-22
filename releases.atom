@@ -2,12 +2,245 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-22T14:04:04.000Z</updated>
+    <updated>2026-12-22T22:02:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Double-Tap Caps Lock 1.0.0]]></title>
+        <id>https://windhawk.net/mods/double-tap-caps-lock#10366d1d2d9742804b5424d96451671b1ba42248</id>
+        <link href="https://windhawk.net/mods/double-tap-caps-lock"/>
+        <updated>2026-12-22T22:02:32.000Z</updated>
+        <content type="html"><![CDATA[<h1>Double-Tap Caps Lock</h1>
+<p><strong>Caps Lock, only when you mean it.</strong></p>
+<p>It's easy to hit Caps Lock while reaching for Shift or Tab, and you often don't
+notice until a whole sentence comes out in capitals. With this mod, a single
+press does nothing. Double-tap Caps Lock to turn it on, and double-tap again to
+turn it off.</p>
+<p><img src="https://raw.githubusercontent.com/knightrider-GH/double-tap-caps-lock/main/double-tap-caps-lock-demo.gif" alt="Double-Tap Caps Lock: a single press is ignored, a double tap toggles Caps Lock"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Single press ignored</strong>: an accidental tap no longer turns Caps Lock on.</li>
+<li><strong>Double tap to toggle</strong>: two quick presses turn Caps Lock on, two more turn
+it off.</li>
+<li><strong>Holding does nothing</strong>: holding the key, and the keyboard's auto-repeat
+while it's held, can't trigger a double tap.</li>
+<li><strong>Other keys cancel</strong>: pressing any other key between the two taps cancels
+the pending double tap, so normal typing never toggles Caps Lock.</li>
+<li><strong>Adjustable timing</strong>: the double-tap window is 400 ms by default and can be
+set from 150 to 1000 ms.</li>
+<li><strong>Nothing else changes</strong>: Shift and every other key work exactly as before.</li>
+<li><strong>State preserved</strong>: turning the mod on or off keeps the current Caps Lock
+state.</li>
+</ul>
+<h2>Keyboard behavior</h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Without the mod</th>
+<th>With Double-Tap Caps Lock</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Press Caps Lock once</td>
+<td>Caps Lock toggles</td>
+<td>Nothing happens</td>
+</tr>
+<tr>
+<td>Double-tap Caps Lock within the interval</td>
+<td>Toggles twice, ends where it started</td>
+<td>Caps Lock toggles</td>
+</tr>
+<tr>
+<td>Hold Caps Lock</td>
+<td>Caps Lock toggles</td>
+<td>Nothing happens</td>
+</tr>
+<tr>
+<td>Caps Lock, another key, Caps Lock</td>
+<td>Toggles twice</td>
+<td>Nothing happens</td>
+</tr>
+<tr>
+<td>Two presses further apart than the interval</td>
+<td>Toggles twice</td>
+<td>Nothing happens</td>
+</tr>
+<tr>
+<td>Shift + letter</td>
+<td>Capital letter</td>
+<td>Capital letter</td>
+</tr>
+<tr>
+<td>Any other key</td>
+<td>Normal</td>
+<td>Normal</td>
+</tr>
+</tbody>
+</table>
+<h2>Settings</h2>
+<p>Open Windhawk, select <strong>Double-Tap Caps Lock</strong>, then <strong>Settings</strong>.</p>
+<ul>
+<li><strong>Double-tap interval (ms)</strong>: the longest time allowed from the first press
+to the second. Default: 400. Range: 150 to 1000; values below 150 count as
+150, values above 1000 count as 1000, and 0 or less uses the default.
+<ul>
+<li>Double taps not registering? Raise the value.</li>
+<li>Still getting accidental toggles? Lower it.</li>
+</ul>
+</li>
+</ul>
+<p>Changes apply when you click <strong>Save settings</strong>.</p>
+<h2>Compatibility and limitations</h2>
+<ul>
+<li>The mod runs in Windhawk's own process and uses a low-level keyboard hook.
+Windows doesn't pass key presses to such a hook while an app running as
+administrator is in focus, so Caps Lock behaves normally there. (This
+doesn't apply to portable Windhawk started as administrator.)</li>
+<li>On secure screens such as the sign-in screen, the lock screen and UAC
+prompts, Caps Lock behaves normally.</li>
+<li>Caps Lock presses sent by software, such as the on-screen keyboard or a
+script, also need a double tap.</li>
+<li>Other tools that remap Caps Lock (for example AutoHotkey scripts or
+PowerToys Keyboard Manager) may conflict. Use one remapper for Caps Lock at
+a time.</li>
+</ul>
+<h2>Privacy and performance</h2>
+<ul>
+<li>No keystrokes are recorded, stored or sent anywhere. The mod only checks
+whether a key press is Caps Lock, the time between two Caps Lock presses,
+and whether another key was pressed in between.</li>
+<li>No simulated keystrokes, no continuous keyboard polling and no additional
+software.</li>
+<li>Open source under the MIT license.</li>
+</ul>
+<h2>Feedback</h2>
+<p>Found a bug or have an idea? Open an issue or discussion at
+<a href="https://github.com/knightrider-GH">github.com/knightrider-GH</a>.</p>
+]]></content>
+        <author>
+            <name>Ved Patel</name>
+            <uri>https://github.com/knightrider-GH</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Start Menu Widgets 1.0.0]]></title>
+        <id>https://windhawk.net/mods/start-menu-widgets#07e5798d1a739feaca0cc13a97cfdf1b5bc03cd1</id>
+        <link href="https://windhawk.net/mods/start-menu-widgets"/>
+        <updated>2026-12-22T22:02:28.000Z</updated>
+        <content type="html"><![CDATA[<h1>Start Menu Widgets</h1>
+<p>Build your own Start menu layout with <strong>20 custom widgets</strong> and <strong>native Windows widgets</strong>. Keep your tasks, music controls, and PC stats together.</p>
+<p><strong>Compatibility</strong> — Successfully tested only on Windows 11 26H2 (x64).</p>
+<h2>Previews</h2>
+<p><strong>Dark mode</strong></p>
+<p><img src="https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/refs/heads/main/screenshots/Screenshot%202026-12-17%20231854.png" alt="Start menu widget grid in dark mode"></p>
+<p><strong>Light mode</strong></p>
+<p><img src="https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/refs/heads/main/screenshots/Screenshot%202026-12-17%20231914.png" alt="Start menu widget grid in light mode"></p>
+<h2>Set up your layout</h2>
+<ol>
+<li>Open Start and select <strong>Edit widgets</strong> next to the <strong>Widgets</strong> heading.</li>
+<li>Choose a grid size, add widgets, and arrange the tiles.</li>
+<li>Select <strong>Done</strong> to keep your layout.</li>
+</ol>
+<h2>Custom widgets</h2>
+<h3>Everyday essentials</h3>
+<ul>
+<li><strong>Profile</strong> shows your Windows account picture and name. Select it to open account settings.</li>
+<li><strong>Weather</strong> shows the temperature, conditions, sunrise and sunset. Enable online weather in the mod settings to get started.</li>
+<li><strong>Clock</strong> shows the current time.</li>
+<li><strong>Quick launch</strong> opens apps you've used recently.</li>
+<li><strong>Quick Toggle</strong> gives you controls for Wi-Fi, Bluetooth, dark mode, and more.</li>
+</ul>
+<h3>Tasks and focus</h3>
+<ul>
+<li><strong>Notes</strong> lets you jot down ideas and edit them right in Start.</li>
+<li><strong>To-Do</strong> keeps your tasks on this PC. Select <strong>+</strong>, type a task, then press <strong>Enter</strong> or select the check mark.</li>
+<li><strong>Clipboard history</strong> lets you reuse items you've copied recently.</li>
+<li><strong>Timer</strong> counts down from a time you set.</li>
+<li><strong>Stopwatch</strong> tracks elapsed time. Pause, resume, or reset it as needed.</li>
+<li><strong>Pomodoro Timer</strong> pairs 25 minutes of focus with a 5-minute break. Every fourth break lasts 15 minutes. Pause to access <strong>Reset</strong>.</li>
+</ul>
+<h3>Music and audio</h3>
+<ul>
+<li><strong>Music</strong> shows what's playing. Pause, resume, or skip tracks.</li>
+<li><strong>Lyrics</strong> displays each line in time with the music.</li>
+<li><strong>Audio Mixer</strong> controls the overall volume and each app's volume. Pin favorite apps to the top or switch audio outputs.</li>
+</ul>
+<blockquote>
+<p><strong>Lyrics setup</strong> requires Spotify desktop with Spicetify and the ivLyrics overlay enabled.</p>
+<p><strong>Switching audio outputs</strong> changes the Windows default for both playback and calls.</p>
+</blockquote>
+<h3>Photos and wallpaper</h3>
+<ul>
+<li><strong>Photos</strong> displays pictures from your PC. Hover over the widget and select the pencil to choose a folder.</li>
+<li><strong>Wallpaper</strong> lets you browse Wallhaven or a local folder and set an image as your desktop background.</li>
+</ul>
+<h3>PC performance</h3>
+<p>Windhawk runs a separate helper process for PC stats and the Photos and Wallpaper folder pickers. It starts and stops with the mod.</p>
+<ul>
+<li><strong>CPU</strong> shows how busy your processor is.</li>
+<li><strong>GPU</strong> shows how busy your graphics processor is.</li>
+<li><strong>RAM</strong> shows how much memory your PC is using.</li>
+<li><strong>Network</strong> shows current download and upload speeds.</li>
+</ul>
+<h2>Native Windows widgets (optional)</h2>
+<p>Custom widgets need no extra setup. For native widgets such as <strong>Phone Link</strong>, disable the mod and install the two x64 libraries below.</p>
+<h3>Install with PowerShell</h3>
+<p><a href="https://github.com/mayanksh3khar/start-menu-windhawk-mod/blob/c4e942741ac5aec09893545b745fdd4c961e2338/scripts/install-adaptive-cards.ps1">Review the installer</a>, then run this command in 64-bit PowerShell and approve the administrator prompt.</p>
+<pre><code class="language-powershell">iex (irm 'https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/c4e942741ac5aec09893545b745fdd4c961e2338/scripts/install-adaptive-cards.ps1')
+</code></pre>
+<p>The installer checks each DLL's SHA-256 hash and Microsoft signature. Wait for <strong>Adaptive Cards installed</strong>. If the destination already exists, follow the removal steps before reinstalling.</p>
+<h3>Install manually</h3>
+<ol>
+<li>Download <a href="https://www.nuget.org/packages/AdaptiveCards.ObjectModel.Uwp/1.2.3">AdaptiveCards.ObjectModel.Uwp 1.2.3</a> and <a href="https://www.nuget.org/packages/AdaptiveCards.Rendering.Uwp/3.2.9">AdaptiveCards.Rendering.Uwp 3.2.9</a> from NuGet. Rename each <code>.nupkg</code> to <code>.zip</code> and extract it.</li>
+<li>From each package's <code>runtimes\win10-x64\native</code> folder, copy just the matching DLL to a new folder named <code>StartMenuWidgets.AdaptiveCards</code> under <code>%ProgramFiles%</code>. Use a copy, not a move, so the files inherit the protected folder permissions.</li>
+<li>In an administrator PowerShell window, set the owner of the new folder and both files to Administrators.</li>
+</ol>
+<pre><code class="language-powershell">$dir = Join-Path $env:ProgramFiles 'StartMenuWidgets.AdaptiveCards'
+icacls $dir /setowner '*S-1-5-32-544'
+icacls &quot;$dir\AdaptiveCards.ObjectModel.Uwp.dll&quot; /setowner '*S-1-5-32-544'
+icacls &quot;$dir\AdaptiveCards.Rendering.Uwp.dll&quot; /setowner '*S-1-5-32-544'
+</code></pre>
+<p>The mod checks ownership, permissions and exact file hashes before loading. If these checks fail, use the installer above.</p>
+<h3>Add and remove widgets</h3>
+<p>Re-enable the mod and choose <strong>Edit widgets</strong> &gt; <strong>Native Widgets</strong>. Choose a widget and select <strong>Done</strong> to register it with Windows. <strong>Discard</strong> cancels the edit.</p>
+<p>Remove a native widget and select <strong>Done</strong> to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. Each time the mod unloads normally, it asks Windows to delete its native widget instances and releases the Adaptive Cards libraries when safe. This can happen during updates, reloads, disabling, uninstalling or exiting Windhawk. The next time the mod loads, it recreates widgets from the saved layout. Provider-specific settings may reset. Windows may retain instances if the service is unavailable or deletion fails.</p>
+<h3>Remove or reinstall the libraries</h3>
+<p>Disable or uninstall the mod first. Open <strong>PowerShell as administrator</strong> and run these commands together. They briefly close Start and delete the entire <code>StartMenuWidgets.AdaptiveCards</code> folder.</p>
+<pre><code class="language-powershell">Set-Location -LiteralPath $env:ProgramFiles -ErrorAction Stop
+Stop-Process -Name StartMenuExperienceHost -Force
+Remove-Item -LiteralPath &quot;$env:ProgramFiles\StartMenuWidgets.AdaptiveCards&quot; -Recurse -Force
+Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe&quot;
+</code></pre>
+<p>To reinstall, repeat either installation method.</p>
+<h2>Privacy and network usage</h2>
+<ul>
+<li><strong>Weather is off by default.</strong> Turn on <strong>Enable online weather</strong> and enter a city, or allow IP location. If you enter a city, only Open-Meteo receives the city name for lookup. With an empty city and IP location enabled, ipwho.is estimates your location from your IP address. Open-Meteo receives the resulting coordinates for forecasts and air quality. Weather icons load from a pinned Microsoft Fluent Emoji commit via jsDelivr (<code>cdn.jsdelivr.net</code>). The 400px-wide backgrounds load from a pinned commit in the author’s GitHub repository (<code>raw.githubusercontent.com</code>). The mod downloads images only as needed by visible Weather tiles and reuses cached copies.</li>
+<li><strong>Weather refreshes</strong> when its tile is visible and cached data is stale. The default interval is 15 minutes. Location is reused for up to six hours. Failed requests can retry after a minute. Requests already in progress may finish after Start closes.</li>
+<li><strong>Wallpaper</strong> starts in local mode. Use the source button to opt into Wallhaven. Online mode requests image lists and previews while browsing, advances about once a minute while visible, and downloads a full image when you select <strong>Apply</strong>. Your source choice is saved.</li>
+<li><strong>Music and Lyrics</strong> can display Spotify artwork. The ivLyrics listener receives lyrics and playback updates on this PC while a lyrics view is visible. If you set a forwarding port, the listener and local desktop relay also run when Start is closed. The default listener is 127.0.0.1 on port 15000. Set the forwarding port to 0 to stop background forwarding.</li>
+<li><strong>CPU temperature</strong> requests sensor data from your configured LibreHardwareMonitor URL at most once every two seconds while the CPU tile is visible. Leave the URL blank to disable it.</li>
+<li><strong>Native widgets</strong> use the Windows Widgets service. Providers can supply remote images and links. Native card <code>Action.OpenUrl</code> buttons open only HTTP and HTTPS links. The mod blocks other protocols and logs only the scheme name for troubleshooting. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.</li>
+<li><strong>Quick launch</strong> tracks newly opened app windows while the widget is in your saved layout, even when Start is closed. It keeps up to 16 recent apps locally. Remove the widget and select <strong>Done</strong> to stop tracking. Your existing history is kept.</li>
+</ul>
+<h2>Local storage</h2>
+<p>Windhawk's mod storage is shared across Windows accounts. The mod separates layouts, folder choices and preferences by Windows account ID (SID). These settings remain in shared Windhawk storage and may be accessible to other accounts.</p>
+<p>The mod uses Windows file permissions to protect <strong>notes.json</strong>, <strong>tasks.json</strong>, Quick Launch history, cached app icons and downloaded wallpapers under <code>Users/&lt;SID&gt;/</code>. Use a drive that supports Windows permissions, such as NTFS. If the mod cannot verify the folder's owner or permissions, it skips the affected storage operations. Quick Launch only launches packaged apps or existing local desktop executables.</p>
+<p>All accounts share the weather image cache in <strong>Weather/Icons</strong> and <strong>Weather/Backgrounds</strong> under the mod storage folder. All 18 images together use about 522 KiB. To refresh an image, disable the mod and delete its cached copy. The mod downloads it again when needed. Forecasts and air quality still require an internet connection.</p>
+<p>Downloaded desktop backgrounds go in <strong>Users/&lt;SID&gt;/Wallpaper</strong>. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.</p>
+<h2>Changes to Windows settings</h2>
+<p>Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power plan, mute and audio output. <strong>Night light</strong> directly updates the current user’s Windows CloudStore registry data on recognized formats. Audio Mixer can change app volumes. Selecting an output in either widget changes the Windows default for multimedia, system sounds and communications. <strong>Apply</strong> changes your desktop wallpaper. These choices remain in effect after you disable or uninstall the mod.</p>
+<p><strong>Recycle Bin</strong> requires a second click within four seconds to empty it. This permanently removes the items in the bin.</p>
+]]></content>
+        <author>
+            <name>mayanksh3khar</name>
+            <uri>https://github.com/mayanksh3khar</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Notepad3 UI 1.0.0]]></title>
         <id>https://windhawk.net/mods/notepad3-ui#f2bc874105361eb6b859b13ee9204d37e110c884</id>
@@ -1503,144 +1736,6 @@ right-click menu (with an <strong>Extensions ▸</strong> submenu).</p>
         <author>
             <name>sjain882</name>
             <uri>https://github.com/sjain882</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[iTunes Dark Mode 1.0.0]]></title>
-        <id>https://windhawk.net/mods/itunes-dark-mode#67e648e07187ae61af990ed519b5c35ce1dbb09c</id>
-        <link href="https://windhawk.net/mods/itunes-dark-mode"/>
-        <updated>2026-12-17T14:02:09.000Z</updated>
-        <content type="html"><![CDATA[<h1>iTunes Dark Mode</h1>
-<p>A full dark theme for iTunes for Windows, which has never had one and ignores
-the Windows dark mode setting.</p>
-<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-1.png" alt="iTunes Dark Mode"></p>
-<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-2.png" alt="iTunes Dark Mode"></p>
-<p>It covers the library (songs, albums, artists, playlists, sidebar), For You,
-Browse, Radio and the Store, the mini player, the device (iPhone/iPad) pages,
-Song Info, Preferences, menus, pop-up dialogs, edit boxes and scrollbars.</p>
-<h2>How it works</h2>
-<p>iTunes doesn't use standard Windows controls for most of its interface: it
-draws everything itself through several graphics systems (Apple's CoreGraphics
-and CoreText ports, WebKit, QuartzCore, GDI, GDI+ and Direct2D). The mod hooks
-the colour and drawing functions of each one and remaps colours as they are
-used:</p>
-<ul>
-<li>White and light grey backgrounds become near-black; black and dark grey text
-becomes off-white.</li>
-<li>Coloured accents (selection blue, links, storage bar segments) keep their
-colour.</li>
-<li>Album art and other pictures are left untouched. Grey interface artwork
-(toolbar buttons, headers, tabs, scrollbars) is darkened in memory as iTunes
-loads it.</li>
-<li>Text is checked at the moment it's drawn: it's made light on dark
-backgrounds, and dark on bright, flat ones such as the storage bar.</li>
-<li>Menus, dialogs, buttons, edit boxes, title bars and scrollbars switch to
-Windows' own built-in dark style.</li>
-</ul>
-<p>No iTunes files are modified. Disable the mod and restart iTunes to get the
-original look back.</p>
-<h2>Requirements</h2>
-<ul>
-<li>iTunes for Windows, 64-bit. Tested with iTunes 12.13.12 (the version from
-Apple's website) on Windows 11.</li>
-<li>Windows 10 version 1903 or later, or Windows 11, for the dark menus, title
-bars and scrollbars. The rest of the theme works on older versions too.</li>
-</ul>
-<h2>Settings</h2>
-<p>Restart iTunes after changing any setting.</p>
-<ul>
-<li><strong>Darkness</strong>: 100% is fully dark; lower values give a softer, greyer look.</li>
-<li><strong>Recolour interface images</strong>: darkens iTunes' toolbar, header, tab and
-scrollbar artwork.</li>
-<li><strong>Leave colourful large images alone</strong>: keeps device pictures and other
-colourful artwork as they are.</li>
-<li><strong>Dark Windows menus, dialogs and scrollbars</strong>: uses Windows' built-in dark
-style for the standard controls.</li>
-<li><strong>Debug logging</strong>: writes details of what the mod changes to the Windhawk
-log. Leave it off unless you're reporting a problem.</li>
-</ul>
-<h2>Reporting problems</h2>
-<p>If part of iTunes still looks light or unreadable, turn on <strong>Debug logging</strong>,
-restart iTunes, open the problem screen, and include a screenshot and the
-Windhawk log in your report.</p>
-]]></content>
-        <author>
-            <name>Jake Devereux</name>
-            <uri>https://github.com/farcast3r</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Bluetooth Auto-Device Switcher 1.0.0]]></title>
-        <id>https://windhawk.net/mods/bluetooth-auto-device-switcher#aadc617183b48500fd75971adb2f4b1725743812</id>
-        <link href="https://windhawk.net/mods/bluetooth-auto-device-switcher"/>
-        <updated>2026-12-17T14:02:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>Bluetooth Auto-Device Switcher</h1>
-<p>Bluetooth Auto-Device Switcher automatically detects audio-device connections
-and disconnections and changes Windows default audio endpoints according to
-your settings. It is designed for headphones, headsets, speakers, microphones,
-TWS earbuds, multipoint devices, and optionally wired audio devices.</p>
-<h2>Main features</h2>
-<h3>Automatic detection and switching</h3>
-<p>The mod listens to both Bluetooth connection events and Windows Core Audio
-endpoint events. It waits for audio profiles to become ready, prefers a stereo
-profile over hands-free when both are available, and switches the configured
-output and/or input endpoints automatically.</p>
-<h3>Three audio switching modes</h3>
-<ul>
-<li><strong>Output and input:</strong> switch both the speakers/headphones and microphone.</li>
-<li><strong>Output only:</strong> switch the playback device while preserving the current
-microphone.</li>
-<li><strong>Input only:</strong> switch the microphone while preserving the current playback
-device.</li>
-</ul>
-<h3>Automatic language detection for messages</h3>
-<p>The first time a connection is successfully handled, the mod detects the
-Windows system language, not the keyboard language, and stores the result in
-Windhawk's persistent storage. Supported message languages are Spanish,
-English, Korean, Russian, and Chinese, including their regional variants.
-The detected language is reported once and then reused. Users can override it
-or delete the override to trigger a fresh detection.</p>
-<h3>Optional on-screen notifications</h3>
-<p>Notifications can be enabled or disabled globally. When enabled, semantic
-notifications are available with clear colors:</p>
-<ul>
-<li><strong>Green:</strong> successful connection and switch.</li>
-<li><strong>Red:</strong> disconnection and return to the previous device.</li>
-<li><strong>Red:</strong> a confirmed switching or restoration error.</li>
-<li><strong>Orange:</strong> the managed-device limit was exceeded.</li>
-<li><strong>Yellow:</strong> playback was automatically paused after a confirmed restoration.</li>
-</ul>
-<p>The notification queue preserves message order so connection, disconnection,
-error, and pause messages are not lost during rapid multipoint transitions.</p>
-<h3>Smart return to the previous device</h3>
-<p>When Bluetooth disconnects, the mod restores the endpoint used immediately
-before the automatic switch. It maintains a bounded precedence history so
-several connected devices can be handled in the correct order.</p>
-<h3>Intelligent multipoint precedence</h3>
-<p>The state machine understands forward and backward precedence. If device A is
-followed by device B and then B disconnects, the mod returns to A. If A
-disconnects while B is still active, it does not perform an unnecessary switch.
-It also checks the Bluetooth container and active audio endpoints to support
-multipoint headsets and TWS earbuds where one earbud may disconnect while the
-other remains active.</p>
-<h3>Custom notification messages</h3>
-<p>The default messages can be replaced in the settings. Custom messages support
-the <code>{device}</code> placeholder, which is replaced with the real endpoint name.
-The custom text is preserved while the built-in system messages remain
-available in all supported languages.</p>
-<h3>Device filtering</h3>
-<p>Bluetooth device filters can allow or ignore devices by name or keyword. This
-supports both whitelist-style and blacklist-style workflows while keeping the
-automatic switching rules separate from the return-device history.</p>
-<h3>Experimental wired-device support</h3>
-<p>An optional experimental setting allows active wired audio endpoints to trigger
-automatic switching as well. It is disabled by default because Windows can
-report transient endpoint changes for wired hardware. Enable it only when this
-behavior is appropriate for your setup.</p>
-]]></content>
-        <author>
-            <name>Baalgarthem</name>
-            <uri>https://github.com/Baalgarthem</uri>
         </author>
     </entry>
 </feed>
