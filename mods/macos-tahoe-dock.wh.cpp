@@ -2101,7 +2101,7 @@ Media::Brush MakeGlassBrush(DockCtx* c) {
         // and the bright rim and sheen keep it glossy.
         Media::AcrylicBrush b;
         b.BackgroundSource(Media::AcrylicBackgroundSource::HostBackdrop);
-        double tint = 0.30 + std::min(g_s.glassTint, 0.6) * 0.5, lum = 0.06;
+        double tint = 0.30 + g_s.glassTint * 0.5, lum = 0.06;
         const GlassTone p = GlassPalette(light, false);
         wu::Color c{0xFF, p.r, p.g, p.b};
         if (g_widgetStyle == 2) {
@@ -2115,6 +2115,12 @@ Media::Brush MakeGlassBrush(DockCtx* c) {
         if (g_widgetStyle != 2 && (g_macStyle == 0 || g_macStyle == 2)) {
             tint = std::max(tint, g_macStyle == 0 ? 0.8 : 0.78);
             lum = std::max(lum, 0.75);
+        }
+        // The Liquid Glass slider (Clear to Tinted): past the default 20% it thickens every look.
+        if (g_s.glassTint > 0.2) {
+            const double k = (g_s.glassTint - 0.2) / 0.8;
+            tint += (0.95 - tint) * k;
+            lum += (0.8 - lum) * k;
         }
         b.TintColor(c);
         b.TintOpacity(tint);
