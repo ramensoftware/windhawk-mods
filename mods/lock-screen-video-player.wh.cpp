@@ -3712,11 +3712,14 @@ HANDLE g_stop = nullptr;
 HANDLE g_thread = nullptr;
 std::atomic<bool> g_dirty{true};
 bool g_iconsEnsured = false;
+std::atomic<HINTERNET> g_activeHttpSession{nullptr};
 
 std::string HttpGetUtf8(const wchar_t* host, const wchar_t* path, bool useHttps) {
     std::string out;
+    if (g_stop && WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) return out;
     HINTERNET hSess = WinHttpOpen(L"WindhawkHtcWidgets/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSess) return out;
+    g_activeHttpSession.store(hSess, std::memory_order_release);
     WinHttpSetTimeouts(hSess, 5000, 5000, 5000, 5000);
     HINTERNET hConn = WinHttpConnect(hSess, host, useHttps ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
     if (hConn) {
@@ -3730,6 +3733,7 @@ std::string HttpGetUtf8(const wchar_t* host, const wchar_t* path, bool useHttps)
                 if (status >= 200 && status < 300) {
                     DWORD avail = 0;
                     while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                        if (g_stop && WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) break;
                         std::string chunk(avail, '\0');
                         DWORD rd = 0;
                         if (WinHttpReadData(hReq, chunk.data(), avail, &rd) && rd > 0) {
@@ -3742,7 +3746,9 @@ std::string HttpGetUtf8(const wchar_t* host, const wchar_t* path, bool useHttps)
         }
         WinHttpCloseHandle(hConn);
     }
-    WinHttpCloseHandle(hSess);
+    if (HINTERNET hs = g_activeHttpSession.exchange(nullptr, std::memory_order_acq_rel)) {
+        WinHttpCloseHandle(hs);
+    }
     return out;
 }
 
@@ -4075,6 +4081,7 @@ void FetchWeatherLines(std::vector<std::string>& weatherLines, std::string& sunL
     }
 
     if (!hasCoords) return;
+    if (g_stop && WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) return;
     for (char& c : city) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
 
     wchar_t wpath[320]{};
@@ -4471,6 +4478,9 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     if (ExplorerHudDaemon::g_stop) SetEvent(ExplorerHudDaemon::g_stop);
+    if (HINTERNET hs = ExplorerHudDaemon::g_activeHttpSession.exchange(nullptr, std::memory_order_acq_rel)) {
+        WinHttpCloseHandle(hs);
+    }
     if (ExplorerHudDaemon::g_thread) {
         WaitForSingleObject(ExplorerHudDaemon::g_thread, INFINITE);
         CloseHandle(ExplorerHudDaemon::g_thread);
@@ -4536,62 +4546,102 @@ BOOL Wh_ModInit() {
     }
     LocalFree(argv);
 
-    if (isExcluded) return FALSE;
+    if (isExcluded) {
+        return FALSE;
+    }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
         }
-        if (GetLastError() == ERROR_ALREADY_EXISTS) {
-            DWORD waitRes = WaitForSingleObject(g_toolModProcessMutex, 10000);
-            if (waitRes != WAIT_OBJECT_0 && waitRes != WAIT_ABANDONED) {
-                CloseHandle(g_toolModProcessMutex);
-                g_toolModProcessMutex = nullptr;
-                ExitProcess(1);
-            }
-        }
-        AppLog(L"DAEMON", L"Tool mod process starting (PID=%lu)", GetCurrentProcessId());
-        if (!WhTool_ModInit()) ExitProcess(1);
 
-        IMAGE_DOS_HEADER* dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
-        IMAGE_NT_HEADERS* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
-        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) + ntHeaders->OptionalHeader.AddressOfEntryPoint;
-        Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook), nullptr);
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod is already running");
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandle(nullptr));
+        IMAGE_NT_HEADERS* ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(
+            reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
+        void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) +
+                           ntHeaders->OptionalHeader.AddressOfEntryPoint;
+
+        Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(EntryPoint_Hook),
+                           nullptr);
         return TRUE;
     }
 
-    if (isToolModProcess) return FALSE;
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher) return;
-    WCHAR currentProcessPath[MAX_PATH]{};
-    DWORD len = GetModuleFileNameW(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath));
-    if (len == 0 || len >= ARRAYSIZE(currentProcessPath)) return;
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
 
-    WCHAR commandLine[MAX_PATH + 64]{};
-    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
 
-    HMODULE kernelModule = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernelModule) kernelModule = GetModuleHandleW(L"kernel32.dll");
-    if (!kernelModule) return;
+    WCHAR commandLine[MAX_PATH + 64];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            return;
+        }
+    }
 
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
-        WINBOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto pCreateProcessInternalW = reinterpret_cast<CreateProcessInternalW_t>(GetProcAddress(kernelModule, "CreateProcessInternalW"));
-    if (!pCreateProcessInternalW) return;
+        HANDLE hToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation, PHANDLE hNewToken);
 
-    STARTUPINFOW si{.cb = sizeof(STARTUPINFOW), .dwFlags = STARTF_FORCEOFFFEEDBACK};
-    PROCESS_INFORMATION pi{};
-    if (pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE,
-                                NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        reinterpret_cast<CreateProcessInternalW_t>(
+            GetProcAddress(kernelModule, "CreateProcessInternalW"));
+    if (!pCreateProcessInternalW) {
+        return;
     }
+
+    STARTUPINFO si = {
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcessInternalW failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
