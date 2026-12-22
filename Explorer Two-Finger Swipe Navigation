@@ -1,0 +1,421 @@
+// ==WindhawkMod==
+// @id              explorer-swipe-navigation
+// @name            Explorer Two-Finger Swipe Navigation
+// @description     Browser-style two-finger touchpad swipe for Back/Forward in File Explorer
+// @version         2.0
+// @author          You
+// @include         explorer.exe
+// @compilerOptions -lgdiplus -lhid -lgdi32 -luser32 -ldwmapi
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+Swipe two fingers **right** to go back, **left** to go forward.
+A bubble slides in from the edge and turns blue when the swipe is far enough.
+Lift your fingers to navigate, or slide back to cancel.
+Requires a Windows Precision Touchpad.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- style: bubble
+  $name: Animation style
+  $options:
+  - bubble: Arrow bubble
+  - wave: Edge wave (Android style)
+  - glow: Glow edge
+  - pill: Pill label
+  - ring: Progress ring
+  - chevrons: Triple chevrons
+  - ripple: Ripple
+  - bar: Progress line
+- distance: 18
+  $name: Swipe distance (% of touchpad width)
+- reverse: false
+  $name: Reverse directions
+*/
+// ==/WindhawkModSettings==
+
+#include <windows.h>
+#include <objidl.h>
+#include <gdiplus.h>
+#include <hidsdi.h>
+#include <dwmapi.h>
+#include <vector>
+#include <map>
+#include <math.h>
+
+struct Finger { USHORT link; LONG width, height; };
+struct Pad {
+    std::vector<BYTE> prep;
+    std::vector<Finger> fingers;
+    int remaining = 0, down = 0;
+    double sumX = 0, sumY = 0;
+};
+
+std::map<HANDLE, Pad> g_pads;
+HANDLE g_thread;
+DWORD g_threadId;
+HWND g_overlay, g_target;
+volatile int g_distance = 18;
+volatile bool g_reverse = false;
+volatile int g_style = 0;
+
+enum State { IDLE, TRACKING, HORIZONTAL, BLOCKED };
+State g_state = IDLE;
+double g_startX, g_startY, g_progress;
+bool g_back;
+int g_alpha;
+
+// ---------- Overlay ----------
+enum Style { BUBBLE, WAVE, GLOW, PILL, RING, CHEVRONS, RIPPLE, BAR };
+
+// Chevron centred at (x, y), pointing left (the "back" direction)
+void Chevron(Gdiplus::Graphics& g, float x, float y, float a, float thick, int alpha) {
+    using namespace Gdiplus;
+    Pen pen(Color(alpha, 255, 255, 255), thick);
+    pen.SetStartCap(LineCapRound);
+    pen.SetEndCap(LineCapRound);
+    pen.SetLineJoin(LineJoinRound);
+    PointF pts[3] = {PointF(x + a / 2, y - a), PointF(x - a / 2, y), PointF(x + a / 2, y + a)};
+    g.DrawLines(&pen, pts, 3);
+}
+
+void Circle(Gdiplus::Graphics& g, Gdiplus::Color color, float x, float y, float r) {
+    Gdiplus::SolidBrush brush(color);
+    g.FillEllipse(&brush, x - r, y - r, 2 * r, 2 * r);
+}
+
+void DrawBubble(double progress, int alpha) {
+    RECT r;
+    if (FAILED(DwmGetWindowAttribute(g_target, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))) &&
+        !GetWindowRect(g_target, &r)) return;
+    float s = GetDpiForWindow(g_target) / 96.0f;
+    float p = progress > 1 ? 1.0f : (float)progress;
+    bool armed = progress >= 1;
+    int style = g_style;
+
+    int w = (int)(150 * s), h = (int)(150 * s);
+    if (style == WAVE) h = (int)(260 * s);
+    if (style == GLOW) { w = (int)(90 * s); h = r.bottom - r.top; }
+    if (style == BAR) { w = r.right - r.left; h = (int)(6 * s); }
+    int left = g_back ? r.left : r.right - w;
+    int top = style == BAR ? r.bottom - h : (r.top + r.bottom - h) / 2;
+
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits;
+    HDC screen = GetDC(NULL), dc = CreateCompatibleDC(screen);
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!bmp) { DeleteDC(dc); ReleaseDC(NULL, screen); return; }
+    HGDIOBJ old = SelectObject(dc, bmp);
+    {
+        using namespace Gdiplus;
+        Bitmap surface(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)bits);
+        Graphics g(&surface);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        // Everything is drawn for the left edge, then mirrored for forward
+        if (!g_back) { g.TranslateTransform((REAL)w, 0); g.ScaleTransform(-1, 1); }
+
+        Color main = armed ? Color(255, 26, 135, 245) : Color(230, 70, 80, 100);
+        float cy = h / 2.0f;
+        float x = -30 * s + 70 * s * p;  // sliding centre
+
+        switch (style) {
+        case WAVE: {
+            float bulge = 55 * s * p;
+            GraphicsPath path;
+            path.AddBezier(0.0f, 0.0f, 0.0f, h * 0.3f, bulge, h * 0.3f, bulge, cy);
+            path.AddBezier(bulge, cy, bulge, h * 0.7f, 0.0f, h * 0.7f, 0.0f, (float)h);
+            path.CloseFigure();
+            SolidBrush brush(main);
+            g.FillPath(&brush, &path);
+            if (p > 0.3f) Chevron(g, bulge / 2, cy, 8 * s, 3 * s, (int)(255 * p));
+            break;
+        }
+        case GLOW: {
+            float gw = 8 * s + 80 * s * p;
+            LinearGradientBrush brush(PointF(0, 0), PointF(gw, 0),
+                Color((int)(armed ? 230 : 150 * p), 30, 144, 255), Color(0, 30, 144, 255));
+            g.FillRectangle(&brush, 0.0f, 0.0f, gw - 1, (float)h);
+            break;
+        }
+        case PILL: {
+            float pw = 112 * s, ph = 40 * s, px = -pw + (pw + 14 * s) * p;
+            GraphicsPath path;
+            path.AddArc(px, cy - ph / 2, ph, ph, 90.0f, 180.0f);
+            path.AddArc(px + pw - ph, cy - ph / 2, ph, ph, 270.0f, 180.0f);
+            path.CloseFigure();
+            SolidBrush brush(main), white(Color(255, 255, 255, 255));
+            g.FillPath(&brush, &path);
+            g.ResetTransform();  // text must not be mirrored
+            FontFamily family(L"Segoe UI");
+            Font font(&family, 15 * s, FontStyleBold, UnitPixel);
+            StringFormat format;
+            format.SetAlignment(StringAlignmentCenter);
+            format.SetLineAlignment(StringAlignmentCenter);
+            RectF box(g_back ? px : w - px - pw, cy - ph / 2, pw, ph);
+            g.DrawString(g_back ? L"\u2190 Back" : L"Forward \u2192", -1, &font, box,
+                         &format, &white);
+            break;
+        }
+        case RING: {
+            Circle(g, main, x, cy, (armed ? 24 : 20) * s);
+            Pen ring(Color(255, 90, 180, 255), 4 * s);
+            g.DrawArc(&ring, x - 30 * s, cy - 30 * s, 60 * s, 60 * s, -90.0f, 360 * p);
+            Chevron(g, x, cy, 7 * s, 3 * s, 255);
+            break;
+        }
+        case CHEVRONS:
+            Circle(g, Color(150, 30, 30, 30), 45 * s * p - 5 * s, cy, 42 * s);
+            for (int i = 0; i < 3; i++)
+                Chevron(g, (10 + i * 15) * s * p + 4 * s, cy, 11 * s, 4 * s,
+                        p > i / 3.0f ? 255 : 70);
+            break;
+        case RIPPLE:
+            for (int i = 3; i >= 1; i--)
+                Circle(g, Color(armed ? 90 : 55, 30, 144, 255), 0, cy, (12 + i * 20 * p) * s);
+            Chevron(g, 18 * s * p, cy, 8 * s, 3 * s, (int)(255 * p));
+            break;
+        case BAR: {
+            SolidBrush brush(main);
+            g.FillRectangle(&brush, 0.0f, 0.0f, w * p, (float)h);
+            break;
+        }
+        default:
+            Circle(g, Color(armed ? 90 : 50, 30, 144, 255), x, cy, (26 + 8 * p) * s);
+            Circle(g, main, x, cy, (20 + 8 * p) * s);
+            Chevron(g, x, cy, 7 * s, 3 * s, 255);
+        }
+    }
+
+    POINT pos = {left, top}, src = {0, 0};
+    SIZE sz = {w, h};
+    BLENDFUNCTION bf = {AC_SRC_OVER, 0, (BYTE)alpha, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_overlay, screen, &pos, &sz, dc, &src, 0, &bf, ULW_ALPHA);
+    ShowWindow(g_overlay, SW_SHOWNOACTIVATE);
+
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    ReleaseDC(NULL, screen);
+}
+
+// ---------- Navigation ----------
+void Navigate(bool back) {
+    if (GetForegroundWindow() != g_target) return;
+    INPUT in[4] = {};
+    WORD arrow = back ? VK_LEFT : VK_RIGHT;
+    for (int i = 0; i < 4; i++) in[i].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = VK_MENU;
+    in[1].ki.wVk = arrow;
+    in[1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY;
+    in[2].ki.wVk = arrow;
+    in[2].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+    in[3].ki.wVk = VK_MENU;
+    in[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(4, in, sizeof(INPUT));
+}
+
+// Only react in this process's own File Explorer window
+HWND ActiveExplorer() {
+    HWND h = GetForegroundWindow();
+    DWORD pid = 0;
+    wchar_t cls[64] = {};
+    GetWindowThreadProcessId(h, &pid);
+    GetClassNameW(h, cls, 64);
+    return pid == GetCurrentProcessId() && !wcscmp(cls, L"CabinetWClass") ? h : NULL;
+}
+
+// ---------- Gesture ----------
+void OnFrame(int n, double x, double y) {
+    if (n == 2 && g_state == IDLE) {
+        g_target = ActiveExplorer();
+        if (!g_target) { g_state = BLOCKED; return; }
+        KillTimer(g_overlay, 1);
+        g_startX = x; g_startY = y; g_progress = 0;
+        g_state = TRACKING;
+    } else if (n == 2 && (g_state == TRACKING || g_state == HORIZONTAL)) {
+        double dx = x - g_startX, dy = y - g_startY;
+        if (g_state == TRACKING) {
+            if (fabs(dx) < 0.035 && fabs(dy) < 0.05) return;
+            if (fabs(dx) < fabs(dy) * 1.5) { g_state = BLOCKED; return; }
+            g_state = HORIZONTAL;
+            g_back = (dx > 0) != g_reverse;
+        }
+        double toward = (g_back != g_reverse) ? dx : -dx;
+        g_progress = toward <= 0 ? 0 : toward * 100.0 / g_distance;
+        DrawBubble(g_progress, 255);
+    } else if (n != 2 && g_state != IDLE) {
+        if (g_state == HORIZONTAL) {
+            if (n < 2 && g_progress >= 1) Navigate(g_back);
+            g_alpha = 255;
+            SetTimer(g_overlay, 1, 15, NULL);
+        }
+        g_state = n == 0 ? IDLE : BLOCKED;
+    }
+}
+
+// ---------- Touchpad raw input ----------
+Pad* GetPad(HANDLE dev) {
+    auto it = g_pads.find(dev);
+    if (it != g_pads.end()) return &it->second;
+    Pad& pad = g_pads[dev];
+    UINT size = 0;
+    GetRawInputDeviceInfoW(dev, RIDI_PREPARSEDDATA, NULL, &size);
+    if (!size) return &pad;
+    pad.prep.resize(size);
+    GetRawInputDeviceInfoW(dev, RIDI_PREPARSEDDATA, pad.prep.data(), &size);
+    auto prep = (PHIDP_PREPARSED_DATA)pad.prep.data();
+    HIDP_CAPS caps;
+    if (HidP_GetCaps(prep, &caps) != HIDP_STATUS_SUCCESS) return &pad;
+    USHORT count = caps.NumberInputValueCaps;
+    std::vector<HIDP_VALUE_CAPS> v(count);
+    HidP_GetValueCaps(HidP_Input, v.data(), &count, prep);
+    std::map<USHORT, Finger> found;
+    for (USHORT i = 0; i < count; i++) {
+        if (v[i].UsagePage != 0x01) continue;
+        USAGE u = v[i].IsRange ? v[i].Range.UsageMin : v[i].NotRange.Usage;
+        if (u != 0x30 && u != 0x31) continue;
+        Finger& f = found[v[i].LinkCollection];
+        f.link = v[i].LinkCollection;
+        (u == 0x30 ? f.width : f.height) = v[i].LogicalMax - v[i].LogicalMin;
+    }
+    for (auto& kv : found)
+        if (kv.second.width > 0 && kv.second.height > 0) pad.fingers.push_back(kv.second);
+    return &pad;
+}
+
+void OnReport(Pad& pad, PCHAR report, ULONG len) {
+    auto prep = (PHIDP_PREPARSED_DATA)pad.prep.data();
+    ULONG contacts = 0;
+    if (HidP_GetUsageValue(HidP_Input, 0x0D, 0, 0x54, &contacts, prep, report, len) !=
+        HIDP_STATUS_SUCCESS) return;
+    if (contacts) {  // first report of a frame
+        pad.remaining = contacts;
+        pad.down = 0;
+        pad.sumX = pad.sumY = 0;
+    }
+    for (auto& f : pad.fingers) {
+        if (pad.remaining <= 0) break;
+        pad.remaining--;
+        USAGE usages[8];
+        ULONG n = 8;
+        bool tip = false;
+        if (HidP_GetUsages(HidP_Input, 0x0D, f.link, usages, &n, prep, report, len) ==
+            HIDP_STATUS_SUCCESS)
+            for (ULONG i = 0; i < n; i++) tip |= usages[i] == 0x42;
+        ULONG x = 0, y = 0;
+        if (!tip) continue;
+        HidP_GetUsageValue(HidP_Input, 0x01, f.link, 0x30, &x, prep, report, len);
+        HidP_GetUsageValue(HidP_Input, 0x01, f.link, 0x31, &y, prep, report, len);
+        pad.down++;
+        pad.sumX += (double)x / f.width;
+        // Scale Y by the pad's aspect ratio so both axes use width units
+        pad.sumY += (double)y / f.width;
+    }
+    if (pad.remaining <= 0)
+        OnFrame(pad.down, pad.down ? pad.sumX / pad.down : 0,
+                pad.down ? pad.sumY / pad.down : 0);
+}
+
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_INPUT) {
+        UINT size = 0;
+        GetRawInputData((HRAWINPUT)lp, RID_INPUT, NULL, &size, sizeof(RAWINPUTHEADER));
+        std::vector<BYTE> buf(size);
+        if (size && GetRawInputData((HRAWINPUT)lp, RID_INPUT, buf.data(), &size,
+                                    sizeof(RAWINPUTHEADER)) == size) {
+            auto raw = (RAWINPUT*)buf.data();
+            if (raw->header.dwType == RIM_TYPEHID) {
+                Pad* pad = GetPad(raw->header.hDevice);
+                if (!pad->fingers.empty())
+                    for (DWORD i = 0; i < raw->data.hid.dwCount; i++)
+                        OnReport(*pad,
+                                 (PCHAR)raw->data.hid.bRawData + i * raw->data.hid.dwSizeHid,
+                                 raw->data.hid.dwSizeHid);
+            }
+        }
+    } else if (msg == WM_TIMER) {
+        g_alpha -= 30;
+        g_progress *= 0.85;
+        if (g_alpha <= 0) {
+            KillTimer(hwnd, 1);
+            ShowWindow(hwnd, SW_HIDE);
+        } else {
+            DrawBubble(g_progress, g_alpha);
+        }
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+DWORD WINAPI Worker(LPVOID ready) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    MSG msg;
+    PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);
+    SetEvent((HANDLE)ready);
+
+    Gdiplus::GdiplusStartupInput input;
+    ULONG_PTR token;
+    Gdiplus::GdiplusStartup(&token, &input, NULL);
+
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.lpszClassName = L"WhExplorerSwipe";
+    RegisterClassW(&wc);
+    g_overlay = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        wc.lpszClassName, L"", WS_POPUP, 0, 0, 1, 1, NULL, NULL, wc.hInstance, NULL);
+
+    RAWINPUTDEVICE rid = {0x0D, 0x05, RIDEV_INPUTSINK, g_overlay};
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid)))
+        Wh_Log(L"Touchpad registration failed: %u", GetLastError());
+
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) DispatchMessageW(&msg);
+
+    rid.dwFlags = RIDEV_REMOVE;
+    rid.hwndTarget = NULL;
+    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    DestroyWindow(g_overlay);
+    UnregisterClassW(wc.lpszClassName, wc.hInstance);
+    Gdiplus::GdiplusShutdown(token);
+    return 0;
+}
+
+void LoadSettings() {
+    PCWSTR style = Wh_GetStringSetting(L"style");
+    PCWSTR names[] = {L"bubble", L"wave", L"glow", L"pill", L"ring", L"chevrons", L"ripple", L"bar"};
+    int chosen = 0;
+    for (int i = 0; i < 8; i++)
+        if (!wcscmp(style, names[i])) chosen = i;
+    g_style = chosen;
+    Wh_FreeStringSetting(style);
+    int d = Wh_GetIntSetting(L"distance");
+    g_distance = d < 5 ? 5 : d > 60 ? 60 : d;
+    g_reverse = Wh_GetIntSetting(L"reverse") != 0;
+}
+
+BOOL Wh_ModInit() {
+    LoadSettings();
+    HANDLE ready = CreateEventW(NULL, TRUE, FALSE, NULL);
+    g_thread = CreateThread(NULL, 0, Worker, ready, 0, &g_threadId);
+    if (g_thread) WaitForSingleObject(ready, INFINITE);
+    CloseHandle(ready);
+    return g_thread != NULL;
+}
+
+void Wh_ModSettingsChanged() { LoadSettings(); }
+
+void Wh_ModUninit() {
+    if (!g_thread) return;
+    PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_thread, INFINITE);
+    CloseHandle(g_thread);
+}
