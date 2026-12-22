@@ -192,9 +192,11 @@ doesn't load into, add it to the **Process inclusion list** as described under
 
 Some fonts look good in Explorer but cramped in older dialogs such as Delete
 File, Run, and Properties. Set **Font > Font for classic dialogs** to give
-those dialogs their own font. Enter `Segoe UI` to keep their usual font. A
-**Process overrides** row with its own font family uses that font for the
-app's dialogs too. Reopen a dialog to see the change.
+those dialogs their own font. Enter `Segoe UI` to keep their usual font. Your
+**Text size (%)** and **Font weight** still apply to it, and some text, such as
+links, can still use your main font. A **Process overrides** row with its own
+font family uses that font for the app's dialogs too. Reopen a dialog to see
+the change.
 
 ## Compatibility
 
@@ -536,6 +538,8 @@ struct Runtime {
     // for one user can become available after the shell has started.
     std::vector<std::wstring> missingGdiFamilies;
     std::vector<std::wstring> missingDwFamilies;
+    // Neither renderer found one of the families, so it isn't installed yet.
+    bool awaitingInstall = false;
     bool dwValid = false;
     bool gdiValid = false;
     std::vector<std::wstring> replaceFamilies;
@@ -1630,6 +1634,7 @@ std::shared_ptr<Runtime> BuildRuntime(Settings settings, bool refreshFonts) {
                 runtime->missingDwFamilies.push_back(family);
             }
             if (GdiFaceForWeight(font, FW_NORMAL).empty() && font.dwFamily.empty()) {
+                runtime->awaitingInstall = true;
                 auto suggestion = SuggestFamily(family, catalog, collection.Get());
                 if (!suggestion.empty() && !EqualsCI(suggestion, family)) {
                     Wh_Log(L"Font family '%s' isn't installed. Did you mean '%s'?",
@@ -2081,7 +2086,7 @@ HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* logFont) {
         HFONT font = g_origCreateFontIndirectW(&copy);
         if (fromDialog && changed && font) {
             t_dialogFont.font = font;
-            wmemcpy(t_dialogFont.face, logFont->lfFaceName, LF_FACESIZE);
+            wcsncpy_s(t_dialogFont.face, logFont->lfFaceName, _TRUNCATE);
         }
         TrackDialogFont(font, fromDialog &&
                                   !GdiFaceForWeight(rt->dialogFont, FW_NORMAL).empty());
@@ -3247,7 +3252,9 @@ DWORD WINAPI FollowUpThread(void* param) {
                 }
             }
             const bool attemptsLeft = attempt < std::size(kDelaysMs);
-            if (!attemptsLeft && handleCount == 1) {
+            // Some installed fonts only ever work in one renderer, such as
+            // bitmap fonts in GDI. Don't keep waiting for the other one.
+            if (!attemptsLeft && (handleCount == 1 || !rt->awaitingInstall)) {
                 break;
             }
             const DWORD wait = WaitForMultipleObjects(
