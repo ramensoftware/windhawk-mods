@@ -247,6 +247,7 @@ struct Dib {
 
 std::atomic<HWND> g_defView{nullptr};
 std::atomic<HWND> g_listView{nullptr};
+std::atomic<bool> g_defViewSubclassed{false};
 std::atomic<bool> g_dragActive{false};
 std::atomic<bool> g_hideDroppedItems{false};
 std::atomic<ULONGLONG> g_hideStartTick{0};
@@ -3589,23 +3590,47 @@ void RediscoverDesktop() {
     HWND defView = nullptr;
     HWND listView = nullptr;
     if (!FindDesktopViews(&defView, &listView)) return;
-    if (defView == g_defView.load() && listView == g_listView.load()) return;
 
-    HWND old = g_defView.exchange(defView);
-    if (old && IsWindow(old)) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(old, DefViewSubclassProc);
-    }
+    HWND oldDefView = g_defView.load();
     HWND oldListView = g_listView.load();
-    if (oldListView != listView) {
-        if (g_dragImageListViewSubclassed.exchange(false) && oldListView &&
-            IsWindow(oldListView)) {
+
+    const bool defViewChanged = oldDefView != defView;
+    const bool listViewChanged = oldListView != listView;
+
+    if (!defViewChanged && !listViewChanged &&
+        g_defViewSubclassed.load()) {
+        return;
+    }
+
+    if (defViewChanged) {
+        if (oldDefView && IsWindow(oldDefView)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                oldDefView, DefViewSubclassProc);
+        }
+
+        g_defViewSubclassed.store(false);
+        g_defView.store(defView);
+    }
+
+    if (listViewChanged) {
+        if (g_dragImageListViewSubclassed.exchange(false) &&
+            oldListView && IsWindow(oldListView)) {
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(
                 oldListView, DragImageSubclassProc);
         }
+
         RemoveIconSettleSubclass();
     }
-    g_listView = listView;
-    WindhawkUtils::SetWindowSubclassFromAnyThread(defView, DefViewSubclassProc, kSubclassId);
+
+    g_listView.store(listView);
+
+    if (!g_defViewSubclassed.load()) {
+        const bool installed =
+            WindhawkUtils::SetWindowSubclassFromAnyThread(
+                defView, DefViewSubclassProc, kSubclassId);
+
+        g_defViewSubclassed.store(installed);
+    }
 }
 
 HANDLE CreateIconSettleTimer() {
@@ -3953,8 +3978,10 @@ void Wh_ModUninit() {
 
     HWND defView = g_defView.exchange(nullptr);
     if (defView && IsWindow(defView)) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(defView, DefViewSubclassProc);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            defView, DefViewSubclassProc);
     }
+    g_defViewSubclassed.store(false);
 
     if (g_wakeEvent) {
         CloseHandle(g_wakeEvent);
