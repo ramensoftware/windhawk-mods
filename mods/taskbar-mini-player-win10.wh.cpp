@@ -4,6 +4,7 @@
 // @description     A simple mini-player for the Windows 10 taskbar with an extended menu (for Windows 10 only)
 // @version         1.0.0
 // @author          zikensky
+// @github          https://github.com/Xander1969
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -luuid -lruntimeobject -lgdiplus -lshlwapi -luser32 -lgdi32 -ladvapi32 -lshell32
