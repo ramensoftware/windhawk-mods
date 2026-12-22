@@ -16,7 +16,7 @@
 
 | Before | After |
 |:---:|:---:|
-| [![The original Claude app in dark mode, with plain dark gray panels](https://raw.githubusercontent.com/stephenrblake/claude-rethought/main/screenshots/claude-original-dark.png)](https://raw.githubusercontent.com/stephenrblake/claude-rethought/main/screenshots/claude-original-dark.png) | [![The Claude app in dark mode, showing Claude Code with a colorful wallpaper visible through the sidebar, the conversation and the message box, and a colored badge on each project](https://raw.githubusercontent.com/stephenrblake/claude-rethought/738a29c0268e84046a306a534351da1c10036514/screenshots/claude-rethought-glass-dark.webp)](https://raw.githubusercontent.com/stephenrblake/claude-rethought/738a29c0268e84046a306a534351da1c10036514/screenshots/claude-rethought-glass-dark.webp) |
+| [![The original Claude app in dark mode, with plain dark gray panels](https://raw.githubusercontent.com/stephenrblake/claude-rethought/main/screenshots/claude-original-dark.png)](https://raw.githubusercontent.com/stephenrblake/claude-rethought/main/screenshots/claude-original-dark.png) | [![The Claude app in dark mode, showing Claude Code with a colorful wallpaper visible through the sidebar, the conversation and the message box, and a colored badge on each project](https://raw.githubusercontent.com/stephenrblake/claude-rethought/c9e2ae6aa0a35559b58d3f754944d92654101b6a/screenshots/claude-rethought-glass-dark-2.webp)](https://raw.githubusercontent.com/stephenrblake/claude-rethought/c9e2ae6aa0a35559b58d3f754944d92654101b6a/screenshots/claude-rethought-glass-dark-2.webp) |
 
 A redesign of the Claude app for Windows that looks more like Claude, with optional glass throughout. Unofficial, and not made by Anthropic.
 
