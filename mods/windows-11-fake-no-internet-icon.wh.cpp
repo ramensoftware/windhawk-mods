@@ -35,6 +35,8 @@ Only Windows 11 is supported.
 #include <roapi.h>
 #include <winstring.h>
 
+#include <atomic>
+
 // The taskbar gets the network icon from the WindowsUdk.UI.Shell.NetworkIcon
 // class. Each time the PrimaryIconInfoChanged event is raised, the taskbar
 // requests a new NetworkIconInfo object and shows the glyphs it holds. The mod
@@ -45,6 +47,7 @@ Only Windows 11 is supported.
 constexpr WCHAR kNoInternetGlyph[] = L"\uF384";
 
 bool g_refreshAfterInit;
+std::atomic<bool> g_iconReplaced;
 
 // The strings are passed by value, which is a pointer to a copy that the
 // constructor releases.
@@ -70,6 +73,8 @@ void* WINAPI NetworkIconInfo_NetworkIconInfo_Hook(void* pThis,
         *middle = glyph;
         WindowsDeleteString(*foreground);
         *foreground = nullptr;
+
+        g_iconReplaced = true;
     }
 
     return NetworkIconInfo_NetworkIconInfo_Original(
@@ -78,7 +83,9 @@ void* WINAPI NetworkIconInfo_NetworkIconInfo_Hook(void* pThis,
 
 void* NetworkIcon_vftable;
 
-// Raises PrimaryIconInfoChanged. The parameters are unused.
+// Raises PrimaryIconInfoChanged. The function doesn't read its two parameters,
+// which was verified in the disassembly of builds 22000, 22621, 26100, 26300 and
+// 28000 (x64).
 using NetworkIcon_HandleInternalNetworkIconEvent_t =
     void(WINAPI*)(void* pThis, bool, const void* iconData);
 NetworkIcon_HandleInternalNetworkIconEvent_t
@@ -165,5 +172,8 @@ void Wh_ModAfterInit() {
 void Wh_ModUninit() {
     Wh_Log(L">");
 
-    RefreshNetworkIcon();
+    // Explorer processes without a taskbar never request the icon.
+    if (g_iconReplaced) {
+        RefreshNetworkIcon();
+    }
 }
