@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.6.1
+// @version         1.6.5
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -552,6 +552,8 @@ std::atomic<bool> g_tgCountdownSyncing{false};
 std::atomic<double> g_tgCountdownSyncMinEnd{0.0};
 std::atomic<double> g_tgCountdownSyncMaxEnd{0.0};
 std::atomic<bool> g_tgCountdownSyncDone{false};
+std::atomic<bool> g_tgImportOfferPending{false};
+std::atomic<unsigned long long> g_tgImportOfferMs{0};
 std::atomic<bool> g_menuReloadDirty{false};
 DWORD WINAPI TgTimerThreadProc(void*);
 std::atomic<int> g_idleTab = 0;
@@ -3707,6 +3709,35 @@ bool TgTimerRequest(const std::wstring& name, const std::string& command, TgTime
     return true;
 }
 
+bool TgTimerSendImportOffer(const std::wstring& name, unsigned long long elapsedMs) {
+    if (elapsedMs < 1000ULL || elapsedMs > 604800000ULL) return false;
+    HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                             OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+    if (pipe == INVALID_HANDLE_VALUE) return false;
+    if (!IsPipeSameSession(pipe)) {
+        CloseHandle(pipe);
+        return false;
+    }
+    static unsigned long long s_nonceSeq = 0;
+    const unsigned long long nowMs = static_cast<unsigned long long>(TgTimerWallMilliseconds());
+    char req[160] = {};
+    snprintf(req, sizeof(req), "import-offer %llu %08lx%016llx%04llx %llu\n",
+             elapsedMs, GetCurrentProcessId(), GetTickCount64(), ++s_nonceSeq, nowMs);
+    DWORD count = 0;
+    const DWORD reqLen = static_cast<DWORD>(strlen(req));
+    bool ok = TgTimerPipeIo(pipe, req, reqLen, &count, true) && count == reqLen;
+    char response[128] = {}; DWORD used = 0;
+    while (ok && used < sizeof(response) - 1) {
+        count = 0;
+        ok = TgTimerPipeIo(pipe, response + used, sizeof(response) - 1 - used, &count, false)
+             && count > 0;
+        used += count;
+        if (memchr(response, '\n', used)) break;
+    }
+    CloseHandle(pipe);
+    return ok && strstr(response, "TG1-IMPORT OK") != nullptr;
+}
+
 bool TgTimerCountdownRequest(const std::wstring& name, std::vector<TgTimerEntry>* out) {
     HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
                              OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
@@ -3832,6 +3863,12 @@ DWORD WINAPI TgTimerThreadProc(void*) {
                 } else g_tgTimerSnapshot.available = false;
             }
             g_tgStopwatchSyncDone.store(true);
+            if (ok && g_tgImportOfferPending.exchange(false)) {
+                const unsigned long long offerMs = g_tgImportOfferMs.load();
+                if (offerMs >= 1000ULL) {
+                    TgTimerSendImportOffer(pipe, offerMs);
+                }
+            }
             if (!ok && command != "status" && (!lastLaunch || GetTickCount64() - lastLaunch > 5000)) {
                 const std::wstring tgTimerPath = FindInstalledTgTimerPath();
                 if (!tgTimerPath.empty()) {
@@ -4058,7 +4095,14 @@ enum class MenuActionKind {
     OpenTgTimer,
     DownloadTgTimer,
     ShowStopwatch,
+    ShowStopwatchChevron,
+    StopwatchSaveLocal,
+    StopwatchLoadLocal,
+    StopwatchResetLocal,
     ShowTimer,
+    ShowTimerChevron,
+    TimerSaveLocal,
+    TimerResetLocal,
     TgTimerSync,
     TgTimerCountdown,
     Opacity,
@@ -4087,6 +4131,10 @@ struct CustomMenuState {
     float weatherSubAnim = 0.0f;
     bool tempUnitSubOpen = false;
     float tempUnitSubAnim = 0.0f;
+    bool stopwatchSubOpen = false;
+    float stopwatchSubAnim = 0.0f;
+    bool timerSubOpen = false;
+    float timerSubAnim = 0.0f;
     bool sectionCollapsed[5] = {true, true, true, true, true};
     float sectionAnim[5] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
     POINT hoverClient = {-1, -1};
@@ -4206,13 +4254,54 @@ void ExecuteMenuAction(MenuActionKind action, int arg) {
             g_layoutDirty = true;
             g_menu.dirty = true;
             break;
+        case MenuActionKind::ShowStopwatchChevron:
+            g_menu.stopwatchSubOpen = !g_menu.stopwatchSubOpen;
+            g_menu.dirty = true;
+            break;
+        case MenuActionKind::StopwatchSaveLocal:
+            Wh_SetIntValue(L"LocalSavedStopwatchSec", static_cast<int>(std::floor(StopwatchElapsed())));
+            g_menu.dirty = true;
+            break;
+        case MenuActionKind::StopwatchLoadLocal: {
+            const int savedSec = Wh_GetIntValue(L"LocalSavedStopwatchSec", -1);
+            if (savedSec >= 0) {
+                g_stopwatchRunning = false;
+                g_stopwatchAccumulated = static_cast<double>(savedSec);
+                g_stopwatchStarted = 0.0;
+                g_layoutDirty = true;
+                g_menu.dirty = true;
+            }
+            break;
+        }
+        case MenuActionKind::StopwatchResetLocal:
+            ResetStopwatch();
+            g_layoutDirty = true;
+            g_menu.dirty = true;
+            break;
         case MenuActionKind::ShowTimer:
             Wh_SetIntValue(L"ShowTimerOverride", g_settings.showTimer ? 0 : 1);
             LoadSettings();
             g_layoutDirty = true;
             g_menu.dirty = true;
             break;
+        case MenuActionKind::ShowTimerChevron:
+            g_menu.timerSubOpen = !g_menu.timerSubOpen;
+            g_menu.dirty = true;
+            break;
+        case MenuActionKind::TimerSaveLocal:
+            Wh_SetIntValue(L"LocalSavedTimerSec", 0);
+            g_menu.dirty = true;
+            break;
+        case MenuActionKind::TimerResetLocal:
+            g_layoutDirty = true;
+            g_menu.dirty = true;
+            break;
         case MenuActionKind::TgTimerSync: {
+            const double localSec = StopwatchElapsed();
+            if (!g_settings.tgTimerSync && localSec >= 1.0) {
+                g_tgImportOfferMs.store(static_cast<unsigned long long>(localSec * 1000.0));
+                g_tgImportOfferPending.store(true);
+            }
             Wh_SetIntValue(L"TgTimerSyncOverride", 1);
             LoadSettings();
             g_tgStopwatchSyncDone.store(false);
@@ -4336,18 +4425,22 @@ class MenuRenderer {
 
         const float weatherF = Smooth(g_menu.weatherSubAnim);
         const float unitF = Smooth(g_menu.tempUnitSubAnim);
+        const float swSubF = Smooth(g_menu.stopwatchSubAnim);
+        const float tmSubF = Smooth(g_menu.timerSubAnim);
         float secOpen[5];
         for (int i = 0; i < 5; ++i) secOpen[i] = 1.0f - Smooth(g_menu.sectionAnim[i]);
 
         const float weatherUnitH = (2.0f * unitRowH) * unitF;
         const float weatherSubH = (3.0f * subRowH + weatherUnitH) * weatherF;
+        const float swSubH = (3.0f * subRowH) * swSubF;
+        const float tmSubH = (2.0f * subRowH) * tmSubF;
 
         const int themeCount = 10;
         const int tgCount = g_menu.tgTimerPath.empty() ? 5 : 6;
         const float secBodyFull[5] = {
             themeCount * rowH,
             5.0f * rowH + weatherSubH,
-            tgCount * rowH,
+            tgCount * rowH + swSubH + tmSubH,
             8.0f * rowH,
             2.0f * rowH,
         };
@@ -4692,12 +4785,52 @@ class MenuRenderer {
             DrawItemRow(iy, rowH, 0.0f, L"Download TG Timer", false, false, false, alpha,
                         MenuActionKind::DownloadTgTimer, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
             iy += rowH;
-            DrawItemRow(iy, rowH, 0.0f, L"Show Stopwatch", true, g_settings.showStopwatch, false, alpha,
-                        MenuActionKind::ShowStopwatch, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
+            const wchar_t* swLabel = g_settings.tgTimerSync ? L"Show Stopwatch" : L"Show Stopwatch (Local)";
+            DrawItemRow(iy, rowH, 0.0f, swLabel, true, g_settings.showStopwatch, false, alpha,
+                        MenuActionKind::ShowStopwatch, 0, true, 90.0f * swSubF,
+                        MenuActionKind::ShowStopwatchChevron, itemFmt_.Get());
             iy += rowH;
-            DrawItemRow(iy, rowH, 0.0f, L"Show Timer", true, g_settings.showTimer, false, alpha,
-                        MenuActionKind::ShowTimer, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
+            if (swSubF > 0.01f) {
+                const float subAlpha = std::clamp(swSubF * 1.25f, 0.0f, 1.0f) * alpha;
+                const float subVisH = swSubH;
+                target_->PushAxisAlignedClip(D2D1::RectF(0, iy, menuW, iy + subVisH), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                float sy = iy;
+                const int savedSec = Wh_GetIntValue(L"LocalSavedStopwatchSec", -1);
+                wchar_t saveLabel[64];
+                if (savedSec >= 0) {
+                    swprintf_s(saveLabel, L"Save (Local) [%02d:%02d]", savedSec / 60, savedSec % 60);
+                } else {
+                    wcscpy_s(saveLabel, L"Save (Local)");
+                }
+                DrawItemRow(sy, subRowH, 16.0f * s, saveLabel, false, false, false, subAlpha,
+                            MenuActionKind::StopwatchSaveLocal, 0, false, 0.0f, MenuActionKind::None, subFmt_.Get());
+                sy += subRowH;
+                DrawItemRow(sy, subRowH, 16.0f * s, L"Load Saved", false, false, false, subAlpha,
+                            MenuActionKind::StopwatchLoadLocal, 0, false, 0.0f, MenuActionKind::None, subFmt_.Get());
+                sy += subRowH;
+                DrawItemRow(sy, subRowH, 16.0f * s, L"Reset", false, false, false, subAlpha,
+                            MenuActionKind::StopwatchResetLocal, 0, false, 0.0f, MenuActionKind::None, subFmt_.Get());
+                target_->PopAxisAlignedClip();
+                iy += subVisH;
+            }
+            const wchar_t* tmLabel = g_settings.tgTimerCountdown ? L"Show Timer" : L"Show Timer (Local)";
+            DrawItemRow(iy, rowH, 0.0f, tmLabel, true, g_settings.showTimer, false, alpha,
+                        MenuActionKind::ShowTimer, 0, true, 90.0f * tmSubF,
+                        MenuActionKind::ShowTimerChevron, itemFmt_.Get());
             iy += rowH;
+            if (tmSubF > 0.01f) {
+                const float subAlpha = std::clamp(tmSubF * 1.25f, 0.0f, 1.0f) * alpha;
+                const float subVisH = tmSubH;
+                target_->PushAxisAlignedClip(D2D1::RectF(0, iy, menuW, iy + subVisH), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                float sy = iy;
+                DrawItemRow(sy, subRowH, 16.0f * s, L"Save (Local)", false, false, false, subAlpha,
+                            MenuActionKind::TimerSaveLocal, 0, false, 0.0f, MenuActionKind::None, subFmt_.Get());
+                sy += subRowH;
+                DrawItemRow(sy, subRowH, 16.0f * s, L"Reset", false, false, false, subAlpha,
+                            MenuActionKind::TimerResetLocal, 0, false, 0.0f, MenuActionKind::None, subFmt_.Get());
+                target_->PopAxisAlignedClip();
+                iy += subVisH;
+            }
             const bool swSpin = g_tgStopwatchSyncing.load();
             DrawItemRow(iy, rowH, 0.0f, L"Sync Stopwatch (TG Timer)", swSpin, false, false, alpha,
                         MenuActionKind::TgTimerSync, 0, false, 0.0f, MenuActionKind::None, itemFmt_.Get());
@@ -9083,6 +9216,8 @@ DWORD WINAPI RenderThreadProc(void*) {
             };
             StepTarget(g_menu.weatherSubAnim, g_menu.weatherSubOpen ? 1.0f : 0.0f);
             StepTarget(g_menu.tempUnitSubAnim, (g_menu.weatherSubOpen && g_menu.tempUnitSubOpen) ? 1.0f : 0.0f);
+            StepTarget(g_menu.stopwatchSubAnim, g_menu.stopwatchSubOpen ? 1.0f : 0.0f);
+            StepTarget(g_menu.timerSubAnim, g_menu.timerSubOpen ? 1.0f : 0.0f);
             for (int i = 0; i < 5; ++i) {
                 StepTarget(g_menu.sectionAnim[i], g_menu.sectionCollapsed[i] ? 1.0f : 0.0f);
             }
