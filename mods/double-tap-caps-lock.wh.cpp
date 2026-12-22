@@ -56,7 +56,7 @@ Open Windhawk, select **Double-Tap Caps Lock**, then **Settings**.
 
 - **Double-tap interval (ms)**: the longest time allowed from the first press
   to the second. Default: 400. Range: 150 to 1000; values below 150 count as
-  150, values above 1000 count as 1000, and 0 uses the default.
+  150, values above 1000 count as 1000, and 0 or less uses the default.
   - Double taps not registering? Raise the value.
   - Still getting accidental toggles? Lower it.
 
@@ -108,7 +108,6 @@ Found a bug or have an idea? Open an issue or discussion at
 #include <windows.h>
 #include <shellapi.h>
 #include <atomic>
-#include <cstdint>
 #include <cwchar>
 
 namespace smartcaps {
