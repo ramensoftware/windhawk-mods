@@ -626,6 +626,13 @@ bool OwnSetting(PCWSTR name, int* v) {
     return true;
 }
 
+// Siri has its own switch in System Settings; on unless turned off there.
+bool SiriOn() {
+    int v = 1;
+    OwnSetting(L"siri", &v);
+    return v != 0;
+}
+
 int IntSetting(PCWSTR name) {
     int v = 0;
     return OwnSetting(name, &v) ? v : Wh_GetIntSetting(name);
@@ -634,6 +641,18 @@ int IntSetting(PCWSTR name) {
 // Appearance (System Settings): "Icon & widget style" also changes the glass of
 // the desktop widgets and of Control Center, and the accent color tints it.
 int g_widgetStyle = 0;          // 0 default, 1 dark, 2 clear, 3 tinted.
+// macOS style from System Settings: 0 Golden Gate, 1 Tahoe, 2 Sequoia, 3 Leopard.
+int g_macStyle = 2;
+// Corners and the glass rim per style. Sequoia (the default) is the original look;
+// Tahoe rounder, Golden Gate flatter and frosted, Leopard square.
+float StyleRound() {
+    static const float k[] = {0.75f, 1.2f, 1.0f, 0.3f};
+    return k[std::clamp(g_macStyle, 0, 3)];
+}
+float StyleRim() {
+    static const float k[] = {0.45f, 1.0f, 1.0f, 0.75f};
+    return k[std::clamp(g_macStyle, 0, 3)];
+}
 uint32_t g_widgetAccent = 0x0A84FF;
 // The wallpaper, measured by the widgets: whether it is bright, there and under
 // the top bar, and its hue (brightest channel 255).
@@ -646,6 +665,9 @@ struct GlassTone {
 // One palette for the widgets, the panels, the bar and the dock, so that they
 // always match. over: on top of windows, where Clear would be hard to read.
 bool GlassLight(bool over) {
+    if (g_macStyle == 3 && g_widgetStyle != 1) {
+        return true;  // Leopard was always light.
+    }
     return g_widgetStyle == 1 ? false : g_widgetStyle == 2 && !over ? g_wallBright.load()
                                                                     : g_widgetLight;
 }
@@ -663,6 +685,9 @@ GlassTone GlassPalette(bool light, bool over) {
     }
     if (light) {
         return mix(g_wallHue, 0.10, 250, 250, 252, 226);  // White with a breath of the wallpaper.
+    }
+    if (g_macStyle == 0 && g_widgetStyle != 1) {
+        return GlassTone{205, 30, 30, 34};  // Golden Gate: frosted, less see-through.
     }
     return g_widgetStyle == 1 ? GlassTone{236, 26, 26, 30} : GlassTone{175, 8, 8, 14};
 }
@@ -889,6 +914,7 @@ void LoadSettings() {
     {
         int v = 0;
         g_widgetStyle = OwnSetting(L"iconStyle", &v) ? std::clamp(v, 0, 3) : 0;
+        g_macStyle = OwnSetting(L"macStyle", &v) ? std::clamp(v, 0, 3) : 2;
         DWORD a = 0, n = sizeof(a);
         if (RegGetValueW(HKEY_CURRENT_USER, kOwnKey, L"accentColor", RRF_RT_REG_DWORD, nullptr,
                          &a, &n) == ERROR_SUCCESS) {
@@ -959,7 +985,7 @@ bool GlassIsLight() {
     if (g_s.glassColor == 3) {
         return g_widgetStyle == 1 || g_widgetStyle == 2 ? GlassLight(false) : IsLightTheme();
     }
-    return g_s.glassColor == 1 || (g_s.glassColor == 2 && IsLightTheme());
+    return g_s.glassColor == 1 || (g_s.glassColor == 2 && IsLightTheme()) || (g_macStyle == 3 && g_widgetStyle != 1);
 }
 
 std::wstring ClassName(wf::IInspectable const& obj) {
@@ -4024,7 +4050,7 @@ void Tick(DockCtx* c) {
 
     const double dockH = c->dockB - c->dockT;
     const double radius =
-        g_s.cornerRadius > 0 ? g_s.cornerRadius : std::round(dockH * 0.36);
+        g_s.cornerRadius > 0 ? g_s.cornerRadius : std::round(dockH * 0.36 * StyleRound());
     c->dockGlass.Visibility(Visibility::Visible);
     SetCanvasRect(c->dockGlass, c->dockL, c->dockT, c->dockR - c->dockL, dockH);
     // Soft shadow rings around the glass (it floats above the desktop).
@@ -6571,7 +6597,7 @@ std::unique_ptr<Gdiplus::Bitmap> WGlassCanvas(int w, int h, float s,
                                               float wideRadius = 0,  // For tiles over 150 wide.
                                               bool widget = false) {  // Follows Appearance.
     using namespace Gdiplus;
-    auto rad = [&](RectF const& t) { return (wideRadius && t.Width > 150 ? wideRadius : radius) * s; };
+    auto rad = [&](RectF const& t) { return (wideRadius && t.Width > 150 ? wideRadius : radius) * StyleRound() * s; };
     std::vector<float> sh;
     {
         GraphicsPath sp;
@@ -6609,7 +6635,7 @@ std::unique_ptr<Gdiplus::Bitmap> WGlassCanvas(int w, int h, float s,
         SolidBrush fill(Color(tone.a, tone.r, tone.g, tone.b));
         g.FillPath(&fill, &body);
         g.SetCompositingMode(CompositingModeSourceOver);
-        WGlassEdge(g, r, rad(t), s);
+        WGlassEdge(g, r, rad(t), s, StyleRim());
     }
     return bmp;
 }
@@ -6653,7 +6679,7 @@ void WHighlight(WPaint& w, std::vector<WHot> const& hot, int hover) {
     if (h.shape == 1) {
         WCircle(w, h.r.X + h.r.Width / 2, h.r.Y + h.r.Height / 2, h.r.Width, c);
     } else if (h.shape == 0) {
-        WFill(w, h.r.X, h.r.Y, h.r.Width, h.r.Height, h.radius, c);
+        WFill(w, h.r.X, h.r.Y, h.r.Width, h.r.Height, h.radius * StyleRound(), c);
     }
 }
 
@@ -6702,7 +6728,7 @@ bool RenderClockFace(SYSTEMTIME const& now, float scale, ClockImage* out) {
     static int madeStyle = -1;
     static uint32_t madeAccent = 0;
     const int style = g_widgetStyle * 2 + LightNow();
-    const uint32_t accent = g_widgetAccent ^ g_wallHue << 7;
+    const uint32_t accent = g_widgetAccent ^ g_wallHue << 7 ^ (uint32_t)g_macStyle << 29;
     TIME_ZONE_INFORMATION tz{};
     GetTimeZoneInformation(&tz);
     auto line = [&](Graphics& g, Color c, float width, float deg, float from, float to,
@@ -7940,15 +7966,22 @@ bool RenderSpotlight(float s, std::vector<WHot>* hot, int hover, ClockImage* out
     h.radius = kSpotH / 2;
     hot->push_back(h);
     // The assistant lives in this field: its mark shows here all the time.
-    SiriOrb(w, P + 22, P + kSpotH / 2, 20, 0);
-    WText(w, Tr(L"Ask or search", L"Tanya atau cari"), P + 40, P, kSpotW - 56,
-          kSpotH, 12.5f, FontStyleRegular, kWDim);
-    WGlyph(w, 0xE720, P + kSpotW - 24, P + kSpotH / 2, 13, kWDim);
-    WHot mic;  // The microphone: open and listen at once.
-    mic.r = RectF(P + kSpotW - 40, P + (kSpotH - 32) / 2, 32, 32);
-    mic.action = kActSearchVoice;
-    mic.shape = 1;
-    hot->push_back(mic);
+    const bool siriOn = SiriOn();
+    if (siriOn) {
+        SiriOrb(w, P + 22, P + kSpotH / 2, 20, 0);
+    } else {
+        WGlyph(w, 0xE721, P + 22, P + kSpotH / 2, 13, kWDim);
+    }
+    WText(w, siriOn ? Tr(L"Ask or search", L"Tanya atau cari") : Tr(L"Search", L"Cari"), P + 40, P,
+          kSpotW - 56, kSpotH, 12.5f, FontStyleRegular, kWDim);
+    if (siriOn) {
+        WGlyph(w, 0xE720, P + kSpotW - 24, P + kSpotH / 2, 13, kWDim);
+        WHot mic;  // The microphone: open and listen at once.
+        mic.r = RectF(P + kSpotW - 40, P + (kSpotH - 32) / 2, 32, 32);
+        mic.action = kActSearchVoice;
+        mic.shape = 1;
+        hot->push_back(mic);
+    }
     WHighlight(w, *hot, hover);
     return WidgetToImage(bmp.get(), out);
 }
@@ -8283,12 +8316,12 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
                         lt != 0;
     }
     WCHAR common[260];
-    swprintf_s(common, L"%u|%ld,%ld,%ld,%ld|b%d%d%d|c%d m%d d%d|v%d%d br%d|w%d%d%d%s|bt%d|dk%d|L%d%d%06x%d%d%06x|",
+    swprintf_s(common, L"%u|%ld,%ld,%ld,%ld|b%d%d%d|c%d m%d d%d|v%d%d br%d|w%d%d%d%s|bt%d|dk%d|L%d%d%06x%d%d%06x%d|",
                dpi, mon.left, mon.top, mon.right, mon.bottom, st.battery, st.charging,
                st.saver, st.cpu, st.mem, st.disk, lv.volume, lv.muted, lv.brightness,
                lv.wifi, lv.wifiConnected, WifiLevel(lv.wifiSignal), lv.ssid.c_str(), lv.bt,
                lv.darkMode, (int)g_widgetLight, g_widgetStyle, g_widgetAccent,
-               (int)g_wallBright, (int)g_wallTopBright, g_wallHue.load());
+               (int)g_wallBright, (int)g_wallTopBright, g_wallHue.load(), g_macStyle);
 
     // Left grid: bottom-left, its bottom close to the dock's.
     if (!g_widgetsShown) {
@@ -8337,9 +8370,9 @@ void UpdateWidgets(WidgetsState* ws, bool force) {
         ws->faceKey.clear();
     } else if (ws->face && !(ws->movingWidget && GetCapture() == ws->face)) {
         WCHAR k[176];
-        swprintf_s(k, L"%u|%ld,%ld,%ld,%ld|%u:%u:%u|L%d%d%06x%06x", dpi, mon.left, mon.top, mon.right,
+        swprintf_s(k, L"%u|%ld,%ld,%ld,%ld|%u:%u:%u|L%d%d%06x%06x%d", dpi, mon.left, mon.top, mon.right,
                    mon.bottom, now.wHour, now.wMinute, now.wSecond, (int)g_widgetLight,
-                   g_widgetStyle, g_widgetAccent, g_wallHue.load());
+                   g_widgetStyle, g_widgetAccent, g_wallHue.load(), g_macStyle);
         if (force || ws->faceKey != k) {
             ClockImage img;
             if (RenderClockFace(now, s, &img)) {
@@ -9899,12 +9932,16 @@ void SpotRender() {
         Pen pen(&gb, 2 * s);
         g.DrawPath(&pen, &rim);
         SiriOrb(w, P + 22, P + kSpotFieldH / 2, 20, phase);
-    } else {
+    } else if (SiriOn()) {
         SiriOrb(w, P + 22, P + kSpotFieldH / 2, 20, phase);
+    } else {
+        WGlyph(w, 0xE721, P + 22, P + kSpotFieldH / 2, 13, kWDim);
     }
     // Microphone: the dock's own recorder (voice\dock_voice.py).
-    WGlyph(w, 0xE720, P + kSpotPanelW - 24, P + kSpotFieldH / 2, 13,
-           siri ? kSiriClayLight : kWDim);
+    if (SiriOn()) {
+        WGlyph(w, 0xE720, P + kSpotPanelW - 24, P + kSpotFieldH / 2, 13,
+               siri ? kSiriClayLight : kWDim);
+    }
     const float tx = P + 40, tw = kSpotPanelW - 84;
     if (g_spot.voice == 5 && !g_spot.query.empty()) {
         WText(w, g_spot.query.c_str(), tx, P, tw, kSpotFieldH, 12.5f, FontStyleRegular, kWDim);
@@ -10109,7 +10146,7 @@ bool SpotAsk() {
 }
 
 void SpotStartVoice() {
-    if (!g_spot.hwnd) {
+    if (!g_spot.hwnd || !SiriOn()) {
         return;
     }
     g_spot.query.clear();
@@ -22136,7 +22173,7 @@ std::wstring OwnValues() {
         L"spotlight", L"trafficLights", L"notch", L"jellyEffect", L"hotCorners", L"altTab",
         L"quickLook", L"notchNotifications", L"explorerGlass", L"menuBarMenus", L"menuBarOnTop",
         L"menuBarWindowsLogo", L"nativeIndicator", L"clockSize", L"bounceOnLaunch", L"labels",
-        L"animationSpeed", L"macIcons", L"iconStyle", L"accentColor"};
+        L"animationSpeed", L"macIcons", L"iconStyle", L"accentColor", L"macStyle", L"siri"};
     std::wstring r;
     for (PCWSTR n : kNames) {
         int v = 0;
