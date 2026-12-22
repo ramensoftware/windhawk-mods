@@ -16,7 +16,7 @@
 // @description:uk-UA  Об'єднуйте значки робочого столу в папки, як у меню «Пуск», перетягуючи один значок на інший
 // @description:zh-CN  将一个桌面图标拖到另一个上，即可像“开始”菜单那样把它们归入文件夹
 // @description:zh-TW  將一個桌面圖示拖曳到另一個上，即可像「開始」功能表一樣將它們歸入資料夾
-// @version         1.0.10
+// @version         1.0.11
 // @author          UseAbout
 // @github          https://github.com/UseAbout
 // @homepage        https://github.com/UseAbout/desktop-app-groups-plus
@@ -45,7 +45,7 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 - **Tile shadow and hover highlight** in the Windows accent colour.
 - **Keyboard navigation:** from the desktop, Tab selects the first tile (Shift+Tab the last), the arrow keys move between tiles, Home/End jump to the first/last tile, letters select a tile by name, Enter opens the group, F2 renames it, Shift+F10 (or the Menu key) opens the tile menu and Esc returns to the desktop icons. In the popup, arrows/Home/End move through the apps, Enter launches the selected app and typing jumps to an app by name.
 - **Tile menu:** right-click a tile (or press Shift+F10) for Open, Rename, Open folder, Add files to group..., Duplicate group, Custom tile icon, Remove custom icon, Dissolve group (returns items to the Desktop), Arrange all tiles in a row/grid, Search all groups, Create backup, Export/Import groups and settings, and Delete group with confirmation (moves the folder to the Recycle Bin).
-- **Groups in File Explorer:** while the mod runs, every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there). While the mod runs, the entries are registered for the current user so File Explorer, other apps and their Open/Save file dialogs all see them; they are added, renamed and removed automatically as groups change and are cleaned up when the mod is disabled or removed. With "Show all folders" enabled in Explorer, the redundant second Desktop entry (the plain Desktop folder, which never lists namespace items) is hidden so the Desktop with the groups is the only one.
+- **Groups in File Explorer:** while the mod runs, every group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane, with the group's own icon, so its shortcuts can be browsed in Explorer. The entry is hidden from the desktop icon grid (only the mod's tile is shown there). While the mod runs, the entries are registered for the current user so File Explorer, other apps and their Open/Save file dialogs all see them; they are added, renamed and removed automatically as groups change and are cleaned up when the mod is disabled or removed. This integration is on by default and can be turned off in the mod settings (**Show groups in File Explorer and other apps' file dialogs**), which keeps the per-user registry untouched and leaves only the desktop tiles. If Explorer exits unexpectedly or crashes, the registry entries may remain until the mod next starts or the standalone uninstaller removes them. With "Show all folders" enabled in Explorer, the redundant second Desktop entry (the plain Desktop folder, which never lists namespace items) is hidden so the Desktop with the groups is the only one.
 - **Search across all groups:** press Ctrl+F on the desktop, choose "Search all groups..." in the tile menu, or use the optional global hotkey (Ctrl+Alt+Space by default, configurable in Windhawk settings). Search accepts several words in any order, finds groups by name, shows recently launched apps when the box is empty, and Ctrl+Enter or the right-click menu opens the file's location.
 - **Per-monitor layout memory:** tile positions are remembered for up to 8 monitor arrangements (resolution, scaling, connected monitors) and restored when the layout comes back.
 - **Drag behaviour:** snap to the desktop icon grid and screen edges, magnetic alignment to neighbouring tiles with guide lines, bring-to-front on click, lock in place; hold Ctrl while dropping files onto a group to copy them instead of moving them.
@@ -68,7 +68,7 @@ A fork of **Desktop App Groups** by Markc719 (MIT License) for Windows 11 and Wi
 
 ## How groups are stored
 
-Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` and are drawn on the desktop as tiles. While the mod is running, each group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane (hidden from the desktop icon grid so only the tile is shown there); the entries are registered for the current user and removed when the mod is disabled or uninstalled, so File Explorer, other apps and their Open/Save file dialogs all see them. The folders contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their icon. **If you disable the mod or uninstall it, the tiles disappear and the grouped shortcuts stay in that folder** - copy or move them back to the desktop from `%LOCALAPPDATA%\DesktopAppGroups\Groups` if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
+Group folders are stored in `%LOCALAPPDATA%\DesktopAppGroups\Groups` and are drawn on the desktop as tiles. While the mod is running, each group is also listed as a folder in File Explorer's Desktop folder and pinned in its navigation pane (hidden from the desktop icon grid so only the tile is shown there); the entries are registered for the current user and removed when the mod is disabled or uninstalled, so File Explorer, other apps and their Open/Save file dialogs all see them. This is on by default and can be turned off in the mod settings (**Show groups in File Explorer and other apps' file dialogs**), leaving the registry untouched and showing groups only as desktop tiles. The list of registered groups is kept in Windhawk's storage. If Explorer exits unexpectedly or crashes, the registry entries may remain until the mod next starts or the standalone uninstaller removes them. The folders contain your shortcuts and files, plus a hidden `desktop.ini` and a `group-icon-*.ico` file used for their icon. **If you disable the mod or uninstall it, the tiles disappear and the grouped shortcuts stay in that folder** - copy or move them back to the desktop from `%LOCALAPPDATA%\DesktopAppGroups\Groups` if you want them on the desktop again. Existing folders on the desktop, including groups made by the original Desktop App Groups mod, are never moved automatically. The mod's own per-group data (order, settings) is kept in Windhawk's storage; with "Keep group data inside the group folders" enabled it is kept in each group's `desktop.ini` instead. The standalone installer adds the "New -> App Group" / "Create group" desktop menu entry.
 
 ## Uninstalling
 
@@ -874,6 +874,37 @@ Source code, 7-language documentation, screenshots and the standalone installer:
   $description:uk-UA: "Сполучення клавіш, що відкриває пошук у всіх групах з будь-якої програми (наприклад, Ctrl+Alt+Space). Залиште порожнім, щоб вимкнути."
   $description:zh-CN: "从任意应用打开所有组搜索的键盘快捷键（例如 Ctrl+Alt+Space）。留空则关闭。"
   $description:zh-TW: "從任何應用程式開啟所有群組搜尋的鍵盤快速鍵（例如 Ctrl+Alt+Space）。留空即可關閉。"
+- fileDialogsIntegration: true
+  $name: "Show groups in File Explorer and other apps' file dialogs"
+  $name:de-DE: "Gruppen im Datei-Explorer und in Dateidialogen anderer Apps anzeigen"
+  $name:es-ES: "Mostrar los grupos en el Explorador de archivos y en los diálogos de archivos de otras aplicaciones"
+  $name:fr-FR: "Afficher les groupes dans l’Explorateur de fichiers et les boîtes de dialogue d’autres applications"
+  $name:it-IT: "Mostra i gruppi in Esplora file e nelle finestre di dialogo di altri programmi"
+  $name:ja-JP: "グループをファイル エクスプローラーと他のアプリのファイル ダイアログに表示する"
+  $name:ko-KR: "파일 탐색기와 다른 앱의 파일 대화 상자에 그룹 표시"
+  $name:nl-NL: "Groepen tonen in Verkenner en in bestandsdialoogvensters van andere apps"
+  $name:pl-PL: "Pokazuj grupy w Eksploratorze plików i oknach dialogowych innych programów"
+  $name:pt-BR: "Mostrar os grupos no Explorador de Arquivos e nas caixas de diálogo de arquivos de outros aplicativos"
+  $name:ru-RU: "Показывать группы в Проводнике и диалогах файлов других программ"
+  $name:tr-TR: "Grupları Dosya Gezgini'nde ve diğer uygulamaların dosya iletişim kutularında göster"
+  $name:uk-UA: "Показувати групи в Проводнику та діалогах файлів інших програм"
+  $name:zh-CN: "在文件资源管理器和其他程序的文件对话框中显示分组"
+  $name:zh-TW: "在檔案總管和其他程式的檔案對話方塊中顯示群組"
+  $description: "On (default): while the mod runs, each group is registered as a per-user namespace entry in HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), so File Explorer, other apps and their Open/Save file dialogs see it. Entries are removed when the mod is disabled or unloaded and reconciled on the next start, but may remain after an Explorer crash until then. Off: groups appear only as desktop tiles; nothing is written to the registry."
+  $description:de-DE: "Ein (Standard): Solange der Mod läuft, wird jede Gruppe als Namespace-Eintrag des aktuellen Benutzers in HKCU registriert (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), sodass Datei-Explorer, andere Apps und ihre Öffnen-/Speichern-Dialoge sie sehen. Einträge werden beim Deaktivieren oder Entladen entfernt und beim nächsten Start abgeglichen, können nach einem Explorer-Absturz aber bis dahin bleiben. Aus: Gruppen erscheinen nur als Desktop-Kacheln; es wird nichts in die Registry geschrieben."
+  $description:es-ES: "Activado (predeterminado): mientras el mod se ejecuta, cada grupo se registra como una entrada de espacio de nombres del usuario actual en HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), de modo que el Explorador de archivos, otras aplicaciones y sus diálogos Abrir/Guardar los ven. Las entradas se eliminan al desactivar o descargar el mod y se reconcilian en el siguiente inicio, pero pueden permanecer tras un cierre inesperado del Explorador hasta entonces. Desactivado: los grupos solo aparecen como mosaicos del escritorio; no se escribe nada en el registro."
+  $description:fr-FR: "Activé (par défaut) : tant que le mod fonctionne, chaque groupe est enregistré comme entrée d’espace de noms de l’utilisateur actuel dans HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), afin que l’Explorateur de fichiers, les autres applications et leurs boîtes de dialogue Ouvrir/Enregistrer le voient. Les entrées sont supprimées quand le mod est désactivé ou déchargé et réconciliées au démarrage suivant, mais peuvent subsister après un plantage de l’Explorateur jusqu’à ce démarrage. Désactivé : les groupes n’apparaissent que comme tuiles du bureau ; rien n’est écrit dans le registre."
+  $description:it-IT: "Attivo (predefinito): mentre il mod è in esecuzione, ogni gruppo viene registrato come voce dello spazio dei nomi dell’utente corrente in HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), così Esplora file, altre app e le relative finestre Apri/Salva lo visualizzano. Le voci vengono rimosse quando il mod viene disattivato o scaricato e riconciliate al successivo avvio, ma possono restare dopo un arresto anomalo di Esplora file fino ad allora. Disattivo: i gruppi compaiono solo come riquadri del desktop; non viene scritto nulla nel registro."
+  $description:ja-JP: "オン (既定): MOD の実行中、各グループは現在のユーザーの名前空間エントリとして HKCU に登録され (Classes\\CLSID、Explorer\\Desktop\\NameSpace、HideDesktopIcons\\NewStartPanel)、ファイル エクスプローラーや他のアプリの [開く]/[保存] ダイアログに表示されます。エントリは MOD の無効化・アンロード時に削除され、次回起動時に照合されますが、エクスプローラーが異常終了した場合はその起動まで残ることがあります。オフ: グループはデスクトップのタイルとしてのみ表示され、レジストリには何も書き込まれません。"
+  $description:ko-KR: "켬(기본값): 모드가 실행 중일 때 각 그룹은 현재 사용자의 네임스페이스 항목으로 HKCU에 등록되어(Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel) 파일 탐색기와 다른 앱의 열기/저장 대화 상자에 표시됩니다. 항목은 모드를 비활성화하거나 언로드할 때 제거되고 다음 시작 시 조정되지만, 탐색기가 비정상 종료되면 그때까지 남을 수 있습니다. 끔: 그룹은 바탕 화면 타일로만 표시되며 레지스트리에 아무것도 기록되지 않습니다."
+  $description:nl-NL: "Aan (standaard): zolang de mod draait, wordt elke groep geregistreerd als een namespace-item van de huidige gebruiker in HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), zodat Verkenner, andere apps en hun Openen/Opslaan-dialoogvensters ze zien. Items worden verwijderd wanneer de mod wordt uitgeschakeld of geladen en bij de volgende start afgestemd, maar kunnen na een crash van Verkenner tot die start blijven staan. Uit: groepen verschijnen alleen als tegels op het bureaublad; er wordt niets in het register geschreven."
+  $description:pl-PL: "Włączone (domyślnie): gdy mod działa, każda grupa jest rejestrowana jako wpis przestrzeni nazw bieżącego użytkownika w HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), dzięki czemu Eksplorator plików, inne programy i ich okna Otwórz/Zapisz ją widzą. Wpisy są usuwane po wyłączeniu lub wyładowaniu moda i uzgadniane przy następnym starcie, ale po awarii Eksploratora mogą pozostać do tego czasu. Wyłączone: grupy pojawiają się tylko jako kafelki pulpitu; nic nie jest zapisywane w rejestrze."
+  $description:pt-BR: "Ativado (padrão): enquanto o mod está em execução, cada grupo é registrado como uma entrada de namespace do usuário atual em HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), para que o Explorador de Arquivos, outros aplicativos e suas caixas Abrir/Salvar o vejam. As entradas são removidas quando o mod é desativado ou descarregado e reconciliadas na próxima inicialização, mas podem permanecer após uma falha do Explorador até então. Desativado: os grupos aparecem apenas como blocos da área de trabalho; nada é gravado no registro."
+  $description:ru-RU: "Включено (по умолчанию): пока мод запущен, каждая группа регистрируется как элемент пространства имён текущего пользователя в HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), поэтому её видят Проводник, другие программы и их диалоги «Открыть/Сохранить». Записи удаляются при отключении или выгрузке мода и сверяются при следующем запуске, но после сбоя Проводника могут оставаться до него. Выключено: группы показываются только плитками на рабочем столе; в реестр ничего не записывается."
+  $description:tr-TR: "Açık (varsayılan): mod çalışırken her grup geçerli kullanıcının ad alanı girdisi olarak HKCU'ya kaydedilir (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel); böylece Dosya Gezgini, diğer uygulamalar ve Aç/Kaydet iletişim kutuları grupları görür. Girdiler mod devre dışı bırakıldığında veya kaldırıldığında silinir ve sonraki başlatmada eşitlenir, ancak Gezgin çöktüğünde o başlatmaya kadar kalabilir. Kapalı: gruplar yalnızca masaüstü kutucukları olarak görünür; kayıt defterine hiçbir şey yazılmaz."
+  $description:uk-UA: "Увімкнено (типово): поки мод запущено, кожна група реєструється як елемент простору імен поточного користувача в HKCU (Classes\\CLSID, Explorer\\Desktop\\NameSpace, HideDesktopIcons\\NewStartPanel), тому її бачать Провідник, інші програми та їхні діалоги «Відкрити/Зберегти». Записи видаляються після вимкнення чи вивантаження мода й звіряються під час наступного запуску, але після збою Провідника можуть залишатися до нього. Вимкнено: групи показуються лише плитками на робочому столі; у реєстр нічого не записується."
+  $description:zh-CN: "开启（默认）：模组运行期间，每个分组都会在当前用户的 HKCU 中注册命名空间条目（Classes\\CLSID、Explorer\\Desktop\\NameSpace、HideDesktopIcons\\NewStartPanel），因此文件资源管理器、其他程序及其“打开/保存”对话框都能看到分组。停用或卸载模组时会删除条目，并在下次启动时核对，但如果资源管理器异常退出，条目可能保留到下次启动。关闭：分组仅显示为桌面磁贴，不会向注册表写入任何内容。"
+  $description:zh-TW: "開啟（預設）：模組執行期間，每個群組都會在目前使用者的 HKCU 中註冊命名空間項目（Classes\\CLSID、Explorer\\Desktop\\NameSpace、HideDesktopIcons\\NewStartPanel），因此檔案總管、其他程式及其「開啟/儲存」對話方塊都能看到群組。停用或解除載入模組時會移除項目，並在下次啟動時核對，但如果檔案總管異常結束，項目可能保留到下次啟動。關閉：群組僅顯示為桌面磚，不會向登錄寫入任何內容。"
 */
 // ==/WindhawkModSettings==
 
@@ -3024,6 +3055,12 @@ struct {
 // watcher thread reads it too.
 std::atomic<bool> g_dataInFolder{false};
 
+// Whether groups are registered as per-user namespace entries so Explorer,
+// other apps and their file dialogs see them. Default on (the reported bug was
+// that other apps' file dialogs did not see the groups); can be turned off to
+// keep the registry untouched.
+std::atomic<bool> g_fileDialogsIntegration{true};
+
 // Parses a hotkey description such as "Ctrl+Alt+Space". Modifiers are Ctrl,
 // Alt, Shift and Win; the key can be A-Z, 0-9, F1-F24 or a common key name
 // (Space, Enter, Tab, Esc, arrows, ...).
@@ -3173,6 +3210,7 @@ void LoadSettings() {
     }
     g_settings.animatePopup = Wh_GetIntSetting(L"animatePopup") != 0;
     g_dataInFolder = Wh_GetIntSetting(L"groupDataInFolder") != 0;
+    g_fileDialogsIntegration = Wh_GetIntSetting(L"fileDialogsIntegration") != 0;
 
     {
         auto hotkey = WindhawkUtils::StringSetting::make(L"searchHotkey");
@@ -5977,11 +6015,12 @@ std::vector<std::wstring> FindAllGroups(const std::wstring& desktopPath) {
 //     System.HideOnDesktop = 1 and a value in HKCU\...\HideDesktopIcons\
 //     NewStartPanel keep it off the desktop icon grid (only the mod's tile is
 //     shown there).
-//   - The GUIDs are tracked under HKCU\Software\DesktopAppGroupsPlus\
-//     ExplorerNamespace. When a group is renamed or deleted, its old entry is
-//     removed; when the mod is disabled or unloaded, all its entries are
-//     removed. The next start removes entries left by a previous crash, and the
-//     uninstaller removes them too.
+//   - The registered GUIDs are tracked in Windhawk's storage for this user
+//     (the old 1.0.10 HKCU tracking key is removed during cleanup). When a
+//     group is renamed or deleted, its old entry is removed; when the mod is
+//     disabled or unloaded, all its entries are removed. The next start
+//     removes entries left by a previous crash, and the uninstaller removes
+//     them too.
 //
 // In explorer.exe a small registry enumeration hook hides the physical Desktop
 // folder child that Windows 11 26H2 adds to Desktop\NameSpace while "Show all
@@ -5993,7 +6032,7 @@ const std::wstring kFxNsPath =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace";
 const std::wstring kFxHidePath =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel";
-const std::wstring kFxTrackingPath =
+const std::wstring kFxLegacyTrackingPath =
     L"Software\\DesktopAppGroupsPlus\\ExplorerNamespace";
 const std::wstring kFxNsHklmKernelPath =
     L"hklm\\software\\microsoft\\windows\\currentversion\\explorer\\desktop\\namespace";
@@ -6155,9 +6194,9 @@ bool SetRegDwordInKey(HKEY key, const WCHAR* name, DWORD value, bool* changed) {
     return SetRegValueInKey(key, name, REG_DWORD, &value, sizeof(value), changed);
 }
 
-// Writes one group's shell instance object, namespace entry, hide value and
-// tracking value. All strings are REG_SZ so a group name or path containing
-// %...% is never expanded as an environment variable.
+// Writes one group's shell instance object, namespace entry and hide value.
+// All strings are REG_SZ so a group name or path containing %...% is never
+// expanded as an environment variable.
 bool WriteNamespaceRegistration(const std::wstring& guid, const std::wstring& name,
                                 const std::wstring& folderPath, const std::wstring& icon,
                                 DWORD sortIndex, bool* changed) {
@@ -6181,16 +6220,8 @@ bool WriteNamespaceRegistration(const std::wstring& guid, const std::wstring& na
         return key;
     };
 
-    // The tracking value goes first, so even a partially written entry can be
-    // found and removed later.
-    HKEY key = open(kFxTrackingPath);
-    if (key) {
-        str(key, guid.c_str(), folderPath);
-        RegCloseKey(key);
-    }
-
     std::wstring clsid = kFxClsidPath + L"\\" + guid;
-    key = open(clsid);
+    HKEY key = open(clsid);
     if (key) {
         str(key, nullptr, name);
         dword(key, L"System.IsPinnedToNameSpaceTree", 1);
@@ -6248,12 +6279,6 @@ void RemoveNamespaceRegistration(const std::wstring& guid) {
         RegDeleteValueW(hide, guid.c_str());
         RegCloseKey(hide);
     }
-    HKEY tracking = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kFxTrackingPath.c_str(), 0, KEY_SET_VALUE,
-                      &tracking) == ERROR_SUCCESS) {
-        RegDeleteValueW(tracking, guid.c_str());
-        RegCloseKey(tracking);
-    }
 }
 
 std::vector<std::wstring> ListValueNames(HKEY root, const std::wstring& sub) {
@@ -6306,48 +6331,120 @@ std::vector<std::wstring> ListModGuidsInSubKeys(HKEY root, const std::wstring& s
     return guids;
 }
 
-void PruneTrackingKey() {
-    RegDeleteKeyW(HKEY_CURRENT_USER, kFxTrackingPath.c_str());
+const WCHAR kFxStorageTrackingName[] = L"ExplorerNamespace";
+
+std::vector<std::wstring> ReadTrackedGuids() {
+    std::wstring text = LoadStoredText(kFxStorageTrackingName);
+    std::vector<std::wstring> guids;
+    for (size_t start = 0; start < text.size();) {
+        size_t end = text.find(L'|', start);
+        if (end == std::wstring::npos) {
+            end = text.size();
+        }
+        std::wstring guid = text.substr(start, end - start);
+        if (IsModGuid(guid.c_str())) {
+            guids.push_back(LowerW(guid));
+        }
+        start = end + 1;
+    }
+    return guids;
+}
+
+void WriteTrackedGuids(const std::vector<std::wstring>& guids) {
+    std::wstring text;
+    for (const std::wstring& guid : guids) {
+        if (!text.empty()) {
+            text.push_back(L'|');
+        }
+        text += guid;
+    }
+    if (text.empty()) {
+        DeleteStoredValue(kFxStorageTrackingName);
+    } else {
+        StoreText(kFxStorageTrackingName, text.c_str());
+    }
+}
+
+bool IsTargetFolderInGroupsRoot(const std::wstring& folderPath) {
+    std::wstring root = LowerW(GetGroupsRootPath());
+    if (root.empty() || folderPath.size() <= root.size() + 1) {
+        return false;
+    }
+    std::wstring target = LowerW(folderPath);
+    return target.compare(0, root.size(), root) == 0 && target[root.size()] == L'\\';
+}
+
+// True if the CLSID key exists and its TargetFolderPath points into the mod's
+// groups root. Used before deleting an orphaned {70310000-...} entry that is
+// not in the tracking list, so an unrelated key with the same prefix is kept.
+bool IsOurNamespaceRegistration(const std::wstring& guid) {
+    HKEY key = nullptr;
+    std::wstring sub =
+        kFxClsidPath + L"\\" + guid + L"\\Instance\\InitPropertyBag";
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, sub.c_str(), 0, KEY_QUERY_VALUE, &key) !=
+        ERROR_SUCCESS) {
+        return false;
+    }
+    WCHAR buffer[1024] = L"";
+    DWORD size = sizeof(buffer);
+    DWORD type = 0;
+    bool ours = false;
+    if (RegQueryValueExW(key, L"TargetFolderPath", nullptr, &type, (LPBYTE)buffer, &size) ==
+            ERROR_SUCCESS &&
+        type == REG_SZ && size >= sizeof(WCHAR)) {
+        buffer[ARRAYSIZE(buffer) - 1] = L'\0';
+        ours = IsTargetFolderInGroupsRoot(buffer);
+    }
+    RegCloseKey(key);
+    return ours;
+}
+
+void RemoveLegacyTrackingKey() {
+    RegDeleteTreeW(HKEY_CURRENT_USER, kFxLegacyTrackingPath.c_str());
     RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\DesktopAppGroupsPlus");
 }
 
-// Removes every mod-owned entry whose GUID is not in "keep". When scanAll is
-// true, also finds orphaned entries that aren't in the tracking key (left by an
-// earlier crash or by the development build of 1.0.7). Returns true if anything
-// was removed.
+// Removes every mod-owned entry whose GUID is not in "keep". The GUID list is
+// kept in Windhawk's storage (plus the old 1.0.10 HKCU tracking key while it
+// exists). When scanAll is true, also finds orphaned entries that aren't in
+// either list (left by an earlier crash), but only deletes them if their
+// CLSID's TargetFolderPath points into the mod's groups root. Returns true if
+// anything was removed.
 bool CleanupNamespaceEntries(const std::set<std::wstring>& keep, bool scanAll) {
-    std::set<std::wstring> remove;
-    for (const std::wstring& value : ListValueNames(HKEY_CURRENT_USER, kFxTrackingPath)) {
-        if (!IsModGuid(value.c_str())) {
-            continue;
-        }
-        std::wstring lower = LowerW(value);
-        if (!keep.count(lower)) {
-            remove.insert(lower);
+    std::set<std::wstring> tracked;
+    for (const std::wstring& guid : ReadTrackedGuids()) {
+        tracked.insert(guid);
+    }
+    for (const std::wstring& value :
+         ListValueNames(HKEY_CURRENT_USER, kFxLegacyTrackingPath)) {
+        if (IsModGuid(value.c_str())) {
+            tracked.insert(LowerW(value));
         }
     }
+    std::set<std::wstring> candidates = tracked;
     if (scanAll) {
         for (const std::wstring& guid :
              ListModGuidsInSubKeys(HKEY_CURRENT_USER, kFxNsPath)) {
-            if (!keep.count(guid)) {
-                remove.insert(guid);
-            }
+            candidates.insert(guid);
         }
         for (const std::wstring& value :
              ListValueNames(HKEY_CURRENT_USER, kFxHidePath)) {
-            if (!IsModGuid(value.c_str())) {
-                continue;
-            }
-            std::wstring lower = LowerW(value);
-            if (!keep.count(lower)) {
-                remove.insert(lower);
+            if (IsModGuid(value.c_str())) {
+                candidates.insert(LowerW(value));
             }
         }
         for (const std::wstring& guid :
              ListModGuidsInSubKeys(HKEY_CURRENT_USER, kFxClsidPath)) {
-            if (!keep.count(guid)) {
-                remove.insert(guid);
-            }
+            candidates.insert(guid);
+        }
+    }
+    std::set<std::wstring> remove;
+    for (const std::wstring& guid : candidates) {
+        if (keep.count(guid)) {
+            continue;
+        }
+        if (tracked.count(guid) || IsOurNamespaceRegistration(guid)) {
+            remove.insert(guid);
         }
     }
     for (const std::wstring& guid : remove) {
@@ -6357,7 +6454,7 @@ bool CleanupNamespaceEntries(const std::set<std::wstring>& keep, bool scanAll) {
         Wh_Log(L"File Explorer integration: removed %d old namespace entr%s",
                (int)remove.size(), remove.size() == 1 ? L"y" : L"ies");
     }
-    PruneTrackingKey();
+    RemoveLegacyTrackingKey();
     return !remove.empty();
 }
 
@@ -6528,8 +6625,8 @@ bool GetTrackedState(HKEY h, FxTrackedKeyState* state) {
 LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD options, REGSAM sam,
                                   PHKEY result) {
     LSTATUS status = RegOpenKeyExW_Original(hKey, sub, options, sam, result);
-    if (g_fxFilterEnabled && status == ERROR_SUCCESS && result && sub &&
-        MightBeOurs(sub)) {
+    if (g_fxFilterEnabled && g_fileDialogsIntegration.load() && status == ERROR_SUCCESS &&
+        result && sub && MightBeOurs(sub)) {
         std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
         if (full == kFxNsHklmKernelPath) {
             TrackHandle(*result);
@@ -6544,8 +6641,8 @@ LSTATUS WINAPI RegCreateKeyExW_Hook(HKEY hKey, LPCWSTR sub, DWORD reserved, LPWS
                                     LPDWORD disposition) {
     LSTATUS status = RegCreateKeyExW_Original(hKey, sub, reserved, cls, options, sam,
                                               security, result, disposition);
-    if (g_fxFilterEnabled && status == ERROR_SUCCESS && result && sub &&
-        MightBeOurs(sub)) {
+    if (g_fxFilterEnabled && g_fileDialogsIntegration.load() && status == ERROR_SUCCESS &&
+        result && sub && MightBeOurs(sub)) {
         std::wstring full = JoinKeyPath(FxKeyPath(hKey), sub);
         if (full == kFxNsHklmKernelPath) {
             TrackHandle(*result);
@@ -6572,8 +6669,9 @@ LSTATUS WINAPI RegEnumKeyExW_Hook(HKEY hKey, DWORD index, LPWSTR name, LPDWORD n
                                   LPDWORD reserved, LPWSTR cls, LPDWORD clsLen,
                                   PFILETIME lastWrite) {
     FxTrackedKeyState state;
-    if (g_fxFilterEnabled && GetTrackedState(hKey, &state) && state.showAllFolders &&
-        state.hasHidden && index >= state.hiddenIndex) {
+    if (g_fxFilterEnabled && g_fileDialogsIntegration.load() &&
+        GetTrackedState(hKey, &state) && state.showAllFolders && state.hasHidden &&
+        index >= state.hiddenIndex) {
         index++;
     }
     return RegEnumKeyExW_Original(hKey, index, name, nameLen, reserved, cls, clsLen,
@@ -6590,8 +6688,8 @@ LSTATUS WINAPI RegQueryInfoKeyW_Hook(HKEY hKey, LPWSTR cls, LPDWORD clsLen, LPDW
                                                lastWrite);
     FxTrackedKeyState state;
     if (status == ERROR_SUCCESS && g_fxFilterEnabled && subKeys &&
-        GetTrackedState(hKey, &state) && state.showAllFolders && state.hasHidden &&
-        *subKeys > 0) {
+        g_fileDialogsIntegration.load() && GetTrackedState(hKey, &state) &&
+        state.showAllFolders && state.hasHidden && *subKeys > 0) {
         (*subKeys)--;
     }
     return status;
@@ -6699,7 +6797,22 @@ bool g_fxOrphanScanDone = false;
 void SyncExplorerNamespace(const std::wstring& groupsRoot,
                            const std::vector<std::wstring>& groups) {
     std::lock_guard<std::mutex> lock(g_fxSyncLock);
+    // Wh_ModUninit sets g_stopping before it takes this lock. Checking it here
+    // closes the race where a tile sync already past its own g_stopping check
+    // would re-create the entries after UninitExplorerIntegration removed them.
+    if (g_stopping.load()) {
+        return;
+    }
     g_fxOwner = true;
+    if (!g_fileDialogsIntegration.load()) {
+        std::set<std::wstring> none;
+        bool changed = CleanupNamespaceEntries(none, true);
+        if (!ReadTrackedGuids().empty()) {
+            WriteTrackedGuids({});
+        }
+        FxNotifyIfChanged(changed);
+        return;
+    }
     struct Node {
         std::wstring guid;
         std::wstring name;
@@ -6726,6 +6839,13 @@ void SyncExplorerNamespace(const std::wstring& groupsRoot,
             Wh_Log(L"File Explorer integration: couldn't register \"%s\"",
                    node.name.c_str());
         }
+    }
+    std::vector<std::wstring> guids;
+    for (const Node& node : nodes) {
+        guids.push_back(node.guid);
+    }
+    if (ReadTrackedGuids() != guids) {
+        WriteTrackedGuids(guids);
     }
     FxNotifyIfChanged(changed);
 }
@@ -6797,8 +6917,9 @@ void UninitExplorerIntegration() {
         g_fxOwner = false;
         std::set<std::wstring> none;
         hadEntries = CleanupNamespaceEntries(none, true);
-        RegDeleteTreeW(HKEY_CURRENT_USER, kFxTrackingPath.c_str());
-        PruneTrackingKey();
+        if (!ReadTrackedGuids().empty()) {
+            WriteTrackedGuids({});
+        }
     }
     if (hadEntries) {
         FxNotifyIfChanged(true);
