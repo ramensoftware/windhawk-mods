@@ -11,7 +11,7 @@
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Modern Desktop Environment Manage
+# Overhaulded Desktop Grid
 
 A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.
 
@@ -86,7 +86,7 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1
     $description: Show the proximity-based desktop grid while dragging icons.
   - EnableDesktopBlur: false
     $name: Enable Desktop Blur
-    $description: Apply subtle live Gaussian blur to the desktop background while keeping desktop icons above it.
+    $description: Apply subtle Gaussian blur to the desktop background while keeping desktop icons above it
   - DesktopBlurAmount: 5
     $name: Desktop Blur Amount
     $description: Adjust the subtle Gaussian blur strength applied behind desktop icons.
