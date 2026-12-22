@@ -148,7 +148,7 @@ page](https://github.com/mario0318/no-click-touchpad-tap-and-hold/issues).
   $description: 0 to 2000. How long a drag keeps going after you lift your fingers, so you can put them back down and carry on. 0 ends the drag as soon as they lift
 - dragWholeWords: true
   $name: Holding on text starts a new selection
-  $description: "On: selects whole words, and only text selected this way can be dragged. Off: works like holding the mouse button, so any selected text can be dragged"
+  $description: Turn this off to select text yourself, then hold on it to drag it. When on, a hold selects whole words, and only text selected that way can be dragged
 - dragCopyTap: true
   $name: Third finger to copy
   $description: While dragging, tap a third finger to copy instead of move. The ring, if it's on, turns orange
