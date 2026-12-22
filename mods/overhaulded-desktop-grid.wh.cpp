@@ -11,7 +11,7 @@
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
-# Modern Desktop Environment Manage
+# Overhaulded Desktop Grid
 
 A visual enhancement for the Windows desktop, bringing a more dynamic and polished experience to desktop icon management.
 
