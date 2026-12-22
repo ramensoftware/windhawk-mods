@@ -2,7 +2,7 @@
 // @id              window-edge-autohide
 // @name            Window Edge Auto-Hide
 // @description     Dock the focused window to a screen edge, where it hides until you hover the thin strip it leaves
-// @version         1.1.0
+// @version         1.1.1
 // @author          Molko
 // @github          https://github.com/roeseth
 // @include         windhawk.exe
@@ -1783,10 +1783,23 @@ void Tick() {
   UpdateTimer();
 }
 
+// The window a dock hotkey acts on: the one in front, or the nearest framed
+// owner of a frameless one. An app can lay a frameless window of its own over
+// its framed one and give it the keyboard (measured: Ardia, for each page).
+// A disabled owner is behind a modal dialog, which would not follow it.
+HWND DockTarget(HWND foreground) {
+  HWND hwnd = GetAncestor(foreground, GA_ROOT);
+  while (hwnd && IsWindowVisible(hwnd) && !Framed(hwnd)) {
+    hwnd = GetWindow(hwnd, GW_OWNER);
+    if (hwnd && !IsWindowEnabled(hwnd)) return nullptr;
+  }
+  if (!hwnd || hwnd == GetShellWindow() || !IsWindowVisible(hwnd) || DesktopOrTaskbar(hwnd)) return nullptr;
+  return hwnd;
+}
+
 void Dock(Edge edge) {
-  HWND hwnd = GetAncestor(GetForegroundWindow(), GA_ROOT);
-  if (!hwnd || hwnd == GetShellWindow() || !IsWindowVisible(hwnd)) return;
-  if (DesktopOrTaskbar(hwnd) || !Framed(hwnd)) return;
+  HWND hwnd = DockTarget(GetForegroundWindow());
+  if (!hwnd) return;
 
   if (IsZoomed(hwnd)) ShowWindowAsync(hwnd, SW_RESTORE);
 
