@@ -4,7 +4,7 @@
 // @description     Mostra data e ora italiane sul Desktop con overlay trasparente che non blocca i clic
 // @version         1.0
 // @author          Ram ByteStoreTech
-// @github          RamByteStoreTech
+// @github          https://github.com/RamByteStoreTech
 // @include         explorer.exe
 // @compilerOptions -lgdiplus -luser32 -lgdi32
 // @license         MIT
