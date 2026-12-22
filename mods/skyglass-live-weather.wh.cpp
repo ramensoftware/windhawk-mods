@@ -84,7 +84,7 @@ No accounts or keys. Your coordinates are rounded to about 5 km before they leav
 * [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep. With "Show city name" on and a language other than English, it also asks once per city for the English name of the city it found, to compare.
 * [BigDataCloud](https://www.bigdatacloud.com) city name, only with "Show city name" on: the UI language and, in Automatic mode, the rounded coordinates when your location changes. In City mode it gets the coordinates of the city you typed, once per city, if Open-Meteo's name for it is the same as the English one.
 
-The lock screen shows the weather already saved by the taskbar and makes no requests of its own.
+The lock screen shows the weather already saved by the taskbar and makes no requests of its own. With "Show city name" on, anyone who sees the locked screen can read the city name on it.
 
 The forecast and NOAA requests run whenever the mod is on; the air quality request stops with "Show air quality" off. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.
 
@@ -3772,12 +3772,14 @@ static void VolumeSlices(int z0, int z1, std::vector<float>& R, std::vector<floa
             }
 }
 
+static HMODULE g_d3dCompiler = nullptr;  // freed in ReleaseSharedGraphics, after the shaders
+
 // On the data thread, next to BuildShapes.
 static void BuildCloudAssets() {
     double t0 = MonoMs();
     constexpr size_t N3 = (size_t)kVolN * kVolN * kVolN;
     auto as = std::make_shared<CloudAssets>();
-    HMODULE lib = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE lib = g_d3dCompiler = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     auto compile = lib ? (pD3DCompile)GetProcAddress(lib, "D3DCompile") : nullptr;
     if (!compile) { LOG(L"clouds: no shader compiler, using sprites"); return; }
     for (auto [entry, blob] : {std::pair{"VS", &as->vs}, {"PS", &as->ps}, {"RAYS", &as->rays}}) {
@@ -6693,6 +6695,7 @@ static double FindCapsuleX() {
     for (HWND c = nullptr; (c = FindWindowExW(s.taskbar, c, nullptr, nullptr)) != nullptr;) {
         wchar_t cls[96]{};
         GetClassNameW(c, cls, 96);
+        if (second && !wcscmp(cls, L"WorkerW")) continue;  // the task band there: as wide as the task area
         RECT cr{};
         // The clock of another monitor's taskbar may be a XAML window of its own, narrower than the taskbar.
         bool part = second && !wcscmp(cls, sys[0]) && GetWindowRect(c, &cr) && cr.right - cr.left < (wr.right - wr.left) * 0.9;
@@ -7168,6 +7171,8 @@ static void ReleaseSharedGraphics() {
         std::lock_guard lock(g_shapesMutex);
         g_shapes = nullptr;
         g_cloudAssets = nullptr;
+        if (g_d3dCompiler) FreeLibrary(g_d3dCompiler);
+        g_d3dCompiler = nullptr;
     }
     std::lock_guard lock(g_factoryMutex);
     g_dwFactory = nullptr;
@@ -9785,8 +9790,7 @@ void Wh_ModSettingsChanged() {
             });
         });
     }
-    g_injectorWake.notify_all();
-    // The forecast panel picks up the new data by itself.
+    // The injector sees the new settings within 3 seconds. The forecast panel picks up the new data by itself.
 }
 
 void Wh_ModBeforeUninit() {
