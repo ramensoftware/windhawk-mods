@@ -1151,6 +1151,8 @@ Licensed under GPL-3.0.
 #elif defined(_WIN64)
 #define PEBBLE_SHELL 0
 #define PEBBLE_HOST 1
+// The bar's code still names a few functions of the shell half. Nothing calls that code in this build.
+#pragma clang diagnostic ignored "-Wundefined-internal"
 #else
 #define PEBBLE_SHELL 1
 #define PEBBLE_HOST 0
