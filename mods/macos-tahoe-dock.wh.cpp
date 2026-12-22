@@ -655,7 +655,8 @@ float StyleRound() {
 }
 float StyleRim() {
     static const float k[] = {0.6f, 1.0f, 0.3f, 1.0f};
-    return k[std::clamp(g_macStyle, 0, 3)];
+    // Clear glass lives on its bright rim, whatever the macOS look.
+    return g_widgetStyle == 2 ? 1.0f : k[std::clamp(g_macStyle, 0, 3)];
 }
 uint32_t g_widgetAccent = 0x0A84FF;
 // The wallpaper, measured by the widgets: whether it is bright, there and under
@@ -681,12 +682,12 @@ GlassTone GlassPalette(bool light, bool over) {
         return GlassTone{a, one(r, 16), one(g, 8), one(b, 0)};
     };
     if (g_widgetStyle == 3) {
-        // Tinted: glass with a blue cast (the accent), the desktop still showing through.
-        return light ? mix(g_widgetAccent, 0.26, 255, 255, 255, 196)
-                     : mix(g_widgetAccent, 0.34, 14, 16, 26, 178);
+        // Tinted: a slate-blue glass, the desktop still showing through.
+        return light ? GlassTone{190, 214, 228, 236} : GlassTone{176, 52, 82, 98};
     }
     if (g_widgetStyle == 2 && !over) {
-        return light ? GlassTone{125, 255, 255, 255} : GlassTone{34, 255, 255, 255};
+        // Clear, as macOS 26 draws it: a frosted white film, the wallpaper showing through.
+        return light ? GlassTone{125, 255, 255, 255} : GlassTone{44, 255, 255, 255};
     }
     if (light) {
         return mix(g_wallHue, 0.10, 250, 250, 252, 226);  // White with a breath of the wallpaper.
@@ -1353,6 +1354,9 @@ bool LoadMacIcon(std::wstring const& id, HdIcon& ic) {
     int on = 1, look = 0;
     OwnSetting(L"macIcons", &on);
     OwnSetting(L"iconStyle", &look);
+    if (look == 3) {
+        look = 0;  // Tinted tints the glass only; the icons keep their own colours.
+    }
     if (!on) {
         return false;
     }
@@ -1405,25 +1409,6 @@ bool LoadMacIcon(std::wstring const& id, HdIcon& ic) {
         memcpy(&ic.px[(size_t)y * n * 4], (uint8_t*)d.Scan0 + (ptrdiff_t)y * d.Stride, n * 4);
     }
     to.UnlockBits(&d);
-    if (look == 3) {
-        // The Tinted pictures run from a dark tile (blue 89) to a pale symbol
-        // (blue 255): the same steps in the accent color.
-        const GlassTone lo = GlassPalette(false, false);
-        for (size_t i = 0; i + 3 < ic.px.size(); i += 4) {
-            const int a = ic.px[i + 3];
-            if (!a) {
-                continue;
-            }
-            const double m = std::clamp((ic.px[i] * 255.0 / a - 89) / 166, 0.0, 1.0);
-            auto one = [&](int from, int shift) {
-                const double hi = (g_widgetAccent >> shift & 255) * 0.45 + 255 * 0.55;
-                return (BYTE)std::lround((from + (hi - from) * m) * a / 255);
-            };
-            ic.px[i] = one(lo.b, 0);
-            ic.px[i + 1] = one(lo.g, 8);
-            ic.px[i + 2] = one(lo.r, 16);
-        }
-    }
     ic.w = ic.h = n;
     ic.failed = false;
     ic.mac = true;
@@ -2107,8 +2092,8 @@ Media::Brush MakeGlassBrush(DockCtx* c) {
         const GlassTone p = GlassPalette(light, false);
         wu::Color c{0xFF, p.r, p.g, p.b};
         if (g_widgetStyle == 2) {
-            tint = light ? 0.30 : 0.08;
-            lum = light ? 0.30 : 0.04;
+            tint = light ? 0.30 : 0.16;
+            lum = light ? 0.30 : 0.10;
         } else if (g_widgetStyle == 1 || g_widgetStyle == 3) {
             tint = p.a / 255.0 * 0.8;  // Dark and Tinted: see-through glass, not a flat panel.
             lum = 0.32;
