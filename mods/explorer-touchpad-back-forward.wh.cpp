@@ -1926,21 +1926,7 @@ HANDLE g_initReadyEvent = nullptr;
 std::atomic<bool> g_workerInitOk{false};
 std::atomic<HWND> g_workerMsgHwnd{nullptr};
 
-void EnablePerMonitorDpiAwareness() {
-    using SetProcessDpiAwarenessContextFn = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
-    HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
-    if (!hUser32) return;
-    auto pFn = reinterpret_cast<SetProcessDpiAwarenessContextFn>(
-        GetProcAddress(hUser32, "SetProcessDpiAwarenessContext"));
-    if (pFn) {
-        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
-        pFn(reinterpret_cast<DPI_AWARENESS_CONTEXT>(-4));
-    }
-}
-
 DWORD WINAPI WorkerThreadMain(LPVOID) {
-    EnablePerMonitorDpiAwareness();
-
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     ULONG_PTR gdiplusToken = 0;
