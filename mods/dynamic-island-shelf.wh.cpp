@@ -352,12 +352,12 @@ notifications or a dock. This one is built around working on files.
   $name: Shrink over maximized windows
   $name:tr-TR: Büyütülmüş pencerede incel
   $description: >-
-    When the front window is maximized, the island shrinks to a small clock so
+    When the window under it is maximized, the island shrinks to a small clock so
     it does not cover the window's tabs and menus (always so in fullscreen).
     Move the mouse to the top center to bring it back; notifications still drop
     down.
   $description:tr-TR: >-
-    Öndeki pencere büyütülmüşse ada, onun sekmelerini ve menülerini kapatmasın
+    Altındaki pencere büyütülmüşse ada, onun sekmelerini ve menülerini kapatmasın
     diye incelip yalnız saati gösterir (tam ekranda her zaman böyle). Fareyi
     ekranın en üst ortasına götürünce büyür, bildirim gelince yine aşağı açılır.
 - allScreens: true
@@ -675,6 +675,7 @@ using std::min;
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -7549,11 +7550,16 @@ void ShowTileMenu(int tile) {
 ////////////////////////////////////////////////////////////////////////////////
 // Window
 
-bool IsFullscreen(HWND fg) {
+// The desktop and the task view cover the screen but are not fullscreen apps.
+bool IsShellSurface(HWND hwnd) {
     WCHAR cls[64] = L"";
-    GetClassNameW(fg, cls, ARRAYSIZE(cls));
-    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") ||
-        !wcscmp(cls, L"XamlExplorerHostIslandWindow")) {
+    GetClassNameW(hwnd, cls, ARRAYSIZE(cls));
+    return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") ||
+           !wcscmp(cls, L"XamlExplorerHostIslandWindow");
+}
+
+bool IsFullscreen(HWND fg) {
+    if (IsShellSurface(fg)) {
         return false;
     }
     // With the taskbar hidden a maximized window also covers the screen.
@@ -7568,6 +7574,50 @@ bool IsFullscreen(HWND fg) {
     return GetWindowRect(fg, &r) && r.left <= mi.rcMonitor.left &&
            r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
            r.bottom >= mi.rcMonitor.bottom;
+}
+
+struct UnderIsland {
+    POINT point;
+    HWND found;
+};
+
+BOOL CALLBACK FindUnderIsland(HWND hwnd, LPARAM param) {
+    auto& search = *(UnderIsland*)param;
+    RECT r;
+    // Overlays and the island itself are tool windows.
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd) ||
+        !GetWindowRect(hwnd, &r) || !PtInRect(&r, search.point)) {
+        return TRUE;
+    }
+    bool shell = IsShellSurface(hwnd);
+    if (!shell &&
+        (GetWindowLongW(hwnd, GWL_EXSTYLE) &
+         (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT))) {
+        return TRUE;
+    }
+    DWORD cloaked = 0;
+    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    if (cloaked) {
+        return TRUE;
+    }
+    search.found = shell ? nullptr : hwnd;
+    return FALSE;
+}
+
+// The window at the top center of a monitor, where the island sits. It need not
+// be the focused one: a maximized window stays under the island while the user
+// works on another monitor or in a small window.
+HWND WindowUnderIsland(const RECT& monitor) {
+    UnderIsland search{
+        {(monitor.left + monitor.right) / 2, monitor.top + 1}, nullptr};
+    RECT r;
+    HWND fg = GetForegroundWindow();
+    if (fg && !IsShellSurface(fg) && GetWindowRect(fg, &r) &&
+        PtInRect(&r, search.point)) {
+        return fg;
+    }
+    EnumWindows(FindUnderIsland, (LPARAM)&search);
+    return search.found;
 }
 
 bool IsCursorInside() {
@@ -7600,10 +7650,9 @@ void RenderMirror(const Mirror& m) {
         return;
     }
     // If a window covers the whole screen (game, video), the copy hides.
-    HWND fg = GetForegroundWindow();
+    HWND fg = WindowUnderIsland(mi.rcMonitor);
     RECT fr;
-    bool here = fg && MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == m.monitor;
-    bool full = here && GetWindowRect(fg, &fr) && fr.left <= mi.rcMonitor.left &&
+    bool full = fg && GetWindowRect(fg, &fr) && fr.left <= mi.rcMonitor.left &&
                 fr.top <= mi.rcMonitor.top && fr.right >= mi.rcMonitor.right &&
                 fr.bottom >= mi.rcMonitor.bottom && !IsZoomed(fg);
     if (full && g_settings.hideInFullscreen) {
@@ -7612,7 +7661,7 @@ void RenderMirror(const Mirror& m) {
     }
     // With a fullscreen or maximized window the copy shrinks too.
     bool mainMini = g_mini;
-    g_mini = full || (here && g_settings.hideOnMaximized && IsZoomed(fg));
+    g_mini = full || (fg && g_settings.hideOnMaximized && IsZoomed(fg));
     float scale = MonitorScale(m.monitor);
     float w = ClosedWidth(), h = g_mini ? kMiniH : kClosedH;
     int pixelW = (int)ceil((w + 2 * kEar) * scale / 2) * 2;
@@ -7810,10 +7859,11 @@ void OnTick() {
         peek = (atTop && wasAtTop) || (peek && (g_open || IsCursorInside()));
         wasAtTop = atTop;
     }
-    if (fg && fg != g_hwnd) {
-        bool covered = IsFullscreen(fg) ||
-                       (g_settings.hideOnMaximized && IsZoomed(fg) &&
-                        MonitorFromWindow(fg, MONITOR_DEFAULTTONULL) == g_monitor);
+    if (fg != g_hwnd) {
+        HWND under = WindowUnderIsland(CurrentMonitorInfo().rcMonitor);
+        bool full = under && IsFullscreen(under);
+        bool covered =
+            full || (under && g_settings.hideOnMaximized && IsZoomed(under));
         // With a window covering the screen the island does not hide; it
         // shrinks to the clock and still drops down for notifications.
         bool mini = covered && !peek && !g_dropHover && !g_draggingOut;
@@ -7825,7 +7875,7 @@ void OnTick() {
             UpdateLayout();
         }
         bool away = g_settings.hideInFullscreen && mini && !g_open &&
-                    g_alerts.empty() && IsFullscreen(fg);
+                    g_alerts.empty() && full;
         if (away == (IsWindowVisible(g_hwnd) != FALSE)) {
             ShowWindow(g_hwnd, away ? SW_HIDE : SW_SHOWNOACTIVATE);
         }
@@ -8497,7 +8547,8 @@ struct Bar {
 };
 
 // Only touched on the taskbar thread.
-[[clang::no_destroy]] std::vector<std::unique_ptr<Bar>> g_bars;
+[[clang::no_destroy]] std::optional<std::vector<std::unique_ptr<Bar>>>
+    g_bars(std::in_place);
 std::atomic<bool> g_hooked;
 std::atomic<bool> g_stopping;
 
@@ -8949,7 +9000,7 @@ std::vector<HWND> TaskbarWindows() {
 HWND WindowOf(const Bar& bar, int width) {
     HWND found = nullptr;
     for (HWND window : TaskbarWindows()) {
-        bool taken = std::any_of(g_bars.begin(), g_bars.end(), [&](auto& other) {
+        bool taken = std::any_of(g_bars->begin(), g_bars->end(), [&](auto& other) {
             return other.get() != &bar && other->window == window;
         });
         if (taken) {
@@ -9193,7 +9244,7 @@ LRESULT CALLBACK TaskbarProc(HWND window, UINT message, WPARAM wParam,
     if (message == BarMessage()) {
         // wParam 1: the settings changed, 0: everything goes back.
         DWORD thread = GetCurrentThreadId();
-        for (auto& bar : g_bars) {
+        for (auto& bar : *g_bars) {
             if (bar->thread != thread) {
                 continue;
             }
@@ -9210,7 +9261,7 @@ LRESULT CALLBACK TaskbarProc(HWND window, UINT message, WPARAM wParam,
         }
         if (!wParam) {
             KillTimer(window, kRetryTimer);
-            std::erase_if(g_bars,
+            std::erase_if(*g_bars,
                           [&](auto& bar) { return bar->thread == thread; });
         }
         return 0;
@@ -9218,7 +9269,7 @@ LRESULT CALLBACK TaskbarProc(HWND window, UINT message, WPARAM wParam,
     if (message == WM_TIMER && wParam == kRetryTimer) {
         KillTimer(window, kRetryTimer);
         DWORD thread = GetCurrentThreadId();
-        for (auto& bar : g_bars) {
+        for (auto& bar : *g_bars) {
             if (bar->thread == thread) {
                 bar->burst = 0;
                 SafeUpdate(*bar);
@@ -9229,7 +9280,7 @@ LRESULT CALLBACK TaskbarProc(HWND window, UINT message, WPARAM wParam,
     LRESULT result = DefSubclassProc(window, message, wParam, lParam);
     if (message == WM_WINDOWPOSCHANGED && !g_stopping) {
         // The taskbar sets its own region now and then.
-        for (auto& bar : g_bars) {
+        for (auto& bar : *g_bars) {
             if (bar->window == window && !bar->busy) {
                 bar->busy = true;
                 ApplyRegion(*bar);
@@ -9247,12 +9298,12 @@ void Attach(void* overrides) {
     if (!frame) {
         return;
     }
-    for (auto& bar : g_bars) {
+    for (auto& bar : *g_bars) {
         if (bar->frame.get() == frame) {
             return;
         }
     }
-    std::erase_if(g_bars, [](auto& bar) { return !bar->frame.get(); });
+    std::erase_if(*g_bars, [](auto& bar) { return !bar->frame.get(); });
     auto bar = std::make_unique<Bar>();
     bar->thread = GetCurrentThreadId();
     bar->frame = winrt::make_weak(frame);
@@ -9260,7 +9311,7 @@ void Attach(void* overrides) {
         [raw = bar.get()](wf::IInspectable const&, wf::IInspectable const&) {
             SafeUpdate(*raw);
         });
-    g_bars.push_back(std::move(bar));
+    g_bars->push_back(std::move(bar));
     for (HWND window : TaskbarWindows()) {
         if (GetWindowThreadProcessId(window, nullptr) == GetCurrentThreadId()) {
             WindhawkUtils::SetWindowSubclassFromAnyThread(window, TaskbarProc, 0);
@@ -9334,10 +9385,13 @@ void RequestLayout() {
 
 BOOL Init() {
     LoadSettings();
+    if (!CurrentSettings().enabled) {
+        // Nothing stays in Explorer. Windhawk loads the mod again when the
+        // settings change.
+        return FALSE;
+    }
     if (HMODULE module = GetModuleHandleW(L"Taskbar.View.dll")) {
-        if (CurrentSettings().enabled) {
-            HookTaskbarView(module);
-        }
+        HookTaskbarView(module);
         return TRUE;
     }
     if (HMODULE kernel = GetModuleHandleW(L"kernelbase.dll")) {
@@ -9354,9 +9408,13 @@ void AfterInit() {
     }
 }
 
-void SettingsChanged() {
+// Returns false when the bar was turned off: the mod then leaves Explorer.
+bool SettingsChanged() {
     LoadSettings();
-    if (CurrentSettings().enabled && !g_hooked) {
+    if (!CurrentSettings().enabled) {
+        return false;
+    }
+    if (!g_hooked) {
         HMODULE module = GetModuleHandleW(L"Taskbar.View.dll");
         if (module && HookTaskbarView(module)) {
             Wh_ApplyHookOperations();
@@ -9365,9 +9423,8 @@ void SettingsChanged() {
     for (HWND window : TaskbarWindows()) {
         SendMessageW(window, BarMessage(), 1, 0);
     }
-    if (CurrentSettings().enabled) {
-        RequestLayout();
-    }
+    RequestLayout();
+    return true;
 }
 
 void Uninit() {
@@ -9375,6 +9432,9 @@ void Uninit() {
     for (HWND window : TaskbarWindows()) {
         SendMessageW(window, BarMessage(), 0, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, TaskbarProc);
+    }
+    if (g_bars->empty()) {
+        g_bars.reset();
     }
 }
 
@@ -9569,19 +9629,19 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-void Wh_ModSettingsChanged() {
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
 #ifdef _WIN64
     if (IsExplorer()) {  // explorer.exe
-        BottomBar::SettingsChanged();
-        return;
+        // A reload with the bar off ends in Wh_ModInit returning FALSE.
+        *bReload = !BottomBar::SettingsChanged();
+        return TRUE;
     }
 #endif
 
-    if (g_isToolModProcessLauncher) {
-        return;
+    if (!g_isToolModProcessLauncher) {
+        WhTool_ModSettingsChanged();
     }
-
-    WhTool_ModSettingsChanged();
+    return TRUE;
 }
 
 void Wh_ModUninit() {
