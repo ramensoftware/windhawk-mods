@@ -2,7 +2,7 @@
 // @id              outlook-refined
 // @name            Outlook Refined
 // @description     Restyles new Outlook: 18 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
-// @version         0.12.1
+// @version         0.12.3
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
@@ -4303,7 +4303,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // same in Outlook as in Word. Mail bodies keep their own colors. The Skins tab on the ribbon
   // picks one; the "skin" setting is the fallback where the tab cannot be placed.
   const SKIN_SRC = [0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff];
-  // id, name, family (0 Everyday, 1 Vintage, 2 Fun), ramp (black to white), accent.
+  // id, name, family (0 Everyday, 1 Vintage, 2 Fun), ramp (black to white), accent, and
+  // optionally the other version's ramp and accent, used in place of the flip below.
   // From kSkins in office-skins.wh.cpp; keep the two in step.
   const SKINS = [
     ['ae', 'Analytic Endeavors', 0, [0x0a1628, 0x0d121a, 0x1a222e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff], 0x009999],
@@ -4322,9 +4323,11 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     ['hazard', 'Hazard Suit', 2, [0x070604, 0x0f0c07, 0x19140b, 0x2a2111, 0x4a3a1c, 0xc8963c, 0xffb43a, 0xffd27a], 0xff9d00],
     ['orc', 'Orc Hall', 2, [0x0e0b09, 0x1b1612, 0x2a221b, 0x40342a, 0x5e4c3b, 0xa08a6a, 0xefdcae, 0xfff1cc], 0xb3121b],
     ['terran', 'Terran Console', 2, [0x05090b, 0x0b1419, 0x13212a, 0x1d3240, 0x2e4d5f, 0x7f97a6, 0xd4dee5, 0xf0f5f8], 0xffb020],
-    ['eggplant', 'Eggplant', 2, [0x90b0a8, 0xa0c0b8, 0xffffff, 0x709088, 0x506860, 0x304040, 0x000000, 0x000000], 0x800080],
+    ['eggplant', 'Eggplant', 2, [0xc8dad4, 0xb4cac3, 0x9fbab2, 0x88a69e, 0x668880, 0x304040, 0x000000, 0x000000], 0x800080,
+      // Its own dark version: a mid-tone skin flipped stays mid-tone, so this one is drawn by hand.
+      [0x18221f, 0x1f2b28, 0x263532, 0x31443f, 0x425a54, 0x8aa8a0, 0xe4ece9, 0xffffff], 0xd58fd5],
     ['noir', 'Noir', 2, [0x0c0d10, 0x15171c, 0x1e2128, 0x2c3039, 0x3d4250, 0x8a93a8, 0xe6ebf2, 0xffffff], 0x55b24a],
-  ].map(([id, name, family, ramp, accent]) => ({ id, name, family, ramp, accent }));
+  ].map(([id, name, family, ramp, accent, altRamp, altAccent]) => ({ id, name, family, ramp, accent, alt: altRamp ? { ramp: altRamp, accent: altAccent } : null }));
   const SKIN_FAMILIES = ['Everyday', 'Vintage', 'Fun'];
   const skinById = id => SKINS.find(s => s.id === id) || null;
   const SKIN_KEY = 'olkt-skin';
@@ -4371,9 +4374,30 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     const [ah, al, as] = rgbToHls(((ac >> 16) & 255) / 255, ((ac >> 8) & 255) / 255, (ac & 255) / 255);
     const skinLight = skin.light != null ? skin.light : skinIsLight(skin);
     if (srcLight !== skinLight) { l = 1 - l; if (srcLight && l > al) l = al + (l - al) * 0.3; }
-    const [rr, gg, bb] = hlsToRgb(ah, l, Math.min(1, s, as));
-    return (pyRound(rr * 255) << 16) | (pyRound(gg * 255) << 8) | pyRound(bb * 255);
+    const sat = Math.min(1, s, as);
+    const pack = ([rr, gg, bb]) => (pyRound(rr * 255) << 16) | (pyRound(gg * 255) << 8) | pyRound(bb * 255);
+    let out = pack(hlsToRgb(ah, l, sat));
+    // The same lightness in another hue is not the same contrast (green, yellow and cyan come
+    // out far brighter than Outlook's blue), so the color is moved away from the skin's surface
+    // until it reads as well as Outlook's own did there, or at 4.5:1. In dark mode only the
+    // light (text and icon) blues move: the darker ones are fills that carry white text.
+    if (srcLight || l >= 0.5) {
+      const rgb = (r << 16) | (g << 8) | b;
+      const bg = skin.ramp[srcLight ? 0 : 2];
+      const want = Math.min(4.5, contrastOf(rgb, srcLight ? 0xffffff : 0x292929));
+      while (contrastOf(out, bg) < want && (srcLight ? l > 0.02 : l < 0.98)) {
+        l += srcLight ? -0.02 : 0.02;
+        out = pack(hlsToRgb(ah, l, sat));
+      }
+    }
+    return out;
   }
+  // WCAG contrast ratio of two 0xRRGGBB colors.
+  const relLum = c => [16, 8, 0].reduce((sum, sh, i) => {
+    const v = ((c >> sh) & 255) / 255;
+    return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const contrastOf = (a, b) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   // A CSS color value through the skin, or null to keep it. See-through grays are tints over
   // whatever is under them, which already follows the skin, so they stay.
   function skinValue(v, skin, srcLight) {
@@ -4512,6 +4536,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     let v = skinVersions.get(id);
     if (v) return v;
     if (skinIsLight(skin) === light) v = { ...skin, ramp: skinSteps(skin.ramp, light), light };
+    else if (skin.alt) v = { ...skin, ramp: skinSteps(skin.alt.ramp, light), accent: skin.alt.accent, light };
     else {
       const toDark = !light;
       const ramp = skin.ramp.map((c, i) => flipColor(c, (l, s) => {
