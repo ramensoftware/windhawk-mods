@@ -13,7 +13,7 @@
 /*
 # DynamicPill
 
-![DynamicPill](https://i.imgur.com/P2T8lMT.png)
+![DynamicPill](https://raw.githubusercontent.com/qhaton/dun-pill/catalog-screenshot/assets/catalog-screenshot.jpg)
 
 A compact music overlay for Windows inspired by Apple's Dynamic Island.
 It sits at the top of the screen and combines music controls, information
