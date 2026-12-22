@@ -16,12 +16,12 @@
 
 Workaround for Task View showing a file icon instead of a desktop's wallpaper
 when the image is in OneDrive. Each desktop keeps its own picture: this mod
-copies the original image bytes into `%LOCALAPPDATA%\Windhawk\TaskViewWallpaperCache`
+copies the image into a per-user folder in Windhawk's mod storage
 and assigns the local copy to that desktop. The OneDrive original is untouched.
 It does not synchronize different desktop pictures or switch the active desktop.
 
 OneDrive folders are discovered from environment variables and account folders
-at startup. On load, wallpaper/theme events, and every two seconds, OneDrive
+at startup. On load and desktop, wallpaper or theme changes, OneDrive
 picture assignments are replaced with a content-hashed local copy. Local paths
 (including the cache) are ignored, avoiding recursive assignments. Online-only
 files may be downloaded when copied. PNG, JPG, JPEG, BMP and WebP up to 128 MiB
@@ -29,17 +29,19 @@ are accepted; this does not implement slideshow/Spotlight/per-monitor semantics.
 
 This changes the stored wallpaper path, not Windows' thumbnail implementation.
 Editing the OneDrive file later does not update the immutable copy: select the
-original image as wallpaper again. Disabling the mod leaves cached wallpapers
-in place. Cache files are retained across unload/restart, with no automatic
-cleanup; do not delete them while desktops reference them. To revert, disable
-this mod and select the original OneDrive images again.
+original image as wallpaper again. On disable, the mod restores the original
+if the desktop still uses its assigned copy and the original is available.
+It retries recovery on startup after an interrupted exit. If recovery fails,
+reselect the original before uninstalling, since Windhawk removes mod storage.
+Unused copies and abandoned temporary files are cleaned up after complete scans.
+Copies made by earlier versions outside mod storage are left alone.
 
 Can be used alongside Virtual Desktop Wallpaper Sync: that mod decides whether
 to share a picture, while this one supplies a local path. Their combined live
 behavior still needs testing. No Explorer hooks or automatic Explorer restarts.
 Windows 11 x64 build 26100+ with the original private COM interfaces is required.
 Future shell builds are not guaranteed compatible. Failed copies/setters back
-off for 30 seconds; shell connection attempts are bounded to six per load.
+off for 30 seconds per source. Each shell connection gets up to six attempts.
 
 COM declarations and dedicated-process launcher derived from Virtual Desktop
 Wallpaper Switch 1.0.0 by Dev-StudioCode (https://github.com/Dev-StudioCode/FluxDesk),
@@ -54,6 +56,8 @@ via Virtual Desktop Wallpaper Sync. Both mods remain separate.
 #include <winstring.h>
 #include <wincrypt.h>
 #include <shlobj.h>
+#include <sddl.h>
+#include <map>
 
 #include <algorithm>
 #include <atomic>
@@ -89,7 +93,7 @@ constexpr UINT WM_APP_DESKTOPS_CHANGED = WM_APP + 102;
 
 constexpr UINT_PTR TIMER_CONNECT = 1001;
 constexpr UINT_PTR TIMER_SYNC = 1002;
-constexpr UINT_PTR TIMER_POLL = 1003;
+constexpr UINT_PTR TIMER_RETRY = 1003;
 
 
 
@@ -167,7 +171,8 @@ unsigned g_connectAttempts = 0;
 std::atomic<bool> g_notificationPosted{false};
 std::vector<std::wstring> g_oneDriveRoots;
 std::wstring g_cacheDirectory;
-ULONGLONG g_retryAfter = 0;
+std::map<std::wstring, ULONGLONG> g_retryAfter;
+bool g_recoverOnStart = true;
 
 bool IsInFolder(const std::wstring& path, const std::wstring& folder) {
     return path.size() > folder.size() &&
@@ -201,14 +206,29 @@ void LoadRoots() {
         }
         RegCloseKey(accounts);
     }
-    PWSTR local = nullptr;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local))) {
-        g_cacheDirectory = std::wstring(local) + L"\\Windhawk\\TaskViewWallpaperCache";
-        CoTaskMemFree(local);
-        int result = SHCreateDirectoryExW(nullptr, g_cacheDirectory.c_str(), nullptr);
-        if (result != ERROR_SUCCESS && result != ERROR_ALREADY_EXISTS && result != ERROR_FILE_EXISTS)
-            g_cacheDirectory.clear();
-    }
+}
+
+bool InitializeCache() {
+    WCHAR storage[MAX_PATH];
+    size_t length = Wh_GetModStoragePath(storage, ARRAYSIZE(storage));
+    if (!length || length >= ARRAYSIZE(storage)) return false;
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return false;
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    if (!size) { CloseHandle(token); return false; }
+    std::vector<BYTE> buffer(size);
+    const BOOL obtained = GetTokenInformation(token, TokenUser, buffer.data(), size, &size);
+    CloseHandle(token);
+    if (!obtained) return false;
+    PWSTR sid = nullptr;
+    if (!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &sid))
+        return false;
+    g_cacheDirectory = std::wstring(storage) + L"\\" + sid;
+    LocalFree(sid);
+    if (g_cacheDirectory.size() + 80 >= MAX_PATH) return false;
+    int result = SHCreateDirectoryExW(nullptr, g_cacheDirectory.c_str(), nullptr);
+    return result == ERROR_SUCCESS || result == ERROR_ALREADY_EXISTS;
 }
 
 bool IsOneDrivePicture(const std::wstring& path) {
@@ -221,18 +241,7 @@ bool IsOneDrivePicture(const std::wstring& path) {
 // This preserves original bytes and deduplicates equal images across desktops.
 bool CachePicture(const std::wstring& source, std::wstring& destination) {
     if (g_cacheDirectory.empty()) return false;
-    const auto dot = source.find_last_of(L'.');
-    if (dot == std::wstring::npos) return false;
-    std::wstring extension = source.substr(dot);
-    if (_wcsicmp(extension.c_str(), L".png") && _wcsicmp(extension.c_str(), L".jpg") &&
-        _wcsicmp(extension.c_str(), L".jpeg") && _wcsicmp(extension.c_str(), L".bmp") &&
-        _wcsicmp(extension.c_str(), L".webp")) return false;
-    WIN32_FILE_ATTRIBUTE_DATA attrs{};
-    if (!GetFileAttributesExW(source.c_str(), GetFileExInfoStandard, &attrs) ||
-        attrs.nFileSizeHigh || !attrs.nFileSizeLow || attrs.nFileSizeLow > 128 * 1024 * 1024)
-        return false;
-    // GetTempFileName uses MAX_PATH. Fail safely on an excessively long cache root.
-    if (g_cacheDirectory.size() + 80 >= MAX_PATH) return false;
+    const auto extension = source.substr(source.find_last_of(L'.'));
     WCHAR temporary[MAX_PATH];
     if (!GetTempFileNameW(g_cacheDirectory.c_str(), L"wpt", 0, temporary)) return false;
     bool success = false;
@@ -242,6 +251,7 @@ bool CachePicture(const std::wstring& source, std::wstring& destination) {
     do {
         // May hydrate an online-only source. All I/O runs outside Explorer.
         if (!CopyFileW(source.c_str(), temporary, FALSE)) break;
+        if (!SetFileAttributesW(temporary, FILE_ATTRIBUTE_NORMAL)) break;
         if (!CryptAcquireContextW(&provider, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT)) break;
         if (!CryptCreateHash(provider, CALG_SHA_256, 0, 0, &hash)) break;
         file = CreateFileW(temporary, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
@@ -313,42 +323,148 @@ HRESULT ReadWallpaper(IVirtualDesktop* desktop, std::wstring& path) {
     return hr;
 }
 
-// Copy each desktop's own image; never select a shared source or switch VDs.
-void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager) {
-    if (GetTickCount64() < g_retryAfter) return;
+bool SupportedPicture(const std::wstring& name) {
+    auto dot = name.find_last_of(L'.');
+    if (dot == std::wstring::npos) return false;
+    for (PCWSTR ext : {L".png", L".jpg", L".jpeg", L".bmp", L".webp"})
+        if (!_wcsicmp(name.c_str() + dot, ext)) return true;
+    return false;
+}
+
+void CleanCache(const std::vector<std::wstring>& used) {
+    WIN32_FIND_DATAW data{};
+    HANDLE search = FindFirstFileW((g_cacheDirectory + L"\\*").c_str(), &data);
+    if (search == INVALID_HANDLE_VALUE) return;
+    do {
+        if (data.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        std::wstring name = data.cFileName;
+        bool picture = name.find(L'.') == 64 && SupportedPicture(name) &&
+                       name.find_first_not_of(L"0123456789abcdef") == 64;
+        bool temp = name.starts_with(L"wpt") && name.ends_with(L".tmp") &&
+                    name.size() >= 8 && name.size() <= 11 &&
+                    name.find_first_not_of(L"0123456789abcdefABCDEF", 3) == name.size() - 4;
+        if (!picture && !temp) continue;
+        auto path = g_cacheDirectory + L"\\" + name;
+        if (std::none_of(used.begin(), used.end(), [&](const auto& item) {
+                return !_wcsicmp(path.c_str(), item.c_str());
+            })) {
+            if (data.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
+                SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL);
+            DeleteFileW(path.c_str());
+        }
+    } while (FindNextFileW(search, &data));
+    FindClose(search);
+}
+
+std::wstring ReadMapping(PCWSTR key) {
+    std::wstring value(32768 + MAX_PATH + 2, L'\0');
+    value.resize(Wh_GetStringValue(key, value.data(), value.size()));
+    return value;
+}
+
+bool Assign(IVirtualDesktopManagerInternal* manager, IVirtualDesktop* desktop,
+            const std::wstring& expected, const std::wstring& target) {
+    std::wstring latest;
+    if (FAILED(ReadWallpaper(desktop, latest)) || latest != expected || g_reconnect) return false;
+    HSTRING value = nullptr;
+    if (FAILED(WindowsCreateString(target.c_str(), static_cast<UINT32>(target.size()), &value))) return false;
+    HRESULT hr = manager->SetDesktopWallpaper(desktop, value);
+    WindowsDeleteString(value);
+    CheckResult(hr);
+    return SUCCEEDED(hr);
+}
+
+// A pipe cannot occur in a Windows file name. Keep the exact copy alongside
+// its original so recovery never replaces a different user selection.
+void Restore(IVirtualDesktopManagerInternal* manager, IVirtualDesktop* desktop,
+             PCWSTR key, const std::wstring& current) {
+    auto record = ReadMapping(key);
+    auto split = record.find(L'|');
+    if (split == std::wstring::npos) return;
+    if (record.substr(split + 1) != current) {
+        Wh_DeleteValue(key);
+        return;
+    }
+    auto original = record.substr(0, split);
+    DWORD attrs = GetFileAttributesW(original.c_str());
+    std::wstring confirmed;
+    if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY) &&
+        Assign(manager, desktop, current, original) &&
+        SUCCEEDED(ReadWallpaper(desktop, confirmed)) && confirmed == original)
+        Wh_DeleteValue(key);
+}
+
+void ApplyAllWallpapers(IVirtualDesktopManagerInternal* manager, bool unload = false) {
     ComPtr<IObjectArray> desktops;
     HRESULT hr = manager->GetDesktops(&desktops.p);
     CheckResult(hr);
     if (FAILED(hr) || !desktops.p) return;
     UINT count = 0;
     hr = desktops->GetCount(&count);
-    if (FAILED(hr)) { CheckResult(hr); return; }
+    CheckResult(hr);
+    if (FAILED(hr) || !count) return;
+    bool complete = true;
+    std::vector<std::wstring> used;
+    std::map<std::wstring, ULONGLONG> retries;
     for (UINT i = 0; i < count && !g_reconnect; ++i) {
         ComPtr<IVirtualDesktop> desktop;
         hr = desktops->GetAt(i, IID_IVirtualDesktop, (void**)&desktop.p);
         CheckResult(hr);
-        if (FAILED(hr) || !desktop.p) continue;
+        if (FAILED(hr) || !desktop.p) { complete = false; continue; }
+        GUID id{};
+        hr = desktop->GetId(&id);
+        CheckResult(hr);
+        WCHAR key[40];
         std::wstring source;
-        if (FAILED(ReadWallpaper(desktop.p, source)) || !IsOneDrivePicture(source)) continue;
+        if (FAILED(hr) || !StringFromGUID2(id, key, ARRAYSIZE(key)) ||
+            FAILED(ReadWallpaper(desktop.p, source))) { complete = false; continue; }
+        if (IsInFolder(source, g_cacheDirectory)) {
+            used.push_back(source);
+            if (unload || g_recoverOnStart) Restore(manager, desktop.p, key, source);
+            continue;
+        }
+        if (unload || g_recoverOnStart || !IsOneDrivePicture(source) || !SupportedPicture(source)) continue;
+        auto retry = g_retryAfter.find(source);
+        if (retry != g_retryAfter.end() && GetTickCount64() < retry->second) {
+            retries[source] = retry->second;
+            continue;
+        }
+        WIN32_FILE_ATTRIBUTE_DATA attrs{};
+        if (!GetFileAttributesExW(source.c_str(), GetFileExInfoStandard, &attrs)) {
+            DWORD error = GetLastError();
+            if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
+                retries[source] = GetTickCount64() + 30000;
+            continue;
+        }
+        if ((attrs.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || attrs.nFileSizeHigh ||
+            !attrs.nFileSizeLow || attrs.nFileSizeLow > 128 * 1024 * 1024) continue;
         std::wstring cached;
         if (!CachePicture(source, cached)) {
-            Wh_Log(L"Could not cache OneDrive wallpaper; leaving assignment unchanged");
-            g_retryAfter = GetTickCount64() + 30000;
-            break;
+            retries[source] = GetTickCount64() + 30000;
+            continue;
         }
-        // Copying may take time. Do not overwrite a newer wallpaper selection.
-        std::wstring latest;
-        if (FAILED(ReadWallpaper(desktop.p, latest)) || latest != source) continue;
-        HSTRING target = nullptr;
-        if (FAILED(WindowsCreateString(cached.c_str(), static_cast<UINT32>(cached.size()), &target))) continue;
-        hr = manager->SetDesktopWallpaper(desktop.p, target);
-        WindowsDeleteString(target);
-        CheckResult(hr);
-        if (FAILED(hr)) {
-            Wh_Log(L"Cached wallpaper assignment failed: 0x%08X", hr);
-            g_retryAfter = GetTickCount64() + 30000;
-            break;
+        used.push_back(cached);
+        auto record = source + L"|" + cached;
+        if (!Wh_SetStringValue(key, record.c_str()) || ReadMapping(key) != record ||
+            !Assign(manager, desktop.p, source, cached)) {
+            retries[source] = GetTickCount64() + 30000;
+            continue;
         }
+    }
+    if (unload || g_reconnect) return;
+    if (complete) CleanCache(used);
+    if (g_recoverOnStart) {
+        g_recoverOnStart = false;
+        SetTimer(g_hWndMsg, TIMER_SYNC, 750, nullptr);
+        return;
+    }
+    g_retryAfter.swap(retries);
+    KillTimer(g_hWndMsg, TIMER_RETRY);
+    if (!g_retryAfter.empty()) {
+        auto earliest = std::min_element(g_retryAfter.begin(), g_retryAfter.end(),
+            [](const auto& a, const auto& b) { return a.second < b.second; })->second;
+        auto now = GetTickCount64();
+        SetTimer(g_hWndMsg, TIMER_RETRY, earliest > now ? static_cast<UINT>(earliest - now) : 1, nullptr);
     }
 }
 
@@ -496,7 +612,8 @@ LRESULT CALLBACK MessageWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (g_stopping) return DefWindowProcW(hwnd, msg, wp, lp);
     if (msg == g_msgTaskbarCreated && g_msgTaskbarCreated) {
         g_reconnect = true;
-        if (!g_unsupported && g_connectAttempts < 6) SetTimer(hwnd, TIMER_CONNECT, 5000, nullptr);
+        g_connectAttempts = 0;
+        if (!g_unsupported) SetTimer(hwnd, TIMER_CONNECT, 5000, nullptr);
         return 0;
     }
     switch (msg) {
@@ -520,6 +637,7 @@ LRESULT CALLBACK MessageWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 ++g_connectAttempts;
                 HRESULT hr = ConnectShell();
                 if (SUCCEEDED(hr)) {
+                    g_connectAttempts = 0;
                     SetTimer(hwnd, TIMER_SYNC, 750, nullptr);
                 } else {
                     DisconnectShell();
@@ -528,8 +646,8 @@ LRESULT CALLBACK MessageWindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     if (hr != E_NOINTERFACE && g_connectAttempts < 6)
                         SetTimer(hwnd, TIMER_CONNECT, 5000, nullptr);
                 }
-            } else if (wp == TIMER_SYNC || wp == TIMER_POLL) {
-                if (wp == TIMER_SYNC) KillTimer(hwnd, TIMER_SYNC);
+            } else if (wp == TIMER_SYNC || wp == TIMER_RETRY) {
+                KillTimer(hwnd, wp);
                 if (g_pDesktopManager && !g_reconnect) ApplyAllWallpapers(g_pDesktopManager);
             }
             if (g_reconnect) {
@@ -579,13 +697,21 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    if (!InitializeCache()) {
+        Wh_Log(L"Cannot initialize Windhawk wallpaper cache");
+        SetEvent(g_hWndReadyEvent);
+        DestroyWindow(g_hWndMsg);
+        UnregisterClassW(wc.lpszClassName, hModInst);
+        CoUninitialize();
+        return 1;
+    }
     g_wndInitSuccess = true;
     if (g_hWndReadyEvent) {
         SetEvent(g_hWndReadyEvent);
     }
 
     LoadRoots();
-    SetTimer(g_hWndMsg, TIMER_POLL, 2000, nullptr);
+
 
     // Start event-driven connection attempt without blocking message processing
     SetTimer(g_hWndMsg, TIMER_CONNECT, 50, nullptr);
@@ -597,11 +723,12 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     g_stopping = true;
+    if (g_pDesktopManager && !g_reconnect) ApplyAllWallpapers(g_pDesktopManager, true);
     // Unregister callbacks and release proxies on their owning apartment.
     if (g_hWndMsg) {
         KillTimer(g_hWndMsg, TIMER_CONNECT);
         KillTimer(g_hWndMsg, TIMER_SYNC);
-        KillTimer(g_hWndMsg, TIMER_POLL);
+        KillTimer(g_hWndMsg, TIMER_RETRY);
     }
     DisconnectShell();
 
