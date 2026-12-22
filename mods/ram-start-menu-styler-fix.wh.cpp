@@ -4,7 +4,7 @@
 // @name:it-IT      Ram Start Menu Styler Fix (larghezza fissa)
 // @description     Fork of Windows 11 Start Menu Styler: TranslucentStartMenu with fixed narrow width and 6 pinned columns
 // @description:it-IT Fork di Windows 11 Start Menu Styler: TranslucentStartMenu con larghezza stretta fissa e 6 colonne di app ancorate
-// @version         1.8.1
+// @version         1.8.2
 // @author          Ram ByteStoreTech
 // @github          https://github.com/RamByteStoreTech
 // @include         StartMenuExperienceHost.exe
@@ -37,8 +37,11 @@ narrow Start width (default 650 px), 6 pinned columns, hides companion
 panels that widen the menu, and exposes width/columns/transparency in
 the mod settings (`ramFixedLayout`, `ramStartWidth`, `ramPinnedColumns`,
 `ramHideCompanion`, `ramTransparency`). The fixed-layout rules are
-applied after the theme and user control styles, in both the classic
-and redesigned Start layouts.
+applied after the selected theme but before user control styles, in
+both the classic and redesigned Start layouts, so explicit user
+control styles always win. The upstream daily theme-statistics
+request is disabled by default in this fork and only runs if the user
+enables `ramSubmitThemeStats`.
 
 **Disable the original Windows 11 Start Menu Styler before enabling
 this fork: the two mods must not run together.**
@@ -57,7 +60,10 @@ larghezza stretta fissa (predefinita 650 px), 6 colonne di app
 ancorate, nasconde i pannelli companion che allargano il menu ed espone
 larghezza/colonne/trasparenza nelle impostazioni. **Disattiva lo Styler
 originale prima di attivare questo fork: le due mod non devono
-funzionare insieme.**
+funzionare insieme.** Le regole di layout sono applicate dopo il tema
+ma prima dei Control styles dell'utente, che hanno sempre precedenza.
+La richiesta giornaliera di statistiche sul tema dell'originale e
+disattivata di default (`ramSubmitThemeStats`).
 
 # Windows 11 Start Menu Styler (upstream)
 
@@ -562,6 +568,18 @@ from the **TranslucentTB** project.
   $description:it-IT: >-
     Valore alfa usato dal fork per lo sfondo principale TranslucentStartMenu.
     37 e il valore originale del tema; piu basso = piu trasparente.
+- ramSubmitThemeStats: false
+  $name: Submit theme statistics (upstream)
+  $name:it-IT: Invia statistiche tema (originale)
+  $description: >-
+    Opt-in only: enables the upstream daily request that reports the
+    selected theme name for usage statistics. Disabled by default in
+    this fork; no request is made while this is off.
+  $description:it-IT: >-
+    Solo su scelta esplicita: attiva la richiesta giornaliera
+    dell'originale che segnala il nome del tema scelto per statistiche
+    d'uso. Disattivata di default in questo fork; nessuna richiesta
+    viene fatta finche resta spenta.
 - styleConstants: [""]
   $name: Style constants
   $description: >-
@@ -21297,9 +21315,11 @@ const Theme* GetSelectedTheme(bool useNewLayoutVariant) {
 
 
 // Ram ByteStoreTech fork: fixed narrow Start layout.
-// Applied after the selected theme and user control styles so Windows'
-// Automatic 6/8-column choice cannot widen the menu again. Multiple
-// classic/redesigned targets are intentional fallbacks for Insider builds.
+// Applied after the selected theme but before user control styles, so
+// Windows' Automatic 6/8-column choice cannot widen the menu again by
+// default, while explicit user control styles always take precedence.
+// Multiple classic/redesigned targets are intentional fallbacks for
+// Insider builds.
 void RamAddFixedLayoutRules() {
     if (!Wh_GetIntSetting(L"ramFixedLayout")) {
         Wh_Log(L"Ram fixed layout disabled in settings");
@@ -21435,6 +21455,10 @@ void ProcessAllStylesFromSettings() {
         }
     }
 
+    // Fork fixed-layout defaults: after the theme, before user control
+    // styles, so user rules win on duplicate properties.
+    RamAddFixedLayoutRules();
+
     for (int i = 0;; i++) {
         try {
             if (!ProcessSingleTargetStylesFromSettings(i, styleConstants)) {
@@ -21446,8 +21470,6 @@ void ProcessAllStylesFromSettings() {
             Wh_Log(L"Error: %S", ex.what());
         }
     }
-
-    RamAddFixedLayoutRules();
 
     g_resourceVariables = ProcessResourceVariablesFromSettings(
         styleConstants,
@@ -22101,6 +22123,13 @@ std::optional<bool> IsOsFeatureEnabled(UINT32 featureId) {
 PTP_TIMER g_statsTimer;
 
 bool StartStatsTimer() {
+    // Fork change: the upstream daily theme-statistics request is
+    // opt-in only and disabled by default.
+    if (!Wh_GetIntSetting(L"ramSubmitThemeStats")) {
+        Wh_Log(L"Theme stats submission disabled (ramSubmitThemeStats off)");
+        return false;
+    }
+
     static constexpr WCHAR kStatsBaseUrl[] =
         L"https://github.com/ramensoftware/"
         L"windows-11-start-menu-styling-guide/"
