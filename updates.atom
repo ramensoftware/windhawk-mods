@@ -2,12 +2,36 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-22T07:04:31.000Z</updated>
+    <updated>2026-12-22T08:01:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Charging Animation 1.2.0]]></title>
+        <id>https://windhawk.net/mods/charging-animation#c87e720ef1cd25af8aea829669dcf0e8a21a86b3</id>
+        <link href="https://windhawk.net/mods/charging-animation"/>
+        <updated>2026-12-22T08:01:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added four new background animations: Soft Bloom, Glass Sheen, Caustic Ripples, and Mica Drift.</li>
+<li>Added four new card styles: Fluent Banner, Fluent Inline, Fluent Meter, and Fluent Slider.</li>
+<li>Added battery alerts: low battery and charging milestone notifications with an optional sound and card. All alert options are off by default.</li>
+<li>Added a Monitor setting to choose between the monitor under the cursor and the primary monitor.</li>
+<li>Added a Theme setting for the stats panel (Follow Windows Theme, Dark, Light).</li>
+<li>Added a Volume setting for sounds, and expanded WAV support to 24-bit, 32-bit, and 32-bit float files. System sound aliases also fall back to the machine-wide default sound scheme.</li>
+<li>The red low-battery state on cards now follows the configured low battery level instead of a fixed 20%.</li>
+<li>Fixed alert captions not showing in Halo Dial, Half Gauge, and Dot Matrix, or disappearing when Details is off.</li>
+<li>Fixed low battery alerts not firing when the charger is unplugged shortly after being plugged in.</li>
+<li>Quiet mode now skips alerts as well.</li>
+<li>Rewrote the readme with compact tables and bullets, and shortened the longest setting descriptions.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DpakB</name>
+            <uri>https://github.com/DeepakBalaraman</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Dynamic Island for Windows 1.5.1]]></title>
         <id>https://windhawk.net/mods/dynamic-island-for-windows#ee06fda5b03314a188706b9c97cd7f338486c151</id>
@@ -569,28 +593,6 @@ mod.</li>
         <author>
             <name>Dingtaiqi</name>
             <uri>https://github.com/Dingtaiqi</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.1.3]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#03f5e2d6478be672699780a1966540b60beda2c3</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-20T11:02:11.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the mod being enabled but invisible on some newer Windows builds. Thanks to Ladis92 for finding the cause.</li>
-<li>New: air quality card (US AQI, PM2.5, PM10) in the forecast panel, with a setting to turn it off.</li>
-<li>Two-finger touchpad scrolling now works in the forecast panel.</li>
-<li>In energy saver mode the sky stays on the taskbar (still, not animated), so the text on it stays readable.</li>
-<li>The mod logs why it can't find the taskbar, which helps with bug reports.</li>
-<li>New: tap an hour in the hourly forecast and the sky, temperature and cards switch to that hour. Tap it again, or &quot;Now&quot;, to go back. Requested in ramensoftware/windhawk-mods#8488.</li>
-<li>The stat cards tilt slightly under the mouse like a 3D card instead of highlighting.</li>
-<li>The taskbar capsule now fits its text instead of leaving empty space. Requested in ramensoftware/windhawk-mods#8487.</li>
-<li>Air quality older than 3 hours is no longer shown, and it isn't requested after a failed forecast.</li>
-</ul>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
         </author>
     </entry>
 </feed>

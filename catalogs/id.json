@@ -2307,13 +2307,13 @@
         "ratingUsers": 89,
         "reviews": 0,
         "trendingSorting": 13.40542722206452,
-        "updated": 1795572072000,
+        "updated": 1797926464000,
         "users": 4170
       },
       "metadata": {
         "author": "DpakB",
         "compilerOptions": "-luser32 -lgdi32 -lshell32 -ladvapi32 -lwinmm",
-        "description": "Plays an animation and a battery card, with optional sound, when the charger is plugged in or unplugged. Eleven effects and eleven card styles.",
+        "description": "Plays an animation and a battery card, with sound, on power events and battery alerts. Fifteen effects and fifteen card styles.",
         "donateUrl": "https://buymeacoffee.com/dpakb",
         "github": "https://github.com/DeepakBalaraman",
         "homepage": "https://dpakb.com",
@@ -2323,7 +2323,7 @@
         "license": "MIT",
         "name": "Charging Animation",
         "twitter": "https://twitter.com/dpakb_",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "charging-sound": {
