@@ -55,8 +55,8 @@ turn it off.
 Open Windhawk, select **Double-Tap Caps Lock**, then **Settings**.
 
 - **Double-tap interval (ms)**: the longest time allowed from the first press
-  to the second. Default: 400. Range: 150 to 1000; values outside it are
-  treated as the nearest limit.
+  to the second. Default: 400. Range: 150 to 1000; values below 150 count as
+  150, values above 1000 count as 1000, and 0 uses the default.
   - Double taps not registering? Raise the value.
   - Still getting accidental toggles? Lower it.
 
@@ -66,8 +66,8 @@ Changes apply when you click **Save settings**.
 
 - The mod runs in Windhawk's own process and uses a low-level keyboard hook.
   Windows doesn't pass key presses to such a hook while an app running as
-  administrator is in focus, unless Windhawk itself runs as administrator. In
-  that case Caps Lock behaves normally there.
+  administrator is in focus, so Caps Lock behaves normally there. (This
+  doesn't apply to portable Windhawk started as administrator.)
 - On secure screens such as the sign-in screen, the lock screen and UAC
   prompts, Caps Lock behaves normally.
 - Caps Lock presses sent by software, such as the on-screen keyboard or a
@@ -119,7 +119,7 @@ class TapGate {
     enum class Press { Up, Blocked, Passed };
     Press press_ = Press::Up;
     bool pending_ = false;
-    std::uint64_t first_ = 0;
+    DWORD first_ = 0;
     unsigned interval_ = 0;
 
 public:
@@ -128,7 +128,7 @@ public:
 
     void cancel() { pending_ = false; }
 
-    bool allowCaps(bool down, std::uint64_t now, unsigned interval) {
+    bool allowCaps(bool down, DWORD now, unsigned interval) {
         if (!down) {
             const bool pass = press_ != Press::Blocked;
             press_ = Press::Up;
@@ -170,7 +170,10 @@ LRESULT CALLBACK keyboard(int code, WPARAM message, LPARAM data) {
         if (down || up) {
             const auto* event = reinterpret_cast<const KBDLLHOOKSTRUCT*>(data);
             if (event->vkCode == VK_CAPITAL) {
-                if (!gate.allowCaps(down, GetTickCount64(),
+                // Use the input event's own timestamp, so a delayed callback
+                // can't stretch or shrink the gap. DWORD subtraction handles
+                // the 49.7-day wraparound.
+                if (!gate.allowCaps(down, event->time,
                                     interval.load(std::memory_order_relaxed))) {
                     return 1;
                 }
