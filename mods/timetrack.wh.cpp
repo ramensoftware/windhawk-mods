@@ -18,12 +18,16 @@
 ![TimeTrack Obsidian and Jade Dashboard](https://raw.githubusercontent.com/Dev-StudioCode/TimeTrack/main/preview.png)
 
 A native, clutter-free screen time dashboard crafted for clean Windows
-setups. Click the pinned TimeTrack icon on your taskbar to glide open an
-Obsidian dark or crisp light flyout showing where your day went, how today
-compares to yesterday, and which apps pull the most focus.
+setups. Click the TimeTrack icon on your taskbar to glide open an Obsidian
+dark or crisp light flyout showing where your day went, how today compares
+to yesterday, and which apps pull the most focus.
+
+> **Tip:** To keep TimeTrack visible right on your Windows 11 taskbar, drag its
+> tray icon out of the overflow chevron (`^`) onto the taskbar, or enable it
+> under **Settings > Personalization > Taskbar > Other system tray icons**.
 
 ### Why You Will Love It
-* **Instant Taskbar Insights:** Pinned right on your taskbar for one-click
+* **Instant Taskbar Insights:** Click the TimeTrack taskbar icon for one-click
   access to today's screen time, PC unlocks, and yesterday's pace.
 * **Built for Custom & Glass Themes:** Adapts automatically to Windows Dark
   (`Obsidian & Jade`) or Light (`Sage Pearl`) so it pairs naturally with
@@ -58,10 +62,10 @@ compares to yesterday, and which apps pull the most focus.
   standalone tool mod without injecting into `explorer.exe` or other apps.
 * **100% Offline & Per-User Protected Storage:** Zero network requests. Saves
   atomic JSON snapshots (`timetrack_today.json` + midnight archival into
-  `history/YYYY-MM-DD.json`) isolated per Windows user SID with owner-only ACLs.
+  `history/YYYY-MM-DD.json`) isolated per Windows user SID with ACLs
+  restricted to that user, `SYSTEM`, and `Administrators`.
 * **Ultra-Light Native C++23:** Built directly on Win32, Direct2D, DirectWrite
-  (`tabular-nums`), WIC icons, and `NIF_GUID` pinning, releasing graphics
-  surfaces whenever hidden.
+  (`tabular-nums`), and WIC icons, releasing graphics surfaces whenever hidden.
 
 ---
 
@@ -94,9 +98,6 @@ Source Code & Support: [GitHub Repository](https://github.com/Dev-StudioCode/Tim
 // ==/WindhawkModSettings==
 
 // clang-format off
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
 #include <windows.h>
 #include <d2d1.h>
 #include <dwmapi.h>
@@ -136,13 +137,6 @@ constexpr UINT WM_APP_STOP = WM_APP + 1;
 
 constexpr UINT_PTR ID_MENU_OPEN_FOLDER = 2003;
 constexpr UINT_PTR ID_MENU_RESET_CONFIRM = 2004;
-
-// Stable GUID for Windows 11 taskbar notification pinning & identity.
-constexpr GUID kTimeTrackTrayGuid = {
-    0x7B4E91C2,
-    0x3D5A,
-    0x4E8F,
-    {0xA1, 0x9C, 0x2F, 0x6B, 0x84, 0x10, 0xD3, 0x57}};
 
 // 40x40 TimeTrack Logo 2 PNG (Base64)
 constexpr char kTimeTrackLogoB64[] =
@@ -266,6 +260,7 @@ struct AppDisplayMeta {
     std::wstring friendlyName;
     std::wstring exePath;
     IWICBitmapSource* wicIcon = nullptr;
+    bool nameAttempted = false;
     bool pathIconAttempted = false;
     bool hwndIconAttempted = false;
     bool pidScanAttempted = false;
@@ -328,8 +323,6 @@ NOTIFYICONDATAW g_nid = {};
 HICON g_trayIcon = nullptr;
 bool g_ownsTrayIcon = false;
 bool g_trayIconAdded = false;
-bool g_trayPromoteChecked = false;
-int g_trayPromoteAttempts = 0;
 bool g_wtsRegistered = false;
 bool g_trayClassRegistered = false;
 bool g_flyoutClassRegistered = false;
@@ -1173,8 +1166,9 @@ void LoadTodayStatsFromFile() {
                 if (meta.exePath.empty() && !exePath.empty()) {
                     meta.exePath = exePath;
                 }
-                if (meta.friendlyName.empty() && !meta.exePath.empty()) {
+                if (!meta.nameAttempted && !meta.exePath.empty()) {
                     meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
+                    meta.nameAttempted = true;
                 }
             }
 
@@ -1313,13 +1307,13 @@ void UpdateAppMetadataCache(const std::wstring& key,
     if (meta.exePath.empty() && !exePath.empty()) {
         meta.exePath = exePath;
     }
-    if (!meta.exePath.empty() &&
-        (meta.friendlyName.empty() ||
-         _wcsicmp(meta.friendlyName.c_str(),
-                  StripExeExtension(exeName).c_str()) == 0)) {
+    if (!meta.nameAttempted && !meta.exePath.empty()) {
         meta.friendlyName = ReadExeFriendlyName(meta.exePath, exeName);
+        meta.nameAttempted = true;
     } else if (meta.friendlyName.empty()) {
-        meta.friendlyName = StripExeExtension(exeName);
+        meta.friendlyName = (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0)
+                                ? L"File Explorer"
+                                : StripExeExtension(exeName);
     }
 
     if (meta.wicIcon || g_appMetaCache.size() > kMaxCachedIcons) {
@@ -1331,14 +1325,14 @@ void UpdateAppMetadataCache(const std::wstring& key,
         meta.hwndIconAttempted = true;
         DWORD_PTR iconRes = 0;
         if (SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0,
-                                SMTO_ABORTIFHUNG, 60, &iconRes) &&
+                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
             iconRes) {
             meta.wicIcon =
                 ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
         }
         if (!meta.wicIcon &&
             SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0,
-                                SMTO_ABORTIFHUNG, 60, &iconRes) &&
+                                SMTO_ABORTIFHUNG | SMTO_BLOCK, 60, &iconRes) &&
             iconRes) {
             meta.wicIcon =
                 ConvertHiconToWicBitmap(reinterpret_cast<HICON>(iconRes));
@@ -1386,8 +1380,9 @@ std::wstring LookupAppPathsRegistry(const std::wstring& exeName) {
         WCHAR buf[1024] = {};
         DWORD bufBytes = sizeof(buf);
         DWORD type = 0;
-        if (RegGetValueW(root, subKey.c_str(), nullptr, RRF_RT_REG_SZ, &type,
-                         buf, &bufBytes) == ERROR_SUCCESS &&
+        if (RegGetValueW(root, subKey.c_str(), nullptr,
+                         RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, &type, buf,
+                         &bufBytes) == ERROR_SUCCESS &&
             buf[0] != L'\0') {
             std::wstring candidate(buf);
             if (!candidate.empty() && candidate.front() == L'"' &&
@@ -1521,7 +1516,6 @@ std::wstring GetFriendlyAppName(const std::wstring& exeName) {
         return it->second.friendlyName;
     }
 
-    // Try resolving from common Windows system path on demand for cached history.
     if (_wcsicmp(exeName.c_str(), L"explorer.exe") == 0) {
         return L"File Explorer";
     }
@@ -2262,6 +2256,17 @@ void RenderFlyout(HWND hwnd) {
         static_cast<UINT32>((std::max)(1L, rcClient.right - rcClient.left)),
         static_cast<UINT32>((std::max)(1L, rcClient.bottom - rcClient.top))};
 
+    auto sortedApps = GetSortedTodayApps();
+    int totalApps = static_cast<int>(sortedApps.size());
+    int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
+    g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
+    int visibleRowsPre = (std::min)(
+        kMaxVisibleAppRows, static_cast<int>((std::max)(size_t{1}, sortedApps.size())));
+    if (!sortedApps.empty()) {
+        ResolveMissingVisibleAppMetadata(sortedApps, g_appScrollOffset,
+                                         visibleRowsPre);
+    }
+
     if (!g_renderTarget) {
         D2D1_RENDER_TARGET_PROPERTIES rtProps{};
         rtProps.type = D2D1_RENDER_TARGET_TYPE_DEFAULT;
@@ -2283,11 +2288,6 @@ void RenderFlyout(HWND hwnd) {
 
     ThemePalette pal = GetActivePalette();
     UpdateFlyoutDwmChrome(hwnd, pal);
-
-    auto sortedApps = GetSortedTodayApps();
-    int totalApps = static_cast<int>(sortedApps.size());
-    int maxOffset = (std::max)(0, totalApps - kMaxVisibleAppRows);
-    g_appScrollOffset = std::clamp(g_appScrollOffset, 0, maxOffset);
 
     ID2D1SolidColorBrush* solid = nullptr;
     if (FAILED(g_renderTarget->CreateSolidColorBrush(pal.card, &solid)) ||
@@ -2813,11 +2813,6 @@ void RenderFlyout(HWND hwnd) {
                         appsCard.bottom - kCardPadDip};
         g_visibleAppRowsRendered = 0;
 
-        if (!sortedApps.empty()) {
-            ResolveMissingVisibleAppMetadata(sortedApps, g_appScrollOffset,
-                                             visibleRows);
-        }
-
         if (sortedApps.empty()) {
             DrawTextBox(
                 g_renderTarget,
@@ -3008,18 +3003,9 @@ void PositionAndShowFlyout() {
     RECT iconRect{};
     NOTIFYICONIDENTIFIER nii{};
     nii.cbSize = sizeof(nii);
-    nii.guidItem = kTimeTrackTrayGuid;
-    bool gotRect =
-        g_trayIconAdded &&
-        SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
-    if (!gotRect && g_trayIconAdded) {
-        ZeroMemory(&nii, sizeof(nii));
-        nii.cbSize = sizeof(nii);
-        nii.hWnd = g_trayHwnd;
-        nii.uID = 1;
-        gotRect = SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect));
-    }
-    if (gotRect) {
+    nii.hWnd = g_trayHwnd;
+    nii.uID = 1;
+    if (g_trayIconAdded && SUCCEEDED(Shell_NotifyIconGetRect(&nii, &iconRect))) {
         anchor.x = (iconRect.left + iconRect.right) / 2;
         anchor.y = (iconRect.top + iconRect.bottom) / 2;
     } else {
@@ -3193,83 +3179,6 @@ void RemoveTrayIcon() {
     g_lastTrayTip.clear();
 }
 
-void PromoteTrayIconIfUnset() {
-    if (g_trayPromoteChecked) {
-        return;
-    }
-
-    WCHAR targetGuid[64] = {};
-    if (StringFromGUID2(kTimeTrackTrayGuid, targetGuid,
-                        ARRAYSIZE(targetGuid)) <= 0) {
-        g_trayPromoteChecked = true;
-        return;
-    }
-
-    HKEY hRoot = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER,
-                      L"Control Panel\\NotifyIconSettings", 0,
-                      KEY_ENUMERATE_SUB_KEYS, &hRoot) != ERROR_SUCCESS) {
-        return;
-    }
-
-    bool found = false;
-    WCHAR subName[128] = {};
-    for (DWORD idx = 0;; ++idx) {
-        DWORD subLen = ARRAYSIZE(subName);
-        LSTATUS st = RegEnumKeyExW(hRoot, idx, subName, &subLen, nullptr,
-                                   nullptr, nullptr, nullptr);
-        if (st == ERROR_NO_MORE_ITEMS) {
-            break;
-        }
-        if (st != ERROR_SUCCESS) {
-            continue;
-        }
-
-        HKEY hSub = nullptr;
-        if (RegOpenKeyExW(hRoot, subName, 0, KEY_READ, &hSub) !=
-            ERROR_SUCCESS) {
-            continue;
-        }
-
-        WCHAR guidVal[64] = {};
-        DWORD guidBytes = sizeof(guidVal);
-        DWORD type = 0;
-        if (RegQueryValueExW(hSub, L"IconGuid", nullptr, &type,
-                             reinterpret_cast<LPBYTE>(guidVal),
-                             &guidBytes) == ERROR_SUCCESS &&
-            type == REG_SZ && _wcsicmp(guidVal, targetGuid) == 0) {
-            found = true;
-            DWORD promoted = 0;
-            DWORD promBytes = sizeof(promoted);
-            DWORD promType = 0;
-            LSTATUS qProm = RegQueryValueExW(
-                hSub, L"IsPromoted", nullptr, &promType,
-                reinterpret_cast<LPBYTE>(&promoted), &promBytes);
-            RegCloseKey(hSub);
-
-            if (qProm == ERROR_FILE_NOT_FOUND) {
-                HKEY hWrite = nullptr;
-                if (RegOpenKeyExW(hRoot, subName, 0, KEY_SET_VALUE, &hWrite) ==
-                    ERROR_SUCCESS) {
-                    DWORD one = 1;
-                    RegSetValueExW(hWrite, L"IsPromoted", 0, REG_DWORD,
-                                   reinterpret_cast<const BYTE*>(&one),
-                                   sizeof(one));
-                    RegCloseKey(hWrite);
-                }
-            }
-            g_trayPromoteChecked = true;
-            break;
-        }
-        RegCloseKey(hSub);
-    }
-
-    RegCloseKey(hRoot);
-    if (!found && ++g_trayPromoteAttempts >= 15) {
-        g_trayPromoteChecked = true;
-    }
-}
-
 void UpdateTrayTooltip() {
     if (!g_trayIconAdded || !g_trayHwnd) {
         return;
@@ -3312,19 +3221,15 @@ void SyncTrayIconVisibility() {
         g_nid.cbSize = sizeof(NOTIFYICONDATAW);
         g_nid.hWnd = g_trayHwnd;
         g_nid.uID = 1;
-        g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_GUID;
+        g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         g_nid.uCallbackMessage = WM_TRAYICON;
         g_nid.hIcon = g_trayIcon;
-        g_nid.guidItem = kTimeTrackTrayGuid;
         StringCchCopyW(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
                        L"TimeTrack: Starting...");
 
         if (Shell_NotifyIconW(NIM_ADD, &g_nid)) {
             g_trayIconAdded = true;
-            g_trayPromoteChecked = false;
-            g_trayPromoteAttempts = 0;
             g_lastTrayTip.clear();
-            PromoteTrayIconIfUnset();
             UpdateTrayTooltip();
         }
     } else if (!g_settings.showTrayIcon && g_trayIconAdded) {
@@ -3837,6 +3742,11 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST, kFlyoutWndClass, L"TimeTrack",
         WS_POPUP, 0, 0, 384, 480, g_trayHwnd, nullptr, hInst, nullptr);
 
+    if (g_msgTaskbarCreated != 0) {
+        ChangeWindowMessageFilterEx(g_trayHwnd, g_msgTaskbarCreated,
+                                    MSGFLT_ALLOW, nullptr);
+    }
+
     g_trayHwndAtomic.store(g_trayHwnd);
     g_wtsRegistered =
         WTSRegisterSessionNotification(g_trayHwnd, NOTIFY_FOR_THIS_SESSION) !=
@@ -3903,9 +3813,6 @@ DWORD WINAPI TimeTrackWorkerThread(LPVOID) {
             }
 
             OnTrackingTick(elapsedSec);
-            if (g_trayIconAdded && !g_trayPromoteChecked) {
-                PromoteTrayIconIfUnset();
-            }
             UpdateTrayTooltip();
             if (g_flyoutVisible && g_flyoutHwnd) {
                 InvalidateRect(g_flyoutHwnd, nullptr, FALSE);
