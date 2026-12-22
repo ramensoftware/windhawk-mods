@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.1
+// @version         2.2
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -663,6 +663,21 @@
   $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
   $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
   $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
+- showOnMaximized: false
+  $name: Show Border on Maximized Windows
+  $name:pt-PT: Mostrar contorno em janelas maximizadas
+  $name:pt-BR: Mostrar borda em janelas maximizadas
+  $name:fr-FR: Afficher la bordure sur les fenêtres maximisées
+  $name:de-DE: Rahmen bei maximierten Fenstern anzeigen
+  $name:it-IT: Mostra il bordo sulle finestre ingrandite
+  $name:es-ES: Mostrar borde en ventanas maximizadas
+  $description: Also draws the border around maximized windows. It is drawn just inside the window, with square corners, so it is never cut off by the screen or the taskbar.
+  $description:pt-PT: Desenha também o contorno em janelas maximizadas. É desenhado logo por dentro da janela, com cantos retos, por isso nunca fica cortado pelo ecrã ou pela barra de tarefas.
+  $description:pt-BR: Desenha também a borda em janelas maximizadas. Ela é desenhada logo por dentro da janela, com cantos retos, então nunca fica cortada pela tela ou pela barra de tarefas.
+  $description:fr-FR: Dessine aussi la bordure autour des fenêtres maximisées. Elle est tracée juste à l'intérieur de la fenêtre, avec des coins carrés, et n'est donc jamais coupée par l'écran ou la barre des tâches.
+  $description:de-DE: Zeichnet den Rahmen auch bei maximierten Fenstern. Er liegt direkt innerhalb des Fensters mit eckigen Ecken und wird so nie von Bildschirm oder Taskleiste abgeschnitten.
+  $description:it-IT: Disegna il bordo anche attorno alle finestre ingrandite. Viene disegnato appena all'interno della finestra, con angoli squadrati, quindi non viene mai tagliato dallo schermo o dalla barra delle applicazioni.
+  $description:es-ES: Dibuja también el borde en las ventanas maximizadas. Se dibuja justo dentro de la ventana, con esquinas rectas, así que nunca queda cortado por la pantalla ni por la barra de tareas.
 - skipFullscreen: false
   $name: Skip Fullscreen Windows
   $name:pt-PT: Ignorar janelas em ecrã inteiro
@@ -714,7 +729,8 @@ The mod runs in its own dedicated process, so it never loads into Explorer.
 Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
 glow, border opacity, a fade-in effect, reversible animation, and a per-program
 exclusion list.
-New in 2.1: borders stay inside the screen when a window touches its edge, the
+New since 2.0: borders stay inside the screen and above the taskbar when a window touches
+its edge, an option shows the border on maximized windows, the
 mod can round (or square) the corners of the windows themselves on Windows 11,
 the active border can be kept still for a calmer look, and the auto-hide taskbar
 now also appears under almost-maximized windows.
@@ -880,6 +896,7 @@ struct {
     int windowCorners;  // 0 unchanged, 1 round, 2 small, 3 square
     bool fadeIn;
     bool skipFullscreen;
+    bool showOnMaximized;
     std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
@@ -1141,7 +1158,8 @@ bool IsWindowIgnored(HWND hwnd) {
     if (g_settings.skipFullscreen && isFullscreen()) return true;
 
     WINDOWPLACEMENT wp = {sizeof(WINDOWPLACEMENT)};
-    if (GetWindowPlacement(hwnd, &wp) && wp.showCmd == SW_SHOWMAXIMIZED && !isFullscreen()) {
+    if (!g_settings.showOnMaximized && GetWindowPlacement(hwnd, &wp) &&
+        wp.showCmd == SW_SHOWMAXIMIZED && !isFullscreen()) {
         return true;
     }
 
@@ -1501,8 +1519,11 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
     HMONITOR monitor = MonitorFromWindow(targetWnd, MONITOR_DEFAULTTONEAREST);
     const bool haveMonitor = monitor && GetMonitorInfoW(monitor, &monitorInfo);
     int inset[4] = {0, 0, 0, 0};  // left, top, right, bottom
-    if (g_settings.keepInsideScreen && haveMonitor) {
+    if ((g_settings.keepInsideScreen || IsZoomed(targetWnd)) && haveMonitor) {
         const RECT& mon = monitorInfo.rcMonitor;
+        // The work area excludes the taskbar and other docked bars, which are
+        // drawn above the overlay and would hide the part of the border under them.
+        const RECT& work = monitorInfo.rcWork;
         const int reach = offset + (int)ceilf(GetStrokeExteriorMargin());
         constexpr int tolerance = 2;
         auto hasNeighbour = [&](LONG px, LONG py) {
@@ -1511,20 +1532,41 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
         };
         const LONG midX = std::max(mon.left, std::min(mon.right - 1, (rect.left + rect.right) / 2));
         const LONG midY = std::max(mon.top, std::min(mon.bottom - 1, (rect.top + rect.bottom) / 2));
-        if (rect.left >= mon.left - tolerance && rect.left - reach < mon.left &&
-            !hasNeighbour(mon.left - 1, midY)) {
+        // Left: the work-area edge first, then the monitor edge.
+        if (rect.left >= work.left - tolerance) {
+            if (rect.left - reach < work.left &&
+                (work.left != mon.left || !hasNeighbour(mon.left - 1, midY))) {
+                inset[0] = work.left - (rect.left - reach);
+            }
+        } else if (rect.left >= mon.left - tolerance && rect.left - reach < mon.left &&
+                   !hasNeighbour(mon.left - 1, midY)) {
             inset[0] = mon.left - (rect.left - reach);
         }
-        if (rect.top >= mon.top - tolerance && rect.top - reach < mon.top &&
-            !hasNeighbour(midX, mon.top - 1)) {
+        if (rect.top >= work.top - tolerance) {
+            if (rect.top - reach < work.top &&
+                (work.top != mon.top || !hasNeighbour(midX, mon.top - 1))) {
+                inset[1] = work.top - (rect.top - reach);
+            }
+        } else if (rect.top >= mon.top - tolerance && rect.top - reach < mon.top &&
+                   !hasNeighbour(midX, mon.top - 1)) {
             inset[1] = mon.top - (rect.top - reach);
         }
-        if (rect.right <= mon.right + tolerance && rect.right + reach > mon.right &&
-            !hasNeighbour(mon.right, midY)) {
+        if (rect.right <= work.right + tolerance) {
+            if (rect.right + reach > work.right &&
+                (work.right != mon.right || !hasNeighbour(mon.right, midY))) {
+                inset[2] = (rect.right + reach) - work.right;
+            }
+        } else if (rect.right <= mon.right + tolerance && rect.right + reach > mon.right &&
+                   !hasNeighbour(mon.right, midY)) {
             inset[2] = (rect.right + reach) - mon.right;
         }
-        if (rect.bottom <= mon.bottom + tolerance && rect.bottom + reach > mon.bottom &&
-            !hasNeighbour(midX, mon.bottom)) {
+        if (rect.bottom <= work.bottom + tolerance) {
+            if (rect.bottom + reach > work.bottom &&
+                (work.bottom != mon.bottom || !hasNeighbour(midX, mon.bottom))) {
+                inset[3] = (rect.bottom + reach) - work.bottom;
+            }
+        } else if (rect.bottom <= mon.bottom + tolerance && rect.bottom + reach > mon.bottom &&
+                   !hasNeighbour(midX, mon.bottom)) {
             inset[3] = (rect.bottom + reach) - mon.bottom;
         }
     }
@@ -2384,6 +2426,7 @@ void LoadSettings() {
     }
     g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
     g_settings.skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
+    g_settings.showOnMaximized = Wh_GetIntSetting(L"showOnMaximized") != 0;
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
         PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
