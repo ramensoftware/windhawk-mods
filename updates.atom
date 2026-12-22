@@ -2,12 +2,47 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-22T19:02:28.000Z</updated>
+    <updated>2026-12-22T20:04:25.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer New Look 1.2.0]]></title>
+        <id>https://windhawk.net/mods/explorer-new-look#2d42bd08504aab91e9c2ba95db6ed89c80856618</id>
+        <link href="https://windhawk.net/mods/explorer-new-look"/>
+        <updated>2026-12-22T20:04:25.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Expand folders in This PC: an arrow next to each drive in the sidebar shows its folders as a tree, like File Explorer's navigation pane (on by default)</li>
+<li>Show folder sizes in the file list: the Size column shows the size of folders on local drives too, counted in the background (off by default)</li>
+<li>Show organizational OneDrive: your work or school OneDrive and your organization's synced folders in the sidebar after This PC (off by default)</li>
+</ul>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Sharp & Flush 0.7]]></title>
+        <id>https://windhawk.net/mods/sharp-and-flush#f2f818ddbb1d3da8334569a9f1ecb949e520e1cb</id>
+        <link href="https://windhawk.net/mods/sharp-and-flush"/>
+        <updated>2026-12-22T20:04:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li><strong>Thumbnails on every monitor:</strong> explorer keeps an island per taskbar, all on the taskbar's thread. Each now has its own state (learned from the regions explorer sets), so cards sit flush on every monitor, at any thumbnail size or taskbar button spacing.</li>
+<li><strong>Tooltips and taskbar popups:</strong> the gap is measured at every placement (XAML can place a popup twice as it opens), so there's no jump and Windows' rise animation is kept.</li>
+<li><strong>Tray icon menus (sound, clock):</strong> the popup window is cut at the taskbar's edge while it rises, so the menu comes from behind the taskbar instead of sliding over it.</li>
+<li><strong>Quick Settings media card:</strong> rests on the panel below it with one line between them, the way notifications meet the calendar.</li>
+<li><strong>Button menus:</strong> a menu that grows after it opens (rows another mod adds) is moved up so it stays on the taskbar.</li>
+<li><strong>Tray overflow:</strong> the shift is now the container's padding, so Windows resetting the icon list's margin can't split it from its background (the top row used to end up against the edge).</li>
+</ul>
+]]></content>
+        <author>
+            <name>akilluminati47</name>
+            <uri>https://github.com/akilluminati47</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer Command Bar 1.4.0]]></title>
         <id>https://windhawk.net/mods/explorer-command-bar#5333b4646a24c7ddc30130e513700a8f338b820d</id>
@@ -362,42 +397,6 @@ Document List.</p>
         <author>
             <name>alkali210</name>
             <uri>https://github.com/alkali210</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Translucent ChatGPT 1.1]]></title>
-        <id>https://windhawk.net/mods/translucent-chatgpt#f4161a3c77b1bd949a11df17a11751044d428344</id>
-        <link href="https://windhawk.net/mods/translucent-chatgpt"/>
-        <updated>2026-12-21T14:03:44.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Live settings (experimental).</strong> Save in Windhawk to update open ChatGPT windows. A suspended window may catch up when you return to it.</li>
-<li><strong>Balanced</strong> is now the default for new installs. Custom sliders now set opacity from 0% to 100%. Leave either slider at <strong>-1</strong> to keep its saved 1.0 tint.</li>
-<li>Side chats now use the same message styling and opacity as the main chat.</li>
-<li>Hover over recent chats and projects to see previews, even with tooltips disabled.</li>
-<li>The composer formatting toolbar now blurs the content behind it and respects <strong>Use opaque context menus</strong>.</li>
-<li>Notification popups now use glass by default. Turn off <strong>Use translucent notification popups</strong> to restore the original appearance and animations.</li>
-<li>Improved transparency in headers, Settings, Spaces and file previews.</li>
-<li>Reduced layout work when expanding the sidebar and improved how chats keep your reading position as replies update.</li>
-<li><strong>Skydive (experimental, off by default).</strong> Add glass to the floating bar, task bubbles and taskbar animation, with a blue flower and solid tooltips. Restart Skydive after enabling it. Turning it off stops styling new surfaces.</li>
-</ul>
-]]></content>
-        <author>
-            <name>stephenrblake</name>
-            <uri>https://github.com/stephenrblake</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8.1 Action Center Restorer 3.1.0]]></title>
-        <id>https://windhawk.net/mods/win7-action-center-recreation#4a3487b91706f0c8523500c3b5d2b09f07a95530</id>
-        <link href="https://windhawk.net/mods/win7-action-center-recreation"/>
-        <updated>2026-12-21T13:02:01.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Improved the Action Center tray icon recovery after the taskbar restarts</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>

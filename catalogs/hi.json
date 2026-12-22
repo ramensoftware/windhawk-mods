@@ -8370,7 +8370,7 @@
         "ratingUsers": 96,
         "reviews": 2,
         "trendingSorting": 24.18107133274246,
-        "updated": 1797346852000,
+        "updated": 1797969865000,
         "users": 1562
       },
       "metadata": {
@@ -8388,7 +8388,7 @@
         ],
         "license": "MIT",
         "name": "Explorer New Look",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "explorer-no-help": {
@@ -18714,7 +18714,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796573108000,
+        "updated": 1797969859000,
         "users": 68
       },
       "metadata": {
@@ -18733,7 +18733,7 @@
           "ShellHost.exe"
         ],
         "name": "Sharp & Flush",
-        "version": "0.6"
+        "version": "0.7"
       }
     },
     "shell-animation-disabler": {

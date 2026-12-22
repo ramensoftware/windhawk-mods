@@ -1,3 +1,9 @@
+## 1.2.0 ([Dec 22, 2026](https://github.com/ramensoftware/windhawk-mods/blob/2d42bd08504aab91e9c2ba95db6ed89c80856618/mods/explorer-new-look.wh.cpp))
+
+- Expand folders in This PC: an arrow next to each drive in the sidebar shows its folders as a tree, like File Explorer's navigation pane (on by default)
+- Show folder sizes in the file list: the Size column shows the size of folders on local drives too, counted in the background (off by default)
+- Show organizational OneDrive: your work or school OneDrive and your organization's synced folders in the sidebar after This PC (off by default)
+
 ## 1.1.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8cb3ebc771c060e67c997acef2d94326546fa4fb/mods/explorer-new-look.wh.cpp))
 
 ### New
