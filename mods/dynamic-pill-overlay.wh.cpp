@@ -318,10 +318,18 @@ float Smooth01(float v) {
 #define SPI_GETCLIENTAREAANIMATION 0x1042
 #endif
 
-bool ReduceMotionEnabled() {
+bool g_reduceMotion = false;
+
+// Кэш: значение читается при старте окна и обновляется по WM_SETTINGCHANGE,
+// а не двумя SPI-вызовами на каждом кадре.
+void RefreshReduceMotion() {
     BOOL animations = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
-    return animations == FALSE;
+    g_reduceMotion = animations == FALSE;
+}
+
+bool ReduceMotionEnabled() {
+    return g_reduceMotion;
 }
 
 bool Signaled(HANDLE event, DWORD waitMs = 0) {
@@ -1606,6 +1614,7 @@ private:
 
     void RunWindow() {
         RefreshScreenMetrics();
+        RefreshReduceMotion();
         scale_ = GetDpiForWindow(hwnd_) / 96.0f;
         // Настройки могли смениться до создания окна — применяем их сейчас.
         if (g_settingsDirty.exchange(false)) {
@@ -2490,6 +2499,8 @@ private:
                 dirty_ = true;
                 return 0;
             case WM_SETTINGCHANGE:
+                // Reduce Motion мог смениться любым системным изменением.
+                RefreshReduceMotion();
                 // Это сообщение приходит часто; шрифты перечитываем только когда нужно.
                 if (wParam != SPI_SETNONCLIENTMETRICS) break;
                 [[fallthrough]];
