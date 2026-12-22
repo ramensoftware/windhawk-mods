@@ -9,7 +9,7 @@
 // @include         LockApp.exe
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -lwinhttp -lurlmon -liphlpapi
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -lwinhttp -liphlpapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -30,9 +30,12 @@ All-in-one **Windows 11 Lock Screen Video Player** with an integrated **HTC Sens
   - **Minimal Player Bar:** compact bottom capsule (`Prev / Play / Next`, seek bar, timer, mute & volume) that auto-dims after 3s of mouse inactivity and wakes on movement.
   - **Clean Ambient:** pure full-screen video wallpaper with all UI hidden and audio muted.
 - **HTC Sense Flip Clock & Media Controls:** animated flip-digit tiles, native locale date, keyboard layout & `CAPS` lock indicators, clickable seek bar, volume slider, and media buttons directly on the lock screen.
-- **3D Weather & Live Glass Effects:** auto-downloads 3D HTC Sense weather icons (`iamBiB/lovelace-htc-flipclock-weather`, MIT), fetches live weather & 4-hour forecast via Open-Meteo (city name, `lat,lon`, or auto IP geolocation), adapts day/night glass tint, and animates raindrops, lightning, snow, wind, and stars on the glass.
+- **3D Weather & Live Glass Effects:** when **Full HUD** and **Show HTC Weather & Telemetry HUD** are enabled, auto-downloads 3D HTC Sense weather icons (`raw.githubusercontent.com/iamBiB/lovelace-htc-flipclock-weather`), fetches live weather & 4-hour forecast via Open-Meteo (every 15 minutes and on settings change; if **Weather location** is empty, resolves approximate coordinates via `http://ip-api.com/json/?fields=lat,lon,city` over plain HTTP), adapts day/night glass tint, and animates raindrops, lightning, snow, wind, and stars on the glass. In **Minimal Player Bar** or **Clean Ambient** modes (or when Weather HUD is disabled), zero network or GPU telemetry requests are made.
 - **PC Telemetry & Flexible Layout:** live GPU load/temp, RAM usage, battery status, and network pills. Independently toggle Video, Clock, or Weather HUD, swap Left/Right corners, or move widgets to the Top.
-- **Diagnostic Logging:** optional rolling log (max 2 MB) saved to `LocalState\Logs\lsvp_debug.log` for easy bug reporting.
+- **Diagnostic Logging:** optional rolling log (disabled by default, max 2 MB) saved inside the mod storage folder (`Logs\lsvp_debug.log`) for easy bug reporting.
+
+## Why a Unified Mod?
+While separate mods exist for lock screen video wallpapers or clock styles alone, **Lock Screen Video Player** is built as a single integrated media-HUD experience inside `LockApp.exe`: the video player, interactive on-screen seek/playlist controls, per-video resume, HTC Sense Flip Clock, 3D Weather with live glass animations, and system telemetry share one unified visual language, adaptive day/night glass tint, and `Full HUD / Minimal Player Bar / Clean Ambient` mode switcher.
 
 ## Setup
 1. Open Explorer or `Win + R` and navigate to:
@@ -121,9 +124,9 @@ All-in-one **Windows 11 Lock Screen Video Player** with an integrated **HTC Sens
 - footerText: LOCKSCREEN
   $name: Clock bottom caption
   $description: Optional small text under the flip clock (leave empty to hide).
-- debugLog: true
-  $name: Save diagnostic log to LocalState\\Logs\\lsvp_debug.log
-  $description: Keep a rolling diagnostic log (max 2 MB) in LocalState\\Logs\\lsvp_debug.log for bug reports.
+- debugLog: false
+  $name: Save diagnostic log to mod storage (Logs\lsvp_debug.log)
+  $description: Keep a rolling diagnostic log (max 2 MB) in the Windhawk mod storage folder for bug reports.
 */
 // ==/WindhawkModSettings==
 
@@ -132,8 +135,8 @@ All-in-one **Windows 11 Lock Screen Video Player** with an integrated **HTC Sens
 #include <shlwapi.h>
 #include <shcore.h>
 #include <windhawk_api.h>
+#include <windhawk_utils.h>
 #include <winhttp.h>
-#include <urlmon.h>
 #include <iphlpapi.h>
 
 #include <winrt/Windows.Foundation.h>
@@ -194,33 +197,57 @@ int g_playbackRate = 100;
 bool g_autoNext = true;
 bool g_rememberPosPerVideo = true;
 std::atomic<bool> g_settingsDirty{true};
-std::atomic<bool> g_debugLogEnabled{true};
+std::atomic<bool> g_debugLogEnabled{false};
+std::atomic<bool> g_isLockProcess{false};
 
-// Accessed only on LockApp's UI thread inside GetMessageHookProc
-wuxc::MediaPlayerElement g_mediaElement{nullptr};
-wmp::MediaPlayer g_mediaPlayer{nullptr};
+// Accessed only on LockApp's UI thread
+[[clang::no_destroy]] wuxc::MediaPlayerElement g_mediaElement{nullptr};
+[[clang::no_destroy]] wmp::MediaPlayer g_mediaPlayer{nullptr};
+winrt::event_token g_mediaOpenedToken{};
+winrt::event_token g_mediaFailedToken{};
+winrt::event_token g_mediaEndedToken{};
 ULONGLONG g_lastPosSaveTick = 0;
-ULONGLONG g_lastStatusTick = 0;
+std::mutex g_seekMutex;
 int64_t g_pendingSeekTicks = 0;
+std::wstring g_pendingSeekPath;
+std::atomic<bool> g_mediaOpenedOk{false};
 std::wstring g_loadedPath;
 std::wstring g_lastVideoPathSetting;
 bool g_hasVideoPathSetting = false;
 std::wstring g_failedPath;
+std::wstring g_failedOpenPath;
 std::vector<std::wstring> g_playlist;
 size_t g_playlistIdx = 0;
-bool g_syncMuteWritten = false;
+bool g_liveMute = false;
+int g_liveVolume = 70;
+bool g_liveAudioInit = false;
 bool g_userPaused = false;
 std::atomic<bool> g_mediaEnded{false};
 std::atomic<bool> g_rescanPlaylistOnShow{true};
 bool g_wasVisible = false;
-bool g_cleanNoSound = false;
+std::atomic<bool> g_cleanNoSound{false};
+std::atomic<bool> g_applyMuteFromSettings{false};
+std::atomic<bool> g_applyVolFromSettings{false};
+
+struct SavedOpacity {
+    winrt::weak_ref<wux::UIElement> elem;
+    double origOpacity = 1.0;
+};
+struct SavedVisibility {
+    winrt::weak_ref<wux::UIElement> elem;
+    wux::Visibility origVis = wux::Visibility::Visible;
+};
+struct SavedPanelBg {
+    winrt::weak_ref<wuxc::Panel> panel;
+    wuxm::Brush origBg{nullptr};
+};
+[[clang::no_destroy]] std::vector<SavedOpacity> g_savedOpacities;
+[[clang::no_destroy]] std::vector<SavedVisibility> g_savedVisibilities;
+[[clang::no_destroy]] std::vector<SavedPanelBg> g_savedPanelBgs;
 
 void LoadSettings() {
-    PCWSTR rawPath = Wh_GetStringSetting(L"videoPath");
-    std::wstring path = rawPath ? rawPath : L"";
-    if (rawPath) {
-        Wh_FreeStringSetting(rawPath);
-    }
+    auto rawPath = WindhawkUtils::StringSetting::make(L"videoPath");
+    std::wstring path = rawPath.get();
 
     bool mute = Wh_GetIntSetting(L"mute") != 0;
     int vol = Wh_GetIntSetting(L"volume");
@@ -233,6 +260,18 @@ void LoadSettings() {
 
     bool autoNext = Wh_GetIntSetting(L"autoNextInFolder") != 0;
     bool remPos = Wh_GetIntSetting(L"rememberPosPerVideo") != 0;
+
+    int muteInt = mute ? 1 : 0;
+    if (Wh_GetIntValue(L"lsvp_cfg_mute", -1) != muteInt) {
+        Wh_SetIntValue(L"lsvp_cfg_mute", muteInt);
+        Wh_SetIntValue(L"lsvp_mute", muteInt);
+        g_applyMuteFromSettings.store(true, std::memory_order_release);
+    }
+    if (Wh_GetIntValue(L"lsvp_cfg_volume", -1) != vol) {
+        Wh_SetIntValue(L"lsvp_cfg_volume", vol);
+        Wh_SetIntValue(L"lsvp_volume", vol);
+        g_applyVolFromSettings.store(true, std::memory_order_release);
+    }
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -247,18 +286,27 @@ void LoadSettings() {
     g_settingsDirty.store(true, std::memory_order_release);
 }
 
-std::wstring GetDynamicLocalFile(const wchar_t* filename) {
+std::wstring GetModStorageFile(const wchar_t* relPath) {
+    wchar_t buf[MAX_PATH * 2]{};
+    size_t len = Wh_GetModStoragePath(buf, ARRAYSIZE(buf));
+    if (len == 0 || len >= ARRAYSIZE(buf)) return L"";
+    std::wstring base(buf, len);
+    while (!base.empty() && (base.back() == L'\\' || base.back() == L'/')) base.pop_back();
+    CreateDirectoryW(base.c_str(), nullptr);
+    if (!relPath || !*relPath) return base;
+    std::wstring full = base + L"\\" + relPath;
+    auto slash = full.find_last_of(L'\\');
+    if (slash != std::wstring::npos && slash > base.size()) {
+        CreateDirectoryW(full.substr(0, slash).c_str(), nullptr);
+    }
+    return full;
+}
+
+std::wstring GetLockAppLocalStateDir() {
     try {
         std::wstring folder = winrt::Windows::Storage::ApplicationData::Current().LocalFolder().Path().c_str();
-        if (!folder.empty()) {
-            return folder + L"\\" + filename;
-        }
+        if (!folder.empty()) return folder;
     } catch (...) {}
-    wchar_t localApp[MAX_PATH]{};
-    DWORD len = GetEnvironmentVariableW(L"LOCALAPPDATA", localApp, MAX_PATH);
-    if (len > 0 && len < MAX_PATH) {
-        return std::wstring(localApp) + L"\\Packages\\Microsoft.LockApp_cw5n1h2txyewy\\LocalState\\" + filename;
-    }
     return L"";
 }
 
@@ -272,10 +320,8 @@ void AppLog(const wchar_t* tag, const wchar_t* fmt, ...) {
     Wh_Log(L"[%s] %s", tag, msg);
     if (!g_debugLogEnabled.load(std::memory_order_relaxed)) return;
 
-    std::wstring logsDir = GetDynamicLocalFile(L"Logs");
-    if (logsDir.empty()) return;
-    CreateDirectoryW(logsDir.c_str(), nullptr);
-    std::wstring fpath = logsDir + L"\\lsvp_debug.log";
+    std::wstring fpath = GetModStorageFile(L"Logs\\lsvp_debug.log");
+    if (fpath.empty()) return;
 
     SYSTEMTIME st{};
     GetLocalTime(&st);
@@ -346,12 +392,20 @@ std::wstring TryConvertLocalStateToMsAppData(const std::wstring& rawPath) {
         path = expanded;
     }
 
+    auto appendEncoded = [](std::wstring& dst, const std::wstring& seg) {
+        for (wchar_t ch : seg) {
+            if (ch == L'\\') dst.push_back(L'/');
+            else if (ch == L' ') dst.append(L"%20");
+            else if (ch == L'%') dst.append(L"%25");
+            else if (ch == L'#') dst.append(L"%23");
+            else if (ch == L'?') dst.append(L"%3F");
+            else dst.push_back(ch);
+        }
+    };
+
     if (path.find(L'\\') == std::wstring::npos && path.find(L'/') == std::wstring::npos && path.find(L':') == std::wstring::npos) {
         std::wstring uri = L"ms-appdata:///local/";
-        for (wchar_t ch : path) {
-            if (ch == L' ') uri.append(L"%20");
-            else uri.push_back(ch);
-        }
+        appendEncoded(uri, path);
         return uri;
     }
 
@@ -367,17 +421,32 @@ std::wstring TryConvertLocalStateToMsAppData(const std::wstring& rawPath) {
     }
     std::wstring rel = path.substr(pos + lowerMarker.size());
     std::wstring uri = L"ms-appdata:///local/";
-    for (wchar_t ch : rel) {
-        if (ch == L'\\') uri.push_back(L'/');
-        else if (ch == L' ') uri.append(L"%20");
-        else uri.push_back(ch);
-    }
+    appendEncoded(uri, rel);
     return uri;
+}
+
+std::string ReadWholeTextFileUtf8(const std::wstring& fpath) {
+    if (fpath.empty()) return "";
+    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return "";
+    LARGE_INTEGER sz{};
+    std::string out;
+    if (GetFileSizeEx(h, &sz) && sz.QuadPart > 0 && sz.QuadPart < 4194304LL) {
+        out.resize(static_cast<size_t>(sz.QuadPart));
+        DWORD rd = 0;
+        if (ReadFile(h, out.data(), static_cast<DWORD>(out.size()), &rd, nullptr)) {
+            out.resize(rd);
+        } else {
+            out.clear();
+        }
+    }
+    CloseHandle(h);
+    return out;
 }
 
 void SavePerVideoPosition(const std::wstring& path, int64_t ticks) {
     if (path.empty()) return;
-    std::wstring dbPath = GetDynamicLocalFile(L"video_positions.txt");
+    std::wstring dbPath = GetModStorageFile(L"video_positions.txt");
     if (dbPath.empty()) return;
 
     int u8len = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -387,34 +456,27 @@ void SavePerVideoPosition(const std::wstring& path, int64_t ticks) {
 
     std::vector<std::string> outLines;
     bool updated = false;
-    HANDLE hIn = CreateFileW(dbPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hIn != INVALID_HANDLE_VALUE) {
-        char buf[16384];
-        DWORD rd = 0;
-        if (ReadFile(hIn, buf, sizeof(buf) - 1, &rd, nullptr) && rd > 0) {
-            buf[rd] = '\0';
-            std::string raw(buf, rd);
-            size_t start = 0;
-            while (start < raw.size()) {
-                size_t end = raw.find('\n', start);
-                if (end == std::string::npos) end = raw.size();
-                std::string line = raw.substr(start, end - start);
-                while (!line.empty() && line.back() == '\r') line.pop_back();
-                auto bar = line.rfind('|');
-                if (bar != std::string::npos) {
-                    std::string p8 = line.substr(0, bar);
-                    if (_stricmp(p8.c_str(), targetU8.c_str()) == 0) {
-                        outLines.push_back(targetU8 + "|" + std::to_string(ticks));
-                        updated = true;
-                    } else {
-                        outLines.push_back(line);
-                    }
+    std::string raw = ReadWholeTextFileUtf8(dbPath);
+    if (!raw.empty()) {
+        size_t start = 0;
+        while (start < raw.size()) {
+            size_t end = raw.find('\n', start);
+            if (end == std::string::npos) end = raw.size();
+            std::string line = raw.substr(start, end - start);
+            while (!line.empty() && line.back() == '\r') line.pop_back();
+            auto bar = line.rfind('|');
+            if (bar != std::string::npos) {
+                std::string p8 = line.substr(0, bar);
+                if (_stricmp(p8.c_str(), targetU8.c_str()) == 0) {
+                    outLines.push_back(targetU8 + "|" + std::to_string(ticks));
+                    updated = true;
+                } else {
+                    outLines.push_back(line);
                 }
-                if (end == raw.size()) break;
-                start = end + 1;
             }
+            if (end == raw.size()) break;
+            start = end + 1;
         }
-        CloseHandle(hIn);
     }
     if (!updated) {
         outLines.push_back(targetU8 + "|" + std::to_string(ticks));
@@ -434,23 +496,15 @@ void SavePerVideoPosition(const std::wstring& path, int64_t ticks) {
 
 int64_t LoadPerVideoPosition(const std::wstring& path) {
     if (path.empty()) return 0;
-    std::wstring dbPath = GetDynamicLocalFile(L"video_positions.txt");
-    if (dbPath.empty()) return 0;
-    HANDLE hIn = CreateFileW(dbPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hIn == INVALID_HANDLE_VALUE) return 0;
-    char buf[16384];
-    DWORD rd = 0;
-    bool ok = ReadFile(hIn, buf, sizeof(buf) - 1, &rd, nullptr) && rd > 0;
-    CloseHandle(hIn);
-    if (!ok) return 0;
-    buf[rd] = '\0';
+    std::wstring dbPath = GetModStorageFile(L"video_positions.txt");
+    std::string raw = ReadWholeTextFileUtf8(dbPath);
+    if (raw.empty()) return 0;
 
     int u8len = WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr);
     if (u8len <= 1) return 0;
     std::string targetU8(u8len - 1, '\0');
     WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, targetU8.data(), u8len - 1, nullptr, nullptr);
 
-    std::string raw(buf, rd);
     size_t start = 0;
     while (start < raw.size()) {
         size_t end = raw.find('\n', start);
@@ -476,7 +530,7 @@ void SaveVideoPosition() {
         int64_t ticks = g_mediaPlayer.PlaybackSession().Position().count();
         if (ticks < 0) ticks = 0;
         SavePerVideoPosition(g_loadedPath, ticks);
-        std::wstring posPath = GetDynamicLocalFile(L"video_pos.txt");
+        std::wstring posPath = GetModStorageFile(L"last_video.txt");
         if (posPath.empty()) return;
         std::string payload;
         int u8len = WideCharToMultiByte(CP_UTF8, 0, g_loadedPath.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -499,7 +553,7 @@ void SaveVideoPosition() {
 int64_t LoadSavedVideoPosition(const std::wstring& path) {
     int64_t perVid = LoadPerVideoPosition(path);
     if (perVid > 0) return perVid;
-    std::wstring posPath = GetDynamicLocalFile(L"video_pos.txt");
+    std::wstring posPath = GetModStorageFile(L"last_video.txt");
     if (posPath.empty()) return 0;
     HANDLE hFile = CreateFileW(posPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return 0;
@@ -527,7 +581,7 @@ int64_t LoadSavedVideoPosition(const std::wstring& path) {
 }
 
 std::wstring LoadSavedLastVideoPath() {
-    std::wstring posPath = GetDynamicLocalFile(L"video_pos.txt");
+    std::wstring posPath = GetModStorageFile(L"last_video.txt");
     if (posPath.empty()) return L"";
     HANDLE hFile = CreateFileW(posPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return L"";
@@ -619,27 +673,41 @@ void HideStaticWallpaperImages(wux::DependencyObject const& node, int depth) {
         double h = fe.ActualHeight();
         bool isLarge = (w >= 500.0 && h >= 300.0);
 
+        auto saveAndHideOpacity = [](wux::UIElement const& el) {
+            double cur = el.Opacity();
+            if (cur != 0.0) {
+                bool tracked = false;
+                for (const auto& s : g_savedOpacities) {
+                    if (auto g = s.elem.get(); g && g == el) { tracked = true; break; }
+                }
+                if (!tracked) g_savedOpacities.push_back({winrt::make_weak(el), cur});
+                el.Opacity(0.0);
+            }
+        };
         if (auto img = node.try_as<wuxc::Image>()) {
             if (isLarge ||
                 feName == L"BackgroundImage" ||
                 feName == L"SwapBackgroundImage" ||
                 feName == L"BackgroundImagePassword" ||
                 feName == L"SwapBackgroundImagePassword") {
-                if (img.Opacity() != 0.0) {
-                    img.Opacity(0.0);
-                }
+                saveAndHideOpacity(img);
             }
         } else if (isLarge) {
             if (auto shape = node.try_as<wuxs::Shape>()) {
                 if (shape.Fill() && shape.Fill().try_as<wuxm::ImageBrush>()) {
-                    if (shape.Opacity() != 0.0) shape.Opacity(0.0);
+                    saveAndHideOpacity(shape);
                 }
             } else if (auto border = node.try_as<wuxc::Border>()) {
                 if (border.Background() && border.Background().try_as<wuxm::ImageBrush>()) {
-                    if (border.Opacity() != 0.0) border.Opacity(0.0);
+                    saveAndHideOpacity(border);
                 }
             } else if (auto panel = node.try_as<wuxc::Panel>()) {
                 if (panel.Background() && panel.Background().try_as<wuxm::ImageBrush>()) {
+                    bool tracked = false;
+                    for (const auto& s : g_savedPanelBgs) {
+                        if (auto g = s.panel.get(); g && g == panel) { tracked = true; break; }
+                    }
+                    if (!tracked) g_savedPanelBgs.push_back({winrt::make_weak(panel), panel.Background()});
                     panel.Background(wuxm::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
                 }
             }
@@ -659,57 +727,6 @@ void HideStaticWallpaperImages(wux::DependencyObject const& node, int depth) {
     }
 }
 
-void WriteLocalTextFile(const wchar_t* filename, const std::string& utf8Content) {
-    std::wstring fpath = GetDynamicLocalFile(filename);
-    if (fpath.empty()) return;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(h, utf8Content.data(), static_cast<DWORD>(utf8Content.size()), &written, nullptr);
-        CloseHandle(h);
-    }
-}
-
-bool ReadLocalMuteOverride(bool& outMuted) {
-    std::wstring fpath = GetDynamicLocalFile(L"video_mute.txt");
-    if (fpath.empty()) return false;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    char buf[16]{};
-    DWORD rd = 0;
-    BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-    CloseHandle(h);
-    if (!ok || rd == 0) return false;
-    outMuted = (buf[0] == '1');
-    return true;
-}
-
-bool ReadLocalVolumeOverride(int& outVol) {
-    std::wstring fpath = GetDynamicLocalFile(L"video_volume.txt");
-    if (fpath.empty()) return false;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
-    char buf[16]{};
-    DWORD rd = 0;
-    BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-    CloseHandle(h);
-    if (!ok || rd == 0) return false;
-    int v = atoi(buf);
-    if (v < 0) v = 0;
-    if (v > 100) v = 100;
-    outVol = v;
-    return true;
-}
-
-void WriteNowPlayingFile(const std::wstring& videoPath) {
-    int len = WideCharToMultiByte(CP_UTF8, 0, videoPath.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    if (len > 1) {
-        std::string u8(len - 1, '\0');
-        WideCharToMultiByte(CP_UTF8, 0, videoPath.c_str(), -1, u8.data(), len - 1, nullptr, nullptr);
-        WriteLocalTextFile(L"now_playing.txt", u8);
-    }
-}
-
 bool IsSupportedVideoExt(const std::wstring& filename) {
     auto dot = filename.find_last_of(L'.');
     if (dot == std::wstring::npos) return false;
@@ -718,36 +735,10 @@ bool IsSupportedVideoExt(const std::wstring& filename) {
     return ext == L".mp4" || ext == L".webm" || ext == L".mkv";
 }
 
-std::string ConsumeVideoCommand() {
-    std::wstring fpath = GetDynamicLocalFile(L"video_cmd.txt");
-    if (fpath.empty()) return "";
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return "";
-    char buf[64]{};
-    DWORD rd = 0;
-    BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-    CloseHandle(h);
-    DeleteFileW(fpath.c_str());
-    if (!ok || rd == 0) return "";
-    std::string cmd(buf, rd);
-    while (!cmd.empty() && (cmd.back() == '\r' || cmd.back() == '\n' || cmd.back() == ' ')) cmd.pop_back();
-    return cmd;
-}
+std::string g_pendingPlayerCmd;
 
-void WriteVideoStatus() {
-    if (!g_mediaPlayer || g_loadedPath.empty()) return;
-    try {
-        int64_t posSec = g_mediaPlayer.PlaybackSession().Position().count() / 10000000LL;
-        int64_t durSec = g_mediaPlayer.PlaybackSession().NaturalDuration().count() / 10000000LL;
-        if (posSec < 0) posSec = 0;
-        if (durSec < 0) durSec = 0;
-        char buf[64]{};
-        snprintf(buf, sizeof(buf), "%lld|%lld|%d",
-                 static_cast<long long>(posSec),
-                 static_cast<long long>(durSec),
-                 g_userPaused ? 1 : 0);
-        WriteLocalTextFile(L"video_status.txt", buf);
-    } catch (...) {}
+void QueuePlayerCommand(const std::string& cmd) {
+    g_pendingPlayerCmd = cmd;
 }
 
 std::vector<std::wstring> ScanFolderVideos(const std::wstring& currentPath) {
@@ -756,7 +747,7 @@ std::vector<std::wstring> ScanFolderVideos(const std::wstring& currentPath) {
     auto slash = currentPath.find_last_of(L"\\/");
     bool isRelativeLocalState = (slash == std::wstring::npos);
     if (isRelativeLocalState) {
-        dir = GetDynamicLocalFile(L"");
+        dir = GetLockAppLocalStateDir();
         if (!dir.empty() && dir.back() == L'\\') dir.pop_back();
     } else {
         dir = currentPath.substr(0, slash);
@@ -802,7 +793,6 @@ void EnsureVideoAttached(wux::UIElement const& content) {
         if (!autoList.empty()) {
             path = autoList[0];
         } else {
-            WriteLocalTextFile(L"now_playing.txt", "");
             return;
         }
     }
@@ -812,25 +802,32 @@ void EnsureVideoAttached(wux::UIElement const& content) {
             g_mediaPlayer = wmp::MediaPlayer();
             g_mediaPlayer.IsLoopingEnabled(true);
             g_mediaPlayer.AutoPlay(true);
-            g_mediaPlayer.MediaOpened([](wmp::MediaPlayer const& sender, winrt::Windows::Foundation::IInspectable const&) {
+            g_mediaOpenedToken = g_mediaPlayer.MediaOpened([](wmp::MediaPlayer const& sender, winrt::Windows::Foundation::IInspectable const&) {
+                g_mediaOpenedOk.store(true, std::memory_order_release);
                 AppLog(L"PLAYER", L"MediaOpened OK");
-                if (g_pendingSeekTicks > 0) {
-                    try {
-                        auto dur = sender.PlaybackSession().NaturalDuration();
-                        if (dur.count() == 0 || g_pendingSeekTicks < dur.count()) {
-                            sender.PlaybackSession().Position(wf::TimeSpan{g_pendingSeekTicks});
-                        }
-                    } catch (...) {}
+                int64_t seekTicks = 0;
+                {
+                    std::lock_guard<std::mutex> lock(g_seekMutex);
+                    seekTicks = g_pendingSeekTicks;
                     g_pendingSeekTicks = 0;
                 }
+                if (seekTicks > 0) {
+                    try {
+                        auto dur = sender.PlaybackSession().NaturalDuration();
+                        if (dur.count() == 0 || seekTicks < dur.count()) {
+                            sender.PlaybackSession().Position(wf::TimeSpan{seekTicks});
+                        }
+                    } catch (...) {}
+                }
             });
-            g_mediaPlayer.MediaFailed([](wmp::MediaPlayer const&, wmp::MediaPlayerFailedEventArgs const& args) {
+            g_mediaFailedToken = g_mediaPlayer.MediaFailed([](wmp::MediaPlayer const&, wmp::MediaPlayerFailedEventArgs const& args) {
+                g_mediaOpenedOk.store(false, std::memory_order_release);
                 AppLog(L"PLAYER", L"MediaFailed err=%d hr=0x%08X msg=%s",
                        static_cast<int>(args.Error()),
                        args.ExtendedErrorCode().value,
                        args.ErrorMessage().c_str());
             });
-            g_mediaPlayer.MediaEnded([](wmp::MediaPlayer const&, winrt::Windows::Foundation::IInspectable const&) {
+            g_mediaEndedToken = g_mediaPlayer.MediaEnded([](wmp::MediaPlayer const&, winrt::Windows::Foundation::IInspectable const&) {
                 g_mediaEnded.store(true, std::memory_order_release);
             });
         }
@@ -847,14 +844,22 @@ void EnsureVideoAttached(wux::UIElement const& content) {
         }
 
         auto loadVideo = [&](const std::wstring& targetPath, bool restoreSavedPos) {
-            g_pendingSeekTicks = restoreSavedPos ? LoadSavedVideoPosition(targetPath) : 0;
+            if (_wcsicmp(g_failedOpenPath.c_str(), targetPath.c_str()) == 0) {
+                return;
+            }
+            {
+                std::lock_guard<std::mutex> lock(g_seekMutex);
+                g_pendingSeekPath = targetPath;
+                g_pendingSeekTicks = restoreSavedPos ? LoadSavedVideoPosition(targetPath) : 0;
+            }
+            g_mediaOpenedOk.store(false, std::memory_order_release);
             std::wstring msAppData = TryConvertLocalStateToMsAppData(targetPath);
             if (!msAppData.empty()) {
                 wf::Uri uri(msAppData);
                 auto source = wmc::MediaSource::CreateFromUri(uri);
                 g_mediaPlayer.Source(source);
                 g_loadedPath = targetPath;
-                WriteNowPlayingFile(targetPath);
+                g_failedOpenPath.clear();
                 AppLog(L"PLAYER", L"Loaded via ms-appdata: %s", msAppData.c_str());
             } else {
                 auto ras = OpenFileAsRandomAccessStream(targetPath);
@@ -862,21 +867,31 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                     auto source = wmc::MediaSource::CreateFromStream(ras, GuessMimeType(targetPath));
                     g_mediaPlayer.Source(source);
                     g_loadedPath = targetPath;
-                    WriteNowPlayingFile(targetPath);
+                    g_failedOpenPath.clear();
                     AppLog(L"PLAYER", L"Loaded via stream: %s", targetPath.c_str());
+                } else {
+                    g_failedOpenPath = targetPath;
                 }
             }
         };
 
         bool dirty = g_settingsDirty.exchange(false, std::memory_order_acq_rel);
         if (dirty || g_loadedPath.empty()) {
-            WriteLocalTextFile(L"video_mute.txt", mute ? "1" : "0");
-            char vbuf[16]{};
-            snprintf(vbuf, sizeof(vbuf), "%d", volume);
-            WriteLocalTextFile(L"video_volume.txt", vbuf);
-            g_syncMuteWritten = true;
-            g_mediaPlayer.IsMuted(g_cleanNoSound ? true : mute);
-            g_mediaPlayer.Volume(static_cast<double>(volume) / 100.0);
+            g_failedOpenPath.clear();
+            bool applyMute = g_applyMuteFromSettings.exchange(false, std::memory_order_acq_rel);
+            bool applyVol = g_applyVolFromSettings.exchange(false, std::memory_order_acq_rel);
+            if (!g_liveAudioInit || applyMute) {
+                g_liveMute = Wh_GetIntValue(L"lsvp_mute", mute ? 1 : 0) != 0;
+            }
+            if (!g_liveAudioInit || applyVol) {
+                g_liveVolume = Wh_GetIntValue(L"lsvp_volume", volume);
+                if (g_liveVolume < 0) g_liveVolume = 0;
+                if (g_liveVolume > 100) g_liveVolume = 100;
+            }
+            g_liveAudioInit = true;
+            bool cleanMute = g_cleanNoSound.load(std::memory_order_relaxed);
+            g_mediaPlayer.IsMuted(cleanMute ? true : g_liveMute);
+            g_mediaPlayer.Volume(static_cast<double>(g_liveVolume) / 100.0);
             g_mediaPlayer.PlaybackSession().PlaybackRate(static_cast<double>(rate) / 100.0);
 
             bool videoPathChanged = !g_hasVideoPathSetting || (_wcsicmp(g_lastVideoPathSetting.c_str(), path.c_str()) != 0);
@@ -934,26 +949,19 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                     loadVideo(g_playlist[0], true);
                 }
             }
-            // Live mute & volume sync from HTC Clock Widget
-            bool fileMute = mute;
-            if (g_syncMuteWritten && ReadLocalMuteOverride(fileMute)) {
-                bool effMute = g_cleanNoSound ? true : fileMute;
-                if (g_mediaPlayer.IsMuted() != effMute) {
-                    g_mediaPlayer.IsMuted(effMute);
-                }
+            bool cleanMute = g_cleanNoSound.load(std::memory_order_relaxed);
+            bool effMute = cleanMute ? true : g_liveMute;
+            if (g_mediaPlayer.IsMuted() != effMute) {
+                g_mediaPlayer.IsMuted(effMute);
             }
-            int fileVol = volume;
-            if (g_syncMuteWritten && ReadLocalVolumeOverride(fileVol)) {
-                double targetVol = static_cast<double>(fileVol) / 100.0;
-                if (std::abs(g_mediaPlayer.Volume() - targetVol) > 0.01) {
-                    g_mediaPlayer.Volume(targetVol);
-                }
+            double targetVol = static_cast<double>(g_liveVolume) / 100.0;
+            if (std::abs(g_mediaPlayer.Volume() - targetVol) > 0.01) {
+                g_mediaPlayer.Volume(targetVol);
             }
-            // Interactive playback commands from HTC Clock Widget
-            std::string cmd = ConsumeVideoCommand();
+            std::string cmd = std::move(g_pendingPlayerCmd);
+            g_pendingPlayerCmd.clear();
             if (cmd == "toggle_pause") {
                 g_userPaused = !g_userPaused;
-                WriteVideoStatus();
             } else if (cmd == "next" || cmd == "prev") {
                 g_userPaused = false;
                 std::wstring scanRef = g_loadedPath.empty() ? path : g_loadedPath;
@@ -977,7 +985,6 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                 } else {
                     try { g_mediaPlayer.PlaybackSession().Position(wf::TimeSpan{0}); } catch (...) {}
                 }
-                WriteVideoStatus();
             } else if (cmd.rfind("seek:", 0) == 0) {
                 int64_t targetSec = _atoi64(cmd.c_str() + 5);
                 if (targetSec < 0) targetSec = 0;
@@ -985,9 +992,7 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                     g_mediaPlayer.PlaybackSession().Position(wf::TimeSpan{targetSec * 10000000LL});
                     SaveVideoPosition();
                 } catch (...) {}
-                WriteVideoStatus();
             }
-            // Auto-advance to next video in folder when current video finishes
             if (autoNext && g_playlist.size() > 1) {
                 g_mediaPlayer.IsLoopingEnabled(false);
                 if (g_mediaEnded.exchange(false, std::memory_order_acq_rel)) {
@@ -1005,7 +1010,7 @@ void EnsureVideoAttached(wux::UIElement const& content) {
             }
         }
 
-        if (!g_loadedPath.empty()) {
+        if (!g_loadedPath.empty() && g_mediaOpenedOk.load(std::memory_order_acquire)) {
             if (!wuxm::VisualTreeHelper::GetParent(g_mediaElement)) {
                 if (auto targetPanel = FindRootPanel(content, 0)) {
                     auto children = targetPanel.Children();
@@ -1033,10 +1038,6 @@ void EnsureVideoAttached(wux::UIElement const& content) {
                 g_mediaPlayer.Play();
             }
             ULONGLONG nowPos = GetTickCount64();
-            if (nowPos - g_lastStatusTick >= 800) {
-                g_lastStatusTick = nowPos;
-                WriteVideoStatus();
-            }
             if (nowPos - g_lastPosSaveTick >= 5000) {
                 g_lastPosSaveTick = nowPos;
                 SaveVideoPosition();
@@ -1057,46 +1058,7 @@ void PauseVideoIfPlaying() {
     } catch (...) {}
 }
 
-LRESULT CALLBACK GetMessageHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION) {
-        ULONGLONG now = GetTickCount64();
-        bool dirty = g_settingsDirty.load(std::memory_order_acquire);
-        if (dirty || now - g_lastTick >= 400) {
-            g_lastTick = now;
-            try {
-                if (auto win = wux::Window::Current()) {
-                    bool visible = win.Visible();
-                    if (visible) {
-                        if (!g_wasVisible) AppLog(L"LOCK", L"Lock screen shown (v1.0.0)");
-                        if (auto content = win.Content()) {
-                            EnsureVideoAttached(content);
-                        }
-                        g_wasVisible = true;
-                    } else if (g_wasVisible) {
-                        PauseVideoIfPlaying();
-                        g_wasVisible = false;
-                    }
-                }
-            } catch (...) {}
-        }
-    }
-    return CallNextHookEx(nullptr, nCode, wParam, lParam);
-}
 
-BOOL CALLBACK FindCoreWindowProc(HWND hWnd, LPARAM lParam) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hWnd, &pid);
-    if (pid != GetCurrentProcessId()) {
-        return TRUE;
-    }
-    WCHAR cls[128];
-    if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) > 0 &&
-        _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-        *reinterpret_cast<HWND*>(lParam) = hWnd;
-        return FALSE;
-    }
-    return TRUE;
-}
 
 
 constexpr wchar_t kClockCardName[] = L"WindhawkHtcClockCard";
@@ -1108,41 +1070,40 @@ bool g_showClock = true;
 std::wstring g_dateLang = L"auto";
 std::wstring g_footerText = L"LOCKSCREEN";
 bool g_showHud = true;
-bool g_hideDefaultClock = true;
 bool g_swapWidgets = false;
 bool g_topWidgets = false;
 std::wstring g_hudMode = L"full";
 std::atomic<bool> g_htcSettingsDirty{true};
-wuxc::Border g_minimalBar{nullptr};
-wuxc::Button g_minPrevBtn{nullptr};
-wuxc::Button g_minPlayBtn{nullptr};
-wuxc::Button g_minNextBtn{nullptr};
-wuxc::Button g_minMuteBtn{nullptr};
-wuxc::Slider g_minSeekSlider{nullptr};
-wuxc::Slider g_minVolSlider{nullptr};
-wuxc::TextBlock g_minTimeTb{nullptr};
+[[clang::no_destroy]] wuxc::Border g_minimalBar{nullptr};
+[[clang::no_destroy]] wuxc::Button g_minPrevBtn{nullptr};
+[[clang::no_destroy]] wuxc::Button g_minPlayBtn{nullptr};
+[[clang::no_destroy]] wuxc::Button g_minNextBtn{nullptr};
+[[clang::no_destroy]] wuxc::Button g_minMuteBtn{nullptr};
+[[clang::no_destroy]] wuxc::Slider g_minSeekSlider{nullptr};
+[[clang::no_destroy]] wuxc::Slider g_minVolSlider{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_minTimeTb{nullptr};
 POINT g_minLastCursor{0, 0};
 ULONGLONG g_minBarLastMoveTick = 0;
 bool g_minSyncingUi = false;
 
 // Clock UI (UI thread only)
-wuxc::Border g_clockBorder{nullptr};
-wuxc::Border g_clockLayoutBadge{nullptr};
-wuxc::TextBlock g_clockLayoutTb{nullptr};
-wuxc::TextBlock g_clockDateTb{nullptr};
-wuxc::Border g_clockCapsBadge{nullptr};
-wuxc::TextBlock g_clockCapsTb{nullptr};
-wuxc::TextBlock g_clockFooterTb{nullptr};
-wuxc::Border g_clockMediaPill{nullptr};
-wuxc::TextBlock g_clockMediaTb{nullptr};
-wuxc::Button g_clockPrevBtn{nullptr};
-wuxc::Button g_clockPlayBtn{nullptr};
-wuxc::Button g_clockMuteBtn{nullptr};
-wuxc::Button g_clockNextBtn{nullptr};
-wuxc::Border g_clockProgressFill{nullptr};
-wuxc::Border g_clockVolumeFill{nullptr};
-wuxs::Ellipse g_clockVolumeThumb{nullptr};
-wuxc::TextBlock g_clockTimeTb{nullptr};
+[[clang::no_destroy]] wuxc::Border g_clockBorder{nullptr};
+[[clang::no_destroy]] wuxc::Border g_clockLayoutBadge{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clockLayoutTb{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clockDateTb{nullptr};
+[[clang::no_destroy]] wuxc::Border g_clockCapsBadge{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clockCapsTb{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clockFooterTb{nullptr};
+[[clang::no_destroy]] wuxc::Border g_clockMediaPill{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clockMediaTb{nullptr};
+[[clang::no_destroy]] wuxc::Button g_clockPrevBtn{nullptr};
+[[clang::no_destroy]] wuxc::Button g_clockPlayBtn{nullptr};
+[[clang::no_destroy]] wuxc::Button g_clockMuteBtn{nullptr};
+[[clang::no_destroy]] wuxc::Button g_clockNextBtn{nullptr};
+[[clang::no_destroy]] wuxc::Border g_clockProgressFill{nullptr};
+[[clang::no_destroy]] wuxc::Border g_clockVolumeFill{nullptr};
+[[clang::no_destroy]] wuxs::Ellipse g_clockVolumeThumb{nullptr};
+[[clang::no_destroy]] wuxc::TextBlock g_clockTimeTb{nullptr};
 bool g_lastMuteUi = false;
 bool g_muteUiInit = false;
 bool g_lastPausedUi = false;
@@ -1156,57 +1117,54 @@ struct FlipTileParts {
     wuxc::TextBlock flapTb{nullptr};
     wuxm::PlaneProjection flapProj{nullptr};
     wuxc::Border foldShadow{nullptr};
+    wuxma::Storyboard flipSb{nullptr};
     std::wstring currentText;
 };
-std::vector<FlipTileParts> g_clockFlipTiles;
-int g_lastMinute = -1;
+[[clang::no_destroy]] std::vector<FlipTileParts> g_clockFlipTiles;
+std::atomic<int> g_lastMinute{-1};
 int64_t g_lastDurSec = 0;
 ULONGLONG g_lastMediaTick = 0;
 
 // Weather HUD UI (UI thread only)
-wuxc::Border g_hudBorder{nullptr};
-wuxc::Canvas g_hudAnimCanvas{nullptr};
-wuxma::Storyboard g_hudWeatherSb{nullptr};
+[[clang::no_destroy]] wuxc::Border g_hudBorder{nullptr};
+[[clang::no_destroy]] wuxc::Canvas g_hudAnimCanvas{nullptr};
+[[clang::no_destroy]] wuxma::Storyboard g_hudWeatherSb{nullptr};
 ULONGLONG g_lastAutoWeatherTick = 0;
 ULONGLONG g_hudFirstSeenTick = 0;
-bool g_hudPreviewActive = false;
-ULONGLONG g_hudPreviewTick = 0;
 bool g_lockWinWasVisible = false;
 int g_hudTempC = 15;
 int g_hudWindKmh = 5;
 std::wstring g_hudRealRainText;
-wuxc::Image g_hudHeroIcon{nullptr};
+[[clang::no_destroy]] wuxc::Image g_hudHeroIcon{nullptr};
 std::wstring g_hudHeroIconName;
-std::vector<wuxc::Image> g_hudHourIcons;
+[[clang::no_destroy]] std::vector<wuxc::Image> g_hudHourIcons;
 std::vector<std::wstring> g_hudHourIconNames;
-std::vector<wuxc::TextBlock> g_hudHourTimes;
-std::vector<wuxc::TextBlock> g_hudHourTemps;
-std::vector<wuxc::TextBlock> g_hudHourProbs;
-std::vector<wuxc::TextBlock> g_hudTelemetryTexts;
+[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourTimes;
+[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourTemps;
+[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudHourProbs;
+[[clang::no_destroy]] std::vector<wuxc::TextBlock> g_hudTelemetryTexts;
 std::vector<wuxc::TextBlock> g_hudLines;
 ULONGLONG g_lastHudTick = 0;
 int g_sunriseMin = 6 * 60 + 15;
 int g_sunsetMin = 18 * 60 + 30;
 bool g_forceNightTint = false;
 double g_lastGlassNightFactor = -1.0;
+[[clang::no_destroy]] wux::DispatcherTimer g_weatherPreviewTimer{nullptr};
+int g_weatherPreviewIdx = -1;
 
 void LoadHtcSettings() {
     bool showClock = Wh_GetIntSetting(L"showClock") != 0;
-    PCWSTR lang = Wh_GetStringSetting(L"dateLang");
-    std::wstring langStr = (lang && *lang) ? lang : L"auto";
-    if (lang) Wh_FreeStringSetting(lang);
+    auto langSetting = WindhawkUtils::StringSetting::make(L"dateLang");
+    std::wstring langStr = (*langSetting.get()) ? langSetting.get() : L"auto";
 
-    PCWSTR footer = Wh_GetStringSetting(L"footerText");
-    std::wstring footerStr = footer ? footer : L"";
-    if (footer) Wh_FreeStringSetting(footer);
+    auto footerSetting = WindhawkUtils::StringSetting::make(L"footerText");
+    std::wstring footerStr = footerSetting.get();
 
     bool showHud = Wh_GetIntSetting(L"showHud") != 0;
-    bool hideDef = true;
     bool swapW = Wh_GetIntSetting(L"swapWidgets") != 0;
     bool topW = Wh_GetIntSetting(L"topWidgets") != 0;
-    PCWSTR rawMode = Wh_GetStringSetting(L"hudMode");
-    std::wstring modeStr = (rawMode && *rawMode) ? rawMode : L"full";
-    if (rawMode) Wh_FreeStringSetting(rawMode);
+    auto modeSetting = WindhawkUtils::StringSetting::make(L"hudMode");
+    std::wstring modeStr = (*modeSetting.get()) ? modeSetting.get() : L"full";
     if (modeStr != L"full" && modeStr != L"minimal" && modeStr != L"clean") modeStr = L"full";
 
     {
@@ -1215,43 +1173,13 @@ void LoadHtcSettings() {
         g_dateLang = std::move(langStr);
         g_footerText = std::move(footerStr);
         g_showHud = showHud;
-        g_hideDefaultClock = hideDef;
         g_swapWidgets = swapW;
         g_topWidgets = topW;
         g_hudMode = std::move(modeStr);
-        g_cleanNoSound = (g_hudMode == L"clean");
     }
-    g_lastMinute = -1;
+    g_cleanNoSound.store(modeStr == L"clean", std::memory_order_relaxed);
+    g_lastMinute.store(-1, std::memory_order_relaxed);
     g_htcSettingsDirty.store(true, std::memory_order_release);
-}
-
-std::wstring GetHtcDynamicLocalFile(const wchar_t* filename) {
-    try {
-        std::wstring folder = winrt::Windows::Storage::ApplicationData::Current().LocalFolder().Path().c_str();
-        if (!folder.empty()) {
-            return folder + L"\\" + filename;
-        }
-    } catch (...) {}
-    return L"";
-}
-
-wuxc::Panel FindHtcRootPanel(wux::DependencyObject const& node, int depth) {
-    if (!node || depth > 8) return nullptr;
-    if (auto panel = node.try_as<wuxc::Panel>()) return panel;
-    int count = 0;
-    try {
-        count = wuxm::VisualTreeHelper::GetChildrenCount(node);
-    } catch (...) {
-        return nullptr;
-    }
-    for (int i = 0; i < count; i++) {
-        try {
-            if (auto found = FindHtcRootPanel(wuxm::VisualTreeHelper::GetChild(node, i), depth + 1)) {
-                return found;
-            }
-        } catch (...) {}
-    }
-    return nullptr;
 }
 
 void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bool hide) {
@@ -1271,6 +1199,13 @@ void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bo
             name == L"TimeTextBlock" ||
             name == L"DateTextBlock") {
             if (fe.Visibility() != targetVis) {
+                if (hide) {
+                    bool tracked = false;
+                    for (const auto& s : g_savedVisibilities) {
+                        if (auto g = s.elem.get(); g && g == fe) { tracked = true; break; }
+                    }
+                    if (!tracked) g_savedVisibilities.push_back({winrt::make_weak(fe.as<wux::UIElement>()), fe.Visibility()});
+                }
                 fe.Visibility(targetVis);
             }
             return;
@@ -1286,6 +1221,11 @@ void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bo
             name.find(L"Media") != std::wstring::npos ||
             name.find(L"Smtc") != std::wstring::npos)) {
             if (fe.Visibility() != wux::Visibility::Collapsed) {
+                bool tracked = false;
+                for (const auto& s : g_savedVisibilities) {
+                    if (auto g = s.elem.get(); g && g == fe) { tracked = true; break; }
+                }
+                if (!tracked) g_savedVisibilities.push_back({winrt::make_weak(fe.as<wux::UIElement>()), fe.Visibility()});
                 fe.Visibility(wux::Visibility::Collapsed);
             }
             return;
@@ -1293,9 +1233,27 @@ void HideDefaultClockAndWidgets(wux::DependencyObject const& node, int depth, bo
         // Fallback: toggle large built-in clock TextBlocks (e.g. >= 48pt) + parent StackPanel
         if (auto tb = node.try_as<wuxc::TextBlock>()) {
             if (tb.FontSize() >= 48.0) {
-                if (tb.Visibility() != targetVis) tb.Visibility(targetVis);
+                if (tb.Visibility() != targetVis) {
+                    if (hide) {
+                        bool tracked = false;
+                        for (const auto& s : g_savedVisibilities) {
+                            if (auto g = s.elem.get(); g && g == tb) { tracked = true; break; }
+                        }
+                        if (!tracked) g_savedVisibilities.push_back({winrt::make_weak(tb.as<wux::UIElement>()), tb.Visibility()});
+                    }
+                    tb.Visibility(targetVis);
+                }
                 if (auto parentSp = wuxm::VisualTreeHelper::GetParent(tb).try_as<wuxc::StackPanel>()) {
-                    if (parentSp.Visibility() != targetVis) parentSp.Visibility(targetVis);
+                    if (parentSp.Visibility() != targetVis) {
+                        if (hide) {
+                            bool tracked = false;
+                            for (const auto& s : g_savedVisibilities) {
+                                if (auto g = s.elem.get(); g && g == parentSp) { tracked = true; break; }
+                            }
+                            if (!tracked) g_savedVisibilities.push_back({winrt::make_weak(parentSp.as<wux::UIElement>()), parentSp.Visibility()});
+                        }
+                        parentSp.Visibility(targetVis);
+                    }
                 }
             }
         }
@@ -1512,126 +1470,59 @@ std::wstring FormatTrackTitle(std::wstring s) {
 }
 
 std::wstring ReadPlayingVideoTitle() {
-    std::wstring npPath = GetHtcDynamicLocalFile(L"now_playing.txt");
-    if (!npPath.empty()) {
-        HANDLE h = CreateFileW(npPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h != INVALID_HANDLE_VALUE) {
-            char buf[1024]{};
-            DWORD rd = 0;
-            BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-            CloseHandle(h);
-            if (ok && rd > 0) {
-                int wlen = MultiByteToWideChar(CP_UTF8, 0, buf, rd, nullptr, 0);
-                if (wlen > 0) {
-                    std::wstring ws(wlen, L'\0');
-                    MultiByteToWideChar(CP_UTF8, 0, buf, rd, ws.data(), wlen);
-                    std::wstring t = FormatTrackTitle(ws);
-                    if (!t.empty()) return t;
-                }
-            }
-        }
-    }
-
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-            L"SOFTWARE\\Windhawk\\Engine\\Mods\\local@lock-screen-video-player\\Settings",
-            0, KEY_READ, &hKey) != ERROR_SUCCESS) {
-        return L"";
-    }
-    wchar_t buf[MAX_PATH * 2]{};
-    DWORD sz = sizeof(buf);
-    DWORD type = 0;
-    LONG rc = RegQueryValueExW(hKey, L"videoPath", nullptr, &type, reinterpret_cast<LPBYTE>(buf), &sz);
-    RegCloseKey(hKey);
-    if (rc != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ)) {
-        return L"";
-    }
-    return FormatTrackTitle(buf);
+    if (!g_loadedPath.empty()) return FormatTrackTitle(g_loadedPath);
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    return FormatTrackTitle(g_videoPath);
 }
 
 bool ReadLocalMuteState() {
-    std::wstring fpath = GetHtcDynamicLocalFile(L"video_mute.txt");
-    if (!fpath.empty()) {
-        HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h != INVALID_HANDLE_VALUE) {
-            char buf[16]{};
-            DWORD rd = 0;
-            BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-            CloseHandle(h);
-            if (ok && rd > 0) return buf[0] == '1';
-        }
-    }
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-            L"SOFTWARE\\Windhawk\\Engine\\Mods\\local@lock-screen-video-player\\Settings",
-            0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        DWORD val = 0, sz = sizeof(val), type = 0;
-        LONG rc = RegQueryValueExW(hKey, L"mute", nullptr, &type, reinterpret_cast<LPBYTE>(&val), &sz);
-        RegCloseKey(hKey);
-        if (rc == ERROR_SUCCESS && type == REG_DWORD) return val != 0;
-    }
-    return false;
+    if (g_liveAudioInit) return g_liveMute;
+    return Wh_GetIntValue(L"lsvp_mute", Wh_GetIntSetting(L"mute") != 0 ? 1 : 0) != 0;
 }
 
 void WriteLocalMuteState(bool muted) {
-    std::wstring fpath = GetHtcDynamicLocalFile(L"video_mute.txt");
-    if (fpath.empty()) return;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) {
-        const char* data = muted ? "1" : "0";
-        DWORD written = 0;
-        WriteFile(h, data, 1, &written, nullptr);
-        CloseHandle(h);
+    g_liveMute = muted;
+    g_liveAudioInit = true;
+    Wh_SetIntValue(L"lsvp_mute", muted ? 1 : 0);
+    if (g_mediaPlayer) {
+        try {
+            g_mediaPlayer.IsMuted(g_cleanNoSound.load(std::memory_order_relaxed) ? true : muted);
+        } catch (...) {}
     }
 }
 
 void WriteLocalVolumeState(int vol) {
     if (vol < 0) vol = 0;
     if (vol > 100) vol = 100;
-    std::wstring fpath = GetHtcDynamicLocalFile(L"video_volume.txt");
-    if (fpath.empty()) return;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) {
-        char buf[16]{};
-        int len = snprintf(buf, sizeof(buf), "%d", vol);
-        DWORD written = 0;
-        WriteFile(h, buf, static_cast<DWORD>(len), &written, nullptr);
-        CloseHandle(h);
+    g_liveVolume = vol;
+    g_liveAudioInit = true;
+    Wh_SetIntValue(L"lsvp_volume", vol);
+    if (g_mediaPlayer) {
+        try { g_mediaPlayer.Volume(static_cast<double>(vol) / 100.0); } catch (...) {}
     }
 }
 
 int ReadLocalVolumeState() {
-    std::wstring fpath = GetHtcDynamicLocalFile(L"video_volume.txt");
-    if (!fpath.empty()) {
-        HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h != INVALID_HANDLE_VALUE) {
-            char buf[16]{};
-            DWORD rd = 0;
-            BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-            CloseHandle(h);
-            if (ok && rd > 0) {
-                int v = atoi(buf);
-                if (v < 0) v = 0;
-                if (v > 100) v = 100;
-                return v;
-            }
-        }
+    if (g_liveAudioInit) return g_liveVolume;
+    int v = Wh_GetIntValue(L"lsvp_volume", Wh_GetIntSetting(L"volume"));
+    if (v < 0) v = 0;
+    if (v > 100) v = 100;
+    return v;
+}
+
+wuxmi::BitmapImage LoadBitmapFromModStorage(const std::wstring& iconName) {
+    if (iconName.empty()) return nullptr;
+    std::wstring path = GetModStorageFile((L"weather_icons\\" + iconName).c_str());
+    if (path.empty()) return nullptr;
+    auto ras = OpenFileAsRandomAccessStream(path);
+    if (!ras) return nullptr;
+    try {
+        wuxmi::BitmapImage bmp;
+        bmp.SetSource(ras);
+        return bmp;
+    } catch (...) {
+        return nullptr;
     }
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-            L"SOFTWARE\\Windhawk\\Engine\\Mods\\local@lock-screen-video-player\\Settings",
-            0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        DWORD val = 70, sz = sizeof(val), type = 0;
-        LONG rc = RegQueryValueExW(hKey, L"volume", nullptr, &type, reinterpret_cast<LPBYTE>(&val), &sz);
-        RegCloseKey(hKey);
-        if (rc == ERROR_SUCCESS && type == REG_DWORD) {
-            int v = static_cast<int>(val);
-            if (v < 0) v = 0;
-            if (v > 100) v = 100;
-            return v;
-        }
-    }
-    return 70;
 }
 
 void ApplyVolumeUi(int vol) {
@@ -1682,36 +1573,20 @@ std::wstring GetActiveKeyboardLayoutCode() {
 }
 
 void WriteVideoCommand(const char* cmd) {
-    std::wstring fpath = GetHtcDynamicLocalFile(L"video_cmd.txt");
-    if (fpath.empty()) return;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h != INVALID_HANDLE_VALUE) {
-        DWORD written = 0;
-        WriteFile(h, cmd, static_cast<DWORD>(strlen(cmd)), &written, nullptr);
-        CloseHandle(h);
-    }
+    if (cmd) QueuePlayerCommand(cmd);
 }
 
 void ReadVideoStatus(int64_t& outPosSec, int64_t& outDurSec, bool& outPaused) {
     outPosSec = 0;
     outDurSec = 0;
-    outPaused = g_lastPausedUi;
-    std::wstring fpath = GetHtcDynamicLocalFile(L"video_status.txt");
-    if (fpath.empty()) return;
-    HANDLE h = CreateFileW(fpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return;
-    char buf[64]{};
-    DWORD rd = 0;
-    BOOL ok = ReadFile(h, buf, sizeof(buf) - 1, &rd, nullptr);
-    CloseHandle(h);
-    if (!ok || rd == 0) return;
-    long long p = 0, d = 0;
-    int paused = 0;
-    if (sscanf(buf, "%lld|%lld|%d", &p, &d, &paused) >= 2) {
-        outPosSec = p > 0 ? p : 0;
-        outDurSec = d > 0 ? d : 0;
-        outPaused = (paused != 0);
-    }
+    outPaused = g_userPaused;
+    if (!g_mediaPlayer || g_loadedPath.empty()) return;
+    try {
+        outPosSec = g_mediaPlayer.PlaybackSession().Position().count() / 10000000LL;
+        outDurSec = g_mediaPlayer.PlaybackSession().NaturalDuration().count() / 10000000LL;
+        if (outPosSec < 0) outPosSec = 0;
+        if (outDurSec < 0) outDurSec = 0;
+    } catch (...) {}
 }
 
 void UpdatePlayButtonUi(bool paused) {
@@ -1840,7 +1715,7 @@ wuxc::Border MakeGaussianGlow(double w, double h, winrt::Windows::UI::Color col,
 
 void UpdateAdaptiveGlassTint(bool force = false) {
     double t = 0.0;
-    if (g_forceNightTint || (!g_hudPreviewActive && g_hudHeroIconName == L"night.png")) {
+    if (g_forceNightTint || g_hudHeroIconName == L"night.png") {
         t = 1.0;
     } else {
         SYSTEMTIME st{};
@@ -2249,10 +2124,13 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
             for (int i = 0; i < 16; i++) {
                 wuxs::Ellipse mote;
                 bool isLeaf = (i % 3 == 0);
+                bool isYellowLeaf = (i % 6 == 3);
                 mote.Width(isLeaf ? 9.0 : 4.5);
                 mote.Height(isLeaf ? 4.0 : 2.8);
                 mote.Fill(wuxm::SolidColorBrush(isLeaf
-                    ? winrt::Windows::UI::ColorHelper::FromArgb(0xE0, 0x86, 0xEF, 0xAC)
+                    ? (isYellowLeaf
+                        ? winrt::Windows::UI::ColorHelper::FromArgb(0xE0, 0xFD, 0xE0, 0x47)
+                        : winrt::Windows::UI::ColorHelper::FromArgb(0xE0, 0x86, 0xEF, 0xAC))
                     : winrt::Windows::UI::ColorHelper::FromArgb(0xC8, 0xFF, 0xFF, 0xFF)));
                 double sy = 20.0 + ((i * 15) % 210);
                 wuxc::Canvas::SetLeft(mote, -20.0);
@@ -2270,8 +2148,11 @@ void TriggerWeatherEffect(const std::wstring& iconName, bool isPulse = false, bo
                 sb.Children().Append(wx);
 
                 wuxma::DoubleAnimation wy;
-                wy.From(sy); wy.To(sy + ((i % 2 == 0) ? -28.0 : 26.0));
+                wy.From(sy); wy.To(sy + ((i % 2 == 0) ? -22.0 : 22.0));
                 wy.AutoReverse(true);
+                wuxma::SineEase waveEase;
+                waveEase.EasingMode(wuxma::EasingMode::EaseInOut);
+                wy.EasingFunction(waveEase);
                 wy.BeginTime(wf::TimeSpan{bMs * 10000LL});
                 wy.Duration(wux::DurationHelper::FromTimeSpan(wf::TimeSpan{9000000LL}));
                 wy.RepeatBehavior(wuxma::RepeatBehaviorHelper::FromCount(4.0));
@@ -3119,7 +3000,7 @@ void EnsureClockAttached(wux::UIElement const& content, bool showClock, bool swa
     }
 
     if (!wuxm::VisualTreeHelper::GetParent(g_clockBorder)) {
-        if (auto targetPanel = FindHtcRootPanel(content, 0)) {
+        if (auto targetPanel = FindRootPanel(content, 0)) {
             targetPanel.Children().Append(g_clockBorder);
             Wh_Log(L"Attached HTC Flip Clock to LockRootGrid");
         }
@@ -3163,53 +3044,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         iconBox.Width(68.0);
         iconBox.Height(68.0);
         iconBox.Background(wuxm::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
-        iconBox.PointerPressed([iconBox](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
-            if (!e.GetCurrentPoint(iconBox).Properties().IsRightButtonPressed()) {
-                return;
-            }
-            static int s_previewIdx = 0;
-            struct ScenePreview {
-                const wchar_t* scene;
-                const wchar_t* icon;
-                const wchar_t* label;
-            };
-            static const ScenePreview kScenes[] = {
-                {L"scene:sunny",   L"sunny.png",        L"[TEST 1/10] \u042F\u0441\u043D\u043E / \u0421\u043E\u043B\u043D\u0435\u0447\u043D\u043E (Sunny)"},
-                {L"scene:windy",   L"partlycloudy.png", L"[TEST 2/10] \u0412\u0435\u0442\u0440\u0435\u043D\u043E (Windy)"},
-                {L"scene:fog",     L"fog.png",          L"[TEST 3/10] \u0422\u0443\u043C\u0430\u043D / \u0414\u044B\u043C\u043A\u0430 (Fog / Mist)"},
-                {L"scene:cloudy",  L"cloudy.png",       L"[TEST 4/10] \u041E\u0431\u043B\u0430\u0447\u043D\u043E (Cloudy)"},
-                {L"scene:rain",    L"pouring.png",      L"[TEST 5/10] \u041B\u0438\u0432\u0435\u043D\u044C / \u041A\u0430\u043F\u043B\u0438 (Rain + Drops)"},
-                {L"scene:thunder", L"thunder.png",      L"[TEST 6/10] \u0413\u0440\u043E\u0437\u0430 (Thunderstorm)"},
-                {L"scene:snow",    L"snowy.png",        L"[TEST 7/10] \u0421\u043D\u0435\u0433 (Snow)"},
-                {L"scene:hot",     L"sunny.png",        L"[TEST 8/10] \u0416\u0430\u0440\u0430 (Heat Shimmer)"},
-                {L"scene:cold",    L"hail.png",         L"[TEST 9/10] \u041C\u043E\u0440\u043E\u0437 (Frost)"},
-                {L"scene:night",   L"night.png",        L"[TEST 10/10] \u042F\u0441\u043D\u0430\u044F \u043D\u043E\u0447\u044C (Clear Night)"},
-            };
-            int idx = s_previewIdx % 11;
-            s_previewIdx++;
-            if (idx < 10) {
-                g_hudPreviewActive = true;
-                g_hudPreviewTick = GetTickCount64();
-                if (g_hudHeroIcon) {
-                    g_hudHeroIcon.Source(wuxmi::BitmapImage(wf::Uri(std::wstring(L"ms-appdata:///local/weather_icons/") + kScenes[idx].icon)));
-                }
-                if (g_hudLines.size() > 3 && g_hudLines[3]) {
-                    g_hudLines[3].Text(kScenes[idx].label);
-                }
-                TriggerWeatherEffect(kScenes[idx].scene);
-            } else {
-                g_hudPreviewActive = false;
-                g_lastAutoWeatherTick = 0;
-                if (g_hudHeroIcon && !g_hudHeroIconName.empty()) {
-                    g_hudHeroIcon.Source(wuxmi::BitmapImage(wf::Uri(L"ms-appdata:///local/weather_icons/" + g_hudHeroIconName)));
-                }
-                if (g_hudLines.size() > 3 && g_hudLines[3] && !g_hudRealRainText.empty()) {
-                    g_hudLines[3].Text(g_hudRealRainText);
-                }
-                TriggerWeatherEffect(g_hudHeroIconName, false, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
-            }
-            e.Handled(true);
-        });
+
         wuxs::Ellipse iconShadow;
         iconShadow.Width(54.0);
         iconShadow.Height(54.0);
@@ -3221,6 +3056,69 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         g_hudHeroIcon.Stretch(wuxm::Stretch::Uniform);
         iconBox.Children().Append(iconShadow);
         iconBox.Children().Append(g_hudHeroIcon);
+
+        iconBox.PointerPressed([](winrt::Windows::Foundation::IInspectable const&, wuxi::PointerRoutedEventArgs const& e) {
+            try {
+                auto pt = e.GetCurrentPoint(nullptr);
+                if (pt.Properties().IsLeftButtonPressed()) {
+                    if (g_weatherPreviewTimer) g_weatherPreviewTimer.Stop();
+                    g_weatherPreviewIdx = -1;
+                    g_forceNightTint = false;
+                    if (g_hudHeroIcon && !g_hudHeroIconName.empty()) {
+                        if (auto b = LoadBitmapFromModStorage(g_hudHeroIconName)) g_hudHeroIcon.Source(b);
+                    }
+                    TriggerWeatherEffect(g_hudHeroIconName, false, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
+                }
+            } catch (...) {}
+        });
+        iconBox.RightTapped([](winrt::Windows::Foundation::IInspectable const&, wuxi::RightTappedRoutedEventArgs const&) {
+            try {
+                struct PreviewCase {
+                    const wchar_t* scene;
+                    const wchar_t* icon;
+                    bool rainbow;
+                    bool wind;
+                    bool cold;
+                    bool hot;
+                    bool nightTint;
+                };
+                static const PreviewCase kCases[10] = {
+                    { L"scene:sunny",   L"sunny.png",        false, false, false, false, false },
+                    { L"scene:windy",   L"partlycloudy.png", false, false, false, false, false },
+                    { L"scene:fog",     L"fog.png",          false, false, false, false, false },
+                    { L"scene:cloudy",  L"cloudy.png",       false, false, false, false, false },
+                    { L"scene:rain",    L"pouring.png",      false, false, false, false, false },
+                    { L"scene:thunder", L"thunder.png",      false, false, false, false, false },
+                    { L"scene:snow",    L"snowy.png",        false, false, false, false, false },
+                    { L"scene:hot",     L"sunny.png",        false, false, false, false, false },
+                    { L"scene:cold",    L"hail.png",         false, false, false, false, false },
+                    { L"scene:night",   L"night.png",        false, false, false, false, true  }
+                };
+                g_weatherPreviewIdx = (g_weatherPreviewIdx + 1) % 10;
+                const auto& c = kCases[g_weatherPreviewIdx];
+                if (g_hudHeroIcon) {
+                    if (auto b = LoadBitmapFromModStorage(c.icon)) g_hudHeroIcon.Source(b);
+                }
+                g_forceNightTint = c.nightTint;
+                TriggerWeatherEffect(c.scene, false, c.rainbow, c.wind, c.cold, c.hot);
+
+                if (!g_weatherPreviewTimer) {
+                    g_weatherPreviewTimer = wux::DispatcherTimer();
+                    g_weatherPreviewTimer.Interval(std::chrono::seconds(8));
+                    g_weatherPreviewTimer.Tick([](winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&) {
+                        if (g_weatherPreviewTimer) g_weatherPreviewTimer.Stop();
+                        g_weatherPreviewIdx = -1;
+                        g_forceNightTint = false;
+                        if (g_hudHeroIcon && !g_hudHeroIconName.empty()) {
+                            if (auto b = LoadBitmapFromModStorage(g_hudHeroIconName)) g_hudHeroIcon.Source(b);
+                        }
+                        TriggerWeatherEffect(g_hudHeroIconName, false, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
+                    });
+                }
+                g_weatherPreviewTimer.Stop();
+                g_weatherPreviewTimer.Start();
+            } catch (...) {}
+        });
 
         // HTC Sense Flip-Card for Temperature
         wuxc::Border flipCard;
@@ -3291,11 +3189,16 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         heroRow.Children().Append(metaCol);
         sp.Children().Append(heroRow);
 
-        // 2. 4 Hourly Forecast Mini-Capsules
-        wuxc::StackPanel hourRow;
-        hourRow.Orientation(wuxc::Orientation::Horizontal);
-        hourRow.Spacing(8);
-        hourRow.Margin(wux::Thickness{0, 10, 0, 0});
+        // 2. 4 Hourly Forecast Mini-Capsules (equal-width 4-column Grid)
+        wuxc::Grid hourGrid;
+        hourGrid.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        hourGrid.ColumnSpacing(8);
+        hourGrid.Margin(wux::Thickness{0, 10, 0, 0});
+        for (int c = 0; c < 4; c++) {
+            wuxc::ColumnDefinition cd;
+            cd.Width(wux::GridLength{1.0, wux::GridUnitType::Star});
+            hourGrid.ColumnDefinitions().Append(cd);
+        }
 
         g_hudHourIcons.clear();
         g_hudHourIconNames.assign(4, L"");
@@ -3353,17 +3256,20 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             csp.Children().Append(hTemp);
             csp.Children().Append(hProb);
             cap.Child(csp);
-            hourRow.Children().Append(cap);
+            cap.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            wuxc::Grid::SetColumn(cap, i);
+            hourGrid.Children().Append(cap);
 
             g_hudHourIcons.push_back(hIcon);
             g_hudHourTimes.push_back(hTime);
             g_hudHourTemps.push_back(hTemp);
             g_hudHourProbs.push_back(hProb);
         }
-        sp.Children().Append(hourRow);
+        sp.Children().Append(hourGrid);
 
         // 3. Rain Alert Glossy Pill
         wuxc::Border rainPill;
+        rainPill.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
         rainPill.CornerRadius(wux::CornerRadius{10, 10, 10, 10});
         rainPill.Padding(wux::Thickness{10, 4, 10, 4});
         rainPill.Margin(wux::Thickness{0, 8, 0, 0});
@@ -3381,7 +3287,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         rainIcon.Height(20.0);
         rainIcon.Stretch(wuxm::Stretch::Uniform);
         rainIcon.VerticalAlignment(wux::VerticalAlignment::Center);
-        rainIcon.Source(wuxmi::BitmapImage(wf::Uri(L"ms-appdata:///local/weather_icons/rain_alert.png")));
+        if (auto b = LoadBitmapFromModStorage(L"pouring.png")) rainIcon.Source(b);
 
         wuxc::TextBlock tbRain;
         tbRain.FontFamily(wuxm::FontFamily(L"Segoe UI"));
@@ -3394,11 +3300,15 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
         rainPill.Child(rainRow);
         sp.Children().Append(rainPill);
 
-        // 4. Telemetry Glass Badges (GPU | RAM | Battery | Network)
-        wuxc::StackPanel telRow;
-        telRow.Orientation(wuxc::Orientation::Horizontal);
-        telRow.Spacing(6);
-        telRow.Margin(wux::Thickness{0, 8, 0, 0});
+        // 4. Telemetry Glass Badges (GPU | RAM | Battery | Network) evenly spread across full width
+        wuxc::Grid telGrid;
+        telGrid.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        telGrid.Margin(wux::Thickness{0, 8, 0, 0});
+        for (int c = 0; c < 7; c++) {
+            wuxc::ColumnDefinition cd;
+            cd.Width((c % 2 == 0) ? wux::GridLength{0.0, wux::GridUnitType::Auto} : wux::GridLength{1.0, wux::GridUnitType::Star});
+            telGrid.ColumnDefinitions().Append(cd);
+        }
 
         const winrt::Windows::UI::Color dotColors[4] = {
             winrt::Windows::UI::ColorHelper::FromArgb(0xFF, 0x38, 0xBD, 0xF8), // GPU: #38BDF8
@@ -3418,6 +3328,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             wuxc::StackPanel psp;
             psp.Orientation(wuxc::Orientation::Horizontal);
             psp.Spacing(5);
+            psp.VerticalAlignment(wux::VerticalAlignment::Center);
 
             wuxs::Ellipse dot;
             dot.Width(6.0);
@@ -3428,16 +3339,20 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
             wuxc::TextBlock ttb;
             ttb.FontFamily(wuxm::FontFamily(L"Bahnschrift"));
             ttb.FontSize(11.5);
+            ttb.LineHeight(12.0);
+            ttb.LineStackingStrategy(wux::LineStackingStrategy::BlockLineHeight);
+            ttb.Margin(wux::Thickness{0, 1, 0, 0});
             ttb.Foreground(wuxm::SolidColorBrush(winrt::Windows::UI::ColorHelper::FromArgb(0xE8, 0xFF, 0xFF, 0xFF)));
             ttb.VerticalAlignment(wux::VerticalAlignment::Center);
 
             psp.Children().Append(dot);
             psp.Children().Append(ttb);
             pill.Child(psp);
-            telRow.Children().Append(pill);
+            wuxc::Grid::SetColumn(pill, i * 2);
+            telGrid.Children().Append(pill);
             g_hudTelemetryTexts.push_back(ttb);
         }
-        sp.Children().Append(telRow);
+        sp.Children().Append(telGrid);
 
         g_hudLines = {tbTemp, tbCity, tbFeels, tbRain};
         rootGrid.Children().Append(sp);
@@ -3454,7 +3369,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
     }
 
     if (!wuxm::VisualTreeHelper::GetParent(g_hudBorder)) {
-        if (auto targetPanel = FindHtcRootPanel(content, 0)) {
+        if (auto targetPanel = FindRootPanel(content, 0)) {
             targetPanel.Children().Append(g_hudBorder);
             Wh_Log(L"Attached HTC Weather HUD to LockRootGrid");
         }
@@ -3467,7 +3382,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
     ULONGLONG nowHud = GetTickCount64();
     if (nowHud - g_lastHudTick >= 2000 || g_lastHudTick == 0) {
         g_lastHudTick = nowHud;
-        std::wstring hudPath = GetHtcDynamicLocalFile(L"hud.txt");
+        std::wstring hudPath = GetModStorageFile(L"hud.txt");
         HANDLE hFile = hudPath.empty() ? INVALID_HANDLE_VALUE : CreateFileW(hudPath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (hFile != INVALID_HANDLE_VALUE) {
@@ -3504,31 +3419,22 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                             }
                             g_hudRealRainText = rainText;
                         }
-                        if (g_hudPreviewActive && (nowHud - g_hudPreviewTick >= 15000)) {
-                            g_hudPreviewActive = false;
-                            g_lastAutoWeatherTick = 0;
-                            if (g_hudHeroIcon && !g_hudHeroIconName.empty()) {
-                                g_hudHeroIcon.Source(wuxmi::BitmapImage(wf::Uri(L"ms-appdata:///local/weather_icons/" + g_hudHeroIconName)));
-                            }
+                        if (g_hudFirstSeenTick == 0) g_hudFirstSeenTick = nowHud;
+                        std::wstring prevIcon = g_hudHeroIconName;
+                        bool iconChanged = (!lines[0].empty() && g_hudHeroIconName != lines[0]);
+                        if (g_hudHeroIcon && iconChanged) {
+                            g_hudHeroIconName = lines[0];
+                            if (auto b = LoadBitmapFromModStorage(lines[0])) g_hudHeroIcon.Source(b);
                         }
-                        if (!g_hudPreviewActive) {
-                            if (g_hudFirstSeenTick == 0) g_hudFirstSeenTick = nowHud;
-                            std::wstring prevIcon = g_hudHeroIconName;
-                            bool iconChanged = (!lines[0].empty() && g_hudHeroIconName != lines[0]);
-                            if (g_hudHeroIcon && iconChanged) {
-                                g_hudHeroIconName = lines[0];
-                                g_hudHeroIcon.Source(wuxmi::BitmapImage(wf::Uri(L"ms-appdata:///local/weather_icons/" + lines[0])));
-                            }
-                            g_hudLines[3].Text(g_hudRealRainText);
-                            if (!g_hudHeroIconName.empty() && (nowHud - g_hudFirstSeenTick >= 600)) {
-                                if (iconChanged || g_lastAutoWeatherTick == 0) {
-                                    g_lastAutoWeatherTick = nowHud;
-                                    bool rainbow = iconChanged && IsRainOrThunderIcon(prevIcon) && IsSunnyOrClearIcon(g_hudHeroIconName);
-                                    TriggerWeatherEffect(g_hudHeroIconName, false, rainbow, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
-                                } else if (nowHud - g_lastAutoWeatherTick >= 180000) {
-                                    g_lastAutoWeatherTick = nowHud;
-                                    TriggerWeatherEffect(g_hudHeroIconName, true, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
-                                }
+                        g_hudLines[3].Text(g_hudRealRainText);
+                        if (!g_hudHeroIconName.empty() && (nowHud - g_hudFirstSeenTick >= 600)) {
+                            if (iconChanged || g_lastAutoWeatherTick == 0) {
+                                g_lastAutoWeatherTick = nowHud;
+                                bool rainbow = iconChanged && IsRainOrThunderIcon(prevIcon) && IsSunnyOrClearIcon(g_hudHeroIconName);
+                                TriggerWeatherEffect(g_hudHeroIconName, false, rainbow, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
+                            } else if (nowHud - g_lastAutoWeatherTick >= 180000) {
+                                g_lastAutoWeatherTick = nowHud;
+                                TriggerWeatherEffect(g_hudHeroIconName, true, false, g_hudWindKmh > 20, g_hudTempC <= 2, g_hudTempC >= 30);
                             }
                         }
                         g_hudLines[0].Text(lines[1]);
@@ -3544,7 +3450,7 @@ void EnsureHudAttached(wux::UIElement const& content, bool showHud, bool swapWid
                                 std::wstring ic = row.substr(0, p1);
                                 if (!ic.empty() && g_hudHourIconNames[h] != ic) {
                                     g_hudHourIconNames[h] = ic;
-                                    g_hudHourIcons[h].Source(wuxmi::BitmapImage(wf::Uri(L"ms-appdata:///local/weather_icons/" + ic)));
+                                    if (auto b = LoadBitmapFromModStorage(ic)) g_hudHourIcons[h].Source(b);
                                 }
                                 g_hudHourTimes[h].Text(row.substr(p1 + 1, p2 - p1 - 1));
                                 g_hudHourTemps[h].Text(row.substr(p2 + 1, p3 - p2 - 1));
@@ -3716,7 +3622,7 @@ void EnsureMinimalBarAttached(wux::UIElement const& content, bool showMinimal) {
     }
 
     if (!wuxm::VisualTreeHelper::GetParent(g_minimalBar)) {
-        if (auto targetPanel = FindHtcRootPanel(content, 0)) {
+        if (auto targetPanel = FindRootPanel(content, 0)) {
             targetPanel.Children().Append(g_minimalBar);
         }
     }
@@ -3766,7 +3672,7 @@ void EnsureMinimalBarAttached(wux::UIElement const& content, bool showMinimal) {
 }
 
 void UpdateLockScreenWidgets(wux::UIElement const& content) {
-    bool showClock = true, showHud = true, hideDef = true, swapW = false, topW = false;
+    bool showClock = true, showHud = true, swapW = false, topW = false;
     std::wstring dateLang, footer, hudMode;
     {
         std::lock_guard<std::mutex> lock(g_htcSettingsMutex);
@@ -3774,14 +3680,13 @@ void UpdateLockScreenWidgets(wux::UIElement const& content) {
         dateLang = g_dateLang;
         footer = g_footerText;
         showHud = g_showHud;
-        hideDef = g_hideDefaultClock;
         swapW = g_swapWidgets;
         topW = g_topWidgets;
         hudMode = g_hudMode;
     }
 
     try {
-        HideDefaultClockAndWidgets(content, 0, hideDef);
+        HideDefaultClockAndWidgets(content, 0, true);
         bool fullMode = (hudMode == L"full");
         bool minimalMode = (hudMode == L"minimal");
         EnsureClockAttached(content, fullMode && showClock, swapW, topW, dateLang, footer);
@@ -3795,22 +3700,16 @@ void UpdateLockScreenWidgets(wux::UIElement const& content) {
 
 namespace ExplorerHudDaemon {
 
-HANDLE g_mutex = nullptr;
 HANDLE g_stop = nullptr;
 HANDLE g_thread = nullptr;
 std::atomic<bool> g_dirty{true};
-bool g_isExplorer = false;
-
-std::wstring GetLocalStateDir() {
-    wchar_t buf[MAX_PATH * 2]{};
-    DWORD n = ExpandEnvironmentStringsW(L"%LocalAppData%\\Packages\\Microsoft.LockApp_cw5n1h2txyewy\\LocalState", buf, MAX_PATH * 2);
-    return (n > 0 && n < MAX_PATH * 2) ? std::wstring(buf) : L"";
-}
+bool g_iconsEnsured = false;
 
 std::string HttpGetUtf8(const wchar_t* host, const wchar_t* path, bool useHttps) {
     std::string out;
     HINTERNET hSess = WinHttpOpen(L"WindhawkHtcWidgets/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSess) return out;
+    WinHttpSetTimeouts(hSess, 5000, 5000, 5000, 5000);
     HINTERNET hConn = WinHttpConnect(hSess, host, useHttps ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
     if (hConn) {
         DWORD flags = useHttps ? WINHTTP_FLAG_SECURE : 0;
@@ -3818,13 +3717,17 @@ std::string HttpGetUtf8(const wchar_t* host, const wchar_t* path, bool useHttps)
         if (hReq) {
             if (WinHttpSendRequest(hReq, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
                 WinHttpReceiveResponse(hReq, nullptr)) {
-                DWORD avail = 0;
-                while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
-                    std::string chunk(avail, '\0');
-                    DWORD rd = 0;
-                    if (WinHttpReadData(hReq, chunk.data(), avail, &rd) && rd > 0) {
-                        out.append(chunk.data(), rd);
-                    } else break;
+                DWORD status = 0, ssz = sizeof(status);
+                WinHttpQueryHeaders(hReq, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &ssz, WINHTTP_NO_HEADER_INDEX);
+                if (status >= 200 && status < 300) {
+                    DWORD avail = 0;
+                    while (WinHttpQueryDataAvailable(hReq, &avail) && avail > 0) {
+                        std::string chunk(avail, '\0');
+                        DWORD rd = 0;
+                        if (WinHttpReadData(hReq, chunk.data(), avail, &rd) && rd > 0) {
+                            out.append(chunk.data(), rd);
+                        } else break;
+                    }
                 }
             }
             WinHttpCloseHandle(hReq);
@@ -3835,23 +3738,35 @@ std::string HttpGetUtf8(const wchar_t* host, const wchar_t* path, bool useHttps)
     return out;
 }
 
-void EnsureIconsDownloaded(const std::wstring& localState) {
-    std::wstring dir = localState + L"\\weather_icons";
-    CreateDirectoryW(localState.c_str(), nullptr);
-    CreateDirectoryW(dir.c_str(), nullptr);
+void EnsureIconsDownloaded() {
+    if (g_iconsEnsured) return;
     static const wchar_t* kIcons[] = {
         L"sunny.png", L"partlycloudy.png", L"cloudy.png", L"pouring.png",
         L"thunder.png", L"fog.png", L"hail.png", L"snowy.png",
         L"snowy-rainy.png", L"night.png", L"cloudy-night-3.png", L"night-fog.png", L"na.png"
     };
+    bool allPresent = true;
     for (const wchar_t* name : kIcons) {
-        std::wstring dst = dir + L"\\" + name;
+        if (g_stop && WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) return;
+        std::wstring dst = GetModStorageFile((std::wstring(L"weather_icons\\") + name).c_str());
+        if (dst.empty()) continue;
         if (GetFileAttributesW(dst.c_str()) == INVALID_FILE_ATTRIBUTES) {
-            std::wstring url = L"https://raw.githubusercontent.com/iamBiB/lovelace-htc-flipclock-weather/master/src/icons/";
-            url += name;
-            URLDownloadToFileW(nullptr, url.c_str(), dst.c_str(), 0, nullptr);
+            std::wstring urlPath = L"/iamBiB/lovelace-htc-flipclock-weather/master/dist/themes/icons/htc/";
+            urlPath += name;
+            std::string data = HttpGetUtf8(L"raw.githubusercontent.com", urlPath.c_str(), true);
+            if (!data.empty()) {
+                HANDLE h = CreateFileW(dst.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (h != INVALID_HANDLE_VALUE) {
+                    DWORD wr = 0;
+                    WriteFile(h, data.data(), static_cast<DWORD>(data.size()), &wr, nullptr);
+                    CloseHandle(h);
+                }
+            } else {
+                allPresent = false;
+            }
         }
     }
+    g_iconsEnsured = allPresent;
 }
 
 bool JsonExtractDouble(const std::string& json, const char* key, size_t startPos, double& outVal) {
@@ -4055,12 +3970,22 @@ std::string GetGpuText() {
         si.hStdOutput = hWrite;
         si.hStdError = hWrite;
         si.wShowWindow = SW_HIDE;
+        wchar_t exePath[MAX_PATH]{};
+        wchar_t winDir[MAX_PATH]{};
+        GetWindowsDirectoryW(winDir, MAX_PATH);
+        swprintf_s(exePath, L"%s\\Sysnative\\nvidia-smi.exe", winDir);
+        if (GetFileAttributesW(exePath) == INVALID_FILE_ATTRIBUTES) {
+            swprintf_s(exePath, L"%s\\System32\\nvidia-smi.exe", winDir);
+        }
         PROCESS_INFORMATION pi{};
-        wchar_t cmd[] = L"nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits";
-        if (CreateProcessW(nullptr, cmd, nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        wchar_t cmd[] = L"nvidia-smi.exe --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits";
+        if (GetFileAttributesW(exePath) != INVALID_FILE_ATTRIBUTES &&
+            CreateProcessW(exePath, cmd, nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
             CloseHandle(hWrite);
             hWrite = nullptr;
-            WaitForSingleObject(pi.hProcess, 1500);
+            if (WaitForSingleObject(pi.hProcess, 1500) == WAIT_TIMEOUT) {
+                TerminateProcess(pi.hProcess, 1);
+            }
             char buf[256]{};
             DWORD rd = 0;
             ReadFile(hRead, buf, sizeof(buf) - 1, &rd, nullptr);
@@ -4223,11 +4148,6 @@ void FetchWeatherLines(std::vector<std::string>& weatherLines, std::string& sunL
 }
 
 DWORD WINAPI DaemonThreadProc(LPVOID) {
-    std::wstring localState = GetLocalStateDir();
-    if (!localState.empty()) {
-        EnsureIconsDownloaded(localState);
-    }
-
     std::vector<std::string> weatherLines = {
         "partlycloudy.png", "--\xC2\xB0", "WEATHER  \xE2\x80\xA2  ...", "--",
         "na.png|--:--|--\xC2\xB0|", "na.png|--:--|--\xC2\xB0|",
@@ -4236,14 +4156,36 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
 
     std::string sunLine = "06:15|18:30";
     ULONGLONG lastWeatherTick = 0;
-    while (WaitForSingleObject(g_stop, 4000) == WAIT_TIMEOUT || g_dirty.load()) {
-        PCWSTR rawLoc = Wh_GetStringSetting(L"location");
-        std::string locQuery = rawLoc ? WideToUtf8(rawLoc) : "";
-        if (rawLoc) Wh_FreeStringSetting(rawLoc);
+    std::wstring lockFlagPath = GetModStorageFile(L"lock_visible");
 
-        PCWSTR rawLang = Wh_GetStringSetting(L"dateLang");
-        std::string langCode = rawLang ? WideToUtf8(rawLang) : "auto";
-        if (rawLang) Wh_FreeStringSetting(rawLang);
+    do {
+        if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) break;
+
+        auto modeSet = WindhawkUtils::StringSetting::make(L"hudMode");
+        std::wstring hudMode = (*modeSet.get()) ? modeSet.get() : L"full";
+        bool showHud = Wh_GetIntSetting(L"showHud") != 0;
+        if (hudMode != L"full" || !showHud) {
+            g_dirty.store(false);
+            continue;
+        }
+
+        if (lockFlagPath.empty()) {
+            lockFlagPath = GetModStorageFile(L"lock_visible");
+        }
+        bool lockVisible = (!lockFlagPath.empty() && GetFileAttributesW(lockFlagPath.c_str()) != INVALID_FILE_ATTRIBUTES);
+        bool initialRun = (lastWeatherTick == 0);
+        if (!lockVisible && !initialRun && !g_dirty.load()) {
+            continue;
+        }
+
+        EnsureIconsDownloaded();
+        if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) break;
+
+        auto locSet = WindhawkUtils::StringSetting::make(L"location");
+        std::string locQuery = WideToUtf8(locSet.get());
+
+        auto langSet = WindhawkUtils::StringSetting::make(L"dateLang");
+        std::string langCode = (*langSet.get()) ? WideToUtf8(langSet.get()) : "auto";
         for (char& c : langCode) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
         if (langCode.empty() || langCode == "auto") {
             wchar_t iso[16]{};
@@ -4256,27 +4198,33 @@ DWORD WINAPI DaemonThreadProc(LPVOID) {
         }
 
         ULONGLONG now = GetTickCount64();
-        if (g_dirty.exchange(false) || lastWeatherTick == 0 || (now - lastWeatherTick) >= 900000ULL) {
+        std::wstring dst = GetModStorageFile(L"hud.txt");
+        bool hudMissing = (!dst.empty() && GetFileAttributesW(dst.c_str()) == INVALID_FILE_ATTRIBUTES);
+        bool needWrite = lockVisible || initialRun || hudMissing || g_dirty.load();
+        if (g_dirty.exchange(false) || initialRun || (now - lastWeatherTick) >= 900000ULL) {
             FetchWeatherLines(weatherLines, sunLine, langCode, locQuery);
             lastWeatherTick = now;
         }
 
-        if (!localState.empty()) {
+        if (needWrite) {
             std::string telemetry = GetGpuText() + "|" + GetRamText() + "|" + GetBatteryText() + "|" + GetNetText(langCode);
             std::string out;
             for (const auto& s : weatherLines) { out += s; out.push_back('\n'); }
             out += telemetry + "\n" + sunLine;
-            std::wstring tmp = localState + L"\\hud.txt.tmp";
-            std::wstring dst = localState + L"\\hud.txt";
-            HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (h != INVALID_HANDLE_VALUE) {
-                DWORD wr = 0;
-                WriteFile(h, out.data(), static_cast<DWORD>(out.size()), &wr, nullptr);
-                CloseHandle(h);
-                MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING);
+            std::wstring tmp = GetModStorageFile(L"hud.txt.tmp");
+            if (!tmp.empty() && !dst.empty()) {
+                HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (h != INVALID_HANDLE_VALUE) {
+                    DWORD wr = 0;
+                    WriteFile(h, out.data(), static_cast<DWORD>(out.size()), &wr, nullptr);
+                    CloseHandle(h);
+                    if (MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                        if (initialRun) AppLog(L"DAEMON", L"Wrote initial hud.txt (%zu bytes)", out.size());
+                    }
+                }
             }
         }
-    }
+    } while (WaitForSingleObject(g_stop, 4000) == WAIT_TIMEOUT || g_dirty.load());
     return 0;
 }
 
@@ -4296,6 +4244,138 @@ BOOL CALLBACK FindLockCoreWindowProc(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
+using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
+struct RunFromWindowThreadParam {
+    RunFromWindowThreadProc_t proc;
+    PVOID procParam;
+};
+static UINT g_runFromWindowThreadMsg = 0;
+
+static LRESULT CALLBACK RunFromWindowThreadHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
+    if (nCode == HC_ACTION) {
+        const CWPSTRUCT* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
+        if (cwp->message == g_runFromWindowThreadMsg) {
+            auto* param = reinterpret_cast<RunFromWindowThreadParam*>(cwp->lParam);
+            param->proc(param->procParam);
+        }
+    }
+    return CallNextHookEx(nullptr, nCode, wParam, lParam);
+}
+
+static bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, PVOID procParam) {
+    if (!g_runFromWindowThreadMsg) {
+        g_runFromWindowThreadMsg = RegisterWindowMessageW(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
+    }
+    DWORD dwThreadId = GetWindowThreadProcessId(hWnd, nullptr);
+    if (dwThreadId == 0) return false;
+    if (dwThreadId == GetCurrentThreadId()) {
+        proc(procParam);
+        return true;
+    }
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunFromWindowThreadHookProc, nullptr, dwThreadId);
+    if (!hook) return false;
+    RunFromWindowThreadParam param{proc, procParam};
+    SendMessageW(hWnd, g_runFromWindowThreadMsg, 0, reinterpret_cast<LPARAM>(&param));
+    UnhookWindowsHookEx(hook);
+    return true;
+}
+
+static void RemoveFromParentPanel(wux::UIElement const& elem) {
+    if (!elem) return;
+    try {
+        if (auto parent = wuxm::VisualTreeHelper::GetParent(elem).try_as<wuxc::Panel>()) {
+            uint32_t idx = 0;
+            if (parent.Children().IndexOf(elem, idx)) {
+                parent.Children().RemoveAt(idx);
+            }
+        }
+    } catch (...) {}
+}
+
+static void WINAPI TeardownOnUiThread(PVOID) {
+    if (HHOOK hook = g_getMessageHook.exchange(nullptr)) {
+        UnhookWindowsHookEx(hook);
+    }
+    try {
+        if (g_hudWeatherSb) {
+            g_hudWeatherSb.Stop();
+            g_hudWeatherSb = nullptr;
+        }
+        if (g_hudAnimCanvas) {
+            g_hudAnimCanvas.Children().Clear();
+            g_hudAnimCanvas = nullptr;
+        }
+        for (auto& t : g_clockFlipTiles) {
+            if (t.flipSb) { try { t.flipSb.Stop(); } catch (...) {} t.flipSb = nullptr; }
+            t.topTb = nullptr;
+            t.botTb = nullptr;
+            t.flapGrid = nullptr;
+            t.flapTb = nullptr;
+            t.flapProj = nullptr;
+            t.foldShadow = nullptr;
+        }
+        g_clockFlipTiles.clear();
+        if (g_mediaPlayer) {
+            if (g_mediaOpenedToken.value) { g_mediaPlayer.MediaOpened(g_mediaOpenedToken); g_mediaOpenedToken = {}; }
+            if (g_mediaFailedToken.value) { g_mediaPlayer.MediaFailed(g_mediaFailedToken); g_mediaFailedToken = {}; }
+            if (g_mediaEndedToken.value) { g_mediaPlayer.MediaEnded(g_mediaEndedToken); g_mediaEndedToken = {}; }
+            g_mediaPlayer.Pause();
+            g_mediaPlayer.Source(nullptr);
+            g_mediaPlayer.Close();
+            g_mediaPlayer = nullptr;
+        }
+        if (g_mediaElement) {
+            g_mediaElement.SetMediaPlayer(nullptr);
+            RemoveFromParentPanel(g_mediaElement);
+            g_mediaElement = nullptr;
+        }
+        RemoveFromParentPanel(g_clockBorder);
+        RemoveFromParentPanel(g_hudBorder);
+        RemoveFromParentPanel(g_minimalBar);
+        for (const auto& s : g_savedOpacities) {
+            if (auto el = s.elem.get()) { try { el.Opacity(s.origOpacity); } catch (...) {} }
+        }
+        g_savedOpacities.clear();
+        for (const auto& s : g_savedVisibilities) {
+            if (auto el = s.elem.get()) { try { el.Visibility(s.origVis); } catch (...) {} }
+        }
+        g_savedVisibilities.clear();
+        for (const auto& s : g_savedPanelBgs) {
+            if (auto p = s.panel.get()) { try { p.Background(s.origBg); } catch (...) {} }
+        }
+        g_savedPanelBgs.clear();
+
+        g_minimalBar = nullptr;
+        g_minPrevBtn = nullptr; g_minPlayBtn = nullptr; g_minNextBtn = nullptr; g_minMuteBtn = nullptr;
+        g_minSeekSlider = nullptr; g_minVolSlider = nullptr; g_minTimeTb = nullptr;
+        g_clockBorder = nullptr; g_clockLayoutBadge = nullptr; g_clockLayoutTb = nullptr;
+        g_clockDateTb = nullptr; g_clockCapsBadge = nullptr; g_clockCapsTb = nullptr;
+        g_clockFooterTb = nullptr; g_clockMediaPill = nullptr; g_clockMediaTb = nullptr;
+        g_clockPrevBtn = nullptr; g_clockPlayBtn = nullptr; g_clockMuteBtn = nullptr; g_clockNextBtn = nullptr;
+        g_clockProgressFill = nullptr; g_clockVolumeFill = nullptr; g_clockVolumeThumb = nullptr; g_clockTimeTb = nullptr;
+        g_hudBorder = nullptr; g_hudHeroIcon = nullptr;
+        if (g_weatherPreviewTimer) { g_weatherPreviewTimer.Stop(); g_weatherPreviewTimer = nullptr; }
+        g_weatherPreviewIdx = -1; g_forceNightTint = false;
+        g_hudHourIcons.clear();
+        g_hudHourTimes.clear();
+        g_hudHourTemps.clear();
+        g_hudHourProbs.clear();
+        g_hudTelemetryTexts.clear();
+    } catch (...) {}
+}
+
+void SetLockVisibleFlag(bool visible) {
+    std::wstring flagPath = GetModStorageFile(L"lock_visible");
+    if (flagPath.empty()) return;
+    if (visible) {
+        HANDLE h = CreateFileW(flagPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    } else {
+        DeleteFileW(flagPath.c_str());
+    }
+}
+
 LRESULT CALLBACK LockAppGetMessageHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode >= 0 && lParam) {
         HWND hwnd = g_coreWindow.load();
@@ -4309,8 +4389,8 @@ LRESULT CALLBACK LockAppGetMessageHookProc(int nCode, WPARAM wParam, LPARAM lPar
                     if (!g_wasVisible) {
                         g_wasVisible = true;
                         g_rescanPlaylistOnShow.store(true, std::memory_order_release);
-                        g_hudPreviewActive = false;
                         g_lastAutoWeatherTick = 0;
+                        SetLockVisibleFlag(true);
                     }
                     try {
                         auto win = wux::Window::Current();
@@ -4321,6 +4401,7 @@ LRESULT CALLBACK LockAppGetMessageHookProc(int nCode, WPARAM wParam, LPARAM lPar
                     } catch (...) {}
                 } else if (g_wasVisible) {
                     g_wasVisible = false;
+                    SetLockVisibleFlag(false);
                     PauseVideoIfPlaying();
                 }
             }
@@ -4330,25 +4411,60 @@ LRESULT CALLBACK LockAppGetMessageHookProc(int nCode, WPARAM wParam, LPARAM lPar
 }
 
 DWORD WINAPI LockAppWorkerThreadProc(LPVOID) {
-    while (WaitForSingleObject(g_stopEvent, 250) == WAIT_TIMEOUT) {
-        HWND hwnd = nullptr;
-        EnumWindows(FindLockCoreWindowProc, reinterpret_cast<LPARAM>(&hwnd));
-        if (!hwnd) continue;
-        DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-        HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, LockAppGetMessageHookProc, nullptr, tid);
-        if (hook) {
-            g_coreWindow = hwnd;
-            g_getMessageHook = hook;
-            Wh_Log(L"Hooked LockApp UI thread %u", tid);
-            break;
+    while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
+        while (WaitForSingleObject(g_stopEvent, 250) == WAIT_TIMEOUT) {
+            HWND hwnd = nullptr;
+            EnumWindows(FindLockCoreWindowProc, reinterpret_cast<LPARAM>(&hwnd));
+            if (!hwnd) continue;
+            DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
+            HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, LockAppGetMessageHookProc, nullptr, tid);
+            if (hook) {
+                g_coreWindow = hwnd;
+                g_getMessageHook = hook;
+                Wh_Log(L"Hooked LockApp UI thread %u", tid);
+                break;
+            }
+        }
+        while (WaitForSingleObject(g_stopEvent, 400) == WAIT_TIMEOUT) {
+            HWND hwnd = g_coreWindow.load();
+            if (!hwnd || !IsWindow(hwnd)) {
+                if (HHOOK hook = g_getMessageHook.exchange(nullptr)) {
+                    UnhookWindowsHookEx(hook);
+                }
+                g_coreWindow = nullptr;
+                break;
+            }
+            PostMessageW(hwnd, WM_NULL, 0, 0);
         }
     }
-    while (WaitForSingleObject(g_stopEvent, 400) == WAIT_TIMEOUT) {
-        HWND hwnd = g_coreWindow.load();
-        if (!hwnd || !IsWindow(hwnd)) break;
-        PostMessageW(hwnd, WM_NULL, 0, 0);
-    }
     return 0;
+}
+
+std::atomic<bool> g_isExplorerProcess{false};
+
+BOOL WhTool_ModInit() {
+    ExplorerHudDaemon::g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ExplorerHudDaemon::g_stop) return FALSE;
+    ExplorerHudDaemon::g_thread = CreateThread(nullptr, 0, ExplorerHudDaemon::DaemonThreadProc, nullptr, 0, nullptr);
+    return ExplorerHudDaemon::g_thread != nullptr;
+}
+
+void WhTool_ModSettingsChanged() {
+    g_debugLogEnabled.store(Wh_GetIntSetting(L"debugLog") != 0, std::memory_order_relaxed);
+    ExplorerHudDaemon::g_dirty.store(true);
+}
+
+void WhTool_ModUninit() {
+    if (ExplorerHudDaemon::g_stop) SetEvent(ExplorerHudDaemon::g_stop);
+    if (ExplorerHudDaemon::g_thread) {
+        WaitForSingleObject(ExplorerHudDaemon::g_thread, INFINITE);
+        CloseHandle(ExplorerHudDaemon::g_thread);
+        ExplorerHudDaemon::g_thread = nullptr;
+    }
+    if (ExplorerHudDaemon::g_stop) {
+        CloseHandle(ExplorerHudDaemon::g_stop);
+        ExplorerHudDaemon::g_stop = nullptr;
+    }
 }
 
 BOOL Wh_ModInit() {
@@ -4358,77 +4474,73 @@ BOOL Wh_ModInit() {
     const wchar_t* base = wcsrchr(exePath, L'\\');
     base = base ? (base + 1) : exePath;
 
-    if (_wcsicmp(base, L"explorer.exe") == 0) {
-        ExplorerHudDaemon::g_isExplorer = true;
-        ExplorerHudDaemon::g_mutex = CreateMutexW(nullptr, FALSE, L"Local\\WindhawkHtcWidgetsHudDaemon");
-        if (ExplorerHudDaemon::g_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-            CloseHandle(ExplorerHudDaemon::g_mutex);
-            ExplorerHudDaemon::g_mutex = nullptr;
-            return TRUE;
-        }
-        ExplorerHudDaemon::g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (ExplorerHudDaemon::g_stop) {
-            ExplorerHudDaemon::g_thread = CreateThread(nullptr, 0, ExplorerHudDaemon::DaemonThreadProc, nullptr, 0, nullptr);
+    if (_wcsicmp(base, L"LockApp.exe") == 0) {
+        g_isLockProcess.store(true, std::memory_order_relaxed);
+        SetLockVisibleFlag(false);
+        LoadSettings();
+        LoadHtcSettings();
+        g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!g_stopEvent) return FALSE;
+        g_workerThread = CreateThread(nullptr, 0, LockAppWorkerThreadProc, nullptr, 0, nullptr);
+        if (!g_workerThread) {
+            CloseHandle(g_stopEvent);
+            g_stopEvent = nullptr;
+            return FALSE;
         }
         return TRUE;
     }
 
-    LoadSettings();
-    LoadHtcSettings();
-    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) return FALSE;
-    g_workerThread = CreateThread(nullptr, 0, LockAppWorkerThreadProc, nullptr, 0, nullptr);
-    if (!g_workerThread) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-        return FALSE;
+    // LockApp.exe runs in a restricted AppContainer (cannot spawn nvidia-smi or share desktop proxy),
+    // and windhawk.exe is excluded from mod injection by default. explorer.exe hosts only a hook-free
+    // background daemon with 5s timeouts that idles at 0% CPU/GPU when LockApp is not visible.
+    if (_wcsicmp(base, L"explorer.exe") == 0) {
+        g_isExplorerProcess.store(true, std::memory_order_relaxed);
+        AppLog(L"DAEMON", L"Explorer HUD daemon starting (PID=%lu)", GetCurrentProcessId());
+        return WhTool_ModInit();
     }
-    return TRUE;
+
+    return FALSE;
 }
 
 void Wh_ModSettingsChanged() {
-    if (ExplorerHudDaemon::g_isExplorer) {
-        ExplorerHudDaemon::g_dirty.store(true);
+    if (g_isLockProcess.load(std::memory_order_relaxed)) {
+        g_debugLogEnabled.store(Wh_GetIntSetting(L"debugLog") != 0, std::memory_order_relaxed);
+        LoadSettings();
+        LoadHtcSettings();
+        HWND hwnd = g_coreWindow.load();
+        if (hwnd && IsWindow(hwnd)) {
+            PostMessageW(hwnd, WM_NULL, 0, 0);
+        }
         return;
     }
-    LoadSettings();
-    LoadHtcSettings();
-    HWND hwnd = g_coreWindow.load();
-    if (hwnd && IsWindow(hwnd)) {
-        PostMessageW(hwnd, WM_NULL, 0, 0);
+    if (g_isExplorerProcess.load(std::memory_order_relaxed)) {
+        WhTool_ModSettingsChanged();
     }
 }
 
 void Wh_ModUninit() {
-    AppLog(L"UNINIT", L"Wh_ModUninit (isExplorer=%d)", ExplorerHudDaemon::g_isExplorer ? 1 : 0);
-    if (ExplorerHudDaemon::g_isExplorer) {
-        if (ExplorerHudDaemon::g_stop) SetEvent(ExplorerHudDaemon::g_stop);
-        if (ExplorerHudDaemon::g_thread) {
-            WaitForSingleObject(ExplorerHudDaemon::g_thread, 2500);
-            CloseHandle(ExplorerHudDaemon::g_thread);
-            ExplorerHudDaemon::g_thread = nullptr;
+    AppLog(L"UNINIT", L"Wh_ModUninit (isLock=%d)", g_isLockProcess.load(std::memory_order_relaxed) ? 1 : 0);
+    if (g_isLockProcess.load(std::memory_order_relaxed)) {
+        SetLockVisibleFlag(false);
+        if (g_stopEvent) SetEvent(g_stopEvent);
+        if (g_workerThread) {
+            WaitForSingleObject(g_workerThread, INFINITE);
+            CloseHandle(g_workerThread);
+            g_workerThread = nullptr;
         }
-        if (ExplorerHudDaemon::g_stop) {
-            CloseHandle(ExplorerHudDaemon::g_stop);
-            ExplorerHudDaemon::g_stop = nullptr;
+        if (g_stopEvent) {
+            CloseHandle(g_stopEvent);
+            g_stopEvent = nullptr;
         }
-        if (ExplorerHudDaemon::g_mutex) {
-            CloseHandle(ExplorerHudDaemon::g_mutex);
-            ExplorerHudDaemon::g_mutex = nullptr;
+        HWND hwnd = g_coreWindow.exchange(nullptr);
+        if (hwnd && IsWindow(hwnd)) {
+            RunFromWindowThread(hwnd, TeardownOnUiThread, nullptr);
+        } else if (HHOOK hook = g_getMessageHook.exchange(nullptr)) {
+            UnhookWindowsHookEx(hook);
         }
         return;
     }
-    if (g_stopEvent) SetEvent(g_stopEvent);
-    if (g_workerThread) {
-        WaitForSingleObject(g_workerThread, 2000);
-        CloseHandle(g_workerThread);
-        g_workerThread = nullptr;
-    }
-    if (g_stopEvent) {
-        CloseHandle(g_stopEvent);
-        g_stopEvent = nullptr;
-    }
-    if (HHOOK hook = g_getMessageHook.exchange(nullptr)) {
-        UnhookWindowsHookEx(hook);
+    if (g_isExplorerProcess.load(std::memory_order_relaxed)) {
+        WhTool_ModUninit();
     }
 }
