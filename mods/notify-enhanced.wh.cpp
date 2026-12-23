@@ -56,7 +56,7 @@ A Dynamic Island-style notification notch for Windows 11 with real-time optical 
 | **Display monitor selector** | Target Primary, Cursor monitor, Active window monitor, or Monitor 1–4 |
 | **Refined Liquid Glass** | Real-time desktop refraction, RGB chromatic dispersion, Fresnel rim highlights, and drag-reactive press glow |
 | **Symmetric macOS drop** | Smooth 1:1 GPU-composited drop and upward retract with no oval distortion |
-| **Full long messages** | Automatically expands card height for multi-line messages (enabled by default) |
+| **Full long messages** | Automatically expands card height for multi-line messages (off by default) |
 | **High-resolution 96px app icons** | Smart fallback for Win32, portable, and system-tray apps so real app icons display instead of tray numbers |
 | **Native toast hover-flash fix** | Four-layer suppression prevents the hidden bottom-right Windows toast from flashing on cursor hover |
 | **Screen recording toggle** | Optional *Allow screen recording & screenshots* setting (disabled by default) at the bottom of Settings |
@@ -139,7 +139,7 @@ A Dynamic Island-style notification notch for Windows 11 with real-time optical 
 - pauseOnHover: true
   $name: Pause on hover
   $description: Keeps the notification open while your cursor is over it.
-- expandLongMessages: true
+- expandLongMessages: false
   $name: Show full long messages
   $description: Automatically expands card height for multi-line messages (e.g. WhatsApp, Telegram) instead of truncating to one line.
 - showInFullscreen: false
@@ -362,7 +362,7 @@ struct ModSettings {
     DisplayMonitorMode displayMonitor = DisplayMonitorMode::Primary;
     bool followCursorMonitor = false;
     bool pauseOnHover = true;
-    bool expandLongMessages = true;
+    bool expandLongMessages = false;
     bool showInFullscreen = false;
     bool bypassQuietHours = false;
     bool allowScreenCapture = false;
@@ -763,9 +763,12 @@ bool IsFullscreenActive(QUERY_USER_NOTIFICATION_STATE* outState = nullptr) {
 
 namespace ShellToastSuppressor {
 
+constexpr LONG_PTR kGhostExStyle =
+    WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+
 std::mutex g_toastWndsMutex;
 std::vector<HWND> g_toastWnds;
-std::unordered_map<HWND, LONG_PTR> g_savedExStyles;
+std::unordered_map<HWND, LONG_PTR> g_addedExStyles;
 std::atomic<int> g_bannerLastX{INT_MIN};
 std::atomic<int> g_bannerLastY{INT_MIN};
 
@@ -907,50 +910,50 @@ void CallSetWindowPosSafe(HWND hWnd, int x, int y, UINT extraFlags = 0) {
 }
 
 void ApplyToastGhostStyle(HWND hWnd, bool suppress) {
-    if (!hWnd || !IsWindow(hWnd)) return;
+    if (g_target != TargetProcess::ShellExperienceHost || !hWnd ||
+        !IsWindow(hWnd)) {
+        return;
+    }
+    LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
     if (suppress) {
-        LONG_PTR ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+        LONG_PTR added = kGhostExStyle & ~ex;
         {
             std::lock_guard<std::mutex> lock(g_toastWndsMutex);
-            if (g_savedExStyles.find(hWnd) == g_savedExStyles.end()) {
-                g_savedExStyles[hWnd] = ex;
-            }
+            g_addedExStyles[hWnd] |= added;
         }
-        LONG_PTR desired = ex | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
-        if (desired != ex) {
-            SetWindowLongPtrW(hWnd, GWL_EXSTYLE, desired);
+        if (added) {
+            SetWindowLongPtrW(hWnd, GWL_EXSTYLE, ex | added);
         }
         // Alpha = 0 + WS_EX_TRANSPARENT ensures zero 1-frame flash and zero
         // mouse hover hit-testing even if DWM momentarily uncloaks the CoreWindow.
         SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
     } else {
-        SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
-        LONG_PTR origEx = 0;
-        bool hadSaved = false;
+        LONG_PTR added = 0;
         {
             std::lock_guard<std::mutex> lock(g_toastWndsMutex);
-            auto it = g_savedExStyles.find(hWnd);
-            if (it != g_savedExStyles.end()) {
-                origEx = it->second;
-                hadSaved = true;
-                g_savedExStyles.erase(it);
+            auto it = g_addedExStyles.find(hWnd);
+            if (it == g_addedExStyles.end()) {
+                return;
             }
+            added = it->second;
+            g_addedExStyles.erase(it);
         }
-        if (hadSaved) {
-            SetWindowLongPtrW(hWnd, GWL_EXSTYLE, origEx);
+        SetLayeredWindowAttributes(hWnd, 0, 255, LWA_ALPHA);
+        if (added) {
+            SetWindowLongPtrW(hWnd, GWL_EXSTYLE, ex & ~added);
         }
     }
 }
 
 void RestoreToastPositionIfOffscreen(HWND hWnd) {
-    ApplyToastGhostStyle(hWnd, false);
-    ApplyCloak(hWnd, false);
     int restoreX = g_bannerLastX.load();
     int restoreY = g_bannerLastY.load();
     if (restoreX == INT_MIN) return;
     RECT rc{};
     int offX = OffscreenX();
     if (GetWindowRect(hWnd, &rc) && rc.left >= offX - 500) {
+        ApplyToastGhostStyle(hWnd, false);
+        ApplyCloak(hWnd, false);
         int y = (restoreY != INT_MIN) ? restoreY : rc.top;
         CallSetWindowPosSafe(hWnd, restoreX, y);
     }
@@ -980,8 +983,8 @@ void RefreshTrackedToasts(bool forceUncloak = false) {
             std::remove_if(g_toastWnds.begin(), g_toastWnds.end(),
                            [](HWND h) { return !IsWindow(h); }),
             g_toastWnds.end());
-        for (auto it = g_savedExStyles.begin(); it != g_savedExStyles.end();) {
-            if (!IsWindow(it->first)) it = g_savedExStyles.erase(it);
+        for (auto it = g_addedExStyles.begin(); it != g_addedExStyles.end();) {
+            if (!IsWindow(it->first)) it = g_addedExStyles.erase(it);
             else ++it;
         }
         wnds = g_toastWnds;
@@ -1466,7 +1469,13 @@ void UpdateMarkerWindowState() {
     if (muteNativeSound) {
         state += L"+mute";
     }
-    SetWindowTextW(marker, state.c_str());
+    static std::mutex s_markerMutex;
+    static std::wstring s_lastMarkerState;
+    std::lock_guard<std::mutex> lock(s_markerMutex);
+    if (state != s_lastMarkerState) {
+        s_lastMarkerState = state;
+        SetWindowTextW(marker, state.c_str());
+    }
 }
 HANDLE g_uiThread = nullptr;
 HANDLE g_watcherThread = nullptr;
@@ -2297,22 +2306,14 @@ CachedIcon LoadIconFromRegistryAumid(const std::wstring& aumid, int pxSize) {
     const HKEY roots[2] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
     std::wstring subKey = L"Software\\Classes\\AppUserModelId\\" + aumid;
     for (HKEY root : roots) {
-        HKEY hKey = nullptr;
-        if (RegOpenKeyExW(root, subKey.c_str(), 0, KEY_READ, &hKey) ==
-            ERROR_SUCCESS) {
-            WCHAR uriBuf[MAX_PATH * 2]{};
-            DWORD cb = sizeof(uriBuf);
-            DWORD type = 0;
-            if (RegQueryValueExW(hKey, L"IconUri", nullptr, &type,
-                                 reinterpret_cast<BYTE*>(uriBuf), &cb) ==
-                    ERROR_SUCCESS &&
-                (type == REG_SZ || type == REG_EXPAND_SZ)) {
-                RegCloseKey(hKey);
-                out = LoadIconFromFileOrExecutable(uriBuf, pxSize);
-                if (!out.pixels.empty()) return out;
-            } else {
-                RegCloseKey(hKey);
-            }
+        WCHAR uriBuf[MAX_PATH * 2]{};
+        DWORD cb = sizeof(uriBuf);
+        if (RegGetValueW(root, subKey.c_str(), L"IconUri",
+                         RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND,
+                         nullptr, uriBuf, &cb) == ERROR_SUCCESS &&
+            uriBuf[0]) {
+            out = LoadIconFromFileOrExecutable(uriBuf, pxSize);
+            if (!out.pixels.empty()) return out;
         }
     }
     return out;
@@ -2354,15 +2355,12 @@ CachedIcon LoadIconFromNotifyIconSettings(const std::wstring& aumid,
         }
         WCHAR storedAumid[512]{};
         DWORD cbA = sizeof(storedAumid);
-        DWORD typeA = 0;
         bool match = false;
-        if (RegQueryValueExW(hSub, L"AppUserModelId", nullptr, &typeA,
-                             reinterpret_cast<BYTE*>(storedAumid), &cbA) ==
-                ERROR_SUCCESS &&
-            (typeA == REG_SZ || typeA == REG_EXPAND_SZ)) {
-            if (_wcsicmp(storedAumid, aumid.c_str()) == 0) {
-                match = true;
-            }
+        if (RegGetValueW(hSub, nullptr, L"AppUserModelId",
+                         RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND,
+                         nullptr, storedAumid, &cbA) == ERROR_SUCCESS &&
+            _wcsicmp(storedAumid, aumid.c_str()) == 0) {
+            match = true;
         }
         // Fallback: match numeric suffix of NotifyIconGeneratedAumid_<id>
         if (!match) {
@@ -2377,11 +2375,10 @@ CachedIcon LoadIconFromNotifyIconSettings(const std::wstring& aumid,
         if (match) {
             WCHAR exePath[MAX_PATH * 2]{};
             DWORD cbE = sizeof(exePath);
-            DWORD typeE = 0;
-            if (RegQueryValueExW(hSub, L"ExecutablePath", nullptr, &typeE,
-                                 reinterpret_cast<BYTE*>(exePath), &cbE) ==
-                    ERROR_SUCCESS &&
-                (typeE == REG_SZ || typeE == REG_EXPAND_SZ)) {
+            if (RegGetValueW(hSub, nullptr, L"ExecutablePath",
+                             RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND,
+                             nullptr, exePath, &cbE) == ERROR_SUCCESS &&
+                exePath[0]) {
                 out = LoadIconFromFileOrExecutable(exePath, pxSize);
             }
             RegCloseKey(hSub);
@@ -3064,6 +3061,8 @@ struct NotchRenderer {
     bool bgCapFrozen = false;
     int bgCapFrozenW = 0;
     int bgCapFrozenH = 0;
+    int bgCapFrozenX = 0;
+    int bgCapFrozenY = 0;
     HBITMAP bgCapBmp = nullptr;
     HGDIOBJ bgCapOld = nullptr;
     uint8_t* bgCapBits = nullptr;
@@ -3630,7 +3629,8 @@ struct NotchRenderer {
         if (!EnsureBgCaptureBuffer(capBufW, capBufH)) return;
 
         if (!s.allowScreenCapture || !bgCapFrozen ||
-            bgCapFrozenW != capBufW || bgCapFrozenH != capBufH) {
+            bgCapFrozenW != capBufW || bgCapFrozenH != capBufH ||
+            bgCapFrozenX != screenX || bgCapFrozenY != screenY) {
             bool tempHide = s.allowScreenCapture && hwnd && IsWindowVisible(hwnd);
             if (tempHide) {
                 // Capture clean desktop behind the island once without self-refraction
@@ -3658,6 +3658,8 @@ struct NotchRenderer {
                 bgCapFrozen = true;
                 bgCapFrozenW = capBufW;
                 bgCapFrozenH = capBufH;
+                bgCapFrozenX = screenX;
+                bgCapFrozenY = screenY;
             }
         }
 
@@ -5244,6 +5246,7 @@ struct NotchRenderer {
                     BeginGlassMorph(curPillW, curPillH, pillR,
                                     curPillW, curPillH, pillR, 1.0f);
                     RenderLiquidGlassBackdrop();
+                    liquidTimerIntervalMs = 16;
                     SetTimer(hwnd, TIMER_LIQUID_REFRACT, 16, nullptr);
                 }
                 PlayCustomSoundForItem(item);
@@ -5392,6 +5395,7 @@ struct NotchRenderer {
                                 curTotalW, curTotalH, curRadiusPx, 1.0f);
             }
             RenderLiquidGlassBackdrop();
+            liquidTimerIntervalMs = 16;
             SetTimer(hwnd, TIMER_LIQUID_REFRACT, 16, nullptr);
         }
 
@@ -5819,9 +5823,7 @@ void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
         DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
         int offX = ShellToastSuppressor::OffscreenX();
         bool onScreen = GetWindowRect(hwnd, &rc) && (rc.left < offX - 500);
-        LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        bool notGhost = ((ex & WS_EX_TRANSPARENT) == 0);
-        if (onScreen || !cloaked || notGhost) {
+        if (onScreen || !cloaked) {
             ShellToastSuppressor::SuppressToastWindowNow(hwnd);
         }
     }
@@ -5880,6 +5882,7 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
                     g_renderer->closeVisual.IsVisible(false);
                     if (curS.liquidGlass && g_renderer->activeTheme.useGlass) {
                         g_renderer->RenderLiquidGlassBackdrop();
+                        g_renderer->liquidTimerIntervalMs = 16;
                         SetTimer(hWnd, TIMER_LIQUID_REFRACT, 16, nullptr);
                     } else {
                         KillTimer(hWnd, TIMER_LIQUID_REFRACT);
