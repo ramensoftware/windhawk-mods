@@ -1,115 +1,60 @@
 // ==WindhawkMod==
 // @id              startup-process-manager
 // @name            Startup Process Manager (WinUI 3 Style)
-// @description     Trình quản lý tiến trình và chuỗi lệnh tự khởi động cùng Windows, giao diện WinUI 3 Mica Sáng/Tối chuẩn Windows 11 (Direct2D + DirectWrite), xem log trực tiếp, tối ưu RAM và hiển thị badge tiến trình + RAM trên Taskbar.
-// @version         1.6.3
+// @description     Manage and auto-start background processes and sequential CMD/PowerShell command chains with a Windows 11 WinUI 3 Mica UI, live log viewer, RAM trimming, and EcoQoS.
+// @description:vi-VN Trình quản lý tiến trình và chuỗi lệnh tự khởi động cùng Windows với giao diện WinUI 3 Mica chuẩn Windows 11, xem log trực tiếp, tối ưu RAM và EcoQoS.
+// @version         2.0.1
 // @author          caotu2005
 // @github          https://github.com/caotu2005
 // @include         windhawk.exe
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -ladvapi32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -lgdiplus -lcomctl32 -lshell32 -lpsapi -lshlwapi -lole32 -loleaut32 -lruntimeobject -luuid
+// @compilerOptions -ladvapi32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -lgdiplus -liphlpapi -lshell32 -lpsapi -lshlwapi -lole32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Startup Process Manager (WinUI 3 Style)
 
-Tác giả: **caotu2005** ([GitHub](https://github.com/caotu2005))
+![Startup Process Manager](https://raw.githubusercontent.com/caotu2k5/windhawk-mods-resources/main/quanlytientrinhcanhan/quanlytientrinhcanhan.png)
 
-Mod Windhawk nhẹ, tối ưu RAM giúp quản lý và tự động khởi chạy các tiến trình, dịch vụ nền hoặc chuỗi lệnh dòng lệnh (CMD / PowerShell) cùng Windows.
+A lightweight Windhawk tool mod for managing and auto-starting background processes, local servers, or sequential CMD / PowerShell command chains on Windows.
 
-## Điểm nổi bật
-- **Hiệu ứng Mica gốc Windows 11**: Mở rộng khung DWM (`DwmExtendFrameIntoClientArea`) kết hợp bề mặt trong suốt Direct2D premultiplied alpha, giúp nền Mica mờ theo hình nền desktop và các thẻ bán trong suốt giống hệt Windows 11 Settings.
-- **Phông chữ DirectWrite `Segoe UI Variable` + `Segoe Fluent Icons` chuẩn WinUI 3**: Kết xuất bằng DirectWrite gốc (không còn vỡ nét, sai dấu tiếng Việt hay lệch cỡ chữ như GDI), đúng thang cỡ chữ WinUI 3 (`28 DIP SemiBold`, `14 DIP SemiBold/Regular`, `12 DIP Regular`) tự động chuẩn hóa theo mọi mức DPI.
-- **Chế độ giao diện Sáng / Tối / Theo hệ thống**: Tự động đồng bộ theo Windows 11 hoặc chuyển nhanh ngay trên thanh bên trái / Cài đặt hệ thống.
-- **Ô nhập liệu WinUI 3 bo góc có thanh nhấn dưới**: Toàn bộ ô nhập trong hộp thoại Thêm/Sửa dùng kiểu bo góc hiện đại có thanh nhấn 2px phía dưới khi focus.
-- **Tách tiến trình quản lý sang `windhawk.exe` & Badge Taskbar Windows 11**: Khởi động lại Explorer không làm gián đoạn các tiến trình đang chạy; badge XAML trên taskbar hiển thị số tiến trình cùng tổng dung lượng RAM và **tự động ẩn khi bằng 0**.
+## Features
+- **Dedicated tool process**: Runs in its own `windhawk.exe` process rather than inside `explorer.exe`, so restarting Explorer never interrupts managed processes.
+- **Optional native Taskbar Badge**: Publishes live running status and RAM to shared memory (`Local\WindhawkStartupManager_IPC_v2`) for the companion `startup-process-manager-taskbar-badge` Explorer mod.
+- **Native Windows 11 WinUI 3 Mica UI**: Rendered with Direct2D and DirectWrite (`Segoe UI Variable` + `Segoe Fluent Icons`) with automatic Light / Dark / System theme support.
+- **Sequential multi-command runner**: Define one or more commands per profile (e.g., activate a virtual environment, then launch a server) executed sequentially in native 64-bit CMD or PowerShell.
+- **Live log viewer**: Stream real-time `stdout` and `stderr` output for each profile with copy and clear actions.
+- **Memory & power management**: Process-tree cleanup via Windows Job Objects, optional per-profile RAM limits, periodic Working Set trimming, and EcoQoS low-priority mode.
+- **Localhost auto-open**: Optionally watches a configured TCP port and opens `http://localhost:<port>` once listening.
 
-## Cách mở giao diện quản lý
-- Nhấp vào **badge trên thanh Taskbar** (khi đang có tiến trình chạy).
-- Nhấp vào **biểu tượng khay hệ thống (System Tray)** hoặc nhấn **`Alt + M`** (có thể đổi sang `Alt + \``, `Ctrl + Alt + M` hoặc `F9` trong Cài đặt hệ thống).
+## How to open
+- Click the **System Tray icon**, or
+- Press the configured global hotkey (default: **`Alt + M`**, customizable in the app's Settings tab).
 */
 // ==/WindhawkModReadme==
 
-// ==WindhawkModSettings==
-/*
-- demoModeDefault: false
-  $name: Tự động chạy các kịch bản khi mở máy
-  $description: Giá trị khởi tạo ban đầu nếu chưa có tệp cấu hình riêng trong %APPDATA%. Bạn có thể bật/tắt trực tiếp trên giao diện WinUI 3.
-- themeMode: system
-  $name: Chế độ giao diện (Sáng / Tối)
-  $description: Chọn giao diện Sáng, Tối hoặc tự động theo chế độ màu của Windows 11.
-  $options:
-  - system: Theo hệ thống (Windows)
-  - dark: Chế độ tối (Dark)
-  - light: Chế độ sáng (Light)
-- hotkeyPreset: alt_m
-  $name: Phím tắt mở nhanh giao diện
-  $description: Tổ hợp phím bật/tắt nhanh cửa sổ Startup Process Manager từ bất kỳ đâu.
-  $options:
-  - alt_m: Alt + M (Nhanh, mặc định)
-  - alt_tilde: Alt + ` (Một tay)
-  - ctrl_alt_m: Ctrl + Alt + M
-  - f9: F9 (1 phím)
-- bootDelaySeconds: 5
-  $name: Độ trễ khi khởi động Windows (giây)
-  $description: Chờ Windows tải xong trước khi khởi chạy các tiến trình để tránh nghẽn đĩa/RAM.
-- autoTrimRam: true
-  $name: Tự động tối ưu RAM (Trim Working Set)
-  $description: Định kỳ thu hồi các trang bộ nhớ nhàn rỗi của các tiến trình đang quản lý.
-- trimIntervalSeconds: 60
-  $name: Chu kỳ tối ưu RAM (giây)
-  $description: Khoảng thời gian giữa các lần thu hồi RAM (tối thiểu 15 giây).
-- autoOpenBrowser: true
-  $name: Tự mở trình duyệt khi Localhost sẵn sàng
-  $description: Tự động mở http://localhost:<port> khi tiến trình lắng nghe thành công.
-- stopProcessesOnUnload: true
-  $name: Dừng toàn bộ tiến trình khi tắt Mod
-  $description: Tự động đóng sạch các tiến trình con khi bạn vô hiệu hóa mod trong Windhawk.
-- taskbarBadge:
-  - enabled: true
-    $name: Hiện số tiến trình đang chạy trên Taskbar
-    $description: Tự động ẩn hoàn toàn khi có 0 tiến trình đang chạy.
-  - position: tray_before_clock
-    $name: Vị trí trên Taskbar
-    $options:
-    - tray_left: Khay hệ thống · Bên trái
-    - tray_before_clock: Khay hệ thống · Trước đồng hồ
-    - tray_after_clock: Khay hệ thống · Sau đồng hồ
-    - tray_right: Khay hệ thống · Bên phải
-    - root_left: Góc trái Taskbar (root_left)
-  - leftOffset: 12
-    $name: Lề trái khi chọn root_left (DIP)
-  $name: Badge trên Taskbar (Windows 11)
-*/
-// ==/WindhawkModSettings==
-
 #include <windhawk_utils.h>
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
 #include <windows.h>
 #include <dwmapi.h>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <iphlpapi.h>
 #include <objidl.h>
 #include <shellapi.h>
-#include <shlobj.h>
 #include <shlwapi.h>
 #include <psapi.h>
-#include <commctrl.h>
+#include <sddl.h>
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <mutex>
-#include <sstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -121,43 +66,32 @@ using std::max;
 using std::min;
 #include <gdiplus.h>
 
-#undef GetCurrentTime
-
-#include <winrt/base.h>
-#include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Foundation.Collections.h>
-#include <winrt/Windows.UI.Text.h>
-#include <winrt/Windows.UI.Xaml.h>
-#include <winrt/Windows.UI.Xaml.Controls.h>
-#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
-#include <winrt/Windows.UI.Xaml.Input.h>
-#include <winrt/Windows.UI.Xaml.Media.h>
-#include <winrt/Windows.UI.Xaml.Automation.h>
-
-namespace wf   = winrt::Windows::Foundation;
-namespace wux  = winrt::Windows::UI::Xaml;
-namespace wuxc  = winrt::Windows::UI::Xaml::Controls;
-namespace wuxcp = winrt::Windows::UI::Xaml::Controls::Primitives;
-namespace wuxi = winrt::Windows::UI::Xaml::Input;
-namespace wuxm = winrt::Windows::UI::Xaml::Media;
-
 // ============================================================================
-// Constants & Shared IPC Between windhawk.exe (Manager) and explorer.exe (Badge)
+// Constants & Localization Helpers
 // ============================================================================
 namespace {
 
-constexpr DWORD kDwmwaUseImmersiveDarkMode    = 20;
-constexpr DWORD kDwmwaWindowCornerPreference  = 33;
-constexpr DWORD kDwmwaSystemBackdropType      = 38;
-constexpr DWORD kDwmwcpRound                  = 2;
-constexpr DWORD kDwmsbtMainWindow             = 2; // Windows 11 Mica
+constexpr DWORD kDwmwaUseImmersiveDarkMode   = 20;
+constexpr DWORD kDwmwaWindowCornerPreference = 33;
+constexpr DWORD kDwmwaSystemBackdropType     = 38;
+constexpr DWORD kDwmwcpRound                 = 2;
+constexpr DWORD kDwmsbtMainWindow            = 2; // Windows 11 Mica
 
-constexpr UINT WM_APP_TRAY_ICON               = WM_APP + 101;
-constexpr UINT WM_APP_OPEN_UI                 = WM_APP + 102;
-constexpr UINT WM_APP_QUIT_THREAD             = WM_APP + 104;
-constexpr UINT WM_APP_TOGGLE_UI               = WM_APP + 105;
-constexpr UINT WM_APP_RELOAD_HOTKEY           = WM_APP + 106;
-constexpr UINT WM_APP_RESTART_MANAGER         = WM_APP + 107;
+constexpr UINT WM_APP_TRAY_ICON              = WM_APP + 101;
+constexpr UINT WM_APP_OPEN_UI                = WM_APP + 102;
+constexpr UINT WM_APP_QUIT_THREAD            = WM_APP + 104;
+constexpr UINT WM_APP_TOGGLE_UI              = WM_APP + 105;
+constexpr UINT WM_APP_RELOAD_HOTKEY          = WM_APP + 106;
+constexpr UINT WM_APP_RESTART_MANAGER        = WM_APP + 107;
+
+bool IsVietnameseUi() {
+    static const bool isVi = (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_VIETNAMESE);
+    return isVi;
+}
+
+const wchar_t* Loc(const wchar_t* en, const wchar_t* vi) {
+    return IsVietnameseUi() ? vi : en;
+}
 
 HINSTANCE GetModHInstance() {
     HMODULE hMod = nullptr;
@@ -168,16 +102,16 @@ HINSTANCE GetModHInstance() {
     return hMod ? static_cast<HINSTANCE>(hMod) : GetModuleHandleW(nullptr);
 }
 
-UINT               g_wmTaskbarCreated         = 0;
+UINT               g_wmTaskbarCreated = 0;
 std::atomic<DWORD> g_workerThreadId{0};
 std::atomic<HWND>  g_activeEditDlgHwnd{nullptr};
 std::atomic<bool>  g_workerStopRequested{false};
 
 enum class HotkeyPreset {
-    AltM      = 0,
-    AltTilde  = 1,
-    CtrlAltM  = 2,
-    F9        = 3
+    AltM     = 0,
+    AltTilde = 1,
+    CtrlAltM = 2,
+    F9       = 3
 };
 
 struct HotkeySpec {
@@ -208,49 +142,41 @@ HotkeyPreset ParseHotkeyPreset(const std::wstring& s) {
     return HotkeyPreset::AltM;
 }
 
-ATOM               g_hotkeyAtom               = 0;
-bool               g_hotkeyRegistered         = false;
-HHOOK              g_llKeyboardHook           = nullptr;
-std::atomic<UINT>  g_activeHotkeyMods{MOD_ALT};
-std::atomic<UINT>  g_activeHotkeyVk{'M'};
-std::atomic<bool>  g_llHotkeyConsumed{false};
-std::atomic<int>   g_hotkeyBackendMode{0}; // 0 = chưa sẵn sàng, 1 = RegisterHotKey, 2 = Low-Level Hook
-constexpr UINT_PTR kTimerRefreshId            = 1;
-constexpr UINT_PTR kTimerTrimId               = 2;
-constexpr UINT_PTR kTimerBootId               = 3;
-constexpr UINT_PTR kTimerIpcRefreshId         = 4;
-constexpr UINT_PTR kTaskbarEnsureTimerId      = 0x202699;
+ATOM             g_hotkeyAtom       = 0;
+bool             g_hotkeyRegistered = false;
+std::atomic<int> g_hotkeyStatus{0}; // 0 = pending, 1 = active, 2 = conflict/in use
 
-constexpr UINT IDM_TRAY_OPEN                  = 4001;
-constexpr UINT IDM_TRAY_TOGGLE_DEMO           = 4002;
-constexpr UINT IDM_TRAY_START_ALL             = 4003;
-constexpr UINT IDM_TRAY_STOP_ALL              = 4004;
-constexpr UINT IDM_TRAY_TRIM_RAM              = 4005;
-constexpr UINT IDM_TRAY_RESTART_ALL           = 4006;
-constexpr UINT IDM_TRAY_RESTART_MGR           = 4007;
+constexpr UINT_PTR kTimerRefreshId    = 1;
+constexpr UINT_PTR kTimerTrimId       = 2;
+constexpr UINT_PTR kTimerBootId       = 3;
+constexpr UINT_PTR kTimerPollId       = 4;
 
-constexpr int IDC_EDIT_NAME                   = 5001;
-constexpr int IDC_EDIT_WORKDIR                = 5002;
-constexpr int IDC_EDIT_PORT                   = 5005;
-constexpr int IDC_EDIT_RAMLIMIT               = 5006;
-constexpr int IDC_CHK_AUTOSTART               = 5007;
-constexpr int IDC_CHK_ECOQOS                  = 5008;
-constexpr int IDC_CHK_OPENBROWSER             = 5009;
-constexpr int IDC_BTN_SAVE                    = 5010;
-constexpr int IDC_BTN_CANCEL                  = 5011;
-constexpr int IDC_BTN_ADD_CMD                 = 5012;
-constexpr int kMaxProfileCommands             = 8;
-constexpr int IDC_EDIT_CMD_BASE               = 5100;
-constexpr int IDC_BTN_DEL_CMD_BASE            = 5200;
-constexpr int IDC_LOG_EDIT                    = 5020;
-constexpr int IDC_LOG_BTN_COPY                = 5021;
-constexpr int IDC_LOG_BTN_CLEAR               = 5022;
-constexpr int IDC_LOG_BTN_CLOSE               = 5023;
-constexpr UINT_PTR kTimerLogRefreshId         = 11;
+constexpr UINT IDM_TRAY_OPEN          = 4001;
+constexpr UINT IDM_TRAY_TOGGLE_AUTO   = 4002;
+constexpr UINT IDM_TRAY_START_ALL     = 4003;
+constexpr UINT IDM_TRAY_STOP_ALL      = 4004;
+constexpr UINT IDM_TRAY_TRIM_RAM      = 4005;
+constexpr UINT IDM_TRAY_RESTART_ALL   = 4006;
+constexpr UINT IDM_TRAY_RESTART_MGR   = 4007;
 
-constexpr PCWSTR kIpcMappingName              = L"Local\\WindhawkStartupManager_IPC_v2";
-constexpr PCWSTR kManagerOwnerMutexName       = L"Local\\WindhawkStartupManager_Owner_v1";
-constexpr PCWSTR kTaskbarBadgeElementName     = L"WindhawkStartupManagerTaskbarBadge";
+constexpr int IDC_EDIT_NAME           = 5001;
+constexpr int IDC_EDIT_WORKDIR        = 5002;
+constexpr int IDC_EDIT_PORT           = 5005;
+constexpr int IDC_EDIT_RAMLIMIT       = 5006;
+constexpr int IDC_CHK_AUTOSTART       = 5007;
+constexpr int IDC_CHK_ECOQOS          = 5008;
+constexpr int IDC_CHK_OPENBROWSER     = 5009;
+constexpr int IDC_BTN_SAVE            = 5010;
+constexpr int IDC_BTN_CANCEL          = 5011;
+constexpr int IDC_BTN_ADD_CMD         = 5012;
+constexpr int kMaxProfileCommands     = 8;
+constexpr int IDC_EDIT_CMD_BASE       = 5100;
+constexpr int IDC_BTN_DEL_CMD_BASE    = 5200;
+constexpr int IDC_LOG_EDIT            = 5020;
+constexpr int IDC_LOG_BTN_COPY        = 5021;
+constexpr int IDC_LOG_BTN_CLEAR       = 5022;
+constexpr int IDC_LOG_BTN_CLOSE       = 5023;
+constexpr UINT_PTR kTimerLogRefreshId = 11;
 
 enum class ThemeMode {
     System = 0,
@@ -258,44 +184,9 @@ enum class ThemeMode {
     Light  = 2
 };
 
-constexpr int kMaxSharedRunningItems = 16;
-
-struct SharedRunningItem {
-    wchar_t name[96];
-    double  ramMb;
-    int     port;
-};
-
-struct SharedManagerState {
-    DWORD             version;
-    DWORD             managerPid;
-    UINT64            managerMsgHwnd;
-    LONG              runningCount;
-    LONG              totalCount;
-    double            totalRamMb;
-    LONG              demoModeEnabled;
-    LONG              itemCount;
-    SharedRunningItem items[kMaxSharedRunningItems];
-};
-
-struct LocalProcessPowerThrottlingState {
-    ULONG Version;
-    ULONG ControlMask;
-    ULONG StateMask;
-};
-
-constexpr ULONG kLocalPowerThrottlingCurrentVersion = 1;
-constexpr ULONG kLocalPowerThrottlingExecutionSpeed = 0x1;
-constexpr int   kLocalProcessPowerThrottling        = 4;
-
-using SetProcessInformationFn = BOOL(WINAPI*)(HANDLE, int, LPVOID, DWORD);
-using GetDpiForWindowFn       = UINT(WINAPI*)(HWND);
-
 UINT GetWindowDpiSafe(HWND hwnd) {
-    static GetDpiForWindowFn fn = reinterpret_cast<GetDpiForWindowFn>(
-        GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow"));
-    if (fn && hwnd) {
-        UINT dpi = fn(hwnd);
+    if (hwnd) {
+        UINT dpi = GetDpiForWindow(hwnd);
         if (dpi > 0) return dpi;
     }
     return 96;
@@ -305,11 +196,9 @@ int ScaleDpi(int val, UINT dpi) {
     return MulDiv(val, static_cast<int>(dpi), 96);
 }
 
-bool IsCurrentProcessName(PCWSTR targetExe) {
-    wchar_t path[MAX_PATH] = {};
-    if (!GetModuleFileNameW(nullptr, path, MAX_PATH)) return false;
-    PCWSTR fileName = PathFindFileNameW(path);
-    return fileName && _wcsicmp(fileName, targetExe) == 0;
+bool IsRunningUnderWow64() {
+    BOOL isWow64 = FALSE;
+    return IsWow64Process(GetCurrentProcess(), &isWow64) && isWow64;
 }
 
 template <typename T>
@@ -348,7 +237,6 @@ D2D1_COLOR_F Rgba(int r, int g, int b, float a = 1.0f) {
 
 struct ThemePalette {
     bool         isDark;
-    // Translucent WinUI 3 surfaces over real Windows 11 Mica backdrop
     D2D1_COLOR_F cardBg;
     D2D1_COLOR_F cardHover;
     D2D1_COLOR_F cardBorder;
@@ -369,8 +257,8 @@ struct ThemePalette {
     D2D1_COLOR_F toggleOffKnob;
     D2D1_COLOR_F toggleOnKnob;
     D2D1_COLOR_F greenStatus;
+    D2D1_COLOR_F warnStatus;
 
-    // Modal ContentDialog & WinUI 3 TextBox tokens
     COLORREF       dlgBgRef;
     COLORREF       textPrimaryRef;
     COLORREF       accentRef;
@@ -396,7 +284,6 @@ ThemePalette GetThemePalette(bool isDark) {
     ThemePalette p{};
     p.isDark = isDark;
     if (isDark) {
-        // Exact WinUI 3 Dark Mode tokens over Mica
         p.cardBg          = Rgba(255, 255, 255, 0.051f);
         p.cardHover       = Rgba(255, 255, 255, 0.082f);
         p.cardBorder      = Rgba(0, 0, 0, 0.22f);
@@ -417,6 +304,7 @@ ThemePalette GetThemePalette(bool isDark) {
         p.toggleOffKnob   = Rgba(255, 255, 255, 0.78f);
         p.toggleOnKnob    = Rgba(18, 18, 22, 1.0f);
         p.greenStatus     = Rgba(108, 203, 95, 1.0f);
+        p.warnStatus      = Rgba(252, 225, 0, 1.0f);
 
         p.dlgBgRef         = RGB(32, 32, 32);
         p.textPrimaryRef   = RGB(255, 255, 255);
@@ -438,7 +326,6 @@ ThemePalette GetThemePalette(bool isDark) {
         p.chkBgRef         = RGB(43, 43, 43);
         p.chkBorderRef     = RGB(154, 154, 160);
     } else {
-        // Exact WinUI 3 Light Mode tokens over Mica
         p.cardBg          = Rgba(255, 255, 255, 0.70f);
         p.cardHover       = Rgba(255, 255, 255, 0.52f);
         p.cardBorder      = Rgba(0, 0, 0, 0.065f);
@@ -459,6 +346,7 @@ ThemePalette GetThemePalette(bool isDark) {
         p.toggleOffKnob   = Rgba(0, 0, 0, 0.62f);
         p.toggleOnKnob    = Rgba(255, 255, 255, 1.0f);
         p.greenStatus     = Rgba(15, 123, 15, 1.0f);
+        p.warnStatus      = Rgba(157, 93, 0, 1.0f);
 
         p.dlgBgRef         = RGB(243, 243, 243);
         p.textPrimaryRef   = RGB(26, 26, 26);
@@ -498,47 +386,6 @@ void ApplyWindowMicaAndTheme(HWND hwnd, bool isDark, bool extendMicaToClient) {
 }
 
 // ============================================================================
-// IPC Helpers
-// ============================================================================
-HANDLE              g_ipcMapHandle = nullptr;
-SharedManagerState* g_ipcView      = nullptr;
-
-bool EnsureIpcMapping() {
-    if (g_ipcView) return true;
-    g_ipcMapHandle = CreateFileMappingW(
-        INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
-        sizeof(SharedManagerState), kIpcMappingName);
-    if (!g_ipcMapHandle) return false;
-    g_ipcView = static_cast<SharedManagerState*>(
-        MapViewOfFile(g_ipcMapHandle, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SharedManagerState)));
-    if (!g_ipcView) {
-        CloseHandle(g_ipcMapHandle);
-        g_ipcMapHandle = nullptr;
-        return false;
-    }
-    return true;
-}
-
-void CloseIpcMapping() {
-    if (g_ipcView) {
-        UnmapViewOfFile(g_ipcView);
-        g_ipcView = nullptr;
-    }
-    if (g_ipcMapHandle) {
-        CloseHandle(g_ipcMapHandle);
-        g_ipcMapHandle = nullptr;
-    }
-}
-
-SharedManagerState ReadSharedState() {
-    SharedManagerState st{};
-    if (EnsureIpcMapping() && g_ipcView) {
-        st = *g_ipcView;
-    }
-    return st;
-}
-
-// ============================================================================
 // Data Models & Global Manager State
 // ============================================================================
 struct ProcessProfile {
@@ -546,23 +393,24 @@ struct ProcessProfile {
     std::wstring              name;
     std::wstring              workingDir;
     std::vector<std::wstring> commands;
-    int                       localhostPort   = 8501;
-    int          ramLimitMb      = 0;
-    bool         autoStart       = true;
-    bool         ecoMode         = false;
-    bool         openBrowser     = true;
+    int                       localhostPort = 0;
+    int                       ramLimitMb    = 0;
+    bool                      autoStart     = true;
+    bool                      ecoMode       = false;
+    bool                      openBrowser   = true;
 
-    HANDLE       hJob            = nullptr;
-    DWORD        rootPid         = 0;
-    bool         running         = false;
-    bool         browserOpened   = false;
-    double       ramMb           = 0.0;
-    int          processCount    = 0;
-    std::wstring statusText      = L"Đã dừng";
+    HANDLE                    hJob             = nullptr;
+    DWORD                     rootPid          = 0;
+    bool                      running          = false;
+    bool                      browserOpened    = false;
+    double                    ramMb            = 0.0;
+    int                       processCount     = 0;
+    std::wstring              activeScriptPath;
+    std::wstring              statusText;
 };
 
 struct AppConfig {
-    bool         demoModeEnabled       = false;
+    bool         autoStartAtLogin      = false;
     ThemeMode    themeMode             = ThemeMode::System;
     HotkeyPreset hotkeyPreset          = HotkeyPreset::AltM;
     int          bootDelaySeconds      = 5;
@@ -570,21 +418,13 @@ struct AppConfig {
     int          trimIntervalSeconds   = 60;
     bool         autoOpenBrowser       = true;
     bool         stopProcessesOnUnload = true;
-    bool         taskbarBadgeEnabled   = true;
-    std::wstring taskbarBadgePosition  = L"tray_before_clock";
-    int          taskbarLeftOffset     = 12;
 };
 
 std::mutex                  g_stateMutex;
 AppConfig                   g_config;
 std::vector<ProcessProfile> g_profiles;
 
-bool                        g_isExplorerProcess   = false;
-bool                        g_isManagerOwner      = false;
-HANDLE                      g_managerOwnerMutex   = nullptr;
-std::thread                 g_workerThread;
-std::thread                 g_fallbackWatcher;
-std::atomic<bool>           g_shuttingDown{false};
+[[clang::no_destroy]] std::optional<std::thread> g_workerThread;
 std::atomic<HWND>           g_msgHwnd{nullptr};
 std::atomic<HWND>           g_uiHwnd{nullptr};
 std::atomic<HWND>           g_logHwnd{nullptr};
@@ -594,23 +434,68 @@ NOTIFYICONDATAW             g_nid{};
 bool                        g_trayAdded    = false;
 ULONG_PTR                   g_gdiplusToken = 0;
 
-ThemeMode ParseThemeMode(const std::wstring& s) {
-    if (s == L"dark")  return ThemeMode::Dark;
-    if (s == L"light") return ThemeMode::Light;
-    return ThemeMode::System;
-}
+// ============================================================================
+// Shared Memory IPC v2 (32-bit Tool Mod <-> 64-bit Explorer Taskbar Badge Mod)
+// ============================================================================
+constexpr PCWSTR kIpcMappingName        = L"Local\\WindhawkStartupManager_IPC_v2";
+constexpr int    kMaxSharedRunningItems = 16;
 
-std::wstring ThemeModeToString(ThemeMode m) {
-    if (m == ThemeMode::Dark)  return L"dark";
-    if (m == ThemeMode::Light) return L"light";
-    return L"system";
+#pragma pack(push, 8)
+struct SharedRunningItem {
+    wchar_t name[96];
+    double  ramMb;
+    int32_t port;
+    int32_t reserved;
+};
+
+struct SharedManagerState {
+    uint32_t          version;
+    uint32_t          managerPid;
+    uint64_t          managerMsgHwnd;
+    int32_t           runningCount;
+    int32_t           totalCount;
+    double            totalRamMb;
+    int32_t           autoStartOn;
+    int32_t           itemCount;
+    SharedRunningItem items[kMaxSharedRunningItems];
+};
+#pragma pack(pop)
+
+HANDLE              g_ipcMap  = nullptr;
+SharedManagerState* g_ipcView = nullptr;
+
+bool EnsureIpcMapping() {
+    if (g_ipcView) return true;
+    if (!g_ipcMap) {
+        SECURITY_ATTRIBUTES sa{};
+        sa.nLength = sizeof(sa);
+        sa.bInheritHandle = FALSE;
+        PSECURITY_DESCRIPTOR pSd = nullptr;
+        LPSECURITY_ATTRIBUTES pSa = nullptr;
+        if (ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                L"D:(A;;GRGW;;;WD)S:(ML;;NW;;;LW)", SDDL_REVISION_1, &pSd, nullptr)) {
+            sa.lpSecurityDescriptor = pSd;
+            pSa = &sa;
+        }
+        g_ipcMap = CreateFileMappingW(
+            INVALID_HANDLE_VALUE, pSa, PAGE_READWRITE,
+            0, sizeof(SharedManagerState), kIpcMappingName);
+        if (pSd) LocalFree(pSd);
+    }
+    if (!g_ipcMap) return false;
+    g_ipcView = static_cast<SharedManagerState*>(
+        MapViewOfFile(g_ipcMap, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(SharedManagerState)));
+    if (g_ipcView) {
+        ZeroMemory(g_ipcView, sizeof(SharedManagerState));
+    }
+    return g_ipcView != nullptr;
 }
 
 void PublishSharedStateLocked() {
     if (!EnsureIpcMapping() || !g_ipcView) return;
-    LONG running = 0;
-    LONG itemIdx = 0;
-    double totalRam = 0.0;
+    int32_t running  = 0;
+    int32_t itemIdx  = 0;
+    double  totalRam = 0.0;
     for (const auto& p : g_profiles) {
         if (p.running) {
             running++;
@@ -621,114 +506,127 @@ void PublishSharedStateLocked() {
                 dst.name[95] = L'\0';
                 dst.ramMb    = p.ramMb;
                 dst.port     = p.localhostPort;
+                dst.reserved = 0;
                 itemIdx++;
             }
         }
     }
-    g_ipcView->version         = 2;
-    g_ipcView->managerPid      = GetCurrentProcessId();
-    g_ipcView->managerMsgHwnd  = reinterpret_cast<UINT64>(g_msgHwnd.load());
-    g_ipcView->runningCount    = running;
-    g_ipcView->totalCount      = static_cast<LONG>(g_profiles.size());
-    g_ipcView->totalRamMb      = totalRam;
-    g_ipcView->demoModeEnabled = g_config.demoModeEnabled ? 1 : 0;
-    g_ipcView->itemCount       = itemIdx;
+    g_ipcView->version        = 2;
+    g_ipcView->managerPid     = GetCurrentProcessId();
+    g_ipcView->managerMsgHwnd = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(g_msgHwnd.load()));
+    g_ipcView->runningCount   = running;
+    g_ipcView->totalCount     = static_cast<int32_t>(g_profiles.size());
+    g_ipcView->totalRamMb     = totalRam;
+    g_ipcView->autoStartOn    = g_config.autoStartAtLogin ? 1 : 0;
+    g_ipcView->itemCount      = itemIdx;
 }
 
-// ============================================================================
-// Config Persistence (%APPDATA%\WindhawkStartupManager\config.ini)
-// ============================================================================
-std::wstring GetConfigFilePath() {
-    wchar_t appData[MAX_PATH] = {};
-    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, appData))) {
-        std::wstring dir = std::wstring(appData) + L"\\WindhawkStartupManager";
-        CreateDirectoryW(dir.c_str(), nullptr);
-        return dir + L"\\config.ini";
+void CloseIpcMapping() {
+    if (g_ipcView) {
+        ZeroMemory(g_ipcView, sizeof(SharedManagerState));
+        UnmapViewOfFile(g_ipcView);
+        g_ipcView = nullptr;
     }
-    return L"C:\\WindhawkStartupManager.ini";
+    if (g_ipcMap) {
+        CloseHandle(g_ipcMap);
+        g_ipcMap = nullptr;
+    }
 }
 
-std::wstring ReadIniStr(const std::wstring& path, const wchar_t* sec, const wchar_t* key, const wchar_t* def) {
-    wchar_t buf[2048] = {};
-    GetPrivateProfileStringW(sec, key, def, buf, 2048, path.c_str());
-    return buf;
+
+
+ThemeMode ParseThemeMode(const std::wstring& s) {
+    if (s == L"dark")  return ThemeMode::Dark;
+    if (s == L"light") return ThemeMode::Light;
+    return ThemeMode::System;
 }
 
-int ReadIniInt(const std::wstring& path, const wchar_t* sec, const wchar_t* key, int def) {
-    return static_cast<int>(GetPrivateProfileIntW(sec, key, def, path.c_str()));
+const wchar_t* ThemeModeToString(ThemeMode m) {
+    if (m == ThemeMode::Dark)  return L"dark";
+    if (m == ThemeMode::Light) return L"light";
+    return L"system";
 }
 
-void WriteIniStr(const std::wstring& path, const wchar_t* sec, const wchar_t* key, const std::wstring& val) {
-    WritePrivateProfileStringW(sec, key, val.c_str(), path.c_str());
+const wchar_t* ThemeModeDisplayName(ThemeMode m, bool resolvedDark) {
+    if (m == ThemeMode::Dark)  return Loc(L"Dark", L"Tối");
+    if (m == ThemeMode::Light) return Loc(L"Light", L"Sáng");
+    return resolvedDark
+        ? Loc(L"System (Dark)", L"Hệ thống (Tối)")
+        : Loc(L"System (Light)", L"Hệ thống (Sáng)");
 }
 
-void WriteIniInt(const std::wstring& path, const wchar_t* sec, const wchar_t* key, int val) {
-    WritePrivateProfileStringW(sec, key, std::to_wstring(val).c_str(), path.c_str());
+// ============================================================================
+// Windhawk Storage & Settings (Single Source of Truth)
+// ============================================================================
+std::wstring GetModStorageDir() {
+    wchar_t path[MAX_PATH] = {};
+    size_t len = Wh_GetModStoragePath(path, ARRAYSIZE(path));
+    if (len == 0 || len >= ARRAYSIZE(path)) {
+        return L"";
+    }
+    CreateDirectoryW(path, nullptr);
+    return std::wstring(path);
 }
 
-void SaveConfigLocked() {
-    std::wstring path = GetConfigFilePath();
-    WriteIniInt(path, L"General", L"DemoModeEnabled", g_config.demoModeEnabled ? 1 : 0);
-    WriteIniStr(path, L"General", L"ThemeMode", ThemeModeToString(g_config.themeMode));
-    WriteIniStr(path, L"General", L"HotkeyPreset", GetHotkeySpec(g_config.hotkeyPreset).id);
-    WriteIniInt(path, L"General", L"BootDelaySeconds", g_config.bootDelaySeconds);
-    WriteIniInt(path, L"General", L"AutoTrimRam", g_config.autoTrimRam ? 1 : 0);
-    WriteIniInt(path, L"General", L"TrimIntervalSeconds", g_config.trimIntervalSeconds);
-    WriteIniInt(path, L"General", L"AutoOpenBrowser", g_config.autoOpenBrowser ? 1 : 0);
-    WriteIniInt(path, L"General", L"StopProcessesOnUnload", g_config.stopProcessesOnUnload ? 1 : 0);
-    WriteIniInt(path, L"General", L"ProfileCount", static_cast<int>(g_profiles.size()));
+std::wstring ReadStorageStr(const std::wstring& key, const wchar_t* defVal) {
+    wchar_t buf[4096] = {};
+    size_t len = Wh_GetStringValue(key.c_str(), buf, ARRAYSIZE(buf));
+    if (len == 0) {
+        return defVal ? std::wstring(defVal) : L"";
+    }
+    return std::wstring(buf);
+}
 
+void SaveProfilesLocked() {
+    Wh_SetIntValue(L"ProfileCount", static_cast<int>(g_profiles.size()));
     for (size_t i = 0; i < g_profiles.size(); ++i) {
-        std::wstring sec = L"Profile_" + std::to_wstring(i);
+        std::wstring prefix = L"Profile" + std::to_wstring(i) + L"_";
         const auto& p = g_profiles[i];
-        WriteIniStr(path, sec.c_str(), L"Id", p.id);
-        WriteIniStr(path, sec.c_str(), L"Name", p.name);
-        WriteIniStr(path, sec.c_str(), L"WorkingDir", p.workingDir);
-        WriteIniInt(path, sec.c_str(), L"CommandCount", static_cast<int>(p.commands.size()));
+        Wh_SetStringValue((prefix + L"Id").c_str(), p.id.c_str());
+        Wh_SetStringValue((prefix + L"Name").c_str(), p.name.c_str());
+        Wh_SetStringValue((prefix + L"WorkingDir").c_str(), p.workingDir.c_str());
+        Wh_SetIntValue((prefix + L"CommandCount").c_str(), static_cast<int>(p.commands.size()));
         for (size_t c = 0; c < p.commands.size(); ++c) {
-            std::wstring key = L"Command_" + std::to_wstring(c);
-            WriteIniStr(path, sec.c_str(), key.c_str(), p.commands[c]);
+            std::wstring cKey = prefix + L"Command" + std::to_wstring(c);
+            Wh_SetStringValue(cKey.c_str(), p.commands[c].c_str());
         }
-        WriteIniInt(path, sec.c_str(), L"LocalhostPort", p.localhostPort);
-        WriteIniInt(path, sec.c_str(), L"RamLimitMb", p.ramLimitMb);
-        WriteIniInt(path, sec.c_str(), L"AutoStart", p.autoStart ? 1 : 0);
-        WriteIniInt(path, sec.c_str(), L"EcoMode", p.ecoMode ? 1 : 0);
-        WriteIniInt(path, sec.c_str(), L"OpenBrowser", p.openBrowser ? 1 : 0);
+        Wh_SetIntValue((prefix + L"LocalhostPort").c_str(), p.localhostPort);
+        Wh_SetIntValue((prefix + L"RamLimitMb").c_str(), p.ramLimitMb);
+        Wh_SetIntValue((prefix + L"AutoStart").c_str(), p.autoStart ? 1 : 0);
+        Wh_SetIntValue((prefix + L"EcoMode").c_str(), p.ecoMode ? 1 : 0);
+        Wh_SetIntValue((prefix + L"OpenBrowser").c_str(), p.openBrowser ? 1 : 0);
     }
-    PublishSharedStateLocked();
 }
 
-void LoadWindhawkSettingsOnly(AppConfig& cfg) {
-    cfg.demoModeEnabled       = Wh_GetIntSetting(L"demoModeDefault") != 0;
-    cfg.themeMode             = ParseThemeMode(WindhawkUtils::StringSetting::make(L"themeMode").get());
-    cfg.hotkeyPreset          = ParseHotkeyPreset(WindhawkUtils::StringSetting::make(L"hotkeyPreset").get());
-    cfg.bootDelaySeconds      = max(0, Wh_GetIntSetting(L"bootDelaySeconds"));
-    cfg.autoTrimRam           = Wh_GetIntSetting(L"autoTrimRam") != 0;
-    cfg.trimIntervalSeconds   = max(15, Wh_GetIntSetting(L"trimIntervalSeconds"));
-    cfg.autoOpenBrowser       = Wh_GetIntSetting(L"autoOpenBrowser") != 0;
-    cfg.stopProcessesOnUnload = Wh_GetIntSetting(L"stopProcessesOnUnload") != 0;
-    cfg.taskbarBadgeEnabled   = Wh_GetIntSetting(L"taskbarBadge.enabled") != 0;
-    cfg.taskbarBadgePosition  = WindhawkUtils::StringSetting::make(L"taskbarBadge.position").get();
-    if (cfg.taskbarBadgePosition != L"tray_left" &&
-        cfg.taskbarBadgePosition != L"tray_before_clock" &&
-        cfg.taskbarBadgePosition != L"tray_after_clock" &&
-        cfg.taskbarBadgePosition != L"tray_right" &&
-        cfg.taskbarBadgePosition != L"root_left") {
-        cfg.taskbarBadgePosition = L"tray_before_clock";
-    }
-    cfg.taskbarLeftOffset = max(0, min(2500, Wh_GetIntSetting(L"taskbarBadge.leftOffset")));
+void SaveGlobalConfigLocked() {
+    Wh_SetIntValue(L"Cfg_AutoStartAtLogin",      g_config.autoStartAtLogin ? 1 : 0);
+    Wh_SetStringValue(L"Cfg_ThemeMode",          ThemeModeToString(g_config.themeMode));
+    Wh_SetStringValue(L"Cfg_HotkeyPreset",       GetHotkeySpec(g_config.hotkeyPreset).id);
+    Wh_SetIntValue(L"Cfg_BootDelaySeconds",      g_config.bootDelaySeconds);
+    Wh_SetIntValue(L"Cfg_AutoTrimRam",           g_config.autoTrimRam ? 1 : 0);
+    Wh_SetIntValue(L"Cfg_TrimIntervalSeconds",   g_config.trimIntervalSeconds);
+    Wh_SetIntValue(L"Cfg_AutoOpenBrowser",       g_config.autoOpenBrowser ? 1 : 0);
+    Wh_SetIntValue(L"Cfg_StopProcessesOnUnload", g_config.stopProcessesOnUnload ? 1 : 0);
 }
 
-void LoadConfigLocked() {
-    LoadWindhawkSettingsOnly(g_config);
-    std::wstring path = GetConfigFilePath();
-    DWORD attrs = GetFileAttributesW(path.c_str());
+void LoadGlobalConfigLocked(AppConfig& cfg) {
+    cfg.autoStartAtLogin      = Wh_GetIntValue(L"Cfg_AutoStartAtLogin", 0) != 0;
+    cfg.themeMode             = ParseThemeMode(ReadStorageStr(L"Cfg_ThemeMode", L"system"));
+    cfg.hotkeyPreset          = ParseHotkeyPreset(ReadStorageStr(L"Cfg_HotkeyPreset", L"alt_m"));
+    cfg.bootDelaySeconds      = max(0, Wh_GetIntValue(L"Cfg_BootDelaySeconds", 5));
+    cfg.autoTrimRam           = Wh_GetIntValue(L"Cfg_AutoTrimRam", 1) != 0;
+    cfg.trimIntervalSeconds   = max(15, Wh_GetIntValue(L"Cfg_TrimIntervalSeconds", 60));
+    cfg.autoOpenBrowser       = Wh_GetIntValue(L"Cfg_AutoOpenBrowser", 1) != 0;
+    cfg.stopProcessesOnUnload = Wh_GetIntValue(L"Cfg_StopProcessesOnUnload", 1) != 0;
+}
 
-    if (attrs == INVALID_FILE_ATTRIBUTES) {
+void LoadProfilesLocked() {
+    int count = Wh_GetIntValue(L"ProfileCount", -1);
+    if (count < 0) {
         g_profiles.clear();
         ProcessProfile sample;
         sample.id            = L"sample-service";
-        sample.name          = L"Dịch vụ nền mẫu (Local Server)";
+        sample.name          = Loc(L"Sample Process", L"Tiến trình mẫu");
         sample.workingDir    = L"";
         sample.commands      = { L"" };
         sample.localhostPort = 0;
@@ -736,87 +634,56 @@ void LoadConfigLocked() {
         sample.autoStart     = false;
         sample.ecoMode       = false;
         sample.openBrowser   = false;
-        g_profiles.push_back(sample);
-        SaveConfigLocked();
+        sample.statusText    = Loc(L"Stopped", L"Đã dừng");
+        g_profiles.push_back(std::move(sample));
+        SaveProfilesLocked();
         return;
     }
 
-    g_config.demoModeEnabled       = ReadIniInt(path, L"General", L"DemoModeEnabled", g_config.demoModeEnabled ? 1 : 0) != 0;
-    g_config.themeMode             = ParseThemeMode(ReadIniStr(path, L"General", L"ThemeMode", ThemeModeToString(g_config.themeMode).c_str()));
-    g_config.hotkeyPreset          = ParseHotkeyPreset(ReadIniStr(path, L"General", L"HotkeyPreset", GetHotkeySpec(g_config.hotkeyPreset).id));
-    g_config.bootDelaySeconds      = max(0, ReadIniInt(path, L"General", L"BootDelaySeconds", g_config.bootDelaySeconds));
-    g_config.autoTrimRam           = ReadIniInt(path, L"General", L"AutoTrimRam", g_config.autoTrimRam ? 1 : 0) != 0;
-    g_config.trimIntervalSeconds   = max(15, ReadIniInt(path, L"General", L"TrimIntervalSeconds", g_config.trimIntervalSeconds));
-    g_config.autoOpenBrowser       = ReadIniInt(path, L"General", L"AutoOpenBrowser", g_config.autoOpenBrowser ? 1 : 0) != 0;
-    g_config.stopProcessesOnUnload = ReadIniInt(path, L"General", L"StopProcessesOnUnload", g_config.stopProcessesOnUnload ? 1 : 0) != 0;
-
-    int count = ReadIniInt(path, L"General", L"ProfileCount", 0);
     g_profiles.clear();
     for (int i = 0; i < count; ++i) {
-        std::wstring sec = L"Profile_" + std::to_wstring(i);
+        std::wstring prefix = L"Profile" + std::to_wstring(i) + L"_";
         ProcessProfile p;
-        p.id            = ReadIniStr(path, sec.c_str(), L"Id", (L"prof-" + std::to_wstring(i)).c_str());
-        p.name          = ReadIniStr(path, sec.c_str(), L"Name", L"Tiến trình mới");
-        p.workingDir    = ReadIniStr(path, sec.c_str(), L"WorkingDir", L"");
-        int cmdCount    = ReadIniInt(path, sec.c_str(), L"CommandCount", 0);
+        std::wstring defId = L"prof-" + std::to_wstring(i);
+        p.id         = ReadStorageStr(prefix + L"Id", defId.c_str());
+        p.name       = ReadStorageStr(prefix + L"Name", Loc(L"Untitled Process", L"Tiến trình mới"));
+        p.workingDir = ReadStorageStr(prefix + L"WorkingDir", L"");
+        int cmdCount = Wh_GetIntValue((prefix + L"CommandCount").c_str(), 0);
         p.commands.clear();
         if (cmdCount > 0) {
             int clamped = min(cmdCount, kMaxProfileCommands);
             for (int c = 0; c < clamped; ++c) {
-                std::wstring key = L"Command_" + std::to_wstring(c);
-                std::wstring val = ReadIniStr(path, sec.c_str(), key.c_str(), L"");
+                std::wstring val = ReadStorageStr(prefix + L"Command" + std::to_wstring(c), L"");
                 if (!val.empty()) p.commands.push_back(val);
-            }
-        } else {
-            // Tương thích ngược từ cấu hình cũ (Executable + Arguments)
-            std::wstring oldExe  = ReadIniStr(path, sec.c_str(), L"Executable", L"");
-            std::wstring oldArgs = ReadIniStr(path, sec.c_str(), L"Arguments", L"");
-            if (!oldExe.empty() || !oldArgs.empty()) {
-                std::wstring merged = oldExe;
-                if (!oldArgs.empty()) {
-                    if (!merged.empty()) merged += L" ";
-                    merged += oldArgs;
-                }
-                p.commands.push_back(merged);
             }
         }
         if (p.commands.empty()) p.commands.push_back(L"");
-        p.localhostPort = ReadIniInt(path, sec.c_str(), L"LocalhostPort", 0);
-        p.ramLimitMb    = ReadIniInt(path, sec.c_str(), L"RamLimitMb", 0);
-        p.autoStart     = ReadIniInt(path, sec.c_str(), L"AutoStart", 1) != 0;
-        p.ecoMode       = ReadIniInt(path, sec.c_str(), L"EcoMode", 0) != 0;
-        p.openBrowser   = ReadIniInt(path, sec.c_str(), L"OpenBrowser", 1) != 0;
+        p.localhostPort = Wh_GetIntValue((prefix + L"LocalhostPort").c_str(), 0);
+        p.ramLimitMb    = Wh_GetIntValue((prefix + L"RamLimitMb").c_str(), 0);
+        p.autoStart     = Wh_GetIntValue((prefix + L"AutoStart").c_str(), 1) != 0;
+        p.ecoMode       = Wh_GetIntValue((prefix + L"EcoMode").c_str(), 0) != 0;
+        p.openBrowser   = Wh_GetIntValue((prefix + L"OpenBrowser").c_str(), 1) != 0;
+        p.statusText    = Loc(L"Stopped", L"Đã dừng");
         g_profiles.push_back(std::move(p));
     }
-    PublishSharedStateLocked();
+}
+
+void LoadAllStateLocked() {
+    LoadGlobalConfigLocked(g_config);
+    LoadProfilesLocked();
 }
 
 // ============================================================================
 // Process & RAM Optimization Engine (Job Objects + Working Set Trim + EcoQoS)
 // ============================================================================
 void ApplyEcoModeToProcess(HANDLE hProcess, bool enableEco) {
-    static SetProcessInformationFn fn = reinterpret_cast<SetProcessInformationFn>(
-        GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation"));
+    PROCESS_POWER_THROTTLING_STATE state{};
+    state.Version     = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    state.StateMask   = enableEco ? PROCESS_POWER_THROTTLING_EXECUTION_SPEED : 0;
 
-    if (enableEco) {
-        SetPriorityClass(hProcess, BELOW_NORMAL_PRIORITY_CLASS);
-        if (fn) {
-            LocalProcessPowerThrottlingState state{};
-            state.Version     = kLocalPowerThrottlingCurrentVersion;
-            state.ControlMask = kLocalPowerThrottlingExecutionSpeed;
-            state.StateMask   = kLocalPowerThrottlingExecutionSpeed;
-            fn(hProcess, kLocalProcessPowerThrottling, &state, sizeof(state));
-        }
-    } else {
-        SetPriorityClass(hProcess, NORMAL_PRIORITY_CLASS);
-        if (fn) {
-            LocalProcessPowerThrottlingState state{};
-            state.Version     = kLocalPowerThrottlingCurrentVersion;
-            state.ControlMask = kLocalPowerThrottlingExecutionSpeed;
-            state.StateMask   = 0;
-            fn(hProcess, kLocalProcessPowerThrottling, &state, sizeof(state));
-        }
-    }
+    SetPriorityClass(hProcess, enableEco ? BELOW_NORMAL_PRIORITY_CLASS : NORMAL_PRIORITY_CLASS);
+    SetProcessInformation(hProcess, ProcessPowerThrottling, &state, sizeof(state));
 }
 
 std::vector<DWORD> GetJobProcessIds(HANDLE hJob) {
@@ -847,44 +714,23 @@ void TrimProfileRam(ProcessProfile& p) {
     }
 }
 
-struct LocalMibTcpRow {
-    DWORD dwState;
-    DWORD dwLocalAddr;
-    DWORD dwLocalPort;
-    DWORD dwRemoteAddr;
-    DWORD dwRemotePort;
-};
-
-struct LocalMibTcpTable {
-    DWORD          dwNumEntries;
-    LocalMibTcpRow table[1];
-};
-
-using GetTcpTableFn = ULONG(WINAPI*)(LocalMibTcpTable*, PULONG, BOOL);
-
 bool CheckLocalhostPortOpen(int port) {
     if (port <= 0 || port > 65535) return false;
-    static HMODULE hIphlpapi = LoadLibraryW(L"iphlpapi.dll");
-    static GetTcpTableFn fnGetTcpTable = hIphlpapi
-        ? reinterpret_cast<GetTcpTableFn>(GetProcAddress(hIphlpapi, "GetTcpTable"))
-        : nullptr;
-    if (!fnGetTcpTable) return false;
 
     ULONG size = 0;
-    if (fnGetTcpTable(nullptr, &size, FALSE) != ERROR_INSUFFICIENT_BUFFER || size == 0) {
+    if (GetTcpTable(nullptr, &size, FALSE) != ERROR_INSUFFICIENT_BUFFER || size == 0) {
         return false;
     }
 
     std::vector<BYTE> buf(size, 0);
-    auto* table = reinterpret_cast<LocalMibTcpTable*>(buf.data());
-    if (fnGetTcpTable(table, &size, FALSE) != NO_ERROR) {
+    auto* table = reinterpret_cast<PMIB_TCPTABLE>(buf.data());
+    if (GetTcpTable(table, &size, FALSE) != NO_ERROR) {
         return false;
     }
 
-    constexpr DWORD kMibTcpStateListen = 2;
     for (DWORD i = 0; i < table->dwNumEntries; ++i) {
         const auto& row = table->table[i];
-        if (row.dwState == kMibTcpStateListen) {
+        if (row.dwState == MIB_TCP_STATE_LISTEN) {
             DWORD localPort = ((row.dwLocalPort & 0xFFu) << 8) | ((row.dwLocalPort >> 8) & 0xFFu);
             if (localPort == static_cast<DWORD>(port)) {
                 return true;
@@ -898,20 +744,6 @@ void OpenLocalhostUrl(int port) {
     if (port <= 0) return;
     std::wstring url = L"http://localhost:" + std::to_wstring(port);
     ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-}
-
-std::wstring ResolveExecutablePath(const std::wstring& workDir, const std::wstring& exe) {
-    if (exe.empty()) return L"";
-    if (!PathIsRelativeW(exe.c_str())) return exe;
-    if (!workDir.empty()) {
-        std::wstring combined = workDir;
-        if (combined.back() != L'\\' && combined.back() != L'/') combined += L'\\';
-        combined += exe;
-        if (GetFileAttributesW(combined.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            return combined;
-        }
-    }
-    return exe;
 }
 
 struct ProfileLogEntry {
@@ -953,8 +785,8 @@ void AppendProfileLogText(const std::wstring& profileId, const std::wstring& chu
 
 void ResetProfileLog(const std::wstring& profileId, const std::wstring& header) {
     std::lock_guard<std::mutex> lock(g_logMutex);
-    auto& entry   = g_profileLogs[profileId];
-    entry.text    = NormalizeLogNewlines(header);
+    auto& entry = g_profileLogs[profileId];
+    entry.text  = NormalizeLogNewlines(header);
     entry.version++;
 }
 
@@ -986,8 +818,6 @@ std::wstring BytesToWideLog(const char* data, int len) {
     return out;
 }
 
-// Giữ nguyên môi trường hệ thống tự nhiên (không tự động chèn venv vào PATH);
-// chỉ đặt PYTHONUNBUFFERED / PYTHONIOENCODING để log xuất ra tức thì và không lỗi dấu UTF-8.
 std::vector<wchar_t> BuildProcessEnvironmentBlock() {
     std::vector<wchar_t> result;
 
@@ -1065,7 +895,6 @@ std::wstring FormatBatchCommandLine(const std::wstring& rawCmd, const std::wstri
     std::wstring cmd = TrimWhitespace(rawCmd);
     if (cmd.empty()) return cmd;
 
-    // Nếu lệnh đã có toán tử shell hoặc lệnh nội bộ cmd thì giữ nguyên
     if (cmd.find(L"&&") != std::wstring::npos ||
         cmd.find(L"||") != std::wstring::npos ||
         cmd.find(L'|')  != std::wstring::npos ||
@@ -1075,7 +904,6 @@ std::wstring FormatBatchCommandLine(const std::wstring& rawCmd, const std::wstri
         return cmd;
     }
 
-    // Lấy token đầu tiên (hỗ trợ cả dấu ngoặc kép)
     std::wstring firstTok;
     if (cmd[0] == L'\"') {
         size_t q = cmd.find(L'\"', 1);
@@ -1149,13 +977,11 @@ std::wstring FormatPowerShellCommandLine(const std::wstring& rawCmd) {
     std::wstring cmd = TrimWhitespace(rawCmd);
     if (cmd.empty()) return cmd;
 
-    // Nếu người dùng đã tự viết dot-source (. ...) hoặc call operator (& ...) thì giữ nguyên
     if ((cmd.size() >= 2 && cmd[0] == L'.' && (cmd[1] == L' ' || cmd[1] == L'\t')) ||
         (cmd.size() >= 2 && cmd[0] == L'&' && (cmd[1] == L' ' || cmd[1] == L'\t'))) {
         return cmd;
     }
 
-    // Lấy token đầu tiên để kiểm tra có phải tệp .ps1 không (dot-source để giữ môi trường cho lệnh tiếp theo)
     std::wstring firstTok;
     if (cmd[0] == L'\"' || cmd[0] == L'\'') {
         wchar_t qChar = cmd[0];
@@ -1189,37 +1015,67 @@ std::wstring SanitizeProfileTempId(const std::wstring& id) {
     return safeId.empty() ? L"proc" : safeId;
 }
 
+std::wstring ResolveNativeShellExecutable(bool usePowerShell) {
+    wchar_t winDir[MAX_PATH] = {};
+    UINT n = GetWindowsDirectoryW(winDir, ARRAYSIZE(winDir));
+    std::wstring baseWin = (n > 0 && n < ARRAYSIZE(winDir)) ? std::wstring(winDir) : L"C:\\Windows";
+    if (!baseWin.empty() && baseWin.back() == L'\\') baseWin.pop_back();
+
+    bool wow64 = IsRunningUnderWow64();
+    if (usePowerShell) {
+        if (wow64) {
+            std::wstring nativePs = baseWin + L"\\Sysnative\\WindowsPowerShell\\v1.0\\powershell.exe";
+            if (GetFileAttributesW(nativePs.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                return nativePs;
+            }
+        }
+        return baseWin + L"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+    } else {
+        if (wow64) {
+            std::wstring nativeCmd = baseWin + L"\\Sysnative\\cmd.exe";
+            if (GetFileAttributesW(nativeCmd.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                return nativeCmd;
+            }
+        }
+        wchar_t comSpec[MAX_PATH] = {};
+        if (GetEnvironmentVariableW(L"ComSpec", comSpec, ARRAYSIZE(comSpec)) > 0) {
+            return std::wstring(comSpec);
+        }
+        return baseWin + L"\\System32\\cmd.exe";
+    }
+}
+
 bool WriteSequentialRunnerScript(const ProcessProfile& p, const std::vector<std::wstring>& activeCmds,
                                  bool usePowerShell, std::wstring& outScriptPath) {
-    wchar_t tempDir[MAX_PATH] = {};
-    DWORD n = GetTempPathW(MAX_PATH, tempDir);
-    if (n == 0 || n >= MAX_PATH) return false;
+    std::wstring storageDir = GetModStorageDir();
+    if (storageDir.empty()) return false;
+    if (storageDir.back() != L'\\') storageDir.push_back(L'\\');
 
     std::wstring safeId = SanitizeProfileTempId(p.id);
+    std::wstring stamp  = std::to_wstring(GetTickCount64());
     std::string payload;
 
     if (usePowerShell) {
-        outScriptPath = std::wstring(tempDir) + L"wh_spm_" + safeId + L".ps1";
+        outScriptPath = storageDir + L"run_" + safeId + L"_" + stamp + L".ps1";
         std::wstring script =
             L"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n"
             L"$OutputEncoding = [System.Text.Encoding]::UTF8\r\n";
         for (size_t i = 0; i < activeCmds.size(); ++i) {
             if (activeCmds.size() > 1) {
                 wchar_t stepPrefix[96];
-                swprintf(stepPrefix, 96, L"Write-Output '[Startup Manager] Buoc %zu/%zu: ", i + 1, activeCmds.size());
+                swprintf(stepPrefix, 96, L"Write-Output '[Startup Manager] Step %zu/%zu: ", i + 1, activeCmds.size());
                 script += stepPrefix + EscapePowerShellSingleQuoted(activeCmds[i]) + L"'\r\n";
             }
             script += FormatPowerShellCommandLine(activeCmds[i]) + L"\r\n";
         }
-        // UTF-8 BOM để Windows PowerShell 5.1 đọc đúng đường dẫn/tiếng Việt
         payload = "\xEF\xBB\xBF" + WideToUtf8(script);
     } else {
-        outScriptPath = std::wstring(tempDir) + L"wh_spm_" + safeId + L".cmd";
+        outScriptPath = storageDir + L"run_" + safeId + L"_" + stamp + L".cmd";
         std::wstring script = L"@echo off\r\nchcp 65001 >nul\r\n";
         for (size_t i = 0; i < activeCmds.size(); ++i) {
             if (activeCmds.size() > 1) {
                 wchar_t stepPrefix[96];
-                swprintf(stepPrefix, 96, L"echo [Startup Manager] Buoc %zu/%zu: ", i + 1, activeCmds.size());
+                swprintf(stepPrefix, 96, L"echo [Startup Manager] Step %zu/%zu: ", i + 1, activeCmds.size());
                 script += stepPrefix + EscapeBatchEchoText(activeCmds[i]) + L"\r\n";
             }
             script += FormatBatchCommandLine(activeCmds[i], p.workingDir) + L"\r\n";
@@ -1237,8 +1093,109 @@ bool WriteSequentialRunnerScript(const ProcessProfile& p, const std::vector<std:
     return ok != FALSE;
 }
 
+// ============================================================================
+// Joinable Pipe Reader Threads (Safe Unload with CancelSynchronousIo)
+// ============================================================================
+struct PipeReaderEntry {
+    HANDLE            hThread   = nullptr;
+    HANDLE            hReadPipe = nullptr;
+    HANDLE            hProcess  = nullptr;
+    std::wstring      profileId;
+    std::wstring      scriptPath;
+    std::atomic<bool> cancelRequested{false};
+    std::atomic<bool> finished{false};
+};
+
+std::mutex                    g_readersMutex;
+std::vector<PipeReaderEntry*> g_pipeReaders;
+
+DWORD WINAPI PipeReaderThreadProc(LPVOID param) {
+    auto* entry = static_cast<PipeReaderEntry*>(param);
+    char buf[4096];
+    DWORD bytesRead = 0;
+
+    while (!entry->cancelRequested.load() &&
+           ReadFile(entry->hReadPipe, buf, sizeof(buf), &bytesRead, nullptr) &&
+           bytesRead > 0) {
+        AppendProfileLogText(entry->profileId, BytesToWideLog(buf, static_cast<int>(bytesRead)));
+    }
+
+    if (entry->hReadPipe) {
+        CloseHandle(entry->hReadPipe);
+        entry->hReadPipe = nullptr;
+    }
+
+    if (entry->hProcess) {
+        if (!entry->cancelRequested.load()) {
+            WaitForSingleObject(entry->hProcess, 1500);
+            DWORD exitCode = 0;
+            if (GetExitCodeProcess(entry->hProcess, &exitCode) && exitCode != STILL_ACTIVE) {
+                AppendProfileLogText(
+                    entry->profileId,
+                    std::wstring(L"\n[Startup Manager] ") +
+                    Loc(L"Process exited (Exit code: ", L"Tiến trình đã kết thúc (Exit code: ") +
+                    std::to_wstring(exitCode) + L")\n");
+            }
+            if (!entry->scriptPath.empty()) {
+                DeleteFileW(entry->scriptPath.c_str());
+            }
+        }
+        CloseHandle(entry->hProcess);
+        entry->hProcess = nullptr;
+    }
+
+    entry->finished.store(true);
+    return 0;
+}
+
+void ReapFinishedPipeReaders() {
+    std::vector<PipeReaderEntry*> toDelete;
+    {
+        std::lock_guard<std::mutex> lock(g_readersMutex);
+        auto it = g_pipeReaders.begin();
+        while (it != g_pipeReaders.end()) {
+            PipeReaderEntry* e = *it;
+            if (e->finished.load() && e->hThread && WaitForSingleObject(e->hThread, 0) == WAIT_OBJECT_0) {
+                toDelete.push_back(e);
+                it = g_pipeReaders.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    for (PipeReaderEntry* e : toDelete) {
+        if (e->hThread) CloseHandle(e->hThread);
+        delete e;
+    }
+}
+
+void ShutdownAllPipeReaders(bool cancelIoForKeepAlive) {
+    std::vector<PipeReaderEntry*> readers;
+    {
+        std::lock_guard<std::mutex> lock(g_readersMutex);
+        readers.swap(g_pipeReaders);
+    }
+    for (PipeReaderEntry* e : readers) {
+        if (cancelIoForKeepAlive) {
+            e->cancelRequested.store(true);
+            if (e->hThread) {
+                CancelSynchronousIo(e->hThread);
+            }
+        }
+    }
+    for (PipeReaderEntry* e : readers) {
+        if (e->hThread) {
+            WaitForSingleObject(e->hThread, INFINITE);
+            CloseHandle(e->hThread);
+        }
+        delete e;
+    }
+}
+
 bool StartProfileLocked(ProcessProfile& p) {
     if (p.running && p.hJob) return true;
+
+    ReapFinishedPipeReaders();
 
     std::vector<std::wstring> activeCmds;
     for (const auto& c : p.commands) {
@@ -1247,59 +1204,79 @@ bool StartProfileLocked(ProcessProfile& p) {
     }
 
     if (activeCmds.empty()) {
-        p.statusText = L"Lỗi: Chưa nhập lệnh thực thi";
-        ResetProfileLog(p.id, L"[Startup Manager] Lỗi: Chưa nhập lệnh thực thi nào.\n");
+        p.statusText = Loc(L"Error: No command configured", L"Lỗi: Chưa nhập lệnh thực thi");
+        ResetProfileLog(p.id, Loc(
+            L"[Startup Manager] Error: No command configured.\n",
+            L"[Startup Manager] Lỗi: Chưa nhập lệnh thực thi nào.\n"));
         return false;
     }
 
     bool usePowerShell = ShouldUsePowerShellRunner(activeCmds);
     std::wstring scriptPath;
     if (!WriteSequentialRunnerScript(p, activeCmds, usePowerShell, scriptPath)) {
-        p.statusText = L"Lỗi: Không tạo được kịch bản tạm";
-        ResetProfileLog(p.id, L"[Startup Manager] Lỗi: Không thể ghi tệp kịch bản tạm trong thư mục TEMP.\n");
+        p.statusText = Loc(L"Error: Could not write runner script", L"Lỗi: Không tạo được kịch bản tạm");
+        ResetProfileLog(p.id, Loc(
+            L"[Startup Manager] Error: Could not write temporary runner script in mod storage.\n",
+            L"[Startup Manager] Lỗi: Không thể ghi tệp kịch bản tạm trong thư mục lưu trữ mod.\n"));
         return false;
     }
 
     HANDLE hJob = CreateJobObjectW(nullptr, nullptr);
     if (!hJob) {
-        p.statusText = L"Lỗi: Không tạo được Job Object";
-        ResetProfileLog(p.id, L"[Startup Manager] Lỗi: Không tạo được Job Object.\n");
+        DeleteFileW(scriptPath.c_str());
+        p.statusText = Loc(L"Error: CreateJobObject failed", L"Lỗi: Không tạo được Job Object");
+        ResetProfileLog(p.id, Loc(
+            L"[Startup Manager] Error: CreateJobObjectW failed.\n",
+            L"[Startup Manager] Lỗi: Không tạo được Job Object.\n"));
         return false;
     }
 
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli{};
     jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    bool ramLimitClamped = false;
     if (p.ramLimitMb > 0) {
+        uint64_t limitBytes = static_cast<uint64_t>(p.ramLimitMb) * 1024ULL * 1024ULL;
+        constexpr uint64_t kMaxSizeT = static_cast<uint64_t>((std::numeric_limits<SIZE_T>::max)());
+        if (limitBytes > kMaxSizeT) {
+            // Guard against 32-bit SIZE_T wrap-around under WOW64
+            limitBytes = static_cast<uint64_t>(0xFFF00000ULL);
+            ramLimitClamped = true;
+        }
         jeli.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_MEMORY;
-        jeli.JobMemoryLimit = static_cast<SIZE_T>(p.ramLimitMb) * 1024ULL * 1024ULL;
+        jeli.JobMemoryLimit = static_cast<SIZE_T>(limitBytes);
     }
     SetInformationJobObject(hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli));
 
+    std::wstring shellExe = ResolveNativeShellExecutable(usePowerShell);
     std::wstring cmdLine;
     if (usePowerShell) {
-        cmdLine = L"powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + L"\"";
+        cmdLine = L"\"" + shellExe + L"\" -NoLogo -NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + L"\"";
     } else {
-        wchar_t comSpec[MAX_PATH] = {};
-        if (GetEnvironmentVariableW(L"ComSpec", comSpec, MAX_PATH) == 0) {
-            wcscpy(comSpec, L"C:\\Windows\\System32\\cmd.exe");
-        }
-        cmdLine = L"\"" + std::wstring(comSpec) + L"\" /d /c \"\"" + scriptPath + L"\"\"";
+        cmdLine = L"\"" + shellExe + L"\" /d /c \"\"" + scriptPath + L"\"\"";
     }
 
     SYSTEMTIME st{};
     GetLocalTime(&st);
     wchar_t hdrBuf[256];
-    swprintf(hdrBuf, 256, L"[%02d:%02d:%02d] Khởi chạy kịch bản: %s (%zu lệnh)\n",
+    swprintf(hdrBuf, 256,
+             Loc(L"[%02d:%02d:%02d] Starting profile: %s (%zu command(s))\n",
+                 L"[%02d:%02d:%02d] Khởi chạy kịch bản: %s (%zu lệnh)\n"),
              st.wHour, st.wMinute, st.wSecond, p.name.c_str(), activeCmds.size());
     std::wstring logHeader = hdrBuf;
-    logHeader += L"Thư mục: " + (p.workingDir.empty() ? L"(mặc định)" : p.workingDir) + L"\n";
+    logHeader += std::wstring(Loc(L"Working Dir: ", L"Thư mục: ")) +
+                 (p.workingDir.empty() ? Loc(L"(default)", L"(mặc định)") : p.workingDir) + L"\n";
     for (size_t i = 0; i < activeCmds.size(); ++i) {
-        logHeader += L"Lệnh " + std::to_wstring(i + 1) + L":  " + activeCmds[i] + L"\n";
+        logHeader += std::wstring(Loc(L"Command ", L"Lệnh ")) + std::to_wstring(i + 1) + L":  " + activeCmds[i] + L"\n";
+    }
+    if (ramLimitClamped) {
+        logHeader += Loc(
+            L"[Note] RAM limit clamped to 4095 MB because the tool host is 32-bit (WOW64).\n",
+            L"[Lưu ý] Giới hạn RAM được giới hạn ở 4095 MB do tiến trình host là 32-bit (WOW64).\n");
     }
     logHeader += L"------------------------------------------------------------\n";
     ResetProfileLog(p.id, logHeader);
 
-    // Create anonymous pipe to capture stdout + stderr in real time
+    // Create anonymous pipe and restrict handle inheritance strictly to hWritePipe
     SECURITY_ATTRIBUTES sa{};
     sa.nLength              = sizeof(sa);
     sa.bInheritHandle       = TRUE;
@@ -1318,33 +1295,68 @@ bool StartProfileLocked(ProcessProfile& p) {
     std::vector<wchar_t> envBlock = BuildProcessEnvironmentBlock();
     LPVOID envPtr = envBlock.empty() ? nullptr : envBlock.data();
 
-    STARTUPINFOW si{};
-    si.cb          = sizeof(si);
-    si.dwFlags     = STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
+    STARTUPINFOEXW siEx{};
+    siEx.StartupInfo.cb          = sizeof(siEx);
+    siEx.StartupInfo.dwFlags     = STARTF_USESHOWWINDOW;
+    siEx.StartupInfo.wShowWindow = SW_HIDE;
+
+    std::vector<BYTE> attrListBuf;
+    bool hasAttrList = false;
     if (hasPipe) {
-        si.dwFlags   |= STARTF_USESTDHANDLES;
-        si.hStdOutput = hWritePipe;
-        si.hStdError  = hWritePipe;
-        si.hStdInput  = nullptr;
+        siEx.StartupInfo.dwFlags   |= STARTF_USESTDHANDLES;
+        siEx.StartupInfo.hStdOutput = hWritePipe;
+        siEx.StartupInfo.hStdError  = hWritePipe;
+        siEx.StartupInfo.hStdInput  = nullptr;
+
+        SIZE_T attrSize = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+        if (attrSize > 0) {
+            attrListBuf.resize(attrSize);
+            siEx.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrListBuf.data());
+            if (InitializeProcThreadAttributeList(siEx.lpAttributeList, 1, 0, &attrSize)) {
+                HANDLE inheritList[1] = { hWritePipe };
+                if (UpdateProcThreadAttribute(
+                        siEx.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                        inheritList, sizeof(inheritList), nullptr, nullptr)) {
+                    hasAttrList = true;
+                } else {
+                    DeleteProcThreadAttributeList(siEx.lpAttributeList);
+                    siEx.lpAttributeList = nullptr;
+                }
+            } else {
+                siEx.lpAttributeList = nullptr;
+            }
+        }
     }
 
     PROCESS_INFORMATION pi{};
     DWORD flags = CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT;
+    if (hasAttrList) {
+        flags |= EXTENDED_STARTUPINFO_PRESENT;
+    } else {
+        siEx.StartupInfo.cb = sizeof(STARTUPINFOW);
+    }
     const wchar_t* cwdPtr = p.workingDir.empty() ? nullptr : p.workingDir.c_str();
 
     BOOL ok = CreateProcessW(
         nullptr, cmdBuf.data(), nullptr, nullptr, hasPipe ? TRUE : FALSE,
-        flags, envPtr, cwdPtr, &si, &pi);
+        flags, envPtr, cwdPtr, &siEx.StartupInfo, &pi);
 
+    if (hasAttrList && siEx.lpAttributeList) {
+        DeleteProcThreadAttributeList(siEx.lpAttributeList);
+    }
     if (hWritePipe) CloseHandle(hWritePipe);
 
     if (!ok) {
         DWORD err = GetLastError();
         if (hReadPipe) CloseHandle(hReadPipe);
         CloseHandle(hJob);
-        p.statusText = L"Lỗi khởi chạy (Mã " + std::to_wstring(err) + L")";
-        AppendProfileLogText(p.id, L"[Startup Manager] CreateProcessW thất bại (Mã lỗi Win32: " + std::to_wstring(err) + L")\n");
+        DeleteFileW(scriptPath.c_str());
+        p.statusText = std::wstring(Loc(L"Launch error (Code ", L"Lỗi khởi chạy (Mã ")) + std::to_wstring(err) + L")";
+        AppendProfileLogText(p.id,
+            std::wstring(Loc(L"[Startup Manager] CreateProcessW failed (Win32 error: ",
+                             L"[Startup Manager] CreateProcessW thất bại (Mã lỗi Win32: ")) +
+            std::to_wstring(err) + L")\n");
         return false;
     }
 
@@ -1354,39 +1366,32 @@ bool StartProfileLocked(ProcessProfile& p) {
     CloseHandle(pi.hThread);
 
     if (hasPipe && hReadPipe) {
-        std::wstring profId = p.id;
-        HANDLE hProcForReader = pi.hProcess;
-        std::thread([profId, hReadPipe, hProcForReader]() {
-            char buf[4096];
-            DWORD bytesRead = 0;
-            while (ReadFile(hReadPipe, buf, sizeof(buf), &bytesRead, nullptr) && bytesRead > 0) {
-                AppendProfileLogText(profId, BytesToWideLog(buf, static_cast<int>(bytesRead)));
-            }
+        auto* entry       = new PipeReaderEntry();
+        entry->hReadPipe  = hReadPipe;
+        entry->hProcess   = pi.hProcess;
+        entry->profileId  = p.id;
+        entry->scriptPath = scriptPath;
+        entry->hThread    = CreateThread(nullptr, 0, PipeReaderThreadProc, entry, 0, nullptr);
+        if (entry->hThread) {
+            std::lock_guard<std::mutex> rlock(g_readersMutex);
+            g_pipeReaders.push_back(entry);
+        } else {
             CloseHandle(hReadPipe);
-
-            if (hProcForReader) {
-                WaitForSingleObject(hProcForReader, 1500);
-                DWORD exitCode = 0;
-                if (GetExitCodeProcess(hProcForReader, &exitCode) && exitCode != STILL_ACTIVE) {
-                    AppendProfileLogText(
-                        profId,
-                        L"\n[Startup Manager] Tiến trình đã kết thúc (Exit code: " + std::to_wstring(exitCode) + L")\n");
-                }
-                CloseHandle(hProcForReader);
-            }
-        }).detach();
+            CloseHandle(pi.hProcess);
+            delete entry;
+        }
     } else {
         CloseHandle(pi.hProcess);
     }
 
-    p.hJob          = hJob;
-    p.rootPid       = pi.dwProcessId;
-    p.running       = true;
-    p.browserOpened = false;
-    p.ramMb         = 0.0;
-    p.processCount  = 1;
-    p.statusText    = L"Đang khởi động...";
-    PublishSharedStateLocked();
+    p.hJob             = hJob;
+    p.rootPid          = pi.dwProcessId;
+    p.running          = true;
+    p.browserOpened    = false;
+    p.ramMb            = 0.0;
+    p.processCount     = 1;
+    p.activeScriptPath = scriptPath;
+    p.statusText       = Loc(L"Starting...", L"Đang khởi động...");
     return true;
 }
 
@@ -1396,13 +1401,32 @@ void StopProfileLocked(ProcessProfile& p) {
         CloseHandle(p.hJob);
         p.hJob = nullptr;
     }
+    if (!p.activeScriptPath.empty()) {
+        DeleteFileW(p.activeScriptPath.c_str());
+        p.activeScriptPath.clear();
+    }
     p.rootPid       = 0;
     p.running       = false;
     p.browserOpened = false;
     p.ramMb         = 0.0;
     p.processCount  = 0;
-    p.statusText    = L"Đã dừng";
-    PublishSharedStateLocked();
+    p.statusText    = Loc(L"Stopped", L"Đã dừng");
+}
+
+void DetachAllJobsKeepRunningLocked() {
+    for (auto& p : g_profiles) {
+        if (p.hJob) {
+            // Clear KILL_ON_JOB_CLOSE so children survive after the tool process exits
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli{};
+            DWORD retLen = 0;
+            if (QueryInformationJobObject(p.hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli), &retLen)) {
+                jeli.BasicLimitInformation.LimitFlags &= ~JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                SetInformationJobObject(p.hJob, JobObjectExtendedLimitInformation, &jeli, sizeof(jeli));
+            }
+            CloseHandle(p.hJob);
+            p.hJob = nullptr;
+        }
+    }
 }
 
 void RefreshMetricsLocked() {
@@ -1421,7 +1445,11 @@ void RefreshMetricsLocked() {
             p.rootPid      = 0;
             p.ramMb        = 0.0;
             p.processCount = 0;
-            p.statusText   = L"Đã thoát";
+            if (!p.activeScriptPath.empty()) {
+                DeleteFileW(p.activeScriptPath.c_str());
+                p.activeScriptPath.clear();
+            }
+            p.statusText   = Loc(L"Exited", L"Đã thoát");
             continue;
         }
 
@@ -1442,9 +1470,9 @@ void RefreshMetricsLocked() {
 
         wchar_t buf[128];
         if (p.localhostPort > 0) {
-            swprintf(buf, 128, L"Đang chạy • %.1f MB • :%d", p.ramMb, p.localhostPort);
+            swprintf(buf, 128, Loc(L"Running • %.1f MB • :%d", L"Đang chạy • %.1f MB • :%d"), p.ramMb, p.localhostPort);
         } else {
-            swprintf(buf, 128, L"Đang chạy • %.1f MB", p.ramMb);
+            swprintf(buf, 128, Loc(L"Running • %.1f MB", L"Đang chạy • %.1f MB"), p.ramMb);
         }
         p.statusText = buf;
     }
@@ -1467,17 +1495,22 @@ void CheckAndOpenBrowsersAsync() {
         }
     }
 
+    std::vector<int> portsToOpen;
     for (const auto& item : items) {
         if (CheckLocalhostPortOpen(item.port)) {
             std::lock_guard<std::mutex> lock(g_stateMutex);
             for (auto& p : g_profiles) {
                 if (p.id == item.id && p.running && !p.browserOpened) {
                     p.browserOpened = true;
-                    OpenLocalhostUrl(item.port);
+                    portsToOpen.push_back(item.port);
                     break;
                 }
             }
         }
+    }
+
+    for (int port : portsToOpen) {
+        OpenLocalhostUrl(port);
     }
 }
 
@@ -1556,15 +1589,12 @@ struct EditFieldBox {
 struct EditDialogData {
     ProcessProfile            profile;
     ThemePalette              pal;
-    bool                      isNew         = false;
     bool                      saved         = false;
     bool                      chkAuto       = true;
     bool                      chkEco        = false;
     bool                      chkBrowser    = true;
     int                       focusedEditId = 0;
-    HWND                      parent        = nullptr;
     HFONT                     hFontBody     = nullptr;
-    HFONT                     hFontStrong   = nullptr;
     HBRUSH                    hBgBrush      = nullptr;
     HBRUSH                    hEditBg       = nullptr;
     HBRUSH                    hEditFocusBg  = nullptr;
@@ -1696,13 +1726,15 @@ int CalcEditDialogClientHeightDip(size_t cmdCount) {
 void RebuildEditDialogControls(HWND hwnd, EditDialogData* data, int focusCtrlId = 0) {
     if (!hwnd || !data) return;
 
-    // Xóa toàn bộ control con cũ để dựng lại bố cục sạch theo số lượng lệnh
+    struct ChildCollector {
+        static BOOL CALLBACK EnumProc(HWND hChild, LPARAM lp) {
+            auto* vec = reinterpret_cast<std::vector<HWND>*>(lp);
+            vec->push_back(hChild);
+            return TRUE;
+        }
+    };
     std::vector<HWND> children;
-    EnumChildWindows(hwnd, [](HWND hChild, LPARAM lp) -> BOOL {
-        auto* vec = reinterpret_cast<std::vector<HWND>*>(lp);
-        vec->push_back(hChild);
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&children));
+    EnumChildWindows(hwnd, ChildCollector::EnumProc, reinterpret_cast<LPARAM>(&children));
     for (HWND hChild : children) {
         DestroyWindow(hChild);
     }
@@ -1751,16 +1783,19 @@ void RebuildEditDialogControls(HWND hwnd, EditDialogData* data, int focusCtrlId 
                       hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), nullptr, nullptr);
     };
 
-    makeLabel(L"Tên kịch bản:", kLeft, 16, kFullW, 20);
+    makeLabel(Loc(L"Profile name:", L"Tên kịch bản:"), kLeft, 16, kFullW, 20);
     makeWinUI3Edit(IDC_EDIT_NAME, data->draftName, kLeft, 38, kFullW);
 
-    makeLabel(L"Thư mục làm việc (Working Directory):", kLeft, 82, kFullW, 20);
+    makeLabel(Loc(L"Working Directory:", L"Thư mục làm việc (Working Directory):"), kLeft, 82, kFullW, 20);
     makeWinUI3Edit(IDC_EDIT_WORKDIR, data->draftWorkDir, kLeft, 104, kFullW);
 
-    makeLabel(L"Lệnh thực thi (chạy tuần tự, xong lệnh trên mới chạy lệnh tiếp):", kLeft, 148, kFullW - 104, 20);
+    makeLabel(Loc(L"Commands (run sequentially, next starts after previous exits):",
+                  L"Lệnh thực thi (chạy tuần tự, xong lệnh trên mới chạy lệnh tiếp):"),
+              kLeft, 148, kFullW - 114, 20);
     if (static_cast<int>(data->draftCommands.size()) < kMaxProfileCommands) {
-        CreateWindowW(L"BUTTON", L"+ Thêm lệnh", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
-                      ScaleDpi(kLeft + kFullW - 96, dpi), ScaleDpi(143, dpi), ScaleDpi(96, dpi), ScaleDpi(26, dpi),
+        CreateWindowW(L"BUTTON", Loc(L"+ Add command", L"+ Thêm lệnh"),
+                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                      ScaleDpi(kLeft + kFullW - 106, dpi), ScaleDpi(143, dpi), ScaleDpi(106, dpi), ScaleDpi(26, dpi),
                       hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_ADD_CMD)), nullptr, nullptr);
     }
 
@@ -1784,25 +1819,35 @@ void RebuildEditDialogControls(HWND hwnd, EditDialogData* data, int focusCtrlId 
     }
 
     int baseY = 176 + count * 42 + 8;
-    makeLabel(L"Cổng Localhost (0 = bỏ qua):", kLeft, baseY, 240, 20);
+    makeLabel(Loc(L"Localhost Port (0 = none):", L"Cổng Localhost (0 = bỏ qua):"), kLeft, baseY, 240, 20);
     makeWinUI3Edit(IDC_EDIT_PORT, data->draftPort, kLeft, baseY + 22, 240, ES_NUMBER);
 
-    makeLabel(L"Giới hạn RAM (MB, 0 = không giới hạn):", kLeft + 260, baseY, 272, 20);
+    makeLabel(Loc(L"RAM Limit (MB, 0 = unlimited):", L"Giới hạn RAM (MB, 0 = không giới hạn):"), kLeft + 260, baseY, 272, 20);
     makeWinUI3Edit(IDC_EDIT_RAMLIMIT, data->draftRamLimit, kLeft + 260, baseY + 22, 272, ES_NUMBER);
 
-    makeOwnerCheck(IDC_CHK_AUTOSTART, L"Tự động chạy khi khởi động máy (theo công tắc Tự khởi động)", kLeft, baseY + 70, kFullW, 26);
-    makeOwnerCheck(IDC_CHK_ECOQOS, L"Chế độ tiết kiệm tài nguyên (EcoQoS / Ưu tiên thấp)", kLeft, baseY + 102, kFullW, 26);
-    makeOwnerCheck(IDC_CHK_OPENBROWSER, L"Tự mở http://localhost:<port> khi sẵn sàng", kLeft, baseY + 134, kFullW, 26);
+    makeOwnerCheck(IDC_CHK_AUTOSTART,
+                   Loc(L"Auto-start at login (when Auto-start is enabled in Overview)",
+                       L"Tự chạy khi mở máy (nếu bật Tự chạy trong mục Tổng quan)"),
+                   kLeft, baseY + 70, kFullW, 26);
+    makeOwnerCheck(IDC_CHK_ECOQOS,
+                   Loc(L"Resource-saving mode (EcoQoS / Below-normal priority)",
+                       L"Chế độ tiết kiệm tài nguyên (ưu tiên thấp)"),
+                   kLeft, baseY + 102, kFullW, 26);
+    makeOwnerCheck(IDC_CHK_OPENBROWSER,
+                   Loc(L"Auto-open http://localhost:<port> when ready",
+                       L"Tự mở http://localhost:<port> khi sẵn sàng"),
+                   kLeft, baseY + 134, kFullW, 26);
 
-    CreateWindowW(L"BUTTON", L"Lưu cấu hình", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+    CreateWindowW(L"BUTTON", Loc(L"Save", L"Lưu cấu hình"),
+                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                   ScaleDpi(kLeft + kFullW - 234, dpi), ScaleDpi(baseY + 178, dpi), ScaleDpi(124, dpi), ScaleDpi(34, dpi),
                   hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_SAVE)), nullptr, nullptr);
 
-    CreateWindowW(L"BUTTON", L"Hủy", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+    CreateWindowW(L"BUTTON", Loc(L"Cancel", L"Hủy"),
+                  WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                   ScaleDpi(kLeft + kFullW - 100, dpi), ScaleDpi(baseY + 178, dpi), ScaleDpi(100, dpi), ScaleDpi(34, dpi),
                   hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_BTN_CANCEL)), nullptr, nullptr);
 
-    // Tự động điều chỉnh chiều cao cửa sổ theo số lượng lệnh
     RECT wr{ 0, 0, ScaleDpi(580, dpi), ScaleDpi(CalcEditDialogClientHeightDip(data->draftCommands.size()), dpi) };
     AdjustWindowRectEx(&wr, static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE)), FALSE,
                        static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_EXSTYLE)));
@@ -1839,12 +1884,7 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             ApplyWindowMicaAndTheme(hwnd, data->pal.isDark, false);
 
             UINT dpi = GetWindowDpiSafe(hwnd);
-            // Match WinUI 3 14 DIP body scale in Win32 GDI without synthetic bolding artifacts
             data->hFontBody = CreateFontW(
-                -ScaleDpi(13, dpi), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-            data->hFontStrong = CreateFontW(
                 -ScaleDpi(13, dpi), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
@@ -1895,7 +1935,7 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 return TRUE;
             }
             if (dis->CtlID == IDC_BTN_SAVE) {
-                DrawThemedOwnerButton(dis, data->pal, true, data->hFontStrong, dpi);
+                DrawThemedOwnerButton(dis, data->pal, true, data->hFontBody, dpi);
                 return TRUE;
             }
             if (dis->CtlID == IDC_BTN_CANCEL ||
@@ -2015,7 +2055,9 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 data->profile.autoStart     = data->chkAuto;
                 data->profile.ecoMode       = data->chkEco;
                 data->profile.openBrowser   = data->chkBrowser;
-                if (data->profile.name.empty()) data->profile.name = L"Tiến trình chưa đặt tên";
+                if (data->profile.name.empty()) {
+                    data->profile.name = Loc(L"Untitled Process", L"Tiến trình chưa đặt tên");
+                }
                 data->saved = true;
                 DestroyWindow(hwnd);
                 return 0;
@@ -2034,7 +2076,6 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_DESTROY:
             if (data) {
                 if (data->hFontBody) DeleteObject(data->hFontBody);
-                if (data->hFontStrong) DeleteObject(data->hFontStrong);
                 if (data->hBgBrush) DeleteObject(data->hBgBrush);
                 if (data->hEditBg) DeleteObject(data->hEditBg);
                 if (data->hEditFocusBg) DeleteObject(data->hEditFocusBg);
@@ -2045,7 +2086,7 @@ LRESULT CALLBACK EditDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 }
 
 bool ShowEditProfileDialog(HWND parent, ProcessProfile& profile, bool isNew, const ThemePalette& pal) {
-    const wchar_t* clsName = L"WhStartupEditDialogCls_v5";
+    const wchar_t* clsName = L"WhStartupEditDialogCls_v6";
     HINSTANCE hInst = GetModHInstance();
     WNDCLASSEXW wc{};
     wc.cbSize        = sizeof(wc);
@@ -2058,11 +2099,9 @@ bool ShowEditProfileDialog(HWND parent, ProcessProfile& profile, bool isNew, con
     EditDialogData data;
     data.profile       = profile;
     data.pal           = pal;
-    data.isNew         = isNew;
     data.chkAuto       = profile.autoStart;
     data.chkEco        = profile.ecoMode;
     data.chkBrowser    = profile.openBrowser;
-    data.parent        = parent;
     data.draftName     = profile.name;
     data.draftWorkDir  = profile.workingDir;
     data.draftPort     = std::to_wstring(profile.localhostPort);
@@ -2080,10 +2119,13 @@ bool ShowEditProfileDialog(HWND parent, ProcessProfile& profile, bool isNew, con
     int y = prc.top + (prc.bottom - prc.top - h) / 2;
 
     EnableWindow(parent, FALSE);
+    const wchar_t* dlgTitle = isNew
+        ? Loc(L"Add Startup Profile", L"Thêm kịch bản khởi động mới")
+        : Loc(L"Edit Startup Profile", L"Chỉnh sửa kịch bản khởi động");
     HWND hDlg = CreateWindowExW(
         WS_EX_DLGMODALFRAME,
         clsName,
-        isNew ? L"Thêm kịch bản khởi động mới" : L"Chỉnh sửa kịch bản khởi động",
+        dlgTitle,
         WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE | WS_CLIPCHILDREN,
         x, y, w, h,
         parent, nullptr, hInst, &data);
@@ -2166,7 +2208,8 @@ void SyncLogWindowText(HWND hwnd, LogWindowData* data, bool force) {
     HWND hEd = GetDlgItem(hwnd, IDC_LOG_EDIT);
     if (!hEd) return;
     const wchar_t* display = txt.empty()
-        ? L"(Chưa có log nào. Hãy nhấn \"Chạy\" trên tiến trình để xem đầu ra stdout/stderr tại đây.)"
+        ? Loc(L"(No log output yet. Click \"Start\" on the profile to stream stdout/stderr here.)",
+              L"(Chưa có log nào. Hãy nhấn \"Chạy\" trên tiến trình để xem đầu ra stdout/stderr tại đây.)")
         : txt.c_str();
     SetWindowTextW(hEd, display);
     int len = GetWindowTextLengthW(hEd);
@@ -2208,11 +2251,14 @@ LRESULT CALLBACK LogViewerWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPa
             SendMessageW(hEd, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
                          MAKELPARAM(ScaleDpi(8, dpi), ScaleDpi(8, dpi)));
 
-            CreateWindowW(L"BUTTON", L"Sao chép log", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+            CreateWindowW(L"BUTTON", Loc(L"Copy log", L"Sao chép log"),
+                          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                           0, 0, 100, 32, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LOG_BTN_COPY)), nullptr, nullptr);
-            CreateWindowW(L"BUTTON", L"Xóa log", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+            CreateWindowW(L"BUTTON", Loc(L"Clear log", L"Xóa log"),
+                          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                           0, 0, 90, 32, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LOG_BTN_CLEAR)), nullptr, nullptr);
-            CreateWindowW(L"BUTTON", L"Đóng", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+            CreateWindowW(L"BUTTON", Loc(L"Close", L"Đóng"),
+                          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
                           0, 0, 88, 32, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LOG_BTN_CLOSE)), nullptr, nullptr);
 
             LayoutLogWindowControls(hwnd);
@@ -2332,7 +2378,7 @@ void OpenProcessLogWindow(HWND parent, const std::wstring& profileId, const std:
         DestroyWindow(existing);
     }
 
-    const wchar_t* clsName = L"WhStartupLogViewerCls_v5";
+    const wchar_t* clsName = L"WhStartupLogViewerCls_v6";
     HINSTANCE hInst = GetModHInstance();
     WNDCLASSEXW wc{};
     wc.cbSize        = sizeof(wc);
@@ -2357,7 +2403,7 @@ void OpenProcessLogWindow(HWND parent, const std::wstring& profileId, const std:
     int x = prc.left + (prc.right - prc.left - w) / 2;
     int y = prc.top + (prc.bottom - prc.top - h) / 2;
 
-    std::wstring title = L"Log tiến trình — " + profileName;
+    std::wstring title = std::wstring(Loc(L"Process Log — ", L"Log tiến trình — ")) + profileName;
     HWND hLog = CreateWindowExW(
         0, clsName, title.c_str(),
         WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
@@ -2372,24 +2418,24 @@ void OpenProcessLogWindow(HWND parent, const std::wstring& profileId, const std:
 }
 
 // ============================================================================
-// Direct2D + DirectWrite Native WinUI 3 Mica Renderer (Exact Windows 11 Look)
+// Direct2D + DirectWrite Native WinUI 3 Mica Renderer
 // ============================================================================
 struct D2DResources {
-    ID2D1Factory*          d2dFactory    = nullptr;
-    IDWriteFactory*        dwriteFactory = nullptr;
-    ID2D1DCRenderTarget*   rt            = nullptr;
-    ID2D1SolidColorBrush*  brush         = nullptr;
+    ID2D1Factory*         d2dFactory    = nullptr;
+    IDWriteFactory*       dwriteFactory = nullptr;
+    ID2D1DCRenderTarget*  rt            = nullptr;
+    ID2D1SolidColorBrush* brush         = nullptr;
 
-    IDWriteTextFormat*     fmtTitle      = nullptr;
-    IDWriteTextFormat*     fmtSection    = nullptr;
-    IDWriteTextFormat*     fmtBody       = nullptr;
-    IDWriteTextFormat*     fmtBodyCenter = nullptr;
-    IDWriteTextFormat*     fmtBodyRight  = nullptr;
-    IDWriteTextFormat*     fmtBtnStrong  = nullptr;
-    IDWriteTextFormat*     fmtCaption    = nullptr;
-    IDWriteTextFormat*     fmtIconCard   = nullptr;
-    IDWriteTextFormat*     fmtIconNav    = nullptr;
-    IDWriteTextFormat*     fmtIconCenter = nullptr;
+    IDWriteTextFormat*    fmtTitle      = nullptr;
+    IDWriteTextFormat*    fmtSection    = nullptr;
+    IDWriteTextFormat*    fmtBody       = nullptr;
+    IDWriteTextFormat*    fmtBodyCenter = nullptr;
+    IDWriteTextFormat*    fmtBodyRight  = nullptr;
+    IDWriteTextFormat*    fmtBtnStrong  = nullptr;
+    IDWriteTextFormat*    fmtCaption    = nullptr;
+    IDWriteTextFormat*    fmtIconCard   = nullptr;
+    IDWriteTextFormat*    fmtIconNav    = nullptr;
+    IDWriteTextFormat*    fmtIconCenter = nullptr;
 
     bool EnsureInitialized() {
         if (rt && brush && fmtBody) return true;
@@ -2419,7 +2465,6 @@ struct D2DResources {
                 return false;
             }
             rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-            // Grayscale antialiasing is required for crisp WinUI 3 text on transparent Mica surfaces
             rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         }
         if (!brush) {
@@ -2428,7 +2473,6 @@ struct D2DResources {
             }
         }
 
-        // Resolve authentic Windows 11 DirectWrite families
         auto pickFamily = [&](std::initializer_list<const wchar_t*> candidates) -> const wchar_t* {
             IDWriteFontCollection* col = nullptr;
             if (SUCCEEDED(dwriteFactory->GetSystemFontCollection(&col, FALSE)) && col) {
@@ -2449,13 +2493,14 @@ struct D2DResources {
         const wchar_t* textFont    = pickFamily({L"Segoe UI Variable Text", L"Segoe UI Variable", L"Segoe UI"});
         const wchar_t* smallFont   = pickFamily({L"Segoe UI Variable Small", L"Segoe UI Variable Text", L"Segoe UI Variable", L"Segoe UI"});
         const wchar_t* iconFont    = pickFamily({L"Segoe Fluent Icons", L"Segoe MDL2 Assets"});
+        const wchar_t* dwriteLoc   = IsVietnameseUi() ? L"vi-VN" : L"en-US";
 
         auto makeFmt = [&](const wchar_t* family, float dipSize, DWRITE_FONT_WEIGHT weight,
                            DWRITE_TEXT_ALIGNMENT align, bool ellipsis) -> IDWriteTextFormat* {
             IDWriteTextFormat* fmt = nullptr;
             if (FAILED(dwriteFactory->CreateTextFormat(
                     family, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                    dipSize, L"vi-VN", &fmt))) {
+                    dipSize, dwriteLoc, &fmt))) {
                 return nullptr;
             }
             fmt->SetTextAlignment(align);
@@ -2474,7 +2519,6 @@ struct D2DResources {
             return fmt;
         };
 
-        // Exact Windows 11 Settings WinUI 3 Type Ramp (in DIPs)
         if (!fmtTitle)      fmtTitle      = makeFmt(displayFont, 28.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING,  true);
         if (!fmtSection)    fmtSection    = makeFmt(textFont,    14.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_LEADING,  true);
         if (!fmtBody)       fmtBody       = makeFmt(textFont,    14.0f, DWRITE_FONT_WEIGHT_NORMAL,    DWRITE_TEXT_ALIGNMENT_LEADING,  true);
@@ -2519,26 +2563,26 @@ enum class NavTab {
 enum class HitActionType {
     None,
     NavSelect,
-    ToggleDemoMode,
+    ToggleAutoStartAtLogin,
     ToggleAutoTrim,
     ToggleAutoBrowser,
     ToggleStopOnUnload,
     SetThemeMode,
     CycleThemeQuick,
     SetHotkeyPreset,
+    CycleBootDelay,
+    CycleTrimInterval,
     StartAll,
     StopAll,
     TrimAllRam,
     AddProfile,
-    OpenConfigFile,
+    OpenStorageFolder,
     ProfileToggleAutoStart,
     ProfileStartStop,
     ProfileOpenWeb,
     ProfileViewLog,
     ProfileEdit,
     ProfileDelete,
-    CycleBootDelay,
-    CycleTrimInterval,
     RestartManager
 };
 
@@ -2590,7 +2634,7 @@ void D2DDrawToggleSwitch(const ThemePalette& pal, const D2D1_RECT_F& rc, bool is
     float r = h * 0.5f;
 
     D2D1_RECT_F lblRc{rc.left - 48.0f, rc.top, rc.left - 12.0f, rc.bottom};
-    D2DDrawText(isOn ? L"Bật" : L"Tắt", g_d2d.fmtBodyRight, lblRc, pal.textPrimary);
+    D2DDrawText(isOn ? Loc(L"On", L"Bật") : Loc(L"Off", L"Tắt"), g_d2d.fmtBodyRight, lblRc, pal.textPrimary);
 
     if (isOn) {
         D2DFillRoundRect(rc, r, hovered ? pal.accentHover : pal.accent);
@@ -2638,11 +2682,10 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
     float dipW  = static_cast<float>(width) / scale;
     float dipH  = static_cast<float>(height) / scale;
 
-    // 32-bit premultiplied-alpha DIBSection preserves per-pixel alpha for real Windows 11 Mica blur
     BITMAPINFO bmi{};
     bmi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
     bmi.bmiHeader.biWidth       = width;
-    bmi.bmiHeader.biHeight      = -height; // top-down
+    bmi.bmiHeader.biHeight      = -height;
     bmi.bmiHeader.biPlanes      = 1;
     bmi.bmiHeader.biBitCount    = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
@@ -2659,7 +2702,6 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
     g_d2d.rt->SetDpi(static_cast<float>(dpi), static_cast<float>(dpi));
     if (SUCCEEDED(g_d2d.rt->BindDC(memDC, &clientRc))) {
         g_d2d.rt->BeginDraw();
-        // Fully transparent clear so real Windows 11 DWM Mica wallpaper blur shines through seamlessly
         g_d2d.rt->Clear(D2D1_COLOR_F{0.0f, 0.0f, 0.0f, 0.0f});
 
         g_ui.hitRegions.clear();
@@ -2675,14 +2717,14 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
 
         const float sidebarW = 280.0f;
 
-        // Left Sidebar (Seamless over Mica — no hard vertical divider, matching Windows 11 Settings)
+        // Left Sidebar
         {
             D2D1_RECT_F avatarRc = MakeRect(16.0f, 18.0f, 44.0f, 44.0f);
             D2DFillRoundRect(avatarRc, 22.0f, pal.avatarBg, &pal.accent);
             D2DDrawText(L"\xE7F4", g_d2d.fmtIconCenter, avatarRc, pal.accent);
 
             D2DDrawText(L"Startup Manager", g_d2d.fmtSection, MakeRect(72.0f, 20.0f, sidebarW - 84.0f, 20.0f), pal.textPrimary);
-            D2DDrawText(g_isExplorerProcess ? L"caotu2005 • Explorer" : L"caotu2005 • Windhawk",
+            D2DDrawText(L"caotu2005 • Windhawk Tool",
                         g_d2d.fmtCaption, MakeRect(72.0f, 40.0f, sidebarW - 84.0f, 18.0f), pal.textSecondary);
 
             struct NavDef {
@@ -2691,10 +2733,10 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                 const wchar_t* label;
             };
             NavDef navItems[] = {
-                { NavTab::Overview,     L"\xE80F", L"Tổng quan" },
-                { NavTab::Processes,    L"\xE756", L"Tiến trình khởi động" },
-                { NavTab::RamOptimizer, L"\xE9D9", L"Tối ưu hóa RAM" },
-                { NavTab::Settings,     L"\xE713", L"Cài đặt hệ thống" }
+                { NavTab::Overview,     L"\xE80F", Loc(L"Overview", L"Tổng quan") },
+                { NavTab::Processes,    L"\xE756", Loc(L"Startup Processes", L"Tiến trình khởi động") },
+                { NavTab::RamOptimizer, L"\xE9D9", Loc(L"RAM Optimizer", L"Tối ưu hóa RAM") },
+                { NavTab::Settings,     L"\xE713", Loc(L"Settings", L"Cài đặt") }
             };
 
             float ny = 84.0f;
@@ -2726,12 +2768,12 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
             bool themeHover = PointInD2DRect(themeBtnRc, g_ui.mouseDip);
             D2DFillRoundRect(themeBtnRc, 4.0f, themeHover ? pal.cardHover : pal.cardBg, &pal.cardBorder);
 
-            const wchar_t* themeIcon  = pal.isDark ? L"\xE708" : L"\xE706";
-            const wchar_t* themeLabel = (cfg.themeMode == ThemeMode::System)
-                ? (pal.isDark ? L"Giao diện: Hệ thống (Tối)" : L"Giao diện: Hệ thống (Sáng)")
-                : (cfg.themeMode == ThemeMode::Dark ? L"Giao diện: Tối" : L"Giao diện: Sáng");
+            const wchar_t* themeIcon = pal.isDark ? L"\xE708" : L"\xE706";
+            std::wstring themeLabel  = std::wstring(Loc(L"Theme: ", L"Giao diện: ")) + ThemeModeDisplayName(cfg.themeMode, pal.isDark);
             D2DDrawText(themeIcon, g_d2d.fmtIconNav, MakeRect(themeBtnRc.left + 12.0f, themeBtnRc.top, 20.0f, 34.0f), pal.accent);
-            D2DDrawText(themeLabel, g_d2d.fmtCaption, MakeRect(themeBtnRc.left + 38.0f, themeBtnRc.top, (themeBtnRc.right - themeBtnRc.left) - 46.0f, 34.0f), pal.textPrimary);
+            D2DDrawText(themeLabel.c_str(), g_d2d.fmtCaption,
+                        MakeRect(themeBtnRc.left + 38.0f, themeBtnRc.top, (themeBtnRc.right - themeBtnRc.left) - 46.0f, 34.0f),
+                        pal.textPrimary);
             g_ui.hitRegions.push_back({themeBtnRc, HitActionType::CycleThemeQuick, -1});
 
             // Status Footer Card
@@ -2739,22 +2781,22 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
             D2DFillRoundRect(footRc, 5.0f, pal.cardBg, &pal.cardBorder);
 
             wchar_t statLine1[64], statLine2[64];
-            swprintf(statLine1, 64, L"Đang chạy: %d / %d", runningCount, static_cast<int>(profiles.size()));
-            swprintf(statLine2, 64, L"Tổng RAM: %.1f MB", totalRamMb);
+            swprintf(statLine1, 64, Loc(L"Running: %d / %d", L"Đang chạy: %d / %d"), runningCount, static_cast<int>(profiles.size()));
+            swprintf(statLine2, 64, Loc(L"Total RAM: %.1f MB", L"Tổng RAM: %.1f MB"), totalRamMb);
             D2DDrawText(statLine1, g_d2d.fmtCaption, MakeRect(footRc.left + 12.0f, footRc.top + 9.0f, (footRc.right - footRc.left) - 24.0f, 18.0f), pal.textPrimary);
             D2DDrawText(statLine2, g_d2d.fmtCaption, MakeRect(footRc.left + 12.0f, footRc.top + 29.0f, (footRc.right - footRc.left) - 24.0f, 18.0f),
                         runningCount > 0 ? pal.greenStatus : pal.textSecondary);
         }
 
-        // Right Content Area (Matching Windows 11 Settings Layout & Card Rhythm)
+        // Right Content Area
         float contentX = sidebarW + 28.0f;
         float contentW = min(980.0f, max(320.0f, dipW - contentX - 36.0f));
         float y        = 20.0f - g_ui.scrollY;
 
-        const wchar_t* pageTitle = L"Hệ thống  >  Tổng quan khởi động";
-        if (g_ui.activeTab == NavTab::Processes)    pageTitle = L"Hệ thống  >  Tiến trình khởi động";
-        if (g_ui.activeTab == NavTab::RamOptimizer) pageTitle = L"Hệ thống  >  Tối ưu hóa RAM";
-        if (g_ui.activeTab == NavTab::Settings)     pageTitle = L"Hệ thống  >  Cài đặt hệ thống";
+        const wchar_t* pageTitle = Loc(L"Overview", L"Tổng quan");
+        if (g_ui.activeTab == NavTab::Processes)    pageTitle = Loc(L"Startup Processes", L"Tiến trình khởi động");
+        if (g_ui.activeTab == NavTab::RamOptimizer) pageTitle = Loc(L"RAM Optimizer", L"Tối ưu hóa RAM");
+        if (g_ui.activeTab == NavTab::Settings)     pageTitle = Loc(L"Settings", L"Cài đặt");
 
         D2DDrawText(pageTitle, g_d2d.fmtTitle, MakeRect(contentX, y, contentW, 40.0f), pal.textPrimary);
         y += 54.0f;
@@ -2795,7 +2837,7 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
 
             D2DDrawText(glyph, g_d2d.fmtIconCard, MakeRect(cardRc.left + 18.0f, cardRc.top, 24.0f, cardH), pal.textPrimary);
 
-            float btnW = 120.0f;
+            float btnW = 132.0f;
             float btnH = 32.0f;
             D2D1_RECT_F btnRc = MakeRect(cardRc.right - btnW - 18.0f, cardRc.top + (cardH - btnH) * 0.5f, btnW, btnH);
 
@@ -2812,53 +2854,59 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
         };
 
         if (g_ui.activeTab == NavTab::Overview) {
-            drawSectionTitle(L"Khởi động cùng Windows");
+            drawSectionTitle(Loc(L"Startup & Process Control", L"Điều khiển tiến trình"));
             drawToggleCard(
                 L"\xE7E8",
-                L"Tự động khởi chạy khi mở máy",
-                L"Bật để tự chạy toàn bộ kịch bản đã kích hoạt khi đăng nhập Windows; tắt khi không cần chạy nền",
-                cfg.demoModeEnabled,
-                HitActionType::ToggleDemoMode);
+                Loc(L"Auto-start enabled profiles at login", L"Tự chạy khi mở máy"),
+                Loc(L"Automatically launch all enabled profiles when signing in to Windows",
+                    L"Tự động khởi chạy các tiến trình đã bật mỗi khi đăng nhập Windows"),
+                cfg.autoStartAtLogin,
+                HitActionType::ToggleAutoStartAtLogin);
 
             drawActionCard(
                 L"\xE768",
-                L"Khởi chạy nhanh tất cả kịch bản đã bật",
-                L"Chạy ngay các tiến trình tự khởi động mà không cần khởi động lại máy",
-                L"Chạy ngay",
+                Loc(L"Start all enabled profiles", L"Chạy tất cả tiến trình đã bật"),
+                Loc(L"Launch all profiles marked for auto-start immediately",
+                    L"Khởi chạy ngay các tiến trình đã bật tự khởi động mà không cần khởi động lại máy"),
+                Loc(L"Start all", L"Chạy ngay"),
                 true,
                 HitActionType::StartAll);
 
             drawActionCard(
                 L"\xE71A",
-                L"Dừng toàn bộ tiến trình đang chạy",
-                L"Đóng sạch cây tiến trình con qua Job Object, giải phóng hoàn toàn RAM",
-                L"Dừng tất cả",
+                Loc(L"Stop all running processes", L"Dừng tất cả tiến trình đang chạy"),
+                Loc(L"Terminate every managed process tree via Job Objects and free RAM",
+                    L"Đóng sạch toàn bộ tiến trình con và giải phóng bộ nhớ đang chiếm dụng"),
+                Loc(L"Stop all", L"Dừng tất cả"),
                 false,
                 HitActionType::StopAll);
 
             y += 18.0f;
-            drawSectionTitle(L"Tối ưu hóa bộ nhớ nhanh");
+            drawSectionTitle(Loc(L"Memory Optimization", L"Tối ưu bộ nhớ RAM"));
             drawToggleCard(
                 L"\xE9D9",
-                L"Tự động giải phóng RAM nhàn rỗi (Working Set Trim)",
-                L"Thu hồi bộ nhớ vật lý không sử dụng định kỳ cho các tiến trình đang quản lý",
+                Loc(L"Auto-trim idle RAM", L"Tự động giải phóng RAM nhàn rỗi"),
+                Loc(L"Periodically reclaim unused physical memory from running processes",
+                    L"Định kỳ dọn bộ nhớ RAM nhàn rỗi của các tiến trình đang chạy"),
                 cfg.autoTrimRam,
                 HitActionType::ToggleAutoTrim);
 
             drawActionCard(
                 L"\xE74D",
-                L"Giải phóng RAM ngay lập tức",
-                L"Thực hiện Trim Working Set tức thì cho toàn bộ tiến trình đang quản lý",
-                L"Tối ưu RAM",
+                Loc(L"Free idle RAM now", L"Giải phóng RAM ngay"),
+                Loc(L"Reclaim unused physical memory pages from all managed processes",
+                    L"Dọn bộ nhớ RAM nhàn rỗi ngay cho tất cả tiến trình đang chạy"),
+                Loc(L"Free RAM", L"Giải phóng ngay"),
                 false,
                 HitActionType::TrimAllRam);
         } else if (g_ui.activeTab == NavTab::Processes) {
-            drawSectionTitle(L"Danh sách kịch bản tiến trình");
+            drawSectionTitle(Loc(L"Process Profiles", L"Danh sách kịch bản tiến trình"));
             drawActionCard(
                 L"\xE710",
-                L"Thêm kịch bản tiến trình mới",
-                L"Thiết lập thư mục làm việc, chuỗi lệnh thực thi tuần tự (CMD / PowerShell) và cổng dịch vụ",
-                L"+ Thêm mới",
+                Loc(L"Add new process profile", L"Thêm kịch bản tiến trình mới"),
+                Loc(L"Configure working directory, sequential CMD / PowerShell commands, and localhost port",
+                    L"Thiết lập thư mục làm việc, chuỗi lệnh thực thi tuần tự (CMD / PowerShell) và cổng dịch vụ"),
+                Loc(L"+ Add new", L"+ Thêm mới"),
                 true,
                 HitActionType::AddProfile);
 
@@ -2873,15 +2921,17 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                     HitActionType  action;
                 };
                 std::vector<CardBtnSpec> btns;
-                btns.push_back({ p.running ? L"Dừng" : L"Chạy", 72.0f, !p.running, HitActionType::ProfileStartStop });
+                btns.push_back({
+                    p.running ? Loc(L"Stop", L"Dừng") : Loc(L"Start", L"Chạy"),
+                    72.0f, !p.running, HitActionType::ProfileStartStop
+                });
                 if (p.localhostPort > 0) {
-                    btns.push_back({ L"Mở Localhost", 104.0f, false, HitActionType::ProfileOpenWeb });
+                    btns.push_back({ Loc(L"Open Localhost", L"Mở Localhost"), 110.0f, false, HitActionType::ProfileOpenWeb });
                 }
-                btns.push_back({ L"Xem log", 74.0f, false, HitActionType::ProfileViewLog });
-                btns.push_back({ L"Sửa",     60.0f, false, HitActionType::ProfileEdit });
-                btns.push_back({ L"Xóa",     60.0f, false, HitActionType::ProfileDelete });
+                btns.push_back({ Loc(L"View log", L"Xem log"), 78.0f, false, HitActionType::ProfileViewLog });
+                btns.push_back({ Loc(L"Edit", L"Sửa"),         60.0f, false, HitActionType::ProfileEdit });
+                btns.push_back({ Loc(L"Delete", L"Xóa"),       64.0f, false, HitActionType::ProfileDelete });
 
-                // Tính trước vị trí các nút và tự động xuống dòng khi cửa sổ thu hẹp
                 float btnStartX = contentX + 56.0f;
                 float btnMaxR   = contentX + contentW - 18.0f;
                 float btnGapX   = 8.0f;
@@ -2920,11 +2970,12 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
 
                 std::wstring cmdPreview;
                 if (p.commands.empty() || TrimWhitespace(p.commands[0]).empty()) {
-                    cmdPreview = L"(Chưa nhập lệnh thực thi)";
+                    cmdPreview = Loc(L"(No command configured)", L"(Chưa nhập lệnh thực thi)");
                 } else if (p.commands.size() == 1) {
                     cmdPreview = p.commands[0];
                 } else {
-                    cmdPreview = p.commands[0] + L"   →   (+" + std::to_wstring(p.commands.size() - 1) + L" lệnh tiếp)";
+                    cmdPreview = p.commands[0] + L"   →   (+" + std::to_wstring(p.commands.size() - 1) +
+                                 Loc(L" more)", L" lệnh tiếp)");
                 }
                 D2DDrawText(cmdPreview.c_str(), g_d2d.fmtCaption, MakeRect(textX, cardRc.top + 34.0f, fullTxtW, 18.0f), pal.textSecondary);
                 D2DDrawText(p.statusText.c_str(), g_d2d.fmtCaption, MakeRect(textX, cardRc.top + 52.0f, fullTxtW, 18.0f),
@@ -2941,36 +2992,40 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                 y += cardH + 6.0f;
             }
         } else if (g_ui.activeTab == NavTab::RamOptimizer) {
-            drawSectionTitle(L"Cơ chế tiết kiệm RAM chủ động");
+            drawSectionTitle(Loc(L"Active RAM Management", L"Tối ưu bộ nhớ RAM"));
             drawToggleCard(
                 L"\xE9D9",
-                L"Tự động Trim Working Set định kỳ",
-                L"Giảm lượng RAM vật lý mà các tiến trình nền chiếm giữ khi nhàn rỗi",
+                Loc(L"Auto-trim idle RAM periodically", L"Tự động giải phóng RAM định kỳ"),
+                Loc(L"Reduce physical memory held by idle background processes",
+                    L"Giảm lượng RAM vật lý mà các tiến trình nền chiếm giữ khi nhàn rỗi"),
                 cfg.autoTrimRam,
                 HitActionType::ToggleAutoTrim);
 
             wchar_t intBuf[64];
-            swprintf(intBuf, 64, L"%d giây", cfg.trimIntervalSeconds);
+            swprintf(intBuf, 64, Loc(L"%d sec", L"%d giây"), cfg.trimIntervalSeconds);
             drawActionCard(
                 L"\xE823",
-                L"Chu kỳ thu hồi RAM tự động",
-                L"Nhấp để xoay vòng chu kỳ (30s / 60s / 120s / 300s)",
+                Loc(L"Automatic RAM cleanup interval", L"Chu kỳ dọn RAM tự động"),
+                Loc(L"Click to cycle interval (30s / 60s / 120s / 300s)",
+                    L"Nhấn để đổi chu kỳ (30 giây / 60 giây / 120 giây / 300 giây)"),
                 intBuf,
                 false,
                 HitActionType::CycleTrimInterval);
 
             drawActionCard(
                 L"\xE74D",
-                L"Giải phóng RAM ngay bây giờ",
-                L"Thu hồi các trang nhớ nhàn rỗi của mọi tiến trình con đang chạy",
-                L"Trim ngay",
+                Loc(L"Free idle RAM now", L"Giải phóng RAM ngay"),
+                Loc(L"Reclaim unused physical memory from all running child processes",
+                    L"Dọn bộ nhớ RAM nhàn rỗi ngay cho mọi tiến trình đang chạy"),
+                Loc(L"Free RAM", L"Giải phóng ngay"),
                 true,
                 HitActionType::TrimAllRam);
 
             y += 18.0f;
-            drawSectionTitle(L"Mức tiêu thụ RAM hiện tại");
+            drawSectionTitle(Loc(L"Current RAM Usage", L"RAM đang sử dụng"));
             if (profiles.empty()) {
-                D2DDrawText(L"Chưa có tiến trình nào được cấu hình.", g_d2d.fmtCaption, MakeRect(contentX, y, contentW, 20.0f), pal.textSecondary);
+                D2DDrawText(Loc(L"No profiles configured yet.", L"Chưa có tiến trình nào được cấu hình."),
+                            g_d2d.fmtCaption, MakeRect(contentX, y, contentW, 20.0f), pal.textSecondary);
                 y += 26.0f;
             } else {
                 for (const auto& p : profiles) {
@@ -2982,20 +3037,26 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                     float tw = contentW - 36.0f;
                     D2DDrawText(p.name.c_str(), g_d2d.fmtBody, MakeRect(tx, cardRc.top + 10.0f, tw, 20.0f), pal.textPrimary);
 
-                    wchar_t detail[180];
+                    wchar_t detail[200];
                     if (p.ramLimitMb > 0) {
-                        swprintf(detail, 180, L"Trạng thái: %s  •  Trần RAM: %d MB  •  EcoQoS: %s",
-                                 p.statusText.c_str(), p.ramLimitMb, p.ecoMode ? L"Bật" : L"Tắt");
+                        swprintf(detail, 200,
+                                 Loc(L"Status: %s  •  RAM Limit: %d MB  •  EcoQoS: %s",
+                                     L"Trạng thái: %s  •  Giới hạn RAM: %d MB  •  Tiết kiệm tài nguyên: %s"),
+                                 p.statusText.c_str(), p.ramLimitMb,
+                                 p.ecoMode ? Loc(L"On", L"Bật") : Loc(L"Off", L"Tắt"));
                     } else {
-                        swprintf(detail, 180, L"Trạng thái: %s  •  Trần RAM: Không giới hạn  •  EcoQoS: %s",
-                                 p.statusText.c_str(), p.ecoMode ? L"Bật" : L"Tắt");
+                        swprintf(detail, 200,
+                                 Loc(L"Status: %s  •  RAM Limit: Unlimited  •  EcoQoS: %s",
+                                     L"Trạng thái: %s  •  Giới hạn RAM: Không giới hạn  •  Tiết kiệm tài nguyên: %s"),
+                                 p.statusText.c_str(),
+                                 p.ecoMode ? Loc(L"On", L"Bật") : Loc(L"Off", L"Tắt"));
                     }
                     D2DDrawText(detail, g_d2d.fmtCaption, MakeRect(tx, cardRc.top + 32.0f, tw, 18.0f), pal.textSecondary);
                     y += cardH + 4.0f;
                 }
             }
         } else if (g_ui.activeTab == NavTab::Settings) {
-            drawSectionTitle(L"Giao diện & Cá nhân hóa");
+            drawSectionTitle(Loc(L"Appearance & Hotkey", L"Giao diện & Phím tắt"));
             {
                 float cardH = 68.0f;
                 D2D1_RECT_F cardRc = MakeRect(contentX, y, contentW, cardH);
@@ -3006,8 +3067,8 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                 float btnH      = 30.0f;
                 float btnY      = cardRc.top + (cardH - btnH) * 0.5f;
                 float wSys      = 88.0f;
-                float wDark     = 58.0f;
-                float wLit      = 62.0f;
+                float wDark     = 60.0f;
+                float wLit      = 64.0f;
                 float gap       = 6.0f;
                 float rightEdge = cardRc.right - 18.0f;
 
@@ -3015,19 +3076,21 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                 D2D1_RECT_F rcDark  = MakeRect(rcLight.left - gap - wDark, btnY, wDark, btnH);
                 D2D1_RECT_F rcSys   = MakeRect(rcDark.left - gap - wSys, btnY, wSys, btnH);
 
-                D2DDrawButton(pal, rcSys,   L"Hệ thống", cfg.themeMode == ThemeMode::System, PointInD2DRect(rcSys, g_ui.mouseDip));
-                D2DDrawButton(pal, rcDark,  L"Tối",      cfg.themeMode == ThemeMode::Dark,   PointInD2DRect(rcDark, g_ui.mouseDip));
-                D2DDrawButton(pal, rcLight, L"Sáng",     cfg.themeMode == ThemeMode::Light,  PointInD2DRect(rcLight, g_ui.mouseDip));
+                D2DDrawButton(pal, rcSys,   Loc(L"System", L"Hệ thống"), cfg.themeMode == ThemeMode::System, PointInD2DRect(rcSys, g_ui.mouseDip));
+                D2DDrawButton(pal, rcDark,  Loc(L"Dark",   L"Tối"),      cfg.themeMode == ThemeMode::Dark,   PointInD2DRect(rcDark, g_ui.mouseDip));
+                D2DDrawButton(pal, rcLight, Loc(L"Light",  L"Sáng"),     cfg.themeMode == ThemeMode::Light,  PointInD2DRect(rcLight, g_ui.mouseDip));
 
                 float textX = cardRc.left + 56.0f;
                 float textW = max(80.0f, (rcSys.left - 16.0f) - textX);
-                D2DDrawText(L"Chế độ màu giao diện", g_d2d.fmtBody, MakeRect(textX, cardRc.top + 14.0f, textW, 20.0f), pal.textPrimary);
-                D2DDrawText(L"Chuyển đổi giữa chế độ Sáng, Tối hoặc tự động theo Windows 11", g_d2d.fmtCaption, MakeRect(textX, cardRc.top + 36.0f, textW, 18.0f), pal.textSecondary);
+                D2DDrawText(Loc(L"Theme mode", L"Giao diện Sáng / Tối"), g_d2d.fmtBody, MakeRect(textX, cardRc.top + 14.0f, textW, 20.0f), pal.textPrimary);
+                D2DDrawText(Loc(L"Switch between Light, Dark, or follow Windows 11",
+                                L"Chuyển đổi giữa chế độ Sáng, Tối hoặc tự động theo Windows 11"),
+                            g_d2d.fmtCaption, MakeRect(textX, cardRc.top + 36.0f, textW, 18.0f), pal.textSecondary);
 
                 g_ui.hitRegions.push_back({rcSys,   HitActionType::SetThemeMode, static_cast<int>(ThemeMode::System)});
                 g_ui.hitRegions.push_back({rcDark,  HitActionType::SetThemeMode, static_cast<int>(ThemeMode::Dark)});
                 g_ui.hitRegions.push_back({rcLight, HitActionType::SetThemeMode, static_cast<int>(ThemeMode::Light)});
-                y += cardH + 8.0f;
+                y += cardH + 6.0f;
             }
 
             {
@@ -3036,7 +3099,13 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                 D2D1_RECT_F cardRc = MakeRect(contentX, y, contentW, cardH);
                 D2DFillRoundRect(cardRc, 4.5f, pal.cardBg, &pal.cardBorder);
 
-                D2DDrawText(L"\xE765", g_d2d.fmtIconCard, MakeRect(cardRc.left + 18.0f, cardRc.top + (stackButtons ? 14.0f : 0.0f), 24.0f, stackButtons ? 24.0f : cardH), pal.textPrimary);
+                HotkeySpec hkSpec = GetHotkeySpec(cfg.hotkeyPreset);
+                int hkState = g_hotkeyStatus.load();
+                bool hkWarn = (hkState == 2);
+
+                D2DDrawText(L"\xE765", g_d2d.fmtIconCard,
+                            MakeRect(cardRc.left + 18.0f, cardRc.top + (stackButtons ? 14.0f : 0.0f), 24.0f, stackButtons ? 24.0f : cardH),
+                            hkWarn ? pal.warnStatus : pal.textPrimary);
 
                 float btnH      = 28.0f;
                 float wAltM     = 64.0f;
@@ -3067,73 +3136,87 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
                     textW      = max(80.0f, (rcAltM.left - 16.0f) - textX);
                 }
 
-                D2DDrawButton(pal, rcAltM,     L"Alt + M",       cfg.hotkeyPreset == HotkeyPreset::AltM,     PointInD2DRect(rcAltM, g_ui.mouseDip));
-                D2DDrawButton(pal, rcAltTilde, L"Alt + `",       cfg.hotkeyPreset == HotkeyPreset::AltTilde, PointInD2DRect(rcAltTilde, g_ui.mouseDip));
-                D2DDrawButton(pal, rcCtrlAltM, L"Ctrl + Alt + M",cfg.hotkeyPreset == HotkeyPreset::CtrlAltM, PointInD2DRect(rcCtrlAltM, g_ui.mouseDip));
-                D2DDrawButton(pal, rcF9,       L"F9",            cfg.hotkeyPreset == HotkeyPreset::F9,       PointInD2DRect(rcF9, g_ui.mouseDip));
+                D2DDrawButton(pal, rcAltM,     L"Alt + M",        cfg.hotkeyPreset == HotkeyPreset::AltM,     PointInD2DRect(rcAltM, g_ui.mouseDip));
+                D2DDrawButton(pal, rcAltTilde, L"Alt + `",        cfg.hotkeyPreset == HotkeyPreset::AltTilde, PointInD2DRect(rcAltTilde, g_ui.mouseDip));
+                D2DDrawButton(pal, rcCtrlAltM, L"Ctrl + Alt + M", cfg.hotkeyPreset == HotkeyPreset::CtrlAltM, PointInD2DRect(rcCtrlAltM, g_ui.mouseDip));
+                D2DDrawButton(pal, rcF9,       L"F9",             cfg.hotkeyPreset == HotkeyPreset::F9,       PointInD2DRect(rcF9, g_ui.mouseDip));
 
-                HotkeySpec hkSpec = GetHotkeySpec(cfg.hotkeyPreset);
-                int hkMode = g_hotkeyBackendMode.load();
-                wchar_t hkSub[160];
-                if (hkMode == 1) {
-                    swprintf(hkSub, 160, L"Đang bật: %s • Nhấn ở bất kỳ đâu để mở/đóng nhanh cửa sổ", hkSpec.label);
-                } else if (hkMode == 2) {
-                    swprintf(hkSub, 160, L"Đang bật: %s (Hook dự phòng) • Mở/đóng nhanh từ mọi cửa sổ", hkSpec.label);
+                wchar_t hkSub[180];
+                if (hkState == 1) {
+                    swprintf(hkSub, 180,
+                             Loc(L"Active: %s • Press anywhere to toggle this window",
+                                 L"Đang bật: %s • Nhấn ở bất kỳ đâu để mở/đóng nhanh cửa sổ"),
+                             hkSpec.label);
+                } else if (hkWarn) {
+                    swprintf(hkSub, 180,
+                             Loc(L"Hotkey %s is in use by another app — choose another shortcut",
+                                 L"Phím tắt %s đang bị ứng dụng khác dùng — hãy chọn phím khác"),
+                             hkSpec.label);
                 } else {
-                    swprintf(hkSub, 160, L"Phím tắt %s đang được kích hoạt lại...", hkSpec.label);
+                    swprintf(hkSub, 180,
+                             Loc(L"Registering hotkey %s...", L"Đang đăng ký phím tắt %s..."),
+                             hkSpec.label);
                 }
 
-                D2DDrawText(L"Phím tắt mở nhanh giao diện", g_d2d.fmtBody, MakeRect(textX, cardRc.top + 14.0f, textW, 20.0f), pal.textPrimary);
-                D2DDrawText(hkSub, g_d2d.fmtCaption, MakeRect(textX, cardRc.top + 36.0f, textW, 18.0f), pal.textSecondary);
+                D2DDrawText(Loc(L"Quick-open global hotkey", L"Phím tắt mở nhanh"), g_d2d.fmtBody, MakeRect(textX, cardRc.top + 14.0f, textW, 20.0f), pal.textPrimary);
+                D2DDrawText(hkSub, g_d2d.fmtCaption, MakeRect(textX, cardRc.top + 36.0f, textW, 18.0f), hkWarn ? pal.warnStatus : pal.textSecondary);
 
                 g_ui.hitRegions.push_back({rcAltM,     HitActionType::SetHotkeyPreset, static_cast<int>(HotkeyPreset::AltM)});
                 g_ui.hitRegions.push_back({rcAltTilde, HitActionType::SetHotkeyPreset, static_cast<int>(HotkeyPreset::AltTilde)});
                 g_ui.hitRegions.push_back({rcCtrlAltM, HitActionType::SetHotkeyPreset, static_cast<int>(HotkeyPreset::CtrlAltM)});
                 g_ui.hitRegions.push_back({rcF9,       HitActionType::SetHotkeyPreset, static_cast<int>(HotkeyPreset::F9)});
-                y += cardH + 18.0f;
+                y += cardH + 16.0f;
             }
 
-            drawSectionTitle(L"Hành vi khởi động & trình duyệt");
+            drawSectionTitle(Loc(L"Startup & Behavior", L"Khởi động & Hành vi"));
 
             wchar_t delayBuf[64];
-            swprintf(delayBuf, 64, L"%d giây", cfg.bootDelaySeconds);
+            swprintf(delayBuf, 64, Loc(L"%d sec", L"%d giây"), cfg.bootDelaySeconds);
             drawActionCard(
                 L"\xE916",
-                L"Độ trễ khi bật máy (Boot Delay)",
-                L"Chờ Windows ổn định trước khi khởi chạy kịch bản (0s / 5s / 10s / 20s)",
+                Loc(L"Startup delay", L"Thời gian chờ sau khi mở máy"),
+                Loc(L"Wait for Windows to settle before launching (0s / 5s / 10s / 20s)",
+                    L"Đợi Windows khởi động ổn định rồi mới chạy (0 / 5 / 10 / 20 giây)"),
                 delayBuf,
                 false,
                 HitActionType::CycleBootDelay);
 
             drawToggleCard(
                 L"\xE774",
-                L"Tự động mở trình duyệt khi Localhost sẵn sàng",
-                L"Kiểm tra cổng localhost (VD: :8501) và tự mở trang web khi sẵn sàng",
+                Loc(L"Auto-open browser when Localhost is ready", L"Tự mở trình duyệt khi Localhost sẵn sàng"),
+                Loc(L"Check configured localhost port and open browser once listening",
+                    L"Kiểm tra cổng localhost và tự mở trang web khi chạy xong"),
                 cfg.autoOpenBrowser,
                 HitActionType::ToggleAutoBrowser);
 
             drawToggleCard(
                 L"\xE7E8",
-                L"Tự động dừng tiến trình khi tắt Mod Windhawk",
-                L"Đảm bảo đóng sạch mọi tiến trình con đang chạy ngầm khi bạn vô hiệu hóa Mod",
+                Loc(L"Stop managed processes on mod unload", L"Dừng tiến trình khi tắt mod"),
+                Loc(L"Cleanly terminate child process trees when disabling or unloading the mod",
+                    L"Tự động đóng sạch mọi tiến trình con khi tắt hoặc gỡ mod trong Windhawk"),
                 cfg.stopProcessesOnUnload,
                 HitActionType::ToggleStopOnUnload);
 
+            y += 14.0f;
+            drawSectionTitle(Loc(L"Tools & Storage", L"Công cụ & Dữ liệu"));
+
             drawActionCard(
                 L"\xE72C",
-                L"Khởi động lại trình quản lý (Restart Manager)",
-                L"Tải lại cấu hình, làm mới biểu tượng khay hệ thống, phím tắt và giao diện WinUI 3",
-                L"Khởi động lại",
+                Loc(L"Restart Manager UI & Tray", L"Khởi động lại trình quản lý"),
+                Loc(L"Reload settings, refresh system tray icon, global hotkey, and UI window",
+                    L"Tải lại cấu hình, làm mới biểu tượng khay hệ thống và phím tắt"),
+                Loc(L"Restart", L"Khởi động lại"),
                 false,
                 HitActionType::RestartManager);
 
             drawActionCard(
                 L"\xE8E5",
-                L"Mở tệp cấu hình (config.ini)",
-                L"Chỉnh sửa thủ công hoặc sao lưu danh sách kịch bản trong %APPDATA%",
-                L"Mở tệp INI",
+                Loc(L"Open mod storage folder", L"Mở thư mục dữ liệu"),
+                Loc(L"View Windhawk mod storage directory for temporary runner scripts",
+                    L"Xem thư mục lưu trữ của mod trên máy"),
+                Loc(L"Open folder", L"Mở thư mục"),
                 false,
-                HitActionType::OpenConfigFile);
+                HitActionType::OpenStorageFolder);
         }
 
         float totalContentHeight = y + g_ui.scrollY + 24.0f;
@@ -3153,250 +3236,263 @@ void DrawWinUI3Window(HWND hwnd, HDC hdc) {
 }
 
 void HandleUiClick(HWND hwnd, D2D1_POINT_2F ptDip) {
-    for (const auto& hr : g_ui.hitRegions) {
-        if (!PointInD2DRect(hr.rect, ptDip)) continue;
+    HitRegion matched{};
+    bool found = false;
+    for (const auto& r : g_ui.hitRegions) {
+        if (PointInD2DRect(r.rect, ptDip)) {
+            matched = r; // Copy by value so timer repaints during modal dialogs cannot dangle
+            found = true;
+            break;
+        }
+    }
+    if (!found) return;
 
-        switch (hr.type) {
-            case HitActionType::NavSelect:
-                g_ui.activeTab = static_cast<NavTab>(hr.index);
-                g_ui.scrollY   = 0.0f;
-                break;
+    switch (matched.type) {
+        case HitActionType::NavSelect:
+            g_ui.activeTab = static_cast<NavTab>(matched.index);
+            g_ui.scrollY   = 0.0f;
+            break;
 
-            case HitActionType::ToggleDemoMode: {
+        case HitActionType::ToggleAutoStartAtLogin: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            g_config.autoStartAtLogin = !g_config.autoStartAtLogin;
+            SaveGlobalConfigLocked();
+            break;
+        }
+
+        case HitActionType::ToggleAutoTrim: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            g_config.autoTrimRam = !g_config.autoTrimRam;
+            SaveGlobalConfigLocked();
+            break;
+        }
+
+        case HitActionType::ToggleAutoBrowser: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            g_config.autoOpenBrowser = !g_config.autoOpenBrowser;
+            SaveGlobalConfigLocked();
+            break;
+        }
+
+        case HitActionType::ToggleStopOnUnload: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            g_config.stopProcessesOnUnload = !g_config.stopProcessesOnUnload;
+            SaveGlobalConfigLocked();
+            break;
+        }
+
+        case HitActionType::SetThemeMode: {
+            bool isDark = true;
+            {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
-                g_config.demoModeEnabled = !g_config.demoModeEnabled;
-                SaveConfigLocked();
-                break;
+                g_config.themeMode = static_cast<ThemeMode>(matched.index);
+                isDark = ResolveIsDarkMode(g_config.themeMode);
+                SaveGlobalConfigLocked();
             }
+            ApplyWindowMicaAndTheme(hwnd, isDark, true);
+            break;
+        }
 
-            case HitActionType::ToggleAutoTrim: {
+        case HitActionType::CycleThemeQuick: {
+            bool isDark = true;
+            {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
-                g_config.autoTrimRam = !g_config.autoTrimRam;
-                SaveConfigLocked();
-                break;
+                if (g_config.themeMode == ThemeMode::System) g_config.themeMode = ThemeMode::Dark;
+                else if (g_config.themeMode == ThemeMode::Dark) g_config.themeMode = ThemeMode::Light;
+                else g_config.themeMode = ThemeMode::System;
+                isDark = ResolveIsDarkMode(g_config.themeMode);
+                SaveGlobalConfigLocked();
             }
+            ApplyWindowMicaAndTheme(hwnd, isDark, true);
+            break;
+        }
 
-            case HitActionType::ToggleAutoBrowser: {
+        case HitActionType::SetHotkeyPreset: {
+            {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
-                g_config.autoOpenBrowser = !g_config.autoOpenBrowser;
-                SaveConfigLocked();
-                break;
+                g_config.hotkeyPreset = static_cast<HotkeyPreset>(matched.index);
+                SaveGlobalConfigLocked();
             }
-
-            case HitActionType::ToggleStopOnUnload: {
-                std::lock_guard<std::mutex> lock(g_stateMutex);
-                g_config.stopProcessesOnUnload = !g_config.stopProcessesOnUnload;
-                SaveConfigLocked();
-                break;
+            HWND hMsg = g_msgHwnd.load();
+            if (hMsg && IsWindow(hMsg)) {
+                PostMessageW(hMsg, WM_APP_RELOAD_HOTKEY, 0, 0);
             }
+            break;
+        }
 
-            case HitActionType::SetThemeMode: {
-                bool isDark = true;
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    g_config.themeMode = static_cast<ThemeMode>(hr.index);
-                    isDark = ResolveIsDarkMode(g_config.themeMode);
-                    SaveConfigLocked();
-                }
-                ApplyWindowMicaAndTheme(hwnd, isDark, true);
-                break;
-            }
+        case HitActionType::CycleBootDelay: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            if (g_config.bootDelaySeconds == 0) g_config.bootDelaySeconds = 5;
+            else if (g_config.bootDelaySeconds == 5) g_config.bootDelaySeconds = 10;
+            else if (g_config.bootDelaySeconds == 10) g_config.bootDelaySeconds = 20;
+            else g_config.bootDelaySeconds = 0;
+            SaveGlobalConfigLocked();
+            break;
+        }
 
-            case HitActionType::CycleThemeQuick: {
-                bool isDark = true;
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    if (g_config.themeMode == ThemeMode::System) g_config.themeMode = ThemeMode::Dark;
-                    else if (g_config.themeMode == ThemeMode::Dark) g_config.themeMode = ThemeMode::Light;
-                    else g_config.themeMode = ThemeMode::System;
-                    isDark = ResolveIsDarkMode(g_config.themeMode);
-                    SaveConfigLocked();
-                }
-                ApplyWindowMicaAndTheme(hwnd, isDark, true);
-                break;
-            }
-
-            case HitActionType::SetHotkeyPreset: {
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    g_config.hotkeyPreset = static_cast<HotkeyPreset>(hr.index);
-                    SaveConfigLocked();
-                }
-                HWND hMsg = g_msgHwnd.load();
-                if (hMsg && IsWindow(hMsg)) {
-                    PostMessageW(hMsg, WM_APP_RELOAD_HOTKEY, 0, 0);
-                }
-                break;
-            }
-
-            case HitActionType::StartAll:
-                StartAllEnabledProfiles();
-                break;
-
-            case HitActionType::StopAll:
-                StopAllProfiles();
-                break;
-
-            case HitActionType::TrimAllRam:
-                TrimAllRunningRam();
-                break;
-
-            case HitActionType::AddProfile: {
-                ThemeMode tm = ThemeMode::System;
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    tm = g_config.themeMode;
-                }
-                ProcessProfile np;
-                np.id            = L"prof-" + std::to_wstring(GetTickCount64());
-                np.name          = L"Kịch bản mới";
-                np.workingDir    = L"";
-                np.commands      = { L"" };
-                np.localhostPort = 0;
-                np.autoStart     = true;
-                np.openBrowser   = false;
-                if (ShowEditProfileDialog(hwnd, np, true, GetThemePalette(ResolveIsDarkMode(tm)))) {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    g_profiles.push_back(std::move(np));
-                    SaveConfigLocked();
-                }
-                break;
-            }
-
-            case HitActionType::RestartManager: {
-                HWND hMsg = g_msgHwnd.load();
-                if (hMsg && IsWindow(hMsg)) {
-                    PostMessageW(hMsg, WM_APP_RESTART_MANAGER, 0, 0);
-                }
-                break;
-            }
-
-            case HitActionType::OpenConfigFile: {
-                std::wstring path = GetConfigFilePath();
-                ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-                break;
-            }
-
-            case HitActionType::ProfileToggleAutoStart: {
-                std::lock_guard<std::mutex> lock(g_stateMutex);
-                if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                    g_profiles[hr.index].autoStart = !g_profiles[hr.index].autoStart;
-                    SaveConfigLocked();
-                }
-                break;
-            }
-
-            case HitActionType::ProfileStartStop: {
-                std::lock_guard<std::mutex> lock(g_stateMutex);
-                if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                    auto& p = g_profiles[hr.index];
-                    if (p.running) StopProfileLocked(p);
-                    else StartProfileLocked(p);
-                    RefreshMetricsLocked();
-                }
-                break;
-            }
-
-            case HitActionType::ProfileOpenWeb: {
-                int port = 0;
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                        port = g_profiles[hr.index].localhostPort;
-                    }
-                }
-                if (port > 0) OpenLocalhostUrl(port);
-                break;
-            }
-
-            case HitActionType::ProfileViewLog: {
-                std::wstring profId, profName;
-                ThemeMode tm = ThemeMode::System;
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    tm = g_config.themeMode;
-                    if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                        profId   = g_profiles[hr.index].id;
-                        profName = g_profiles[hr.index].name;
-                    }
-                }
-                if (!profId.empty()) {
-                    OpenProcessLogWindow(hwnd, profId, profName, GetThemePalette(ResolveIsDarkMode(tm)));
-                }
-                break;
-            }
-
-            case HitActionType::ProfileEdit: {
-                ProcessProfile copy;
-                ThemeMode tm = ThemeMode::System;
-                bool valid = false;
-                {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    tm = g_config.themeMode;
-                    if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                        copy  = g_profiles[hr.index];
-                        valid = true;
-                    }
-                }
-                if (valid && ShowEditProfileDialog(hwnd, copy, false, GetThemePalette(ResolveIsDarkMode(tm)))) {
-                    std::lock_guard<std::mutex> lock(g_stateMutex);
-                    if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                        auto& dst = g_profiles[hr.index];
-                        dst.name          = copy.name;
-                        dst.workingDir    = copy.workingDir;
-                        dst.commands      = copy.commands;
-                        dst.localhostPort = copy.localhostPort;
-                        dst.ramLimitMb    = copy.ramLimitMb;
-                        dst.autoStart     = copy.autoStart;
-                        dst.ecoMode       = copy.ecoMode;
-                        dst.openBrowser   = copy.openBrowser;
-                        SaveConfigLocked();
-                    }
-                }
-                break;
-            }
-
-            case HitActionType::ProfileDelete: {
-                std::lock_guard<std::mutex> lock(g_stateMutex);
-                if (hr.index >= 0 && hr.index < static_cast<int>(g_profiles.size())) {
-                    StopProfileLocked(g_profiles[hr.index]);
-                    g_profiles.erase(g_profiles.begin() + hr.index);
-                    SaveConfigLocked();
-                }
-                break;
-            }
-
-            case HitActionType::CycleBootDelay: {
-                std::lock_guard<std::mutex> lock(g_stateMutex);
-                if (g_config.bootDelaySeconds == 0) g_config.bootDelaySeconds = 5;
-                else if (g_config.bootDelaySeconds == 5) g_config.bootDelaySeconds = 10;
-                else if (g_config.bootDelaySeconds == 10) g_config.bootDelaySeconds = 20;
-                else g_config.bootDelaySeconds = 0;
-                SaveConfigLocked();
-                break;
-            }
-
-            case HitActionType::CycleTrimInterval: {
+        case HitActionType::CycleTrimInterval: {
+            int trimMs = 60000;
+            {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
                 if (g_config.trimIntervalSeconds <= 30) g_config.trimIntervalSeconds = 60;
                 else if (g_config.trimIntervalSeconds <= 60) g_config.trimIntervalSeconds = 120;
                 else if (g_config.trimIntervalSeconds <= 120) g_config.trimIntervalSeconds = 300;
                 else g_config.trimIntervalSeconds = 30;
-                SaveConfigLocked();
-                HWND hMsg = g_msgHwnd.load();
-                if (hMsg) {
-                    SetTimer(hMsg, kTimerTrimId, static_cast<UINT>(g_config.trimIntervalSeconds * 1000), nullptr);
-                }
-                break;
+                SaveGlobalConfigLocked();
+                trimMs = g_config.trimIntervalSeconds * 1000;
             }
-
-            default:
-                break;
+            HWND hMsg = g_msgHwnd.load();
+            if (hMsg && IsWindow(hMsg)) {
+                SetTimer(hMsg, kTimerTrimId, static_cast<UINT>(trimMs), nullptr);
+            }
+            break;
         }
 
-        InvalidateRect(hwnd, nullptr, FALSE);
-        break;
+        case HitActionType::StartAll:
+            StartAllEnabledProfiles();
+            break;
+
+        case HitActionType::StopAll:
+            StopAllProfiles();
+            break;
+
+        case HitActionType::TrimAllRam:
+            TrimAllRunningRam();
+            break;
+
+        case HitActionType::AddProfile: {
+            ThemeMode tm = ThemeMode::System;
+            {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                tm = g_config.themeMode;
+            }
+            ProcessProfile np;
+            np.id            = L"prof-" + std::to_wstring(GetTickCount64());
+            np.name          = Loc(L"New Profile", L"Kịch bản mới");
+            np.workingDir    = L"";
+            np.commands      = { L"" };
+            np.localhostPort = 0;
+            np.autoStart     = true;
+            np.openBrowser   = false;
+            np.statusText    = Loc(L"Stopped", L"Đã dừng");
+            if (ShowEditProfileDialog(hwnd, np, true, GetThemePalette(ResolveIsDarkMode(tm)))) {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                g_profiles.push_back(std::move(np));
+                SaveProfilesLocked();
+            }
+            break;
+        }
+
+        case HitActionType::RestartManager: {
+            HWND hMsg = g_msgHwnd.load();
+            if (hMsg && IsWindow(hMsg)) {
+                PostMessageW(hMsg, WM_APP_RESTART_MANAGER, 0, 0);
+            }
+            break;
+        }
+
+        case HitActionType::OpenStorageFolder: {
+            std::wstring dir = GetModStorageDir();
+            if (!dir.empty()) {
+                ShellExecuteW(nullptr, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            }
+            break;
+        }
+
+        case HitActionType::ProfileToggleAutoStart: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                g_profiles[matched.index].autoStart = !g_profiles[matched.index].autoStart;
+                SaveProfilesLocked();
+            }
+            break;
+        }
+
+        case HitActionType::ProfileStartStop: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                auto& p = g_profiles[matched.index];
+                if (p.running) StopProfileLocked(p);
+                else StartProfileLocked(p);
+                RefreshMetricsLocked();
+            }
+            break;
+        }
+
+        case HitActionType::ProfileOpenWeb: {
+            int port = 0;
+            {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                    port = g_profiles[matched.index].localhostPort;
+                }
+            }
+            if (port > 0) OpenLocalhostUrl(port);
+            break;
+        }
+
+        case HitActionType::ProfileViewLog: {
+            std::wstring profId, profName;
+            ThemeMode tm = ThemeMode::System;
+            {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                tm = g_config.themeMode;
+                if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                    profId   = g_profiles[matched.index].id;
+                    profName = g_profiles[matched.index].name;
+                }
+            }
+            if (!profId.empty()) {
+                OpenProcessLogWindow(hwnd, profId, profName, GetThemePalette(ResolveIsDarkMode(tm)));
+            }
+            break;
+        }
+
+        case HitActionType::ProfileEdit: {
+            ProcessProfile copy;
+            ThemeMode tm = ThemeMode::System;
+            bool valid = false;
+            {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                tm = g_config.themeMode;
+                if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                    copy  = g_profiles[matched.index];
+                    valid = true;
+                }
+            }
+            if (valid && ShowEditProfileDialog(hwnd, copy, false, GetThemePalette(ResolveIsDarkMode(tm)))) {
+                std::lock_guard<std::mutex> lock(g_stateMutex);
+                if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                    auto& dst = g_profiles[matched.index];
+                    dst.name          = copy.name;
+                    dst.workingDir    = copy.workingDir;
+                    dst.commands      = copy.commands;
+                    dst.localhostPort = copy.localhostPort;
+                    dst.ramLimitMb    = copy.ramLimitMb;
+                    dst.autoStart     = copy.autoStart;
+                    dst.ecoMode       = copy.ecoMode;
+                    dst.openBrowser   = copy.openBrowser;
+                    SaveProfilesLocked();
+                }
+            }
+            break;
+        }
+
+        case HitActionType::ProfileDelete: {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            if (matched.index >= 0 && matched.index < static_cast<int>(g_profiles.size())) {
+                StopProfileLocked(g_profiles[matched.index]);
+                g_profiles.erase(g_profiles.begin() + matched.index);
+                SaveProfilesLocked();
+            }
+            break;
+        }
+
+        default:
+            break;
     }
+
+    InvalidateRect(hwnd, nullptr, FALSE);
 }
 
 LRESULT CALLBACK MainUiWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -3491,43 +3587,24 @@ LRESULT CALLBACK MainUiWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             KillTimer(hwnd, kTimerRefreshId);
             g_uiHwnd.store(nullptr);
             g_d2d.ReleaseAll();
-            if (g_gdiplusToken != 0) {
-                Gdiplus::GdiplusShutdown(g_gdiplusToken);
-                g_gdiplusToken = 0;
-            }
+            // GDI+ lifetime is managed by WorkerThreadMain so the taskbar pill stays active.
             return 0;
         }
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-void ForceForegroundWindow(HWND hwnd) {
+void BringMainUiToFront(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd)) return;
     if (IsIconic(hwnd)) {
         ShowWindow(hwnd, SW_RESTORE);
     } else {
         ShowWindow(hwnd, SW_SHOW);
     }
-
-    HWND hFore = GetForegroundWindow();
-    if (hFore == hwnd) return;
-
-    DWORD foreTid = hFore ? GetWindowThreadProcessId(hFore, nullptr) : 0;
-    DWORD curTid  = GetCurrentThreadId();
-    bool attached = false;
-    if (foreTid && foreTid != curTid) {
-        attached = AttachThreadInput(foreTid, curTid, TRUE) != FALSE;
-    }
-
-    AllowSetForegroundWindow(ASFW_ANY);
-    BringWindowToTop(hwnd);
-    SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    SetForegroundWindow(hwnd);
-    SetActiveWindow(hwnd);
-
-    if (attached) {
-        AttachThreadInput(foreTid, curTid, FALSE);
+    if (GetForegroundWindow() != hwnd) {
+        INPUT input{};
+        SendInput(1, &input, sizeof(INPUT));
+        SetForegroundWindow(hwnd);
     }
 }
 
@@ -3538,7 +3615,7 @@ void OpenOrFocusMainUi(bool allowToggleHide = false) {
             DestroyWindow(existing);
             return;
         }
-        ForceForegroundWindow(existing);
+        BringMainUiToFront(existing);
         return;
     }
 
@@ -3547,7 +3624,7 @@ void OpenOrFocusMainUi(bool allowToggleHide = false) {
         Gdiplus::GdiplusStartup(&g_gdiplusToken, &input, nullptr);
     }
 
-    const wchar_t* clsName = L"WhStartupWinUI3WindowCls_v5";
+    const wchar_t* clsName = L"WhStartupWinUI3WindowCls_v6";
     HINSTANCE hInst = GetModHInstance();
     WNDCLASSEXW wc{};
     wc.cbSize        = sizeof(wc);
@@ -3578,45 +3655,8 @@ void OpenOrFocusMainUi(bool allowToggleHide = false) {
             RefreshMetricsLocked();
         }
         InvalidateRect(hwnd, nullptr, FALSE);
-        ForceForegroundWindow(hwnd);
+        BringMainUiToFront(hwnd);
     }
-}
-
-LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode == HC_ACTION && lParam) {
-        const auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
-        const UINT targetVk   = g_activeHotkeyVk.load();
-        const UINT targetMods = g_activeHotkeyMods.load();
-
-        if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
-            if (kb->vkCode == targetVk) {
-                g_llHotkeyConsumed.store(false);
-            }
-        } else if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-            if (kb->vkCode == targetVk) {
-                bool altDown   = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0 || ((kb->flags & LLKHF_ALTDOWN) != 0);
-                bool ctrlDown  = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-                bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-                bool winDown   = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
-
-                bool reqAlt   = (targetMods & MOD_ALT) != 0;
-                bool reqCtrl  = (targetMods & MOD_CONTROL) != 0;
-                bool reqShift = (targetMods & MOD_SHIFT) != 0;
-                bool reqWin   = (targetMods & MOD_WIN) != 0;
-
-                if (altDown == reqAlt && ctrlDown == reqCtrl && shiftDown == reqShift && winDown == reqWin) {
-                    if (!g_llHotkeyConsumed.exchange(true)) {
-                        HWND hMsg = g_msgHwnd.load();
-                        if (hMsg && IsWindow(hMsg)) {
-                            PostMessageW(hMsg, WM_APP_TOGGLE_UI, 0, 0);
-                        }
-                    }
-                    return 1;
-                }
-            }
-        }
-    }
-    return CallNextHookEx(g_llKeyboardHook, nCode, wParam, lParam);
 }
 
 void UnregisterGlobalHotkeyOnWorker(HWND hwnd) {
@@ -3624,12 +3664,7 @@ void UnregisterGlobalHotkeyOnWorker(HWND hwnd) {
         UnregisterHotKey(hwnd, g_hotkeyAtom);
         g_hotkeyRegistered = false;
     }
-    if (g_llKeyboardHook) {
-        UnhookWindowsHookEx(g_llKeyboardHook);
-        g_llKeyboardHook = nullptr;
-    }
-    g_llHotkeyConsumed.store(false);
-    g_hotkeyBackendMode.store(0);
+    g_hotkeyStatus.store(0);
 }
 
 void RegisterGlobalHotkeyOnWorker(HWND hwnd) {
@@ -3642,26 +3677,28 @@ void RegisterGlobalHotkeyOnWorker(HWND hwnd) {
         preset = g_config.hotkeyPreset;
     }
     HotkeySpec spec = GetHotkeySpec(preset);
-    g_activeHotkeyMods.store(spec.mods);
-    g_activeHotkeyVk.store(spec.vk);
 
     if (!g_hotkeyAtom) {
-        g_hotkeyAtom = GlobalAddAtomW(L"WhStartupProcessManager_ToggleUiHotkey_v1");
+        g_hotkeyAtom = GlobalAddAtomW(L"WhStartupProcessManager_ToggleUiHotkey_v2");
     }
 
     if (g_hotkeyAtom && RegisterHotKey(hwnd, g_hotkeyAtom, spec.mods | MOD_NOREPEAT, spec.vk)) {
         g_hotkeyRegistered = true;
-        g_hotkeyBackendMode.store(1);
+        g_hotkeyStatus.store(1);
     } else {
-        // Fallback sang Low-Level Keyboard Hook nếu ứng dụng khác đã chiếm phím tắt
-        g_llKeyboardHook = SetWindowsHookExW(WH_KEYBOARD_LL, LowLevelKeyboardProc, nullptr, 0);
-        if (g_llKeyboardHook) {
-            g_hotkeyBackendMode.store(2);
-        }
+        g_hotkeyRegistered = false;
+        g_hotkeyStatus.store(2);
     }
 
     if (g_trayAdded) {
-        swprintf(g_nid.szTip, 128, L"Startup Process Manager (%s)", spec.label);
+        if (g_hotkeyRegistered) {
+            swprintf(g_nid.szTip, 128, L"Startup Process Manager (%s)", spec.label);
+        } else {
+            swprintf(g_nid.szTip, 128,
+                     Loc(L"Startup Process Manager — %s in use",
+                         L"Startup Process Manager — %s bị trùng"),
+                     spec.label);
+        }
         Shell_NotifyIconW(NIM_MODIFY, &g_nid);
     }
 
@@ -3675,23 +3712,23 @@ void ShowTrayContextMenu(HWND hwnd) {
     HMENU hMenu = CreatePopupMenu();
     if (!hMenu) return;
 
-    bool demoOn = false;
+    bool autoOn = false;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        demoOn = g_config.demoModeEnabled;
+        autoOn = g_config.autoStartAtLogin;
     }
 
-    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_OPEN, L"Mở giao diện quản lý (WinUI 3)");
+    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_OPEN, Loc(L"Open Manager", L"Mở trình quản lý"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING | (demoOn ? MF_CHECKED : MF_UNCHECKED),
-                IDM_TRAY_TOGGLE_DEMO, L"Tự động khởi chạy khi mở máy");
+    AppendMenuW(hMenu, MF_STRING | (autoOn ? MF_CHECKED : MF_UNCHECKED),
+                IDM_TRAY_TOGGLE_AUTO, Loc(L"Auto-start at login", L"Tự chạy khi mở máy"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_START_ALL, L"Chạy tất cả kịch bản đã bật");
-    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_RESTART_ALL, L"Khởi động lại tất cả tiến trình");
-    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_STOP_ALL, L"Dừng toàn bộ tiến trình");
-    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_TRIM_RAM, L"Giải phóng RAM ngay (Trim)");
+    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_START_ALL, Loc(L"Start all enabled profiles", L"Chạy tất cả tiến trình đã bật"));
+    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_RESTART_ALL, Loc(L"Restart all profiles", L"Khởi động lại tất cả tiến trình"));
+    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_STOP_ALL, Loc(L"Stop all processes", L"Dừng tất cả tiến trình"));
+    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_TRIM_RAM, Loc(L"Free idle RAM now", L"Giải phóng RAM ngay"));
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_RESTART_MGR, L"Khởi động lại trình quản lý (Restart)");
+    AppendMenuW(hMenu, MF_STRING, IDM_TRAY_RESTART_MGR, Loc(L"Restart Manager", L"Khởi động lại trình quản lý"));
 
     SetMenuDefaultItem(hMenu, IDM_TRAY_OPEN, FALSE);
 
@@ -3701,6 +3738,8 @@ void ShowTrayContextMenu(HWND hwnd) {
     TrackPopupMenu(hMenu, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd, nullptr);
     DestroyMenu(hMenu);
 }
+
+
 
 void RestartManagerOnWorker(HWND hwnd) {
     if (!hwnd) return;
@@ -3714,9 +3753,8 @@ void RestartManagerOnWorker(HWND hwnd) {
     int trimMs = 60000;
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        LoadConfigLocked();
+        LoadGlobalConfigLocked(g_config);
         RefreshMetricsLocked();
-        PublishSharedStateLocked();
         trimMs = max(15000, g_config.trimIntervalSeconds * 1000);
     }
 
@@ -3737,6 +3775,7 @@ void RestartManagerOnWorker(HWND hwnd) {
     g_trayAdded = Shell_NotifyIconW(NIM_ADD, &g_nid) != FALSE;
 
     RegisterGlobalHotkeyOnWorker(hwnd);
+    { std::lock_guard<std::mutex> lock(g_stateMutex); PublishSharedStateLocked(); }
 
     if (wasUiOpen) {
         OpenOrFocusMainUi(false);
@@ -3783,10 +3822,10 @@ LRESULT CALLBACK MsgHostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             UINT cmd = LOWORD(wParam);
             if (cmd == IDM_TRAY_OPEN) {
                 OpenOrFocusMainUi();
-            } else if (cmd == IDM_TRAY_TOGGLE_DEMO) {
+            } else if (cmd == IDM_TRAY_TOGGLE_AUTO) {
                 std::lock_guard<std::mutex> lock(g_stateMutex);
-                g_config.demoModeEnabled = !g_config.demoModeEnabled;
-                SaveConfigLocked();
+                g_config.autoStartAtLogin = !g_config.autoStartAtLogin;
+                SaveGlobalConfigLocked();
             } else if (cmd == IDM_TRAY_START_ALL) {
                 StartAllEnabledProfiles();
             } else if (cmd == IDM_TRAY_RESTART_ALL) {
@@ -3812,18 +3851,24 @@ LRESULT CALLBACK MsgHostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     bool shouldStart = false;
                     {
                         std::lock_guard<std::mutex> lock(g_stateMutex);
-                        shouldStart = g_config.demoModeEnabled;
+                        shouldStart = g_config.autoStartAtLogin;
                     }
                     if (shouldStart) StartAllEnabledProfiles();
                 }
-            } else if (wParam == kTimerIpcRefreshId) {
-                std::lock_guard<std::mutex> lock(g_stateMutex);
+            } else if (wParam == kTimerPollId) {
+                ReapFinishedPipeReaders();
                 bool anyRunning = false;
-                for (const auto& p : g_profiles) {
-                    if (p.running) { anyRunning = true; break; }
+                {
+                    std::lock_guard<std::mutex> lock(g_stateMutex);
+                    for (const auto& p : g_profiles) {
+                        if (p.running) { anyRunning = true; break; }
+                    }
+                    if (anyRunning) {
+                        RefreshMetricsLocked();
+                    }
                 }
                 if (anyRunning) {
-                    RefreshMetricsLocked();
+                    CheckAndOpenBrowsersAsync();
                 }
             } else if (wParam == kTimerTrimId) {
                 bool shouldTrim = false;
@@ -3848,10 +3893,15 @@ void WorkerThreadMain() {
     g_workerThreadId.store(GetCurrentThreadId());
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
+    if (g_gdiplusToken == 0) {
+        Gdiplus::GdiplusStartupInput input;
+        Gdiplus::GdiplusStartup(&g_gdiplusToken, &input, nullptr);
+    }
+
     g_wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     HINSTANCE hInst = GetModHInstance();
-    const wchar_t* clsName = L"WhStartupMsgHostCls_v5";
+    const wchar_t* clsName = L"WhStartupMsgHostCls_v6";
     WNDCLASSEXW wc{};
     wc.cbSize        = sizeof(wc);
     wc.lpfnWndProc   = MsgHostWndProc;
@@ -3862,12 +3912,10 @@ void WorkerThreadMain() {
     HWND hwnd = CreateWindowExW(0, clsName, L"WhStartupHost", 0, 0, 0, 0, 0,
                                 nullptr, nullptr, hInst, nullptr);
     g_msgHwnd.store(hwnd);
-    {
-        std::lock_guard<std::mutex> lock(g_stateMutex);
-        PublishSharedStateLocked();
-    }
 
     if (hwnd) {
+        ChangeWindowMessageFilterEx(hwnd, WM_APP_OPEN_UI, MSGFLT_ALLOW, nullptr);
+        ChangeWindowMessageFilterEx(hwnd, WM_APP_TOGGLE_UI, MSGFLT_ALLOW, nullptr);
         ZeroMemory(&g_nid, sizeof(g_nid));
         g_nid.cbSize           = sizeof(g_nid);
         g_nid.hWnd             = hwnd;
@@ -3875,7 +3923,7 @@ void WorkerThreadMain() {
         g_nid.uFlags           = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         g_nid.uCallbackMessage = WM_APP_TRAY_ICON;
         g_nid.hIcon            = LoadIconW(nullptr, IDI_APPLICATION);
-        wcsncpy(g_nid.szTip, L"Startup Process Manager (Alt + M)", 127);
+        wcsncpy(g_nid.szTip, L"Startup Process Manager", 127);
         g_trayAdded = Shell_NotifyIconW(NIM_ADD, &g_nid) != FALSE;
 
         RegisterGlobalHotkeyOnWorker(hwnd);
@@ -3890,7 +3938,12 @@ void WorkerThreadMain() {
 
         SetTimer(hwnd, kTimerBootId, static_cast<UINT>(bootDelayMs), nullptr);
         SetTimer(hwnd, kTimerTrimId, static_cast<UINT>(trimMs), nullptr);
-        SetTimer(hwnd, kTimerIpcRefreshId, 2500, nullptr);
+        SetTimer(hwnd, kTimerPollId, 2500, nullptr);
+
+        {
+            std::lock_guard<std::mutex> lock(g_stateMutex);
+            PublishSharedStateLocked();
+        }
     }
 
     MSG msg{};
@@ -3911,7 +3964,7 @@ void WorkerThreadMain() {
     if (hwnd) {
         KillTimer(hwnd, kTimerBootId);
         KillTimer(hwnd, kTimerTrimId);
-        KillTimer(hwnd, kTimerIpcRefreshId);
+        KillTimer(hwnd, kTimerPollId);
         UnregisterGlobalHotkeyOnWorker(hwnd);
         if (g_hotkeyAtom) {
             GlobalDeleteAtom(g_hotkeyAtom);
@@ -3925,38 +3978,44 @@ void WorkerThreadMain() {
         g_msgHwnd.store(nullptr);
     }
 
-    UnregisterClassW(L"WhStartupEditDialogCls_v5", hInst);
-    UnregisterClassW(L"WhStartupLogViewerCls_v5", hInst);
-    UnregisterClassW(L"WhStartupWinUI3WindowCls_v5", hInst);
+    UnregisterClassW(L"WhStartupEditDialogCls_v6", hInst);
+    UnregisterClassW(L"WhStartupLogViewerCls_v6", hInst);
+    UnregisterClassW(L"WhStartupWinUI3WindowCls_v6", hInst);
     UnregisterClassW(clsName, hInst);
+
+    CloseIpcMapping();
+
+    if (g_gdiplusToken != 0) {
+        Gdiplus::GdiplusShutdown(g_gdiplusToken);
+        g_gdiplusToken = 0;
+    }
 
     CoUninitialize();
     g_workerThreadId.store(0);
 }
 
-bool TryBecomeManagerOwner() {
-    HANDLE hMutex = CreateMutexW(nullptr, TRUE, kManagerOwnerMutexName);
-    if (!hMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (hMutex) CloseHandle(hMutex);
-        return false;
-    }
-    g_managerOwnerMutex = hMutex;
-    g_isManagerOwner    = true;
+} // namespace
+
+// ============================================================================
+// Windhawk Tool Mod Callbacks
+// ============================================================================
+BOOL WhTool_ModInit() {
     g_workerStopRequested.store(false);
     {
         std::lock_guard<std::mutex> lock(g_stateMutex);
-        LoadConfigLocked();
+        LoadAllStateLocked();
     }
-    g_workerThread = std::thread(WorkerThreadMain);
-    return true;
+    g_workerThread.emplace(WorkerThreadMain);
+    return TRUE;
 }
 
-void StopManagerOwner() {
-    if (!g_isManagerOwner) return;
+void WhTool_ModSettingsChanged() {
+    // All settings are stored in Windhawk mod storage and managed in the app UI.
+}
 
+void WhTool_ModUninit() {
     g_workerStopRequested.store(true);
 
-    // Chờ ngắn nếu luồng nền vừa khởi tạo và chưa tạo xong cửa sổ ẩn
     for (int i = 0; i < 20 && !g_msgHwnd.load() && g_workerThreadId.load() == 0; ++i) {
         Sleep(10);
     }
@@ -3981,9 +4040,10 @@ void StopManagerOwner() {
         PostThreadMessageW(tid, WM_QUIT, 0, 0);
     }
 
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+    if (g_workerThread && g_workerThread->joinable()) {
+        g_workerThread->join();
     }
+    g_workerThread.reset();
 
     if (g_trayAdded) {
         Shell_NotifyIconW(NIM_DELETE, &g_nid);
@@ -3995,883 +4055,182 @@ void StopManagerOwner() {
         std::lock_guard<std::mutex> lock(g_stateMutex);
         stopAll = g_config.stopProcessesOnUnload;
     }
-    if (stopAll) StopAllProfiles();
 
-    if (g_ipcView) {
-        g_ipcView->runningCount   = 0;
-        g_ipcView->managerMsgHwnd = 0;
-    }
-
-    if (g_managerOwnerMutex) {
-        ReleaseMutex(g_managerOwnerMutex);
-        CloseHandle(g_managerOwnerMutex);
-        g_managerOwnerMutex = nullptr;
-    }
-    g_isManagerOwner = false;
-}
-
-// ============================================================================
-// Windows 11 Native XAML Taskbar Badge (explorer.exe, Live Update architecture)
-// ============================================================================
-void* CTaskBand_ITaskListWndSite_vftable = nullptr;
-
-using CTaskBand_GetTaskbarHost_t = void**(WINAPI*)(void* pThis, void** result);
-CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original = nullptr;
-
-using TaskbarHost_FrameHeight_t = int(WINAPI*)(void* pThis);
-TaskbarHost_FrameHeight_t TaskbarHost_FrameHeight_Original = nullptr;
-
-using Std_Ref_Decref_t = void(WINAPI*)(void* pThis);
-Std_Ref_Decref_t Std_Ref_Decref_Original = nullptr;
-
-using TrayUI_StartTaskbar_t = void(WINAPI*)(void* pThis);
-TrayUI_StartTaskbar_t TrayUI_StartTaskbar_Original = nullptr;
-
-std::atomic<bool> g_taskbarDllHookAttempted{false};
-std::atomic<bool> g_taskbarDllHooked{false};
-
-void RequestTaskbarBadgeInjection();
-
-void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
-    TrayUI_StartTaskbar_Original(pThis);
-    if (!g_shuttingDown) RequestTaskbarBadgeInjection();
-}
-
-bool HookTaskbarDllSymbols(HMODULE module) {
-    if (!module) return false;
-
-    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
-        {
-            { LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})" },
-            &CTaskBand_ITaskListWndSite_vftable,
-        },
-        {
-            {
-                LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )",
-                LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const)",
-                LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void) const)",
-                LR"(protected: class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const)",
-                LR"(protected: class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void) const)",
-                LR"(protected: class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )",
-            },
-            &CTaskBand_GetTaskbarHost_Original,
-        },
-        {
-            {
-                LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const)",
-                LR"(public: int __cdecl TaskbarHost::FrameHeight(void) const)",
-                LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )",
-            },
-            &TaskbarHost_FrameHeight_Original,
-        },
-        {
-            { LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))" },
-            &Std_Ref_Decref_Original,
-        },
-        {
-            { LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))" },
-            &TrayUI_StartTaskbar_Original,
-            TrayUI_StartTaskbar_Hook,
-            true,
-        },
-    };
-
-    if (!HookSymbols(module, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks))) {
-        Wh_Log(L"Taskbar.dll symbol resolution failed.");
-        return false;
-    }
-    return true;
-}
-
-void TryHookTaskbarDllSymbols(HMODULE module, bool applyHooks) {
-    if (!module || g_shuttingDown || g_taskbarDllHookAttempted.exchange(true)) return;
-    if (HookTaskbarDllSymbols(module)) {
-        g_taskbarDllHooked = true;
-        if (applyHooks) Wh_ApplyHookOperations();
-    }
-}
-
-HWND FindCurrentProcessTaskbarWnd() {
-    HWND result = nullptr;
-    EnumWindows([](HWND hwnd, LPARAM param) -> BOOL {
-        DWORD pid = 0;
-        wchar_t className[64]{};
-        if (GetWindowThreadProcessId(hwnd, &pid) &&
-            pid == GetCurrentProcessId() &&
-            GetClassNameW(hwnd, className, ARRAYSIZE(className)) &&
-            _wcsicmp(className, L"Shell_TrayWnd") == 0) {
-            *reinterpret_cast<HWND*>(param) = hwnd;
-            return FALSE;
-        }
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&result));
-    return result;
-}
-
-wux::XamlRoot GetTaskbarXamlRoot(HWND taskbarWnd) {
-    if (!taskbarWnd || !g_taskbarDllHooked || !CTaskBand_ITaskListWndSite_vftable ||
-        !CTaskBand_GetTaskbarHost_Original || !TaskbarHost_FrameHeight_Original ||
-        !Std_Ref_Decref_Original) {
-        return nullptr;
-    }
-
-    HWND taskSwWnd = reinterpret_cast<HWND>(GetPropW(taskbarWnd, L"TaskbandHWND"));
-    if (!taskSwWnd) return nullptr;
-
-    void* taskBand = reinterpret_cast<void*>(GetWindowLongPtrW(taskSwWnd, 0));
-    if (!taskBand) return nullptr;
-
-    void* taskBandForSite = taskBand;
-    for (int i = 0; i < 20; ++i) {
-        if (*reinterpret_cast<void**>(taskBandForSite) == CTaskBand_ITaskListWndSite_vftable) break;
-        taskBandForSite = reinterpret_cast<void**>(taskBandForSite) + 1;
-        if (i == 19) return nullptr;
-    }
-
-    void* taskbarHostSharedPtr[2]{};
-    CTaskBand_GetTaskbarHost_Original(taskBandForSite, taskbarHostSharedPtr);
-    struct HostRefGuard {
-        void* cb;
-        ~HostRefGuard() { if (cb) Std_Ref_Decref_Original(cb); }
-    } guard{taskbarHostSharedPtr[1]};
-    if (!taskbarHostSharedPtr[0]) return nullptr;
-
-    size_t elementOffset = 0;
-    const BYTE* bytes = reinterpret_cast<const BYTE*>(TaskbarHost_FrameHeight_Original);
-    if (bytes[0] == 0x48 && bytes[1] == 0x83 && bytes[2] == 0xEC &&
-        bytes[4] == 0x48 && bytes[5] == 0x83 && bytes[6] == 0xC1 &&
-        bytes[7] <= 0x7F) {
-        elementOffset = bytes[7];
+    if (stopAll) {
+        StopAllProfiles();
+        ShutdownAllPipeReaders(false);
     } else {
-        return nullptr;
-    }
-
-    auto elementUnknown = *reinterpret_cast<IUnknown**>(
-        reinterpret_cast<BYTE*>(taskbarHostSharedPtr[0]) + elementOffset);
-    wux::FrameworkElement taskbarElement{nullptr};
-    if (!elementUnknown || FAILED(elementUnknown->QueryInterface(
-            winrt::guid_of<wux::FrameworkElement>(), winrt::put_abi(taskbarElement)))) {
-        return nullptr;
-    }
-    return taskbarElement ? taskbarElement.XamlRoot() : nullptr;
-}
-
-wux::FrameworkElement FindVisualElement(wux::DependencyObject const& root,
-                                        std::wstring_view value, bool byClass, int depth = 48) {
-    if (!root || depth <= 0) return nullptr;
-    try {
-        if (auto el = root.try_as<wux::FrameworkElement>()) {
-            if (byClass ? winrt::get_class_name(el) == value : el.Name() == value) return el;
-        }
-    } catch (...) {}
-
-    int count = 0;
-    try { count = wuxm::VisualTreeHelper::GetChildrenCount(root); } catch (...) { return nullptr; }
-    for (int i = 0; i < count; ++i) {
-        wux::DependencyObject child{nullptr};
-        try { child = wuxm::VisualTreeHelper::GetChild(root, i); } catch (...) { continue; }
-        if (child) {
-            if (auto found = FindVisualElement(child, value, byClass, depth - 1)) return found;
-        }
-    }
-    return nullptr;
-}
-
-wux::FrameworkElement FindChildByName(wux::FrameworkElement const& root, std::wstring_view name, int depth = 48) {
-    return FindVisualElement(root, name, false, depth);
-}
-
-wux::FrameworkElement GetDirectPanelChild(wuxc::Panel const& panel, wux::FrameworkElement element) {
-    wux::DependencyObject cur = element;
-    for (int i = 0; cur && i < 32; ++i) {
-        auto parent = wuxm::VisualTreeHelper::GetParent(cur);
-        if (parent == panel) return cur.try_as<wux::FrameworkElement>();
-        cur = parent;
-    }
-    return nullptr;
-}
-
-int GetPanelChildIndex(wuxc::Panel const& panel, wux::FrameworkElement const& element) {
-    auto child = GetDirectPanelChild(panel, element);
-    uint32_t idx = 0;
-    if (child && panel.Children().IndexOf(child, idx)) return static_cast<int>(idx);
-    return -1;
-}
-
-wux::FrameworkElement FindTrayClock(wuxc::Panel const& panel) {
-    for (PCWSTR name : {L"NotificationCenterButton", L"ClockButton", L"ClockStack", L"SecondaryClockStack", L"Clock"}) {
-        auto anchor = FindChildByName(panel, name);
-        auto child  = GetDirectPanelChild(panel, anchor);
-        if (child && child.Visibility() == wux::Visibility::Visible) return child;
-    }
-    return nullptr;
-}
-
-wuxc::Panel FindSystemTrayPanel(wux::FrameworkElement const& root) {
-    if (auto named = FindChildByName(root, L"SystemTrayFrameGrid")) {
-        if (auto p = named.try_as<wuxc::Panel>()) return p;
-    }
-    auto frame = FindVisualElement(root, L"SystemTray.SystemTrayFrame", true);
-    if (!frame) frame = FindChildByName(root, L"SystemTrayFrame");
-    if (frame) {
-        if (auto ctrl = frame.try_as<wuxc::Control>()) ctrl.ApplyTemplate();
-        if (auto named = FindChildByName(frame, L"SystemTrayFrameGrid")) {
-            if (auto p = named.try_as<wuxc::Panel>()) return p;
-        }
-    }
-    return nullptr;
-}
-
-wuxc::Grid FindTaskbarRootGrid(wux::FrameworkElement const& root) {
-    auto frame = FindVisualElement(root, L"Taskbar.TaskbarFrame", true, 8);
-    if (!frame) frame = FindChildByName(root, L"TaskbarFrame", 8);
-    if (!frame) return nullptr;
-    if (auto ctrl = frame.try_as<wuxc::Control>()) ctrl.ApplyTemplate();
-
-    int count = wuxm::VisualTreeHelper::GetChildrenCount(frame);
-    for (int i = 0; i < count; ++i) {
-        auto grid = wuxm::VisualTreeHelper::GetChild(frame, i).try_as<wuxc::Grid>();
-        if (grid && grid.Name() == L"RootGrid") return grid;
-    }
-    return nullptr;
-}
-
-struct BadgeInjectionTarget {
-    wuxc::Panel panel{nullptr};
-    int         column     = -1;
-    int         childIndex = -1;
-    bool        overlay    = false;
-};
-
-BadgeInjectionTarget ResolveBadgeTarget(wux::FrameworkElement const& root, const std::wstring& pos) {
-    if (pos != L"root_left") {
-        auto panel = FindSystemTrayPanel(root);
-        if (!panel) return {};
-
-        if (auto stack = panel.try_as<wuxc::StackPanel>()) {
-            int idx = -1;
-            if (pos == L"tray_left") idx = 0;
-            else if (pos == L"tray_right") idx = static_cast<int>(stack.Children().Size());
-            else if (pos == L"tray_before_clock" || pos == L"tray_after_clock") {
-                idx = GetPanelChildIndex(panel, FindTrayClock(panel));
-                if (idx >= 0 && pos == L"tray_after_clock") ++idx;
-            }
-            if (idx >= 0) return {panel, -1, idx, false};
-            return {};
-        }
-
-        if (auto grid = panel.try_as<wuxc::Grid>()) {
-            int col = -1;
-            if (pos == L"tray_left") col = 0;
-            else if (pos == L"tray_right") col = max(1, static_cast<int>(grid.ColumnDefinitions().Size()));
-            else if (pos == L"tray_before_clock" || pos == L"tray_after_clock") {
-                if (auto clock = FindTrayClock(panel)) {
-                    col = wuxc::Grid::GetColumn(clock);
-                    if (pos == L"tray_after_clock") col += max(1, wuxc::Grid::GetColumnSpan(clock));
-                }
-            }
-            if (col >= 0) return {panel, col, -1, false};
-        }
-        return {};
-    }
-
-    if (auto rootGrid = FindTaskbarRootGrid(root)) {
-        return {rootGrid, 0, -1, true};
-    }
-    return {};
-}
-
-// Taskbar UI Thread State
-HWND g_taskbarWnd          = nullptr;
-bool g_taskbarTimerStarted = false;
-bool g_ensuringBadge       = false;
-bool g_badgeHovered        = false;
-std::wstring g_injectedBadgePos;
-
-struct ShiftedChild {
-    winrt::weak_ref<wux::FrameworkElement> element;
-    int  column  = 0;
-    int  span    = 1;
-    bool moved   = false;
-    bool widened = false;
-};
-
-[[clang::no_destroy]] wuxc::Panel            g_badgeParent{nullptr};
-[[clang::no_destroy]] wuxc::ColumnDefinition g_badgeColDef{nullptr};
-[[clang::no_destroy]] wuxc::ColumnDefinition g_badgeImplicitColDef{nullptr};
-std::vector<ShiftedChild>                    g_badgeShifted;
-[[clang::no_destroy]] wuxc::Border           g_badgeRoot{nullptr};
-[[clang::no_destroy]] wuxc::TextBlock        g_badgeText{nullptr};
-
-void OpenManagerFromTaskbarClick() {
-    if (g_isManagerOwner) {
-        HWND hMsg = g_msgHwnd.load();
-        if (hMsg && IsWindow(hMsg)) PostMessageW(hMsg, WM_APP_OPEN_UI, 0, 0);
-        return;
-    }
-    auto st = ReadSharedState();
-    HWND remoteHost = reinterpret_cast<HWND>(st.managerMsgHwnd);
-    if (remoteHost && IsWindow(remoteHost)) {
-        AllowSetForegroundWindow(st.managerPid);
-        PostMessageW(remoteHost, WM_APP_OPEN_UI, 0, 0);
-    }
-}
-
-void UpdateBadgeVisuals() {
-    if (!g_badgeRoot || !g_badgeText) return;
-    try {
-        bool enabled = true;
         {
             std::lock_guard<std::mutex> lock(g_stateMutex);
-            enabled = g_config.taskbarBadgeEnabled;
+            DetachAllJobsKeepRunningLocked();
         }
-        auto st = ReadSharedState();
-        bool show = enabled && (st.runningCount > 0);
-        g_badgeRoot.Visibility(show ? wux::Visibility::Visible : wux::Visibility::Collapsed);
-        if (!show) return;
-
-        bool light = g_badgeRoot.ActualTheme() == wux::ElementTheme::Light;
-        winrt::Windows::UI::Color bg = g_badgeHovered
-            ? (light ? winrt::Windows::UI::Color{38, 107, 78, 255} : winrt::Windows::UI::Color{70, 182, 157, 248})
-            : (light ? winrt::Windows::UI::Color{20, 0, 0, 0}      : winrt::Windows::UI::Color{32, 255, 255, 255});
-        winrt::Windows::UI::Color bd = light
-            ? winrt::Windows::UI::Color{38, 0, 0, 0}
-            : winrt::Windows::UI::Color{55, 182, 157, 248};
-        winrt::Windows::UI::Color fg = light
-            ? winrt::Windows::UI::Color{255, 26, 26, 26}
-            : winrt::Windows::UI::Color{255, 255, 255, 255};
-
-        g_badgeRoot.Background(wuxm::SolidColorBrush(bg));
-        g_badgeRoot.BorderBrush(wuxm::SolidColorBrush(bd));
-        g_badgeText.Foreground(wuxm::SolidColorBrush(fg));
-
-        wchar_t ramBuf[32] = {};
-        if (st.totalRamMb >= 1024.0) {
-            swprintf(ramBuf, 32, L"%.2f GB", st.totalRamMb / 1024.0);
-        } else if (st.totalRamMb >= 100.0) {
-            swprintf(ramBuf, 32, L"%.0f MB", st.totalRamMb);
-        } else {
-            swprintf(ramBuf, 32, L"%.1f MB", st.totalRamMb);
-        }
-
-        wchar_t label[96] = {};
-        swprintf(label, 96, L"%ld đang chạy • %s", st.runningCount, ramBuf);
-        g_badgeText.Text(label);
-
-        wchar_t tip[160] = {};
-        swprintf(tip, 160, L"Startup Manager: %ld / %ld tiến trình • %.1f MB RAM\nNhấp trái để mở quản lý • Nhấp phải để xem chi tiết tiến trình",
-                 st.runningCount, st.totalCount, st.totalRamMb);
-        wuxc::ToolTipService::SetToolTip(g_badgeRoot, winrt::box_value(tip));
-    } catch (...) {}
-}
-
-void RemoveInjectedTaskbarBadge() {
-    if (g_badgeParent) {
-        try {
-            uint32_t idx = 0;
-            if (g_badgeRoot && g_badgeParent.Children().IndexOf(g_badgeRoot, idx)) {
-                g_badgeParent.Children().RemoveAt(idx);
-            }
-            if (auto grid = g_badgeParent.try_as<wuxc::Grid>()) {
-                if (g_badgeColDef) {
-                    uint32_t colIdx = 0;
-                    if (grid.ColumnDefinitions().IndexOf(g_badgeColDef, colIdx)) {
-                        for (auto const& saved : g_badgeShifted) {
-                            if (auto el = saved.element.get()) {
-                                if (saved.moved && wuxc::Grid::GetColumn(el) == saved.column + 1)
-                                    wuxc::Grid::SetColumn(el, saved.column);
-                                if (saved.widened && wuxc::Grid::GetColumnSpan(el) == saved.span + 1)
-                                    wuxc::Grid::SetColumnSpan(el, saved.span);
-                            }
-                        }
-                        grid.ColumnDefinitions().RemoveAt(colIdx);
-                    }
-                }
-                if (g_badgeImplicitColDef) {
-                    uint32_t colIdx = 0;
-                    if (grid.ColumnDefinitions().IndexOf(g_badgeImplicitColDef, colIdx)) {
-                        grid.ColumnDefinitions().RemoveAt(colIdx);
-                    }
-                }
-            }
-        } catch (...) {}
-    }
-
-    g_badgeRoot           = nullptr;
-    g_badgeText           = nullptr;
-    g_badgeParent         = nullptr;
-    g_badgeColDef         = nullptr;
-    g_badgeImplicitColDef = nullptr;
-    g_badgeShifted.clear();
-    g_badgeHovered        = false;
-    g_injectedBadgePos.clear();
-}
-
-wuxc::Border BuildTaskbarBadgeElement() {
-    wuxc::Border pill;
-    pill.Name(kTaskbarBadgeElementName);
-    pill.Height(28.0);
-    pill.CornerRadius({6, 6, 6, 6});
-    pill.BorderThickness({1, 1, 1, 1});
-    pill.Padding({10, 0, 10, 0});
-    pill.VerticalAlignment(wux::VerticalAlignment::Center);
-    pill.Visibility(wux::Visibility::Collapsed);
-
-    wuxc::StackPanel row;
-    row.Orientation(wuxc::Orientation::Horizontal);
-    row.Spacing(6.0);
-    row.VerticalAlignment(wux::VerticalAlignment::Center);
-
-    wuxc::Border dot;
-    dot.Width(8.0);
-    dot.Height(8.0);
-    dot.CornerRadius({4, 4, 4, 4});
-    dot.VerticalAlignment(wux::VerticalAlignment::Center);
-    dot.Background(wuxm::SolidColorBrush(winrt::Windows::UI::Color{255, 108, 203, 95}));
-    row.Children().Append(dot);
-
-    wuxc::TextBlock tb;
-    tb.FontSize(12.0);
-    tb.FontFamily(wuxm::FontFamily(L"Segoe UI Variable Text"));
-    tb.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
-    tb.VerticalAlignment(wux::VerticalAlignment::Center);
-    row.Children().Append(tb);
-
-    pill.Child(row);
-
-    pill.PointerEntered([](auto const&, auto const&) {
-        g_badgeHovered = true;
-        UpdateBadgeVisuals();
-    });
-    pill.PointerExited([](auto const&, auto const&) {
-        g_badgeHovered = false;
-        UpdateBadgeVisuals();
-    });
-    pill.Tapped([](auto const&, wuxi::TappedRoutedEventArgs const& args) {
-        args.Handled(true);
-        if (!g_shuttingDown) OpenManagerFromTaskbarClick();
-    });
-
-    pill.RightTapped([](auto const&, wuxi::RightTappedRoutedEventArgs const& args) {
-        args.Handled(true);
-        if (g_shuttingDown || !g_badgeRoot) return;
-        try {
-            auto st = ReadSharedState();
-            wuxc::MenuFlyout flyout;
-            flyout.Placement(wuxcp::FlyoutPlacementMode::Top);
-
-            LONG count = min(st.itemCount, static_cast<LONG>(kMaxSharedRunningItems));
-            for (LONG i = 0; i < count; ++i) {
-                const auto& it = st.items[i];
-                wchar_t rBuf[32] = {};
-                if (it.ramMb >= 1024.0) {
-                    swprintf(rBuf, 32, L"%.2f GB", it.ramMb / 1024.0);
-                } else {
-                    swprintf(rBuf, 32, L"%.1f MB", it.ramMb);
-                }
-                wchar_t rowText[180] = {};
-                if (it.port > 0) {
-                    swprintf(rowText, 180, L"%s  •  %s  (:%d)", it.name, rBuf, it.port);
-                } else {
-                    swprintf(rowText, 180, L"%s  •  %s", it.name, rBuf);
-                }
-
-                wuxc::MenuFlyoutItem item;
-                item.Text(rowText);
-
-                wuxc::FontIcon ic;
-                ic.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
-                ic.Glyph(L"\xE756");
-                ic.Foreground(wuxm::SolidColorBrush(winrt::Windows::UI::Color{255, 108, 203, 95}));
-                item.Icon(ic);
-
-                item.Click([](auto const&, auto const&) {
-                    if (!g_shuttingDown) OpenManagerFromTaskbarClick();
-                });
-                flyout.Items().Append(item);
-            }
-
-            if (count == 0) {
-                wuxc::MenuFlyoutItem emptyItem;
-                emptyItem.Text(L"Không có tiến trình nào đang chạy");
-                emptyItem.IsEnabled(false);
-                flyout.Items().Append(emptyItem);
-            }
-
-            wuxc::MenuFlyoutSeparator sep;
-            flyout.Items().Append(sep);
-
-            wuxc::MenuFlyoutItem openItem;
-            openItem.Text(L"Mở cửa sổ quản lý");
-            wuxc::FontIcon openIc;
-            openIc.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
-            openIc.Glyph(L"\xE7F4");
-            openItem.Icon(openIc);
-            openItem.Click([](auto const&, auto const&) {
-                if (!g_shuttingDown) OpenManagerFromTaskbarClick();
-            });
-            flyout.Items().Append(openItem);
-
-            wuxcp::FlyoutShowOptions opts;
-            bool alignLeft = (g_injectedBadgePos == L"root_left");
-            opts.Placement(alignLeft
-                ? wuxcp::FlyoutPlacementMode::TopEdgeAlignedLeft
-                : wuxcp::FlyoutPlacementMode::TopEdgeAlignedRight);
-            // Căn thẳng mép theo đúng vị trí badge và nổi ngay phía trên mép Taskbar chuẩn Windows 11
-            opts.Position(winrt::Windows::Foundation::Point{
-                alignLeft ? 0.0f : static_cast<float>(g_badgeRoot.ActualWidth()),
-                -14.0f
-            });
-            flyout.ShowAt(g_badgeRoot, opts);
-        } catch (...) {
-            OpenManagerFromTaskbarClick();
-        }
-    });
-
-    g_badgeText = tb;
-    return pill;
-}
-
-void EnsureTaskbarBadgeInjectedOnThread() {
-    if (g_shuttingDown || g_ensuringBadge) return;
-    struct Guard {
-        Guard() { g_ensuringBadge = true; }
-        ~Guard() { g_ensuringBadge = false; }
-    } guard;
-
-    std::wstring desiredPos;
-    int leftOffset = 12;
-    {
-        std::lock_guard<std::mutex> lock(g_stateMutex);
-        desiredPos = g_config.taskbarBadgePosition;
-        leftOffset = g_config.taskbarLeftOffset;
-    }
-
-    if (!g_taskbarWnd || !IsWindow(g_taskbarWnd)) {
-        g_taskbarTimerStarted = false;
-        g_taskbarWnd = FindCurrentProcessTaskbarWnd();
-        if (!g_taskbarWnd) return;
-    }
-    if (GetWindowThreadProcessId(g_taskbarWnd, nullptr) != GetCurrentThreadId()) return;
-
-    if (!g_taskbarTimerStarted) {
-        g_taskbarTimerStarted = SetTimer(
-            g_taskbarWnd, kTaskbarEnsureTimerId, 1000,
-            [](HWND, UINT, UINT_PTR, DWORD) {
-                try { EnsureTaskbarBadgeInjectedOnThread(); } catch (...) {}
-            }) != 0;
-    }
-
-    if (g_badgeRoot && g_badgeParent) {
-        try {
-            uint32_t idx = 0;
-            if (g_injectedBadgePos == desiredPos &&
-                g_badgeParent.Children().IndexOf(g_badgeRoot, idx) &&
-                g_badgeRoot.XamlRoot() != nullptr) {
-                UpdateBadgeVisuals();
-                return;
-            }
-            RemoveInjectedTaskbarBadge();
-        } catch (...) {
-            RemoveInjectedTaskbarBadge();
-        }
-    }
-
-    try {
-        auto xamlRoot = GetTaskbarXamlRoot(g_taskbarWnd);
-        if (!xamlRoot) return;
-        auto rootEl = xamlRoot.Content().try_as<wux::FrameworkElement>();
-        if (!rootEl) return;
-
-        if (auto old = FindChildByName(rootEl, kTaskbarBadgeElementName)) {
-            if (auto oldParent = wuxm::VisualTreeHelper::GetParent(old).try_as<wuxc::Panel>()) {
-                uint32_t idx = 0;
-                if (oldParent.Children().IndexOf(old, idx)) oldParent.Children().RemoveAt(idx);
-            }
-        }
-
-        auto target = ResolveBadgeTarget(rootEl, desiredPos);
-        if (!target.panel) return;
-
-        auto badge = BuildTaskbarBadgeElement();
-        g_badgeRoot   = badge;
-        g_badgeParent = target.panel;
-
-        auto targetGrid = target.panel.try_as<wuxc::Grid>();
-        if (target.overlay && targetGrid) {
-            badge.HorizontalAlignment(wux::HorizontalAlignment::Left);
-            badge.Margin({static_cast<double>(leftOffset), 0.0, 0.0, 0.0});
-            wuxc::Grid::SetColumn(badge, 0);
-            wuxc::Grid::SetColumnSpan(badge, max(1, static_cast<int>(targetGrid.ColumnDefinitions().Size())));
-            wuxc::Grid::SetRow(badge, 0);
-            wuxc::Grid::SetRowSpan(badge, max(1, static_cast<int>(targetGrid.RowDefinitions().Size())));
-            wuxc::Canvas::SetZIndex(badge, 1000);
-            target.panel.Children().Append(badge);
-        } else if (target.childIndex >= 0) {
-            badge.Margin({4.0, 0.0, 4.0, 0.0});
-            int idx = max(0, min(target.childIndex, static_cast<int>(target.panel.Children().Size())));
-            target.panel.Children().InsertAt(idx, badge);
-        } else if (targetGrid) {
-            wuxc::ColumnDefinition colDef;
-            colDef.Width(wux::GridLengthHelper::Auto());
-            auto cols = targetGrid.ColumnDefinitions();
-            if (cols.Size() == 0) {
-                wuxc::ColumnDefinition implCol;
-                implCol.Width(wux::GridLengthHelper::Auto());
-                cols.Append(implCol);
-                g_badgeImplicitColDef = implCol;
-            }
-            int insertCol = max(0, min(target.column, static_cast<int>(cols.Size())));
-            cols.InsertAt(insertCol, colDef);
-            g_badgeColDef = colDef;
-
-            for (auto child : target.panel.Children()) {
-                auto el = child.try_as<wux::FrameworkElement>();
-                if (!el) continue;
-                int c    = wuxc::Grid::GetColumn(el);
-                int span = wuxc::Grid::GetColumnSpan(el);
-                if (c >= insertCol || c + span > insertCol) {
-                    g_badgeShifted.push_back({winrt::make_weak(el), c, span, false, false});
-                    auto& saved = g_badgeShifted.back();
-                    if (c >= insertCol) {
-                        wuxc::Grid::SetColumn(el, c + 1);
-                        saved.moved = true;
-                    } else {
-                        wuxc::Grid::SetColumnSpan(el, span + 1);
-                        saved.widened = true;
-                    }
-                }
-            }
-            badge.Margin({4.0, 0.0, 4.0, 0.0});
-            wuxc::Grid::SetColumn(badge, insertCol);
-            wuxc::Canvas::SetZIndex(badge, 1000);
-            target.panel.Children().Append(badge);
-        }
-
-        g_injectedBadgePos = desiredPos;
-        UpdateBadgeVisuals();
-    } catch (...) {
-        RemoveInjectedTaskbarBadge();
+        ShutdownAllPipeReaders(true);
     }
 }
 
-std::atomic<UINT> g_postMsgId{0};
-std::mutex        g_postHookMutex;
-HHOOK             g_postHook = nullptr;
-HWND              g_postHwnd = nullptr;
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-UINT GetPostMsgId() {
-    UINT m = g_postMsgId.load();
-    if (!m) {
-        m = RegisterWindowMessageW(L"Windhawk_StartupBadgePost_" WH_MOD_ID);
-        g_postMsgId.store(m);
-    }
-    return m;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
 }
 
-void UnhookPendingPost(bool discard = true) {
-    HHOOK hook = nullptr;
-    HWND  hwnd = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_postHookMutex);
-        hook = std::exchange(g_postHook, nullptr);
-        hwnd = std::exchange(g_postHwnd, nullptr);
-    }
-    if (hook) UnhookWindowsHookEx(hook);
-    if (hwnd && discard) {
-        MSG msg{};
-        UINT m = g_postMsgId.load();
-        while (PeekMessageW(&msg, hwnd, m, m, PM_REMOVE)) {}
-    }
-}
-
-using RunOnThreadProc = void(WINAPI*)(PVOID);
-bool RunFromWindowThread(HWND hwnd, RunOnThreadProc proc, PVOID param) {
-    static const UINT regMsg = RegisterWindowMessageW(L"Windhawk_StartupBadgeSync_" WH_MOD_ID);
-    struct CallParam { RunOnThreadProc proc; PVOID param; };
-    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-    if (!tid) return false;
-    if (tid == GetCurrentThreadId()) {
-        proc(param);
-        return true;
-    }
-    HHOOK hook = SetWindowsHookExW(
-        WH_CALLWNDPROC,
-        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
-            if (code == HC_ACTION) {
-                auto* cwp = reinterpret_cast<const CWPSTRUCT*>(lParam);
-                if (cwp->message == regMsg) {
-                    auto* p = reinterpret_cast<CallParam*>(cwp->lParam);
-                    p->proc(p->param);
-                }
-            }
-            return CallNextHookEx(nullptr, code, wParam, lParam);
-        },
-        nullptr, tid);
-    if (!hook) return false;
-    CallParam cp{proc, param};
-    SendMessageW(hwnd, regMsg, 0, reinterpret_cast<LPARAM>(&cp));
-    UnhookWindowsHookEx(hook);
-    return true;
-}
-
-void RequestTaskbarBadgeInjection() {
-    if (g_shuttingDown) return;
-    HWND hwnd = FindCurrentProcessTaskbarWnd();
-    if (!hwnd) return;
-    UINT m   = GetPostMsgId();
-    DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-    if (!tid || !m) return;
-
-    std::lock_guard<std::mutex> lock(g_postHookMutex);
-    if (g_shuttingDown || g_postHook) return;
-    HHOOK hook = SetWindowsHookExW(
-        WH_GETMESSAGE,
-        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
-            if (code == HC_ACTION && wParam == PM_REMOVE) {
-                auto* msg = reinterpret_cast<MSG*>(lParam);
-                if (msg->message == g_postMsgId.load()) {
-                    UnhookPendingPost(false);
-                    msg->message = WM_NULL;
-                    if (!g_shuttingDown) {
-                        try { EnsureTaskbarBadgeInjectedOnThread(); } catch (...) {}
-                    }
-                }
-            }
-            return CallNextHookEx(nullptr, code, wParam, lParam);
-        },
-        nullptr, tid);
-    if (!hook) return;
-    g_postHook = hook;
-    g_postHwnd = hwnd;
-    if (!PostMessageW(hwnd, m, 0, 0)) {
-        UnhookWindowsHookEx(hook);
-        g_postHook = nullptr;
-        g_postHwnd = nullptr;
-    }
-}
-
-using LoadLibraryExW_t = decltype(&LoadLibraryExW);
-LoadLibraryExW_t LoadLibraryExW_Original = nullptr;
-HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
-    HMODULE mod = LoadLibraryExW_Original(name, file, flags);
-    if (mod && !g_shuttingDown && GetModuleHandleW(L"Taskbar.dll") == mod) {
-        TryHookTaskbarDllSymbols(mod, true);
-    }
-    return mod;
-}
-
-} // namespace
-
-// ============================================================================
-// Windhawk Entry Points (Dual-Role: windhawk.exe Manager + explorer.exe Badge)
-// ============================================================================
 BOOL Wh_ModInit() {
-    g_shuttingDown.store(false);
-
-    DWORD sessionId = 0;
-    if (!ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) || sessionId == 0) {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) {
         return FALSE;
     }
 
-    if (IsCurrentProcessName(L"windhawk.exe")) {
-        g_isExplorerProcess = false;
-        return TryBecomeManagerOwner() ? TRUE : FALSE;
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
     }
 
-    if (IsCurrentProcessName(L"explorer.exe")) {
-        g_isExplorerProcess = true;
-        {
-            std::lock_guard<std::mutex> lock(g_stateMutex);
-            LoadWindhawkSettingsOnly(g_config);
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
         }
-        GetPostMsgId();
-        TryHookTaskbarDllSymbols(GetModuleHandleW(L"Taskbar.dll"), false);
+    }
 
-        if (HMODULE kb = GetModuleHandleW(L"kernelbase.dll")) {
-            auto target = reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(kb, "LoadLibraryExW"));
-            if (target) {
-                WindhawkUtils::SetFunctionHook(target, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
             }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex = CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
         }
 
-        // Nếu người dùng tắt icon khay windhawk.exe, tự động dự phòng sau 2 giây
-        g_fallbackWatcher = std::thread([]() {
-            for (int i = 0; i < 20 && !g_shuttingDown.load(); ++i) {
-                Sleep(100);
-            }
-            if (!g_shuttingDown.load()) {
-                TryBecomeManagerOwner();
-            }
-        });
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader = (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders = (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
 
-    return FALSE;
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    if (!g_isExplorerProcess) return;
-    TryHookTaskbarDllSymbols(GetModuleHandleW(L"Taskbar.dll"), true);
-    if (HWND hTray = FindCurrentProcessTaskbarWnd()) {
-        RunFromWindowThread(hTray, [](PVOID) { EnsureTaskbarBadgeInjectedOnThread(); }, nullptr);
-    }
-}
-
-void Wh_ModBeforeUninit() {
-    g_shuttingDown.store(true);
-
-    if (g_fallbackWatcher.joinable()) {
-        g_fallbackWatcher.join();
+    if (!g_isToolModProcessLauncher) {
+        return;
     }
 
-    if (g_isExplorerProcess) {
-        if (HWND hTray = FindCurrentProcessTaskbarWnd()) {
-            RunFromWindowThread(hTray, [](PVOID) {
-                UnhookPendingPost();
-                if (g_taskbarWnd) KillTimer(g_taskbarWnd, kTaskbarEnsureTimerId);
-                g_taskbarTimerStarted = false;
-                RemoveInjectedTaskbarBadge();
-                g_taskbarWnd = nullptr;
-            }, nullptr);
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath, ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR commandLine[MAX_PATH + 2 + (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath, WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
         }
     }
 
-    StopManagerOwner();
-    CloseIpcMapping();
-}
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes, LPSECURITY_ATTRIBUTES lpThreadAttributes,
+        WINBOOL bInheritHandles, DWORD dwCreationFlags, LPVOID lpEnvironment,
+        LPCWSTR lpCurrentDirectory, LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation, PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule, "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
 
-void Wh_ModUninit() {
-    g_shuttingDown.store(true);
-    StopManagerOwner();
-    CloseIpcMapping();
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine, nullptr, nullptr, FALSE,
+                                 NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
 
 void Wh_ModSettingsChanged() {
-    bool isDark = true;
-    {
-        std::lock_guard<std::mutex> lock(g_stateMutex);
-        LoadWindhawkSettingsOnly(g_config);
-        isDark = ResolveIsDarkMode(g_config.themeMode);
-        if (g_isManagerOwner) {
-            SaveConfigLocked();
-            HWND hMsg = g_msgHwnd.load();
-            if (hMsg && IsWindow(hMsg)) {
-                SetTimer(hMsg, kTimerTrimId, static_cast<UINT>(g_config.trimIntervalSeconds * 1000), nullptr);
-                PostMessageW(hMsg, WM_APP_RELOAD_HOTKEY, 0, 0);
-            }
-        }
+    if (g_isToolModProcessLauncher) {
+        return;
     }
 
-    HWND hUi = g_uiHwnd.load();
-    if (hUi && IsWindow(hUi)) {
-        ApplyWindowMicaAndTheme(hUi, isDark, true);
-        InvalidateRect(hUi, nullptr, FALSE);
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
     }
 
-    if (g_isExplorerProcess) {
-        if (HWND hTray = FindCurrentProcessTaskbarWnd()) {
-            RunFromWindowThread(hTray, [](PVOID) { EnsureTaskbarBadgeInjectedOnThread(); }, nullptr);
-        }
-    }
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
