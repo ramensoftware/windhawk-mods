@@ -2,7 +2,7 @@
 // @id              desktop-icons-proximity
 // @name            Desktop Icons Proximity Reveal
 // @description     Hide desktop icons until you hover over them or a custom area, with smooth fades and separate icon groups.
-// @version         1.0.3
+// @version         1.0.4
 // @author          CTabdul15
 // @github          https://github.com/CTabdul15
 // @include         explorer.exe
@@ -735,14 +735,21 @@ static DesktopItem ReadDesktopItem(HWND list, int index) {
     // GETITEM also supports text callbacks used by virtual list views.
     bool got = SendMessageW(list, LVM_GETITEMW, 0,
                             reinterpret_cast<LPARAM>(&item)) != FALSE;
-    if (!name[0]) {
+    // The control may return a different text pointer instead of filling the
+    // supplied buffer. Copy the text before sending any further messages.
+    std::wstring displayName;
+    if (got && item.pszText && item.pszText != LPSTR_TEXTCALLBACKW)
+        displayName = item.pszText;
+    if (displayName.empty()) {
+        name[0] = L'\0';
         LVITEMW text{};
         text.pszText = name;
         text.cchTextMax = ARRAYSIZE(name);
         SendMessageW(list, LVM_GETITEMTEXTW, index,
                      reinterpret_cast<LPARAM>(&text));
+        displayName = name;
     }
-    return {got ? item.lParam : 0, NormalizeIconName(name)};
+    return {got ? item.lParam : 0, NormalizeIconName(std::move(displayName))};
 }
 static std::vector<DesktopItem> ReadDesktopSnapshot(HWND list) {
     std::vector<DesktopItem> items;
@@ -800,12 +807,40 @@ static int EditingItem(HWND list) {
     return g_renameIndex >= 0 ? g_renameIndex
                               : ListView_GetNextItem(list, -1, LVNI_FOCUSED);
 }
-// Cached item names and whitelist matches are rebuilt only after shell changes
-// or a rule change. Animation paints never request icon display names.
+// Cache item names after shell or rule changes. Explorer can also populate
+// desktop labels asynchronously at startup, without a list-view change message.
+// A few deferred scans cover this while keeping steady-state animation free
+// of display-name requests and avoiding permanent polling.
 static bool g_itemsDirty = true;
 static unsigned g_itemRetryBudget = 3;
 static ULONGLONG g_itemRetryAt = 0;
+static constexpr ULONGLONG kWhitelistRefreshOffsets[] = {1000, 3000, 10000,
+                                                        30000};
+static ULONGLONG g_whitelistRefreshStart = 0;
+static unsigned g_whitelistRefreshIndex = ARRAYSIZE(kWhitelistRefreshOffsets);
 static std::vector<bool> g_cachedWhitelist;
+static void StartWhitelistRefreshes(ULONGLONG now) {
+    AcquireSRWLockShared(&g_rulesLock);
+    bool hasRules = !g_alwaysVisible.empty();
+    ReleaseSRWLockShared(&g_rulesLock);
+    g_whitelistRefreshStart = now;
+    g_whitelistRefreshIndex =
+        hasRules ? 0 : ARRAYSIZE(kWhitelistRefreshOffsets);
+}
+static ULONGLONG NextWhitelistRefresh() {
+    if (g_whitelistRefreshIndex >= ARRAYSIZE(kWhitelistRefreshOffsets))
+        return 0;
+    return g_whitelistRefreshStart +
+           kWhitelistRefreshOffsets[g_whitelistRefreshIndex];
+}
+static ULONGLONG NextItemRefresh() {
+    ULONGLONG whitelistAt = NextWhitelistRefresh();
+    if (!g_itemRetryAt)
+        return whitelistAt;
+    if (!whitelistAt)
+        return g_itemRetryAt;
+    return std::min(g_itemRetryAt, whitelistAt);
+}
 static void MarkItemsDirty(HWND list) {
     g_itemsDirty = true;
     g_itemRetryBudget = 3;
@@ -863,8 +898,18 @@ static void UpdateItemPolicies(HWND list, ULONGLONG now) {
     if (revision != g_seenRulesRevision) {
         g_seenRulesRevision = revision;
         g_itemsDirty = true;
+        g_itemRetryBudget = 3;
+        StartWhitelistRefreshes(now);
     }
-    if (g_itemsDirty || (g_itemRetryAt && now >= g_itemRetryAt))
+    bool whitelistRefreshDue = false;
+    while (NextWhitelistRefresh() && now >= NextWhitelistRefresh()) {
+        ++g_whitelistRefreshIndex;
+        whitelistRefreshDue = true;
+    }
+    if (whitelistRefreshDue)
+        g_itemRetryBudget = 3;
+    if (g_itemsDirty || whitelistRefreshDue ||
+        (g_itemRetryAt && now >= g_itemRetryAt))
         RefreshItemCache(list, now);
     if (!g_revealNewItems.load() && !g_temporaryItems.empty()) {
         g_temporaryItems.clear();
@@ -935,6 +980,8 @@ static void ResetItemPolicies() {
     g_itemsDirty = true;
     g_itemRetryBudget = 3;
     g_itemRetryAt = 0;
+    g_whitelistRefreshStart = 0;
+    g_whitelistRefreshIndex = ARRAYSIZE(kWhitelistRefreshOffsets);
     g_renameIndex = -1;
     g_suppressNewUntil = 0;
     g_seenRulesRevision = 0;
@@ -1052,13 +1099,20 @@ DesktopParentSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
                 InvalidateRect(list, nullptr, TRUE);
                 return result;
             }
-            if (g_keepSelectedVisible.load() &&
-                header->code == LVN_ITEMCHANGED) {
+            if (header->code == LVN_ITEMCHANGED) {
                 auto change = reinterpret_cast<NMLISTVIEW*>(lp);
-                if ((change->uChanged & LVIF_STATE) &&
+                if (change->uChanged & (LVIF_TEXT | LVIF_PARAM))
+                    MarkItemsDirty(list);
+                if (g_keepSelectedVisible.load() &&
+                    (change->uChanged & LVIF_STATE) &&
                     ((change->uOldState ^ change->uNewState) & LVIS_SELECTED))
                     InvalidateRect(list, nullptr, TRUE);
             }
+            if (header->code == LVN_SETDISPINFOW ||
+                header->code == LVN_SETDISPINFOA ||
+                header->code == LVN_DELETEITEM ||
+                header->code == LVN_DELETEALLITEMS)
+                MarkItemsDirty(list);
             if (g_keepSelectedVisible.load() &&
                 header->code == LVN_ODSTATECHANGED) {
                 auto change = reinterpret_cast<NMLVODSTATECHANGE*>(lp);
@@ -1112,8 +1166,9 @@ DesktopParentSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
 static ULONGLONG g_lastNear = 0, g_lastTick = 0;
 static double g_alpha = 100;
 static bool g_dragging = false, g_mouseTracking = false;
-static char g_timerTokens[3];
-static bool g_timerRunning[3]{};
+static char g_timerTokens[4];
+static bool g_timerRunning[4]{};
+static ULONGLONG g_scheduledItemRefresh = 0;
 static UINT_PTR DesktopTimerId(int index) {
     return reinterpret_cast<UINT_PTR>(&g_timerTokens[index]);
 }
@@ -1126,8 +1181,23 @@ static void SetDesktopTimer(HWND list, int index, bool needed, UINT interval) {
         g_timerRunning[index] = false;
     }
 }
+// Use a one-shot timer for deferred scans instead of waking the regular
+// policy/animation timers repeatedly while waiting for Explorer to settle.
+static void ScheduleItemRefresh(HWND list, ULONGLONG now) {
+    ULONGLONG deadline = NextItemRefresh();
+    if (deadline == g_scheduledItemRefresh)
+        return;
+    KillTimer(list, DesktopTimerId(3));
+    g_scheduledItemRefresh = 0;
+    if (deadline) {
+        UINT interval = static_cast<UINT>(deadline > now ? deadline - now : 1);
+        if (SetTimer(list, DesktopTimerId(3), interval, nullptr))
+            g_scheduledItemRefresh = deadline;
+    }
+}
 static void StopDesktopTimers(HWND list) {
-    for (int i = 0; i < 3; ++i) {
+    g_scheduledItemRefresh = 0;
+    for (int i = 0; i < 4; ++i) {
         KillTimer(list, DesktopTimerId(i));
         g_timerRunning[i] = false;
     }
@@ -1235,8 +1305,8 @@ static void Tick(HWND w) {
     }
     SetDesktopTimer(w, 0, !editor && (animation || waiting || forced), 16);
     SetDesktopTimer(w, 1, !editor && g_opacity.load() > 0, 150);
-    SetDesktopTimer(
-        w, 2, !g_temporaryItems.empty() || editing || g_itemRetryAt != 0, 100);
+    SetDesktopTimer(w, 2, !g_temporaryItems.empty() || editing, 100);
+    ScheduleItemRefresh(w, GetTickCount64());
 }
 static LRESULT CALLBACK
 DesktopSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
@@ -1255,6 +1325,12 @@ DesktopSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
         return 0;
     }
     if (msg == WM_TIMER) {
+        if (wp == DesktopTimerId(3)) {
+            KillTimer(w, DesktopTimerId(3));
+            g_scheduledItemRefresh = 0;
+            Tick(w);
+            return 0;
+        }
         for (int i = 0; i < 3; ++i) {
             if (wp == DesktopTimerId(i)) {
                 Tick(w);
@@ -1330,7 +1406,7 @@ DesktopSubclass(HWND w, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
                         msg == LVM_SETITEMCOUNT || msg == LVM_SETITEMW ||
                         msg == LVM_SETITEMA || msg == LVM_SETITEMTEXTW ||
                         msg == LVM_SETITEMTEXTA || msg == LVM_SORTITEMS ||
-                        msg == LVM_SORTITEMSEX;
+                        msg == LVM_SORTITEMSEX || msg == LVM_UPDATE;
     if (itemsChanged) {
         auto result = DefSubclassProc(w, msg, wp, lp);
         MarkItemsDirty(w);

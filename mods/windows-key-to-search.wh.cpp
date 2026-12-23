@@ -2,13 +2,13 @@
 // @id              windows-key-to-search
 // @name            Windows Key to Search
 // @description     Open Windows Search when either Windows key is tapped.
-// @version         1.2
+// @version         1.3
 // @author          Tyler
 // @github          https://github.com/snowtyler
 // @include         windhawk.exe
 // @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
-// @compilerOptions -luser32 -lshell32 -ladvapi32 -lole32 -loleaut32 -luuid
+// @compilerOptions -luser32 -lshell32 -ladvapi32 -lole32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -19,6 +19,10 @@
 Tap either Windows key to open Search instead of Start, and tap again to
 close it. This works even when the taskbar Search button is hidden.
 
+Keys typed right after the tap are held back and delivered to Search once it
+has focus, so fast typing isn't lost. If Search doesn't open within 1.5
+seconds, they go to the current window instead.
+
 Windows-key shortcuts (Win+E, Win+R, Win+Shift+S, etc.) work normally, and so
 do other tools that use the Windows key, such as PowerToys Keyboard Manager
 remaps and Win+drag in AltSnap.
@@ -28,8 +32,8 @@ fullscreen apps. This relies on an internal Windows message and may break in
 future Windows versions; it can be turned off in the settings. It isn't used
 on Windows 10 or with a restored Windows 10 taskbar (e.g. ExplorerPatcher).
 
-Thanks to [Asteski](https://github.com/Asteski) for the method of opening
-Search used since version 1.2.
+Thanks to [Asteski](https://github.com/Asteski) for the idea of opening Search
+through the taskbar's Search command instead of simulating Win+S.
 
 ## Administrator windows
 
@@ -41,6 +45,12 @@ Search used since version 1.2.
 ## Limitations
 
 - Doesn't work on secure desktops such as the UAC prompt.
+- Search is opened with the taskbar's internal Search command, the one
+  Windows' own `Shell.Application.SearchCommand` uses. It's the same on
+  Windows 10 and 11, but a future Windows version could change it.
+- Third-party and patched taskbars (e.g. RetroBar, StartAllBack,
+  ExplorerPatcher) aren't supported. The mod may work with them, but problems
+  specific to them may not be fixed.
 */
 // ==/WindhawkModReadme==
 
@@ -62,10 +72,7 @@ Search used since version 1.2.
 
 #include <windows.h>
 #include <shellapi.h>
-#include <uiautomation.h>
-#include <wrl/client.h>
 #include <atomic>
-#include <initializer_list>
 #include <cwchar>
 
 namespace {
@@ -86,11 +93,32 @@ HANDLE g_elevationThreadDone;
 bool g_keys[256];
 bool g_tap[2];
 bool g_shortcutUsed[2];
-HANDLE g_searchThread;
-HANDLE g_searchStop;
-HANDLE g_searchRequests;
-HANDLE g_searchReady;
-bool g_searchInitialized;
+// Event time of each Win key's last fresh press, to spot a Start button.
+DWORD g_winDownTime[2];
+// RetroBar's Start button (ManagedShell's ShellKeyCombo(LWIN, LWIN)) sends
+// Win down twice in one SendInput batch, then Win up twice. Physical repeats
+// are never injected, and remapped keys (PowerToys) only repeat after the
+// keyboard repeat delay (250 ms or more), so an injected repeat this soon is
+// a Start button: let it open Start rather than Search, whose window couldn't
+// take the foreground from the just-clicked button anyway.
+constexpr DWORD kStartButtonRepeatMs = 50;
+// After a tap that opens Search, keys are held until Search has focus (or
+// 1.5 s pass) and then replayed. Hook thread only.
+struct BufferedKey {
+    WORD vk;
+    WORD scan;
+    bool extended;
+    bool up;
+    // Another app's injected key, replayed as it arrived (see FlushTypeAhead).
+    bool injected = false;
+    ULONG_PTR extraInfo = 0;
+};
+constexpr UINT kTypeAheadCapacity = 64;
+bool g_typeAheadActive;
+ULONGLONG g_typeAheadDeadline;
+UINT_PTR g_typeAheadTimer;
+UINT g_typeAheadCount;
+BufferedKey g_typeAheadKeys[kTypeAheadCapacity];
 // TrayUI::WndProc forwards this to CTaskBand::_HandleSearchVisibilityChange,
 // updates the Search monitor, unhides the tray, and resets its z-order.
 // Verified in Windows 11 Taskbar.dll; lParam is an HMONITOR, not a pointer.
@@ -116,10 +144,13 @@ void EndTaskbarReveal() {
     g_taskbarWindow = nullptr;
     g_taskbarSearchWindow = nullptr;
     g_taskbarNotified = false;
-    g_lastSearchCandidate = nullptr;
 }
 
-bool IsSearchWindow(HWND window) {
+// Recognizes Search by process and class. Ambiguous on its own: newer builds
+// host Search in ShellHost.exe and Start in SearchHost.exe (Search's process
+// on older builds), and the new Run dialog uses Search's ShellHost frame
+// class. IsSearchWindow narrows this to the window Search actually uses.
+bool LooksLikeSearchWindow(HWND window) {
     DWORD pid = 0;
     WCHAR className[64] = {};
     GetClassNameW(window, className, ARRAYSIZE(className));
@@ -169,6 +200,45 @@ bool IsSearchWindow(HWND window) {
            _wcsicmp(name, L"SearchUI.exe") == 0;
 }
 
+// The window that took the foreground after our last Search command, if it
+// looks like Search. Search keeps that window (hidden) between uses, so it
+// identifies Search from then on, and Start or the Run dialog no longer count.
+// Until a Search command has been seen to open it, LooksLikeSearchWindow
+// decides. Hook thread only.
+HWND g_searchWindow;
+HWND g_searchLearnExclude;
+ULONGLONG g_searchLearnUntil;
+
+// Runs after a Search command, on foreground changes and Search checks.
+void LearnSearchWindow() {
+    if (!g_searchLearnUntil) {
+        return;
+    }
+    if (GetTickCount64() >= g_searchLearnUntil) {
+        g_searchLearnUntil = 0;
+        return;
+    }
+    HWND foreground = GetForegroundWindow();
+    // The window in front when we asked (e.g. Start) isn't Search.
+    if (foreground == g_searchLearnExclude || !LooksLikeSearchWindow(foreground)) {
+        return;
+    }
+    g_searchLearnUntil = 0;
+    if (foreground != g_searchWindow) {
+        g_searchWindow = foreground;
+        Wh_Log(L"Search window: HWND=%p", foreground);
+    }
+}
+
+bool IsSearchWindow(HWND window) {
+    LearnSearchWindow();
+    const bool looksLike = LooksLikeSearchWindow(window);  // Also logs.
+    if (g_searchWindow && !IsWindow(g_searchWindow)) {
+        g_searchWindow = nullptr;  // Search's host restarted: learn again.
+    }
+    return g_searchWindow ? window == g_searchWindow : looksLike;
+}
+
 void CheckTaskbarReveal() {
     if (!g_taskbarTimer) {
         return;
@@ -198,6 +268,30 @@ void CheckTaskbarReveal() {
     }
 }
 
+// Taskbar replacements such as RetroBar (ManagedShell) create their own
+// topmost Shell_TrayWnd to receive tray icons, and FindWindow returns
+// whichever is highest. Prefer the one in the desktop's process (Explorer),
+// falling back to the first found when Explorer isn't the shell.
+HWND FindExplorerTaskbar() {
+    DWORD shellProcess = 0;
+    if (HWND shell = GetShellWindow()) {
+        GetWindowThreadProcessId(shell, &shellProcess);
+    }
+    HWND first = nullptr;
+    HWND window = nullptr;
+    while ((window = FindWindowExW(nullptr, window, L"Shell_TrayWnd", nullptr))) {
+        DWORD process = 0;
+        if (shellProcess && GetWindowThreadProcessId(window, &process) &&
+            process == shellProcess) {
+            return window;
+        }
+        if (!first) {
+            first = window;
+        }
+    }
+    return first;
+}
+
 void PrepareTaskbarReveal() {
     EndTaskbarReveal();
     if (!g_showTaskbar) {
@@ -209,7 +303,7 @@ void PrepareTaskbarReveal() {
         return;
     }
     // The primary tray forwards this notification to secondary taskbars too.
-    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    HWND taskbar = FindExplorerTaskbar();
     // The message is only verified on the Windows 11 XAML taskbar, not on
     // Windows 10 or a restored Windows 10 taskbar (e.g. ExplorerPatcher).
     if (!taskbar ||
@@ -297,7 +391,7 @@ bool Inject(INPUT* inputs, UINT count) {
         return true;
     }
     // Release any key-downs that made it into a partially accepted batch.
-    INPUT releases[32] = {};
+    INPUT releases[3 * (kTypeAheadCapacity + 1)] = {};
     UINT releaseCount = 0;
     for (UINT i = 0; i < sent; ++i) {
         if (!(inputs[i].ki.dwFlags & KEYEVENTF_KEYUP)) {
@@ -316,139 +410,211 @@ bool Inject(INPUT* inputs, UINT count) {
     return false;
 }
 
-// All COM objects are created, used, and released exclusively on this MTA.
-class SearchClient {
-    template<typename T> using ComPtr = Microsoft::WRL::ComPtr<T>;
-    ComPtr<IUIAutomation> automation;
-    ComPtr<IUIAutomationElement> button;
-    ComPtr<IUIAutomationTogglePattern> toggle;
-    HWND taskbar = nullptr;
-    DWORD taskbarProcess = 0;
-
-    void Invalidate() {
-        toggle.Reset();
-        button.Reset();
+void StopTypeAhead() {
+    if (g_typeAheadTimer) {
+        KillTimer(nullptr, g_typeAheadTimer);
+        g_typeAheadTimer = 0;
     }
+    g_typeAheadActive = false;
+    g_typeAheadCount = 0;
+}
 
-    HRESULT Resolve() {
-        HWND window = FindWindowW(L"Shell_TrayWnd", nullptr);
-        DWORD process = 0;
-        if (window) GetWindowThreadProcessId(window, &process);
-        if (window != taskbar || process != taskbarProcess) {
-            Invalidate();
-            taskbar = window;
-            taskbarProcess = process;
+// Replays the held keys to whichever window is foreground, followed by an
+// optional extra event, and stops holding keys. Stops first so that nothing
+// sent here can be held again.
+bool FlushTypeAhead(const wchar_t* reason, const BufferedKey* trailing = nullptr,
+                    bool tagTrailing = true) {
+    if (!g_typeAheadActive && !trailing) {
+        return true;
+    }
+    INPUT inputs[kTypeAheadCapacity + 1];
+    UINT count = 0;
+    const auto add = [&](const BufferedKey& event, bool tag) {
+        DWORD flags = event.up ? KEYEVENTF_KEYUP : 0;
+        if (event.extended) {
+            flags |= KEYEVENTF_EXTENDEDKEY;
         }
-        if (!window) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
-        if (toggle) return S_OK;
-        HRESULT hr = S_OK;
-        if (!automation) {
-            hr = CoCreateInstance(CLSID_CUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
-                                  IID_PPV_ARGS(&automation));
-            if (FAILED(hr)) return hr;
+        if (event.vk == VK_PACKET) {
+            // Text sent with KEYEVENTF_UNICODE reaches the hook as VK_PACKET
+            // with the UTF-16 unit in the scan code; resend it as such.
+            inputs[count] = KeyboardInput(
+                0, (event.up ? KEYEVENTF_KEYUP : 0) | KEYEVENTF_UNICODE,
+                event.scan);
+        } else {
+            inputs[count] = KeyboardInput(event.vk, flags, event.scan);
         }
-        ComPtr<IUIAutomationElement> root;
-        hr = automation->ElementFromHandle(window, &root);
-        if (FAILED(hr)) return hr;
-        VARIANT id;
-        VariantInit(&id);
-        id.vt = VT_BSTR;
-        id.bstrVal = SysAllocString(L"SearchButton");
-        if (!id.bstrVal) return E_OUTOFMEMORY;
-        ComPtr<IUIAutomationCondition> condition;
-        hr = automation->CreatePropertyCondition(UIA_AutomationIdPropertyId, id, &condition);
-        VariantClear(&id);
-        if (FAILED(hr)) return hr;
-        hr = root->FindFirst(TreeScope_Descendants, condition.Get(), button.ReleaseAndGetAddressOf());
-        if (FAILED(hr)) return hr;
-        if (!button) return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
-        hr = button->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(&toggle));
-        // A button without Toggle must fail so the SearchCommand fallback runs.
-        if (SUCCEEDED(hr) && !toggle) hr = E_NOINTERFACE;
-        return hr;
-    }
-
-public:
-    static HRESULT ShellSearch() {
-        CLSID clsid;
-        HRESULT hr = CLSIDFromProgID(L"Shell.Application", &clsid);
-        if (FAILED(hr)) return hr;
-        ComPtr<IDispatch> shell;
-        hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
-                              IID_PPV_ARGS(&shell));
-        if (FAILED(hr)) return hr;
-        LPOLESTR name = const_cast<LPOLESTR>(L"SearchCommand");
-        DISPID dispid;
-        hr = shell->GetIDsOfNames(IID_NULL, &name, 1, LOCALE_USER_DEFAULT, &dispid);
-        if (FAILED(hr)) return hr;
-        DISPPARAMS args = {};
-        return shell->Invoke(dispid, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD,
-                             &args, nullptr, nullptr, nullptr);
-    }
-
-    HRESULT Open() {
-        HRESULT hr = E_FAIL;
-        for (int attempt = 0; attempt < 2; ++attempt) {
-            hr = Resolve();
-            if (SUCCEEDED(hr)) hr = toggle->Toggle();
-            if (SUCCEEDED(hr)) {
-                Wh_Log(L"Search: taskbar Toggle succeeded");
-                return hr;
-            }
-            Invalidate();
-            if (hr != static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE) &&
-                hr != static_cast<HRESULT>(RPC_E_DISCONNECTED)) break;
-            Wh_Log(L"Search: stale UIA object (0x%08X), attempt %d", hr, attempt + 1);
+        if (event.injected) {
+            // Keep the sender's dwExtraInfo: remappers (PowerToys, AutoHotkey)
+            // mark their output with it so their own hooks skip it, and would
+            // remap it again if it carried our tag. The replay isn't held
+            // again: type-ahead is already stopped, so it takes the injected
+            // pass-through path in KeyboardProc.
+            inputs[count].ki.dwExtraInfo = event.extraInfo;
+        } else if (!tag) {
+            inputs[count].ki.dwExtraInfo = 0;
         }
-        Wh_Log(L"Search: UIA failed (0x%08X); using SearchCommand", hr);
-        hr = ShellSearch();
-        Wh_Log(L"Search: SearchCommand result 0x%08X", hr);
-        return hr;
+        ++count;
+    };
+    for (UINT i = 0; i < g_typeAheadCount; ++i) {
+        add(g_typeAheadKeys[i], true);
     }
-};
+    const UINT held = count;
+    if (trailing) {
+        add(*trailing, tagTrailing);
+    }
+    StopTypeAhead();
+    if (!count) {
+        return true;
+    }
+    if (held) {
+        Wh_Log(L"Type-ahead: replaying %u key events (%s)", held, reason);
+    }
+    return Inject(inputs, count);
+}
 
-DWORD WINAPI SearchThread(void*) {
-    const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    g_searchInitialized = SUCCEEDED(hr);
-    SetEvent(g_searchReady);
-    if (FAILED(hr)) {
-        Wh_Log(L"Search: COM initialization failed (0x%08X)", hr);
-        return 0;
+void StartTypeAhead() {
+    FlushTypeAhead(L"re-armed");
+    g_typeAheadTimer = SetTimer(nullptr, 0, 50, nullptr);
+    if (!g_typeAheadTimer) {
+        Wh_Log(L"Could not start type-ahead (error %lu)", GetLastError());
+        return;
     }
-    {
-        SearchClient client;
-        HANDLE waits[] = {g_searchStop, g_searchRequests};
-        while (WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
-            client.Open();
-        }
+    g_typeAheadDeadline = GetTickCount64() + 1500;
+    g_typeAheadActive = true;
+}
+
+// Holds a key event; false if it must pass through instead.
+bool BufferTypeAhead(const KBDLLHOOKSTRUCT& key, bool up) {
+    const BufferedKey event = {static_cast<WORD>(key.vkCode),
+                               static_cast<WORD>(key.scanCode),
+                               (key.flags & LLKHF_EXTENDED) != 0, up,
+                               (key.flags & LLKHF_INJECTED) != 0,
+                               key.dwExtraInfo};
+    if (g_typeAheadCount == kTypeAheadCapacity) {
+        return FlushTypeAhead(L"buffer full", &event);
     }
-    CoUninitialize();
-    return 0;
+    if (GetTickCount64() >= g_typeAheadDeadline) {
+        // The timer can lag behind a busy message queue.
+        return FlushTypeAhead(L"timed out", &event);
+    }
+    g_typeAheadKeys[g_typeAheadCount++] = event;
+    return true;
+}
+
+void CheckTypeAhead() {
+    if (!g_typeAheadActive) {
+        return;
+    }
+    if (IsSearchWindow(GetForegroundWindow())) {
+        FlushTypeAhead(L"Search focused");
+    } else if (GetTickCount64() >= g_typeAheadDeadline) {
+        FlushTypeAhead(L"timed out");
+    }
+}
+
+// What Shell.Application's SearchCommand does (shell32
+// CShellDispatch::_TrayCommand): let the taskbar's process take the
+// foreground, then post it WM_COMMAND 0x207. Done here directly so both go to
+// Explorer's taskbar; shell32 uses FindWindow, which can pick a taskbar
+// replacement's tray window instead and grant it the foreground. Opens Search
+// whether or not the taskbar Search button is shown, and needs no COM or UI
+// Automation (the Search button's Toggle, used up to 1.2, took 5-30 ms a tap).
+constexpr WPARAM kTraySearchCommand = 0x207;
+
+HRESULT TraySearchCommand() {
+    HWND taskbar = FindExplorerTaskbar();
+    if (!taskbar) {
+        return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+    }
+    DWORD process = 0;
+    if (GetWindowThreadProcessId(taskbar, &process)) {
+        // Fails harmlessly when we may not set the foreground ourselves.
+        AllowSetForegroundWindow(process);
+    }
+    if (!PostMessageW(taskbar, WM_COMMAND, kTraySearchCommand, 0)) {
+        const DWORD error = GetLastError();
+        return error ? HRESULT_FROM_WIN32(error) : E_FAIL;
+    }
+    return S_OK;
+}
+
+// Search's window stays in the foreground for a moment while it closes. A tap
+// then means "open again", not another Escape (which could land in the window
+// behind it), so the open waits until the closing window leaves the
+// foreground. Hook thread only.
+constexpr ULONGLONG kSearchClosingMs = 500;
+HWND g_dismissedSearch;
+ULONGLONG g_dismissedAt;
+bool g_openPending;
+
+void RequestSearch() {
+    PrepareTaskbarReveal();
+    // Posting never blocks, so this runs on the hook thread.
+    const HRESULT hr = TraySearchCommand();
+    if (SUCCEEDED(hr)) {
+        g_searchLearnExclude = GetForegroundWindow();
+        g_searchLearnUntil = GetTickCount64() + 1500;
+    } else {
+        Wh_Log(L"Search: could not send the taskbar Search command (0x%08X)", hr);
+        EndTaskbarReveal();
+        FlushTypeAhead(L"Search not opened");
+    }
+}
+
+// Runs on foreground changes: opens Search once the closing one has left.
+void CheckPendingOpen() {
+    if (!g_dismissedSearch || GetForegroundWindow() == g_dismissedSearch) {
+        return;
+    }
+    g_dismissedSearch = nullptr;
+    if (!g_openPending) {
+        return;
+    }
+    g_openPending = false;
+    if (GetTickCount64() - g_dismissedAt >= 2 * kSearchClosingMs) {
+        Wh_Log(L"Search: closed too late; not reopening");
+        return;
+    }
+    Wh_Log(L"Search: reopening after it closed");
+    StartTypeAhead();
+    RequestSearch();
 }
 
 void OpenSearch() {
-    // SearchCommand only opens Search. Handle dismissal on the input thread,
-    // before queuing COM work, so the hidden-button fallback also toggles.
-    // Do not delay Escape behind UIA calls that might outlive Search's focus.
-    if (IsSearchWindow(GetForegroundWindow())) {
+    // The Search command only opens Search, so a tap on focused Search closes
+    // it with Escape instead.
+    HWND foreground = GetForegroundWindow();
+    if (IsSearchWindow(foreground)) {
+        if (foreground == g_dismissedSearch &&
+            GetTickCount64() - g_dismissedAt < kSearchClosingMs) {
+            // Taps alternate: one while an open is pending cancels it.
+            g_openPending = !g_openPending;
+            // Wh_Log needs a literal format string.
+            Wh_Log(L"Search: %s", g_openPending
+                                      ? L"closing; reopening once it has"
+                                      : L"reopen cancelled");
+            FlushTypeAhead(L"Search closing");
+            return;
+        }
         INPUT escape[] = {
             KeyboardInput(VK_ESCAPE),
             KeyboardInput(VK_ESCAPE, KEYEVENTF_KEYUP),
         };
         if (Inject(escape, ARRAYSIZE(escape))) {
             EndTaskbarReveal();
+            g_dismissedSearch = foreground;
+            g_dismissedAt = GetTickCount64();
+            g_openPending = false;
             Wh_Log(L"Search: dismissed focused Search with Escape");
         } else {
             Wh_Log(L"Search: could not send Escape");
         }
+        FlushTypeAhead(L"Search dismissed");
         return;
     }
-    PrepareTaskbarReveal();
-    // Auto-reset event: taps made while a UIA call is slow coalesce into one.
-    if (!SetEvent(g_searchRequests)) {
-        Wh_Log(L"Could not queue Search (error %lu)", GetLastError());
-        EndTaskbarReveal();
-    }
+    g_dismissedSearch = nullptr;
+    g_openPending = false;
+    RequestSearch();
 }
 
 void ResetKeyTracking() {
@@ -477,7 +643,26 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
     if (!g_hasElevatedInputAccess &&
         (!g_canRemapForeground || GetForegroundWindow() != g_cachedForeground)) {
         // Inaccessible/elevated foreground windows retain their original input.
+        // This also runs when Search takes the foreground before the
+        // foreground event refreshes the cache. Replay this key after the held
+        // ones so it can't overtake them (a Win press would otherwise turn
+        // them into shortcuts). A Win press is re-sent untagged so the hook
+        // tracks it again. Pass the key through if injection fails.
+        bool replayed = false;
+        if (g_typeAheadActive && g_typeAheadCount &&
+            !(key.flags & LLKHF_INJECTED)) {
+            const BufferedKey event = {static_cast<WORD>(key.vkCode),
+                                       static_cast<WORD>(key.scanCode),
+                                       (key.flags & LLKHF_EXTENDED) != 0, up};
+            replayed = FlushTypeAhead(L"foreground changed", &event,
+                                      !IsWindowsKey(key.vkCode));
+        } else {
+            FlushTypeAhead(L"foreground changed");
+        }
         ResetKeyTracking();
+        if (replayed) {
+            return 1;
+        }
         if (IsWindowsKey(key.vkCode) && down) {
             // Record the held Win so autorepeats after focus moves to an
             // accessible window aren't mistaken for a fresh press (and a tap).
@@ -491,11 +676,28 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
         // A down outside our desktop/access scope has no tracked tap.
         return CallNextHookEx(nullptr, code, message, param);
     }
+    if (win && down && g_typeAheadActive && !g_keys[key.vkCode]) {
+        // A new Win press ends type-ahead. Replay the held keys ahead of it, so
+        // none lands after Win down as a shortcut, then re-send the press for
+        // the hook to track (g_keys isn't set here, so it isn't a repeat).
+        if (!g_typeAheadCount) {
+            StopTypeAhead();
+        } else {
+            const BufferedKey press = {static_cast<WORD>(key.vkCode),
+                                       static_cast<WORD>(key.scanCode), true, false};
+            if (FlushTypeAhead(L"Windows key pressed", &press, false)) {
+                return 1;
+            }
+        }
+    }
     if (!win && (key.flags & LLKHF_INJECTED)) {
         // Other apps' injected keys (AltSnap's kill key, PowerToys remaps)
         // never autorepeat and may lack a matching up, so they aren't
         // recorded in g_keys: each down is a fresh press and can't leave a
         // stale record that makes a later physical press look like a repeat.
+        // They are still held during type-ahead, in order with the physical
+        // keys: passing them through would let a remapped key overtake the
+        // held ones and reach Search out of order.
         if (down) {
             g_tap[0] = g_tap[1] = false;
             if (!IsModifierKey(key.vkCode)) {
@@ -505,6 +707,13 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
                     }
                 }
             }
+        }
+        // Keys from lower-integrity processes aren't held: the replay comes
+        // from this process, at its integrity level (elevated or UIAccess),
+        // and could reach a window their sender can't.
+        if (g_typeAheadActive && !(key.flags & LLKHF_LOWER_IL_INJECTED) &&
+            BufferTypeAhead(key, up)) {
+            return 1;
         }
         return CallNextHookEx(nullptr, code, message, param);
     }
@@ -517,12 +726,20 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
         g_keys[key.vkCode] = true;
         if (win) {
             if (repeat) {
+                if ((key.flags & LLKHF_INJECTED) && g_tap[index] &&
+                    key.time - g_winDownTime[index] < kStartButtonRepeatMs) {
+                    // A Start button: pass its real releases through.
+                    g_tap[index] = false;
+                    g_shortcutUsed[index] = true;
+                    Wh_Log(L"Start button input detected; leaving Start alone");
+                }
                 return CallNextHookEx(nullptr, code, message, param);
             }
             // Any other key (including the other Win) cancels a tap.
             g_tap[0] = g_tap[1] = false;
             g_tap[index] = true;
             g_shortcutUsed[index] = false;
+            g_winDownTime[index] = key.time;
             PostThreadMessageW(g_threadId, kSyncMouseHookMessage, 0, 0);
         } else if (!repeat || !IsModifierKey(key.vkCode)) {
             // A fresh key down (a modifier too, which is how Win+Shift gets a
@@ -551,6 +768,11 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
                 // returns, rather than during the physical Win-up callback.
                 if (!PostThreadMessageW(g_threadId, kOpenSearchMessage, 0, 0)) {
                     Wh_Log(L"Could not queue Search (error %lu)", GetLastError());
+                } else if (!IsSearchWindow(GetForegroundWindow())) {
+                    // Hold the next keys until Search has focus. Armed here,
+                    // not when the message is handled: later keys can reach
+                    // this hook first. A tap on focused Search closes it.
+                    StartTypeAhead();
                 }
             }
             if (shortcutUsed) {
@@ -567,6 +789,9 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
                 return 1;
             }
         }
+    }
+    if (!win && g_typeAheadActive && BufferTypeAhead(key, up)) {
+        return 1;
     }
     return CallNextHookEx(nullptr, code, message, param);
 }
@@ -638,15 +863,35 @@ void RefreshForegroundAccess() {
     }
 }
 
+void HandleOpenSearch() {
+    RefreshForegroundAccess();
+    if (!g_canRemapForeground) {
+        FlushTypeAhead(L"Search not opened");
+        return;
+    }
+    OpenSearch();
+}
+
 void CALLBACK InputContextChanged(HWINEVENTHOOK, DWORD event, HWND, LONG,
                                   LONG, DWORD, DWORD) {
     if (event == EVENT_SYSTEM_DESKTOPSWITCH) {
         // Releases on the lock screen/UAC desktop are invisible to our hook.
         ResetKeyTracking();
         EndTaskbarReveal();
+        if (g_typeAheadActive) {
+            // Held keys belong to the old desktop (lock screen/UAC).
+            Wh_Log(L"Type-ahead: discarded %u key events (desktop switch)",
+                   g_typeAheadCount);
+            StopTypeAhead();
+        }
+        g_dismissedSearch = nullptr;
+        g_openPending = false;
     }
     RefreshForegroundAccess();
+    LearnSearchWindow();
     CheckTaskbarReveal();
+    CheckTypeAhead();
+    CheckPendingOpen();
 }
 
 DWORD WINAPI HookThread(void*) {
@@ -685,22 +930,24 @@ DWORD WINAPI HookThread(void*) {
                 CheckTaskbarReveal();
                 continue;
             }
+            if (message.message == WM_TIMER && g_typeAheadTimer &&
+                message.wParam == g_typeAheadTimer) {
+                CheckTypeAhead();
+                continue;
+            }
             if (message.message == kSyncMouseHookMessage) {
                 SyncMouseHook(mouse, module);
                 continue;
             }
             if (message.message == kOpenSearchMessage) {
-                RefreshForegroundAccess();
-                if (!g_canRemapForeground) {
-                    continue;
-                }
-                OpenSearch();
+                HandleOpenSearch();
                 continue;
             }
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
     }
+    FlushTypeAhead(L"mod unloading");
     EndTaskbarReveal();
     if (keyboard) {
         UnhookWindowsHookEx(keyboard);
@@ -736,18 +983,6 @@ void Cleanup() {
         CloseHandle(g_thread);
         g_thread = nullptr;
     }
-    if (g_searchStop) SetEvent(g_searchStop);
-    if (g_searchThread) {
-        // Do not unload the DLL while a COM call is executing.
-        WaitForSingleObject(g_searchThread, INFINITE);
-        CloseHandle(g_searchThread);
-        g_searchThread = nullptr;
-    }
-    for (HANDLE* handle : {&g_searchReady, &g_searchRequests, &g_searchStop}) {
-        if (*handle) CloseHandle(*handle);
-        *handle = nullptr;
-    }
-    g_searchInitialized = false;
     if (g_ready) {
         CloseHandle(g_ready);
         g_ready = nullptr;
@@ -777,23 +1012,6 @@ bool HasElevatedInputAccess() {
 BOOL WhTool_ModInit() {
     g_showTaskbar = Wh_GetIntSetting(L"showTaskbarWithSearch") != 0;
     g_hasElevatedInputAccess = HasElevatedInputAccess();
-    g_searchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_searchReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_searchRequests = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_searchStop || !g_searchReady || !g_searchRequests) {
-        Cleanup();
-        return FALSE;
-    }
-    g_searchThread = CreateThread(nullptr, 0, SearchThread, nullptr, 0, nullptr);
-    if (!g_searchThread) {
-        Cleanup();
-        return FALSE;
-    }
-    WaitForSingleObject(g_searchReady, INFINITE);
-    if (!g_searchInitialized) {
-        Cleanup();
-        return FALSE;
-    }
     g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_ready) {
         Cleanup();

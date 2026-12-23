@@ -1,6 +1,13 @@
 // ==WindhawkMod==
 // @id              explorer-new-look
 // @name            Explorer New Look
+// @version         1.2.0
+// @author          DanRotaru
+// @github          https://github.com/DanRotaru
+// @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
+// @homepage        https://dan13.me/
+// @include         explorer.exe
+// @architecture    x86-64
 // @description     A modern Windows 11 File Explorer layout: a Mica sidebar with a Home page, favorites, drives and a shelf, a rounded content panel, themes, a custom context menu and the git branch
 // @description:ru-RU  Современный вид Проводника Windows 11: боковая панель Mica с главной страницей, избранным, дисками и полкой, скруглённая панель содержимого, темы, собственное контекстное меню и ветка git
 // @description:fr-FR  Une disposition moderne de l'Explorateur de fichiers de Windows 11 : une barre latérale Mica avec une page d'accueil, des favoris, les lecteurs et une étagère, un panneau de contenu arrondi, des thèmes, un menu contextuel personnalisé et la branche git
@@ -10,13 +17,6 @@
 // @description:pt-BR  Um visual moderno para o Explorador de Arquivos do Windows 11: uma barra lateral Mica com página inicial, favoritos, unidades e uma prateleira, um painel de conteúdo arredondado, temas, um menu de contexto personalizado e o branch do git
 // @description:it-IT  Un layout moderno per Esplora file di Windows 11: una barra laterale Mica con pagina Home, preferiti, unità e una mensola, un pannello dei contenuti arrotondato, temi, un menu di scelta rapida personalizzato e il branch git
 // @description:pl-PL  Nowoczesny układ Eksploratora plików w Windows 11: pasek boczny Mica ze stroną główną, ulubionymi, dyskami i półką, zaokrąglony panel zawartości, motywy, własne menu kontekstowe i gałąź git
-// @version         1.1.0
-// @author          DanRotaru
-// @github          https://github.com/DanRotaru
-// @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
-// @homepage        https://dan13.me/
-// @include         explorer.exe
-// @architecture    x86-64
 // @compilerOptions -lcomctl32 -lcomdlg32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lhid -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -lshcore -luser32 -luuid -lurlmon -luxtheme -lwindowscodecs
 // @license         MIT
 // ==/WindhawkMod==
@@ -38,7 +38,7 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 - **Mica sidebar** - replaces the navigation pane with Home, your Quick access **favorites** as a grid of tiles, your **drives**, a **shelf** and a Settings button. Collapse it to an icon rail with the button left of the tabs or **Ctrl+B**, or hide every section to keep only the panel.
 - **Your own Home page** - pin folders, files, apps, commands and websites, optionally grouped by type, with custom names, icons, arguments and *Run as administrator*.
 - **Rounded content panel** - holds the address bar, the command bar and the file list, with the backdrop showing through it and around it. The address bar, the search box and the command bar can each be hidden, and the address bar can show the full path as text instead of the breadcrumb.
-- **Themes** - 20 accent and tint themes (Windows, Arke orange, Blue, Ocean, Midnight, Mocha, AMOLED, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.
+- **Themes** - 20 accent and tint themes (Windows, Orange, Blue, Ocean, Midnight, Mocha, AMOLED, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.
 - **Dark or light mode** - File Explorer in dark mode (the default), light mode, or following Windows, whatever the Windows app mode is.
 - **Shelf** - drop files on it from any window and drag them out again into another folder later.
 - **Custom context menu** - **Alt+right-click** in the file list for your own menu of programs, folders, URLs and built-in actions, with placeholders for the selection and the current folder.
@@ -51,6 +51,7 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 - **Touchpad swipe navigation** - swipe sideways with two fingers on a precision touchpad: fingers moving right go back, moving left go forward.
 - **No change file extension warning** - optionally renames files to another extension without asking first (off by default).
 - **Which program is using a file** - when File Explorer says a file or folder is in use, a second window lists the programs using it, with their full paths and the item's path, and can end them and try again, or open Task Manager.
+- **Folder sizes in the file list** - optionally, the Size column shows the size of folders too, counted in the background (local drives only, off by default).
 - **Tabs alignment** - the tabs start at the left of the window or line up with the content panel.
 - **Default folder & single window** - open new windows on Home, This PC or a folder of your choice, and optionally open folders as tabs of the existing window.
 - **Split view (beta)** - two panes side by side in one window.
@@ -77,7 +78,7 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 ## Sidebar
 
 - **Favorites** are the folders pinned to Quick access. Click one to open it in the current tab, middle-click to open it in a new window, and right-click for its shell context menu (including *Unpin from Quick access*). Drop files and folders on a favorite to move them into it (like in File Explorer's navigation pane: moved on the same drive and copied to another one, Shift or Ctrl to choose, right drag for a menu). Drop folders between the favorites (or on the edge of a tile) to pin them, and drag a favorite to move it; the order is kept by the mod (newly pinned folders go last). Show them as a grid or a list, with or without names.
-- **This PC** lists your drives (collapsible), and optionally your user name above them, which opens your profile folder.
+- **This PC** lists your drives (collapsible), and optionally your user name above them, which opens your profile folder. **Expand folders in This PC** (on by default) adds an arrow next to each drive which shows its folders as a tree, like File Explorer's navigation pane.
 - **Shelf** - see below.
 - **Settings** opens the mod's settings window.
 - Separators can be shown after Home, the favorites, This PC and the shelf (Sidebar page of the settings).
@@ -90,7 +91,7 @@ Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Exp
 
 ## Themes
 
-Pick a theme from the gallery of tiles at the top of the **Appearance** page. A theme sets the accent color (selection, highlights) and the tint of the sidebar, the top bar and the file list: Windows (system accent, neutral backdrop), Arke orange, Blue, Indigo, Purple, Pink, Red, Amber, Green, Teal, Graphite, Ocean, Sunset, Midnight, Mocha and Darken. The solid AMOLED (pure black in dark mode), File Explorer, Onyx and Slate themes cover the backdrop instead of tinting it.
+Pick a theme from the gallery of tiles at the top of the **Appearance** page. A theme sets the accent color (selection, highlights) and the tint of the sidebar, the top bar and the file list: Windows (system accent, neutral backdrop), Orange, Blue, Indigo, Purple, Pink, Red, Amber, Green, Teal, Graphite, Ocean, Sunset, Midnight, Mocha and Darken. The solid AMOLED (pure black in dark mode), File Explorer, Onyx and Slate themes cover the backdrop instead of tinting it.
 
 **Color mode** sets File Explorer (and the mod) to dark mode (the default) or light mode whatever the Windows *app mode* is, or makes it follow Windows. It applies to the whole explorer.exe process, so the desktop's menus follow it too. Windows already open may need to be reopened to fully switch.
 
@@ -544,7 +545,7 @@ The window edits the same settings as Windhawk, so both always show the same con
     koloru zaznaczenia mają pierwszeństwo.
   $options:
   - windows: Windows
-  - arkeOrange: Arke orange
+  - arkeOrange: Orange
   - blue: Blue
   - indigo: Indigo
   - purple: Purple
@@ -565,7 +566,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: Slate
   $options:ru-RU:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Оранжевый"
   - blue: "Синий"
   - indigo: "Индиго"
   - purple: "Фиолетовый"
@@ -586,7 +587,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Сланец"
   $options:fr-FR:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Orange"
   - blue: "Bleu"
   - indigo: "Indigo"
   - purple: "Violet"
@@ -607,7 +608,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Ardoise"
   $options:es-ES:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Naranja"
   - blue: "Azul"
   - indigo: "Índigo"
   - purple: "Morado"
@@ -628,7 +629,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Pizarra"
   $options:de-DE:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Orange"
   - blue: "Blau"
   - indigo: "Indigo"
   - purple: "Lila"
@@ -649,7 +650,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Schiefer"
   $options:ro-RO:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Portocaliu"
   - blue: "Albastru"
   - indigo: "Indigo"
   - purple: "Violet"
@@ -670,7 +671,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Ardezie"
   $options:pt-BR:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Laranja"
   - blue: "Azul"
   - indigo: "Índigo"
   - purple: "Roxo"
@@ -691,7 +692,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Ardósia"
   $options:it-IT:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Arancione"
   - blue: "Blu"
   - indigo: "Indaco"
   - purple: "Viola"
@@ -712,7 +713,7 @@ The window edits the same settings as Windhawk, so both always show the same con
   - slate: "Ardesia"
   $options:pl-PL:
   - windows: "Windows"
-  - arkeOrange: "Arke orange"
+  - arkeOrange: "Pomarańczowy"
   - blue: "Niebieski"
   - indigo: "Indygo"
   - purple: "Fioletowy"
@@ -1844,6 +1845,43 @@ The window edits the same settings as Windhawk, so both always show the same con
     $description:pl-PL: >-
       Twoja nazwa użytkownika nad dyskami; kliknij ją, aby otworzyć folder
       profilu
+  - driveFolderTree: true
+    $name: Expand folders in This PC
+    $name:ru-RU: "Разворачивать папки в Этом компьютере"
+    $name:fr-FR: "Développer les dossiers dans Ce PC"
+    $name:es-ES: "Expandir carpetas en Este equipo"
+    $name:de-DE: "Ordner in „Dieser PC“ aufklappen"
+    $name:ro-RO: "Extindere foldere în Acest PC"
+    $name:pt-BR: "Expandir pastas em Este Computador"
+    $name:it-IT: "Espandi le cartelle in Questo PC"
+    $name:pl-PL: "Rozwijaj foldery w Ten komputer"
+    $description: >-
+      An arrow next to each drive shows its folders as a tree, like File
+      Explorer's navigation pane
+    $description:ru-RU: >-
+      Стрелка рядом с каждым диском показывает его папки в виде дерева, как в
+      области навигации Проводника
+    $description:fr-FR: >-
+      Une flèche à côté de chaque lecteur affiche ses dossiers sous forme
+      d'arborescence, comme le volet de navigation de l'Explorateur
+    $description:es-ES: >-
+      Una flecha junto a cada unidad muestra sus carpetas en forma de árbol,
+      como el panel de navegación del Explorador
+    $description:de-DE: >-
+      Ein Pfeil neben jedem Laufwerk zeigt seine Ordner als Baum an, wie der
+      Navigationsbereich des Explorers
+    $description:ro-RO: >-
+      O săgeată lângă fiecare unitate îi afișează folderele ca arbore, ca
+      panoul de navigare din Explorer
+    $description:pt-BR: >-
+      Uma seta ao lado de cada unidade mostra suas pastas em árvore, como o
+      painel de navegação do Explorador
+    $description:it-IT: >-
+      Una freccia accanto a ogni unità ne mostra le cartelle ad albero, come il
+      riquadro di spostamento di Esplora file
+    $description:pl-PL: >-
+      Strzałka obok każdego dysku pokazuje jego foldery w postaci drzewa, jak
+      okienko nawigacji Eksploratora
   - showOneDrive: false
     $name: Show OneDrive
     $name:ru-RU: "Показывать OneDrive"
@@ -1874,6 +1912,46 @@ The window edits the same settings as Windhawk, so both always show the same con
     $description:pl-PL: >-
       Na pasku bocznym po Ten komputer, gdy usługa OneDrive jest
       skonfigurowana
+  - showOneDriveOrg: false
+    $name: Show organizational OneDrive
+    $name:ru-RU: "Показывать OneDrive организации"
+    $name:fr-FR: "Afficher OneDrive de l'organisation"
+    $name:es-ES: "Mostrar OneDrive de la organización"
+    $name:de-DE: "OneDrive der Organisation anzeigen"
+    $name:ro-RO: "Afișare OneDrive al organizației"
+    $name:pt-BR: "Mostrar OneDrive da organização"
+    $name:it-IT: "Mostra OneDrive dell'organizzazione"
+    $name:pl-PL: "Pokaż OneDrive organizacji"
+    $description: >-
+      The OneDrive of a work or school account and the organization's synced
+      folders, in the sidebar after This PC
+    $description:ru-RU: >-
+      OneDrive рабочей или учебной учётной записи и синхронизированные папки
+      организации на боковой панели после Этого компьютера
+    $description:fr-FR: >-
+      Le OneDrive d'un compte professionnel ou scolaire et les dossiers
+      synchronisés de l'organisation, dans la barre latérale après Ce PC
+    $description:es-ES: >-
+      El OneDrive de una cuenta profesional o educativa y las carpetas
+      sincronizadas de la organización, en la barra lateral después de Este
+      equipo
+    $description:de-DE: >-
+      Das OneDrive eines Geschäfts-, Schul- oder Unikontos und die
+      synchronisierten Ordner der Organisation, in der Seitenleiste nach
+      „Dieser PC“
+    $description:ro-RO: >-
+      OneDrive-ul unui cont de la serviciu sau de la școală și folderele
+      sincronizate ale organizației, în bara laterală după Acest PC
+    $description:pt-BR: >-
+      O OneDrive de uma conta corporativa ou de estudante e as pastas
+      sincronizadas da organização, na barra lateral depois de Este Computador
+    $description:it-IT: >-
+      Il OneDrive di un account aziendale o dell'istituto di istruzione e le
+      cartelle sincronizzate dell'organizzazione, nella barra laterale dopo
+      Questo PC
+    $description:pl-PL: >-
+      OneDrive konta służbowego lub szkolnego i zsynchronizowane foldery
+      organizacji na pasku bocznym po Ten komputer
   - showNetwork: false
     $name: Show Network
     $name:ru-RU: "Показывать Сеть"
@@ -2670,6 +2748,56 @@ The window edits the same settings as Windhawk, so both always show the same con
     Gdy Eksplorator plików zgłasza, że plik lub folder jest w użyciu, drugie
     okno pokazuje, które programy go używają, wraz z ich ścieżkami, i może je
     zakończyć oraz ponowić próbę
+- showFolderSizeColumn: false
+  $name: Show folder sizes in the file list
+  $name:ru-RU: "Показывать размер папок в списке файлов"
+  $name:fr-FR: "Afficher la taille des dossiers dans la liste des fichiers"
+  $name:es-ES: "Mostrar el tamaño de las carpetas en la lista de archivos"
+  $name:de-DE: "Ordnergrößen in der Dateiliste anzeigen"
+  $name:ro-RO: "Afișare dimensiune foldere în lista de fișiere"
+  $name:pt-BR: "Mostrar o tamanho das pastas na lista de arquivos"
+  $name:it-IT: "Mostra le dimensioni delle cartelle nell'elenco dei file"
+  $name:pl-PL: "Pokazuj rozmiar folderów na liście plików"
+  $description: >-
+    The Size column of the file list shows the size of folders too, not only
+    the bottom of the panel. Folders on local drives are counted in the
+    background, so large ones take a moment to show
+  $description:ru-RU: >-
+    Столбец «Размер» в списке файлов показывает и размер папок, а не только
+    нижняя часть панели. Папки на локальных дисках подсчитываются в фоне,
+    поэтому размер больших папок появляется не сразу
+  $description:fr-FR: >-
+    La colonne Taille de la liste des fichiers affiche aussi la taille des
+    dossiers, et plus seulement le bas du panneau. Les dossiers des lecteurs
+    locaux sont comptés en arrière-plan ; les plus gros mettent donc un moment
+    à s'afficher
+  $description:es-ES: >-
+    La columna Tamaño de la lista de archivos muestra también el tamaño de las
+    carpetas, no solo la parte inferior del panel. Las carpetas de las
+    unidades locales se calculan en segundo plano, así que las grandes tardan
+    un momento en mostrarse
+  $description:de-DE: >-
+    Die Spalte „Größe“ der Dateiliste zeigt auch die Größe von Ordnern, nicht
+    nur der untere Rand des Bereichs. Ordner auf lokalen Laufwerken werden im
+    Hintergrund gezählt; bei großen dauert es daher einen Moment
+  $description:ro-RO: >-
+    Coloana Dimensiune din lista de fișiere arată și dimensiunea folderelor,
+    nu doar partea de jos a panoului. Folderele de pe unitățile locale sunt
+    calculate în fundal, așa că cele mari apar după câteva momente
+  $description:pt-BR: >-
+    A coluna Tamanho da lista de arquivos também mostra o tamanho das pastas,
+    não só a parte inferior do painel. As pastas em unidades locais são
+    calculadas em segundo plano, então as grandes demoram um pouco para
+    aparecer
+  $description:it-IT: >-
+    La colonna Dimensione dell'elenco dei file mostra anche le dimensioni
+    delle cartelle, non solo la parte inferiore del pannello. Le cartelle
+    sulle unità locali vengono calcolate in background, quindi quelle grandi
+    richiedono qualche istante
+  $description:pl-PL: >-
+    Kolumna Rozmiar na liście plików pokazuje także rozmiar folderów, a nie
+    tylko dół panelu. Foldery na dyskach lokalnych są zliczane w tle, więc
+    rozmiar dużych pojawia się po chwili
 - defaultFolder: explorer
   $name: Default folder
   $name:ru-RU: "Папка по умолчанию"
@@ -3543,8 +3671,10 @@ The window edits the same settings as Windhawk, so both always show the same con
 #include <cmath>
 #include <functional>
 #include <ctime>
+#include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <tuple>
@@ -3996,7 +4126,10 @@ struct Settings {
     int favoriteColumns = 3;
     bool showDrives = true;
     bool showUserFolder = false;
+    // The drives in This PC expand to their folders, like the navigation pane.
+    bool driveFolderTree = true;
     bool showOneDrive = false;
+    bool showOneDriveOrg = false;
     bool showNetwork = false;
     bool showOtherDevices = false;
     bool showShelf = true;
@@ -4034,6 +4167,7 @@ struct Settings {
     bool touchpadSwipe = true;
     bool noExtensionWarning = false;
     bool showFileInUse = true;
+    bool showFolderSizeColumn = false;
     bool tabsAlignPanel = false;  // The tabs start at the panel's left edge.
     bool singleWindow = false;
     int defaultFolder = 0;  // kDefaultFolder*
@@ -4207,6 +4341,7 @@ const SidebarSection kSidebarSections[] = {
     {L"sidebar.showFavorites", &Settings::showFavorites},
     {L"sidebar.showDrives", &Settings::showDrives},
     {L"sidebar.showOneDrive", &Settings::showOneDrive},
+    {L"sidebar.showOneDriveOrg", &Settings::showOneDriveOrg},
     {L"sidebar.showNetwork", &Settings::showNetwork},
     {L"sidebar.showOtherDevices", &Settings::showOtherDevices},
     {L"sidebar.showShelf", &Settings::showShelf},
@@ -4342,7 +4477,9 @@ void LoadSettings() {
         std::clamp(Wh_GetIntSetting(L"sidebar.favoriteColumns"), 1, 6);
     s.showDrives = Wh_GetIntSetting(L"sidebar.showDrives") != 0;
     s.showUserFolder = Wh_GetIntSetting(L"sidebar.showUserFolder") != 0;
+    s.driveFolderTree = Wh_GetIntSetting(L"sidebar.driveFolderTree") != 0;
     s.showOneDrive = Wh_GetIntSetting(L"sidebar.showOneDrive") != 0;
+    s.showOneDriveOrg = Wh_GetIntSetting(L"sidebar.showOneDriveOrg") != 0;
     s.showNetwork = Wh_GetIntSetting(L"sidebar.showNetwork") != 0;
     s.showOtherDevices = Wh_GetIntSetting(L"sidebar.showOtherDevices") != 0;
     s.showShelf = Wh_GetIntSetting(L"sidebar.showShelf") != 0;
@@ -4411,6 +4548,7 @@ void LoadSettings() {
     s.touchpadSwipe = Wh_GetIntSetting(L"touchpadSwipe") != 0;
     s.noExtensionWarning = Wh_GetIntSetting(L"noExtensionWarning") != 0;
     s.showFileInUse = Wh_GetIntSetting(L"showFileInUse") != 0;
+    s.showFolderSizeColumn = Wh_GetIntSetting(L"showFolderSizeColumn") != 0;
     PCWSTR tabsAlignment = Wh_GetStringSetting(L"tabsAlignment");
     s.tabsAlignPanel = wcscmp(tabsAlignment, L"panel") == 0;
     Wh_FreeStringSetting(tabsAlignment);
@@ -5836,6 +5974,31 @@ void FreeItems(std::vector<SideItem>& items) {
     items.clear();
 }
 
+// The folder tree under the drives in This PC (driveFolderTree).
+struct TreeChild {
+    std::wstring name;
+    std::wstring path;
+    bool hasChildren = false;
+};
+
+// The subfolders of a folder, listed by TreeLoadThread.
+struct TreeData {
+    std::wstring path;
+    std::vector<TreeChild> children;
+};
+
+struct TreeEntry {
+    std::vector<TreeChild> children;
+    bool loaded = false;
+    bool loading = false;
+};
+
+struct PathLess {
+    bool operator()(std::wstring const& a, std::wstring const& b) const {
+        return _wcsicmp(a.c_str(), b.c_str()) < 0;
+    }
+};
+
 struct SideData {
     std::vector<SideItem> favorites;
     std::vector<SideItem> drives;
@@ -5984,15 +6147,136 @@ bool DriveHidden(SideItem const& drive) {
            std::wstring::npos;
 }
 
+// The folders of OneDrive's accounts, as OneDrive lists them in the registry.
+struct OneDriveFolders {
+    std::wstring personal;
+    // A work or school account's own OneDrive ("OneDrive - Contoso").
+    std::vector<std::wstring> accounts;
+    // The folders that hold an organization's synced SharePoint and Teams
+    // libraries ("Contoso"), and the organizations' names.
+    std::vector<std::wstring> organizations;
+    std::vector<std::wstring> organizationNames;
+};
+
+bool SamePath(std::wstring const& a, std::wstring const& b) {
+    return !a.empty() && _wcsicmp(a.c_str(), b.c_str()) == 0;
+}
+
+bool ContainsPath(std::vector<std::wstring> const& paths,
+                  std::wstring const& path) {
+    return std::any_of(paths.begin(), paths.end(), [&](auto const& other) {
+        return SamePath(path, other);
+    });
+}
+
+// A string value (environment variables expanded), empty if there's none.
+std::wstring ReadRegPath(HKEY root,
+                         std::wstring const& key,
+                         PCWSTR value) {
+    WCHAR data[1024];
+    DWORD size = sizeof(data);
+    if (RegGetValueW(root, key.c_str(), value, RRF_RT_REG_SZ, nullptr, data,
+                     &size) != ERROR_SUCCESS)
+        return {};
+    std::wstring path = data;
+    while (path.size() > 3 && path.back() == L'\\')
+        path.pop_back();
+    return path;
+}
+
+std::vector<std::wstring> RegSubkeys(std::wstring const& path) {
+    std::vector<std::wstring> names;
+    HKEY key;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, KEY_READ, &key) !=
+        ERROR_SUCCESS)
+        return names;
+    WCHAR name[256];
+    DWORD length = ARRAYSIZE(name);
+    for (DWORD i = 0; RegEnumKeyExW(key, i, name, &length, nullptr, nullptr,
+                                    nullptr, nullptr) == ERROR_SUCCESS;
+         i++) {
+        names.push_back(name);
+        length = ARRAYSIZE(name);
+    }
+    RegCloseKey(key);
+    return names;
+}
+
+OneDriveFolders GetOneDriveFolders() {
+    OneDriveFolders folders;
+    std::wstring const root = L"Software\\Microsoft\\OneDrive\\Accounts";
+    folders.personal =
+        ReadRegPath(HKEY_CURRENT_USER, root + L"\\Personal", L"UserFolder");
+
+    // Business1, Business2, ...
+    std::vector<std::wstring> accounts;
+    for (auto const& account : RegSubkeys(root)) {
+        if (_wcsnicmp(account.c_str(), L"Business", 8) != 0)
+            continue;
+        accounts.push_back(root + L"\\" + account);
+        std::wstring folder =
+            ReadRegPath(HKEY_CURRENT_USER, accounts.back(), L"UserFolder");
+        if (!folder.empty() && !ContainsPath(folders.accounts, folder))
+            folders.accounts.push_back(folder);
+    }
+
+    WCHAR profile[MAX_PATH] = {};
+    GetEnvironmentVariableW(L"USERPROFILE", profile, ARRAYSIZE(profile));
+
+    // Tenants\<organization>: a value per synced library, named by its
+    // folder (<organization folder>\<library>).
+    std::vector<WCHAR> name(16384);
+    for (auto const& account : accounts) {
+        for (auto const& tenant : RegSubkeys(account + L"\\Tenants")) {
+            folders.organizationNames.push_back(tenant);
+            HKEY key;
+            if (RegOpenKeyExW(HKEY_CURRENT_USER,
+                              (account + L"\\Tenants\\" + tenant).c_str(), 0,
+                              KEY_READ, &key) != ERROR_SUCCESS)
+                continue;
+            DWORD length = static_cast<DWORD>(name.size());
+            for (DWORD i = 0;
+                 RegEnumValueW(key, i, name.data(), &length, nullptr, nullptr,
+                               nullptr, nullptr) == ERROR_SUCCESS;
+                 i++, length = static_cast<DWORD>(name.size())) {
+                std::wstring library = name.data();
+                while (!library.empty() && library.back() == L'\\')
+                    library.pop_back();
+                // An account's own folder isn't a library, and the ones
+                // inside it are seen there.
+                bool own = false;
+                for (auto const& folder : folders.accounts) {
+                    if (_wcsnicmp(library.c_str(), folder.c_str(),
+                                  folder.size()) == 0 &&
+                        (library.size() == folder.size() ||
+                         library[folder.size()] == L'\\'))
+                        own = true;
+                }
+                size_t slash = library.rfind(L'\\');
+                // Not a drive's root or the user folder.
+                if (own || slash == std::wstring::npos || slash < 3)
+                    continue;
+                std::wstring folder = library.substr(0, slash);
+                if (!SamePath(folder, profile) &&
+                    !ContainsPath(folders.organizations, folder))
+                    folders.organizations.push_back(folder);
+            }
+            RegCloseKey(key);
+        }
+    }
+    return folders;
+}
+
 // OneDrive, Network and the other devices, shown after This PC when turned
 // on (and there: OneDrive set up).
 void LoadPlaces(std::vector<SideItem>& drives,
                 bool oneDrive,
+                bool oneDriveOrg,
                 bool network,
                 bool otherDevices) {
-    auto add = [&](PIDLIST_ABSOLUTE pidl) {
+    auto add = [&](PIDLIST_ABSOLUTE pidl) -> bool {
         if (!pidl)
-            return;
+            return false;
         SideItem item;
         item.pidl = pidl;
         item.parsing = GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEPARSING);
@@ -6006,9 +6290,10 @@ void LoadPlaces(std::vector<SideItem>& drives,
             ILFree(pidl);
             if (item.icon)
                 DestroyIcon(item.icon);
-            return;
+            return false;
         }
         drives.push_back(std::move(item));
+        return true;
     };
     auto known = [](KNOWNFOLDERID const& id) -> PIDLIST_ABSOLUTE {
         PIDLIST_ABSOLUTE pidl = nullptr;
@@ -6016,6 +6301,8 @@ void LoadPlaces(std::vector<SideItem>& drives,
             return nullptr;
         return pidl;
     };
+    // The OneDrive folders listed so far, to list each one once.
+    std::vector<std::wstring> oneDrivePaths;
     if (oneDrive) {
         // OneDrive's own root (its name and cloud icon), only while OneDrive
         // is installed and has a folder: after it's uninstalled the root
@@ -6024,17 +6311,20 @@ void LoadPlaces(std::vector<SideItem>& drives,
         if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SkyDrive, 0, nullptr,
                                            &path)) &&
             path && *path && PathIsDirectoryW(path)) {
-            add(known(FOLDERID_SkyDrive));
+            if (add(known(FOLDERID_SkyDrive)))
+                oneDrivePaths.push_back(path);
         }
         CoTaskMemFree(path);
     }
-    if (network)
-        add(known(FOLDERID_NetworkFolder));
-    if (otherDevices) {
-        // The other roots of File Explorer's navigation pane: the desktop's
-        // items enumerated for it, the shell folders among them (Linux, a
-        // phone from Phone Link, cloud storage providers, ...), without the
-        // ones the sidebar shows otherwise or File Explorer's own.
+
+    // The other roots of File Explorer's navigation pane.
+    std::vector<PIDLIST_ABSOLUTE> others;
+    if (oneDriveOrg || otherDevices) {
+        OneDriveFolders folders = GetOneDriveFolders();
+        // The desktop's items enumerated for the navigation pane, the shell
+        // folders among them (Linux, a phone from Phone Link, cloud storage
+        // providers, ...), without the ones the sidebar shows otherwise or
+        // File Explorer's own.
         static PCWSTR const kSkipped[] = {
             L"20D04FE0-3AEA-1069-A2D8-08002B30309D",  // This PC
             L"F02C1A0D-BE21-4350-88B0-7367FC96EF3C",  // Network
@@ -6067,27 +6357,82 @@ void LoadPlaces(std::vector<SideItem>& drives,
                     continue;
                 std::wstring parsing =
                     GetPidlName(pidl, SIGDN_DESKTOPABSOLUTEPARSING);
-                bool keep = parsing.rfind(L"::{", 0) == 0;
+                bool shellFolder = parsing.rfind(L"::{", 0) == 0;
+                bool skipped = false;
                 for (PCWSTR clsid : kSkipped) {
-                    if (keep && _wcsnicmp(parsing.c_str() + 3, clsid,
-                                          wcslen(clsid)) == 0) {
-                        keep = false;
+                    if (shellFolder && _wcsnicmp(parsing.c_str() + 3, clsid,
+                                                 wcslen(clsid)) == 0) {
+                        skipped = true;
                     }
                 }
-                // OneDrive for work or school accounts (a root per account),
-                // shown with the OneDrive setting instead.
-                if (keep) {
-                    std::wstring name = GetPidlName(pidl, SIGDN_NORMALDISPLAY);
-                    if (name.rfind(L"OneDrive", 0) == 0)
-                        keep = false;
-                }
-                if (keep)
-                    add(pidl);
-                else
+                if (skipped) {
                     ILFree(pidl);
+                    continue;
+                }
+
+                // The roots of OneDrive for work or school: one per account
+                // and one per organization with synced libraries. They're
+                // known by their folder, as OneDrive can name them anything.
+                std::wstring path = GetPidlName(pidl, SIGDN_FILESYSPATH);
+                std::wstring icon;
+                if (shellFolder) {
+                    std::wstring key = L"CLSID\\" + parsing.substr(2, 38);
+                    if (path.empty()) {
+                        path = ReadRegPath(HKEY_CLASSES_ROOT,
+                                           key + L"\\Instance\\InitPropertyBag",
+                                           L"TargetFolderPath");
+                    }
+                    icon = ReadRegPath(HKEY_CLASSES_ROOT,
+                                       key + L"\\DefaultIcon", nullptr);
+                }
+                bool org = ContainsPath(folders.accounts, path) ||
+                           ContainsPath(folders.organizations, path);
+                if (shellFolder && !org) {
+                    std::wstring name = GetPidlName(pidl, SIGDN_NORMALDISPLAY);
+                    org = name.rfind(L"OneDrive", 0) == 0 ||
+                          ContainsPath(folders.organizationNames, name) ||
+                          StrStrIW(icon.c_str(), L"\\OneDrive.exe");
+                }
+                if (org) {
+                    // Shown with the OneDrive settings only.
+                    bool show = oneDriveOrg &&
+                                !SamePath(path, folders.personal) &&
+                                !ContainsPath(oneDrivePaths, path) &&
+                                (path.empty() || PathIsDirectoryW(path.c_str()));
+                    if (!show)
+                        ILFree(pidl);
+                    else if (add(pidl) && !path.empty())
+                        oneDrivePaths.push_back(path);
+                } else if (otherDevices && shellFolder) {
+                    others.push_back(pidl);
+                } else {
+                    ILFree(pidl);
+                }
+            }
+        }
+
+        // The ones without a root in the navigation pane: the folder itself.
+        if (oneDriveOrg) {
+            for (auto const* paths :
+                 {&folders.accounts, &folders.organizations}) {
+                for (auto const& path : *paths) {
+                    if (g_unloading || ContainsPath(oneDrivePaths, path) ||
+                        !PathIsDirectoryW(path.c_str()))
+                        continue;
+                    PIDLIST_ABSOLUTE pidl = nullptr;
+                    if (SUCCEEDED(SHParseDisplayName(path.c_str(), nullptr,
+                                                     &pidl, 0, nullptr)) &&
+                        add(pidl))
+                        oneDrivePaths.push_back(path);
+                }
             }
         }
     }
+
+    if (network)
+        add(known(FOLDERID_NetworkFolder));
+    for (PIDLIST_ABSOLUTE pidl : others)
+        add(pidl);
 }
 
 void LoadDrives(std::vector<SideItem>& drives, bool userFolder) {
@@ -6446,10 +6791,16 @@ constexpr UINT kMsgCloneCommand = WM_APP + 16;
 // The shell's notification of a drive added, removed or changed
 // (SHChangeNotifyRegister): the drives are loaded again.
 constexpr UINT kMsgDrivesChanged = WM_APP + 17;
+// The subfolders of a folder in the This PC tree (lParam: a heap TreeData).
+constexpr UINT kMsgTreeData = WM_APP + 40;
 // The size of the selected folders, counted by FolderSizeThread (wParam: the
 // job's number, kFolderSizeDone set when finished; lParam: bytes so far).
 constexpr UINT kMsgFolderSize = WM_APP + 30;
 constexpr WPARAM kFolderSizeDone = 0x80000000;
+// The folder sizes of the file lists were counted (FolderSizeColumn): lists
+// sorted by size are sorted again, in two steps (SortBySizeAgain).
+constexpr UINT kMsgFolderSizesCounted = WM_APP + 31;
+constexpr UINT_PTR kTimerSizeSort = 11;
 constexpr UINT_PTR kTimerTick = 1;
 constexpr UINT_PTR kTimerUnnudge = 2;
 constexpr UINT_PTR kTimerReloadFavorites = 3;
@@ -6500,6 +6851,10 @@ enum HitKind {
     kHitGit,  // The git branch in the bottom bar: opens the branch popover.
     kHitHomeAddress,  // The Home page's address bar: type a path.
     kHitThisPcOpen,   // The button on the This PC header: opens This PC.
+    // A folder in the This PC tree, and the arrow which expands a drive or
+    // folder; index into `treeRows`.
+    kHitTreeFolder,
+    kHitTreeToggle,
     // The terminal: 0 the bottom bar's button, 1 the shell picker, 2 hide,
     // 3 close.
     kHitTerminal,
@@ -6856,6 +7211,9 @@ struct WindowState {
         ULONGLONG size = 0;
         bool done = true;
     } folderSize;
+
+    // File lists which are being sorted by size again (SortBySizeAgain).
+    std::vector<winrt::com_ptr<IFolderView2>> sizeSortViews;
     std::map<std::wstring, HICON> shelfIcons;
 
     // Home page.
@@ -6931,6 +7289,13 @@ struct WindowState {
     float shelfScrollY = 0;
     float shelfMaxScroll = 0;
     D2D1_RECT_F shelfListZone{};
+    // The folder tree under the drives (driveFolderTree): the subfolders
+    // listed so far, the expanded folders, and the folder of each tree row
+    // as painted last (the index of the kHitTree* hits).
+    std::map<std::wstring, TreeEntry, PathLess> tree;
+    std::set<std::wstring, PathLess> treeExpanded;
+    std::vector<std::wstring> treeRows;
+    HICON treeFolderIcon = nullptr;
     bool favoritesExpanded = true;
     bool drivesExpanded = true;
     bool shelfExpanded = true;
@@ -11134,16 +11499,17 @@ std::wstring LongPath(std::wstring const& path) {
     return L"\\\\?\\" + path;
 }
 
-DWORD WINAPI FolderSizeThread(LPVOID param) {
-    auto* p = static_cast<FolderSizeParams*>(param);
-    auto cancelled = [p]() {
-        return g_unloading || p->cancel->load() || !IsWindow(p->overlay);
-    };
-
+// Adds up the size of the files in the given folders, subfolders included.
+// `progress` gets the bytes so far after each folder; nullopt if cancelled or
+// if none of the folders could be read.
+template <typename Cancelled, typename Progress>
+std::optional<ULONGLONG> CountFolderSize(std::vector<std::wstring> const& paths,
+                                         Cancelled const& cancelled,
+                                         Progress const& progress) {
     ULONGLONG size = 0;
-    ULONGLONG lastPost = GetTickCount64();
+    bool read = false;
     std::vector<std::wstring> stack;
-    for (auto const& path : p->paths)
+    for (auto const& path : paths)
         stack.push_back(LongPath(path));
     while (!stack.empty() && !cancelled()) {
         std::wstring folder = std::move(stack.back());
@@ -11157,11 +11523,18 @@ DWORD WINAPI FolderSizeThread(LPVOID param) {
                                        FIND_FIRST_EX_LARGE_FETCH);
         if (find == INVALID_HANDLE_VALUE)
             continue;
+        read = true;
         do {
             if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 // Junctions and links aren't followed: what they point to
-                // is counted where it is (and loops are avoided).
-                if (!(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                // is counted where it is (and loops are avoided). Other
+                // reparse points are real folders (OneDrive's), except that
+                // listing one which is only online would download it.
+                bool link =
+                    (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                    IsReparseTagNameSurrogate(data.dwReserved0);
+                if (!link &&
+                    !(data.dwFileAttributes & FILE_ATTRIBUTE_RECALL_ON_OPEN) &&
                     wcscmp(data.cFileName, L".") != 0 &&
                     wcscmp(data.cFileName, L"..") != 0) {
                     stack.push_back(folder + data.cFileName);
@@ -11172,17 +11545,31 @@ DWORD WINAPI FolderSizeThread(LPVOID param) {
             }
         } while (!cancelled() && FindNextFileW(find, &data));
         FindClose(find);
+        progress(size);
+    }
+    if (!read || cancelled())
+        return std::nullopt;
+    return size;
+}
 
+DWORD WINAPI FolderSizeThread(LPVOID param) {
+    auto* p = static_cast<FolderSizeParams*>(param);
+    auto cancelled = [p]() {
+        return g_unloading || p->cancel->load() || !IsWindow(p->overlay);
+    };
+    ULONGLONG lastPost = GetTickCount64();
+    auto progress = [p, &lastPost](ULONGLONG size) {
         ULONGLONG now = GetTickCount64();
         if (now - lastPost >= 300) {
             lastPost = now;
             PostMessageW(p->overlay, kMsgFolderSize, p->job,
                          static_cast<LPARAM>(size));
         }
-    }
+    };
+    auto size = CountFolderSize(p->paths, cancelled, progress);
     if (!cancelled()) {
         PostMessageW(p->overlay, kMsgFolderSize, p->job | kFolderSizeDone,
-                     static_cast<LPARAM>(size));
+                     static_cast<LPARAM>(size.value_or(0)));
     }
     delete p;
     return 0;
@@ -11217,6 +11604,336 @@ void UpdateFolderSize(WindowState* s,
     f.cancel = std::move(cancel);
     f.done = false;
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// Folder sizes in the file list
+//
+// File Explorer leaves the Size column empty for folders
+// ("showFolderSizeColumn"). CFSFolder::_GetSize, which the column's value
+// comes from, returns the size counted for the folder instead. Counting takes
+// too long for the calling thread (often the window's): it's done by worker
+// threads, and the file list is told that the folder changed once its size is
+// known, which makes it ask again.
+
+namespace FolderSizeColumn {
+
+struct Entry {
+    ULONGLONG size = 0;
+    // When it was counted, and how long that took.
+    ULONGLONG time = 0;
+    ULONGLONG duration = 0;
+    bool counted = false;
+    // Counted, but the folder couldn't be read (access denied).
+    bool unreadable = false;
+    bool queued = false;
+};
+
+constexpr int kMaxWorkers = 2;
+constexpr size_t kMaxEntries = 50000;
+
+std::mutex g_mutex;
+std::unordered_map<std::wstring, Entry> g_entries;
+std::deque<std::wstring> g_queue;
+// The folder whose subfolders were asked for last: they are counted first.
+std::wstring g_currentFolder;
+int g_workers;
+// Folders got their first size since the lists were last sorted.
+bool g_sortNeeded;
+
+// Set while the shell copies, moves or deletes on this thread: it adds up the
+// sizes of the folders and of the files in them, which would count twice.
+thread_local int t_folderOperation;
+// Set while File Explorer's window asks for a size which must not block.
+thread_local bool t_asyncCaller;
+
+bool Enabled() {
+    return g_settings.showFolderSizeColumn && !g_unloading;
+}
+
+std::wstring ParentFolder(std::wstring const& path) {
+    size_t slash = path.rfind(L'\\');
+    return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
+}
+
+void NotifyCounted() {
+    std::lock_guard<std::mutex> lock(g_windowsMutex);
+    for (auto const& [hWnd, s] : g_windows) {
+        if (s->overlay)
+            PostMessageW(s->overlay, kMsgFolderSizesCounted, 0, 0);
+    }
+}
+
+DWORD WINAPI Worker(LPVOID) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    bool sort = false;
+    for (;;) {
+        std::wstring path;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (!Enabled()) {
+                g_queue.clear();
+                g_entries.clear();
+            }
+            if (g_queue.empty()) {
+                if (--g_workers == 0)
+                    sort = std::exchange(g_sortNeeded, false);
+                break;
+            }
+            auto next = std::find_if(
+                g_queue.begin(), g_queue.end(), [](std::wstring const& p) {
+                    return ParentFolder(p) == g_currentFolder;
+                });
+            if (next == g_queue.end())
+                next = std::prev(g_queue.end());
+            path = std::move(*next);
+            g_queue.erase(next);
+        }
+
+        ULONGLONG start = GetTickCount64();
+        auto size = CountFolderSize({path}, []() { return !Enabled(); },
+                                    [](ULONGLONG) {});
+        if (!Enabled())
+            continue;
+
+        bool changed;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            Entry& entry = g_entries[path];
+            changed = size && (!entry.counted || entry.unreadable ||
+                               entry.size != *size);
+            if (size && !entry.counted)
+                g_sortNeeded = true;
+            entry.size = size.value_or(0);
+            entry.time = GetTickCount64();
+            entry.duration = entry.time - start;
+            entry.counted = true;
+            entry.unreadable = !size;
+            entry.queued = false;
+        }
+        if (changed) {
+            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                           path.c_str(), nullptr);
+        }
+    }
+    if (sort && Enabled())
+        NotifyCounted();
+    return 0;
+}
+
+// The size of a folder if it was counted already. It's counted (again) in the
+// background if it wasn't, or if that was a while ago: folders which take long
+// to count are counted less often.
+std::optional<ULONGLONG> Get(std::wstring const& path) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ULONGLONG now = GetTickCount64();
+    if (g_entries.size() >= kMaxEntries) {
+        std::erase_if(g_entries,
+                      [](auto const& item) { return !item.second.queued; });
+    }
+    Entry& entry = g_entries[path];
+    g_currentFolder = ParentFolder(path);
+    bool fresh = entry.counted &&
+                 now - entry.time < std::max<ULONGLONG>(10000,
+                                                        entry.duration * 20);
+    if (!fresh && !entry.queued) {
+        entry.queued = true;
+        g_queue.push_back(path);
+        if (g_workers < kMaxWorkers) {
+            g_workers++;
+            if (!StartWorkerThread(Worker, nullptr))
+                g_workers--;
+        }
+    }
+    if (!entry.counted || entry.unreadable)
+        return std::nullopt;
+    return entry.size;
+}
+
+// Folders on local drives. Network folders would take too long to count.
+bool CanCount(std::wstring const& path) {
+    if (path.size() <= 3 || path[1] != L':' || path[2] != L'\\')
+        return false;
+    UINT type = GetDriveTypeW(path.substr(0, 3).c_str());
+    return type == DRIVE_FIXED || type == DRIVE_REMOVABLE ||
+           type == DRIVE_RAMDISK;
+}
+
+using CFSFolder_GetSize_t = HRESULT(__cdecl*)(void* folder,
+                                              PCUITEMID_CHILD item,
+                                              const void* idFolder,
+                                              PROPVARIANT* value);
+CFSFolder_GetSize_t CFSFolder_GetSize_Original;
+HRESULT __cdecl CFSFolder_GetSize_Hook(void* folder,
+                                       PCUITEMID_CHILD item,
+                                       const void* idFolder,
+                                       PROPVARIANT* value) {
+    HRESULT hr = CFSFolder_GetSize_Original(folder, item, idFolder, value);
+    // Only folders are left without a size.
+    if (hr != S_OK || !folder || !item || !value || value->vt != VT_EMPTY ||
+        t_folderOperation || !Enabled()) {
+        return hr;
+    }
+
+    winrt::com_ptr<IShellFolder> shellFolder;
+    STRRET name{};
+    PWSTR path = nullptr;
+    if (SUCCEEDED(static_cast<IUnknown*>(folder)->QueryInterface(
+            IID_PPV_ARGS(shellFolder.put()))) &&
+        SUCCEEDED(
+            shellFolder->GetDisplayNameOf(item, SHGDN_FORPARSING, &name)) &&
+        SUCCEEDED(StrRetToStrW(&name, item, &path)) && path) {
+        std::wstring folderPath = path;
+        if (CanCount(folderPath)) {
+            if (auto size = Get(folderPath)) {
+                value->vt = VT_UI8;
+                value->uhVal.QuadPart = *size;
+            }
+        }
+    }
+    CoTaskMemFree(path);
+    return hr;
+}
+
+// Newer builds: a size which isn't cached by the file list yet is taken from
+// the item's find data, where folders have none, without asking _GetSize. It
+// is asked here right away (GIPTYPE 0 instead of 1, "only if cached"); that's
+// what older builds do, and it doesn't read from the disk.
+using CDefCollection_GetItemProperty_t = HRESULT(__cdecl*)(void* pThis,
+                                                           void* itemStore,
+                                                           const void* itemKey,
+                                                           int type,
+                                                           PROPERTYKEY const& key,
+                                                           int* dirty,
+                                                           PROPVARIANT* value);
+CDefCollection_GetItemProperty_t CDefCollection_GetItemProperty_Original;
+HRESULT __cdecl CDefCollection_GetItemProperty_Hook(void* pThis,
+                                                    void* itemStore,
+                                                    const void* itemKey,
+                                                    int type,
+                                                    PROPERTYKEY const& key,
+                                                    int* dirty,
+                                                    PROPVARIANT* value) {
+    if (t_asyncCaller && type == 1 && Enabled() &&
+        IsEqualPropertyKey(key, GetSizeKey())) {
+        if (dirty)
+            *dirty = 0;
+        return CDefCollection_GetItemProperty_Original(
+            pThis, itemStore, itemKey, 0, key, nullptr, value);
+    }
+    return CDefCollection_GetItemProperty_Original(pThis, itemStore, itemKey,
+                                                   type, key, dirty, value);
+}
+
+using CDefCollection_GetItemValueForAsyncCaller_t =
+    void(__cdecl*)(void* pThis,
+                   const void* itemKey,
+                   PROPERTYKEY const& key,
+                   PROPVARIANT* value,
+                   int* state);
+CDefCollection_GetItemValueForAsyncCaller_t
+    CDefCollection_GetItemValueForAsyncCaller_Original;
+void __cdecl CDefCollection_GetItemValueForAsyncCaller_Hook(
+    void* pThis,
+    const void* itemKey,
+    PROPERTYKEY const& key,
+    PROPVARIANT* value,
+    int* state) {
+    bool previous = t_asyncCaller;
+    t_asyncCaller = true;
+    CDefCollection_GetItemValueForAsyncCaller_Original(pThis, itemKey, key,
+                                                       value, state);
+    t_asyncCaller = previous;
+}
+
+using CRecursiveFolderOperation_t = HRESULT(__cdecl*)(void* pThis);
+CRecursiveFolderOperation_t CRecursiveFolderOperation_Prepare_Original;
+HRESULT __cdecl CRecursiveFolderOperation_Prepare_Hook(void* pThis) {
+    t_folderOperation++;
+    HRESULT hr = CRecursiveFolderOperation_Prepare_Original(pThis);
+    t_folderOperation--;
+    return hr;
+}
+
+CRecursiveFolderOperation_t CRecursiveFolderOperation_Do_Original;
+HRESULT __cdecl CRecursiveFolderOperation_Do_Hook(void* pThis) {
+    t_folderOperation++;
+    HRESULT hr = CRecursiveFolderOperation_Do_Original(pThis);
+    t_folderOperation--;
+    return hr;
+}
+
+// Hooked once the setting is on, so that the symbols of windows.storage.dll
+// aren't downloaded for nothing. Tried only once: if the symbols can't be
+// hooked, they aren't looked up again on every settings change.
+void HookIfEnabled(bool applyHooks) {
+    static std::mutex hookMutex;
+    static bool attempted;
+    std::lock_guard<std::mutex> lock(hookMutex);
+    if (attempted || !Enabled())
+        return;
+    attempted = true;
+    HMODULE module = LoadLibraryExW(L"windows.storage.dll", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module)
+        return;
+
+    // The copy guards (CRecursiveFolderOperation) are required: without them,
+    // copies, moves and deletes would count the folders' sizes twice.
+    // clang-format off
+    // windows.storage.dll
+    WindhawkUtils::SYMBOL_HOOK folderSizeHooks[] = {
+        {
+            {
+                LR"(protected: static long __cdecl CFSFolder::_GetSize(class CFSFolder *,struct _ITEMID_CHILD const __unaligned *,struct IDFOLDER const __unaligned *,struct tagPROPVARIANT *))",
+            },
+            &CFSFolder_GetSize_Original,
+            CFSFolder_GetSize_Hook,
+        },
+        {
+            {
+                LR"(private: long __cdecl CDefCollection::_GetItemProperty(struct IItemStore *,struct tagITEMKEY const *,enum GIPTYPE,struct _tagpropertykey const &,int *,struct tagPROPVARIANT *))",
+            },
+            &CDefCollection_GetItemProperty_Original,
+            CDefCollection_GetItemProperty_Hook,
+            true,
+        },
+        {
+            {
+                LR"(private: void __cdecl CDefCollection::GetItemValueForAsyncCaller(struct tagITEMKEY const *,struct _tagpropertykey const &,struct tagPROPVARIANT *,enum VALUE_STATE *))",
+            },
+            &CDefCollection_GetItemValueForAsyncCaller_Original,
+            CDefCollection_GetItemValueForAsyncCaller_Hook,
+            true,
+        },
+        {
+            {
+                LR"(public: long __cdecl CRecursiveFolderOperation::Prepare(void))",
+            },
+            &CRecursiveFolderOperation_Prepare_Original,
+            CRecursiveFolderOperation_Prepare_Hook,
+        },
+        {
+            {
+                LR"(public: virtual long __cdecl CRecursiveFolderOperation::Do(void))",
+            },
+            &CRecursiveFolderOperation_Do_Original,
+            CRecursiveFolderOperation_Do_Hook,
+        },
+    };
+    // clang-format on
+    if (!WindhawkUtils::HookSymbols(module, folderSizeHooks,
+                                    ARRAYSIZE(folderSizeHooks))) {
+        Wh_Log(L"HookSymbols failed for windows.storage.dll");
+        return;
+    }
+    Wh_Log(L"Folder size hooks: %d %d",
+           CDefCollection_GetItemProperty_Original != nullptr,
+           CDefCollection_GetItemValueForAsyncCaller_Original != nullptr);
+    if (applyHooks)
+        Wh_ApplyHookOperations();
+}
+
+}  // namespace FolderSizeColumn
 
 std::wstring FormatStatus(int count,
                           int selected,
@@ -12188,6 +12905,7 @@ struct LoadParams {
     bool drives;
     bool userFolder;
     bool oneDrive;
+    bool oneDriveOrg;
     bool network;
     bool otherDevices;
 };
@@ -12202,7 +12920,8 @@ DWORD WINAPI LoadThread(LPVOID param) {
     if (p->drives)
         LoadDrives(data->drives, p->userFolder);
     // Shown after This PC, whether it's shown or not.
-    LoadPlaces(data->drives, p->oneDrive, p->network, p->otherDevices);
+    LoadPlaces(data->drives, p->oneDrive, p->oneDriveOrg, p->network,
+               p->otherDevices);
 
     if (g_unloading ||
         !PostMessageW(p->overlay, kMsgSideData, 0, (LPARAM)data)) {
@@ -12228,6 +12947,7 @@ void RequestLoad(WindowState* s, bool force) {
                                   g_settings.showDrives || HomeShowDrives(),
                                   g_settings.showUserFolder,
                                   g_settings.showOneDrive,
+                                  g_settings.showOneDriveOrg,
                                   g_settings.showNetwork,
                                   g_settings.showOtherDevices};
     if (!StartWorkerThread(LoadThread, params)) {
@@ -12306,6 +13026,10 @@ void FreePendingOverlayPayloads(HWND overlay) {
                         PM_REMOVE)) {
         ILFree(reinterpret_cast<PIDLIST_ABSOLUTE>(msg.lParam));
     }
+    while (PeekMessageW(&msg, overlay, kMsgTreeData, kMsgTreeData,
+                        PM_REMOVE)) {
+        delete reinterpret_cast<TreeData*>(msg.lParam);
+    }
 }
 
 void OnSideData(WindowState* s, SideData* data) {
@@ -12323,6 +13047,136 @@ void OnSideData(WindowState* s, SideData* data) {
     s->homeDriveSelected = -1;
     delete data;
     InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// This PC folder tree (driveFolderTree)
+
+// Whether a drive or folder of This PC can be expanded: file system paths.
+bool IsTreePath(std::wstring const& path) {
+    return path.size() >= 3 && path[1] == L':' && path[2] == L'\\';
+}
+
+std::wstring TreeJoin(std::wstring const& folder, PCWSTR name) {
+    std::wstring path = folder;
+    if (!path.empty() && path.back() != L'\\')
+        path += L'\\';
+    return path + name;
+}
+
+// Hidden folders are left out like in File Explorer, unless it shows them.
+bool TreeSkip(WIN32_FIND_DATAW const& fd, bool hidden, bool superHidden) {
+    if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return true;
+    PCWSTR name = fd.cFileName;
+    if (name[0] == L'.' && (!name[1] || (name[1] == L'.' && !name[2])))
+        return true;
+    DWORD attributes = fd.dwFileAttributes;
+    if ((attributes & FILE_ATTRIBUTE_HIDDEN) &&
+        (attributes & FILE_ATTRIBUTE_SYSTEM)) {
+        return !(hidden && superHidden);
+    }
+    return (attributes & FILE_ATTRIBUTE_HIDDEN) && !hidden;
+}
+
+// Whether a folder has a subfolder to show. A folder with very many files
+// is taken to have one; expanding it shows the truth.
+bool TreeHasSubfolder(std::wstring const& path, bool hidden,
+                      bool superHidden) {
+    WIN32_FIND_DATAW fd;
+    HANDLE find = FindFirstFileExW(TreeJoin(path, L"*").c_str(),
+                                   FindExInfoBasic, &fd,
+                                   FindExSearchLimitToDirectories, nullptr, 0);
+    if (find == INVALID_HANDLE_VALUE)
+        return false;
+    bool found = false;
+    int checked = 0;
+    do {
+        if (!TreeSkip(fd, hidden, superHidden) || ++checked > 3000) {
+            found = true;
+            break;
+        }
+    } while (!g_unloading && FindNextFileW(find, &fd));
+    FindClose(find);
+    return found;
+}
+
+struct TreeLoadParams {
+    HWND overlay;
+    std::wstring path;
+};
+
+DWORD WINAPI TreeLoadThread(LPVOID param) {
+    std::unique_ptr<TreeLoadParams> p(static_cast<TreeLoadParams*>(param));
+    SHELLSTATEW state{};
+    SHGetSetSettings(&state, SSF_SHOWALLOBJECTS | SSF_SHOWSUPERHIDDEN, FALSE);
+    bool hidden = state.fShowAllObjects;
+    bool superHidden = state.fShowSuperHidden;
+
+    auto* data = new TreeData;
+    data->path = p->path;
+    WIN32_FIND_DATAW fd;
+    HANDLE find = FindFirstFileExW(
+        TreeJoin(p->path, L"*").c_str(), FindExInfoBasic, &fd,
+        FindExSearchLimitToDirectories, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            if (TreeSkip(fd, hidden, superHidden))
+                continue;
+            TreeChild child;
+            child.name = fd.cFileName;
+            child.path = TreeJoin(p->path, fd.cFileName);
+            data->children.push_back(std::move(child));
+        } while (!g_unloading && FindNextFileW(find, &fd));
+        FindClose(find);
+    }
+    std::sort(data->children.begin(), data->children.end(),
+              [](TreeChild const& a, TreeChild const& b) {
+                  return StrCmpLogicalW(a.name.c_str(), b.name.c_str()) < 0;
+              });
+    for (auto& child : data->children) {
+        if (g_unloading)
+            break;
+        child.hasChildren = TreeHasSubfolder(child.path, hidden, superHidden);
+    }
+
+    if (g_unloading ||
+        !PostMessageW(p->overlay, kMsgTreeData, 0, (LPARAM)data)) {
+        delete data;
+    }
+    return 0;
+}
+
+void RequestTreeChildren(WindowState* s, std::wstring const& path) {
+    if (g_unloading || !s->overlay)
+        return;
+    auto& entry = s->tree[path];
+    if (entry.loading)
+        return;
+    auto* params = new TreeLoadParams{s->overlay, path};
+    if (!StartWorkerThread(TreeLoadThread, params)) {
+        delete params;
+        return;
+    }
+    entry.loading = true;
+}
+
+void OnTreeData(WindowState* s, TreeData* data) {
+    auto& entry = s->tree[data->path];
+    entry.loading = false;
+    entry.loaded = true;
+    entry.children = std::move(data->children);
+    delete data;
+    InvalidateRect(s->overlay, nullptr, FALSE);
+}
+
+// Listed again each time it's expanded, so that changes show up; the old
+// list stays until then.
+void ToggleTreeFolder(WindowState* s, std::wstring const& path) {
+    if (s->treeExpanded.erase(path))
+        return;
+    s->treeExpanded.insert(path);
+    RequestTreeChildren(s, path);
 }
 
 void SyncShelfIcons(WindowState* s) {
@@ -14379,20 +15233,116 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
                    s->hover == openHit ? p.palette.text
                                        : p.palette.textSecondary);
         }
+        // The folder tree (driveFolderTree): an arrow left of the icon of
+        // each drive and folder which has subfolders, indented by depth.
+        s->treeRows.clear();
+        bool tree = g_settings.driveFolderTree;
+        if (tree && !s->treeFolderIcon) {
+            SHFILEINFOW info{};
+            SHGetFileInfoW(L"folder", FILE_ATTRIBUTE_DIRECTORY, &info,
+                           sizeof(info),
+                           SHGFI_USEFILEATTRIBUTES | SHGFI_ICON |
+                               SHGFI_LARGEICON);
+            s->treeFolderIcon = info.hIcon;
+        }
+        constexpr float kTreeIndent = 16;
+        // Adds the arrow's hit, before the row's so that it wins over it;
+        // -1 without an arrow.
+        auto treeToggle = [&](std::wstring const& path, float indent,
+                              bool hasChildren) {
+            auto it = s->tree.find(path);
+            if (it != s->tree.end() && it->second.loaded)
+                hasChildren = !it->second.children.empty();
+            if (!hasChildren)
+                return -1;
+            int row = static_cast<int>(s->treeRows.size());
+            s->treeRows.push_back(path);
+            return p.AddHit({x0 + 3 + indent, y + 4, x0 + 19 + indent, y + 24},
+                            kHitTreeToggle, row);
+        };
+        // The arrows of an expanded drive and of its folders are all shown.
+        // Elsewhere only the hovered row's arrow is. Set for each drive
+        // before its rows are painted.
+        bool driveExpanded = false;
+        auto paintTreeToggle = [&](int toggleHit, std::wstring const& path,
+                                   float indent) {
+            if (toggleHit < 0)
+                return;
+            // The row's hit is added right after the arrow's.
+            if (!driveExpanded && s->hover != toggleHit &&
+                s->hover != toggleHit + 1)
+                return;
+            bool open = s->treeExpanded.count(path) > 0;
+            p.Text(open ? L"\uE70D" : L"\uE76C", g_text.chevron.get(),
+                   s->hits[toggleHit].rect,
+                   s->hover == toggleHit ? p.palette.text
+                                         : p.palette.textSecondary);
+        };
+        std::function<void(std::wstring const&, int)> paintTreeChildren =
+            [&](std::wstring const& parent, int depth) {
+                auto it = s->tree.find(parent);
+                if (it == s->tree.end() || !it->second.loaded)
+                    return;
+                for (auto const& child : it->second.children) {
+                    float indent = depth * kTreeIndent;
+                    int toggleHit =
+                        treeToggle(child.path, indent, child.hasChildren);
+                    int row = static_cast<int>(s->treeRows.size());
+                    s->treeRows.push_back(child.path);
+                    D2D1_RECT_F r{x0, y, x1, y + 28};
+                    int hit = p.AddHit(r, kHitTreeFolder, row);
+                    p.ItemBackground(
+                        toggleHit >= 0 && s->hover == toggleHit ? toggleHit
+                                                                : hit,
+                        r, IsCurrent(s, child.path), radius);
+                    paintTreeToggle(toggleHit, child.path, indent);
+                    p.Icon(s->treeFolderIcon,
+                           {r.left + 21 + indent, r.top + 6,
+                            r.left + 37 + indent, r.top + 22});
+                    p.Text(child.name.c_str(), g_text.label.get(),
+                           {r.left + 44 + indent, r.top, r.right - 8,
+                            r.bottom},
+                           p.palette.text);
+                    y = r.bottom + 1;
+                    if (s->treeExpanded.count(child.path))
+                        paintTreeChildren(child.path, depth + 1);
+                }
+            };
         if (s->drivesExpanded) {
             for (size_t i = 0; i < s->drives.size(); i++) {
                 auto const& drive = s->drives[i];
                 if (DriveHidden(drive) || drive.place)
                     continue;
+                bool treeItem = tree && IsTreePath(drive.parsing);
+                driveExpanded =
+                    treeItem && s->treeExpanded.count(drive.parsing) > 0;
+                int toggleHit =
+                    treeItem ? treeToggle(drive.parsing, 0, true) : -1;
                 if (!drive.glyph) {
-                    listRow(drive.icon, drive.name.c_str(), kHitDrive,
-                            static_cast<int>(i), IsCurrent(s, drive.parsing));
+                    D2D1_RECT_F r{x0, y, x1, y + 28};
+                    int hit = p.AddHit(r, kHitDrive, static_cast<int>(i));
+                    p.ItemBackground(
+                        toggleHit >= 0 && s->hover == toggleHit ? toggleHit
+                                                                : hit,
+                        r, IsCurrent(s, drive.parsing), radius);
+                    paintTreeToggle(toggleHit, drive.parsing, 0);
+                    p.Icon(drive.icon,
+                           {r.left + 21, r.top + 6, r.left + 37, r.top + 22});
+                    p.Text(drive.name.c_str(), g_text.label.get(),
+                           {r.left + 44, r.top, r.right - 8, r.bottom},
+                           p.palette.text);
+                    y = r.bottom + 1;
+                    if (treeItem && s->treeExpanded.count(drive.parsing))
+                        paintTreeChildren(drive.parsing, 1);
                     continue;
                 }
                 // The user folder, with a glyph like the special favorites.
                 D2D1_RECT_F r{x0, y, x1, y + 28};
                 int hit = p.AddHit(r, kHitDrive, static_cast<int>(i));
-                p.ItemBackground(hit, r, IsCurrent(s, drive.parsing), radius);
+                p.ItemBackground(
+                    toggleHit >= 0 && s->hover == toggleHit ? toggleHit : hit,
+                    r, IsCurrent(s, drive.parsing), radius);
+                paintTreeToggle(toggleHit, drive.parsing, 0);
                 // icon16, like the drives' 16 px icons (PaintItemIcon's
                 // glyphs are 18).
                 if (g_settings.favoriteSpecialIcons || !drive.icon) {
@@ -14408,6 +15358,8 @@ void PaintSidebarExpanded(Painter& p, float width, float top, float bottom) {
                        {r.left + 44, r.top, r.right - 8, r.bottom},
                        p.palette.text);
                 y = r.bottom + 1;
+                if (treeItem && s->treeExpanded.count(drive.parsing))
+                    paintTreeChildren(drive.parsing, 1);
             }
         }
         y += 4;
@@ -18253,7 +19205,7 @@ const Choice kBackdropChoices[] = {
 
 // In the order of kThemes.
 const Choice kThemeChoices[] = {
-    {L"windows", L"Windows"}, {L"arkeOrange", L"Arke orange"},
+    {L"windows", L"Windows"}, {L"arkeOrange", L"Orange"},
     {L"blue", L"Blue"},       {L"indigo", L"Indigo"},
     {L"purple", L"Purple"},   {L"pink", L"Pink"},
     {L"red", L"Red"},         {L"amber", L"Amber"},
@@ -18562,6 +19514,11 @@ const Field kFields[] = {
          L"the item. It can end them and try again, only end them, or open "
          L"Task Manager.",
          L"\xE7BA"),
+    Bool(L"showFolderSizeColumn", L"Show folder sizes in the file list",
+         L"The Size column of the file list shows the size of folders too, "
+         L"not only the bottom of the panel. Folders on local drives are "
+         L"counted in the background, so large ones take a moment to show.",
+         L"\xE838"),
     Header(L"Language"),
     Pick(L"language", L"Language",
          L"The language of the mod's sidebar, Home page, menus and this "
@@ -18673,6 +19630,10 @@ const Field kFields[] = {
          L"OneDrive in the sidebar, after This PC, when OneDrive is set "
          L"up.",
          L"\xE753"),
+    Bool(L"sidebar.showOneDriveOrg", L"Show organizational OneDrive",
+         L"The OneDrive of a work or school account and the organization's "
+         L"synced folders, in the sidebar after This PC.",
+         L"\xE753"),
     Bool(L"sidebar.showNetwork", L"Show Network",
          L"Network in the sidebar, after This PC.",
          L"\xE968"),
@@ -18689,6 +19650,10 @@ const Field kFields[] = {
          L"Your user name in the sidebar's This PC group, above the drives. "
          L"Click it to open your profile folder.",
          L"\xE77B"),
+    Bool(L"sidebar.driveFolderTree", L"Expand folders in This PC",
+         L"An arrow next to each drive in the sidebar's This PC shows its "
+         L"folders as a tree, like File Explorer's navigation pane.",
+         L"\xE8B7"),
     Bool(L"sidebar.showShelf", L"Show the shelf",
          L"A temporary holding area for files.", L"\xE7B8"),
     Bool(L"showSettings", L"Show the Settings button",
@@ -18805,7 +19770,9 @@ const FieldDefault kFieldDefaults[] = {
     {L"sidebar.showDrives", 1, L""},
     {L"sidebar.hiddenDrives", 0, L""},
     {L"sidebar.showUserFolder", 0, L""},
+    {L"sidebar.driveFolderTree", 1, L""},
     {L"sidebar.showOneDrive", 0, L""},
+    {L"sidebar.showOneDriveOrg", 0, L""},
     {L"sidebar.showNetwork", 0, L""},
     {L"sidebar.showOtherDevices", 0, L""},
     {L"sidebar.showShelf", 1, L""},
@@ -18836,6 +19803,7 @@ const FieldDefault kFieldDefaults[] = {
     {L"touchpadSwipe", 1, L""},
     {L"noExtensionWarning", 0, L""},
     {L"showFileInUse", 1, L""},
+    {L"showFolderSizeColumn", 0, L""},
     {L"tabsAlignment", 0, L"window"},
     {L"defaultFolder", 0, L"explorer"},
     {L"defaultFolderPath", 0, L""},
@@ -26769,6 +27737,18 @@ void Activate(WindowState* s, Hit const& hit, bool newWindow, POINT screenPt) {
                     CloseHome(s);
             }
             break;
+        case kHitTreeFolder:
+            if (hit.index < (int)s->treeRows.size()) {
+                NavigateParsingName(s, s->treeRows[hit.index].c_str(),
+                                    newWindow);
+                if (!newWindow)
+                    CloseHome(s);
+            }
+            break;
+        case kHitTreeToggle:
+            if (hit.index < (int)s->treeRows.size())
+                ToggleTreeFolder(s, s->treeRows[hit.index]);
+            break;
         case kHitFavoritesHeader:
             s->favoritesExpanded = !s->favoritesExpanded;
             break;
@@ -27451,6 +28431,7 @@ void ShowSidebarMenu(WindowState* s, POINT pt, bool onShelf) {
         kFavorites,
         kDrives,
         kOneDrive,
+        kOneDriveOrg,
         kNetwork,
         kOtherDevices,
         kShelf,
@@ -27471,6 +28452,8 @@ void ShowSidebarMenu(WindowState* s, POINT pt, bool onShelf) {
     toggle(kDrives, g_settings.showDrives, Tr(L"Show This PC"));
     // After This PC.
     toggle(kOneDrive, g_settings.showOneDrive, Tr(L"Show OneDrive"));
+    toggle(kOneDriveOrg, g_settings.showOneDriveOrg,
+           Tr(L"Show OneDrive (org)"));
     toggle(kNetwork, g_settings.showNetwork, Tr(L"Show Network"));
     toggle(kOtherDevices, g_settings.showOtherDevices, Tr(L"Show other devices"));
     toggle(kShelf, g_settings.showShelf, Tr(L"Show the shelf"));
@@ -27503,6 +28486,10 @@ void ShowSidebarMenu(WindowState* s, POINT pt, bool onShelf) {
         case kOneDrive:
             key = L"sidebar.showOneDrive";
             shown = !g_settings.showOneDrive;
+            break;
+        case kOneDriveOrg:
+            key = L"sidebar.showOneDriveOrg";
+            shown = !g_settings.showOneDriveOrg;
             break;
         case kNetwork:
             key = L"sidebar.showNetwork";
@@ -30548,6 +31535,10 @@ void Detach(WindowState* s, bool destroying) {
     FreeItems(s->favorites);
     FreeItems(s->drives);
     s->bitmaps.clear();
+    if (s->treeFolderIcon) {
+        DestroyIcon(s->treeFolderIcon);
+        s->treeFolderIcon = nullptr;
+    }
     s->homeBitmaps.clear();
     for (auto const& [path, icon] : s->shelfIcons) {
         if (icon)
@@ -30764,6 +31755,59 @@ std::set<HWND> GetTabs(HWND hWnd) {
         tabs.insert(child);
     }
     return tabs;
+}
+
+// Sorts the file lists which are sorted by size again, after the sizes of
+// their folders were counted. Setting the same sort again does nothing, so the
+// name is added as a second column for a moment (`start`), and removed again
+// by a timer: the list ignores a change right after another one.
+void SortBySizeAgain(WindowState* s, bool start) {
+    static const PROPERTYKEY nameKey = []() {
+        PROPERTYKEY k{};
+        PSGetPropertyKeyFromName(L"System.ItemNameDisplay", &k);
+        return k;
+    }();
+    auto sortColumns = [](IFolderView2* view, SORTCOLUMN (&columns)[2]) {
+        int count = 0;
+        if (FAILED(view->GetSortColumnCount(&count)) || count < 1 ||
+            count > 2 || FAILED(view->GetSortColumns(columns, count)) ||
+            !IsEqualPropertyKey(columns[0].propkey, GetSizeKey())) {
+            return 0;
+        }
+        return count;
+    };
+
+    if (!start) {
+        for (auto const& view : std::exchange(s->sizeSortViews, {})) {
+            SORTCOLUMN columns[2]{};
+            if (sortColumns(view.get(), columns) == 2 &&
+                IsEqualPropertyKey(columns[1].propkey, nameKey)) {
+                view->SetSortColumns(columns, 1);
+            }
+        }
+        return;
+    }
+
+    if (!s->sizeSortViews.empty())
+        return;
+    for (HWND tab : GetTabs(s->hWnd)) {
+        auto browser = GetTabShellBrowser(tab);
+        winrt::com_ptr<IShellView> shellView;
+        if (!browser ||
+            FAILED(browser->QueryActiveShellView(shellView.put())) ||
+            !shellView) {
+            continue;
+        }
+        auto view = shellView.try_as<IFolderView2>();
+        SORTCOLUMN columns[2]{};
+        if (!view || sortColumns(view.get(), columns) != 1)
+            continue;
+        columns[1] = {nameKey, SORT_ASCENDING};
+        if (SUCCEEDED(view->SetSortColumns(columns, 2)))
+            s->sizeSortViews.push_back(std::move(view));
+    }
+    if (!s->sizeSortViews.empty())
+        SetTimer(s->overlay, kTimerSizeSort, 50, nullptr);
 }
 
 // Opens the queued folders one by one: asks for a new tab, waits until it
@@ -31190,6 +32234,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                 if (!gone.empty())
                     RemoveFromShelf(gone);
             }
+            else if (wParam == kTimerSizeSort) {
+                KillTimer(hWnd, kTimerSizeSort);
+                SortBySizeAgain(s, false);
+            }
             else if (wParam == kTimerEditNewItem)
                 OnEditNewItemTimer(s);
             else if (wParam == kTimerOpenInTab)
@@ -31275,6 +32323,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             OnSideData(s, reinterpret_cast<SideData*>(lParam));
             return 0;
 
+        case kMsgTreeData:
+            OnTreeData(s, reinterpret_cast<TreeData*>(lParam));
+            return 0;
+
         case kMsgFolderSize:
             if ((wParam & ~kFolderSizeDone) == s->folderSize.job &&
                 !s->folderSize.done) {
@@ -31287,6 +32339,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                 s->statusKey.time = 0;
                 UpdateViewInfo(s);
             }
+            return 0;
+
+        case kMsgFolderSizesCounted:
+            SortBySizeAgain(s, true);
             return 0;
 
         case kMsgFavoritesChanged:
@@ -31651,6 +32707,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             if (hit >= 0) {
                 Hit target = s->hits[hit];
                 if (target.kind == kHitFavorite || target.kind == kHitDrive ||
+                    target.kind == kHitTreeFolder ||
                     target.kind == kHitHomeItem ||
                     target.kind == kHitHomeDrive) {
                     POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -31705,6 +32762,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                     InvalidateRect(hWnd, nullptr, FALSE);
                 }
                 ShowShellContextMenu(s, s->drives[target.index].pidl, pt);
+            } else if (target.kind == kHitTreeFolder &&
+                       target.index < (int)s->treeRows.size()) {
+                PIDLIST_ABSOLUTE pidl =
+                    ILCreateFromPathW(s->treeRows[target.index].c_str());
+                if (pidl) {
+                    ShowShellContextMenu(s, pidl, pt);
+                    ILFree(pidl);
+                }
             } else if (target.kind == kHitShelfItem) {
                 std::wstring path = ShelfPathAt(target.index);
                 if (!path.empty())
@@ -32541,7 +33606,7 @@ double Luminance(COLORREF color) {
 }
 
 // The selected text's background: the accent, darkened as needed for white
-// text to have a contrast of at least 4.5:1 (many theme accents, like Arke
+// text to have a contrast of at least 4.5:1 (many theme accents, like
 // Orange, are too light for it). The selected text is always white: the edit
 // doesn't reliably take its color from GetSysColor.
 COLORREF SelectionBackground() {
@@ -36191,6 +37256,7 @@ BOOL Wh_ModInit() {
     HookDirectUI();
     HookExplorerFrameSymbols();
     HookFileExplorerFrameSymbols();
+    FolderSizeColumn::HookIfEnabled(false);
 
     if (GetModuleHandleW(L"FileExplorerExtensions.dll")) {
         HookFileExplorerExtensionsIfLoaded(false);
@@ -36351,6 +37417,7 @@ void ApplySettingsChange() {
                              g_settings.itemPaddingBottom};
         std::wstring oldFont = g_settings.itemFont;
         int oldFontSize = g_settings.itemFontSize;
+        bool oldFolderSizeColumn = g_settings.showFolderSizeColumn;
         LoadSettings();
         bool fontChanged = oldFont != g_settings.itemFont ||
                            oldFontSize != g_settings.itemFontSize;
@@ -36362,6 +37429,9 @@ void ApplySettingsChange() {
                       oldPadding[1] != g_settings.itemPaddingTop ||
                       oldPadding[2] != g_settings.itemPaddingRight ||
                       oldPadding[3] != g_settings.itemPaddingBottom;
+        // The lists ask for the sizes of the folders again.
+        if (oldFolderSizeColumn != g_settings.showFolderSizeColumn)
+            rowsChanged = true;
         bool wasDark = g_darkMode;
         UpdateColorModeSpoof();
         LoadThemeColors();
@@ -36369,6 +37439,7 @@ void ApplySettingsChange() {
         NinePatch::UpdateColors();
     }
     TouchpadSwipe::Update();
+    FolderSizeColumn::HookIfEnabled(true);
 
     // File Explorer reads the mode again, like after a change in Windows;
     // the windows are refreshed then (WM_SETTINGCHANGE).
@@ -38430,6 +39501,24 @@ const Translation kTranslations[] = {
       L"Mostrar OneDrive",
       L"Mostra OneDrive",
       L"Pokaż OneDrive"}},
+    {L"Show OneDrive (org)",
+     {L"Показывать OneDrive (орг.)",
+      L"Afficher OneDrive (org)",
+      L"Mostrar OneDrive (org)",
+      L"OneDrive anzeigen (Org)",
+      L"Afișare OneDrive (org)",
+      L"Mostrar OneDrive (org)",
+      L"Mostra OneDrive (org)",
+      L"Pokaż OneDrive (org)"}},
+    {L"Show organizational OneDrive",
+     {L"Показывать OneDrive организации",
+      L"Afficher OneDrive de l'organisation",
+      L"Mostrar OneDrive de la organización",
+      L"OneDrive der Organisation anzeigen",
+      L"Afișare OneDrive al organizației",
+      L"Mostrar OneDrive da organização",
+      L"Mostra OneDrive dell'organizzazione",
+      L"Pokaż OneDrive organizacji"}},
     {L"Show Network",
      {L"Показывать Сеть",
       L"Afficher Réseau",
@@ -39249,6 +40338,24 @@ const Translation kTranslations[] = {
       L"Renomear um arquivo para outra extensão não pergunta antes \"Se você alterar a extensão do nome de um arquivo, ele poderá ficar inutilizável\".",
       L"Rinominare un file con un'altra estensione non chiede prima \"Se si modifica l'estensione di un nome di file, il file potrebbe diventare inutilizzabile\".",
       L"Zmiana rozszerzenia pliku przy zmianie nazwy nie wyświetla najpierw pytania „Jeśli zmienisz rozszerzenie nazwy pliku, plik może stać się bezużyteczny”."}},
+    {L"Show folder sizes in the file list",
+     {L"Показывать размер папок в списке файлов",
+      L"Afficher la taille des dossiers dans la liste des fichiers",
+      L"Mostrar el tamaño de las carpetas en la lista de archivos",
+      L"Ordnergrößen in der Dateiliste anzeigen",
+      L"Afișare dimensiune foldere în lista de fișiere",
+      L"Mostrar o tamanho das pastas na lista de arquivos",
+      L"Mostra le dimensioni delle cartelle nell'elenco dei file",
+      L"Pokazuj rozmiar folderów na liście plików"}},
+    {L"The Size column of the file list shows the size of folders too, not only the bottom of the panel. Folders on local drives are counted in the background, so large ones take a moment to show.",
+     {L"Столбец «Размер» в списке файлов показывает и размер папок, а не только нижняя часть панели. Папки на локальных дисках подсчитываются в фоне, поэтому размер больших папок появляется не сразу.",
+      L"La colonne Taille de la liste des fichiers affiche aussi la taille des dossiers, et plus seulement le bas du panneau. Les dossiers des lecteurs locaux sont comptés en arrière-plan ; les plus gros mettent donc un moment à s'afficher.",
+      L"La columna Tamaño de la lista de archivos muestra también el tamaño de las carpetas, no solo la parte inferior del panel. Las carpetas de las unidades locales se calculan en segundo plano, así que las grandes tardan un momento en mostrarse.",
+      L"Die Spalte „Größe“ der Dateiliste zeigt auch die Größe von Ordnern, nicht nur der untere Rand des Bereichs. Ordner auf lokalen Laufwerken werden im Hintergrund gezählt; bei großen dauert es daher einen Moment.",
+      L"Coloana Dimensiune din lista de fișiere arată și dimensiunea folderelor, nu doar partea de jos a panoului. Folderele de pe unitățile locale sunt calculate în fundal, așa că cele mari apar după câteva momente.",
+      L"A coluna Tamanho da lista de arquivos também mostra o tamanho das pastas, não só a parte inferior do painel. As pastas em unidades locais são calculadas em segundo plano, então as grandes demoram um pouco para aparecer.",
+      L"La colonna Dimensione dell'elenco dei file mostra anche le dimensioni delle cartelle, non solo la parte inferiore del pannello. Le cartelle sulle unità locali vengono calcolate in background, quindi quelle grandi richiedono qualche istante.",
+      L"Kolumna Rozmiar na liście plików pokazuje także rozmiar folderów, a nie tylko dół panelu. Foldery na dyskach lokalnych są zliczane w tle, więc rozmiar dużych pojawia się po chwili."}},
     {L"Show the program which is using a file or folder",
      {L"Показывать программу, которая использует файл или папку",
       L"Afficher le programme qui utilise un fichier ou un dossier",
@@ -39834,6 +40941,15 @@ const Translation kTranslations[] = {
       L"OneDrive na barra lateral, depois de Este Computador, quando o OneDrive estiver configurado.",
       L"OneDrive nella barra laterale, dopo Questo PC, quando OneDrive è configurato.",
       L"OneDrive na pasku bocznym, po Ten komputer, gdy usługa OneDrive jest skonfigurowana."}},
+    {L"The OneDrive of a work or school account and the organization's synced folders, in the sidebar after This PC.",
+     {L"OneDrive рабочей или учебной учётной записи и синхронизированные папки организации на боковой панели после Этого компьютера.",
+      L"Le OneDrive d'un compte professionnel ou scolaire et les dossiers synchronisés de l'organisation, dans la barre latérale après Ce PC.",
+      L"El OneDrive de una cuenta profesional o educativa y las carpetas sincronizadas de la organización, en la barra lateral después de Este equipo.",
+      L"Das OneDrive eines Geschäfts-, Schul- oder Unikontos und die synchronisierten Ordner der Organisation, in der Seitenleiste nach „Dieser PC“.",
+      L"OneDrive-ul unui cont de la serviciu sau de la școală și folderele sincronizate ale organizației, în bara laterală după Acest PC.",
+      L"O OneDrive de uma conta corporativa ou de estudante e as pastas sincronizadas da organização, na barra lateral depois de Este Computador.",
+      L"Il OneDrive di un account aziendale o dell'istituto di istruzione e le cartelle sincronizzate dell'organizzazione, nella barra laterale dopo Questo PC.",
+      L"OneDrive konta służbowego lub szkolnego i zsynchronizowane foldery organizacji na pasku bocznym po Ten komputer."}},
     {L"Network in the sidebar, after This PC.",
      {L"Сеть на боковой панели после Этого компьютера.",
       L"Réseau dans la barre latérale, après Ce PC.",
@@ -39888,6 +41004,24 @@ const Translation kTranslations[] = {
       L"Seu nome de usuário no grupo Este Computador da barra lateral, acima das unidades. Clique nele para abrir sua pasta de perfil.",
       L"Il tuo nome utente nel gruppo Questo PC della barra laterale, sopra le unità. Fai clic per aprire la cartella del profilo.",
       L"Twoja nazwa użytkownika w grupie Ten komputer na pasku bocznym, nad dyskami. Kliknij ją, aby otworzyć folder profilu."}},
+    {L"Expand folders in This PC",
+     {L"Разворачивать папки в Этом компьютере",
+      L"Développer les dossiers dans Ce PC",
+      L"Expandir carpetas en Este equipo",
+      L"Ordner in „Dieser PC“ aufklappen",
+      L"Extindere foldere în Acest PC",
+      L"Expandir pastas em Este Computador",
+      L"Espandi le cartelle in Questo PC",
+      L"Rozwijaj foldery w Ten komputer"}},
+    {L"An arrow next to each drive in the sidebar's This PC shows its folders as a tree, like File Explorer's navigation pane.",
+     {L"Стрелка рядом с каждым диском в Этом компьютере на боковой панели показывает его папки в виде дерева, как в области навигации Проводника.",
+      L"Une flèche à côté de chaque lecteur dans Ce PC de la barre latérale affiche ses dossiers sous forme d'arborescence, comme le volet de navigation de l'Explorateur de fichiers.",
+      L"Una flecha junto a cada unidad en Este equipo de la barra lateral muestra sus carpetas en forma de árbol, como el panel de navegación del Explorador de archivos.",
+      L"Ein Pfeil neben jedem Laufwerk unter „Dieser PC“ in der Seitenleiste zeigt seine Ordner als Baum an, wie der Navigationsbereich des Datei-Explorers.",
+      L"O săgeată lângă fiecare unitate din Acest PC din bara laterală îi afișează folderele ca arbore, ca panoul de navigare din Explorer.",
+      L"Uma seta ao lado de cada unidade em Este Computador na barra lateral mostra suas pastas em árvore, como o painel de navegação do Explorador de Arquivos.",
+      L"Una freccia accanto a ogni unità in Questo PC nella barra laterale ne mostra le cartelle ad albero, come il riquadro di spostamento di Esplora file.",
+      L"Strzałka obok każdego dysku w Ten komputer na pasku bocznym pokazuje jego foldery w postaci drzewa, jak okienko nawigacji Eksploratora plików."}},
     {L"A temporary holding area for files.",
      {L"Временное место для хранения файлов.",
       L"Une zone de stockage temporaire pour les fichiers.",
@@ -40122,6 +41256,15 @@ const Translation kTranslations[] = {
       L"Manter o fundo do Explorador de Arquivos",
       L"Mantieni lo sfondo di Esplora file",
       L"Zachowaj tło Eksploratora plików"}},
+    {L"Orange",
+     {L"Оранжевый",
+      L"Orange",
+      L"Naranja",
+      L"Orange",
+      L"Portocaliu",
+      L"Laranja",
+      L"Arancione",
+      L"Pomarańczowy"}},
     {L"Blue",
      {L"Синий",
       L"Bleu",

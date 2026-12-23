@@ -1,23 +1,27 @@
 // ==WindhawkMod==
 // @id              win8-display-switch-recreation
 // @name            Windows 8/8.1 Display Switch Recreation
-// @description     This mod recreates the Windows 8/8.1 Display Switch (Second screen / Project) pane on Windows 10 and Windows 11, with an optional experimental read-only registry spoof
-// @version         1.1.0
+// @description     This mod restores the Windows 8/8.1 Project pane. Auto defaults to Original on Windows 10, including upgrades, and Recreation on Windows 11.
+// @version         1.2.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
 // @license         GPL-3.0
 // @include         explorer.exe
-// @compilerOptions -lgdi32 -luser32 -lshell32 -lole32 -ldwmapi -lshcore -lshlwapi -lcrypt32 -lwindowscodecs -lmsimg32 -lcomctl32
+// @include         DisplaySwitch.exe
+// @include         ShellExperienceHost.exe
+// @compilerOptions -lgdi32 -luser32 -lshell32 -lole32 -ldwmapi -lshcore -lshlwapi -lcrypt32 -lwindowscodecs -lmsimg32 -lcomctl32 -lversion -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Windows 8/8.1 Display Switch Recreation
 
-> **IMPORTANT:** This modification runs in `explorer.exe` and does not require adding the critical
-> `dwm.exe` process to Windhawk's inclusion list. When an elevated window or a secure desktop is
-> active, Windows may not deliver keyboard input to Explorer; in that case the native Project
-> flyout remains available.
+> **IMPORTANT:** This modification loads into `explorer.exe`, `DisplaySwitch.exe`, and
+> `ShellExperienceHost.exe`. It does not require adding the critical `dwm.exe` process
+> to Windhawk's inclusion list. The recreated pane is hosted only by the selected shell
+> Explorer; helper processes never create recreation windows or keyboard hooks.
+> Elevated windows and the secure desktop can prevent Explorer from receiving keyboard
+> input; the native Windows path is not forcibly terminated.
 
 This mod recreates the Windows 8/8.1 display switch panel (the **Second screen** flyout in
 Windows 8 and the **Project** pane in Windows 8.1) on Windows 10 and Windows 11. It uses the
@@ -47,22 +51,34 @@ Windows APIs and persist like the native Project flyout. This modification has b
   `DisplaySwitch.exe` launch replace the native `DisplaySwitchUIWnd`; direct commands such as
   `DisplaySwitch.exe /extend` remain untouched.
 
-## Optional registry spoof (experimental, off by default)
+## Panel mode
 
-A report says that on Windows 10 1507 (build 10240) setting
-`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ImmersiveShell\DevicesFlow\IsActive` to 0 brings back the Windows 8.1-style
-flyout. This mod never writes that value. With **Spoof DevicesFlow IsActive = 0** enabled, only reads of exactly that value made by
-this Explorer process are answered with 0 (hooks on `NtQueryValueKey` in `ntdll.dll` and `RegGetValueW` in `kernelbase.dll`). Disabling the
-setting or the mod restores the real behavior.
+- **Automatic (default):** selects Original on Windows 10 and Recreation on Windows 11.
+  If Windows cannot be identified as Windows 10, it selects Recreation; this does not
+  imply support for Windows versions older than Windows 10.
+- **Recreation (Windows 10 and Windows 11):** shows the recreated pane described
+  above. The appearance, animation, and recreation-specific Win+P settings apply here.
+- **Original (Windows 10 only):** uses the native Windows 8/8.1-style flyout available
+  in supported Windows 10 builds. The mod answers reads of
+  `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ImmersiveShell\DevicesFlow\IsActive`
+  with DWORD `0` in the three included processes. Nothing is written to the registry.
+  Windows handles Win+P and the flyout appearance; recreation settings do not apply.
+  On Windows 11, selecting Original falls back to Recreation.
 
-- While the spoof is on, the recreation steps aside completely (no Win+P handling, no window replacement), so the system flyout is what you see.
-- Other processes are not affected, and a non-existent key cannot be spoofed because the open fails before any value is read.
-- **Compatibility:** Windows 10 only. Confirmed to work by the mod author on **Windows 10 21H2**, and reported to work on Windows 10
-  1507 (build 10240). On Windows 11 the setting is ignored (it stays inactive) because it is not expected to work there. An Explorer
-  restart may be needed for the change to take effect.
-- The registry hooks (`NtQueryValueKey`, `RegGetValueW`) and the Win+P keyboard hook are installed only while the spoof is active, so
-  nothing is hooked for users who leave the setting off. Changing the setting reloads the mod.
-- No file is downloaded and no legacy component is executed by this mod.
+Changing the effective mode reloads the mod.
+
+**Upgrade notice:** Automatic is the default, including when upgrading from 1.1.0,
+which had no panel-mode selector. On Windows 10, users without a saved selection
+will switch from Recreation to Original, enabling the read-only registry hooks.
+The recreated pane's color, title, language, monitor settings, context menu, and
+Win+P cycling do not apply in Original mode. Select **Recreation** to keep the
+previous behavior. Explicit selections saved in versions with this selector are
+preserved.
+
+Original has been verified on Windows 10 21H2; availability on other Windows 10
+builds is not guaranteed. Automatic selects by Windows version, not by whether
+the native flyout successfully opens. If it shows the standard Windows Project
+flyout instead, select **Recreation**. On Windows 11, Automatic uses Recreation.
 
 ## Win+P input path
 
@@ -96,7 +112,8 @@ is shown in the panel when the current session cannot change the display configu
 
 ## Settings
 
-- **Open with Win+P**: replace the native Project flyout and supported native entry points.
+- **Panel mode**: Automatic (default), Recreation (Windows 10/11), or Original (Windows 10 only).
+- **Open with Win+P (Recreation only)**: replace the native Project flyout and supported native entry points.
 - **Panel color**: accent, Charcoal, or Custom color.
 - **Full-height pane**: use the Windows 8.1 full-height layout or fit the content.
 - **Validate before applying**: validate the topology with `SDC_VALIDATE` before applying it.
@@ -116,21 +133,24 @@ is shown in the panel when the current session cannot change the display configu
 - The Windows 8/8.1 Search Charm Recreation mod — panel, animation, light dismiss, z-band,
   context-menu, and translation components.
 
-## Disclosure
-
-Generated by AI using Arena.ai’s Agent Mode
 
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- implementation: auto
+  $name: Panel mode
+  $name:it: Modalità del pannello
+  $description: This setting selects the panel mode. Automatic (default) uses Original on Windows 10 and Recreation on Windows 11. You can also choose either mode manually. Original is Windows 10 only and leaves Win+P to Windows. Its appearance is not controlled by recreation settings. On unsupported systems Original falls back to Recreation. Changing the effective mode reloads the mod.
+  $description:it: Questa impostazione seleziona la modalità del pannello. Automatica (predefinita) usa Originale su Windows 10 e Ricreazione su Windows 11. Puoi anche scegliere manualmente una delle due modalità. Originale funziona solo su Windows 10 e lascia la gestione di Win+P a Windows; le impostazioni grafiche della ricreazione non si applicano. Sui sistemi non supportati, Originale ripiega su Ricreazione. Il cambio di modalità effettiva ricarica la mod.
+  $options:
+    - auto: Automatic / Automatica (default)
+    - recreation: Recreation / Ricreazione (Windows 10/11)
+    - original: Original / Originale (Windows 10 only)
 - useWinP: true
-  $name: Open with Win+P
+  $name: Open with Win+P (Recreation only)
   $description: This setting replaces Win+P through the Explorer keyboard hook, and also the supported native entry points, with the recreated panel. When it is turned off the native Windows Project flyout is left untouched.
-- spoofDevicesFlow: false
-  $name: Spoof DevicesFlow IsActive = 0 (experimental)
-  $description: This setting makes this Explorer process read the value IsActive under HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ImmersiveShell\DevicesFlow as 0 without ever writing to the registry, which brings back the Windows 8.1-style flyout on Windows 10. It applies to Windows 10 only, is ignored on Windows 11, and may need an Explorer restart to take effect. While it is on, the recreation does not handle Win+P.
 - language: auto
   $name: Language
   $description: This setting modifies the UI language of the panel. Automatic follows the Windows display language.
@@ -541,21 +561,130 @@ struct RateLimitedLog {
 // Instead of writing the DevicesFlow value IsActive = 0 under the ImmersiveShell key in
 // HKLM, reads of exactly that value made by THIS Explorer process are answered with
 // DWORD 0. Nothing is ever written to the registry; unloading the mod restores the
-// real behavior. Two hooks cover every user-mode read path:
+// real behavior. Two hooks cover the targeted native and RegGetValueW read paths (not every possible registry API):
 //  * ntdll!NtQueryValueKey - the lowest level; RegQueryValueExW, RegGetValueW,
 //    SHGetValue and direct callers all end up here (key exists, value may be missing);
 //  * kernelbase!RegGetValueW - for a read of a subkey that does not exist at all, where
 //    the open fails before any value is queried.
 // While the spoof is on, the recreation steps aside completely (no Win+P handling,
 // no DisplaySwitchUIWnd replacement) so the system flyout is what the user sees.
+
+// Diagnostic messages are local Windhawk logs; never uploaded.
+static void LogBinaryVersion(const wchar_t* label, const wchar_t* path) {
+    DWORD ignored = 0;
+    DWORD size = GetFileVersionInfoSizeW(path, &ignored);
+    if (!size) {
+        Wh_Log(L"[Version] %s: version unavailable error=%lu", label, GetLastError());
+        return;
+    }
+    std::vector<BYTE> bytes(size);
+    if (!GetFileVersionInfoW(path, 0, size, bytes.data())) {
+        Wh_Log(L"[Version] %s: read failed error=%lu", label, GetLastError());
+        return;
+    }
+    VS_FIXEDFILEINFO* info = nullptr; UINT count = 0;
+    if (VerQueryValueW(bytes.data(), L"\\", reinterpret_cast<void**>(&info), &count) &&
+        info && count >= sizeof(*info) && info->dwSignature == 0xFEEF04BD) {
+        Wh_Log(L"[Version] %s=%u.%u.%u.%u", label,
+            HIWORD(info->dwFileVersionMS), LOWORD(info->dwFileVersionMS),
+            HIWORD(info->dwFileVersionLS), LOWORD(info->dwFileVersionLS));
+    } else Wh_Log(L"[Version] %s: invalid/missing fixed version resource", label);
+}
+static const wchar_t* WindowsFamily(DWORD major, DWORD minor, DWORD build, BYTE productType) noexcept {
+    if (productType && productType != VER_NT_WORKSTATION) {
+        if (major == 10) return L"Windows Server (NT 10.x)";
+        return L"Windows Server (legacy NT)";
+    }
+    if (major == 10 && minor == 0) return build >= 22000 ? L"Windows 11" : L"Windows 10";
+    if (major == 6 && minor == 3) return L"Windows 8.1";
+    if (major == 6 && minor == 2) return L"Windows 8";
+    if (major == 6 && minor == 1) return L"Windows 7";
+    if (major == 6 && minor == 0) return L"Windows Vista";
+    if (major == 5 && minor == 1) return L"Windows XP";
+    return L"Windows (unclassified NT version)";
+}
+static void LogDiagnosticEnvironment() {
+    Wh_Log(L"[Version] win8-display-switch-recreation 1.2.0 auto-mode-r6; pid=%lu tid=%lu pointerBits=%u",
+        GetCurrentProcessId(), GetCurrentThreadId(), unsigned(sizeof(void*) * 8));
+    using RtlVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
+    auto version = reinterpret_cast<RtlVersion>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+    OSVERSIONINFOEXW v = {}; v.dwOSVersionInfoSize = sizeof(v);
+    LONG status = version ? version(reinterpret_cast<OSVERSIONINFOW*>(&v)) : LONG(0xC0000002);
+    DWORD ubr = 0, size = sizeof(ubr);
+    LSTATUS registry = RegGetValueW(HKEY_LOCAL_MACHINE,
+        L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", L"UBR",
+        RRF_RT_REG_DWORD, nullptr, &ubr, &size);
+    if (!status) Wh_Log(L"[Version] OS=%s NT=%lu.%lu build=%lu UBR=%lu productType=%u (UBR query=%ld)",
+        WindowsFamily(v.dwMajorVersion,v.dwMinorVersion,v.dwBuildNumber,v.wProductType),
+        v.dwMajorVersion,v.dwMinorVersion,v.dwBuildNumber,ubr,unsigned(v.wProductType),registry);
+    else Wh_Log(L"[Version] RtlGetVersion failed status=0x%08lX", status);
+    wchar_t path[MAX_PATH] = {};
+    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (length && length < ARRAYSIZE(path)) LogBinaryVersion(L"Current process", path);
+    if (GetSystemDirectoryW(path, ARRAYSIZE(path)) &&
+        SUCCEEDED(StringCchCatW(path, ARRAYSIZE(path), L"\\DisplaySwitch.exe")))
+        LogBinaryVersion(L"DisplaySwitch", path);
+    // This runs before hook installation: report real key/value availability.
+    HKEY devices = nullptr;
+    LSTATUS opened = RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+        L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ImmersiveShell\\DevicesFlow",
+        0, KEY_QUERY_VALUE, &devices);
+    Wh_Log(L"[RegistryBaseline] DevicesFlow open=%ld (2=missing, 5=access denied)", opened);
+    if (opened == ERROR_SUCCESS) {
+        DWORD value = 0, type = 0, bytes = sizeof(value);
+        LSTATUS queried = RegQueryValueExW(devices, L"IsActive", nullptr, &type,
+            reinterpret_cast<BYTE*>(&value), &bytes);
+        Wh_Log(L"[RegistryBaseline] IsActive query=%ld type=%lu bytes=%lu DWORD=%lu (DWORD meaningful only if query=0,type=4,bytes=4)",
+            queried, type, bytes, value);
+        RegCloseKey(devices);
+    }
+    DWORD shellPid = 0, trayPid = 0;
+    GetWindowThreadProcessId(GetShellWindow(), &shellPid);
+    GetWindowThreadProcessId(FindWindowW(L"Shell_TrayWnd", nullptr), &trayPid);
+    Wh_Log(L"[Diag] currentPID=%lu desktopPID=%lu taskbarPID=%lu", GetCurrentProcessId(), shellPid, trayPid);
+}
+
 namespace regspoof {
 static std::atomic<bool> g_on{false};
 static std::atomic<int> g_logged{0};
+static std::atomic<unsigned> g_candidates{0}, g_matches{0}, g_answers{0}, g_rejected{0};
+static std::atomic<unsigned> g_traceBudget{0};
+static thread_local bool g_logging = false;
+static thread_local bool g_selfTest = false;
+static void Trace(const wchar_t* api, const wchar_t* reason, LONG result,
+                  DWORD flags = 0, ULONG length = 0, int cls = -1) noexcept {
+    const DWORD error = GetLastError();
+    if (!g_logging && g_traceBudget.fetch_add(1) < 80) {
+        struct LoggingGuard {
+            LoggingGuard() { g_logging = true; }
+            ~LoggingGuard() { g_logging = false; }
+        } guard;
+        try {
+            Wh_Log(L"[RegDiag] api=%s reason=%s result=0x%08lX (%ld) flags=0x%08lX bytes=%lu class=%d tid=%lu synthetic=%d",
+                api, reason, result, result, flags, length, cls, GetCurrentThreadId(), int(g_selfTest));
+        } catch (...) { /* Logging failure must not alter a registry operation. */ }
+    }
+    SetLastError(error);
+}
+static void Summary(const wchar_t* stage) {
+    Wh_Log(L"[Summary] %s active=%d candidates=%u targetMatches=%u zeroResponses=%u rejected=%u; counts are hook events, not unique requests",
+        stage, int(g_on.load()), g_candidates.load(), g_matches.load(), g_answers.load(), g_rejected.load());
+    HWND nativeWindow = FindWindowW(L"DisplaySwitchUIWnd", nullptr);
+    DWORD nativePid = 0;
+    if (nativeWindow) GetWindowThreadProcessId(nativeWindow, &nativePid);
+    Wh_Log(L"[WindowProbe] DisplaySwitchUIWnd=%p visible=%d pid=%lu; absence or presence alone does not identify a Win8 flyout",
+        nativeWindow, nativeWindow ? IsWindowVisible(nativeWindow) : FALSE, nativePid);
+    if (g_on.load() && !g_matches.load())
+        Wh_Log(L"[Diagnosis] No organic target read in this process yet; normal in Explorer when DisplaySwitch.exe performs the read. Counters are per-process.");
+    else if (g_on.load() && g_answers.load())
+        Wh_Log(L"[Diagnosis] Zero was returned for target reads. This does NOT prove native flyout activation or presence; if UI is unchanged inspect cache, other checks/processes or unavailable legacy code.");
+}
+
 
 static bool IsDevicesFlowPath(const wchar_t* p) {
     return p && !_wcsicmp(p, L"\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ImmersiveShell\\DevicesFlow");
 }
-// The spoof is meant for Windows 10 only; on Windows 11 (build 22000+) it never activates.
+// The original component is supported only on Windows 10; no override.
 static bool IsWindows10() {
     typedef LONG(WINAPI * RtlGetVersion_t)(OSVERSIONINFOW*);
     HMODULE nt = GetModuleHandleW(L"ntdll.dll");
@@ -564,10 +693,26 @@ static bool IsWindows10() {
     vi.dwOSVersionInfoSize = sizeof(vi);
     return fn && fn(&vi) == 0 && vi.dwMajorVersion == 10 && vi.dwBuildNumber < 22000;
 }
+// 0=Automatic, 1=Recreation, 2=Original. Unknown/missing settings use Auto.
+static std::atomic<int> g_requestedMode{0};
+static bool OriginalSelected() {
+    PCWSTR value = Wh_GetStringSetting(L"implementation");
+    int mode = value && !wcscmp(value,L"original") ? 2 :
+        value && !wcscmp(value,L"recreation") ? 1 : 0;
+    Wh_FreeStringSetting(value);
+    g_requestedMode.store(mode);
+    return mode == 2 || (mode == 0 && IsWindows10());
+}
 static void Apply(bool wanted) {
-    static const bool win10 = IsWindows10();
-    if (wanted && !win10) Wh_Log(L"[Spoof] this setting only applies to Windows 10; it stays inactive on this system");
-    g_on.store(wanted && win10);
+    const bool win10 = IsWindows10();
+    const bool original = wanted && win10;
+    g_on.store(original);
+    int mode = g_requestedMode.load();
+    Wh_Log(L"[Mode] selected=%s Windows10=%d effective=%s",
+        mode == 0 ? L"Automatic" : mode == 2 ? L"Original" : L"Recreation", win10,
+        original ? L"Original (native Win+P, registry-only)" : L"Recreation");
+    if (mode == 2 && !win10)
+        Wh_Log(L"[Mode] Original supports Windows 10 only; using Recreation on this OS. No native spoof installed.");
 }
 static bool IsIsActive(const wchar_t* n) { return n && !_wcsicmp(n, L"IsActive"); }
 
@@ -578,38 +723,97 @@ static bool KeyPath(HKEY k, const wchar_t* sub, wchar_t* out, size_t cch) {
     if (k == HKEY_LOCAL_MACHINE) base = L"\\REGISTRY\\MACHINE";
     else {
         alignas(8) BYTE buf[1024]; ULONG got = 0;
-        if (!fn || fn((HANDLE)k, 3 /*KeyNameInformation*/, buf, sizeof(buf), &got) != 0) return false;
+        if (!fn) {
+            Trace(L"NtQueryKey", L"export missing; cannot resolve handle path", (LONG)0xC0000002);
+            return false;
+        }
+        LONG status = fn((HANDLE)k, 3 /*KeyNameInformation*/, buf, sizeof(buf), &got);
+        if (status != 0) {
+            Trace(L"NtQueryKey", L"handle path query failed (NTSTATUS); bytes=required", status, 0, got, 3);
+            return false;
+        }
         const ULONG nb = *(ULONG*)buf;
-        if (nb > sizeof(buf) - 4) return false;
+        if (nb > sizeof(buf) - 4 || (nb & 1)) {
+            Trace(L"NtQueryKey", L"invalid or oversized UTF-16 path length", (LONG)0xC000000D, 0, nb, 3);
+            return false;
+        }
         base.assign((const wchar_t*)(buf + 4), nb / 2);
     }
     if (sub && *sub) base += std::wstring(L"\\") + sub;
-    if (base.size() + 1 > cch) return false;
+    if (base.size() + 1 > cch) {
+        Trace(L"KeyPath", L"combined registry path exceeds output capacity", ERROR_MORE_DATA, 0,
+            static_cast<ULONG>((base.size() + 1) * sizeof(wchar_t)));
+        return false;
+    }
     StringCchCopyW(out, cch, base.c_str());
     return true;
 }
-static void LogOnce(const char* api) {
-    if (g_logged.fetch_add(1) < 12) Wh_Log(L"[Spoof] DevicesFlow\\IsActive read via %S answered with 0", api);
+static void LogOnce(const char* api) noexcept {
+    if (g_selfTest) return;
+    ++g_answers;
+    if (g_logged.fetch_add(1) < 12) {
+        const DWORD error = GetLastError();
+        try { Wh_Log(L"[Spoof] DevicesFlow\\IsActive read via %S answered with 0", api); }
+        catch (...) { /* Preserve the successful registry answer. */ }
+        SetLastError(error);
+    }
 }
 
 // ---- kernelbase!RegGetValueW (missing-subkey case) ---------------------------------
 typedef LONG(WINAPI* GetValue_t)(HKEY, LPCWSTR, LPCWSTR, DWORD, LPDWORD, PVOID, LPDWORD);
 static GetValue_t GetValue_Orig;
 static LONG WINAPI GetValue_Hook(HKEY k, LPCWSTR sub, LPCWSTR name, DWORD flags, LPDWORD type, PVOID data, LPDWORD cb) {
-    const LONG r = GetValue_Orig(k, sub, name, flags, type, data, cb);
-    if (!g_on.load(std::memory_order_relaxed) || !IsIsActive(name)) return r;
-    if (r != ERROR_FILE_NOT_FOUND && r != ERROR_PATH_NOT_FOUND) return r;   // other cases reach NtQueryValueKey
-    try {
-        wchar_t p[512];
-        if (!KeyPath(k, sub, p, 512) || !IsDevicesFlowPath(p)) return r;
-        if (type) *type = REG_DWORD;
-        if (!data) { if (cb) *cb = 4; LogOnce("RegGetValueW"); return ERROR_SUCCESS; }
-        if (!cb || *cb < 4) { if (cb) *cb = 4; return ERROR_MORE_DATA; }
-        *(DWORD*)data = 0; *cb = 4;
-        LogOnce("RegGetValueW");
-        return ERROR_SUCCESS;
-    } catch (...) {}
-    return r;
+    // Match before calling the original: its size output may differ from the
+    // caller's input capacity. Never mask access errors or invalid flags.
+    if (g_on.load(std::memory_order_relaxed) && IsIsActive(name)) {
+        if (!g_selfTest) ++g_candidates;
+        try {
+            wchar_t p[512];
+            bool resolved = KeyPath(k, sub, p, 512);
+            if (!resolved) Trace(L"RegGetValueW", L"key path unresolved; passthrough", 0);
+            else if (!IsDevicesFlowPath(p)) Trace(L"RegGetValueW", L"IsActive on another key; passthrough", 0);
+            if (resolved && IsDevicesFlowPath(p)) {
+                if (!g_selfTest) ++g_matches;
+                constexpr DWORD allowed = 0x0000ffffu | 0x00030000u | 0x10000000u | 0x20000000u;
+                if ((flags & ~allowed) || (flags & 0x30000u) == 0x30000u || (data && !cb))
+                {
+                    if (!g_selfTest) ++g_rejected;
+                    Trace(L"RegGetValueW", L"invalid flags or data without size", ERROR_INVALID_PARAMETER, flags);
+                    return ERROR_INVALID_PARAMETER;
+                }
+                // Preserve key permissions. Missing keys can be answered at
+                // this API boundary, without manufacturing a registry handle.
+                DWORD ignored = 0, bytes = 0;
+                LONG r = GetValue_Orig(k, sub, name, RRF_RT_ANY |
+                    (flags & 0x30000u), &ignored, nullptr, &bytes);
+                if (r != ERROR_SUCCESS && r != ERROR_FILE_NOT_FOUND &&
+                    r != ERROR_PATH_NOT_FOUND && r != ERROR_MORE_DATA) {
+                    if (!g_selfTest) ++g_rejected;
+                    Trace(L"RegGetValueW", L"original query denied/failed; not overridden", r, flags);
+                    return r;
+                }
+                DWORD capacity = cb ? *cb : 0;
+                if (type) *type = REG_DWORD;
+                const DWORD mask = flags & 0xffffu;
+                LONG result = (mask && !(mask & RRF_RT_REG_DWORD)) ?
+                    ERROR_UNSUPPORTED_TYPE : ERROR_SUCCESS;
+                if (result == ERROR_SUCCESS && data && capacity < sizeof(DWORD))
+                    result = ERROR_MORE_DATA;
+                if (cb) *cb = sizeof(DWORD);
+                if (result == ERROR_SUCCESS && data) {
+                    DWORD zero = 0; memcpy(data, &zero, sizeof(zero));
+                } else if (result != ERROR_SUCCESS && data && (flags & RRF_ZEROONFAILURE)) {
+                    ZeroMemory(data, capacity);
+                }
+                if (result == ERROR_SUCCESS) LogOnce("RegGetValueW");
+                else if (!g_selfTest) ++g_rejected;
+                Trace(L"RegGetValueW", result ? L"type/buffer rejected" : L"spoofed DWORD zero",
+                    result, flags, capacity);
+                return result;
+            }
+        } catch (...) { if (!g_selfTest) ++g_rejected; Trace(L"RegGetValueW", L"C++ exception; passthrough", (LONG)0xC0000001); }
+    }
+    return GetValue_Orig(k, sub, name, flags, type, data, cb);
 }
 
 // ---- ntdll!NtQueryValueKey ------------------------------------------------------------
@@ -619,33 +823,72 @@ static NtQueryValueKey_t QueryValue_Orig;
 static const LONG kStatusSuccess = 0, kStatusNotFound = (LONG)0xC0000034, kStatusBufTooSmall = (LONG)0xC0000023,
                   kStatusOverflow = (LONG)0x80000005;
 
+// Serialize all common native information classes, including size-only
+// queries and missing values. WCHAR bytes are explicitly UTF-16 on Windows.
+static LONG SerializeZero(int cls, PVOID info, ULONG len, PULONG res) {
+    BYTE bytes[48] = {};
+    DWORD fields[5] = {};
+    ULONG header = 0, required = 0;
+    static const unsigned short name[8] = {'I','s','A','c','t','i','v','e'};
+    if (cls == 0) { // KeyValueBasicInformation
+        header = 12; required = 28;
+        fields[1] = REG_DWORD; fields[2] = 16;
+    } else if (cls == 1 || cls == 3) { // Full / FullAlign64
+        header = 20;
+        const ULONG offset = cls == 3 ? 40 : 36;
+        required = offset + 4;
+        fields[1] = REG_DWORD; fields[2] = offset;
+        fields[3] = 4; fields[4] = 16;
+    } else if (cls == 2) { // Partial
+        header = 12; required = 16;
+        fields[1] = REG_DWORD; fields[2] = 4;
+    } else if (cls == 4) { // PartialAlign64 (no TitleIndex)
+        header = 8; required = 12;
+        fields[0] = REG_DWORD; fields[1] = 4;
+    } else return (LONG)0xC0000003; // STATUS_INVALID_INFO_CLASS
+    if (!res) return (LONG)0xC000000D;
+    *res = required;
+    if ((cls == 3 || cls == 4) && info && (reinterpret_cast<ULONG_PTR>(info) & 7))
+        return (LONG)0x80000002; // STATUS_DATATYPE_MISALIGNMENT
+    if (!info || len < header) return kStatusBufTooSmall;
+    memcpy(bytes, fields, header);
+    if (cls == 0 || cls == 1 || cls == 3) memcpy(bytes + header, name, sizeof(name));
+    memcpy(info, bytes, len < required ? len : required);
+    return len < required ? kStatusOverflow : kStatusSuccess;
+}
+
 static LONG NTAPI QueryValue_Hook(HANDLE key, UStr* vn, int cls, PVOID info, ULONG len, PULONG res) {
     const LONG st = QueryValue_Orig(key, vn, cls, info, len, res);
-    if (!g_on.load(std::memory_order_relaxed) || !vn || !vn->Buffer || vn->Length != 16) return st;   // L"IsActive"
-    if (st != kStatusSuccess && st != kStatusNotFound && st != kStatusBufTooSmall && st != kStatusOverflow) return st;
+    if (!g_on.load(std::memory_order_relaxed) || !vn || !vn->Buffer || vn->Length != 16) return st;
     try {
         wchar_t nm[9] = {};
         memcpy(nm, vn->Buffer, 16);
         if (!IsIsActive(nm)) return st;
+        if (!g_selfTest) ++g_candidates;
         wchar_t p[512];
-        if (!KeyPath((HKEY)key, nullptr, p, 512) || !IsDevicesFlowPath(p)) return st;
-        if (cls == 2 /*KeyValuePartialInformation*/) {
-            if (res) *res = 16;
-            if (!info || len < 16) return kStatusBufTooSmall;
-            DWORD* d = (DWORD*)info;      // TitleIndex, Type, DataLength, Data[4]
-            d[0] = 0; d[1] = REG_DWORD; d[2] = 4; d[3] = 0;
-            LogOnce("NtQueryValueKey/partial");
-            return kStatusSuccess;
+        if (!KeyPath((HKEY)key, nullptr, p, 512)) {
+            Trace(L"NtQueryValueKey", L"key path unresolved; passthrough", st, 0, len, cls);
+            return st;
         }
-        if (cls == 1 /*KeyValueFullInformation*/ && st == kStatusSuccess && info && len >= 20) {
-            DWORD* d = (DWORD*)info;      // TitleIndex, Type, DataOffset, DataLength, NameLength
-            if (d[2] + 4 <= len && d[3] >= 4) {
-                d[1] = REG_DWORD;
-                *(DWORD*)((BYTE*)info + d[2]) = 0;
-                LogOnce("NtQueryValueKey/full");
-            }
+        if (!IsDevicesFlowPath(p)) {
+            Trace(L"NtQueryValueKey", L"IsActive on another key; passthrough", st, 0, len, cls);
+            return st;
         }
-    } catch (...) {}
+        if (!g_selfTest) ++g_matches;
+        if ((st != kStatusSuccess && st != kStatusNotFound && st != kStatusBufTooSmall && st != kStatusOverflow) || cls < 0 || cls > 4) {
+            if (!g_selfTest) ++g_rejected;
+            Trace(L"NtQueryValueKey", L"original status or class not overridden", st, 0, len, cls);
+            return st;
+        }
+        LONG result = SerializeZero(cls, info, len, res);
+        if (result == kStatusSuccess) LogOnce("NtQueryValueKey");
+        else if (!g_selfTest) ++g_rejected;
+        Trace(L"NtQueryValueKey", result ? L"size/alignment/status response" : L"spoofed DWORD zero", result, 0, len, cls);
+        return result;
+    } catch (...) {
+        if (!g_selfTest) ++g_rejected;
+        Trace(L"NtQueryValueKey", L"C++ exception inspecting registry query; passthrough", (LONG)0xC0000001, 0, len, cls);
+    }
     return st;
 }
 } // namespace regspoof
@@ -653,16 +896,30 @@ static LONG NTAPI QueryValue_Hook(HANDLE key, UStr* vn, int cls, PVOID info, ULO
 // Decided once in Wh_ModInit. The hooks exist only while the spoof is active; changing the
 // setting makes Wh_ModSettingsChanged request a reload so they are installed or skipped.
 static bool g_spoofAtInit = false;
+static bool g_registryOnly = false;
+static bool IsDisplayHelperProcess() {
+    wchar_t path[MAX_PATH] = {};
+    DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (!n || n >= ARRAYSIZE(path)) return false;
+    const wchar_t* base = wcsrchr(path, L'\\');
+    base = base ? base + 1 : path;
+    return !_wcsicmp(base, L"DisplaySwitch.exe") || !_wcsicmp(base, L"ShellExperienceHost.exe");
+}
 
 static bool InstallRegistrySpoof() {
     HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
     HMODULE nt = GetModuleHandleW(L"ntdll.dll");
     void* g = kb ? (void*)GetProcAddress(kb, "RegGetValueW") : nullptr;
     void* q = nt ? (void*)GetProcAddress(nt, "NtQueryValueKey") : nullptr;
-    bool ok = q && g &&
-              Wh_SetFunctionHook(q, (void*)regspoof::QueryValue_Hook, (void**)&regspoof::QueryValue_Orig) &&
-              Wh_SetFunctionHook(g, (void*)regspoof::GetValue_Hook, (void**)&regspoof::GetValue_Orig);
-    if (!ok) Wh_Log(L"[Spoof] could not hook the registry read functions; the spoof stays unavailable");
+    auto install = [](const wchar_t* name, void* target, void* hook, void** original) {
+        if (!target) { Wh_Log(L"[HookInstall] %s export missing", name); return false; }
+        BOOL ok = Wh_SetFunctionHook(target, hook, original);
+        Wh_Log(L"[HookInstall] %s address=%p accepted=%d (activation is deferred until init completes)", name, target, ok);
+        return ok != FALSE;
+    };
+    bool ok = install(L"ntdll!NtQueryValueKey", q, (void*)regspoof::QueryValue_Hook, (void**)&regspoof::QueryValue_Orig);
+    if (ok) ok = install(L"kernelbase!RegGetValueW", g, (void*)regspoof::GetValue_Hook, (void**)&regspoof::GetValue_Orig);
+    if (!ok) Wh_Log(L"[HookInstall] FAILED; remaining hooks not attempted; mod initialization will abort");
     return ok;
 }
 
@@ -713,6 +970,7 @@ struct Lay {
     int bandX;           // left inset of the selection band
 };
 
+static const UINT WM_APP_NATIVE_LAUNCH = WM_APP + 80; // no pointers across processes
 static const UINT WM_APP_TOGGLE       = WM_APP + 1;
 static const UINT WM_APP_CYCLE        = WM_APP + 3;   // Win+P pressed while open
 static const UINT WM_APP_COMMIT       = WM_APP + 4;   // Win released after cycling
@@ -1056,7 +1314,7 @@ static void LoadSettings() {
     g_hotkeyCooldownMs = std::min(2000, std::max(0, (int)Wh_GetIntSetting(L"hotkeyCooldownMs")));
     g_monitorChoice = std::max(0, (int)Wh_GetIntSetting(L"monitor"));
     g_debug = Wh_GetIntSetting(L"debugLog") != 0;
-    regspoof::Apply(Wh_GetIntSetting(L"spoofDevicesFlow") != 0);
+    regspoof::Apply(regspoof::OriginalSelected());
     Wh_Log(L"[Settings] useWinP=%d lang=%d monitor=%d colorMode=%d zBand=%d debug=%d",
            g_useWinP ? 1 : 0, g_lang, g_monitorChoice, g_colorMode,
            g_useZBand ? 1 : 0, g_debug ? 1 : 0);
@@ -3038,7 +3296,17 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP_COMMIT:
             if (g_open && g_state != ST_OUT) ApplyTopology(g_sel, L"Win+P");
             return 0;
+        case WM_APP_NATIVE_LAUNCH:
+            if (!regspoof::g_on.load() && g_useWinP) {
+                Wh_Log(L"[WinP-Fallback] native launch received senderPID=%lu open=%d; open-only request",
+                    static_cast<DWORD>(wp), g_open);
+                // Idempotent: a helper launch racing the keyboard hook must
+                // not close a panel the hook just opened, or change topology.
+                if (!g_open) OpenPane();
+            }
+            return 0;
         case WM_APP_TOGGLE:
+            Wh_Log(L"[WinP] UI received toggle; open=%d", g_open);
             if (g_open) { DismissContextMenu(); ClosePane(); }
             else OpenPane();
             return 0;
@@ -3231,6 +3499,12 @@ static LRESULT CALLBACK ExplorerWinPKeyboardProc(int code, WPARAM wp, LPARAM lp)
     if (key->flags & LLKHF_INJECTED)
         return CallNextHookEx(g_hook, code, wp, lp);
 
+    static unsigned diagnosticP = 0;
+    if (key->vkCode == 'P' && !(key->flags & LLKHF_UP) && diagnosticP++ < 20)
+        Wh_Log(L"[WinP] P-down reached hook; trackedWin=%d asyncWin=%d useWinP=%d native=%d",
+            g_lwinDown || g_rwinDown,
+            ((GetAsyncKeyState(VK_LWIN)|GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0,
+            g_useWinP,int(regspoof::g_on.load()));
     const bool up = (key->flags & LLKHF_UP) != 0;
     const bool down = !up;
 
@@ -3275,19 +3549,24 @@ static LRESULT CALLBACK ExplorerWinPKeyboardProc(int code, WPARAM wp, LPARAM lp)
 
     if (down && key->vkCode == 'P' && !g_winPConsumed &&
         g_useWinP && !regspoof::g_on.load(std::memory_order_relaxed) && ExplorerWinPModifiersDown()) {
-        HWND panel = FindWindowW(kClass, NULL);
+        HWND panel = g_wnd;
         // If Explorer has no panel, leave native Win+P untouched.
-        if (!panel)
+        if (!panel || !IsWindow(panel)) {
+            Wh_Log(L"[WinP] no valid recreation window; native shortcut left untouched");
             return CallNextHookEx(g_hook, code, wp, lp);
+        }
 
         g_winPConsumed = true;
         g_winPSequence = true;
         const bool visible = IsWindowVisible(panel) != FALSE;
         g_winPCycle = visible;
-        if (g_debug)
-            Wh_Log(L"[Hook] Win+P intercepted panel=%p visible=%d cycle=%d",
+        Wh_Log(L"[Hook] Win+P intercepted panel=%p visible=%d cycle=%d",
                    panel, visible ? 1 : 0, g_winPCycle ? 1 : 0);
-        PostMessageW(panel, g_winPCycle ? WM_APP_CYCLE : WM_APP_TOGGLE, 0, 0);
+        if (!PostMessageW(panel, g_winPCycle ? WM_APP_CYCLE : WM_APP_TOGGLE, 0, 0)) {
+            Wh_Log(L"[WinP] posting UI request failed error=%lu; leaving native path available",GetLastError());
+            ResetExplorerWinPState();
+            return CallNextHookEx(g_hook,code,wp,lp);
+        }
         MaskExplorerWinKey();
         return 1;
     }
@@ -3337,9 +3616,15 @@ static void SignalKeyboardReady(bool started) {
 // timer loop is the safety net for the cases where no message reaches a
 // top-level window of this thread.
 static DWORD WINAPI StateThread(LPVOID) {
+    unsigned diagnosticTicks = 0;
     while (true) {
         const DWORD wait = WaitForSingleObject(g_stopEvent.get(), 2000);
         if (wait != WAIT_TIMEOUT) break;
+        ++diagnosticTicks;
+        if (diagnosticTicks == 5 || diagnosticTicks == 15 || diagnosticTicks == 30)
+            RunGuarded(L"registry diagnostic checkpoint", [] {
+                regspoof::Summary(L"startup checkpoint (10/30/60 seconds)");
+            });
         if (!g_open) continue;
         const unsigned before = g_stateStamp;
         RunGuarded(L"refreshing the display state", [] { RefreshState(); });
@@ -3555,19 +3840,26 @@ static DWORD WINAPI UiThread(LPVOID) {
 // The shell process owns GetShellWindow. If it is in the middle of restarting,
 // exclude the known folder-window command lines while waiting for its taskbar.
 static bool IsMainExplorerProcess() {
-    HWND shellWindow = GetShellWindow();
-    if (shellWindow) {
-        DWORD shellProcessId = 0;
-        GetWindowThreadProcessId(shellWindow, &shellProcessId);
-        if (shellProcessId == GetCurrentProcessId()) return true;
+    HWND shell = GetShellWindow();
+    if (!shell) shell = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (shell) {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(shell, &owner);
+        Wh_Log(L"[ProcessRole] existing shell owner=%lu current=%lu", owner, GetCurrentProcessId());
+        // A known shell owner is authoritative. Never fall through to the
+        // startup heuristic when another Explorer already owns the shell.
+        return owner != 0 && owner == GetCurrentProcessId();
     }
-
+    // Windhawk can initialize before Explorer creates either shell window.
+    // Do not wait here: Explorer's own startup must be allowed to proceed.
     std::wstring commandLine = GetCommandLineW();
     std::transform(commandLine.begin(), commandLine.end(), commandLine.begin(),
-                   [](wchar_t ch) { return (wchar_t)towlower(ch); });
-    return commandLine.find(L" /factory") == std::wstring::npos &&
-           commandLine.find(L" /separate") == std::wstring::npos &&
-           commandLine.find(L" -embedding") == std::wstring::npos;
+        [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
+    bool candidate = commandLine.find(L" /factory") == std::wstring::npos &&
+        commandLine.find(L" /separate") == std::wstring::npos &&
+        commandLine.find(L" -embedding") == std::wstring::npos;
+    Wh_Log(L"[ProcessRole] shell windows not created yet; startup candidate=%d pid=%lu", candidate, GetCurrentProcessId());
+    return candidate;
 }
 
 static bool WaitForStartup(HANDLE readyEvent, const wchar_t* component) {
@@ -3619,31 +3911,95 @@ static void StopInfrastructure() {
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    RunGuarded(L"applying settings", [] { LoadSettings(); RefreshState(); });
-    if (regspoof::g_on.load() != g_spoofAtInit) {
-        // Reload so that Wh_ModInit installs or skips the registry hooks and the
-        // Win+P keyboard hook.
-        *bReload = TRUE;
+    if (!bReload) return FALSE;
+    *bReload = FALSE;
+    try {
+        if (g_registryOnly) {
+            regspoof::Apply(regspoof::OriginalSelected());
+            *bReload = TRUE;
+            Wh_Log(L"[Settings] registry-only process: reload requested");
+            return TRUE;
+        }
+        Wh_Log(L"[Settings] settings changed; evaluating native/recreation mode");
+        LoadSettings();
+        RefreshState();
+        if (regspoof::g_on.load() != g_spoofAtInit) {
+            Wh_Log(L"[Settings] effective mode changed; reload requested");
+            *bReload = TRUE;
+            return TRUE;
+        }
+        SetKeyboardHook(g_useWinP);
+        InvalidatePanel();
         return TRUE;
+    } catch (const std::exception& e) {
+        LogCaughtException(L"Wh_ModSettingsChanged", e.what());
+    } catch (...) {
+        LogCaughtException(L"Wh_ModSettingsChanged", nullptr);
     }
-    SetKeyboardHook(g_useWinP);
-    InvalidatePanel();
+    // Some settings may already have changed. Rebuild a consistent instance
+    // rather than keep running with mixed old/new configuration.
+    *bReload = TRUE;
     return TRUE;
 }
 
+// Called only in a helper process when the selected mode is Recreation.
+// Never exits or terminates DisplaySwitch and never handles topology arguments.
+static void ForwardRecreationLaunch() {
+    if (!Wh_GetIntSetting(L"useWinP")) return;
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleFileNameW(nullptr,path,ARRAYSIZE(path))) return;
+    const wchar_t* base = wcsrchr(path,L'\\'); base=base?base+1:path;
+    if (_wcsicmp(base,L"DisplaySwitch.exe")) return;
+    int argc=0;
+    LPWSTR* argv=CommandLineToArgvW(GetCommandLineW(),&argc);
+    if (!argv) { Wh_Log(L"[WinP-Fallback] command line parse failed error=%lu",GetLastError()); return; }
+    LocalFree(argv);
+    if (argc != 1) {
+        Wh_Log(L"[WinP-Fallback] DisplaySwitch has arguments; preserving native command");
+        return;
+    }
+    HWND panel=FindWindowW(kClass,nullptr);
+    if (!panel) {
+        Wh_Log(L"[WinP-Fallback] recreation window not found; no forwarding");
+        return;
+    }
+    DWORD owner=0;GetWindowThreadProcessId(panel,&owner);
+    BOOL posted=PostMessageW(panel,WM_APP_NATIVE_LAUNCH,GetCurrentProcessId(),0);
+    DWORD error=posted?ERROR_SUCCESS:GetLastError();
+    Wh_Log(L"[WinP-Fallback] no-argument DisplaySwitch -> recreation ownerPID=%lu hwnd=%p posted=%d error=%lu; posting is not visibility confirmation",
+        owner,panel,posted,error);
+}
+
 BOOL Wh_ModInit() {
-    if (!IsMainExplorerProcess()) {
-        Wh_Log(L"[Init] not the main Explorer shell process; skipping");
-        return FALSE;
+    try { LogDiagnosticEnvironment(); }
+    catch (...) { Wh_Log(L"[Version] environment logging failed; continuing initialization"); }
+    try {
+    // Secondary Explorers and display helpers may perform native reads, but
+    // must never create additional UI windows or keyboard hooks.
+    regspoof::Apply(regspoof::OriginalSelected());
+    g_registryOnly = regspoof::g_on.load() || IsDisplayHelperProcess() || !IsMainExplorerProcess();
+    if (g_registryOnly) {
+        regspoof::Apply(regspoof::OriginalSelected());
+        g_spoofAtInit = regspoof::g_on.load();
+        Wh_Log(L"[ProcessRole] registry-only=%d spoof=%d; no recreation/input threads", g_registryOnly, g_spoofAtInit);
+        if (!g_spoofAtInit) {
+            ForwardRecreationLaunch();
+            return FALSE;
+        }
+        if (!InstallRegistrySpoof()) { regspoof::g_on.store(false); return FALSE; }
+        return TRUE;
     }
 
-    try {
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);
         g_freq = f.QuadPart ? f.QuadPart : 1;
 
         LoadSettings();
         g_spoofAtInit = regspoof::g_on.load();
+        if (g_spoofAtInit && !InstallRegistrySpoof()) {
+            regspoof::g_on.store(false);
+            return FALSE;
+        }
 
         g_uiReady.reset(CreateEventW(NULL, TRUE, FALSE, NULL));
         g_keyboardReady.reset(CreateEventW(NULL, TRUE, FALSE, NULL));
@@ -3680,7 +4036,7 @@ BOOL Wh_ModInit() {
         }
         SetKeyboardHook(g_useWinP);
 
-        if (g_spoofAtInit) InstallRegistrySpoof();
+
 
         Wh_Log(L"[Init] initialized in the main Explorer shell process");
         return TRUE;
@@ -3697,7 +4053,43 @@ BOOL Wh_ModInit() {
 
 void Wh_ModUninit() {
     RunGuarded(L"Wh_ModUninit", [] {
-        Wh_Log(L"[Uninit] shutting down, exceptions=%u", g_exceptionCount.load());
-        StopInfrastructure();
+        regspoof::Summary(L"unload");
+        Wh_Log(L"[Uninit] shutting down 1.2.0, exceptions=%u", g_exceptionCount.load());
+        if (!g_registryOnly) StopInfrastructure();
+    });
+}
+
+// Self-tests use the actual API entry points after hooks activate. They do
+// not write the registry and are excluded from organic request counters.
+static void RegistryHookSelfTest() {
+    if (!regspoof::g_on.load()) return;
+    struct Guard {
+        Guard() { regspoof::g_selfTest = true; }
+        ~Guard() { regspoof::g_selfTest = false; }
+    } guard;
+    const wchar_t* path = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\ImmersiveShell\\DevicesFlow";
+    using GetW = LONG(WINAPI*)(HKEY,LPCWSTR,LPCWSTR,DWORD,LPDWORD,PVOID,LPDWORD);
+    auto get = reinterpret_cast<GetW>(GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "RegGetValueW"));
+    DWORD value = 0xFFFFFFFFu, type = 0, bytes = sizeof(value);
+    LONG result = get ? get(HKEY_LOCAL_MACHINE,path,L"IsActive",RRF_RT_REG_DWORD,&type,&value,&bytes) : ERROR_PROC_NOT_FOUND;
+    Wh_Log(L"[SelfTest] RegGetValueW status=%ld type=%lu bytes=%lu value=%lu pass=%d; synthetic probe excluded from request counters",
+        result,type,bytes,value,result==0 && type==REG_DWORD && bytes==4 && value==0);
+    HKEY key = nullptr;
+    LONG opened = RegOpenKeyExW(HKEY_LOCAL_MACHINE,path,0,KEY_QUERY_VALUE|KEY_WOW64_64KEY,&key);
+    if (opened==ERROR_SUCCESS) {
+        value=0xFFFFFFFFu; type=0; bytes=sizeof(value);
+        LONG queried=RegQueryValueExW(key,L"IsActive",nullptr,&type,reinterpret_cast<BYTE*>(&value),&bytes);
+        RegCloseKey(key);
+        Wh_Log(L"[SelfTest] RegQueryValueExW/native-path status=%ld type=%lu bytes=%lu value=%lu pass=%d; synthetic probe",
+            queried,type,bytes,value,queried==0 && type==REG_DWORD && bytes==4 && value==0);
+    } else Wh_Log(L"[SelfTest] cannot open native-view key status=%ld; no registry changes made",opened);
+}
+void Wh_ModAfterInit() {
+    RunGuarded(L"Wh_ModAfterInit", [] {
+    Wh_Log(L"[AfterInit] 1.2.0 auto-mode-r6 ready; registryOnly=%d pid=%lu. Hook acceptance is not proof of native UI activation.",
+        g_registryOnly,GetCurrentProcessId());
+    try { RegistryHookSelfTest(); }
+    catch (...) { Wh_Log(L"[SelfTest] C++ exception; diagnostic probe aborted"); }
+    regspoof::Summary(L"after init; synthetic probes excluded");
     });
 }
