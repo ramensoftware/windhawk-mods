@@ -2,7 +2,7 @@
 // @id              sonar-manager
 // @name            Sonar Manager
 // @description     Switches the SteelSeries Sonar game-channel preset automatically for running games (auto-match or Games list triggers)
-// @version         1.0
+// @version         1.1
 // @author          Axsayber
 // @github          https://github.com/Axsayber
 // @include         windhawk.exe
@@ -257,6 +257,8 @@ Watches running processes and switches the **game channel** preset in
 SteelSeries Sonar to match the game you are playing. When no mapped game is
 running, it can restore a default preset (or leave Sonar alone).
 
+![Sonar Manager — how it works](https://raw.githubusercontent.com/Axsayber/windhawk-mods/main/mods/images/sonar-manager-how-it-works.png)
+
 ## How it works
 
 - Runs as a Windhawk *tool mod* in its own `windhawk.exe` process — nothing is
@@ -333,10 +335,8 @@ running, it can restore a default preset (or leave Sonar alone).
   share then hear your voice once instead of twice. Your microphone input in
   Discord is never touched, so you stay audible in voice channels. Manual mutes
   are respected; turning the option off restores everything the mod muted —
-  even after a restart. This overlaps with the [mutelith](https://windhawk.net/mods/mutelith)
-  mod, which mutes Discord on every output device outside Sonar; this option is
-  for users who want the narrower behavior scoped to the Sonar microphone
-  device only, so it stays opt-in.
+  even after a restart. The muting is scoped strictly to the Sonar microphone
+  device, so it stays opt-in and never affects other output devices.
 
 ## Notes
 
@@ -1498,6 +1498,28 @@ bool WithinEditDistance(const std::wstring& a, const std::wstring& b, int maxDis
     return prev[m] <= maxDist;
 }
 
+// Collects PIDs owning a visible top-level window: WS_VISIBLE and not a tool
+// window (a real app frame, possibly minimized — that still counts). Processes
+// without such windows are background utilities/services/consoles and never
+// take part in auto-matching.
+static BOOL CALLBACK VisibleWindowEnumProc(HWND hwnd, LPARAM lParam) {
+    if (IsWindowVisible(hwnd)) {
+        LONG exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        if (!(exStyle & WS_EX_TOOLWINDOW)) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hwnd, &pid);
+            if (pid != 0) reinterpret_cast<std::unordered_set<DWORD>*>(lParam)->insert(pid);
+        }
+    }
+    return TRUE;
+}
+
+std::unordered_set<DWORD> CollectVisibleWindowPids() {
+    std::unordered_set<DWORD> pids;
+    EnumWindows(VisibleWindowEnumProc, reinterpret_cast<LPARAM>(&pids));
+    return pids;
+}
+
 // Recognizes running games without explicit mappings: compares each process's
 // exe name and version-info product/description against Sonar game preset
 // names. When `presetWhitelist` is non-null, only those presets (by name) are
@@ -1517,6 +1539,7 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
     std::unordered_set<std::wstring> candidateTokens; // exe name tokens (word matching)
     std::vector<std::wstring> baseNames;        // full normalized exe names (exact)
     std::vector<std::wstring> productCandidates;  // version info (exact match only)
+    const std::unordered_set<DWORD> visiblePids = CollectVisibleWindowPids();
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot != INVALID_HANDLE_VALUE) {
         PROCESSENTRY32W entry{};
@@ -1536,6 +1559,11 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
             }
             // Skip system binaries: they never carry game presets.
             if (dirLen > 0 && _wcsnicmp(exePath.c_str(), windowsDir, dirLen) == 0) {
+                continue;
+            }
+            // Skip processes without a visible window: background utilities and
+            // services must not capture a game preset through name matching.
+            if (!visiblePids.count(entry.th32ProcessID)) {
                 continue;
             }
 
