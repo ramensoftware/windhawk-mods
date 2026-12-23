@@ -265,7 +265,7 @@ Everything the mod does, in detail, is below.
 * **GPU clock**: the graphics card's clock speed on the pill and in the GPU panel (current and highest), when its driver reports it. Off by default (Tools tab).
 * **Fixes from your reports**: What's playing after the PC starts (#8280), panels opening behind windows after the PC starts (#8167), Windows showing the location in use (#8285), and the volume wheel now mutes at 0.
 * **The dock on Windows' new taskbar**: it works there now, as in 3.5.0 (#7792).
-* **The dock and Windows' search**: the search icon, the icon with its label and the search box now have their place among the dock's icons, instead of floating over them.
+* **The dock and Windows' search**: the search icon, the icon with its label and the search box now have their place among the dock's icons, instead of floating over them (#9028).
 * **Power mode that stays**: the mode chosen in the Power panel no longer goes back to Best power efficiency (#8556).
 * **Faísca's sounds off by default**: the yawn, the sneeze and the other ones that start turned off no longer play after the island starts (#8968).
 * **Lyrics in kana and hangul**: songs whose title or artist is written only in Japanese kana or Korean hangul get their lyrics looked up (#8902).
@@ -286,6 +286,9 @@ Everything the mod does, in detail, is below.
 * **Dock with Taskbar Dock Animation on**: the icons stay lined up on the dock's shelf with that mod (or its Plus version) turned on too; the dock's own magnification is the one that works.
 * **Back from a full-screen game**: when a game goes from full screen to a window, the island comes back; some games kept it hidden on every monitor until they closed (#8960).
 * **Dragging the dock's icons**: the icon follows the mouse, the others make room for it, and it settles where it's dropped, without overlapping or bouncing (#8943).
+* **Virtual desktops with a single one**: the item shows on the pill also on a Windows where a second desktop was never made, instead of only after making one.
+* **Usage items leaving the pill**: turning off the only one shown no longer flashes the processor, the memory and the video memory as it goes.
+* **Wallpaper changes in recordings**: a screen recording, or a mod that shows a copy of the screen, no longer goes back to the old wallpaper for a moment when the wallpaper switcher changes it (#8834).
 
 ## What's new in 3.5.0
 
@@ -877,7 +880,7 @@ the island on and set up the taskbar, the dock and its animations.
 
 | Section | What it sets |
 | :--- | :--- |
-| Profiles | Up to 10 sets of the island's settings: "+" saves the current ones, a click applies one, the one in use keeps every change; a pill button switches them (Shift+wheel); a profile's pencil makes it turn on by itself with some apps in front or with a style chosen (and, after its app, go back to the one before or stay). Notifications, notes and tasks aren't in them. |
+| Profiles | Up to 10 sets of the island's settings: "+" saves the current ones, a click applies one, the one in use keeps every change; a pill button switches them (Shift+wheel); a profile's pencil makes it turn on by itself with some apps in front or with a style chosen (and, after its app, go back to the one before or stay); one you pick meanwhile stays. Notifications, notes and tasks aren't in them. |
 | Backup | Export or import a file with notes, tasks, shortcuts, your commands, events, the agendas' links (keep it private), pinned folders, the wallpapers' folder, profiles and settings. They're kept by Windhawk on this computer, for every account on it. Reset (a double click) puts the island's settings back as they came; notes, tasks, events and profiles stay. |
 | Language | English, Portuguese, Chinese (Simplified and Traditional), German, Spanish, Russian, Japanese, Vietnamese, French, Turkish, Korean, Indonesian, Polish, Thai, or Windows' display language; the dates follow it. The list shows the GitHub name of whoever translated a language, for the ones people translated (see Credits). |
 | Style | Island, Fixed or Bar, and what only that style has: the notches (none, middle, corners or three, for each style; their curves; hiding each on its own; hiding an empty one; which notch's line opens the island), dragging the pill, upright on the sides. |
@@ -1000,11 +1003,18 @@ work, parts of the island won't either, and nothing there will ever be fixed.
   from the same CDN, at a fixed commit, each one checked against its SHA-256;
   only the files are asked for). Updates run only when asked, in a terminal,
   accepting nothing for you.
+* **OBS Studio** (off by default): with its option on, the mod connects to
+  OBS' WebSocket server on this computer only (`ws://127.0.0.1:4455`). It
+  sends the answer to OBS' password check, asks whether OBS is recording or
+  streaming, and starts or stops them when you press the panel's buttons; OBS
+  tells it when they change. While OBS isn't there it tries again after 5, 10
+  and 30 seconds, then once a minute. The password is kept in the mod's
+  storage, encrypted by Windows for your account (DPAPI).
 * **Storage**: Windhawk keeps the settings, notes and the rest for the whole
   computer (every Windows account sees the same ones; the alarms, the
   timer's lengths, the folders' pins, favorites and order, the shelf's
-  files, the lyrics' and the visualizer's apps and your commands are each
-  account's own); export a backup before formatting.
+  files, the lyrics' and the visualizer's apps, the OBS password and your
+  commands are each account's own); export a backup before formatting.
 * **Two processes**: the island runs in a `windhawk.exe` process of its own,
   so a problem in it can't take the taskbar down; the dock runs in
   `explorer.exe`. If the graphics driver resets, the island starts again by
@@ -1036,7 +1046,6 @@ before, and won't be in the mod:
 | Drawing with DirectComposition (#6166) | A rewrite of how the whole island is drawn. |
 | AI agents that need an API key or a cookie (#6636) | The mod doesn't read other apps' logins or tokens. |
 | The Bar at the bottom, around the dock (#6655) | The dock's width changes all the time, so the two would fight for the same space. |
-| Blur on the empty parts between the notches (#6795) | Windows' blur works on whole windows; it would take another window following every notch. |
 | Arabic (#6809) | Besides the texts, the whole island would have to be mirrored right to left. |
 | Players that don't use Windows' media controls, like PotPlayer (#6835) | Reading them another way is code for one player that breaks with its updates. |
 | New dock features (#6065, #6202, #6794) | The dock is Windows' own taskbar changed from the inside, the part that breaks most with Windows' updates, so it stays as it is (fixes only). Mods made only for a dock (MacOS Style Dock, DynamicDock, Taskbar Dock Animation, Windows 11 Taskbar Styler) work with the island: in the mod's settings, choose "Windows taskbar, unchanged (to use other taskbar mods)". |
@@ -1196,6 +1205,10 @@ left out if Windows doesn't match):
   on a thread, the pencil hidden when it isn't there;
 * the apps launcher: the shell's Apps folder (what Start lists), read on a
   thread when its panel opens;
+* the launcher's recent projects: the lists VS Code, VSCodium, Cursor and
+  Windsurf keep under `%APPDATA%` (`state.vscdb` and `storage.json`), only
+  read, on a thread when its panel opens, and each editor's program from its
+  folder or from App Paths;
 * komorebi's layout: `komorebic subscribe-pipe`;
 * the icon packs: Windows' fonts drawn by DirectWrite; pictures read on a
   thread of their own (WIC, Direct2D for SVG), your folder watched for
@@ -1207,6 +1220,12 @@ left out if Windows doesn't match):
 * the settings' Logs page: the last 300 lines the island logs, kept in
   memory (nothing is written until you save them);
 * wallpapers: a transition window, then Windows' IDesktopWallpaper;
+* Wallpaper Engine: found by Steam's folder (its `SteamPath` in the registry
+  and its `libraryfolders.vdf`), its wallpapers listed from each one's
+  `project.json`, and opened with its own command line. A profile with one
+  picked opens it when it's applied, by an app or an event too, which starts
+  Wallpaper Engine if it isn't running;
+* OBS Studio: its WebSocket server on this computer (see Good to know);
 * the input mode: asked to the app's input method window;
 * tray icons: as the apps send them to the taskbar (asked again when the
   mod starts, and kept while it reloads); with Windhawk run as
@@ -1442,7 +1461,7 @@ Os detalhes de cada opção estão em inglês acima e, passo a passo, no site
 * **Clock da GPU**: a velocidade (clock) da placa de vídeo na pílula e no painel da GPU (atual e máximo), quando o driver informa. Desligado por padrão (aba Ferramentas).
 * **Correções dos seus relatos**: O que está tocando depois que o PC liga (#8280), painéis abrindo atrás das janelas depois que o PC liga (#8167), o Windows mostrando o uso da localização (#8285), e a roda do volume agora silencia no 0.
 * **A dock na barra de tarefas nova do Windows**: ela funciona lá agora, como na 3.5.0 (#7792).
-* **A dock e a pesquisa do Windows**: o ícone de pesquisa, o ícone com o rótulo e a caixa de pesquisa agora têm o lugar deles entre os ícones da dock, em vez de ficar por cima.
+* **A dock e a pesquisa do Windows**: o ícone de pesquisa, o ícone com o rótulo e a caixa de pesquisa agora têm o lugar deles entre os ícones da dock, em vez de ficar por cima (#9028).
 * **O modo de energia que fica**: o modo escolhido no painel de energia não volta mais para Melhor eficiência de energia (#8556).
 * **Sons da Faísca desligados por padrão**: o bocejo, o espirro e os outros que vêm desligados não tocam mais depois que a ilha inicia (#8968).
 * **Letra em kana e hangul**: músicas cujo título ou artista está escrito só em kana japonês ou hangul coreano passam a ter a letra buscada (#8902).
@@ -1463,6 +1482,9 @@ Os detalhes de cada opção estão em inglês acima e, passo a passo, no site
 * **Dock com o Taskbar Dock Animation ligado**: os ícones ficam alinhados no fundo da dock também com esse mod (ou a versão Plus) ligado; a ampliação que vale é a da própria dock.
 * **De volta de um jogo em tela cheia**: quando um jogo sai da tela cheia para uma janela, a ilha volta; alguns jogos a deixavam escondida em todos os monitores até fecharem (#8960).
 * **Arrastar os ícones da dock**: o ícone acompanha o mouse, os outros abrem espaço e ele fica onde é solto, sem um passar por cima do outro e sem pular (#8943).
+* **Áreas de trabalho virtuais com uma só**: o item aparece na pílula também num Windows em que nunca se criou uma segunda área, e não só depois de criar uma.
+* **Itens de uso saindo da pílula**: desligar o único que estava lá não faz mais piscar o processador, a memória e a memória de vídeo na saída.
+* **Troca do papel de parede nas gravações**: uma gravação da tela, ou um mod que mostra uma cópia dela, não volta mais ao papel antigo por um instante quando o trocador de papéis de parede muda (#8834).
 
 ### Novidades da 3.5.0
 
@@ -1633,6 +1655,13 @@ funciona, partes da ilha também não, e nada ali vai ser corrigido.
   de sons Glass da Faísca (uma vez, quando escolhido: 25 arquivos WAV
   pequenos, cerca de 1,3 MB, da CDN do jsDelivr, num commit fixo, cada um
   conferido pelo SHA-256; só os arquivos são pedidos).
+* **OBS Studio** (desligado de início): com a opção ligada, o mod se conecta
+  ao servidor WebSocket do OBS só neste computador (`ws://127.0.0.1:4455`).
+  Ele manda a resposta à senha do OBS, pergunta se o OBS está gravando ou
+  transmitindo, e inicia ou para quando você aperta os botões do painel; o
+  OBS avisa quando isso muda. Enquanto o OBS não está aberto, tenta de novo
+  depois de 5, 10 e 30 segundos, e então uma vez por minuto. A senha fica no
+  armazenamento do mod, criptografada pelo Windows para a sua conta (DPAPI).
 * **Backup**: as configurações ficam no Windhawk; exporte um backup nas
   configurações da ilha antes de formatar.
 
@@ -3986,6 +4015,9 @@ struct {
     // something by herself (0 calm, 1 normal, 2 lively) and from what use
     // (percent) the PC works her hard (see PetBusy).
     std::wstring islandPetName;
+    // The Wallpaper Engine wallpaper picked (its project.json, see
+    // Island::PickWallpaperEngine).
+    std::wstring islandWallpaperEnginePick;
     // Her sounds (see PetPlaySound): the volume (percent) and what each
     // event does (see DecodePetSoundList).
     int islandPetSoundVolume;
@@ -4752,6 +4784,7 @@ void StoreProfileString(PCWSTR name, PCWSTR value) {
          wcscmp(name, L"islandTextFont") == 0 ||
          wcscmp(name, L"islandClockFont") == 0 ||
          wcscmp(name, L"islandPetName") == 0 ||
+         wcscmp(name, L"islandWallpaperEnginePick") == 0 ||
          wcscmp(name, L"islandPetSoundList") == 0)) {
         SaveOwnLookSoon();
         return;
@@ -8022,7 +8055,7 @@ int DockIconKind(DockIcon& icon, FrameworkElement const& button) {
         return -1;
     }
     if (icon.pinnedVersion != g_pinnedVersion) {
-        const std::wstring id = GetButtonAppId(button);
+        const std::wstring id = DockIconAppId(icon, button);
         if (id.empty()) {
             return -1;
         }
@@ -8044,7 +8077,7 @@ int DockIconKind(DockIcon& icon, FrameworkElement const& button) {
     // as pinned once open, while the button shows that app and the list
     // stays the same.
     if (icon.pinned == 0 && !icon.closedAppId.empty() &&
-        (icon.closed || GetButtonAppId(button) == icon.closedAppId)) {
+        (icon.closed || DockIconAppId(icon, button) == icon.closedAppId)) {
         return 1;
     }
     return icon.pinned;
@@ -54066,7 +54099,8 @@ void PetAnim::Step(double now,
             act != kPetActNone || pleading || stroke > 0 ||
             (mood == PetMood::Music && dance) ||
             (full && (mood == PetMood::Cpu || mood == PetMood::Ram ||
-                      mood == PetMood::Gpu || mood == PetMood::Hungry));
+                      mood == PetMood::Gpu ||
+                      (mood == PetMood::Hungry && asking)));
         float wanted = still ? 0 : std::max(gust, lively ? 1.0f : 0.0f);
         if (resting && sleepy) {
             wanted = 0;
@@ -73903,6 +73937,7 @@ int DuplicateProfile(int id);
 std::wstring ProfileFileText(int id);
 std::wstring ImportProfileFile(std::wstring text);
 bool ApplyProfile(int id);
+void PickProfile(int id);
 // Whether the settings are no longer the ones saved in a profile.
 bool ProfileChanged(int id);
 // The profile the current island shows: the one in use, or another
@@ -73941,6 +73976,10 @@ constexpr size_t kMaxAutoProfileRules = 40;
 std::vector<AutoProfileRule> g_autoProfileRules;
 // (Read again after the profiles are, see LoadProfiles.)
 bool g_autoProfileRulesRead = false;
+// The app or event whose profile was on when another one was picked by hand
+// (see PickProfile): not applied again until it ends, or a rule changes.
+std::wstring g_autoProfileSkipApp;
+WCHAR g_autoProfileSkipEvent = 0;
 
 const std::vector<AutoProfileRule>& AutoProfileRules() {
     if (g_autoProfileRulesRead) {
@@ -74003,6 +74042,8 @@ std::vector<std::wstring> AutoProfileApps(int id) {
 // deleted profiles' rules go).
 void SetAutoProfileRule(int id, WCHAR kind, const std::wstring& value,
                         bool on) {
+    g_autoProfileSkipApp.clear();
+    g_autoProfileSkipEvent = 0;
     std::vector<AutoProfileRule> rules = AutoProfileRules();
     std::erase_if(rules, [&](const AutoProfileRule& rule) {
         return !ProfileExists(rule.id) ||
@@ -77985,15 +78026,7 @@ class ControlPanel : public Panel {
             EndSetup(true);
             m_settingsTab = kTabGeneral;
         }
-        // Windows' Wi-Fi events no more (see StartWifi), unless a network
-        // is being joined: its end is still awaited.
-        if (m_wlan && m_wlanHeard && !m_connecting &&
-            m_createdProfiles.empty()) {
-            WlanRegisterNotification(m_wlan, WLAN_NOTIFICATION_SOURCE_NONE,
-                                     TRUE, nullptr, nullptr, nullptr,
-                                     nullptr);
-            m_wlanHeard = false;
-        }
+        StopWifiEvents();
     }
 
    private:
@@ -78746,6 +78779,7 @@ class ControlPanel : public Panel {
     static constexpr ULONGLONG kConnectingMs = 45000;
     void CheckConnecting();
     void OnWifiJoinEnded(const WlanConnectionEvent& event);
+    void StopWifiEvents();
     std::wstring m_wifiStatus;
     // The thread reading the networks, and whether to read them (and scan)
     // again when it's done.
@@ -83698,7 +83732,7 @@ class ProfilesPanel : public Panel {
         if (hit >= 0 && hit < (int)g_profiles.size()) {
             const int id = g_profiles[hit].id;
             Close();
-            ApplyProfile(id);
+            PickProfile(id);
         }
         return false;
     }
@@ -102666,6 +102700,7 @@ constexpr WCHAR kObsHeaders[] =
 constexpr int kObsAuthFailedClose = 4009;
 // What it is asked to tell: the events of its outputs (1 << 6).
 constexpr int kObsOutputEvents = 64;
+// (Under the account's own name: encrypted for it, see ObsPasswordStore.)
 constexpr WCHAR kObsPasswordKey[] = L"islandObsPassword";
 // The longest password typed.
 constexpr size_t kObsPasswordMax = 128;
@@ -102848,8 +102883,10 @@ bool ObsPasswordIsSet() {
     if (g_obsPasswordSet < 0) {
         WCHAR text[2048] = L"";
         g_obsPasswordSet =
-            Wh_GetStringValue(kObsPasswordKey, text, ARRAYSIZE(text)) > 0 ? 1
-                                                                        : 0;
+            Wh_GetStringValue(UserValueName(kObsPasswordKey).c_str(), text,
+                              ARRAYSIZE(text)) > 0
+                ? 1
+                : 0;
     }
     return g_obsPasswordSet == 1;
 }
@@ -102857,7 +102894,8 @@ bool ObsPasswordIsSet() {
 // The password (UTF-8), "" when there is none or it can't be read.
 std::string ObsPasswordLoad() {
     WCHAR text[2048] = L"";
-    if (Wh_GetStringValue(kObsPasswordKey, text, ARRAYSIZE(text)) <= 0) {
+    if (Wh_GetStringValue(UserValueName(kObsPasswordKey).c_str(), text,
+                          ARRAYSIZE(text)) <= 0) {
         return {};
     }
     std::string bytes = DecodeBase64(text);
@@ -102888,7 +102926,7 @@ std::string ObsPasswordLoad() {
 // encrypted.
 bool ObsPasswordStore(const std::wstring& password) {
     if (password.empty()) {
-        Wh_DeleteValue(kObsPasswordKey);
+        Wh_DeleteValue(UserValueName(kObsPasswordKey).c_str());
         g_obsPasswordSet = 0;
         return true;
     }
@@ -102907,7 +102945,7 @@ bool ObsPasswordStore(const std::wstring& password) {
             const std::string text =
                 ObsBase64(std::string((const char*)out.data, out.size));
             LocalFree(out.data);
-            stored = Wh_SetStringValue(kObsPasswordKey,
+            stored = Wh_SetStringValue(UserValueName(kObsPasswordKey).c_str(),
                                        DecodeUtf8(text).c_str());
         }
     }
@@ -103537,9 +103575,13 @@ VirtualDesktops ReadVirtualDesktops(winrt::com_ptr<IUnknown>& service) {
     VirtualDesktops desktops;
     BYTE ids[64 * sizeof(GUID)];
     DWORD size = sizeof(ids);
-    if (RegGetValue(HKEY_CURRENT_USER, kVirtualDesktopsKey,
-                    L"VirtualDesktopIDs", RRF_RT_REG_BINARY, nullptr, ids,
-                    &size) != ERROR_SUCCESS) {
+    const LSTATUS read = RegGetValue(HKEY_CURRENT_USER, kVirtualDesktopsKey,
+                                     L"VirtualDesktopIDs", RRF_RT_REG_BINARY,
+                                     nullptr, ids, &size);
+    // (No list on a Windows that never had a second desktop: the one shown.)
+    if (read == ERROR_FILE_NOT_FOUND) {
+        size = 0;
+    } else if (read != ERROR_SUCCESS) {
         return desktops;
     }
     GUID current{};
@@ -104117,8 +104159,11 @@ class DesktopsPanel : public EditingPanel {
     }
 
    private:
+    // (Not with the one desktop Windows doesn't list: it has no ID to rename
+    // it by.)
     bool RenameShown() const {
-        return DesktopRenameShown(WindowsBuildNumber(), g_desktopRenameState);
+        return !m_desktops.ids.empty() && !m_desktops.ids[0].empty() &&
+               DesktopRenameShown(WindowsBuildNumber(), g_desktopRenameState);
     }
 
     // The pencil, beside the "x" (or where it would be, with one desktop).
@@ -107235,8 +107280,9 @@ std::wstring ProjectEditorExe(const ProjectEditor& editor) {
                          L"Paths\\") +
             editor.exe;
         if (RegGetValue(root, key.c_str(), nullptr,
-                        RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, value,
-                        &size) == ERROR_SUCCESS) {
+                        RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ |
+                            RRF_SUBKEY_WOW6464KEY,
+                        nullptr, value, &size) == ERROR_SUCCESS) {
             std::wstring path = ProjectExpand(value);
             if (path.size() > 1 && path.front() == L'"' &&
                 path.back() == L'"') {
@@ -111701,8 +111747,8 @@ bool RunWallpaperEngine(const std::wstring& project, const RECT& monitor) {
 }
 
 // Windows showing a new wallpaper (see WallpaperChangeThreadProc): looked
-// at this often, for this long at most; without a look (an older Windows),
-// the transition's window goes after a moment.
+// at this often, for this long at most; without a look, the transition's
+// window goes after a moment.
 constexpr DWORD kWallpaperSampleMs = 50;
 constexpr double kWallpaperShownSeconds = 2.5;
 constexpr DWORD kWallpaperShownFallbackMs = 400;
@@ -111828,30 +111874,45 @@ winrt::com_ptr<IWICBitmapSource> LoadWallpaperPicture(
     return converter.as<IWICBitmapSource>();
 }
 
-// What's on the monitor's screen, shrunk to a few pixels (a window excluded
-// from captures isn't in it): to see when Windows shows a new wallpaper.
-constexpr int kScreenSampleWidth = 48;
-constexpr int kScreenSampleHeight = 27;
+// The pixels of a monitor looked at to see when Windows shows a new
+// wallpaper: single ones, spread over it. The transition's window lets what's
+// under it through there (nobody sees them), so it's never left out of
+// captures: a screen recording went back to the old wallpaper then (#8834).
+constexpr int kWallpaperDotColumns = 12;
+constexpr int kWallpaperDotRows = 6;
 
-std::vector<DWORD> SampleScreen(const RECT& monitor) {
-    std::vector<DWORD> pixels;
+POINT WallpaperDot(SIZE size, int index) {
+    return {(2 * (index % kWallpaperDotColumns) + 1) * size.cx /
+                (2 * kWallpaperDotColumns),
+            (2 * (index / kWallpaperDotColumns) + 1) * size.cy /
+                (2 * kWallpaperDotRows)};
+}
+
+// The screen's colors there (none if it can't be read).
+std::vector<DWORD> SampleWallpaperDots(const RECT& monitor) {
+    std::vector<DWORD> colors;
+    const SIZE size{monitor.right - monitor.left,
+                    monitor.bottom - monitor.top};
     HDC screen = GetDC(nullptr);
     HDC dc = screen ? CreateCompatibleDC(screen) : nullptr;
     void* bits = nullptr;
-    HBITMAP bitmap = dc ? CreateTopDownDib(dc, kScreenSampleWidth,
-                                           kScreenSampleHeight, &bits)
-                        : nullptr;
+    // (A line of the screen for each row of them.)
+    HBITMAP bitmap =
+        dc ? CreateTopDownDib(dc, size.cx, kWallpaperDotRows, &bits) : nullptr;
     if (bitmap) {
         HGDIOBJ old = SelectObject(dc, bitmap);
-        SetStretchBltMode(dc, HALFTONE);
-        if (StretchBlt(dc, 0, 0, kScreenSampleWidth, kScreenSampleHeight,
-                       screen, monitor.left, monitor.top,
-                       monitor.right - monitor.left,
-                       monitor.bottom - monitor.top, SRCCOPY)) {
-            GdiFlush();
-            pixels.assign((const DWORD*)bits,
-                          (const DWORD*)bits +
-                              kScreenSampleWidth * kScreenSampleHeight);
+        bool read = true;
+        for (int row = 0; row < kWallpaperDotRows; row++) {
+            const POINT first = WallpaperDot(size, row * kWallpaperDotColumns);
+            read = read && BitBlt(dc, 0, row, size.cx, 1, screen, monitor.left,
+                                  monitor.top + first.y, SRCCOPY);
+        }
+        GdiFlush();
+        for (int i = 0; read && i < kWallpaperDotColumns * kWallpaperDotRows;
+             i++) {
+            colors.push_back(((const DWORD*)bits)[i / kWallpaperDotColumns *
+                                                      size.cx +
+                                                  WallpaperDot(size, i).x]);
         }
         SelectObject(dc, old);
         DeleteObject(bitmap);
@@ -111862,48 +111923,17 @@ std::vector<DWORD> SampleScreen(const RECT& monitor) {
     if (screen) {
         ReleaseDC(nullptr, screen);
     }
-    return pixels;
+    return colors;
 }
 
-// Whether two pixels differ by more than `threshold` in a color.
-bool PixelDiffers(DWORD a, DWORD b, int threshold) {
+// How far two pixels are, in the color where they differ the most.
+int PixelDistance(DWORD a, DWORD b) {
+    int distance = 0;
     for (int shift : {0, 8, 16}) {
-        if (std::abs((int)((a >> shift) & 0xFF) - (int)((b >> shift) & 0xFF)) >
-            threshold) {
-            return true;
-        }
+        distance = std::max(distance, std::abs((int)((a >> shift) & 0xFF) -
+                                               (int)((b >> shift) & 0xFF)));
     }
-    return false;
-}
-
-// How many of two samples' pixels differ by more than `threshold` in a
-// color.
-int SampleChanges(const std::vector<DWORD>& a,
-                  const std::vector<DWORD>& b,
-                  int threshold) {
-    int changes = 0;
-    for (size_t i = 0; i < a.size() && i < b.size(); i++) {
-        changes += PixelDiffers(a[i], b[i], threshold);
-    }
-    return changes;
-}
-
-// Whether the screen (`now`) shows the new picture as the transition's
-// window showed it (`wanted`), at the pixels where it differs from the old
-// wallpaper (`places`): all of them but a few (a video or a moving window
-// there). In between, Windows is still bringing it in (its own fade and
-// zoom).
-bool SampleShows(const std::vector<DWORD>& now,
-                 const std::vector<DWORD>& wanted,
-                 const std::vector<size_t>& places) {
-    size_t off = 0;
-    for (size_t i : places) {
-        if (i >= now.size() || i >= wanted.size() ||
-            PixelDiffers(now[i], wanted[i], 24)) {
-            off++;
-        }
-    }
-    return off * 10 <= places.size();
+    return distance;
 }
 
 // Windows' wallpaper of the monitor (all of them if it isn't found).
@@ -111978,6 +112008,10 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                                 L"STATIC", nullptr, WS_POPUP, 0, 0, 0, 0,
                                 nullptr, nullptr, nullptr, nullptr);
     }
+    // The dots' colors with the old wallpaper, and with the new picture over
+    // it.
+    std::vector<DWORD> before;
+    std::vector<DWORD> wanted;
     winrt::com_ptr<ID2D1Bitmap> bitmap;
     if (window && canvas.Begin(size)) {
         canvas.target->CreateBitmapFromWicBitmap(picture.get(), nullptr,
@@ -112016,9 +112050,12 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
             (float)(change->origin.y - change->monitor.top)};
         const float reach = std::hypot(std::max(origin.x, w - origin.x),
                                        std::max(origin.y, h - origin.y));
+        before = SampleWallpaperDots(change->monitor);
         FrameTimer timer;
         const double start = NowSeconds();
         bool shown = false;
+        // (Whole on the screen: once more, with the dots open.)
+        bool whole = false;
         for (;;) {
             const double t =
                 std::clamp((NowSeconds() - start) / length, 0.0, 1.0);
@@ -112077,47 +112114,47 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
                     drawPicture(0, k);
                     break;
             }
+            for (int i = 0;
+                 whole && i < kWallpaperDotColumns * kWallpaperDotRows; i++) {
+                const POINT dot = WallpaperDot(size, i);
+                target->PushAxisAlignedClip(
+                    D2D1::RectF((float)dot.x, (float)dot.y, dot.x + 1.0f,
+                                dot.y + 1.0f),
+                    D2D1_ANTIALIAS_MODE_ALIASED);
+                target->Clear(D2D1::ColorF(0, 0, 0, 0));
+                target->PopAxisAlignedClip();
+            }
             canvas.End(window, position, 1);
             if (!shown) {
                 ShowWindow(window, SW_SHOWNOACTIVATE);
                 placeOverDesktop();
                 shown = true;
             }
-            if (t >= 1) {
+            if (whole) {
+                DwmFlush();
                 break;
+            }
+            if (t >= 1) {
+                DwmFlush();
+                wanted = SampleWallpaperDots(change->monitor);
+                whole = true;
+                continue;
             }
             WaitForAnimationFrame(timer);
         }
     }
-    // The screen with the new picture shown, then what's under it: the old
-    // wallpaper. (Left out of captures while it waits for the new one,
-    // screen recordings too, from the next composition on.)
-    std::vector<DWORD> wanted;
-    if (window) {
-        DwmFlush();
-        wanted = SampleScreen(change->monitor);
-    }
-    const bool sampled =
-        !wanted.empty() &&
-        SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) != FALSE;
-    if (sampled) {
-        DwmFlush();
-    }
-    const std::vector<DWORD> before =
-        sampled ? SampleScreen(change->monitor) : std::vector<DWORD>{};
     SetMonitorWallpaper(change->monitor, change->path.c_str());
     if (window) {
         // It stays until Windows shows the new one under it as it does (its
-        // own fade and zoom done: the desktop's pixels look like it and
-        // hold still), not over the old one; then it fades away. With
-        // nothing of the desktop showing (or the same picture), it goes at
-        // once; after a while at most, and at once when the mod is
-        // unloading.
-        const int pixels = kScreenSampleWidth * kScreenSampleHeight;
+        // own fade and zoom done: the dots look more like it than like the
+        // old one, all but a few (a window moving over there), and hold
+        // still), not over the old one; then it fades away. With nothing of
+        // the desktop showing (or the same picture), it goes at once; after a
+        // while at most, and at once when the mod is unloading.
         std::vector<size_t> places;
         if (before.size() == wanted.size()) {
             for (size_t i = 0; i < before.size(); i++) {
-                if (PixelDiffers(before[i], wanted[i], 24)) {
+                if (PixelDistance(before[i], wanted[i]) > 24) {
                     places.push_back(i);
                 }
             }
@@ -112128,22 +112165,22 @@ DWORD WINAPI WallpaperChangeThreadProc(LPVOID parameter) {
         while (!places.empty() && !g_unloading &&
                NowSeconds() - since < kWallpaperShownSeconds && still < 2) {
             Sleep(kWallpaperSampleMs);
-            std::vector<DWORD> now = SampleScreen(change->monitor);
+            std::vector<DWORD> now = SampleWallpaperDots(change->monitor);
             if (now.size() != before.size()) {
                 break;
             }
             // (A fade moves a few levels a look: "still" is almost none.)
-            still = SampleShows(now, wanted, places) &&
-                            SampleChanges(now, last, 4) <= pixels / 50
-                        ? still + 1
-                        : 0;
+            const size_t off =
+                std::count_if(places.begin(), places.end(), [&](size_t i) {
+                    return PixelDistance(now[i], wanted[i]) >=
+                               PixelDistance(now[i], before[i]) ||
+                           PixelDistance(now[i], last[i]) > 4;
+                });
+            still = off * 10 <= places.size() ? still + 1 : 0;
             last = std::move(now);
         }
-        if (before.empty()) {
+        if (before.empty() || wanted.empty()) {
             Sleep(kWallpaperShownFallbackMs);
-        }
-        if (sampled) {
-            SetWindowDisplayAffinity(window, WDA_NONE);
         }
         for (int step = 8; step >= 0; step--) {
             BLENDFUNCTION blend{AC_SRC_OVER, 0, (BYTE)(step * 255 / 8),
@@ -112200,6 +112237,9 @@ class WallpaperPanel : public Panel {
         const bool engine = WallpaperEngineOn();
         if (engine != m_we) {
             m_we = engine;
+            // (What a thread still reads for the other list is dropped.)
+            m_generation++;
+            m_loading = false;
             m_folder.clear();
             m_paths.clear();
             m_items.clear();
@@ -112293,7 +112333,7 @@ class WallpaperPanel : public Panel {
     // a thread (the Workshop's folders can be many); the one in use gets a
     // ring.
     void OpenEngine() {
-        m_pick = GetWholeStringValue(L"islandWallpaperEnginePick", 1024);
+        m_pick = g_settings.islandWallpaperEnginePick;
         std::vector<WallpaperEngineItem> items;
         if (WallpaperEngineCached(&items)) {
             UseEngineItems(std::move(items));
@@ -112540,6 +112580,9 @@ bool WallpaperPanel::OnMouseUp(POINT pt) {
         return false;
     }
     if (m_we) {
+        if (index >= m_items.size()) {
+            return false;
+        }
         m_pick = m_items[index].project;
         Close();
         ChooseWallpaperEngine(m_owner, m_pick);
@@ -118420,6 +118463,9 @@ class Island final : public DropTarget::Receiver {
     double m_usageFrom[7] = {-1, -1, -1, -1, -1, -1, -1};
     double m_usageTo[7] = {-1, -1, -1, -1, -1, -1, -1};
     double m_usageChangedAt[7]{};
+    // The ones shown last (a bit each, in that order): what leaves the pill
+    // when the last one is turned off.
+    int m_usageShown = 0;
     std::wstring UsageText(int index) const;
     HANDLE m_usageThread = nullptr;
     HANDLE m_usageStop = nullptr;
@@ -126242,6 +126288,7 @@ ControlPanel::SettingTarget ControlPanel::NoteTarget(std::wstring_view key) {
     };
     auto choice = [](int id) { return SettingTarget{SettingKind::Choice, id}; };
     static const std::pair<std::wstring_view, SettingTarget> kKeys[] = {
+        {L"Profiles", {SettingKind::Profiles, 0}},
         {L"FaiscaShape", choice(kChoiceFaiscaShape)},
         {L"FaiscaDay", pref(IslandPref::FaiscaDay)},
         {L"FaiscaGames", pref(IslandPref::FaiscaMore)},
@@ -138086,8 +138133,7 @@ bool ControlPanel::OnMouseUp(POINT pt) {
                             ? AutoProfileFor(L's', std::to_wstring(style))
                             : -1;
                     profile >= 0 && profile != g_activeProfile) {
-                    ForgetAutoProfile();
-                    ApplyProfile(profile);
+                    PickProfile(profile);
                 }
                 if (GetIslandPref(IslandPref::Bar) != style) {
                     SetIslandPref(IslandPref::Bar, style);
@@ -138162,8 +138208,7 @@ bool ControlPanel::OnMouseUp(POINT pt) {
                 // Applied (whatever was being edited is kept first).
                 const int id = g_profiles[hit.index].id;
                 EndProfileEdit(true);
-                ForgetAutoProfile();
-                ApplyProfile(id);
+                PickProfile(id);
             }
             Layout();
             StartIslandAnimation();
@@ -138920,6 +138965,10 @@ bool ControlPanel::OnChar(WCHAR c) {
         return true;
     }
     if (m_view == View::Settings && m_obsPassTyping) {
+        // A hidden password isn't copied.
+        if (c == 0x03 || c == 0x18) {
+            return true;
+        }
         if (!EditTextChar(m_obsPassText, m_obsPassEdit, c, kObsPasswordMax,
                           m_hwnd)) {
             return false;
@@ -139380,6 +139429,10 @@ bool ControlPanel::OnAppMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         const std::unique_ptr<WlanConnectionEvent> event(
             (WlanConnectionEvent*)lParam);
         OnWifiJoinEnded(*event);
+        // (Closed meanwhile: they were on only for this.)
+        if (!IsOpen()) {
+            StopWifiEvents();
+        }
     } else if (msg != WM_APP_WLAN ||
                (wParam != wlan_notification_acm_scan_complete &&
                 wParam != wlan_notification_acm_disconnected)) {
@@ -139393,6 +139446,16 @@ bool ControlPanel::OnAppMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     }
     Layout();
     return true;
+}
+
+// Windows' Wi-Fi events no more (see StartWifi), unless a network is being
+// joined: its end is still awaited.
+void ControlPanel::StopWifiEvents() {
+    if (m_wlan && m_wlanHeard && !m_connecting && m_createdProfiles.empty()) {
+        WlanRegisterNotification(m_wlan, WLAN_NOTIFICATION_SOURCE_NONE, TRUE,
+                                 nullptr, nullptr, nullptr, nullptr);
+        m_wlanHeard = false;
+    }
 }
 
 // A join ended: a profile made for it stays only if it worked; the panel
@@ -147205,6 +147268,7 @@ std::wstring CaptureShownProfile(int id) {
     texts[L"islandTextFont"] = g_textFont;
     texts[L"islandClockFont"] = g_clockFont;
     texts[L"islandPetName"] = g_settings.islandPetName;
+    texts[L"islandWallpaperEnginePick"] = g_settings.islandWallpaperEnginePick;
     texts[L"islandPetSoundList"] = g_settings.islandPetSoundList;
     return CaptureProfile(&texts);
 }
@@ -147404,6 +147468,24 @@ int DuplicateProfile(int id) {
     return copy;
 }
 
+// A list of a profile's text (a line each, see EscapeProfileText) without the
+// lines with a path in the user's folder: they have the account's name.
+std::wstring WithoutUserPaths(const std::wstring& escaped) {
+    WCHAR folder[MAX_PATH] = L"";
+    const DWORD size =
+        GetEnvironmentVariable(L"USERPROFILE", folder, ARRAYSIZE(folder));
+    if (!size || size >= ARRAYSIZE(folder)) {
+        return escaped;
+    }
+    std::wstring kept;
+    for (const auto& line : SplitTextLines(UnescapeProfileText(escaped))) {
+        if (!StrStrI(line.c_str(), folder)) {
+            kept += (kept.empty() ? L"" : L"\n") + line;
+        }
+    }
+    return EscapeProfileText(kept);
+}
+
 // A profile's file (#7302): this mark, its name ("name=", escaped like a
 // profile's texts), then its settings' lines (see CaptureProfile).
 constexpr WCHAR kProfileFileMark[] = L"Mac Island & Dock profile";
@@ -147421,8 +147503,10 @@ std::wstring ProfileFileText(int id) {
     // (Another monitor's changes waiting to be saved.)
     ForEachIsland([](Island& island) { island.FlushOwnProfileSave(); });
     // The settings' lines, without this PC's paths (the file may be shared):
-    // the icons' folder and pictures go; the pet's sounds keep their names
-    // and on or off, without the files (see EncodePetSoundList).
+    // the icons' folder and pictures and the Wallpaper Engine wallpaper go;
+    // the pet's sounds keep their names and on or off, without the files (see
+    // EncodePetSoundList); the apps' places and the tray's icons go without
+    // the ones in the user's folder.
     const std::wstring all = ReadProfileText(id);
     constexpr WCHAR kSoundsLine[] = L"sislandPetSoundList=";
     std::wstring body;
@@ -147434,8 +147518,17 @@ std::wstring ProfileFileText(int id) {
         std::wstring line = all.substr(at, end - at);
         at = end + 1;
         if (line.starts_with(L"sislandIconFolder=") ||
-            line.starts_with(L"sislandIconFiles=")) {
+            line.starts_with(L"sislandIconFiles=") ||
+            line.starts_with(L"sislandWallpaperEnginePick=")) {
             continue;
+        }
+        for (PCWSTR list : {L"sappPlaces=", L"sappPlacesFixed=",
+                            L"sappPlacesBar=", L"strayPinned=",
+                            L"strayOrder=", L"strayAnchors="}) {
+            if (line.starts_with(list)) {
+                line = list + WithoutUserPaths(line.substr(wcslen(list)));
+                break;
+            }
         }
         if (line.starts_with(kSoundsLine)) {
             const std::wstring value = line.substr(wcslen(kSoundsLine));
@@ -147593,7 +147686,7 @@ bool ProfileChanged(int id) {
 }
 
 // The look's texts read from what is stored: the icons' folder and pictures,
-// the fonts, Faísca's name and her sounds.
+// the fonts, Faísca's name and her sounds, the Wallpaper Engine wallpaper.
 void LoadLookTexts() {
     g_iconFolder = GetWholeStringValue(L"islandIconFolder", 1024);
     g_iconFiles = DecodeIconFiles(
@@ -147601,6 +147694,8 @@ void LoadLookTexts() {
     g_textFont = GetWholeStringValue(L"islandTextFont", 256);
     g_clockFont = GetWholeStringValue(L"islandClockFont", 256);
     g_settings.islandPetName = GetWholeStringValue(L"islandPetName", 64);
+    g_settings.islandWallpaperEnginePick =
+        GetWholeStringValue(L"islandWallpaperEnginePick", 1024);
     g_settings.islandPetSoundList = GetWholeStringValue(
         L"islandPetSoundList", kPetSoundListRoom);
 }
@@ -147692,8 +147787,7 @@ void OpenProfileWallpaperEngine() {
     if (!WallpaperEngineOn()) {
         return;
     }
-    const std::wstring pick =
-        GetWholeStringValue(L"islandWallpaperEnginePick", 1024);
+    const std::wstring pick = g_settings.islandWallpaperEnginePick;
     if (!pick.empty()) {
         main->PickWallpaperEngine(pick);
     }
@@ -147932,8 +148026,9 @@ bool RestoreBackup(const std::wstring& text) {
 }
 
 // The state just before the last restore (#7302), kept to undo it: the whole
-// backup text (see CaptureBackup), and a mark read by the settings (the text
-// is large, the mark cheap).
+// backup text (see CaptureBackup) in a file of the mod's storage (a portable
+// Windhawk reads a stored text this long cut short), and a mark read by the
+// settings.
 bool IsBackupText(const std::wstring& text) {
     return text.starts_with(kBackupHeader);
 }
@@ -147942,19 +148037,39 @@ bool HasBackupBeforeRestore() {
     return Wh_GetIntValue(L"backupBeforeRestoreOn", 0) != 0;
 }
 
+// (Empty if there's no storage.)
+std::wstring BackupBeforeRestoreFile() {
+    WCHAR storage[MAX_PATH];
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) {
+        return {};
+    }
+    CreateDirectory(storage, nullptr);
+    return std::wstring(storage) + L"\\before-restore.txt";
+}
+
 void KeepBackupBeforeRestore(const std::wstring& copy) {
-    SetStoredString(L"backupBeforeRestore", copy.c_str());
-    Wh_SetIntValue(L"backupBeforeRestoreOn", copy.empty() ? 0 : 1);
+    const std::wstring file = BackupBeforeRestoreFile();
+    // (UTF-8 with its mark, as an exported backup.)
+    const std::string bytes = "\xEF\xBB\xBF" + EncodeUtf8(copy);
+    const bool kept = !copy.empty() && !file.empty() &&
+                      SaveWhole(file, bytes.data(), bytes.size());
+    Wh_SetIntValue(L"backupBeforeRestoreOn", kept ? 1 : 0);
 }
 
 std::wstring ReadBackupBeforeRestore() {
-    return HasBackupBeforeRestore()
-               ? GetWholeStringValue(L"backupBeforeRestore", 128 * 1024)
-               : std::wstring();
+    std::wstring text;
+    const std::wstring file = BackupBeforeRestoreFile();
+    if (!HasBackupBeforeRestore() || file.empty() ||
+        !ReadTextFile(file.c_str(), 8 * 1024 * 1024, &text)) {
+        return {};
+    }
+    return text;
 }
 
 void ForgetBackupBeforeRestore() {
-    Wh_DeleteValue(L"backupBeforeRestore");
+    if (const std::wstring file = BackupBeforeRestoreFile(); !file.empty()) {
+        DeleteFile(file.c_str());
+    }
     Wh_DeleteValue(L"backupBeforeRestoreOn");
 }
 
@@ -148227,6 +148342,10 @@ IslandLook LookFromProfile(int id) {
     }
     if (const auto it = texts.find(L"islandPetName"); it != texts.end()) {
         g_settings.islandPetName = it->second;
+    }
+    if (const auto it = texts.find(L"islandWallpaperEnginePick");
+        it != texts.end()) {
+        g_settings.islandWallpaperEnginePick = it->second;
     }
     if (const auto it = texts.find(L"islandPetSoundList");
         it != texts.end()) {
@@ -149358,6 +149477,19 @@ void ForgetAutoProfile() {
     g_autoProfileBeforeSettings.clear();
 }
 
+// A profile picked by hand (the panel, the wheel, the settings): it stays,
+// also when the app or event that has a profile goes on (see
+// g_autoProfileSkipApp).
+void PickProfile(int id) {
+    if (IslandHasMainSettings(g_island) &&
+        (!g_autoProfileApp.empty() || g_autoProfileEvent)) {
+        g_autoProfileSkipApp = g_autoProfileApp;
+        g_autoProfileSkipEvent = g_autoProfileEvent;
+        ForgetAutoProfile();
+    }
+    ApplyProfile(id);
+}
+
 // Whether the default sound output is headphones or a headset (the form
 // factor Windows gives the device).
 bool DefaultOutputIsHeadphones(Island* main) {
@@ -149448,7 +149580,8 @@ void CheckAutoProfile() {
     IslandScope scope(main);
     // The app in front, when there is one (the island's own windows, the
     // flyouts and the desktop leave it as it was).
-    std::wstring app = g_autoProfileApp;
+    std::wstring app =
+        g_autoProfileApp.empty() ? g_autoProfileSkipApp : g_autoProfileApp;
     const HWND foreground = GetForegroundWindow();
     DWORD processId = 0;
     if (foreground) {
@@ -149467,6 +149600,15 @@ void CheckAutoProfile() {
     if (wanted < 0) {
         app.clear();
         wanted = AutoEventProfile(main, &event);
+    }
+    // (Another one picked by hand meanwhile: that one, until this ends.)
+    if (g_autoProfileSkipEvent || !g_autoProfileSkipApp.empty()) {
+        if (wanted >= 0 && event == g_autoProfileSkipEvent &&
+            _wcsicmp(app.c_str(), g_autoProfileSkipApp.c_str()) == 0) {
+            return;
+        }
+        g_autoProfileSkipApp.clear();
+        g_autoProfileSkipEvent = 0;
     }
     if (wanted >= 0) {
         if (engaged && _wcsicmp(app.c_str(), g_autoProfileApp.c_str()) == 0 &&
@@ -151699,6 +151841,8 @@ void Island::Destroy() {
     if (m_main) {
         StopPrivacyWatch();
     }
+    // (Being dragged, its window going would draw, and make, them again.)
+    m_lyricsGripDragging = false;
     for (HWND* window : {&m_petWnd, &m_bubbleWnd, &m_glassStrip, &m_tipWnd,
                          &m_lyricsWnd, &m_lyricsGrip}) {
         if (*window) {
@@ -151711,7 +151855,6 @@ void Island::Destroy() {
     m_lyricsCanvas.Destroy();
     m_lyricsCanvas.target = nullptr;
     m_lyricsWindowPlaced = false;
-    m_lyricsGripDragging = false;
     m_tipCanvas.Destroy();
     m_tipLayout = nullptr;
     m_tipShownAt = m_tipHideAt = 0;
@@ -157562,8 +157705,9 @@ void NoteDesktopInFront(bool desktop, HWND front) {
 }
 
 DWORD WINAPI DesktopClickThreadProc(LPVOID) {
-    // (For Active Accessibility's objects, see DesktopEmptyAt.)
-    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    // (For Active Accessibility's objects, see DesktopEmptyAt; it reads no
+    // messages, so it's no apartment of its own.)
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     const HANDLE waits[2] = {g_desktopClickStop, g_desktopInFront};
     bool held = false;
     // (A menu open when the button was last up, and a press to ignore: it
@@ -159233,6 +159377,11 @@ void Island::Layout() {
                 // A short name over each value; the first three when shown
                 // for the app in front without any chosen.
                 const bool all = !AnyUsageShown();
+                const bool leaving = !GroupWanted(group);
+                const int before = m_usageShown;
+                if (!leaving) {
+                    m_usageShown = 0;
+                }
                 const struct {
                     IslandItem item;
                     bool on;
@@ -159253,9 +159402,15 @@ void Island::Layout() {
                     // (Its place in the values: the items' order.)
                     const int i =
                         (int)entry.item - (int)IslandItem::UsageCpu;
+                    const bool shown = leaving ? (before & (1 << i)) != 0
+                                       : all   ? i < 3
+                                               : entry.on;
+                    if (shown && !leaving) {
+                        m_usageShown |= 1 << i;
+                    }
                     // (The processor's temperature and the graphics card's
                     // clock are left out while none is reported.)
-                    if ((all ? i >= 3 : !entry.on) ||
+                    if (!shown ||
                         ((entry.item == IslandItem::UsageCpuTemp ||
                           entry.item == IslandItem::UsageGpuClock) &&
                          m_usageTo[i] < 0)) {
@@ -166172,6 +166327,7 @@ void Island::StepWallpaper(int step) {
 // profile): opened on this monitor, and kept as the profile's.
 void Island::PickWallpaperEngine(const std::wstring& project) {
     if (RunWallpaperEngine(project, m_monitor)) {
+        g_settings.islandWallpaperEnginePick = project;
         StoreProfileString(L"islandWallpaperEnginePick", project.c_str());
     }
 }
@@ -166200,7 +166356,7 @@ void Island::StepWallpaperEngineFrom(
     const std::vector<WallpaperEngineItem>& items,
     int step) {
     const int index = WallpaperEngineNext(
-        items, GetWholeStringValue(L"islandWallpaperEnginePick", 1024), step);
+        items, g_settings.islandWallpaperEnginePick, step);
     // No wallpapers there: its panel, to see why.
     if (index < 0) {
         TogglePanel(m_wallpaperPanel, IslandItem::Wallpaper);
@@ -166576,7 +166732,7 @@ void Island::ApplyShiftChoice() {
         const IslandProfile profile = g_profiles[step];
         name = profile.name;
         if (profile.id != (m_main ? g_activeProfile : m_profileId)) {
-            ApplyProfile(profile.id);
+            PickProfile(profile.id);
         }
     } else if (kind == ShiftChoice::Output && step >= 0 &&
                step < (int)m_shiftOutputs.size()) {
@@ -167917,6 +168073,10 @@ void Island::CheckShown() {
                         now - m_snippingSince >= kSnippingHideSeconds);
     if (show != m_visible) {
         m_visible = show;
+        // (Ringing until its Stop, which goes too: the limit then.)
+        if (!show && m_alarmRinging && !AlarmRingMs()) {
+            RingAlarmFor();
+        }
         // (Her moments, #7559: a full-screen session's start, and its end
         // once it lasted long enough.)
         if (!show && fullscreen) {
@@ -174426,7 +174586,8 @@ void Island::MiddleCloseApp(IslandItem item, const std::wstring& key) {
     HWND window = item == IslandItem::FocusedApp ? m_focusWindow
                                                  : FindTaskbarAppWindow(key);
     if (window) {
-        if (HWND top = GetAncestor(window, GA_ROOTOWNER)) {
+        if (HWND top = GetAncestor(window, GA_ROOTOWNER);
+            top && !IsDesktopWindow(top)) {
             window = top;
         }
     }
@@ -174442,8 +174603,10 @@ void Island::MiddleCloseApp(IslandItem item, const std::wstring& key) {
         ShowTextBubble(Tr(L"No window to close", L"Nenhuma janela para fechar"), middle);
         return;
     }
-    if (armed) {
-        if (PostMessage(window, WM_CLOSE, 0, 0)) {
+    // (With a dialog of its own open, its X can't be clicked either.)
+    const bool closable = IsWindowEnabled(window);
+    if (armed || !closable) {
+        if (closable && PostMessage(window, WM_CLOSE, 0, 0)) {
             HideGearBubble();
         } else {
             ShowTextBubble(Tr(L"This window can't be closed from here", L"Esta janela não pode ser fechada daqui"), middle);
@@ -177895,6 +178058,11 @@ void LoadSettings() {
         LoadLookTexts();
         g_aiCustomFile = GetWholeUserStringValue(L"aiCustomFile", 1024);
         g_alarmSoundFile = GetWholeUserStringValue(L"alarmSoundFile", 1024);
+        // (A backup's can be on another computer: not taken, as its button
+        // doesn't.)
+        if (!IsLocalDrivePath(g_alarmSoundFile)) {
+            g_alarmSoundFile.clear();
+        }
         LoadAiCustomEntries();
     }
     // (Keys without Win, Ctrl or Alt are never recorded: Win+J then.)
