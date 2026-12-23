@@ -44,13 +44,17 @@
 Forces Windows 11 File Explorer to open folders as tabs inside an existing Explorer window rather than spawning new windows.
 
 ## Key Features
-* **Smart tab deduplication:** If a folder (including virtual shell folders like **This PC**) is already open in a tab, the mod switches to that existing tab instead of opening a duplicate.
-* **Reuse open Home tab:** If an empty **Home** (`Giriş`) tab is already open, it can be navigated directly instead of creating another tab.
-* **Middle-click tabs:** Optionally middle-click folders to open them in a tab (foreground or background), with independent desktop and deduplication options.
-* **Quick escape & limits:** Hold `Shift` while double-clicking to force a new window, exclude specific folders (with optional subfolder matching), and cap maximum tabs per window.
+* **Smart tab deduplication:** Switches to an already-open tab instead of creating a duplicate (including virtual shell folders like **This PC**). Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
+* **Reuse open Home tab:** Directly navigates an empty **Home** (`Giriş`) tab instead of creating another tab (skipped for background middle-clicks).
+* **Middle-click tabs:** Open folders in background or foreground tabs via middle-click, with independent desktop and deduplication options. Also offers a **native Windows middle-click** toggle inside Explorer for a smoother transition with no Home tab flash.
+* **Shortcuts & `.zip` archives:** Resolves `.lnk` folder shortcuts (including network drives) and optionally opens `.zip` archives inside tabs.
+* **External window capture (beta):** Optional setting (`captureExternalWindows`) redirects newly opened Explorer windows from third-party docks or launchers into tabs while automatically ignoring torn-off dragged tabs.
+* **Multi-monitor & targeting:** Choose the first or last-active Explorer window, with an optional **same monitor** preference (`preferSameMonitor`).
+* **Path filtering, modifiers & limits:** Hold `Shift` to force a new window, hold `Ctrl` (optional) to bypass deduplication, filter paths in **blacklist** (`exclude`) or **whitelist** (`include`) mode with optional subfolder matching, and cap maximum tabs per window.
 * **Double-click empty space to go up:** Optionally navigate to the parent folder when double-clicking empty space inside File Explorer.
-* **Safe dialog handling:** Strictly ignores **Open / Save As** dialogs (`#32770`) so file picking workflows are never interrupted.
-* **No keyboard simulation:** Uses native COM (`IShellWindows`) and UI Automation (`IUIAutomation`) instead of sending `Ctrl+T`.
+* **Tuning for slower PCs:** Adjustable polling interval, timeout, and pre-navigation wait settings with built-in guidance for slower CPUs or older systems.
+* **Safe dialog handling & native APIs:** Strictly ignores **Open / Save As** dialogs (`#32770`) and uses native COM (`IShellWindows`) and UI Automation (`IUIAutomation`) instead of sending `Ctrl+T`.
+* **Full Windhawk localization:** Mod description and all 25 settings are localized across all 28 languages supported by Windhawk.
 */
 // ==/WindhawkModReadme==
 
