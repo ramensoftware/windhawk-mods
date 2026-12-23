@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-23T15:02:31.000Z</updated>
+    <updated>2026-12-23T20:00:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[SAP Logon Taskbar Badges 0.4.2]]></title>
+        <id>https://windhawk.net/mods/sap-logon-taskbar-badges#16bbe9ee9619bea901fcd766982a78ad05f59322</id>
+        <link href="https://windhawk.net/mods/sap-logon-taskbar-badges"/>
+        <updated>2026-12-23T20:00:48.000Z</updated>
+        <content type="html"><![CDATA[<h1>SAP Logon Taskbar Badges</h1>
+<p><img src="https://raw.githubusercontent.com/tborovsky/sap-logon-taskbar-badges/main/images/taskbar-badges.png" alt="SAP Logon Taskbar Badges"></p>
+<p>When several SAP systems are open, their SAP GUI windows share the same taskbar
+icon. This mod shows a compact badge with the system ID below the icon, for
+example <code>SID</code> or <code>SID.100</code>, optionally with the window count.</p>
+<h2>How it works</h2>
+<ul>
+<li>The badge is read from the SAP GUI window title, for example
+<code>SID(1)/100 SAP Easy Access</code> or <code>CE1 (1) 100 ABAP Editor</code>.</li>
+<li>A button gets a badge only if all of its windows are recognized. A single
+other window in the group, for example SAP Logon with its connection list,
+hides the badge for the whole button.</li>
+<li>A group with windows from several systems shows <code>SAP</code>. In client mode,
+several clients of one system show <code>SID.*</code>.</li>
+<li>The icon stays in its native position and the button and taskbar are never
+widened. Titles, thumbnails, grouping, mouse actions and accessibility names
+are left to Windows.</li>
+<li>Window titles are checked once per second.</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li>Badge text: system ID only, or system ID and client, with an optional window
+count.</li>
+<li>Text, background and border colors (<code>#RRGGBB</code> or <code>#AARRGGBB</code>), font size,
+maximum width, border width, corner radius and offsets.</li>
+<li>Allowed process names, allowed system IDs and a custom title regex for
+non-standard window titles.</li>
+</ul>
+<h2>Requirements</h2>
+<ul>
+<li>Windows 11 x64, version 23H2 or newer.</li>
+<li>Icon-only taskbar buttons (always combine).</li>
+<li>Other mods that widen taskbar buttons may conflict.</li>
+<li>Not tested on ARM64.</li>
+<li>Windows 10 and replacement taskbars are not supported.</li>
+</ul>
+<h2>Credits</h2>
+<p>Based on <a href="https://windhawk.net/mods/taskbar-labels">Taskbar Labels for Windows 11</a>
+by m417z. Licensed under GPL-3.0.</p>
+]]></content>
+        <author>
+            <name>Tomson</name>
+            <uri>https://github.com/tborovsky</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Dialog Modernizer 1.0]]></title>
         <id>https://windhawk.net/mods/dialog-modernizer#d438983475b8393be2f219951be06b401eb19bcd</id>
@@ -1488,99 +1538,6 @@ tray icon will automatically come back whenever <code>explorer.exe</code> restar
         <author>
             <name>Wapply</name>
             <uri>https://github.com/Wapply</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Animated Dynamic Cursor 1.9.1]]></title>
-        <id>https://windhawk.net/mods/animated-dynamic-cursor#477f0ac1262d4e57a9e1f032b09a2d8a5499eb7f</id>
-        <link href="https://windhawk.net/mods/animated-dynamic-cursor"/>
-        <updated>2026-12-19T20:01:38.000Z</updated>
-        <content type="html"><![CDATA[<h1>Animated Dynamic Cursor</h1>
-<p><img src="https://raw.githubusercontent.com/Deepma1ya/animated-dynamic-cursor/main/assets/demo.gif" alt="Animated Dynamic Cursor in Notepad"></p>
-<p>Turns the Windows mouse pointer into a responsive physics toy while keeping it
-100% accurate for clicking, dragging and precision work.</p>
-<ul>
-<li>The <strong>tip (hotspot) of the cursor is always locked 1:1 to the real cursor
-position</strong>. Only the body of the cursor swings, wobbles and deforms around
-that tip.</li>
-<li>The cursor is <strong>mirrored live</strong>: whatever cursor Windows is currently showing
-(arrow, hand, busy ring, I-beam, resize, custom themes) is captured, cached
-and animated.</li>
-<li><strong>Pendulum swing &amp; trail</strong> - quick starts make the tail lag behind, gliding
-adds subtle aerodynamic sway, and sudden stops whip the body forward with
-momentum before settling with an elastic wobble.</li>
-<li><strong>Customizable floaty stretchy cursor morphs</strong> - changing cursor shapes (such
-as normal to typing I-beam, hand, or resize) triggers an elastic
-squash-and-stretch pop with a gentle buoyant float, with adjustable intensity,
-float height, and speed.</li>
-<li><strong>Motion blur</strong> - optional directional and rotational motion blur streaks
-smoothly behind fast flicks, edge rebounds, and wheel spins while keeping the
-cursor tip readable.</li>
-<li><strong>Screen edge bump &amp; squash</strong> - hitting a monitor edge physically bounces the
-cursor inward with a springy wall bonk and squash; dragging along an edge
-tilts it. Works on multi-monitor layouts.</li>
-<li><strong>Special cursor personalities</strong> - resize arrows stretch like an elastic
-accordion, link hands poke and pop, busy rings optionally spin like a fidget
-spinner, crosshairs focus when held, and forbidden cursors shake &quot;no&quot; on click.</li>
-<li><strong>Click recoil &amp; scroll nudge</strong> - left / right / middle clicks squash and kick
-the cursor; the scroll wheel gives any cursor a playful rotational nudge and
-spin around the hotspot backed by both a self-healing mouse hook and Raw Input.</li>
-<li><strong>Squash and stretch</strong> - fast flicks stretch the cursor along the movement
-direction.</li>
-<li><strong>Flicker-free with apps that swap cursors</strong> - the mirrored cursor is
-identified by its pixels, not its handle, and debounced. Apps such as
-Paint that re-create or briefly flip the cursor while you draw no longer make
-it flicker, and brief hidden / blank / covered moments never flash the native
-cursor.</li>
-<li><strong>Shake to find</strong> (off by default) - wiggle the mouse quickly back and forth and the cursor
-springs up to a big size so you can spot it, then eases back down. The hotspot
-never moves, and the gesture is ignored while any mouse button is held.</li>
-<li><strong>Jelly stop</strong> - stopping abruptly after a fast flick makes the cursor squash
-along its direction of travel and wobble back like jelly.</li>
-<li><strong>Press depth &amp; double-click pulse</strong> - the cursor sinks slightly while a button
-is held and springs back on release; a quick second click adds an extra punch.</li>
-<li><strong>Smooth shape transitions</strong> - changing cursor shapes cross-fades the old
-picture into the new one instead of swapping instantly.</li>
-<li><strong>Appear animation</strong> - when the cursor comes back after being hidden (for
-example while typing) or when the mod starts, it pops in with a soft fade and a
-small bounce.</li>
-<li><strong>Low-power idle</strong> - while the cursor is perfectly still the render loop
-blocks on an event and wakes instantly on any mouse input. A slow timeout
-(about 7 checks per second) only catches cursor shape changes that happen
-without movement.</li>
-</ul>
-<h2>How it works</h2>
-<p>The mod runs as a Windhawk <em>tool mod</em> in its own <code>windhawk.exe</code> process: the
-input hooks, Raw Input, Magnification API and the physics / drawing loop all live
-there, so nothing here can hang or crash <code>explorer.exe</code>. The only thing that needs
-<code>explorer.exe</code> is creating a window in the UIAccess band (above Start, Search and
-the notification center), so inside <code>explorer.exe</code> the mod just creates that
-window and pumps its messages. The tool process draws into it. If that window
-does not exist, the tool process falls back to its own topmost window.</p>
-<h2>Troubleshooting</h2>
-<ul>
-<li><strong>Cursor reverts to native over Task Manager or elevated overlays</strong> - if a
-higher-privilege opaque window sits above the overlay band, the mod
-automatically restores the native cursor while hovering over it so your cursor
-never vanishes.</li>
-<li><strong>Animation stops after the mod's process was ended</strong> - the mod runs in its own
-<code>windhawk.exe -tool-mod</code> process. If that process is crashed or ended from Task
-Manager, Windows gives you the normal pointer back, but nothing restarts the
-animation. Disable and re-enable the mod in Windhawk to start it again.</li>
-<li><strong>Other cursor mods</strong> - this mod includes its own motion blur and shake-to-find.
-Do not run it together with Cursor Motion Blur, Pointer Afterimage Motion Blur,
-Shake to Find Cursor or the macOS magnifying cursor mod: two mods hiding the
-native pointer and drawing their own will fight each other.</li>
-</ul>
-<h2>Credits</h2>
-<p>The demo recording uses the <a href="https://www.deviantart.com/jepricreations/art/Windows-11-Tail-Cursor-Concept-Free-962242647">Windows 11 Tail Cursor Concept</a>
-by <a href="https://www.deviantart.com/jepricreations">jepriCreations</a> (CC BY-NC-ND 3.0).
-The cursor art is not bundled with the mod - the mod mirrors whatever cursor Windows
-is currently showing, so it works with any cursor set.</p>
-]]></content>
-        <author>
-            <name>Deepma1ya</name>
-            <uri>https://github.com/Deepma1ya</uri>
         </author>
     </entry>
 </feed>

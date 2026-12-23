@@ -18485,6 +18485,34 @@
         "version": "0.1.4"
       }
     },
+    "sap-logon-taskbar-badges": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1798056048000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1798056048000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Tomson",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lcomctl32",
+        "description": "Show SAP Logon system ID, client and window count on taskbar icons",
+        "github": "https://github.com/tborovsky",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "SAP Logon Taskbar Badges",
+        "version": "0.4.2"
+      }
+    },
     "save-bitlocker-recovery-key-anywhere": {
       "details": {
         "defaultSorting": 153,

@@ -3039,38 +3039,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/97625c2c93f2c9a2c87bf5fe10c55eab6794f090/mods/ryjs-launchpad.wh.cpp"
       }
     },
-    "sap-logon-taskbar-badges": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797959371871,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797959371871,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Tomson",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lcomctl32",
-        "description": "Show SAP Logon system ID, client and window count on taskbar icons",
-        "github": "https://github.com/tborovsky",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0-only",
-        "name": "SAP Logon Taskbar Badges",
-        "version": "0.4.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/9060",
-      "source": {
-        "sha256": "aa38619dbde2c36969860bc4568d5524a3f8a262020cbb0be6efa42295ce0184",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/51df3987004cc1d81fef027e160e91ed7326ffde/mods/sap-logon-taskbar-badges.wh.cpp"
-      }
-    },
     "scenedeck": {
       "details": {
         "defaultSorting": 0,

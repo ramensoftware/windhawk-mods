@@ -2,12 +2,62 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T19:04:10.000Z</updated>
+    <updated>2026-12-23T20:00:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[SAP Logon Taskbar Badges 0.4.2]]></title>
+        <id>https://windhawk.net/mods/sap-logon-taskbar-badges#16bbe9ee9619bea901fcd766982a78ad05f59322</id>
+        <link href="https://windhawk.net/mods/sap-logon-taskbar-badges"/>
+        <updated>2026-12-23T20:00:48.000Z</updated>
+        <content type="html"><![CDATA[<h1>SAP Logon Taskbar Badges</h1>
+<p><img src="https://raw.githubusercontent.com/tborovsky/sap-logon-taskbar-badges/main/images/taskbar-badges.png" alt="SAP Logon Taskbar Badges"></p>
+<p>When several SAP systems are open, their SAP GUI windows share the same taskbar
+icon. This mod shows a compact badge with the system ID below the icon, for
+example <code>SID</code> or <code>SID.100</code>, optionally with the window count.</p>
+<h2>How it works</h2>
+<ul>
+<li>The badge is read from the SAP GUI window title, for example
+<code>SID(1)/100 SAP Easy Access</code> or <code>CE1 (1) 100 ABAP Editor</code>.</li>
+<li>A button gets a badge only if all of its windows are recognized. A single
+other window in the group, for example SAP Logon with its connection list,
+hides the badge for the whole button.</li>
+<li>A group with windows from several systems shows <code>SAP</code>. In client mode,
+several clients of one system show <code>SID.*</code>.</li>
+<li>The icon stays in its native position and the button and taskbar are never
+widened. Titles, thumbnails, grouping, mouse actions and accessibility names
+are left to Windows.</li>
+<li>Window titles are checked once per second.</li>
+</ul>
+<h2>Settings</h2>
+<ul>
+<li>Badge text: system ID only, or system ID and client, with an optional window
+count.</li>
+<li>Text, background and border colors (<code>#RRGGBB</code> or <code>#AARRGGBB</code>), font size,
+maximum width, border width, corner radius and offsets.</li>
+<li>Allowed process names, allowed system IDs and a custom title regex for
+non-standard window titles.</li>
+</ul>
+<h2>Requirements</h2>
+<ul>
+<li>Windows 11 x64, version 23H2 or newer.</li>
+<li>Icon-only taskbar buttons (always combine).</li>
+<li>Other mods that widen taskbar buttons may conflict.</li>
+<li>Not tested on ARM64.</li>
+<li>Windows 10 and replacement taskbars are not supported.</li>
+</ul>
+<h2>Credits</h2>
+<p>Based on <a href="https://windhawk.net/mods/taskbar-labels">Taskbar Labels for Windows 11</a>
+by m417z. Licensed under GPL-3.0.</p>
+]]></content>
+        <author>
+            <name>Tomson</name>
+            <uri>https://github.com/tborovsky</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Refined Quick Settings, Sound & Separate Tray Icons 1.0.0]]></title>
         <id>https://windhawk.net/mods/refined-quick-settings-and-sound#639ad9627325dc2864cea9b20cc9c1d244bb54c8</id>
@@ -1134,25 +1184,6 @@ Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperience
         <author>
             <name>DanRotaru</name>
             <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Sharp & Flush 0.7]]></title>
-        <id>https://windhawk.net/mods/sharp-and-flush#f2f818ddbb1d3da8334569a9f1ecb949e520e1cb</id>
-        <link href="https://windhawk.net/mods/sharp-and-flush"/>
-        <updated>2026-12-22T20:04:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>Thumbnails on every monitor:</strong> explorer keeps an island per taskbar, all on the taskbar's thread. Each now has its own state (learned from the regions explorer sets), so cards sit flush on every monitor, at any thumbnail size or taskbar button spacing.</li>
-<li><strong>Tooltips and taskbar popups:</strong> the gap is measured at every placement (XAML can place a popup twice as it opens), so there's no jump and Windows' rise animation is kept.</li>
-<li><strong>Tray icon menus (sound, clock):</strong> the popup window is cut at the taskbar's edge while it rises, so the menu comes from behind the taskbar instead of sliding over it.</li>
-<li><strong>Quick Settings media card:</strong> rests on the panel below it with one line between them, the way notifications meet the calendar.</li>
-<li><strong>Button menus:</strong> a menu that grows after it opens (rows another mod adds) is moved up so it stays on the taskbar.</li>
-<li><strong>Tray overflow:</strong> the shift is now the container's padding, so Windows resetting the icon list's margin can't split it from its background (the top row used to end up against the edge).</li>
-</ul>
-]]></content>
-        <author>
-            <name>akilluminati47</name>
-            <uri>https://github.com/akilluminati47</uri>
         </author>
     </entry>
 </feed>
