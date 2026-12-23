@@ -29,8 +29,11 @@ This mod smooths out folder navigation:
 - **Smarter toolbar refreshes**: Waits until your files are ready before updating the top toolbar and navigation
   buttons, keeping the window responsive.
 - **Faster grouped folders**: Speeds up folders grouped by Date, Type, or Size.
-- **Faster hard drives and network drives**: Preloads folders in the background on mechanical hard drives and network
-  shares, while skipping fast SSDs and OneDrive/cloud folders so nothing is downloaded by mistake.
+- **Faster local hard drives**: Preloads folders in the background on mechanical hard drives while automatically
+  skipping fast SSDs and local OneDrive/cloud folders so nothing is downloaded by mistake.
+- **Optional network share preloading**: Off by default; can be turned on if you also want background folder
+  preloading on network shares (sends extra folder-listing requests to the server; cloud storage mounted as a network
+  drive is not skipped automatically).
 - **Built-in safety limit**: Always refreshes the interface after a short waiting limit if a drive is slow or
   unresponsive.
 
@@ -52,12 +55,13 @@ This mod smooths out folder navigation:
   Forward, and Up buttons.
 - **Speed up grouped folders**: Makes folders grouped by Date, Type, or Size appear faster without changing normal
   folders.
-- **Reduce slowdown from background helper tools (Optional)**: Turn this on if large folders feel slow while using
-  tools like PowerToys, window managers, or automation apps. Leave off if you use a screen reader and want instant
-  announcements.
-- **Preload folders on hard drives and network drives**: Starts reading folder contents in the background on mechanical
-  hard drives and network shares so they open faster. Automatically skips fast SSDs and OneDrive/cloud folders so
-  nothing is downloaded.
+- **Reduce slowdown from background helper tools**: Turn this on if large folders feel slow while using tools like
+  PowerToys, window managers, or automation apps. Leave off if you use a screen reader and want instant announcements.
+- **Preload folders on local hard drives**: Starts reading folder contents in the background on local mechanical hard
+  drives so they open faster. Automatically skips fast SSDs and local OneDrive/cloud folders so nothing is downloaded.
+- **Preload folders on network shares**: Off by default. Starts reading folder contents in the background on network
+  shares and mapped network drives. Sends extra folder-listing requests to the server. Cloud storage mounted as a
+  network drive is not skipped automatically.
 - **Maximum wait time (ms)**: Longest time (in milliseconds) to wait before forcing toolbars to refresh if a drive is
   very slow or unresponsive.
 
@@ -97,13 +101,18 @@ If you find this mod useful, you can support its development and maintenance:
   $name: Speed up grouped folders
   $description: Makes folders grouped by Date, Type, or Size appear faster without changing normal folders.
 - deferUiaStructureEvents: false
-  $name: Reduce slowdown from background helper tools (Optional)
+  $name: Reduce slowdown from background helper tools
   $description: Turn this on if large folders feel slow while using tools like PowerToys, window managers, or
     automation apps. Leave off if you use a screen reader and want instant announcements.
 - prefetchSlowStorage: true
-  $name: Preload folders on hard drives and network drives
-  $description: Starts reading folder contents in the background on mechanical hard drives and network shares so they
-    open faster. Automatically skips fast SSDs and OneDrive/cloud folders so nothing is downloaded.
+  $name: Preload folders on local hard drives
+  $description: Starts reading folder contents in the background on local mechanical hard drives so they open faster.
+    Automatically skips fast SSDs and local OneDrive/cloud folders so nothing is downloaded.
+- prefetchNetworkShares: false
+  $name: Preload folders on network shares
+  $description: Off by default. Starts reading folder contents in the background on network shares and mapped network
+    drives. Sends extra folder-listing requests to the server. Cloud storage mounted as a network drive is not skipped
+    automatically.
 - safetyCeilingMs: 2000
   $name: Maximum wait time (ms)
   $description: Longest time (in milliseconds) to wait before forcing toolbars to refresh if a drive is very slow or
@@ -143,6 +152,7 @@ struct Settings {
     bool groupedFolderBatching = true;
     bool deferUiaStructureEvents = false;
     bool prefetchSlowStorage = true;
+    bool prefetchNetworkShares = false;
     int safetyCeilingMs = 2000;
 };
 
@@ -333,6 +343,7 @@ static void LoadSettings() {
     settings.groupedFolderBatching = Wh_GetIntSetting(L"groupedFolderBatching") != 0;
     settings.deferUiaStructureEvents = Wh_GetIntSetting(L"deferUiaStructureEvents") != 0;
     settings.prefetchSlowStorage = Wh_GetIntSetting(L"prefetchSlowStorage") != 0;
+    settings.prefetchNetworkShares = Wh_GetIntSetting(L"prefetchNetworkShares") != 0;
     settings.safetyCeilingMs =
         std::clamp(Wh_GetIntSetting(L"safetyCeilingMs"), 200, 10000);
 }
@@ -494,7 +505,7 @@ static bool IsSuppressingUia() noexcept;
 namespace UiaWork {
 static void FlushCoalesced() noexcept;
 static void ClearThreadState() noexcept;
-static void HookUiaCoreIfLoaded(HMODULE loadedModule);
+static bool HookUiaCoreIfLoaded(HMODULE loadedModule);
 static void Uninit() noexcept;
 } // namespace UiaWork
 
@@ -523,6 +534,7 @@ using UniquePidl = std::unique_ptr<ITEMIDLIST_ABSOLUTE, PidlDeleter>;
 struct WorkJob {
     void* browserKey = nullptr;
     ULONG generation = 0;
+    uint64_t prefetchToken = 0;
     UniquePidl pidl{};
     HWND uiHwnd = nullptr;
 };
@@ -535,6 +547,7 @@ static constexpr size_t kMaxPendingJobs = 32;
 static constexpr size_t kMaxCompletedResults = 64;
 static constexpr size_t kMaxPrefetchEntries = 4096;
 static constexpr ULONGLONG kMaxPrefetchMs = 120;
+static constexpr ULONGLONG kDriveMediaCacheTtlMs = 60000;
 
 enum class DriveMediaKind : uint8_t {
     Unknown = 0,
@@ -575,7 +588,9 @@ struct UniqueFindHandle {
 };
 
 static std::array<std::atomic<uint8_t>, 26> driveMediaCache{};
-static std::atomic<ULONG> latestPrefetchGen{0};
+static std::array<std::atomic<ULONGLONG>, 26> driveMediaTick{};
+static std::atomic<uint64_t> nextPrefetchToken{0};
+static std::atomic<uint64_t> latestPrefetchToken{0};
 
 static TP_CALLBACK_ENVIRON tpEnv{};
 static PTP_CLEANUP_GROUP cleanupGroup = nullptr;
@@ -693,12 +708,15 @@ static bool IsDriveSlowHdd(wchar_t driveLetter) noexcept {
         return false;
     }
     const size_t idx = static_cast<size_t>(upper - L'A');
+    const ULONGLONG now = GetTickCount64();
     const uint8_t cached = driveMediaCache[idx].load(std::memory_order_acquire);
-    if (cached != static_cast<uint8_t>(DriveMediaKind::Unknown)) {
+    const ULONGLONG cachedAt = driveMediaTick[idx].load(std::memory_order_acquire);
+    if (cached != static_cast<uint8_t>(DriveMediaKind::Unknown) && cachedAt != 0 &&
+        (now >= cachedAt ? (now - cachedAt) : 0) < kDriveMediaCacheTtlMs) {
         return cached == static_cast<uint8_t>(DriveMediaKind::SlowSeekPenalty);
     }
 
-    DriveMediaKind detected = DriveMediaKind::FastNoSeekPenalty;
+    DriveMediaKind detected = DriveMediaKind::Unknown;
     wchar_t volumePath[7]{L'\\', L'\\', L'.', L'\\', upper, L':', L'\0'};
     UniqueHandle vol(CreateFileW(volumePath, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                  OPEN_EXISTING, 0, nullptr));
@@ -710,15 +728,19 @@ static bool IsDriveSlowHdd(wchar_t driveLetter) noexcept {
         DWORD bytesReturned = 0;
         if (DeviceIoControl(vol.handle, IOCTL_STORAGE_QUERY_PROPERTY, &query, sizeof(query), &desc,
                             sizeof(desc), &bytesReturned, nullptr) &&
-            bytesReturned >= sizeof(desc) && desc.IncursSeekPenalty != FALSE) {
-            detected = DriveMediaKind::SlowSeekPenalty;
+            bytesReturned >= sizeof(desc)) {
+            detected = desc.IncursSeekPenalty != FALSE ? DriveMediaKind::SlowSeekPenalty
+                                                       : DriveMediaKind::FastNoSeekPenalty;
         }
     }
-    driveMediaCache[idx].store(static_cast<uint8_t>(detected), std::memory_order_release);
+    if (detected != DriveMediaKind::Unknown) {
+        driveMediaTick[idx].store(now, std::memory_order_release);
+        driveMediaCache[idx].store(static_cast<uint8_t>(detected), std::memory_order_release);
+    }
     return detected == DriveMediaKind::SlowSeekPenalty;
 }
 
-static void PrefetchDirectoryBounded(const wchar_t* dirPath, ULONG jobGen) {
+static void PrefetchDirectoryBounded(const wchar_t* dirPath, uint64_t prefetchToken) {
     if (!dirPath || dirPath[0] == L'\0' || unloading.load(std::memory_order_acquire)) {
         return;
     }
@@ -742,7 +764,7 @@ static void PrefetchDirectoryBounded(const wchar_t* dirPath, ULONG jobGen) {
         ++visited;
         if ((visited & 63u) == 0) {
             if (unloading.load(std::memory_order_acquire) ||
-                latestPrefetchGen.load(std::memory_order_acquire) != jobGen ||
+                latestPrefetchToken.load(std::memory_order_acquire) != prefetchToken ||
                 (GetTickCount64() - startTick >= kMaxPrefetchMs)) {
                 break;
             }
@@ -799,10 +821,12 @@ static VOID CALLBACK WorkerCallback(PTP_CALLBACK_INSTANCE, PVOID, PTP_WORK) {
             return;
         }
 
-        const bool shouldPrefetch = settings.prefetchSlowStorage && !res.isCloudPlaceholder &&
-                                    (res.isSlowHdd || res.isRemoteDrive || res.isUnc) &&
-                                    !resolvedPath.empty();
-        const ULONG jobGen = job->generation;
+        const bool prefetchLocal = settings.prefetchSlowStorage && res.isSlowHdd;
+        const bool prefetchRemote =
+            settings.prefetchNetworkShares && (res.isRemoteDrive || res.isUnc);
+        const bool shouldPrefetch =
+            !res.isCloudPlaceholder && (prefetchLocal || prefetchRemote) && !resolvedPath.empty();
+        const uint64_t prefetchToken = job->prefetchToken;
 
         if (job->uiHwnd && IsWindow(job->uiHwnd) && !unloading.load(std::memory_order_acquire)) {
             PushCompletedResult(res);
@@ -812,8 +836,8 @@ static VOID CALLBACK WorkerCallback(PTP_CALLBACK_INSTANCE, PVOID, PTP_WORK) {
         }
 
         if (shouldPrefetch && !unloading.load(std::memory_order_acquire) &&
-            latestPrefetchGen.load(std::memory_order_acquire) == jobGen) {
-            PrefetchDirectoryBounded(resolvedPath.c_str(), jobGen);
+            latestPrefetchToken.load(std::memory_order_acquire) == prefetchToken) {
+            PrefetchDirectoryBounded(resolvedPath.c_str(), prefetchToken);
         }
     } catch (...) {
         Wh_Log(L"[POOL] Exception caught in metadata worker");
@@ -831,12 +855,14 @@ static void EnqueueForNavigation(void* browserKey, ULONG generation, PCIDLIST_AB
         return;
     }
 
+    const uint64_t token = nextPrefetchToken.fetch_add(1, std::memory_order_relaxed) + 1;
     auto job = std::make_unique<WorkJob>();
     job->browserKey = browserKey;
     job->generation = generation;
+    job->prefetchToken = token;
     job->pidl = std::move(cloned);
     job->uiHwnd = uiHwnd;
-    latestPrefetchGen.store(generation, std::memory_order_release);
+    latestPrefetchToken.store(token, std::memory_order_release);
 
     SubmitterGuard submitter;
     if (!submitter || !sharedWork) {
@@ -872,6 +898,7 @@ static bool Initialize() {
         return false;
     }
     SetThreadpoolCallbackCleanupGroup(&tpEnv, cleanupGroup, nullptr);
+    SetThreadpoolCallbackRunsLong(&tpEnv);
     sharedWork = CreateThreadpoolWork(WorkerCallback, nullptr, &tpEnv);
     if (!sharedWork) {
         CloseThreadpoolCleanupGroupMembers(cleanupGroup, TRUE, nullptr);
@@ -1164,21 +1191,7 @@ static bool IsCeilingReached(ULONGLONG startedTick, ULONGLONG ceilingMs) noexcep
     }
     const ULONGLONG now = GetTickCount64();
     const ULONGLONG elapsed = now >= startedTick ? (now - startedTick) : 0;
-    if (elapsed < ceilingMs) {
-        return false;
-    }
-    const ULONGLONG hardCap = (std::max)(ceilingMs * 4, ULONGLONG{8000});
-    if (elapsed >= hardCap) {
-        return true;
-    }
-    if (active && active->inUse && !active->enumerated && active->batchCount > 0) {
-        const ULONGLONG sinceActivity =
-            now >= active->lastActivityTick ? (now - active->lastActivityTick) : 0;
-        if (sinceActivity < ceilingMs) {
-            return false;
-        }
-    }
-    return true;
+    return elapsed >= ceilingMs;
 }
 
 static bool DeferNavigationPaint() {
@@ -1598,11 +1611,7 @@ static void Flush(const wchar_t* reason = L"unknown") {
         while (!q->tasks.empty()) {
             Task task = q->tasks.Pop();
             if (!q->closing && task.run) {
-                try {
-                    task.run(task);
-                } catch (...) {
-                    Wh_Log(L"[QUEUE] Exception caught during deferred task flush");
-                }
+                task.run(task);
             }
         }
     }
@@ -2140,18 +2149,18 @@ static HRESULT __fastcall CleanupHook(void* self) {
     return cleanupOriginal(self);
 }
 
-static void HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
+static bool HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
     if (!settings.xamlCommandBar && !settings.navigationBar) {
-        return;
+        return false;
     }
     if (!mod) {
         mod = GetModuleHandleW(L"Windows.UI.FileExplorer.dll");
     }
     if (!mod) {
-        return;
+        return false;
     }
     if (hooksInstalled.exchange(true)) {
-        return;
+        return false;
     }
 
     // Windows.UI.FileExplorer.dll
@@ -2204,7 +2213,7 @@ static void HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
                                              ARRAYSIZE(windowsUiFileExplorerHooks));
     if (!hooked) {
         hooksInstalled.store(false, std::memory_order_release);
-        return;
+        return false;
     }
 
     bool isEnabled = cleanupOriginal && ((navigatedOriginal && changedOriginal) ||
@@ -2212,6 +2221,7 @@ static void HookWindowsUiFileExplorerIfLoaded(HMODULE mod) {
                                          invalidateOriginal || invokeOriginal);
     enabled.store(isEnabled, std::memory_order_release);
     Wh_Log(L"[XAML] Modern XAML deferral (enabled=%d)", isEnabled ? 1 : 0);
+    return true;
 }
 
 static void Uninit() {
@@ -2295,12 +2305,15 @@ static constexpr int kStructureChildrenInvalidated = 2;
 static constexpr int kStructureChildrenBulkAdded = 3;
 static constexpr int kStructureChildrenBulkRemoved = 4;
 
+static constexpr size_t kMaxPendingProviders = 8;
+
 static std::mutex hookMutex;
 static std::atomic<bool> hooksInstalled{false};
 static RaiseStructureChangedFn raiseOriginal = nullptr;
 static ClientsAreListeningFn clientsAreListening = nullptr;
-// Trivial thread_local pointer avoids __cxa_thread_atexit destructor surviving DLL unload.
-static thread_local IUnknown* pendingProvider = nullptr;
+// Trivial thread_local storage avoids __cxa_thread_atexit destructors surviving DLL unload.
+static thread_local std::array<IUnknown*, kMaxPendingProviders> pendingProviders{};
+static thread_local size_t pendingCount = 0;
 
 static bool IsCoalesceableStructureChange(int changeType) noexcept {
     return changeType == kStructureChildrenBulkAdded || changeType == kStructureChildrenBulkRemoved;
@@ -2317,68 +2330,88 @@ static HRESULT WINAPI RaiseStructureChangedHook(IUnknown* provider, int structur
     if (!op || !clientsAreListening || !clientsAreListening()) {
         return raiseOriginal(provider, structureChangeType, runtimeId, runtimeIdLen);
     }
-    if (pendingProvider != provider) {
-        provider->AddRef();
-        IUnknown* prev = pendingProvider;
-        pendingProvider = provider;
-        if (prev) {
-            prev->Release();
+    for (size_t i = 0; i < pendingCount; ++i) {
+        if (pendingProviders[i] == provider) {
+            return S_OK;
         }
+    }
+    IUnknown* evicted = nullptr;
+    if (pendingCount == pendingProviders.size()) {
+        evicted = pendingProviders[0];
+        for (size_t i = 1; i < pendingCount; ++i) {
+            pendingProviders[i - 1] = pendingProviders[i];
+        }
+        --pendingCount;
+    }
+    provider->AddRef();
+    pendingProviders[pendingCount++] = provider;
+    if (evicted) {
+        (void)raiseOriginal(evicted, kStructureChildrenInvalidated, nullptr, 0);
+        evicted->Release();
     }
     return S_OK;
 }
 
 static void FlushCoalesced() noexcept {
-    IUnknown* local = pendingProvider;
-    pendingProvider = nullptr;
-    if (!local) {
+    if (pendingCount == 0) {
         return;
     }
-    if (raiseOriginal) {
-        WindowLifetime::Operation op(RibbonWork::lifetime);
-        if (op && clientsAreListening && clientsAreListening()) {
-            try {
-                (void)raiseOriginal(local, kStructureChildrenInvalidated, nullptr, 0);
-            } catch (...) {
-                Wh_Log(L"[UIA] Exception caught during coalesced structure-change flush");
+    std::array<IUnknown*, kMaxPendingProviders> local = pendingProviders;
+    const size_t count = pendingCount;
+    pendingProviders.fill(nullptr);
+    pendingCount = 0;
+    const bool shouldRaise = raiseOriginal && clientsAreListening && clientsAreListening();
+    for (size_t i = 0; i < count; ++i) {
+        if (local[i]) {
+            if (shouldRaise) {
+                (void)raiseOriginal(local[i], kStructureChildrenInvalidated, nullptr, 0);
             }
+            local[i]->Release();
         }
     }
-    local->Release();
 }
 
 static void ClearThreadState() noexcept {
-    IUnknown* local = pendingProvider;
-    pendingProvider = nullptr;
-    if (local) {
-        local->Release();
+    if (pendingCount == 0) {
+        return;
+    }
+    std::array<IUnknown*, kMaxPendingProviders> local = pendingProviders;
+    const size_t count = pendingCount;
+    pendingProviders.fill(nullptr);
+    pendingCount = 0;
+    for (size_t i = 0; i < count; ++i) {
+        if (local[i]) {
+            local[i]->Release();
+        }
     }
 }
 
-static void HookUiaCoreIfLoaded(HMODULE loadedModule) {
+static bool HookUiaCoreIfLoaded(HMODULE loadedModule) {
     if (!settings.deferUiaStructureEvents || hooksInstalled.load(std::memory_order_acquire)) {
-        return;
+        return false;
     }
     HMODULE uiaMod = loadedModule ? loadedModule : GetModuleHandleW(L"UIAutomationCore.dll");
     if (!uiaMod) {
-        return;
+        return false;
     }
     std::lock_guard lock(hookMutex);
     if (hooksInstalled.load(std::memory_order_relaxed)) {
-        return;
+        return false;
     }
     auto pfnRaise = reinterpret_cast<RaiseStructureChangedFn>(
         GetProcAddress(uiaMod, "UiaRaiseStructureChangedEvent"));
     auto pfnListening =
         reinterpret_cast<ClientsAreListeningFn>(GetProcAddress(uiaMod, "UiaClientsAreListening"));
     if (!pfnRaise || !pfnListening) {
-        return;
+        return false;
     }
     clientsAreListening = pfnListening;
     if (WindhawkUtils::SetFunctionHook(pfnRaise, RaiseStructureChangedHook, &raiseOriginal)) {
         hooksInstalled.store(true, std::memory_order_release);
         Wh_Log(L"[UIA] Hooked UIAutomationCore!UiaRaiseStructureChangedEvent");
+        return true;
     }
+    return false;
 }
 
 static void Uninit() noexcept {
@@ -2469,14 +2502,12 @@ static HMODULE WINAPI LoadLibraryExWHook(LPCWSTR lpLibFileName, HANDLE hFile, DW
         if ((settings.xamlCommandBar || settings.navigationBar) &&
             !XamlWork::hooksInstalled.load(std::memory_order_relaxed) &&
             GetModuleHandleW(L"Windows.UI.FileExplorer.dll") == hModule) {
-            XamlWork::HookWindowsUiFileExplorerIfLoaded(hModule);
-            applyNeeded = true;
+            applyNeeded |= XamlWork::HookWindowsUiFileExplorerIfLoaded(hModule);
         }
         if (settings.deferUiaStructureEvents &&
             !UiaWork::hooksInstalled.load(std::memory_order_relaxed) &&
             GetModuleHandleW(L"UIAutomationCore.dll") == hModule) {
-            UiaWork::HookUiaCoreIfLoaded(hModule);
-            applyNeeded = true;
+            applyNeeded |= UiaWork::HookUiaCoreIfLoaded(hModule);
         }
         if (applyNeeded) {
             Wh_ApplyHookOperations();
@@ -2720,10 +2751,10 @@ static BOOL InitializeMod() {
         FileTransition::batchOriginal && (nativeBatchTracking || trackBatchActions);
 
     Wh_Log(L"[CORE] Initialization complete (batching=%d, activationPaint=%d, layoutPaint=%d, "
-           L"positionPaint=%d, uia=%d, prefetch=%d)",
+           L"positionPaint=%d, uia=%d, prefetchLocal=%d, prefetchNetwork=%d)",
            batches, paint, layoutPaint, positionPaint,
            UiaWork::hooksInstalled.load(std::memory_order_relaxed) ? 1 : 0,
-           settings.prefetchSlowStorage ? 1 : 0);
+           settings.prefetchSlowStorage ? 1 : 0, settings.prefetchNetworkShares ? 1 : 0);
 
     return TRUE;
 }
@@ -2742,12 +2773,10 @@ BOOL Wh_ModInit() {
 void Wh_ModAfterInit() {
     bool applyNeeded = false;
     if (settings.xamlCommandBar || settings.navigationBar) {
-        XamlWork::HookWindowsUiFileExplorerIfLoaded(nullptr);
-        applyNeeded = true;
+        applyNeeded |= XamlWork::HookWindowsUiFileExplorerIfLoaded(nullptr);
     }
     if (settings.deferUiaStructureEvents) {
-        UiaWork::HookUiaCoreIfLoaded(nullptr);
-        applyNeeded = true;
+        applyNeeded |= UiaWork::HookUiaCoreIfLoaded(nullptr);
     }
     if (applyNeeded) {
         Wh_ApplyHookOperations();
