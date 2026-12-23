@@ -29,37 +29,107 @@
 // @description:vi  Mở thư mục dưới dạng tab trong cửa sổ File Explorer Windows 11 hiện có và chuyển sang tab đang mở thay vì tạo bản sao.
 // @description:zh-CN 在现有的 Windows 11 文件资源管理器窗口中以标签页打开文件夹，并聚焦已打开的标签页而不是重复创建。
 // @description:zh-TW 在現有的 Windows 11 檔案總管視窗中以分頁開啟資料夾，並聚焦已開啟的分頁而非重複建立。
-// @version         1.7.1
+// @version         2.0.0
 // @author          AFuatK
 // @github          https://github.com/AFuatK
+// @license         MIT
 // @include         explorer.exe
+// @include         rundll32.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lshlwapi -luser32
+// @compilerOptions -lole32 -loleaut32 -lshlwapi -lshell32 -luuid -lbcrypt
 // ==/WindhawkMod==
+
+/*
+MIT License
+
+This mod adapts the in-process folder-routing architecture and Windows 11
+ExplorerFrame/shell32 symbol hooks from Explorer Tab Router (by afate123) and
+Explorer Single Window Tabs (by ALMAS CP), extended with Explorer Smart Tabs
+features (target window selection, same-monitor preference, Home tab reuse,
+path blacklist/whitelist filtering, max tabs per window, and Ctrl bypass).
+*/
 
 // ==WindhawkModReadme==
 /*
 # Explorer Smart Tabs
 
-Forces Windows 11 File Explorer to open folders as tabs inside an existing Explorer window rather than spawning new windows.
+Routes Windows 11 File Explorer folder openings into tabs inside an existing Explorer window using **native in-process symbol hooks** (`ExplorerFrame.dll` and `shell32.dll`) — no mouse input swallowing, no UI Automation `+` button clicks, and no polling for new tabs.
 
 ## Key Features
-* **Smart tab deduplication:** Switches to an already-open tab instead of creating a duplicate (including virtual shell folders like **This PC**). Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
-* **Reuse open Home tab:** Directly navigates an empty **Home** (`Giriş`) tab instead of creating another tab (skipped for background middle-clicks).
-* **Middle-click tabs:** Open folders in background or foreground tabs via middle-click, with independent desktop and deduplication options. Also offers a **native Windows middle-click** toggle inside Explorer for a smoother transition with no Home tab flash.
-* **Shortcuts & `.zip` archives:** Resolves `.lnk` folder shortcuts (including network drives) and optionally opens `.zip` archives inside tabs.
-* **External window capture (beta):** Optional setting (`captureExternalWindows`) redirects newly opened Explorer windows from third-party docks or launchers into tabs while automatically ignoring torn-off dragged tabs.
-* **Multi-monitor & targeting:** Choose the first or last-active Explorer window, with an optional **same monitor** preference (`preferSameMonitor`).
-* **Path filtering, modifiers & limits:** Hold `Shift` to force a new window, hold `Ctrl` (optional) to bypass deduplication, filter paths in **blacklist** (`exclude`) or **whitelist** (`include`) mode with optional subfolder matching, and cap maximum tabs per window.
-* **Double-click empty space to go up:** Optionally navigate to the parent folder when double-clicking empty space inside File Explorer.
-* **Tuning for slower PCs:** Adjustable polling interval, timeout, and pre-navigation wait settings with built-in guidance for slower CPUs or older systems.
-* **Safe dialog handling & native APIs:** Strictly ignores **Open / Save As** dialogs (`#32770`) and uses native COM (`IShellWindows`) and UI Automation (`IUIAutomation`) instead of sending `Ctrl+T`.
-* **Full Windhawk localization:** Mod description and all 25 settings are localized across all 28 languages supported by Windhawk.
+* **Native in-process routing:** Intercepts folder-opening requests cleanly via `CreateWindowExW`, `ShowWindow`, `CExecuteFolder`, and `CExplorerFrame` hooks. Normal files, `.zip` archives, phones/cameras under **This PC**, multi-selection, `Alt`+double-click Properties, and middle-click all keep their 100% native Windows behavior.
+* **Smart tab deduplication (PIDL-based):** Matches open tabs by exact `ILIsEqual` PIDL identity (no display-name guessing) and switches directly on the frame thread via `CExplorerFrame::GetBrowserTabFromId`. Optionally search across **all** open Explorer windows (`deduplicateAcrossWindows`).
+* **Reuse open Home tab:** Directly navigates a single empty **Home** tab instead of creating another tab.
+* **Target window & multi-monitor support:** Choose the `first` or `lastActive` Explorer window, with an optional **same monitor** preference (`preferSameMonitor`).
+* **Path filtering, modifiers & limits:** Hold `Shift` to force a separate window, hold `Ctrl` (optional) to bypass deduplication, filter paths in **blacklist** (`exclude`) or **whitelist** (`include`) mode with optional subfolder matching, toggle virtual shell folders (`includeVirtualFolders`), and cap maximum tabs per window (`maxTabsPerWindow`).
+* **Preserves selection & explicit windows:** Keeps selected files when revealing items in a folder and respects **Open in new window** requests.
+* **Full Windhawk localization:** Mod description and all 16 settings are localized across all 28 languages supported by Windhawk.
+
+## Relationship to Existing Mods & Compatibility
+* Built on the MIT-licensed routing approach from **Explorer Single Window Tabs** (by ALMAS CP) and **Explorer Tab Router** (by afate123), adding target-window choice, same-monitor routing, Home tab reuse, path blacklist/whitelist filtering, max tabs per window, and Ctrl deduplication bypass.
+* **Do not enable together** with *Explorer Tab Router* or *Explorer Single Window Tabs*, as they hook the same Explorer window-routing path.
+* Requires Windows 11 x64 with native File Explorer tabs. Uses internal shell symbols verified on load; future Windows updates may require symbol updates.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- mergeWindows: true
+  $name: Route new Explorer windows into tabs
+  $name:ar: "توجيه نوافذ المستكشف الجديدة إلى تبويبات"
+  $name:cs: "Směrovat nová okna Průzkumníka do karet"
+  $name:da: "Send nye Stifinder-vinduer til faner"
+  $name:de: "Neue Explorer-Fenster als Tabs öffnen"
+  $name:el: "Δρομολόγηση νέων παραθύρων Εξερεύνησης σε καρτέλες"
+  $name:es: "Redirigir nuevas ventanas del Explorador a pestañas"
+  $name:fr: "Rediriger les nouvelles fenêtres de l Explorateur vers des onglets"
+  $name:hi: "नई एक्सप्लोरर विंडो को टैब में भेजें"
+  $name:hr: "Preusmjeri nove prozore Istraživača u kartice"
+  $name:hu: "Új Fájlkezelő ablakok irányítása lapokra"
+  $name:id: "Arahkan jendela Explorer baru ke tab"
+  $name:it: "Instrada le nuove finestre di Esplora file in schede"
+  $name:ja: "新しいエクスプローラー ウィンドウをタブに統合"
+  $name:ko: "새 탐색기 창을 탭으로 통합"
+  $name:nl: "Nieuwe Verkenner-vensters naar tabbladen omleiden"
+  $name:pl: "Przekieruj nowe okna Eksploratora do kart"
+  $name:pt-BR: "Redirecionar novas janelas do Explorador para abas"
+  $name:ro: "Redirecționează ferestrele noi Explorer în file"
+  $name:ru: "Открывать новые окна Проводника во вкладках"
+  $name:sv: "Dirigera nya Utforskaren-fönster till flikar"
+  $name:ta: "புதிய உலாவி சாளரங்களை தாவல்களில் திறக்கவும்"
+  $name:th: "ส่งหน้าต่าง Explorer ใหม่เข้าไปเป็นแท็บ"
+  $name:tr: "Yeni Gezgin pencerelerini sekmelere yönlendir"
+  $name:uk: "Спрямовувати нові вікна Провідника у вкладки"
+  $name:vi: "Chuyển cửa sổ Explorer mới thành tab"
+  $name:zh-CN: "将新的资源管理器窗口路由到标签页"
+  $name:zh-TW: "將新的檔案總管視窗路由到分頁"
+  $description: Redirects newly opened File Explorer windows into tabs inside an existing Explorer window.
+  $description:ar: "يعيد توجيه نوافذ مستكشف الملفات الجديدة إلى علامات تبويب داخل نافذة موجودة."
+  $description:cs: "Přesměruje nově otevřená okna Průzkumníka souborů do karet v existujícím okně."
+  $description:da: "Omdirigerer nyåbnede Stifinder-vinduer til faner i et eksisterende vindue."
+  $description:de: "Leitet neu geöffnete Explorer-Fenster als Tabs in ein vorhandenes Fenster um."
+  $description:el: "Ανακατευθύνει τα νέα παράθυρα Εξερεύνησης Αρχείων σε καρτέλες σε υπάρχον παράθυρο."
+  $description:es: "Redirige las ventanas recién abiertas del Explorador a pestañas en una ventana existente."
+  $description:fr: "Redirige les nouvelles fenêtres vers des onglets d une fenêtre existante."
+  $description:hi: "नई खोली गई फ़ाइल एक्सप्लोरर विंडो को मौजूदा विंडो के टैब में रीडायरेक्ट करता है।"
+  $description:hr: "Preusmjerava novootvorene prozore Istraživača u kartice postojećeg prozora."
+  $description:hu: "Az újonnan megnyitott Fájlkezelő ablakokat egy meglévő ablak lapjaira irányítja."
+  $description:id: "Mengarahkan jendela File Explorer yang baru dibuka menjadi tab di jendela yang ada."
+  $description:it: "Reindirizza le nuove finestre di Esplora file in schede in una finestra esistente."
+  $description:ja: "新しく開かれたエクスプローラー ウィンドウを既存ウィンドウのタブにリダイレクトします。"
+  $description:ko: "새로 열린 파일 탐색기 창을 기존 창의 탭으로 리디렉션합니다."
+  $description:nl: "Leidt nieuw geopende Verkenner-vensters om naar tabbladen in een bestaand venster."
+  $description:pl: "Przekierowuje nowo otwarte okna Eksploratora do kart w istniejącym oknie."
+  $description:pt-BR: "Redireciona novas janelas do Explorador para abas em uma janela existente."
+  $description:ro: "Redirecționează ferestrele Explorer nou deschise în file într-o fereastră existentă."
+  $description:ru: "Перенаправляет новые окна Проводника во вкладки существующего окна."
+  $description:sv: "Omdirigerar nyöppnade Utforskaren-fönster till flikar i ett befintligt fönster."
+  $description:ta: "புதிதாக திறக்கப்படும் கோப்பு உலாவி சாளரங்களை ஏற்கனவே உள்ள சாளரத்தின் தாவல்களுக்கு திருப்பிவிடுகிறது."
+  $description:th: "เปลี่ยนเส้นทางหน้าต่าง File Explorer ที่เปิดใหม่ให้เป็นแท็บในหน้าต่างที่มีอยู่"
+  $description:tr: "Yeni açılan Dosya Gezgini pencerelerini mevcut bir penceredeki sekmelere yönlendirir."
+  $description:uk: "Перенаправляє нові вікна Провідника у вкладки наявного вікна."
+  $description:vi: "Chuyển hướng cửa sổ File Explorer mới mở thành tab trong cửa sổ hiện có."
+  $description:zh-CN: "将新打开的文件资源管理器窗口重定向到现有窗口的标签页中。"
+  $description:zh-TW: "將新開啟的檔案總管視窗重新導向至現有視窗的分頁中。"
 - deduplicateTabs: true
   $name: Focus existing tab instead of duplicating
   $name:ar: "التركيز على علامة التبويب الموجودة بدلاً من التكرار"
@@ -117,147 +187,63 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $description:vi: "Nếu thư mục đã mở trong một tab, hãy chuyển sang tab đó thay vì mở tab mới."
   $description:zh-CN: "如果文件夹已在某个标签页中打开，则切换到该标签页而不是新建标签页。"
   $description:zh-TW: "如果資料夾已在某個分頁中開啟，則切換至該分頁而非新建分頁。"
-- explorerDoubleClickMode: deduplicateOnly
-  $name: Inside File Explorer double-click behavior
-  $name:ar: "سلوك النقر المزدوج داخل مستكشف الملفات"
-  $name:cs: "Chování dvojkliku uvnitř Průzkumníka souborů"
-  $name:da: "Dobbeltklikadfærd inde i Stifinder"
-  $name:de: "Doppelklick-Verhalten im Explorer"
-  $name:el: "Συμπεριφορά διπλού κλικ μέσα στην Εξερεύνηση Αρχείων"
-  $name:es: "Comportamiento del doble clic dentro del Explorador"
-  $name:fr: "Comportement du double-clic dans l'Explorateur"
-  $name:hi: "फ़ाइल एक्सप्लोरर के अंदर डबल-क्लिक व्यवहार"
-  $name:hr: "Ponašanje dvoklika unutar Istraživača datoteka"
-  $name:hu: "Dupla kattintás viselkedése a Fájlkezelőn belül"
-  $name:id: "Perilaku klik ganda di dalam File Explorer"
-  $name:it: "Comportamento doppio clic in Esplora file"
-  $name:ja: "エクスプローラー内でのダブルクリック動作"
-  $name:ko: "파일 탐색기 내 더블 클릭 동작"
-  $name:nl: "Dubbelklikgedrag in Verkenner"
-  $name:pl: "Zachowanie dwukliku wewnątrz Eksploratora"
-  $name:pt-BR: "Comportamento do clique duplo no Explorador"
-  $name:ro: "Comportamentul dublu-clic în Explorer"
-  $name:ru: "Поведение двойного клика внутри Проводника"
-  $name:sv: "Dubbelklickbeteende i Utforskaren"
-  $name:ta: "கோப்பு உலாவிக்குள் இரட்டைக் கிளிக் நடத்தை"
-  $name:th: "พฤติกรรมการดับเบิลคลิกภายใน File Explorer"
-  $name:tr: "Dosya Gezgini içi çift tıklama davranışı"
-  $name:uk: "Поведінка подвійного кліку всередині Провідника"
-  $name:vi: "Hành vi nhấp đúp bên trong File Explorer"
-  $name:zh-CN: "文件资源管理器内的双击行为"
-  $name:zh-TW: "檔案總管內的雙擊行為"
-  $description: Controls what happens when double-clicking folders inside an open File Explorer window.
-  $description:ar: "يتحكم في ما يحدث عند النقر المزدوج على المجلدات داخل نافذة مستكشف الملفات المفتوحة."
-  $description:cs: "Určuje, co se stane při dvojkliku na složky uvnitř otevřeného okna Průzkumníka."
-  $description:da: "Styrer hvad der sker, når du dobbeltklikker på mapper i et åbent Stifinder-vindue."
-  $description:de: "Legt fest, was beim Doppelklick auf Ordner in einem geöffneten Explorer-Fenster passiert."
-  $description:el: "Ελέγχει τι συμβαίνει όταν κάνετε διπλό κλικ σε φακέλους μέσα σε ανοιχτό παράθυρο."
-  $description:es: "Controla qué sucede al hacer doble clic en carpetas dentro de una ventana abierta del Explorador."
-  $description:fr: "Contrôle ce qui se passe lors d'un double-clic sur un dossier dans une fenêtre ouverte."
-  $description:hi: "खुली फ़ाइल एक्सप्लोरर विंडो के अंदर फ़ोल्डरों पर डबल-क्लिक करने पर क्या होता है, यह नियंत्रित करता है।"
-  $description:hr: "Određuje što se događa pri dvokliku na mape unutar otvorenog prozora Istraživača."
-  $description:hu: "Szabályozza, mi történjen mappára dupla kattintáskor egy nyitott Fájlkezelő ablakban."
-  $description:id: "Mengatur apa yang terjadi saat mengklik ganda folder di dalam jendela File Explorer yang terbuka."
-  $description:it: "Controlla cosa succede quando si fa doppio clic sulle cartelle in una finestra aperta."
-  $description:ja: "開いているエクスプローラー ウィンドウ内でフォルダーをダブルクリックしたときの動作を制御します。"
-  $description:ko: "열려 있는 파일 탐색기 창에서 폴더를 더블 클릭할 때의 동작을 제어합니다."
-  $description:nl: "Bepaalt wat er gebeurt bij het dubbelklikken op mappen in een geopend Verkenner-venster."
-  $description:pl: "Określa, co się dzieje po dwukrotnym kliknięciu folderu w otwartym oknie Eksploratora."
-  $description:pt-BR: "Controla o que acontece ao clicar duas vezes em pastas dentro de uma janela aberta."
-  $description:ro: "Controlează ce se întâmplă la dublu-clic pe foldere într-o fereastră Explorer deschisă."
-  $description:ru: "Определяет действие при двойном клике по папкам внутри открытого окна Проводника."
-  $description:sv: "Styr vad som händer vid dubbelklick på mappar i ett öppet Utforskaren-fönster."
-  $description:ta: "திறந்திருக்கும் கோப்பு உலாவி சாளரத்திற்குள் கோப்புறைகளை இரட்டைக் கிளிக் செய்யும்போது என்ன நடக்கும் என்பதைக் கட்டுப்படுத்துகிறது."
-  $description:th: "ควบคุมสิ่งที่จะเกิดขึ้นเมื่อดับเบิลคลิกโฟลเดอร์ภายในหน้าต่าง File Explorer ที่เปิดอยู่"
-  $description:tr: "Açık bir Dosya Gezgini penceresi içinde klasörlere çift tıklandığında ne olacağını belirler."
-  $description:uk: "Визначає дію під час подвійного кліку по теках усередині відкритого вікна Провідника."
-  $description:vi: "Kiểm soát hành động khi nhấp đúp vào thư mục bên trong cửa sổ File Explorer đang mở."
-  $description:zh-CN: "控制在已打开的文件资源管理器窗口内双击文件夹时的行为。"
-  $description:zh-TW: "控制在已開啟的檔案總管視窗內雙擊資料夾時的行為。"
-  $options:
-  - deduplicateOnly: Switch if already open, otherwise stay in the same tab
-  - newTab: Always open in a new tab
-  $options:ar:
-  - deduplicateOnly: "التبديل إذا كانت مفتوحة، وإلا البقاء في نفس علامة التبويب"
-  - newTab: "الفتح دائماً في علامة تبويب جديدة"
-  $options:cs:
-  - deduplicateOnly: "Přepnout, pokud je již otevřená, jinak zůstat na stejné kartě"
-  - newTab: "Vždy otevřít na nové kartě"
-  $options:da:
-  - deduplicateOnly: "Skift hvis den allerede er åben, ellers bliv i samme fane"
-  - newTab: "Åbn altid i en ny fane"
-  $options:de:
-  - deduplicateOnly: "Wechseln, wenn bereits geöffnet, sonst im selben Tab bleiben"
-  - newTab: "Immer in einem neuen Tab öffnen"
-  $options:el:
-  - deduplicateOnly: "Μετάβαση αν είναι ήδη ανοιχτός, αλλιώς παραμονή στην ίδια καρτέλα"
-  - newTab: "Πάντα άνοιγμα σε νέα καρτέλα"
-  $options:es:
-  - deduplicateOnly: "Cambiar si ya está abierta; de lo contrario, permanecer en la misma pestaña"
-  - newTab: "Abrir siempre en una nueva pestaña"
-  $options:fr:
-  - deduplicateOnly: "Basculer si déjà ouvert, sinon rester dans le même onglet"
-  - newTab: "Toujours ouvrir dans un nouvel onglet"
-  $options:hi:
-  - deduplicateOnly: "पहले से खुला हो तो स्विच करें, नहीं तो उसी टैब में रहें"
-  - newTab: "हमेशा नए टैब में खोलें"
-  $options:hr:
-  - deduplicateOnly: "Prebaci ako je već otvorena, inače ostani u istoj kartici"
-  - newTab: "Uvijek otvori u novoj kartici"
-  $options:hu:
-  - deduplicateOnly: "Váltás, ha már nyitva van, egyébként maradás ugyanazon a lapon"
-  - newTab: "Mindig új lapon nyíljon meg"
-  $options:id:
-  - deduplicateOnly: "Beralih jika sudah terbuka, selain itu tetap di tab yang sama"
-  - newTab: "Selalu buka di tab baru"
-  $options:it:
-  - deduplicateOnly: "Passa alla scheda se già aperta, altrimenti resta nella stessa"
-  - newTab: "Apri sempre in una nuova scheda"
-  $options:ja:
-  - deduplicateOnly: "既に開いている場合は切り替え、そうでなければ同じタブで開く"
-  - newTab: "常に新しいタブで開く"
-  $options:ko:
-  - deduplicateOnly: "이미 열려 있으면 전환, 그렇지 않으면 현재 탭 유지"
-  - newTab: "항상 새 탭에서 열기"
-  $options:nl:
-  - deduplicateOnly: "Schakelen als al geopend, anders in hetzelfde tabblad blijven"
-  - newTab: "Altijd openen in een nieuw tabblad"
-  $options:pl:
-  - deduplicateOnly: "Przełącz, jeśli już otwarty, w przeciwnym razie pozostań na tej samej karcie"
-  - newTab: "Zawsze otwieraj na nowej karcie"
-  $options:pt-BR:
-  - deduplicateOnly: "Alternar se já estiver aberta; caso contrário, permanecer na mesma aba"
-  - newTab: "Sempre abrir em uma nova aba"
-  $options:ro:
-  - deduplicateOnly: "Comută dacă este deja deschis, altfel rămâi în aceeași filă"
-  - newTab: "Deschide mereu într-o filă nouă"
-  $options:ru:
-  - deduplicateOnly: "Переключиться, если уже открыта, иначе остаться в той же вкладке"
-  - newTab: "Всегда открывать в новой вкладке"
-  $options:sv:
-  - deduplicateOnly: "Växla om redan öppen, stanna annars i samma flik"
-  - newTab: "Öppna alltid i en ny flik"
-  $options:ta:
-  - deduplicateOnly: "ஏற்கனவே திறந்திருந்தால் மாற்றவும், இல்லையெனில் அதே தாவலில் இருக்கவும்"
-  - newTab: "எப்போதும் புதிய தாவலில் திறக்கவும்"
-  $options:th:
-  - deduplicateOnly: "สลับหากเปิดอยู่แล้ว มิฉะนั้นอยู่ในแท็บเดิม"
-  - newTab: "เปิดในแท็บใหม่เสมอ"
-  $options:tr:
-  - deduplicateOnly: "Zaten açıksa o sekmeye geç, değilse aynı sekmede kal"
-  - newTab: "Her zaman yeni sekmede aç"
-  $options:uk:
-  - deduplicateOnly: "Перемкнутися, якщо вже відкрита, інакше залишитися в тій самій вкладці"
-  - newTab: "Завжди відкривати в новій вкладці"
-  $options:vi:
-  - deduplicateOnly: "Chuyển sang nếu đã mở, nếu không thì ở lại cùng tab"
-  - newTab: "Luôn mở trong tab mới"
-  $options:zh-CN:
-  - deduplicateOnly: "如果已打开则切换，否则留在当前标签页"
-  - newTab: "始终在新标签页中打开"
-  $options:zh-TW:
-  - deduplicateOnly: "如果已開啟則切換，否則留在目前分頁"
-  - newTab: "始終在新分頁中開啟"
+- deduplicateAcrossWindows: false
+  $name: Deduplicate across all Explorer windows
+  $name:ar: "منع التكرار عبر جميع نوافذ المستكشف"
+  $name:cs: "Zabránit duplikátům napříč všemi okny Průzkumníka"
+  $name:da: "Undgå dubletter på tværs af alle Stifinder-vinduer"
+  $name:de: "Doppelte Tabs fensterübergreifend vermeiden"
+  $name:el: "Αποτροπή διπλότυπων σε όλα τα παράθυρα Εξερεύνησης"
+  $name:es: "Evitar duplicados en todas las ventanas del Explorador"
+  $name:fr: "Éviter les doublons dans toutes les fenêtres"
+  $name:hi: "सभी एक्सप्लोरर विंडो में डुप्लिकेट रोकें"
+  $name:hr: "Spriječi duplikate u svim prozorima Istraživača"
+  $name:hu: "Duplikáció elkerülése minden Fájlkezelő ablakban"
+  $name:id: "Cegah duplikat di semua jendela Explorer"
+  $name:it: "Evita duplicati in tutte le finestre di Esplora file"
+  $name:ja: "すべてのエクスプローラー ウィンドウで重複を防ぐ"
+  $name:ko: "모든 탐색기 창에서 중복 탭 방지"
+  $name:nl: "Voorkom duplicaten in alle Verkenner-vensters"
+  $name:pl: "Unikaj duplikatów we wszystkich oknach Eksploratora"
+  $name:pt-BR: "Evitar duplicatas em todas as janelas do Explorador"
+  $name:ro: "Evită duplicatele în toate ferestrele Explorer"
+  $name:ru: "Предотвращать дубликаты во всех окнах Проводника"
+  $name:sv: "Undvik dubbletter i alla Utforskaren-fönster"
+  $name:ta: "அனைத்து கோப்பு உலாவி சாளரங்களிலும் நகல்களைத் தவிர்க்கவும்"
+  $name:th: "ป้องกันแท็บซ้ำข้ามทุกหน้าต่าง Explorer"
+  $name:tr: "Tüm Gezgin pencerelerinde sekme tekrarını önle"
+  $name:uk: "Запобігати дублікатам у всіх вікнах Провідника"
+  $name:vi: "Tránh trùng lặp trên mọi cửa sổ Explorer"
+  $name:zh-CN: "跨所有资源管理器窗口避免重复标签页"
+  $name:zh-TW: "跨所有檔案總管視窗避免重複分頁"
+  $description: Search all open File Explorer windows for an existing tab and bring that window forward instead of opening a duplicate.
+  $description:ar: "البحث في جميع نوافذ المستكشف المفتوحة عن تبويب موجود وتقديمه للأمام بدلاً من فتح نسخة مكررة."
+  $description:cs: "Hledá existující kartu ve všech otevřených oknech Průzkumníka a přenese dané okno do popředí místo otevření duplikátu."
+  $description:da: "Søg i alle åbne Stifinder-vinduer efter en eksisterende fane og bring det vindue frem i stedet for at åbne en kopi."
+  $description:de: "Sucht in allen offenen Explorer-Fenstern nach einem vorhandenen Tab und holt dieses Fenster nach vorn."
+  $description:el: "Αναζητά σε όλα τα ανοιχτά παράθυρα για υπάρχουσα καρτέλα και φέρνει το παράθυρο μπροστά αντί για διπλότυπο."
+  $description:es: "Busca en todas las ventanas abiertas una pestaña existente y trae esa ventana al frente en lugar de duplicarla."
+  $description:fr: "Recherche un onglet existant dans toutes les fenêtres ouvertes et met cette fenêtre au premier plan."
+  $description:hi: "मौजूदा टैब के लिए सभी खुली एक्सप्लोरर विंडो खोजता है और डुप्लिकेट खोलने के बजाय उस विंडो को सामने लाता है।"
+  $description:hr: "Pretražuje sve otvorene prozore Istraživača za postojeću karticu i stavlja taj prozor u prvi plan."
+  $description:hu: "Minden megnyitott ablakban keresi a meglévő lapot, és azt az ablakot hozza előre duplikálás helyett."
+  $description:id: "Mencari tab yang sudah ada di semua jendela Explorer terbuka dan menampilkan jendela itu."
+  $description:it: "Cerca una scheda esistente in tutte le finestre aperte di Esplora file e porta quella finestra in primo piano."
+  $description:ja: "開いているすべてのエクスプローラー ウィンドウから既存タブを検索し、そのウィンドウを前面に出します。"
+  $description:ko: "열려 있는 모든 탐색기 창에서 기존 탭을 찾아 중복 대신 해당 창을 앞으로 가져옵니다."
+  $description:nl: "Zoekt in alle open Verkenner-vensters naar een bestaand tabblad en brengt dat venster naar voren."
+  $description:pl: "Szuka istniejącej karty we wszystkich otwartych oknach i przenosi to okno na wierzch zamiast otwierać duplikat."
+  $description:pt-BR: "Procura uma aba existente em todas as janelas abertas e traz essa janela para a frente em vez de duplicar."
+  $description:ro: "Caută o filă existentă în toate ferestrele deschise și aduce acea fereastră în față."
+  $description:ru: "Ищет существующую вкладку во всех открытых окнах и выводит нужное окно на передний план."
+  $description:sv: "Söker i alla öppna Utforskaren-fönster efter en befintlig flik och tar fram det fönstret."
+  $description:ta: "திறந்திருக்கும் அனைத்து சாளரங்களிலும் தேடி, நகலுக்குப் பதிலாக அந்தச் சாளரத்தை முன்னால் கொண்டு வரும்."
+  $description:th: "ค้นหาแท็บที่เปิดอยู่แล้วในทุกหน้าต่าง Explorer และดึงหน้าต่างนั้นมาด้านหน้า"
+  $description:tr: "Açık olan tüm Dosya Gezgini pencerelerinde aynı klasörü arar; kopya açmak yerine o pencereyi öne getirir."
+  $description:uk: "Шукає наявну вкладку у всіх відкритих вікнах та виводить потрібне вікно на передній план."
+  $description:vi: "Tìm tab đã mở trên tất cả cửa sổ Explorer và đưa cửa sổ đó lên trước thay vì mở trùng."
+  $description:zh-CN: "在所有打开的资源管理器窗口中查找现有标签页并置前该窗口，避免重复打开。"
+  $description:zh-TW: "在所有開啟的檔案總管視窗中尋找現有分頁並將該視窗移至最前，避免重複開啟。"
 - reuseHomeTab: true
   $name: Reuse open Home tab
   $name:ar: "إعادة استخدام علامة تبويب الرئيسية المفتوحة"
@@ -372,6 +358,63 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $description:vi: "Tạm thời bỏ qua việc mở tab khi giữ Shift lúc nhấp đúp vào thư mục."
   $description:zh-CN: "按住 Shift 键双击文件夹时临时绕过标签页打开。"
   $description:zh-TW: "按住 Shift 鍵雙擊資料夾時暫時略過分頁開啟。"
+- ctrlBypassDeduplicate: false
+  $name: Hold Ctrl to bypass deduplication
+  $name:ar: "الضغط على Ctrl لتخطي منع التكرار"
+  $name:cs: "Podržením Ctrl přeskočit deduplikaci"
+  $name:da: "Hold Ctrl nede for at ignorere dubletkontrol"
+  $name:de: "Strg gedrückt halten, um Duplikate zu erlauben"
+  $name:el: "Κρατήστε Ctrl για παράκαμψη ελέγχου διπλότυπων"
+  $name:es: "Mantener Ctrl para omitir la deduplicación"
+  $name:fr: "Maintenir Ctrl pour autoriser un onglet en double"
+  $name:hi: "डुप्लिकेट की अनुमति देने के लिए Ctrl दबाए रखें"
+  $name:hr: "Drži Ctrl za preskakanje deduplikacije"
+  $name:hu: "Ctrl lenyomásával duplikátum engedélyezése"
+  $name:id: "Tahan Ctrl untuk melewati deduplikasi"
+  $name:it: "Tieni premuto Ctrl per consentire duplicati"
+  $name:ja: "Ctrl を押しながらで重複チェックをスキップ"
+  $name:ko: "Ctrl을 눌러 중복 방지 건너뛰기"
+  $name:nl: "Houd Ctrl ingedrukt om duplicaten toe te staan"
+  $name:pl: "Przytrzymaj Ctrl, aby pominąć deduplikację"
+  $name:pt-BR: "Segurar Ctrl para ignorar deduplicação"
+  $name:ro: "Ține apăsat Ctrl pentru a permite duplicate"
+  $name:ru: "Удерживать Ctrl, чтобы разрешить дубликат"
+  $name:sv: "Håll Ctrl nedtryckt för att tillåta dubbletter"
+  $name:ta: "நகலைத் தவிர்க்க Ctrl-ஐ அழுத்திப் பிடிக்கவும்"
+  $name:th: "กด Ctrl ค้างเพื่อข้ามการตรวจแท็บซ้ำ"
+  $name:tr: "Ctrl basılıyken tekilleştirmeyi atla"
+  $name:uk: "Утримувати Ctrl, щоб дозволити дублікат"
+  $name:vi: "Giữ Ctrl để bỏ qua chống trùng lặp"
+  $name:zh-CN: "按住 Ctrl 跳过重复标签页检查"
+  $name:zh-TW: "按住 Ctrl 略過重複分頁檢查"
+  $description: Holding Ctrl while double-clicking or middle-clicking forces opening a fresh tab copy even if already open.
+  $description:ar: "الضغط على Ctrl أثناء النقر المزدوج أو الأوسط يفتح نسخة تبويب جديدة حتى لو كانت مفتوحة."
+  $description:cs: "Podržením Ctrl při dvojkliku nebo středním kliku otevře novou kopii karty i když je již otevřená."
+  $description:da: "Holder du Ctrl nede ved dobbeltklik eller midterklik, åbnes en ny fane selvom mappen er åben."
+  $description:de: "Mit gedrückter Strg-Taste wird trotz bereits offenem Tab eine neue Kopie geöffnet."
+  $description:el: "Κρατώντας Ctrl σε διπλό ή μεσαίο κλικ ανοίγει νέα καρτέλα ακόμα κι αν υπάρχει ήδη."
+  $description:es: "Al mantener Ctrl durante doble clic o clic central se abre una nueva pestaña aunque ya esté abierta."
+  $description:fr: "Maintenir Ctrl lors d'un double-clic ou clic molette ouvre un nouvel onglet même s'il existe déjà."
+  $description:hi: "डबल-क्लिक या मध्य-क्लिक करते समय Ctrl दबाए रखने पर पहले से खुले होने के बावजूद नया टैब खुलता है।"
+  $description:hr: "Držanjem Ctrl pri dvokliku ili srednjem kliku otvara novu kopiju kartice čak i ako je već otvorena."
+  $description:hu: "Ctrl lenyomásával dupla vagy középső kattintáskor új lapnyitást kényszerít."
+  $description:id: "Menahan Ctrl saat klik ganda atau klik tengah membuka salinan tab baru meski sudah terbuka."
+  $description:it: "Tenendo premuto Ctrl durante doppio clic o clic centrale apre comunque una nuova scheda."
+  $description:ja: "ダブルクリックまたは中クリック時に Ctrl を押していると、既に開いていても新しいタブを開きます。"
+  $description:ko: "더블 클릭 또는 가운데 클릭 시 Ctrl을 누르고 있으면 이미 열려 있어도 새 탭으로 엽니다."
+  $description:nl: "Door Ctrl ingedrukt te houden wordt altijd een nieuw tabblad geopend, ook als het al open staat."
+  $description:pl: "Przytrzymanie Ctrl przy podwójnym lub środkowym kliku otwiera nową kartę mimo istniejącej."
+  $description:pt-BR: "Segurar Ctrl no clique duplo ou do meio força abrir uma nova aba mesmo se já estiver aberta."
+  $description:ro: "Menținerea Ctrl la dublu clic sau clic mijloc deschide o filă nouă chiar dacă există deja."
+  $description:ru: "Удерживание Ctrl при двойном или среднем клике открывает новую копию вкладки даже если она уже открыта."
+  $description:sv: "Att hålla Ctrl vid dubbelklick eller mittenklick tvingar fram en ny flik även om den redan är öppen."
+  $description:ta: "இரட்டை அல்லது நடுக் கிளிக் செய்யும்போது Ctrl அழுத்திப் பிடித்தால் புதிய தாவலாகத் திறக்கும்."
+  $description:th: "กด Ctrl ค้างขณะดับเบิลคลิกหรือคลิกกลางเพื่อเปิดแท็บใหม่แม้เปิดอยู่แล้ว"
+  $description:tr: "Çift veya orta tık sırasında Ctrl basılı tutulduğunda sekme zaten açık olsa bile yeni kopya sekme açar."
+  $description:uk: "Утримування Ctrl під час подвійного або середнього кліку відкриває нову копію вкладки."
+  $description:vi: "Giữ Ctrl khi nhấp đúp hoặc nhấp giữa sẽ mở bản sao tab mới dù đã mở."
+  $description:zh-CN: "双击或中键点击时按住 Ctrl，即使文件夹已打开也会强制打开新标签页。"
+  $description:zh-TW: "雙擊或中鍵點擊時按住 Ctrl，即使資料夾已開啟也會強制開啟新分頁。"
 - targetWindow: first
   $name: Target Explorer window
   $name:ar: "نافذة المستكشف المستهدفة"
@@ -513,975 +556,6 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $options:zh-TW:
   - first: "第一個找到的視窗"
   - lastActive: "最近使用中的視窗"
-- focusWindow: true
-  $name: Bring window to foreground
-  $name:ar: "إحضار النافذة إلى المقدمة"
-  $name:cs: "Přenést okno do popředí"
-  $name:da: "Bring vindue i forgrunden"
-  $name:de: "Fenster in den Vordergrund bringen"
-  $name:el: "Φέρτε το παράθυρο στο προσκήνιο"
-  $name:es: "Traer ventana al frente"
-  $name:fr: "Mettre la fenêtre au premier plan"
-  $name:hi: "विंडो को सामने लाएँ"
-  $name:hr: "Dovedi prozor u prvi plan"
-  $name:hu: "Ablak előtérbe hozása"
-  $name:id: "Bawa jendela ke depan"
-  $name:it: "Porta la finestra in primo piano"
-  $name:ja: "ウィンドウを最前面に表示"
-  $name:ko: "창을 앞으로 가져오기"
-  $name:nl: "Venster naar voren brengen"
-  $name:pl: "Przenieś okno na pierwszy plan"
-  $name:pt-BR: "Trazer janela para frente"
-  $name:ro: "Adu fereastra în prim-plan"
-  $name:ru: "Выводить окно на передний план"
-  $name:sv: "Ta fram fönstret i förgrunden"
-  $name:ta: "சாளரத்தை முன்னால் கொண்டு வா"
-  $name:th: "นำหน้าต่างขึ้นมาด้านหน้า"
-  $name:tr: "Pencereyi öne getir"
-  $name:uk: "Виводити вікно на передній план"
-  $name:vi: "Đưa cửa sổ lên phía trước"
-  $name:zh-CN: "将窗口置前"
-  $name:zh-TW: "將視窗置前"
-  $description: Restore and focus the target File Explorer window when opening or switching to a tab.
-  $description:ar: "استعادة نافذة مستكشف الملفات المستهدفة والتركيز عليها عند فتح علامة تبويب أو التبديل إليها."
-  $description:cs: "Obnoví a zaměří cílové okno Průzkumníka při otevření nebo přepnutí na kartu."
-  $description:da: "Gendan og fokuser på målvinduet i Stifinder ved åbning eller skift af fane."
-  $description:de: "Stellt das Ziel-Explorer-Fenster beim Öffnen oder Wechseln eines Tabs wieder her und fokussiert es."
-  $description:el: "Επαναφορά και εστίαση στο παράθυρο προορισμού κατά το άνοιγμα ή την εναλλαγή καρτέλας."
-  $description:es: "Restaura y enfoca la ventana de destino al abrir o cambiar a una pestaña."
-  $description:fr: "Restaure et active la fenêtre cible lors de l'ouverture ou du basculement vers un onglet."
-  $description:hi: "टैब खोलने या स्विच करने पर लक्षित फ़ाइल एक्सप्लोरर विंडो को पुनर्स्थापित और फ़ोकस करें।"
-  $description:hr: "Vrati i fokusiraj ciljni prozor Istraživača pri otvaranju ili prebacivanju na karticu."
-  $description:hu: "Lap megnyitásakor vagy váltásakor visszaállítja és fókuszba hozza a cél Fájlkezelő ablakot."
-  $description:id: "Pulihkan dan fokuskan jendela File Explorer target saat membuka atau beralih ke tab."
-  $description:it: "Ripristina e porta in primo piano la finestra di destinazione quando si apre o cambia scheda."
-  $description:ja: "タブを開くときや切り替えるときに対象のエクスプローラー ウィンドウを復元して前面に表示します。"
-  $description:ko: "탭을 열거나 전환할 때 대상 파일 탐색기 창을 복원하고 포커스를 맞춥니다."
-  $description:nl: "Herstel en activeer het doelvenster van Verkenner bij het openen of schakelen van een tabblad."
-  $description:pl: "Przywraca i aktywuje docelowe okno Eksploratora podczas otwierania lub przełączania karty."
-  $description:pt-BR: "Restaura e foca a janela de destino ao abrir ou alternar para uma aba."
-  $description:ro: "Restabilește și focusează fereastra țintă la deschiderea sau comutarea la o filă."
-  $description:ru: "Восстанавливает и фокусирует целевое окно Проводника при открытии или переключении вкладки."
-  $description:sv: "Återställer och fokuserar målfönstret i Utforskaren när en flik öppnas eller växlas."
-  $description:ta: "தாவலைத் திறக்கும்போது அல்லது மாற்றும்போது இலக்கு கோப்பு உலாவி சாளரத்தை மீட்டெடுத்து முன்னால் கொண்டு வா."
-  $description:th: "คืนค่าและโฟกัสหน้าต่าง File Explorer เป้าหมายเมื่อเปิดหรือสลับแท็บ"
-  $description:tr: "Sekme açıldığında veya sekmeye geçildiğinde hedef Dosya Gezgini penceresini geri yükleyip öne getirir."
-  $description:uk: "Відновлює та фокусує цільове вікно Провідника під час відкриття або перемикання вкладки."
-  $description:vi: "Khôi phục và đưa cửa sổ File Explorer đích lên trước khi mở hoặc chuyển tab."
-  $description:zh-CN: "打开或切换标签页时还原并聚焦目标文件资源管理器窗口。"
-  $description:zh-TW: "開啟或切換分頁時還原並聚焦目標檔案總管視窗。"
-- captureDesktop: true
-  $name: Capture desktop double-clicks
-  $name:ar: "التقاط النقر المزدوج على سطح المكتب"
-  $name:cs: "Zachytávat dvojkliky na ploše"
-  $name:da: "Opfang dobbeltklik på skrivebordet"
-  $name:de: "Doppelklicks auf dem Desktop abfangen"
-  $name:el: "Καταγραφή διπλού κλικ στην επιφάνεια εργασίας"
-  $name:es: "Capturar dobles clics en el escritorio"
-  $name:fr: "Capturer les doubles-clics sur le bureau"
-  $name:hi: "डेस्कटॉप डबल-क्लिक कैप्चर करें"
-  $name:hr: "Hvataj dvoklike na radnoj površini"
-  $name:hu: "Asztali dupla kattintások elfogása"
-  $name:id: "Tangkap klik ganda di desktop"
-  $name:it: "Cattura i doppi clic sul desktop"
-  $name:ja: "デスクトップ上のダブルクリックを検出"
-  $name:ko: "바탕 화면 더블 클릭 감지"
-  $name:nl: "Dubbelklikken op bureaublad opvangen"
-  $name:pl: "Przechwytuj dwukliki na pulpicie"
-  $name:pt-BR: "Capturar cliques duplos na área de trabalho"
-  $name:ro: "Capturează dublu-clicul pe desktop"
-  $name:ru: "Перехватывать двойные клики на рабочем столе"
-  $name:sv: "Fånga dubbelklick på skrivbordet"
-  $name:ta: "டெஸ்க்டாப் இரட்டைக் கிளிக்குகளைக் கைப்பற்று"
-  $name:th: "ดักจับการดับเบิลคลิกบนเดสก์ท็อป"
-  $name:tr: "Masaüstü çift tıklamalarını yakala"
-  $name:uk: "Перехоплювати подвійні кліки на робочому столі"
-  $name:vi: "Bắt nhấp đúp trên màn hình nền"
-  $name:zh-CN: "捕获桌面双击"
-  $name:zh-TW: "擷取桌面雙擊"
-  $description: Intercept double-clicks on folders on the desktop and open them as tabs.
-  $description:ar: "اعتراض النقر المزدوج على المجلدات على سطح المكتب وفتحها كعلامات تبويب."
-  $description:cs: "Zachytí dvojkliky na složky na ploše a otevře je jako karty."
-  $description:da: "Opfang dobbeltklik på mapper på skrivebordet og åbn dem som faner."
-  $description:de: "Fängt Doppelklicks auf Ordner auf dem Desktop ab und öffnet sie als Tabs."
-  $description:el: "Παρακολουθεί τα διπλά κλικ σε φακέλους στην επιφάνεια εργασίας και τους ανοίγει ως καρτέλες."
-  $description:es: "Intercepta los dobles clics en carpetas del escritorio y las abre como pestañas."
-  $description:fr: "Intercepte les doubles-clics sur les dossiers du bureau et les ouvre en onglets."
-  $description:hi: "डेस्कटॉप पर फ़ोल्डरों के डबल-क्लिक को रोककर उन्हें टैब में खोलता है।"
-  $description:hr: "Presreće dvoklike na mape na radnoj površini i otvara ih kao kartice."
-  $description:hu: "Elfogja az asztalon lévő mappákra történő dupla kattintást, és lapként nyitja meg őket."
-  $description:id: "Cegat klik ganda pada folder di desktop dan buka sebagai tab."
-  $description:it: "Intercetta i doppi clic sulle cartelle sul desktop e le apre come schede."
-  $description:ja: "デスクトップ上のフォルダーへのダブルクリックを検出し、タブとして開きます。"
-  $description:ko: "바탕 화면의 폴더 더블 클릭을 가로채 탭으로 엽니다."
-  $description:nl: "Onderschept dubbelklikken op mappen op het bureaublad en opent ze als tabbladen."
-  $description:pl: "Przechwytuje dwukliki na folderach na pulpicie i otwiera je jako karty."
-  $description:pt-BR: "Intercepta cliques duplos em pastas na área de trabalho e as abre como abas."
-  $description:ro: "Interceptează dublu-clicul pe folderele de pe desktop și le deschide ca file."
-  $description:ru: "Перехватывает двойные клики по папкам на рабочем столе и открывает их во вкладках."
-  $description:sv: "Fångar dubbelklick på mappar på skrivbordet och öppnar dem som flikar."
-  $description:ta: "டெஸ்க்டாப்பில் உள்ள கோப்புறைகளின் இரட்டைக் கிளிக்குகளைத் தடுத்து தாவல்களாகத் திறக்கிறது."
-  $description:th: "ดักจับการดับเบิลคลิกโฟลเดอร์บนเดสก์ท็อปและเปิดเป็นแท็บ"
-  $description:tr: "Masaüstündeki klasörlere çift tıklamayı yakalar ve sekme olarak açar."
-  $description:uk: "Перехоплює подвійні кліки по теках на робочому столі та відкриває їх у вкладках."
-  $description:vi: "Bắt sự kiện nhấp đúp vào thư mục trên màn hình nền và mở chúng dưới dạng tab."
-  $description:zh-CN: "拦截桌面上文件夹的双击并以标签页打开。"
-  $description:zh-TW: "攔截桌面上資料夾的雙擊並以分頁開啟。"
-- doubleClickEmptyToGoUp: false
-  $name: Double-click empty space to go up
-  $name:ar: "النقر المزدوج على المساحة الفارغة للصعود للأعلى"
-  $name:cs: "Dvojklik na prázdné místo pro přechod o úroveň výš"
-  $name:da: "Dobbeltklik på tom plads for at gå op"
-  $name:de: "Doppelklick auf freie Fläche für übergeordneten Ordner"
-  $name:el: "Διπλό κλικ σε κενό χώρο για μετάβαση προς τα πάνω"
-  $name:es: "Doble clic en espacio vacío para subir"
-  $name:fr: "Double-clic dans l'espace vide pour remonter"
-  $name:hi: "ऊपर जाने के लिए खाली जगह पर डबल-क्लिक करें"
-  $name:hr: "Dvoklik na prazan prostor za razinu više"
-  $name:hu: "Dupla kattintás üres helyre a feljebb lépéshez"
-  $name:id: "Klik ganda area kosong untuk naik satu level"
-  $name:it: "Doppio clic sullo spazio vuoto per salire di livello"
-  $name:ja: "空白をダブルクリックして上の階層へ移動"
-  $name:ko: "빈 공간 더블 클릭으로 상위 폴더 이동"
-  $name:nl: "Dubbelklik op lege ruimte om omhoog te gaan"
-  $name:pl: "Dwuklik na puste miejsce, aby przejść wyżej"
-  $name:pt-BR: "Clique duplo no espaço vazio para subir"
-  $name:ro: "Dublu-clic pe spațiu gol pentru a urca un nivel"
-  $name:ru: "Двойной клик по пустому месту для перехода вверх"
-  $name:sv: "Dubbelklicka på tom yta för att gå uppåt"
-  $name:ta: "மேலே செல்ல வெற்று இடத்தில் இரட்டைக் கிளிக் செய்க"
-  $name:th: "ดับเบิลคลิกพื้นที่ว่างเพื่อขึ้นหนึ่งระดับ"
-  $name:tr: "Üst klasöre çıkmak için boş alana çift tıkla"
-  $name:uk: "Подвійний клік по порожньому місцю для переходу вгору"
-  $name:vi: "Nhấp đúp vào khoảng trống để lên thư mục cha"
-  $name:zh-CN: "双击空白处返回上级文件夹"
-  $name:zh-TW: "雙擊空白處返回上層資料夾"
-  $description: Navigate up one folder level when double-clicking empty space inside File Explorer.
-  $description:ar: "الانتقال إلى المجلد الأعلى عند النقر المزدوج على مساحة فارغة داخل مستكشف الملفات."
-  $description:cs: "Přejde o jednu úroveň složky výš při dvojkliku na prázdné místo v Průzkumníku."
-  $description:da: "Gå et mappeniveau op ved dobbeltklik på tom plads i Stifinder."
-  $description:de: "Wechselt eine Ordnerebene nach oben, wenn auf eine freie Fläche im Explorer doppelgeklickt wird."
-  $description:el: "Μεταβαίνει ένα επίπεδο φακέλου επάνω με διπλό κλικ σε κενό χώρο στην Εξερεύνηση."
-  $description:es: "Sube un nivel de carpeta al hacer doble clic en un espacio vacío del Explorador."
-  $description:fr: "Remonte d'un niveau de dossier lors d'un double-clic dans une zone vide de l'Explorateur."
-  $description:hi: "फ़ाइल एक्सप्लोरर के अंदर खाली जगह पर डबल-क्लिक करने पर एक फ़ोल्डर स्तर ऊपर जाएँ।"
-  $description:hr: "Prebacuje jednu razinu mape više pri dvokliku na prazan prostor u Istraživaču."
-  $description:hu: "Egy mappaszinttel feljebb lép, ha üres helyre duplán kattintasz a Fájlkezelőben."
-  $description:id: "Naik satu level folder saat mengklik ganda ruang kosong di dalam File Explorer."
-  $description:it: "Sale di un livello di cartella quando si fa doppio clic nello spazio vuoto in Esplora file."
-  $description:ja: "エクスプローラー内の空白部分をダブルクリックすると、1 つ上のフォルダーへ移動します。"
-  $description:ko: "파일 탐색기 내 빈 공간을 더블 클릭하면 한 단계 상위 폴더로 이동합니다."
-  $description:nl: "Ga één mapniveau omhoog bij dubbelklikken op lege ruimte in Verkenner."
-  $description:pl: "Przechodzi o jeden poziom wyżej po dwukrotnym kliknięciu pustego miejsca w Eksploratorze."
-  $description:pt-BR: "Sobe um nível de pasta ao clicar duas vezes no espaço vazio do Explorador."
-  $description:ro: "Urcă un nivel de folder la dublu-clic pe spațiu gol în Explorer."
-  $description:ru: "Переходит на один уровень вверх при двойном клике по пустому месту в Проводнике."
-  $description:sv: "Går upp en mappnivå vid dubbelklick på tom yta i Utforskaren."
-  $description:ta: "கோப்பு உலாவியின் வெற்று இடத்தில் இரட்டைக் கிளிக் செய்யும்போது ஒரு கோப்புறை நிலை மேலே செல்லும்."
-  $description:th: "ขึ้นไปหนึ่งระดับโฟลเดอร์เมื่อดับเบิลคลิกพื้นที่ว่างภายใน File Explorer"
-  $description:tr: "Dosya Gezgini içinde boş bir alana çift tıklandığında dizinde bir üst klasöre gider."
-  $description:uk: "Переходить на один рівень угору при подвійному кліку по порожньому місцю в Провіднику."
-  $description:vi: "Lên một cấp thư mục khi nhấp đúp vào khoảng trống bên trong File Explorer."
-  $description:zh-CN: "在文件资源管理器内双击空白处时返回上一级文件夹。"
-  $description:zh-TW: "在檔案總管內雙擊空白處時返回上一層資料夾。"
-- includeVirtualFolders: true
-  $name: Include virtual shell folders
-  $name:ar: "تضمين المجلدات الافتراضية"
-  $name:cs: "Zahrnout virtuální složky prostředí"
-  $name:da: "Medtag virtuelle shell-mapper"
-  $name:de: "Virtuelle Shell-Ordner einbeziehen"
-  $name:el: "Συμπερίληψη εικονικών φακέλων κελύφους"
-  $name:es: "Incluir carpetas virtuales del shell"
-  $name:fr: "Inclure les dossiers virtuels du shell"
-  $name:hi: "वर्चुअल शेल फ़ोल्डर शामिल करें"
-  $name:hr: "Uključi virtualne mape ljuske"
-  $name:hu: "Virtuális shell mappák bevonása"
-  $name:id: "Sertakan folder shell virtual"
-  $name:it: "Includi cartelle virtuali della shell"
-  $name:ja: "仮想シェル フォルダーを含める"
-  $name:ko: "가상 셸 폴더 포함"
-  $name:nl: "Virtuele shellmappen opnemen"
-  $name:pl: "Uwzględnij wirtualne foldery powłoki"
-  $name:pt-BR: "Incluir pastas virtuais do shell"
-  $name:ro: "Include folderele virtuale shell"
-  $name:ru: "Включать виртуальные папки оболочки"
-  $name:sv: "Inkludera virtuella shell-mappar"
-  $name:ta: "மெய்நிகர் ஷெல் கோப்புறைகளைச் சேர்"
-  $name:th: "รวมโฟลเดอร์เชลล์เสมือน"
-  $name:tr: "Sanal kabuk klasörlerini dahil et"
-  $name:uk: "Включати віртуальні теки оболонки"
-  $name:vi: "Bao gồm thư mục shell ảo"
-  $name:zh-CN: "包含虚拟 Shell 文件夹"
-  $name:zh-TW: "包含虛擬 Shell 資料夾"
-  $description: "Handle virtual folders such as This PC (shell: and ::{CLSID} paths) as tabs."
-  $description:ar: "التعامل مع المجلدات الافتراضية مثل هذا الكمبيوتر (مسارات shell: و ::{CLSID}) كعلامات تبويب."
-  $description:cs: "Zpracovávat virtuální složky jako Tento počítač (cesty shell: a ::{CLSID}) jako karty."
-  $description:da: "Håndter virtuelle mapper som Denne pc (shell:- og ::{CLSID}-stier) som faner."
-  $description:de: "Virtuelle Ordner wie Dieser PC (shell:- und ::{CLSID}-Pfade) als Tabs behandeln."
-  $description:el: "Χειρισμός εικονικών φακέλων όπως Αυτό το PC (διαδρομές shell: και ::{CLSID}) ως καρτέλες."
-  $description:es: "Gestiona carpetas virtuales como Este equipo (rutas shell: y ::{CLSID}) como pestañas."
-  $description:fr: "Gère les dossiers virtuels comme Ce PC (chemins shell: et ::{CLSID}) en tant qu'onglets."
-  $description:hi: "This PC (shell: और ::{CLSID} पथ) जैसे वर्चुअल फ़ोल्डरों को टैब के रूप में खोलें।"
-  $description:hr: "Obradi virtualne mape poput Ovo računalo (putanje shell: i ::{CLSID}) kao kartice."
-  $description:hu: "A virtuális mappákat, mint Ez a gép (shell: és ::{CLSID} útvonalak), lapként kezeli."
-  $description:id: "Tangani folder virtual seperti PC Ini (jalur shell: dan ::{CLSID}) sebagai tab."
-  $description:it: "Gestisce le cartelle virtuali come Questo PC (percorsi shell: e ::{CLSID}) come schede."
-  $description:ja: "PC (shell: や ::{CLSID} パス) などの仮想フォルダーをタブとして扱います。"
-  $description:ko: "내 PC(shell: 및 ::{CLSID} 경로) 같은 가상 폴더를 탭으로 처리합니다."
-  $description:nl: "Behandel virtuele mappen zoals Deze pc (shell:- en ::{CLSID}-paden) als tabbladen."
-  $description:pl: "Obsługuj wirtualne foldery takie jak Ten komputer (ścieżki shell: i ::{CLSID}) jako karty."
-  $description:pt-BR: "Tratar pastas virtuais como Este Computador (caminhos shell: e ::{CLSID}) como abas."
-  $description:ro: "Tratează folderele virtuale precum Acest PC (căi shell: și ::{CLSID}) ca file."
-  $description:ru: "Открывать виртуальные папки вроде Этот компьютер (пути shell: и ::{CLSID}) во вкладках."
-  $description:sv: "Hantera virtuella mappar som Den här datorn (shell:- och ::{CLSID}-sökvägar) som flikar."
-  $description:ta: "இந்த கணினி (shell: மற்றும் ::{CLSID} பாதைகள்) போன்ற மெய்நிகர் கோப்புறைகளைத் தாவல்களாகத் திற."
-  $description:th: "จัดการโฟลเดอร์เสมือน เช่น พีซีเครื่องนี้ (เส้นทาง shell: และ ::{CLSID}) เป็นแท็บ"
-  $description:tr: "Bu Bilgisayar (shell: ve ::{CLSID} yolları) gibi sanal klasörleri sekme olarak açar."
-  $description:uk: "Відкривати віртуальні теки на кшталт Цей ПК (шляхи shell: і ::{CLSID}) у вкладках."
-  $description:vi: "Xử lý các thư mục ảo như This PC (đường dẫn shell: và ::{CLSID}) dưới dạng tab."
-  $description:zh-CN: "将“此电脑”（shell: 和 ::{CLSID} 路径）等虚拟文件夹作为标签页处理。"
-  $description:zh-TW: "將「本機」（shell: 與 ::{CLSID} 路徑）等虛擬資料夾作為分頁處理。"
-- excludedPaths: [""]
-  $name: Excluded folder paths
-  $name:ar: "مسارات المجلدات المستثناة"
-  $name:cs: "Vyloučené cesty složek"
-  $name:da: "Ekskluderede mappestier"
-  $name:de: "Ausgeschlossene Ordnerpfade"
-  $name:el: "Εξαιρούμενες διαδρομές φακέλων"
-  $name:es: "Rutas de carpetas excluidas"
-  $name:fr: "Chemins de dossiers exclus"
-  $name:hi: "बहिष्कृत फ़ोल्डर पथ"
-  $name:hr: "Izuzete putanje mapa"
-  $name:hu: "Kizárt mappaútvonalak"
-  $name:id: "Jalur folder yang dikecualikan"
-  $name:it: "Percorsi cartelle esclusi"
-  $name:ja: "除外するフォルダー パス"
-  $name:ko: "제외된 폴더 경로"
-  $name:nl: "Uitgesloten mappaden"
-  $name:pl: "Wykluczone ścieżki folderów"
-  $name:pt-BR: "Caminhos de pastas excluídos"
-  $name:ro: "Căi de foldere excluse"
-  $name:ru: "Исключённые пути папок"
-  $name:sv: "Undantagna mappsökvägar"
-  $name:ta: "விலக்கப்பட்ட கோப்புறைப் பாதைகள்"
-  $name:th: "เส้นทางโฟลเดอร์ที่ยกเว้น"
-  $name:tr: "Hariç tutulan klasör yolları"
-  $name:uk: "Виключені шляхи тек"
-  $name:vi: "Đường dẫn thư mục bị loại trừ"
-  $name:zh-CN: "排除的文件夹路径"
-  $name:zh-TW: "排除的資料夾路徑"
-  $description: Folder paths (one per entry) that should always open in a new window instead of a tab.
-  $description:ar: "مسارات المجلدات (مسار واحد لكل إدخال) التي يجب فتحها دائماً في نافذة جديدة بدلاً من علامة تبويب."
-  $description:cs: "Cesty složek (jedna na položku), které se mají vždy otevírat v novém okně místo na kartě."
-  $description:da: "Mappestier (én pr. post), der altid skal åbnes i et nyt vindue i stedet for en fane."
-  $description:de: "Ordnerpfade (einer pro Eintrag), die immer in einem neuen Fenster statt in einem Tab geöffnet werden."
-  $description:el: "Διαδρομές φακέλων (μία ανά καταχώριση) που θα ανοίγουν πάντα σε νέο παράθυρο αντί για καρτέλα."
-  $description:es: "Rutas de carpetas (una por entrada) que siempre deben abrirse en una ventana nueva."
-  $description:fr: "Chemins de dossiers (un par entrée) devant toujours s'ouvrir dans une nouvelle fenêtre."
-  $description:hi: "फ़ोल्डर पथ (प्रति प्रविष्टि एक) जो हमेशा टैब के बजाय नई विंडो में खुलेंगे।"
-  $description:hr: "Putanje mapa (jedna po unosu) koje se uvijek otvaraju u novom prozoru umjesto u kartici."
-  $description:hu: "Mappaútvonalak (egy bejegyzésenként), amelyek mindig új ablakban nyíljanak meg."
-  $description:id: "Jalur folder (satu per entri) yang harus selalu dibuka di jendela baru."
-  $description:it: "Percorsi di cartelle (uno per voce) che devono aprirsi sempre in una nuova finestra."
-  $description:ja: "タブではなく常に新しいウィンドウで開くフォルダー パス (1 項目につき 1 つ)。"
-  $description:ko: "탭 대신 항상 새 창에서 열 폴더 경로(항목당 하나)입니다."
-  $description:nl: "Mappaden (één per invoer) die altijd in een nieuw venster moeten openen."
-  $description:pl: "Ścieżki folderów (po jednej na wpis), które zawsze mają otwierać się w nowym oknie."
-  $description:pt-BR: "Caminhos de pastas (um por entrada) que devem sempre abrir em uma nova janela."
-  $description:ro: "Căi de foldere (una per intrare) care se vor deschide mereu într-o fereastră nouă."
-  $description:ru: "Пути папок (по одному на строку), которые всегда должны открываться в новом окне."
-  $description:sv: "Mappsökvägar (en per post) som alltid ska öppnas i ett nytt fönster."
-  $description:ta: "தாவலுக்குப் பதிலாக எப்போதும் புதிய சாளரத்தில் திறக்க வேண்டிய கோப்புறைப் பாதைகள்."
-  $description:th: "เส้นทางโฟลเดอร์ (หนึ่งรายการต่อช่อง) ที่ควรเปิดในหน้าต่างใหม่เสมอ"
-  $description:tr: "Sekme yerine her zaman yeni pencerede açılması gereken klasör yolları (her satıra bir tane)."
-  $description:uk: "Шляхи тек (по одному на запис), які завжди мають відкриватися в новому вікні."
-  $description:vi: "Các đường dẫn thư mục (mỗi mục một đường dẫn) luôn mở trong cửa sổ mới thay vì tab."
-  $description:zh-CN: "始终在新窗口而非标签页中打开的文件夹路径（每项一个）。"
-  $description:zh-TW: "始終在新視窗而非分頁中開啟的資料夾路徑（每項一個）。"
-- excludeSubfolders: false
-  $name: Exclude subfolders of excluded paths
-  $name:ar: "استثناء المجلدات الفرعية للمسارات المستثناة"
-  $name:cs: "Vyloučit podsložky vyloučených cest"
-  $name:da: "Ekskluder undermapper til ekskluderede stier"
-  $name:de: "Unterordner ausgeschlossener Pfade ausschließen"
-  $name:el: "Εξαίρεση υποφακέλων των εξαιρούμενων διαδρομών"
-  $name:es: "Excluir subcarpetas de rutas excluidas"
-  $name:fr: "Exclure les sous-dossiers des chemins exclus"
-  $name:hi: "बहिष्कृत पथों के सबफ़ोल्डर बहिष्कृत करें"
-  $name:hr: "Izuzmi podmape izuzetih putanja"
-  $name:hu: "Kizárt útvonalak almappáinak kizárása"
-  $name:id: "Kecualikan subfolder dari jalur yang dikecualikan"
-  $name:it: "Escludi le sottocartelle dei percorsi esclusi"
-  $name:ja: "除外パスのサブフォルダーも除外"
-  $name:ko: "제외된 경로의 하위 폴더도 제외"
-  $name:nl: "Submappen van uitgesloten paden uitsluiten"
-  $name:pl: "Wyklucz podfoldery wykluczonych ścieżek"
-  $name:pt-BR: "Excluir subpastas dos caminhos excluídos"
-  $name:ro: "Exclude subfolderele căilor excluse"
-  $name:ru: "Исключать подпапки исключённых путей"
-  $name:sv: "Undanta undermappar till undantagna sökvägar"
-  $name:ta: "விலக்கப்பட்ட பாதைகளின் துணைக் கோப்புறைகளையும் விலக்கு"
-  $name:th: "ยกเว้นโฟลเดอร์ย่อยของเส้นทางที่ยกเว้น"
-  $name:tr: "Hariç tutulan yolların alt klasörlerini de hariç tut"
-  $name:uk: "Виключати підтеки виключених шляхів"
-  $name:vi: "Loại trừ các thư mục con của đường dẫn bị loại trừ"
-  $name:zh-CN: "排除已排除路径的子文件夹"
-  $name:zh-TW: "排除已排除路徑的子資料夾"
-  $description: Also open subfolders inside any excluded folder path in a new window.
-  $description:ar: "فتح المجلدات الفرعية داخل أي مسار مستثنى في نافذة جديدة أيضاً."
-  $description:cs: "Otevírat v novém okně také podsložky uvnitř vyloučených cest."
-  $description:da: "Åbn også undermapper i enhver ekskluderet mappesti i et nyt vindue."
-  $description:de: "Unterordner innerhalb eines ausgeschlossenen Pfads ebenfalls in einem neuen Fenster öffnen."
-  $description:el: "Άνοιγμα και των υποφακέλων μέσα σε κάθε εξαιρούμενη διαδρομή σε νέο παράθυρο."
-  $description:es: "Abrir también en una ventana nueva las subcarpetas dentro de cualquier ruta excluida."
-  $description:fr: "Ouvrir également dans une nouvelle fenêtre les sous-dossiers situés dans un chemin exclu."
-  $description:hi: "किसी भी बहिष्कृत फ़ोल्डर पथ के अंदर के सबफ़ोल्डरों को भी नई विंडो में खोलें।"
-  $description:hr: "Otvara i podmape unutar bilo koje izuzete putanje u novom prozoru."
-  $description:hu: "A kizárt útvonalakon belüli almappákat is új ablakban nyitja meg."
-  $description:id: "Buka juga subfolder di dalam jalur folder yang dikecualikan di jendela baru."
-  $description:it: "Apre in una nuova finestra anche le sottocartelle nei percorsi esclusi."
-  $description:ja: "除外されたフォルダー パス内のサブフォルダーも新しいウィンドウで開きます。"
-  $description:ko: "제외된 폴더 경로 내부의 하위 폴더도 새 창에서 엽니다."
-  $description:nl: "Open ook submappen binnen een uitgesloten mappad in een nieuw venster."
-  $description:pl: "Otwieraj w nowym oknie również podfoldery znajdujące się w wykluczonych ścieżkach."
-  $description:pt-BR: "Também abrir subpastas dentro de qualquer caminho excluído em uma nova janela."
-  $description:ro: "Deschide într-o fereastră nouă și subfolderele din orice cale exclusă."
-  $description:ru: "Открывать подпапки внутри любого исключённого пути также в новом окне."
-  $description:sv: "Öppna även undermappar i alla undantagna mappsökvägar i ett nytt fönster."
-  $description:ta: "விலக்கப்பட்ட கோப்புறைப் பாதையில் உள்ள துணைக் கோப்புறைகளையும் புதிய சாளரத்தில் திற."
-  $description:th: "เปิดโฟลเดอร์ย่อยภายในเส้นทางที่ยกเว้นในหน้าต่างใหม่ด้วย"
-  $description:tr: "Hariç tutulan herhangi bir klasör yolunun altındaki alt klasörleri de yeni pencerede açar."
-  $description:uk: "Відкривати підтеки всередині будь-якого виключеного шляху також у новому вікні."
-  $description:vi: "Cũng mở các thư mục con bên trong đường dẫn bị loại trừ trong cửa sổ mới."
-  $description:zh-CN: "将任意排除路径内的子文件夹也在新窗口中打开。"
-  $description:zh-TW: "將任意排除路徑內的子資料夾也在新視窗中開啟。"
-- maxTabsPerWindow: 0
-  $name: Maximum tabs per window
-  $name:ar: "الحد الأقصى لعلامات التبويب لكل نافذة"
-  $name:cs: "Maximální počet karet na okno"
-  $name:da: "Maksimum antal faner pr. vindue"
-  $name:de: "Maximale Tabs pro Fenster"
-  $name:el: "Μέγιστες καρτέλες ανά παράθυρο"
-  $name:es: "Máximo de pestañas por ventana"
-  $name:fr: "Nombre maximal d'onglets par fenêtre"
-  $name:hi: "प्रति विंडो अधिकतम टैब"
-  $name:hr: "Maksimalan broj kartica po prozoru"
-  $name:hu: "Maximális lapszám ablakonként"
-  $name:id: "Maksimum tab per jendela"
-  $name:it: "Numero massimo di schede per finestra"
-  $name:ja: "ウィンドウごとの最大タブ数"
-  $name:ko: "창당 최대 탭 수"
-  $name:nl: "Maximum aantal tabbladen per venster"
-  $name:pl: "Maksymalna liczba kart na okno"
-  $name:pt-BR: "Máximo de abas por janela"
-  $name:ro: "Număr maxim de file pe fereastră"
-  $name:ru: "Максимум вкладок на окно"
-  $name:sv: "Max antal flikar per fönster"
-  $name:ta: "ஒரு சாளரத்திற்கு அதிகபட்ச தாவல்கள்"
-  $name:th: "จำนวนแท็บสูงสุดต่อหน้าต่าง"
-  $name:tr: "Pencere başına maksimum sekme sayısı"
-  $name:uk: "Максимум вкладок на вікно"
-  $name:vi: "Số tab tối đa mỗi cửa sổ"
-  $name:zh-CN: "每个窗口的最大标签页数"
-  $name:zh-TW: "每個視窗的最大分頁數"
-  $description: Open a new Explorer window when the target window reaches this tab count (0 means unlimited, max 100).
-  $description:ar: "افتح نافذة مستكشف جديدة عندما تصل النافذة المستهدفة إلى عدد علامات التبويب هذا (0 يعني غير محدود، الحد الأقصى 100)."
-  $description:cs: "Otevře nové okno Průzkumníka, když cílové okno dosáhne tohoto počtu karet (0 = neomezeno, max. 100)."
-  $description:da: "Åbn et nyt Stifinder-vindue, når målvinduet når dette antal faner (0 betyder ubegrænset, maks. 100)."
-  $description:de: "Öffnet ein neues Explorer-Fenster, sobald das Zielfenster diese Tab-Anzahl erreicht (0 = unbegrenzt, max. 100)."
-  $description:el: "Ανοίγει νέο παράθυρο όταν το παράθυρο προορισμού φτάσει αυτόν τον αριθμό καρτελών (0 = απεριόριστο, μέγ. 100)."
-  $description:es: "Abre una nueva ventana del Explorador cuando se alcance este número de pestañas (0 = ilimitado, máx. 100)."
-  $description:fr: "Ouvre une nouvelle fenêtre lorsque la fenêtre cible atteint ce nombre d'onglets (0 = illimité, max. 100)."
-  $description:hi: "लक्षित विंडो के इस टैब संख्या तक पहुँचने पर नई विंडो खोलें (0 = असीमित, अधिकतम 100)।"
-  $description:hr: "Otvara novi prozor Istraživača kad ciljni prozor dosegne ovaj broj kartica (0 = neograničeno, maks. 100)."
-  $description:hu: "Új Fájlkezelő ablakot nyit, ha a célablak eléri ezt a lapszámot (0 = korlátlan, max. 100)."
-  $description:id: "Buka jendela Explorer baru saat jendela target mencapai jumlah tab ini (0 berarti tak terbatas, maks 100)."
-  $description:it: "Apre una nuova finestra quando quella di destinazione raggiunge questo numero di schede (0 = illimitato, max 100)."
-  $description:ja: "対象ウィンドウがこのタブ数に達すると新しいエクスプローラー ウィンドウを開きます (0 は無制限、最大 100)。"
-  $description:ko: "대상 창이 이 탭 수에 도달하면 새 탐색기 창을 엽니다(0은 무제한, 최대 100)."
-  $description:nl: "Opent een nieuw Verkenner-venster zodra het doelvenster dit aantal tabbladen bereikt (0 = onbeperkt, max. 100)."
-  $description:pl: "Otwiera nowe okno Eksploratora, gdy docelowe okno osiągnie tę liczbę kart (0 = bez limitu, maks. 100)."
-  $description:pt-BR: "Abre uma nova janela do Explorador quando a janela atingir esse número de abas (0 = ilimitado, máx. 100)."
-  $description:ro: "Deschide o fereastră Explorer nouă când fereastra țintă atinge acest număr de file (0 = nelimitat, max. 100)."
-  $description:ru: "Открывает новое окно Проводника, когда целевое окно достигает этого числа вкладок (0 = без лимита, макс. 100)."
-  $description:sv: "Öppnar ett nytt Utforskaren-fönster när målfönstret når detta antal flikar (0 = obegränsat, max 100)."
-  $description:ta: "இலக்கு சாளரம் இந்தத் தாவல் எண்ணிக்கையை அடைந்ததும் புதிய சாளரத்தைத் திற (0 = வரம்பில்லை, அதிகபட்சம் 100)."
-  $description:th: "เปิดหน้าต่าง Explorer ใหม่เมื่อหน้าต่างเป้าหมายถึงจำนวนแท็บนี้ (0 = ไม่จำกัด สูงสุด 100)"
-  $description:tr: "Hedef pencere bu sekme sayısına ulaştığında yeni Explorer penceresi açar (0 sınırsız, en fazla 100)."
-  $description:uk: "Відкриває нове вікно Провідника, коли цільове вікно досягає цієї кількості вкладок (0 = без ліміту, макс. 100)."
-  $description:vi: "Mở cửa sổ Explorer mới khi cửa sổ đích đạt số lượng tab này (0 là không giới hạn, tối đa 100)."
-  $description:zh-CN: "目标窗口达到此标签页数量时打开新窗口（0 表示无限制，最大 100）。"
-  $description:zh-TW: "目標視窗達到此分頁數量時開啟新視窗（0 表示無限制，最大 100）。"
-- middleClickNewTab: false
-  $name: Middle-click opens folder in tab
-  $name:ar: "النقر بالزر الأوسط يفتح المجلد في علامة تبويب"
-  $name:cs: "Střední tlačítko otevře složku na kartě"
-  $name:da: "Midterklik åbner mappe i fane"
-  $name:de: "Mittelklick öffnet Ordner in Tab"
-  $name:el: "Μεσαίο κλικ ανοίγει φάκελο σε καρτέλα"
-  $name:es: "Clic central abre carpeta en pestaña"
-  $name:fr: "Clic molette ouvre le dossier dans un onglet"
-  $name:hi: "मध्य-क्लिक फ़ोल्डर को टैब में खोलता है"
-  $name:hr: "Srednji klik otvara mapu u kartici"
-  $name:hu: "Középső kattintás lapon nyitja a mappát"
-  $name:id: "Klik tengah membuka folder di tab"
-  $name:it: "Clic centrale apre la cartella in una scheda"
-  $name:ja: "中クリックでフォルダーをタブで開く"
-  $name:ko: "가운데 클릭으로 폴더를 탭에서 열기"
-  $name:nl: "Middelklik opent map in tabblad"
-  $name:pl: "Środkowy klik otwiera folder na karcie"
-  $name:pt-BR: "Clique do meio abre pasta em aba"
-  $name:ro: "Clic mijloc deschide folderul în filă"
-  $name:ru: "Средний клик открывает папку во вкладке"
-  $name:sv: "Mittenklick öppnar mapp i flik"
-  $name:ta: "நடுக் கிளிக் கோப்புறையைத் தாவலில் திறக்கும்"
-  $name:th: "คลิกกลางเปิดโฟลเดอร์ในแท็บ"
-  $name:tr: "Orta tık klasörü sekmede açar"
-  $name:uk: "Середній клік відкриває теку у вкладці"
-  $name:vi: "Nhấp chuột giữa mở thư mục trong tab"
-  $name:zh-CN: "中键点击在标签页中打开文件夹"
-  $name:zh-TW: "中鍵點擊在分頁中開啟資料夾"
-  $description: Open folders in a tab when clicked with the middle mouse button.
-  $description:ar: "فتح المجلدات في علامة تبويب عند النقر عليها بزر الماوس الأوسط."
-  $description:cs: "Otevře složky na kartě při kliknutí středním tlačítkem myši."
-  $description:da: "Åbn mapper i en fane ved klik med midterste museknap."
-  $description:de: "Öffnet Ordner beim Klick mit der mittleren Maustaste in einem Tab."
-  $description:el: "Ανοίγει φακέλους σε καρτέλα με κλικ του μεσαίου κουμπιού του ποντικιού."
-  $description:es: "Abre carpetas en una pestaña al hacer clic con el botón central del ratón."
-  $description:fr: "Ouvre les dossiers dans un onglet lors d'un clic avec le bouton central."
-  $description:hi: "मध्य माउस बटन से क्लिक करने पर फ़ोल्डर को टैब में खोलता है।"
-  $description:hr: "Otvara mape u kartici kada se kliknu srednjom tipkom miša."
-  $description:hu: "A középső egérgombbal kattintott mappákat lapon nyitja meg."
-  $description:id: "Buka folder di tab saat diklik dengan tombol tengah mouse."
-  $description:it: "Apre le cartelle in una scheda quando cliccate con il tasto centrale del mouse."
-  $description:ja: "マウスのホイール（中ボタン）でクリックしたフォルダーをタブで開きます。"
-  $description:ko: "마우스 휠(가운데 버튼)로 클릭한 폴더를 탭에서 엽니다."
-  $description:nl: "Opent mappen in een tabblad bij klikken met de middelste muisknop."
-  $description:pl: "Otwiera foldery na karcie po kliknięciu środkowym przyciskiem myszy."
-  $description:pt-BR: "Abre pastas em uma aba ao clicar com o botão do meio do mouse."
-  $description:ro: "Deschide folderele într-o filă la clic cu butonul din mijloc."
-  $description:ru: "Открывает папки во вкладке при нажатии средней кнопкой мыши."
-  $description:sv: "Öppnar mappar i en flik vid klick med mittenknappen."
-  $description:ta: "நடு சுட்டி பொத்தானால் கிளிக் செய்யும்போது கோப்புறைகளைத் தாவலில் திறக்கும்."
-  $description:th: "เปิดโฟลเดอร์ในแท็บเมื่อคลิกด้วยปุ่มกลางเมาส์"
-  $description:tr: "Fare orta tuşuyla (tekerlek) tıklanan klasörleri sekmede açar."
-  $description:uk: "Відкриває теки у вкладці при натисканні середньою кнопкою миші."
-  $description:vi: "Mở thư mục trong tab khi nhấp bằng nút chuột giữa."
-  $description:zh-CN: "使用鼠标中键点击文件夹时在标签页中打开。"
-  $description:zh-TW: "使用滑鼠中鍵點擊資料夾時在分頁中開啟。"
-- middleClickOpenInBackground: true
-  $name: Middle-click opens in background tab
-  $name:ar: "النقر بالزر الأوسط يفتح في علامة تبويب بالخلفية"
-  $name:cs: "Střední tlačítko otevře na pozadí"
-  $name:da: "Midterklik åbner i baggrundsfane"
-  $name:de: "Mittelklick öffnet im Hintergrundtab"
-  $name:el: "Μεσαίο κλικ ανοίγει σε καρτέλα παρασκηνίου"
-  $name:es: "Clic central abre en segundo plano"
-  $name:fr: "Clic molette ouvre en arrière-plan"
-  $name:hi: "मध्य-क्लिक पृष्ठभूमि टैब में खोलता है"
-  $name:hr: "Srednji klik otvara u pozadinskoj kartici"
-  $name:hu: "Középső kattintás háttérlapon nyitja meg"
-  $name:id: "Klik tengah membuka di tab latar belakang"
-  $name:it: "Clic centrale apre in una scheda in background"
-  $name:ja: "中クリックでバックグラウンド タブに開く"
-  $name:ko: "가운데 클릭 시 백그라운드 탭으로 열기"
-  $name:nl: "Middelklik opent in achtergrondtabblad"
-  $name:pl: "Środkowy klik otwiera w karcie w tle"
-  $name:pt-BR: "Clique do meio abre em aba em segundo plano"
-  $name:ro: "Clic mijloc deschide într-o filă în fundal"
-  $name:ru: "Средний клик открывает в фоновой вкладке"
-  $name:sv: "Mittenklick öppnar i bakgrundsflik"
-  $name:ta: "நடுக் கிளிக் பின்னணித் தாவலில் திறக்கும்"
-  $name:th: "คลิกกลางเปิดในแท็บพื้นหลัง"
-  $name:tr: "Orta tık arka plan sekmesinde açar"
-  $name:uk: "Середній клік відкриває у фоновій вкладці"
-  $name:vi: "Nhấp chuột giữa mở trong tab nền"
-  $name:zh-CN: "中键点击在后台标签页打开"
-  $name:zh-TW: "中鍵點擊在背景分頁開啟"
-  $description: Restore focus to the previously active tab after opening a folder via middle-click.
-  $description:ar: "إعادة التركيز إلى علامة التبويب النشطة سابقاً بعد فتح مجلد بالنقر الأوسط."
-  $description:cs: "Vrátí zaměření na předchozí aktivní kartu po otevření složky středním tlačítkem."
-  $description:da: "Gendan fokus til den tidligere aktive fane efter åbning af en mappe med midterklik."
-  $description:de: "Wechselt nach dem Öffnen per Mittelklick zurück zum vorherigen aktiven Tab."
-  $description:el: "Επαναφέρει την εστίαση στην προηγούμενη καρτέλα μετά το άνοιγμα με μεσαίο κλικ."
-  $description:es: "Restaura el foco a la pestaña activa anterior tras abrir una carpeta con clic central."
-  $description:fr: "Redonne le focus à l'onglet précédent après l'ouverture par clic molette."
-  $description:hi: "मध्य-क्लिक से फ़ोल्डर खोलने के बाद पहले के सक्रिय टैब पर वापस फ़ोकस करें।"
-  $description:hr: "Vraća fokus na prethodno aktivnu karticu nakon otvaranja mape srednjim klikom."
-  $description:hu: "Visszaállítja a fókuszt az előző aktív lapra középső kattintás után."
-  $description:id: "Kembalikan fokus ke tab aktif sebelumnya setelah membuka folder dengan klik tengah."
-  $description:it: "Ripristina il focus sulla scheda precedente dopo l'apertura con clic centrale."
-  $description:ja: "中クリックでフォルダーを開いた後、元のアクティブ タブにフォーカスを戻します。"
-  $description:ko: "가운데 클릭으로 폴더를 연 후 이전 활성 탭으로 포커스를 되돌립니다."
-  $description:nl: "Herstelt de focus naar het vorige actieve tabblad na openen met middelklik."
-  $description:pl: "Przywraca fokus do poprzedniej aktywnej karty po otwarciu folderu środkowym klikiem."
-  $description:pt-BR: "Restaura o foco na aba ativa anterior após abrir uma pasta com clique do meio."
-  $description:ro: "Restabilește focusul pe fila activă anterioară după deschiderea cu clic mijloc."
-  $description:ru: "Возвращает фокус на предыдущую активную вкладку после открытия средним кликом."
-  $description:sv: "Återställer fokus till föregående aktiva flik efter öppning med mittenklick."
-  $description:ta: "நடுக் கிளிக் மூலம் திறந்த பிறகு முந்தைய செயலில் இருந்த தாவலுக்கு மாற்றும்."
-  $description:th: "คืนโฟกัสไปยังแท็บเดิมหลังจากเปิดโฟลเดอร์ด้วยการคลิกกลาง"
-  $description:tr: "Orta tıkla klasör açıldıktan sonra odağı önceki aktif sekmeye geri döndürür."
-  $description:uk: "Повертає фокус на попередню активну вкладку після відкриття середнім кліком."
-  $description:vi: "Khôi phục tiêu điểm về tab hoạt động trước đó sau khi mở bằng nhấp chuột giữa."
-  $description:zh-CN: "通过中键打开文件夹后将焦点恢复到之前活动的标签页。"
-  $description:zh-TW: "透過中鍵開啟資料夾後將焦點還原至先前使用中的分頁。"
-- middleClickCaptureDesktop: false
-  $name: Middle-click captures desktop folders
-  $name:ar: "النقر الأوسط يلتقط مجلدات سطح المكتب"
-  $name:cs: "Střední tlačítko zachytává složky na ploše"
-  $name:da: "Midterklik opfanger skrivebordsmapper"
-  $name:de: "Mittelklick erfasst Desktop-Ordner"
-  $name:el: "Μεσαίο κλικ καταγράφει φακέλους επιφάνειας εργασίας"
-  $name:es: "Clic central captura carpetas del escritorio"
-  $name:fr: "Clic molette capture les dossiers du bureau"
-  $name:hi: "मध्य-क्लिक डेस्कटॉप फ़ोल्डरों को कैप्चर करता है"
-  $name:hr: "Srednji klik hvata mape na radnoj površini"
-  $name:hu: "Középső kattintás elfogja az asztali mappákat"
-  $name:id: "Klik tengah menangkap folder desktop"
-  $name:it: "Clic centrale cattura le cartelle del desktop"
-  $name:ja: "中クリックでデスクトップのフォルダーを検出"
-  $name:ko: "가운데 클릭으로 바탕 화면 폴더 감지"
-  $name:nl: "Middelklik vangt bureaubladmappen op"
-  $name:pl: "Środkowy klik przechwytuje foldery pulpitu"
-  $name:pt-BR: "Clique do meio captura pastas da área de trabalho"
-  $name:ro: "Clic mijloc capturează folderele de pe desktop"
-  $name:ru: "Средний клик перехватывает папки рабочего стола"
-  $name:sv: "Mittenklick fångar skrivbordsmappar"
-  $name:ta: "நடுக் கிளிக் டெஸ்க்டாப் கோப்புறைகளைக் கைப்பற்றுகிறது"
-  $name:th: "คลิกกลางดักจับโฟลเดอร์บนเดสก์ท็อป"
-  $name:tr: "Orta tık masaüstü klasörlerini yakalar"
-  $name:uk: "Середній клік перехоплює теки робочого столу"
-  $name:vi: "Nhấp chuột giữa bắt thư mục màn hình nền"
-  $name:zh-CN: "中键点击捕获桌面文件夹"
-  $name:zh-TW: "中鍵點擊擷取桌面資料夾"
-  $description: Allow middle-click interception on folders located on the desktop.
-  $description:ar: "السماح باعتراض النقر بالزر الأوسط على المجلدات الموجودة على سطح المكتب."
-  $description:cs: "Povolí zachycení středního tlačítka na složkách umístěných na ploše."
-  $description:da: "Tillad opfangning af midterklik på mapper placeret på skrivebordet."
-  $description:de: "Erlaubt das Abfangen von Mittelklicks auf Ordner auf dem Desktop."
-  $description:el: "Επιτρέπει την καταγραφή μεσαίου κλικ σε φακέλους στην επιφάνεια εργασίας."
-  $description:es: "Permite interceptar el clic central en carpetas ubicadas en el escritorio."
-  $description:fr: "Permet d'intercepter le clic molette sur les dossiers du bureau."
-  $description:hi: "डेस्कटॉप पर स्थित फ़ोल्डरों पर मध्य-क्लिक रोकने की अनुमति देता है।"
-  $description:hr: "Dopušta presretanje srednjeg klika na mapama na radnoj površini."
-  $description:hu: "Engedélyezi a középső kattintás elfogását az asztalon lévő mappákon."
-  $description:id: "Izinkan pencegatan klik tengah pada folder yang ada di desktop."
-  $description:it: "Consente di intercettare il clic centrale sulle cartelle sul desktop."
-  $description:ja: "デスクトップ上にあるフォルダーへの中クリック検出を許可します。"
-  $description:ko: "바탕 화면에 있는 폴더에서 가운데 클릭을 가로챌 수 있도록 허용합니다."
-  $description:nl: "Staat het opvangen van middelklikken op mappen op het bureaublad toe."
-  $description:pl: "Pozwala przechwytywać środkowy klik na folderach znajdujących się na pulpicie."
-  $description:pt-BR: "Permite interceptar o clique do meio em pastas da área de trabalho."
-  $description:ro: "Permite interceptarea clicului mijloc pe folderele de pe desktop."
-  $description:ru: "Разрешает перехват среднего клика по папкам на рабочем столе."
-  $description:sv: "Tillåter att mittenklick fångas på mappar på skrivbordet."
-  $description:ta: "டெஸ்க்டாப்பில் உள்ள கோப்புறைகளில் நடுக் கிளிக்கைத் தடுக்க அனுமதிக்கிறது."
-  $description:th: "อนุญาตให้ดักจับการคลิกกลางบนโฟลเดอร์ที่อยู่บนเดสก์ท็อป"
-  $description:tr: "Masaüstünde bulunan klasörlerde orta tık yakalamayı etkinleştirir."
-  $description:uk: "Дозволяє перехоплювати середній клік по теках на робочому столі."
-  $description:vi: "Cho phép bắt nhấp chuột giữa trên các thư mục nằm trên màn hình nền."
-  $description:zh-CN: "允许拦截桌面上文件夹的中键点击。"
-  $description:zh-TW: "允許攔截桌面上資料夾的中鍵點擊。"
-- middleClickDeduplicate: true
-  $name: Middle-click deduplicates open tabs
-  $name:ar: "النقر الأوسط يمنع تكرار علامات التبويب المفتوحة"
-  $name:cs: "Střední tlačítko zabraňuje duplicitním kartám"
-  $name:da: "Midterklik undgår dublerede åbne faner"
-  $name:de: "Mittelklick vermeidet doppelte Tabs"
-  $name:el: "Μεσαίο κλικ αποτρέπει διπλότυπες καρτέλες"
-  $name:es: "Clic central evita pestañas duplicadas"
-  $name:fr: "Clic molette évite les onglets en double"
-  $name:hi: "मध्य-क्लिक खुले टैब का दोहराव रोकता है"
-  $name:hr: "Srednji klik sprječava duplikate kartica"
-  $name:hu: "Középső kattintás elkerüli a duplikált lapokat"
-  $name:id: "Klik tengah mencegah tab duplikat"
-  $name:it: "Clic centrale evita schede duplicate"
-  $name:ja: "中クリックで重複タブを防ぐ"
-  $name:ko: "가운데 클릭 시 중복 탭 방지"
-  $name:nl: "Middelklik voorkomt dubbele tabbladen"
-  $name:pl: "Środkowy klik zapobiega duplikatom kart"
-  $name:pt-BR: "Clique do meio evita abas duplicadas"
-  $name:ro: "Clic mijloc evită filele duplicate"
-  $name:ru: "Средний клик предотвращает дублирование вкладок"
-  $name:sv: "Mittenklick undviker dubblettflikar"
-  $name:ta: "நடுக் கிளிக் நகல் தாவல்களைத் தவிர்க்கிறது"
-  $name:th: "คลิกกลางป้องกันแท็บซ้ำ"
-  $name:tr: "Orta tıkta açık sekmeleri tekrarlama"
-  $name:uk: "Середній клік запобігає дублюванню вкладок"
-  $name:vi: "Nhấp chuột giữa tránh mở tab trùng lặp"
-  $name:zh-CN: "中键点击避免重复标签页"
-  $name:zh-TW: "中鍵點擊避免重複分頁"
-  $description: Switch to an already-open tab on middle-click instead of opening a duplicate.
-  $description:ar: "التبديل إلى علامة تبويب مفتوحة بالفعل عند النقر بالزر الأوسط بدلاً من فتح نسخة مكررة."
-  $description:cs: "Při kliknutí středním tlačítkem přepne na již otevřenou kartu místo otevření duplikátu."
-  $description:da: "Skift til en allerede åben fane ved midterklik i stedet for at åbne en kopi."
-  $description:de: "Wechselt bei Mittelklick zu einem bereits offenen Tab, statt einen doppelten zu öffnen."
-  $description:el: "Μετάβαση σε ήδη ανοιχτή καρτέλα με μεσαίο κλικ αντί για άνοιγμα διπλότυπης."
-  $description:es: "Cambia a una pestaña ya abierta al hacer clic central en lugar de abrir una duplicada."
-  $description:fr: "Bascule vers un onglet déjà ouvert lors d'un clic molette au lieu d'en ouvrir un double."
-  $description:hi: "मध्य-क्लिक करने पर डुप्लिकेट खोलने के बजाय पहले से खुले टैब पर स्विच करें।"
-  $description:hr: "Prebacuje na već otvorenu karticu na srednji klik umjesto otvaranja duplikata."
-  $description:hu: "Középső kattintáskor a már nyitott lapra vált új duplikátum megnyitása helyett."
-  $description:id: "Beralih ke tab yang sudah terbuka saat klik tengah alih-alih membuka duplikat."
-  $description:it: "Passa a una scheda già aperta con clic centrale invece di aprirne una duplicata."
-  $description:ja: "中クリック時に重複して開かず、既に開いているタブへ切り替えます。"
-  $description:ko: "가운데 클릭 시 중복으로 여는 대신 이미 열려 있는 탭으로 전환합니다."
-  $description:nl: "Schakelt bij middelklik naar een al geopend tabblad in plaats van een duplicaat te openen."
-  $description:pl: "Przełącza na już otwartą kartę po środkowym kliku zamiast otwierać duplikat."
-  $description:pt-BR: "Alterna para uma aba já aberta no clique do meio em vez de abrir uma duplicada."
-  $description:ro: "Comută la o filă deja deschisă la clic mijloc în loc să deschidă un duplicat."
-  $description:ru: "Переключается на уже открытую вкладку при среднем клике вместо открытия дубликата."
-  $description:sv: "Växlar till en redan öppen flik vid mittenklick i stället för att öppna en dubblett."
-  $description:ta: "நடுக் கிளிக் செய்யும்போது நகல் தாவலைத் திறப்பதற்குப் பதிலாக ஏற்கனவே திறந்த தாவலுக்கு மாற்றும்."
-  $description:th: "สลับไปยังแท็บที่เปิดอยู่แล้วเมื่อคลิกกลางแทนที่จะเปิดซ้ำ"
-  $description:tr: "Orta tıkta yeni bir kopya açmak yerine zaten açık olan sekmeye geçer."
-  $description:uk: "Перемикається на вже відкриту вкладку при середньому кліку замість відкриття дубліката."
-  $description:vi: "Chuyển sang tab đã mở khi nhấp chuột giữa thay vì mở tab trùng."
-  $description:zh-CN: "中键点击时切换到已打开的标签页，而不是打开重复标签页。"
-  $description:zh-TW: "中鍵點擊時切換到已開啟的分頁，而不是開啟重複分頁。"
-- middleClickUseNativeExplorer: false
-  $name: Use native Windows middle-click in Explorer (smoother)
-  $name:ar: "استخدام النقر الأوسط الأصلي في المستكشف (أكثر سلاسة)"
-  $name:cs: "Použít nativní střední klik v Průzkumníku (plynulejší)"
-  $name:da: "Brug Windows' eget midterklik i Stifinder (glattere)"
-  $name:de: "Nativen Windows-Mittelklick im Explorer nutzen (flüssiger)"
-  $name:el: "Χρήση εγγενούς μεσαίου κλικ των Windows (πιο ομαλό)"
-  $name:es: "Usar clic central nativo de Windows en el Explorador (más fluido)"
-  $name:fr: "Utiliser le clic molette natif de Windows (plus fluide)"
-  $name:hi: "एक्सप्लोरर में नेटिव Windows मध्य-क्लिक उपयोग करें (स्मूथ)"
-  $name:hr: "Koristi izvorni Windows srednji klik u Istraživaču (glađe)"
-  $name:hu: "Natív Windows középső kattintás a Fájlkezelőben (gördülékenyebb)"
-  $name:id: "Gunakan klik tengah asli Windows di Explorer (lebih mulus)"
-  $name:it: "Usa clic centrale nativo di Windows in Esplora file (più fluido)"
-  $name:ja: "エクスプローラー内で Windows 標準の中クリックを使用（滑らか）"
-  $name:ko: "탐색기에서 Windows 기본 가운데 클릭 사용 (더 부드러움)"
-  $name:nl: "Gebruik native Windows-middelklik in Verkenner (vloeiender)"
-  $name:pl: "Używaj natywnego środkowego kliku Windows w Eksploratorze (płynniej)"
-  $name:pt-BR: "Usar clique do meio nativo do Windows no Explorador (mais fluido)"
-  $name:ro: "Folosește clic mijloc nativ Windows în Explorer (mai fluent)"
-  $name:ru: "Использовать родной средний клик Windows в Проводнике (плавнее)"
-  $name:sv: "Använd inbyggt Windows-mittenklick i Utforskaren (smidigare)"
-  $name:ta: "உலாவியில் Windows இயல்புநிலை நடுக் கிளிக்கைப் பயன்படுத்து (மென்மையானது)"
-  $name:th: "ใช้การคลิกกลางแบบเดิมของ Windows ใน Explorer (ลื่นไหลกว่า)"
-  $name:tr: "Gezgin içinde Windows yerel orta tıkını kullan (daha akıcı)"
-  $name:uk: "Використовувати рідний середній клік Windows у Провіднику (плавніше)"
-  $name:vi: "Dùng nhấp chuột giữa gốc của Windows trong Explorer (mượt hơn)"
-  $name:zh-CN: "在资源管理器中使用 Windows 原生中键点击（更流畅）"
-  $name:zh-TW: "在檔案總管中使用 Windows 原生中鍵點擊（更流暢）"
-  $description: Lets Windows 11 handle middle-clicks inside Explorer directly for a smoother transition with no Home tab flash. Switches focus to the newly opened tab; desktop middle-clicks still use the mod if enabled.
-  $description:ar: "يترك لنظام Windows 11 معالجة النقر الأوسط داخل المستكشف مباشرةً لأداء أكثر سلاسة بدون وميض الرئيسية. ينتقل إلى التبويب الجديد."
-  $description:cs: "Ponechá střední klik v Průzkumníku přímo na Windows 11 pro plynulejší otevření bez probliknutí Domovské stránky. Přepne na novou kartu."
-  $description:da: "Lader Windows 11 håndtere midterklik direkte for en glattere åbning uden Start-blink. Skifter til den nye fane."
-  $description:de: "Lässt Windows 11 Mittelklicks im Explorer direkt ausführen – flüssiger und ohne kurzes Startseite-Aufblitzen. Wechselt zum neuen Tab."
-  $description:el: "Αφήνει τα Windows 11 να χειρίζονται το μεσαίο κλικ για πιο ομαλό άνοιγμα χωρίς αναλαμπή Αρχικής. Μεταβαίνει στη νέα καρτέλα."
-  $description:es: "Permite que Windows 11 gestione el clic central en el Explorador para una apertura más fluida sin destello de Inicio. Cambia a la nueva pestaña."
-  $description:fr: "Laisse Windows 11 gérer le clic molette directement pour un rendu plus fluide sans flash d'Accueil. Bascule vers le nouvel onglet."
-  $description:hi: "अधिक स्मूथ अनुभव और होम टैब फ़्लैश के बिना Windows 11 को सीधे मध्य-क्लिक संभालने देता है। नए टैब पर स्विच करता है।"
-  $description:hr: "Prepustite sustavu Windows 11 izravno upravljanje srednjim klikom za glađe otvaranje bez bljeska Početne. Prebacuje na novu karticu."
-  $description:hu: "A Windows 11 közvetlenül kezeli a középső kattintást a gördülékenyebb megnyitásért, Kezdőlap felvillanás nélkül. Átvált az új lapra."
-  $description:id: "Biarkan Windows 11 menangani klik tengah langsung agar lebih mulus tanpa kilatan Beranda. Beralih ke tab baru."
-  $description:it: "Lascia che Windows 11 gestisca direttamente il clic centrale per un'apertura più fluida senza flash di Home. Passa alla nuova scheda."
-  $description:ja: "Windows 11 標準の中クリックでホーム画面の一瞬表示なく滑らかに開きます。新しいタブへ切り替わります。"
-  $description:ko: "Windows 11 기본 가운데 클릭을 사용해 홈 탭 깜빡임 없이 더 부드럽게 엽니다. 새 탭으로 전환됩니다."
-  $description:nl: "Laat Windows 11 middelklikken direct afhandelen voor een vloeiendere overgang zonder startpagina-flits. Schakelt naar het nieuwe tabblad."
-  $description:pl: "Pozwala Windows 11 bezpośrednio obsługiwać środkowy klik – płynniej i bez mignięcia strony głównej. Przełącza na nową kartę."
-  $description:pt-BR: "Deixa o Windows 11 lidar diretamente com o clique do meio para uma abertura mais fluida sem flash de Início. Alterna para a nova aba."
-  $description:ro: "Lasă Windows 11 să gestioneze direct clicul mijloc pentru o deschidere mai fluentă fără flash Pornire. Comută la fila nouă."
-  $description:ru: "Передаёт средний клик самому Windows 11 — плавнее и без мелькания «Главной». Переключает на новую вкладку."
-  $description:sv: "Låter Windows 11 hantera mittenklick direkt för en smidigare öppning utan Start-blink. Växlar till den nya fliken."
-  $description:ta: "முகப்பு தாவல் மின்னல் இல்லாமல் மென்மையாகத் திறக்க Windows 11 நேரடியாகக் கையாளும். புதிய தாவலுக்கு மாறும்."
-  $description:th: "ให้ Windows 11 จัดการคลิกกลางโดยตรงเพื่อความลื่นไหลยิ่งขึ้นโดยไม่มีหน้าแรกกะพริบ และจะสลับไปยังแท็บใหม่"
-  $description:tr: "Daha akıcı bir açılış ve Giriş sekmesi parlaması olmaması için Gezgin içindeki orta tıkları doğrudan Windows 11'e bırakır. Açılan yeni sekmeye geçer; masaüstü orta tıkları açıksa modda kalır."
-  $description:uk: "Передає середній клік самому Windows 11 — плавніше та без блимання «Головної». Перемикає на нову вкладку."
-  $description:vi: "Để Windows 11 xử lý trực tiếp nhấp chuột giữa để mượt hơn và không nháy Trang chủ. Chuyển sang tab mới mở."
-  $description:zh-CN: "让 Windows 11 直接处理资源管理器内的中键点击，过渡更流畅且无主页闪烁，但会切换到新打开的标签页。"
-  $description:zh-TW: "讓 Windows 11 直接處理檔案總管內的中鍵點擊，過渡更流暢且無首頁閃爍，但會切換到新開啟的分頁。"
-- pollIntervalMs: 10
-  $name: New tab poll interval (ms)
-  $name:ar: "الفاصل الزمني لفحص علامة التبويب الجديدة (مللي ثانية)"
-  $name:cs: "Interval kontroly nové karty (ms)"
-  $name:da: "Kontrolinterval for ny fane (ms)"
-  $name:de: "Abfrageintervall für neuen Tab (ms)"
-  $name:el: "Διάστημα ελέγχου νέας καρτέλας (ms)"
-  $name:es: "Intervalo de comprobación de nueva pestaña (ms)"
-  $name:fr: "Intervalle de vérification du nouvel onglet (ms)"
-  $name:hi: "नया टैब जाँच अंतराल (ms)"
-  $name:hr: "Interval provjere nove kartice (ms)"
-  $name:hu: "Új lap lekérdezési intervalluma (ms)"
-  $name:id: "Interval pengecekan tab baru (ms)"
-  $name:it: "Intervallo di controllo nuova scheda (ms)"
-  $name:ja: "新しいタブの確認間隔 (ms)"
-  $name:ko: "새 탭 확인 간격 (ms)"
-  $name:nl: "Controle-interval nieuw tabblad (ms)"
-  $name:pl: "Interwał sprawdzania nowej karty (ms)"
-  $name:pt-BR: "Intervalo de verificação de nova aba (ms)"
-  $name:ro: "Interval verificare filă nouă (ms)"
-  $name:ru: "Интервал проверки новой вкладки (мс)"
-  $name:sv: "Kontrollintervall för ny flik (ms)"
-  $name:ta: "புதிய தாவல் சோதனை இடைவெளி (ms)"
-  $name:th: "ช่วงเวลาตรวจสอบแท็บใหม่ (ms)"
-  $name:tr: "Yeni sekme kontrol aralığı (ms)"
-  $name:uk: "Інтервал перевірки нової вкладки (мс)"
-  $name:vi: "Khoảng thời gian kiểm tra tab mới (ms)"
-  $name:zh-CN: "新标签页轮询间隔 (ms)"
-  $name:zh-TW: "新分頁輪詢間隔 (ms)"
-  $description: How often to check for the newly created tab (1-200 ms). On slower PCs or high CPU load, raise to 20-30 ms to reduce CPU overhead.
-  $description:ar: "معدل التحقق من علامة التبويب الجديدة (1-200 مللي ثانية). على الأجهزة الأبطأ أو المعالجات المشغولة ارفعه إلى 20-30 مللي ثانية لتقليل الحمل."
-  $description:cs: "Jak často kontrolovat novou kartu (1-200 ms). Na pomalejších PC nebo při zátěži CPU zvyšte na 20-30 ms pro nižší zátěž."
-  $description:da: "Hvor ofte der kontrolleres for ny fane (1-200 ms). På langsommere pc'er eller høj CPU-belastning kan 20-30 ms reducere belastningen."
-  $description:de: "Prüfintervall für neue Tabs (1-200 ms). Auf langsameren PCs oder bei hoher CPU-Last auf 20-30 ms erhöhen, um CPU-Last zu senken."
-  $description:el: "Συχνότητα ελέγχου νέας καρτέλας (1-200 ms). Σε πιο αργούς υπολογιστές αυξήστε σε 20-30 ms για λιγότερη χρήση CPU."
-  $description:es: "Frecuencia de comprobación de nueva pestaña (1-200 ms). En PCs lentos o con CPU saturada, súbelo a 20-30 ms para reducir carga."
-  $description:fr: "Fréquence de vérification du nouvel onglet (1-200 ms). Sur un PC lent ou CPU chargé, augmentez à 20-30 ms."
-  $description:hi: "नए टैब की जाँच आवृत्ति (1-200 ms)। धीमे PC या अधिक CPU लोड पर लोड घटाने के लिए 20-30 ms करें।"
-  $description:hr: "Učestalost provjere nove kartice (1-200 ms). Na sporijim računalima povećajte na 20-30 ms za manje opterećenje CPU-a."
-  $description:hu: "Új lap ellenőrzési gyakorisága (1-200 ms). Lassabb PC-n vagy nagy CPU-terhelésnél növelje 20-30 ms-ra."
-  $description:id: "Seberapa sering memeriksa tab baru (1-200 ms). Di PC lambat atau beban CPU tinggi, naikkan ke 20-30 ms."
-  $description:it: "Frequenza controllo nuova scheda (1-200 ms). Su PC lenti o CPU occupata aumenta a 20-30 ms per ridurre il carico."
-  $description:ja: "新しいタブの確認頻度 (1-200 ms)。低速 PC や高 CPU 負荷時は負荷軽減のため 20-30 ms に上げてください。"
-  $description:ko: "새 탭 확인 주기 (1-200 ms). 느린 PC나 높은 CPU 부하에서는 20-30 ms로 올려 부하를 줄이세요."
-  $description:nl: "Controle-interval nieuw tabblad (1-200 ms). Verhoog op tragere pc's of hoge CPU-belasting naar 20-30 ms."
-  $description:pl: "Interwał sprawdzania nowej karty (1-200 ms). Na wolniejszych PC lub przy obciążonym CPU zwiększ do 20-30 ms."
-  $description:pt-BR: "Frequência de verificação da nova aba (1-200 ms). Em PCs lentos ou CPU sobrecarregada, aumente para 20-30 ms."
-  $description:ro: "Frecvența de verificare a filei noi (1-200 ms). Pe PC-uri lente sau CPU încărcat, mărește la 20-30 ms."
-  $description:ru: "Интервал проверки новой вкладки (1-200 мс). На слабых ПК или при высокой нагрузке ЦП увеличьте до 20-30 мс."
-  $description:sv: "Kontrollintervall för ny flik (1-200 ms). På långsammare datorer eller hög CPU-belastning, höj till 20-30 ms."
-  $description:ta: "புதிய தாவல் சோதனை இடைவெளி (1-200 ms). மெதுவான PC-களில் CPU சுமையைக் குறைக்க 20-30 ms ஆக உயர்த்தவும்."
-  $description:th: "ความถี่ตรวจแท็บใหม่ (1-200 ms) บนคอมพิวเตอร์ช้าหรือ CPU ทำงานหนัก ควรเพิ่มเป็น 20-30 ms"
-  $description:tr: "Yeni sekmenin ne sıklıkla kontrol edileceği (1-200 ms). Yavaş işlemci/PC veya yüksek CPU yükünde yükü azaltmak için 20-30 ms yapabilirsiniz."
-  $description:uk: "Інтервал перевірки нової вкладки (1-200 мс). На слабких ПК або при навантаженні ЦП збільште до 20-30 мс."
-  $description:vi: "Tần suất kiểm tra tab mới (1-200 ms). Trên máy chậm hoặc CPU cao, tăng lên 20-30 ms để giảm tải."
-  $description:zh-CN: "检查新标签页的频率（1-200 ms）。在较慢的电脑或高 CPU 负载下，可提高至 20-30 ms 以降低开销。"
-  $description:zh-TW: "檢查新分頁的頻率（1-200 ms）。在較慢的電腦或高 CPU 負載下，可提高至 20-30 ms 以降低開銷。"
-- pollTimeoutMs: 1500
-  $name: New tab poll timeout (ms)
-  $name:ar: "مهلة انتظار علامة التبويب الجديدة (مللي ثانية)"
-  $name:cs: "Časový limit pro novou kartu (ms)"
-  $name:da: "Timeout for ny fane (ms)"
-  $name:de: "Zeitlimit für neuen Tab (ms)"
-  $name:el: "Χρονικό όριο αναμονής νέας καρτέλας (ms)"
-  $name:es: "Tiempo de espera de nueva pestaña (ms)"
-  $name:fr: "Délai d'attente du nouvel onglet (ms)"
-  $name:hi: "नया टैब समय-सीमा (ms)"
-  $name:hr: "Vremensko ograničenje za novu karticu (ms)"
-  $name:hu: "Új lap időtúllépése (ms)"
-  $name:id: "Batas waktu pengecekan tab baru (ms)"
-  $name:it: "Timeout controllo nuova scheda (ms)"
-  $name:ja: "新しいタブの確認タイムアウト (ms)"
-  $name:ko: "새 탭 확인 제한 시간 (ms)"
-  $name:nl: "Time-out nieuw tabblad (ms)"
-  $name:pl: "Limit czasu nowej karty (ms)"
-  $name:pt-BR: "Tempo limite de nova aba (ms)"
-  $name:ro: "Timp expirare filă nouă (ms)"
-  $name:ru: "Таймаут ожидания новой вкладки (мс)"
-  $name:sv: "Tidsgräns för ny flik (ms)"
-  $name:ta: "புதிய தாவல் நேர வரம்பு (ms)"
-  $name:th: "หมดเวลารอแท็บใหม่ (ms)"
-  $name:tr: "Yeni sekme bekleme zaman aşımı (ms)"
-  $name:uk: "Таймаут очікування нової вкладки (мс)"
-  $name:vi: "Thời gian chờ tab mới (ms)"
-  $name:zh-CN: "新标签页轮询超时 (ms)"
-  $name:zh-TW: "新分頁輪詢逾時 (ms)"
-  $description: Max wait for the new tab to register (100-5000 ms). For slower CPUs or older PCs, raise to 2500-3500 ms if tabs open as empty Home tabs.
-  $description:ar: "الحد الأقصى لانتظار تسجيل التبويب الجديد (100-5000 مللي ثانية). للأجهزة أو المعالجات الأبطأ ارفعه إلى 2500-3500 إذا فُتح التبويب فارغاً."
-  $description:cs: "Max. čekání na registraci nové karty (100-5000 ms). U pomalejších CPU nebo starších PC zvyšte na 2500-3500 ms."
-  $description:da: "Maks. ventetid på registrering af ny fane (100-5000 ms). På langsommere CPU'er eller ældre pc'er, hæv til 2500-3500 ms."
-  $description:de: "Max. Wartezeit auf Registrierung des neuen Tabs (100-5000 ms). Bei langsameren CPUs/älteren PCs auf 2500-3500 ms erhöhen."
-  $description:el: "Μέγιστη αναμονή εγγραφής νέας καρτέλας (100-5000 ms). Σε πιο αργές CPU αυξήστε σε 2500-3500 ms."
-  $description:es: "Espera máxima para registrar la nueva pestaña (100-5000 ms). En CPU lentas o PCs antiguos sube a 2500-3500 ms."
-  $description:fr: "Attente max pour enregistrer le nouvel onglet (100-5000 ms). Sur un CPU lent ou ancien PC, montez à 2500-3500 ms."
-  $description:hi: "नए टैब के पंजीकरण की अधिकतम प्रतीक्षा (100-5000 ms)। धीमे CPU या पुराने PC पर 2500-3500 ms बढ़ाएँ।"
-  $description:hr: "Najdulje čekanje registracije nove kartice (100-5000 ms). Na sporijim CPU-ima povećajte na 2500-3500 ms."
-  $description:hu: "Max. várakozás az új lap regisztrálására (100-5000 ms). Lassabb CPU/régebbi PC esetén emelje 2500-3500 ms-ra."
-  $description:id: "Waktu tunggu maks agar tab baru terdaftar (100-5000 ms). Di CPU lambat atau PC lama, naikkan ke 2500-3500 ms."
-  $description:it: "Attesa max per registrare la nuova scheda (100-5000 ms). Su CPU lente o PC datati aumenta a 2500-3500 ms."
-  $description:ja: "新しいタブの登録待ち最大時間 (100-5000 ms)。低速 CPU や古い PC でホームのままになる場合は 2500-3500 ms に上げてください。"
-  $description:ko: "새 탭 등록 최대 대기 시간 (100-5000 ms). 느린 CPU나 구형 PC에서 홈 탭으로 멈추면 2500-3500 ms로 올리세요."
-  $description:nl: "Max. wachttijd voor registratie nieuw tabblad (100-5000 ms). Verhoog op tragere CPU's/oudere pc's naar 2500-3500 ms."
-  $description:pl: "Maks. czas rejestracji nowej karty (100-5000 ms). Na wolniejszych CPU lub starszych PC zwiększ do 2500-3500 ms."
-  $description:pt-BR: "Espera máx para registrar a nova aba (100-5000 ms). Em CPUs lentas ou PCs antigos, aumente para 2500-3500 ms."
-  $description:ro: "Așteptare max pentru înregistrarea filei noi (100-5000 ms). Pe CPU lente sau PC-uri vechi, mărește la 2500-3500 ms."
-  $description:ru: "Макс. ожидание регистрации новой вкладки (100-5000 мс). На слабых ЦП или старых ПК увеличьте до 2500-3500 мс."
-  $description:sv: "Max väntetid för ny flik (100-5000 ms). På långsammare CPU eller äldre datorer, höj till 2500-3500 ms."
-  $description:ta: "புதிய தாவல் பதிவாகக் காத்திருக்கும் அதிகபட்ச நேரம் (100-5000 ms). மெதுவான CPU/PC-களில் 2500-3500 ms ஆக உயர்த்தவும்."
-  $description:th: "เวลารอแท็บใหม่ลงทะเบียนสูงสุด (100-5000 ms) บน CPU ช้าหรือ PC เก่าให้เพิ่มเป็น 2500-3500 ms"
-  $description:tr: "Yeni sekmenin kaydedilmesi için maksimum bekleme (100-5000 ms). Yavaş işlemci veya eski PC'lerde sekme boş Giriş olarak kalıyorsa 2500-3500 ms yapın."
-  $description:uk: "Макс. очікування реєстрації нової вкладки (100-5000 мс). На слабких ЦП або старих ПК збільште до 2500-3500 мс."
-  $description:vi: "Chờ tối đa để tab mới đăng ký (100-5000 ms). Trên CPU yếu hoặc PC cũ, tăng lên 2500-3500 ms."
-  $description:zh-CN: "等待新标签页注册的最长时间（100-5000 ms）。在较慢的 CPU 或旧电脑上，若停在主页可提高至 2500-3500 ms。"
-  $description:zh-TW: "等待新分頁註冊的最長時間（100-5000 ms）。在較慢的 CPU 或舊電腦上，若停在首頁可提高至 2500-3500 ms。"
-- busyWaitMs: 40
-  $name: Pre-navigation wait (ms)
-  $name:ar: "الانتظار قبل التنقل (مللي ثانية)"
-  $name:cs: "Čekání před navigací (ms)"
-  $name:da: "Ventetid før navigation (ms)"
-  $name:de: "Wartezeit vor Navigation (ms)"
-  $name:el: "Αναμονή πριν από την πλοήγηση (ms)"
-  $name:es: "Espera previa a la navegación (ms)"
-  $name:fr: "Attente avant navigation (ms)"
-  $name:hi: "नेविगेशन से पहले प्रतीक्षा (ms)"
-  $name:hr: "Čekanje prije navigacije (ms)"
-  $name:hu: "Várakozás navigáció előtt (ms)"
-  $name:id: "Tunggu sebelum navigasi (ms)"
-  $name:it: "Attesa prima della navigazione (ms)"
-  $name:ja: "移動前の待機時間 (ms)"
-  $name:ko: "탐색 전 대기 시간 (ms)"
-  $name:nl: "Wachttijd vóór navigatie (ms)"
-  $name:pl: "Oczekiwanie przed nawigacją (ms)"
-  $name:pt-BR: "Espera antes da navegação (ms)"
-  $name:ro: "Așteptare înainte de navigare (ms)"
-  $name:ru: "Ожидание перед переходом (мс)"
-  $name:sv: "Väntetid före navigering (ms)"
-  $name:ta: "வழிசெலுத்தலுக்கு முன் காத்திருப்பு (ms)"
-  $name:th: "รอก่อนนำทาง (ms)"
-  $name:tr: "Gezinme öncesi bekleme (ms)"
-  $name:uk: "Очікування перед переходом (мс)"
-  $name:vi: "Chờ trước khi điều hướng (ms)"
-  $name:zh-CN: "导航前等待时间 (ms)"
-  $name:zh-TW: "導覽前等待時間 (ms)"
-  $description: Max wait for the new tab's initial Home load before navigating (0-500 ms). Increase to 100-150 ms on slower PCs/CPUs if navigation gets skipped.
-  $description:ar: "الحد الأقصى لانتظار تحميل الرئيسية قبل التنقل (0-500 مللي ثانية). ارفعه إلى 100-150 على الأجهزة الأبطأ إن لم ينتقل التبويب."
-  $description:cs: "Max. čekání na úvodní načtení Domovské stránky (0-500 ms). Na pomalejších PC/CPU zvyšte na 100-150 ms."
-  $description:da: "Maks. ventetid på indledende Start-indlæsning (0-500 ms). Hæv til 100-150 ms på langsommere pc'er/CPU'er."
-  $description:de: "Max. Wartezeit auf das Laden der Startseite vor Navigation (0-500 ms). Bei langsameren PCs/CPUs auf 100-150 ms erhöhen."
-  $description:el: "Μέγιστη αναμονή φόρτωσης Αρχικής πριν από την πλοήγηση (0-500 ms). Σε πιο αργές CPU αυξήστε σε 100-150 ms."
-  $description:es: "Espera máx de la carga inicial de Inicio (0-500 ms). En PCs/CPU lentos sube a 100-150 ms si falla la navegación."
-  $description:fr: "Attente max du chargement initial de l'Accueil (0-500 ms). Sur un PC/CPU lent, montez à 100-150 ms."
-  $description:hi: "नेविगेशन से पहले होम लोड की अधिकतम प्रतीक्षा (0-500 ms)। धीमे PC/CPU पर 100-150 ms बढ़ाएँ।"
-  $description:hr: "Najdulje čekanje početnog učitavanja prije navigacije (0-500 ms). Na sporijim PC/CPU povećajte na 100-150 ms."
-  $description:hu: "Max. várakozás a Kezdőlap betöltésére navigáció előtt (0-500 ms). Lassabb PC/CPU esetén emelje 100-150 ms-ra."
-  $description:id: "Waktu tunggu maks pemuatan awal Beranda (0-500 ms). Naikkan ke 100-150 ms di PC/CPU lambat jika navigasi terlewat."
-  $description:it: "Attesa max per il caricamento iniziale Home (0-500 ms). Su PC/CPU lenti aumenta a 100-150 ms se la navigazione fallisce."
-  $description:ja: "移動前の初期ホーム読み込み最大待機 (0-500 ms)。低速 PC/CPU で移動がスキップされる場合は 100-150 ms に上げてください。"
-  $description:ko: "이동 전 초기 홈 로드 최대 대기 (0-500 ms). 느린 PC/CPU에서 이동이 건너뛰어지면 100-150 ms로 올리세요."
-  $description:nl: "Max. wachttijd voor laden startpagina vóór navigatie (0-500 ms). Verhoog op tragere pc's/CPU's naar 100-150 ms."
-  $description:pl: "Maks. czas wczytania strony głównej przed nawigacją (0-500 ms). Na wolniejszych PC/CPU zwiększ do 100-150 ms."
-  $description:pt-BR: "Espera máx do carregamento inicial antes de navegar (0-500 ms). Em PCs/CPUs lentos, aumente para 100-150 ms."
-  $description:ro: "Așteptare max pentru încărcarea inițială (0-500 ms). Pe PC/CPU lente mărește la 100-150 ms dacă navigarea este ratată."
-  $description:ru: "Макс. ожидание загрузки «Главной» перед переходом (0-500 мс). На слабых ПК/ЦП увеличьте до 100-150 мс."
-  $description:sv: "Max väntetid för Start-laddning före navigering (0-500 ms). Höj till 100-150 ms på långsammare datorer/CPU."
-  $description:ta: "வழிசெலுத்தும் முன் முகப்பு ஏற்றத்திற்கான அதிகபட்ச நேரம் (0-500 ms). மெதுவான PC/CPU-களில் 100-150 ms ஆக உயர்த்தவும்."
-  $description:th: "เวลารอโหลดหน้าแรกก่อนนำทางสูงสุด (0-500 ms) บน PC/CPU ช้าควรเพิ่มเป็น 100-150 ms"
-  $description:tr: "Gezinmeden önce yeni sekmenin ilk Giriş yüklemesi için maksimum bekleme (0-500 ms). Yavaş işlemci/PC'lerde yönlendirme atlanıyorsa 100-150 ms yapın."
-  $description:uk: "Макс. очікування завантаження «Головної» перед переходом (0-500 мс). На слабких ПК/ЦП збільште до 100-150 мс."
-  $description:vi: "Chờ tối đa tải Trang chủ ban đầu trước khi điều hướng (0-500 ms). Trên PC/CPU yếu tăng lên 100-150 ms."
-  $description:zh-CN: "导航前等待初始主页加载的最长时间（0-500 ms）。在较慢的电脑/CPU 上，若跳转失败可提高至 100-150 ms。"
-  $description:zh-TW: "導覽前等待初始首頁載入的最長時間（0-500 ms）。在較慢的電腦/CPU 上，若跳轉失敗可提高至 100-150 ms。"
-- captureExternalWindows: false
-  $name: Capture external Explorer windows (beta)
-  $name:ar: "التقاط نوافذ المستكشف الخارجية (تجريبي)"
-  $name:cs: "Zachytávat externí okna Průzkumníka (beta)"
-  $name:da: "Opfang eksterne Stifinder-vinduer (beta)"
-  $name:de: "Externe Explorer-Fenster abfangen (Beta)"
-  $name:el: "Καταγραφή εξωτερικών παραθύρων Εξερεύνησης (beta)"
-  $name:es: "Capturar ventanas externas del Explorador (beta)"
-  $name:fr: "Capturer les fenêtres externes de l'Explorateur (bêta)"
-  $name:hi: "बाहरी एक्सप्लोरर विंडो कैप्चर करें (बीटा)"
-  $name:hr: "Hvataj vanjske prozore Istraživača (beta)"
-  $name:hu: "Külső Fájlkezelő ablakok elfogása (béta)"
-  $name:id: "Tangkap jendela Explorer eksternal (beta)"
-  $name:it: "Cattura finestre esterne di Esplora file (beta)"
-  $name:ja: "外部のエクスプローラー ウィンドウを検出 (ベータ)"
-  $name:ko: "외부 탐색기 창 가로채기 (베타)"
-  $name:nl: "Externe Verkenner-vensters opvangen (bèta)"
-  $name:pl: "Przechwytuj zewnętrzne okna Eksploratora (beta)"
-  $name:pt-BR: "Capturar janelas externas do Explorador (beta)"
-  $name:ro: "Capturează ferestrele externe Explorer (beta)"
-  $name:ru: "Перехватывать внешние окна Проводника (бета)"
-  $name:sv: "Fånga externa Utforskaren-fönster (beta)"
-  $name:ta: "வெளிப்புற கோப்பு உலாவி சாளரங்களைக் கைப்பற்று (பீட்டா)"
-  $name:th: "ดักจับหน้าต่าง Explorer ภายนอก (เบต้า)"
-  $name:tr: "Harici Gezgin pencerelerini yakala (beta)"
-  $name:uk: "Перехоплювати зовнішні вікна Провідника (бета)"
-  $name:vi: "Bắt cửa sổ Explorer bên ngoài (beta)"
-  $name:zh-CN: "捕获外部资源管理器窗口（测试版）"
-  $name:zh-TW: "擷取外部檔案總管視窗（測試版）"
-  $description: Redirect newly opened File Explorer windows from docks or external launchers into tabs in an existing window. May cause a brief window flash.
-  $description:ar: "إعادة توجيه نوافذ مستكشف الملفات المفتوحة من أشرطة Dock أو المشغلات الخارجية إلى علامات تبويب في نافذة موجودة. قد يسبب وميضاً سريعاً للنافذة."
-  $description:cs: "Přesměruje nově otevřená okna Průzkumníka z docků nebo externích spouštěčů do karet v existujícím okně. Může způsobit krátké probliknutí okna."
-  $description:da: "Omdiriger nyåbnede Stifinder-vinduer fra docks eller eksterne launchers til faner i et eksisterende vindue. Kan give et kort vinduesblink."
-  $description:de: "Leitet neu geöffnete Explorer-Fenster von Docks oder externen Startern als Tabs in ein vorhandenes Fenster um. Kann ein kurzes Aufblitzen des Fensters verursachen."
-  $description:el: "Ανακατευθύνει νέα παράθυρα Εξερεύνησης από docks ή εξωτερικές εφαρμογές σε καρτέλες υπάρχοντος παραθύρου. Μπορεί να προκαλέσει στιγμιαίο τρεμόπαιγμα."
-  $description:es: "Redirige ventanas nuevas del Explorador abiertas desde docks o lanzadores externos a pestañas en una ventana existente. Puede causar un breve destello."
-  $description:fr: "Redirige les nouvelles fenêtres de l'Explorateur ouvertes depuis un dock ou un lanceur externe vers des onglets d'une fenêtre existante. Peut provoquer un bref flash."
-  $description:hi: "डॉक या बाहरी लॉन्चर से खुली नई फ़ाइल एक्सप्लोरर विंडो को मौजूदा विंडो के टैब में रीडायरेक्ट करता है। इससे विंडो थोड़ी देर के लिए चमक सकती है।"
-  $description:hr: "Preusmjerava novo otvorene prozore Istraživača iz dockova ili vanjskih pokretača u kartice postojećeg prozora. Može uzrokovati kratko bljeskanje."
-  $description:hu: "A dockokból vagy külső indítókból nyitott új Fájlkezelő ablakokat egy meglévő ablak lapjaira irányítja át. Rövid felvillanást okozhat."
-  $description:id: "Mengalihkan jendela File Explorer baru dari dock atau peluncur eksternal ke tab di jendela yang sudah ada. Mungkin menyebabkan kilatan jendela singkat."
-  $description:it: "Reindirizza le nuove finestre di Esplora file aperte da dock o launcher esterni in schede di una finestra esistente. Può causare un breve sfarfallio."
-  $description:ja: "ドックや外部ランチャーから新しく開かれたエクスプローラー ウィンドウを既存ウィンドウのタブへ移動します。一瞬ウィンドウがちらつく場合があります。"
-  $description:ko: "독이나 외부 런처에서 새로 열린 파일 탐색기 창을 기존 창의 탭으로 전환합니다. 창이 잠깐 깜빡일 수 있습니다."
-  $description:nl: "Leidt nieuw geopende Verkenner-vensters vanuit docks of externe launchers om naar tabbladen in een bestaand venster. Kan kort flitsen."
-  $description:pl: "Przekierowuje nowo otwarte okna Eksploratora z docków lub zewnętrznych programów do kart w istniejącym oknie. Może powodować krótkie mignięcie."
-  $description:pt-BR: "Redireciona novas janelas do Explorador abertas por docks ou iniciadores externos para abas em uma janela existente. Pode causar um breve piscar."
-  $description:ro: "Redirecționează ferestrele noi Explorer deschise din dock-uri sau lansatoare externe în filele unei ferestre existente. Poate provoca o scurtă sclipire."
-  $description:ru: "Перенаправляет новые окна Проводника, открытые из доков или сторонних программ, во вкладки существующего окна. Может вызывать краткое мигание окна."
-  $description:sv: "Omdirigerar nyöppnade Utforskaren-fönster från dockor eller externa startprogram till flikar i ett befintligt fönster. Kan orsaka en kort blinkning."
-  $description:ta: "டாக்குகள் அல்லது வெளிப்புற செயலிகளிலிருந்து திறக்கப்படும் புதிய கோப்பு உலாவி சாளரங்களை ஏற்கனவே உள்ள சாளரத்தின் தாவல்களாக மாற்றும். சுருக்கமான மின்னல் ஏற்படலாம்."
-  $description:th: "เปลี่ยนเส้นทางหน้าต่าง File Explorer ที่เปิดใหม่จาก dock หรือโปรแกรมภายนอกไปยังแท็บในหน้าต่างที่มีอยู่ อาจมีการกะพริบของหน้าต่างสั้นๆ"
-  $description:tr: "Dock veya harici başlatıcılardan yeni açılan Dosya Gezgini pencerelerini mevcut penceredeki sekmelere yönlendirir. Pencerede kısa bir parlama olabilir."
-  $description:uk: "Переспрямовує нові вікна Провідника, відкриті з доків або сторонніх програм, у вкладки наявного вікна. Може спричиняти коротке миготіння вікна."
-  $description:vi: "Chuyển hướng cửa sổ File Explorer mới mở từ dock hoặc trình khởi chạy bên ngoài thành tab trong cửa sổ hiện có. Có thể gây nháy cửa sổ ngắn."
-  $description:zh-CN: "将从 Dock 或外部启动器新打开的文件资源管理器窗口重定向到现有窗口的标签页中。可能会导致窗口短暂闪烁。"
-  $description:zh-TW: "將從 Dock 或外部啟動器新開啟的檔案總管視窗重新導向至現有視窗的分頁中。可能會導致視窗短暫閃爍。"
-- deduplicateAcrossWindows: false
-  $name: Deduplicate across all Explorer windows
-  $name:ar: "منع التكرار عبر جميع نوافذ المستكشف"
-  $name:cs: "Zabránit duplikátům napříč všemi okny Průzkumníka"
-  $name:da: "Undgå dubletter på tværs af alle Stifinder-vinduer"
-  $name:de: "Doppelte Tabs fensterübergreifend vermeiden"
-  $name:el: "Αποτροπή διπλότυπων σε όλα τα παράθυρα Εξερεύνησης"
-  $name:es: "Evitar duplicados en todas las ventanas del Explorador"
-  $name:fr: "Éviter les doublons dans toutes les fenêtres"
-  $name:hi: "सभी एक्सप्लोरर विंडो में डुप्लिकेट रोकें"
-  $name:hr: "Spriječi duplikate u svim prozorima Istraživača"
-  $name:hu: "Duplikáció elkerülése minden Fájlkezelő ablakban"
-  $name:id: "Cegah duplikat di semua jendela Explorer"
-  $name:it: "Evita duplicati in tutte le finestre di Esplora file"
-  $name:ja: "すべてのエクスプローラー ウィンドウで重複を防ぐ"
-  $name:ko: "모든 탐색기 창에서 중복 탭 방지"
-  $name:nl: "Voorkom duplicaten in alle Verkenner-vensters"
-  $name:pl: "Unikaj duplikatów we wszystkich oknach Eksploratora"
-  $name:pt-BR: "Evitar duplicatas em todas as janelas do Explorador"
-  $name:ro: "Evită duplicatele în toate ferestrele Explorer"
-  $name:ru: "Предотвращать дубликаты во всех окнах Проводника"
-  $name:sv: "Undvik dubbletter i alla Utforskaren-fönster"
-  $name:ta: "அனைத்து கோப்பு உலாவி சாளரங்களிலும் நகல்களைத் தவிர்க்கவும்"
-  $name:th: "ป้องกันแท็บซ้ำข้ามทุกหน้าต่าง Explorer"
-  $name:tr: "Tüm Gezgin pencerelerinde sekme tekrarını önle"
-  $name:uk: "Запобігати дублікатам у всіх вікнах Провідника"
-  $name:vi: "Tránh trùng lặp trên mọi cửa sổ Explorer"
-  $name:zh-CN: "跨所有资源管理器窗口避免重复标签页"
-  $name:zh-TW: "跨所有檔案總管視窗避免重複分頁"
-  $description: Search all open File Explorer windows for an existing tab and bring that window forward instead of opening a duplicate.
-  $description:ar: "البحث في جميع نوافذ المستكشف المفتوحة عن تبويب موجود وتقديمه للأمام بدلاً من فتح نسخة مكررة."
-  $description:cs: "Hledá existující kartu ve všech otevřených oknech Průzkumníka a přenese dané okno do popředí místo otevření duplikátu."
-  $description:da: "Søg i alle åbne Stifinder-vinduer efter en eksisterende fane og bring det vindue frem i stedet for at åbne en kopi."
-  $description:de: "Sucht in allen offenen Explorer-Fenstern nach einem vorhandenen Tab und holt dieses Fenster nach vorn."
-  $description:el: "Αναζητά σε όλα τα ανοιχτά παράθυρα για υπάρχουσα καρτέλα και φέρνει το παράθυρο μπροστά αντί για διπλότυπο."
-  $description:es: "Busca en todas las ventanas abiertas una pestaña existente y trae esa ventana al frente en lugar de duplicarla."
-  $description:fr: "Recherche un onglet existant dans toutes les fenêtres ouvertes et met cette fenêtre au premier plan."
-  $description:hi: "मौजूदा टैब के लिए सभी खुली एक्सप्लोरर विंडो खोजता है और डुप्लिकेट खोलने के बजाय उस विंडो को सामने लाता है।"
-  $description:hr: "Pretražuje sve otvorene prozore Istraživača za postojeću karticu i stavlja taj prozor u prvi plan."
-  $description:hu: "Minden megnyitott ablakban keresi a meglévő lapot, és azt az ablakot hozza előre duplikálás helyett."
-  $description:id: "Mencari tab yang sudah ada di semua jendela Explorer terbuka dan menampilkan jendela itu."
-  $description:it: "Cerca una scheda esistente in tutte le finestre aperte di Esplora file e porta quella finestra in primo piano."
-  $description:ja: "開いているすべてのエクスプローラー ウィンドウから既存タブを検索し、そのウィンドウを前面に出します。"
-  $description:ko: "열려 있는 모든 탐색기 창에서 기존 탭을 찾아 중복 대신 해당 창을 앞으로 가져옵니다."
-  $description:nl: "Zoekt in alle open Verkenner-vensters naar een bestaand tabblad en brengt dat venster naar voren."
-  $description:pl: "Szuka istniejącej karty we wszystkich otwartych oknach i przenosi to okno na wierzch zamiast otwierać duplikat."
-  $description:pt-BR: "Procura uma aba existente em todas as janelas abertas e traz essa janela para a frente em vez de duplicar."
-  $description:ro: "Caută o filă existentă în toate ferestrele deschise și aduce acea fereastră în față."
-  $description:ru: "Ищет существующую вкладку во всех открытых окнах и выводит нужное окно на передний план."
-  $description:sv: "Söker i alla öppna Utforskaren-fönster efter en befintlig flik och tar fram det fönstret."
-  $description:ta: "திறந்திருக்கும் அனைத்து சாளரங்களிலும் தேடி, நகலுக்குப் பதிலாக அந்தச் சாளரத்தை முன்னால் கொண்டு வரும்."
-  $description:th: "ค้นหาแท็บที่เปิดอยู่แล้วในทุกหน้าต่าง Explorer และดึงหน้าต่างนั้นมาด้านหน้า"
-  $description:tr: "Açık olan tüm Dosya Gezgini pencerelerinde aynı klasörü arar; kopya açmak yerine o pencereyi öne getirir."
-  $description:uk: "Шукає наявну вкладку у всіх відкритих вікнах та виводить потрібне вікно на передній план."
-  $description:vi: "Tìm tab đã mở trên tất cả cửa sổ Explorer và đưa cửa sổ đó lên trước thay vì mở trùng."
-  $description:zh-CN: "在所有打开的资源管理器窗口中查找现有标签页并置前该窗口，避免重复打开。"
-  $description:zh-TW: "在所有開啟的檔案總管視窗中尋找現有分頁並將該視窗移至最前，避免重複開啟。"
 - preferSameMonitor: false
   $name: Prefer window on the same monitor
   $name:ar: "تفضيل النافذة على نفس الشاشة"
@@ -1539,6 +613,177 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $description:vi: "Với nhiều màn hình, mở tab mới trong cửa sổ Explorer trên cùng màn hình nơi nhấp chuột."
   $description:zh-CN: "在多显示器环境下，于点击所在显示器的资源管理器窗口中打开新标签页。"
   $description:zh-TW: "在多顯示器環境下，於點擊所在顯示器的檔案總管視窗中開啟新分頁。"
+- focusWindow: true
+  $name: Bring window to foreground
+  $name:ar: "إحضار النافذة إلى المقدمة"
+  $name:cs: "Přenést okno do popředí"
+  $name:da: "Bring vindue i forgrunden"
+  $name:de: "Fenster in den Vordergrund bringen"
+  $name:el: "Φέρτε το παράθυρο στο προσκήνιο"
+  $name:es: "Traer ventana al frente"
+  $name:fr: "Mettre la fenêtre au premier plan"
+  $name:hi: "विंडो को सामने लाएँ"
+  $name:hr: "Dovedi prozor u prvi plan"
+  $name:hu: "Ablak előtérbe hozása"
+  $name:id: "Bawa jendela ke depan"
+  $name:it: "Porta la finestra in primo piano"
+  $name:ja: "ウィンドウを最前面に表示"
+  $name:ko: "창을 앞으로 가져오기"
+  $name:nl: "Venster naar voren brengen"
+  $name:pl: "Przenieś okno na pierwszy plan"
+  $name:pt-BR: "Trazer janela para frente"
+  $name:ro: "Adu fereastra în prim-plan"
+  $name:ru: "Выводить окно на передний план"
+  $name:sv: "Ta fram fönstret i förgrunden"
+  $name:ta: "சாளரத்தை முன்னால் கொண்டு வா"
+  $name:th: "นำหน้าต่างขึ้นมาด้านหน้า"
+  $name:tr: "Pencereyi öne getir"
+  $name:uk: "Виводити вікно на передній план"
+  $name:vi: "Đưa cửa sổ lên phía trước"
+  $name:zh-CN: "将窗口置前"
+  $name:zh-TW: "將視窗置前"
+  $description: Restore and focus the target File Explorer window when opening or switching to a tab.
+  $description:ar: "استعادة نافذة مستكشف الملفات المستهدفة والتركيز عليها عند فتح علامة تبويب أو التبديل إليها."
+  $description:cs: "Obnoví a zaměří cílové okno Průzkumníka při otevření nebo přepnutí na kartu."
+  $description:da: "Gendan og fokuser på målvinduet i Stifinder ved åbning eller skift af fane."
+  $description:de: "Stellt das Ziel-Explorer-Fenster beim Öffnen oder Wechseln eines Tabs wieder her und fokussiert es."
+  $description:el: "Επαναφορά και εστίαση στο παράθυρο προορισμού κατά το άνοιγμα ή την εναλλαγή καρτέλας."
+  $description:es: "Restaura y enfoca la ventana de destino al abrir o cambiar a una pestaña."
+  $description:fr: "Restaure et active la fenêtre cible lors de l'ouverture ou du basculement vers un onglet."
+  $description:hi: "टैब खोलने या स्विच करने पर लक्षित फ़ाइल एक्सप्लोरर विंडो को पुनर्स्थापित और फ़ोकस करें।"
+  $description:hr: "Vrati i fokusiraj ciljni prozor Istraživača pri otvaranju ili prebacivanju na karticu."
+  $description:hu: "Lap megnyitásakor vagy váltásakor visszaállítja és fókuszba hozza a cél Fájlkezelő ablakot."
+  $description:id: "Pulihkan dan fokuskan jendela File Explorer target saat membuka atau beralih ke tab."
+  $description:it: "Ripristina e porta in primo piano la finestra di destinazione quando si apre o cambia scheda."
+  $description:ja: "タブを開くときや切り替えるときに対象のエクスプローラー ウィンドウを復元して前面に表示します。"
+  $description:ko: "탭을 열거나 전환할 때 대상 파일 탐색기 창을 복원하고 포커스를 맞춥니다."
+  $description:nl: "Herstel en activeer het doelvenster van Verkenner bij het openen of schakelen van een tabblad."
+  $description:pl: "Przywraca i aktywuje docelowe okno Eksploratora podczas otwierania lub przełączania karty."
+  $description:pt-BR: "Restaura e foca a janela de destino ao abrir ou alternar para uma aba."
+  $description:ro: "Restabilește și focusează fereastra țintă la deschiderea sau comutarea la o filă."
+  $description:ru: "Восстанавливает и фокусирует целевое окно Проводника при открытии или переключении вкладки."
+  $description:sv: "Återställer och fokuserar målfönstret i Utforskaren när en flik öppnas eller växlas."
+  $description:ta: "தாவலைத் திறக்கும்போது அல்லது மாற்றும்போது இலக்கு கோப்பு உலாவி சாளரத்தை மீட்டெடுத்து முன்னால் கொண்டு வா."
+  $description:th: "คืนค่าและโฟกัสหน้าต่าง File Explorer เป้าหมายเมื่อเปิดหรือสลับแท็บ"
+  $description:tr: "Sekme açıldığında veya sekmeye geçildiğinde hedef Dosya Gezgini penceresini geri yükleyip öne getirir."
+  $description:uk: "Відновлює та фокусує цільове вікно Провідника під час відкриття або перемикання вкладки."
+  $description:vi: "Khôi phục và đưa cửa sổ File Explorer đích lên trước khi mở hoặc chuyển tab."
+  $description:zh-CN: "打开或切换标签页时还原并聚焦目标文件资源管理器窗口。"
+  $description:zh-TW: "開啟或切換分頁時還原並聚焦目標檔案總管視窗。"
+- includeVirtualFolders: true
+  $name: Include virtual shell folders
+  $name:ar: "تضمين المجلدات الافتراضية"
+  $name:cs: "Zahrnout virtuální složky prostředí"
+  $name:da: "Medtag virtuelle shell-mapper"
+  $name:de: "Virtuelle Shell-Ordner einbeziehen"
+  $name:el: "Συμπερίληψη εικονικών φακέλων κελύφους"
+  $name:es: "Incluir carpetas virtuales del shell"
+  $name:fr: "Inclure les dossiers virtuels du shell"
+  $name:hi: "वर्चुअल शेल फ़ोल्डर शामिल करें"
+  $name:hr: "Uključi virtualne mape ljuske"
+  $name:hu: "Virtuális shell mappák bevonása"
+  $name:id: "Sertakan folder shell virtual"
+  $name:it: "Includi cartelle virtuali della shell"
+  $name:ja: "仮想シェル フォルダーを含める"
+  $name:ko: "가상 셸 폴더 포함"
+  $name:nl: "Virtuele shellmappen opnemen"
+  $name:pl: "Uwzględnij wirtualne foldery powłoki"
+  $name:pt-BR: "Incluir pastas virtuais do shell"
+  $name:ro: "Include folderele virtuale shell"
+  $name:ru: "Включать виртуальные папки оболочки"
+  $name:sv: "Inkludera virtuella shell-mappar"
+  $name:ta: "மெய்நிகர் ஷெல் கோப்புறைகளைச் சேர்"
+  $name:th: "รวมโฟลเดอร์เชลล์เสมือน"
+  $name:tr: "Sanal kabuk klasörlerini dahil et"
+  $name:uk: "Включати віртуальні теки оболонки"
+  $name:vi: "Bao gồm thư mục shell ảo"
+  $name:zh-CN: "包含虚拟 Shell 文件夹"
+  $name:zh-TW: "包含虛擬 Shell 資料夾"
+  $description: "Handle virtual folders such as This PC (shell: and ::{CLSID} paths) as tabs."
+  $description:ar: "التعامل مع المجلدات الافتراضية مثل هذا الكمبيوتر (مسارات shell: و ::{CLSID}) كعلامات تبويب."
+  $description:cs: "Zpracovávat virtuální složky jako Tento počítač (cesty shell: a ::{CLSID}) jako karty."
+  $description:da: "Håndter virtuelle mapper som Denne pc (shell:- og ::{CLSID}-stier) som faner."
+  $description:de: "Virtuelle Ordner wie Dieser PC (shell:- und ::{CLSID}-Pfade) als Tabs behandeln."
+  $description:el: "Χειρισμός εικονικών φακέλων όπως Αυτό το PC (διαδρομές shell: και ::{CLSID}) ως καρτέλες."
+  $description:es: "Gestiona carpetas virtuales como Este equipo (rutas shell: y ::{CLSID}) como pestañas."
+  $description:fr: "Gère les dossiers virtuels comme Ce PC (chemins shell: et ::{CLSID}) en tant qu'onglets."
+  $description:hi: "This PC (shell: और ::{CLSID} पथ) जैसे वर्चुअल फ़ोल्डरों को टैब के रूप में खोलें।"
+  $description:hr: "Obradi virtualne mape poput Ovo računalo (putanje shell: i ::{CLSID}) kao kartice."
+  $description:hu: "A virtuális mappákat, mint Ez a gép (shell: és ::{CLSID} útvonalak), lapként kezeli."
+  $description:id: "Tangani folder virtual seperti PC Ini (jalur shell: dan ::{CLSID}) sebagai tab."
+  $description:it: "Gestisce le cartelle virtuali come Questo PC (percorsi shell: e ::{CLSID}) come schede."
+  $description:ja: "PC (shell: や ::{CLSID} パス) などの仮想フォルダーをタブとして扱います。"
+  $description:ko: "내 PC(shell: 및 ::{CLSID} 경로) 같은 가상 폴더를 탭으로 처리합니다."
+  $description:nl: "Behandel virtuele mappen zoals Deze pc (shell:- en ::{CLSID}-paden) als tabbladen."
+  $description:pl: "Obsługuj wirtualne foldery takie jak Ten komputer (ścieżki shell: i ::{CLSID}) jako karty."
+  $description:pt-BR: "Tratar pastas virtuais como Este Computador (caminhos shell: e ::{CLSID}) como abas."
+  $description:ro: "Tratează folderele virtuale precum Acest PC (căi shell: și ::{CLSID}) ca file."
+  $description:ru: "Открывать виртуальные папки вроде Этот компьютер (пути shell: и ::{CLSID}) во вкладках."
+  $description:sv: "Hantera virtuella mappar som Den här datorn (shell:- och ::{CLSID}-sökvägar) som flikar."
+  $description:ta: "இந்த கணினி (shell: மற்றும் ::{CLSID} பாதைகள்) போன்ற மெய்நிகர் கோப்புறைகளைத் தாவல்களாகத் திற."
+  $description:th: "จัดการโฟลเดอร์เสมือน เช่น พีซีเครื่องนี้ (เส้นทาง shell: และ ::{CLSID}) เป็นแท็บ"
+  $description:tr: "Bu Bilgisayar (shell: ve ::{CLSID} yolları) gibi sanal klasörleri sekme olarak açar."
+  $description:uk: "Відкривати віртуальні теки на кшталт Цей ПК (шляхи shell: і ::{CLSID}) у вкладках."
+  $description:vi: "Xử lý các thư mục ảo như This PC (đường dẫn shell: và ::{CLSID}) dưới dạng tab."
+  $description:zh-CN: "将“此电脑”（shell: 和 ::{CLSID} 路径）等虚拟文件夹作为标签页处理。"
+  $description:zh-TW: "將「本機」（shell: 與 ::{CLSID} 路徑）等虛擬資料夾作為分頁處理。"
+- maxTabsPerWindow: 0
+  $name: Maximum tabs per window
+  $name:ar: "الحد الأقصى لعلامات التبويب لكل نافذة"
+  $name:cs: "Maximální počet karet na okno"
+  $name:da: "Maksimum antal faner pr. vindue"
+  $name:de: "Maximale Tabs pro Fenster"
+  $name:el: "Μέγιστες καρτέλες ανά παράθυρο"
+  $name:es: "Máximo de pestañas por ventana"
+  $name:fr: "Nombre maximal d'onglets par fenêtre"
+  $name:hi: "प्रति विंडो अधिकतम टैब"
+  $name:hr: "Maksimalan broj kartica po prozoru"
+  $name:hu: "Maximális lapszám ablakonként"
+  $name:id: "Maksimum tab per jendela"
+  $name:it: "Numero massimo di schede per finestra"
+  $name:ja: "ウィンドウごとの最大タブ数"
+  $name:ko: "창당 최대 탭 수"
+  $name:nl: "Maximum aantal tabbladen per venster"
+  $name:pl: "Maksymalna liczba kart na okno"
+  $name:pt-BR: "Máximo de abas por janela"
+  $name:ro: "Număr maxim de file pe fereastră"
+  $name:ru: "Максимум вкладок на окно"
+  $name:sv: "Max antal flikar per fönster"
+  $name:ta: "ஒரு சாளரத்திற்கு அதிகபட்ச தாவல்கள்"
+  $name:th: "จำนวนแท็บสูงสุดต่อหน้าต่าง"
+  $name:tr: "Pencere başına maksimum sekme sayısı"
+  $name:uk: "Максимум вкладок на вікно"
+  $name:vi: "Số tab tối đa mỗi cửa sổ"
+  $name:zh-CN: "每个窗口的最大标签页数"
+  $name:zh-TW: "每個視窗的最大分頁數"
+  $description: Open a new Explorer window when the target window reaches this tab count (0 means unlimited, max 100).
+  $description:ar: "افتح نافذة مستكشف جديدة عندما تصل النافذة المستهدفة إلى عدد علامات التبويب هذا (0 يعني غير محدود، الحد الأقصى 100)."
+  $description:cs: "Otevře nové okno Průzkumníka, když cílové okno dosáhne tohoto počtu karet (0 = neomezeno, max. 100)."
+  $description:da: "Åbn et nyt Stifinder-vindue, når målvinduet når dette antal faner (0 betyder ubegrænset, maks. 100)."
+  $description:de: "Öffnet ein neues Explorer-Fenster, sobald das Zielfenster diese Tab-Anzahl erreicht (0 = unbegrenzt, max. 100)."
+  $description:el: "Ανοίγει νέο παράθυρο όταν το παράθυρο προορισμού φτάσει αυτόν τον αριθμό καρτελών (0 = απεριόριστο, μέγ. 100)."
+  $description:es: "Abre una nueva ventana del Explorador cuando se alcance este número de pestañas (0 = ilimitado, máx. 100)."
+  $description:fr: "Ouvre une nouvelle fenêtre lorsque la fenêtre cible atteint ce nombre d'onglets (0 = illimité, max. 100)."
+  $description:hi: "लक्षित विंडो के इस टैब संख्या तक पहुँचने पर नई विंडो खोलें (0 = असीमित, अधिकतम 100)।"
+  $description:hr: "Otvara novi prozor Istraživača kad ciljni prozor dosegne ovaj broj kartica (0 = neograničeno, maks. 100)."
+  $description:hu: "Új Fájlkezelő ablakot nyit, ha a célablak eléri ezt a lapszámot (0 = korlátlan, max. 100)."
+  $description:id: "Buka jendela Explorer baru saat jendela target mencapai jumlah tab ini (0 berarti tak terbatas, maks 100)."
+  $description:it: "Apre una nuova finestra quando quella di destinazione raggiunge questo numero di schede (0 = illimitato, max 100)."
+  $description:ja: "対象ウィンドウがこのタブ数に達すると新しいエクスプローラー ウィンドウを開きます (0 は無制限、最大 100)。"
+  $description:ko: "대상 창이 이 탭 수에 도달하면 새 탐색기 창을 엽니다(0은 무제한, 최대 100)."
+  $description:nl: "Opent een nieuw Verkenner-venster zodra het doelvenster dit aantal tabbladen bereikt (0 = onbeperkt, max. 100)."
+  $description:pl: "Otwiera nowe okno Eksploratora, gdy docelowe okno osiągnie tę liczbę kart (0 = bez limitu, maks. 100)."
+  $description:pt-BR: "Abre uma nova janela do Explorador quando a janela atingir esse número de abas (0 = ilimitado, máx. 100)."
+  $description:ro: "Deschide o fereastră Explorer nouă când fereastra țintă atinge acest număr de file (0 = nelimitat, max. 100)."
+  $description:ru: "Открывает новое окно Проводника, когда целевое окно достигает этого числа вкладок (0 = без лимита, макс. 100)."
+  $description:sv: "Öppnar ett nytt Utforskaren-fönster när målfönstret når detta antal flikar (0 = obegränsat, max 100)."
+  $description:ta: "இலக்கு சாளரம் இந்தத் தாவல் எண்ணிக்கையை அடைந்ததும் புதிய சாளரத்தைத் திற (0 = வரம்பில்லை, அதிகபட்சம் 100)."
+  $description:th: "เปิดหน้าต่าง Explorer ใหม่เมื่อหน้าต่างเป้าหมายถึงจำนวนแท็บนี้ (0 = ไม่จำกัด สูงสุด 100)"
+  $description:tr: "Hedef pencere bu sekme sayısına ulaştığında yeni Explorer penceresi açar (0 sınırsız, en fazla 100)."
+  $description:uk: "Відкриває нове вікно Провідника, коли цільове вікно досягає цієї кількості вкладок (0 = без ліміту, макс. 100)."
+  $description:vi: "Mở cửa sổ Explorer mới khi cửa sổ đích đạt số lượng tab này (0 là không giới hạn, tối đa 100)."
+  $description:zh-CN: "目标窗口达到此标签页数量时打开新窗口（0 表示无限制，最大 100）。"
+  $description:zh-TW: "目標視窗達到此分頁數量時開啟新視窗（0 表示無限制，最大 100）。"
 - pathFilterMode: exclude
   $name: Path filter mode
   $name:ar: "وضع تصفية المسارات"
@@ -1680,254 +925,295 @@ Forces Windows 11 File Explorer to open folders as tabs inside an existing Explo
   $options:zh-TW:
     - exclude: "排除清單中的路徑（黑名單）"
     - include: "僅包含清單中的路徑（白名單）"
-- openZipAsTab: false
-  $name: Open .zip archives in tabs
-  $name:ar: "فتح أرشيفات zip في علامات تبويب"
-  $name:cs: "Otevírat archivy .zip na kartách"
-  $name:da: "Åbn .zip-arkiver i faner"
-  $name:de: ".zip-Archive in Tabs öffnen"
-  $name:el: "Άνοιγμα αρχείων .zip σε καρτέλες"
-  $name:es: "Abrir archivos .zip en pestañas"
-  $name:fr: "Ouvrir les archives .zip dans des onglets"
-  $name:hi: ".zip आर्काइव टैब में खोलें"
-  $name:hr: "Otvaraj .zip arhive u karticama"
-  $name:hu: ".zip archívumok megnyitása lapon"
-  $name:id: "Buka arsip .zip di tab"
-  $name:it: "Apri gli archivi .zip nelle schede"
-  $name:ja: ".zip アーカイブをタブで開く"
-  $name:ko: ".zip 압축 파일을 탭에서 열기"
-  $name:nl: ".zip-archieven in tabbladen openen"
-  $name:pl: "Otwieraj archiwa .zip na kartach"
-  $name:pt-BR: "Abrir arquivos .zip em abas"
-  $name:ro: "Deschide arhivele .zip în file"
-  $name:ru: "Открывать архивы .zip во вкладках"
-  $name:sv: "Öppna .zip-arkiv i flikar"
-  $name:ta: ".zip கோப்புகளைத் தாவல்களில் திறக்கவும்"
-  $name:th: "เปิดไฟล์ .zip ในแท็บ"
-  $name:tr: ".zip arşivlerini sekmede aç"
-  $name:uk: "Відкривати архіви .zip у вкладках"
-  $name:vi: "Mở tệp nén .zip trong tab"
-  $name:zh-CN: "在标签页中打开 .zip 压缩包"
-  $name:zh-TW: "在分頁中開啟 .zip 壓縮檔"
-  $description: Treat .zip files like folders so Explorer opens them inside a tab.
-  $description:ar: "التعامل مع ملفات zip كمجلدات لفتحها داخل علامة تبويب."
-  $description:cs: "Zachází se soubory .zip jako se složkami a otevírá je na kartě."
-  $description:da: "Behandl .zip-filer som mapper, så Stifinder åbner dem i en fane."
-  $description:de: "Behandelt .zip-Dateien wie Ordner, sodass sie im Tab geöffnet werden."
-  $description:el: "Χειρίζεται τα αρχεία .zip ως φακέλους ώστε να ανοίγουν σε καρτέλα."
-  $description:es: "Trata los archivos .zip como carpetas para abrirlos en una pestaña."
-  $description:fr: "Traite les fichiers .zip comme des dossiers pour les ouvrir dans un onglet."
-  $description:hi: ".zip फ़ाइलों को फ़ोल्डर की तरह टैब के अंदर खोलता है।"
-  $description:hr: "Tretira .zip datoteke kao mape kako bi se otvarale u kartici."
-  $description:hu: "A .zip fájlokat mappaként kezeli, hogy lapon nyíljanak meg."
-  $description:id: "Perlakukan file .zip seperti folder agar terbuka di dalam tab."
-  $description:it: "Tratta i file .zip come cartelle per aprirli in una scheda."
-  $description:ja: ".zip ファイルをフォルダーとして扱い、タブ内で開きます。"
-  $description:ko: ".zip 파일을 폴더처럼 취급해 탭 안에서 엽니다."
-  $description:nl: "Behandelt .zip-bestanden als mappen zodat ze in een tabblad openen."
-  $description:pl: "Traktuje pliki .zip jak foldery, otwierając je na karcie."
-  $description:pt-BR: "Trata arquivos .zip como pastas para abri-los dentro de uma aba."
-  $description:ro: "Tratează fișierele .zip ca foldere pentru a le deschide într-o filă."
-  $description:ru: "Открывает файлы .zip как папки внутри вкладки Проводника."
-  $description:sv: "Behandlar .zip-filer som mappar så att de öppnas i en flik."
-  $description:ta: ".zip கோப்புகளைக் கோப்புறைகளாகக் கருதி தாவலில் திறக்கும்."
-  $description:th: "จัดการไฟล์ .zip เหมือนโฟลเดอร์เพื่อเปิดภายในแท็บ"
-  $description:tr: ".zip dosyalarını klasör gibi işleyip sekme içinde açar."
-  $description:uk: "Відкриває файли .zip як теки всередині вкладки Провідника."
-  $description:vi: "Xử lý tệp .zip như thư mục để mở bên trong tab."
-  $description:zh-CN: "将 .zip 文件视为文件夹，在标签页内打开。"
-  $description:zh-TW: "將 .zip 檔案視為資料夾，在分頁內開啟。"
-- ctrlBypassDeduplicate: false
-  $name: Hold Ctrl to bypass deduplication
-  $name:ar: "الضغط على Ctrl لتخطي منع التكرار"
-  $name:cs: "Podržením Ctrl přeskočit deduplikaci"
-  $name:da: "Hold Ctrl nede for at ignorere dubletkontrol"
-  $name:de: "Strg gedrückt halten, um Duplikate zu erlauben"
-  $name:el: "Κρατήστε Ctrl για παράκαμψη ελέγχου διπλότυπων"
-  $name:es: "Mantener Ctrl para omitir la deduplicación"
-  $name:fr: "Maintenir Ctrl pour autoriser un onglet en double"
-  $name:hi: "डुप्लिकेट की अनुमति देने के लिए Ctrl दबाए रखें"
-  $name:hr: "Drži Ctrl za preskakanje deduplikacije"
-  $name:hu: "Ctrl lenyomásával duplikátum engedélyezése"
-  $name:id: "Tahan Ctrl untuk melewati deduplikasi"
-  $name:it: "Tieni premuto Ctrl per consentire duplicati"
-  $name:ja: "Ctrl を押しながらで重複チェックをスキップ"
-  $name:ko: "Ctrl을 눌러 중복 방지 건너뛰기"
-  $name:nl: "Houd Ctrl ingedrukt om duplicaten toe te staan"
-  $name:pl: "Przytrzymaj Ctrl, aby pominąć deduplikację"
-  $name:pt-BR: "Segurar Ctrl para ignorar deduplicação"
-  $name:ro: "Ține apăsat Ctrl pentru a permite duplicate"
-  $name:ru: "Удерживать Ctrl, чтобы разрешить дубликат"
-  $name:sv: "Håll Ctrl nedtryckt för att tillåta dubbletter"
-  $name:ta: "நகலைத் தவிர்க்க Ctrl-ஐ அழுத்திப் பிடிக்கவும்"
-  $name:th: "กด Ctrl ค้างเพื่อข้ามการตรวจแท็บซ้ำ"
-  $name:tr: "Ctrl basılıyken tekilleştirmeyi atla"
-  $name:uk: "Утримувати Ctrl, щоб дозволити дублікат"
-  $name:vi: "Giữ Ctrl để bỏ qua chống trùng lặp"
-  $name:zh-CN: "按住 Ctrl 跳过重复标签页检查"
-  $name:zh-TW: "按住 Ctrl 略過重複分頁檢查"
-  $description: Holding Ctrl while double-clicking or middle-clicking forces opening a fresh tab copy even if already open.
-  $description:ar: "الضغط على Ctrl أثناء النقر المزدوج أو الأوسط يفتح نسخة تبويب جديدة حتى لو كانت مفتوحة."
-  $description:cs: "Podržením Ctrl při dvojkliku nebo středním kliku otevře novou kopii karty i když je již otevřená."
-  $description:da: "Holder du Ctrl nede ved dobbeltklik eller midterklik, åbnes en ny fane selvom mappen er åben."
-  $description:de: "Mit gedrückter Strg-Taste wird trotz bereits offenem Tab eine neue Kopie geöffnet."
-  $description:el: "Κρατώντας Ctrl σε διπλό ή μεσαίο κλικ ανοίγει νέα καρτέλα ακόμα κι αν υπάρχει ήδη."
-  $description:es: "Al mantener Ctrl durante doble clic o clic central se abre una nueva pestaña aunque ya esté abierta."
-  $description:fr: "Maintenir Ctrl lors d'un double-clic ou clic molette ouvre un nouvel onglet même s'il existe déjà."
-  $description:hi: "डबल-क्लिक या मध्य-क्लिक करते समय Ctrl दबाए रखने पर पहले से खुले होने के बावजूद नया टैब खुलता है।"
-  $description:hr: "Držanjem Ctrl pri dvokliku ili srednjem kliku otvara novu kopiju kartice čak i ako je već otvorena."
-  $description:hu: "Ctrl lenyomásával dupla vagy középső kattintáskor új lapnyitást kényszerít."
-  $description:id: "Menahan Ctrl saat klik ganda atau klik tengah membuka salinan tab baru meski sudah terbuka."
-  $description:it: "Tenendo premuto Ctrl durante doppio clic o clic centrale apre comunque una nuova scheda."
-  $description:ja: "ダブルクリックまたは中クリック時に Ctrl を押していると、既に開いていても新しいタブを開きます。"
-  $description:ko: "더블 클릭 또는 가운데 클릭 시 Ctrl을 누르고 있으면 이미 열려 있어도 새 탭으로 엽니다."
-  $description:nl: "Door Ctrl ingedrukt te houden wordt altijd een nieuw tabblad geopend, ook als het al open staat."
-  $description:pl: "Przytrzymanie Ctrl przy podwójnym lub środkowym kliku otwiera nową kartę mimo istniejącej."
-  $description:pt-BR: "Segurar Ctrl no clique duplo ou do meio força abrir uma nova aba mesmo se já estiver aberta."
-  $description:ro: "Menținerea Ctrl la dublu clic sau clic mijloc deschide o filă nouă chiar dacă există deja."
-  $description:ru: "Удерживание Ctrl при двойном или среднем клике открывает новую копию вкладки даже если она уже открыта."
-  $description:sv: "Att hålla Ctrl vid dubbelklick eller mittenklick tvingar fram en ny flik även om den redan är öppen."
-  $description:ta: "இரட்டை அல்லது நடுக் கிளிக் செய்யும்போது Ctrl அழுத்திப் பிடித்தால் புதிய தாவலாகத் திறக்கும்."
-  $description:th: "กด Ctrl ค้างขณะดับเบิลคลิกหรือคลิกกลางเพื่อเปิดแท็บใหม่แม้เปิดอยู่แล้ว"
-  $description:tr: "Çift veya orta tık sırasında Ctrl basılı tutulduğunda sekme zaten açık olsa bile yeni kopya sekme açar."
-  $description:uk: "Утримування Ctrl під час подвійного або середнього кліку відкриває нову копію вкладки."
-  $description:vi: "Giữ Ctrl khi nhấp đúp hoặc nhấp giữa sẽ mở bản sao tab mới dù đã mở."
-  $description:zh-CN: "双击或中键点击时按住 Ctrl，即使文件夹已打开也会强制打开新标签页。"
-  $description:zh-TW: "雙擊或中鍵點擊時按住 Ctrl，即使資料夾已開啟也會強制開啟新分頁。"
-- enableLogging: false
-  $name: Enable debug logging
-  $name:ar: "تمكين تسجيل التصحيح"
-  $name:cs: "Povolit protokolování ladění"
-  $name:da: "Aktivér fejlfindingslogning"
-  $name:de: "Debug-Protokollierung aktivieren"
-  $name:el: "Ενεργοποίηση καταγραφής σφαλμάτων"
-  $name:es: "Habilitar registro de depuración"
-  $name:fr: "Activer la journalisation de débogage"
-  $name:hi: "डीबग लॉगिंग सक्षम करें"
-  $name:hr: "Omogući zapisivanje otklanjanja pogrešaka"
-  $name:hu: "Hibakeresési naplózás engedélyezése"
-  $name:id: "Aktifkan pencatatan debug"
-  $name:it: "Abilita registro di debug"
-  $name:ja: "デバッグ ログを有効にする"
-  $name:ko: "디버그 로깅 사용"
-  $name:nl: "Foutopsporingslogboek inschakelen"
-  $name:pl: "Włącz rejestrowanie debugowania"
-  $name:pt-BR: "Ativar log de depuração"
-  $name:ro: "Activează jurnalizarea de depanare"
-  $name:ru: "Включить журнал отладки"
-  $name:sv: "Aktivera felsökningsloggning"
-  $name:ta: "பிழைத்திருத்தப் பதிவை இயக்கு"
-  $name:th: "เปิดใช้งานการบันทึกดีบัก"
-  $name:tr: "Hata ayıklama günlüğünü etkinleştir"
-  $name:uk: "Увімкнути журнал налагодження"
-  $name:vi: "Bật ghi nhật ký gỡ lỗi"
-  $name:zh-CN: "启用调试日志"
-  $name:zh-TW: "啟用除錯記錄"
-  $description: Write diagnostic messages to the Windhawk log output.
-  $description:ar: "كتابة رسائل التشخيص إلى سجل مخرجات Windhawk."
-  $description:cs: "Zapisuje diagnostické zprávy do výstupu protokolu Windhawk."
-  $description:da: "Skriv diagnostiske meddelelser til Windhawk-loggen."
-  $description:de: "Schreibt Diagnosemeldungen in das Windhawk-Protokoll."
-  $description:el: "Εγγραφή διαγνωστικών μηνυμάτων στο αρχείο καταγραφής του Windhawk."
-  $description:es: "Escribe mensajes de diagnóstico en el registro de Windhawk."
-  $description:fr: "Écrit des messages de diagnostic dans le journal Windhawk."
-  $description:hi: "Windhawk लॉग आउटपुट में निदान संदेश लिखें।"
-  $description:hr: "Zapisuje dijagnostičke poruke u izlaz Windhawk dnevnika."
-  $description:hu: "Diagnosztikai üzeneteket ír a Windhawk naplókimenetére."
-  $description:id: "Tulis pesan diagnostik ke output log Windhawk."
-  $description:it: "Scrive i messaggi di diagnostica nel log di Windhawk."
-  $description:ja: "診断メッセージを Windhawk のログ出力に書き込みます。"
-  $description:ko: "진단 메시지를 Windhawk 로그 출력에 기록합니다."
-  $description:nl: "Schrijft diagnostische berichten naar de Windhawk-loguitvoer."
-  $description:pl: "Zapisuje komunikaty diagnostyczne w dzienniku Windhawk."
-  $description:pt-BR: "Grava mensagens de diagnóstico no log do Windhawk."
-  $description:ro: "Scrie mesajele de diagnosticare în jurnalul Windhawk."
-  $description:ru: "Записывать диагностические сообщения в журнал Windhawk."
-  $description:sv: "Skriver diagnostiska meddelanden till Windhawk-loggen."
-  $description:ta: "நோய் கண்டறிதல் செய்திகளை Windhawk பதிவில் எழுதும்."
-  $description:th: "เขียนข้อความวินิจฉัยไปยังเอาต์พุตบันทึกของ Windhawk"
-  $description:tr: "Tanılama mesajlarını Windhawk günlük çıktısına yazar."
-  $description:uk: "Записувати діагностичні повідомлення в журнал Windhawk."
-  $description:vi: "Ghi thông báo chẩn đoán vào đầu ra nhật ký của Windhawk."
-  $description:zh-CN: "将诊断消息写入 Windhawk 日志输出。"
-  $description:zh-TW: "將診斷訊息寫入 Windhawk 記錄輸出。"
+- excludedPaths: [""]
+  $name: Filtered folder paths
+  $name:ar: "مسارات المجلدات المستثناة"
+  $name:cs: "Vyloučené cesty složek"
+  $name:da: "Ekskluderede mappestier"
+  $name:de: "Ausgeschlossene Ordnerpfade"
+  $name:el: "Εξαιρούμενες διαδρομές φακέλων"
+  $name:es: "Rutas de carpetas excluidas"
+  $name:fr: "Chemins de dossiers exclus"
+  $name:hi: "बहिष्कृत फ़ोल्डर पथ"
+  $name:hr: "Izuzete putanje mapa"
+  $name:hu: "Kizárt mappaútvonalak"
+  $name:id: "Jalur folder yang dikecualikan"
+  $name:it: "Percorsi cartelle esclusi"
+  $name:ja: "除外するフォルダー パス"
+  $name:ko: "제외된 폴더 경로"
+  $name:nl: "Uitgesloten mappaden"
+  $name:pl: "Wykluczone ścieżki folderów"
+  $name:pt-BR: "Caminhos de pastas excluídos"
+  $name:ro: "Căi de foldere excluse"
+  $name:ru: "Исключённые пути папок"
+  $name:sv: "Undantagna mappsökvägar"
+  $name:ta: "விலக்கப்பட்ட கோப்புறைப் பாதைகள்"
+  $name:th: "เส้นทางโฟลเดอร์ที่ยกเว้น"
+  $name:tr: "Filtrelenecek klasör yolları"
+  $name:uk: "Виключені шляхи тек"
+  $name:vi: "Đường dẫn thư mục bị loại trừ"
+  $name:zh-CN: "排除的文件夹路径"
+  $name:zh-TW: "排除的資料夾路徑"
+  $description: Folder paths used by the filter mode above (always open in a new window in exclude mode, or only route into tabs in include mode).
+  $description:ar: "مسارات المجلدات (مسار واحد لكل إدخال) التي يجب فتحها دائماً في نافذة جديدة بدلاً من علامة تبويب."
+  $description:cs: "Cesty složek (jedna na položku), které se mají vždy otevírat v novém okně místo na kartě."
+  $description:da: "Mappestier (én pr. post), der altid skal åbnes i et nyt vindue i stedet for en fane."
+  $description:de: "Ordnerpfade (einer pro Eintrag), die immer in einem neuen Fenster statt in einem Tab geöffnet werden."
+  $description:el: "Διαδρομές φακέλων (μία ανά καταχώριση) που θα ανοίγουν πάντα σε νέο παράθυρο αντί για καρτέλα."
+  $description:es: "Rutas de carpetas (una por entrada) que siempre deben abrirse en una ventana nueva."
+  $description:fr: "Chemins de dossiers (un par entrée) devant toujours s'ouvrir dans une nouvelle fenêtre."
+  $description:hi: "फ़ोल्डर पथ (प्रति प्रविष्टि एक) जो हमेशा टैब के बजाय नई विंडो में खुलेंगे।"
+  $description:hr: "Putanje mapa (jedna po unosu) koje se uvijek otvaraju u novom prozoru umjesto u kartici."
+  $description:hu: "Mappaútvonalak (egy bejegyzésenként), amelyek mindig új ablakban nyíljanak meg."
+  $description:id: "Jalur folder (satu per entri) yang harus selalu dibuka di jendela baru."
+  $description:it: "Percorsi di cartelle (uno per voce) che devono aprirsi sempre in una nuova finestra."
+  $description:ja: "タブではなく常に新しいウィンドウで開くフォルダー パス (1 項目につき 1 つ)。"
+  $description:ko: "탭 대신 항상 새 창에서 열 폴더 경로(항목당 하나)입니다."
+  $description:nl: "Mappaden (één per invoer) die altijd in een nieuw venster moeten openen."
+  $description:pl: "Ścieżki folderów (po jednej na wpis), które zawsze mają otwierać się w nowym oknie."
+  $description:pt-BR: "Caminhos de pastas (um por entrada) que devem sempre abrir em uma nova janela."
+  $description:ro: "Căi de foldere (una per intrare) care se vor deschide mereu într-o fereastră nouă."
+  $description:ru: "Пути папок (по одному на строку), которые всегда должны открываться в новом окне."
+  $description:sv: "Mappsökvägar (en per post) som alltid ska öppnas i ett nytt fönster."
+  $description:ta: "தாவலுக்குப் பதிலாக எப்போதும் புதிய சாளரத்தில் திறக்க வேண்டிய கோப்புறைப் பாதைகள்."
+  $description:th: "เส้นทางโฟลเดอร์ (หนึ่งรายการต่อช่อง) ที่ควรเปิดในหน้าต่างใหม่เสมอ"
+  $description:tr: "Yukarıdaki filtre modu tarafından kullanılan klasör yolları (hariç tutma modunda yeni pencerede açılır, yalnızca dahil etme modunda sadece bu yollar sekme olarak açılır)."
+  $description:uk: "Шляхи тек (по одному на запис), які завжди мають відкриватися в новому вікні."
+  $description:vi: "Các đường dẫn thư mục (mỗi mục một đường dẫn) luôn mở trong cửa sổ mới thay vì tab."
+  $description:zh-CN: "始终在新窗口而非标签页中打开的文件夹路径（每项一个）。"
+  $description:zh-TW: "始終在新視窗而非分頁中開啟的資料夾路徑（每項一個）。"
+- excludeSubfolders: false
+  $name: Exclude subfolders of excluded paths
+  $name:ar: "استثناء المجلدات الفرعية للمسارات المستثناة"
+  $name:cs: "Vyloučit podsložky vyloučených cest"
+  $name:da: "Ekskluder undermapper til ekskluderede stier"
+  $name:de: "Unterordner ausgeschlossener Pfade ausschließen"
+  $name:el: "Εξαίρεση υποφακέλων των εξαιρούμενων διαδρομών"
+  $name:es: "Excluir subcarpetas de rutas excluidas"
+  $name:fr: "Exclure les sous-dossiers des chemins exclus"
+  $name:hi: "बहिष्कृत पथों के सबफ़ोल्डर बहिष्कृत करें"
+  $name:hr: "Izuzmi podmape izuzetih putanja"
+  $name:hu: "Kizárt útvonalak almappáinak kizárása"
+  $name:id: "Kecualikan subfolder dari jalur yang dikecualikan"
+  $name:it: "Escludi le sottocartelle dei percorsi esclusi"
+  $name:ja: "除外パスのサブフォルダーも除外"
+  $name:ko: "제외된 경로의 하위 폴더도 제외"
+  $name:nl: "Submappen van uitgesloten paden uitsluiten"
+  $name:pl: "Wyklucz podfoldery wykluczonych ścieżek"
+  $name:pt-BR: "Excluir subpastas dos caminhos excluídos"
+  $name:ro: "Exclude subfolderele căilor excluse"
+  $name:ru: "Исключать подпапки исключённых путей"
+  $name:sv: "Undanta undermappar till undantagna sökvägar"
+  $name:ta: "விலக்கப்பட்ட பாதைகளின் துணைக் கோப்புறைகளையும் விலக்கு"
+  $name:th: "ยกเว้นโฟลเดอร์ย่อยของเส้นทางที่ยกเว้น"
+  $name:tr: "Hariç tutulan yolların alt klasörlerini de hariç tut"
+  $name:uk: "Виключати підтеки виключених шляхів"
+  $name:vi: "Loại trừ các thư mục con của đường dẫn bị loại trừ"
+  $name:zh-CN: "排除已排除路径的子文件夹"
+  $name:zh-TW: "排除已排除路徑的子資料夾"
+  $description: Also open subfolders inside any excluded folder path in a new window.
+  $description:ar: "فتح المجلدات الفرعية داخل أي مسار مستثنى في نافذة جديدة أيضاً."
+  $description:cs: "Otevírat v novém okně také podsložky uvnitř vyloučených cest."
+  $description:da: "Åbn også undermapper i enhver ekskluderet mappesti i et nyt vindue."
+  $description:de: "Unterordner innerhalb eines ausgeschlossenen Pfads ebenfalls in einem neuen Fenster öffnen."
+  $description:el: "Άνοιγμα και των υποφακέλων μέσα σε κάθε εξαιρούμενη διαδρομή σε νέο παράθυρο."
+  $description:es: "Abrir también en una ventana nueva las subcarpetas dentro de cualquier ruta excluida."
+  $description:fr: "Ouvrir également dans une nouvelle fenêtre les sous-dossiers situés dans un chemin exclu."
+  $description:hi: "किसी भी बहिष्कृत फ़ोल्डर पथ के अंदर के सबफ़ोल्डरों को भी नई विंडो में खोलें।"
+  $description:hr: "Otvara i podmape unutar bilo koje izuzete putanje u novom prozoru."
+  $description:hu: "A kizárt útvonalakon belüli almappákat is új ablakban nyitja meg."
+  $description:id: "Buka juga subfolder di dalam jalur folder yang dikecualikan di jendela baru."
+  $description:it: "Apre in una nuova finestra anche le sottocartelle nei percorsi esclusi."
+  $description:ja: "除外されたフォルダー パス内のサブフォルダーも新しいウィンドウで開きます。"
+  $description:ko: "제외된 폴더 경로 내부의 하위 폴더도 새 창에서 엽니다."
+  $description:nl: "Open ook submappen binnen een uitgesloten mappad in een nieuw venster."
+  $description:pl: "Otwieraj w nowym oknie również podfoldery znajdujące się w wykluczonych ścieżkach."
+  $description:pt-BR: "Também abrir subpastas dentro de qualquer caminho excluído em uma nova janela."
+  $description:ro: "Deschide într-o fereastră nouă și subfolderele din orice cale exclusă."
+  $description:ru: "Открывать подпапки внутри любого исключённого пути также в новом окне."
+  $description:sv: "Öppna även undermappar i alla undantagna mappsökvägar i ett nytt fönster."
+  $description:ta: "விலக்கப்பட்ட கோப்புறைப் பாதையில் உள்ள துணைக் கோப்புறைகளையும் புதிய சாளரத்தில் திற."
+  $description:th: "เปิดโฟลเดอร์ย่อยภายในเส้นทางที่ยกเว้นในหน้าต่างใหม่ด้วย"
+  $description:tr: "Hariç tutulan herhangi bir klasör yolunun altındaki alt klasörleri de yeni pencerede açar."
+  $description:uk: "Відкривати підтеки всередині будь-якого виключеного шляху також у новому вікні."
+  $description:vi: "Cũng mở các thư mục con bên trong đường dẫn bị loại trừ trong cửa sổ mới."
+  $description:zh-CN: "将任意排除路径内的子文件夹也在新窗口中打开。"
+  $description:zh-TW: "將任意排除路徑內的子資料夾也在新視窗中開啟。"
+- activateNewTabs: true
+  $name: Activate tabs opened from folder context menu
+  $name:ar: "تنشيط التبويبات المفتوحة من قائمة سياق المجلد"
+  $name:cs: "Aktivovat karty otevřené z místní nabídky složky"
+  $name:da: "Aktiver faner åbnet fra mappens genvejsmenu"
+  $name:de: "Tabs aus dem Ordner-Kontextmenü aktivieren"
+  $name:el: "Ενεργοποίηση καρτελών από το μενού περιβάλλοντος φακέλου"
+  $name:es: "Activar pestañas abiertas desde el menú contextual"
+  $name:fr: "Activer les onglets ouverts depuis le menu contextuel"
+  $name:hi: "फ़ोल्डर संदर्भ मेनू से खोले गए टैब सक्रिय करें"
+  $name:hr: "Aktiviraj kartice otvorene iz kontekstnog izbornika mape"
+  $name:hu: "Mappa helyi menüből nyitott lapok aktiválása"
+  $name:id: "Aktifkan tab yang dibuka dari menu konteks folder"
+  $name:it: "Attiva le schede aperte dal menu contestuale della cartella"
+  $name:ja: "フォルダーの右クリックメニューから開いたタブをアクティブ化"
+  $name:ko: "폴더 컨텍스트 메뉴에서 연 탭 활성화"
+  $name:nl: "Tabbladen geopend via contextmenu activeren"
+  $name:pl: "Aktywuj karty otwarte z menu kontekstowego folderu"
+  $name:pt-BR: "Ativar abas abertas pelo menu de contexto da pasta"
+  $name:ro: "Activează filele deschise din meniul contextual al folderului"
+  $name:ru: "Активировать вкладки из контекстного меню папки"
+  $name:sv: "Aktivera flikar öppnade från mappens snabbmeny"
+  $name:ta: "கோப்புறை சூழல் மெனுவிலிருந்து திறக்கப்பட்ட தாவல்களை செயல்படுத்து"
+  $name:th: "สลับไปยังแท็บที่เปิดจากเมนูคลิกขวาของโฟลเดอร์"
+  $name:tr: "Klasör sağ tık menüsünden açılan sekmeye geç"
+  $name:uk: "Активувати вкладки з контекстного меню теки"
+  $name:vi: "Kích hoạt tab mở từ menu chuột phải của thư mục"
+  $name:zh-CN: "激活从文件夹右键菜单打开的标签页"
+  $name:zh-TW: "啟用從資料夾右鍵選單開啟的分頁"
+  $description: Automatically switches to the new tab when choosing Open in new tab from a folder context menu. Middle-click stays native.
+  $description:ar: "يتحول تلقائياً إلى علامة التبويب الجديدة عند اختيار فتح في علامة تبويب جديدة."
+  $description:cs: "Automaticky přepne na novou kartu při volbě Otevřít na nové kartě."
+  $description:da: "Skifter automatisk til den nye fane ved valg af Åbn i ny fane."
+  $description:de: "Wechselt automatisch zum neuen Tab bei In neuem Tab öffnen. Mittelklick bleibt nativ."
+  $description:el: "Μεταβαίνει αυτόματα στη νέα καρτέλα κατά το Άνοιγμα σε νέα καρτέλα."
+  $description:es: "Cambia automáticamente a la nueva pestaña al elegir Abrir en nueva pestaña."
+  $description:fr: "Bascule automatiquement vers le nouvel onglet lors de Ouvrir dans un nouvel onglet."
+  $description:hi: "फ़ोल्डर मेनू से नया टैब खोलने पर स्वचालित रूप से उस पर स्विच करता है।"
+  $description:hr: "Automatski prelazi na novu karticu pri odabiru Otvori u novoj kartici."
+  $description:hu: "Automatikusan az új lapra vált a Megnyitás új lapon választásakor."
+  $description:id: "Otomatis beralih ke tab baru saat memilih Buka di tab baru."
+  $description:it: "Passa automaticamente alla nuova scheda scegliendo Apri in una nuova scheda."
+  $description:ja: "右クリックメニューの「新しいタブで開く」を選択したときに自動で切り替えます。"
+  $description:ko: "폴더 메뉴에서 새 탭으로 열기를 선택하면 자동으로 전환합니다."
+  $description:nl: "Schakelt automatisch naar het nieuwe tabblad bij Openen in nieuw tabblad."
+  $description:pl: "Automatycznie przełącza na nową kartę po wybraniu Otwórz w nowej karcie."
+  $description:pt-BR: "Alterna automaticamente para a nova aba ao escolher Abrir em nova aba."
+  $description:ro: "Comută automat la fila nouă când alegeți Deschide într-o filă nouă."
+  $description:ru: "Автоматически переключается на новую вкладку при выборе Открыть в новой вкладке."
+  $description:sv: "Växlar automatiskt till den nya fliken vid Öppna i ny flik."
+  $description:ta: "புதிய தாவலில் திற என்பதைத் தேர்ந்தெடுக்கும்போது தானாகவே அந்தத் தாவலுக்கு மாறும்."
+  $description:th: "สลับไปยังแท็บใหม่โดยอัตโนมัติเมื่อเลือกเปิดในแท็บใหม่"
+  $description:tr: "Klasör sağ tık menüsünden Yeni sekmede aç seçildiğinde yeni sekmeye otomatik geçer. Orta tık doğal davranışını korur."
+  $description:uk: "Автоматично перемикається на нову вкладку під час вибору Відкрити у новій вкладці."
+  $description:vi: "Tự động chuyển sang tab mới khi chọn Mở trong tab mới."
+  $description:zh-CN: "从文件夹右键菜单选择「在新标签页中打开」时自动切换。中键保持系统原生行为。"
+  $description:zh-TW: "從資料夾右鍵選單選擇「在新分頁中開啟」時自動切換。中鍵保持系統原生行為。"
+- activateShellLookups: true
+  $name: Activate matching tab on ShellWindows lookup
+  $name:ar: "تنشيط التبويب المطابق عند البحث عبر ShellWindows"
+  $name:cs: "Aktivovat odpovídající kartu při vyhledání ShellWindows"
+  $name:da: "Aktiver matchende fane ved ShellWindows-opslag"
+  $name:de: "Passenden Tab bei ShellWindows-Abfrage aktivieren"
+  $name:el: "Ενεργοποίηση καρτέλας κατά την αναζήτηση ShellWindows"
+  $name:es: "Activar pestaña coincidente en búsquedas de ShellWindows"
+  $name:fr: "Activer l onglet correspondant lors d une recherche ShellWindows"
+  $name:hi: "ShellWindows खोज पर मेल खाने वाला टैब सक्रिय करें"
+  $name:hr: "Aktiviraj odgovarajuću karticu pri ShellWindows pretrazi"
+  $name:hu: "Egyező lap aktiválása ShellWindows lekérdezéskor"
+  $name:id: "Aktifkan tab yang cocok saat pencarian ShellWindows"
+  $name:it: "Attiva la scheda corrispondente alla ricerca ShellWindows"
+  $name:ja: "ShellWindows 検索で一致したタブをアクティブ化"
+  $name:ko: "ShellWindows 조회 시 일치하는 탭 활성화"
+  $name:nl: "Overeenkomend tabblad activeren bij ShellWindows-opzoekactie"
+  $name:pl: "Aktywuj pasującą kartę przy wyszukiwaniu ShellWindows"
+  $name:pt-BR: "Ativar aba correspondente na consulta ShellWindows"
+  $name:ro: "Activează fila corespunzătoare la căutarea ShellWindows"
+  $name:ru: "Активировать совпадающую вкладку при запросе ShellWindows"
+  $name:sv: "Aktivera matchande flik vid ShellWindows-sökning"
+  $name:ta: "ShellWindows தேடலில் பொருந்தும் தாவலை செயல்படுத்து"
+  $name:th: "สลับไปยังแท็บที่ตรงกันเมื่อมีการค้นหาผ่าน ShellWindows"
+  $name:tr: "ShellWindows sorgusunda eşleşen sekmeyi öne getir"
+  $name:uk: "Активувати відповідну вкладку під час запиту ShellWindows"
+  $name:vi: "Kích hoạt tab khớp khi truy vấn ShellWindows"
+  $name:zh-CN: "在 ShellWindows 查询命中时激活对应标签页"
+  $name:zh-TW: "在 ShellWindows 查詢命中時啟用對應分頁"
+  $description: Helps external apps and file-reveal requests activate an already-open folder tab. Disable if read-only queries unexpectedly switch tabs.
+  $description:ar: "يساعد التطبيقات الخارجية على تنشيط تبويب المجلد المفتوح بالفعل."
+  $description:cs: "Pomáhá externím aplikacím aktivovat již otevřenou kartu složky."
+  $description:da: "Hjælper eksterne apps med at aktivere en allerede åben mappefane."
+  $description:de: "Hilft externen Apps, einen bereits geöffneten Ordner-Tab zu aktivieren."
+  $description:el: "Βοηθά εξωτερικές εφαρμογές να ενεργοποιήσουν μια ήδη ανοιχτή καρτέλα φακέλου."
+  $description:es: "Ayuda a aplicaciones externas a activar una pestaña de carpeta ya abierta."
+  $description:fr: "Aide les applications externes à activer un onglet de dossier déjà ouvert."
+  $description:hi: "बाहरी ऐप्स को पहले से खुले फ़ोल्डर टैब को सक्रिय करने में मदद करता है।"
+  $description:hr: "Pomaže vanjskim aplikacijama aktivirati već otvorenu karticu mape."
+  $description:hu: "Segít a külső alkalmazásoknak a már nyitott mappalap aktiválásában."
+  $description:id: "Membantu aplikasi eksternal mengaktifkan tab folder yang sudah terbuka."
+  $description:it: "Aiuta le app esterne ad attivare una scheda di cartella già aperta."
+  $description:ja: "外部アプリや「フォルダー内で表示」操作で既存タブをアクティブ化します。"
+  $description:ko: "외부 앱이 이미 열린 폴더 탭을 활성화하도록 돕습니다."
+  $description:nl: "Helpt externe apps om een al geopend maptabblad te activeren."
+  $description:pl: "Pomaga zewnętrznym aplikacjom aktywować już otwartą kartę folderu."
+  $description:pt-BR: "Ajuda apps externos a ativar uma aba de pasta já aberta."
+  $description:ro: "Ajută aplicațiile externe să activeze o filă de folder deja deschisă."
+  $description:ru: "Помогает внешним приложениям активировать уже открытую вкладку папки."
+  $description:sv: "Hjälper externa appar att aktivera en redan öppen mappflik."
+  $description:ta: "திறந்திருக்கும் கோப்புறை தாவலை வெளிப்புற பயன்பாடுகள் செயல்படுத்த உதவுகிறது."
+  $description:th: "ช่วยให้แอปภายนอกสลับไปยังแท็บโฟลเดอร์ที่เปิดอยู่แล้วได้"
+  $description:tr: "Dış uygulamaların ve dosyayı klasörde göster isteklerinin açık sekmeyi öne getirmesine yardımcı olur. Salt okunur sorgular beklenmedik geçiş yaparsa kapatabilirsiniz."
+  $description:uk: "Допомагає зовнішнім програмам активувати вже відкриту вкладку теки."
+  $description:vi: "Giúp ứng dụng bên ngoài kích hoạt tab thư mục đang mở."
+  $description:zh-CN: "帮助外部应用和「在文件夹中显示」请求激活已打开的文件夹标签页。如果纯查询意外切换标签页，可关闭此项。"
+  $description:zh-TW: "協助外部應用程式與「在資料夾中顯示」請求啟用已開啟的資料夾分頁。若純查詢意外切換分頁，可關閉此項。"
 */
 // ==/WindhawkModSettings==
 
-#include <windows.h>
-#include <shlobj.h>
+#include <bcrypt.h>
 #include <exdisp.h>
+#include <exdispid.h>
+#include <ocidl.h>
+#include <olectl.h>
+#include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
-#include <servprov.h>
-#include <uiautomation.h>
-#include <string>
-#include <vector>
-#include <unordered_set>
-#include <thread>
-#include <atomic>
-#include <mutex>
-#include <algorithm>
-#include <cwctype>
+#include <windhawk_utils.h>
+#include <windows.h>
+#include <wrl/client.h>
 
-struct ModSettings {
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <condition_variable>
+#include <cwchar>
+#include <cwctype>
+#include <deque>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <memory>
+#include <mutex>
+#include <new>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+struct SmartTabsSettings {
+    bool mergeWindows = true;
     bool deduplicateTabs = true;
-    std::wstring explorerDoubleClickMode = L"deduplicateonly";
+    bool deduplicateAcrossWindows = false;
     bool reuseHomeTab = true;
     bool shiftOpensNewWindow = true;
-    std::wstring targetWindow = L"first";
-    bool focusWindow = true;
-    bool captureDesktop = true;
-    bool doubleClickEmptyToGoUp = false;
-    bool includeVirtualFolders = true;
-    std::vector<std::wstring> excludedPaths;
-    bool excludeSubfolders = false;
-    int maxTabsPerWindow = 0;
-    bool middleClickNewTab = false;
-    bool middleClickOpenInBackground = true;
-    bool middleClickCaptureDesktop = false;
-    bool middleClickDeduplicate = true;
-    bool middleClickUseNativeExplorer = false;
-    int pollIntervalMs = 10;
-    int pollTimeoutMs = 1500;
-    int busyWaitMs = 40;
-    bool captureExternalWindows = false;
-    bool deduplicateAcrossWindows = false;
-    bool preferSameMonitor = false;
-    std::wstring pathFilterMode = L"exclude";
-    bool openZipAsTab = false;
     bool ctrlBypassDeduplicate = false;
-    bool enableLogging = false;
+    std::wstring targetWindow = L"first";
+    bool preferSameMonitor = false;
+    bool focusWindow = true;
+    bool includeVirtualFolders = true;
+    int maxTabsPerWindow = 0;
+    std::wstring pathFilterMode = L"exclude";
+    std::vector<std::wstring> filterPaths;
+    bool excludeSubfolders = false;
+    bool activateNewTabs = true;
+    bool activateShellLookups = true;
 };
 
-static HHOOK g_mouseHook = NULL;
-static DWORD g_hookThreadId = 0;
-static HANDLE g_hookThread = NULL;
-static DWORD g_winEventThreadId = 0;
-static HANDLE g_winEventThread = NULL;
-static std::mutex g_winEventLifecycleMutex;
-static std::atomic<bool> g_isHandling{false};
-static std::atomic<bool> g_swallowNextMButtonUp{false};
-static std::atomic<bool> g_captureDesktop{true};
-static std::atomic<bool> g_middleClickNewTab{false};
-static std::atomic<bool> g_middleClickCaptureDesktop{false};
-static std::atomic<bool> g_middleClickUseNativeExplorer{false};
-static std::atomic<bool> g_shiftOpensNewWindow{true};
-static std::atomic<bool> g_captureExternalWindows{false};
-static std::atomic<bool> g_openZipAsTab{false};
-static std::atomic<bool> g_ctrlBypassDeduplicate{false};
-static std::atomic<DWORD> g_allowNewWindowUntilTick{0};
-static std::atomic<DWORD> g_lastLButtonUpTick{0};
-static std::atomic<bool> g_lButtonDown{false};
-
-static std::mutex g_handledExternalMutex;
-static std::unordered_set<HWND> g_handledExternalHwnds;
-static std::unordered_set<HWND> g_knownExplorerHwnds;
-
 static std::mutex g_settingsMutex;
-static ModSettings g_settings;
-
-static DWORD g_lastClickTime = 0;
-static POINT g_lastClickPos = {0, 0};
+static SmartTabsSettings g_settings;
+static std::atomic<bool> g_mergeWindows{true};
+static std::atomic<bool> g_shiftOpensNewWindow{true};
+static std::atomic<bool> g_activateNewTabs{true};
+static std::atomic<bool> g_activateShellLookups{true};
+static std::atomic<bool> g_focusWindow{true};
 
 static std::wstring ToLower(std::wstring s) {
     std::transform(s.begin(), s.end(), s.begin(),
@@ -1942,1894 +1228,3148 @@ static std::wstring TrimTrailingSlashes(std::wstring s) {
     return s;
 }
 
-static std::wstring DecodeUrlPath(const std::wstring& url) {
-    wchar_t buf[MAX_PATH * 4] = {};
-    DWORD size = static_cast<DWORD>(std::size(buf));
-    if (SUCCEEDED(PathCreateFromUrlW(url.c_str(), buf, &size, 0))) {
-        return std::wstring(buf);
-    }
-    return url;
-}
-
-static std::wstring NormalizePath(const std::wstring& path) {
+static std::wstring NormalizeFilterPath(const std::wstring& path) {
     if (path.empty()) return L"";
     std::wstring lower = ToLower(path);
-    if (lower.find(L"20d04fe0-3aea-1069-a2d8-08002b30309d") != std::wstring::npos ||
-        lower == L"shell:mycomputerfolder") {
-        return L"mycomputer";
-    }
     if (lower.rfind(L"::{", 0) == 0 || lower.rfind(L"shell:", 0) == 0) {
         return lower;
     }
-    std::wstring decoded = path;
-    if (lower.rfind(L"file:///", 0) == 0) {
-        decoded = DecodeUrlPath(path);
-    }
     wchar_t full[MAX_PATH * 2] = {};
-    if (GetFullPathNameW(decoded.c_str(), static_cast<DWORD>(std::size(full)), full, NULL) > 0) {
+    DWORD len = GetFullPathNameW(path.c_str(), static_cast<DWORD>(std::size(full)), full, nullptr);
+    if (len > 0 && len < std::size(full)) {
         return ToLower(TrimTrailingSlashes(full));
     }
-    return ToLower(TrimTrailingSlashes(decoded));
-}
-
-static bool IsVirtualShellFolder(const std::wstring& path) {
-    if (path.empty()) return false;
-    std::wstring lower = ToLower(path);
-    return (lower.rfind(L"::{", 0) == 0 || lower.rfind(L"shell:", 0) == 0);
-}
-
-static bool IsZipFile(const std::wstring& path) {
-    if (path.size() < 4) return false;
-    return ToLower(path.substr(path.size() - 4)) == L".zip";
-}
-
-static bool IsFolderOrVirtualShellFolder(const std::wstring& path) {
-    if (path.empty()) return false;
-    if (IsVirtualShellFolder(path)) {
-        return true;
-    }
-    DWORD attr = GetFileAttributesW(path.c_str());
-    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-        return true;
-    }
-    if (g_openZipAsTab.load() && attr != INVALID_FILE_ATTRIBUTES && IsZipFile(path)) {
-        return true;
-    }
-    return false;
-}
-
-static bool IsShortcutFile(const std::wstring& path) {
-    if (path.size() < 4) return false;
-    return ToLower(path.substr(path.size() - 4)) == L".lnk";
-}
-
-static std::wstring ResolveShortcutTarget(const std::wstring& lnkPath) {
-    if (!IsShortcutFile(lnkPath)) return L"";
-
-    IShellLinkW* pShellLink = NULL;
-    if (FAILED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
-                                IID_IShellLinkW, (void**)&pShellLink)) || !pShellLink) {
-        return L"";
-    }
-
-    std::wstring resolved;
-    IPersistFile* pPersistFile = NULL;
-    if (SUCCEEDED(pShellLink->QueryInterface(IID_IPersistFile, (void**)&pPersistFile)) && pPersistFile) {
-        if (SUCCEEDED(pPersistFile->Load(lnkPath.c_str(), STGM_READ))) {
-            wchar_t targetBuf[MAX_PATH * 4] = {};
-            if (SUCCEEDED(pShellLink->GetPath(targetBuf, static_cast<int>(std::size(targetBuf)), NULL, SLGP_RAWPATH)) &&
-                targetBuf[0] != L'\0') {
-                resolved = targetBuf;
-            } else if (SUCCEEDED(pShellLink->GetPath(targetBuf, static_cast<int>(std::size(targetBuf)), NULL, SLGP_UNCPRIORITY)) &&
-                       targetBuf[0] != L'\0') {
-                resolved = targetBuf;
-            }
-
-            if (resolved.empty()) {
-                PIDLIST_ABSOLUTE pidl = NULL;
-                if (SUCCEEDED(pShellLink->GetIDList(&pidl)) && pidl) {
-                    PWSTR parsingName = NULL;
-                    if (SUCCEEDED(SHGetNameFromIDList(pidl, SIGDN_DESKTOPABSOLUTEPARSING, &parsingName)) && parsingName) {
-                        resolved = parsingName;
-                        CoTaskMemFree(parsingName);
-                    }
-                    CoTaskMemFree(pidl);
-                }
-            }
-        }
-        pPersistFile->Release();
-    }
-    pShellLink->Release();
-
-    if (!resolved.empty() && resolved.find(L'%') != std::wstring::npos) {
-        wchar_t expanded[MAX_PATH * 4] = {};
-        DWORD len = ExpandEnvironmentStringsW(resolved.c_str(), expanded, static_cast<DWORD>(std::size(expanded)));
-        if (len > 0 && len < std::size(expanded)) {
-            resolved = expanded;
-        }
-    }
-
-    return resolved;
-}
-
-static bool IsPathExcluded(const std::wstring& normalizedPath,
-                           const std::vector<std::wstring>& excludedPaths,
-                           bool excludeSubfolders) {
-    if (normalizedPath.empty()) return false;
-    for (const auto& ex : excludedPaths) {
-        if (ex.empty()) continue;
-        if (normalizedPath == ex) {
-            return true;
-        }
-        if (excludeSubfolders &&
-            normalizedPath.size() > ex.size() &&
-            normalizedPath.compare(0, ex.size(), ex) == 0 &&
-            normalizedPath[ex.size()] == L'\\') {
-            return true;
-        }
-    }
-    return false;
-}
-
-static std::wstring ConvertToNavigableTarget(const std::wstring& path) {
-    std::wstring lower = ToLower(path);
-    if (lower.find(L"20d04fe0-3aea-1069-a2d8-08002b30309d") != std::wstring::npos) {
-        return L"shell:MyComputerFolder";
-    }
-    if (lower.rfind(L"::{", 0) == 0) {
-        return L"shell:" + path;
-    }
-    return path;
+    return ToLower(TrimTrailingSlashes(path));
 }
 
 static void LoadSettings() {
-    ModSettings s;
-    s.deduplicateTabs = Wh_GetIntSetting(L"deduplicateTabs") != 0;
+    SmartTabsSettings next;
+    next.mergeWindows = Wh_GetIntSetting(L"mergeWindows") != 0;
+    next.deduplicateTabs = Wh_GetIntSetting(L"deduplicateTabs") != 0;
+    next.deduplicateAcrossWindows = Wh_GetIntSetting(L"deduplicateAcrossWindows") != 0;
+    next.reuseHomeTab = Wh_GetIntSetting(L"reuseHomeTab") != 0;
+    next.shiftOpensNewWindow = Wh_GetIntSetting(L"shiftOpensNewWindow") != 0;
+    next.ctrlBypassDeduplicate = Wh_GetIntSetting(L"ctrlBypassDeduplicate") != 0;
+    next.preferSameMonitor = Wh_GetIntSetting(L"preferSameMonitor") != 0;
+    next.focusWindow = Wh_GetIntSetting(L"focusWindow") != 0;
+    next.includeVirtualFolders = Wh_GetIntSetting(L"includeVirtualFolders") != 0;
+    next.maxTabsPerWindow = Wh_GetIntSetting(L"maxTabsPerWindow");
+    if (next.maxTabsPerWindow < 0) next.maxTabsPerWindow = 0;
+    next.excludeSubfolders = Wh_GetIntSetting(L"excludeSubfolders") != 0;
+    next.activateNewTabs = Wh_GetIntSetting(L"activateNewTabs") != 0;
+    next.activateShellLookups = Wh_GetIntSetting(L"activateShellLookups") != 0;
 
-    PCWSTR explorerMode = Wh_GetStringSetting(L"explorerDoubleClickMode");
-    if (explorerMode && *explorerMode) {
-        s.explorerDoubleClickMode = ToLower(explorerMode);
-    }
-    Wh_FreeStringSetting(explorerMode);
-    if (s.explorerDoubleClickMode != L"newtab") {
-        s.explorerDoubleClickMode = L"deduplicateonly";
-    }
-
-    s.reuseHomeTab = Wh_GetIntSetting(L"reuseHomeTab") != 0;
-    s.shiftOpensNewWindow = Wh_GetIntSetting(L"shiftOpensNewWindow") != 0;
-
-    PCWSTR targetWindow = Wh_GetStringSetting(L"targetWindow");
-    if (targetWindow && *targetWindow) {
-        s.targetWindow = ToLower(targetWindow);
-    }
-    Wh_FreeStringSetting(targetWindow);
-
-    if (s.targetWindow != L"lastactive") {
-        s.targetWindow = L"first";
-    }
-
-    s.focusWindow = Wh_GetIntSetting(L"focusWindow") != 0;
-    s.captureDesktop = Wh_GetIntSetting(L"captureDesktop") != 0;
-    s.doubleClickEmptyToGoUp = Wh_GetIntSetting(L"doubleClickEmptyToGoUp") != 0;
-    s.includeVirtualFolders = Wh_GetIntSetting(L"includeVirtualFolders") != 0;
-
-    for (int i = 0; ; i++) {
-        PCWSTR rawPath = Wh_GetStringSetting(L"excludedPaths[%d]", i);
-        if (!rawPath || !*rawPath) {
-            Wh_FreeStringSetting(rawPath);
-            break;
-        }
-        std::wstring normalized = NormalizePath(rawPath);
-        if (!normalized.empty()) {
-            s.excludedPaths.push_back(normalized);
-        }
-        Wh_FreeStringSetting(rawPath);
-    }
-
-    s.excludeSubfolders = Wh_GetIntSetting(L"excludeSubfolders") != 0;
-    s.maxTabsPerWindow = std::clamp(Wh_GetIntSetting(L"maxTabsPerWindow"), 0, 100);
-    s.middleClickNewTab = Wh_GetIntSetting(L"middleClickNewTab") != 0;
-    s.middleClickOpenInBackground = Wh_GetIntSetting(L"middleClickOpenInBackground") != 0;
-    s.middleClickCaptureDesktop = Wh_GetIntSetting(L"middleClickCaptureDesktop") != 0;
-    s.middleClickDeduplicate = Wh_GetIntSetting(L"middleClickDeduplicate") != 0;
-    s.middleClickUseNativeExplorer = Wh_GetIntSetting(L"middleClickUseNativeExplorer") != 0;
-
-    s.pollIntervalMs = std::clamp(Wh_GetIntSetting(L"pollIntervalMs"), 1, 200);
-    s.pollTimeoutMs = std::clamp(Wh_GetIntSetting(L"pollTimeoutMs"), 100, 5000);
-    s.busyWaitMs = std::clamp(Wh_GetIntSetting(L"busyWaitMs"), 0, 500);
-    s.captureExternalWindows = Wh_GetIntSetting(L"captureExternalWindows") != 0;
-    s.deduplicateAcrossWindows = Wh_GetIntSetting(L"deduplicateAcrossWindows") != 0;
-    s.preferSameMonitor = Wh_GetIntSetting(L"preferSameMonitor") != 0;
-
-    PCWSTR filterMode = Wh_GetStringSetting(L"pathFilterMode");
-    if (filterMode && *filterMode) {
-        s.pathFilterMode = ToLower(filterMode);
-    }
-    Wh_FreeStringSetting(filterMode);
-    if (s.pathFilterMode != L"include") {
-        s.pathFilterMode = L"exclude";
-    }
-
-    s.openZipAsTab = Wh_GetIntSetting(L"openZipAsTab") != 0;
-    s.ctrlBypassDeduplicate = Wh_GetIntSetting(L"ctrlBypassDeduplicate") != 0;
-    s.enableLogging = Wh_GetIntSetting(L"enableLogging") != 0;
-
-    g_captureDesktop.store(s.captureDesktop);
-    g_middleClickNewTab.store(s.middleClickNewTab);
-    g_middleClickCaptureDesktop.store(s.middleClickCaptureDesktop);
-    g_middleClickUseNativeExplorer.store(s.middleClickUseNativeExplorer);
-    g_shiftOpensNewWindow.store(s.shiftOpensNewWindow);
-    g_captureExternalWindows.store(s.captureExternalWindows);
-    g_openZipAsTab.store(s.openZipAsTab);
-    g_ctrlBypassDeduplicate.store(s.ctrlBypassDeduplicate);
     {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
-        g_settings = std::move(s);
+        auto target = WindhawkUtils::StringSetting::make(L"targetWindow");
+        std::wstring value = ToLower(target.get());
+        if (value == L"lastactive" || value == L"first") {
+            next.targetWindow = value;
+        }
     }
+    {
+        auto filterMode = WindhawkUtils::StringSetting::make(L"pathFilterMode");
+        std::wstring value = ToLower(filterMode.get());
+        if (value == L"include" || value == L"exclude") {
+            next.pathFilterMode = value;
+        }
+    }
+    for (int i = 0; i < 64; ++i) {
+        auto item = WindhawkUtils::StringSetting::make(L"excludedPaths[%d]", i);
+        if (!*item.get()) break;
+        std::wstring normalized = NormalizeFilterPath(item.get());
+        if (!normalized.empty()) {
+            next.filterPaths.push_back(std::move(normalized));
+        }
+    }
+
+    g_mergeWindows.store(next.mergeWindows, std::memory_order_relaxed);
+    g_shiftOpensNewWindow.store(next.shiftOpensNewWindow, std::memory_order_relaxed);
+    g_activateNewTabs.store(next.activateNewTabs, std::memory_order_relaxed);
+    g_activateShellLookups.store(next.activateShellLookups, std::memory_order_relaxed);
+    g_focusWindow.store(next.focusWindow, std::memory_order_relaxed);
+
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings = std::move(next);
 }
 
-static bool IsPathBlockedByFilter(const std::wstring& normalizedPath, const ModSettings& settings) {
-    bool matches = IsPathExcluded(normalizedPath, settings.excludedPaths, settings.excludeSubfolders);
-    if (settings.pathFilterMode == L"include") {
-        return !matches;
-    }
-    return matches;
-}
-
-static ModSettings GetSettings() {
+static SmartTabsSettings GetSettings() {
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     return g_settings;
 }
 
-static std::wstring GetWindowClassNameStr(HWND hwnd) {
-    wchar_t cls[64] = {};
-    GetClassNameW(hwnd, cls, 64);
-    return cls;
-}
+static bool IsPathBlockedByFilter(const std::wstring& address,
+                                  const SmartTabsSettings& settings) {
+    if (settings.filterPaths.empty()) return false;
+    std::wstring normalized = NormalizeFilterPath(address);
+    if (normalized.empty()) return false;
 
-static std::wstring BstrToWstring(BSTR b) {
-    if (!b) return L"";
-    return std::wstring(b, SysStringLen(b));
-}
-
-static void NavigateBrowserTo(IWebBrowser2* pBrowser, const std::wstring& navTarget) {
-    if (!pBrowser || navTarget.empty()) return;
-    VARIANT vUrl, vEmpty;
-    VariantInit(&vUrl);
-    VariantInit(&vEmpty);
-    vUrl.vt = VT_BSTR;
-    vUrl.bstrVal = SysAllocString(navTarget.c_str());
-    pBrowser->Navigate2(&vUrl, &vEmpty, &vEmpty, &vEmpty, &vEmpty);
-    VariantClear(&vUrl);
-}
-
-static std::wstring GetSelectedPathFromWebBrowser(IWebBrowser2* pBrowser) {
-    if (!pBrowser) return L"";
-    IDispatch* pDocDisp = NULL;
-    if (FAILED(pBrowser->get_Document(&pDocDisp)) || !pDocDisp) return L"";
-
-    IShellFolderViewDual* pFolderView = NULL;
-    HRESULT hr = pDocDisp->QueryInterface(IID_IShellFolderViewDual, (void**)&pFolderView);
-    pDocDisp->Release();
-    if (FAILED(hr) || !pFolderView) return L"";
-
-    FolderItems* pSelected = NULL;
-    hr = pFolderView->SelectedItems(&pSelected);
-    pFolderView->Release();
-    if (FAILED(hr) || !pSelected) return L"";
-
-    long count = 0;
-    std::wstring result;
-    if (SUCCEEDED(pSelected->get_Count(&count)) && count == 1) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt = VT_I4;
-        idx.lVal = 0;
-        FolderItem* pItem = NULL;
-        if (SUCCEEDED(pSelected->Item(idx, &pItem)) && pItem) {
-            BSTR pathBstr = NULL;
-            if (SUCCEEDED(pItem->get_Path(&pathBstr)) && pathBstr) {
-                result = BstrToWstring(pathBstr);
-                SysFreeString(pathBstr);
-            }
-            pItem->Release();
-        }
-    }
-    pSelected->Release();
-    return result;
-}
-
-static std::wstring GetItemPathByNameFromWebBrowser(IWebBrowser2* pBrowser, const std::wstring& itemName) {
-    if (!pBrowser || itemName.empty()) return L"";
-    IDispatch* pDocDisp = NULL;
-    if (FAILED(pBrowser->get_Document(&pDocDisp)) || !pDocDisp) return L"";
-
-    IShellFolderViewDual* pFolderView = NULL;
-    HRESULT hr = pDocDisp->QueryInterface(IID_IShellFolderViewDual, (void**)&pFolderView);
-    pDocDisp->Release();
-    if (FAILED(hr) || !pFolderView) return L"";
-
-    Folder* pFolder = NULL;
-    hr = pFolderView->get_Folder(&pFolder);
-    pFolderView->Release();
-    if (FAILED(hr) || !pFolder) return L"";
-
-    std::wstring result;
-    BSTR bName = SysAllocString(itemName.c_str());
-    FolderItem* pItem = NULL;
-    if (bName && SUCCEEDED(pFolder->ParseName(bName, &pItem)) && pItem) {
-        BSTR pathBstr = NULL;
-        if (SUCCEEDED(pItem->get_Path(&pathBstr)) && pathBstr) {
-            result = BstrToWstring(pathBstr);
-            SysFreeString(pathBstr);
-        }
-        pItem->Release();
-    }
-    if (bName) SysFreeString(bName);
-    pFolder->Release();
-    return result;
-}
-
-static std::wstring GetSelfPathFromWebBrowser(IWebBrowser2* pBrowser) {
-    if (!pBrowser) return L"";
-    IDispatch* pDocDisp = NULL;
-    if (FAILED(pBrowser->get_Document(&pDocDisp)) || !pDocDisp) return L"";
-
-    IShellFolderViewDual* pFolderView = NULL;
-    HRESULT hr = pDocDisp->QueryInterface(IID_IShellFolderViewDual, (void**)&pFolderView);
-    pDocDisp->Release();
-    if (FAILED(hr) || !pFolderView) return L"";
-
-    Folder* pFolder = NULL;
-    hr = pFolderView->get_Folder(&pFolder);
-    pFolderView->Release();
-    if (FAILED(hr) || !pFolder) return L"";
-
-    Folder2* pFolder2 = NULL;
-    hr = pFolder->QueryInterface(IID_Folder2, (void**)&pFolder2);
-    pFolder->Release();
-    if (FAILED(hr) || !pFolder2) return L"";
-
-    FolderItem* pSelf = NULL;
-    std::wstring result;
-    if (SUCCEEDED(pFolder2->get_Self(&pSelf)) && pSelf) {
-        BSTR pathBstr = NULL;
-        if (SUCCEEDED(pSelf->get_Path(&pathBstr)) && pathBstr) {
-            result = BstrToWstring(pathBstr);
-            SysFreeString(pathBstr);
-        }
-        pSelf->Release();
-    }
-    pFolder2->Release();
-    return result;
-}
-
-static bool IsHomeTab(IWebBrowser2* pBrowser) {
-    if (!pBrowser) return false;
-    BSTR locUrl = NULL, locName = NULL;
-    pBrowser->get_LocationURL(&locUrl);
-    pBrowser->get_LocationName(&locName);
-    std::wstring urlLower = ToLower(BstrToWstring(locUrl));
-    std::wstring nameLower = ToLower(BstrToWstring(locName));
-    if (locUrl) SysFreeString(locUrl);
-    if (locName) SysFreeString(locName);
-
-    std::wstring selfLower = ToLower(GetSelfPathFromWebBrowser(pBrowser));
-    if (urlLower.find(L"f874310e-b6b7-47dc-bc84-b9e6b38f5903") != std::wstring::npos ||
-        selfLower.find(L"f874310e-b6b7-47dc-bc84-b9e6b38f5903") != std::wstring::npos) {
-        return true;
-    }
-    if (urlLower.empty() && selfLower.empty() &&
-        (nameLower == L"giriş" || nameLower == L"home")) {
-        return true;
-    }
-    return false;
-}
-
-static HWND GetUniqueTabKey(IWebBrowser2* pBrowser, HWND mainHwnd) {
-    if (!pBrowser) return NULL;
-    IServiceProvider* pSp = NULL;
-    if (FAILED(pBrowser->QueryInterface(IID_IServiceProvider, (void**)&pSp)) || !pSp) {
-        return NULL;
-    }
-
-    HWND key = NULL;
-    IShellBrowser* pSb = NULL;
-    if (SUCCEEDED(pSp->QueryService(SID_STopLevelBrowser, IID_IShellBrowser, (void**)&pSb)) && pSb) {
-        HWND tabHwnd = NULL;
-        if (SUCCEEDED(pSb->GetWindow(&tabHwnd)) && tabHwnd && tabHwnd != mainHwnd) {
-            key = tabHwnd;
-        } else {
-            IShellView* pView = NULL;
-            if (SUCCEEDED(pSb->QueryActiveShellView(&pView)) && pView) {
-                HWND viewHwnd = NULL;
-                if (SUCCEEDED(pView->GetWindow(&viewHwnd)) && viewHwnd) {
-                    key = viewHwnd;
-                }
-                pView->Release();
-            }
-        }
-        pSb->Release();
-    }
-    pSp->Release();
-    return key;
-}
-
-static IWebBrowser2* FindBrowserForClick(IShellWindows* pShellWindows, HWND clickedRootHwnd, HWND clickedHwnd) {
-    if (!pShellWindows || !clickedRootHwnd || !clickedHwnd) return NULL;
-    long count = 0;
-    if (FAILED(pShellWindows->get_Count(&count))) return NULL;
-
-    for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt = VT_I4;
-        idx.lVal = i;
-        IDispatch* pDisp = NULL;
-        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-            IWebBrowser2* pBrowser = NULL;
-            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                SHANDLE_PTR hwnd = 0;
-                if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == clickedRootHwnd) {
-                    HWND tabKey = GetUniqueTabKey(pBrowser, clickedRootHwnd);
-                    if (tabKey && (tabKey == clickedHwnd || IsChild(tabKey, clickedHwnd))) {
-                        pDisp->Release();
-                        return pBrowser;
-                    }
-                }
-                pBrowser->Release();
-            }
-            pDisp->Release();
-        }
-    }
-    return NULL;
-}
-
-static IWebBrowser2* FindDesktopBrowser(IShellWindows* pShellWindows) {
-    if (!pShellWindows) return NULL;
-    VARIANT empty;
-    VariantInit(&empty);
-    long hwndDesktop = 0;
-    IDispatch* pDisp = NULL;
-    if (SUCCEEDED(pShellWindows->FindWindowSW(&empty, &empty, SWC_DESKTOP, &hwndDesktop, SWFO_NEEDDISPATCH, &pDisp)) && pDisp) {
-        IWebBrowser2* pBrowser = NULL;
-        pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser);
-        pDisp->Release();
-        return pBrowser;
-    }
-    return NULL;
-}
-
-static std::wstring GetSelectedPathForSource(IShellWindows* pShellWindows, HWND clickedRootHwnd, bool isDesktopClick) {
-    if (isDesktopClick) {
-        IWebBrowser2* pBrowser = FindDesktopBrowser(pShellWindows);
-        if (pBrowser) {
-            std::wstring path = GetSelectedPathFromWebBrowser(pBrowser);
-            pBrowser->Release();
-            return path;
-        }
-        return L"";
-    }
-
-    long count = 0;
-    if (FAILED(pShellWindows->get_Count(&count))) return L"";
-
-    for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt = VT_I4;
-        idx.lVal = i;
-        IDispatch* pDisp = NULL;
-        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-            IWebBrowser2* pBrowser = NULL;
-            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                SHANDLE_PTR hwnd = 0;
-                if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == clickedRootHwnd) {
-                    std::wstring path = GetSelectedPathFromWebBrowser(pBrowser);
-                    pBrowser->Release();
-                    pDisp->Release();
-                    if (!path.empty()) return path;
-                } else {
-                    pBrowser->Release();
-                }
-            }
-            pDisp->Release();
-        }
-    }
-    return L"";
-}
-
-static std::wstring GetItemNameAtPoint(IUIAutomation* pUia, POINT pt) {
-    if (!pUia) return L"";
-    IUIAutomationElement* pEl = NULL;
-    if (FAILED(pUia->ElementFromPoint(pt, &pEl)) || !pEl) return L"";
-
-    IUIAutomationTreeWalker* pWalker = NULL;
-    pUia->get_ControlViewWalker(&pWalker);
-
-    std::wstring result;
-    IUIAutomationElement* pCur = pEl;
-    pCur->AddRef();
-
-    for (int depth = 0; depth < 4 && pCur; depth++) {
-        CONTROLTYPEID ct = 0;
-        if (SUCCEEDED(pCur->get_CurrentControlType(&ct)) && ct == UIA_ListItemControlTypeId) {
-            BSTR name = NULL;
-            if (SUCCEEDED(pCur->get_CurrentName(&name)) && name) {
-                result = BstrToWstring(name);
-                SysFreeString(name);
-            }
+    bool matched = false;
+    for (const auto& entry : settings.filterPaths) {
+        if (normalized == entry) {
+            matched = true;
             break;
         }
-        IUIAutomationElement* pParent = NULL;
-        if (pWalker && SUCCEEDED(pWalker->GetParentElement(pCur, &pParent)) && pParent) {
-            pCur->Release();
-            pCur = pParent;
-        } else {
+        if (settings.excludeSubfolders &&
+            normalized.size() > entry.size() &&
+            normalized.compare(0, entry.size(), entry) == 0 &&
+            (normalized[entry.size()] == L'\\' || normalized[entry.size()] == L'/')) {
+            matched = true;
             break;
         }
     }
-
-    if (pCur) pCur->Release();
-    if (pWalker) pWalker->Release();
-    pEl->Release();
-    return result;
+    return (settings.pathFilterMode == L"include") ? !matched : matched;
 }
 
-static HWND GetExistingExplorerHwnd(IShellWindows* pShellWindows, const std::wstring& targetMode,
-                                    HWND clickedRootHwnd, bool isDesktopClick,
-                                    HWND excludeHwnd = NULL,
-                                    bool preferSameMonitor = false,
-                                    bool hasRefPt = false,
-                                    POINT refPt = {0, 0}) {
-    long count = 0;
-    if (FAILED(pShellWindows->get_Count(&count))) return NULL;
-
-    HWND firstHwnd = NULL;
-    HWND firstSameMonitorHwnd = NULL;
-    HMONITOR targetMonitor = NULL;
-    if (preferSameMonitor) {
-        if (hasRefPt) {
-            targetMonitor = MonitorFromPoint(refPt, MONITOR_DEFAULTTONEAREST);
-        } else if (clickedRootHwnd) {
-            targetMonitor = MonitorFromWindow(clickedRootHwnd, MONITOR_DEFAULTTONEAREST);
-        }
-    }
-
-    std::unordered_set<HWND> explorerHwnds;
-    std::unordered_set<HWND> sameMonitorHwnds;
-
-    for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt = VT_I4;
-        idx.lVal = i;
-        IDispatch* pDisp = NULL;
-        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-            IWebBrowser2* pBrowser = NULL;
-            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                BSTR fullName = NULL;
-                if (SUCCEEDED(pBrowser->get_FullName(&fullName)) && fullName) {
-                    std::wstring fn = ToLower(BstrToWstring(fullName));
-                    SysFreeString(fullName);
-                    if (fn.size() >= 12 && fn.compare(fn.size() - 12, 12, L"explorer.exe") == 0) {
-                        SHANDLE_PTR hwnd = 0;
-                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
-                            HWND candidate = reinterpret_cast<HWND>(hwnd);
-                            if (excludeHwnd && candidate == excludeHwnd) {
-                                pBrowser->Release();
-                                pDisp->Release();
-                                continue;
-                            }
-                            if (!firstHwnd) {
-                                firstHwnd = candidate;
-                                if (targetMode == L"first" && !preferSameMonitor) {
-                                    pBrowser->Release();
-                                    pDisp->Release();
-                                    return firstHwnd;
-                                }
-                            }
-                            explorerHwnds.insert(candidate);
-                            if (targetMonitor &&
-                                MonitorFromWindow(candidate, MONITOR_DEFAULTTONEAREST) == targetMonitor) {
-                                if (!firstSameMonitorHwnd) {
-                                    firstSameMonitorHwnd = candidate;
-                                    if (targetMode == L"first") {
-                                        pBrowser->Release();
-                                        pDisp->Release();
-                                        return firstSameMonitorHwnd;
-                                    }
-                                }
-                                sameMonitorHwnds.insert(candidate);
-                            }
-                        }
-                    }
-                }
-                pBrowser->Release();
-            }
-            pDisp->Release();
-        }
-    }
-
-    if (explorerHwnds.empty()) return NULL;
-
-    const auto& pool = (preferSameMonitor && !sameMonitorHwnds.empty()) ? sameMonitorHwnds : explorerHwnds;
-    HWND fallback = (preferSameMonitor && firstSameMonitorHwnd) ? firstSameMonitorHwnd : firstHwnd;
-
-    if (targetMode == L"lastactive") {
-        if (!isDesktopClick && clickedRootHwnd && pool.find(clickedRootHwnd) != pool.end()) {
-            return clickedRootHwnd;
-        }
-        for (HWND w = GetTopWindow(NULL); w != NULL; w = GetWindow(w, GW_HWNDNEXT)) {
-            if (pool.find(w) != pool.end()) {
-                return w;
-            }
-        }
-    }
-
-    return fallback;
+namespace est {
+inline bool HasWindowClass(HWND window, PCWSTR expected) noexcept {
+    wchar_t name[64]{};
+    return GetClassNameW(window, name, static_cast<int>(std::size(name))) &&
+           wcscmp(name, expected) == 0;
 }
 
-static bool InvokeNewTabButton(IUIAutomation* pUia, HWND mainHwnd) {
-    IUIAutomationElement* pRoot = NULL;
-    if (FAILED(pUia->ElementFromHandle(mainHwnd, &pRoot)) || !pRoot) return false;
+inline constexpr wchar_t kRedirectingProperty[] = L"EST.Redirecting";
+inline constexpr wchar_t kConstructionShowProperty[] = L"EST.ConstructionShow";
 
-    VARIANT varAddId;
-    VariantInit(&varAddId);
-    varAddId.vt = VT_BSTR;
-    varAddId.bstrVal = SysAllocString(L"AddButton");
-
-    IUIAutomationCondition* pCond = NULL;
-    IUIAutomationElement* pAddBtn = NULL;
-    if (SUCCEEDED(pUia->CreatePropertyCondition(UIA_AutomationIdPropertyId, varAddId, &pCond)) && pCond) {
-        pRoot->FindFirst(TreeScope_Descendants, pCond, &pAddBtn);
-        pCond->Release();
-    }
-    VariantClear(&varAddId);
-
-    if (!pAddBtn) {
-        VARIANT varBtn;
-        VariantInit(&varBtn);
-        varBtn.vt = VT_I4;
-        varBtn.lVal = UIA_ButtonControlTypeId;
-        IUIAutomationCondition* pBtnCond = NULL;
-        IUIAutomationElementArray* pBtns = NULL;
-        if (SUCCEEDED(pUia->CreatePropertyCondition(UIA_ControlTypePropertyId, varBtn, &pBtnCond)) && pBtnCond) {
-            if (SUCCEEDED(pRoot->FindAll(TreeScope_Descendants, pBtnCond, &pBtns)) && pBtns) {
-                int len = 0;
-                pBtns->get_Length(&len);
-                for (int i = 0; i < len; i++) {
-                    IUIAutomationElement* pEl = NULL;
-                    if (SUCCEEDED(pBtns->GetElement(i, &pEl)) && pEl) {
-                        BSTR name = NULL, autoId = NULL;
-                        pEl->get_CurrentName(&name);
-                        pEl->get_CurrentAutomationId(&autoId);
-                        std::wstring nameL = ToLower(BstrToWstring(name));
-                        std::wstring idL = ToLower(BstrToWstring(autoId));
-                        if (name) SysFreeString(name);
-                        if (autoId) SysFreeString(autoId);
-
-                        if (nameL.find(L"yeni sekme") != std::wstring::npos ||
-                            nameL.find(L"add new tab") != std::wstring::npos ||
-                            nameL.find(L"new tab") != std::wstring::npos ||
-                            idL.find(L"add") != std::wstring::npos) {
-                            pAddBtn = pEl;
-                            break;
-                        }
-                        pEl->Release();
-                    }
-                }
-                pBtns->Release();
-            }
-            pBtnCond->Release();
-        }
-    }
-
-    bool invoked = false;
-    if (pAddBtn) {
-        IUIAutomationInvokePattern* pInvoke = NULL;
-        if (SUCCEEDED(pAddBtn->GetCurrentPatternAs(UIA_InvokePatternId, IID_IUIAutomationInvokePattern, (void**)&pInvoke)) && pInvoke) {
-            invoked = SUCCEEDED(pInvoke->Invoke());
-            pInvoke->Release();
-        }
-        pAddBtn->Release();
-    }
-    pRoot->Release();
-    return invoked;
+inline bool IsStagingFrame(HWND window) noexcept {
+    if (GetPropW(window, kRedirectingProperty) ||
+        GetPropW(window, kConstructionShowProperty))
+        return true;
+    BYTE alpha = 255;
+    DWORD flags = 0;
+    return GetLayeredWindowAttributes(window, nullptr, &alpha, &flags) &&
+           (flags & LWA_ALPHA) && alpha == 0;
 }
 
-static bool SelectTabElement(IUIAutomationElement* pTargetTab) {
-    if (!pTargetTab) return false;
-    bool switched = false;
-    IUIAutomationSelectionItemPattern* pSel = NULL;
-    if (SUCCEEDED(pTargetTab->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_IUIAutomationSelectionItemPattern, (void**)&pSel)) && pSel) {
-        switched = SUCCEEDED(pSel->Select());
-        pSel->Release();
-    }
-    if (!switched) {
-        IUIAutomationInvokePattern* pInv = NULL;
-        if (SUCCEEDED(pTargetTab->GetCurrentPatternAs(UIA_InvokePatternId, IID_IUIAutomationInvokePattern, (void**)&pInv)) && pInv) {
-            switched = SUCCEEDED(pInv->Invoke());
-            pInv->Release();
-        }
-    }
-    if (!switched) {
-        switched = SUCCEEDED(pTargetTab->SetFocus());
-    }
-    return switched;
+inline bool CanHostFrame(HWND frame, HWND excluded = nullptr) noexcept {
+    return frame && frame != GetAncestor(excluded, GA_ROOT) &&
+           HasWindowClass(frame, L"CabinetWClass") && IsWindowVisible(frame) &&
+           !IsStagingFrame(frame);
 }
 
-static bool SelectTabByNameOrIndex(IUIAutomation* pUia, HWND mainHwnd, int matchingIndex,
-                                   const std::wstring& matchingLocationName, const std::wstring& rawTargetPath) {
-    IUIAutomationElement* pRoot = NULL;
-    if (FAILED(pUia->ElementFromHandle(mainHwnd, &pRoot)) || !pRoot) return false;
-
-    VARIANT varTab;
-    VariantInit(&varTab);
-    varTab.vt = VT_I4;
-    varTab.lVal = UIA_TabItemControlTypeId;
-    IUIAutomationCondition* pTabCond = NULL;
-    IUIAutomationElementArray* pTabs = NULL;
-    bool switched = false;
-
-    if (SUCCEEDED(pUia->CreatePropertyCondition(UIA_ControlTypePropertyId, varTab, &pTabCond)) && pTabCond) {
-        if (SUCCEEDED(pRoot->FindAll(TreeScope_Descendants, pTabCond, &pTabs)) && pTabs) {
-            int len = 0;
-            pTabs->get_Length(&len);
-
-            std::wstring folderName;
-            std::wstring rawLower = ToLower(rawTargetPath);
-            if (rawLower.find(L"20d04fe0-3aea-1069-a2d8-08002b30309d") != std::wstring::npos) {
-                folderName = L"bu bilgisayar";
-            } else if (!rawLower.empty() && rawLower.rfind(L"::{", 0) != 0) {
-                std::wstring trimmed = TrimTrailingSlashes(rawTargetPath);
-                size_t slash = trimmed.find_last_of(L"\\/");
-                folderName = ToLower(slash != std::wstring::npos ? trimmed.substr(slash + 1) : trimmed);
-            }
-
-            std::wstring locLower = ToLower(matchingLocationName);
-            IUIAutomationElement* pTargetTab = NULL;
-
-            for (int i = 0; i < len && !pTargetTab; i++) {
-                IUIAutomationElement* pEl = NULL;
-                if (SUCCEEDED(pTabs->GetElement(i, &pEl)) && pEl) {
-                    BSTR name = NULL;
-                    pEl->get_CurrentName(&name);
-                    std::wstring n = ToLower(BstrToWstring(name));
-                    if (name) SysFreeString(name);
-
-                    if ((!locLower.empty() && n == locLower) || (!folderName.empty() && n == folderName)) {
-                        pTargetTab = pEl;
-                        break;
-                    }
-                    pEl->Release();
-                }
-            }
-
-            if (!pTargetTab && !folderName.empty()) {
-                for (int i = 0; i < len; i++) {
-                    IUIAutomationElement* pEl = NULL;
-                    if (SUCCEEDED(pTabs->GetElement(i, &pEl)) && pEl) {
-                        BSTR name = NULL;
-                        pEl->get_CurrentName(&name);
-                        std::wstring n = ToLower(BstrToWstring(name));
-                        if (name) SysFreeString(name);
-
-                        if (n.rfind(folderName, 0) == 0) {
-                            pTargetTab = pEl;
-                            break;
-                        }
-                        pEl->Release();
-                    }
-                }
-            }
-
-            if (!pTargetTab && matchingIndex >= 0 && matchingIndex < len) {
-                pTabs->GetElement(matchingIndex, &pTargetTab);
-            }
-
-            if (pTargetTab) {
-                switched = SelectTabElement(pTargetTab);
-                pTargetTab->Release();
-            }
-            pTabs->Release();
-        }
-        pTabCond->Release();
-    }
-    pRoot->Release();
-    return switched;
+inline int CountTabsInFrame(HWND frame) noexcept {
+    int count = 0;
+    for (HWND tab = nullptr;
+         (tab = FindWindowExW(frame, tab, L"ShellTabWindowClass", nullptr));)
+        ++count;
+    return count;
 }
 
-static IUIAutomationElement* GetCurrentlySelectedTabElement(IUIAutomation* pUia, HWND mainHwnd) {
-    IUIAutomationElement* pRoot = NULL;
-    if (FAILED(pUia->ElementFromHandle(mainHwnd, &pRoot)) || !pRoot) return NULL;
+enum class IntentPropertyKind { Window, Tab };
 
-    VARIANT varTab;
-    VariantInit(&varTab);
-    varTab.vt = VT_I4;
-    varTab.lVal = UIA_TabItemControlTypeId;
-    IUIAutomationCondition* pTabCond = NULL;
-    IUIAutomationElementArray* pTabs = NULL;
-    IUIAutomationElement* pSelected = NULL;
+class IntentPropertyChannel {
+    static constexpr wchar_t kNamespace[] = L"EST.Intent.1.";
+    static constexpr ULONGLONG kLifetime = 10000;
+    static constexpr size_t kCapacity = 128;
+    std::atomic<bool> ready_{false};
+    std::atomic<bool> closing_{false};
+    std::atomic<ULONGLONG> sequence_{0};
+    wchar_t origin_[40]{};
 
-    if (SUCCEEDED(pUia->CreatePropertyCondition(UIA_ControlTypePropertyId, varTab, &pTabCond)) && pTabCond) {
-        if (SUCCEEDED(pRoot->FindAll(TreeScope_Descendants, pTabCond, &pTabs)) && pTabs) {
-            int len = 0;
-            pTabs->get_Length(&len);
-            for (int i = 0; i < len; i++) {
-                IUIAutomationElement* pEl = NULL;
-                if (SUCCEEDED(pTabs->GetElement(i, &pEl)) && pEl) {
-                    IUIAutomationSelectionItemPattern* pSel = NULL;
-                    if (SUCCEEDED(pEl->GetCurrentPatternAs(UIA_SelectionItemPatternId, IID_IUIAutomationSelectionItemPattern, (void**)&pSel)) && pSel) {
-                        BOOL isSel = FALSE;
-                        if (SUCCEEDED(pSel->get_CurrentIsSelected(&isSel)) && isSel) {
-                            pSelected = pEl;
-                            pSel->Release();
-                            break;
-                        }
-                        pSel->Release();
-                    }
-                    pEl->Release();
-                }
+    struct Candidate {
+        std::wstring name;
+        ULONGLONG expiry;
+    };
+    struct Snapshot {
+        std::vector<Candidate> items;
+        const wchar_t* prefix = kNamespace;
+        size_t prefixLength = std::size(kNamespace) - 1;
+        bool failed = false;
+    };
+    static BOOL CALLBACK Collect(HWND,
+                                 LPWSTR name,
+                                 HANDLE value,
+                                 ULONG_PTR data) noexcept {
+        auto& snapshot = *reinterpret_cast<Snapshot*>(data);
+        if (IS_INTRESOURCE(name) ||
+            std::wcsncmp(name, snapshot.prefix, snapshot.prefixLength))
+            return TRUE;
+        try {
+            snapshot.items.push_back(
+                {name,
+                 static_cast<ULONGLONG>(reinterpret_cast<ULONG_PTR>(value))});
+        } catch (...) {
+            snapshot.failed = true;
+            return FALSE;
+        }
+        return TRUE;
+    }
+    static bool Read(HWND anchor, Snapshot& snapshot) noexcept {
+        EnumPropsExW(anchor, Collect, reinterpret_cast<LPARAM>(&snapshot));
+        return !snapshot.failed;
+    }
+    static bool ValidKind(IntentPropertyKind kind) noexcept {
+        return kind == IntentPropertyKind::Window ||
+               kind == IntentPropertyKind::Tab;
+    }
+    static wchar_t KindLetter(IntentPropertyKind kind) noexcept {
+        return kind == IntentPropertyKind::Window ? L'W' : L'T';
+    }
+    static bool Hash(PCIDLIST_ABSOLUTE pidl, wchar_t (&hex)[65]) noexcept {
+        if (!pidl)
+            return false;
+        const UINT bytes = ILGetSize(pidl);
+        if (bytes < sizeof(USHORT))
+            return false;
+        unsigned char digest[32]{};
+        BCRYPT_ALG_HANDLE hAlg = nullptr;
+        BCRYPT_HASH_HANDLE hHash = nullptr;
+        NTSTATUS status = BCryptOpenAlgorithmProvider(
+            &hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0);
+        if (status >= 0) {
+            status = BCryptCreateHash(hAlg, &hHash, nullptr, 0, nullptr, 0, 0);
+        }
+        if (status >= 0) {
+            status = BCryptHashData(
+                hHash,
+                reinterpret_cast<PUCHAR>(const_cast<ITEMIDLIST*>(pidl)),
+                bytes, 0);
+        }
+        if (status >= 0) {
+            status = BCryptFinishHash(hHash, digest, sizeof(digest), 0);
+        }
+        if (hHash) BCryptDestroyHash(hHash);
+        if (hAlg) BCryptCloseAlgorithmProvider(hAlg, 0);
+        if (status < 0)
+            return false;
+        constexpr wchar_t digits[] = L"0123456789abcdef";
+        for (size_t i = 0; i < sizeof(digest); ++i) {
+            hex[2 * i] = digits[digest[i] >> 4];
+            hex[2 * i + 1] = digits[digest[i] & 15];
+        }
+        hex[64] = L'\0';
+        return true;
+    }
+    static std::wstring Prefix(IntentPropertyKind kind, const wchar_t* hash) {
+        std::wstring name = kNamespace;
+        name += KindLetter(kind);
+        name += L'.';
+        name += hash;
+        name += L'.';
+        return name;
+    }
+    ULONGLONG Next() noexcept {
+        ULONGLONG previous = sequence_.load(std::memory_order_relaxed);
+        do {
+            if (previous == std::numeric_limits<ULONGLONG>::max())
+                return 0;
+        } while (!sequence_.compare_exchange_weak(previous, previous + 1,
+                                                  std::memory_order_relaxed));
+        return previous + 1;
+    }
+    static size_t Prune(HWND anchor,
+                        Snapshot& snapshot,
+                        ULONGLONG now) noexcept {
+        size_t active = 0;
+        for (const auto& item : snapshot.items) {
+            if (!item.expiry || item.expiry <= now)
+                RemovePropW(anchor, item.name.c_str());
+            else
+                ++active;
+        }
+        return active;
+    }
+    struct Scan {
+        IntentPropertyChannel* self;
+        const wchar_t* prefix;
+        size_t prefixLength;
+        ULONGLONG now;
+        bool consumed = false;
+    };
+    static BOOL CALLBACK ConsumeWindow(HWND window, LPARAM data) noexcept {
+        auto& scan = *reinterpret_cast<Scan*>(data);
+        if (HasWindowClass(window, L"CabinetWClass"))
+            scan.consumed = scan.self->ConsumePrefix(
+                window, scan.prefix, scan.prefixLength, scan.now);
+        return !scan.consumed;
+    }
+    bool ConsumePrefix(HWND anchor,
+                       const wchar_t* prefix,
+                       size_t length,
+                       ULONGLONG now) noexcept {
+        if (Closing())
+            return false;
+        Snapshot snapshot;
+        snapshot.prefix = prefix;
+        snapshot.prefixLength = length;
+        if (!Read(anchor, snapshot))
+            return false;
+        for (const auto& item : snapshot.items) {
+            if (Closing())
+                return false;
+            const auto expiry =
+                static_cast<ULONGLONG>(reinterpret_cast<ULONG_PTR>(
+                    RemovePropW(anchor, item.name.c_str())));
+            if (expiry > now)
+                return true;
+        }
+        return false;
+    }
+    struct Cleanup {
+        const IntentPropertyChannel* self;
+        bool all;
+        IntentPropertyKind kind;
+        ULONGLONG token;
+    };
+    static BOOL CALLBACK CleanupWindow(HWND window, LPARAM data) noexcept {
+        auto& cleanup = *reinterpret_cast<Cleanup*>(data);
+        try {
+            Snapshot snapshot;
+            Read(window, snapshot);
+            if (snapshot.items.empty())
+                return TRUE;
+            std::wstring suffix = L".";
+            suffix += cleanup.self->origin_;
+            suffix += L'.';
+            if (!cleanup.all)
+                suffix += std::to_wstring(cleanup.token);
+            for (const auto& item : snapshot.items) {
+                constexpr size_t kindOffset = std::size(kNamespace) - 1;
+                constexpr size_t originOffset = kindOffset + 2 + 64;
+                if (item.name.size() <= originOffset ||
+                    item.name[originOffset] != L'.')
+                    continue;
+                if (cleanup.all) {
+                    if (item.name.compare(originOffset, suffix.size(),
+                                          suffix) == 0)
+                        RemovePropW(window, item.name.c_str());
+                } else if (item.name[kindOffset] == KindLetter(cleanup.kind) &&
+                           item.name.compare(originOffset, std::wstring::npos,
+                                             suffix) == 0)
+                    RemovePropW(window, item.name.c_str());
             }
-            pTabs->Release();
+        } catch (...) {
         }
-        pTabCond->Release();
-    }
-    pRoot->Release();
-    return pSelected;
-}
-
-static bool SwitchToExistingTab(IShellWindows* pShellWindows, IUIAutomation* pUia, HWND mainHwnd,
-                                const std::wstring& normalizedTarget, const std::wstring& rawTargetPath) {
-    int matchingIndex = -1;
-    std::wstring matchingLocationName;
-    int tabIdx = 0;
-
-    long count = 0;
-    if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-        for (long i = 0; i < count; i++) {
-            VARIANT idx;
-            VariantInit(&idx);
-            idx.vt = VT_I4;
-            idx.lVal = i;
-            IDispatch* pDisp = NULL;
-            if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                IWebBrowser2* pBrowser = NULL;
-                if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                    SHANDLE_PTR hwnd = 0;
-                    if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == mainHwnd) {
-                        BSTR locUrl = NULL, locName = NULL;
-                        pBrowser->get_LocationURL(&locUrl);
-                        pBrowser->get_LocationName(&locName);
-                        std::wstring normUrl = NormalizePath(BstrToWstring(locUrl));
-                        std::wstring normSelf = NormalizePath(GetSelfPathFromWebBrowser(pBrowser));
-                        std::wstring nameStr = BstrToWstring(locName);
-                        if (locUrl) SysFreeString(locUrl);
-                        if (locName) SysFreeString(locName);
-
-                        if ((!normUrl.empty() && normUrl == normalizedTarget) ||
-                            (!normSelf.empty() && normSelf == normalizedTarget)) {
-                            matchingIndex = tabIdx;
-                            matchingLocationName = nameStr;
-                            pBrowser->Release();
-                            pDisp->Release();
-                            break;
-                        }
-                        tabIdx++;
-                    }
-                    pBrowser->Release();
-                }
-                pDisp->Release();
-            }
-        }
+        return TRUE;
     }
 
-    if (matchingIndex < 0) return false;
-    return SelectTabByNameOrIndex(pUia, mainHwnd, matchingIndex, matchingLocationName, rawTargetPath);
-}
-
-static void ForceForegroundWindow(HWND targetHwnd);
-
-static HWND SwitchToExistingTabAcrossWindows(IShellWindows* pShellWindows, IUIAutomation* pUia,
-                                             HWND excludeHwnd,
-                                             const std::wstring& normalizedTarget,
-                                             const std::wstring& rawTargetPath,
-                                             bool focusWindow) {
-    long count = 0;
-    if (FAILED(pShellWindows->get_Count(&count))) return NULL;
-
-    std::vector<HWND> windows;
-    for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt = VT_I4;
-        idx.lVal = i;
-        IDispatch* pDisp = NULL;
-        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-            IWebBrowser2* pBrowser = NULL;
-            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                BSTR fullName = NULL;
-                if (SUCCEEDED(pBrowser->get_FullName(&fullName)) && fullName) {
-                    std::wstring fn = ToLower(BstrToWstring(fullName));
-                    SysFreeString(fullName);
-                    if (fn.size() >= 12 && fn.compare(fn.size() - 12, 12, L"explorer.exe") == 0) {
-                        SHANDLE_PTR hwnd = 0;
-                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
-                            HWND candidate = reinterpret_cast<HWND>(hwnd);
-                            if (candidate != excludeHwnd &&
-                                std::find(windows.begin(), windows.end(), candidate) == windows.end()) {
-                                windows.push_back(candidate);
-                            }
-                        }
-                    }
-                }
-                pBrowser->Release();
-            }
-            pDisp->Release();
-        }
-    }
-
-    for (HWND w : windows) {
-        if (SwitchToExistingTab(pShellWindows, pUia, w, normalizedTarget, rawTargetPath)) {
-            if (focusWindow) {
-                ForceForegroundWindow(w);
-            }
-            return w;
-        }
-    }
-    return NULL;
-}
-
-static bool ReuseOpenHomeTab(IShellWindows* pShellWindows, IUIAutomation* pUia, HWND mainHwnd,
-                             const std::wstring& navTarget, bool switchToTab, bool enableLogging) {
-    int tabIdx = 0;
-    long count = 0;
-    if (FAILED(pShellWindows->get_Count(&count))) return false;
-
-    for (long i = 0; i < count; i++) {
-        VARIANT idx;
-        VariantInit(&idx);
-        idx.vt = VT_I4;
-        idx.lVal = i;
-        IDispatch* pDisp = NULL;
-        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-            IWebBrowser2* pBrowser = NULL;
-            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                SHANDLE_PTR hwnd = 0;
-                if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == mainHwnd) {
-                    if (IsHomeTab(pBrowser)) {
-                        BSTR locName = NULL;
-                        pBrowser->get_LocationName(&locName);
-                        std::wstring nameStr = BstrToWstring(locName);
-                        if (locName) SysFreeString(locName);
-
-                        if (enableLogging) {
-                            Wh_Log(L"Reusing open Home tab (idx=%d) for: %s", tabIdx, navTarget.c_str());
-                        }
-                        if (switchToTab) {
-                            SelectTabByNameOrIndex(pUia, mainHwnd, tabIdx, nameStr, L"");
-                        }
-                        NavigateBrowserTo(pBrowser, navTarget);
-                        pBrowser->Release();
-                        pDisp->Release();
-                        return true;
-                    }
-                    tabIdx++;
-                }
-                pBrowser->Release();
-            }
-            pDisp->Release();
-        }
-    }
-    return false;
-}
-
-static void NavigateUpOneLevel(IWebBrowser2* pBrowser, bool enableLogging) {
-    if (!pBrowser) return;
-
-    std::wstring currentNorm = NormalizePath(GetSelfPathFromWebBrowser(pBrowser));
-    if (currentNorm.empty()) {
-        if (enableLogging) {
-            Wh_Log(L"Cannot go up: current folder path is empty (e.g. Home).");
-        }
-        return;
-    }
-
-    IDispatch* pDocDisp = NULL;
-    if (FAILED(pBrowser->get_Document(&pDocDisp)) || !pDocDisp) return;
-
-    IShellFolderViewDual* pFolderView = NULL;
-    HRESULT hr = pDocDisp->QueryInterface(IID_IShellFolderViewDual, (void**)&pFolderView);
-    pDocDisp->Release();
-    if (FAILED(hr) || !pFolderView) return;
-
-    Folder* pFolder = NULL;
-    hr = pFolderView->get_Folder(&pFolder);
-    pFolderView->Release();
-    if (FAILED(hr) || !pFolder) return;
-
-    Folder* pParent = NULL;
-    hr = pFolder->get_ParentFolder(&pParent);
-    pFolder->Release();
-    if (FAILED(hr) || !pParent) return;
-
-    Folder2* pParent2 = NULL;
-    hr = pParent->QueryInterface(IID_Folder2, (void**)&pParent2);
-    pParent->Release();
-    if (FAILED(hr) || !pParent2) return;
-
-    FolderItem* pSelf = NULL;
-    std::wstring parentPath;
-    if (SUCCEEDED(pParent2->get_Self(&pSelf)) && pSelf) {
-        BSTR pathBstr = NULL;
-        if (SUCCEEDED(pSelf->get_Path(&pathBstr)) && pathBstr) {
-            parentPath = BstrToWstring(pathBstr);
-            SysFreeString(pathBstr);
-        }
-        pSelf->Release();
-    }
-    pParent2->Release();
-
-    std::wstring parentNorm = NormalizePath(parentPath);
-    if (parentPath.empty() || parentNorm == currentNorm) {
-        if (enableLogging) {
-            Wh_Log(L"Cannot go up further from: %s", currentNorm.c_str());
-        }
-        return;
-    }
-
-    std::wstring navTarget = ConvertToNavigableTarget(parentPath);
-    if (enableLogging) {
-        Wh_Log(L"Navigating up to parent folder: %s", navTarget.c_str());
-    }
-    NavigateBrowserTo(pBrowser, navTarget);
-}
-
-static void ForceForegroundWindow(HWND targetHwnd) {
-    if (!targetHwnd) return;
-    if (IsIconic(targetHwnd)) {
-        ShowWindow(targetHwnd, SW_RESTORE);
-    }
-
-    HWND fgHwnd = GetForegroundWindow();
-    DWORD fgThread = fgHwnd ? GetWindowThreadProcessId(fgHwnd, NULL) : 0;
-    DWORD curThread = GetCurrentThreadId();
-    DWORD targetThread = GetWindowThreadProcessId(targetHwnd, NULL);
-
-    bool attachedFg = false;
-    bool attachedTarget = false;
-    if (fgThread && fgThread != curThread) {
-        attachedFg = AttachThreadInput(curThread, fgThread, TRUE) != 0;
-    }
-    if (targetThread && targetThread != curThread && targetThread != fgThread) {
-        attachedTarget = AttachThreadInput(curThread, targetThread, TRUE) != 0;
-    }
-
-    BringWindowToTop(targetHwnd);
-    SetForegroundWindow(targetHwnd);
-    SetActiveWindow(targetHwnd);
-
-    if (GetForegroundWindow() != targetHwnd) {
-        SetWindowPos(targetHwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-        SetWindowPos(targetHwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-        SetForegroundWindow(targetHwnd);
-    }
-
-    if (attachedTarget) AttachThreadInput(curThread, targetThread, FALSE);
-    if (attachedFg) AttachThreadInput(curThread, fgThread, FALSE);
-}
-
-static void LaunchNewExplorerWindow(IShellWindows* pShellWindows, const std::wstring& navTarget,
-                                    bool focusNewWindow, const ModSettings& settings) {
-    std::unordered_set<HWND> existingWindows;
-    if (focusNewWindow && pShellWindows) {
-        long count = 0;
-        if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-            for (long i = 0; i < count; i++) {
-                VARIANT idx;
-                VariantInit(&idx);
-                idx.vt = VT_I4;
-                idx.lVal = i;
-                IDispatch* pDisp = NULL;
-                if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                    IWebBrowser2* pBrowser = NULL;
-                    if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                        SHANDLE_PTR hwnd = 0;
-                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
-                            existingWindows.insert(reinterpret_cast<HWND>(hwnd));
-                        }
-                        pBrowser->Release();
-                    }
-                    pDisp->Release();
-                }
-            }
-        }
-    }
-
-    if (focusNewWindow) {
-        AllowSetForegroundWindow(ASFW_ANY);
-    }
-    g_allowNewWindowUntilTick.store(GetTickCount() + 2500);
-    ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
-
-    if (!focusNewWindow || !pShellWindows) return;
-
-    const int pollStepMs = 5;
-    const int maxAttempts = 240; // max 1200 ms, returns immediately once found
-    for (int attempt = 0; attempt < maxAttempts; attempt++) {
-        Sleep(pollStepMs);
-        HWND newHwnd = NULL;
-        long count = 0;
-        if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-            for (long i = 0; i < count; i++) {
-                VARIANT idx;
-                VariantInit(&idx);
-                idx.vt = VT_I4;
-                idx.lVal = i;
-                IDispatch* pDisp = NULL;
-                if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                    IWebBrowser2* pBrowser = NULL;
-                    if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                        SHANDLE_PTR hwnd = 0;
-                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && hwnd != 0) {
-                            HWND candidate = reinterpret_cast<HWND>(hwnd);
-                            if (existingWindows.find(candidate) == existingWindows.end()) {
-                                newHwnd = candidate;
-                                pBrowser->Release();
-                                pDisp->Release();
-                                break;
-                            }
-                        }
-                        pBrowser->Release();
-                    }
-                    pDisp->Release();
-                }
-            }
-        }
-        if (newHwnd) {
-            ForceForegroundWindow(newHwnd);
-            if (settings.enableLogging) {
-                Wh_Log(L"Focused new Explorer window HWND: %p (fg=%p)", newHwnd, GetForegroundWindow());
-            }
-            return;
-        }
-    }
-}
-
-static void OpenFolderInTabOrWindow(IShellWindows* pShellWindows, IUIAutomation* pUia,
-                                    const ModSettings& settings, HWND clickedRootHwnd,
-                                    bool isDesktopClick, const std::wstring& rawInputPath,
-                                    bool isMiddleClick, bool shiftHeld,
-                                    IWebBrowser2* pClickedBrowser,
-                                    HWND excludeHwnd = NULL,
-                                    bool ctrlHeld = false,
-                                    bool hasRefPt = false,
-                                    POINT refPt = {0, 0}) {
-    std::wstring rawTargetPath = rawInputPath;
-    if (IsShortcutFile(rawInputPath)) {
-        std::wstring resolved = ResolveShortcutTarget(rawInputPath);
-        if (!resolved.empty() && IsFolderOrVirtualShellFolder(resolved)) {
-            if (settings.enableLogging) {
-                Wh_Log(L"Resolved shortcut: %s -> %s", rawInputPath.c_str(), resolved.c_str());
-            }
-            rawTargetPath = resolved;
-        } else {
-            if (!isMiddleClick) {
-                ShellExecuteW(NULL, L"open", rawInputPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
-            }
-            return;
-        }
-    }
-
-    bool isVirtual = IsVirtualShellFolder(rawTargetPath);
-    std::wstring navTarget = ConvertToNavigableTarget(rawTargetPath);
-    std::wstring normalizedTarget = NormalizePath(rawTargetPath);
-    bool openInBackground = isMiddleClick && settings.middleClickOpenInBackground;
-    bool focusNewWindow = settings.focusWindow && !openInBackground;
-
-    if (!IsFolderOrVirtualShellFolder(rawTargetPath)) {
-        if (!isMiddleClick) {
-            DWORD attr = GetFileAttributesW(rawTargetPath.c_str());
-            if (attr != INVALID_FILE_ATTRIBUTES && ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0)) {
-                ShellExecuteW(NULL, L"open", rawTargetPath.c_str(), NULL, NULL, SW_SHOWNORMAL);
-            }
-        }
-        return;
-    }
-
-    if (shiftHeld && settings.shiftOpensNewWindow) {
-        if (settings.enableLogging) {
-            Wh_Log(L"Shift held; opening in new window: %s", rawTargetPath.c_str());
-        }
-        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
-        return;
-    }
-
-    if (isVirtual && !settings.includeVirtualFolders) {
-        if (settings.enableLogging) {
-            Wh_Log(L"Skipping virtual folder due to settings: %s", rawTargetPath.c_str());
-        }
-        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
-        return;
-    }
-
-    if (IsPathBlockedByFilter(normalizedTarget, settings)) {
-        if (settings.enableLogging) {
-            Wh_Log(L"Path blocked by filter (mode=%s); opening in new window: %s",
-                   settings.pathFilterMode.c_str(), rawTargetPath.c_str());
-        }
-        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
-        return;
-    }
-
-    HWND mainHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, clickedRootHwnd,
-                                            isDesktopClick, excludeHwnd, settings.preferSameMonitor,
-                                            hasRefPt, refPt);
-    if (!mainHwnd) {
-        if (settings.enableLogging) {
-            Wh_Log(L"No existing Explorer window found; opening new window.");
-        }
-        LaunchNewExplorerWindow(pShellWindows, navTarget, focusNewWindow, settings);
-        return;
-    }
-
-    if (settings.enableLogging) {
-        Wh_Log(L"Target Explorer HWND: %p (mode=%s, middle=%d, sameMon=%d)",
-               mainHwnd, settings.targetWindow.c_str(), isMiddleClick ? 1 : 0,
-               settings.preferSameMonitor ? 1 : 0);
-    }
-
-    bool bypassDedup = ctrlHeld && settings.ctrlBypassDeduplicate;
-    bool deduplicate = !bypassDedup && (isMiddleClick ? settings.middleClickDeduplicate : settings.deduplicateTabs);
-
-    if (deduplicate && settings.deduplicateAcrossWindows) {
-        HWND matchedWin = SwitchToExistingTabAcrossWindows(pShellWindows, pUia, excludeHwnd,
-                                                           normalizedTarget, rawTargetPath,
-                                                           settings.focusWindow && !openInBackground);
-        if (matchedWin) {
-            if (settings.enableLogging) {
-                Wh_Log(L"Switched to existing tab across windows (hwnd=%p) for: %s",
-                       matchedWin, normalizedTarget.c_str());
-            }
-            return;
-        }
-    }
-
-    if (settings.focusWindow && !openInBackground) {
-        ShowWindow(mainHwnd, SW_RESTORE);
-        SetForegroundWindow(mainHwnd);
-        Sleep(15);
-    }
-
-    if (deduplicate && !settings.deduplicateAcrossWindows &&
-        SwitchToExistingTab(pShellWindows, pUia, mainHwnd, normalizedTarget, rawTargetPath)) {
-        if (settings.enableLogging) {
-            Wh_Log(L"Switched to existing tab for: %s", normalizedTarget.c_str());
-        }
-        return;
-    }
-
-    if (!isDesktopClick && !isMiddleClick &&
-        settings.explorerDoubleClickMode == L"deduplicateonly" &&
-        pClickedBrowser) {
-        if (settings.enableLogging) {
-            Wh_Log(L"Navigating current tab in-place to: %s", navTarget.c_str());
-        }
-        NavigateBrowserTo(pClickedBrowser, navTarget);
-        return;
-    }
-
-    if (!openInBackground && settings.reuseHomeTab &&
-        ReuseOpenHomeTab(pShellWindows, pUia, mainHwnd, navTarget, true, settings.enableLogging)) {
-        return;
-    }
-
-    std::unordered_set<HWND> existingTabKeys;
-    int beforeCount = 0;
-
-    long count = 0;
-    if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-        for (long i = 0; i < count; i++) {
-            VARIANT idx;
-            VariantInit(&idx);
-            idx.vt = VT_I4;
-            idx.lVal = i;
-            IDispatch* pDisp = NULL;
-            if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                IWebBrowser2* pBrowser = NULL;
-                if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                    SHANDLE_PTR hwnd = 0;
-                    if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == mainHwnd) {
-                        beforeCount++;
-                        HWND tabKey = GetUniqueTabKey(pBrowser, mainHwnd);
-                        if (tabKey) {
-                            existingTabKeys.insert(tabKey);
-                        }
-                    }
-                    pBrowser->Release();
-                }
-                pDisp->Release();
-            }
-        }
-    }
-
-    if (settings.maxTabsPerWindow > 0 && beforeCount >= settings.maxTabsPerWindow) {
-        if (settings.enableLogging) {
-            Wh_Log(L"Max tabs reached (%d >= %d); opening in new window.", beforeCount, settings.maxTabsPerWindow);
-        }
-        g_allowNewWindowUntilTick.store(GetTickCount() + 2500);
-        ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
-        return;
-    }
-
-    IUIAutomationElement* pPrevSelectedTab = NULL;
-    if (openInBackground) {
-        pPrevSelectedTab = GetCurrentlySelectedTabElement(pUia, mainHwnd);
-    }
-
-    if (!InvokeNewTabButton(pUia, mainHwnd)) {
-        if (pPrevSelectedTab) pPrevSelectedTab->Release();
-        if (settings.enableLogging) {
-            Wh_Log(L"Failed to invoke New Tab button; falling back to new window.");
-        }
-        g_allowNewWindowUntilTick.store(GetTickCount() + 2500);
-        ShellExecuteW(NULL, L"open", L"explorer.exe", (L"\"" + navTarget + L"\"").c_str(), NULL, SW_SHOWNORMAL);
-        return;
-    }
-
-    int maxAttempts = std::max(1, settings.pollTimeoutMs / settings.pollIntervalMs);
-    IWebBrowser2* pNewTab = NULL;
-
-    for (int attempt = 0; attempt < maxAttempts && !pNewTab; attempt++) {
-        Sleep(settings.pollIntervalMs);
-        int currentCount = 0;
-        IWebBrowser2* pLastCandidate = NULL;
-
-        if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-            for (long i = 0; i < count; i++) {
-                VARIANT idx;
-                VariantInit(&idx);
-                idx.vt = VT_I4;
-                idx.lVal = i;
-                IDispatch* pDisp = NULL;
-                if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                    IWebBrowser2* pBrowser = NULL;
-                    if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                        SHANDLE_PTR hwnd = 0;
-                        if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == mainHwnd) {
-                            currentCount++;
-                            HWND tabKey = GetUniqueTabKey(pBrowser, mainHwnd);
-                            if (tabKey && existingTabKeys.find(tabKey) == existingTabKeys.end()) {
-                                if (pNewTab) pNewTab->Release();
-                                pNewTab = pBrowser;
-                                pNewTab->AddRef();
-                            } else if (!tabKey && currentCount > beforeCount) {
-                                if (pLastCandidate) pLastCandidate->Release();
-                                pLastCandidate = pBrowser;
-                                pLastCandidate->AddRef();
-                            }
-                        }
-                        pBrowser->Release();
-                    }
-                    pDisp->Release();
-                }
-            }
-        }
-
-        if (!pNewTab && currentCount > beforeCount && pLastCandidate) {
-            pNewTab = pLastCandidate;
-            pLastCandidate = NULL;
-        }
-        if (pLastCandidate) pLastCandidate->Release();
-    }
-
-    if (pNewTab) {
-        if (openInBackground && pPrevSelectedTab) {
-            SelectTabElement(pPrevSelectedTab);
-        }
-        if (settings.busyWaitMs > 0) {
-            const int waitStep = 10;
-            int maxWaitSteps = (settings.busyWaitMs + waitStep - 1) / waitStep;
-            for (int w = 0; w < maxWaitSteps; w++) {
-                VARIANT_BOOL busy = VARIANT_FALSE;
-                if (SUCCEEDED(pNewTab->get_Busy(&busy)) && busy == VARIANT_FALSE) {
-                    break;
-                }
-                Sleep(waitStep);
-            }
-        }
-        if (settings.enableLogging) {
-            Wh_Log(L"Navigating new tab to: %s", navTarget.c_str());
-        }
-        NavigateBrowserTo(pNewTab, navTarget);
-        pNewTab->Release();
-    } else if (settings.enableLogging) {
-        Wh_Log(L"Timed out waiting for new tab (beforeCount=%d, timeout=%dms).",
-               beforeCount, settings.pollTimeoutMs);
-    }
-
-    if (pPrevSelectedTab) pPrevSelectedTab->Release();
-}
-
-static void ProcessDoubleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT clickPt,
-                               bool isDesktopClick, bool shiftHeld, bool ctrlHeld) {
-    ModSettings settings = GetSettings();
-    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-
-    IShellWindows* pShellWindows = NULL;
-    IUIAutomation* pUia = NULL;
-
-    if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, NULL, CLSCTX_ALL, IID_IShellWindows, (void**)&pShellWindows)) && pShellWindows) {
-        IWebBrowser2* pClickedBrowser = NULL;
-        std::wstring rawTargetPath;
-
-        if (!isDesktopClick) {
-            pClickedBrowser = FindBrowserForClick(pShellWindows, clickedRootHwnd, clickedHwnd);
-            if (pClickedBrowser) {
-                rawTargetPath = GetSelectedPathFromWebBrowser(pClickedBrowser);
-            } else {
-                rawTargetPath = GetSelectedPathForSource(pShellWindows, clickedRootHwnd, false);
-            }
-        } else {
-            rawTargetPath = GetSelectedPathForSource(pShellWindows, clickedRootHwnd, true);
-        }
-
-        if (rawTargetPath.empty()) {
-            if (!isDesktopClick && settings.doubleClickEmptyToGoUp && pClickedBrowser) {
-                NavigateUpOneLevel(pClickedBrowser, settings.enableLogging);
-            }
-        } else if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation, (void**)&pUia)) && pUia) {
-            if (settings.enableLogging) {
-                Wh_Log(L"Double-click target: %s (desktop=%d, shift=%d, ctrl=%d)",
-                       rawTargetPath.c_str(), isDesktopClick ? 1 : 0,
-                       shiftHeld ? 1 : 0, ctrlHeld ? 1 : 0);
-            }
-            OpenFolderInTabOrWindow(pShellWindows, pUia, settings, clickedRootHwnd, isDesktopClick,
-                                    rawTargetPath, false, shiftHeld, pClickedBrowser,
-                                    NULL, ctrlHeld, true, clickPt);
-            pUia->Release();
-        }
-
-        if (pClickedBrowser) {
-            pClickedBrowser->Release();
-        }
-        pShellWindows->Release();
-    }
-
-    CoUninitialize();
-    Sleep(80);
-    g_isHandling.store(false);
-}
-
-static void ProcessMiddleClick(HWND clickedRootHwnd, HWND clickedHwnd, POINT clickPt,
-                               bool isDesktopClick, bool ctrlHeld) {
-    ModSettings settings = GetSettings();
-    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-
-    IShellWindows* pShellWindows = NULL;
-    IUIAutomation* pUia = NULL;
-
-    if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation, (void**)&pUia)) && pUia) {
-        std::wstring itemName = GetItemNameAtPoint(pUia, clickPt);
-        if (!itemName.empty()) {
-            if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, NULL, CLSCTX_ALL, IID_IShellWindows, (void**)&pShellWindows)) && pShellWindows) {
-                IWebBrowser2* pSourceBrowser = isDesktopClick
-                    ? FindDesktopBrowser(pShellWindows)
-                    : FindBrowserForClick(pShellWindows, clickedRootHwnd, clickedHwnd);
-
-                if (pSourceBrowser) {
-                    std::wstring rawTargetPath = GetItemPathByNameFromWebBrowser(pSourceBrowser, itemName);
-                    pSourceBrowser->Release();
-
-                    if (!rawTargetPath.empty() &&
-                        (IsFolderOrVirtualShellFolder(rawTargetPath) || IsShortcutFile(rawTargetPath))) {
-                        if (settings.enableLogging) {
-                            Wh_Log(L"Middle-click target: %s (desktop=%d, ctrl=%d)",
-                                   rawTargetPath.c_str(), isDesktopClick ? 1 : 0, ctrlHeld ? 1 : 0);
-                        }
-                        OpenFolderInTabOrWindow(pShellWindows, pUia, settings, clickedRootHwnd, isDesktopClick,
-                                                rawTargetPath, true, false, NULL,
-                                                NULL, ctrlHeld, true, clickPt);
-                    }
-                }
-                pShellWindows->Release();
-            }
-        }
-        pUia->Release();
-    }
-
-    CoUninitialize();
-    Sleep(80);
-    g_isHandling.store(false);
-}
-
-static LRESULT CALLBACK MouseHookProc(int nCode, WPARAM wParam, LPARAM lParam) {
-    if (nCode >= 0) {
-        if (wParam == WM_LBUTTONDOWN) {
-            g_lButtonDown.store(true);
-        } else if (wParam == WM_LBUTTONUP) {
-            g_lButtonDown.store(false);
-            g_lastLButtonUpTick.store(GetTickCount());
-        } else if (wParam == WM_MBUTTONUP && g_swallowNextMButtonUp.exchange(false)) {
-            return 1;
-        }
-    }
-    if (nCode >= 0 && !g_isHandling.load()) {
-        MSLLHOOKSTRUCT* pStruct = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
-
-        if (wParam == WM_MBUTTONDOWN && g_middleClickNewTab.load()) {
-            HWND hwnd = WindowFromPoint(pStruct->pt);
-            std::wstring cls = GetWindowClassNameStr(hwnd);
-            if (cls == L"SysListView32" || cls == L"DirectUIHWND") {
-                HWND rootHwnd = GetAncestor(hwnd, GA_ROOT);
-                std::wstring rootCls = GetWindowClassNameStr(rootHwnd);
-                if (rootCls == L"CabinetWClass" || rootCls == L"Progman" || rootCls == L"WorkerW") {
-                    bool isDesktopClick = (rootCls == L"Progman" || rootCls == L"WorkerW");
-                    if (!isDesktopClick && g_middleClickUseNativeExplorer.load()) {
-                        return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
-                    }
-                    if (!isDesktopClick || g_middleClickCaptureDesktop.load()) {
-                        bool ctrlHeld = g_ctrlBypassDeduplicate.load() && ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-                        g_isHandling.store(true);
-                        g_swallowNextMButtonUp.store(true);
-                        std::thread(ProcessMiddleClick, rootHwnd, hwnd, pStruct->pt, isDesktopClick, ctrlHeld).detach();
-                        return 1;
-                    }
-                }
-            }
-        } else if (wParam == WM_LBUTTONDOWN) {
-            DWORD now = GetTickCount();
-            UINT dblTime = GetDoubleClickTime();
-            int dx = abs(pStruct->pt.x - g_lastClickPos.x);
-            int dy = abs(pStruct->pt.y - g_lastClickPos.y);
-
-            if ((now - g_lastClickTime) <= dblTime && dx <= 4 && dy <= 4) {
-                g_lastClickTime = 0;
-                HWND hwnd = WindowFromPoint(pStruct->pt);
-                std::wstring cls = GetWindowClassNameStr(hwnd);
-
-                if (cls == L"SysListView32" || cls == L"DirectUIHWND") {
-                    HWND rootHwnd = GetAncestor(hwnd, GA_ROOT);
-                    std::wstring rootCls = GetWindowClassNameStr(rootHwnd);
-
-                    if (rootCls == L"CabinetWClass" || rootCls == L"Progman" || rootCls == L"WorkerW") {
-                        bool isDesktopClick = (rootCls == L"Progman" || rootCls == L"WorkerW");
-                        if (isDesktopClick && !g_captureDesktop.load()) {
-                            return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
-                        }
-                        bool shiftHeld = g_shiftOpensNewWindow.load() && ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
-                        bool ctrlHeld = g_ctrlBypassDeduplicate.load() && ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
-                        g_isHandling.store(true);
-                        std::thread(ProcessDoubleClick, rootHwnd, hwnd, pStruct->pt, isDesktopClick, shiftHeld, ctrlHeld).detach();
-                        return 1;
-                    }
-                }
-            } else {
-                g_lastClickTime = now;
-                g_lastClickPos = pStruct->pt;
-            }
-        }
-    }
-    return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
-}
-
-static bool HasOtherExplorerWindow(HWND excludeHwnd) {
-    HWND w = NULL;
-    while ((w = FindWindowExW(NULL, w, L"CabinetWClass", NULL)) != NULL) {
-        if (w != excludeHwnd && IsWindowVisible(w)) {
+   public:
+    IntentPropertyChannel() noexcept = default;
+    ~IntentPropertyChannel() = default;
+    IntentPropertyChannel(const IntentPropertyChannel&) = delete;
+    IntentPropertyChannel& operator=(const IntentPropertyChannel&) = delete;
+
+    bool Initialize() noexcept {
+        static_assert(sizeof(ULONG_PTR) == sizeof(ULONGLONG),
+                      "Intent channel requires x64");
+        if (Closing())
+            return false;
+        if (Ready())
             return true;
+        GUID guid{};
+        if (FAILED(CoCreateGuid(&guid)) ||
+            !StringFromGUID2(guid, origin_,
+                             static_cast<int>(std::size(origin_))))
+            return false;
+        ready_.store(true, std::memory_order_release);
+        return true;
+    }
+    bool Ready() const noexcept {
+        return ready_.load(std::memory_order_acquire) && !Closing();
+    }
+    bool Closing() const noexcept {
+        return closing_.load(std::memory_order_acquire);
+    }
+
+    ULONGLONG Publish(HWND anchor,
+                      IntentPropertyKind kind,
+                      PCIDLIST_ABSOLUTE pidl,
+                      ULONGLONG now) noexcept {
+        if (!Ready() || !anchor || !ValidKind(kind) ||
+            now > std::numeric_limits<ULONGLONG>::max() - kLifetime)
+            return 0;
+        wchar_t hash[65];
+        if (!Hash(pidl, hash))
+            return 0;
+        try {
+            Snapshot before;
+            if (!Read(anchor, before) ||
+                Prune(anchor, before, now) >= kCapacity || Closing())
+                return 0;
+            const ULONGLONG token = Next();
+            if (!token)
+                return 0;
+            std::wstring name = Prefix(kind, hash);
+            name += origin_;
+            name += L'.';
+            name += std::to_wstring(token);
+            if (Closing() ||
+                !SetPropW(anchor, name.c_str(),
+                          reinterpret_cast<HANDLE>(
+                              static_cast<ULONG_PTR>(now + kLifetime))))
+                return 0;
+            if (Closing()) {
+                RemovePropW(anchor, name.c_str());
+                return 0;
+            }
+            Snapshot after;
+            if (!Read(anchor, after) || Prune(anchor, after, now) > kCapacity ||
+                Closing()) {
+                RemovePropW(anchor, name.c_str());
+                return 0;
+            }
+            return token;
+        } catch (...) {
+            return 0;
         }
+    }
+    bool Consume(IntentPropertyKind kind,
+                 PCIDLIST_ABSOLUTE pidl,
+                 ULONGLONG now) noexcept {
+        if (!Ready() || !pidl || !ValidKind(kind))
+            return false;
+        wchar_t hash[65];
+        if (!Hash(pidl, hash))
+            return false;
+        try {
+            std::wstring prefix = Prefix(kind, hash);
+            Scan scan{this, prefix.c_str(), prefix.size(), now};
+            EnumWindows(ConsumeWindow, reinterpret_cast<LPARAM>(&scan));
+            return scan.consumed;
+        } catch (...) {
+            return false;
+        }
+    }
+    void Cancel(IntentPropertyKind kind, ULONGLONG token) noexcept {
+        if (!ready_.load(std::memory_order_acquire) || !token ||
+            !ValidKind(kind))
+            return;
+        Cleanup cleanup{this, false, kind, token};
+        EnumWindows(CleanupWindow, reinterpret_cast<LPARAM>(&cleanup));
+    }
+    void Close() noexcept {
+        closing_.store(true, std::memory_order_release);
+        if (!ready_.load(std::memory_order_acquire))
+            return;
+        Cleanup cleanup{this, true, IntentPropertyKind::Window, 0};
+        EnumWindows(CleanupWindow, reinterpret_cast<LPARAM>(&cleanup));
+    }
+};
+
+enum class DestinationKind { Unavailable, ShellAlias, ControlPanel, Folder };
+
+constexpr wchar_t FoldShellAscii(wchar_t c) noexcept {
+    return c >= L'A' && c <= L'Z' ? c + (L'a' - L'A') : c;
+}
+constexpr bool ShellPrefixEqual(std::wstring_view value,
+                                std::wstring_view prefix) noexcept {
+    if (value.size() < prefix.size())
+        return false;
+    for (size_t i = 0; i < prefix.size(); ++i)
+        if (FoldShellAscii(value[i]) != FoldShellAscii(prefix[i]))
+            return false;
+    return true;
+}
+constexpr DestinationKind ClassifyShellDestination(
+    std::wstring_view address) noexcept {
+    if (address.empty())
+        return DestinationKind::Unavailable;
+    if (ShellPrefixEqual(address, L"shell:::{"))
+        return DestinationKind::ShellAlias;
+    constexpr std::array roots = {
+        std::wstring_view{L"::{26EE0668-A00A-44D7-9371-BEB064C98683}"},
+        std::wstring_view{L"::{21EC2020-3AEA-1069-A2DD-08002B30309D}"},
+        std::wstring_view{L"::{5399E694-6CE5-4D6C-8FCE-1D8870FDCBA0}"}};
+    if (ShellPrefixEqual(address, L"::{")) {
+        for (size_t offset = 0; offset < address.size();) {
+            auto component = address.substr(offset);
+            for (auto root : roots)
+                if (ShellPrefixEqual(component, root) &&
+                    (component.size() == root.size() ||
+                     component[root.size()] == L'\\' ||
+                     component[root.size()] == L'/'))
+                    return DestinationKind::ControlPanel;
+            size_t next = address.find_first_of(L"\\/", offset);
+            if (next == address.npos)
+                break;
+            offset = next + 1;
+        }
+    }
+    return DestinationKind::Folder;
+}
+
+inline bool IsVirtualShellAddress(std::wstring_view address) noexcept {
+    return ShellPrefixEqual(address, L"::{") ||
+           ShellPrefixEqual(address, L"shell:");
+}
+
+inline bool IsHomeAddress(std::wstring_view address) noexcept {
+    constexpr std::wstring_view kHomeGuid =
+        L"{f874310e-b6b7-47dc-bc84-b9e6b38f5903}";
+    if (address.empty())
+        return false;
+    std::wstring lower(address);
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    return lower == L"::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}" ||
+           lower == L"shell:::{f874310e-b6b7-47dc-bc84-b9e6b38f5903}" ||
+           lower.find(kHomeGuid) != std::wstring::npos;
+}
+
+using Microsoft::WRL::ComPtr;
+struct ShellMemoryDeleter {
+    void operator()(void* p) const noexcept { CoTaskMemFree(p); }
+};
+using OwnedPidl = std::unique_ptr<ITEMIDLIST, ShellMemoryDeleter>;
+using OwnedShellText = std::unique_ptr<wchar_t, ShellMemoryDeleter>;
+
+inline ComPtr<IShellBrowser> AcquireShellBrowser(IDispatch* dispatch) {
+    ComPtr<IServiceProvider> services;
+    ComPtr<IShellBrowser> browser;
+    if (dispatch &&
+        SUCCEEDED(dispatch->QueryInterface(IID_PPV_ARGS(&services))))
+        services->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&browser));
+    return browser;
+}
+
+struct FolderLocation {
+    ComPtr<IDispatch> dispatch;
+    ComPtr<IShellBrowser> browser;
+    HWND tab = nullptr;
+    ComPtr<IShellView> view;
+    OwnedPidl identity;
+    std::wstring address;
+};
+
+class ShellTabCatalog {
+    ComPtr<IShellWindows> windows_;
+    ULONGLONG nextConnectAttempt_ = 0;
+    const DWORD apartmentThread_ = GetCurrentThreadId();
+
+    bool EnsureConnection() {
+        if (GetCurrentThreadId() != apartmentThread_)
+            return false;
+        if (windows_)
+            return true;
+        if (GetTickCount64() < nextConnectAttempt_)
+            return false;
+        nextConnectAttempt_ = GetTickCount64() + 100;
+        CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+                         IID_PPV_ARGS(&windows_));
+        return windows_ != nullptr;
+    }
+
+    struct TabAccess {
+        HWND frame, tab;
+        ComPtr<IDispatch> dispatch;
+        ComPtr<IShellBrowser> browser;
+    };
+    template <class Visitor>
+    void VisitTabs(Visitor visitor) {
+        if (!EnsureConnection())
+            return;
+        long count = 0;
+        if (FAILED(windows_->get_Count(&count))) {
+            windows_.Reset();
+            return;
+        }
+        for (long index = 0; index < count; ++index) {
+            VARIANT key{};
+            key.vt = VT_I4;
+            key.lVal = index;
+            ComPtr<IDispatch> dispatch;
+            if (FAILED(windows_->Item(key, &dispatch)) || !dispatch)
+                continue;
+            TabAccess access{};
+            access.dispatch = dispatch;
+            access.browser = AcquireShellBrowser(dispatch.Get());
+            if (!access.browser ||
+                FAILED(access.browser->GetWindow(&access.tab)) ||
+                !HasWindowClass(access.tab, L"ShellTabWindowClass"))
+                continue;
+            access.frame = GetAncestor(access.tab, GA_ROOT);
+            if (!HasWindowClass(access.frame, L"CabinetWClass"))
+                continue;
+            if (visitor(access))
+                return;
+        }
+    }
+
+    static std::optional<FolderLocation> Inspect(const TabAccess& access) {
+        FolderLocation result;
+        result.dispatch = access.dispatch;
+        result.browser = access.browser;
+        result.tab = access.tab;
+        ComPtr<IFolderView> folderView;
+        ComPtr<IPersistFolder2> folder;
+        if (FAILED(access.browser->QueryActiveShellView(&result.view)) ||
+            !result.view || FAILED(result.view.As(&folderView)) ||
+            FAILED(folderView->GetFolder(IID_PPV_ARGS(&folder))))
+            return std::nullopt;
+        PIDLIST_ABSOLUTE pidl = nullptr;
+        HRESULT hr = folder->GetCurFolder(&pidl);
+        result.identity.reset(pidl);
+        if (FAILED(hr) || !result.identity)
+            return std::nullopt;
+        PWSTR text = nullptr;
+        hr = SHGetNameFromIDList(result.identity.get(),
+                                 SIGDN_DESKTOPABSOLUTEPARSING, &text);
+        OwnedShellText ownedText(text);
+        if (SUCCEEDED(hr) && ownedText && *ownedText)
+            result.address = ownedText.get();
+        return result;
+    }
+
+   public:
+    ShellTabCatalog() { EnsureConnection(); }
+    ShellTabCatalog(const ShellTabCatalog&) = delete;
+    ShellTabCatalog& operator=(const ShellTabCatalog&) = delete;
+
+    std::optional<TabAccess> FindTab(HWND wanted) {
+        std::optional<TabAccess> result;
+        VisitTabs([&](const TabAccess& access) {
+            if (access.tab != wanted)
+                return false;
+            result = access;
+            return true;
+        });
+        return result;
+    }
+
+    std::optional<FolderLocation> FindFolder(PCIDLIST_ABSOLUTE requested,
+                                             HWND excluded = nullptr,
+                                             HWND onlyFrame = nullptr) {
+        std::optional<FolderLocation> result;
+        if (!requested)
+            return result;
+        VisitTabs([&](const TabAccess& access) {
+            if (onlyFrame && access.frame != onlyFrame)
+                return false;
+            if (!CanHostFrame(access.frame, excluded))
+                return false;
+            auto location = Inspect(access);
+            if (!location || !ILIsEqual(location->identity.get(), requested) ||
+                !CanHostFrame(access.frame, excluded))
+                return false;
+            result = std::move(location);
+            return true;
+        });
+        return result;
+    }
+
+    std::optional<FolderLocation> ReadFrameDestination(HWND target) {
+        if (!IsWindow(target))
+            return std::nullopt;
+        HWND frame = HasWindowClass(target, L"ShellTabWindowClass")
+                         ? GetAncestor(target, GA_ROOT)
+                         : target;
+        if (!HasWindowClass(frame, L"CabinetWClass"))
+            return std::nullopt;
+        HWND wanted =
+            target == frame
+                ? FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr)
+                : target;
+        if (!wanted)
+            return std::nullopt;
+        std::optional<FolderLocation> result;
+        VisitTabs([&](const TabAccess& access) {
+            if (access.frame != frame || access.tab != wanted)
+                return false;
+            result = Inspect(access);
+            if (result && result->address.empty())
+                result.reset();
+            return true;
+        });
+        return result;
+    }
+
+    HWND ChooseRoutingHost(HWND excluded,
+                           const SmartTabsSettings& settings,
+                           HWND preferred = nullptr,
+                           HMONITOR preferredMonitor = nullptr) {
+        if (excluded)
+            excluded = GetAncestor(excluded, GA_ROOT);
+        if (!preferred)
+            preferred = GetAncestor(GetForegroundWindow(), GA_ROOT);
+        if (settings.preferSameMonitor && !preferredMonitor && preferred)
+            preferredMonitor = MonitorFromWindow(preferred, MONITOR_DEFAULTTONEAREST);
+
+        struct Candidate {
+            HWND frame;
+            HMONITOR monitor;
+            bool isPreferred;
+        };
+        std::vector<Candidate> candidates;
+        std::unordered_set<HWND> inspected;
+        VisitTabs([&](const TabAccess& access) {
+            if (!CanHostFrame(access.frame, excluded) ||
+                access.tab != FindWindowExW(access.frame, nullptr,
+                                            L"ShellTabWindowClass", nullptr) ||
+                !inspected.insert(access.frame).second)
+                return false;
+            if (settings.maxTabsPerWindow > 0 &&
+                CountTabsInFrame(access.frame) >= settings.maxTabsPerWindow)
+                return false;
+            auto location = Inspect(access);
+            if (!location || ClassifyShellDestination(location->address) !=
+                                 DestinationKind::Folder ||
+                !CanHostFrame(access.frame, excluded) ||
+                FindWindowExW(access.frame, nullptr, L"ShellTabWindowClass",
+                              nullptr) != access.tab)
+                return false;
+            HMONITOR mon = MonitorFromWindow(access.frame, MONITOR_DEFAULTTONEAREST);
+            candidates.push_back({access.frame, mon, access.frame == preferred});
+            return false;
+        });
+
+        if (candidates.empty())
+            return nullptr;
+
+        auto pickFrom = [&](const std::vector<Candidate>& pool) -> HWND {
+            if (pool.empty()) return nullptr;
+            if (settings.targetWindow == L"lastactive") {
+                for (const auto& c : pool)
+                    if (c.isPreferred) return c.frame;
+                return pool.front().frame;
+            }
+            // "first": stable ordering by earliest window handle / top-level order.
+            HWND chosen = pool.front().frame;
+            for (const auto& c : pool) {
+                if (reinterpret_cast<uintptr_t>(c.frame) <
+                    reinterpret_cast<uintptr_t>(chosen)) {
+                    chosen = c.frame;
+                }
+            }
+            return chosen;
+        };
+
+        if (settings.preferSameMonitor && preferredMonitor) {
+            std::vector<Candidate> sameMon;
+            for (const auto& c : candidates) {
+                if (c.monitor == preferredMonitor) sameMon.push_back(c);
+            }
+            if (HWND match = pickFrom(sameMon)) {
+                return CanHostFrame(match, excluded) ? match : nullptr;
+            }
+        }
+
+        HWND chosen = pickFrom(candidates);
+        return CanHostFrame(chosen, excluded) ? chosen : nullptr;
+    }
+};
+
+inline bool IsShellWindowsServiceCommand(const wchar_t* command) {
+    int count = 0;
+    wchar_t** arguments = CommandLineToArgvW(command, &count);
+    if (!arguments)
+        return false;
+    bool matches = false;
+    if (count >= 3) {
+        std::wstring_view library = arguments[1];
+        size_t separator = library.find_last_of(L"\\/");
+        if (separator != library.npos)
+            library.remove_prefix(separator + 1);
+        matches = _wcsicmp(library.data(),
+                           L"shell32.dll,SHCreateLocalServerRunDll") == 0 &&
+                  _wcsicmp(arguments[2],
+                           L"{9BA05972-F6A8-11CF-A442-00A0C90A8F39}") == 0;
+    }
+    LocalFree(arguments);
+    return matches;
+}
+}  // namespace est
+
+using Microsoft::WRL::ComPtr;
+
+static bool SameFolder(IShellView* view, PCIDLIST_ABSOLUTE requested) {
+    if (!view || !requested)
+        return false;
+    ComPtr<IFolderView> folderView;
+    ComPtr<IPersistFolder2> folder;
+    PIDLIST_ABSOLUTE raw = nullptr;
+    if (FAILED(view->QueryInterface(IID_PPV_ARGS(&folderView))) ||
+        FAILED(folderView->GetFolder(IID_PPV_ARGS(&folder))))
+        return false;
+    const HRESULT hr = folder->GetCurFolder(&raw);
+    est::OwnedPidl actual(raw);
+    return SUCCEEDED(hr) && actual && ILIsEqual(actual.get(), requested);
+}
+
+namespace est {
+struct SelectionSnapshot {
+    OwnedPidl parent;
+    std::vector<OwnedPidl> children;
+};
+}  // namespace est
+
+static bool ApplySelection(IShellView* view,
+                           PCIDLIST_ABSOLUTE expected,
+                           const est::SelectionSnapshot& selection) {
+    if (!view || !expected || !selection.parent ||
+        !ILIsEqual(selection.parent.get(), expected) ||
+        !SameFolder(view, expected))
+        return false;
+    for (size_t i = 0; i < selection.children.size(); ++i) {
+        if (!selection.children[i])
+            return false;
+        UINT select = SVSI_SELECT | SVSI_ENSUREVISIBLE;
+        if (i == 0)
+            select |= SVSI_DESELECTOTHERS | SVSI_FOCUSED;
+        if (FAILED(view->SelectItem(selection.children[i].get(), select)))
+            return false;
+    }
+    return SameFolder(view, expected);
+}
+
+struct ExplorerTabOrder : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetTabIdAtIndex(UINT index, GUID* id) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetTabIndex(const GUID* id,
+                                                  UINT* index) = 0;
+};
+static const GUID kExplorerTabOrderIID = {
+    0x9f8df3b4,
+    0x87ae,
+    0x4631,
+    {0xa7, 0xb2, 0x92, 0x69, 0x51, 0x04, 0xcd, 0x1b}};
+struct ExplorerTabPrefix {
+    IUnknown* host;
+    IUnknown* state;
+    GUID id{};
+};
+static_assert(sizeof(ExplorerTabPrefix) == 32);
+
+using FrameCommand_t = void (*)(void*, WPARAM, LPARAM);
+using FrameTabOrder_t = HRESULT (*)(void*, UINT, IUnknown**);
+using FrameBrowserTab_t = HRESULT (*)(const void*, GUID, void*);
+static FrameCommand_t FrameCommand_Original;
+static FrameTabOrder_t FrameTabOrder_Original;
+static FrameBrowserTab_t FrameBrowserTab_Original;
+static UINT g_activateTabCommand;
+static std::atomic<bool> g_directActivationBroken{false};
+
+static bool SelectTabOnFrameThread(void* frameObject, HWND wanted) {
+    if (g_directActivationBroken || !FrameCommand_Original ||
+        !FrameTabOrder_Original || !FrameBrowserTab_Original ||
+        !IsWindow(wanted))
+        return false;
+    const HWND frame = GetAncestor(wanted, GA_ROOT);
+    if (!est::CanHostFrame(frame))
+        return false;
+    DWORD process = 0;
+    const DWORD thread = GetWindowThreadProcessId(frame, &process);
+    if (process != GetCurrentProcessId() || thread != GetCurrentThreadId() ||
+        !est::HasWindowClass(wanted, L"ShellTabWindowClass"))
+        return false;
+    size_t count = static_cast<size_t>(est::CountTabsInFrame(frame));
+    ComPtr<IUnknown> unverifiedOrder;
+    if (FAILED(FrameTabOrder_Original(frameObject, 0xA221, &unverifiedOrder)) ||
+        !unverifiedOrder)
+        return false;
+    ComPtr<ExplorerTabOrder> order;
+    if (FAILED(unverifiedOrder->QueryInterface(
+            kExplorerTabOrderIID,
+            reinterpret_cast<void**>(order.GetAddressOf()))) ||
+        !order) {
+        if (!g_directActivationBroken.exchange(true))
+            Wh_Log(L"Unsupported Explorer tab-order interface; disabling direct activation");
+        return false;
+    }
+    const ULONGLONG deadline = GetTickCount64() + 1000;
+    for (size_t index = 0; index < count; ++index) {
+        if (GetTickCount64() >= deadline)
+            return false;
+        GUID id{};
+        if (FAILED(order->GetTabIdAtIndex(static_cast<UINT>(index), &id)))
+            return false;
+        alignas(16) std::array<BYTE, 256> record{};
+        if (FAILED(FrameBrowserTab_Original(frameObject, id, record.data())))
+            return false;
+        ExplorerTabPrefix prefix{};
+        memcpy(&prefix, record.data(), sizeof(prefix));
+        if (!IsEqualGUID(prefix.id, id)) {
+            if (!g_directActivationBroken.exchange(true))
+                Wh_Log(L"Unexpected Explorer tab-record layout; disabling direct activation");
+            return false;
+        }
+        ComPtr<IUnknown> host, state;
+        host.Attach(prefix.host);
+        state.Attach(prefix.state);
+        if (!host)
+            return false;
+        ComPtr<IOleWindow> window;
+        HWND handle = nullptr;
+        if (FAILED(host.As(&window)) || FAILED(window->GetWindow(&handle)))
+            return false;
+        if (handle != wanted)
+            continue;
+        GUID current{};
+        if (GetTickCount64() >= deadline || !IsWindow(wanted) ||
+            GetAncestor(wanted, GA_ROOT) != frame ||
+            FAILED(order->GetTabIdAtIndex(static_cast<UINT>(index), &current)) ||
+            !IsEqualGUID(id, current))
+            return false;
+        FrameCommand_Original(frameObject, 0xA221,
+                              static_cast<LPARAM>(index + 1));
+        return FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr) == wanted;
     }
     return false;
 }
 
-static void RestoreExternalWindow(HWND hwnd, bool focusWindow) {
-    if (!IsWindow(hwnd)) return;
-    ShowWindow(hwnd, SW_SHOW);
+static void FrameCommand_Hook(void* self, WPARAM command, LPARAM parameter) {
+    if (g_activateTabCommand && command == g_activateTabCommand) {
+        (void)SelectTabOnFrameThread(self, reinterpret_cast<HWND>(parameter));
+        return;
+    }
+    FrameCommand_Original(self, command, parameter);
+}
+
+static bool ActivateShellTab(HWND tab, bool focusWindow) {
+    if (!IsWindow(tab))
+        return false;
+    const HWND frame = GetAncestor(tab, GA_ROOT);
+    if (!est::CanHostFrame(frame))
+        return false;
+    if (FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr) != tab) {
+        if (!g_activateTabCommand)
+            return false;
+        DWORD_PTR ignored = 0;
+        if (!SendMessageTimeoutW(frame, WM_COMMAND, g_activateTabCommand,
+                                 reinterpret_cast<LPARAM>(tab),
+                                 SMTO_ABORTIFHUNG, 1200, &ignored) ||
+            !IsWindow(tab) || GetAncestor(tab, GA_ROOT) != frame ||
+            FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr) != tab)
+            return false;
+    }
     if (focusWindow) {
-        ForceForegroundWindow(hwnd);
+        if (IsIconic(frame))
+            ShowWindowAsync(frame, SW_RESTORE);
+        SetForegroundWindow(frame);
+    }
+    return true;
+}
+
+namespace est {
+enum class FolderIntent { Ordinary, NewTab, NewWindow };
+struct FolderCommand {
+    FolderIntent intent = FolderIntent::Ordinary;
+    bool foreground = false;
+    bool tabSelectionPrepared = false;
+    ULONGLONG revision = 0;
+};
+inline FolderCommand ClassifyFolderCommand(PCWSTR name,
+                                           DWORD flags,
+                                           bool initialized) {
+    if (!initialized)
+        return {};
+    if ((name && _wcsicmp(name, L"opennewwindow") == 0) || (flags & 1))
+        return {FolderIntent::NewWindow, false};
+    if (name && _wcsicmp(name, L"opennewtab") == 0)
+        return {FolderIntent::NewTab, true};
+    return {};
+}
+template <typename T>
+class ScopedValue {
+    T& target_;
+    T previous_;
+
+   public:
+    ScopedValue(T& target, T value) : target_(target), previous_(target) {
+        target_ = value;
+    }
+    ~ScopedValue() { target_ = previous_; }
+    ScopedValue(const ScopedValue&) = delete;
+    ScopedValue& operator=(const ScopedValue&) = delete;
+};
+class FolderCommandRegistry {
+    struct Record {
+        FolderCommand command;
+        ULONGLONG expires;
+    };
+    std::unordered_map<void*, Record> commands_;
+    ULONGLONG nextRevision_ = 0;
+    void Prune(ULONGLONG now) {
+        std::erase_if(commands_, [=](const auto& item) {
+            return now >= item.second.expires;
+        });
+    }
+
+   public:
+    void Set(void* identity, FolderCommand command, ULONGLONG now) {
+        Prune(now);
+        if (!identity)
+            return;
+        commands_.erase(identity);
+        if (command.intent == FolderIntent::Ordinary)
+            return;
+        if (commands_.size() >= 256) {
+            auto oldest =
+                std::min_element(commands_.begin(), commands_.end(),
+                                 [](const auto& a, const auto& b) {
+                                     return a.second.expires < b.second.expires;
+                                 });
+            commands_.erase(oldest);
+        }
+        if (++nextRevision_ == 0)
+            ++nextRevision_;
+        command.revision = nextRevision_;
+        command.tabSelectionPrepared = false;
+        commands_.emplace(identity, Record{command, now + 10000});
+    }
+    FolderCommand Get(void* identity, ULONGLONG now) {
+        Prune(now);
+        auto found = commands_.find(identity);
+        if (found == commands_.end())
+            return {};
+        return found->second.command;
+    }
+    bool SetPrepared(void* identity,
+                     ULONGLONG revision,
+                     bool prepared,
+                     ULONGLONG now) {
+        Prune(now);
+        auto found = commands_.find(identity);
+        if (found == commands_.end() ||
+            found->second.command.revision != revision ||
+            found->second.command.intent != FolderIntent::NewTab ||
+            !found->second.command.foreground)
+            return false;
+        found->second.command.tabSelectionPrepared = prepared;
+        return true;
+    }
+    bool MarkPrepared(void* identity, ULONGLONG revision, ULONGLONG now) {
+        return SetPrepared(identity, revision, true, now);
+    }
+    void ClearPrepared(void* identity, ULONGLONG revision, ULONGLONG now) {
+        (void)SetPrepared(identity, revision, false, now);
+    }
+};
+class PidlIntentRegistry {
+    struct Request {
+        OwnedPidl identity;
+        ULONGLONG expires;
+        ULONGLONG token;
+    };
+    std::vector<Request> requests_;
+    ULONGLONG nextToken_ = 0;
+    void Prune(ULONGLONG now) {
+        std::erase_if(requests_, [=](const auto& request) {
+            return now >= request.expires;
+        });
+    }
+
+   public:
+    ULONGLONG Add(PCIDLIST_ABSOLUTE pidl, ULONGLONG now) {
+        Prune(now);
+        if (!pidl)
+            return 0;
+        OwnedPidl identity(ILCloneFull(pidl));
+        if (!identity)
+            return 0;
+        if (requests_.size() >= 128)
+            requests_.erase(requests_.begin());
+        if (++nextToken_ == 0)
+            ++nextToken_;
+        requests_.push_back({std::move(identity), now + 10000, nextToken_});
+        return nextToken_;
+    }
+    bool Consume(PCIDLIST_ABSOLUTE pidl, ULONGLONG now) {
+        Prune(now);
+        if (!pidl)
+            return false;
+        for (auto i = requests_.begin(); i != requests_.end(); ++i) {
+            if (ILIsEqual(i->identity.get(), pidl)) {
+                requests_.erase(i);
+                return true;
+            }
+        }
+        return false;
+    }
+    void Cancel(ULONGLONG token) {
+        std::erase_if(requests_, [=](const auto& request) {
+            return request.token == token;
+        });
+    }
+};
+}  // namespace est
+
+static thread_local bool g_foregroundNewTabCall = false;
+static std::mutex g_explicitMutex;
+static est::FolderCommandRegistry g_folderVerbs;
+static est::PidlIntentRegistry g_explicitWindows;
+static est::PidlIntentRegistry g_explicitNewTabs;
+using AddTabAtIndex_t = HRESULT (*)(void*, PCIDLIST_ABSOLUTE, int, int, GUID*);
+static AddTabAtIndex_t AddTabAtIndex_Original;
+
+static bool CanPublishFolderIntent(est::IntentPropertyKind kind) noexcept {
+    return kind == est::IntentPropertyKind::Window
+               ? g_mergeWindows.load(std::memory_order_relaxed)
+               : g_activateNewTabs.load(std::memory_order_relaxed) && AddTabAtIndex_Original;
+}
+
+static est::IntentPropertyChannel g_intentProperties;
+static HWND FastPrimary(HWND exclude);
+static constexpr ULONGLONG kSharedIntent = ULONGLONG{1} << 63;
+
+static est::PidlIntentRegistry& LocalIntentRegistry(est::IntentPropertyKind kind) {
+    return kind == est::IntentPropertyKind::Window ? g_explicitWindows
+                                                   : g_explicitNewTabs;
+}
+
+static ULONGLONG RegisterFolderIntent(est::IntentPropertyKind kind,
+                                      PCIDLIST_ABSOLUTE pidl,
+                                      ULONGLONG now) {
+    if (!CanPublishFolderIntent(kind) || g_intentProperties.Closing())
+        return 0;
+    if (g_intentProperties.Ready()) {
+        const auto token =
+            g_intentProperties.Publish(FastPrimary(nullptr), kind, pidl, now);
+        if (token && !(token & kSharedIntent))
+            return token | kSharedIntent;
+        if (token)
+            g_intentProperties.Cancel(kind, token);
+    }
+    std::lock_guard lock(g_explicitMutex);
+    return LocalIntentRegistry(kind).Add(pidl, now);
+}
+
+static void CancelFolderIntent(est::IntentPropertyKind kind, ULONGLONG token) {
+    if (!token)
+        return;
+    if (token & kSharedIntent) {
+        g_intentProperties.Cancel(kind, token & ~kSharedIntent);
+        return;
+    }
+    std::lock_guard lock(g_explicitMutex);
+    LocalIntentRegistry(kind).Cancel(token);
+}
+
+static bool ConsumeFolderIntent(est::IntentPropertyKind kind,
+                                PCIDLIST_ABSOLUTE pidl,
+                                ULONGLONG now) {
+    if (g_intentProperties.Ready() &&
+        g_intentProperties.Consume(kind, pidl, now))
+        return true;
+    std::lock_guard lock(g_explicitMutex);
+    return LocalIntentRegistry(kind).Consume(pidl, now);
+}
+
+static thread_local bool g_explicitWindowCall = false;
+static thread_local bool g_explicitWindowCreated = false;
+static thread_local bool g_foregroundTabCommand = false;
+
+using InvokeFolderMenu_t = HRESULT (*)(void*,
+                                       IContextMenu*,
+                                       CMINVOKECOMMANDINFOEX*);
+static InvokeFolderMenu_t InvokeFolderMenu_Original;
+static HRESULT InvokeFolderMenu_Hook(void* self,
+                                     IContextMenu* menu,
+                                     CMINVOKECOMMANDINFOEX* request) {
+    est::ScopedValue invoking(g_foregroundTabCommand, true);
+    return InvokeFolderMenu_Original(self, menu, request);
+}
+
+static void* CommandIdentity(void* self) {
+    ComPtr<IUnknown> identity;
+    if (!self || FAILED(reinterpret_cast<IUnknown*>(self)->QueryInterface(
+                     IID_PPV_ARGS(&identity))))
+        return nullptr;
+    return identity.Get();
+}
+
+static void QueueFocus(HWND tab, bool guardInput = true);
+static void ScheduleNewTab(HWND tab) {
+    if (!g_activateNewTabs.load(std::memory_order_relaxed) || !g_foregroundNewTabCall)
+        return;
+    HWND frame = GetAncestor(tab, GA_ROOT);
+    if (est::CountTabsInFrame(frame) < 2)
+        return;
+    QueueFocus(tab, false);
+}
+
+static bool ConsumeExplicitWindow(PCIDLIST_ABSOLUTE pidl) {
+    return ConsumeFolderIntent(est::IntentPropertyKind::Window, pidl,
+                               GetTickCount64());
+}
+
+using FolderInitialize_t = HRESULT (*)(void*, PCWSTR, IPropertyBag*);
+using FolderExecute_t = HRESULT (*)(void*);
+using FolderShow_t = HRESULT (*)(void*, PCIDLIST_ABSOLUTE, bool);
+static FolderInitialize_t FolderInitialize_Original;
+static FolderExecute_t FolderExecute_Original;
+static FolderShow_t FolderShow_Original;
+
+static HRESULT FolderInitialize_Hook(void* self,
+                                     PCWSTR name,
+                                     IPropertyBag* bag) {
+    HRESULT hr = FolderInitialize_Original(self, name, bag);
+    VARIANT flags{};
+    if (bag)
+        bag->Read(L"LaunchExplorerFlags", &flags, nullptr);
+    DWORD value = flags.vt == VT_UI4  ? flags.ulVal
+                  : flags.vt == VT_I4 ? flags.lVal
+                                      : 0;
+    void* identity = CommandIdentity(self);
+    VariantClear(&flags);
+    auto command = est::ClassifyFolderCommand(name, value, SUCCEEDED(hr));
+    if (command.intent == est::FolderIntent::NewTab)
+        command.foreground = g_foregroundTabCommand;
+    if (GetKeyState(VK_MBUTTON) & 0x8000)
+        command.foreground = false;
+    {
+        std::lock_guard<std::mutex> lock(g_explicitMutex);
+        g_folderVerbs.Set(identity, command, GetTickCount64());
+    }
+    return hr;
+}
+
+static HRESULT FolderShow_Hook(void* self, PCIDLIST_ABSOLUTE pidl, bool flag) {
+    est::FolderCommand command;
+    void* identity = CommandIdentity(self);
+    {
+        std::lock_guard<std::mutex> lock(g_explicitMutex);
+        command = g_folderVerbs.Get(identity, GetTickCount64());
+    }
+    if (GetKeyState(VK_MBUTTON) & 0x8000)
+        command.foreground = false;
+    const bool separate = command.intent == est::FolderIntent::NewWindow;
+    const bool foregroundTab =
+        command.intent == est::FolderIntent::NewTab && command.foreground;
+    ULONGLONG windowToken = 0, tabToken = 0;
+    if (separate && !g_explicitWindowCall)
+        windowToken = RegisterFolderIntent(est::IntentPropertyKind::Window,
+                                           pidl, GetTickCount64());
+    if (foregroundTab && !command.tabSelectionPrepared)
+        tabToken = RegisterFolderIntent(est::IntentPropertyKind::Tab, pidl,
+                                        GetTickCount64());
+    bool previous = g_explicitWindowCall,
+         previousCreated = g_explicitWindowCreated;
+    g_explicitWindowCall = previous || separate;
+    g_explicitWindowCreated = false;
+    HRESULT hr = FolderShow_Original(self, pidl, flag);
+    if (g_explicitWindowCreated || FAILED(hr))
+        CancelFolderIntent(est::IntentPropertyKind::Window, windowToken);
+    if (FAILED(hr))
+        CancelFolderIntent(est::IntentPropertyKind::Tab, tabToken);
+    const bool createdSynchronously = g_explicitWindowCreated;
+    g_explicitWindowCall = previous;
+    g_explicitWindowCreated =
+        previousCreated || (previous && createdSynchronously);
+    return hr;
+}
+
+static bool ReadFolderCommandSelection(
+    void* self,
+    std::vector<est::OwnedPidl>& destinations) {
+    destinations.clear();
+    ComPtr<IObjectWithSelection> object;
+    ComPtr<IShellItemArray> selection;
+    DWORD count = 0;
+    if (!self ||
+        FAILED(reinterpret_cast<IUnknown*>(self)->QueryInterface(
+            IID_PPV_ARGS(&object))) ||
+        !object || FAILED(object->GetSelection(IID_PPV_ARGS(&selection))) ||
+        !selection || FAILED(selection->GetCount(&count)) || count == 0)
+        return false;
+    try {
+        destinations.reserve(count);
+        for (DWORD i = 0; i < count; ++i) {
+            ComPtr<IShellItem> item;
+            if (FAILED(selection->GetItemAt(i, &item)) || !item) {
+                destinations.clear();
+                return false;
+            }
+            PIDLIST_ABSOLUTE pidl = nullptr;
+            const HRESULT hr = SHGetIDListFromObject(item.Get(), &pidl);
+            est::OwnedPidl owned(pidl);
+            if (FAILED(hr) || !owned) {
+                destinations.clear();
+                return false;
+            }
+            destinations.push_back(std::move(owned));
+        }
+    } catch (...) {
+        destinations.clear();
+        return false;
+    }
+    return true;
+}
+
+static HRESULT FolderExecute_Hook(void* self) {
+    void* identity = CommandIdentity(self);
+    est::FolderCommand command;
+    {
+        std::lock_guard<std::mutex> lock(g_explicitMutex);
+        command = g_folderVerbs.Get(identity, GetTickCount64());
+    }
+    std::vector<ULONGLONG> tokens;
+    bool prepared = false;
+    auto rollback = [&] {
+        for (ULONGLONG token : tokens)
+            CancelFolderIntent(est::IntentPropertyKind::Tab, token);
+        tokens.clear();
+        if (prepared) {
+            std::lock_guard<std::mutex> lock(g_explicitMutex);
+            g_folderVerbs.ClearPrepared(identity, command.revision,
+                                        GetTickCount64());
+            prepared = false;
+        }
+    };
+    if (command.intent == est::FolderIntent::NewTab && command.foreground &&
+        CanPublishFolderIntent(est::IntentPropertyKind::Tab)) {
+        std::vector<est::OwnedPidl> destinations;
+        if (ReadFolderCommandSelection(self, destinations)) {
+            try {
+                tokens.reserve(destinations.size());
+                {
+                    std::lock_guard<std::mutex> lock(g_explicitMutex);
+                    prepared = g_folderVerbs.MarkPrepared(
+                        identity, command.revision, GetTickCount64());
+                }
+                if (prepared) {
+                    for (const auto& pidl : destinations) {
+                        const ULONGLONG token =
+                            RegisterFolderIntent(est::IntentPropertyKind::Tab,
+                                                 pidl.get(), GetTickCount64());
+                        if (!token) {
+                            rollback();
+                            break;
+                        }
+                        tokens.push_back(token);
+                    }
+                }
+            } catch (...) {
+                rollback();
+            }
+        } else {
+            std::lock_guard<std::mutex> lock(g_explicitMutex);
+            g_folderVerbs.ClearPrepared(identity, command.revision,
+                                        GetTickCount64());
+        }
+    }
+    const HRESULT hr = FolderExecute_Original(self);
+    if (FAILED(hr))
+        rollback();
+    return hr;
+}
+
+struct PendingTabPidlOverride {
+    est::OwnedPidl pidl;
+    ULONGLONG expiresAt = 0;
+    UINT64 token = 0;
+};
+
+static std::mutex g_tabPidlOverrideMutex;
+static std::unordered_map<DWORD, PendingTabPidlOverride> g_tabPidlOverrides;
+static std::atomic<UINT64> g_nextTabPidlOverrideToken{1};
+
+static UINT64 StageTabPidlOverride(HWND frame,
+                                   PCIDLIST_ABSOLUTE pidl,
+                                   ULONGLONG ttlMs) {
+    if (!AddTabAtIndex_Original || !frame || !pidl)
+        return 0;
+    DWORD pid = 0;
+    const DWORD tid = GetWindowThreadProcessId(frame, &pid);
+    if (!tid || pid != GetCurrentProcessId())
+        return 0;
+    est::OwnedPidl copy(ILCloneFull(pidl));
+    if (!copy)
+        return 0;
+    const UINT64 token =
+        g_nextTabPidlOverrideToken.fetch_add(1, std::memory_order_relaxed);
+    const ULONGLONG expiresAt = GetTickCount64() + ttlMs;
+    std::lock_guard<std::mutex> lock(g_tabPidlOverrideMutex);
+    g_tabPidlOverrides[tid] =
+        PendingTabPidlOverride{std::move(copy), expiresAt, token};
+    return token;
+}
+
+static bool CancelOrCheckTabPidlOverrideConsumed(DWORD tid, UINT64 token) {
+    if (!tid || !token)
+        return false;
+    std::lock_guard<std::mutex> lock(g_tabPidlOverrideMutex);
+    auto it = g_tabPidlOverrides.find(tid);
+    if (it != g_tabPidlOverrides.end() && it->second.token == token) {
+        g_tabPidlOverrides.erase(it);
+        return false;
+    }
+    return true;
+}
+
+static est::OwnedPidl TakeTabPidlOverrideForCurrentThread() {
+    const DWORD tid = GetCurrentThreadId();
+    const ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(g_tabPidlOverrideMutex);
+    auto it = g_tabPidlOverrides.find(tid);
+    if (it == g_tabPidlOverrides.end())
+        return {};
+    if (now > it->second.expiresAt) {
+        g_tabPidlOverrides.erase(it);
+        return {};
+    }
+    est::OwnedPidl pidl = std::move(it->second.pidl);
+    g_tabPidlOverrides.erase(it);
+    return pidl;
+}
+
+static HRESULT AddTabAtIndex_Hook(void* self,
+                                  PCIDLIST_ABSOLUTE pidl,
+                                  int entryPoint,
+                                  int index,
+                                  GUID* id) {
+    est::OwnedPidl overridePidl = TakeTabPidlOverrideForCurrentThread();
+    const PCIDLIST_ABSOLUTE effectivePidl =
+        overridePidl ? overridePidl.get() : pidl;
+    const bool foreground = ConsumeFolderIntent(est::IntentPropertyKind::Tab,
+                                                effectivePidl, GetTickCount64());
+    est::ScopedValue creating(g_foregroundNewTabCall, foreground);
+    return AddTabAtIndex_Original(self, effectivePidl, entryPoint, index, id);
+}
+
+static constexpr UINT kNewTabCommand = 0xA21B;
+
+namespace est {
+
+struct DeferredForeground {
+    HWND previousWindow;
+    DWORD inputTime;
+    bool inputKnown;
+
+    static DeferredForeground Capture() noexcept {
+        LASTINPUTINFO input{sizeof(input), 0};
+        const bool known = GetLastInputInfo(&input);
+        return {GetForegroundWindow(), input.dwTime, known};
+    }
+
+    void Replay(HWND window) const noexcept {
+        if (!g_focusWindow.load(std::memory_order_relaxed))
+            return;
+        LASTINPUTINFO input{sizeof(input), 0};
+        if (inputKnown && GetLastInputInfo(&input) && input.dwTime == inputTime &&
+            GetForegroundWindow() == previousWindow && IsWindowVisible(window) &&
+            !IsIconic(window))
+            (void)SetForegroundWindow(window);
+    }
+};
+
+struct DeferredFrameActivation {
+    HHOOK hook = nullptr;
+    std::optional<DeferredForeground> foreground;
+};
+
+class WindowPresentationStore final {
+   public:
+    static constexpr const wchar_t* PropertyName = kRedirectingProperty;
+    static constexpr const wchar_t* ConstructionPropertyName =
+        kConstructionShowProperty;
+
+    WindowPresentationStore() = default;
+    WindowPresentationStore(const WindowPresentationStore&) = delete;
+    WindowPresentationStore& operator=(const WindowPresentationStore&) = delete;
+    ~WindowPresentationStore() = default;
+
+    [[nodiscard]] std::optional<ULONG_PTR> Stage(
+        HWND window,
+        std::vector<int>* deferredShows = nullptr,
+        HANDLE constructionToken = nullptr,
+        DeferredFrameActivation* activation = nullptr) {
+        if (!::IsWindow(window) ||
+            ::GetPropW(window, PropertyName) != nullptr ||
+            (constructionToken &&
+             ::GetPropW(window, ConstructionPropertyName) != constructionToken)) {
+            ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+            return std::nullopt;
+        }
+        const auto token = AllocateToken();
+        if (!token) {
+            ::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return std::nullopt;
+        }
+        std::shared_ptr<Entry> entry;
+        try {
+            entry = std::make_shared<Entry>(window, *token);
+        } catch (...) {
+            ::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return std::nullopt;
+        }
+        entry->threadId = ::GetWindowThreadProcessId(window, &entry->processId);
+        if (!entry->threadId || !ReadExStyle(window, entry->exStyle)) {
+            ::SetLastError(LastErrorOr(ERROR_INVALID_WINDOW_HANDLE));
+            return std::nullopt;
+        }
+        if ((entry->exStyle & WS_EX_LAYERED) &&
+            !::GetLayeredWindowAttributes(window, &entry->colorKey,
+                                          &entry->alpha,
+                                          &entry->layeredFlags)) {
+            ::SetLastError(LastErrorOr(ERROR_NOT_SUPPORTED));
+            return std::nullopt;
+        }
+        std::shared_ptr<Entry> previous;
+        DWORD error = ERROR_SUCCESS;
+        try {
+            {
+                std::lock_guard lock(mutex_);
+                if (stopping_) {
+                    error = ERROR_OPERATION_ABORTED;
+                } else if (const auto old = entries_.find(window);
+                           old != entries_.end()) {
+                    if (old->second->state != State::Staged) {
+                        error = ERROR_BUSY;
+                    } else {
+                        previous = old->second;
+                        previous->state = State::Operating;
+                    }
+                } else {
+                    entries_.emplace(window, entry);
+                    if (deferredShows)
+                        entry->deferredShows.swap(*deferredShows);
+                }
+            }
+            if (error) {
+                ::SetLastError(error);
+                return std::nullopt;
+            }
+            if (previous) {
+                if (HasToken(*previous)) {
+                    SetState(previous, State::Staged);
+                    ::SetLastError(ERROR_ALREADY_EXISTS);
+                    return std::nullopt;
+                }
+                Finish(previous);
+                {
+                    std::lock_guard lock(mutex_);
+                    if (stopping_)
+                        error = ERROR_OPERATION_ABORTED;
+                    else if (!entries_.emplace(window, entry).second)
+                        error = ERROR_BUSY;
+                    else if (deferredShows)
+                        entry->deferredShows.swap(*deferredShows);
+                }
+                if (error) {
+                    ::SetLastError(error);
+                    return std::nullopt;
+                }
+            }
+        } catch (...) {
+            ::SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+            return std::nullopt;
+        }
+
+        bool installed = false, touched = false;
+        const auto fail = [&](DWORD failure) -> std::optional<ULONG_PTR> {
+            if (installed && touched)
+                (void)Restore(entry, true);
+            else {
+                if (installed)
+                    (void)RemoveOwnedProperty(*entry);
+                if (deferredShows) {
+                    std::lock_guard lock(mutex_);
+                    deferredShows->swap(entry->deferredShows);
+                }
+                Finish(entry);
+            }
+            ::SetLastError(failure);
+            return std::nullopt;
+        };
+        if (!SameWindow(*entry) ||
+            ::GetPropW(window, PropertyName) != nullptr ||
+            (constructionToken &&
+             ::GetPropW(window, ConstructionPropertyName) != constructionToken))
+            return fail(ERROR_INVALID_WINDOW_HANDLE);
+        if (!::SetPropW(window, PropertyName, TokenHandle(entry->token)))
+            return fail(LastErrorOr(ERROR_ACCESS_DENIED));
+        installed = true;
+        if (!HasToken(*entry))
+            return fail(ERROR_INVALID_WINDOW_HANDLE);
+        touched = true;
+        if (!WriteExStyle(window, entry->exStyle | WS_EX_LAYERED))
+            return fail(LastErrorOr(ERROR_ACCESS_DENIED));
+        if (!HasToken(*entry) ||
+            !::SetLayeredWindowAttributes(window, 0, 0, LWA_ALPHA))
+            return fail(LastErrorOr(ERROR_INVALID_WINDOW_HANDLE));
+        if (!HasToken(*entry))
+            return fail(ERROR_INVALID_WINDOW_HANDLE);
+        if (activation) {
+            entry->activation = *activation;
+            *activation = {};
+        }
+        SetState(entry, State::Staged);
+        return entry->token;
+    }
+
+    [[nodiscard]] bool Owns(HWND window, ULONG_PTR token) const {
+        const auto entry = Find(window, token);
+        if (!entry)
+            return false;
+        {
+            std::lock_guard lock(mutex_);
+            if (entry->state == State::Staging ||
+                entry->state == State::Finished)
+                return false;
+        }
+        return HasToken(*entry);
+    }
+
+    [[nodiscard]] bool DeferShow(HWND window, int command) {
+        const auto entry = Find(window);
+        if (!entry || !SameWindow(*entry))
+            return false;
+        const HANDLE property = ::GetPropW(window, PropertyName);
+        std::lock_guard lock(mutex_);
+        if (entry->state == State::Presenting ||
+            entry->state == State::Finished ||
+            (property != TokenHandle(entry->token) &&
+             !(entry->state == State::Staging && property == nullptr)))
+            return false;
+        try {
+            entry->deferredShows.push_back(command);
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+
+    [[nodiscard]] bool DeferForeground(HWND window) {
+        const auto entry = Find(window);
+        if (!entry || !HasToken(*entry))
+            return false;
+        const auto request = DeferredForeground::Capture();
+        std::lock_guard lock(mutex_);
+        if (entry->state != State::Staged && entry->state != State::Operating)
+            return false;
+        if (!entry->activation.foreground)
+            entry->activation.foreground = request;
+        return true;
+    }
+
+    [[nodiscard]] bool Reveal(HWND window, ULONG_PTR token) {
+        const auto entry = Find(window, token);
+        return entry && Begin(entry) && Restore(entry, true);
+    }
+
+    [[nodiscard]] bool Retire(HWND window, ULONG_PTR token) {
+        const auto entry = Find(window, token);
+        if (!entry || !Begin(entry))
+            return false;
+        if (!HasToken(*entry)) {
+            Finish(entry);
+            ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+            return false;
+        }
+        if (!::PostMessageW(window, WM_CLOSE, 0, 0)) {
+            const DWORD error = LastErrorOr(ERROR_ACCESS_DENIED);
+            (void)Restore(entry, true);
+            ::SetLastError(error);
+            return false;
+        }
+        (void)RemoveOwnedProperty(*entry);
+        Finish(entry);
+        return true;
+    }
+
+    void RestoreAll() {
+        {
+            std::lock_guard lock(mutex_);
+            if (restoreSweepActive_)
+                return;
+            restoreSweepActive_ = true;
+            stopping_ = true;
+        }
+        struct EndSweep final {
+            WindowPresentationStore& store;
+            ~EndSweep() {
+                std::lock_guard lock(store.mutex_);
+                store.restoreSweepActive_ = false;
+            }
+        } endSweep{*this};
+        ULONG_PTR lastVisited = 0;
+        for (;;) {
+            std::shared_ptr<Entry> entry;
+            {
+                std::unique_lock lock(mutex_);
+                for (const auto& item : entries_) {
+                    if (item.second->token > lastVisited &&
+                        (!entry || item.second->token < entry->token))
+                        entry = item.second;
+                }
+                if (!entry)
+                    return;
+                lastVisited = entry->token;
+                changed_.wait(lock, [&] {
+                    return entry->state == State::Staged ||
+                           entry->state == State::Finished;
+                });
+                if (entry->state == State::Finished)
+                    continue;
+                entry->state = State::Operating;
+            }
+            ReleaseActivationHook(*entry);
+            (void)Restore(entry, true);
+        }
+    }
+
+    [[nodiscard]] static bool IsExplorerFrame(HWND window) noexcept {
+        return HasWindowClass(window, L"CabinetWClass");
+    }
+
+   private:
+    enum class State { Staging, Staged, Operating, Presenting, Finished };
+    struct Entry final {
+        Entry(HWND value, ULONG_PTR identity)
+            : window(value), token(identity) {}
+        const HWND window;
+        const ULONG_PTR token;
+        DWORD threadId{}, processId{};
+        LONG_PTR exStyle{};
+        COLORREF colorKey{};
+        BYTE alpha{255};
+        DWORD layeredFlags{};
+        DeferredFrameActivation activation;
+        State state{State::Staging};
+        std::vector<int> deferredShows;
+    };
+    [[nodiscard]] static HANDLE TokenHandle(ULONG_PTR token) noexcept {
+        return reinterpret_cast<HANDLE>(token);
+    }
+    [[nodiscard]] static std::optional<ULONG_PTR> AllocateToken() noexcept {
+        static std::atomic<ULONG_PTR> next{1};
+        ULONG_PTR value = next.load(std::memory_order_relaxed);
+        while (value != (std::numeric_limits<ULONG_PTR>::max)()) {
+            if (next.compare_exchange_weak(value, value + 1,
+                                           std::memory_order_relaxed))
+                return value;
+        }
+        return std::nullopt;
+    }
+    [[nodiscard]] static DWORD LastErrorOr(DWORD fallback) noexcept {
+        const DWORD error = ::GetLastError();
+        return error == ERROR_SUCCESS ? fallback : error;
+    }
+    [[nodiscard]] static bool ReadExStyle(HWND window,
+                                          LONG_PTR& value) noexcept {
+        const DWORD savedError = ::GetLastError();
+        ::SetLastError(ERROR_SUCCESS);
+        value = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
+        const DWORD error = ::GetLastError();
+        if (value == 0 && error != ERROR_SUCCESS) {
+            ::SetLastError(error);
+            return false;
+        }
+        ::SetLastError(savedError);
+        return true;
+    }
+    [[nodiscard]] static bool WriteExStyle(HWND window,
+                                           LONG_PTR value) noexcept {
+        const DWORD savedError = ::GetLastError();
+        ::SetLastError(ERROR_SUCCESS);
+        const LONG_PTR previous =
+            ::SetWindowLongPtrW(window, GWL_EXSTYLE, value);
+        const DWORD error = ::GetLastError();
+        if (previous == 0 && error != ERROR_SUCCESS) {
+            ::SetLastError(error);
+            return false;
+        }
+        ::SetLastError(savedError);
+        return true;
+    }
+    [[nodiscard]] static bool SameWindow(const Entry& entry) noexcept {
+        DWORD process{};
+        const DWORD thread = ::GetWindowThreadProcessId(entry.window, &process);
+        return thread != 0 && thread == entry.threadId &&
+               process == entry.processId;
+    }
+    [[nodiscard]] static bool HasToken(const Entry& entry) noexcept {
+        return SameWindow(entry) &&
+               ::GetPropW(entry.window, PropertyName) == TokenHandle(entry.token);
+    }
+    [[nodiscard]] static bool RemoveOwnedProperty(const Entry& entry) noexcept {
+        return HasToken(entry) &&
+               ::RemovePropW(entry.window, PropertyName) == TokenHandle(entry.token);
+    }
+    [[nodiscard]] std::shared_ptr<Entry> Find(HWND window) const {
+        std::lock_guard lock(mutex_);
+        const auto found = entries_.find(window);
+        return found == entries_.end() ? std::shared_ptr<Entry>{}
+                                       : found->second;
+    }
+    [[nodiscard]] std::shared_ptr<Entry> Find(HWND window,
+                                              ULONG_PTR token) const {
+        const auto entry = Find(window);
+        return entry && entry->token == token ? entry
+                                              : std::shared_ptr<Entry>{};
+    }
+    [[nodiscard]] bool Begin(const std::shared_ptr<Entry>& entry) {
+        bool reserved = false;
+        {
+            std::lock_guard lock(mutex_);
+            if (entry->state == State::Staged) {
+                entry->state = State::Operating;
+                reserved = true;
+            }
+        }
+        if (!reserved)
+            ::SetLastError(ERROR_BUSY);
+        return reserved;
+    }
+    void SetState(const std::shared_ptr<Entry>& entry, State state) {
+        {
+            std::lock_guard lock(mutex_);
+            entry->state = state;
+        }
+        changed_.notify_all();
+    }
+    static void ReleaseActivationHook(Entry& entry) noexcept {
+        const HHOOK hook = entry.activation.hook;
+        entry.activation.hook = nullptr;
+        if (hook)
+            UnhookWindowsHookEx(hook);
+    }
+    void Finish(const std::shared_ptr<Entry>& entry) {
+        {
+            std::lock_guard lock(mutex_);
+            entry->state = State::Finished;
+            const auto found = entries_.find(entry->window);
+            if (found != entries_.end() && found->second == entry)
+                entries_.erase(found);
+        }
+        ReleaseActivationHook(*entry);
+        changed_.notify_all();
+    }
+    [[nodiscard]] bool Restore(const std::shared_ptr<Entry>& entry, bool show) {
+        if (!HasToken(*entry)) {
+            Finish(entry);
+            ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+            return false;
+        }
+        if (!WriteExStyle(entry->window, entry->exStyle)) {
+            SetState(entry, State::Staged);
+            return false;
+        }
+        if (!HasToken(*entry)) {
+            Finish(entry);
+            ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+            return false;
+        }
+        if ((entry->exStyle & WS_EX_LAYERED) &&
+            !::SetLayeredWindowAttributes(entry->window, entry->colorKey,
+                                          entry->alpha, entry->layeredFlags)) {
+            SetState(entry, State::Staged);
+            return false;
+        }
+        if (!HasToken(*entry)) {
+            Finish(entry);
+            ::SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+            return false;
+        }
+        if (!::SetWindowPos(entry->window, nullptr, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                                SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
+            SetState(entry, State::Staged);
+            return false;
+        }
+        std::vector<int> deferredShows;
+        std::optional<DeferredForeground> foreground;
+        {
+            std::lock_guard lock(mutex_);
+            entry->state = State::Presenting;
+            deferredShows.swap(entry->deferredShows);
+            foreground = entry->activation.foreground;
+        }
+        if (HasToken(*entry)) {
+            (void)::RedrawWindow(entry->window, nullptr, nullptr,
+                                 RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+            if (show) {
+                if (deferredShows.empty()) {
+                    if (HasToken(*entry))
+                        (void)::ShowWindow(entry->window, SW_SHOWNOACTIVATE);
+                } else {
+                    for (int command : deferredShows) {
+                        if (!HasToken(*entry))
+                            break;
+                        (void)::ShowWindow(entry->window, command);
+                    }
+                }
+                if (foreground && HasToken(*entry))
+                    foreground->Replay(entry->window);
+            }
+            (void)RemoveOwnedProperty(*entry);
+        }
+        Finish(entry);
+        return true;
+    }
+
+    mutable std::mutex mutex_;
+    std::condition_variable changed_;
+    std::unordered_map<HWND, std::shared_ptr<Entry>> entries_;
+    bool stopping_{};
+    bool restoreSweepActive_{};
+};
+
+}  // namespace est
+
+static est::WindowPresentationStore g_presentations;
+
+struct MergeRequest {
+    HWND stagingFrame;
+    HWND destinationHint;
+    HMONITOR preferredMonitor;
+    bool ctrlHeld;
+    ULONGLONG deadline = 0;
+    ULONG_PTR lease = 0;
+};
+
+static std::atomic<bool> g_stop{false};
+static HANDLE g_stopEvent = nullptr, g_wakeEvent = nullptr,
+              g_readyEvent = nullptr, g_worker = nullptr;
+static std::atomic<bool> g_workerReady{false};
+static DWORD g_workerId = 0;
+static std::mutex g_queueMutex;
+static std::deque<MergeRequest*> g_redirectQueue;
+
+struct FocusTask {
+    HWND tab;
+    ULONGLONG due;
+    HWND foreground;
+    HWND activeBefore;
+    DWORD inputTime;
+    bool guardInput;
+};
+static std::unordered_map<HWND, FocusTask> g_focusQueue;
+
+static void ExecuteMergeRequest(MergeRequest*);
+
+static void PumpFocus() {
+    std::vector<FocusTask> ready;
+    ULONGLONG now = GetTickCount64();
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        for (auto i = g_focusQueue.begin(); i != g_focusQueue.end();) {
+            if (!IsWindow(i->first) || !IsWindow(i->second.tab)) {
+                i = g_focusQueue.erase(i);
+                continue;
+            }
+            if (i->second.due <= now) {
+                ready.push_back(i->second);
+                i = g_focusQueue.erase(i);
+            } else
+                ++i;
+        }
+    }
+    const bool focusWin = g_focusWindow.load(std::memory_order_relaxed);
+    for (auto f : ready) {
+        if (g_stop)
+            break;
+        if ((f.guardInput && !g_activateShellLookups.load(std::memory_order_relaxed)) ||
+            (!f.guardInput && !g_activateNewTabs.load(std::memory_order_relaxed)))
+            continue;
+        const HWND current = GetForegroundWindow();
+        const HWND frame = GetAncestor(f.tab, GA_ROOT);
+        LASTINPUTINFO input{sizeof(input), 0};
+        const bool inputChanged = f.guardInput && f.inputTime &&
+                                  GetLastInputInfo(&input) &&
+                                  input.dwTime != f.inputTime;
+        const HWND active =
+            FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr);
+        const bool changedTab = inputChanged && current == frame &&
+                                active != f.activeBefore && active != f.tab;
+        if (!changedTab && (current == f.foreground || current == frame))
+            ActivateShellTab(f.tab, focusWin);
     }
 }
 
-static void ProcessExternalExplorerWindow(HWND newHwnd) {
-    ModSettings settings = GetSettings();
-    bool shiftHeld = settings.shiftOpensNewWindow && ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
-    DWORD nowTick = GetTickCount();
-    DWORD lastUp = g_lastLButtonUpTick.load();
-    bool looksLikeDraggedTab = g_lButtonDown.load() || (lastUp != 0 && (nowTick - lastUp) < 350);
-
-    if (shiftHeld || looksLikeDraggedTab) {
-        if (settings.enableLogging && looksLikeDraggedTab) {
-            Wh_Log(L"Ignoring probable dragged-tab Explorer window %p", newHwnd);
+static bool CooperativeWait(DWORD ms) {
+    ULONGLONG until = GetTickCount64() + ms;
+    do {
+        if (g_stop)
+            return false;
+        PumpFocus();
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
         }
-        RestoreExternalWindow(newHwnd, settings.focusWindow);
-        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-        g_handledExternalHwnds.erase(newHwnd);
+        DWORD left = static_cast<DWORD>(std::min<ULONGLONG>(
+            25, until > GetTickCount64() ? until - GetTickCount64() : 0));
+        if (WaitForSingleObject(g_stopEvent, left) == WAIT_OBJECT_0)
+            return false;
+    } while (GetTickCount64() < until);
+    return !g_stop;
+}
+
+static DWORD WINAPI RouterWorker(void*) {
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    g_workerReady = SUCCEEDED(hr);
+    SetEvent(g_readyEvent);
+    if (FAILED(hr))
+        return 1;
+    CoEnableCallCancellation(nullptr);
+    while (!g_stop) {
+        MergeRequest* next = nullptr;
+        bool focusPending = false;
+        {
+            std::lock_guard<std::mutex> lock(g_queueMutex);
+            if (!g_redirectQueue.empty()) {
+                next = g_redirectQueue.front();
+                g_redirectQueue.pop_front();
+            }
+            focusPending = !g_focusQueue.empty();
+        }
+        if (next) {
+            if (!g_presentations.Owns(next->stagingFrame, next->lease)) {
+                delete next;
+                continue;
+            }
+            if (GetTickCount64() > next->deadline) {
+                (void)g_presentations.Reveal(next->stagingFrame, next->lease);
+                delete next;
+            } else {
+                ExecuteMergeRequest(next);
+            }
+            continue;
+        }
+        PumpFocus();
+        HANDLE handles[] = {g_stopEvent, g_wakeEvent};
+        if (MsgWaitForMultipleObjects(2, handles, FALSE,
+                                      focusPending ? 25 : INFINITE,
+                                      QS_ALLINPUT) == WAIT_OBJECT_0)
+            break;
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+    std::deque<MergeRequest*> pending;
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        pending.swap(g_redirectQueue);
+        g_focusQueue.clear();
+    }
+    for (auto* p : pending) {
+        if (g_presentations.Owns(p->stagingFrame, p->lease))
+            (void)g_presentations.Reveal(p->stagingFrame, p->lease);
+        delete p;
+    }
+    CoDisableCallCancellation(nullptr);
+    CoUninitialize();
+    return 0;
+}
+
+static bool StartRouter() {
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_stopEvent && g_wakeEvent && g_readyEvent)
+        g_worker =
+            CreateThread(nullptr, 0, RouterWorker, nullptr, 0, &g_workerId);
+    if (!g_worker)
+        return false;
+    WaitForSingleObject(g_readyEvent, INFINITE);
+    return g_workerReady;
+}
+
+static void StopRouter() {
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        g_stop = true;
+    }
+    if (g_stopEvent)
+        SetEvent(g_stopEvent);
+    if (g_worker) {
+        CoCancelCall(g_workerId, 0);
+        WaitForSingleObject(g_worker, INFINITE);
+    }
+    g_presentations.RestoreAll();
+}
+
+static void CloseRouter() {
+    if (g_worker)
+        CloseHandle(g_worker);
+    if (g_stopEvent)
+        CloseHandle(g_stopEvent);
+    if (g_wakeEvent)
+        CloseHandle(g_wakeEvent);
+    if (g_readyEvent)
+        CloseHandle(g_readyEvent);
+}
+
+static void QueueRedirect(MergeRequest* info) {
+    bool queued = false;
+    {
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        if (!g_stop && g_redirectQueue.size() < 16) {
+            info->deadline = GetTickCount64() + 8000;
+            g_redirectQueue.push_back(info);
+            queued = true;
+            SetEvent(g_wakeEvent);
+        }
+    }
+    if (!queued) {
+        (void)g_presentations.Reveal(info->stagingFrame, info->lease);
+        delete info;
+    }
+}
+
+static HWND FastPrimary(HWND exclude) {
+    const HWND preferred = GetAncestor(GetForegroundWindow(), GA_ROOT);
+    if (est::CanHostFrame(preferred, exclude))
+        return preferred;
+    struct Search {
+        HWND exclude, result;
+    } search{exclude, nullptr};
+    EnumWindows(
+        [](HWND window, LPARAM parameter) -> BOOL {
+            auto* state = reinterpret_cast<Search*>(parameter);
+            if (est::CanHostFrame(window, state->exclude)) {
+                state->result = window;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&search));
+    return search.result;
+}
+
+static void QueueFocus(HWND tab, bool guardInput) {
+    if (g_stop)
+        return;
+    HWND frame = GetAncestor(tab, GA_ROOT);
+    LASTINPUTINFO input{sizeof(input), 0};
+    const DWORD inputTime = GetLastInputInfo(&input) ? input.dwTime : 0;
+    const HWND foreground = GetForegroundWindow();
+    const HWND activeBefore =
+        FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr);
+    std::lock_guard<std::mutex> lock(g_queueMutex);
+    if (!g_stop) {
+        g_focusQueue[frame] = {tab,        GetTickCount64() + 120,
+                               foreground, activeBefore,
+                               inputTime,  guardInput};
+        SetEvent(g_wakeEvent);
+    }
+}
+
+namespace est {
+struct NavigationState {
+    HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    std::atomic<bool> live{true}, dirty{false}, quit{false};
+    ~NavigationState() {
+        if (event)
+            CloseHandle(event);
+    }
+};
+
+class BrowserEventSink final : public IDispatch {
+    std::atomic<ULONG> references_{1};
+    std::shared_ptr<NavigationState> state_;
+
+   public:
+    explicit BrowserEventSink(std::shared_ptr<NavigationState> state)
+        : state_(std::move(state)) {}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out)
+            return E_POINTER;
+        *out = nullptr;
+        if (iid != IID_IUnknown && iid != IID_IDispatch &&
+            iid != DIID_DWebBrowserEvents2)
+            return E_NOINTERFACE;
+        *out = static_cast<IDispatch*>(this);
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++references_; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG left = --references_;
+        if (!left)
+            delete this;
+        return left;
+    }
+    HRESULT STDMETHODCALLTYPE GetTypeInfoCount(UINT* count) override {
+        if (!count)
+            return E_POINTER;
+        *count = 0;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetTypeInfo(UINT, LCID, ITypeInfo**) override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE
+    GetIDsOfNames(REFIID, LPOLESTR*, UINT, LCID, DISPID*) override {
+        return E_NOTIMPL;
+    }
+    HRESULT STDMETHODCALLTYPE Invoke(DISPID id,
+                                     REFIID,
+                                     LCID,
+                                     WORD,
+                                     DISPPARAMS*,
+                                     VARIANT*,
+                                     EXCEPINFO*,
+                                     UINT*) override {
+        if (!state_->live.load())
+            return S_OK;
+        if (id == DISPID_NAVIGATECOMPLETE2 || id == DISPID_DOCUMENTCOMPLETE ||
+            id == DISPID_NAVIGATEERROR || id == DISPID_ONQUIT) {
+            if (id == DISPID_ONQUIT)
+                state_->quit = true;
+            state_->dirty = true;
+            if (state_->event)
+                SetEvent(state_->event);
+        }
+        return S_OK;
+    }
+};
+
+class NavigationSubscription {
+    ComPtr<IConnectionPoint> point_;
+    ComPtr<BrowserEventSink> sink_;
+    std::shared_ptr<NavigationState> state_;
+    DWORD cookie_ = 0;
+
+   public:
+    NavigationSubscription() = default;
+    NavigationSubscription(const NavigationSubscription&) = delete;
+    NavigationSubscription& operator=(const NavigationSubscription&) = delete;
+    ~NavigationSubscription() { Close(); }
+    const std::shared_ptr<NavigationState>& State() const { return state_; }
+    HRESULT Attach(IConnectionPoint* point) {
+        Close();
+        if (!point)
+            return E_POINTER;
+        state_ = std::make_shared<NavigationState>();
+        if (!state_->event)
+            return HRESULT_FROM_WIN32(GetLastError());
+        sink_.Attach(new (std::nothrow) BrowserEventSink(state_));
+        if (!sink_)
+            return E_OUTOFMEMORY;
+        point_ = point;
+        const HRESULT hr = point_->Advise(sink_.Get(), &cookie_);
+        if (FAILED(hr))
+            Close();
+        return hr;
+    }
+    HRESULT Open(IWebBrowser2* browser) {
+        ComPtr<IConnectionPointContainer> container;
+        ComPtr<IConnectionPoint> point;
+        if (!browser)
+            return E_POINTER;
+        HRESULT hr = browser->QueryInterface(IID_PPV_ARGS(&container));
+        if (SUCCEEDED(hr))
+            hr = container->FindConnectionPoint(DIID_DWebBrowserEvents2, &point);
+        return SUCCEEDED(hr) ? Attach(point.Get()) : hr;
+    }
+    void Close() {
+        if (state_) {
+            state_->live = false;
+            state_->dirty = false;
+        }
+        if (point_ && cookie_) {
+            const HRESULT hr = point_->Unadvise(cookie_);
+            cookie_ = 0;
+            if (FAILED(hr) && hr != CONNECT_E_NOCONNECTION) {
+                Wh_Log(L"Navigation Unadvise failed hr=%08lx", hr);
+                CoDisconnectObject(sink_.Get(), 0);
+            }
+        }
+        point_.Reset();
+        sink_.Reset();
+        state_.reset();
+    }
+};
+
+class NavigationCheckSchedule {
+    ULONGLONG start_, deadline_;
+    size_t next_ = 0;
+    static constexpr ULONGLONG offsets_[] = {0, 100, 250, 500, 1000, 2000, 3500};
+
+   public:
+    NavigationCheckSchedule(ULONGLONG start, ULONGLONG deadline)
+        : start_(start), deadline_(deadline) {}
+    bool ShouldInspect(ULONGLONG now, bool notice) {
+        bool due = false;
+        while (next_ < std::size(offsets_) && now >= start_ + offsets_[next_]) {
+            ++next_;
+            due = true;
+        }
+        return now < deadline_ && (notice || due);
+    }
+    DWORD NextWait(ULONGLONG now) const {
+        ULONGLONG wake = deadline_;
+        if (next_ < std::size(offsets_))
+            wake = std::min(wake, start_ + offsets_[next_]);
+        return static_cast<DWORD>(
+            wake > now ? std::min<ULONGLONG>(25, wake - now) : 0);
+    }
+};
+
+class OwnedVariant {
+   public:
+    VARIANT value{};
+    ~OwnedVariant() { VariantClear(&value); }
+    OwnedVariant() = default;
+    OwnedVariant(const OwnedVariant&) = delete;
+    OwnedVariant& operator=(const OwnedVariant&) = delete;
+};
+}  // namespace est
+
+static ComPtr<IWebBrowser2> BrowserForTab(
+    est::ShellTabCatalog& catalog,
+    HWND wanted,
+    ComPtr<IShellBrowser>* shell = nullptr) {
+    auto access = catalog.FindTab(wanted);
+    ComPtr<IWebBrowser2> browser;
+    if (access) {
+        access->dispatch.As(&browser);
+        if (shell)
+            *shell = access->browser;
+    }
+    return browser;
+}
+
+template <class Catalog>
+static std::optional<est::SelectionSnapshot>
+CaptureSelection(Catalog& catalog, HWND frame, PCIDLIST_ABSOLUTE expected) {
+    auto location = catalog.ReadFrameDestination(frame);
+    if (!location || !expected ||
+        !ILIsEqual(location->identity.get(), expected))
+        return std::nullopt;
+    ComPtr<IFolderView> folderView;
+    ComPtr<IEnumIDList> items;
+    if (FAILED(location->view.As(&folderView)))
+        return std::nullopt;
+    est::SelectionSnapshot result;
+    result.parent = std::move(location->identity);
+    int selected = -1;
+    if (folderView->ItemCount(SVGIO_SELECTION, &selected) == S_OK &&
+        selected == 0) {
+        return SameFolder(location->view.Get(), expected)
+                   ? std::optional<est::SelectionSnapshot>(std::move(result))
+                   : std::nullopt;
+    }
+    if (FAILED(folderView->Items(SVGIO_SELECTION, IID_PPV_ARGS(&items))) ||
+        !items)
+        return std::nullopt;
+    for (;;) {
+        PITEMID_CHILD raw = nullptr;
+        ULONG fetched = 0;
+        const HRESULT hr = items->Next(1, &raw, &fetched);
+        est::OwnedPidl child(raw);
+        if (hr == S_FALSE && !fetched)
+            break;
+        if (FAILED(hr) || fetched != 1 || !child)
+            return std::nullopt;
+        result.children.push_back(std::move(child));
+    }
+    if (!SameFolder(location->view.Get(), expected))
+        return std::nullopt;
+    return result;
+}
+
+static HRESULT NavigateToPidl(IShellBrowser* shell,
+                                IWebBrowser2* browser,
+                                PCIDLIST_ABSOLUTE folder) {
+    if (!folder)
+        return E_POINTER;
+    // Prefer IShellBrowser::BrowseObject with SBSP_SAMEBROWSER so holding Ctrl
+    // during a merge cannot be interpreted by Explorer as "open in new window".
+    if (shell) {
+        const HRESULT browseHr =
+            shell->BrowseObject(folder, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+        if (SUCCEEDED(browseHr))
+            return browseHr;
+        Wh_Log(L"NavigateToPidl: BrowseObject failed hr=%08lx, falling back to Navigate2",
+               browseHr);
+    }
+    if (!browser)
+        return E_POINTER;
+    est::OwnedVariant target;
+    target.value.vt = VT_ARRAY | VT_UI1;
+    target.value.parray = SafeArrayCreateVector(VT_UI1, 0, ILGetSize(folder));
+    if (!target.value.parray)
+        return E_OUTOFMEMORY;
+    void* data = nullptr;
+    HRESULT hr = SafeArrayAccessData(target.value.parray, &data);
+    if (FAILED(hr))
+        return hr;
+    memcpy(data, folder, ILGetSize(folder));
+    hr = SafeArrayUnaccessData(target.value.parray);
+    if (FAILED(hr))
+        return hr;
+    VARIANT empty{};
+    return browser->Navigate2(&target.value, &empty, &empty, &empty, &empty);
+}
+
+static ComPtr<IShellView> WaitForNavigation(IShellBrowser* browser,
+                                            PCIDLIST_ABSOLUTE expected,
+                                            est::NavigationSubscription& events,
+                                            ULONGLONG deadline) {
+    est::NavigationCheckSchedule schedule(GetTickCount64(), deadline);
+    const auto state = events.State();
+    while (!g_stop && GetTickCount64() < deadline) {
+        const bool notice = state && state->dirty.exchange(false);
+        if (schedule.ShouldInspect(GetTickCount64(), notice)) {
+            ComPtr<IShellView> view;
+            if (browser && SUCCEEDED(browser->QueryActiveShellView(&view)) &&
+                view && SameFolder(view.Get(), expected))
+                return view;
+        }
+        if (state && state->quit)
+            break;
+        PumpFocus();
+        HANDLE handles[3] = {g_stopEvent, g_wakeEvent,
+                             state ? state->event : nullptr};
+        const DWORD count = handles[2] ? 3 : 2;
+        if (MsgWaitForMultipleObjectsEx(
+                count, handles, schedule.NextWait(GetTickCount64()),
+                QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0)
+            break;
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+    if (!g_stop && browser) {
+        ComPtr<IShellView> view;
+        HRESULT qhr = browser->QueryActiveShellView(&view);
+        if (SUCCEEDED(qhr) && view) {
+            if (SameFolder(view.Get(), expected))
+                return view;
+            ComPtr<IFolderView> fv;
+            ComPtr<IPersistFolder2> pf;
+            PIDLIST_ABSOLUTE rawActual = nullptr;
+            if (SUCCEEDED(view->QueryInterface(IID_PPV_ARGS(&fv))) &&
+                SUCCEEDED(fv->GetFolder(IID_PPV_ARGS(&pf))) &&
+                SUCCEEDED(pf->GetCurFolder(&rawActual)) && rawActual) {
+                est::OwnedPidl actual(rawActual);
+                PWSTR actualText = nullptr, expectedText = nullptr;
+                SHGetNameFromIDList(actual.get(), SIGDN_DESKTOPABSOLUTEPARSING, &actualText);
+                SHGetNameFromIDList(expected, SIGDN_DESKTOPABSOLUTEPARSING, &expectedText);
+                est::OwnedShellText ownedActual(actualText), ownedExpected(expectedText);
+                Wh_Log(L"WaitForNavigation mismatch: actual='%s' expected='%s'",
+                       ownedActual ? ownedActual.get() : L"<null>",
+                       ownedExpected ? ownedExpected.get() : L"<null>");
+            } else {
+                Wh_Log(L"WaitForNavigation timeout: got view=%p but GetCurFolder failed", view.Get());
+            }
+        } else {
+            Wh_Log(L"WaitForNavigation timeout: QueryActiveShellView failed hr=%08lx", qhr);
+        }
+    }
+    return nullptr;
+}
+
+static ComPtr<IShellView> ActiveFolderView(IShellBrowser* browser,
+                                           HWND frame,
+                                           HWND tab,
+                                           PCIDLIST_ABSOLUTE folder) {
+    ComPtr<IShellView> view;
+    if (!frame || !browser || FAILED(browser->QueryActiveShellView(&view)) ||
+        !SameFolder(view.Get(), folder) ||
+        !est::CanHostFrame(frame) ||
+        FindWindowExW(frame, nullptr, L"ShellTabWindowClass", nullptr) != tab)
+        return nullptr;
+    return view;
+}
+
+static void CompleteMerge(HWND source,
+                          ULONG_PTR token,
+                          HWND tab,
+                          IShellBrowser* browser,
+                          PCIDLIST_ABSOLUTE folder,
+                          const est::SelectionSnapshot& selection,
+                          bool focusWindow,
+                          ULONGLONG deadline) {
+    if (g_stop || !g_presentations.Owns(source, token) || !browser ||
+        !ActivateShellTab(tab, focusWindow))
+        return;
+    const HWND frame = GetAncestor(tab, GA_ROOT);
+    auto view = ActiveFolderView(browser, frame, tab, folder);
+    if (!view || g_stop || !g_presentations.Retire(source, token))
+        return;
+
+    LASTINPUTINFO initialInput{sizeof(initialInput), 0};
+    const bool canRetry = GetLastInputInfo(&initialInput);
+    const HWND initialForeground = GetForegroundWindow();
+    const ULONGLONG retryUntil = std::min(deadline, GetTickCount64() + 400);
+    bool focused = false;
+    bool restored = selection.children.empty();
+    for (;;) {
+        if (g_stop)
+            return;
+        const bool foreground = GetForegroundWindow() == frame;
+        if (focusWindow && foreground && !focused)
+            focused = SUCCEEDED(view->UIActivate(SVUIA_ACTIVATE_FOCUS));
+        if (!restored)
+            restored = ApplySelection(view.Get(), folder, selection);
+        if (restored && (focused || !foreground || !focusWindow))
+            return;
+
+        const ULONGLONG now = GetTickCount64();
+        if (!canRetry || now >= retryUntil ||
+            !CooperativeWait(static_cast<DWORD>(
+                std::min<ULONGLONG>(50, retryUntil - now))))
+            break;
+        LASTINPUTINFO input{sizeof(input), 0};
+        const HWND currentForeground = GetForegroundWindow();
+        if (!GetLastInputInfo(&input) || input.dwTime != initialInput.dwTime ||
+            (currentForeground != frame &&
+             currentForeground != initialForeground))
+            return;
+        auto current = ActiveFolderView(browser, frame, tab, folder);
+        if (!current)
+            return;
+        if (current.Get() != view.Get()) {
+            focused = false;
+            restored = selection.children.empty();
+        }
+        view = std::move(current);
+    }
+    Wh_Log(L"Merged Explorer tab presentation incomplete: focus=%d selection=%d",
+           focused, restored);
+}
+
+static void ExecuteMergeRequest(MergeRequest* parameter) {
+    std::unique_ptr<MergeRequest> info(parameter);
+    const HWND source = info->stagingFrame;
+    const ULONG_PTR token = info->lease;
+    if (!g_presentations.Owns(source, token))
+        return;
+    struct RecoverPresentation {
+        HWND source;
+        ULONG_PTR token;
+        ~RecoverPresentation() {
+            if (g_presentations.Owns(source, token))
+                (void)g_presentations.Reveal(source, token);
+        }
+    } recovery{source, token};
+
+    const SmartTabsSettings settings = GetSettings();
+    if (g_stop || !settings.mergeWindows)
+        return;
+
+    const ULONGLONG deadline =
+        info->deadline ? info->deadline : GetTickCount64() + 8000;
+    auto waitWithinDeadline = [&](DWORD delay) {
+        const ULONGLONG now = GetTickCount64();
+        return now < deadline && g_presentations.Owns(source, token) &&
+               CooperativeWait(static_cast<DWORD>(
+                   std::min<ULONGLONG>(delay, deadline - now)));
+    };
+
+    est::ShellTabCatalog catalog;
+    std::optional<est::FolderLocation> destination;
+    const ULONGLONG sourceDeadline =
+        std::min(deadline, GetTickCount64() + 5000);
+    DWORD sourceDelay = 50;
+    while (!g_stop && GetTickCount64() < sourceDeadline &&
+           g_presentations.Owns(source, token)) {
+        destination = catalog.ReadFrameDestination(source);
+        if (destination)
+            break;
+        if (!waitWithinDeadline(sourceDelay))
+            return;
+        sourceDelay = std::min<DWORD>(500, sourceDelay * 2);
+    }
+    if (!destination)
+        return;
+    if (est::ClassifyShellDestination(destination->address) !=
+        est::DestinationKind::Folder)
+        return;
+    if (est::IsVirtualShellAddress(destination->address) &&
+        !settings.includeVirtualFolders)
+        return;
+    if (IsPathBlockedByFilter(destination->address, settings))
+        return;
+    if (ConsumeExplicitWindow(destination->identity.get()))
+        return;
+
+    HWND primary = catalog.ChooseRoutingHost(source, settings,
+                                             info->destinationHint,
+                                             info->preferredMonitor);
+    if (!primary || primary == source)
+        return;
+
+    est::OwnedPidl folder = std::move(destination->identity);
+    if (!waitWithinDeadline(10))
+        return;
+    auto selection = CaptureSelection(catalog, source, folder.get());
+    if (!selection)
+        return;
+
+    const bool bypassDedup = info->ctrlHeld && settings.ctrlBypassDeduplicate;
+    const bool doDedup = settings.deduplicateTabs && !bypassDedup;
+    const HWND dedupScope = settings.deduplicateAcrossWindows ? nullptr : primary;
+
+    const auto match = doDedup ? catalog.FindFolder(folder.get(), source, dedupScope)
+                               : std::nullopt;
+    if (match) {
+        CompleteMerge(source, token, match->tab, match->browser.Get(),
+                      folder.get(), *selection, settings.focusWindow, deadline);
         return;
     }
 
-    POINT cursorPt = {0, 0};
-    bool hasCursorPt = GetCursorPos(&cursorPt) != 0;
+    if (!est::CanHostFrame(primary, source))
+        primary = catalog.ChooseRoutingHost(source, settings, nullptr,
+                                            info->preferredMonitor);
+    if (!primary)
+        return;
 
-    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
-    bool redirected = false;
-
-    IShellWindows* pShellWindows = NULL;
-    if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, NULL, CLSCTX_ALL, IID_IShellWindows, (void**)&pShellWindows)) && pShellWindows) {
-        std::wstring rawTargetPath;
-        bool isHome = false;
-        int tabsInNewWindow = 0;
-        bool foundWindow = false;
-
-        int elapsedMs = 0;
-        int attempt = 0;
-        while (elapsedMs < 800 && IsWindow(newHwnd)) {
-            tabsInNewWindow = 0;
-            foundWindow = false;
-            rawTargetPath.clear();
-            isHome = false;
-
-            long count = 0;
-            if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-                for (long i = 0; i < count; i++) {
-                    VARIANT idx;
-                    VariantInit(&idx);
-                    idx.vt = VT_I4;
-                    idx.lVal = i;
-                    IDispatch* pDisp = NULL;
-                    if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                        IWebBrowser2* pBrowser = NULL;
-                        if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                            SHANDLE_PTR hwnd = 0;
-                            if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == newHwnd) {
-                                foundWindow = true;
-                                tabsInNewWindow++;
-                                if (tabsInNewWindow == 1) {
-                                    if (IsHomeTab(pBrowser)) {
-                                        isHome = true;
-                                    } else {
-                                        std::wstring selfPath = GetSelfPathFromWebBrowser(pBrowser);
-                                        if (!selfPath.empty()) {
-                                            rawTargetPath = selfPath;
-                                        } else {
-                                            BSTR locUrl = NULL;
-                                            if (SUCCEEDED(pBrowser->get_LocationURL(&locUrl)) && locUrl) {
-                                                std::wstring url = BstrToWstring(locUrl);
-                                                SysFreeString(locUrl);
-                                                if (!url.empty()) {
-                                                    rawTargetPath = url;
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            pBrowser->Release();
-                        }
-                        pDisp->Release();
+    // Optional Home tab reuse: navigate a single empty Home tab in-place.
+    if (settings.reuseHomeTab && est::CountTabsInFrame(primary) == 1) {
+        auto homeLoc = catalog.ReadFrameDestination(primary);
+        if (homeLoc && est::IsHomeAddress(homeLoc->address)) {
+            ComPtr<IWebBrowser2> homeBrowser;
+            if (homeLoc->dispatch &&
+                SUCCEEDED(homeLoc->dispatch.As(&homeBrowser)) && homeBrowser) {
+                est::NavigationSubscription events;
+                (void)events.Open(homeBrowser.Get());
+                if (SUCCEEDED(NavigateToPidl(homeLoc->browser.Get(),
+                                             homeBrowser.Get(), folder.get()))) {
+                    auto view = WaitForNavigation(
+                        homeLoc->browser.Get(), folder.get(), events,
+                        std::min(deadline, GetTickCount64() + 4000));
+                    events.Close();
+                    if (view && g_presentations.Owns(source, token)) {
+                        CompleteMerge(source, token, homeLoc->tab,
+                                      homeLoc->browser.Get(), folder.get(),
+                                      *selection, settings.focusWindow, deadline);
+                        return;
                     }
                 }
             }
+        }
+    }
 
-            if (foundWindow && (tabsInNewWindow > 1 || isHome || !rawTargetPath.empty())) {
+    std::vector<HWND> before;
+    for (HWND tab = nullptr;
+         (tab = FindWindowExW(primary, tab, L"ShellTabWindowClass", nullptr));)
+        before.push_back(tab);
+    HWND active =
+        FindWindowExW(primary, nullptr, L"ShellTabWindowClass", nullptr);
+
+    const DWORD primaryTid = GetWindowThreadProcessId(primary, nullptr);
+    UINT64 overrideToken = 0;
+    if (!active || !est::CanHostFrame(primary, source))
+        return;
+    overrideToken = StageTabPidlOverride(primary, folder.get(), 2500);
+    if (!PostMessageW(active, WM_COMMAND, kNewTabCommand, 0)) {
+        (void)CancelOrCheckTabPidlOverrideConsumed(primaryTid, overrideToken);
+        return;
+    }
+
+    HWND created = nullptr;
+    ComPtr<IWebBrowser2> browser;
+    ComPtr<IShellBrowser> shell;
+    const ULONGLONG creationDeadline =
+        std::min(deadline, GetTickCount64() + 3000);
+    ULONGLONG nextBrowserProbe = 0;
+    DWORD browserProbeDelay = 100;
+    while (!g_stop && GetTickCount64() < creationDeadline &&
+           est::CanHostFrame(primary, source)) {
+        for (HWND tab = nullptr;
+             !created &&
+             (tab = FindWindowExW(primary, tab, L"ShellTabWindowClass", nullptr));)
+            if (std::find(before.begin(), before.end(), tab) == before.end())
+                created = tab;
+        if (created && GetTickCount64() >= nextBrowserProbe) {
+            browser = BrowserForTab(catalog, created, &shell);
+            if (browser && shell)
+                break;
+            nextBrowserProbe = GetTickCount64() + browserProbeDelay;
+            browserProbeDelay = std::min<DWORD>(500, browserProbeDelay * 2);
+        }
+        if (!waitWithinDeadline(25)) {
+            (void)CancelOrCheckTabPidlOverrideConsumed(primaryTid, overrideToken);
+            return;
+        }
+    }
+    const bool overrideConsumed =
+        overrideToken && CancelOrCheckTabPidlOverrideConsumed(primaryTid, overrideToken);
+    if (!browser || !shell || GetAncestor(created, GA_ROOT) != primary ||
+        !est::CanHostFrame(primary, source))
+        return;
+
+    est::NavigationSubscription events;
+    (void)events.Open(browser.Get());
+    ComPtr<IShellView> view;
+    if (overrideConsumed) {
+        // Tab was created directly with target PIDL inside AddTabAtIndex_Hook — no Home flash!
+        view = WaitForNavigation(shell.Get(), folder.get(), events,
+                                 std::min(deadline, GetTickCount64() + 1500));
+        if (!view && !g_stop && g_presentations.Owns(source, token) &&
+            GetTickCount64() < deadline) {
+            Wh_Log(L"Merge: override tab did not reach target, falling back to BrowseObject");
+            if (SUCCEEDED(NavigateToPidl(shell.Get(), browser.Get(), folder.get()))) {
+                view = WaitForNavigation(shell.Get(), folder.get(), events,
+                                         std::min(deadline, GetTickCount64() + 2500));
+            }
+        }
+    } else {
+        const ULONGLONG readyDeadline = std::min(deadline, GetTickCount64() + 500);
+        while (!g_stop && GetTickCount64() < readyDeadline &&
+               g_presentations.Owns(source, token)) {
+            ComPtr<IShellView> initView;
+            if (SUCCEEDED(shell->QueryActiveShellView(&initView)) && initView) {
                 break;
             }
-            int stepMs = (attempt < 30) ? 3 : 10;
-            Sleep(stepMs);
-            elapsedMs += stepMs;
-            attempt++;
+            if (!waitWithinDeadline(15))
+                return;
         }
-
-        if (foundWindow && tabsInNewWindow == 1 && !isHome && !rawTargetPath.empty()) {
-            bool isVirtual = IsVirtualShellFolder(rawTargetPath);
-            std::wstring normalizedTarget = NormalizePath(rawTargetPath);
-            HWND targetHwnd = GetExistingExplorerHwnd(pShellWindows, settings.targetWindow, NULL, true,
-                                                      newHwnd, settings.preferSameMonitor, hasCursorPt, cursorPt);
-
-            bool shouldRedirect = targetHwnd != NULL &&
-                                  IsFolderOrVirtualShellFolder(rawTargetPath) &&
-                                  (!isVirtual || settings.includeVirtualFolders) &&
-                                  !IsPathBlockedByFilter(normalizedTarget, settings);
-
-            if (shouldRedirect && settings.maxTabsPerWindow > 0) {
-                int targetTabs = 0;
-                long count = 0;
-                if (SUCCEEDED(pShellWindows->get_Count(&count))) {
-                    for (long i = 0; i < count; i++) {
-                        VARIANT idx;
-                        VariantInit(&idx);
-                        idx.vt = VT_I4;
-                        idx.lVal = i;
-                        IDispatch* pDisp = NULL;
-                        if (SUCCEEDED(pShellWindows->Item(idx, &pDisp)) && pDisp) {
-                            IWebBrowser2* pBrowser = NULL;
-                            if (SUCCEEDED(pDisp->QueryInterface(IID_IWebBrowser2, (void**)&pBrowser)) && pBrowser) {
-                                SHANDLE_PTR hwnd = 0;
-                                if (SUCCEEDED(pBrowser->get_HWND(&hwnd)) && reinterpret_cast<HWND>(hwnd) == targetHwnd) {
-                                    targetTabs++;
-                                }
-                                pBrowser->Release();
-                            }
-                            pDisp->Release();
-                        }
-                    }
-                }
-                if (targetTabs >= settings.maxTabsPerWindow) {
-                    shouldRedirect = false;
-                }
-            }
-
-            if (shouldRedirect) {
-                IUIAutomation* pUia = NULL;
-                if (SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation, (void**)&pUia)) && pUia) {
-                    if (settings.enableLogging) {
-                        Wh_Log(L"Redirecting external Explorer window %p (%s) into tab on %p",
-                               newHwnd, rawTargetPath.c_str(), targetHwnd);
-                    }
-                    PostMessageW(newHwnd, WM_CLOSE, 0, 0);
-                    redirected = true;
-                    OpenFolderInTabOrWindow(pShellWindows, pUia, settings, NULL, true,
-                                            rawTargetPath, false, false, NULL, newHwnd,
-                                            false, hasCursorPt, cursorPt);
-                    pUia->Release();
-                }
-            }
-        }
-        pShellWindows->Release();
-    }
-
-    if (!redirected) {
-        RestoreExternalWindow(newHwnd, settings.focusWindow);
-    }
-
-    CoUninitialize();
-    Sleep(80);
-    {
-        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-        g_handledExternalHwnds.erase(newHwnd);
-    }
-}
-
-static void SeedKnownExplorerWindows() {
-    std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-    g_knownExplorerHwnds.clear();
-    HWND w = NULL;
-    while ((w = FindWindowExW(NULL, w, L"CabinetWClass", NULL)) != NULL) {
-        g_knownExplorerHwnds.insert(w);
-    }
-}
-
-static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
-                                  LONG idObject, LONG idChild, DWORD, DWORD) {
-    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) {
-        return;
-    }
-    if (event == EVENT_OBJECT_DESTROY) {
-        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-        g_knownExplorerHwnds.erase(hwnd);
-        g_handledExternalHwnds.erase(hwnd);
-        return;
-    }
-    if (event != EVENT_OBJECT_SHOW || !g_captureExternalWindows.load()) {
-        return;
-    }
-    if (GetWindowClassNameStr(hwnd) != L"CabinetWClass") {
-        return;
-    }
-    if (GetAncestor(hwnd, GA_ROOT) != hwnd) {
-        return;
-    }
-    {
-        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-        if (g_knownExplorerHwnds.find(hwnd) != g_knownExplorerHwnds.end() ||
-            g_handledExternalHwnds.find(hwnd) != g_handledExternalHwnds.end()) {
+        HRESULT navHr = NavigateToPidl(shell.Get(), browser.Get(), folder.get());
+        if (FAILED(navHr))
             return;
+        view = WaitForNavigation(
+            shell.Get(), folder.get(), events,
+            std::min(deadline, GetTickCount64() + 600));
+        if (!view && !g_stop && g_presentations.Owns(source, token) &&
+            GetTickCount64() < deadline) {
+            navHr = NavigateToPidl(shell.Get(), browser.Get(), folder.get());
+            if (SUCCEEDED(navHr)) {
+                view = WaitForNavigation(shell.Get(), folder.get(), events,
+                                         std::min(deadline, GetTickCount64() + 3400));
+            }
         }
-        g_knownExplorerHwnds.insert(hwnd);
     }
-    if (g_isHandling.load()) {
+    events.Close();
+    if (!view || !g_presentations.Owns(source, token))
         return;
-    }
-    DWORD allowUntil = g_allowNewWindowUntilTick.load();
-    if (allowUntil != 0 && static_cast<LONG>(GetTickCount() - allowUntil) < 0) {
-        return;
-    }
-    if (!HasOtherExplorerWindow(hwnd)) {
-        return;
-    }
-    {
-        std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-        g_handledExternalHwnds.insert(hwnd);
-    }
 
-    ShowWindowAsync(hwnd, SW_HIDE);
-    std::thread(ProcessExternalExplorerWindow, hwnd).detach();
+    auto late = CaptureSelection(catalog, source, folder.get());
+    if (!late) {
+        const auto current = catalog.ReadFrameDestination(source);
+        if (!current || !ILIsEqual(current->identity.get(), folder.get()))
+            return;
+    } else if (!late->children.empty()) {
+        selection = std::move(late);
+    }
+    CompleteMerge(source, token, created, shell.Get(), folder.get(),
+                  *selection, settings.focusWindow, deadline);
 }
 
-static DWORD WINAPI WinEventThreadProc(LPVOID) {
-    SeedKnownExplorerWindows();
-    HWINEVENTHOOK hDestroyShowHook = SetWinEventHook(
-        EVENT_OBJECT_DESTROY, EVENT_OBJECT_SHOW, NULL,
-        WinEventProc, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
-    MSG msg;
-    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
-    }
-    if (hDestroyShowHook) {
-        UnhookWinEvent(hDestroyShowHook);
-    }
-    std::lock_guard<std::mutex> lock(g_handledExternalMutex);
-    g_knownExplorerHwnds.clear();
-    return 0;
+namespace est {
+enum class CreatedWindowRole { Other, ExplorerFrame, ExplorerTab };
+
+inline CreatedWindowRole DescribeWindowClass(LPCWSTR name) noexcept {
+    if (!name || IS_INTRESOURCE(name))
+        return CreatedWindowRole::Other;
+    const std::wstring_view value{name};
+    if (value == L"CabinetWClass")
+        return CreatedWindowRole::ExplorerFrame;
+    if (value == L"ShellTabWindowClass")
+        return CreatedWindowRole::ExplorerTab;
+    return CreatedWindowRole::Other;
 }
 
-static void SyncWinEventThread() {
-    std::lock_guard<std::mutex> lock(g_winEventLifecycleMutex);
-    bool shouldRun = g_captureExternalWindows.load();
-    if (shouldRun && !g_winEventThread) {
-        g_winEventThread = CreateThread(NULL, 0, WinEventThreadProc, NULL, 0, &g_winEventThreadId);
-    } else if (!shouldRun && g_winEventThread) {
-        if (g_winEventThreadId != 0) {
-            PostThreadMessageW(g_winEventThreadId, WM_QUIT, 0, 0);
+class ConstructionVisibilityScope {
+   public:
+    struct DeferredShows final {
+        HWND window{};
+        DWORD threadId{}, processId{};
+        ULONG_PTR token{};
+        std::vector<int> commands;
+
+        [[nodiscard]] HANDLE Token() const noexcept {
+            return reinterpret_cast<HANDLE>(token);
         }
-        WaitForSingleObject(g_winEventThread, 3000);
-        CloseHandle(g_winEventThread);
-        g_winEventThread = NULL;
-        g_winEventThreadId = 0;
-    }
-}
-
-static void StopWinEventThread() {
-    std::lock_guard<std::mutex> lock(g_winEventLifecycleMutex);
-    if (g_winEventThread) {
-        if (g_winEventThreadId != 0) {
-            PostThreadMessageW(g_winEventThreadId, WM_QUIT, 0, 0);
+        [[nodiscard]] bool Owns() const noexcept {
+            DWORD process{};
+            const DWORD thread = ::GetWindowThreadProcessId(window, &process);
+            return thread != 0 && thread == threadId && process == processId &&
+                   ::GetPropW(
+                       window,
+                       WindowPresentationStore::ConstructionPropertyName) ==
+                       Token();
         }
-        WaitForSingleObject(g_winEventThread, 3000);
-        CloseHandle(g_winEventThread);
-        g_winEventThread = NULL;
-        g_winEventThreadId = 0;
+        void Release() const noexcept {
+            if (Owns())
+                (void)::RemovePropW(
+                    window, WindowPresentationStore::ConstructionPropertyName);
+        }
+        void Replay(decltype(&ShowWindow) show) {
+            for (int command : commands) {
+                if (!Owns())
+                    break;
+                (void)show(window, command);
+            }
+            commands.clear();
+            Release();
+        }
+    };
+
+   private:
+    inline static thread_local ConstructionVisibilityScope* current_ = nullptr;
+    inline static thread_local unsigned pending_ = 0;
+    inline static std::atomic<ULONG_PTR> nextToken_{1};
+    ConstructionVisibilityScope* previous_;
+    bool active_;
+    HWND frame_ = nullptr;
+    DeferredFrameActivation activation_;
+    std::unordered_map<HWND, DeferredShows> deferred_;
+
+    static LRESULT CALLBACK GuardFrameActivation(int code,
+                                                 WPARAM wParam,
+                                                 LPARAM lParam) {
+        const HWND window = reinterpret_cast<HWND>(wParam);
+        if (!window)
+            return CallNextHookEx(nullptr, code, wParam, lParam);
+        if (code == HCBT_ACTIVATE && !g_stop.load() &&
+            g_presentations.DeferForeground(window))
+            return 1;
+        if (code == HCBT_CREATEWND && current_ && current_->active_ &&
+            !current_->frame_) {
+            const auto* creation = reinterpret_cast<const CBT_CREATEWNDW*>(lParam);
+            if (creation && creation->lpcs &&
+                (DescribeWindowClass(creation->lpcs->lpszClass) ==
+                     CreatedWindowRole::ExplorerFrame ||
+                 WindowPresentationStore::IsExplorerFrame(window)))
+                current_->frame_ = window;
+        } else if (code == HCBT_ACTIVATE || code == HCBT_DESTROYWND) {
+            for (auto* scope = current_; scope; scope = scope->previous_) {
+                if (scope->frame_ != window)
+                    continue;
+                if (code == HCBT_DESTROYWND) {
+                    scope->frame_ = nullptr;
+                    scope->activation_.foreground.reset();
+                } else if (scope->active_) {
+                    if (!scope->activation_.foreground)
+                        scope->activation_.foreground =
+                            DeferredForeground::Capture();
+                    return 1;
+                }
+                break;
+            }
+        }
+        return CallNextHookEx(nullptr, code, wParam, lParam);
     }
+
+   public:
+    explicit ConstructionVisibilityScope(bool active) noexcept
+        : previous_(current_), active_(active) {
+        current_ = this;
+        if (active_) {
+            ++pending_;
+            activation_.hook = SetWindowsHookExW(
+                WH_CBT, GuardFrameActivation, nullptr, GetCurrentThreadId());
+        }
+    }
+    ~ConstructionVisibilityScope() {
+        if (active_)
+            --pending_;
+        if (activation_.hook)
+            UnhookWindowsHookEx(activation_.hook);
+        current_ = previous_;
+    }
+    [[nodiscard]] DeferredFrameActivation* ActivationFor(HWND window) noexcept {
+        return frame_ == window ? &activation_ : nullptr;
+    }
+    static bool DeferShow(HWND window, int command) {
+        auto* scope = current_;
+        if (!scope || !scope->active_)
+            return false;
+        auto existing = scope->deferred_.find(window);
+        if (existing != scope->deferred_.end()) {
+            if (existing->second.Owns()) {
+                try {
+                    existing->second.commands.push_back(command);
+                    return true;
+                } catch (...) {
+                    return false;
+                }
+            }
+            scope->deferred_.erase(existing);
+        }
+        if (::GetPropW(window,
+                       WindowPresentationStore::ConstructionPropertyName))
+            return false;
+        DeferredShows record;
+        record.window = window;
+        record.threadId = ::GetWindowThreadProcessId(window, &record.processId);
+        if (!record.threadId)
+            return false;
+        ULONG_PTR value = nextToken_.load(std::memory_order_relaxed);
+        while (value != (std::numeric_limits<ULONG_PTR>::max)()) {
+            if (nextToken_.compare_exchange_weak(value, value + 1,
+                                                 std::memory_order_relaxed))
+                break;
+        }
+        if (value == (std::numeric_limits<ULONG_PTR>::max)())
+            return false;
+        record.token = value;
+        try {
+            record.commands.push_back(command);
+            auto [found, inserted] =
+                scope->deferred_.emplace(window, std::move(record));
+            if (!inserted)
+                return false;
+            if (!::SetPropW(window,
+                            WindowPresentationStore::ConstructionPropertyName,
+                            found->second.Token()) ||
+                !found->second.Owns()) {
+                found->second.Release();
+                scope->deferred_.erase(found);
+                return false;
+            }
+            return true;
+        } catch (...) {
+            return false;
+        }
+    }
+    [[nodiscard]] DeferredShows* PendingFor(HWND window) {
+        const auto found = deferred_.find(window);
+        return found == deferred_.end() ? nullptr : &found->second;
+    }
+    void ReplayRemaining(decltype(&ShowWindow) show, HWND result) {
+        if (active_) {
+            active_ = false;
+            --pending_;
+        }
+        for (auto& item : deferred_)
+            item.second.Replay(show);
+        deferred_.clear();
+        if (result && frame_ == result && activation_.foreground) {
+            activation_.foreground->Replay(result);
+            activation_.foreground.reset();
+        }
+    }
+    ConstructionVisibilityScope(const ConstructionVisibilityScope&) = delete;
+    ConstructionVisibilityScope& operator=(const ConstructionVisibilityScope&) =
+        delete;
+};
+}  // namespace est
+
+static decltype(&CreateWindowExW) g_nextWindowBuild = nullptr;
+static decltype(&ShowWindow) g_nextVisibilityChange = nullptr;
+
+static HWND WINAPI RouteWindowCreation(DWORD extendedStyle,
+                                       LPCWSTR classIdentifier,
+                                       LPCWSTR caption,
+                                       DWORD style,
+                                       int left,
+                                       int top,
+                                       int width,
+                                       int height,
+                                       HWND owner,
+                                       HMENU menu,
+                                       HINSTANCE module,
+                                       LPVOID context) {
+    const auto role = est::DescribeWindowClass(classIdentifier);
+    const bool explicitFrame =
+        role == est::CreatedWindowRole::ExplorerFrame && g_explicitWindowCall;
+    const bool shiftBypass =
+        g_shiftOpensNewWindow.load(std::memory_order_relaxed) &&
+        ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+    const bool ctrlHeld = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool permitRouting = g_mergeWindows.load(std::memory_order_relaxed) &&
+                               role == est::CreatedWindowRole::ExplorerFrame &&
+                               !g_stop.load() && !explicitFrame && !shiftBypass;
+    HWND destinationHint = permitRouting ? FastPrimary(nullptr) : nullptr;
+    HMONITOR preferredMonitor = nullptr;
+    if (destinationHint) {
+        POINT pt{};
+        if (GetCursorPos(&pt))
+            preferredMonitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+    }
+    est::ConstructionVisibilityScope constructing(destinationHint != nullptr);
+    HWND result =
+        g_nextWindowBuild(extendedStyle, classIdentifier, caption, style, left,
+                          top, width, height, owner, menu, module, context);
+    const DWORD nativeError = GetLastError();
+    if (result) {
+        if (explicitFrame)
+            g_explicitWindowCreated = true;
+        if (role == est::CreatedWindowRole::ExplorerTab && !g_stop.load())
+            ScheduleNewTab(result);
+        if (destinationHint) {
+            auto* deferred = constructing.PendingFor(result);
+            std::vector<int> noShows;
+            auto lease =
+                !g_stop.load() && (!deferred || deferred->Owns())
+                    ? g_presentations.Stage(
+                          result, deferred ? &deferred->commands : &noShows,
+                          deferred ? deferred->Token() : nullptr,
+                          constructing.ActivationFor(result))
+                    : std::nullopt;
+            if (lease) {
+                if (deferred)
+                    deferred->Release();
+                constructing.ReplayRemaining(g_nextVisibilityChange, result);
+                auto* request = new (std::nothrow)
+                    MergeRequest{result, destinationHint, preferredMonitor, ctrlHeld, 0, *lease};
+                if (request)
+                    QueueRedirect(request);
+                else
+                    (void)g_presentations.Reveal(result, *lease);
+            }
+        }
+    }
+    constructing.ReplayRemaining(g_nextVisibilityChange, result);
+    SetLastError(nativeError);
+    return result;
 }
 
-static DWORD WINAPI HookThreadProc(LPVOID) {
-    g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, GetModuleHandleW(NULL), 0);
-    MSG msg;
-    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+static BOOL WINAPI RouteWindowVisibility(HWND window, int request) {
+    if (!g_stop.load() &&
+        est::WindowPresentationStore::IsExplorerFrame(window) &&
+        (g_presentations.DeferShow(window, request) ||
+         est::ConstructionVisibilityScope::DeferShow(window, request)))
+        return TRUE;
+    return g_nextVisibilityChange(window, request);
+}
+
+using FindWindowSW_t = HRESULT(STDMETHODCALLTYPE*)(void*,
+                                                   VARIANT*,
+                                                   VARIANT*,
+                                                   int,
+                                                   LONG*,
+                                                   int,
+                                                   IDispatch**);
+static FindWindowSW_t FindWindowSW_Original;
+static HRESULT STDMETHODCALLTYPE FindWindowSW_Hook(void* self,
+                                                   VARIANT* loc,
+                                                   VARIANT* root,
+                                                   int cls,
+                                                   LONG* frame,
+                                                   int options,
+                                                   IDispatch** out) {
+    HRESULT hr =
+        FindWindowSW_Original(self, loc, root, cls, frame, options, out);
+    const bool shiftBypass =
+        g_shiftOpensNewWindow.load(std::memory_order_relaxed) &&
+        ((GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+    if (g_activateShellLookups.load(std::memory_order_relaxed) &&
+        SUCCEEDED(hr) && hr != S_FALSE && out && *out && cls != SWC_DESKTOP &&
+        (options & SWFO_NEEDDISPATCH) && !shiftBypass) {
+        auto browser = est::AcquireShellBrowser(*out);
+        HWND tab = nullptr;
+        if (browser && SUCCEEDED(browser->GetWindow(&tab)) && tab) {
+            QueueFocus(tab);
+        }
     }
-    if (g_mouseHook) {
-        UnhookWindowsHookEx(g_mouseHook);
-        g_mouseHook = NULL;
+    return hr;
+}
+
+static bool InstallExplorerFrameHooks(bool shellService) {
+    if (!shellService) {
+        HMODULE shell = LoadLibraryExW(L"shell32.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+        WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
+            {{L"private: long __cdecl CDefView::_InvokeContextMenu(struct "
+              L"IContextMenu *,struct _CMINVOKECOMMANDINFOEX *)"},
+             &InvokeFolderMenu_Original,
+             InvokeFolderMenu_Hook,
+             true},
+        };
+        if (!shell || !WindhawkUtils::HookSymbols(shell, shell32DllHooks,
+                                                  std::size(shell32DllHooks)))
+            return false;
+        if (!InvokeFolderMenu_Original)
+            Wh_Log(L"Folder-menu activation unavailable: exact menu symbol not found");
     }
-    return 0;
+
+    HMODULE module = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
+                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module)
+        return false;
+
+    WindhawkUtils::SYMBOL_HOOK shellHooks[] = {
+        {{L"public: virtual long __cdecl CSDWindows::FindWindowSW(struct "
+          L"tagVARIANT *,struct tagVARIANT *,int,long *,int,struct IDispatch * "
+          L"*)"},
+         &FindWindowSW_Original,
+         FindWindowSW_Hook},
+        {{L"public: virtual long __cdecl CExecuteFolder::Initialize(unsigned "
+          L"short const *,struct IPropertyBag *)"},
+         &FolderInitialize_Original,
+         FolderInitialize_Hook},
+        {{L"protected: long __cdecl CExecuteFolder::ShowFolder(struct "
+          L"_ITEMIDLIST_ABSOLUTE const *,bool)"},
+         &FolderShow_Original,
+         FolderShow_Hook},
+        {{L"public: virtual long __cdecl CExecuteFolder::Execute(void)"},
+         &FolderExecute_Original,
+         FolderExecute_Hook,
+         true},
+        {{L"public: virtual long __cdecl CExplorerFrame::AddTabAtIndex(struct "
+          L"_ITEMIDLIST_ABSOLUTE const *,enum NewTabEntryPoint,int,struct "
+          L"_GUID *)"},
+         &AddTabAtIndex_Original,
+         AddTabAtIndex_Hook,
+         true},
+        {{L"private: void __cdecl CExplorerFrame::_OnCommand(unsigned "
+          L"__int64,__int64)"},
+         &FrameCommand_Original,
+         FrameCommand_Hook,
+         true},
+        {{L"private: long __cdecl "
+          L"CExplorerFrame::TryGetFileExplorerTabsExtensionHelpers("
+          L"unsigned int,struct IFileExplorerTabsExtensionHelpers * *)"},
+         &FrameTabOrder_Original,
+         nullptr,
+         true},
+        {{L"private: long __cdecl "
+          L"CExplorerFrame::GetBrowserTabFromId(struct _GUID,struct "
+          L"FEBrowserTab &)const ",
+          L"private: long __cdecl "
+          L"CExplorerFrame::GetBrowserTabFromId(struct _GUID,struct "
+          L"FEBrowserTab &)const",
+          L"private: long __cdecl "
+          L"CExplorerFrame::GetBrowserTabFromId(struct _GUID,struct "
+          L"FEBrowserTab &) const"},
+         &FrameBrowserTab_Original,
+         nullptr,
+         true},
+    };
+    const size_t count = shellService ? 1 : std::size(shellHooks);
+    if (!WindhawkUtils::HookSymbols(module, shellHooks, count))
+        return false;
+    if (!shellService && (!FrameCommand_Original || !FrameTabOrder_Original ||
+                          !FrameBrowserTab_Original))
+        Wh_Log(L"Direct tab activation unavailable: exact frame symbols not found");
+    if (!shellService && !AddTabAtIndex_Original)
+        Wh_Log(L"Explicit new-tab activation unavailable: exact AddTabAtIndex symbol not found");
+    return true;
 }
 
 BOOL Wh_ModInit() {
+    g_activateTabCommand =
+        RegisterWindowMessageW(L"ExplorerSmartTabs.ActivateTab.v2");
+    if (!g_activateTabCommand)
+        return FALSE;
     LoadSettings();
-    g_hookThread = CreateThread(NULL, 0, HookThreadProc, NULL, 0, &g_hookThreadId);
-    SyncWinEventThread();
-    return g_hookThread != NULL;
+    wchar_t image[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, image, static_cast<DWORD>(std::size(image)));
+    const bool shellService =
+        _wcsicmp(PathFindFileNameW(image), L"rundll32.exe") == 0;
+    if (shellService) {
+        if (!est::IsShellWindowsServiceCommand(GetCommandLineW()))
+            return FALSE;
+        if (!InstallExplorerFrameHooks(true))
+            return FALSE;
+        if (!StartRouter()) {
+            StopRouter();
+            CloseRouter();
+            return FALSE;
+        }
+        return TRUE;
+    }
+    if (!g_intentProperties.Initialize())
+        Wh_Log(L"Cross-process intent channel initialization failed; local fallback only");
+    if (!InstallExplorerFrameHooks(false))
+        return FALSE;
+    if (!WindhawkUtils::SetFunctionHook(CreateWindowExW, RouteWindowCreation,
+                                        &g_nextWindowBuild))
+        return FALSE;
+    if (!WindhawkUtils::SetFunctionHook(ShowWindow, RouteWindowVisibility,
+                                        &g_nextVisibilityChange))
+        return FALSE;
+    if (!StartRouter()) {
+        StopRouter();
+        CloseRouter();
+        return FALSE;
+    }
+    return TRUE;
+}
+
+void Wh_ModBeforeUninit() {
+    StopRouter();
+    {
+        std::lock_guard<std::mutex> lock(g_tabPidlOverrideMutex);
+        g_tabPidlOverrides.clear();
+    }
+    g_intentProperties.Close();
+}
+
+void Wh_ModUninit() {
+    CloseRouter();
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    SyncWinEventThread();
-}
-
-void Wh_ModUninit() {
-    StopWinEventThread();
-    if (g_hookThreadId != 0) {
-        PostThreadMessageW(g_hookThreadId, WM_QUIT, 0, 0);
-    }
-    if (g_hookThread) {
-        WaitForSingleObject(g_hookThread, 3000);
-        CloseHandle(g_hookThread);
-        g_hookThread = NULL;
-    }
-    g_hookThreadId = 0;
 }
