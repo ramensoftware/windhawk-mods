@@ -14,7 +14,7 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         2.15
+// @version         2.16
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -1271,11 +1271,19 @@ bool IsWindowIgnored(HWND hwnd) {
             toolRect.bottom - toolRect.top < 40) {
             return true;
         }
-        static HWND lastLogged = nullptr;
-        if (lastLogged != hwnd) {
-            lastLogged = hwnd;
-            wchar_t cls[64] = {};
-            GetClassNameW(hwnd, cls, 64);
+        wchar_t cls[64] = {};
+        GetClassNameW(hwnd, cls, 64);
+        // Popups, menus and shell hosts that belong to these processes stay out.
+        static const wchar_t* const skipClasses[] = {L"Xaml_WindowedPopupClass", L"#32768",
+                                                     L"XamlExplorerHostIslandWindow",
+                                                     L"Windows.UI.Core.CoreWindow"};
+        for (const wchar_t* skip : skipClasses) {
+            if (wcscmp(cls, skip) == 0) return true;
+        }
+        static std::vector<HWND> loggedWindows;
+        if (std::find(loggedWindows.begin(), loggedWindows.end(), hwnd) == loggedWindows.end()) {
+            if (loggedWindows.size() >= 64) loggedWindows.clear();
+            loggedWindows.push_back(hwnd);
             Wh_Log(L"System tool window: class %s, style %08X, ex style %08X, band %u", cls,
                    (unsigned)style, (unsigned)exStyle, (unsigned)GetBandForLog(hwnd));
         }
@@ -1737,6 +1745,21 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
             (GetWindowLongPtrW(targetWnd, GWL_EXSTYLE) & WS_EX_TOPMOST) ? HWND_TOPMOST : HWND_TOP;
     }
 
+    // The on-screen keyboard, the Magnifier and Task Manager run with more
+    // privileges than this mod, which can stop an overlay from being ordered
+    // right above them. While one of them is the active window, keep its overlay
+    // topmost instead, which does not depend on the target's position.
+    bool raiseOverlay = false;
+    {
+        DWORD targetPid = 0;
+        GetWindowThreadProcessId(targetWnd, &targetPid);
+        bool excluded = false, systemTool = false;
+        if (targetPid != 0) GetProcessFlags(targetPid, excluded, systemTool);
+        raiseOverlay =
+            systemTool && (GetForegroundWindow() == targetWnd || g_lastActiveWnd == targetWnd);
+        if (raiseOverlay) insertAfter = HWND_TOPMOST;
+    }
+
     HWND windowAboveTarget = GetWindow(targetWnd, GW_HWNDPREV);
     bool overlayAboveTarget = false;
     while (IsOverlayWindow(windowAboveTarget)) {
@@ -1753,7 +1776,8 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
                          overlay.bounds.right != desiredBounds.right ||
                          overlay.bounds.bottom != desiredBounds.bottom;
     bool needsUpdate = boundsChanged || overlay.zOrderAnchor != insertAfter ||
-                       !overlayAboveTarget || !IsWindowVisible(overlay.overlayWnd);
+                       (!overlayAboveTarget && !raiseOverlay) ||
+                       !IsWindowVisible(overlay.overlayWnd);
 
     if (needsUpdate) {
         bool placed = SetWindowPos(overlay.overlayWnd, insertAfter, x, y, w, h,
