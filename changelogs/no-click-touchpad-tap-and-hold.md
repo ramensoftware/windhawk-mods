@@ -1,3 +1,7 @@
+## 1.3.1 ([Dec 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/009be65c8750d7e498a9d188b16f3b088255cb08/mods/no-click-touchpad-tap-and-hold.wh.cpp))
+
+* Renamed the "Select whole words" setting to "Holding on text starts a new selection", with a clearer description. It works the same as before.
+
 ## 1.3 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/acd109e43e59397d194988869c6702315045a092/mods/no-click-touchpad-tap-and-hold.wh.cpp))
 
 * A drag that starts on text now selects whole words.

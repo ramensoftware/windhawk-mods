@@ -14766,7 +14766,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797170593000,
+        "updated": 1798059755000,
         "users": 29
       },
       "metadata": {
@@ -14780,7 +14780,7 @@
           "windhawk-mod-uiaccess.exe"
         ],
         "name": "No-Click Touchpad: Tap & Hold",
-        "version": "1.3"
+        "version": "1.3.1"
       }
     },
     "no-flash-window": {
@@ -16071,12 +16071,12 @@
         "ratingUsers": 34,
         "reviews": 0,
         "trendingSorting": 8.753240836807615,
-        "updated": 1796918671000,
+        "updated": 1798059750000,
         "users": 693
       },
       "metadata": {
         "author": "IMiloDev",
-        "compilerOptions": "-lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32",
+        "compilerOptions": "-lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32 -lwindowscodecs",
         "description": "Shows a proximity-based drop grid while dragging desktop icons, with icon settling and tilt animations.",
         "github": "https://github.com/IMiloDev",
         "homepage": "https://github.com/IMiloDev/Overhaulded-Desktop-Grid",
@@ -16084,7 +16084,7 @@
           "explorer.exe"
         ],
         "name": "Overhaulded Desktop Grid",
-        "version": "1.0.0"
+        "version": "1.0.1"
       }
     },
     "paprika-webview-extensions": {

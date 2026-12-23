@@ -2,12 +2,49 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-23T20:00:48.000Z</updated>
+    <updated>2026-12-23T21:02:35.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[No-Click Touchpad: Tap & Hold 1.3.1]]></title>
+        <id>https://windhawk.net/mods/no-click-touchpad-tap-and-hold#009be65c8750d7e498a9d188b16f3b088255cb08</id>
+        <link href="https://windhawk.net/mods/no-click-touchpad-tap-and-hold"/>
+        <updated>2026-12-23T21:02:35.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Renamed the &quot;Select whole words&quot; setting to &quot;Holding on text starts a new selection&quot;, with a clearer description. It works the same as before.</li>
+</ul>
+]]></content>
+        <author>
+            <name>mario0318</name>
+            <uri>https://github.com/mario0318</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Overhaulded Desktop Grid 1.0.1]]></title>
+        <id>https://windhawk.net/mods/overhaulded-desktop-grid#3bdca6da2c2f6b4166868ec43a7eb06aa49c0328</id>
+        <link href="https://windhawk.net/mods/overhaulded-desktop-grid"/>
+        <updated>2026-12-23T21:02:30.000Z</updated>
+        <content type="html"><![CDATA[<h2>Added</h2>
+<ul>
+<li>Optional desktop background blur while dragging icons and during icon settling, keeping desktop icons and labels clear</li>
+<li>Adjustable blur strength setting</li>
+<li>Smooth fade-out animation when cancelling an icon drag</li>
+<li>Option to turn the cancel animation on or off</li>
+</ul>
+<p>Changed</p>
+<ul>
+<li>Renamed the project title in the description to Modern Desktop Environment Manage and added a link to the original repository</li>
+<li>Updated the description and license link</li>
+</ul>
+]]></content>
+        <author>
+            <name>IMiloDev</name>
+            <uri>https://github.com/IMiloDev</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[SAP Logon Taskbar Badges 0.4.2]]></title>
         <id>https://windhawk.net/mods/sap-logon-taskbar-badges#16bbe9ee9619bea901fcd766982a78ad05f59322</id>
@@ -1054,136 +1091,6 @@ software.</li>
         <author>
             <name>Ved Patel</name>
             <uri>https://github.com/knightrider-GH</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Start Menu Widgets 1.0.0]]></title>
-        <id>https://windhawk.net/mods/start-menu-widgets#07e5798d1a739feaca0cc13a97cfdf1b5bc03cd1</id>
-        <link href="https://windhawk.net/mods/start-menu-widgets"/>
-        <updated>2026-12-22T22:02:28.000Z</updated>
-        <content type="html"><![CDATA[<h1>Start Menu Widgets</h1>
-<p>Build your own Start menu layout with <strong>20 custom widgets</strong> and <strong>native Windows widgets</strong>. Keep your tasks, music controls, and PC stats together.</p>
-<p><strong>Compatibility</strong> — Successfully tested only on Windows 11 26H2 (x64).</p>
-<h2>Previews</h2>
-<p><strong>Dark mode</strong></p>
-<p><img src="https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/refs/heads/main/screenshots/Screenshot%202026-12-17%20231854.png" alt="Start menu widget grid in dark mode"></p>
-<p><strong>Light mode</strong></p>
-<p><img src="https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/refs/heads/main/screenshots/Screenshot%202026-12-17%20231914.png" alt="Start menu widget grid in light mode"></p>
-<h2>Set up your layout</h2>
-<ol>
-<li>Open Start and select <strong>Edit widgets</strong> next to the <strong>Widgets</strong> heading.</li>
-<li>Choose a grid size, add widgets, and arrange the tiles.</li>
-<li>Select <strong>Done</strong> to keep your layout.</li>
-</ol>
-<h2>Custom widgets</h2>
-<h3>Everyday essentials</h3>
-<ul>
-<li><strong>Profile</strong> shows your Windows account picture and name. Select it to open account settings.</li>
-<li><strong>Weather</strong> shows the temperature, conditions, sunrise and sunset. Enable online weather in the mod settings to get started.</li>
-<li><strong>Clock</strong> shows the current time.</li>
-<li><strong>Quick launch</strong> opens apps you've used recently.</li>
-<li><strong>Quick Toggle</strong> gives you controls for Wi-Fi, Bluetooth, dark mode, and more.</li>
-</ul>
-<h3>Tasks and focus</h3>
-<ul>
-<li><strong>Notes</strong> lets you jot down ideas and edit them right in Start.</li>
-<li><strong>To-Do</strong> keeps your tasks on this PC. Select <strong>+</strong>, type a task, then press <strong>Enter</strong> or select the check mark.</li>
-<li><strong>Clipboard history</strong> lets you reuse items you've copied recently.</li>
-<li><strong>Timer</strong> counts down from a time you set.</li>
-<li><strong>Stopwatch</strong> tracks elapsed time. Pause, resume, or reset it as needed.</li>
-<li><strong>Pomodoro Timer</strong> pairs 25 minutes of focus with a 5-minute break. Every fourth break lasts 15 minutes. Pause to access <strong>Reset</strong>.</li>
-</ul>
-<h3>Music and audio</h3>
-<ul>
-<li><strong>Music</strong> shows what's playing. Pause, resume, or skip tracks.</li>
-<li><strong>Lyrics</strong> displays each line in time with the music.</li>
-<li><strong>Audio Mixer</strong> controls the overall volume and each app's volume. Pin favorite apps to the top or switch audio outputs.</li>
-</ul>
-<blockquote>
-<p><strong>Lyrics setup</strong> requires Spotify desktop with Spicetify and the ivLyrics overlay enabled.</p>
-<p><strong>Switching audio outputs</strong> changes the Windows default for both playback and calls.</p>
-</blockquote>
-<h3>Photos and wallpaper</h3>
-<ul>
-<li><strong>Photos</strong> displays pictures from your PC. Hover over the widget and select the pencil to choose a folder.</li>
-<li><strong>Wallpaper</strong> lets you browse Wallhaven or a local folder and set an image as your desktop background.</li>
-</ul>
-<h3>PC performance</h3>
-<p>Windhawk runs a separate helper process for PC stats and the Photos and Wallpaper folder pickers. It starts and stops with the mod.</p>
-<ul>
-<li><strong>CPU</strong> shows how busy your processor is.</li>
-<li><strong>GPU</strong> shows how busy your graphics processor is.</li>
-<li><strong>RAM</strong> shows how much memory your PC is using.</li>
-<li><strong>Network</strong> shows current download and upload speeds.</li>
-</ul>
-<h2>Native Windows widgets (optional)</h2>
-<p>Custom widgets need no extra setup. For native widgets such as <strong>Phone Link</strong>, disable the mod and install the two x64 libraries below.</p>
-<h3>Install with PowerShell</h3>
-<p><a href="https://github.com/mayanksh3khar/start-menu-windhawk-mod/blob/c4e942741ac5aec09893545b745fdd4c961e2338/scripts/install-adaptive-cards.ps1">Review the installer</a>, then run this command in 64-bit PowerShell and approve the administrator prompt.</p>
-<pre><code class="language-powershell">iex (irm 'https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/c4e942741ac5aec09893545b745fdd4c961e2338/scripts/install-adaptive-cards.ps1')
-</code></pre>
-<p>The installer checks each DLL's SHA-256 hash and Microsoft signature. Wait for <strong>Adaptive Cards installed</strong>. If the destination already exists, follow the removal steps before reinstalling.</p>
-<h3>Install manually</h3>
-<ol>
-<li>Download <a href="https://www.nuget.org/packages/AdaptiveCards.ObjectModel.Uwp/1.2.3">AdaptiveCards.ObjectModel.Uwp 1.2.3</a> and <a href="https://www.nuget.org/packages/AdaptiveCards.Rendering.Uwp/3.2.9">AdaptiveCards.Rendering.Uwp 3.2.9</a> from NuGet. Rename each <code>.nupkg</code> to <code>.zip</code> and extract it.</li>
-<li>From each package's <code>runtimes\win10-x64\native</code> folder, copy just the matching DLL to a new folder named <code>StartMenuWidgets.AdaptiveCards</code> under <code>%ProgramFiles%</code>. Use a copy, not a move, so the files inherit the protected folder permissions.</li>
-<li>In an administrator PowerShell window, set the owner of the new folder and both files to Administrators.</li>
-</ol>
-<pre><code class="language-powershell">$dir = Join-Path $env:ProgramFiles 'StartMenuWidgets.AdaptiveCards'
-icacls $dir /setowner '*S-1-5-32-544'
-icacls &quot;$dir\AdaptiveCards.ObjectModel.Uwp.dll&quot; /setowner '*S-1-5-32-544'
-icacls &quot;$dir\AdaptiveCards.Rendering.Uwp.dll&quot; /setowner '*S-1-5-32-544'
-</code></pre>
-<p>The mod checks ownership, permissions and exact file hashes before loading. If these checks fail, use the installer above.</p>
-<h3>Add and remove widgets</h3>
-<p>Re-enable the mod and choose <strong>Edit widgets</strong> &gt; <strong>Native Widgets</strong>. Choose a widget and select <strong>Done</strong> to register it with Windows. <strong>Discard</strong> cancels the edit.</p>
-<p>Remove a native widget and select <strong>Done</strong> to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. Each time the mod unloads normally, it asks Windows to delete its native widget instances and releases the Adaptive Cards libraries when safe. This can happen during updates, reloads, disabling, uninstalling or exiting Windhawk. The next time the mod loads, it recreates widgets from the saved layout. Provider-specific settings may reset. Windows may retain instances if the service is unavailable or deletion fails.</p>
-<h3>Remove or reinstall the libraries</h3>
-<p>Disable or uninstall the mod first. Open <strong>PowerShell as administrator</strong> and run these commands together. They briefly close Start and delete the entire <code>StartMenuWidgets.AdaptiveCards</code> folder.</p>
-<pre><code class="language-powershell">Set-Location -LiteralPath $env:ProgramFiles -ErrorAction Stop
-Stop-Process -Name StartMenuExperienceHost -Force
-Remove-Item -LiteralPath &quot;$env:ProgramFiles\StartMenuWidgets.AdaptiveCards&quot; -Recurse -Force
-Start-Process &quot;$env:windir\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe&quot;
-</code></pre>
-<p>To reinstall, repeat either installation method.</p>
-<h2>Privacy and network usage</h2>
-<ul>
-<li><strong>Weather is off by default.</strong> Turn on <strong>Enable online weather</strong> and enter a city, or allow IP location. If you enter a city, only Open-Meteo receives the city name for lookup. With an empty city and IP location enabled, ipwho.is estimates your location from your IP address. Open-Meteo receives the resulting coordinates for forecasts and air quality. Weather icons load from a pinned Microsoft Fluent Emoji commit via jsDelivr (<code>cdn.jsdelivr.net</code>). The 400px-wide backgrounds load from a pinned commit in the author’s GitHub repository (<code>raw.githubusercontent.com</code>). The mod downloads images only as needed by visible Weather tiles and reuses cached copies.</li>
-<li><strong>Weather refreshes</strong> when its tile is visible and cached data is stale. The default interval is 15 minutes. Location is reused for up to six hours. Failed requests can retry after a minute. Requests already in progress may finish after Start closes.</li>
-<li><strong>Wallpaper</strong> starts in local mode. Use the source button to opt into Wallhaven. Online mode requests image lists and previews while browsing, advances about once a minute while visible, and downloads a full image when you select <strong>Apply</strong>. Your source choice is saved.</li>
-<li><strong>Music and Lyrics</strong> can display Spotify artwork. The ivLyrics listener receives lyrics and playback updates on this PC while a lyrics view is visible. If you set a forwarding port, the listener and local desktop relay also run when Start is closed. The default listener is 127.0.0.1 on port 15000. Set the forwarding port to 0 to stop background forwarding.</li>
-<li><strong>CPU temperature</strong> requests sensor data from your configured LibreHardwareMonitor URL at most once every two seconds while the CPU tile is visible. Leave the URL blank to disable it.</li>
-<li><strong>Native widgets</strong> use the Windows Widgets service. Providers can supply remote images and links. Native card <code>Action.OpenUrl</code> buttons open only HTTP and HTTPS links. The mod blocks other protocols and logs only the scheme name for troubleshooting. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.</li>
-<li><strong>Quick launch</strong> tracks newly opened app windows while the widget is in your saved layout, even when Start is closed. It keeps up to 16 recent apps locally. Remove the widget and select <strong>Done</strong> to stop tracking. Your existing history is kept.</li>
-</ul>
-<h2>Local storage</h2>
-<p>Windhawk's mod storage is shared across Windows accounts. The mod separates layouts, folder choices and preferences by Windows account ID (SID). These settings remain in shared Windhawk storage and may be accessible to other accounts.</p>
-<p>The mod uses Windows file permissions to protect <strong>notes.json</strong>, <strong>tasks.json</strong>, Quick Launch history, cached app icons and downloaded wallpapers under <code>Users/&lt;SID&gt;/</code>. Use a drive that supports Windows permissions, such as NTFS. If the mod cannot verify the folder's owner or permissions, it skips the affected storage operations. Quick Launch only launches packaged apps or existing local desktop executables.</p>
-<p>All accounts share the weather image cache in <strong>Weather/Icons</strong> and <strong>Weather/Backgrounds</strong> under the mod storage folder. All 18 images together use about 522 KiB. To refresh an image, disable the mod and delete its cached copy. The mod downloads it again when needed. Forecasts and air quality still require an internet connection.</p>
-<p>Downloaded desktop backgrounds go in <strong>Users/&lt;SID&gt;/Wallpaper</strong>. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.</p>
-<h2>Changes to Windows settings</h2>
-<p>Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power plan, mute and audio output. <strong>Night light</strong> directly updates the current user’s Windows CloudStore registry data on recognized formats. Audio Mixer can change app volumes. Selecting an output in either widget changes the Windows default for multimedia, system sounds and communications. <strong>Apply</strong> changes your desktop wallpaper. These choices remain in effect after you disable or uninstall the mod.</p>
-<p><strong>Recycle Bin</strong> requires a second click within four seconds to empty it. This permanently removes the items in the bin.</p>
-]]></content>
-        <author>
-            <name>mayanksh3khar</name>
-            <uri>https://github.com/mayanksh3khar</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer New Look 1.2.0]]></title>
-        <id>https://windhawk.net/mods/explorer-new-look#2d42bd08504aab91e9c2ba95db6ed89c80856618</id>
-        <link href="https://windhawk.net/mods/explorer-new-look"/>
-        <updated>2026-12-22T20:04:25.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Expand folders in This PC: an arrow next to each drive in the sidebar shows its folders as a tree, like File Explorer's navigation pane (on by default)</li>
-<li>Show folder sizes in the file list: the Size column shows the size of folders on local drives too, counted in the background (off by default)</li>
-<li>Show organizational OneDrive: your work or school OneDrive and your organization's synced folders in the sidebar after This PC (off by default)</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
         </author>
     </entry>
 </feed>
