@@ -42,7 +42,7 @@ Other ways to set up the bar:
 - **See who's writing.** New messages appear above the dock. Hover to open the app or clear the notification. When you bring an app to the front, its notifications are cleared from the Windows notification center too, as if you had read them.
 - **Keep the music close.** Choose a compact player or click the cover for full playback controls.
 - **Today at a glance (off by default).** Turn on the calendar widget (right-click any widget on the dock to open Customize) and paste your calendar's iCal link (Google, Outlook or iCloud): it shows the day and the next event of today with a countdown, and a click lists the whole day.
-- **The weather (off by default).** Turn it on in Customize (right-click a widget), type your city once in the settings and pick a large, compact or mini tile, with or without the colour of the sky behind it; a click shows now and the next days.
+- **The weather (off by default).** Turn it on in Customize (right-click a widget), type your city once in the settings and pick a large, compact or mini tile (the mini shows today's low to high on a round or square line round the icon, with a dot at the temperature now), with or without the colour of the sky behind it; a click shows now and the next days.
 - **Make it yours.** Six themes (dark, light, two glass styles and two without a bar), every monitor or just one, pinned apps, a full-width bar (apps and widgets centred, left, right or apart), one bar or separate cards for the apps and the widgets, auto-hide (always, all but on the desktop, or only behind maximised windows), and right-click any widget on the dock to open Customize: show or hide each widget and drag it into place.
 
 The Windows taskbar stays out of sight, even when the Start menu opens, and comes back as soon as you turn the mod off. Lumen does not change your taskbar settings: while it runs, Explorer is told the taskbar auto-hides so the space is free. If that hook cannot be set up, the taskbar is still hidden but maximized windows keep clear of its old strip. Disable other taskbar replacements before enabling Lumen.
@@ -289,6 +289,17 @@ Lumen was inspired by Mac Island & Dock, which recreates the macOS look: an isla
     - large: Grande
     - compact: Compacto
     - mini: Mini
+  - gauge: round
+    $name: Mini's range
+    $name:pt: Amplitude no Mini
+    $description: How the Mini shows today's low to high. Round is an arc round the icon; square is a rounded square inside the tile, like the volume and battery buttons. Both are open at the bottom, where the number sits. A dot marks the temperature now.
+    $description:pt: Como o Mini mostra da mínima à máxima de hoje. Redondo é um arco à volta do ícone; quadrado é um quadrado arredondado dentro do widget, como os botões do volume e da bateria. Os dois abrem em baixo, onde fica o número. Uma bolinha marca a temperatura de agora.
+    $options:
+    - round: Round
+    - square: Square
+    $options:pt:
+    - round: Redondo
+    - square: Quadrado
   - background: true
     $name: Sky background
     $name:pt: Fundo com o céu
@@ -475,6 +486,7 @@ struct Settings {
         WeatherMini
     } weatherFormat = WeatherLarge;
     bool weatherBackground = true, fahrenheit = false;
+    bool weatherSquare = false;  // the Mini's range along the tile's edge
     enum Format { Normal, Compact, Mini } format;
     std::vector<int> widgets;
     std::vector<int> controls;
@@ -625,6 +637,8 @@ void LoadSettings() {
             !_wcsicmp(look, L"compact") ? Settings::WeatherCompact
             : !_wcsicmp(look, L"mini")  ? Settings::WeatherMini
                                         : Settings::WeatherLarge;
+        g_settings.weatherSquare = !_wcsicmp(
+            WindhawkUtils::StringSetting::make(L"weather.gauge"), L"square");
         g_settings.weatherBackground =
             Wh_GetIntSetting(L"weather.background") != 0;
         g_settings.fahrenheit = !_wcsicmp(
@@ -11951,23 +11965,39 @@ void Sky(const D2D1_RECT_F& r, bool have) {
         FillRounded(r, radius, Alpha(Rgba(255, 255, 255), .08f));
 }
 
+// The range's colour at t (0 = today's low, 1 = the high): cool to warm, dark
+// blue, light blue, yellow, orange and red.
+D2D1_COLOR_F RangeColour(float t) {
+    const D2D1_COLOR_F stops[] = {Rgba(30, 90, 230), Rgba(94, 177, 255),
+                                  Rgba(255, 214, 10), Rgba(255, 149, 0),
+                                  Rgba(255, 69, 58)};
+    const float f = std::clamp(t, 0.f, 1.f) * (std::size(stops) - 1);
+    const int i = std::min(int(f), int(std::size(stops)) - 2);
+    const float k = f - i;
+    const auto &a = stops[i], &b = stops[i + 1];
+    return D2D1::ColorF(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k,
+                        a.b + (b.b - a.b) * k, 1);
+}
+
+// The dot that marks the temperature now on the range: white, in a thin ring
+// of the range's colour there, so the end of the range shows whether it is at
+// the high yet.
+void RangeDot(D2D1_POINT_2F at, float radius, float t) {
+    const auto dot = D2D1::Ellipse(at, radius, radius);
+    g_brush->SetColor(Rgba(255, 255, 255));
+    g_rt->FillEllipse(dot, g_brush);
+    g_brush->SetColor(RangeColour(t));
+    g_rt->DrawEllipse(dot, g_brush, std::fmax(1.0f, radius * .4f));
+}
+
 // Today's range as a gauge open at the bottom (270°): from the low on the left
 // to the high on the right, coloured cool to warm up to `at` (the temperature
-// now) and grey after it.
+// now), with a dot there, and grey after it.
 void Gauge(float cx, float cy, float radius, float thick, float at, bool sky) {
     constexpr float kPi = 3.14159265f, kFrom = .75f * kPi, kSweep = 1.5f * kPi;
     constexpr int kSteps = 54;  // short pieces, each in its own colour
                                 // (Direct2D has no conic gradient)
-    const D2D1_COLOR_F stops[] = {Rgba(94, 177, 255), Rgba(48, 209, 88),
-                                  Rgba(255, 214, 10), Rgba(255, 159, 10)};
-    auto colourAt = [&](float t) {
-        const float f = std::clamp(t, 0.f, 1.f) * (std::size(stops) - 1);
-        const int i = std::min(int(f), int(std::size(stops)) - 2);
-        const float k = f - i;
-        const auto &a = stops[i], &b = stops[i + 1];
-        return D2D1::ColorF(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k,
-                            a.b + (b.b - a.b) * k, 1);
-    };
+    auto colourAt = [](float t) { return RangeColour(t); };
     auto point = [&](float t) {
         const float angle = kFrom + kSweep * t;
         return D2D1::Point2F(cx + radius * std::cos(angle),
@@ -12001,6 +12031,62 @@ void Gauge(float cx, float cy, float radius, float thick, float at, bool sky) {
         g_rt->DrawLine(point(float(i) / kSteps), point(float(i + 1) / kSteps),
                        g_brush, thick, g_round);
     }
+    const float t = std::clamp(at, 0.f, 1.f);
+    RangeDot(point(t), thick * .95f, t);
+}
+
+// Today's range on a rounded square inside the tile, like the volume and
+// battery buttons' outline, and open at the bottom like the round gauge: it
+// starts left of the number (which sits in the gap, where the line would pass)
+// and goes clockwise up, across and down to the right of it. Coloured cool to
+// warm up to `at`, with a dot there, and grey after it.
+void SquareGauge(const D2D1_RECT_F& box,
+                 float radius,
+                 float thick,
+                 float gap,  // half the opening at the bottom centre
+                 float at,
+                 bool sky) {
+    constexpr int kSteps = 240;
+    const float side = box.right - box.left;
+    const auto ticks =
+        RingTicks(side, box.bottom - box.top, 0, radius, 0, kSteps);
+    if (ticks.empty())
+        return;
+    // RingTicks starts at the top centre, so the bottom centre is halfway.
+    const float rr = std::fmin(radius, side / 2);
+    const float total = 4 * (side - 2 * rr) + 2 * 3.14159265f * rr;
+    const int skip =
+        std::clamp(int(std::ceil(gap / total * kSteps)), 0, kSteps / 2 - 1);
+    const int first = kSteps / 2 + skip, count = kSteps - 2 * skip;
+    auto point = [&](int i) {
+        const auto p = ticks[(first + i) % kSteps].from;
+        return D2D1::Point2F(box.left + p.x, box.top + p.y);
+    };
+    const float t = std::clamp(at, 0.f, 1.f);
+    const int lit = std::lround(t * count);
+    // The grey rest as one path: its colour is see-through, so pieces would
+    // show where they overlap.
+    if (lit < count) {
+        winrt::com_ptr<ID2D1PathGeometry> rest;
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(g_d2d->CreatePathGeometry(rest.put())) &&
+            SUCCEEDED(rest->Open(sink.put()))) {
+            sink->BeginFigure(point(lit), D2D1_FIGURE_BEGIN_HOLLOW);
+            for (int i = lit + 1; i <= count; ++i)
+                sink->AddLine(point(i));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            if (SUCCEEDED(sink->Close())) {
+                g_brush->SetColor(sky ? Alpha(Rgba(255, 255, 255), .28f)
+                                      : kTrack);
+                g_rt->DrawGeometry(rest.get(), g_brush, thick, g_round);
+            }
+        }
+    }
+    for (int i = 0; i < lit; ++i) {
+        g_brush->SetColor(RangeColour((i + .5f) / count));
+        g_rt->DrawLine(point(i), point(i + 1), g_brush, thick, g_round);
+    }
+    RangeDot(point(lit), std::fmax(2.5f * Geo().scale, thick * 1.7f), t);
 }
 
 // Three formats, each with or without the sky behind it:
@@ -12042,6 +12128,25 @@ void DrawTile(const D2D1_RECT_F& r) {
         Icon(code, day, cx, cy - h * .02f, h * .36f, sky);
     };
     if (g_settings.weatherFormat == Settings::WeatherMini) {
+        // Square: a rounded square inside the tile (as wide as the round
+        // gauge), open at the bottom where the number sits; the icon in the
+        // middle of what is left above it.
+        if (range && g_settings.weatherSquare) {
+            const float side = h * .74f, cx = r.left + w / 2;
+            const D2D1_RECT_F box{cx - side / 2, r.top + (h - side) / 2,
+                                  cx + side / 2, r.top + (h + side) / 2};
+            Text degrees;
+            MakeText(degrees, temp, std::round(h * .19f), 600,
+                     std::fmax(1.0f, side * .8f), kTabular);
+            // As thin as the volume button's outline.
+            const float line = std::max(1.0f, 1.7f * Geo().scale);
+            SquareGauge(box, side * .24f, line,
+                        degrees.width / 2 + thick * 1.2f, at, sky);
+            Icon(code, day, cx, box.top + (side - h * .11f) / 2, h * .3f, sky);
+            PaintText(degrees, cx - degrees.width / 2,
+                      InLine(box.bottom - h * .11f, h * .22f, degrees), ink);
+            return;
+        }
         // Without today's range, the icon and the number alone (the first
         // Mini).
         if (!range) {
@@ -12054,9 +12159,11 @@ void DrawTile(const D2D1_RECT_F& r) {
             return;
         }
         // The gauge round the inside of the tile; inside, the icon and the
-        // number.
-        const float cx = r.left + w / 2, cy = r.top + h * .5f,
-                    radius = h * .37f;
+        // number. The arc is open at the bottom, so it reaches only
+        // radius·sin 45° under its centre: the centre goes down by half the
+        // difference, so the arc sits in the middle of the tile.
+        const float radius = h * .37f, cx = r.left + w / 2,
+                    cy = r.top + h * .5f + radius * (1 - .7071f) / 2;
         Gauge(cx, cy, radius, thick, at, sky);
         Icon(code, day, cx, cy - h * .05f, h * .3f, sky);
         Text degrees;
@@ -12105,11 +12212,13 @@ void DrawTile(const D2D1_RECT_F& r) {
         const D2D1_RECT_F bar{bl, mid - line / 2, bl + barW, mid + line / 2};
         winrt::com_ptr<ID2D1GradientStopCollection> stops;
         winrt::com_ptr<ID2D1LinearGradientBrush> warm;
-        const D2D1_GRADIENT_STOP points[] = {{0, Rgba(94, 177, 255)},
-                                             {.55f, Rgba(255, 214, 10)},
-                                             {1, Rgba(255, 105, 40)}};
+        const D2D1_GRADIENT_STOP points[] = {{0, RangeColour(0)},
+                                             {.25f, RangeColour(.25f)},
+                                             {.5f, RangeColour(.5f)},
+                                             {.75f, RangeColour(.75f)},
+                                             {1, RangeColour(1)}};
         if (SUCCEEDED(
-                g_rt->CreateGradientStopCollection(points, 3, stops.put())) &&
+                g_rt->CreateGradientStopCollection(points, 5, stops.put())) &&
             SUCCEEDED(g_rt->CreateLinearGradientBrush(
                 D2D1::LinearGradientBrushProperties(
                     D2D1::Point2F(bar.left, mid),
