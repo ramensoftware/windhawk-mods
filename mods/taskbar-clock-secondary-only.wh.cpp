@@ -31,6 +31,20 @@ Settings:
 * **Hide the clock on secondary taskbars** (off by default), for the opposite
   setup.
 
+## How this differs from other mods
+
+* **Taskbar tray system icon tweaks** (m417z) hides tray icons such as volume,
+  network, battery and the bell on every taskbar. It has no option for the
+  clock and no per-monitor choice. The taskbar discovery code here is adapted
+  from that mod, and this mod hides the clock using the same technique it uses
+  for the bell.
+* **Windows' own "Show time and date in the system tray" toggle** and
+  **Windows 11 Taskbar Styler** can hide the clock, but only on every taskbar
+  at once.
+* **This mod** hides only the clock, and lets you choose the primary taskbar,
+  the secondary taskbars, or both. The new part is the primary/secondary
+  choice.
+
 Only Windows 11 (with the XAML taskbar) is supported. Turning the mod off, or
 unchecking both options, brings the clock back right away.
 
