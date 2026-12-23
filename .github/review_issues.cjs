@@ -264,25 +264,19 @@ function issueMarker(modId, fingerprint) {
 
 /**
  * @param {object} params
- * @param {string} params.owner
- * @param {string} params.repo
  * @param {CatalogMod} params.mod
  * @param {string} params.authorLogin The login to mention as the mod's author,
  *   or an empty string.
  * @returns {string}
  */
-function formatIssueBody({ owner, repo, mod, authorLogin }) {
+function formatIssueBody({ mod, authorLogin }) {
   const modLines = authorLogin ? modAuthorComment(mod, authorLogin, true) : `Mod: ${modLink(mod)}`;
   return (
     `${issueMarker(mod.id)}\n` +
-    'This issue keeps the reviews of this mod that are bug reports or feature requests.\n\n' +
-    'Reviews are there to tell other users what a mod is like, so the ones that are written for the ' +
-    "mod's author instead aren't shown with the others in Windhawk and on windhawk.net. What they " +
-    'report is still worth keeping, so each one that a moderator marks is posted here as a comment. ' +
-    'Each comment is a separate review, and the comments may be about unrelated things.\n\n' +
-    "The people who wrote them aren't notified of anything posted here, so they may not see a reply. " +
-    'To report a bug or suggest a feature yourself, ' +
-    `[open a new issue](https://github.com/${owner}/${repo}/issues/new/choose).\n\n` +
+    'This issue collects reviews of this mod that are bug reports or feature requests.\n\n' +
+    'Reviews are meant for other users, so the ones that contain bug reports or feature requests ' +
+    'are posted here instead. Each comment is a separate review and may be unrelated to the others.\n\n' +
+    "Reviewers aren't notified about replies here, so they may not see them.\n\n" +
     modLines
   );
 }
@@ -405,7 +399,7 @@ async function openIssue({ github, core, owner, repo, mod, writer }) {
       owner,
       repo,
       title: `[${mod.name}] Bug reports and feature requests from reviews`,
-      body: formatIssueBody({ owner, repo, mod, authorLogin }),
+      body: formatIssueBody({ mod, authorLogin }),
       labels: [LABEL, modLabel],
     }),
   );
